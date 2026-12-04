@@ -830,8 +830,6 @@ ServiceWorkerContainer* ScriptExecutionContext::ensureServiceWorkerContainer()
 void ScriptExecutionContext::setCrossOriginMode(CrossOriginMode crossOriginMode)
 {
     globalCrossOriginMode = crossOriginMode;
-    if (crossOriginMode == CrossOriginMode::Isolated)
-        Performance::allowHighPrecisionTime();
 }
 
 CrossOriginMode ScriptExecutionContext::crossOriginMode()

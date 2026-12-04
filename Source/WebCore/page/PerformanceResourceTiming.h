@@ -44,7 +44,7 @@ class ResourceTiming;
 
 class PerformanceResourceTiming : public PerformanceEntry {
 public:
-    NODELETE static Ref<PerformanceResourceTiming> create(MonotonicTime timeOrigin, ResourceTiming&&);
+    NODELETE static Ref<PerformanceResourceTiming> create(MonotonicTime timeOrigin, Seconds timeResolution, ResourceTiming&&);
 
     const String& initiatorType() const LIFETIME_BOUND { return m_resourceTiming.initiatorType(); }
     String deliveryType() const { return m_resourceTiming.deliveryType(); }
@@ -79,7 +79,7 @@ public:
     ASCIILiteral entryType() const override { return "resource"_s; }
 
 protected:
-    PerformanceResourceTiming(MonotonicTime timeOrigin, ResourceTiming&&);
+    PerformanceResourceTiming(MonotonicTime timeOrigin, Seconds timeResolution, ResourceTiming&&);
     ~PerformanceResourceTiming();
 
     bool isLoadedFromServiceWorker() const { return m_resourceTiming.isLoadedFromServiceWorker(); }
@@ -88,6 +88,7 @@ protected:
     NODELETE virtual bool shouldExposeRedirectTiming() const;
 
     MonotonicTime m_timeOrigin;
+    Seconds m_timeResolution;
     ResourceTiming m_resourceTiming;
     Vector<Ref<PerformanceServerTiming>> m_serverTiming;
 };

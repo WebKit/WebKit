@@ -45,58 +45,59 @@
 
 namespace WebCore {
 
-static double networkLoadTimeToDOMHighResTimeStamp(MonotonicTime timeOrigin, MonotonicTime timeStamp)
+static double networkLoadTimeToDOMHighResTimeStamp(MonotonicTime timeOrigin, Seconds timeResolution, MonotonicTime timeStamp)
 {
     ASSERT(timeOrigin);
     if (timeStamp <= timeOrigin)
         return 0.0;
-    auto result = Performance::reduceTimeResolution(timeStamp - timeOrigin);
+    auto result = ReducedResolutionSeconds::reduce(timeStamp - timeOrigin, timeResolution);
     if (!result)
-        result = ReducedResolutionSeconds::fromSeconds(Performance::timeResolution());
+        result = ReducedResolutionSeconds::fromSeconds(timeResolution);
     return result.milliseconds();
 }
 
-static double fetchStart(MonotonicTime timeOrigin, const ResourceTiming& resourceTiming, bool exposeRedirectTiming)
+static double fetchStart(MonotonicTime timeOrigin, Seconds timeResolution, const ResourceTiming& resourceTiming, bool exposeRedirectTiming)
 {
     // The real fetch start reveals how long the redirects took, so only use it when redirect timing
     // is exposed; otherwise fall back to the start time, which collapses that gap.
     if (auto fetchStart = resourceTiming.networkLoadMetrics().fetchStart; fetchStart && exposeRedirectTiming)
-        return networkLoadTimeToDOMHighResTimeStamp(timeOrigin, fetchStart);
+        return networkLoadTimeToDOMHighResTimeStamp(timeOrigin, timeResolution, fetchStart);
 
     // fetchStart is a required property.
     auto startTime = resourceTiming.resourceLoadTiming().startTime();
     ASSERT(startTime);
-    return networkLoadTimeToDOMHighResTimeStamp(timeOrigin, startTime);
+    return networkLoadTimeToDOMHighResTimeStamp(timeOrigin, timeResolution, startTime);
 }
 
-static double entryStartTime(MonotonicTime timeOrigin, const ResourceTiming& resourceTiming)
+static double entryStartTime(MonotonicTime timeOrigin, Seconds timeResolution, const ResourceTiming& resourceTiming)
 {
     if (resourceTiming.networkLoadMetrics().failsTAOCheck
         || !resourceTiming.networkLoadMetrics().redirectCount)
-        return fetchStart(timeOrigin, resourceTiming, !resourceTiming.networkLoadMetrics().failsTAOCheck);
+        return fetchStart(timeOrigin, timeResolution, resourceTiming, !resourceTiming.networkLoadMetrics().failsTAOCheck);
 
     if (resourceTiming.networkLoadMetrics().redirectStart)
-        return networkLoadTimeToDOMHighResTimeStamp(timeOrigin, resourceTiming.networkLoadMetrics().redirectStart);
+        return networkLoadTimeToDOMHighResTimeStamp(timeOrigin, timeResolution, resourceTiming.networkLoadMetrics().redirectStart);
 
-    return networkLoadTimeToDOMHighResTimeStamp(timeOrigin, resourceTiming.resourceLoadTiming().startTime());
+    return networkLoadTimeToDOMHighResTimeStamp(timeOrigin, timeResolution, resourceTiming.resourceLoadTiming().startTime());
 }
 
-static double entryEndTime(MonotonicTime timeOrigin, const ResourceTiming& resourceTiming)
+static double entryEndTime(MonotonicTime timeOrigin, Seconds timeResolution, const ResourceTiming& resourceTiming)
 {
     if (resourceTiming.networkLoadMetrics().responseEnd)
-        return networkLoadTimeToDOMHighResTimeStamp(timeOrigin, resourceTiming.networkLoadMetrics().responseEnd);
+        return networkLoadTimeToDOMHighResTimeStamp(timeOrigin, timeResolution, resourceTiming.networkLoadMetrics().responseEnd);
 
-    return networkLoadTimeToDOMHighResTimeStamp(timeOrigin, resourceTiming.resourceLoadTiming().endTime());
+    return networkLoadTimeToDOMHighResTimeStamp(timeOrigin, timeResolution, resourceTiming.resourceLoadTiming().endTime());
 }
 
-Ref<PerformanceResourceTiming> PerformanceResourceTiming::create(MonotonicTime timeOrigin, ResourceTiming&& resourceTiming)
+Ref<PerformanceResourceTiming> PerformanceResourceTiming::create(MonotonicTime timeOrigin, Seconds timeResolution, ResourceTiming&& resourceTiming)
 {
-    return adoptRef(*new PerformanceResourceTiming(timeOrigin, WTF::move(resourceTiming)));
+    return adoptRef(*new PerformanceResourceTiming(timeOrigin, timeResolution, WTF::move(resourceTiming)));
 }
 
-PerformanceResourceTiming::PerformanceResourceTiming(MonotonicTime timeOrigin, ResourceTiming&& resourceTiming)
-    : PerformanceEntry(resourceTiming.url().string(), entryStartTime(timeOrigin, resourceTiming), entryEndTime(timeOrigin, resourceTiming))
+PerformanceResourceTiming::PerformanceResourceTiming(MonotonicTime timeOrigin, Seconds timeResolution, ResourceTiming&& resourceTiming)
+    : PerformanceEntry(resourceTiming.url().string(), entryStartTime(timeOrigin, timeResolution, resourceTiming), entryEndTime(timeOrigin, timeResolution, resourceTiming))
     , m_timeOrigin(timeOrigin)
+    , m_timeResolution(timeResolution)
     , m_resourceTiming(WTF::move(resourceTiming))
     , m_serverTiming(m_resourceTiming.populateServerTiming())
 {
@@ -117,7 +118,7 @@ double PerformanceResourceTiming::workerStart() const
     if (m_resourceTiming.networkLoadMetrics().failsTAOCheck)
         return 0.0;
 
-    return networkLoadTimeToDOMHighResTimeStamp(m_timeOrigin, m_resourceTiming.networkLoadMetrics().workerStart);
+    return networkLoadTimeToDOMHighResTimeStamp(m_timeOrigin, m_timeResolution, m_resourceTiming.networkLoadMetrics().workerStart);
 }
 
 bool PerformanceResourceTiming::shouldExposeRedirectTiming() const
@@ -136,7 +137,7 @@ double PerformanceResourceTiming::redirectStart() const
     if (!m_resourceTiming.networkLoadMetrics().redirectCount)
         return 0.0;
 
-    return networkLoadTimeToDOMHighResTimeStamp(m_timeOrigin, m_resourceTiming.networkLoadMetrics().redirectStart);
+    return networkLoadTimeToDOMHighResTimeStamp(m_timeOrigin, m_timeResolution, m_resourceTiming.networkLoadMetrics().redirectStart);
 }
 
 double PerformanceResourceTiming::redirectEnd() const
@@ -158,7 +159,7 @@ double PerformanceResourceTiming::redirectEnd() const
 
 double PerformanceResourceTiming::fetchStart() const
 {
-    return WebCore::fetchStart(m_timeOrigin, m_resourceTiming, shouldExposeRedirectTiming());
+    return WebCore::fetchStart(m_timeOrigin, m_timeResolution, m_resourceTiming, shouldExposeRedirectTiming());
 }
 
 double PerformanceResourceTiming::domainLookupStart() const
@@ -172,7 +173,7 @@ double PerformanceResourceTiming::domainLookupStart() const
     if (!m_resourceTiming.networkLoadMetrics().domainLookupStart)
         return fetchStart();
 
-    return networkLoadTimeToDOMHighResTimeStamp(m_timeOrigin, m_resourceTiming.networkLoadMetrics().domainLookupStart);
+    return networkLoadTimeToDOMHighResTimeStamp(m_timeOrigin, m_timeResolution, m_resourceTiming.networkLoadMetrics().domainLookupStart);
 }
 
 double PerformanceResourceTiming::domainLookupEnd() const
@@ -186,7 +187,7 @@ double PerformanceResourceTiming::domainLookupEnd() const
     if (!m_resourceTiming.networkLoadMetrics().domainLookupEnd)
         return domainLookupStart();
 
-    return networkLoadTimeToDOMHighResTimeStamp(m_timeOrigin, m_resourceTiming.networkLoadMetrics().domainLookupEnd);
+    return networkLoadTimeToDOMHighResTimeStamp(m_timeOrigin, m_timeResolution, m_resourceTiming.networkLoadMetrics().domainLookupEnd);
 }
 
 double PerformanceResourceTiming::connectStart() const
@@ -200,7 +201,7 @@ double PerformanceResourceTiming::connectStart() const
     if (!m_resourceTiming.networkLoadMetrics().connectStart)
         return domainLookupEnd();
 
-    return networkLoadTimeToDOMHighResTimeStamp(m_timeOrigin, m_resourceTiming.networkLoadMetrics().connectStart);
+    return networkLoadTimeToDOMHighResTimeStamp(m_timeOrigin, m_timeResolution, m_resourceTiming.networkLoadMetrics().connectStart);
 }
 
 double PerformanceResourceTiming::connectEnd() const
@@ -214,7 +215,7 @@ double PerformanceResourceTiming::connectEnd() const
     if (!m_resourceTiming.networkLoadMetrics().connectEnd)
         return connectStart();
 
-    return networkLoadTimeToDOMHighResTimeStamp(m_timeOrigin, m_resourceTiming.networkLoadMetrics().connectEnd);
+    return networkLoadTimeToDOMHighResTimeStamp(m_timeOrigin, m_timeResolution, m_resourceTiming.networkLoadMetrics().connectEnd);
 }
 
 double PerformanceResourceTiming::secureConnectionStart() const
@@ -228,7 +229,7 @@ double PerformanceResourceTiming::secureConnectionStart() const
     if (!m_resourceTiming.networkLoadMetrics().secureConnectionStart)
         return 0.0;
 
-    return networkLoadTimeToDOMHighResTimeStamp(m_timeOrigin, m_resourceTiming.networkLoadMetrics().secureConnectionStart);
+    return networkLoadTimeToDOMHighResTimeStamp(m_timeOrigin, m_timeResolution, m_resourceTiming.networkLoadMetrics().secureConnectionStart);
 }
 
 double PerformanceResourceTiming::requestStart() const
@@ -240,7 +241,7 @@ double PerformanceResourceTiming::requestStart() const
     if (!m_resourceTiming.networkLoadMetrics().requestStart)
         return connectEnd();
 
-    return networkLoadTimeToDOMHighResTimeStamp(m_timeOrigin, m_resourceTiming.networkLoadMetrics().requestStart);
+    return networkLoadTimeToDOMHighResTimeStamp(m_timeOrigin, m_timeResolution, m_resourceTiming.networkLoadMetrics().requestStart);
 }
 
 double PerformanceResourceTiming::finalResponseHeadersStart() const
@@ -252,7 +253,7 @@ double PerformanceResourceTiming::finalResponseHeadersStart() const
     if (!m_resourceTiming.networkLoadMetrics().responseStart)
         return 0.0;
 
-    return networkLoadTimeToDOMHighResTimeStamp(m_timeOrigin, m_resourceTiming.networkLoadMetrics().responseStart);
+    return networkLoadTimeToDOMHighResTimeStamp(m_timeOrigin, m_timeResolution, m_resourceTiming.networkLoadMetrics().responseStart);
 }
 
 double PerformanceResourceTiming::firstInterimResponseStart() const
@@ -264,7 +265,7 @@ double PerformanceResourceTiming::firstInterimResponseStart() const
     if (!m_resourceTiming.networkLoadMetrics().firstInterimResponseStart)
         return 0.0;
 
-    return networkLoadTimeToDOMHighResTimeStamp(m_timeOrigin, m_resourceTiming.networkLoadMetrics().firstInterimResponseStart);
+    return networkLoadTimeToDOMHighResTimeStamp(m_timeOrigin, m_timeResolution, m_resourceTiming.networkLoadMetrics().firstInterimResponseStart);
 }
 
 double PerformanceResourceTiming::responseStart() const
@@ -275,7 +276,7 @@ double PerformanceResourceTiming::responseStart() const
     // Per https://github.com/w3c/resource-timing/pull/408:
     // responseStart returns firstInterimResponseStart if present, else finalResponseHeadersStart.
     if (m_resourceTiming.networkLoadMetrics().firstInterimResponseStart)
-        return networkLoadTimeToDOMHighResTimeStamp(m_timeOrigin, m_resourceTiming.networkLoadMetrics().firstInterimResponseStart);
+        return networkLoadTimeToDOMHighResTimeStamp(m_timeOrigin, m_timeResolution, m_resourceTiming.networkLoadMetrics().firstInterimResponseStart);
 
     return finalResponseHeadersStart();
 }
@@ -290,7 +291,7 @@ double PerformanceResourceTiming::responseEnd() const
 
     if (m_resourceTiming.networkLoadMetrics().isComplete()) {
         if (m_resourceTiming.networkLoadMetrics().responseEnd)
-            return networkLoadTimeToDOMHighResTimeStamp(m_timeOrigin, m_resourceTiming.networkLoadMetrics().responseEnd);
+            return networkLoadTimeToDOMHighResTimeStamp(m_timeOrigin, m_timeResolution, m_resourceTiming.networkLoadMetrics().responseEnd);
 
         // responseEnd is 0 when a network request is not made.
         // This should mean all other properties are empty.
@@ -304,7 +305,7 @@ double PerformanceResourceTiming::responseEnd() const
         ASSERT(!m_resourceTiming.networkLoadMetrics().domainLookupStart);
     }
 
-    return networkLoadTimeToDOMHighResTimeStamp(m_timeOrigin, m_resourceTiming.resourceLoadTiming().endTime());
+    return networkLoadTimeToDOMHighResTimeStamp(m_timeOrigin, m_timeResolution, m_resourceTiming.resourceLoadTiming().endTime());
 }
 
 uint64_t PerformanceResourceTiming::transferSize() const
@@ -353,12 +354,12 @@ uint64_t PerformanceResourceTiming::decodedBodySize() const
 
 double PerformanceResourceTiming::workerRouterEvaluationStart() const
 {
-    return networkLoadTimeToDOMHighResTimeStamp(m_timeOrigin, m_resourceTiming.networkLoadMetrics().workerRouterEvaluationStart);
+    return networkLoadTimeToDOMHighResTimeStamp(m_timeOrigin, m_timeResolution, m_resourceTiming.networkLoadMetrics().workerRouterEvaluationStart);
 }
 
 double PerformanceResourceTiming::workerCacheLookupStart() const
 {
-    return networkLoadTimeToDOMHighResTimeStamp(m_timeOrigin, m_resourceTiming.networkLoadMetrics().workerCacheLookupStart);
+    return networkLoadTimeToDOMHighResTimeStamp(m_timeOrigin, m_timeResolution, m_resourceTiming.networkLoadMetrics().workerCacheLookupStart);
 }
 
 const String& PerformanceResourceTiming::workerMatchedRouterSource() const
