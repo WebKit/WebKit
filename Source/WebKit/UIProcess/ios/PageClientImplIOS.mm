@@ -530,7 +530,7 @@ void PageClientImpl::resetSecureInputState()
 
 void PageClientImpl::notifyInputContextAboutDiscardedComposition()
 {
-    notImplemented();
+    [contentView() _didDiscardComposition];
 }
 
 void PageClientImpl::assistiveTechnologyMakeFirstResponder()

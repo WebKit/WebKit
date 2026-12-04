@@ -1415,6 +1415,9 @@ public:
     void didChangeContents();
     void discardedComposition(const WebCore::Document&);
     void canceledComposition();
+#if PLATFORM(IOS_FAMILY)
+    bool discardCompositionIfNodeIsDisconnected();
+#endif
     void didUpdateComposition();
     void didEndUserTriggeredSelectionChanges();
 

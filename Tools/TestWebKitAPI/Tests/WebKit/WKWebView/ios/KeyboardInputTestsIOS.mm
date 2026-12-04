@@ -276,6 +276,62 @@ static std::pair<RetainPtr<TestWKWebView>, RetainPtr<TestInputDelegate>> webView
     return { webViewWithAutofocusedInput(inputDelegate), inputDelegate };
 }
 
+#if USE(BROWSERENGINEKIT)
+
+@interface TextEntryContextInvalidationListener : NSObject <BETextInputDelegate>
+@property (nonatomic, readonly) NSArray<NSNumber *> *hasMarkedTextAtEachInvalidation;
+@end
+
+@implementation TextEntryContextInvalidationListener {
+    RetainPtr<NSMutableArray<NSNumber *>> _hasMarkedTextAtEachInvalidation;
+}
+
+- (instancetype)init
+{
+    if (!(self = [super init]))
+        return nil;
+
+    _hasMarkedTextAtEachInvalidation = adoptNS([[NSMutableArray alloc] init]);
+    return self;
+}
+
+- (NSArray<NSNumber *> *)hasMarkedTextAtEachInvalidation
+{
+    return _hasMarkedTextAtEachInvalidation.get();
+}
+
+- (void)invalidateTextEntryContextForTextInput:(id<BETextInput>)textInput
+{
+    [_hasMarkedTextAtEachInvalidation addObject:@([static_cast<id<UIWKInteractionViewProtocol>>(textInput) hasMarkedText])];
+}
+
+// Empty stubs for delegate protocol conformance.
+
+- (void)selectionWillChangeForTextInput:(id<BETextInput>)textInput
+{
+}
+
+- (void)selectionDidChangeForTextInput:(id<BETextInput>)textInput
+{
+}
+
+- (BOOL)shouldDeferEventHandlingToSystemForTextInput:(id<BETextInput>)textInput context:(BEKeyEntryContext *)keyEventContext
+{
+    return NO;
+}
+
+- (void)textInput:(id<BETextInput>)textInput setCandidateSuggestions:(NSArray<BETextSuggestion *> *)suggestions
+{
+}
+
+- (void)textInput:(id<BETextInput>)textInput deferReplaceTextActionToSystem:(id)sender
+{
+}
+
+@end
+
+#endif // USE(BROWSERENGINEKIT)
+
 namespace TestWebKitAPI {
 
 TEST(KeyboardInputTests, FormNavigationAssistantBarButtonItems)
@@ -1185,6 +1241,68 @@ TEST(KeyboardInputTests, NoCrashWhenDiscardingMarkedText)
 
     Util::runFor(100_ms);
 }
+
+// Simulates an input method that has composed text in an input:
+// 1. Loads a page with a focused input.
+// 2. Sets "nihao" as the marked text of the input.
+// 3. Waits for the editor state that reports the composition.
+static RetainPtr<TestWKWebView> webViewWithMarkedTextInInput(const RetainPtr<TestInputDelegate>& inputDelegate)
+{
+    RetainPtr webView = webViewWithAutofocusedInput(inputDelegate);
+    auto contentView = [webView textInputContentView];
+    [contentView setMarkedText:@"nihao" selectedRange:NSMakeRange(5, 0)];
+    [webView waitForNextPresentationUpdate];
+    EXPECT_TRUE([contentView hasMarkedText]);
+    EXPECT_NOT_NULL([contentView markedTextRange]);
+    return webView;
+}
+
+static void checkMarkedTextIsDiscardedWhenPageRuns(NSString *script)
+{
+    RetainPtr inputDelegate = adoptNS([TestInputDelegate new]);
+    RetainPtr webView = webViewWithMarkedTextInInput(inputDelegate);
+
+    [webView stringByEvaluatingJavaScript:script];
+    [webView waitForNextPresentationUpdate];
+
+    EXPECT_FALSE([[webView textInputContentView] hasMarkedText]);
+    EXPECT_NULL([[webView textInputContentView] markedTextRange]);
+}
+
+TEST(KeyboardInputTests, MarkedTextIsDiscardedWhenPageClearsInputValue)
+{
+    checkMarkedTextIsDiscardedWhenPageRuns(@"document.querySelector('input').value = ''");
+}
+
+TEST(KeyboardInputTests, MarkedTextIsDiscardedWhenPageClearsInputWithSetRangeText)
+{
+    checkMarkedTextIsDiscardedWhenPageRuns(@"let input = document.querySelector('input'); input.setSelectionRange(0, input.value.length); input.setRangeText('')");
+}
+
+TEST(KeyboardInputTests, MarkedTextIsDiscardedWhenPageReplacesInputValue)
+{
+    checkMarkedTextIsDiscardedWhenPageRuns(@"document.querySelector('input').value = '*'");
+}
+
+#if USE(BROWSERENGINEKIT)
+
+TEST(KeyboardInputTests, LastTextEntryContextInvalidationHasNoMarkedTextAfterPageClearsInputValue)
+{
+    RetainPtr listener = adoptNS([[TextEntryContextInvalidationListener alloc] init]);
+    RetainPtr inputDelegate = adoptNS([TestInputDelegate new]);
+    RetainPtr webView = webViewWithMarkedTextInInput(inputDelegate);
+    EXPECT_NOT_NULL([webView asyncTextInput]);
+    [webView asyncTextInput].asyncInputDelegate = listener.get();
+
+    [webView stringByEvaluatingJavaScript:@"document.querySelector('input').value = ''"];
+    [webView waitForNextPresentationUpdate];
+
+    NSArray<NSNumber *> *hasMarkedTextAtEachInvalidation = [listener hasMarkedTextAtEachInvalidation];
+    EXPECT_GT(hasMarkedTextAtEachInvalidation.count, 0U);
+    EXPECT_FALSE([hasMarkedTextAtEachInvalidation.lastObject boolValue]);
+}
+
+#endif // USE(BROWSERENGINEKIT)
 
 TEST(KeyboardInputTests, NoCrashWithEmptyAttributedMarkedText)
 {

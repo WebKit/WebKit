@@ -2385,6 +2385,9 @@ void Editor::confirmComposition()
     }
 #endif
 
+    if (discardCompositionIfNodeIsDisconnected())
+        return;
+
     if (!m_compositionNode)
         return;
     setComposition(compositionText(), ConfirmComposition);
@@ -2453,6 +2456,20 @@ bool Editor::cancelCompositionIfSelectionIsInvalid()
         return false;
 
     cancelComposition();
+    return true;
+}
+
+bool Editor::discardCompositionIfNodeIsDisconnected()
+{
+    if (!m_compositionNode || m_compositionNode->isConnected())
+        return false;
+
+    // Forget a composition whose text node the page removed from the document, for example by setting the field's value.
+    // Otherwise selecting the composition fails and clears the selection.
+    m_compositionNode = nullptr;
+    m_customCompositionUnderlines.clear();
+    m_customCompositionHighlights.clear();
+    m_customCompositionAnnotations.clear();
     return true;
 }
 
@@ -2626,6 +2643,7 @@ void Editor::setComposition(const String& text, const Vector<CompositionUnderlin
     // See https://bugs.webkit.org/show_bug.cgi?id=46868
     document->updateStyleIfNeeded();
 
+    discardCompositionIfNodeIsDisconnected();
     selectComposition();
 
     if (document->selection().isNone())
