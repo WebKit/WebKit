@@ -1132,18 +1132,6 @@ void RenderElement::styleWillChange(Style::Difference diff, const Style::Compute
                 enclosingFragmentedFlow->removeFlowChildInfo(*this);
         };
         invalidateEnclosingFragmentedFlowInfoIfNeeded();
-
-        // reset style flags
-        if (diff == Style::DifferenceResult::Layout || diff == Style::DifferenceResult::LayoutOutOfFlowMovementOnly) {
-            setFloating(false);
-            clearPositionedState();
-        }
-
-        setHorizontalWritingMode(true);
-        setHasVisibleBoxDecorations(false);
-        setHasNonVisibleOverflow(false);
-        setHasTransformRelatedProperty(false);
-        setHasReflection(false);
     }
 
     updateContentVisibilityDocumentStateIfNeeded();

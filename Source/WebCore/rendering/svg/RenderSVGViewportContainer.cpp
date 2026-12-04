@@ -129,8 +129,7 @@ void RenderSVGViewportContainer::updateFromStyle()
     // outermost (anonymous) viewport container always takes a layer, it must not install its own overflow
     // clip, which would clip (and corrupt the clip rects of, e.g. filter backgrounds for) descendants
     // through a coordinate space RenderSVGRoot already accounts for.
-    if (!isOutermostSVGViewportContainer() && SVGRenderSupport::isOverflowHidden(*this))
-        setHasNonVisibleOverflow();
+    setHasNonVisibleOverflow(!isOutermostSVGViewportContainer() && SVGRenderSupport::isOverflowHidden(*this));
 }
 
 inline AffineTransform viewBoxToViewTransform(const SVGSVGElement& svgSVGElement, const FloatSize& viewportSize)
