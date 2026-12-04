@@ -65,14 +65,34 @@ void InputMethodFilter::committedCallback(InputMethodFilter* filter, const char*
     filter->committed(compositionString);
 }
 
-void InputMethodFilter::deleteSurroundingCallback(InputMethodFilter* filter, int offset, unsigned characterCount)
+void InputMethodFilter::deleteSurroundingCallback(InputMethodFilter* filter, int offset, unsigned count)
 {
-    filter->deleteSurrounding(offset, characterCount);
+    filter->deleteSurrounding(offset, count, InputMethodOffsetUnit::UTF16CodeUnits);
+}
+
+void InputMethodFilter::deleteSurroundingCodePointsCallback(InputMethodFilter* filter, int offset, unsigned count)
+{
+    filter->deleteSurrounding(offset, count, InputMethodOffsetUnit::CodePoints);
+}
+
+void InputMethodFilter::deleteSurroundingBytesCallback(InputMethodFilter* filter, int offset, unsigned count)
+{
+    filter->deleteSurrounding(offset, count, InputMethodOffsetUnit::UTF8Bytes);
 }
 
 void InputMethodFilter::setSelectionCallback(InputMethodFilter* filter, int start, int end)
 {
-    filter->setSelection(start, end);
+    filter->setSelection(start, end, InputMethodOffsetUnit::UTF16CodeUnits);
+}
+
+void InputMethodFilter::setSelectionCodePointsCallback(InputMethodFilter* filter, int start, int end)
+{
+    filter->setSelection(start, end, InputMethodOffsetUnit::CodePoints);
+}
+
+void InputMethodFilter::setSelectionBytesCallback(InputMethodFilter* filter, int start, int end)
+{
+    filter->setSelection(start, end, InputMethodOffsetUnit::UTF8Bytes);
 }
 
 void InputMethodFilter::setContext(WebKitInputMethodContext* context)
@@ -101,7 +121,11 @@ void InputMethodFilter::setContext(WebKitInputMethodContext* context)
     g_signal_connect_swapped(m_context.get(), "preedit-finished", G_CALLBACK(preeditFinishedCallback), this);
     g_signal_connect_swapped(m_context.get(), "committed", G_CALLBACK(committedCallback), this);
     g_signal_connect_swapped(m_context.get(), "delete-surrounding", G_CALLBACK(deleteSurroundingCallback), this);
+    g_signal_connect_swapped(m_context.get(), "delete-surrounding-code-points", G_CALLBACK(deleteSurroundingCodePointsCallback), this);
+    g_signal_connect_swapped(m_context.get(), "delete-surrounding-bytes", G_CALLBACK(deleteSurroundingBytesCallback), this);
     g_signal_connect_swapped(m_context.get(), "set-selection", G_CALLBACK(setSelectionCallback), this);
+    g_signal_connect_swapped(m_context.get(), "set-selection-code-points", G_CALLBACK(setSelectionCodePointsCallback), this);
+    g_signal_connect_swapped(m_context.get(), "set-selection-bytes", G_CALLBACK(setSelectionBytesCallback), this);
     webkitInputMethodContextSetSurroundingRequestHandler(m_context.get(), [this](GRefPtr<GTask>&& task) {
         requestSurrounding(WTF::move(task));
     });
@@ -521,8 +545,8 @@ void InputMethodFilter::inputMethodEditWasMade(InputMethodEditIdentifier lastEdi
     notifyPredictedSurrounding();
 }
 
-// Applies an edit to the surrounding text as WebPage applies it, in UTF-16 code units. The surrounding text leaves the
-// composition out, with the cursor at its start. Returns false when the edit's effect can't be told here.
+// Applies an edit to the surrounding text as WebPage applies it. The surrounding text leaves the composition out, with
+// the cursor at its start. Returns false when the edit's effect can't be told here.
 bool InputMethodFilter::applyPendingEdit(Surrounding& surrounding, const PendingEdit& edit)
 {
     auto& text = surrounding.text;
@@ -549,12 +573,16 @@ bool InputMethodFilter::applyPendingEdit(Surrounding& surrounding, const Pending
         return true;
     case PendingEdit::Type::Delete:
     case PendingEdit::Type::SetSelection: {
-        // Counted from the start of the selection; an offset before the start of the field does nothing. A
-        // boundary inside a surrogate pair is moved out of it.
-        if (edit.offset < -static_cast<int64_t>(selectionStart))
+        // Counted from the start of the selection, in the edit's unit; an offset before the start of the field does
+        // nothing. A boundary inside a character is moved out of it.
+        auto textBefore = StringView(text).left(selectionStart);
+        auto textAfter = StringView(text).substring(selectionStart);
+        auto startOffset = inputMethodOffsetInUTF16CodeUnits(textBefore, textAfter, edit.offset, edit.unit, edit.count ? InputMethodOffsetRounding::Backward : InputMethodOffsetRounding::Forward);
+        auto endOffset = inputMethodOffsetInUTF16CodeUnits(textBefore, textAfter, edit.offset + edit.count, edit.unit, InputMethodOffsetRounding::Forward);
+        if (!startOffset || !endOffset || *startOffset < -static_cast<int64_t>(selectionStart))
             return true;
-        uint64_t start = std::min<uint64_t>(static_cast<int64_t>(selectionStart) + edit.offset, length);
-        uint64_t end = std::min<uint64_t>(start + edit.count, length);
+        uint64_t start = std::min<uint64_t>(static_cast<int64_t>(selectionStart) + *startOffset, length);
+        uint64_t end = std::min<uint64_t>(static_cast<int64_t>(selectionStart) + *endOffset, length);
         if (start == end) {
             if (splitsSurrogatePair(start))
                 end = ++start;
@@ -797,7 +825,7 @@ void InputMethodFilter::committed(const char* compositionString)
     inputMethodEditWasMade(lastEditID, { PendingEdit::Type::Commit, std::exchange(m_compositionResult, { }) });
 }
 
-void InputMethodFilter::deleteSurrounding(int offset, unsigned characterCount)
+void InputMethodFilter::deleteSurrounding(int offset, unsigned count, InputMethodOffsetUnit unit)
 {
     if (!isEnabled())
         return;
@@ -808,11 +836,11 @@ void InputMethodFilter::deleteSurrounding(int offset, unsigned characterCount)
     auto* webView = webkitInputMethodContextGetWebView(m_context.get());
     ASSERT(webView);
     auto lastEditID = page().lastInputMethodEditID();
-    webkitWebViewDeleteSurrounding(webView, offset, characterCount);
-    inputMethodEditWasMade(lastEditID, { PendingEdit::Type::Delete, { }, offset, characterCount });
+    webkitWebViewDeleteSurrounding(webView, offset, count, unit);
+    inputMethodEditWasMade(lastEditID, { PendingEdit::Type::Delete, { }, offset, count, unit });
 }
 
-void InputMethodFilter::setSelection(int start, int end)
+void InputMethodFilter::setSelection(int start, int end, InputMethodOffsetUnit unit)
 {
     if (!isEnabled())
         return;
@@ -823,10 +851,10 @@ void InputMethodFilter::setSelection(int start, int end)
     auto* webView = webkitInputMethodContextGetWebView(m_context.get());
     ASSERT(webView);
     auto lastEditID = page().lastInputMethodEditID();
-    webkitWebViewSetSelectionForInputMethod(webView, start, end);
+    webkitWebViewSetSelectionForInputMethod(webView, start, end, unit);
     // The input method moved the selection itself, so the state that shows it there isn't a change by the page.
     auto [first, last] = std::minmax<int64_t>(start, end);
-    inputMethodEditWasMade(lastEditID, { PendingEdit::Type::SetSelection, { }, first, static_cast<unsigned>(last - first) });
+    inputMethodEditWasMade(lastEditID, { PendingEdit::Type::SetSelection, { }, first, static_cast<unsigned>(last - first), unit });
 }
 
 void InputMethodFilter::cancelComposition()

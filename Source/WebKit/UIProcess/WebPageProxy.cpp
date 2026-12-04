@@ -20216,27 +20216,29 @@ void WebPageProxy::cancelComposition(const String& compositionString)
     });
 }
 
-void WebPageProxy::deleteSurrounding(int64_t offset, unsigned characterCount)
+// The offset and the count go to the web process in the input method's unit: only the text the page has when it applies
+// the edit tells how many UTF-16 code units they are.
+void WebPageProxy::deleteSurrounding(int64_t offset, unsigned count, InputMethodOffsetUnit unit)
 {
     if (!hasRunningProcess())
         return;
 
-    sendOrQueueInputMethodEdit([offset, characterCount, editID = nextInputMethodEditID()](WebPageProxy& page) {
+    sendOrQueueInputMethodEdit([offset, count, unit, editID = nextInputMethodEditID()](WebPageProxy& page) {
         page.inputMethodEditWasSent(page.focusedOrMainFrameProcess(), editID);
-        page.sendToFocusedOrMainFrameProcess(Messages::WebPage::DeleteSurrounding(offset, characterCount, editID));
+        page.sendToFocusedOrMainFrameProcess(Messages::WebPage::DeleteSurrounding(offset, count, unit, editID));
     });
 }
 
 // A selection set by the input method is an edit like the others: it goes behind the keys and edits queued before it,
 // and what the input method does next counts from where it leaves the caret.
-void WebPageProxy::setSelectionForInputMethod(int64_t start, int64_t end)
+void WebPageProxy::setSelectionForInputMethod(int64_t start, int64_t end, InputMethodOffsetUnit unit)
 {
     if (!hasRunningProcess())
         return;
 
-    sendOrQueueInputMethodEdit([start, end, editID = nextInputMethodEditID()](WebPageProxy& page) {
+    sendOrQueueInputMethodEdit([start, end, unit, editID = nextInputMethodEditID()](WebPageProxy& page) {
         page.inputMethodEditWasSent(page.focusedOrMainFrameProcess(), editID);
-        page.sendToFocusedOrMainFrameProcess(Messages::WebPage::SetSelectionForInputMethod(start, end, editID));
+        page.sendToFocusedOrMainFrameProcess(Messages::WebPage::SetSelectionForInputMethod(start, end, unit, editID));
     });
 }
 

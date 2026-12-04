@@ -1984,6 +1984,7 @@ def headers_for_type(type, for_implementation_file=False):
         'WebKit::IPCTesterPayload': ['"IPCTesterPayload.h"'],
         'WebKit::IPCTesterVariant': ['"IPCTesterPayload.h"'],
         'WebKit::InputMethodEditIdentifier': ['"IdentifierTypes.h"'],
+        'WebKit::InputMethodOffsetUnit': ['"InputMethodState.h"'],
         'WebKit::InputType': ['"FocusedElementInformation.h"'],
         'WebKit::JSObjectID': ['"JavaScriptEvaluationResult.h"'],
         'WebKit::SnapshotOption': ['"ImageOptions.h"'],

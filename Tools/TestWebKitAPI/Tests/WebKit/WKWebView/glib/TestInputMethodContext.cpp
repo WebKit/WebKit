@@ -3351,6 +3351,10 @@ static void testWebKitInputMethodContextTypeChange(InputMethodTest* test, gconst
 //   preedit-end                preedit-changed with no preedit, then preedit-finished
 //   delete OFFSET COUNT        delete-surrounding, in WebKit's units (UTF-16 code units)
 //   select START END           set-selection, both counted from the selection start in UTF-16 code units
+//   delete-cp OFFSET COUNT     delete-surrounding-code-points
+//   delete-bytes OFFSET COUNT  delete-surrounding-bytes
+//   select-cp START END        set-selection-code-points
+//   select-bytes START END     set-selection-bytes
 //   key NAME                   a key press and release that goes through the input method: a single ASCII
 //                              character, BackSpace, Return, space, Left, Right or Shift
 //   click X Y                  a click at a point of the view (the field is at the top left, 300x60)
@@ -3487,6 +3491,98 @@ static const InputMethodTranscript inputMethodTranscripts[] = {
         commit b
         expect ab
         expect-composition ""
+    )T" },
+    // A deletion counted in bytes is converted against the text the field has when it is applied: the second one
+    // counts the emoji as 4 bytes after the first one removed the "b".
+    { "delete-bytes-emoji", R"T(
+        commit a😀b
+        delete-bytes -1 1
+        delete-bytes -4 4
+        commit c
+        expect ac
+        expect-composition ""
+        expect-resets 0
+    )T" },
+    // A deletion counted in code points: a family emoji is 5 of them, 8 UTF-16 code units.
+    { "delete-code-points-zwj", R"T(
+        commit a👨‍👩‍👧b
+        delete-cp -1 1
+        delete-cp -5 5
+        commit c
+        expect ac
+        expect-composition ""
+        expect-resets 0
+    )T" },
+    // Deletions after the cursor, in code points and in bytes.
+    { "delete-units-after-cursor", R"T(
+        commit a😀😀b
+        wait 100
+        select -6 -6
+        wait 100
+        delete-cp 2 1
+        delete-bytes 0 1
+        commit c
+        expect a😀c
+        expect-composition ""
+        expect-resets 0
+    )T" },
+    // A byte range that ends inside a character deletes the whole character, as a UTF-16 range that splits a
+    // surrogate pair does.
+    { "delete-bytes-inside-character", R"T(
+        commit aéb
+        delete-bytes -3 1
+        commit c
+        expect acb
+        expect-composition ""
+        expect-resets 0
+    )T" },
+    // A deletion that starts before the field is refused in every unit.
+    { "delete-units-before-start", R"T(
+        commit 😀
+        delete-cp -2 1
+        delete-bytes -5 1
+        commit b
+        expect 😀b
+        expect-composition ""
+        expect-resets 0
+    )T" },
+    // A selection counted in code points.
+    { "set-selection-code-points", R"T(
+        commit a😀b😀c
+        wait 100
+        select-cp -3 -1
+        wait 100
+        commit X
+        expect a😀Xc
+        expect-composition ""
+        expect-resets 0
+    )T" },
+    // A caret set in bytes, then two deletions of one byte each.
+    { "set-selection-bytes-emoji", R"T(
+        commit ab😀
+        wait 100
+        select-bytes -4 -4
+        wait 100
+        delete-bytes -1 1
+        delete-bytes -1 1
+        commit c
+        expect c😀
+        expect-composition ""
+        expect-resets 0
+    )T" },
+    // A byte selection whose ends are inside a character takes the whole character; a caret goes after it.
+    { "set-selection-bytes-inside-character", R"T(
+        commit a😀b😀
+        wait 100
+        select-bytes -8 -7
+        wait 100
+        commit X
+        wait 100
+        select-bytes 3 3
+        commit Y
+        expect aXb😀Y
+        expect-composition ""
+        expect-resets 0
     )T" },
     // Keys the input method lets through are applied in order with its commits.
     { "keys-and-commits", R"T(
@@ -3985,6 +4081,14 @@ static void replayInputMethodTranscript(InputMethodTest* test, const InputMethod
             auto start = static_cast<int>(g_ascii_strtoll(argv.get()[1], nullptr, 10));
             auto end = static_cast<int>(g_ascii_strtoll(argv.get()[2], nullptr, 10));
             g_signal_emit_by_name(test->m_context.get(), "set-selection", start, end, nullptr);
+        } else if (!g_strcmp0(command, "delete-cp") || !g_strcmp0(command, "delete-bytes")) {
+            auto offset = static_cast<int>(g_ascii_strtoll(argv.get()[1], nullptr, 10));
+            auto count = static_cast<unsigned>(g_ascii_strtoull(argv.get()[2], nullptr, 10));
+            g_signal_emit_by_name(test->m_context.get(), !g_strcmp0(command, "delete-cp") ? "delete-surrounding-code-points" : "delete-surrounding-bytes", offset, count, nullptr);
+        } else if (!g_strcmp0(command, "select-cp") || !g_strcmp0(command, "select-bytes")) {
+            auto start = static_cast<int>(g_ascii_strtoll(argv.get()[1], nullptr, 10));
+            auto end = static_cast<int>(g_ascii_strtoll(argv.get()[2], nullptr, 10));
+            g_signal_emit_by_name(test->m_context.get(), !g_strcmp0(command, "select-cp") ? "set-selection-code-points" : "set-selection-bytes", start, end, nullptr);
         } else if (!g_strcmp0(command, "request-state")) {
             test->requestState();
         } else if (!g_strcmp0(command, "expect-state")) {

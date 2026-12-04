@@ -3402,14 +3402,14 @@ void webkitWebViewCancelComposition(WebKitWebView* webView, const String& text)
     getPage(webView).cancelComposition(text);
 }
 
-void webkitWebViewDeleteSurrounding(WebKitWebView* webView, int offset, unsigned characterCount)
+void webkitWebViewDeleteSurrounding(WebKitWebView* webView, int offset, unsigned count, InputMethodOffsetUnit unit)
 {
-    getPage(webView).deleteSurrounding(offset, characterCount);
+    getPage(webView).deleteSurrounding(offset, count, unit);
 }
 
-void webkitWebViewSetSelectionForInputMethod(WebKitWebView* webView, int start, int end)
+void webkitWebViewSetSelectionForInputMethod(WebKitWebView* webView, int start, int end, InputMethodOffsetUnit unit)
 {
-    getPage(webView).setSelectionForInputMethod(start, end);
+    getPage(webView).setSelectionForInputMethod(start, end, unit);
 }
 
 #if PLATFORM(WPE)

@@ -200,12 +200,20 @@ struct _WebKitInputMethodContextClass {
     void     (* set_selection)      (WebKitInputMethodContext *context,
                                      int                       start,
                                      int                       end);
+    void     (* delete_surrounding_code_points) (WebKitInputMethodContext *context,
+                                                 int                       offset,
+                                                 guint                     n_code_points);
+    void     (* delete_surrounding_bytes)       (WebKitInputMethodContext *context,
+                                                 int                       offset,
+                                                 guint                     n_bytes);
+    void     (* set_selection_code_points)      (WebKitInputMethodContext *context,
+                                                 int                       start,
+                                                 int                       end);
+    void     (* set_selection_bytes)            (WebKitInputMethodContext *context,
+                                                 int                       start,
+                                                 int                       end);
 
     /*< private >*/
-    void (*_webkit_reserved1)  (void);
-    void (*_webkit_reserved2)  (void);
-    void (*_webkit_reserved3)  (void);
-    void (*_webkit_reserved4)  (void);
     void (*_webkit_reserved5)  (void);
     void (*_webkit_reserved6)  (void);
     void (*_webkit_reserved7)  (void);
