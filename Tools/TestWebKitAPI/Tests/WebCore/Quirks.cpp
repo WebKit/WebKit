@@ -720,6 +720,54 @@ TEST_F(QuirksTest, OSVersionRowsAreKeptOnlyWhenTheOSVersionMatches)
     EXPECT_TRUE(both.errors.isEmpty());
 }
 
+TEST_F(QuirksTest, WebKitVersionRowsAreKeptOnlyWhenTheWebKitVersionMatches)
+{
+    using enum WebCore::QuirkTableParseErrorKind;
+
+    auto rowWith = [](StringView webKitVersion) {
+        return makeString(R"({ "quirks": [{ "matches": ["*://*.example.com/*"], "webKitVersion": )"_s, webKitVersion, R"(, "behaviors": [{ "id": "NeedsBodyScrollbarWidthNoneDisabledQuirk" }] }] })"_s);
+    };
+    auto expectRejected = [&](ASCIILiteral webKitVersion, const String& value) {
+        auto result = WebCore::parseQuirkTable(rowWith(webKitVersion));
+        EXPECT_TRUE(result.table.quirks.isEmpty()) << webKitVersion.characters();
+        ASSERT_EQ(result.errors.size(), 1u) << webKitVersion.characters();
+        EXPECT_EQ(result.errors[0].kind, InvalidWebKitVersion);
+        EXPECT_EQ(result.errors[0].field, "webKitVersion"_s);
+        EXPECT_EQ(result.errors[0].value, value) << webKitVersion.characters();
+    };
+
+    expectRejected(R"("627")"_s, { });
+    expectRejected(R"({ })"_s, { });
+    expectRejected(R"({ "minimum": "627" })"_s, "minimum"_s);
+    expectRejected(R"({ "min": "~627" })"_s, "~627"_s);
+    expectRejected(R"({ "min": 627 })"_s, { });
+    expectRejected(R"({ "min": "628", "max": "627" })"_s, { });
+
+    auto current = WebCore::currentWebKitVersion();
+    if (!current) {
+        auto result = WebCore::parseQuirkTable(rowWith(R"({ "max": "0" })"_s));
+        EXPECT_TRUE(result.errors.isEmpty()) << describeErrors(result.errors);
+        EXPECT_EQ(result.table.quirks.size(), 1u);
+        return;
+    }
+
+    EXPECT_GT(current->majorVersion(), 0u);
+    auto isKept = [&](StringView webKitVersion) {
+        auto result = WebCore::parseQuirkTable(rowWith(webKitVersion));
+        EXPECT_TRUE(result.errors.isEmpty()) << describeErrors(result.errors);
+        return !result.table.quirks.isEmpty();
+    };
+
+    EXPECT_TRUE(isKept(R"({ "min": "1" })"_s));
+    EXPECT_TRUE(isKept(R"({ "min": "1", "max": "4294967295" })"_s));
+    EXPECT_FALSE(isKept(R"({ "max": "0" })"_s));
+    EXPECT_FALSE(isKept(R"({ "min": "4294967295" })"_s));
+
+    auto both = WebCore::parseQuirkTable(rowWith(R"({ "max": "0" }, "available": "always")"_s));
+    EXPECT_TRUE(both.table.quirks.isEmpty());
+    EXPECT_TRUE(both.errors.isEmpty());
+}
+
 TEST_F(QuirksTest, BehaviorsUnavailableInThisBuildAreDroppedWithoutAnError)
 {
     auto result = parseRow(R"({ "matches": ["*://*.example.com/*"], "behaviors": [

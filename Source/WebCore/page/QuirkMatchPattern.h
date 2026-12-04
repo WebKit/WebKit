@@ -133,6 +133,9 @@ private:
     Vector<std::pair<OS, VersionRange>, 1> m_ranges;
 };
 
+// The version of the running WebCore, from Version.xcconfig. Unknown on ports that don't define it.
+WEBCORE_EXPORT std::optional<OSVersionCondition::Version> currentWebKitVersion();
+
 class URLMatchContext {
 public:
     URLMatchContext(const URL& url)

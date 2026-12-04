@@ -73,6 +73,7 @@ enum class QuirkTableParseErrorKind : uint8_t {
     InvalidEnvironment,
     InvalidAvailableExpression,
     InvalidOSVersion,
+    InvalidWebKitVersion,
     InvalidBehaviors,
     UnknownBehavior,
     DuplicateBehavior,
