@@ -1512,7 +1512,7 @@ class Git(Scm):
         return run(
             command + ['refs/heads/{}...{}'.format(target_ref, head_ref)],
             cwd=self.root_path,
-            env={'FILTER_BRANCH_SQUELCH_WARNING': '1'},
+            env={**os.environ, 'FILTER_BRANCH_SQUELCH_WARNING': '1'},
             capture_output=True,
         ).returncode
 
@@ -1566,7 +1566,7 @@ class Git(Scm):
                 code = run(
                     command + ['HEAD...{}'.format('{}/{}'.format(remote, branch))],
                     cwd=self.root_path,
-                    env={'FILTER_BRANCH_SQUELCH_WARNING': '1'},
+                    env={**os.environ, 'FILTER_BRANCH_SQUELCH_WARNING': '1'},
                     capture_output=True,
                 ).returncode
 

@@ -232,7 +232,7 @@ class Land(Command):
                 if run(
                     command + ['{}...{}'.format(source_branch, branch_point.hash)],
                     cwd=repository.root_path,
-                    env={'FILTER_BRANCH_SQUELCH_WARNING': '1'},
+                    env={**os.environ, 'FILTER_BRANCH_SQUELCH_WARNING': '1'},
                     capture_output=True,
                 ).returncode:
                     sys.stderr.write('Failed to set reviewers\n')

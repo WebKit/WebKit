@@ -184,6 +184,7 @@ fi'''.format(
                 ] + message_filter + ['{}...{}'.format(branch, base.hash)],
                     cwd=repository.root_path,
                     env={
+                        **os.environ,
                         'FILTER_BRANCH_SQUELCH_WARNING': '1',
                         'PYTHONPATH': ':'.join(sys.path),
                         **({'WEBKITSCMPY_CANONICALIZE_IDENTIFIER_TRAILER': identifier_template.to_json()} if args.identifier else {}),
