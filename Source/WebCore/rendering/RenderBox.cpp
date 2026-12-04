@@ -588,8 +588,7 @@ void RenderBox::updateFromStyle()
 
     setFloating(!isOutOfFlowPositioned() && styleToUse->floating() != Float::None);
 
-    if (computeHasNonVisibleOverflow(*this, styleToUse))
-        setHasNonVisibleOverflow();
+    setHasNonVisibleOverflow(computeHasNonVisibleOverflow(*this, styleToUse));
     setHasTransformRelatedProperty(computeHasTransformRelatedProperty(*this, styleToUse));
     setHasReflection(!styleToUse->boxReflect().isNone());
 }
