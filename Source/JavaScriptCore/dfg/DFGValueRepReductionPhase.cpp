@@ -53,10 +53,132 @@ public:
         changed |= convertValueRepsToUnboxed<DoubleRepUse>();
         changed |= convertValueRepsToUnboxed<Int52RepUse>();
         changed |= convertValueRepsToUnboxed<Int32Use>();
+        changed |= addInt32PhisForTruncatedPhis();
         return changed;
     }
 
 private:
+    // ValueToInt32 gives the same result on a number and on its int32 truncation, so it can read an Int32 Phi.
+    // The original Phi stays because OSR exit must still see the untruncated value.
+    bool addInt32PhisForTruncatedPhis()
+    {
+        HashMap<Node*, Vector<Node*>> usersOf;
+        for (BasicBlock* block : m_graph.blocksInNaturalOrder()) {
+            for (Node* node : *block) {
+                if (node->op() == ValueToInt32 && node->child1()->op() == Phi && node->child1()->hasJSResult())
+                    usersOf.add(node->child1().node(), Vector<Node*>());
+            }
+        }
+        if (usersOf.isEmpty())
+            return false;
+
+        for (BasicBlock* block : m_graph.blocksInNaturalOrder()) {
+            for (Node* node : *block) {
+                Vector<Node*, 3> alreadyAdded;
+                m_graph.doToChildren(node, [&](Edge edge) {
+                    if (alreadyAdded.contains(edge.node()))
+                        return;
+                    auto iter = usersOf.find(edge.node());
+                    if (iter == usersOf.end())
+                        return;
+                    iter->value.append(node);
+                    alreadyAdded.append(edge.node());
+                });
+            }
+        }
+
+        PhiChildren phiChildren(m_graph);
+
+        auto canTruncateIncomingValue = [&](Node* incoming) {
+            if (incoming->hasInt32Result())
+                return true;
+            if (incoming->op() == ValueRep)
+                return incoming->child1().useKind() == DoubleRepUse;
+            if (incoming->op() == JSConstant)
+                return incoming->asJSValue().isNumber();
+            return false;
+        };
+
+        HashSet<Node*> phisToSplit;
+        for (auto& [phi, users] : usersOf) {
+            bool hasTruncatingUser = false;
+            bool ok = true;
+            for (Node* user : users) {
+                switch (user->op()) {
+                case ValueToInt32:
+                    hasTruncatingUser = true;
+                    break;
+                case MovHint:
+                case PutHint:
+                    break;
+                default:
+                    ok = false;
+                    break;
+                }
+                if (!ok)
+                    break;
+            }
+            if (!ok || !hasTruncatingUser)
+                continue;
+
+            bool hasDoubleIncomingValue = false;
+            phiChildren.forAllIncomingValues(phi, [&](Node* incoming) {
+                if (!canTruncateIncomingValue(incoming))
+                    ok = false;
+                else if (incoming->op() == ValueRep)
+                    hasDoubleIncomingValue = true;
+            });
+            if (ok && hasDoubleIncomingValue)
+                phisToSplit.add(phi);
+        }
+        if (phisToSplit.isEmpty())
+            return false;
+
+        HashMap<Node*, Node*> int32PhiFor;
+        for (BasicBlock* block : m_graph.blocksInNaturalOrder()) {
+            for (unsigned i = 0; i < block->size(); ++i) {
+                Node* node = block->at(i);
+                if (node->op() != Phi || !phisToSplit.contains(node))
+                    continue;
+                Node* int32Phi = m_insertionSet.insertNode(i + 1, SpecInt32Only, Phi, node->origin);
+                int32Phi->mergeFlags(NodeResultInt32);
+                int32PhiFor.add(node, int32Phi);
+            }
+            m_insertionSet.execute(block);
+        }
+
+        for (BasicBlock* block : m_graph.blocksInNaturalOrder()) {
+            for (unsigned i = 0; i < block->size(); ++i) {
+                Node* upsilon = block->at(i);
+                if (upsilon->op() != Upsilon)
+                    continue;
+                auto iter = int32PhiFor.find(upsilon->phi());
+                if (iter == int32PhiFor.end())
+                    continue;
+                Node* incoming = upsilon->child1().node();
+                Node* truncated = nullptr;
+                if (incoming->hasInt32Result())
+                    truncated = incoming;
+                else if (incoming->op() == ValueRep)
+                    truncated = m_insertionSet.insertNode(i, SpecInt32Only, ValueToInt32, upsilon->origin, Edge(incoming->child1().node(), DoubleRepUse));
+                else {
+                    ASSERT(incoming->op() == JSConstant);
+                    truncated = m_insertionSet.insertConstant(i, upsilon->origin, jsNumber(toInt32(incoming->asJSValue().asNumber())));
+                }
+                m_insertionSet.insertNode(i, SpecNone, Upsilon, upsilon->origin, OpInfo(iter->value), Edge(truncated, KnownInt32Use));
+            }
+            m_insertionSet.execute(block);
+        }
+
+        for (auto& [phi, int32Phi] : int32PhiFor) {
+            for (Node* user : usersOf.find(phi)->value) {
+                if (user->op() == ValueToInt32)
+                    user->convertToIdentityOn(int32Phi);
+            }
+        }
+        return true;
+    }
+
     template<UseKind useKind>
     bool convertValueRepsToUnboxed()
     {
