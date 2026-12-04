@@ -1,0 +1,72 @@
+<!DOCTYPE html><!-- webkit-test-runner [ HTMLInCanvasEnabled=true ] -->
+<html>
+<head>
+<style>
+    .composited {
+        will-change: transform;
+        width: 50px;
+        height: 50px;
+        background-color: green;
+    }
+</style>
+</head>
+<body>
+<p>A layer that is created in a rendering update and removed by a canvas paint event handler of the same update should not crash the next update.</p>
+<canvas id="canvas" width="10" height="10"></canvas>
+<div id="container"></div>
+<pre id="result"></pre>
+<script>
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+}
+
+function nextFrame()
+{
+    return new Promise((resolve) => requestAnimationFrame(() => resolve()));
+}
+
+function finish(message)
+{
+    document.getElementById("result").textContent = message;
+    if (window.testRunner)
+        testRunner.notifyDone();
+}
+
+async function runTest()
+{
+    const canvas = document.getElementById("canvas");
+    if (!canvas.requestPaint) {
+        finish("FAIL: HTMLCanvasElement.requestPaint() is not available.");
+        return;
+    }
+
+    await nextFrame();
+    await nextFrame();
+
+    const box = document.createElement("div");
+    box.className = "composited";
+
+    // The canvas paint event is dispatched after the layer tree of this
+    // rendering update was committed, so the new layer of the box is already
+    // a child of its parent layer when the handler removes the box again.
+    const paintEventDispatched = new Promise((resolve) => {
+        canvas.addEventListener("paint", () => {
+            box.remove();
+            resolve();
+        }, { once: true });
+    });
+    document.getElementById("container").appendChild(box);
+    canvas.requestPaint();
+    await paintEventDispatched;
+
+    for (let i = 0; i < 3; ++i)
+        await nextFrame();
+
+    finish(box.isConnected ? "FAIL: the box is still in the document." : "PASS: no crash.");
+}
+
+window.addEventListener("load", runTest);
+</script>
+</body>
+</html>
