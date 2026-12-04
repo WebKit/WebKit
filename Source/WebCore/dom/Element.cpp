@@ -138,6 +138,7 @@
 #include "RenderWidgetInlines.h"
 #include "ResolvedStyle.h"
 #include "SVGDocumentExtensions.h"
+#include "SVGElementInlines.h"
 #include "SVGElementTypeHelpers.h"
 #include "SVGNames.h"
 #include "SVGSVGElement.h"
@@ -2873,6 +2874,39 @@ void Element::classAttributeChanged(const AtomString& newClassString, AttributeM
     if (!newClassNames.isEmpty() && newClassNames.keyString() != newClassString)
         m_elementData->setIdOrClassMayBeFoldedForQuirksMode(true);
     protect(m_elementData)->setClassNames(WTF::move(newClassNames));
+}
+
+// A class token matches a prefix (e.g. ".foo-*") if it starts with the prefix, has at least
+// one character beyond it, and that character isn't also a hyphen.
+// https://drafts.csswg.org/selectors-5/#class-prefix
+static bool classNameMatchesPrefix(StringView className, StringView prefix)
+{
+    if (className.length() <= prefix.length())
+        return false;
+    if (!className.startsWith(prefix))
+        return false;
+    return className[prefix.length()] != '-';
+}
+
+static bool classNamesMatchPrefix(const SpaceSplitString& classNames, StringView prefix)
+{
+    return std::ranges::any_of(classNames, [&](auto& className) {
+        return classNameMatchesPrefix(className, prefix);
+    });
+}
+
+bool Element::hasClassNamePrefix(StringView prefix) const
+{
+    if (!hasClass())
+        return false;
+
+    auto& classNames = elementData()->classNames();
+    if (document().inQuirksMode()) [[unlikely]] {
+        auto classString = is<SVGElement>(*this) ? downcast<SVGElement>(*this).className() : attributeWithoutSynchronization(HTMLNames::classAttr);
+        if (classString != classNames.keyString())
+            return classNamesMatchPrefix(SpaceSplitString { classString, SpaceSplitString::ShouldFoldCase::No }, prefix);
+    }
+    return classNamesMatchPrefix(classNames, prefix);
 }
 
 void Element::partAttributeChanged(const AtomString& newValue)
