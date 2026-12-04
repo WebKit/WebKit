@@ -119,6 +119,7 @@ public:
 
     virtual bool supportsAsyncScrolling() const { return false; }
     virtual bool usesDelegatedPageScaling() const { return false; }
+    virtual bool usesUIProcessFindOverlay() const { return false; }
     virtual WebCore::DelegatedScrollingMode delegatedScrollingMode() const;
 
     virtual void registerScrollingTree() { }

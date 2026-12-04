@@ -265,7 +265,7 @@ void DocumentMarkerController::updateRectsForInvalidatedMarkersOfType(DocumentMa
     }
 }
 
-Vector<FloatRect> DocumentMarkerController::renderedRectsForMarkers(DocumentMarkerType type)
+Vector<FloatRect> DocumentMarkerController::renderedRectsForMarkers(DocumentMarkerType type, ShouldClipToFrame shouldClip)
 {
     Vector<FloatRect> result;
 
@@ -282,9 +282,9 @@ Vector<FloatRect> DocumentMarkerController::renderedRectsForMarkers(DocumentMark
 
     updateRectsForInvalidatedMarkersOfType(type);
 
-    bool isSubframe = !frame->isMainFrame();
+    bool clipsToFrame { shouldClip == ShouldClipToFrame::Yes && !frame->isMainFrame() };
     IntRect subframeClipRect;
-    if (isSubframe)
+    if (clipsToFrame)
         subframeClipRect = frameView->windowToContents(frameView->windowClipRect());
 
     for (auto& nodeMarkers : m_markers) {
@@ -306,7 +306,7 @@ Vector<FloatRect> DocumentMarkerController::renderedRectsForMarkers(DocumentMark
             }
 
             // Clip subframe document markers by their frame.
-            if (isSubframe) {
+            if (clipsToFrame) {
                 for (auto& rect : renderedRects)
                     rect.intersect(subframeClipRect);
             }
