@@ -38,6 +38,7 @@
 #import "WindowsKeyboardCodes.h"
 #import <wtf/MonotonicTime.h>
 #import <wtf/ObjCRuntimeExtras.h>
+#import <wtf/cocoa/TypeCastsCocoa.h>
 
 namespace WebCore {
 
