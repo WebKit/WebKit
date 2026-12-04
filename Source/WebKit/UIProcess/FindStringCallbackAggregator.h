@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include "FindRequestIdentifier.h"
 #include <WebCore/FrameIdentifier.h>
 #include <wtf/CompletionHandler.h>
 #include <wtf/WeakPtr.h>
@@ -38,13 +39,13 @@ enum class FindOptions : uint16_t;
 
 class FindStringCallbackAggregator : public RefCounted<FindStringCallbackAggregator> {
 public:
-    static Ref<FindStringCallbackAggregator> create(WebPageProxy&, const String&, OptionSet<FindOptions>, unsigned maxMatchCount, CompletionHandler<void(bool)>&&);
-    void foundString(std::optional<WebCore::FrameIdentifier>, uint32_t matchCount, bool didWrap);
+    static Ref<FindStringCallbackAggregator> create(WebPageProxy&, FindRequestIdentifier, const String&, OptionSet<FindOptions>, unsigned maxMatchCount, CompletionHandler<void(bool)>&&);
+    void foundString(std::optional<WebCore::FrameIdentifier>, uint32_t matchCount, int32_t matchIndex, bool didWrap);
     void foundMatchCountsByFrame(Vector<std::pair<WebCore::FrameIdentifier, uint32_t>>&&);
     ~FindStringCallbackAggregator();
 
 private:
-    FindStringCallbackAggregator(WebPageProxy&, const String&, OptionSet<FindOptions>, unsigned maxMatchCount, CompletionHandler<void(bool)>&&);
+    FindStringCallbackAggregator(WebPageProxy&, FindRequestIdentifier, const String&, OptionSet<FindOptions>, unsigned maxMatchCount, CompletionHandler<void(bool)>&&);
 
     RefPtr<WebFrameProxy> incrementFrame(WebFrameProxy&);
     bool shouldTargetFrame(WebFrameProxy&, WebFrameProxy& focusedFrame, bool didWrap);
@@ -52,10 +53,14 @@ private:
 
     struct FrameMatchResult {
         uint32_t matchCount { 0 };
+        int32_t matchIndex { 0 };
         bool didWrap { false };
     };
 
+    static void notifyFindClient(WebPageProxy&, const String&, uint32_t matchCount, uint32_t indexOffset, const std::optional<FrameMatchResult>& targetFrameResult);
+
     WeakPtr<WebPageProxy> m_page;
+    FindRequestIdentifier m_findRequestID;
     String m_string;
     OptionSet<FindOptions> m_options;
     unsigned m_maxMatchCount;
