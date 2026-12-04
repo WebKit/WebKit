@@ -30,6 +30,7 @@
 #include "CommonSlowPathsInlines.h"
 #include "JIT.h"
 #include "JSCInlines.h"
+#include <wtf/Borrow.h>
 
 namespace JSC {
 
@@ -266,7 +267,7 @@ ALWAYS_INLINE void JIT::emitJumpSlowToHot(Jump jump, int relativeOffset)
 {
     ASSERT(m_bytecodeIndex); // This method should only be called during hot/cold path generation, so that m_bytecodeIndex is set.
 
-    jump.linkTo(m_labels[m_bytecodeIndex.offset() + relativeOffset], this);
+    jump.linkTo(borrow(m_labels)[m_bytecodeIndex.offset() + relativeOffset], this);
 }
 
 #if ENABLE(SAMPLING_FLAGS)

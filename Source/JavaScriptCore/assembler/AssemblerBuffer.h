@@ -33,6 +33,7 @@
 #include <JavaScriptCore/JITCompilationEffort.h>
 #include <JavaScriptCore/Options.h>
 #include <JavaScriptCore/SecureARM64EHashPinsInlines.h>
+#include <limits>
 #include <stdint.h>
 #include <string.h>
 #include <wtf/Assertions.h>
@@ -66,7 +67,9 @@ namespace JSC {
     DECLARE_ALLOCATOR_WITH_HEAP_IDENTIFIER(AssemblerData);
 
     struct AssemblerLabel {
-        inline AssemblerLabel() { setOffset(std::numeric_limits<uint32_t>::max()); }
+        static constexpr uint32_t invalidOffset = std::numeric_limits<uint32_t>::max();
+
+        inline AssemblerLabel() { setOffset(invalidOffset); }
         inline AssemblerLabel(const AssemblerLabel& other) { setOffset(other.offset()); }
         inline AssemblerLabel(AssemblerLabel&& other) { setOffset(other.offset()); }
         inline explicit AssemblerLabel(uint32_t offset) { setOffset(offset); }
@@ -74,7 +77,8 @@ namespace JSC {
         AssemblerLabel& operator=(const AssemblerLabel& other) { setOffset(other.offset()); return *this; }
         AssemblerLabel& operator=(AssemblerLabel&& other) { setOffset(other.offset()); return *this; }
 
-        bool isSet() const { return (offset() != std::numeric_limits<uint32_t>::max()); }
+        static constexpr bool isSetOffset(uint32_t offset) { return offset != invalidOffset; }
+        bool isSet() const { return isSetOffset(offset()); }
 
         inline AssemblerLabel labelAtOffset(int offset) const
         {

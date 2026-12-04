@@ -557,9 +557,10 @@ void JIT::privateCompileMainPass()
 
 void JIT::privateCompileLinkPass()
 {
+    Borrow labels = m_labels;
     unsigned jmpTableCount = m_jmpTable.size();
     for (unsigned i = 0; i < jmpTableCount; ++i)
-        m_jmpTable[i].from.linkTo(m_labels[m_jmpTable[i].toBytecodeOffset], this);
+        m_jmpTable[i].from.linkTo(labels[m_jmpTable[i].toBytecodeOffset], this);
     m_jmpTable.clear();
 }
 
@@ -1064,9 +1065,9 @@ RefPtr<BaselineJITCode> JIT::link(LinkBuffer& patchBuffer)
     }
 
     JITCodeMapBuilder jitCodeMapBuilder;
-    for (unsigned bytecodeOffset = 0; bytecodeOffset < m_labels.size(); ++bytecodeOffset) {
-        if (m_labels[bytecodeOffset].isSet())
-            jitCodeMapBuilder.append(BytecodeIndex(bytecodeOffset), patchBuffer.locationOf<JSEntryPtrTag>(m_labels[bytecodeOffset]));
+    for (const auto& instruction : m_unlinkedCodeBlock->instructions()) {
+        unsigned bytecodeOffset = instruction.offset();
+        jitCodeMapBuilder.append(BytecodeIndex(bytecodeOffset), patchBuffer.locationOf<JSEntryPtrTag>(m_labels[bytecodeOffset]));
     }
 
     if (Options::dumpDisassembly() || Options::dumpBaselineDisassembly()) [[unlikely]] {
@@ -1088,20 +1089,14 @@ RefPtr<BaselineJITCode> JIT::link(LinkBuffer& patchBuffer)
     if (Options::useSourceCodeDump() && m_profiledCodeBlock) [[unlikely]] {
         auto debugInfo = makeUnique<SourceCodeDumpDebugInfo>(m_profiledCodeBlock->inferredName());
         if (RefPtr provider = m_profiledCodeBlock->ownerExecutable()->source().provider()) {
-            void* codeStart = patchBuffer.entrypoint<DisassemblyPtrTag>().untaggedPtr();
             auto reload = m_resultReloads.begin();
-            for (unsigned bytecodeOffset = 0; bytecodeOffset < m_labels.size(); ++bytecodeOffset) {
-                if (!m_labels[bytecodeOffset].isSet())
-                    continue;
-                BytecodeIndex bytecodeIndex(bytecodeOffset);
-                if (bytecodeIndex.offset() >= m_profiledCodeBlock->instructionsSize())
-                    continue;
-                Label mainPathStart = m_labels[bytecodeOffset];
-                if (reload != m_resultReloads.end() && reload->bytecodeIndex == bytecodeIndex)
-                    mainPathStart = (reload++)->bytecodeStart;
+            for (const auto& instruction : m_unlinkedCodeBlock->instructions()) {
+                BytecodeIndex bytecodeIndex(instruction.offset());
+                const Label& mainPathStart = (reload != m_resultReloads.end() && reload->bytecodeIndex == bytecodeIndex)
+                    ? (reload++)->bytecodeStart
+                    : m_labels[bytecodeIndex.offset()];
                 LineColumn lineColumn = m_profiledCodeBlock->lineColumnForBytecodeIndex(bytecodeIndex);
-                auto location = patchBuffer.locationOf<DisassemblyPtrTag>(mainPathStart);
-                uint32_t codeOffset = static_cast<uint32_t>(location.dataLocation<uintptr_t>() - reinterpret_cast<uintptr_t>(codeStart));
+                uint32_t codeOffset = patchBuffer.offsetOf(mainPathStart);
                 debugInfo->codeEntries.append({ codeOffset, lineColumn, Ref { *provider } });
             }
             patchBuffer.setSourceCodeDumpDebugInfo(WTF::move(debugInfo));

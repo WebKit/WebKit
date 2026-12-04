@@ -1676,7 +1676,7 @@ private:
             if (!params.fallsThroughToSuccessor(0))
                 jumpToSuccess = jit.jump();
 
-            Vector<Box<CCallHelpers::Label>> labels = params.successorLabels();
+            const Vector<Box<CCallHelpers::Label>> labels = params.successorLabels();
 
             params.addLatePath([=](CCallHelpers& jit) {
                 jumpToSlowPath.linkTo(*labels[1], &jit);
