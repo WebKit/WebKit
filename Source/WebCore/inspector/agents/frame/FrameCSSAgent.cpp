@@ -48,7 +48,6 @@
 #include "Document.h"
 #include "DocumentInlines.h"
 #include "DocumentPage.h"
-#include "ElementAncestorIteratorInlines.h"
 #include "ExtensionStyleSheets.h"
 #include "FrameDOMAgent.h"
 #include "HTMLHeadElement.h"
@@ -339,21 +338,21 @@ Inspector::CommandResultOf<RefPtr<JSON::ArrayOf<Inspector::Protocol::CSS::RuleMa
                 }
             }
         }
+    }
 
-        if (!includeInherited || *includeInherited) {
-            inherited = JSON::ArrayOf<Inspector::Protocol::CSS::InheritedStyleEntry>::create();
-            for (Ref ancestor : ancestorsOfType<Element>(*element)) {
-                Ref parentStyleResolver = ancestor->styleResolver();
-                auto parentMatchedRules = parentStyleResolver->styleRulesForElement(ancestor.ptr(), Style::Resolver::AllCSSRules);
-                auto entry = Inspector::Protocol::CSS::InheritedStyleEntry::create()
-                    .setMatchedCSSRules(buildArrayForMatchedRuleList(parentMatchedRules, styleResolver, ancestor, { }))
-                    .release();
-                if (RefPtr styledElement = dynamicDowncast<StyledElement>(ancestor); styledElement && protect(styledElement->cssomStyle())->length()) {
-                    Ref inlineStyleSheet = asInspectorStyleSheet(*styledElement);
-                    entry->setInlineStyle(inlineStyleSheet->buildObjectForStyle(protect(inlineStyleSheet->styleForId(InspectorCSSId(inlineStyleSheet->id(), 0)))));
-                }
-                inherited->addItem(WTF::move(entry));
+    if (!includeInherited || *includeInherited) {
+        inherited = JSON::ArrayOf<Inspector::Protocol::CSS::InheritedStyleEntry>::create();
+        for (RefPtr ancestor = originalElement->isPseudoElement() ? element.get() : element->parentElement(); ancestor; ancestor = ancestor->parentElement()) {
+            Ref parentStyleResolver = ancestor->styleResolver();
+            auto parentMatchedRules = parentStyleResolver->styleRulesForElement(ancestor.get(), Style::Resolver::AllCSSRules);
+            auto entry = Inspector::Protocol::CSS::InheritedStyleEntry::create()
+                .setMatchedCSSRules(buildArrayForMatchedRuleList(parentMatchedRules, styleResolver, *ancestor, { }))
+                .release();
+            if (RefPtr styledElement = dynamicDowncast<StyledElement>(*ancestor); styledElement && protect(styledElement->cssomStyle())->length()) {
+                Ref inlineStyleSheet = asInspectorStyleSheet(*styledElement);
+                entry->setInlineStyle(inlineStyleSheet->buildObjectForStyle(protect(inlineStyleSheet->styleForId(InspectorCSSId(inlineStyleSheet->id(), 0)))));
             }
+            inherited->addItem(WTF::move(entry));
         }
     }
 
