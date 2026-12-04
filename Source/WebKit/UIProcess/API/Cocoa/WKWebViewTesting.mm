@@ -71,6 +71,7 @@
 #import <WebCore/TextIndicator.h>
 #import <WebCore/ValidationBubble.h>
 #import <pal/spi/cocoa/QuartzCoreSPI.h>
+#import <wtf/Borrow.h>
 #import <wtf/Box.h>
 #import <wtf/HexNumber.h>
 #import <wtf/RetainPtr.h>
@@ -815,6 +816,83 @@ static void dumpCALayer(TextStream& ts, CALayer *layer, bool traverse, _WKCALaye
         return coordinator->rubberbandHyperbolicCoefficientForTesting();
 
     return 0;
+}
+
+- (void)_findOverlayStatisticsForTesting:(void (^)(NSDictionary<NSString *, NSNumber *> *))completionHandler
+{
+#if PLATFORM(MAC)
+    if (RefPtr drawingArea = dynamicDowncast<WebKit::RemoteLayerTreeDrawingAreaProxyMac>(_page->drawingArea())) {
+        drawingArea->findOverlayStatisticsForTesting([completionHandler = makeBlockPtr(completionHandler)](auto&& statistics) {
+            completionHandler(@{
+                @"tileLayers": @(statistics.tileLayers),
+                @"paintedTiles": @(statistics.paintedTiles),
+                @"dimLayers": @(statistics.dimLayers),
+                @"backingBytes": @(statistics.backingBytes),
+                @"rasterCount": @(statistics.rasterCount),
+                @"mappingPasses": @(statistics.mappingPasses),
+                @"skippedUpdates": @(statistics.skippedUpdates),
+                @"layerQueriesUnderLock": @(statistics.layerQueriesUnderLock),
+                @"rasterScale": @(statistics.rasterScale),
+                @"droppedRasterResults": @(statistics.droppedRasterResults),
+                @"heldRasterResults": @(statistics.heldRasterResults),
+            });
+        });
+        return;
+    }
+#endif
+    completionHandler(@{ });
+}
+
+- (void)_setFindOverlayHoldsRasterResultsForTesting:(BOOL)holdsRasterResults
+{
+#if PLATFORM(MAC)
+    if (RefPtr drawingArea = dynamicDowncast<WebKit::RemoteLayerTreeDrawingAreaProxyMac>(_page->drawingArea()))
+        drawingArea->setFindOverlayHoldsRasterResultsForTesting(holdsRasterResults);
+#endif
+}
+
+- (NSArray<NSValue *> *)_findOverlayHoleRectsForTesting
+{
+    RetainPtr result { adoptNS([[NSMutableArray alloc] init]) };
+#if PLATFORM(MAC)
+    if (RefPtr drawingArea = dynamicDowncast<WebKit::RemoteLayerTreeDrawingAreaProxyMac>(_page->drawingArea())) {
+        for (auto& rect : drawingArea->findOverlayHoleRectsForTesting())
+            [result addObject:[NSValue valueWithRect:rect]];
+    }
+#endif
+    return result.autorelease();
+}
+
+- (NSDictionary<NSNumber *, NSDictionary<NSString *, id> *> *)_findMatchRectsByFrameForTesting
+{
+    RetainPtr result { adoptNS([[NSMutableDictionary alloc] init]) };
+#if PLATFORM(MAC)
+    for (RefPtr frame = _page->mainFrame(); frame; frame = frame->traverseNext().frame) {
+        auto& findOverlayData { frame->findOverlayData() };
+        if (!findOverlayData)
+            continue;
+
+        RetainPtr rects { adoptNS([[NSMutableArray alloc] initWithCapacity:findOverlayData->matchRects.size()]) };
+        for (auto& rect : borrow(findOverlayData->matchRects))
+            [rects addObject:[NSValue valueWithRect:rect]];
+        [result setObject:@{
+            @"rects": rects.get(),
+            @"layerID": @(findOverlayData->rootContentsLayerID.object().toUInt64()),
+            @"generation": @(frame->findOverlayDataGeneration().toUInt64()),
+        } forKey:@(frame->frameID().toUInt64())];
+    }
+#endif
+    return result.autorelease();
+}
+
+- (NSDictionary<NSNumber *, NSNumber *> *)_receivedFindOverlayDataCountsByFrameForTesting
+{
+    RetainPtr result { adoptNS([[NSMutableDictionary alloc] init]) };
+#if PLATFORM(MAC)
+    for (RefPtr frame = _page->mainFrame(); frame; frame = frame->traverseNext().frame)
+        [result setObject:@(frame->receivedFindOverlayDataCountForTesting()) forKey:@(frame->frameID().toUInt64())];
+#endif
+    return result.autorelease();
 }
 
 - (pid_t)_networkProcessIdentifier
@@ -1882,6 +1960,11 @@ static void dumpCALayer(TextStream& ts, CALayer *layer, bool traverse, _WKCALaye
         return CGRectNull;
 
     return textIndicator->textBoundingRectInRootViewCoordinates();
+}
+
+- (void)_setTextIndicatorFadeSuspendedForTesting:(BOOL)suspended
+{
+    _page->setTextIndicatorFadeSuspendedForTesting(suspended);
 }
 
 #if ENABLE(HORIZONTAL_BANNER_VIEW_OVERLAYS)

@@ -33,11 +33,19 @@ namespace WebKit {
 using namespace WebCore;
 
 constexpr int findOverlayHoleBorderWidth { 1 };
+// How far the ring of a hole and the ring's shadow can reach past the match rect.
+constexpr float findOverlayHoleDecorationOutset { 4 };
 
 IntRect findOverlayMatchSearchRect(IntRect paintRect)
 {
     paintRect.inflate(findOverlayHoleBorderWidth);
     return paintRect;
+}
+
+FloatRect findOverlayMatchDecorationRect(FloatRect matchRect)
+{
+    matchRect.inflate(findOverlayHoleDecorationOutset);
+    return matchRect;
 }
 
 void paintFindOverlay(GraphicsContext& context, const FloatRect& paintRect, const Vector<FloatRect>& matchRects)

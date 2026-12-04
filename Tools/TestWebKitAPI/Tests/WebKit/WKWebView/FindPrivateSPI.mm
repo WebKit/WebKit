@@ -273,17 +273,6 @@ TEST_P(FindPrivateSPI, MatchAddedBetweenSteps)
     EXPECT_EQ(result.matchIndex, 1);
 }
 
-static unsigned textMatchMarkerCount(TestWKWebView *webView, WKFrameInfo *frame)
-{
-    return [[webView objectByEvaluatingJavaScript:@"(() => {"
-        "    let count = 0;"
-        "    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);"
-        "    while (walker.nextNode())"
-        "        count += internals.markerCountForNode(walker.currentNode, 'textmatch');"
-        "    return count;"
-        "})()" inFrame:frame] unsignedIntValue];
-}
-
 static void expectNoFindHighlightsAfterBackForwardRestore(SiteIsolation siteIsolation, NSString *navigationURL)
 {
     HTTPServer::ResponseMap resources;
@@ -296,8 +285,8 @@ static void expectNoFindHighlightsAfterBackForwardRestore(SiteIsolation siteIsol
     [webView objectByEvaluatingJavaScript:@"window.loadedBeforeNavigation = true" inFrame:[webView firstChildFrame]];
 
     find.findString(@"hello", static_cast<_WKFindOptions>(_WKFindOptionsCaseInsensitive | _WKFindOptionsWrapAround | _WKFindOptionsShowHighlight));
-    EXPECT_EQ(textMatchMarkerCount(webView, [webView mainFrame].info), 1u);
-    EXPECT_EQ(textMatchMarkerCount(webView, [webView firstChildFrame]), 1u);
+    EXPECT_EQ(textMatchMarkerCountInFrame(webView, [webView mainFrame].info), 1u);
+    EXPECT_EQ(textMatchMarkerCountInFrame(webView, [webView firstChildFrame]), 1u);
 
     [webView evaluateJavaScript:[NSString stringWithFormat:@"location.href = '%@'", navigationURL] completionHandler:nil];
     [webView _test_waitForDidFinishNavigationWhileIgnoringSSLErrors];
@@ -309,8 +298,8 @@ static void expectNoFindHighlightsAfterBackForwardRestore(SiteIsolation siteIsol
     EXPECT_TRUE([[webView objectByEvaluatingJavaScript:@"window.loadedBeforeNavigation === true"] boolValue]);
     EXPECT_TRUE([[webView objectByEvaluatingJavaScript:@"window.loadedBeforeNavigation === true" inFrame:[webView firstChildFrame]] boolValue]);
 
-    EXPECT_EQ(textMatchMarkerCount(webView, [webView mainFrame].info), 0u);
-    EXPECT_EQ(textMatchMarkerCount(webView, [webView firstChildFrame]), 0u);
+    EXPECT_EQ(textMatchMarkerCountInFrame(webView, [webView mainFrame].info), 0u);
+    EXPECT_EQ(textMatchMarkerCountInFrame(webView, [webView firstChildFrame]), 0u);
 }
 
 TEST_P(FindPrivateSPI, BackForwardRestoreAfterSameSiteNavigationHasNoFindHighlights)
