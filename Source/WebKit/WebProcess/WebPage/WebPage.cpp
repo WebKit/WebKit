@@ -12097,7 +12097,8 @@ void WebPage::updateOpener(WebCore::FrameIdentifier frameID, std::optional<WebCo
 
 void WebPage::setFramePrinting(WebCore::FrameIdentifier frameID, bool printing, FloatSize pageSize, FloatSize originalPageSize, float maximumShrinkRatio, AdjustViewSize shouldAdjustViewSize)
 {
-    if (!printing && m_printingFramesFromOtherProcesses.remove(frameID))
+    bool didStopPrintingFrame = !printing && m_printingFramesFromOtherProcesses.remove(frameID);
+    if (didStopPrintingFrame)
         updatePrintingLayerTreeFreezeState();
 
     RefPtr frame = WebProcess::singleton().webFrame(frameID);
@@ -12107,10 +12108,16 @@ void WebPage::setFramePrinting(WebCore::FrameIdentifier frameID, bool printing, 
     if (!coreFrame)
         return;
 
-    if (printing && is<LocalFrame>(*coreFrame) && m_printingFramesFromOtherProcesses.add(frameID).isNewEntry)
+    RefPtr localFrame = dynamicDowncast<LocalFrame>(*coreFrame);
+    if (printing && localFrame && m_printingFramesFromOtherProcesses.add(frameID).isNewEntry) {
         updatePrintingLayerTreeFreezeState();
+        protect(corePage())->dispatchBeforePrintEvent(*localFrame);
+    }
 
     coreFrame->setPrinting(printing, pageSize, originalPageSize, maximumShrinkRatio, shouldAdjustViewSize, WebCore::Frame::NotifyUIProcess::No);
+
+    if (didStopPrintingFrame && localFrame)
+        protect(corePage())->dispatchAfterPrintEvent(*localFrame);
 }
 
 bool WebPage::isAlwaysOnLoggingAllowed() const

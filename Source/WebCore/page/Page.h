@@ -623,6 +623,8 @@ public:
 
     WEBCORE_EXPORT void dispatchBeforePrintEvent();
     WEBCORE_EXPORT void dispatchAfterPrintEvent();
+    WEBCORE_EXPORT void dispatchBeforePrintEvent(LocalFrame&);
+    WEBCORE_EXPORT void dispatchAfterPrintEvent(LocalFrame&);
 
     // Find all the ranges for the matching text.
     // Upon return, indexForSelection will be one of the following:
