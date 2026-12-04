@@ -160,8 +160,11 @@ static String webCenterDisplayHost(const SecurityOriginData& origin)
     return WTF::decodeHostName(origin.host().createNSString().get());
 }
 
-// Most clients have their app bundle identifier included in their web center identifier to prevent collisions.
-// Safari never did that, so it is special cased for backwards compatibility.
+// Bundler identifiers are in the format web.<bundle identifier>@<host>
+// Hosts can't contain '@', so rejecting it in bundle identifiers keeps identifiers unique.
+// Identifiers are also used as file names, so we also reject '/' and '\'.
+// Safari is special cased for backwards compatibility.
+
 static String webCenterIdentifier(const String& hostAppBundleIdentifier, const SecurityOriginData& origin)
 {
     auto host = webCenterDisplayHost(origin);
@@ -170,7 +173,11 @@ static String webCenterIdentifier(const String& hostAppBundleIdentifier, const S
 
     if (hostAppBundleIdentifier == "com.apple.Safari"_s)
         return makeString("web."_s, host);
-    return makeString("web."_s, hostAppBundleIdentifier, '.', host);
+
+    if (hostAppBundleIdentifier.isEmpty() || hostAppBundleIdentifier.contains([](char16_t character) { return character == '@' || character == '/' || character == '\\'; }))
+        return { };
+
+    return makeString("web."_s, hostAppBundleIdentifier, '@', host);
 }
 
 static RetainPtr<NSDictionary> webCenterNotificationUserInfo(const WebCore::NotificationData& notificationData)

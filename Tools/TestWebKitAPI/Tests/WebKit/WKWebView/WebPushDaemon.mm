@@ -2228,7 +2228,7 @@ TEST_F(WebPushDBuiltInWebCentersTest, ShowNotificationPostsToSiteWebCenter)
 
     auto notifications = webCenterNotifications();
     ASSERT_EQ(notifications.size(), 1u);
-    EXPECT_WK_STREQ(notifications[0], "web.com.apple.WebKit.TestWebKitAPI.example.com|notification|example.com||headTruncateSubtitle|notificationData");
+    EXPECT_WK_STREQ(notifications[0], "web.com.apple.WebKit.TestWebKitAPI@example.com|notification|example.com||headTruncateSubtitle|notificationData");
 
     // A partitioned (Dock web app style) connection keeps today's behavior even when the data store opts in.
     auto& partitionedView = webViews().last();
@@ -2253,7 +2253,7 @@ TEST_F(WebPushDBuiltInWebCentersTest, ShowNotificationDropsOversizedNotification
 
     auto notifications = webCenterNotifications();
     ASSERT_EQ(notifications.size(), 1u);
-    EXPECT_WK_STREQ(notifications[0], "web.com.apple.WebKit.TestWebKitAPI.example.com|notification|example.com||headTruncateSubtitle|");
+    EXPECT_WK_STREQ(notifications[0], "web.com.apple.WebKit.TestWebKitAPI@example.com|notification|example.com||headTruncateSubtitle|");
 }
 
 #endif // HAVE(FULL_FEATURED_USER_NOTIFICATIONS)
