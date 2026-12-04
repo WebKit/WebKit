@@ -1,0 +1,6 @@
+
+
+PASS location.replace() should use document encoding (windows-1252)
+PASS location.assign() should use document encoding (windows-1252)
+PASS location.href setter should use document encoding (windows-1252)
+

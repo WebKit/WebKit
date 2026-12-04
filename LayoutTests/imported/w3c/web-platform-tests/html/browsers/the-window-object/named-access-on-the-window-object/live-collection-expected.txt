@@ -1,0 +1,4 @@
+
+PASS A retained named-access collection becomes empty when all matches are removed
+PASS A retained named-access collection follows removal of the document element
+

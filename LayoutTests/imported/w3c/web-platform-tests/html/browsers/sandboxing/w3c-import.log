@@ -10,20 +10,22 @@ Do NOT modify or remove this file.
 ------------------------------------------------------------------------
 Properties requiring vendor prefixes:
 None
-Property values requiring vendor prefixes:
-None
 ------------------------------------------------------------------------
 List of files:
+/LayoutTests/imported/w3c/web-platform-tests/html/browsers/sandboxing/WEB_FEATURES.yml
 /LayoutTests/imported/w3c/web-platform-tests/html/browsers/sandboxing/inner-iframe.html
 /LayoutTests/imported/w3c/web-platform-tests/html/browsers/sandboxing/noscript-iframe.html
 /LayoutTests/imported/w3c/web-platform-tests/html/browsers/sandboxing/popup-from-initial-empty-sandboxed-document.window.js
 /LayoutTests/imported/w3c/web-platform-tests/html/browsers/sandboxing/sandbox-allow-same-origin.html
 /LayoutTests/imported/w3c/web-platform-tests/html/browsers/sandboxing/sandbox-allow-scripts.html
+/LayoutTests/imported/w3c/web-platform-tests/html/browsers/sandboxing/sandbox-disallow-forms.html
 /LayoutTests/imported/w3c/web-platform-tests/html/browsers/sandboxing/sandbox-disallow-popups.html
 /LayoutTests/imported/w3c/web-platform-tests/html/browsers/sandboxing/sandbox-disallow-same-origin.html
 /LayoutTests/imported/w3c/web-platform-tests/html/browsers/sandboxing/sandbox-disallow-scripts-via-unsandboxed-popup.tentative.html
 /LayoutTests/imported/w3c/web-platform-tests/html/browsers/sandboxing/sandbox-disallow-scripts.html
+/LayoutTests/imported/w3c/web-platform-tests/html/browsers/sandboxing/sandbox-document-open-mutation.window.js
 /LayoutTests/imported/w3c/web-platform-tests/html/browsers/sandboxing/sandbox-document-open.html
+/LayoutTests/imported/w3c/web-platform-tests/html/browsers/sandboxing/sandbox-dynamic-change-on-navigation-crash.sub.html
 /LayoutTests/imported/w3c/web-platform-tests/html/browsers/sandboxing/sandbox-inherited-from-initiator-frame.html
 /LayoutTests/imported/w3c/web-platform-tests/html/browsers/sandboxing/sandbox-inherited-from-initiator-response.html
 /LayoutTests/imported/w3c/web-platform-tests/html/browsers/sandboxing/sandbox-inherited-from-required-csp.html
@@ -33,7 +35,10 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/html/browsers/sandboxing/sandbox-navigation-timing.tentative.html
 /LayoutTests/imported/w3c/web-platform-tests/html/browsers/sandboxing/sandbox-new-execution-context-iframe.html
 /LayoutTests/imported/w3c/web-platform-tests/html/browsers/sandboxing/sandbox-new-execution-context.html
+/LayoutTests/imported/w3c/web-platform-tests/html/browsers/sandboxing/sandbox-parent-event-listener-in-script-disabled-iframe.html
+/LayoutTests/imported/w3c/web-platform-tests/html/browsers/sandboxing/sandbox-parse-noscript-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/html/browsers/sandboxing/sandbox-parse-noscript-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/html/browsers/sandboxing/sandbox-parse-noscript.html
+/LayoutTests/imported/w3c/web-platform-tests/html/browsers/sandboxing/sandbox-popup-inherits-script-blocking.html
 /LayoutTests/imported/w3c/web-platform-tests/html/browsers/sandboxing/sandbox-window-open-srcdoc.html
 /LayoutTests/imported/w3c/web-platform-tests/html/browsers/sandboxing/window-open-blank-from-different-initiator.html

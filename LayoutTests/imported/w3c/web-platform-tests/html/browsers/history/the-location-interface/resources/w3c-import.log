@@ -10,10 +10,9 @@ Do NOT modify or remove this file.
 ------------------------------------------------------------------------
 Properties requiring vendor prefixes:
 None
-Property values requiring vendor prefixes:
-None
 ------------------------------------------------------------------------
 List of files:
+/LayoutTests/imported/w3c/web-platform-tests/html/browsers/history/the-location-interface/resources/blank.html
 /LayoutTests/imported/w3c/web-platform-tests/html/browsers/history/the-location-interface/resources/cross-site-navigation-helper.html
 /LayoutTests/imported/w3c/web-platform-tests/html/browsers/history/the-location-interface/resources/iframe-contents.sub.html
 /LayoutTests/imported/w3c/web-platform-tests/html/browsers/history/the-location-interface/resources/iframe-postmessage-to-parent-parent.sub.html
@@ -22,6 +21,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/html/browsers/history/the-location-interface/resources/iframe_location_replace2.html
 /LayoutTests/imported/w3c/web-platform-tests/html/browsers/history/the-location-interface/resources/iframe_location_replace3.html
 /LayoutTests/imported/w3c/web-platform-tests/html/browsers/history/the-location-interface/resources/location-ancestor-origins-create-iframe.js
+/LayoutTests/imported/w3c/web-platform-tests/html/browsers/history/the-location-interface/resources/location-ancestor-origins-object-helper.html
 /LayoutTests/imported/w3c/web-platform-tests/html/browsers/history/the-location-interface/resources/location-ancestor-origins-recursive-iframe.html
 /LayoutTests/imported/w3c/web-platform-tests/html/browsers/history/the-location-interface/resources/post-your-origin.html
 /LayoutTests/imported/w3c/web-platform-tests/html/browsers/history/the-location-interface/resources/post-your-protocol.html

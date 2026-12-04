@@ -1,0 +1,4 @@
+
+PASS fragment navigations through navigate are ignored after too many calls
+FAIL rate-limited navigations cancel pending lazy-load iframe navigations assert_equals: rate-limited fragment navigation must not update the URL expected "about:blank" but got "about:blank#after-rate-limit"
+

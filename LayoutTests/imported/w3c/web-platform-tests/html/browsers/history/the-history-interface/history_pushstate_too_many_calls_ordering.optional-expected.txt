@@ -1,0 +1,6 @@
+
+FAIL pushState serializes state before checking the rate limit promise_test: Unhandled rejection with value: object "SecurityError: Attempt to use history.pushState() more than 100 times per 10 seconds"
+FAIL pushState parses the URL before checking the rate limit promise_test: Unhandled rejection with value: object "SecurityError: Attempt to use history.pushState() more than 100 times per 10 seconds"
+FAIL pushState checks whether the URL can be rewritten before checking the rate limit promise_test: Unhandled rejection with value: object "SecurityError: Attempt to use history.pushState() more than 100 times per 10 seconds"
+PASS pushState checks fully active before checking the rate limit
+

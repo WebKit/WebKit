@@ -1,0 +1,4 @@
+
+PASS iframe: a javascript: URL src that removes its container does not fire a load event
+PASS frame: a javascript: URL src that removes its container does not fire a load event
+

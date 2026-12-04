@@ -2090,6 +2090,8 @@ imported/w3c/web-platform-tests/html/semantics/embedded-content/media-elements/p
 imported/w3c/web-platform-tests/html/anonymous-iframe/local-storage.tentative.https.window.html [ Failure Pass ]
 
 imported/w3c/web-platform-tests/html/browsers/browsing-the-web/navigating-across-documents/javascript-url-return-value-handling-dynamic.html [ Pass Failure ]
+imported/w3c/web-platform-tests/html/browsers/browsing-the-web/navigating-across-documents/window-stop-cross-origin-pipe-near-stack-limit.sub.html [ Skip ]
+imported/w3c/web-platform-tests/html/browsers/windows/auxiliary-browsing-contexts/named-lookup-noopener.html [ Skip ]
 
 #////////////////////////////////////////////////////////////////////////////////////////
 # End of HTML-related bugs

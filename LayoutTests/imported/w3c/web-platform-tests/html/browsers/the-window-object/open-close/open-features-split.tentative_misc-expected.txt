@@ -1,0 +1,8 @@
+
+PASS "split" should return a WindowProxy with opener set
+PASS "split" window should be able to post messages to its opener
+PASS "split,noopener" should return null
+PASS "split,noreferrer" should return null
+PASS "split" with an existing target name should reuse that window
+PASS "split" window should be closable by its opener
+

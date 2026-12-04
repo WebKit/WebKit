@@ -3077,6 +3077,9 @@
     "imported/w3c/web-platform-tests/html/browsers/browsing-the-web/history-traversal/unset_context_name.html": [
         "slow"
     ],
+    "imported/w3c/web-platform-tests/html/browsers/browsing-the-web/navigating-across-documents/navigate_too_many_calls.optional.html": [
+        "slow"
+    ],
     "imported/w3c/web-platform-tests/html/browsers/browsing-the-web/overlapping-navigations-and-traversals/cross-document-traversal-cross-document-nav.html": [
         "slow"
     ],
@@ -3119,12 +3122,6 @@
     "imported/w3c/web-platform-tests/html/browsers/history/the-history-interface/007.html": [
         "slow"
     ],
-    "imported/w3c/web-platform-tests/html/browsers/offline/application-cache-api/api_status_idle.https.html": [
-        "slow"
-    ],
-    "imported/w3c/web-platform-tests/html/browsers/origin/cross-origin-objects/cross-origin-objects-exceptions.html": [
-        "slow"
-    ],
     "imported/w3c/web-platform-tests/html/browsers/origin/cross-origin-objects/cross-origin-objects-on-new-window.html": [
         "slow"
     ],
@@ -3135,6 +3132,9 @@
         "slow"
     ],
     "imported/w3c/web-platform-tests/html/browsers/the-window-object/open-close/creating_browsing_context_test_01.html": [
+        "slow"
+    ],
+    "imported/w3c/web-platform-tests/html/browsers/the-window-object/open-close/declarative-windowfeatures.tentative.html": [
         "slow"
     ],
     "imported/w3c/web-platform-tests/html/browsers/the-window-object/open-close/open-features-is-popup-condition.html": [
@@ -3176,6 +3176,9 @@
     "imported/w3c/web-platform-tests/html/browsers/the-window-object/open-close/open-features-non-integer-width.html": [
         "slow"
     ],
+    "imported/w3c/web-platform-tests/html/browsers/the-window-object/open-close/open-features-split.tentative.html": [
+        "slow"
+    ],
     "imported/w3c/web-platform-tests/html/browsers/the-window-object/open-close/open-features-tokenization-innerheight-innerwidth.html": [
         "slow"
     ],
@@ -3209,10 +3212,13 @@
     "imported/w3c/web-platform-tests/html/browsers/windows/auxiliary-browsing-contexts/opener-setter.html": [
         "slow"
     ],
+    "imported/w3c/web-platform-tests/html/browsers/windows/clear-window-name-csp-sandbox.https.html": [
+        "slow"
+    ],
     "imported/w3c/web-platform-tests/html/browsers/windows/clear-window-name.https.html": [
         "slow"
     ],
-    "imported/w3c/web-platform-tests/html/browsers/windows/dangling-markup-window-name.tentative.html": [
+    "imported/w3c/web-platform-tests/html/browsers/windows/dangling-markup-window-name.html": [
         "slow"
     ],
     "imported/w3c/web-platform-tests/html/browsers/windows/noreferrer-window-name.html": [

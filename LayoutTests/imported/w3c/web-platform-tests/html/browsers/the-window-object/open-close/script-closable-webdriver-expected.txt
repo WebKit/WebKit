@@ -1,0 +1,4 @@
+
+FAIL A window created by WebDriver is not script-closable once its session history size is greater than 1 promise_test: Unhandled rejection with value: object "Error: create_window() is not implemented by testdriver-vendor.js"
+PASS A window created by window.open() stays script-closable once its session history size is greater than 1
+

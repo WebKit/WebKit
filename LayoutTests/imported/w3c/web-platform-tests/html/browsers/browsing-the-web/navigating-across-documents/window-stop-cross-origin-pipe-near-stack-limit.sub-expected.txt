@@ -1,0 +1,3 @@
+
+PASS window.stop() near stack limit while canceling a cross-origin stream pipe only throws same-realm RangeError
+

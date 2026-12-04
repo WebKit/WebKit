@@ -1,0 +1,6 @@
+
+FAIL replaceState serializes state before checking the rate limit promise_test: Unhandled rejection with value: object "SecurityError: Attempt to use history.replaceState() more than 100 times per 10 seconds"
+FAIL replaceState parses the URL before checking the rate limit promise_test: Unhandled rejection with value: object "SecurityError: Attempt to use history.replaceState() more than 100 times per 10 seconds"
+FAIL replaceState checks whether the URL can be rewritten before checking the rate limit promise_test: Unhandled rejection with value: object "SecurityError: Attempt to use history.replaceState() more than 100 times per 10 seconds"
+PASS replaceState checks fully active before checking the rate limit
+

@@ -1,0 +1,12 @@
+
+FAIL "split,splitposition=left" should set BarProp visibility to true assert_equals: window.locationbar.visible expected true but got false
+FAIL "split,splitposition=right" should set BarProp visibility to true assert_equals: window.locationbar.visible expected true but got false
+FAIL "split,splitposition=top" should set BarProp visibility to true assert_equals: window.locationbar.visible expected true but got false
+FAIL "split,splitposition=bottom" should set BarProp visibility to true assert_equals: window.locationbar.visible expected true but got false
+FAIL "split,splitposition=bogus" should set BarProp visibility to true assert_equals: window.locationbar.visible expected true but got false
+FAIL "split,splitsize=30" should set BarProp visibility to true assert_equals: window.locationbar.visible expected true but got false
+FAIL "split,splitsize=0" should set BarProp visibility to true assert_equals: window.locationbar.visible expected true but got false
+FAIL "split,splitsize=100" should set BarProp visibility to true assert_equals: window.locationbar.visible expected true but got false
+FAIL "split,splitsize=bogus" should set BarProp visibility to true assert_equals: window.locationbar.visible expected true but got false
+FAIL "split,splitposition=left,splitsize=30" should set BarProp visibility to true assert_equals: window.locationbar.visible expected true but got false
+

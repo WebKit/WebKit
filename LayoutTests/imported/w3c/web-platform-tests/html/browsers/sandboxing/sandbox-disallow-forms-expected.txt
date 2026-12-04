@@ -1,0 +1,5 @@
+
+PASS A document sandboxed with allow-forms can submit a form
+PASS A document sandboxed without allow-forms cannot submit a form
+PASS A document sandboxed without allow-forms cannot perform a form submission built in a data document
+

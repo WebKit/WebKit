@@ -10,10 +10,11 @@ Do NOT modify or remove this file.
 ------------------------------------------------------------------------
 Properties requiring vendor prefixes:
 None
-Property values requiring vendor prefixes:
-None
 ------------------------------------------------------------------------
 List of files:
 /LayoutTests/imported/w3c/web-platform-tests/html/browsers/browsing-the-web/resources/has-iframe.html
+/LayoutTests/imported/w3c/web-platform-tests/html/browsers/browsing-the-web/resources/has-initial-about-blank-iframe.html
 /LayoutTests/imported/w3c/web-platform-tests/html/browsers/browsing-the-web/resources/helpers.js
+/LayoutTests/imported/w3c/web-platform-tests/html/browsers/browsing-the-web/resources/navigates-iframe-in-load.html
+/LayoutTests/imported/w3c/web-platform-tests/html/browsers/browsing-the-web/resources/navigates-to-blank.html
 /LayoutTests/imported/w3c/web-platform-tests/html/browsers/browsing-the-web/resources/post-top-opener-on-load.html

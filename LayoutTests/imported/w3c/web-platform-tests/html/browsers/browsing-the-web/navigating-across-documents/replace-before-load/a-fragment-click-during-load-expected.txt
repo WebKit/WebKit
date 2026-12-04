@@ -1,0 +1,3 @@
+
+PASS anchor.click() on a fragment href during onload does a push navigation and is synchronous
+

@@ -1,0 +1,3 @@
+
+PASS Location hash setter with the empty string
+

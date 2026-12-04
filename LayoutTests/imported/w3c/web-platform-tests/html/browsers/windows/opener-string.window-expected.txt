@@ -1,0 +1,3 @@
+
+PASS Setting popup.opener to a string
+

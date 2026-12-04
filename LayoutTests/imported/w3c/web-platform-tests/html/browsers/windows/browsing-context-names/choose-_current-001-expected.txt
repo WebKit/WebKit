@@ -1,0 +1,4 @@
+
+FAIL window.open into `_current` should create a new browsing context named `_current` assert_not_equals: `_current` should not target the current window got disallowed value object "[object Window]"
+PASS `_current` and its case variants should be treated as normal, case-sensitive window names
+

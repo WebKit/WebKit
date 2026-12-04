@@ -1,0 +1,4 @@
+foo
+
+PASS Same-fragment navigations fire popstate but not hashchange
+

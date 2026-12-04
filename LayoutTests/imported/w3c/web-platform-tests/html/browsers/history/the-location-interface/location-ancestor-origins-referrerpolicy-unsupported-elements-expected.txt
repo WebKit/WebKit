@@ -1,0 +1,5 @@
+
+PASS <frame> with referrerpolicy='no-referrer' does not mask initial about:blank ancestorOrigins
+PASS <object> with referrerpolicy='no-referrer' ancestorOrigins must strictly equal [window.origin]
+PASS <embed> does not expose contentWindow on initial about:blank
+

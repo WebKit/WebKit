@@ -1,0 +1,8 @@
+
+PASS Elements of the window's associated document are exposed
+PASS Elements of a document created by createHTMLDocument() are not exposed
+PASS Elements of a document created by DOMParser are not exposed
+PASS Ids set after insertion into another document are not exposed
+PASS Elements adopted into the associated document become exposed
+PASS Elements adopted out of the associated document stop being exposed
+

@@ -1,0 +1,3 @@
+
+PASS Verifying that cross-origin access of 'protocol' is restricted
+

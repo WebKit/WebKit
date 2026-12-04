@@ -1,0 +1,3 @@
+
+PASS Using document.open() against a document from a different window must not mutate the other window's sandbox flags
+

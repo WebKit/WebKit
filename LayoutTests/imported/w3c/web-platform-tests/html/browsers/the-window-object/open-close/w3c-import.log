@@ -10,8 +10,6 @@ Do NOT modify or remove this file.
 ------------------------------------------------------------------------
 Properties requiring vendor prefixes:
 None
-Property values requiring vendor prefixes:
-None
 ------------------------------------------------------------------------
 List of files:
 /LayoutTests/imported/w3c/web-platform-tests/html/browsers/the-window-object/open-close/WEB_FEATURES.yml
@@ -25,7 +23,9 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/html/browsers/the-window-object/open-close/close_script_defer.html
 /LayoutTests/imported/w3c/web-platform-tests/html/browsers/the-window-object/open-close/close_unload-1.html
 /LayoutTests/imported/w3c/web-platform-tests/html/browsers/the-window-object/open-close/close_unload.html
+/LayoutTests/imported/w3c/web-platform-tests/html/browsers/the-window-object/open-close/closed-after-close.html
 /LayoutTests/imported/w3c/web-platform-tests/html/browsers/the-window-object/open-close/creating_browsing_context_test_01.html
+/LayoutTests/imported/w3c/web-platform-tests/html/browsers/the-window-object/open-close/declarative-windowfeatures.tentative.html
 /LayoutTests/imported/w3c/web-platform-tests/html/browsers/the-window-object/open-close/no_window_open_when_term_nesting_level_nonzero.window.js
 /LayoutTests/imported/w3c/web-platform-tests/html/browsers/the-window-object/open-close/open-features-is-popup-condition.html
 /LayoutTests/imported/w3c/web-platform-tests/html/browsers/the-window-object/open-close/open-features-negative-innerwidth-innerheight.html
@@ -40,6 +40,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/html/browsers/the-window-object/open-close/open-features-non-integer-screeny.html
 /LayoutTests/imported/w3c/web-platform-tests/html/browsers/the-window-object/open-close/open-features-non-integer-top.html
 /LayoutTests/imported/w3c/web-platform-tests/html/browsers/the-window-object/open-close/open-features-non-integer-width.html
+/LayoutTests/imported/w3c/web-platform-tests/html/browsers/the-window-object/open-close/open-features-split.tentative.html
 /LayoutTests/imported/w3c/web-platform-tests/html/browsers/the-window-object/open-close/open-features-tokenization-innerheight-innerwidth.html
 /LayoutTests/imported/w3c/web-platform-tests/html/browsers/the-window-object/open-close/open-features-tokenization-noopener.html
 /LayoutTests/imported/w3c/web-platform-tests/html/browsers/the-window-object/open-close/open-features-tokenization-noreferrer.html
@@ -48,5 +49,6 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/html/browsers/the-window-object/open-close/open-features-tokenization-width-height.html
 /LayoutTests/imported/w3c/web-platform-tests/html/browsers/the-window-object/open-close/open_fires_resize.tentative.html
 /LayoutTests/imported/w3c/web-platform-tests/html/browsers/the-window-object/open-close/open_initial_size.html
+/LayoutTests/imported/w3c/web-platform-tests/html/browsers/the-window-object/open-close/script-closable-webdriver.html
 /LayoutTests/imported/w3c/web-platform-tests/html/browsers/the-window-object/open-close/script-closable.html
 /LayoutTests/imported/w3c/web-platform-tests/html/browsers/the-window-object/open-close/self-close.html

@@ -10,12 +10,12 @@ Do NOT modify or remove this file.
 ------------------------------------------------------------------------
 Properties requiring vendor prefixes:
 None
-Property values requiring vendor prefixes:
-None
 ------------------------------------------------------------------------
 List of files:
 /LayoutTests/imported/w3c/web-platform-tests/html/browsers/windows/nested-browsing-contexts/frameElement-siblings.sub.html
 /LayoutTests/imported/w3c/web-platform-tests/html/browsers/windows/nested-browsing-contexts/frameElement.sub.html
+/LayoutTests/imported/w3c/web-platform-tests/html/browsers/windows/nested-browsing-contexts/iframe-referrer-support.html
+/LayoutTests/imported/w3c/web-platform-tests/html/browsers/windows/nested-browsing-contexts/iframe-referrer.html
 /LayoutTests/imported/w3c/web-platform-tests/html/browsers/windows/nested-browsing-contexts/name-attribute.window.js
 /LayoutTests/imported/w3c/web-platform-tests/html/browsers/windows/nested-browsing-contexts/window-parent-null.html
 /LayoutTests/imported/w3c/web-platform-tests/html/browsers/windows/nested-browsing-contexts/window-parent.html

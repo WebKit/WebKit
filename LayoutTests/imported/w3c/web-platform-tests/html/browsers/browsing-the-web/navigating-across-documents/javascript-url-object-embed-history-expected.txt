@@ -1,0 +1,4 @@
+
+PASS A javascript: URL navigation in the document an <object> loaded for its element replaces its session history entry
+FAIL A javascript: URL navigation in the document an <embed> loaded for its element replaces its session history entry assert_equals: navigating away from a javascript: URL document isn't a replace expected 4 but got 3
+

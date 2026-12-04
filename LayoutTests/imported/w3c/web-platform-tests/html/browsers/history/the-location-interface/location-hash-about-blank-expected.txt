@@ -1,0 +1,4 @@
+
+
+PASS Setting hash on an about:blank iframe location
+

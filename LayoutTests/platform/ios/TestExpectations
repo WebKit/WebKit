@@ -3379,6 +3379,9 @@ http/tests/security/strip-referrer-to-origin-for-third-party-requests-in-private
 media/deactivate-audio-session.html [ Pass ]
 
 webkit.org/b/175273 imported/w3c/web-platform-tests/html/browsers/windows/noreferrer-window-name.html [ Failure ]
+imported/w3c/web-platform-tests/html/browsers/windows/auxiliary-browsing-contexts/named-lookup-noopener.html [ Skip ]
+imported/w3c/web-platform-tests/html/browsers/browsing-the-web/navigating-across-documents/pending-navigation-pushState-replaceState.html [ Skip ]
+imported/w3c/web-platform-tests/html/browsers/windows/consume-user-activation/window-open-multi-global.html [ Skip ]
 
 
 imported/w3c/web-platform-tests/css/mediaqueries/device-aspect-ratio-003.html [ ImageOnlyFailure ]

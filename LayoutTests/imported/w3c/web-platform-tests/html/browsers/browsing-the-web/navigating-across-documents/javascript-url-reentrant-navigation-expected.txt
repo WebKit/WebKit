@@ -1,0 +1,4 @@
+
+PASS Navigation started in readystatechange during javascript: URL document abort is ignored
+FAIL Navigation to about:blank during initial javascript: URL src evaluation prevents string replacement assert_equals: re-entrant about:blank navigation should remain committed expected "about:blank?committed" but got "about:blank"
+

@@ -1,0 +1,3 @@
+
+FAIL pushState should be converted to a replace on the initial empty document assert_equals: The first pushState updates state expected (number) 1 but got (object) null
+

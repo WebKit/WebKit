@@ -1,0 +1,10 @@
+
+PASS "split,popup" should set BarProp visibility to false
+PASS "popup,split" should set BarProp visibility to false
+PASS "split,popup=1" should set BarProp visibility to false
+PASS "split=0" should set BarProp visibility to false
+PASS "split=no" should set BarProp visibility to false
+PASS "split=0,width=400" should set BarProp visibility to false
+PASS "splitposition=left" should set BarProp visibility to false
+PASS "splitsize=30" should set BarProp visibility to false
+

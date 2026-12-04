@@ -1,0 +1,4 @@
+
+PASS Two noopener window.open() calls create separate windows
+PASS Two rel=noopener <a href> clicks create separate windows
+

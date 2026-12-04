@@ -1,0 +1,8 @@
+
+PASS Test is running in quirks mode.
+PASS Exact case match finds the anchor.
+FAIL ASCII-uppercased fragment does not match. assert_equals: ASCII-case-insensitive match should not find the anchor expected null but got Element node <a name="sample_é" id="anchor"></a>
+PASS Non-ASCII-uppercased fragment does not match.
+PASS Unicode case-folded fragment (long s) does not match.
+FAIL Exact match is found after an earlier case-mismatched anchor. assert_equals: An earlier case-insensitive match must not hide an exact match expected Element node <a name="destination" id="exact-anchor"></a> but got Element node <a name="Destination" id="earlier-anchor"></a>
+

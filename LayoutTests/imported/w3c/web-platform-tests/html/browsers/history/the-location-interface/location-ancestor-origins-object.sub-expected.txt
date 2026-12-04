@@ -1,0 +1,4 @@
+
+PASS <object> inside a cross-origin iframe includes the iframe's ancestor origins
+PASS iframe inside a cross-origin <object> includes the <object>'s ancestor origins
+

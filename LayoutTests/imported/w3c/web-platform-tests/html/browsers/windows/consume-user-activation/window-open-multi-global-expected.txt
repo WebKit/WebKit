@@ -1,0 +1,3 @@
+
+FAIL window.open() and consuming user activation with multiple globals in play assert_false: User activation of the entry global should be consumed expected false got true
+

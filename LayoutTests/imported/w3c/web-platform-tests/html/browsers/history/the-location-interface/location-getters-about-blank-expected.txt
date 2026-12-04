@@ -1,0 +1,4 @@
+
+
+PASS Location properties on an about:blank page
+

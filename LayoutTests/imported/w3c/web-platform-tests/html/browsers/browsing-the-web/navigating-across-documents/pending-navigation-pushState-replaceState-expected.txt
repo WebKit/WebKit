@@ -1,0 +1,6 @@
+
+PASS Test calling history.pushState immediately after location.assign
+PASS Test calling history.pushState immediately after location.replace
+PASS Test calling history.replaceState immediately after location.assign
+PASS Test calling history.replaceState immediately after location.replace
+
