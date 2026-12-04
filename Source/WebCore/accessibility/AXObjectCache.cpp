@@ -4332,8 +4332,7 @@ void AXObjectCache::postLiveRegionChangeNotification(AccessibilityObject& object
         m_liveRegionChangedPostTimer.stop();
 
     Ref objectRef = object;
-    if (!m_changedLiveRegions.contains(objectRef))
-        m_changedLiveRegions.add(WTF::move(objectRef));
+    m_changedLiveRegions.add(WTF::move(objectRef));
 
     m_liveRegionChangedPostTimer.startOneShot(0_s);
 }
@@ -7806,7 +7805,7 @@ bool AXObjectCache::addRelation(AccessibilityObject* origin, AccessibilityObject
         m_relations.add(originID, AXRelations { { std::to_underlying(relation), { targetID } } });
     } else if (auto targetsIterator = relationsIterator->value.find(std::to_underlying(relation)); targetsIterator == relationsIterator->value.end()) {
         // No relation of this type for this object, add the first one.
-        relationsIterator->value.add(std::to_underlying(relation), ListHashSet { targetID });
+        relationsIterator->value.add(std::to_underlying(relation), OrderedHashSet { targetID });
     } else {
         // There are already relations of this type for the object. Add the new relation.
         if (relation == AXRelation::ActiveDescendant
@@ -7860,8 +7859,6 @@ void AXObjectCache::removeAllRelations(AXID axID)
     auto it = m_relations.find(axID);
     if (it == m_relations.end())
         return;
-
-    m_recentlyRemovedRelations.add(axID, it->value);
 
     for (auto relation : it->value.keys()) {
         auto symmetric = symmetricRelation(static_cast<AXRelation>(relation));
@@ -7951,7 +7948,6 @@ void AXObjectCache::updateRelationsIfNeeded()
 
     relationsNeedUpdate(false);
     m_relations.clear();
-    m_recentlyRemovedRelations.clear();
     m_relationTargets.clear();
     m_unresolvedRelationTargetIds.clear();
     m_referencedRelationTargetIds.clear();
@@ -8406,7 +8402,7 @@ bool AXObjectCache::isDescendantOfRelatedNode(Node& node)
     return false;
 }
 
-std::optional<ListHashSet<AXID>> AXObjectCache::relatedObjectIDsFor(const AXCoreObject& object, AXRelation relation, UpdateRelations updateRelations)
+std::optional<OrderedHashSet<AXID>> AXObjectCache::relatedObjectIDsFor(const AXCoreObject& object, AXRelation relation, UpdateRelations updateRelations)
 {
     if (updateRelations == UpdateRelations::Yes)
         updateRelationsIfNeeded();

@@ -2200,10 +2200,10 @@ std::partial_ordering AXCoreObject::partialOrder(const AXCoreObject& other)
     // activate the failsafe loop exit unless something is 100% wrong.
     static constexpr unsigned maxIterations = Settings::defaultMaximumRenderTreeDepth * 2;
 
-    // ListHashSet chosen intentionally because it has O(1) lookup time. This is important
+    // OrderedHashSet chosen intentionally because it has O(1) lookup time. This is important
     // because we need to repeatedly query these lists, once every time we find a new ancestor.
-    ListHashSet<Ref<AXCoreObject>> ourAncestors;
-    ListHashSet<Ref<AXCoreObject>> otherAncestors;
+    OrderedHashSet<Ref<AXCoreObject>> ourAncestors;
+    OrderedHashSet<Ref<AXCoreObject>> otherAncestors;
     while (failsafeCounter < maxIterations && (current || otherCurrent)) {
         ++failsafeCounter;
 
@@ -2219,18 +2219,18 @@ std::partial_ordering AXCoreObject::partialOrder(const AXCoreObject& other)
             if (auto iterator = otherAncestors.find(parent); iterator != otherAncestors.end()) {
                 // If ourAncestors is empty (it has zero size), that means the shared ancestor is |current|'s
                 // parent, and thus the index to use is |current| position in the shared parent's children.
-                unsigned ourAncestorIndex = ourAncestors.size() ? ourAncestors.takeLast()->indexInParent() : current->indexInParent();
-                --iterator;
+                unsigned ourAncestorIndex = ourAncestors.size() ? ourAncestors.last()->indexInParent() : current->indexInParent();
                 // Similarly, it's possible the shared ancestor was the direct parent of |otherCurrent| —
-                // determine this by checking whether iterator == otherAncestors.end() after moving back one
-                // element.
-                unsigned otherAncestorIndex = iterator != otherAncestors.end() ? (*iterator)->indexInParent() : other.indexInParent();
+                // determine this by checking whether the shared ancestor is the first element of otherAncestors.
+                unsigned otherAncestorIndex = iterator != otherAncestors.begin() ? (*std::prev(iterator))->indexInParent() : other.indexInParent();
 
                 return orderingFromIndices(ourAncestorIndex, otherAncestorIndex);
             }
             current = parent.ptr();
-            AX_ASSERT(!ourAncestors.contains(parent));
-            ourAncestors.appendOrMoveToLast(WTF::move(parent));
+            if (!ourAncestors.add(WTF::move(parent)).isNewEntry) {
+                AX_ASSERT_NOT_REACHED();
+                break;
+            }
         } else {
             // We've reached the top of this frame's accessibility tree without finding a shared ancestor.
             current = nullptr;
@@ -2246,15 +2246,16 @@ std::partial_ordering AXCoreObject::partialOrder(const AXCoreObject& other)
 
             Ref parent = maybeParent.releaseNonNull();
             if (auto iterator = ourAncestors.find(parent); iterator != ourAncestors.end()) {
-                unsigned otherAncestorIndex = otherAncestors.size() ? otherAncestors.takeLast()->indexInParent() : otherCurrent->indexInParent();
-                --iterator;
-                unsigned ourAncestorIndex = iterator != ourAncestors.end() ? (*iterator)->indexInParent() : indexInParent();
+                unsigned otherAncestorIndex = otherAncestors.size() ? otherAncestors.last()->indexInParent() : otherCurrent->indexInParent();
+                unsigned ourAncestorIndex = iterator != ourAncestors.begin() ? (*std::prev(iterator))->indexInParent() : indexInParent();
 
                 return orderingFromIndices(ourAncestorIndex, otherAncestorIndex);
             }
             otherCurrent = parent.ptr();
-            AX_ASSERT(!otherAncestors.contains(parent));
-            otherAncestors.appendOrMoveToLast(WTF::move(parent));
+            if (!otherAncestors.add(WTF::move(parent)).isNewEntry) {
+                AX_ASSERT_NOT_REACHED();
+                break;
+            }
         } else {
             // We've reached the top of this frame's accessibility tree without finding a shared ancestor.
             otherCurrent = nullptr;

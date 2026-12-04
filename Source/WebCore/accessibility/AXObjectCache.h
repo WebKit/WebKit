@@ -39,7 +39,7 @@
 #include <wtf/Deque.h>
 #include <wtf/HashMap.h>
 #include <wtf/HashSet.h>
-#include <wtf/ListHashSet.h>
+#include <wtf/OrderedHashSet.h>
 #include <wtf/WeakHashMap.h>
 #include <wtf/WeakHashSet.h>
 #include <wtf/WeakListHashSet.h>
@@ -47,6 +47,10 @@
 #if PLATFORM(COCOA)
 #include <WebCore/AttributedString.h>
 #include <wtf/RetainPtr.h>
+#endif
+
+#if USE(ATSPI)
+#include <wtf/ListHashSet.h>
 #endif
 
 OBJC_CLASS NSMutableArray;
@@ -500,8 +504,7 @@ public:
     };
     using DeferredCollection = Variant<HashMap<Element*, String>
         , HashSet<AXID>
-        , ListHashSet<Node*>
-        , ListHashSet<Ref<AccessibilityObject>>
+        , OrderedHashSet<Ref<AccessibilityObject>>
         , Vector<AttributeChange>
         , Vector<CanvasFocusPathBoundsChange>
         , Vector<std::pair<Node*, Node*>>
@@ -806,7 +809,7 @@ public:
 
     enum class UpdateRelations : bool { No, Yes };
     // Returns the IDs of the objects that relate to the given object with the specified relationship.
-    std::optional<ListHashSet<AXID>> relatedObjectIDsFor(const AXCoreObject&, AXRelation, UpdateRelations = UpdateRelations::Yes);
+    std::optional<OrderedHashSet<AXID>> relatedObjectIDsFor(const AXCoreObject&, AXRelation, UpdateRelations = UpdateRelations::Yes);
     void updateRelations(Element&, const QualifiedName&);
     bool hasAriaOwnsRelations() const { return m_relationsNeedUpdate || m_hasAriaOwnsRelations; }
 
@@ -1136,7 +1139,7 @@ private:
 #endif
 
     Timer m_liveRegionChangedPostTimer;
-    ListHashSet<Ref<AccessibilityObject>> m_changedLiveRegions;
+    OrderedHashSet<Ref<AccessibilityObject>> m_changedLiveRegions;
 
 #if PLATFORM(MAC)
     // This block is PLATFORM(MAC) because the remote search API is currently only used on macOS.
@@ -1177,7 +1180,7 @@ private:
     WeakHashSet<AccessibilityNodeObject> m_deferredRowspanChanges;
     WeakListHashSet<Node, WeakPtrImplWithEventTargetData> m_deferredTextChangedList;
     WeakHashSet<Element, WeakPtrImplWithEventTargetData> m_deferredSelectedChildredChangedList;
-    ListHashSet<Ref<AccessibilityObject>> m_deferredChildrenChangedList;
+    OrderedHashSet<Ref<AccessibilityObject>> m_deferredChildrenChangedList;
     WeakListHashSet<Element, WeakPtrImplWithEventTargetData> m_deferredElementAddedOrRemovedList;
     WeakHashSet<Element, WeakPtrImplWithEventTargetData> m_deferredModalChangedList;
     WeakHashSet<Element, WeakPtrImplWithEventTargetData> m_deferredMenuListChange;
@@ -1237,7 +1240,6 @@ private:
     bool m_hasAriaOwnsRelations { false };
     bool m_doneInitialRelationsBuild { false };
     HashSet<AXID> m_relationTargets;
-    HashMap<AXID, AXRelations> m_recentlyRemovedRelations;
     WeakHashSet<Element, WeakPtrImplWithEventTargetData> m_elementsWithRelationAttributes;
     // The message paired with each field, kept because relations are rebuilt from scratch and this pairing
     // is not written anywhere in the markup to rebuild it from.

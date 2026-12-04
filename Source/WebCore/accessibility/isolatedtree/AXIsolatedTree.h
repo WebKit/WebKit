@@ -40,7 +40,10 @@
 #include <WebCore/RenderStyleConstants.h>
 #include <WebCore/StyleSpeakAs.h>
 #include <wtf/HashMap.h>
+#include <wtf/HashSet.h>
+#include <wtf/ListHashSet.h>
 #include <wtf/Lock.h>
+#include <wtf/OrderedHashSet.h>
 #include <wtf/RefPtr.h>
 #include <wtf/RetainPtr.h>
 #include <wtf/RuntimeApplicationChecks.h>
@@ -496,7 +499,7 @@ public:
     void generateSubtree(AccessibilityObject&);
     bool shouldCreateNodeChange(AccessibilityObject&);
     enum class ResolveNodeChanges : bool { No, Yes };
-    void updateChildrenForObjects(const ListHashSet<Ref<AccessibilityObject>>&);
+    void updateChildrenForObjects(const OrderedHashSet<Ref<AccessibilityObject>>&);
     void updateDependentProperties(AccessibilityObject&);
     void updatePropertiesForSelfAndDescendants(AccessibilityObject&, const AXPropertySet&);
     void updateFrame(AXID, IntRect&&);
@@ -536,7 +539,7 @@ public:
     void setFocusedNodeID(std::optional<AXID>);
 
     // Relationships between objects.
-    std::optional<ListHashSet<AXID>> relatedObjectIDsFor(const AXIsolatedObject&, AXRelation);
+    std::optional<OrderedHashSet<AXID>> relatedObjectIDsFor(const AXIsolatedObject&, AXRelation);
     void markRelationsDirty()
     {
         AX_ASSERT(isMainThread());
@@ -886,7 +889,7 @@ private:
 
     // Queued node updates used for building a new tree snapshot.
     ListHashSet<AXID> m_needsUpdateChildren;
-    ListHashSet<AXID> m_needsUpdateNode;
+    HashSet<AXID> m_needsUpdateNode;
     HashMap<AXID, AXPropertySet> m_needsPropertyUpdates;
     // The key is the ID of the node being removed. The value is the ID of the parent in the core tree (if it exists).
     HashMap<AXID, std::optional<AXID>> m_needsNodeRemoval;
