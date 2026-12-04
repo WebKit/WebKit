@@ -1075,6 +1075,97 @@ struct TextManipulationTests {
     }
 
     @Test
+    func viewportProximityInCrossSiteIframesWithSiteIsolation() async throws {
+        // Two iframes from localhost, a different site from the main frame's, so under Site Isolation their content is
+        // in another process than the main frame's. One is at the top of the page and the other is far below the
+        // viewport, and each has text at its top.
+        func iframeMarkup(text: String) -> String {
+            """
+            <!DOCTYPE html>\
+            <body style='margin: 0'>\
+            <p style='margin: 0; font: 20px/20px monospace'>\(text)</p>\
+            <script>\
+            new IntersectionObserver((entries) => {\
+                if (entries.some((entry) => entry.isIntersecting))\
+                    top.postMessage('\(text)', '*');\
+            }).observe(document.querySelector('p'));\
+            </script>\
+            </body>
+            """
+        }
+
+        var server = try HTTPServer(protocol: .http) {
+            Route("/main.html") {
+                """
+                <!DOCTYPE html>\
+                <meta name='viewport' content='width=800, initial-scale=1'>\
+                <body style='margin: 0'>\
+                <iframe id='onscreen' style='position: absolute; left: 0; top: 0; width: 300px; height: 250px; border: none'></iframe>\
+                <iframe id='offscreen' style='position: absolute; left: 0; top: 3000px; width: 300px; height: 250px; border: none'></iframe>\
+                <script>\
+                intersectingTexts = new Set;\
+                addEventListener('message', (event) => intersectingTexts.add(event.data));\
+                for (const id of ['onscreen', 'offscreen'])\
+                    document.getElementById(id).src = `http://localhost:${location.port}/${id}.html`;\
+                </script>\
+                </body>
+                """
+            }
+            Route("/onscreen.html") {
+                iframeMarkup(text: "Text in onscreen frame")
+            }
+            Route("/offscreen.html") {
+                iframeMarkup(text: "Text in offscreen frame")
+            }
+        }
+
+        try await server.run { serverConfiguration in
+            let configuration = WKWebViewConfiguration()
+            for feature in WKPreferences._features() where feature.key == "SiteIsolationEnabled" {
+                configuration.preferences._setEnabled(true, for: feature)
+            }
+            let webView = TestWKWebView(frame: CGRect(x: 0, y: 0, width: 800, height: 600), configuration: configuration)
+            webView._textManipulationDelegate = delegate
+
+            let url = try requireNonNil(URL(string: "http://127.0.0.1:\(serverConfiguration.port)/main.html"))
+            try await webView.loadAndWait(URLRequest(url: url))
+            // The iframes' process learns which part of each iframe is on screen from the main frame's process, which
+            // sends both iframes' geometry together. Once the onscreen iframe's text intersects the viewport, it has.
+            var intersectingTextCount = 0
+            for _ in 0..<250 {
+                intersectingTextCount = try await webView.callJavaScript(returning: Int.self) { "return intersectingTexts.size" }
+                if intersectingTextCount == 1 {
+                    break
+                }
+                try await Task.sleep(for: .milliseconds(20))
+            }
+            try requireEqual(intersectingTextCount, 1)
+
+            let textManipulationConfiguration = _WKTextManipulationConfiguration()
+            textManipulationConfiguration.includeSubframes = true
+            await webView._startTextManipulations(with: textManipulationConfiguration)
+
+            @MainActor
+            func bothItemsFound() -> Bool {
+                item(containing: "Text in onscreen frame", in: delegate.items) != nil
+                    && item(containing: "Text in offscreen frame", in: delegate.items) != nil
+            }
+            var attempts = 0
+            while !bothItemsFound() && attempts < 100 {
+                try await Task.sleep(for: .milliseconds(20))
+                attempts += 1
+            }
+
+            let onscreen = try requireNonNil(proximity(forItemContaining: "Text in onscreen frame", in: delegate.items))
+            expectEqual(onscreen.relation, .intersecting)
+
+            let offscreen = try requireNonNil(proximity(forItemContaining: "Text in offscreen frame", in: delegate.items))
+            #expect(offscreen.relation != .intersecting)
+            expectEqual(offscreen.viewportCoverage, 0)
+        }
+    }
+
+    @Test
     func startTextManipulationTreatsInlineBlockLinksAndButtonsAndSpansAsParagraphs() async throws {
         try await webView.load(
             html: """
