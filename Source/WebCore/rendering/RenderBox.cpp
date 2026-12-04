@@ -1714,7 +1714,7 @@ void RenderBox::clearOverridingLogicalWidthForFlexBasisComputation()
 
 LayoutUnit RenderBox::adjustBorderBoxLogicalWidthForBoxSizing(const Style::Length<CSS::NonnegativeLayoutUnitClamped, float>& logicalWidth) const
 {
-    auto width = LayoutUnit { logicalWidth.resolveZoom(style().usedZoomForLength()) };
+    auto width = usedStyle().evaluateLength(logicalWidth);
     auto bordersPlusPadding = borderAndPaddingLogicalWidth();
     if (style().boxSizing() == BoxSizing::ContentBox)
         return width + bordersPlusPadding;
@@ -1758,7 +1758,7 @@ LayoutUnit RenderBox::adjustBorderBoxLogicalHeightForBoxSizing(LayoutUnit height
 
 LayoutUnit RenderBox::adjustContentBoxLogicalWidthForBoxSizing(const Style::Length<CSS::NonnegativeLayoutUnitClamped, float>& logicalWidth) const
 {
-    auto width = LayoutUnit { logicalWidth.resolveZoom(style().usedZoomForLength()) };
+    auto width = usedStyle().evaluateLength(logicalWidth);
     if (style().boxSizing() == BoxSizing::ContentBox)
         return std::max(0_lu, width);
     return std::max(0_lu, width - borderAndPaddingLogicalWidth());
@@ -2787,7 +2787,7 @@ LayoutUnit RenderBox::computeSizingKeywordLogicalWidthUsing(CSS::Keyword::FitCon
 LayoutUnit RenderBox::computeFitContentFunctionLogicalWidthUsing(const Style::LengthPercentage<CSS::NonnegativeLayoutUnitClamped, float>& argument, LayoutUnit availableLogicalWidth, LayoutUnit borderAndPadding) const
 {
     auto stretch = Style::PreferredSize { Style::PreferredSize::StretchFunction { argument } };
-    auto stretchLogicalWidth = adjustBorderBoxLogicalWidthForBoxSizing(stretch, Style::evaluate<LayoutUnit>(argument, availableLogicalWidth, style().usedZoomForLength()), containingBlockLogicalWidthForBoxSizing(stretch));
+    auto stretchLogicalWidth = adjustBorderBoxLogicalWidthForBoxSizing(stretch, usedStyle().evaluateLength(argument, availableLogicalWidth), containingBlockLogicalWidthForBoxSizing(stretch));
 
     auto [minLogicalWidth, maxLogicalWidth] = computeIntrinsicKeywordLogicalWidths(CSS::Keyword::FitContent { }, borderAndPadding);
     return std::max(minLogicalWidth + borderAndPadding, std::min(maxLogicalWidth + borderAndPadding, stretchLogicalWidth));
@@ -2805,7 +2805,7 @@ std::optional<LayoutUnit> RenderBox::fitContentFunctionContentLogicalWidthContri
 
     // Margins resolve against zero in the intrinsic size contributions.
     auto stretch = Style::PreferredSize { Style::PreferredSize::StretchFunction { argument } };
-    auto stretchContentLogicalWidth = adjustContentBoxLogicalWidthForBoxSizing(stretch, Style::evaluate<LayoutUnit>(*fixedArgument, style().usedZoomForLength()), 0_lu);
+    auto stretchContentLogicalWidth = adjustContentBoxLogicalWidthForBoxSizing(stretch, usedStyle().evaluateLength(*fixedArgument), 0_lu);
     return std::max(minContentLogicalWidth, std::min(maxContentLogicalWidth, stretchContentLogicalWidth));
 }
 
@@ -2878,7 +2878,7 @@ template<typename SizeType> LayoutUnit RenderBox::computeLogicalWidthUsingGeneri
 
     if (logicalWidth.isSpecified()) {
         // FIXME: If the containing block flow is perpendicular to our direction we need to use the available logical height instead.
-        return adjustBorderBoxLogicalWidthForBoxSizing(logicalWidth, Style::evaluate<LayoutUnit>(logicalWidth, availableLogicalWidth, style().usedZoomForLength()), containingBlockLogicalWidthForBoxSizing(logicalWidth));
+        return adjustBorderBoxLogicalWidthForBoxSizing(logicalWidth, usedStyle().evaluateLength(logicalWidth, availableLogicalWidth), containingBlockLogicalWidthForBoxSizing(logicalWidth));
     }
 
     if (logicalWidth.isStretch())
@@ -3523,7 +3523,7 @@ template<typename SizeType> std::optional<LayoutUnit> RenderBox::computeSizingKe
                 return resolveHeightForRatio(
                     borderAndPaddingLogicalWidth(),
                     borderAndPaddingLogicalHeight(),
-                    LayoutUnit { computedFixedLogicalWidth->resolveZoom(style().usedZoomForLength()) },
+                    usedStyle().evaluateLength(*computedFixedLogicalWidth),
                     preferredRatio.transposedSize().aspectRatio(),
                     BoxSizing::ContentBox
                 );
@@ -3657,7 +3657,7 @@ template<typename SizeType> std::optional<LayoutUnit> RenderBox::computeContentA
 
     return WTF::switchOn(logicalHeight,
         [&](const typename SizeType::Fixed& fixedLogicalHeight) -> std::optional<LayoutUnit> {
-            return LayoutUnit { fixedLogicalHeight.resolveZoom(style().usedZoomForLength()) };
+            return usedStyle().evaluateLength(fixedLogicalHeight);
         },
         [&](const typename SizeType::Percentage&) -> std::optional<LayoutUnit> {
             return computePercentageLogicalHeight(logicalHeight);
@@ -3673,7 +3673,7 @@ template<typename SizeType> std::optional<LayoutUnit> RenderBox::computeContentA
             if (calcSize.basisHasPercentage())
                 return { };
             // Percentages in the calculation resolve against zero when indefinite.
-            return Style::evaluate<LayoutUnit>(calcSize, 0_lu, style().usedZoomForLength());
+            return usedStyle().evaluateLength(calcSize, 0_lu);
         },
         [&](const CSS::Keyword::MinContent&) -> std::optional<LayoutUnit> {
             return keywordSize();
@@ -3857,7 +3857,7 @@ template<typename SizeType> std::optional<LayoutUnit> RenderBox::computePercenta
         if constexpr (Style::IsPercentage<SizeType>)
             return Style::evaluate<LayoutUnit>(logicalHeight, *availableHeight - rootMarginBorderPaddingHeight + (isRenderTable() && isOutOfFlowPositioned() ? containingBlock->paddingBefore() + containingBlock->paddingAfter() : 0_lu));
         else
-            return Style::evaluate<LayoutUnit>(logicalHeight, *availableHeight - rootMarginBorderPaddingHeight + (isRenderTable() && isOutOfFlowPositioned() ? containingBlock->paddingBefore() + containingBlock->paddingAfter() : 0_lu), style().usedZoomForLength());
+            return usedStyle().evaluateLength(logicalHeight, *availableHeight - rootMarginBorderPaddingHeight + (isRenderTable() && isOutOfFlowPositioned() ? containingBlock->paddingBefore() + containingBlock->paddingAfter() : 0_lu));
     }();
 
     // |overridingLogicalHeight| is the maximum height made available by the
@@ -3949,7 +3949,7 @@ void RenderBox::constrainIntrinsicLogicalWidthContributionsByMinMax(LayoutUnit& 
         if (logicalWidth.isFitContentFunction())
             return !!logicalWidth.fitContentArgument().tryFixed();
         auto fixedLogicalWidth = logicalWidth.tryFixed();
-        return fixedLogicalWidth && fixedLogicalWidth->isPositiveOrZero() && !(isDeprecatedFlexItem() && !static_cast<int>(fixedLogicalWidth->resolveZoom(style().usedZoomForLength())));
+        return fixedLogicalWidth && fixedLogicalWidth->isPositiveOrZero() && !(isDeprecatedFlexItem() && !static_cast<int>(usedStyle().evaluateLength<float>(*fixedLogicalWidth)));
     };
 
     auto measureKeywordLogicalWidth = [&](bool isMaxContent) {
@@ -3980,7 +3980,7 @@ void RenderBox::constrainIntrinsicLogicalWidthContributionsByMinMax(LayoutUnit& 
     auto usedMaxLogicalWidth = [&] {
         // FIXME: We should be able to handle other values for the max logical width here.
         if (auto fixedMaxLogicalWidth = maxLogicalWidth.tryFixed())
-            return adjustContentBoxLogicalWidthForBoxSizing(maxLogicalWidth, LayoutUnit { fixedMaxLogicalWidth->resolveZoom(style().usedZoomForLength()) }, 0_lu);
+            return adjustContentBoxLogicalWidthForBoxSizing(maxLogicalWidth, usedStyle().evaluateLength(*fixedMaxLogicalWidth), 0_lu);
 
         if (maxLogicalWidth.isFitContentFunction())
             return fitContentFunctionBound(maxLogicalWidth);
@@ -4003,7 +4003,7 @@ void RenderBox::constrainIntrinsicLogicalWidthContributionsByMinMax(LayoutUnit& 
     auto usedMinLogicalWidth = [&]() -> LayoutUnit {
         // FIXME: We should be able to handle other values for the min logical width here.
         if (auto fixedMinLogicalWidth = minLogicalWidth.tryFixed(); fixedMinLogicalWidth && fixedMinLogicalWidth->isPositive())
-            return adjustContentBoxLogicalWidthForBoxSizing(minLogicalWidth, LayoutUnit { fixedMinLogicalWidth->resolveZoom(style().usedZoomForLength()) }, 0_lu);
+            return adjustContentBoxLogicalWidthForBoxSizing(minLogicalWidth, usedStyle().evaluateLength(*fixedMinLogicalWidth), 0_lu);
 
         if (minLogicalWidth.isFitContentFunction())
             return fitContentFunctionBound(minLogicalWidth);
@@ -4064,7 +4064,7 @@ LayoutUnit RenderBox::availableLogicalHeightUsing(const Style::PreferredSize& lo
 
     if (logicalHeight.isPercentOrCalculated() && isOutOfFlowPositioned() && !isRenderFragmentedFlow()) {
         PositionedLayoutConstraints constraints(*this, LogicalBoxAxis::Block);
-        return adjustContentBoxLogicalHeightForBoxSizing(logicalHeight, Style::evaluate<LayoutUnit>(logicalHeight, constraints.containingSize(), style().usedZoomForLength()), constraints.containingInlineSize());
+        return adjustContentBoxLogicalHeightForBoxSizing(logicalHeight, usedStyle().evaluateLength(logicalHeight, constraints.containingSize()), constraints.containingInlineSize());
     }
 
     if (auto computedContentAndScrollbarLogicalHeight = computeContentAndScrollbarLogicalHeightUsing(logicalHeight, std::nullopt))
@@ -4302,16 +4302,16 @@ template<typename SizeType> LayoutUnit RenderBox::computeOutOfFlowPositionedLogi
 
     auto keywordLogicalWidth = WTF::switchOn(logicalWidth,
         [&](const typename SizeType::Fixed& fixedLogicalWidth) -> LayoutUnit {
-            return adjustContentBoxLogicalWidthForBoxSizing(logicalWidth, LayoutUnit { fixedLogicalWidth.resolveZoom(style().usedZoomForLength()) }, inlineConstraints.containingInlineSize());
+            return adjustContentBoxLogicalWidthForBoxSizing(logicalWidth, usedStyle().evaluateLength(fixedLogicalWidth), inlineConstraints.containingInlineSize());
         },
         [&](const typename SizeType::Percentage& percentageLogicalWidth) -> LayoutUnit {
             return adjustContentBoxLogicalWidthForBoxSizing(logicalWidth, Style::evaluate<LayoutUnit>(percentageLogicalWidth, inlineConstraints.containingSize()), inlineConstraints.containingInlineSize());
         },
         [&](const typename SizeType::Calc& calculatedLogicalWidth) -> LayoutUnit {
-            return adjustContentBoxLogicalWidthForBoxSizing(logicalWidth, Style::evaluate<LayoutUnit>(calculatedLogicalWidth, inlineConstraints.containingSize(), style().usedZoomForLength()), inlineConstraints.containingInlineSize());
+            return adjustContentBoxLogicalWidthForBoxSizing(logicalWidth, usedStyle().evaluateLength(calculatedLogicalWidth, inlineConstraints.containingSize()), inlineConstraints.containingInlineSize());
         },
         [&](const typename SizeType::CalcSize& calcSizeLogicalWidth) -> LayoutUnit {
-            return adjustContentBoxLogicalWidthForBoxSizing(Style::evaluate<LayoutUnit>(calcSizeLogicalWidth, inlineConstraints.containingSize(), style().usedZoomForLength()));
+            return adjustContentBoxLogicalWidthForBoxSizing(usedStyle().evaluateLength(calcSizeLogicalWidth, inlineConstraints.containingSize()));
         },
         [&](const CSS::Keyword::FitContent& keyword) -> LayoutUnit {
             if (!logicalWidth.isFitContentFunction())
@@ -4459,7 +4459,7 @@ LayoutUnit RenderBox::computeOutOfFlowPositionedLogicalHeightUsing(const Style::
         }
         if (logicalHeight.isIntrinsic())
             return adjustContentBoxLogicalHeightForBoxSizing(computeSizingKeywordLogicalContentHeightUsing(logicalHeight, contentLogicalHeight, blockConstraints.bordersPlusPadding()).value_or(0_lu));
-        return adjustContentBoxLogicalHeightForBoxSizing(logicalHeight, Style::evaluate<LayoutUnit>(logicalHeight, blockConstraints.containingSize(), style().usedZoomForLength()), blockConstraints.containingInlineSize());
+        return adjustContentBoxLogicalHeightForBoxSizing(logicalHeight, usedStyle().evaluateLength(logicalHeight, blockConstraints.containingSize()), blockConstraints.containingInlineSize());
     }
 
     bool shrinkToFit = blockConstraints.insetFitsContent() || !blockConstraints.alignmentAppliesStretch(ItemPosition::Stretch);
@@ -4486,7 +4486,7 @@ LayoutUnit RenderBox::computeOutOfFlowPositionedLogicalHeightUsing(const Style::
         return adjustContentBoxLogicalHeightForBoxSizing(computeSizingKeywordLogicalContentHeightUsing(logicalHeight, contentLogicalHeight, blockConstraints.bordersPlusPadding()).value_or(0_lu));
     if (logicalHeight.isStretch())
         return blockConstraints.availableContentSpace();
-    return adjustContentBoxLogicalHeightForBoxSizing(logicalHeight, Style::evaluate<LayoutUnit>(logicalHeight, blockConstraints.containingSize(), style().usedZoomForLength()), blockConstraints.containingInlineSize());
+    return adjustContentBoxLogicalHeightForBoxSizing(logicalHeight, usedStyle().evaluateLength(logicalHeight, blockConstraints.containingSize()), blockConstraints.containingInlineSize());
 }
 
 LayoutUnit RenderBox::computeOutOfFlowPositionedLogicalHeightUsing(const Style::MaximumSize& logicalHeight, LayoutUnit computedHeight, const PositionedLayoutConstraints& blockConstraints) const
@@ -4497,7 +4497,7 @@ LayoutUnit RenderBox::computeOutOfFlowPositionedLogicalHeightUsing(const Style::
         return adjustContentBoxLogicalHeightForBoxSizing(computeSizingKeywordLogicalContentHeightUsing(logicalHeight, contentLogicalHeight, blockConstraints.bordersPlusPadding()).value_or(0_lu));
     if (logicalHeight.isStretch())
         return blockConstraints.availableContentSpace();
-    return adjustContentBoxLogicalHeightForBoxSizing(logicalHeight, Style::evaluate<LayoutUnit>(logicalHeight, blockConstraints.containingSize(), style().usedZoomForLength()), blockConstraints.containingInlineSize());
+    return adjustContentBoxLogicalHeightForBoxSizing(logicalHeight, usedStyle().evaluateLength(logicalHeight, blockConstraints.containingSize()), blockConstraints.containingInlineSize());
 }
 
 PositionWithAffinity RenderBox::positionForPoint(const LayoutPoint& point, HitTestSource source, const RenderFragmentContainer* fragment)

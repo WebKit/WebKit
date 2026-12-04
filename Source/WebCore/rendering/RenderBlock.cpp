@@ -1825,10 +1825,10 @@ std::optional<LayoutUnit> RenderBlock::fixedLogicalWidthContribution(const Style
 
     // A table cell's fixed width is a minimum rather than the size it contributes, and a zero-width
     // deprecated flex item still flexes, so its 0 is not a usable fixed width either.
-    if (isRenderTableCell() || (isDeprecatedFlexItem() && !static_cast<int>(fixedLogicalWidth->resolveZoom(style().usedZoomForLength()))))
+    if (isRenderTableCell() || (isDeprecatedFlexItem() && !static_cast<int>(usedStyle().evaluateLength<float>(*fixedLogicalWidth))))
         return { };
     // A stretch() takes its margins off, resolved against zero as intrinsicLogicalMarginStartAndEnd() resolves them when adding them back.
-    return adjustContentBoxLogicalWidthForBoxSizing(logicalWidth, LayoutUnit { fixedLogicalWidth->resolveZoom(style().usedZoomForLength()) }, 0_lu);
+    return adjustContentBoxLogicalWidthForBoxSizing(logicalWidth, usedStyle().evaluateLength(*fixedLogicalWidth), 0_lu);
 }
 
 std::pair<LayoutUnit, LayoutUnit> RenderBlock::logicalWidthContributionsForSize(const Style::PreferredSize& logicalWidth, LayoutUnit minContentLogicalWidth, LayoutUnit maxContentLogicalWidth) const
@@ -2638,7 +2638,7 @@ std::optional<LayoutUnit> RenderBlock::availableLogicalHeightForPercentageComput
                 return !style.flexBasis().isAuto() && FlexFormattingUtils::isHorizontalFlow(flexContainer) != isHorizontalWritingMode();
             };
             if (!flexBasisOverridesHeight()) {
-                auto contentBoxHeight = adjustContentBoxLogicalHeightForBoxSizing(style.logicalHeight(), LayoutUnit { fixedLogicalHeight->resolveZoom(style.usedZoomForLength()) }, containingBlockLogicalWidthForBoxSizing(style.logicalHeight()));
+                auto contentBoxHeight = adjustContentBoxLogicalHeightForBoxSizing(style.logicalHeight(), usedStyle().evaluateLength(*fixedLogicalHeight), containingBlockLogicalWidthForBoxSizing(style.logicalHeight()));
                 return std::max(0_lu, constrainContentBoxLogicalHeightByMinMax(contentBoxHeight - scrollbarLogicalHeight(), { }));
             }
         }
@@ -3001,11 +3001,11 @@ LayoutSize RenderBlock::intrinsicSize() const
 
     auto width = LayoutUnit { };
     if (auto fixedWidth = controlSize.width().tryFixed())
-        width = LayoutUnit { fixedWidth->resolveZoom(style().usedZoomForLength()) };
+        width = usedStyle().evaluateLength(*fixedWidth);
 
     auto height = LayoutUnit { };
     if (auto fixedHeight = controlSize.height().tryFixed())
-        height = LayoutUnit { fixedHeight->resolveZoom(style().usedZoomForLength()) };
+        height = usedStyle().evaluateLength(*fixedHeight);
 
     return { width, height };
 }

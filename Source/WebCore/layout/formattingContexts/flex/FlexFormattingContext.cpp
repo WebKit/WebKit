@@ -1031,7 +1031,7 @@ LayoutUnit FlexFormattingContext::computeMainSizeFromAspectRatioUsing(const Flex
     // All paths return border-box cross size.
     auto crossSizeOptional = WTF::switchOn(crossSizeLength,
         [&](const SizeType::Fixed& fixedCrossSizeLength) -> std::optional<LayoutUnit> {
-            auto value = LayoutUnit { fixedCrossSizeLength.resolveZoom(style->usedZoomForLength()) };
+            auto value = flexLayoutItem.renderer->usedStyle().evaluateLength(fixedCrossSizeLength);
             if (crossSizeLength.isStretchFunction())
                 return stretchFunctionCrossSize(value);
             if (style->boxSizing() == BoxSizing::ContentBox)
@@ -1052,16 +1052,16 @@ LayoutUnit FlexFormattingContext::computeMainSizeFromAspectRatioUsing(const Flex
             if (crossSizeLength.isStretchFunction()) {
                 return stretchFunctionCrossSize(flexLayoutItem.mainAxisIsInlineAxis
                     ? integrationUtils().computePercentageLogicalHeightForFlexItem(flexLayoutItem, crossSizeLength)
-                    : std::optional { Style::evaluate<LayoutUnit>(calcCrossSizeLength, m_constraints.crossAxisSizeForLengthResolution, style->usedZoomForLength()) });
+                    : std::optional { flexLayoutItem.renderer->usedStyle().evaluateLength(calcCrossSizeLength, m_constraints.crossAxisSizeForLengthResolution) });
             }
             return flexLayoutItem.mainAxisIsInlineAxis
                 ? integrationUtils().computePercentageLogicalHeightForFlexItem(flexLayoutItem, SizeType { calcCrossSizeLength })
-                : integrationUtils().adjustBorderBoxLogicalWidthForBoxSizing(flexLayoutItem, Style::evaluate<LayoutUnit>(calcCrossSizeLength, m_constraints.crossAxisSizeForLengthResolution, style->usedZoomForLength()));
+                : integrationUtils().adjustBorderBoxLogicalWidthForBoxSizing(flexLayoutItem, flexLayoutItem.renderer->usedStyle().evaluateLength(calcCrossSizeLength, m_constraints.crossAxisSizeForLengthResolution));
         },
         [&](const typename SizeType::CalcSize& calcSizeCrossSizeLength) -> std::optional<LayoutUnit> {
             return flexLayoutItem.mainAxisIsInlineAxis
                 ? integrationUtils().computePercentageLogicalHeightForFlexItem(flexLayoutItem, SizeType { calcSizeCrossSizeLength })
-                : integrationUtils().adjustBorderBoxLogicalWidthForBoxSizing(flexLayoutItem, Style::evaluate<LayoutUnit>(calcSizeCrossSizeLength, m_constraints.crossAxisSizeForLengthResolution, style->usedZoomForLength()));
+                : integrationUtils().adjustBorderBoxLogicalWidthForBoxSizing(flexLayoutItem, flexLayoutItem.renderer->usedStyle().evaluateLength(calcSizeCrossSizeLength, m_constraints.crossAxisSizeForLengthResolution));
         },
         [&](const CSS::Keyword::Auto&) -> std::optional<LayoutUnit> {
             ASSERT(flexFormattingUtils().hasDefiniteCrossSizeForFlexItem(flexLayoutItem));
