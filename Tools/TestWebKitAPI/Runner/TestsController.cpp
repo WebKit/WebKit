@@ -29,6 +29,7 @@
 #include <wtf/MainThread.h>
 #include <wtf/ProcessPrivilege.h>
 #include <wtf/Threading.h>
+#include <wtf/Vector.h>
 #include <wtf/text/AtomString.h>
 
 namespace TestWebKitAPI {
@@ -78,8 +79,57 @@ TestsController::TestsController()
     WTF::setProcessPrivileges(allPrivileges());
 }
 
-bool TestsController::run(int argc, char** argv, bool* didRunAnyTest)
+// Translates the runner-agnostic arguments that run-api-tests passes (see Runner/TestRunner.swift)
+// into GoogleTest flags. Ports using the Swift runner have already done this; everything else,
+// including GoogleTest's own flags, is passed through unchanged.
+// FIXME: Remove this once every port runs the tests through the Swift entry point.
+static Vector<std::string> googleTestArguments(int argc, char** argv)
 {
+    Vector<std::string> result;
+    std::string filter;
+    std::string skip;
+
+    for (int i = 0; i < argc; ++i) {
+        std::string_view argument = argv[i];
+        bool hasValue = i + 1 < argc;
+        if (!i)
+            result.append(std::string { argument });
+        else if (argument == "--list-tests")
+            result.append("--gtest_list_tests");
+        else if (argument == "--pretty")
+            result.append("--gtest_brief=0");
+        else if (argument == "--force")
+            result.append("--gtest_also_run_disabled_tests");
+        else if (argument == "--filter" && hasValue)
+            filter += (filter.empty() ? "" : ":") + std::string { argv[++i] };
+        else if (argument == "--skip" && hasValue)
+            skip += (skip.empty() ? "" : ":") + std::string { argv[++i] };
+        else if (argument == "--repetitions" && hasValue)
+            result.append("--gtest_repeat=" + std::string { argv[++i] });
+        else
+            result.append(std::string { argument });
+    }
+
+    if (!skip.empty())
+        filter += "-" + skip;
+    if (!filter.empty())
+        result.append("--gtest_filter=" + filter);
+
+    return result;
+}
+
+bool TestsController::run(int originalArgc, char** originalArgv, bool* didRunAnyTest)
+{
+    auto arguments = googleTestArguments(originalArgc, originalArgv);
+    Vector<char*> argvStorage;
+    argvStorage.reserveInitialCapacity(arguments.size() + 1);
+    for (auto& argument : arguments)
+        argvStorage.append(argument.data());
+    // GoogleTest reads argv[argc] when removing the flags it recognizes.
+    argvStorage.append(nullptr);
+    int argc = arguments.size();
+    char** argv = argvStorage.mutableSpan().data();
+
     bool useDefaultPrinter = false;
     for (int i = 1; i < argc; ++i) {
         if (String::fromUTF8(argv[i]) == "--gtest_brief=0"_s)
