@@ -310,7 +310,6 @@ webkit.org/b/325842 [ mac release ] TestWebKitAPI.SiteIsolation.ProcessReuseWith
 webkit.org/b/334264 [ ios ] TestWebKitAPI.SiteIsolationCookieTests/crossSiteIframeReadsOwnCookies(siteIsolationEnabled:) [ Pass Timeout ]
 webkit.org/b/334264 [ ios ] TestWebKitAPI.SiteIsolationCookieTests/sameSiteSubdomainIframeReadsOwnCookies() [ Pass Failure ]
 webkit.org/b/332436 [ mac release ] TestWebKitAPI.SiteIsolationDragAndDropTests/dragMovingBetweenMainFrameAndCrossOriginIframeFiresDragleaveInFrameItLeaves(siteIsolationEnabled:) [ Pass Failure ]
-webkit.org/b/333864 [ ios ] TestWebKitAPI.SiteIsolationProvisionalPageTests/iframeRendersAfterCancelledNavigationInItsProcessForOpenedPage() [ Skip ]
 rdar://134545195 TestWebKitAPI.SleepDisabler.Basic [ Skip ]
 rdar://134545195 TestWebKitAPI.SleepDisabler.ChangeSrc [ Skip ]
 rdar://134545195 TestWebKitAPI.SleepDisabler.Close [ Skip ]
