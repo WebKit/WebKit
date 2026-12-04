@@ -1902,7 +1902,7 @@ class ValidateChange(buildstep.BuildStep, AddToLogMixin, GitHubMixin):
         enableSkipEWSLabel=True,
         branches=None,
         excluded_branches=None,
-        excludeFeatureBranches=True,
+        excludeFeatureBranches=None,
     ):
         self.verifyObsolete = verifyObsolete
         self.verifyPRClosed = verifyPRClosed
@@ -1953,7 +1953,13 @@ class ValidateChange(buildstep.BuildStep, AddToLogMixin, GitHubMixin):
             rc = yield self.skip_build(f"Skipping as PR {pr_number} targets '{branch}' branch")
             return defer.returnValue(rc)
 
-        if self.excludeFeatureBranches and is_feature_branch(branch):
+        excludeFeatureBranches = self.excludeFeatureBranches
+        if excludeFeatureBranches is None:
+            excludeFeatureBranches = self.getProperty('exclude_feature_branches', True)
+        else:
+            self.setProperty('exclude_feature_branches', excludeFeatureBranches, 'ValidateChange')
+
+        if excludeFeatureBranches and is_feature_branch(branch):
             rc = yield self.skip_build(f"Skipping as PR {pr_number} targets the '{branch}' feature branch")
             return defer.returnValue(rc)
 
