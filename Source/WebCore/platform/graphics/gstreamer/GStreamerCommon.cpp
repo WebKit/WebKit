@@ -272,6 +272,9 @@ std::optional<WebCore::IntSize> getDisplaySize(WebCore::IntSize originalSize, in
     WebCore::IntSize computedSize { 0, 0 };
     unsigned width = 0, height = 0;
 
+    if (originalSize.isEmpty())
+        return std::nullopt;
+
     // Calculate DAR based on PAR and video size.
     // Assume regular display (1:1).
     if (!gst_video_calculate_display_ratio(&width, &height, originalSize.width(), originalSize.height(), pixelAspectRatioNumerator, pixelAspectRatioDenominator, 1, 1))

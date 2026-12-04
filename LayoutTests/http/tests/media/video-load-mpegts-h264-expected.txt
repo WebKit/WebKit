@@ -1,0 +1,7 @@
+
+RUN(video.src = 'resources/video-h264.ts')
+EVENT(canplaythrough)
+EXPECTED (video.videoWidth == '320') OK
+EXPECTED (video.videoHeight == '240') OK
+END OF TEST
+
