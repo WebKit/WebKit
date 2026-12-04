@@ -729,9 +729,6 @@ egl::Error OffscreenSurfaceMtl::bindTexImage(const gl::Context *context,
                                              gl::Texture *texture,
                                              EGLint buffer)
 {
-    ContextMtl *contextMtl = mtl::GetImpl(context);
-    contextMtl->flushCommandBuffer(mtl::NoWait);
-
     // Initialize offscreen textures if needed:
     ANGLE_TO_EGL_TRY(ensureTexturesSizeCorrect(context));
 
@@ -740,15 +737,11 @@ egl::Error OffscreenSurfaceMtl::bindTexImage(const gl::Context *context,
 
 egl::Error OffscreenSurfaceMtl::releaseTexImage(const gl::Context *context, EGLint buffer)
 {
-    ContextMtl *contextMtl = mtl::GetImpl(context);
-
     if (mMSColorTexture)
     {
         ANGLE_TO_EGL_TRY(resolveColorTextureIfNeeded(context));
     }
 
-    // NOTE(hqle): Should we finishCommandBuffer or flush is enough?
-    contextMtl->flushCommandBuffer(mtl::NoWait);
     return egl::NoError();
 }
 
