@@ -349,6 +349,10 @@ class ContextWgpu : public ContextImpl
         return mDriverUniformsBindGroupLayout;
     }
 
+    // Identifies the commands recorded since the last submission. Changes on each submission to a
+    // value larger than the serials of all contexts so far.
+    uint64_t getUnsubmittedCommandsSerial() const { return mUnsubmittedCommandsSerial; }
+
     webgpu::UtilsWgpu *getUtils() { return &mUtils; }
     webgpu::CommandBuffer &getCommandBuffer() { return mCommandBuffer; }
 
@@ -449,6 +453,7 @@ class ContextWgpu : public ContextImpl
 
     webgpu::CommandEncoderHandle mCurrentCommandEncoder;
     webgpu::RenderPassEncoderHandle mCurrentRenderPass;
+    uint64_t mUnsubmittedCommandsSerial;
 
     webgpu::CommandBuffer mCommandBuffer;
 

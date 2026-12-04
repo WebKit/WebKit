@@ -333,6 +333,7 @@ enum class RenderPassClosureReason
     ClearWithDraw,
     OcclusionQueryBegin,
     OcclusionQueryResult,
+    BufferUpdate,
 
     InvalidEnum,
     EnumCount = InvalidEnum,

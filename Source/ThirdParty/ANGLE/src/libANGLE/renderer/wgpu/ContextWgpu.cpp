@@ -38,6 +38,8 @@
 #include "libANGLE/renderer/wgpu/wgpu_pipeline_state.h"
 #include "libANGLE/renderer/wgpu/wgpu_utils.h"
 
+#include <atomic>
+
 namespace rx
 {
 
@@ -74,11 +76,22 @@ constexpr angle::PackedEnumMap<webgpu::RenderPassClosureReason, const char *>
          "Render pass closed to begin an occlusion query in a render pass that cannot have it"},
         {webgpu::RenderPassClosureReason::OcclusionQueryResult,
          "Render pass closed to read the result of an occlusion query"},
+        {webgpu::RenderPassClosureReason::BufferUpdate,
+         "Render pass closed to update a buffer that earlier commands use"},
     }};
 
 // The number of occlusion queries that a render pass can have. A render pass has one for each GL
 // occlusion query that is active during its draw calls. The render pass ends when it needs more.
 constexpr uint32_t kOcclusionQueryCount = 256;
+
+// Returns a serial that identifies the commands of a context until they are submitted. The serials
+// increase across all contexts, so that a buffer can keep the largest serial of the commands that
+// use it: a use by another context does not hide an unsubmitted use by this one.
+uint64_t AllocateUnsubmittedCommandsSerial()
+{
+    static std::atomic<uint64_t> sNextSerial{1};
+    return sNextSerial++;
+}
 
 // Returns the GL viewport in WebGPU framebuffer coordinates, within the bounds that WebGPU allows.
 // The viewport is not clipped to the framebuffer: that would change how clip space maps to window
@@ -117,7 +130,9 @@ gl::Rectangle GetWgpuViewport(const gl::Rectangle &viewport,
 }  // namespace
 
 ContextWgpu::ContextWgpu(const gl::State &state, gl::ErrorSet *errorSet, DisplayWgpu *display)
-    : ContextImpl(state, errorSet), mDisplay(display)
+    : ContextImpl(state, errorSet),
+      mDisplay(display),
+      mUnsubmittedCommandsSerial(AllocateUnsubmittedCommandsSerial())
 {
     mNewRenderPassDirtyBits = DirtyBits{
         DIRTY_BIT_RENDER_PIPELINE_BINDING,  // The pipeline needs to be bound for each renderpass
@@ -200,6 +215,7 @@ angle::Result ContextWgpu::flush(webgpu::RenderPassClosureReason closureReason)
 
         wgpu->queueSubmit(getQueue().get(), 1, &commandBuffer.get());
         mSubmitSerial++;
+        mUnsubmittedCommandsSerial = AllocateUnsubmittedCommandsSerial();
 
         ANGLE_TRY(checkDeviceLost());
     }
@@ -1733,6 +1749,7 @@ angle::Result ContextWgpu::handleDirtyVertexBuffers(const gl::AttributesMask &sl
         {
             ANGLE_TRY(buffer.buffer->unmap());
         }
+        buffer.buffer->markUsedByUnsubmittedCommands(this);
         mCommandBuffer.setVertexBuffer(static_cast<uint32_t>(slot), buffer.buffer->getBuffer(),
                                        buffer.offset, WGPU_WHOLE_SIZE);
     }
@@ -1749,6 +1766,7 @@ angle::Result ContextWgpu::handleDirtyIndexBuffer(gl::DrawElementsType indexType
     {
         ANGLE_TRY(buffer->unmap());
     }
+    buffer->markUsedByUnsubmittedCommands(this);
     mCommandBuffer.setIndexBuffer(buffer->getBuffer(),
                                   static_cast<WGPUIndexFormat>(gl_wgpu::GetIndexFormat(indexType)),
                                   0, -1);

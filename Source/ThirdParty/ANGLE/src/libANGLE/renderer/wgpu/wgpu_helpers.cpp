@@ -8,6 +8,7 @@
 #include "common/unsafe_buffers.h"
 
 #include <algorithm>
+#include <cstring>
 
 #include "common/PackedGLEnums_autogen.h"
 #include "dawn/dawn_proc_table.h"
@@ -789,6 +790,7 @@ void BufferHelper::reset()
     mProcTable = nullptr;
     mBuffer = nullptr;
     mMappedState.reset();
+    mUnsubmittedCommandsSerial = 0;
 }
 
 angle::Result BufferHelper::initBuffer(const DawnProcTable *wgpu,
@@ -817,7 +819,8 @@ angle::Result BufferHelper::initBuffer(const DawnProcTable *wgpu,
         mMappedState.reset();
     }
 
-    mRequestedSize = size;
+    mRequestedSize             = size;
+    mUnsubmittedCommandsSerial = 0;
 
     return angle::Result::Continue;
 }
@@ -978,6 +981,45 @@ angle::Result BufferHelper::readDataImmediate(ContextWgpu *context,
     result->data = result->buffer.getMapReadPointer(offsetAdjustment, size);
 
     return angle::Result::Continue;
+}
+
+angle::Result BufferHelper::recordWriteData(ContextWgpu *context,
+                                            size_t offset,
+                                            const uint8_t *data,
+                                            size_t size)
+{
+    ASSERT(!mMappedState.has_value());
+    ASSERT(offset % kBufferCopyToBufferAlignment == 0);
+    ASSERT(size % kBufferCopyToBufferAlignment == 0);
+    ASSERT(size > 0);
+
+    BufferHelper stagingBuffer;
+    ANGLE_TRY(stagingBuffer.initBuffer(mProcTable, context->getDevice(), size,
+                                       WGPUBufferUsage_CopySrc | WGPUBufferUsage_MapWrite,
+                                       MapAtCreation::Yes));
+    ANGLE_UNSAFE_TODO(memcpy(stagingBuffer.getMapWritePointer(0, size), data, size));
+    ANGLE_TRY(stagingBuffer.unmap());
+
+    webgpu::CommandEncoderHandle commandEncoder;
+    ANGLE_TRY(
+        context->getCurrentCommandEncoder(RenderPassClosureReason::BufferUpdate, &commandEncoder));
+    mProcTable->commandEncoderCopyBufferToBuffer(
+        commandEncoder.get(), stagingBuffer.getBuffer().get(), 0, mBuffer.get(), offset, size);
+    markUsedByUnsubmittedCommands(context);
+
+    return angle::Result::Continue;
+}
+
+void BufferHelper::markUsedByUnsubmittedCommands(const ContextWgpu *context)
+{
+    mUnsubmittedCommandsSerial =
+        std::max(mUnsubmittedCommandsSerial, context->getUnsubmittedCommandsSerial());
+}
+
+bool BufferHelper::isUsedByUnsubmittedCommands(const ContextWgpu *context) const
+{
+    // Conservative: also true when only another context, with a larger serial, uses the buffer.
+    return mUnsubmittedCommandsSerial >= context->getUnsubmittedCommandsSerial();
 }
 
 }  // namespace webgpu

@@ -135,11 +135,21 @@ angle::Result BufferWgpu::setSubData(const gl::Context *context,
         uint8_t *mappedData = mBuffer.getMapWritePointer(offset, size);
         ANGLE_UNSAFE_TODO(memcpy(mappedData, data, size));
     }
+    else if (mBuffer.isUsedByUnsubmittedCommands(contextWgpu) &&
+             offset % webgpu::kBufferCopyToBufferAlignment == 0 &&
+             size % webgpu::kBufferCopyToBufferAlignment == 0)
+    {
+        // A queue write would happen before the commands that are not submitted yet, and these
+        // commands use the buffer. Record the write after them.
+        ANGLE_TRY(
+            mBuffer.recordWriteData(contextWgpu, offset, static_cast<const uint8_t *>(data), size));
+    }
     else
     {
+        // No unsubmitted command uses the buffer, so a queue write is in order.
+        // TODO: WebGPU drops writes with an offset or a size that is not a multiple of 4. These
+        // take this path even when the buffer is in use.
         const DawnProcTable *wgpu = webgpu::GetProcs(context);
-        // TODO: Upload into a staging buffer and copy to the destination buffer so that the copy
-        // happens at the right point in time for command buffer recording.
         webgpu::QueueHandle queue = contextWgpu->getQueue();
         wgpu->queueWriteBuffer(queue.get(), mBuffer.getBuffer().get(), offset, data, size);
     }

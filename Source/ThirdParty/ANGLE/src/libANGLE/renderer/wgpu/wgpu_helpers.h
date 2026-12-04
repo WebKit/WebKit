@@ -285,10 +285,29 @@ class BufferHelper : public angle::NonCopyable
                                     webgpu::RenderPassClosureReason reason,
                                     BufferReadback *result);
 
+    // Writes |data| with a copy from a staging buffer that is recorded in the current command
+    // encoder, so that the write happens after the commands recorded before it. Ends the current
+    // render pass. |offset| and |size| must be aligned to kBufferCopyToBufferAlignment.
+    angle::Result recordWriteData(ContextWgpu *context,
+                                  size_t offset,
+                                  const uint8_t *data,
+                                  size_t size);
+
+    // Records that commands of |context| that are not submitted yet use the buffer.
+    void markUsedByUnsubmittedCommands(const ContextWgpu *context);
+    // Whether commands of |context| that are not submitted yet may use the buffer. A queue write
+    // happens before these commands, so it must not be used to update the buffer. Can also be true
+    // when only the commands of another context, whose serial is larger, use the buffer.
+    bool isUsedByUnsubmittedCommands(const ContextWgpu *context) const;
+
   private:
     const DawnProcTable *mProcTable = nullptr;
     webgpu::BufferHandle mBuffer;
     size_t mRequestedSize = 0;
+    // The largest ContextWgpu::getUnsubmittedCommandsSerial() of the commands that use the buffer.
+    // A context that is current on another thread can use the buffer between the commands of a
+    // context, so a later use must not replace the serial of an earlier one.
+    uint64_t mUnsubmittedCommandsSerial = 0;
 
     std::optional<BufferMapState> mMappedState;
 };

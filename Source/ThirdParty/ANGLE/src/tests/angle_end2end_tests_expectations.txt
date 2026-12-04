@@ -150,6 +150,9 @@
 42266326 METAL : MultithreadingTest.CreateMultiSharedContextAndDraw/* = SKIP
 42266326 OPENGL : MultithreadingTest.CreateMultiSharedContextAndDraw/* = SKIP
 42266326 GLES : MultithreadingTest.CreateMultiSharedContextAndDraw/* = SKIP
+// The default framebuffer of a context reads back as transparent black after a shared context on
+// another thread draws with a shared vertex buffer to a pbuffer.
+42266326 METAL : BufferUpdateOrderTest.VertexBufferUsedInSharedContextOnOtherThread*/* = SKIP
 42266326 D3D11 : MultithreadingTest.CreateMultiSharedContextAndDraw/* = SKIP
 42266326 GLES : ImageTest.MultithreadedAHBImportAndUseAsTexture/* = SKIP
 42266326 GLES : ImageTest.MultithreadedAHBImportAndUseAsRenderbuffer/* = SKIP
@@ -2721,6 +2724,12 @@
 42266907 WGPU : OcclusionQueriesTest.ExcessiveNumberOfQueries/* = SKIP
 42266907 WGPU : OcclusionQueriesTestES3.OcclusionQueryDeleteAfterFailedBeginNoUAF/* = SKIP
 42266907 WGPU : OcclusionQueriesTestES3.QuerySpansRenderPassBreak/* = SKIP
+// The WebGPU backend does not implement uniform blocks.
+42266907 WGPU : BufferUpdateOrderTestES3.UniformBuffer*/* = SKIP
+// The WebGPU backend does not implement glCopyBufferSubData.
+42266907 WGPU : BufferUpdateOrderTestES3.CopyBufferSubData*/* = SKIP
+// The WebGPU backend does not implement pbuffers: its config has a maximum pbuffer size of 0.
+42266907 WGPU : BufferUpdateOrderTest.VertexBufferUsedInSharedContextOnOtherThread*/* = SKIP
 
 42266907 WGPU : AttributeLayoutBufferIndexed.Test/* = SKIP
 42266907 WGPU : AttributeLayoutMemoryIndexed.Test/* = SKIP
@@ -2822,7 +2831,6 @@
 42266907 WGPU : SimpleStateChangeTest.RebindTranslatedAttribute/* = SKIP
 42266907 WGPU : SimpleStateChangeTest.RedefineTextureInUse/* = SKIP
 42266907 WGPU : SimpleStateChangeTest.UpdateBoundElementArrayBuffer/* = SKIP
-42266907 WGPU : SimpleStateChangeTest.UpdateBufferInUse/* = SKIP
 42266907 WGPU : SixteenBppTextureTest.RGB565Validation/* = SKIP
 42266907 WGPU : SixteenBppTextureTest.RGBA4444Validation/* = SKIP
 42266907 WGPU : SixteenBppTextureTest.RGBA5551Validation/* = SKIP

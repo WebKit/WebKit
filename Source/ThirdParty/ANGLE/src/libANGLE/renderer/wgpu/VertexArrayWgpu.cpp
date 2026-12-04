@@ -408,6 +408,8 @@ angle::Result VertexArrayWgpu::syncClientArrays(
         wgpu->commandEncoderCopyBufferToBuffer(commandEncoder.get(), copy.src->getBuffer().get(),
                                                copy.sourceOffset, copy.dest->getBuffer().get(),
                                                copy.destOffset, copy.size);
+        copy.src->markUsedByUnsubmittedCommands(contextWgpu);
+        copy.dest->markUsedByUnsubmittedCommands(contextWgpu);
     }
 
     return angle::Result::Continue;
