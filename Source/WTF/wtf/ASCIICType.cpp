@@ -47,3 +47,4 @@ const std::array<uint8_t, 256> asciiCaseFoldTable {
 };
 
 }
+
