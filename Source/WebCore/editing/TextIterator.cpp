@@ -609,6 +609,17 @@ NODELETE static bool hasVisibleTextNode(RenderText& renderer)
     return false;
 }
 
+// Line layout leaves out collapsed whitespace and also trims a trailing U+1680 OGHAM SPACE MARK, so content without a text box is not necessarily whitespace.
+static bool containsCollapsibleWhiteSpace(StringView text, const RenderText& renderer)
+{
+    CheckedRef style = renderer.style();
+    for (auto character : text.codeUnits()) {
+        if (style->isCollapsibleWhiteSpace(character))
+            return true;
+    }
+    return false;
+}
+
 bool TextIterator::handleTextNode()
 {
     Ref textNode = downcast<Text>(protect(m_currentNode).releaseNonNull());
@@ -662,7 +673,7 @@ bool TextIterator::handleTextNode()
     else if (!m_textRun && rendererText.length()) {
         if (renderer->style().visibility() != Visibility::Visible && !m_behaviors.contains(TextIteratorBehavior::IgnoresStyleVisibility))
             return false;
-        m_lastTextNodeEndedWithCollapsedSpace = true; // entire block is collapsed space
+        m_lastTextNodeEndedWithCollapsedSpace = containsCollapsibleWhiteSpace(rendererText, renderer); // entire block is collapsed space
         return true;
     }
 
@@ -706,7 +717,7 @@ void TextIterator::handleTextRun()
 
         // Check if we need to emit (previously) collapsed whitespace at the start of this run.
         auto isAfterRangeEnd = rangeEnd ? runStart > *rangeEnd : false;
-        auto hasPrecedingCollapsedWhitespace = m_lastTextNodeEndedWithCollapsedSpace || (m_textRun == firstTextRun && textRunStart == runStart && runStart);
+        auto hasPrecedingCollapsedWhitespace = m_lastTextNodeEndedWithCollapsedSpace || (m_textRun == firstTextRun && textRunStart == runStart && runStart && containsCollapsibleWhiteSpace(StringView { rendererText }.left(runStart), renderer));
         auto shouldEmitWhitespace = !isAfterRangeEnd && hasPrecedingCollapsedWhitespace && m_lastCharacter && !renderer->style().isCollapsibleWhiteSpace(m_lastCharacter);
         if (shouldEmitWhitespace) {
             if (m_lastTextNode == textNode.ptr() && runStart && renderer->style().isCollapsibleWhiteSpace(rendererText[runStart - 1])) {
@@ -755,7 +766,7 @@ void TextIterator::handleTextRun()
 
             // Advance and return
             unsigned nextRunStart = nextTextRun ? nextTextRun->start() : rendererText.length();
-            if (nextRunStart > runEnd)
+            if (nextRunStart > runEnd && containsCollapsibleWhiteSpace(StringView { rendererText }.substring(runEnd, nextRunStart - runEnd), renderer))
                 m_lastTextNodeEndedWithCollapsedSpace = true; // collapsed space between runs or at the end
             m_textRun = nextTextRun;
             return;

@@ -1093,9 +1093,16 @@ void CompositeEditCommand::deleteInsignificantText(Text& textNode, unsigned star
                 gapEnd = std::min(gapEnd, end);
                 if (string.isNull())
                     string = textNode.data().substring(start, end - start);
-                // Remove text in the gap.
-                string = makeStringByRemoving(string, gapStart - start - removed, gapLength);
-                removed += gapLength;
+                // Remove the collapsed whitespace in the gap. Line layout also trims a trailing U+1680 OGHAM SPACE MARK, which is content.
+                CheckedRef style = textRenderer->style();
+                auto removedInGap = 0u;
+                for (auto offset = gapEnd; offset-- > gapStart;) {
+                    if (!style->isCollapsibleWhiteSpace(textNode.data()[offset]))
+                        continue;
+                    string = makeStringByRemoving(string, offset - start - removed, 1);
+                    ++removedInGap;
+                }
+                removed += removedInGap;
             }
 
             previousRun = run;
