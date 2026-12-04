@@ -69,6 +69,8 @@ WI.TimelineManager = class TimelineManager extends WI.Object
         this._trackingStartTimesForTarget = new Map;
 
         this._capturingBecameActive = false;
+        this._resetWhenStopped = false;
+        this._heapSnapshotCapturesByTimestamp = new Map;
         this._autoCaptureTimelineTypes = [];
         this._shouldUpdateAutoCaptureInstrumentsWhenInactive = false;
 
@@ -212,6 +214,7 @@ WI.TimelineManager = class TimelineManager extends WI.Object
 
         this._recordings = [];
         this._activeRecording = null;
+        this._heapSnapshotCapturesByTimestamp.clear();
         this._nextRecordingIdentifier = 1;
 
         this._loadNewRecording();
@@ -338,15 +341,18 @@ WI.TimelineManager = class TimelineManager extends WI.Object
         if (this._capturingState !== TimelineManager.CapturingState.Stopping && this._capturingState !== TimelineManager.CapturingState.Inactive)
             return;
 
+        let clearPending = this._resetWhenStopped;
+        this._resetWhenStopped = false;
+        if (clearPending)
+            this._activeRecording.reset();
+
         if (!this._activeRecording || shouldCreateRecording)
             this._loadNewRecording();
 
         // Capturing can restart while the previous capture is still stopping. Keep that capture's domains apart, so
         // that their stops are ignored.
-        if (this._capturingState === TimelineManager.CapturingState.Stopping) {
-            const abandoned = false;
-            this._setAsideTrackingDomains(abandoned);
-        }
+        if (this._capturingState === TimelineManager.CapturingState.Stopping)
+            this._setAsideTrackingDomains(clearPending);
 
         ++this._captureIdentifier;
         this._programmaticStopTarget = null;
@@ -410,6 +416,22 @@ WI.TimelineManager = class TimelineManager extends WI.Object
         this._finishStoppingCapturingIfPossible();
     }
 
+    stopCapturingAndResetActiveRecording()
+    {
+        console.assert(this._enabled);
+
+        console.assert(this.isCapturing(), "TimelineManager is not capturing.");
+        if (!this.isCapturing())
+            return;
+
+        // The capture delivers its remaining records until the stop finishes, so the recording is reset
+        // when the stop finishes, not now.
+        this._resetWhenStopped = true;
+
+        if (this._capturingState !== TimelineManager.CapturingState.Stopping)
+            this.stopCapturing();
+    }
+
     async processJSON({filename, json, error})
     {
         if (error) {
@@ -446,6 +468,8 @@ WI.TimelineManager = class TimelineManager extends WI.Object
 
         let oldRecording = this._activeRecording;
         if (oldRecording) {
+            this._resetWhenStopped = false;
+
             const importing = true;
             oldRecording.unloaded(importing);
         }
@@ -495,6 +519,13 @@ WI.TimelineManager = class TimelineManager extends WI.Object
             return;
 
         // FIXME: <https://webkit.org/b/331687> Drop the Heap tracking snapshots of a capture that the user stopped waiting for.
+
+        // A snapshot of a Heap capture is parsed in a worker and can arrive after its capture stopped,
+        // so drop it when its recording was cleared in the meantime.
+        let capture = this._heapSnapshotCapturesByTimestamp.take(timestamp);
+        if (capture && capture.recording.resetCount !== capture.resetCount)
+            return;
+
         this._addRecord(new WI.HeapAllocationsTimelineRecord(timestamp, snapshot));
     }
 
@@ -651,6 +682,7 @@ WI.TimelineManager = class TimelineManager extends WI.Object
         if (!this._enabled)
             return;
 
+        // FIXME: <https://webkit.org/b/333956> A record of a cleared capture can still arrive after its domain reported that it stopped.
         if (this._isTrackingDomainAbandoned(target, "Timeline"))
             return;
 
@@ -923,11 +955,15 @@ WI.TimelineManager = class TimelineManager extends WI.Object
 
     heapTrackingStarted(target, timestamp)
     {
+        this._saveHeapSnapshotCapture(timestamp);
+
         this.capturingStarted(target, "Heap", timestamp);
     }
 
     heapTrackingCompleted(target, timestamp)
     {
+        this._saveHeapSnapshotCapture(timestamp);
+
         this.capturingStopped(target, "Heap");
     }
 
@@ -1091,6 +1127,16 @@ WI.TimelineManager = class TimelineManager extends WI.Object
         return !!this._previousCaptureTrackingDomainsForTarget.get(target)?.get(domain)?.[0].abandoned;
     }
 
+    _saveHeapSnapshotCapture(timestamp)
+    {
+        if (this._activeRecording) {
+            this._heapSnapshotCapturesByTimestamp.set(timestamp, {
+                recording: this._activeRecording,
+                resetCount: this._activeRecording.resetCount,
+            });
+        }
+    }
+
     // Called whenever a domain stops being waited for, because it reported that it stopped or its target was destroyed.
     _stopWaitingIfPossible()
     {
@@ -1133,6 +1179,11 @@ WI.TimelineManager = class TimelineManager extends WI.Object
         }
 
         this._activeRecording.capturingStopped(this._capturingEndTime);
+
+        if (this._resetWhenStopped) {
+            this._resetWhenStopped = false;
+            this._activeRecording.reset();
+        }
 
         this._resetAutoCaptureState();
         this._programmaticStartTarget = null;
