@@ -12,6 +12,7 @@
 
 #include <webgpu/webgpu.h>
 
+#include "common/MemoryBuffer.h"
 #include "image_util/loadimage.h"
 #include "libANGLE/renderer/ContextImpl.h"
 #include "libANGLE/renderer/wgpu/DisplayWgpu.h"
@@ -341,6 +342,10 @@ class ContextWgpu : public ContextImpl
     void ensureCommandEncoderCreated();
     angle::Result getCurrentCommandEncoder(webgpu::RenderPassClosureReason closureReason,
                                            webgpu::CommandEncoderHandle *outHandle);
+
+    // Resizes |buffer| to |size| bytes, or generates GL_OUT_OF_MEMORY. Does nothing when |buffer|
+    // has the size. The contents of the bytes that the resize adds are undefined.
+    angle::Result resizeMemoryBuffer(angle::MemoryBuffer *buffer, size_t size);
 
     // Driver uniforms are managed by ContextWgpu.
     webgpu::BindGroupLayoutHandle getDriverUniformBindGroupLayout()
