@@ -60,20 +60,12 @@ list(APPEND WebKit_COMPILE_OPTIONS
 
 set(MACOSX_FRAMEWORK_IDENTIFIER com.apple.WebKit)
 
-# Used to substitute placeholders in Info.plist, which CMake writes into the
-# bundle. Xcode's $(PLATFORM_NAME) is the lowercase SDK name, and its
-# $(IOS_DEPLOYMENT_TARGET) is only set for the embedded SDKs.
+# Used to substitute placeholders in Info.plist.
 set(BUNDLE_VERSION "${MACOSX_FRAMEWORK_BUNDLE_VERSION}")
 set(SHORT_VERSION_STRING "${MACOSX_FRAMEWORK_SHORT_VERSION_STRING}")
 set(PRODUCT_NAME "WebKit")
 set(PRODUCT_BUNDLE_IDENTIFIER "com.apple.WebKit")
-set(PLATFORM_NAME "${WEBKIT_SDK_NAME}")
-# Xcode only fills this in for iOS (hence the platform-specific variable).
-if (WEBKIT_SDK_IS_IOS_FAMILY)
-    set(IOS_DEPLOYMENT_TARGET "${CMAKE_OSX_DEPLOYMENT_TARGET}")
-endif ()
-set_target_properties(WebKit PROPERTIES
-    MACOSX_FRAMEWORK_INFO_PLIST ${WEBKIT_DIR}/Info.plist)
+WEBKIT_PROCESS_INFO_PLIST(${WEBKIT_DIR}/Info.plist ${CMAKE_CURRENT_BINARY_DIR}/WebKit-Info.plist TARGET WebKit)
 
 include(Headers.cmake)
 

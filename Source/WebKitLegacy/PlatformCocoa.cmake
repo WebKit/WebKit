@@ -158,23 +158,14 @@ set(SHORT_VERSION_STRING "${MACOSX_FRAMEWORK_SHORT_VERSION_STRING}")
 set(PRODUCT_NAME "WebKitLegacy")
 set(PRODUCT_BUNDLE_IDENTIFIER "com.apple.WebKitLegacy")
 
+WEBKIT_PROCESS_INFO_PLIST(${WEBKITLEGACY_DIR}/mac/Info.plist ${CMAKE_CURRENT_BINARY_DIR}/WebKitLegacy-Info.plist TARGET WebKitLegacy)
+
 # Platform-specific configuration, selected by the target SDK.
 if (WEBKIT_SDK_IS_IOS_FAMILY)
 
 target_compile_options(WebKitLegacy PRIVATE
     "$<$<COMPILE_LANGUAGE:OBJC>:-std=gnu99>")
 
-if (NOT WEBKIT_SDK_IS_MACOS)
-    WEBKIT_PROCESS_INFO_PLIST(${WEBKITLEGACY_DIR}/mac/Info.plist ${CMAKE_CURRENT_BINARY_DIR}/WebKitLegacy-Info.plist)
-
-    set(WebKitLegacy_POST_BUILD_COMMAND
-        ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_BINARY_DIR}/WebKitLegacy-Info.plist
-            ${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/WebKitLegacy.framework/Info.plist
-    )
-else ()
-    set_target_properties(WebKitLegacy PROPERTIES
-        MACOSX_FRAMEWORK_INFO_PLIST ${WEBKITLEGACY_DIR}/mac/Info.plist)
-endif ()
 set_target_properties(WebKitLegacy PROPERTIES
     INSTALL_NAME_DIR "${WebKitLegacy_INSTALL_NAME_DIR}"
 )
@@ -1202,9 +1193,6 @@ if (WebKitLegacy_INSTALL_NAME_DIR)
         INSTALL_NAME_DIR "${WebKitLegacy_INSTALL_NAME_DIR}"
     )
 endif ()
-
-set_target_properties(WebKitLegacy PROPERTIES
-    MACOSX_FRAMEWORK_INFO_PLIST ${WEBKITLEGACY_DIR}/mac/Info.plist)
 
 set(WebKitLegacy_XIBS
     ${WEBKITLEGACY_DIR}/en.lproj/WebJavaScriptTextInputPanel.xib

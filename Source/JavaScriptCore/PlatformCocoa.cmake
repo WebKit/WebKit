@@ -187,12 +187,8 @@ set(BUNDLE_VERSION "${MACOSX_FRAMEWORK_BUNDLE_VERSION}")
 set(SHORT_VERSION_STRING "${MACOSX_FRAMEWORK_SHORT_VERSION_STRING}")
 set(PRODUCT_NAME "JavaScriptCore")
 set(PRODUCT_BUNDLE_IDENTIFIER "com.apple.JavaScriptCore")
-set(PLATFORM_NAME "${WEBKIT_SDK_NAME}")
 
-if (WEBKIT_SDK_IS_MACOS)
-    set_target_properties(JavaScriptCore PROPERTIES
-        MACOSX_FRAMEWORK_INFO_PLIST ${JAVASCRIPTCORE_DIR}/Info.plist)
-endif ()
+WEBKIT_PROCESS_INFO_PLIST(${JAVASCRIPTCORE_DIR}/Info.plist ${CMAKE_CURRENT_BINARY_DIR}/JavaScriptCore-Info.plist TARGET JavaScriptCore)
 
 # iOS-family framework packaging (identity, versioning, and the private
 # headers / module maps the iOS framework ships).
@@ -276,11 +272,6 @@ if (WEBKIT_SDK_IS_IOS_FAMILY)
 endif ()
 
 if (NOT WEBKIT_SDK_IS_MACOS)
-    configure_file(${JAVASCRIPTCORE_DIR}/Info.plist ${CMAKE_CURRENT_BINARY_DIR}/JavaScriptCore-Info.plist)
-    set(JavaScriptCore_POST_BUILD_COMMAND
-        ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_CURRENT_BINARY_DIR}/JavaScriptCore-Info.plist
-            ${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/JavaScriptCore.framework/Info.plist
-    )
     file(MAKE_DIRECTORY "${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/JavaScriptCore.framework")
     configure_file(${JAVASCRIPTCORE_DIR}/framework.sb ${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/JavaScriptCore.framework/framework.sb COPYONLY)
 else ()

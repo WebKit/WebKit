@@ -18,8 +18,8 @@ set_target_properties(WebInspectorUIFramework PROPERTIES
     INSTALL_NAME_DIR "${WEBKIT_SDK_SYSTEM_PREFIX}/System/Library/PrivateFrameworks"
     BUILD_WITH_INSTALL_RPATH ON
     MACOSX_RPATH OFF
-    MACOSX_FRAMEWORK_INFO_PLIST ${WEBINSPECTORUI_DIR}/Info.plist
 )
+WEBKIT_PROCESS_INFO_PLIST(${WEBINSPECTORUI_DIR}/Info.plist ${CMAKE_CURRENT_BINARY_DIR}/WebInspectorUI-Info.plist TARGET WebInspectorUIFramework)
 
 add_custom_command(
     OUTPUT ${CMAKE_BINARY_DIR}/inspector-framework-resources.stamp

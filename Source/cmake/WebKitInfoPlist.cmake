@@ -4,9 +4,10 @@
 # usage: WEBKIT_PROCESS_INFO_PLIST(<input> <output>
 #   [PREPROCESS]                                # run <input> through the C preprocessor first
 #   [PREPROCESSOR_DEFINITIONS <definition>...]  # NAME or NAME=VALUE macros to define while preprocessing
-#   [TARGETED_DEVICE_FAMILY <family>...]        # UIDeviceFamily values, narrowed to the SDK; defaults to the SDK's primary family
+#   [TARGETED_DEVICE_FAMILY <family>...]        # UIDeviceFamily values, narrowed to the SDK; defaults to the SDK's primary family (iPad and Mac for MacCatalyst)
 #   [REQUIRED_DEVICE_CAPABILITIES <capability>...] # added to UIRequiredDeviceCapabilities (iOS family)
 #   [APP_ICON <name>]                           # the asset catalog's app icon set, for the icon keys actool's partial Info.plist has
+#   [TARGET <target>]                           # the framework whose MACOSX_FRAMEWORK_INFO_PLIST becomes <output>
 # )
 #
 # ${VAR} and @VAR@ references are substituted from the calling scope, as
@@ -20,7 +21,7 @@
 # relink or re-sign the bundle it belongs to.
 
 function(WEBKIT_PROCESS_INFO_PLIST _input _output)
-    cmake_parse_arguments(_arg "PREPROCESS" "APP_ICON" "PREPROCESSOR_DEFINITIONS;REQUIRED_DEVICE_CAPABILITIES;TARGETED_DEVICE_FAMILY" ${ARGN})
+    cmake_parse_arguments(_arg "PREPROCESS" "APP_ICON;TARGET" "PREPROCESSOR_DEFINITIONS;REQUIRED_DEVICE_CAPABILITIES;TARGETED_DEVICE_FAMILY" ${ARGN})
     if (_arg_UNPARSED_ARGUMENTS)
         message(FATAL_ERROR "WEBKIT_PROCESS_INFO_PLIST: unexpected arguments: ${_arg_UNPARSED_ARGUMENTS}")
     endif ()
@@ -60,4 +61,7 @@ function(WEBKIT_PROCESS_INFO_PLIST _input _output)
             --deployment-target ${CMAKE_OSX_DEPLOYMENT_TARGET}
             ${_options}
         COMMAND_ERROR_IS_FATAL ANY)
+    if (_arg_TARGET)
+        set_target_properties(${_arg_TARGET} PROPERTIES MACOSX_FRAMEWORK_INFO_PLIST ${_output})
+    endif ()
 endfunction()

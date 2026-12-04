@@ -251,11 +251,13 @@ function(_WEBKIT_SDK_DEVICE_FAMILIES _result)
     endif ()
 endfunction()
 
-# UIDeviceFamily as Xcode emits it: TARGETED_DEVICE_FAMILY narrowed to the SDK, or the
-# SDK's primary family when none is given.
+# UIDeviceFamily as Xcode emits it: TARGETED_DEVICE_FAMILY narrowed to the SDK, or, when
+# none is given, the SDK's primary family (iPad and Mac for MacCatalyst).
 function(WEBKIT_GET_DEVICE_FAMILY _result)
     _WEBKIT_SDK_DEVICE_FAMILIES(_supported)
-    if (NOT ARGN)
+    if (NOT ARGN AND WEBKIT_SDK_IS_MACCATALYST)
+        set(_narrowed ${_supported})
+    elseif (NOT ARGN)
         list(GET _supported 0 _narrowed)
     else ()
         set(_narrowed "")

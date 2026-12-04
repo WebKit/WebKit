@@ -1676,12 +1676,10 @@ set(BUNDLE_VERSION "${MACOSX_FRAMEWORK_BUNDLE_VERSION}")
 set(SHORT_VERSION_STRING "${MACOSX_FRAMEWORK_SHORT_VERSION_STRING}")
 set(PRODUCT_NAME "WebCore")
 set(PRODUCT_BUNDLE_IDENTIFIER "com.apple.WebCore")
-set(PLATFORM_NAME "${WEBKIT_SDK_NAME}")
+
+WEBKIT_PROCESS_INFO_PLIST(${WEBCORE_DIR}/Info.plist ${CMAKE_CURRENT_BINARY_DIR}/WebCore-Info.plist TARGET WebCore)
 
 if (WEBKIT_SDK_IS_MACOS)
-
-set_target_properties(WebCore PROPERTIES
-    MACOSX_FRAMEWORK_INFO_PLIST ${WEBCORE_DIR}/Info.plist)
 
 set(WebCore_LOCALIZED_RESOURCES_DIR "${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/WebCore.framework/Versions/A/Resources/en.lproj")
 WEBKIT_COPY_FILES(WebCore_CopyLocalizedResources
@@ -1887,8 +1885,6 @@ endif ()
 
 else ()
 
-configure_file(${WEBCORE_DIR}/Info.plist ${CMAKE_CURRENT_BINARY_DIR}/WebCore-Info.plist)
-
 set(_wc_fw "${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/WebCore.framework")
 if (WEBKIT_SDK_IS_WATCHOS)
     set(_wc_media_controls_images watchOS)
@@ -1930,9 +1926,6 @@ add_custom_command(TARGET WebCore POST_BUILD
         "${WEBCORE_DIR}/Modules/modern-media-controls/images/${_wc_media_controls_images}"
         "${_wc_fw}/modern-media-controls/images"
     COMMAND ${CMAKE_COMMAND} -E rm -rf "${_wc_fw}/Resources"
-    COMMAND ${CMAKE_COMMAND} -E copy
-        "${CMAKE_CURRENT_BINARY_DIR}/WebCore-Info.plist"
-        "${_wc_fw}/Info.plist"
     COMMENT "Installing WebCore.framework resources (flat iOS layout)")
 
 configure_file("${WEBCORE_DIR}/WebCore.modulemap"
