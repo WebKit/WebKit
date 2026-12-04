@@ -133,6 +133,7 @@ namespace JSC::B3 {
     macro(ProxyObject_handlerPrototypeStructureID, ProxyObject::offsetOfHandlerPrototypeStructureID(), Mutability::Mutable) \
     macro(ProxyObject_handlerTrapsOffsetsCache, ProxyObject::offsetOfHandlerTrapsOffsetsCache(), Mutability::Mutable) \
     macro(RegExp_flags, RegExp::offsetOfFlags(), Mutability::Mutable) \
+    macro(RegExp_directMatchOnly8BitJITCode, RegExp::offsetOfDirectMatchOnly8BitJITCode(), Mutability::Mutable) \
     macro(RegExp_minimumSize, RegExp::offsetOfMinimumSize(), Mutability::Mutable) \
     macro(RegExpObject_regExpAndFlags, RegExpObject::offsetOfRegExpAndFlags(), Mutability::Mutable) \
     macro(RegExpObject_lastIndex, RegExpObject::offsetOfLastIndex(), Mutability::Mutable) \

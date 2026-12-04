@@ -65,6 +65,17 @@ enum class FirstCharacterFilterPosition : uint8_t;
 
 namespace DFG {
 
+// How RegExp.test(input) on a RegExpObject can answer false without running the RegExp. With a bitmap, the input
+// character at position, the only place a match can begin, must be in it. Otherwise a shorter input than the
+// RegExp's minimum size cannot match; that size is read at run time unless it is a known constantMinimumSize.
+struct RegExpTestFilter {
+    const WTF::BitSet<256>* bitmap;
+    FirstCharacterFilterPosition position;
+    std::optional<unsigned> constantMinimumSize;
+
+    bool checksMinimumSize() const { return !bitmap && (!constantMinimumSize || *constantMinimumSize); }
+};
+
 class BackwardsCFG;
 class BackwardsDominators;
 class CFG;
@@ -1232,6 +1243,7 @@ public:
     const WTF::BitSet<256>* tryGetConstantRegExpFirstCharacterBitmap(Node*, FirstCharacterFilterPosition);
     const WTF::BitSet<256>* regExpFirstCharacterBitmap(RegExp*, FirstCharacterFilterPosition);
     std::optional<unsigned> tryGetConstantRegExpTestMinimumSize(Node*);
+    RegExpTestFilter regExpTestFilter(Node* regExpObject);
 
     // Returns false if the key is already invalid or unwatchable. If this is a Presence condition,
     // this also makes it cheap to query if the condition holds. Also makes sure that the GC knows
