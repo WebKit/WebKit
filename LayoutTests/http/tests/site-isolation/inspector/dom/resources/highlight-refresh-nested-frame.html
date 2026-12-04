@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Same-Site Frame Nested In A Cross-Origin Highlight Refresh Frame</title>
+    <style>
+        html, body { margin: 0; }
+        body { height: 1000px; background: white; }
+        #nested-fixed { position: fixed; top: 50px; left: 10px; width: 30px; height: 30px; background: green; }
+    </style>
+    <script>
+        window.addEventListener("message", (event) => {
+            let {command, argument} = event.data;
+            if (command === "scroll")
+                window.scrollTo(0, argument);
+            requestAnimationFrame(() => requestAnimationFrame(() => event.source.postMessage({done: `nested-${command}`}, "*")));
+        });
+    </script>
+</head>
+<body>
+    <div id="container">
+        <div id="nested-fixed"></div>
+    </div>
+</body>
+</html>

@@ -135,6 +135,7 @@ public:
     NODELETE WEBCORE_EXPORT unsigned gridOverlayCount() const;
     NODELETE WEBCORE_EXPORT unsigned flexOverlayCount() const;
     WEBCORE_EXPORT unsigned paintRectCount() const;
+    WEBCORE_EXPORT Vector<FloatQuad> highlightQuadsForLocalRootForTesting(LocalFrame& rootFrame) const;
 
     InspectorBackendClient* inspectorBackendClient() const LIFETIME_BOUND { return m_inspectorBackendClient.get(); }
     InspectorFrontendClient* inspectorFrontendClient() const { return m_inspectorFrontendClient; }

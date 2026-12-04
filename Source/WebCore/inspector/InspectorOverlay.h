@@ -174,7 +174,7 @@ public:
     // Not cached by callers: destroyed by PageInspectorController::inspectedPageDestroyed().
     NODELETE virtual InspectorBackendClient* overlayOwnerBackendClient() const = 0;
 
-    // The frame the overlay draws in, or null for the page overlay. See frameForGeometry().
+    // The frame whose state the overlay holds, or null for the page overlay.
     NODELETE virtual LocalFrame* overlayOwnerFrame() const { return nullptr; }
 
     // Flex line-wrap positions for line separators, from the owning DOM agent's cache.
@@ -309,7 +309,7 @@ private:
     // Null once the owner is detached from its page; every geometry path must tolerate that.
     NODELETE Page* page() const;
 
-    // The frame this overlay draws in: the owner's frame, else the page's local main frame.
+    // The frame this overlay draws in: the owner's local root, else the page's local main frame.
     NODELETE LocalFrame* frameForGeometry() const;
 
     // True when scoped to one frame rather than the whole page.
