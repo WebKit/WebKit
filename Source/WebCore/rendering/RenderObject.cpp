@@ -833,7 +833,7 @@ void RenderObject::collectSelectionGeometries(Vector<SelectionGeometry>& geometr
     }
 
     for (auto& quad : quads)
-        geometries.append(SelectionGeometry(quad, HTMLElement::selectionRenderingBehavior(protect(node())), isHorizontalWritingMode(), view().pageNumberForBlockProgressionOffset(quad.enclosingBoundingBox().x())));
+        geometries.append(SelectionGeometry(quad, HTMLElement::selectionRenderingBehavior(protect(node()).get(), quad), isHorizontalWritingMode(), view().pageNumberForBlockProgressionOffset(quad.enclosingBoundingBox().x())));
 }
 
 IntRect RenderObject::absoluteBoundingBoxRect(bool useTransforms, bool* wasFixed) const
@@ -1761,9 +1761,41 @@ void RenderObject::getTransformFromContainer(const LayoutSize& offsetInContainer
 void RenderObject::pushOntoTransformState(TransformState& transformState, OptionSet<MapCoordinatesMode> mode, const RenderLayerModelObject* repaintContainer, const RenderElement* container, const LayoutSize& offsetInContainer, bool containerSkipped) const
 {
     bool preserve3D = mode.contains(MapCoordinatesMode::UseTransforms) && participatesInPreserve3D();
-    if (mode.contains(MapCoordinatesMode::UseTransforms) && shouldUseTransformFromContainer(container)) {
+    bool useTransformFromContainer = mode.contains(MapCoordinatesMode::UseTransforms) && shouldUseTransformFromContainer(container);
+#if ENABLE(SPATIAL_PORTAL)
+    std::optional<TransformationMatrix> portalProjection;
+    auto includePerspective = IncludePerspective::Yes;
+    if (mode.contains(MapCoordinatesMode::UseTransforms) && container && hasLayer()) {
+        CheckedPtr layer = downcast<RenderLayerModelObject>(*this).layer();
+        CheckedPtr containerLayer = container->enclosingLayer();
+        if (layer) {
+            if (layer->ignoresParentPerspectiveInSpatialPortalScene())
+                includePerspective = IncludePerspective::No;
+            if (containerLayer)
+                portalProjection = layer->hostedPortalContentProjection(*containerLayer);
+        }
+    }
+    if (portalProjection)
+        preserve3D = false;
+#endif
+    if (useTransformFromContainer
+#if ENABLE(SPATIAL_PORTAL)
+        || portalProjection
+#endif
+    ) {
         TransformationMatrix matrix;
-        getTransformFromContainer(offsetInContainer, matrix);
+        if (useTransformFromContainer)
+            getTransformFromContainer(offsetInContainer, matrix
+#if ENABLE(SPATIAL_PORTAL)
+                , includePerspective
+#endif
+            );
+        else
+            matrix.translate(offsetInContainer.width(), offsetInContainer.height());
+#if ENABLE(SPATIAL_PORTAL)
+        if (portalProjection)
+            matrix = *portalProjection * matrix;
+#endif
         transformState.applyTransform(matrix, preserve3D ? TransformState::AccumulateTransform : TransformState::FlattenTransform);
     } else
         transformState.move(offsetInContainer.width(), offsetInContainer.height(), preserve3D ? TransformState::AccumulateTransform : TransformState::FlattenTransform);
@@ -2842,6 +2874,23 @@ NODELETE static bool shouldRenderPreviousSelectionOnSeparateLine(RenderObject* p
 
 static std::optional<PlatformLayerIdentifier> primaryLayerID(const RenderObject& renderer)
 {
+#if ENABLE(SPATIAL_PORTAL)
+    if (CheckedPtr enclosingLayer = renderer.enclosingLayer()) {
+        if (CheckedPtr portalLayer = enclosingLayer->enclosingSpatialPortalLayerIfHosted()) {
+            auto* portalBacking = portalLayer->backing();
+            if (!portalBacking)
+                return { };
+            if (RefPtr portalSelectionLayer = portalBacking->portalSelectionLayer())
+                return portalSelectionLayer->primaryLayerID();
+            if (RefPtr foregroundLayer = portalBacking->foregroundLayer())
+                return foregroundLayer->primaryLayerID();
+            if (RefPtr graphicsLayer = portalBacking->graphicsLayer())
+                return graphicsLayer->primaryLayerID();
+            return { };
+        }
+    }
+#endif
+
     CheckedPtr layerRenderer = dynamicDowncast<RenderLayerModelObject>(renderer);
     if (!layerRenderer)
         return { };
@@ -2877,7 +2926,7 @@ auto RenderObject::collectSelectionGeometriesInternal(const SimpleRange& range) 
         if (!renderer)
             continue;
 
-        if (auto layerID = primaryLayerID(*renderer))
+        if (auto layerID = primaryLayerID(*renderer); layerID && !intersectingLayerIDs.contains(*layerID))
             intersectingLayerIDs.append(WTF::move(*layerID));
 
         if (!separateFromPreviousLine)

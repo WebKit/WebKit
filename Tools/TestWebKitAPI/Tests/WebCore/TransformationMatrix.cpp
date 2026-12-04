@@ -1447,4 +1447,57 @@ TEST(TransformationMatrix, ClampedBoundsOfProjectedQuadAcrossEyePlane)
     EXPECT_TRUE(hidden.isEmpty());
 }
 
+TEST(TransformationMatrix, AffineApproximation)
+{
+    WebCore::TransformationMatrix affineMatrix;
+    affineMatrix.translate(15, -25);
+    affineMatrix.rotate(30);
+    affineMatrix.scaleNonUniform(2, 0.5);
+    auto exactAffine = affineMatrix.affineApproximation(WebCore::FloatPoint(40, 60));
+    ASSERT_TRUE(exactAffine);
+    EXPECT_EQ(*exactAffine, affineMatrix.toAffineTransform());
+
+    // Pure perspective + translateZ(-d) scales by 0.5 around the origin everywhere on z = 0.
+    WebCore::TransformationMatrix perspectiveScale;
+    perspectiveScale.applyPerspective(500);
+    perspectiveScale.translate3d(0, 0, -500);
+    auto scaledAffine = perspectiveScale.affineApproximation(WebCore::FloatPoint(120, 80));
+    ASSERT_TRUE(scaledAffine);
+    EXPECT_NEAR(0.5, scaledAffine->a(), 1e-6);
+    EXPECT_NEAR(0.0, scaledAffine->b(), 1e-6);
+    EXPECT_NEAR(0.0, scaledAffine->c(), 1e-6);
+    EXPECT_NEAR(0.5, scaledAffine->d(), 1e-6);
+    EXPECT_NEAR(0.0, scaledAffine->e(), 1e-6);
+    EXPECT_NEAR(0.0, scaledAffine->f(), 1e-6);
+
+    // 3D rotation under perspective: local affine approximation matches projected point and first-order Jacobian.
+    WebCore::TransformationMatrix rotatedPerspective;
+    rotatedPerspective.translate(200, 150);
+    rotatedPerspective.applyPerspective(800);
+    rotatedPerspective.translate3d(0, 0, -200);
+    rotatedPerspective.rotate3d(0, 35, 0);
+    rotatedPerspective.translate(-200, -150);
+
+    WebCore::FloatPoint referencePoint(260, 190);
+    auto localAffine = rotatedPerspective.affineApproximation(referencePoint);
+    ASSERT_TRUE(localAffine);
+
+    auto projectedCenter = rotatedPerspective.mapPoint(referencePoint);
+    auto approxCenter = localAffine->mapPoint(referencePoint);
+    EXPECT_NEAR(projectedCenter.x(), approxCenter.x(), 1e-3);
+    EXPECT_NEAR(projectedCenter.y(), approxCenter.y(), 1e-3);
+
+    WebCore::FloatPoint nearbyPoint(referencePoint.x() + 1, referencePoint.y() - 1);
+    auto projectedNearby = rotatedPerspective.mapPoint(nearbyPoint);
+    auto approxNearby = localAffine->mapPoint(nearbyPoint);
+    EXPECT_NEAR(projectedNearby.x(), approxNearby.x(), 1e-2);
+    EXPECT_NEAR(projectedNearby.y(), approxNearby.y(), 1e-2);
+
+    // A reference point at or behind the eye plane (w <= 0) has no valid affine approximation.
+    WebCore::TransformationMatrix behindEye;
+    behindEye.applyPerspective(200);
+    behindEye.rotate3d(0, 60, 0);
+    EXPECT_FALSE(behindEye.affineApproximation(WebCore::FloatPoint(-400, 0)).has_value());
+}
+
 }

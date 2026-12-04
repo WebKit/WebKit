@@ -52,6 +52,9 @@ class Range;
 class RenderBlock;
 class RenderObject;
 class RenderView;
+#if ENABLE(SPATIAL_PORTAL)
+class SpatialPortalController;
+#endif
 class VisiblePosition;
 
 enum class UserTriggered : bool { No, Yes };
@@ -403,6 +406,9 @@ private:
     bool m_updateAppearanceEnabled : 1;
     Color m_caretColor;
     int m_scrollingSuppressCount { 0 };
+#endif
+#if ENABLE(SPATIAL_PORTAL)
+    WeakPtr<SpatialPortalController> m_spatialPortalWithActiveSelection;
 #endif
 };
 

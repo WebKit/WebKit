@@ -1845,6 +1845,8 @@ void RenderLayerCompositor::updateBackingAndHierarchy(RenderLayer& layer, Vector
 #if ENABLE(SPATIAL_PORTAL)
         // Same thing for `spatial: portal` elements.
         needsForegroundLayer = needsForegroundLayer || isSpatialPortal(layer.renderer());
+        if (layerBacking && layerBacking->portalSelectionLayer())
+            childList.append(Ref { *layerBacking->portalSelectionLayer() });
 #endif
         if (needsForegroundLayer && layerBacking && layerBacking->foregroundLayer())
             childList.append(Ref { *layerBacking->foregroundLayer() });

@@ -1,0 +1,99 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ SpatialPortalEnabled=true ModelElementEnabled=true ] -->
+<html>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<script src="../resources/spatial-portal-utils.js"></script>
+<style>
+    body {
+        margin: 0;
+        font: 24px/32px monospace;
+    }
+    .portal {
+        spatial: portal;
+        transform-style: preserve-3d;
+        position: relative;
+        width: 400px;
+        height: 300px;
+        background: #22343d;
+    }
+    .card {
+        position: absolute;
+        left: 220px;
+        top: 180px;
+        width: 160px;
+        padding: 12px;
+        background: white;
+        transform-style: preserve-3d;
+    }
+</style>
+<body>
+<script>
+"use strict";
+
+const viewerDistance = 0.5 * 96 / 2.54 * 100;
+
+promise_test(async test => {
+    const portal = createPortal(test);
+    portal.innerHTML = `<div class="card" style="transform: translateZ(${-viewerDistance}px)"><span id="word">Trailhead</span></div>`;
+    const word = portal.querySelector("#word");
+    await waitForHostedPromotedChildren(portal, 1);
+
+    const projectedWordRect = word.getBoundingClientRect();
+    const projectedCenter = {
+        x: projectedWordRect.left + projectedWordRect.width / 2,
+        y: projectedWordRect.top + projectedWordRect.height / 2,
+    };
+
+    const caretRange = document.caretRangeFromPoint(projectedCenter.x, projectedCenter.y);
+    assert_not_equals(caretRange, null, "caretRangeFromPoint resolves at the projected text position");
+    assert_equals(caretRange.startContainer, word.firstChild, "caretRangeFromPoint hits the promoted child's text node");
+
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.selectAllChildren(word);
+    test.add_cleanup(() => selection.removeAllRanges());
+
+    const selectionBounds = internals.selectionBounds();
+    assert_approx_equals(selectionBounds.left, projectedWordRect.left, 2, "selectionBounds left matches projected word");
+    assert_approx_equals(selectionBounds.top, projectedWordRect.top, 2, "selectionBounds top matches projected word");
+    assert_approx_equals(selectionBounds.width, projectedWordRect.width, 2, "selectionBounds width matches projected word");
+}, "Selection bounds and caret hit-testing project promoted spatial portal children");
+
+promise_test(async test => {
+    const portal = createPortal(test);
+    portal.innerHTML = `<div class="card" style="transform: translateZ(-200px) rotateY(30deg)"><span id="word">Rotated</span></div>`;
+    const word = portal.querySelector("#word");
+    await waitForHostedPromotedChildren(portal, 1);
+
+    const projectedWordRect = word.getBoundingClientRect();
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.selectAllChildren(word);
+    test.add_cleanup(() => selection.removeAllRanges());
+
+    const selectionBounds = internals.selectionBounds();
+    assert_approx_equals(selectionBounds.left, projectedWordRect.left, 3, "rotated selectionBounds left matches projected word");
+    assert_approx_equals(selectionBounds.width, projectedWordRect.width, 3, "rotated selectionBounds width matches projected word");
+}, "Selection bounds project 3D-rotated promoted spatial portal children");
+
+promise_test(async test => {
+    if (!window.eventSender)
+        return;
+
+    const portal = createPortal(test);
+    portal.innerHTML = `<div class="card" style="left: 60px; top: 50px; width: 240px; transform: translateZ(-140px) rotateY(22deg) rotateZ(-8deg)"><textarea id="notes" style="width: 210px; height: 60px; font: 20px/26px monospace">Alpha Beta Gamma</textarea></div>`;
+    const notes = portal.querySelector("#notes");
+    await waitForHostedPromotedChildren(portal, 1);
+
+    const rect = notes.getBoundingClientRect();
+    eventSender.mouseMoveTo(Math.round(rect.left + 24), Math.round(rect.top + rect.height / 2));
+    eventSender.mouseDown();
+    eventSender.mouseMoveTo(Math.round(rect.right + 40), Math.round(rect.top + rect.height / 2 - 12));
+    eventSender.mouseUp();
+
+    assert_less_than_equal(notes.selectionStart, 2, "selection starts near beginning of rotated textarea");
+    assert_greater_than(notes.selectionEnd, 10, "dragging past rotated textarea onto portal extends selection smoothly");
+}, "Mouse-dragging selection inside a 3D-rotated textarea in a spatial portal maps coordinates with 3D transforms");
+</script>
+</body>
+</html>

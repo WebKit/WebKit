@@ -382,6 +382,12 @@ public:
 
     NODELETE WEBCORE_EXPORT AffineTransform toAffineTransform() const;
 
+    // Computes the first-order Taylor expansion (Jacobian linearization) of the 2D projective
+    // homography (z = 0) around the given local reference point. Returns std::nullopt when the
+    // point lies on or behind the eye plane (w <= 0).
+    // See https://en.wikipedia.org/wiki/Linear_approximation
+    WEBCORE_EXPORT std::optional<AffineTransform> affineApproximation(const FloatPoint&) const;
+
     struct Translation2DIPCData {
         double m41 { 0 };
         double m42 { 0 };

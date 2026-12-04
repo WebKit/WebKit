@@ -1,0 +1,52 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ SpatialPortalEnabled=true ModelElementEnabled=true ] -->
+<html>
+<head>
+<script src="../../../../../resources/testharness.js"></script>
+<script src="../../../../../resources/testharnessreport.js"></script>
+<script src="../../../../../resources/ui-helper.js"></script>
+<style>
+    body {
+        margin: 0;
+    }
+    .portal {
+        spatial: portal;
+        width: 200px;
+        height: 150px;
+    }
+</style>
+</head>
+<body>
+<div id="portal" class="portal"></div>
+<script>
+'use strict';
+
+function hasSynchronousTouchRegion() {
+    const layerTree = internals.layerTreeAsText(document, internals.LAYER_TREE_INCLUDES_EVENT_REGION | internals.LAYER_TREE_INCLUDES_ROOT_LAYER_PROPERTIES);
+    return layerTree.includes("eventSpecificSynchronousDispatchRegions:") && layerTree.includes("eventName: touchstart");
+}
+
+promise_test(async () => {
+    const portal = document.getElementById("portal");
+
+    await UIHelper.renderingUpdate();
+    assert_false(hasSynchronousTouchRegion(), "portal-action: none has no synchronous touch event region");
+
+    portal.style.portalAction = "orbit";
+    await UIHelper.renderingUpdate();
+    assert_true(hasSynchronousTouchRegion(), "portal-action: orbit adds synchronous touch event regions");
+
+    portal.style.portalTransform = "none";
+    await UIHelper.renderingUpdate();
+    assert_false(hasSynchronousTouchRegion(), "portal-transform: none clears synchronous touch event regions");
+
+    portal.style.portalTransform = "auto";
+    await UIHelper.renderingUpdate();
+    assert_true(hasSynchronousTouchRegion(), "restoring portal-transform: auto restores synchronous touch event regions");
+
+    portal.style.portalAction = "none";
+    await UIHelper.renderingUpdate();
+    assert_false(hasSynchronousTouchRegion(), "portal-action: none clears synchronous touch event regions");
+}, "spatial portal with portal-action: orbit updates synchronous touch event regions");
+</script>
+</body>
+</html>

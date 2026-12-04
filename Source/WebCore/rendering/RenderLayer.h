@@ -870,6 +870,12 @@ public:
     bool has3DTransform() const { return m_transform && !m_transform->isAffine(); }
     bool hasTransformedAncestor() const { return m_hasTransformedAncestor; }
     bool participatesInPreserve3D() const;
+#if ENABLE(SPATIAL_PORTAL)
+    bool isHostedInSpatialPortalScene() const;
+    bool ignoresParentPerspectiveInSpatialPortalScene() const;
+    WEBCORE_EXPORT RenderLayer* enclosingSpatialPortalLayerIfHosted() const;
+    std::optional<TransformationMatrix> hostedPortalContentProjection(const RenderLayer& space) const;
+#endif
 
     std::optional<LayoutSize> anchorScrollAdjustment() const { return m_anchorScrollAdjustment; }; // This is zero (rather than missing) on certain fixed boxes that don't have an AnchorScrollAdjuster.
     bool setAnchorScrollAdjustment(LayoutSize); // Returns true if changed.
@@ -1282,6 +1288,10 @@ private:
     void paintLayerWithEffects(GraphicsContext&, const LayerPaintingInfo&, OptionSet<PaintLayerFlag>);
 
     void paintLayerContentsAndReflection(GraphicsContext&, const LayerPaintingInfo&, OptionSet<PaintLayerFlag>);
+    std::optional<TransformationMatrix> effectiveTransformForPainting(const LayerPaintingInfo&, const LayoutSize& translationOffset = { }, LayoutSize* adjustedSubpixelOffset = nullptr) const;
+#if ENABLE(SPATIAL_PORTAL)
+    std::optional<TransformationMatrix> hostedPortalTransformForPainting(const TransformationMatrix& projection, const LayerPaintingInfo&, FloatSize alignedOffsetForThisLayer) const;
+#endif
     void paintLayerByApplyingTransform(GraphicsContext&, const LayerPaintingInfo&, OptionSet<PaintLayerFlag>, const LayoutSize& translationOffset = LayoutSize());
     void paintLayerContents(GraphicsContext&, const LayerPaintingInfo&, OptionSet<PaintLayerFlag>, std::optional<WTF::Range<unsigned>> svgPaintOrderItemRange = std::nullopt);
     void paintList(LayerList, GraphicsContext&, const LayerPaintingInfo&, OptionSet<PaintLayerFlag>);
@@ -1330,10 +1340,7 @@ private:
         const HitTestingTransformState* containerTransformState,
         const LayoutSize& translationOffset = LayoutSize()) const;
 #if ENABLE(SPATIAL_PORTAL)
-    bool isHostedInSpatialPortalScene() const;
     bool depthSortsSpatialPortalScene() const;
-    bool ignoresParentPerspectiveInSpatialPortalScene() const;
-    std::optional<TransformationMatrix> hostedPortalContentProjection(const RenderLayer& space) const;
 #endif
     
     bool hitTestContents(const HitTestRequest&, HitTestResult&, const LayoutRect& layerBounds, const HitTestLocation&, HitTestFilter) const;

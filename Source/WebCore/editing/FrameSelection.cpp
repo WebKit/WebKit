@@ -96,6 +96,9 @@
 #include "ShadowRoot.h"
 #include "SimpleCaretAnimator.h"
 #include "SimpleRange.h"
+#if ENABLE(SPATIAL_PORTAL)
+#include "SpatialPortalController.h"
+#endif
 #include "StyleComputedStyle+GettersInlines.h"
 #include "StyleProperties.h"
 #include "StyleTreeResolver.h"
@@ -478,6 +481,9 @@ bool FrameSelection::setSelectionWithoutUpdatingAppearance(const VisibleSelectio
     // It will be restored by the vertical arrow navigation code if necessary.
     m_xPosForVerticalArrowNavigation = std::nullopt;
     selectFrameElementInParentIfFullySelected();
+#if ENABLE(SPATIAL_PORTAL)
+    SpatialPortalController::updateActiveSelection(m_selection, m_spatialPortalWithActiveSelection);
+#endif
     if (!options.contains(SetSelectionOption::DoNotNotifyEditorClients))
         protect(document->editor())->respondToChangedSelection(oldSelection, options);
 
@@ -2907,6 +2913,9 @@ void FrameSelection::updateAppearanceAfterUpdatingRendering()
     setCaretRectNeedsUpdate();
     updateAndRevealSelection(m_selectionRevealIntent);
     updateDataDetectorsForSelection();
+#if ENABLE(SPATIAL_PORTAL)
+    SpatialPortalController::updateActiveSelection(m_selection, m_spatialPortalWithActiveSelection);
+#endif
 }
 
 #if ENABLE(TREE_DEBUGGING)

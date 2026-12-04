@@ -1836,6 +1836,32 @@ AffineTransform TransformationMatrix::toAffineTransform() const
                            m_matrix[1][1], m_matrix[3][0], m_matrix[3][1]);
 }
 
+std::optional<AffineTransform> TransformationMatrix::affineApproximation(const FloatPoint& referencePoint) const
+{
+    if (isAffine())
+        return toAffineTransform();
+
+    double x0 = referencePoint.x();
+    double y0 = referencePoint.y();
+    double w = m44() + x0 * m14() + y0 * m24();
+    if (w <= 0 || !std::isfinite(w))
+        return std::nullopt;
+
+    // For the 2D projective mapping (u, v) = (X(x, y) / w(x, y), Y(x, y) / w(x, y)) at z = 0,
+    // the quotient rule gives the Jacobian entries at (x0, y0):
+    // du/dx = (m11 - u0 * m14) / w, du/dy = (m21 - u0 * m24) / w
+    // dv/dx = (m12 - v0 * m14) / w, dv/dy = (m22 - v0 * m24) / w
+    double u0 = (m41() + x0 * m11() + y0 * m21()) / w;
+    double v0 = (m42() + x0 * m12() + y0 * m22()) / w;
+    double a = (m11() - u0 * m14()) / w;
+    double b = (m12() - v0 * m14()) / w;
+    double c = (m21() - u0 * m24()) / w;
+    double d = (m22() - v0 * m24()) / w;
+    double e = u0 - a * x0 - c * y0;
+    double f = v0 - b * x0 - d * y0;
+    return AffineTransform(a, b, c, d, e, f);
+}
+
 auto TransformationMatrix::ipcData() const -> IPCData
 {
     if (isIdentity())

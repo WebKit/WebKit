@@ -97,6 +97,9 @@
 #include "Settings.h"
 #include "ShadowRoot.h"
 #include "SimulatedClick.h"
+#if ENABLE(SPATIAL_PORTAL)
+#include "SpatialPortalController.h"
+#endif
 #include "StyleProperties.h"
 #include "Text.h"
 #include "ToggleEvent.h"
@@ -1571,9 +1574,19 @@ void HTMLElement::setPopover(const AtomString& value)
     setAttributeWithoutSynchronization(HTMLNames::popoverAttr, value);
 }
 
-SelectionRenderingBehavior HTMLElement::selectionRenderingBehavior(const Node* node)
+SelectionRenderingBehavior HTMLElement::selectionRenderingBehavior(const Node* node, const FloatQuad& quad)
 {
-    return ImageOverlay::isOverlayText(node) ? SelectionRenderingBehavior::UseIndividualQuads : SelectionRenderingBehavior::CoalesceBoundingRects;
+    if (ImageOverlay::isOverlayText(node))
+        return SelectionRenderingBehavior::UseIndividualQuads;
+
+#if ENABLE(SPATIAL_PORTAL)
+    if (node && !quad.isRectilinear() && SpatialPortalController::isNodeInSpatialPortal(*node))
+        return SelectionRenderingBehavior::UseIndividualQuads;
+#else
+    UNUSED_PARAM(quad);
+#endif
+
+    return SelectionRenderingBehavior::CoalesceBoundingRects;
 }
 
 } // namespace WebCore

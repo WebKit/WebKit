@@ -1523,6 +1523,40 @@ void RenderBoxModelObject::boundingRects(Vector<LayoutRect>& rects, const Layout
     }
 }
 
+#if ENABLE(SPATIAL_PORTAL)
+static bool applySpatialPortalProjectionToVisibleRects(const RenderBoxModelObject& renderer, const RenderElement& localContainer, const LayoutSize& locationOffset, RenderObject::RepaintRects& adjustedRects, VisibleRectState& state)
+{
+    if (!renderer.hasLayer())
+        return false;
+
+    CheckedPtr ownLayer = renderer.layer();
+    CheckedPtr containerLayer = localContainer.enclosingLayer();
+    if (!ownLayer || !containerLayer)
+        return false;
+
+    auto portalProjection = ownLayer->hostedPortalContentProjection(*containerLayer);
+    if (!portalProjection)
+        return false;
+
+    if (renderer.style().position() == PositionType::Fixed)
+        state.hasPositionFixedDescendant = true;
+    LayoutSize scrollOffset;
+    if (CheckedPtr containerBox = dynamicDowncast<RenderBox>(localContainer))
+        scrollOffset = toLayoutSize(containerBox->scrollPosition());
+    auto offsetInContainer = locationOffset - scrollOffset;
+    TransformationMatrix transform;
+    if (renderer.shouldUseTransformFromContainer(&localContainer))
+        renderer.getTransformFromContainer(offsetInContainer, transform, ownLayer->ignoresParentPerspectiveInSpatialPortalScene() ? RenderObject::IncludePerspective::No : RenderObject::IncludePerspective::Yes);
+    else
+        transform.translate(offsetInContainer.width(), offsetInContainer.height());
+    transform = *portalProjection * transform;
+    if (!scrollOffset.isZero())
+        transform.translateRight(scrollOffset.width(), scrollOffset.height());
+    adjustedRects.transform(transform, renderer.document().deviceScaleFactor());
+    return true;
+}
+#endif
+
 auto RenderBoxModelObject::computeVisibleRectsInContainer(const RepaintRects& rects, const RenderLayerModelObject* container, const VisibleRectContext& context, VisibleRectState state) const -> std::optional<RepaintRects>
 {
     // The rect we compute at each step is shifted by our x/y offset in the parent container's coordinate space.
@@ -1589,26 +1623,35 @@ auto RenderBoxModelObject::computeVisibleRectsInContainer(const RepaintRects& re
                 return fragment->computeVisibleRectsInContainer(adjustedRects, container, context, state);
             }
         }
-
-        // We are now in our parent container's coordinate space. Apply our transform to obtain a bounding box
-        // in the parent's coordinate space that encloses us.
-        if (hasLayer() && layer()->isTransformed()) {
-            state.hasPositionFixedDescendant = styleToUse.position() == PositionType::Fixed;
-            adjustedRects.transform(protect(layer())->currentTransform(), document().deviceScaleFactor());
-        } else if (styleToUse.position() == PositionType::Fixed)
-            state.hasPositionFixedDescendant = true;
     }
 
-    adjustedRects.move(locationOffset);
-
     if (styleToUse.hasOutOfFlowPosition() && localContainer->isInlineBox())
-        adjustedRects.move(toLayoutSize(downcast<RenderBoxModelObject>(*localContainer).blockStartRelativeFirstFragmentBorderBoxRect().location()));
+        locationOffset += toLayoutSize(downcast<RenderBoxModelObject>(*localContainer).blockStartRelativeFirstFragmentBorderBoxRect().location());
     else if (styleToUse.hasInFlowPosition() && layer()) {
         // Apply the in-flow position offset when invalidating a rectangle. The layer
         // is translated, but the renderer isn't, so we need to do this to get the
         // right dirty rect. Since this is called from RenderObject::setStyle, the in-flow position
         // flag on the RenderObject has been cleared, so use the one on the style().
-        adjustedRects.move(layer()->offsetForInFlowPosition());
+        locationOffset += layer()->offsetForInFlowPosition();
+    }
+
+    bool appliedPortalProjection = false;
+#if ENABLE(SPATIAL_PORTAL)
+    if (box)
+        appliedPortalProjection = applySpatialPortalProjectionToVisibleRects(*this, *localContainer, locationOffset, adjustedRects, state);
+#endif
+    if (!appliedPortalProjection) {
+        if (box) {
+            // We are now in our parent container's coordinate space. Apply our transform to obtain a bounding box
+            // in the parent's coordinate space that encloses us.
+            if (hasLayer() && layer()->isTransformed()) {
+                state.hasPositionFixedDescendant = styleToUse.position() == PositionType::Fixed;
+                adjustedRects.transform(protect(layer())->currentTransform(), document().deviceScaleFactor());
+            } else if (styleToUse.position() == PositionType::Fixed)
+                state.hasPositionFixedDescendant = true;
+        }
+
+        adjustedRects.move(locationOffset);
     }
 
     if (localContainer->hasNonVisibleOverflow()) {

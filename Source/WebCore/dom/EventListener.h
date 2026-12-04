@@ -48,6 +48,7 @@ public:
         NativeEventListenerType,
         SVGTRefTargetEventListenerType,
         PDFJSDocumentEventListenerType,
+        SpatialPortalEventListenerType,
     };
 
     virtual ~EventListener() = default;
