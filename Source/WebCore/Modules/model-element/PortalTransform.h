@@ -43,8 +43,8 @@ class GraphicsLayer;
 
 struct UsedPortalTransform {
     bool fitsContent { true };
-    TransformationMatrix transformBeforeAuto;
-    TransformationMatrix transformAfterAuto;
+    TransformationMatrix transformBeforeAuto { };
+    TransformationMatrix transformAfterAuto { };
 
     TransformationMatrix contentTransform() const { return transformBeforeAuto * transformAfterAuto; }
     bool hasContentTransform() const { return !transformBeforeAuto.isIdentity() || !transformAfterAuto.isIdentity(); }

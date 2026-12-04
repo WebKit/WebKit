@@ -165,11 +165,11 @@ public:
 private:
     struct HostedModel {
         WeakPtr<HTMLModelElement, WeakPtrImplWithEventTargetData> element;
-        RefPtr<Model> loadedModel;
-        RefPtr<PlaceholderModelPlayer> placeholder;
+        RefPtr<Model> loadedModel { };
+        RefPtr<PlaceholderModelPlayer> placeholder { };
 
-        std::optional<NodeIdentifier> anchorNode;
-        String anchorPlacement;
+        std::optional<NodeIdentifier> anchorNode { };
+        String anchorPlacement { };
         bool anchorWarningIssued { false };
     };
 

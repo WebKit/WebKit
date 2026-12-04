@@ -74,10 +74,10 @@ class IntersectionObserver : public RefCountedAndCanMakeWeakPtr<IntersectionObse
     WTF_MAKE_TZONE_ALLOCATED(IntersectionObserver);
 public:
     struct Init {
-        std::optional<Variant<Ref<Element>, Ref<Document>>> root;
-        String rootMargin;
+        std::optional<Variant<Ref<Element>, Ref<Document>>> root { };
+        String rootMargin { };
         String scrollMargin;
-        Variant<double, Vector<double>> threshold;
+        Variant<double, Vector<double>> threshold { };
     };
 
     static ExceptionOr<Ref<IntersectionObserver>> create(Document&, Ref<IntersectionObserverCallback>&&, Init&&, IncludeObscuredInsets = IncludeObscuredInsets::No);
