@@ -93,15 +93,19 @@ private:
     static void preeditChangedCallback(InputMethodFilter*);
     static void preeditFinishedCallback(InputMethodFilter*);
     static void committedCallback(InputMethodFilter*, const char*);
-    static void deleteSurroundingCallback(InputMethodFilter*, int offset, unsigned characterCount);
+    static void deleteSurroundingCallback(InputMethodFilter*, int offset, unsigned count);
+    static void deleteSurroundingCodePointsCallback(InputMethodFilter*, int offset, unsigned count);
+    static void deleteSurroundingBytesCallback(InputMethodFilter*, int offset, unsigned count);
     static void setSelectionCallback(InputMethodFilter*, int start, int end);
+    static void setSelectionCodePointsCallback(InputMethodFilter*, int start, int end);
+    static void setSelectionBytesCallback(InputMethodFilter*, int start, int end);
 
     void preeditStarted();
     void preeditChanged();
     void preeditFinished();
     void committed(const char*);
-    void deleteSurrounding(int offset, unsigned characterCount);
-    void setSelection(int start, int end);
+    void deleteSurrounding(int offset, unsigned count, InputMethodOffsetUnit);
+    void setSelection(int start, int end, InputMethodOffsetUnit);
 
     // A request by the input method for the surrounding text the page has after the edits made so far. It ends once,
     // with the surrounding text of the first editor state that includes editID, with an error, or when its cancellable
@@ -138,12 +142,13 @@ private:
 
     // An edit handed to the page that the last editor state doesn't include yet.
     struct PendingEdit {
-        // Key is a key press whose effect can't be told here. SetSelection selects count code units at offset.
+        // Key is a key press whose effect can't be told here. SetSelection selects count units at offset.
         enum class Type : uint8_t { Commit, Delete, SetSelection, Composition, Key };
         Type type;
         String text;
         int64_t offset { 0 };
         unsigned count { 0 };
+        InputMethodOffsetUnit unit { InputMethodOffsetUnit::UTF16CodeUnits };
         InputMethodEditIdentifier id { };
     };
 

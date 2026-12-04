@@ -193,7 +193,26 @@ static BoundaryPoint moveOutOfSurrogatePair(const BoundaryPoint& point, Surrogat
     return { point.container.copyRef(), direction == SurrogatePairDirection::Backward ? point.offset - 1 : point.offset + 1 };
 }
 
-void WebPage::deleteSurrounding(int64_t offset, unsigned characterCount, InputMethodEditIdentifier inputMethodEditID)
+// The offsets of an input method's deletion or selection, converted from its unit to UTF-16 code units against the text
+// the page has now. They count from the start of the selection. An offset inside a character is moved out of it: a range
+// grows to whole characters and a caret moves forward. Returns nothing when the start is before the editable content.
+static std::optional<std::pair<int64_t, int64_t>> inputMethodOffsetsInUTF16CodeUnits(const SimpleRange& rangeBeforeSelectionStart, const SimpleRange& rangeAfterSelectionStart, int64_t start, int64_t end, InputMethodOffsetUnit unit)
+{
+    ASSERT(start <= end);
+    if (unit == InputMethodOffsetUnit::UTF16CodeUnits)
+        return std::pair { start, end };
+
+    auto textBefore = start < 0 ? plainText(rangeBeforeSelectionStart) : emptyString();
+    auto textAfter = end > 0 ? plainText(rangeAfterSelectionStart) : emptyString();
+    auto startInCodeUnits = inputMethodOffsetInUTF16CodeUnits(textBefore, textAfter, start, unit, start == end ? InputMethodOffsetRounding::Forward : InputMethodOffsetRounding::Backward);
+    auto endInCodeUnits = inputMethodOffsetInUTF16CodeUnits(textBefore, textAfter, end, unit, InputMethodOffsetRounding::Forward);
+    if (!startInCodeUnits || !endInCodeUnits)
+        return std::nullopt;
+    ASSERT(*startInCodeUnits <= *endInCodeUnits);
+    return std::pair { *startInCodeUnits, *endInCodeUnits };
+}
+
+void WebPage::deleteSurrounding(int64_t offset, unsigned count, InputMethodOffsetUnit unit, InputMethodEditIdentifier inputMethodEditID)
 {
     // Reported however the deletion ends, including when it deletes nothing.
     auto reportEdit = makeScopeExit([this, inputMethodEditID] {
@@ -221,12 +240,17 @@ void WebPage::deleteSurrounding(int64_t offset, unsigned characterCount, InputMe
     if (!surroundingRange || !cursorPositionRange)
         return;
 
-    auto cursorPosition = WebCore::characterCount(*cursorPositionRange);
-    if (offset < -static_cast<int64_t>(cursorPosition))
+    auto offsets = inputMethodOffsetsInUTF16CodeUnits(*cursorPositionRange, makeSimpleRange(cursorPositionRange->end, surroundingRange->end), offset, offset + count, unit);
+    if (!offsets)
         return;
 
-    auto characterRange = WebCore::CharacterRange(cursorPosition + offset, characterCount);
+    auto cursorPosition = WebCore::characterCount(*cursorPositionRange);
+    if (offsets->first < -static_cast<int64_t>(cursorPosition))
+        return;
+
+    auto characterRange = WebCore::CharacterRange(cursorPosition + offsets->first, offsets->second - offsets->first);
     auto deletionRange = resolveCharacterRange(*surroundingRange, characterRange);
+    ASSERT(contains(Tree, *surroundingRange, deletionRange));
 
     CheckedRef frameSelection = targetFrame->selection();
     targetFrame->editor().setIgnoreSelectionChanges(true);
@@ -251,7 +275,7 @@ void WebPage::deleteSurrounding(int64_t offset, unsigned characterCount, InputMe
 
 // The offsets count from the start of the selection, as a deletion's offset does, so the input method can name a
 // position outside the surrounding text it was given.
-void WebPage::setSelectionForInputMethod(int64_t start, int64_t end, InputMethodEditIdentifier inputMethodEditID)
+void WebPage::setSelectionForInputMethod(int64_t start, int64_t end, InputMethodOffsetUnit unit, InputMethodEditIdentifier inputMethodEditID)
 {
     // Reported however it ends, including when the selection stays where it was.
     auto reportEdit = makeScopeExit([this, inputMethodEditID] {
@@ -283,11 +307,16 @@ void WebPage::setSelectionForInputMethod(int64_t start, int64_t end, InputMethod
 
     // A position before the start of the editable content is refused, as a deletion there is. One after its end is
     // moved to the end.
-    auto cursorPosition = WebCore::characterCount(*cursorPositionRange);
-    if (start < -static_cast<int64_t>(cursorPosition))
+    auto offsets = inputMethodOffsetsInUTF16CodeUnits(*cursorPositionRange, makeSimpleRange(cursorPositionRange->end, surroundingRange->end), start, end, unit);
+    if (!offsets)
         return;
 
-    auto newSelectionRange = resolveCharacterRange(*surroundingRange, WebCore::CharacterRange(cursorPosition + start, end - start));
+    auto cursorPosition = WebCore::characterCount(*cursorPositionRange);
+    if (offsets->first < -static_cast<int64_t>(cursorPosition))
+        return;
+
+    auto newSelectionRange = resolveCharacterRange(*surroundingRange, WebCore::CharacterRange(cursorPosition + offsets->first, offsets->second - offsets->first));
+    ASSERT(contains(Tree, *surroundingRange, newSelectionRange));
 
     CheckedRef frameSelection = targetFrame->selection();
     targetFrame->editor().setIgnoreSelectionChanges(true);

@@ -129,8 +129,8 @@ void webkitWebViewDidLosePointerLock(WebKitWebView*);
 void webkitWebViewSetComposition(WebKitWebView*, const String&, const Vector<WebCore::CompositionUnderline>&, WebKit::EditingRange&&);
 void webkitWebViewConfirmComposition(WebKitWebView*, const String&);
 void webkitWebViewCancelComposition(WebKitWebView*, const String&);
-void webkitWebViewDeleteSurrounding(WebKitWebView*, int offset, unsigned characterCount);
-void webkitWebViewSetSelectionForInputMethod(WebKitWebView*, int start, int end);
+void webkitWebViewDeleteSurrounding(WebKitWebView*, int offset, unsigned count, WebKit::InputMethodOffsetUnit);
+void webkitWebViewSetSelectionForInputMethod(WebKitWebView*, int start, int end, WebKit::InputMethodOffsetUnit);
 void webkitWebViewSetIsWebProcessResponsive(WebKitWebView*, bool);
 
 guint createRunColorChooserSignal(WebKitWebViewClass*);

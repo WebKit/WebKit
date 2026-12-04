@@ -45,6 +45,12 @@ header: "InputMethodState.h"
     Private,
 };
 
+enum class WebKit::InputMethodOffsetUnit : uint8_t {
+    UTF16CodeUnits,
+    CodePoints,
+    UTF8Bytes,
+};
+
 struct WebKit::InputMethodState {
     WebKit::InputMethodState::Purpose purpose;
     WebCore::EnterKeyHint enterKeyHint;
