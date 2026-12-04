@@ -6561,6 +6561,11 @@ enum class WebCore::PredefinedColorSpace : uint8_t {
     , DisplayP3
     , DisplayP3Linear
 #endif
+#if ENABLE(PREDEFINED_COLOR_SPACE_REC2100)
+    , Rec2100HLG
+    , Rec2100PQ
+    , Rec2100Linear
+#endif
 };
 
 header: <WebCore/TransformOperation.h>

@@ -1,0 +1,209 @@
+
+PASS CanvasRenderingContext2D (Accelerated).getContextAttributes() reports "rec2100-hlg"
+PASS CanvasRenderingContext2D (Accelerated) with "rec2100-hlg" uses it as the default ImageData color space
+PASS CanvasRenderingContext2D (Accelerated) with the default color space can create "rec2100-hlg" ImageData
+PASS CanvasRenderingContext2D (Accelerated) with "rec2100-hlg" can draw and read back in its own color space
+PASS CanvasRenderingContext2D (Accelerated) with "rec2100-hlg" round-trips putImageData() in its own color space
+PASS CanvasRenderingContext2D (Accelerated).getContextAttributes() reports "rec2100-pq"
+PASS CanvasRenderingContext2D (Accelerated) with "rec2100-pq" uses it as the default ImageData color space
+PASS CanvasRenderingContext2D (Accelerated) with the default color space can create "rec2100-pq" ImageData
+PASS CanvasRenderingContext2D (Accelerated) with "rec2100-pq" can draw and read back in its own color space
+PASS CanvasRenderingContext2D (Accelerated) with "rec2100-pq" round-trips putImageData() in its own color space
+PASS CanvasRenderingContext2D (Accelerated).getContextAttributes() reports "rec2100-linear"
+PASS CanvasRenderingContext2D (Accelerated) with "rec2100-linear" uses it as the default ImageData color space
+PASS CanvasRenderingContext2D (Accelerated) with the default color space can create "rec2100-linear" ImageData
+PASS CanvasRenderingContext2D (Accelerated) with "rec2100-linear" can draw and read back in its own color space
+PASS CanvasRenderingContext2D (Accelerated) with "rec2100-linear" round-trips putImageData() in its own color space
+PASS OffscreenCanvasRenderingContext2D (Accelerated).getContextAttributes() reports "rec2100-hlg"
+PASS OffscreenCanvasRenderingContext2D (Accelerated) with "rec2100-hlg" uses it as the default ImageData color space
+PASS OffscreenCanvasRenderingContext2D (Accelerated) with the default color space can create "rec2100-hlg" ImageData
+PASS OffscreenCanvasRenderingContext2D (Accelerated) with "rec2100-hlg" can draw and read back in its own color space
+PASS OffscreenCanvasRenderingContext2D (Accelerated) with "rec2100-hlg" round-trips putImageData() in its own color space
+PASS OffscreenCanvasRenderingContext2D (Accelerated).getContextAttributes() reports "rec2100-pq"
+PASS OffscreenCanvasRenderingContext2D (Accelerated) with "rec2100-pq" uses it as the default ImageData color space
+PASS OffscreenCanvasRenderingContext2D (Accelerated) with the default color space can create "rec2100-pq" ImageData
+PASS OffscreenCanvasRenderingContext2D (Accelerated) with "rec2100-pq" can draw and read back in its own color space
+PASS OffscreenCanvasRenderingContext2D (Accelerated) with "rec2100-pq" round-trips putImageData() in its own color space
+PASS OffscreenCanvasRenderingContext2D (Accelerated).getContextAttributes() reports "rec2100-linear"
+PASS OffscreenCanvasRenderingContext2D (Accelerated) with "rec2100-linear" uses it as the default ImageData color space
+PASS OffscreenCanvasRenderingContext2D (Accelerated) with the default color space can create "rec2100-linear" ImageData
+PASS OffscreenCanvasRenderingContext2D (Accelerated) with "rec2100-linear" can draw and read back in its own color space
+PASS OffscreenCanvasRenderingContext2D (Accelerated) with "rec2100-linear" round-trips putImageData() in its own color space
+PASS CanvasRenderingContext2D (Unaccelerated).getContextAttributes() reports "rec2100-hlg"
+PASS CanvasRenderingContext2D (Unaccelerated) with "rec2100-hlg" uses it as the default ImageData color space
+PASS CanvasRenderingContext2D (Unaccelerated) with the default color space can create "rec2100-hlg" ImageData
+PASS CanvasRenderingContext2D (Unaccelerated) with "rec2100-hlg" can draw and read back in its own color space
+PASS CanvasRenderingContext2D (Unaccelerated) with "rec2100-hlg" round-trips putImageData() in its own color space
+PASS CanvasRenderingContext2D (Unaccelerated).getContextAttributes() reports "rec2100-pq"
+PASS CanvasRenderingContext2D (Unaccelerated) with "rec2100-pq" uses it as the default ImageData color space
+PASS CanvasRenderingContext2D (Unaccelerated) with the default color space can create "rec2100-pq" ImageData
+PASS CanvasRenderingContext2D (Unaccelerated) with "rec2100-pq" can draw and read back in its own color space
+PASS CanvasRenderingContext2D (Unaccelerated) with "rec2100-pq" round-trips putImageData() in its own color space
+PASS CanvasRenderingContext2D (Unaccelerated).getContextAttributes() reports "rec2100-linear"
+PASS CanvasRenderingContext2D (Unaccelerated) with "rec2100-linear" uses it as the default ImageData color space
+PASS CanvasRenderingContext2D (Unaccelerated) with the default color space can create "rec2100-linear" ImageData
+PASS CanvasRenderingContext2D (Unaccelerated) with "rec2100-linear" can draw and read back in its own color space
+PASS CanvasRenderingContext2D (Unaccelerated) with "rec2100-linear" round-trips putImageData() in its own color space
+PASS OffscreenCanvasRenderingContext2D (Unaccelerated).getContextAttributes() reports "rec2100-hlg"
+PASS OffscreenCanvasRenderingContext2D (Unaccelerated) with "rec2100-hlg" uses it as the default ImageData color space
+PASS OffscreenCanvasRenderingContext2D (Unaccelerated) with the default color space can create "rec2100-hlg" ImageData
+PASS OffscreenCanvasRenderingContext2D (Unaccelerated) with "rec2100-hlg" can draw and read back in its own color space
+PASS OffscreenCanvasRenderingContext2D (Unaccelerated) with "rec2100-hlg" round-trips putImageData() in its own color space
+PASS OffscreenCanvasRenderingContext2D (Unaccelerated).getContextAttributes() reports "rec2100-pq"
+PASS OffscreenCanvasRenderingContext2D (Unaccelerated) with "rec2100-pq" uses it as the default ImageData color space
+PASS OffscreenCanvasRenderingContext2D (Unaccelerated) with the default color space can create "rec2100-pq" ImageData
+PASS OffscreenCanvasRenderingContext2D (Unaccelerated) with "rec2100-pq" can draw and read back in its own color space
+PASS OffscreenCanvasRenderingContext2D (Unaccelerated) with "rec2100-pq" round-trips putImageData() in its own color space
+PASS OffscreenCanvasRenderingContext2D (Unaccelerated).getContextAttributes() reports "rec2100-linear"
+PASS OffscreenCanvasRenderingContext2D (Unaccelerated) with "rec2100-linear" uses it as the default ImageData color space
+PASS OffscreenCanvasRenderingContext2D (Unaccelerated) with the default color space can create "rec2100-linear" ImageData
+PASS OffscreenCanvasRenderingContext2D (Unaccelerated) with "rec2100-linear" can draw and read back in its own color space
+PASS OffscreenCanvasRenderingContext2D (Unaccelerated) with "rec2100-linear" round-trips putImageData() in its own color space
+PASS CanvasRenderingContext2D (Accelerated) with "rec2100-hlg" converts drawn colors to sRGB
+PASS CanvasRenderingContext2D (Accelerated) with "rec2100-hlg" converts putImageData() input from sRGB
+PASS CanvasRenderingContext2D (Accelerated) with the default color space converts drawn colors to "rec2100-hlg"
+PASS CanvasRenderingContext2D (Accelerated) with "rec2100-hlg" preserves alpha when converting to sRGB
+PASS CanvasRenderingContext2D (Accelerated) with "rec2100-pq" converts drawn colors to sRGB
+PASS CanvasRenderingContext2D (Accelerated) with "rec2100-pq" converts putImageData() input from sRGB
+PASS CanvasRenderingContext2D (Accelerated) with the default color space converts drawn colors to "rec2100-pq"
+PASS CanvasRenderingContext2D (Accelerated) with "rec2100-pq" preserves alpha when converting to sRGB
+PASS CanvasRenderingContext2D (Accelerated) with "rec2100-linear" converts drawn colors to sRGB
+PASS CanvasRenderingContext2D (Accelerated) with "rec2100-linear" converts putImageData() input from sRGB
+PASS CanvasRenderingContext2D (Accelerated) with the default color space converts drawn colors to "rec2100-linear"
+PASS CanvasRenderingContext2D (Accelerated) with "rec2100-linear" preserves alpha when converting to sRGB
+PASS OffscreenCanvasRenderingContext2D (Accelerated) with "rec2100-hlg" converts drawn colors to sRGB
+PASS OffscreenCanvasRenderingContext2D (Accelerated) with "rec2100-hlg" converts putImageData() input from sRGB
+PASS OffscreenCanvasRenderingContext2D (Accelerated) with the default color space converts drawn colors to "rec2100-hlg"
+PASS OffscreenCanvasRenderingContext2D (Accelerated) with "rec2100-hlg" preserves alpha when converting to sRGB
+PASS OffscreenCanvasRenderingContext2D (Accelerated) with "rec2100-pq" converts drawn colors to sRGB
+PASS OffscreenCanvasRenderingContext2D (Accelerated) with "rec2100-pq" converts putImageData() input from sRGB
+PASS OffscreenCanvasRenderingContext2D (Accelerated) with the default color space converts drawn colors to "rec2100-pq"
+PASS OffscreenCanvasRenderingContext2D (Accelerated) with "rec2100-pq" preserves alpha when converting to sRGB
+PASS OffscreenCanvasRenderingContext2D (Accelerated) with "rec2100-linear" converts drawn colors to sRGB
+PASS OffscreenCanvasRenderingContext2D (Accelerated) with "rec2100-linear" converts putImageData() input from sRGB
+PASS OffscreenCanvasRenderingContext2D (Accelerated) with the default color space converts drawn colors to "rec2100-linear"
+PASS OffscreenCanvasRenderingContext2D (Accelerated) with "rec2100-linear" preserves alpha when converting to sRGB
+PASS CanvasRenderingContext2D (Unaccelerated) with "rec2100-hlg" converts drawn colors to sRGB
+PASS CanvasRenderingContext2D (Unaccelerated) with "rec2100-hlg" converts putImageData() input from sRGB
+PASS CanvasRenderingContext2D (Unaccelerated) with the default color space converts drawn colors to "rec2100-hlg"
+PASS CanvasRenderingContext2D (Unaccelerated) with "rec2100-hlg" preserves alpha when converting to sRGB
+PASS CanvasRenderingContext2D (Unaccelerated) with "rec2100-pq" converts drawn colors to sRGB
+PASS CanvasRenderingContext2D (Unaccelerated) with "rec2100-pq" converts putImageData() input from sRGB
+PASS CanvasRenderingContext2D (Unaccelerated) with the default color space converts drawn colors to "rec2100-pq"
+PASS CanvasRenderingContext2D (Unaccelerated) with "rec2100-pq" preserves alpha when converting to sRGB
+PASS CanvasRenderingContext2D (Unaccelerated) with "rec2100-linear" converts drawn colors to sRGB
+PASS CanvasRenderingContext2D (Unaccelerated) with "rec2100-linear" converts putImageData() input from sRGB
+PASS CanvasRenderingContext2D (Unaccelerated) with the default color space converts drawn colors to "rec2100-linear"
+PASS CanvasRenderingContext2D (Unaccelerated) with "rec2100-linear" preserves alpha when converting to sRGB
+PASS OffscreenCanvasRenderingContext2D (Unaccelerated) with "rec2100-hlg" converts drawn colors to sRGB
+PASS OffscreenCanvasRenderingContext2D (Unaccelerated) with "rec2100-hlg" converts putImageData() input from sRGB
+PASS OffscreenCanvasRenderingContext2D (Unaccelerated) with the default color space converts drawn colors to "rec2100-hlg"
+PASS OffscreenCanvasRenderingContext2D (Unaccelerated) with "rec2100-hlg" preserves alpha when converting to sRGB
+PASS OffscreenCanvasRenderingContext2D (Unaccelerated) with "rec2100-pq" converts drawn colors to sRGB
+PASS OffscreenCanvasRenderingContext2D (Unaccelerated) with "rec2100-pq" converts putImageData() input from sRGB
+PASS OffscreenCanvasRenderingContext2D (Unaccelerated) with the default color space converts drawn colors to "rec2100-pq"
+PASS OffscreenCanvasRenderingContext2D (Unaccelerated) with "rec2100-pq" preserves alpha when converting to sRGB
+PASS OffscreenCanvasRenderingContext2D (Unaccelerated) with "rec2100-linear" converts drawn colors to sRGB
+PASS OffscreenCanvasRenderingContext2D (Unaccelerated) with "rec2100-linear" converts putImageData() input from sRGB
+PASS OffscreenCanvasRenderingContext2D (Unaccelerated) with the default color space converts drawn colors to "rec2100-linear"
+PASS OffscreenCanvasRenderingContext2D (Unaccelerated) with "rec2100-linear" preserves alpha when converting to sRGB
+PASS CanvasRenderingContext2D (Accelerated) with "rec2100-hlg" converts between 8-bit and float16 in the same color space
+PASS CanvasRenderingContext2D (Accelerated) with "rec2100-hlg" converts drawn colors to float16 sRGB
+PASS CanvasRenderingContext2D (Accelerated) with "rec2100-pq" converts between 8-bit and float16 in the same color space
+PASS CanvasRenderingContext2D (Accelerated) with "rec2100-pq" converts drawn colors to float16 sRGB
+PASS CanvasRenderingContext2D (Accelerated) with "rec2100-linear" converts between 8-bit and float16 in the same color space
+PASS CanvasRenderingContext2D (Accelerated) with "rec2100-linear" converts drawn colors to float16 sRGB
+PASS OffscreenCanvasRenderingContext2D (Accelerated) with "rec2100-hlg" converts between 8-bit and float16 in the same color space
+PASS OffscreenCanvasRenderingContext2D (Accelerated) with "rec2100-hlg" converts drawn colors to float16 sRGB
+PASS OffscreenCanvasRenderingContext2D (Accelerated) with "rec2100-pq" converts between 8-bit and float16 in the same color space
+PASS OffscreenCanvasRenderingContext2D (Accelerated) with "rec2100-pq" converts drawn colors to float16 sRGB
+PASS OffscreenCanvasRenderingContext2D (Accelerated) with "rec2100-linear" converts between 8-bit and float16 in the same color space
+PASS OffscreenCanvasRenderingContext2D (Accelerated) with "rec2100-linear" converts drawn colors to float16 sRGB
+PASS CanvasRenderingContext2D (Unaccelerated) with "rec2100-hlg" converts between 8-bit and float16 in the same color space
+PASS CanvasRenderingContext2D (Unaccelerated) with "rec2100-hlg" converts drawn colors to float16 sRGB
+PASS CanvasRenderingContext2D (Unaccelerated) with "rec2100-pq" converts between 8-bit and float16 in the same color space
+PASS CanvasRenderingContext2D (Unaccelerated) with "rec2100-pq" converts drawn colors to float16 sRGB
+PASS CanvasRenderingContext2D (Unaccelerated) with "rec2100-linear" converts between 8-bit and float16 in the same color space
+PASS CanvasRenderingContext2D (Unaccelerated) with "rec2100-linear" converts drawn colors to float16 sRGB
+PASS OffscreenCanvasRenderingContext2D (Unaccelerated) with "rec2100-hlg" converts between 8-bit and float16 in the same color space
+PASS OffscreenCanvasRenderingContext2D (Unaccelerated) with "rec2100-hlg" converts drawn colors to float16 sRGB
+PASS OffscreenCanvasRenderingContext2D (Unaccelerated) with "rec2100-pq" converts between 8-bit and float16 in the same color space
+PASS OffscreenCanvasRenderingContext2D (Unaccelerated) with "rec2100-pq" converts drawn colors to float16 sRGB
+PASS OffscreenCanvasRenderingContext2D (Unaccelerated) with "rec2100-linear" converts between 8-bit and float16 in the same color space
+PASS OffscreenCanvasRenderingContext2D (Unaccelerated) with "rec2100-linear" converts drawn colors to float16 sRGB
+PASS ImageData constructors accept "rec2100-hlg"
+PASS ImageData with "rec2100-hlg" survives structured cloning
+PASS ImageData constructors accept "rec2100-pq"
+PASS ImageData with "rec2100-pq" survives structured cloning
+PASS ImageData constructors accept "rec2100-linear"
+PASS ImageData with "rec2100-linear" survives structured cloning
+PASS Misspelled Rec. 2100 color space names are rejected
+PASS Existing color spaces still work
+PASS CanvasRenderingContext2D (Accelerated) with "rec2100-hlg" has SDR white at the reference white
+PASS CanvasRenderingContext2D (Accelerated) with "rec2100-pq" has SDR white at the reference white
+PASS CanvasRenderingContext2D (Accelerated) with "rec2100-linear" has SDR white at the reference white
+PASS OffscreenCanvasRenderingContext2D (Accelerated) with "rec2100-hlg" has SDR white at the reference white
+PASS OffscreenCanvasRenderingContext2D (Accelerated) with "rec2100-pq" has SDR white at the reference white
+PASS OffscreenCanvasRenderingContext2D (Accelerated) with "rec2100-linear" has SDR white at the reference white
+PASS CanvasRenderingContext2D (Unaccelerated) with "rec2100-hlg" has SDR white at the reference white
+PASS CanvasRenderingContext2D (Unaccelerated) with "rec2100-pq" has SDR white at the reference white
+PASS CanvasRenderingContext2D (Unaccelerated) with "rec2100-linear" has SDR white at the reference white
+PASS OffscreenCanvasRenderingContext2D (Unaccelerated) with "rec2100-hlg" has SDR white at the reference white
+PASS OffscreenCanvasRenderingContext2D (Unaccelerated) with "rec2100-pq" has SDR white at the reference white
+PASS OffscreenCanvasRenderingContext2D (Unaccelerated) with "rec2100-linear" has SDR white at the reference white
+PASS CanvasRenderingContext2D (Accelerated) with "rec2100-pq" holds values above SDR white
+PASS CanvasRenderingContext2D (Accelerated) with "rec2100-hlg" holds values above SDR white
+PASS OffscreenCanvasRenderingContext2D (Accelerated) with "rec2100-pq" holds values above SDR white
+PASS OffscreenCanvasRenderingContext2D (Accelerated) with "rec2100-hlg" holds values above SDR white
+PASS CanvasRenderingContext2D (Unaccelerated) with "rec2100-pq" holds values above SDR white
+PASS CanvasRenderingContext2D (Unaccelerated) with "rec2100-hlg" holds values above SDR white
+PASS OffscreenCanvasRenderingContext2D (Unaccelerated) with "rec2100-pq" holds values above SDR white
+PASS OffscreenCanvasRenderingContext2D (Unaccelerated) with "rec2100-hlg" holds values above SDR white
+PASS CanvasRenderingContext2D (Accelerated) with "rec2100-linear" clamps to [0, 1]
+PASS OffscreenCanvasRenderingContext2D (Accelerated) with "rec2100-linear" clamps to [0, 1]
+PASS CanvasRenderingContext2D (Unaccelerated) with "rec2100-linear" clamps to [0, 1]
+PASS OffscreenCanvasRenderingContext2D (Unaccelerated) with "rec2100-linear" clamps to [0, 1]
+PASS CanvasRenderingContext2D with float16 and "rec2100-hlg" has SDR white at the reference white
+PASS CanvasRenderingContext2D with float16 and "rec2100-pq" has SDR white at the reference white
+PASS CanvasRenderingContext2D with float16 and "rec2100-linear" has SDR white at the reference white
+PASS CanvasRenderingContext2D with float16 and "rec2100-linear" holds values outside [0, 1]
+PASS OffscreenCanvasRenderingContext2D with float16 and "rec2100-hlg" has SDR white at the reference white
+PASS OffscreenCanvasRenderingContext2D with float16 and "rec2100-pq" has SDR white at the reference white
+PASS OffscreenCanvasRenderingContext2D with float16 and "rec2100-linear" has SDR white at the reference white
+PASS OffscreenCanvasRenderingContext2D with float16 and "rec2100-linear" holds values outside [0, 1]
+PASS CanvasRenderingContext2D (Accelerated): drawing an sRGB canvas into a "rec2100-hlg" canvas converts it
+PASS CanvasRenderingContext2D (Accelerated): drawing a "rec2100-hlg" canvas into an sRGB canvas converts it
+PASS CanvasRenderingContext2D (Accelerated): drawing an sRGB canvas into a "rec2100-pq" canvas converts it
+PASS CanvasRenderingContext2D (Accelerated): drawing a "rec2100-pq" canvas into an sRGB canvas converts it
+PASS CanvasRenderingContext2D (Accelerated): drawing an sRGB canvas into a "rec2100-linear" canvas converts it
+PASS CanvasRenderingContext2D (Accelerated): drawing a "rec2100-linear" canvas into an sRGB canvas converts it
+PASS OffscreenCanvasRenderingContext2D (Accelerated): drawing an sRGB canvas into a "rec2100-hlg" canvas converts it
+PASS OffscreenCanvasRenderingContext2D (Accelerated): drawing a "rec2100-hlg" canvas into an sRGB canvas converts it
+PASS OffscreenCanvasRenderingContext2D (Accelerated): drawing an sRGB canvas into a "rec2100-pq" canvas converts it
+PASS OffscreenCanvasRenderingContext2D (Accelerated): drawing a "rec2100-pq" canvas into an sRGB canvas converts it
+PASS OffscreenCanvasRenderingContext2D (Accelerated): drawing an sRGB canvas into a "rec2100-linear" canvas converts it
+PASS OffscreenCanvasRenderingContext2D (Accelerated): drawing a "rec2100-linear" canvas into an sRGB canvas converts it
+PASS CanvasRenderingContext2D (Unaccelerated): drawing an sRGB canvas into a "rec2100-hlg" canvas converts it
+PASS CanvasRenderingContext2D (Unaccelerated): drawing a "rec2100-hlg" canvas into an sRGB canvas converts it
+PASS CanvasRenderingContext2D (Unaccelerated): drawing an sRGB canvas into a "rec2100-pq" canvas converts it
+PASS CanvasRenderingContext2D (Unaccelerated): drawing a "rec2100-pq" canvas into an sRGB canvas converts it
+PASS CanvasRenderingContext2D (Unaccelerated): drawing an sRGB canvas into a "rec2100-linear" canvas converts it
+PASS CanvasRenderingContext2D (Unaccelerated): drawing a "rec2100-linear" canvas into an sRGB canvas converts it
+PASS OffscreenCanvasRenderingContext2D (Unaccelerated): drawing an sRGB canvas into a "rec2100-hlg" canvas converts it
+PASS OffscreenCanvasRenderingContext2D (Unaccelerated): drawing a "rec2100-hlg" canvas into an sRGB canvas converts it
+PASS OffscreenCanvasRenderingContext2D (Unaccelerated): drawing an sRGB canvas into a "rec2100-pq" canvas converts it
+PASS OffscreenCanvasRenderingContext2D (Unaccelerated): drawing a "rec2100-pq" canvas into an sRGB canvas converts it
+PASS OffscreenCanvasRenderingContext2D (Unaccelerated): drawing an sRGB canvas into a "rec2100-linear" canvas converts it
+PASS OffscreenCanvasRenderingContext2D (Unaccelerated): drawing a "rec2100-linear" canvas into an sRGB canvas converts it
+PASS CanvasRenderingContext2D (Accelerated): a gradient in a "rec2100-linear" canvas interpolates like one in a "srgb-linear" canvas
+PASS OffscreenCanvasRenderingContext2D (Accelerated): a gradient in a "rec2100-linear" canvas interpolates like one in a "srgb-linear" canvas
+PASS CanvasRenderingContext2D (Unaccelerated): a gradient in a "rec2100-linear" canvas interpolates like one in a "srgb-linear" canvas
+PASS OffscreenCanvasRenderingContext2D (Unaccelerated): a gradient in a "rec2100-linear" canvas interpolates like one in a "srgb-linear" canvas
+PASS A "rec2100-hlg" canvas encodes as image/png in a way that keeps its colors
+PASS A "rec2100-hlg" canvas encodes as image/jpeg in a way that keeps its colors
+PASS A "rec2100-pq" canvas encodes as image/png in a way that keeps its colors
+PASS A "rec2100-pq" canvas encodes as image/jpeg in a way that keeps its colors
+PASS A "rec2100-linear" canvas encodes as image/png in a way that keeps its colors
+PASS A "rec2100-linear" canvas encodes as image/jpeg in a way that keeps its colors
+PASS An OffscreenCanvas in a worker supports the Rec. 2100 color spaces
+

@@ -31,6 +31,17 @@
 #include <wtf/Float16.h>
 #include <wtf/StdLibExtras.h>
 
+#if USE(CG)
+#include <CoreGraphics/CoreGraphics.h>
+#include <WebCore/ColorConversion.h>
+#include <WebCore/ColorSpaceCG.h>
+#include <WebCore/ColorSpaceName.h>
+#include <WebCore/ColorTypes.h>
+#include <wtf/NeverDestroyed.h>
+#include <wtf/RetainPtr.h>
+#include <wtf/text/TextStream.h>
+#endif
+
 namespace TestWebKitAPI {
 using namespace WebCore;
 
@@ -459,5 +470,284 @@ TEST(PixelBufferConversionTests, convertImagePixelsRGBA16PaddedRows)
 }
 
 #endif // ENABLE(PIXEL_FORMAT_RGBA16)
+
+#if USE(CG)
+
+template<typename DestinationComponent, typename SourceComponent>
+static std::vector<DestinationComponent> convertPixels(const PixelBufferFormat& sourceFormat, const PixelBufferFormat& destinationFormat, const std::vector<SourceComponent>& sourceComponents)
+{
+    RELEASE_ASSERT(!(sourceComponents.size() % 4));
+    IntSize size(sourceComponents.size() / 4, 1);
+    std::vector<DestinationComponent> destinationComponents(sourceComponents.size());
+    ConstPixelBufferConversionView source { sourceFormat, static_cast<unsigned>(sourceComponents.size() * sizeof(SourceComponent)), asByteSpan(std::span { sourceComponents }) };
+    PixelBufferConversionView destination { destinationFormat, static_cast<unsigned>(destinationComponents.size() * sizeof(DestinationComponent)), asMutableByteSpan(std::span { destinationComponents }) };
+
+    convertImagePixels(source, destination, size);
+
+    return destinationComponents;
+}
+
+static void expectBytesNear(const std::vector<uint8_t>& actual, const std::vector<uint8_t>& expected, int tolerance = 1)
+{
+    ASSERT_EQ(actual.size(), expected.size());
+    for (size_t i = 0; i < expected.size(); ++i)
+        EXPECT_NEAR(actual[i], expected[i], tolerance) << "component " << i;
+}
+
+TEST(PixelBufferConversionTests, convertImagePixelsITUR2100ColorSpaceConversion)
+{
+    ColorSpace pq { adoptCF(CGColorSpaceCreateWithName(kCGColorSpaceITUR_2100_PQ)) };
+    ColorSpace hlg { adoptCF(CGColorSpaceCreateWithName(kCGColorSpaceITUR_2100_HLG)) };
+    auto convert = [](const ColorSpace& sourceColorSpace, const ColorSpace& destinationColorSpace, const std::vector<uint8_t>& components) {
+        return convertPixels<uint8_t>(
+            { AlphaPremultiplication::Unpremultiplied, PixelFormat::RGBA8, sourceColorSpace },
+            { AlphaPremultiplication::Unpremultiplied, PixelFormat::RGBA8, destinationColorSpace },
+            components);
+    };
+
+    // SDR white is HDR reference white, 203 nits (ITU-R BT.2408): 0.58 in PQ and 0.75 in HLG.
+    expectBytesNear(convert(ColorSpace::SRGB(), pq, { 255, 255, 255, 255 }), { 148, 148, 148, 255 });
+    expectBytesNear(convert(ColorSpace::SRGB(), hlg, { 255, 255, 255, 255 }), { 191, 191, 191, 255 });
+
+    // PQ is display-referred, so converting to it and back gives the original color back, within rounding.
+    std::vector<uint8_t> color { 128, 64, 32, 255 };
+    expectBytesNear(convert(pq, ColorSpace::SRGB(), convert(ColorSpace::SRGB(), pq, color)), color);
+}
+
+
+// Conversions are compared with ColorConversion.h, over color spaces that have a CoreGraphics color space and
+// a color type in ColorConversion.h.
+struct ComparedColorSpace {
+    // Linear Rec. 2020 and extended linear Rec. 2020 have color types, LinearRec2020 and ExtendedLinearRec2020, but no
+    // ColorSpaceName.
+    std::optional<ColorSpaceName> name;
+    ColorSpace colorSpace;
+
+    bool isExtended() const { return colorSpace.usesExtendedRange(); }
+    bool isRec2020() const { return name == ColorSpaceName::Rec2020; }
+
+    // A98 RGB and ProPhoto RGB have transfer functions that are steep near 0, so small differences in the
+    // computation show up as larger differences in components that are close to 0.
+    bool isA98RGB() const { return name == ColorSpaceName::A98RGB || name == ColorSpaceName::ExtendedA98RGB; }
+    bool isA98RGBOrProPhotoRGB() const
+    {
+        return isA98RGB() || name == ColorSpaceName::ProPhotoRGB || name == ColorSpaceName::ExtendedProPhotoRGB;
+    }
+
+    std::string label() const
+    {
+        if (!name)
+            return isExtended() ? "Extended Linear Rec2020" : "Linear Rec2020";
+        TextStream ts;
+        ts << *name;
+        return makeUTF8CString(ts.release()).toStdString();
+    }
+};
+
+static const std::vector<ComparedColorSpace>& comparedColorSpaces()
+{
+    static NeverDestroyed colorSpaces = [] {
+        std::vector<ComparedColorSpace> colorSpaces;
+        for (auto name : {
+            ColorSpaceName::SRGB, ColorSpaceName::LinearSRGB, ColorSpaceName::ExtendedSRGB, ColorSpaceName::ExtendedLinearSRGB,
+            ColorSpaceName::DisplayP3, ColorSpaceName::LinearDisplayP3, ColorSpaceName::ExtendedDisplayP3, ColorSpaceName::ExtendedLinearDisplayP3,
+            ColorSpaceName::Rec2020, ColorSpaceName::ExtendedRec2020, ColorSpaceName::A98RGB, ColorSpaceName::ExtendedA98RGB,
+            ColorSpaceName::ProPhotoRGB, ColorSpaceName::ExtendedProPhotoRGB,
+        })
+            colorSpaces.push_back({ name, ColorSpace { RetainPtr { cachedNullableCGColorSpaceSingleton(name) } } });
+        colorSpaces.push_back({ std::nullopt, ColorSpace { adoptCF(CGColorSpaceCreateWithName(kCGColorSpaceLinearITUR_2020)) } });
+        colorSpaces.push_back({ std::nullopt, ColorSpace { adoptCF(CGColorSpaceCreateWithName(kCGColorSpaceExtendedLinearITUR_2020)) } });
+        return colorSpaces;
+    }();
+    return colorSpaces.get();
+}
+
+// Calls the functor with the color type of a compared color space.
+template<typename Functor>
+static auto callWithComparedColorType(const ComparedColorSpace& colorSpace, Functor&& functor)
+{
+    if (colorSpace.name)
+        return callWithColorType<float>(*colorSpace.name, functor);
+    if (colorSpace.isExtended())
+        return functor.template operator()<ExtendedLinearRec2020<float>>();
+    return functor.template operator()<LinearRec2020<float>>();
+}
+
+static ColorComponents<float, 4> convertWithColorConversion(const ComparedColorSpace& input, const ColorComponents<float, 4>& components, const ComparedColorSpace& output)
+{
+    return callWithComparedColorType(output, [&]<typename OutputColorType> {
+        if (input.name)
+            return asColorComponents(convertColorComponents<OutputColorType>(*input.name, components).resolved());
+        return callWithComparedColorType(input, [&]<typename InputColorType> {
+            return asColorComponents(convertColor<OutputColorType>(makeFromComponents<InputColorType>(components)).resolved());
+        });
+    });
+}
+
+// What differs between comparing 8-bit and float16 conversions.
+template<typename Component> struct ColorConversionComparison;
+
+template<> struct ColorConversionComparison<uint8_t> {
+    // Unpremultiplied RGBA8, like ImageData, and premultiplied BGRA8, like a canvas backing store.
+    // All colors are opaque, so only the component order differs.
+    static constexpr std::array sourceFormats { std::pair { AlphaPremultiplication::Unpremultiplied, PixelFormat::RGBA8 }, std::pair { AlphaPremultiplication::Premultiplied, PixelFormat::BGRA8 } };
+    static constexpr auto destinationPixelFormat = PixelFormat::RGBA8;
+
+    // 8-bit buffers use color spaces that are not extended.
+    static bool includes(const ComparedColorSpace& colorSpace) { return !colorSpace.isExtended(); }
+
+    static std::vector<float> levels(const ComparedColorSpace&) { return { 0, 26 / 255.f, 64 / 255.f, 128 / 255.f, 191 / 255.f, 230 / 255.f, 1 }; }
+
+    // In 1/255 units. In 8-bit, conversions to Rec. 2020 are also less accurate near 0.
+    static double baseTolerance(const ComparedColorSpace& input, const ComparedColorSpace& output)
+    {
+        return input.isA98RGBOrProPhotoRGB() || output.isA98RGBOrProPhotoRGB() || output.isRec2020() ? 8 : 1.5;
+    }
+    static constexpr double relativePrecision = 0;
+
+    static uint8_t fromFloat(float value) { return static_cast<uint8_t>(std::lround(std::clamp(value, 0.f, 1.f) * 255)); }
+    static float toFloat(uint8_t value) { return value / 255.f; }
+    // 8-bit components cannot hold values outside [0, 1].
+    static float storable(float value) { return std::clamp(value, 0.f, 1.f); }
+};
+
+// Converts colors with components taken from levels, from every compared color space to every other, and compares
+// the results with ColorConversion.h. The tolerance, in 1/255 units, grows with the magnitude of the input components,
+// and with the magnitude of the output components when the component type has a limited relative precision.
+template<typename Component>
+static void expectConversionsMatchColorConversion()
+{
+    using Comparison = ColorConversionComparison<Component>;
+    for (auto& input : comparedColorSpaces()) {
+        if (!Comparison::includes(input))
+            continue;
+
+        std::vector<ColorComponents<float, 4>> colors;
+        auto levels = Comparison::levels(input);
+        for (float red : levels) {
+            for (float green : levels) {
+                for (float blue : levels)
+                    colors.push_back({ Comparison::toFloat(Comparison::fromFloat(red)), Comparison::toFloat(Comparison::fromFloat(green)), Comparison::toFloat(Comparison::fromFloat(blue)), 1.f });
+            }
+        }
+
+        for (auto [sourceAlphaFormat, sourcePixelFormat] : Comparison::sourceFormats) {
+            bool sourceIsBGRA = sourcePixelFormat == PixelFormat::BGRA8;
+            std::vector<Component> sourceComponents;
+            for (auto& color : colors) {
+                sourceComponents.insert(sourceComponents.end(), {
+                    Comparison::fromFloat(color[sourceIsBGRA ? 2 : 0]), Comparison::fromFloat(color[1]), Comparison::fromFloat(color[sourceIsBGRA ? 0 : 2]), Comparison::fromFloat(1.f) });
+            }
+
+            for (auto& output : comparedColorSpaces()) {
+                if (&output == &input || !Comparison::includes(output))
+                    continue;
+
+                auto result = convertPixels<Component>(
+                    { sourceAlphaFormat, sourcePixelFormat, input.colorSpace },
+                    { AlphaPremultiplication::Unpremultiplied, Comparison::destinationPixelFormat, output.colorSpace },
+                    sourceComponents);
+
+                double baseTolerance = Comparison::baseTolerance(input, output);
+                double largestExcess = -std::numeric_limits<double>::infinity();
+                double largestExcessDifference = 0;
+                double largestExcessTolerance = 0;
+                ColorComponents<float, 4> largestExcessInput, largestExcessConverted, largestExcessExpected;
+                for (size_t i = 0; i < colors.size(); ++i) {
+                    auto expected = convertWithColorConversion(input, colors[i], output);
+                    ColorComponents<float, 4> converted { Comparison::toFloat(result[i * 4]), Comparison::toFloat(result[i * 4 + 1]), Comparison::toFloat(result[i * 4 + 2]), 1.f };
+                    double inputMagnitude = std::max({ 1.f, std::abs(colors[i][0]), std::abs(colors[i][1]), std::abs(colors[i][2]) });
+                    for (size_t component = 0; component < 3; ++component) {
+                        double difference = std::abs(converted[component] - Comparison::storable(expected[component])) * 255;
+                        double tolerance = baseTolerance * inputMagnitude + std::abs(expected[component]) * Comparison::relativePrecision * 255;
+                        if (difference - tolerance > largestExcess) {
+                            largestExcess = difference - tolerance;
+                            largestExcessDifference = difference;
+                            largestExcessTolerance = tolerance;
+                            largestExcessInput = colors[i];
+                            largestExcessConverted = converted;
+                            largestExcessExpected = expected;
+                        }
+                    }
+                }
+
+                TextStream ts;
+                ts << sourceAlphaFormat << " " << sourcePixelFormat << " " << input.label().c_str() << " -> " << Comparison::destinationPixelFormat << " " << output.label().c_str()
+                    << ": (" << largestExcessInput[0] << ", " << largestExcessInput[1] << ", " << largestExcessInput[2]
+                    << ") converted to (" << largestExcessConverted[0] << ", " << largestExcessConverted[1] << ", " << largestExcessConverted[2]
+                    << "), ColorConversion.h gives (" << largestExcessExpected[0] << ", " << largestExcessExpected[1] << ", " << largestExcessExpected[2] << ")";
+                EXPECT_LE(largestExcessDifference, largestExcessTolerance) << "difference, in 1/255 units, closest to or over its tolerance at " << makeUTF8CString(ts.release()).toStdString();
+            }
+        }
+    }
+}
+
+TEST(PixelBufferConversionTests, convertImagePixelsByteMatchesColorConversion)
+{
+    expectConversionsMatchColorConversion<uint8_t>();
+}
+
+#if ENABLE(PIXEL_FORMAT_RGBA16F)
+TEST(PixelBufferConversionTests, convertImagePixelsFloat16ExtendedRangeToPremultipliedByte)
+{
+    // An HDR color (1.5, 0.75, 0.25) with alpha 0.4, premultiplied, converted to premultiplied 8-bit sRGB:
+    // the color is clamped to [0, 1] before being premultiplied, so no component ends up greater than alpha.
+    std::vector<Float16> source { 0.6, 0.3, 0.1, 0.4 };
+    auto premultiplied = convertPixels<uint8_t>(
+        { AlphaPremultiplication::Premultiplied, PixelFormat::RGBA16F, ColorSpace::ExtendedSRGB() },
+        { AlphaPremultiplication::Premultiplied, PixelFormat::BGRA8, ColorSpace::SRGB() },
+        source);
+    EXPECT_NEAR(premultiplied[3], 102, 1);
+    for (size_t i = 0; i < 3; ++i)
+        EXPECT_LE(premultiplied[i], premultiplied[3]) << "component " << i;
+    // In BGRA order: blue is 0.25 * 0.4, green is 0.75 * 0.4, red is clamped to 1 * 0.4.
+    expectBytesNear(premultiplied, { 26, 77, 102, 102 });
+
+    // Unpremultiplied, the color is (1, 0.75, 0.25) with alpha 0.4.
+    expectBytesNear(convertPixels<uint8_t>(
+        { AlphaPremultiplication::Premultiplied, PixelFormat::RGBA16F, ColorSpace::ExtendedSRGB() },
+        { AlphaPremultiplication::Unpremultiplied, PixelFormat::RGBA8, ColorSpace::SRGB() },
+        source), { 255, 191, 64, 102 });
+}
+
+template<> struct ColorConversionComparison<Float16> {
+    static constexpr std::array sourceFormats { std::pair { AlphaPremultiplication::Unpremultiplied, PixelFormat::RGBA16F } };
+    static constexpr auto destinationPixelFormat = PixelFormat::RGBA16F;
+
+    static bool includes(const ComparedColorSpace&) { return true; }
+
+    static std::vector<float> levels(const ComparedColorSpace& colorSpace)
+    {
+        std::vector<float> levels { 0, 0.1, 0.25, 0.5, 0.75, 0.9, 1 };
+        if (colorSpace.isExtended())
+            levels.insert(levels.end(), { -0.25, 1.5, 3.5 });
+        return levels;
+    }
+
+    // In 1/255 units. Some conversions are less accurate near 0.
+    static double baseTolerance(const ComparedColorSpace& input, const ComparedColorSpace& output)
+    {
+        if (output.isA98RGB())
+            return 10;
+        if (input.isA98RGBOrProPhotoRGB() || output.isA98RGBOrProPhotoRGB())
+            return 4;
+        return 1;
+    }
+    // Float16 has 10 bits of mantissa.
+    static constexpr double relativePrecision = 1. / 1024;
+
+    static Float16 fromFloat(float value) { return Float16 { value }; }
+    static float toFloat(Float16 value) { return static_cast<float>(value); }
+    static float storable(float value) { return value; }
+};
+
+TEST(PixelBufferConversionTests, convertImagePixelsFloat16MatchesColorConversion)
+{
+    expectConversionsMatchColorConversion<Float16>();
+}
+
+#endif // ENABLE(PIXEL_FORMAT_RGBA16F)
+
+#endif // USE(CG)
 
 } // namespace TestWebKitAPI

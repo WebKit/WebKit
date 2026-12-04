@@ -330,6 +330,11 @@ enum class PredefinedColorSpaceTag : uint8_t {
 #if ENABLE(PREDEFINED_COLOR_SPACE_DISPLAY_P3)
     DisplayP3Linear = 3,
 #endif
+#if ENABLE(PREDEFINED_COLOR_SPACE_REC2100)
+    Rec2100HLG = 4,
+    Rec2100PQ = 5,
+    Rec2100Linear = 6,
+#endif
 };
 
 enum ColorSpaceTag {
@@ -1469,6 +1474,17 @@ private:
             JSC::StructuredCloneInternal::writeLittleEndian<uint8_t>(m_buffer, static_cast<uint8_t>(PredefinedColorSpaceTag::DisplayP3Linear));
             break;
 #endif
+#if ENABLE(PREDEFINED_COLOR_SPACE_REC2100)
+        case PredefinedColorSpace::Rec2100HLG:
+            JSC::StructuredCloneInternal::writeLittleEndian<uint8_t>(m_buffer, static_cast<uint8_t>(PredefinedColorSpaceTag::Rec2100HLG));
+            break;
+        case PredefinedColorSpace::Rec2100PQ:
+            JSC::StructuredCloneInternal::writeLittleEndian<uint8_t>(m_buffer, static_cast<uint8_t>(PredefinedColorSpaceTag::Rec2100PQ));
+            break;
+        case PredefinedColorSpace::Rec2100Linear:
+            JSC::StructuredCloneInternal::writeLittleEndian<uint8_t>(m_buffer, static_cast<uint8_t>(PredefinedColorSpaceTag::Rec2100Linear));
+            break;
+#endif
         }
     }
 
@@ -2177,6 +2193,17 @@ private:
             return true;
         case PredefinedColorSpaceTag::DisplayP3Linear:
             result = PredefinedColorSpace::DisplayP3Linear;
+            return true;
+#endif
+#if ENABLE(PREDEFINED_COLOR_SPACE_REC2100)
+        case PredefinedColorSpaceTag::Rec2100HLG:
+            result = PredefinedColorSpace::Rec2100HLG;
+            return true;
+        case PredefinedColorSpaceTag::Rec2100PQ:
+            result = PredefinedColorSpace::Rec2100PQ;
+            return true;
+        case PredefinedColorSpaceTag::Rec2100Linear:
+            result = PredefinedColorSpace::Rec2100Linear;
             return true;
 #endif
         default:

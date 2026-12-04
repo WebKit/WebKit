@@ -327,6 +327,9 @@ ExceptionOr<CombinedPlaneLayout> computeLayoutAndAllocationSize(const DOMRectIni
 // https://w3c.github.io/webcodecs/#videoframe-parse-videoframecopytooptions
 ExceptionOr<CombinedPlaneLayout> parseVideoFrameCopyToOptions(const WebCodecsVideoFrame& frame, const WebCodecsVideoFrame::CopyToOptions& options)
 {
+    if (options.colorSpace && isRec2100ColorSpace(*options.colorSpace))
+        return Exception { ExceptionCode::TypeError, "Rec. 2100 color spaces are not supported"_s };
+
     if (frame.isDetached())
         return Exception { ExceptionCode::InvalidStateError,  "VideoFrame is detached"_s };
 

@@ -1,0 +1,380 @@
+<!-- webkit-test-runner [ CanvasColorTypeEnabled=true ] -->
+<!DOCTYPE html>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<script>
+const colorSpaces = ["rec2100-hlg", "rec2100-pq", "rec2100-linear"];
+
+// 8-bit linear encodings lose precision in dark colors, so allow some slack.
+const pixelTolerance = 4;
+
+// An unaccelerated canvas is backed by a CoreGraphics bitmap context, which cannot be created for every color space,
+// so every test runs in both rendering modes.
+const contextFactories = {};
+for (const renderingMode of ["Accelerated", "Unaccelerated"]) {
+    contextFactories[`CanvasRenderingContext2D (${renderingMode})`] = settings => document.createElement("canvas").getContext("2d", { ...settings, renderingModeForTesting: renderingMode });
+    contextFactories[`OffscreenCanvasRenderingContext2D (${renderingMode})`] = settings => new OffscreenCanvas(10, 10).getContext("2d", { ...settings, renderingModeForTesting: renderingMode });
+}
+
+for (const [contextName, createContext] of Object.entries(contextFactories)) {
+    for (const colorSpace of colorSpaces) {
+        test(() => {
+            const context = createContext({ colorSpace });
+            assert_equals(context.getContextAttributes().colorSpace, colorSpace);
+        }, `${contextName}.getContextAttributes() reports "${colorSpace}"`);
+
+        test(() => {
+            const context = createContext({ colorSpace });
+            assert_equals(context.createImageData(1, 1).colorSpace, colorSpace, "default");
+            assert_equals(context.getImageData(0, 0, 1, 1).colorSpace, colorSpace, "default");
+            assert_equals(context.createImageData(1, 1, { colorSpace: "srgb" }).colorSpace, "srgb", "override");
+            assert_equals(context.getImageData(0, 0, 1, 1, { colorSpace: "srgb" }).colorSpace, "srgb", "override");
+        }, `${contextName} with "${colorSpace}" uses it as the default ImageData color space`);
+
+        test(() => {
+            const context = createContext();
+            assert_equals(context.createImageData(1, 1, { colorSpace }).colorSpace, colorSpace);
+            assert_equals(context.getImageData(0, 0, 1, 1, { colorSpace }).colorSpace, colorSpace);
+        }, `${contextName} with the default color space can create "${colorSpace}" ImageData`);
+
+        test(() => {
+            const context = createContext({ colorSpace });
+            context.fillStyle = "rgb(128, 64, 32)";
+            context.fillRect(0, 0, 10, 10);
+            const pixel = context.getImageData(5, 5, 1, 1).data;
+            assert_equals(pixel[3], 255, "alpha");
+            assert_true(pixel[0] > 0 && pixel[1] > 0 && pixel[2] > 0, `drawn color should be non-black, got [${pixel}]`);
+        }, `${contextName} with "${colorSpace}" can draw and read back in its own color space`);
+
+        test(() => {
+            const context = createContext({ colorSpace });
+            context.putImageData(new ImageData(new Uint8ClampedArray([128, 64, 32, 255]), 1, 1, { colorSpace }), 0, 0);
+            assert_array_equals(context.getImageData(0, 0, 1, 1).data, [128, 64, 32, 255]);
+        }, `${contextName} with "${colorSpace}" round-trips putImageData() in its own color space`);
+    }
+}
+
+// Converting to and from "rec2100-linear" and "rec2100-pq" round-trips, within the precision of an 8-bit buffer.
+// Converting from "rec2100-hlg" to (non-extended) sRGB does not: CoreGraphics compresses HLG when the destination
+// is SDR, so sRGB 128 comes back as about 88. For that case, only check that the conversion produced something
+// sensible. Float16 readback targets extended sRGB, which does round-trip for all three color spaces.
+function checkConvertedPixel(colorSpace, pixel) {
+    assert_equals(pixel[3], 255, "alpha");
+    if (colorSpace === "rec2100-hlg") {
+        assert_true(pixel[0] > 0 && pixel[1] > 0 && pixel[2] > 0, `conversion should not produce black, got [${pixel}]`);
+        assert_true(pixel[0] > pixel[1] && pixel[1] > pixel[2], `color channel order should be preserved, got [${pixel}]`);
+        return;
+    }
+    assert_approx_equals(pixel[0], 128, pixelTolerance, "red");
+    assert_approx_equals(pixel[1], 64, pixelTolerance, "green");
+    assert_approx_equals(pixel[2], 32, pixelTolerance, "blue");
+}
+
+for (const [contextName, createContext] of Object.entries(contextFactories)) {
+    for (const colorSpace of colorSpaces) {
+        test(() => {
+            const context = createContext({ colorSpace });
+            context.fillStyle = "rgb(128, 64, 32)";
+            context.fillRect(0, 0, 10, 10);
+            checkConvertedPixel(colorSpace, context.getImageData(5, 5, 1, 1, { colorSpace: "srgb" }).data);
+        }, `${contextName} with "${colorSpace}" converts drawn colors to sRGB`);
+
+        test(() => {
+            const context = createContext({ colorSpace });
+            context.putImageData(new ImageData(new Uint8ClampedArray([128, 64, 32, 255]), 1, 1, { colorSpace: "srgb" }), 0, 0);
+            checkConvertedPixel(colorSpace, context.getImageData(0, 0, 1, 1, { colorSpace: "srgb" }).data);
+        }, `${contextName} with "${colorSpace}" converts putImageData() input from sRGB`);
+
+        test(() => {
+            const context = createContext();
+            context.fillStyle = "rgb(128, 64, 32)";
+            context.fillRect(0, 0, 10, 10);
+            const pixel = context.getImageData(5, 5, 1, 1, { colorSpace }).data;
+            assert_equals(pixel[3], 255, "alpha");
+            assert_true(pixel[0] > 0 && pixel[1] > 0 && pixel[2] > 0, `conversion should not produce black, got [${pixel}]`);
+        }, `${contextName} with the default color space converts drawn colors to "${colorSpace}"`);
+
+        test(() => {
+            const context = createContext({ colorSpace });
+            context.fillStyle = "rgba(255, 0, 0, 0.5)";
+            context.fillRect(0, 0, 10, 10);
+            const pixel = context.getImageData(5, 5, 1, 1, { colorSpace: "srgb" }).data;
+            assert_approx_equals(pixel[3], 128, 2, "alpha is preserved");
+            assert_true(pixel[0] > 0, `red should be non-zero, got [${pixel}]`);
+        }, `${contextName} with "${colorSpace}" preserves alpha when converting to sRGB`);
+    }
+}
+
+for (const [contextName, createContext] of Object.entries(contextFactories)) {
+    for (const colorSpace of colorSpaces) {
+        test(() => {
+            const context = createContext({ colorSpace });
+            context.fillStyle = "rgb(128, 64, 32)";
+            context.fillRect(0, 0, 10, 10);
+            const bytes = context.getImageData(5, 5, 1, 1).data;
+            const floats = context.getImageData(5, 5, 1, 1, { colorSpace, pixelFormat: "rgba-float16" }).data;
+            for (let i = 0; i < 4; ++i)
+                assert_approx_equals(floats[i] * 255, bytes[i], 1, `component ${i}`);
+        }, `${contextName} with "${colorSpace}" converts between 8-bit and float16 in the same color space`);
+
+        test(() => {
+            const context = createContext({ colorSpace });
+            context.fillStyle = "rgb(128, 64, 32)";
+            context.fillRect(0, 0, 10, 10);
+            const floats = context.getImageData(5, 5, 1, 1, { colorSpace: "srgb", pixelFormat: "rgba-float16" }).data;
+            assert_approx_equals(floats[0], 128 / 255, 0.02, "red");
+            assert_approx_equals(floats[1], 64 / 255, 0.02, "green");
+            assert_approx_equals(floats[2], 32 / 255, 0.02, "blue");
+            assert_equals(floats[3], 1, "alpha");
+        }, `${contextName} with "${colorSpace}" converts drawn colors to float16 sRGB`);
+    }
+}
+
+for (const colorSpace of colorSpaces) {
+    test(() => {
+        assert_equals(new ImageData(1, 1, { colorSpace }).colorSpace, colorSpace);
+        assert_equals(new ImageData(new Uint8ClampedArray(4), 1, 1, { colorSpace }).colorSpace, colorSpace);
+    }, `ImageData constructors accept "${colorSpace}"`);
+
+    test(() => {
+        const original = new ImageData(new Uint8ClampedArray([1, 2, 3, 4]), 1, 1, { colorSpace });
+        const clone = structuredClone(original);
+        assert_equals(clone.colorSpace, colorSpace);
+        assert_array_equals(clone.data, [1, 2, 3, 4]);
+    }, `ImageData with "${colorSpace}" survives structured cloning`);
+}
+
+test(() => {
+    for (const colorSpace of ["rec2100", "Rec2100-PQ", "rec2100-hdr", "rec2100-pq-linear"]) {
+        assert_throws_js(TypeError, () => document.createElement("canvas").getContext("2d", { colorSpace }), colorSpace);
+        assert_throws_js(TypeError, () => new ImageData(1, 1, { colorSpace }), colorSpace);
+    }
+}, "Misspelled Rec. 2100 color space names are rejected");
+
+test(() => {
+    for (const colorSpace of ["srgb", "srgb-linear", "display-p3", "display-p3-linear"]) {
+        let context;
+        try {
+            context = document.createElement("canvas").getContext("2d", { colorSpace });
+        } catch (e) {
+            // Display P3 variants may be unavailable on some platforms; that is not what this test checks.
+            assert_true(colorSpace.startsWith("display-p3"), colorSpace);
+            continue;
+        }
+        assert_equals(context.getContextAttributes().colorSpace, colorSpace);
+    }
+}, "Existing color spaces still work");
+// What the values mean, from ITU-R BT.2100 and the 203 nit reference white of ITU-R BT.2408, for reference values
+// that do not come from the implementation.
+const pq = { m1: 0.1593017578125, m2: 78.84375, c1: 0.8359375, c2: 18.8515625, c3: 18.6875 };
+const hlg = { a: 0.17883277, b: 0.28466892, c: 0.55991073 };
+const referenceWhiteNits = 203;
+function pqToLinear(v)
+{
+    const p = Math.pow(v, 1 / pq.m2);
+    return Math.pow(Math.max(p - pq.c1, 0) / (pq.c2 - pq.c3 * p), 1 / pq.m1) * 10000 / referenceWhiteNits;
+}
+// For a gray, which is where the HLG OOTF of a 1000 nit display is a gamma of 1.2.
+function hlgToLinear(v)
+{
+    const scene = v <= 0.5 ? v * v / 3 : (Math.exp((v - hlg.c) / hlg.a) + hlg.b) / 12;
+    return 1000 * Math.pow(scene, 1.2) / referenceWhiteNits;
+}
+function linearToSRGB(v) { return v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055; }
+
+// SDR white is the reference white: 0.58 in PQ, 0.75 in HLG, and 1.0 in linear light.
+const sdrWhite8Bit = { "rec2100-pq": 148, "rec2100-hlg": 191, "rec2100-linear": 255 };
+const sdrWhiteFloat = { "rec2100-pq": 0.5807, "rec2100-hlg": 0.75, "rec2100-linear": 1 };
+
+for (const [contextName, createContext] of Object.entries(contextFactories)) {
+    for (const colorSpace of colorSpaces) {
+        test(() => {
+            const context = createContext({ colorSpace });
+            context.fillStyle = "white";
+            context.fillRect(0, 0, 10, 10);
+            const pixel = context.getImageData(5, 5, 1, 1).data;
+            for (let i = 0; i < 3; ++i)
+                assert_approx_equals(pixel[i], sdrWhite8Bit[colorSpace], 1, `component ${i}`);
+        }, `${contextName} with "${colorSpace}" has SDR white at the reference white`);
+    }
+}
+
+// Values above SDR white. A PQ value of 191 / 255 is about 980 nits, and an HLG value of 242 / 255 is the top of its range.
+for (const [contextName, createContext] of Object.entries(contextFactories)) {
+    for (const [colorSpace, value, toLinear] of [["rec2100-pq", 191, pqToLinear], ["rec2100-hlg", 242, hlgToLinear]]) {
+        test(() => {
+            const context = createContext({ colorSpace });
+            context.putImageData(new ImageData(new Uint8ClampedArray([value, value, value, 255]), 1, 1, { colorSpace }), 0, 0);
+            const expected = toLinear(value / 255);
+            assert_greater_than(expected, 3, "this is well above SDR white");
+            const linear = context.getImageData(0, 0, 1, 1, { colorSpace: "rec2100-linear", pixelFormat: "rgba-float16" }).data;
+            for (let i = 0; i < 3; ++i)
+                assert_approx_equals(linear[i] / expected, 1, 0.03, `component ${i}, ${linear[i]} instead of ${expected}`);
+        }, `${contextName} with "${colorSpace}" holds values above SDR white`);
+    }
+}
+
+// A canvas with 8 bits per component holds [0, 1] in "rec2100-linear", and one with float16 holds more.
+for (const [contextName, createContext] of Object.entries(contextFactories)) {
+    test(() => {
+        const context = createContext({ colorSpace: "rec2100-linear" });
+        const imageData = context.createImageData(1, 1, { pixelFormat: "rgba-float16" });
+        imageData.data.set([3, 0.5, -0.25, 1]);
+        context.putImageData(imageData, 0, 0);
+        const pixel = context.getImageData(0, 0, 1, 1, { pixelFormat: "rgba-float16" }).data;
+        // 0.5 is stored in 8 bits, as 128, which is 0.50196.
+        assert_array_equals(Array.from(pixel).map(v => Math.round(v * 100) / 100), [1, 0.5, 0, 1]);
+    }, `${contextName} with "rec2100-linear" clamps to [0, 1]`);
+}
+
+const float16Factories = {
+    "CanvasRenderingContext2D": settings => document.createElement("canvas").getContext("2d", { ...settings, colorType: "float16" }),
+    "OffscreenCanvasRenderingContext2D": settings => new OffscreenCanvas(10, 10).getContext("2d", { ...settings, colorType: "float16" }),
+};
+for (const [contextName, createContext] of Object.entries(float16Factories)) {
+    for (const colorSpace of colorSpaces) {
+        test(() => {
+            const context = createContext({ colorSpace });
+            assert_equals(context.getContextAttributes().colorType, "float16");
+            assert_equals(context.getContextAttributes().colorSpace, colorSpace);
+            context.fillStyle = "white";
+            context.fillRect(0, 0, 10, 10);
+            const pixel = context.getImageData(5, 5, 1, 1, { pixelFormat: "rgba-float16" }).data;
+            for (let i = 0; i < 3; ++i)
+                assert_approx_equals(pixel[i], sdrWhiteFloat[colorSpace], 0.005, `component ${i}`);
+        }, `${contextName} with float16 and "${colorSpace}" has SDR white at the reference white`);
+    }
+
+    test(() => {
+        const context = createContext({ colorSpace: "rec2100-linear" });
+        const imageData = context.createImageData(1, 1, { pixelFormat: "rgba-float16" });
+        imageData.data.set([3, 0.5, -0.25, 1]);
+        context.putImageData(imageData, 0, 0);
+        const pixel = context.getImageData(0, 0, 1, 1, { pixelFormat: "rgba-float16" }).data;
+        assert_approx_equals(pixel[0], 3, 0.01, "red");
+        assert_approx_equals(pixel[1], 0.5, 0.01, "green");
+        assert_approx_equals(pixel[2], -0.25, 0.01, "blue");
+        // Converted to extended sRGB, linear light 3.0 is still above 1.
+        const srgb = context.getImageData(0, 0, 1, 1, { colorSpace: "srgb", pixelFormat: "rgba-float16" }).data;
+        assert_greater_than(srgb[0], linearToSRGB(3) * 0.97, "red in sRGB");
+    }, `${contextName} with float16 and "rec2100-linear" holds values outside [0, 1]`);
+}
+
+// Drawing one canvas into another converts between their color spaces. For "rec2100-linear" that is exact, up to
+// rounding. CoreGraphics draws HLG and PQ differently from how it converts them, which is also not the same for
+// an accelerated canvas as for an unaccelerated one, so for those the results are only bounded: SDR content is
+// not brighter than it was, and is not much darker.
+for (const [contextName, createContext] of Object.entries(contextFactories)) {
+    for (const colorSpace of colorSpaces) {
+        test(() => {
+            const source = createContext();
+            source.fillStyle = "rgb(128, 64, 32)";
+            source.fillRect(0, 0, 10, 10);
+            const destination = createContext({ colorSpace });
+            destination.drawImage(source.canvas, 0, 0);
+            const filled = createContext({ colorSpace });
+            filled.fillStyle = "rgb(128, 64, 32)";
+            filled.fillRect(0, 0, 10, 10);
+            const actual = destination.getImageData(5, 5, 1, 1).data;
+            const expected = filled.getImageData(5, 5, 1, 1).data;
+            assert_equals(actual[3], 255, "alpha");
+            for (let i = 0; i < 3; ++i) {
+                if (colorSpace === "rec2100-linear")
+                    assert_approx_equals(actual[i], expected[i], pixelTolerance, `component ${i}`);
+                else
+                    assert_true(actual[i] >= expected[i] * 0.7 && actual[i] <= expected[i] * 1.05 + 2, `component ${i} should be close to ${expected[i]}, got [${actual}] and [${expected}]`);
+            }
+        }, `${contextName}: drawing an sRGB canvas into a "${colorSpace}" canvas converts it`);
+
+        test(() => {
+            const original = [128, 64, 32];
+            const source = createContext({ colorSpace });
+            source.fillStyle = `rgb(${original.join(", ")})`;
+            source.fillRect(0, 0, 10, 10);
+            const destination = createContext();
+            destination.drawImage(source.canvas, 0, 0);
+            const pixel = destination.getImageData(5, 5, 1, 1).data;
+            assert_equals(pixel[3], 255, "alpha");
+            for (let i = 0; i < 3; ++i) {
+                if (colorSpace === "rec2100-linear")
+                    assert_approx_equals(pixel[i], original[i], pixelTolerance, `component ${i}`);
+                else
+                    assert_true(pixel[i] >= original[i] * 0.5 && pixel[i] <= original[i] + pixelTolerance, `component ${i} should be at most ${original[i]}, and not much less, got [${pixel}]`);
+            }
+            assert_true(pixel[0] > pixel[1] && pixel[1] > pixel[2], `color channel order should be preserved, got [${pixel}]`);
+        }, `${contextName}: drawing a "${colorSpace}" canvas into an sRGB canvas converts it`);
+    }
+}
+
+// A gradient interpolates in the color space of the canvas, which for a linear one is linear light.
+for (const [contextName, createContext] of Object.entries(contextFactories)) {
+    test(() => {
+        const middleOfGradient = colorSpace => {
+            const context = createContext({ colorSpace });
+            const gradient = context.createLinearGradient(0, 0, 10, 0);
+            gradient.addColorStop(0, "black");
+            gradient.addColorStop(1, "white");
+            context.fillStyle = gradient;
+            context.fillRect(0, 0, 10, 10);
+            return context.getImageData(5, 5, 1, 1).data;
+        };
+        const expected = middleOfGradient("srgb-linear");
+        const actual = middleOfGradient("rec2100-linear");
+        assert_greater_than(actual[0], 0, "not black");
+        for (let i = 0; i < 3; ++i)
+            assert_approx_equals(actual[i], expected[i], 3, `component ${i}`);
+    }, `${contextName}: a gradient in a "rec2100-linear" canvas interpolates like one in a "srgb-linear" canvas`);
+}
+
+// Encoding a canvas keeps its colors: what is decoded is what drawing the canvas gives.
+for (const colorSpace of colorSpaces) {
+    for (const [type, tolerance] of [["image/png", 4], ["image/jpeg", 10]]) {
+        promise_test(async () => {
+            const canvas = document.createElement("canvas");
+            canvas.width = canvas.height = 10;
+            const context = canvas.getContext("2d", { colorSpace });
+            context.fillStyle = "rgb(128, 64, 32)";
+            context.fillRect(0, 0, 10, 10);
+
+            const pixelOf = source => {
+                const target = document.createElement("canvas").getContext("2d", { colorSpace: "srgb" });
+                target.drawImage(source, 0, 0);
+                return target.getImageData(5, 5, 1, 1).data;
+            };
+            const expected = pixelOf(canvas);
+
+            const image = new Image();
+            image.src = canvas.toDataURL(type);
+            await image.decode();
+            const fromDataURL = pixelOf(image);
+
+            const blob = await new Promise(resolve => canvas.toBlob(resolve, type));
+            assert_equals(blob.type, type);
+            const bitmap = await createImageBitmap(blob);
+            const fromBlob = pixelOf(bitmap);
+
+            for (const [name, actual] of [["toDataURL()", fromDataURL], ["toBlob()", fromBlob]]) {
+                for (let i = 0; i < 3; ++i)
+                    assert_approx_equals(actual[i], expected[i], tolerance, `${name} component ${i}, [${actual}] instead of [${expected}]`);
+            }
+        }, `A "${colorSpace}" canvas encodes as ${type} in a way that keeps its colors`);
+    }
+}
+
+// The color spaces are available to workers too.
+promise_test(async () => {
+    const worker = new Worker("resources/offscreen-canvas-rec2100-worker.js");
+    const results = await new Promise((resolve, reject) => {
+        worker.onmessage = event => resolve(event.data);
+        worker.onerror = event => reject(new Error(event.message));
+        worker.postMessage(colorSpaces);
+    });
+    worker.terminate();
+    for (const colorSpace of colorSpaces) {
+        assert_equals(results[colorSpace].colorSpace, colorSpace, `${colorSpace} context color space`);
+        assert_equals(results[colorSpace].imageDataColorSpace, colorSpace, `${colorSpace} ImageData color space`);
+        for (let i = 0; i < 3; ++i)
+            assert_approx_equals(results[colorSpace].pixel[i], sdrWhite8Bit[colorSpace], 1, `${colorSpace} component ${i}`);
+    }
+}, "An OffscreenCanvas in a worker supports the Rec. 2100 color spaces");
+</script>

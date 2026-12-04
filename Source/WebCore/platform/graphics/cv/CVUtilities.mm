@@ -212,6 +212,14 @@ std::optional<PlatformVideoColorSpace> videoColorSpaceForRGBContents(const Color
     if (colorSpace == ColorSpace::LinearDisplayP3())
         return rgbColorSpace(PlatformVideoColorPrimaries::SmpteEg432, PlatformVideoTransferCharacteristics::Linear);
 #endif
+#if ENABLE(PREDEFINED_COLOR_SPACE_REC2100)
+    if (colorSpace == ColorSpace::Rec2100PQ())
+        return rgbColorSpace(PlatformVideoColorPrimaries::Bt2020, PlatformVideoTransferCharacteristics::SmpteSt2084);
+    if (colorSpace == ColorSpace::Rec2100HLG())
+        return rgbColorSpace(PlatformVideoColorPrimaries::Bt2020, PlatformVideoTransferCharacteristics::AribStdB67Hlg);
+    if (colorSpace == ColorSpace::LinearRec2020())
+        return rgbColorSpace(PlatformVideoColorPrimaries::Bt2020, PlatformVideoTransferCharacteristics::Linear);
+#endif
     // Extended linear contents would band in 8 bits, and the other color spaces have no video frame
     // equivalent.
     return std::nullopt;

@@ -594,6 +594,17 @@ static RefPtr<Inspector::Protocol::Canvas::ContextAttributes> buildObjectForCanv
             contextAttributesPayload->setColorSpace(Inspector::Protocol::Canvas::ColorSpace::DisplayP3Linear);
             break;
 #endif
+#if ENABLE(PREDEFINED_COLOR_SPACE_REC2100)
+        case PredefinedColorSpace::Rec2100HLG:
+            contextAttributesPayload->setColorSpace(Inspector::Protocol::Canvas::ColorSpace::Rec2100Hlg);
+            break;
+        case PredefinedColorSpace::Rec2100PQ:
+            contextAttributesPayload->setColorSpace(Inspector::Protocol::Canvas::ColorSpace::Rec2100Pq);
+            break;
+        case PredefinedColorSpace::Rec2100Linear:
+            contextAttributesPayload->setColorSpace(Inspector::Protocol::Canvas::ColorSpace::Rec2100Linear);
+            break;
+#endif
         }
         contextAttributesPayload->setDesynchronized(attributes.desynchronized);
         contextAttributesPayload->setWillReadFrequently(attributes.willReadFrequently);

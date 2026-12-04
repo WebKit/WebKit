@@ -146,6 +146,28 @@ const ColorSpace& ColorSpace::ExtendedRec2020()
 }
 #endif
 
+#if ENABLE(PREDEFINED_COLOR_SPACE_REC2100)
+const ColorSpace& ColorSpace::Rec2100HLG()
+{
+    return knownColorSpace<ITUR_2100_HLGColorSpaceSingleton>();
+}
+
+const ColorSpace& ColorSpace::Rec2100PQ()
+{
+    return knownColorSpace<ITUR_2100_PQColorSpaceSingleton>();
+}
+
+const ColorSpace& ColorSpace::LinearRec2020()
+{
+    return knownColorSpace<linearITUR_2020ColorSpaceSingleton>();
+}
+
+const ColorSpace& ColorSpace::ExtendedLinearRec2020()
+{
+    return knownColorSpace<extendedLinearITUR_2020ColorSpaceSingleton>();
+}
+#endif
+
 bool operator==(const ColorSpace& a, const ColorSpace& b)
 {
 #if USE(CG)
@@ -255,6 +277,16 @@ TextStream& operator<<(TextStream& ts, const ColorSpace& colorSpace)
 #if ENABLE(DESTINATION_COLOR_SPACE_EXTENDED_REC_2020)
     else if (colorSpace == ColorSpace::ExtendedRec2020())
         ts << "ExtendedRec2020"_s;
+#endif
+#if ENABLE(PREDEFINED_COLOR_SPACE_REC2100)
+    else if (colorSpace == ColorSpace::Rec2100HLG())
+        ts << "Rec2100HLG"_s;
+    else if (colorSpace == ColorSpace::Rec2100PQ())
+        ts << "Rec2100PQ"_s;
+    else if (colorSpace == ColorSpace::LinearRec2020())
+        ts << "LinearRec2020"_s;
+    else if (colorSpace == ColorSpace::ExtendedLinearRec2020())
+        ts << "ExtendedLinearRec2020"_s;
 #endif
 #if USE(CG)
     else if (RetainPtr description = adoptCF(CGColorSpaceCopyICCProfileDescription(protect(colorSpace.platformColorSpace()).get())))

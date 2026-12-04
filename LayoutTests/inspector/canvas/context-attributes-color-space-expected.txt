@@ -1,0 +1,28 @@
+Test that CanvasAgent sends the Rec. 2100 color spaces and that the frontend has display names for them.
+
+
+== Running test suite: Canvas.contextAttributes.colorSpace
+-- Running test case: Canvas2D.rec2100-hlg
+PASS: Canvas should have color space "rec2100-hlg".
+PASS: Color space should have the display name "Rec. 2100 HLG".
+
+-- Running test case: OffscreenCanvas2D.rec2100-hlg
+PASS: Canvas should have color space "rec2100-hlg".
+PASS: Color space should have the display name "Rec. 2100 HLG".
+
+-- Running test case: Canvas2D.rec2100-pq
+PASS: Canvas should have color space "rec2100-pq".
+PASS: Color space should have the display name "Rec. 2100 PQ".
+
+-- Running test case: OffscreenCanvas2D.rec2100-pq
+PASS: Canvas should have color space "rec2100-pq".
+PASS: Color space should have the display name "Rec. 2100 PQ".
+
+-- Running test case: Canvas2D.rec2100-linear
+PASS: Canvas should have color space "rec2100-linear".
+PASS: Color space should have the display name "Rec. 2100 Linear".
+
+-- Running test case: OffscreenCanvas2D.rec2100-linear
+PASS: Canvas should have color space "rec2100-linear".
+PASS: Color space should have the display name "Rec. 2100 Linear".
+

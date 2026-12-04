@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<script>
+// VideoFrame.copyTo() and allocationSize() do not support the Rec. 2100 color spaces yet, so they reject them, as they
+// do any value PredefinedColorSpace does not have, instead of returning pixels in another color space.
+function createFrame()
+{
+    return new VideoFrame(new Uint8Array(4 * 4 * 4), { format: "RGBA", codedWidth: 4, codedHeight: 4, timestamp: 0 });
+}
+
+for (const colorSpace of ["rec2100-hlg", "rec2100-pq", "rec2100-linear"]) {
+    promise_test(async t => {
+        const frame = createFrame();
+        t.add_cleanup(() => frame.close());
+        await promise_rejects_js(t, TypeError, frame.copyTo(new Uint8Array(64), { format: "RGBA", colorSpace }));
+    }, `VideoFrame.copyTo() rejects "${colorSpace}"`);
+
+    test(() => {
+        const frame = createFrame();
+        assert_throws_js(TypeError, () => frame.allocationSize({ format: "RGBA", colorSpace }));
+        frame.close();
+    }, `VideoFrame.allocationSize() rejects "${colorSpace}"`);
+}
+
+promise_test(async () => {
+    const frame = createFrame();
+    const buffer = new Uint8Array(64);
+    await frame.copyTo(buffer, { format: "RGBA", colorSpace: "srgb" });
+    assert_equals(frame.allocationSize({ format: "RGBA", colorSpace: "srgb" }), 64);
+    frame.close();
+}, "VideoFrame.copyTo() still works with a supported color space");
+</script>

@@ -7546,6 +7546,12 @@ storage/indexeddb/structured-clone-image-data-display-p3.html [ Pass ]
 imported/w3c/web-platform-tests/html/canvas/offscreen/manual/wide-gamut-canvas/2d.color.space.p3.convertToBlobp3.canvas.html [ Pass ]
 imported/w3c/web-platform-tests/webcodecs/videoFrame-drawImage.any.worker.html [ Pass ]
 
+# rec2100-* canvas color spaces are Cocoa only for now.
+fast/canvas/canvas-color-space-rec2100.html [ Pass ]
+fast/canvas/webgl/drawing-buffer-color-space-rec2100.html [ Pass ]
+inspector/canvas/context-attributes-color-space.html [ Pass ]
+storage/indexeddb/structured-clone-image-data-rec2100.html [ Pass ]
+
 # Missing required low latency H264 support.
 webkit.org/b/263112 imported/w3c/web-platform-tests/webcodecs/temporal-svc-encoding.https.any.worker.html?h264 [ Failure ]
 webkit.org/b/263112 imported/w3c/web-platform-tests/webcodecs/temporal-svc-encoding.https.any.html?h264 [ Failure ]

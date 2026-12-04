@@ -583,6 +583,14 @@ static ColorSpace toWebCoreColorSpace(const PredefinedColorSpace& colorSpace, co
     case PredefinedColorSpace::DisplayP3Linear:
         return toneMapping.mode == GPUCanvasToneMappingMode::Standard ? ColorSpace::LinearDisplayP3() : ColorSpace::ExtendedLinearDisplayP3();
 #endif
+#if ENABLE(PREDEFINED_COLOR_SPACE_REC2100)
+    case PredefinedColorSpace::Rec2100HLG:
+        return ColorSpace::Rec2100HLG();
+    case PredefinedColorSpace::Rec2100PQ:
+        return ColorSpace::Rec2100PQ();
+    case PredefinedColorSpace::Rec2100Linear:
+        return ColorSpace::ExtendedLinearRec2020();
+#endif
     }
 
     return ColorSpace::SRGB();
@@ -692,6 +700,9 @@ ExceptionOr<void> GPUCanvasContextCocoa::configure(GPUCanvasConfiguration&& conf
 
 ExceptionOr<void> GPUCanvasContextCocoa::configure(GPUCanvasConfiguration&& configuration)
 {
+    if (isRec2100ColorSpace(configuration.colorSpace))
+        return Exception { ExceptionCode::TypeError, "GPUCanvasContext.configure: Rec. 2100 color spaces are not supported"_s };
+
     return configure(WTF::move(configuration), false);
 }
 
