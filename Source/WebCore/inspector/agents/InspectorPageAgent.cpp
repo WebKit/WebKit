@@ -53,6 +53,7 @@
 #include "InspectorDOMAgent.h"
 #include "InspectorIdentifierRegistry.h"
 #include "InspectorNetworkAgent.h"
+#include "InspectorObjectIdentifier.h"
 #include "InspectorOverlay.h"
 #include "InspectorResourceUtilities.h"
 #include "InstrumentingAgents.h"
@@ -160,6 +161,8 @@ Inspector::Protocol::ErrorStringOr<void> InspectorPageAgent::disable()
 void InspectorPageAgent::disableInternal(DisableReason reason)
 {
     Ref { m_instrumentingAgents.get() }->setEnabledPageAgent(nullptr);
+
+    m_navigationPolicyCheckIdentifiers.clear();
 
     std::ignore = setShowPaintRects(false);
     std::ignore = setShowRulers(false);
@@ -759,6 +762,22 @@ void InspectorPageAgent::frameAttached(LocalFrame& frame)
 
     RefPtr parentFrame = frame.tree().parent();
     m_frontendDispatcher->frameAttached(frameId(&frame), parentFrame ? frameId(parentFrame.get()) : String());
+}
+
+void InspectorPageAgent::willCheckNavigationPolicy(LocalFrame& frame, DocumentLoader& loader)
+{
+    auto policyCheckIdentifier = generateInspectorObjectIdentifierString();
+    m_navigationPolicyCheckIdentifiers.set(&loader, policyCheckIdentifier);
+    m_frontendDispatcher->willCheckNavigationPolicy(frameId(&frame), policyCheckIdentifier);
+}
+
+void InspectorPageAgent::didCheckNavigationPolicy(LocalFrame& frame, DocumentLoader& loader, bool cancel)
+{
+    auto policyCheckIdentifier = m_navigationPolicyCheckIdentifiers.take(&loader);
+    if (policyCheckIdentifier.isNull())
+        return;
+
+    m_frontendDispatcher->didCheckNavigationPolicy(frameId(&frame), policyCheckIdentifier, cancel);
 }
 
 void InspectorPageAgent::frameDetached(LocalFrame& frame)

@@ -39,6 +39,7 @@
 #include <WebCore/InspectorWebAgentBase.h>
 #include <WebCore/LayoutRect.h>
 #include <wtf/CheckedPtr.h>
+#include <wtf/HashMap.h>
 #include <wtf/Platform.h>
 #include <wtf/Seconds.h>
 #include <wtf/TZoneMalloc.h>
@@ -108,6 +109,8 @@ public:
     void frameNavigated(LocalFrame&);
     void frameAttached(LocalFrame&);
     void frameDetached(LocalFrame&);
+    void willCheckNavigationPolicy(LocalFrame&, DocumentLoader&);
+    void didCheckNavigationPolicy(LocalFrame&, DocumentLoader&, bool cancel);
     void loaderDetachedFromFrame(DocumentLoader&);
     void accessibilitySettingsDidChange();
     void defaultUserPreferencesDidChange();
@@ -165,6 +168,7 @@ private:
     String m_userAgentOverride;
     AtomString m_emulatedMedia;
     String m_bootstrapScript;
+    HashMap<DocumentLoader*, String> m_navigationPolicyCheckIdentifiers;
     bool m_isFirstLayoutAfterOnLoad { false };
     bool m_showPaintRects { false };
 };
