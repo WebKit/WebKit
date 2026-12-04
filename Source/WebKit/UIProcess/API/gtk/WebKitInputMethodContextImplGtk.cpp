@@ -145,7 +145,8 @@ static gboolean contextDeleteSurrounding(WebKitInputMethodContextImplGtk* contex
     if (characterCount < 0)
         return FALSE;
 
-    g_signal_emit_by_name(context, "delete-surrounding", offset, static_cast<unsigned>(characterCount), nullptr);
+    // GtkIMContext counts in characters (code points).
+    g_signal_emit_by_name(context, "delete-surrounding-code-points", offset, static_cast<unsigned>(characterCount), nullptr);
     return TRUE;
 }
 
