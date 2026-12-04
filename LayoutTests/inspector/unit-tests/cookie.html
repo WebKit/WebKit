@@ -43,6 +43,31 @@ function test()
                 {name: "beta", value: "gamma"},
             ]);
 
+            test(`flag`, [
+                {name: "", value: "flag"},
+            ]);
+
+            test(`foo=bar; flag; alpha=beta`, [
+                {name: "foo", value: "bar"},
+                {name: "", value: "flag"},
+                {name: "alpha", value: "beta"},
+            ]);
+
+            test(`foo bar=baz; alpha=beta`, [
+                {name: "foo bar", value: "baz"},
+                {name: "alpha", value: "beta"},
+            ]);
+
+            test(` foo = bar `, [
+                {name: "foo", value: "bar"},
+            ]);
+
+            test(`=v`, [
+                {name: "", value: "v"},
+            ]);
+
+            test(`=`, []);
+
             return true;
         }
     });
@@ -268,6 +293,97 @@ function test()
                 httpOnly: false,
                 sameSite: WI.Cookie.SameSiteType.None,
             });
+
+            test(`flag`, {
+                name: "",
+                value: "flag",
+                expires: null,
+                maxAge: null,
+                path: null,
+                domain: null,
+                secure: false,
+                httpOnly: false,
+                sameSite: WI.Cookie.SameSiteType.None,
+            });
+
+            test(`flag; path=/one/two`, {
+                name: "",
+                value: "flag",
+                expires: null,
+                maxAge: null,
+                path: "/one/two",
+                domain: null,
+                secure: false,
+                httpOnly: false,
+                sameSite: WI.Cookie.SameSiteType.None,
+            });
+
+            test(`=value; Domain=.example.com`, {
+                name: "",
+                value: "value",
+                expires: null,
+                maxAge: null,
+                path: null,
+                domain: ".example.com",
+                secure: false,
+                httpOnly: false,
+                sameSite: WI.Cookie.SameSiteType.None,
+            });
+
+            test(`foo bar=baz; path=/one/two`, {
+                name: "foo bar",
+                value: "baz",
+                expires: null,
+                maxAge: null,
+                path: "/one/two",
+                domain: null,
+                secure: false,
+                httpOnly: false,
+                sameSite: WI.Cookie.SameSiteType.None,
+            });
+
+            test(` flag ; Secure`, {
+                name: "",
+                value: "flag",
+                expires: null,
+                maxAge: null,
+                path: null,
+                domain: null,
+                secure: true,
+                httpOnly: false,
+                sameSite: WI.Cookie.SameSiteType.None,
+            });
+
+            test(`"quoted"; Path=/`, {
+                name: "",
+                value: `"quoted"`,
+                expires: null,
+                maxAge: null,
+                path: "/",
+                domain: null,
+                secure: false,
+                httpOnly: false,
+                sameSite: WI.Cookie.SameSiteType.None,
+            });
+
+            InspectorTest.expectNull(WI.Cookie.parseSetCookieResponseHeader(`=`), "Set-Cookie '=' should produce null.");
+            InspectorTest.expectNull(WI.Cookie.parseSetCookieResponseHeader(`;`), "Set-Cookie ';' should produce null.");
+
+            return true;
+        }
+    });
+
+    suite.addTestCase({
+        name: "WI.Resource.responseCookies",
+        description: "Response cookies from a combined Set-Cookie header.",
+        test() {
+            function responseCookiesForHeader(setCookie) {
+                let resource = new WI.Resource("https://example.com/page.html", {mimeType: "text/html", type: WI.Resource.Type.Document, requestMethod: "GET", requestHeaders: {}, requestSentWalltime: 0});
+                resource.updateForResponse("https://example.com/page.html", "text/html", WI.Resource.Type.Document, {"Set-Cookie": setCookie}, 200, "OK", undefined, {}, "network");
+                return resource.responseCookies.map((cookie) => `${cookie.name}=${cookie.value}`);
+            }
+
+            InspectorTest.expectShallowEqual(responseCookiesForHeader(`a=1; Path=/, flag; Secure, "quoted"`), ["a=1", "=flag", `="quoted"`], "Nameless cookies should be kept.");
 
             return true;
         }
