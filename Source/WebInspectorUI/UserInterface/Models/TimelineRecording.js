@@ -93,7 +93,7 @@ WI.TimelineRecording = class TimelineRecording extends WI.Object
         for (let recordJSON of records) {
             let record = await WI.TimelineRecord.fromJSON(recordJSON);
             if (record) {
-                recording.addRecord(record);
+                recording.addRecord(record, {discontinuity: recording._discontinuityBeforeRecord(record)});
 
                 if (record instanceof WI.ScriptTimelineRecord) {
                     let scriptTimeline = recording.timelineForRecordType(WI.TimelineRecord.Type.Script);
@@ -367,7 +367,7 @@ WI.TimelineRecording = class TimelineRecording extends WI.Object
         this.dispatchEventToListeners(WI.TimelineRecording.Event.MarkerAdded, {marker});
     }
 
-    addRecord(record)
+    addRecord(record, {discontinuity = null} = {})
     {
         this._exportDataRecords.push(record);
 
@@ -376,7 +376,6 @@ WI.TimelineRecording = class TimelineRecording extends WI.Object
         if (!timeline)
             return;
 
-        let discontinuity = null;
         if (this._firstRecordOfTypeAfterDiscontinuity.take(record.type))
             discontinuity = this._discontinuities.lastValue;
 
@@ -521,6 +520,30 @@ WI.TimelineRecording = class TimelineRecording extends WI.Object
     get markersForTesting() { return this._exportDataMarkers; }
 
     // Private
+
+    _discontinuityBeforeRecord(record)
+    {
+        // Only the CPU and Memory timelines use the gap to start a record.
+        if (record.type !== WI.TimelineRecord.Type.CPU && record.type !== WI.TimelineRecord.Type.Memory)
+            return null;
+
+        let timeline = this._timelines.get(record.type);
+        console.assert(timeline, record);
+        if (!timeline)
+            return null;
+
+        // The gap before this record is the last one that ends after the previous record of this type.
+        let previousEndTime = timeline.records.lastValue?.endTime ?? -Infinity;
+        let result = null;
+        for (let discontinuity of this._discontinuities) {
+            if (discontinuity.endTime <= previousEndTime)
+                continue;
+            if (discontinuity.endTime >= record.endTime)
+                break;
+            result = discontinuity;
+        }
+        return result;
+    }
 
     _keyForRecord(record)
     {
