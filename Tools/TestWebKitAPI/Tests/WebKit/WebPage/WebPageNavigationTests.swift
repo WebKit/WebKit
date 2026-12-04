@@ -151,7 +151,7 @@ struct WebPageNavigationTests {
         }
     }
 
-    @Test(.disabled("This test is too slow"))
+    @Test
     func navigationProceedsAfterDiscardingNavigationStream() async throws {
         let page = WebPage()
 

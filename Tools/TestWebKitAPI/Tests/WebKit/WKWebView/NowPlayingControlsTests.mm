@@ -297,7 +297,7 @@ TEST(NowPlayingControlsTests, LazyRegisterAsNowPlayingApplication)
     ASSERT_FALSE(haveMediaSessionManager());
 }
 
-TEST(NowPlayingControlsTests, DISABLED_NowPlayingUpdatesThrottled)
+TEST(NowPlayingControlsTests, NowPlayingUpdatesThrottled)
 {
     struct NowPlayingState {
         NowPlayingState(NowPlayingTestWebView *webView)
