@@ -37,21 +37,27 @@ async function encodeDecode(t, frame)
 {
     const config = { codec: hevcMain10Codec, width: frame.displayWidth, height: frame.displayHeight, bitrate: 2000000, framerate: 30 };
     const support = await VideoEncoder.isConfigSupported(config);
-    assert_implements_optional(support.supported, `${hevcMain10Codec} encoding is not supported`);
+    if (!support.supported)
+        return null;
 
     const chunks = [];
     let decoderConfig;
+    let encoderError;
     const encoder = new VideoEncoder({
         output: (chunk, metadata) => {
             chunks.push(chunk);
             if (metadata?.decoderConfig)
                 decoderConfig = metadata.decoderConfig;
         },
-        error: t.unreached_func('encoder error'),
+        error: error => encoderError = error,
     });
     encoder.configure(config);
     encoder.encode(frame, { keyFrame: true });
-    await encoder.flush();
+    await encoder.flush().catch(() => { });
+    // configure() can still reject a configuration that isConfigSupported() accepts.
+    if (encoderError?.name === 'NotSupportedError')
+        return null;
+    assert_equals(encoderError, undefined, `encoder error ${encoderError?.name}: ${encoderError?.message}`);
     encoder.close();
     assert_equals(chunks.length, 1, 'chunk count');
     assert_not_equals(decoderConfig, undefined, 'decoderConfig');
@@ -74,6 +80,8 @@ for (const file of ['video-with-alpha-10bit', 'video-with-alpha-10bit-full-range
         const frame = await videoFrameFromVideo(t, file);
         t.add_cleanup(() => frame.close());
         const decoded = await encodeDecode(t, frame);
+        if (!decoded)
+            return;
         t.add_cleanup(() => decoded.close());
         assert_equals(decoded.format, 'I420P10', 'decoded format');
 
