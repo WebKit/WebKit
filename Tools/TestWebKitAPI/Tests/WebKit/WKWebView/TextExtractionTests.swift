@@ -2963,7 +2963,7 @@ struct TextExtractionTests {
         }
     }
 
-    #if ENABLE_UNIFIED_PDF && WTF_PLATFORM_MAC
+    #if ENABLE_UNIFIED_PDF
     @Test
     func pdfLinkRectsIncludeSubframePositionWithSiteIsolation() async throws {
         func mainFrameMarkupWithPDFSubframe(from subframeHost: String) -> String {
@@ -2998,6 +2998,11 @@ struct TextExtractionTests {
             @MainActor
             func linkRect(crossSite: Bool) async throws -> [String: Any] {
                 let webView = makeWebViewForTextExtractionTesting(webFeatures: ["SiteIsolationEnabled", "UnifiedPDFEnabled"])
+                #if WTF_PLATFORM_IOS_FAMILY
+                // Disable the UseImageDocumentForSubframePDF setting. Otherwise, subframe PDFs are shown as static images on iOS by default which bypasses the PDF plugin.
+                let imageDocumentFeature = try #require(WKPreferences._features().first { $0.key == "UseImageDocumentForSubframePDF" })
+                webView.configuration.preferences._setEnabled(false, for: imageDocumentFeature)
+                #endif
                 let subframes = SubframeCollector()
                 let navigationDelegate = TestNavigationDelegate()
                 subframes.install(on: navigationDelegate)
@@ -3007,7 +3012,7 @@ struct TextExtractionTests {
                 let url = try #require(URL(string: urlString))
                 webView.load(URLRequest(url: url))
                 try await navigationDelegate.waitForDidFinishNavigation()
-                try await waitForCondition("subframe to finish loading", timeout: .seconds(2)) {
+                try await waitForCondition("subframe to finish loading", timeout: .seconds(20)) {
                     try await webView.callJavaScript(returning: Bool.self) { "return subframeLoaded" }
                 }
 
@@ -3038,7 +3043,7 @@ struct TextExtractionTests {
             }
         }
     }
-    #endif // ENABLE_UNIFIED_PDF && WTF_PLATFORM_MAC
+    #endif // ENABLE_UNIFIED_PDF
 
     @Test(arguments: [false, true])
     func subframeRectsIncludeSubframePositionWithSiteIsolation(crossSite: Bool) async throws {
