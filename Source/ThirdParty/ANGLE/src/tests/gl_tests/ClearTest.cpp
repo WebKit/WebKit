@@ -6697,6 +6697,477 @@ TEST_P(ClearTest, ClearThenSubImageUploadBeforeDraw)
     EXPECT_PIXEL_RECT_EQ(kSize / 2, kSubY, kSize / 2, kSubHeight, GLColor::blue);
 }
 
+// Test that of two clears before a draw, the second one determines the contents of the color and
+// depth buffers. Each clear sets the buffers to the clear values (OpenGL ES 3.0 section 4.2.3).
+TEST_P(ClearTest, TwoClearsThenDraw)
+{
+    const GLsizei width  = getWindowWidth();
+    const GLsizei height = getWindowHeight();
+
+    GLTexture color;
+    glBindTexture(GL_TEXTURE_2D, color);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    GLRenderbuffer depth;
+    glBindRenderbuffer(GL_RENDERBUFFER, depth);
+    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT16, width, height);
+
+    GLFramebuffer fbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, color, 0);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, depth);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    glClearColor(1.0f, 0.0f, 0.0f, 1.0f);
+    glClearDepthf(0.0f);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    glClearColor(0.0f, 1.0f, 0.0f, 1.0f);
+    glClearDepthf(1.0f);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+
+    // Draw blue into the left half, where the depth test passes against the second depth clear
+    // only. The draw is from a vertex buffer, so that it doesn't upload vertex data after the
+    // clears.
+    glEnable(GL_DEPTH_TEST);
+    glDepthFunc(GL_LESS);
+    glEnable(GL_SCISSOR_TEST);
+    glScissor(0, 0, width / 2, height);
+    ANGLE_GL_PROGRAM(drawBlue, essl1_shaders::vs::Simple(), essl1_shaders::fs::Blue());
+    drawQuad(drawBlue, essl1_shaders::PositionAttrib(), 0.5f, 1.0f, true);
+    glDisable(GL_SCISSOR_TEST);
+    ASSERT_GL_NO_ERROR();
+
+    EXPECT_PIXEL_RECT_EQ(0, 0, width / 2, height, GLColor::blue);
+    EXPECT_PIXEL_RECT_EQ(width / 2, 0, width - width / 2, height, GLColor::green);
+}
+
+// Test that a clear of a cube map face, followed by a draw, keeps an upload into another face that
+// comes before the clear.
+TEST_P(ClearTest, ClearCubeMapFaceKeepsUploadToOtherFace)
+{
+    constexpr GLsizei kSize = 16;
+
+    GLTexture texture;
+    glBindTexture(GL_TEXTURE_CUBE_MAP, texture);
+    for (GLenum face = GL_TEXTURE_CUBE_MAP_POSITIVE_X; face <= GL_TEXTURE_CUBE_MAP_NEGATIVE_Z;
+         ++face)
+    {
+        glTexImage2D(face, 0, GL_RGBA, kSize, kSize, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    }
+    const std::vector<GLColor> greenData(kSize * kSize, GLColor::green);
+    glTexSubImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X, 0, 0, 0, kSize, kSize, GL_RGBA,
+                    GL_UNSIGNED_BYTE, greenData.data());
+
+    GLFramebuffer fbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_CUBE_MAP_NEGATIVE_X,
+                           texture, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    glClearColor(1.0f, 0.0f, 0.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+
+    // Draw blue into the left half, from a vertex buffer.
+    glViewport(0, 0, kSize, kSize);
+    glEnable(GL_SCISSOR_TEST);
+    glScissor(0, 0, kSize / 2, kSize);
+    ANGLE_GL_PROGRAM(drawBlue, essl1_shaders::vs::Simple(), essl1_shaders::fs::Blue());
+    drawQuad(drawBlue, essl1_shaders::PositionAttrib(), 0.5f, 1.0f, true);
+    glDisable(GL_SCISSOR_TEST);
+    ASSERT_GL_NO_ERROR();
+
+    EXPECT_PIXEL_RECT_EQ(0, 0, kSize / 2, kSize, GLColor::blue);
+    EXPECT_PIXEL_RECT_EQ(kSize / 2, 0, kSize / 2, kSize, GLColor::red);
+
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_CUBE_MAP_POSITIVE_X,
+                           texture, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    EXPECT_PIXEL_RECT_EQ(0, 0, kSize, kSize, GLColor::green);
+}
+
+// Test that an upload into a cleared texture comes after the clear and before a draw from a vertex
+// buffer.
+TEST_P(ClearTest, ClearThenSubImageUploadThenDrawFromVertexBuffer)
+{
+    constexpr GLsizei kSize = 16;
+
+    GLTexture texture;
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, kSize, kSize, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+
+    GLFramebuffer fbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    glClearColor(1.0f, 0.0f, 0.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+
+    // Upload green into the left half.
+    const std::vector<GLColor> greenData(kSize / 2 * kSize, GLColor::green);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, kSize / 2, kSize, GL_RGBA, GL_UNSIGNED_BYTE,
+                    greenData.data());
+
+    // Draw blue into the top half.
+    glViewport(0, 0, kSize, kSize);
+    glEnable(GL_SCISSOR_TEST);
+    glScissor(0, kSize / 2, kSize, kSize / 2);
+    ANGLE_GL_PROGRAM(drawBlue, essl1_shaders::vs::Simple(), essl1_shaders::fs::Blue());
+    drawQuad(drawBlue, essl1_shaders::PositionAttrib(), 0.5f, 1.0f, true);
+    glDisable(GL_SCISSOR_TEST);
+    ASSERT_GL_NO_ERROR();
+
+    EXPECT_PIXEL_RECT_EQ(0, kSize / 2, kSize, kSize / 2, GLColor::blue);
+    EXPECT_PIXEL_RECT_EQ(0, 0, kSize / 2, kSize / 2, GLColor::green);
+    EXPECT_PIXEL_RECT_EQ(kSize / 2, 0, kSize / 2, kSize / 2, GLColor::red);
+}
+
+// Test that a draw into a framebuffer goes into that framebuffer after a clear of another one, both
+// when the draw's framebuffer was cleared after the other one and when it wasn't.
+TEST_P(ClearTest, ClearTwoFramebuffersThenDrawIntoOne)
+{
+    constexpr GLsizei kSize = 16;
+
+    GLTexture textures[2];
+    GLFramebuffer framebuffers[2];
+    for (int i = 0; i < 2; ++i)
+    {
+        glBindTexture(GL_TEXTURE_2D, textures[i]);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, kSize, kSize, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                     nullptr);
+        glBindFramebuffer(GL_FRAMEBUFFER, framebuffers[i]);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, textures[i], 0);
+        ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    }
+    ANGLE_GL_PROGRAM(drawBlue, essl1_shaders::vs::Simple(), essl1_shaders::fs::Blue());
+    glViewport(0, 0, kSize, kSize);
+
+    // Clear both, then draw blue into the left half of the second, from a vertex buffer.
+    glBindFramebuffer(GL_FRAMEBUFFER, framebuffers[0]);
+    glClearColor(1.0f, 0.0f, 0.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glBindFramebuffer(GL_FRAMEBUFFER, framebuffers[1]);
+    glClearColor(0.0f, 1.0f, 0.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glEnable(GL_SCISSOR_TEST);
+    glScissor(0, 0, kSize / 2, kSize);
+    drawQuad(drawBlue, essl1_shaders::PositionAttrib(), 0.5f, 1.0f, true);
+    glDisable(GL_SCISSOR_TEST);
+    ASSERT_GL_NO_ERROR();
+    EXPECT_PIXEL_RECT_EQ(0, 0, kSize / 2, kSize, GLColor::blue);
+    EXPECT_PIXEL_RECT_EQ(kSize / 2, 0, kSize / 2, kSize, GLColor::green);
+
+    // Clear the first, then draw blue into the bottom-right quadrant of the second.
+    glBindFramebuffer(GL_FRAMEBUFFER, framebuffers[0]);
+    glClearColor(1.0f, 1.0f, 0.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glBindFramebuffer(GL_FRAMEBUFFER, framebuffers[1]);
+    glEnable(GL_SCISSOR_TEST);
+    glScissor(kSize / 2, 0, kSize / 2, kSize / 2);
+    drawQuad(drawBlue, essl1_shaders::PositionAttrib(), 0.5f, 1.0f, true);
+    glDisable(GL_SCISSOR_TEST);
+    ASSERT_GL_NO_ERROR();
+    EXPECT_PIXEL_RECT_EQ(0, 0, kSize / 2, kSize, GLColor::blue);
+    EXPECT_PIXEL_RECT_EQ(kSize / 2, 0, kSize / 2, kSize / 2, GLColor::blue);
+    EXPECT_PIXEL_RECT_EQ(kSize / 2, kSize / 2, kSize / 2, kSize / 2, GLColor::green);
+    glBindFramebuffer(GL_FRAMEBUFFER, framebuffers[0]);
+    EXPECT_PIXEL_RECT_EQ(0, 0, kSize, kSize, GLColor::yellow);
+}
+
+// Test that a clear that is scissored comes after a full clear and before a draw. Each clear sets
+// the pixels in the scissor rectangle to the clear values (OpenGL ES 3.0 section 4.2.3).
+TEST_P(ClearTest, ClearThenScissoredClearThenDraw)
+{
+    constexpr GLsizei kSize = 16;
+
+    GLTexture texture;
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, kSize, kSize, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+
+    GLFramebuffer fbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    ANGLE_GL_PROGRAM(drawBlue, essl1_shaders::vs::Simple(), essl1_shaders::fs::Blue());
+    glViewport(0, 0, kSize, kSize);
+
+    glClearColor(1.0f, 0.0f, 0.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+
+    // Clear the left half green.
+    glEnable(GL_SCISSOR_TEST);
+    glScissor(0, 0, kSize / 2, kSize);
+    glClearColor(0.0f, 1.0f, 0.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+
+    // Draw blue into the top half, from a vertex buffer.
+    glScissor(0, kSize / 2, kSize, kSize / 2);
+    drawQuad(drawBlue, essl1_shaders::PositionAttrib(), 0.5f, 1.0f, true);
+    glDisable(GL_SCISSOR_TEST);
+    ASSERT_GL_NO_ERROR();
+
+    EXPECT_PIXEL_RECT_EQ(0, kSize / 2, kSize, kSize / 2, GLColor::blue);
+    EXPECT_PIXEL_RECT_EQ(0, 0, kSize / 2, kSize / 2, GLColor::green);
+    EXPECT_PIXEL_RECT_EQ(kSize / 2, 0, kSize / 2, kSize / 2, GLColor::red);
+}
+
+// Test that clears with no draw after them set the buffer that glReadPixels reads. Each clear sets
+// the buffers to the clear values (OpenGL ES 3.0 section 4.2.3), and glReadPixels reads them
+// (OpenGL ES 3.0 section 4.3.2).
+TEST_P(ClearTest, ClearsThenReadPixelsWithoutDraw)
+{
+    constexpr GLsizei kSize = 16;
+
+    GLTexture texture;
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, kSize, kSize, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+
+    GLFramebuffer fbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    glClearColor(1.0f, 0.0f, 0.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+    EXPECT_PIXEL_RECT_EQ(0, 0, kSize, kSize, GLColor::red);
+
+    glClearColor(0.0f, 1.0f, 0.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glClearColor(0.0f, 0.0f, 1.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+    ASSERT_GL_NO_ERROR();
+    EXPECT_PIXEL_RECT_EQ(0, 0, kSize, kSize, GLColor::blue);
+}
+
+// Test that a draw after a clear and a glFlush comes after the clear. glFlush sends the clear to
+// the GL server before the draw (OpenGL ES 3.0 section 5.1).
+TEST_P(ClearTest, ClearThenFlushThenDraw)
+{
+    constexpr GLsizei kSize = 16;
+
+    GLTexture texture;
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, kSize, kSize, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+
+    GLFramebuffer fbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    ANGLE_GL_PROGRAM(drawBlue, essl1_shaders::vs::Simple(), essl1_shaders::fs::Blue());
+    glViewport(0, 0, kSize, kSize);
+
+    glClearColor(1.0f, 0.0f, 0.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glFlush();
+
+    // Draw blue into the left half, from a vertex buffer.
+    glEnable(GL_SCISSOR_TEST);
+    glScissor(0, 0, kSize / 2, kSize);
+    drawQuad(drawBlue, essl1_shaders::PositionAttrib(), 0.5f, 1.0f, true);
+    glDisable(GL_SCISSOR_TEST);
+    ASSERT_GL_NO_ERROR();
+
+    EXPECT_PIXEL_RECT_EQ(0, 0, kSize / 2, kSize, GLColor::blue);
+    EXPECT_PIXEL_RECT_EQ(kSize / 2, 0, kSize / 2, kSize, GLColor::red);
+}
+
+// Test that a clear with no draw after it is kept when another framebuffer is bound and cleared.
+TEST_P(ClearTest, ClearWithoutDrawThenClearOtherFramebuffer)
+{
+    constexpr GLsizei kSize = 16;
+
+    GLTexture textures[2];
+    GLFramebuffer framebuffers[2];
+    for (int i = 0; i < 2; ++i)
+    {
+        glBindTexture(GL_TEXTURE_2D, textures[i]);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, kSize, kSize, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                     nullptr);
+        glBindFramebuffer(GL_FRAMEBUFFER, framebuffers[i]);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, textures[i], 0);
+        ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    }
+
+    glBindFramebuffer(GL_FRAMEBUFFER, framebuffers[0]);
+    glClearColor(1.0f, 0.0f, 0.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glBindFramebuffer(GL_FRAMEBUFFER, framebuffers[1]);
+    glClearColor(0.0f, 1.0f, 0.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+    ASSERT_GL_NO_ERROR();
+
+    EXPECT_PIXEL_RECT_EQ(0, 0, kSize, kSize, GLColor::green);
+    glBindFramebuffer(GL_FRAMEBUFFER, framebuffers[0]);
+    EXPECT_PIXEL_RECT_EQ(0, 0, kSize, kSize, GLColor::red);
+}
+
+// Test that a color clear, then a depth clear, then a stencil clear, all apply before the next
+// draw. Each clear sets the buffers that it selects to the clear values (OpenGL ES 3.0 section
+// 4.2.3), and the draw tests against the depth and stencil values (OpenGL ES 3.0 sections 4.1.4 and
+// 4.1.5).
+TEST_P(ClearTestES3, ClearColorThenDepthThenStencilThenDraw)
+{
+    constexpr GLsizei kSize  = 16;
+    constexpr GLsizei kStrip = kSize / 4;
+
+    GLTexture color;
+    glBindTexture(GL_TEXTURE_2D, color);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, kSize, kSize, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    GLRenderbuffer depthStencil;
+    glBindRenderbuffer(GL_RENDERBUFFER, depthStencil);
+    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, kSize, kSize);
+
+    GLFramebuffer fbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, color, 0);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER,
+                              depthStencil);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    ANGLE_GL_PROGRAM(drawBlue, essl1_shaders::vs::Simple(), essl1_shaders::fs::Blue());
+    glViewport(0, 0, kSize, kSize);
+
+    glClearColor(1.0f, 0.0f, 0.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glClearDepthf(0.5f);
+    glClear(GL_DEPTH_BUFFER_BIT);
+    glClearStencil(1);
+    glClear(GL_STENCIL_BUFFER_BIT);
+
+    // Draw blue into four vertical strips, from a vertex buffer. The first two test the depth
+    // against 0.5: the depth 0.25 passes GL_LESS, and 0.75 does not. The last two test the stencil
+    // against 1: it passes GL_EQUAL with 1, and not with 0.
+    glEnable(GL_DEPTH_TEST);
+    glDepthFunc(GL_LESS);
+    glEnable(GL_STENCIL_TEST);
+    glEnable(GL_SCISSOR_TEST);
+    struct Strip
+    {
+        float z;
+        GLint stencilRef;
+        GLenum stencilFunc;
+    };
+    constexpr Strip kStrips[4] = {
+        {-0.5f, 0, GL_ALWAYS},
+        {0.5f, 0, GL_ALWAYS},
+        {-0.5f, 1, GL_EQUAL},
+        {-0.5f, 0, GL_EQUAL},
+    };
+    for (int i = 0; i < 4; ++i)
+    {
+        glScissor(i * kStrip, 0, kStrip, kSize);
+        glStencilFunc(kStrips[i].stencilFunc, kStrips[i].stencilRef, 0xFF);
+        drawQuad(drawBlue, essl1_shaders::PositionAttrib(), kStrips[i].z, 1.0f, true);
+    }
+    glDisable(GL_SCISSOR_TEST);
+    ASSERT_GL_NO_ERROR();
+
+    EXPECT_PIXEL_RECT_EQ(0 * kStrip, 0, kStrip, kSize, GLColor::blue);
+    EXPECT_PIXEL_RECT_EQ(1 * kStrip, 0, kStrip, kSize, GLColor::red);
+    EXPECT_PIXEL_RECT_EQ(2 * kStrip, 0, kStrip, kSize, GLColor::blue);
+    EXPECT_PIXEL_RECT_EQ(3 * kStrip, 0, kStrip, kSize, GLColor::red);
+}
+
+// Test that glClearBufferfv of one color attachment after a glClear of two keeps the glClear of the
+// other one, before the next draw. Each clear sets the buffers that it selects to the clear values
+// (OpenGL ES 3.0 section 4.2.3).
+TEST_P(ClearTestES3, ClearBufferOfOneAttachmentAfterClearOfTwoThenDraw)
+{
+    constexpr GLsizei kSize = 16;
+
+    GLTexture textures[2];
+    GLFramebuffer fbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    for (int i = 0; i < 2; ++i)
+    {
+        glBindTexture(GL_TEXTURE_2D, textures[i]);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, kSize, kSize, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                     nullptr);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0 + i, GL_TEXTURE_2D, textures[i],
+                               0);
+    }
+    constexpr GLenum kDrawBuffers[] = {GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1};
+    glDrawBuffers(2, kDrawBuffers);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    constexpr char kFS[] = R"(#version 300 es
+precision highp float;
+layout(location = 0) out vec4 color0;
+layout(location = 1) out vec4 color1;
+void main()
+{
+    color0 = vec4(0.0, 0.0, 1.0, 1.0);
+    color1 = vec4(0.0, 0.0, 1.0, 1.0);
+})";
+    ANGLE_GL_PROGRAM(drawBlue, essl3_shaders::vs::Simple(), kFS);
+    glViewport(0, 0, kSize, kSize);
+
+    // glClear clears both attachments red, then glClearBufferfv clears the second one green.
+    glClearColor(1.0f, 0.0f, 0.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+    const GLfloat kGreen[] = {0.0f, 1.0f, 0.0f, 1.0f};
+    glClearBufferfv(GL_COLOR, 1, kGreen);
+
+    // Draw blue into the left half of both, from a vertex buffer.
+    glEnable(GL_SCISSOR_TEST);
+    glScissor(0, 0, kSize / 2, kSize);
+    drawQuad(drawBlue, essl3_shaders::PositionAttrib(), 0.5f, 1.0f, true);
+    glDisable(GL_SCISSOR_TEST);
+    ASSERT_GL_NO_ERROR();
+
+    glReadBuffer(GL_COLOR_ATTACHMENT0);
+    EXPECT_PIXEL_RECT_EQ(0, 0, kSize / 2, kSize, GLColor::blue);
+    EXPECT_PIXEL_RECT_EQ(kSize / 2, 0, kSize / 2, kSize, GLColor::red);
+    glReadBuffer(GL_COLOR_ATTACHMENT1);
+    EXPECT_PIXEL_RECT_EQ(0, 0, kSize / 2, kSize, GLColor::blue);
+    EXPECT_PIXEL_RECT_EQ(kSize / 2, 0, kSize / 2, kSize, GLColor::green);
+}
+
+// Test that a clear after glInvalidateFramebuffer sets the invalidated buffers, after an earlier
+// clear, before the next draw. glInvalidateFramebuffer leaves the contents undefined (OpenGL ES 3.0
+// section 4.5), and the clear sets them to the clear values (OpenGL ES 3.0 section 4.2.3).
+TEST_P(ClearTestES3, ClearThenInvalidateThenClearThenDraw)
+{
+    constexpr GLsizei kSize = 16;
+
+    GLTexture color;
+    glBindTexture(GL_TEXTURE_2D, color);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, kSize, kSize, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    GLRenderbuffer depth;
+    glBindRenderbuffer(GL_RENDERBUFFER, depth);
+    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT16, kSize, kSize);
+
+    GLFramebuffer fbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, color, 0);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, depth);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    ANGLE_GL_PROGRAM(drawBlue, essl1_shaders::vs::Simple(), essl1_shaders::fs::Blue());
+    glViewport(0, 0, kSize, kSize);
+
+    glClearColor(1.0f, 0.0f, 0.0f, 1.0f);
+    glClearDepthf(0.0f);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    constexpr GLenum kAttachments[] = {GL_COLOR_ATTACHMENT0, GL_DEPTH_ATTACHMENT};
+    glInvalidateFramebuffer(GL_FRAMEBUFFER, 2, kAttachments);
+    glClearColor(0.0f, 1.0f, 0.0f, 1.0f);
+    glClearDepthf(0.5f);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+
+    // Draw blue into both halves, from a vertex buffer. With the depth 0.5, the depth 0.25 in the
+    // left half passes GL_LESS, and the depth 0.75 in the right half does not.
+    glEnable(GL_DEPTH_TEST);
+    glDepthFunc(GL_LESS);
+    glEnable(GL_SCISSOR_TEST);
+    glScissor(0, 0, kSize / 2, kSize);
+    drawQuad(drawBlue, essl1_shaders::PositionAttrib(), -0.5f, 1.0f, true);
+    glScissor(kSize / 2, 0, kSize / 2, kSize);
+    drawQuad(drawBlue, essl1_shaders::PositionAttrib(), 0.5f, 1.0f, true);
+    glDisable(GL_SCISSOR_TEST);
+    ASSERT_GL_NO_ERROR();
+
+    EXPECT_PIXEL_RECT_EQ(0, 0, kSize / 2, kSize, GLColor::blue);
+    EXPECT_PIXEL_RECT_EQ(kSize / 2, 0, kSize / 2, kSize, GLColor::green);
+}
+
 ANGLE_INSTANTIATE_TEST_ES2_AND_ES3_AND(
     ClearTest,
     ES3_VULKAN().enable(Feature::ForceFallbackFormat),

@@ -168,35 +168,60 @@ angle::Result FramebufferWgpu::clearImpl(const gl::Context *context,
         return contextWgpu->getUtils()->clear(contextWgpu, std::move(clearParams));
     }
 
-    webgpu::PackedRenderPassDescriptor clearRenderPassDesc;
-
-    for (size_t enabledDrawBuffer : clearColorBuffers)
+    // Clear with the load operations of the render pass of the framebuffer, with all its
+    // attachments, as for a draw (startNewRenderPass()). The render pass loads the attachments that
+    // are not cleared, and the next draw continues it instead of starting another one. If a clear
+    // started the current render pass and it has no command yet, its load operations are changed
+    // instead (as in FramebufferMtl::clearWithLoadOpRenderPassStarted()).
+    const webgpu::PackedRenderPassDescriptor newRenderPassDesc = createRenderPassDesc();
+    webgpu::PackedRenderPassDescriptor *renderPassDesc =
+        contextWgpu->getRenderPassDescForLoadOpClear();
+    if (renderPassDesc == nullptr ||
+        !webgpu::HaveSameAttachments(*renderPassDesc, newRenderPassDesc))
     {
-        clearRenderPassDesc.colorAttachments.push_back(webgpu::CreateNewClearColorAttachment(
-            getClearColorWithCorrectAlpha(clearColorValue, enabledDrawBuffer),
-            WGPU_DEPTH_SLICE_UNDEFINED,
-            mRenderTargetCache.getColorDraw(mState, enabledDrawBuffer)->getTextureView()));
+        ANGLE_TRY(contextWgpu->endRenderPass(webgpu::RenderPassClosureReason::NewRenderPass));
+        ANGLE_TRY(contextWgpu->startRenderPass(newRenderPassDesc));
+        contextWgpu->setDrawsContinueRenderPass();
+        renderPassDesc = contextWgpu->getRenderPassDescForLoadOpClear();
+        ASSERT(renderPassDesc != nullptr);
+    }
+
+    // Each clear sets the cleared buffers to the clear values (OpenGL ES 3.0 section 4.2.3), so the
+    // cleared attachments get this clear's values. The other attachments keep their load
+    // operations, which may be the clears of an earlier clear.
+    ASSERT((clearColorBuffers & mState.getColorAttachmentsMask()) == clearColorBuffers);
+    size_t colorAttachmentIndex = 0;
+    for (size_t colorIndexGL : mState.getColorAttachmentsMask())
+    {
+        if (clearColorBuffers.test(colorIndexGL))
+        {
+            webgpu::PackedRenderPassColorAttachment &colorAttachment =
+                renderPassDesc->colorAttachments[colorAttachmentIndex];
+            colorAttachment.loadOp = WGPULoadOp_Clear;
+            colorAttachment.clearValue =
+                getClearColorWithCorrectAlpha(clearColorValue, colorIndexGL);
+        }
+        ++colorAttachmentIndex;
     }
 
     if (clearDepth || clearStencil)
     {
-        clearRenderPassDesc.depthStencilAttachment = webgpu::CreateNewClearDepthStencilAttachment(
-            clearDepthValue, clearStencilValue,
-            mRenderTargetCache.getDepthStencil()->getTextureView(), clearDepth, clearStencil);
+        ASSERT(renderPassDesc->depthStencilAttachment.has_value());
+        webgpu::PackedRenderPassDepthStencilAttachment &dsAttachment =
+            renderPassDesc->depthStencilAttachment.value();
+        if (clearDepth)
+        {
+            ASSERT(!dsAttachment.depthReadOnly);
+            dsAttachment.depthLoadOp     = WGPULoadOp_Clear;
+            dsAttachment.depthClearValue = clearDepthValue;
+        }
+        if (clearStencil)
+        {
+            ASSERT(!dsAttachment.stencilReadOnly);
+            dsAttachment.stencilLoadOp     = WGPULoadOp_Clear;
+            dsAttachment.stencilClearValue = clearStencilValue;
+        }
     }
-
-    // Attempt to end a render pass if one has already been started.
-    bool isActiveRenderPass =
-        mCurrentRenderPassDesc != clearRenderPassDesc || contextWgpu->hasActiveRenderPass();
-
-    if (isActiveRenderPass)
-    {
-        ANGLE_TRY(contextWgpu->endRenderPass(webgpu::RenderPassClosureReason::NewRenderPass));
-    }
-
-    mCurrentRenderPassDesc = std::move(clearRenderPassDesc);
-    ANGLE_TRY(contextWgpu->startRenderPass(mCurrentRenderPassDesc));
-    ANGLE_TRY(contextWgpu->endRenderPass(webgpu::RenderPassClosureReason::NewRenderPass));
     return angle::Result::Continue;
 }
 
@@ -629,17 +654,23 @@ angle::Result FramebufferWgpu::startRenderPassNewAttachments(ContextWgpu *contex
     ANGLE_TRY(contextWgpu->endRenderPass(webgpu::RenderPassClosureReason::NewRenderPass));
 
     ASSERT(mNewRenderPassDesc.has_value());
-    mCurrentRenderPassDesc = std::move(mNewRenderPassDesc.value());
+    webgpu::PackedRenderPassDescriptor newRenderPassDesc = std::move(mNewRenderPassDesc.value());
     mNewRenderPassDesc.reset();
 
-    ANGLE_TRY(contextWgpu->startRenderPass(mCurrentRenderPassDesc));
+    ANGLE_TRY(contextWgpu->startRenderPass(newRenderPassDesc));
     return angle::Result::Continue;
 }
 
 angle::Result FramebufferWgpu::startNewRenderPass(ContextWgpu *contextWgpu)
 {
     ANGLE_TRY(contextWgpu->endRenderPass(webgpu::RenderPassClosureReason::NewRenderPass));
+    ANGLE_TRY(contextWgpu->startRenderPass(createRenderPassDesc()));
 
+    return angle::Result::Continue;
+}
+
+webgpu::PackedRenderPassDescriptor FramebufferWgpu::createRenderPassDesc() const
+{
     webgpu::PackedRenderPassDescriptor newRenderPass;
     for (size_t colorIndexGL : mState.getColorAttachmentsMask())
     {
@@ -662,10 +693,7 @@ angle::Result FramebufferWgpu::startNewRenderPass(ContextWgpu *contextWgpu)
         newRenderPass.depthStencilAttachment = dsAttachment;
     }
 
-    mCurrentRenderPassDesc = std::move(newRenderPass);
-    ANGLE_TRY(contextWgpu->startRenderPass(mCurrentRenderPassDesc));
-
-    return angle::Result::Continue;
+    return newRenderPass;
 }
 
 gl::Rectangle FramebufferWgpu::getReadArea(const gl::Context *context,

@@ -116,6 +116,10 @@ class FramebufferWgpu : public FramebufferImpl
     bool flipY() const { return mFlipY; }
 
   private:
+    // The descriptor of a render pass of the framebuffer with all its attachments, which loads and
+    // stores them.
+    webgpu::PackedRenderPassDescriptor createRenderPassDesc() const;
+
     gl::ColorF getClearColorWithCorrectAlpha(const gl::ColorF &clearValue, size_t drawBufferIndex);
 
     angle::Result clearImpl(const gl::Context *context,
@@ -159,7 +163,6 @@ class FramebufferWgpu : public FramebufferImpl
                                       WGPUExtent3D *levelSizeOut);
 
     RenderTargetCache<RenderTargetWgpu> mRenderTargetCache;
-    webgpu::PackedRenderPassDescriptor mCurrentRenderPassDesc;
 
     gl::DrawBuffersArray<WGPUTextureFormat> mCurrentColorAttachmentFormats;
     WGPUTextureFormat mCurrentDepthStencilFormat = WGPUTextureFormat_Undefined;
