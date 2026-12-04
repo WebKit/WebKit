@@ -1880,8 +1880,15 @@ static inline FloatSize size(CanvasElementImageSource& source)
 {
     return WTF::switchOn(source,
         [&](Ref<Element>& element) -> FloatSize {
-            if (CheckedPtr renderer = element->renderer())
-                return renderer->absoluteBoundingBoxRect().size();
+            if (CheckedPtr renderer = element->renderer()) {
+                auto boundingRect = renderer->absoluteBoundingBoxRect();
+
+                // Cancel out the element's canvasTransform so the size reflects
+                // the renderer before it was drawn.
+                if (auto inverseCanvasTransform = renderer->inverseCanvasTransform())
+                    boundingRect = inverseCanvasTransform->mapRect(boundingRect);
+                return boundingRect.size();
+            }
             return FloatSize();
         },
         [&](Ref<CanvasElementImage>& elementImage) {
@@ -2475,11 +2482,17 @@ ExceptionOr<void> CanvasRenderingContext2DBase::drawImage(ImageBitmap& imageBitm
 
 ExceptionOr<void> CanvasRenderingContext2DBase::drawElementImage(CanvasElementImageSource&& source, float dx, float dy, std::optional<CanvasDrawElementImageOptions> options)
 {
-    FloatSize sourceSize = size(source);
+    RefPtr canvasElement = dynamicDowncast<HTMLCanvasElement>(canvasBase());
+    if (!canvasElement)
+        return Exception { ExceptionCode::InvalidStateError, "drawElementImage: Canvas is disconnected."_s };
+
+    auto sourceSize = size(source);
+    auto paintSize = sourceSize * canvasElement->paintScaleFactor();
+
     return drawElementImage(
         WTF::move(source),
         FloatRect { 0.0f, 0.0f, sourceSize.width(), sourceSize.height() },
-        FloatRect { dx, dy, sourceSize.width(), sourceSize.height() },
+        FloatRect { dx, dy, paintSize.width(), paintSize.height() },
         options);
 }
 
@@ -2512,61 +2525,98 @@ ExceptionOr<void> CanvasRenderingContext2DBase::drawElementImage(CanvasElementIm
 
 ExceptionOr<void> CanvasRenderingContext2DBase::drawElementImage(CanvasElementImageSource&& source, const FloatRect& srcRect, const FloatRect& dstRect, std::optional<CanvasDrawElementImageOptions> options)
 {
-    return WTF::switchOn(source,
-        [&](Ref<Element>& element) -> ExceptionOr<void> {
-            if (RefPtr canvasElement = dynamicDowncast<HTMLCanvasElement>(canvasBase())) {
-                if (auto snapshot = canvasElement->canvasDrawableSnapshot(element))
-                    return drawSnapshot(*snapshot, srcRect, dstRect, options);
-            }
-            return Exception { ExceptionCode::InvalidStateError, "CanvasRenderingContext2DBase failed to get a snapshot for a drawableElement."_s };
+    RefPtr canvasElement = dynamicDowncast<HTMLCanvasElement>(canvasBase());
+    if (!canvasElement)
+        return Exception { ExceptionCode::InvalidStateError, "drawElementImage: Canvas is disconnected."_s };
+
+    auto element = canvasElement->canvasDrawableElement(source);
+    if (element.hasException())
+        return element.releaseException();
+
+    Ref protectedElement = element.releaseReturnValue();
+
+    auto snapshot = WTF::switchOn(source,
+        [&](Ref<Element>& element) -> std::optional<CanvasElementSnapshot> {
+            return canvasElement->canvasDrawableSnapshot(element);
         },
-        [&](Ref<CanvasElementImage>& elementImage) -> ExceptionOr<void> {
-            return drawSnapshot(elementImage->snapshot(), srcRect, dstRect, options);
+        [&](Ref<CanvasElementImage>& elementImage) -> std::optional<CanvasElementSnapshot> {
+            return elementImage->snapshot();
         }
     );
-}
 
-ExceptionOr<void> CanvasRenderingContext2DBase::drawSnapshot(const CanvasElementSnapshot& snapshot, const FloatRect& srcRect, const FloatRect& dstRect, std::optional<CanvasDrawElementImageOptions>)
-{
-    auto* c = effectiveDrawingContext();
-    if (!c)
-        return Exception { ExceptionCode::InvalidStateError, "CanvasRenderingContext2DBase failed to create a drawing context."_s };
+    if (!snapshot)
+        return Exception { ExceptionCode::InvalidStateError, "drawElementImage: The element did not record a snapshot."_s };
 
-    if (!std::isfinite(dstRect.x()) || !std::isfinite(dstRect.y()) || !std::isfinite(dstRect.width()) || !std::isfinite(dstRect.height())
-        || !std::isfinite(srcRect.x()) || !std::isfinite(srcRect.y()) || !std::isfinite(srcRect.width()) || !std::isfinite(srcRect.height()))
+    auto isValidRect = [](const FloatRect& rect) {
+        return std::isfinite(rect.x())
+            && std::isfinite(rect.y())
+            && std::isfinite(rect.width())
+            && std::isfinite(rect.height())
+            && rect.width()
+            && rect.height();
+    };
+
+    if (!isValidRect(srcRect))
         return { };
 
-    if (!srcRect.width() || !srcRect.height())
+    if (!isValidRect(dstRect))
         return { };
 
-    if (!dstRect.width() || !dstRect.height())
-        return { };
-
-    auto snapshotRect = FloatRect { { }, snapshot.size };
-    auto normalizedSrcRect = normalizeRect(intersection(srcRect, snapshotRect));
     auto normalizedDstRect = normalizeRect(dstRect);
-
-    if (normalizedSrcRect.isEmpty())
-        return { };
-
     if (normalizedDstRect.isEmpty())
         return { };
 
-    auto scale = normalizedDstRect.size() / normalizedSrcRect.size();
+    auto snapshotRect = FloatRect { { }, snapshot->size };
+    auto normalizedSrcRect = intersection(normalizeRect(srcRect), snapshotRect);
+    if (normalizedSrcRect.isEmpty())
+        return { };
 
-    if (rectContainsCanvas(normalizedDstRect))
+    auto localCanvasTransform = drawElementSnapshot(*snapshot, normalizedSrcRect, normalizedDstRect);
+    if (localCanvasTransform.hasException())
+        return localCanvasTransform.releaseException();
+
+    if (options && options->preserveElementGeometry)
+        return { };
+
+    auto paintScaleFactor = canvasElement->paintScaleFactor();
+
+    // FIXME: Handle the CSS used zoom in the effective canvasTransform.
+    auto canvasTransform = [&] {
+        auto canvasTransform = AffineTransform::makeScale(1 / paintScaleFactor);
+        canvasTransform.multiply(state().transform);
+        canvasTransform.multiply(localCanvasTransform.releaseReturnValue());
+        return canvasTransform;
+    }();
+
+    // FIXME: Pass the canvasClip also to updateElementGeometry().
+    return canvasElement->updateElementGeometry(protectedElement, canvasTransform);
+}
+
+ExceptionOr<AffineTransform> CanvasRenderingContext2DBase::drawElementSnapshot(const CanvasElementSnapshot& snapshot, const FloatRect& srcRect, const FloatRect& dstRect)
+{
+    auto* c = effectiveDrawingContext();
+    if (!c)
+        return Exception { ExceptionCode::InvalidStateError, "drawElementImage failed to create a drawing context."_s };
+
+    auto scale = dstRect.size() / srcRect.size();
+
+    if (rectContainsCanvas(dstRect))
         willUpdateEntireContents();
     else
-        willUpdateContents(normalizedDstRect);
+        willUpdateContents(dstRect);
+
+    AffineTransform localCanvasTransform;
+    localCanvasTransform.translate(dstRect.location());
+    localCanvasTransform.scale(scale);
+    localCanvasTransform.translate(-srcRect.location());
 
     c->save();
-    c->clip(normalizedDstRect);
-    c->translate(dstRect.location() - toFloatSize(normalizedSrcRect.location()) * scale);
-    c->scale(scale);
+    c->clip(dstRect);
+    c->concatCTM(localCanvasTransform);
     c->drawDisplayList(snapshot.displayList);
     c->restore();
 
-    return { };
+    return localCanvasTransform;
 }
 
 void CanvasRenderingContext2DBase::clearCanvas()

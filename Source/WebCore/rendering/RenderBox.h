@@ -42,6 +42,7 @@ class LocalFrameView;
 class RenderBlockFlow;
 class RenderBoxFragmentInfo;
 class RenderFragmentContainer;
+class RenderHTMLCanvas;
 class PositionedLayoutConstraints;
 struct PaintInfo;
 struct RenderBoxOverridingSizes;
@@ -598,6 +599,11 @@ public:
     bool isFlexItem() const { return parent() && parent()->isRenderFlexibleBox() && !isExcludedFromNormalLayout(); }
 
     inline bool isColumnSpanner() const;
+
+    inline bool isCanvasDrawable() const; // Defined in RenderBoxInlines.h.
+    inline bool isInsideDrawableCanvas() const; // Defined in RenderBoxInlines.h.
+    inline bool isCanvasDrawableIntoCanvas(const RenderHTMLCanvas&) const; // Defined in RenderBoxInlines.h.
+    RenderHTMLCanvas* drawableCanvas() const;
 
     void applyTransform(TransformationMatrix&, const Style::ComputedStyle&, const FloatRect& boundingBox, OptionSet<Style::TransformResolverOption>) const override;
     NODELETE static bool computeHasTransformRelatedProperty(const RenderBox&, const Style::ComputedStyle&);

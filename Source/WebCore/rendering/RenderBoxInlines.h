@@ -100,6 +100,23 @@ inline bool RenderBox::isScrollContainerY() const
     return style().overflowY() == Overflow::Scroll || style().overflowY() == Overflow::Hidden || style().overflowY() == Overflow::Auto;
 }
 
+inline bool RenderBox::isCanvasDrawable() const
+{
+    RefPtr element = this->element();
+    return element && element->isCanvasDrawable();
+}
+
+inline bool RenderBox::isInsideDrawableCanvas() const
+{
+    RefPtr element = this->element();
+    return element && element->isInsideDrawableCanvas();
+}
+
+inline bool RenderBox::isCanvasDrawableIntoCanvas(const RenderHTMLCanvas& canvasRenderer) const
+{
+    return isCanvasDrawable() && drawableCanvas() == &canvasRenderer;
+}
+
 inline LayoutPoint RenderBox::topLeftLocation() const
 {
     // This is inlined for speed, since it is used by updateLayerPosition() during scrolling.

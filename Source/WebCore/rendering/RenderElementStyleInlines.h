@@ -27,6 +27,7 @@
 
 #include <WebCore/ElementInlines.h>
 #include <WebCore/RenderElementInlines.h>
+#include <WebCore/RenderHTMLCanvas.h>
 #include <WebCore/StyleComputedStyle+GettersInlines.h>
 #include <WebCore/StyleContainmentCheckerInlines.h>
 
@@ -53,18 +54,6 @@ inline bool RenderElement::hasAppleVisualEffect() const { return style().appleVi
 inline bool RenderElement::hasAppleVisualEffectRequiringBackdropFilter() const { return appleVisualEffectNeedsBackdrop(style().appleVisualEffect()); }
 #endif
 
-inline bool RenderElement::isCanvasDrawable() const
-{
-    RefPtr element = this->element();
-    return element && element->isCanvasDrawable();
-}
-
-inline bool RenderElement::isInsideDrawableCanvas() const
-{
-    RefPtr element = this->element();
-    return element && element->isInsideDrawableCanvas();
-}
-
 inline bool RenderElement::mayContainOutOfFlowPositionedObjects(const Style::ComputedStyle* styleToUse) const
 {
     auto shouldApplyLayoutOrPaintContainment = [this](const auto& style) {
@@ -87,6 +76,7 @@ inline bool RenderElement::mayContainOutOfFlowPositionedObjects(const Style::Com
         || (appleVisualEffectNeedsBackdrop(style.appleVisualEffect()) && !isDocumentElementRenderer())
 #endif
         || isRenderOrLegacyRenderSVGForeignObject()
+        || (isRenderHTMLCanvas() && downcast<RenderHTMLCanvas>(*this).hasDrawableContent())
         || shouldApplyLayoutOrPaintContainment(style)
         || isViewTransitionContainingBlock();
 }

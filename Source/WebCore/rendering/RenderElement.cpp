@@ -77,7 +77,6 @@
 #include "RenderFragmentedFlow.h"
 #include "RenderGeometryMap.h"
 #include "RenderGrid.h"
-#include "RenderHTMLCanvas.h"
 #include "RenderImage.h"
 #include "RenderIterator.h"
 #include "RenderLayer.h"
@@ -3052,15 +3051,6 @@ void RenderElement::layoutIfNeeded()
     layout();
     if (Style::AnchorPositionEvaluator::isAnchorPositioned(style()))
         Style::AnchorPositionEvaluator::captureScrollSnapshots(downcast<RenderBox>(*this));
-}
-
-RenderHTMLCanvas* RenderElement::drawableCanvas() const
-{
-    auto ancestors = ancestorsOfType<RenderHTMLCanvas>(*this);
-    auto it = ancestors.begin();
-    if (it == ancestors.end() || !protect(*it)->hasDrawableContent())
-        return nullptr;
-    return const_cast<RenderHTMLCanvas*>(&*it);
 }
 
 }

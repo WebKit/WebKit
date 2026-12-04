@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<meta name="fuzzy" content="maxDifference=0-128; totalPixels=0-675">
+<style>
+    canvas {
+        width: 400px;
+        height: 400px;
+        border: solid 1px black;
+        image-rendering: crisp-edges;
+    }
+    .root {
+        height: 180px;
+        width: 180px;
+        background-color: rgb(255 0 0 / 0.5);
+        direction: rtl;
+        padding: 10px;
+    }
+    .child {
+        height: 80px;
+        width: 80px;
+        padding: 10px;
+    }
+    #first {
+        background-color: rgb(0 255 0 / 0.5);
+    }
+    #second {
+        background-color: rgb(0 0 255 / 0.5);
+    }
+</style>
+<body>
+    <h3>Test drawing RTL nested drawable elements into a 2D canvas.</h3>
+    <canvas id="canvas" width="400" height="400" content="drawable">
+        <div id="root" class="root" drawable>
+            root
+            <div id="first" class="child" drawable>first</div>
+            <div id="second" class="child" drawable>second</div>
+        </div>
+    </canvas>
+    <script>
+        if (window.testRunner)
+            testRunner.waitUntilDone();
+
+        function runTest() {
+            const canvas = document.getElementById("canvas");
+            const ctx = canvas.getContext("2d");
+
+            ctx.imageSmoothingEnabled = false;
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            ctx.drawElementImage(root, 0, 0);
+            ctx.drawElementImage(first, 200, 200);
+            ctx.drawElementImage(second, 300, 300);
+
+            if (window.testRunner)
+                testRunner.notifyDone();
+        }
+
+        canvas.onpaint = runTest;
+    </script>
+</body>

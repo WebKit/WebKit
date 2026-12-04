@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<style>
+    .container {
+        width: 400px;
+        height: 400px;
+        border: solid 1px black;
+        position: relative;
+    }
+    .root {
+        height: 180px;
+        width: 180px;
+        background-color: rgb(255 0 0 / 0.5);
+        padding: 10px;
+        direction: rtl;
+    }
+    .child {
+        height: 80px;
+        width: 80px;
+        position: absolute;
+        padding: 10px;
+        direction: rtl;
+    }
+    #first {
+        left: 200px;
+        top: 200px;
+        background-color: rgb(0 255 0 / 0.5);
+    }
+    #second {
+        left: 300px;
+        top: 300px;
+        background-color: rgb(0 0 255 / 0.5);
+    }
+</style>
+<body>
+    <h3>Test drawing RTL nested drawable elements into a 2D canvas.</h3>
+    <div id="container" class="container">
+        <div id="root" class="root">root</div>
+        <div id="first" class="child">first</div>
+        <div id="second" class="child">second</div>
+    </div>
+</body>

@@ -25,8 +25,8 @@
 
 #pragma once
 
-#include "RenderBlock.h"
-#include "RenderReplaced.h"
+#include <WebCore/RenderBlock.h>
+#include <WebCore/RenderReplaced.h>
 #include <wtf/HashMap.h>
 #include <wtf/WeakRef.h>
 
@@ -60,10 +60,12 @@ public:
 
     bool hasDrawableContent() const;
 
-    DisplayList::RecorderImpl* canvasDrawableRecorder(RenderElement&, GraphicsContext&, const IntRect& elementRelativeBounds) const;
-    std::optional<CanvasElementSnapshot> canvasDrawableSnapshot(RenderElement&) const;
+    DisplayList::RecorderImpl* canvasDrawableRecorder(RenderBox&, GraphicsContext&, const FloatSize& snapshotSize) const;
+    std::optional<CanvasElementSnapshot> canvasDrawableSnapshot(RenderBox&) const;
 
     void requestPaintEventIfNeeded(const RenderElement& repaintedRenderer) const;
+
+    std::optional<TransformationMatrix> localToCanvasTransform(const Element&) const;
 
 private:
     void element() const = delete;
@@ -82,7 +84,7 @@ private:
     void styleDidChange(Style::Difference, const Style::ComputedStyle* oldStyle) override;
 
     SingleThreadWeakPtr<RenderBlock> m_innerRenderer;
-    mutable HashMap<SingleThreadWeakRef<RenderElement>, Ref<DisplayList::RecorderImpl>> m_canvasDrawableRecorderMap;
+    mutable HashMap<SingleThreadWeakRef<RenderBox>, Ref<DisplayList::RecorderImpl>> m_canvasDrawableRecorderMap;
 };
 
 } // namespace WebCore

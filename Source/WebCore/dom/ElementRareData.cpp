@@ -57,6 +57,7 @@ struct SameSizeAsElementRareData : NodeRareData {
     HashMap<std::optional<Style::PseudoElementIdentifier>, Ref<CSSCalc::RandomCachingKeyMap>> randomCachingKeyMaps;
     WeakPtr<Element, WeakPtrImplWithEventTargetData> invokedPopoverWeakPtr;
     Vector<QualifiedName> dirtyPresentationalHintAttributes;
+    Markable<TransformationMatrix> canvasTransform;
 };
 
 static_assert(sizeof(ElementRareData) == sizeof(SameSizeAsElementRareData), "ElementRareData should stay small");

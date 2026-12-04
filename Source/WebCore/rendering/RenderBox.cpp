@@ -65,6 +65,7 @@
 #include "Page.h"
 #include "PaintInfo.h"
 #include "PositionedLayoutConstraints.h"
+#include "RenderAncestorIterator.h"
 #include "RenderBlockFlowInlines.h"
 #include "RenderBlockInlines.h"
 #include "RenderBoxFragmentInfo.h"
@@ -77,6 +78,7 @@
 #include "RenderFragmentContainer.h"
 #include "RenderGeometryMap.h"
 #include "RenderGrid.h"
+#include "RenderHTMLCanvas.h"
 #include "RenderImage.h"
 #include "RenderIterator.h"
 #include "RenderLayerCompositor.h"
@@ -657,8 +659,12 @@ bool RenderBox::computeHasTransformRelatedProperty(const RenderBox& box, const S
     if (styleToUse.hasTransformRelatedProperty())
         return true;
 
+
     if (!box.settings().css3DTransformBackfaceVisibilityInteroperabilityEnabled())
         return false;
+
+    if (box.hasCanvasTransform())
+        return true;
 
     if (styleToUse.backfaceVisibility() != BackfaceVisibility::Hidden)
         return false;
@@ -827,6 +833,12 @@ void RenderBox::absoluteQuads(Vector<FloatQuad>& quads, bool* wasFixed) const
         return;
 
     RenderBoxModelObject::absoluteQuads(quads, wasFixed);
+}
+
+RenderHTMLCanvas* RenderBox::drawableCanvas() const
+{
+    auto* canvasRenderer = ancestorsOfType<RenderHTMLCanvas>(*this).first();
+    return canvasRenderer && canvasRenderer->hasDrawableContent() ? const_cast<RenderHTMLCanvas*>(canvasRenderer) : nullptr;
 }
 
 void RenderBox::applyTransform(TransformationMatrix& t, const Style::ComputedStyle& style, const FloatRect& boundingBox, OptionSet<Style::TransformResolverOption> options) const

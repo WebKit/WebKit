@@ -1871,6 +1871,11 @@ void RenderLayer::updateTransformFromStyle(TransformationMatrix& transform, cons
     if (m_anchorScrollAdjustment)
         transform.translate(m_anchorScrollAdjustment->width(), m_anchorScrollAdjustment->height());
 
+    // The canvas transform positions a canvas drawable element within its canvas,
+    // so it is applied outside of the element's own CSS transforms.
+    if (auto canvasTransform = renderer().canvasTransform())
+        transform.multiply(*canvasTransform);
+
     auto referenceBoxRect = snapRectToDevicePixelsIfNeeded(renderer().transformReferenceBoxRect(style), renderer());
     renderer().applyTransform(transform, style, referenceBoxRect, options);
 
@@ -2141,6 +2146,9 @@ void RenderLayer::updateAncestorDependentState()
         updateAncestorDependentStateForSVG();
 
     bool insideSVGForeignObject = false;
+    bool insideDrawableCanvas = false;
+    bool canvasDrawable = false;
+
     if (renderer().document().mayHaveRenderedSVGForeignObjects()) {
         if (ancestorsOfType<LegacyRenderSVGForeignObject>(renderer()).first())
             insideSVGForeignObject = true;
@@ -2148,13 +2156,19 @@ void RenderLayer::updateAncestorDependentState()
             insideSVGForeignObject = true;
     }
 
-    bool insideDrawableCanvas = renderer().settings().htmlInCanvasEnabled() && renderer().isInsideDrawableCanvas();
+    if (CheckedPtr renderBox = this->renderBox(); renderBox && renderer().settings().htmlInCanvasEnabled()) {
+        insideDrawableCanvas = renderBox->isInsideDrawableCanvas();
+        canvasDrawable = renderBox->isCanvasDrawable();
+    }
 
-    if (insideSVGForeignObject == m_insideSVGForeignObject && insideDrawableCanvas == m_insideDrawableCanvas)
+    if (insideSVGForeignObject == m_insideSVGForeignObject
+        && insideDrawableCanvas == m_insideDrawableCanvas
+        && canvasDrawable == m_canvasDrawable)
         return;
 
     m_insideSVGForeignObject = insideSVGForeignObject;
     m_insideDrawableCanvas = insideDrawableCanvas;
+    m_canvasDrawable = canvasDrawable;
     updateSelfPaintingLayer();
 }
 
@@ -2834,7 +2848,7 @@ bool RenderLayer::cannotBlitToWindow() const
 
 RenderLayer* RenderLayer::transparentPaintingAncestor(const LayerPaintingInfo& info)
 {
-    if (this == info.rootLayer || isComposited() || paintsIntoProvidedBacking())
+    if (this == info.rootLayer || isComposited() || paintsIntoProvidedBacking() || isCanvasDrawable())
         return nullptr;
     for (auto* ancestor = parent(); ancestor; ancestor = ancestor->parent()) {
         if (ancestor->isStackingContext()) {
@@ -2843,7 +2857,7 @@ RenderLayer* RenderLayer::transparentPaintingAncestor(const LayerPaintingInfo& i
             if (ancestor->isTransparent())
                 return ancestor;
         }
-        if (ancestor == info.rootLayer)
+        if (ancestor == info.rootLayer || ancestor->isCanvasDrawable())
             return nullptr;
     }
     return nullptr;
@@ -3539,15 +3553,34 @@ NODELETE static inline bool paintForFixedRootBackground(const RenderLayer* layer
 
 static inline DisplayList::RecorderImpl* canvasDrawableRecorder(const RenderLayer& layer, GraphicsContext& context, const RenderLayer* rootLayer)
 {
-    if (!layer.renderer().isCanvasDrawable())
+    CheckedPtr renderBox = layer.renderBox();
+    if (!renderBox || !renderBox->isCanvasDrawable())
         return nullptr;
 
-    CheckedPtr canvasRenderer = layer.renderer().drawableCanvas();
-    if (!canvasRenderer)
+    CheckedPtr canvasRender = renderBox->drawableCanvas();
+    if (!canvasRender)
         return nullptr;
 
-    auto elementRelativeBounds = enclosingIntRect(LayoutRect { LayoutPoint { layer.offsetFromAncestor(rootLayer) }, layer.renderer().absoluteBoundingBoxRect().size() });
-    return canvasRenderer->canvasDrawableRecorder(layer.renderer(), context, elementRelativeBounds);
+    auto boundingRect = renderBox->absoluteBoundingBoxRect();
+    auto inverseCanvasTransform = renderBox->inverseCanvasTransform();
+
+    // Get the boundingRect in logical coordinates.
+    if (inverseCanvasTransform)
+        boundingRect = inverseCanvasTransform->mapRect(boundingRect);
+
+    auto snapshotSize = boundingRect.size();
+    auto recorder = canvasRender->canvasDrawableRecorder(*renderBox, context, snapshotSize);
+    if (!recorder)
+        return nullptr;
+
+    // Remove all transforms (the canvasTransform and the drawing offset) so the
+    // element is recorded in its own logical coordinates.
+    if (inverseCanvasTransform)
+        recorder->concatCTM(inverseCanvasTransform->toAffineTransform());
+
+    auto offset = FloatPoint { layer.offsetFromAncestor(rootLayer) };
+    recorder->translate(-offset.x(), -offset.y());
+    return recorder;
 }
 
 void RenderLayer::paintLayer(GraphicsContext& context, const LayerPaintingInfo& paintingInfo, OptionSet<PaintLayerFlag> paintFlags)
@@ -3584,7 +3617,10 @@ void RenderLayer::paintLayer(GraphicsContext& context, const LayerPaintingInfo& 
     }
 
     if (RefPtr recorder = canvasDrawableRecorder(*this, context, paintingInfo.rootLayer)) {
-        paintLayerWithEffects(*recorder, paintingInfo, paintFlags);
+        auto localPaintingInfo = paintingInfo;
+        // FIXME: Using an infinite dirty rect works around the DisplayList partial-repaint problem for now.
+        localPaintingInfo.paintDirtyRect = LayoutRect::infiniteRect();
+        paintLayerWithEffects(*recorder, localPaintingInfo, paintFlags);
         return;
     }
 
@@ -3625,7 +3661,7 @@ void RenderLayer::paintLayerWithEffects(GraphicsContext& context, const LayerPai
 
         // If we have a transparency layer enclosing us and we are the root of a transform, then we need to establish the transparency
         // layer from the parent now, assuming there is a parent
-        if (paintFlags & PaintLayerFlag::HaveTransparency) {
+        if ((paintFlags & PaintLayerFlag::HaveTransparency) && !isCanvasDrawable()) {
             if (this != paintingInfo.rootLayer && parent())
                 parent()->beginTransparencyLayers(context, paintingInfo, paintingInfo.paintDirtyRect);
             else

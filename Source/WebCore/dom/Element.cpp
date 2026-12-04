@@ -5804,6 +5804,35 @@ void Element::clearLastRememberedLogicalHeight()
     elementRareData()->clearLastRememberedLogicalHeight();
 }
 
+std::optional<TransformationMatrix> Element::canvasTransform() const
+{
+    return hasRareData() ? elementRareData()->canvasTransform() : std::nullopt;
+}
+
+void Element::setCanvasTransform(const std::optional<TransformationMatrix>& transform)
+{
+    auto canvasTransform = transform;
+
+    if (canvasTransform && canvasTransform->isIdentity())
+        canvasTransform = std::nullopt;
+
+    if (!hasRareData() && !canvasTransform)
+        return;
+
+    // FIXME: Should areEssentiallyEqual() be used?
+    if (canvasTransform == ensureElementRareData().canvasTransform())
+        return;
+
+    ensureElementRareData().setCanvasTransform(canvasTransform);
+
+    // FIXME: invalidate() and setNeedsLayout() are needed only when this is reached from the
+    // explicit HTMLCanvasElement::updateElementGeometry() via updateElementCanvasTransform().
+    invalidateStyleAndLayerComposition();
+
+    if (CheckedPtr renderer = this->renderer())
+        renderer->setNeedsLayout();
+}
+
 bool Element::isSpellCheckingEnabled() const
 {
     for (SUPPRESS_UNCHECKED_LOCAL auto* ancestor = this; ancestor; ancestor = ancestor->parentOrShadowHostElement()) {
