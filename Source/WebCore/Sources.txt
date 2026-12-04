@@ -3006,6 +3006,7 @@ platform/network/MIMEHeader.cpp
 platform/network/MIMEType.cpp
 platform/network/NetworkLoadMetrics.cpp
 platform/network/NetworkStateNotifier.cpp
+platform/network/NoVarySearch.cpp
 platform/network/ParsedContentRange.cpp
 platform/network/PendingStreamState.cpp
 platform/network/ProtectionSpaceBase.cpp
