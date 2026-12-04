@@ -29,6 +29,7 @@
 #include <JavaScriptCore/JSCConfig.h>
 #include <JavaScriptCore/JSExportMacros.h>
 #include <JavaScriptCore/OSCheck.h>
+#include <optional>
 #include <stdint.h>
 #include <wtf/ForbidHeapAllocation.h>
 #include <wtf/Noncopyable.h>
@@ -48,6 +49,16 @@ public:
         Unknown,
         Allow,
         Block,
+    };
+
+    // A shipping configuration's bundle of option values. Presets only set options.
+    // The embedder still calls ExecutableAllocator::disableJIT() (see presetDisablesJIT()),
+    // which needs entitlements the jsc shell lacks, and sets machExceptionHandlerSandboxPolicy
+    // before initialize().
+    enum class Preset : uint8_t {
+        Default,
+        EnhancedSecurity,
+        LockdownMode,
     };
 
     enum class DumpLevel : uint8_t {
@@ -120,6 +131,12 @@ public:
     static void finalize();
 
     JS_EXPORT_PRIVATE static bool setAllJITCodeValidations(const char* arg);
+
+    // Must run before options are finalized, e.g. from the initialize() customization
+    // callback. Options set after this override the preset's values.
+    JS_EXPORT_PRIVATE static void applyPreset(Preset);
+    JS_EXPORT_PRIVATE static std::optional<Preset> presetFromName(const char*);
+    static constexpr bool presetDisablesJIT(Preset preset) { return preset != Preset::Default; }
 
     // Parses a string of options where each option is of the format "--<optionName>=<value>"
     // and are separated by a space. The leading "--" is optional and will be ignored.

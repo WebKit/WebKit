@@ -772,6 +772,43 @@ NODELETE static void disableAllSignalHandlerBasedOptions()
 }
 #endif
 
+void Options::applyPreset(Preset preset)
+{
+    switch (preset) {
+    case Preset::Default:
+        return;
+    case Preset::EnhancedSecurity:
+        Options::useJIT() = false;
+        return;
+    case Preset::LockdownMode:
+        Options::useJIT() = false;
+#if OS(DARWIN)
+        disableAllSignalHandlerBasedOptions();
+#endif
+        Options::useGenerationalGC() = false;
+        Options::useConcurrentGC() = false;
+        Options::useLLIntICs() = false;
+        Options::useWasm() = false;
+        Options::useZombieMode() = true;
+        Options::allowDoubleShape() = false;
+        Options::alwaysHaveABadTime() = true;
+        return;
+    }
+    RELEASE_ASSERT_NOT_REACHED();
+}
+
+std::optional<Options::Preset> Options::presetFromName(const char* name)
+{
+    auto nameView = StringView::fromLatin1(name);
+    if (nameView == "default"_s)
+        return Preset::Default;
+    if (nameView == "enhancedSecurity"_s)
+        return Preset::EnhancedSecurity;
+    if (nameView == "lockdownMode"_s)
+        return Preset::LockdownMode;
+    return std::nullopt;
+}
+
 void Options::executeDumpOptions()
 {
     if (!Options::dumpOptions()) [[likely]]
