@@ -94,3 +94,58 @@ std::ostream &operator<<(std::ostream &s, const IndexRange &a)
 }
 
 }  // namespace gl
+
+namespace rx
+{
+
+namespace
+{
+using CheckedInt64 = angle::CheckedNumeric<int64_t>;
+}  // namespace
+
+bool GetBlitNearestMapping(int srcStart,
+                           int srcExtent,
+                           int dstStart,
+                           int dstExtent,
+                           int64_t g0,
+                           int gStep,
+                           BlitNearestMapping *mappingOut)
+{
+    ASSERT(srcExtent != 0 && dstExtent != 0 && (gStep == 1 || gStep == -1));
+
+    // The sample point of destination pixel g is srcStart + numerator(g) / denominator, with
+    // numerator(g) = (2 * (g - dstStart) + 1) * srcExtent, and numerator(g0 + m * gStep) is
+    // numerator0 + m * step. If g0 is in the destination rectangle, |2 * (g0 - dstStart) + 1| is
+    // less than 2^32, so numerator0 is less than 2^63 in magnitude.
+    CheckedInt64 denominator = CheckedInt64(2) * dstExtent;
+    CheckedInt64 numerator0  = (CheckedInt64(2) * (CheckedInt64(g0) - dstStart) + 1) * srcExtent;
+    CheckedInt64 step        = CheckedInt64(2) * gStep * srcExtent;
+    if (dstExtent < 0)
+    {
+        denominator = -denominator;
+        numerator0  = -numerator0;
+        step        = -step;
+    }
+    int64_t denominatorValue, numerator0Value, stepValue;
+    if (!denominator.AssignIfValid(&denominatorValue) ||
+        !numerator0.AssignIfValid(&numerator0Value) || !step.AssignIfValid(&stepValue))
+    {
+        return false;
+    }
+
+    // numerator0 = q * denominator + r0 and step = a * denominator + b.
+    const CheckedInt64 q0 = CheckedInt64(srcStart) + FloorDivide(numerator0Value, denominatorValue);
+    int64_t q0Value;
+    if (!q0.AssignIfValid(&q0Value))
+    {
+        return false;
+    }
+    mappingOut->q0          = q0Value;
+    mappingOut->a           = FloorDivide(stepValue, denominatorValue);
+    mappingOut->r0          = FloorModulo(numerator0Value, denominatorValue);
+    mappingOut->b           = FloorModulo(stepValue, denominatorValue);
+    mappingOut->denominator = denominatorValue;
+    return true;
+}
+
+}  // namespace rx
