@@ -72,6 +72,13 @@ angle::Result RenderbufferWgpu::setStorageMultisample(const gl::Context *context
                                 webgpuFormat.getActualImageFormatID(), contextWgpu->getDevice(),
                                 gl::LevelIndex(0), desc));
 
+    // The updates staged for the previous storage are lost with it. The new storage has no
+    // contents yet, so stage its robust resource initialization.
+    mImage->removeStagedUpdates(gl::LevelIndex(0));
+    mImage->stageRobustResourceClear(gl::ImageIndex::Make2D(0), gl::Extents(width, height, 1),
+                                     webgpuFormat.getIntendedFormat(),
+                                     webgpuFormat.getActualImageFormat());
+
     return angle::Result::Continue;
 }
 
@@ -89,7 +96,8 @@ angle::Result RenderbufferWgpu::initializeContents(const gl::Context *context,
                                                    GLenum binding,
                                                    const gl::ImageIndex &imageIndex)
 {
-    UNIMPLEMENTED();
+    // The clear of robust resource initialization is staged when the storage is allocated
+    // (setStorageMultisample()) or the attachment invalidated (FramebufferWgpu::invalidate()).
     return angle::Result::Continue;
 }
 

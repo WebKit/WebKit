@@ -81,20 +81,11 @@ class FramebufferWgpu : public FramebufferImpl
 
     RenderTargetWgpu *getReadPixelsRenderTarget() const;
 
-    void addNewColorAttachments(
-        std::vector<webgpu::PackedRenderPassColorAttachment> newColorAttachments);
-
-    void updateDepthStencilAttachment(
-        webgpu::PackedRenderPassDepthStencilAttachment newRenderPassDepthStencilAttachment);
-
     angle::Result flushOneColorAttachmentUpdate(const gl::Context *context, uint32_t colorIndexGL);
 
     angle::Result flushAttachmentUpdates(const gl::Context *context,
                                          gl::DrawBufferMask dirtyColorAttachments,
                                          bool dirtyDepthStencilAttachment);
-
-    // Starts a new render pass iff there are new color and/or depth/stencil attachments.
-    angle::Result startRenderPassNewAttachments(ContextWgpu *contextWgpu);
 
     angle::Result startNewRenderPass(ContextWgpu *contextWgpu);
 
@@ -119,6 +110,13 @@ class FramebufferWgpu : public FramebufferImpl
     // The descriptor of a render pass of the framebuffer with all its attachments, which loads and
     // stores them.
     webgpu::PackedRenderPassDescriptor createRenderPassDesc() const;
+
+    // With robust resource initialization, stages the clear of robust resource initialization on
+    // the invalidated attachments. If `area` is given, only on those that it covers entirely.
+    angle::Result invalidateImpl(const gl::Context *context,
+                                 size_t count,
+                                 const GLenum *attachments,
+                                 const gl::Rectangle *area);
 
     gl::ColorF getClearColorWithCorrectAlpha(const gl::ColorF &clearValue, size_t drawBufferIndex);
 
@@ -166,10 +164,6 @@ class FramebufferWgpu : public FramebufferImpl
 
     gl::DrawBuffersArray<WGPUTextureFormat> mCurrentColorAttachmentFormats;
     WGPUTextureFormat mCurrentDepthStencilFormat = WGPUTextureFormat_Undefined;
-
-    // Secondary descriptor to track new clears that are added and should be run in a new render
-    // pass during flushColorAttachmentUpdates.
-    std::optional<webgpu::PackedRenderPassDescriptor> mNewRenderPassDesc;
 
     // Whether this framebuffer should be rendered to with a negated y coordinate.
     bool mFlipY = false;

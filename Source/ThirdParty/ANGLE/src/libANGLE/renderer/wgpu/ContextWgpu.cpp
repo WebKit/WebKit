@@ -78,6 +78,8 @@ constexpr angle::PackedEnumMap<webgpu::RenderPassClosureReason, const char *>
          "Render pass closed to read the result of an occlusion query"},
         {webgpu::RenderPassClosureReason::BufferUpdate,
          "Render pass closed to update a buffer that earlier commands use"},
+        {webgpu::RenderPassClosureReason::StagedClear,
+         "Render pass closed to clear an image (e.g. for robust resource initialization)"},
     }};
 
 // The number of occlusion queries that a render pass can have. A render pass has one for each GL
