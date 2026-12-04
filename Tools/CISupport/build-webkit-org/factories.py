@@ -47,7 +47,9 @@ class Factory(factory.BuildFactory):
         if self.shouldInstallDependencies:
             if platform.startswith("gtk"):
                 self.addStep(InstallGtkDependencies())
-            if platform.startswith("wpe"):
+            if platform.startswith("wpe-android"):
+                self.addStep(InstallAndroidDependencies())
+            elif platform.startswith("wpe"):
                 self.addStep(InstallWpeDependencies())
             if '--cmake' in (additionalArguments or []):
                 self.addStep(InstallCMake())

@@ -375,6 +375,20 @@ class InstallWpeDependencies(shell.ShellCommand, CustomFlagsMixin):
         return super().run()
 
 
+class InstallAndroidDependencies(shell.ShellCommand):
+    name = "update-android-dependencies"
+    logEnviron = False
+    description = ["updating android dependencies"]
+    descriptionDone = ["updated android dependencies"]
+    command = ["python3", "Tools/Scripts/update-webkit-android-libs", WithProperties("--architecture=%(architecture)s")]
+    haltOnFailure = True
+
+    def __init__(self, *args, **kwargs):
+        if 'timeout' not in kwargs:
+            kwargs['timeout'] = 60 * 60
+        super().__init__(*args, **kwargs)
+
+
 class CompileWebKit(shell.Compile, CustomFlagsMixin, ShellMixin, AddToLogMixin):
     build_command = ["perl", "Tools/Scripts/build-webkit", "--no-fatal-warnings"]
     filter_command = ['perl', 'Tools/Scripts/filter-build-webkit', '-logfile', 'build-log.txt']

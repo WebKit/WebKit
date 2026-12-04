@@ -1610,6 +1610,18 @@ class TestExpectedBuildSteps(unittest.TestCase):
             'test262-test',
             'webdriver-test',
             'MVT-tests'
+        ],
+        'WPE-Android-ARM64-bit-Release-Build': [
+            'configure-build',
+            'configuration',
+            'clean-and-update-working-directory',
+            'checkout-specific-revision',
+            'show-identifier',
+            'kill-old-processes',
+            'delete-WebKitBuild-directory',
+            'delete-stale-build-files',
+            'update-android-dependencies',
+            'compile-webkit'
         ]
     }
 

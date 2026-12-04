@@ -130,6 +130,11 @@ templates:
       os: Linux
       architecture: arm64
       device: Raspberry Pi 4
+  wpe-android-cross-build:
+    worker:
+      platform: '*'
+      os: Linux
+      architecture: x86_64
   playstation:
     worker:
       platform: '*'
@@ -317,6 +322,7 @@ workers:
       - {name: wpe-linux-bot-41, template: wpe-linux-arm64}
       - {name: wpe-linux-bot-42, template: wpe-rpi4-cross-build}
       - {name: wpe-linux-bot-gpu-1, template: wpe-linux-x86_64, tag: wpe-linux-x86_64-gpu}
+      - {name: wpe-android-bot-1, template: wpe-android-cross-build}
     each(w):
       $if: "'template' in w"
       then:
@@ -989,6 +995,13 @@ builders:
     configuration: release
     architectures: [arm64]
     workernames: {$map: {$eval: "range(0, 1)"}, each(i): {$eval: "pop(workers, \"tag == 'wpe-linux-arm64'\").name"}}
+  - name: WPE-Android-ARM64-bit-Release-Build
+    factory: BuildFactory
+    platform: wpe-android
+    configuration: release
+    architectures: [arm64]
+    additionalArguments: ['--android', '--asserts']
+    workernames: {$map: {$eval: "range(0, 1)"}, each(i): {$eval: "pop(workers, \"tag == 'wpe-android-cross-build'\").name"}}
 
 unusedWorkers:
   $map: {$eval: workers}
@@ -999,7 +1012,7 @@ schedulers:
     name: main
     change_filter: main_filter
     treeStableTimer: 45.0
-    builderNames: [GTK-Linux-64-bit-Release-Build, GTK-Linux-64-bit-Release-GCC-Build, GTK-Linux-64-bit-Release-Debian-Stable-Build, GTK-Linux-64-bit-Release-Ubuntu-2204-Build, GTK-Linux-64-bit-Release-Ubuntu-LTS-Build, GTK-Linux-64-bit-Release-GTK3-Build, GTK-Linux-64-bit-Release-Perf-Build, GTK-Linux-64-bit-Debug-Tests, WPE-Linux-64-bit-Release-Ubuntu-2204-Build, WPE-Linux-64-bit-Release-Ubuntu-LTS-Build, WPE-Linux-RPi4-64bits-Mesa-Release-Perf-Build, WPE-Linux-64-bit-Debug-Tests, PlayStation-Release-Build, PlayStation-Debug-Build, Windows-64-bit-Release-Build, Windows-64-bit-Debug-Build, WPE-Linux-64-bit-Release-Build, WPE-Linux-64-bit-Release-GCC-Build, WPE-Linux-64-bit-Release-Non-Unified-Build, WPE-Linux-ARM64-bit-Release-Build]
+    builderNames: [GTK-Linux-64-bit-Release-Build, GTK-Linux-64-bit-Release-GCC-Build, GTK-Linux-64-bit-Release-Debian-Stable-Build, GTK-Linux-64-bit-Release-Ubuntu-2204-Build, GTK-Linux-64-bit-Release-Ubuntu-LTS-Build, GTK-Linux-64-bit-Release-GTK3-Build, GTK-Linux-64-bit-Release-Perf-Build, GTK-Linux-64-bit-Debug-Tests, WPE-Linux-64-bit-Release-Ubuntu-2204-Build, WPE-Linux-64-bit-Release-Ubuntu-LTS-Build, WPE-Linux-RPi4-64bits-Mesa-Release-Perf-Build, WPE-Linux-64-bit-Debug-Tests, PlayStation-Release-Build, PlayStation-Debug-Build, Windows-64-bit-Release-Build, Windows-64-bit-Debug-Build, WPE-Linux-64-bit-Release-Build, WPE-Linux-64-bit-Release-GCC-Build, WPE-Linux-64-bit-Release-Non-Unified-Build, WPE-Linux-ARM64-bit-Release-Build, WPE-Android-ARM64-bit-Release-Build]
   - type: AnyBranchScheduler
     name: webkitglib-v252
     change_filter: webkitglib_v252_filter
