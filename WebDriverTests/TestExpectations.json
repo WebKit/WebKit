@@ -3751,6 +3751,9 @@
             },
             "test_params_actions_origin_no_such_element[shadow root]": {
                 "expected": {"mac": {"status": ["PASS"]}, "all": {"status": ["FAIL"], "bug": "webkit.org/b/328806"}}
+            },
+            "test_element_larger_than_viewport": {
+                "expected": {"mac": {"status": ["FAIL"], "bug": "webkit.org/b/332585"}}
             }
         }
     },
@@ -5027,7 +5030,7 @@
                 "expected": {"mac": {"status": ["PASS"]}, "all": {"status": ["FAIL"], "bug": "webkit.org/b/302058"}}
             },
             "test_subscribe_to_one_event_and_then_to_module": {
-                "expected": {"all": {"status": ["PASS"]}}
+                "expected": {"mac": {"status": ["PASS", "FAIL"], "note": "Looks like a race in the test itself (the first navigation's load event can arrive after the subscription to the whole module), but Chrome and Firefox don't flake on wpt.fyi"}, "all": {"status": ["PASS"]}}
             },
             "test_subscribe_to_module_and_then_to_one_event_again": {
                 "expected": {"all": {"status": ["PASS"]}}
