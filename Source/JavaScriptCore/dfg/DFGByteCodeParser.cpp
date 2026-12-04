@@ -831,11 +831,13 @@ private:
         }
 
         VariableAccessData* variableAccessData = newVariableAccessData(operand);
-        variableAccessData->mergeStructureCheckHoistingFailed(
-            m_inlineStackTop->m_exitProfile.hasExitSite(semanticOrigin.bytecodeIndex(), BadCache));
+        variableAccessData->mergeStructureCheckHoistingFailed(m_inlineStackTop->m_exitProfile.hasExitSite(semanticOrigin.bytecodeIndex(), BadCache));
         variableAccessData->mergeCheckArrayHoistingFailed(
             m_inlineStackTop->m_exitProfile.hasExitSite(semanticOrigin.bytecodeIndex(), BadIndexingType)
             || m_inlineStackTop->m_exitProfile.hasExitSite(semanticOrigin.bytecodeIndex(), UnexpectedResizableArrayBufferView));
+        variableAccessData->mergeInt52ConversionFailed(
+            m_inlineStackTop->m_exitProfile.hasExitSite(semanticOrigin.bytecodeIndex(), Int52Overflow)
+            || m_inlineStackTop->m_exitProfile.hasExitSite(semanticOrigin.bytecodeIndex(), BadType));
         Node* node = addToGraph(SetLocal, OpInfo(variableAccessData), value);
         m_currentBlock->variablesAtTail.operand(operand) = node;
         return node;

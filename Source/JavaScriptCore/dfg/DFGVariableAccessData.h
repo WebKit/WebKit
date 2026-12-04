@@ -103,6 +103,11 @@ public:
         return checkAndSet(m_checkArrayHoistingFailed, m_checkArrayHoistingFailed || failed);
     }
     
+    bool mergeInt52ConversionFailed(bool failed)
+    {
+        return checkAndSet(m_int52ConversionFailed, m_int52ConversionFailed || failed);
+    }
+
     bool structureCheckHoistingFailed()
     {
         return m_structureCheckHoistingFailed;
@@ -111,6 +116,11 @@ public:
     bool checkArrayHoistingFailed()
     {
         return m_checkArrayHoistingFailed;
+    }
+
+    bool int52ConversionFailed()
+    {
+        return m_int52ConversionFailed;
     }
     
     bool mergeIsLoadedFrom(bool isLoadedFrom)
@@ -220,6 +230,7 @@ private:
     bool m_shouldNeverUnbox;
     bool m_structureCheckHoistingFailed;
     bool m_checkArrayHoistingFailed;
+    bool m_int52ConversionFailed;
     bool m_isProfitableToUnbox;
     bool m_isLoadedFrom;
 

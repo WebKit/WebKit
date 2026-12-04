@@ -221,7 +221,8 @@ private:
             flags &= NodeBytecodeBackPropMask;
             flags &= ~NodeBytecodeUsesAsInt; // We don't care about cross-block uses-as-int.
 
-            variableAccessData->mergeFlags(flags);
+            if (!m_graph.afterFixup())
+                variableAccessData->mergeFlags(flags);
             // We union with NodeBytecodeUsesAsNumber to account for the fact that control flow may cause overflows that our modeling can't handle.
             // For example, a loop where we always add a constant value.
             node->child1()->mergeFlags(flags | NodeBytecodeUsesAsNumber); 

@@ -186,8 +186,11 @@ private:
         case GetLocal: {
             VariableAccessData* variable = node->variableAccessData();
             SpeculatedType prediction = variable->prediction();
-            if (!variable->couldRepresentInt52() && (prediction & SpecNonInt32AsInt52))
+            bool couldRepresentInt52 = variable->couldRepresentInt52();
+            if (!couldRepresentInt52 && (prediction & SpecNonInt32AsInt52))
                 prediction = (prediction | SpecAnyIntAsDouble) & ~SpecNonInt32AsInt52;
+            else if (couldRepresentInt52 && variable->doubleFormatState() != UsingDoubleFormat && (prediction & SpecAnyIntAsDouble))
+                prediction = (prediction | SpecNonInt32AsInt52) & ~SpecAnyIntAsDouble;
             if (prediction)
                 changed |= mergePrediction(prediction);
             break;
