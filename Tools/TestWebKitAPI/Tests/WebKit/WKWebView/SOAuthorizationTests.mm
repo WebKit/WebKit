@@ -38,6 +38,7 @@
 #import <WebKit/WKNavigationDelegatePrivate.h>
 #import <WebKit/WKNavigationPrivate.h>
 #import <WebKit/WKPreferencesPrivate.h>
+#import <WebKit/WKProcessPoolPrivate.h>
 #import <WebKit/WKWebViewPrivate.h>
 #import <WebKit/_WKFeature.h>
 #import <pal/spi/cocoa/AuthKitSPI.h>
@@ -46,6 +47,7 @@
 #import <wtf/StdLibExtras.h>
 #import <wtf/StringPrintStream.h>
 #import <wtf/URL.h>
+#import <wtf/WeakObjCPtr.h>
 #import <wtf/cocoa/SpanCocoa.h>
 #import <wtf/darwin/DispatchExtras.h>
 #import <wtf/text/MakeString.h>
@@ -2544,6 +2546,107 @@ TEST(SOAuthorizationPopUp, InterceptionSucceedCloseByWebKit)
         [gDelegate authorization:gAuthorization didCompleteWithHTTPResponse:response.get() httpBody:toNSData(byteCast<uint8_t>(resonseHtmlCString.span())).get()];
     }
     Util::run(&allMessagesReceived);
+}
+
+static RetainPtr<WKWebViewConfiguration> nonPersistentConfiguration(WeakObjCPtr<WKWebsiteDataStore>& dataStore)
+{
+    RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
+    [configuration setWebsiteDataStore:[WKWebsiteDataStore nonPersistentDataStore]];
+    dataStore = [configuration websiteDataStore];
+    return configuration;
+}
+
+static bool waitUntilDataStoreIsReleased(WeakObjCPtr<WKWebsiteDataStore>& dataStore)
+{
+    RetainPtr<WKProcessPool> processPool = adoptNS([[WKWebViewConfiguration alloc] init]).get().processPool;
+    [processPool _clearWebProcessCache];
+    [processPool _terminateAllWebContentProcesses];
+    for (unsigned i = 0; i < 200 && dataStore.get(); ++i)
+        Util::runFor(50_ms);
+    return !dataStore.get();
+}
+
+TEST(SOAuthorizationPopUp, InterceptionSucceedReleasesDataStore)
+{
+    resetState();
+    SWIZZLE_SOAUTH(PAL::getSOAuthorizationClassSingleton());
+
+    WeakObjCPtr<WKWebsiteDataStore> dataStore;
+    @autoreleasepool {
+        RetainPtr<NSURL> baseURL = [NSBundle.test_resourcesBundle URLForResource:@"simple2" withExtension:@"html"];
+        URL testURL { "http://www.example.com"_str };
+        auto testHtml = generateOpenerHTML(openerTemplate, testURL.string());
+
+        RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 400, 400) configuration:nonPersistentConfiguration(dataStore).get()]);
+        RetainPtr delegate = adoptNS([[TestSOAuthorizationDelegate alloc] init]);
+        configureSOAuthorizationWebView(webView.get(), delegate.get());
+
+        [webView loadHTMLString:testHtml.createNSString().get() baseURL:baseURL.get()];
+        Util::run(&navigationCompleted);
+
+#if PLATFORM(MAC)
+        [webView sendClicksAtPoint:NSMakePoint(200, 200) numberOfClicks:1];
+#elif PLATFORM(IOS) || PLATFORM(VISION)
+        [webView evaluateJavaScript: @"clickMe()" completionHandler:nil];
+#endif
+        Util::run(&authorizationPerformed);
+
+        RetainPtr response = adoptNS([[NSHTTPURLResponse alloc] initWithURL:testURL.createNSURL().get() statusCode:200 HTTPVersion:@"HTTP/1.1" headerFields:nil]);
+        auto responseHtmlCString = makeUTF8CString(generateHTML(newWindowResponseTemplate, "window.close();"_s));
+        @autoreleasepool {
+            [gDelegate authorization:gAuthorization didCompleteWithHTTPResponse:response.get() httpBody:adoptNS([[NSData alloc] initWithBytes:responseHtmlCString.data() length:responseHtmlCString.length()]).get()];
+        }
+        [webView waitForMessagesUnordered:@[@"Hello.", @"WindowClosed."]];
+
+        [webView _close];
+        [webView removeFromTestWindow];
+    }
+    resetState();
+
+    EXPECT_TRUE(waitUntilDataStoreIsReleased(dataStore));
+}
+
+TEST(SOAuthorizationPopUp, InterceptionCancelReleasesDataStore)
+{
+    resetState();
+    SWIZZLE_SOAUTH(PAL::getSOAuthorizationClassSingleton());
+
+    WeakObjCPtr<WKWebsiteDataStore> dataStore;
+    @autoreleasepool {
+        RetainPtr<NSURL> baseURL = [NSBundle.test_resourcesBundle URLForResource:@"simple2" withExtension:@"html"];
+        RetainPtr<NSURL> testURL = [NSBundle.test_resourcesBundle URLForResource:@"simple" withExtension:@"html"];
+        auto testHtml = generateOpenerHTML(openerTemplate, testURL.get().absoluteString);
+
+        RetainPtr configuration = nonPersistentConfiguration(dataStore);
+        RetainPtr messageHandler = adoptNS([[TestSOAuthorizationScriptMessageHandler alloc] initWithExpectation:@[@"WindowClosed."]]);
+        [[configuration userContentController] addScriptMessageHandler:messageHandler.get() name:@"testHandler"];
+
+        RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 400, 400) configuration:configuration.get()]);
+        RetainPtr delegate = adoptNS([[TestSOAuthorizationDelegate alloc] init]);
+        configureSOAuthorizationWebView(webView.get(), delegate.get());
+
+        [webView loadHTMLString:testHtml.createNSString().get() baseURL:baseURL.get()];
+        Util::run(&navigationCompleted);
+
+#if PLATFORM(MAC)
+        [webView sendClicksAtPoint:NSMakePoint(200, 200) numberOfClicks:1];
+#elif PLATFORM(IOS) || PLATFORM(VISION)
+        [webView evaluateJavaScript: @"clickMe()" completionHandler:nil];
+#endif
+        Util::run(&authorizationPerformed);
+
+        @autoreleasepool {
+            [gDelegate authorizationDidCancel:gAuthorization];
+        }
+        Util::run(&allMessagesReceived);
+
+        [[configuration userContentController] removeScriptMessageHandlerForName:@"testHandler"];
+        [webView _close];
+        [webView removeFromTestWindow];
+    }
+    resetState();
+
+    EXPECT_TRUE(waitUntilDataStoreIsReleased(dataStore));
 }
 
 TEST(SOAuthorizationPopUp, InterceptionSucceedWithOtherHttpStatusCode)
