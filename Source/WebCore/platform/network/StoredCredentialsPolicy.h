@@ -25,6 +25,8 @@
 
 #pragma once
 
+#include <wtf/EnumTraits.h>
+
 namespace WebCore {
 
 enum class StoredCredentialsPolicy : uint8_t {
@@ -35,3 +37,16 @@ enum class StoredCredentialsPolicy : uint8_t {
 static constexpr unsigned bitWidthOfStoredCredentialsPolicy = 2;
 
 } // namespace WebCore
+
+namespace WTF {
+
+template<> struct EnumTraitsForPersistence<WebCore::StoredCredentialsPolicy> {
+    using values = EnumValues<
+        WebCore::StoredCredentialsPolicy,
+        WebCore::StoredCredentialsPolicy::DoNotUse,
+        WebCore::StoredCredentialsPolicy::Use,
+        WebCore::StoredCredentialsPolicy::EphemeralStateless
+    >;
+};
+
+} // namespace WTF

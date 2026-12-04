@@ -27,10 +27,13 @@
 
 #include "NetworkCacheStorage.h"
 #include <WebCore/ResourceRequest.h>
+#include <WebCore/StoredCredentialsPolicy.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/URL.h>
 
 namespace WebKit::NetworkCache {
+
+enum class AllowCookies : bool { No, Yes };
 
 class SubresourceInfo {
     WTF_MAKE_TZONE_ALLOCATED(SubresourceInfo);
@@ -40,7 +43,7 @@ public:
         , m_lastSeen(lastSeen)
         , m_firstSeen(firstSeen)
         , m_isTransient(true) { }
-    SubresourceInfo(Key&& key, WallTime lastSeen, WallTime firstSeen, bool isSameSite, bool isAppInitiated, URL&& firstPartyForCookies, WebCore::HTTPHeaderMap&& requestHeaders, WebCore::ResourceLoadPriority priority)
+    SubresourceInfo(Key&& key, WallTime lastSeen, WallTime firstSeen, bool isSameSite, bool isAppInitiated, URL&& firstPartyForCookies, WebCore::HTTPHeaderMap&& requestHeaders, WebCore::ResourceLoadPriority priority, AllowCookies allowCookies, WebCore::StoredCredentialsPolicy storedCredentialsPolicy)
         : m_key(WTF::move(key))
         , m_lastSeen(lastSeen)
         , m_firstSeen(firstSeen)
@@ -49,8 +52,10 @@ public:
         , m_isAppInitiated(isAppInitiated)
         , m_firstPartyForCookies(WTF::move(firstPartyForCookies))
         , m_requestHeaders(WTF::move(requestHeaders))
-        , m_priority(priority) { }
-    SubresourceInfo(const Key&, const WebCore::ResourceRequest&, const SubresourceInfo* previousInfo);
+        , m_priority(priority)
+        , m_allowCookies(allowCookies)
+        , m_storedCredentialsPolicy(storedCredentialsPolicy) { }
+    SubresourceInfo(const Key&, const WebCore::ResourceRequest&, WebCore::StoredCredentialsPolicy, const SubresourceInfo* previousInfo);
 
     const Key& key() const LIFETIME_BOUND { return m_key; }
     WallTime lastSeen() const { return m_lastSeen; }
@@ -60,6 +65,8 @@ public:
     const URL& firstPartyForCookies() const { ASSERT(!m_isTransient); return m_firstPartyForCookies; }
     const WebCore::HTTPHeaderMap& requestHeaders() const { ASSERT(!m_isTransient); return m_requestHeaders; }
     WebCore::ResourceLoadPriority priority() const { ASSERT(!m_isTransient); return m_priority; }
+    AllowCookies allowCookies() const { ASSERT(!m_isTransient); return m_allowCookies; }
+    WebCore::StoredCredentialsPolicy storedCredentialsPolicy() const { ASSERT(!m_isTransient); return m_storedCredentialsPolicy; }
 
     bool isSameSite() const { ASSERT(!m_isTransient); return m_isSameSite; }
     bool isTopSite() const { return false; }
@@ -81,18 +88,22 @@ private:
     URL m_firstPartyForCookies;
     WebCore::HTTPHeaderMap m_requestHeaders;
     WebCore::ResourceLoadPriority m_priority;
+    AllowCookies m_allowCookies { AllowCookies::Yes };
+    WebCore::StoredCredentialsPolicy m_storedCredentialsPolicy { WebCore::StoredCredentialsPolicy::Use };
 };
 
 struct SubresourceLoad {
     WTF_MAKE_TZONE_ALLOCATED(SubresourceLoad);
     WTF_MAKE_NONCOPYABLE(SubresourceLoad);
 public:
-    SubresourceLoad(const WebCore::ResourceRequest& request, const Key& key)
+    SubresourceLoad(const WebCore::ResourceRequest& request, WebCore::StoredCredentialsPolicy storedCredentialsPolicy, const Key& key)
         : request(request)
+        , storedCredentialsPolicy(storedCredentialsPolicy)
         , key(key)
     { }
 
     WebCore::ResourceRequest request;
+    WebCore::StoredCredentialsPolicy storedCredentialsPolicy;
     Key key;
 };
 

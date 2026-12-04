@@ -384,9 +384,6 @@ static bool inline canRequestUseSpeculativeRevalidation(const WebCore::ResourceR
     if (request.isConditional())
         return false;
 
-    if (!request.allowCookies())
-        return false;
-
     if (request.requester() == WebCore::ResourceRequestRequester::XHR || request.requester() == WebCore::ResourceRequestRequester::Fetch)
         return false;
 
@@ -448,7 +445,7 @@ void Cache::retrieve(const WebCore::ResourceRequest& request, WebCore::StoredCre
     CheckedPtr speculativeLoadManager = m_speculativeLoadManager.get();
     bool canUseSpeculativeRevalidation = frameID && speculativeLoadManager && canRequestUseSpeculativeRevalidation(request);
     if (canUseSpeculativeRevalidation)
-        speculativeLoadManager->registerLoad(*frameID, request, storageKey, isNavigatingToAppBoundDomain, allowPrivacyProxy, advancedPrivacyProtections);
+        speculativeLoadManager->registerLoad(*frameID, request, storedCredentialsPolicy, storageKey, isNavigatingToAppBoundDomain, allowPrivacyProxy, advancedPrivacyProtections);
 
     auto retrieveDecision = makeRetrieveDecision(request);
     info.retrieveDecision = retrieveDecision;

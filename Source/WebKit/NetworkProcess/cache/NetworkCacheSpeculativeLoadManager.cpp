@@ -100,6 +100,7 @@ static inline ResourceRequest constructRevalidationRequest(const Key& key, const
     revalidationRequest.setIsSameSite(subResourceInfo.isSameSite());
     revalidationRequest.setIsTopSite(subResourceInfo.isTopSite());
     revalidationRequest.setIsAppInitiated(subResourceInfo.isAppInitiated());
+    revalidationRequest.setAllowCookies(subResourceInfo.allowCookies() == AllowCookies::Yes);
 
     ASSERT_WITH_MESSAGE(key.range().isEmpty(), "range is not supported");
     
@@ -181,10 +182,10 @@ public:
     {
     }
 
-    void registerSubresourceLoad(const ResourceRequest& request, const Key& subresourceKey)
+    void registerSubresourceLoad(const ResourceRequest& request, StoredCredentialsPolicy storedCredentialsPolicy, const Key& subresourceKey)
     {
         RELEASE_ASSERT(RunLoop::isMain());
-        m_subresourceLoads.append(makeUnique<SubresourceLoad>(request, subresourceKey));
+        m_subresourceLoads.append(makeUnique<SubresourceLoad>(request, storedCredentialsPolicy, subresourceKey));
         m_loadHysteresisActivity.impulse();
     }
 
@@ -358,7 +359,7 @@ bool SpeculativeLoadManager::shouldRegisterLoad(const WebCore::ResourceRequest& 
     return true;
 }
 
-void SpeculativeLoadManager::registerLoad(GlobalFrameID frameID, const ResourceRequest& request, const Key& resourceKey, std::optional<NavigatingToAppBoundDomain> isNavigatingToAppBoundDomain, bool allowPrivacyProxy, OptionSet<AdvancedPrivacyProtections> advancedPrivacyProtections)
+void SpeculativeLoadManager::registerLoad(GlobalFrameID frameID, const ResourceRequest& request, StoredCredentialsPolicy storedCredentialsPolicy, const Key& resourceKey, std::optional<NavigatingToAppBoundDomain> isNavigatingToAppBoundDomain, bool allowPrivacyProxy, OptionSet<AdvancedPrivacyProtections> advancedPrivacyProtections)
 {
     RELEASE_ASSERT(RunLoop::isMain());
     ASSERT(request.url().protocolIsInHTTPFamily());
@@ -398,7 +399,7 @@ void SpeculativeLoadManager::registerLoad(GlobalFrameID frameID, const ResourceR
     }
 
     if (RefPtr pendingFrameLoad = m_pendingFrameLoads.get(frameID))
-        pendingFrameLoad->registerSubresourceLoad(request, resourceKey);
+        pendingFrameLoad->registerSubresourceLoad(request, storedCredentialsPolicy, resourceKey);
 }
 
 void SpeculativeLoadManager::registerMainResourceLoadResponse(const GlobalFrameID& frameID, const WebCore::ResourceRequest& request, const WebCore::ResourceResponse& response)
@@ -490,7 +491,7 @@ void SpeculativeLoadManager::preconnectForSubresource(const SubresourceInfo& sub
     parameters.webPageProxyID = frameID.webPageProxyID;
     parameters.webPageID = frameID.webPageID;
     parameters.webFrameID = frameID.frameID;
-    parameters.storedCredentialsPolicy = StoredCredentialsPolicy::Use;
+    parameters.storedCredentialsPolicy = subresourceInfo.storedCredentialsPolicy();
     parameters.contentSniffingPolicy = ContentSniffingPolicy::DoNotSniffContent;
     parameters.contentEncodingSniffingPolicy = ContentEncodingSniffingPolicy::Default;
     parameters.shouldPreconnectOnly = PreconnectOnly::Yes;
@@ -538,7 +539,7 @@ void SpeculativeLoadManager::revalidateSubresource(const SubresourceInfo& subres
 
     LOG_WITH_STREAM(NetworkCacheSpeculativePreloading, stream << "(NetworkProcess) Speculatively revalidating '"_s << key.identifier() << "':"_s);
 
-    Ref revalidator = SpeculativeLoad::create(protect(m_cache), frameID, revalidationRequest, StoredCredentialsPolicy::Use, WTF::move(entry), isNavigatingToAppBoundDomain, allowPrivacyProxy, advancedPrivacyProtections, [weakThis = WeakPtr { *this }, key, revalidationRequest, frameID](std::unique_ptr<Entry> revalidatedEntry) {
+    Ref revalidator = SpeculativeLoad::create(protect(m_cache), frameID, revalidationRequest, subresourceInfo.storedCredentialsPolicy(), WTF::move(entry), isNavigatingToAppBoundDomain, allowPrivacyProxy, advancedPrivacyProtections, [weakThis = WeakPtr { *this }, key, revalidationRequest, frameID](std::unique_ptr<Entry> revalidatedEntry) {
         ASSERT(!revalidatedEntry || !revalidatedEntry->needsValidation());
         ASSERT(!revalidatedEntry || revalidatedEntry->key() == key);
         CheckedPtr checkedThis = weakThis.get();

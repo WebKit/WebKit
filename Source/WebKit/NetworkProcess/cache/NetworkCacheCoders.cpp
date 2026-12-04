@@ -103,6 +103,8 @@ void Coder<WebKit::NetworkCache::SubresourceInfo>::encodeForPersistence(WTF::Per
     encoder << instance.firstPartyForCookies();
     encoder << instance.requestHeaders();
     encoder << instance.priority();
+    encoder << instance.allowCookies();
+    encoder << instance.storedCredentialsPolicy();
 }
 
 std::optional<WebKit::NetworkCache::SubresourceInfo> Coder<WebKit::NetworkCache::SubresourceInfo>::decodeForPersistence(WTF::Persistence::Decoder& decoder)
@@ -155,7 +157,17 @@ std::optional<WebKit::NetworkCache::SubresourceInfo> Coder<WebKit::NetworkCache:
     if (!priority)
         return std::nullopt;
 
-    return WebKit::NetworkCache::SubresourceInfo(WTF::move(*key), *lastSeen, *firstSeen, *isSameSite, *isAppInitiated, WTF::move(*firstPartyForCookies), WTF::move(*requestHeaders), *priority);
+    std::optional<WebKit::NetworkCache::AllowCookies> allowCookies;
+    decoder >> allowCookies;
+    if (!allowCookies)
+        return std::nullopt;
+
+    std::optional<WebCore::StoredCredentialsPolicy> storedCredentialsPolicy;
+    decoder >> storedCredentialsPolicy;
+    if (!storedCredentialsPolicy)
+        return std::nullopt;
+
+    return WebKit::NetworkCache::SubresourceInfo(WTF::move(*key), *lastSeen, *firstSeen, *isSameSite, *isAppInitiated, WTF::move(*firstPartyForCookies), WTF::move(*requestHeaders), *priority, *allowCookies, *storedCredentialsPolicy);
 }
 
 }
