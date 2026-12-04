@@ -33,7 +33,9 @@
 #import <wtf/SoftLinking.h>
 
 SOFT_LINK_FRAMEWORK_FOR_HEADER(PAL, TranslationUIServices)
+#if PLATFORM(MAC)
 SOFT_LINK_CLASS_FOR_HEADER(PAL, LTUISourceMeta)
+#endif
 SOFT_LINK_CLASS_FOR_HEADER(PAL, LTUITranslationViewController)
 
 #endif // HAVE(TRANSLATION_UI_SERVICES)
