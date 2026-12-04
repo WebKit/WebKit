@@ -32,6 +32,7 @@ from .branch import Branch
 from .install_hooks import InstallHooks
 from .pull_request import PullRequest
 from .squash import Squash
+from .stack import Stack
 from argparse import Namespace
 from webkitbugspy import Tracker
 from webkitcorepy import arguments, run, string_utils, Terminal
@@ -143,6 +144,8 @@ class Land(Command):
         if hooks and InstallHooks.hook_needs_update(repository, os.path.join(hooks, 'pre-push')):
             sys.stderr.write("Cannot run a command which invokes `git push` with an out-of-date pre-push hook\n")
             sys.stderr.write("Please re-run `git-webkit setup` to update all local hooks\n")
+            return 1
+        if Stack.refuse_if_stacked(repository, repository.branch):
             return 1
 
         modified_files = [] if args.will_add is False else repository.modified()

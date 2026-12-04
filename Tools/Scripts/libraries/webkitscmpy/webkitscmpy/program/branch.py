@@ -25,6 +25,7 @@ import sys
 
 from .command import Command
 from .commit import Commit
+from .stack import Stack
 
 from webkitbugspy import Tracker, bugzilla, radar
 from webkitcorepy import arguments, run, string_utils, Terminal
@@ -40,12 +41,18 @@ class Branch(Command):
     MINIMUM_TITLE_MATCH = 8
 
     @classmethod
-    def parser(cls, parser, loggers=None):
+    def parser(cls, parser, loggers=None, stacking=True):
         parser.add_argument(
             '-i', '--issue', '-b', '--bug', '-r',
             dest='issue', type=str,
             help='Number (or name) of the issue or bug to create branch for',
         )
+        if stacking:
+            parser.add_argument(
+                '--on', '--stacked-on',
+                dest='stacked_on', type=str, default=None,
+                help='Stack the branch on an existing development branch, pull-request or issue',
+            )
         parser.add_argument(
             '-d', '--delete-existing', '--no-delete-existing',
             dest='delete_existing', default=None,
@@ -255,6 +262,12 @@ class Branch(Command):
             sys.stderr.write("Can only 'branch' on a native Git repository\n")
             return 1
 
+        parent = None
+        if getattr(args, 'stacked_on', None):
+            parent = Stack.resolve(repository, args.stacked_on)
+            if not parent:
+                return 1
+
         issue, result = cls.ensure_issue(args, repository, why=why, redact=redact)
         if result:
             return result
@@ -268,6 +281,10 @@ class Branch(Command):
             args.issue = cls.truncate_branch_name(cls.normalize_branch_name(prefixed))
         else:
             args.issue = cls.normalize_branch_name(args.issue)
+
+        if parent == args.issue:
+            sys.stderr.write(f"'{args.issue}' cannot be stacked on itself\n")
+            return 1
 
         if run([repository.executable(), 'check-ref-format', args.issue], capture_output=True).returncode:
             sys.stderr.write("'{}' is an invalid branch name, cannot create it\n".format(args.issue))
@@ -286,6 +303,15 @@ class Branch(Command):
                     return 1
 
         if args.issue in repository.branches_for(remote=False):
+            if parent and not args.delete_existing:
+                if run([repository.executable(), 'checkout', args.issue], cwd=repository.root_path).returncode:
+                    sys.stderr.write(f"Failed to check out '{args.issue}'\n")
+                    return 1
+                repository._branch = args.issue  # Assign the cache because of repository.branch's caching
+                if Stack.stack_on(repository, args.issue, parent):
+                    return 1
+                print(f"Stacked the local development branch '{args.issue}' on '{parent}'")
+                return 0
             if args.delete_existing:
                 log.info("Locally deleting existing branch '{}'".format(args.issue))
                 if run([repository.executable(), 'branch', '-D', args.issue], cwd=repository.root_path).returncode:
@@ -302,9 +328,12 @@ class Branch(Command):
                 return 1
 
         log.info("Creating the local development branch '{}'...".format(args.issue))
-        if run([repository.executable(), 'checkout', '-b', args.issue], cwd=repository.root_path).returncode:
+        if run([repository.executable(), 'checkout', '-b', args.issue] + ([parent] if parent else []), cwd=repository.root_path).returncode:
             sys.stderr.write("Failed to create '{}'\n".format(args.issue))
             return 1
         repository._branch = args.issue  # Assign the cache because of repository.branch's caching
-        print("Created the local development branch '{}'".format(args.issue))
+        if parent and Stack.stack_on(repository, args.issue, parent):
+            return 1
+        stacked = f" stacked on '{parent}'" if parent else ''
+        print(f"Created the local development branch '{args.issue}'{stacked}")
         return 0

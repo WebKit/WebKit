@@ -37,7 +37,7 @@ class CherryPick(Command):
 
     @classmethod
     def parser(cls, parser, loggers=None):
-        Branch.parser(parser, loggers=loggers)
+        Branch.parser(parser, loggers=loggers, stacking=False)
         parser.add_argument(
             'argument', nargs=1,
             type=str, default=None,

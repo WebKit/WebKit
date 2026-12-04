@@ -31,6 +31,7 @@ from .commit import Commit
 from .branch import Branch
 from .install_hooks import InstallHooks
 from .squash import Squash
+from .stack import Stack
 
 from webkitbugspy import Tracker, radar
 from webkitcorepy import arguments, run, string_utils, Terminal, OutputCapture
@@ -51,7 +52,7 @@ class PullRequest(Command):
 
     @classmethod
     def parser(cls, parser, loggers=None):
-        Branch.parser(parser, loggers=loggers)
+        Branch.parser(parser, loggers=loggers, stacking=False)
         Squash.parser(parser, loggers=loggers)
         parser.add_argument(
             '--add', '--no-add',
@@ -893,6 +894,8 @@ class PullRequest(Command):
         if hooks and InstallHooks.hook_needs_update(repository, os.path.join(hooks, 'pre-push')):
             sys.stderr.write("Cannot run a command which invokes `git push` with an out-of-date pre-push hook\n")
             sys.stderr.write("Please re-run `git-webkit setup` to update all local hooks\n")
+            return 1
+        if Stack.refuse_if_stacked(repository, repository.branch):
             return 1
 
         branch_point = cls.pull_request_branch_point(repository, args, **kwargs)
