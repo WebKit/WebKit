@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <link rel="stylesheet" href="./common.css">
+  </head>
+  <body>
+    <canvas width="50" height="50"></canvas>
+    <script src="./common.js"></script>
+    <script>
+      setupTestCase({disableConsoleLog: true});
+
+      // Draws the given number of frames, one per worker animation frame, and answers when done.
+      const workerSource = `
+          let context;
+          onmessage = (event) => {
+              if (event.data.canvas) {
+                  context = event.data.canvas.getContext("2d");
+                  return;
+              }
+              let frame = 0;
+              const draw = () => {
+                  context.fillStyle = frame % 2 ? "green" : "blue";
+                  context.fillRect(frame, frame, 5, 5);
+                  if (++frame < event.data.frames) {
+                      requestAnimationFrame(draw);
+                      return;
+                  }
+                  requestAnimationFrame(() => requestAnimationFrame(() => postMessage("done")));
+              };
+              requestAnimationFrame(draw);
+          };`;
+      const worker = new Worker(URL.createObjectURL(new Blob([workerSource], { type: "text/javascript" })));
+      const offscreen = document.querySelector("canvas").transferControlToOffscreen();
+      worker.postMessage({ canvas: offscreen }, [offscreen]);
+
+      function drawFrames(frames) {
+          return new Promise((resolve) => {
+              worker.onmessage = resolve;
+              worker.postMessage({ frames });
+          });
+      }
+
+      requestAnimationFrame(() => requestAnimationFrame(async () => {
+          // The first frames tell the placeholder about the size of the canvas.
+          await drawFrames(2);
+          await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
+          // Frames that change only the pixels cause no rendering update, yet reach the compositor.
+          const damagedFramesBefore = allFramesDamages().filter(damage => damage.rects.length).length;
+          internals.startTrackingRenderingUpdates();
+          await drawFrames(10);
+          const renderingUpdates = internals.renderingUpdateCount();
+          const damagedFrames = allFramesDamages().filter(damage => damage.rects.length).length - damagedFramesBefore;
+          assert(renderingUpdates <= 2, `${renderingUpdates} rendering updates for 10 worker frames`);
+          assert(damagedFrames >= 5, `only ${damagedFrames} damaged frames for 10 worker frames`);
+          if (failure) {
+              failTest(`FAIL: ${failure}`);
+              return;
+          }
+          passTest();
+      }));
+    </script>
+  </body>
+</html>

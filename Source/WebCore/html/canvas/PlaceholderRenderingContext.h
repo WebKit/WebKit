@@ -31,6 +31,7 @@
 #include "PlaceholderFrameIdentifier.h"
 #include "PlaceholderRenderingContextSource.h"
 #include "PlatformLayerIdentifier.h"
+#include <atomic>
 #include <wtf/Markable.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/WeakPtr.h>
@@ -57,6 +58,9 @@ public:
     void prepareContentsDisplayDelegate(GraphicsLayerContentsDisplayDelegate&);
 #endif
     NODELETE bool needsFrameBuffers() const;
+    // Whether observers of the placeholder need every frame on the main thread.
+    bool needsFrameNotifications() const { return m_needsFrameNotifications; }
+    void setNeedsFrameNotifications(bool);
     void requestFrameBuffers();
     void setRecommitHandler(Function<void()>&&);
     // Like copyFrame(), for a buffer that nothing will draw into again. It reaches the compositor
@@ -73,6 +77,7 @@ private:
     RefPtr<GraphicsLayerAsyncContentsDisplayDelegate> m_delegate WTF_GUARDED_BY_LOCK(m_lock);
     PlaceholderFrameIdentifier m_frame WTF_GUARDED_BY_LOCK(m_lock);
     bool m_frameBuffersRequested WTF_GUARDED_BY_LOCK(m_lock) { false };
+    std::atomic<bool> m_needsFrameNotifications { false };
     Function<void()> m_recommitHandler WTF_GUARDED_BY_LOCK(m_lock);
 };
 
@@ -102,6 +107,14 @@ private:
     WeakPtr<PlaceholderRenderingContext> m_placeholder; // For main thread use.
     const Ref<PlaceholderLayerContents> m_layerContents;
     PlaceholderFrameIdentifier m_lastFrame; // For OffscreenCanvas holder thread use (main or worker).
+    struct PlaceholderState {
+        IntSize size;
+        bool originClean { true };
+        bool opaque { false };
+
+        friend bool operator==(const PlaceholderState&, const PlaceholderState&) = default;
+    };
+    std::optional<PlaceholderState> m_lastPlaceholderState;
 };
 
 class PlaceholderRenderingContext final : public CanvasRenderingContext {
@@ -118,6 +131,7 @@ public:
     // A frame from a source in another process, whose buffer nothing will draw into again.
     void setPlaceholderBufferFromAnotherProcess(Ref<ImageBuffer>&&, PlaceholderFrameIdentifier, bool originClean, bool opaque);
     void setPlaceholderFrameWithoutBuffer(const IntSize&, PlaceholderFrameIdentifier, bool originClean, bool opaque);
+    void updateNeedsFrameNotifications();
 
     PlaceholderRenderingContextIdentifier identifier() const { return m_identifier; }
     PlaceholderLayerContents& layerContents() const LIFETIME_BOUND { return m_layerContents; }

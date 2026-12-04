@@ -176,6 +176,9 @@ private:
     HTMLCanvasElement(const QualifiedName&, Document&);
 
     bool isHTMLCanvasElement() const final { return true; }
+#if ENABLE(OFFSCREEN_CANVAS)
+    void didChangeObservers() final;
+#endif
 
     // ActiveDOMObject.
     bool virtualHasPendingActivity() const final;

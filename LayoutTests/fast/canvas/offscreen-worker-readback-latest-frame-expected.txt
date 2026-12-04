@@ -1,0 +1,2 @@
+ PASS: the placeholder reads back the newest frame.
+PASS: and the frame after it.

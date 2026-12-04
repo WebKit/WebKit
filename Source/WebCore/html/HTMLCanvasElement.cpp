@@ -636,6 +636,14 @@ GPUCanvasContext* HTMLCanvasElement::getContextWebGPU(const String& type, GPU* g
     return dynamicDowncast<GPUCanvasContext>(m_context);
 }
 
+#if ENABLE(OFFSCREEN_CANVAS)
+void HTMLCanvasElement::didChangeObservers()
+{
+    if (RefPtr placeholder = dynamicDowncast<PlaceholderRenderingContext>(m_context))
+        placeholder->updateNeedsFrameNotifications();
+}
+#endif
+
 void HTMLCanvasElement::willUpdateContents(const std::optional<FloatRect>& rect, ShouldApplyPostProcessingToDirtyRect shouldApplyPostProcessingToDirtyRect)
 {
     m_copiedImage = nullptr;

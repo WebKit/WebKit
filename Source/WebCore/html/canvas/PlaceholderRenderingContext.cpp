@@ -97,6 +97,12 @@ void PlaceholderLayerContents::prepareContentsDisplayDelegate(GraphicsLayerConte
 }
 #endif
 
+void PlaceholderLayerContents::setNeedsFrameNotifications(bool needsFrameNotifications)
+{
+    assertIsMainThread();
+    m_needsFrameNotifications = needsFrameNotifications;
+}
+
 bool PlaceholderLayerContents::needsFrameBuffers() const
 {
     Locker locker { m_lock };
@@ -169,6 +175,8 @@ void LocalPlaceholderRenderingContextSource::setPlaceholderBuffer(ImageBuffer& i
         setPlaceholderFrameWithoutBuffer(imageBuffer.truncatedLogicalSize(), frame, originClean, opaque);
         return;
     }
+    // The next frame without a buffer has to mark the buffer of the placeholder as stale.
+    m_lastPlaceholderState = std::nullopt;
 
     RefPtr clone = imageBuffer.clone();
     if (!clone)
@@ -230,6 +238,13 @@ void LocalPlaceholderRenderingContextSource::setRecommitHandler(Function<void()>
 
 void LocalPlaceholderRenderingContextSource::setPlaceholderFrameWithoutBuffer(const IntSize& size, PlaceholderFrameIdentifier frame, bool originClean, bool opaque)
 {
+#if USE(COORDINATED_GRAPHICS) && !USE(TEXTURE_MAPPER)
+    // The frame is already on the layer, so the placeholder only needs to hear about state changes, or for observers.
+    PlaceholderState state { size, originClean, opaque };
+    if (std::exchange(m_lastPlaceholderState, state) == state && !m_layerContents->needsFrameNotifications())
+        return;
+#endif
+
     callOnMainThread([weakPlaceholder = m_placeholder, size, frame, originClean, opaque] {
         assertIsMainThread();
         if (RefPtr placeholder = weakPlaceholder.get())
@@ -274,6 +289,13 @@ PlaceholderRenderingContext::PlaceholderRenderingContext(HTMLCanvasElement& canv
     placeholderRenderingContexts().add(m_identifier, *this);
     if (placeholderCreatedHandler)
         placeholderCreatedHandler(m_identifier);
+    updateNeedsFrameNotifications();
+}
+
+void PlaceholderRenderingContext::updateNeedsFrameNotifications()
+{
+    Ref canvas = this->canvas();
+    m_layerContents->setNeedsFrameNotifications(canvas->hasObservers() || canvas->hasDisplayBufferObservers());
 }
 
 PlaceholderRenderingContext::~PlaceholderRenderingContext()

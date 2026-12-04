@@ -101,6 +101,7 @@ public:
     void removeDisplayBufferObserver(CanvasDisplayBufferObserver&);
     void notifyObserversCanvasDisplayBufferPrepared();
     bool hasDisplayBufferObservers() const { return !m_displayBufferObservers.computeIsEmpty(); }
+    bool hasObservers() const { return !m_observers.computeIsEmpty(); }
 
     HashSet<Ref<Element>> cssCanvasClients() const;
 
@@ -148,6 +149,7 @@ protected:
     void addCanvasNeedingPreparationForDisplayOrFlush();
     void removeCanvasNeedingPreparationForDisplayOrFlush();
     void setPendingEntireContentsUpdate(ShouldApplyPostProcessingToDirtyRect);
+    virtual void didChangeObservers() { }
 
 private:
     mutable IntSize m_size;

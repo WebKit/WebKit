@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<body>
+<canvas id="canvas" width="20" height="20"></canvas>
+<pre id="log"></pre>
+<script>
+// Reading the placeholder back gives its newest frame, even when frames skip the main thread.
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+}
+
+const workerSource = `
+    let context;
+    onmessage = (event) => {
+        if (event.data.canvas) {
+            context = event.data.canvas.getContext("2d");
+            return;
+        }
+        context.fillStyle = event.data.color;
+        context.fillRect(0, 0, 20, 20);
+        requestAnimationFrame(() => requestAnimationFrame(() => postMessage("committed")));
+    };`;
+const worker = new Worker(URL.createObjectURL(new Blob([workerSource], { type: "text/javascript" })));
+const offscreen = canvas.transferControlToOffscreen();
+worker.postMessage({ canvas: offscreen }, [offscreen]);
+
+function draw(color) {
+    return new Promise((resolve) => {
+        worker.onmessage = resolve;
+        worker.postMessage({ color });
+    });
+}
+
+function readBack() {
+    const reader = new OffscreenCanvas(20, 20).getContext("2d");
+    reader.drawImage(canvas, 0, 0);
+    return Array.from(reader.getImageData(10, 10, 1, 1).data).join(",");
+}
+
+async function waitForReadBack(expected) {
+    for (let frame = 0; frame < 30; ++frame) {
+        if (readBack() == expected)
+            return true;
+        await new Promise(resolve => requestAnimationFrame(resolve));
+    }
+    return false;
+}
+
+(async () => {
+    await draw("rgb(255, 0, 0)");
+    await draw("rgb(0, 0, 255)");
+    await draw("rgb(0, 128, 0)");
+    log.textContent = (await waitForReadBack("0,128,0,255")) ? "PASS: the placeholder reads back the newest frame." : `FAIL: the placeholder reads back ${readBack()}.`;
+    // A frame that the worker commits after the first read back reads back too.
+    await draw("rgb(0, 0, 255)");
+    log.textContent += (await waitForReadBack("0,0,255,255")) ? "\nPASS: and the frame after it." : `\nFAIL: then reads back ${readBack()}.`;
+    if (window.testRunner)
+        testRunner.notifyDone();
+})();
+</script>
+</body>
