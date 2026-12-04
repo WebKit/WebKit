@@ -67,14 +67,6 @@ window.addEventListener("message", function(e) {
 </head>
 <body>
 <div id="bubbleContainer">
-  {% if show_failure_to_apply %}
-  <a class="status fail" target="_blank"
-      href="/change/{{ change_id }}"
-      title="None of the queues could apply the change"
-  >
-    change does not apply to trunk of repository
-  </a>
-  {% else %}
   {% for bubble in bubbles %}
   <a class="status {{ bubble.state }}" target="_blank"
   {% if bubble.url %}
@@ -87,7 +79,6 @@ window.addEventListener("message", function(e) {
     {{ bubble.name }}
   </a>
   {% endfor %}
-  {% endif %}
 
 <script>
 // Convert from UTC dates to local.

@@ -27,7 +27,7 @@ import re
 import requests
 
 from ews.common.buildbot import Buildbot
-from ews.models.patch import Change
+from ews.models.change import Change
 from ews.views.statusbubble import StatusBubble
 import ews.config as config
 import ews.common.util as util

@@ -31,7 +31,7 @@ from django.utils import timezone
 from django.views import View
 from django.views.decorators.clickjacking import xframe_options_exempt
 from ews.common.buildbot import Buildbot
-from ews.models.patch import Change
+from ews.models.change import Change
 import ews.config as config
 
 _log = logging.getLogger(__name__)
@@ -40,7 +40,7 @@ _log = logging.getLogger(__name__)
 class StatusBubble(View):
     # These queue names are from shortname in https://github.com/webkit/webkit/blob/main/Tools/CISupport/ews-build/config-template.yaml
     # FIXME: Auto-generate this list https://bugs.webkit.org/show_bug.cgi?id=195640
-    # Note: This list is sorted in the order of which bubbles appear in bugzilla.
+    # Bubbles are displayed in this order.
     ALL_QUEUES = ['style', 'ios', 'ios-sim-cmake', 'mac', 'mac-cmake-debug', 'vision', 'vision-sim', 'tv', 'watch', 'watch-sim', 'gtk', 'wpe', 'gtk3-gcc', 'playstation', 'win', 'win-tests',
                   'ios-cmake-wk2', 'ios-cmake-wk2-wpt', 'mac-wk2', 'mac-wk2-stress', 'mac-intel-wk2', 'mac-cmake-debug-wk2', 'mac-safer-cpp', 'mac-site-isolation', 'mac-webdriver', 'ios-safer-cpp', 'vision-wk2', 'gtk-wk2', 'wpe-wk2', 'api-ios-cmake', 'api-mac',
                   'api-mac-cmake-debug', 'api-gtk', 'api-wpe', 'bindings', 'jsc-x86-64', 'jsc-debug-arm64', 'jsc-wpe', 'webkitperl', 'webkitpy', 'services']
@@ -217,12 +217,10 @@ class StatusBubble(View):
         return [build for build in change.build_set.all() if build.builder_display_name == queue]
 
     def _build_bubbles_for_change(self, change, hide_icons=False):
-        failed_to_apply = False  # TODO: https://bugs.webkit.org/show_bug.cgi?id=194598
-        bubbles = []
-
         if not change:
-            return (None, failed_to_apply)
+            return None
 
+        bubbles = []
         for queue in StatusBubble.ALL_QUEUES:
             bubble = self._build_bubble(change, queue, hide_icons)
             if bubble:
@@ -235,17 +233,15 @@ class StatusBubble(View):
             if cq_bubble:
                 bubbles.insert(0, cq_bubble)
 
-        return (bubbles, failed_to_apply)
+        return bubbles
 
     @xframe_options_exempt
     def get(self, request, change_id):
         hide_icons = request.GET.get('hide_icons', False)
         change = Change.get_change(change_id)
-        bubbles, show_failure_to_apply = self._build_bubbles_for_change(change, hide_icons)
+        bubbles = self._build_bubbles_for_change(change, hide_icons)
 
         template_values = {
             'bubbles': bubbles,
-            'change_id': change_id,
-            'show_failure_to_apply': show_failure_to_apply,
         }
         return render(request, 'statusbubble.html', template_values)

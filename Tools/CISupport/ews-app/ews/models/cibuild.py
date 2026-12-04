@@ -26,7 +26,7 @@ import logging
 
 from django.db import models
 from ews.config import ERR_UNEXPECTED, SUCCESS
-from ews.models.patch import Change
+from ews.models.change import Change
 
 _log = logging.getLogger(__name__)
 

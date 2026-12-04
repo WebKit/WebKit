@@ -74,7 +74,7 @@ class Change(models.Model):
     def get_change(cls, change_id):
         try:
             return Change.objects.get(change_id=change_id)
-        except:
+        except Exception:
             return None
 
     @classmethod
@@ -94,7 +94,7 @@ class Change(models.Model):
         return obsolete_changes
 
     def set_comment_id(self, comment_id):
-        if type(comment_id) != int or comment_id < 0:
+        if type(comment_id) is not int or comment_id < 0:
             _log.error('Invalid comment_id {}, while trying to set comment_id for change: {}'.format(comment_id, self.change_id))
             return FAILURE
 

@@ -32,7 +32,7 @@ from ews.common.github import GitHubEWS
 from ews.config import SUCCESS
 from ews.models.build import Build
 from ews.models.buildbotinstance import BuildbotInstance
-from ews.models.patch import Change
+from ews.models.change import Change
 from ews.views.status import Status
 from ews.views.statusbubble import StatusBubble
 import ews.config as config
