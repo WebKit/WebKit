@@ -374,6 +374,8 @@ public:
     void fireAll(VM& vm, T fireDetails)
     {
         if (isFat()) {
+            if (fat()->state() != IsWatched)
+                return;
             protect(fat())->fireAll(vm, fireDetails);
             return;
         }
