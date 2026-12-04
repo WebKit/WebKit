@@ -25,6 +25,8 @@
 #include "WebKitInputMethodContextPrivate.h"
 #include "WebKitWebViewPrivate.h"
 #include "WebPageProxy.h"
+#include <gio/gio.h>
+#include <glib/gi18n-lib.h>
 #include <unicode/utf16.h>
 #include <wtf/SetForScope.h>
 #include <wtf/glib/GMallocString.h>
@@ -76,6 +78,9 @@ void InputMethodFilter::setSelectionCallback(InputMethodFilter* filter, int star
 void InputMethodFilter::setContext(WebKitInputMethodContext* context)
 {
     if (m_context) {
+        // Before failing the requests: a callback can ask again, and that has to fail too.
+        webkitInputMethodContextSetSurroundingRequestHandler(m_context.get(), nullptr);
+        failSurroundingRequests(_("The input method context was removed from the web view"));
         webkitInputMethodContextSetWebView(m_context.get(), nullptr);
         g_signal_handlers_disconnect_matched(m_context.get(), G_SIGNAL_MATCH_DATA, 0, 0, nullptr, nullptr, this);
     }
@@ -97,6 +102,9 @@ void InputMethodFilter::setContext(WebKitInputMethodContext* context)
     g_signal_connect_swapped(m_context.get(), "committed", G_CALLBACK(committedCallback), this);
     g_signal_connect_swapped(m_context.get(), "delete-surrounding", G_CALLBACK(deleteSurroundingCallback), this);
     g_signal_connect_swapped(m_context.get(), "set-selection", G_CALLBACK(setSelectionCallback), this);
+    webkitInputMethodContextSetSurroundingRequestHandler(m_context.get(), [this](GRefPtr<GTask>&& task) {
+        requestSurrounding(WTF::move(task));
+    });
 
     notifyContentType();
 
@@ -117,6 +125,9 @@ void InputMethodFilter::setState(std::optional<InputMethodState>&& state)
     }
 
     m_state = WTF::move(state);
+    // After the state changed: a callback can ask again, and that has to fail too.
+    if (focusChanged && !m_state)
+        failSurroundingRequests(_("The editable element lost the focus"));
     notifyContentType();
 
     // When a field gets the focus, the last editor state is already the field's: the first to compare edits with.
@@ -412,6 +423,89 @@ void InputMethodFilter::editorStateChanged(const EditorState& editorState)
     } else
         m_lastEditInEditorStateSurrounding = std::max(m_lastEditInEditorStateSurrounding, editorState.inputMethodEditBeingApplied.value_or(editorState.inputMethodEditID));
     notifyPredictedSurrounding();
+
+    // Last, because the input method can edit or ask again from the callback of its request.
+    if (!m_surroundingRequests.isEmpty())
+        answerSurroundingRequests(editorState.inputMethodEditID, editorStateSurrounding(editorState));
+}
+
+// The input method asks what the page has after everything it did so far. Unlike the surrounding text it is told after
+// each edit, which is a prediction, the answer is what the page reports once it applied those edits: the request is
+// numbered and queued like an edit, and the first editor state that includes its number answers it.
+void InputMethodFilter::requestSurrounding(GRefPtr<GTask>&& task)
+{
+    if (g_task_return_error_if_cancelled(task.get()))
+        return;
+
+    if (!isEnabled()) {
+        g_task_return_new_error(task.get(), G_IO_ERROR, G_IO_ERROR_NOT_FOUND, "%s", _("No editable element has the focus"));
+        return;
+    }
+
+    m_surroundingRequests.removeAllMatching([](auto& request) {
+        return !request->task;
+    });
+
+    Ref request = SurroundingRequest::create(WTF::move(task));
+    // Cancelling ends the request at once, in the task's main context whatever thread cancels it. The source keeps the
+    // request alive until the request ends.
+    if (auto* cancellable = g_task_get_cancellable(request->task.get())) {
+        request->cancelledSource = adoptGRef(g_cancellable_source_new(cancellable));
+        g_source_set_callback(request->cancelledSource.get(), reinterpret_cast<GSourceFunc>(reinterpret_cast<GCallback>(+[](GCancellable*, SurroundingRequest* request) -> gboolean {
+            if (auto task = request->takeTask())
+                g_task_return_error_if_cancelled(task.get());
+            return G_SOURCE_REMOVE;
+        })), &request.copyRef().leakRef(), reinterpret_cast<GDestroyNotify>(+[](SurroundingRequest* request) {
+            request->deref();
+        }));
+        g_source_attach(request->cancelledSource.get(), g_task_get_context(request->task.get()));
+    }
+    m_surroundingRequests.append(request);
+    // No answer will come when the web process exits, or when the request is dropped with the key events it was waiting
+    // for. The filter may be gone by then.
+    page().requestEditorStateForInputMethod([request](bool applied) {
+        if (applied)
+            return;
+        if (auto task = request->takeTask())
+            g_task_return_new_error(task.get(), G_IO_ERROR, G_IO_ERROR_FAILED, "%s", _("The web process didn't answer"));
+    });
+    request->editID = page().lastInputMethodEditID();
+}
+
+GRefPtr<GTask> InputMethodFilter::SurroundingRequest::takeTask()
+{
+    auto task = std::exchange(this->task, nullptr);
+    // Destroying the source can drop the last reference to this request.
+    if (auto source = std::exchange(cancelledSource, nullptr))
+        g_source_destroy(source.get());
+    return task;
+}
+
+void InputMethodFilter::failSurroundingRequests(const char* message)
+{
+    for (auto& request : std::exchange(m_surroundingRequests, { })) {
+        if (auto task = request->takeTask())
+            g_task_return_new_error(task.get(), G_IO_ERROR, G_IO_ERROR_NOT_FOUND, "%s", message);
+    }
+}
+
+void InputMethodFilter::answerSurroundingRequests(InputMethodEditIdentifier lastEditInSurrounding, const Surrounding& surrounding)
+{
+    Vector<GRefPtr<GTask>> answered;
+    m_surroundingRequests.removeAllMatching([&](auto& request) {
+        if (!request->task)
+            return true;
+        if (request->editID > lastEditInSurrounding)
+            return false;
+        answered.append(request->takeTask());
+        return true;
+    });
+    if (answered.isEmpty())
+        return;
+
+    auto utf8 = surroundingUTF8(surrounding);
+    for (auto& task : answered)
+        webkitInputMethodContextSurroundingRequestSucceeded(task.get(), byteCast<char>(utf8.text.span()), utf8.cursorIndex, utf8.selectionIndex);
 }
 
 // Called right after an edit was handed to the page, which numbers it unless it has no web process to send it to.
@@ -579,6 +673,20 @@ void InputMethodFilter::notifyCursorRect(const IntRect& cursorRect)
     webkit_input_method_context_notify_cursor_area(m_context.get(), translatedRect.x(), translatedRect.y(), translatedRect.width(), translatedRect.height());
 }
 
+// The surrounding text as the input method context API has it: UTF-8, with the positions as byte indexes.
+auto InputMethodFilter::surroundingUTF8(const Surrounding& surrounding) -> SurroundingUTF8
+{
+    const auto& text = surrounding.text;
+    auto cursorPosition = surrounding.cursorPosition;
+    auto selectionPosition = surrounding.selectionPosition;
+    auto textUTF8 = makeUTF8CString(text);
+    unsigned cursorIndex = cursorPosition != text.length() ? utf8Length(StringView(text).left(cursorPosition)) : textUTF8.length();
+    unsigned selectionIndex = cursorIndex;
+    if (cursorPosition != selectionPosition)
+        selectionIndex = selectionPosition != text.length() ? utf8Length(StringView(text).left(selectionPosition)) : textUTF8.length();
+    return { WTF::move(textUTF8), cursorIndex, selectionIndex };
+}
+
 void InputMethodFilter::notifySurrounding(const Surrounding& surrounding)
 {
     if (surrounding == m_surrounding)
@@ -586,18 +694,11 @@ void InputMethodFilter::notifySurrounding(const Surrounding& surrounding)
 
     m_surrounding = surrounding;
 
-    const auto& text = m_surrounding.text;
-    auto cursorPosition = m_surrounding.cursorPosition;
-    auto selectionPosition = m_surrounding.selectionPosition;
-    auto textUTF8 = makeUTF8CString(text);
-    auto cursorPositionUTF8 = cursorPosition != text.length() ? utf8Length(StringView(text).left(cursorPosition)) : textUTF8.length();
-    auto selectionPositionUTF8 = cursorPositionUTF8;
-    if (cursorPosition != selectionPosition)
-        selectionPositionUTF8 = selectionPosition != text.length() ? utf8Length(StringView(text).left(selectionPosition)) : textUTF8.length();
-    auto textCharacters = byteCast<char>(textUTF8.span());
+    auto utf8 = surroundingUTF8(m_surrounding);
+    auto textCharacters = byteCast<char>(utf8.text.span());
     {
         SetForScope isNotifyingSurrounding(m_isNotifyingSurrounding, true);
-        webkit_input_method_context_notify_surrounding(m_context.get(), textCharacters.data(), textCharacters.size(), cursorPositionUTF8, selectionPositionUTF8);
+        webkit_input_method_context_notify_surrounding(m_context.get(), textCharacters.data(), textCharacters.size(), utf8.cursorIndex, utf8.selectionIndex);
     }
 
     // The input method can edit from inside the notification, for example to replace what was just typed.

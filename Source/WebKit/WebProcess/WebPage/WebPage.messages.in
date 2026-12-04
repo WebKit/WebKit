@@ -583,6 +583,7 @@ messages -> WebPage WantsAsyncDispatchMessage {
     CancelComposition(String text, WebKit::InputMethodEditIdentifier inputMethodEditID)
     DeleteSurrounding(int64_t offset, unsigned characterCount, WebKit::InputMethodEditIdentifier inputMethodEditID)
     SetSelectionForInputMethod(int64_t start, int64_t end, WebKit::InputMethodEditIdentifier inputMethodEditID)
+    RequestEditorStateForInputMethod(WebKit::InputMethodEditIdentifier inputMethodEditID) -> (bool applied)
 #endif
 
 #if PLATFORM(GTK)

@@ -1515,6 +1515,7 @@ public:
     void deleteSurrounding(int64_t offset, unsigned characterCount);
     void setSelectionForInputMethod(int64_t start, int64_t end);
     void sendOrQueueInputMethodEdit(Function<void(WebPageProxy&)>&&);
+    void requestEditorStateForInputMethod(CompletionHandler<void(bool)>&&);
     void queuedKeyEventWasSent();
     InputMethodEditIdentifier nextInputMethodEditID();
     InputMethodEditIdentifier lastInputMethodEditID() const;

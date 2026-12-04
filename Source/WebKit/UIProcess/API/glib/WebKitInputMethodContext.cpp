@@ -24,7 +24,9 @@
 #include "WebKitInitialize.h"
 #include "WebKitInputMethodContextPrivate.h"
 #include "WebKitWebView.h"
+#include <gio/gio.h>
 #include <glib/gi18n-lib.h>
+#include <wtf/glib/GUniquePtr.h>
 #include <wtf/glib/WTFGType.h>
 
 using namespace WebCore;
@@ -143,6 +145,7 @@ struct _WebKitInputMethodContextPrivate {
     WebKitInputPurpose purpose;
     WebKitInputHints hints;
     WebKitInputEnterKeyHint enterKeyHint;
+    Function<void(GRefPtr<GTask>&&)> surroundingRequestHandler;
 };
 
 static std::array<unsigned, LAST_SIGNAL> signals;
@@ -431,6 +434,25 @@ WebKitWebView* webkitInputMethodContextGetWebView(WebKitInputMethodContext* cont
     return context->priv->webView;
 }
 
+void webkitInputMethodContextSetSurroundingRequestHandler(WebKitInputMethodContext* context, Function<void(GRefPtr<GTask>&&)>&& handler)
+{
+    context->priv->surroundingRequestHandler = WTF::move(handler);
+}
+
+struct SurroundingRequestResult {
+    GUniquePtr<char> text;
+    unsigned cursorIndex { 0 };
+    unsigned selectionIndex { 0 };
+};
+
+void webkitInputMethodContextSurroundingRequestSucceeded(GTask* task, std::span<const char> text, unsigned cursorIndex, unsigned selectionIndex)
+{
+    auto* result = new SurroundingRequestResult { GUniquePtr<char>(g_strndup(text.data(), text.size())), cursorIndex, selectionIndex };
+    g_task_return_pointer(task, result, [](gpointer data) {
+        delete static_cast<SurroundingRequestResult*>(data);
+    });
+}
+
 /**
  * webkit_input_method_context_set_enable_preedit:
  * @context: a #WebKitInputMethodContext
@@ -566,6 +588,86 @@ void webkit_input_method_context_notify_surrounding(WebKitInputMethodContext* co
     auto* imClass = WEBKIT_INPUT_METHOD_CONTEXT_GET_CLASS(context);
     if (imClass->notify_surrounding)
         imClass->notify_surrounding(context, text, length, cursorIndex, selectionIndex);
+}
+
+/**
+ * webkit_input_method_context_request_surrounding:
+ * @context: a #WebKitInputMethodContext
+ * @cancellable: (nullable): a #GCancellable or %NULL to ignore
+ * @callback: (scope async) (nullable): a #GAsyncReadyCallback to call when the request ends
+ * @user_data: the data to pass to the callback function
+ *
+ * Asynchronously request the text surrounding the cursor, as the web view has it
+ * after everything the input method did before this call.
+ *
+ * The request takes its place in order with the text committed and deleted, the
+ * selections set and the key events not handled by the input method: the answer is
+ * what the editable element contains once all of them were applied. That can differ
+ * from the text passed to webkit_input_method_context_notify_surrounding() in the
+ * meantime, which assumes that the web page takes every change as it is; a web page
+ * can reject or rewrite what the input method does. Changes made after this call may
+ * or may not be included in the answer.
+ *
+ * The request always ends, and @callback is called exactly once: with the surrounding
+ * text, or with an error. It fails with %G_IO_ERROR_NOT_FOUND if no editable element
+ * has the focus, if the element loses the focus before the answer arrives, or if
+ * @context is not the input method context of a web view; with %G_IO_ERROR_FAILED if
+ * the web process exits before answering; and with %G_IO_ERROR_CANCELLED if
+ * @cancellable is cancelled.
+ *
+ * When the request ends, @callback is called. You can then call
+ * webkit_input_method_context_request_surrounding_finish() to get the result.
+ *
+ * Since: 2.56
+ */
+void webkit_input_method_context_request_surrounding(WebKitInputMethodContext* context, GCancellable* cancellable, GAsyncReadyCallback callback, gpointer userData)
+{
+    g_return_if_fail(WEBKIT_IS_INPUT_METHOD_CONTEXT(context));
+
+    GRefPtr<GTask> task = adoptGRef(g_task_new(context, cancellable, callback, userData));
+    if (!context->priv->surroundingRequestHandler) {
+        g_task_return_new_error(task.get(), G_IO_ERROR, G_IO_ERROR_NOT_FOUND, "%s", _("The input method context is not used by a web view"));
+        return;
+    }
+
+    context->priv->surroundingRequestHandler(WTF::move(task));
+}
+
+/**
+ * webkit_input_method_context_request_surrounding_finish:
+ * @context: a #WebKitInputMethodContext
+ * @result: a #GAsyncResult
+ * @text: (out) (transfer full): location to store the text surrounding the insertion point
+ * @cursor_index: (out) (optional): location to store the byte index of the insertion cursor within @text
+ * @selection_index: (out) (optional): location to store the byte index of the selection cursor within @text
+ * @error: return location for error or %NULL to ignore
+ *
+ * Finish an asynchronous operation started with webkit_input_method_context_request_surrounding().
+ *
+ * The values are the ones webkit_input_method_context_notify_surrounding() passes:
+ * @text doesn't include the preedit string, and if there's no selection
+ * @selection_index is the same as @cursor_index.
+ *
+ * Returns: %TRUE if the surrounding text was returned, or %FALSE in case of error.
+ *
+ * Since: 2.56
+ */
+gboolean webkit_input_method_context_request_surrounding_finish(WebKitInputMethodContext* context, GAsyncResult* result, char** text, guint* cursorIndex, guint* selectionIndex, GError** error)
+{
+    g_return_val_if_fail(WEBKIT_IS_INPUT_METHOD_CONTEXT(context), FALSE);
+    g_return_val_if_fail(g_task_is_valid(result, context), FALSE);
+    g_return_val_if_fail(text, FALSE);
+
+    std::unique_ptr<SurroundingRequestResult> surrounding(static_cast<SurroundingRequestResult*>(g_task_propagate_pointer(G_TASK(result), error)));
+    if (!surrounding)
+        return FALSE;
+
+    *text = surrounding->text.release();
+    if (cursorIndex)
+        *cursorIndex = surrounding->cursorIndex;
+    if (selectionIndex)
+        *selectionIndex = surrounding->selectionIndex;
+    return TRUE;
 }
 
 /**

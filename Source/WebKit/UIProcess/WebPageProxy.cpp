@@ -20240,6 +20240,24 @@ void WebPageProxy::setSelectionForInputMethod(int64_t start, int64_t end)
     });
 }
 
+// Asks the web process for an editor state that comes after every input method edit and key event made so far. The
+// request is numbered and queued like an edit, so the first editor state that includes its number is that state. The
+// completion handler is called with false when no such state will come: there is no web process, it exited, or the
+// request was dropped with the key events it was waiting for.
+void WebPageProxy::requestEditorStateForInputMethod(CompletionHandler<void(bool)>&& completionHandler)
+{
+    if (!hasRunningProcess())
+        return completionHandler(false);
+
+    CompletionHandlerWithFinalizer<void(bool)> completionHandlerWithFinalizer(WTF::move(completionHandler), [](Function<void(bool)>& completionHandler) {
+        completionHandler(false);
+    });
+    sendOrQueueInputMethodEdit([editID = nextInputMethodEditID(), completionHandler = WTF::move(completionHandlerWithFinalizer)](WebPageProxy& page) mutable {
+        page.inputMethodEditWasSent(page.focusedOrMainFrameProcess(), editID);
+        page.sendWithAsyncReplyToFocusedOrMainFrameProcess(Messages::WebPage::RequestEditorStateForInputMethod(editID), WTF::move(completionHandler));
+    });
+}
+
 // Input method edits are numbered in the order the input method makes them, so that an EditorState can say which of
 // them it includes. The numbers come from this process, so they stay in one sequence when the edits go to different
 // web processes.

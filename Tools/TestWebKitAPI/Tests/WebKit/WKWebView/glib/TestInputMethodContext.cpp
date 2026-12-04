@@ -489,6 +489,56 @@ public:
         g_assert_true(m_context->enabled);
     }
 
+    // A request for the surrounding text, and how it ended.
+    struct StateRequest {
+        unsigned callbackCount { 0 };
+        GUniquePtr<char> text;
+        unsigned cursorIndex { 0 };
+        unsigned selectionIndex { 0 };
+        GUniquePtr<GError> error;
+    };
+
+    void requestState(GCancellable* cancellable = nullptr)
+    {
+        m_stateRequests.append(makeUniqueWithoutFastMallocCheck<StateRequest>());
+        webkit_input_method_context_request_surrounding(WEBKIT_INPUT_METHOD_CONTEXT(m_context.get()), cancellable, [](GObject* context, GAsyncResult* result, gpointer userData) {
+            auto* request = static_cast<StateRequest*>(userData);
+            request->callbackCount++;
+            GUniqueOutPtr<char> text;
+            GUniqueOutPtr<GError> error;
+            if (webkit_input_method_context_request_surrounding_finish(WEBKIT_INPUT_METHOD_CONTEXT(context), result, &text.outPtr(), &request->cursorIndex, &request->selectionIndex, &error.outPtr()))
+                request->text.reset(text.release());
+            else
+                request->error.reset(error.release());
+        }, m_stateRequests.last().get());
+    }
+
+    // Waits until the oldest request not waited for yet has ended.
+    StateRequest& waitForStateRequest()
+    {
+        g_assert_cmpuint(m_nextStateRequest, <, m_stateRequests.size());
+        auto& request = *m_stateRequests[m_nextStateRequest++];
+        for (unsigned i = 0; i < 150 && !request.callbackCount; ++i)
+            runMainLoopWithTimeout(20);
+        g_assert_cmpuint(request.callbackCount, ==, 1);
+        return request;
+    }
+
+    void waitForStateRequestToFail(int code)
+    {
+        auto& request = waitForStateRequest();
+        g_assert_error(request.error.get(), G_IO_ERROR, code);
+    }
+
+    void assertStateRequestsEndedOnce()
+    {
+        g_assert_cmpuint(m_nextStateRequest, ==, m_stateRequests.size());
+        for (auto& request : m_stateRequests)
+            g_assert_cmpuint(request->callbackCount, ==, 1);
+        m_stateRequests.clear();
+        m_nextStateRequest = 0;
+    }
+
     void focusEditableAndWaitUntilInputMethodEnabled()
     {
         g_assert_false(m_context->enabled);
@@ -811,6 +861,8 @@ public:
 #endif
 
     GRefPtr<WebKitInputMethodContextMock> m_context;
+    Vector<std::unique_ptr<StateRequest>> m_stateRequests;
+    size_t m_nextStateRequest { 0 };
     Vector<Event> m_events;
     unsigned m_eventsExpected { 0 };
     UTF8CString m_expectedSurroundingText;
@@ -2763,6 +2815,213 @@ static void testWebKitInputMethodContextPlatformSetSelection(InputMethodTest* te
 }
 #endif
 
+static void testWebKitInputMethodContextStateRequestWithoutField(InputMethodTest* test, gconstpointer)
+{
+    test->loadHtml(testHTML, nullptr);
+    test->waitUntilLoadFinished();
+
+    // With no editable element focused there is nothing to answer with, and the request fails at once.
+    test->requestState();
+    test->waitForStateRequestToFail(G_IO_ERROR_NOT_FOUND);
+
+    // A cancelled request ends as cancelled.
+    test->focusEditableAndWaitUntilInputMethodEnabled();
+    GRefPtr<GCancellable> cancellable = adoptGRef(g_cancellable_new());
+    test->requestState(cancellable.get());
+    g_cancellable_cancel(cancellable.get());
+    test->waitForStateRequestToFail(G_IO_ERROR_CANCELLED);
+    test->assertStateRequestsEndedOnce();
+}
+
+static void testWebKitInputMethodContextStateRequestContextReplaced(InputMethodTest* test, gconstpointer)
+{
+    test->loadHtml(testHTML, nullptr);
+    test->waitUntilLoadFinished();
+    test->focusEditableAndWaitUntilInputMethodEnabled();
+
+    // A request still open when the web view stops using the context fails.
+    test->requestState();
+    webkit_web_view_set_input_method_context(test->webView(), nullptr);
+    test->waitForStateRequestToFail(G_IO_ERROR_NOT_FOUND);
+
+    // And so does one made on a context that no web view uses.
+    test->requestState();
+    test->waitForStateRequestToFail(G_IO_ERROR_NOT_FOUND);
+    test->assertStateRequestsEndedOnce();
+
+    webkit_web_view_set_input_method_context(test->webView(), WEBKIT_INPUT_METHOD_CONTEXT(test->m_context.get()));
+}
+
+static void testWebKitInputMethodContextStateRequestFieldLosesFocus(InputMethodTest* test, gconstpointer)
+{
+    test->loadHtml(testHTML, nullptr);
+    test->waitUntilLoadFinished();
+    test->focusEditableAndWaitUntilInputMethodEnabled();
+
+    // The request waits behind a key, and the page's handler for that key moves the focus out of the field: the
+    // request fails instead of staying open or being answered for nothing.
+    test->runJavaScriptAndWaitUntilFinished("document.getElementById('editable').addEventListener('keydown', event => event.target.blur())", nullptr);
+    test->keyStroke(KEY(a));
+    test->requestState();
+    test->waitForStateRequestToFail(G_IO_ERROR_NOT_FOUND);
+    test->assertStateRequestsEndedOnce();
+    test->waitUntilInputMethodDisabled();
+}
+
+static void testWebKitInputMethodContextStateRequestWebProcessExits(InputMethodTest* test, gconstpointer)
+{
+    test->loadHtml(testHTML, nullptr);
+    test->waitUntilLoadFinished();
+    test->focusEditableAndWaitUntilInputMethodEnabled();
+
+    // A request the web process never answers fails when the process exits.
+    test->requestState();
+    test->m_expectedWebProcessCrash = true;
+    webkit_web_view_terminate_web_process(test->webView());
+    test->waitForStateRequestToFail(G_IO_ERROR_FAILED);
+
+    // And one made with no web process fails at once.
+    test->requestState();
+    test->waitForStateRequestToFail(G_IO_ERROR_FAILED);
+    test->assertStateRequestsEndedOnce();
+}
+
+static void testWebKitInputMethodContextStateRequestCancelledWhileWaiting(InputMethodTest* test, gconstpointer)
+{
+    test->loadHtml(testHTML, nullptr);
+    test->waitUntilLoadFinished();
+    test->focusEditableAndWaitUntilInputMethodEnabled();
+
+    // The request waits behind a key the page takes a second to handle. Cancelling it ends it at once.
+    test->runJavaScriptAndWaitUntilFinished("document.getElementById('editable').addEventListener('keydown', () => { for (let end = performance.now() + 1000; performance.now() < end;) { } }, { once: true })", nullptr);
+    test->keyStroke(KEY(a));
+    GRefPtr<GCancellable> cancellable = adoptGRef(g_cancellable_new());
+    // The cancelled request doesn't keep its cancellable alive once it is dropped.
+    test->assertObjectIsDeletedWhenTestFinishes(G_OBJECT(cancellable.get()));
+    test->requestState(cancellable.get());
+    test->runMainLoopWithTimeout(50);
+    g_cancellable_cancel(cancellable.get());
+    test->runMainLoopWithTimeout(100);
+    g_assert_cmpuint(test->m_stateRequests.last()->callbackCount, ==, 1);
+    test->waitForStateRequestToFail(G_IO_ERROR_CANCELLED);
+    test->assertStateRequestsEndedOnce();
+    // Let the page handle the key and answer the cancelled request.
+    test->runMainLoopWithTimeout(1000);
+
+    // A request made with a cancellable already cancelled ends at once too.
+    test->requestState(cancellable.get());
+    test->waitForStateRequestToFail(G_IO_ERROR_CANCELLED);
+    test->assertStateRequestsEndedOnce();
+}
+
+// A request that asks again from its callback, once.
+struct RetryingStateRequest {
+    unsigned callbackCount { 0 };
+    GUniquePtr<GError> firstError;
+    GUniquePtr<GError> secondError;
+};
+
+static void retryingStateRequestCallback(GObject* context, GAsyncResult* result, gpointer userData)
+{
+    auto* request = static_cast<RetryingStateRequest*>(userData);
+    GUniqueOutPtr<char> text;
+    GUniqueOutPtr<GError> error;
+    webkit_input_method_context_request_surrounding_finish(WEBKIT_INPUT_METHOD_CONTEXT(context), result, &text.outPtr(), nullptr, nullptr, &error.outPtr());
+    if (request->callbackCount++) {
+        request->secondError.reset(error.release());
+        return;
+    }
+    request->firstError.reset(error.release());
+    webkit_input_method_context_request_surrounding(WEBKIT_INPUT_METHOD_CONTEXT(context), nullptr, retryingStateRequestCallback, request);
+}
+
+static void waitForRetryingStateRequestToFail(InputMethodTest* test, RetryingStateRequest& request)
+{
+    for (unsigned i = 0; i < 150 && request.callbackCount < 2; ++i)
+        test->runMainLoopWithTimeout(20);
+    g_assert_cmpuint(request.callbackCount, ==, 2);
+    g_assert_error(request.firstError.get(), G_IO_ERROR, G_IO_ERROR_NOT_FOUND);
+    g_assert_error(request.secondError.get(), G_IO_ERROR, G_IO_ERROR_NOT_FOUND);
+}
+
+static void testWebKitInputMethodContextStateRequestRetriedAfterFocusLost(InputMethodTest* test, gconstpointer)
+{
+    test->loadHtml(testHTML, nullptr);
+    test->waitUntilLoadFinished();
+    test->focusEditableAndWaitUntilInputMethodEnabled();
+    auto* context = WEBKIT_INPUT_METHOD_CONTEXT(test->m_context.get());
+
+    // The field loses the focus while the request waits behind a key. A request made again from the callback of the
+    // failed one fails too, instead of waiting for the next field to be focused.
+    test->runJavaScriptAndWaitUntilFinished("document.getElementById('editable').addEventListener('keydown', event => event.target.blur(), { once: true })", nullptr);
+    test->keyStroke(KEY(a));
+    RetryingStateRequest afterFocusLost;
+    webkit_input_method_context_request_surrounding(context, nullptr, retryingStateRequestCallback, &afterFocusLost);
+    waitForRetryingStateRequestToFail(test, afterFocusLost);
+    test->waitUntilInputMethodDisabled();
+}
+
+static void testWebKitInputMethodContextStateRequestRetriedAfterContextRemoved(InputMethodTest* test, gconstpointer)
+{
+    test->loadHtml(testHTML, nullptr);
+    test->waitUntilLoadFinished();
+    test->focusEditableAndWaitUntilInputMethodEnabled();
+    auto* context = WEBKIT_INPUT_METHOD_CONTEXT(test->m_context.get());
+
+    // The web view stops using the context, from a main loop source as an embedder's code runs, while the request waits
+    // behind a slow key. The request made again from the callback of the failed one fails too.
+    test->runJavaScriptAndWaitUntilFinished("document.getElementById('editable').addEventListener('keydown', () => { for (let end = performance.now() + 300; performance.now() < end;) { } }, { once: true })", nullptr);
+    test->keyStroke(KEY(b));
+    RetryingStateRequest afterContextRemoved;
+    webkit_input_method_context_request_surrounding(context, nullptr, retryingStateRequestCallback, &afterContextRemoved);
+    g_idle_add([](gpointer webView) -> gboolean {
+        webkit_web_view_set_input_method_context(WEBKIT_WEB_VIEW(webView), nullptr);
+        return G_SOURCE_REMOVE;
+    }, test->webView());
+    waitForRetryingStateRequestToFail(test, afterContextRemoved);
+    test->runMainLoopWithTimeout(300);
+
+    webkit_web_view_set_input_method_context(test->webView(), context);
+}
+
+#if ENABLE(WPE_PLATFORM)
+static void testWebKitInputMethodContextPlatformStateRequest(InputMethodTest* test, gconstpointer)
+{
+    if (!test->m_display) {
+        g_test_skip("The WPE legacy API has no platform input method context");
+        return;
+    }
+
+    GRefPtr<WebKitWebView> webView = adoptGRef(WEBKIT_WEB_VIEW(g_object_new(WEBKIT_TYPE_WEB_VIEW, nullptr)));
+    test->assertObjectIsDeletedWhenTestFinishes(G_OBJECT(webView.get()));
+    auto* platformContext = WPE_INPUT_METHOD_CONTEXT(g_object_get_data(G_OBJECT(webkit_web_view_get_wpe_view(webView.get())), "wpe-mock-input-method-context"));
+    g_assert_nonnull(platformContext);
+
+    using Request = InputMethodTest::StateRequest;
+    auto requestAndWait = [&](Request& request) {
+        wpe_input_method_context_request_surrounding(platformContext, nullptr, [](GObject* context, GAsyncResult* result, gpointer userData) {
+            auto* request = static_cast<Request*>(userData);
+            request->callbackCount++;
+            GUniqueOutPtr<char> text;
+            GUniqueOutPtr<GError> error;
+            if (wpe_input_method_context_request_surrounding_finish(WPE_INPUT_METHOD_CONTEXT(context), result, &text.outPtr(), &request->cursorIndex, &request->selectionIndex, &error.outPtr()))
+                request->text.reset(text.release());
+            else
+                request->error.reset(error.release());
+        }, &request);
+        for (unsigned i = 0; i < 150 && !request.callbackCount; ++i)
+            test->runMainLoopWithTimeout(20);
+        g_assert_cmpuint(request.callbackCount, ==, 1);
+    };
+
+    // A request made on the platform input method context is answered by the web view: with its error, because no
+    // editable element has the focus in a view without a display.
+    Request withoutField;
+    requestAndWait(withoutField);
+    g_assert_error(withoutField.error.get(), G_IO_ERROR, G_IO_ERROR_NOT_FOUND);
+}
+#endif
+
 static void testWebKitInputMethodContextInputMode(InputMethodTest* test, gconstpointer)
 {
     // Focus by click, because element.focus() always adds INHIBIT_OSK and would hide inputmode="none".
@@ -3425,6 +3684,68 @@ static const InputMethodTranscript inputMethodTranscripts[] = {
         expect aZb
         expect-resets 0
     )T" },
+    // The input method asks what the field has: the answer comes after the edits made before the request.
+    { "state-request-after-commit", R"T(
+        commit ab
+        request-state
+        expect-state ab 2 2
+        commit c
+        delete -1 1
+        commit d
+        request-state
+        expect-state abd 3 3
+        expect abd
+        expect-composition ""
+        expect-resets 0
+    )T" },
+    // The same after keys the input method lets through, which the request waits behind.
+    { "state-request-after-keys", R"T(
+        key a
+        key b
+        request-state
+        expect-state ab 2 2
+        key c
+        commit d
+        request-state
+        expect-state abcd 4 4
+        expect abcd
+        expect-composition ""
+        expect-resets 0
+    )T" },
+    // The answer is what the page has, not what the edits were predicted to leave: the surrounding text has the
+    // rejected commit until the page reports, the answer never has it.
+    { "state-request-after-rejected-commit", R"T(
+        fields input textarea
+        script "editable.maxLength = 2; editable.value = 'xy'"
+        wait-surrounding xy 2
+        commit a
+        expect-surrounding xya 3
+        request-state
+        expect-state xy 2 2
+        expect xy
+        expect-composition ""
+    )T" },
+    // A request with no edits before it is answered too, and so is each of two made together.
+    { "state-request-no-edits", R"T(
+        request-state
+        request-state
+        expect-state "" 0 0
+        expect-state "" 0 0
+        expect ""
+        expect-composition ""
+        expect-resets 0
+    )T" },
+    // The answer has the selection the input method set.
+    { "state-request-after-set-selection", R"T(
+        commit abcdef
+        wait 100
+        select -5 -3
+        request-state
+        expect-state abcdef 1 3
+        expect abcdef
+        expect-composition ""
+        expect-resets 0
+    )T" },
 };
 
 // Transcripts that only make sense with the field in a cross-site frame.
@@ -3664,6 +3985,21 @@ static void replayInputMethodTranscript(InputMethodTest* test, const InputMethod
             auto start = static_cast<int>(g_ascii_strtoll(argv.get()[1], nullptr, 10));
             auto end = static_cast<int>(g_ascii_strtoll(argv.get()[2], nullptr, 10));
             g_signal_emit_by_name(test->m_context.get(), "set-selection", start, end, nullptr);
+        } else if (!g_strcmp0(command, "request-state")) {
+            test->requestState();
+        } else if (!g_strcmp0(command, "expect-state")) {
+            // The answer to the oldest request not checked yet: the text, the cursor and the selection.
+            auto& request = test->waitForStateRequest();
+            auto cursorIndex = static_cast<unsigned>(g_ascii_strtoull(argv.get()[2], nullptr, 10));
+            auto selectionIndex = static_cast<unsigned>(g_ascii_strtoull(argv.get()[3], nullptr, 10));
+            g_assert_no_error(request.error.get());
+            if (g_strcmp0(request.text.get(), argv.get()[1]) || request.cursorIndex != cursorIndex || request.selectionIndex != selectionIndex) {
+                g_message("Transcript %s in %s, keydown taking %u ms, line \"%s\": the request was answered with \"%s\", cursor at %u, selection at %u",
+                    transcript.name, field, slowKeyDownMilliseconds, line.get(), request.text.get(), request.cursorIndex, request.selectionIndex);
+            }
+            g_assert_cmpstr(request.text.get(), ==, argv.get()[1]);
+            g_assert_cmpuint(request.cursorIndex, ==, cursorIndex);
+            g_assert_cmpuint(request.selectionIndex, ==, selectionIndex);
         } else if (!g_strcmp0(command, "key")) {
             test->keyStroke(transcriptKeyval(argv.get()[1]));
         } else if (!g_strcmp0(command, "click")) {
@@ -3699,6 +4035,7 @@ static void replayInputMethodTranscript(InputMethodTest* test, const InputMethod
             g_assert_cmpstr(composition.get(), ==, expectedComposition.get());
         }
     }
+    test->assertStateRequestsEndedOnce();
     if (expectedResets) {
         auto resets = test->m_context->resetCount - resetCountAtStart;
         if (resets != *expectedResets)
@@ -3856,7 +4193,15 @@ void beforeAll()
 #if ENABLE(WPE_PLATFORM)
     InputMethodTest::add("WebKitInputMethodContext", "platform-hints", testWebKitInputMethodContextPlatformHints);
     InputMethodTest::add("WebKitInputMethodContext", "platform-set-selection", testWebKitInputMethodContextPlatformSetSelection);
+    InputMethodTest::add("WebKitInputMethodContext", "platform-state-request", testWebKitInputMethodContextPlatformStateRequest);
 #endif
+    InputMethodTest::add("WebKitInputMethodContext", "state-request-without-field", testWebKitInputMethodContextStateRequestWithoutField);
+    InputMethodTest::add("WebKitInputMethodContext", "state-request-context-replaced", testWebKitInputMethodContextStateRequestContextReplaced);
+    InputMethodTest::add("WebKitInputMethodContext", "state-request-field-loses-focus", testWebKitInputMethodContextStateRequestFieldLosesFocus);
+    InputMethodTest::add("WebKitInputMethodContext", "state-request-web-process-exits", testWebKitInputMethodContextStateRequestWebProcessExits);
+    InputMethodTest::add("WebKitInputMethodContext", "state-request-cancelled-while-waiting", testWebKitInputMethodContextStateRequestCancelledWhileWaiting);
+    InputMethodTest::add("WebKitInputMethodContext", "state-request-retried-after-focus-lost", testWebKitInputMethodContextStateRequestRetriedAfterFocusLost);
+    InputMethodTest::add("WebKitInputMethodContext", "state-request-retried-after-context-removed", testWebKitInputMethodContextStateRequestRetriedAfterContextRemoved);
     InputMethodTest::add("WebKitInputMethodContext", "read-only", testWebKitInputMethodContextReadOnly);
     InputMethodTest::add("WebKitInputMethodContext", "read-only-change", testWebKitInputMethodContextReadOnlyChange);
     InputMethodTest::add("WebKitInputMethodContext", "input-mode", testWebKitInputMethodContextInputMode);
