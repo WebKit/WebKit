@@ -1134,6 +1134,10 @@ select::field-content {
     flex: 1;
 }
 
+select selectedcontent > option:not(:checked) {
+    display: none;
+}
+
 select::picker-icon {
     content: picker-down / "";
     font: 100% system-ui;

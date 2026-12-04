@@ -1,0 +1,8 @@
+
+PASS Inserting a selectedcontent clones the options into every selectedcontent of the select
+PASS Inserting a selectedcontent together with options clones the options once
+PASS Inserting options clones them in a microtask
+PASS Parsing a select into a template clones its options
+PASS Parsing a select into a disconnected element clones its options
+PASS An unchecked option in the selectedcontent of a select without the multiple attribute isn't rendered
+
