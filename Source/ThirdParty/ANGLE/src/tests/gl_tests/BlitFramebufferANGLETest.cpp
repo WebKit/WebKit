@@ -4363,6 +4363,898 @@ TEST_P(BlitFramebufferTest, Blit2DArrayTo3D)
     test3DBlit(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_3D);
 }
 
+// The corners of a blit rectangle, in the order of the glBlitFramebuffer arguments.
+struct BlitCorners
+{
+    GLint x0;
+    GLint y0;
+    GLint x1;
+    GLint y1;
+};
+
+struct BlitCase
+{
+    BlitCorners src;
+    BlitCorners dst;
+};
+
+// The source of the blit cases below is 12x9 pixels and the destination is 32x24 pixels.
+constexpr GLsizei kBlitPatternWidth  = 12;
+constexpr GLsizei kBlitPatternHeight = 9;
+constexpr GLsizei kBlitTargetWidth   = 32;
+constexpr GLsizei kBlitTargetHeight  = 24;
+
+constexpr BlitCase kScaledBlitCases[] = {
+    // Magnify by 2.
+    {{1, 1, 9, 7}, {4, 2, 20, 14}},
+    // Minify by 3.
+    {{0, 0, 12, 9}, {5, 5, 9, 8}},
+    // Magnify by 2, with the destination flipped in x.
+    {{1, 1, 9, 7}, {20, 2, 4, 14}},
+    // Magnify by 2, with the source flipped in y.
+    {{1, 7, 9, 1}, {4, 2, 20, 14}},
+    // Magnify by 3 in x and 2 in y, with the destination flipped in both.
+    {{2, 1, 7, 8}, {30, 23, 15, 9}},
+    // As above, with the source flipped instead.
+    {{7, 8, 2, 1}, {15, 9, 30, 23}},
+};
+
+constexpr BlitCase kClippedBlitCases[] = {
+    // The source starts outside the read framebuffer.
+    {{-2, -3, 6, 5}, {2, 2, 18, 18}},
+    // The source ends outside the read framebuffer.
+    {{6, 5, 14, 12}, {4, 4, 20, 18}},
+    // As the first case, with the destination flipped.
+    {{-2, -3, 6, 5}, {18, 18, 2, 2}},
+    // The destination is partly outside the draw framebuffer.
+    {{2, 1, 10, 8}, {-8, 10, 24, 31}},
+    // Both are partly outside, and flipped.
+    {{-4, 10, 8, -2}, {28, -6, 4, 30}},
+};
+
+// Returns floor(src0 + (dst + 0.5 - dst0) * (src1 - src0) / (dst1 - dst0)), the source pixel of
+// destination pixel dst for GL_NEAREST, computed exactly. It doesn't overflow for destination
+// pixels in the destination rectangle, for rectangles whose extents fit in a GLint.
+int64_t NearestBlitSourcePixel(int64_t dst, int64_t src0, int64_t src1, int64_t dst0, int64_t dst1)
+{
+    int64_t numerator   = (2 * (dst - dst0) + 1) * (src1 - src0);
+    int64_t denominator = 2 * (dst1 - dst0);
+    if (denominator < 0)
+    {
+        numerator   = -numerator;
+        denominator = -denominator;
+    }
+    int64_t quotient = numerator / denominator;
+    if (quotient * denominator > numerator)
+    {
+        --quotient;
+    }
+    return src0 + quotient;
+}
+
+// Returns whether a blit writes destination pixel (x, y), and its GL_NEAREST source pixel. The
+// pixel is written if it is in the destination rectangle and the scissor and its source pixel is in
+// the read framebuffer (OpenGL ES 3.0 specification, section 4.3.3). GL_LINEAR blits are expected
+// to write the same pixels: the specification doesn't say which pixels near the edges of the read
+// framebuffer GL_LINEAR writes, and writing those of GL_NEAREST is a reasonable choice.
+bool GetBlitSourcePixel(GLint x,
+                        GLint y,
+                        GLsizei srcWidth,
+                        GLsizei srcHeight,
+                        const BlitCase &blit,
+                        const BlitCorners *scissor,
+                        GLint *srcXOut,
+                        GLint *srcYOut)
+{
+    if (x < std::min(blit.dst.x0, blit.dst.x1) || x >= std::max(blit.dst.x0, blit.dst.x1) ||
+        y < std::min(blit.dst.y0, blit.dst.y1) || y >= std::max(blit.dst.y0, blit.dst.y1))
+    {
+        return false;
+    }
+    if (scissor && (x < scissor->x0 || x >= scissor->x1 || y < scissor->y0 || y >= scissor->y1))
+    {
+        return false;
+    }
+    const int64_t srcX =
+        NearestBlitSourcePixel(x, blit.src.x0, blit.src.x1, blit.dst.x0, blit.dst.x1);
+    const int64_t srcY =
+        NearestBlitSourcePixel(y, blit.src.y0, blit.src.y1, blit.dst.y0, blit.dst.y1);
+    if (srcX < 0 || srcX >= srcWidth || srcY < 0 || srcY >= srcHeight)
+    {
+        return false;
+    }
+    *srcXOut = static_cast<GLint>(srcX);
+    *srcYOut = static_cast<GLint>(srcY);
+    return true;
+}
+
+// Computes the result of a GL_NEAREST blit on the CPU. Destination pixels whose source pixel is
+// outside the source image are left untouched (OpenGL ES 3.0 specification, section 4.3.3).
+template <typename T>
+std::vector<T> ReferenceNearestBlit(const std::vector<T> &src,
+                                    GLsizei srcWidth,
+                                    GLsizei srcHeight,
+                                    const std::vector<T> &dst,
+                                    GLsizei dstWidth,
+                                    GLsizei dstHeight,
+                                    const BlitCase &blit,
+                                    const BlitCorners *scissor)
+{
+    std::vector<T> result = dst;
+    for (GLint y = 0; y < dstHeight; ++y)
+    {
+        for (GLint x = 0; x < dstWidth; ++x)
+        {
+            GLint srcX, srcY;
+            if (GetBlitSourcePixel(x, y, srcWidth, srcHeight, blit, scissor, &srcX, &srcY))
+            {
+                result[y * dstWidth + x] = src[srcY * srcWidth + srcX];
+            }
+        }
+    }
+    return result;
+}
+
+// Computes the result of a GL_LINEAR blit on the CPU, writing the pixels that ReferenceNearestBlit
+// writes. Sampling outside the source image is as with CLAMP_TO_EDGE, and in an axis in which the
+// blit doesn't scale, the sample point is a texel center, so that no filtering is applied (OpenGL
+// ES 3.0 specification, section 4.3.3).
+std::vector<GLColor> ReferenceLinearBlit(const std::vector<GLColor> &src,
+                                         GLsizei srcWidth,
+                                         GLsizei srcHeight,
+                                         const std::vector<GLColor> &dst,
+                                         GLsizei dstWidth,
+                                         GLsizei dstHeight,
+                                         const BlitCase &blit,
+                                         const BlitCorners *scissor = nullptr)
+{
+    const double scaleX = static_cast<double>(int64_t(blit.src.x1) - blit.src.x0) /
+                          (int64_t(blit.dst.x1) - blit.dst.x0);
+    const double scaleY = static_cast<double>(int64_t(blit.src.y1) - blit.src.y0) /
+                          (int64_t(blit.dst.y1) - blit.dst.y0);
+
+    auto texel = [&](int64_t x, int64_t y) {
+        return src[std::clamp<int64_t>(y, 0, srcHeight - 1) * srcWidth +
+                   std::clamp<int64_t>(x, 0, srcWidth - 1)];
+    };
+
+    std::vector<GLColor> result = dst;
+    for (GLint y = 0; y < dstHeight; ++y)
+    {
+        for (GLint x = 0; x < dstWidth; ++x)
+        {
+            GLint srcX, srcY;
+            if (!GetBlitSourcePixel(x, y, srcWidth, srcHeight, blit, scissor, &srcX, &srcY))
+            {
+                continue;
+            }
+            const double u   = blit.src.x0 + (x + 0.5 - blit.dst.x0) * scaleX - 0.5;
+            const double v   = blit.src.y0 + (y + 0.5 - blit.dst.y0) * scaleY - 0.5;
+            const int64_t u0 = static_cast<int64_t>(std::floor(u));
+            const int64_t v0 = static_cast<int64_t>(std::floor(v));
+            const double fu  = u - u0;
+            const double fv  = v - v0;
+            GLColor color;
+            for (size_t c = 0; c < 4; ++c)
+            {
+                const double top = texel(u0, v0)[c] * (1 - fu) + texel(u0 + 1, v0)[c] * fu;
+                const double bottom =
+                    texel(u0, v0 + 1)[c] * (1 - fu) + texel(u0 + 1, v0 + 1)[c] * fu;
+                color[c] = static_cast<GLubyte>(std::round(top * (1 - fv) + bottom * fv));
+            }
+            result[y * dstWidth + x] = color;
+        }
+    }
+    return result;
+}
+
+std::ostream &operator<<(std::ostream &ostream, const BlitCorners &corners)
+{
+    return ostream << "(" << corners.x0 << ", " << corners.y0 << ")-(" << corners.x1 << ", "
+                   << corners.y1 << ")";
+}
+
+std::ostream &operator<<(std::ostream &ostream, const BlitCase &blit)
+{
+    return ostream << "blit " << blit.src << " to " << blit.dst;
+}
+
+std::string BlitPixelToString(const GLColor &color)
+{
+    std::stringstream result;
+    result << color;
+    return result.str();
+}
+
+template <typename T>
+std::string BlitPixelToString(const GLColorT<T> &color)
+{
+    std::stringstream result;
+    result << "(" << color.R << ", " << color.G << ", " << color.B << ", " << color.A << ")";
+    return result.str();
+}
+
+template <typename T>
+void ExpectBlitPixelsEqual(const std::vector<T> &expected,
+                           const std::vector<T> &actual,
+                           GLsizei width,
+                           const std::string &label)
+{
+    ASSERT_EQ(expected.size(), actual.size());
+    size_t mismatches = 0;
+    for (size_t i = 0; i < expected.size(); ++i)
+    {
+        if (!(expected[i] == actual[i]))
+        {
+            if (mismatches < 4)
+            {
+                ADD_FAILURE() << label << ": pixel (" << i % width << ", " << i / width << ") is "
+                              << BlitPixelToString(actual[i]) << ", expected "
+                              << BlitPixelToString(expected[i]);
+            }
+            ++mismatches;
+        }
+    }
+    EXPECT_EQ(0u, mismatches) << label;
+}
+
+// Expects the channels of the pixels to differ by at most tolerance.
+void ExpectBlitPixelsNear(const std::vector<GLColor> &expected,
+                          const std::vector<GLColor> &actual,
+                          GLsizei width,
+                          int tolerance,
+                          const std::string &label)
+{
+    ASSERT_EQ(expected.size(), actual.size());
+    size_t mismatches = 0;
+    for (size_t i = 0; i < expected.size(); ++i)
+    {
+        bool near = true;
+        for (size_t c = 0; c < 4; ++c)
+        {
+            near = near && std::abs(int(expected[i][c]) - int(actual[i][c])) <= tolerance;
+        }
+        if (!near)
+        {
+            if (mismatches < 4)
+            {
+                ADD_FAILURE() << label << ": pixel (" << i % width << ", " << i / width << ") is "
+                              << actual[i] << ", expected " << expected[i] << " within "
+                              << tolerance;
+            }
+            ++mismatches;
+        }
+    }
+    EXPECT_EQ(0u, mismatches) << label;
+}
+
+GLColor MakeBlitPatternColor(GLint x, GLint y)
+{
+    return MakeGLColor(x * 20 + 10, y * 25 + 5, (x * 7 + y * 13) % 256, 255);
+}
+
+std::vector<GLColor> MakeBlitPattern(GLsizei width, GLsizei height)
+{
+    std::vector<GLColor> pattern(width * height);
+    for (GLint y = 0; y < height; ++y)
+    {
+        for (GLint x = 0; x < width; ++x)
+        {
+            pattern[y * width + x] = MakeBlitPatternColor(x, y);
+        }
+    }
+    return pattern;
+}
+
+std::vector<GLColor> ReadBlitPixels(GLsizei width, GLsizei height)
+{
+    std::vector<GLColor> pixels(width * height);
+    glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
+    return pixels;
+}
+
+// Attaches a texture with the given contents to the framebuffer bound to GL_FRAMEBUFFER.
+void AttachBlitPatternTexture(GLuint texture,
+                              GLenum internalFormat,
+                              GLenum format,
+                              GLenum type,
+                              GLsizei width,
+                              GLsizei height,
+                              const void *data)
+{
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glTexStorage2D(GL_TEXTURE_2D, 1, internalFormat, width, height);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, width, height, format, type, data);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
+}
+
+// A smooth pattern, for checking GL_LINEAR values.
+std::vector<GLColor> MakeBlitGradient(GLsizei width, GLsizei height)
+{
+    std::vector<GLColor> gradient(width * height);
+    for (GLint y = 0; y < height; ++y)
+    {
+        for (GLint x = 0; x < width; ++x)
+        {
+            gradient[y * width + x] =
+                MakeGLColor(x * 255 / std::max(width - 1, 1), y * 255 / std::max(height - 1, 1),
+                            255 - (x + y) * 255 / std::max(width + height - 2, 1), 255);
+        }
+    }
+    return gradient;
+}
+
+// Fills the default framebuffer with an image of its size.
+void FillDefaultFramebuffer(const std::vector<GLColor> &pixels, GLsizei width, GLsizei height)
+{
+    GLFramebuffer fbo;
+    GLTexture texture;
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    AttachBlitPatternTexture(texture, GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE, width, height,
+                             pixels.data());
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+    glBlitFramebuffer(0, 0, width, height, 0, 0, width, height, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    ASSERT_GL_NO_ERROR();
+    ASSERT_EQ(pixels, ReadBlitPixels(width, height));
+}
+
+constexpr GLColor kBlitClearColor(0x11, 0x22, 0x33, 0xFF);
+
+// Clears dstFramebuffer to kBlitClearColor, blits to it from srcFramebuffer, whose read buffer
+// holds src, and compares the result with the CPU reference. GL_LINEAR blits may differ from the
+// reference by one, except for blits that don't scale, which must be exact.
+void ExpectBlitMatchesReference(GLuint srcFramebuffer,
+                                const std::vector<GLColor> &src,
+                                GLsizei srcWidth,
+                                GLsizei srcHeight,
+                                GLuint dstFramebuffer,
+                                GLsizei dstWidth,
+                                GLsizei dstHeight,
+                                const BlitCase &blit,
+                                GLenum filter,
+                                const BlitCorners *scissor,
+                                const std::string &label)
+{
+    glBindFramebuffer(GL_FRAMEBUFFER, dstFramebuffer);
+    glDisable(GL_SCISSOR_TEST);
+    glClearColor(kBlitClearColor.R / 255.0f, kBlitClearColor.G / 255.0f, kBlitClearColor.B / 255.0f,
+                 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+    if (scissor)
+    {
+        glEnable(GL_SCISSOR_TEST);
+        glScissor(scissor->x0, scissor->y0, scissor->x1 - scissor->x0, scissor->y1 - scissor->y0);
+    }
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, srcFramebuffer);
+    glBlitFramebuffer(blit.src.x0, blit.src.y0, blit.src.x1, blit.src.y1, blit.dst.x0, blit.dst.y0,
+                      blit.dst.x1, blit.dst.y1, GL_COLOR_BUFFER_BIT, filter);
+    glDisable(GL_SCISSOR_TEST);
+    ASSERT_GL_NO_ERROR();
+
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, dstFramebuffer);
+    const std::vector<GLColor> cleared(dstWidth * dstHeight, kBlitClearColor);
+    const std::vector<GLColor> actual = ReadBlitPixels(dstWidth, dstHeight);
+    std::stringstream fullLabel;
+    fullLabel << label << ": " << blit << (scissor ? " with scissor" : "")
+              << (filter == GL_LINEAR ? " with GL_LINEAR" : "");
+    if (filter == GL_NEAREST)
+    {
+        ExpectBlitPixelsEqual(ReferenceNearestBlit(src, srcWidth, srcHeight, cleared, dstWidth,
+                                                   dstHeight, blit, scissor),
+                              actual, dstWidth, fullLabel.str());
+        return;
+    }
+    const bool unscaled = std::abs(int64_t(blit.src.x1) - blit.src.x0) ==
+                              std::abs(int64_t(blit.dst.x1) - blit.dst.x0) &&
+                          std::abs(int64_t(blit.src.y1) - blit.src.y0) ==
+                              std::abs(int64_t(blit.dst.y1) - blit.dst.y0);
+    ExpectBlitPixelsNear(
+        ReferenceLinearBlit(src, srcWidth, srcHeight, cleared, dstWidth, dstHeight, blit, scissor),
+        actual, dstWidth, unscaled ? 0 : 1, fullLabel.str());
+}
+
+// Test scaled and flipped blits whose source or destination is partly outside the framebuffers, to
+// a user and to the default framebuffer, with and without the scissor test. Destination pixels
+// whose source pixel is outside the read framebuffer must not be written.
+TEST_P(BlitFramebufferTest, ScaledBlitsClipToFramebuffers)
+{
+    const std::vector<GLColor> pattern = MakeBlitPattern(kBlitPatternWidth, kBlitPatternHeight);
+
+    GLFramebuffer srcFBO;
+    GLTexture srcTexture;
+    glBindFramebuffer(GL_FRAMEBUFFER, srcFBO);
+    AttachBlitPatternTexture(srcTexture, GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE, kBlitPatternWidth,
+                             kBlitPatternHeight, pattern.data());
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    GLFramebuffer dstFBO;
+    GLRenderbuffer dstRBO;
+    initColorFBO(&dstFBO, &dstRBO, GL_RGBA8, kBlitTargetWidth, kBlitTargetHeight);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    const GLColor clearColor(0x11, 0x22, 0x33, 0xFF);
+    constexpr BlitCorners kScissor = {6, 4, 25, 11};
+    std::vector<BlitCase> cases(std::begin(kScaledBlitCases), std::end(kScaledBlitCases));
+    cases.insert(cases.end(), std::begin(kClippedBlitCases), std::end(kClippedBlitCases));
+
+    for (bool toDefaultFramebuffer : {false, true})
+    {
+        const GLuint dstFramebuffer = toDefaultFramebuffer ? 0 : dstFBO.get();
+        const GLsizei dstWidth      = toDefaultFramebuffer ? getWindowWidth() : kBlitTargetWidth;
+        const GLsizei dstHeight     = toDefaultFramebuffer ? getWindowHeight() : kBlitTargetHeight;
+        const std::vector<GLColor> cleared(dstWidth * dstHeight, clearColor);
+
+        for (GLenum filter : {GL_NEAREST, GL_LINEAR})
+        {
+            for (bool scissored : {false, true})
+            {
+                for (const BlitCase &blit : cases)
+                {
+                    glBindFramebuffer(GL_FRAMEBUFFER, dstFramebuffer);
+                    glDisable(GL_SCISSOR_TEST);
+                    glClearColor(clearColor.R / 255.0f, clearColor.G / 255.0f,
+                                 clearColor.B / 255.0f, 1.0f);
+                    glClear(GL_COLOR_BUFFER_BIT);
+
+                    if (scissored)
+                    {
+                        glEnable(GL_SCISSOR_TEST);
+                        glScissor(kScissor.x0, kScissor.y0, kScissor.x1 - kScissor.x0,
+                                  kScissor.y1 - kScissor.y0);
+                    }
+                    glBindFramebuffer(GL_READ_FRAMEBUFFER, srcFBO);
+                    glBlitFramebuffer(blit.src.x0, blit.src.y0, blit.src.x1, blit.src.y1,
+                                      blit.dst.x0, blit.dst.y0, blit.dst.x1, blit.dst.y1,
+                                      GL_COLOR_BUFFER_BIT, filter);
+                    glDisable(GL_SCISSOR_TEST);
+                    ASSERT_GL_NO_ERROR();
+
+                    glBindFramebuffer(GL_READ_FRAMEBUFFER, dstFramebuffer);
+                    const std::vector<GLColor> expected = ReferenceNearestBlit(
+                        pattern, kBlitPatternWidth, kBlitPatternHeight, cleared, dstWidth,
+                        dstHeight, blit, scissored ? &kScissor : nullptr);
+                    const std::vector<GLColor> actual = ReadBlitPixels(dstWidth, dstHeight);
+                    std::stringstream label;
+                    label << blit << (toDefaultFramebuffer ? " to the default framebuffer" : "")
+                          << (scissored ? " with scissor" : "")
+                          << (filter == GL_LINEAR ? " with GL_LINEAR" : "");
+                    if (filter == GL_NEAREST)
+                    {
+                        ExpectBlitPixelsEqual(expected, actual, dstWidth, label.str());
+                        continue;
+                    }
+                    // With GL_LINEAR, check only which pixels are written. The specification
+                    // doesn't require them to be those of GL_NEAREST, but it is a reasonable
+                    // choice.
+                    size_t mismatches = 0;
+                    for (size_t i = 0; i < expected.size(); ++i)
+                    {
+                        if ((expected[i] == clearColor) != (actual[i] == clearColor) &&
+                            mismatches++ < 4)
+                        {
+                            ADD_FAILURE() << label.str() << ": pixel (" << i % dstWidth << ", "
+                                          << i / dstWidth << ") is " << actual[i] << ", expected "
+                                          << expected[i];
+                        }
+                    }
+                    EXPECT_EQ(0u, mismatches) << label.str();
+                }
+            }
+        }
+    }
+}
+
+// Test scaled, flipped and clipped blits between integer formats of different sizes.
+TEST_P(BlitFramebufferTest, ScaledBlitsBetweenIntegerFormats)
+{
+    std::vector<GLColor32UI> patternUI(kBlitPatternWidth * kBlitPatternHeight);
+    std::vector<GLColor32I> patternI(kBlitPatternWidth * kBlitPatternHeight);
+    std::vector<GLubyte> patternUIData;
+    std::vector<GLshort> patternIData;
+    for (GLint y = 0; y < kBlitPatternHeight; ++y)
+    {
+        for (GLint x = 0; x < kBlitPatternWidth; ++x)
+        {
+            const GLColor color                  = MakeBlitPatternColor(x, y);
+            patternUI[y * kBlitPatternWidth + x] = GLColor32UI(color.R, color.G, color.B, color.A);
+            patternI[y * kBlitPatternWidth + x] =
+                GLColor32I(-color.R, color.G - 128, color.B, -1000 - x - y);
+            patternUIData.insert(patternUIData.end(), {color.R, color.G, color.B, color.A});
+            const GLColor32I &colorI = patternI[y * kBlitPatternWidth + x];
+            patternIData.insert(patternIData.end(),
+                                {static_cast<GLshort>(colorI.R), static_cast<GLshort>(colorI.G),
+                                 static_cast<GLshort>(colorI.B), static_cast<GLshort>(colorI.A)});
+        }
+    }
+
+    GLFramebuffer srcUIFBO;
+    GLTexture srcUITexture;
+    glBindFramebuffer(GL_FRAMEBUFFER, srcUIFBO);
+    AttachBlitPatternTexture(srcUITexture, GL_RGBA8UI, GL_RGBA_INTEGER, GL_UNSIGNED_BYTE,
+                             kBlitPatternWidth, kBlitPatternHeight, patternUIData.data());
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    GLFramebuffer srcIFBO;
+    GLTexture srcITexture;
+    glBindFramebuffer(GL_FRAMEBUFFER, srcIFBO);
+    AttachBlitPatternTexture(srcITexture, GL_RGBA16I, GL_RGBA_INTEGER, GL_SHORT, kBlitPatternWidth,
+                             kBlitPatternHeight, patternIData.data());
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    // The destinations are initialized with uploads.
+    const std::vector<GLColor32UI> clearedUI(kBlitTargetWidth * kBlitTargetHeight,
+                                             GLColor32UI(7, 8, 9, 10));
+    const std::vector<GLColor32I> clearedI(kBlitTargetWidth * kBlitTargetHeight,
+                                           GLColor32I(-7, -8, -9, -10));
+
+    GLFramebuffer dstUIFBO;
+    GLTexture dstUITexture;
+    glBindFramebuffer(GL_FRAMEBUFFER, dstUIFBO);
+    glBindTexture(GL_TEXTURE_2D, dstUITexture);
+    glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA32UI, kBlitTargetWidth, kBlitTargetHeight);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, dstUITexture, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    GLFramebuffer dstIFBO;
+    GLTexture dstITexture;
+    glBindFramebuffer(GL_FRAMEBUFFER, dstIFBO);
+    glBindTexture(GL_TEXTURE_2D, dstITexture);
+    glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA32I, kBlitTargetWidth, kBlitTargetHeight);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, dstITexture, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    std::vector<BlitCase> cases(std::begin(kScaledBlitCases), std::end(kScaledBlitCases));
+    cases.insert(cases.end(), std::begin(kClippedBlitCases), std::end(kClippedBlitCases));
+    for (const BlitCase &blit : cases)
+    {
+        std::stringstream label;
+        label << blit;
+
+        glBindTexture(GL_TEXTURE_2D, dstUITexture);
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, kBlitTargetWidth, kBlitTargetHeight,
+                        GL_RGBA_INTEGER, GL_UNSIGNED_INT, clearedUI.data());
+        glBindFramebuffer(GL_FRAMEBUFFER, dstUIFBO);
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, srcUIFBO);
+        glBlitFramebuffer(blit.src.x0, blit.src.y0, blit.src.x1, blit.src.y1, blit.dst.x0,
+                          blit.dst.y0, blit.dst.x1, blit.dst.y1, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+        ASSERT_GL_NO_ERROR();
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, dstUIFBO);
+        std::vector<GLColor32UI> actualUI(kBlitTargetWidth * kBlitTargetHeight);
+        glReadPixels(0, 0, kBlitTargetWidth, kBlitTargetHeight, GL_RGBA_INTEGER, GL_UNSIGNED_INT,
+                     actualUI.data());
+        ExpectBlitPixelsEqual(
+            ReferenceNearestBlit(patternUI, kBlitPatternWidth, kBlitPatternHeight, clearedUI,
+                                 kBlitTargetWidth, kBlitTargetHeight, blit, nullptr),
+            actualUI, kBlitTargetWidth, label.str() + " RGBA8UI to RGBA32UI");
+
+        glBindTexture(GL_TEXTURE_2D, dstITexture);
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, kBlitTargetWidth, kBlitTargetHeight,
+                        GL_RGBA_INTEGER, GL_INT, clearedI.data());
+        glBindFramebuffer(GL_FRAMEBUFFER, dstIFBO);
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, srcIFBO);
+        glBlitFramebuffer(blit.src.x0, blit.src.y0, blit.src.x1, blit.src.y1, blit.dst.x0,
+                          blit.dst.y0, blit.dst.x1, blit.dst.y1, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+        ASSERT_GL_NO_ERROR();
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, dstIFBO);
+        std::vector<GLColor32I> actualI(kBlitTargetWidth * kBlitTargetHeight);
+        glReadPixels(0, 0, kBlitTargetWidth, kBlitTargetHeight, GL_RGBA_INTEGER, GL_INT,
+                     actualI.data());
+        ExpectBlitPixelsEqual(
+            ReferenceNearestBlit(patternI, kBlitPatternWidth, kBlitPatternHeight, clearedI,
+                                 kBlitTargetWidth, kBlitTargetHeight, blit, nullptr),
+            actualI, kBlitTargetWidth, label.str() + " RGBA16I to RGBA32I");
+    }
+}
+
+// Test same-size blits between two user framebuffers, which can be copies, with the source or the
+// destination partly outside its framebuffer, both rectangles reversed in the same axes, and the
+// scissor cutting each side of the destination.
+TEST_P(BlitFramebufferTest, UnscaledBlitsBetweenUserFramebuffers)
+{
+    const std::vector<GLColor> pattern = MakeBlitPattern(kBlitPatternWidth, kBlitPatternHeight);
+
+    GLFramebuffer srcFBO;
+    GLTexture srcTexture;
+    glBindFramebuffer(GL_FRAMEBUFFER, srcFBO);
+    AttachBlitPatternTexture(srcTexture, GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE, kBlitPatternWidth,
+                             kBlitPatternHeight, pattern.data());
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    GLFramebuffer dstFBO;
+    GLRenderbuffer dstRBO;
+    initColorFBO(&dstFBO, &dstRBO, GL_RGBA8, kBlitTargetWidth, kBlitTargetHeight);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    constexpr BlitCase kCases[] = {
+        // The source is partly outside the read framebuffer.
+        {{-3, -2, 9, 7}, {5, 4, 17, 13}},
+        // The source is partly outside the far edges of the read framebuffer.
+        {{6, 5, 15, 12}, {2, 3, 11, 10}},
+        // The destination is partly outside the right and bottom edges of the draw framebuffer.
+        {{2, 1, 12, 9}, {25, -3, 35, 5}},
+        // The destination is partly outside the left and top edges of the draw framebuffer.
+        {{1, 2, 11, 9}, {-4, 20, 6, 27}},
+        // Both rectangles are reversed in x.
+        {{10, 1, 2, 8}, {20, 4, 12, 11}},
+        // Both rectangles are reversed in y, and the destination is partly outside.
+        {{1, 8, 11, -1}, {3, 30, 13, 21}},
+        // Both rectangles are reversed in both axes, and both are partly outside.
+        {{14, 10, -2, -3}, {28, 16, 12, 3}},
+    };
+    constexpr BlitCorners kScissors[] = {
+        // Cuts the left and bottom sides.
+        {7, 6, 40, 40},
+        // Cuts the right and top sides.
+        {0, 0, 15, 10},
+        // Cuts all sides.
+        {9, 8, 14, 12},
+    };
+
+    for (GLenum filter : {GL_NEAREST, GL_LINEAR})
+    {
+        for (const BlitCase &blit : kCases)
+        {
+            ExpectBlitMatchesReference(srcFBO, pattern, kBlitPatternWidth, kBlitPatternHeight,
+                                       dstFBO, kBlitTargetWidth, kBlitTargetHeight, blit, filter,
+                                       nullptr, "unscaled");
+            for (const BlitCorners &scissor : kScissors)
+            {
+                ExpectBlitMatchesReference(srcFBO, pattern, kBlitPatternWidth, kBlitPatternHeight,
+                                           dstFBO, kBlitTargetWidth, kBlitTargetHeight, blit,
+                                           filter, &scissor, "unscaled");
+            }
+        }
+    }
+}
+
+// Test the values that GL_LINEAR blits write: magnified, minified, flipped, scaled in one axis
+// only, from and to the default framebuffer, and with the filter reading outside the read
+// framebuffer, where it reads as with CLAMP_TO_EDGE. Blits that don't scale must not filter.
+TEST_P(BlitFramebufferTest, LinearBlitValues)
+{
+    const std::vector<GLColor> gradient = MakeBlitGradient(kBlitPatternWidth, kBlitPatternHeight);
+
+    GLFramebuffer srcFBO;
+    GLTexture srcTexture;
+    glBindFramebuffer(GL_FRAMEBUFFER, srcFBO);
+    AttachBlitPatternTexture(srcTexture, GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE, kBlitPatternWidth,
+                             kBlitPatternHeight, gradient.data());
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    GLFramebuffer dstFBO;
+    GLRenderbuffer dstRBO;
+    initColorFBO(&dstFBO, &dstRBO, GL_RGBA8, kBlitTargetWidth, kBlitTargetHeight);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    constexpr BlitCase kCases[] = {
+        // Magnify by 2. The filter reads outside the read framebuffer at the edges.
+        {{0, 0, 12, 9}, {4, 3, 28, 21}},
+        // Magnify by 2, with the destination flipped in both axes.
+        {{0, 0, 12, 9}, {28, 21, 4, 3}},
+        // Magnify by 2, with the source flipped in both axes.
+        {{12, 9, 0, 0}, {4, 3, 28, 21}},
+        // Magnify by 3 in x only.
+        {{2, 1, 10, 8}, {1, 2, 25, 9}},
+        // Minify by 2, where the sample points are between texels.
+        {{0, 0, 12, 8}, {3, 2, 9, 6}},
+        // Magnify by 2, with the source partly outside the read framebuffer.
+        {{-2, -3, 6, 5}, {2, 2, 18, 18}},
+        // Magnify by 2, with the source partly outside the far edges of the read framebuffer.
+        {{6, 5, 14, 12}, {4, 4, 20, 18}},
+        // Same size, flipped in both axes.
+        {{0, 0, 12, 9}, {12, 9, 0, 0}},
+        // Same size, flipped in y and partly outside.
+        {{-3, 2, 9, 11}, {14, 15, 26, 6}},
+    };
+
+    const GLsizei windowWidth  = getWindowWidth();
+    const GLsizei windowHeight = getWindowHeight();
+    for (const BlitCase &blit : kCases)
+    {
+        ExpectBlitMatchesReference(srcFBO, gradient, kBlitPatternWidth, kBlitPatternHeight, dstFBO,
+                                   kBlitTargetWidth, kBlitTargetHeight, blit, GL_LINEAR, nullptr,
+                                   "to a user framebuffer");
+        ExpectBlitMatchesReference(srcFBO, gradient, kBlitPatternWidth, kBlitPatternHeight, 0,
+                                   windowWidth, windowHeight, blit, GL_LINEAR, nullptr,
+                                   "to the default framebuffer");
+    }
+
+    // From the default framebuffer, whose rows are stored flipped. The gradient repeats every 16
+    // texels, so that it changes by 17 per texel, and a sample point off by a fraction of a texel
+    // changes the result by more than the tolerance.
+    const std::vector<GLColor> tile = MakeBlitGradient(16, 16);
+    std::vector<GLColor> windowGradient(windowWidth * windowHeight);
+    for (GLint y = 0; y < windowHeight; ++y)
+    {
+        for (GLint x = 0; x < windowWidth; ++x)
+        {
+            windowGradient[y * windowWidth + x] = tile[(y % 16) * 16 + x % 16];
+        }
+    }
+    FillDefaultFramebuffer(windowGradient, windowWidth, windowHeight);
+    const BlitCase kDefaultFramebufferCases[] = {
+        // Magnify by 2, reading outside the first edges.
+        {{-2, -3, 6, 5}, {2, 2, 18, 18}},
+        // Magnify by 2, reading outside the far edges.
+        {{windowWidth - 6, windowHeight - 5, windowWidth + 2, windowHeight + 3}, {2, 2, 18, 18}},
+        // Magnify by 3 in x and 2 in y, flipped.
+        {{100, 120, 108, 129}, {30, 1, 6, 19}},
+        // Same size, flipped in x.
+        {{100, 120, 112, 129}, {20, 3, 8, 12}},
+    };
+    for (const BlitCase &blit : kDefaultFramebufferCases)
+    {
+        ExpectBlitMatchesReference(0, windowGradient, windowWidth, windowHeight, dstFBO,
+                                   kBlitTargetWidth, kBlitTargetHeight, blit, GL_LINEAR, nullptr,
+                                   "from the default framebuffer");
+    }
+}
+
+// Test blits that are clipped by the default framebuffer, whose rows are stored flipped: from it,
+// with the source partly outside its edges, and to it, with the destination partly outside its far
+// edges.
+TEST_P(BlitFramebufferTest, ClippedBlitsWithDefaultFramebuffer)
+{
+    const GLsizei windowWidth  = getWindowWidth();
+    const GLsizei windowHeight = getWindowHeight();
+
+    const std::vector<GLColor> pattern = MakeBlitPattern(kBlitPatternWidth, kBlitPatternHeight);
+    GLFramebuffer srcFBO;
+    GLTexture srcTexture;
+    glBindFramebuffer(GL_FRAMEBUFFER, srcFBO);
+    AttachBlitPatternTexture(srcTexture, GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE, kBlitPatternWidth,
+                             kBlitPatternHeight, pattern.data());
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    GLFramebuffer dstFBO;
+    GLRenderbuffer dstRBO;
+    initColorFBO(&dstFBO, &dstRBO, GL_RGBA8, kBlitTargetWidth, kBlitTargetHeight);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    constexpr BlitCorners kScissor = {6, 4, 25, 11};
+
+    // To the default framebuffer, partly outside its far edges.
+    const BlitCase kToDefaultFramebufferCases[] = {
+        // Same size.
+        {{0, 0, 12, 9}, {windowWidth - 5, windowHeight - 4, windowWidth + 7, windowHeight + 5}},
+        // Magnify by 2.
+        {{0, 0, 12, 9}, {windowWidth - 9, windowHeight - 7, windowWidth + 15, windowHeight + 11}},
+        // Magnify by 2, flipped in both axes.
+        {{0, 0, 12, 9}, {windowWidth + 15, windowHeight + 11, windowWidth - 9, windowHeight - 7}},
+        // Minify by 2 in y, flipped in x, with the source partly outside too.
+        {{-2, -4, 10, 8}, {windowWidth + 4, windowHeight - 3, windowWidth - 8, windowHeight + 3}},
+    };
+    const BlitCorners kWindowScissor = {windowWidth - 4, windowHeight - 6, windowWidth,
+                                        windowHeight - 1};
+    for (GLenum filter : {GL_NEAREST, GL_LINEAR})
+    {
+        for (const BlitCase &blit : kToDefaultFramebufferCases)
+        {
+            ExpectBlitMatchesReference(srcFBO, pattern, kBlitPatternWidth, kBlitPatternHeight, 0,
+                                       windowWidth, windowHeight, blit, filter, nullptr,
+                                       "to the default framebuffer");
+            ExpectBlitMatchesReference(srcFBO, pattern, kBlitPatternWidth, kBlitPatternHeight, 0,
+                                       windowWidth, windowHeight, blit, filter, &kWindowScissor,
+                                       "to the default framebuffer");
+        }
+    }
+
+    // From the default framebuffer, partly outside its edges.
+    const std::vector<GLColor> windowPattern = MakeBlitPattern(windowWidth, windowHeight);
+    FillDefaultFramebuffer(windowPattern, windowWidth, windowHeight);
+    const BlitCase kFromDefaultFramebufferCases[] = {
+        // Same size, outside the first edges.
+        {{-3, -2, 9, 7}, {5, 4, 17, 13}},
+        // Same size, outside the far edges.
+        {{windowWidth - 6, windowHeight - 5, windowWidth + 3, windowHeight + 2}, {2, 3, 11, 10}},
+        // Magnify by 2, outside the far edges.
+        {{windowWidth - 6, windowHeight - 5, windowWidth + 6, windowHeight + 4}, {2, 3, 26, 21}},
+        // Magnify by 2, flipped in y, outside the far edges.
+        {{windowWidth - 6, windowHeight + 4, windowWidth + 6, windowHeight - 5}, {2, 3, 26, 21}},
+        // Minify by 3, flipped in x, outside the first edges.
+        {{10, -6, -26, 21}, {4, 2, 16, 11}},
+    };
+    for (GLenum filter : {GL_NEAREST, GL_LINEAR})
+    {
+        for (const BlitCase &blit : kFromDefaultFramebufferCases)
+        {
+            ExpectBlitMatchesReference(0, windowPattern, windowWidth, windowHeight, dstFBO,
+                                       kBlitTargetWidth, kBlitTargetHeight, blit, filter, nullptr,
+                                       "from the default framebuffer");
+            ExpectBlitMatchesReference(0, windowPattern, windowWidth, windowHeight, dstFBO,
+                                       kBlitTargetWidth, kBlitTargetHeight, blit, filter, &kScissor,
+                                       "from the default framebuffer");
+        }
+    }
+}
+
+// Test that blits whose rectangles have coordinates near the limits of GLint, which validation
+// accepts as long as the extents fit in a GLint, write exactly the destination pixels whose
+// GL_NEAREST source pixel is inside the read framebuffer, or nothing, with both filters.
+TEST_P(BlitFramebufferTest, BlitsWithCoordinatesNearTheLimitsWriteTheRightPixels)
+{
+    constexpr GLint kMax               = std::numeric_limits<GLint>::max();
+    const std::vector<GLColor> pattern = MakeBlitPattern(kBlitPatternWidth, kBlitPatternHeight);
+    glClearColor(kBlitClearColor.R / 255.0f, kBlitClearColor.G / 255.0f, kBlitClearColor.B / 255.0f,
+                 1.0f);
+
+    GLFramebuffer srcFBO;
+    GLTexture srcTexture;
+    glBindFramebuffer(GL_FRAMEBUFFER, srcFBO);
+    AttachBlitPatternTexture(srcTexture, GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE, kBlitPatternWidth,
+                             kBlitPatternHeight, pattern.data());
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    GLFramebuffer dstFBO;
+    GLRenderbuffer dstRBO;
+    initColorFBO(&dstFBO, &dstRBO, GL_RGBA8, kBlitTargetWidth, kBlitTargetHeight);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    constexpr BlitCase kCases[] = {
+        // Same size, with extents of kMax.
+        {{-kMax + 47, 0, 47, 9}, {-kMax + 47, 0, 47, 9}},
+        // As above, with both rectangles reversed.
+        {{47, 0, -kMax + 47, 9}, {47, 0, -kMax + 47, 9}},
+        // As above, with only the destination reversed, so that nothing is written.
+        {{-kMax + 47, 0, 47, 9}, {47, 0, -kMax + 47, 9}},
+        // Same size, flipped in x, from the largest coordinate.
+        {{kMax, 0, 0, 9}, {-kMax + 27, 0, 27, 9}},
+        // Magnify 2 pixels to kMax.
+        {{0, 0, 2, 9}, {-1073741800, 0, 1073741847, 9}},
+        // Magnify 2 pixels to kMax in both axes.
+        {{0, 0, 2, 2}, {-1073741800, -1073741810, 1073741847, 1073741837}},
+        // Minify kMax pixels to one.
+        {{-1073741818, 0, 1073741829, 9}, {0, 0, 1, 9}},
+        // As above, flipped.
+        {{-1073741818, 0, 1073741829, 9}, {1, 0, 0, 9}},
+        // Minify kMax pixels to 24 in y, so that nothing is written.
+        {{0, -2147483000, 12, 647}, {0, 0, 32, 24}},
+    };
+
+    for (GLenum filter : {GL_NEAREST, GL_LINEAR})
+    {
+        for (bool toDefaultFramebuffer : {false, true})
+        {
+            const GLuint dstFramebuffer = toDefaultFramebuffer ? 0 : dstFBO.get();
+            const GLsizei dstWidth  = toDefaultFramebuffer ? getWindowWidth() : kBlitTargetWidth;
+            const GLsizei dstHeight = toDefaultFramebuffer ? getWindowHeight() : kBlitTargetHeight;
+            const std::vector<GLColor> cleared(dstWidth * dstHeight, kBlitClearColor);
+            for (const BlitCase &blit : kCases)
+            {
+                std::stringstream label;
+                label << blit << (toDefaultFramebuffer ? " to the default framebuffer" : "")
+                      << (filter == GL_LINEAR ? " with GL_LINEAR" : "");
+
+                glBindFramebuffer(GL_FRAMEBUFFER, dstFramebuffer);
+                glClear(GL_COLOR_BUFFER_BIT);
+                glBindFramebuffer(GL_READ_FRAMEBUFFER, srcFBO);
+                glBlitFramebuffer(blit.src.x0, blit.src.y0, blit.src.x1, blit.src.y1, blit.dst.x0,
+                                  blit.dst.y0, blit.dst.x1, blit.dst.y1, GL_COLOR_BUFFER_BIT,
+                                  filter);
+                ASSERT_GL_NO_ERROR();
+                glBindFramebuffer(GL_READ_FRAMEBUFFER, dstFramebuffer);
+                const std::vector<GLColor> expected =
+                    ReferenceNearestBlit(pattern, kBlitPatternWidth, kBlitPatternHeight, cleared,
+                                         dstWidth, dstHeight, blit, nullptr);
+                const std::vector<GLColor> actual = ReadBlitPixels(dstWidth, dstHeight);
+                size_t mismatches                 = 0;
+                for (size_t i = 0; i < expected.size(); ++i)
+                {
+                    if ((expected[i] == kBlitClearColor) != (actual[i] == kBlitClearColor) &&
+                        mismatches++ < 4)
+                    {
+                        ADD_FAILURE()
+                            << label.str() << ": pixel (" << i % dstWidth << ", " << i / dstWidth
+                            << ") is " << actual[i] << ", expected " << expected[i];
+                    }
+                }
+                EXPECT_EQ(0u, mismatches) << label.str();
+            }
+        }
+    }
+}
+
 // Test that glBlitFramebuffer works when the framebuffer attachment level is not zero.  At the same
 // time, the texture's base level is also non-zero.
 TEST_P(BlitFramebufferTestES31, BlitNonZeroLevelSource)

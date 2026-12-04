@@ -94,3 +94,71 @@ std::ostream &operator<<(std::ostream &s, const IndexRange &a)
 }
 
 }  // namespace gl
+
+namespace rx
+{
+
+namespace
+{
+using CheckedInt64 = angle::CheckedNumeric<int64_t>;
+}  // namespace
+
+bool GetBlitWrittenRange(int srcStart,
+                         int srcExtent,
+                         int srcSize,
+                         int dstStart,
+                         int dstExtent,
+                         int dstSize,
+                         int *beginOut,
+                         int *endOut)
+{
+    ASSERT(srcExtent != 0 && dstExtent != 0);
+
+    // The sample point of destination pixel g is (a + g * b) / denominator, which is in
+    // [0, srcSize) when 0 <= a + g * b < denominator * srcSize.
+    CheckedInt64 a           = CheckedInt64(2) * srcStart * dstExtent +
+                               (CheckedInt64(1) - CheckedInt64(2) * dstStart) * srcExtent;
+    CheckedInt64 b           = CheckedInt64(2) * srcExtent;
+    CheckedInt64 denominator = CheckedInt64(2) * dstExtent;
+    if (dstExtent < 0)
+    {
+        a           = -a;
+        b           = -b;
+        denominator = -denominator;
+    }
+    const CheckedInt64 limitMinusA = denominator * srcSize - a;
+    int64_t aValue, bValue, limitMinusAValue;
+    if (!a.AssignIfValid(&aValue) || !b.AssignIfValid(&bValue) ||
+        !limitMinusA.AssignIfValid(&limitMinusAValue))
+    {
+        return false;
+    }
+
+    // |b| is at least 2, so the quotients below are less than 2^62 in magnitude.
+    const int64_t dstEnd = int64_t(dstStart) + dstExtent;
+    int64_t begin        = std::max<int64_t>(std::min<int64_t>(dstStart, dstEnd), 0);
+    int64_t end          = std::min<int64_t>(std::max<int64_t>(dstStart, dstEnd), dstSize);
+    if (bValue > 0)
+    {
+        // -a <= g * b < limit - a.
+        begin = std::max(begin, -FloorDivide(aValue, bValue));
+        end   = std::min(end, CeilDivide(limitMinusAValue, bValue));
+    }
+    else
+    {
+        // a - limit < g * -b <= a.
+        begin = std::max(begin, 1 - CeilDivide(limitMinusAValue, -bValue));
+        end   = std::min(end, FloorDivide(aValue, -bValue) + 1);
+    }
+    if (begin >= end)
+    {
+        *beginOut = 0;
+        *endOut   = 0;
+        return true;
+    }
+    *beginOut = static_cast<int>(begin);
+    *endOut   = static_cast<int>(end);
+    return true;
+}
+
+}  // namespace rx

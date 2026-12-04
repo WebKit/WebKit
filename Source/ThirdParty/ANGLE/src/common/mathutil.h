@@ -1537,6 +1537,40 @@ inline constexpr uint64_t UnsignedCeilDivide64(uint64_t value, uint64_t divisor)
     return (divided + ((value % divisor == 0) ? 0 : 1));
 }
 
+// The floor of numerator / denominator, for a positive denominator. It doesn't overflow.
+inline constexpr int64_t FloorDivide(int64_t numerator, int64_t denominator)
+{
+    ASSERT(denominator > 0);
+    return numerator / denominator - (numerator % denominator < 0 ? 1 : 0);
+}
+
+// The ceiling of numerator / denominator, for a positive denominator. It doesn't overflow.
+inline constexpr int64_t CeilDivide(int64_t numerator, int64_t denominator)
+{
+    ASSERT(denominator > 0);
+    return numerator / denominator + (numerator % denominator > 0 ? 1 : 0);
+}
+
+// In one axis, glBlitFramebuffer() samples the source of destination pixel g, whose center is
+// g + 0.5 in window coordinates, at srcStart + (g + 0.5 - dstStart) * srcExtent / dstExtent, where
+// the starts and the nonzero signed extents are those of the rectangles of the call (OpenGL ES 3.0
+// specification, section 4.3.3). The functions below compute with this exactly, in integers.
+// Validation accepts any rectangles whose extents fit in a GLint, and KHR_no_error contexts skip
+// even that, so they check the arithmetic, in 64 bits, and return false if it overflows.
+
+// Computes [*beginOut, *endOut), the destination pixels in the destination rectangle and in
+// [0, dstSize) whose sample point is in [0, srcSize). These are the pixels whose GL_NEAREST source
+// pixel is inside the read framebuffer, which are those that a blit writes. The range is empty if
+// there are none.
+bool GetBlitWrittenRange(int srcStart,
+                         int srcExtent,
+                         int srcSize,
+                         int dstStart,
+                         int dstExtent,
+                         int dstSize,
+                         int *beginOut,
+                         int *endOut);
+
 #if defined(__has_builtin)
 #    define ANGLE_HAS_BUILTIN(x) __has_builtin(x)
 #else

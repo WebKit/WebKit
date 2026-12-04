@@ -156,14 +156,17 @@ webgpu::ShaderModuleHandle UtilsWgpu::getBlitShaderModule(ContextWgpu *context, 
        << "(in: VertexOutput) -> @location(0) "
           "vec4<"
        << GetWgslTextureComponentTypeFromFormat(dstFormat) << "> {\n";
-
+    // The interpolated texture coordinates are in texels.
     if (key.srcComponentType != GL_INT && key.srcComponentType != GL_UNSIGNED_INT)
     {
-        ss << "    var srcValue = textureSample(t_source, t_sampler, in.texCoord);\n";
+        ss << "    let size = vec2<f32>(textureDimensions(t_source));\n";
+        ss << "    var srcValue = textureSample(t_source, t_sampler, in.texCoord / size);\n";
     }
     else
     {
-        ss << "    var srcValue = textureLoad(t_source, vec2<i32>(floor(in.texCoord)), 0);\n";
+        ss << "    let maxCoord = vec2<i32>(textureDimensions(t_source)) - vec2<i32>(1);\n";
+        ss << "    let coord = clamp(vec2<i32>(floor(in.texCoord)), vec2<i32>(0), maxCoord);\n";
+        ss << "    var srcValue = textureLoad(t_source, coord, 0);\n";
     }
 
     ss << "    var out_rgb = srcValue.rgb;\n";
@@ -175,6 +178,11 @@ webgpu::ShaderModuleHandle UtilsWgpu::getBlitShaderModule(ContextWgpu *context, 
     ss << "    return vec4<" << GetWgslTextureComponentTypeFromFormat(dstFormat)
        << ">(out_rgb, out_a);\n";
     ss << "}\n";
+
+    if (kLogShaders)
+    {
+        ANGLE_LOG(INFO) << ss.str();
+    }
 
     return getShaderModule(context, ss.str());
 }
@@ -194,11 +202,9 @@ webgpu::ShaderModuleHandle UtilsWgpu::getShaderModule(ContextWgpu *context,
 }
 
 angle::Result UtilsWgpu::createPipeline(ContextWgpu *context,
-                                        WgpuPipelineOp op,
                                         angle::FormatID dstFormatID,
                                         const webgpu::ShaderModuleHandle &shader,
                                         webgpu::BindGroupLayoutHandle bindGroupLayout,
-                                        uint8_t stencilWriteMask,
                                         CachedPipeline *cachedPipelineOut)
 {
     webgpu::ShaderModuleHandle shaderModule = shader;
@@ -277,29 +283,32 @@ angle::Result UtilsWgpu::getCopyPipeline(ContextWgpu *context,
     bindGroupLayout = webgpu::BindGroupLayoutHandle::Acquire(
         wgpu, wgpu->deviceCreateBindGroupLayout(device, &bglDesc));
 
-    return createPipeline(context, WgpuPipelineOp::ImageCopy, dstFormatID, shader,
-                          std::move(bindGroupLayout), 0, cachedPipelineOut);
+    return createPipeline(context, dstFormatID, shader, std::move(bindGroupLayout),
+                          cachedPipelineOut);
 }
 
 angle::Result UtilsWgpu::getBlitPipeline(ContextWgpu *context,
-                                         WgpuPipelineOp op,
-                                         GLenum srcComponentType,
-                                         angle::FormatID dstFormatID,
-                                         const webgpu::ShaderModuleHandle &shader,
-                                         CachedPipeline *cachedPipelineOut,
-                                         uint8_t stencilWriteMask)
+                                         const BlitKey &key,
+                                         const CachedPipeline **cachedPipelineOut)
 {
+    BlitPipelineCache::iterator it = mBlitPipelineCache.find(key);
+    if (it != mBlitPipelineCache.end())
+    {
+        *cachedPipelineOut = &it->second;
+        return angle::Result::Continue;
+    }
+
     WGPUBindGroupLayoutEntry bglEntries[2] = {WGPU_BIND_GROUP_LAYOUT_ENTRY_INIT,
                                               WGPU_BIND_GROUP_LAYOUT_ENTRY_INIT};
     bglEntries[0].binding                  = 0;
     bglEntries[0].visibility               = WGPUShaderStage_Fragment;
     bglEntries[0].texture.viewDimension    = WGPUTextureViewDimension_2D;
-    bglEntries[0].texture.sampleType       = GetWgpuTextureSampleType(srcComponentType);
+    bglEntries[0].texture.sampleType       = GetWgpuTextureSampleType(key.srcComponentType);
 
     bglEntries[1].binding      = 1;
     bglEntries[1].visibility   = WGPUShaderStage_Fragment;
     bglEntries[1].sampler.type = WGPUSamplerBindingType_Filtering;
-    if (srcComponentType == GL_INT || srcComponentType == GL_UNSIGNED_INT)
+    if (key.srcComponentType == GL_INT || key.srcComponentType == GL_UNSIGNED_INT)
     {
         bglEntries[1].sampler.type = WGPUSamplerBindingType_NonFiltering;
     }
@@ -314,8 +323,15 @@ angle::Result UtilsWgpu::getBlitPipeline(ContextWgpu *context,
     bindGroupLayout = webgpu::BindGroupLayoutHandle::Acquire(
         wgpu, wgpu->deviceCreateBindGroupLayout(device, &bglDesc));
 
-    return createPipeline(context, op, dstFormatID, shader, std::move(bindGroupLayout),
-                          stencilWriteMask, cachedPipelineOut);
+    webgpu::ShaderModuleHandle shaderModule = getBlitShaderModule(context, key);
+    CachedPipeline newCachedPipeline;
+    ANGLE_TRY(createPipeline(context, key.dstActualFormatID, shaderModule,
+                             std::move(bindGroupLayout), &newCachedPipeline));
+    std::pair<BlitPipelineCache::iterator, bool> inserted =
+        mBlitPipelineCache.emplace(key, std::move(newCachedPipeline));
+    *cachedPipelineOut = &inserted.first->second;
+
+    return angle::Result::Continue;
 }
 
 angle::Result UtilsWgpu::getClearPipeline(ContextWgpu *context,
@@ -578,21 +594,14 @@ angle::Result UtilsWgpu::copyImage(ContextWgpu *context,
                     destArea, sourceArea, srcSize, srcFlipY, dstFlipY, false, scissor, 0);
 }
 
-angle::Result UtilsWgpu::blit(ContextWgpu *context,
-                              webgpu::TextureViewHandle src,
-                              webgpu::TextureViewHandle dst,
-                              const gl::Rectangle &sourceArea,
-                              const gl::Rectangle &destArea,
-                              const WGPUExtent3D &srcSize,
-                              const WGPUExtent3D &dstSize,
-                              GLenum filter,
-                              bool srcFlipY,
-                              bool dstFlipY,
-                              uint32_t srcSamples,
-                              const angle::Format &srcFormat,
-                              angle::FormatID dstIntendedFormatID,
-                              angle::FormatID dstActualFormatID,
-                              const gl::Rectangle *scissor)
+angle::Result UtilsWgpu::blitColor(ContextWgpu *context,
+                                   const BlitParams &params,
+                                   const webgpu::TextureViewHandle &src,
+                                   uint32_t srcSamples,
+                                   const angle::Format &srcFormat,
+                                   const webgpu::TextureViewHandle &dst,
+                                   angle::FormatID dstIntendedFormatID,
+                                   angle::FormatID dstActualFormatID)
 {
     const DawnProcTable *wgpu              = webgpu::GetProcs(context);
     const angle::Format &dstIntendedFormat = angle::Format::Get(dstIntendedFormatID);
@@ -603,32 +612,17 @@ angle::Result UtilsWgpu::blit(ContextWgpu *context,
     key.dstActualFormatID             = dstActualFormatID;
     key.dstIntentedFormatHasAlphaBits = dstIntendedFormat.alphaBits != 0;
     key.srcSamples                    = srcSamples;
-    key.filter                        = filter;
-    key.stencilWriteMask              = 0;
+    key.filter                        = params.filter;
 
     const CachedPipeline *cachedPipeline = nullptr;
-    BlitPipelineCache::iterator it       = mBlitPipelineCache.find(key);
-    if (it != mBlitPipelineCache.end())
-    {
-        cachedPipeline = &it->second;
-    }
-    else
-    {
-        webgpu::ShaderModuleHandle shaderModule = getBlitShaderModule(context, key);
-        CachedPipeline newCachedPipeline;
-        ANGLE_TRY(getBlitPipeline(context, key.op, key.srcComponentType, key.dstActualFormatID,
-                                  shaderModule, &newCachedPipeline, key.stencilWriteMask));
-        std::pair<BlitPipelineCache::iterator, bool> inserted =
-            mBlitPipelineCache.emplace(key, std::move(newCachedPipeline));
-        cachedPipeline = &inserted.first->second;
-    }
+    ANGLE_TRY(getBlitPipeline(context, key, &cachedPipeline));
 
     WGPUSamplerDescriptor samplerDesc = WGPU_SAMPLER_DESCRIPTOR_INIT;
     samplerDesc.addressModeU          = WGPUAddressMode_ClampToEdge;
     samplerDesc.addressModeV          = WGPUAddressMode_ClampToEdge;
     samplerDesc.addressModeW          = WGPUAddressMode_ClampToEdge;
     samplerDesc.maxAnisotropy         = 1;
-    if (filter == GL_LINEAR)
+    if (params.filter == GL_LINEAR)
     {
         samplerDesc.magFilter = WGPUFilterMode_Linear;
         samplerDesc.minFilter = WGPUFilterMode_Linear;
@@ -641,9 +635,6 @@ angle::Result UtilsWgpu::blit(ContextWgpu *context,
 
     webgpu::SamplerHandle sampler = webgpu::SamplerHandle::Acquire(
         wgpu, wgpu->deviceCreateSampler(context->getDevice().get(), &samplerDesc));
-
-    bool srcTextureCoordsNormalized = (srcSamples <= 1 && key.srcComponentType != GL_INT &&
-                                       key.srcComponentType != GL_UNSIGNED_INT);
 
     WGPUBindGroupDescriptor bgDesc  = WGPU_BIND_GROUP_DESCRIPTOR_INIT;
     WGPUBindGroupEntry bgEntries[2] = {WGPU_BIND_GROUP_ENTRY_INIT, WGPU_BIND_GROUP_ENTRY_INIT};
@@ -660,8 +651,22 @@ angle::Result UtilsWgpu::blit(ContextWgpu *context,
     bindGroup = webgpu::BindGroupHandle::Acquire(
         wgpu, wgpu->deviceCreateBindGroup(context->getDevice().get(), &bgDesc));
 
-    return drawQuad(context, key.op, dst, dstSize, cachedPipeline, bindGroup, destArea, sourceArea,
-                    srcSize, srcFlipY, dstFlipY, srcTextureCoordsNormalized, scissor, 0);
+    webgpu::PackedRenderPassDescriptor renderPassDesc;
+    webgpu::PackedRenderPassColorAttachment colorAttachment;
+    colorAttachment.view       = dst;
+    colorAttachment.loadOp     = WGPULoadOp_Load;
+    colorAttachment.storeOp    = WGPUStoreOp_Store;
+    colorAttachment.depthSlice = WGPU_DEPTH_SLICE_UNDEFINED;
+    renderPassDesc.colorAttachments.push_back(colorAttachment);
+
+    ANGLE_TRY(startBlitRenderPass(context, params, renderPassDesc));
+
+    webgpu::CommandBuffer &commandBuffer = context->getCommandBuffer();
+    commandBuffer.setPipeline(cachedPipeline->pipeline);
+    commandBuffer.setBindGroup(0, bindGroup);
+    commandBuffer.draw(4, 1, 0, 0);
+
+    return context->endRenderPass(webgpu::RenderPassClosureReason::CopyImage);
 }
 
 angle::Result UtilsWgpu::clear(ContextWgpu *context, ClearParams params)
@@ -936,6 +941,61 @@ angle::Result UtilsWgpu::drawQuad(ContextWgpu *context,
     commandBuffer.draw(4, 1, 0, 0);
 
     ANGLE_TRY(context->endRenderPass(webgpu::RenderPassClosureReason::CopyImage));
+
+    return angle::Result::Continue;
+}
+
+angle::Result UtilsWgpu::startBlitRenderPass(
+    ContextWgpu *context,
+    const BlitParams &params,
+    const webgpu::PackedRenderPassDescriptor &renderPassDesc)
+{
+    const DawnProcTable *wgpu = webgpu::GetProcs(context);
+
+    ANGLE_TRY(context->endRenderPass(webgpu::RenderPassClosureReason::CopyImage));
+    ANGLE_TRY(context->startRenderPass(renderPassDesc));
+
+    // Normalized device coordinates have y up, and y = 1 is texel row 0 of the destination. The
+    // quad covers the destination texels that the blit writes.
+    const gl::Rectangle dstScissor = params.geometry.dstScissor();
+    const float dstWidth           = static_cast<float>(params.dstSize.width);
+    const float dstHeight          = static_cast<float>(params.dstSize.height);
+    const float x0                 = dstScissor.x0() / dstWidth * 2.0f - 1.0f;
+    const float x1                 = dstScissor.x1() / dstWidth * 2.0f - 1.0f;
+    const float y0                 = 1.0f - dstScissor.y0() / dstHeight * 2.0f;
+    const float y1                 = 1.0f - dstScissor.y1() / dstHeight * 2.0f;
+
+    // The source coordinate, in texels, of the center of destination texel dstBegin + m is
+    // texOffset + m * texScale, which the texture coordinates interpolate.
+    auto texCoord = [](const BlitAxis &axis, int dstEdge) {
+        return static_cast<float>(axis.texOffset + (dstEdge - axis.dstBegin - 0.5) * axis.texScale);
+    };
+    const BlitAxis &bx = params.geometry.x;
+    const BlitAxis &by = params.geometry.y;
+    const float u0     = texCoord(bx, bx.dstBegin);
+    const float u1     = texCoord(bx, bx.dstEnd);
+    const float v0     = texCoord(by, by.dstBegin);
+    const float v1     = texCoord(by, by.dstEnd);
+
+    const CopyVertex vertices[4] = {
+        {{x0, y0}, {u0, v0}},
+        {{x1, y0}, {u1, v0}},
+        {{x0, y1}, {u0, v1}},
+        {{x1, y1}, {u1, v1}},
+    };
+
+    WGPUBufferDescriptor bufferDesc   = WGPU_BUFFER_DESCRIPTOR_INIT;
+    bufferDesc.size                   = sizeof(vertices);
+    bufferDesc.usage                  = WGPUBufferUsage_Vertex | WGPUBufferUsage_CopyDst;
+    webgpu::BufferHandle vertexBuffer = webgpu::BufferHandle::Acquire(
+        wgpu, wgpu->deviceCreateBuffer(context->getDevice().get(), &bufferDesc));
+    wgpu->queueWriteBuffer(context->getQueue().get(), vertexBuffer.get(), 0, vertices,
+                           sizeof(vertices));
+
+    webgpu::CommandBuffer &commandBuffer = context->getCommandBuffer();
+    commandBuffer.setVertexBuffer(0, vertexBuffer, 0, sizeof(vertices));
+    commandBuffer.setViewport(0, 0, dstWidth, dstHeight, /*minDepth=*/0, /*maxDepth=*/1);
+    commandBuffer.setScissorRect(dstScissor.x, dstScissor.y, dstScissor.width, dstScissor.height);
 
     return angle::Result::Continue;
 }
