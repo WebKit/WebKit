@@ -37,6 +37,7 @@
 #import "RemoteScrollingCoordinatorProxyMac.h"
 #import "TransientZoomState.h"
 #import "VisibleContentRectUpdateInfo.h"
+#import "WebFrameProxy.h"
 #import "WebPageProxy.h"
 #import "WebPreferences.h"
 #import "WebProcessPool.h"
@@ -52,6 +53,7 @@
 #import <pal/spi/mac/NSScrollerImpSPI.h>
 #import <wtf/ApproximateTime.h>
 #import <wtf/BlockObjCExceptions.h>
+#import <wtf/Borrow.h>
 #import <wtf/SetForScope.h>
 #import <wtf/TZoneMallocInlines.h>
 #import <wtf/cocoa/TypeCastsCocoa.h>
@@ -136,6 +138,7 @@ RemoteLayerTreeDrawingAreaProxyMac::RemoteLayerTreeDrawingAreaProxyMac(WebPagePr
     : RemoteLayerTreeDrawingAreaProxy(pageProxy, webProcessProxy)
     , m_displayLinkClient(RemoteLayerTreeDisplayLinkClient::create(pageProxy.identifier()))
     , m_processPool(pageProxy.configuration().processPool())
+    , m_findOverlay(makeUniqueRef<RemoteLayerTreeFindOverlay>(*this))
 {
 }
 
@@ -228,12 +231,42 @@ void RemoteLayerTreeDrawingAreaProxyMac::layoutBannerLayers(const RemoteLayerTre
     }
 }
 
-void RemoteLayerTreeDrawingAreaProxyMac::didCommitLayerTree(IPC::Connection&, const RemoteLayerTreeTransaction& transaction, const RemoteScrollingCoordinatorTransaction&, const std::optional<MainFrameData>& mainFrameData, const TransactionID& transactionID)
+static RefPtr<WebFrameProxy> storeFindOverlayData(IPC::Connection& connection, WebPageProxy& page, const RemoteLayerTreeTransaction::FindOverlayData& data, std::optional<FrameIdentifier> rootFrameID)
 {
+    RefPtr rootFrame { WebFrameProxy::webFrame(rootFrameID) };
+    if (!rootFrame || rootFrame->page() != &page || !rootFrame->process().hasConnection(connection))
+        return nullptr;
+
+    Vector<FloatRect> matchRects { data.matchRects };
+    matchRects.removeAllMatching([](auto& rect) {
+        return !std::isfinite(rect.x()) || !std::isfinite(rect.y()) || !std::isfinite(rect.width()) || !std::isfinite(rect.height());
+    });
+
+    // Not a MESSAGE_CHECK because a child frame can move to another process while a layer tree commit is in flight.
+    HashMap<FrameIdentifier, IntPoint> remoteChildOrigins;
+    for (auto& [childFrameID, origin] : borrow(data.remoteChildOrigins)) {
+        RefPtr childFrame { WebFrameProxy::webFrame(childFrameID) };
+        RefPtr parentFrame { childFrame ? childFrame->parentFrame() : nullptr };
+        if (parentFrame && &childFrame->process() != &parentFrame->process() && parentFrame->rootFrame().ptr() == rootFrame)
+            remoteChildOrigins.add(childFrameID, origin);
+    }
+
+    rootFrame->setFindOverlayData({ data.rootContentsLayerID, WTF::move(matchRects), WTF::move(remoteChildOrigins) });
+    return rootFrame;
+}
+
+void RemoteLayerTreeDrawingAreaProxyMac::didCommitLayerTree(IPC::Connection& connection, const RemoteLayerTreeTransaction& transaction, const RemoteScrollingCoordinatorTransaction& scrollingTransaction, const std::optional<MainFrameData>& mainFrameData, const TransactionID& transactionID)
+{
+    RefPtr page { this->page() };
+    if (page && transaction.findOverlayData()) {
+        if (RefPtr rootFrame { storeFindOverlayData(connection, *page, *transaction.findOverlayData(), scrollingTransaction.rootFrameIdentifier()) })
+            m_findOverlay->matchRectsDidChange(rootFrame->frameID());
+    }
+    m_findOverlay->setNeedsUpdate();
+
     if (!mainFrameData)
         return;
 
-    RefPtr page = this->page();
     const auto& mainFrameCommitData = *mainFrameData;
 
     m_pageScalingLayerID = mainFrameCommitData.pageScalingLayerID;
@@ -1338,12 +1371,68 @@ void RemoteLayerTreeDrawingAreaProxyMac::viewIsBecomingVisible()
 {
     m_shouldLogNextObserverChange = true;
     m_shouldLogNextDisplayRefresh = true;
+    m_findOverlay->visibilityDidChange();
 }
 
 void RemoteLayerTreeDrawingAreaProxyMac::viewIsBecomingInvisible()
 {
     m_shouldLogNextObserverChange = false;
     m_shouldLogNextDisplayRefresh = false;
+    m_findOverlay->visibilityDidChange();
+}
+
+void RemoteLayerTreeDrawingAreaProxyMac::didHideContentUntilUpdate()
+{
+    m_findOverlay->visibilityDidChange();
+}
+
+bool RemoteLayerTreeDrawingAreaProxyMac::usesUIProcessFindOverlay() const
+{
+    return m_findOverlay->hasRootContentsLayerID();
+}
+
+void RemoteLayerTreeDrawingAreaProxyMac::showFindOverlay()
+{
+    m_findOverlay->show();
+}
+
+void RemoteLayerTreeDrawingAreaProxyMac::hideFindOverlay()
+{
+    m_findOverlay->hide();
+}
+
+void RemoteLayerTreeDrawingAreaProxyMac::clearFindOverlayMatchRectsInProcess(WebCore::ProcessIdentifier processIdentifier)
+{
+    m_findOverlay->clearMatchRectsInProcess(processIdentifier);
+}
+
+// Called during the layer tree commit because a fade stops if a Core Animation commit detaches the container.
+void RemoteLayerTreeDrawingAreaProxyMac::didUpdateLayerTreeWithMainFrameData(const MainFrameData& mainFrameData)
+{
+    if (mainFrameData.usesUIProcessFindOverlay)
+        m_findOverlay->setRootContentsLayerID(mainFrameData.findOverlayRootContentsLayerID.asOptional(), mainFrameData.documentOverlayRootLayerID.asOptional());
+    else
+        m_findOverlay->reset();
+}
+
+void RemoteLayerTreeDrawingAreaProxyMac::layerTreeDidChangeOutsideCommit()
+{
+    m_findOverlay->setNeedsUpdate();
+}
+
+void RemoteLayerTreeDrawingAreaProxyMac::findOverlayStatisticsForTesting(CompletionHandler<void(RemoteLayerTreeFindOverlay::Statistics&&)>&& completionHandler)
+{
+    m_findOverlay->statisticsForTesting(WTF::move(completionHandler));
+}
+
+Vector<WebCore::FloatRect> RemoteLayerTreeDrawingAreaProxyMac::findOverlayHoleRectsForTesting() const
+{
+    return m_findOverlay->holeRectsForTesting();
+}
+
+void RemoteLayerTreeDrawingAreaProxyMac::setFindOverlayHoldsRasterResultsForTesting(bool holdsRasterResults)
+{
+    m_findOverlay->setHoldsRasterResultsForTesting(holdsRasterResults);
 }
 
 std::optional<WebCore::FramesPerSecond> RemoteLayerTreeDrawingAreaProxyMac::displayNominalFramesPerSecond()
@@ -1374,6 +1463,7 @@ void RemoteLayerTreeDrawingAreaProxyMac::didRefreshDisplay()
 void RemoteLayerTreeDrawingAreaProxyMac::didChangeViewExposedRect()
 {
     RemoteLayerTreeDrawingAreaProxy::didChangeViewExposedRect();
+    m_findOverlay->setNeedsUpdate();
     updateDebugIndicatorPosition();
 }
 
