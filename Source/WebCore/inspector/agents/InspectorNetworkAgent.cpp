@@ -374,7 +374,8 @@ void InspectorNetworkAgent::didReceiveResponse(ResourceLoaderIdentifier identifi
     // FIXME: <webkit.org/b/216125> 304 Not Modified responses for XHR/Fetch do not have all their information from the cache.
     if (isNotModified && (type == ResourceType::XHR || type == ResourceType::Fetch) && (!cachedResource || !cachedResource->encodedSize())) {
         if (auto previousResourceData = m_resourcesData->dataForURL(response.url().string()); previousResourceData && previousResourceData->hasContent()) {
-            m_resourcesData->setResourceContent(requestId, previousResourceData->content(), previousResourceData->base64Encoded());
+            // Copy the content: making room for it can evict previousResourceData and clear its content.
+            m_resourcesData->setResourceContent(requestId, String { previousResourceData->content() }, previousResourceData->base64Encoded());
 
             resourceResponse->setString("mimeType"_s, previousResourceData->mimeType());
 
