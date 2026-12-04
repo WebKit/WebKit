@@ -30,6 +30,7 @@
 
 #import "CapturePromptUtilities.h"
 #import "MediaPermissionUtilities.h"
+#import "TabCapturePickerBanner.h"
 #import "WKWebViewInternal.h"
 #import "WKWebViewPrivate.h"
 #import "WebInspectorUtilities.h"
@@ -347,6 +348,12 @@ void TabCapturePicker::start()
     }).get()];
 
     updateOverlays();
+
+    // We show the banner asynchronously in case we are called synchronously before the getDisplayMedia prompt is fully town down.
+    RunLoop::mainSingleton().dispatch([weakThis = WeakPtr { *this }] {
+        if (RefPtr protectedThis = weakThis)
+            protectedThis->showBanner();
+    });
 }
 
 void TabCapturePicker::cancel()
@@ -426,6 +433,24 @@ void TabCapturePicker::installOverlay(WebPageProxy& page)
     m_overlays.append({ WTF::move(overlay), page });
 }
 
+void TabCapturePicker::showBanner()
+{
+    if (!m_callback)
+        return;
+
+    RefPtr requestingPage = m_requestingPage;
+    RetainPtr requestingWebView = requestingPage ? requestingPage->cocoaView() : nullptr;
+    RetainPtr screen = [[requestingWebView window] screen];
+    if (!screen)
+        screen = [NSScreen mainScreen];
+
+    m_banner = adoptNS([[WKTabCapturePickerBanner alloc] initWithScreen:screen cancelBlock:makeBlockPtr([weakThis = WeakPtr { *this }] {
+        if (RefPtr protectedThis = weakThis)
+            protectedThis->finish(nullptr);
+    }).get()]);
+    [m_banner makeKeyAndOrderFront:nil];
+}
+
 void TabCapturePicker::selectWindow(NSWindow *window)
 {
     if (!window)
@@ -454,6 +479,8 @@ void TabCapturePicker::stop()
 {
     for (auto& overlay : std::exchange(m_overlays, { }))
         [overlay.view invalidate];
+    if (RetainPtr banner = std::exchange(m_banner, nullptr))
+        [banner invalidate];
     if (m_windowWillCloseObserver) {
         [[NSNotificationCenter defaultCenter] removeObserver:m_windowWillCloseObserver];
         m_windowWillCloseObserver = nullptr;

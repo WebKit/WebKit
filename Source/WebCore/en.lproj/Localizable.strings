@@ -367,6 +367,9 @@
 /* Title for file button used in HTML forms for media files */
 "Choose Media (Single)" = "Choose Media (Single)";
 
+/* Title of the banner shown while the tab capture picker is shown */
+"Choose a Tab to Share" = "Choose a Tab to Share";
+
 /* menu item in Recent Searches menu that empties menu's contents */
 "Clear Recent Searches" = "Clear Recent Searches";
 
@@ -1413,6 +1416,9 @@
 
 /* Title for Share action button */
 "Share…" = "Share…";
+
+/* Tooltip of the button of the tab capture picker banner that shows all the application windows */
+"Show All Windows" = "Show All Windows";
 
 /* Show colors context menu item */
 "Show Colors" = "Show Colors";
