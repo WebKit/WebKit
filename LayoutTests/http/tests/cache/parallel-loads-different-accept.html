@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="/js-test-resources/js-test.js"></script>
+</head>
+<body>
+<script>
+description("Two loads of one URL that start at the same time with different Accept headers must each get the response for their own Accept header, even though the response sends Vary: Accept and Cache-Control: no-store (https://bugs.webkit.org/show_bug.cgi?id=333023).");
+window.jsTestIsAsync = true;
+
+function xhrLoad(url, accept)
+{
+    return new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest;
+        xhr.open("GET", url);
+        xhr.setRequestHeader("Accept", accept);
+        xhr.onload = () => resolve(xhr.responseText);
+        xhr.onerror = () => reject(new Error("XMLHttpRequest to " + url + " failed"));
+        xhr.send();
+    });
+}
+
+function fetchLoad(url, accept)
+{
+    return fetch(url, { headers: { "Accept": accept } }).then(response => response.text());
+}
+
+async function check(name, load)
+{
+    const url = "/cache/resources/echo-accept-no-store.py?" + name;
+    // Both loads start in this task, so the first is still loading when the second starts.
+    const first = load(url, "application/x-a");
+    const second = load(url, "application/x-b");
+    window.firstBody = await first;
+    window.secondBody = await second;
+    debug(name + ":");
+    shouldBeEqualToString("firstBody", "application/x-a");
+    shouldBeEqualToString("secondBody", "application/x-b");
+}
+
+(async () => {
+    try {
+        await check("xhr", xhrLoad);
+        await check("fetch", fetchLoad);
+    } catch (e) {
+        testFailed(e.message);
+    }
+    finishJSTest();
+})();
+</script>
+</body>
+</html>
