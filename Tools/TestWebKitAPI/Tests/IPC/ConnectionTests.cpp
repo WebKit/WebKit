@@ -1169,15 +1169,6 @@ TEST_P(ConnectionTestABBA, ReceiveAlreadyInvalidatedClientNoAssert)
     }
 }
 
-// DISABLED: currently cannot test that wait on unopened connection causes InvalidConnection,
-// since that will crash. The semantics are that isValid() == true for unopened connection,
-// which doesn't make much sense.
-TEST_P(ConnectionTestABBA, DISABLED_UnopenedWaitForAndDispatchImmediatelyIsInvalidConnection)
-{
-    IPC::Error error = a()->waitForAndDispatchImmediately<MockTestMessage1>(0, kWaitForAbsenceTimeout);
-    EXPECT_EQ(IPC::Error::InvalidConnection, error);
-}
-
 TEST_P(ConnectionTestABBA, InvalidatedWaitForAndDispatchImmediatelyIsInvalidConnection)
 {
     ASSERT_TRUE(openA());
@@ -1915,56 +1906,6 @@ TEST_P(ConnectionRunLoopTest, RunLoopSendWithPromisedReplyOrder)
 
     for (uint64_t i = 0u; i < counter; ++i)
         EXPECT_EQ(replies[i], i);
-    runLoop->dispatch([&] {
-        b()->invalidate();
-    });
-    localReferenceBarrier();
-}
-
-// This API contract does not make sense. Not only that, but there is no good way currently
-// to capture this in a thread-safe way (construct completion handler in a thread-safe way
-// so that it would assert that it would execute in the run loop thread). This is disabled
-// until the API contract is changed.
-TEST_P(ConnectionRunLoopTest, DISABLED_RunLoopSendAsyncOnAnotherRunLoopDispatchesOnConnectionRunLoop)
-{
-    ASSERT_TRUE(openA());
-    aClient().setAsyncMessageHandler([&] (IPC::Connection&, IPC::Decoder& decoder) -> bool {
-        auto listenerID = decoder.asyncReplyID().toUInt64();
-        decoder.markHandled();
-        auto encoder = makeUniqueRef<IPC::Encoder>(MockTestMessageWithAsyncReply1::asyncMessageReplyName(), listenerID);
-        encoder.get() << decoder.destinationID();
-        a()->sendSyncReply(WTF::move(encoder));
-        return true;
-    });
-    HashSet<uint64_t> replies;
-
-    auto runLoop = createRunLoop(RUN_LOOP_NAME);
-    dispatchSync(runLoop, [&] {
-        ASSERT_TRUE(openB());
-    });
-
-    BinarySemaphore semaphore;
-    auto otherRunLoop = createRunLoop(RUN_LOOP_NAME);
-    otherRunLoop->dispatch([&] {
-        for (uint64_t i = 100u; i < 160u; ++i) {
-            b()->sendWithAsyncReply(MockTestMessageWithAsyncReply1 { }, [&] (uint64_t value) {
-                EXPECT_GE(value, 100u);
-                // These should be dispatched on `runLoop` above, which does not make much sense.
-                replies.add(value);
-            }, i);
-        }
-        // Halt the runloop for a proof that the async replies are not processed on
-        // this run loop.
-        semaphore.wait();
-    });
-    dispatchAndWait(runLoop, [&] {
-        while (replies.size() < 60u)
-            RunLoop::currentSingleton().cycle();
-    });
-
-    for (uint64_t i = 100u; i < 160u; ++i)
-        EXPECT_TRUE(replies.contains(i));
-    semaphore.signal();
     runLoop->dispatch([&] {
         b()->invalidate();
     });

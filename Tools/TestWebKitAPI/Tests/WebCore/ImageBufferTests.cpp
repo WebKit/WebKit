@@ -35,7 +35,6 @@
 #include <WebCore/PixelBuffer.h>
 #include <cmath>
 #include <type_traits>
-#include <wtf/MemoryFootprint.h>
 
 namespace TestWebKitAPI {
 using namespace WebCore;
@@ -215,63 +214,6 @@ TEST(ImageBufferTests, DrawPatternScalesSourceRectByResolutionScale)
     destination->context().drawPattern(*source, logicalRect, logicalRect, patternTransform, { }, { }, { CompositeOperator::Copy, InterpolationQuality::DoNotInterpolate });
 
     EXPECT_TRUE(hasTestPattern(*destination, 0));
-}
-
-// Test that drawing an accelerated ImageBuffer to an unaccelerated does not store extra
-// memory to the accelerated ImageBuffer.
-// FIXME: The test is disabled as it appears that WTF::memoryFootprint() is not exact enough to
-// test that GraphicsContext::drawImageBitmap() does not keep extra memory around.
-// However, if the test is paused at the memory measurement location and the process is inspected
-// manually with the memory tools, the footprint is as expected, e.g. drawBitmapImage does not
-// persist additional memory.
-TEST(ImageBufferTests, DISABLED_DrawImageBufferDoesNotReferenceExtraMemory)
-{
-    auto colorSpace = ColorSpace::SRGB();
-    auto pixelFormat = PixelFormat::BGRA8;
-    FloatSize logicalSize { 4096, 4096 };
-    float scale = 1;
-    size_t footprintError = 1024 * 1024;
-    size_t logicalSizeBytes = logicalSize.width() * logicalSize.height() * 4;
-    // FIXME: Logically this fuzz amount  should not exist.
-    // WTF::memoryFootprint() does not return the same amount of memory as
-    // the `footprint` command or the leak tools.
-    // At the time of writing, the bug case would report drawImageBitmap footprint
-    // as ~130mb, and fixed case would report ~67mb.
-    size_t drawImageBitmapUnaccountedFootprint = logicalSizeBytes + 3 * 1024 * 1024;
-
-    {
-        // Make potential accelerated drawing backend instantiate roughly the global structures needed for this test.
-        auto accelerated = ImageBuffer::create(logicalSize, RenderingMode::Accelerated, RenderingPurpose::Unspecified, scale, colorSpace, pixelFormat);
-        auto fillRect = FloatRect { { }, logicalSize };
-        accelerated->context().fillRect(fillRect, Color::green);
-        EXPECT_TRUE(imageBufferPixelIs(Color::green, *accelerated, fillRect.maxXMaxYCorner() + FloatPoint(-1, -1)));
-    }
-    WTF::releaseFastMallocFreeMemory();
-    auto initialFootprint = memoryFootprint();
-    auto lastFootprint = initialFootprint;
-    EXPECT_GT(lastFootprint, 0u);
-
-    auto accelerated = ImageBuffer::create(logicalSize, RenderingMode::Accelerated, RenderingPurpose::Unspecified, scale, colorSpace, pixelFormat);
-    auto fillRect = FloatRect { { }, logicalSize };
-    accelerated->context().fillRect(fillRect, Color::green);
-    accelerated->flushDrawingContext();
-    EXPECT_TRUE(memoryFootprintChangedBy(lastFootprint, logicalSizeBytes, footprintError));
-
-    auto unaccelerated = ImageBuffer::create(logicalSize, RenderingMode::Unaccelerated, RenderingPurpose::Unspecified, scale, colorSpace, pixelFormat);
-    unaccelerated->context().fillRect(fillRect, Color::yellow);
-    EXPECT_TRUE(imageBufferPixelIs(Color::yellow, *unaccelerated, fillRect.maxXMaxYCorner() + FloatPoint(-1, -1)));
-    EXPECT_TRUE(memoryFootprintChangedBy(lastFootprint, logicalSizeBytes, footprintError));
-
-    // The purpose of the whole test is to test that drawImageBuffer does not increase
-    // memory footprint.
-    unaccelerated->context().drawImageBuffer(*accelerated, FloatRect { { }, logicalSize }, FloatRect { { }, logicalSize }, { WebCore::CompositeOperator::Copy });
-    EXPECT_TRUE(imageBufferPixelIs(Color::green, *unaccelerated, fillRect.maxXMaxYCorner() + FloatPoint(-1, -1)));
-    EXPECT_TRUE(memoryFootprintChangedBy(lastFootprint, 0 + drawImageBitmapUnaccountedFootprint, footprintError));
-    // sleep(10000); // Enable this to inspect the process manually.
-    accelerated = nullptr;
-    unaccelerated = nullptr;
-    lastFootprint = initialFootprint;
-    EXPECT_TRUE(memoryFootprintChangedBy(lastFootprint, 0, footprintError));
 }
 
 enum class TestPreserveResolution : bool { No, Yes };
