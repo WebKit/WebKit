@@ -961,6 +961,9 @@ bool JSObject::mightBeSpecialProperty(VM& vm, JSType type, UniquedStringImpl* ui
         return uid == vm.propertyNames->length.impl();
     case JSFunctionType:
         return uid == vm.propertyNames->length.impl() || uid == vm.propertyNames->name.impl() || uid == vm.propertyNames->prototype.impl();
+    case StringObjectType:
+    case DerivedStringObjectType:
+        return uid == vm.propertyNames->length.impl() || parseIndex(*uid);
     default:
         return true;
     }
