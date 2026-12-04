@@ -25,10 +25,11 @@
 #include "WebKitInputMethodContextPrivate.h"
 #include "WebKitWebViewPrivate.h"
 #include "WebPageProxy.h"
-#include <wtf/SetForScope.h>
 #include <unicode/utf16.h>
+#include <wtf/SetForScope.h>
 #include <wtf/glib/GMallocString.h>
 #include <wtf/text/MakeString.h>
+#include <wtf/unicode/CharacterNames.h>
 
 #if PLATFORM(GTK)
 #include "Display.h"
@@ -77,6 +78,8 @@ void InputMethodFilter::setContext(WebKitInputMethodContext* context)
     m_context = context;
     m_cursorRect = { };
     m_editorStateSurrounding = std::nullopt;
+    m_lastEditInEditorStateSurrounding = { };
+    m_coveringEditorStateSurrounding = std::nullopt;
     m_pendingEdits.clear();
     m_surrounding = { };
     if (!m_context)
@@ -109,6 +112,15 @@ void InputMethodFilter::setState(std::optional<InputMethodState>&& state)
 
     m_state = WTF::move(state);
     notifyContentType();
+
+    // When a field gets the focus, the last editor state is already the field's: the first to compare edits with.
+    if (focusChanged && isEnabled() && m_context) {
+        const auto& editorState = page().editorState();
+        if (editorState.hasPostLayoutAndVisualData() && page().editorStateIncludesAllInputMethodEdits()) {
+            m_coveringEditorStateSurrounding = editorStateSurrounding(editorState);
+            m_coveringEditorStateClipping = editorStateSurroundingClipping(editorState);
+        }
+    }
 
     if (focusChanged && isEnabled() && isViewFocused())
         notifyFocusedIn();
@@ -318,6 +330,8 @@ void InputMethodFilter::resetForFocusOut()
     cancelComposition();
     m_cursorRect = { };
     m_editorStateSurrounding = std::nullopt;
+    m_lastEditInEditorStateSurrounding = { };
+    m_coveringEditorStateSurrounding = std::nullopt;
     m_pendingEdits.clear();
     m_surrounding = { };
 }
@@ -329,6 +343,20 @@ WebPageProxy& InputMethodFilter::page() const
     return webkitWebViewGetPage(webView);
 }
 
+auto InputMethodFilter::editorStateSurrounding(const EditorState& editorState) -> Surrounding
+{
+    ASSERT(editorState.hasPostLayoutAndVisualData());
+    const auto& postLayoutData = *editorState.postLayoutData;
+    return { postLayoutData.surroundingContext, postLayoutData.surroundingContextCursorPosition, postLayoutData.surroundingContextSelectionPosition };
+}
+
+auto InputMethodFilter::editorStateSurroundingClipping(const EditorState& editorState) -> SurroundingClipping
+{
+    ASSERT(editorState.hasPostLayoutAndVisualData());
+    const auto& postLayoutData = *editorState.postLayoutData;
+    return { postLayoutData.surroundingContextIsClippedBefore, postLayoutData.surroundingContextIsClippedAfter };
+}
+
 // An editor state says which input method edits it includes. Once it includes all of them, it shows what the page did
 // with them.
 void InputMethodFilter::editorStateChanged(const EditorState& editorState)
@@ -337,14 +365,28 @@ void InputMethodFilter::editorStateChanged(const EditorState& editorState)
         return;
 
     bool includesAllEdits = page().editorStateIncludesAllInputMethodEdits();
+    // A reset can make the input method edit again, and the state doesn't include those edits.
+    auto lastEditIDBeforeReset = page().lastInputMethodEditID();
+
+    // Once a state includes all edits, it shows what the page did with them. When that isn't what they were predicted
+    // to leave, the page changed the field, for example it rewrote or rejected an edit, set the value or moved the
+    // caret, and the input method's view of the field is wrong.
+    bool pageChangedField = false;
+    if (includesAllEdits && editorState.hasPostLayoutAndVisualData() && m_coveringEditorStateSurrounding) {
+        bool isComplete;
+        auto predicted = predictedSurrounding(*m_coveringEditorStateSurrounding, { }, isComplete);
+        pageChangedField = isComplete && !surroundingMatchesPrediction(editorStateSurrounding(editorState), editorStateSurroundingClipping(editorState), predicted, m_coveringEditorStateClipping);
+    }
 
     // The page ended the composition after the last edit, for example by moving the focus to another field, while the
     // input method still shows its preedit. Drop it, or the input method goes on composing on top of it.
-    if (!editorState.hasComposition && !m_preedit.text.isEmpty() && includesAllEdits) {
+    bool pageEndedComposition = !editorState.hasComposition && !m_preedit.text.isEmpty() && includesAllEdits;
+    if (pageEndedComposition) {
         m_preedit = { };
         m_compositionResult = { };
-        webkit_input_method_context_reset(m_context.get());
     }
+    if (pageEndedComposition || pageChangedField)
+        webkit_input_method_context_reset(m_context.get());
 
     if (!editorState.hasPostLayoutAndVisualData())
         return;
@@ -354,15 +396,15 @@ void InputMethodFilter::editorStateChanged(const EditorState& editorState)
     // The edits the state includes are now in its surrounding text. Once it includes all of them, it also shows what
     // the page did with them, for example that it rejected a commit, and nothing is left to replay. A state made while
     // an edit was being applied comes after the edit changed the text, unless the page changed it first, so the edit
-    // isn't replayed again.
-    if (includesAllEdits)
-        m_pendingEdits.clear();
-    else {
-        auto lastEditInText = editorState.inputMethodEditBeingApplied.value_or(editorState.inputMethodEditID);
-        m_pendingEdits.removeAllMatching([&](auto& edit) { return edit.id <= lastEditInText; });
-    }
-    const auto& postLayoutData = *editorState.postLayoutData;
-    m_editorStateSurrounding = Surrounding { postLayoutData.surroundingContext, postLayoutData.surroundingContextCursorPosition, postLayoutData.surroundingContextSelectionPosition };
+    // isn't replayed again. Pending edits are kept until a state includes all of them, to tell what the page did.
+    m_editorStateSurrounding = editorStateSurrounding(editorState);
+    if (includesAllEdits) {
+        m_coveringEditorStateSurrounding = m_editorStateSurrounding;
+        m_coveringEditorStateClipping = editorStateSurroundingClipping(editorState);
+        m_pendingEdits.removeAllMatching([&](auto& edit) { return edit.id <= lastEditIDBeforeReset; });
+        m_lastEditInEditorStateSurrounding = lastEditIDBeforeReset;
+    } else
+        m_lastEditInEditorStateSurrounding = std::max(m_lastEditInEditorStateSurrounding, editorState.inputMethodEditBeingApplied.value_or(editorState.inputMethodEditID));
     notifyPredictedSurrounding();
 }
 
@@ -431,6 +473,49 @@ bool InputMethodFilter::applyPendingEdit(Surrounding& surrounding, const Pending
     RELEASE_ASSERT_NOT_REACHED();
 }
 
+// Whether a state's surrounding text is what the edits were predicted to leave. Editing turns a space into a no-break
+// space and back as text is added around it, which isn't a change. On a side where a surrounding text is clipped, its
+// window moves with the selection, so only the text both have next to the selection is compared there; a side that
+// isn't clipped can't be shorter than a clipped one.
+bool InputMethodFilter::surroundingMatchesPrediction(const Surrounding& surrounding, SurroundingClipping clipping, const Surrounding& predicted, SurroundingClipping predictedClipping)
+{
+    struct Parts {
+        StringView before;
+        StringView selected;
+        StringView after;
+        bool cursorAtStart;
+    };
+    auto parts = [](const Surrounding& surrounding) -> Parts {
+        StringView text = surrounding.text;
+        uint64_t length = text.length();
+        auto cursor = std::min(surrounding.cursorPosition, length);
+        auto selection = std::min(surrounding.selectionPosition, length);
+        auto [start, end] = std::minmax(cursor, selection);
+        return { text.left(start), text.substring(start, end - start), text.substring(end), cursor == start };
+    };
+    auto normalized = [](StringView text) {
+        return makeStringByReplacingAll(text.toString(), WTF::Unicode::noBreakSpace, WTF::Unicode::space);
+    };
+
+    enum class Side : bool { Before, After };
+    auto sideMatches = [&](StringView actual, bool isClipped, StringView expected, bool isExpectedClipped, Side side) {
+        if ((!isClipped && isExpectedClipped && actual.length() < expected.length()) || (isClipped && !isExpectedClipped && expected.length() < actual.length()))
+            return false;
+        if (isClipped || isExpectedClipped) {
+            auto length = std::min(actual.length(), expected.length());
+            actual = side == Side::Before ? actual.right(length) : actual.left(length);
+            expected = side == Side::Before ? expected.right(length) : expected.left(length);
+        }
+        return normalized(actual) == normalized(expected);
+    };
+
+    auto actual = parts(surrounding);
+    auto expected = parts(predicted);
+    return actual.cursorAtStart == expected.cursorAtStart && normalized(actual.selected) == normalized(expected.selected)
+        && sideMatches(actual.before, clipping.before, expected.before, predictedClipping.before, Side::Before)
+        && sideMatches(actual.after, clipping.after, expected.after, predictedClipping.after, Side::After);
+}
+
 // Tells the input method what the field will contain once the page applies the edits handed to it: the last editor
 // state's surrounding text with the edits it doesn't include replayed on top, up to the first one whose effect can't
 // be told here. The next state that includes all of them replaces it.
@@ -444,12 +529,25 @@ void InputMethodFilter::notifyPredictedSurrounding()
         return;
     }
 
-    auto surrounding = *m_editorStateSurrounding;
+    bool isComplete;
+    notifySurrounding(predictedSurrounding(*m_editorStateSurrounding, m_lastEditInEditorStateSurrounding, isComplete));
+}
+
+// A surrounding text with the pending edits it doesn't include replayed on top, up to the first one whose effect can't
+// be told here; isComplete says whether all of them were replayed.
+auto InputMethodFilter::predictedSurrounding(const Surrounding& base, InputMethodEditIdentifier lastEditInBase, bool& isComplete) const -> Surrounding
+{
+    auto surrounding = base;
+    isComplete = true;
     for (const auto& edit : m_pendingEdits) {
-        if (!applyPendingEdit(surrounding, edit))
+        if (edit.id <= lastEditInBase)
+            continue;
+        if (!applyPendingEdit(surrounding, edit)) {
+            isComplete = false;
             break;
+        }
     }
-    notifySurrounding(surrounding);
+    return surrounding;
 }
 
 void InputMethodFilter::notifyCursorRect(const IntRect& cursorRect)
@@ -608,7 +706,10 @@ void InputMethodFilter::cancelComposition()
 
     auto* webView = webkitInputMethodContextGetWebView(m_context.get());
     ASSERT(webView);
+    auto lastEditID = page().lastInputMethodEditID();
     webkitWebViewCancelComposition(webView, m_preedit.text);
+    // The page keeps the composition's text.
+    inputMethodEditWasMade(lastEditID, { PendingEdit::Type::Commit, m_preedit.text });
     m_preedit = { };
     m_compositionResult = { };
     webkit_input_method_context_reset(m_context.get());

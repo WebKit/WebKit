@@ -119,6 +119,15 @@ private:
     WebPageProxy& page() const;
     void inputMethodEditWasMade(InputMethodEditIdentifier lastEditIDBefore, PendingEdit&&);
     static bool applyPendingEdit(Surrounding&, const PendingEdit&);
+    // Whether the field goes on before or after a surrounding text, which is limited in length.
+    struct SurroundingClipping {
+        bool before { false };
+        bool after { false };
+    };
+    static bool surroundingMatchesPrediction(const Surrounding&, SurroundingClipping, const Surrounding& predicted, SurroundingClipping predictedClipping);
+    static Surrounding editorStateSurrounding(const EditorState&);
+    static SurroundingClipping editorStateSurroundingClipping(const EditorState&);
+    Surrounding predictedSurrounding(const Surrounding&, InputMethodEditIdentifier lastEditInSurrounding, bool& isComplete) const;
     void notifyPredictedSurrounding();
     void notifySurrounding(const Surrounding&);
     void notifyCursorRect(const WebCore::IntRect&);
@@ -153,9 +162,13 @@ private:
     bool m_keyPressPassedThrough { false };
     WebCore::IntRect m_cursorRect;
 
-    // The surrounding text of the last editor state, the edits it doesn't include, and what the input method was last
-    // told.
+    // The surrounding text of the last editor state, and the last edit it includes.
     std::optional<Surrounding> m_editorStateSurrounding;
+    InputMethodEditIdentifier m_lastEditInEditorStateSurrounding;
+    // The surrounding text of the last editor state that included all edits.
+    std::optional<Surrounding> m_coveringEditorStateSurrounding;
+    SurroundingClipping m_coveringEditorStateClipping;
+    // The edits handed to the page since that state.
     Vector<PendingEdit> m_pendingEdits;
     Surrounding m_surrounding;
     bool m_isNotifyingSurrounding { false };
