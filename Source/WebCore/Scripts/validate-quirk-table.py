@@ -35,7 +35,7 @@ class QuirkTableValidator(object):
     This validator mirrors the runtime parser in QuirkTable.cpp
     """
 
-    ROW_FIELDS = ('bugs', 'comment', 'matches', 'embeddedMatches', 'excludeMatches', 'queryContains', 'fragmentContains', 'environment', 'available', 'behaviors')
+    ROW_FIELDS = ('bugs', 'comment', 'matches', 'embeddedMatches', 'excludeMatches', 'queryContains', 'fragmentContains', 'environment', 'available', 'osVersion', 'behaviors')
     PATTERN_FIELDS = ('matches', 'embeddedMatches', 'excludeMatches')
     SUBSTRING_FIELDS = ('queryContains', 'fragmentContains')
     PARAMETER_FIELDS = {'script': 'Script', 'userAgent': 'UserAgent', 'chromeCompatibilityVersion': 'ChromeCompatibilityVersion', 'cookieNames': 'CookieNames', 'styleSheet': 'StyleSheet', 'styleOverride': 'StyleOverride'}
@@ -47,6 +47,8 @@ class QuirkTableValidator(object):
     BUG_LINK = re.compile(r'^(rdar://\d+|https://webkit\.org/b/\d+)$')
     AVAILABLE_TOKEN = re.compile(r' *(\|\||&&|!|\(|\)|[A-Za-z0-9_]+)')
     MAXIMUM_AVAILABLE_NESTING_DEPTH = 32
+    VERSION = re.compile(r'[0-9]{1,10}(\.[0-9]{1,10}){0,2}')
+    MAXIMUM_VERSION_COMPONENT = 0xFFFFFFFF
 
     def __init__(self, directory):
         self._directory = directory
@@ -58,7 +60,8 @@ class QuirkTableValidator(object):
         self._behaviors = self._read_behaviors(os.path.join(self._directory, 'QuirkBehaviors.yaml'))
         self._build_conditions = self._read_build_conditions(os.path.join(self._directory, 'QuirkBuildConditions.yaml'))
         self._environments = self._read_enumerators(os.path.join(self._directory, 'QuirkMatchPattern.h'), 'URLEnvironment')
-        if self._behaviors is None or self._build_conditions is None or self._environments is None:
+        self._operating_systems = self._read_os_names(os.path.join(self._directory, 'QuirkMatchPattern.h'))
+        if self._behaviors is None or self._build_conditions is None or self._environments is None or self._operating_systems is None:
             return self._errors
 
         if not isinstance(table, dict) or not isinstance(table.get('quirks'), list) or not isinstance(table.get('constants', {}), dict) or not set(table) <= {'quirks', 'constants'}:
@@ -142,6 +145,38 @@ class QuirkTableValidator(object):
             return None
         enum = re.search(r'enum class %s\b[^{]*\{([^}]*)\}' % enum_name, contents)
         return set(re.findall(r'\w+', enum.group(1))) if enum else set()
+
+    def _read_os_names(self, path):
+        contents = self._read_file(path)
+        if contents is None:
+            return None
+        names = set(re.findall(r'\{ OS::\w+, "(\w+)"_s \}', contents))
+        if not names:
+            self._error('Could not find any OSVersionCondition::osNames entries in %s; update _read_os_names if their format changed.' % os.path.basename(path))
+            return None
+        return names
+
+    def _parse_version(self, version):
+        if not isinstance(version, str) or not self.VERSION.fullmatch(version):
+            return None
+        components = tuple(int(component) for component in version.split('.'))
+        return components if max(components) <= self.MAXIMUM_VERSION_COMPONENT else None
+
+    def _is_os_version_condition(self, condition):
+        if not isinstance(condition, dict) or not condition:
+            return False
+        for name, version_range in condition.items():
+            if name not in self._operating_systems:
+                return False
+            if not isinstance(version_range, dict) or not version_range or not version_range.keys() <= {'min', 'max'}:
+                return False
+            minimum, maximum = (self._parse_version(version_range[key]) if key in version_range else () for key in ('min', 'max'))
+            if minimum is None or maximum is None:
+                return False
+            count = min(len(minimum), len(maximum))
+            if minimum[:count] > maximum[:count]:
+                return False
+        return True
 
     def _is_available_expression(self, expression):
         if not isinstance(expression, str):
@@ -291,6 +326,9 @@ class QuirkTableValidator(object):
 
         if 'available' in row and not self._is_available_expression(row['available']):
             self._error('%s: "available" must be build condition names combined with !, &&, || and parentheses.' % location)
+
+        if 'osVersion' in row and not self._is_os_version_condition(row['osVersion']):
+            self._error('%s: "osVersion" must map OS names to { "min", "max" } version ranges such as { "iOS": { "min": "17", "max": "18.2" } }.' % location)
 
         behaviors = row.get('behaviors')
         if not isinstance(behaviors, list) or not behaviors:

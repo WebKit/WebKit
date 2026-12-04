@@ -26,9 +26,12 @@
 #import "config.h"
 #import "QuirkTable.h"
 
+#import "QuirkMatchPattern.h"
+
 #import <Foundation/Foundation.h>
 #import <wtf/NeverDestroyed.h>
 #import <wtf/RetainPtr.h>
+#import <wtf/StdLibExtras.h>
 #import <wtf/cocoa/SpanCocoa.h>
 
 namespace WebCore {
@@ -49,6 +52,29 @@ String loadQuirkTableJSON()
         json.get() = String::fromUTF8(span(data.get()));
     });
     return json.get();
+}
+
+std::optional<OSVersionCondition::OSVersion> OSVersionCondition::current()
+{
+#if PLATFORM(MAC) || PLATFORM(MACCATALYST)
+    constexpr auto os = OS::MacOS;
+#elif PLATFORM(VISION)
+    constexpr auto os = OS::VisionOS;
+#elif PLATFORM(APPLETV)
+    constexpr auto os = OS::TVOS;
+#elif PLATFORM(WATCHOS)
+    constexpr auto os = OS::WatchOS;
+#elif PLATFORM(IOS)
+    constexpr auto os = OS::IOS;
+#else
+#error "Map this Cocoa platform to an OSVersionCondition::OS."
+#endif
+
+    static NeverDestroyed<OSVersion> current = [] {
+        auto version = NSProcessInfo.processInfo.operatingSystemVersion;
+        return OSVersion { os, { clampTo<unsigned>(version.majorVersion), clampTo<unsigned>(version.minorVersion), clampTo<unsigned>(version.patchVersion) } };
+    }();
+    return current.get();
 }
 
 } // namespace WebCore

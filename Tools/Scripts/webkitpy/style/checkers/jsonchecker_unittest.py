@@ -23,6 +23,7 @@
 """Unit test for jsonchecker.py."""
 
 import json
+import os
 import unittest
 from unittest.mock import Mock
 
@@ -482,7 +483,7 @@ class JSONQuirkTableCheckerTest(fake_filesystem_unittest.TestCase):
         '  conditionsRequired: true',
     ])
     BUILD_CONDITIONS = '# Comment.\n\nmac: PLATFORM(MAC)\niOS: PLATFORM(IOS)\n'
-    ENVIRONMENTS = 'enum class URLEnvironment : uint8_t {\n    SmallScreen,\n};\n'
+    ENVIRONMENTS = 'enum class URLEnvironment : uint8_t {\n    SmallScreen,\n};\nclass OSVersionCondition {\n    static constexpr auto osNames = WTF::toArray<std::pair<OS, ASCIILiteral>>({\n        { OS::MacOS, "mac"_s },\n        { OS::IOS, "iOS"_s },\n    });\n};\n'
 
     def setUp(self):
         self.setUpPyfakefs()
@@ -591,6 +592,55 @@ class JSONQuirkTableCheckerTest(fake_filesystem_unittest.TestCase):
         self.assert_row_error('"available" must be', available='')
         for available in ('!', '(mac', 'mac)', '()', 'mac iOS', 'mac ! iOS', 'mac & iOS', 'mac &', 'mac |', '!toaster', '(' * 100 + 'mac' + ')' * 100):
             self.assert_row_error('"available" must be', available=available)
+
+    def test_os_names_are_read_from_the_real_header(self):
+        header = os.path.join(os.path.dirname(os.path.abspath(__file__)), *[os.pardir] * 5, 'Source', 'WebCore', 'page', 'QuirkMatchPattern.h')
+        self.fs.remove_object('/page/QuirkMatchPattern.h')
+        self.fs.add_real_file(os.path.normpath(header), target_path='/page/QuirkMatchPattern.h')
+        for name in ('mac', 'iOS', 'vision', 'appleTV', 'watch'):
+            self.assertEqual(self.errors_for_row(osVersion={name: {'min': '1'}}), [], name)
+
+    def test_os_names_missing_from_the_header(self):
+        self.fs.remove_object('/page/QuirkMatchPattern.h')
+        self.fs.create_file('/page/QuirkMatchPattern.h', contents='enum class URLEnvironment : uint8_t {\n    SmallScreen,\n};\n')
+        self.assertIn('Could not find any OSVersionCondition::osNames entries in QuirkMatchPattern.h; update _read_os_names if their format changed.', self.errors_for_row())
+
+    def test_os_version(self):
+        valid = (
+            {'iOS': {'min': '17'}},
+            {'iOS': {'max': '18.2'}},
+            {'iOS': {'min': '17', 'max': '17'}},
+            {'iOS': {'min': '17.2', 'max': '17'}},
+            {'iOS': {'min': '17.0.1', 'max': '18.2.3'}},
+            {'mac': {'min': '14'}, 'iOS': {'min': '17'}},
+            {'iOS': {'min': '0', 'max': '4294967295'}},
+        )
+        for os_version in valid:
+            self.assertEqual(self.errors_for_row(osVersion=os_version), [], os_version)
+
+        invalid = (
+            '17', '>=17', 17, [], {},
+            {'toasterOS': {'min': '1'}},
+            {'iOS': '17'},
+            {'iOS': {}},
+            {'iOS': {'minimum': '17'}},
+            {'iOS': {'min': 17}},
+            {'iOS': {'min': ''}},
+            {'iOS': {'min': '>=17'}},
+            {'iOS': {'min': ' 17'}},
+            {'iOS': {'min': '17.'}},
+            {'iOS': {'min': '.17'}},
+            {'iOS': {'min': '17..2'}},
+            {'iOS': {'min': '17.2.1.0'}},
+            {'iOS': {'min': '-1'}},
+            {'iOS': {'min': '4294967296'}},
+            {'iOS': {'min': '1' + '0' * 5000}},
+            {'iOS': {'min': '\u0661\u0667'}},
+            {'iOS': {'min': '18', 'max': '17.9'}},
+            {'iOS': {'min': '17.3', 'max': '17.2'}},
+        )
+        for os_version in invalid:
+            self.assert_row_error('"osVersion" must map', osVersion=os_version)
 
     def test_bugs_and_comment(self):
         self.assert_row_error('"bugs" must be', bugs=[])

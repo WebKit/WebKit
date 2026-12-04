@@ -77,7 +77,7 @@ void Quirk::apply(QuirksData& quirksData) const
         quirksData.addBehavior(behavior);
 }
 
-static constexpr std::array rowFields { "bugs"_s, "comment"_s, "matches"_s, "embeddedMatches"_s, "excludeMatches"_s, "queryContains"_s, "fragmentContains"_s, "environment"_s, "available"_s, "behaviors"_s };
+static constexpr std::array rowFields { "bugs"_s, "comment"_s, "matches"_s, "embeddedMatches"_s, "excludeMatches"_s, "queryContains"_s, "fragmentContains"_s, "environment"_s, "available"_s, "osVersion"_s, "behaviors"_s };
 static constexpr std::array behaviorFields { "id"_s, "script"_s, "userAgent"_s, "chromeCompatibilityVersion"_s, "cookieNames"_s, "styleSheet"_s, "styleOverride"_s, "elementSelector"_s, "documentSelector"_s, "secondaryURL"_s, "computedStyle"_s, "bugs"_s, "comment"_s };
 
 NODELETE static String nonEmptyString(const JSON::Value& value)
@@ -123,6 +123,54 @@ static bool isBugReference(StringView bug)
         return !number.isEmpty() && number.containsOnly<isASCIIDigit>();
     }
     return false;
+}
+
+static std::optional<OSVersionCondition::VersionRange> parseVersionRange(const JSON::Value& value, String& invalidValue)
+{
+    RefPtr object = value.asObject();
+    if (!object)
+        return std::nullopt;
+
+    std::optional<OSVersionCondition::Version> minimum;
+    std::optional<OSVersionCondition::Version> maximum;
+    for (auto& [name, boundValue] : *object) {
+        auto* bound = name == "min"_s ? &minimum : name == "max"_s ? &maximum : nullptr;
+        if (!bound) {
+            invalidValue = name;
+            return std::nullopt;
+        }
+        auto version = nonEmptyString(boundValue.get());
+        *bound = OSVersionCondition::Version::parse(version);
+        if (!*bound) {
+            invalidValue = WTF::move(version);
+            return std::nullopt;
+        }
+    }
+    return OSVersionCondition::VersionRange::create(minimum, maximum);
+}
+
+static std::optional<OSVersionCondition> parseOSVersionCondition(const JSON::Value& value, String& invalidValue)
+{
+    RefPtr object = value.asObject();
+    if (!object || !object->size())
+        return std::nullopt;
+
+    OSVersionCondition condition;
+    for (auto& [name, rangeValue] : *object) {
+        auto os = std::ranges::find(OSVersionCondition::osNames, name, [](auto& entry) { return StringView { entry.second }; });
+        if (os == OSVersionCondition::osNames.end()) {
+            invalidValue = name;
+            return std::nullopt;
+        }
+        auto range = parseVersionRange(rangeValue.get(), invalidValue);
+        if (!range) {
+            if (invalidValue.isNull())
+                invalidValue = name;
+            return std::nullopt;
+        }
+        condition.add(os->first, *range);
+    }
+    return condition;
 }
 
 namespace {
@@ -536,6 +584,15 @@ std::optional<Quirk> QuirkTableParser::parseRow(JSON::Value& value, size_t index
         isAvailable = evaluated.value_or(false);
     }
 
+    if (RefPtr osVersion = fields.value("osVersion"_s)) {
+        String invalidValue;
+        auto condition = parseOSVersionCondition(*osVersion, invalidValue);
+        if (!condition)
+            reject(location, Kind::InvalidOSVersion, "osVersion"_s, WTF::move(invalidValue));
+        else if (!condition->matches(OSVersionCondition::current()))
+            isAvailable = false;
+    }
+
     quirk.behaviors = parseBehaviors(*object, location);
 
     const bool hasNewErrors = m_errors.size() != errorCount;
@@ -674,6 +731,8 @@ static String message(const QuirkTableParseError& error)
         return "\"environment\" must name a URLEnvironment"_s;
     case InvalidAvailableExpression:
         return "\"available\" must be build condition names combined with !, &&, || and parentheses"_s;
+    case InvalidOSVersion:
+        return "\"osVersion\" must map OS names to { \"min\", \"max\" } version ranges such as { \"iOS\": { \"min\": \"17\", \"max\": \"18.2\" } }"_s;
     case InvalidBehaviors:
         return "\"behaviors\" must be a non-empty array"_s;
     case UnknownBehavior:
