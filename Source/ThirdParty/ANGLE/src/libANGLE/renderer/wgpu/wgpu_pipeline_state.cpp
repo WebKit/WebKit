@@ -49,6 +49,24 @@ constexpr WGPUFrontFace UnpackFrontFace(uint32_t packedFrontFace)
     return static_cast<WGPUFrontFace>(packedFrontFace + 1);
 }
 
+// Whether the format has alpha and is blendable without the optional features, which the backend
+// doesn't request. https://gpuweb.github.io/gpuweb/#texture-format-caps
+constexpr bool IsBlendableWithAlpha(WGPUTextureFormat format)
+{
+    switch (format)
+    {
+        case WGPUTextureFormat_RGBA8Unorm:
+        case WGPUTextureFormat_RGBA8UnormSrgb:
+        case WGPUTextureFormat_BGRA8Unorm:
+        case WGPUTextureFormat_BGRA8UnormSrgb:
+        case WGPUTextureFormat_RGB10A2Unorm:
+        case WGPUTextureFormat_RGBA16Float:
+            return true;
+        default:
+            return false;
+    }
+}
+
 PackedVertexAttribute::PackedVertexAttribute()
 {
     ANGLE_UNSAFE_TODO(memset(this, 0, sizeof(PackedVertexAttribute)));
@@ -57,13 +75,14 @@ PackedVertexAttribute::PackedVertexAttribute()
 // GraphicsPipelineDesc implementation.
 RenderPipelineDesc::RenderPipelineDesc()
 {
-    (void)mPad0;
     ANGLE_UNSAFE_TODO(memset(this, 0, sizeof(RenderPipelineDesc)));
 
     mDepthStencilState.stencilReadMask =
         std::numeric_limits<decltype(mDepthStencilState.stencilReadMask)>::max();
     mDepthStencilState.stencilWriteMask =
         std::numeric_limits<decltype(mDepthStencilState.stencilWriteMask)>::max();
+    mSampleCount  = 1;
+    mCoverageMask = std::numeric_limits<decltype(mCoverageMask)>::max();
 }
 
 RenderPipelineDesc::~RenderPipelineDesc() = default;
@@ -324,6 +343,28 @@ bool RenderPipelineDesc::setStencilWriteMask(uint8_t writeMask)
     return true;
 }
 
+bool RenderPipelineDesc::setSampleCount(uint32_t sampleCount)
+{
+    ASSERT(sampleCount == 1 || sampleCount == 4);
+    if (mSampleCount == sampleCount)
+    {
+        return false;
+    }
+    mSampleCount = static_cast<uint8_t>(sampleCount);
+    return true;
+}
+
+bool RenderPipelineDesc::setMultisampleCoverage(bool alphaToCoverageEnabled, uint8_t coverageMask)
+{
+    if (mAlphaToCoverageEnabled == alphaToCoverageEnabled && mCoverageMask == coverageMask)
+    {
+        return false;
+    }
+    mAlphaToCoverageEnabled = alphaToCoverageEnabled;
+    mCoverageMask           = coverageMask;
+    return true;
+}
+
 size_t RenderPipelineDesc::hash() const
 {
     return angle::ComputeGenericHash(angle::byte_span_from_ref(*this));
@@ -360,6 +401,10 @@ angle::Result RenderPipelineDesc::createPipeline(ContextWgpu *context,
     }
     pipelineDesc.primitive.frontFace = UnpackFrontFace(mPrimitiveState.frontFace);
     pipelineDesc.primitive.cullMode  = static_cast<WGPUCullMode>(mPrimitiveState.cullMode);
+
+    pipelineDesc.multisample.count = mSampleCount;
+    // The samples past the 8 that the mask keeps are covered, though the pipelines have at most 4.
+    pipelineDesc.multisample.mask = 0xFFFFFF00u | mCoverageMask;
 
     size_t attribCount = 0;
     gl::AttribArray<WGPUVertexBufferLayout> vertexBuffers;
@@ -443,6 +488,13 @@ angle::Result RenderPipelineDesc::createPipeline(ContextWgpu *context,
         fragmentState.targets     = colorTargets.data();
 
         pipelineDesc.fragment = &fragmentState;
+
+        // WebGPU allows alpha to coverage only for multisampled pipelines whose first color target
+        // has a blendable format with alpha. The others can't apply it.
+        ASSERT(!mAlphaToCoverageEnabled || mSampleCount > 1);
+        pipelineDesc.multisample.alphaToCoverageEnabled =
+            mAlphaToCoverageEnabled && colorTargetCount > 0 &&
+            IsBlendableWithAlpha(colorTargets[0].format);
     }
 
     WGPUDepthStencilState depthStencilState = WGPU_DEPTH_STENCIL_STATE_INIT;
