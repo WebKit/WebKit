@@ -205,7 +205,7 @@ static JSValue transferListFromPostMessageArgument(JSGlobalObject* globalObject,
     if (!iteratorMethod.isUndefinedOrNull())
         return value;
 
-    RELEASE_AND_RETURN(scope, options->get(globalObject, Identifier::fromString(vm, "transfer"_s)));
+    RELEASE_AND_RETURN(scope, options->get(globalObject, vm.propertyNames->transfer));
 }
 
 JSC_DEFINE_HOST_FUNCTION(functionWorkerPostMessage, (JSGlobalObject* globalObject, CallFrame* callFrame))

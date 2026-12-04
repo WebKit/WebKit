@@ -111,7 +111,6 @@
 #include <wtf/ListDump.h>
 #include <wtf/MemoryFootprint.h>
 #include <wtf/RAMSize.h>
-#include <wtf/Scope.h>
 #include <wtf/SetForScope.h>
 #include <wtf/SimpleStats.h>
 #include <wtf/SpinBackoff.h>
@@ -968,13 +967,6 @@ void Heap::pruneDeadReferences()
     ASSERT(isInPhase(CollectorPhase::End));
     ASSERT(!m_objectSpace.isMarking());
 
-    // This doesn't necessarily run on this heap's mutator thread. Clear the atom string table so that
-    // destroying an atom string here fails whichever thread it runs on.
-    auto* previous = Thread::currentSingleton().setCurrentAtomStringTable(nullptr);
-    auto scopeExit = makeScopeExit([&] {
-        Thread::currentSingleton().setCurrentAtomStringTable(previous);
-    });
-
     if (vm().typeProfiler())
         vm().typeProfiler()->invalidateTypeSetCache(vm());
 
@@ -1327,8 +1319,6 @@ void Heap::collect(Synchronousness synchronousness, GCRequest request)
     // A synchronous request needs a collection that starts after it; an asynchronous one doesn't.
     if (synchronousness == Async && m_collector->isSubsumedByQueuedRequest(request))
         return;
-
-    RELEASE_ASSERT(vm().atomStringTable() == Thread::currentSingleton().atomStringTable());
 
     stopIfNecessary();
 

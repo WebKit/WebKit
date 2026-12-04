@@ -109,6 +109,7 @@ public:
     // fromUid keeps symbol-ness of provided StringImpl* while fromString discards it.
     // Use fromUid when constructing Identifier from StringImpl* which may represent symbols.
 
+    static Identifier fromString(ASCIILiteral);
     static Identifier fromString(VM&, ASCIILiteral);
     static Identifier fromString(VM&, std::span<const Latin1Character>);
     static Identifier fromString(VM&, std::span<const char16_t>);
@@ -163,6 +164,10 @@ private:
         : m_string(WTF::move(impl))
     { }
 
+    explicit Identifier(Ref<AtomStringImpl>&& impl)
+        : m_string(WTF::move(impl))
+    { }
+
     Identifier(SymbolImpl& uid)
         : m_string(&uid)
     { }
@@ -175,12 +180,6 @@ private:
 
     static Ref<AtomStringImpl> add(VM&, StringImpl*);
     inline static Ref<AtomStringImpl> add(VM&, ASCIILiteral); // Defined in IdentifierInlines.h
-
-#ifndef NDEBUG
-    JS_EXPORT_PRIVATE static void checkCurrentAtomStringTable(VM&);
-#else
-    JS_EXPORT_PRIVATE NO_RETURN_DUE_TO_CRASH static void checkCurrentAtomStringTable(VM&);
-#endif
 };
 
 template <> ALWAYS_INLINE constexpr bool Identifier::canUseSingleCharacterString(Latin1Character)

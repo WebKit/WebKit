@@ -189,7 +189,7 @@ void StringBuilder::shrinkToFit()
         return;
     if (shouldShrinkToFit())
         reallocateBuffer(m_length);
-    else if (m_buffer->hasOneRef())
+    else if (m_buffer->hasOneRef() && !m_buffer->isAtom()) // See reallocateBuffer() about atoms.
         m_buffer->m_length = m_length;
     else if (m_length < m_buffer->length())
         return;

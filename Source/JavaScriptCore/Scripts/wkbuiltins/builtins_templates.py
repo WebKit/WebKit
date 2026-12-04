@@ -70,7 +70,7 @@ THE POSSIBILITY OF SUCH DAMAGE.
     """} // namespace ${namespace}""")
 
     CombinedHeaderStaticMacros = (
-    """#define DECLARE_BUILTIN_GENERATOR(codeName, functionName, overriddenName, argumentCount) \\
+        """#define DECLARE_BUILTIN_GENERATOR(codeName, functionName, executableName, argumentCount) \\
     JSC::FunctionExecutable* codeName##Generator(JSC::VM&);
 
 ${macroPrefix}_FOREACH_BUILTIN_CODE(DECLARE_BUILTIN_GENERATOR)
@@ -85,7 +85,7 @@ ${macroPrefix}_FOREACH_${objectMacro}_BUILTIN_CODE(DECLARE_BUILTIN_GENERATOR)
 
     CombinedJSCImplementationStaticMacros = (
     """
-#define DEFINE_BUILTIN_GENERATOR(codeName, functionName, overriddenName, argumentCount) \\
+#define DEFINE_BUILTIN_GENERATOR(codeName, functionName, executableName, argumentCount) \\
 JSC::FunctionExecutable* codeName##Generator(JSC::VM& vm) \\
 {\\
     return vm.builtinExecutables()->codeName##Executable()->link(vm, nullptr, vm.builtinExecutables()->codeName##Source(), std::nullopt, s_##codeName##Intrinsic); \
@@ -107,7 +107,7 @@ ${macroPrefix}_FOREACH_${objectMacro}_BUILTIN_CODE(DEFINE_BUILTIN_GENERATOR)
 
     CombinedWebCoreImplementationStaticMacros = (
         """
-#define DEFINE_BUILTIN_GENERATOR(codeName, functionName, overriddenName, argumentCount) \\
+#define DEFINE_BUILTIN_GENERATOR(codeName, functionName, executableName, argumentCount) \\
 JSC::FunctionExecutable* codeName##Generator(JSC::VM& vm) \\
 {\\
     JSVMClientData* clientData = downcast<JSVMClientData>(vm.clientData); \\
@@ -180,7 +180,7 @@ ${macroPrefix}_FOREACH_${objectMacro}_BUILTIN_CODE(DEFINE_BUILTIN_EXECUTABLES)
 
 inline void ${objectName}BuiltinsWrapper::exportNames()
 {
-#define EXPORT_FUNCTION_NAME(name) m_vm.propertyNames->appendExternalName(name##PublicName(), name##PrivateName());
+#define EXPORT_FUNCTION_NAME(name) m_vm.appendExternalName(name##PublicName(), name##PrivateName());
     ${macroPrefix}_FOREACH_${objectMacro}_BUILTIN_FUNCTION_NAME(EXPORT_FUNCTION_NAME)
 #undef EXPORT_FUNCTION_NAME
 }""")

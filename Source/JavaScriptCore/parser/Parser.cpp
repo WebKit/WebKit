@@ -3160,7 +3160,7 @@ template <class TreeBuilder> TreeClassExpression Parser<LexerType>::parseClass(T
         }
 
         // FIXME: Figure out a way to share more code with parseProperty.
-        const CommonIdentifiers& propertyNames = *m_vm.propertyNames;
+        const CommonIdentifiers& propertyNames = m_vm.propertyNames.get();
         UniquedStringImpl* ident = nullptr;
         TreeExpression computedPropertyName = 0;
         bool isGetter = false;

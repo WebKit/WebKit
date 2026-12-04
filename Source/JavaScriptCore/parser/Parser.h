@@ -141,7 +141,7 @@ ALWAYS_INLINE static bool isEvalOrArgumentsIdentifier(const VM& vm, UniquedStrin
 }
 ALWAYS_INLINE static bool isStrictModeReservedWord(const VM& vm, UniquedStringImpl* ident)
 {
-    auto& propertyNames = *vm.propertyNames;
+    auto& propertyNames = vm.propertyNames.get();
     return propertyNames.implementsKeyword.impl() == ident
         || propertyNames.interfaceKeyword.impl() == ident
         || propertyNames.letKeyword.impl() == ident

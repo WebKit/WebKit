@@ -795,7 +795,7 @@ public:
             } else if (m_isWellKnownSymbol)
                 symbol = vm.propertyNames->builtinNames().lookUpWellKnownSymbol(buffer);
             else
-                symbol = vm.propertyNames->builtinNames().lookUpPrivateName(buffer);
+                symbol = vm.lookUpPrivateName(buffer);
             RELEASE_ASSERT(symbol);
             StringImpl* impl = symbol;
             ASSERT(impl->isSymbol());

@@ -304,8 +304,8 @@ String String::isolatedCopy() &&
 
 bool String::isSafeToSendToAnotherThread() const
 {
-    // AtomStrings are not safe to send between threads, as ~StringImpl()
-    // will try to remove them from the wrong AtomStringTable.
+    // An atom is not exclusively owned even when it has a single reference: any thread can get a new reference to it
+    // by atomizing the same characters through the shared atom string table.
     return isEmpty() || (m_impl->hasOneRef() && !m_impl->isAtom());
 }
 

@@ -270,7 +270,7 @@ void BuiltinExecutables::clear()
     std::ranges::fill(m_unlinkedExecutables, nullptr);
 }
 
-#define DEFINE_BUILTIN_EXECUTABLES(name, functionName, overrideName, length) \
+#define DEFINE_BUILTIN_EXECUTABLES(name, functionName, executableName, length) \
 SourceCode BuiltinExecutables::name##Source() \
 {\
     return SourceCode { m_combinedSourceProvider.copyRef(), static_cast<int>(s_##name - s_JSCCombinedCode), static_cast<int>((s_##name - s_JSCCombinedCode) + length) };\
@@ -279,12 +279,8 @@ SourceCode BuiltinExecutables::name##Source() \
 UnlinkedFunctionExecutable* BuiltinExecutables::name##Executable() \
 {\
     unsigned index = static_cast<unsigned>(BuiltinCodeIndex::name);\
-    if (!m_unlinkedExecutables[index]) {\
-        Identifier executableName = m_vm.propertyNames->builtinNames().functionName##PublicName();\
-        if (overrideName)\
-            executableName = Identifier::fromString(m_vm, overrideName);\
-        m_unlinkedExecutables[index] = createBuiltinExecutable(name##Source(), s_JSCBuiltinSourceMetadata[index], executableName, s_##name##ImplementationVisibility, s_##name##ConstructorKind, s_##name##ConstructAbility, s_##name##InlineAttribute);\
-    }\
+    if (!m_unlinkedExecutables[index])\
+        m_unlinkedExecutables[index] = createBuiltinExecutable(name##Source(), s_JSCBuiltinSourceMetadata[index], m_vm.propertyNames->builtinNames().executableName(), s_##name##ImplementationVisibility, s_##name##ConstructorKind, s_##name##ConstructAbility, s_##name##InlineAttribute);\
     return m_unlinkedExecutables[index];\
 }
 JSC_FOREACH_BUILTIN_CODE(DEFINE_BUILTIN_EXECUTABLES)

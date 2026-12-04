@@ -123,7 +123,7 @@ WEBCORE_FOREACH_ARBITRARYCONDITIONALGUARD_BUILTIN_CODE(DEFINE_BUILTIN_EXECUTABLE
 
 inline void ArbitraryConditionalGuardBuiltinsWrapper::exportNames()
 {
-#define EXPORT_FUNCTION_NAME(name) m_vm.propertyNames->appendExternalName(name##PublicName(), name##PrivateName());
+#define EXPORT_FUNCTION_NAME(name) m_vm.appendExternalName(name##PublicName(), name##PrivateName());
     WEBCORE_FOREACH_ARBITRARYCONDITIONALGUARD_BUILTIN_FUNCTION_NAME(EXPORT_FUNCTION_NAME)
 #undef EXPORT_FUNCTION_NAME
 }

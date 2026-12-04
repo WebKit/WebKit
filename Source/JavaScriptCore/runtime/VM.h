@@ -59,6 +59,7 @@ WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 #include <wtf/Lock.h>
 #include <wtf/MallocPtr.h>
 #include <wtf/ObjectIdentifier.h>
+#include <wtf/RobinHoodHashSet.h>
 #include <wtf/ThreadSafeRefCountedWithSuppressingSaferCPPChecking.h>
 #include <wtf/WeakRandom.h>
 #include <wtf/text/AdaptiveStringSearcher.h>
@@ -86,6 +87,7 @@ WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 #endif
 
 namespace WTF {
+class PrivateSymbolImpl;
 class RunLoop;
 class SimpleStats;
 class StackTrace;
@@ -93,6 +95,7 @@ class Stopwatch;
 class SymbolImpl;
 class UniquedStringImpl;
 } // namespace WTF
+using WTF::PrivateSymbolImpl;
 using WTF::SimpleStats;
 using WTF::StackTrace;
 
@@ -627,10 +630,13 @@ public:
     JSCell* currentlyDestructingCallbackObject { nullptr };
     const ClassInfo* currentlyDestructingCallbackObjectClassInfo { nullptr };
 
-    AtomStringTable* m_atomStringTable;
     const UniqueRef<WTF::SymbolRegistry> m_symbolRegistry;
     const UniqueRef<WTF::SymbolRegistry> m_privateSymbolRegistry;
-    CommonIdentifiers* propertyNames { nullptr };
+    const Ref<const CommonIdentifiers> propertyNames;
+    JS_EXPORT_PRIVATE void appendExternalName(const Identifier& publicName, const Identifier& privateName);
+    PrivateSymbolImpl* lookUpPrivateName(const String&) const;
+    PrivateSymbolImpl* lookUpPrivateName(std::span<const Latin1Character>) const;
+    PrivateSymbolImpl* lookUpPrivateName(std::span<const char16_t>) const;
     const ArgList* emptyList;
     SmallStrings smallStrings;
     NumericStrings numericStrings;
@@ -651,7 +657,6 @@ public:
     bool mightHavePrevalentDomainTaintedCode() const { return m_mightHavePrevalentDomainTaintedCode; }
     void setMightHavePrevalentDomainTaintedCode() { m_mightHavePrevalentDomainTaintedCode = true; }
 
-    AtomStringTable* atomStringTable() const { return m_atomStringTable; }
     WTF::SymbolRegistry& symbolRegistry() { return m_symbolRegistry.get(); }
     WTF::SymbolRegistry& privateSymbolRegistry() { return m_privateSymbolRegistry.get(); }
 
@@ -1326,6 +1331,7 @@ private:
 #endif
 
     DoublyLinkedList<Debugger> m_debuggers;
+    MemoryCompactLookupOnlyRobinHoodHashSet<String> m_externalPrivateNameSet;
 
     friend class Heap;
     friend class ExceptionScope; // Friend for exception checking purpose only.

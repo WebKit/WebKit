@@ -123,7 +123,7 @@ WEBCORE_FOREACH_GUARDEDINTERNALBUILTIN_BUILTIN_CODE(DEFINE_BUILTIN_EXECUTABLES)
 
 inline void GuardedInternalBuiltinBuiltinsWrapper::exportNames()
 {
-#define EXPORT_FUNCTION_NAME(name) m_vm.propertyNames->appendExternalName(name##PublicName(), name##PrivateName());
+#define EXPORT_FUNCTION_NAME(name) m_vm.appendExternalName(name##PublicName(), name##PrivateName());
     WEBCORE_FOREACH_GUARDEDINTERNALBUILTIN_BUILTIN_FUNCTION_NAME(EXPORT_FUNCTION_NAME)
 #undef EXPORT_FUNCTION_NAME
 }

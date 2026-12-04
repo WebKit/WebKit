@@ -42,6 +42,9 @@ namespace JSC {
 #define DECLARE_BUILTIN_IDENTIFIER_ACCESSOR_IN_JSC(name) \
     const JSC::Identifier& name##PublicName() const { return m_##name; } \
     JSC::Identifier name##PrivateName() const { return JSC::Identifier::fromUid(*std::bit_cast<SymbolImpl*>(&JSC::Symbols::name##PrivateName)); }
+#define DECLARE_BUILTIN_OVERRIDDEN_NAME_IN_JSC(name, string) const JSC::Identifier m_##name;
+#define DECLARE_BUILTIN_OVERRIDDEN_NAME_ACCESSOR_IN_JSC(name, string) \
+    const JSC::Identifier& name() const { return m_##name; }
 
 
 #define JSC_COMMON_PRIVATE_IDENTIFIERS_EACH_PROPERTY_NAME(macro) \
@@ -243,32 +246,32 @@ public:
     using PrivateNameSet = MemoryCompactLookupOnlyRobinHoodHashSet<String>;
     using WellKnownSymbolMap = MemoryCompactLookupOnlyRobinHoodHashMap<String, SymbolImpl*>;
 
-    BuiltinNames(VM&, CommonIdentifiers*);
+    explicit BuiltinNames(CommonIdentifiers*);
 
-    PrivateSymbolImpl* lookUpPrivateName(const Identifier&) const;
-    PrivateSymbolImpl* lookUpPrivateName(const String&) const;
-    PrivateSymbolImpl* lookUpPrivateName(std::span<const Latin1Character>) const;
-    PrivateSymbolImpl* lookUpPrivateName(std::span<const char16_t>) const;
+    // FIXME: Move WebCore's builtin private names into JSC so they live in m_privateNameSet.
+    const PrivateNameSet& privateNameSet() const LIFETIME_BOUND { return m_privateNameSet; }
+    static PrivateSymbolImpl* lookUpPrivateName(const PrivateNameSet&, const String&);
+    static PrivateSymbolImpl* lookUpPrivateName(const PrivateNameSet&, std::span<const Latin1Character>);
+    static PrivateSymbolImpl* lookUpPrivateName(const PrivateNameSet&, std::span<const char16_t>);
 
     SymbolImpl* lookUpWellKnownSymbol(const Identifier&) const;
     SymbolImpl* lookUpWellKnownSymbol(const String&) const;
     SymbolImpl* lookUpWellKnownSymbol(std::span<const Latin1Character>) const;
     SymbolImpl* lookUpWellKnownSymbol(std::span<const char16_t>) const;
-    
-    void appendExternalName(const Identifier& publicName, const Identifier& privateName);
+
+    static void checkPublicToPrivateMapConsistency(const PrivateNameSet&, UniquedStringImpl* privateName);
 
     JSC_FOREACH_BUILTIN_FUNCTION_NAME(DECLARE_BUILTIN_IDENTIFIER_ACCESSOR_IN_JSC)
     JSC_COMMON_PRIVATE_IDENTIFIERS_EACH_PROPERTY_NAME(DECLARE_BUILTIN_IDENTIFIER_ACCESSOR_IN_JSC)
     JSC_COMMON_PRIVATE_IDENTIFIERS_EACH_WELL_KNOWN_SYMBOL(DECLARE_BUILTIN_SYMBOL_ACCESSOR)
     JSC_COMMON_PRIVATE_IDENTIFIERS_EACH_EXPLICIT_RESOURCE_MANAGEMENT_WELL_KNOWN_SYMBOL(DECLARE_BUILTIN_SYMBOL_ACCESSOR)
+    JSC_FOREACH_BUILTIN_OVERRIDDEN_NAME(DECLARE_BUILTIN_OVERRIDDEN_NAME_ACCESSOR_IN_JSC)
     const JSC::Identifier& dollarVMPublicName() const { return m_dollarVMName; }
     const JSC::Identifier& dollarVMPrivateName() const { return m_dollarVMPrivateName; }
     const JSC::Identifier& polyProtoName() const { return m_polyProtoPrivateName; }
     const JSC::Identifier& stackPrivateName() const { return m_stackPrivateName; }
 
 private:
-    void checkPublicToPrivateMapConsistency(UniquedStringImpl* privateName);
-
     Identifier m_emptyIdentifier;
     JSC_FOREACH_BUILTIN_FUNCTION_NAME(DECLARE_BUILTIN_NAMES_IN_JSC)
     JSC_COMMON_PRIVATE_IDENTIFIERS_EACH_PROPERTY_NAME(DECLARE_BUILTIN_NAMES_IN_JSC)
@@ -278,37 +281,27 @@ private:
     const JSC::Identifier m_dollarVMPrivateName;
     const JSC::Identifier m_polyProtoPrivateName;
     const JSC::Identifier m_stackPrivateName;
+    JSC_FOREACH_BUILTIN_OVERRIDDEN_NAME(DECLARE_BUILTIN_OVERRIDDEN_NAME_IN_JSC)
     PrivateNameSet m_privateNameSet;
     WellKnownSymbolMap m_wellKnownSymbolsMap;
 };
-
-inline PrivateSymbolImpl* BuiltinNames::lookUpPrivateName(const Identifier& ident) const
-{
-    return lookUpPrivateName(ident.impl());
-}
 
 inline SymbolImpl* BuiltinNames::lookUpWellKnownSymbol(const Identifier& ident) const
 {
     return lookUpWellKnownSymbol(ident.impl());
 }
 
-inline void BuiltinNames::checkPublicToPrivateMapConsistency(UniquedStringImpl* privateName)
+inline void BuiltinNames::checkPublicToPrivateMapConsistency(const PrivateNameSet& set, UniquedStringImpl* privateName)
 {
 #if ASSERT_ENABLED
-    for (const auto& key : m_privateNameSet)
+    for (const auto& key : set)
         ASSERT(String(privateName) != key);
     ASSERT(privateName->isSymbol());
     ASSERT(static_cast<SymbolImpl*>(privateName)->isPrivate());
 #else
+    UNUSED_PARAM(set);
     UNUSED_PARAM(privateName);
 #endif
-}
-
-inline void BuiltinNames::appendExternalName(const Identifier& publicName, const Identifier& privateName)
-{
-    ASSERT_UNUSED(publicName, String(publicName.impl()) == String(privateName.impl()));
-    checkPublicToPrivateMapConsistency(privateName.impl());
-    m_privateNameSet.add(privateName.impl());
 }
 
 } // namespace JSC

@@ -34,6 +34,7 @@
 #include "AggregateError.h"
 #include "ArgList.h"
 #include "BuiltinExecutables.h"
+#include "BuiltinNames.h"
 #include "BytecodeIntrinsicRegistry.h"
 #include "CallMode.h"
 #include "CheckpointOSRExitSideState.h"
@@ -165,7 +166,6 @@
 #include <wtf/StringPrintStream.h>
 #include <wtf/SystemTracing.h>
 #include <wtf/Threading.h>
-#include <wtf/text/AtomStringTable.h>
 #include <wtf/text/StringToIntegerConversion.h>
 
 #if ENABLE(DFG_JIT) || ENABLE(WEBASSEMBLY)
@@ -265,9 +265,9 @@ VM::VM(VMType vmType, HeapType heapType, WTF::RunLoop* runLoop, bool* success)
     , clientHeap(heap)
     , vmType(vmType)
     , deferredWorkTimer(DeferredWorkTimer::create(*this))
-    , m_atomStringTable(vmType == VMType::Default ? Thread::currentSingleton().atomStringTable() : new AtomStringTable)
     , m_symbolRegistry(makeUniqueRef<SymbolRegistry>())
     , m_privateSymbolRegistry(makeUniqueRef<SymbolRegistry>(SymbolRegistry::Type::PrivateSymbol))
+    , propertyNames(CommonIdentifiers::ensureShared())
     , emptyList(new ArgList)
     , machineCodeBytesPerBytecodeWordForBaselineJIT(makeUnique<SimpleStats>())
     , symbolImplToSymbolMap(*this)
@@ -330,16 +330,6 @@ VM::VM(VMType vmType, HeapType heapType, WTF::RunLoop* runLoop, bool* success)
     // Need to be careful to keep everything consistent here
     JSLockHolder lock(this);
 
-    // A VM interns on the order of two thousand identifiers while starting up: CommonIdentifiers,
-    // BuiltinNames, SmallStrings, and whatever the embedder adds on top. On a fresh thread the table
-    // starts empty and rehashes its way up to that size, so size it once up front instead. Only when
-    // it is still empty, so a thread that already has atoms keeps whatever it has grown to.
-    if (m_atomStringTable->table().isEmpty()) {
-        m_atomStringTable->table().clear();
-        m_atomStringTable->table().reserveInitialCapacity(2048);
-    }
-
-    AtomStringTable* existingEntryAtomStringTable = Thread::currentSingleton().setCurrentAtomStringTable(m_atomStringTable);
     structureStructure.setWithoutWriteBarrier(Structure::createStructure(*this));
     structureRareDataStructure.setWithoutWriteBarrier(StructureRareData::createStructure(*this, nullptr, jsNull()));
     stringStructure.setWithoutWriteBarrier(JSString::createStructure(*this, nullptr, jsNull()));
@@ -347,7 +337,6 @@ VM::VM(VMType vmType, HeapType heapType, WTF::RunLoop* runLoop, bool* success)
     smallStrings.initializeCommonStrings(*this);
     numericStrings.initializeSmallIntCache(*this);
 
-    propertyNames = new CommonIdentifiers(*this);
     propertyNameEnumeratorStructure.setWithoutWriteBarrier(JSPropertyNameEnumerator::createStructure(*this, nullptr, jsNull()));
     getterSetterStructure.setWithoutWriteBarrier(GetterSetter::createStructure(*this, nullptr, jsNull()));
     customGetterSetterStructure.setWithoutWriteBarrier(CustomGetterSetter::createStructure(*this, nullptr, jsNull()));
@@ -452,8 +441,6 @@ WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
         }
     }
 
-    Thread::currentSingleton().setCurrentAtomStringTable(existingEntryAtomStringTable);
-    
     Gigacage::addPrimitiveDisableCallback(primitiveGigacageDisabledCallback, this);
 
     heap.notifyIsSafeToCollect();
@@ -650,10 +637,6 @@ VM::~VM()
     JSRunLoopTimer::Manager::singleton().unregisterVM(*this);
 
     delete emptyList;
-
-    delete propertyNames;
-    if (vmType != VMType::Default)
-        delete m_atomStringTable;
 
     delete clientData;
     m_regExpCache.reset();
@@ -2166,5 +2149,38 @@ Wasm::DebugState* VM::debugState()
     return m_debugState.get();
 }
 #endif
+
+void VM::appendExternalName(const Identifier& publicName, const Identifier& privateName)
+{
+    ASSERT_UNUSED(publicName, String(publicName.impl()) == String(privateName.impl()));
+    if (m_externalPrivateNameSet.isEmpty())
+        m_externalPrivateNameSet.reserveInitialCapacity(1024);
+    BuiltinNames::checkPublicToPrivateMapConsistency(propertyNames->builtinNames().privateNameSet(), privateName.impl());
+    BuiltinNames::checkPublicToPrivateMapConsistency(m_externalPrivateNameSet, privateName.impl());
+    m_externalPrivateNameSet.add(privateName.impl());
+}
+
+template<typename Name>
+static PrivateSymbolImpl* lookUpPrivateNameInSets(const BuiltinNames::PrivateNameSet& builtinSet, const BuiltinNames::PrivateNameSet& externalSet, const Name& name)
+{
+    if (auto* symbol = BuiltinNames::lookUpPrivateName(builtinSet, name))
+        return symbol;
+    return BuiltinNames::lookUpPrivateName(externalSet, name);
+}
+
+PrivateSymbolImpl* VM::lookUpPrivateName(const String& string) const
+{
+    return lookUpPrivateNameInSets(propertyNames->builtinNames().privateNameSet(), m_externalPrivateNameSet, string);
+}
+
+PrivateSymbolImpl* VM::lookUpPrivateName(std::span<const Latin1Character> characters) const
+{
+    return lookUpPrivateNameInSets(propertyNames->builtinNames().privateNameSet(), m_externalPrivateNameSet, characters);
+}
+
+PrivateSymbolImpl* VM::lookUpPrivateName(std::span<const char16_t> characters) const
+{
+    return lookUpPrivateNameInSets(propertyNames->builtinNames().privateNameSet(), m_externalPrivateNameSet, characters);
+}
 
 } // namespace JSC

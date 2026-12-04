@@ -73,6 +73,7 @@ const ClassInfo JSPromiseConstructor::s_info = { "Function"_s, &Base::s_info, &p
   all             promiseConstructorFuncAll            DontEnum|Function 1
   allSettled      promiseConstructorFuncAllSettled     DontEnum|Function 1
   any             promiseConstructorFuncAny            DontEnum|Function 1
+  try             JSBuiltin                            DontEnum|Function 1
   withResolvers   promiseConstructorFuncWithResolvers  DontEnum|Function 0
 @end
 */
@@ -104,10 +105,9 @@ void JSPromiseConstructor::finishCreation(VM& vm, JSPromisePrototype* promisePro
     JSGlobalObject* globalObject = this->realm();
 
     putDirectNonIndexAccessorWithoutTransition(vm, vm.propertyNames->speciesSymbol, globalObject->promiseSpeciesGetterSetter(), PropertyAttribute::Accessor | PropertyAttribute::ReadOnly | PropertyAttribute::DontEnum);
-    JSC_BUILTIN_FUNCTION_WITHOUT_TRANSITION(vm.propertyNames->tryKeyword, promiseConstructorTryCodeGenerator, static_cast<unsigned>(PropertyAttribute::DontEnum));
 
     if (Options::usePromiseIsPromise())
-        JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION("isPromise"_s, promiseConstructorFuncIsPromise, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public);
+        JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(vm.propertyNames->isPromise, promiseConstructorFuncIsPromise, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public);
 }
 
 JSC_DEFINE_HOST_FUNCTION(promiseConstructorFuncResolve, (JSGlobalObject* globalObject, CallFrame* callFrame))

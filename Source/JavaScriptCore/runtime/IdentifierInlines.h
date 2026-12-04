@@ -50,27 +50,21 @@ ALWAYS_INLINE Identifier::Identifier(VM& vm, ASCIILiteral literal)
     ASSERT(m_string.impl()->isAtom());
 }
 
-inline Identifier::Identifier(VM& vm, AtomStringImpl* string)
+inline Identifier::Identifier(VM&, AtomStringImpl* string)
     : m_string(string)
 {
 #ifndef NDEBUG
-    checkCurrentAtomStringTable(vm);
     if (string)
-        ASSERT_WITH_MESSAGE(!string->length() || string->isSymbol() || AtomStringImpl::isInAtomStringTable(string), "The atomic string comes from an other thread!");
-#else
-    UNUSED_PARAM(vm);
+        ASSERT_WITH_MESSAGE(!string->length() || string->isSymbol() || AtomStringImpl::isInAtomStringTable(string), "The atom string is not in the atom string table!");
 #endif
 }
 
-inline Identifier::Identifier(VM& vm, const AtomString& string)
+inline Identifier::Identifier(VM&, const AtomString& string)
     : m_string(string)
 {
 #ifndef NDEBUG
-    checkCurrentAtomStringTable(vm);
     if (!string.isNull())
-        ASSERT_WITH_MESSAGE(!string.length() || string.impl()->isSymbol() || AtomStringImpl::isInAtomStringTable(string.impl()), "The atomic string comes from an other thread!");
-#else
-    UNUSED_PARAM(vm);
+        ASSERT_WITH_MESSAGE(!string.length() || string.impl()->isSymbol() || AtomStringImpl::isInAtomStringTable(string.impl()), "The atom string is not in the atom string table!");
 #endif
 }
 
@@ -108,12 +102,9 @@ Ref<AtomStringImpl> Identifier::add(VM& vm, std::span<const T> string)
     return AtomStringImpl::add(string).releaseNonNull();
 }
 
-inline Ref<AtomStringImpl> Identifier::add(VM& vm, StringImpl* r)
+inline Ref<AtomStringImpl> Identifier::add(VM&, StringImpl* r)
 {
-#ifndef NDEBUG
-    checkCurrentAtomStringTable(vm);
-#endif
-    return AtomStringImpl::addWithStringTableProvider(vm, r).releaseNonNull();
+    return AtomStringImpl::add(r).releaseNonNull();
 }
 
 inline Identifier Identifier::createLatin1(VM& vm, std::span<const char16_t> string)
@@ -138,6 +129,11 @@ inline Identifier Identifier::fromUid(const PrivateName& name)
 inline Identifier Identifier::fromUid(SymbolImpl& symbol)
 {
     return symbol;
+}
+
+inline Identifier Identifier::fromString(ASCIILiteral s)
+{
+    return Identifier(AtomStringImpl::add(s));
 }
 
 ALWAYS_INLINE Identifier Identifier::fromString(VM& vm, ASCIILiteral s)

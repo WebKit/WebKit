@@ -82,10 +82,10 @@ extern constinit const JSC::InlineAttribute s_builtinPrototypeTestCodeInlineAttr
     macro(test, builtinPrototypeTest, 1) \
 
 #define JSC_FOREACH_BUILTIN_CODE(macro) \
-    macro(builtinPrototypeEveryCode, every, ASCIILiteral(), s_builtinPrototypeEveryCodeLength) \
-    macro(builtinPrototypeForEachCode, forEach, ASCIILiteral(), s_builtinPrototypeForEachCodeLength) \
-    macro(builtinPrototypeMatchCode, match, "[Symbol.match]"_s, s_builtinPrototypeMatchCodeLength) \
-    macro(builtinPrototypeTestCode, test, ASCIILiteral(), s_builtinPrototypeTestCodeLength) \
+    macro(builtinPrototypeEveryCode, every, everyPublicName, s_builtinPrototypeEveryCodeLength) \
+    macro(builtinPrototypeForEachCode, forEach, forEachPublicName, s_builtinPrototypeForEachCodeLength) \
+    macro(builtinPrototypeMatchCode, match, symbolMatchOverriddenName, s_builtinPrototypeMatchCodeLength) \
+    macro(builtinPrototypeTestCode, test, testPublicName, s_builtinPrototypeTestCodeLength) \
 
 #define JSC_FOREACH_BUILTIN_FUNCTION_NAME(macro) \
     macro(every) \
@@ -93,9 +93,12 @@ extern constinit const JSC::InlineAttribute s_builtinPrototypeTestCodeInlineAttr
     macro(match) \
     macro(test) \
 
+#define JSC_FOREACH_BUILTIN_OVERRIDDEN_NAME(macro) \
+    macro(symbolMatchOverriddenName, "[Symbol.match]"_s) \
+
 #define JSC_FOREACH_BUILTIN_LINK_TIME_CONSTANT(macro) \
 
-#define DECLARE_BUILTIN_GENERATOR(codeName, functionName, overriddenName, argumentCount) \
+#define DECLARE_BUILTIN_GENERATOR(codeName, functionName, executableName, argumentCount) \
     JSC::FunctionExecutable* codeName##Generator(JSC::VM&);
 
 JSC_FOREACH_BUILTIN_CODE(DECLARE_BUILTIN_GENERATOR)
@@ -201,7 +204,7 @@ constinit const JSC::BuiltinSourceMetadata s_JSCBuiltinSourceMetadata[JSC::numbe
 static_assert(4 == JSC::numberOfBuiltinCodes);
 
 
-#define DEFINE_BUILTIN_GENERATOR(codeName, functionName, overriddenName, argumentCount) \
+#define DEFINE_BUILTIN_GENERATOR(codeName, functionName, executableName, argumentCount) \
 JSC::FunctionExecutable* codeName##Generator(JSC::VM& vm) \
 {\
     return vm.builtinExecutables()->codeName##Executable()->link(vm, nullptr, vm.builtinExecutables()->codeName##Source(), std::nullopt, s_##codeName##Intrinsic); }

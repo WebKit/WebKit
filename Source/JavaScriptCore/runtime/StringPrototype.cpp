@@ -112,21 +112,53 @@ namespace JSC {
 
 const ClassInfo StringPrototype::s_info = { "String"_s, &StringObject::s_info, &stringPrototypeTable, nullptr, CREATE_METHOD_TABLE(StringPrototype) };
 
-/* Source for StringConstructor.lut.h
+/* Source for StringPrototype.lut.h
 @begin stringPrototypeTable
-    anchor        stringProtoFuncAnchor          DontEnum|Function 1
-    big           stringProtoFuncBig             DontEnum|Function 0
-    bold          stringProtoFuncBold            DontEnum|Function 0
-    blink         stringProtoFuncBlink           DontEnum|Function 0
-    fixed         stringProtoFuncFixed           DontEnum|Function 0
-    fontcolor     stringProtoFuncFontcolor       DontEnum|Function 1
-    fontsize      stringProtoFuncFontsize        DontEnum|Function 1
-    italics       stringProtoFuncItalics         DontEnum|Function 0
-    link          stringProtoFuncLink            DontEnum|Function 1
-    small         stringProtoFuncSmall           DontEnum|Function 0
-    strike        stringProtoFuncStrike          DontEnum|Function 0
-    sub           stringProtoFuncSub             DontEnum|Function 0
-    sup           stringProtoFuncSup             DontEnum|Function 0
+    toString          stringProtoFuncToString          DontEnum|Function 0 StringPrototypeValueOfIntrinsic
+    valueOf           stringProtoFuncToString          DontEnum|Function 0 StringPrototypeValueOfIntrinsic
+    charAt            stringProtoFuncCharAt            DontEnum|Function 1 CharAtIntrinsic
+    charCodeAt        stringProtoFuncCharCodeAt        DontEnum|Function 1 CharCodeAtIntrinsic
+    codePointAt       stringProtoFuncCodePointAt       DontEnum|Function 1 StringPrototypeCodePointAtIntrinsic
+    concat            stringProtoFuncConcat            DontEnum|Function 1 StringPrototypeConcatIntrinsic
+    indexOf           stringProtoFuncIndexOf           DontEnum|Function 1 StringPrototypeIndexOfIntrinsic
+    lastIndexOf       stringProtoFuncLastIndexOf       DontEnum|Function 1 StringPrototypeLastIndexOfIntrinsic
+    replace           stringProtoFuncReplace           DontEnum|Function 2 StringPrototypeReplaceIntrinsic
+    replaceAll        stringProtoFuncReplaceAll        DontEnum|Function 2 StringPrototypeReplaceAllIntrinsic
+    repeat            stringProtoFuncRepeat            DontEnum|Function 1
+    padStart          stringProtoFuncPadStart          DontEnum|Function 1
+    padEnd            stringProtoFuncPadEnd            DontEnum|Function 1
+    slice             stringProtoFuncSlice             DontEnum|Function 2 StringPrototypeSliceIntrinsic
+    substr            stringProtoFuncSubstr            DontEnum|Function 2 StringPrototypeSubstrIntrinsic
+    at                stringProtoFuncAt                DontEnum|Function 1 StringPrototypeAtIntrinsic
+    toLowerCase       stringProtoFuncToLowerCase       DontEnum|Function 0 StringPrototypeToLowerCaseIntrinsic
+    toUpperCase       stringProtoFuncToUpperCase       DontEnum|Function 0 StringPrototypeToUpperCaseIntrinsic
+    localeCompare     stringProtoFuncLocaleCompare     DontEnum|Function 1 StringPrototypeLocaleCompareIntrinsic
+    toLocaleLowerCase stringProtoFuncToLocaleLowerCase DontEnum|Function 0
+    toLocaleUpperCase stringProtoFuncToLocaleUpperCase DontEnum|Function 0
+    trim              stringProtoFuncTrim              DontEnum|Function 0 StringPrototypeTrimIntrinsic
+    startsWith        stringProtoFuncStartsWith        DontEnum|Function 1 StringPrototypeStartsWithIntrinsic
+    endsWith          stringProtoFuncEndsWith          DontEnum|Function 1 StringPrototypeEndsWithIntrinsic
+    includes          stringProtoFuncIncludes          DontEnum|Function 1 StringPrototypeIncludesIntrinsic
+    match             stringProtoFuncMatch             DontEnum|Function 1 StringPrototypeMatchIntrinsic
+    search            stringProtoFuncSearch            DontEnum|Function 1 StringPrototypeSearchIntrinsic
+    matchAll          stringProtoFuncMatchAll          DontEnum|Function 1
+    split             stringProtoFuncSplit             DontEnum|Function 2 StringPrototypeSplitIntrinsic
+    normalize         stringProtoFuncNormalize         DontEnum|Function 0
+    isWellFormed      stringProtoFuncIsWellFormed      DontEnum|Function 0
+    toWellFormed      stringProtoFuncToWellFormed      DontEnum|Function 0
+    anchor            stringProtoFuncAnchor            DontEnum|Function 1
+    big               stringProtoFuncBig               DontEnum|Function 0
+    bold              stringProtoFuncBold              DontEnum|Function 0
+    blink             stringProtoFuncBlink             DontEnum|Function 0
+    fixed             stringProtoFuncFixed             DontEnum|Function 0
+    fontcolor         stringProtoFuncFontcolor         DontEnum|Function 1
+    fontsize          stringProtoFuncFontsize          DontEnum|Function 1
+    italics           stringProtoFuncItalics           DontEnum|Function 0
+    link              stringProtoFuncLink              DontEnum|Function 1
+    small             stringProtoFuncSmall             DontEnum|Function 0
+    strike            stringProtoFuncStrike            DontEnum|Function 0
+    sub               stringProtoFuncSub               DontEnum|Function 0
+    sup               stringProtoFuncSup               DontEnum|Function 0
 @end
 */
 
@@ -141,53 +173,21 @@ void StringPrototype::finishCreation(VM& vm, JSGlobalObject* globalObject)
     Base::finishCreation(vm, jsEmptyString(vm));
     ASSERT(inherits(info()));
 
-    JSC_NATIVE_INTRINSIC_FUNCTION_WITHOUT_TRANSITION(vm.propertyNames->toString, stringProtoFuncToString, static_cast<unsigned>(PropertyAttribute::DontEnum), 0, ImplementationVisibility::Public, StringPrototypeValueOfIntrinsic);
-    JSC_NATIVE_INTRINSIC_FUNCTION_WITHOUT_TRANSITION(vm.propertyNames->valueOf, stringProtoFuncToString, static_cast<unsigned>(PropertyAttribute::DontEnum), 0, ImplementationVisibility::Public, StringPrototypeValueOfIntrinsic);
-    JSC_NATIVE_INTRINSIC_FUNCTION_WITHOUT_TRANSITION("charAt"_s, stringProtoFuncCharAt, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public, CharAtIntrinsic);
-    JSC_NATIVE_INTRINSIC_FUNCTION_WITHOUT_TRANSITION("charCodeAt"_s, stringProtoFuncCharCodeAt, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public, CharCodeAtIntrinsic);
-    JSC_NATIVE_INTRINSIC_FUNCTION_WITHOUT_TRANSITION("codePointAt"_s, stringProtoFuncCodePointAt, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public, StringPrototypeCodePointAtIntrinsic);
-    JSC_NATIVE_INTRINSIC_FUNCTION_WITHOUT_TRANSITION("concat"_s, stringProtoFuncConcat, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public, StringPrototypeConcatIntrinsic);
-    JSC_NATIVE_INTRINSIC_FUNCTION_WITHOUT_TRANSITION(vm.propertyNames->builtinNames().indexOfPublicName(), stringProtoFuncIndexOf, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public, StringPrototypeIndexOfIntrinsic);
-    JSC_NATIVE_INTRINSIC_FUNCTION_WITHOUT_TRANSITION("lastIndexOf"_s, stringProtoFuncLastIndexOf, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public, StringPrototypeLastIndexOfIntrinsic);
-    JSC_NATIVE_INTRINSIC_FUNCTION_WITHOUT_TRANSITION("replace"_s, stringProtoFuncReplace, static_cast<unsigned>(PropertyAttribute::DontEnum), 2, ImplementationVisibility::Public, StringPrototypeReplaceIntrinsic);
-    JSC_NATIVE_INTRINSIC_FUNCTION_WITHOUT_TRANSITION("replaceAll"_s, stringProtoFuncReplaceAll, static_cast<unsigned>(PropertyAttribute::DontEnum), 2, ImplementationVisibility::Public, StringPrototypeReplaceAllIntrinsic);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION("repeat"_s, stringProtoFuncRepeat, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION("padStart"_s, stringProtoFuncPadStart, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION("padEnd"_s, stringProtoFuncPadEnd, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public);
-    JSC_NATIVE_INTRINSIC_FUNCTION_WITHOUT_TRANSITION("slice"_s, stringProtoFuncSlice, static_cast<unsigned>(PropertyAttribute::DontEnum), 2, ImplementationVisibility::Public, StringPrototypeSliceIntrinsic);
-    JSC_NATIVE_INTRINSIC_FUNCTION_WITHOUT_TRANSITION("substr"_s, stringProtoFuncSubstr, static_cast<unsigned>(PropertyAttribute::DontEnum), 2, ImplementationVisibility::Public, StringPrototypeSubstrIntrinsic);
-    JSC_NATIVE_INTRINSIC_FUNCTION_WITHOUT_TRANSITION("at"_s, stringProtoFuncAt, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public, StringPrototypeAtIntrinsic);
-    putDirectWithoutTransition(vm, Identifier::fromString(vm, "substring"_s), globalObject->stringProtoSubstringFunction(), static_cast<unsigned>(PropertyAttribute::DontEnum));
-    JSC_NATIVE_INTRINSIC_FUNCTION_WITHOUT_TRANSITION("toLowerCase"_s, stringProtoFuncToLowerCase, static_cast<unsigned>(PropertyAttribute::DontEnum), 0, ImplementationVisibility::Public, StringPrototypeToLowerCaseIntrinsic);
-    JSC_NATIVE_INTRINSIC_FUNCTION_WITHOUT_TRANSITION("toUpperCase"_s, stringProtoFuncToUpperCase, static_cast<unsigned>(PropertyAttribute::DontEnum), 0, ImplementationVisibility::Public, StringPrototypeToUpperCaseIntrinsic);
-    JSC_NATIVE_INTRINSIC_FUNCTION_WITHOUT_TRANSITION("localeCompare"_s, stringProtoFuncLocaleCompare, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public, StringPrototypeLocaleCompareIntrinsic);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION("toLocaleLowerCase"_s, stringProtoFuncToLocaleLowerCase, static_cast<unsigned>(PropertyAttribute::DontEnum), 0, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION("toLocaleUpperCase"_s, stringProtoFuncToLocaleUpperCase, static_cast<unsigned>(PropertyAttribute::DontEnum), 0, ImplementationVisibility::Public);
-    JSC_NATIVE_INTRINSIC_FUNCTION_WITHOUT_TRANSITION("trim"_s, stringProtoFuncTrim, static_cast<unsigned>(PropertyAttribute::DontEnum), 0, ImplementationVisibility::Public, StringPrototypeTrimIntrinsic);
-    JSC_NATIVE_INTRINSIC_FUNCTION_WITHOUT_TRANSITION("startsWith"_s, stringProtoFuncStartsWith, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public, StringPrototypeStartsWithIntrinsic);
-    JSC_NATIVE_INTRINSIC_FUNCTION_WITHOUT_TRANSITION("endsWith"_s, stringProtoFuncEndsWith, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public, StringPrototypeEndsWithIntrinsic);
-    JSC_NATIVE_INTRINSIC_FUNCTION_WITHOUT_TRANSITION("includes"_s, stringProtoFuncIncludes, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public, StringPrototypeIncludesIntrinsic);
-    JSC_NATIVE_INTRINSIC_FUNCTION_WITHOUT_TRANSITION("match"_s, stringProtoFuncMatch, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public, StringPrototypeMatchIntrinsic);
-    JSC_NATIVE_INTRINSIC_FUNCTION_WITHOUT_TRANSITION("search"_s, stringProtoFuncSearch, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public, StringPrototypeSearchIntrinsic);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION("matchAll"_s, stringProtoFuncMatchAll, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public);
-    JSC_NATIVE_INTRINSIC_FUNCTION_WITHOUT_TRANSITION("split"_s, stringProtoFuncSplit, static_cast<unsigned>(PropertyAttribute::DontEnum), 2, ImplementationVisibility::Public, StringPrototypeSplitIntrinsic);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION("normalize"_s, stringProtoFuncNormalize, static_cast<unsigned>(PropertyAttribute::DontEnum), 0, ImplementationVisibility::Public);
+    putDirectWithoutTransition(vm, vm.propertyNames->substring, globalObject->stringProtoSubstringFunction(), static_cast<unsigned>(PropertyAttribute::DontEnum));
     JSC_NATIVE_INTRINSIC_FUNCTION_WITHOUT_TRANSITION(vm.propertyNames->builtinNames().charCodeAtPrivateName(), stringProtoFuncCharCodeAt, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public, CharCodeAtIntrinsic);
 
     JSFunction* trimStartFunction = JSFunction::create(vm, globalObject, 0, "trimStart"_s, stringProtoFuncTrimStart, ImplementationVisibility::Public, StringPrototypeTrimStartIntrinsic);
     JSFunction* trimEndFunction = JSFunction::create(vm, globalObject, 0, "trimEnd"_s, stringProtoFuncTrimEnd, ImplementationVisibility::Public, StringPrototypeTrimEndIntrinsic);
-    putDirectWithoutTransition(vm, Identifier::fromString(vm, "trimStart"_s), trimStartFunction, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    putDirectWithoutTransition(vm, Identifier::fromString(vm, "trimLeft"_s), trimStartFunction, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    putDirectWithoutTransition(vm, Identifier::fromString(vm, "trimEnd"_s), trimEndFunction, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    putDirectWithoutTransition(vm, Identifier::fromString(vm, "trimRight"_s), trimEndFunction, static_cast<unsigned>(PropertyAttribute::DontEnum));
+    putDirectWithoutTransition(vm, vm.propertyNames->trimStart, trimStartFunction, static_cast<unsigned>(PropertyAttribute::DontEnum));
+    putDirectWithoutTransition(vm, vm.propertyNames->trimLeft, trimStartFunction, static_cast<unsigned>(PropertyAttribute::DontEnum));
+    putDirectWithoutTransition(vm, vm.propertyNames->trimEnd, trimEndFunction, static_cast<unsigned>(PropertyAttribute::DontEnum));
+    putDirectWithoutTransition(vm, vm.propertyNames->trimRight, trimEndFunction, static_cast<unsigned>(PropertyAttribute::DontEnum));
 
     JSFunction* iteratorFunction = globalObject->stringProtoSymbolIteratorFunction();
     putDirectWithoutTransition(vm, vm.propertyNames->iteratorSymbol, iteratorFunction, static_cast<unsigned>(PropertyAttribute::DontEnum));
 
     JSC_NATIVE_INTRINSIC_FUNCTION_WITHOUT_TRANSITION(vm.propertyNames->builtinNames().substrPrivateName(), stringProtoFuncSubstr, static_cast<unsigned>(PropertyAttribute::DontEnum), 2, ImplementationVisibility::Public, StringPrototypeSubstrIntrinsic);
     JSC_NATIVE_INTRINSIC_FUNCTION_WITHOUT_TRANSITION(vm.propertyNames->builtinNames().endsWithPrivateName(), stringProtoFuncEndsWith, static_cast<unsigned>(PropertyAttribute::DontEnum), 2, ImplementationVisibility::Public, StringPrototypeEndsWithIntrinsic);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(vm.propertyNames->isWellFormed, stringProtoFuncIsWellFormed, static_cast<unsigned>(PropertyAttribute::DontEnum), 0, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(vm.propertyNames->toWellFormed, stringProtoFuncToWellFormed, static_cast<unsigned>(PropertyAttribute::DontEnum), 0, ImplementationVisibility::Public);
 
     // The constructor will be added later, after StringConstructor has been built
 

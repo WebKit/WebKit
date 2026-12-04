@@ -21,7 +21,9 @@
 #pragma once
 
 #include <JavaScriptCore/Identifier.h>
+#include <wtf/Lock.h>
 #include <wtf/Noncopyable.h>
+#include <wtf/Ref.h>
 #include <wtf/TZoneMalloc.h>
 
 // MarkedArgumentBuffer of property names, passed to a macro so we can do set them up various
@@ -109,7 +111,6 @@
     macro(daysDisplay) \
     macro(dayPeriod) \
     macro(defineProperty) \
-    macro(deref) \
     macro(description) \
     macro(descriptions) \
     macro(detached) \
@@ -151,7 +152,6 @@
     macro(growable) \
     macro(has) \
     macro(hasIndices) \
-    macro(hasOwn) \
     macro(hasOwnProperty) \
     macro(hash) \
     macro(header) \
@@ -178,14 +178,12 @@
     macro(isoSecond) \
     macro(isoYear) \
     macro(instructionCount) \
-    macro(isArray) \
     macro(isEnabled) \
     macro(isExtensible) \
     macro(isPrototypeOf) \
     macro(isRawJSON) \
     macro(isView) \
     macro(isWatchpoint) \
-    macro(isWellFormed) \
     macro(isWordLike) \
     macro(jettisonReason) \
     macro(join) \
@@ -305,7 +303,6 @@
     macro(toSpliced) \
     macro(toString) \
     macro(toTemporalInstant) \
-    macro(toWellFormed) \
     macro(trailingZeroDisplay) \
     macro(transfer) \
     macro(transferToFixedLength) \
@@ -342,6 +339,145 @@
     macro(flat) \
     macro(promise) \
     macro(resumeMode) \
+    macro(substring) \
+    macro(trimStart) \
+    macro(trimLeft) \
+    macro(trimEnd) \
+    macro(trimRight) \
+    macro(reverse) \
+    macro(splice) \
+    macro(unshift) \
+    macro(lastIndexOf) \
+    macro(hasInstance) \
+    macro(isConcatSpreadable) \
+    macro(asyncIterator) \
+    macro(iterator) \
+    macro(match) \
+    macro(matchAll) \
+    macro(search) \
+    macro(species) \
+    macro(split) \
+    macro(toPrimitive) \
+    macro(toStringTag) \
+    macro(unscopables) \
+    macro(asyncDispose) \
+    macro(EPSILON) \
+    macro(MAX_VALUE) \
+    macro(MIN_VALUE) \
+    macro(MAX_SAFE_INTEGER) \
+    macro(MIN_SAFE_INTEGER) \
+    macro(NEGATIVE_INFINITY) \
+    macro(POSITIVE_INFINITY) \
+    macro(isPromise) \
+    macro(abs) \
+    macro(cbrt) \
+    macro(max) \
+    macro(pow) \
+    macro(sign) \
+    macro(sqrt) \
+    macro(WebAssembly) \
+    macro(Suspending) \
+    macro(SuspendError) \
+    macro(compileStreaming) \
+    macro(instantiateStreaming) \
+    macro(JSTag) \
+    macro(promising) \
+    macro(__enableSamplingProfiler) \
+    macro(__disableSamplingProfiler) \
+    macro(__dumpAndClearSamplingProfilerSamples) \
+    macro(__enableSuperSampler) \
+    macro(__disableSuperSampler) \
+    macro(__tracePointStart) \
+    macro(__tracePointStop) \
+    macro(__signpostStart) \
+    macro(__signpostStop) \
+    macro(E) \
+    macro(LN2) \
+    macro(LN10) \
+    macro(LOG2E) \
+    macro(LOG10E) \
+    macro(PI) \
+    macro(SQRT1_2) \
+    macro(SQRT2) \
+    macro(acos) \
+    macro(acosh) \
+    macro(asin) \
+    macro(asinh) \
+    macro(atan) \
+    macro(atanh) \
+    macro(atan2) \
+    macro(ceil) \
+    macro(clz32) \
+    macro(cos) \
+    macro(cosh) \
+    macro(exp) \
+    macro(expm1) \
+    macro(floor) \
+    macro(fround) \
+    macro(hypot) \
+    macro(log) \
+    macro(log10) \
+    macro(log1p) \
+    macro(log2) \
+    macro(random) \
+    macro(round) \
+    macro(sin) \
+    macro(sinh) \
+    macro(tan) \
+    macro(tanh) \
+    macro(trunc) \
+    macro(imul) \
+    macro(f16round) \
+    macro(sumPrecise) \
+    macro(buffer) \
+    macro(fromBase64) \
+    macro(fromHex) \
+    macro(setFromBase64) \
+    macro(setFromHex) \
+    macro(toBase64) \
+    macro(toHex) \
+    macro(intersection) \
+    macro(difference) \
+    macro(symmetricDifference) \
+    macro(isSubsetOf) \
+    macro(isSupersetOf) \
+    macro(isDisjointFrom) \
+    macro(getOrInsert) \
+    macro(getOrInsertComputed) \
+    macro(isError) \
+    macro(revocable) \
+    macro(compareExchange) \
+    macro(exchange) \
+    macro(isLockFree) \
+    macro(load) \
+    macro(notify) \
+    macro(store) \
+    macro(sub) \
+    macro(wait) \
+    macro(pause) \
+    macro(waitAsync) \
+    macro(toUTCString) \
+    macro(toGMTString) \
+    macro(debug) \
+    macro(info) \
+    macro(warn) \
+    macro(dir) \
+    macro(dirxml) \
+    macro(table) \
+    macro(trace) \
+    macro(countReset) \
+    macro(profile) \
+    macro(profileEnd) \
+    macro(timeLog) \
+    macro(timeEnd) \
+    macro(timeStamp) \
+    macro(takeHeapSnapshot) \
+    macro(group) \
+    macro(groupCollapsed) \
+    macro(groupEnd) \
+    macro(record) \
+    macro(recordEnd) \
+    macro(screenshot) \
 
 #define JSC_COMMON_IDENTIFIERS_EACH_PRIVATE_FIELD(macro) \
     macro(constructor)
@@ -428,25 +564,39 @@
 namespace JSC {
     
     class BuiltinNames;
+    struct SmallStringAtoms;
     
     class CommonIdentifiers {
         WTF_MAKE_NONCOPYABLE(CommonIdentifiers);
         WTF_MAKE_TZONE_ALLOCATED(CommonIdentifiers);
     private:
-        CommonIdentifiers(VM&);
+        CommonIdentifiers();
         ~CommonIdentifiers();
-        friend class VM;
-        
+
     public:
-        const BuiltinNames& builtinNames() const { return *m_builtinNames; }
+        static Ref<const CommonIdentifiers> ensureShared();
+        void ref() const;
+        void deref() const;
+
+        const BuiltinNames& builtinNames() const LIFETIME_BOUND { return *m_builtinNames; }
+        const SmallStringAtoms& smallStringAtoms() const LIFETIME_BOUND { return *m_smallStringAtoms; }
         const Identifier nullIdentifier;
         const Identifier emptyIdentifier;
         const Identifier underscoreProto;
         const Identifier useStrictIdentifier;
         const Identifier negativeOneIdentifier;
         const Identifier usingIdentifier;
+        const Identifier derefIdentifier;
+        const Identifier andIdentifier;
+        const Identifier orIdentifier;
+        const Identifier xorIdentifier;
+        const Identifier unionIdentifier;
     private:
+        static Lock s_sharedLock;
+        static const CommonIdentifiers* s_shared WTF_GUARDED_BY_LOCK(s_sharedLock);
+        mutable unsigned m_refCount WTF_GUARDED_BY_LOCK(s_sharedLock) { 0 };
         std::unique_ptr<BuiltinNames> m_builtinNames;
+        std::unique_ptr<SmallStringAtoms> m_smallStringAtoms;
 
     public:
 
@@ -470,10 +620,6 @@ namespace JSC {
 #define JSC_IDENTIFIER_DECLARE_PRIVATE_FIELD_GLOBAL(name) const Identifier name##PrivateField;
         JSC_COMMON_IDENTIFIERS_EACH_PRIVATE_FIELD(JSC_IDENTIFIER_DECLARE_PRIVATE_FIELD_GLOBAL)
 #undef JSC_IDENTIFIER_DECLARE_PRIVATE_FIELD_GLOBAL
-
-        // Callers of this method should make sure that identifiers given to this method 
-        // survive the lifetime of CommonIdentifiers and related VM.
-        JS_EXPORT_PRIVATE void appendExternalName(const Identifier& publicName, const Identifier& privateName);
     };
 
 } // namespace JSC
