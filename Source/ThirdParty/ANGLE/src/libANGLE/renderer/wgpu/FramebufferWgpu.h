@@ -13,6 +13,7 @@
 #include "libANGLE/renderer/FramebufferImpl.h"
 #include "libANGLE/renderer/RenderTargetCache.h"
 #include "libANGLE/renderer/wgpu/RenderTargetWgpu.h"
+#include "libANGLE/renderer/wgpu/UtilsWgpu.h"
 #include "libANGLE/renderer/wgpu/wgpu_utils.h"
 
 namespace rx
@@ -140,32 +141,29 @@ class FramebufferWgpu : public FramebufferImpl
                                       bool clearDepth,
                                       bool clearStencil);
 
-    bool formatsAndSizesMatchForDirectCopy(const gl::Context *context,
-                                           const FramebufferWgpu *readFramebuffer,
-                                           RenderTargetWgpu *readRenderTarget,
-                                           RenderTargetWgpu *drawRenderTarget,
-                                           const gl::Rectangle &sourceArea,
-                                           const gl::Rectangle &destArea) const;
+    using BlitGeometry = webgpu::UtilsWgpu::BlitGeometry;
 
+    angle::Result blitColorAttachment(const gl::Context *context,
+                                      const BlitGeometry &geometry,
+                                      RenderTargetWgpu *readRenderTarget,
+                                      RenderTargetWgpu *drawRenderTarget,
+                                      GLenum filter);
+
+    angle::Result blitDepthStencilAttachment(const gl::Context *context,
+                                             const BlitGeometry &geometry,
+                                             RenderTargetWgpu *readRenderTarget,
+                                             RenderTargetWgpu *drawRenderTarget,
+                                             bool blitDepth,
+                                             bool blitStencil);
+
+    // Copies the destination texels that the blit writes from the source texels of the same size
+    // at srcOrigin.
     angle::Result blitWithDirectCopy(ContextWgpu *contextWgpu,
                                      RenderTargetWgpu *readRenderTarget,
                                      RenderTargetWgpu *drawRenderTarget,
-                                     const gl::Rectangle &sourceArea,
-                                     const gl::Rectangle &destArea,
-                                     bool srcFlipY,
-                                     bool dstFlipY,
+                                     const BlitGeometry &geometry,
+                                     const gl::Offset &srcOrigin,
                                      WGPUTextureAspect aspect);
-
-    angle::Result blitWithShader(const gl::Context *context,
-                                 RenderTargetWgpu *readRenderTarget,
-                                 RenderTargetWgpu *drawRenderTarget,
-                                 const gl::Rectangle &sourceArea,
-                                 const gl::Rectangle &destArea,
-                                 GLenum filter,
-                                 bool srcFlipY,
-                                 bool dstFlipY,
-                                 WGPUTextureAspect aspect,
-                                 const gl::Rectangle *scissor);
 
     angle::Result getBlitImageAndSize(ContextWgpu *contextWgpu,
                                       RenderTargetWgpu *renderTarget,
