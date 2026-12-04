@@ -932,6 +932,11 @@ webgpu::BufferHandle BufferHelper::getBuffer() const
     return mBuffer;
 }
 
+BufferSlice BufferHelper::slice() const
+{
+    return BufferSlice(mProcTable, mBuffer);
+}
+
 uint64_t BufferHelper::requestedSize() const
 {
     return mRequestedSize;
@@ -955,10 +960,15 @@ angle::Result BufferHelper::readDataImmediate(ContextWgpu *context,
         ANGLE_TRY(unmap());
     }
 
+    size_t safeCopyOffset   = rx::roundDownPow2(offset, webgpu::kBufferCopyToBufferAlignment);
+    size_t offsetAdjustment = offset - safeCopyOffset;
+    size_t copySize = roundUpPow2(size + offsetAdjustment, webgpu::kBufferCopyToBufferAlignment);
+
     // Create a staging buffer just big enough for this copy but aligned for both copying and
     // mapping.
     const size_t stagingBufferSize = roundUpPow2(
-        size, std::max(webgpu::kBufferCopyToBufferAlignment, webgpu::kBufferMapOffsetAlignment));
+        copySize,
+        std::max(webgpu::kBufferCopyToBufferAlignment, webgpu::kBufferMapOffsetAlignment));
 
     ANGLE_TRY(result->buffer.initBuffer(
         mProcTable, context->getDisplay()->getDevice(), stagingBufferSize,
@@ -967,12 +977,18 @@ angle::Result BufferHelper::readDataImmediate(ContextWgpu *context,
     // Copy the source buffer to staging and flush the commands
     webgpu::CommandEncoderHandle commandEncoder;
     ANGLE_TRY(context->getCurrentCommandEncoder(reason, &commandEncoder));
-    size_t safeCopyOffset   = rx::roundDownPow2(offset, webgpu::kBufferCopyToBufferAlignment);
-    size_t offsetAdjustment = offset - safeCopyOffset;
-    size_t copySize = roundUpPow2(size + offsetAdjustment, webgpu::kBufferCopyToBufferAlignment);
-    mProcTable->commandEncoderCopyBufferToBuffer(commandEncoder.get(), mBuffer.get(),
-                                                 safeCopyOffset, result->buffer.getBuffer().get(),
-                                                 0, copySize);
+    // The range may extend past the end of the buffer, for example when reading back out-of-bounds
+    // vertex data in a non-robust context. Copy only the part within the buffer. The rest of the
+    // staging buffer reads as zeros.
+    BufferSlice source      = slice();
+    uint64_t availableSize  = safeCopyOffset < source.size() ? source.size() - safeCopyOffset : 0;
+    uint64_t sourceCopySize = std::min<uint64_t>(copySize, availableSize);
+    if (sourceCopySize > 0)
+    {
+        CopyBufferToBuffer(mProcTable, commandEncoder,
+                           source.subslice(safeCopyOffset, sourceCopySize),
+                           result->buffer.slice().subslice(0, sourceCopySize));
+    }
 
     ANGLE_TRY(context->flush(reason));
 

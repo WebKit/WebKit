@@ -254,11 +254,8 @@ class CommandBuffer
     void setScissorRect(uint32_t x, uint32_t y, uint32_t width, uint32_t height);
     void setStencilReference(uint32_t refVal);
     void setViewport(float x, float y, float width, float height, float minDepth, float maxDepth);
-    void setIndexBuffer(BufferHandle buffer,
-                        WGPUIndexFormat format,
-                        uint64_t offset,
-                        uint64_t size);
-    void setVertexBuffer(uint32_t slot, BufferHandle buffer, uint64_t offset, uint64_t size);
+    void setIndexBuffer(const BufferSlice &buffer, WGPUIndexFormat format);
+    void setVertexBuffer(uint32_t slot, const BufferSlice &buffer);
 
     void clear();
 
