@@ -6525,6 +6525,7 @@
         },
         "dominant-baseline": {
             "animation-type": "discrete",
+            "inherited": true,
             "initial": "auto",
             "values": [
                 "auto",
@@ -6550,7 +6551,7 @@
             "codegen-properties": {
                 "computed": {
                     "value": {
-                        "path": ["m_svgData", "nonInheritedFlags"],
+                        "path": ["m_svgData", "inheritedFlags"],
                         "container": "struct",
                         "kind": "enum",
                         "type": "DominantBaseline"
@@ -6559,8 +6560,8 @@
                 "parser": "<<values>>"
             },
             "specification": {
-                "category": "svg",
-                "url": "https://w3c.github.io/svgwg/svg2-draft/text.html#DominantBaselineProperty"
+                "category": "css-inline",
+                "url": "https://drafts.csswg.org/css-inline-3/#propdef-dominant-baseline"
             }
         },
         "dynamic-range-limit": {
