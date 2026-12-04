@@ -73,9 +73,11 @@ static Vector<std::optional<LayoutUnit>> computeBaselineAlignedMarginBoxPosition
         }
 
         auto& layoutBox = placedGridItems[gridItemIndex].layoutBox();
-        auto itemBaseline = baselineAlignmentPreference == Style::BaselineAlignmentPreferenceKind::First ? integrationUtils.firstLineBaselineForGridItem(layoutBox) : integrationUtils.lastLineBaselineForGridItem(layoutBox);
         // FIXME: A scroll container's baseline should be clamped to its border box.
-        return itemBaseline.value_or(borderBoxSizes[gridItemIndex]);
+        auto itemBaseline = GridItemBaseline::blockAxis(baselineAlignmentPreference == Style::BaselineAlignmentPreferenceKind::First
+            ? integrationUtils.firstLineBaselineForGridItem(layoutBox)
+            : integrationUtils.lastLineBaselineForGridItem(layoutBox));
+        return itemBaseline.resolve(borderBoxSizes[gridItemIndex]);
     };
 
     Vector<std::optional<LayoutUnit>> baselineAlignedMarginBoxPositions(placedGridItems.size());
