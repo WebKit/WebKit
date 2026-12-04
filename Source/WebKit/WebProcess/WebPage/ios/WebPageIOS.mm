@@ -2566,18 +2566,17 @@ void WebPage::prepareToRunModalJavaScriptDialog()
 
 static inline bool isObscuredElement(Element& element)
 {
-    RefPtr mainFrameDocument = protect(element.document())->mainFrameDocument();
-    if (!mainFrameDocument) {
-        LOG_ONCE(SiteIsolation, "Unable to properly perform isObscuredElement() without access to the main frame document ");
+    RefPtr frame = element.document().frame();
+    RefPtr rootDocument = frame ? protect(frame->rootFrame())->document() : nullptr;
+    if (!rootDocument)
         return false;
-    }
 
-    auto elementRectInMainFrame = element.boundingBoxInRootViewCoordinates();
+    auto elementRectInRootView = element.boundingBoxInRootViewCoordinates();
 
     constexpr OptionSet<HitTestRequest::Type> hitType { HitTestRequest::Type::ReadOnly, HitTestRequest::Type::Active, HitTestRequest::Type::AllowChildFrameContent, HitTestRequest::Type::DisallowUserAgentShadowContent, HitTestRequest::Type::IgnoreClipping };
-    HitTestResult result(elementRectInMainFrame.center());
+    HitTestResult result(elementRectInRootView.center());
 
-    mainFrameDocument->hitTest(hitType, result);
+    rootDocument->hitTest(hitType, result);
     result.setToNonUserAgentShadowAncestor();
 
     if (result.targetElement() == &element)
