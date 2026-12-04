@@ -78,6 +78,7 @@ struct SiteIsolationCookieTests {
 
         try await server.run { serverConfiguration in
             let configuration = WKWebViewConfiguration(httpsProxyFor: serverConfiguration)
+            configuration.preferences.isFraudulentWebsiteWarningEnabled = false
             // Third-party cookie blocking would otherwise hide webkit.org's cookies from the iframe, whatever this check does.
             configuration._shouldRelaxThirdPartyCookieBlocking = true
             try await Self.setSecureCookie(name: "k", value: "v", domain: "webkit.org", in: configuration.websiteDataStore)
@@ -116,6 +117,7 @@ struct SiteIsolationCookieTests {
 
         try await server.run { serverConfiguration in
             let configuration = WKWebViewConfiguration(httpsProxyFor: serverConfiguration)
+            configuration.preferences.isFraudulentWebsiteWarningEnabled = false
             try await Self.setSecureCookie(name: "k", value: "v", domain: "sub.example.com", in: configuration.websiteDataStore)
 
             let (webView, navigationDelegate) = siteIsolatedWebViewAndDelegate(configuration: configuration)
