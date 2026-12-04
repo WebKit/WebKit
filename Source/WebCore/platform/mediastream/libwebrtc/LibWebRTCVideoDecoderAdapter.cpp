@@ -65,15 +65,10 @@ static webrtc::scoped_refptr<webrtc::VideoFrameBuffer> createWebRTCVideoFrameBuf
 
 static Ref<VideoDecoder::CreatePromise> createVideoDecoder(const String& codec, const VideoDecoder::Config& config, VideoDecoder::OutputCallback&& outputCallback)
 {
-    if (config.decoding == VideoDecoder::HardwareAcceleration::Yes)
-        return VideoDecoder::create(codec, config, WTF::move(outputCallback));
+    if (config.decoding != VideoDecoder::HardwareAcceleration::Yes)
+        return VideoDecoder::createSoftwareDecoder(codec, config, WTF::move(outputCallback));
 
-    VideoDecoder::CreatePromise::Producer producer;
-    Ref promise = producer.promise();
-    VideoDecoder::createLocalDecoder(codec, config, [producer = WTF::move(producer)](auto&& result) mutable {
-        producer.settle(WTF::move(result));
-    }, WTF::move(outputCallback));
-    return promise;
+    return VideoDecoder::create(codec, config, WTF::move(outputCallback));
 }
 
 class LibWebRTCVideoDecoderAdapterBackend final : public ThreadSafeRefCountedAndCanMakeThreadSafeWeakPtr<LibWebRTCVideoDecoderAdapterBackend> {
