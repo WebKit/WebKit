@@ -32,6 +32,7 @@
 #import "Helpers/cocoa/HTTPServer.h"
 #import "Helpers/cocoa/TestNavigationDelegate.h"
 #import "Helpers/cocoa/TestWKWebView.h"
+#import "InstanceMethodSwizzler.h"
 #import <WebKit/WKPreferencesPrivate.h>
 #import <WebKit/WKWebViewConfigurationPrivate.h>
 #import <WebKit/WKWebViewPrivate.h>
@@ -344,6 +345,63 @@ TEST_F(TabCaptureTest, CapturedTabKeepsBeingCapturedAfterProcessSwap)
 
     [webView stringByEvaluatingJavaScript:@"window.stream.getTracks().forEach(track => track.stop())"];
     EXPECT_TRUE(waitForVisibilityState(m_capturedWebView, @"hidden"));
+}
+
+TEST_F(TabCaptureTest, ShowsCursorWhenCapturedTabWindowIsKey)
+{
+    __block NSPoint mouseLocationInWindow = NSZeroPoint;
+    InstanceMethodSwizzler mouseLocationSwizzler {
+        NSWindow.class,
+        @selector(mouseLocationOutsideOfEventStream),
+        imp_implementationWithBlock(^NSPoint(id) { return mouseLocationInWindow; })
+    };
+
+    RetainPtr webView = createCapturingWebView();
+    startCapture(webView);
+
+    auto moveMouse = ^(NSPoint pointInWindow) {
+        mouseLocationInWindow = pointInWindow;
+        [m_capturedWebView mouseMoveToPoint:pointInWindow withFlags:0];
+    };
+    auto waitForCursorVisibility = [&](bool shouldBeVisible) {
+        return Util::waitFor([&] {
+            return !![m_capturedWebView _tabCaptureCursorLocationForTesting] == shouldBeVisible;
+        });
+    };
+    auto cursorLocation = [&] {
+        return [[m_capturedWebView _tabCaptureCursorLocationForTesting] pointValue];
+    };
+
+    RetainPtr window = [m_capturedWebView window];
+    [window makeKeyWindow];
+    [m_capturedWebView waitUntilActivityStateUpdateDone];
+
+    // The web view is 400x300 at the origin of its window, so (100, 200) in window coordinates is (100, 100) in web view coordinates.
+    moveMouse(NSMakePoint(100, 200));
+    EXPECT_TRUE(waitForCursorVisibility(true));
+    EXPECT_TRUE(NSEqualPoints(cursorLocation(), NSMakePoint(100, 100)));
+
+    // The cursor is hidden when the mouse is outside of the web view.
+    moveMouse(NSMakePoint(500, 200));
+    EXPECT_TRUE(waitForCursorVisibility(false));
+
+    moveMouse(NSMakePoint(200, 100));
+    EXPECT_TRUE(waitForCursorVisibility(true));
+    EXPECT_TRUE(NSEqualPoints(cursorLocation(), NSMakePoint(200, 200)));
+
+    // The cursor is hidden when the window of the captured tab is no longer the key window.
+    [window resignKeyWindow];
+    [[NSNotificationCenter defaultCenter] postNotificationName:NSWindowDidResignKeyNotification object:window];
+    EXPECT_TRUE(waitForCursorVisibility(false));
+
+    // Mouse moves do not show the cursor while the window is not the key window.
+    moveMouse(NSMakePoint(150, 150));
+    Util::runFor(0.1_s);
+    EXPECT_NULL([m_capturedWebView _tabCaptureCursorLocationForTesting]);
+
+    [window makeKeyWindow];
+    EXPECT_TRUE(waitForCursorVisibility(true));
+    EXPECT_TRUE(NSEqualPoints(cursorLocation(), NSMakePoint(150, 150)));
 }
 
 } // namespace TestWebKitAPI

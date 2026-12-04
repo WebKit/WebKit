@@ -30,6 +30,7 @@
 #include "DrawingAreaInfo.h"
 #include "TabCaptureWindowConsumerIdentifier.h"
 #include "TabCaptureWindowIdentifier.h"
+#include <WebCore/FloatRect.h>
 #include <wtf/HashSet.h>
 #include <wtf/Markable.h>
 #include <wtf/NativePromise.h>
@@ -39,6 +40,7 @@
 #include <wtf/TZoneMalloc.h>
 #include <wtf/WeakPtr.h>
 
+OBJC_CLASS NSCursor;
 OBJC_CLASS NSWindow;
 
 namespace WebKit {
@@ -71,6 +73,8 @@ public:
     void removeConsumer(TabCaptureWindowConsumerIdentifier);
 
     void updateSize();
+    void updateCursor();
+    std::optional<WebCore::FloatPoint> cursorLocationForTesting() const;
 
 private:
     TabCaptureWindow(WebPageProxy&, RetainPtr<NSWindow>&&);
@@ -78,12 +82,15 @@ private:
     void attachLayer(WebPageProxy&);
     void updateMuted();
     bool isCurrentlyMirrored(const DrawingAreaProxy&) const;
+    void updateCursorLayer(const WebCore::FloatPoint&);
 
     const TabCaptureWindowIdentifier m_identifier { TabCaptureWindowIdentifier::generate() };
     WeakPtr<WebPageProxy> m_page;
     RetainPtr<NSWindow> m_window;
     RetainPtr<CALayer> m_layer;
     Markable<DrawingAreaIdentifier> m_mirroredDrawingAreaIdentifier;
+    RetainPtr<CALayer> m_cursorLayer;
+    RetainPtr<NSCursor> m_cursor;
     const Ref<NativePromiseRequest> m_mirrorRequest;
     GenericNonExclusivePromise::AutoRejectProducer m_readyPromiseProducer;
     RefCounter<PendingCaptureCounterType> m_pendingCaptureCounter;
