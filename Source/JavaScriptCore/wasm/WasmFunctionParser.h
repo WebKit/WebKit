@@ -158,12 +158,16 @@ struct FunctionParserTypes {
     };
 };
 
-// Contexts name FunctionParser<Context> types inside their own class body, so this is evaluated
-// while Context is incomplete and usually lacks the member. Some clang versions silently drop
-// FunctionParser's FunctionParserTypes base when the bare `Context::tracksExecutionCost` atomic
-// constraint fails there; the requires-expression form yields a clean false instead.
+// Contexts name FunctionParser<Context> types inside their own class body, while Context is still
+// incomplete, so we must not inspect Context's members here (clang drops FunctionParserTypes from
+// the base list when that lookup fails). Contexts opt in by specializing this trait instead.
+class IPIntGenerator;
+
 template<typename Context>
-concept ContextTracksExecutionCost = requires { requires Context::tracksExecutionCost; };
+inline constexpr bool ContextTracksExecutionCost = false;
+
+template<>
+inline constexpr bool ContextTracksExecutionCost<IPIntGenerator> = true;
 
 template<typename Context>
 class FunctionParser : public Parser<void>, public FunctionParserTypes<typename Context::ControlType, typename Context::ExpressionType, typename Context::CallType, ContextTracksExecutionCost<Context>> {
