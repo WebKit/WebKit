@@ -1,0 +1,19 @@
+Test that Runtime.executionContextCreated event is fired for sandboxed frames that cannot run scripts.
+
+
+
+== Running test suite: Runtime.executionContextCreated.SandboxedFrame
+-- Running test case: Runtime.executionContextCreated.SandboxedFrame.ExistingFrame
+PASS: Should receive execution context for sandboxed subframe.
+PASS: Should be able to evaluate in sandboxed subframe. Result:
+existing sandboxed frame
+
+-- Running test case: Runtime.executionContextCreated.SandboxedFrame.NewFrame
+PASS: Should receive execution context for sandboxed subframe.
+PASS: Should be able to evaluate in sandboxed subframe. Result:
+dynamic sandboxed frame
+
+-- Running test case: Runtime.executionContextCreated.SandboxedFrame.BootstrapScript
+PASS: Should receive execution context for sandboxed subframe.
+PASS: 'valueFromBootstrapScript' should be '42' in sandboxed subframe.
+

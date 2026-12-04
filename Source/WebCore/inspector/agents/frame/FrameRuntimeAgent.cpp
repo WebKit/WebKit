@@ -170,9 +170,6 @@ void FrameRuntimeAgent::reportExecutionContextCreation()
     Ref frame = m_inspectedFrame;
     CheckedRef script = frame->script();
 
-    if (!script->canExecuteScripts(ReasonForCallingCanExecuteScripts::NotAboutToExecuteScript))
-        return;
-
     // Skip the initial empty document's context. The real context will be reported when the frame navigates
     // to its actual destination URL.
     if (frame->loader().stateMachine().isDisplayingInitialEmptyDocument())

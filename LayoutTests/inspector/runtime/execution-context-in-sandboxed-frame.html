@@ -1,0 +1,114 @@
+<html>
+<head>
+<script src="../../http/tests/inspector/resources/inspector-test.js"></script>
+<script>
+
+function createSandboxedFrame()
+{
+    let iframe = document.createElement("iframe");
+    iframe.sandbox = "";
+    iframe.src = "data:text/html,<title>dynamic sandboxed frame</title>";
+    document.body.appendChild(iframe);
+}
+
+function test()
+{
+    let suite = InspectorTest.createAsyncSuite("Runtime.executionContextCreated.SandboxedFrame");
+
+    async function evaluateTitle({executionContext, target}) {
+        InspectorTest.expectThat(!!executionContext, "Should receive execution context for sandboxed subframe.");
+
+        let evaluateResult = await target.RuntimeAgent.evaluate.invoke({
+            expression: `document.title`,
+            contextId: executionContext.id,
+        });
+
+        InspectorTest.pass("Should be able to evaluate in sandboxed subframe. Result:");
+        InspectorTest.log(evaluateResult.result.value);
+    }
+
+    suite.addTestCase({
+        name: "Runtime.executionContextCreated.SandboxedFrame.ExistingFrame",
+        description: "Test that an execution context is reported for a frame that cannot run scripts and that exists when the inspector connects.",
+        async test() {
+            let contextInfo;
+
+            if (WI.isSiteIsolationEnabled()) {
+                let target = WI.targets.find((target) => target.type === WI.TargetType.Frame);
+                InspectorTest.assert(target, "Should have a frame target for the sandboxed subframe.");
+                await target.ensureTargetExecutionContext();
+                contextInfo = {executionContext: target.executionContext, target};
+            } else {
+                let mainFrame = WI.networkManager.mainFrame;
+                let subframes = WI.networkManager.frames.filter((frame) => frame !== mainFrame);
+                InspectorTest.assert(subframes.length === 1, "The test page should have one subframe.");
+                await subframes[0].ensurePageExecutionContext();
+                contextInfo = {executionContext: subframes[0].pageExecutionContext, target: WI.mainTarget};
+            }
+
+            await evaluateTitle(contextInfo);
+        }
+    });
+
+    async function contextInfoForNewSandboxedFrame() {
+        let contextInfoPromise;
+
+        if (WI.isSiteIsolationEnabled()) {
+            contextInfoPromise = (async function() {
+                let {data: {target}} = await WI.targetManager.awaitEvent(WI.TargetManager.Event.TargetAdded);
+                InspectorTest.assert(target.type === WI.TargetType.Frame);
+                await target.ensureTargetExecutionContext();
+                return {executionContext: target.executionContext, target};
+            })();
+        } else {
+            contextInfoPromise = (async function() {
+                let {data: {childFrame}} = await WI.networkManager.mainFrame.awaitEvent(WI.Frame.Event.ChildFrameWasAdded);
+                await childFrame.ensurePageExecutionContext();
+                return {executionContext: childFrame.pageExecutionContext, target: WI.mainTarget};
+            })();
+        }
+
+        InspectorTest.evaluateInPage(`createSandboxedFrame()`);
+
+        return contextInfoPromise;
+    }
+
+    suite.addTestCase({
+        name: "Runtime.executionContextCreated.SandboxedFrame.NewFrame",
+        description: "Test that an execution context is reported for a frame that cannot run scripts and that is added to the page later.",
+        async test() {
+            await evaluateTitle(await contextInfoForNewSandboxedFrame());
+        }
+    });
+
+    suite.addTestCase({
+        name: "Runtime.executionContextCreated.SandboxedFrame.BootstrapScript",
+        description: "Test that the inspector bootstrap script is evaluated in a frame that cannot run scripts.",
+        async test() {
+            await WI.networkManager.createBootstrapScript();
+            WI.networkManager.bootstrapScriptEnabled = true;
+            WI.networkManager.bootstrapScript.currentRevision.updateRevisionContent(`window.valueFromBootstrapScript = 42;`);
+            await WI.mainTarget.RuntimeAgent.evaluate("void 0");
+
+            let {executionContext, target} = await contextInfoForNewSandboxedFrame();
+            InspectorTest.expectThat(!!executionContext, "Should receive execution context for sandboxed subframe.");
+
+            let evaluateResult = await target.RuntimeAgent.evaluate.invoke({
+                expression: `window.valueFromBootstrapScript`,
+                contextId: executionContext.id,
+            });
+            InspectorTest.expectEqual(evaluateResult.result.value, 42, "'valueFromBootstrapScript' should be '42' in sandboxed subframe.");
+
+            WI.networkManager.destroyBootstrapScript();
+        }
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+</head>
+<body onload="runTest()">
+<p>Test that Runtime.executionContextCreated event is fired for sandboxed frames that cannot run scripts.</p>
+<iframe sandbox src="data:text/html,<title>existing sandboxed frame</title>"></iframe>
+</body>
+</html>
