@@ -30,8 +30,11 @@
 #include "PlaybackSessionContextIdentifier.h"
 #include "RemoteLayerBackingStore.h"
 #include <WebCore/FloatPoint3D.h>
+#include <WebCore/FloatRect.h>
 #include <WebCore/FloatSize.h>
+#include <WebCore/FrameIdentifier.h>
 #include <WebCore/HTMLMediaElementIdentifier.h>
+#include <WebCore/IntPoint.h>
 #include <WebCore/MediaPlayerEnums.h>
 #include <WebCore/PlatformCALayer.h>
 #include <WebCore/ScrollTypes.h>
@@ -129,6 +132,19 @@ public:
 #endif
     };
 
+    struct FindOverlayData {
+        static constexpr size_t maximumMatchRectCount = 8192;
+        // removeMatchRectsFarthestFrom() keeps the maximumMatchRectCount match rects nearest the visible rect, in the original order.
+        static void removeMatchRectsFarthestFrom(const WebCore::FloatRect& visibleRect, Vector<WebCore::FloatRect>& matchRects);
+        static constexpr size_t maximumRemoteChildOriginCount = 2048;
+        using RemoteChildOrigins = Vector<std::pair<WebCore::FrameIdentifier, WebCore::IntPoint>>;
+
+        WebCore::PlatformLayerIdentifier rootContentsLayerID;
+        Vector<WebCore::FloatRect> matchRects;
+        // Where layout puts the view of each remote child frame of the root, in the root contents layer's space.
+        RemoteChildOrigins remoteChildOrigins;
+    };
+
     RemoteLayerTreeTransaction();
     ~RemoteLayerTreeTransaction();
 
@@ -171,6 +187,9 @@ public:
     WebCore::IntPoint scrollPosition() const { return m_scrollPosition; }
     void setScrollPosition(WebCore::IntPoint p) { m_scrollPosition = p; }
 
+    const std::optional<FindOverlayData>& findOverlayData() const LIFETIME_BOUND { return m_findOverlayData; }
+    void setFindOverlayData(FindOverlayData&& data) { m_findOverlayData = WTF::move(data); }
+
 #if ENABLE(THREADED_ANIMATIONS)
     const WebCore::AcceleratedTimelinesUpdate& timelinesUpdate() const LIFETIME_BOUND { return m_timelinesUpdate; }
     void setTimelinesUpdate(WebCore::AcceleratedTimelinesUpdate&& timelinesUpdate) { m_timelinesUpdate = WTF::move(timelinesUpdate); }
@@ -192,6 +211,8 @@ private:
     WebCore::IntSize m_scrollGeometryContentSize;
     WebCore::IntPoint m_scrollOrigin;
     WebCore::IntPoint m_scrollPosition;
+    // std::nullopt keeps the root frame's stored match rects the same; an empty matchRects clears the stored match rects.
+    std::optional<FindOverlayData> m_findOverlayData;
 
 #if ENABLE(THREADED_ANIMATIONS)
     WebCore::AcceleratedTimelinesUpdate m_timelinesUpdate;

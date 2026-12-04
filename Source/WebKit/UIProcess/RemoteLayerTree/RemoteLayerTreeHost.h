@@ -79,6 +79,7 @@ public:
 
     RetainPtr<CALayer> layerForID(std::optional<WebCore::PlatformLayerIdentifier>) const;
     RetainPtr<CALayer> rootLayer() const;
+    std::optional<WebCore::PlatformLayerIdentifier> hostedLayerID(WebCore::LayerHostingContextIdentifier identifier) const { return m_hostedLayers.getOptional(identifier); }
 
     NODELETE RemoteLayerTreeDrawingAreaProxy& drawingArea() const;
 

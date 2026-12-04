@@ -425,6 +425,9 @@ void WebFrameProxy::didCommitLoad(const String& contentType, bool containsPlugin
 
     m_frameGeometry = { };
     m_frameViewportInfo = { };
+#if PLATFORM(MAC)
+    clearFindOverlayData();
+#endif
 
     RefPtr webPage = page();
     if (webPage && protect(webPage->preferences())->siteIsolationEnabled())
@@ -862,6 +865,41 @@ void WebFrameProxy::setProcess(FrameProcess& process)
         m_page->inspectorController().frameDidChangeProcess(m_frameID, process.process().coreProcessIdentifier());
 }
 
+#if PLATFORM(MAC)
+void WebFrameProxy::setFindOverlayData(FindOverlayData&& data)
+{
+    ++m_receivedFindOverlayDataCount;
+    if (data.matchRects.isEmpty() && data.remoteChildOrigins.isEmpty()) {
+        clearFindOverlayData();
+        return;
+    }
+    if (m_findOverlayData == data)
+        return;
+    m_findOverlayData = WTF::move(data);
+    m_findOverlayDataGeneration.increment();
+}
+
+void WebFrameProxy::clearFindOverlayData()
+{
+    if (!m_findOverlayData)
+        return;
+    m_findOverlayData = std::nullopt;
+    m_findOverlayDataGeneration.increment();
+}
+
+void WebFrameProxy::clearFindOverlayMatchRects()
+{
+    if (!m_findOverlayData || m_findOverlayData->matchRects.isEmpty())
+        return;
+    m_findOverlayDataGeneration.increment();
+    if (m_findOverlayData->remoteChildOrigins.isEmpty()) {
+        m_findOverlayData = std::nullopt;
+        return;
+    }
+    m_findOverlayData->matchRects = { };
+}
+#endif
+
 void WebFrameProxy::removeChildFrames()
 {
     for (Ref childFrame : std::exchange(m_childFrames, { }))
@@ -907,6 +945,10 @@ void WebFrameProxy::remoteProcessDidTerminate(WebProcessProxy& process)
         for (Ref child : copyToVector(m_childFrames))
             page->frameWasRemoved(child->frameID(), child.ptr(), nullptr);
     }
+
+#if PLATFORM(MAC)
+    clearFindOverlayData();
+#endif
 
     if (m_frameLoadState.state() == FrameLoadState::State::Finished)
         return;

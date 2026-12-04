@@ -31,7 +31,9 @@
 #import <wtf/Vector.h>
 #import <wtf/text/WTFString.h>
 
+@class CAMediaTimingFunction;
 @class TestWKWebView;
+@class WKFrameInfo;
 
 namespace TestWebKitAPI {
 
@@ -41,6 +43,32 @@ struct FrameFindState {
     CGPoint scrollPosition { };
     bool hasFocus { false };
 };
+
+#if PLATFORM(MAC)
+struct FindOverlayLayerState {
+    struct OpacityAnimation {
+        float toValue { 0 };
+        CFTimeInterval duration { 0 };
+        std::array<float, 4> timingFunctionControlPoints { };
+        CFTimeInterval timeSinceBegin { 0 };
+    };
+
+    CGRect frameInSuperlayer { CGRectNull };
+    CGRect superlayerBounds { CGRectNull };
+    bool isLastSublayerOfMainFrameContentRoot { false };
+    float opacity { 0 };
+    float presentationOpacity { 0 };
+    std::optional<OpacityAnimation> opacityAnimation;
+    // Only tiles that have their own painted surface.
+    Vector<CGFloat> tileContentsScales;
+    size_t tileContentsByteCount { 0 };
+    // True when a dim layer or a tile that shows the dim surface overlaps a plane and dims that area twice.
+    bool dimsPlaneTwice { false };
+};
+
+Vector<FindOverlayLayerState> findOverlayLayerStates(TestWKWebView *);
+std::array<float, 4> timingFunctionControlPoints(CAMediaTimingFunction *);
+#endif
 
 struct FindStateSnapshot {
     Vector<FrameFindState> frames;
@@ -57,6 +85,11 @@ struct FindStateSnapshot {
     std::optional<FrameFindState> frame(const Vector<unsigned>& path) const;
     Vector<Vector<unsigned>> framesWithSelection() const;
 };
+
+CGRect installedTextIndicatorRect(TestWKWebView *);
+
+// The web view needs the WebProcessPlugInWithInternals bundle.
+unsigned textMatchMarkerCountInFrame(TestWKWebView *, WKFrameInfo *);
 
 } // namespace TestWebKitAPI
 
