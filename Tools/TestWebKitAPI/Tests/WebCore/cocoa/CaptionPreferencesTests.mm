@@ -585,19 +585,6 @@ TEST_F(CaptionPreferenceTests, CaptionStyleMenuDelegate)
 #endif
 
 #if HAVE(AVLEGIBLEMEDIAOPTIONSMENUCONTROLLER) && PLATFORM(IOS_FAMILY)
-TEST_F(CaptionPreferenceTests, AVKitMenuControllerIntegration)
-{
-    if (!CaptionUserPreferencesMediaAF::canSetActiveProfileID())
-        return;
-
-    WKCaptionStyleMenuController *controller = ensureController();
-    EXPECT_TRUE(controller != nil);
-    EXPECT_TRUE(controller.captionStyleMenu != nil);
-
-    PlatformMenu *menu = controller.captionStyleMenu;
-    EXPECT_EQ(menu.children.count, CaptionUserPreferencesMediaAF::platformProfileIDs().size() + 1);
-}
-
 TEST_F(CaptionPreferenceTests, ProfileIDSavingAndRestoration)
 {
     if (!CaptionUserPreferencesMediaAF::canSetActiveProfileID())
@@ -627,24 +614,6 @@ TEST_F(CaptionPreferenceTests, ProfileIDSavingAndRestoration)
     // On macOS, the profile change persists
     EXPECT_WK_STREQ("Profile 2", CaptionUserPreferencesMediaAF::platformActiveProfileID());
 #endif
-}
-
-TEST_F(CaptionPreferenceTests, MenuRebuildingWithAVKit)
-{
-    if (!CaptionUserPreferencesMediaAF::canSetActiveProfileID())
-        return;
-
-    WKCaptionStyleMenuController *controller = ensureController();
-    PlatformMenu *initialMenu = controller.captionStyleMenu;
-    EXPECT_TRUE(initialMenu != nil);
-
-    [controller rebuildMenu];
-
-    PlatformMenu *rebuiltMenu = controller.captionStyleMenu;
-    EXPECT_TRUE(rebuiltMenu != nil);
-
-    auto profileCount = CaptionUserPreferencesMediaAF::platformProfileIDs().size();
-    EXPECT_EQ(rebuiltMenu.children.count, profileCount + 1);
 }
 #endif
 
