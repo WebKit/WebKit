@@ -28,7 +28,7 @@
 #include "LayoutIntegrationBoxTreeUpdater.h"
 #include <WebCore/LayoutPoint.h>
 #include <WebCore/LayoutRect.h>
-#include <wtf/WeakListHashSet.h>
+#include <wtf/OrderedHashSet.h>
 
 namespace WebCore {
 
@@ -69,7 +69,7 @@ private:
     const CheckedPtr<const RenderBoxModelObject> m_inlineBoxWithLayer;
     const InlineContent& m_inlineContent;
     const CheckedRef<const RenderBlockFlow> m_root;
-    SingleThreadWeakListHashSet<RenderBoxModelObject> m_outlineObjects;
+    OrderedHashSet<CheckedRef<const RenderBoxModelObject>> m_outlineObjects;
 };
 
 class LayerPaintScope {
@@ -84,4 +84,3 @@ private:
 
 }
 }
-

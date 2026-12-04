@@ -70,11 +70,11 @@ InlineBoxPainter::~InlineBoxPainter() = default;
 void InlineBoxPainter::paint()
 {
     if (m_paintInfo.phase == PaintPhase::Outline || m_paintInfo.phase == PaintPhase::SelfOutline) {
-        if (renderer().usedStyle().visibility() != UsedVisibility::Visible || !renderer().hasOutline() || m_isRootInlineBox)
+        if (m_renderer.usedStyle().visibility() != UsedVisibility::Visible || !m_renderer.hasOutline() || m_isRootInlineBox)
             return;
 
-        ASSERT(renderer().isInlineBox());
-        m_paintInfo.outlineObjects->add(renderer());
+        ASSERT(m_renderer.isInlineBox());
+        m_paintInfo.outlineObjects->add(m_renderer);
 
         return;
     }
