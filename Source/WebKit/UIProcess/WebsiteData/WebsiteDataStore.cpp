@@ -3111,6 +3111,18 @@ void WebsiteDataStore::processPushMessage(WebPushMessage&& pushMessage, Completi
         RELEASE_ASSERT(resultPayload);
         pushMessageCopy.notificationPayload = WTF::move(*resultPayload);
 
+#if PLATFORM(MAC) && ENABLE(WEB_PUSH_NOTIFICATIONS)
+        if (m_configuration->isBuiltInNotificationsEnabled() && m_configuration->webPushPartitionString().isEmpty()) {
+            // Even if webpushd is displaying the notification for this push, app badge updates remain with the client for now.
+            if (pushMessageCopy.notificationPayload->appBadge)
+                m_client->workerUpdatedAppBadge(WebCore::SecurityOriginData::fromURL(pushMessageCopy.registrationURL), *pushMessageCopy.notificationPayload->appBadge);
+            protect(networkProcess())->showDeclarativePushNotification(sessionID(), pushMessageCopy.notificationPayloadToCoreData(), [completionHandler = WTF::move(completionHandler)] mutable {
+                completionHandler(true);
+            });
+            return;
+        }
+#endif
+
         handled = showPersistentNotification(nullptr, pushMessageCopy.notificationPayloadToCoreData());
 
         if (pushMessageCopy.notificationPayload->appBadge)

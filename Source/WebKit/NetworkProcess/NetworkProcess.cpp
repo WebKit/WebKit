@@ -88,6 +88,7 @@
 #include <WebCore/MIMETypeRegistry.h>
 #include <WebCore/NetworkStateNotifier.h>
 #include <WebCore/NotificationData.h>
+#include <WebCore/NotificationResources.h>
 #include <WebCore/RegistrableDomain.h>
 #include <WebCore/ResourceRequest.h>
 #include <WebCore/SQLiteDatabase.h>
@@ -3289,6 +3290,20 @@ void NetworkProcess::processPushMessage(PAL::SessionID, WebPushMessage&&, PushPe
 }
 
 #endif // ENABLE(WEB_PUSH_NOTIFICATIONS)
+
+void NetworkProcess::showDeclarativePushNotification(PAL::SessionID sessionID, NotificationData&& notificationData, CompletionHandler<void()>&& callback)
+{
+#if ENABLE(WEB_PUSH_NOTIFICATIONS)
+    if (CheckedPtr session = networkSession(sessionID)) {
+        session->notificationManager().showNotification(notificationData, nullptr, WTF::move(callback));
+        return;
+    }
+#else
+    UNUSED_PARAM(sessionID);
+    UNUSED_PARAM(notificationData);
+#endif
+    callback();
+}
 
 void NetworkProcess::setPushAndNotificationsEnabledForOrigin(PAL::SessionID sessionID, const SecurityOriginData& origin, bool enabled, CompletionHandler<void()>&& callback)
 {

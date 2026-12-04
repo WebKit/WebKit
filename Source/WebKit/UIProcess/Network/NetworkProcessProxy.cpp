@@ -2031,6 +2031,11 @@ void NetworkProcessProxy::processPushMessage(PAL::SessionID sessionID, const Web
     sendWithAsyncReply(Messages::NetworkProcess::ProcessPushMessage { sessionID, pushMessage, permission, builtInNotificationsEnabled }, WTF::move(innerCallback));
 }
 
+void NetworkProcessProxy::showDeclarativePushNotification(PAL::SessionID sessionID, const NotificationData& notificationData, CompletionHandler<void()>&& completionHandler)
+{
+    sendWithAsyncReply(Messages::NetworkProcess::ShowDeclarativePushNotification { sessionID, notificationData }, WTF::move(completionHandler));
+}
+
 void NetworkProcessProxy::processNotificationEvent(const NotificationData& data, NotificationEventType eventType, CompletionHandler<void(bool wasProcessed)>&& callback)
 {
     RELEASE_ASSERT(!!callback);

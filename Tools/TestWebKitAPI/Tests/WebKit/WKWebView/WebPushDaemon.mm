@@ -3301,6 +3301,26 @@ public:
     }
 };
 
+#if HAVE(FULL_FEATURED_USER_NOTIFICATIONS)
+TEST_F(WebPushDBuiltInWebCentersTest, DeclarativePushNotificationIsShownOnSiteWebCenter)
+{
+    auto& view = webViews().first();
+    view->subscribe();
+
+    // json40 is mutable; the service worker retitles the proposed notification "Gotcha!".
+    view->injectDeclarativePushMessage(json40);
+    RetainPtr message = view->fetchPushMessage();
+    ASSERT_TRUE(message);
+    view->processPushMessage(message.get());
+
+    // An opted-in browser data store shows the resulting notification on the site's web center, through webpushd.
+    // The app's delegate isn't asked to show it (the test delegate RELEASE_ASSERTs if it is).
+    auto notifications = webCenterNotifications();
+    ASSERT_EQ(notifications.size(), 1u);
+    EXPECT_TRUE(notifications[0].startsWith("web.com.apple.WebKit.TestWebKitAPI.example.com|Gotcha!|"_s));
+}
+#endif // HAVE(FULL_FEATURED_USER_NOTIFICATIONS)
+
 TEST_F(WebPushDPushNotificationEventTest, Basic)
 {
     prep();
