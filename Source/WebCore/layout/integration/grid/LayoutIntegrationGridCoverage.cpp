@@ -75,7 +75,6 @@ enum class GridAvoidanceReason : uint8_t {
     GridItemHasUnsupportedInlineAxisAlignment,
     GridItemHasUnsupportedBlockAxisAlignment,
     GridItemHasNonVisibleOverflow,
-    GridItemHasContainsSize,
     GridItemNeedsSecondColumnSizingPass,
     RelativeGridItemHasPercentageInset,
 
@@ -528,9 +527,6 @@ static EnumSet<GridAvoidanceReason> gridLayoutAvoidanceReason(const RenderGrid& 
         if (!gridItemStyle->isOverflowVisible())
             ADD_REASON_AND_RETURN_IF_NEEDED(GridAvoidanceReason::GridItemHasNonVisibleOverflow, reasons, reasonCollectionMode);
 
-        if (gridItemStyle->usedContain().contains(Style::ContainValue::Size))
-            ADD_REASON_AND_RETURN_IF_NEEDED(GridAvoidanceReason::GridItemHasContainsSize, reasons, reasonCollectionMode);
-
         auto gridItemIsStretchedInBlockAxis = [&] {
             return gridItemHeight.isAuto() && usedAlignSelf.isStretchy(ItemPosition::Stretch);
         };
@@ -672,9 +668,6 @@ static void printReason(GridAvoidanceReason reason, TextStream& stream)
         break;
     case GridAvoidanceReason::GridItemHasNonVisibleOverflow:
         stream << "grid item has non-visible overflow";
-        break;
-    case GridAvoidanceReason::GridItemHasContainsSize:
-        stream << "grid item has contains: size";
         break;
     case GridAvoidanceReason::GridItemNeedsSecondColumnSizingPass:
         stream << "grid item needs second column sizing support";

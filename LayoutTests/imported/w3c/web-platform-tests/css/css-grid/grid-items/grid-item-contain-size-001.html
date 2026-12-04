@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<title>CSS Grid Layout Test: Grid item with size containment in intrinsic tracks</title>
+<link rel="author" title="Yulun Wu" href="mailto:yulun_wu@apple.com">
+<link rel="help" href="https://drafts.csswg.org/css-contain-2/#containment-size">
+<link rel="match" href="grid-item-contain-size-001-ref.html">
+<meta name="assert" content="Checks that a grid item with size containment contributes to intrinsic tracks as if it had no content.">
+<style>
+.grid {
+  display: grid;
+  grid-template-columns: min-content;
+}
+.item {
+  grid-area: 1 / 1;
+  contain: size;
+  background-color: red;
+}
+.content {
+  width: 200px;
+  height: 200px;
+}
+.cover {
+  grid-area: 1 / 1;
+  width: 100px;
+  height: 100px;
+  background-color: green;
+}
+</style>
+<p>Test passes if there is a filled green square and <strong>no red</strong>.</p>
+<div class="grid">
+  <div class="item"><div class="content"></div></div>
+  <div class="cover"></div>
+</div>
