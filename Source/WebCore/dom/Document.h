@@ -2240,6 +2240,12 @@ public:
     void setCachedFirstElementWithAttribute(const QualifiedName& attribute, Element&);
     void attributeAddedToElement(const QualifiedName& attribute);
     void elementDisconnectedFromDocument(const Element&);
+    void resetCachedFirstElementWithAttribute() { m_cachedFirstElementWithAttribute = std::nullopt; }
+
+    std::optional<Element*> firstElementWithAttributeValueFromIndex(const QualifiedName& attribute, const AtomString& value);
+    RefPtr<Element> firstElementWithAttributeValueByScan(const QualifiedName& attribute, const AtomString& value, Element* startingElement = nullptr);
+    bool hasAttributeValueIndex() const { return !!m_attributeValueIndex; }
+    void attributeValueChangedForAttributeValueIndex(const Element&, const QualifiedName& attribute);
 
     WEBCORE_EXPORT void prefetch(const URL&, const Vector<String>&, std::optional<ReferrerPolicy>, bool lowPriority = false);
 
@@ -2663,6 +2669,19 @@ private:
     Vector<Ref<ViewTransition>> m_viewTransitionUpdateCallbackQueue;
 
     std::optional<std::pair<QualifiedName, WeakPtr<Element, WeakPtrImplWithEventTargetData>>> m_cachedFirstElementWithAttribute;
+
+    struct AttributeValueIndex {
+        WTF_MAKE_STRUCT_TZONE_ALLOCATED(AttributeValueIndex);
+        explicit AttributeValueIndex(const QualifiedName& attribute)
+            : attribute(attribute)
+        { }
+        QualifiedName attribute;
+        HashMap<AtomString, WeakPtr<Element, WeakPtrImplWithEventTargetData>> firstElementByValue;
+        bool isBuilt { false };
+        uint8_t queriesWithoutChange { 0 };
+    };
+    void invalidateAttributeValueIndex();
+    std::unique_ptr<AttributeValueIndex> m_attributeValueIndex;
 
     Timer m_loadEventDelayTimer;
 

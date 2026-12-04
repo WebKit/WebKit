@@ -1,0 +1,5 @@
+
+PASS fr on <radialGradient>
+PASS points on <polyline> and <polygon>
+PASS side on <textPath>
+
