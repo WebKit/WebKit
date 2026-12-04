@@ -77,6 +77,7 @@ public:
     // Called by WebInspectorUI messages
     void establishConnection(WebPageProxyIdentifier inspectedPageIdentifier, const DebuggableInfoData&, bool underTest, unsigned inspectionLevel);
     void updateConnection();
+    void disconnectFrontend();
 
     void showConsole();
     void showResources();

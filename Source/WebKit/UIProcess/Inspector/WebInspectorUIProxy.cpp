@@ -606,6 +606,8 @@ void WebInspectorUIProxy::closeFrontendPageAndWindow()
 
     Ref inspectorPageProcess = inspectorPage->legacyMainFrameProcess();
     inspectorPageProcess->send(Messages::WebInspectorUI::SetIsVisible(m_isVisible), inspectorPage->webPageIDInMainFrameProcess());
+    // The page is reused for the next session while this document is still alive, so disconnect it from the backend now.
+    inspectorPageProcess->send(Messages::WebInspectorUI::DisconnectFrontend(), inspectorPage->webPageIDInMainFrameProcess());
     inspectorPageProcess->removeMessageReceiver(Messages::WebInspectorUIProxy::messageReceiverName(), m_inspectedPageIdentifier);
 
     if (RefPtr inspectedPage = m_inspectedPage.get(); inspectedPage && m_isActiveFrontend)

@@ -84,6 +84,12 @@ void WebInspectorUI::establishConnection(WebPageProxyIdentifier inspectedPageIde
     didEstablishConnection();
 }
 
+void WebInspectorUI::disconnectFrontend()
+{
+    if (RefPtr frontendHost = m_frontendHost)
+        frontendHost->disconnectClient();
+}
+
 void WebInspectorUI::updateConnection()
 {
     RefPtr backendConnection = m_backendConnection;

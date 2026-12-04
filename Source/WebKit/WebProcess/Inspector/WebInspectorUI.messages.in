@@ -26,6 +26,7 @@
 ]
 messages -> WebInspectorUI {
     EstablishConnection(WebKit::WebPageProxyIdentifier inspectedPageIdentifier, struct WebKit::DebuggableInfoData debuggableInfo, bool underTest, unsigned inspectionLevel)
+    DisconnectFrontend()
     UpdateConnection()
 
     AttachedBottom()
