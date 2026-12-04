@@ -325,7 +325,7 @@ std::unique_ptr<DrawPass> DrawListLayer::snapDrawPass(Recorder* recorder,
                                                       sk_sp<TextureProxy> target,
                                                       const SkImageInfo& targetInfo,
                                                       const DstReadStrategy dstReadStrategy) {
-    TRACE_EVENT1_ALWAYS("skia.gpu", TRACE_FUNC, "draw count", fDrawCount);
+    TRACE_EVENT1_ALWAYS("skia.gpu", "Snap DrawPass", "draw count", fDrawCount);
 
     std::unique_ptr<DrawPass> drawPass(new DrawPass(target,
                                                     {fLoadOp, StoreOp::kStore},
@@ -388,7 +388,7 @@ std::unique_ptr<DrawPass> DrawListLayer::snapDrawPass(Recorder* recorder,
         if (pipelineChange) {
             drawWriter.newPipelineState(renderStep->primitiveType(),
                                         renderStep->staticDataStride(),
-                                        renderStep->appendDataStride(),
+                                        renderStep->appendDataStride(drawParams),
                                         renderStep->getRenderStateFlags(),
                                         drawParams.barrierBeforeDraws());
         } else if (uniformBindingChange || textureBindingsChange || newScissor.has_value()) {
@@ -443,7 +443,7 @@ std::unique_ptr<DrawPass> DrawListLayer::snapDrawPass(Recorder* recorder,
 
     if (fStorageBufferSupport) {
         SkASSERT(storageContext);
-        drawPass->fStorageBufferInfo = storageContext->finalize(bufferMgr);
+        drawPass->fStorageBufferInfo = storageContext->finalize(recorder);
         if (!storageContext->isEmpty() && !drawPass->fStorageBufferInfo) SK_UNLIKELY {
             SKIA_LOG_W("Failed to write Storage Data for Draw pass, dropping!");
             this->reset(LoadOp::kLoad);
@@ -455,11 +455,11 @@ std::unique_ptr<DrawPass> DrawListLayer::snapDrawPass(Recorder* recorder,
     drawPass->fPipelineDescs = fPipelineCache.detach();
     drawPass->fSampledTextures = fTextureDataCache.detachTextures();
 
-    TRACE_EVENT_INSTANT2_ALWAYS("skia.gpu",
-                                "DrawPass Stats",
-                                TRACE_EVENT_SCOPE_THREAD,
-                                "# commands", drawPass->fCommandList.count(),
-                                "# textures", drawPass->fSampledTextures.size());
+    TRACE_EVENT_INSTANT2("skia.gpu",
+                         "DrawPass Stats",
+                         TRACE_EVENT_SCOPE_THREAD,
+                         "# commands", drawPass->fCommandList.count(),
+                         "# textures", drawPass->fSampledTextures.size());
 
     this->reset(LoadOp::kLoad);
 
