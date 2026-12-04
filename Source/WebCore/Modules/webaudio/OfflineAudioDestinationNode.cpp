@@ -123,7 +123,7 @@ void OfflineAudioDestinationNode::startRendering(CompletionHandler<void(std::opt
 
     auto offThreadRendering = [this, protectedThis = Ref { *this }]() mutable {
         auto result = renderOnAudioThread();
-        callOnMainThread([this, protectedThis = Ref { *this }, result, currentSampleFrame = this->currentSampleFrame()]() mutable {
+        callOnMainThread([this, protectedThis = WTF::move(protectedThis), result, currentSampleFrame = this->currentSampleFrame()] mutable {
             protect(context())->postTask([this, protectedThis = Ref { *this }, result, currentSampleFrame]() mutable {
                 m_startedRendering = false;
                 Ref context = this->context();
