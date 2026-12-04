@@ -1,0 +1,10 @@
+
+PASS DOMParser parsing <!DOCTYPE html> as text/html
+PASS DOMParser parsing <script></script> as text/html
+PASS DOMParser parsing <root/> as text/xml
+PASS DOMParser parsing <root/> as application/xml
+PASS DOMParser parsing <html xmlns='http://www.w3.org/1999/xhtml'/> as application/xhtml+xml
+PASS DOMParser parsing <svg xmlns='http://www.w3.org/2000/svg'/> as image/svg+xml
+PASS Document.parseHTMLUnsafe()
+PASS XMLHttpRequest response document
+
