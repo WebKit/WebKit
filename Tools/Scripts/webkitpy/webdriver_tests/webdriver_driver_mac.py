@@ -42,7 +42,6 @@ class WebDriverMac(WebDriver):
 
     def capabilities(self):
         # minidriver always launches the MiniBrowser in its own build directory, and doesn't accept a binary.
-        # The GLib ports trust the test server's certificate through WEBKIT_TLS_CAFILE_PEM instead.
         return {
             'acceptInsecureCerts': True,
             'webkit:browserOptions': {'args': self.browser_args()},
