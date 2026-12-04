@@ -20,9 +20,13 @@
 # OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
+import json
 import os
+from unittest.mock import patch
 
-from webkitcorepy import testing
+from webkitbugspy import Tracker
+from webkitbugspy import mocks as bmocks
+from webkitcorepy import OutputCapture, testing
 from webkitscmpy import ScmBase, local, mocks
 
 
@@ -50,6 +54,22 @@ class TestScm(testing.PathTestCase):
     def test_remote(self):
         with self.assertRaises(NotImplementedError):
             local.Scm(self.path).remote()
+
+    def test_radar_tracker_without_authentication(self):
+        os.mkdir(os.path.join(self.path, 'metadata'))
+        with open(os.path.join(self.path, 'metadata', 'trackers.json'), 'w') as file:
+            json.dump([dict(type='radar', projects=['WebKit'])], file)
+
+        with OutputCapture(), mocks.local.Git(self.path), bmocks.Radar(), patch('webkitbugspy.Tracker._trackers', []), \
+                patch.object(bmocks.Radar.AuthenticationStrategyAppleConnect, '__init__', side_effect=Exception) as strategy:
+            local.Git(self.path)
+            issue = Tracker.from_string('rdar://1234')
+            self.assertEqual(issue.id, 1234)
+            strategy.assert_not_called()
+
+            self.assertIsNone(issue.title)
+            self.assertIsNone(issue.description)
+            self.assertEqual(strategy.call_count, 1)
 
     def test_dev_branches(self):
         self.assertTrue(local.Scm.DEV_BRANCHES.match('eng/1234'))
