@@ -36,6 +36,7 @@
 namespace WebCore {
 
 class VideoFrame;
+struct AV1CodecConfigurationRecord;
 
 class VideoDecoder : public ThreadSafeRefCounted<VideoDecoder> {
 public:
@@ -63,6 +64,12 @@ public:
     };
 
     NODELETE static bool isVPXSupported();
+    static bool isAV1Supported(const AV1CodecConfigurationRecord&);
+#if ENABLE(AV1)
+    // Lets the software AV1 decoder output layouts and bit depths other than 8-bit 4:2:0.
+    WEBCORE_EXPORT static void setExtendedAV1SoftwareDecoderEnabled(bool);
+    static bool isExtendedAV1SoftwareDecoderEnabled();
+#endif
 
     using OutputCallback = Function<void(std::expected<DecodedFrame, String>&&)>;
     using CreateResult = std::expected<Ref<VideoDecoder>, String>;
