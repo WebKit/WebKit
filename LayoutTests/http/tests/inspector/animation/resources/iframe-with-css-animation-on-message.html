@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<style>
+@keyframes same-site {
+    to { opacity: 0; }
+}
+@keyframes cross-origin {
+    to { opacity: 0; }
+}
+</style>
+<script>
+// The parent sends the animation name, because it can't call into a cross-origin iframe.
+window.addEventListener("message", (event) => {
+    let element = document.body.appendChild(document.createElement("div"));
+    element.id = event.data;
+    element.style.animation = `${event.data} 10s linear`;
+});
+</script>

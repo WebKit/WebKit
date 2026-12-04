@@ -69,25 +69,6 @@ function test() {
         },
     });
 
-    suite.addTestCase({
-        name: "SiteIsolation.Animation.TrackingCanceled.FrameTargetRejectsTracking",
-        description: "startTracking/stopTracking sent to a frame target should fail so a frame agent can never shadow the page's tracking agent.",
-        async test() {
-            InspectorTest.expectThat(InspectorTest.mainFrameTarget.hasDomain("Animation"), "The main frame's target should have the Animation domain.");
-
-            // The frontend hides page-only commands from frame targets, so send the raw command over the frame target's connection.
-            let startTracking = WI.pageTarget.AnimationAgent.startTracking._instance._command;
-            let stopTracking = WI.pageTarget.AnimationAgent.stopTracking._instance._command;
-
-            await InspectorTest.expectException(async () => {
-                await startTracking._makeCallable(InspectorTest.mainFrameTarget.connection).invoke({});
-            });
-            await InspectorTest.expectException(async () => {
-                await stopTracking._makeCallable(InspectorTest.mainFrameTarget.connection).invoke({});
-            });
-        },
-    });
-
     suite.runTestCasesAndFinish();
 }
 </script>

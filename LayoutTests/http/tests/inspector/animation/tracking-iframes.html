@@ -1,0 +1,100 @@
+<!DOCTYPE html><!-- webkit-test-runner [ SiteIsolationEnabled=false ] -->
+<html>
+<head>
+<script src="../resources/inspector-test.js"></script>
+<script>
+function startCSSAnimations() {
+    for (let iframe of document.querySelectorAll("iframe"))
+        iframe.contentWindow.postMessage(iframe.dataset.animationName, "*");
+}
+
+function test()
+{
+    let suite = InspectorTest.createAsyncSuite("Animation.Tracking.IFrames");
+
+    suite.addTestCase({
+        name: "Animation.Tracking.IFrames.SameSiteAndCrossOrigin",
+        description: "CSS animations in a same-site and in a cross-origin iframe should each be reported once by the page target.",
+        async test() {
+            // Node ids in `Animation.trackingUpdate` come from the page target's DOM agent.
+            let documentNode = await WI.domManager.requestDocument();
+            InspectorTest.assert(documentNode, "Should have a document node.");
+
+            // A node is only pushed once its own document is, and an iframe's document is pushed as a child of the iframe element.
+            let iframeNodeIds = await documentNode.querySelectorAll("iframe");
+            await Promise.all(iframeNodeIds.map((nodeId) => new Promise((resolve) => WI.domManager.nodeForId(nodeId).getChildNodes(resolve))));
+
+            // `WI.timelineManager` drops these events unless a timeline recording is active, so take them before it sees them.
+            let updates = [];
+            let updateWaiters = [];
+
+            function awaitUpdate(predicate) {
+                return new Promise((resolve) => {
+                    let check = () => {
+                        let update = updates.find(predicate);
+                        if (!update)
+                            return false;
+                        resolve(update);
+                        return true;
+                    };
+                    if (!check())
+                        updateWaiters.push(check);
+                });
+            }
+
+            let didTrackingStart = new Promise((resolve) => {
+                WI.timelineManager.animationTrackingStarted = resolve;
+            });
+            WI.timelineManager.animationTrackingUpdated = (timestamp, event) => {
+                updates.push(event);
+                updateWaiters = updateWaiters.filter((check) => !check());
+            };
+            let didTrackingComplete = new Promise((resolve) => {
+                WI.timelineManager.animationTrackingCompleted = resolve;
+            });
+
+            try {
+                let target = WI.assumingMainTarget();
+
+                target.AnimationAgent.startTracking();
+                await didTrackingStart;
+
+                await InspectorTest.evaluateInPage("startCSSAnimations()");
+
+                for (let animationName of ["same-site", "cross-origin"]) {
+                    let firstUpdate = await awaitUpdate((event) => event.animationName === animationName);
+                    await awaitUpdate((event) => event.trackingAnimationId === firstUpdate.trackingAnimationId && event.animationState === "active");
+                    InspectorTest.pass(`The "${animationName}" animation should become active.`);
+
+                    let node = WI.domManager.nodeForId(firstUpdate.nodeId);
+                    InspectorTest.expectEqual(node?.getAttribute("id"), animationName, `The "${animationName}" animation's node should be the animated element.`);
+                }
+
+                // Let a duplicate report, if there were one, arrive.
+                await InspectorTest.evaluateInPage("0");
+
+                for (let animationName of ["same-site", "cross-origin"]) {
+                    let count = updates.filter((event) => event.animationName === animationName).length;
+                    InspectorTest.expectEqual(count, 1, `The "${animationName}" animation should be reported once.`);
+                }
+
+                target.AnimationAgent.stopTracking();
+                await didTrackingComplete;
+            } finally {
+                delete WI.timelineManager.animationTrackingStarted;
+                delete WI.timelineManager.animationTrackingUpdated;
+                delete WI.timelineManager.animationTrackingCompleted;
+            }
+        },
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+</head>
+<body onload="runTest()">
+<p>Tests that Animation tracking on the page target reports the CSS animations of same-site and cross-origin iframes when Site Isolation is disabled.</p>
+<iframe src="resources/iframe-with-css-animation-on-message.html" data-animation-name="same-site"></iframe>
+<iframe src="http://localhost:8000/inspector/animation/resources/iframe-with-css-animation-on-message.html" data-animation-name="cross-origin"></iframe>
+</body>
+</html>
