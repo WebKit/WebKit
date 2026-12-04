@@ -1,0 +1,4 @@
+
+PASS A data: URL document that a removed document without a policy navigated a frame with isolate-and-require-corp to is not cross-origin isolated and does not expose SharedArrayBuffer
+PASS A data: URL document that a removed document with isolate-and-require-corp navigated a frame without a policy to is cross-origin isolated and exposes SharedArrayBuffer
+

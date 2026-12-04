@@ -21,6 +21,7 @@
 // ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
 // THE POSSIBILITY OF SUCH DAMAGE.
 
+private import Darwin
 private import TestWebKitAPILibrary
 import Testing
 @_spi(Testing) import WebKit
@@ -37,6 +38,10 @@ import struct Swift.String
 
 // With site isolation, a navigation that changes the site of a frame moves the frame to another process. These tests
 // check which processes host each frame after such navigations.
+
+private final class HeldNavigationActionDecision {
+    var decisionHandler: ((WKNavigationActionPolicy) -> Void)?
+}
 
 @MainActor
 struct SiteIsolationNavigationTests {
@@ -215,6 +220,74 @@ struct SiteIsolationNavigationTests {
         }
     }
 
+    // A navigation goes away with the process of the document that started it, which can't be used once it's in the web
+    // process cache.
+    #if hasAttribute(diagnose)
+    @diagnose(DeprecatedDeclaration, as: ignored, reason: "Intentionally uses a custom process pool")
+    #endif
+    @Test
+    func dataURLFromRemovedFrameWhoseProcessIsCached() async throws {
+        let documentIsolationPolicy = Self.documentIsolationPolicy
+        var server = try HTTPServer(protocol: .httpsProxy) {
+            Route("/main", headerFields: documentIsolationPolicy) {
+                "<iframe src='https://webkit.org/target'></iframe><iframe id='initiator' src='https://example.com/initiator'></iframe>"
+            }
+
+            Route("/target", headerFields: documentIsolationPolicy) {
+                "target"
+            }
+
+            Route("/initiator") {
+                "initiator"
+            }
+
+            Route("/loaded") {
+                "<script>alert('loaded')</script>"
+            }
+        }
+
+        try await server.run { serverConfiguration in
+            let configuration = Self.configurationWithDocumentIsolationPolicy(serverConfiguration)
+            configuration.processPool = .processSwapping(backForwardCacheEnabled: false)
+            let processPool = configuration.processPool
+            let (webView, navigationDelegate) = siteIsolatedWebViewAndDelegate(configuration: configuration)
+            let alerts = AlertRecorder()
+            webView.uiDelegate = alerts
+
+            webView.load(URLRequest(url: try #require(URL(string: "https://example.com/main"))))
+            try await navigationDelegate.waitForDidFinishNavigation()
+            let mainFrame = try #require(await webView._frames())
+            let initiator = try #require(mainFrame.childFrames.last)
+            let initiatorProcessIdentifier = initiator.info._processIdentifier
+
+            let dataURLDecision = HeldNavigationActionDecision()
+            navigationDelegate.decidePolicyForNavigationAction = { navigationAction, decisionHandler in
+                guard navigationAction.request.url?.scheme == "data" else {
+                    decisionHandler(.allow)
+                    return
+                }
+                dataURLDecision.decisionHandler = decisionHandler
+            }
+            try await webView.callJavaScript(in: initiator.info) { "parent.frames[0].location.href = 'data:text/html,data'" }
+            try await waitForCondition("the data: URL navigation to need a decision") {
+                dataURLDecision.decisionHandler != nil
+            }
+
+            let cachedProcessCount = processPool._processCacheSize()
+            try await webView.callJavaScript { "document.getElementById('initiator').remove()" }
+            try await waitForCondition("the initiator's process to be in the web process cache") {
+                processPool._processCacheSize() > cachedProcessCount
+            }
+            #expect(kill(initiatorProcessIdentifier, 0) == 0)
+
+            let decisionHandler = try #require(dataURLDecision.decisionHandler)
+            decisionHandler(.allow)
+            try await webView.callJavaScript { "frames[0].location.href = 'https://webkit.org/loaded'" }
+            let alert = try await alerts.nextAlert()
+            #expect(alert == "loaded")
+        }
+    }
+
     // Clearing the back/forward cache leaves the remote pages of the document that replaced the cached one in its group.
     @Test
     func clearingBackForwardCacheKeepsFramesOfDocumentInSameGroup() async throws {
@@ -252,8 +325,8 @@ struct SiteIsolationNavigationTests {
 
             let mainFrame = try #require(await webView._frames())
             let childFrame = try #require(mainFrame.childFrames.first)
-            let host = try await webView.__evaluateJavaScript("location.host", inFrame: childFrame.info, in: .page)
-            #expect(host as? String == "webkit.org")
+            let host = try await webView.callJavaScript(returning: String.self, in: childFrame.info) { "return location.host" }
+            #expect(host == "webkit.org")
         }
     }
 
@@ -282,12 +355,12 @@ struct SiteIsolationNavigationTests {
             webView.uiDelegate = alerts
             // Added by script, as a frame that loads from its history entry can't move to another process when its response
             // arrives yet.
-            let appendChildFrame = "document.body.appendChild(document.createElement('iframe')).src = '/isolated_frame'; true"
+            let appendChildFrame = "document.body.appendChild(document.createElement('iframe')).src = '/isolated_frame'"
 
             webView.load(URLRequest(url: try #require(URL(string: "https://example.com/main"))))
             try await navigationDelegate.waitForDidFinishNavigation()
-            let token = try #require(await webView.evaluateJavaScript("token") as? String)
-            _ = try await webView.evaluateJavaScript(appendChildFrame)
+            let token = try await webView.callJavaScript(returning: String.self) { "return token" }
+            try await webView.callJavaScript { appendChildFrame }
             var alert = try await alerts.nextAlert()
             #expect(alert == "loaded")
             let mainFrame = try #require(await webView._frames())
@@ -300,9 +373,9 @@ struct SiteIsolationNavigationTests {
 
             webView.goBack()
             try await navigationDelegate.waitForDidFinishNavigation()
-            let isSameDocument = try await webView.evaluateJavaScript("token") as? String == token
+            let isSameDocument = try await webView.callJavaScript(returning: String.self) { "return token" } == token
             #expect(!isSameDocument)
-            _ = try await webView.evaluateJavaScript(appendChildFrame)
+            try await webView.callJavaScript { appendChildFrame }
             alert = try await alerts.nextAlert()
             #expect(alert == "loaded")
         }
