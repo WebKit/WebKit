@@ -1188,9 +1188,6 @@ void RenderElement::styleWillChange(Style::Difference diff, const Style::Compute
             protect(view().frameView())->removeSlowRepaintObject(*this);
     } else if (newStyleSlowScroll)
         protect(view().frameView())->addSlowRepaintObject(*this);
-
-    if (isDocumentElementRenderer() || isBody())
-        protect(view().frameView())->updateExtendBackgroundIfNecessary();
 }
 
 inline void RenderCounter::rendererStyleChanged(RenderElement& renderer, const Style::ComputedStyle* oldStyle, const Style::ComputedStyle& newStyle)
@@ -1229,6 +1226,9 @@ void RenderElement::styleDidChange(Style::Difference diff, const Style::Computed
     registerImages(protect(newStyle->pseudoElementStyle({ PseudoElementType::FirstLine })), oldStyle ? protect(oldStyle->pseudoElementStyle({ PseudoElementType::FirstLine })) : nullptr);
 
     SVGRenderSupport::styleChanged(*this, oldStyle);
+
+    if (isDocumentElementRenderer() || isBody())
+        protect(view().frameView())->updateExtendBackgroundIfNecessary();
 
     if (diff >= Style::DifferenceResult::Repaint) {
         updateReferencedSVGResources();

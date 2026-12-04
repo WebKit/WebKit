@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html>
+<head>
+<style>
+body {
+    width: 1200px;
+    height: 2000px;
+}
+</style>
+<script>
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+}
+
+function nextFrame()
+{
+    return new Promise(resolve => requestAnimationFrame(resolve));
+}
+
+async function runTest()
+{
+    if (!window.internals)
+        return;
+
+    internals.settings.setBackgroundShouldExtendBeyondPage(true);
+    internals.setSpeculativeTilingDelayDisabledForTesting(true);
+    await nextFrame();
+
+    // Margin tiles are only needed for background images, so adding a repeating one after load should add them.
+    document.body.style.backgroundImage = "url(../resources/greenbox.png)";
+    document.body.style.backgroundRepeat = "repeat-x";
+    await nextFrame();
+
+    document.getElementById("layers").textContent = internals.layerTreeAsText(document, internals.LAYER_TREE_INCLUDES_VISIBLE_RECTS | internals.LAYER_TREE_INCLUDES_TILE_CACHES);
+    testRunner.notifyDone();
+}
+window.addEventListener("load", runTest);
+</script>
+</head>
+<body>
+<pre id="layers"></pre>
+</body>
+</html>
