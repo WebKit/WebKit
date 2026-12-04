@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Multi-column Layout Test: a style change on a multi-column list item reaches its content</title>
+<link rel="help" href="https://drafts.csswg.org/css-multicol-1/#the-multi-column-model">
+<link rel="match" href="multicol-list-item-dynamic-style-change-001-ref.html">
+<meta name="assert" content="Changing the color of a multi-column list item after layout changes the color of the content in its columns.">
+<link rel="stylesheet" href="/fonts/ahem.css">
+<style>
+ul {
+    margin: 0;
+    padding: 0;
+}
+li {
+    columns: 2;
+    column-gap: 0;
+    width: 100px;
+    font: 50px/1 Ahem;
+}
+li::marker {
+    color: transparent;
+}
+</style>
+<ul><li id="item">X</li></ul>
+<script>
+document.body.offsetTop;
+item.style.color = "green";
+</script>
