@@ -27,7 +27,7 @@ WI.BootstrapScriptTreeElement = class BootstrapScriptTreeElement extends WI.Scri
 {
     constructor(bootstrapScript)
     {
-        console.assert(bootstrapScript === WI.networkManager.bootstrapScript);
+        console.assert(bootstrapScript instanceof WI.BootstrapScript, bootstrapScript);
 
         super(bootstrapScript);
 
@@ -40,33 +40,33 @@ WI.BootstrapScriptTreeElement = class BootstrapScriptTreeElement extends WI.Scri
     {
         super.onattach();
 
-        WI.NetworkManager.addEventListener(WI.NetworkManager.Event.BootstrapScriptEnabledChanged, this._handleNetworkManagerBootstrapScriptEnabledChanged, this);
+        this.representedObject.addEventListener(WI.BootstrapScript.Event.DisabledChanged, this._handleDisabledChanged, this);
 
         this.status = document.createElement("input");
         this.status.type = "checkbox";
-        this.status.checked = WI.networkManager.bootstrapScriptEnabled;
+        this.status.checked = !this.representedObject.disabled;
         this.status.addEventListener("change", (event) => {
-            WI.networkManager.bootstrapScriptEnabled = event.target.checked;
+            this.representedObject.disabled = !event.target.checked;
         });
     }
 
     ondetach()
     {
-        WI.NetworkManager.removeEventListener(WI.NetworkManager.Event.BootstrapScriptEnabledChanged, this._handleNetworkManagerBootstrapScriptEnabledChanged, this);
+        this.representedObject.removeEventListener(WI.BootstrapScript.Event.DisabledChanged, this._handleDisabledChanged, this);
 
         super.ondetach();
     }
 
     ondelete()
     {
-        WI.networkManager.destroyBootstrapScript();
+        WI.networkManager.removeBootstrapScript(this.representedObject);
 
         return true;
     }
 
     onspace()
     {
-        WI.networkManager.bootstrapScriptEnabled = !WI.networkManager.bootstrapScriptEnabled;
+        this.representedObject.disabled = !this.representedObject.disabled;
 
         return true;
     }
@@ -81,13 +81,18 @@ WI.BootstrapScriptTreeElement = class BootstrapScriptTreeElement extends WI.Scri
 
     populateContextMenu(contextMenu, event)
     {
-        let toggleEnabledString = WI.networkManager.bootstrapScriptEnabled ? WI.UIString("Disable Inspector Bootstrap Script") : WI.UIString("Enable Inspector Bootstrap Script");
+        contextMenu.appendItem(WI.UIString("Edit Inspector Bootstrap Script\u2026"), () => {
+            let popover = new WI.BootstrapScriptPopover(this);
+            popover.show(this.representedObject, this.status, [WI.RectEdge.MAX_X, WI.RectEdge.MIN_X]);
+        });
+
+        let toggleEnabledString = this.representedObject.disabled ? WI.UIString("Enable Inspector Bootstrap Script") : WI.UIString("Disable Inspector Bootstrap Script");
         contextMenu.appendItem(toggleEnabledString, () => {
-            WI.networkManager.bootstrapScriptEnabled = !WI.networkManager.bootstrapScriptEnabled;
+            this.representedObject.disabled = !this.representedObject.disabled;
         });
 
         contextMenu.appendItem(WI.UIString("Delete Inspector Bootstrap Script"), () => {
-            WI.networkManager.destroyBootstrapScript();
+            WI.networkManager.removeBootstrapScript(this.representedObject);
         });
 
         super.populateContextMenu(contextMenu, event);
@@ -95,13 +100,44 @@ WI.BootstrapScriptTreeElement = class BootstrapScriptTreeElement extends WI.Scri
 
     updateStatus()
     {
-        // Do nothing. Do not allow ScriptTreeElement / SourceCodeTreeElement to modify our status element.
+        // Don't call `super` as we don't want `WI.ResourceTreeElement` / `WI.SourceCodeTreeElement` / etc. to modify our status element.
+    }
+
+    // Popover delegate
+
+    willDismissPopover(popover)
+    {
+        console.assert(popover instanceof WI.BootstrapScriptPopover, popover);
+
+        let serializedData = popover.serializedData;
+        if (!serializedData) {
+            InspectorFrontendHost.beep();
+            return;
+        }
+
+        let bootstrapScript = this.representedObject;
+        if (bootstrapScript.equals(serializedData) && bootstrapScript.targetTypes.equals(serializedData.targetTypes))
+            return;
+
+        if (WI.networkManager.bootstrapScripts.some((existing) => existing !== bootstrapScript && existing.equals(serializedData))) {
+            InspectorFrontendHost.beep();
+            return;
+        }
+
+        let wasSelected = this.selected;
+
+        let newBootstrapScript = WI.BootstrapScript.create(serializedData.name, bootstrapScript.content, {...serializedData, disabled: bootstrapScript.disabled});
+        WI.networkManager.removeBootstrapScript(bootstrapScript);
+        WI.networkManager.addBootstrapScript(newBootstrapScript);
+
+        if (wasSelected)
+            WI.showRepresentedObject(newBootstrapScript);
     }
 
     // Private
 
-    _handleNetworkManagerBootstrapScriptEnabledChanged(event)
+    _handleDisabledChanged()
     {
-        this.status.checked = WI.networkManager.bootstrapScriptEnabled;
+        this.status.checked = !this.representedObject.disabled;
     }
 };

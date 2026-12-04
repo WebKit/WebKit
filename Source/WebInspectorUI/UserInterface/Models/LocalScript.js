@@ -25,10 +25,12 @@
 
 WI.LocalScript = class LocalScript extends WI.Script
 {
-    constructor(target, url, sourceURL, sourceType, source, {injected, editable} = {})
+    constructor(target, url, sourceURL, sourceType, source, {injected, editable, displayName} = {})
     {
         const id = null;
-        super(target, id, WI.TextRange.fromText(source), url, sourceType, injected, sourceURL);
+        const sourceMapURL = null;
+        const parentFrame = null;
+        super(target, id, WI.TextRange.fromText(source), url, sourceType, injected, sourceURL, sourceMapURL, parentFrame, displayName);
 
         this._editable = !!editable;
 

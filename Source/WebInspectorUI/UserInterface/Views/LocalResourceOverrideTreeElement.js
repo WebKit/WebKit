@@ -125,7 +125,7 @@ WI.LocalResourceOverrideTreeElement = class LocalResourceOverrideTreeElement ext
             return;
 
         // Do not conflict with an existing override unless we are modifying ourselves.
-        if (WI.networkManager.localResourceOverrides.some((existingOverride) => existingOverride !== this._localResourceOverride && existingOverride.equals(this._localResourceOverride))) {
+        if (WI.networkManager.localResourceOverrides.some((existingOverride) => existingOverride !== this._localResourceOverride && existingOverride.equals(serializedData))) {
             InspectorFrontendHost.beep();
             return;
         }

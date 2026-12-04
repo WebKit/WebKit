@@ -48,10 +48,14 @@ WI.NetworkManager = class NetworkManager extends WI.Object
         this._failedSourceMapURLs = new Set;
 
         this._localResourceOverrides = [];
-        this._harImportLocalResourceMap = new Set;
-
         this._pendingLocalResourceOverrideSaves = null;
         this._saveLocalResourceOverridesDebouncer = null;
+
+        this._bootstrapScripts = [];
+        this._pendingBootstrapScriptSaves = null;
+        this._saveBootstrapScriptsDebouncer = null;
+
+        this._harImportLocalResourceMap = new Set;
 
         // FIXME: Provide dedicated UI to toggle Network Interception globally?
         this._interceptionEnabled = true;
@@ -126,14 +130,36 @@ WI.NetworkManager = class NetworkManager extends WI.Object
             })());
         }
 
-        this._bootstrapScript = null;
         if (NetworkManager.supportsBootstrapScript()) {
-            this._bootstrapScriptEnabledSetting = new WI.Setting("bootstrap-script-enabled", true);
+            WI.BootstrapScript.addEventListener(WI.SourceCode.Event.ContentDidChange, this._handleBootstrapScriptContentDidChange, this);
+            WI.BootstrapScript.addEventListener(WI.BootstrapScript.Event.DisabledChanged, this._handleBootstrapScriptDisabledChanged, this);
 
             WI.Target.registerInitializationPromise((async () => {
-                let bootstrapScriptSource = await WI.objectStores.general.get(NetworkManager.bootstrapScriptSourceObjectStoreKey);
-                if (bootstrapScriptSource !== undefined)
-                    this.createBootstrapScript(bootstrapScriptSource);
+                let serializedBootstrapScripts = await WI.objectStores.bootstrapScripts.getAll();
+                if (serializedBootstrapScripts.length) {
+                    for (let serializedBootstrapScript of serializedBootstrapScripts) {
+                        let bootstrapScript = WI.BootstrapScript.fromJSON(serializedBootstrapScript);
+
+                        const key = null;
+                        WI.objectStores.bootstrapScripts.associateObject(bootstrapScript, key, serializedBootstrapScript);
+
+                        this._bootstrapScripts.push(bootstrapScript);
+                    }
+                    return;
+                }
+
+                const legacySourceKey = "bootstrap-script-source";
+                let legacySource = await WI.objectStores.general.get(legacySourceKey);
+                if (legacySource === undefined)
+                    return;
+
+                let bootstrapScript = new WI.BootstrapScript(WI.UIString("Inspector Bootstrap Script"), legacySource, {
+                    disabled: !(WI.Setting.migrateValue("bootstrap-script-enabled") ?? true),
+                    targetTypes: [WI.TargetType.Page],
+                });
+                this._bootstrapScripts.push(bootstrapScript);
+                WI.objectStores.bootstrapScripts.putObject(bootstrapScript);
+                WI.objectStores.general.delete(legacySourceKey);
             })());
         }
     }
@@ -175,16 +201,6 @@ WI.NetworkManager = class NetworkManager extends WI.Object
         return InspectorBackend.hasCommand("Page.setBootstrapScript");
     }
 
-    static get bootstrapScriptURL()
-    {
-        return "web-inspector://bootstrap.js";
-    }
-
-    static get bootstrapScriptSourceObjectStoreKey()
-    {
-        return "bootstrap-script-source";
-    }
-
     static synthesizeImportError(message)
     {
         message = WI.UIString("HAR Import Error: %s").format(message);
@@ -218,15 +234,9 @@ WI.NetworkManager = class NetworkManager extends WI.Object
 
             if (!target.isProvisional)
                 target.PageAgent.getResourceTree(this._processMainFrameResourceTreePayload.bind(this));
-
-            // COMPATIBILITY (iOS 13.0): Page.setBootstrapScript did not exist yet.
-            if (target.hasCommand("Page.setBootstrapScript") && this._bootstrapScript && this._bootstrapScriptEnabledSetting.value)
-                target.PageAgent.setBootstrapScript(this._bootstrapScript.content);
         }
 
-        // COMPATIBILITY (macOS X.Y, iOS X.Y): Worker.setBootstrapScript did not exist yet.
-        if (target.hasCommand("Worker.setBootstrapScript") && this._bootstrapScript && this._bootstrapScriptEnabledSetting.value)
-            target.WorkerAgent.setBootstrapScript(this._bootstrapScript.content);
+        this._setBootstrapScript([target]);
 
         if (target.hasDomain("ServiceWorker"))
             target.ServiceWorkerAgent.getInitializationInfo(this._processServiceWorkerConfiguration.bind(this));
@@ -278,9 +288,6 @@ WI.NetworkManager = class NetworkManager extends WI.Object
             WI.layerTreeManager?.initializeBackendTargetForSiteIsolation(WI.backendTarget);
             WI.deviceSettingsManager?.initializeBackendTargetForSiteIsolation(WI.backendTarget);
             WI.cssManager?.initializeBackendTargetForSiteIsolation(WI.backendTarget);
-
-            if (this._bootstrapScript && this._bootstrapScriptEnabledSetting.value && WI.backendTarget?.hasCommand("Page.setBootstrapScript"))
-                WI.backendTarget.PageAgent.setBootstrapScript(this._bootstrapScript.content);
         }
     }
 
@@ -300,7 +307,7 @@ WI.NetworkManager = class NetworkManager extends WI.Object
 
     get mainFrame() { return this._mainFrame; }
     get localResourceOverrides() { return this._localResourceOverrides; }
-    get bootstrapScript() { return this._bootstrapScript; }
+    get bootstrapScripts() { return this._bootstrapScripts; }
     get enabledPageForSiteIsolation() { return this._enabledPageForSiteIsolation; }
 
     get pageAgentTargets()
@@ -458,82 +465,6 @@ WI.NetworkManager = class NetworkManager extends WI.Object
         return this._sourceMapURLMap.has(url) || this._downloadingSourceMaps.has(url) || this._failedSourceMapURLs.has(url);
     }
 
-    get bootstrapScriptEnabled()
-    {
-        console.assert(NetworkManager.supportsBootstrapScript());
-        console.assert(this._bootstrapScript);
-
-        return this._bootstrapScriptEnabledSetting.value;
-    }
-
-    set bootstrapScriptEnabled(enabled)
-    {
-        console.assert(NetworkManager.supportsBootstrapScript());
-        console.assert(this._bootstrapScript);
-
-        this._bootstrapScriptEnabledSetting.value = !!enabled;
-
-        let source = this._bootstrapScriptEnabledSetting.value ? this._bootstrapScript.content : undefined;
-        this._setBootstrapScriptSource(source);
-
-        this.dispatchEventToListeners(NetworkManager.Event.BootstrapScriptEnabledChanged, {bootstrapScript: this._bootstrapScript});
-    }
-
-    async createBootstrapScript(source)
-    {
-        console.assert(NetworkManager.supportsBootstrapScript());
-
-        if (this._bootstrapScript)
-            return;
-
-        if (!arguments.length)
-            source = await WI.objectStores.general.get(NetworkManager.bootstrapScriptSourceObjectStoreKey);
-
-        if (!source) {
-            source = `
-/*
- * ${WI.UIString("The Inspector Bootstrap Script is guaranteed to be the first script evaluated in any page, sub-frame, or dedicated worker.")}
- * ${WI.UIString("It is evaluated immediately after the global object is created, before any other content has loaded.")}
- * 
- * ${WI.UIString("Modifications made here will take effect on the next load of any page or sub-frame, or the creation of any dedicated worker.")}
- * ${WI.UIString("The contents and enabled state will be preserved across Web Inspector sessions.")}
- * 
- * ${WI.UIString("Some examples of ways to use this script include (but are not limited to):")}
- *  - ${WI.UIString("overriding built-in functions to log call traces or add %s statements").format(WI.unlocalizedString("`debugger`"))}
- *  - ${WI.UIString("ensuring that common debugging functions are available on every page via the Console")}
- * 
- * ${WI.UIString("More information is available at <https://webkit.org/web-inspector/inspector-bootstrap-script/>.")}
- */
-`.trimStart();
-        }
-
-        const target = null;
-        const url = null;
-        const sourceURL = NetworkManager.bootstrapScriptURL;
-        this._bootstrapScript = new WI.LocalScript(target, url, sourceURL, WI.Script.SourceType.Program, source, {injected: true, editable: true});
-        this._bootstrapScript.addEventListener(WI.SourceCode.Event.ContentDidChange, this._handleBootstrapScriptContentDidChange, this);
-        this._handleBootstrapScriptContentDidChange();
-
-        this.dispatchEventToListeners(NetworkManager.Event.BootstrapScriptCreated, {bootstrapScript: this._bootstrapScript});
-    }
-
-    destroyBootstrapScript()
-    {
-        console.assert(NetworkManager.supportsBootstrapScript());
-
-        if (!this._bootstrapScript)
-            return;
-
-        let bootstrapScript = this._bootstrapScript;
-
-        this._bootstrapScript = null;
-        WI.objectStores.general.delete(NetworkManager.bootstrapScriptSourceObjectStoreKey);
-
-        this._setBootstrapScriptSource(undefined);
-
-        this.dispatchEventToListeners(NetworkManager.Event.BootstrapScriptDestroyed, {bootstrapScript});
-    }
-
     addLocalResourceOverride(localResourceOverride)
     {
         console.assert(localResourceOverride instanceof WI.LocalResourceOverride);
@@ -630,6 +561,37 @@ WI.NetworkManager = class NetworkManager extends WI.Object
         }
 
         return true;
+    }
+
+    addBootstrapScript(bootstrapScript)
+    {
+        console.assert(NetworkManager.supportsBootstrapScript());
+        console.assert(!this._bootstrapScripts.includes(bootstrapScript), this, bootstrapScript);
+
+        this._bootstrapScripts.push(bootstrapScript);
+
+        WI.objectStores.bootstrapScripts.putObject(bootstrapScript);
+
+        if (!bootstrapScript.disabled)
+            this._setBootstrapScript();
+
+        this.dispatchEventToListeners(WI.NetworkManager.Event.BootstrapScriptCreated, {bootstrapScript});
+    }
+
+    removeBootstrapScript(bootstrapScript)
+    {
+        console.assert(NetworkManager.supportsBootstrapScript());
+        console.assert(this._bootstrapScripts.includes(bootstrapScript), this, bootstrapScript);
+
+        this._bootstrapScripts.remove(bootstrapScript);
+
+        this._pendingBootstrapScriptSaves?.delete(bootstrapScript);
+        WI.objectStores.bootstrapScripts.delete(bootstrapScript.displayName);
+
+        if (!bootstrapScript.disabled)
+            this._setBootstrapScript();
+
+        this.dispatchEventToListeners(WI.NetworkManager.Event.BootstrapScriptDestroyed, {bootstrapScript});
     }
 
     resourcesForURL(url)
@@ -1939,6 +1901,47 @@ WI.NetworkManager = class NetworkManager extends WI.Object
         }
     }
 
+    _setBootstrapScript(targets)
+    {
+        const delimiter = "\n;\n";
+        let pageSource = "";
+        let workerSource = "";
+
+        for (let bootstrapScript of this._bootstrapScripts) {
+            if (bootstrapScript.disabled)
+                continue;
+
+            let source = bootstrapScript.content.trim();
+            if (!source)
+                continue;
+
+            for (let targetType of bootstrapScript.targetTypes) {
+                switch (targetType) {
+                case WI.TargetType.Page:
+                    if (pageSource)
+                        pageSource += delimiter;
+                    pageSource += source;
+                    break;
+                case WI.TargetType.Worker:
+                    if (workerSource)
+                        workerSource += delimiter;
+                    workerSource += source;
+                    break;
+                }
+            }
+        }
+
+        for (let target of targets || this.pageAgentTargets) {
+            // COMPATIBILITY (iOS 13.0): Page.setBootstrapScript did not exist yet.
+            if (target.hasCommand("Page.setBootstrapScript"))
+                target.PageAgent.setBootstrapScript(pageSource);
+
+            // COMPATIBILITY (macOS X.Y, iOS X.Y): Worker.setBootstrapScript did not exist yet.
+            if (target.hasCommand("Worker.setBootstrapScript"))
+                target.WorkerAgent.setBootstrapScript(workerSource);
+        }
+    }
+
     _applyEmulatedCondition(target)
     {
         if (!WI.settings.experimentalEnableNetworkEmulatedCondition.value)
@@ -2116,29 +2119,28 @@ WI.NetworkManager = class NetworkManager extends WI.Object
 
     _handleBootstrapScriptContentDidChange(event)
     {
-        let source = this._bootstrapScript.content || "";
+        let bootstrapScript = event.target;
 
-        WI.objectStores.general.put(source, NetworkManager.bootstrapScriptSourceObjectStoreKey);
+        this._pendingBootstrapScriptSaves ||= new Set;
+        this._saveBootstrapScriptsDebouncer ||= new Debouncer(() => {
+            for (let bootstrapScript of this._pendingBootstrapScriptSaves)
+                WI.objectStores.bootstrapScripts.putObject(bootstrapScript);
+            this._pendingBootstrapScriptSaves.clear();
+        });
 
-        if (!this._bootstrapScriptEnabledSetting.value)
-            return;
+        this._pendingBootstrapScriptSaves.add(bootstrapScript);
+        this._saveBootstrapScriptsDebouncer.delayForTime(500);
 
-        this._setBootstrapScriptSource(source);
+        this._setBootstrapScript();
     }
 
-    _setBootstrapScriptSource(source)
+    _handleBootstrapScriptDisabledChanged(event)
     {
-        for (let target of this.pageAgentTargets) {
-            // COMPATIBILITY (iOS 13.0): Page.setBootstrapScript did not exist yet.
-            if (target.hasCommand("Page.setBootstrapScript"))
-                target.PageAgent.setBootstrapScript(source);
-        }
+        let bootstrapScript = event.target;
 
-        for (let target of WI.targets) {
-            // COMPATIBILITY (macOS X.Y, iOS X.Y): Worker.setBootstrapScript did not exist yet.
-            if (target.hasCommand("Worker.setBootstrapScript"))
-                target.WorkerAgent.setBootstrapScript(source);
-        }
+        WI.objectStores.bootstrapScripts.putObject(bootstrapScript);
+
+        this._setBootstrapScript();
     }
 
     _extraDomainsActivated(event)
@@ -2238,7 +2240,6 @@ WI.NetworkManager.Event = {
     FrameWasRemoved: "network-manager-frame-was-removed",
     MainFrameDidChange: "network-manager-main-frame-did-change",
     BootstrapScriptCreated: "network-manager-bootstrap-script-created",
-    BootstrapScriptEnabledChanged: "network-manager-bootstrap-script-enabled-changed",
     BootstrapScriptDestroyed: "network-manager-bootstrap-script-destroyed",
     LocalResourceOverrideAdded: "network-manager-local-resource-override-added",
     LocalResourceOverrideRemoved: "network-manager-local-resource-override-removed",

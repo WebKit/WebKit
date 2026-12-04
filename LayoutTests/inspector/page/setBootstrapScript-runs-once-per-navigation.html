@@ -12,8 +12,7 @@ function test()
         description: "Test that the bootstrap script runs exactly once in a script-less subframe (regression test for double didClearWindowObject dispatch).",
         async test() {
             InspectorTest.log("Setting bootstrap script that counts its own executions...");
-            await WI.networkManager.createBootstrapScript(`window.bootstrapScriptRunCount = (window.bootstrapScriptRunCount || 0) + 1;`);
-            WI.networkManager.bootstrapScriptEnabled = true;
+            WI.networkManager.addBootstrapScript(WI.BootstrapScript.create("Count runs", `window.bootstrapScriptRunCount = (window.bootstrapScriptRunCount || 0) + 1;`, {targetTypes: new Set([WI.TargetType.Page])}));
 
             InspectorTest.log("Adding a script-less subframe (its execution context is force-created on frameNavigated)...");
             await InspectorTest.evaluateInPage(`

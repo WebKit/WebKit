@@ -11,14 +11,15 @@ function test()
         name: "Page.setBootstrapScript.MainFrame",
         description: "Test that the bootstrap script is executed in the main frame.",
         async test() {
-            InspectorTest.assert(!WI.networkManager.bootstrapScript, "Should not already have a bootstrap script.");
+            InspectorTest.assert(!WI.networkManager.bootstrapScripts.length, "Should not already have a bootstrap script.");
 
             let valueBeforeBootstrapScript = await InspectorTest.evaluateInPage(`window.valueFromBootstrapScript`);
             InspectorTest.expectEqual(valueBeforeBootstrapScript, undefined, "'valueFromBootstrapScript' should be 'undefined'.");
 
-            InspectorTest.log("Setting bootstrap script...");
-            await WI.networkManager.createBootstrapScript(`window.valueFromBootstrapScript = 42;`);
-            WI.networkManager.bootstrapScriptEnabled = true;
+            InspectorTest.log("Setting bootstrap scripts...");
+            WI.networkManager.addBootstrapScript(WI.BootstrapScript.create("Add page value", `window.valueFromBootstrapScript = (window.valueFromBootstrapScript || 0) + 42;`, {targetTypes: [WI.TargetType.Page]}));
+            WI.networkManager.addBootstrapScript(WI.BootstrapScript.create("Increment page value", `window.valueFromBootstrapScript = (window.valueFromBootstrapScript || 0) + 8;`));
+            WI.networkManager.addBootstrapScript(WI.BootstrapScript.create("Worker only", `window.valueFromBootstrapScript = 1;`, {targetTypes: [WI.TargetType.Worker]}));
 
             InspectorTest.log("Reloading page...");
             await Promise.all([
@@ -27,7 +28,7 @@ function test()
             ]);
 
             let valueAfterBootstrapScript = await InspectorTest.evaluateInPage(`window.valueFromBootstrapScript`);
-            InspectorTest.expectEqual(valueAfterBootstrapScript, 42, "'valueFromBootstrapScript' should be '42'.");
+            InspectorTest.expectEqual(valueAfterBootstrapScript, 50, "Both page bootstrap scripts should run, but not the worker script.");
         },
     });
 

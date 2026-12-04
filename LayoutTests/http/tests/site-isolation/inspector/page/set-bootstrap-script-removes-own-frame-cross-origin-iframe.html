@@ -25,8 +25,7 @@ function test() {
         name: "SiteIsolation.Page.SetBootstrapScript.SameOriginNestedFrameRemovesItself",
         description: "A bootstrap script that removes its own nested frame in the main-frame process should not crash.",
         async test() {
-            await WI.networkManager.createBootstrapScript(`if (location.search.includes("remove-self")) window.frameElement.remove();`);
-            WI.networkManager.bootstrapScriptEnabled = true;
+            WI.networkManager.addBootstrapScript(WI.BootstrapScript.create("Remove frame", `if (location.search.includes("remove-self")) window.frameElement.remove();`, {targetTypes: new Set([WI.TargetType.Page])}));
 
             InspectorTest.log("Adding same-origin iframe with a self-removing child...");
             await Promise.all([

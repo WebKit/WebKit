@@ -415,8 +415,7 @@ WI.SourcesNavigationSidebarPanel = class SourcesNavigationSidebarPanel extends W
         this._handleResourceGroupingModeChanged();
 
         if (WI.NetworkManager.supportsBootstrapScript()) {
-            let bootstrapScript = WI.networkManager.bootstrapScript;
-            if (bootstrapScript)
+            for (let bootstrapScript of WI.networkManager.bootstrapScripts)
                 this._addLocalOverride(bootstrapScript);
         }
 
@@ -606,7 +605,7 @@ WI.SourcesNavigationSidebarPanel = class SourcesNavigationSidebarPanel extends W
             return this._localOverridesTreeOutline.findTreeElement(localResourceOverride);
         }
 
-        if (representedObject instanceof WI.Script && representedObject === WI.networkManager.bootstrapScript)
+        if (representedObject instanceof WI.BootstrapScript)
             return this._localOverridesTreeOutline.findTreeElement(representedObject);
 
         if (representedObject instanceof WI.ConsoleSnippet)
@@ -918,6 +917,11 @@ WI.SourcesNavigationSidebarPanel = class SourcesNavigationSidebarPanel extends W
             return;
         }
 
+        if (popover instanceof WI.BootstrapScriptPopover) {
+            this._willDismissBootstrapScriptPopover(popover);
+            return;
+        }
+
         if (popover instanceof WI.InputPopover) {
             this._willDismissConsoleSnippetPopover(popover);
             return;
@@ -980,6 +984,28 @@ WI.SourcesNavigationSidebarPanel = class SourcesNavigationSidebarPanel extends W
         let localResourceOverride = WI.LocalResourceOverride.create(serializedData.url, serializedData.type, serializedData);
         WI.networkManager.addLocalResourceOverride(localResourceOverride);
         WI.showLocalResourceOverride(localResourceOverride);
+    }
+
+    _willDismissBootstrapScriptPopover(popover)
+    {
+        let serializedData = popover.serializedData;
+        if (!serializedData) {
+            if (!this._localOverridesTreeOutline.children.length)
+                this._localOverridesContainer.hidden = true;
+
+            InspectorFrontendHost.beep();
+            return;
+        }
+
+        if (WI.networkManager.bootstrapScripts.some((existing) => existing.equals(serializedData))) {
+            InspectorFrontendHost.beep();
+            return;
+        }
+
+        const source = null;
+        let bootstrapScript = WI.BootstrapScript.create(serializedData.name, source, serializedData);
+        WI.networkManager.addBootstrapScript(bootstrapScript);
+        WI.showRepresentedObject(bootstrapScript);
     }
 
     _willDismissConsoleSnippetPopover(popover)
@@ -1065,7 +1091,7 @@ WI.SourcesNavigationSidebarPanel = class SourcesNavigationSidebarPanel extends W
     _compareTreeElements(a, b)
     {
         const rankFunctions = [
-            (treeElement) => treeElement instanceof WI.ScriptTreeElement && treeElement.representedObject === WI.networkManager.bootstrapScript,
+            (treeElement) => treeElement instanceof WI.BootstrapScriptTreeElement,
             (treeElement) => treeElement instanceof WI.LocalResourceOverrideTreeElement,
             (treeElement) => treeElement instanceof WI.ScriptTreeElement && treeElement.representedObject instanceof WI.ConsoleSnippet,
             (treeElement) => treeElement instanceof WI.CSSStyleSheetTreeElement && treeElement.representedObject.isInspectorStyleSheet(),
@@ -1723,7 +1749,7 @@ WI.SourcesNavigationSidebarPanel = class SourcesNavigationSidebarPanel extends W
         let parentTreeElement = this._localOverridesTreeOutline;
 
         let localOverrideTreeElement = null;
-        if (localOverride === WI.networkManager.bootstrapScript)
+        if (localOverride instanceof WI.BootstrapScript)
             localOverrideTreeElement = new WI.BootstrapScriptTreeElement(localOverride);
         else if (localOverride instanceof WI.LocalResourceOverride)
             localOverrideTreeElement = new WI.LocalResourceOverrideTreeElement(localOverride);
@@ -2393,10 +2419,10 @@ WI.SourcesNavigationSidebarPanel = class SourcesNavigationSidebarPanel extends W
         }
 
         if (WI.NetworkManager.supportsBootstrapScript()) {
-            contextMenu.appendItem(WI.UIString("Inspector Bootstrap Script"), async () => {
-                await WI.networkManager.createBootstrapScript();
-                WI.networkManager.bootstrapScriptEnabled = true;
-                WI.showRepresentedObject(WI.networkManager.bootstrapScript);
+            contextMenu.appendItem(WI.UIString("Inspector Bootstrap Script\u2026"), () => {
+                let popover = new WI.BootstrapScriptPopover(this);
+                const bootstrapScript = null;
+                popover.show(bootstrapScript, this._createLocalOverrideButton.element, [WI.RectEdge.MAX_Y, WI.RectEdge.MIN_Y, WI.RectEdge.MAX_X]);
             });
         }
     }
@@ -2407,7 +2433,7 @@ WI.SourcesNavigationSidebarPanel = class SourcesNavigationSidebarPanel extends W
         popover.show(this._createConsoleSnippetButton.element, [WI.RectEdge.MAX_Y, WI.RectEdge.MIN_Y, WI.RectEdge.MAX_X]);
     }
 
-    _populateCreateResourceContextMenu(contextMenu)
+    _populateCreateResourceContextMenu(contextMenu, event)
     {
         if (WI.NetworkManager.supportsOverridingResponses()) {
             contextMenu.appendItem(WI.UIString("Local Override\u2026"), () => {
@@ -2438,10 +2464,18 @@ WI.SourcesNavigationSidebarPanel = class SourcesNavigationSidebarPanel extends W
         });
 
         if (WI.NetworkManager.supportsBootstrapScript()) {
-            contextMenu.appendItem(WI.UIString("Inspector Bootstrap Script"), async () => {
-                await WI.networkManager.createBootstrapScript();
-                WI.networkManager.bootstrapScriptEnabled = true;
-                WI.showRepresentedObject(WI.networkManager.bootstrapScript);
+            contextMenu.appendItem(WI.UIString("Inspector Bootstrap Script\u2026"), () => {
+                if (!this._localOverridesTreeOutline.children.length)
+                    this._localOverridesRow.showEmptyMessage();
+
+                this._localOverridesContainer.hidden = false;
+
+                this._createLocalOverrideButton.element.scrollIntoViewIfNeeded(false);
+                requestAnimationFrame(() => {
+                    let popover = new WI.BootstrapScriptPopover(this);
+                    const bootstrapScript = null;
+                    popover.show(bootstrapScript, this._createLocalOverrideButton.element, [WI.RectEdge.MAX_Y, WI.RectEdge.MIN_Y, WI.RectEdge.MAX_X]);
+                });
             });
         }
 

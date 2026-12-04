@@ -1514,12 +1514,8 @@ void InspectorInstrumentation::didDispatchDOMStorageEventImpl(InstrumentingAgent
         domStorageAgent->didDispatchDOMStorageEvent(key, oldValue, newValue, storageType, securityOrigin);
 }
 
-String InspectorInstrumentation::bootstrapScriptImpl(InstrumentingAgents& instrumentingAgents)
+String InspectorInstrumentation::workerBootstrapScriptImpl(InstrumentingAgents& instrumentingAgents)
 {
-    if (CheckedPtr pageAgent = instrumentingAgents.enabledPageAgent())
-        return pageAgent->bootstrapScript();
-    if (CheckedPtr pageProxy = instrumentingAgents.enabledPageProxy())
-        return pageProxy->bootstrapScriptToEvaluate(mainThreadNormalWorldSingleton());
     if (CheckedPtr workerAgent = instrumentingAgents.persistentWorkerAgent())
         return workerAgent->bootstrapScript();
     return { };

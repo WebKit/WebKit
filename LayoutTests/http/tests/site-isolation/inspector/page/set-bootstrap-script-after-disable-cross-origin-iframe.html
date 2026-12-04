@@ -40,8 +40,7 @@ function test() {
             ]);
 
             InspectorTest.log("Setting bootstrap script...");
-            await WI.networkManager.createBootstrapScript(`window.bootstrapValue = "stale";`);
-            WI.networkManager.bootstrapScriptEnabled = true;
+            WI.networkManager.addBootstrapScript(WI.BootstrapScript.create("Set bootstrap value", `window.bootstrapValue = "stale";`, {targetTypes: new Set([WI.TargetType.Page])}));
 
             InspectorTest.log("Disabling the Page domain on the WebPage target...");
             await WI.backendTarget.PageAgent.disable();

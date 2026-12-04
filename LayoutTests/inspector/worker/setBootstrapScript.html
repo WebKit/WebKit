@@ -24,10 +24,11 @@ async function test()
 {
     let existingWorkerTarget = await window.awaitTarget((target) => target instanceof WI.WorkerTarget && target.displayName === "existing-bootstrap-worker");
     let suite = InspectorTest.createAsyncSuite("Worker.setBootstrapScript");
+    let bootstrapScript;
 
     function bootstrapScriptSource(value)
     {
-        return `self.valueFromBootstrapScript = ${value}; self.bootstrapScriptExecutionCount = (self.bootstrapScriptExecutionCount || 0) + 1;`;
+        return `self.valueFromBootstrapScript = (self.valueFromBootstrapScript || 0) + ${value}; self.bootstrapScriptExecutionCount = (self.bootstrapScriptExecutionCount || 0) + 1;`;
     }
 
     async function checkWorkers(type, depth, expectedValues, useExistingWorker = false)
@@ -47,12 +48,25 @@ async function test()
     }
 
     suite.addTestCase({
+        name: "Worker.setBootstrapScript.FromDocument",
+        description: "The document's Worker agent sets the bootstrap script for workers it creates.",
+        async test() {
+            let documentTarget = existingWorkerTarget.parentTarget;
+            await documentTarget.WorkerAgent.setBootstrapScript(bootstrapScriptSource(17));
+            await checkWorkers("classic", 0, [17]);
+
+            await documentTarget.WorkerAgent.setBootstrapScript();
+            await checkWorkers("module", 0, [undefined]);
+        },
+    });
+
+    suite.addTestCase({
         name: "Worker.setBootstrapScript.ClassicWorker",
         description: "The bootstrap script runs before the main script of a classic worker.",
         async test() {
-            InspectorTest.assert(!WI.networkManager.bootstrapScript, "Should not already have a bootstrap script.");
-            await WI.networkManager.createBootstrapScript(bootstrapScriptSource(42));
-            WI.networkManager.bootstrapScriptEnabled = true;
+            InspectorTest.assert(!WI.networkManager.bootstrapScripts.length, "Should not already have a bootstrap script.");
+            bootstrapScript = WI.BootstrapScript.create("Set worker value", bootstrapScriptSource(42), {targetTypes: new Set([WI.TargetType.Worker])});
+            WI.networkManager.addBootstrapScript(bootstrapScript);
 
             await checkWorkers("classic", 0, [42]);
         },
@@ -84,7 +98,7 @@ async function test()
 
     suite.addTestCase({
         name: "Worker.setBootstrapScript.ExistingWorker",
-        description: "Setting a bootstrap script affects future children, not the existing worker.",
+        description: "Setting a bootstrap script on a running worker affects its future children but not the running worker itself.",
         async test() {
             await existingWorkerTarget.WorkerAgent.setBootstrapScript(bootstrapScriptSource(84));
             let {result} = await existingWorkerTarget.RuntimeAgent.evaluate("self.valueFromBootstrapScript");
@@ -95,21 +109,21 @@ async function test()
     });
 
     suite.addTestCase({
-        name: "Worker.setBootstrapScript.EmptySource",
-        description: "An empty source stops injection into future child workers.",
+        name: "Worker.setBootstrapScript.MultipleScripts",
+        description: "Only enabled worker scripts are combined.",
         async test() {
-            await existingWorkerTarget.WorkerAgent.setBootstrapScript("");
-            await checkWorkers("classic", 1, [undefined, undefined], true);
-        },
-    });
+            let pageScript = WI.BootstrapScript.create("Page only", bootstrapScriptSource(17), {targetTypes: new Set([WI.TargetType.Page])});
+            let bothScript = WI.BootstrapScript.create("Add to worker value", `self.valueFromBootstrapScript = (self.valueFromBootstrapScript || 0) + 8;`);
+            let disabledScript = WI.BootstrapScript.create("Disabled script", bootstrapScriptSource(1), {disabled: true});
+            WI.networkManager.addBootstrapScript(pageScript);
+            WI.networkManager.addBootstrapScript(bothScript);
+            WI.networkManager.addBootstrapScript(disabledScript);
 
-    suite.addTestCase({
-        name: "Worker.setBootstrapScript.Cleared",
-        description: "Omitting the source stops injection into future child workers.",
-        async test() {
-            await existingWorkerTarget.WorkerAgent.setBootstrapScript(bootstrapScriptSource(84));
-            await existingWorkerTarget.WorkerAgent.setBootstrapScript();
-            await checkWorkers("classic", 1, [undefined, undefined], true);
+            await checkWorkers("classic", 1, [50, 50]);
+
+            WI.networkManager.removeBootstrapScript(pageScript);
+            WI.networkManager.removeBootstrapScript(bothScript);
+            WI.networkManager.removeBootstrapScript(disabledScript);
         },
     });
 
@@ -117,8 +131,7 @@ async function test()
         name: "Worker.setBootstrapScript.ContentChanged",
         description: "Editing the bootstrap script updates new workers and children of existing workers.",
         async test() {
-            WI.networkManager.bootstrapScript.currentRevision.updateRevisionContent(bootstrapScriptSource(84));
-            await existingWorkerTarget.RuntimeAgent.evaluate("void 0");
+            bootstrapScript.currentRevision.updateRevisionContent(bootstrapScriptSource(84));
 
             await checkWorkers("classic", 2, [84, 84, 84]);
             await checkWorkers("classic", 1, [undefined, 84], true);
@@ -129,8 +142,7 @@ async function test()
         name: "Worker.setBootstrapScript.Disabled",
         description: "Disabling the bootstrap script stops injection into new and nested workers.",
         async test() {
-            WI.networkManager.bootstrapScriptEnabled = false;
-            await existingWorkerTarget.RuntimeAgent.evaluate("void 0");
+            bootstrapScript.disabled = true;
 
             await checkWorkers("classic", 0, [undefined]);
             await checkWorkers("classic", 2, [undefined, undefined, undefined], true);
@@ -141,8 +153,7 @@ async function test()
         name: "Worker.setBootstrapScript.Enabled",
         description: "Enabling the bootstrap script restores injection into nested workers.",
         async test() {
-            WI.networkManager.bootstrapScriptEnabled = true;
-            await existingWorkerTarget.RuntimeAgent.evaluate("void 0");
+            bootstrapScript.disabled = false;
 
             await checkWorkers("module", 2, [84, 84, 84]);
         },
@@ -162,7 +173,7 @@ async function test()
                 });
             });
 
-            WI.networkManager.bootstrapScript.currentRevision.updateRevisionContent(`${bootstrapScriptSource(84)} if (typeof document === "undefined") throw new Error("worker bootstrap exception");`);
+            bootstrapScript.currentRevision.updateRevisionContent(`${bootstrapScriptSource(84)} throw new Error("worker bootstrap exception");`);
             await checkWorkers("classic", 0, [84]);
             InspectorTest.expectEqual((await message).target.type, WI.TargetType.Worker, "The exception detail should appear in the worker's Console.");
             InspectorTest.expectEqual(errors, 0, "Bootstrap exceptions should not dispatch error events to the inspected page.");
@@ -174,8 +185,7 @@ async function test()
         name: "Worker.setBootstrapScript.EmptyContent",
         description: "Emptying the bootstrap script stops injection into new and nested workers.",
         async test() {
-            WI.networkManager.bootstrapScript.currentRevision.updateRevisionContent("");
-            await existingWorkerTarget.RuntimeAgent.evaluate("void 0");
+            bootstrapScript.currentRevision.updateRevisionContent("");
 
             await checkWorkers("module", 0, [undefined]);
             await checkWorkers("classic", 2, [undefined, undefined, undefined], true);
@@ -186,10 +196,8 @@ async function test()
         name: "Worker.setBootstrapScript.Destroyed",
         description: "Removing the bootstrap script stops injection into new and nested workers.",
         async test() {
-            WI.networkManager.bootstrapScript.currentRevision.updateRevisionContent(bootstrapScriptSource(126));
-            await existingWorkerTarget.RuntimeAgent.evaluate("void 0");
-            WI.networkManager.destroyBootstrapScript();
-            await existingWorkerTarget.RuntimeAgent.evaluate("void 0");
+            bootstrapScript.currentRevision.updateRevisionContent(bootstrapScriptSource(126));
+            WI.networkManager.removeBootstrapScript(bootstrapScript);
 
             await checkWorkers("classic", 0, [undefined]);
             await checkWorkers("module", 2, [undefined, undefined, undefined], true);

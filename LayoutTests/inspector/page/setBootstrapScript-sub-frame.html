@@ -17,9 +17,10 @@ function test()
         description: "Test that the bootstrap script is executed in all sub frames.",
         async test() {
             InspectorTest.log("Setting bootstrap script...");
-            await WI.networkManager.createBootstrapScript();
-            WI.networkManager.bootstrapScriptEnabled = true;
-            WI.networkManager.bootstrapScript.currentRevision.updateRevisionContent(`window.valueFromBootstrapScript = 42;`);
+            const source = null;
+            let bootstrapScript = WI.BootstrapScript.create("Set subframe value", source, {targetTypes: new Set([WI.TargetType.Page])});
+            WI.networkManager.addBootstrapScript(bootstrapScript);
+            bootstrapScript.currentRevision.updateRevisionContent(`window.valueFromBootstrapScript = 42;`);
 
             InspectorTest.log("Adding subframe...");
             let [valueFromBootstrapScriptEvent] = await Promise.all([

@@ -11,7 +11,7 @@ PASS: Bootstrap script should run exactly once in the cross-origin iframe.
 
 -- Running test case: SiteIsolation.Page.SetBootstrapScript.WorkerInCrossOriginFrame
 PASS: The worker created in the cross-origin frame should start.
-PASS: The worker should receive the frame's bootstrap script.
+PASS: The worker should receive only the worker bootstrap script.
 PASS: The bootstrap script should run in the worker once.
 
 -- Running test case: SiteIsolation.Page.SetBootstrapScript.CrossOriginScriptlessFrame

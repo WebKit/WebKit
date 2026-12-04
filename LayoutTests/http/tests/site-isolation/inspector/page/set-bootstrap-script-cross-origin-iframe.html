@@ -56,16 +56,17 @@ function test() {
     }
 
     let suite = InspectorTest.createAsyncSuite("SiteIsolation.Page.SetBootstrapScriptCrossOriginIFrame");
+    let pageBootstrapScript;
 
     suite.addTestCase({
         name: "SiteIsolation.Page.SetBootstrapScript.CrossOriginFrameInNewProcess",
         description: "A cross-origin iframe loaded in a new process should run the bootstrap script before its own scripts.",
         async test() {
-            InspectorTest.assert(!WI.networkManager.bootstrapScript, "Should not already have a bootstrap script.");
+            InspectorTest.assert(!WI.networkManager.bootstrapScripts.length, "Should not already have a bootstrap script.");
 
             InspectorTest.log("Setting bootstrap script...");
-            await WI.networkManager.createBootstrapScript(bootstrapSource("first"));
-            WI.networkManager.bootstrapScriptEnabled = true;
+            pageBootstrapScript = WI.BootstrapScript.create("Set page value", bootstrapSource("first"), {targetTypes: new Set([WI.TargetType.Page])});
+            WI.networkManager.addBootstrapScript(pageBootstrapScript);
 
             InspectorTest.log("Adding cross-origin iframe...");
             let state = await addFrameAndGetState(`addCrossOriginFrame("bootstrap-frame.html")`);
@@ -78,6 +79,8 @@ function test() {
     suite.addTestCase({
         name: "SiteIsolation.Page.SetBootstrapScript.WorkerInCrossOriginFrame",
         async test() {
+            let workerBootstrapScript = WI.BootstrapScript.create("Set worker value", bootstrapSource("worker"), {targetTypes: new Set([WI.TargetType.Worker])});
+            WI.networkManager.addBootstrapScript(workerBootstrapScript);
             let target = await addFrameAndGetTarget(`addCrossOriginFrame("bootstrap-worker-frame.html")`);
             let expression = `new Promise((resolve, reject) => {
                 let url = URL.createObjectURL(new Blob(['postMessage({value: self.bootstrapValue, count: self.bootstrapRunCount})'], {type: "text/javascript"}));
@@ -93,8 +96,9 @@ function test() {
             InspectorTest.assert(!evaluationThrew && promise.objectId, "Starting the worker should return a promise.");
             let {result, wasThrown} = await target.RuntimeAgent.awaitPromise.invoke({promiseObjectId: promise.objectId, returnByValue: true});
             InspectorTest.expectFalse(wasThrown, "The worker created in the cross-origin frame should start.");
-            InspectorTest.expectEqual(result.value?.value, "first", "The worker should receive the frame's bootstrap script.");
+            InspectorTest.expectEqual(result.value?.value, "worker", "The worker should receive only the worker bootstrap script.");
             InspectorTest.expectEqual(result.value?.count, 1, "The bootstrap script should run in the worker once.");
+            WI.networkManager.removeBootstrapScript(workerBootstrapScript);
         },
     });
 
@@ -129,7 +133,7 @@ function test() {
         description: "Editing the bootstrap script should apply to the next cross-origin iframe, including in an existing process.",
         async test() {
             InspectorTest.log("Editing bootstrap script...");
-            WI.networkManager.bootstrapScript.currentRevision.updateRevisionContent(bootstrapSource("second"));
+            pageBootstrapScript.currentRevision.updateRevisionContent(bootstrapSource("second"));
 
             InspectorTest.log("Adding cross-origin iframe...");
             let state = await addFrameAndGetState(`addCrossOriginFrame("bootstrap-frame.html")`);
@@ -143,7 +147,7 @@ function test() {
         description: "Disabling the bootstrap script should stop it from running in the next cross-origin iframe.",
         async test() {
             InspectorTest.log("Disabling bootstrap script...");
-            WI.networkManager.bootstrapScriptEnabled = false;
+            pageBootstrapScript.disabled = true;
 
             InspectorTest.log("Adding cross-origin iframe...");
             let state = await addFrameAndGetState(`addCrossOriginFrame("bootstrap-frame.html")`);

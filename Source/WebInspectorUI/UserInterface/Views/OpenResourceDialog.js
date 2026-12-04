@@ -209,8 +209,7 @@ WI.OpenResourceDialog = class OpenResourceDialog extends WI.Dialog
         this._addLocalResourceOverrides();
 
         if (WI.NetworkManager.supportsBootstrapScript()) {
-            let bootstrapScript = WI.networkManager.bootstrapScript;
-            if (bootstrapScript) {
+            for (let bootstrapScript of WI.networkManager.bootstrapScripts) {
                 const suppressFilterUpdate = true;
                 this._addResource(bootstrapScript, suppressFilterUpdate);
             }
