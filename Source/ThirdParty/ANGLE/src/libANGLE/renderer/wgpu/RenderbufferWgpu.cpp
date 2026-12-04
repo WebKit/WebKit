@@ -64,9 +64,15 @@ angle::Result RenderbufferWgpu::setStorageMultisample(const gl::Context *context
                                         WGPUTextureUsage_RenderAttachment |
                                         WGPUTextureUsage_TextureBinding;
 
+    // The backend supports only 4x multisampling: the front end rounds a requested sample count
+    // of 1 to 4 up to 4. setStorage() passes 1. GL's 0 and 1 samples are both a single-sampled
+    // image, which WebGPU calls a sample count of 1.
+    ASSERT(samples == 0 || samples == 1 || samples == 4);
+    const uint32_t sampleCount = samples == 4 ? 4 : 1;
+
     WGPUTextureDescriptor desc = mImage->createTextureDescriptor(
         kUsage, WGPUTextureDimension_2D, gl_wgpu::GetExtent3D(gl::Extents(width, height, 1)),
-        webgpuFormat.getActualWgpuTextureFormat(), /*mipLevelCount*/ 1, samples);
+        webgpuFormat.getActualWgpuTextureFormat(), /*mipLevelCount*/ 1, sampleCount);
 
     ANGLE_TRY(mImage->initImage(wgpu, webgpuFormat.getIntendedFormatID(),
                                 webgpuFormat.getActualImageFormatID(), contextWgpu->getDevice(),
