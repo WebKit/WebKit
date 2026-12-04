@@ -1,0 +1,10 @@
+<!DOCTYPE html><!-- webkit-test-runner [ VisibilityStateEntryEnabled=false ] -->
+<script src="../resources/testharness.js"></script>
+<script src="../resources/testharnessreport.js"></script>
+<script>
+test(() => {
+    assert_false("VisibilityStateEntry" in window);
+    assert_false(PerformanceObserver.supportedEntryTypes.includes("visibility-state"));
+    assert_array_equals(performance.getEntriesByType("visibility-state"), []);
+}, "Visibility state entries are unavailable when disabled");
+</script>
