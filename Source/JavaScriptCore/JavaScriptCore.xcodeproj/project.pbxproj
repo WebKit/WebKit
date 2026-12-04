@@ -1862,6 +1862,7 @@
 		7E83C40E17D785F3003DC41B /* CorpseSymbolTest.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 7E83C40817D785F3003DC41B /* CorpseSymbolTest.cpp */; };
 		7E83C40A17D785F3003DC41B /* testLibJSCTools.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 7E83C40017D785F3003DC41B /* testLibJSCTools.cpp */; };
 		FD724E7CFA59100B7F427C3A /* testLibJSCToolsHelper.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5E90780EAB0181B560FB706B /* testLibJSCToolsHelper.cpp */; };
+		D68DA6DA907546EFA429D8D2 /* CorpseDiagnosticsTest.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 203DFA350D3248B0A8E7376B /* CorpseDiagnosticsTest.cpp */; };
 		7E83C43717D785F3003DC41B /* CorpseExportsTrie.h in Headers */ = {isa = PBXBuildFile; fileRef = 7E83C43517D785F3003DC41B /* CorpseExportsTrie.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		56C6C2B7EBDCC63B6ECEA9AD /* CorpseThread.h in Headers */ = {isa = PBXBuildFile; fileRef = 211E3D6CA97F31CEB385A75A /* CorpseThread.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		EF648B9EEAF54C44048B416A /* CorpseThread.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 960BD2B783EAEBE3233F91BF /* CorpseThread.cpp */; };
@@ -4555,6 +4556,8 @@
 		7E83C40017D785F3003DC41B /* testLibJSCTools.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = testLibJSCTools.cpp; sourceTree = "<group>"; };
 		5E90780EAB0181B560FB706B /* testLibJSCToolsHelper.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = testLibJSCToolsHelper.cpp; sourceTree = "<group>"; };
 		7E83C40917D785F3003DC41B /* testLibJSCTools */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = testLibJSCTools; sourceTree = BUILT_PRODUCTS_DIR; };
+		3AF6AD469D9C7382A2D9A8A8 /* CorpseDiagnosticsTest.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = CorpseDiagnosticsTest.h; sourceTree = "<group>"; };
+		203DFA350D3248B0A8E7376B /* CorpseDiagnosticsTest.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = CorpseDiagnosticsTest.cpp; sourceTree = "<group>"; };
 		44F93E0D2AE71F9F00FFA37C /* JavaScriptCoreFramework.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = JavaScriptCoreFramework.cpp; sourceTree = "<group>"; };
 		451539B812DC994500EF7AC4 /* Yarr.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = Yarr.h; path = yarr/Yarr.h; sourceTree = "<group>"; };
 		45E12D8806A49B0F00E9DF84 /* jsc.cpp */ = {isa = PBXFileReference; fileEncoding = 30; indentWidth = 4; lastKnownFileType = sourcecode.cpp.cpp; path = jsc.cpp; sourceTree = "<group>"; tabWidth = 4; };
@@ -6990,6 +6993,8 @@
 				7E83C42A17D785F3003DC41B /* CorpseAddressTest.h */,
 				7E83C42617D785F3003DC41B /* CorpseByteParserTest.cpp */,
 				7E83C42517D785F3003DC41B /* CorpseByteParserTest.h */,
+				203DFA350D3248B0A8E7376B /* CorpseDiagnosticsTest.cpp */,
+				3AF6AD469D9C7382A2D9A8A8 /* CorpseDiagnosticsTest.h */,
 				7E83C40217D785F3003DC41B /* CorpseExportsTrieTest.cpp */,
 				7E83C40117D785F3003DC41B /* CorpseExportsTrieTest.h */,
 				6F708192A3B4C5D6E7F8091A /* CorpseMemoryTest.cpp */,
@@ -14886,6 +14891,7 @@
 			files = (
 				7E83C42B17D785F3003DC41B /* CorpseAddressTest.cpp in Sources */,
 				7E83C42717D785F3003DC41B /* CorpseByteParserTest.cpp in Sources */,
+				D68DA6DA907546EFA429D8D2 /* CorpseDiagnosticsTest.cpp in Sources */,
 				7E83C40B17D785F3003DC41B /* CorpseExportsTrieTest.cpp in Sources */,
 				708192A3B4C5D6E7F8091A2B /* CorpseMemoryTest.cpp in Sources */,
 				7E83C42E17D785F3003DC41B /* CorpseProcessTest.cpp in Sources */,

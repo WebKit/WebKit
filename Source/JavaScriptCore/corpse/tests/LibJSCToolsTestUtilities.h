@@ -27,7 +27,9 @@
 
 #if ENABLE(LIB_JSC_TOOLS)
 
+#include <JavaScriptCore/CorpseAddress.h>
 #include <memory>
+#include <optional>
 #include <span>
 #include <stdint.h>
 #include <string_view>
@@ -79,7 +81,21 @@ public:
 private:
     const char* m_name;
     MonotonicTime m_start;
+    unsigned m_reportsAtStart { 0 };
     bool m_shouldRun;
+};
+
+class ExpectedErrors {
+public:
+    explicit ExpectedErrors(unsigned count = 1);
+    ~ExpectedErrors();
+
+    ExpectedErrors(const ExpectedErrors&) = delete;
+    ExpectedErrors& operator=(const ExpectedErrors&) = delete;
+
+private:
+    unsigned m_count;
+    unsigned m_reportsAtStart;
 };
 
 Seconds totalSuiteTime();
@@ -138,6 +154,24 @@ unsigned machPortSendRightCount(mach_port_t);
 // Kills a child this process spawned and reaps it, so that it neither outlives the
 // test nor lingers as a zombie.
 void killChild(pid_t);
+
+// Spawns arguments[0] with its standard output piped back, and fills `message` from it.
+std::optional<pid_t> spawnAndRead(char* const* arguments, std::span<uint8_t> message);
+
+// A process that holds an object for a test to read out of a snapshot of it. The caller
+// kills it with killChild().
+struct TargetProcess {
+    pid_t pid;
+    JSC::Corpse::Address object;
+};
+
+enum class Target : uint8_t {
+    Pid, // A uint64_t holding the target's own pid.
+};
+
+std::optional<TargetProcess> spawnTarget(Target);
+
+int runTarget(Target);
 
 // Attaches to this process and takes a corpse of it. That is what lets a test
 // check what a corpse reports against what this process already knows about

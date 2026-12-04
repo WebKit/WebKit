@@ -38,6 +38,7 @@
 #include <limits>
 #include <span>
 #include <unistd.h>
+#include <wtf/Scope.h>
 #include <wtf/StdLibExtras.h>
 #include <wtf/WeakRandom.h>
 
@@ -436,6 +437,31 @@ void testMemory()
         for (const void* localBase : localBases)
             TEST_ASSERT(!isMappedLocally(localBase), "all mapped pages should be unmapped, not leaked");
     }
+
+    std::optional<TargetProcess> target = spawnTarget(Target::Pid);
+    TEST_ASSERT(target, "the target could be spawned");
+    if (!target)
+        return;
+    auto killTargetAtExit = makeScopeExit([&] {
+        killChild(target->pid);
+    });
+
+    RefPtr<Process> targetProcess = Process::create(target->pid);
+    bool attached = targetProcess->attach();
+    TEST_ASSERT(attached, "attaching to the target succeeds");
+    if (!attached)
+        return;
+
+    Snapshot targetSnapshot(targetProcess);
+    TEST_ASSERT(targetSnapshot.isValid(), "a snapshot of the target is valid");
+    if (!targetSnapshot.isValid())
+        return;
+
+    auto pid = targetSnapshot.memory().ptr<uint64_t>(target->object);
+    TEST_ASSERT(pid.isValid(), "the object another process reports maps");
+    if (!pid.isValid())
+        return;
+    TEST_ASSERT_EQ(*pid, static_cast<uint64_t>(target->pid), "it holds what that process wrote there");
 }
 
 #else
