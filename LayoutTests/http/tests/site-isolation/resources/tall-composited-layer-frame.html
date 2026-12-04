@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<style>
+body { margin: 0 }
+#tall {
+    width: 200px;
+    height: 3000px;
+    will-change: transform;
+    background-color: green;
+}
+</style>
+<body>
+<div id="tall"></div>
+<script>
+function tallLayerVisibleRect()
+{
+    if (!window.internals)
+        return null;
+
+    const layerTree = internals.layerTreeAsText(document, internals.LAYER_TREE_INCLUDES_VISIBLE_RECTS);
+    const match = layerTree.match(/\(bounds 200\.00 3000\.00\)[\s\S]*?\(visible rect ([-\d.]+), ([-\d.]+) ([-\d.]+) x ([-\d.]+)\)/);
+    if (!match)
+        return null;
+    return { x: parseFloat(match[1]), y: parseFloat(match[2]), width: parseFloat(match[3]), height: parseFloat(match[4]) };
+}
+
+addEventListener("message", event => {
+    if (event.data.scrollToY !== undefined)
+        scrollTo(0, event.data.scrollToY);
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+        event.source.postMessage({ scrollY, visibleRect: tallLayerVisibleRect() }, "*");
+    }));
+});
+</script>
+</body>

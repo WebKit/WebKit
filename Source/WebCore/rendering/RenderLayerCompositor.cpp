@@ -819,6 +819,11 @@ FloatRect RenderLayerCompositor::visibleRectForLayerFlushing() const
 {
     const Ref frameView = m_renderView->frameView();
 #if PLATFORM(IOS_FAMILY)
+    // A scroll container layer applies the scroll position through its bounds origin, so the visible
+    // rect passed to it must not include the scroll position. The main frame is scrolled by UIKit
+    // instead and has no scroll container layer.
+    if (m_scrollContainerLayer)
+        return frameView->exposedViewRect().raw();
     return frameView->exposedContentRect().raw();
 #else
 
