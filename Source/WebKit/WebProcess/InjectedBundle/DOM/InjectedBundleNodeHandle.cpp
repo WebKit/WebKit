@@ -142,7 +142,7 @@ IntRect InjectedBundleNodeHandle::elementBounds()
     if (!element)
         return IntRect();
 
-    return element->boundsInRootViewSpace();
+    return element->boundsInMainFrameViewSpace();
 }
     
 IntRect InjectedBundleNodeHandle::absoluteBoundingRect(bool* isReplaced)
