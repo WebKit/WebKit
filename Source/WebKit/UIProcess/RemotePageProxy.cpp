@@ -240,6 +240,7 @@ void RemotePageProxy::injectPageIntoNewProcess()
     );
 
     page->sendPageLevelStorageAccessToProcess(m_process, m_webPageID);
+    page->sendCORSDisablingPatternsToNetworkProcessIfNecessary(m_process, m_webPageID);
 
 #if ENABLE(WRITING_TOOLS)
     page->sendWritingToolsAvailabilityToProcess(m_process, m_webPageID);
