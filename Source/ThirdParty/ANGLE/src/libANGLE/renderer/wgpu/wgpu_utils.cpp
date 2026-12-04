@@ -157,8 +157,8 @@ gl::DrawBufferMask ClearValuesArray::getColorMask() const
 
 bool operator==(const PackedRenderPassColorAttachment &a, const PackedRenderPassColorAttachment &b)
 {
-    return std::tie(a.view, a.depthSlice, a.loadOp, a.storeOp, a.clearValue) ==
-           std::tie(b.view, b.depthSlice, b.loadOp, b.storeOp, b.clearValue);
+    return std::tie(a.view, a.resolveTarget, a.depthSlice, a.loadOp, a.storeOp, a.clearValue) ==
+           std::tie(b.view, b.resolveTarget, b.depthSlice, b.loadOp, b.storeOp, b.clearValue);
 }
 
 bool operator==(const PackedRenderPassDepthStencilAttachment &a,
@@ -198,7 +198,7 @@ RenderPassEncoderHandle CreateRenderPass(const DawnProcTable *wgpu,
 
         colorAttachment.view          = packedColorAttachment.view.get();
         colorAttachment.depthSlice    = packedColorAttachment.depthSlice;
-        colorAttachment.resolveTarget = nullptr;
+        colorAttachment.resolveTarget = packedColorAttachment.resolveTarget.get();
         colorAttachment.loadOp        = packedColorAttachment.loadOp;
         colorAttachment.storeOp       = packedColorAttachment.storeOp;
         colorAttachment.clearValue    = {
@@ -475,6 +475,27 @@ bool IsStripPrimitiveTopology(WGPUPrimitiveTopology topology)
         case WGPUPrimitiveTopology_TriangleStrip:
             return true;
 
+        default:
+            return false;
+    }
+}
+
+bool IsResolveSupported(WGPUTextureFormat format)
+{
+    // https://gpuweb.github.io/gpuweb/#texture-format-caps
+    switch (format)
+    {
+        case WGPUTextureFormat_R8Unorm:
+        case WGPUTextureFormat_R16Float:
+        case WGPUTextureFormat_RG8Unorm:
+        case WGPUTextureFormat_RG16Float:
+        case WGPUTextureFormat_RGBA8Unorm:
+        case WGPUTextureFormat_RGBA8UnormSrgb:
+        case WGPUTextureFormat_BGRA8Unorm:
+        case WGPUTextureFormat_BGRA8UnormSrgb:
+        case WGPUTextureFormat_RGB10A2Unorm:
+        case WGPUTextureFormat_RGBA16Float:
+            return true;
         default:
             return false;
     }
