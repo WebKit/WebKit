@@ -1690,7 +1690,7 @@ JSC_DEFINE_HOST_FUNCTION(functionBtoa, (JSGlobalObject* globalObject, CallFrame*
     if (!stringToEncode.containsOnlyLatin1())
         return JSValue::encode(throwException(globalObject, scope, createError(globalObject, "Invalid character in argument for btoa."_s)));
 
-    String encodedString = base64EncodeToStringReturnNullIfOverflow(stringToEncode.latin1());
+    auto encodedString = base64EncodeToStringReturnNullIfOverflow(stringToEncode);
     if (!encodedString)
         return JSValue::encode(throwException(globalObject, scope, createOutOfMemoryError(globalObject)));
 

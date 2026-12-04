@@ -384,28 +384,6 @@ Vector<String> String::splitAllowingEmptyEntries(StringView separator) const
     return splitInternal<true>(separator);
 }
 
-Latin1CString String::latin1() const
-{
-    // Basic Latin1 (ISO) encoding - Unicode characters 0..255 are
-    // preserved, characters outside of this range are converted to '?'.
-
-    if (isEmpty())
-        return Latin1CString { ""_span8 };
-
-    if (is8Bit())
-        return Latin1CString { this->span8() };
-
-    auto characters = this->span16();
-    std::span<Latin1Character> characterBuffer;
-    auto result = Latin1CString::newUninitialized(characters.size(), characterBuffer);
-
-    size_t characterBufferIndex = 0;
-    for (auto character : characters)
-        characterBuffer[characterBufferIndex++] = !isLatin1(character) ? Latin1Character { '?' } : static_cast<Latin1Character>(character);
-
-    return result;
-}
-
 String String::make8Bit(std::span<const char16_t> source)
 {
     std::span<Latin1Character> destination;

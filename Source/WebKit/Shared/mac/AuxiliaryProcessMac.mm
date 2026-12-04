@@ -243,7 +243,7 @@ static std::optional<Latin1CString> setAndSerializeSandboxParameters(const Sandb
         builder.append(*contents);
     } else
         builder.append(profileOrProfilePath);
-    return builder.toString().latin1();
+    return makeLatin1CString(builder.toString());
 }
 
 static String sandboxDataVaultParentDirectory()

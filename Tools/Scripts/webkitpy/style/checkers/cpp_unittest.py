@@ -7260,8 +7260,8 @@ class WebKitStyleTest(CppStyleTestBase):
             'foo.cpp')
 
         self.assert_lint(
-            'SAFE_PRINTF("Loading %s", url.string().latin1().data());',
-            "Pass 'makeUTF8CString(string)' instead of 'string.latin1().data()' to 'SAFE_PRINTF()'. It converts typed strings itself, and a Latin-1 pointer loses non-ASCII characters."
+            'SAFE_PRINTF("Loading %s", makeLatin1CString(url.string()).data());',
+            "Pass 'makeUTF8CString(string)' instead of 'makeLatin1CString(string).data()' to 'SAFE_PRINTF()'. It converts typed strings itself, and a Latin-1 pointer loses non-ASCII characters."
             "  [runtime/log_string_conversion] [4]",
             'foo.cpp')
 

@@ -324,6 +324,7 @@ WTF_EXPORT_PRIVATE UTF8CString makeUTF8CString(std::span<const Latin1Character>)
 WTF_EXPORT_PRIVATE UTF8CString makeUTF8CString(std::span<const char16_t>, ConversionMode = ConversionMode::Lenient);
 
 WTF_EXPORT_PRIVATE ASCIICString makeLossyASCIICString(StringView);
+WTF_EXPORT_PRIVATE Latin1CString makeLatin1CString(StringView);
 
 template<typename Func>
 std::expected<std::invoke_result_t<Func, std::span<const char8_t>>, UTF8ConversionError> tryGetUTF8(NOESCAPE const Func&, StringView, ConversionMode = ConversionMode::Lenient);
@@ -1689,6 +1690,7 @@ using WTF::tryGetUTF8;
 using WTF::makeUTF8CString;
 using WTF::tryMakeUTF8CString;
 using WTF::makeLossyASCIICString;
+using WTF::makeLatin1CString;
 using WTF::nullStringView;
 using WTF::emptyStringView;
 using WTF::codePointCompare;

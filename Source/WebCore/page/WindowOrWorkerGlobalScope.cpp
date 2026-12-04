@@ -47,7 +47,7 @@ ExceptionOr<String> WindowOrWorkerGlobalScope::btoa(const String& stringToEncode
     if (!stringToEncode.containsOnlyLatin1())
         return Exception { ExceptionCode::InvalidCharacterError };
 
-    String encodedString = base64EncodeToStringReturnNullIfOverflow(stringToEncode.latin1());
+    auto encodedString = base64EncodeToStringReturnNullIfOverflow(stringToEncode);
     if (!encodedString)
         return Exception { ExceptionCode::OutOfMemoryError };
 

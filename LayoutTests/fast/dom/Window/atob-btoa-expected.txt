@@ -18,6 +18,7 @@ PASS window.btoa(undefined) is "dW5kZWZpbmVk"
 PASS window.btoa(window) is "W29iamVjdCBXaW5kb3dd"
 PASS window.btoa("éé") is "6ek="
 PASS window.btoa("\u0080\u0081") is "gIE="
+PASS window.btoa("\u0080\u0081\u0100".slice(0, 2)) is "gIE="
 PASS window.btoa("тест") threw exception InvalidCharacterError: The string contains invalid characters..
 PASS window.btoa is 0
 PASS typeof window.btoa is "number"

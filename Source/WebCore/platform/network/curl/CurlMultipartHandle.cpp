@@ -62,7 +62,7 @@ static std::optional<Latin1CString> extractBoundary(const CurlResponse& response
         if (boundary.isEmpty())
             return std::nullopt;
 
-        return makeString("--"_s, boundary).latin1();
+        return makeLatin1CString(makeString("--"_s, boundary));
     }
 
     return std::nullopt;

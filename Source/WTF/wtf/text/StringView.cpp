@@ -125,6 +125,20 @@ ASCIICString makeLossyASCIICString(StringView string)
     return makeLossyASCIICString(string.span16());
 }
 
+Latin1CString makeLatin1CString(StringView string)
+{
+    if (string.isEmpty())
+        return Latin1CString { ""_span8 };
+
+    if (string.is8Bit())
+        return Latin1CString { string.span8() };
+
+    std::span<Latin1Character> characterBuffer;
+    auto result = Latin1CString::newUninitialized(string.length(), characterBuffer);
+    StringImpl::copyCharacters(characterBuffer, string.span16());
+    return result;
+}
+
 std::expected<UTF8CString, UTF8ConversionError> tryMakeUTF8CString(StringView string, ConversionMode mode)
 {
     if (string.isNull())

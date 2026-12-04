@@ -407,7 +407,7 @@ static_assert(!IsLessThanComparable<ASCIICString, UTF8CString>);
 static_assert(!IsLessThanComparable<ASCIICString, Latin1CString>);
 // The conversions that have been migrated report their encoding in the type.
 static_assert(std::same_as<decltype(makeLossyASCIICString(std::declval<const String&>())), ASCIICString>);
-static_assert(std::same_as<decltype(std::declval<const String&>().latin1()), Latin1CString>);
+static_assert(std::same_as<decltype(makeLatin1CString(std::declval<const String&>())), Latin1CString>);
 static_assert(std::same_as<decltype(tryMakeUTF8CString(std::declval<const String&>())), std::expected<UTF8CString, UTF8ConversionError>>);
 static_assert(std::same_as<decltype(tryMakeUTF8CString(std::declval<const StringView&>())), std::expected<UTF8CString, UTF8ConversionError>>);
 static_assert(std::same_as<decltype(WTF::convertToASCIILowercase(u8""_span)), UTF8CString>);

@@ -3874,24 +3874,20 @@ def check_log_string_conversions(clean_lines, line_number, file_state, error):
         return
 
     line = clean_lines.elided[line_number]  # Get rid of comments and strings.
-    if 'legacyCStringPointer' not in line and '.data()' not in line and 'makeLossyASCIICString' not in line:
+    if 'legacyCStringPointer' not in line and 'makeLossyASCIICString' not in line and 'makeLatin1CString' not in line:
         return
 
-    for pointer_call in re.finditer(r'\blegacyCStringPointer\s*\(|\.latin1\s*\(\s*\)\s*\.\s*(data)\s*\(|\bmakeLossyASCIICString\s*(\()', line):
+    for pointer_call in re.finditer(r'\blegacyCStringPointer\s*\(|\b(makeLossyASCIICString|makeLatin1CString)\s*(\()', line):
         macro = _enclosing_function_call(clean_lines, line_number, pointer_call.start())
         if not macro or not _is_typed_string_printf_macro(macro):
             continue
-        if pointer_call.group(2):
+        if pointer_call.group(1):
             end = close_expression(clean_lines.elided, Position(line_number, pointer_call.start(2)))
             if end.column < 0 or not re.match(r'\s*\.\s*data\s*\(', clean_lines.elided[end.row][end.column:]):
                 continue
             error(line_number, 'runtime/log_string_conversion', 4,
-                  "Pass 'makeUTF8CString(string)' instead of 'makeLossyASCIICString(string).data()' to '%s()'. It converts typed strings itself, and ASCII conversion loses non-ASCII characters."
-                  % macro)
-        elif pointer_call.group(1):
-            error(line_number, 'runtime/log_string_conversion', 4,
-                  "Pass 'makeUTF8CString(string)' instead of 'string.latin1().data()' to '%s()'. It converts typed strings itself, and a Latin-1 pointer loses non-ASCII characters."
-                  % macro)
+                  "Pass 'makeUTF8CString(string)' instead of '%s(string).data()' to '%s()'. It converts typed strings itself, and %s loses non-ASCII characters."
+                  % (pointer_call.group(1), macro, 'ASCII conversion' if pointer_call.group(1) == 'makeLossyASCIICString' else 'a Latin-1 pointer'))
         else:
             error(line_number, 'runtime/log_string_conversion', 4,
                   "Pass the typed string instead of calling legacyCStringPointer(). '%s()' converts typed strings itself." % macro)

@@ -68,6 +68,19 @@ TEST(WTF, StringViewASCII)
     EXPECT_EQ("? ~???"_s, makeLossyASCIICString(StringView(std::span { edges16 })));
 }
 
+TEST(WTF, StringViewLatin1)
+{
+    EXPECT_FALSE(makeLatin1CString(StringView()).isNull());
+    EXPECT_TRUE(makeLatin1CString(StringView()).span().empty());
+    EXPECT_FALSE(makeLatin1CString(emptyStringView()).isNull());
+    EXPECT_TRUE(makeLatin1CString(emptyStringView()).span().empty());
+
+    constexpr std::array<Latin1Character, 5> latin1 { 'a', 0, 0x7F, 0xE9, 0xFF };
+    EXPECT_TRUE(equalSpans(std::span { latin1 }, makeLatin1CString(StringView(std::span { latin1 })).span()));
+    constexpr std::array<char16_t, 5> latin1In16Bit { 'a', 0, 0x7F, 0xE9, 0xFF };
+    EXPECT_TRUE(equalSpans(std::span { latin1 }, makeLatin1CString(StringView(std::span { latin1In16Bit })).span()));
+}
+
 TEST(WTF, StringViewStartsWithEmptyVsNull)
 {
     StringView nullView;
