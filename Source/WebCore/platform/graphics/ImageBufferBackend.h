@@ -170,6 +170,7 @@ public:
     virtual void releaseLayerContentsDisplayDelegate() { }
 
     virtual void prepareForDisplay() { }
+    virtual void useSpareSurfacesForDisplay() { }
 
     WEBCORE_EXPORT virtual String debugDescription() const = 0;
 

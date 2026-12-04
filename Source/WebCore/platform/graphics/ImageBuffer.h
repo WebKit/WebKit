@@ -152,6 +152,7 @@ public:
     WEBCORE_EXPORT virtual void submitDrawingCommands();
 
     WEBCORE_EXPORT virtual void prepareForDisplay();
+    void useSpareSurfacesForDisplay();
 
     WEBCORE_EXPORT IntSize backendSize() const;
 
