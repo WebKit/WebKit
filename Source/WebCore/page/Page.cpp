@@ -5167,10 +5167,10 @@ ScrollLatchingController& Page::scrollLatchingController()
 #endif // ENABLE(WHEEL_EVENT_LATCHING)
 
 enum class DispatchedOnDocumentEventLoop : bool { No, Yes };
-static void dispatchPrintEvent(Frame& mainFrame, const AtomString& eventType, DispatchedOnDocumentEventLoop dispatchedOnDocumentEventLoop)
+static void dispatchPrintEvent(Frame& rootFrame, const AtomString& eventType, DispatchedOnDocumentEventLoop dispatchedOnDocumentEventLoop)
 {
     Vector<Ref<LocalFrame>> frames;
-    for (RefPtr frame = mainFrame; frame; frame = frame->tree().traverseNext()) {
+    for (RefPtr frame = rootFrame; frame; frame = frame->tree().traverseNext(&rootFrame)) {
         RefPtr localFrame = dynamicDowncast<LocalFrame>(frame);
         if (!localFrame)
             continue;
@@ -5198,6 +5198,16 @@ void Page::dispatchBeforePrintEvent()
 void Page::dispatchAfterPrintEvent()
 {
     dispatchPrintEvent(m_mainFrame, eventNames().afterprintEvent, DispatchedOnDocumentEventLoop::Yes);
+}
+
+void Page::dispatchBeforePrintEvent(LocalFrame& rootFrame)
+{
+    dispatchPrintEvent(rootFrame, eventNames().beforeprintEvent, DispatchedOnDocumentEventLoop::No);
+}
+
+void Page::dispatchAfterPrintEvent(LocalFrame& rootFrame)
+{
+    dispatchPrintEvent(rootFrame, eventNames().afterprintEvent, DispatchedOnDocumentEventLoop::Yes);
 }
 
 #if ENABLE(APPLE_PAY)
