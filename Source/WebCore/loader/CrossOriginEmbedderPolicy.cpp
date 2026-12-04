@@ -71,6 +71,25 @@ bool isUnsupportedCrossOriginEmbedderPolicyToken(StringView token, Credentialles
     return token == coepCredentiallessToken && credentiallessSupport == CredentiallessSupport::No;
 }
 
+bool CrossOriginEmbedderPolicy::ignoreUnsupportedValues(CredentiallessSupport credentiallessSupport)
+{
+    if (credentiallessSupport == CredentiallessSupport::Yes)
+        return false;
+
+    bool didIgnoreValue = false;
+    if (value == CrossOriginEmbedderPolicyValue::Credentialless) {
+        value = CrossOriginEmbedderPolicyValue::UnsafeNone;
+        reportingEndpoint = { };
+        didIgnoreValue = true;
+    }
+    if (reportOnlyValue == CrossOriginEmbedderPolicyValue::Credentialless) {
+        reportOnlyValue = CrossOriginEmbedderPolicyValue::UnsafeNone;
+        reportOnlyReportingEndpoint = { };
+        didIgnoreValue = true;
+    }
+    return didIgnoreValue;
+}
+
 // https://html.spec.whatwg.org/multipage/origin.html#obtain-an-embedder-policy
 CrossOriginEmbedderPolicy obtainCrossOriginEmbedderPolicy(const ResourceResponse& response, IsSecureContext isSecureContext, CredentiallessSupport credentiallessSupport, const ScriptExecutionContext* context)
 {

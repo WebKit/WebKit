@@ -126,6 +126,7 @@ public:
         virtual void postMessageToServiceWorkerClient(ScriptExecutionContextIdentifier, const MessageWithMessagePorts&, ServiceWorkerIdentifier, const SecurityOriginData& sourceOrigin, CompletionHandlerCallingScope&& messageDispatched) = 0;
         virtual void focusServiceWorkerClient(ScriptExecutionContextIdentifier, CompletionHandler<void(std::optional<ServiceWorkerClientData>&&)>&&) = 0;
         virtual void updateBackgroundFetchRegistration(const BackgroundFetchInformation&) = 0;
+        NODELETE virtual CredentiallessSupport credentiallessSupport() const = 0;
 
         virtual void contextConnectionCreated(SWServerToContextConnection&) = 0;
 
@@ -348,6 +349,7 @@ private:
     bool runServiceWorker(SWServerWorker&);
 
     void tryInstallContextData(const std::optional<ProcessIdentifier>&, ServiceWorkerContextData&&);
+    std::optional<CredentiallessSupport> credentiallessSupport() const;
     void installContextData(const ServiceWorkerContextData&);
 
     NODELETE SWServerRegistration* registrationFromServiceWorkerIdentifier(ServiceWorkerIdentifier);

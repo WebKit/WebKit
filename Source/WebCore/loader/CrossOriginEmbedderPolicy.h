@@ -55,6 +55,7 @@ struct ReportingClient;
 class SecurityOriginData;
 struct SettingsValues;
 
+enum class CredentiallessSupport : bool;
 enum class FetchOptionsDestination : uint8_t;
 
 // https://html.spec.whatwg.org/multipage/origin.html#embedder-policy
@@ -72,6 +73,7 @@ struct CrossOriginEmbedderPolicy {
     friend bool operator==(const CrossOriginEmbedderPolicy&, const CrossOriginEmbedderPolicy&) = default;
 
     void addPolicyHeadersTo(ResourceResponse&) const;
+    bool ignoreUnsupportedValues(CredentiallessSupport);
 };
 
 enum class COEPDisposition : bool { Reporting , Enforce };

@@ -117,6 +117,11 @@ std::optional<SharedPreferencesForWebProcess> WebSWServerConnection::sharedPrefe
     return m_networkConnectionToWebProcess ? m_networkConnectionToWebProcess->sharedPreferencesForWebProcess() : std::nullopt;
 }
 
+CredentiallessSupport WebSWServerConnection::credentiallessSupport() const
+{
+    return m_networkConnectionToWebProcess ? m_networkConnectionToWebProcess->credentiallessSupport() : CredentiallessSupport::No;
+}
+
 void WebSWServerConnection::rejectJobInClient(ServiceWorkerJobIdentifier jobIdentifier, const ExceptionData& exceptionData)
 {
     if (auto completionHandler = m_unregisterJobs.take(jobIdentifier))

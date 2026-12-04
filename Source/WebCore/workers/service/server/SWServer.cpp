@@ -1123,6 +1123,9 @@ LastNavigationWasAppInitiated SWServer::clientIsAppInitiatedForRegistrableDomain
 
 void SWServer::tryInstallContextData(const std::optional<ProcessIdentifier>& requestingProcessIdentifier, ServiceWorkerContextData&& data)
 {
+    if (auto credentiallessSupport = this->credentiallessSupport())
+        data.crossOriginEmbedderPolicy.ignoreUnsupportedValues(*credentiallessSupport);
+
     Site site(data.registration.key.topOrigin());
     auto workerCOEP = contextConnectionCrossOriginEmbedderPolicyValue(data.crossOriginEmbedderPolicy.value);
     RefPtr connection = contextConnectionForRegistrableDomain(site.domain(), workerCOEP);
@@ -1139,6 +1142,13 @@ void SWServer::tryInstallContextData(const std::optional<ProcessIdentifier>& req
 
     protect(*m_delegate)->addAllowedFirstPartyForCookies(connection->webProcessIdentifier(), requestingProcessIdentifier, data.registration.key.firstPartyForCookies());
     installContextData(data);
+}
+
+std::optional<CredentiallessSupport> SWServer::credentiallessSupport() const
+{
+    if (m_connections.isEmpty())
+        return std::nullopt;
+    return m_connections.begin()->value->credentiallessSupport();
 }
 
 void SWServer::contextConnectionCreated(SWServerToContextConnection& contextConnection)
@@ -1308,6 +1318,9 @@ void SWServer::runServiceWorkerIfNecessary(SWServerWorker& worker, RunServiceWor
         });
         return;
     }
+
+    if (auto credentiallessSupport = this->credentiallessSupport(); credentiallessSupport && worker.ignoreUnsupportedCrossOriginEmbedderPolicyValues(*credentiallessSupport))
+        contextConnection = worker.contextConnection();
 
     if (!contextConnection) {
         auto& serviceWorkerRunRequestsForOrigin = m_serviceWorkerRunRequests.ensure(ContextConnectionKey { worker.topRegistrableDomain(), contextConnectionCrossOriginEmbedderPolicyValue(worker.crossOriginEmbedderPolicy().value) }, [] {

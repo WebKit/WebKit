@@ -129,6 +129,7 @@ public:
 
     WEBCORE_EXPORT const ClientOrigin& origin() const;
     const CrossOriginEmbedderPolicy& crossOriginEmbedderPolicy() const LIFETIME_BOUND { return m_crossOriginEmbedderPolicy; }
+    bool ignoreUnsupportedCrossOriginEmbedderPolicyValues(CredentiallessSupport credentiallessSupport) { return m_crossOriginEmbedderPolicy.ignoreUnsupportedValues(credentiallessSupport); }
     const RegistrableDomain& topRegistrableDomain() const LIFETIME_BOUND { return m_topSite.domain(); }
     const Site& topSite() const LIFETIME_BOUND { return m_topSite; }
     NODELETE WEBCORE_EXPORT std::optional<ScriptExecutionContextIdentifier> serviceWorkerPageIdentifier() const;
