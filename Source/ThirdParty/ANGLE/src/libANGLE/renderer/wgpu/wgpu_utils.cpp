@@ -138,23 +138,6 @@ bool IsWgpuError(WGPUMapAsyncStatus mapAsyncStatus)
     return mapAsyncStatus != WGPUMapAsyncStatus_Success;
 }
 
-ClearValuesArray::ClearValuesArray() : mValues{}, mEnabled{} {}
-ClearValuesArray::~ClearValuesArray() = default;
-
-ClearValuesArray::ClearValuesArray(const ClearValuesArray &other)          = default;
-ClearValuesArray &ClearValuesArray::operator=(const ClearValuesArray &rhs) = default;
-
-void ClearValuesArray::store(uint32_t index, const ClearValues &clearValues)
-{
-    mValues[index] = clearValues;
-    mEnabled.set(index);
-}
-
-gl::DrawBufferMask ClearValuesArray::getColorMask() const
-{
-    return gl::DrawBufferMask(mEnabled.bits() & kUnpackedColorBuffersMask);
-}
-
 bool operator==(const PackedRenderPassColorAttachment &a, const PackedRenderPassColorAttachment &b)
 {
     return std::tie(a.view, a.depthSlice, a.loadOp, a.storeOp, a.clearValue) ==

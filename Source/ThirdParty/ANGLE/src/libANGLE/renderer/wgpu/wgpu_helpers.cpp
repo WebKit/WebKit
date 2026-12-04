@@ -193,15 +193,12 @@ angle::Result ImageHelper::flushStagedUpdates(ContextWgpu *contextWgpu)
     for (gl::LevelIndex currentMipLevel = mFirstAllocatedLevel;
          currentMipLevel < mFirstAllocatedLevel + getLevelCount(); ++currentMipLevel)
     {
-        ANGLE_TRY(flushSingleLevelUpdates(contextWgpu, currentMipLevel, nullptr, 0));
+        ANGLE_TRY(flushSingleLevelUpdates(contextWgpu, currentMipLevel));
     }
     return angle::Result::Continue;
 }
 
-angle::Result ImageHelper::flushSingleLevelUpdates(ContextWgpu *contextWgpu,
-                                                   gl::LevelIndex levelGL,
-                                                   ClearValuesArray *deferredClears,
-                                                   uint32_t deferredClearIndex)
+angle::Result ImageHelper::flushSingleLevelUpdates(ContextWgpu *contextWgpu, gl::LevelIndex levelGL)
 {
     std::vector<SubresourceUpdate> *currentLevelQueue = getLevelUpdates(levelGL);
     if (!currentLevelQueue || currentLevelQueue->empty())
@@ -268,37 +265,18 @@ angle::Result ImageHelper::flushSingleLevelUpdates(ContextWgpu *contextWgpu,
             break;
 
             case UpdateSource::Clear:
-                if (deferredClears)
+                colorAttachments.push_back(CreateNewClearColorAttachment(
+                    srcUpdate.clearData.clearValues.clearColor,
+                    srcUpdate.clearData.clearValues.depthSlice, textureView));
+                if (srcUpdate.clearData.hasDepth)
                 {
-                    if (deferredClearIndex == kUnpackedDepthIndex)
-                    {
-                        if (srcUpdate.clearData.hasStencil)
-                        {
-                            deferredClears->store(kUnpackedStencilIndex,
-                                                  srcUpdate.clearData.clearValues);
-                        }
-                        if (!srcUpdate.clearData.hasDepth)
-                        {
-                            break;
-                        }
-                    }
-                    deferredClears->store(deferredClearIndex, srcUpdate.clearData.clearValues);
+                    updateDepth = true;
+                    depthValue  = srcUpdate.clearData.clearValues.depthValue;
                 }
-                else
+                if (srcUpdate.clearData.hasStencil)
                 {
-                    colorAttachments.push_back(CreateNewClearColorAttachment(
-                        srcUpdate.clearData.clearValues.clearColor,
-                        srcUpdate.clearData.clearValues.depthSlice, textureView));
-                    if (srcUpdate.clearData.hasDepth)
-                    {
-                        updateDepth = true;
-                        depthValue  = srcUpdate.clearData.clearValues.depthValue;
-                    }
-                    if (srcUpdate.clearData.hasStencil)
-                    {
-                        updateStencil = true;
-                        stencilValue  = srcUpdate.clearData.clearValues.stencilValue;
-                    }
+                    updateStencil = true;
+                    stencilValue  = srcUpdate.clearData.clearValues.stencilValue;
                 }
                 break;
         }

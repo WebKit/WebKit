@@ -36,9 +36,7 @@ class RenderTargetWgpu final : public FramebufferAttachmentRenderTarget
              WGPUTextureFormat format);
     void reset();
 
-    angle::Result flushImageStagedUpdates(ContextWgpu *contextWgpu,
-                                          webgpu::ClearValuesArray *deferredClears,
-                                          uint32_t deferredClearIndex);
+    angle::Result flushImageStagedUpdates(ContextWgpu *contextWgpu);
 
     webgpu::TextureViewHandle getTextureView() { return mTextureView; }
     webgpu::ImageHelper *getImage() { return mImage; }

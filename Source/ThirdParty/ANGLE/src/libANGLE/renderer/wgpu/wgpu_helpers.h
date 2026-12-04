@@ -110,10 +110,7 @@ class ImageHelper : public angle::Subject
                                webgpu::TextureHandle externalTexture);
 
     angle::Result flushStagedUpdates(ContextWgpu *contextWgpu);
-    angle::Result flushSingleLevelUpdates(ContextWgpu *contextWgpu,
-                                          gl::LevelIndex levelGL,
-                                          ClearValuesArray *deferredClears,
-                                          uint32_t deferredClearIndex);
+    angle::Result flushSingleLevelUpdates(ContextWgpu *contextWgpu, gl::LevelIndex levelGL);
 
     WGPUTextureDescriptor createTextureDescriptor(WGPUTextureUsage usage,
                                                   WGPUTextureDimension dimension,
