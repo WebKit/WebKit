@@ -1,0 +1,5 @@
+
+FAIL e.style['scroll-snap-type'] = "pair" should set the property value assert_not_equals: property should be set got disallowed value ""
+FAIL e.style['scroll-snap-type'] = "pair mandatory" should set the property value assert_not_equals: property should be set got disallowed value ""
+FAIL e.style['scroll-snap-type'] = "pair proximity" should set the property value assert_not_equals: property should be set got disallowed value ""
+

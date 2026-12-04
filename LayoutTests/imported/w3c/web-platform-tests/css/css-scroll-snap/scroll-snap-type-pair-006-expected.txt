@@ -1,0 +1,5 @@
+Target1
+Target2
+
+FAIL Relatively positioned targets with scroll-snap-align: center snap accurately under pair mandatory assert_equals: Initial scrollLeft should center target1 expected 25 but got 0
+

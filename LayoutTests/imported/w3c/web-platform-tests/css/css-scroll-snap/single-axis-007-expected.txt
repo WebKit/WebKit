@@ -1,0 +1,3 @@
+
+FAIL Single-axis scroll container propagates snap area preserving DOM order for same-position snap areas assert_equals: outer should snap to 150 expected 150 but got 120
+

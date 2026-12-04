@@ -1,0 +1,4 @@
+
+FAIL snapTarget for scrollsnapchange is the host element when a snap area is inside a closed shadow root assert_true: scrollsnapchange not supported expected true got false
+FAIL snapTarget for scrollsnapchanging is the host element when a snap area is inside a closed shadow root assert_true: scrollsnapchanging not supported expected true got false
+

@@ -1,0 +1,24 @@
+First column
+
+
+
+
+Second column
+
+
+
+
+Third column
+
+
+
+
+Fourth column
+
+
+
+
+Fifth column
+
+FAIL Single-axis scroll container with overflow-y: clip propagates column pseudo element vertical snap area to outer scroller assert_equals: outer should snap to column pseudo element vertically expected 100 but got 0
+

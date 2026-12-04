@@ -1,0 +1,4 @@
+
+FAIL snapTarget for scrollsnapchange is the originating element when a snap area belongs to a nested pseudo-element assert_true: scrollsnapchange not supported expected true got false
+FAIL snapTarget for scrollsnapchanging is the originating element when a snap area belongs to a nested pseudo-element assert_true: scrollsnapchanging not supported expected true got false
+

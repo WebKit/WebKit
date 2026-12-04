@@ -13,5 +13,8 @@ None
 ------------------------------------------------------------------------
 List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-scroll-snap/snap-events/WEB_FEATURES.yml
+/LayoutTests/imported/w3c/web-platform-tests/css/css-scroll-snap/snap-events/snap-events-with-disposed-pseudo-target.tentative.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-scroll-snap/snap-events/snap-events-with-nested-pseudo-target.tentative.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-scroll-snap/snap-events/snap-events-with-pseudo-target.tentative.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-scroll-snap/snap-events/snap-events-with-shadow-dom.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-scroll-snap/snap-events/snapevents-at-document-bubble-to-window.html

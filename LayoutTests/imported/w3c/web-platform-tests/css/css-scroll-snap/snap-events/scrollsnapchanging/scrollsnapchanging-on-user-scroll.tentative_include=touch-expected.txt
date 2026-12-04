@@ -1,0 +1,7 @@
+
+Harness Error (TIMEOUT), message = null
+
+FAIL touch scrolling fires scrollsnapchanging. assert_true: scrollsnapchanging not supported expected true got false
+TIMEOUT scrollsnapchanging fires as scroll moves through different snap targets. Test timed out
+NOTRUN touch scrolling fires Element.onscrollsnapchanging.
+

@@ -1,0 +1,4 @@
+
+FAIL Single-axis scroll container with overflow-y: clip propagates vertical snap area to outer scroller (vertical-lr) assert_equals: outer1 should snap target inline-start vertically expected 150 but got 0
+FAIL Single-axis scroll container with overflow-x: clip propagates horizontal snap area to outer scroller (vertical-lr) assert_equals: outer2 should snap target block-center horizontally expected 100 but got 0
+

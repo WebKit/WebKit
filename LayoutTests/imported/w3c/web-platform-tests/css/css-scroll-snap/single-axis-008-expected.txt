@@ -1,0 +1,4 @@
+
+FAIL Single-axis scroll container with overflow-y: clip propagates vertical snap area using inner writing mode assert_equals: outer1 should snap target inline-center vertically expected 100 but got 0
+FAIL Single-axis scroll container with overflow-x: clip propagates horizontal snap area using inner writing mode assert_equals: outer2 should snap target block-start horizontally expected 150 but got 0
+

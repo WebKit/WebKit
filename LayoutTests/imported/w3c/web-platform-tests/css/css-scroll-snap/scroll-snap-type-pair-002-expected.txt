@@ -1,0 +1,3 @@
+
+FAIL Single-axis scroll prioritizes candidates along the scrolled axis without jumping axes assert_equals: scrollLeft should snap to target-x on X axis expected 600 but got 500
+

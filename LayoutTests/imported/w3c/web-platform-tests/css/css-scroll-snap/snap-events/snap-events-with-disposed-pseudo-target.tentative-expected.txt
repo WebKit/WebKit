@@ -1,0 +1,3 @@
+
+FAIL Snap events don't expose or crash on a snap target pseudo-element that was disposed since the last layout assert_true: scrollsnapchanging not supported expected true got false
+

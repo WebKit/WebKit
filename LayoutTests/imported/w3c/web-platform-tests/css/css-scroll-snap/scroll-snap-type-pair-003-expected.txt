@@ -1,0 +1,3 @@
+
+FAIL Resolves dual-axis candidate conflicts using 2D Euclidean distance to base position assert_equals: scrollLeft should snap to closer target expected 100 but got 400
+

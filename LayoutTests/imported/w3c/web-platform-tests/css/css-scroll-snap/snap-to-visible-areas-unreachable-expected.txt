@@ -1,0 +1,6 @@
+
+PASS Don't snap to an area in negative overflow that can't be scrolled into view, even when it is closer
+PASS Don't snap to an area clipped past the scrollable overflow that can't be scrolled into view, even when it is closer
+PASS Snap to a zero-width area at the start edge of the scrollable overflow
+PASS Snap to a zero-width area at the end edge of the scrollable overflow
+

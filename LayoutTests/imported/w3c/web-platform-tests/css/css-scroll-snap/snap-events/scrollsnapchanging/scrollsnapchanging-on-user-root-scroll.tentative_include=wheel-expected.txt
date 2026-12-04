@@ -1,0 +1,4 @@
+
+FAIL mouse wheel scroll triggers scrollsnapchanging. assert_true: scrollsnapchanging not supported expected true got false
+FAIL scrollsnapchanging doesn't fire if scroll doesn't reach different snap targets. assert_true: scrollsnapchanging not supported expected true got false
+

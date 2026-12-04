@@ -1,0 +1,4 @@
+
+PASS Scroll container with overflow-y: hidden consumes both snap axes and does not propagate to outer scroller
+PASS Scroll container with overflow-x: hidden consumes both snap axes and does not propagate to outer scroller
+

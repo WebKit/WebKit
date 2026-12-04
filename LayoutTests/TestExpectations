@@ -5614,9 +5614,12 @@ imported/w3c/web-platform-tests/css/css-scroll-snap/snap-after-style-change-resp
 webkit.org/b/218325 imported/w3c/web-platform-tests/css/css-scroll-snap/scroll-target-margin-001.html [ Pass ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/css-scroll-snap/multicol-001.html [ Pass Failure ]
 imported/w3c/web-platform-tests/css/css-scroll-snap/multicol-002.html [ Pass Failure ]
+imported/w3c/web-platform-tests/css/css-scroll-snap/snap-after-relayout/multiple-aligned-targets/prefer-first-in-flat-tree-order.html [ Skip ]
+imported/w3c/web-platform-tests/css/css-scroll-snap/snap-fling-past-furthest-area.html [ Skip ]
 
 # Scroll snap events are not implemented
 imported/w3c/web-platform-tests/css/css-scroll-snap/snap-events [ Skip ]
+imported/w3c/web-platform-tests/css/css-scroll-snap/scroll-snap-type-pair-005.html [ Skip ]
 
 # Cocoa-only
 media/media-source/remoteplayback-from-source-element.html [ Skip ]

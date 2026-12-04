@@ -31,9 +31,11 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-scroll-snap/parsing/scroll-snap-align-computed.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-scroll-snap/parsing/scroll-snap-align-invalid.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-scroll-snap/parsing/scroll-snap-align-valid.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-scroll-snap/parsing/scroll-snap-stop-before.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-scroll-snap/parsing/scroll-snap-stop-computed.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-scroll-snap/parsing/scroll-snap-stop-invalid.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-scroll-snap/parsing/scroll-snap-stop-valid.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-scroll-snap/parsing/scroll-snap-type-computed.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-scroll-snap/parsing/scroll-snap-type-invalid.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-scroll-snap/parsing/scroll-snap-type-pair.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-scroll-snap/parsing/scroll-snap-type-valid.html

@@ -1,0 +1,3 @@
+
+FAIL Single-axis snap areas (start none / none start) are skipped under scroll-snap-type: pair assert_equals: scrollLeft must snap to valid 2D target expected 400 but got 0
+

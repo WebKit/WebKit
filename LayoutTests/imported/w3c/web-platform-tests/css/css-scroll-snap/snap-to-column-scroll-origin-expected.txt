@@ -1,0 +1,21 @@
+1
+2
+3
+
+1
+2
+3
+
+1
+2
+3
+
+1
+2
+3
+
+FAIL Snaps to ::column snap areas of an LTR multicol scroll snap container assert_equals: should snap to column 2 expected 200 but got 150
+FAIL Snaps to ::column snap areas of an RTL multicol scroll snap container assert_equals: should snap to column 2 expected -200 but got -150
+FAIL Snaps to ::column snap areas of a vertical-rl, direction: rtl multicol scroll snap container assert_equals: should snap to column 2 expected -200 but got -150
+FAIL Snaps to ::column snap areas of a sideways-lr, direction: ltr multicol scroll snap container assert_equals: should snap to column 2 expected -200 but got -150
+
