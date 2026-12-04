@@ -266,6 +266,38 @@ TEST(IPCTestingAPI, CanSendInvalidSyncMessageToUIProcessWithoutTermination)
     EXPECT_STREQ([alertMessage UTF8String], "Receiver cancelled the reply due to invalid destination or deserialization error");
 }
 
+TEST(IPCTestingAPI, InvalidMessageToUIProcessTerminationReportsItsProcessIdentifier)
+{
+    RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
+    for (_WKFeature *feature in [WKPreferences _features]) {
+        if ([feature.key isEqualToString:@"IPCTestingAPIEnabled"])
+            [[configuration preferences] _setEnabled:YES forFeature:feature];
+        else if ([feature.key isEqualToString:@"IgnoreInvalidMessageWhenIPCTestingAPIEnabled"])
+            [[configuration preferences] _setEnabled:NO forFeature:feature];
+    }
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 300, 300) configuration:configuration.get()]);
+    [webView synchronouslyLoadHTMLString:@"<!DOCTYPE html>"];
+
+    pid_t webProcessIdentifier = [webView _webProcessIdentifier];
+    EXPECT_NE(0, webProcessIdentifier);
+
+    __block bool terminationReported = false;
+    __block pid_t terminatedProcessIdentifier = 0;
+    RetainPtr processPool = retainPtr([webView configuration].processPool);
+    [processPool _setWebProcessTerminationHandlerForTesting:^(pid_t processIdentifier, NSString *) {
+        if (processIdentifier && processIdentifier != webProcessIdentifier)
+            return;
+        terminatedProcessIdentifier = processIdentifier;
+        terminationReported = true;
+    }];
+
+    [webView evaluateJavaScript:@"IPC.sendMessage('UI', IPC.webPageProxyID, IPC.messages.WebPageProxy_DidChangeProgress.name, [])" completionHandler:nil];
+    TestWebKitAPI::Util::run(&terminationReported);
+    EXPECT_EQ(webProcessIdentifier, terminatedProcessIdentifier);
+
+    [processPool _setWebProcessTerminationHandlerForTesting:nil];
+}
+
 #if ENABLE(GPU_PROCESS)
 
 TEST(IPCTestingAPI, CanSendSyncMessageToGPUProcess)

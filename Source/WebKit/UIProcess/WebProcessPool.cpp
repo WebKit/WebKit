@@ -542,9 +542,11 @@ void WebProcessPool::networkProcessDidTerminate(NetworkProcessProxy& networkProc
     terminateServiceWorkers();
 }
 
-void WebProcessPool::serviceWorkerProcessCrashed(WebProcessProxy& proxy, ProcessTerminationReason reason)
+void WebProcessPool::serviceWorkerProcessCrashed(ProcessID processIdentifier, ProcessTerminationReason reason)
 {
-    m_client.serviceWorkerProcessDidCrash(this, proxy.processID(), reason);
+    if (reason == ProcessTerminationReason::IdleExit)
+        return;
+    m_client.serviceWorkerProcessDidCrash(this, processIdentifier, reason);
 }
 
 #if ENABLE(GPU_PROCESS)
@@ -1915,6 +1917,14 @@ void WebProcessPool::setAlwaysUsesComplexTextCodePath(bool alwaysUseComplexText)
     m_alwaysUsesComplexTextCodePath = alwaysUseComplexText;
     sendToAllProcesses(Messages::WebProcess::SetAlwaysUsesComplexTextCodePath(alwaysUseComplexText));
 }
+
+#if PLATFORM(COCOA)
+void WebProcessPool::sendMemoryPressureEventToWebProcessesForTesting(bool isCritical)
+{
+    // Rely on m_processes to include cached, prewarmed, and suspended-page processes until they terminate.
+    sendToAllProcesses(Messages::WebProcess::SimulateMemoryPressureForTesting(isCritical));
+}
+#endif
 
 void WebProcessPool::setDisableFontSubpixelAntialiasingForTesting(bool disable)
 {

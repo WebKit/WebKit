@@ -1877,13 +1877,18 @@ ProcessTerminationReason WebProcessProxy::terminationReason() const
 
 void WebProcessProxy::didClose(IPC::Connection& connection)
 {
+    didClose(connection, processID());
+}
+
+void WebProcessProxy::didClose(IPC::Connection& connection, ProcessID pid)
+{
 #if OS(DARWIN)
     WEBPROCESSPROXY_RELEASE_LOG_ERROR(Process, "didClose: (web process %d crash)", connection.remoteProcessID());
 #else
     WEBPROCESSPROXY_RELEASE_LOG_ERROR(Process, "didClose (web process crash)");
 #endif
 
-    processDidTerminateOrFailedToLaunch(terminationReason());
+    processDidTerminateOrFailedToLaunch(terminationReason(), pid);
 }
 
 struct PageProcessTermination {
@@ -1933,15 +1938,13 @@ Vector<PageProcessTermination> WebProcessProxy::classifyAffectedPagesUponTermina
     return affectedPages;
 }
 
-void WebProcessProxy::processDidTerminateOrFailedToLaunch(ProcessTerminationReason reason)
+void WebProcessProxy::processDidTerminateOrFailedToLaunch(ProcessTerminationReason reason, ProcessID pid)
 {
     WEBPROCESSPROXY_RELEASE_LOG_ERROR(Process, "processDidTerminateOrFailedToLaunch: reason=%" PUBLIC_LOG_STRING, processTerminationReasonToString(reason).characters());
 
     // Protect ourselves, as the call to shutDown() below may otherwise cause us
     // to be deleted before we can finish our work.
     Ref protectedThis { *this };
-
-    auto pid = processID();
 
     const Vector pages = mainPages();
 
@@ -1959,14 +1962,18 @@ void WebProcessProxy::processDidTerminateOrFailedToLaunch(ProcessTerminationReas
     for (auto& callback : borrow(isResponsiveCallbacks))
         callback(false);
 
+    Ref processPool = this->processPool();
+    if (auto& handler = processPool->webProcessTerminationHandlerForTesting())
+        handler(pid, reason);
+
     if (isStandaloneServiceWorkerProcess())
-        protect(processPool())->serviceWorkerProcessCrashed(*this, reason);
+        processPool->serviceWorkerProcessCrashed(pid, reason);
 
     for (auto& page : pages)
         page->markProcessesIneligibleForWebProcessCache();
 
 #if ENABLE(WEBDRIVER_BIDI)
-    if (RefPtr automationSession = processPool().automationSession())
+    if (RefPtr automationSession = processPool->automationSession())
         automationSession->webProcessDidTerminate(coreProcessIdentifier());
 #endif
 
@@ -2022,7 +2029,7 @@ bool WebProcessProxy::detectAndHandleTermination()
         return false;
 
     WEBPROCESSPROXY_RELEASE_LOG_ERROR(Process, "detectAndHandleTermination: process exited before its connection was closed");
-    processDidTerminateOrFailedToLaunch(terminationReason());
+    processDidTerminateOrFailedToLaunch(terminationReason(), processID());
     return true;
 }
 
@@ -2032,12 +2039,15 @@ void WebProcessProxy::didReceiveInvalidMessage(IPC::Connection& connection, IPC:
 
     WebProcessPool::didReceiveInvalidMessage(messageName);
 
+    // terminate() can clear the process identifier.
+    auto pid = processID();
+
     // Terminate the WebContent process.
     terminate(messageName);
 
     // Since we've invalidated the connection we'll never get a IPC::Connection::Client::didClose
     // callback so we'll explicitly call it here instead.
-    didClose(connection);
+    didClose(connection, pid);
 }
 
 void WebProcessProxy::didBecomeUnresponsive()
@@ -2120,7 +2130,7 @@ void WebProcessProxy::didFinishLaunching(ProcessLauncher* launcher, IPC::Connect
 
     if (didTerminate) {
         WEBPROCESSPROXY_RELEASE_LOG_ERROR(Process, "didFinishLaunching: Invalid connection identifier (web process failed to launch)");
-        processDidTerminateOrFailedToLaunch(terminationReason());
+        processDidTerminateOrFailedToLaunch(terminationReason(), processID());
         return;
     }
 
@@ -2464,9 +2474,11 @@ void WebProcessProxy::requestTermination(ProcessTerminationReason reason, std::o
     Ref protectedThis { *this };
     WEBPROCESSPROXY_RELEASE_LOG_ERROR(Process, "requestTermination: reason=%" PUBLIC_LOG_STRING, processTerminationReasonToString(reason).characters());
 
+    // terminate() can clear the process identifier.
+    auto pid = processID();
     AuxiliaryProcessProxy::terminate(invalidMessageName);
 
-    processDidTerminateOrFailedToLaunch(reason);
+    processDidTerminateOrFailedToLaunch(reason, pid);
 }
 
 void WebProcessProxy::enableSuddenTermination()
@@ -2843,6 +2855,19 @@ void WebProcessProxy::updateWebProcessSuspensionDelay()
         page->updateWebProcessSuspensionDelay();
 }
 
+#endif
+
+#if PLATFORM(COCOA)
+void WebProcessProxy::processIsReadyToExit()
+{
+    if (pageCount() || provisionalPageCount() || remotePageCount() || m_shutdownPreventingScopeCounter.value()) {
+        WEBPROCESSPROXY_RELEASE_LOG(Process, "processIsReadyToExit: Not terminating WebProcess because it is in use (pageCount=%u, provisionalPageCount=%u, remotePageCount=%u, shutdownPreventingScopeCount=%zu)", pageCount(), provisionalPageCount(), remotePageCount(), m_shutdownPreventingScopeCounter.value());
+        return;
+    }
+
+    WEBPROCESSPROXY_RELEASE_LOG(Process, "processIsReadyToExit: Terminating WebProcess because it is idle and under memory pressure");
+    requestTermination(ProcessTerminationReason::IdleExit);
+}
 #endif
 
 void WebProcessProxy::didExceedActiveMemoryLimit()

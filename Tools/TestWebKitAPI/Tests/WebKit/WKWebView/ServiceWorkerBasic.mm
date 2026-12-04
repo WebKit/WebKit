@@ -2257,6 +2257,134 @@ TEST(ServiceWorkers, ProcessPerSite)
     EXPECT_EQ(0U, processPool._serviceWorkerProcessCount);
 }
 
+TEST(ServiceWorkers, WorkerOnlyProcessExitsAsIdleOnMemoryPressure)
+{
+    [WKWebsiteDataStore _allowWebsiteDataRecordsForAllOrigins];
+
+    // Start with a clean slate data store
+    [[WKWebsiteDataStore defaultDataStore] removeDataOfTypes:[WKWebsiteDataStore allWebsiteDataTypes] modifiedSince:[NSDate distantPast] completionHandler:^() {
+        done = true;
+    }];
+    TestWebKitAPI::Util::run(&done);
+    done = false;
+
+    // Disable ITP so it doesn't inadvertently delete our service worker registrations.
+    [[WKWebsiteDataStore defaultDataStore] _setResourceLoadStatisticsEnabled:NO];
+
+    RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
+
+    RetainPtr messageHandler = adoptNS([[SWMessageHandler alloc] init]);
+    [[configuration userContentController] addScriptMessageHandler:messageHandler.get() name:@"sw"];
+
+    TestWebKitAPI::HTTPServer server({
+        { "/"_s, { serviceWorkerMainBytes } },
+        { "/sw.js"_s, { { { "Content-Type"_s, "application/javascript"_s } }, serviceWorkerScriptBytes } }
+    });
+
+    RetainPtr processPool = retainPtr(configuration.get().processPool);
+    [processPool _setUseSeparateServiceWorkerProcess:YES];
+
+    bool serviceWorkerProcessCrashReported = false;
+    WKContextClientV4 client;
+    zeroBytes(client);
+    client.base.version = 4;
+    client.base.clientInfo = &serviceWorkerProcessCrashReported;
+    client.serviceWorkerProcessDidCrashWithDetails = [](WKContextRef, WKProcessID, WKProcessTerminationReason, const void* clientInfo) {
+        *static_cast<bool*>(const_cast<void*>(clientInfo)) = true;
+    };
+    WKContextSetClient(static_cast<WKContextRef>(processPool.get()), &client.base);
+
+    RetainPtr webView = adoptNS([[WKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:configuration.get()]);
+    [webView loadRequest:server.request()];
+    TestWebKitAPI::Util::run(&done);
+    done = false;
+
+    EXPECT_EQ(1U, [processPool _serviceWorkerProcessCount]);
+
+    pid_t serviceWorkerPID = 0;
+    for (_WKWebContentProcessInfo *info in [WKProcessPool _webContentProcessInfoForTesting]) {
+        if (info.runningServiceWorkers && !info.webViews.count)
+            serviceWorkerPID = info.pid;
+    }
+    EXPECT_NE(0, serviceWorkerPID);
+    EXPECT_NE([webView _webProcessIdentifier], serviceWorkerPID);
+
+    EXPECT_WK_STREQ(@"IdleExit", TestWebKitAPI::webProcessTerminationReasonAfterMemoryPressureEvent(processPool.get(), serviceWorkerPID).get());
+    EXPECT_TRUE(TestWebKitAPI::Util::waitFor([&] {
+        for (_WKWebContentProcessInfo *info in [WKProcessPool _webContentProcessInfoForTesting]) {
+            if (info.pid == serviceWorkerPID)
+                return false;
+        }
+        return true;
+    }));
+    EXPECT_FALSE(serviceWorkerProcessCrashReported);
+
+    WKContextSetClient(static_cast<WKContextRef>(processPool.get()), nullptr);
+}
+
+TEST(ServiceWorkers, RequestedTerminationOfWorkerOnlyProcessReportsItsProcessIdentifier)
+{
+    [WKWebsiteDataStore _allowWebsiteDataRecordsForAllOrigins];
+
+    // Start with a clean slate data store
+    [[WKWebsiteDataStore defaultDataStore] removeDataOfTypes:[WKWebsiteDataStore allWebsiteDataTypes] modifiedSince:[NSDate distantPast] completionHandler:^() {
+        done = true;
+    }];
+    TestWebKitAPI::Util::run(&done);
+    done = false;
+
+    // Disable ITP so it doesn't inadvertently delete our service worker registrations.
+    [[WKWebsiteDataStore defaultDataStore] _setResourceLoadStatisticsEnabled:NO];
+
+    RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
+
+    RetainPtr messageHandler = adoptNS([[SWMessageHandler alloc] init]);
+    [[configuration userContentController] addScriptMessageHandler:messageHandler.get() name:@"sw"];
+
+    TestWebKitAPI::HTTPServer server({
+        { "/"_s, { serviceWorkerMainBytes } },
+        { "/sw.js"_s, { { { "Content-Type"_s, "application/javascript"_s } }, serviceWorkerScriptBytes } }
+    });
+
+    RetainPtr processPool = retainPtr(configuration.get().processPool);
+    [processPool _setUseSeparateServiceWorkerProcess:YES];
+
+    struct CrashReport {
+        bool reported { false };
+        WKProcessID processIdentifier { 0 };
+    } crashReport;
+    WKContextClientV4 client;
+    zeroBytes(client);
+    client.base.version = 4;
+    client.base.clientInfo = &crashReport;
+    client.serviceWorkerProcessDidCrashWithDetails = [](WKContextRef, WKProcessID processIdentifier, WKProcessTerminationReason, const void* clientInfo) {
+        auto& report = *static_cast<CrashReport*>(const_cast<void*>(clientInfo));
+        report.processIdentifier = processIdentifier;
+        report.reported = true;
+    };
+    WKContextSetClient(static_cast<WKContextRef>(processPool.get()), &client.base);
+
+    RetainPtr webView = adoptNS([[WKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:configuration.get()]);
+    [webView loadRequest:server.request()];
+    TestWebKitAPI::Util::run(&done);
+    done = false;
+
+    EXPECT_EQ(1U, [processPool _serviceWorkerProcessCount]);
+
+    pid_t serviceWorkerPID = 0;
+    for (_WKWebContentProcessInfo *info in [WKProcessPool _webContentProcessInfoForTesting]) {
+        if (info.runningServiceWorkers && !info.webViews.count)
+            serviceWorkerPID = info.pid;
+    }
+    EXPECT_NE(0, serviceWorkerPID);
+
+    EXPECT_TRUE([processPool _requestWebProcessTerminationForTesting:serviceWorkerPID reason:_WKProcessTerminationReasonRequestedByClient]);
+    EXPECT_TRUE(TestWebKitAPI::Util::runFor(&crashReport.reported, 10_s));
+    EXPECT_EQ(serviceWorkerPID, crashReport.processIdentifier);
+
+    WKContextSetClient(static_cast<WKContextRef>(processPool.get()), nullptr);
+}
+
 TEST(ServiceWorkers, ParallelProcessLaunch)
 {
     [WKWebsiteDataStore _allowWebsiteDataRecordsForAllOrigins];
