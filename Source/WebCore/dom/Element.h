@@ -784,6 +784,7 @@ public:
 
     inline bool hasID() const;
     inline bool hasClass() const;
+    NODELETE bool idOrClassMayNeedCaseFoldingUpdate() const;
     inline bool hasName() const;
     inline const SpaceSplitString& classNames() const;
     inline bool hasClassName(const AtomString& className) const;

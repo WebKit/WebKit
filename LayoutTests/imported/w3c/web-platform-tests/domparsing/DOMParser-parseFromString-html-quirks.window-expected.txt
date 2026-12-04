@@ -1,0 +1,9 @@
+
+PASS compatMode for ""
+PASS compatMode for "x"
+PASS compatMode for "<p>x</p>"
+PASS compatMode for "<div>x</div>"
+PASS compatMode for "<span>x</span>"
+PASS compatMode for "<p>x</p><div><b>y</b></div>"
+PASS compatMode with a DOCTYPE
+

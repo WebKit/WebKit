@@ -29,6 +29,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/quirks/body-fills-html-quirk-vertical-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/quirks/body-fills-html-quirk-vertical.html
 /LayoutTests/imported/w3c/web-platform-tests/quirks/body-fills-html-quirk.html
+/LayoutTests/imported/w3c/web-platform-tests/quirks/class-and-id-matching-after-adoption.html
 /LayoutTests/imported/w3c/web-platform-tests/quirks/class-names-across-iframes-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/quirks/class-names-across-iframes-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/quirks/class-names-across-iframes.html

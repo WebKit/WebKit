@@ -2570,6 +2570,8 @@ void Element::attributeChanged(const QualifiedName& name, const AtomString& oldV
             Style::IdChangeInvalidation styleInvalidation(*this, oldId, newId);
             protect(m_elementData)->setIdForStyleResolution(newId);
         }
+        if (newId != newValue)
+            m_elementData->setIdOrClassMayBeFoldedForQuirksMode(true);
 
         if (CheckedPtr observerRegistry = treeScope().idTargetObserverRegistryIfExists()) {
             if (!oldValue.isEmpty())
@@ -2858,6 +2860,8 @@ void Element::classAttributeChanged(const AtomString& newClassString, AttributeM
             return;
         auto shouldFoldCase = document().inQuirksMode() ? SpaceSplitString::ShouldFoldCase::Yes : SpaceSplitString::ShouldFoldCase::No;
         SpaceSplitString newClassNames(newClassString, shouldFoldCase);
+        if (!newClassNames.isEmpty() && newClassNames.keyString() != newClassString)
+            m_elementData->setIdOrClassMayBeFoldedForQuirksMode(true);
         protect(m_elementData)->setClassNames(WTF::move(newClassNames));
         return;
     }
@@ -2866,6 +2870,8 @@ void Element::classAttributeChanged(const AtomString& newClassString, AttributeM
     SpaceSplitString newClassNames(newClassString, shouldFoldCase);
     Style::ClassChangeInvalidation styleInvalidation(*this, elementData()->classNames(), newClassNames);
     protect(document())->invalidateQuerySelectorResultsForClassAttributeChange(*this, elementData()->classNames(), newClassNames);
+    if (!newClassNames.isEmpty() && newClassNames.keyString() != newClassString)
+        m_elementData->setIdOrClassMayBeFoldedForQuirksMode(true);
     protect(m_elementData)->setClassNames(WTF::move(newClassNames));
 }
 
@@ -3112,8 +3118,8 @@ void Element::didMoveToNewDocument(Document& oldDocument, Document& newDocument)
 {
     ASSERT_WITH_SECURITY_IMPLICATION(&document() == &newDocument);
 
-    if (oldDocument.inQuirksMode() != document().inQuirksMode()) {
-        ensureUniqueElementData();
+    if (oldDocument.inQuirksMode() != document().inQuirksMode() && idOrClassMayNeedCaseFoldingUpdate()) {
+        ensureUniqueElementData().setIdOrClassMayBeFoldedForQuirksMode(false);
         // ElementData::m_classNames or ElementData::m_idForStyleResolution need to be updated with the right case.
         if (hasID())
             notifyAttributeChanged(idAttr, nullAtom(), getIdAttribute());
@@ -3140,6 +3146,24 @@ void Element::didMoveToNewDocument(Document& oldDocument, Document& newDocument)
     }
 
     updateEffectiveLangState();
+}
+
+static bool isUnchangedByASCIILowercasing(char16_t character)
+{
+    return !isASCIIUpper(character);
+}
+
+bool Element::idOrClassMayNeedCaseFoldingUpdate() const
+{
+    if (!elementData())
+        return false;
+    if (!document().inQuirksMode())
+        return elementData()->idOrClassMayBeFoldedForQuirksMode();
+    // The class attribute can lag behind an SVG className change.
+    if (elementData()->animatedSVGAttributesAreDirty())
+        return true;
+    return (hasID() && !getIdAttribute().string().containsOnly<isUnchangedByASCIILowercasing>())
+        || (hasClass() && !attributeWithoutSynchronization(classAttr).string().containsOnly<isUnchangedByASCIILowercasing>());
 }
 
 bool Element::hasValidTextDirectionState() const

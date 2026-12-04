@@ -14,6 +14,7 @@ None
 List of files:
 /LayoutTests/imported/w3c/web-platform-tests/domparsing/Comment-serialization-double-hyphen.html
 /LayoutTests/imported/w3c/web-platform-tests/domparsing/DOMParser-parseFromString-encoding.html
+/LayoutTests/imported/w3c/web-platform-tests/domparsing/DOMParser-parseFromString-html-quirks.window.js
 /LayoutTests/imported/w3c/web-platform-tests/domparsing/DOMParser-parseFromString-html.html
 /LayoutTests/imported/w3c/web-platform-tests/domparsing/DOMParser-parseFromString-stylesheets.html
 /LayoutTests/imported/w3c/web-platform-tests/domparsing/DOMParser-parseFromString-url-base-about.window.js

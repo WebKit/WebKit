@@ -1305,6 +1305,9 @@ void Document::setMarkupUnsafe(const String& markup, OptionSet<ParserContentPoli
     auto policy = OptionSet<ParserContentPolicy> { ParserContentPolicy::AllowScriptingContent } | parserContentPolicy;
     setParserContentPolicy(policy);
     if (this->contentType() == textHTMLContentTypeAtom()) {
+        // The fast path fails on a DOCTYPE, so it only succeeds in quirks mode.
+        // Nothing depends on a new document's mode yet, so skip setCompatibilityMode().
+        m_compatibilityMode = DocumentCompatibilityMode::QuirksMode;
         Ref html = HTMLHtmlElement::create(*this);
         Ref body = HTMLBodyElement::create(*this);
         html->appendChild(body);
@@ -1316,6 +1319,9 @@ void Document::setMarkupUnsafe(const String& markup, OptionSet<ParserContentPoli
             appendChild(html);
             return;
         }
+        // Undo the mode, and any CSS parser context a style attribute cached with it.
+        m_compatibilityMode = DocumentCompatibilityMode::NoQuirksMode;
+        invalidateCachedCSSParserContext();
     }
     open();
     protect(parser())->appendSynchronously(markup.impl());

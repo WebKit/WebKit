@@ -1,0 +1,15 @@
+
+PASS This document is in no-quirks mode
+PASS Mixed-case class and ID from a DOMParser document, moved into a no-quirks document
+PASS Mixed-case ID only, from a DOMParser document, moved into a no-quirks document
+PASS Class changed to lowercase in a quirks document, then moved into a no-quirks document
+PASS Mixed-case class and ID from a no-quirks document, moved into a quirks document
+PASS SVG className.baseVal set to a mixed-case value in a quirks document, then moved into a no-quirks document
+PASS SVG class attribute set, then className.baseVal set to a mixed-case value in a quirks document, then moved into a no-quirks document
+PASS SVG className.baseVal set to a mixed-case value in a no-quirks document, then moved into a quirks document
+PASS SVG class attribute set, then className.baseVal set to a mixed-case value in a no-quirks document, then moved into a quirks document
+PASS Clone of a quirks-mode element imported into a no-quirks document, then moved into a quirks document
+PASS Element moved from quirks to no-quirks to quirks and back
+PASS Moving one of two identical elements leaves the other's quirks-mode matching intact
+PASS Lowercase, hyphenated, and digit classes from a DOMParser document, moved into a no-quirks document
+
