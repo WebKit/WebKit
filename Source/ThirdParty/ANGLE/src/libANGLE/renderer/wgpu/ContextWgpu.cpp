@@ -187,6 +187,16 @@ angle::Result ContextWgpu::initialize(const angle::ImageLoadContext &imageLoadCo
 angle::Result ContextWgpu::onFramebufferChange(FramebufferWgpu *framebufferWgpu,
                                                gl::Command command)
 {
+    // The framebuffer can be bound for both read and draw, and a read can sync the changes of its
+    // attachments, so update the pipeline whenever the framebuffer is the draw framebuffer,
+    // whatever the binding that syncs it.
+    if (framebufferWgpu == webgpu::GetImpl(mState.getDrawFramebuffer()))
+    {
+        setColorAttachmentFormats(framebufferWgpu->getCurrentColorAttachmentFormats());
+        setDepthStencilFormat(framebufferWgpu->getCurrentDepthStencilAttachmentFormat());
+        setSampleCount(framebufferWgpu->getCurrentSampleCount());
+    }
+
     // May modify framebuffer size, so invalidate driver uniforms which contain the framebuffer
     // size.
     invalidateDriverUniforms();
@@ -242,6 +252,14 @@ void ContextWgpu::setColorAttachmentFormats(const gl::DrawBuffersArray<WGPUTextu
 void ContextWgpu::setDepthStencilFormat(WGPUTextureFormat format)
 {
     if (mRenderPipelineDesc.setDepthStencilAttachmentFormat(format))
+    {
+        invalidateCurrentRenderPipeline();
+    }
+}
+
+void ContextWgpu::setSampleCount(uint32_t sampleCount)
+{
+    if (mRenderPipelineDesc.setSampleCount(sampleCount))
     {
         invalidateCurrentRenderPipeline();
     }
@@ -714,6 +732,7 @@ angle::Result ContextWgpu::syncState(const gl::Context *context,
                     webgpu::GetImpl(context->getState().getDrawFramebuffer());
                 setColorAttachmentFormats(framebufferWgpu->getCurrentColorAttachmentFormats());
                 setDepthStencilFormat(framebufferWgpu->getCurrentDepthStencilAttachmentFormat());
+                setSampleCount(framebufferWgpu->getCurrentSampleCount());
 
                 // May modify framebuffer size, so invalidate driver uniforms which contain the
                 // framebuffer size.

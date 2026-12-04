@@ -64,6 +64,7 @@ RenderPipelineDesc::RenderPipelineDesc()
         std::numeric_limits<decltype(mDepthStencilState.stencilReadMask)>::max();
     mDepthStencilState.stencilWriteMask =
         std::numeric_limits<decltype(mDepthStencilState.stencilWriteMask)>::max();
+    mSampleCount = 1;
 }
 
 RenderPipelineDesc::~RenderPipelineDesc() = default;
@@ -324,6 +325,17 @@ bool RenderPipelineDesc::setStencilWriteMask(uint8_t writeMask)
     return true;
 }
 
+bool RenderPipelineDesc::setSampleCount(uint32_t sampleCount)
+{
+    ASSERT(sampleCount == 1 || sampleCount == 4);
+    if (mSampleCount == sampleCount)
+    {
+        return false;
+    }
+    mSampleCount = static_cast<uint8_t>(sampleCount);
+    return true;
+}
+
 size_t RenderPipelineDesc::hash() const
 {
     return angle::ComputeGenericHash(angle::byte_span_from_ref(*this));
@@ -360,6 +372,8 @@ angle::Result RenderPipelineDesc::createPipeline(ContextWgpu *context,
     }
     pipelineDesc.primitive.frontFace = UnpackFrontFace(mPrimitiveState.frontFace);
     pipelineDesc.primitive.cullMode  = static_cast<WGPUCullMode>(mPrimitiveState.cullMode);
+
+    pipelineDesc.multisample.count = mSampleCount;
 
     size_t attribCount = 0;
     gl::AttribArray<WGPUVertexBufferLayout> vertexBuffers;
