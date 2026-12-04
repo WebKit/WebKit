@@ -1094,7 +1094,7 @@ WI.Recording = class Recording extends WI.Object
         }
 
         function processValue(value) {
-            if (typeof value === "object" && !Array.isArray(value))
+            if (value !== null && typeof value === "object" && !Array.isArray(value))
                 return processObject(value);
             return JSON.stringify(value);
         }
@@ -1136,7 +1136,7 @@ WI.Recording = class Recording extends WI.Object
 
         lines.push(``);
 
-        let parametersString = this._initialState.parameters.map(processValue).join(`, `);
+        let parametersString = this._initialState.parameters.map((parameter) => JSON.stringify(parameter)).join(`, `);
         lines.push(`let context = canvas.getContext("2d"${parametersString ? ", " + parametersString : ""});`);
 
         lines.push(``);
@@ -1167,7 +1167,7 @@ WI.Recording = class Recording extends WI.Object
                 else
                     callString = ` = ${processValue(value)}`;
 
-                lines.push(`        ${contextString}.${name}${callString};`);
+                lines.push(`        ${contextString}.${name === "transform" ? "setTransform" : name}${callString};`);
             }
 
             if (state !== this._actions[0].states.lastValue) {
