@@ -28,6 +28,7 @@
 #include <JavaScriptCore/BytecodeConventions.h>
 #include <JavaScriptCore/CallFrame.h>
 #include <wtf/Forward.h>
+#include <wtf/HashTraits.h>
 
 namespace JSC {
 
@@ -66,6 +67,14 @@ public:
     VirtualRegister(CallFrameSlot slot)
         : m_virtualRegister(static_cast<int>(slot))
     { }
+
+    VirtualRegister(WTF::HashTableDeletedValueType)
+        : m_virtualRegister(deletedVirtualRegister)
+    { }
+
+    unsigned hash() const { return WTF::intHash(static_cast<uint32_t>(m_virtualRegister)); }
+    bool isHashTableDeletedValue() const { return m_virtualRegister == deletedVirtualRegister; }
+    static constexpr bool safeToCompareToHashTableEmptyOrDeletedValue = true;
 
     bool isValid() const { return (m_virtualRegister != invalidVirtualRegister); }
     bool isLocal() const { return virtualRegisterIsLocal(m_virtualRegister); }
@@ -113,6 +122,8 @@ private:
     static int operandToArgument(int operand) { return operand - CallFrame::thisArgumentOffset(); }
     static int argumentToOperand(int argument) { return argument + CallFrame::thisArgumentOffset(); }
 
+    static constexpr int deletedVirtualRegister = invalidVirtualRegister - 1;
+
     int m_virtualRegister;
 };
 
@@ -129,3 +140,11 @@ inline VirtualRegister virtualRegisterForArgumentIncludingThis(int argument, int
 }
 
 } // namespace JSC
+
+namespace WTF {
+
+template<> struct HashTraits<JSC::VirtualRegister> : SimpleClassHashTraits<JSC::VirtualRegister> {
+    static constexpr bool emptyValueIsZero = false;
+};
+
+} // namespace WTF
