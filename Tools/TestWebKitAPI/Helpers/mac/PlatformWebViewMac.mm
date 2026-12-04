@@ -96,7 +96,7 @@ WKPageRef PlatformWebView::page() const
 
 void PlatformWebView::focus()
 {
-    // Implement.
+    [m_window makeFirstResponder:m_view];
 }
 
 void PlatformWebView::simulateSpacebarKeyPress()

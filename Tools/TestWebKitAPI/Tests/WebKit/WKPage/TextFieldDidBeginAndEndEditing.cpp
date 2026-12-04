@@ -94,6 +94,9 @@ struct WebKit2TextFieldBeginAndEditEditingTest : public ::testing::Test {
         setInjectedBundleClient(context.get(), this);
 
         webView = makeUnique<PlatformWebView>(context.get());
+#if PLATFORM(MAC)
+        webView->focus();
+#endif
         setPageLoaderClient(webView->page(), this);
 
         didFinishLoad = false;
