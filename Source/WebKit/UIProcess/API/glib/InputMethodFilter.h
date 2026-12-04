@@ -90,12 +90,14 @@ private:
     static void preeditFinishedCallback(InputMethodFilter*);
     static void committedCallback(InputMethodFilter*, const char*);
     static void deleteSurroundingCallback(InputMethodFilter*, int offset, unsigned characterCount);
+    static void setSelectionCallback(InputMethodFilter*, int start, int end);
 
     void preeditStarted();
     void preeditChanged();
     void preeditFinished();
     void committed(const char*);
     void deleteSurrounding(int offset, unsigned characterCount);
+    void setSelection(int start, int end);
 
     struct Surrounding {
         String text;
@@ -107,8 +109,8 @@ private:
 
     // An edit handed to the page that the last editor state doesn't include yet.
     struct PendingEdit {
-        // Key is a key press whose effect can't be told here.
-        enum class Type : uint8_t { Commit, Delete, Composition, Key };
+        // Key is a key press whose effect can't be told here. SetSelection selects count code units at offset.
+        enum class Type : uint8_t { Commit, Delete, SetSelection, Composition, Key };
         Type type;
         String text;
         int64_t offset { 0 };

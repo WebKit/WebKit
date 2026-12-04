@@ -130,6 +130,7 @@ void webkitWebViewSetComposition(WebKitWebView*, const String&, const Vector<Web
 void webkitWebViewConfirmComposition(WebKitWebView*, const String&);
 void webkitWebViewCancelComposition(WebKitWebView*, const String&);
 void webkitWebViewDeleteSurrounding(WebKitWebView*, int offset, unsigned characterCount);
+void webkitWebViewSetSelectionForInputMethod(WebKitWebView*, int start, int end);
 void webkitWebViewSetIsWebProcessResponsive(WebKitWebView*, bool);
 
 guint createRunColorChooserSignal(WebKitWebViewClass*);

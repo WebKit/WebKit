@@ -241,6 +241,59 @@ void WebPage::deleteSurrounding(int64_t offset, unsigned characterCount, InputMe
     sendEditorStateUpdate();
 }
 
+// The offsets count from the start of the selection, as a deletion's offset does, so the input method can name a
+// position outside the surrounding text it was given.
+void WebPage::setSelectionForInputMethod(int64_t start, int64_t end, InputMethodEditIdentifier inputMethodEditID)
+{
+    // Reported however it ends, including when the selection stays where it was.
+    auto reportEdit = makeScopeExit([this, inputMethodEditID] {
+        inputMethodEditWasApplied(inputMethodEditID);
+    });
+    SetForScope inputMethodEditBeingApplied(m_inputMethodEditBeingApplied, inputMethodEditID);
+
+    RefPtr targetFrame = targetFrameForEditing(*this);
+    if (!targetFrame)
+        return;
+
+    // As for a deletion, the composition is removed first and the offsets count from where it started.
+    if (targetFrame->editor().hasComposition())
+        protect(targetFrame->editor())->setComposition(emptyString(), { }, { }, { }, 0, 0);
+
+    auto& selection = targetFrame->selection().selection();
+    if (selection.isNone())
+        return;
+
+    auto selectionStart = selection.visibleStart();
+    auto surroundingStart = startOfEditableContent(selectionStart);
+    auto surroundingRange = makeSimpleRange(surroundingStart, endOfEditableContent(selectionStart));
+    auto cursorPositionRange = makeSimpleRange(surroundingStart, selectionStart);
+    if (!surroundingRange || !cursorPositionRange)
+        return;
+
+    if (start > end)
+        std::swap(start, end);
+
+    // A position before the start of the editable content is refused, as a deletion there is. One after its end is
+    // moved to the end.
+    auto cursorPosition = WebCore::characterCount(*cursorPositionRange);
+    if (start < -static_cast<int64_t>(cursorPosition))
+        return;
+
+    auto newSelectionRange = resolveCharacterRange(*surroundingRange, WebCore::CharacterRange(cursorPosition + start, end - start));
+
+    CheckedRef frameSelection = targetFrame->selection();
+    targetFrame->editor().setIgnoreSelectionChanges(true);
+    if (newSelectionRange.collapsed()) {
+        auto caret = moveOutOfSurrogatePair(newSelectionRange.start, SurrogatePairDirection::Forward);
+        frameSelection->setSelection(VisibleSelection(VisiblePosition(makeDeprecatedLegacyPosition(caret))));
+    } else {
+        frameSelection->setSelection(VisibleSelection(makeDeprecatedLegacyPosition(moveOutOfSurrogatePair(newSelectionRange.start, SurrogatePairDirection::Backward)),
+            makeDeprecatedLegacyPosition(moveOutOfSurrogatePair(newSelectionRange.end, SurrogatePairDirection::Forward))));
+    }
+    targetFrame->editor().setIgnoreSelectionChanges(false);
+    sendEditorStateUpdate();
+}
+
 // The input method only uses the text near the selection, and sending the whole editable content would
 // take time linear in its length on every change. The Wayland text-input protocols truncate it to 4000 bytes anyway.
 static constexpr unsigned maxSurroundingTextLength = 1000;
