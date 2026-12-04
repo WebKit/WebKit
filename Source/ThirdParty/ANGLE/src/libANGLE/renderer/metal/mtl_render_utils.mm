@@ -12,6 +12,7 @@
 #include <utility>
 
 #include "common/debug.h"
+#include "common/mathutil.h"
 #include "common/unsafe_buffers.h"
 #include "libANGLE/ErrorStrings.h"
 #include "libANGLE/renderer/metal/BufferMtl.h"
@@ -56,11 +57,21 @@ struct BlitParamsUniform
 {
     // 0: lower left, 1: upper right
     float srcTexCoords[2][2];
-    int srcLevel         = 0;
-    int srcLayer         = 0;
-    uint8_t dstLuminance = 0;  // dest texture is luminace
-    uint8_t srcSwapXY    = 0;  // swap x and y of the interpolated source texture coordinates
-    uint8_t padding[6];
+    // See NearestBlitAxis.
+    int32_t nearestQ0[2]           = {};
+    int32_t nearestA[2]            = {};
+    uint32_t nearestR0[2]          = {};
+    uint32_t nearestB[2]           = {};
+    uint32_t nearestDenominator[2] = {};
+    int32_t nearestSrcBase[2]      = {};
+    int32_t nearestSrcSign[2]      = {1, 1};
+    int32_t nearestDstOrigin[2]    = {};
+    int srcLevel                   = 0;
+    int srcLayer                   = 0;
+    uint8_t dstLuminance           = 0;  // dest texture is luminace
+    uint8_t srcSwapXY              = 0;  // swap x and y of the interpolated source texture coords
+    uint8_t readNearestTexel       = 0;  // read the texel of the nearest* mapping
+    uint8_t padding[5];
     // Row-major YCbCr->RGB matrix used when kSourceIsYUV: rgb[i] = dot(row[i], float4(y,cb,cr,1)).
     float yuvMatrix[3][4] = {};
     // Scale from the luma texture coordinates to the chroma texture coordinates.
@@ -69,9 +80,10 @@ struct BlitParamsUniform
 };
 // The layout must match BlitParams in blit.metal, where float2 and float4 have their size as the
 // alignment.
-static_assert(offsetof(BlitParamsUniform, yuvMatrix) == 32);
-static_assert(offsetof(BlitParamsUniform, chromaTexCoordScale) == 80);
-static_assert(sizeof(BlitParamsUniform) == 96);
+static_assert(offsetof(BlitParamsUniform, srcLevel) == 80);
+static_assert(offsetof(BlitParamsUniform, yuvMatrix) == 96);
+static_assert(offsetof(BlitParamsUniform, chromaTexCoordScale) == 144);
+static_assert(sizeof(BlitParamsUniform) == 160);
 
 struct BlitStencilToBufferParamsUniform
 {
@@ -298,6 +310,71 @@ void GetBlitTexCoords(const NormalizedCoords &normalizedCoords,
     {
         std::swap(*v0, *v1);
     }
+}
+
+// The GL_NEAREST source texel of destination texel dstOrigin + m, in one axis, is
+// srcBase + srcSign * (q0 + m * a + (r0 + m * b) / denominator), computed in integers, with
+// 0 <= r0, b < denominator. If denominator is 0, the shader computes it from the texture
+// coordinates instead.
+struct NearestBlitAxis
+{
+    int32_t q0           = 0;
+    int32_t a            = 0;
+    uint32_t r0          = 0;
+    uint32_t b           = 0;
+    uint32_t denominator = 0;
+    int32_t srcBase      = 0;
+    int32_t srcSign      = 1;
+    int32_t dstOrigin    = 0;
+};
+
+// Computes the GL_NEAREST mapping of a blit, in one axis, for the destination texels from
+// dstOrigin on, from the rectangles of the glBlitFramebuffer() call, with srcExtent and dstExtent
+// signed. Texel j of a flipped texture is GL's pixel size - 1 - j. The shader computes
+// r0 + m * b in 64 bits, so the mapping is exact if its integers fit in 32 bits, which they do if
+// dstOrigin is in the destination rectangle, its source texel is in the read framebuffer, and
+// dstExtent isn't -2^31. If they don't, the shader computes the texel from the texture coordinates.
+NearestBlitAxis GetNearestBlitAxis(int srcStart,
+                                   int srcExtent,
+                                   int dstStart,
+                                   int dstExtent,
+                                   bool srcFlip,
+                                   int srcSize,
+                                   bool dstFlip,
+                                   int dstSize,
+                                   int dstOrigin)
+{
+    NearestBlitAxis axis;
+    axis.dstOrigin = dstOrigin;
+    axis.srcBase   = srcFlip ? srcSize - 1 : 0;
+    axis.srcSign   = srcFlip ? -1 : 1;
+
+    // The GL pixel of destination texel dstOrigin + m is g0 + m * gStep.
+    const int64_t g0 = dstFlip ? int64_t(dstSize) - 1 - dstOrigin : dstOrigin;
+    BlitNearestMapping mapping;
+    if (srcExtent == 0 || dstExtent == 0 ||
+        !GetBlitNearestMapping(srcStart, srcExtent, dstStart, dstExtent, g0, dstFlip ? -1 : 1,
+                               &mapping))
+    {
+        return axis;
+    }
+    // r0 and b are less than the denominator.
+    int32_t q0, a;
+    uint32_t r0, b, denominator;
+    if (!angle::CheckedNumeric<int64_t>(mapping.q0).AssignIfValid(&q0) ||
+        !angle::CheckedNumeric<int64_t>(mapping.a).AssignIfValid(&a) ||
+        !angle::CheckedNumeric<int64_t>(mapping.r0).AssignIfValid(&r0) ||
+        !angle::CheckedNumeric<int64_t>(mapping.b).AssignIfValid(&b) ||
+        !angle::CheckedNumeric<int64_t>(mapping.denominator).AssignIfValid(&denominator))
+    {
+        return axis;
+    }
+    axis.q0          = q0;
+    axis.a           = a;
+    axis.r0          = r0;
+    axis.b           = b;
+    axis.denominator = denominator;
+    return axis;
 }
 
 template <typename T>
@@ -683,6 +760,36 @@ void SetupBlitWithDrawUniformData(RenderCommandEncoder *cmdEncoder,
     // upper right
     uniformParams.srcTexCoords[1][0] = u1;
     uniformParams.srcTexCoords[1][1] = v1;
+
+    // A GL_NEAREST color blit reads the source texel of each destination texel computed in
+    // integers from the rectangles of the call, which is exact, unlike the interpolated texture
+    // coordinates.
+    if (isColorBlit && params.hasBlitCallRects && params.src &&
+        static_cast<const ColorBlitParams &>(params).filter == GL_NEAREST)
+    {
+        const MTLViewport viewport =
+            GetViewport(params.dstRect, params.dstTextureSize.height, params.dstFlipY);
+        const gl::Rectangle &src         = params.blitCallSrcRect;
+        const gl::Rectangle &dst         = params.blitCallDstRect;
+        const NearestBlitAxis nearest[2] = {
+            GetNearestBlitAxis(src.x, src.width, dst.x, dst.width, false, 0, false, 0,
+                               static_cast<int>(viewport.originX)),
+            GetNearestBlitAxis(src.y, src.height, dst.y, dst.height, params.blitCallSrcFlipY,
+                               params.blitCallSrcHeight, params.dstFlipY,
+                               params.dstTextureSize.height, static_cast<int>(viewport.originY))};
+        for (int i = 0; i < 2; ++i)
+        {
+            uniformParams.nearestQ0[i]          = nearest[i].q0;
+            uniformParams.nearestA[i]           = nearest[i].a;
+            uniformParams.nearestR0[i]          = nearest[i].r0;
+            uniformParams.nearestB[i]           = nearest[i].b;
+            uniformParams.nearestDenominator[i] = nearest[i].denominator;
+            uniformParams.nearestSrcBase[i]     = nearest[i].srcBase;
+            uniformParams.nearestSrcSign[i]     = nearest[i].srcSign;
+            uniformParams.nearestDstOrigin[i]   = nearest[i].dstOrigin;
+        }
+        uniformParams.readNearestTexel = 1;
+    }
 
     cmdEncoder->setVertexData(uniformParams, 0);
     cmdEncoder->setFragmentData(uniformParams, 0);

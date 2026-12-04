@@ -252,11 +252,20 @@ constant bool kSourceTexture2TypeCube = kSourceTexture2Type == kTextureTypeCube;
 struct BlitParams
 {
     float4 srcTexCoords;
+    int2 nearestQ0;
+    int2 nearestA;
+    uint2 nearestR0;
+    uint2 nearestB;
+    uint2 nearestDenominator;
+    int2 nearestSrcBase;
+    int2 nearestSrcSign;
+    int2 nearestDstOrigin;
     int srcLevel;
     int srcLayer;
     bool dstLuminance;
     bool srcSwapXY;
-    uint8_t padding[6];
+    bool readNearestTexel;
+    uint8_t padding[5];
     float4 colorMatrix[3];
     float2 chromaTexCoordScale;
     float2 padding2;
@@ -285,10 +294,59 @@ static uint2 getImageCoords(SrcTexture2d srcTexture, float2 texCoords)
     uint2 coords = uint2(texCoords * float2(dimens));
     return coords;
 }
-template <typename T>
-static inline vec<T, 4> blitSampleTextureMS(texture2d_ms<T> srcTexture, float2 texCoords)
+static inline uint blitDivide(uint r0, uint m, uint b, uint d)
 {
-    uint2 coords = getImageCoords(srcTexture, texCoords);
+    ulong numerator = ulong(r0) + ulong(m) * ulong(b);
+    if (numerator <= ulong(0xFFFFFFFFu))
+    {
+        return uint(numerator) / d;
+    }
+    return uint(numerator / ulong(d));
+}
+static inline uint2 blitTexelCoords(uint2 size,
+                                    float4 position,
+                                    float2 texCoords,
+                                    constant BlitParams &options)
+{
+    int2 maxCoord = int2(size) - 1;
+    int2 approximate = int2(clamp(floor(texCoords * float2(size)), float2(0.0), float2(maxCoord)));
+    uint2 m = uint2(max(int2(position.xy) - options.nearestDstOrigin, int2(0)));
+    uint2 d = options.nearestDenominator;
+    uint2 f = uint2(blitDivide(options.nearestR0.x, m.x, options.nearestB.x, max(d.x, 1u)),
+                    blitDivide(options.nearestR0.y, m.y, options.nearestB.y, max(d.y, 1u)));
+    int2 t = as_type<int2>(as_type<uint2>(options.nearestQ0) +
+                               m * as_type<uint2>(options.nearestA) + f);
+    int2 exact = options.nearestSrcBase + options.nearestSrcSign * t;
+    return uint2(clamp(select(approximate, exact, d != uint2(0)), int2(0), maxCoord));
+}
+template <typename SrcTexture>
+static inline uint2 blitTexelCoords(SrcTexture srcTexture,
+                                    float4 position,
+                                    float2 texCoords,
+                                    constant BlitParams &options)
+{
+    uint level = options.srcLevel;
+    return blitTexelCoords(uint2(srcTexture.get_width(level), srcTexture.get_height(level)),
+                           position, texCoords, options);
+}
+template <typename T>
+static inline uint2 blitTexelCoords(texture2d_ms<T> srcTexture,
+                                    float4 position,
+                                    float2 texCoords,
+                                    constant BlitParams &options)
+{
+    return blitTexelCoords(uint2(srcTexture.get_width(), srcTexture.get_height()), position,
+                           texCoords, options);
+}
+template <typename T>
+static inline vec<T, 4> blitSampleTextureMS(texture2d_ms<T> srcTexture,
+                                            float4 position,
+                                            float2 texCoords,
+                                            constant BlitParams &options)
+{
+    uint2 coords = options.readNearestTexel
+                       ? blitTexelCoords(srcTexture, position, texCoords, options)
+                       : getImageCoords(srcTexture, texCoords);
     return resolveTextureMS(srcTexture, coords);
 }
 template <typename T>
@@ -327,21 +385,50 @@ static inline vec<T, 4> blitReadTexture(BlitVSOut input [[stage_in]], texture2d<
     switch (kSourceTextureType)
     {
         case kTextureType2D:
+            if (options.readNearestTexel)
+            {
+                output = srcTexture2d.read(
+                    blitTexelCoords(srcTexture2d, input.position, input.texCoords, options),
+                    uint(options.srcLevel));
+                break;
+            }
             output = srcTexture2d.sample(textureSampler, input.texCoords, level(options.srcLevel));
             break;
         case kTextureType2DArray:
+            if (options.readNearestTexel)
+            {
+                output = srcTexture2dArray.read(
+                    blitTexelCoords(srcTexture2dArray, input.position, input.texCoords, options),
+                    uint(options.srcLayer), uint(options.srcLevel));
+                break;
+            }
             output = srcTexture2dArray.sample(textureSampler, input.texCoords, options.srcLayer,
                                               level(options.srcLevel));
             break;
         case kTextureType2DMultisample:
-            output = blitSampleTextureMS(srcTexture2dMS, input.texCoords);
+            output = blitSampleTextureMS(srcTexture2dMS, input.position, input.texCoords, options);
             break;
         case kTextureTypeCube:
+            if (options.readNearestTexel)
+            {
+                output = srcTextureCube.read(
+                    blitTexelCoords(srcTextureCube, input.position, input.texCoords, options),
+                    uint(options.srcLayer), uint(options.srcLevel));
+                break;
+            }
             output = srcTextureCube.sample(textureSampler,
                                            cubeTexcoords(input.texCoords, options.srcLayer),
                                            level(options.srcLevel));
             break;
         case kTextureType3D:
+            if (options.readNearestTexel)
+            {
+                output = srcTexture3d.read(
+                    uint3(blitTexelCoords(srcTexture3d, input.position, input.texCoords, options),
+                          uint(options.srcLayer)),
+                    uint(options.srcLevel));
+                break;
+            }
             output = blitSampleTexture3D(srcTexture3d, textureSampler, input.texCoords, options);
             break;
     }

@@ -3206,6 +3206,15 @@
 // webkit.org/b/317381
 0 METAL : HardenedContextTest.RenderingFeedbackLoopWithStencilOnlyANGLE/* = SKIP
 
+// The WebGPU backend's GL_NEAREST blits take the wrong texel at exact edges between source texels.
+// https://bugs.webkit.org/show_bug.cgi?id=333952
+333952 WGPU : BlitFramebufferTest.NearestBlitsAtTexelEdges/* = SKIP
+
+// The WebGPU backend's blits write destination pixels whose source is outside the read framebuffer,
+// https://bugs.webkit.org/show_bug.cgi?id=329941, and its GL_NEAREST blits take the wrong texel at
+// exact edges between source texels, https://bugs.webkit.org/show_bug.cgi?id=333952.
+333952 WGPU : BlitFramebufferTest.BlitsWithHalfPixelClipEdges/* = SKIP
+
 // webkit.org/b/319849
 0 METAL : ClipDistanceAPPLETest.OneClipDistance/* = SKIP
 0 METAL : ClipDistanceAPPLETest.ToggleOneClipDistance/* = SKIP
