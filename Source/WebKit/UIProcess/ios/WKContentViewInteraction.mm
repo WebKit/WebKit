@@ -2033,12 +2033,12 @@ static void appendRecognizerIfNonNull(RetainPtr<NSMutableArray>& array, const Re
     return self.layer.transform.m11;
 }
 
-- (CGRect)clickHighlightControllerUnobscuredRect:(WKClickHighlightController *)controller
+- (WebCore::FloatRect)clickHighlightControllerUnobscuredRect:(WKClickHighlightController *)controller
 {
     return protect(_page)->unobscuredContentRect();
 }
 
-- (CGRect)clickHighlightControllerBoundaryRect:(WKClickHighlightController *)controller
+- (WebCore::FloatRect)clickHighlightControllerBoundaryRect:(WKClickHighlightController *)controller
 {
     return protect(_page)->exposedContentRect();
 }

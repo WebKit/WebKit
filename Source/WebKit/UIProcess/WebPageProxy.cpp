@@ -3717,11 +3717,6 @@ const WebCore::FloatBoxExtent& WebPageProxy::obscuredContentInsets() const
     return m_internals->obscuredContentInsets;
 }
 
-WebCore::FloatBoxExtent WebPageProxy::obscuredContentInsetsCopy() const
-{
-    return m_internals->obscuredContentInsets;
-}
-
 #if HAVE(NSREFRESHCONTROLLER)
 void WebPageProxy::setHasRefreshController(bool hasRefreshController)
 {

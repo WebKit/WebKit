@@ -39,7 +39,6 @@
 #include <wtf/MonotonicTime.h>
 #include <wtf/RetainPtr.h>
 #include <wtf/RunLoop.h>
-#include <wtf/SwiftBridging.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/WeakPtr.h>
 
@@ -126,8 +125,8 @@ public:
     NODELETE static ViewGestureController* controllerForPage(WebPageProxyIdentifier);
     ~ViewGestureController();
 
-    SWIFT_UNSAFE void ref() const final { RefCounted::ref(); }
-    SWIFT_UNSAFE void deref() const final { RefCounted::deref(); }
+    void ref() const final { RefCounted::ref(); }
+    void deref() const final { RefCounted::deref(); }
 
     void platformInitialize();
     void platformTeardown();
@@ -549,18 +548,6 @@ private:
 
     const UniqueRef<SnapshotRemovalTracker> m_snapshotRemovalTracker;
     WTF::Function<void()> m_loadCallback;
-} DERIVED_CLASS_SWIFT_SHARED_REFERENCE(refViewGestureController, derefViewGestureController);
+};
 
 } // namespace WebKit
-
-#if !ENABLE(SWIFT_BASE_CLASS_ANNOTATIONS)
-SWIFT_UNSAFE inline void refViewGestureController(WebKit::ViewGestureController* WTF_NONNULL obj)
-{
-    obj->ref();
-}
-
-SWIFT_UNSAFE inline void derefViewGestureController(WebKit::ViewGestureController* WTF_NONNULL obj)
-{
-    obj->deref();
-}
-#endif

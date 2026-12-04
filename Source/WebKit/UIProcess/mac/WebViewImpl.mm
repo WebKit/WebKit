@@ -69,7 +69,6 @@
 #import "ViewGestureController.h"
 #import "WKAlternatePDFHUDView.h"
 #import "WKAppKitGestureController.h"
-#import "WKAppKitGestureControllerCxxSupport.h"
 #import "WKDefaultPDFHUDView.h"
 #if ENABLE(DOCUMENT_PIP)
 #import "WKDocumentPictureInPictureWindowController.h"
@@ -5650,7 +5649,7 @@ void WebViewImpl::removeTextEffectForID(NSUUID *uuid)
 
 #endif // ENABLE(WRITING_TOOLS)
 
-ViewGestureController& WebViewImpl::ensureGestureController() LIFETIME_BOUND_EXCEPT_FOR_SWIFT
+ViewGestureController& WebViewImpl::ensureGestureController() LIFETIME_BOUND
 {
     if (!m_gestureController)
         m_gestureController = ViewGestureController::create(m_page);
@@ -8518,7 +8517,7 @@ void WebViewImpl::invalidateCachedPositionInformation()
 
 void WebViewImpl::positionInformationDidChange(const InteractionInformationAtPosition& info)
 {
-    [protect([m_appKitGestureController cxxSupport]) positionInformationDidChange:info];
+    [m_appKitGestureController positionInformationDidChange:info];
 }
 
 void WebViewImpl::installClickHighlightView(NSView *highlightView)

@@ -617,8 +617,8 @@ public:
 
     _WKWarningView *warningView() LIFETIME_BOUND { return m_warningView.get(); }
 
-    ViewGestureController* gestureController() const LIFETIME_BOUND_EXCEPT_FOR_SWIFT { return m_gestureController.get(); }
-    ViewGestureController& ensureGestureController() LIFETIME_BOUND_EXCEPT_FOR_SWIFT;
+    ViewGestureController* gestureController() const LIFETIME_BOUND { return m_gestureController.get(); }
+    ViewGestureController& ensureGestureController() LIFETIME_BOUND;
 #if HAVE(APPKIT_GESTURES_SUPPORT)
     WKAppKitGestureController *appKitGestureController() const LIFETIME_BOUND { return m_appKitGestureController.get(); }
     void setTextSelectionDragGesture(NSGestureRecognizer *, void (^completionHandler)(NSDraggingSession *));
@@ -1270,12 +1270,12 @@ private:
 
 // FIXME: (rdar://173210238) Use `SWIFT_SHARED_REFERENCE(.incrementCheckedPtrCount, .decrementCheckedPtrCount)` when possible.
 
-SWIFT_UNSAFE inline void incrementCheckedPtrCountOnWebViewImpl(WebKit::WebViewImpl* obj)
+inline void incrementCheckedPtrCountOnWebViewImpl(WebKit::WebViewImpl* obj)
 {
     obj->incrementCheckedPtrCount();
 }
 
-SWIFT_UNSAFE inline void decrementCheckedPtrCountOnWebViewImpl(WebKit::WebViewImpl* obj)
+inline void decrementCheckedPtrCountOnWebViewImpl(WebKit::WebViewImpl* obj)
 {
     obj->decrementCheckedPtrCount();
 }
