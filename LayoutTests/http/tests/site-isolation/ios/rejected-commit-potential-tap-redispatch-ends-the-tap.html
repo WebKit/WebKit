@@ -1,0 +1,59 @@
+<!DOCTYPE html><!-- webkit-test-runner [ SiteIsolationEnabled=true IPCTestingAPIEnabled=true IgnoreInvalidMessageWhenIPCTestingAPIEnabled=true ] -->
+<html>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="/js-test-resources/ui-helper.js"></script>
+<script src="/site-isolation/resources/tap-redispatch.js"></script>
+<script>
+// The IPC testing API exists only in debug and ASan builds; this test passes either way.
+const summary = "Tests that the UI process ends a tap when it rejects the tap commit's redispatch.";
+// The tap is over a cross-site iframe, so the main frame's process hands the commit on instead of finishing the tap.
+// It answers as if the tap were over a frame that was removed while the reply was in flight, which the UI process
+// can't follow. Ending the tap removes its touch from every process.
+
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+}
+const counterReady = window.IPC ? counterFrameIdentifier() : null;
+
+async function runTest()
+{
+    if (!window.IPC || !window.testRunner) {
+        finishRedispatchTest(summary, "PASS");
+        return;
+    }
+
+    const removedFrameID = await counterReady;
+    document.getElementById("removed").remove();
+    await UIHelper.ensurePresentationUpdate();
+
+    let touchRemovedCount = 0;
+    IPC.addIncomingMessageListener('UI', message => {
+        if (message.name === IPC.messages.WebPage_TouchWithIdentifierWasRemoved.name)
+            ++touchRemovedCount;
+    });
+
+    const result = await expectRedispatchIsRejected({
+        messageName: 'WebPage_CommitPotentialTap',
+        forgedTargetFrameID: removedFrameID,
+        gesture: () => UIHelper.activateAt(50, 350),
+        expectFlagged: false,
+    });
+    if (result !== 'PASS') {
+        finishRedispatchTest(summary, result);
+        return;
+    }
+    for (let i = 0; i < 40 && !touchRemovedCount; ++i)
+        await new Promise(resolve => setTimeout(resolve, 50));
+    finishRedispatchTest(summary, touchRemovedCount ? 'PASS' : "FAIL: the UI process didn't end the tap after rejecting the redispatch.");
+}
+
+addEventListener('load', runTest);
+</script>
+<body style="margin: 0">
+<p style="margin: 0; height: 60px">main frame text</p>
+<iframe id="removed" style="position: absolute; left: 0; top: 100px; width: 100px; height: 100px; border: none" src="http://localhost:8000/site-isolation/resources/redispatch-request-counter.html?message=WebPage_CommitPotentialTap"></iframe>
+<iframe style="position: absolute; left: 0; top: 300px; width: 300px; height: 200px; border: none" src="http://localhost:8000/site-isolation/resources/100x100-blue-box-green-background.html"></iframe>
+<pre id="result"></pre>
+</body>
+</html>

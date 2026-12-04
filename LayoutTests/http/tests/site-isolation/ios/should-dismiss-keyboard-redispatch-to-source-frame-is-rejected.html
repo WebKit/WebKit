@@ -1,0 +1,37 @@
+<!DOCTYPE html><!-- webkit-test-runner [ SiteIsolationEnabled=true IPCTestingAPIEnabled=true IgnoreInvalidMessageWhenIPCTestingAPIEnabled=true useFlexibleViewport=true KeyboardDismissalGestureEnabled=true ] -->
+<html>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="/js-test-resources/ui-helper.js"></script>
+<script src="/site-isolation/resources/tap-redispatch.js"></script>
+<script>
+// The IPC testing API exists only in debug and ASan builds; this test passes either way.
+const summary = "Tests that the UI process rejects a keyboard dismissal tap's redispatch to the frame it was sent to.";
+
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+}
+
+async function runTest()
+{
+    if (!window.IPC || !window.testRunner) {
+        finishRedispatchTest(summary, "PASS");
+        return;
+    }
+
+    await UIHelper.setHardwareKeyboardAttached(false);
+    await UIHelper.activateElementAndWaitForInputSession(document.querySelector("input"));
+    finishRedispatchTest(summary, await expectRedispatchIsRejected({
+        messageName: 'WebPage_ShouldDismissKeyboardAfterTapAtPoint',
+        gesture: () => UIHelper.activateAt(10, 100),
+    }));
+}
+
+addEventListener('load', runTest);
+</script>
+<body style="margin: 0">
+<input type="text" autocomplete="none" spellcheck="false" style="position: absolute; left: 20px; top: 20px; font-size: 16px; width: 250px; height: 24px">
+<iframe style="position: absolute; left: 0; top: 300px; width: 300px; height: 200px; border: none" src="http://localhost:8000/site-isolation/resources/100x100-blue-box-green-background.html"></iframe>
+<pre id="result"></pre>
+</body>
+</html>

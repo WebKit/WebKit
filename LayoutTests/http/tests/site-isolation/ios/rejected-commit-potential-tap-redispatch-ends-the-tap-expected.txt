@@ -1,0 +1,4 @@
+main frame text
+
+Tests that the UI process ends a tap when it rejects the tap commit's redispatch.
+PASS
