@@ -193,7 +193,8 @@
                 { "name": "userContext", "$ref": "BidiBrowser.UserContext", "optional": true }
             ],
             "returns": [
-                { "name": "context", "$ref": "BidiBrowsingContext.BrowsingContext", "description": "The identifier of the browsing context to close. It is an error to pass a non-top level traversable." }
+                { "name": "context", "$ref": "BidiBrowsingContext.BrowsingContext", "description": "The identifier of the browsing context to close. It is an error to pass a non-top level traversable." },
+                { "name": "userContext", "$ref": "BidiBrowser.UserContext", "description": "The user context of the new browsing context." }
             ]
         },
         {
@@ -306,7 +307,8 @@
                 { "name": "context", "$ref": "BidiBrowsingContext.BrowsingContext" },
                 { "name": "navigation", "$ref": "BidiBrowsingContext.NavigationID", "nullable": true },
                 { "name": "timestamp", "type": "number", "description": "Time value in milliseconds representing the current date and time in UTC." },
-                { "name": "url", "type": "string", "description": "The provisional URL being navigated to." }
+                { "name": "url", "type": "string", "description": "The provisional URL being navigated to." },
+                { "name": "userContext", "$ref": "BidiBrowser.UserContext" }
             ]
         },
         {
@@ -318,7 +320,8 @@
                 { "name": "context", "$ref": "BidiBrowsingContext.BrowsingContext" },
                 { "name": "navigation", "$ref": "BidiBrowsingContext.NavigationID", "nullable": false },
                 { "name": "timestamp", "type": "number", "description": "Time value in milliseconds representing the current date and time in UTC." },
-                { "name": "url", "type": "string", "description": "The URL that navigation committed to." }
+                { "name": "url", "type": "string", "description": "The URL that navigation committed to." },
+                { "name": "userContext", "$ref": "BidiBrowser.UserContext" }
             ]
         },
         {
@@ -330,7 +333,8 @@
                 { "name": "context", "$ref": "BidiBrowsingContext.BrowsingContext" },
                 { "name": "navigation", "$ref": "BidiBrowsingContext.NavigationID", "nullable": true, "description": "The navigation ID, or null when the navigation is canceled before making progress." },
                 { "name": "timestamp", "type": "number", "description": "Time value in milliseconds representing the current date and time in UTC." },
-                { "name": "url", "type": "string", "description": "The URL that failed to navigate to." }
+                { "name": "url", "type": "string", "description": "The URL that failed to navigate to." },
+                { "name": "userContext", "$ref": "BidiBrowser.UserContext" }
             ]
         },
         {
@@ -341,7 +345,8 @@
                 { "name": "context", "$ref": "BidiBrowsingContext.BrowsingContext" },
                 { "name": "navigation", "$ref": "BidiBrowsingContext.NavigationID", "nullable": true, "description": "The navigation ID, or null when the navigation is canceled before making progress." },
                 { "name": "timestamp", "type": "number", "description": "Time value in milliseconds representing the current date and time in UTC." },
-                { "name": "url", "type": "string", "description": "The URL that was being navigated to when aborted." }
+                { "name": "url", "type": "string", "description": "The URL that was being navigated to when aborted." },
+                { "name": "userContext", "$ref": "BidiBrowser.UserContext" }
             ]
         },
         {
@@ -353,7 +358,8 @@
                 { "name": "context", "$ref": "BidiBrowsingContext.BrowsingContext" },
                 { "name": "navigation", "$ref": "BidiBrowsingContext.NavigationID", "nullable": true },
                 { "name": "timestamp", "type": "number", "description": "Time value in milliseconds representing the current date and time in UTC." },
-                { "name": "url", "type": "string", "description": "The URL with the fragment that was navigated to." }
+                { "name": "url", "type": "string", "description": "The URL with the fragment that was navigated to." },
+                { "name": "userContext", "$ref": "BidiBrowser.UserContext" }
             ]
         },
         {
@@ -364,7 +370,8 @@
             "parameters": [
                 { "name": "context", "$ref": "BidiBrowsingContext.BrowsingContext" },
                 { "name": "timestamp", "type": "number", "description": "Time value in milliseconds representing the current date and time in UTC." },
-                { "name": "url", "type": "string", "description": "The URL of the navigable's active document after the update." }
+                { "name": "url", "type": "string", "description": "The URL of the navigable's active document after the update." },
+                { "name": "userContext", "$ref": "BidiBrowser.UserContext" }
             ]
         },
         {
@@ -376,7 +383,8 @@
                 { "name": "context", "$ref": "BidiBrowsingContext.BrowsingContext" },
                 { "name": "navigation", "$ref": "BidiBrowsingContext.NavigationID", "nullable": true },
                 { "name": "timestamp", "type": "number", "description": "Time value in milliseconds representing the current date and time in UTC." },
-                { "name": "url", "type": "string" }
+                { "name": "url", "type": "string" },
+                { "name": "userContext", "$ref": "BidiBrowser.UserContext" }
             ]
         },
         {
@@ -387,7 +395,8 @@
                 { "name": "context", "$ref": "BidiBrowsingContext.BrowsingContext" },
                 { "name": "navigation", "$ref": "BidiBrowsingContext.NavigationID", "nullable": true },
                 { "name": "timestamp", "type": "number", "description": "Time value in milliseconds representing the current date and time in UTC." },
-                { "name": "url", "type": "string" }
+                { "name": "url", "type": "string" },
+                { "name": "userContext", "$ref": "BidiBrowser.UserContext" }
             ]
         },
         {
@@ -430,7 +439,8 @@
                 { "name": "context", "$ref": "BidiBrowsingContext.BrowsingContext", "description": "The identifier of the navigable that triggered the user prompt." },
                 { "name": "type", "$ref": "BidiBrowsingContext.UserPromptType" },
                 { "name": "accepted", "type": "boolean" },
-                { "name": "userText", "type": "string", "optional": true }
+                { "name": "userText", "type": "string", "optional": true },
+                { "name": "userContext", "$ref": "BidiBrowser.UserContext" }
             ]
         },
         {
@@ -443,7 +453,8 @@
                 { "name": "type", "$ref": "BidiBrowsingContext.UserPromptType" },
                 { "name": "handler", "$ref": "BidiSession.UserPromptHandlerType" },
                 { "name": "message", "type": "string" },
-                { "name": "defaultValue", "type": "string", "optional": true }
+                { "name": "defaultValue", "type": "string", "optional": true },
+                { "name": "userContext", "$ref": "BidiBrowser.UserContext" }
             ]
         },
         {

@@ -416,6 +416,8 @@ public:
     HashSet<String> bidiSubscriptionScopeForFrame(const WebFrameProxy&) const;
     bool isInitialAboutBlankNavigation(const WebFrameProxy&, std::optional<WebCore::NavigationIdentifier>) const;
     bool takeInitialAboutBlankNavigation(const WebFrameProxy&, std::optional<WebCore::NavigationIdentifier>);
+    String bidiUserContextForPage(const WebPageProxy&);
+    String bidiUserContextForFrame(const WebFrameProxy&);
 #endif
     String handleForWebFrameID(std::optional<WebCore::FrameIdentifier>);
     String handleForWebPageProxy(const WebPageProxy&);
