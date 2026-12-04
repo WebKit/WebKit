@@ -647,22 +647,26 @@ void RenderBlockFlow::layoutBlock(RelayoutChildren relayoutChildren, LayoutUnit 
     LayoutUnit oldHeight = logicalHeight();
     auto afterPaddingEdge = paddingBoxLogicalBottom();
 
+    // Size containment lays the box out "as if it had no contents".
+    auto autoHeight = logicalHeightForSizeContainment().value_or(oldHeight);
     updateLogicalHeight();
     LayoutUnit newHeight = logicalHeight();
 
-    auto undoBottomMarginCollapsingIfMinHeightApplied = [&] {
-        // When min-height increases the block's height beyond the auto height, the last
-        // child's bottom margin can no longer collapse through the parent (CSS2 8.3.1).
-        // Reset the propagated after-margin, and whether it is quirky, to just the parent's own margin.
-        if (newHeight <= oldHeight || !style().logicalHeight().isAuto())
+    auto undoBottomMarginCollapsingIfMinOrMaxHeightApplied = [&] {
+        auto positiveMarginAfter = std::max(0_lu, marginAfter(writingMode()));
+        auto negativeMarginAfter = std::max(0_lu, -marginAfter(writingMode()));
+        auto marginAfterHasQuirk = style().marginAfter().hasQuirk();
+        // The after-margin of this block is still its own margin: either no child margin was propagated into it, or the propagated one changed nothing.
+        if (maxPositiveMarginAfter() == positiveMarginAfter && maxNegativeMarginAfter() == negativeMarginAfter && hasMarginAfterQuirk() == marginAfterHasQuirk)
             return;
-        auto& logicalMinHeight = style().logicalMinHeight();
-        if (logicalMinHeight.isAuto() || logicalMinHeight.isPossiblyZero())
+        // The last child's bottom margin does not collapse through the block when min-height or max-height makes
+        // the block's height differ from its auto height. Reset the propagated after-margin to the block's own margin.
+        if (constrainLogicalHeightByMinMax(autoHeight, autoHeight - borderAndPaddingLogicalHeight()) == autoHeight)
             return;
-        setMaxMarginAfterValues(std::max(0_lu, marginAfter(writingMode())), std::max(0_lu, -marginAfter(writingMode())));
-        setHasMarginAfterQuirk(style().marginAfter().hasQuirk());
+        setMaxMarginAfterValues(positiveMarginAfter, negativeMarginAfter);
+        setHasMarginAfterQuirk(marginAfterHasQuirk);
     };
-    undoBottomMarginCollapsingIfMinHeightApplied();
+    undoBottomMarginCollapsingIfMinOrMaxHeightApplied();
 
     LayoutUnit alignContentShift;
     auto shouldApplyAlignContent = [&] {
