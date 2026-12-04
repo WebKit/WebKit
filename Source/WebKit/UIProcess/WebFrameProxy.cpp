@@ -1083,42 +1083,35 @@ WebFrameProxy* WebFrameProxy::lastChild() const
 
 WebFrameProxy* WebFrameProxy::nextSibling() const
 {
-    if (!m_parentFrame || m_parentFrame->m_childFrames.isEmpty())
+    if (!m_parentFrame)
         return nullptr;
 
-    if (m_parentFrame->m_childFrames.last().ptr() == this)
+    auto& siblings = m_parentFrame->m_childFrames;
+    auto it = siblings.find(this);
+    ASSERT(it != siblings.end());
+    if (it == siblings.end() || ++it == siblings.end())
         return nullptr;
-
-    auto it = m_parentFrame->m_childFrames.find(this);
-    if (it == m_parentFrame->m_childFrames.end()) {
-        ASSERT_NOT_REACHED();
-        return nullptr;
-    }
-    return (++it)->ptr();
+    return it->ptr();
 }
 
 WebFrameProxy* WebFrameProxy::previousSibling() const
 {
-    if (!m_parentFrame || m_parentFrame->m_childFrames.isEmpty())
+    if (!m_parentFrame)
         return nullptr;
 
-    if (m_parentFrame->m_childFrames.first().ptr() == this)
+    auto& siblings = m_parentFrame->m_childFrames;
+    auto it = siblings.find(this);
+    ASSERT(it != siblings.end());
+    if (it == siblings.end() || it == siblings.begin())
         return nullptr;
-
-    auto it = m_parentFrame->m_childFrames.find(this);
-    if (it == m_parentFrame->m_childFrames.end()) {
-        ASSERT_NOT_REACHED();
-        return nullptr;
-    }
     return (--it)->ptr();
 }
 
 RefPtr<WebFrameProxy> WebFrameProxy::childFrame(uint64_t index) const
 {
-    auto* child = firstChild();
-    for (uint64_t i = 0; i < index && child; i++)
-        child = child->nextSibling();
-    return child;
+    if (index >= m_childFrames.size())
+        return nullptr;
+    return std::next(m_childFrames.begin(), static_cast<ptrdiff_t>(index))->ptr();
 }
 
 std::optional<uint64_t> WebFrameProxy::indexInFrameTreeSiblings() const
