@@ -8824,6 +8824,118 @@ TEST(SiteIsolation, GoBackWithCrossSiteRedirect)
     EXPECT_WK_STREQ("back_forward", [webView objectByEvaluatingJavaScript:@"performance.getEntriesByType('navigation')[0].type"]);
 }
 
+TEST(SiteIsolation, IframeGoBackWithCrossSiteRedirect)
+{
+    unsigned redirectPathLoadCount = 0;
+    HTTPServer server(HTTPServer::UseCoroutines::Yes, [&](Connection connection) -> ConnectionTask {
+        while (true) {
+            auto request = co_await connection.awaitableReceiveHTTPRequest();
+            auto path = HTTPServer::parsePath(request);
+            if (path == "/main"_s) {
+                co_await connection.awaitableSend(HTTPResponse("<iframe src='https://example.com/redirect'></iframe><iframe src='https://example.com/sibling'></iframe>"_s).serialize());
+                continue;
+            }
+            if (path == "/redirect"_s && !redirectPathLoadCount++) {
+                co_await connection.awaitableSend(HTTPResponse({ { "Content-Type"_s, "text/html"_s }, { "Cache-Control"_s, "no-store"_s } }, "<script>alert('ready')</script>"_s).serialize());
+                continue;
+            }
+            if (path == "/redirect"_s) {
+                co_await connection.awaitableSend(HTTPResponse(302, { { "Location"_s, "https://webkit.org/final"_s } }, "redirecting..."_s).serialize());
+                continue;
+            }
+            if (path == "/sibling"_s) {
+                co_await connection.awaitableSend(HTTPResponse("sibling"_s).serialize());
+                continue;
+            }
+            if (path == "/other"_s) {
+                co_await connection.awaitableSend(HTTPResponse("<script>alert('other')</script>"_s).serialize());
+                continue;
+            }
+            if (path == "/final"_s) {
+                co_await connection.awaitableSend(HTTPResponse("<script>alert(location.href + ' ' + origin)</script>"_s).serialize());
+                continue;
+            }
+            EXPECT_FALSE(true);
+        }
+    }, HTTPServer::Protocol::HttpsProxy);
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegateWithoutSharedProcess(server);
+
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://a.com/main"]]];
+    EXPECT_WK_STREQ("ready", [webView _test_waitForAlert]);
+    [navigationDelegate waitForDidFinishNavigation];
+    checkFrameTreesInProcesses(webView.get(), {
+        { "https://a.com"_s, { { RemoteFrame }, { RemoteFrame } } },
+        { RemoteFrame, { { "https://example.com"_s }, { "https://example.com"_s } } }
+    });
+
+    [webView evaluateJavaScript:@"location.href = '/other'" inFrame:[webView firstChildFrame] completionHandler:nil];
+    EXPECT_WK_STREQ("other", [webView _test_waitForAlert]);
+    [webView goBack];
+    EXPECT_WK_STREQ("https://webkit.org/final https://webkit.org", [webView _test_waitForAlert]);
+
+    checkFrameTreesInProcesses(webView.get(), {
+        { "https://a.com"_s, { { RemoteFrame }, { RemoteFrame } } },
+        { RemoteFrame, { { "https://webkit.org"_s }, { RemoteFrame } } },
+        { RemoteFrame, { { RemoteFrame }, { "https://example.com"_s } } }
+    });
+    EXPECT_NE([webView firstChildFrame]._processIdentifier, [webView secondChildFrame]._processIdentifier);
+    EXPECT_EQ(redirectPathLoadCount, 2u);
+}
+
+TEST(SiteIsolation, IframeSameSiteRedirectToDocumentIsolationPolicyAfterSessionRestoreToNewWebView)
+{
+    unsigned redirectPathLoadCount = 0;
+    HTTPServer server(HTTPServer::UseCoroutines::Yes, [&](Connection connection) -> ConnectionTask {
+        while (true) {
+            auto request = co_await connection.awaitableReceiveHTTPRequest();
+            auto path = HTTPServer::parsePath(request);
+            if (path == "/main"_s) {
+                co_await connection.awaitableSend(HTTPResponse("<iframe src='https://example.com/redirect'></iframe><iframe src='https://example.com/sibling'></iframe>"_s).serialize());
+                continue;
+            }
+            if (path == "/redirect"_s && !redirectPathLoadCount++) {
+                co_await connection.awaitableSend(HTTPResponse({ { "Content-Type"_s, "text/html"_s }, { "Cache-Control"_s, "no-store"_s } }, "<script>alert('ready')</script>"_s).serialize());
+                continue;
+            }
+            if (path == "/redirect"_s) {
+                co_await connection.awaitableSend(HTTPResponse(302, { { "Location"_s, "https://www.example.com/final"_s } }, "redirecting..."_s).serialize());
+                continue;
+            }
+            if (path == "/sibling"_s) {
+                co_await connection.awaitableSend(HTTPResponse("sibling"_s).serialize());
+                continue;
+            }
+            if (path == "/final"_s) {
+                co_await connection.awaitableSend(documentIsolationPolicyResponse("<script>alert(location.href + ' ' + origin)</script>"_s).serialize());
+                continue;
+            }
+            EXPECT_FALSE(true);
+        }
+    }, HTTPServer::Protocol::HttpsProxy);
+    auto createWebView = [&] {
+        RetainPtr configuration = server.httpsProxyConfiguration();
+        setFeatureEnabled(configuration.get(), @"DocumentIsolationPolicyEnabled", true);
+        disableSharedProcess(configuration.get());
+        return siteIsolatedViewAndDelegate(configuration);
+    };
+    auto [webView, navigationDelegate] = createWebView();
+
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://a.com/main"]]];
+    EXPECT_WK_STREQ("ready", [webView _test_waitForAlert]);
+    [navigationDelegate waitForDidFinishNavigation];
+
+    RetainPtr sessionState = [webView _sessionState];
+    auto [newWebView, newNavigationDelegate] = createWebView();
+    [newWebView _restoreSessionState:sessionState.get() andNavigate:YES];
+    EXPECT_WK_STREQ("https://www.example.com/final https://www.example.com", [newWebView _test_waitForAlert]);
+    [newNavigationDelegate waitForDidFinishNavigation];
+
+    EXPECT_WK_STREQ("https://www.example.com/final", [newWebView objectByEvaluatingJavaScript:@"location.href" inFrame:[newWebView firstChildFrame]]);
+    EXPECT_NE([newWebView firstChildFrame]._processIdentifier, [newWebView secondChildFrame]._processIdentifier);
+    EXPECT_NE([newWebView firstChildFrame]._processIdentifier, [newWebView mainFrame].info._processIdentifier);
+    EXPECT_EQ(redirectPathLoadCount, 2u);
+}
+
 TEST(SiteIsolation, AdvancedPrivacyProtectionsHideScreenMetricsFromBindings)
 {
     auto frameHTML = [NSString stringWithContentsOfFile:[NSBundle.test_resourcesBundle pathForResource:@"simple" ofType:@"html"] encoding:NSUTF8StringEncoding error:NULL];
