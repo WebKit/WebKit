@@ -27,10 +27,10 @@
 
 #include "WPEWaylandPlatformTest.h"
 #include <sys/eventfd.h>
+#include <text-input-unstable-v1-server-protocol.h>
 #include <text-input-unstable-v3-server-protocol.h>
 #include <unistd.h>
 #include <wayland-server.h>
-#include <wpe/wayland/text-input-unstable-v1-client-protocol.h>
 #include <wpe/wayland/wpe-wayland.h>
 #include <wtf/Lock.h>
 #include <wtf/MonotonicTime.h>
@@ -190,10 +190,29 @@ public:
         });
     }
 
+    // text-input-v1: the compositor keeps the text input the client creates, to send it events. It ignores the
+    // client's requests.
     void addTextInputManagerV1()
     {
         runInCompositorThread([this] {
-            wl_global_create(m_display, &zwp_text_input_manager_v1_interface, 1, const_cast<struct wl_interface*>(&zwp_text_input_manager_v1_interface), bind);
+            wl_global_create(m_display, &zwp_text_input_manager_v1_interface, 1, this, [](struct wl_client* client, void* data, uint32_t version, uint32_t id) {
+                auto* resource = wl_resource_create(client, &zwp_text_input_manager_v1_interface, version, id);
+                wl_resource_set_dispatcher(resource, dispatchTextInputManagerV1, data, nullptr, nullptr);
+            });
+        });
+    }
+
+    // Sends delete_surrounding_text and the commit_string that makes the client apply it.
+    void sendTextInputV1DeleteSurroundingTextAndCommitString(int32_t index, uint32_t length, uint32_t serial, const char* text)
+    {
+        runInCompositorThread([this, index, length, serial, text = UTF8CString::unsafeFromUTF8(text)] {
+            // The request that creates the text input may not have been handled yet: try again on the next pass.
+            if (!m_textInputV1) {
+                sendTextInputV1DeleteSurroundingTextAndCommitString(index, length, serial, text.legacyCStringPointer());
+                return;
+            }
+            zwp_text_input_v1_send_delete_surrounding_text(m_textInputV1, index, length);
+            zwp_text_input_v1_send_commit_string(m_textInputV1, serial, text.legacyCStringPointer());
         });
     }
 
@@ -328,6 +347,19 @@ private:
         return 0;
     }
 
+    static int dispatchTextInputManagerV1(const void* implementation, void* target, uint32_t, const struct wl_message* message, union wl_argument* arguments)
+    {
+        auto* resource = static_cast<struct wl_resource*>(target);
+        g_assert_cmpstr(message->name, ==, "create_text_input");
+        auto& compositor = *static_cast<TestCompositor*>(const_cast<void*>(implementation));
+        g_assert_null(compositor.m_textInputV1);
+        compositor.m_textInputV1 = wl_resource_create(wl_resource_get_client(resource), &zwp_text_input_v1_interface, wl_resource_get_version(resource), arguments[0].n);
+        wl_resource_set_dispatcher(compositor.m_textInputV1, dispatch, nullptr, const_cast<void*>(implementation), [](struct wl_resource* resource) {
+            static_cast<TestCompositor*>(wl_resource_get_user_data(resource))->m_textInputV1 = nullptr;
+        });
+        return 0;
+    }
+
     static int dispatchTextInputManagerV3(const void* implementation, void* target, uint32_t, const struct wl_message* message, union wl_argument* arguments)
     {
         auto* resource = static_cast<struct wl_resource*>(target);
@@ -395,6 +427,7 @@ private:
     RefPtr<Thread> m_thread;
     Lock m_tasksLock;
     Vector<Function<void()>> m_tasks WTF_GUARDED_BY_LOCK(m_tasksLock);
+    struct wl_resource* m_textInputV1 { nullptr };
     struct wl_resource* m_textInputV3 { nullptr };
     Lock m_textInputV3Lock;
     Vector<UTF8CString> m_textInputV3Requests WTF_GUARDED_BY_LOCK(m_textInputV3Lock);
@@ -557,6 +590,143 @@ static void testDisplayWaylandInputMethodContextV3(WPEWaylandPlatformTest* test,
     wl_surface_destroy(surface);
 }
 
+struct SurroundingDeletion {
+    int offset { 0 };
+    unsigned count { 0 };
+    unsigned emissions { 0 };
+};
+
+static void surroundingDeleted(WPEInputMethodContext*, int offset, unsigned count, SurroundingDeletion* deletion)
+{
+    deletion->offset = offset;
+    deletion->count = count;
+    deletion->emissions++;
+}
+
+static void testDisplayWaylandInputMethodContextV1DeleteSurrounding(WPEWaylandPlatformTest* test, gconstpointer)
+{
+    TestCompositor compositor;
+    if (!compositor.socketName()) {
+        g_test_skip("Could not create a Wayland socket");
+        return;
+    }
+    compositor.addTextInputManagerV1();
+
+    GUniqueOutPtr<GError> error;
+    g_assert_true(wpe_display_wayland_connect(WPE_DISPLAY_WAYLAND(test->display()), compositor.socketName(), &error.outPtr()));
+    g_assert_no_error(error.get());
+
+    auto* settings = wpe_display_get_settings(test->display());
+    wpe_settings_set_boolean(settings, WPE_SETTING_CREATE_VIEWS_WITH_A_TOPLEVEL, FALSE, WPE_SETTINGS_SOURCE_APPLICATION, &error.outPtr());
+    g_assert_no_error(error.get());
+    GRefPtr<WPEView> view = adoptGRef(wpe_view_new(test->display()));
+    GRefPtr<WPEInputMethodContext> context = adoptGRef(wpe_input_method_context_new(view.get()));
+    g_assert_cmpstr(G_OBJECT_TYPE_NAME(context.get()), ==, "WPEIMContextWaylandV1");
+
+    SurroundingDeletion deletionInBytes;
+    g_signal_connect(context.get(), "delete-surrounding-bytes", G_CALLBACK(surroundingDeleted), &deletionInBytes);
+    SurroundingDeletion deletionInCodeUnits;
+    g_signal_connect(context.get(), "delete-surrounding", G_CALLBACK(surroundingDeleted), &deletionInCodeUnits);
+    GUniquePtr<char> committed;
+    g_signal_connect(context.get(), "committed", G_CALLBACK(+[](WPEInputMethodContext*, const char* text, GUniquePtr<char>* committed) {
+        committed->reset(g_strdup(text));
+    }), &committed);
+
+    // Without a seat the context is not activated, but it is the current one and gets the events. It has sent no
+    // state, so its serial is 0.
+    wpe_input_method_context_set_surrounding(context.get(), "aé", 3, 3, 3);
+    wpe_input_method_context_focus_in(context.get());
+
+    // The protocol counts in bytes, and "é" is two. The context passes the bytes on: it does not convert them with
+    // its own copy of the text, which may be old.
+    compositor.sendTextInputV1DeleteSurroundingTextAndCommitString(-2, 2, 0, "x");
+    waitUntil([&] {
+        return !!committed;
+    });
+    g_assert_cmpstr(committed.get(), ==, "x");
+    g_assert_cmpuint(deletionInBytes.emissions, ==, 1);
+    g_assert_cmpint(deletionInBytes.offset, ==, -2);
+    g_assert_cmpuint(deletionInBytes.count, ==, 2);
+    g_assert_cmpuint(deletionInCodeUnits.emissions, ==, 0);
+
+    wpe_input_method_context_focus_out(context.get());
+}
+
+static void testDisplayWaylandInputMethodContextV3DeleteSurrounding(WPEWaylandPlatformTest* test, gconstpointer)
+{
+    TestCompositor compositor;
+    if (!compositor.socketName()) {
+        g_test_skip("Could not create a Wayland socket");
+        return;
+    }
+    compositor.addSeat(0);
+    compositor.addTextInputManagerV3();
+
+    GUniqueOutPtr<GError> error;
+    g_assert_true(wpe_display_wayland_connect(WPE_DISPLAY_WAYLAND(test->display()), compositor.socketName(), &error.outPtr()));
+    g_assert_no_error(error.get());
+
+    auto* settings = wpe_display_get_settings(test->display());
+    wpe_settings_set_boolean(settings, WPE_SETTING_CREATE_VIEWS_WITH_A_TOPLEVEL, FALSE, WPE_SETTINGS_SOURCE_APPLICATION, &error.outPtr());
+    g_assert_no_error(error.get());
+    GRefPtr<WPEView> view = adoptGRef(wpe_view_new(test->display()));
+    GRefPtr<WPEInputMethodContext> context = adoptGRef(wpe_input_method_context_new(view.get()));
+    g_assert_cmpstr(G_OBJECT_TYPE_NAME(context.get()), ==, "WPEIMContextWaylandV3");
+
+    SurroundingDeletion deletionInBytes;
+    g_signal_connect(context.get(), "delete-surrounding-bytes", G_CALLBACK(surroundingDeleted), &deletionInBytes);
+    SurroundingDeletion deletionInCodeUnits;
+    g_signal_connect(context.get(), "delete-surrounding", G_CALLBACK(surroundingDeleted), &deletionInCodeUnits);
+    GUniquePtr<char> committed;
+    g_signal_connect(context.get(), "committed", G_CALLBACK(+[](WPEInputMethodContext*, const char* text, GUniquePtr<char>* committed) {
+        committed->reset(g_strdup(text));
+    }), &committed);
+
+    auto* surface = wl_compositor_create_surface(wpe_display_wayland_get_wl_compositor(WPE_DISPLAY_WAYLAND(test->display())));
+    wpe_input_method_context_set_surrounding(context.get(), "aéb", 4, 3, 3);
+    wpe_input_method_context_focus_in(context.get());
+    compositor.sendTextInputV3Enter(wl_proxy_get_id(reinterpret_cast<struct wl_proxy*>(surface)));
+    waitUntil([&] {
+        return compositor.textInputV3Serial() == 2;
+    });
+
+    // The protocol counts in bytes, and "é" is two. The context passes the bytes on.
+    compositor.sendTextInputV3DeleteSurroundingText(2, 0);
+    compositor.sendTextInputV3Done();
+    waitUntil([&] {
+        return deletionInBytes.emissions == 1;
+    });
+    g_assert_cmpint(deletionInBytes.offset, ==, -2);
+    g_assert_cmpuint(deletionInBytes.count, ==, 2);
+
+    // A deletion that only has text after the cursor is dropped too when its done has an old serial. The commit
+    // that follows shows that the done was handled.
+    compositor.sendTextInputV3DeleteSurroundingText(0, 1);
+    compositor.sendTextInputV3Done(1);
+    compositor.sendTextInputV3CommitString("x");
+    compositor.sendTextInputV3Done();
+    waitUntil([&] {
+        return !!committed;
+    });
+    g_assert_cmpuint(deletionInBytes.emissions, ==, 1);
+
+    // Applying the commit made the client send its state again.
+    waitUntil([&] {
+        return compositor.textInputV3Serial() == 3;
+    });
+    compositor.sendTextInputV3DeleteSurroundingText(0, 1);
+    compositor.sendTextInputV3Done();
+    waitUntil([&] {
+        return deletionInBytes.emissions == 2;
+    });
+    g_assert_cmpint(deletionInBytes.offset, ==, 0);
+    g_assert_cmpuint(deletionInBytes.count, ==, 1);
+    g_assert_cmpuint(deletionInCodeUnits.emissions, ==, 0);
+
+    wpe_input_method_context_focus_out(context.get());
+    wl_surface_destroy(surface);
+}
+
 static bool hasTextInputV3Request(const Vector<UTF8CString>& requests, const char* name)
 {
     return requests.containsIf([&](const UTF8CString& request) {
@@ -716,7 +886,9 @@ void beforeAll()
     WPEWaylandPlatformTest::add("DisplayWayland", "create-view", testDisplayWaylandCreateView);
     WPEWaylandPlatformTest::add("DisplayWayland", "seat-added-and-removed", testDisplayWaylandSeatAddedAndRemoved);
     WPEWaylandPlatformTest::add("DisplayWayland", "input-method-context-v1-reset", testDisplayWaylandInputMethodContextV1Reset);
+    WPEWaylandPlatformTest::add("DisplayWayland", "input-method-context-v1-delete-surrounding", testDisplayWaylandInputMethodContextV1DeleteSurrounding);
     WPEWaylandPlatformTest::add("DisplayWayland", "input-method-context-v3", testDisplayWaylandInputMethodContextV3);
+    WPEWaylandPlatformTest::add("DisplayWayland", "input-method-context-v3-delete-surrounding", testDisplayWaylandInputMethodContextV3DeleteSurrounding);
     WPEWaylandPlatformTest::add("DisplayWayland", "input-method-context-v3-reset", testDisplayWaylandInputMethodContextV3Reset);
 }
 

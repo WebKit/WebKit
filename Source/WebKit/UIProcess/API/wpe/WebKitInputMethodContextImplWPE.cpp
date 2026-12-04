@@ -149,6 +149,26 @@ static void wpeIMContextSetSelection(WebKitInputMethodContextImplWPE* context, g
     g_signal_emit_by_name(context, "set-selection", start, end, nullptr);
 }
 
+static void wpeIMContextDeleteSurroundingCodePoints(WebKitInputMethodContextImplWPE* context, gint offset, guint codePointCount)
+{
+    g_signal_emit_by_name(context, "delete-surrounding-code-points", offset, codePointCount, nullptr);
+}
+
+static void wpeIMContextDeleteSurroundingBytes(WebKitInputMethodContextImplWPE* context, gint offset, guint byteCount)
+{
+    g_signal_emit_by_name(context, "delete-surrounding-bytes", offset, byteCount, nullptr);
+}
+
+static void wpeIMContextSetSelectionCodePoints(WebKitInputMethodContextImplWPE* context, gint start, gint end)
+{
+    g_signal_emit_by_name(context, "set-selection-code-points", start, end, nullptr);
+}
+
+static void wpeIMContextSetSelectionBytes(WebKitInputMethodContextImplWPE* context, gint start, gint end)
+{
+    g_signal_emit_by_name(context, "set-selection-bytes", start, end, nullptr);
+}
+
 // The platform context asks through its own request; answer it with the result of this context's.
 static void wpeIMContextRequestSurrounding(WebKitInputMethodContextImplWPE* context, GTask* task)
 {
@@ -264,6 +284,10 @@ WebKitInputMethodContext* webkitInputMethodContextImplWPENew(WPEView *view)
     g_signal_connect_object(priv->context.get(), "committed", G_CALLBACK(wpeIMContextCommitCallback), context, G_CONNECT_SWAPPED);
     g_signal_connect_object(priv->context.get(), "delete-surrounding", G_CALLBACK(wpeIMContextDeleteSurrounding), context, G_CONNECT_SWAPPED);
     g_signal_connect_object(priv->context.get(), "set-selection", G_CALLBACK(wpeIMContextSetSelection), context, G_CONNECT_SWAPPED);
+    g_signal_connect_object(priv->context.get(), "delete-surrounding-code-points", G_CALLBACK(wpeIMContextDeleteSurroundingCodePoints), context, G_CONNECT_SWAPPED);
+    g_signal_connect_object(priv->context.get(), "delete-surrounding-bytes", G_CALLBACK(wpeIMContextDeleteSurroundingBytes), context, G_CONNECT_SWAPPED);
+    g_signal_connect_object(priv->context.get(), "set-selection-code-points", G_CALLBACK(wpeIMContextSetSelectionCodePoints), context, G_CONNECT_SWAPPED);
+    g_signal_connect_object(priv->context.get(), "set-selection-bytes", G_CALLBACK(wpeIMContextSetSelectionBytes), context, G_CONNECT_SWAPPED);
     g_signal_connect_object(priv->context.get(), "request-surrounding", G_CALLBACK(wpeIMContextRequestSurrounding), context, G_CONNECT_SWAPPED);
 
     return context;

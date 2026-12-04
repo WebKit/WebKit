@@ -342,10 +342,11 @@ static void textInputV3DeleteSurroundingTextApply(TextInputV3Global* global, uin
     auto* priv = WPE_IM_CONTEXT_WAYLAND_V3(global->current)->priv;
 
     bool valid = global->serial == serial;
-    if ((valid && priv->pendingSurroundingDelete.beforeLength) || priv->pendingSurroundingDelete.afterLength) {
+    // The protocol counts both lengths in bytes of UTF-8.
+    if (valid && (priv->pendingSurroundingDelete.beforeLength || priv->pendingSurroundingDelete.afterLength)) {
         g_signal_emit_by_name(global->current,
-            "delete-surrounding",
-            -priv->pendingSurroundingDelete.beforeLength,
+            "delete-surrounding-bytes",
+            -static_cast<int>(priv->pendingSurroundingDelete.beforeLength),
             priv->pendingSurroundingDelete.beforeLength +
             priv->pendingSurroundingDelete.afterLength);
     }
