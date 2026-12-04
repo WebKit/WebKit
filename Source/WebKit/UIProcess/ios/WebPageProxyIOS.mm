@@ -109,6 +109,7 @@
 #import <WebCore/MediaAccessibilitySoftLink.h>
 
 #define WEBPAGEPROXY_RELEASE_LOG(channel, fmt, ...) RELEASE_LOG(channel, "%p - [pageProxyID=%llu, webPageID=%llu, PID=%i] WebPageProxy::" fmt, this, identifier().toUInt64(), webPageIDInMainFrameProcess().toUInt64(), m_legacyMainFrameProcess->processID(), ##__VA_ARGS__)
+#define WEBPAGEPROXY_RELEASE_LOG_ERROR(channel, fmt, ...) RELEASE_LOG_ERROR(channel, "%p - [pageProxyID=%llu, webPageID=%llu, PID=%i] WebPageProxy::" fmt, this, identifier().toUInt64(), webPageIDInMainFrameProcess().toUInt64(), m_legacyMainFrameProcess->processID(), ##__VA_ARGS__)
 
 #if PLATFORM(VISION)
 static constexpr CGFloat kTargetFullscreenAspectRatio = 1.7778;
@@ -461,14 +462,21 @@ bool WebPageProxy::requestAutocorrectionContextAndWaitForReply(Seconds timeout)
 
     auto pageID = webPageIDInProcessForFrame(frameID);
     process->send(Messages::WebPage::HandleAutocorrectionContextRequest(), pageID);
-    return protect(process->connection())->waitForAndDispatchImmediately<Messages::WebPageProxy::HandleAutocorrectionContext>(pageID, timeout, IPC::WaitForOption::DispatchIncomingSyncMessagesWhileWaiting) == IPC::Error::NoError;
+    auto error = protect(process->connection())->waitForAndDispatchImmediately<Messages::WebPageProxy::HandleAutocorrectionContext>(pageID, timeout, IPC::WaitForOption::DispatchIncomingSyncMessagesWhileWaiting);
+    if (error == IPC::Error::NoError)
+        return true;
+
+    WEBPAGEPROXY_RELEASE_LOG_ERROR(TextInput, "requestAutocorrectionContextAndWaitForReply: %" PUBLIC_LOG_STRING " waiting for process %d, webPageID %llu, frameID %llu, isMainFrame %d, hasFocusedFrame %d, focused element process %llu", IPC::errorAsString(error).characters(), process->processID(), pageID.toUInt64(), frameID ? frameID->toUInt64() : 0, frame && frame->isMainFrame(), !!m_focusedFrame, m_focusedElementProcessID ? m_focusedElementProcessID->toUInt64() : 0);
+    return false;
 }
 
 void WebPageProxy::handleAutocorrectionContext(const WebAutocorrectionContext& context)
 {
     RefPtr frame = focusedOrMainFrame();
-    if (context.frameID != (frame ? std::optional(frame->frameID()) : std::nullopt))
+    if (context.frameID != (frame ? std::optional(frame->frameID()) : std::nullopt)) {
+        WEBPAGEPROXY_RELEASE_LOG(TextInput, "handleAutocorrectionContext: ignoring context for frameID %llu, focused or main frameID is %llu", context.frameID ? context.frameID->toUInt64() : 0, frame ? frame->frameID().toUInt64() : 0);
         return;
+    }
 
     if (RefPtr pageClient = this->pageClient())
         pageClient->handleAutocorrectionContext(context);
@@ -982,6 +990,9 @@ void WebPageProxy::elementDidFocus(IPC::Connection& connection, const FocusedEle
 
     m_pendingInputModeChange = std::nullopt;
     m_focusedElementProcessID = process->coreProcessIdentifier();
+
+    if (RefPtr targetFrame = focusedOrMainFrame(); targetFrame && &targetFrame->process() != process.ptr())
+        WEBPAGEPROXY_RELEASE_LOG_ERROR(TextInput, "elementDidFocus: focused element is in process %d, but text input goes to frameID %llu in process %d, hasFocusedFrame %d", process->processID(), targetFrame->frameID().toUInt64(), targetFrame->process().processID(), !!m_focusedFrame);
 
     RefPtr pageClient = this->pageClient();
     if (!pageClient)
@@ -2102,5 +2113,6 @@ bool WebPageProxy::hasMouseDevice()
 } // namespace WebKit
 
 #undef WEBPAGEPROXY_RELEASE_LOG
+#undef WEBPAGEPROXY_RELEASE_LOG_ERROR
 
 #endif // PLATFORM(IOS_FAMILY)
