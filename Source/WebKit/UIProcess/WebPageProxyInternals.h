@@ -71,6 +71,7 @@
 #include <pal/HysteresisActivity.h>
 #include <wtf/CallbackAggregator.h>
 #include <wtf/Markable.h>
+#include <wtf/MonotonicObjectIdentifier.h>
 #include <wtf/UUID.h>
 
 #if ENABLE(APPLE_PAY)
@@ -280,6 +281,7 @@ public:
     ContentInversion contentInversion { ContentInversion::System };
     WebCore::FloatSize defaultUnobscuredSize;
     EditorState editorState;
+    FindOverlayGeneration findOverlayGeneration;
     WebCore::IntSize fixedLayoutSize;
     GeolocationPermissionRequestManagerProxy geolocationPermissionRequestManager;
     HiddenPageThrottlingAutoIncreasesCounter::Token hiddenPageDOMTimerThrottlingAutoIncreasesCount;
