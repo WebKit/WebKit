@@ -280,4 +280,17 @@ else ()
         # _RegexParser into every process.
         "-Xfrontend -disable-implicit-string-processing-module-import"
     )
+
+    # Link the Swift runtime into libWPEWebKit. Needs lib/swift_static in the toolchain.
+    option(USE_SWIFT_STATIC_STDLIB "Link the Swift runtime statically" OFF)
+    if (USE_SWIFT_STATIC_STDLIB)
+        # The last -resource-dir wins: use swift_static next to the one in the Swift flags.
+        if (NOT SWIFT_STATIC_RESOURCE_DIR AND "${CMAKE_Swift_FLAGS} ${CMAKE_Swift_FLAGS_INIT}" MATCHES "-resource-dir[ =]([^ ]+)")
+            set(SWIFT_STATIC_RESOURCE_DIR "${CMAKE_MATCH_1}_static")
+        endif ()
+        add_link_options("$<$<LINK_LANGUAGE:Swift>:-static-stdlib>")
+        if (SWIFT_STATIC_RESOURCE_DIR)
+            add_link_options("$<$<LINK_LANGUAGE:Swift>:SHELL:-resource-dir ${SWIFT_STATIC_RESOURCE_DIR}>")
+        endif ()
+    endif ()
 endif ()
