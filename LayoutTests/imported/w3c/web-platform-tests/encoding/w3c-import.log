@@ -53,6 +53,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/encoding/textdecoder-copy.any.js.headers
 /LayoutTests/imported/w3c/web-platform-tests/encoding/textdecoder-eof.any.js
 /LayoutTests/imported/w3c/web-platform-tests/encoding/textdecoder-fatal-single-byte.any.js
+/LayoutTests/imported/w3c/web-platform-tests/encoding/textdecoder-fatal-single-byte-long.any.js
 /LayoutTests/imported/w3c/web-platform-tests/encoding/textdecoder-fatal-streaming.any.js
 /LayoutTests/imported/w3c/web-platform-tests/encoding/textdecoder-fatal.any.js
 /LayoutTests/imported/w3c/web-platform-tests/encoding/textdecoder-ignorebom.any.js
