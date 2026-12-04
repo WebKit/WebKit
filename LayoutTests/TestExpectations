@@ -2875,6 +2875,7 @@ fast/webgpu/queued-render-work.html [ Slow ]
 
 # Regression tests
 
+fast/webgpu/regression/draw-indexed-cache-size-cap-eviction.html [ Slow ]
 fast/webgpu/regression/repro_275108.html [ Pass Failure Timeout ]
 [ Debug ] fast/webgpu/regression/repro_275624.html [ Skip ]
 fast/webgpu/regression/webkit.svg [ Skip ]
