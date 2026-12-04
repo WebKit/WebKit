@@ -3645,8 +3645,14 @@ void WebPage::drawPrintingToSnapshotiOS(RemoteSnapshotIdentifier snapshotIdentif
 void WebPage::drawToPDFiOS(FrameIdentifier frameID, const PrintInfo& printInfo, uint64_t pageCount, CompletionHandler<void(RefPtr<SharedBuffer>&&)>&& reply)
 {
     if (printInfo.snapshotFirstPage) {
-        RefPtr localMainFrame = protect(m_page)->localMainFrame();
-        RefPtr frameView = localMainFrame ? localMainFrame->view() : nullptr;
+        RefPtr webFrame = WebProcess::singleton().webFrame(frameID);
+        if (!webFrame) {
+            reply({ });
+            return;
+        }
+
+        RefPtr snapshotFrame = webFrame->coreLocalFrame();
+        RefPtr frameView = snapshotFrame ? snapshotFrame->view() : nullptr;
         if (!frameView) {
             reply({ });
             return;
@@ -3663,7 +3669,7 @@ void WebPage::drawToPDFiOS(FrameIdentifier frameID, const PrintInfo& printInfo, 
         auto originalLayoutViewportOverrideRect = frameView->layoutViewportOverrideRect();
         frameView->setLayoutViewportOverrideRect(LayoutRect(snapshotRect));
 
-        pdfSnapshotAtSize(*localMainFrame, buffer->context(), snapshotRect, { });
+        pdfSnapshotAtSize(*snapshotFrame, buffer->context(), snapshotRect, { });
 
         frameView->setLayoutViewportOverrideRect(originalLayoutViewportOverrideRect);
         reply(buffer->takeData());
