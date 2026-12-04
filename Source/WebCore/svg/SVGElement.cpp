@@ -1091,11 +1091,36 @@ bool SVGElement::hasIndependentPresentationalHintForAttribute(const QualifiedNam
     return propertyID != CSSPropertyID::FontWidth;
 }
 
+static void addPropertyToPresentationalHintStyleUsingCache(Document& document, MutableStyleProperties& style, CSSPropertyID propertyID, const AtomString& value)
+{
+    if (value.isEmpty() || style.cssParserMode() != SVGAttributeMode || !isLonghand(propertyID)) {
+        style.setProperty(propertyID, value.string(), document.cssParserContext());
+        return;
+    }
+
+    CheckedRef svgExtensions = document.svgExtensions();
+    if (auto cachedValue = svgExtensions->cachedPresentationalHintValue(propertyID, value)) {
+        if (RefPtr parsedValue = WTF::move(*cachedValue))
+            style.addParsedProperty(CSSProperty(propertyID, parsedValue.releaseNonNull()));
+        return;
+    }
+
+    bool didFailParsing = true;
+    style.setProperty(propertyID, value.string(), document.cssParserContext(), IsImportant::No, &didFailParsing);
+
+    RefPtr<CSSValue> parsedValue;
+    if (!didFailParsing) {
+        parsedValue = style.getPropertyCSSValue(propertyID);
+        ASSERT(parsedValue);
+    }
+    svgExtensions->cachePresentationalHintValue(propertyID, value, WTF::move(parsedValue));
+}
+
 void SVGElement::collectPresentationalHintsForAttribute(const QualifiedName& name, const AtomString& value, MutableStyleProperties& style)
 {
     CSSPropertyID propertyID = cssPropertyIdForSVGAttributeName(name);
     if (propertyID != CSSPropertyID::Invalid)
-        addPropertyToPresentationalHintStyle(style, propertyID, value);
+        addPropertyToPresentationalHintStyleUsingCache(protect(document()), style, propertyID, value);
     else if (name.matches(XMLNames::langAttr) || (name.matches(HTMLNames::langAttr) && !hasAttributeWithoutSynchronization(XMLNames::langAttr)))
         mapLanguageAttributeToLocale(value, style);
 }
