@@ -2016,6 +2016,8 @@ void WebViewImpl::updateWindowAndViewFrames()
 
     updateTitlebarAdjacencyState();
 
+    m_page->willScheduleWindowAndViewFramesUpdate();
+
     if (m_didScheduleWindowAndViewFrameUpdate)
         return;
 
@@ -3011,6 +3013,7 @@ void WebViewImpl::pressureChangeWithEvent(NSEvent *event)
     if (event.phase != NSEventPhaseChanged && event.phase != NSEventPhaseBegan && event.phase != NSEventPhaseEnded)
         return;
 
+    m_page->noteMouseEventHandledForFrameUpdate();
     Ref webEvent = NativeWebMouseEvent::create(event, m_lastPressureEvent.get(), m_view.get().get(), WebEventInputSource::Default);
     m_page->handleMouseEvent(WTF::move(webEvent));
 
@@ -6953,6 +6956,8 @@ void WebViewImpl::nativeMouseEventHandler(NSEvent *event, WebEventInputSource in
         RELEASE_LOG(MouseHandling, "[pageProxyID=%lld] WebViewImpl::nativeMouseEventHandler: ignored event", m_page->identifier().toUInt64());
         return;
     }
+
+    m_page->noteMouseEventHandledForFrameUpdate();
 
     RetainPtr context = [m_view.get() inputContext];
     if (!context && m_pendingMouseEvents.isEmpty()) {
