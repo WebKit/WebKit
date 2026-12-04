@@ -60,6 +60,7 @@ private:
     void setColorSpaceOverride(const std::optional<PlatformVideoColorSpace>&) final;
 
     const Ref<LibWebRTCVPXInternalVideoDecoder> m_internalDecoder;
+    const Ref<WorkQueue> m_queue;
 };
 
 }

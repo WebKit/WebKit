@@ -78,7 +78,7 @@ static Ref<VideoDecoder::CreatePromise> createVideoDecoder(const String& codec, 
 
 class LibWebRTCVideoDecoderAdapterBackend final : public ThreadSafeRefCountedAndCanMakeThreadSafeWeakPtr<LibWebRTCVideoDecoderAdapterBackend> {
 public:
-    static Ref<LibWebRTCVideoDecoderAdapterBackend> create(String&& codec, Ref<WorkQueue>&& queue) { return adoptRef(*new LibWebRTCVideoDecoderAdapterBackend(WTF::move(codec), WTF::move(queue))); }
+    static Ref<LibWebRTCVideoDecoderAdapterBackend> create(String&& codec) { return adoptRef(*new LibWebRTCVideoDecoderAdapterBackend(WTF::move(codec))); }
 
     struct DecoderSettings {
         std::optional<PlatformVideoColorSpace> colorSpace;
@@ -94,7 +94,7 @@ public:
     void reset();
 
 private:
-    LibWebRTCVideoDecoderAdapterBackend(String&&, Ref<WorkQueue>&&);
+    LibWebRTCVideoDecoderAdapterBackend(String&&);
 
     void decodeOnQueue(VideoEncodedData&&, DecoderSettings&&);
     void createDecoder(DecoderSettings&&);
@@ -132,8 +132,8 @@ private:
     webrtc::DecodedImageCallback* m_callback WTF_GUARDED_BY_LOCK(m_callbackLock) { nullptr };
 };
 
-LibWebRTCVideoDecoderAdapterBackend::LibWebRTCVideoDecoderAdapterBackend(String&& codec, Ref<WorkQueue>&& queue)
-    : m_queue(WTF::move(queue))
+LibWebRTCVideoDecoderAdapterBackend::LibWebRTCVideoDecoderAdapterBackend(String&& codec)
+    : m_queue(WorkQueue::create("LibWebRTCVideoDecoderAdapter queue"_s, WorkQueue::QOS::UserInitiated))
     , m_codec(WTF::move(codec).isolatedCopy())
 {
 }
@@ -261,7 +261,8 @@ void LibWebRTCVideoDecoderAdapterBackend::startDecoderCreation()
         .description = { },
         .colorSpace = m_decoderSettings.colorSpace,
         .decoding = m_decoderSettings.hardwareAcceleration,
-        .pixelBuffer = VideoDecoder::HardwareBuffer::Yes
+        .pixelBuffer = VideoDecoder::HardwareBuffer::Yes,
+        .preferredQueue = m_queue.ptr()
     };
 
     createVideoDecoder(m_codec, config, [weakThis = ThreadSafeWeakPtr { *this }, decoderGeneration](auto&& result) {
@@ -369,8 +370,7 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(LibWebRTCVideoDecoderAdapter);
 LibWebRTCVideoDecoderAdapter::LibWebRTCVideoDecoderAdapter(Description&& description)
     : m_description(WTF::move(description).isolatedCopy())
     , m_hardwareAcceleration(m_description.hardwareAcceleration)
-    , m_queue(WorkQueue::create("LibWebRTCVideoDecoderAdapter queue"_s, WorkQueue::QOS::UserInteractive))
-    , m_backend(LibWebRTCVideoDecoderAdapterBackend::create(String { m_description.codec }, m_queue.copyRef()))
+    , m_backend(LibWebRTCVideoDecoderAdapterBackend::create(String { m_description.codec }))
 {
 }
 
@@ -382,7 +382,7 @@ LibWebRTCVideoDecoderAdapter::~LibWebRTCVideoDecoderAdapter()
 bool LibWebRTCVideoDecoderAdapter::Configure(const Settings&)
 {
     if (m_shouldCreateBackend) {
-        m_backend = LibWebRTCVideoDecoderAdapterBackend::create(String { m_description.codec }, m_queue.copyRef());
+        m_backend = LibWebRTCVideoDecoderAdapterBackend::create(String { m_description.codec });
         m_hardwareAcceleration = m_description.hardwareAcceleration;
         m_shouldCreateBackend = false;
     }

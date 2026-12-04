@@ -31,6 +31,7 @@
 #include <WebCore/VideoFrame.h>
 #include <wtf/CompletionHandler.h>
 #include <wtf/NativePromise.h>
+#include <wtf/WorkQueue.h>
 
 namespace WebCore {
 
@@ -52,6 +53,7 @@ public:
         ProcessIdentity resourceOwner { };
         VideoFrameRotation rotation { VideoFrameRotation::None };
         bool isMirrored { false };
+        RefPtr<WorkQueue> preferredQueue { };
     };
 
     struct DecodedFrame {

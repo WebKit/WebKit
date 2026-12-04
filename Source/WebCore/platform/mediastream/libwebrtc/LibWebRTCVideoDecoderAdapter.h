@@ -74,7 +74,6 @@ private:
 
     const Description m_description;
     WebCore::VideoDecoder::HardwareAcceleration m_hardwareAcceleration;
-    const Ref<WorkQueue> m_queue;
     bool m_shouldCreateBackend { false };
     Ref<LibWebRTCVideoDecoderAdapterBackend> m_backend;
 };
