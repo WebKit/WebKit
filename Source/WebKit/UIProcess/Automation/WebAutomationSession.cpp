@@ -1907,9 +1907,40 @@ void WebAutomationSession::didCreatePage(WebPageProxy& page)
     emitContextCreatedEvent(page);
 }
 
+// A page that script opens starts on its initial about:blank document, and window.open() of a URL that matches
+// about:blank only updates that document's URL: https://html.spec.whatwg.org/#window-open-steps. Neither is a
+// navigation, but WebKit commits the initial document, and loads about:blank when given that URL. A navigation that
+// a command or the client asked for is reported whatever the document it replaces.
+bool WebAutomationSession::isInitialAboutBlankOfOpenedPage(const WebFrameProxy& frame, const URL& url, std::optional<WebCore::NavigationIdentifier> navigationID) const
+{
+    if (!frame.isMainFrame() || !frame.isShowingInitialAboutBlank())
+        return false;
+
+    RefPtr page = frame.page();
+    if (!page || !page->openedByDOM())
+        return false;
+
+    if (!url.isEmpty() && !url.isAboutBlank())
+        return false;
+
+    for (auto& pending : borrow(m_bidiPendingNavigations)) {
+        if (pending->matches(frame))
+            return false;
+    }
+
+    if (navigationID) {
+        if (RefPtr navigation = protect(page->navigationState())->navigation(*navigationID); navigation && navigation->isRequestFromClientOrUserInput())
+            return false;
+    }
+    return true;
+}
+
 void WebAutomationSession::navigationStartedForFrame(const WebFrameProxy& frame, std::optional<WebCore::NavigationIdentifier> navigationID)
 {
     recordNavigationIDForPendingBidiNavigation(frame, navigationID);
+
+    if (isInitialAboutBlankOfOpenedPage(frame, frame.provisionalURL(), navigationID))
+        return;
 
     m_bidiProcessor->emitEventIfEnabled(BidiEventNames::BrowsingContext::NavigationStarted, bidiSubscriptionScopeForFrame(frame), [&] {
         m_bidiProcessor->browsingContextDomainNotifier().navigationStarted(effectiveHandleForWebFrameProxy(frame), navigationIDToProtocolString(navigationID), bidiTimestampNow(), frame.provisionalURL().string());
@@ -1919,9 +1950,11 @@ void WebAutomationSession::navigationStartedForFrame(const WebFrameProxy& frame,
 void WebAutomationSession::navigationCommittedForFrame(const WebFrameProxy& frame, std::optional<WebCore::NavigationIdentifier> navigationID)
 {
     auto frameHandle = effectiveHandleForWebFrameProxy(frame);
-    m_bidiProcessor->emitEventIfEnabled(BidiEventNames::BrowsingContext::NavigationCommitted, bidiSubscriptionScopeForFrame(frame), [&] {
-        m_bidiProcessor->browsingContextDomainNotifier().navigationCommitted(frameHandle, navigationIDToProtocolString(navigationID), bidiTimestampNow(), frame.url().string());
-    });
+    if (!isInitialAboutBlankOfOpenedPage(frame, frame.url(), navigationID)) {
+        m_bidiProcessor->emitEventIfEnabled(BidiEventNames::BrowsingContext::NavigationCommitted, bidiSubscriptionScopeForFrame(frame), [&] {
+            m_bidiProcessor->browsingContextDomainNotifier().navigationCommitted(frameHandle, navigationIDToProtocolString(navigationID), bidiTimestampNow(), frame.url().string());
+        });
+    }
 
     if (RefPtr page = frame.page()) {
         auto pageHandle = handleForWebPageProxy(*page);
