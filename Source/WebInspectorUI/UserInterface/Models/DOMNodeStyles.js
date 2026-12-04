@@ -245,6 +245,12 @@ WI.DOMNodeStyles = class DOMNodeStyles extends WI.Object
             while (currentNode && i < inheritedRulesPayload.length) {
                 var inheritedRulePayload = inheritedRulesPayload[i];
 
+                // COMPATIBILITY (macOS 27.3, iOS 27.3): CSS.InheritedStyleEntry.nodeId did not exist yet, so entries paired with the node's DOM ancestors in order.
+                if (inheritedRulePayload.nodeId)
+                    currentNode = WI.domManager.nodeForIdInTarget(inheritedRulePayload.nodeId, this._node.owningTarget);
+                if (!currentNode)
+                    break;
+
                 var inheritedRuleInfo = {node: currentNode};
                 inheritedRuleInfo.inlineStyle = inheritedRulePayload.inlineStyle ? this._parseStyleDeclarationPayload(inheritedRulePayload.inlineStyle, currentNode, true, null, WI.CSSStyleDeclaration.Type.Inline) : null;
                 inheritedRuleInfo.matchedRules = inheritedRulePayload.matchedCSSRules ? parseRuleMatchArrayPayload(inheritedRulePayload.matchedCSSRules, currentNode, true) : [];

@@ -10,3 +10,7 @@ PASS: Should find the inner ::slotted(*) rule (second/forwarded shadow tree).
 PASS: The inner ::slotted(*) rule should include its `color` property.
 PASS: The `color` property should be `red`.
 
+-- Running test case: CSS.ShadowSlottedNestedStyle.DeeplySlottedInheritedStyles
+PASS: getMatchedStylesForNode should not fail.
+PASS: The first four inherited entries should be the outer slot, the inner slot, the inner host and the outer host.
+

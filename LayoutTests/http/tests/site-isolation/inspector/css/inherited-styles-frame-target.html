@@ -1,0 +1,79 @@
+<script src="../../../inspector/resources/inspector-test.js"></script>
+<script src="../debugger/resources/site-isolation-debugger-test-utilities.js"></script>
+<script>
+    function test() {
+        let suite = InspectorTest.createAsyncSuite("SiteIsolation.CSS.InheritedStyles.FrameTarget");
+
+        let childFrameTarget;
+        let frameDoc;
+
+        function querySelector(node, selector) {
+            return new Promise((resolve) => node.querySelector(selector, resolve));
+        }
+
+        suite.addTestCase({
+            name: "SiteIsolation.CSS.InheritedStyles.FrameTarget.Setup",
+            description: "Find the child frame target and its document.",
+            async test() {
+                let frameTargets = WI.targets.filter((t) => t.type === WI.TargetType.Frame);
+                let urlTargetMap = await fetchDocumentURLsForTargets(frameTargets);
+                let mainFrameTarget = urlTargetMap.get(WI.networkManager.mainFrame.url);
+                childFrameTarget = frameTargets.find((t) => t !== mainFrameTarget);
+                InspectorTest.expectNotNull(childFrameTarget, "Should find a child frame target.");
+
+                frameDoc = WI.domManager.frameTargetDocumentForTarget(childFrameTarget);
+                if (!frameDoc) {
+                    let event = await WI.domManager.awaitEvent(WI.DOMManager.Event.FrameDocumentAvailable);
+                    frameDoc = event.data.document;
+                }
+                InspectorTest.expectNotNull(frameDoc, "Should find the child frame document.");
+            }
+        });
+
+        suite.addTestCase({
+            name: "SiteIsolation.CSS.InheritedStyles.FrameTarget.PseudoElementInheritsFromHost",
+            description: "A ::before node in a cross-origin frame should inherit from its originating element.",
+            async test() {
+                let hostNodeId = await querySelector(frameDoc, "#pseudo-host");
+                let hostNode = WI.domManager.nodeForId(hostNodeId);
+                InspectorTest.expectNotNull(hostNode, "Should find the #pseudo-host element.");
+
+                let beforeNode = hostNode.beforePseudoElement();
+                InspectorTest.expectNotNull(beforeNode, "Should find the ::before pseudo element node.");
+
+                let nodeStyles = WI.cssManager.stylesForNode(beforeNode);
+                await nodeStyles.refresh();
+
+                InspectorTest.expectGreaterThan(nodeStyles.inheritedRules.length, 0, "::before node should have inherited styles.");
+                InspectorTest.expectEqual(nodeStyles.inheritedRules[0].node, hostNode, "The first inherited entry should be the originating element.");
+            }
+        });
+
+        suite.addTestCase({
+            name: "SiteIsolation.CSS.InheritedStyles.FrameTarget.ShadowTreeElementInheritsFromHost",
+            description: "An element in a shadow tree in a cross-origin frame should inherit from the shadow host.",
+            async test() {
+                let hostNodeId = await querySelector(frameDoc, "#shadow-host");
+                let hostNode = WI.domManager.nodeForId(hostNodeId);
+                InspectorTest.expectNotNull(hostNode, "Should find the #shadow-host element.");
+
+                let innerNodeId = await querySelector(hostNode.shadowRoots()[0], "#inner");
+                let innerNode = WI.domManager.nodeForId(innerNodeId);
+                InspectorTest.expectNotNull(innerNode, "Should find the #inner element inside the shadow tree.");
+
+                let nodeStyles = WI.cssManager.stylesForNode(innerNode);
+                await nodeStyles.refresh();
+
+                InspectorTest.expectGreaterThan(nodeStyles.inheritedRules.length, 0, "Shadow tree element should have inherited styles.");
+                InspectorTest.expectEqual(nodeStyles.inheritedRules[0].node, hostNode, "The first inherited entry should be the shadow host.");
+            }
+        });
+
+        suite.runTestCasesAndFinish();
+    }
+</script>
+
+<body onload="runTest()">
+    <p>Test that nodes in a cross-origin iframe get inherited styles under site isolation.</p>
+    <iframe src="http://localhost:8000/site-isolation/inspector/css/resources/frame-with-inherited-styles.html"></iframe>
+</body>

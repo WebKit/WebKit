@@ -751,6 +751,7 @@ WI.CSSManager = class CSSManager extends WI.Object
     {
         var node = event.target;
 
+        // FIXME: <https://webkit.org/b/333950> Changes to a slot-chain ancestor do not refresh a slotted element's inherited styles.
         for (var key in this._nodeStylesMap) {
             var nodeStyles = this._nodeStylesMap[key];
             if (nodeStyles.node !== node && !nodeStyles.node.isDescendant(node))
@@ -763,6 +764,7 @@ WI.CSSManager = class CSSManager extends WI.Object
     {
         var node = event.target;
 
+        // FIXME: <https://webkit.org/b/333950> Changes to a slot-chain ancestor do not refresh a slotted element's inherited styles.
         for (var key in this._nodeStylesMap) {
             var nodeStyles = this._nodeStylesMap[key];
             if (nodeStyles.node !== node && !nodeStyles.node.isDescendant(node))

@@ -1,0 +1,19 @@
+<style>
+    #pseudo-host {
+        color: blue;
+    }
+
+    #pseudo-host::before {
+        content: "x";
+    }
+
+    #shadow-host {
+        color: red;
+    }
+</style>
+<p id="pseudo-host">host</p>
+<div id="shadow-host"></div>
+<script>
+    let shadowRoot = document.getElementById("shadow-host").attachShadow({mode: "open"});
+    shadowRoot.innerHTML = "<span id='inner'>inner</span>";
+</script>
