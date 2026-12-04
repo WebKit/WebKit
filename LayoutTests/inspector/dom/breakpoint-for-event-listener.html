@@ -19,9 +19,32 @@ function clickButton2() {
     document.getElementById("button2").click();
 }
 
+function handleButton3Click(event) {
+    TestPage.dispatchEventToFrontend("TestPageButton3Click");
+}
+
+function addButton3OnceListener() {
+    document.getElementById("button3").addEventListener("click", handleButton3Click, {once: true});
+}
+
+function clickButton3() {
+    document.getElementById("button3").click();
+}
+
+function addButton4OnceResolveListener() {
+    new Promise((resolve) => document.getElementById("button4").addEventListener("click", resolve, {once: true}));
+}
+
+function clickButton4() {
+    document.getElementById("button4").click();
+    setTimeout(() => TestPage.dispatchEventToFrontend("TestPageButton4AfterClick"));
+}
+
 function test() {
     let button1Node = null;
     let button2Node = null;
+    let button3Node = null;
+    let button4Node = null;
 
     async function getClickEventListener(nodeId) {
         let {listeners} = await DOMAgent.getEventListenersForNode(nodeId);
@@ -359,6 +382,60 @@ function test() {
     });
 
     suite.addTestCase({
+        name: "DOM.setBreakpointForEventListener.Once",
+        description: "Check that the debugger pauses for a {once: true} event listener of the inspected node.",
+        async test() {
+            await DOMAgent.setInspectedNode(button3Node.id);
+            await InspectorTest.evaluateInPage(`addButton3OnceListener()`);
+
+            let breakpoint = await setBreakpointForClickEventListener(button3Node);
+
+            let pauseCount = 0;
+            let listener = WI.debuggerManager.addEventListener(WI.DebuggerManager.Event.Paused, (event) => {
+                ++pauseCount;
+                WI.debuggerManager.resume();
+            });
+
+            InspectorTest.log("Triggering breakpoint...");
+            await Promise.all([
+                InspectorTest.awaitEvent("TestPageButton3Click"),
+                InspectorTest.evaluateInPage(`clickButton3()`),
+            ]);
+            InspectorTest.expectEqual(pauseCount, 1, "Should pause.");
+
+            breakpoint.remove();
+            WI.debuggerManager.removeEventListener(WI.DebuggerManager.Event.Paused, listener);
+        },
+    });
+
+    suite.addTestCase({
+        name: "DOM.setBreakpointForEventListener.OnceWithoutScript",
+        description: "Check that a breakpoint on a {once: true} event listener that runs no script does not pause later script.",
+        async test() {
+            await DOMAgent.setInspectedNode(button4Node.id);
+            await InspectorTest.evaluateInPage(`addButton4OnceResolveListener()`);
+
+            let breakpoint = await setBreakpointForClickEventListener(button4Node);
+
+            let pauseCount = 0;
+            let listener = WI.debuggerManager.addEventListener(WI.DebuggerManager.Event.Paused, (event) => {
+                ++pauseCount;
+                WI.debuggerManager.resume();
+            });
+
+            InspectorTest.log("Triggering breakpoint...");
+            await Promise.all([
+                InspectorTest.awaitEvent("TestPageButton4AfterClick"),
+                InspectorTest.evaluateInPage(`clickButton4()`),
+            ]);
+            InspectorTest.expectEqual(pauseCount, 0, "Should not pause.");
+
+            breakpoint.remove();
+            WI.debuggerManager.removeEventListener(WI.DebuggerManager.Event.Paused, listener);
+        },
+    });
+
+    suite.addTestCase({
         name: "DOM.setBreakpointForEventListener.Invalid",
         description: "Invalid event listener identifiers should cause an error.",
         test(resolve, reject) {
@@ -388,10 +465,14 @@ function test() {
         Promise.all([
             documentNode.querySelector("#button1"),
             documentNode.querySelector("#button2"),
+            documentNode.querySelector("#button3"),
+            documentNode.querySelector("#button4"),
         ])
-        .then(([button1Id, button2Id]) => {
+        .then(([button1Id, button2Id, button3Id, button4Id]) => {
             button1Node = WI.domManager.nodeForId(button1Id);
             button2Node = WI.domManager.nodeForId(button2Id);
+            button3Node = WI.domManager.nodeForId(button3Id);
+            button4Node = WI.domManager.nodeForId(button4Id);
 
             suite.runTestCasesAndFinish();
         })
@@ -407,6 +488,8 @@ function test() {
     <p>Testing DOMAgent.setBreakpointForEventListener and DOMAgent.removeBreakpointForEventListener.</p>
     <button id="button1"></button>
     <button id="button2"></button>
+    <button id="button3"></button>
+    <button id="button4"></button>
     <script>
         document.getElementById("button1").addEventListener("click", handleButton1Click);
         document.getElementById("button2").addEventListener("click", handleButton2Click);

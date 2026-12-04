@@ -111,6 +111,14 @@ Triggering breakpoint...
 PASS: Should execute breakpoint action.
 PASS: Should not pause.
 
+-- Running test case: DOM.setBreakpointForEventListener.Once
+Triggering breakpoint...
+PASS: Should pause.
+
+-- Running test case: DOM.setBreakpointForEventListener.OnceWithoutScript
+Triggering breakpoint...
+PASS: Should not pause.
+
 -- Running test case: DOM.setBreakpointForEventListener.Invalid
 PASS: Should produce an error.
 Error: Missing event listener for given eventListenerId

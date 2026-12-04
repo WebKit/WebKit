@@ -132,6 +132,7 @@ void InspectorDOMDebuggerAgent::disable()
     m_pauseOnAllListenersBreakpoint = nullptr;
     m_pauseOnAllTimeoutsBreakpoint = nullptr;
     m_pauseOnAllAnimationFramesBreakpoint = nullptr;
+    m_scheduledListenerBreakpoints.clear();
 
     m_urlBreakpoints.clear();
     m_pauseOnAllURLsBreakpoint = nullptr;
@@ -365,8 +366,11 @@ void InspectorDOMDebuggerAgent::willHandleEvent(ScriptExecutionContext& scriptEx
             }
         }
     }
-    if (!breakpoint)
+    if (!breakpoint) {
         breakpoint = breakpointForEventListener(agents, event, registeredEventListener, &matchedPageDOMAgent);
+        if (breakpoint)
+            m_scheduledListenerBreakpoints.set(&registeredEventListener, *breakpoint);
+    }
     if (!breakpoint)
         return;
 
@@ -395,6 +399,8 @@ void InspectorDOMDebuggerAgent::didHandleEvent(ScriptExecutionContext& scriptExe
     // `event.target()->scriptExecutionContext()` can change between `willHandleEvent` and `didHandleEvent`. Here it
     // could also be nullptr. The passed `scriptExecutionContext` parameter here will always match in companion calls to
     // `willHandleEvent` and `didHandleEvent`, and will not be null.
+    RefPtr scheduledListenerBreakpoint = m_scheduledListenerBreakpoints.take(&registeredEventListener);
+
     auto state = globalObjectFor(scriptExecutionContext, registeredEventListener.callback());
     auto injectedScript = CheckedRef { injectedScriptManagerForContext(scriptExecutionContext) }->injectedScriptFor(state);
     if (injectedScript.hasNoValue())
@@ -426,10 +432,8 @@ void InspectorDOMDebuggerAgent::didHandleEvent(ScriptExecutionContext& scriptExe
             }
         }
     }
-    if (!breakpoint) {
-        Ref agents = m_instrumentingAgents.get();
-        breakpoint = breakpointForEventListener(agents, event, registeredEventListener);
-    }
+    if (!breakpoint)
+        breakpoint = WTF::move(scheduledListenerBreakpoint);
     if (!breakpoint)
         return;
 
