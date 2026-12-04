@@ -25,7 +25,7 @@
 #include <wtf/Forward.h>
 #include <wtf/HashMap.h>
 #include <wtf/HashSet.h>
-#include <wtf/ListHashSet.h>
+#include <wtf/OrderedHashSet.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/URLHash.h>
 #include <wtf/WeakHashSet.h>
@@ -122,7 +122,7 @@ private:
     WeakListHashSet<SVGFontFaceElement, WeakPtrImplWithEventTargetData> m_svgFontFaceElements;
     const UniqueRef<SVGResourcesCache> m_resourcesCache;
 
-    ListHashSet<Ref<SVGElement>> m_rebuildElements;
+    OrderedHashSet<Ref<SVGElement>> m_rebuildElements;
     bool m_areAnimationsPaused { false };
 
     HashMap<SVGExternalResourceKey, Ref<IsolatedSVGDocumentContext>> m_externalSVGDocuments;

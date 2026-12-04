@@ -152,7 +152,7 @@ void SVGDocumentExtensions::addElementToRebuild(SVGElement& element)
 
 void SVGDocumentExtensions::removeElementToRebuild(SVGElement& element)
 {
-    m_rebuildElements.remove(Ref { element });
+    m_rebuildElements.remove(element);
 }
 
 void SVGDocumentExtensions::rebuildElements()
