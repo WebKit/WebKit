@@ -20227,6 +20227,19 @@ void WebPageProxy::deleteSurrounding(int64_t offset, unsigned characterCount)
     });
 }
 
+// A selection set by the input method is an edit like the others: it goes behind the keys and edits queued before it,
+// and what the input method does next counts from where it leaves the caret.
+void WebPageProxy::setSelectionForInputMethod(int64_t start, int64_t end)
+{
+    if (!hasRunningProcess())
+        return;
+
+    sendOrQueueInputMethodEdit([start, end, editID = nextInputMethodEditID()](WebPageProxy& page) {
+        page.inputMethodEditWasSent(page.focusedOrMainFrameProcess(), editID);
+        page.sendToFocusedOrMainFrameProcess(Messages::WebPage::SetSelectionForInputMethod(start, end, editID));
+    });
+}
+
 // Input method edits are numbered in the order the input method makes them, so that an EditorState can say which of
 // them it includes. The numbers come from this process, so they stay in one sequence when the edits go to different
 // web processes.

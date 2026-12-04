@@ -65,6 +65,7 @@ enum {
     COMMITTED,
 
     DELETE_SURROUNDING,
+    SET_SELECTION,
 
     LAST_SIGNAL
 };
@@ -377,6 +378,47 @@ static void webkit_input_method_context_class_init(WebKitInputMethodContextClass
         G_TYPE_NONE, 2,
         G_TYPE_INT,
         G_TYPE_UINT);
+
+    /**
+     * WebKitInputMethodContext::set-selection:
+     * @context: the #WebKitInputMethodContext on which the signal is emitted
+     * @start: the offset of the start of the new selection from the start of the current one, in UTF-16 code units
+     * @end: the offset of the end of the new selection from the start of the current one, in UTF-16 code units
+     *
+     * Emitted when the input method wants to move the cursor or to select text.
+     * Both @start and @end are counted from the start of the current selection, or from
+     * the cursor if there is no selection, like the offset of #WebKitInputMethodContext::delete-surrounding:
+     * a negative value means a position before it. If @start and @end are equal the
+     * cursor is moved there and nothing is selected. If @end is before @start, the text
+     * between them is selected just the same.
+     *
+     * If there is a preedit string, it is removed first and the offsets are counted
+     * from the position where it started; the input method has to emit
+     * #WebKitInputMethodContext::preedit-changed again to keep it.
+     *
+     * A position before the start of the editable text is not valid and the signal is
+     * ignored. A position after its end is moved to the end.
+     *
+     * The change is made in order with the text committed and deleted, and with the
+     * key events not handled by the input method: what the input method does next
+     * applies to the new selection.
+     *
+     * Both @start and @end are counted in UTF-16 code units, not in characters:
+     * a character outside the Basic Multilingual Plane, like most emoji, counts as 2.
+     * Note that the indexes passed to webkit_input_method_context_notify_surrounding() are in bytes instead.
+     *
+     * Since: 2.56
+     */
+    signals[SET_SELECTION] = g_signal_new(
+        "set-selection",
+        G_TYPE_FROM_CLASS(klass),
+        G_SIGNAL_RUN_LAST,
+        G_STRUCT_OFFSET(WebKitInputMethodContextClass, set_selection),
+        nullptr, nullptr,
+        g_cclosure_marshal_generic,
+        G_TYPE_NONE, 2,
+        G_TYPE_INT,
+        G_TYPE_INT);
 }
 
 void webkitInputMethodContextSetWebView(WebKitInputMethodContext* context, WebKitWebView* webView)

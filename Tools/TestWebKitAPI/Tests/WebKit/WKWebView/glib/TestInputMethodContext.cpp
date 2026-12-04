@@ -2730,6 +2730,37 @@ static void testWebKitInputMethodContextPlatformHints(InputMethodTest* test, gco
     webkit_input_method_context_set_input_hints(context, WEBKIT_INPUT_HINT_LOWERCASE);
     g_assert_cmpuint(wpe_input_method_context_get_input_hints(platformContext), ==, WPE_INPUT_HINT_NO_SPELLCHECK | WPE_INPUT_HINT_LOWERCASE);
 }
+
+static void testWebKitInputMethodContextPlatformSetSelection(InputMethodTest* test, gconstpointer)
+{
+    if (!test->m_display) {
+        g_test_skip("The WPE legacy API has no platform input method context");
+        return;
+    }
+
+    GRefPtr<WebKitWebView> webView = adoptGRef(WEBKIT_WEB_VIEW(g_object_new(WEBKIT_TYPE_WEB_VIEW, nullptr)));
+    test->assertObjectIsDeletedWhenTestFinishes(G_OBJECT(webView.get()));
+    auto* context = webkit_web_view_get_input_method_context(webView.get());
+    auto* platformContext = WPE_INPUT_METHOD_CONTEXT(g_object_get_data(G_OBJECT(webkit_web_view_get_wpe_view(webView.get())), "wpe-mock-input-method-context"));
+    g_assert_nonnull(platformContext);
+
+    // A selection set by the platform input method context reaches the web view's context as it was given.
+    struct Selection {
+        int start { 0 };
+        int end { 0 };
+        unsigned count { 0 };
+    } selection;
+    auto handlerID = g_signal_connect(context, "set-selection", G_CALLBACK(+[](WebKitInputMethodContext*, int start, int end, Selection* selection) {
+        selection->start = start;
+        selection->end = end;
+        selection->count++;
+    }), &selection);
+    g_signal_emit_by_name(platformContext, "set-selection", -3, 2, nullptr);
+    g_signal_handler_disconnect(context, handlerID);
+    g_assert_cmpuint(selection.count, ==, 1);
+    g_assert_cmpint(selection.start, ==, -3);
+    g_assert_cmpint(selection.end, ==, 2);
+}
 #endif
 
 static void testWebKitInputMethodContextInputMode(InputMethodTest* test, gconstpointer)
@@ -3060,6 +3091,7 @@ static void testWebKitInputMethodContextTypeChange(InputMethodTest* test, gconst
 //                              at the end by default
 //   preedit-end                preedit-changed with no preedit, then preedit-finished
 //   delete OFFSET COUNT        delete-surrounding, in WebKit's units (UTF-16 code units)
+//   select START END           set-selection, both counted from the selection start in UTF-16 code units
 //   key NAME                   a key press and release that goes through the input method: a single ASCII
 //                              character, BackSpace, Return, space, Left, Right or Shift
 //   click X Y                  a click at a point of the view (the field is at the top left, 300x60)
@@ -3079,7 +3111,7 @@ static void testWebKitInputMethodContextTypeChange(InputMethodTest* test, gconst
 //
 // Android InputConnection calls map onto these: commitText → commit; setComposingText → preedit;
 // finishComposingText → commit of the composing text, then preedit-end; deleteSurroundingText(before, after) →
-// delete -before before+after; sendKeyEvent → key.
+// delete -before before+after; setSelection(start, end) → select start-cursor end-cursor; sendKeyEvent → key.
 struct InputMethodTranscript {
     const char* name;
     const char* steps;
@@ -3340,6 +3372,59 @@ static const InputMethodTranscript inputMethodTranscripts[] = {
         expect-composition ""
         expect-resets 0
     )T" },
+    // The input method selects text it committed and replaces it, then moves the caret to the start of the field and
+    // types there, without waiting for the page in between. It made the selections itself, so it isn't reset.
+    { "set-selection-then-commit", R"T(
+        commit abcdef
+        wait 100
+        select -4 -2
+        wait 100
+        commit X
+        select -3 -3
+        commit Y
+        expect YabXef
+        expect-composition ""
+        expect-resets 0
+    )T" },
+    // A caret move alone, as an on-screen keyboard's cursor keys make it.
+    { "set-selection-moves-caret", R"T(
+        commit abc
+        wait 100
+        select -2 -2
+        wait 100
+        commit X
+        expect aXbc
+        expect-composition ""
+        expect-resets 0
+    )T" },
+    // A position before the start of the field is refused and one after its end is moved to the end; an end before
+    // the start selects the same text.
+    { "set-selection-out-of-range", R"T(
+        commit abc
+        wait 100
+        select -5 -5
+        commit d
+        wait 100
+        select -1 -3
+        commit X
+        wait 100
+        select 5 5
+        commit e
+        expect aXde
+        expect-composition ""
+        expect-resets 0
+    )T" },
+    // A selection set during a composition removes the composition first and counts from where it started.
+    { "set-selection-during-composition", R"T(
+        commit ab
+        wait 100
+        preedit xy
+        wait 100
+        select -1 -1
+        commit Z
+        expect aZb
+        expect-resets 0
+    )T" },
 };
 
 // Transcripts that only make sense with the field in a cross-site frame.
@@ -3575,6 +3660,10 @@ static void replayInputMethodTranscript(InputMethodTest* test, const InputMethod
             g_signal_emit_by_name(test->m_context.get(), "preedit-finished", nullptr);
         } else if (!g_strcmp0(command, "delete")) {
             test->deleteSurrounding(atoi(argv.get()[1]), atoi(argv.get()[2]));
+        } else if (!g_strcmp0(command, "select")) {
+            auto start = static_cast<int>(g_ascii_strtoll(argv.get()[1], nullptr, 10));
+            auto end = static_cast<int>(g_ascii_strtoll(argv.get()[2], nullptr, 10));
+            g_signal_emit_by_name(test->m_context.get(), "set-selection", start, end, nullptr);
         } else if (!g_strcmp0(command, "key")) {
             test->keyStroke(transcriptKeyval(argv.get()[1]));
         } else if (!g_strcmp0(command, "click")) {
@@ -3766,6 +3855,7 @@ void beforeAll()
     InputMethodTest::add("WebKitInputMethodContext", "content-type", testWebKitInputMethodContextContentType);
 #if ENABLE(WPE_PLATFORM)
     InputMethodTest::add("WebKitInputMethodContext", "platform-hints", testWebKitInputMethodContextPlatformHints);
+    InputMethodTest::add("WebKitInputMethodContext", "platform-set-selection", testWebKitInputMethodContextPlatformSetSelection);
 #endif
     InputMethodTest::add("WebKitInputMethodContext", "read-only", testWebKitInputMethodContextReadOnly);
     InputMethodTest::add("WebKitInputMethodContext", "read-only-change", testWebKitInputMethodContextReadOnlyChange);

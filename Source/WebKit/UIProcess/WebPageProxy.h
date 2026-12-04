@@ -1513,6 +1513,7 @@ public:
 #if PLATFORM(GTK) || PLATFORM(WPE)
     void cancelComposition(const String& compositionString);
     void deleteSurrounding(int64_t offset, unsigned characterCount);
+    void setSelectionForInputMethod(int64_t start, int64_t end);
     void sendOrQueueInputMethodEdit(Function<void(WebPageProxy&)>&&);
     void queuedKeyEventWasSent();
     InputMethodEditIdentifier nextInputMethodEditID();

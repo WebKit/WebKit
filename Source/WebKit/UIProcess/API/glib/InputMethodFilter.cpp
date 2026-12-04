@@ -68,6 +68,11 @@ void InputMethodFilter::deleteSurroundingCallback(InputMethodFilter* filter, int
     filter->deleteSurrounding(offset, characterCount);
 }
 
+void InputMethodFilter::setSelectionCallback(InputMethodFilter* filter, int start, int end)
+{
+    filter->setSelection(start, end);
+}
+
 void InputMethodFilter::setContext(WebKitInputMethodContext* context)
 {
     if (m_context) {
@@ -91,6 +96,7 @@ void InputMethodFilter::setContext(WebKitInputMethodContext* context)
     g_signal_connect_swapped(m_context.get(), "preedit-finished", G_CALLBACK(preeditFinishedCallback), this);
     g_signal_connect_swapped(m_context.get(), "committed", G_CALLBACK(committedCallback), this);
     g_signal_connect_swapped(m_context.get(), "delete-surrounding", G_CALLBACK(deleteSurroundingCallback), this);
+    g_signal_connect_swapped(m_context.get(), "set-selection", G_CALLBACK(setSelectionCallback), this);
 
     notifyContentType();
 
@@ -447,8 +453,9 @@ bool InputMethodFilter::applyPendingEdit(Surrounding& surrounding, const Pending
         if (!edit.text.isEmpty())
             replace(selectionStart, selectionEnd, { });
         return true;
-    case PendingEdit::Type::Delete: {
-        // Counted from the start of the selection; an offset before the start of the field deletes nothing. A
+    case PendingEdit::Type::Delete:
+    case PendingEdit::Type::SetSelection: {
+        // Counted from the start of the selection; an offset before the start of the field does nothing. A
         // boundary inside a surrogate pair is moved out of it.
         if (edit.offset < -static_cast<int64_t>(selectionStart))
             return true;
@@ -463,7 +470,12 @@ bool InputMethodFilter::applyPendingEdit(Surrounding& surrounding, const Pending
             if (splitsSurrogatePair(end))
                 ++end;
         }
-        replace(start, end, { });
+        if (edit.type == PendingEdit::Type::Delete)
+            replace(start, end, { });
+        else {
+            surrounding.cursorPosition = start;
+            surrounding.selectionPosition = end;
+        }
         return true;
     }
     case PendingEdit::Type::Key:
@@ -697,6 +709,23 @@ void InputMethodFilter::deleteSurrounding(int offset, unsigned characterCount)
     auto lastEditID = page().lastInputMethodEditID();
     webkitWebViewDeleteSurrounding(webView, offset, characterCount);
     inputMethodEditWasMade(lastEditID, { PendingEdit::Type::Delete, { }, offset, characterCount });
+}
+
+void InputMethodFilter::setSelection(int start, int end)
+{
+    if (!isEnabled())
+        return;
+
+    // The web process removes the composition before moving the selection, so a preedit sent again is a new one.
+    m_preedit = { };
+
+    auto* webView = webkitInputMethodContextGetWebView(m_context.get());
+    ASSERT(webView);
+    auto lastEditID = page().lastInputMethodEditID();
+    webkitWebViewSetSelectionForInputMethod(webView, start, end);
+    // The input method moved the selection itself, so the state that shows it there isn't a change by the page.
+    auto [first, last] = std::minmax<int64_t>(start, end);
+    inputMethodEditWasMade(lastEditID, { PendingEdit::Type::SetSelection, { }, first, static_cast<unsigned>(last - first) });
 }
 
 void InputMethodFilter::cancelComposition()

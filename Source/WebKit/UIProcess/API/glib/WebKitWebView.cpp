@@ -3407,6 +3407,11 @@ void webkitWebViewDeleteSurrounding(WebKitWebView* webView, int offset, unsigned
     getPage(webView).deleteSurrounding(offset, characterCount);
 }
 
+void webkitWebViewSetSelectionForInputMethod(WebKitWebView* webView, int start, int end)
+{
+    getPage(webView).setSelectionForInputMethod(start, end);
+}
+
 #if PLATFORM(WPE)
 bool webkitWebViewShowOptionMenu(WebKitWebView* webView, const IntRect& rect, WebKitOptionMenu* menu)
 {
