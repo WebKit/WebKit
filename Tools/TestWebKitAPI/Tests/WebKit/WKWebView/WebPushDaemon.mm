@@ -2364,7 +2364,7 @@ TEST_F(WebPushDBuiltInWebCentersTest, ShowNotificationDropsOversizedNotification
 
 TEST_F(WebPushDBuiltInWebCentersTest, ShowNotificationSkipsTurnedOffWebCenter)
 {
-    static constexpr auto centerIdentifier = "web.com.apple.WebKit.TestWebKitAPI.example.com"_s;
+    static constexpr auto centerIdentifier = "web.com.apple.WebKit.TestWebKitAPI@example.com"_s;
     setWebCenterNotificationsDisabled(centerIdentifier, true);
 
     auto& webView = webViews().first();
@@ -2385,7 +2385,7 @@ TEST_F(WebPushDBuiltInWebCentersTest, ShowNotificationSkipsTurnedOffWebCenter)
 
     auto notifications = webCenterNotifications();
     ASSERT_EQ(notifications.size(), 1u);
-    EXPECT_WK_STREQ(notifications[0], "web.com.apple.WebKit.TestWebKitAPI.example.com|notification|example.com||headTruncateSubtitle|notificationData");
+    EXPECT_WK_STREQ(notifications[0], "web.com.apple.WebKit.TestWebKitAPI@example.com|notification|example.com||headTruncateSubtitle|notificationData");
 }
 
 #endif // HAVE(FULL_FEATURED_USER_NOTIFICATIONS)
@@ -3412,7 +3412,7 @@ TEST_F(WebPushDBuiltInWebCentersTest, DeclarativePushNotificationIsShownOnSiteWe
     // The app's delegate isn't asked to show it (the test delegate RELEASE_ASSERTs if it is).
     auto notifications = webCenterNotifications();
     ASSERT_EQ(notifications.size(), 1u);
-    EXPECT_TRUE(notifications[0].startsWith("web.com.apple.WebKit.TestWebKitAPI.example.com|Gotcha!|"_s));
+    EXPECT_TRUE(notifications[0].startsWith("web.com.apple.WebKit.TestWebKitAPI@example.com|Gotcha!|"_s));
 }
 #endif // HAVE(FULL_FEATURED_USER_NOTIFICATIONS)
 
