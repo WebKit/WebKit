@@ -1527,6 +1527,12 @@ void CompositorCoordinator::getSupportedFeatures(WebPageProxy& page)
     }
 #endif // PLATFORM(VISION)
 #endif
+#if ENABLE(WEBXR_LAYERS)
+    if (!m_supportedVRFeatures.isEmpty() && !m_supportedVRFeatures.contains(PlatformXR::SessionFeature::Layers))
+        m_supportedVRFeatures.append(PlatformXR::SessionFeature::Layers);
+    if (!m_supportedARFeatures.isEmpty() && !m_supportedARFeatures.contains(PlatformXR::SessionFeature::Layers))
+        m_supportedARFeatures.append(PlatformXR::SessionFeature::Layers);
+#endif
 }
 
 std::optional<size_t> CompositorCoordinator::indexOfReusableTextures(id<MTLTexture> colorTexture, id<MTLTexture> depthTexture)

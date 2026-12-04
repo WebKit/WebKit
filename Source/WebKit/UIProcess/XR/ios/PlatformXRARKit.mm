@@ -91,6 +91,9 @@ void ARKitCoordinator::getPrimaryDeviceInfo(WebPageProxy&, DeviceInfoCallback&& 
     deviceInfo.arFeatures.append(PlatformXR::SessionFeature::ReferenceSpaceTypeLocalFloor);
     deviceInfo.arFeatures.append(PlatformXR::SessionFeature::ReferenceSpaceTypeLocal);
     deviceInfo.arFeatures.append(PlatformXR::SessionFeature::ReferenceSpaceTypeViewer);
+#if ENABLE(WEBXR_LAYERS)
+    deviceInfo.arFeatures.append(PlatformXR::SessionFeature::Layers);
+#endif
 
     callback(WTF::move(deviceInfo));
 }
