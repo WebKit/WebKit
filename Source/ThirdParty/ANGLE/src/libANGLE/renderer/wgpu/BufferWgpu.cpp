@@ -93,10 +93,17 @@ angle::Result BufferWgpu::setData(const gl::Context *context,
     if (!mBuffer.valid() || mBuffer.requestedSize() != size ||
         (hasData && !mBuffer.canMapForWrite()))
     {
+        bool replacesBuffer = mBuffer.valid();
+
         // Allocate a new buffer
         ANGLE_TRY(mBuffer.initBuffer(wgpu, device, size,
                                      GetDefaultWGPUBufferUsageForBinding(target),
                                      webgpu::MapAtCreation::Yes));
+
+        if (replacesBuffer)
+        {
+            feedback->internalMemoryAllocationChanged = true;
+        }
     }
 
     if (hasData)
