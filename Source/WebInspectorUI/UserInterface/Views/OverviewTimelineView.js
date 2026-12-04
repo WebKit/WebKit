@@ -343,7 +343,8 @@ WI.OverviewTimelineView = class OverviewTimelineView extends WI.TimelineView
         }
 
         if (!dataGridNode.parent) {
-            let parentDataGridNode = sourceCodeTimeline.sourceCodeLocation ? this._addResourceToDataGridIfNeeded(sourceCodeTimeline.sourceCode) : null;
+            let sourceCode = sourceCodeTimeline.sourceCode;
+            let parentDataGridNode = sourceCodeTimeline.sourceCodeLocation && sourceCode instanceof WI.Resource ? this._addResourceToDataGridIfNeeded(sourceCode) : null;
             this._insertDataGridNode(dataGridNode, parentDataGridNode);
         }
     }
