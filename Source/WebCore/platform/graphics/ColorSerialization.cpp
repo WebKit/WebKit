@@ -77,41 +77,12 @@ static String normalizedAlphaNumericComponent(const auto& color)
     return numericComponent(color.unresolved().alpha);
 }
 
-static String serializationForCSS(const A98RGB<float>&, bool useColorFunctionSerialization);
-static String serializationForHTML(const A98RGB<float>&, bool useColorFunctionSerialization);
-static String serializationForRenderTreeAsText(const A98RGB<float>&, bool useColorFunctionSerialization);
+// Every RGB and XYZ type but sRGB, which has legacy forms, serializes using color().
+template<typename ColorType> concept AlwaysSerializesUsingColorFunction = ColorTypeWithComponentType<ColorType, float> && (RGBColorType<ColorType> || XYZColorType<ColorType>) && !std::same_as<ColorType, SRGBA<float>>;
 
-static String serializationForCSS(const DisplayP3<float>&, bool useColorFunctionSerialization);
-static String serializationForHTML(const DisplayP3<float>&, bool useColorFunctionSerialization);
-static String serializationForRenderTreeAsText(const DisplayP3<float>&, bool useColorFunctionSerialization);
-
-static String serializationForCSS(const ExtendedA98RGB<float>&, bool useColorFunctionSerialization);
-static String serializationForHTML(const ExtendedA98RGB<float>&, bool useColorFunctionSerialization);
-static String serializationForRenderTreeAsText(const ExtendedA98RGB<float>&, bool useColorFunctionSerialization);
-
-static String serializationForCSS(const ExtendedDisplayP3<float>&, bool useColorFunctionSerialization);
-static String serializationForHTML(const ExtendedDisplayP3<float>&, bool useColorFunctionSerialization);
-static String serializationForRenderTreeAsText(const ExtendedDisplayP3<float>&, bool useColorFunctionSerialization);
-
-static String serializationForCSS(const ExtendedLinearDisplayP3<float>&, bool useColorFunctionSerialization);
-static String serializationForHTML(const ExtendedLinearDisplayP3<float>&, bool useColorFunctionSerialization);
-static String serializationForRenderTreeAsText(const ExtendedLinearDisplayP3<float>&, bool useColorFunctionSerialization);
-
-static String serializationForCSS(const ExtendedLinearSRGBA<float>&, bool useColorFunctionSerialization);
-static String serializationForHTML(const ExtendedLinearSRGBA<float>&, bool useColorFunctionSerialization);
-static String serializationForRenderTreeAsText(const ExtendedLinearSRGBA<float>&, bool useColorFunctionSerialization);
-
-static String serializationForCSS(const ExtendedProPhotoRGB<float>&, bool useColorFunctionSerialization);
-static String serializationForHTML(const ExtendedProPhotoRGB<float>&, bool useColorFunctionSerialization);
-static String serializationForRenderTreeAsText(const ExtendedProPhotoRGB<float>&, bool useColorFunctionSerialization);
-
-static String serializationForCSS(const ExtendedRec2020<float>&, bool useColorFunctionSerialization);
-static String serializationForHTML(const ExtendedRec2020<float>&, bool useColorFunctionSerialization);
-static String serializationForRenderTreeAsText(const ExtendedRec2020<float>&, bool useColorFunctionSerialization);
-
-static String serializationForCSS(const ExtendedSRGBA<float>&, bool useColorFunctionSerialization);
-static String serializationForHTML(const ExtendedSRGBA<float>&, bool useColorFunctionSerialization);
-static String serializationForRenderTreeAsText(const ExtendedSRGBA<float>&, bool useColorFunctionSerialization);
+static String serializationForCSS(const AlwaysSerializesUsingColorFunction auto&, bool useColorFunctionSerialization);
+static String serializationForHTML(const AlwaysSerializesUsingColorFunction auto&, bool useColorFunctionSerialization);
+static String serializationForRenderTreeAsText(const AlwaysSerializesUsingColorFunction auto&, bool useColorFunctionSerialization);
 
 static String serializationForCSS(const HSLA<float>&, bool useColorFunctionSerialization);
 static String serializationForHTML(const HSLA<float>&, bool useColorFunctionSerialization);
@@ -129,14 +100,6 @@ static String serializationForCSS(const Lab<float>&, bool useColorFunctionSerial
 static String serializationForHTML(const Lab<float>&, bool useColorFunctionSerialization);
 static String serializationForRenderTreeAsText(const Lab<float>&, bool useColorFunctionSerialization);
 
-static String serializationForCSS(const LinearDisplayP3<float>&, bool useColorFunctionSerialization);
-static String serializationForHTML(const LinearDisplayP3<float>&, bool useColorFunctionSerialization);
-static String serializationForRenderTreeAsText(const LinearDisplayP3<float>&, bool useColorFunctionSerialization);
-
-static String serializationForCSS(const LinearSRGBA<float>&, bool useColorFunctionSerialization);
-static String serializationForHTML(const LinearSRGBA<float>&, bool useColorFunctionSerialization);
-static String serializationForRenderTreeAsText(const LinearSRGBA<float>&, bool useColorFunctionSerialization);
-
 static String serializationForCSS(const OKLCHA<float>&, bool useColorFunctionSerialization);
 static String serializationForHTML(const OKLCHA<float>&, bool useColorFunctionSerialization);
 static String serializationForRenderTreeAsText(const OKLCHA<float>&, bool useColorFunctionSerialization);
@@ -145,14 +108,6 @@ static String serializationForCSS(const OKLab<float>&, bool useColorFunctionSeri
 static String serializationForHTML(const OKLab<float>&, bool useColorFunctionSerialization);
 static String serializationForRenderTreeAsText(const OKLab<float>&, bool useColorFunctionSerialization);
 
-static String serializationForCSS(const ProPhotoRGB<float>&, bool useColorFunctionSerialization);
-static String serializationForHTML(const ProPhotoRGB<float>&, bool useColorFunctionSerialization);
-static String serializationForRenderTreeAsText(const ProPhotoRGB<float>&, bool useColorFunctionSerialization);
-
-static String serializationForCSS(const Rec2020<float>&, bool useColorFunctionSerialization);
-static String serializationForHTML(const Rec2020<float>&, bool useColorFunctionSerialization);
-static String serializationForRenderTreeAsText(const Rec2020<float>&, bool useColorFunctionSerialization);
-
 static String serializationForCSS(const SRGBA<float>&, bool useColorFunctionSerialization);
 static String serializationForHTML(const SRGBA<float>&, bool useColorFunctionSerialization);
 static String serializationForRenderTreeAsText(const SRGBA<float>&, bool useColorFunctionSerialization);
@@ -160,14 +115,6 @@ static String serializationForRenderTreeAsText(const SRGBA<float>&, bool useColo
 static String serializationForCSS(SRGBA<uint8_t>, bool useColorFunctionSerialization);
 static String serializationForHTML(SRGBA<uint8_t>, bool useColorFunctionSerialization);
 static String serializationForRenderTreeAsText(SRGBA<uint8_t>, bool useColorFunctionSerialization);
-
-static String serializationForCSS(const XYZA<float, WhitePoint::D50>&, bool useColorFunctionSerialization);
-static String serializationForHTML(const XYZA<float, WhitePoint::D50>&, bool useColorFunctionSerialization);
-static String serializationForRenderTreeAsText(const XYZA<float, WhitePoint::D50>&, bool useColorFunctionSerialization);
-
-static String serializationForCSS(const XYZA<float, WhitePoint::D65>&, bool useColorFunctionSerialization);
-static String serializationForHTML(const XYZA<float, WhitePoint::D65>&, bool useColorFunctionSerialization);
-static String serializationForRenderTreeAsText(const XYZA<float, WhitePoint::D65>&, bool useColorFunctionSerialization);
 
 String serializationForCSS(const Color& color)
 {
@@ -255,155 +202,19 @@ static String serializationUsingNamedFunction(ColorTypeWithComponentType<float> 
     return makeString(serialization(colorSpaceFor(color)), '(', normalizedNumericComponent<0>(color), ' ', normalizedNumericComponent<1>(color), ' ', normalizedNumericComponent<2>(color), " / "_s, normalizedAlphaNumericComponent(color), ')');
 }
 
-// MARK: A98RGB<float> overloads
+// MARK: AlwaysSerializesUsingColorFunction overloads
 
-String serializationForCSS(const A98RGB<float>& color, bool)
+String serializationForCSS(const AlwaysSerializesUsingColorFunction auto& color, bool)
 {
     return serializationUsingColorFunction(color);
 }
 
-String serializationForHTML(const A98RGB<float>& color, bool)
+String serializationForHTML(const AlwaysSerializesUsingColorFunction auto& color, bool)
 {
     return serializationUsingColorFunction(color);
 }
 
-String serializationForRenderTreeAsText(const A98RGB<float>& color, bool)
-{
-    return serializationUsingColorFunction(color);
-}
-
-// MARK: DisplayP3<float> overloads
-
-String serializationForCSS(const DisplayP3<float>& color, bool)
-{
-    return serializationUsingColorFunction(color);
-}
-
-String serializationForHTML(const DisplayP3<float>& color, bool)
-{
-    return serializationUsingColorFunction(color);
-}
-
-String serializationForRenderTreeAsText(const DisplayP3<float>& color, bool)
-{
-    return serializationUsingColorFunction(color);
-}
-
-// MARK: ExtendedA98RGB<float> overloads
-
-String serializationForCSS(const ExtendedA98RGB<float>& color, bool)
-{
-    return serializationUsingColorFunction(color);
-}
-
-String serializationForHTML(const ExtendedA98RGB<float>& color, bool)
-{
-    return serializationUsingColorFunction(color);
-}
-
-String serializationForRenderTreeAsText(const ExtendedA98RGB<float>& color, bool)
-{
-    return serializationUsingColorFunction(color);
-}
-
-// MARK: ExtendedDisplayP3<float> overloads
-
-String serializationForCSS(const ExtendedDisplayP3<float>& color, bool)
-{
-    return serializationUsingColorFunction(color);
-}
-
-String serializationForHTML(const ExtendedDisplayP3<float>& color, bool)
-{
-    return serializationUsingColorFunction(color);
-}
-
-String serializationForRenderTreeAsText(const ExtendedDisplayP3<float>& color, bool)
-{
-    return serializationUsingColorFunction(color);
-}
-
-// MARK: ExtendedLinearDisplayP3<float> overloads
-
-String serializationForCSS(const ExtendedLinearDisplayP3<float>& color, bool)
-{
-    return serializationUsingColorFunction(color);
-}
-
-String serializationForHTML(const ExtendedLinearDisplayP3<float>& color, bool)
-{
-    return serializationUsingColorFunction(color);
-}
-
-String serializationForRenderTreeAsText(const ExtendedLinearDisplayP3<float>& color, bool)
-{
-    return serializationUsingColorFunction(color);
-}
-
-// MARK: ExtendedLinearSRGBA<float> overloads
-
-String serializationForCSS(const ExtendedLinearSRGBA<float>& color, bool)
-{
-    return serializationUsingColorFunction(color);
-}
-
-String serializationForHTML(const ExtendedLinearSRGBA<float>& color, bool)
-{
-    return serializationUsingColorFunction(color);
-}
-
-String serializationForRenderTreeAsText(const ExtendedLinearSRGBA<float>& color, bool)
-{
-    return serializationUsingColorFunction(color);
-}
-
-// MARK: ExtendedProPhotoRGB<float> overloads
-
-String serializationForCSS(const ExtendedProPhotoRGB<float>& color, bool)
-{
-    return serializationUsingColorFunction(color);
-}
-
-String serializationForHTML(const ExtendedProPhotoRGB<float>& color, bool)
-{
-    return serializationUsingColorFunction(color);
-}
-
-String serializationForRenderTreeAsText(const ExtendedProPhotoRGB<float>& color, bool)
-{
-    return serializationUsingColorFunction(color);
-}
-
-// MARK: ExtendedRec2020<float> overloads
-
-String serializationForCSS(const ExtendedRec2020<float>& color, bool)
-{
-    return serializationUsingColorFunction(color);
-}
-
-String serializationForHTML(const ExtendedRec2020<float>& color, bool)
-{
-    return serializationUsingColorFunction(color);
-}
-
-String serializationForRenderTreeAsText(const ExtendedRec2020<float>& color, bool)
-{
-    return serializationUsingColorFunction(color);
-}
-
-// MARK: ExtendedSRGBA<float> overloads
-
-String serializationForCSS(const ExtendedSRGBA<float>& color, bool)
-{
-    return serializationUsingColorFunction(color);
-}
-
-String serializationForHTML(const ExtendedSRGBA<float>& color, bool)
-{
-    return serializationUsingColorFunction(color);
-}
-
-String serializationForRenderTreeAsText(const ExtendedSRGBA<float>& color, bool)
+String serializationForRenderTreeAsText(const AlwaysSerializesUsingColorFunction auto& color, bool)
 {
     return serializationUsingColorFunction(color);
 }
@@ -488,40 +299,6 @@ String serializationForRenderTreeAsText(const Lab<float>& color, bool useColorFu
     return serializationForCSS(color, useColorFunctionSerialization);
 }
 
-// MARK: LinearDisplayP3<float> overloads
-
-String serializationForCSS(const LinearDisplayP3<float>& color, bool)
-{
-    return serializationUsingColorFunction(color);
-}
-
-String serializationForHTML(const LinearDisplayP3<float>& color, bool)
-{
-    return serializationUsingColorFunction(color);
-}
-
-String serializationForRenderTreeAsText(const LinearDisplayP3<float>& color, bool)
-{
-    return serializationUsingColorFunction(color);
-}
-
-// MARK: LinearSRGBA<float> overloads
-
-String serializationForCSS(const LinearSRGBA<float>& color, bool)
-{
-    return serializationUsingColorFunction(color);
-}
-
-String serializationForHTML(const LinearSRGBA<float>& color, bool)
-{
-    return serializationUsingColorFunction(color);
-}
-
-String serializationForRenderTreeAsText(const LinearSRGBA<float>& color, bool)
-{
-    return serializationUsingColorFunction(color);
-}
-
 // MARK: OKLCHA<float> overloads
 
 String serializationForCSS(const OKLCHA<float>& color, bool)
@@ -554,40 +331,6 @@ String serializationForHTML(const OKLab<float>& color, bool useColorFunctionSeri
 String serializationForRenderTreeAsText(const OKLab<float>& color, bool useColorFunctionSerialization)
 {
     return serializationForCSS(color, useColorFunctionSerialization);
-}
-
-// MARK: ProPhotoRGB<float> overloads
-
-String serializationForCSS(const ProPhotoRGB<float>& color, bool)
-{
-    return serializationUsingColorFunction(color);
-}
-
-String serializationForHTML(const ProPhotoRGB<float>& color, bool)
-{
-    return serializationUsingColorFunction(color);
-}
-
-String serializationForRenderTreeAsText(const ProPhotoRGB<float>& color, bool)
-{
-    return serializationUsingColorFunction(color);
-}
-
-// MARK: Rec2020<float> overloads
-
-String serializationForCSS(const Rec2020<float>& color, bool)
-{
-    return serializationUsingColorFunction(color);
-}
-
-String serializationForHTML(const Rec2020<float>& color, bool)
-{
-    return serializationUsingColorFunction(color);
-}
-
-String serializationForRenderTreeAsText(const Rec2020<float>& color, bool)
-{
-    return serializationUsingColorFunction(color);
 }
 
 // MARK: SRGBA<float> overloads
@@ -668,40 +411,6 @@ String serializationForRenderTreeAsText(SRGBA<uint8_t> color, bool useColorFunct
     if (alpha < 0xFF)
         return makeString('#', hex(red, 2), hex(green, 2), hex(blue, 2), hex(alpha, 2));
     return makeString('#', hex(red, 2), hex(green, 2), hex(blue, 2));
-}
-
-// MARK: XYZA<float, WhitePoint::D50> overloads
-
-String serializationForCSS(const XYZA<float, WhitePoint::D50>& color, bool)
-{
-    return serializationUsingColorFunction(color);
-}
-
-String serializationForHTML(const XYZA<float, WhitePoint::D50>& color, bool)
-{
-    return serializationUsingColorFunction(color);
-}
-
-String serializationForRenderTreeAsText(const XYZA<float, WhitePoint::D50>& color, bool)
-{
-    return serializationUsingColorFunction(color);
-}
-
-// MARK: XYZA<float, WhitePoint::D65> overloads
-
-String serializationForCSS(const XYZA<float, WhitePoint::D65>& color, bool)
-{
-    return serializationUsingColorFunction(color);
-}
-
-String serializationForHTML(const XYZA<float, WhitePoint::D65>& color, bool)
-{
-    return serializationUsingColorFunction(color);
-}
-
-String serializationForRenderTreeAsText(const XYZA<float, WhitePoint::D65>& color, bool)
-{
-    return serializationUsingColorFunction(color);
 }
 
 }
