@@ -30,12 +30,30 @@ enum class WgpuPipelineOp : uint8_t
 {
     ImageCopy,
     ColorBlit,
+    DepthBlit,
+    StencilBlit,
 };
 
 struct CopyVertex
 {
     float position[2];
     float texCoord[2];
+};
+
+// The vertices of a blit carry the mapping from destination pixels to source texels, which the
+// fragment shader applies to its position, so that the source coordinate of each pixel center is
+// not interpolated. The source coordinate of the center of destination texel dstOrigin + m is
+// texOffset + m * texScale. The source texel is computed with the exact integer mapping in
+// |nearest| where it has one, see UtilsWgpu::BlitAxis.
+struct BlitVertex
+{
+    float position[2];
+    float texScale[2];
+    float texOffset[2];
+    // (q0.x, q0.y, a.x, a.y), (r0.x, r0.y, b.x, b.y), (d.x, d.y, srcBase.x, srcBase.y),
+    // (srcSign.x, srcSign.y, dstOrigin.x, dstOrigin.y), where dstOrigin is dstBegin. r0, b and d
+    // are unsigned.
+    int32_t nearest[4][4];
 };
 
 struct CopyKey
@@ -83,18 +101,27 @@ struct BlitKey
 {
     WgpuPipelineOp op;
     GLenum srcComponentType;
+    // Whether the source format can't be sampled with a filtering sampler, so that the shader
+    // filters.
+    bool srcUnfilterable;
     angle::FormatID dstActualFormatID;
     uint32_t srcSamples;
+    bool srcIntendedFormatHasAlphaBits;
     bool dstIntentedFormatHasAlphaBits;
     GLenum filter;
+    // For stencil blits, the stencil bit that the pipeline writes, or 0xFF for the pipeline that
+    // sets the stencil to 0.
     uint8_t stencilWriteMask;
 
     bool operator<(const BlitKey &other) const
     {
-        return std::tie(op, srcComponentType, dstActualFormatID, srcSamples,
-                        dstIntentedFormatHasAlphaBits, filter, stencilWriteMask) <
-               std::tie(other.op, other.srcComponentType, other.dstActualFormatID, other.srcSamples,
-                        other.dstIntentedFormatHasAlphaBits, other.filter, other.stencilWriteMask);
+        return std::tie(op, srcComponentType, srcUnfilterable, dstActualFormatID, srcSamples,
+                        srcIntendedFormatHasAlphaBits, dstIntentedFormatHasAlphaBits, filter,
+                        stencilWriteMask) <
+               std::tie(other.op, other.srcComponentType, other.srcUnfilterable,
+                        other.dstActualFormatID, other.srcSamples,
+                        other.srcIntendedFormatHasAlphaBits, other.dstIntentedFormatHasAlphaBits,
+                        other.filter, other.stencilWriteMask);
     }
 };
 
@@ -125,6 +152,50 @@ class UtilsWgpu : angle::NonCopyable
         RenderTargetWgpu *depthStencilTarget;
     };
 
+    // One axis of a blit, in texels of the source and destination subresources, with row 0 first.
+    struct BlitAxis
+    {
+        // The destination texels that the blit writes, [dstBegin, dstEnd): those whose sample
+        // point is inside the read framebuffer, inside the scissor. It isn't empty.
+        int dstBegin = 0;
+        int dstEnd   = 0;
+        // The source texel of destination texel dstBegin + m. If d isn't 0, it is computed exactly
+        // in integers as srcBase + srcSign * (q0 + m * a + floor((r0 + m * b) / d)), with
+        // 0 <= r0, b < d and m < 2^16. If d is 0, it is the texel that contains the source
+        // coordinate of the center of the destination texel, texOffset + m * texScale, in texels,
+        // which GL_LINEAR also samples.
+        int32_t srcBase  = 0;
+        int32_t srcSign  = 1;
+        int32_t q0       = 0;
+        int32_t a        = 0;
+        uint32_t r0      = 0;
+        uint32_t b       = 0;
+        uint32_t d       = 0;
+        double texOffset = 0;
+        double texScale  = 0;
+    };
+
+    struct BlitGeometry
+    {
+        BlitAxis x;
+        BlitAxis y;
+
+        // The destination texels that the blit writes.
+        gl::Rectangle dstScissor() const
+        {
+            return gl::Rectangle(x.dstBegin, y.dstBegin, x.dstEnd - x.dstBegin,
+                                 y.dstEnd - y.dstBegin);
+        }
+    };
+
+    struct BlitParams
+    {
+        BlitGeometry geometry;
+        // The size of the destination subresource.
+        WGPUExtent3D dstSize = WGPU_EXTENT_3D_INIT;
+        GLenum filter        = GL_NEAREST;
+    };
+
     UtilsWgpu();
     ~UtilsWgpu();
 
@@ -144,21 +215,25 @@ class UtilsWgpu : angle::NonCopyable
                             angle::FormatID dstActualFormatID,
                             const gl::Rectangle *scissor);
 
-    angle::Result blit(ContextWgpu *context,
-                       webgpu::TextureViewHandle src,
-                       webgpu::TextureViewHandle dst,
-                       const gl::Rectangle &sourceArea,
-                       const gl::Rectangle &destArea,
-                       const WGPUExtent3D &srcSize,
-                       const WGPUExtent3D &dstSize,
-                       GLenum filter,
-                       bool srcFlipY,
-                       bool dstFlipY,
-                       uint32_t srcSamples,
-                       const angle::Format &srcFormat,
-                       angle::FormatID dstIntendedFormatID,
-                       angle::FormatID dstActualFormatID,
-                       const gl::Rectangle *scissor);
+    // Blits a color image by sampling it in a draw. The draw converts between the formats.
+    angle::Result blitColor(ContextWgpu *context,
+                            const BlitParams &params,
+                            const webgpu::TextureViewHandle &src,
+                            uint32_t srcSamples,
+                            angle::FormatID srcIntendedFormatID,
+                            angle::FormatID srcActualFormatID,
+                            const webgpu::TextureViewHandle &dst,
+                            angle::FormatID dstIntendedFormatID,
+                            angle::FormatID dstActualFormatID);
+
+    // Blits depth, stencil or both by sampling them in draws. A null source view means that the
+    // aspect is not blitted. dst is a view of all the aspects of the destination.
+    angle::Result blitDepthStencil(ContextWgpu *context,
+                                   const BlitParams &params,
+                                   const webgpu::TextureViewHandle &srcDepth,
+                                   const webgpu::TextureViewHandle &srcStencil,
+                                   const webgpu::TextureViewHandle &dst,
+                                   angle::FormatID dstActualFormatID);
 
     angle::Result clear(ContextWgpu *context, ClearParams params);
 
@@ -176,23 +251,21 @@ class UtilsWgpu : angle::NonCopyable
                                   CachedPipeline *cachedPipelineOut);
 
     angle::Result getBlitPipeline(ContextWgpu *context,
-                                  WgpuPipelineOp op,
-                                  GLenum srcComponentType,
-                                  angle::FormatID dstFormatID,
-                                  const webgpu::ShaderModuleHandle &shader,
-                                  CachedPipeline *cachedPipelineOut,
-                                  uint8_t stencilWriteMask);
+                                  const BlitKey &key,
+                                  const CachedPipeline **cachedPipelineOut);
 
     angle::Result getClearPipeline(ContextWgpu *context,
                                    const ClearPipelineKey &key,
                                    const CachedPipeline **cachedPipelineOut);
 
+    // A dstFormatID of NONE means no color target. The vertices are CopyVertex, or BlitVertex with
+    // blitVertexLayout.
     angle::Result createPipeline(ContextWgpu *context,
-                                 WgpuPipelineOp op,
                                  angle::FormatID dstFormatID,
+                                 const WGPUDepthStencilState *depthStencilState,
                                  const webgpu::ShaderModuleHandle &shader,
                                  webgpu::BindGroupLayoutHandle bindGroupLayout,
-                                 uint8_t stencilWriteMask,
+                                 bool blitVertexLayout,
                                  CachedPipeline *cachedPipelineOut);
 
     // This method is intended for copying and blitting operations that use a simple quad
@@ -211,6 +284,12 @@ class UtilsWgpu : angle::NonCopyable
                            bool srcTextureCoordsNormalized,
                            const gl::Rectangle *scissor,
                            uint32_t stencilReference);
+
+    // Starts a render pass with the given attachments and sets the vertex buffer, viewport and
+    // scissor for a blit draw of the destination texels that the blit writes.
+    angle::Result startBlitRenderPass(ContextWgpu *context,
+                                      const BlitParams &params,
+                                      const webgpu::PackedRenderPassDescriptor &renderPassDesc);
 
     CopyPipelineCache mCopyPipelineCache;
     BlitPipelineCache mBlitPipelineCache;
