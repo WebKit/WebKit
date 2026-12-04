@@ -29,6 +29,7 @@
 #include "ContextDestructionObserverInlines.h"
 #include "DOMException.h"
 #include "DOMStringList.h"
+#include "Document.h"
 #include "DocumentPage.h"
 #include "Event.h"
 #include "EventDispatcher.h"
@@ -1282,6 +1283,14 @@ void IDBTransaction::putOrAddOnServer(IDBClient::TransactionOperation& operation
 
     RefPtr context = scriptExecutionContext();
     auto* globalObject = context ? context->globalObject() : nullptr;
+    // globalObject() returns nullptr if the document has no frame, which may
+    // break writes done in a pagehide handler.
+    if (!globalObject) {
+        if (RefPtr document = dynamicDowncast<Document>(context)) {
+            if (RefPtr window = document->window())
+                globalObject = window->cachedMainWorldGlobalObject();
+        }
+    }
     if (!globalObject) {
         if (context) {
             context->postTask([protectedOperation = Ref { operation }](ScriptExecutionContext&) {
@@ -1330,6 +1339,14 @@ void IDBTransaction::putOrAddOnServer(IDBClient::TransactionOperation& operation
 
         RefPtr context = scriptExecutionContext();
         auto* globalObject = context ? context->globalObject() : nullptr;
+    // globalObject() returns nullptr if the document has no frame, which may
+    // break writes done in a pagehide handler.
+        if (!globalObject) {
+            if (RefPtr document = dynamicDowncast<Document>(context)) {
+                if (RefPtr window = document->window())
+                    globalObject = window->cachedMainWorldGlobalObject();
+            }
+        }
         if (idbValue.data().data() && globalObject) {
             auto indexKeys = generateIndexKeyMapForValueIsolatedCopy(*globalObject, objectStoreInfo, keyData, idbValue);
             m_database->connectionProxy().putOrAdd(protectedOperation.get(), WTF::move(keyData), idbValue, indexKeys, overwriteMode);
