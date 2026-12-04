@@ -77,6 +77,7 @@
 #import <WebCore/EventHandler.h>
 #import <WebCore/FocusController.h>
 #import <WebCore/FrameDestructionObserverInlines.h>
+#import <WebCore/FrameInspectorController.h>
 #import <WebCore/FrameLoader.h>
 #import <WebCore/FrameLoaderTypes.h>
 #import <WebCore/GraphicsContext.h>
@@ -1248,6 +1249,69 @@ void WebPage::updatePDFHUDLocationsAfterRemoteFrameGeometryChange()
 }
 
 #endif // ENABLE(PDF_PLUGIN)
+
+void WebPage::frameInspectorHighlightNeedsUpdate(LocalFrame& frame)
+{
+    m_frameInspectorHighlightsNeedingUpdate.add(frame.frameID());
+    protect(corePage())->scheduleRenderingUpdate(RenderingUpdateStep::LayerFlush);
+}
+
+void WebPage::frameInspectorHighlightsNeedUpdate()
+{
+    if (m_frameInspectorHighlights.isEmpty())
+        return;
+
+    for (auto frameID : m_frameInspectorHighlights.keys())
+        m_frameInspectorHighlightsNeedingUpdate.add(frameID);
+    protect(corePage())->scheduleRenderingUpdate(RenderingUpdateStep::LayerFlush);
+}
+
+// A node without a renderer, such as <head> or one with display: none, is highlighted with no quads, which draws nothing.
+static bool hasContentToDraw(const InspectorOverlay::Highlight& highlight)
+{
+    return !highlight.quads.isEmpty() || !highlight.gridHighlightOverlays.isEmpty() || !highlight.flexHighlightOverlays.isEmpty()
+        || std::ranges::any_of(highlight.nodeInfos, [](auto& nodeInfo) {
+            return !nodeInfo.quads.isEmpty() || nodeInfo.gridHighlightOverlay || nodeInfo.flexHighlightOverlay;
+        });
+}
+
+void WebPage::hideFrameInspectorHighlight(FrameIdentifier frameID)
+{
+    m_frameInspectorHighlightsNeedingUpdate.remove(frameID);
+    if (auto highlight { m_frameInspectorHighlights.take(frameID) }; highlight && hasContentToDraw(*highlight))
+        send(Messages::WebPageProxy::HideFrameInspectorHighlight(frameID));
+}
+
+// After layout, so the highlight matches what this rendering update commits. Layout, scrolls and style changes
+// ask for an update whether or not they move the highlight, so only a highlight that changed is sent.
+void WebPage::sendFrameInspectorHighlights()
+{
+    for (auto frameID : std::exchange(m_frameInspectorHighlightsNeedingUpdate, { })) {
+        RefPtr webFrame { WebProcess::singleton().webFrame(frameID) };
+        RefPtr frame { webFrame ? webFrame->coreLocalFrame() : nullptr };
+        if (!frame)
+            continue;
+
+        InspectorOverlay::Highlight highlight;
+        frame->inspectorController().getHighlight(highlight, InspectorOverlay::CoordinateSystem::MainFrameView);
+
+        // Kept while it draws nothing, so the frame is still updated and shows it once its node renders.
+        bool wasShown { false };
+        auto result { m_frameInspectorHighlights.add(frameID, makeUniqueRef<InspectorOverlay::Highlight>(highlight)) };
+        if (!result.isNewEntry) {
+            auto& shownHighlight { result.iterator->value.get() };
+            if (shownHighlight == highlight)
+                continue;
+            wasShown = hasContentToDraw(shownHighlight);
+            shownHighlight = highlight;
+        }
+
+        if (hasContentToDraw(highlight))
+            send(Messages::WebPageProxy::ShowFrameInspectorHighlight(frameID, highlight));
+        else if (wasShown)
+            send(Messages::WebPageProxy::HideFrameInspectorHighlight(frameID));
+    }
+}
 
 void WebPage::dispatchTrackedPointerEvent(std::optional<FrameIdentifier> frameID, WebEventPhase phase, FloatPoint locationInRootView, OptionSet<WebEventModifier> modifiers, CompletionHandler<void(bool, std::optional<RemoteUserInputEventData>)>&& completionHandler)
 {
