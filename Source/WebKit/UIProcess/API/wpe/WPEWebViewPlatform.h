@@ -28,6 +28,7 @@
 #if ENABLE(WPE_PLATFORM)
 
 #include "RendererBufferDescription.h"
+#include "WPEGestureDetector.h"
 #include "WPEWebView.h"
 #include <wpe/GRefPtrWPE.h>
 #include <wpe/wpe-platform.h>
@@ -99,6 +100,7 @@ private:
 
 #if ENABLE(TOUCH_EVENTS)
     Vector<WebKit::WebPlatformTouchPoint> touchPointsForEvent(WPEEvent*);
+    void handleTouchEvent(WPEEvent*, Vector<WebKit::WebPlatformTouchPoint>&&);
 #endif
 
     void dispatchPendingNextPresentationUpdateCallbacks();
@@ -116,6 +118,9 @@ private:
     Vector<CompletionHandler<void()>> m_nextPresentationUpdateCallbacks;
 #if ENABLE(TOUCH_EVENTS)
     HashMap<uint32_t, GRefPtr<WPEEvent>> m_touchEvents;
+#endif
+#if ENABLE(COORDINATED_TOUCH_EVENTS)
+    WPE::GestureDetector m_touchSlopDetector;
 #endif
 #if ENABLE(FULLSCREEN_API)
     bool m_viewWasAlreadyInFullScreen { false };

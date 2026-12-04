@@ -246,6 +246,7 @@ struct WebTouchEventData {
     Vector<Ref<WebTouchEvent>> predictedEvents;
 #if ENABLE(COORDINATED_TOUCH_EVENTS)
     bool canPreventNativeGestures { true };
+    bool movedBeyondSlopRegion { true };
 #endif
 };
 
@@ -276,6 +277,10 @@ public:
 
     bool canPreventNativeGestures() const { return m_data.canPreventNativeGestures; }
     void setCanPreventNativeGestures(bool canPreventNativeGestures) { m_data.canPreventNativeGestures = canPreventNativeGestures; }
+
+    // See PlatformTouchEvent::movedBeyondSlopRegion(). The ports that don't tell keep it true.
+    bool movedBeyondSlopRegion() const { return m_data.movedBeyondSlopRegion; }
+    void setMovedBeyondSlopRegion(bool movedBeyondSlopRegion) { m_data.movedBeyondSlopRegion = movedBeyondSlopRegion; }
 #endif
 
 #if PLATFORM(GTK) || USE(LIBWPE) || ENABLE(WPE_PLATFORM)

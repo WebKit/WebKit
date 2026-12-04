@@ -112,6 +112,10 @@ void WebTouchEvent::mergeMovedTouchPointsFrom(const WebTouchEvent& supersededEve
         if (index != notFound && supersededEvent.touchPoints()[index].state() == WebPlatformTouchPoint::State::Moved)
             touchPoint.setState(WebPlatformTouchPoint::State::Moved);
     }
+
+    // The touch point may have come back into the slop region, but the gesture controller has seen it go beyond.
+    if (supersededEvent.movedBeyondSlopRegion())
+        m_data.movedBeyondSlopRegion = true;
 }
 #endif
 

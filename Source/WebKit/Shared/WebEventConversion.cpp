@@ -546,6 +546,7 @@ public:
             m_touchPoints.append(WebKit2PlatformTouchPoint(webEvent.touchPoints().at(i)));
 #if ENABLE(COORDINATED_TOUCH_EVENTS)
         m_canPreventNativeGestures = webEvent.canPreventNativeGestures();
+        m_movedBeyondSlopRegion = webEvent.movedBeyondSlopRegion();
 #endif
 #endif //PLATFORM(IOS_FAMILY)
     }

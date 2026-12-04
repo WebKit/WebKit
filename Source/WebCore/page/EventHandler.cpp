@@ -5744,6 +5744,14 @@ std::expected<bool, RemoteFrameGeometryTransformer> EventHandler::handleTouchEve
             page->pointerCaptureController().resetCompatibilityMouseEventSuppressionForPrimaryTouch();
     }
 
+#if ENABLE(COORDINATED_TOUCH_EVENTS)
+    // As in Chromium, if the page didn't cancel the touchstart of a single finger, it doesn't get the touch moves
+    // within the slop region, so that the first touch move that it gets is the one that starts a pan, in the
+    // direction of the pan. Pointer events are still dispatched.
+    bool suppressTouchMove = m_singleTouchStartWasNotCanceled && points.size() == 1
+        && points[0].state() == PlatformTouchPoint::TouchMoved && !event.movedBeyondSlopRegion();
+#endif
+
     bool swallowedEvent = false;
 
     for (unsigned index = 0; index < points.size(); index++) {
@@ -5905,6 +5913,11 @@ std::expected<bool, RemoteFrameGeometryTransformer> EventHandler::handleTouchEve
     if (allTouchReleased)
         m_originatingTouchPointDocument = nullptr;
 
+#if ENABLE(COORDINATED_TOUCH_EVENTS)
+    if (suppressTouchMove)
+        return false;
+#endif
+
     // Now iterate the changedTouches list and m_targets within it, sending events to the targets as required.
     RefPtr<TouchList> emptyList = TouchList::create();
     for (unsigned state = 0; state != PlatformTouchPoint::TouchStateEnd; ++state) {
@@ -5933,6 +5946,11 @@ std::expected<bool, RemoteFrameGeometryTransformer> EventHandler::handleTouchEve
             swallowedEvent = swallowedEvent || touchEvent->defaultPrevented() || touchEvent->defaultHandled();
         }
     }
+
+#if ENABLE(COORDINATED_TOUCH_EVENTS)
+    if (points.size() == 1 && points[0].state() == PlatformTouchPoint::TouchPressed)
+        m_singleTouchStartWasNotCanceled = !swallowedEvent;
+#endif
 
     return swallowedEvent;
 }

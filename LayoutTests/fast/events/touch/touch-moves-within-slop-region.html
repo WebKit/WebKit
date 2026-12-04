@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../../resources/js-test.js"></script>
+<script src="../../../resources/ui-helper.js"></script>
+<style>
+body { height: 5000px; }
+</style>
+</head>
+<body onload="runTest();">
+<p id="description"></p>
+<div id="console"></div>
+<script>
+description('Tests that once the page did not cancel the touchstart of a single finger, it does not get the touch moves of that finger until it moves beyond the slop region, as in Chromium, but still gets the pointer moves. A page that decides between its own swipe and a scroll from the first touch move then sees the direction of the pan, not a small sideways move of the finger.');
+
+window.jsTestIsAsync = true;
+
+let preventTouchStart = false;
+let touchMoves = [];
+let pointerMoveCount = 0;
+let direction;
+let firstTouchMoveWasCancelable;
+let scrollBeforeRelease;
+
+document.addEventListener('touchstart', event => {
+    touchMoves = [];
+    pointerMoveCount = 0;
+    direction = undefined;
+    firstTouchMoveWasCancelable = undefined;
+    if (preventTouchStart)
+        event.preventDefault();
+}, { passive: false });
+document.addEventListener('touchmove', event => {
+    let touch = event.touches[0];
+    touchMoves.push(`${touch.clientX},${touch.clientY}`);
+    // Like sites that switch tabs with a sideways swipe: the first touch move decides, and the page cancels
+    // all the touch moves of a swipe.
+    if (direction === undefined) {
+        direction = Math.abs(touch.clientY - 400) > Math.abs(touch.clientX - 100) ? 'vertical' : 'horizontal';
+        firstTouchMoveWasCancelable = event.cancelable;
+    }
+    if (direction === 'horizontal' && event.cancelable)
+        event.preventDefault();
+}, { passive: false });
+document.addEventListener('pointermove', () => {
+    ++pointerMoveCount;
+});
+
+// The first two moves of each drag stay within 4px of where the finger went down, and the first one goes
+// sideways. The next ones are at least 40px away. So the result doesn't depend on the drag threshold of the
+// platform, as long as it is between 4px and 40px.
+const verticalDrag = [[102, 400], [103, 398], [104, 360], [104, 320]];
+const sidewaysDrag = [[102, 400], [103, 398], [160, 380], [220, 360]];
+
+async function drag(moves)
+{
+    window.scrollTo(0, 0);
+    await UIHelper.renderingComplete();
+    eventSender.clearTouchPoints();
+    eventSender.addTouchPoint(100, 400);
+    await eventSender.asyncTouchStart();
+    for (let [x, y] of moves) {
+        eventSender.updateTouchPoint(0, x, y);
+        await eventSender.asyncTouchMove();
+    }
+    await UIHelper.renderingComplete();
+    scrollBeforeRelease = window.scrollY;
+    eventSender.releaseTouchPoint(0);
+    await eventSender.asyncTouchEnd();
+    await UIHelper.renderingComplete();
+}
+
+async function runTest()
+{
+    // Touch event regions must reach the scrolling tree before touch events are dispatched.
+    await UIHelper.renderingComplete();
+
+    if (!window.eventSender) {
+        debug('This test requires WebKitTestRunner.');
+        finishJSTest();
+        return;
+    }
+
+    debug('The page does not cancel the touchstart:');
+    preventTouchStart = false;
+    await drag(verticalDrag);
+    shouldBeEqualToString('touchMoves.join(" ")', '104,360 104,320');
+    shouldBe('pointerMoveCount', '4');
+    shouldBeEqualToString('direction', 'vertical');
+    shouldBeTrue('scrollBeforeRelease > 0');
+
+    debug('');
+    debug('The page cancels the touchstart, so it gets every touch move:');
+    preventTouchStart = true;
+    await drag(verticalDrag);
+    shouldBeEqualToString('touchMoves.join(" ")', '102,400 103,398 104,360 104,320');
+    shouldBe('pointerMoveCount', '4');
+    shouldBeEqualToString('direction', 'horizontal');
+    shouldBe('scrollBeforeRelease', '0');
+
+    debug('');
+    debug('The page does not cancel the touchstart, and cancels the first touch move that it gets, which goes sideways. It can still stop the pan:');
+    preventTouchStart = false;
+    await drag(sidewaysDrag);
+    shouldBeEqualToString('touchMoves.join(" ")', '160,380 220,360');
+    shouldBeEqualToString('direction', 'horizontal');
+    shouldBeTrue('firstTouchMoveWasCancelable');
+    shouldBe('scrollBeforeRelease', '0');
+
+    finishJSTest();
+}
+</script>
+</body>
+</html>

@@ -821,6 +821,9 @@ private:
     bool m_touchPressed { false };
     RefPtr<Element> m_touchPressElement;
     bool m_touchPressElementWasRemoved { false };
+#if ENABLE(COORDINATED_TOUCH_EVENTS)
+    bool m_singleTouchStartWasNotCanceled { false };
+#endif
 #endif
 
 #if ENABLE(IOS_GESTURE_EVENTS)

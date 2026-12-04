@@ -121,6 +121,7 @@ enum class WebKit::WebEventType : uint32_t {
 #endif
 #if ENABLE(COORDINATED_TOUCH_EVENTS)
     bool canPreventNativeGestures;
+    bool movedBeyondSlopRegion;
 #endif
 };
 

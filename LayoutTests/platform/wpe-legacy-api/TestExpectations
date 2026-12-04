@@ -44,6 +44,8 @@ webkit.org/b/278719 fast/events/touch/basic-multi-touch-events.html [ Failure ]
 webkit.org/b/278719 fast/events/touch/coalesced-multi-touch-moves.html [ Failure ]
 webkit.org/b/327436 fast/events/touch/touch-events-not-cancelable-once-panning.html [ Failure ]
 webkit.org/b/327436 fast/events/touch/touch-events-not-cancelable-once-panning-multiple-fingers.html [ Failure ]
+webkit.org/b/333078 fast/events/touch/touch-moves-within-slop-region.html [ Failure ] # The legacy API doesn't tell whether a touch moved beyond the slop region.
+webkit.org/b/333078 fast/events/touch/tap-with-prevented-touchmove-within-threshold-clicks.html [ Failure ] # The legacy API doesn't tell whether a touch moved beyond the slop region.
 webkit.org/b/278719 fast/events/touch/touch-target-limited.html [ Skip ] # Timeout.
 webkit.org/b/278719 fast/events/touch/touch-target.html [ Timeout Failure ]
 

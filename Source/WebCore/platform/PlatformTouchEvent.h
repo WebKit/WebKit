@@ -44,6 +44,9 @@ public:
 
 #if ENABLE(COORDINATED_TOUCH_EVENTS)
     bool canPreventNativeGestures() const { return m_canPreventNativeGestures; }
+    // Whether the touch point of a touch move went beyond the slop region around where it was pressed,
+    // where a touch can still be a tap.
+    bool movedBeyondSlopRegion() const { return m_movedBeyondSlopRegion; }
 #endif
 
 #if PLATFORM(WPE)
@@ -58,6 +61,7 @@ protected:
     Vector<PlatformTouchEvent> m_predictedEvents;
 #if ENABLE(COORDINATED_TOUCH_EVENTS)
     bool m_canPreventNativeGestures { true };
+    bool m_movedBeyondSlopRegion { true };
 #endif
 };
 
