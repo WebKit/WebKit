@@ -261,9 +261,6 @@ void RenderBlock::styleDidChange(Style::Difference diff, const Style::ComputedSt
 {
     RenderBox::styleDidChange(diff, oldStyle);
 
-    if (oldStyle)
-        adjustFragmentedFlowStateOnContainingBlockChangeIfNeeded(*oldStyle, protect(style()));
-
     propagateStyleToAnonymousChildren(StylePropagationType::BlockAndRubyChildren);
 
     // It's possible for our border/padding to change, but for the overall logical width of the block to
