@@ -1,0 +1,121 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<!DOCTYPE html>
+<script src="../../../inspector/resources/inspector-test.js"></script>
+<script>
+function addIFrame(name, path, crossOrigin) {
+    let host = location.hostname;
+    if (crossOrigin)
+        host = host === "localhost" ? "127.0.0.1" : "localhost";
+    let iframe = document.createElement("iframe");
+    iframe.name = name;
+    iframe.src = `http://${host}:8000${path}`;
+    document.body.appendChild(iframe);
+}
+
+function test() {
+    let suite = InspectorTest.createAsyncSuite("SiteIsolation.Page.frameAttached");
+
+    const noContentPath = "/navigation/resources/response204.pl";
+    const framePath = "/site-isolation/inspector/page/resources/resource-tree-frame.html";
+
+    // The frontend does not keep the raw payloads, so capture them at the observer.
+    let events = [];
+    let originalFrameAttached = WI.PageObserver.prototype.frameAttached;
+    WI.PageObserver.prototype.frameAttached = function(frameId, parentFrameId) {
+        events.push({frameId, parentFrameId});
+        return originalFrameAttached?.apply(this, arguments);
+    };
+
+    // A frame should know its parent from the time the frontend creates it.
+    let framesAddedWithoutParent = 0;
+    WI.networkManager.addEventListener(WI.NetworkManager.Event.FrameWasAdded, (event) => {
+        if (!event.data.frame.parentFrame)
+            ++framesAddedWithoutParent;
+    });
+
+    async function waitUntil(predicate) {
+        for (let attempt = 0; attempt < 100; ++attempt) {
+            let result = predicate();
+            if (result)
+                return result;
+            await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+        return null;
+    }
+
+    function addTestCase({name, description, frameName, path, crossOrigin, commits, expectedEventCount}) {
+        suite.addTestCase({
+            name,
+            description,
+            async test() {
+                let mainFrame = WI.networkManager.mainFrame;
+
+                events = [];
+                framesAddedWithoutParent = 0;
+                InspectorTest.evaluateInPage(`addIFrame("${frameName}", "${path}", ${crossOrigin})`);
+
+                await waitUntil(() => events.length);
+
+                function orphanCount() {
+                    return WI.networkManager.frames.filter((frame) => frame !== mainFrame && !frame.parentFrame).length;
+                }
+
+                if (commits) {
+                    // The frame gets its name when the load commits.
+                    let frame = await waitUntil(() => WI.networkManager.frames.find((frame) => frame.name === frameName));
+                    InspectorTest.expectThat(frame?.url.endsWith(path), "The load should commit in a frame with the name of the iframe.");
+                    InspectorTest.expectThat(frame?.parentFrame === mainFrame, "That frame should be a child of the main frame.");
+                } else {
+                    // The frontend removes the frame of the provisional load when the load ends without a commit.
+                    await new Promise((resolve) => setTimeout(resolve, 250));
+                    await waitUntil(() => !orphanCount());
+                }
+
+                // Let a second report for the same frame arrive before the count is examined.
+                await new Promise((resolve) => setTimeout(resolve, 250));
+
+                InspectorTest.expectEqual(events.length, expectedEventCount, `Page.frameAttached should be reported ${expectedEventCount} time(s).`);
+                InspectorTest.expectEqual(new Set(events.map((event) => event.frameId)).size, events.length, "Each frameId should be reported once.");
+                InspectorTest.expectThat(events.every((event) => event.parentFrameId === mainFrame.id), "The parentFrameId should be the id of the main frame.");
+                InspectorTest.expectEqual(framesAddedWithoutParent, 0, "No frame should be added to the frontend without a parent.");
+                InspectorTest.expectEqual(orphanCount(), 0, "No frame other than the main frame should be without a parent.");
+            }
+        });
+    }
+
+    addTestCase({
+        name: "SiteIsolation.Page.frameAttached.SameOriginIFrame",
+        description: "A frame in the process of the main frame should be reported once.",
+        frameName: "same-origin-frame",
+        path: framePath,
+        crossOrigin: false,
+        commits: true,
+        expectedEventCount: 1,
+    });
+
+    addTestCase({
+        name: "SiteIsolation.Page.frameAttached.CrossOriginIFrame",
+        description: "A frame that moves to a different process for its first load should also be reported with the id it has in that process.",
+        frameName: "cross-origin-frame",
+        path: framePath,
+        crossOrigin: true,
+        commits: true,
+        expectedEventCount: 2,
+    });
+
+    addTestCase({
+        name: "SiteIsolation.Page.frameAttached.CrossOriginLoadDoesNotCommit",
+        description: "A frame whose first load in a different process does not commit should not leave a frame without a parent.",
+        frameName: "no-content-frame",
+        path: noContentPath,
+        crossOrigin: true,
+        commits: false,
+        expectedEventCount: 2,
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+<body onload="runTest()">
+<p>Test that Page.frameAttached is reported when a frame is created under Site Isolation, and that the frontend adds the frame to its parent before a load commits in it.</p>
+</body>

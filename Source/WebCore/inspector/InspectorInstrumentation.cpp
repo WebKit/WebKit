@@ -1102,6 +1102,12 @@ void InspectorInstrumentation::loadEventFiredImpl(InstrumentingAgents& instrumen
         pageAgent->loadEventFired(*frame);
 }
 
+void InspectorInstrumentation::frameAttachedImpl(InstrumentingAgents& instrumentingAgents, LocalFrame& frame)
+{
+    if (CheckedPtr pageAgent = instrumentingAgents.enabledPageAgent())
+        pageAgent->frameAttached(frame);
+}
+
 void InspectorInstrumentation::frameDetachedFromParentImpl(InstrumentingAgents& instrumentingAgents, LocalFrame& frame)
 {
     if (CheckedPtr pageAgent = instrumentingAgents.enabledPageAgent())

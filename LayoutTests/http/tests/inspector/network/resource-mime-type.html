@@ -71,13 +71,21 @@ function test()
             test(resolve, reject) {
                 InspectorTest.evaluateInPage(expression);
                 WI.Frame.singleFireEventListener(WI.Frame.Event.ChildFrameWasAdded, (event) => {
-                    // At this point the frame's resource has loaded.
                     let resource = event.data.childFrame.mainResource;
                     InspectorTest.expectThat(resource instanceof WI.Resource, "Frame MainResource should be created.");
-                    InspectorTest.expectEqual(resource.type, type, `Resource Type should be '${type}'.`);
-                    InspectorTest.expectEqual(resource.mimeType, mimeType, `Resource mimeType should be '${mimeType}'.`);
-                    InspectorTest.expectEqual(resource.syntheticMIMEType, synthetic, `Resource syntheticMIMEType should be '${synthetic}'.`);
-                    resolve();
+
+                    function checkResource() {
+                        InspectorTest.expectEqual(resource.type, type, `Resource Type should be '${type}'.`);
+                        InspectorTest.expectEqual(resource.mimeType, mimeType, `Resource mimeType should be '${mimeType}'.`);
+                        InspectorTest.expectEqual(resource.syntheticMIMEType, synthetic, `Resource syntheticMIMEType should be '${synthetic}'.`);
+                        resolve();
+                    }
+
+                    // The frame is added to its parent when its document is requested, which can be before the response.
+                    if (resource.hasResponse())
+                        checkResource();
+                    else
+                        resource.singleFireEventListener(WI.Resource.Event.ResponseReceived, checkResource);
                 });
             }
         });

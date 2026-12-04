@@ -50,6 +50,11 @@ WI.PageObserver = class PageObserver extends InspectorBackend.Dispatcher
         WI.networkManager.frameDidNavigate(frame, loaderId);
     }
 
+    frameAttached(frameId, parentFrameId)
+    {
+        WI.networkManager.frameDidAttach(frameId, parentFrameId);
+    }
+
     frameDetached(frameId)
     {
         WI.networkManager.frameDidDetach(frameId);

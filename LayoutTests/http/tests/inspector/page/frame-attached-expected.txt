@@ -1,0 +1,31 @@
+Test that Page.frameAttached is reported when a frame is created, and that the frontend adds the frame to its parent before a load commits in it.
+
+
+== Running test suite: Page.frameAttached
+-- Running test case: Page.frameAttached.LoadDoesNotCommit
+PASS: Page.frameAttached should be reported once.
+PASS: The parentFrameId should be the id of the parent frame.
+PASS: The frontend should have a frame with the reported frameId.
+PASS: The frame should be a child of its parent frame.
+PASS: No frame other than the main frame should be without a parent.
+PASS: The frame should still be a child of the main frame.
+
+-- Running test case: Page.frameAttached.LoadCommits
+PASS: Page.frameAttached should be reported once.
+PASS: The parentFrameId should be the id of the parent frame.
+PASS: The frontend should have a frame with the reported frameId.
+PASS: The frame should be a child of its parent frame.
+PASS: The load should commit in the attached frame.
+PASS: The frame should have the URL of the load.
+PASS: The frame should still be a child of the main frame.
+
+-- Running test case: Page.frameAttached.NestedFrame
+PASS: Page.frameAttached should be reported once.
+PASS: The parentFrameId should be the id of the parent frame.
+PASS: The frontend should have a frame with the reported frameId.
+PASS: The frame should be a child of its parent frame.
+
+-- Running test case: Page.frameAttached.Detach
+PASS: The frame should be removed from the frontend.
+PASS: The frame should not be a child of the main frame.
+

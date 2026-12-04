@@ -1,0 +1,29 @@
+Test that Page.frameAttached is reported when a frame is created under Site Isolation, and that the frontend adds the frame to its parent before a load commits in it.
+
+
+== Running test suite: SiteIsolation.Page.frameAttached
+-- Running test case: SiteIsolation.Page.frameAttached.SameOriginIFrame
+PASS: The load should commit in a frame with the name of the iframe.
+PASS: That frame should be a child of the main frame.
+PASS: Page.frameAttached should be reported 1 time(s).
+PASS: Each frameId should be reported once.
+PASS: The parentFrameId should be the id of the main frame.
+PASS: No frame should be added to the frontend without a parent.
+PASS: No frame other than the main frame should be without a parent.
+
+-- Running test case: SiteIsolation.Page.frameAttached.CrossOriginIFrame
+PASS: The load should commit in a frame with the name of the iframe.
+PASS: That frame should be a child of the main frame.
+PASS: Page.frameAttached should be reported 2 time(s).
+PASS: Each frameId should be reported once.
+PASS: The parentFrameId should be the id of the main frame.
+PASS: No frame should be added to the frontend without a parent.
+PASS: No frame other than the main frame should be without a parent.
+
+-- Running test case: SiteIsolation.Page.frameAttached.CrossOriginLoadDoesNotCommit
+PASS: Page.frameAttached should be reported 2 time(s).
+PASS: Each frameId should be reported once.
+PASS: The parentFrameId should be the id of the main frame.
+PASS: No frame should be added to the frontend without a parent.
+PASS: No frame other than the main frame should be without a parent.
+

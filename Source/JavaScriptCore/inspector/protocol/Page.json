@@ -367,6 +367,14 @@
             ]
         },
         {
+            "name": "frameAttached",
+            "description": "Fired when a frame has been created and attached to its parent, before a load commits in it.",
+            "parameters": [
+                { "name": "frameId", "$ref": "Network.FrameId", "description": "Id of the frame that has been attached." },
+                { "name": "parentFrameId", "$ref": "Network.FrameId", "optional": true, "description": "Id of the parent frame. The main frame has none." }
+            ]
+        },
+        {
             "name": "frameDetached",
             "description": "Fired when frame has been detached from its parent.",
             "parameters": [

@@ -752,6 +752,15 @@ void InspectorPageAgent::frameNavigated(LocalFrame& frame)
     m_frontendDispatcher->frameNavigated(buildObjectForFrame(&frame));
 }
 
+void InspectorPageAgent::frameAttached(LocalFrame& frame)
+{
+    if (m_inspectedPage->settings().siteIsolationEnabled())
+        return;
+
+    RefPtr parentFrame = frame.tree().parent();
+    m_frontendDispatcher->frameAttached(frameId(&frame), parentFrame ? frameId(parentFrame.get()) : String());
+}
+
 void InspectorPageAgent::frameDetached(LocalFrame& frame)
 {
     auto identifier = protect(m_inspectedPage->inspectorController().identifierRegistry())->takeFrame(frame);

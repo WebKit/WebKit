@@ -246,6 +246,7 @@ public:
     static void didReceiveScriptResponse(ScriptExecutionContext&, ResourceLoaderIdentifier);
     static void domContentLoadedEventFired(LocalFrame&);
     static void loadEventFired(LocalFrame*);
+    static void frameAttached(LocalFrame&);
     static void frameDetachedFromParent(LocalFrame&);
     static void didCommitLoad(LocalFrame&, DocumentLoader*);
     static void frameOwnerContentFrameChanged(Document&, HTMLFrameOwnerElement&);
@@ -484,6 +485,7 @@ private:
     static void didReceiveScriptResponseImpl(InstrumentingAgents&, ResourceLoaderIdentifier);
     static void domContentLoadedEventFiredImpl(InstrumentingAgents&, LocalFrame&);
     static void loadEventFiredImpl(InstrumentingAgents&, LocalFrame*);
+    static void frameAttachedImpl(InstrumentingAgents&, LocalFrame&);
     static void frameDetachedFromParentImpl(InstrumentingAgents&, LocalFrame&);
     static void didCommitLoadImpl(InstrumentingAgents&, LocalFrame&, DocumentLoader*);
     static void frameOwnerContentFrameChangedImpl(InstrumentingAgents&, HTMLFrameOwnerElement&);
@@ -1288,6 +1290,12 @@ inline void InspectorInstrumentation::loadEventFired(LocalFrame* frame)
     FAST_RETURN_IF_NO_FRONTENDS(void());
     if (RefPtr agents = instrumentingAgents(frame))
         loadEventFiredImpl(*agents, frame);
+}
+
+inline void InspectorInstrumentation::frameAttached(LocalFrame& frame)
+{
+    FAST_RETURN_IF_NO_FRONTENDS(void());
+    frameAttachedImpl(protect(instrumentingAgents(frame)), frame);
 }
 
 inline void InspectorInstrumentation::frameDetachedFromParent(LocalFrame& frame)

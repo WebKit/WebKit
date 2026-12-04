@@ -32,6 +32,7 @@ WI.NetworkManager = class NetworkManager extends WI.Object
         super();
 
         this._frameIdentifierMap = new Map;
+        this._parentFrameIdentifierForAttachedFrameMap = new Map;
         this._mainFrame = null;
         this._resourceRequestIdentifierMap = new Map;
         this._lastFailedResource = null;
@@ -727,11 +728,28 @@ WI.NetworkManager = class NetworkManager extends WI.Object
             frame.mainResource.markAsFinished();
     }
 
+    frameDidAttach(frameIdentifier, parentFrameIdentifier)
+    {
+        if (this._waitingForMainFrameResourceTreePayload)
+            return;
+
+        if (!parentFrameIdentifier)
+            return;
+
+        this._parentFrameIdentifierForAttachedFrameMap.set(frameIdentifier, parentFrameIdentifier);
+
+        let frame = this.frameForIdentifier(frameIdentifier);
+        if (frame)
+            this._addFrameToAttachedParentFrame(frame);
+    }
+
     frameDidDetach(frameId)
     {
         // Ignore this while waiting for the whole frame/resource tree.
         if (this._waitingForMainFrameResourceTreePayload)
             return;
+
+        this._parentFrameIdentifierForAttachedFrameMap.delete(frameId);
 
         var frame = this.frameForIdentifier(frameId);
         if (!frame)
@@ -1315,6 +1333,19 @@ WI.NetworkManager = class NetworkManager extends WI.Object
             frame.addExecutionContext(context);
     }
 
+    _addFrameToAttachedParentFrame(frame)
+    {
+        let parentFrameIdentifier = this._parentFrameIdentifierForAttachedFrameMap.get(frame.id);
+        if (!parentFrameIdentifier)
+            return;
+
+        let parentFrame = this.frameForIdentifier(parentFrameIdentifier);
+        if (!parentFrame || parentFrame === frame || frame.parentFrame === parentFrame)
+            return;
+
+        parentFrame.addChildFrame(frame);
+    }
+
     _createPlaceholderFrame(frameIdentifier, loaderIdentifier, frameOptions = {})
     {
         let mainResource = new WI.Resource("about:blank");
@@ -1377,6 +1408,7 @@ WI.NetworkManager = class NetworkManager extends WI.Object
             frame = new WI.Frame(frameIdentifier, frameOptions.name, frameOptions.securityOrigin, resourceOptions.loaderIdentifier, resource);
             this._frameIdentifierMap.set(frame.id, frame);
             this._associateTargetExecutionContextsWithFrame(frame);
+            this._addFrameToAttachedParentFrame(frame);
 
             // If we don't have a main frame, assume this is it. This can change later in
             // frameDidNavigate when the parent frame is known.
@@ -1548,6 +1580,7 @@ WI.NetworkManager = class NetworkManager extends WI.Object
         this._resourceRequestIdentifierMap = new Map;
         this._lastFailedResource = null;
         this._frameIdentifierMap = new Map;
+        this._parentFrameIdentifierForAttachedFrameMap = new Map;
 
         var oldMainFrame = this._mainFrame;
 

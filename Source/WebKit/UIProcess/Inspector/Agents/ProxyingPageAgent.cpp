@@ -166,6 +166,30 @@ void ProxyingPageAgent::frameDetached(FrameIdentifier)
     // frameDestroyed(). Reporting here would remove live frames on every swap. See webkit.org/b/308896.
 }
 
+void ProxyingPageAgent::frameCreated(WebFrameProxy& frame)
+{
+    if (!m_enabled)
+        return;
+
+    String parentFrameId;
+    if (RefPtr parentFrame = frame.parentFrame())
+        parentFrameId = protocolFrameIdForFrameID(parentFrame->frameID());
+
+    m_frontendDispatcher->frameAttached(protocolFrameIdForFrameID(frame.frameID()), parentFrameId);
+}
+
+void ProxyingPageAgent::provisionalFrameCreated(WebFrameProxy& frame, ProcessIdentifier processID)
+{
+    if (!m_enabled)
+        return;
+
+    RefPtr parentFrame = frame.parentFrame();
+    if (!parentFrame)
+        return;
+
+    m_frontendDispatcher->frameAttached(IdentifierRegistry::protocolFrameId(frame.frameID(), processID), protocolFrameIdForFrameID(parentFrame->frameID()));
+}
+
 void ProxyingPageAgent::frameDestroyed(FrameIdentifier frameID)
 {
     // Called from WebFrameProxy's destruction path (via WebPageInspectorController::willDestroyFrame).

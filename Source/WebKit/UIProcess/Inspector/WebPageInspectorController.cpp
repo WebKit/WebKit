@@ -506,6 +506,7 @@ void WebPageInspectorController::didCreateFrame(WebFrameProxy& frame)
     if (m_pageAgent && m_pageAgent->isEnabled()) {
         if (auto pageID = frame.webPageIDInCurrentProcess())
             m_pageAgent->enableInstrumentationForProcess(process, *pageID);
+        m_pageAgent->frameCreated(frame);
     }
 }
 
@@ -553,8 +554,10 @@ void WebPageInspectorController::didCreateProvisionalFrame(ProvisionalFrameProxy
     auto pageID = protect(m_inspectedPage)->webPageIDInProcess(process);
     if (m_networkAgent && m_networkAgent->isEnabled())
         m_networkAgent->enableInstrumentationForProcess(process, pageID);
-    if (m_pageAgent && m_pageAgent->isEnabled())
+    if (m_pageAgent && m_pageAgent->isEnabled()) {
         m_pageAgent->enableInstrumentationForProcess(process, pageID);
+        m_pageAgent->provisionalFrameCreated(protect(provisionalFrame.frame()), process->coreProcessIdentifier());
+    }
 }
 
 void WebPageInspectorController::willDestroyProvisionalFrame(const ProvisionalFrameProxy& provisionalFrame)

@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../resources/inspector-test.js"></script>
+<script>
+function addIFrame(name, src) {
+    let iframe = document.createElement("iframe");
+    iframe.name = name;
+    iframe.src = src;
+    document.body.appendChild(iframe);
+}
+
+function addNestedIFrame(parentName, name, src) {
+    let iframe = document.createElement("iframe");
+    iframe.name = name;
+    iframe.src = src;
+    window[parentName].document.body.appendChild(iframe);
+}
+
+function removeIFrame(name) {
+    document.querySelector(`iframe[name="${name}"]`).remove();
+}
+
+function test() {
+    let suite = InspectorTest.createAsyncSuite("Page.frameAttached");
+
+    const noContentURL = "/navigation/resources/response204.pl";
+
+    // The frontend does not keep the raw payloads, so capture them at the observer.
+    let events = [];
+    let originalFrameAttached = WI.PageObserver.prototype.frameAttached;
+    WI.PageObserver.prototype.frameAttached = function(frameId, parentFrameId) {
+        events.push({frameId, parentFrameId});
+        return originalFrameAttached?.apply(this, arguments);
+    };
+
+    async function waitUntil(predicate) {
+        for (let attempt = 0; attempt < 100; ++attempt) {
+            let result = predicate();
+            if (result)
+                return result;
+            await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+        return null;
+    }
+
+    async function addFrameAndExpectAttached(expression, parentFrame) {
+        events = [];
+        InspectorTest.evaluateInPage(expression);
+
+        await waitUntil(() => events.length);
+        // Let a second report for the same frame arrive before the count is examined.
+        await new Promise((resolve) => setTimeout(resolve, 100));
+
+        InspectorTest.expectEqual(events.length, 1, "Page.frameAttached should be reported once.");
+        if (!events.length)
+            return null;
+
+        InspectorTest.expectEqual(events[0].parentFrameId, parentFrame.id, "The parentFrameId should be the id of the parent frame.");
+
+        // The frontend creates the frame when it sees the request for its document.
+        let frame = await waitUntil(() => WI.networkManager.frameForIdentifier(events[0].frameId));
+        InspectorTest.expectThat(frame, "The frontend should have a frame with the reported frameId.");
+        InspectorTest.expectThat(frame?.parentFrame === parentFrame, "The frame should be a child of its parent frame.");
+        return frame;
+    }
+
+    let frameWithoutCommit = null;
+
+    suite.addTestCase({
+        name: "Page.frameAttached.LoadDoesNotCommit",
+        description: "A frame whose first load does not commit should still be a child of its parent frame.",
+        async test() {
+            let mainFrame = WI.networkManager.mainFrame;
+            frameWithoutCommit = await addFrameAndExpectAttached(`addIFrame("no-content", "${noContentURL}")`, mainFrame);
+
+            // Let the load end without a commit.
+            await new Promise((resolve) => setTimeout(resolve, 250));
+
+            let orphans = WI.networkManager.frames.filter((frame) => frame !== mainFrame && !frame.parentFrame);
+            InspectorTest.expectEqual(orphans.length, 0, "No frame other than the main frame should be without a parent.");
+            InspectorTest.expectThat(mainFrame.childFrameCollection.has(frameWithoutCommit), "The frame should still be a child of the main frame.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "Page.frameAttached.LoadCommits",
+        description: "The frame that was attached should be the frame that the load commits in.",
+        async test() {
+            let mainFrame = WI.networkManager.mainFrame;
+            let frame = await addFrameAndExpectAttached(`addIFrame("child", "resources/test-page.html")`, mainFrame);
+
+            // The frame gets its name when the load commits.
+            InspectorTest.expectThat(await waitUntil(() => frame?.name === "child"), "The load should commit in the attached frame.");
+            InspectorTest.expectThat(frame?.url.endsWith("/test-page.html"), "The frame should have the URL of the load.");
+            InspectorTest.expectThat(frame?.parentFrame === mainFrame, "The frame should still be a child of the main frame.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "Page.frameAttached.NestedFrame",
+        description: "A frame in a subframe should be reported with the id of the subframe as its parent.",
+        async test() {
+            let child = WI.networkManager.frames.find((frame) => frame.name === "child");
+            InspectorTest.assert(child, "Should have the child frame of the previous test case.");
+            await addFrameAndExpectAttached(`addNestedIFrame("child", "grandchild", "${noContentURL}")`, child);
+        }
+    });
+
+    suite.addTestCase({
+        name: "Page.frameAttached.Detach",
+        description: "A frame without a committed load should be removed when it is detached.",
+        async test() {
+            InspectorTest.assert(frameWithoutCommit, "Should have the frame of the first test case.");
+            InspectorTest.evaluateInPage(`removeIFrame("no-content")`);
+            InspectorTest.expectThat(await waitUntil(() => !WI.networkManager.frames.includes(frameWithoutCommit)), "The frame should be removed from the frontend.");
+            InspectorTest.expectFalse(WI.networkManager.mainFrame.childFrameCollection.has(frameWithoutCommit), "The frame should not be a child of the main frame.");
+        }
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+</head>
+<body onload="runTest()">
+<p>Test that Page.frameAttached is reported when a frame is created, and that the frontend adds the frame to its parent before a load commits in it.</p>
+</body>
+</html>
