@@ -413,6 +413,17 @@ void PushClientConnection::getWebCenterNotificationsForTesting(CompletionHandler
 #endif
 }
 
+void PushClientConnection::setWebCenterNotificationsDisabledForTesting(const String& centerIdentifier, bool disabled, CompletionHandler<void()>&& completionHandler)
+{
+#if PLATFORM(MAC) && HAVE(FULL_FEATURED_USER_NOTIFICATIONS)
+    WebPushDaemon::singleton().setWebCenterNotificationsDisabledForTesting(*this, centerIdentifier, disabled, WTF::move(completionHandler));
+#else
+    UNUSED_PARAM(centerIdentifier);
+    UNUSED_PARAM(disabled);
+    completionHandler();
+#endif
+}
+
 void PushClientConnection::setProtocolVersionForTesting(unsigned version, CompletionHandler<void()>&& completionHandler)
 {
     WebPushDaemon::singleton().setProtocolVersionForTesting(*this, version, WTF::move(completionHandler));

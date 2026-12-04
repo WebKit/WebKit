@@ -127,6 +127,7 @@ private:
     void setAppBadge(WebCore::SecurityOriginData&&, std::optional<uint64_t>);
     void getAppBadgeForTesting(CompletionHandler<void(std::optional<uint64_t>)>&&);
     void getWebCenterNotificationsForTesting(CompletionHandler<void(Vector<String>&&)>&&);
+    void setWebCenterNotificationsDisabledForTesting(const String& centerIdentifier, bool disabled, CompletionHandler<void()>&&);
     void setProtocolVersionForTesting(unsigned, CompletionHandler<void()>&&);
 
     OSObjectPtr<xpc_connection_t> m_xpcConnection;

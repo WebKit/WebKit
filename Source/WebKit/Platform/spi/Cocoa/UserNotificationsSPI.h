@@ -88,11 +88,12 @@ typedef NS_ENUM(NSUInteger, _NSUserNotificationCenterType) {
     _NSUserNotificationCenterTypeAppDaemon = 1,
     _NSUserNotificationCenterTypeSystem = 2,
     _NSUserNotificationCenterTypeWeb = 3,
-};
+} API_DEPRECATED("All NSUserNotifications API should be replaced with UserNotifications.frameworks API", macos(10.9, 10.16)) API_UNAVAILABLE(ios, watchos, tvos);
 
 ALLOW_DEPRECATED_DECLARATIONS_BEGIN
 @interface NSUserNotificationCenter ()
 + (NSUserNotificationCenter *)_centerForIdentifier:(NSString *)identifier type:(_NSUserNotificationCenterType)centerType;
+@property (readonly) BOOL _notificationsDisabled API_DEPRECATED("All NSUserNotifications API should be replaced with UserNotifications.frameworks API", macos(10.8, 10.16)) API_UNAVAILABLE(ios, watchos, tvos);
 @end
 ALLOW_DEPRECATED_DECLARATIONS_END
 

@@ -2215,6 +2215,17 @@ public:
         TestWebKitAPI::Util::run(&webPushDaemonDone);
         return result;
     }
+
+    void setWebCenterNotificationsDisabled(const String& centerIdentifier, bool disabled)
+    {
+        auto connection = createAndConfigureConnectionToService("org.webkit.webpushtestdaemon.service");
+        auto sender = WebPushXPCConnectionMessageSender { connection.get() };
+        bool webPushDaemonDone = false;
+        sender.sendWithAsyncReplyWithoutUsingIPCConnection(Messages::PushClientConnection::SetWebCenterNotificationsDisabledForTesting(centerIdentifier, disabled), [&] {
+            webPushDaemonDone = true;
+        });
+        TestWebKitAPI::Util::run(&webPushDaemonDone);
+    }
 };
 
 TEST_F(WebPushDBuiltInWebCentersTest, ShowNotificationPostsToSiteWebCenter)
@@ -2254,6 +2265,32 @@ TEST_F(WebPushDBuiltInWebCentersTest, ShowNotificationDropsOversizedNotification
     auto notifications = webCenterNotifications();
     ASSERT_EQ(notifications.size(), 1u);
     EXPECT_WK_STREQ(notifications[0], "web.com.apple.WebKit.TestWebKitAPI@example.com|notification|example.com||headTruncateSubtitle|");
+}
+
+TEST_F(WebPushDBuiltInWebCentersTest, ShowNotificationSkipsTurnedOffWebCenter)
+{
+    static constexpr auto centerIdentifier = "web.com.apple.WebKit.TestWebKitAPI.example.com"_s;
+    setWebCenterNotificationsDisabled(centerIdentifier, true);
+
+    auto& webView = webViews().first();
+    webView->subscribe();
+    webView->injectPushMessage(@{ });
+    RetainPtr message = webView->fetchPushMessage();
+    ASSERT_TRUE(message);
+    ASSERT_TRUE(webView->expectDecryptedMessage(@"null data", message.get()));
+
+    EXPECT_TRUE(webCenterNotifications().isEmpty());
+
+    setWebCenterNotificationsDisabled(centerIdentifier, false);
+
+    webView->injectPushMessage(@{ });
+    message = webView->fetchPushMessage();
+    ASSERT_TRUE(message);
+    ASSERT_TRUE(webView->expectDecryptedMessage(@"null data", message.get()));
+
+    auto notifications = webCenterNotifications();
+    ASSERT_EQ(notifications.size(), 1u);
+    EXPECT_WK_STREQ(notifications[0], "web.com.apple.WebKit.TestWebKitAPI.example.com|notification|example.com||headTruncateSubtitle|notificationData");
 }
 
 #endif // HAVE(FULL_FEATURED_USER_NOTIFICATIONS)

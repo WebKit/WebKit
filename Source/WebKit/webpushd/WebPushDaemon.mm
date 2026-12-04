@@ -1089,6 +1089,14 @@ ALLOW_DEPRECATED_DECLARATIONS_BEGIN
     else
         center = [NSUserNotificationCenter _centerForIdentifier:centerIdentifier.createNSString().get() type:_NSUserNotificationCenterTypeWeb];
 
+    if ([center _notificationsDisabled]) {
+        WEBPUSHDAEMON_RELEASE_LOG(Push, "Not showing notification because web center %{sensitive}s is turned off", makeUTF8CString(centerIdentifier));
+
+        // Mark the notification as shown (don't penalize the site's service worker as if it did a silent push)
+        didShowNotification(identifier, notificationData.serviceWorkerRegistrationURL.string());
+        return completionHandler();
+    }
+
     RetainPtr notification = adoptNS([[NSUserNotification alloc] init]);
     notification.get().identifier = notificationData.notificationID.toString().createNSString().get();
     notification.get().title = notificationData.title.createNSString().get();
@@ -1112,6 +1120,18 @@ void WebPushDaemon::getWebCenterNotificationsForTesting(PushClientConnection&, C
         return completionHandler({ });
 
     completionHandler(makeVector<String>(retainPtr([_WKMockWebNotificationCenter deliveredNotificationDescriptionsForTesting]).get()));
+}
+
+void WebPushDaemon::setWebCenterNotificationsDisabledForTesting(PushClientConnection&, const String& centerIdentifier, bool disabled, CompletionHandler<void()>&& completionHandler)
+{
+    if (!m_usingMockPushService)
+        return completionHandler();
+
+ALLOW_DEPRECATED_DECLARATIONS_BEGIN
+    RetainPtr<_WKMockWebNotificationCenter> center = [_WKMockWebNotificationCenter _centerForIdentifier:centerIdentifier.createNSString().get() type:_NSUserNotificationCenterTypeWeb];
+ALLOW_DEPRECATED_DECLARATIONS_END
+    center.get()._notificationsDisabled = disabled;
+    completionHandler();
 }
 
 #endif // PLATFORM(MAC)
