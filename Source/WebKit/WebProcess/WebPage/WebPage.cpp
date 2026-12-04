@@ -8703,6 +8703,25 @@ void WebPage::canceledComposition()
     sendEditorStateUpdate();
 }
 
+#if PLATFORM(IOS_FAMILY)
+bool WebPage::discardCompositionIfNodeIsDisconnected(DispatchCompositionEnd dispatchCompositionEnd)
+{
+    RefPtr frame = corePage()->focusController().focusedOrMainFrame();
+    return frame && protect(frame->editor())->discardCompositionIfNodeIsDisconnected(dispatchCompositionEnd);
+}
+
+void WebPage::discardDisconnectedCompositionBeforeRenderingUpdate()
+{
+    if (!hasPendingEditorStateUpdate())
+        return;
+
+    // Dispatch compositionend here, before the layer tree is built, because page script must not run during the commit.
+    // The editor state sent while cancelling has no composition, so the notice for the UI process follows it.
+    if (discardCompositionIfNodeIsDisconnected(DispatchCompositionEnd::Yes))
+        send(Messages::WebPageProxy::CompositionWasCanceled());
+}
+#endif
+
 void WebPage::navigateServiceWorkerClient(ScriptExecutionContextIdentifier documentIdentifier, const URL& url, CompletionHandler<void(WebCore::ScheduleLocationChangeResult)>&& callback)
 {
     RefPtr document = Document::allDocumentsMap().get(documentIdentifier);
@@ -9226,11 +9245,21 @@ void WebPage::sendEditorStateUpdate()
 
     m_pendingEditorStateUpdateStatus = PendingEditorStateUpdateStatus::NotScheduled;
 
+#if PLATFORM(IOS_FAMILY)
+    // Cancel a composition whose text node the page removed, and tell the UI process after the editor state, which no
+    // longer has a composition, so that the input method drops its composition too.
+    bool discardedDisconnectedComposition = discardCompositionIfNodeIsDisconnected(DispatchCompositionEnd::Yes);
+#endif
+
     // If we immediately dispatch an EditorState update to the UI process, layout may not be up to date yet.
     // If that is the case, just send what we have (i.e. don't include post-layout data) and wait until the
     // next layer tree commit to compute and send the complete EditorState over.
     auto state = editorState();
     send(Messages::WebPageProxy::EditorStateChanged(state));
+#if PLATFORM(IOS_FAMILY)
+    if (discardedDisconnectedComposition)
+        send(Messages::WebPageProxy::CompositionWasCanceled());
+#endif
     if (!state.hasPostLayoutData() && !shouldAvoidComputingPostLayoutDataForEditorState())
         scheduleFullEditorStateUpdate();
 }

@@ -2385,6 +2385,9 @@ void Editor::confirmComposition()
     }
 #endif
 
+    if (discardCompositionIfNodeIsDisconnected(DispatchCompositionEnd::Yes))
+        return;
+
     if (!m_compositionNode)
         return;
     setComposition(compositionText(), ConfirmComposition);
@@ -2453,6 +2456,27 @@ bool Editor::cancelCompositionIfSelectionIsInvalid()
         return false;
 
     cancelComposition();
+    return true;
+}
+
+bool Editor::discardCompositionIfNodeIsDisconnected(DispatchCompositionEnd dispatchCompositionEnd)
+{
+    // Discard a composition whose text node is no longer in the document, because confirming it would select the removed node.
+    if (!m_compositionNode || m_compositionNode->isConnected())
+        return false;
+
+    if (dispatchCompositionEnd == DispatchCompositionEnd::Yes)
+        cancelComposition();
+
+    // Forget the composition directly when no compositionend is wanted, or when cancelling returned early (macOS, while an accepted candidate is handled).
+    if (RefPtr previousCompositionNode = std::exchange(m_compositionNode, nullptr)) {
+        m_customCompositionUnderlines.clear();
+        m_customCompositionHighlights.clear();
+        m_customCompositionAnnotations.clear();
+
+        if (CheckedPtr cache = document().existingAXObjectCache())
+            cache->onTextCompositionChange(*previousCompositionNode, CompositionState::Ended, false, emptyString(), m_compositionStart, m_isHandlingAcceptedCandidate);
+    }
     return true;
 }
 
@@ -2619,6 +2643,15 @@ void Editor::setWritingSuggestion(const String& fullTextWithPrediction, const Ch
 void Editor::setComposition(const String& text, const Vector<CompositionUnderline>& underlines, const Vector<CompositionHighlight>& highlights, const HashMap<String, Vector<CharacterRange>>& annotations, unsigned selectionStart, unsigned selectionEnd)
 {
     Ref document = this->document();
+
+    // Discard a disconnected composition before this function's SetCompositionScope exists.
+    // Cancelling opens its own scope, and the end of that scope would stop ignoring selection changes in this function.
+    discardCompositionIfNodeIsDisconnected(DispatchCompositionEnd::Yes);
+
+    // Return if the compositionend event removed the document from its frame, because the scope below needs the frame.
+    if (!document->frame())
+        return;
+
     SetCompositionScope setCompositionScope(document.copyRef());
 
     // Updates styles before setting selection for composition to prevent

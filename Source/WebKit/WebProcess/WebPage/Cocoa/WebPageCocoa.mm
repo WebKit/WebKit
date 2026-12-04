@@ -2748,10 +2748,19 @@ std::optional<EditorState> WebPage::editorStateIfUpdateNeeded()
     std::optional<EditorState> editorState;
 
     if (hasPendingEditorStateUpdate() || m_needsEditorStateVisualDataUpdate) {
+#if PLATFORM(IOS_FAMILY)
+        // Forget a composition whose text node the page removed since the rendering update began, without a compositionend,
+        // because page script must not run during the layer tree commit.
+        bool discardedDisconnectedComposition = discardCompositionIfNodeIsDisconnected(DispatchCompositionEnd::No);
+#endif
         editorState = this->editorState();
 
         m_pendingEditorStateUpdateStatus = PendingEditorStateUpdateStatus::NotScheduled;
         m_needsEditorStateVisualDataUpdate = false;
+#if PLATFORM(IOS_FAMILY)
+        if (discardedDisconnectedComposition)
+            send(Messages::WebPageProxy::CompositionWasCanceled());
+#endif
     }
 
     return editorState;
