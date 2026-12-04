@@ -97,7 +97,7 @@ void InlineContentPainter::paintDisplayBox(const InlineDisplay::Box& box)
         if (!box.isVisible() || !hasDamage(box))
             return;
         // Don't paint inline boxes wrapping block-in-inline.
-        if (m_inlineContent.isInlineBoxWrapperForBlockLevelBox(box))
+        if (m_inlineContent->isInlineBoxWrapperForBlockLevelBox(box))
             return;
 
         auto canSkipInlineBoxPainting = [&]() {
@@ -178,7 +178,7 @@ void InlineContentPainter::paint()
             paintEllipsis(*lastBoxLineIndex);
     };
 
-    for (auto& box : m_inlineContent.boxesForRect(m_damageRect)) {
+    for (auto& box : m_inlineContent->boxesForRect(m_damageRect)) {
         if (!box.layoutBox().rendererForIntegration()) {
             // No renderer means damaged content, and we should have bailed out earlier at LineLayout::paint.
             ASSERT_NOT_REACHED();

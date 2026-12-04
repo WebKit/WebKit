@@ -27,19 +27,11 @@
 
 
 #include <WebCore/InlineDisplayContent.h>
+#include <wtf/CheckedRef.h>
 #include <wtf/HashMap.h>
 #include <wtf/IteratorRange.h>
 #include <wtf/Vector.h>
 #include <wtf/WeakPtr.h>
-
-namespace WebCore::LayoutIntegration {
-class InlineContent;
-}
-
-namespace WTF {
-template<typename T> struct IsDeprecatedWeakRefSmartPointerException;
-template<> struct IsDeprecatedWeakRefSmartPointerException<WebCore::LayoutIntegration::InlineContent> : std::true_type { };
-}
 
 namespace WebCore {
 
@@ -60,10 +52,12 @@ namespace LayoutIntegration {
 
 class LineLayout;
 
-class InlineContent : public CanMakeSingleThreadWeakPtr<InlineContent> {
+class InlineContent final : public CanMakeSingleThreadWeakPtr<InlineContent>, public CanMakeCheckedPtr<InlineContent> {
     WTF_DEPRECATED_MAKE_FAST_ALLOCATED(InlineContent);
+    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(InlineContent);
 public:
     InlineContent(const RenderBlockFlow& formattingContextRoot);
+    ~InlineContent();
 
     InlineDisplay::Content& displayContent()  LIFETIME_BOUND { return m_displayContent; }
     const InlineDisplay::Content& displayContent() const LIFETIME_BOUND { return m_displayContent; }
