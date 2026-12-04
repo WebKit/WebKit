@@ -143,7 +143,7 @@ class InstallCMake(shell.ShellCommand):
     summary = 'Successfully installed CMake'
 
     def __init__(self, **kwargs):
-        super().__init__(logEnviron=True, **kwargs)
+        super().__init__(logEnviron=False, **kwargs)
 
     @defer.inlineCallbacks
     def run(self):
@@ -181,7 +181,7 @@ class InstallNinja(shell.ShellCommand, ShellMixin):
     summary = 'Successfully installed Ninja'
 
     def __init__(self, **kwargs):
-        super().__init__(logEnviron=True, **kwargs)
+        super().__init__(logEnviron=False, **kwargs)
 
     @defer.inlineCallbacks
     def run(self):
@@ -475,6 +475,7 @@ fi
 
 class PruneCoreSymbolicationdCacheIfTooLarge(shell.ShellCommand):
     name = "prune-coresymbolicationd-cache-if-too-large"
+    logEnviron = False
     description = ["pruning coresymbolicationd cache to < 10GB"]
     descriptionDone = ["pruned coresymbolicationd cache"]
     flunkOnFailure = False
@@ -486,6 +487,7 @@ class PruneCoreSymbolicationdCacheIfTooLarge(shell.ShellCommand):
 class SetO3OptimizationLevel(shell.ShellCommand):
     command = ["Tools/Scripts/set-webkit-configuration", "--force-optimization-level=O3"]
     name = "set-o3-optimization-level"
+    logEnviron = False
     description = ["set O3 optimization level"]
     descriptionDone = ["set O3 optimization level"]
 

@@ -201,7 +201,7 @@ class TestInstallCMake(BuildStepMixinAdditions, unittest.TestCase):
         self.configureStep()
         self.expectRemoteCommands(
             ExpectShell(workdir='wkdir',
-                        log_environ=True,
+                        log_environ=False,
                         timeout=1200,
                         env=self.ENV,
                         command=['python3', 'Tools/CISupport/Shared/download-and-install-build-tools', 'cmake'])
@@ -215,7 +215,7 @@ class TestInstallCMake(BuildStepMixinAdditions, unittest.TestCase):
         self.configureStep()
         self.expectRemoteCommands(
             ExpectShell(workdir='wkdir',
-                        log_environ=True,
+                        log_environ=False,
                         timeout=1200,
                         env=self.ENV,
                         command=['python3', 'Tools/CISupport/Shared/download-and-install-build-tools', 'cmake'])
@@ -229,7 +229,7 @@ class TestInstallCMake(BuildStepMixinAdditions, unittest.TestCase):
         self.configureStep()
         self.expectRemoteCommands(
             ExpectShell(workdir='wkdir',
-                        log_environ=True,
+                        log_environ=False,
                         timeout=1200,
                         env=self.ENV,
                         command=['python3', 'Tools/CISupport/Shared/download-and-install-build-tools', 'cmake'])
@@ -258,7 +258,7 @@ class TestInstallNinja(BuildStepMixinAdditions, unittest.TestCase):
         self.configureStep()
         self.expectRemoteCommands(
             ExpectShell(workdir='wkdir',
-                        log_environ=True,
+                        log_environ=False,
                         timeout=1200,
                         env=self.ENV,
                         command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', 'cd ../; python3 build/Tools/CISupport/Shared/download-and-install-build-tools ninja'])
@@ -272,7 +272,7 @@ class TestInstallNinja(BuildStepMixinAdditions, unittest.TestCase):
         self.configureStep()
         self.expectRemoteCommands(
             ExpectShell(workdir='wkdir',
-                        log_environ=True,
+                        log_environ=False,
                         timeout=1200,
                         env=self.ENV,
                         command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', 'cd ../; python3 build/Tools/CISupport/Shared/download-and-install-build-tools ninja'])
@@ -286,7 +286,7 @@ class TestInstallNinja(BuildStepMixinAdditions, unittest.TestCase):
         self.configureStep()
         self.expectRemoteCommands(
             ExpectShell(workdir='wkdir',
-                        log_environ=True,
+                        log_environ=False,
                         timeout=1200,
                         env=self.ENV,
                         command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', 'cd ../; python3 build/Tools/CISupport/Shared/download-and-install-build-tools ninja'])
