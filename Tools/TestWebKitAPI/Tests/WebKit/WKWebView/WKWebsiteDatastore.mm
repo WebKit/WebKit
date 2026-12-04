@@ -42,6 +42,7 @@
 #import <WebKit/_WKWebsiteDataSize.h>
 #import <WebKit/_WKWebsiteDataStoreConfiguration.h>
 #import <WebKit/_WKWebsiteDataStoreDelegate.h>
+#import <wtf/MonotonicTime.h>
 #import <wtf/WeakObjCPtr.h>
 #import <wtf/text/WTFString.h>
 
@@ -271,6 +272,47 @@ TEST(WKWebsiteDataStore, RemoveDataWaitUntilWebProcessesExit)
     [webView loadRequest:server.request()];
     TestWebKitAPI::Util::run(&receivedScriptMessage);
     EXPECT_WK_STREQ(@"Message from ServiceWorker: Hello", [lastScriptMessage body]);
+}
+
+static constexpr auto sharedWorkerMainBytes = R"SWRESOURCE(
+<!DOCTYPE html>
+<script>
+function startWorker()
+{
+    return new Promise(resolve => {
+        window.worker = new SharedWorker('/shared-worker.js');
+        window.worker.port.onmessage = event => resolve(event.data);
+    });
+}
+</script>
+)SWRESOURCE"_s;
+
+static constexpr auto sharedWorkerScriptBytes = R"SWRESOURCE(
+onconnect = event => event.ports[0].postMessage('connected');
+)SWRESOURCE"_s;
+
+TEST(WKWebsiteDataStore, RemoveDataDoesNotWaitForSharedWorkerProcessInUse)
+{
+    // Worker is cross-origin isolated, so it runs in a different process from the page.
+    HTTPServer server({
+        { "/"_s, { sharedWorkerMainBytes } },
+        { "/shared-worker.js"_s, { { { "Content-Type"_s, "application/javascript"_s }, { "Cross-Origin-Embedder-Policy"_s, "require-corp"_s } }, sharedWorkerScriptBytes } }
+    });
+
+    RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
+    [configuration setWebsiteDataStore:[WKWebsiteDataStore nonPersistentDataStore]];
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:configuration.get()]);
+    [webView synchronouslyLoadRequest:server.request()];
+    EXPECT_WK_STREQ(@"connected", [webView objectByCallingAsyncFunction:@"return await startWorker()" withArguments:@{ }]);
+
+    // Page is still open, so removal should not wait for the shared worker process to exit.
+    __block bool done = false;
+    auto start = MonotonicTime::now();
+    [[configuration websiteDataStore] removeDataOfTypes:[WKWebsiteDataStore _allWebsiteDataTypesIncludingPrivate] modifiedSince:[NSDate distantPast] completionHandler:^{
+        done = true;
+    }];
+    TestWebKitAPI::Util::run(&done);
+    EXPECT_LT((MonotonicTime::now() - start).seconds(), 2.0);
 }
 
 TEST(WKWebsiteDataStore, FetchNonPersistentCredentials)
