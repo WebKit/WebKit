@@ -36,10 +36,11 @@
 #include "B3CCallValue.h"
 #include "B3Const128Value.h"
 #include "B3ConstPtrValue.h"
-#include "B3EstimateStaticExecutionCounts.h"
+#include "B3Dominators.h"
 #include "B3FixSSA.h"
 #include "B3Generate.h"
 #include "B3InsertionSet.h"
+#include "B3NaturalLoops.h"
 #include "B3SIMDValue.h"
 #include "B3StackmapGenerationParams.h"
 #include "B3SwitchValue.h"
@@ -92,6 +93,7 @@
 #include <limits>
 #include <wtf/CheckedArithmetic.h>
 #include <wtf/FastMalloc.h>
+#include <wtf/IndexSet.h>
 #include <wtf/RecursableLambda.h>
 #include <wtf/StdLibExtras.h>
 #include <wtf/TZoneMallocInlines.h>
@@ -904,6 +906,8 @@ public:
     Value* framePointer();
     void insertEntrySwitch();
     void insertConstants();
+    void estimateBlockFrequencies();
+    void recordCallInCurrentBlock(unsigned callProfileIndex);
 
     B3::Type toB3ResultType(const RTT*);
 
@@ -1157,6 +1161,8 @@ private:
     Value* m_framePointer { nullptr };
     bool m_makesCalls { false };
     bool m_makesTailCalls { false };
+    IndexSet<BasicBlock*> m_coldCallBlocks;
+    IndexSet<BasicBlock*> m_blocksWithCalls;
 
     // This tracks the maximum stack offset for a tail call, to be used in the stack overflow check.
     Checked<int32_t> m_tailCallStackOffsetFromFP { 0 };
@@ -1566,6 +1572,52 @@ void OMGIRGenerator::insertEntrySwitch()
     m_currentBlock->appendNew<Value>(m_proc, EntrySwitch, Origin());
     for (auto block : m_rootBlocks)
         m_currentBlock->appendSuccessor(FrequentedBlock(block));
+}
+
+// An earlier call in the same block can throw out of it, so only the first call's count tells how
+// often the block runs.
+void OMGIRGenerator::recordCallInCurrentBlock(unsigned callProfileIndex)
+{
+    if (m_inlineRoot->m_blocksWithCalls.add(m_currentBlock) && m_inlining->isColdCallSite(callProfileIndex))
+        m_inlineRoot->m_coldCallBlocks.add(m_currentBlock);
+}
+
+// Each block's frequency comes from its loop depth, and the branch edges into cold call blocks are made
+// rare. The blocks a cold block dominates run only when it does, and at most once each time unless they
+// contain a loop, so a cold block that dominates a loop header is left alone: one-time setup followed
+// by the hot loop keeps the loop's frequency. A branch also keeps at least one non-rare successor.
+void OMGIRGenerator::estimateBlockFrequencies()
+{
+    auto& loops = m_proc.naturalLoops();
+
+    // Entering at an inner loop makes the enclosing loops irreducible, and NaturalLoops misses them.
+    bool markColdCallBlocks = !m_coldCallBlocks.isEmpty() && m_compilationMode != CompilationMode::OMGForOSREntryMode;
+    if (markColdCallBlocks) {
+        auto& dominators = m_proc.dominators();
+        IndexSet<BasicBlock*> loopDominators;
+        for (unsigned i = 0; i < loops.numLoops(); ++i) {
+            for (BasicBlock* block = loops.loop(i).header(); block && loopDominators.add(block); block = dominators.idom(block))
+                m_coldCallBlocks.remove(block);
+        }
+        markColdCallBlocks = !m_coldCallBlocks.isEmpty();
+    }
+
+    for (BasicBlock* block : m_proc) {
+        constexpr double base = 10.0;
+        block->setFrequency(pow(base, loops.loopDepth(block)));
+
+        if (!markColdCallBlocks || block->numSuccessors() < 2)
+            continue;
+        bool hasNormalSuccessor = std::ranges::any_of(block->successors(), [&](const FrequentedBlock& successor) {
+            return !successor.isRare() && !m_coldCallBlocks.contains(successor.block());
+        });
+        if (!hasNormalSuccessor)
+            continue;
+        for (FrequentedBlock& successor : block->successors()) {
+            if (m_coldCallBlocks.contains(successor.block()))
+                successor.frequency() = FrequencyClass::Rare;
+        }
+    }
 }
 
 void OMGIRGenerator::insertConstants()
@@ -2041,6 +2093,7 @@ auto OMGIRGenerator::emitIndirectCall(Value* calleeInstance, Value* calleeCode, 
 {
     const bool isTailCallRootCaller = callType == CallType::TailCall && !m_inlineParent;
 
+    m_inlineRoot->m_blocksWithCalls.add(m_currentBlock);
     m_makesCalls = true;
     if (callType == CallType::TailCall)
         m_makesTailCalls = true;
@@ -6484,6 +6537,8 @@ auto OMGIRGenerator::emitDirectCall(unsigned callProfileIndex, FunctionSpaceInde
     const bool isTailCallRootCaller = callType == CallType::TailCall && !m_inlineParent;
     ASSERT(signature.argumentCount() == args.size());
 
+    recordCallInCurrentBlock(callProfileIndex);
+
     const auto& callingConvention = wasmCallingConvention();
     CallInformation wasmCalleeInfo = callingConvention.callInformationFor(signature, CallRole::Caller);
     CallInformation wasmCalleeInfoAsCallee = callingConvention.callInformationFor(signature, CallRole::Callee);
@@ -6693,7 +6748,7 @@ auto OMGIRGenerator::tryInliningPolymorphicCalls(unsigned callProfileIndex, Valu
 
 auto OMGIRGenerator::addCallIndirect(unsigned callProfileIndex, unsigned tableIndex, const RTT& signature, ArgumentList& args, ResultList& results, CallType callType) -> PartialResult
 {
-    UNUSED_PARAM(callProfileIndex);
+    recordCallInCurrentBlock(callProfileIndex);
     Value* calleeIndex = get(args.takeLast());
     const bool isTailCallRootCaller = callType == CallType::TailCall && !m_inlineParent;
     const bool isTailCallInlineCaller = callType == CallType::TailCall && m_inlineParent;
@@ -6884,7 +6939,7 @@ auto OMGIRGenerator::addCallIndirect(unsigned callProfileIndex, unsigned tableIn
 
 auto OMGIRGenerator::addCallRef(unsigned callProfileIndex, const RTT& signature, ArgumentList& args, ResultList& results, CallType callType) -> PartialResult
 {
-    UNUSED_PARAM(callProfileIndex);
+    recordCallInCurrentBlock(callProfileIndex);
     TypedExpression calleeArg = args.takeLast();
     Value* callee = get(calleeArg);
     TRACE_VALUE(Wasm::Types::Void, callee, "call_ref: ", signature);
@@ -7103,7 +7158,7 @@ std::expected<std::unique_ptr<InternalFunction>, String> parseAndCompileOMG(Comp
     if (ASSERT_ENABLED)
         validate(procedure, "After parsing:\n"_s);
 
-    estimateStaticExecutionCounts(procedure);
+    irGenerator.estimateBlockFrequencies();
 
     dataLogIf(WasmOMGIRGeneratorInternal::verbose, "Pre SSA: ", procedure);
     fixSSA(procedure);

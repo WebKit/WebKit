@@ -358,6 +358,8 @@ bool hasCapacityToUseLargeGigacage();
     v(Double, wasmInliningLargeFunctionGrowthFactor, 1.4, Normal, "Minimum growth factor (multiplied by initial wasm size) that bounds the large-function inlining budget."_s) \
     v(Unsigned, wasmInliningTinyFunctionThreshold, 12, Normal, "Wasm size threshold for tiny wasm functions"_s) \
     v(Unsigned, wasmInliningSmallFunctionThreshold, 50, Normal, "Wasm size threshold for small wasm functions"_s) \
+    v(Unsigned, wasmColdCallSiteMaximumCallCount, 1, Normal, "A wasm call site that ran at most this many times is treated as cold by OMG."_s) \
+    v(Unsigned, wasmColdCallSiteMinimumEntryCount, 100, Normal, "Minimum number of entries into the calling wasm function before its call sites can be treated as cold by OMG."_s) \
     \
     v(Double, jitPolicyScale, 1.0, Normal, "scale JIT thresholds to this specified ratio between 0.0 (compile ASAP) and 1.0 (compile like normal)."_s) \
     v(Int32, numberOfSuperAndPerformanceCoresOverride, 0, Normal, "If non-zero, overrides the number of Super and Performance (i.e. non-Efficiency) cores reported by the hardware; 0 means use the value reported by the hardware."_s) \

@@ -59,6 +59,7 @@ public:
     uint32_t depth() const { return m_depth; }
     unsigned callProfileIndex() const { return m_callProfileIndex; }
     double relativeCallCount() const { return m_relativeCallCount; }
+    NODELETE bool isColdCallSite(unsigned callProfileIndex) const;
     size_t wasmSize() const { return m_wasmSize; }
     NODELETE double score() const;
 
@@ -68,6 +69,7 @@ private:
     SUPPRESS_UNCOUNTED_MEMBER const IPIntCallee& m_callee;
     InliningNode* m_caller;
     Vector<CallSite> m_callSites;
+    const MergedProfile* m_profile { nullptr };
     bool m_isInlined { false };
     bool m_isUnused { true };
     uint8_t m_caseIndex { 0 };

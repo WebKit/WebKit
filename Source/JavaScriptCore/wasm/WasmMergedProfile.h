@@ -72,6 +72,7 @@ public:
     MergedProfile(const IPIntCallee&);
     unsigned size() const { return m_callSites.size(); }
     bool isCalled(size_t index) const { return m_callSites[index].isCalled(); }
+    uint32_t callCount(size_t index) const { return m_callSites[index].totalCount(); }
     Candidates candidates(size_t index) const { return m_callSites[index].finalize(); }
     bool isMegamorphic(size_t index) const { return m_callSites[index].isMegamorphic(); }
 

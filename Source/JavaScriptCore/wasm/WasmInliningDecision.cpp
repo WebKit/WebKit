@@ -121,6 +121,7 @@ void InliningNode::inlineNode(InliningDecision& decision)
         return;
 
     m_isUnused = false;
+    m_profile = profile;
     m_callSites.grow(profile->size());
 
     for (unsigned index = 0; index < m_callSites.size(); ++index) {
@@ -142,6 +143,15 @@ void InliningNode::inlineNode(InliningDecision& decision)
             callSite.append(&child);
         }
     }
+}
+
+// A call that ran at most once while its function was entered many times is typically a one-time
+// initialization behind a flag, so the profile is trusted to keep it off the hot path.
+bool InliningNode::isColdCallSite(unsigned callProfileIndex) const
+{
+    if (!m_profile)
+        return false;
+    return m_profile->totalCount() >= Options::wasmColdCallSiteMinimumEntryCount() && m_profile->callCount(callProfileIndex) <= Options::wasmColdCallSiteMaximumCallCount();
 }
 
 NODELETE static double budgetScaleFactor(const Module& module)
