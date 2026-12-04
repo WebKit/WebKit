@@ -29,6 +29,8 @@
 
 #import "Helpers/PlatformUtilities.h"
 #import "Helpers/Test.h"
+#import "Helpers/cocoa/HTTPServer.h"
+#import "Helpers/cocoa/TestNavigationDelegate.h"
 #import "Helpers/cocoa/TestWKWebView.h"
 #import <WebKit/WKPreferencesPrivate.h>
 #import <WebKit/WKWebViewConfigurationPrivate.h>
@@ -116,6 +118,38 @@ protected:
         return Util::waitFor([&] {
             return [videoTrackProperty(webView, @"muted ? 'muted' : 'unmuted'") isEqualToString:@"muted"];
         });
+    }
+
+    static void startCountingFrames(TestWKWebView *webView)
+    {
+        [webView objectByCallingAsyncFunction:@""
+            "window.frameCount = 0;"
+            "const video = document.createElement('video');"
+            "video.muted = true;"
+            "video.srcObject = window.stream;"
+            "document.body.appendChild(video);"
+            "await video.play();"
+            "const onFrame = () => { ++window.frameCount; video.requestVideoFrameCallback(onFrame); };"
+            "video.requestVideoFrameCallback(onFrame);"
+            "return true;" withArguments:nil];
+    }
+
+    static bool waitForNewFrames(TestWKWebView *webView)
+    {
+        auto frameCount = [[webView objectByEvaluatingJavaScript:@"window.frameCount"] intValue];
+        return Util::waitFor([&] {
+            return [[webView objectByEvaluatingJavaScript:@"window.frameCount"] intValue] > frameCount + 5;
+        });
+    }
+
+    // The layer the tab capture window shows, or nil if there is none.
+    static CALayer *tabCaptureWindowLayer()
+    {
+        for (NSWindow *window in [NSApp windows]) {
+            if ([[window contentView] isKindOfClass:NSClassFromString(@"WKTabCaptureFlippedView")])
+                return [[[window contentView] layer] sublayers].firstObject;
+        }
+        return nil;
     }
 
     RetainPtr<WKWebViewConfiguration> m_configuration;
@@ -268,6 +302,48 @@ TEST_F(TabCaptureTest, EndCaptureWhileMuted)
 
     startCapture(firstWebView);
     EXPECT_TRUE(waitForVisibilityState(m_capturedWebView, @"visible"));
+}
+
+TEST_F(TabCaptureTest, CapturedTabKeepsBeingCapturedAfterProcessSwap)
+{
+    HTTPServer server({
+        { "/first"_s, { "<div style='width: 100px; height: 100px; background: red; will-change: transform'></div>"_s } },
+        { "/second"_s, { "<div style='width: 137px; height: 59px; background: blue; will-change: transform'></div>"_s } },
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    RetainPtr navigationDelegate = adoptNS([TestNavigationDelegate new]);
+    [navigationDelegate allowAnyTLSCertificate];
+    m_capturedWebView = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 400, 300) configuration:server.httpsProxyConfiguration() addToWindow:YES]);
+    [m_capturedWebView setNavigationDelegate:navigationDelegate.get()];
+    [m_capturedWebView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/first"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+
+    RetainPtr webView = createCapturingWebView();
+    startCapture(webView);
+    startCountingFrames(webView);
+    EXPECT_TRUE(waitForNewFrames(webView));
+
+    // Only the tab capture keeps the captured tab visible.
+    [m_capturedWebView setVisibility:NO];
+    auto processIdentifierBeforeNavigation = [m_capturedWebView _webProcessIdentifier];
+
+    [m_capturedWebView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://webkit.org/second"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+    EXPECT_NE(processIdentifierBeforeNavigation, [m_capturedWebView _webProcessIdentifier]);
+
+    // The tab capture window mirrors the layer tree of the new process.
+    EXPECT_TRUE(Util::waitFor([&] {
+        [m_capturedWebView waitForNextPresentationUpdate];
+        RetainPtr layer = tabCaptureWindowLayer();
+        return layer && [[m_capturedWebView _caLayerTreeAsTextForLayer:layer.get() options:_WKCALayerTreeAsTextOptionsRemoteLayersOnly] containsString:@"width: 137 height: 59"];
+    }));
+
+    EXPECT_TRUE(waitForNewFrames(webView));
+    EXPECT_WK_STREQ(@"live", videoTrackProperty(webView, @"readyState"));
+    EXPECT_WK_STREQ(@"visible", visibilityState(m_capturedWebView));
+
+    [webView stringByEvaluatingJavaScript:@"window.stream.getTracks().forEach(track => track.stop())"];
+    EXPECT_TRUE(waitForVisibilityState(m_capturedWebView, @"hidden"));
 }
 
 } // namespace TestWebKitAPI

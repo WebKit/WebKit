@@ -27,9 +27,11 @@
 
 #if HAVE(WINDOW_CAPTURE)
 
+#include "DrawingAreaInfo.h"
 #include "TabCaptureWindowConsumerIdentifier.h"
 #include "TabCaptureWindowIdentifier.h"
 #include <wtf/HashSet.h>
+#include <wtf/Markable.h>
 #include <wtf/NativePromise.h>
 #include <wtf/RefCountedAndCanMakeWeakPtr.h>
 #include <wtf/RefCounter.h>
@@ -41,6 +43,7 @@ OBJC_CLASS NSWindow;
 
 namespace WebKit {
 
+class DrawingAreaProxy;
 class WebPageProxy;
 
 class TabCaptureWindow : public RefCountedAndCanMakeWeakPtr<TabCaptureWindow> {
@@ -74,11 +77,13 @@ private:
 
     void attachLayer(WebPageProxy&);
     void updateMuted();
+    bool isCurrentlyMirrored(const DrawingAreaProxy&) const;
 
     const TabCaptureWindowIdentifier m_identifier { TabCaptureWindowIdentifier::generate() };
     WeakPtr<WebPageProxy> m_page;
     RetainPtr<NSWindow> m_window;
     RetainPtr<CALayer> m_layer;
+    Markable<DrawingAreaIdentifier> m_mirroredDrawingAreaIdentifier;
     const Ref<NativePromiseRequest> m_mirrorRequest;
     GenericNonExclusivePromise::AutoRejectProducer m_readyPromiseProducer;
     RefCounter<PendingCaptureCounterType> m_pendingCaptureCounter;

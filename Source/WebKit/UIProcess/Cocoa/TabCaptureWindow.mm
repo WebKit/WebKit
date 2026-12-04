@@ -119,16 +119,23 @@ uint32_t TabCaptureWindow::windowID() const
     return static_cast<uint32_t>([m_window windowNumber]);
 }
 
+bool TabCaptureWindow::isCurrentlyMirrored(const DrawingAreaProxy& drawingArea) const
+{
+    return drawingArea.identifier() == m_mirroredDrawingAreaIdentifier;
+}
+
 void TabCaptureWindow::attachLayer(WebPageProxy& page)
 {
     RefPtr drawingArea = dynamicDowncast<RemoteLayerTreeDrawingAreaProxy>(page.drawingArea());
     if (!drawingArea) {
         RELEASE_LOG_ERROR(WebRTC, "TabCaptureWindow::attachLayer - drawing area is not a RemoteLayerTreeDrawingAreaProxy; mirror unavailable.");
         invalidate();
-        m_readyPromiseProducer.reject();
+        if (!m_readyPromiseProducer.isSettled())
+            m_readyPromiseProducer.reject();
         return;
     }
 
+    m_mirroredDrawingAreaIdentifier = drawingArea->identifier();
     drawingArea->enableMirrorLayerTree()->whenSettled(RunLoop::mainSingleton(), [weakThis = WeakPtr { *this }, weakDrawingArea = WeakPtr { *drawingArea }](auto&& result) {
         RefPtr protectedThis = weakThis;
         if (!protectedThis)
@@ -138,17 +145,19 @@ void TabCaptureWindow::attachLayer(WebPageProxy& page)
         if (!result) {
             RELEASE_LOG_ERROR(WebRTC, "TabCaptureWindow::attachLayer - could not mirror the layer tree; aborting.");
             protectedThis->invalidate();
-            protectedThis->m_readyPromiseProducer.reject();
+            if (!protectedThis->m_readyPromiseProducer.isSettled())
+                protectedThis->m_readyPromiseProducer.reject();
             return;
         }
 
         // Set the layer first so that invalidate() disables the mirror even if we fail to use it.
-        protectedThis->m_layer = result->layer;
+        [std::exchange(protectedThis->m_layer, result->layer) removeFromSuperlayer];
         RetainPtr contentViewLayer = [[protectedThis->m_window contentView] layer];
         if (!contentViewLayer) {
             RELEASE_LOG_ERROR(WebRTC, "TabCaptureWindow::attachLayer - no content view layer; aborting.");
             protectedThis->invalidate();
-            protectedThis->m_readyPromiseProducer.reject();
+            if (!protectedThis->m_readyPromiseProducer.isSettled())
+                protectedThis->m_readyPromiseProducer.reject();
             return;
         }
 
@@ -156,16 +165,27 @@ void TabCaptureWindow::attachLayer(WebPageProxy& page)
         if (RefPtr drawingArea = weakDrawingArea)
             drawingArea->mirrorLayerWasParented();
         protectedThis->updateSize();
-        protectedThis->m_readyPromiseProducer.resolve();
+        if (!protectedThis->m_readyPromiseProducer.isSettled())
+            protectedThis->m_readyPromiseProducer.resolve();
 
         result->invalidationPromise->whenSettled(RunLoop::mainSingleton(), [weakThis] {
             RefPtr protectedThis = weakThis;
             if (!protectedThis || protectedThis->isInvalidated())
                 return;
 
+            protectedThis->m_mirrorRequest->complete();
+
+            RefPtr page = protectedThis->m_page;
+            RefPtr drawingArea = page ? page->drawingArea() : nullptr;
+            if (drawingArea && !protectedThis->isCurrentlyMirrored(*drawingArea)) {
+                RELEASE_LOG(WebRTC, "TabCaptureWindow::attachLayer - attaching a mirror to the new drawing area.");
+                protectedThis->attachLayer(*page);
+                return;
+            }
+
             RELEASE_LOG(WebRTC, "TabCaptureWindow::attachLayer - the mirror of the page layer tree went away, closing the window to stop capture.");
             protectedThis->invalidate();
-        });
+        })->track(protectedThis->m_mirrorRequest);
     })->track(m_mirrorRequest);
 }
 
@@ -188,7 +208,7 @@ void TabCaptureWindow::invalidate()
         return;
 
     RefPtr drawingArea = dynamicDowncast<RemoteLayerTreeDrawingAreaProxy>(page->drawingArea());
-    if (drawingArea && (isMirrorRequestPending || drawingArea->isMirrorLayer(layer)))
+    if (drawingArea && isCurrentlyMirrored(*drawingArea) && (isMirrorRequestPending || drawingArea->isMirrorLayer(layer)))
         drawingArea->disableMirrorLayerTree();
 
     page->tabCaptureWindowStateDidChange();
