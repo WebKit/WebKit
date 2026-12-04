@@ -116,6 +116,7 @@ struct NetworkResourceLoadParameters {
     std::optional<WebCore::ServiceWorkerRegistrationIdentifier> serviceWorkerRegistrationIdentifier { };
     OptionSet<WebCore::HTTPHeadersToKeepFromCleaning> httpHeadersToKeep { };
     std::optional<WebCore::FetchIdentifier> navigationPreloadIdentifier { };
+    bool isNavigationPreload { false };
     WebCore::FetchingWorkerIdentifier workerIdentifier { };
 
 #if ENABLE(CONTENT_EXTENSIONS) || (ENABLE(CONTENT_FILTERING) && HAVE(WEBCONTENTRESTRICTIONS))

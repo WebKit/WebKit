@@ -71,7 +71,7 @@ class WebSWServerToContextConnection;
 class ServiceWorkerFetchTask : public RefCountedAndCanMakeWeakPtr<ServiceWorkerFetchTask> {
     WTF_MAKE_TZONE_ALLOCATED(ServiceWorkerFetchTask);
 public:
-    static RefPtr<ServiceWorkerFetchTask> fromNavigationPreloader(WebSWServerConnection&, NetworkResourceLoader&, const WebCore::ResourceRequest&, NetworkSession*);
+    static RefPtr<ServiceWorkerFetchTask> fromNavigationPreloader(WebSWServerConnection&, NetworkResourceLoader&, WebCore::ResourceRequest&, NetworkSession*);
     static Ref<ServiceWorkerFetchTask> fromCache(NetworkResourceLoader&, NetworkStorageManager&, WebCore::ResourceRequest&&, String&&);
     static Ref<ServiceWorkerFetchTask> create(WebSWServerConnection&, NetworkResourceLoader&, WebCore::ResourceRequest&&, WebCore::SWServerConnectionIdentifier, WebCore::ServiceWorkerIdentifier, WebCore::SWServerRegistration&, NetworkSession*, bool isWorkerReady, bool shouldRaceNetworkAndFetchHandler);
 
@@ -127,6 +127,8 @@ private:
     void loadResponseFromPreloader();
     void loadBodyFromPreloader();
     void cancelPreloadIfNecessary();
+    bool wasDispatchedToWorkerOf(NetworkResourceLoader&) const;
+    void applyNavigationRequestHeaders(const NetworkResourceLoader&, WebCore::ResourceRequest&) const;
     NetworkSession* session();
     void preloadResponseIsReady();
 
