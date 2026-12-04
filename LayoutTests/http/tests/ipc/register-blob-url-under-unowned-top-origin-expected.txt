@@ -1,0 +1,3 @@
+Under this page's own top origin: registered
+Under a top origin this process does not own: not registered
+
