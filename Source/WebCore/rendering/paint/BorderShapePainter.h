@@ -164,6 +164,8 @@ public:
 
     void addOuterShapeToPath(Path&, float deviceScaleFactor) const;
     void addInnerShapeToPath(Path&, float deviceScaleFactor) const;
+    // For an offset border-shape, adds the outer edge moved inwards by `inset`. This is used to paint the stripes of a double outline.
+    void addOuterEdgeInsetToPath(Path&, float inset, float deviceScaleFactor) const;
 
     // Returns nullopt for a single `border-shape`, which has no well-defined border area path.
     std::optional<Path> pathForBorderArea(float deviceScaleFactor) const;
