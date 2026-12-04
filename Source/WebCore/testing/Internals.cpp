@@ -2400,6 +2400,22 @@ ExceptionOr<Ref<DOMRectList>> Internals::inspectorHighlightRects()
     return DOMRectList::create(highlight.quads);
 }
 
+ExceptionOr<Ref<DOMRectList>> Internals::inspectorGridOverlayLines()
+{
+    RefPtr document = contextDocument();
+    if (!document || !document->page())
+        return Exception { ExceptionCode::InvalidAccessError };
+
+    InspectorOverlay::Highlight highlight;
+    protect(document->page()->inspectorController())->getHighlight(highlight, InspectorOverlay::CoordinateSystem::View);
+    Vector<FloatRect> lines;
+    for (auto& gridHighlightOverlay : borrow(highlight.gridHighlightOverlays)) {
+        for (auto& line : borrow(gridHighlightOverlay.gridLines))
+            lines.append({ line.start(), line.end() - line.start() });
+    }
+    return DOMRectList::create(lines);
+}
+
 ExceptionOr<unsigned> Internals::inspectorPaintRectCount()
 {
     RefPtr document = contextDocument();
