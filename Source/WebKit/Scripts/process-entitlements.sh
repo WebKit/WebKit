@@ -291,6 +291,7 @@ function mac_process_webpushd_entitlements()
         then
             plistbuddy Add :com.apple.security.hardened-process.checked-allocations.no-tagged-receive bool YES
         fi
+        plistbuddy Add :com.apple.private.notificationcenter-webcenter bool YES
     fi
 }
 

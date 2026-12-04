@@ -299,6 +299,10 @@
 (allow mach-lookup
     (global-name "com.apple.usernotifications.listener"))
 
+;; Per-site web notification centers, through the legacy NSUserNotificationCenter API.
+(allow mach-lookup
+    (global-name "com.apple.usernoted.multi_client"))
+
 ;;; Allow looking up container paths
 (allow file-read* file-write*
     (extension "com.apple.sandbox.application-group"))
