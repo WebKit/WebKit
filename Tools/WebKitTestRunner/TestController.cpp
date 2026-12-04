@@ -1306,6 +1306,8 @@ void TestController::createWebViewWithOptions(const TestOptions& options)
 
     auto configuration = generatePageConfiguration(options);
     platformInitializeDataStore(configuration.get(), options);
+    // The data store may have changed, so its script-written storage removal state is unknown.
+    m_scriptWrittenStorageRemovalEnabled = std::nullopt;
 
     // Some preferences (notably mock scroll bars setting) currently cannot be re-applied to an existing view, so we need to set them now.
     // FIXME: Migrate these preferences to WKContextConfigurationRef.
@@ -2261,9 +2263,23 @@ void TestController::updateWindowScaleForTest(PlatformWebView* view, const TestI
     view->changeWindowScaleIfNeeded(test.options().deviceScaleFactor());
 }
 
+void TestController::configureWebsiteDataStoreForTest(const TestInvocation& test)
+{
+    // Script-written storage removal is a website data store setting tied to the FilterLinkDecorationByDefaultEnabled
+    // flag, so it does not follow the per-page preference. Because experimental features are enabled by default, most
+    // tests run with the page preference on; only tests that set the flag in their test header disable removal, which
+    // keeps the remaining resource load statistics tests on the default removal behavior.
+    // This must run for every test, not only when the view is recreated, because the data store outlives individual
+    // tests. Skip the round trip when the store already has the requested value.
+    bool enabled = !test.options().filterLinkDecorationByDefaultEnabled();
+    if (m_scriptWrittenStorageRemovalEnabled != enabled)
+        setStatisticsScriptWrittenStorageRemovalEnabled(enabled);
+}
+
 void TestController::configureViewForTest(const TestInvocation& test)
 {
     ensureViewSupportsOptionsForTest(test);
+    configureWebsiteDataStoreForTest(test);
     updateWebViewSizeForTest(test);
     updateWindowScaleForTest(mainWebView(), test);
     configureContentExtensionForTest(test);
@@ -5604,6 +5620,16 @@ void TestController::statisticsResetToConsistentState()
     ResourceStatisticsCallbackContext context(*this);
     WKWebsiteDataStoreStatisticsResetToConsistentState(websiteDataStore(), &context, resourceStatisticsVoidResultCallback);
     runUntil(context.done, noTimeout);
+    // WKWebsiteDataStoreStatisticsResetToConsistentState re-enables script-written storage removal.
+    m_scriptWrittenStorageRemovalEnabled = true;
+}
+
+void TestController::setStatisticsScriptWrittenStorageRemovalEnabled(bool enabled)
+{
+    ResourceStatisticsCallbackContext context(*this);
+    WKWebsiteDataStoreSetScriptWrittenStorageRemovalEnabledForTesting(websiteDataStore(), enabled, &context, resourceStatisticsVoidResultCallback);
+    runUntil(context.done, noTimeout);
+    m_scriptWrittenStorageRemovalEnabled = enabled;
 }
 
 void TestController::removeAllCookies(CompletionHandler<void(WKTypeRef)>&& completionHandler)

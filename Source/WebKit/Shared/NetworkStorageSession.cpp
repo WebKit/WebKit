@@ -235,9 +235,11 @@ std::optional<Seconds> NetworkStorageSession::maxAgeCacheCap(const ResourceReque
     return std::nullopt;
 }
 
-void NetworkStorageSession::setAgeCapForClientSideCookies(std::optional<Seconds> seconds)
+void NetworkStorageSession::setAgeCapForClientSideCookies(std::optional<Seconds> seconds, ShouldCapAllClientSideCookies shouldCapAllClientSideCookies)
 {
-    m_ageCapForClientSideCookies = seconds;
+    // The general cap applies to all script-written cookies. The remaining caps target specific tracking
+    // scenarios and remain in effect even when script-written storage is otherwise retained.
+    m_ageCapForClientSideCookies = shouldCapAllClientSideCookies == ShouldCapAllClientSideCookies::Yes ? seconds : std::nullopt;
     m_ageCapForClientSideCookiesShort = seconds ? Seconds { seconds->seconds() / 7. } : seconds;
     m_ageCapForClientSideCookiesForScriptTrackingPrivacy = seconds;
 #if ENABLE(JS_COOKIE_CHECKING)
@@ -503,7 +505,7 @@ std::optional<Seconds> NetworkStorageSession::clientSideCookieCap(const Registra
 
     return std::nullopt;
 #else
-    if (!m_ageCapForClientSideCookies || !webPageProxyID || m_navigatedToWithLinkDecorationByPrevalentResource.isEmpty())
+    if (!m_ageCapForClientSideCookiesShort || !webPageProxyID || m_navigatedToWithLinkDecorationByPrevalentResource.isEmpty())
         return m_ageCapForClientSideCookies;
 
     auto domainIterator = m_navigatedToWithLinkDecorationByPrevalentResource.find(*webPageProxyID);

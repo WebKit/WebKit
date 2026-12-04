@@ -1825,6 +1825,14 @@ void NetworkProcess::setExemptAllowlistedCookiesFromITP(PAL::SessionID sessionID
     completionHandler();
 }
 
+void NetworkProcess::setScriptWrittenStorageRemovalEnabled(PAL::SessionID sessionID, bool enabled, CompletionHandler<void()>&& completionHandler)
+{
+    if (CheckedPtr session = networkSession(sessionID))
+        session->setScriptWrittenStorageRemovalEnabled(enabled, WTF::move(completionHandler));
+    else
+        completionHandler();
+}
+
 void NetworkProcess::setFirstPartyWebsiteDataRemovalModeForTesting(PAL::SessionID sessionID, WebCore::FirstPartyWebsiteDataRemovalMode mode, CompletionHandler<void()>&& completionHandler)
 {
     if (CheckedPtr session = networkSession(sessionID)) {
