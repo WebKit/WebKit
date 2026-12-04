@@ -68,6 +68,7 @@ private:
     void updateElementRenderer(Element&, const Style::ElementUpdate&);
     void updateSVGRenderer(Element&);
     void updateRendererStyle(RenderElement&, UniqueRef<Style::ComputedStyle>&&, Style::DifferenceResult);
+    void updateBodyRendererAfterDocumentElementStyleChange();
     UniqueRef<Style::ComputedStyle> cloneIncludingPseudoElements(const Style::ComputedStyle&);
     void updateRenderViewStyle();
     void createRenderer(Element&, UniqueRef<Style::ComputedStyle>&&);

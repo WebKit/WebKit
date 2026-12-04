@@ -33,6 +33,7 @@
 #include "Document.h"
 #include "Element.h"
 #include "FrameSelection.h"
+#include "HTMLBodyElement.h"
 #include "HTMLSlotElement.h"
 #include "LayoutState.h"
 #include "LayoutTreeBuilder.h"
@@ -290,8 +291,11 @@ void RenderTreeUpdater::updateRenderTree(ContainerNode& root)
             continue;
         }
 
-        if (elementUpdate)
+        if (elementUpdate) {
             updateElementRenderer(element.get(), *elementUpdate);
+            if (element.ptr() == m_document->documentElement())
+                updateBodyRendererAfterDocumentElementStyleChange();
+        }
 
         storePreviousRenderer(element.get());
 
@@ -403,6 +407,16 @@ void RenderTreeUpdater::updateRendererStyle(RenderElement& renderer, UniqueRef<S
     // Drop the references to the old style data so the renderer's style data doesn't get shared.
     oldStyle->cloneFrom(Style::ComputedStyle::defaultStyleSingleton());
     m_spareStyle = oldStyle.moveToUniquePtr();
+}
+
+void RenderTreeUpdater::updateBodyRendererAfterDocumentElementStyleChange()
+{
+    // Whether the body clips its overflow depends on the document element's style (overflow propagation to the viewport).
+    RefPtr body = m_document->body();
+    CheckedPtr bodyRenderer = body ? body->renderBox() : nullptr;
+    if (!bodyRenderer || bodyRenderer->hasNonVisibleOverflow() == RenderBox::computeHasNonVisibleOverflow(*bodyRenderer, protect(bodyRenderer->style())))
+        return;
+    updateRendererStyle(*bodyRenderer, cloneIncludingPseudoElements(protect(bodyRenderer->style())), Style::DifferenceResult::Layout);
 }
 
 UniqueRef<Style::ComputedStyle> RenderTreeUpdater::cloneIncludingPseudoElements(const Style::ComputedStyle& style)
