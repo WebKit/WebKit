@@ -355,7 +355,7 @@ if (window.test_driver_internal === undefined)
 // https://w3c.github.io/webdriver/#keyboard-actions
 // FIXME: Add more cases.
 const SeleniumCharCodeToEventSenderKey = {
-    0xE003: { key: 'delete' },
+    0xE003: { key: '\b' },
     0XE004: { key: '\t' },
     0XE005: { key: 'clear' },
     0XE006: { key: '\r' },

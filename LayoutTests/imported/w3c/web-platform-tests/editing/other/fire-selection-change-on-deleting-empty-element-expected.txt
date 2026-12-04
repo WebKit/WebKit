@@ -1,5 +1,3 @@
-A
 
-
-FAIL Selection is updated after removing the element in contenteditable div assert_equals: Character should be removed expected "<h1><br></h1>" but got "<h1>A</h1>"
+FAIL Selection is updated after removing the element in contenteditable div assert_equals: Selection change count should match expected 1 but got 0
 
