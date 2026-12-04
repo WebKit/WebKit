@@ -60,7 +60,7 @@ namespace Style {
 // (Equivalent of https://drafts.fxtf.org/filter-effects/#typedef-filter-function)
 using AppleColorFilterValueKind = Variant<
 #if ENABLE(NEUTRALIZE_COLOR_FILTER)
-    AppleNeutralizeFunction,
+    ColorSchemeAdjustFunction,
 #endif
     AppleInvertLightnessFunction,
     BrightnessFunction,
