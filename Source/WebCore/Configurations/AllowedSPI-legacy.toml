@@ -97,19 +97,6 @@ symbols = [
 
 [[legacy]]
 selectors = [
-    # In cross-platform cocoa code, but dead-stripped unless ENABLE_WEBXR is active.
-    { name = "newSharedEventWithMachPort:", class = "?" },
-]
-requires = ["!NDEBUG"]
-
-[[legacy]]
-symbols = [
-    "CGIOSurfaceContextGetSurface",
-]
-requires = ["ASSERT_ENABLED"]
-
-[[legacy]]
-selectors = [
     { name = "initWithWebsiteIdentifier:", class = "?" },
 ]
 requires = ["USE_APPLE_INTERNAL_SDK"]
