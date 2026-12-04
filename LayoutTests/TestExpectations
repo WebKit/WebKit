@@ -2725,8 +2725,8 @@ imported/w3c/web-platform-tests/fonts [ Skip ]
 imported/w3c/web-platform-tests/images [ Skip ]
 imported/w3c/web-platform-tests/tools [ Skip ]
 
-# Skip WPT infrastructure tests using expectation manifest.
-webkit.org/b/187003 imported/w3c/web-platform-tests/infrastructure/wpt-metadata/ [ Skip ]
+# Skip WPT infrastructure tests that depend on .ini metadata (fuzzy, gecko prefs) that the runner does not read.
+imported/w3c/web-platform-tests/infrastructure/wpt-metadata/ [ Skip ]
 
 # WPT infrastructure tests failing.
 webkit.org/b/187093 [ Debug ] imported/w3c/web-platform-tests/infrastructure/assumptions/html-elements.html [ Crash ]
@@ -2738,8 +2738,30 @@ imported/w3c/web-platform-tests/infrastructure/testdriver/bidi [ Skip ]
 imported/w3c/web-platform-tests/infrastructure/testdriver/minimize_restore_popup.html [ Skip ]
 imported/w3c/web-platform-tests/infrastructure/testdriver/actions/textEditCommands.html [ Skip ]
 
-# WPT testdriver: touch, pen and multi-touch actions need WebKitTestRunner's runUIScript, which is unavailable in
-# DumpRenderTree and on other ports, and pen input is currently reported as mouse.
+# WPT reftests: these hang by design and are smoketests for timeout handling.
+imported/w3c/web-platform-tests/infrastructure/reftest/reftest_timeout.html [ Timeout ]
+imported/w3c/web-platform-tests/infrastructure/reftest/reftest_ref_timeout.html [ Timeout ]
+
+# WPT reftests: these are expected to fail, as they do upstream.
+imported/w3c/web-platform-tests/infrastructure/reftest/reftest_match_fail.html [ ImageOnlyFailure ]
+imported/w3c/web-platform-tests/infrastructure/reftest/reftest_match_fail-print.html [ ImageOnlyFailure ]
+imported/w3c/web-platform-tests/infrastructure/reftest/reftest_mismatch_fail.html [ ImageOnlyFailure ]
+imported/w3c/web-platform-tests/infrastructure/reftest/reftest_mismatch_fail-print.html [ ImageOnlyFailure ]
+imported/w3c/web-platform-tests/infrastructure/reftest/reftest_match_and_mismatch-1.html [ ImageOnlyFailure ]
+imported/w3c/web-platform-tests/infrastructure/reftest/reftest_match_and_mismatch-4.html [ ImageOnlyFailure ]
+imported/w3c/web-platform-tests/infrastructure/reftest/reftest_match_and_mismatch-6.html [ ImageOnlyFailure ]
+imported/w3c/web-platform-tests/infrastructure/reftest/reftest_match_and_mismatch-7.html [ ImageOnlyFailure ]
+imported/w3c/web-platform-tests/infrastructure/reftest/reftest_multiple_mismatch-1.html [ ImageOnlyFailure ]
+
+# WPT reftests: only one reference is compared, so these fail but pass upstream.
+webkit.org/b/270794 imported/w3c/web-platform-tests/infrastructure/reftest/reftest_match_and_mismatch-2.html [ ImageOnlyFailure ]
+webkit.org/b/270794 imported/w3c/web-platform-tests/infrastructure/reftest/reftest_multiple_match-0.html [ ImageOnlyFailure ]
+
+# WPT reftests: the .www. file name flag is not honoured, so the test is not loaded from the www host.
+imported/w3c/web-platform-tests/infrastructure/reftest/reftest.www.sub.html [ ImageOnlyFailure ]
+
+# WPT testdriver: the vendor keeps only the last pointer source and one touch per stream, touch actions produce no
+# pointer events, and pen input is reported as mouse.
 imported/w3c/web-platform-tests/infrastructure/testdriver/actions/multiTouchPoints.html [ Skip ]
 imported/w3c/web-platform-tests/infrastructure/testdriver/actions/multiTouchPointsReleaseFirstPoint.html [ Skip ]
 imported/w3c/web-platform-tests/infrastructure/testdriver/actions/multiTouchPointsReleaseSecondPoint.html [ Skip ]
@@ -2750,8 +2772,10 @@ imported/w3c/web-platform-tests/infrastructure/testdriver/actions/penPointerEven
 imported/w3c/web-platform-tests/infrastructure/testdriver/actions/penPointerEvents.html [ Skip ]
 imported/w3c/web-platform-tests/infrastructure/testdriver/actions/touchPointerEventProperties.html [ Skip ]
 
-# WPT testdriver: possibly unstable (error JSON in the file_upload baseline; timing-dependent pause).
+# WPT testdriver: the file_upload baseline embeds a wptserve traceback with an absolute local path.
 imported/w3c/web-platform-tests/infrastructure/testdriver/file_upload.sub.html [ Skip ]
+
+# WPT testdriver: a pause-only action source is not applied, so the measured delay is 0.
 imported/w3c/web-platform-tests/infrastructure/testdriver/actions/pause.html [ Skip ]
 
 # WPT infrastructure: these are not tests according to the WPT manifest (iframe children, navigation targets and references).
