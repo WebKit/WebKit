@@ -2521,7 +2521,7 @@ if (WebKit_WEBKITADDITIONS_HEADERS)
         # directory's include directories, and `include_directories(BEFORE)`
         # prepends, so the last caller wins. Defer the call to the end of the
         # directory so this override is searched ahead of WebKit-framework-headers.
-        WEBKIT_WRITE_HEADER_MAP(WebKit
+        WEBKIT_ADD_HEADER_MAP(WebKit
             DESTINATION ${CMAKE_CURRENT_BINARY_DIR}/WebKit-webkitadditions-source-headers.hmap
             FILES ${_webkitadditions_source_headers}
             QUOTED BRACKETED

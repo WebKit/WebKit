@@ -6,7 +6,7 @@ else ()
 endif ()
 option(USE_HEADER_MAPS "Collapse per-target include directories into a Clang header map" ${_USE_HEADER_MAPS_DEFAULT})
 
-function(WEBKIT_WRITE_HEADER_MAP target)
+function(WEBKIT_ADD_HEADER_MAP target)
     set(options QUOTED BRACKETED)
     set(oneValueArgs DESTINATION)
     set(multiValueArgs FILES)
@@ -14,9 +14,19 @@ function(WEBKIT_WRITE_HEADER_MAP target)
 
     string(REPLACE ";" "\n" body "${opt_FILES}")
 
+    get_property(written GLOBAL PROPERTY _WEBKIT_HEADER_MAPS_WRITTEN)
+    if (written)
+        message(FATAL_ERROR "Header map \"${opt_DESTINATION}\" is requested after WEBKIT_WRITE_HEADER_MAPS")
+    endif ()
+    get_property(jobs GLOBAL PROPERTY _WEBKIT_PENDING_HEADER_MAPS)
+    string(FIND "\n${jobs}" "\n${opt_DESTINATION}\t" queued)
+    if (NOT queued EQUAL -1)
+        message(FATAL_ERROR "Header map \"${opt_DESTINATION}\" is requested twice")
+    endif ()
+
     # Only regenerate headermaps if the manifest file has changed. Bump the
-    # version number in the path when this function changes and needs to
-    # invalidate existing listings.
+    # version number in the path when this function or write-header-maps.py
+    # changes and needs to invalidate existing listings.
     set(manifest "${opt_DESTINATION}.v1.txt")
     if (EXISTS ${manifest} AND EXISTS ${opt_DESTINATION})
         file(READ ${manifest} old_body)
@@ -24,46 +34,35 @@ function(WEBKIT_WRITE_HEADER_MAP target)
             return ()
         endif ()
     endif ()
-    file(WRITE ${manifest} ${body})
-
-    # Turn the source lists into a JSON object using a python snippet (CMake's
-    # own JSON operations are too slow for thousands of headers). Feed that
-    # object into a vendored copy of LLVM hmaptool.
-    if (opt_QUOTED AND opt_BRACKETED)
-        set(python_code "name, f'${target}/{name}'")
-    elseif (opt_QUOTED)
-        set(python_code "name")
-    elseif (opt_BRACKETED)
-        set(python_code "f'${target}/{name}'")
-    else ()
+    if (NOT opt_QUOTED AND NOT opt_BRACKETED)
         message(AUTHOR_WARNING "Must call with QUOTED and/or BRACKETED argument")
         return ()
+    elseif (opt_QUOTED AND opt_BRACKETED)
+        set(mode BOTH)
+    elseif (opt_QUOTED)
+        set(mode QUOTED)
+    else ()
+        set(mode BRACKETED)
     endif ()
 
+    file(WRITE ${manifest}.new ${body})
+    set_property(GLOBAL APPEND_STRING PROPERTY _WEBKIT_PENDING_HEADER_MAPS
+        "${opt_DESTINATION}\t${target}\t${CMAKE_CURRENT_SOURCE_DIR}\t${mode}\n")
+endfunction()
+
+function(WEBKIT_WRITE_HEADER_MAPS)
+    set_property(GLOBAL PROPERTY _WEBKIT_HEADER_MAPS_WRITTEN ON)
+    get_property(jobs GLOBAL PROPERTY _WEBKIT_PENDING_HEADER_MAPS)
+    if (NOT jobs)
+        return ()
+    endif ()
+    set(jobs_file ${CMAKE_BINARY_DIR}/CMakeFiles/WebKitHeaderMaps.txt)
+    file(WRITE ${jobs_file} "${jobs}")
     execute_process(
-        COMMAND ${PYTHON_EXECUTABLE} -c "
-import json, os, sys
-map = {}
-for line in sys.stdin:
-    header = line.rstrip()
-    name = os.path.basename(header)
-    dest = os.path.join('${CMAKE_CURRENT_SOURCE_DIR}', header)
-    for entry in [${python_code}]:
-        map[entry] = dest
-json.dump({'mappings': map}, sys.stdout)
-        "
-        OUTPUT_FILE ${opt_DESTINATION}.json
-        INPUT_FILE ${manifest}
+        COMMAND ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/write-header-maps.py ${TOOLS_DIR}/Scripts/hmaptool ${jobs_file}
         RESULT_VARIABLE result
     )
-    if (result EQUAL 0)
-        execute_process(
-            COMMAND ${PYTHON_EXECUTABLE} ${TOOLS_DIR}/Scripts/hmaptool write ${opt_DESTINATION}.json ${opt_DESTINATION}
-            RESULT_VARIABLE result
-        )
-    endif ()
     if (NOT result EQUAL 0)
-        file(REMOVE ${manifest})
-        message(FATAL_ERROR "Generating headermap \"${opt_DESTINATION}\" for ${target} failed")
+        message(FATAL_ERROR "Generating the header maps in ${jobs_file} failed")
     endif ()
 endfunction()

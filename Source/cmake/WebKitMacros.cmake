@@ -512,12 +512,12 @@ endmacro()
 # Private macro for setting the properties of a target.
 macro(_WEBKIT_TARGET_SETUP _target _logical_name)
     if (USE_HEADER_MAPS)
-        WEBKIT_WRITE_HEADER_MAP(${_target}
+        WEBKIT_ADD_HEADER_MAP(${_target}
             DESTINATION ${CMAKE_CURRENT_BINARY_DIR}/${_target}-project-headers.hmap
             FILES ${${_target}_PROJECT_HEADERS}
             QUOTED BRACKETED
         )
-        WEBKIT_WRITE_HEADER_MAP(${_target}
+        WEBKIT_ADD_HEADER_MAP(${_target}
             DESTINATION ${CMAKE_CURRENT_BINARY_DIR}/${_target}-framework-headers.hmap
             FILES
                 ${${_target}_PUBLIC_FRAMEWORK_HEADERS} ${${_target}_PUBLIC_HEADERS}
