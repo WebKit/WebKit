@@ -264,6 +264,35 @@ static void testInputMethodContextGtkResetWithoutPreedit(InputMethodGtkTest* tes
     g_assert_cmpstr(s_inputMethod->calls->str, ==, "reset");
 }
 
+// The page changes the field during a composition, which ends it, so WebKit resets the input method while it shows a
+// preedit.
+static void testInputMethodContextGtkPageChangesFieldDuringComposition(InputMethodGtkTest* test, gconstpointer)
+{
+    test->loadHtml("<input id='editable'>", nullptr);
+    test->waitUntilLoadFinished();
+    test->focusEditableAndWaitUntilInputMethodFocused();
+    test->runJavaScriptAndWaitUntilFinished("document.getElementById('editable').addEventListener('input', event => { event.target.value = event.target.value.toUpperCase(); })", nullptr);
+    g_string_truncate(s_inputMethod->calls, 0);
+
+    testInputMethodSetPreedit(s_inputMethod, "ka");
+    test->waitUntilFieldTextIs("KA");
+    auto preeditWasDropped = [] {
+        return !s_inputMethod->preedit;
+    };
+    g_assert_true(test->waitUntil(preeditWasDropped));
+    g_assert_cmpstr(s_inputMethod->calls->str, ==, "reset focus-out focus-in");
+
+    // Nothing is left of the composition: a click, which ends a composition by confirming its text, adds nothing.
+    test->clickMouseButton(100, 15);
+    test->wait(0.15);
+    auto text = test->fieldText();
+    g_assert_cmpstr(text.get(), ==, "KA");
+
+    // The input method goes on after the text the page kept.
+    g_signal_emit_by_name(s_inputMethod, "commit", "x");
+    test->waitUntilFieldTextIs("KAX");
+}
+
 static void testInputMethodContextGtkDeleteSurrounding(InputMethodGtkTest* test, gconstpointer)
 {
     test->loadHtml("<input id='editable'>", nullptr);
@@ -291,6 +320,7 @@ void beforeAll()
     InputMethodGtkTest::add("WebKitInputMethodContextGtk", "reset-with-preedit", testInputMethodContextGtkResetWithPreedit);
     InputMethodGtkTest::add("WebKitInputMethodContextGtk", "reset-drops-preedit", testInputMethodContextGtkResetDropsPreedit);
     InputMethodGtkTest::add("WebKitInputMethodContextGtk", "reset-without-preedit", testInputMethodContextGtkResetWithoutPreedit);
+    InputMethodGtkTest::add("WebKitInputMethodContextGtk", "page-changes-field-during-composition", testInputMethodContextGtkPageChangesFieldDuringComposition);
 }
 
 void afterAll()

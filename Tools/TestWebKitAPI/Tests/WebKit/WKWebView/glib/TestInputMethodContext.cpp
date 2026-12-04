@@ -3314,6 +3314,32 @@ static const InputMethodTranscript inputMethodTranscripts[] = {
         expect-composition ""
         expect-resets 0
     )T" },
+    // The page changes the field during a composition, which ends it: the input method is reset and drops its preedit,
+    // and what it commits next goes after the text the page kept. The page changes that commit too.
+    { "page-changes-field-during-composition", R"T(
+        fields input textarea
+        script "editable.addEventListener('input', () => { editable.value = editable.value.toUpperCase(); })"
+        preedit ab
+        wait 200
+        commit c
+        expect ABC
+        expect-resets 2
+        expect-preedit ""
+    )T" },
+    // Android keyboards move the caret with a delete of nothing (wpe-android's setSelection), then edit there. The
+    // input method moved the caret itself, so it isn't reset.
+    { "caret-move-by-empty-delete", R"T(
+        commit abc
+        wait 100
+        delete -2 0
+        wait 100
+        delete 0 1
+        wait 100
+        commit X
+        expect aXc
+        expect-composition ""
+        expect-resets 0
+    )T" },
 };
 
 // Transcripts that only make sense with the field in a cross-site frame.
