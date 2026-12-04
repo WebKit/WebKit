@@ -289,6 +289,61 @@ void RenderTreeBuilder::Table::collapseAndDestroyAnonymousSiblingRows(const Rend
     auto toDestroy = collapseAndDetachAnonymousNextSibling<RenderTableSection, RenderTableRow>(protect(willBeDestroyed.section()), protect(willBeDestroyed.previousRow()), protect(willBeDestroyed.nextRow()));
 }
 
+template <typename Parent>
+void RenderTreeBuilder::Table::moveAllTableChildren(Parent& from, Parent& to)
+{
+    while (CheckedPtr child = from.RenderElement::firstChild()) {
+        auto childToMove = m_builder.detach(from, *child, WillBeDestroyed::No);
+        m_builder.attach(to, WTF::move(childToMove));
+    }
+}
+
+void RenderTreeBuilder::Table::mergeAdjacentAnonymousTables(RenderTable& previous, RenderTable& next)
+{
+    // https://drafts.csswg.org/css-tables-3/#fixup-algorithm
+    // "An anonymous table or inline-table box must be generated around each sequence of consecutive proper table child boxes which are misparented."
+    auto isMergeable = [](const auto& box) {
+        return box && box->isAnonymous() && !box->isBeforeOrAfterContent();
+    };
+
+    CheckedPtr previousSection = dynamicDowncast<RenderTableSection>(previous.lastChild());
+    CheckedPtr previousRow = previousSection ? previousSection->lastRow() : nullptr;
+    CheckedPtr previousCell = previousRow ? previousRow->lastCell() : nullptr;
+    CheckedPtr nextSection = dynamicDowncast<RenderTableSection>(next.firstChild());
+    CheckedPtr nextRow = nextSection ? nextSection->firstRow() : nullptr;
+    CheckedPtr nextCell = nextRow ? nextRow->firstCell() : nullptr;
+
+    moveAllTableChildren(next, previous);
+    m_builder.destroy(next);
+
+    if (!isMergeable(previousSection) || !isMergeable(nextSection))
+        return;
+    moveAllTableChildren(*nextSection, *previousSection);
+    // The moved rows keep their cells, which the section's grid does not know about yet.
+    previousSection->setNeedsCellRecalc();
+
+    bool shouldMergeRows = isMergeable(previousRow) && isMergeable(nextRow);
+    if (shouldMergeRows) {
+        moveAllTableChildren(*nextRow, *previousRow);
+        // A CheckedPtr must not outlive the renderer it points to.
+        SUPPRESS_UNCHECKED_LOCAL auto& rowToDestroy = *nextRow;
+        nextRow = nullptr;
+        m_builder.destroy(rowToDestroy);
+    }
+
+    SUPPRESS_UNCHECKED_LOCAL auto& sectionToDestroy = *nextSection;
+    nextSection = nullptr;
+    m_builder.destroy(sectionToDestroy);
+
+    if (!shouldMergeRows)
+        return;
+
+    RenderPtr cellToDestroy = collapseAndDetachAnonymousNextSibling(previousRow.get(), previousCell.get(), nextCell.get());
+    nextCell = nullptr;
+    if (cellToDestroy)
+        downcast<RenderTableCell>(*cellToDestroy).invalidateLineLayout(RenderBlockFlow::InvalidationReason::InternalMove);
+}
+
 RenderPtr<RenderTable> RenderTreeBuilder::Table::createAnonymousTableWithStyle(Document& document, const Style::ComputedStyle& style)
 {
     auto tableStyle = Style::ComputedStyle::createAnonymousStyleWithDisplay(style, style.display() == Style::DisplayType::InlineFlow ? Style::DisplayType::InlineTable : Style::DisplayType::BlockTable);

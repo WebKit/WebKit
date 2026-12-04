@@ -569,6 +569,31 @@ void RenderTreeUpdater::createRenderer(Element& element, UniqueRef<Style::Comput
         cache->onRendererCreated(element);
 }
 
+enum class SiblingDirection : bool { Backward, Forward };
+
+static std::optional<bool> firstBoxIsInlineLevel(const Style::Update& styleUpdate, const Node* start, SiblingDirection direction)
+{
+    for (RefPtr node = start; node; node = direction == SiblingDirection::Forward ? node->nextSibling() : node->previousSibling()) {
+        if (is<Text>(*node))
+            return true;
+        RefPtr element = dynamicDowncast<Element>(*node);
+        // The element may not have been updated yet, so prefer its pending style.
+        CheckedPtr style = element ? styleUpdate.elementStyle(*element) : nullptr;
+        if (!style || style->display() == Style::DisplayType::None)
+            continue;
+        if (style->display() == Style::DisplayType::Contents) {
+            RefPtr child = direction == SiblingDirection::Forward ? element->firstChild() : element->lastChild();
+            if (auto result = firstBoxIsInlineLevel(styleUpdate, child.get(), direction))
+                return result;
+            continue;
+        }
+        // Form controls with a table-internal or table-caption display are adjusted to inline-level boxes, but they are still table parts.
+        auto originalDisplay = style->originalDisplay();
+        return style->display().isInlineType() && !originalDisplay.isInternalTableBox() && originalDisplay != Style::DisplayType::TableCaption;
+    }
+    return std::nullopt;
+}
+
 bool RenderTreeUpdater::textRendererIsNeeded(const Text& textNode)
 {
     auto& renderingParent = this->renderingParent();
@@ -586,7 +611,17 @@ bool RenderTreeUpdater::textRendererIsNeeded(const Text& textNode)
     if (is<RenderText>(renderingParent.previousChildRenderer))
         return true;
     // This text node has nothing but white space. We may still need a renderer in some cases.
-    if (parentRenderer.isRenderTable() || parentRenderer.isRenderTableRow() || parentRenderer.isRenderTableSection() || parentRenderer.isRenderTableCol() || parentRenderer.isRenderFrameSet() || parentRenderer.isRenderGrid() || (parentRenderer.isRenderFlexibleBox() && !parentRenderer.isRenderButton()))
+    if (parentRenderer.isRenderTable() || parentRenderer.isRenderTableRow() || parentRenderer.isRenderTableSection()) {
+        // FIXME: This depends on the box after the white space, but the white space is not re-evaluated when that box changes,
+        // e.g. when the next sibling is inserted, gets unhidden or changes display.
+        CheckedPtr previousRenderer = renderingParent.previousChildRenderer;
+        if (!previousRenderer || !previousRenderer->isInline() || previousRenderer->isBR())
+            return false;
+        CheckedRef styleUpdate = *m_styleUpdate;
+        return firstBoxIsInlineLevel(styleUpdate, protect(textNode.previousSibling()).get(), SiblingDirection::Backward).value_or(false)
+            && firstBoxIsInlineLevel(styleUpdate, protect(textNode.nextSibling()).get(), SiblingDirection::Forward).value_or(false);
+    }
+    if (parentRenderer.isRenderTableCol() || parentRenderer.isRenderFrameSet() || parentRenderer.isRenderGrid() || (parentRenderer.isRenderFlexibleBox() && !parentRenderer.isRenderButton()))
         return false;
     if (parentRenderer.style().preserveNewline()) // pre/pre-wrap/pre-line always make renderers.
         return true;
