@@ -484,6 +484,8 @@ void HTMLOptionElement::attributeChanged(const QualifiedName& name, const AtomSt
         break;
     }
     case AttributeNames::valueAttr:
+        if (RefPtr select = ownerSelectElement())
+            select->updateValidity();
         for (Ref dataList : ancestorsOfType<HTMLDataListElement>(*this))
             dataList->optionElementChildrenChanged();
         break;
