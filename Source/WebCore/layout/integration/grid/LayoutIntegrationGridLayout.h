@@ -40,7 +40,7 @@ class RenderGrid;
 namespace Layout {
 class ElementBox;
 struct GridLayoutConstraints;
-struct UsedTrackSizes;
+struct UsedTrackPositions;
 }
 
 namespace LayoutIntegration {
@@ -70,11 +70,11 @@ private:
     void updateGridItemRenderers(const GridItemBorderBoxRects& previousGridItemRects);
     void updateFormattingContextRootRendererBeforeLayout();
     void clearGridItemGridAreas();
-    void updateGridItemGridAreas(const Layout::UsedTrackSizes&, const Layout::GridItemRects&);
+    void updateGridItemGridAreas(const Layout::UsedTrackPositions&, const Layout::GridItemRects&);
     void updateFormattingContextRootRenderer(LayoutUnit usedBlockContentSize, const Layout::GridItemRects&, size_t autoRepeatColumnsCount, size_t autoRepeatRowsCount, size_t leadingImplicitColumnsCount, size_t leadingImplicitRowsCount, const BitVector& collapsedColumnTracks, const BitVector& collapsedRowTracks);
-    void layoutOutOfFlowBoxes(const Layout::UsedTrackSizes&, const BitVector& collapsedColumnTracks, const BitVector& collapsedRowTracks);
+    void layoutOutOfFlowBoxes(const Layout::UsedTrackPositions&);
     void updateOverflow(RenderGrid&);
-    void populateGridPositionsForOutOfFlowLayout(const Layout::UsedTrackSizes&, const BitVector& collapsedColumnTracks, const BitVector& collapsedRowTracks);
+    void populateGridPositionsForOutOfFlowLayout(const Layout::UsedTrackPositions&);
 
     const Layout::ElementBox& gridBox() const { return *m_gridBox; }
     Layout::ElementBox& gridBox() { return *m_gridBox; }

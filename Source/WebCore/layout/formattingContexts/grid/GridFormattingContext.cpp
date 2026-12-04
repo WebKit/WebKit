@@ -344,6 +344,19 @@ static UsedTrackPositions computeUsedTrackPositions(UsedTrackSizes&& usedTrackSi
     };
 }
 
+static LayoutUnit usedGapValue(const Style::GapGutter& gap, const Style::ComputedStyle& style)
+{
+    if (gap.isNormal())
+        return { };
+
+    // Only handle fixed length gaps for now
+    if (auto fixedGap = gap.tryFixed())
+        return Style::evaluate<LayoutUnit>(*fixedGap, 0_lu, style.usedZoomForLength());
+
+    ASSERT_NOT_REACHED();
+    return { };
+}
+
 GridLayoutResult GridFormattingContext::layout(GridLayoutConstraints layoutConstraints)
 {
     auto logicalGridItems = constructLogicalGridItems(root());
@@ -438,7 +451,7 @@ GridLayoutResult GridFormattingContext::layout(GridLayoutConstraints layoutConst
         rowTrackSizingFunctionsList = WTF::move(resolvedRowTrackSizingFunctionsList);
     }
 
-    auto usedTrackPositions = computeUsedTrackPositions(UsedTrackSizes { usedTrackSizes }, layoutState);
+    auto usedTrackPositions = computeUsedTrackPositions(WTF::move(usedTrackSizes), layoutState);
 
     // 4. Lay out the grid items into their respective containing blocks. Each grid area’s
     // width and height are considered definite for this purpose.
@@ -460,7 +473,7 @@ GridLayoutResult GridFormattingContext::layout(GridLayoutConstraints layoutConst
 
     auto autoRepeatColumnsCount = gridDefinition.explicitGridTrackSizes.columnAutoRepeatTracksIndexes.distance();
     auto autoRepeatRowsCount = gridDefinition.explicitGridTrackSizes.rowAutoRepeatTracksIndexes.distance();
-    return { WTF::move(usedTrackSizes), WTF::move(gridItemRects), usedBlockContentSize,
+    return { WTF::move(usedTrackPositions), WTF::move(gridItemRects), usedBlockContentSize,
         autoRepeatColumnsCount, autoRepeatRowsCount,
         leadingImplicitTracks.columnsCount, leadingImplicitTracks.rowsCount,
         layoutState.collapsedColumnTracksList, layoutState.collapsedRowTracksList };

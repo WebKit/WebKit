@@ -30,14 +30,13 @@
 #include "GridFormattingContext.h"
 #include "GridItemRect.h"
 #include "GridLayoutConstraints.h"
-#include "GridLayoutUtils.h"
 #include "LayoutIntegrationBoxGeometryUpdater.h"
 #include "LayoutIntegrationBoxTreeUpdater.h"
 #include "LocalFrameViewInlines.h"
 #include "RenderGrid.h"
 #include "RenderView.h"
 #include "StyleKeyword+Logging.h"
-#include "UsedTrackSizes.h"
+#include "TrackPositions.h"
 #include <wtf/CheckedPtr.h>
 #include <wtf/CheckedRef.h>
 #include <wtf/text/TextStream.h>
@@ -334,17 +333,13 @@ void GridLayout::clearGridItemGridAreas()
 }
 
 // Some code (e.g. relative positioning) needs the grid areas after layout is done.
-void GridLayout::updateGridItemGridAreas(const Layout::UsedTrackSizes& usedTrackSizes, const Layout::GridItemRects& gridItemRects)
+void GridLayout::updateGridItemGridAreas(const Layout::UsedTrackPositions& usedTrackPositions, const Layout::GridItemRects& gridItemRects)
 {
-    CheckedRef renderGridStyle = gridBoxRenderer().style();
-    auto usedColumnGap = Layout::GridFormattingContext::usedGapValue(renderGridStyle->columnGap(), renderGridStyle.get());
-    auto usedRowGap = Layout::GridFormattingContext::usedGapValue(renderGridStyle->rowGap(), renderGridStyle.get());
-
     for (auto& gridItemRect : gridItemRects) {
         auto& lineNumbersForGridArea = gridItemRect.lineNumbersForGridArea;
         CheckedRef renderer = downcast<RenderBox>(*gridItemRect.layoutBox->rendererForIntegration());
-        renderer->setGridAreaContentLogicalWidth(Layout::GridLayoutUtils::gridAreaDimensionSize(lineNumbersForGridArea.columnStartLine, lineNumbersForGridArea.columnEndLine, usedTrackSizes.columnSizes, usedColumnGap));
-        renderer->setGridAreaContentLogicalHeight(Layout::GridLayoutUtils::gridAreaDimensionSize(lineNumbersForGridArea.rowStartLine, lineNumbersForGridArea.rowEndLine, usedTrackSizes.rowSizes, usedRowGap));
+        renderer->setGridAreaContentLogicalWidth(usedTrackPositions.columns.gridAreaSize(lineNumbersForGridArea.columnStartLine, lineNumbersForGridArea.columnEndLine));
+        renderer->setGridAreaContentLogicalHeight(usedTrackPositions.rows.gridAreaSize(lineNumbersForGridArea.rowStartLine, lineNumbersForGridArea.rowEndLine));
     }
 }
 
@@ -420,21 +415,21 @@ void GridLayout::layout()
 
     auto previousGridItemRects = gridItemBorderBoxRects();
 
-    auto [ usedTrackSizes, gridItemRects, usedBlockContentSize,
+    auto [ usedTrackPositions, gridItemRects, usedBlockContentSize,
         autoRepeatColumnsCount, autoRepeatRowsCount,
         leadingImplicitColumnsCount, leadingImplicitRowsCount,
         collapsedColumnTracks, collapsedRowTracks ] = Layout::GridFormattingContext { gridBox(), protect(layoutState()) }.layout(gridLayoutConstraints);
     updateGridItemRenderers(previousGridItemRects);
-    updateGridItemGridAreas(usedTrackSizes, gridItemRects);
+    updateGridItemGridAreas(usedTrackPositions, gridItemRects);
     updateFormattingContextRootRenderer(usedBlockContentSize, gridItemRects, autoRepeatColumnsCount, autoRepeatRowsCount, leadingImplicitColumnsCount, leadingImplicitRowsCount, collapsedColumnTracks, collapsedRowTracks);
-    layoutOutOfFlowBoxes(usedTrackSizes, collapsedColumnTracks, collapsedRowTracks);
+    layoutOutOfFlowBoxes(usedTrackPositions);
 
     CheckedRef renderGrid = gridBoxRenderer();
     renderGrid->updateLogicalHeight();
     updateOverflow(renderGrid);
 
     // https://drafts.csswg.org/css-grid-2/#resolved-track-list
-    renderGrid->setResolvedTrackSizes(WTF::move(usedTrackSizes.columnSizes), WTF::move(usedTrackSizes.rowSizes));
+    renderGrid->setResolvedTrackSizes(WTF::move(usedTrackPositions.columns).takeSizes(), WTF::move(usedTrackPositions.rows).takeSizes());
 
     BoxTreeUpdater::tearDown(protect(renderGrid));
     gridBox().setIsGridIntegrationRoot(false);
@@ -495,7 +490,7 @@ void GridLayout::updateOverflow(RenderGrid& renderGrid)
         renderGrid.addVisualOverflow(gridItemsVisualOverflowRect);
 }
 
-void GridLayout::layoutOutOfFlowBoxes(const Layout::UsedTrackSizes& usedTrackSizes, const BitVector& collapsedColumnTracks, const BitVector& collapsedRowTracks)
+void GridLayout::layoutOutOfFlowBoxes(const Layout::UsedTrackPositions& usedTrackPositions)
 {
     CheckedRef renderGrid = gridBoxRenderer();
     auto* outOfFlowDescendants = renderGrid->outOfFlowBoxes();
@@ -505,7 +500,7 @@ void GridLayout::layoutOutOfFlowBoxes(const Layout::UsedTrackSizes& usedTrackSiz
     // Populate grid positions so that gridAreaRangeForOutOfFlow (called from
     // PositionedLayoutConstraints::captureGridArea during positioned layout)
     // can resolve grid lines to their positions in the grid.
-    populateGridPositionsForOutOfFlowLayout(usedTrackSizes, collapsedColumnTracks, collapsedRowTracks);
+    populateGridPositionsForOutOfFlowLayout(usedTrackPositions);
 
     // FIXME: Determine whether we should conditionally use RelayoutChildren::No
     // based on whether the grid container size changed, matching the legacy path's
@@ -513,30 +508,24 @@ void GridLayout::layoutOutOfFlowBoxes(const Layout::UsedTrackSizes& usedTrackSiz
     renderGrid->layoutOutOfFlowBoxes(RelayoutChildren::Yes);
 }
 
-void GridLayout::populateGridPositionsForOutOfFlowLayout(const Layout::UsedTrackSizes& usedTrackSizes, const BitVector& collapsedColumnTracks, const BitVector& collapsedRowTracks)
+void GridLayout::populateGridPositionsForOutOfFlowLayout(const Layout::UsedTrackPositions& usedTrackPositions)
 {
     CheckedRef renderGrid = gridBoxRenderer();
 
     // Ensure numTracks() returns the correct value for each direction.
-    renderGrid->currentGrid().ensureGridSize(usedTrackSizes.rowSizes.size(), usedTrackSizes.columnSizes.size());
+    renderGrid->currentGrid().ensureGridSize(usedTrackPositions.rows.sizes().size(), usedTrackPositions.columns.sizes().size());
 
+    // RenderGrid's line positions are relative to the border box.
     auto populate = [&](Style::GridTrackSizingDirection direction) {
         bool isColumns = direction == Style::GridTrackSizingDirection::Columns;
-        auto& trackSizes = isColumns ? usedTrackSizes.columnSizes : usedTrackSizes.rowSizes;
-        auto& collapsedTracks = isColumns ? collapsedColumnTracks : collapsedRowTracks;
-        auto gap = Layout::GridFormattingContext::usedGapValue(isColumns ? renderGrid->style().columnGap() : renderGrid->style().rowGap(), renderGrid->style());
+        auto& trackPositions = isColumns ? usedTrackPositions.columns : usedTrackPositions.rows;
         auto borderAndPadding = isColumns ? renderGrid->borderAndPaddingStart() : renderGrid->borderAndPaddingBefore();
-        auto numberOfTracks = trackSizes.size();
-        auto numberOfNonCollapsedTracks = numberOfTracks - collapsedTracks.bitCount();
+        auto numberOfLines = trackPositions.sizes().size() + 1;
 
         auto& positions = renderGrid->positions(direction);
-        positions.resize(numberOfTracks + 1);
-        positions[0] = borderAndPadding;
-        size_t nonCollapsedTracksSoFar = 0;
-        for (auto [trackIndex, trackSize] : WTF::indexedRange(trackSizes)) {
-            bool hasGutterAfterTrack = !collapsedTracks.get(trackIndex) && ++nonCollapsedTracksSoFar < numberOfNonCollapsedTracks;
-            positions[trackIndex + 1] = positions[trackIndex] + trackSize + (hasGutterAfterTrack ? gap : 0_lu);
-        }
+        positions.resize(numberOfLines);
+        for (size_t gridLine = 0; gridLine < numberOfLines; ++gridLine)
+            positions[gridLine] = borderAndPadding + trackPositions.gridLinePosition(gridLine);
     };
 
     populate(Style::GridTrackSizingDirection::Columns);

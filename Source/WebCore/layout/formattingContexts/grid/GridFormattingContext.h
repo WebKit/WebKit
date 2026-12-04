@@ -27,7 +27,7 @@
 
 #include "ExplicitGridTrackSizes.h"
 #include "GridTypeAliases.h"
-#include "UsedTrackSizes.h"
+#include "TrackPositions.h"
 #include <WebCore/LayoutIntegrationUtils.h>
 #include <WebCore/LayoutState.h>
 #include <WebCore/StyleGapGutter.h>
@@ -62,7 +62,7 @@ struct GridAutoFlowOptions {
 };
 
 struct GridLayoutResult {
-    UsedTrackSizes usedTrackSizes;
+    UsedTrackPositions usedTrackPositions;
     GridItemRects gridItemRects;
     LayoutUnit usedBlockContentSize;
     // The number of explicit grid tracks that came from an auto-repeat.
@@ -128,22 +128,6 @@ public:
     const BoxGeometry& geometryForGridItem(const ElementBox&) const LIFETIME_BOUND;
 
     const WritingMode writingMode() const { return m_gridBox->style().writingMode(); }
-
-    // FIXME: This is only here because the integration code needs to know the
-    // row gap to update RenderGrid. We should figure out a way to do that and remove
-    // this from the public API.
-    static LayoutUnit usedGapValue(const Style::GapGutter& gap, const Style::ComputedStyle& style)
-    {
-        if (gap.isNormal())
-            return { };
-
-        // Only handle fixed length gaps for now
-        if (auto fixedGap = gap.tryFixed())
-            return Style::evaluate<LayoutUnit>(*fixedGap, 0_lu, style.usedZoomForLength());
-
-        ASSERT_NOT_REACHED();
-        return { };
-    }
 
 private:
     IntrinsicWidthSizingPath classifyIntrinsicWidthSizingPath() const;
