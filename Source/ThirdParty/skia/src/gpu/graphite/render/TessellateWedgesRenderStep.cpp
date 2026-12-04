@@ -12,19 +12,21 @@
 #include "include/core/SkPoint.h"
 #include "include/core/SkSpan.h"
 #include "include/private/SkAssert.h"
+#include "include/private/SkAttributes.h"
 #include "include/private/SkDebug.h"
 #include "include/private/SkEnumBitMask.h"
 #include "src/core/SkSLTypeShared.h"
 #include "src/gpu/BufferWriter.h"
-#include "src/gpu/graphite/Attribute.h"
-#include "src/gpu/graphite/BufferManager.h"
-#include "src/gpu/graphite/DrawOrder.h"
-#include "src/gpu/graphite/DrawParams.h"
 #include "src/gpu/graphite/DrawTypes.h"
-#include "src/gpu/graphite/PipelineData.h"
+#include "src/gpu/graphite/buffer/BufferManager.h"
+#include "src/gpu/graphite/draw/DrawOrder.h"
+#include "src/gpu/graphite/draw/DrawParams.h"
 #include "src/gpu/graphite/geom/Geometry.h"
 #include "src/gpu/graphite/geom/Shape.h"
 #include "src/gpu/graphite/geom/Transform.h"
+#include "src/gpu/graphite/layout/Attribute.h"
+#include "src/gpu/graphite/layout/PipelineData.h"
+#include "src/gpu/graphite/render/CommonDepthStencilSettings.h"
 #include "src/gpu/graphite/render/DynamicInstancesPatchAllocator.h"
 #include "src/gpu/tessellate/FixedCountBufferUtils.h"
 #include "src/gpu/tessellate/MidpointContourParser.h"
@@ -79,29 +81,29 @@ static constexpr SkSpan<const Attribute> kAttributes[2] = {kAttributesWithCurveT
 
 }  // namespace
 
+// When this is used for even-odd or winding fills, it's a non-shading step so any self
+// intersections are acceptable and handled gracefully with stencil buffer updates. When it's used
+// as the convex path renderer, none of its emitted geometry will have self-intersections because
+// the paths are known to be convex (and thus also a single contour).
 TessellateWedgesRenderStep::TessellateWedgesRenderStep(Layout layout,
                                                        RenderStepID renderStepID,
                                                        bool infinitySupport,
-                                                       DepthStencilSettings depthStencilSettings,
+                                                       SkEnumBitMask<Flags> xtraFlags,
+                                                       StencilSettings stencilSettings,
                                                        StaticBufferManager* bufferManager)
         : RenderStep(layout,
                      renderStepID,
-                     Flags::kRequiresMSAA |
-                     Flags::kAppendDynamicInstances |
-                     Flags::kIgnoreInverseFill |
-                     (depthStencilSettings.fDepthWriteEnabled ? Flags::kPerformsShading
-                                                              : Flags::kNone),
+                     Flags::kRequiresMSAA | Flags::kAppendDynamicInstances
+                                          | Flags::kIgnoreInverseFill
+                                          | xtraFlags,
                      /*uniforms=*/{{"localToDevice", SkSLType::kFloat4x4}},
                      PrimitiveType::kTriangles,
-                     depthStencilSettings,
+                     stencilSettings,
                      /*staticAttrs=*/{{{"resolveLevel_and_idx",
-                                       VertexAttribType::kFloat2, SkSLType::kFloat2}}},
-                     /*appendAttrs=*/kAttributes[infinitySupport],
+                                        VertexAttribType::kFloat2, SkSLType::kFloat2}}},
+                     /*appendAttrs=*/SK_UNSAFE_TODO(kAttributes[infinitySupport]),
                      /*storageUniforms=*/{})
         , fInfinitySupport(infinitySupport) {
-    SkASSERT(this->appendDataStride() ==
-             PatchStride(infinitySupport ? kAttribs : kAttribsWithCurveType));
-
     // Initialize the static buffers we'll use when recording draw calls.
     // NOTE: Each instance of this RenderStep gets its own copy of the data. If this ends up causing
     // problems, we can modify StaticBufferManager to de-duplicate requests.
@@ -122,8 +124,34 @@ TessellateWedgesRenderStep::TessellateWedgesRenderStep(Layout layout,
 
 TessellateWedgesRenderStep::~TessellateWedgesRenderStep() {}
 
+std::unique_ptr<TessellateWedgesRenderStep> TessellateWedgesRenderStep::StencilFill(
+        Layout layout, bool evenOdd, bool infinitySupport, StaticBufferManager* bufferManager) {
+    // For stencil fills, allow self intersections to update the stencil buffer counts appropriately
+    // The final winding rule will be evaluated by a separate cover step that won't result in
+    // double blending for its shading pass.
+    static constexpr SkEnumBitMask<Flags> kStencilFlags = Flags::kAllowsSelfIntersection;
+
+    RenderStepID id = evenOdd ? RenderStepID::kTessellateWedges_EvenOdd
+                              : RenderStepID::kTessellateWedges_Winding;
+    auto stencil = evenOdd ? kEvenOddStencilPass : kWindingStencilPass;
+    return std::unique_ptr<TessellateWedgesRenderStep>(new TessellateWedgesRenderStep(
+            layout, id, infinitySupport, kStencilFlags, stencil, bufferManager));
+}
+
+std::unique_ptr<TessellateWedgesRenderStep> TessellateWedgesRenderStep::ConvexFill(
+        Layout layout, bool infinitySupport, StaticBufferManager* bufferManager) {
+    // When convex, the render step shades and doesn't use the stencil buffer at all. Since the
+    // paths are known to be convex, the emitted triangles should not produce self intersections.
+    static constexpr SkEnumBitMask<Flags> kConvexFlags =
+            Flags::kPerformsShading | Flags::kNoSelfIntersections;
+
+    return std::unique_ptr<TessellateWedgesRenderStep>(new TessellateWedgesRenderStep(
+            layout, RenderStepID::kTessellateWedges_Convex, infinitySupport,
+            kConvexFlags, /*stencilSettings=*/{}, bufferManager));
+}
+
 std::string TessellateWedgesRenderStep::vertexSkSL(const RootNodesInfo&) const {
-    return SkSL::String::printf(
+    return SK_UNSAFE_TODO(SkSL::String::printf(
             "float2 localCoord;\n"
             "if (resolveLevel_and_idx.x < 0) {\n"
                 // A negative resolve level means this is the fan point.
@@ -139,13 +167,16 @@ std::string TessellateWedgesRenderStep::vertexSkSL(const RootNodesInfo&) const {
             "float4 devPosition = localToDevice * float4(localCoord, 0.0, 1.0);\n"
             "devPosition.z = depth;\n"
             "stepLocalCoords = localCoord;\n",
-            fInfinitySupport ? "curve_type_using_inf_support(p23)" : "curveType");
+            fInfinitySupport ? "curve_type_using_inf_support(p23)" : "curveType"));
 }
 
 void TessellateWedgesRenderStep::writeVertices(DrawWriter* dw,
-                                                StorageContext* /*storageContext*/,
-                                                const DrawParams& params,
-                                                uint32_t ssboIndex) const {
+                                               StorageContext* /*storageContext*/,
+                                               const DrawParams& params,
+                                               uint32_t ssboIndex) const {
+    SkASSERT(this->appendDataStride(params) ==
+             PatchStride(fInfinitySupport ? kAttribs : kAttribsWithCurveType));
+
     SkPath path = params.geometry().shape().asPath(); // TODO: Iterate the Shape directly
 
     int patchReserveCount = FixedCountWedges::PreallocCount(path.countVerbs());
@@ -182,20 +213,20 @@ void TessellateWedgesRenderStep::writeVertices(DrawWriter* dw,
                 case SkPathVerb::kLine:
                     // Unlike curve tessellation, wedges have to handle lines as part of the patch,
                     // effectively forming a single triangle with the fan point.
-                    writer.writeLine(pts[0], pts[1]);
-                    lastPoint = pts[1];
+                    writer.writeLine(pts[0], SK_UNSAFE_TODO(pts[1]));
+                    lastPoint = SK_UNSAFE_TODO(pts[1]);
                     break;
                 case SkPathVerb::kQuad:
                     writer.writeQuadratic(pts);
-                    lastPoint = pts[2];
+                    lastPoint = SK_UNSAFE_TODO(pts[2]);
                     break;
                 case SkPathVerb::kConic:
                     writer.writeConic(pts, *w);
-                    lastPoint = pts[2];
+                    lastPoint = SK_UNSAFE_TODO(pts[2]);
                     break;
                 case SkPathVerb::kCubic:
                     writer.writeCubic(pts);
-                    lastPoint = pts[3];
+                    lastPoint = SK_UNSAFE_TODO(pts[3]);
                     break;
                 default: break;
             }

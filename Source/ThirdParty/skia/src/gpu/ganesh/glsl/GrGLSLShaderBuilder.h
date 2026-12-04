@@ -11,6 +11,7 @@
 #include "include/core/SkSpan.h"
 #include "include/core/SkString.h"
 #include "include/core/SkTypes.h"
+#include "include/private/SkOnlyStackAllocatable.h"
 #include "include/private/SkTArray.h"
 #include "src/core/SkTBlockList.h"
 #include "src/gpu/ganesh/GrShaderVar.h"
@@ -18,6 +19,7 @@
 #include "src/sksl/SkSLDefines.h"
 #include "src/sksl/ir/SkSLStatement.h"  // IWYU pragma: keep
 
+#include <array>
 #include <cstdarg>
 #include <cstddef>
 #include <cstdint>
@@ -33,6 +35,8 @@ enum class SkSLType : char;
 */
 class GrGLSLShaderBuilder {
 public:
+    SK_ONLY_STACK_ALLOCATABLE;
+
     GrGLSLShaderBuilder(GrGLSLProgramBuilder* program);
     virtual ~GrGLSLShaderBuilder() {}
 
@@ -169,6 +173,8 @@ public:
      */
     class ShaderBlock {
     public:
+        SK_ONLY_STACK_ALLOCATABLE;
+
         ShaderBlock(GrGLSLShaderBuilder* builder) : fBuilder(builder) {
             SkASSERT(builder);
             fBuilder->codeAppend("{");
@@ -276,7 +282,7 @@ protected:
     VarArray fInputs;
     VarArray fOutputs;
     uint32_t fFeaturesAddedMask;
-    skia_private::STArray<1, SkString> fLayoutParams[kLastInterfaceQualifier + 1];
+    std::array<skia_private::STArray<1, SkString>, kLastInterfaceQualifier + 1> fLayoutParams;
     int fCodeIndex;
     bool fFinalized;
 

@@ -18,6 +18,7 @@
 #include "src/core/SkRasterPipeline.h"
 #include "src/core/SkRasterPipelineOpContexts.h"
 #include "src/core/SkRasterPipelineOpList.h"
+#include "src/partition_alloc/raw_ptr_exclusion.h"
 #include "src/shaders/gradients/SkGradientBaseShader.h"
 
 #include <cstdint>
@@ -26,26 +27,23 @@
 using namespace skia_private;
 
 struct GrGradientBitmapCache::Entry {
-    Entry*      fPrev;
-    Entry*      fNext;
+    // RAW_PTR_EXCLUSION: Performance: +1.6%, +2.1% on gradient_linear_clamp_hicolor respectively.
+    RAW_PTR_EXCLUSION Entry* fPrev = nullptr;
+    RAW_PTR_EXCLUSION Entry* fNext = nullptr;
 
-    void*       fBuffer;
-    size_t      fSize;
-    SkBitmap    fBitmap;
+    UniqueVoidPtr            fBuffer;
+    size_t                   fSize;
+    SkBitmap                 fBitmap;
 
     Entry(const void* buffer, size_t size, const SkBitmap& bm)
-            : fPrev(nullptr),
-              fNext(nullptr),
+            : fBuffer(sk_malloc_throw(size)),
+              fSize(size),
               fBitmap(bm) {
-        fBuffer = sk_malloc_throw(size);
-        fSize = size;
-        memcpy(fBuffer, buffer, size);
+        memcpy(fBuffer.get(), buffer, size);
     }
 
-    ~Entry() { sk_free(fBuffer); }
-
     bool equals(const void* buffer, size_t size) const {
-        return (fSize == size) && !memcmp(fBuffer, buffer, size);
+        return (fSize == size) && !memcmp(fBuffer.get(), buffer, size);
     }
 };
 

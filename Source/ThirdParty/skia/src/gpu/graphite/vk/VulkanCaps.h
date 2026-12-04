@@ -15,8 +15,8 @@
 #include "src/gpu/vk/VulkanUtilsPriv.h"
 
 namespace skgpu::graphite {
-struct ContextOptions;
 class VulkanTextureInfo;
+struct ContextOptions;
 
 class VulkanCaps final : public Caps {
 public:
@@ -41,7 +41,7 @@ public:
                               GraphicsPipelineDesc*,
                               RenderPassDesc*,
                               const RendererProvider*) const override;
-    UniqueKey makeComputePipelineKey(const ComputePipelineDesc&) const override { return {}; }
+    UniqueKey makeComputePipelineKey(const ComputePipelineDesc&) const override;
 
     void buildKeyForTexture(SkISize dimensions,
                             const TextureInfo&,
@@ -89,12 +89,16 @@ public:
     }
 
     bool mustLoadFullImageForMSAA() const { return fMustLoadFullImageForMSAA; }
+    bool sleepAfterLostDeviceWait() const { return fSleepAfterLostDeviceWait; }
+    bool mustLeakDescriptorPoolOnError() const { return fMustLeakDescriptorPoolOnError; }
 
     bool supportsFrameBoundary() const { return fSupportsFrameBoundary; }
 
     bool supportsPipelineCreationCacheControl() const {
         return fSupportsPipelineCreationCacheControl;
     }
+
+    bool supportsPipelineProtectedAccess() const { return fSupportsPipelineProtectedAccess; }
 
     bool supportsOcclusionQueryPrecise() const { return fOcclusionQueryPrecise; }
 
@@ -103,6 +107,10 @@ public:
     }
 
     float timestampPeriod() const { return fTimestampPeriod; }
+
+    VkPipelineStageFlags shaderReadOnlySrcStageMask() const {
+        return fShaderReadOnlyLayoutSrcStageMask;
+    }
 
 private:
     void init(const ContextOptions&,
@@ -146,6 +154,13 @@ private:
         // From VkPhysicalDevicePipelineCreationCacheControlFeatures or
         // VkPhysicalDeviceVulkan13Features
         bool fPipelineCreationCacheControl = false;
+        // From VkPhysicalDevicePipelineProtectedAccessFeaturesEXT or
+        // VkPhysicalDeviceVulkan14Features:
+        bool fPipelineProtectedAccess = false;
+        // From VkPhysicalDeviceSubgroupSizeControlFeatures or VkPhysicalDeviceVulkan13Features
+        bool fSubgroupSizeControl = false;
+        // From VkPhysicalDeviceShaderMaximalReconvergenceFeaturesKHR
+        bool fShaderMaximalReconvergence = false;
         // From VkPhysicalDeviceRGBA10X6FormatsFeaturesEXT
         bool fFormatRGBA10x6WithoutYCbCrSampler = false;
     };
@@ -157,6 +172,7 @@ private:
         VkPhysicalDeviceDriverProperties fDriver;
         VkPhysicalDeviceGraphicsPipelineLibraryPropertiesEXT fGpl;
         VkPhysicalDeviceHostImageCopyPropertiesEXT fHic;
+        VkPhysicalDeviceSubgroupProperties fSubgroup;
         bool fHicHasShaderReadOnlyDstLayout = false;
     };
     void getProperties(const skgpu::VulkanInterface*,
@@ -168,7 +184,9 @@ private:
 
     void applyDriverCorrectnessWorkarounds(const PhysicalDeviceProperties&);
 
-    void initShaderCaps(const EnabledFeatures, const uint32_t vendorID);
+    void initShaderCaps(const EnabledFeatures,
+                        const uint32_t vendorID,
+                        const VkPhysicalDeviceSubgroupProperties&);
 
     void initFormatTable(const skgpu::VulkanInterface*,
                          VkPhysicalDevice,
@@ -216,10 +234,17 @@ private:
     bool fIsInputAttachmentReadCoherent = false;
     bool fSupportsFrameBoundary = false;
     bool fSupportsPipelineCreationCacheControl = false;
+    bool fSupportsPipelineProtectedAccess = false;
     bool fOcclusionQueryPrecise = false;
 
     // Flags to enable workarounds for driver bugs
     bool fMustLoadFullImageForMSAA = false;
+    bool fSleepAfterLostDeviceWait = false;
+    bool fMustLeakDescriptorPoolOnError = false;
+
+    // Cache the ReadonlySrcStageMask; optimistically adding the compute bit is a violation of the
+    // spec if we don't have compute support, so initialize and cache it here instead.
+    VkPipelineStageFlags fShaderReadOnlyLayoutSrcStageMask = VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
 
     skia_private::TArray<uint32_t> fQueueFamilyTimestampValidBits;
     float fTimestampPeriod = 1.0f;

@@ -12,6 +12,7 @@
 #include "include/core/SkPictureRecorder.h"
 #include "include/core/SkSurface.h"
 #include "include/utils/SkNWayCanvas.h"
+#include "src/partition_alloc/raw_ptr.h"
 
 class SkCaptureManager;
 
@@ -28,7 +29,9 @@ public:
     ~SkCaptureCanvas() override;
 
     sk_sp<SkPicture> snapPicture();
-    SkSurface* getBaseCanvasSurface() const { return fBaseCanvas->getSurface(); }
+    SkSurface* getBaseCanvasSurface() const {
+        return fBaseCanvas ? fBaseCanvas->getSurface() : nullptr;
+    }
 
 protected:
     void willSave() override;
@@ -113,7 +116,6 @@ protected:
     // these surface-oriented functions to. This is part of making SkCaptureCanvas act like the
     // surface-backed canvas its wrapping even though as an n-way canvas it does not have any pixels
     sk_sp<SkSurface> onNewSurface(const SkImageInfo& info, const SkSurfaceProps& props) override;
-    void onSurfaceDelete() override;
     bool onPeekPixels(SkPixmap* pixmap) override;
     bool onAccessTopLayerPixels(SkPixmap* pixmap) override;
     SkImageInfo onImageInfo() const override;
@@ -132,8 +134,8 @@ private:
 
     bool fCapturing = false;
     SkPictureRecorder fRecorder;
-    SkCanvas* fBaseCanvas = nullptr;
-    SkCaptureManager* fManager = nullptr;
+    raw_ptr<SkCanvas, DanglingUntriaged> fBaseCanvas;
+    raw_ptr<SkCaptureManager> fManager;
 
     // Hide NWay management functions as clients shouldn't be using these directly.
     void addCanvas(SkCanvas* canvas) override {SkNWayCanvas::addCanvas(canvas);}

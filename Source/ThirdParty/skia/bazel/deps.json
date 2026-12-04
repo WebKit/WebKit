@@ -9,13 +9,13 @@
     },
     {
       "build_file": "//bazel/external/dawn:BUILD.bazel",
-      "commit": "3916b915ac5fbe79cf23c4c961162b98b4c13d7b",
+      "commit": "c650ecd53dd5d774a0f7abe6589c653f90a0314d",
       "name": "dawn",
       "remote": "https://dawn.googlesource.com/dawn.git"
     },
     {
       "build_file": "//bazel/external/jinja2:BUILD.bazel",
-      "commit": "c3027d884967773057bf74b957e3fea87e5df4d7",
+      "commit": "fde3c16799bd5937e4f15aedc9037c89f96236b9",
       "name": "jinja2",
       "patch_cmds": [
         "mkdir tmp_jinja2",
@@ -66,7 +66,7 @@
     },
     {
       "build_file": "//bazel/external/freetype:BUILD.bazel",
-      "commit": "264b5fbf5b912b39f98d038bf75d39be0a73f21b",
+      "commit": "d68990db70d9066096c2a6af805af631a6af9ab2",
       "name": "freetype",
       "patches": [
         "//bazel/external/freetype:config_files.patch"
@@ -114,18 +114,6 @@
       "remote": "https://skia.googlesource.com/external/github.com/ocornut/imgui.git"
     },
     {
-      "build_file": "//bazel/external/libavif:BUILD.bazel",
-      "commit": "55aab4ac0607ab651055d354d64c4615cf3d8000",
-      "name": "libavif",
-      "remote": "https://skia.googlesource.com/external/github.com/AOMediaCodec/libavif.git"
-    },
-    {
-      "build_file": "//bazel/external/libgav1:BUILD.bazel",
-      "commit": "5cf722e659014ebaf2f573a6dd935116d36eadf1",
-      "name": "libgav1",
-      "remote": "https://chromium.googlesource.com/codecs/libgav1.git"
-    },
-    {
       "build_file": "//bazel/external/libjpeg_turbo:BUILD.bazel",
       "commit": "e14cbfaa85529d47f9f55b0f104a579c1061f9ad",
       "name": "libjpeg_turbo",
@@ -154,12 +142,6 @@
       "commit": "845d5476a866141ba35ac133f856fa62f0b7445f",
       "name": "libwebp",
       "remote": "https://chromium.googlesource.com/webm/libwebp.git"
-    },
-    {
-      "build_file": "//bazel/external/libyuv:BUILD.bazel",
-      "commit": "d248929c059ff7629a85333699717d7a677d8d96",
-      "name": "libyuv",
-      "remote": "https://chromium.googlesource.com/libyuv/libyuv.git"
     },
     {
       "build_file": "//bazel/external/opengl_registry:BUILD.bazel",
@@ -192,12 +174,12 @@
       "remote": "https://chromium.googlesource.com/external/github.com/KhronosGroup/SPIRV-Cross"
     },
     {
-      "commit": "496543121ce6419f23d6fa5d7194ba66c36212d2",
+      "commit": "f6f78c717057ac7f5f3ea021f3f962aaf9d4da7e",
       "name": "spirv_headers",
       "remote": "https://skia.googlesource.com/external/github.com/KhronosGroup/SPIRV-Headers.git"
     },
     {
-      "commit": "b40380bfa431d028fb7ca8eb375e4d21ea98a70e",
+      "commit": "ce1291d6b94ff29a7421c8bb9a67c3c2bc224f79",
       "name": "spirv_tools",
       "remote": "https://skia.googlesource.com/external/github.com/KhronosGroup/SPIRV-Tools.git"
     },
@@ -209,19 +191,19 @@
     },
     {
       "build_file": "//bazel/external/vulkan_headers:BUILD.bazel",
-      "commit": "31386378257ac8653ce5b32c93baec385259ebbe",
+      "commit": "d277a0a3cda9c682708c93279f0c72cd6b0ae3f3",
       "name": "vulkan_headers",
       "remote": "https://chromium.googlesource.com/external/github.com/KhronosGroup/Vulkan-Headers"
     },
     {
       "build_file": "//bazel/external/vulkan_tools:BUILD.bazel",
-      "commit": "af0452ed9eedc16acbe58ef378177057d67a8d84",
+      "commit": "01d98ef3721bf2a3bf5a1b09ba24b43eb2232fa8",
       "name": "vulkan_tools",
       "remote": "https://chromium.googlesource.com/external/github.com/KhronosGroup/Vulkan-Tools"
     },
     {
       "build_file": "//bazel/external/vulkan_utility_libraries:BUILD.bazel",
-      "commit": "634022187b2cd1e02e4793e75cdc569ed90e1f51",
+      "commit": "92ff93e94cbf0244336720ed98cbfdc2c84d5350",
       "name": "vulkan_utility_libraries",
       "remote": "https://chromium.googlesource.com/external/github.com/KhronosGroup/Vulkan-Utility-Libraries"
     },
@@ -245,7 +227,7 @@
       "remote": "https://skia.googlesource.com/external/github.com/google/brotli.git"
     },
     {
-      "commit": "3a994d3a4560406a1101ae4fb3a496e7c6604ca9",
+      "commit": "fd9aa96c94f60aa86933ba121e4f7f009dcdf509",
       "name": "abseil_cpp",
       "patch_cmds": [
         "find . -name BUILD.bazel -type f -exec sed -i.bak -e '/do_not_use_for_gloop_visibility_only/d' {} +",

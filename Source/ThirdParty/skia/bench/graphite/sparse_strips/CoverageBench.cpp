@@ -7,35 +7,48 @@
 
 #include "bench/Benchmark.h"
 #include "bench/BenchmarkDataset.h"
+#include "include/core/SkCanvas.h"
 #include "include/core/SkPath.h"
+#include "include/core/SkRect.h"
+#include "include/gpu/graphite/Recorder.h"
 #include "include/private/SkTDArray.h"
+#include "src/gpu/graphite/geom/EndCaps.h"
+#include "src/gpu/graphite/geom/WideTiles.h"
+#include "src/gpu/graphite/sparse_strips/AlphaAtlasManager.h"
 #include "src/gpu/graphite/sparse_strips/Flatten.h"
 #include "src/gpu/graphite/sparse_strips/MSAA_LUT.h"
 #include "src/gpu/graphite/sparse_strips/MakeStrips.h"
-#include "src/gpu/graphite/sparse_strips/Strip.h"
 #include "src/gpu/graphite/sparse_strips/Tiler.h"
+#include "src/gpu/graphite/sparse_strips/WindingHistogram.h"
 
 namespace skgpu::graphite {
 
 template <uint16_t kTileWidth, uint16_t kTileHeight, BenchmarkDataset kDataset>
 class CoverageBench : public Benchmark {
 public:
-    using MakeStripsFn = void (*)(const Tiles<kTileWidth, kTileHeight>&,
-                                  SkTDArray<Strip>*,
-                                  SkTDArray<uint8_t>*,
+    using MakeStripsFn = bool (*)(const Tiles<kTileWidth, kTileHeight>&,
+                                  WideTiles*,
+                                  EndCaps*,
+                                  AlphaAtlasManager*,
                                   SkPathFillType,
                                   const Polyline&,
-                                  const SkTDArray<uint8_t>&,
+                                  const SparseStripConfig::LUTArray&,
+                                  bool isCulled,
+                                  const WindingHistogram&,
+                                  const SkIRect& clipRect,
                                   MsaaExactMaskObserver);
 
-    CoverageBench(const char* name, MakeStripsFn func) : fFunc(func) {
+    CoverageBench(const char* name, MakeStripsFn func) : fFunc(func), fLUT(GenerateMSAALUT()) {
         using DatasetInfo = BenchmarkDatasetInfo<kDataset>;
         fName.printf("SparseStrips_%s_%s_%ux%u", name, DatasetInfo::kName, kTileWidth, kTileHeight);
-        fLUT = GenerateMSAALUT<uint8_t>();
     }
 
 protected:
     const char* onGetName() override { return fName.c_str(); }
+
+    bool isSuitableFor(Backend backend) override {
+        return backend == Backend::kGraphite;
+    }
 
     void onDelayedSetup() override {
         using DatasetInfo = BenchmarkDatasetInfo<kDataset>;
@@ -46,18 +59,24 @@ protected:
                                                        DatasetInfo::kWidthF, DatasetInfo::kHeightF,
                                                        &fPolyline);
         }
-        fTiles.makeTilesMSAA(fPolyline, DatasetInfo::kWidth, DatasetInfo::kHeight);
+        fClip = SkIRect::MakeWH(DatasetInfo::kWidth, DatasetInfo::kHeight);
+        fHistogram.resize((fClip.height() + kTileHeight - 1) / kTileHeight);
+        fHistogram.clear();
+        fCulled = fTiles.makeTilesMSAA(fPolyline, fClip, &fHistogram);
         fTiles.sortTiles();
     }
 
-    void onDraw(int loops, SkCanvas* /*canvas*/) override {
-        SkTDArray<Strip> strips;
-        SkTDArray<uint8_t> alphas;
+    void onDraw(int loops, SkCanvas* canvas) override {
+        WideTiles wides;
+        EndCaps ends;
+        std::unique_ptr<AlphaAtlasManager> atlasMgr =
+                std::make_unique<AlphaAtlasManager>(canvas->recorder());
         for (int i = 0; i < loops; ++i) {
-            fFunc(fTiles, &strips, &alphas, SkPathFillType::kDefault, fPolyline, fLUT,
-                  /*MsaaExactMaskObserver=*/nullptr);
-            strips.resize(0);
-            alphas.resize(0);
+            fFunc(fTiles, &wides, &ends, atlasMgr.get(), SkPathFillType::kDefault, fPolyline, fLUT,
+                  fCulled, fHistogram, fClip, /*MsaaExactMaskObserver=*/nullptr);
+            wides.clear();
+            ends.clear();
+            atlasMgr->freeGpuResources();
         }
     }
 
@@ -66,7 +85,10 @@ private:
     MakeStripsFn fFunc;
     Polyline fPolyline;
     Tiles<kTileWidth, kTileHeight> fTiles;
-    SkTDArray<uint8_t> fLUT;
+    WindingHistogram fHistogram;
+    SkIRect fClip;
+    bool fCulled = false;
+    const SparseStripConfig::LUTArray fLUT;
 };
 
 }  // namespace skgpu::graphite

@@ -12,6 +12,7 @@
 #include "include/gpu/graphite/PersistentPipelineStorage.h"
 #include "include/gpu/vk/VulkanBackendContext.h"
 #include "include/gpu/vk/VulkanExtensions.h"
+#include "include/private/SkAttributes.h"
 #include "include/private/SkLog.h"
 #include "include/private/SkMutex.h"
 #include "src/gpu/GpuTypesPriv.h"
@@ -95,7 +96,7 @@ VulkanSharedContext::VulkanSharedContext(
                 sk_sp<const skgpu::VulkanInterface> interface,
                 sk_sp<skgpu::VulkanMemoryAllocator> memoryAllocator,
                 std::unique_ptr<const VulkanCaps> caps,
-                SkExecutor* executor,
+                ExecutorType* executor,
                 PersistentPipelineStorage* persistentPipelineStorage,
                 SkSpan<sk_sp<SkRuntimeEffect>> userDefinedKnownRuntimeEffects)
         : SharedContext(std::move(caps),
@@ -149,7 +150,7 @@ VkPipelineCache VulkanSharedContext::createPipelineCache(
         static const int kV1HeaderSize = 4*sizeof(uint32_t) + VK_UUID_SIZE;
         if (cachedData && cachedData->size() >= kV1HeaderSize) {
             const uint32_t* cacheHeader = (const uint32_t*)cachedData->data();
-            if (cacheHeader[1] == VK_PIPELINE_CACHE_HEADER_VERSION_ONE) {
+            if (SK_UNSAFE_TODO(cacheHeader[1]) == VK_PIPELINE_CACHE_HEADER_VERSION_ONE) {
                 SkASSERT(cacheHeader[0] == kV1HeaderSize);
 
                 VkPhysicalDeviceProperties2 props;
@@ -161,12 +162,13 @@ VkPipelineCache VulkanSharedContext::createPipelineCache(
                 const VkPhysicalDeviceProperties& physDevProps = props.properties;
 
                 const uint8_t* supportedPipelineCacheUUID = physDevProps.pipelineCacheUUID;
-                if (cacheHeader[2] == physDevProps.vendorID &&
-                    cacheHeader[3] == physDevProps.deviceID &&
-                    memcmp(&cacheHeader[4], supportedPipelineCacheUUID, VK_UUID_SIZE) == 0) {
-                        createInfo.initialDataSize = cachedData->size();
-                        createInfo.pInitialData = cachedData->data();
-                        fLastKnownPersistentPipelineStorageSize = createInfo.initialDataSize;
+                if (SK_UNSAFE_TODO(cacheHeader[2]) == physDevProps.vendorID &&
+                    SK_UNSAFE_TODO(cacheHeader[3]) == physDevProps.deviceID &&
+                    SK_UNSAFE_TODO(memcmp(
+                            &cacheHeader[4], supportedPipelineCacheUUID, VK_UUID_SIZE)) == 0) {
+                    createInfo.initialDataSize = cachedData->size();
+                    createInfo.pInitialData = cachedData->data();
+                    fLastKnownPersistentPipelineStorageSize = createInfo.initialDataSize;
                 }
             }
         }
@@ -268,6 +270,7 @@ bool VulkanSharedContext::checkVkResult(VkResult result) const {
     case VK_SUCCESS:
         return true;
     case VK_ERROR_DEVICE_LOST:
+    case VK_ERROR_UNKNOWN:
         {
             SkAutoMutexExclusive lock(fDeviceIsLostMutex);
             if (fDeviceIsLost) {
@@ -282,12 +285,12 @@ bool VulkanSharedContext::checkVkResult(VkResult result) const {
                                         device(),
                                         fDeviceLostContext,
                                         fDeviceLostProc,
-                                        vulkanCaps().supportsDeviceFaultInfo());
+                                        vulkanCaps().supportsDeviceFaultInfo(),
+                                        /*isUnknownError=*/result == VK_ERROR_UNKNOWN);
         return false;
     case VK_ERROR_OUT_OF_DEVICE_MEMORY:
     case VK_ERROR_OUT_OF_HOST_MEMORY:
-        // TODO: determine how we'll track this in a thread-safe manner
-        //this->setOOMed();
+        this->setOOMed();
         return false;
     default:
         return false;

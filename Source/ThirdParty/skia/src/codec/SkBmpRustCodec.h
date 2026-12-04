@@ -17,10 +17,10 @@
 #include "rust/bmp/FFI.rs.h"
 #include "third_party/rust/cxx/v1/cxx.h"
 
-struct SkEncodedInfo;
 class SkData;
 class SkStream;
 class SkSwizzler;
+struct SkEncodedInfo;
 
 // This class provides the Skia image decoding API (`SkCodec`) on top of:
 // * The third-party `image` crate (containing BMP decompression and decoding
@@ -37,7 +37,9 @@ public:
     static std::unique_ptr<SkBmpRustCodec> MakeFromStream(std::unique_ptr<SkStream>,
                                                           Result*,
                                                           StreamType = StreamType::kBMP);
-    static std::unique_ptr<SkBmpRustCodec> MakeFromData(sk_sp<const SkData>, Result*);
+    static std::unique_ptr<SkBmpRustCodec> MakeFromData(sk_sp<const SkData>,
+                                                        Result*,
+                                                        StreamType = StreamType::kBMP);
 
     ~SkBmpRustCodec() override;
 

@@ -121,11 +121,14 @@ SkCodec::Result SkSampledCodec::onGetAndroidPixels(const SkImageInfo& info, void
             if (incResult == SkCodec::kSuccess) {
                 return SkCodec::kSuccess;
             }
-            SkASSERT(incResult == SkCodec::kIncompleteInput || incResult == SkCodec::kErrorInInput);
-
-            // FIXME: Can zero initialized be read from SkCodec::fOptions?
-            this->codec()->fillIncompleteImage(scaledInfo, pixels, rowBytes,
-                    options.fZeroInitialized, scaledSubsetHeight, rowsDecoded);
+            if (incResult == SkCodec::kIncompleteInput || incResult == SkCodec::kErrorInInput) {
+                this->codec()->fillIncompleteImage(scaledInfo,
+                                                   pixels,
+                                                   rowBytes,
+                                                   this->codec()->options().fZeroInitialized,
+                                                   scaledSubsetHeight,
+                                                   rowsDecoded);
+            }
             return incResult;
         } else if (startResult != SkCodec::kUnimplemented) {
             return startResult;
@@ -246,11 +249,15 @@ SkCodec::Result SkSampledCodec::sampledDecode(const SkImageInfo& info, void* pix
             if (incResult == SkCodec::kSuccess) {
                 return SkCodec::kSuccess;
             }
-            SkASSERT(incResult == SkCodec::kIncompleteInput || incResult == SkCodec::kErrorInInput);
-
-            SkASSERT(rowsDecoded <= info.height());
-            this->codec()->fillIncompleteImage(info, pixels, rowBytes, options.fZeroInitialized,
-                                               info.height(), rowsDecoded);
+            if (incResult == SkCodec::kIncompleteInput || incResult == SkCodec::kErrorInInput) {
+                SkASSERT(rowsDecoded <= info.height());
+                this->codec()->fillIncompleteImage(info,
+                                                   pixels,
+                                                   rowBytes,
+                                                   this->codec()->options().fZeroInitialized,
+                                                   info.height(),
+                                                   rowsDecoded);
+            }
             return incResult;
         } else if (startResult == SkCodec::kIncompleteInput
                 || startResult == SkCodec::kErrorInInput) {

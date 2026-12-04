@@ -21,6 +21,7 @@
 #include "src/gpu/ganesh/GrProgramDesc.h"
 #include "src/gpu/ganesh/gl/GrGLTypesPriv.h"
 
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <vector>
@@ -322,8 +323,12 @@ public:
      * then implicitly resolved when read.
      */
     bool usesImplicitMSAAResolve() const {
-        return kES_IMG_MsToTexture_MSFBOType == fMSFBOType ||
-               kES_EXT_MsToTexture_MSFBOType == fMSFBOType;
+        // The checks here of the fMSFBOType are technically redundant if
+        // fMSAAResolvesAutomatically is set correctly. However, they give us a little extra belt
+        // and suspenders if we mess up the setup logic to protect us from using unitialized memory.
+        return fMSAAResolvesAutomatically &&
+               (kES_IMG_MsToTexture_MSFBOType == fMSFBOType ||
+                kES_EXT_MsToTexture_MSFBOType == fMSFBOType);
     }
 
     InvalidateFBType invalidateFBType() const { return fInvalidateFBType; }
@@ -603,6 +608,7 @@ private:
     GrDstSampleFlags onGetDstSampleFlagsForProxy(const GrRenderTargetProxy*) const override;
 
     bool onSupportsDynamicMSAA(const GrRenderTargetProxy*) const override;
+    size_t maxStencilBytesPerBlock() const override;
 
     GrGLStandard fStandard = kNone_GrGLStandard;
 
@@ -836,14 +842,14 @@ private:
         int fColorTypeInfoCount = 0;
     };
 
-    FormatInfo fFormatTable[kGrGLColorFormatCount];
+    std::array<FormatInfo, kGrGLColorFormatCount> fFormatTable;
 
     FormatInfo& getFormatInfo(GrGLFormat format) { return fFormatTable[static_cast<int>(format)]; }
     const FormatInfo& getFormatInfo(GrGLFormat format) const {
         return fFormatTable[static_cast<int>(format)];
     }
 
-    GrGLFormat fColorTypeToFormatTable[kGrColorTypeCnt];
+    std::array<GrGLFormat, kGrColorTypeCnt> fColorTypeToFormatTable = {};
     void setColorTypeFormat(GrColorType, GrGLFormat);
 
     using INHERITED = GrCaps;

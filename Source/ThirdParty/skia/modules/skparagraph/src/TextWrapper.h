@@ -14,14 +14,16 @@ class ParagraphImpl;
 class TextWrapper {
     class ClusterPos {
     public:
-        ClusterPos() : fCluster(nullptr), fPos(0) {}
+        // Default to EMPTY_INDEX because 0 is a valid end position for a 0-glyph cluster
+        ClusterPos() : fCluster(nullptr), fPos(EMPTY_INDEX) {}
         ClusterPos(Cluster* cluster, size_t pos) : fCluster(cluster), fPos(pos) {}
         inline Cluster* cluster() const { return fCluster; }
         inline size_t position() const { return fPos; }
         inline void setPosition(size_t pos) { fPos = pos; }
         void clean() {
             fCluster = nullptr;
-            fPos = 0;
+            // Mark position as uninitialized so an empty TextStretch is distinguishable from pos 0
+            fPos = EMPTY_INDEX;
         }
         void move(bool up) {
             fCluster += up ? 1 : -1;
@@ -35,10 +37,14 @@ class TextWrapper {
     class TextStretch {
     public:
         TextStretch() : fStart(), fEnd(), fWidth(0), fWidthWithGhostSpaces(0) {}
-        TextStretch(Cluster* s, Cluster* e, bool forceStrut)
-                : fStart(s, 0), fEnd(e, e->endPos()), fMetrics(forceStrut), fWidth(0), fWidthWithGhostSpaces(0) {
+        TextStretch(ParagraphImpl* owner, Cluster* s, Cluster* e, bool forceStrut)
+                : fStart(s, 0)
+                , fEnd(e, e->endPos())
+                , fMetrics(forceStrut)
+                , fWidth(0)
+                , fWidthWithGhostSpaces(0) {
             for (auto c = s; c <= e; ++c) {
-                if (auto r = c->runOrNull()) {
+                if (auto r = c->runOrNull(owner)) {
                     fMetrics.add(r);
                 }
                 if (c < e) {
@@ -55,11 +61,14 @@ class TextWrapper {
         inline Cluster* breakCluster() const { return fBreak.cluster(); }
         inline InternalLineMetrics& metrics() { return fMetrics; }
         inline size_t startPos() const { return fStart.position(); }
-        inline size_t endPos() const { return fEnd.position(); }
+        // An empty stretch stores EMPTY_INDEX in fEnd, so report fStart's position to callers
+        inline size_t endPos() const {
+            return this->empty() ? fStart.position() : fEnd.position();
+        }
         bool endOfCluster() { return fEnd.position() == fEnd.cluster()->endPos(); }
-        bool endOfWord() {
+        bool endOfWord(const ParagraphImpl* owner) {
             return endOfCluster() &&
-                   (fEnd.cluster()->isHardBreak() || fEnd.cluster()->isSoftBreak());
+                   (fEnd.cluster()->isHardBreak() || fEnd.cluster()->isSoftBreak(owner));
         }
 
         void extend(TextStretch& stretch) {
@@ -69,18 +78,19 @@ class TextWrapper {
             stretch.clean();
         }
 
-        bool empty() { return fStart.cluster() == fEnd.cluster() &&
-                              fStart.position() == fEnd.position(); }
+        // A 0-glyph cluster has startPos == endPos == 0, so an empty stretch marks fEnd with EMPTY_INDEX
+        bool empty() const { return fStart.cluster() == fEnd.cluster() &&
+                                    fEnd.position() == EMPTY_INDEX; }
 
         void setMetrics(const InternalLineMetrics& metrics) { fMetrics = metrics; }
 
-        void extend(Cluster* cluster) {
+        void extend(ParagraphImpl* owner, Cluster* cluster) {
             if (fStart.cluster() == nullptr) {
                 fStart = ClusterPos(cluster, cluster->startPos());
             }
             fEnd = ClusterPos(cluster, cluster->endPos());
             // TODO: Make sure all the checks are correct and there are no unnecessary checks
-            auto& r = cluster->run();
+            auto& r = cluster->run(owner);
             if (!cluster->isHardBreak() && !r.isPlaceholder()) {
                 // We ignore metrics for \n as the Flutter does
                 fMetrics.add(&r);
@@ -88,17 +98,18 @@ class TextWrapper {
             fWidth += cluster->width();
         }
 
-        void extend(Cluster* cluster, size_t pos) {
+        void extend(ParagraphImpl* owner, Cluster* cluster, size_t pos) {
             fEnd = ClusterPos(cluster, pos);
-            if (auto r = cluster->runOrNull()) {
+            if (auto r = cluster->runOrNull(owner)) {
                 fMetrics.add(r);
             }
         }
 
-        void startFrom(Cluster* cluster, size_t pos) {
+        void startFrom(ParagraphImpl* owner, Cluster* cluster, size_t pos) {
             fStart = ClusterPos(cluster, pos);
-            fEnd = ClusterPos(cluster, pos);
-            if (auto r = cluster->runOrNull()) {
+            // Leave fEnd at EMPTY_INDEX until at least one cluster is extended into this stretch
+            fEnd = ClusterPos(cluster, EMPTY_INDEX);
+            if (auto r = cluster->runOrNull(owner)) {
                 // In case of placeholder we should ignore the default text style -
                 // we will pick up the correct one from the placeholder
                 if (!r->isPlaceholder()) {
@@ -122,14 +133,12 @@ class TextWrapper {
             fBreak.move(true);
         }
 
-        void trim() {
+        void trim(ParagraphImpl* owner) {
 
-            if (fEnd.cluster() != nullptr &&
-                fEnd.cluster()->owner() != nullptr &&
-                fEnd.cluster()->runOrNull() != nullptr &&
-                fEnd.cluster()->run().placeholderStyle() == nullptr &&
-                fWidth > 0) {
-                fWidth -= (fEnd.cluster()->width() - fEnd.cluster()->trimmedWidth(fEnd.position()));
+            if (fEnd.cluster() != nullptr && fEnd.cluster()->runOrNull(owner) != nullptr &&
+                fEnd.cluster()->run(owner).placeholderStyle() == nullptr && fWidth > 0) {
+                fWidth -= (fEnd.cluster()->width() -
+                           fEnd.cluster()->trimmedWidth(owner, fEnd.position()));
             }
         }
 
@@ -139,7 +148,8 @@ class TextWrapper {
                 fEnd.move(false);
                 fWidth -= cluster->width();
             } else {
-                fEnd.setPosition(fStart.position());
+                // Trimming the only cluster leaves the stretch empty
+                fEnd.setPosition(EMPTY_INDEX);
                 fWidth = 0;
             }
         }
@@ -189,6 +199,7 @@ public:
     bool exceededMaxLines() const { return fExceededMaxLines; }
 
 private:
+    ParagraphImpl* fParent = nullptr;
     TextStretch fWords;
     TextStretch fClusters;
     TextStretch fClip;
@@ -204,6 +215,13 @@ private:
     SkScalar fMinIntrinsicWidth;
     SkScalar fMaxIntrinsicWidth;
 
+    // The last walk to the end of a too long word: it started at fWordFrom (advanced as later
+    // lines reuse it, with fWordFromLength the walk's length there) and stopped at fWordEnd
+    Cluster* fWordFrom = nullptr;
+    Cluster* fWordEnd = nullptr;
+    SkScalar fWordFromLength = 0;
+    SkScalar fWordLength = 0;
+
     void reset() {
         fWords.clean();
         fClusters.clean();
@@ -213,7 +231,13 @@ private:
         fHardLineBreak = false;
     }
 
-    void lookAhead(SkScalar maxWidth, Cluster* endOfClusters, bool applyRoundingHack);
+    // softHyphen is the string drawn at soft hyphen line breaks, or nullptr if none is drawn.
+    // A line that may get an ellipsis draws no hyphen, so it needs no room for one
+    void lookAhead(SkScalar maxWidth,
+                   Cluster* endOfClusters,
+                   bool applyRoundingHack,
+                   const SkString* softHyphen,
+                   bool lineMayEllipsize);
     void moveForward(bool hasEllipsis);
     void trimEndSpaces(TextAlign align);
     std::tuple<Cluster*, size_t, SkScalar> trimStartSpaces(Cluster* endOfClusters);

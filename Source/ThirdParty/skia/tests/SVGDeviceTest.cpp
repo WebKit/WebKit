@@ -5,6 +5,9 @@
  * found in the LICENSE file.
  */
 
+#include "include/core/SkBlendMode.h"
+#include "include/core/SkColor.h"
+#include "include/core/SkScalar.h"
 #include "include/core/SkTypes.h"
 #ifdef SK_XML
 
@@ -12,21 +15,23 @@
 #include "include/core/SkCanvas.h"
 #include "include/core/SkColorFilter.h"
 #include "include/core/SkData.h"
+#include "include/core/SkFont.h"
 #include "include/core/SkImage.h"
 #include "include/core/SkPathBuilder.h"
 #include "include/core/SkPathEffect.h"
+#include "include/core/SkRRect.h"
 #include "include/core/SkShader.h"
 #include "include/core/SkStream.h"
+#include "include/core/SkSurface.h"
 #include "include/core/SkTextBlob.h"
 #include "include/core/SkTileMode.h"
 #include "include/effects/SkDashPathEffect.h"
+#include "include/private/SkTemplates.h"
 #include "include/private/SkTo.h"
 #include "include/svg/SkSVGCanvas.h"
 #include "include/utils/SkParse.h"
 #include "src/shaders/SkImageShader.h"
-#include "src/svg/SkSVGDevice.h"
 #include "src/xml/SkDOM.h"
-#include "src/xml/SkXMLWriter.h"
 #include "tests/Test.h"
 #include "tools/ToolUtils.h"
 #include "tools/fonts/FontToolUtils.h"
@@ -37,7 +42,9 @@
 #include "include/encode/SkPngEncoder.h"
 #endif  // defined(SK_CODEC_ENCODES_PNG_WITH_RUST)
 
+#include <array>
 #include <string>
+#include <utility>
 
 using namespace skia_private;
 
@@ -49,22 +56,26 @@ using namespace skia_private;
         }                                                          \
     } while (0)
 
-
-static std::unique_ptr<SkCanvas> MakeDOMCanvas(SkDOM* dom, uint32_t flags = 0) {
+template <typename Fn> static const SkDOM::Node* BuildDOM(SkDOM* dom, uint32_t flags, Fn&& fn) {
     SkSVGCanvas::Options opts;
-    opts.flags = static_cast<SkSVGCanvas::Flags>(flags);
+    opts.flags = static_cast<SkSVGCanvas::Flags>(flags | SkSVGCanvas::kNoPrettyXML_Flag);
     opts.pngEncoder = [](SkWStream* dst, const SkPixmap& src) {
 #if defined(SK_CODEC_ENCODES_PNG_WITH_RUST)
         return SkPngRustEncoder::Encode(dst, src, {});
 #else
         return SkPngEncoder::Encode(dst, src, {});
-#endif // defined(SK_CODEC_ENCODES_PNG_WITH_RUST)
+#endif  // defined(SK_CODEC_ENCODES_PNG_WITH_RUST)
     };
-    auto svgDevice = SkSVGDevice::Make(SkISize::Make(100, 100),
-                                       std::make_unique<SkXMLParserWriter>(dom->beginParsing()),
-                                       opts);
-    return svgDevice ? std::make_unique<SkCanvas>(svgDevice)
-                     : nullptr;
+    SkDynamicMemoryWStream stream;
+    {
+        auto svgCanvas = SkSVGCanvas::Make(SkRect::MakeWH(100, 100), &stream, opts);
+        fn(svgCanvas.get());
+    }
+    return dom->build(*stream.detachAsStream());
+}
+
+template <typename Fn> static const SkDOM::Node* BuildDOM(SkDOM* dom, Fn&& fn) {
+    return BuildDOM(dom, /*flags=*/0, std::forward<Fn>(fn));
 }
 
 namespace {
@@ -147,11 +158,11 @@ void test_whitespace_pos(skiatest::Reporter* reporter,
     SkFont font = ToolUtils::DefaultPortableFont();
     SkPoint offset = SkPoint::Make(10, 20);
 
-    {
-        MakeDOMCanvas(&dom)->drawSimpleText(txt, len, SkTextEncoding::kUTF8,
-                                            offset.x(), offset.y(), font, paint);
-    }
-    check_text_node(reporter, dom, dom.finishParsing(), offset, 0, txt, expected);
+    BuildDOM(&dom, [&](SkCanvas* svgCanvas) {
+        svgCanvas->drawSimpleText(
+                txt, len, SkTextEncoding::kUTF8, offset.x(), offset.y(), font, paint);
+    });
+    check_text_node(reporter, dom, dom.getRootNode(), offset, 0, txt, expected);
 
     {
         AutoTArray<SkScalar> xpos(len);
@@ -160,9 +171,9 @@ void test_whitespace_pos(skiatest::Reporter* reporter,
         }
 
         auto blob = SkTextBlob::MakeFromPosTextH(txt, len, xpos, offset.y(), font);
-        MakeDOMCanvas(&dom)->drawTextBlob(blob, 0, 0, paint);
+        BuildDOM(&dom, [&](SkCanvas* svgCanvas) { svgCanvas->drawTextBlob(blob, 0, 0, paint); });
     }
-    check_text_node(reporter, dom, dom.finishParsing(), offset, 1, txt, expected);
+    check_text_node(reporter, dom, dom.getRootNode(), offset, 1, txt, expected);
 
     {
         AutoTArray<SkPoint> pos(len);
@@ -171,29 +182,30 @@ void test_whitespace_pos(skiatest::Reporter* reporter,
         }
 
         auto blob = SkTextBlob::MakeFromPosText(txt, len, pos, font);
-        MakeDOMCanvas(&dom)->drawTextBlob(blob, 0, 0, paint);
+        BuildDOM(&dom, [&](SkCanvas* svgCanvas) { svgCanvas->drawTextBlob(blob, 0, 0, paint); });
     }
-    check_text_node(reporter, dom, dom.finishParsing(), offset, 2, txt, expected);
+    check_text_node(reporter, dom, dom.getRootNode(), offset, 2, txt, expected);
 }
 
 } // namespace
 
 DEF_TEST(SVGDevice_whitespace_pos, reporter) {
-    static const struct {
+    struct Tests {
         const char* tst_in;
         const char* tst_out;
-    } tests[] = {
-        { "abcd"      , "abcd" },
-        { "ab cd"     , "ab cd" },
-        { "ab \t\t cd", "ab cd" },
-        { " abcd"     , "abcd" },
-        { "  abcd"    , "abcd" },
-        { " \t\t abcd", "abcd" },
-        { "abcd "     , "abcd " }, // we allow one trailing whitespace char
-        { "abcd  "    , "abcd " }, // because it makes no difference and
-        { "abcd\t  "  , "abcd " }, // simplifies the implementation
-        { "\t\t  \t ab \t\t  \t cd \t\t   \t  ", "ab cd " },
     };
+    static const auto tests = std::to_array<Tests>({
+            Tests{"abcd", "abcd"},
+            Tests{"ab cd", "ab cd"},
+            Tests{"ab \t\t cd", "ab cd"},
+            Tests{" abcd", "abcd"},
+            Tests{"  abcd", "abcd"},
+            Tests{" \t\t abcd", "abcd"},
+            Tests{"abcd ", "abcd "},     // we allow one trailing whitespace char
+            Tests{"abcd  ", "abcd "},    // because it makes no difference and
+            Tests{"abcd\t  ", "abcd "},  // simplifies the implementation
+            Tests{"\t\t  \t ab \t\t  \t cd \t\t   \t  ", "ab cd "},
+    });
 
     for (unsigned i = 0; i < std::size(tests); ++i) {
         test_whitespace_pos(reporter, tests[i].tst_in, tests[i].tst_out);
@@ -252,10 +264,8 @@ bool FindImageShaderNodes(skiatest::Reporter* reporter, const SkDOM* dom, const 
 void ImageShaderTestSetup(SkDOM* dom, SkPaint* paint, int imageWidth, int imageHeight,
                           int rectWidth, int rectHeight, SkTileMode xTile, SkTileMode yTile) {
     SetImageShader(paint, imageWidth, imageHeight, xTile, yTile);
-    auto svgCanvas = MakeDOMCanvas(dom);
-
     SkRect bounds{0, 0, SkIntToScalar(rectWidth), SkIntToScalar(rectHeight)};
-    svgCanvas->drawRect(bounds, *paint);
+    BuildDOM(dom, [&](SkCanvas* svgCanvas) { svgCanvas->drawRect(bounds, *paint); });
 }
 
 
@@ -267,7 +277,7 @@ DEF_TEST(SVGDevice_image_shader_norepeat, reporter) {
     ImageShaderTestSetup(&dom, &paint, imageWidth, imageHeight, rectWidth, rectHeight,
                          SkTileMode::kClamp, SkTileMode::kClamp);
 
-    const SkDOM::Node* root = dom.finishParsing();
+    const SkDOM::Node* root = dom.getRootNode();
 
     const SkDOM::Node *patternNode, *imageNode, *rectNode;
     bool structureAppropriate =
@@ -292,7 +302,7 @@ DEF_TEST(SVGDevice_image_shader_tilex, reporter) {
     ImageShaderTestSetup(&dom, &paint, imageWidth, imageHeight, rectWidth, rectHeight,
                          SkTileMode::kRepeat, SkTileMode::kClamp);
 
-    const SkDOM::Node* root = dom.finishParsing();
+    const SkDOM::Node* root = dom.getRootNode();
     const SkDOM::Node* innerSvg = dom.getFirstChild(root, "svg");
     if (innerSvg == nullptr) {
         ERRORF(reporter, "inner svg element not found");
@@ -322,7 +332,7 @@ DEF_TEST(SVGDevice_image_shader_tiley, reporter) {
     ImageShaderTestSetup(&dom, &paint, imageNodeWidth, imageNodeHeight, rectNodeWidth,
                          rectNodeHeight, SkTileMode::kClamp, SkTileMode::kRepeat);
 
-    const SkDOM::Node* root = dom.finishParsing();
+    const SkDOM::Node* root = dom.getRootNode();
     const SkDOM::Node* innerSvg = dom.getFirstChild(root, "svg");
     if (innerSvg == nullptr) {
         ERRORF(reporter, "inner svg element not found");
@@ -352,7 +362,7 @@ DEF_TEST(SVGDevice_image_shader_tileboth, reporter) {
     ImageShaderTestSetup(&dom, &paint, imageWidth, imageHeight, rectWidth, rectHeight,
                          SkTileMode::kRepeat, SkTileMode::kRepeat);
 
-    const SkDOM::Node* root = dom.finishParsing();
+    const SkDOM::Node* root = dom.getRootNode();
 
     const SkDOM::Node *patternNode, *imageNode, *rectNode;
     const SkDOM::Node* innerSvg = dom.getFirstChild(root, "svg");
@@ -373,36 +383,82 @@ DEF_TEST(SVGDevice_image_shader_tileboth, reporter) {
 }
 
 DEF_TEST(SVGDevice_ColorFilters, reporter) {
-    SkDOM dom;
-    SkPaint paint;
-    paint.setColorFilter(SkColorFilters::Blend(SK_ColorRED, SkBlendMode::kSrcIn));
-    {
-        auto svgCanvas = MakeDOMCanvas(&dom);
-        SkRect bounds{0, 0, SkIntToScalar(100), SkIntToScalar(100)};
-        svgCanvas->drawRect(bounds, paint);
-    }
-    const SkDOM::Node* rootElement = dom.finishParsing();
-    ABORT_TEST(reporter, !rootElement, "root element not found");
+    enum CompositeType { kNone, kComposite, kBlend };
+    const auto check_blendmode = [&](SkBlendMode bm,
+                                     CompositeType ct,
+                                     const char* expected_operator,
+                                     const char* expected_in,
+                                     const char* expected_in2) {
+        // Using a non-opaque color to avoid Blend() no-op collapse/optimizations.
+        static constexpr float kAlpha = .5f;
+        const SkColor4f kColor = SkColors::kRed.withAlpha(kAlpha);
 
-    const SkDOM::Node* filterElement = dom.getFirstChild(rootElement, "filter");
-    ABORT_TEST(reporter, !filterElement, "filter element not found");
+        SkPaint paint;
+        paint.setColorFilter(SkColorFilters::Blend(kColor.toSkColor(), bm));
 
-    const SkDOM::Node* floodElement = dom.getFirstChild(filterElement, "feFlood");
-    ABORT_TEST(reporter, !floodElement, "feFlood element not found");
+        SkDOM dom;
+        const SkDOM::Node* rootElement = BuildDOM(&dom, [&](SkCanvas* svgCanvas) {
+            SkRect bounds{0, 0, SkIntToScalar(100), SkIntToScalar(100)};
+            svgCanvas->drawRect(bounds, paint);
+        });
+        ABORT_TEST(reporter, !rootElement, "root element not found");
 
-    const SkDOM::Node* compositeElement = dom.getFirstChild(filterElement, "feComposite");
-    ABORT_TEST(reporter, !compositeElement, "feComposite element not found");
+        const SkDOM::Node* filterElement = dom.getFirstChild(rootElement, "filter");
+        ABORT_TEST(reporter, !filterElement, "filter element not found");
+        REPORTER_ASSERT(reporter, strcmp(dom.findAttr(filterElement, "width"), "100%") == 0);
+        REPORTER_ASSERT(reporter, strcmp(dom.findAttr(filterElement, "height"), "100%") == 0);
 
-    REPORTER_ASSERT(reporter, strcmp(dom.findAttr(filterElement, "width"), "100%") == 0);
-    REPORTER_ASSERT(reporter, strcmp(dom.findAttr(filterElement, "height"), "100%") == 0);
+        const SkDOM::Node* floodElement = dom.getFirstChild(filterElement, "feFlood");
+        ABORT_TEST(reporter, !floodElement, "feFlood element not found");
+        REPORTER_ASSERT(reporter, strcmp(dom.findAttr(floodElement, "flood-color"), "red") == 0);
+        REPORTER_ASSERT(reporter,
+              SkScalarNearlyEqual(atof(dom.findAttr(floodElement, "flood-opacity")), kAlpha, .01f));
 
-    REPORTER_ASSERT(reporter,
-                    strcmp(dom.findAttr(floodElement, "flood-color"), "red") == 0);
-    REPORTER_ASSERT(reporter, atoi(dom.findAttr(floodElement, "flood-opacity")) == 1);
+        if (ct == kNone) {
+            return;
+        }
 
-    REPORTER_ASSERT(reporter, strcmp(dom.findAttr(compositeElement, "in"), "flood") == 0);
-    REPORTER_ASSERT(reporter, strcmp(dom.findAttr(compositeElement, "in2"), "SourceGraphic") == 0);
-    REPORTER_ASSERT(reporter, strcmp(dom.findAttr(compositeElement, "operator"), "in") == 0);
+        const char* expectedFEElement    = ct == kComposite ? "feComposite" : "feBlend";
+        const char* expectedOperatorAttr = ct == kComposite ? "operator"    : "mode";
+
+        const SkDOM::Node* feElement = dom.getFirstChild(filterElement, expectedFEElement);
+        ABORT_TEST(reporter, !feElement, "%s element not found", expectedFEElement);
+
+        REPORTER_ASSERT(reporter, strcmp(dom.findAttr(feElement, "in"), expected_in) == 0);
+        REPORTER_ASSERT(reporter, strcmp(dom.findAttr(feElement, "in2"), expected_in2) == 0);
+        REPORTER_ASSERT(reporter,
+                strcmp(dom.findAttr(feElement, expectedOperatorAttr), expected_operator) == 0);
+    };
+
+    check_blendmode(SkBlendMode::kSrc, kNone, nullptr, nullptr, nullptr);
+
+    check_blendmode(SkBlendMode::kSrcOver , kComposite, "over"      , "flood", "SourceGraphic");
+    check_blendmode(SkBlendMode::kSrcIn   , kComposite, "in"        , "flood", "SourceGraphic");
+    check_blendmode(SkBlendMode::kSrcOut  , kComposite, "out"       , "flood", "SourceGraphic");
+    check_blendmode(SkBlendMode::kSrcATop , kComposite, "atop"      , "flood", "SourceGraphic");
+    check_blendmode(SkBlendMode::kDstOver , kComposite, "over"      , "SourceGraphic", "flood");
+    check_blendmode(SkBlendMode::kDstIn   , kComposite, "in"        , "SourceGraphic", "flood");
+    check_blendmode(SkBlendMode::kDstOut  , kComposite, "out"       , "SourceGraphic", "flood");
+    check_blendmode(SkBlendMode::kDstATop , kComposite, "atop"      , "SourceGraphic", "flood");
+    check_blendmode(SkBlendMode::kXor     , kComposite, "xor"       , "flood", "SourceGraphic");
+    check_blendmode(SkBlendMode::kPlus    , kComposite, "arithmetic", "flood", "SourceGraphic");
+    check_blendmode(SkBlendMode::kModulate, kComposite, "arithmetic", "flood", "SourceGraphic");
+
+    check_blendmode(SkBlendMode::kMultiply  , kBlend, "multiply"   , "flood", "SourceGraphic");
+    check_blendmode(SkBlendMode::kScreen    , kBlend, "screen"     , "flood", "SourceGraphic");
+    check_blendmode(SkBlendMode::kDarken    , kBlend, "darken"     , "flood", "SourceGraphic");
+    check_blendmode(SkBlendMode::kLighten   , kBlend, "lighten"    , "flood", "SourceGraphic");
+    check_blendmode(SkBlendMode::kOverlay   , kBlend, "overlay"    , "flood", "SourceGraphic");
+    check_blendmode(SkBlendMode::kColorDodge, kBlend, "color-dodge", "flood", "SourceGraphic");
+    check_blendmode(SkBlendMode::kColorBurn , kBlend, "color-burn" , "flood", "SourceGraphic");
+    check_blendmode(SkBlendMode::kHardLight , kBlend, "hard-light" , "flood", "SourceGraphic");
+    check_blendmode(SkBlendMode::kSoftLight , kBlend, "soft-light" , "flood", "SourceGraphic");
+    check_blendmode(SkBlendMode::kDifference, kBlend, "difference" , "flood", "SourceGraphic");
+    check_blendmode(SkBlendMode::kExclusion , kBlend, "exclusion"  , "flood", "SourceGraphic");
+    check_blendmode(SkBlendMode::kHue       , kBlend, "hue"        , "flood", "SourceGraphic");
+    check_blendmode(SkBlendMode::kSaturation, kBlend, "saturation" , "flood", "SourceGraphic");
+    check_blendmode(SkBlendMode::kColor     , kBlend, "color"      , "flood", "SourceGraphic");
+    check_blendmode(SkBlendMode::kLuminosity, kBlend, "luminosity" , "flood", "SourceGraphic");
 }
 
 DEF_TEST(SVGDevice_textpath, reporter) {
@@ -412,11 +468,9 @@ DEF_TEST(SVGDevice_textpath, reporter) {
 
     auto check_text = [&](uint32_t flags, bool expect_path) {
         // By default, we emit <text> nodes.
-        {
-            auto svgCanvas = MakeDOMCanvas(&dom, flags);
+        const auto* rootElement = BuildDOM(&dom, flags, [&](SkCanvas* svgCanvas) {
             svgCanvas->drawString("foo", 100, 100, font, paint);
-        }
-        const auto* rootElement = dom.finishParsing();
+        });
         REPORTER_ASSERT(reporter, rootElement, "root element not found");
         const auto* textElement = dom.getFirstChild(rootElement, "text");
         REPORTER_ASSERT(reporter, !!textElement == !expect_path, "unexpected text element");
@@ -455,11 +509,9 @@ DEF_TEST(SVGDevice_fill_stroke, reporter) {
         p.setStyle(tst.style);
 
         SkDOM dom;
-        {
-            MakeDOMCanvas(&dom)->drawRect(SkRect::MakeWH(100, 100), p);
-        }
-
-        const auto* root = dom.finishParsing();
+        const auto* root = BuildDOM(&dom, [&](SkCanvas* svgCanvas) {
+            svgCanvas->drawRect(SkRect::MakeWH(100, 100), p);
+        });
         REPORTER_ASSERT(reporter, root, "root element not found");
         const auto* rect = dom.getFirstChild(root, "rect");
         REPORTER_ASSERT(reporter, rect, "rect element not found");
@@ -493,13 +545,10 @@ DEF_TEST(SVGDevice_fill_opacity_black_fill, reporter) {
         p.setStyle(SkPaint::kFill_Style);
 
         SkDOM dom;
-        {
-            auto svgCanvas = MakeDOMCanvas(&dom);
+        const SkDOM::Node* rootElement = BuildDOM(&dom, [&](SkCanvas* svgCanvas) {
             SkRect bounds{0, 0, SkIntToScalar(100), SkIntToScalar(100)};
             svgCanvas->drawRect(bounds, p);
-        }
-
-        const SkDOM::Node* rootElement = dom.finishParsing();
+        });
         ABORT_TEST(reporter, !rootElement, "root element not found");
 
         const SkDOM::Node* rectElement = dom.getFirstChild(rootElement, "rect");
@@ -516,12 +565,10 @@ DEF_TEST(SVGDevice_fill_rect_hex, reporter) {
     SkDOM dom;
     SkPaint paint;
     paint.setColor(SK_ColorBLUE);
-    {
-        auto svgCanvas = MakeDOMCanvas(&dom);
+    const SkDOM::Node* rootElement = BuildDOM(&dom, [&](SkCanvas* svgCanvas) {
         SkRect bounds{0, 0, SkIntToScalar(100), SkIntToScalar(100)};
         svgCanvas->drawRect(bounds, paint);
-    }
-    const SkDOM::Node* rootElement = dom.finishParsing();
+    });
     ABORT_TEST(reporter, !rootElement, "root element not found");
 
     const SkDOM::Node* rectElement = dom.getFirstChild(rootElement, "rect");
@@ -531,18 +578,16 @@ DEF_TEST(SVGDevice_fill_rect_hex, reporter) {
 
 DEF_TEST(SVGDevice_fill_rect_custom_hex, reporter) {
     SkDOM dom;
-    {
+    const SkDOM::Node* rootElement = BuildDOM(&dom, [&](SkCanvas* svgCanvas) {
         SkPaint paint;
         paint.setColor(0xFFAABCDE);
-        auto svgCanvas = MakeDOMCanvas(&dom);
         SkRect bounds{0, 0, SkIntToScalar(100), SkIntToScalar(100)};
         svgCanvas->drawRect(bounds, paint);
         paint.setColor(0xFFAABBCC);
         svgCanvas->drawRect(bounds, paint);
         paint.setColor(0xFFAA1123);
         svgCanvas->drawRect(bounds, paint);
-    }
-    const SkDOM::Node* rootElement = dom.finishParsing();
+    });
     ABORT_TEST(reporter, !rootElement, "root element not found");
 
     // Test 0xAABCDE filled rect.
@@ -563,8 +608,7 @@ DEF_TEST(SVGDevice_fill_rect_custom_hex, reporter) {
 
 DEF_TEST(SVGDevice_fill_stroke_rect_hex, reporter) {
     SkDOM dom;
-    {
-        auto svgCanvas = MakeDOMCanvas(&dom);
+    const SkDOM::Node* rootElement = BuildDOM(&dom, [&](SkCanvas* svgCanvas) {
         SkRect bounds{0, 0, SkIntToScalar(100), SkIntToScalar(100)};
 
         SkPaint paint;
@@ -574,8 +618,7 @@ DEF_TEST(SVGDevice_fill_stroke_rect_hex, reporter) {
         paint.setColor(0xFF123456);
         paint.setStrokeWidth(1);
         svgCanvas->drawRect(bounds, paint);
-    }
-    const SkDOM::Node* rootElement = dom.finishParsing();
+    });
     ABORT_TEST(reporter, !rootElement, "root element not found");
 
     const SkDOM::Node* rectNode = dom.getFirstChild(rootElement, "rect");
@@ -597,12 +640,9 @@ DEF_TEST(SVGDevice_rect_with_path_effect, reporter) {
     SkPaint paint;
     paint.setPathEffect(pathEffect);
 
-    {
-        auto svgCanvas = MakeDOMCanvas(&dom);
+    const auto* rootElement = BuildDOM(&dom, [&](SkCanvas* svgCanvas) {
         svgCanvas->drawRect(SkRect::MakeXYWH(0, 0, 100, 100), paint);
-    }
-
-    const auto* rootElement = dom.finishParsing();
+    });
     REPORTER_ASSERT(reporter, rootElement, "root element not found");
     const auto* pathElement = dom.getFirstChild(rootElement, "path");
     REPORTER_ASSERT(reporter, pathElement, "path element not found");
@@ -617,12 +657,9 @@ DEF_TEST(SVGDevice_rrect_with_path_effect, reporter) {
     SkPaint paint;
     paint.setPathEffect(pathEffect);
 
-    {
-        auto svgCanvas = MakeDOMCanvas(&dom);
+    const auto* rootElement = BuildDOM(&dom, [&](SkCanvas* svgCanvas) {
         svgCanvas->drawRRect(SkRRect::MakeRectXY(SkRect::MakeXYWH(0, 0, 100, 100), 10, 10), paint);
-    }
-
-    const auto* rootElement = dom.finishParsing();
+    });
     REPORTER_ASSERT(reporter, rootElement, "root element not found");
     const auto* pathElement = dom.getFirstChild(rootElement, "path");
     REPORTER_ASSERT(reporter, pathElement, "path element not found");
@@ -637,12 +674,9 @@ DEF_TEST(SVGDevice_oval_with_path_effect, reporter) {
     SkPaint paint;
     paint.setPathEffect(pathEffect);
 
-    {
-        auto svgCanvas = MakeDOMCanvas(&dom);
+    const auto* rootElement = BuildDOM(&dom, [&](SkCanvas* svgCanvas) {
         svgCanvas->drawOval(SkRect::MakeXYWH(0, 0, 100, 100), paint);
-    }
-
-    const auto* rootElement = dom.finishParsing();
+    });
     REPORTER_ASSERT(reporter, rootElement, "root element not found");
     const auto* pathElement = dom.getFirstChild(rootElement, "path");
     REPORTER_ASSERT(reporter, pathElement, "path element not found");
@@ -663,11 +697,9 @@ DEF_TEST(SVGDevice_path_effect, reporter) {
     sk_sp<SkPathEffect> pathEffect = SkDashPathEffect::Make(intervals, 0);
     paint.setPathEffect(pathEffect);
     const SkPoint points[] = {{50, 15}, {100, 15}, {150, 15} };
-    {
-        auto svgCanvas = MakeDOMCanvas(&dom);
+    const auto* rootElement = BuildDOM(&dom, [&](SkCanvas* svgCanvas) {
         svgCanvas->drawPoints(SkCanvas::kLines_PointMode, points, paint);
-    }
-    const auto* rootElement = dom.finishParsing();
+    });
     REPORTER_ASSERT(reporter, rootElement, "root element not found");
     const auto* pathElement = dom.getFirstChild(rootElement, "path");
     REPORTER_ASSERT(reporter, pathElement, "path element not found");
@@ -689,19 +721,17 @@ DEF_TEST(SVGDevice_path_effect, reporter) {
 
 DEF_TEST(SVGDevice_relative_path_encoding, reporter) {
     SkDOM dom;
-    {
-        auto svgCanvas = MakeDOMCanvas(&dom, SkSVGCanvas::kRelativePathEncoding_Flag);
-        SkPath path = SkPathBuilder()
-                      .moveTo(100, 50)
-                      .lineTo(200, 50)
-                      .lineTo(200, 150)
-                      .close()
-                      .detach();
+    const auto* rootElement =
+            BuildDOM(&dom, SkSVGCanvas::kRelativePathEncoding_Flag, [&](SkCanvas* svgCanvas) {
+                SkPath path = SkPathBuilder()
+                                      .moveTo(100, 50)
+                                      .lineTo(200, 50)
+                                      .lineTo(200, 150)
+                                      .close()
+                                      .detach();
 
-        svgCanvas->drawPath(path, SkPaint());
-    }
-
-    const auto* rootElement = dom.finishParsing();
+                svgCanvas->drawPath(path, SkPaint());
+            });
     REPORTER_ASSERT(reporter, rootElement, "root element not found");
     const auto* pathElement = dom.getFirstChild(rootElement, "path");
     REPORTER_ASSERT(reporter, pathElement, "path element not found");
@@ -711,16 +741,13 @@ DEF_TEST(SVGDevice_relative_path_encoding, reporter) {
 
 DEF_TEST(SVGDevice_color_shader, reporter) {
     SkDOM dom;
-    {
-        auto svgCanvas = MakeDOMCanvas(&dom);
-
+    const auto* rootElement = BuildDOM(&dom, [&](SkCanvas* svgCanvas) {
         SkPaint paint;
         paint.setShader(SkShaders::Color(0xffffff00));
 
         svgCanvas->drawCircle(100, 100, 100, paint);
-    }
+    });
 
-    const auto* rootElement = dom.finishParsing();
     REPORTER_ASSERT(reporter, rootElement, "root element not found");
     const auto* ellipseElement = dom.getFirstChild(rootElement, "ellipse");
     REPORTER_ASSERT(reporter, ellipseElement, "ellipse element not found");

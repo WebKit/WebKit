@@ -26,6 +26,7 @@
 #include "include/core/SkSize.h"
 #include "include/core/SkString.h"
 #include "include/core/SkTileMode.h"
+#include "include/effects/SkImageFilters.h"
 #include "include/private/SkAssert.h"
 #include "include/private/SkDebug.h"
 #include "include/private/SkTArray.h"
@@ -43,6 +44,7 @@
 #include "tools/EncodeUtils.h"
 #include "tools/gpu/ContextType.h"
 
+#include <array>
 #include <cmath>
 #include <initializer_list>
 #include <optional>
@@ -51,7 +53,6 @@
 #include <variant>
 #include <vector>
 
-
 #if defined(SK_GRAPHITE)
 #include "include/gpu/graphite/Context.h"
 #include "src/gpu/graphite/ContextPriv.h"
@@ -59,6 +60,7 @@
 #include "src/gpu/graphite/SpecialImage_Graphite.h"
 #include "src/gpu/graphite/TextureProxyView.h"
 #include "src/gpu/graphite/TextureUtils.h"
+#include "tools/graphite/GraphiteTestContext.h"
 #endif
 
 
@@ -164,9 +166,20 @@ public:
                 return ShaderSampleMode::kShaderTile;
             }
         }
-        // If we got here, it will be drawn directly but a clamp can be needed if the data outside
-        // the image is unknown and sampling might pull those values in accidentally.
-        if (image.fBoundary == FilterResult::PixelBoundary::kUnknown) {
+        // If we got here, it will be drawn directly, but a clamp can still be needed if:
+        // - the data outside the image is unknown (no 1px padding),
+        // - cubic or anisotropic sampling is used (kernel radius > 1px padding), or
+        // - the transform has perspective or a minimum scale factor < 1 (where coverage-AA or MSAA
+        //   outsetting can extrapolate beyond the 1px padding).
+        // Note: when canClampToTransparentBoundary() is used, draw() clamps to makePixelOutset()
+        // without recording markShaderBasedTilingRequired(), so fNumShaderClampedDraws remains 0.
+        float scales[2];
+        bool isCubicOrAniso = image.sampling().useCubic || image.sampling().isAniso();
+        bool hasPerspectiveOrMinification =
+                !SkMatrix(image.fTransform).getMinMaxScales(scales) || scales[0] < 1.f;
+        if (image.fBoundary == FilterResult::PixelBoundary::kUnknown ||
+            isCubicOrAniso ||
+            hasPerspectiveOrMinification) {
             return ShaderSampleMode::kShaderClamp;
         } else {
             return ShaderSampleMode::kFast;
@@ -185,9 +198,11 @@ namespace {
 static constexpr float kDefaultRGBTolerance = 8.f / 255.f;
 static constexpr float kAATolerance  = 2.f / 255.f;
 static constexpr float kDefaultMaxAllowedPercentImageDiff = 1.f;
-static const float kFuzzyKernel[3][3] = {{0.9f, 0.9f, 0.9f},
-                                         {0.9f, 1.0f, 0.9f},
-                                         {0.9f, 0.9f, 0.9f}};
+static constexpr std::array<std::array<const float, 3>, 3> kFuzzyKernel = {{
+        {0.9f, 0.9f, 0.9f},
+        {0.9f, 1.0f, 0.9f},
+        {0.9f, 0.9f, 0.9f},
+}};
 static_assert(std::size(kFuzzyKernel) == std::size(kFuzzyKernel[0]), "Kernel must be square");
 static constexpr int kKernelSize = std::size(kFuzzyKernel);
 
@@ -654,6 +669,20 @@ public:
     skif::Backend* backend() const { return fBackend.get(); }
     sk_sp<skif::Backend> refBackend() const { return fBackend; }
 
+    bool supportsProtectedContent() const {
+#if defined(SK_GANESH)
+        if (fDirectContext) {
+            return fDirectContext->supportsProtectedContent();
+        }
+#endif
+#if defined(SK_GRAPHITE)
+        if (fRecorder) {
+            return fRecorder->priv().isProtected() == skgpu::Protected::kYes;
+        }
+#endif
+        return false;
+    }
+
     bool compareImages(const skif::Context& ctx,
                        SkSpecialImage* expectedImage,
                        SkIPoint expectedOrigin,
@@ -698,12 +727,14 @@ public:
     sk_sp<SkSpecialImage> createSourceImage(SkISize size, sk_sp<SkColorSpace> colorSpace) {
         sk_sp<SkDevice> sourceSurface = fBackend->makeDevice(size, std::move(colorSpace));
 
-        const SkColor colors[] = { SK_ColorMAGENTA,
-                                   SK_ColorRED,
-                                   SK_ColorYELLOW,
-                                   SK_ColorGREEN,
-                                   SK_ColorCYAN,
-                                   SK_ColorBLUE };
+        static constexpr auto colors = std::to_array<SkColor>({
+                SK_ColorMAGENTA,
+                SK_ColorRED,
+                SK_ColorYELLOW,
+                SK_ColorGREEN,
+                SK_ColorCYAN,
+                SK_ColorBLUE,
+        });
         SkMatrix rotation = SkMatrix::RotateDeg(15.f, {size.width() / 2.f,
                                                        size.height() / 2.f});
 
@@ -1355,13 +1386,12 @@ sk_sp<SkColorFilter> affect_transparent(SkColor4f color) {
 
 #if defined(SK_GRAPHITE)
 #define DEF_GRAPHITE_TEST_SUITE(name, ctsEnforcement)                            \
-    DEF_CONDITIONAL_GRAPHITE_TEST_FOR_ALL_CONTEXTS(FilterResult_graphite_##name, \
-                                                   skgpu::IsNativeBackend,       \
-                                                   r,                            \
-                                                   context,                      \
-                                                   testContext,                  \
-                                                   true,                         \
-                                                   ctsEnforcement) {             \
+    DEF_GRAPHITE_TEST_FOR_CONTEXTS(FilterResult_graphite_##name,                 \
+                                   skgpu::IsNativeBackend,                       \
+                                   r,                                            \
+                                   context,                                      \
+                                   testContext,                                  \
+                                   ctsEnforcement) {                             \
         using namespace skgpu::graphite;                                         \
         auto recorder = context->makeRecorder();                                 \
         TestRunner runner(r, recorder.get());                                    \
@@ -2510,7 +2540,7 @@ DEF_TEST_SUITE(RescaleWithTileMode,
                 .rescale({1.f, 0.25f}, Expect::kNewImage, tm)
                 .run(/*requestedOutput=*/{0, 0, 80, 80});
         TestCase(r, "1-step X axis, 2-step Y axis preserves tile mode",
-                 /*allowedPercentImageDiff=*/periodic ? 16.5f : 14.f,
+                 /*allowedPercentImageDiff=*/periodic ? 16.6f : 14.f,
                  kDefaultRGBTolerance + 2.f / 255.f,
                  /*transparentCheckBorderPadding=*/tm == SkTileMode::kDecal ? 5 : 0)
                 .source({16, 16, 64, 64})
@@ -2779,5 +2809,287 @@ DEF_TEST_SUITE(MakeFromImage,
     testSuccess(kContainingSrc, kIdentitySrc, {32,32,96,96},
                 "Containing src rect is clipped and dst is scaled on both axes");
 }
+
+DEF_TEST_SUITE(BlurTransformSubsetClamp,
+               r,
+               CtsEnforcement::kNever,
+               CtsEnforcement::kNever) {
+    if (r.supportsProtectedContent()) {
+        return;
+    }
+
+    sk_sp<SkColorSpace> colorSpace = SkColorSpace::MakeSRGB();
+
+    // Pre-populate the backend's scratch texture pool with red-filled surfaces matching the
+    // approximate-fit backing sizes allocated by the blur engine:
+    // - Case 1 blurs [-8, -8, 98, 58] (106x66, plus 1px padding = 108x68) -> 128x128 kApprox.
+    //   128x128 is listed twice because intermediate blur passes may hold one 128x128 scratch
+    //   texture live while allocating the final output texture.
+    // - Case 2 blurs [-12, -12, 122, 57] (134x69, plus 1px padding = 136x71) -> 256x128 kApprox.
+    auto populateScratchWithRed = [&]() {
+        for (SkISize sz : {SkISize{128, 128}, SkISize{256, 128}, SkISize{128, 128}}) {
+            sk_sp<SkDevice> dev = r.backend()->makeDevice(sz, colorSpace);
+            if (dev) {
+                SkCanvas canvas(dev);
+                canvas.clear(SK_ColorRED);
+                dev->setImmutable();
+                (void)dev->snapSpecial(SkIRect::MakeSize(sz));
+            }
+        }
+    };
+
+    auto makeBlueFilterResult = [&](SkISize size) {
+        sk_sp<SkDevice> srcDev = r.backend()->makeDevice(size, colorSpace);
+        SkCanvas srcCanvas(srcDev);
+        srcCanvas.clear(SK_ColorBLUE);
+        srcDev->setImmutable();
+        return FilterResult(srcDev->snapSpecial(SkIRect::MakeSize(size)),
+                            LayerSpace<SkIPoint>({0, 0}));
+    };
+
+    auto checkNoRedPixels = [&](SkCanvas& dstCanvas, SkISize size, const char* label) {
+        SkBitmap bm;
+        bm.allocPixels(SkImageInfo::Make(size, kRGBA_8888_SkColorType, kPremul_SkAlphaType));
+        REPORTER_ASSERT(r, dstCanvas.readPixels(bm, 0, 0));
+        int badPixels = 0;
+        int firstX = -1, firstY = -1;
+        SkColor firstColor = 0;
+        for (int y = 0; y < bm.height(); ++y) {
+            for (int x = 0; x < bm.width(); ++x) {
+                SkColor c = bm.getColor(x, y);
+                if (SkColorGetR(c) != 0) {
+                    if (badPixels == 0) {
+                        firstX = x;
+                        firstY = y;
+                        firstColor = c;
+                    }
+                    ++badPixels;
+                }
+            }
+        }
+        REPORTER_ASSERT(r,
+                        badPixels == 0,
+                        "%s: %d pixels had red > 0 (first at (%d, %d) = 0x%08x)",
+                        label,
+                        badPixels,
+                        firstX,
+                        firstY,
+                        firstColor);
+    };
+
+    // Note: On Graphite and raster backends, `stats.fNumShaderClampedDraws == 1` is the primary
+    // assertion that shader-based clamping was not dropped, while `checkNoRedPixels` additionally
+    // verifies that Ganesh's kApprox scratch texture slack is not sampled into the output.
+
+    // Case 1: AA-clipped minified blur.
+    {
+        populateScratchWithRed();
+
+        Context blurCtx{r.refBackend(),
+                        Mapping(),
+                        LayerSpace<SkIRect>(SkIRect::MakeLTRB(-8, -8, 98, 58)),
+                        /*source=*/{},
+                        colorSpace.get(),
+                        /*stats=*/nullptr};
+        FilterResult blueSrc = makeBlueFilterResult({90, 50});
+        FilterResult::Builder builder(blurCtx);
+        builder.add(blueSrc);
+        FilterResult blurred = builder.blur(LayerSpace<SkSize>({2.5f, 2.5f}));
+        REPORTER_ASSERT(r, blurred.image());
+        if (!blurred.image()) {
+            return;
+        }
+        if (blurred.image()->isGaneshBacked()) {
+            REPORTER_ASSERT(r, !blurred.image()->isExactFit());
+        }
+
+        Stats stats;
+        Context xformCtx = blurCtx.withNewDesiredOutput(
+                LayerSpace<SkIRect>(SkIRect::MakeWH(64, 128)));
+        FilterResultTestAccess::TrackStats(&xformCtx, &stats);
+        SkMatrix minMatrix = SkMatrix::RectToRect(SkRect::MakeLTRB(-8.f, -8.f, 98.f, 58.f),
+                                                  SkRect::MakeLTRB(2.58f, 0.f, 4.32f, 95.f));
+        FilterResult minified = blurred.applyTransform(
+                xformCtx, LayerSpace<SkMatrix>(minMatrix), FilterResult::kDefaultSampling);
+
+        sk_sp<SkDevice> dstDev = r.backend()->makeDevice({64, 128}, colorSpace);
+        SkCanvas dstCanvas(dstDev);
+        dstCanvas.clear(SK_ColorBLACK);
+        dstCanvas.save();
+        dstCanvas.clipRect(SkRect::MakeLTRB(2.6f, 1.f, 4.3f, 94.f),
+                           SkClipOp::kIntersect,
+                           /*doAntiAlias=*/true);
+        FilterResultTestAccess::Draw(
+                xformCtx, dstDev.get(), minified, /*preserveDeviceState=*/true);
+        dstCanvas.restore();
+
+        REPORTER_ASSERT(r, stats.fNumShaderClampedDraws == 1);
+        checkNoRedPixels(dstCanvas, {64, 128}, "Case 1 (minified AA-clipped blur)");
+    }
+
+    // Case 2: Blur drawn under a strong skew transform on the destination device.
+    {
+        populateScratchWithRed();
+
+        Stats stats;
+        Context blurCtx{r.refBackend(),
+                        Mapping(),
+                        LayerSpace<SkIRect>(SkIRect::MakeLTRB(-12, -12, 122, 57)),
+                        /*source=*/{},
+                        colorSpace.get(),
+                        /*stats=*/nullptr};
+        FilterResult blueSrc = makeBlueFilterResult({110, 45});
+        FilterResult::Builder builder(blurCtx);
+        builder.add(blueSrc);
+        FilterResult blurred = builder.blur(LayerSpace<SkSize>({4.f, 4.f}));
+        REPORTER_ASSERT(r, blurred.image());
+        if (!blurred.image()) {
+            return;
+        }
+        if (blurred.image()->isGaneshBacked()) {
+            REPORTER_ASSERT(r, !blurred.image()->isExactFit());
+        }
+
+        FilterResultTestAccess::TrackStats(&blurCtx, &stats);
+        sk_sp<SkDevice> dstDev = r.backend()->makeDevice({256, 256}, colorSpace);
+        SkCanvas dstCanvas(dstDev);
+        dstCanvas.clear(SK_ColorBLACK);
+        dstCanvas.save();
+        const float skewX = std::tan(SkDegreesToRadians(88.f));
+        SkMatrix m;
+        m.setTranslate(128.f - 55.f - skewX * 22.5f, 128.f - 22.5f);
+        m.preSkew(skewX, 0.f);
+        dstCanvas.concat(m);
+        FilterResultTestAccess::Draw(blurCtx, dstDev.get(), blurred, /*preserveDeviceState=*/true);
+        dstCanvas.restore();
+
+        REPORTER_ASSERT(r, stats.fNumShaderClampedDraws == 1);
+        checkNoRedPixels(dstCanvas, {256, 256}, "Case 2 (skewed blur)");
+    }
+}
+DEF_GRAPHITE_TEST_SUITE(BlurTransformSubsetClamp, CtsEnforcement::kNever)
+
+DEF_TEST_SUITE(NearestDecalSubsetSampling,
+               r,
+               CtsEnforcement::kNever,
+               CtsEnforcement::kNever) {
+    if (r.supportsProtectedContent()) {
+        return;
+    }
+
+    sk_sp<SkColorSpace> colorSpace = SkColorSpace::MakeSRGB();
+
+    auto renderFilteredLayer = [&](sk_sp<SkImageFilter> filter, SkISize outputSize) {
+        sk_sp<SkDevice> dstDev = r.backend()->makeDevice(outputSize, colorSpace);
+        SkBitmap bm;
+        if (!dstDev) {
+            return bm;
+        }
+        SkCanvas canvas(dstDev);
+        canvas.clear(SK_ColorWHITE);
+
+        SkPaint layerPaint;
+        layerPaint.setBlendMode(SkBlendMode::kSrc);
+        layerPaint.setImageFilter(std::move(filter));
+        canvas.saveLayer(nullptr, &layerPaint);
+        canvas.restore();
+
+        bm.allocPixels(SkImageInfo::Make(outputSize, kRGBA_8888_SkColorType, kPremul_SkAlphaType));
+        REPORTER_ASSERT(r, canvas.readPixels(bm, 0, 0));
+        return bm;
+    };
+
+    // Build a 3x3 red image whose single center texel [1, 1, 2, 2] is blue, then decal-crop to
+    // [1, 1, 2, 2] so decal tiling operates on a strict subset surrounded on all four sides by red
+    // texels in the same backing store (immune to desiredOutput backpropagation). Keeping every
+    // decision edge at texture coordinate <= 2 avoids fp16 fragment precision limits on devices
+    // like Mali-400 (see tests/NearestDecalSubsetTestCases.h).
+    constexpr SkRect kSubset = {1.f, 1.f, 2.f, 2.f};
+    sk_sp<SkDevice> srcDev = r.backend()->makeDevice({3, 3}, colorSpace);
+    if (!srcDev) {
+        return;
+    }
+    {
+        SkCanvas srcCanvas(srcDev);
+        srcCanvas.clear(SK_ColorRED);
+        SkPaint bluePaint;
+        bluePaint.setColor(SK_ColorBLUE);
+        bluePaint.setBlendMode(SkBlendMode::kSrc);
+        srcCanvas.drawRect(kSubset, bluePaint);
+        srcDev->setImmutable();
+    }
+    sk_sp<SkSpecialImage> srcSpecial = srcDev->snapSpecial(SkIRect::MakeWH(3, 3));
+    if (!srcSpecial) {
+        return;
+    }
+    sk_sp<SkImageFilter> imgFilter =
+            SkImageFilters::Image(srcSpecial->asImage(), SkFilterMode::kNearest);
+    sk_sp<SkImageFilter> cropFilter =
+            SkImageFilters::Crop(kSubset, SkTileMode::kDecal, std::move(imgFilter));
+
+    auto expectPixel = [&](const SkBitmap& bm, int x, int y, SkColor expected, const char* label) {
+        const SkColor actual = bm.getColor(x, y);
+        REPORTER_ASSERT(r,
+                        actual == expected,
+                        "%s (%d, %d): got 0x%08x, expected 0x%08x",
+                        label,
+                        x,
+                        y,
+                        actual,
+                        expected);
+    };
+
+    // Case 1: Fractional translations outside Ganesh's +0.001 near-integer snap bias window but
+    // within an 8-bit sub-texel sampler's round-to-nearest window (half of the 1/256 LSB, i.e.
+    // 1/512 ~= 0.00195), where hardware would snap the coordinate onto the next texel:
+    // - offset 0.5015 -> local coords k - 0.0015 -> subset [1, 2] lands on pixel 2.
+    // - offset 0.4985 -> local coords k + 0.0015 -> subset [1, 2] lands on pixel 1.
+    for (float offset : {0.5015f, 0.4985f}) {
+        const int inside = offset > 0.5f ? 2 : 1;
+        sk_sp<SkImageFilter> matrixFilter = SkImageFilters::MatrixTransform(
+                SkMatrix::Translate(offset, offset),
+                SkSamplingOptions(SkFilterMode::kNearest),
+                cropFilter);
+        SkBitmap actual = renderFilteredLayer(std::move(matrixFilter), {4, 4});
+        if (!actual.drawsNothing()) {
+            for (int y = 0; y < 4; ++y) {
+                for (int x = 0; x < 4; ++x) {
+                    const SkColor expected =
+                            (x == inside && y == inside) ? SK_ColorBLUE : SK_ColorTRANSPARENT;
+                    expectPixel(actual, x, y, expected, "Case 1");
+                }
+            }
+        }
+    }
+
+    // Case 2: 300x nearest magnification of the strict subset [1, 1, 2, 2] along both X and Y. The
+    // subset covers device pixels [300, 600) along the magnified axis and pixel 1 along the other.
+    {
+        sk_sp<SkImageFilter> scaleX = SkImageFilters::MatrixTransform(
+                SkMatrix::Scale(300.f, 1.f), SkSamplingOptions(SkFilterMode::kNearest), cropFilter);
+        SkBitmap actualX = renderFilteredLayer(std::move(scaleX), {700, 3});
+        if (!actualX.drawsNothing()) {
+            expectPixel(actualX, 299, 1, SK_ColorTRANSPARENT, "Case 2 X");
+            expectPixel(actualX, 300, 1, SK_ColorBLUE, "Case 2 X");
+            expectPixel(actualX, 450, 1, SK_ColorBLUE, "Case 2 X");
+            expectPixel(actualX, 598, 1, SK_ColorBLUE, "Case 2 X");
+            expectPixel(actualX, 599, 1, SK_ColorBLUE, "Case 2 X");
+            expectPixel(actualX, 600, 1, SK_ColorTRANSPARENT, "Case 2 X");
+        }
+
+        sk_sp<SkImageFilter> scaleY = SkImageFilters::MatrixTransform(
+                SkMatrix::Scale(1.f, 300.f), SkSamplingOptions(SkFilterMode::kNearest), cropFilter);
+        SkBitmap actualY = renderFilteredLayer(std::move(scaleY), {3, 700});
+        if (!actualY.drawsNothing()) {
+            expectPixel(actualY, 1, 299, SK_ColorTRANSPARENT, "Case 2 Y");
+            expectPixel(actualY, 1, 300, SK_ColorBLUE, "Case 2 Y");
+            expectPixel(actualY, 1, 450, SK_ColorBLUE, "Case 2 Y");
+            expectPixel(actualY, 1, 598, SK_ColorBLUE, "Case 2 Y");
+            expectPixel(actualY, 1, 599, SK_ColorBLUE, "Case 2 Y");
+            expectPixel(actualY, 1, 600, SK_ColorTRANSPARENT, "Case 2 Y");
+        }
+    }
+}
+DEF_GRAPHITE_TEST_SUITE(NearestDecalSubsetSampling, CtsEnforcement::kNever)
 
 } // anonymous namespace

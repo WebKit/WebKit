@@ -5,6 +5,7 @@
  * found in the LICENSE file.
  */
 
+#include <array>
 #include "src/shaders/gradients/SkGradientBaseShader.h"
 
 #include "include/core/SkAlphaType.h"
@@ -220,7 +221,7 @@ SkGradientBaseShader::SkGradientBaseShader(const SkGradient& desc, const SkMatri
     size_t storageSize =
             fColorCount * (sizeof(SkColor4f) + (pos.size() > 0 ? sizeof(SkScalar) : 0));
     fColors = reinterpret_cast<SkColor4f*>(fStorage.reset(storageSize));
-    fPositions = pos.size() > 0 ? reinterpret_cast<float*>(fColors + fColorCount) : nullptr;
+    fPositions = pos.size() > 0 ? SkTAfter<float>(fColors.get(), fColorCount) : nullptr;
 
     // Now copy over the colors, adding the duplicates at t=0 and t=1 as needed
     SkColor4f* colorPtr = fColors;
@@ -737,7 +738,8 @@ static SkPMColor4f srgb_to_hwb(SkPMColor4f rgb, bool* hueIsPowerless) {
 }
 
 static SkPMColor4f xyzd50_to_lab(SkPMColor4f xyz, bool* /*hueIsPowerless*/) {
-    constexpr float D50[3] = {0.3457f / 0.3585f, 1.0f, (1.0f - 0.3457f - 0.3585f) / 0.3585f};
+    constexpr std::array<float, 3> D50 = {0.3457f / 0.3585f, 1.0f,
+                                          (1.0f - 0.3457f - 0.3585f) / 0.3585f};
 
     constexpr float e = 216.0f / 24389;
     constexpr float k = 24389.0f / 27;
