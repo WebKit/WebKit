@@ -2620,6 +2620,25 @@ FindInVideoEnabled:
   condition: ENABLE(VIDEO)
   defaultValue: false
 
+FindOverlayInUIProcessEnabled:
+  type: bool
+  status: internal
+  category: none
+  humanReadableName: "Find Overlay in UI Process"
+  humanReadableDescription: "Draw the find-in-page overlay in the UI process, with or without site isolation"
+  condition: PLATFORM(MAC)
+  defaultValue: false
+
+FindOverlayInUIProcessWithSiteIsolationEnabled:
+  type: bool
+  status: internal
+  defaultsOverridable: true
+  category: none
+  humanReadableName: "Find Overlay in UI Process with Site Isolation"
+  humanReadableDescription: "Draw the find-in-page overlay in the UI process when site isolation is on"
+  condition: PLATFORM(MAC)
+  defaultValue: true
+
 FixedFontFamily:
   type: String
   status: embedder

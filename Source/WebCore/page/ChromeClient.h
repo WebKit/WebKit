@@ -858,6 +858,7 @@ public:
     virtual void callAfterPendingSyntheticClick(CompletionHandler<void(SyntheticClickResult)>&& completion) { completion(SyntheticClickResult::Failed); }
 
     virtual void didDispatchClickEvent(const PlatformMouseEvent&, Node&) { }
+    virtual void mousePressWasNotHandledByPageOverlays(LocalFrame&, const PlatformMouseEvent&) { }
 
     virtual void didProgrammaticallyClearTextFormControl(const HTMLTextFormControlElement&) { }
 

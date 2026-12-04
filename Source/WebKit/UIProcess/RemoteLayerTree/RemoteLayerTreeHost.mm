@@ -352,6 +352,9 @@ bool RemoteLayerTreeHost::updateLayerTree(const IPC::Connection& connection, con
         rootLayerChanged = true;
 #endif
 
+    if (mainFrameData && isPrimary())
+        protect(*m_drawingArea)->didUpdateLayerTreeWithMainFrameData(*mainFrameData);
+
     return rootLayerChanged;
 }
 

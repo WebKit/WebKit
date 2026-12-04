@@ -57,6 +57,7 @@ private:
     std::optional<WebCore::ColorSpace> m_displayColorSpace;
 
     bool usesDelegatedPageScaling() const override;
+    bool usesUIProcessFindOverlay() const final;
 
     void mainFrameContentSizeChanged(WebCore::FrameIdentifier, const WebCore::IntSize&) final;
 
