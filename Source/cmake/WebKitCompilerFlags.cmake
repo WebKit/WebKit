@@ -182,9 +182,6 @@ if (COMPILER_IS_GCC_OR_CLANG)
         WEBKIT_PREPEND_GLOBAL_COMPILER_FLAGS(-fdebug-types-section)
     endif ()
 
-    WEBKIT_PREPEND_GLOBAL_COMPILER_FLAGS(-gsimple-template-names)
-    WEBKIT_PREPEND_GLOBAL_COMPILER_FLAGS("-mllvm -dwarf-linkage-names=Abstract")
-
     # FIXME: Remove once the strict-aliasing violations exposed by 315506@main are fixed.
     # Enabling strict aliasing (the compiler default at -O2) miscompiles type-punning code
     # in the GTK and WPE ports, causing Release-only crashes and failures. It also introduces

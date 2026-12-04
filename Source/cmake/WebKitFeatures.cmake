@@ -195,6 +195,10 @@ macro(WEBKIT_OPTION_BEGIN)
         SET_AND_EXPOSE_TO_BUILD(ENABLE_LIB_JSC_TOOLS ${ENABLE_JAVASCRIPTCORE_TOOLS})
     endif ()
 
+    if (NOT DEFINED ENABLE_JAVASCRIPTCORE_TOOLS_HEAP)
+        set(ENABLE_JAVASCRIPTCORE_TOOLS_HEAP OFF)
+    endif ()
+
     # Annotating WTF's ref-counted base classes for Swift needs Swift 6.4 or newer;
     # older toolchains don't apply the annotation to derived classes. Cocoa ports
     # gate this in PlatformEnable.h on the SDK version instead.

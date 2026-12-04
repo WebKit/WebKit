@@ -209,7 +209,9 @@ if (WEBKIT_SDK_IS_IOS_FAMILY)
     # that threadSelfRestrict uses; weak-linked (iOS 17.4+).
     target_link_options(JavaScriptCore PRIVATE "LINKER:-weak_framework,BrowserEngineCore")
 
-    target_compile_definitions(JavaScriptCore PRIVATE PAS_BMALLOC_HIDDEN=1)
+    if (NOT ENABLE_JAVASCRIPTCORE_TOOLS_HEAP)
+        target_compile_definitions(JavaScriptCore PRIVATE PAS_BMALLOC_HIDDEN=1)
+    endif ()
 
     # arm64e: MacroAssembler.h conditionally includes this via CPU(ARM64E).
     list(APPEND JavaScriptCore_PRIVATE_FRAMEWORK_HEADERS
