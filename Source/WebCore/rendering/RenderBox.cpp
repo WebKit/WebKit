@@ -326,9 +326,15 @@ void RenderBox::styleWillChange(Style::Difference diff, const Style::ComputedSty
             
             if (oldStyle->position() != PositionType::Static && newStyle.hasOutOfFlowPosition())
                 protect(parent())->setChildNeedsLayout();
-            if (isFloating() && !isOutOfFlowPositioned() && newStyle.hasOutOfFlowPosition())
-                removeFloatingOrOutOfFlowChildFromBlockLists();
         }
+
+        auto shouldRemoveFromBlockLists = [&] {
+            if (isFloating())
+                return oldStyle->floating() != newStyle.floating() || newStyle.hasOutOfFlowPosition();
+            return isOutOfFlowPositioned() && oldStyle->position() != newStyle.position();
+        };
+        if (shouldRemoveFromBlockLists())
+            removeFloatingOrOutOfFlowChildFromBlockLists();
     } else if (isBody())
         view->repaintRootContents();
 

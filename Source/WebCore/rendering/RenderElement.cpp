@@ -1102,16 +1102,6 @@ void RenderElement::styleWillChange(Style::Difference diff, const Style::Compute
                 layer->invalidateEventRegion(RenderLayer::EventRegionInvalidationReason::Style);
         }
 
-        if (isFloating() && style().floating() != newStyle.floating()) {
-            // For changes in float styles, we need to conceivably remove ourselves
-            // from the float lists.
-            downcast<RenderBox>(*this).removeFloatingOrOutOfFlowChildFromBlockLists();
-        } else if (isOutOfFlowPositioned() && style().position() != newStyle.position()) {
-            // For changes in positioning styles, we need to conceivably remove ourselves
-            // from the positioned objects list.
-            downcast<RenderBox>(*this).removeFloatingOrOutOfFlowChildFromBlockLists();
-        }
-
         auto invalidateEnclosingFragmentedFlowInfoIfNeeded = [&] {
             if (fragmentedFlowState() == FragmentedFlowState::NotInsideFlow)
                 return;
