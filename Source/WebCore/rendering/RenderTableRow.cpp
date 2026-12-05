@@ -92,7 +92,6 @@ void RenderTableRow::styleDidChange(Style::Difference diff, const Style::Compute
     ASSERT(style().display() == Style::DisplayType::TableRow);
 
     RenderBlock::styleDidChange(diff, oldStyle);
-    propagateStyleToAnonymousChildren(StylePropagationType::AllChildren);
 
     if (oldStyle && style().logicalHeight() != oldStyle->logicalHeight()) {
         if (CheckedPtr section = this->section())
