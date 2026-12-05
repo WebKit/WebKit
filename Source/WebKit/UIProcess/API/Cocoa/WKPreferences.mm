@@ -2022,7 +2022,12 @@ NODELETE static WebCore::EditableLinkBehavior toEditableLinkBehavior(_WKEditable
 
 + (void)_forceSiteIsolationAlwaysOnForTesting
 {
-    WebKit::WebPreferences::forceSiteIsolationAlwaysOnForTesting();
+    WebKit::WebPreferences::setDefaultSiteIsolationEnabledOverrideForTesting(true);
+}
+
++ (void)_forceSiteIsolationAlwaysOffForTesting
+{
+    WebKit::WebPreferences::setDefaultSiteIsolationEnabledOverrideForTesting(false);
 }
 
 @end

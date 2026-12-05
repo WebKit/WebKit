@@ -618,6 +618,9 @@ class Driver(object):
         if self._port.get_option('site_isolation_enabled_by_default'):
             cmd.append('--site-isolation-enabled-by-default')
 
+        if self._port.get_option('site_isolation_disabled_by_default'):
+            cmd.append('--site-isolation-disabled-by-default')
+
         for feature in self._port.experimental_feature():
             cmd.append('--experimental-feature')
             cmd.append(feature)

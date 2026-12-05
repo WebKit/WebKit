@@ -154,6 +154,8 @@ class Runner(object):
             args.append('--force')
         if (port.get_option('site_isolation_enabled_by_default')):
             args.append('--site-isolation-enabled-by-default')
+        if (port.get_option('site_isolation_disabled_by_default')):
+            args.append('--site-isolation-disabled-by-default')
         if getattr(port, 'DEVICE_MANAGER', None):
             assert port.DEVICE_MANAGER.INITIALIZED_DEVICES
             device = port.target_host(worker_number) if worker_number is not None else port.DEVICE_MANAGER.INITIALIZED_DEVICES[0]

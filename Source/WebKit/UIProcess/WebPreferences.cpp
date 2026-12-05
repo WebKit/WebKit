@@ -46,11 +46,11 @@
 
 namespace WebKit {
 
-static bool forceSiteIsolationAlwaysOnForTesting;
+static std::optional<bool> defaultSiteIsolationEnabledOverride;
 
-bool WebPreferences::forcedSiteIsolationAlwaysOnForTesting()
+std::optional<bool> WebPreferences::defaultSiteIsolationEnabledOverrideForTesting()
 {
-    return WebKit::forceSiteIsolationAlwaysOnForTesting;
+    return defaultSiteIsolationEnabledOverride;
 }
 
 Ref<WebPreferences> WebPreferences::create(const String& identifier, const String& keyPrefix, const String& globalDebugKeyPrefix)
@@ -78,8 +78,8 @@ WebPreferences::WebPreferences(const String& identifier, const String& keyPrefix
 
     platformInitializeStore();
 
-    if (WebKit::forceSiteIsolationAlwaysOnForTesting)
-        setSiteIsolationEnabled(true);
+    if (defaultSiteIsolationEnabledOverride)
+        setSiteIsolationEnabled(*defaultSiteIsolationEnabledOverride);
 }
 
 WebPreferences::WebPreferences(const WebPreferences& other)
@@ -96,9 +96,9 @@ WebPreferences::~WebPreferences()
     ASSERT(m_pages.computeIsEmpty());
 }
 
-void WebPreferences::forceSiteIsolationAlwaysOnForTesting()
+void WebPreferences::setDefaultSiteIsolationEnabledOverrideForTesting(bool enabled)
 {
-    WebKit::forceSiteIsolationAlwaysOnForTesting = true;
+    defaultSiteIsolationEnabledOverride = enabled;
 }
 
 bool WebPreferences::shouldUseUIProcessForBackForwardItemLoading() const

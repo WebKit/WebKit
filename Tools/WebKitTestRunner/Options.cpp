@@ -196,6 +196,12 @@ static bool handleOptionSiteIsolationEnabledByDefault(Options& options, const ch
     return true;
 }
 
+static bool handleOptionSiteIsolationDisabledByDefault(Options& options, const char*, const char*)
+{
+    options.siteIsolationEnabledByDefault = false;
+    return true;
+}
+
 #if PLATFORM(WPE)
 static bool handleOptionWPELegacyAPI(Options& options, const char*, const char*)
 {
@@ -243,6 +249,7 @@ OptionsHandler::OptionsHandler(Options& o)
     optionList.append(Option("--webkit-logging", "Enable WebKit log channels", handleOptionWebKitLogging, true));
     optionList.append(Option("--lockdown-mode", "Enable Lockdown Mode", handleOptionLockdownMode));
     optionList.append(Option("--site-isolation-enabled-by-default", "Enable site isolation by default for all tests; individual tests can still disable it with SiteIsolationEnabled=false", handleOptionSiteIsolationEnabledByDefault));
+    optionList.append(Option("--site-isolation-disabled-by-default", "Disable site isolation by default for all tests; individual tests can still enable it with SiteIsolationEnabled=true", handleOptionSiteIsolationDisabledByDefault));
 #if PLATFORM(WPE)
     optionList.append(Option("--wpe-legacy-api", "Use the WPE legacy API (libwpe)", handleOptionWPELegacyAPI));
 #endif

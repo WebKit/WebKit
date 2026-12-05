@@ -968,8 +968,8 @@ WebPage::WebPage(PageIdentifier pageID, WebPageCreationParameters&& parameters)
 
     WebStorageNamespaceProvider::incrementUseCount(sessionStorageNamespaceIdentifier());
 
-    if (parameters.shouldForceSiteIsolationAlwaysOnForTesting)
-        WebPreferences::forceSiteIsolationAlwaysOnForTesting();
+    if (parameters.defaultSiteIsolationEnabledOverrideForTesting)
+        WebPreferences::setDefaultSiteIsolationEnabledOverrideForTesting(*parameters.defaultSiteIsolationEnabledOverrideForTesting);
 
 #if ENABLE(GPU_PROCESS)
     WebProcess::singleton().setUseGPUProcessFromPreferences(parameters.store);

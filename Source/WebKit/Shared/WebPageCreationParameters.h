@@ -400,7 +400,7 @@ struct WebPageCreationParameters {
     bool isPopup { false };
 
     WebCore::AccessibilityMode accessibilityMode { };
-    bool shouldForceSiteIsolationAlwaysOnForTesting { false };
+    std::optional<bool> defaultSiteIsolationEnabledOverrideForTesting { };
     bool shouldEnableNetworkInstrumentation { false };
     bool shouldEnablePageInstrumentation { false };
 #if ENABLE(ACCESSIBILITY_ANIMATION_CONTROL)

@@ -68,11 +68,17 @@ def main(argv, stdout, stderr):
     if options.print_expectations:
         return print_expectations(port, options, args, stderr)
 
-    # Add site-isolation results report flavor for API tests when ran
-    if options.site_isolation_enabled_by_default:
+    if options.site_isolation_enabled_by_default and options.site_isolation_disabled_by_default:
+        raise RuntimeError('--site-isolation-enabled-by-default and --site-isolation-disabled-by-default cannot be combined')
+    for option, enabled, flavor in (
+        ('--site-isolation-enabled-by-default', options.site_isolation_enabled_by_default, 'site-isolation'),
+        ('--site-isolation-disabled-by-default', options.site_isolation_disabled_by_default, 'no-site-isolation'),
+    ):
+        if not enabled:
+            continue
         if options.result_report_flavor:
-            raise RuntimeError('--site-isolation-enabled-by-default implicitly sets the result flavor, this should not be overridden')
-        options.result_report_flavor = 'site-isolation'
+            raise RuntimeError('{} implicitly sets the result flavor, this should not be overridden'.format(option))
+        options.result_report_flavor = flavor
 
     try:
         return run(port, options, args, stderr)
@@ -145,6 +151,8 @@ def run(port, options, args, logging_stream):
 
         if options.site_isolation_enabled_by_default:
             _log.info('Enabling site isolation by default')
+        elif options.site_isolation_disabled_by_default:
+            _log.info('Disabling site isolation by default')
 
         manager = Manager(port, options, stream, status=status)
 
@@ -235,6 +243,8 @@ def parse_args(args):
 
         optparse.make_option('--site-isolation-enabled-by-default', action='store_true', default=False,
                              help='Enable Site Isolation'),
+        optparse.make_option('--site-isolation-disabled-by-default', action='store_true', default=False,
+                             help='Disable Site Isolation'),
         optparse.make_option('--remote-layer-tree', action='store_true', default=False,
                              help='Does nothing, the remote layer tree drawing model is always used'),
         optparse.make_option('--use-gpu-process', action='store_true', default=False,

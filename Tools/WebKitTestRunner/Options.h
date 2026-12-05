@@ -29,6 +29,7 @@
 
 #include "TestFeatures.h"
 #include <functional>
+#include <optional>
 #include <set>
 #include <stdio.h>
 #include <string>
@@ -51,7 +52,7 @@ struct Options {
     bool allowAnyHTTPSCertificateForAllowedHosts { false };
     bool enableAllExperimentalFeatures { true };
     bool lockdownModeEnabled { false };
-    bool siteIsolationEnabledByDefault { false };
+    std::optional<bool> siteIsolationEnabledByDefault;
 #if PLATFORM(WPE)
     bool useWPELegacyAPI { false };
 #endif

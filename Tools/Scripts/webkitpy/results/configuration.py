@@ -46,10 +46,12 @@ FLAVOR_OPTIONS = {
         'wk2': {},
         'accessibility-isolated-tree': {'accessibility_isolated_tree': True, 'result_report_flavor': 'accessibility-isolated-tree'},
         'site-isolation': {'site_isolation_enabled_by_default': True},
+        'no-site-isolation': {'site_isolation_disabled_by_default': True},
     },
     API_TESTS: {
         None: {},
         'site-isolation': {'site_isolation_enabled_by_default': True},
+        'no-site-isolation': {'site_isolation_disabled_by_default': True},
     },
 }
 

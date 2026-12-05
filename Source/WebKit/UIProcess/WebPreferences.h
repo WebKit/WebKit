@@ -102,8 +102,8 @@ public:
     NODELETE void startBatchingUpdates();
     void endBatchingUpdates();
 
-    NODELETE static void forceSiteIsolationAlwaysOnForTesting();
-    NODELETE static bool forcedSiteIsolationAlwaysOnForTesting();
+    NODELETE static void setDefaultSiteIsolationEnabledOverrideForTesting(bool);
+    NODELETE static std::optional<bool> defaultSiteIsolationEnabledOverrideForTesting();
 
 private:
     void platformInitializeStore();

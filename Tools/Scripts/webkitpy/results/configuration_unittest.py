@@ -74,6 +74,13 @@ class PortForConfigurationTest(unittest.TestCase):
         self.assertEqual(port.get_option('additional_platform_directory'), ['/mock-checkout/LayoutTests/platform/mac-site-isolation'])
         self.assertEqual(port.get_option('result_report_flavor'), 'site-isolation')
 
+    def test_mac_no_site_isolation(self):
+        port, _ = port_for_configuration(mac_configuration(flavor='no-site-isolation'), LAYOUT_TESTS, host=MockHost())
+        self.assertTrue(port.get_option('site_isolation_disabled_by_default'))
+        self.assertEqual(port.get_option('additional_expectations'), ['/mock-checkout/LayoutTests/platform/mac-no-site-isolation/TestExpectations'])
+        self.assertEqual(port.get_option('additional_platform_directory'), ['/mock-checkout/LayoutTests/platform/mac-no-site-isolation'])
+        self.assertEqual(port.get_option('result_report_flavor'), 'no-site-isolation')
+
     def test_accessibility_isolated_tree(self):
         port, _ = port_for_configuration(mac_configuration(flavor='accessibility-isolated-tree'), LAYOUT_TESTS, host=MockHost())
         self.assertEqual(port.get_option('additional_expectations'), ['/mock-checkout/LayoutTests/accessibility-isolated-tree/TestExpectations'])

@@ -17827,7 +17827,7 @@ WebPageCreationParameters WebPageProxy::creationParameters(WebProcessProxy& proc
     parameters.displayedTranslationLocaleIdentifier = m_internals->displayedTranslationLocaleIdentifier;
 
     parameters.accessibilityMode = WebProcessProxy::accessibilityModeForWebContent();
-    parameters.shouldForceSiteIsolationAlwaysOnForTesting = WebPreferences::forcedSiteIsolationAlwaysOnForTesting();
+    parameters.defaultSiteIsolationEnabledOverrideForTesting = WebPreferences::defaultSiteIsolationEnabledOverrideForTesting();
     parameters.shouldEnableNetworkInstrumentation = inspectorController().isNetworkInstrumentationEnabled();
     parameters.shouldEnablePageInstrumentation = inspectorController().isPageInstrumentationEnabled();
 #if ENABLE(ACCESSIBILITY_ANIMATION_CONTROL)

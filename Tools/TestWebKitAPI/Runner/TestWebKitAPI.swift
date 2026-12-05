@@ -30,9 +30,9 @@ private import AppKit
 
 @main
 struct TestWebKitAPI {
-    private static func forceSiteIsolationForTesting() {
+    private static func overrideDefaultSiteIsolation(enabled: Bool) {
         let theClass = NSClassFromString("WKPreferences") as? NSObject.Type
-        let sel = Selector(("_forceSiteIsolationAlwaysOnForTesting"))
+        let sel = Selector(enabled ? "_forceSiteIsolationAlwaysOnForTesting" : "_forceSiteIsolationAlwaysOffForTesting")
         if let theClass, theClass.responds(to: sel) {
             unsafe theClass.perform(sel)
         }
@@ -64,8 +64,11 @@ struct TestWebKitAPI {
         handleArguments(&argumentDomain)
         #endif
 
-        if CommandLine.arguments.dropFirst().contains("--site-isolation-enabled-by-default") {
-            Self.forceSiteIsolationForTesting()
+        let arguments = CommandLine.arguments.dropFirst()
+        if arguments.contains("--site-isolation-enabled-by-default") {
+            Self.overrideDefaultSiteIsolation(enabled: true)
+        } else if arguments.contains("--site-isolation-disabled-by-default") {
+            Self.overrideDefaultSiteIsolation(enabled: false)
         }
 
         UserDefaults.standard.setVolatileDomain(argumentDomain, forName: UserDefaults.argumentDomain)

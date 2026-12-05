@@ -403,6 +403,9 @@ def parse_args(args):
             "--site-isolation-enabled-by-default", action="store_true", default=False,
             help=("Run all tests with site isolation enabled by default (simulating SiteIsolationEnabled=true as the default preference). Individual tests can still opt out with SiteIsolationEnabled=false. Compares against expected.txt, preferring mac-site-isolation/ios-site-isolation baselines.")),
         optparse.make_option(
+            "--site-isolation-disabled-by-default", action="store_true", default=False,
+            help=("Run all tests with site isolation disabled by default (simulating SiteIsolationEnabled=false as the default preference). Individual tests can still opt in with SiteIsolationEnabled=true. Compares against expected.txt, preferring mac-no-site-isolation/ios-no-site-isolation baselines.")),
+        optparse.make_option(
             "--load-in-cross-origin-iframe", action="store_true", default=False,
             help=("Run each test in a cross origin iframe.")),
         optparse.make_option(
@@ -512,15 +515,21 @@ def set_up_flavor_options(port, options, checkout_root=None):
         expectation_directories.append('accessibility-isolated-tree')
     if port.port_name == 'mac' and options.use_gpu_process and options.remote_layer_tree:
         platform_directories.append('platform/mac-gpup')
+    if options.site_isolation_disabled_by_default and (options.site_isolation or options.site_isolation_enabled_by_default):
+        raise RuntimeError('--site-isolation-disabled-by-default cannot be combined with --site-isolation or --site-isolation-enabled-by-default')
     site_isolation_platform = 'mac' if port.port_name == 'mac' else 'ios' if port.port_name.startswith(('ios', 'iphone', 'ipad')) else None
     if site_isolation_platform:
-        for option, enabled in (('--site-isolation', options.site_isolation), ('--site-isolation-enabled-by-default', options.site_isolation_enabled_by_default)):
+        for option, enabled, flavor in (
+            ('--site-isolation', options.site_isolation, 'site-isolation'),
+            ('--site-isolation-enabled-by-default', options.site_isolation_enabled_by_default, 'site-isolation'),
+            ('--site-isolation-disabled-by-default', options.site_isolation_disabled_by_default, 'no-site-isolation'),
+        ):
             if not enabled:
                 continue
             if options.result_report_flavor:
                 raise RuntimeError('{} implicitly sets the result flavor, this should not be overridden'.format(option))
-            options.result_report_flavor = 'site-isolation'
-            platform_directories.append('platform/{}-site-isolation'.format(site_isolation_platform))
+            options.result_report_flavor = flavor
+            platform_directories.append('platform/{}-{}'.format(site_isolation_platform, flavor))
 
     if not expectation_directories and not platform_directories:
         return

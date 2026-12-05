@@ -298,6 +298,11 @@ class MacTest(darwin_testcase.DarwinTest):
         self.assertEqual('siteisolation', port.api_test_current_configuration().get('flavor'))
         self.assertIn('siteisolation', APITestExpectations(port).get_current_configuration())
 
+    def test_api_test_current_configuration_adds_no_site_isolation_flavor(self):
+        port = self.make_port(options=MockOptions(configuration='Release', site_isolation_disabled_by_default=True))
+        self.assertEqual('nositeisolation', port.api_test_current_configuration().get('flavor'))
+        self.assertIn('nositeisolation', APITestExpectations(port).get_current_configuration())
+
     def test_api_test_expectations_files_with_apple_additions(self):
         # Both 'mac' and 'mac-lion' map to the internal 'mac-add-lion', which should only be listed once.
         with port_testcase.bind_mock_apple_additions():

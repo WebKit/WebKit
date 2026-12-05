@@ -110,6 +110,8 @@ extension TestRunner.Configuration {
               --pretty               Produce verbose, human-readable output.
               --site-isolation-enabled-by-default
                                      Force site isolation on for every test.
+              --site-isolation-disabled-by-default
+                                     Force site isolation off for every test.
 
             GENERAL:
               --help, -h             Print this help and exit.

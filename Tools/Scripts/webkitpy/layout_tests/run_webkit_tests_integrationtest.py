@@ -1621,10 +1621,28 @@ class FlavorOptionsTest(unittest.TestCase):
         self.assertEqual(options.additional_platform_directory, ['/checkout/LayoutTests/platform/ios-site-isolation'])
         self.assertEqual(options.result_report_flavor, 'site-isolation')
 
+    def test_mac_no_site_isolation(self):
+        options = self.set_up_flavor_options('mac', ['--site-isolation-disabled-by-default'])
+        self.assertEqual(options.additional_expectations, ['/checkout/LayoutTests/platform/mac-no-site-isolation/TestExpectations'])
+        self.assertEqual(options.additional_platform_directory, ['/checkout/LayoutTests/platform/mac-no-site-isolation'])
+        self.assertEqual(options.result_report_flavor, 'no-site-isolation')
+
+    def test_ios_no_site_isolation(self):
+        options = self.set_up_flavor_options('iphone-simulator', ['--site-isolation-disabled-by-default'])
+        self.assertEqual(options.additional_expectations, ['/checkout/LayoutTests/platform/ios-no-site-isolation/TestExpectations'])
+        self.assertEqual(options.additional_platform_directory, ['/checkout/LayoutTests/platform/ios-no-site-isolation'])
+        self.assertEqual(options.result_report_flavor, 'no-site-isolation')
+
+    def test_site_isolation_disabled_by_default_cannot_be_combined(self):
+        for other in ('--site-isolation', '--site-isolation-enabled-by-default'):
+            with self.assertRaisesRegex(RuntimeError, '--site-isolation-disabled-by-default cannot be combined'):
+                self.set_up_flavor_options('mac', ['--site-isolation-disabled-by-default', other])
+
     def test_site_isolation_on_other_ports(self):
-        options = self.set_up_flavor_options('visionos-simulator', ['--site-isolation-enabled-by-default'])
-        self.assertEqual(options.additional_expectations, [])
-        self.assertIsNone(options.result_report_flavor)
+        for flag in ('--site-isolation-enabled-by-default', '--site-isolation-disabled-by-default'):
+            options = self.set_up_flavor_options('visionos-simulator', [flag])
+            self.assertEqual(options.additional_expectations, [])
+            self.assertIsNone(options.result_report_flavor)
 
     def test_accessibility_isolated_tree(self):
         options = self.set_up_flavor_options('mac', ['--accessibility-isolated-tree', '--additional-expectations', '/user/TestExpectations'])
