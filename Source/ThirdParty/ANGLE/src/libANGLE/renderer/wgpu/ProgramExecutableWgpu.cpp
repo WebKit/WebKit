@@ -92,9 +92,11 @@ angle::Result ProgramExecutableWgpu::updateUniformsAndGetBindGroup(
             {
                 WGPUBindGroupEntry bindGroupEntry = WGPU_BIND_GROUP_ENTRY_INIT;
                 bindGroupEntry.binding = bindingIndex;
-                bindGroupEntry.buffer             = defaultUniformBuffer.getBuffer().get();
-                bindGroupEntry.offset  = offsets[shaderType];
-                bindGroupEntry.size    = mDefaultUniformBlocks[shaderType]->uniformData.size();
+                webgpu::BufferSlice uniformSlice  = defaultUniformBuffer.slice().subslice(
+                    offsets[shaderType], mDefaultUniformBlocks[shaderType]->uniformData.size());
+                bindGroupEntry.buffer = uniformSlice.buffer().get();
+                bindGroupEntry.offset = uniformSlice.offset();
+                bindGroupEntry.size   = uniformSlice.size();
                 bindings.push_back(bindGroupEntry);
             }
         };

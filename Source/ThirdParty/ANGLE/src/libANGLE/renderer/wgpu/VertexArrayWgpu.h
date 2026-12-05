@@ -71,11 +71,8 @@ class VertexArrayWgpu : public VertexArrayImpl
   private:
     struct BufferCopy
     {
-        uint64_t sourceOffset;
-        webgpu::BufferHelper *src;
-        webgpu::BufferHelper *dest;
-        uint64_t destOffset;
-        uint64_t size;
+        webgpu::BufferSlice src;
+        webgpu::BufferSlice dest;
     };
 
     angle::Result syncDirtyAttrib(ContextWgpu *contextWgpu,
@@ -104,8 +101,7 @@ class VertexArrayWgpu : public VertexArrayImpl
                                          const uint8_t *srcIndexData);
 
     angle::Result calculateStagingBufferSize(ContextWgpu *contextWgpu,
-                                             bool srcDestDrawElementsTypeEqual,
-                                             bool primitiveRestartEnabled,
+                                             bool indicesNeedStaging,
                                              IndexDataNeedsStreaming indexDataNeedsStreaming,
                                              gl::DrawElementsType destDrawElementsTypeOrInvalid,
                                              GLsizei adjustedCountForStreamedIndices,
@@ -129,7 +125,7 @@ class VertexArrayWgpu : public VertexArrayImpl
                                         size_t destIndexBufferSize,
                                         std::optional<gl::IndexRange> indexRange,
                                         const uint8_t *srcIndexData,
-                                        webgpu::BufferHelper *stagingBufferPtr,
+                                        const webgpu::BufferSlice &stagingBuffer,
                                         std::vector<BufferCopy> *stagingUploadsOut,
                                         size_t *currentStagingDataPositionOut);
 
@@ -141,7 +137,7 @@ class VertexArrayWgpu : public VertexArrayImpl
                                        const void *indices,
                                        uint8_t *stagingData,
                                        size_t destIndexBufferSize,
-                                       webgpu::BufferHelper *stagingBufferPtr,
+                                       const webgpu::BufferSlice &stagingBuffer,
                                        std::vector<BufferCopy> *stagingUploadsOut,
                                        size_t *currentStagingDataPositionOut);
 
