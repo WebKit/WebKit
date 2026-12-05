@@ -10038,10 +10038,12 @@ void SpeculativeJIT::compileArrayIndexOfOrArrayIncludes(Node* node)
             auto& base = m_state.forNode(baseEdge);
             if (!base.m_structure.isFinite())
                 return false;
-            if (auto structure = base.m_structure.onlyStructure()) {
+            if (auto structure = base.m_structure.onlyStructureUnwatched()) {
                 JSGlobalObject* globalObject = m_graph.globalObjectFor(node->origin.semantic);
-                if (structure.get() == globalObject->originalArrayStructureForIndexingType(CopyOnWriteArrayWithContiguous))
+                if (structure.get() == globalObject->originalArrayStructureForIndexingType(CopyOnWriteArrayWithContiguous)) {
+                    base.m_structure.watch(m_graph);
                     return true;
+                }
             }
             return false;
         };
@@ -15400,15 +15402,17 @@ void SpeculativeJIT::compileGetPropertyEnumerator(Node* node)
         bool skipIndexingMaskCheck = false;
         if (baseValue.isType(SpecObject) && baseValue.m_structure.isFinite()) {
             bool hasIndexing = false;
-            baseValue.m_structure.forEach([&] (RegisteredStructure structure) {
+            baseValue.m_structure.forEachUnwatched([&](RegisteredStructure structure) {
                 if (structure->indexingType() > ArrayWithUndecided)
                     hasIndexing = true;
             });
             if (!hasIndexing)
                 skipIndexingMaskCheck = true;
-            onlyStructure = baseValue.m_structure.onlyStructure();
+            onlyStructure = baseValue.m_structure.onlyStructureUnwatched();
             if (onlyStructure)
                 rareData = onlyStructure->tryRareData();
+            if (skipIndexingMaskCheck || onlyStructure)
+                baseValue.m_structure.watch(m_graph);
         }
 
         if (!skipIndexingMaskCheck) {
@@ -16877,7 +16881,7 @@ void SpeculativeJIT::compileGetPrototypeOf(Node* node)
         if ((value.m_type && !(value.m_type & ~SpecObject)) && value.m_structure.isFinite()) {
             bool hasPolyProto = false;
             bool hasMonoProto = false;
-            value.m_structure.forEach([&] (RegisteredStructure structure) {
+            value.m_structure.forEachUnwatched([&](RegisteredStructure structure) {
                 if (structure->hasPolyProto())
                     hasPolyProto = true;
                 else
@@ -16885,12 +16889,14 @@ void SpeculativeJIT::compileGetPrototypeOf(Node* node)
             });
 
             if (hasMonoProto && !hasPolyProto) {
+                value.m_structure.watch(m_graph);
                 loadValue(Address(tempGPR, Structure::prototypeOffset()), resultGPR);
                 jsValueResult(resultGPR, node);
                 return;
             }
 
             if (hasPolyProto && !hasMonoProto) {
+                value.m_structure.watch(m_graph);
                 loadValue(Address(objectGPR, offsetRelativeToBase(knownPolyProtoOffset)), resultGPR);
                 jsValueResult(resultGPR, node);
                 return;

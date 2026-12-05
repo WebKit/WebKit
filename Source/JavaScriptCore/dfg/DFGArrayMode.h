@@ -307,7 +307,7 @@ public:
     static constexpr SpeculatedType unusedIndexSpeculatedType = SpecInt32Only;
     ArrayMode refine(Graph&, Node*, SpeculatedType base, SpeculatedType index, SpeculatedType value = SpecNone) const;
     
-    bool alreadyChecked(Graph&, Node*, const AbstractValue&) const;
+    bool alreadyChecked(Graph&, Node*, const AbstractValue&, bool commitWatchpoints = true) const;
     
     void dump(PrintStream&) const;
     
@@ -644,7 +644,7 @@ private:
         return arrayMode1 | arrayMode2;
     }
 
-    bool alreadyChecked(Graph&, Node*, const AbstractValue&, IndexingType shape) const;
+    bool alreadyChecked(Graph&, Node*, const AbstractValue&, IndexingType shape, bool commitWatchpoints = true) const;
     
     union {
         struct {

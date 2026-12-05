@@ -33,11 +33,11 @@
 
 namespace JSC::DFG {
 
-void RegisteredStructureSet::filter(const DFG::StructureAbstractValue& other)
+void RegisteredStructureSet::filter(Graph& graph, const DFG::StructureAbstractValue& other)
 {
     genericFilter(
         [&] (RegisteredStructure structure) -> bool {
-            return other.contains(structure); 
+            return other.contains(graph, structure);
         });
 }
 
@@ -57,9 +57,9 @@ void RegisteredStructureSet::filterArrayModes(ArrayModes arrayModes)
         });
 }
 
-void RegisteredStructureSet::filter(const DFG::AbstractValue& other)
+void RegisteredStructureSet::filter(Graph& graph, const DFG::AbstractValue& other)
 {
-    filter(other.m_structure);
+    filter(graph, other.m_structure);
     filter(other.m_type);
     filterArrayModes(other.m_arrayModes);
 }

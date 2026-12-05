@@ -46,42 +46,48 @@ public:
     StructureAbstractValue(RegisteredStructure structure)
         : m_set(structure)
     {
-        setClobbered(false);
+        m_set.setReservedFlags(0);
     }
     StructureAbstractValue(const RegisteredStructureSet& other)
         : m_set(other)
     {
-        setClobbered(false);
+        m_set.setReservedFlags(0);
     }
     ALWAYS_INLINE StructureAbstractValue(const StructureAbstractValue& other)
         : m_set(other.m_set)
     {
-        setClobbered(other.isClobbered());
+        m_set.setReservedFlags(other.m_set.getReservedFlags());
     }
     
     ALWAYS_INLINE StructureAbstractValue& operator=(RegisteredStructure structure)
     {
         m_set = RegisteredStructureSet(structure);
-        setClobbered(false);
+        m_set.setReservedFlags(0);
         return *this;
     }
     ALWAYS_INLINE StructureAbstractValue& operator=(const RegisteredStructureSet& other)
     {
         m_set = other;
-        setClobbered(false);
+        m_set.setReservedFlags(0);
         return *this;
     }
     ALWAYS_INLINE StructureAbstractValue& operator=(const StructureAbstractValue& other)
     {
         m_set = other.m_set;
-        setClobbered(other.isClobbered());
+        m_set.setReservedFlags(other.m_set.getReservedFlags());
         return *this;
+    }
+
+    void setWatched(RegisteredStructure structure)
+    {
+        m_set = RegisteredStructureSet(structure);
+        m_set.setReservedFlags(needsWatchFlag);
     }
     
     void clear()
     {
         m_set.clear();
-        setClobbered(false);
+        m_set.setReservedFlags(0);
     }
     
     void makeTop()
@@ -96,8 +102,19 @@ public:
     void assertIsRegistered(Graph&) const { }
 #endif
     
-    void clobber(Graph&);
+    void clobber();
     void observeInvalidationPoint() { setClobbered(false); }
+
+    bool needsWatch() const { return m_set.getSecondReservedFlag(); }
+
+    void watch(Graph& graph) const
+    {
+        if (!needsWatch())
+            return;
+        watchSlow(graph);
+    }
+
+    void clearWatchedOrMakeTopIfUnwatched(Graph&);
     
     void observeTransition(RegisteredStructure from, RegisteredStructure to);
     void observeTransitions(const TransitionVector&);
@@ -152,7 +169,7 @@ public:
         return mergeSlow(other);
     }
     
-    void filter(const RegisteredStructureSet& other);
+    void filter(Graph&, const RegisteredStructureSet& other);
     void filter(const StructureAbstractValue& other);
     
     ALWAYS_INLINE void filter(SpeculatedType type)
@@ -165,10 +182,10 @@ public:
             filterSlow(type);
     }
 
-    ALWAYS_INLINE void filterClassInfo(const ClassInfo* classInfo)
+    ALWAYS_INLINE void filterClassInfo(Graph& graph, const ClassInfo* classInfo)
     {
         if (isNeitherClearNorTop())
-            filterClassInfoSlow(classInfo);
+            filterClassInfoSlow(graph, classInfo);
     }
     
     ALWAYS_INLINE bool operator==(const StructureAbstractValue& other) const
@@ -179,13 +196,15 @@ public:
         return equalsSlow(other);
     }
     
-    const RegisteredStructureSet& set() const
+    // Callers using the *Unwatched accessors must call watch(graph) whenever they rely on the
+    // inspected structures for an optimization, check elision, or codegen decision.
+    const RegisteredStructureSet& setUnwatched() const
     {
         ASSERT(!isTop());
         return m_set;
     }
 
-    StructureSet toStructureSet() const
+    StructureSet toStructureSetUnwatched() const
     {
         RELEASE_ASSERT(isFinite());
         return m_set.toStructureSet();
@@ -197,25 +216,23 @@ public:
         return m_set.size();
     }
     
-    RegisteredStructure at(size_t i) const
+    RegisteredStructure atUnwatched(size_t i) const
     {
         ASSERT(!isTop());
         return m_set.at(i);
     }
-    
-    RegisteredStructure operator[](size_t i) const { return at(i); }
 
     // In most cases, what you really want to do is verify whether the set is top or clobbered, and
     // if not, enumerate the set of structures. Use this only in cases where the singleton case is
     // meaningfully special, like for transitions.
-    RegisteredStructure onlyStructure() const
+    RegisteredStructure onlyStructureUnwatched() const
     {
         if (isInfinite())
             return RegisteredStructure();
         return m_set.onlyStructure();
     }
 
-    void forEach(NOESCAPE const Invocable<void(const RegisteredStructure&)> auto& functor) const
+    void forEachUnwatched(NOESCAPE const Invocable<void(const RegisteredStructure&)> auto& functor) const
     {
         ASSERT(!isTop());
         m_set.forEach(functor);
@@ -229,35 +246,29 @@ public:
     // NODELETE isSubsetOf() may return false in case of ambiguities. Therefore you should only perform
     // optimizations as a consequence of the "this is smaller" return value - so false for
     // NODELETE contains(), true for isSubsetOf(), false for isSupersetOf(), and false for overlaps().
+    // Each Graph&-taking query commits watchpoints when returning its optimizing answer.
 
-    bool contains(RegisteredStructure) const;
-    JS_EXPORT_PRIVATE bool contains(Structure* structure) const;
+    bool contains(Graph&, RegisteredStructure) const;
+    JS_EXPORT_PRIVATE bool containsUnwatched(Structure*) const;
     
-    bool isSubsetOf(const RegisteredStructureSet& other) const;
-    bool isSubsetOf(const StructureAbstractValue& other) const;
-    
-    bool isSupersetOf(const RegisteredStructureSet& other) const;
-    bool isSupersetOf(const StructureAbstractValue& other) const
-    {
-        return other.isSubsetOf(*this);
-    }
-    
-    bool overlaps(const RegisteredStructureSet& other) const;
-    bool overlaps(const StructureAbstractValue& other) const;
+    bool isSubsetOf(Graph&, const RegisteredStructureSet& other) const;
+    bool isSubsetOfUnwatched(const RegisteredStructureSet& other) const;
 
-    NODELETE bool isSubClassOf(const ClassInfo*) const;
-    NODELETE bool isNotSubClassOf(const ClassInfo*) const;
+    NODELETE bool isSubClassOf(Graph&, const ClassInfo*) const;
+    NODELETE bool isNotSubClassOf(Graph&, const ClassInfo*) const;
     
     void validateReferences(const TrackedReferences&) const;
     
 private:
     static constexpr uintptr_t clobberedFlag = RegisteredStructureSet::reservedFlag;
+    static constexpr uintptr_t needsWatchFlag = RegisteredStructureSet::secondReservedFlag;
     static constexpr uintptr_t topValue = RegisteredStructureSet::reservedValue;
     static constexpr unsigned polymorphismLimit = 10;
     static constexpr unsigned clobberedSupremacyThreshold = 2;
     
+    void watchSlow(Graph&) const;
     void filterSlow(SpeculatedType type);
-    void filterClassInfoSlow(const ClassInfo*);
+    void filterClassInfoSlow(Graph&, const ClassInfo*);
     bool mergeSlow(const StructureAbstractValue& other);
     
     NODELETE bool equalsSlow(const StructureAbstractValue& other) const;
@@ -275,9 +286,17 @@ private:
         ASSERT(!isTop() || !clobbered);
         m_set.setReservedFlag(clobbered);
     }
+
+    void setNeedsWatch(bool value)
+    {
+        ASSERT(!isTop() || !value);
+        m_set.setSecondReservedFlag(value);
+    }
     
     RegisteredStructureSet m_set;
 };
+
+static_assert(sizeof(StructureAbstractValue) == sizeof(void*));
 
 } } // namespace JSC::DFG
 

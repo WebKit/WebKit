@@ -54,23 +54,20 @@ void AbstractValue::set(Graph& graph, const FrozenValue& value, StructureClobber
 {
     if (!!value && value.value().isCell()) {
         Structure* structure = value.structure();
-        if (graph.tryWatch(structure)) {
-            m_structure = graph.registerStructure(structure);
-            if (clobberState == StructuresAreClobbered) {
-                m_arrayModes = ALL_ARRAY_MODES;
-                m_structure.clobber(graph);
-            } else
-                m_arrayModes = arrayModesFromStructure(structure);
-        } else {
+        if (structure->dfgMayWatch()) {
+            m_structure.setWatched(graph.registerStructure(structure));
+            if (clobberState == StructuresAreClobbered)
+                m_structure.clobber();
+        } else
             m_structure.makeTop();
-            m_arrayModes = ALL_ARRAY_MODES;
-        }
+        m_arrayModes = ALL_ARRAY_MODES;
     } else {
         m_structure.clear();
         m_arrayModes = 0;
     }
     
     m_type = speculationFromValue(value.value());
+    filterArrayModesByType();
     m_value = value.value();
     
     checkConsistency();
@@ -246,7 +243,7 @@ FiltrationResult AbstractValue::filter(
     
     m_type &= other.speculationFromStructures() | admittedTypes;
     m_arrayModes &= other.arrayModesFromStructures();
-    m_structure.filter(other);
+    m_structure.filter(graph, other);
     
     // It's possible that prior to the above two statements we had (Foo, TOP), where
     // Foo is a SpeculatedType that is disjoint with the passed RegisteredStructureSet. In that
@@ -254,6 +251,10 @@ FiltrationResult AbstractValue::filter(
     // sure that new information gleaned from the SpeculatedType needs to be fed back
     // into the information gleaned from the RegisteredStructureSet.
     m_structure.filter(m_type);
+    if ((m_type & SpecCell) && m_structure.isClear()) {
+        m_structure.watch(graph);
+        m_structure.clear();
+    }
     
     filterArrayModesByType();
     filterValueByType();
@@ -292,9 +293,13 @@ FiltrationResult AbstractValue::filterClassInfo(Graph& graph, const ClassInfo* c
         return FiltrationOK;
 
     m_type &= speculationFromClassInfoInheritance(classInfo);
-    m_structure.filterClassInfo(classInfo);
+    m_structure.filterClassInfo(graph, classInfo);
 
     m_structure.filter(m_type);
+    if ((m_type & SpecCell) && m_structure.isClear()) {
+        m_structure.watch(graph);
+        m_structure.clear();
+    }
 
     filterArrayModesByType();
     filterValueByType();
@@ -315,10 +320,10 @@ FiltrationResult AbstractValue::filterSlow(SpeculatedType type)
     return normalizeClarity();
 }
 
-FiltrationResult AbstractValue::fastForwardToAndFilterSlow(Graph& graph, AbstractValueClobberEpoch newEpoch, SpeculatedType type)
+FiltrationResult AbstractValue::fastForwardToAndFilterSlow(AbstractValueClobberEpoch newEpoch, SpeculatedType type)
 {
     if (newEpoch != m_effectEpoch)
-        fastForwardToSlow(graph, newEpoch);
+        fastForwardToSlow(newEpoch);
 
     return filterSlow(type);
 }
@@ -338,11 +343,11 @@ FiltrationResult AbstractValue::filterByValue(const FrozenValue& value)
     return result;
 }
 
-bool AbstractValue::contains(RegisteredStructure structure) const
+bool AbstractValue::contains(Graph& graph, RegisteredStructure structure) const
 {
     return couldBeType(speculationFromStructure(structure.get()))
         && (m_arrayModes & arrayModesFromStructure(structure.get()))
-        && m_structure.contains(structure);
+        && m_structure.contains(graph, structure);
 }
 
 FiltrationResult AbstractValue::filter(const AbstractValue& other)
@@ -535,12 +540,12 @@ void AbstractValue::ensureCanInitializeWithZeros()
 }
 #endif
 
-void AbstractValue::fastForwardToSlow(Graph& graph, AbstractValueClobberEpoch newEpoch)
+void AbstractValue::fastForwardToSlow(AbstractValueClobberEpoch newEpoch)
 {
     ASSERT(newEpoch != m_effectEpoch);
     
     if (newEpoch.clobberEpoch() != m_effectEpoch.clobberEpoch())
-        clobberStructures(graph);
+        clobberStructures();
     if (newEpoch.structureClobberState() == StructuresAreWatched)
         m_structure.observeInvalidationPoint();
     
@@ -583,7 +588,7 @@ bool AbstractValue::validateOSREntryValue(JSValue value, FlushFormat format) con
     if (!!value && value.isCell()) {
         ASSERT(m_type & SpecCell);
         Structure* structure = value.asCell()->structure();
-        return m_structure.contains(structure)
+        return m_structure.containsUnwatched(structure)
             && (m_arrayModes & arrayModesFromStructure(structure));
     }
 

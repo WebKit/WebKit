@@ -92,7 +92,7 @@ OSREntryExpectedValues::OSREntryExpectedValues(const FixedOperands<AbstractValue
             WTF::LEBEncoder::encodeUInt32(bytes, value.m_arrayModes);
         if (tag & structureListBit) {
             WTF::LEBEncoder::encodeUInt32(bytes, value.m_structure.size());
-            value.m_structure.forEach([&](RegisteredStructure structure) {
+            value.m_structure.forEachUnwatched([&](RegisteredStructure structure) {
                 bytes.append(asByteSpan(structure->id()));
             });
         }
