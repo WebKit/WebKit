@@ -36,7 +36,6 @@ namespace JSC {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(HelperThreadPool);
 
-static constexpr unsigned minJITThreads = 4;
 static constexpr unsigned maxJITThreadsWithSeveralVMs = 4;
 static constexpr unsigned minCapacity = 4;
 static constexpr unsigned gcWeight = 4;
@@ -177,7 +176,7 @@ HelperThreadPool::HelperThreadPool()
     unsigned gcMax = Options::numberOfGCMarkers() ? Options::numberOfGCMarkers() - 1 : 0;
     unsigned wasmMax = Options::useConcurrentJIT() ? Options::numberOfWasmCompilerThreads() : 1;
     configure(HelperThreadClass::GC, gcMax, 1, gcWeight);
-    configure(HelperThreadClass::JIT, std::min(maxJITCompilerThreads, cores), minJITThreads, jitWeight);
+    configure(HelperThreadClass::JIT, std::min(Options::maxNumberOfJITCompilerThreads(), cores), minJITCompilerThreads, jitWeight);
     configure(HelperThreadClass::Wasm, wasmMax, 1, wasmWeight);
 
     m_capacity = Options::helperThreadPoolTargetCapacity();
