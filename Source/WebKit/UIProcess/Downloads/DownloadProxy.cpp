@@ -35,6 +35,7 @@
 #include "NetworkProcessMessages.h"
 #include "NetworkProcessProxy.h"
 #include "ProcessAssertion.h"
+#include "WebAutomationSession.h"
 #include "WebPageProxy.h"
 #include "WebProcessMessages.h"
 #include "WebProtectionSpace.h"
@@ -86,6 +87,9 @@ static RefPtr<API::Data> createData(std::span<const uint8_t> data)
 void DownloadProxy::cancel(CompletionHandler<void(API::Data*)>&& completionHandler)
 {
     m_downloadIsCancelled = true;
+#if ENABLE(WEBDRIVER_BIDI)
+    notifyAutomationSessionOfDownloadEnd(DidComplete::No);
+#endif
     if (m_dataStore) {
         protect(protect(m_dataStore)->networkProcess())->sendWithAsyncReply(Messages::NetworkProcess::CancelDownload(m_downloadID), [weakThis = WeakPtr { *this }, completionHandler = WTF::move(completionHandler)] (std::span<const uint8_t> resumeData) mutable {
             RefPtr protectedThis = weakThis;
@@ -109,6 +113,9 @@ void DownloadProxy::invalidate()
 
 void DownloadProxy::processDidClose()
 {
+#if ENABLE(WEBDRIVER_BIDI)
+    notifyAutomationSessionOfDownloadEnd(DidComplete::No);
+#endif
     protect(client())->processDidCrash(*this);
 }
 
@@ -184,7 +191,19 @@ void DownloadProxy::decideDestinationWithSuggestedFilename(const WebCore::Resour
     else
         suggestedFilename = MIMETypeRegistry::appendFileExtensionIfNecessary(suggestedFilename, response.mimeType());
 
-    protect(client())->decideDestinationWithSuggestedFilename(*this, response, ResourceResponseBase::sanitizeSuggestedFilename(suggestedFilename), [this, protectedThis = Ref { *this }, completionHandler = WTF::move(completionHandler)](AllowOverwrite allowOverwrite, String&& destination) mutable {
+    suggestedFilename = ResourceResponseBase::sanitizeSuggestedFilename(suggestedFilename);
+
+#if ENABLE(WEBDRIVER_BIDI)
+    notifyAutomationSessionOfDownloadStart(response.url(), suggestedFilename);
+#endif
+
+    protect(client())->decideDestinationWithSuggestedFilename(*this, response, suggestedFilename, [this, protectedThis = Ref { *this }, completionHandler = WTF::move(completionHandler)](AllowOverwrite allowOverwrite, String&& destination) mutable {
+#if ENABLE(WEBDRIVER_BIDI)
+        // The network process drops a download that is given no destination, without reporting anything more about it.
+        if (destination.isEmpty())
+            notifyAutomationSessionOfDownloadEnd(DidComplete::No);
+#endif
+
         SandboxExtension::Handle sandboxExtensionHandle;
         if (!destination.isNull()) {
             if (auto handle = SandboxExtension::createHandle(destination, SandboxExtension::Type::ReadWrite))
@@ -245,6 +264,9 @@ void DownloadProxy::didFinish()
 #if PLATFORM(MAC)
     updateQuarantinePropertiesIfPossible();
 #endif
+#if ENABLE(WEBDRIVER_BIDI)
+    notifyAutomationSessionOfDownloadEnd(DidComplete::Yes);
+#endif
     protect(client())->didFinish(*this);
     if (m_downloadIsCancelled)
         return;
@@ -262,12 +284,37 @@ void DownloadProxy::didFail(const ResourceError& error, std::span<const uint8_t>
     RefPtr legacyResumeData = createData(resumeData);
     m_legacyResumeData = legacyResumeData;
 
+#if ENABLE(WEBDRIVER_BIDI)
+    notifyAutomationSessionOfDownloadEnd(DidComplete::No);
+#endif
     protect(client())->didFail(*this, error, legacyResumeData);
 
     // This can cause the DownloadProxy object to be deleted.
     if (RefPtr downloadProxyMap = m_downloadProxyMap)
         downloadProxyMap->downloadFinished(*this);
 }
+
+#if ENABLE(WEBDRIVER_BIDI)
+void DownloadProxy::notifyAutomationSessionOfDownloadStart(const URL& url, const String& suggestedFilename)
+{
+    RefPtr page = m_originatingPage;
+    if (!page)
+        return;
+    RefPtr automationSession = page->activeAutomationSession();
+    if (!automationSession)
+        return;
+
+    m_automationSession = *automationSession;
+    automationSession->downloadWillBegin(*page, m_downloadID, m_frameInfo->frameInfoData().frameID, m_navigationID, url, suggestedFilename);
+}
+
+void DownloadProxy::notifyAutomationSessionOfDownloadEnd(DidComplete didComplete)
+{
+    // The session reports the end of a download once, so it does not matter that a canceled download gets here twice.
+    if (RefPtr automationSession = m_automationSession)
+        automationSession->downloadDidEnd(m_downloadID, didComplete == DidComplete::Yes ? WebAutomationSession::DownloadEndStatus::Complete : WebAutomationSession::DownloadEndStatus::Canceled, m_destinationFilename);
+}
+#endif
 
 void DownloadProxy::setClient(Ref<API::DownloadClient>&& client)
 {
