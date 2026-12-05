@@ -1648,12 +1648,12 @@ void WebPage::createTextIndicatorForElementWithID(const String& elementID, Compl
 
 void WebPage::createBitmapsFromImageData(Ref<WebCore::SharedBuffer>&& buffer, const Vector<unsigned>& lengths, CompletionHandler<void(Vector<Ref<WebCore::ShareableBitmap>>&&)>&& completionHandler)
 {
-    WebCore::Image::decodeToShareableBitmaps(buffer->span(), borrow(lengths)->span(), WTF::move(completionHandler));
+    WebCore::Image::decodeToShareableBitmaps(buffer->span(), borrow(lengths)->span(), WebCore::ImageRenditionOptions::withoutURL("-[WKWebView _createIconDataFromImageData:withLengths:completionHandler:] takes no URL"_s), WTF::move(completionHandler));
 }
 
 void WebPage::decodeImageData(Ref<WebCore::SharedBuffer>&& buffer, std::optional<WebCore::FloatSize> preferredSize, CompletionHandler<void(RefPtr<WebCore::ShareableBitmap>&&)>&& completionHandler)
 {
-    WebCore::Image::decodeToShareableBitmap(buffer->span(), preferredSize, WTF::move(completionHandler));
+    WebCore::Image::decodeToShareableBitmap(buffer->span(), preferredSize, WebCore::ImageRenditionOptions::withoutURL("-[WKWebView _decodeImageData:preferredSize:completionHandler:] takes no URL"_s), WTF::move(completionHandler));
 }
 
 #if HAVE(PDFKIT)

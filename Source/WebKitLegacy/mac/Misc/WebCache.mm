@@ -46,6 +46,7 @@
 #if PLATFORM(IOS_FAMILY)
 #import "WebFrameInternal.h"
 #import <WebCore/BackForwardCache.h>
+#import <WebCore/CSSParserContext.h>
 #import <WebCore/CachedImage.h>
 #import <WebCore/DefaultSizing.h>
 #import <WebCore/LocalFrame.h>
@@ -159,7 +160,9 @@
         return nullptr;
     
     Ref image = *cachedImage->image();
-    auto nativeImage = image->nativeImage(WebCore::ImageDrawDescriptor { WebCore::DefaultSizing { }.resolve(image->naturalDimensions()) });
+    WebCore::ImageRenditionOptions rendition;
+    rendition.setImageURL(WebCore::strictCSSParserContext(), url);
+    auto nativeImage = image->nativeImage(WebCore::ImageDrawDescriptor { WebCore::DefaultSizing { }.resolve(image->naturalDimensions()), rendition });
     if (!nativeImage)
         return nullptr;
 

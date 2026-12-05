@@ -37,6 +37,7 @@
 #include "Document.h"
 #include "DocumentPage.h"
 #include "DocumentView.h"
+#include "DrawableImage.h"
 #include "ElementChildIteratorInlines.h"
 #include "Frame.h"
 #include "FrameSnapshotting.h"
@@ -391,17 +392,16 @@ void FrameConsoleClient::screenshot(JSC::JSGlobalObject* lexicalGlobalObject, Re
                 // Only try to do something special for subclasses of Node if they're detached from the DOM tree.
                 if (!node->document().contains(*node)) {
                     auto snapshotImageElement = [&snapshot] (HTMLImageElement& imageElement) {
-                        if (RefPtr cachedImage = imageElement.cachedImage()) {
-                            if (RefPtr image = cachedImage->image(); image && image->hasSomethingToDraw()) {
-                                auto concreteObjectSize = DefaultSizing { }.resolve(image->naturalDimensions());
-                                if (concreteObjectSize.size().isEmpty())
-                                    return;
-                                snapshot = ImageBuffer::create(concreteObjectSize.size(), RenderingMode::Unaccelerated, RenderingPurpose::Unspecified, /* scale */ 1, ColorSpace::SRGB(), PixelFormat::BGRA8);
-                                if (!snapshot)
-                                    return;
-                                image->draw(snapshot->context(), ImageDrawDescriptor { concreteObjectSize });
-                            }
-                        }
+                        auto drawableImage = imageElement.drawableImageForSourceImage(DefaultSizing { });
+                        if (!drawableImage || !protect(drawableImage->image)->hasSomethingToDraw())
+                            return;
+                        auto size = drawableImage->descriptor.concreteObjectSize.size();
+                        if (size.isEmpty())
+                            return;
+                        snapshot = ImageBuffer::create(size, RenderingMode::Unaccelerated, RenderingPurpose::Unspecified, /* scale */ 1, ColorSpace::SRGB(), PixelFormat::BGRA8);
+                        if (!snapshot)
+                            return;
+                        protect(drawableImage->image)->draw(snapshot->context(), drawableImage->descriptor);
                     };
 
                     if (RefPtr imgElement = dynamicDowncast<HTMLImageElement>(node))

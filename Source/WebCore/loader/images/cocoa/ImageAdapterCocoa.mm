@@ -121,6 +121,7 @@ CFDataRef ImageAdapter::tiffRepresentation(const ImageDrawDescriptor& descriptor
     if (m_tiffRep && m_tiffRepKey == key)
         return m_tiffRep.get();
 
+    // FIXME: This ignores descriptor.orientation, so an image with an EXIF orientation is copied unoriented.
     auto data = WebCore::tiffRepresentation(allNativeImages(descriptor));
     if (!data)
         return nullptr;

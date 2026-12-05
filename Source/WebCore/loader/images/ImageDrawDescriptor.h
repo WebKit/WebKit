@@ -34,6 +34,7 @@
 #include <WebCore/ImageRenditionOptions.h>
 #include <WebCore/ImageTypes.h>
 #include <WebCore/RasterDrawingOptions.h>
+#include <concepts>
 #include <wtf/Forward.h>
 
 namespace WebCore {
@@ -67,10 +68,12 @@ struct ImageDrawDescriptor {
         || std::is_same_v<Type, Headroom>
         || std::is_same_v<Type, PlatformDynamicRangeLimit>;
 
+    // The use of `std::same_as<ImageRenditionOptions> auto` below makes passing `{ }` for the ImageRenditionOptions a compile error. Use `ImageRenditionOptions::withoutURL("<reason string>")` instead if you need to pass the default ImageRenditionOptions.
     template<typename... Options>
         requires (isOptionType<std::decay_t<Options>> && ...)
-    explicit ImageDrawDescriptor(ConcreteObjectSize concreteObjectSize, Options... options)
+    explicit ImageDrawDescriptor(ConcreteObjectSize concreteObjectSize, std::same_as<ImageRenditionOptions> auto rendition, Options... options)
         : concreteObjectSize(concreteObjectSize)
+        , rendition(WTF::move(rendition))
     {
         (setOption(options), ...);
     }

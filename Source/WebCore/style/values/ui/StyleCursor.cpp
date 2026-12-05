@@ -90,6 +90,7 @@ std::optional<WebCore::Cursor> Cursor::selectImageCursor(const RenderObject* ren
 
         ImageDrawDescriptor descriptor {
             concreteCursorSize,
+            styleImage->renditionOptionsForRenderer(*renderElement),
 #if ENABLE(ADAPTIVE_DARK_MODE)
             AXCustomColorModeController::shouldInvertSVGImage(*renderElement, styleImage.get()) ? InvertContent::Yes : InvertContent::No,
 #endif

@@ -25,17 +25,15 @@
 
 #pragma once
 
-#include <WebCore/ConcreteObjectSize.h>
 #include <WebCore/Image.h>
+#include <WebCore/ImageDrawDescriptor.h>
 #include <wtf/Ref.h>
 
 namespace WebCore {
 
-// An image with the concrete object size it was negotiated to, for callers that size and draw
-// in different places.
-struct SizedImage {
+struct DrawableImage {
     Ref<Image> image;
-    ConcreteObjectSize concreteObjectSize;
+    ImageDrawDescriptor descriptor;
 };
 
 } // namespace WebCore

@@ -69,6 +69,7 @@
 		9178B94013138BFA254F89DD /* WorkerInternals.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 6327BA18D22FB8A4195DCD14 /* WorkerInternals.cpp */; };
 		9DAE6B91E7F40B76A6883FF1 /* JSRequestedGPU.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 3CFE80DDA749005FD4E3712C /* JSRequestedGPU.cpp */; };
 		B946540F12B31851AD0E52BF /* SchedulerPostTaskCallback.h in Headers */ = {isa = PBXBuildFile; fileRef = 8043CB6724C0B22E411A9370 /* SchedulerPostTaskCallback.h */; };
+		C2A1DA052F69353D0C5DD62F /* WebGLTexImageSourceSizing.h in Headers */ = {isa = PBXBuildFile; fileRef = 007F5A3B4970492C6D055ADA /* WebGLTexImageSourceSizing.h */; };
 		D2232DEB23EEEB90663C2CA3 /* SchedulerPostTaskOptions.h in Headers */ = {isa = PBXBuildFile; fileRef = 6EABDDA3973773C2B3074C38 /* SchedulerPostTaskOptions.h */; };
 		D93A5C8E2B10F46A7C05E8D3 /* ReplacedElementIntrinsicSizing.h in Headers */ = {isa = PBXBuildFile; fileRef = E4B7A2C10F63D5948A1E2B70 /* ReplacedElementIntrinsicSizing.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		E6C3442408974A03886A869E /* ImmersiveElement.h in Headers */ = {isa = PBXBuildFile; fileRef = C5C1BDC22A5707719EFC9564 /* ImmersiveElement.h */; settings = {ATTRIBUTES = (Private, ); }; };
@@ -3977,7 +3978,7 @@
 		95FB662526D7033C0068AC67 /* ApplePayAMSUIPaymentHandler.h in Headers */ = {isa = PBXBuildFile; fileRef = 95FB662126D7033B0068AC67 /* ApplePayAMSUIPaymentHandler.h */; };
 		95FB662626D7033C0068AC67 /* ApplePayAMSUIRequest.h in Headers */ = {isa = PBXBuildFile; fileRef = 95FB662226D7033B0068AC67 /* ApplePayAMSUIRequest.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		96213349DA8A554B9A8E35D9 /* airplay-placard@1x.png in Copy Modern Media Controls Images */ = {isa = PBXBuildFile; fileRef = 71D6AA921DA4EAF700B23969 /* airplay-placard@1x.png */; platformFilters = (macos, ); };
-		969825AB9D23F0FB0DCE0A11 /* SizedImage.h in Headers */ = {isa = PBXBuildFile; fileRef = 563C1375F94DDADF69B40207 /* SizedImage.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		969825AB9D23F0FB0DCE0A11 /* DrawableImage.h in Headers */ = {isa = PBXBuildFile; fileRef = 563C1375F94DDADF69B40207 /* DrawableImage.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		9705997A107D975200A50A7C /* PolicyChecker.h in Headers */ = {isa = PBXBuildFile; fileRef = 97059976107D975200A50A7C /* PolicyChecker.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		970B728A144FFAC600F00A37 /* EventInterfaces.h in Headers */ = {isa = PBXBuildFile; fileRef = 970B7289144FFAC600F00A37 /* EventInterfaces.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		970B72A6145008EB00F00A37 /* EventHeaders.h in Headers */ = {isa = PBXBuildFile; fileRef = 970B72A5145008EB00F00A37 /* EventHeaders.h */; };
@@ -7832,6 +7833,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		007F5A3B4970492C6D055ADA /* WebGLTexImageSourceSizing.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WebGLTexImageSourceSizing.h; sourceTree = "<group>"; };
 		666BF828E7FF1F26C532E90A /* SpatialMediaFragment.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = SpatialMediaFragment.cpp; sourceTree = "<group>"; };
 		86CFA5D131AA05AA716D0512 /* DOMWindow+DocumentPictureInPicture.idl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = "DOMWindow+DocumentPictureInPicture.idl"; sourceTree = "<group>"; };
 		995B9A9688FE73824BE0085A /* DocumentPictureInPictureEvent.idl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = DocumentPictureInPictureEvent.idl; sourceTree = "<group>"; };
@@ -13346,7 +13348,7 @@
 		55FA7FFA2110ECD7005AEFE7 /* SVGZoomAndPanType.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = SVGZoomAndPanType.h; sourceTree = "<group>"; };
 		55FD9FBF27B20D520045DA1F /* WebAssemblyScriptSourceCode.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = WebAssemblyScriptSourceCode.h; sourceTree = "<group>"; };
 		560A7F202DB83BDE00B69AF8 /* SVGFilterEffectGraph.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = SVGFilterEffectGraph.h; sourceTree = "<group>"; };
-		563C1375F94DDADF69B40207 /* SizedImage.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = SizedImage.h; sourceTree = "<group>"; };
+		563C1375F94DDADF69B40207 /* DrawableImage.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = DrawableImage.h; sourceTree = "<group>"; };
 		564EF27C2FA04E9E008E9EC3 /* NavigatorGlobalPrivacyControl.idl */ = {isa = PBXFileReference; lastKnownFileType = text; path = NavigatorGlobalPrivacyControl.idl; sourceTree = "<group>"; };
 		564EF27D2FA05074008E9EC3 /* NavigatorGlobalPrivacyControl.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = NavigatorGlobalPrivacyControl.h; sourceTree = "<group>"; };
 		564EF27E2FA05074008E9EC3 /* NavigatorGlobalPrivacyControl.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = NavigatorGlobalPrivacyControl.cpp; sourceTree = "<group>"; };
@@ -28970,6 +28972,7 @@
 				6F995A131A70756200A735F4 /* WebGLSync.cpp */,
 				6F995A141A70756200A735F4 /* WebGLSync.h */,
 				6F995A0B1A7070E600A735F4 /* WebGLSync.idl */,
+				007F5A3B4970492C6D055ADA /* WebGLTexImageSourceSizing.h */,
 				49C7B9C51042D32F0009D447 /* WebGLTexture.cpp */,
 				49C7B9C61042D32F0009D447 /* WebGLTexture.h */,
 				49C7B9C71042D32F0009D447 /* WebGLTexture.idl */,
@@ -44544,6 +44547,7 @@
 				09DF9138212191A849283C6A /* pdf */,
 				4A19A41507081C0B07CD64FB /* sizing */,
 				9501F5EF37FF705CF7C30324 /* svg */,
+				563C1375F94DDADF69B40207 /* DrawableImage.h */,
 				B27535410B053814002CE64F /* Image.cpp */,
 				B27535420B053814002CE64F /* Image.h */,
 				72ECA8AB2B62FBB30094F595 /* ImageAdapter.cpp */,
@@ -44558,7 +44562,6 @@
 				BC7F44A70B9E324E00A9D081 /* ImageObserver.h */,
 				E0BA4176CB20FD04A40E4570 /* ImageRenditionOptions.cpp */,
 				89AAA5F5CEBC35EFDF20580F /* ImageRenditionOptions.h */,
-				563C1375F94DDADF69B40207 /* SizedImage.h */,
 			);
 			path = images;
 			sourceTree = "<group>";
@@ -46089,6 +46092,7 @@
 				A7CFB3D20B7ED10A0070C32D /* DragImage.h in Headers */,
 				1AF5E4D91E5677A9004A1F01 /* DragItem.h in Headers */,
 				81F65FF613788FAA00FF6F2D /* DragState.h in Headers */,
+				969825AB9D23F0FB0DCE0A11 /* DrawableImage.h in Headers */,
 				1CAF56DB25301AC80017B472 /* DrawGlyphsRecorder.h in Headers */,
 				510A91F624D32DDC00BFD89C /* Dualshock3HIDGamepad.h in Headers */,
 				E8BF3AE42D56005800E7ED0B /* DummyCredentialRequestCoordinatorClient.h in Headers */,
@@ -49594,7 +49598,6 @@
 				FD00D7A514A3F61900734011 /* SincResampler.h in Headers */,
 				51327D6011A33A2B004F9D65 /* SinkDocument.h in Headers */,
 				D2E7338A2C8F9DA000C7E549 /* Site.h in Headers */,
-				969825AB9D23F0FB0DCE0A11 /* SizedImage.h in Headers */,
 				49E911CD0EF86D47009D0CAF /* SkewTransformOperation.h in Headers */,
 				C149D55D242EA6B9003EBB12 /* SleepDisabler.h in Headers */,
 				C149D55F242EA7B8003EBB12 /* SleepDisablerClient.h in Headers */,
@@ -50864,6 +50867,7 @@
 				A07D3358152B632D001B6393 /* WebGLShaderPrecisionFormat.h in Headers */,
 				8A497DFA2A76D641002F2791 /* WebGLStencilTexturing.h in Headers */,
 				6F995A161A70756200A735F4 /* WebGLSync.h in Headers */,
+				C2A1DA052F69353D0C5DD62F /* WebGLTexImageSourceSizing.h in Headers */,
 				49C7B9E61042D32F0009D447 /* WebGLTexture.h in Headers */,
 				8A3017F3299833A200261006 /* WebGLTimerQueryEXT.h in Headers */,
 				6F995A241A7078B100A735F4 /* WebGLTransformFeedback.h in Headers */,

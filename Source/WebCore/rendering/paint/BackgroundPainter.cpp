@@ -625,6 +625,7 @@ template<typename Layer> void BackgroundPainter::paintFillLayerImpl(const Color&
 
             ImageDrawDescriptor descriptor {
                 concreteObjectSize,
+                bgImage->renditionOptionsForRenderer(clientForBackgroundImage),
                 op == CompositeOperator::SourceOver ? layer.layer.compositeForPainting(layer.isLast) : op,
                 layerBlendMode,
                 bgImage->decodingModeForImageDraw(m_renderer, m_paintInfo),

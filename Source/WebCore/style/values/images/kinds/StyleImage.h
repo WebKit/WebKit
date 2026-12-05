@@ -115,7 +115,7 @@ public:
 
     // Rendering.
     virtual bool canRender(const RenderElement*) const { return true; }
-    virtual ImageRenditionOptions renditionOptionsForRenderer(const RenderElement&, ImageRenditionOptions rendition) const { return rendition; }
+    virtual ImageRenditionOptions renditionOptionsForRenderer(const RenderElement&) const { return ImageRenditionOptions::withoutURL("Only a Style::CachedImage has a URL"_s); }
     virtual bool knownToBeOpaque(const RenderElement&) const = 0;
     virtual bool canDraw(const RenderElement&) const { return true; }
     virtual bool containsCurrentColor() const = 0;

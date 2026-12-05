@@ -163,7 +163,7 @@ class OffscreenCanvas;
 
 template<typename> class ExceptionOr;
 
-struct SizedImage;
+struct DrawableImage;
 
 using WebGLCanvas = Variant<
       Ref<HTMLCanvasElement>
@@ -637,7 +637,7 @@ protected:
     // Adds a compressed texture format.
     void addCompressedTextureFormat(GCGLenum);
 
-    RefPtr<NativeImage> drawImageIntoBuffer(const SizedImage&, int width, int height, int deviceScaleFactor, ASCIILiteral functionName);
+    RefPtr<NativeImage> drawImageIntoBuffer(const DrawableImage&, int width, int height, int deviceScaleFactor, ASCIILiteral functionName);
 
 #if ENABLE(VIDEO)
     RefPtr<NativeImage> videoFrameToNativeImage(HTMLVideoElement&, ASCIILiteral functionName);

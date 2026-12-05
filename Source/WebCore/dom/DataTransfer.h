@@ -26,6 +26,7 @@
 #include <WebCore/CachedResourceHandle.h>
 #include <WebCore/DragActions.h>
 #include <WebCore/DragImage.h>
+#include <WebCore/ImageRenditionOptions.h>
 #include <wtf/CheckedRef.h>
 #include <wtf/RefCountedAndCanMakeWeakPtr.h>
 #include <wtf/text/WTFString.h>
@@ -150,6 +151,7 @@ private:
     String m_effectAllowed;
     CachedResourceHandle<CachedImage> m_dragImage;
     float m_dragImageDensity { 1 };
+    ImageRenditionOptions m_dragImageRendition;
     RefPtr<Element> m_dragImageElement;
     RefPtr<DragImageLoader> m_dragImageLoader;
     IntPoint m_dragLocation;

@@ -37,6 +37,7 @@ public:
     virtual ~ImageSizingContext() = default;
 
     virtual ConcreteObjectSize resolve(NaturalDimensions) const;
+    virtual bool appliesImageOrientation() const;
 
 protected:
     ImageSizingContext() = default;

@@ -47,6 +47,7 @@ class HTMLImageLoader;
 class HTMLMapElement;
 class Image;
 class ImageAnimationTimeline;
+class ImageSizingContext;
 class LayoutSize;
 class SecurityOrigin;
 
@@ -54,8 +55,10 @@ class SecurityOrigin;
 template<typename IDLType> class DOMPromiseDeferred;
 #endif
 
+struct DrawableImage;
 struct ImageCandidate;
 struct ImageOrientation;
+struct ImageRenditionOptions;
 
 enum class ImageAnimationOverride : uint8_t;
 enum class ImageRequestState : uint8_t;
@@ -111,6 +114,8 @@ public:
     float currentPixelDensity() const { return m_currentPixelDensity; }
 
     ImageOrientation orientationForSourceImage();
+    ImageRenditionOptions renditionOptionsForSourceImage();
+    WEBCORE_EXPORT std::optional<DrawableImage> drawableImageForSourceImage(const ImageSizingContext&);
 
     RefPtr<Image> sourceImage() const;
 

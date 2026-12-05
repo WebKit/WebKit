@@ -602,7 +602,7 @@ void ImageBitmap::createCompletionHandler(ScriptExecutionContext& scriptExecutio
         return;
     }
 
-    createCompletionHandler(scriptExecutionContext, protect(imageElement->cachedImage()).get(), WTF::move(options), rect, WTF::move(completionHandler));
+    createCompletionHandler(scriptExecutionContext, protect(imageElement->cachedImage()).get(), imageElement->renditionOptionsForSourceImage(), WTF::move(options), rect, WTF::move(completionHandler));
 }
 
 void ImageBitmap::createCompletionHandler(ScriptExecutionContext& scriptExecutionContext, Ref<SVGImageElement>&& imageElement, ImageBitmapOptions&& options, std::optional<IntRect> rect, ImageBitmapCompletionHandler&& completionHandler)
@@ -614,10 +614,10 @@ void ImageBitmap::createCompletionHandler(ScriptExecutionContext& scriptExecutio
         return;
     }
 
-    createCompletionHandler(scriptExecutionContext, protect(imageElement->cachedImage()).get(), WTF::move(options), rect, WTF::move(completionHandler));
+    createCompletionHandler(scriptExecutionContext, protect(imageElement->cachedImage()).get(), imageElement->renditionOptionsForSourceImage(), WTF::move(options), rect, WTF::move(completionHandler));
 }
 
-void ImageBitmap::createCompletionHandler(ScriptExecutionContext& scriptExecutionContext, CachedImage* cachedImage, ImageBitmapOptions&& options, std::optional<IntRect> rect, ImageBitmapCompletionHandler&& completionHandler)
+void ImageBitmap::createCompletionHandler(ScriptExecutionContext& scriptExecutionContext, CachedImage* cachedImage, ImageRenditionOptions&& rendition, ImageBitmapOptions&& options, std::optional<IntRect> rect, ImageBitmapCompletionHandler&& completionHandler)
 {
     // 2. If image is not completely available, then return a promise rejected with
     // an "InvalidStateError" DOMException and abort these steps.
@@ -711,6 +711,7 @@ void ImageBitmap::createCompletionHandler(ScriptExecutionContext& scriptExecutio
         FloatRect destRect(FloatPoint(), outputSize);
         ImageDrawDescriptor descriptor {
             concreteSize,
+            WTF::move(rendition),
             interpolationQualityForResizeQuality(options.resizeQuality),
             options.resolvedImageOrientation(orientation),
             drawsHDRContent,
@@ -1144,6 +1145,7 @@ void ImageBitmap::createFromBuffer(ScriptExecutionContext& scriptExecutionContex
         FloatRect destRect(FloatPoint(), outputSize);
         ImageDrawDescriptor descriptor {
             ConcreteObjectSize::fixed(image->size()),
+            ImageRenditionOptions::withoutURL("createImageBitmap() was given a Blob, which has no URL"_s),
             interpolationQualityForResizeQuality(options.resizeQuality),
             options.resolvedImageOrientation(orientation),
             drawsHDRContent,

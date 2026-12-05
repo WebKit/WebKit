@@ -26,6 +26,7 @@
 #include "config.h"
 #include "ImageRenditionOptions.h"
 
+#include "CSSPropertyParserConsumer+LinkParameters.h"
 #include "DocumentPage.h"
 
 namespace WebCore {
@@ -38,6 +39,20 @@ ImageRenditionOptions ImageRenditionOptions::forDocument(const Document& documen
     }
     options.contentSettings = ImageContentSettings { document.settings() };
     return options;
+}
+
+void ImageRenditionOptions::setImageURL(const Document& document, URL url, std::span<const CSS::ParamFunction> urlLinkParameters, const Style::LinkParameters& linkParametersProperty)
+{
+    setImageURL(document.cssParserContext(), WTF::move(url), urlLinkParameters, linkParametersProperty);
+}
+
+void ImageRenditionOptions::setImageURL(const CSSParserContext& context, URL url, std::span<const CSS::ParamFunction> urlLinkParameters, const Style::LinkParameters& linkParametersProperty)
+{
+    auto fragmentDirective = url.consumeFragmentDirective();
+    auto parameters = CSSPropertyParserHelpers::parseLinkParametersFromFragmentDirective(fragmentDirective, context);
+    parameters.append(urlLinkParameters);
+    fragmentURL = WTF::move(url);
+    linkParameters = Style::linkParametersForResource(linkParametersProperty, parameters);
 }
 
 } // namespace WebCore

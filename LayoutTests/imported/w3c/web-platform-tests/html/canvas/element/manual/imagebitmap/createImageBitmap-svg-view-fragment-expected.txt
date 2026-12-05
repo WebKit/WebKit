@@ -1,0 +1,8 @@
+
+
+PASS Detached Image()
+PASS Attached <img>
+PASS blob: URL
+PASS link-parameters on the <img>
+PASS SVG <image> with a relative href
+

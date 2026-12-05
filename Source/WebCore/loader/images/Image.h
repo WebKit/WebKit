@@ -64,8 +64,8 @@ public:
     WEBCORE_EXPORT static RefPtr<Image> create(ImageObserver&);
     WEBCORE_EXPORT static bool supportsType(const String&);
 
-    WEBCORE_EXPORT static void decodeToShareableBitmaps(std::span<const uint8_t>, std::span<const unsigned> lengths, CompletionHandler<void(Vector<Ref<ShareableBitmap>>&&)>&&);
-    WEBCORE_EXPORT static void decodeToShareableBitmap(std::span<const uint8_t>, std::optional<FloatSize> preferredSize, CompletionHandler<void(RefPtr<ShareableBitmap>&&)>&&);
+    WEBCORE_EXPORT static void decodeToShareableBitmaps(std::span<const uint8_t>, std::span<const unsigned> lengths, const ImageRenditionOptions&, CompletionHandler<void(Vector<Ref<ShareableBitmap>>&&)>&&);
+    WEBCORE_EXPORT static void decodeToShareableBitmap(std::span<const uint8_t>, std::optional<FloatSize> preferredSize, const ImageRenditionOptions&, CompletionHandler<void(RefPtr<ShareableBitmap>&&)>&&);
 
     virtual bool isBitmapImage() const { return false; }
     NODELETE virtual bool isSVGImage() const { return false; }
@@ -186,7 +186,7 @@ public:
 
     virtual void dump(WTF::TextStream&) const;
 
-    WEBCORE_EXPORT RefPtr<ShareableBitmap> toShareableBitmap(ConcreteObjectSize) const;
+    WEBCORE_EXPORT RefPtr<ShareableBitmap> toShareableBitmap(const ImageDrawDescriptor&) const;
 
     // Supporting tiled drawing
     static void fillWithSolidColor(GraphicsContext&, const FloatRect& dstRect, const Color&, CompositeOperator);

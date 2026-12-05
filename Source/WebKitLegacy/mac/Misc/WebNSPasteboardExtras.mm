@@ -40,6 +40,7 @@
 #import "WebViewPrivate.h"
 #import <WebCore/CachedImage.h>
 #import <WebCore/ContainerNodeInlines.h>
+#import <WebCore/DrawableImage.h>
 #import <WebCore/Element.h>
 #import <WebCore/Image.h>
 #import <WebCore/LegacyNSPasteboardTypes.h>
@@ -230,7 +231,7 @@ static NSArray *writableTypesForImageWithArchive()
         if (image)
             [self setData:[image TIFFRepresentation] forType:WebCore::legacyTIFFPasteboardTypeSingleton()];
         else if (source && element) {
-            auto result = [&] -> std::optional<std::pair<Ref<WebCore::CachedImage>, WebCore::ConcreteObjectSize>> {
+            auto result = [&] -> std::optional<std::pair<Ref<WebCore::CachedImage>, WebCore::ImageDrawDescriptor>> {
                 RefPtr coreElement = core(element);
                 if (!coreElement)
                     return std::nullopt;
@@ -238,12 +239,15 @@ static NSArray *writableTypesForImageWithArchive()
                 if (!renderImage)
                     return std::nullopt;
                 RefPtr image = renderImage->cachedImage();
-                if (!image || image->errorOccurred())
+                if (!image)
                     return std::nullopt;
-                return std::pair { image.releaseNonNull(), renderImage->concreteObjectSizeForPasteboard() };
+                auto drawableImage = renderImage->drawableImageForPasteboard();
+                if (!drawableImage)
+                    return std::nullopt;
+                return std::pair { image.releaseNonNull(), WTF::move(drawableImage->descriptor) };
             }();
             if (result)
-                [source setPromisedDragTIFFDataSource:result->first.ptr() concreteObjectSize:result->second];
+                [source setPromisedDragTIFFDataSource:result->first.ptr() descriptor:result->second];
             else
                 [source clearPromisedDragTIFFDataSource];
         } else if (element)

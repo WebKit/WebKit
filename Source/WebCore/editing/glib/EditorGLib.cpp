@@ -31,6 +31,7 @@
 #include "CachedImage.h"
 #include "ContainerNodeInlines.h"
 #include "DocumentFragment.h"
+#include "DrawableImage.h"
 #include "ElementInlines.h"
 #include "FrameDestructionObserverInlines.h"
 #include "HTMLEmbedElement.h"
@@ -92,16 +93,12 @@ void Editor::writeImageToPasteboard(Pasteboard& pasteboard, Element& imageElemen
     if (!renderImage)
         return;
 
-    RefPtr cachedImage = renderImage->cachedImage();
-    if (!cachedImage || cachedImage->errorOccurred())
-        return;
-
-    RefPtr image = cachedImage->image();
-    if (!image)
+    auto drawableImage = renderImage->drawableImageForPasteboard();
+    if (!drawableImage)
         return;
 
     PasteboardImage pasteboardImage;
-    pasteboardImage.bitmap = image->toShareableBitmap(renderImage->concreteObjectSizeForPasteboard());
+    pasteboardImage.bitmap = protect(drawableImage->image)->toShareableBitmap(drawableImage->descriptor);
 
     pasteboardImage.url.url = imageElement.document().encodingParseURL(elementURL(imageElement));
     pasteboardImage.url.title = title;

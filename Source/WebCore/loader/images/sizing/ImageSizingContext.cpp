@@ -33,6 +33,11 @@ ConcreteObjectSize ImageSizingContext::resolve(NaturalDimensions naturalDimensio
     return ObjectSizeNegotiation::defaultSizingAlgorithm(naturalDimensions.densityCorrected(density()), specifiedSize(), defaultObjectSize());
 }
 
+bool ImageSizingContext::appliesImageOrientation() const
+{
+    return true;
+}
+
 float ImageSizingContext::density() const
 {
     return 1;

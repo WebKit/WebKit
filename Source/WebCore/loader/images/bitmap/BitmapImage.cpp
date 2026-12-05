@@ -112,7 +112,7 @@ ImageDrawResult BitmapImage::draw(GraphicsContext& context, const FloatRect& des
 
 ImageDrawResult BitmapImage::draw(GraphicsContext& context, const FloatRect& destination, const FloatRect& source)
 {
-    return draw(context, ImageDrawDescriptor { ConcreteObjectSize::fixed(size()) }, destination, source);
+    return draw(context, ImageDrawDescriptor { ConcreteObjectSize::fixed(size()), ImageRenditionOptions::withoutURL("BitmapImage never uses a URL"_s) }, destination, source);
 }
 
 ImageDrawResult BitmapImage::drawImage(GraphicsContext& context, const ImageDrawDescriptor& descriptor, const FloatRect& destinationRect, const FloatRect& sourceRect)

@@ -37,6 +37,7 @@
 #import <WebCore/ContainerNodeInlines.h>
 #import <WebCore/DocumentPage.h>
 #import <WebCore/DragController.h>
+#import <WebCore/DrawableImage.h>
 #import <WebCore/Editor.h>
 #import <WebCore/ElementInlines.h>
 #import <WebCore/FrameDestructionObserverInlines.h>
@@ -162,8 +163,10 @@ void WebDragClient::declareAndWriteDragImage(const String& pasteboardName, Eleme
     auto imageUTI = platformImage->uti();
     RefPtr<SharedBuffer> tiffData;
     if (CheckedPtr renderImage = dynamicDowncast<WebCore::RenderImage>(element.renderer())) {
-        if (RetainPtr tiff = platformImage->adapter().tiffRepresentation(ImageDrawDescriptor { renderImage->concreteObjectSizeForPasteboard() }))
-            tiffData = SharedBuffer::create(tiff.get());
+        if (auto drawableImage = renderImage->drawableImageForPasteboard()) {
+            if (RetainPtr tiff = protect(drawableImage->image)->adapter().tiffRepresentation(drawableImage->descriptor))
+                tiffData = SharedBuffer::create(tiff.get());
+        }
     }
 
     RefPtr<SharedBuffer> archiveData;

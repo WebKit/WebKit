@@ -45,6 +45,7 @@
 #import <WebCore/DocumentView.h>
 #import <WebCore/DragController.h>
 #import <WebCore/DragImage.h>
+#import <WebCore/DrawableImage.h>
 #import <WebCore/FloatQuad.h>
 #import <WebCore/FocusController.h>
 #import <WebCore/FontCascadeInlines.h>
@@ -641,10 +642,10 @@ id<DOMEventTarget> kit(WebCore::EventTarget* target)
     CheckedPtr renderImage = dynamicDowncast<WebCore::RenderImage>(protect(core(self))->renderer());
     if (!renderImage)
         return nil;
-    RefPtr cachedImage = renderImage->cachedImage();
-    if (!cachedImage || cachedImage->errorOccurred())
+    auto drawableImage = renderImage->drawableImageForElementImage();
+    if (!drawableImage)
         return nil;
-    return protect(cachedImage->image())->adapter().nsImage(WebCore::ImageDrawDescriptor { renderImage->concreteObjectSizeForElementImage() });
+    return protect(drawableImage->image)->adapter().nsImage(drawableImage->descriptor);
 }
 
 #endif
@@ -669,10 +670,10 @@ id<DOMEventTarget> kit(WebCore::EventTarget* target)
     CheckedPtr renderImage = dynamicDowncast<WebCore::RenderImage>(protect(core(self))->renderer());
     if (!renderImage)
         return nil;
-    RefPtr cachedImage = renderImage->cachedImage();
-    if (!cachedImage || cachedImage->errorOccurred())
+    auto drawableImage = renderImage->drawableImageForElementImage();
+    if (!drawableImage)
         return nil;
-    return (__bridge NSData *)protect(cachedImage->image())->adapter().tiffRepresentation(WebCore::ImageDrawDescriptor { renderImage->concreteObjectSizeForElementImage() });
+    return (__bridge NSData *)protect(drawableImage->image)->adapter().tiffRepresentation(drawableImage->descriptor);
 }
 
 #endif

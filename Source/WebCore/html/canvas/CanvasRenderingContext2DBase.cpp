@@ -63,6 +63,7 @@
 #include "DOMMatrix.h"
 #include "DOMMatrix2DInit.h"
 #include "Document.h"
+#include "DrawableImage.h"
 #include "FloatQuad.h"
 #include "FontCascadeFonts.h"
 #include "FontCascadeInlines.h"
@@ -2000,15 +2001,11 @@ ExceptionOr<void> CanvasRenderingContext2DBase::drawImage(HTMLImageElement& imag
     if (usability.returnValue() == CanvasImageSourceUsability::Bad)
         return { };
 
-    RefPtr sourceImage = imageElement.sourceImage();
-    if (!sourceImage)
+    auto drawableImage = imageElement.drawableImageForSourceImage(CanvasDrawImageSizing { FloatSize { canvasBase().size() } });
+    if (!drawableImage)
         return { };
 
-    auto concreteObjectSize = size(imageElement, FloatSize { canvasBase().size() }, ApplyImageDevicePixelRatio::No);
-
-    auto orientation = imageElement.orientationForSourceImage();
-
-    auto result = drawImage(protect(imageElement.document()).get(), *sourceImage, concreteObjectSize, srcRect, dstRect, op, blendMode, orientation);
+    auto result = drawImage(protect(imageElement.document()).get(), *drawableImage, srcRect, dstRect, op, blendMode);
 
     if (!result.hasException())
         checkOrigin(&imageElement);
@@ -2031,13 +2028,11 @@ ExceptionOr<void> CanvasRenderingContext2DBase::drawImage(SVGImageElement& image
     if (usability.returnValue() == CanvasImageSourceUsability::Bad)
         return { };
 
-    RefPtr sourceImage = imageElement.sourceImage();
-    if (!sourceImage)
+    auto drawableImage = imageElement.drawableImageForSourceImage(CanvasDrawImageSizing { FloatSize { canvasBase().size() } });
+    if (!drawableImage)
         return { };
 
-    auto concreteObjectSize = size(imageElement, FloatSize { canvasBase().size() }, ApplyImageDevicePixelRatio::No);
-
-    auto result = drawImage(protect(imageElement.document()).get(), *sourceImage, concreteObjectSize, srcRect, dstRect, op, blendMode);
+    auto result = drawImage(protect(imageElement.document()).get(), *drawableImage, srcRect, dstRect, op, blendMode);
 
     if (!result.hasException())
         checkOrigin(&imageElement);
@@ -2046,18 +2041,12 @@ ExceptionOr<void> CanvasRenderingContext2DBase::drawImage(SVGImageElement& image
 
 ExceptionOr<void> CanvasRenderingContext2DBase::drawImage(CSSStyleImageValue& image, const FloatRect& srcRect, const FloatRect& dstRect)
 {
-    RefPtr cachedImage = image.image();
-    if (!cachedImage)
-        return { };
     RefPtr imageDocument = image.document();
-    if (!imageDocument)
+    auto drawableImage = image.drawableImage(CanvasDrawImageSizing { FloatSize { canvasBase().size() } });
+    if (!imageDocument || !drawableImage)
         return { };
-    RefPtr sourceImage = cachedImage->image();
-    if (!sourceImage)
-        return { };
-    auto concreteObjectSize = size(image, FloatSize { canvasBase().size() });
 
-    auto result = drawImage(*imageDocument, *sourceImage, concreteObjectSize, srcRect, dstRect, state().globalComposite, state().globalBlend);
+    auto result = drawImage(*imageDocument, *drawableImage, srcRect, dstRect, state().globalComposite, state().globalBlend);
 
     if (!result.hasException())
         checkOrigin(image);
@@ -2129,7 +2118,7 @@ ExceptionOr<void> CanvasRenderingContext2DBase::drawImage(WebCodecsVideoFrame& f
 }
 #endif
 
-ExceptionOr<void> CanvasRenderingContext2DBase::drawImage(Document& document, Image& sourceImage, ConcreteObjectSize concreteObjectSize, const FloatRect& srcRect, const FloatRect& dstRect, const CompositeOperator& op, const BlendMode& blendMode, ImageOrientation orientation)
+ExceptionOr<void> CanvasRenderingContext2DBase::drawImage(Document& document, const DrawableImage& drawableImage, const FloatRect& srcRect, const FloatRect& dstRect, const CompositeOperator& op, const BlendMode& blendMode)
 {
     if (!std::isfinite(dstRect.x()) || !std::isfinite(dstRect.y()) || !std::isfinite(dstRect.width()) || !std::isfinite(dstRect.height())
         || !std::isfinite(srcRect.x()) || !std::isfinite(srcRect.y()) || !std::isfinite(srcRect.width()) || !std::isfinite(srcRect.height()))
@@ -2158,7 +2147,9 @@ ExceptionOr<void> CanvasRenderingContext2DBase::drawImage(Document& document, Im
     if (!hasInvertibleTransform()) [[unlikely]]
         return { };
 
-    ImageObserverDisableScope imageObserverDisabler(sourceImage, sourceImage.isSVGImage());
+    Ref sourceImage = drawableImage.image;
+    auto orientation = drawableImage.descriptor.orientation;
+    ImageObserverDisableScope imageObserverDisabler(sourceImage, sourceImage->isSVGImage());
 
     RefPtr<NativeImage> firstFrame;
     auto shouldPostProcess { true };
@@ -2180,8 +2171,7 @@ ExceptionOr<void> CanvasRenderingContext2DBase::drawImage(Document& document, Im
     }
 
     ImageDrawDescriptor descriptor {
-        concreteObjectSize,
-        ImageRenditionOptions::forDocument(document),
+        drawableImage.descriptor,
         op,
         blendMode,
         orientation,
@@ -2191,14 +2181,14 @@ ExceptionOr<void> CanvasRenderingContext2DBase::drawImage(Document& document, Im
         InvertContent::No,
 #endif
 #if ENABLE(PIXEL_FORMAT_RGBA16F)
-        (canStoreEDRContent() && !firstFrame && sourceImage.hasHDRContent()) ? DrawsHDRContent::Yes : DrawsHDRContent::No,
+        (canStoreEDRContent() && !firstFrame && sourceImage->hasHDRContent()) ? DrawsHDRContent::Yes : DrawsHDRContent::No,
         document.settings().hdrAcceleratedApplyGainMapEnabled() ? AllowAcceleratedApplyGainMap::Yes : AllowAcceleratedApplyGainMap::No,
 #endif
     };
 
     auto draw = [&](GraphicsContext& context, const FloatRect& destination, const ImageDrawDescriptor& descriptor) {
         if (!firstFrame)
-            sourceImage.draw(context, descriptor, destination, normalizedSrcRect);
+            sourceImage->draw(context, descriptor, destination, normalizedSrcRect);
         else if (auto color = firstFrame->singlePixelSolidColor())
             Image::fillWithSolidColor(context, destination, *color, descriptor.compositeOperator);
         else
@@ -2846,7 +2836,7 @@ ExceptionOr<RefPtr<CanvasPattern>> CanvasRenderingContext2DBase::createPattern(C
     );
 }
 
-ExceptionOr<RefPtr<CanvasPattern>> CanvasRenderingContext2DBase::createPattern(Image& image, ConcreteObjectSize concreteObjectSize, bool originClean, bool repeatX, bool repeatY)
+ExceptionOr<RefPtr<CanvasPattern>> CanvasRenderingContext2DBase::createPattern(const DrawableImage& drawableImage, bool originClean, bool repeatX, bool repeatY)
 {
     // FIXME: SVG images with animations can switch between clean and dirty (leaking cross-origin
     // data). We should either:
@@ -2854,19 +2844,15 @@ ExceptionOr<RefPtr<CanvasPattern>> CanvasRenderingContext2DBase::createPattern(I
     //      the origin is clean.
     //   2) Dynamically verify the origin checks at draw time, and dirty the canvas accordingly.
     // To be on the safe side, taint the origin for all patterns containing SVG images for now.
-    if (image.isSVGImage())
+    Ref image = drawableImage.image;
+    if (image->isSVGImage())
         originClean = false;
 
-    RefPtr nativeImage = image.nativeImage(ImageDrawDescriptor { concreteObjectSize });
+    RefPtr nativeImage = image->nativeImage(drawableImage.descriptor);
     if (!nativeImage)
         return Exception { ExceptionCode::InvalidStateError };
 
     return RefPtr<CanvasPattern> { CanvasPattern::create({ nativeImage.releaseNonNull() }, repeatX, repeatY, originClean) };
-}
-
-static ConcreteObjectSize concreteObjectSizeForPattern(Image& image)
-{
-    return CanvasPatternSizing { }.resolve(image.naturalDimensions());
 }
 
 ExceptionOr<RefPtr<CanvasPattern>> CanvasRenderingContext2DBase::createPattern(HTMLImageElement& imageElement, bool repeatX, bool repeatY)
@@ -2880,16 +2866,16 @@ ExceptionOr<RefPtr<CanvasPattern>> CanvasRenderingContext2DBase::createPattern(H
     if (usability.returnValue() == CanvasImageSourceUsability::Bad)
         return nullptr;
 
-    RefPtr image = imageElement.sourceImage();
-    if (!image)
+    auto drawableImage = imageElement.drawableImageForSourceImage(CanvasPatternSizing { });
+    if (!drawableImage)
         return nullptr;
 
-    auto naturalDimensions = image->naturalDimensions();
+    auto naturalDimensions = protect(drawableImage->image)->naturalDimensions();
     if (!naturalDimensions.width.value_or(0) || !naturalDimensions.height.value_or(0))
         return nullptr;
 
     bool originClean = isOriginClean(imageElement, *protect(protect(canvasBase())->securityOrigin()));
-    return createPattern(*image, concreteObjectSizeForPattern(*image), originClean, repeatX, repeatY);
+    return createPattern(*drawableImage, originClean, repeatX, repeatY);
 }
 
 ExceptionOr<RefPtr<CanvasPattern>> CanvasRenderingContext2DBase::createPattern(SVGImageElement& imageElement, bool repeatX, bool repeatY)
@@ -2903,16 +2889,16 @@ ExceptionOr<RefPtr<CanvasPattern>> CanvasRenderingContext2DBase::createPattern(S
     if (usability.returnValue() == CanvasImageSourceUsability::Bad)
         return nullptr;
 
-    RefPtr image = imageElement.sourceImage();
-    if (!image)
+    auto drawableImage = imageElement.drawableImageForSourceImage(CanvasPatternSizing { });
+    if (!drawableImage)
         return nullptr;
 
-    auto naturalDimensions = image->naturalDimensions();
+    auto naturalDimensions = protect(drawableImage->image)->naturalDimensions();
     if (!naturalDimensions.width.value_or(0) || !naturalDimensions.height.value_or(0))
         return nullptr;
 
     bool originClean = isOriginClean(imageElement, *protect(protect(canvasBase())->securityOrigin()));
-    return createPattern(*image, concreteObjectSizeForPattern(*image), originClean, repeatX, repeatY);
+    return createPattern(*drawableImage, originClean, repeatX, repeatY);
 }
 
 ExceptionOr<RefPtr<CanvasPattern>> CanvasRenderingContext2DBase::createPattern(CanvasBase& canvas, bool repeatX, bool repeatY)

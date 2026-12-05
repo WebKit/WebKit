@@ -75,7 +75,7 @@ private:
     NODELETE bool errorOccurred() const final;
     bool hasDecodedImage() const final;
     NaturalDimensions naturalDimensions(const RenderElement&, const ImageSizingContext&) const final;
-    ImageRenditionOptions renditionOptionsForRenderer(const RenderElement&, ImageRenditionOptions) const override;
+    ImageRenditionOptions renditionOptionsForRenderer(const RenderElement&) const override;
     void didAddFirstClient() override final;
     void didRemoveLastClient() override final;
     void sendInitialNotifications(ImageClient&, const Image& shownImage) const override final;

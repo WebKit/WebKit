@@ -38,6 +38,8 @@ class ImageBuffer;
 class NativeImage;
 class ShareableBitmap;
 
+struct DrawableImage;
+
 enum ImageSizeChangeType {
     ImageSizeChangeNone,
     ImageSizeChangeForAltText
@@ -117,6 +119,11 @@ public:
     WEBCORE_EXPORT ConcreteObjectSize concreteObjectSizeForPositionInformation() const;
     WEBCORE_EXPORT ConcreteObjectSize concreteObjectSizeForElementImage() const;
 
+    // FIXME: Condense these into fewer concrete categories of drawable images once we know all the different behaviors needed.
+    WEBCORE_EXPORT std::optional<DrawableImage> drawableImageForPasteboard() const;
+    WEBCORE_EXPORT std::optional<DrawableImage> drawableImageForElementImage() const;
+    std::optional<DrawableImage> drawableImageForAccessibility() const;
+
     // FIXME: Condense these into fewer concrete categories of bitmap extraction once we know all the different behaviors needed.
     WEBCORE_EXPORT RefPtr<ShareableBitmap> createShareableBitmapForHitTestResult() const;
     WEBCORE_EXPORT RefPtr<ShareableBitmap> createShareableBitmapForPositionInformation(FloatSize screenSizeInPixels) const;
@@ -158,6 +165,7 @@ protected:
 
     ConcreteObjectSize defaultConcreteObjectSize() const;
     ConcreteObjectSize defaultConcreteObjectSize(NaturalDimensions) const;
+    std::optional<DrawableImage> drawableImage(ConcreteObjectSize) const;
 
     virtual RefPtr<ShareableBitmap> createShareableBitmap(const CreateShareableBitmapFromImageOptions& = { }) const;
     virtual Ref<NativePromise<Ref<ShareableBitmap>, void>> createShareableBitmapAsync(const CreateShareableBitmapFromImageOptions& = { }) const;

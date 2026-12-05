@@ -1,0 +1,10 @@
+
+
+PASS Without a fragment
+PASS Detached Image()
+PASS Attached <img>
+PASS blob: URL
+PASS param() in the fragment directive
+PASS svgView() followed by param() in the fragment directive
+PASS link-parameters on the <img>
+

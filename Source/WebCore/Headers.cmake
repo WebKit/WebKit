@@ -1874,6 +1874,7 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     loader/cache/TrustedFonts.h
     loader/cache/VisibleInViewportState.h
 
+    loader/images/DrawableImage.h
     loader/images/Image.h
     loader/images/ImageAdapter.h
     loader/images/ImageAnimationTimeline.h
@@ -1882,7 +1883,6 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     loader/images/ImageDrawDescriptorTypes.h
     loader/images/ImageObserver.h
     loader/images/ImageRenditionOptions.h
-    loader/images/SizedImage.h
 
     loader/images/bitmap/BitmapImage.h
     loader/images/bitmap/ImageSource.h

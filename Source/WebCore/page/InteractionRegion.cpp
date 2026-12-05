@@ -762,7 +762,7 @@ std::optional<RenderedInteractionRegion> interactionRegionForRenderedRegion(cons
         auto imageRect = snappedIntRect(LayoutRect(iconImageRect(renderImage, transform)));
         Ref styleImage = *renderImage->imageResource().styleImage();
         auto orientation = renderImage->imageOrientation();
-        auto rendition = styleImage->renditionOptionsForRenderer(renderImage, { });
+        auto rendition = styleImage->renditionOptionsForRenderer(renderImage);
         auto generateAndCachePath = [&] {
             Ref shape = LayoutShape::createRasterShape(styleImage, renderImage, 0, imageRect, imageRect, WritingMode(), 0, renderImage->concreteObjectSizeForInteractionRegion());
             LayoutShape::DisplayPaths paths;

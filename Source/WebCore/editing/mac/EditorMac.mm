@@ -36,6 +36,7 @@
 #import "ContainerNodeInlines.h"
 #import "DataTransfer.h"
 #import "DocumentFragment.h"
+#import "DrawableImage.h"
 #import "Editing.h"
 #import "EditorClient.h"
 #import "FontAttributes.h"
@@ -229,15 +230,15 @@ void Editor::writeImageToPasteboard(Pasteboard& pasteboard, Element& imageElemen
         return;
 
     RefPtr cachedImage = renderImage->cachedImage();
-    if (!cachedImage || cachedImage->errorOccurred())
+    if (!cachedImage)
+        return;
+    auto drawableImage = renderImage->drawableImageForPasteboard();
+    if (!drawableImage)
         return;
 
-    RefPtr image = cachedImage->image();
-    if (!image)
-        return;
-
+    Ref image = drawableImage->image;
     PasteboardImage pasteboardImage;
-    if (RetainPtr tiffData = image->adapter().tiffRepresentation(ImageDrawDescriptor { renderImage->concreteObjectSizeForPasteboard() }))
+    if (RetainPtr tiffData = image->adapter().tiffRepresentation(drawableImage->descriptor))
         pasteboardImage.dataInTIFFFormat = SharedBuffer::create(tiffData.get());
 
     if (!pasteboard.isStatic())

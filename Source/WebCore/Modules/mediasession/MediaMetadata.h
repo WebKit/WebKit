@@ -30,8 +30,8 @@
 #include "MediaMetadataInit.h"
 #include <WebCore/CachedImageClient.h>
 #include <WebCore/CachedResourceHandle.h>
+#include <WebCore/DrawableImage.h>
 #include <WebCore/MediaSession.h>
-#include <WebCore/SizedImage.h>
 #include <wtf/CheckedRef.h>
 #include <wtf/Function.h>
 #include <wtf/TZoneMalloc.h>
@@ -98,7 +98,7 @@ public:
     ExceptionOr<void> setArtwork(ScriptExecutionContext&, Vector<MediaImage>&&);
 
     const String& artworkSrc() const LIFETIME_BOUND { return m_artworkImageSrc; }
-    const std::optional<SizedImage>& artworkImage() const LIFETIME_BOUND { return m_artworkImage; }
+    const std::optional<DrawableImage>& artworkImage() const LIFETIME_BOUND { return m_artworkImage; }
 
     const MediaSessionMetadata& metadata() const LIFETIME_BOUND { return m_metadata; }
 
@@ -114,7 +114,7 @@ private:
     };
 
     MediaMetadata();
-    void setArtworkImage(std::optional<SizedImage>&&);
+    void setArtworkImage(std::optional<DrawableImage>&&);
     void metadataUpdated();
     void refreshArtworkImage();
     void tryNextArtworkImage(uint32_t, Vector<Pair>&&);
@@ -124,7 +124,7 @@ private:
     MediaSessionMetadata m_metadata;
     RefPtr<ArtworkImageLoader> m_artworkLoader;
     String m_artworkImageSrc;
-    std::optional<SizedImage> m_artworkImage;
+    std::optional<DrawableImage> m_artworkImage;
     Vector<URL> m_defaultImages;
 };
 

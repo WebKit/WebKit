@@ -38,6 +38,7 @@
 #import <JavaScriptCore/InitializeThreading.h>
 #import <WebCore/CachedImage.h>
 #import <WebCore/DragController.h>
+#import <WebCore/DrawableImage.h>
 #import <WebCore/HitTestResult.h>
 #import <WebCore/Image.h>
 #import <WebCore/ImageAdapter.h>
@@ -207,13 +208,10 @@ static NSString* NSStringOrNil(const String& coreString)
     CheckedPtr renderImage = _result->renderImage();
     if (!renderImage)
         return nil;
-    RefPtr cachedImage = renderImage->cachedImage();
-    if (!cachedImage || cachedImage->errorOccurred())
+    auto drawableImage = renderImage->drawableImageForElementImage();
+    if (!drawableImage)
         return nil;
-    RefPtr image = cachedImage->image();
-    if (!image)
-        return nil;
-    return image->adapter().nsImage(WebCore::ImageDrawDescriptor { renderImage->concreteObjectSizeForElementImage() });
+    return protect(drawableImage->image)->adapter().nsImage(drawableImage->descriptor);
 }
 
 - (NSValue *)_imageRect

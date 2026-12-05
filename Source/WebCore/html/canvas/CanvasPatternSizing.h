@@ -45,6 +45,10 @@ class CanvasPatternSizing final : public ImageSizingContext {
 public:
     CanvasPatternSizing() = default;
 
+    // FIXME: A pattern should honor image-orientation, but BitmapImage::nativeImage() returns the
+    // frame without applying its orientation.
+    bool appliesImageOrientation() const final { return false; }
+
 private:
     ObjectSizeNegotiation::SpecifiedSize specifiedSize() const final { return ObjectSizeNegotiation::SpecifiedSize::none(); }
     FloatSize defaultObjectSize() const final { return ObjectSizeNegotiation::defaultObjectSize; }

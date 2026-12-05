@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<title>A repeated border-image applies the svgView() fragment of its URL</title>
+<style>
+  body { margin: 0; }
+  div {
+    width: 400px;
+    height: 100px;
+    border: 0 solid;
+    border-image: url("resources/blue-lime-200x100.svg?border-repeat#svgView(viewBox(100,0,100,100);preserveAspectRatio(none))") 0 fill / 0 / 0 repeat;
+  }
+</style>
+<div></div>

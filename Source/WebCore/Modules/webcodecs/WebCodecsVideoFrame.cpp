@@ -33,6 +33,7 @@
 #include "CanvasImageSource+Usability.h"
 #include "ContextDestructionObserverInlines.h"
 #include "DOMRectReadOnly.h"
+#include "DrawableImage.h"
 #include "ExceptionOr.h"
 #include "HTMLCanvasElement.h"
 #include "HTMLImageElement.h"
@@ -128,14 +129,13 @@ ExceptionOr<Ref<WebCodecsVideoFrame>> WebCodecsVideoFrame::createFromImageElemen
     if (!init.timestamp)
         return Exception { ExceptionCode::TypeError, "timestamp is not provided"_s };
 
-    RefPtr sourceImage = image.sourceImage();
-    if (!sourceImage)
-        return Exception { ExceptionCode::InvalidStateError, "Image has no data"_s };
-
     // The resource is read in the orientation the element gives it, so baseRotation and
     // baseFlip below are always 0 and false.
-    auto orientation = image.orientationForSourceImage();
-    auto naturalDimensions = sourceImage->naturalDimensions(orientation);
+    auto drawableImage = image.drawableImageForSourceImage(VideoFrameImageSizing { });
+    if (!drawableImage)
+        return Exception { ExceptionCode::InvalidStateError, "Image has no data"_s };
+    Ref sourceImage = drawableImage->image;
+    auto naturalDimensions = sourceImage->naturalDimensions(drawableImage->descriptor.orientation);
 
     // 2. If image's media data has no natural dimensions (e.g., it's a vector graphic with no
     //    specified content size), then throw an InvalidStateError DOMException.
@@ -148,8 +148,7 @@ ExceptionOr<Ref<WebCodecsVideoFrame>> WebCodecsVideoFrame::createFromImageElemen
     //    supported or is disabled), or, if there is no such image, the first frame of the
     //    animation.
     // 4. Let codedWidth and codedHeight be the width and height of resource.
-    auto codedSize = VideoFrameImageSizing { }.resolve(naturalDimensions);
-    RefPtr resource = sourceImage->currentPreTransformedNativeImage(ImageDrawDescriptor { codedSize, orientation });
+    RefPtr resource = sourceImage->currentPreTransformedNativeImage(drawableImage->descriptor);
     if (!resource)
         return Exception { ExceptionCode::InvalidStateError, "Image has no video frame"_s };
 

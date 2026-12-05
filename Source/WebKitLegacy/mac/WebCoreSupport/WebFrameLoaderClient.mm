@@ -2063,7 +2063,7 @@ void WebFrameLoaderClient::finishedLoadingIcon(WebCore::FragmentedSharedBuffer* 
         return;
 
     WebCore::FloatSize size { 16, 16 };
-    RetainPtr icon = image->adapter().nsImage(WebCore::ImageDrawDescriptor { WebCore::ConcreteObjectSize::fixed(size) });
+    RetainPtr icon = image->adapter().nsImage(WebCore::ImageDrawDescriptor { WebCore::ConcreteObjectSize::fixed(size), WebCore::ImageRenditionOptions::withoutURL("The icon is decoded as a BitmapImage, which never uses a URL"_s) });
     if (!icon)
         return;
     if (!NSEqualSizes([icon size], size))

@@ -31,6 +31,7 @@
 #include "ChromeClient.h"
 #include "CommonAtomStrings.h"
 #include "ContainerNodeInlines.h"
+#include "DrawableImage.h"
 #include "Editor.h"
 #include "ElementChildIteratorInlines.h"
 #include "ElementInlinesLight.h"
@@ -50,7 +51,9 @@
 #include "HTMLSrcsetParser.h"
 #include "ImageAnimationTimeline.h"
 #include "ImageOrientation.h"
+#include "ImageRenditionOptions.h"
 #include "ImageRequestState.h"
+#include "ImageSizingContext.h"
 #include "ImageTypes.h"
 #include "JSRequestPriority.h"
 #include "LazyLoadElementObserver.h"
@@ -61,6 +64,7 @@
 #include "MediaQueryEvaluator.h"
 #include "MouseEvent.h"
 #include "NodeName.h"
+#include "NodeRenderStyle.h"
 #include "NodeTraversal.h"
 #include "Page.h"
 #include "PlatformMouseEvent.h"
@@ -954,6 +958,27 @@ ImageOrientation HTMLImageElement::orientationForSourceImage()
     if (CheckedPtr computedStyle = this->computedStyle())
         return Style::toPlatform(computedStyle->imageOrientationOutOfLine()).orientation();
     return ImageOrientation::Orientation::FromImage;
+}
+
+ImageRenditionOptions HTMLImageElement::renditionOptionsForSourceImage()
+{
+    Ref document = this->document();
+    auto rendition = ImageRenditionOptions::forDocument(document);
+    if (CheckedPtr style = renderStyle() ? renderStyle() : computedStyle())
+        rendition.setImageURL(document, currentURL(), { }, style->linkParametersOutOfLine());
+    else
+        rendition.setImageURL(document, currentURL());
+    return rendition;
+}
+
+std::optional<DrawableImage> HTMLImageElement::drawableImageForSourceImage(const ImageSizingContext& sizing)
+{
+    RefPtr image = sourceImage();
+    if (!image)
+        return std::nullopt;
+    auto orientation = sizing.appliesImageOrientation() ? orientationForSourceImage() : ImageOrientation::Orientation::FromImage;
+    auto concreteObjectSize = sizing.resolve(image->naturalDimensions(orientation));
+    return DrawableImage { image.releaseNonNull(), ImageDrawDescriptor { concreteObjectSize, renditionOptionsForSourceImage(), orientation } };
 }
 
 ImageRequestState HTMLImageElement::currentRequestState() const

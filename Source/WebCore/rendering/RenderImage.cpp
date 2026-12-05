@@ -33,6 +33,7 @@
 #include "CachedImage.h"
 #include "DefaultSizing.h"
 #include "DocumentView.h"
+#include "DrawableImage.h"
 #include "FocusController.h"
 #include "FontCache.h"
 #include "FontCascadeInlines.h"
@@ -436,6 +437,33 @@ ConcreteObjectSize RenderImage::concreteObjectSizeForElementImage() const
     return defaultConcreteObjectSize();
 }
 
+std::optional<DrawableImage> RenderImage::drawableImage(ConcreteObjectSize concreteObjectSize) const
+{
+    RefPtr styleImage = imageResource().styleImage();
+    RefPtr cachedImage = styleImage ? styleImage->cachedImage() : nullptr;
+    if (!cachedImage || cachedImage->errorOccurred())
+        return std::nullopt;
+    RefPtr image = cachedImage->image();
+    if (!image)
+        return std::nullopt;
+    return DrawableImage { image.releaseNonNull(), ImageDrawDescriptor { concreteObjectSize, styleImage->renditionOptionsForRenderer(*this), imageOrientation() } };
+}
+
+std::optional<DrawableImage> RenderImage::drawableImageForPasteboard() const
+{
+    return drawableImage(concreteObjectSizeForPasteboard());
+}
+
+std::optional<DrawableImage> RenderImage::drawableImageForElementImage() const
+{
+    return drawableImage(concreteObjectSizeForElementImage());
+}
+
+std::optional<DrawableImage> RenderImage::drawableImageForAccessibility() const
+{
+    return drawableImage(concreteObjectSizeForAccessibility());
+}
+
 ConcreteObjectSize RenderImage::defaultConcreteObjectSize() const
 {
     return defaultConcreteObjectSize(imageResource().naturalDimensions());
@@ -513,7 +541,7 @@ RefPtr<ShareableBitmap> RenderImage::createShareableBitmap(const CreateShareable
     if (!graphicsContext)
         return { };
 
-    styleImage->draw(*graphicsContext, *this, ImageDrawDescriptor { concreteObjectSize, imageOrientation() }, FloatRect { { }, bitmapSize }, FloatRect { { }, concreteObjectSize.size() });
+    styleImage->draw(*graphicsContext, *this, ImageDrawDescriptor { concreteObjectSize, styleImage->renditionOptionsForRenderer(*this), imageOrientation() }, FloatRect { { }, bitmapSize }, FloatRect { { }, concreteObjectSize.size() });
     return sharedBitmap;
 }
 
@@ -728,7 +756,7 @@ void RenderImage::paintMissingImageState(PaintInfo& paintInfo, const LayoutPoint
             LayoutUnit centerY { (usableSize.height() - imageSize.height()) / 2 };
             imageOffset = LayoutSize(borderWidths.left() + padding.left() + centerX + missingImageBorderWidth, borderWidths.top() + padding.top() + centerY + missingImageBorderWidth);
 
-            brokenImage->draw(context, ImageDrawDescriptor { ConcreteObjectSize::fixed(brokenImage->size(imageOrientation())), imageOrientation() }, snapRectToDevicePixels(LayoutRect(paintOffset + imageOffset, imageSize), deviceScaleFactor));
+            brokenImage->draw(context, snapRectToDevicePixels(LayoutRect(paintOffset + imageOffset, imageSize), deviceScaleFactor));
             errorPictureDrawn = true;
         }
     }
@@ -981,6 +1009,7 @@ ImageDrawResult RenderImage::paintIntoRect(PaintInfo& paintInfo, const FloatRect
 
     ImageDrawDescriptor descriptor {
         concreteObjectSize,
+        styleImage->renditionOptionsForRenderer(*this),
         CompositeOperator::SourceOver,
         styleImage->decodingModeForImageDraw(*this, paintInfo),
         imageOrientation(),
@@ -1013,7 +1042,7 @@ ImageDrawResult RenderImage::paintIntoRect(PaintInfo& paintInfo, const FloatRect
 #if USE(SYSTEM_PREVIEW)
     RefPtr imageElement = dynamicDowncast<HTMLImageElement>(element());
     if (RefPtr cachedImage = this->cachedImage(); cachedImage && imageElement && imageElement->isSystemPreviewImage() && drawResult == ImageDrawResult::DidDraw && imageElement->document().settings().systemPreviewEnabled())
-        theme().paintSystemPreviewBadge(protect(cachedImage->image())->nativeImage(ImageDrawDescriptor { concreteObjectSize }), paintInfo, rect);
+        theme().paintSystemPreviewBadge(protect(cachedImage->image())->nativeImage(ImageDrawDescriptor { concreteObjectSize, descriptor.rendition }), paintInfo, rect);
 #endif
 
     if (drawResult != ImageDrawResult::DidNothing && element() && !paintInfo.context().paintingDisabled())

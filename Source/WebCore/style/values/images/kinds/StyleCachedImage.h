@@ -76,7 +76,7 @@ public:
     bool isLoaded(const RenderElement*) const final;
     NODELETE bool errorOccurred() const final;
     NaturalDimensions naturalDimensions(const RenderElement&, const ImageSizingContext&) const final;
-    ImageRenditionOptions renditionOptionsForRenderer(const RenderElement&, ImageRenditionOptions) const final;
+    ImageRenditionOptions renditionOptionsForRenderer(const RenderElement&) const final;
     void didAddFirstClient() override final;
     void didRemoveLastClient() override final;
     void sendInitialNotifications(ImageClient&, const Image& shownImage) const override final;
@@ -129,7 +129,6 @@ private:
     WebCore::ImageOrientation usedOrientation(WebCore::ImageOrientation) const;
     ConcreteObjectSize concreteSizeToDrawAt(const WebCore::Image&, const RenderElement&, ConcreteObjectSize, WebCore::ImageOrientation) const;
     NaturalDimensions tileNaturalDimensions(const WebCore::Image&) const;
-    Vector<CSS::ParamFunction> urlLinkParameters(const CSSParserContext&, StringView fragmentDirective) const;
 
     // CachedResourceClient.
     void notifyFinished(CachedResource&, const NetworkLoadMetrics&, LoadWillContinueInAnotherProcess) override final;

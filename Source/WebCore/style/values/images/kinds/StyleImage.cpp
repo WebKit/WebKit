@@ -432,7 +432,7 @@ static NinePieceGeometry ninePieceGeometryForImage(const NinePieceGeometry& geom
 
 ImageDrawDescriptor Image::descriptorForRenderer(const RenderElement& renderer, const ImageDrawDescriptor& descriptor) const
 {
-    return { descriptor, renditionOptionsForRenderer(renderer, descriptor.rendition), renderer.imageAnimationTimeline() };
+    return { descriptor, renderer.imageAnimationTimeline() };
 }
 
 ImageDrawResult Image::drawResolved(GraphicsContext& context, const RenderElement& renderer, WebCore::Image& image, const ImageDrawDescriptor& descriptor, const FloatRect& destination, const FloatRect& source) const
@@ -469,9 +469,9 @@ ImageDrawResult Image::drawResolvedNinePiece(GraphicsContext& context, const Ren
     auto imageDescriptor = descriptorForRenderer(renderer, descriptor);
     auto patternDescriptor = descriptorForRenderer(renderer, ImageDrawDescriptor {
         descriptor.concreteObjectSize,
+        descriptor.rendition,
         descriptor.compositeOperator,
-        descriptor.rendition.interpolationQuality,
-        descriptor.orientation
+        descriptor.orientation,
     });
     return drawNinePieceUsing(context, [&](GraphicsContext& context, ConcreteObjectSize pieceConcreteObjectSize, const FloatRect& destination, const FloatRect& source) {
         return image.draw(context, ImageDrawDescriptor { imageDescriptor, pieceConcreteObjectSize }, destination, source);
@@ -532,7 +532,7 @@ ImageDrawResult Image::drawResolvedNinePiece(GraphicsContext& context, NativeIma
     auto singlePixelSolidColor = image.singlePixelSolidColor();
     auto pieceGeometry = ninePieceGeometryForImage(geometry, singlePixelSolidColor.has_value());
 
-    ImageDrawDescriptor patternDescriptor { descriptor.concreteObjectSize, descriptor.compositeOperator, descriptor.rendition.interpolationQuality };
+    ImageDrawDescriptor patternDescriptor { descriptor.concreteObjectSize, descriptor.rendition, descriptor.compositeOperator };
     return drawNinePieceUsing(context, [&](GraphicsContext& context, ConcreteObjectSize, const FloatRect& destination, const FloatRect& source) {
         return drawResolved(context, image, descriptor, destination, source);
     }, [&](GraphicsContext& context, ConcreteObjectSize, const FloatRect& destination, const FloatRect& tile, const AffineTransform& patternTransform, const FloatPoint& phase, const FloatSize& spacing) {
@@ -579,7 +579,7 @@ ImageDrawResult Image::drawResolvedTiled(GraphicsContext& context, ImageBuffer& 
 
 ImageDrawResult Image::drawResolvedNinePiece(GraphicsContext& context, ImageBuffer& image, const ImageDrawDescriptor& descriptor, const NinePieceGeometry& geometry)
 {
-    ImageDrawDescriptor patternDescriptor { descriptor.concreteObjectSize, descriptor.compositeOperator, descriptor.rendition.interpolationQuality };
+    ImageDrawDescriptor patternDescriptor { descriptor.concreteObjectSize, descriptor.rendition, descriptor.compositeOperator };
     return drawNinePieceUsing(context, [&](GraphicsContext& context, ConcreteObjectSize, const FloatRect& destination, const FloatRect& source) {
         return drawResolved(context, image, descriptor, destination, source);
     }, [&](GraphicsContext& context, ConcreteObjectSize, const FloatRect& destination, const FloatRect& tile, const AffineTransform& patternTransform, const FloatPoint& phase, const FloatSize& spacing) {
@@ -606,7 +606,7 @@ ImageDrawResult Image::drawNinePiece(GraphicsContext& context, const RenderEleme
     if (!canDrawAtSize(renderer, size) || context.paintingDisabled())
         return ImageDrawResult::DidNothing;
 
-    ImageDrawDescriptor patternDescriptor { concreteObjectSize, descriptor.compositeOperator, descriptor.rendition.interpolationQuality, descriptor.orientation };
+    ImageDrawDescriptor patternDescriptor { concreteObjectSize, descriptor.rendition, descriptor.compositeOperator, descriptor.orientation };
     return drawNinePieceUsing(context, [&](GraphicsContext& context, ConcreteObjectSize pieceConcreteObjectSize, const FloatRect& destination, const FloatRect& source) {
         return draw(context, renderer, ImageDrawDescriptor { descriptor, pieceConcreteObjectSize }, destination, source, false);
     }, [&](GraphicsContext& context, ConcreteObjectSize pieceConcreteObjectSize, const FloatRect& destination, const FloatRect& tile, const AffineTransform& patternTransform, const FloatPoint& phase, const FloatSize& spacing) {

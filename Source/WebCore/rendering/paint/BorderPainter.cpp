@@ -561,6 +561,7 @@ bool BorderPainter::paintNinePieceImageImpl(const LayoutRect& rect, const UsedSt
 
     ImageDrawDescriptor descriptor {
         ConcreteObjectSize::fixed(FloatSize(source)),
+        image->renditionOptionsForRenderer(m_renderer),
         op,
         m_renderer->imageOrientation(),
         m_paintInfo.paintBehavior.contains(PaintBehavior::DrawsHDRContent) ? DrawsHDRContent::Yes : DrawsHDRContent::No,

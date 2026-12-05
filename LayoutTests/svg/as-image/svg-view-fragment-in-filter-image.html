@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<title>-webkit-filter() applies the svgView() fragment of its input image's URL</title>
+<style>
+  body { margin: 0; }
+  div {
+    width: 200px;
+    height: 100px;
+    background-image: -webkit-filter(url("resources/blue-lime-200x100.svg#svgView(viewBox(100,0,100,100);preserveAspectRatio(none))"), opacity(1));
+  }
+</style>
+<div></div>

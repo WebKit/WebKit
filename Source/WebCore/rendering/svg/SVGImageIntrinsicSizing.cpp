@@ -152,6 +152,7 @@ ImageDrawDescriptor calculateSVGImageDrawDescriptor(const Style::Image& styleIma
     auto concreteObjectSize = ConcreteObjectSize::fixed(imageRenderingSize);
     return ImageDrawDescriptor {
         concreteObjectSize,
+        styleImage.renditionOptionsForRenderer(renderer),
         IgnoreRootPreserveAspectRatio::Yes,
         renderer.imageOrientation(),
         styleImage.interpolationQualityForImageDraw(context, renderer, concreteObjectSize, &styleImage, LayoutSize(destinationSize)),

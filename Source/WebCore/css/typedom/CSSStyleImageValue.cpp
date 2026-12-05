@@ -30,8 +30,12 @@
 #include "config.h"
 #include "CSSStyleImageValue.h"
 
+#include "CSSParserContext.h"
 #include "CSSSerializationContext.h"
+#include "CachedImage.h"
 #include "Document.h"
+#include "ImageSizingContext.h"
+#include <wtf/Borrow.h>
 
 #include <wtf/TZoneMallocInlines.h>
 
@@ -53,6 +57,28 @@ void CSSStyleImageValue::serialize(StringBuilder& builder, OptionSet<Serializati
 Document* CSSStyleImageValue::document() const
 {
     return m_document.get();
+}
+
+std::optional<DrawableImage> CSSStyleImageValue::drawableImage(const ImageSizingContext& sizing) const
+{
+    RefPtr cachedImage = m_cssValue->cachedImage();
+    RefPtr image = cachedImage ? cachedImage->image() : nullptr;
+    if (!image)
+        return std::nullopt;
+
+    auto rendition = [&] {
+        auto& url = m_cssValue->url();
+        if (RefPtr document = m_document) {
+            auto rendition = ImageRenditionOptions::forDocument(*document);
+            rendition.setImageURL(*document, url.resolved, borrow(url.modifiers.linkParameters.value)->span());
+            return rendition;
+        }
+        ImageRenditionOptions rendition;
+        rendition.setImageURL(strictCSSParserContext(), url.resolved, borrow(url.modifiers.linkParameters.value)->span());
+        return rendition;
+    }();
+    auto concreteObjectSize = sizing.resolve(image->naturalDimensions());
+    return DrawableImage { image.releaseNonNull(), ImageDrawDescriptor { concreteObjectSize, WTF::move(rendition) } };
 }
 
 RefPtr<CSSValue> CSSStyleImageValue::toCSSValue() const

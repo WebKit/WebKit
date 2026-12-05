@@ -29,7 +29,10 @@
 namespace WebCore {
 
 class Image;
+class ImageSizingContext;
+struct DrawableImage;
 struct ImageOrientation;
+struct ImageRenditionOptions;
 enum class ImageRequestState : uint8_t;
 enum class ReferrerPolicy : uint8_t;
 
@@ -50,6 +53,8 @@ public:
     RefPtr<Image> sourceImage() const;
 
     NODELETE ImageOrientation orientationForSourceImage();
+    ImageRenditionOptions renditionOptionsForSourceImage();
+    std::optional<DrawableImage> drawableImageForSourceImage(const ImageSizingContext&);
 
     bool renderingTaintsOrigin() const;
     String imageSourceURL() const final;

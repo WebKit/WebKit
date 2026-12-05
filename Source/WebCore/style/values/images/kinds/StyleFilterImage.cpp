@@ -199,7 +199,7 @@ RefPtr<ImageBuffer> FilterImage::resolvedImage(const RenderElement& renderElemen
         return nullptr;
 
     auto drawSourceImage = [&](GraphicsContext& context) {
-        styleImage->draw(context, renderer, ImageDrawDescriptor { ConcreteObjectSize::fixed(size) }, sourceImageRect, sourceImageRect, isForFirstLine);
+        styleImage->draw(context, renderer, ImageDrawDescriptor { ConcreteObjectSize::fixed(size), styleImage->renditionOptionsForRenderer(renderer) }, sourceImageRect, sourceImageRect, isForFirstLine);
     };
 
     if (cssFilter->filterRenderingModes().contains(FilterRenderingMode::GraphicsContext)) {

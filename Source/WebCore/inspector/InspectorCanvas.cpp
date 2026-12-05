@@ -38,6 +38,7 @@
 #include "DOMPointInit.h"
 #include "DefaultSizing.h"
 #include "Document.h"
+#include "DrawableImage.h"
 #include "Element.h"
 #include "FloatPoint.h"
 #include "GPUCanvasContext.h"
@@ -888,8 +889,8 @@ int InspectorCanvas::indexForData(DuplicateDataVariant data)
         [&](const Ref<HTMLImageElement>& imageElement) {
             String dataURL = "data:,"_s;
 
-            if (RefPtr image = imageElement->sourceImage())
-                dataURL = encodeDataURL(image->currentNativeImage(ImageDrawDescriptor { DefaultSizing { }.resolve(image->naturalDimensions()) }), "image/png"_s);
+            if (auto drawableImage = imageElement->drawableImageForSourceImage(DefaultSizing { }))
+                dataURL = encodeDataURL(protect(drawableImage->image)->currentNativeImage(drawableImage->descriptor), "image/png"_s);
 
             index = indexForData(WTF::move(dataURL));
         },
@@ -955,10 +956,8 @@ int InspectorCanvas::indexForData(DuplicateDataVariant data)
         [&](const Ref<CSSStyleImageValue>& cssImageValue) {
             String dataURL = "data:,"_s;
 
-            if (RefPtr cachedImage = cssImageValue->image()) {
-                if (RefPtr image = cachedImage->image())
-                    dataURL = encodeDataURL(image->currentNativeImage(ImageDrawDescriptor { DefaultSizing { }.resolve(image->naturalDimensions()) }), "image/png"_s);
-            }
+            if (auto drawableImage = cssImageValue->drawableImage(DefaultSizing { }))
+                dataURL = encodeDataURL(protect(drawableImage->image)->currentNativeImage(drawableImage->descriptor), "image/png"_s);
 
             index = indexForData(WTF::move(dataURL));
         },

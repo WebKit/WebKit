@@ -162,18 +162,18 @@ static RefPtr<NativeImage> tryCreateNativeImageFromBitmapImageData(std::span<con
     return NativeImage::create(WTF::move(image));
 }
 
-static void tryCreateNativeImageFromData(std::span<const uint8_t> data, std::optional<FloatSize> preferredSize, CompletionHandler<void(RefPtr<NativeImage>&&)>&& completionHandler)
+static void tryCreateNativeImageFromData(std::span<const uint8_t> data, std::optional<FloatSize> preferredSize, const ImageRenditionOptions& rendition, CompletionHandler<void(RefPtr<NativeImage>&&)>&& completionHandler)
 {
     if (RefPtr nativeImage = tryCreateNativeImageFromBitmapImageData(data, preferredSize)) {
         completionHandler(WTF::move(nativeImage));
         return;
     }
-    SVGImage::tryCreateFromData(data, [preferredSize, completionHandler = WTF::move(completionHandler)](auto svgImage) mutable {
+    SVGImage::tryCreateFromData(data, [preferredSize, rendition, completionHandler = WTF::move(completionHandler)](auto svgImage) mutable {
         if (!svgImage) {
             completionHandler(nullptr);
             return;
         }
-        completionHandler(svgImage->nativeImage(ImageDrawDescriptor { ConcreteObjectSize::fixed(DefaultSizing { preferredSize }.resolve(svgImage->naturalDimensions()).size()) }));
+        completionHandler(svgImage->nativeImage(ImageDrawDescriptor { ConcreteObjectSize::fixed(DefaultSizing { preferredSize }.resolve(svgImage->naturalDimensions()).size()), rendition }));
     });
 }
 
@@ -194,23 +194,23 @@ static Vector<Ref<ShareableBitmap>> createBitmapsFromNativeImage(NativeImage& im
     return bitmaps;
 }
 
-static RefPtr<NativeImage> createNativeImageFromSVGImage(SVGImage& image, const IntSize& size)
+static RefPtr<NativeImage> createNativeImageFromSVGImage(SVGImage& image, const IntSize& size, const ImageRenditionOptions& rendition)
 {
     RefPtr buffer = ImageBuffer::create(size, RenderingMode::Unaccelerated, RenderingPurpose::Unspecified, 1, ColorSpace::SRGB(), PixelFormat::BGRA8);
     if (!buffer)
         return nullptr;
 
-    image.draw(buffer->context(), ImageDrawDescriptor { ConcreteObjectSize::fixed(size) });
+    image.draw(buffer->context(), ImageDrawDescriptor { ConcreteObjectSize::fixed(size), rendition });
 
     return ImageBuffer::sinkIntoNativeImage(WTF::move(buffer));
 }
 
-static Vector<Ref<ShareableBitmap>> createBitmapsFromSVGImage(SVGImage& image, std::span<const unsigned> lengths)
+static Vector<Ref<ShareableBitmap>> createBitmapsFromSVGImage(SVGImage& image, std::span<const unsigned> lengths, const ImageRenditionOptions& rendition)
 {
     Vector<Ref<ShareableBitmap>> bitmaps;
     for (auto length : lengths) {
         IntSize size { (int)length, (int)length };
-        RefPtr nativeImage = createNativeImageFromSVGImage(image, size);
+        RefPtr nativeImage = createNativeImageFromSVGImage(image, size, rendition);
         if (!nativeImage)
             return { };
 
@@ -224,25 +224,25 @@ static Vector<Ref<ShareableBitmap>> createBitmapsFromSVGImage(SVGImage& image, s
     return bitmaps;
 }
 
-void Image::decodeToShareableBitmaps(std::span<const uint8_t> data, std::span<const unsigned> lengths, CompletionHandler<void(Vector<Ref<ShareableBitmap>>&&)>&& completionHandler)
+void Image::decodeToShareableBitmaps(std::span<const uint8_t> data, std::span<const unsigned> lengths, const ImageRenditionOptions& rendition, CompletionHandler<void(Vector<Ref<ShareableBitmap>>&&)>&& completionHandler)
 {
     if (RefPtr nativeImage = tryCreateNativeImageFromBitmapImageData(data, std::nullopt)) {
         completionHandler(createBitmapsFromNativeImage(*nativeImage, lengths));
         return;
     }
 
-    SVGImage::tryCreateFromData(data, [lengthsVector = Vector<unsigned> { lengths }, completionHandler = WTF::move(completionHandler)](auto svgImage) mutable {
+    SVGImage::tryCreateFromData(data, [lengthsVector = Vector<unsigned> { lengths }, rendition, completionHandler = WTF::move(completionHandler)](auto svgImage) mutable {
         if (!svgImage) {
             completionHandler({ });
             return;
         }
-        completionHandler(createBitmapsFromSVGImage(*svgImage, borrow(lengthsVector)->span()));
+        completionHandler(createBitmapsFromSVGImage(*svgImage, borrow(lengthsVector)->span(), rendition));
     });
 }
 
-void Image::decodeToShareableBitmap(std::span<const uint8_t> data, std::optional<FloatSize> preferredSize, CompletionHandler<void(RefPtr<ShareableBitmap>&&)>&& completionHandler)
+void Image::decodeToShareableBitmap(std::span<const uint8_t> data, std::optional<FloatSize> preferredSize, const ImageRenditionOptions& rendition, CompletionHandler<void(RefPtr<ShareableBitmap>&&)>&& completionHandler)
 {
-    tryCreateNativeImageFromData(data, preferredSize, [completionHandler = WTF::move(completionHandler)](auto nativeImage) mutable {
+    tryCreateNativeImageFromData(data, preferredSize, rendition, [completionHandler = WTF::move(completionHandler)](auto nativeImage) mutable {
         if (!nativeImage) {
             completionHandler(nullptr);
             return;
@@ -387,16 +387,16 @@ ColorSpace Image::colorSpace(const ColorSpace& defaultColorSpace)
     return defaultColorSpace;
 }
 
-RefPtr<ShareableBitmap> Image::toShareableBitmap(ConcreteObjectSize concreteObjectSize) const
+RefPtr<ShareableBitmap> Image::toShareableBitmap(const ImageDrawDescriptor& descriptor) const
 {
-    RefPtr bitmap = ShareableBitmap::create({ IntSize(concreteObjectSize.size()) });
+    RefPtr bitmap = ShareableBitmap::create({ IntSize(descriptor.concreteObjectSize.size()) });
     if (!bitmap)
         return nullptr;
     std::unique_ptr graphicsContext = bitmap->createGraphicsContext();
     if (!graphicsContext)
         return nullptr;
 
-    const_cast<Image&>(*this).draw(*graphicsContext, ImageDrawDescriptor { concreteObjectSize });
+    const_cast<Image&>(*this).draw(*graphicsContext, descriptor);
     return bitmap;
 }
 

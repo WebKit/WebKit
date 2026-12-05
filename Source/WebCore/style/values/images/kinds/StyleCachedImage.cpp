@@ -46,9 +46,7 @@
 #include "SVGSVGElement.h"
 #include "SVGURIReference.h"
 #include "StyleComputedStyle+GettersInlines.h"
-#include "CSSParserContext.h"
-#include "CSSPropertyParserConsumer+LinkParameters.h"
-#include "StyleLinkParameters.h"
+#include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore::Style {
@@ -95,13 +93,6 @@ CachedImage::CachedImage(URL&& url, Ref<CSSImageValue>&& cssValue, Resolution<> 
         m_isPending = false;
 }
 
-Vector<CSS::ParamFunction> CachedImage::urlLinkParameters(const CSSParserContext& context, StringView fragmentDirective) const
-{
-    auto parameters = CSSPropertyParserHelpers::parseLinkParametersFromFragmentDirective(fragmentDirective, context);
-    parameters.appendRange(m_url.modifiers.linkParameters);
-    return parameters;
-}
-
 CachedImage::~CachedImage()
 {
     if (m_cachedImage && !clients().isEmpty())
@@ -138,7 +129,7 @@ RefPtr<SVGSVGElement> CachedImage::svgImageRootElement(const RenderElement& rend
     RefPtr image = dynamicDowncast<SVGImage>(protect(m_cachedImage)->image());
     if (!image)
         return nullptr;
-    return image->rootElement(descriptorForRenderer(renderer, ImageDrawDescriptor { DefaultSizing { }.resolve(image->naturalDimensions()) }));
+    return image->rootElement(descriptorForRenderer(renderer, ImageDrawDescriptor { DefaultSizing { }.resolve(image->naturalDimensions()), renditionOptionsForRenderer(renderer) }));
 }
 
 CheckedPtr<LegacyRenderSVGResourceContainer> CachedImage::uncheckedRenderSVGResource(TreeScope& treeScope, const AtomString& fragment) const
@@ -284,15 +275,12 @@ WebCore::ImageOrientation CachedImage::usedOrientation(WebCore::ImageOrientation
     return (m_cachedImage && protect(m_cachedImage)->allowsOrientationOverride()) ? orientation : WebCore::ImageOrientation::Orientation::FromImage;
 }
 
-ImageRenditionOptions CachedImage::renditionOptionsForRenderer(const RenderElement& renderer, ImageRenditionOptions rendition) const
+ImageRenditionOptions CachedImage::renditionOptionsForRenderer(const RenderElement& renderer) const
 {
-    rendition = ImageRenditionOptions::forDocument(protect(renderer.document()), WTF::move(rendition));
+    auto rendition = ImageRenditionOptions::forDocument(protect(renderer.document()));
     rendition.deviceScaleFactor = renderer.document().deviceScaleFactor();
 
-    auto fragmentURL = m_url.resolved;
-    auto fragmentDirective = fragmentURL.consumeFragmentDirective();
-    rendition.fragmentURL = WTF::move(fragmentURL);
-    rendition.linkParameters = linkParametersForResource(renderer.style().linkParameters(), urlLinkParameters(protect(renderer.document())->cssParserContext(), fragmentDirective));
+    rendition.setImageURL(protect(renderer.document()), m_url.resolved, borrow(m_url.modifiers.linkParameters.value)->span(), renderer.style().linkParameters());
     return rendition;
 }
 
@@ -536,7 +524,7 @@ ImageDrawResult CachedImage::drawNinePiece(GraphicsContext& context, const Rende
 
     auto concreteObjectSize = descriptor.concreteObjectSize;
     if (auto referenced = referencedSVGResource(renderer)) {
-        ImageDrawDescriptor patternDescriptor { concreteObjectSize, descriptor.compositeOperator, descriptor.rendition.interpolationQuality };
+        ImageDrawDescriptor patternDescriptor { concreteObjectSize, descriptor.rendition, descriptor.compositeOperator };
         return drawNinePieceUsing(context, [&](GraphicsContext& context, ConcreteObjectSize, const FloatRect& destination, const FloatRect& source) {
             return drawSVGResource(context, referenced, descriptor, destination, source);
         }, [&](GraphicsContext& context, ConcreteObjectSize pieceConcreteObjectSize, const FloatRect& destination, const FloatRect& tile, const AffineTransform& patternTransform, const FloatPoint& phase, const FloatSize& spacing) {

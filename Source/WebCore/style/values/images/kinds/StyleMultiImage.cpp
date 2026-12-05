@@ -127,11 +127,11 @@ NaturalDimensions MultiImage::naturalDimensions(const RenderElement& renderer, c
     return protect(m_selectedImage)->naturalDimensions(renderer, context);
 }
 
-ImageRenditionOptions MultiImage::renditionOptionsForRenderer(const RenderElement& renderer, ImageRenditionOptions rendition) const
+ImageRenditionOptions MultiImage::renditionOptionsForRenderer(const RenderElement& renderer) const
 {
     if (!m_selectedImage)
-        return rendition;
-    return protect(m_selectedImage)->renditionOptionsForRenderer(renderer, WTF::move(rendition));
+        return ImageRenditionOptions::withoutURL("No image is selected, so there is no URL"_s);
+    return protect(m_selectedImage)->renditionOptionsForRenderer(renderer);
 }
 
 void MultiImage::didAddFirstClient()

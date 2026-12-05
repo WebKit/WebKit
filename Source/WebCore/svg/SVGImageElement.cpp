@@ -27,12 +27,16 @@
 #include "CSSPropertyNames.h"
 #include "CachedImage.h"
 #include "ContainerNodeInlines.h"
+#include "DrawableImage.h"
 #include "HTMLParserIdioms.h"
 #include "ImageOrientation.h"
+#include "ImageRenditionOptions.h"
 #include "ImageRequestState.h"
+#include "ImageSizingContext.h"
 #include "LegacyRenderSVGImage.h"
 #include "LegacyRenderSVGResource.h"
 #include "NodeName.h"
+#include "NodeRenderStyle.h"
 #include "ReferrerPolicy.h"
 #include "RenderImageResource.h"
 #include "RenderSVGImage.h"
@@ -92,6 +96,26 @@ RefPtr<Image> SVGImageElement::sourceImage() const
 ImageOrientation SVGImageElement::orientationForSourceImage()
 {
     return ImageOrientation::Orientation::FromImage;
+}
+
+ImageRenditionOptions SVGImageElement::renditionOptionsForSourceImage()
+{
+    Ref document = this->document();
+    auto rendition = ImageRenditionOptions::forDocument(document);
+    if (CheckedPtr style = renderStyle() ? renderStyle() : computedStyle())
+        rendition.setImageURL(document, document->encodingParseURL(imageSourceURL()), { }, style->linkParametersOutOfLine());
+    else
+        rendition.setImageURL(document, document->encodingParseURL(imageSourceURL()));
+    return rendition;
+}
+
+std::optional<DrawableImage> SVGImageElement::drawableImageForSourceImage(const ImageSizingContext& sizing)
+{
+    RefPtr image = sourceImage();
+    if (!image)
+        return std::nullopt;
+    auto concreteObjectSize = sizing.resolve(image->naturalDimensions());
+    return DrawableImage { image.releaseNonNull(), ImageDrawDescriptor { concreteObjectSize, renditionOptionsForSourceImage() } };
 }
 
 bool SVGImageElement::renderingTaintsOrigin() const

@@ -376,6 +376,7 @@ void CrossfadeImage::drawCrossfade(GraphicsContext& context, const RenderElement
 #endif
             ImageDrawDescriptor inputDescriptor {
                 concreteObjectSize,
+                image->renditionOptionsForRenderer(renderer),
 #if ENABLE(ADAPTIVE_DARK_MODE)
                 invertContent(),
 #endif
