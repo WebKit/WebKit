@@ -41,7 +41,6 @@
 #define PlatformFont                    NSFont
 #define PlatformFontClass               NSFont.class
 #define PlatformImageClass              NSImage
-#define PlatformNSColorClass            NSColor
 #define PlatformNSParagraphStyle        NSParagraphStyle.class
 #define PlatformNSPresentationIntent    NSPresentationIntent.class
 #define PlatformNSShadow                NSShadow.class
@@ -56,7 +55,6 @@
 #define PlatformFont                    UIFont
 #define PlatformFontClass               PAL::getUIFontClassSingleton()
 #define PlatformImageClass              PAL::getUIImageClassSingleton()
-#define PlatformNSColorClass            getNSColorClassSingleton()
 #define PlatformNSParagraphStyle        PAL::getNSParagraphStyleClassSingleton()
 #define PlatformNSPresentationIntent    PAL::getNSPresentationIntentClassSingleton()
 #define PlatformNSShadow                PAL::getNSShadowClassSingleton()
