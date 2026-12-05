@@ -87,7 +87,7 @@ JSC::Structure* JSTestSerializablePrototype::createStructure(JSC::VM& vm, JSC::J
 void JSTestSerializablePrototype::finishCreation(VM& vm)
 {
     Base::finishCreation(vm);
-    WebCore::putDirectWithoutTransition(this, vm, vm.propertyNames->toStringTagSymbol, jsNontrivialString(vm, info()->className), JSC::PropertyAttribute::DontEnum | JSC::PropertyAttribute::ReadOnly);
+    WebCore::putDirectWithoutTransition(this, vm, JSC::Identifiers::toStringTagSymbol(), jsNontrivialString(vm, info()->className), JSC::PropertyAttribute::DontEnum | JSC::PropertyAttribute::ReadOnly);
 }
 
 const ClassInfo JSTestSerializable::s_info = { "TestSerializable"_s, &Base::s_info, nullptr, nullptr, CREATE_METHOD_TABLE(JSTestSerializable) };

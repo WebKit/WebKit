@@ -1325,7 +1325,7 @@ private:
     void initializeSuppressedErrorConstructor(LazyClassStructure::Initializer&);
 
     JS_EXPORT_PRIVATE void init(VM&);
-    void initStaticGlobals(VM&);
+    void initStaticGlobals();
     void fixupPrototypeChainWithObjectPrototype(VM&);
 
     JS_EXPORT_PRIVATE static void clearRareData(JSCell*);

@@ -403,7 +403,7 @@ JSC_DEFINE_HOST_FUNCTION(temporalPlainYearMonthPrototypeFuncToPlainDate, (JSGlob
     //   in the calendar-fields table is ~to-positive-integer-with-truncation~, which throws
     //   RangeError for any non-finite value or value ≤ 0.
     std::optional<uint8_t> itemDay;
-    JSValue dayProperty = item->get(globalObject, vm.propertyNames->day);
+    JSValue dayProperty = item->get(globalObject, Identifiers::dayAtom());
     RETURN_IF_EXCEPTION(scope, { });
     if (!dayProperty.isUndefined()) {
         double doubleDay = dayProperty.toIntegerWithTruncation(globalObject);

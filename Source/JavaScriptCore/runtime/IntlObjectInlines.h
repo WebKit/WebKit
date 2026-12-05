@@ -84,7 +84,7 @@ JSValue constructIntlInstanceWithWorkaroundForLegacyIntlConstructor(JSGlobalObje
     if (thisValue.isObject()) {
         JSObject* thisObject = asObject(thisValue);
         ASSERT(!callee->template inherits<JSBoundFunction>());
-        JSValue prototype = callee->getDirect(vm, vm.propertyNames->prototype); // Passed constructors always have `prototype` which cannot be deleted.
+        JSValue prototype = callee->getDirect(vm, Identifiers::prototypeAtom()); // Passed constructors always have `prototype` which cannot be deleted.
         ASSERT(prototype);
         bool hasInstance = JSObject::defaultHasInstance(globalObject, thisObject, prototype);
         RETURN_IF_EXCEPTION(scope, JSValue());
@@ -113,7 +113,7 @@ InstanceType* unwrapForLegacyIntlConstructor(JSGlobalObject* globalObject, JSVal
         return instance;
 
     ASSERT(!constructor->template inherits<JSBoundFunction>());
-    JSValue prototype = constructor->getDirect(vm, vm.propertyNames->prototype); // Passed constructors always have `prototype` which cannot be deleted.
+    JSValue prototype = constructor->getDirect(vm, Identifiers::prototypeAtom()); // Passed constructors always have `prototype` which cannot be deleted.
     ASSERT(prototype);
     bool hasInstance = JSObject::defaultHasInstance(globalObject, thisObject, prototype);
     RETURN_IF_EXCEPTION(scope, nullptr);

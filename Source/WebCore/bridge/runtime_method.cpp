@@ -73,7 +73,7 @@ bool RuntimeMethod::getOwnPropertySlot(JSObject* object, JSGlobalObject* exec, P
 {
     Ref vm = exec->vm();
     RuntimeMethod* thisObject = uncheckedDowncast<RuntimeMethod>(object);
-    if (propertyName == vm->propertyNames->length) {
+    if (propertyName == JSC::Identifiers::lengthAtom()) {
         slot.setCacheableCustom(thisObject, PropertyAttribute::DontDelete | PropertyAttribute::ReadOnly | PropertyAttribute::DontEnum, methodLengthGetter);
         return true;
     }

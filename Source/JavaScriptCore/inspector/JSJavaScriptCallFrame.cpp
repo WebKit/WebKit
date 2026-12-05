@@ -115,9 +115,9 @@ static JSValue valueForScopeLocation(JSGlobalObject* globalObject, const Debugge
     ASSERT(location.line && location.column);
     VM& vm = globalObject->vm();
     JSObject* result = constructEmptyObject(globalObject);
-    result->putDirect(vm, Identifier::fromString(vm, "scriptId"_s), jsString(vm, String::number(location.sourceID)));
-    result->putDirect(vm, Identifier::fromString(vm, "lineNumber"_s), jsNumber(location.line - 1));
-    result->putDirect(vm, Identifier::fromString(vm, "columnNumber"_s), jsNumber(location.column - 1));
+    result->putDirect(vm, Identifiers::scriptIdAtom(), jsString(vm, String::number(location.sourceID)));
+    result->putDirect(vm, Identifiers::lineNumberAtom(), jsNumber(location.line - 1));
+    result->putDirect(vm, Identifiers::columnNumberAtom(), jsNumber(location.column - 1));
     return result;
 }
 
@@ -137,9 +137,9 @@ JSValue JSJavaScriptCallFrame::scopeDescriptions(JSGlobalObject* globalObject)
     for (DebuggerScope::iterator iter = scopeChain->begin(); iter != end; ++iter) {
         DebuggerScope* scope = iter.get();
         JSObject* description = constructEmptyObject(globalObject);
-        description->putDirect(vm, Identifier::fromString(vm, "type"_s), valueForScopeType(scope));
-        description->putDirect(vm, Identifier::fromString(vm, "name"_s), jsString(vm, scope->name()));
-        description->putDirect(vm, Identifier::fromString(vm, "location"_s), valueForScopeLocation(globalObject, scope->location()));
+        description->putDirect(vm, Identifiers::typeAtom(), valueForScopeType(scope));
+        description->putDirect(vm, Identifiers::nameAtom(), jsString(vm, scope->name()));
+        description->putDirect(vm, Identifiers::locationAtom(), valueForScopeLocation(globalObject, scope->location()));
         array->putDirectIndex(globalObject, index++, description);
         RETURN_IF_EXCEPTION(throwScope, JSValue());
     }

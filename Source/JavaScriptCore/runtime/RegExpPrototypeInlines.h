@@ -20,7 +20,7 @@
 
 #pragma once
 
-#include "CommonIdentifiers.h"
+#include "BuiltinNames.h"
 #include "JSGlobalObject.h"
 #include "RegExpObject.h"
 #include "RegExpPrototype.h"
@@ -42,7 +42,7 @@ ALWAYS_INLINE bool regExpExecWatchpointIsValid(VM& vm, JSGlobalObject* globalObj
     if (!thisObject->hasCustomProperties())
         return true;
 
-    return thisObject->getDirectOffset(vm, vm.propertyNames->exec) == invalidOffset;
+    return thisObject->getDirectOffset(vm, Identifiers::execAtom()) == invalidOffset;
 }
 
 inline Structure* RegExpPrototype::createStructure(VM& vm, JSGlobalObject* globalObject, JSValue prototype)

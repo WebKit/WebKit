@@ -91,10 +91,10 @@ void IntlRelativeTimeFormat::initializeRelativeTimeFormat(JSGlobalObject* global
     RETURN_IF_EXCEPTION(scope, void());
 
     ResolveLocaleOptions localeOptions;
-    LocaleMatcher localeMatcher = intlOption<LocaleMatcher>(globalObject, options, vm.propertyNames->localeMatcher, { { "lookup"_s, LocaleMatcher::Lookup }, { "best fit"_s, LocaleMatcher::BestFit } }, "localeMatcher must be either \"lookup\" or \"best fit\""_s, LocaleMatcher::BestFit);
+    LocaleMatcher localeMatcher = intlOption<LocaleMatcher>(globalObject, options, Identifiers::localeMatcherAtom(), { { "lookup"_s, LocaleMatcher::Lookup }, { "best fit"_s, LocaleMatcher::BestFit } }, "localeMatcher must be either \"lookup\" or \"best fit\""_s, LocaleMatcher::BestFit);
     RETURN_IF_EXCEPTION(scope, void());
 
-    String numberingSystem = intlStringOption(globalObject, options, vm.propertyNames->numberingSystem, { }, { }, { });
+    String numberingSystem = intlStringOption(globalObject, options, Identifiers::numberingSystemAtom(), { }, { }, { });
     RETURN_IF_EXCEPTION(scope, void());
     if (!numberingSystem.isNull()) {
         if (!isUnicodeLocaleIdentifierType(numberingSystem)) {
@@ -116,7 +116,7 @@ void IntlRelativeTimeFormat::initializeRelativeTimeFormat(JSGlobalObject* global
     m_dataLocale = resolved.dataLocale;
     auto dataLocaleWithExtensions = m_numberingSystem.isNull() ? makeLossyASCIICString(m_dataLocale) : makeLossyASCIICString(makeString(m_dataLocale, "-u-nu-"_s, m_numberingSystem));
 
-    m_style = intlOption<Style>(globalObject, options, vm.propertyNames->style, { { "long"_s, Style::Long }, { "short"_s, Style::Short }, { "narrow"_s, Style::Narrow } }, "style must be either \"long\", \"short\", or \"narrow\""_s, Style::Long);
+    m_style = intlOption<Style>(globalObject, options, Identifiers::styleAtom(), { { "long"_s, Style::Long }, { "short"_s, Style::Short }, { "narrow"_s, Style::Narrow } }, "style must be either \"long\", \"short\", or \"narrow\""_s, Style::Long);
     RETURN_IF_EXCEPTION(scope, void());
     UDateRelativeDateTimeFormatterStyle icuStyle = UDAT_STYLE_LONG;
     switch (m_style) {
@@ -131,7 +131,7 @@ void IntlRelativeTimeFormat::initializeRelativeTimeFormat(JSGlobalObject* global
         break;
     }
 
-    m_numeric = intlOption<bool>(globalObject, options, vm.propertyNames->numeric, { { "always"_s, true }, { "auto"_s, false } }, "numeric must be either \"always\" or \"auto\""_s, true);
+    m_numeric = intlOption<bool>(globalObject, options, Identifiers::numericAtom(), { { "always"_s, true }, { "auto"_s, false } }, "numeric must be either \"always\" or \"auto\""_s, true);
     RETURN_IF_EXCEPTION(scope, void());
 
     UErrorCode status = U_ZERO_ERROR;
@@ -199,12 +199,12 @@ JSObject* IntlRelativeTimeFormat::resolvedOptions(JSGlobalObject* globalObject) 
 {
     VM& vm = globalObject->vm();
     JSObject* options = constructEmptyObject(globalObject);
-    options->putDirect(vm, vm.propertyNames->locale, jsNontrivialString(vm, m_locale));
-    options->putDirect(vm, vm.propertyNames->style, jsNontrivialString(vm, styleString(m_style)));
-    options->putDirect(vm, vm.propertyNames->numeric, jsNontrivialString(vm, m_numeric ? "always"_s : "auto"_s));
+    options->putDirect(vm, Identifiers::localeAtom(), jsNontrivialString(vm, m_locale));
+    options->putDirect(vm, Identifiers::styleAtom(), jsNontrivialString(vm, styleString(m_style)));
+    options->putDirect(vm, Identifiers::numericAtom(), jsNontrivialString(vm, m_numeric ? "always"_s : "auto"_s));
     if (m_numberingSystem.isNull())
         m_numberingSystem = defaultNumberingSystemForLocale(m_dataLocale);
-    options->putDirect(vm, vm.propertyNames->numberingSystem, jsNontrivialString(vm, m_numberingSystem));
+    options->putDirect(vm, Identifiers::numberingSystemAtom(), jsNontrivialString(vm, m_numberingSystem));
     return options;
 }
 

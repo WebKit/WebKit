@@ -31,6 +31,7 @@
 #include <wtf/Threading.h>
 #include <wtf/Vector.h>
 #include <wtf/text/AtomString.h>
+#include <wtf/text/AtomStrings.h>
 
 namespace TestWebKitAPI {
 
@@ -286,6 +287,49 @@ TEST(WTF, AtomStringConcurrentAddAndRemove)
     // Every reference was dropped, so none of these atoms may be left in the table.
     for (auto literal : literals)
         EXPECT_FALSE(AtomStringImpl::lookUp(literal.span8()));
+}
+
+TEST(WTF, StaticAtomStringsAreTableAtoms)
+{
+    for (auto& entry : WTF::AtomStrings::data.atoms) {
+        auto& staticImpl = static_cast<StringImpl&>(*entry.m_pointer);
+        EXPECT_TRUE(staticImpl.isAtom());
+        EXPECT_TRUE(staticImpl.isStatic());
+        EXPECT_TRUE(staticImpl.is8Bit());
+
+        Vector<Latin1Character> characters(staticImpl.span8());
+        String copy { characters.span() };
+        EXPECT_FALSE(copy.impl()->isStatic());
+        AtomString atom { copy };
+        EXPECT_EQ(atom.impl(), &staticImpl);
+        EXPECT_EQ(AtomStringImpl::lookUp(characters.span()).get(), &staticImpl);
+    }
+}
+
+TEST(WTF, OtherStaticAtomResolvesToRegisteredStaticAtom)
+{
+    static constexpr StringImpl::StaticStringImpl otherLengthData("length", StringImpl::StringAtom);
+    EXPECT_EQ(AtomString(otherLengthData).impl(), WTF::AtomStrings::lengthAtom().impl());
+    EXPECT_NE(static_cast<const StringImpl*>(WTF::AtomStrings::lengthAtom().impl()), &static_cast<const StringImpl&>(otherLengthData));
+}
+
+TEST(WTF, StaticAtomStringAccessors)
+{
+    EXPECT_EQ(WTF::AtomStrings::lengthAtom(), "length"_s);
+    EXPECT_EQ(WTF::AtomStrings::thisAtom(), "this"_s);
+    EXPECT_EQ(WTF::AtomStrings::nullKeywordAtom(), "null"_s);
+    EXPECT_FALSE(WTF::AtomStrings::nullKeywordAtom().isNull());
+    EXPECT_EQ(WTF::AtomStrings::underscoreProtoAtom(), "__proto__"_s);
+    EXPECT_EQ(WTF::AtomStrings::dollarAtom().impl(), WTF::AtomStrings::singleCharacterAtom('$').impl());
+    EXPECT_EQ(AtomString("length"_s).impl(), WTF::AtomStrings::lengthAtom().impl());
+
+    for (unsigned character = 0; character < WTF::AtomStrings::singleCharacterCount; ++character) {
+        auto& atom = WTF::AtomStrings::singleCharacterAtom(character);
+        EXPECT_EQ(atom.length(), 1u);
+        EXPECT_EQ(atom[0], character);
+        std::array<Latin1Character, 1> buffer { static_cast<Latin1Character>(character) };
+        EXPECT_EQ(atom.existingHash(), StringHasher::computeHashAndMaskTop8Bits(std::span<const Latin1Character> { buffer }));
+    }
 }
 
 } // namespace TestWebKitAPI

@@ -378,16 +378,16 @@ ALWAYS_INLINE static void fireWatchpointsAndClearStubIfNeeded(VM& vm, PropertyIn
     }
 }
 
-CacheableIdentifier nonStringPrimitiveKeyForSubscript(VM& vm, JSValue subscript)
+CacheableIdentifier nonStringPrimitiveKeyForSubscript(JSValue subscript)
 {
     if (subscript.isUndefined())
-        return CacheableIdentifier::createFromImmortalIdentifier(vm.propertyNames->undefinedKeyword.impl());
+        return CacheableIdentifier::createFromImmortalIdentifier(Identifiers::undefinedAtom().impl());
     if (subscript.isNull())
-        return CacheableIdentifier::createFromImmortalIdentifier(vm.propertyNames->nullKeyword.impl());
+        return CacheableIdentifier::createFromImmortalIdentifier(Identifiers::nullKeywordAtom().impl());
     if (subscript.isTrue())
-        return CacheableIdentifier::createFromImmortalIdentifier(vm.propertyNames->trueKeyword.impl());
+        return CacheableIdentifier::createFromImmortalIdentifier(Identifiers::trueAtom().impl());
     if (subscript.isFalse())
-        return CacheableIdentifier::createFromImmortalIdentifier(vm.propertyNames->falseKeyword.impl());
+        return CacheableIdentifier::createFromImmortalIdentifier(Identifiers::falseAtom().impl());
     return { };
 }
 
@@ -399,27 +399,27 @@ struct NonStringPrimitiveKeyInfo {
     AccessCase::AccessType transitionType;
 };
 
-static std::optional<NonStringPrimitiveKeyInfo> nonStringPrimitiveKeyInfoForUID(VM& vm, UniquedStringImpl* uid)
+static std::optional<NonStringPrimitiveKeyInfo> nonStringPrimitiveKeyInfoForUID(UniquedStringImpl* uid)
 {
-    if (uid == vm.propertyNames->undefinedKeyword.impl()) {
+    if (uid == Identifiers::undefinedAtom().impl()) {
         return NonStringPrimitiveKeyInfo {
             uid, AccessCase::IndexedUndefinedKeyLoad, AccessCase::IndexedUndefinedKeyMiss,
             AccessCase::IndexedUndefinedKeyReplace, AccessCase::IndexedUndefinedKeyTransition
         };
     }
-    if (uid == vm.propertyNames->nullKeyword.impl()) {
+    if (uid == Identifiers::nullKeywordAtom().impl()) {
         return NonStringPrimitiveKeyInfo {
             uid, AccessCase::IndexedNullKeyLoad, AccessCase::IndexedNullKeyMiss,
             AccessCase::IndexedNullKeyReplace, AccessCase::IndexedNullKeyTransition
         };
     }
-    if (uid == vm.propertyNames->trueKeyword.impl()) {
+    if (uid == Identifiers::trueAtom().impl()) {
         return NonStringPrimitiveKeyInfo {
             uid, AccessCase::IndexedTrueKeyLoad, AccessCase::IndexedTrueKeyMiss,
             AccessCase::IndexedTrueKeyReplace, AccessCase::IndexedTrueKeyTransition
         };
     }
-    if (uid == vm.propertyNames->falseKeyword.impl()) {
+    if (uid == Identifiers::falseAtom().impl()) {
         return NonStringPrimitiveKeyInfo {
             uid, AccessCase::IndexedFalseKeyLoad, AccessCase::IndexedFalseKeyMiss,
             AccessCase::IndexedFalseKeyReplace, AccessCase::IndexedFalseKeyTransition
@@ -489,8 +489,8 @@ static InlineCacheAction tryCacheGetBy(JSGlobalObject* globalObject, CodeBlock* 
 
         RefPtr<AccessCase> newCase;
 
-        if (propertyName == vm.propertyNames->length) {
-            auto lengthPropertyName = CacheableIdentifier::createFromImmortalIdentifier(vm.propertyNames->length.impl());
+        if (propertyName == Identifiers::lengthAtom()) {
+            auto lengthPropertyName = CacheableIdentifier::createFromImmortalIdentifier(Identifiers::lengthAtom().impl());
             if (isJSArray(baseCell)) {
                 if (propertyCache.cacheType() == CacheType::Unset
                     && slot.slotBase() == baseCell
@@ -528,9 +528,9 @@ static InlineCacheAction tryCacheGetBy(JSGlobalObject* globalObject, CodeBlock* 
             }
         }
 
-        if (!newCase && propertyName == vm.propertyNames->lastIndex) {
+        if (!newCase && propertyName == Identifiers::lastIndexAtom()) {
             if (is<RegExpObject>(baseCell))
-                newCase = AccessCase::create(vm, codeBlock, AccessCase::RegExpLastIndexLoad, CacheableIdentifier::createFromImmortalIdentifier(vm.propertyNames->lastIndex.impl()));
+                newCase = AccessCase::create(vm, codeBlock, AccessCase::RegExpLastIndexLoad, CacheableIdentifier::createFromImmortalIdentifier(Identifiers::lastIndexAtom().impl()));
         }
 
         if (!propertyName.isSymbol() && baseCell->inherits<JSModuleNamespaceObject>() && !slot.isUnset()) {
@@ -726,7 +726,7 @@ static InlineCacheAction tryCacheGetBy(JSGlobalObject* globalObject, CodeBlock* 
         if (isNonStringPrimitiveKey) {
             if (!newCase)
                 return GiveUpOnCache;
-            auto keyInfo = nonStringPrimitiveKeyInfoForUID(vm, propertyName.uid());
+            auto keyInfo = nonStringPrimitiveKeyInfoForUID(propertyName.uid());
             ASSERT(keyInfo);
             switch (newCase->type()) {
             case AccessCase::Load:
@@ -1053,10 +1053,10 @@ static InlineCacheAction tryCachePutBy(JSGlobalObject* globalObject, CodeBlock* 
 
         RefPtr<AccessCase> newCase;
 
-        if (propertyName == vm.propertyNames->length) {
+        if (propertyName == Identifiers::lengthAtom()) {
             if (baseCell->type() == ArrayType)
                 newCase = AccessCase::create(vm, codeBlock, AccessCase::ArrayLengthStore, propertyName);
-        } else if (propertyName == vm.propertyNames->lastIndex) {
+        } else if (propertyName == Identifiers::lastIndexAtom()) {
             if (is<RegExpObject>(baseCell))
                 newCase = AccessCase::create(vm, codeBlock, AccessCase::RegExpLastIndexStore, propertyName);
         }
@@ -1317,7 +1317,7 @@ static InlineCacheAction tryCachePutBy(JSGlobalObject* globalObject, CodeBlock* 
         if (isNonStringPrimitiveKey) {
             if (!newCase)
                 return GiveUpOnCache;
-            auto keyInfo = nonStringPrimitiveKeyInfoForUID(vm, propertyName.uid());
+            auto keyInfo = nonStringPrimitiveKeyInfoForUID(propertyName.uid());
             ASSERT(keyInfo);
             switch (newCase->type()) {
             case AccessCase::Replace:

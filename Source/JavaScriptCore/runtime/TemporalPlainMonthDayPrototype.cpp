@@ -270,13 +270,13 @@ JSC_DEFINE_HOST_FUNCTION(temporalPlainMonthDayPrototypeFuncToPlainDate, (JSGloba
     TemporalCore::CalendarFieldsIn merged;
     bool calHasEras = TemporalCore::calendarHasEras(calendarId);
     if (calHasEras) {
-        JSValue eraProp = item->get(globalObject, Identifier::fromString(vm, "era"_s));
+        JSValue eraProp = item->get(globalObject, Identifiers::eraAtom());
         RETURN_IF_EXCEPTION(scope, { });
         if (!eraProp.isUndefined()) {
             merged.era = eraProp.toWTFString(globalObject);
             RETURN_IF_EXCEPTION(scope, { });
         }
-        JSValue eraYearProp = item->get(globalObject, Identifier::fromString(vm, "eraYear"_s));
+        JSValue eraYearProp = item->get(globalObject, Identifiers::eraYearAtom());
         RETURN_IF_EXCEPTION(scope, { });
         if (!eraYearProp.isUndefined()) {
             double ey = eraYearProp.toIntegerWithTruncation(globalObject);
@@ -286,7 +286,7 @@ JSC_DEFINE_HOST_FUNCTION(temporalPlainMonthDayPrototypeFuncToPlainDate, (JSGloba
             merged.eraYear = clampTo<int32_t>(ey);
         }
     }
-    JSValue yearProp = item->get(globalObject, vm.propertyNames->year);
+    JSValue yearProp = item->get(globalObject, Identifiers::yearAtom());
     RETURN_IF_EXCEPTION(scope, { });
     if (!yearProp.isUndefined()) {
         double y = yearProp.toIntegerWithTruncation(globalObject);

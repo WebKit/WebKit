@@ -35,7 +35,7 @@
 
 namespace JSC {
 
-static std::expected<RefPtr<ScriptFetchParameters>, std::tuple<ErrorType, String>> tryCreateAttributes(VM& vm, ImportAttributesListNode* attributesList)
+static std::expected<RefPtr<ScriptFetchParameters>, std::tuple<ErrorType, String>> tryCreateAttributes(ImportAttributesListNode* attributesList)
 {
     if (!attributesList)
         return RefPtr<ScriptFetchParameters> { };
@@ -45,14 +45,14 @@ static std::expected<RefPtr<ScriptFetchParameters>, std::tuple<ErrorType, String
     std::optional<ScriptFetchParameters::Type> type;
     for (auto& attribute : attributesList->attributes()) {
         SUPPRESS_UNCOUNTED_LOCAL UniquedStringImpl* key = std::get<0>(attribute);
-        if (key != vm.propertyNames->type.impl())
+        if (key != Identifiers::typeAtom().impl())
             return makeUnexpected(std::tuple { ErrorType::SyntaxError, makeString("Import attribute \""_s, StringView { key }, "\" is not supported"_s) });
     }
 
     for (auto& attribute : attributesList->attributes()) {
         SUPPRESS_UNCOUNTED_LOCAL UniquedStringImpl* key = std::get<0>(attribute);
         SUPPRESS_UNCOUNTED_LOCAL UniquedStringImpl* value = std::get<1>(attribute);
-        if (key == vm.propertyNames->type.impl()) {
+        if (key == Identifiers::typeAtom().impl()) {
             SUPPRESS_UNCOUNTED_ARG type = ScriptFetchParameters::parseType(value);
 
             if (type == ScriptFetchParameters::Type::Text && !Options::useImportText())
@@ -88,7 +88,7 @@ bool SourceElements::analyzeModule(ModuleAnalyzer& analyzer)
 
 bool ImportDeclarationNode::analyzeModule(ModuleAnalyzer& analyzer)
 {
-    auto result = tryCreateAttributes(analyzer.vm(), attributesList());
+    auto result = tryCreateAttributes(attributesList());
     if (!result) {
         analyzer.fail(WTF::move(result.error()));
         return false;
@@ -101,7 +101,7 @@ bool ImportDeclarationNode::analyzeModule(ModuleAnalyzer& analyzer)
     analyzer.appendRequestedModule(moduleName, WTF::move(result.value()), phase);
     for (auto* specifier : m_specifierList->specifiers()) {
         SUPPRESS_UNCOUNTED_ARG analyzer.moduleRecord()->addImportEntry(JSModuleRecord::ImportEntry {
-            specifier->importedName() == vm.propertyNames->starNamespacePrivateName.impl()
+            specifier->importedName() == Identifiers::starNamespacePrivateName().impl()
                 ? JSModuleRecord::ImportEntryType::Namespace : JSModuleRecord::ImportEntryType::Single,
             phase,
             moduleRequestType,
@@ -115,7 +115,7 @@ bool ImportDeclarationNode::analyzeModule(ModuleAnalyzer& analyzer)
 
 bool ExportAllDeclarationNode::analyzeModule(ModuleAnalyzer& analyzer)
 {
-    auto result = tryCreateAttributes(analyzer.vm(), attributesList());
+    auto result = tryCreateAttributes(attributesList());
     if (!result) {
         analyzer.fail(WTF::move(result.error()));
         return false;
@@ -144,7 +144,7 @@ bool ExportNamedDeclarationNode::analyzeModule(ModuleAnalyzer& analyzer)
         return true;
 
     VM& vm = analyzer.vm();
-    auto result = tryCreateAttributes(vm, attributesList());
+    auto result = tryCreateAttributes(attributesList());
     if (!result) {
         analyzer.fail(WTF::move(result.error()));
         return false;
@@ -163,7 +163,7 @@ bool ExportNamedDeclarationNode::analyzeModule(ModuleAnalyzer& analyzer)
         // export * as v from "mod"
         //
         // If it is namespace export, we should use createNamespace.
-        if (specifier->localName() == vm.propertyNames->starNamespacePrivateName.impl())
+        if (specifier->localName() == Identifiers::starNamespacePrivateName().impl())
             SUPPRESS_UNCOUNTED_ARG analyzer.moduleRecord()->addExportEntry(JSModuleRecord::ExportEntry::createNamespace(Identifier::fromUid(vm, specifier->exportedName()), moduleName, moduleRequestType));
         else
             SUPPRESS_UNCOUNTED_ARG analyzer.moduleRecord()->addExportEntry(JSModuleRecord::ExportEntry::createIndirect(Identifier::fromUid(vm, specifier->exportedName()), Identifier::fromUid(vm, specifier->localName()), moduleName, moduleRequestType));

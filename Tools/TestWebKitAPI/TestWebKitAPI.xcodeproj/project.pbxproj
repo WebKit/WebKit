@@ -851,13 +851,13 @@
 		07C913DA2F820CCA003A09D8 /* Exceptions for "Tests" folder in "TestWebKitAPILibrary" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
-				JavaScriptCore/CommonIdentifiers.cpp,
 				JavaScriptCore/DisallowVMEntry.cpp,
 				JavaScriptCore/InspectorConsoleMessage.cpp,
 				JavaScriptCore/JSRunLoopTimer.mm,
 				JavaScriptCore/MarkedVector.cpp,
 				JavaScriptCore/PropertySlot.cpp,
 				JavaScriptCore/RegularExpression.cpp,
+				JavaScriptCore/StaticIdentifiers.cpp,
 				JavaScriptCore/StrongBlock.cpp,
 				JavaScriptCore/WeakSet.cpp,
 				Misc/TestRunnerTests.cpp,

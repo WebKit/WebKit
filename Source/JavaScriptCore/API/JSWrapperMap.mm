@@ -115,7 +115,7 @@ static bool constructorHasInstance(JSContextRef ctx, JSObjectRef constructorRef,
 
     JSC::JSObject* constructor = toJS(constructorRef);
     JSC::JSValue instance = toJS(globalObject, possibleInstance);
-    return JSC::JSObject::defaultHasInstance(globalObject, instance, constructor->get(globalObject, vm.propertyNames->prototype));
+    return JSC::JSObject::defaultHasInstance(globalObject, instance, constructor->get(globalObject, JSC::Identifiers::prototypeAtom()));
 }
 
 static JSC::JSObject* makeWrapper(JSContextRef ctx, JSClassRef jsClass, id wrappedObject)

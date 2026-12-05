@@ -2365,12 +2365,12 @@ private:
                 && !m_graph.hasExitSite(node->origin.semantic, BadIndexingType)
                 && !m_graph.hasExitSite(node->origin.semantic, ExoticObjectMode)) {
                 
-                if (uid == vm().propertyNames->length.impl()) {
+                if (uid == Identifiers::lengthAtom().impl()) {
                     attemptToMakeGetArrayLength(node);
                     break;
                 }
 
-                if (uid == vm().propertyNames->lastIndex.impl()
+                if (uid == Identifiers::lastIndexAtom().impl()
                     && node->child1()->shouldSpeculateRegExpObject()) {
                     node->setOp(GetRegExpObjectLastIndex);
                     node->clearFlags(NodeMustGenerate);
@@ -2380,7 +2380,7 @@ private:
             }
 
             if (node->child1()->shouldSpeculateNumber()) {
-                if (uid == vm().propertyNames->toString.impl()) {
+                if (uid == Identifiers::toStringAtom().impl()) {
                     if (m_graph.isWatchingNumberToStringWatchpoint(node)) {
                         JSGlobalObject* globalObject = m_graph.globalObjectFor(node->origin.semantic);
                         if (node->child1()->shouldSpeculateInt32()) {
@@ -2438,7 +2438,7 @@ private:
                 && !m_graph.hasExitSite(node->origin.semantic, ExoticObjectMode)) {
                 UniquedStringImpl* uid = node->cacheableIdentifier().uid();
                 
-                if (uid == vm().propertyNames->lastIndex.impl()
+                if (uid == Identifiers::lastIndexAtom().impl()
                     && node->child1()->shouldSpeculateRegExpObject()) {
                     node->convertToSetRegExpObjectLastIndex();
                     fixEdge<RegExpObjectUse>(node->child1());

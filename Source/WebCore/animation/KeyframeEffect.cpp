@@ -1159,7 +1159,7 @@ ExceptionOr<void> KeyframeEffect::processKeyframes(JSGlobalObject& lexicalGlobal
     Vector<ParsedKeyframe> parsedKeyframes;
 
     // 3. Let method be the result of GetMethod(object, @@iterator).
-    auto method = keyframesInput.get()->get(&lexicalGlobalObject, vm.propertyNames->iteratorSymbol);
+    auto method = keyframesInput.get()->get(&lexicalGlobalObject, JSC::Identifiers::iteratorSymbol());
 
     // 4. Check the completion record of method.
     RETURN_IF_EXCEPTION(scope, Exception { ExceptionCode::TypeError });

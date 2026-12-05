@@ -219,17 +219,17 @@ bool addErrorInfo(VM& vm, Vector<StackFrame>* stackTrace, JSObject* obj)
         LineColumn lineColumn;
         String sourceURL;
         getLineColumnAndSource(vm, stackTrace, lineColumn, sourceURL);
-        obj->putDirect(vm, vm.propertyNames->line, jsNumber(lineColumn.line));
-        obj->putDirect(vm, vm.propertyNames->column, jsNumber(lineColumn.column));
+        obj->putDirect(vm, Identifiers::lineAtom(), jsNumber(lineColumn.line));
+        obj->putDirect(vm, Identifiers::columnAtom(), jsNumber(lineColumn.column));
         if (!sourceURL.isEmpty())
-            obj->putDirect(vm, vm.propertyNames->sourceURL, jsString(vm, WTF::move(sourceURL)));
+            obj->putDirect(vm, Identifiers::sourceURLAtom(), jsString(vm, WTF::move(sourceURL)));
 
-        obj->putDirect(vm, vm.propertyNames->stack, jsString(vm, Interpreter::stackTraceAsString(vm, *stackTrace)), static_cast<unsigned>(PropertyAttribute::DontEnum));
+        obj->putDirect(vm, Identifiers::stackAtom(), jsString(vm, Interpreter::stackTraceAsString(vm, *stackTrace)), static_cast<unsigned>(PropertyAttribute::DontEnum));
 
         return true;
     }
 
-    obj->putDirect(vm, vm.propertyNames->stack, vm.smallStrings.emptyString(), static_cast<unsigned>(PropertyAttribute::DontEnum));
+    obj->putDirect(vm, Identifiers::stackAtom(), vm.smallStrings.emptyString(), static_cast<unsigned>(PropertyAttribute::DontEnum));
     return false;
 }
 
@@ -258,9 +258,9 @@ JSObject* addErrorInfo(VM& vm, JSObject* error, int line, const SourceCode& sour
     // the column at which the exception was thrown.
     // https://bugs.webkit.org/show_bug.cgi?id=176673
     if (line != -1)
-        error->putDirect(vm, vm.propertyNames->line, jsNumber(line));
+        error->putDirect(vm, Identifiers::lineAtom(), jsNumber(line));
     if (!sourceURL.isNull())
-        error->putDirect(vm, vm.propertyNames->sourceURL, jsString(vm, sourceURL));
+        error->putDirect(vm, Identifiers::sourceURLAtom(), jsString(vm, sourceURL));
     return error;
 }
 
@@ -277,11 +277,11 @@ JSObject* createTypeErrorCopy(JSGlobalObject* globalObject, JSValue error)
         auto structure = error.asCell()->structure();
         if (!structure->isProxy()) {
             auto slot = PropertySlot(error, PropertySlot::InternalMethodType::GetOwnProperty);
-            bool found = error.getOwnPropertySlot(globalObject, vm.propertyNames->message, slot);
+            bool found = error.getOwnPropertySlot(globalObject, Identifiers::messageAtom(), slot);
             RETURN_IF_EXCEPTION(scope, { });
             if (found) {
                 if (slot.isValue()) {
-                    JSValue message = slot.getValue(globalObject, vm.propertyNames->message);
+                    JSValue message = slot.getValue(globalObject, Identifiers::messageAtom());
                     RETURN_IF_EXCEPTION(scope, { });
                     errorString = message.toWTFString(globalObject);
                     RETURN_IF_EXCEPTION(scope, { });

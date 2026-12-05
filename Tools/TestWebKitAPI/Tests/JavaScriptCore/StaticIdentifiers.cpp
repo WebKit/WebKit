@@ -26,7 +26,7 @@
 #include "config.h"
 
 #include <JavaScriptCore/APICast.h>
-#include <JavaScriptCore/CommonIdentifiers.h>
+#include <JavaScriptCore/BuiltinNames.h>
 #include <JavaScriptCore/JSContextRef.h>
 #include <JavaScriptCore/JSGlobalObject.h>
 #include <JavaScriptCore/JSStringRef.h>
@@ -34,6 +34,7 @@
 #include <JavaScriptCore/VM.h>
 #include <wtf/Threading.h>
 #include <wtf/text/AtomStringImpl.h>
+#include <wtf/text/AtomStrings.h>
 #include <wtf/text/MakeString.h>
 #include <wtf/text/WTFString.h>
 
@@ -65,43 +66,45 @@ static String evaluate(JSGlobalContextRef context, const char* script)
 static constexpr auto builtinsScript = "[3, 1, 2].sort().map(x => x * 2).join() + Array.from(new Set([1, 1, 2])).length + Promise.resolve(1).constructor.name";
 static constexpr auto builtinsScriptResult = "2,4,62Promise"_s;
 
-// Only CommonIdentifiers interns this name unless the sampling profiler is exposed.
-static bool commonIdentifiersExist()
+// Only JavaScriptCore names this string, so it is in the atom table only because it is a static atom.
+static bool isStaticAtomInTable()
 {
-    return !!AtomStringImpl::lookUp("__dumpAndClearSamplingProfilerSamples"_span8);
+    RefPtr atom = AtomStringImpl::lookUp("__dumpAndClearSamplingProfilerSamples"_span8);
+    return atom && atom.get() == WTF::AtomStrings::__dumpAndClearSamplingProfilerSamplesAtom().impl() && atom->isStatic();
 }
 
-TEST(JavaScriptCore_CommonIdentifiers, SharedByAllVMs)
+TEST(JavaScriptCore_StaticIdentifiers, ExistWithoutAnyVM)
+{
+    EXPECT_TRUE(isStaticAtomInTable());
+    EXPECT_EQ(&JSC::Identifiers::lengthAtom().string(), &WTF::AtomStrings::lengthAtom());
+    EXPECT_EQ(JSC::BuiltinNames::singleton().lookUpWellKnownSymbol(String("iterator"_s)), JSC::Identifiers::iteratorSymbol().impl());
+}
+
+TEST(JavaScriptCore_StaticIdentifiers, SharedByAllVMs)
 {
     JSGlobalContextRef first = JSGlobalContextCreate(nullptr);
     JSGlobalContextRef second = JSGlobalContextCreate(nullptr);
     EXPECT_NE(&toJS(first)->vm(), &toJS(second)->vm());
-    EXPECT_EQ(toJS(first)->vm().propertyNames.ptr(), toJS(second)->vm().propertyNames.ptr());
-
     JSGlobalContextRelease(first);
     EXPECT_EQ(evaluate(second, builtinsScript), builtinsScriptResult);
     JSGlobalContextRelease(second);
 }
 
-TEST(JavaScriptCore_CommonIdentifiers, RecreatedAfterLastVMIsDestroyed)
+TEST(JavaScriptCore_StaticIdentifiers, SurviveVMTeardown)
 {
-    if (commonIdentifiersExist())
-        GTEST_SKIP() << "Another VM in this process keeps CommonIdentifiers alive.";
-
     for (unsigned i = 0; i < 3; ++i) {
         JSGlobalContextRef context = JSGlobalContextCreate(nullptr);
-        EXPECT_TRUE(commonIdentifiersExist());
         EXPECT_EQ(evaluate(context, builtinsScript), builtinsScriptResult);
         JSGlobalContextRelease(context);
-        EXPECT_FALSE(commonIdentifiersExist());
+        EXPECT_TRUE(isStaticAtomInTable());
     }
 }
 
-TEST(JavaScriptCore_CommonIdentifiers, VMsCreatedAndDestroyedConcurrently)
+TEST(JavaScriptCore_StaticIdentifiers, VMsCreatedAndDestroyedConcurrently)
 {
     Vector<Ref<Thread>> threads;
     for (unsigned i = 0; i < 4; ++i) {
-        threads.append(Thread::create("CommonIdentifiers test"_s, [] {
+        threads.append(Thread::create("StaticIdentifiers test"_s, [] {
             for (unsigned j = 0; j < 10; ++j) {
                 JSGlobalContextRef context = JSGlobalContextCreate(nullptr);
                 EXPECT_EQ(evaluate(context, builtinsScript), builtinsScriptResult);

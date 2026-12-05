@@ -57,7 +57,7 @@ static bool getOwnPropertySlotCommon(JSLocation& thisObject, JSGlobalObject& lex
     // https://html.spec.whatwg.org/#crossorigingetownpropertyhelper-(-o,-p-)
 
     // We only allow access to Location.replace() cross origin.
-    if (propertyName == vm.propertyNames->replace) {
+    if (propertyName == JSC::Identifiers::replaceAtom()) {
         auto* entry = JSLocation::info()->staticPropHashTable->entry(propertyName);
         auto* jsFunction = thisObject.realm()->createCrossOriginFunction(&lexicalGlobalObject, propertyName, entry->function(), entry->functionLength());
         slot.setValue(&thisObject, PropertyAttribute::ReadOnly | PropertyAttribute::DontEnum, jsFunction);
@@ -73,7 +73,7 @@ static bool getOwnPropertySlotCommon(JSLocation& thisObject, JSGlobalObject& lex
         return true;
     }
 
-    if (handleCommonCrossOriginProperties(&thisObject, vm, propertyName, slot))
+    if (handleCommonCrossOriginProperties(&thisObject, propertyName, slot))
         return true;
 
     throwSecurityError(lexicalGlobalObject, scope, message);

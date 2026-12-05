@@ -772,7 +772,7 @@ Vector<String> canonicalizeLocaleList(JSGlobalObject* globalObject, JSValue loca
     }
 
     // 6. Let len be ToLength(Get(O, "length")).
-    JSValue lengthProperty = localesObject->get(globalObject, vm.propertyNames->length);
+    JSValue lengthProperty = localesObject->get(globalObject, Identifiers::lengthAtom());
     RETURN_IF_EXCEPTION(scope, Vector<String>());
 
     uint64_t length = lengthProperty.toLength(globalObject);
@@ -1139,7 +1139,7 @@ JSValue supportedLocales(JSGlobalObject* globalObject, const LocaleSet& availabl
     JSObject* options = intlCoerceOptionsToObject(globalObject, optionsValue);
     RETURN_IF_EXCEPTION(scope, JSValue());
 
-    LocaleMatcher localeMatcher = intlOption<LocaleMatcher>(globalObject, options, vm.propertyNames->localeMatcher, { { "lookup"_s, LocaleMatcher::Lookup }, { "best fit"_s, LocaleMatcher::BestFit } }, "localeMatcher must be either \"lookup\" or \"best fit\""_s, LocaleMatcher::BestFit);
+    LocaleMatcher localeMatcher = intlOption<LocaleMatcher>(globalObject, options, Identifiers::localeMatcherAtom(), { { "lookup"_s, LocaleMatcher::Lookup }, { "best fit"_s, LocaleMatcher::BestFit } }, "localeMatcher must be either \"lookup\" or \"best fit\""_s, LocaleMatcher::BestFit);
     RETURN_IF_EXCEPTION(scope, JSValue());
 
     if (localeMatcher == LocaleMatcher::BestFit)

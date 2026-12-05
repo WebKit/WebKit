@@ -140,7 +140,7 @@ JITGetByIdGenerator::JITGetByIdGenerator(
     CodeBlock* codeBlock, CompileTimePropertyInlineCache propertyCache, JITType jitType, CodeOrigin codeOrigin, CallSiteIndex callSite, const RegisterSet& usedRegisters,
     CacheableIdentifier propertyName, GPRReg base, GPRReg value, GPRReg propertyCacheGPR, AccessType accessType, CacheType cacheType)
     : JITByIdGenerator(codeBlock, propertyCache, jitType, codeOrigin, accessType, base, value)
-    , m_isLengthAccess(codeBlock && propertyName.uid() == codeBlock->vm().propertyNames->length.impl())
+    , m_isLengthAccess(codeBlock && propertyName.uid() == Identifiers::lengthAtom().impl())
     , m_cacheType(cacheType)
 {
     RELEASE_ASSERT(base != InvalidGPRReg);

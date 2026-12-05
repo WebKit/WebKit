@@ -198,7 +198,7 @@ bool JSValue::putToPrimitive(JSGlobalObject* globalObject, PropertyName property
     if (std::optional<uint32_t> index = parseIndex(propertyName))
         RELEASE_AND_RETURN(scope, putToPrimitiveByIndex(globalObject, index.value(), value, slot.isStrictMode()));
 
-    if (isString() && propertyName.uid() == vm.propertyNames->length.impl())
+    if (isString() && propertyName.uid() == Identifiers::lengthAtom().impl())
         return typeError(globalObject, scope, slot.isStrictMode(), ReadonlyPropertyWriteError);
     // Check if there are any setters or getters in the prototype chain
     JSObject* obj = synthesizePrototype(globalObject);
@@ -380,13 +380,13 @@ String JSValue::toWTFStringSlowCase(JSGlobalObject* globalObject) const
     if (isDouble())
         return vm.numericStrings.add(asDouble());
     if (isTrue())
-        return vm.propertyNames->trueKeyword.string();
+        return Identifiers::trueAtom().string();
     if (isFalse())
-        return vm.propertyNames->falseKeyword.string();
+        return Identifiers::falseAtom().string();
     if (isNull())
-        return vm.propertyNames->nullKeyword.string();
+        return Identifiers::nullKeywordAtom().string();
     if (isUndefined())
-        return vm.propertyNames->undefinedKeyword.string();
+        return Identifiers::undefinedAtom().string();
     JSString* string = toString(globalObject);
     RETURN_IF_EXCEPTION(scope, { });
     RELEASE_AND_RETURN(scope, string->value(globalObject));

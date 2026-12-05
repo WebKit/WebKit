@@ -58,8 +58,6 @@ public:
     WTF_EXPORT_PRIVATE static bool isInAtomStringTable(StringImpl*);
 #endif
 
-    WTF_EXPORT_PRIVATE static void reserveTableCapacityIfEmpty(unsigned);
-
 private:
     AtomStringImpl() = delete;
     ~AtomStringImpl();

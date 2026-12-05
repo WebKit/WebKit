@@ -44,7 +44,7 @@ std::optional<WebAssemblyCompileOptions> WebAssemblyCompileOptions::tryCreate(JS
     auto scope = DECLARE_THROW_SCOPE(vm);
 
     // Check for the 'importedStringConstants' entry
-    JSValue importedStringConstantsValue = optionsObject->get(globalObject, PropertyName(Identifier::fromString(vm, "importedStringConstants"_s)));
+    JSValue importedStringConstantsValue = optionsObject->get(globalObject, PropertyName(Identifiers::importedStringConstantsAtom()));
     RETURN_IF_EXCEPTION(scope, std::nullopt);
     if (importedStringConstantsValue.isString()) {
         auto importedStringConstants = asString(importedStringConstantsValue)->value(globalObject);
@@ -57,7 +57,7 @@ std::optional<WebAssemblyCompileOptions> WebAssemblyCompileOptions::tryCreate(JS
     }
 
     // Check for the 'builtins' entry, qualifying builtin set names in the process.
-    JSValue builtinsValue = optionsObject->get(globalObject, PropertyName(Identifier::fromString(vm, "builtins"_s)));
+    JSValue builtinsValue = optionsObject->get(globalObject, PropertyName(Identifiers::builtinsAtom()));
     RETURN_IF_EXCEPTION(scope, std::nullopt);
     if (builtinsValue.isObject()) {
         bool sawBadEntries = false;
