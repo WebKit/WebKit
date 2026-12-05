@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<div id="wrapped" style="width: min-content">abc<b>&#x1680;def</b></div>
+<div id="wrappedInSameText" style="width: min-content">abc&#x1680;def</div>
+<div id="editable" contenteditable>abc&#x1680;</div>
+<pre id="log"></pre>
+<script>
+if (window.testRunner)
+    testRunner.dumpAsText();
+
+// innerText leaves out the U+1680 OGHAM SPACE MARK that line layout trims at the end of the line, but editing keeps it in the text.
+function codePoints(string)
+{
+    return Array.from(string).map(character => "U+" + character.codePointAt(0).toString(16).toUpperCase().padStart(4, "0")).join(" ");
+}
+
+let output = [];
+output.push("innerText of wrapped: " + codePoints(document.getElementById("wrapped").innerText));
+output.push("innerText of wrappedInSameText: " + codePoints(document.getElementById("wrappedInSameText").innerText));
+let editable = document.getElementById("editable");
+editable.focus();
+getSelection().collapse(editable.firstChild, 3);
+document.execCommand("insertText", false, "x");
+output.push("text after typing before the trimmed mark: " + codePoints(editable.textContent));
+document.getElementById("log").textContent = output.join("\n");
+</script>

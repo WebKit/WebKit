@@ -1,0 +1,6 @@
+abcdef
+abcdef
+abcx
+innerText of wrapped: U+0061 U+0062 U+0063 U+0064 U+0065 U+0066
+innerText of wrappedInSameText: U+0061 U+0062 U+0063 U+0064 U+0065 U+0066
+text after typing before the trimmed mark: U+0061 U+0062 U+0063 U+0078 U+1680

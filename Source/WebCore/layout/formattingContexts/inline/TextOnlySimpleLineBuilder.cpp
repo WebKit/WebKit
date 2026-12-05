@@ -166,7 +166,7 @@ std::optional<LineLayoutResult> TextOnlySimpleLineBuilder::placeSingleCharacterC
     if (m_inlineItemList.size() != 1)
         return { };
     auto* inlineTextItem = dynamicDowncast<InlineTextItem>(m_inlineItemList[0]);
-    if (!inlineTextItem || inlineTextItem->length() > 1 || inlineTextItem->isWhitespace())
+    if (!inlineTextItem || inlineTextItem->length() > 1 || inlineTextItem->isWhitespace() || inlineTextItem->hasTrimmableTrailingOghamSpaceMark())
         return { };
     ASSERT(lineInput.needsLayoutRange.start.index + 1 == lineInput.needsLayoutRange.end.index && !lineInput.needsLayoutRange.start.offset && !lineInput.needsLayoutRange.end.offset);
 
