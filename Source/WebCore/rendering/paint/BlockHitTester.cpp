@@ -134,7 +134,7 @@ bool BlockHitTester::hitTestBlock(RenderBlock& block, const HitTestRequest& requ
             return true;
     }
 
-    if (!BoxHitTester::hitTestBorderRadius(block, location, accumulatedOffset))
+    if (!BoxHitTester::hitTestBorderContour(block, location, accumulatedOffset))
         return false;
 
     // Now hit test our background
@@ -417,7 +417,7 @@ bool BlockHitTester::hitTestSubtree()
                 updateEnclosingBlocks(depth - 1);
                 return true;
             }
-            if (!BoxHitTester::hitTestBorderRadius(block, m_location, accumulatedOffset))
+            if (!BoxHitTester::hitTestBorderContour(block, m_location, accumulatedOffset))
                 break;
             if (isBackgroundAction(entered.action)) {
                 LayoutRect boundsRect(adjustedLocation, block->borderBoxSize());
