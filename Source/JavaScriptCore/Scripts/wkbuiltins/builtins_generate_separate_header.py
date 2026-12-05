@@ -94,6 +94,10 @@ class FunctionExecutable;
             ),
 
             (["WebCore"],
+                ("JavaScriptCore", "builtins/BuiltinNames.h"),
+            ),
+
+            (["WebCore"],
                 ("JavaScriptCore", "builtins/BuiltinUtils.h"),
             ),
 
@@ -109,6 +113,10 @@ class FunctionExecutable;
 
             (["WebCore"],
                 ("JavaScriptCore", "heap/SlotVisitorInlines.h"),
+            ),
+
+            (["WebCore"],
+                ("wtf", "NeverDestroyed.h"),
             ),
         ]
 

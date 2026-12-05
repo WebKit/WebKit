@@ -51,6 +51,7 @@
 #include <JavaScriptCore/CodeBlock.h>
 #include <JavaScriptCore/FastMallocAlignedMemoryAllocator.h>
 #include <JavaScriptCore/HeapInlines.h>
+#include <JavaScriptCore/IdentifierInlines.h>
 #include <JavaScriptCore/IsoHeapCellType.h>
 #include <JavaScriptCore/JSDestructibleObjectHeapCellType.h>
 #include <JavaScriptCore/MarkingConstraint.h>
@@ -148,9 +149,29 @@ void JSHeapData::reconcileWeakReferencesAtGCEnd(VM& vm, CollectionScope collecti
 
 DEFINE_ALLOCATOR_WITH_HEAP_IDENTIFIER(JSVMClientData);
 
+// FIXME: Remove the __attribute__((nodebug)) when <rdar://68246686> is fixed.
+#if COMPILER(CLANG)
+__attribute__((nodebug))
+#endif
+WebCoreBuiltinNames::WebCoreBuiltinNames()
+    : m_commonIdentifiers(JSC::CommonIdentifiers::ensureShared())
+{
+    m_privateNameSet.reserveInitialCapacity(1024);
+    auto& jscBuiltinNames = m_commonIdentifiers->builtinNames();
+#define EXPORT_NAME(name) jscBuiltinNames.appendExternalName(m_privateNameSet, name##PublicName(), name##PrivateName());
+    WEBCORE_COMMON_PRIVATE_IDENTIFIERS_EACH_PROPERTY_NAME(EXPORT_NAME)
+#undef EXPORT_NAME
+    JSBuiltinFunctions::exportNames(jscBuiltinNames, m_privateNameSet);
+}
+
+const WebCoreBuiltinNames& WebCoreBuiltinNames::singleton()
+{
+    static NeverDestroyed<WebCoreBuiltinNames> names;
+    return names;
+}
+
 JSVMClientData::JSVMClientData(VM& vm)
     : m_builtinFunctions(vm)
-    , m_builtinNames(vm)
     , m_heapData(makeUniqueRef<JSHeapData>(vm.heap))
     , CLIENT_ISO_SUBSPACE_INIT(m_domBuiltinConstructorSpace)
     , CLIENT_ISO_SUBSPACE_INIT(m_domConstructorSpace)
@@ -168,6 +189,7 @@ JSVMClientData::JSVMClientData(VM& vm)
     , m_clientSubspaces(makeUniqueRef<ExtendedDOMClientIsoSubspaces>())
     , m_jsHandleGlobalObjects(vm)
 {
+    vm.setExternalPrivateNameSet(WebCoreBuiltinNames::singleton().privateNameSet());
 }
 
 #undef CLIENT_ISO_SUBSPACE_INIT

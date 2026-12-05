@@ -119,6 +119,22 @@ ${macroPrefix}_FOREACH_BUILTIN_CODE(DEFINE_BUILTIN_GENERATOR)
 
     SeparateWebCoreImplementationStaticMacros = (
         """
+${objectName}BuiltinsWrapper::Names::Names() = default;
+
+const ${objectName}BuiltinsWrapper::Names& ${objectName}BuiltinsWrapper::names()
+{
+    static NeverDestroyed<Names> names;
+    return names;
+}
+
+void ${objectName}BuiltinsWrapper::exportNames(const JSC::BuiltinNames& builtinNames, JSC::BuiltinNames::PrivateNameSet& externalPrivateNameSet)
+{
+    auto& names = ${objectName}BuiltinsWrapper::names();
+#define EXPORT_FUNCTION_NAME(name) builtinNames.appendExternalName(externalPrivateNameSet, names.name##PublicName(), names.name##PrivateName());
+    ${macroPrefix}_FOREACH_${objectMacro}_BUILTIN_FUNCTION_NAME(EXPORT_FUNCTION_NAME)
+#undef EXPORT_FUNCTION_NAME
+}
+
 #define DEFINE_BUILTIN_GENERATOR(codeName, functionName, overriddenName, argumentCount) \\
 JSC::FunctionExecutable* codeName##Generator(JSC::VM& vm) \\
 {\\
@@ -132,9 +148,23 @@ ${macroPrefix}_FOREACH_${objectMacro}_BUILTIN_CODE(DEFINE_BUILTIN_GENERATOR)
     SeparateHeaderWrapperBoilerplate = (
     """class ${objectName}BuiltinsWrapper : private JSC::WeakHandleOwner {
 public:
+    class Names {
+        WTF_MAKE_NONCOPYABLE(Names);
+    public:
+        ${macroPrefix}_FOREACH_${objectMacro}_BUILTIN_FUNCTION_NAME(DECLARE_BUILTIN_IDENTIFIER_ACCESSOR)
+
+    private:
+        friend class WTF::NeverDestroyed<Names>;
+        Names();
+
+        ${macroPrefix}_FOREACH_${objectMacro}_BUILTIN_FUNCTION_NAME(DECLARE_BUILTIN_NAMES)
+    };
+
+    static const Names& names();
+    static void exportNames(const JSC::BuiltinNames&, JSC::BuiltinNames::PrivateNameSet&);
+
     explicit ${objectName}BuiltinsWrapper(JSC::VM& vm)
         : m_vm(vm)
-        ${macroPrefix}_FOREACH_${objectMacro}_BUILTIN_FUNCTION_NAME(INITIALIZE_BUILTIN_NAMES)
 #define INITIALIZE_BUILTIN_SOURCE_MEMBERS(name, functionName, overriddenName, length) , m_##name##Source(JSC::makeSource(StringImpl::createWithoutCopying(unsafeMakeSpan(s_##name, static_cast<size_t>(length))), { }, JSC::SourceTaintedOrigin::Untainted))
         ${macroPrefix}_FOREACH_${objectMacro}_BUILTIN_CODE(INITIALIZE_BUILTIN_SOURCE_MEMBERS)
 #undef INITIALIZE_BUILTIN_SOURCE_MEMBERS
@@ -147,14 +177,14 @@ public:
     ${macroPrefix}_FOREACH_${objectMacro}_BUILTIN_CODE(EXPOSE_BUILTIN_EXECUTABLES)
 #undef EXPOSE_BUILTIN_EXECUTABLES
 
-    ${macroPrefix}_FOREACH_${objectMacro}_BUILTIN_FUNCTION_NAME(DECLARE_BUILTIN_IDENTIFIER_ACCESSOR)
-
-    void exportNames();
+#define FORWARD_BUILTIN_IDENTIFIER_ACCESSOR(name) \\
+    const JSC::Identifier& name##PublicName() const { return names().name##PublicName(); } \\
+    const JSC::Identifier& name##PrivateName() const { return names().name##PrivateName(); }
+    ${macroPrefix}_FOREACH_${objectMacro}_BUILTIN_FUNCTION_NAME(FORWARD_BUILTIN_IDENTIFIER_ACCESSOR)
+#undef FORWARD_BUILTIN_IDENTIFIER_ACCESSOR
 
 private:
     JSC::VM& m_vm;
-
-    ${macroPrefix}_FOREACH_${objectMacro}_BUILTIN_FUNCTION_NAME(DECLARE_BUILTIN_NAMES)
 
 #define DECLARE_BUILTIN_SOURCE_MEMBERS(name, functionName, overriddenName, length) \\
     JSC::SourceCode m_##name##Source;\\
@@ -176,14 +206,7 @@ inline JSC::UnlinkedFunctionExecutable* ${objectName}BuiltinsWrapper::name##Exec
     return m_##name##Executable.get();\\
 }
 ${macroPrefix}_FOREACH_${objectMacro}_BUILTIN_CODE(DEFINE_BUILTIN_EXECUTABLES)
-#undef DEFINE_BUILTIN_EXECUTABLES
-
-inline void ${objectName}BuiltinsWrapper::exportNames()
-{
-#define EXPORT_FUNCTION_NAME(name) m_vm.appendExternalName(name##PublicName(), name##PrivateName());
-    ${macroPrefix}_FOREACH_${objectMacro}_BUILTIN_FUNCTION_NAME(EXPORT_FUNCTION_NAME)
-#undef EXPORT_FUNCTION_NAME
-}""")
+#undef DEFINE_BUILTIN_EXECUTABLES""")
 
     SeparateHeaderInternalFunctionsBoilerplate = (
     """class ${objectName}BuiltinFunctions {

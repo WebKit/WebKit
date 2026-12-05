@@ -34,12 +34,14 @@
 
 #include <cstdint>
 
+#include <JavaScriptCore/BuiltinNames.h>
 #include <JavaScriptCore/BuiltinUtils.h>
 #include <JavaScriptCore/FunctionExecutable.h>
 #include <JavaScriptCore/Identifier.h>
 #include <JavaScriptCore/JSFunction.h>
 #include <JavaScriptCore/SlotVisitorInlines.h>
 #include <JavaScriptCore/UnlinkedFunctionExecutable.h>
+#include <wtf/NeverDestroyed.h>
 
 namespace JSC {
 class FunctionExecutable;
@@ -74,9 +76,23 @@ WEBCORE_FOREACH_ANOTHERGUARDEDINTERNALBUILTIN_BUILTIN_CODE(DECLARE_BUILTIN_GENER
 
 class AnotherGuardedInternalBuiltinBuiltinsWrapper : private JSC::WeakHandleOwner {
 public:
+    class Names {
+        WTF_MAKE_NONCOPYABLE(Names);
+    public:
+        WEBCORE_FOREACH_ANOTHERGUARDEDINTERNALBUILTIN_BUILTIN_FUNCTION_NAME(DECLARE_BUILTIN_IDENTIFIER_ACCESSOR)
+
+    private:
+        friend class WTF::NeverDestroyed<Names>;
+        Names();
+
+        WEBCORE_FOREACH_ANOTHERGUARDEDINTERNALBUILTIN_BUILTIN_FUNCTION_NAME(DECLARE_BUILTIN_NAMES)
+    };
+
+    static const Names& names();
+    static void exportNames(const JSC::BuiltinNames&, JSC::BuiltinNames::PrivateNameSet&);
+
     explicit AnotherGuardedInternalBuiltinBuiltinsWrapper(JSC::VM& vm)
         : m_vm(vm)
-        WEBCORE_FOREACH_ANOTHERGUARDEDINTERNALBUILTIN_BUILTIN_FUNCTION_NAME(INITIALIZE_BUILTIN_NAMES)
 #define INITIALIZE_BUILTIN_SOURCE_MEMBERS(name, functionName, overriddenName, length) , m_##name##Source(JSC::makeSource(StringImpl::createWithoutCopying(unsafeMakeSpan(s_##name, static_cast<size_t>(length))), { }, JSC::SourceTaintedOrigin::Untainted))
         WEBCORE_FOREACH_ANOTHERGUARDEDINTERNALBUILTIN_BUILTIN_CODE(INITIALIZE_BUILTIN_SOURCE_MEMBERS)
 #undef INITIALIZE_BUILTIN_SOURCE_MEMBERS
@@ -89,14 +105,14 @@ public:
     WEBCORE_FOREACH_ANOTHERGUARDEDINTERNALBUILTIN_BUILTIN_CODE(EXPOSE_BUILTIN_EXECUTABLES)
 #undef EXPOSE_BUILTIN_EXECUTABLES
 
-    WEBCORE_FOREACH_ANOTHERGUARDEDINTERNALBUILTIN_BUILTIN_FUNCTION_NAME(DECLARE_BUILTIN_IDENTIFIER_ACCESSOR)
-
-    void exportNames();
+#define FORWARD_BUILTIN_IDENTIFIER_ACCESSOR(name) \
+    const JSC::Identifier& name##PublicName() const { return names().name##PublicName(); } \
+    const JSC::Identifier& name##PrivateName() const { return names().name##PrivateName(); }
+    WEBCORE_FOREACH_ANOTHERGUARDEDINTERNALBUILTIN_BUILTIN_FUNCTION_NAME(FORWARD_BUILTIN_IDENTIFIER_ACCESSOR)
+#undef FORWARD_BUILTIN_IDENTIFIER_ACCESSOR
 
 private:
     JSC::VM& m_vm;
-
-    WEBCORE_FOREACH_ANOTHERGUARDEDINTERNALBUILTIN_BUILTIN_FUNCTION_NAME(DECLARE_BUILTIN_NAMES)
 
 #define DECLARE_BUILTIN_SOURCE_MEMBERS(name, functionName, overriddenName, length) \
     JSC::SourceCode m_##name##Source;\
@@ -119,13 +135,6 @@ inline JSC::UnlinkedFunctionExecutable* AnotherGuardedInternalBuiltinBuiltinsWra
 }
 WEBCORE_FOREACH_ANOTHERGUARDEDINTERNALBUILTIN_BUILTIN_CODE(DEFINE_BUILTIN_EXECUTABLES)
 #undef DEFINE_BUILTIN_EXECUTABLES
-
-inline void AnotherGuardedInternalBuiltinBuiltinsWrapper::exportNames()
-{
-#define EXPORT_FUNCTION_NAME(name) m_vm.appendExternalName(name##PublicName(), name##PrivateName());
-    WEBCORE_FOREACH_ANOTHERGUARDEDINTERNALBUILTIN_BUILTIN_FUNCTION_NAME(EXPORT_FUNCTION_NAME)
-#undef EXPORT_FUNCTION_NAME
-}
 
 class AnotherGuardedInternalBuiltinBuiltinFunctions {
 public:
@@ -228,6 +237,22 @@ constinit const char* const s_anotherGuardedInternalBuiltinLetsFetchCode =
     "})\n" \
 ;
 
+
+AnotherGuardedInternalBuiltinBuiltinsWrapper::Names::Names() = default;
+
+const AnotherGuardedInternalBuiltinBuiltinsWrapper::Names& AnotherGuardedInternalBuiltinBuiltinsWrapper::names()
+{
+    static NeverDestroyed<Names> names;
+    return names;
+}
+
+void AnotherGuardedInternalBuiltinBuiltinsWrapper::exportNames(const JSC::BuiltinNames& builtinNames, JSC::BuiltinNames::PrivateNameSet& externalPrivateNameSet)
+{
+    auto& names = AnotherGuardedInternalBuiltinBuiltinsWrapper::names();
+#define EXPORT_FUNCTION_NAME(name) builtinNames.appendExternalName(externalPrivateNameSet, names.name##PublicName(), names.name##PrivateName());
+    WEBCORE_FOREACH_ANOTHERGUARDEDINTERNALBUILTIN_BUILTIN_FUNCTION_NAME(EXPORT_FUNCTION_NAME)
+#undef EXPORT_FUNCTION_NAME
+}
 
 #define DEFINE_BUILTIN_GENERATOR(codeName, functionName, overriddenName, argumentCount) \
 JSC::FunctionExecutable* codeName##Generator(JSC::VM& vm) \

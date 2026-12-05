@@ -39,6 +39,7 @@
 #include "GuardedInternalBuiltinBuiltins.h"
 #include "UnguardedBuiltinBuiltins.h"
 #include "xmlCasingTestBuiltins.h"
+#include <JavaScriptCore/BuiltinNames.h>
 #include <JavaScriptCore/VM.h>
 
 namespace WebCore {
@@ -64,15 +65,21 @@ public:
         , m_xmlCasingTestBuiltins(m_vm)
 #endif // ENABLE(TEST_XML_CASTING_TEST_SEPARATE)
     {
+    }
+
+    static void exportNames(const JSC::BuiltinNames& builtinNames, JSC::BuiltinNames::PrivateNameSet& externalPrivateNameSet)
+    {
 #if ENABLE(FETCH_API)
-        m_anotherGuardedInternalBuiltinBuiltins.exportNames();
+        AnotherGuardedInternalBuiltinBuiltinsWrapper::exportNames(builtinNames, externalPrivateNameSet);
 #endif // ENABLE(FETCH_API)
 #if ENABLE(TEST_GUARDED_INTERNAL_BUILTIN_SEPARATED_A) || ENABLE(TEST_GUARDED_INTERNAL_BUILTIN_SEPARATED_B)
-        m_guardedInternalBuiltinBuiltins.exportNames();
+        GuardedInternalBuiltinBuiltinsWrapper::exportNames(builtinNames, externalPrivateNameSet);
 #endif // ENABLE(TEST_GUARDED_INTERNAL_BUILTIN_SEPARATED_A) || ENABLE(TEST_GUARDED_INTERNAL_BUILTIN_SEPARATED_B)
 #if ENABLE(TEST_XML_CASTING_TEST_SEPARATE)
-        m_xmlCasingTestBuiltins.exportNames();
+        XMLCasingTestBuiltinsWrapper::exportNames(builtinNames, externalPrivateNameSet);
 #endif // ENABLE(TEST_XML_CASTING_TEST_SEPARATE)
+        UNUSED_PARAM(builtinNames);
+        UNUSED_PARAM(externalPrivateNameSet);
     }
 
 #if ENABLE(FETCH_API)

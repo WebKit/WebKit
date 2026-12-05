@@ -633,7 +633,12 @@ public:
     const UniqueRef<WTF::SymbolRegistry> m_symbolRegistry;
     const UniqueRef<WTF::SymbolRegistry> m_privateSymbolRegistry;
     const Ref<const CommonIdentifiers> propertyNames;
-    JS_EXPORT_PRIVATE void appendExternalName(const Identifier& publicName, const Identifier& privateName);
+    // The set must outlive this VM.
+    void setExternalPrivateNameSet(const MemoryCompactLookupOnlyRobinHoodHashSet<String>& set)
+    {
+        ASSERT(!m_externalPrivateNameSet);
+        m_externalPrivateNameSet = &set;
+    }
     PrivateSymbolImpl* lookUpPrivateName(const String&) const;
     PrivateSymbolImpl* lookUpPrivateName(std::span<const Latin1Character>) const;
     PrivateSymbolImpl* lookUpPrivateName(std::span<const char16_t>) const;
@@ -1331,7 +1336,7 @@ private:
 #endif
 
     DoublyLinkedList<Debugger> m_debuggers;
-    MemoryCompactLookupOnlyRobinHoodHashSet<String> m_externalPrivateNameSet;
+    const MemoryCompactLookupOnlyRobinHoodHashSet<String>* m_externalPrivateNameSet { nullptr };
 
     friend class Heap;
     friend class ExceptionScope; // Friend for exception checking purpose only.

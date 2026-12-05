@@ -2150,22 +2150,14 @@ Wasm::DebugState* VM::debugState()
 }
 #endif
 
-void VM::appendExternalName(const Identifier& publicName, const Identifier& privateName)
-{
-    ASSERT_UNUSED(publicName, String(publicName.impl()) == String(privateName.impl()));
-    if (m_externalPrivateNameSet.isEmpty())
-        m_externalPrivateNameSet.reserveInitialCapacity(1024);
-    BuiltinNames::checkPublicToPrivateMapConsistency(propertyNames->builtinNames().privateNameSet(), privateName.impl());
-    BuiltinNames::checkPublicToPrivateMapConsistency(m_externalPrivateNameSet, privateName.impl());
-    m_externalPrivateNameSet.add(privateName.impl());
-}
-
 template<typename Name>
-static PrivateSymbolImpl* lookUpPrivateNameInSets(const BuiltinNames::PrivateNameSet& builtinSet, const BuiltinNames::PrivateNameSet& externalSet, const Name& name)
+static PrivateSymbolImpl* lookUpPrivateNameInSets(const BuiltinNames::PrivateNameSet& builtinSet, const BuiltinNames::PrivateNameSet* externalSet, const Name& name)
 {
     if (auto* symbol = BuiltinNames::lookUpPrivateName(builtinSet, name))
         return symbol;
-    return BuiltinNames::lookUpPrivateName(externalSet, name);
+    if (!externalSet)
+        return nullptr;
+    return BuiltinNames::lookUpPrivateName(*externalSet, name);
 }
 
 PrivateSymbolImpl* VM::lookUpPrivateName(const String& string) const

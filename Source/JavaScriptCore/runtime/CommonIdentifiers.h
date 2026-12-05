@@ -59,7 +59,6 @@
     macro(Reflect) \
     macro(RegExp) \
     macro(RelativeTimeFormat) \
-    macro(RemotePlayback) \
     macro(Segmenter) \
     macro(Set) \
     macro(SharedArrayBuffer) \
@@ -154,7 +153,6 @@
     macro(hasIndices) \
     macro(hasOwnProperty) \
     macro(hash) \
-    macro(header) \
     macro(hour) \
     macro(hours) \
     macro(hoursDisplay) \
@@ -574,9 +572,9 @@ namespace JSC {
         ~CommonIdentifiers();
 
     public:
-        static Ref<const CommonIdentifiers> ensureShared();
-        void ref() const;
-        void deref() const;
+        JS_EXPORT_PRIVATE static Ref<const CommonIdentifiers> ensureShared();
+        JS_EXPORT_PRIVATE void ref() const;
+        JS_EXPORT_PRIVATE void deref() const;
 
         const BuiltinNames& builtinNames() const LIFETIME_BOUND { return *m_builtinNames; }
         const SmallStringAtoms& smallStringAtoms() const LIFETIME_BOUND { return *m_smallStringAtoms; }

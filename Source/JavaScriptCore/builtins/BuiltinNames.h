@@ -260,6 +260,7 @@ public:
     SymbolImpl* lookUpWellKnownSymbol(std::span<const char16_t>) const;
 
     static void checkPublicToPrivateMapConsistency(const PrivateNameSet&, UniquedStringImpl* privateName);
+    void appendExternalName(PrivateNameSet&, const Identifier& publicName, const Identifier& privateName) const;
 
     JSC_FOREACH_BUILTIN_FUNCTION_NAME(DECLARE_BUILTIN_IDENTIFIER_ACCESSOR_IN_JSC)
     JSC_COMMON_PRIVATE_IDENTIFIERS_EACH_PROPERTY_NAME(DECLARE_BUILTIN_IDENTIFIER_ACCESSOR_IN_JSC)
@@ -302,6 +303,14 @@ inline void BuiltinNames::checkPublicToPrivateMapConsistency(const PrivateNameSe
     UNUSED_PARAM(set);
     UNUSED_PARAM(privateName);
 #endif
+}
+
+inline void BuiltinNames::appendExternalName(PrivateNameSet& externalSet, const Identifier& publicName, const Identifier& privateName) const
+{
+    ASSERT_UNUSED(publicName, String(publicName.impl()) == String(privateName.impl()));
+    checkPublicToPrivateMapConsistency(m_privateNameSet, privateName.impl());
+    checkPublicToPrivateMapConsistency(externalSet, privateName.impl());
+    externalSet.add(privateName.impl());
 }
 
 } // namespace JSC
