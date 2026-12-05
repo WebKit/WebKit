@@ -1030,6 +1030,10 @@ void PlatformCALayerCocoa::setHidesFromScreenCapture(bool hides)
     END_BLOCK_OBJC_EXCEPTIONS
 }
 
+void PlatformCALayerCocoa::setEscapesClippingAncestor(bool)
+{
+}
+
 void PlatformCALayerCocoa::setAntialiasesEdges(bool antialiases)
 {
     BEGIN_BLOCK_OBJC_EXCEPTIONS

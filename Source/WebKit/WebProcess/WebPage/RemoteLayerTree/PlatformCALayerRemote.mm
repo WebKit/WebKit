@@ -1021,6 +1021,15 @@ void PlatformCALayerRemote::setHidesFromScreenCapture(bool hides)
     m_properties.notePropertiesChanged(LayerChange::HidesFromScreenCaptureChanged);
 }
 
+void PlatformCALayerRemote::setEscapesClippingAncestor(bool escapes)
+{
+    if (m_properties.escapesClippingAncestor == escapes)
+        return;
+
+    m_properties.escapesClippingAncestor = escapes;
+    m_properties.notePropertiesChanged(LayerChange::EscapesClippingAncestorChanged);
+}
+
 void PlatformCALayerRemote::setAntialiasesEdges(bool antialiases)
 {
     if (antialiases == m_properties.antialiasesEdges)

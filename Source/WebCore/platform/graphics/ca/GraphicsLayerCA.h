@@ -254,6 +254,7 @@ public:
     WEBCORE_EXPORT void setShadowPath(const Path&) override;
 
     WEBCORE_EXPORT void setHidesFromScreenCapture(bool) override;
+    WEBCORE_EXPORT void setEscapesClippingAncestor(bool) override;
 
 #if ENABLE(SPATIAL_PORTAL)
     WEBCORE_EXPORT void setIsHostedInSpatialPortalScene(bool) override;
@@ -561,6 +562,7 @@ private:
     void updateShadowPath();
 
     void updateHidesFromScreenCapture();
+    void updateEscapesClippingAncestor();
 
     void updateBlendMode();
 
@@ -709,6 +711,7 @@ private:
 #if ENABLE(SPATIAL_PORTAL)
         HostedInSpatialPortalSceneChanged       = 1LLU << 51,
 #endif
+        EscapesClippingAncestorChanged          = 1LLU << 52,
     };
     typedef uint64_t LayerChangeFlags;
     static ASCIILiteral layerChangeAsString(LayerChange);
