@@ -1298,12 +1298,11 @@ void ContextWgpu::handleDeviceLost()
 
 angle::Result ContextWgpu::startRenderPass(const webgpu::PackedRenderPassDescriptor &desc)
 {
-    const DawnProcTable *wgpu = webgpu::GetProcs(this);
+    ASSERT(!hasActiveRenderPass());
+    ASSERT(!mCommandBuffer.hasCommands());
 
-    ensureCommandEncoderCreated();
-
-    mCurrentRenderPass =
-        webgpu::CreateRenderPass(wgpu, mCurrentCommandEncoder, desc, mOcclusionQuerySet);
+    // The render pass begins in the command encoder when it ends (endRenderPass()).
+    mRenderPassDesc                 = desc;
     mRenderPassHasOcclusionQuerySet = mOcclusionQuerySet != nullptr;
     mDirtyBits |= mNewRenderPassDirtyBits;
 
@@ -1312,7 +1311,7 @@ angle::Result ContextWgpu::startRenderPass(const webgpu::PackedRenderPassDescrip
 
 angle::Result ContextWgpu::endRenderPass(webgpu::RenderPassClosureReason closureReason)
 {
-    if (mCurrentRenderPass)
+    if (hasActiveRenderPass())
     {
         const DawnProcTable *wgpu = webgpu::GetProcs(this);
 
@@ -1325,20 +1324,29 @@ angle::Result ContextWgpu::endRenderPass(webgpu::RenderPassClosureReason closure
             mOcclusionQueryActiveInRenderPass = false;
         }
 
-        if (mCommandBuffer.hasCommands())
+        // A render pass with no command that loads and stores all its attachments does nothing.
+        if (mCommandBuffer.hasCommands() || !webgpu::IsLoadStoreOnlyRenderPass(*mRenderPassDesc))
         {
-            ANGLE_WGPU_SCOPED_DEBUG_TRY(this,
-                                        mCommandBuffer.recordCommands(wgpu, mCurrentRenderPass));
-            mCommandBuffer.clear();
-        }
+            ensureCommandEncoderCreated();
+            webgpu::RenderPassEncoderHandle renderPass = webgpu::CreateRenderPass(
+                wgpu, mCurrentCommandEncoder, *mRenderPassDesc,
+                mRenderPassHasOcclusionQuerySet ? mOcclusionQuerySet : webgpu::QuerySetHandle());
 
-        wgpu->renderPassEncoderEnd(mCurrentRenderPass.get());
-        mCurrentRenderPass = nullptr;
+            if (mCommandBuffer.hasCommands())
+            {
+                ANGLE_WGPU_SCOPED_DEBUG_TRY(this, mCommandBuffer.recordCommands(wgpu, renderPass));
+                mCommandBuffer.clear();
+            }
+
+            wgpu->renderPassEncoderEnd(renderPass.get());
+        }
+        mRenderPassDesc.reset();
 
         resolveRenderPassOcclusionQueries();
     }
 
     mDirtyBits.set(DIRTY_BIT_RENDER_PASS);
+    mDrawsContinueRenderPass = false;
 
     return angle::Result::Continue;
 }
@@ -1539,7 +1547,7 @@ void ContextWgpu::onOcclusionQueryEnd()
 
 bool ContextWgpu::canBeginOcclusionQueryInRenderPass() const
 {
-    return mCurrentRenderPass && mRenderPassHasOcclusionQuerySet &&
+    return hasActiveRenderPass() && mRenderPassHasOcclusionQuerySet &&
            mRenderPassOcclusionQueryCount < kOcclusionQueryCount;
 }
 
@@ -1568,7 +1576,7 @@ angle::Result ContextWgpu::beginOcclusionQueryInRenderPass()
 
 void ContextWgpu::resolveRenderPassOcclusionQueries()
 {
-    ASSERT(!mCurrentRenderPass);
+    ASSERT(!hasActiveRenderPass());
     if (mRenderPassOcclusionQueryCount == 0)
     {
         return;
@@ -1724,8 +1732,17 @@ angle::Result ContextWgpu::handleDirtyBlendConstant(DirtyBits::Iterator *dirtyBi
 
 angle::Result ContextWgpu::handleDirtyRenderPass(DirtyBits::Iterator *dirtyBitsIterator)
 {
-    FramebufferWgpu *drawFramebufferWgpu = webgpu::GetImpl(mState.getDrawFramebuffer());
-    ANGLE_TRY(drawFramebufferWgpu->startNewRenderPass(this));
+    // A clear may have started the render pass of the draw framebuffer, for the draws to continue.
+    if (mDrawsContinueRenderPass)
+    {
+        ASSERT(hasActiveRenderPass());
+        mDrawsContinueRenderPass = false;
+    }
+    else
+    {
+        FramebufferWgpu *drawFramebufferWgpu = webgpu::GetImpl(mState.getDrawFramebuffer());
+        ANGLE_TRY(drawFramebufferWgpu->startNewRenderPass(this));
+    }
     dirtyBitsIterator->setLaterBits(mNewRenderPassDirtyBits);
     mDirtyVertexBuffers = mCurrentRenderPipelineAllAttributes;
     return angle::Result::Continue;
