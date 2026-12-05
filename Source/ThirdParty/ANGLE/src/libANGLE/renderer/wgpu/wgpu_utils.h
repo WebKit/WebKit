@@ -235,6 +235,61 @@ class WrapperBase
 ANGLE_WGPU_OBJECTS_X(ANGLE_DECLARE_WGPU_OBJECT_WRAPPER)
 #undef ANGLE_DECLARE_WGPU_OBJECT_WRAPPER
 
+// A range of a buffer. Holds a reference to the buffer.
+class BufferSlice
+{
+  public:
+    BufferSlice()                               = default;
+    BufferSlice(const BufferSlice &)            = default;
+    BufferSlice(BufferSlice &&)                 = default;
+    BufferSlice &operator=(const BufferSlice &) = default;
+    BufferSlice &operator=(BufferSlice &&)      = default;
+
+    // Slice of the whole buffer.
+    inline BufferSlice(const DawnProcTable *wgpu, const BufferHandle &buffer);
+
+    bool empty() const { return mSize == 0; }
+    const BufferHandle &buffer() const { return mBuffer; }
+    uint64_t size() const { return mSize; }
+    uint64_t offset() const { return mOffset; }
+
+    inline BufferSlice subslice(uint64_t offset, uint64_t size) const;
+    inline BufferSlice subslice(uint64_t offset) const;
+
+  private:
+    inline BufferSlice(const BufferHandle &buffer, uint64_t offset, uint64_t size);
+
+    BufferHandle mBuffer;
+    uint64_t mSize   = 0;
+    uint64_t mOffset = 0;
+};
+
+inline BufferSlice::BufferSlice(const DawnProcTable *wgpu, const BufferHandle &buffer)
+    : mBuffer(buffer), mSize(buffer ? wgpu->bufferGetSize(buffer.get()) : 0), mOffset(0)
+{}
+
+inline BufferSlice::BufferSlice(const BufferHandle &buffer, uint64_t offset, uint64_t size)
+    : mBuffer(buffer), mSize(size), mOffset(offset)
+{}
+
+inline BufferSlice BufferSlice::subslice(uint64_t offset, uint64_t size) const
+{
+    RELEASE_ASSERT(offset <= mSize && size <= mSize - offset);
+    return BufferSlice(mBuffer, mOffset + offset, size);
+}
+
+inline BufferSlice BufferSlice::subslice(uint64_t offset) const
+{
+    RELEASE_ASSERT(offset <= mSize);
+    return BufferSlice(mBuffer, mOffset + offset, mSize - offset);
+}
+
+// Records a copy of `src` to `dst`. The slices must be of the same size.
+void CopyBufferToBuffer(const DawnProcTable *wgpu,
+                        const CommandEncoderHandle &encoder,
+                        const BufferSlice &src,
+                        const BufferSlice &dst);
+
 template <typename T>
 struct ImplTypeHelper;
 

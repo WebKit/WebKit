@@ -274,6 +274,8 @@ class BufferHelper : public angle::NonCopyable
     bool isMappedForWrite() const;
 
     webgpu::BufferHandle getBuffer() const;
+    // Slice of the whole buffer, including any padding past requestedSize().
+    BufferSlice slice() const;
     uint64_t requestedSize() const;
     uint64_t actualSize() const;
 
