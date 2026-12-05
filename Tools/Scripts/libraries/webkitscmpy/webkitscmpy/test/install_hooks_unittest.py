@@ -144,7 +144,7 @@ class TestInstallHooks(testing.PathTestCase):
             ))
             self.assertEqual(
                 local.Git(self.path).config().get('core.hookspath'),
-                os.path.join(self.path, '.git/hooks'),
+                os.path.join(self.path, '.git', 'hooks'),
             )
 
         self.assertEqual(
@@ -152,7 +152,7 @@ class TestInstallHooks(testing.PathTestCase):
             "git believes hooks for this repository are in '{}', but they should be in '{}' ([Change]/Use/Exit): \n"
             'Successfully installed 1 of 1 repository hooks\n'.format(
                 os.path.join(self.path, 'alternate-hooks-path'),
-                os.path.join(self.path, '.git/hooks'),
+                os.path.join(self.path, '.git', 'hooks'),
             )
         )
         self.assertEqual(captured.stderr.getvalue(), '')
@@ -191,7 +191,7 @@ class TestInstallHooks(testing.PathTestCase):
             "git believes hooks for this repository are in '{}', but they should be in '{}' ([Change]/Use/Exit): \n"
             'Successfully installed 1 of 1 repository hooks\n'.format(
                 os.path.join(self.path, 'alternate-hooks-path'),
-                os.path.join(self.path, '.git/hooks'),
+                os.path.join(self.path, '.git', 'hooks'),
             )
         )
         self.assertEqual(captured.stderr.getvalue(), '')
@@ -223,7 +223,7 @@ class TestInstallHooks(testing.PathTestCase):
 
         self.assertEqual(captured.stdout.getvalue(), "git believes hooks for this repository are in '{}', but they should be in '{}' ([Change]/Use/Exit): \n".format(
             os.path.join(self.path, 'alternate-hooks-path'),
-            os.path.join(self.path, '.git/hooks'),
+            os.path.join(self.path, '.git', 'hooks'),
         ))
         self.assertEqual(captured.stderr.getvalue(), 'No hooks installed because user canceled hook installation\n')
         self.assertEqual(captured.root.log.getvalue(), '')

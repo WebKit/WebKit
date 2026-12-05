@@ -40,7 +40,7 @@ class PathTestCase(TestCase):
 
     def setUp(self) -> None:
         self.container = tempfile.mkdtemp()
-        self.path = os.path.join(self.container, self.basepath)
+        self.path = os.path.normpath(os.path.join(self.container, self.basepath))
         os.makedirs(self.path)
 
     def tearDown(self) -> None:
