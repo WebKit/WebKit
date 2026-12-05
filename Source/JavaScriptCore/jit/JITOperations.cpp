@@ -3014,7 +3014,7 @@ JSC_DEFINE_JIT_OPERATION(operationOptimize, UGPRPair, (VM* vmPointer, uint32_t b
             OPERATION_RETURN(scope, encodeResult(nullptr, nullptr));
         }
     } else {
-        if (!codeBlock->shouldOptimizeNowFromBaseline()) {
+        if (!codeBlock->shouldOptimizeNowFromBaseline(bytecodeIndex)) {
             dataLogLnIf(Options::verboseOSR(),
                 "Delaying optimization for ", *codeBlock,
                 " because of insufficient profiling.");

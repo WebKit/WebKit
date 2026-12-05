@@ -752,7 +752,7 @@ public:
     unsigned numberOfDFGCompiles() { return 0; }
 #endif
 
-    bool shouldOptimizeNowFromBaseline();
+    bool shouldOptimizeNowFromBaseline(BytecodeIndex);
     void updateAllNonLazyValueProfilePredictions();
     void updateAllLazyValueProfilePredictions();
     void updateAllArrayProfilePredictions();
