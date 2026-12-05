@@ -580,7 +580,6 @@ class PlaybackSessionManagerProxy;
 class ProcessActivityGroupContext;
 class ProcessAssertion;
 class ProcessThrottlerActivity;
-class ProcessThrottlerTimedActivity;
 class ProvisionalPageProxy;
 class RemoteLayerTreeHost;
 class RemoteLayerTreeNode;
@@ -652,7 +651,6 @@ class WebPhoneNumberPossessionCoordinatorProxy;
 class WebPopupMenuProxy;
 class WebPopupMenuProxyClient;
 class WebPreferences;
-class WebProcessActivityState;
 class WebProcessProxy;
 class WebScreenOrientationManagerProxy;
 class WebTouchEvent;
@@ -3256,12 +3254,12 @@ public:
     void startNetworkRequestsForPageLoadTiming(WebCore::FrameIdentifier);
     void endNetworkRequestsForPageLoadTiming(WebCore::FrameIdentifier, WallTime);
 
-    WebProcessActivityState& processActivityState() LIFETIME_BOUND { return m_mainFrameProcessActivityState; }
-
     ProcessActivityGroupContext& activityGroupContext() LIFETIME_BOUND;
 
 #if ENABLE(WEB_PROCESS_SUSPENSION_DELAY)
     void updateWebProcessSuspensionDelay();
+    Seconds webProcessSuspensionDelay() const;
+    bool hasRecentlyVisibleActivity() const;
 #endif
 
     bool isAlwaysOnLoggingAllowed() const;
@@ -3340,8 +3338,9 @@ public:
     void takeNetworkActivity();
     void dropNetworkActivity();
     bool hasValidNetworkActivity() const;
+    bool hasNetworkActivityInProcessForTesting(const WebProcessProxy&) const;
 
-    void takeActivitiesOnRemotePage(RemotePageProxy&);
+    bool isActivityTarget(const WebProcessProxy&) const;
 
     void didCreateRemotePage(RemotePageProxy&);
     void browsingContextGroupDidAddRemotePage();
@@ -4113,24 +4112,18 @@ private:
     void takeVisibleActivity();
     void takeAudibleActivity();
     void takeCapturingActivity();
-    void takeMutedCaptureAssertion();
+    void takeMutedCaptureActivity();
 
     void resetActivityState();
     void dropVisibleActivity();
     void dropAudibleActivity();
     void dropCapturingActivity();
-    void dropMutedCaptureAssertion();
+    void dropMutedCaptureActivity();
 
     bool hasValidVisibleActivity() const;
     bool hasValidAudibleActivity() const;
     bool hasValidCapturingActivity() const;
-    bool hasValidMutedCaptureAssertion() const;
-
-    NODELETE bool hasValidMainFrameVisibleActivity() const;
-    NODELETE bool hasValidMainFrameAudibleActivity() const;
-    NODELETE bool hasValidMainFrameCapturingActivity() const;
-    NODELETE bool hasValidMainFrameMutedCaptureAssertion() const;
-    NODELETE bool hasValidMainFrameNetworkActivity() const;
+    bool hasValidMutedCaptureActivity() const;
 
 #if PLATFORM(IOS_FAMILY)
     void takeOpeningAppLinkActivity();
@@ -4390,8 +4383,6 @@ private:
     bool m_isListeningForUserFacingStateChangeNotification { false };
 #endif
     bool m_allowsMediaDocumentInlinePlayback { false };
-
-    const UniqueRef<WebProcessActivityState> m_mainFrameProcessActivityState;
 
     bool m_initialCapitalizationEnabled { false };
     std::optional<double> m_cpuLimit;

@@ -55,7 +55,6 @@
 #include "WebPageMessages.h"
 #include "WebPageProxy.h"
 #include "WebPageProxyMessages.h"
-#include "WebProcessActivityState.h"
 #include "WebProcessMessages.h"
 #include "WebProcessProxy.h"
 #include "WebScreenOrientationManagerProxy.h"
@@ -106,7 +105,6 @@ RemotePageProxy::RemotePageProxy(WebPageProxy& page, WebProcessProxy& process, c
     , m_process(process)
     , m_page(page)
     , m_site(site)
-    , m_processActivityState(makeUniqueRef<WebProcessActivityState>(*this))
 {
     Ref backForwardListReceiver = protect(page)->backForwardListMessageReceiver();
     if (registrationToTransfer)
@@ -121,8 +119,6 @@ void RemotePageProxy::initializeAfterAdoption()
     RefPtr protectedPage = m_page.get();
     if (!protectedPage)
         return;
-
-    protectedPage->takeActivitiesOnRemotePage(*this);
 
 #if PLATFORM(MAC) && USE(RUNNINGBOARD)
     if (protectedPage->preferences().backgroundWebContentRunningBoardThrottlingEnabled())
@@ -251,12 +247,6 @@ void RemotePageProxy::injectPageIntoNewProcess()
     WebPageInspectorController::pageWasAddedToProcess(protect(page->browsingContextGroup()), m_process, m_webPageID);
 }
 
-void RemotePageProxy::processDidTerminate()
-{
-    m_processActivityState->reset();
-    m_processActivityState->dropNetworkActivity();
-}
-
 RemotePageProxy::~RemotePageProxy()
 {
     ASSERT(m_disconnected);
@@ -338,11 +328,6 @@ void RemotePageProxy::didReceiveSyncMessage(IPC::Connection& connection, IPC::De
 WebPageProxy* RemotePageProxy::page() const
 {
     return m_page.get();
-}
-
-WebProcessActivityState& RemotePageProxy::processActivityState() LIFETIME_BOUND
-{
-    return m_processActivityState;
 }
 
 void RemotePageProxy::isPlayingMediaDidChange(WebCore::MediaProducerMediaStateFlags newState)
