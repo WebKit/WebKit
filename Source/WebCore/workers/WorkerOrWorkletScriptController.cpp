@@ -51,7 +51,6 @@
 #include "WorkerScriptFetcher.h"
 #include <JavaScriptCore/AbstractModuleRecord.h>
 #include <JavaScriptCore/BuiltinNames.h>
-#include <JavaScriptCore/CommonIdentifiers.h>
 #include <JavaScriptCore/Completion.h>
 #include <JavaScriptCore/ConsoleMessage.h>
 #include <JavaScriptCore/DeferTermination.h>
@@ -322,7 +321,7 @@ auto WorkerOrWorkletScriptController::evaluate(const ScriptSourceCode& sourceCod
         bool isParseErrorForThisSource = false;
         if (auto* errorInstance = dynamicDowncast<JSC::ErrorInstance>(returnedException->value())) {
             if (errorInstance->isParseError()) {
-                JSValue errorSourceURL = errorInstance->getDirect(vm, vm.propertyNames->sourceURL);
+                JSValue errorSourceURL = errorInstance->getDirect(vm, JSC::Identifiers::sourceURLAtom());
                 if (errorSourceURL && errorSourceURL.isString() && asString(errorSourceURL)->tryGetValue() == jsSourceCode.provider()->sourceURL())
                     isParseErrorForThisSource = true;
             }
@@ -427,7 +426,7 @@ bool WorkerOrWorkletScriptController::loadModuleSynchronously(WorkerScriptFetche
             auto scope = DECLARE_TOP_EXCEPTION_SCOPE(vm);
             if (errorValue.isObject()) {
                 auto* object = JSC::asObject(errorValue);
-                if (JSValue failureKindValue = object->getDirect(vm, vm.propertyNames->builtinNames().moduleFetchFailureKindPrivateName())) {
+                if (JSValue failureKindValue = object->getDirect(vm, JSC::Identifiers::moduleFetchFailureKindPrivateName())) {
                     // This is host propagated error in the module loader pipeline.
                     switch (static_cast<ModuleFetchFailureKind>(failureKindValue.asInt32())) {
                     case ModuleFetchFailureKind::WasPropagatedError:
@@ -659,7 +658,7 @@ void WorkerOrWorkletScriptController::loadAndEvaluateModule(const URL& moduleURL
         JSValue errorValue = callFrame->argument(0);
         if (errorValue.isObject()) {
             auto* object = JSC::asObject(errorValue);
-            if (JSValue failureKindValue = object->getDirect(vm, vm.propertyNames->builtinNames().moduleFetchFailureKindPrivateName())) {
+            if (JSValue failureKindValue = object->getDirect(vm, JSC::Identifiers::moduleFetchFailureKindPrivateName())) {
                 auto catchScope = DECLARE_TOP_EXCEPTION_SCOPE(vm);
                 String message = retrieveErrorMessageWithoutName(*globalObject, vm, object, catchScope);
                 switch (static_cast<ModuleFetchFailureKind>(failureKindValue.asInt32())) {

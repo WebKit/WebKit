@@ -154,10 +154,9 @@ DEFINE_ALLOCATOR_WITH_HEAP_IDENTIFIER(JSVMClientData);
 __attribute__((nodebug))
 #endif
 WebCoreBuiltinNames::WebCoreBuiltinNames()
-    : m_commonIdentifiers(JSC::CommonIdentifiers::ensureShared())
 {
     m_privateNameSet.reserveInitialCapacity(1024);
-    auto& jscBuiltinNames = m_commonIdentifiers->builtinNames();
+    auto& jscBuiltinNames = JSC::BuiltinNames::singleton();
 #define EXPORT_NAME(name) jscBuiltinNames.appendExternalName(m_privateNameSet, name##PublicName(), name##PrivateName());
     WEBCORE_COMMON_PRIVATE_IDENTIFIERS_EACH_PROPERTY_NAME(EXPORT_NAME)
 #undef EXPORT_NAME

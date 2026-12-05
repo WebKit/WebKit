@@ -96,7 +96,7 @@ void DOMAsyncIterator::callReturn(JSC::JSValue reason, Callback&& callback)
 
     auto scope = DECLARE_TOP_EXCEPTION_SCOPE(vm);
     JSC::CallData callData;
-    auto returnMethod = m_iterator->object()->getMethod(globalObject, callData, vm->propertyNames->returnKeyword, "return property should be callable"_s);
+    auto returnMethod = m_iterator->object()->getMethod(globalObject, callData, JSC::Identifiers::returnAtom(), "return property should be callable"_s);
     if (auto* exception = scope.exception()) {
         scope.clearException();
         callback(globalObject, false, exception->value());

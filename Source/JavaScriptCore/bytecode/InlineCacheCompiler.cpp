@@ -4899,7 +4899,7 @@ RefPtr<AccessCase> InlineCacheCompiler::tryFoldToMegamorphic(CodeBlock* codeBloc
             auto identifier = m_propertyCache.m_identifier;
 
             // Currently, we do not apply megamorphic cache for "length" property since Array#length and String#length are too common.
-            if (!canUseMegamorphicGetById(vm(), identifier.uid()))
+            if (!canUseMegamorphicGetById(identifier.uid()))
                 return nullptr;
 
             if (m_propertyCache.accessType == AccessType::GetById) {
@@ -4979,7 +4979,7 @@ RefPtr<AccessCase> InlineCacheCompiler::tryFoldToMegamorphic(CodeBlock* codeBloc
             }
 
             // Currently, we do not apply megamorphic cache for "length" property since Array#length and String#length are too common.
-            if (!canUseMegamorphicPutById(vm(), identifier.uid()))
+            if (!canUseMegamorphicPutById(identifier.uid()))
                 allAreSimpleReplaceOrTransition = false;
 
             if (allAreSimpleReplaceOrTransition)
@@ -5027,7 +5027,7 @@ RefPtr<AccessCase> InlineCacheCompiler::tryFoldToMegamorphic(CodeBlock* codeBloc
             }
 
             // Currently, we do not apply megamorphic cache for "length" property since Array#length and String#length are too common.
-            if (!canUseMegamorphicInById(vm(), identifier.uid()))
+            if (!canUseMegamorphicInById(identifier.uid()))
                 return nullptr;
 
             if (numberOfUndesiredMegamorphicAccessVariants) {

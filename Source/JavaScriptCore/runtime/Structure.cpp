@@ -415,7 +415,7 @@ Structure* Structure::create(PolyProtoTag, VM& vm, JSGlobalObject* globalObject,
 
     unsigned oldOutOfLineCapacity = result->outOfLineCapacity();
     result->addPropertyWithoutTransition(
-        vm, vm.propertyNames->builtinNames().polyProtoName(), static_cast<unsigned>(PropertyAttribute::DontEnum),
+        vm, Identifiers::polyProtoPrivateName(), static_cast<unsigned>(PropertyAttribute::DontEnum),
         [&] (const GCSafeConcurrentJSLocker&, PropertyOffset offset, PropertyOffset newMaxOffset) {
             RELEASE_ASSERT(Structure::outOfLineCapacity(newMaxOffset) == oldOutOfLineCapacity);
             RELEASE_ASSERT(offset == knownPolyProtoOffset);
@@ -1196,8 +1196,8 @@ void Structure::didReplacePropertySlow(PropertyOffset offset)
 void Structure::startWatchingInternalProperties(VM& vm)
 {
     if (!isUncacheableDictionary()) {
-        startWatchingPropertyForReplacements(vm, vm.propertyNames->toString);
-        startWatchingPropertyForReplacements(vm, vm.propertyNames->valueOf);
+        startWatchingPropertyForReplacements(vm, Identifiers::toStringAtom());
+        startWatchingPropertyForReplacements(vm, Identifiers::valueOfAtom());
     }
     setDidWatchInternalProperties(true);
 }

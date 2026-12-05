@@ -36,40 +36,40 @@
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 
 #define JSC_COMMON_STRINGS_EACH_NAME(macro) \
-    macro(default) \
-    macro(boolean) \
-    macro(false) \
-    macro(function) \
-    macro(number) \
-    macro(null) \
-    macro(object) \
-    macro(undefined) \
-    macro(string) \
-    macro(symbol) \
-    macro(bigint) \
-    macro(true)
+    macro(default, default) \
+    macro(boolean, boolean) \
+    macro(false, false) \
+    macro(function, function) \
+    macro(number, number) \
+    macro(null, nullKeyword) \
+    macro(object, object) \
+    macro(undefined, undefined) \
+    macro(string, string) \
+    macro(symbol, symbol) \
+    macro(bigint, bigint) \
+    macro(true, true)
 
 #define JSC_OTHER_SMALL_STRINGS_EACH_NAME(macro) \
-    macro(objectStringStart, "[object "_s) \
-    macro(objectNullString, "[object Null]"_s) \
-    macro(objectUndefinedString, "[object Undefined]"_s) \
-    macro(objectObjectString, "[object Object]"_s) \
-    macro(objectArrayString, "[object Array]"_s) \
-    macro(objectFunctionString, "[object Function]"_s) \
-    macro(objectArgumentsString, "[object Arguments]"_s) \
-    macro(objectDateString, "[object Date]"_s) \
-    macro(objectRegExpString, "[object RegExp]"_s) \
-    macro(objectErrorString, "[object Error]"_s) \
-    macro(objectBooleanString, "[object Boolean]"_s) \
-    macro(objectNumberString, "[object Number]"_s) \
-    macro(objectStringString, "[object String]"_s) \
-    macro(boundPrefixString, "bound "_s) \
-    macro(notEqualString, "not-equal"_s) \
-    macro(timedOutString, "timed-out"_s) \
-    macro(okString, "ok"_s) \
-    macro(sentinelString, "$"_s) \
-    macro(fulfilledString, "fulfilled"_s) \
-    macro(rejectedString, "rejected"_s)
+    macro(objectStringStart, objectStringStart) \
+    macro(objectNullString, objectNullString) \
+    macro(objectUndefinedString, objectUndefinedString) \
+    macro(objectObjectString, objectObjectString) \
+    macro(objectArrayString, objectArrayString) \
+    macro(objectFunctionString, objectFunctionString) \
+    macro(objectArgumentsString, objectArgumentsString) \
+    macro(objectDateString, objectDateString) \
+    macro(objectRegExpString, objectRegExpString) \
+    macro(objectErrorString, objectErrorString) \
+    macro(objectBooleanString, objectBooleanString) \
+    macro(objectNumberString, objectNumberString) \
+    macro(objectStringString, objectStringString) \
+    macro(boundPrefixString, boundPrefixString) \
+    macro(notEqualString, notEqualString) \
+    macro(timedOutString, timedOutString) \
+    macro(okString, okString) \
+    macro(sentinelString, dollar) \
+    macro(fulfilledString, fulfilledString) \
+    macro(rejectedString, rejectedString)
 
 namespace WTF {
 class StringImpl;
@@ -81,23 +81,6 @@ class VM;
 class JSString;
 
 static constexpr unsigned maxSingleCharacterString = 0xFF;
-
-struct SmallStringAtoms {
-    WTF_MAKE_TZONE_ALLOCATED(SmallStringAtoms);
-    WTF_MAKE_NONCOPYABLE(SmallStringAtoms);
-public:
-    SmallStringAtoms();
-    ~SmallStringAtoms();
-
-    static constexpr unsigned singleCharacterStringCount = maxSingleCharacterString + 1;
-    RefPtr<AtomStringImpl> singleCharacterStrings[singleCharacterStringCount];
-#define DECLARE_COMMON_STRING_ATOM(name) const Ref<AtomStringImpl> m_##name;
-    JSC_COMMON_STRINGS_EACH_NAME(DECLARE_COMMON_STRING_ATOM)
-#undef DECLARE_COMMON_STRING_ATOM
-#define DECLARE_OTHER_SMALL_STRING_ATOM(name, literal) const Ref<AtomStringImpl> m_##name;
-    JSC_OTHER_SMALL_STRINGS_EACH_NAME(DECLARE_OTHER_SMALL_STRING_ATOM)
-#undef DECLARE_OTHER_SMALL_STRING_ATOM
-};
 
 class SmallStrings {
     WTF_MAKE_NONCOPYABLE(SmallStrings);
@@ -127,7 +110,7 @@ WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
     void initializeCommonStrings(VM&);
     template<typename Visitor> void visitStrongReferences(Visitor&);
 
-#define JSC_COMMON_STRINGS_ACCESSOR_DEFINITION(name) \
+#define JSC_COMMON_STRINGS_ACCESSOR_DEFINITION(name, atomName) \
     JSString* name##String() const                   \
     {                                                \
         return m_##name;                             \
@@ -196,7 +179,7 @@ private:
     void initialize(VM*, JSString*&, AtomStringImpl&);
 
     JSString* m_emptyString { nullptr };
-#define JSC_COMMON_STRINGS_ATTRIBUTE_DECLARATION(name) JSString* m_##name { nullptr };
+#define JSC_COMMON_STRINGS_ATTRIBUTE_DECLARATION(name, atomName) JSString* m_##name { nullptr };
     JSC_COMMON_STRINGS_EACH_NAME(JSC_COMMON_STRINGS_ATTRIBUTE_DECLARATION)
 #undef JSC_COMMON_STRINGS_ATTRIBUTE_DECLARATION
     JSString* m_objectStringStart { nullptr };

@@ -298,7 +298,7 @@ ISO8601::PlainTime TemporalPlainTime::round(JSGlobalObject* globalObject, JSValu
     RETURN_IF_EXCEPTION(scope, { });
     if (!smallest) {
         // Step 9: smallestUnit = ? GetTemporalUnitValuedOption(roundTo, "smallestUnit", ~required~).
-        auto smallestMaybeAuto = temporalUnitValued(globalObject, options, vm.propertyNames->smallestUnit, TemporalUnitDefault::Required);
+        auto smallestMaybeAuto = temporalUnitValued(globalObject, options, Identifiers::smallestUnitAtom(), TemporalUnitDefault::Required);
         RETURN_IF_EXCEPTION(scope, { });
         // Step 10 (object path): ValidateTemporalUnitValue(smallestUnit, ~time~).
         validateTemporalUnitValue(globalObject, smallestMaybeAuto, UnitGroup::Time, AllowedUnit::None, "smallestUnit"_s);
@@ -343,7 +343,7 @@ String TemporalPlainTime::toString(JSGlobalObject* globalObject, JSValue options
     RETURN_IF_EXCEPTION(scope, { });
 
     // Step 7: Let smallestUnit be ?GetTemporalUnitValuedOption(resolvedOptions, "smallestUnit", ~unset~).
-    auto smallestUnitResult = temporalUnitValued(globalObject, options, vm.propertyNames->smallestUnit);
+    auto smallestUnitResult = temporalUnitValued(globalObject, options, Identifiers::smallestUnitAtom());
     RETURN_IF_EXCEPTION(scope, { });
 
     // Step 8: Perform ? ValidateTemporalUnitValue(smallestUnit, ~time~).
@@ -390,7 +390,7 @@ ISO8601::Duration TemporalPlainTime::toTemporalTimeRecord(JSGlobalObject* global
     for (TemporalUnit unit : temporalUnitsInTableOrder) {
         if (unit < TemporalUnit::Hour)
             continue;
-        auto name = temporalUnitSingularPropertyName(vm, unit);
+        auto name = temporalUnitSingularPropertyName(unit);
         JSValue value = temporalTimeLike->get(globalObject, name);
         RETURN_IF_EXCEPTION(scope, { });
 
@@ -431,7 +431,7 @@ std::array<std::optional<double>, numberOfTemporalPlainTimeUnits> TemporalPlainT
     for (TemporalUnit unit : temporalUnitsInTableOrder) {
         if (unit < TemporalUnit::Hour)
             continue;
-        auto name = temporalUnitSingularPropertyName(vm, unit);
+        auto name = temporalUnitSingularPropertyName(unit);
         JSValue value = temporalTimeLike->get(globalObject, name);
         RETURN_IF_EXCEPTION(scope, { });
 

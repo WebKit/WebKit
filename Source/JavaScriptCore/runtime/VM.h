@@ -111,7 +111,6 @@ struct CheckpointOSRExitSideState;
 class CodeBlock;
 class CodeCache;
 enum class CodeSpecializationKind : uint8_t;
-class CommonIdentifiers;
 class CompactTDZEnvironmentMap;
 class ConservativeRoots;
 class ControlFlowProfiler;
@@ -632,7 +631,6 @@ public:
 
     const UniqueRef<WTF::SymbolRegistry> m_symbolRegistry;
     const UniqueRef<WTF::SymbolRegistry> m_privateSymbolRegistry;
-    const Ref<const CommonIdentifiers> propertyNames;
     // The set must outlive this VM.
     void setExternalPrivateNameSet(const MemoryCompactLookupOnlyRobinHoodHashSet<String>& set)
     {

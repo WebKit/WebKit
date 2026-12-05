@@ -48,7 +48,7 @@ uint64_t ClonedArguments::length(JSGlobalObject* globalObject) const
         if (lengthValue.isInt32()) [[likely]]
             return std::max(lengthValue.asInt32(), 0);
     } else {
-        lengthValue = get(globalObject, vm.propertyNames->length);
+        lengthValue = get(globalObject, Identifiers::lengthAtom());
         RETURN_IF_EXCEPTION(scope, 0);
     }
     RELEASE_AND_RETURN(scope, lengthValue.toLength(globalObject));
@@ -187,7 +187,7 @@ Structure* ClonedArguments::createStructure(VM& vm, JSGlobalObject* globalObject
 {
     Structure* structure = Structure::create(vm, globalObject, prototype, TypeInfo(ClonedArgumentsType, StructureFlags), info(), indexingType);
     structure->addPropertyWithoutTransition(
-        vm, vm.propertyNames->length, static_cast<unsigned>(PropertyAttribute::DontEnum),
+        vm, Identifiers::lengthAtom(), static_cast<unsigned>(PropertyAttribute::DontEnum),
         [&] (const GCSafeConcurrentJSLocker&, PropertyOffset offset, PropertyOffset newMaxOffset) {
             RELEASE_ASSERT(offset == clonedArgumentsLengthPropertyOffset);
             structure->setMaxOffset(vm, newMaxOffset);
@@ -209,13 +209,12 @@ Structure* ClonedArguments::createSlowPutStructure(VM& vm, JSGlobalObject* globa
 bool ClonedArguments::getOwnPropertySlot(JSObject* object, JSGlobalObject* globalObject, PropertyName ident, PropertySlot& slot)
 {
     ClonedArguments* thisObject = uncheckedDowncast<ClonedArguments>(object);
-    VM& vm = globalObject->vm();
 
     if (!thisObject->specialsMaterialized()) {
         FunctionExecutable* executable = uncheckedDowncast<FunctionExecutable>(thisObject->m_callee->executable());
         bool isStrictMode = executable->isInStrictContext();
 
-        if (ident == vm.propertyNames->callee) {
+        if (ident == Identifiers::calleeAtom()) {
             if (isStrictMode || executable->usesNonSimpleParameterList()) {
                 slot.setGetterSlot(thisObject, PropertyAttribute::DontDelete | PropertyAttribute::DontEnum | PropertyAttribute::Accessor, thisObject->realm()->throwTypeErrorArgumentsCalleeGetterSetter());
                 return true;
@@ -225,7 +224,7 @@ bool ClonedArguments::getOwnPropertySlot(JSObject* object, JSGlobalObject* globa
             return true;
         }
 
-        if (ident == vm.propertyNames->iteratorSymbol) {
+        if (ident == Identifiers::iteratorSymbol()) {
             slot.setValue(thisObject, static_cast<unsigned>(PropertyAttribute::DontEnum), thisObject->realm()->arrayProtoValuesFunction());
             return true;
         }
@@ -244,10 +243,9 @@ void ClonedArguments::getOwnSpecialPropertyNames(JSObject* object, JSGlobalObjec
 bool ClonedArguments::put(JSCell* cell, JSGlobalObject* globalObject, PropertyName ident, JSValue value, PutPropertySlot& slot)
 {
     ClonedArguments* thisObject = uncheckedDowncast<ClonedArguments>(cell);
-    VM& vm = globalObject->vm();
     
-    if (ident == vm.propertyNames->callee
-        || ident == vm.propertyNames->iteratorSymbol) {
+    if (ident == Identifiers::calleeAtom()
+        || ident == Identifiers::iteratorSymbol()) {
         thisObject->materializeSpecialsIfNecessary(globalObject);
         PutPropertySlot dummy = slot; // Shadow the given PutPropertySlot to prevent caching.
         return Base::put(thisObject, globalObject, ident, value, dummy);
@@ -259,10 +257,9 @@ bool ClonedArguments::put(JSCell* cell, JSGlobalObject* globalObject, PropertyNa
 bool ClonedArguments::deleteProperty(JSCell* cell, JSGlobalObject* globalObject, PropertyName ident, DeletePropertySlot& slot)
 {
     ClonedArguments* thisObject = uncheckedDowncast<ClonedArguments>(cell);
-    VM& vm = globalObject->vm();
     
-    if (ident == vm.propertyNames->callee
-        || ident == vm.propertyNames->iteratorSymbol)
+    if (ident == Identifiers::calleeAtom()
+        || ident == Identifiers::iteratorSymbol())
         thisObject->materializeSpecialsIfNecessary(globalObject);
     
     return Base::deleteProperty(thisObject, globalObject, ident, slot);
@@ -271,10 +268,9 @@ bool ClonedArguments::deleteProperty(JSCell* cell, JSGlobalObject* globalObject,
 bool ClonedArguments::defineOwnProperty(JSObject* object, JSGlobalObject* globalObject, PropertyName ident, const PropertyDescriptor& descriptor, bool shouldThrow)
 {
     ClonedArguments* thisObject = uncheckedDowncast<ClonedArguments>(object);
-    VM& vm = globalObject->vm();
     
-    if (ident == vm.propertyNames->callee
-        || ident == vm.propertyNames->iteratorSymbol)
+    if (ident == Identifiers::calleeAtom()
+        || ident == Identifiers::iteratorSymbol())
         thisObject->materializeSpecialsIfNecessary(globalObject);
     
     return Base::defineOwnProperty(object, globalObject, ident, descriptor, shouldThrow);
@@ -289,11 +285,11 @@ void ClonedArguments::materializeSpecials(JSGlobalObject* globalObject)
     bool isStrictMode = executable->isInStrictContext();
     
     if (isStrictMode || executable->usesNonSimpleParameterList())
-        putDirectAccessor(globalObject, vm.propertyNames->callee, this->realm()->throwTypeErrorArgumentsCalleeGetterSetter(), PropertyAttribute::DontDelete | PropertyAttribute::DontEnum | PropertyAttribute::Accessor);
+        putDirectAccessor(globalObject, Identifiers::calleeAtom(), this->realm()->throwTypeErrorArgumentsCalleeGetterSetter(), PropertyAttribute::DontDelete | PropertyAttribute::DontEnum | PropertyAttribute::Accessor);
     else
-        putDirect(vm, vm.propertyNames->callee, JSValue(m_callee.get()));
+        putDirect(vm, Identifiers::calleeAtom(), JSValue(m_callee.get()));
 
-    putDirect(vm, vm.propertyNames->iteratorSymbol, this->realm()->arrayProtoValuesFunction(), static_cast<unsigned>(PropertyAttribute::DontEnum));
+    putDirect(vm, Identifiers::iteratorSymbol(), this->realm()->arrayProtoValuesFunction(), static_cast<unsigned>(PropertyAttribute::DontEnum));
     
     m_callee.clear();
 }

@@ -63,8 +63,8 @@ FunctionConstructor::FunctionConstructor(VM& vm, Structure* structure)
 
 void FunctionConstructor::finishCreation(VM& vm, FunctionPrototype* functionPrototype)
 {
-    Base::finishCreation(vm, 1, vm.propertyNames->Function.string(), PropertyAdditionMode::WithoutStructureTransition);
-    putDirectWithoutTransition(vm, vm.propertyNames->prototype, functionPrototype, PropertyAttribute::DontEnum | PropertyAttribute::DontDelete | PropertyAttribute::ReadOnly);
+    Base::finishCreation(vm, 1, Identifiers::FunctionAtom().string(), PropertyAdditionMode::WithoutStructureTransition);
+    putDirectWithoutTransition(vm, Identifiers::prototypeAtom(), functionPrototype, PropertyAttribute::DontEnum | PropertyAttribute::DontDelete | PropertyAttribute::ReadOnly);
 }
 
 ASCIILiteral functionConstructorPrefix(FunctionConstructionMode functionConstructionMode)
@@ -272,7 +272,7 @@ JSObject* constructFunctionSkippingEvalEnabledCheck(JSGlobalObject* globalObject
 JSObject* constructFunction(JSGlobalObject* globalObject, CallFrame* callFrame, const ArgList& args, FunctionConstructionMode functionConstructionMode, JSValue newTarget)
 {
     VM& vm = globalObject->vm();
-    return constructFunction(globalObject, args, vm.propertyNames->anonymous, callFrame->callerSourceOrigin(vm), String(), computeNewSourceTaintednessFromStack(vm, callFrame), TextPosition(), functionConstructionMode, newTarget);
+    return constructFunction(globalObject, args, Identifiers::anonymousAtom(), callFrame->callerSourceOrigin(vm), String(), computeNewSourceTaintednessFromStack(vm, callFrame), TextPosition(), functionConstructionMode, newTarget);
 }
 
 } // namespace JSC

@@ -4245,7 +4245,7 @@ auto ByteCodeParser::handleIntrinsicCall(Node* callee, Operand resultOperand, Ca
             };
 
             // Check that RegExp.exec is still the primordial RegExp.prototype.exec
-            if (!isRegExpPropertySame(globalObject->regExpProtoExecFunction(), m_vm->propertyNames->exec.impl()))
+            if (!isRegExpPropertySame(globalObject->regExpProtoExecFunction(), Identifiers::execAtom().impl()))
                 return CallOptimizationResult::DidNothing;
 
             insertChecks();
@@ -4299,7 +4299,7 @@ auto ByteCodeParser::handleIntrinsicCall(Node* callee, Operand resultOperand, Ca
             };
 
             // Check that RegExp.exec is still the primordial RegExp.prototype.exec
-            if (!isRegExpPropertySame(globalObject->regExpProtoExecFunction(), m_vm->propertyNames->exec.impl()))
+            if (!isRegExpPropertySame(globalObject->regExpProtoExecFunction(), Identifiers::execAtom().impl()))
                 return CallOptimizationResult::DidNothing;
 
             insertChecks();
@@ -4353,7 +4353,7 @@ auto ByteCodeParser::handleIntrinsicCall(Node* callee, Operand resultOperand, Ca
             };
 
             // Check that RegExp.exec is still the primordial RegExp.prototype.exec
-            if (!isRegExpPropertySame(globalObject->regExpProtoExecFunction(), m_vm->propertyNames->exec.impl()))
+            if (!isRegExpPropertySame(globalObject->regExpProtoExecFunction(), Identifiers::execAtom().impl()))
                 return CallOptimizationResult::DidNothing;
 
             insertChecks();
@@ -4411,7 +4411,7 @@ auto ByteCodeParser::handleIntrinsicCall(Node* callee, Operand resultOperand, Ca
             };
 
             // Check that RegExp.exec is still the primordial RegExp.prototype.exec
-            if (!isRegExpPropertySame(globalObject->regExpProtoExecFunction(), m_vm->propertyNames->exec.impl()))
+            if (!isRegExpPropertySame(globalObject->regExpProtoExecFunction(), Identifiers::execAtom().impl()))
                 return CallOptimizationResult::DidNothing;
 
             insertChecks();
@@ -4952,8 +4952,8 @@ auto ByteCodeParser::handleIntrinsicCall(Node* callee, Operand resultOperand, Ca
             Node* done = addToGraph(CompareStrictEq, Edge(nextPosition, Int32Use), Edge(doneIndex, Int32Use));
 
             Node* resultObject = addToGraph(NewObject, OpInfo(m_graph.registerStructure(iteratorResultStructure)));
-            handlePutByOffset(resultObject, m_graph.identifiers().ensure(m_vm->propertyNames->value.impl()), iteratorResultObjectValuePropertyOffset, value);
-            handlePutByOffset(resultObject, m_graph.identifiers().ensure(m_vm->propertyNames->done.impl()), iteratorResultObjectDonePropertyOffset, done);
+            handlePutByOffset(resultObject, m_graph.identifiers().ensure(Identifiers::valueAtom().impl()), iteratorResultObjectValuePropertyOffset, value);
+            handlePutByOffset(resultObject, m_graph.identifiers().ensure(Identifiers::doneAtom().impl()), iteratorResultObjectDonePropertyOffset, done);
 
             // Advance the iterator only after all nodes that can OSR exit, so that an exit cannot
             // observe the updated index and run next() again with the advanced position.
@@ -5205,8 +5205,8 @@ auto ByteCodeParser::handleIntrinsicCall(Node* callee, Operand resultOperand, Ca
                     addToGraph(Phantom, get(virtualRegisterForArgumentIncludingThis(i, registerOffset)));
 
                 Node* resultObject = addToGraph(NewObject, OpInfo(m_graph.registerStructure(iteratorResultStructure)));
-                handlePutByOffset(resultObject, m_graph.identifiers().ensure(m_vm->propertyNames->value.impl()), iteratorResultObjectValuePropertyOffset, finalValue);
-                handlePutByOffset(resultObject, m_graph.identifiers().ensure(m_vm->propertyNames->done.impl()), iteratorResultObjectDonePropertyOffset, finalDone);
+                handlePutByOffset(resultObject, m_graph.identifiers().ensure(Identifiers::valueAtom().impl()), iteratorResultObjectValuePropertyOffset, finalValue);
+                handlePutByOffset(resultObject, m_graph.identifiers().ensure(Identifiers::doneAtom().impl()), iteratorResultObjectDonePropertyOffset, finalDone);
 
                 Node* iteratorInBlock = get(iteratorOperand);
                 addToGraph(PutInternalField, OpInfo(storageFieldIndex), iteratorInBlock, committedStorage);
@@ -6163,7 +6163,7 @@ auto ByteCodeParser::handleIntrinsicCall(Node* callee, Operand resultOperand, Ca
                 return currentProperty == primordialProperty;
             };
 
-            if (!isPromisePropertySame(globalObject->promiseProtoThenFunction(), m_vm->propertyNames->then.impl()))
+            if (!isPromisePropertySame(globalObject->promiseProtoThenFunction(), Identifiers::thenAtom().impl()))
                 return CallOptimizationResult::DidNothing;
 
             insertChecks();
@@ -7573,7 +7573,7 @@ void ByteCodeParser::handleGetById(
         }
     }
     if (type == AccessType::GetById) {
-        if (getByStatus.isMegamorphic() && canUseMegamorphicGetById(*m_vm, identifier.uid())) {
+        if (getByStatus.isMegamorphic() && canUseMegamorphicGetById(identifier.uid())) {
             set(destination, addToGraph(GetByIdMegamorphic, OpInfo(data), OpInfo(prediction), base));
             return;
         }
@@ -7978,7 +7978,7 @@ void ByteCodeParser::handleInById(VirtualRegister destination, Node* base, Cache
             return;
     }
 
-    if (status.isMegamorphic() && canUseMegamorphicInById(*m_vm, identifier.uid())) {
+    if (status.isMegamorphic() && canUseMegamorphicInById(identifier.uid())) {
         set(destination, addToGraph(InByIdMegamorphic, OpInfo(identifier), base));
         return;
     }
@@ -8008,7 +8008,7 @@ void ByteCodeParser::emitPutById(
     if (isDirect)
         addToGraph(PutByIdDirect, OpInfo(identifier), OpInfo(ecmaMode), base, value);
     else
-        addToGraph((putByStatus.isMegamorphic() && canUseMegamorphicPutById(*m_vm, identifier.uid())) ? PutByIdMegamorphic : putByStatus.makesCalls() ? PutByIdFlush : PutById, OpInfo(identifier), OpInfo(ecmaMode), base, value);
+        addToGraph((putByStatus.isMegamorphic() && canUseMegamorphicPutById(identifier.uid())) ? PutByIdMegamorphic : putByStatus.makesCalls() ? PutByIdFlush : PutById, OpInfo(identifier), OpInfo(ecmaMode), base, value);
 }
 
 void ByteCodeParser::handlePutById(
@@ -8594,7 +8594,7 @@ void ByteCodeParser::parseBlock(unsigned limit)
                             if (structure->hasPolyProto()) {
                                 StorageAccessData* data = m_graph.m_storageAccessData.add();
                                 data->offset = knownPolyProtoOffset;
-                                data->identifierNumber = m_graph.identifiers().ensure(m_graph.m_vm.propertyNames->builtinNames().polyProtoName().impl());
+                                data->identifierNumber = m_graph.identifiers().ensure(Identifiers::polyProtoPrivateName().impl());
                                 ASSERT(isInlineOffset(knownPolyProtoOffset));
                                 addToGraph(PutByOffset, OpInfo(data), Edge(object, KnownStorageUse), Edge(object), Edge(weakJSConstant(prototype)));
                             }
@@ -9122,7 +9122,7 @@ void ByteCodeParser::parseBlock(unsigned limit)
                     currentCodeOrigin());
 
                 SpeculatedType prediction = getPrediction();
-                auto* hasInstanceImpl = m_vm->propertyNames->hasInstanceSymbol.impl();
+                auto* hasInstanceImpl = Identifiers::hasInstanceSymbol().impl();
                 unsigned identifierNumber = m_graph.identifiers().ensure(hasInstanceImpl);
 
                 handleGetById(bytecode.m_hasInstanceOrPrototype, prediction, get(bytecode.m_constructor), CacheableIdentifier::createFromImmortalIdentifier(hasInstanceImpl), identifierNumber, getByStatus, AccessType::GetById, nextCheckpoint());
@@ -9186,7 +9186,7 @@ void ByteCodeParser::parseBlock(unsigned limit)
                     currentCodeOrigin());
 
                 SpeculatedType prediction = getPrediction();
-                auto* prototypeImpl = m_vm->propertyNames->prototype.impl();
+                auto* prototypeImpl = Identifiers::prototypeAtom().impl();
                 unsigned identifierNumber = m_graph.identifiers().ensure(prototypeImpl);
 
                 handleGetById(bytecode.m_hasInstanceOrPrototype, prediction, get(bytecode.m_constructor), CacheableIdentifier::createFromImmortalIdentifier(prototypeImpl), identifierNumber, getByStatus, AccessType::GetById, nextCheckpoint());
@@ -9789,7 +9789,7 @@ void ByteCodeParser::parseBlock(unsigned limit)
             NEXT_OPCODE(op_get_by_id);
         }
         case op_get_length: {
-            unsigned identifierNumber = m_graph.identifiers().ensure(m_vm->propertyNames->length.impl());
+            unsigned identifierNumber = m_graph.identifiers().ensure(Identifiers::lengthAtom().impl());
             UniquedStringImpl* uid = m_graph.identifiers()[identifierNumber];
             auto identifier = CacheableIdentifier::createFromImmortalIdentifier(uid);
             parseGetById<OpGetLength>(currentInstruction, identifierNumber, identifier);
@@ -9807,7 +9807,7 @@ void ByteCodeParser::parseBlock(unsigned limit)
             GetByStatus getByStatus = GetByStatus::computeFor(m_inlineStackTop->m_profiledBlock, m_inlineStackTop->m_baselineMap, m_icContextStack, currentCodeOrigin());
 
             auto* data = m_graph.m_getByIdData.add(GetByIdData { CacheableIdentifier::createFromIdentifierOwnedByCodeBlock(m_inlineStackTop->m_profiledBlock, uid), CacheType::GetByIdSelf });
-            set(bytecode.m_dst, addToGraph(getByStatus.isMegamorphic() && canUseMegamorphicGetById(*m_vm, uid) ? GetByIdWithThisMegamorphic : GetByIdWithThis, OpInfo(data), OpInfo(prediction), base, thisValue));
+            set(bytecode.m_dst, addToGraph(getByStatus.isMegamorphic() && canUseMegamorphicGetById(uid) ? GetByIdWithThisMegamorphic : GetByIdWithThis, OpInfo(data), OpInfo(prediction), base, thisValue));
 
             NEXT_OPCODE(op_get_by_id_with_this);
         }
@@ -12816,7 +12816,7 @@ void ByteCodeParser::handleIteratorOpen(const JSInstruction* currentInstruction,
             SpeculatedType prediction = getPrediction();
 
             Node* base = get(bytecode.m_iterator);
-            auto* nextImpl = m_vm->propertyNames->next.impl();
+            auto* nextImpl = Identifiers::nextAtom().impl();
             unsigned identifierNumber = m_graph.identifiers().ensure(nextImpl);
 
             GetByStatus getByStatus = GetByStatus::computeFor(
@@ -13500,7 +13500,7 @@ void ByteCodeParser::handleIteratorNext(const JSInstruction* currentInstruction,
             SpeculatedType prediction = getPrediction();
 
             Node* base = get(nextResult);
-            auto* doneImpl = m_vm->propertyNames->done.impl();
+            auto* doneImpl = Identifiers::doneAtom().impl();
             unsigned identifierNumber = m_graph.identifiers().ensure(doneImpl);
 
             GetByStatus getByStatus = GetByStatus::computeFor(
@@ -13525,7 +13525,7 @@ void ByteCodeParser::handleIteratorNext(const JSInstruction* currentInstruction,
             keepUsesOfCurrentInstructionAlive(currentInstruction, m_currentIndex.checkpoint());
 
             Node* base = get(nextResult);
-            auto* valueImpl = m_vm->propertyNames->value.impl();
+            auto* valueImpl = Identifiers::valueAtom().impl();
             unsigned identifierNumber = m_graph.identifiers().ensure(valueImpl);
 
             GetByStatus getByStatus = GetByStatus::computeFor(
@@ -13629,7 +13629,7 @@ void ByteCodeParser::handleAsyncIteratorOpen(const JSInstruction* currentInstruc
     // driver sentinel if it is still the primordial %AsyncGeneratorPrototype%.next. Shared by the fast
     // and generic paths (m_iterator must already be set on entry).
     auto emitGetNext = [&](bool reclassify) {
-        auto* nextImpl = m_vm->propertyNames->next.impl();
+        auto* nextImpl = Identifiers::nextAtom().impl();
         unsigned identifierNumber = m_graph.identifiers().ensure(nextImpl);
         GetByStatus getByStatus = GetByStatus::computeFor(
             m_inlineStackTop->m_profiledBlock, m_inlineStackTop->m_baselineMap, m_icContextStack, currentCodeOrigin());

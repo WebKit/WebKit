@@ -1502,7 +1502,7 @@ Ref<Inspector::Protocol::DOM::EventListener> FrameDOMAgent::buildObjectForEventL
                 auto scope = DECLARE_TOP_EXCEPTION_SCOPE(vm);
 
                 // If the handler is not actually a function, see if it implements the EventListener interface and use that.
-                auto handleEventValue = handlerObject->get(globalObject, JSC::Identifier::fromString(vm, "handleEvent"_s));
+                auto handleEventValue = handlerObject->get(globalObject, JSC::Identifiers::handleEventAtom());
 
                 if (scope.exception()) [[unlikely]]
                     scope.clearException();

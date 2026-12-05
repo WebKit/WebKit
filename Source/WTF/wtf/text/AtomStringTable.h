@@ -41,6 +41,8 @@ public:
     using StringEntry = std::conditional_t<CompactPtrTraits<StringImpl>::is32Bit, CompactPtr<StringImpl>, PackedPtr<StringImpl>>;
     using StringTableImpl = HashSet<StringEntry>;
 
+    AtomStringTable();
+
     StringTableImpl& table() LIFETIME_BOUND { return m_table; }
 
 private:

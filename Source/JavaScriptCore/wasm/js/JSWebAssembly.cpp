@@ -122,12 +122,12 @@ void JSWebAssembly::finishCreation(VM& vm, JSGlobalObject* globalObject)
     ASSERT(inherits(info()));
     JSC_TO_STRING_TAG_WITHOUT_TRANSITION();
     if (globalObject->globalObjectMethodTable()->compileStreaming)
-        JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(vm.propertyNames->compileStreaming, webAssemblyCompileStreamingFunc, static_cast<unsigned>(PropertyAttribute::None), 1, ImplementationVisibility::Public);
+        JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::compileStreamingAtom(), webAssemblyCompileStreamingFunc, static_cast<unsigned>(PropertyAttribute::None), 1, ImplementationVisibility::Public);
     if (globalObject->globalObjectMethodTable()->instantiateStreaming)
-        JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(vm.propertyNames->instantiateStreaming, webAssemblyInstantiateStreamingFunc, static_cast<unsigned>(PropertyAttribute::None), 1, ImplementationVisibility::Public);
-    JSC_NATIVE_GETTER_WITHOUT_TRANSITION(vm.propertyNames->JSTag, webAssemblyGetterJSTag, PropertyAttribute::ReadOnly);
+        JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::instantiateStreamingAtom(), webAssemblyInstantiateStreamingFunc, static_cast<unsigned>(PropertyAttribute::None), 1, ImplementationVisibility::Public);
+    JSC_NATIVE_GETTER_WITHOUT_TRANSITION(Identifiers::JSTagAtom(), webAssemblyGetterJSTag, PropertyAttribute::ReadOnly);
     if (Options::useJSPI())
-        JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(vm.propertyNames->promising, webAssemblyPromisingFunc, static_cast<unsigned>(PropertyAttribute::None), 0, ImplementationVisibility::Public);
+        JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::promisingAtom(), webAssemblyPromisingFunc, static_cast<unsigned>(PropertyAttribute::None), 0, ImplementationVisibility::Public);
 }
 
 JSWebAssembly::JSWebAssembly(VM& vm, Structure* structure)
@@ -257,8 +257,8 @@ static void instantiate(VM& vm, JSGlobalObject* globalObject, JSPromise* promise
             }
             case Resolve::WithModuleAndInstance: {
                 JSObject* result = constructEmptyObject(globalObject);
-                result->putDirect(vm, Identifier::fromString(vm, "module"_s), module);
-                result->putDirect(vm, Identifier::fromString(vm, "instance"_s), instance);
+                result->putDirect(vm, Identifiers::moduleAtom(), module);
+                result->putDirect(vm, Identifiers::instanceAtom(), instance);
                 promise->resolve(globalObject, vm, result);
                 break;
             }

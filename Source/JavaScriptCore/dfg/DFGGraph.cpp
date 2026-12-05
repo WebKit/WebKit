@@ -2157,7 +2157,7 @@ std::pair<Graph::ProtocolWatchResult, RegisteredStructureSet> Graph::tryWatchArr
                 && structure->storedPrototype() == realm->arrayPrototype()
                 && !structure->isDictionary()
                 && !structure->mayInterceptIndexedAccesses()
-                && structure->getConcurrently(m_vm.propertyNames->iteratorSymbol.impl()) == invalidOffset
+                && structure->getConcurrently(Identifiers::iteratorSymbol().impl()) == invalidOffset
                 && DFG::isWatchingAllArrayIteratorProtocolWatchpointsForAllocation(this, realm);
         });
 
@@ -2213,7 +2213,7 @@ std::pair<Graph::ProtocolWatchResult, RegisteredStructure> Graph::tryWatchSetIte
                 && structure->hasMonoProto()
                 && structure->storedPrototype() == originalSetStructure->storedPrototype()
                 && !structure->isDictionary()
-                && structure->getConcurrently(m_vm.propertyNames->iteratorSymbol.impl()) == invalidOffset;
+                && structure->getConcurrently(Identifiers::iteratorSymbol().impl()) == invalidOffset;
         });
 
         if (allGood)

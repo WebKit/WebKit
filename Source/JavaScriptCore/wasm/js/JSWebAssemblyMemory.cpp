@@ -265,15 +265,15 @@ JSObject* JSWebAssemblyMemory::type(JSGlobalObject* globalObject)
         result = constructEmptyObject(globalObject, globalObject->objectPrototype(), 4);
         JSValue maxValue = addressValueFromUint64(globalObject, maximum.pageCount(), addressType);
         RETURN_IF_EXCEPTION(throwScope, nullptr);
-        result->putDirect(vm, Identifier::fromString(vm, "maximum"_s), maxValue);
+        result->putDirect(vm, Identifiers::maximumAtom(), maxValue);
     } else
         result = constructEmptyObject(globalObject, globalObject->objectPrototype(), 3);
 
     JSValue minValue = addressValueFromUint64(globalObject, minimum.pageCount(), addressType);
     RETURN_IF_EXCEPTION(throwScope, nullptr);
-    result->putDirect(vm, Identifier::fromString(vm, "minimum"_s), minValue);
-    result->putDirect(vm, Identifier::fromString(vm, "shared"_s), jsBoolean(m_memory->sharingMode() == MemorySharingMode::Shared));
-    result->putDirect(vm, Identifier::fromString(vm, "address"_s), addressTypeString(vm, addressType));
+    result->putDirect(vm, Identifiers::minimumAtom(), minValue);
+    result->putDirect(vm, Identifiers::sharedAtom(), jsBoolean(m_memory->sharingMode() == MemorySharingMode::Shared));
+    result->putDirect(vm, Identifiers::addressAtom(), addressTypeString(vm, addressType));
 
     return result;
 }

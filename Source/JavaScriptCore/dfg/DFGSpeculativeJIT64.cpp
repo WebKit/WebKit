@@ -7221,7 +7221,7 @@ void SpeculativeJIT::compileGetById(Node* node, AccessType accessType)
 {
     ASSERT(accessType == AccessType::GetById || accessType == AccessType::GetByIdDirect);
     CacheType cacheType = CacheType::GetByIdSelf;
-    if (node->cacheableIdentifier() == vm().propertyNames->length)
+    if (node->cacheableIdentifier() == Identifiers::lengthAtom())
         cacheType = CacheType::ArrayLength;
     else if (accessType == AccessType::GetById)
         cacheType = node->cacheType();

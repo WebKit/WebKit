@@ -394,7 +394,7 @@ void ScriptController::setupModuleScriptHandlers(LoadableModuleScript& moduleScr
         auto scope = DECLARE_TOP_EXCEPTION_SCOPE(vm);
         if (errorValue.isObject()) {
             auto* object = JSC::asObject(errorValue);
-            if (JSValue failureKindValue = object->getDirect(vm, vm.propertyNames->builtinNames().moduleFetchFailureKindPrivateName())) {
+            if (JSValue failureKindValue = object->getDirect(vm, JSC::Identifiers::moduleFetchFailureKindPrivateName())) {
                 // This is host propagated error in the module loader pipeline.
                 switch (static_cast<ModuleFetchFailureKind>(failureKindValue.asInt32())) {
                 case ModuleFetchFailureKind::WasPropagatedError:
@@ -804,7 +804,7 @@ void ScriptController::executeAsynchronousUserAgentScriptInWorld(DOMWrapperWorld
     }
 
     // When running JavaScript as an async function, any "thenable" object gets promise-like behavior of deferred completion.
-    auto thenIdentifier = world.vm().propertyNames->then;
+    auto thenIdentifier = JSC::Identifiers::thenAtom();
     auto& proxy = jsWindowProxy(world);
     auto& globalObject = *proxy.window();
 

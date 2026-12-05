@@ -146,7 +146,7 @@ const Identifier& UnlinkedFunctionExecutable::name() const
 {
     if (m_hasName)
         return m_ecmaName;
-    return vm().propertyNames->nullIdentifier;
+    return Identifiers::nullIdentifier();
 }
 
 UnlinkedFunctionExecutable::~UnlinkedFunctionExecutable()

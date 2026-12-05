@@ -223,7 +223,7 @@ void WebInspectorUIExtensionController::createTabForExtension(const Inspector::E
         }
 
         auto* frontendGlobalObject = protectedThis->frontendGlobalObject();
-        JSC::JSValue foundProperty = objectResult->get(frontendGlobalObject, JSC::Identifier::fromString(frontendGlobalObject->vm(), "result"_s));
+        JSC::JSValue foundProperty = objectResult->get(frontendGlobalObject, JSC::Identifiers::resultAtom());
         if (!foundProperty || !foundProperty.isString()) {
             completionHandler(makeUnexpected(Inspector::ExtensionError::InternalError));
             return;
@@ -290,7 +290,7 @@ void WebInspectorUIExtensionController::evaluateScriptForExtension(const Inspect
         }
         ASSERT(result.value());
 
-        JSC::JSValue errorPayload = objectResult->get(frontendGlobalObject, JSC::Identifier::fromString(frontendGlobalObject->vm(), "error"_s));
+        JSC::JSValue errorPayload = objectResult->get(frontendGlobalObject, JSC::Identifiers::errorAtom());
         if (!errorPayload.isUndefined()) {
             if (!errorPayload.isString()) {
                 completionHandler(makeUnexpected(std::nullopt), Inspector::ExtensionError::InternalError);
@@ -301,7 +301,7 @@ void WebInspectorUIExtensionController::evaluateScriptForExtension(const Inspect
             return;
         }
 
-        JSC::JSValue resultPayload = objectResult->get(frontendGlobalObject, JSC::Identifier::fromString(frontendGlobalObject->vm(), "result"_s));
+        JSC::JSValue resultPayload = objectResult->get(frontendGlobalObject, JSC::Identifiers::resultAtom());
 
         if (auto extracted = JavaScriptEvaluationResult::extract(JSContextGetGlobalContext(toRef(frontendGlobalObject)), toRef(frontendGlobalObject, resultPayload)))
             completionHandler(WTF::move(*extracted), std::nullopt);
@@ -482,7 +482,7 @@ void WebInspectorUIExtensionController::evaluateScriptInExtensionTab(const Inspe
         }
         ASSERT(result.has_value());
 
-        JSC::JSValue errorPayload = objectResult->get(frontendGlobalObject, JSC::Identifier::fromString(frontendGlobalObject->vm(), "error"_s));
+        JSC::JSValue errorPayload = objectResult->get(frontendGlobalObject, JSC::Identifiers::errorAtom());
         if (!errorPayload.isUndefined()) {
             if (!errorPayload.isString()) {
                 completionHandler(makeUnexpected(std::nullopt), Inspector::ExtensionError::InternalError);
@@ -493,7 +493,7 @@ void WebInspectorUIExtensionController::evaluateScriptInExtensionTab(const Inspe
             return;
         }
 
-        JSC::JSValue resultPayload = objectResult->get(frontendGlobalObject, JSC::Identifier::fromString(frontendGlobalObject->vm(), "result"_s));
+        JSC::JSValue resultPayload = objectResult->get(frontendGlobalObject, JSC::Identifiers::resultAtom());
 
         if (auto extracted = JavaScriptEvaluationResult::extract(JSContextGetGlobalContext(toRef(frontendGlobalObject)), toRef(frontendGlobalObject, resultPayload)))
             completionHandler(WTF::move(*extracted), std::nullopt);

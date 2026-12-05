@@ -436,7 +436,7 @@ JSC_DEFINE_HOST_FUNCTION(temporalZonedDateTimePrototypeFuncRound, (JSGlobalObjec
     if (optionsArg.isString()) {
         options = constructEmptyObject(globalObject->vm(), globalObject->nullPrototypeObjectStructure());
         RETURN_IF_EXCEPTION(scope, { });
-        options->putDirect(vm, vm.propertyNames->smallestUnit, optionsArg);
+        options->putDirect(vm, Identifiers::smallestUnitAtom(), optionsArg);
     } else if (optionsArg.isObject())
         options = asObject(optionsArg);
     else
@@ -450,7 +450,7 @@ JSC_DEFINE_HOST_FUNCTION(temporalZonedDateTimePrototypeFuncRound, (JSGlobalObjec
     RoundingMode roundingMode = temporalRoundingMode(globalObject, options, RoundingMode::HalfExpand);
     RETURN_IF_EXCEPTION(scope, { });
     // Step 9: Let smallestUnit be ? GetTemporalUnitValuedOption(roundTo, "smallestUnit", ~required~).
-    auto smallestUnitMaybeAuto = temporalUnitValued(globalObject, options, vm.propertyNames->smallestUnit, TemporalUnitDefault::Required);
+    auto smallestUnitMaybeAuto = temporalUnitValued(globalObject, options, Identifiers::smallestUnitAtom(), TemporalUnitDefault::Required);
     RETURN_IF_EXCEPTION(scope, { });
     // Step 10: Perform ? ValidateTemporalUnitValue(smallestUnit, ~time~, « ~day~ »).
     validateTemporalUnitValue(globalObject, smallestUnitMaybeAuto, UnitGroup::Time, AllowedUnit::Day, "smallestUnit"_s);
@@ -579,7 +579,7 @@ JSC_DEFINE_HOST_FUNCTION(temporalZonedDateTimePrototypeFuncGetTimeZoneTransition
                 return throwVMTypeError(globalObject, scope, "Temporal.ZonedDateTime.prototype.getTimeZoneTransition requires a 'direction' option"_s);
             return throwVMTypeError(globalObject, scope, "Temporal.ZonedDateTime.prototype.getTimeZoneTransition requires an options object or string"_s);
         }
-        JSValue dirVal = options->get(globalObject, Identifier::fromString(vm, "direction"_s));
+        JSValue dirVal = options->get(globalObject, Identifiers::directionAtom());
         RETURN_IF_EXCEPTION(scope, { });
         if (dirVal.isUndefined())
             return throwVMRangeError(globalObject, scope, "Temporal.ZonedDateTime.prototype.getTimeZoneTransition requires a 'direction' option"_s);
@@ -972,7 +972,7 @@ JSC_DEFINE_HOST_FUNCTION(temporalZonedDateTimePrototypeFuncToString, (JSGlobalOb
     // Step 7: Let showOffset be ? GetTemporalShowOffsetOption(resolvedOptions).
     String offsetOpt = "auto"_s;
     if (options) {
-        offsetOpt = intlStringOption(globalObject, options, vm.propertyNames->offset,
+        offsetOpt = intlStringOption(globalObject, options, Identifiers::offsetAtom(),
             { "auto"_s, "never"_s }, "offset must be \"auto\" or \"never\""_s, "auto"_s);
         RETURN_IF_EXCEPTION(scope, { });
     }
@@ -982,13 +982,13 @@ JSC_DEFINE_HOST_FUNCTION(temporalZonedDateTimePrototypeFuncToString, (JSGlobalOb
     RETURN_IF_EXCEPTION(scope, { });
 
     // Step 9: smallestUnit (read only, validate later)
-    auto smallestUnitResult = temporalUnitValued(globalObject, options, vm.propertyNames->smallestUnit);
+    auto smallestUnitResult = temporalUnitValued(globalObject, options, Identifiers::smallestUnitAtom());
     RETURN_IF_EXCEPTION(scope, { });
 
     // Step 10: Let showTimeZone be ? GetTemporalShowTimeZoneNameOption(resolvedOptions).
     String tzNameOpt = "auto"_s;
     if (options) {
-        tzNameOpt = intlStringOption(globalObject, options, Identifier::fromString(vm, "timeZoneName"_s),
+        tzNameOpt = intlStringOption(globalObject, options, Identifiers::timeZoneNameAtom(),
             { "auto"_s, "never"_s, "critical"_s }, "timeZoneName must be \"auto\", \"never\", or \"critical\""_s, "auto"_s);
         RETURN_IF_EXCEPTION(scope, { });
     }

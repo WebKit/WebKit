@@ -305,7 +305,7 @@ HashMap<RefPtr<UniquedStringImpl>, String> retrieveImportAttributesFromDynamicIm
         return { };
     }
 
-    JSValue attributes = optionsObject->get(globalObject, vm.propertyNames->withKeyword);
+    JSValue attributes = optionsObject->get(globalObject, Identifiers::withAtom());
     RETURN_IF_EXCEPTION(scope, { });
 
     if (attributes.isUndefined())
@@ -355,7 +355,7 @@ std::optional<ScriptFetchParameters::Type> retrieveTypeImportAttribute(JSGlobalO
     if (attributes.isEmpty())
         return { };
 
-    auto iterator = attributes.find(vm.propertyNames->type.impl());
+    auto iterator = attributes.find(Identifiers::typeAtom().impl());
     if (iterator == attributes.end())
         return { };
 

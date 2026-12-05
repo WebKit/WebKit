@@ -150,24 +150,24 @@ private:
     ListType m_list;
 };
 
-ALWAYS_INLINE bool canUseMegamorphicGetByIdExcludingIndex(VM& vm, UniquedStringImpl* uid)
+ALWAYS_INLINE bool canUseMegamorphicGetByIdExcludingIndex(UniquedStringImpl* uid)
 {
-    return uid != vm.propertyNames->length && uid != vm.propertyNames->name && uid != vm.propertyNames->prototype && uid != vm.propertyNames->underscoreProto;
+    return uid != Identifiers::lengthAtom() && uid != Identifiers::nameAtom() && uid != Identifiers::prototypeAtom() && uid != Identifiers::underscoreProtoAtom();
 }
 
-inline bool canUseMegamorphicGetById(VM& vm, UniquedStringImpl* uid)
+inline bool canUseMegamorphicGetById(UniquedStringImpl* uid)
 {
-    return !parseIndex(*uid) && canUseMegamorphicGetByIdExcludingIndex(vm, uid);
+    return !parseIndex(*uid) && canUseMegamorphicGetByIdExcludingIndex(uid);
 }
 
-inline bool canUseMegamorphicInById(VM& vm, UniquedStringImpl* uid)
+inline bool canUseMegamorphicInById(UniquedStringImpl* uid)
 {
-    return canUseMegamorphicGetById(vm, uid);
+    return canUseMegamorphicGetById(uid);
 }
 
-inline bool canUseMegamorphicPutById(VM& vm, UniquedStringImpl* uid)
+inline bool canUseMegamorphicPutById(UniquedStringImpl* uid)
 {
-    return !parseIndex(*uid) && uid != vm.propertyNames->underscoreProto;
+    return !parseIndex(*uid) && uid != Identifiers::underscoreProtoAtom();
 }
 
 NODELETE inline bool canUseMegamorphicPutFastPath(Structure* structure)

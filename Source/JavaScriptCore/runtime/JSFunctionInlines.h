@@ -188,8 +188,8 @@ inline JSString* JSFunction::originalName(JSGlobalObject* globalObject)
     // https://tc39.github.io/ecma262/#sec-exports-runtime-semantics-evaluation
     // When the ident is "*default*", we need to set "default" for the ecma name.
     // This "*default*" name is never shown to users.
-    if (ecmaName == vm.propertyNames->starDefaultPrivateName)
-        name = vm.propertyNames->defaultKeyword.string();
+    if (ecmaName == Identifiers::starDefaultPrivateName())
+        name = Identifiers::defaultAtom().string();
     else
         name = ecmaName.string();
 
@@ -251,7 +251,7 @@ inline bool JSFunction::canUseAllocationProfiles()
 
         VM& vm = this->vm();
         unsigned attributes;
-        JSValue prototype = getDirect(vm, vm.propertyNames->prototype, attributes);
+        JSValue prototype = getDirect(vm, Identifiers::prototypeAtom(), attributes);
         if (!prototype || (attributes & PropertyAttribute::AccessorOrCustomAccessorOrValue))
             return false;
     }

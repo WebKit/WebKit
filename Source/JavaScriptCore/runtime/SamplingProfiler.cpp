@@ -820,11 +820,11 @@ String SamplingProfiler::StackFrame::nameFromCallee(VM& vm)
         return String();
     };
 
-    String name = getPropertyIfPureOperation(vm.propertyNames->displayName);
+    String name = getPropertyIfPureOperation(Identifiers::displayNameAtom());
     if (!name.isEmpty())
         return name;
 
-    return getPropertyIfPureOperation(vm.propertyNames->name);
+    return getPropertyIfPureOperation(Identifiers::nameAtom());
 }
 
 String SamplingProfiler::StackFrame::displayName(VM& vm)

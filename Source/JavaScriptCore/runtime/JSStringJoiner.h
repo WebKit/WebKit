@@ -168,11 +168,11 @@ ALWAYS_INLINE bool JSStringJoiner::appendWithoutSideEffects(JSGlobalObject* glob
         return true;
     }
     if (value.isTrue()) {
-        append8Bit(globalObject->vm().propertyNames->trueKeyword.string());
+        append8Bit(Identifiers::trueAtom().string());
         return true;
     }
     if (value.isFalse()) {
-        append8Bit(globalObject->vm().propertyNames->falseKeyword.string());
+        append8Bit(Identifiers::falseAtom().string());
         return true;
     }
 

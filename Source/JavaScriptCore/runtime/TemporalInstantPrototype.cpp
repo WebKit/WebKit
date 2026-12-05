@@ -133,7 +133,7 @@ static TemporalInstant* addDurationToInstant(JSGlobalObject* globalObject, Tempo
     //   (Y/Mo/W/D). ZonedDateTime handles those calendrical units.
     for (TemporalUnit unit : disallowedAdditionUnits) {
         if (duration[unit]) [[unlikely]] {
-            StringView unitName { temporalUnitPluralPropertyName(vm, unit).publicName() };
+            StringView unitName { temporalUnitPluralPropertyName(unit).publicName() };
             throwRangeError(globalObject, scope, makeString("Adding "_s, unitName, " not supported by Temporal.Instant. Try Temporal.ZonedDateTime instead"_s));
             return nullptr;
         }
@@ -293,7 +293,7 @@ JSC_DEFINE_HOST_FUNCTION(temporalInstantPrototypeFuncRound, (JSGlobalObject* glo
 
     if (!smallest) {
         // Step 9: Let smallestUnit be ? GetTemporalUnitValuedOption(roundTo, "smallestUnit", REQUIRED).
-        auto smallestUnitMaybeAuto = temporalUnitValued(globalObject, roundTo, vm.propertyNames->smallestUnit, TemporalUnitDefault::Required);
+        auto smallestUnitMaybeAuto = temporalUnitValued(globalObject, roundTo, Identifiers::smallestUnitAtom(), TemporalUnitDefault::Required);
         RETURN_IF_EXCEPTION(scope, { });
         // Step 10: Perform ? ValidateTemporalUnitValue(smallestUnit, time).
         validateTemporalUnitValue(globalObject, smallestUnitMaybeAuto, UnitGroup::Time, AllowedUnit::None, "smallestUnit"_s);
@@ -367,11 +367,11 @@ JSC_DEFINE_HOST_FUNCTION(temporalInstantPrototypeFuncToString, (JSGlobalObject* 
     RETURN_IF_EXCEPTION(scope, { });
 
     // Step 7: Let smallestUnit be ? GetTemporalUnitValuedOption(resolvedOptions, "smallestUnit", UNSET).
-    auto smallestUnitResult = temporalUnitValued(globalObject, resolvedOptions, vm.propertyNames->smallestUnit);
+    auto smallestUnitResult = temporalUnitValued(globalObject, resolvedOptions, Identifiers::smallestUnitAtom());
     RETURN_IF_EXCEPTION(scope, { });
 
     // Step 8: Let timeZone be ? Get(resolvedOptions, "timeZone").
-    JSValue timeZoneValue = resolvedOptions->get(globalObject, vm.propertyNames->timeZone);
+    JSValue timeZoneValue = resolvedOptions->get(globalObject, Identifiers::timeZoneAtom());
     RETURN_IF_EXCEPTION(scope, { });
 
     // Step 9: Perform ? ValidateTemporalUnitValue(smallestUnit, time).

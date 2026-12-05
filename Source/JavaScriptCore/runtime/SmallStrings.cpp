@@ -26,33 +26,14 @@
 #include "config.h"
 #include "SmallStrings.h"
 
-#include "CommonIdentifiers.h"
 #include "JSCJSValueInlines.h"
 #include <wtf/TZoneMallocInlines.h>
+#include <wtf/text/AtomStrings.h>
 #include <wtf/text/StringImpl.h>
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 
 namespace JSC {
-
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SmallStringAtoms);
-
-SmallStringAtoms::SmallStringAtoms()
-    : singleCharacterStrings()
-#define INITIALIZE_COMMON_STRING_ATOM(name) , m_##name(AtomStringImpl::add(#name ""_s))
-    JSC_COMMON_STRINGS_EACH_NAME(INITIALIZE_COMMON_STRING_ATOM)
-#undef INITIALIZE_COMMON_STRING_ATOM
-#define INITIALIZE_OTHER_SMALL_STRING_ATOM(name, literal) , m_##name(AtomStringImpl::add(literal))
-    JSC_OTHER_SMALL_STRINGS_EACH_NAME(INITIALIZE_OTHER_SMALL_STRING_ATOM)
-#undef INITIALIZE_OTHER_SMALL_STRING_ATOM
-{
-    for (unsigned i = 0; i < singleCharacterStringCount; ++i) {
-        std::array<const Latin1Character, 1> string = { static_cast<Latin1Character>(i) };
-        singleCharacterStrings[i] = AtomStringImpl::add(string);
-    }
-}
-
-SmallStringAtoms::~SmallStringAtoms() = default;
 
 SmallStrings::SmallStrings()
 {
@@ -68,17 +49,16 @@ void SmallStrings::initializeCommonStrings(VM& vm)
     m_emptyString = JSString::createEmptyString(vm);
     ASSERT(m_needsToBeVisited);
 
-    const auto& atoms = vm.propertyNames->smallStringAtoms();
     for (unsigned i = 0; i < singleCharacterStringCount; ++i) {
         ASSERT(!m_singleCharacterStrings[i]);
-        m_singleCharacterStrings[i] = JSString::createHasOtherOwner(vm, *atoms.singleCharacterStrings[i]);
+        m_singleCharacterStrings[i] = JSString::createHasOtherOwner(vm, *WTF::AtomStrings::singleCharacterAtom(i).impl());
         ASSERT(m_needsToBeVisited);
     }
 
-#define JSC_COMMON_STRINGS_ATTRIBUTE_INITIALIZE(name) initialize(&vm, m_##name, atoms.m_##name.get());
+#define JSC_COMMON_STRINGS_ATTRIBUTE_INITIALIZE(name, atomName) initialize(&vm, m_##name, *WTF::AtomStrings::atomName##Atom().impl());
     JSC_COMMON_STRINGS_EACH_NAME(JSC_COMMON_STRINGS_ATTRIBUTE_INITIALIZE)
 #undef JSC_COMMON_STRINGS_ATTRIBUTE_INITIALIZE
-#define JSC_OTHER_SMALL_STRINGS_INITIALIZE(name, literal) initialize(&vm, m_##name, atoms.m_##name.get());
+#define JSC_OTHER_SMALL_STRINGS_INITIALIZE(name, atomName) initialize(&vm, m_##name, *WTF::AtomStrings::atomName##Atom().impl());
     JSC_OTHER_SMALL_STRINGS_EACH_NAME(JSC_OTHER_SMALL_STRINGS_INITIALIZE)
 #undef JSC_OTHER_SMALL_STRINGS_INITIALIZE
 
@@ -92,7 +72,7 @@ void SmallStrings::visitStrongReferences(Visitor& visitor)
     visitor.appendUnbarriered(m_emptyString);
     for (unsigned i = 0; i <= maxSingleCharacterString; ++i)
         visitor.appendUnbarriered(m_singleCharacterStrings[i]);
-#define JSC_COMMON_STRINGS_ATTRIBUTE_VISIT(name) visitor.appendUnbarriered(m_##name);
+#define JSC_COMMON_STRINGS_ATTRIBUTE_VISIT(name, atomName) visitor.appendUnbarriered(m_##name);
     JSC_COMMON_STRINGS_EACH_NAME(JSC_COMMON_STRINGS_ATTRIBUTE_VISIT)
 #undef JSC_COMMON_STRINGS_ATTRIBUTE_VISIT
     visitor.appendUnbarriered(m_objectStringStart);
@@ -124,17 +104,12 @@ SmallStrings::~SmallStrings() = default;
 
 Ref<AtomStringImpl> SmallStrings::singleCharacterStringRep(unsigned char character)
 {
-    if (m_isInitialized) [[likely]]
-        return *static_cast<AtomStringImpl*>(const_cast<StringImpl*>(m_singleCharacterStrings[character]->tryGetValueImpl()));
-    std::array<const Latin1Character, 1> string = { static_cast<Latin1Character>(character) };
-    return AtomStringImpl::add(string).releaseNonNull();
+    return *WTF::AtomStrings::singleCharacterAtom(character).impl();
 }
 
 AtomStringImpl* SmallStrings::existingSingleCharacterStringRep(unsigned char character)
 {
-    if (!m_isInitialized) [[unlikely]]
-        return nullptr;
-    return static_cast<AtomStringImpl*>(const_cast<StringImpl*>(m_singleCharacterStrings[character]->tryGetValueImpl()));
+    return WTF::AtomStrings::singleCharacterAtom(character).impl();
 }
 
 void SmallStrings::initialize(VM* vm, JSString*& string, AtomStringImpl& value)

@@ -181,10 +181,10 @@ static constexpr StyleListKind styleLists[numberOfTemporalUnits] = {
     StyleListKind::LongShortNarrowNumeric,
 };
 
-NODELETE static PropertyName displayName(VM& vm, TemporalUnit unit)
+NODELETE static PropertyName displayName(TemporalUnit unit)
 {
     switch (unit) {
-#define JSC_TEMPORAL_UNIT_PLURAL_PROPERTY_NAME(name, capitalizedName) case TemporalUnit::capitalizedName: return vm.propertyNames->name##sDisplay;
+#define JSC_TEMPORAL_UNIT_PLURAL_PROPERTY_NAME(name, capitalizedName) case TemporalUnit::capitalizedName: return Identifiers::name##sDisplayAtom();
         JSC_TEMPORAL_UNITS(JSC_TEMPORAL_UNIT_PLURAL_PROPERTY_NAME)
 #undef JSC_TEMPORAL_UNIT_PLURAL_PROPERTY_NAME
     }
@@ -206,10 +206,10 @@ void IntlDurationFormat::initializeDurationFormat(JSGlobalObject* globalObject, 
 
     ResolveLocaleOptions localeOptions;
 
-    LocaleMatcher localeMatcher = intlOption<LocaleMatcher>(globalObject, options, vm.propertyNames->localeMatcher, { { "lookup"_s, LocaleMatcher::Lookup }, { "best fit"_s, LocaleMatcher::BestFit } }, "localeMatcher must be either \"lookup\" or \"best fit\""_s, LocaleMatcher::BestFit);
+    LocaleMatcher localeMatcher = intlOption<LocaleMatcher>(globalObject, options, Identifiers::localeMatcherAtom(), { { "lookup"_s, LocaleMatcher::Lookup }, { "best fit"_s, LocaleMatcher::BestFit } }, "localeMatcher must be either \"lookup\" or \"best fit\""_s, LocaleMatcher::BestFit);
     RETURN_IF_EXCEPTION(scope, void());
 
-    String numberingSystem = intlStringOption(globalObject, options, vm.propertyNames->numberingSystem, { }, { }, { });
+    String numberingSystem = intlStringOption(globalObject, options, Identifiers::numberingSystemAtom(), { }, { }, { });
     RETURN_IF_EXCEPTION(scope, void());
     if (!numberingSystem.isNull()) {
         if (!isUnicodeLocaleIdentifierType(numberingSystem)) {
@@ -237,13 +237,13 @@ void IntlDurationFormat::initializeDurationFormat(JSGlobalObject* globalObject, 
     m_dataLocale = resolved.dataLocale;
     m_dataLocaleWithExtensions = m_numberingSystem.isNull() ? makeLossyASCIICString(m_dataLocale) : makeLossyASCIICString(makeString(m_dataLocale, "-u-nu-"_s, m_numberingSystem));
 
-    m_style = intlOption<Style>(globalObject, options, vm.propertyNames->style, { { "long"_s, Style::Long }, { "short"_s, Style::Short }, { "narrow"_s, Style::Narrow }, { "digital"_s, Style::Digital } }, "style must be either \"long\", \"short\", \"narrow\", or \"digital\""_s, Style::Short);
+    m_style = intlOption<Style>(globalObject, options, Identifiers::styleAtom(), { { "long"_s, Style::Long }, { "short"_s, Style::Short }, { "narrow"_s, Style::Narrow }, { "digital"_s, Style::Digital } }, "style must be either \"long\", \"short\", \"narrow\", or \"digital\""_s, Style::Short);
     RETURN_IF_EXCEPTION(scope, void());
 
     std::optional<UnitStyle> prevStyle;
     for (unsigned index = 0; index < numberOfTemporalUnits; ++index) {
         TemporalUnit unit = static_cast<TemporalUnit>(index);
-        auto unitData = intlDurationUnitOptions(globalObject, options, unit, temporalUnitPluralPropertyName(vm, unit), displayName(vm, unit), m_style, styleLists[index], digitalDefaults[index], prevStyle);
+        auto unitData = intlDurationUnitOptions(globalObject, options, unit, temporalUnitPluralPropertyName(unit), displayName(unit), m_style, styleLists[index], digitalDefaults[index], prevStyle);
         RETURN_IF_EXCEPTION(scope, void());
         m_units[index] = unitData;
         switch (unit) {
@@ -259,7 +259,7 @@ void IntlDurationFormat::initializeDurationFormat(JSGlobalObject* globalObject, 
         }
     }
 
-    m_fractionalDigits = intlNumberOption(globalObject, options, vm.propertyNames->fractionalDigits, 0, 9, fractionalDigitsUndefinedValue);
+    m_fractionalDigits = intlNumberOption(globalObject, options, Identifiers::fractionalDigitsAtom(), 0, 9, fractionalDigitsUndefinedValue);
     RETURN_IF_EXCEPTION(scope, void());
 
     {
@@ -628,7 +628,7 @@ UNumberFormatter* IntlDurationFormat::createNumberFormatterIfNecessary(JSGlobalO
         skeletonBuilder.append(" group-off"_s);
     else {
         skeletonBuilder.append(" measure-unit/duration-"_s);
-        skeletonBuilder.append(String(temporalUnitSingularPropertyName(vm, unit).uid()));
+        skeletonBuilder.append(String(temporalUnitSingularPropertyName(unit).uid()));
         if (style == UnitStyle::Long)
             skeletonBuilder.append(" unit-width-full-name"_s);
         else if (style == UnitStyle::Short)
@@ -766,7 +766,7 @@ JSValue IntlDurationFormat::formatToParts(JSGlobalObject* globalObject, ISO8601:
                 switch (element.m_type) {
                 case ElementType::Element: {
                     IntlFieldIterator iterator(*element.m_fieldIterator);
-                    JSString* type = jsString(vm, String(temporalUnitSingularPropertyName(vm, element.m_unit).uid()));
+                    JSString* type = jsString(vm, String(temporalUnitSingularPropertyName(element.m_unit).uid()));
                     IntlNumberFormat::formatToPartsInternal(globalObject, IntlNumberFormat::Style::Unit, element.m_valueSignBit, IntlMathematicalValue::NumberType::Integer, element.m_string, iterator, parts, nullptr, type);
                     RETURN_IF_EXCEPTION(scope, void());
                     break;
@@ -816,19 +816,19 @@ JSObject* IntlDurationFormat::resolvedOptions(JSGlobalObject* globalObject) cons
 {
     VM& vm = globalObject->vm();
     JSObject* options = constructEmptyObject(globalObject);
-    options->putDirect(vm, vm.propertyNames->locale, jsString(vm, m_locale));
-    options->putDirect(vm, vm.propertyNames->numberingSystem, jsString(vm, numberingSystem()));
-    options->putDirect(vm, vm.propertyNames->style, jsNontrivialString(vm, styleString(m_style)));
+    options->putDirect(vm, Identifiers::localeAtom(), jsString(vm, m_locale));
+    options->putDirect(vm, Identifiers::numberingSystemAtom(), jsString(vm, numberingSystem()));
+    options->putDirect(vm, Identifiers::styleAtom(), jsNontrivialString(vm, styleString(m_style)));
 
     for (unsigned index = 0; index < numberOfTemporalUnits; ++index) {
         TemporalUnit unit = static_cast<TemporalUnit>(index);
         UnitData unitData = m_units[index];
-        options->putDirect(vm, temporalUnitPluralPropertyName(vm, unit), jsNontrivialString(vm, unitStyleString(unitData.style())));
-        options->putDirect(vm, displayName(vm, unit), jsNontrivialString(vm, displayString(unitData.display())));
+        options->putDirect(vm, temporalUnitPluralPropertyName(unit), jsNontrivialString(vm, unitStyleString(unitData.style())));
+        options->putDirect(vm, displayName(unit), jsNontrivialString(vm, displayString(unitData.display())));
     }
 
     if (m_fractionalDigits != fractionalDigitsUndefinedValue)
-        options->putDirect(vm, vm.propertyNames->fractionalDigits, jsNumber(m_fractionalDigits));
+        options->putDirect(vm, Identifiers::fractionalDigitsAtom(), jsNumber(m_fractionalDigits));
     return options;
 }
 

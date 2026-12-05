@@ -626,6 +626,9 @@ static_assert(std::is_trivial_v<StatusBytes>);
         template<typename HashTranslator> AddResult add(auto&& key, NOESCAPE const std::invocable<> auto& functor) LIFETIME_BOUND;
         template<typename HashTranslator> AddResult addPassingHashCode(auto&& key, NOESCAPE const std::invocable<> auto& functor) LIFETIME_BOUND;
 
+        // The caller guarantees that no equal key is in the table, so no key is compared.
+        void addAssumingAbsent(ValueType&&);
+
         iterator find(const KeyType& key) LIFETIME_BOUND { return find<IdentityTranslatorType>(key); }
         const_iterator find(const KeyType& key) const LIFETIME_BOUND { return find<IdentityTranslatorType>(key); }
         bool contains(const KeyType& key) const { return contains<IdentityTranslatorType>(key); }
@@ -1088,6 +1091,29 @@ static_assert(std::is_trivial_v<StatusBytes>);
         internalCheckTableConsistency();
 
         return AddResult(makeKnownGoodIterator(location), true);
+    }
+
+    template<typename Key, typename Value, typename Extractor, typename HashFunctions, typename Traits, typename KeyTraits, typename Malloc>
+    inline void HashTable<Key, Value, Extractor, HashFunctions, Traits, KeyTraits, Malloc>::addAssumingAbsent(ValueType&& value)
+    {
+        crashIfBorrowed();
+        invalidateIterators(this);
+
+        if (!isAllocated()) [[unlikely]]
+            expand();
+
+        ASSERT(!contains(Extractor::extract(value)));
+        internalCheckTableConsistency();
+
+        auto location = lookupForReinsert(makeReinsertTable(m_table, tableSize()), Extractor::extract(value));
+        std::construct_at(location.entry, WTF::move(value));
+        writeStatusByte(location);
+        setKeyCount(keyCountForTable(m_table) + 1);
+
+        if (HashTableSizePolicy::shouldExpand(keyCountForTable(m_table) + deletedCount(), tableSizeForTable(m_table)))
+            expand();
+
+        internalCheckTableConsistency();
     }
 
     template<typename Key, typename Value, typename Extractor, typename HashFunctions, typename Traits, typename KeyTraits, typename Malloc>

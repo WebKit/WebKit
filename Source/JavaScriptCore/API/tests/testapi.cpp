@@ -26,6 +26,7 @@
 #include "config.h"
 
 #include "APICast.h"
+#include "BuiltinNames.h"
 #include "Completion.h"
 #include "JSGlobalObjectInlines.h"
 #include "JSMarkingConstraintPrivate.h"
@@ -123,6 +124,7 @@ public:
     int run(const char* filter);
 
     void basicSymbol();
+    void staticIdentifiers();
     void symbolsTypeof();
     void symbolsDescription();
     void symbolsGetPropertyForKey();
@@ -309,6 +311,31 @@ void TestAPI::basicSymbol()
     auto result = evaluateScript("Symbol('dope');");
     check(JSValueGetType(context, result.value()) == kJSTypeSymbol, "dope get type is a symbol");
     check(JSValueIsSymbol(context, result.value()), "dope is a symbol");
+}
+
+void TestAPI::staticIdentifiers()
+{
+    auto& builtinNames = JSC::BuiltinNames::singleton();
+
+#define CHECK_WELL_KNOWN_SYMBOL(name) \
+    check(builtinNames.lookUpWellKnownSymbol(String(#name ""_s)) == JSC::Identifiers::name##Symbol().impl(), "@@" #name " finds Identifiers::" #name "Symbol()"); \
+    check(JSC::Identifiers::name##Atom().impl()->isStatic(), #name " is a static atom");
+    JSC_COMMON_PRIVATE_IDENTIFIERS_EACH_WELL_KNOWN_SYMBOL(CHECK_WELL_KNOWN_SYMBOL)
+    JSC_COMMON_PRIVATE_IDENTIFIERS_EACH_EXPLICIT_RESOURCE_MANAGEMENT_WELL_KNOWN_SYMBOL(CHECK_WELL_KNOWN_SYMBOL)
+#undef CHECK_WELL_KNOWN_SYMBOL
+
+#define CHECK_PRIVATE_NAME(name) \
+    check(JSC::BuiltinNames::lookUpPrivateName(builtinNames.privateNameSet(), String(#name ""_s)) == JSC::Identifiers::name##PrivateName().impl(), "@" #name " finds Identifiers::" #name "PrivateName()"); \
+    check(JSC::Identifiers::name##Atom() == builtinNames.name##PublicName() && JSC::Identifiers::name##Atom().impl()->isStatic(), #name " public name is a static atom");
+    JSC_COMMON_PRIVATE_IDENTIFIERS_EACH_PROPERTY_NAME(CHECK_PRIVATE_NAME)
+    JSC_FOREACH_BUILTIN_FUNCTION_NAME(CHECK_PRIVATE_NAME)
+#undef CHECK_PRIVATE_NAME
+
+    check(JSC::BuiltinNames::lookUpPrivateName(builtinNames.privateNameSet(), String("$vm"_s)) == JSC::Identifiers::dollarVMPrivateName().impl(), "@$vm finds Identifiers::dollarVMPrivateName()");
+    check(&JSC::Identifiers::lengthAtom().string() == &WTF::AtomStrings::lengthAtom(), "Identifiers::lengthAtom() views WTF::AtomStrings::lengthAtom()");
+    check(AtomString("length"_s).impl() == JSC::Identifiers::lengthAtom().impl(), "\"length\" atomizes to the static atom");
+    check(JSC::Identifiers::emptyIdentifier().isEmpty() && !JSC::Identifiers::emptyIdentifier().isNull(), "emptyIdentifier() is empty");
+    check(JSC::Identifiers::nullIdentifier().isNull(), "nullIdentifier() is null");
 }
 
 void TestAPI::symbolsTypeof()
@@ -1368,6 +1395,7 @@ int testCAPIViaCpp(const char* filter)
 
     RUN(topCallFrameAccess());
     RUN(basicSymbol());
+    RUN(staticIdentifiers());
     RUN(symbolsTypeof());
     RUN(symbolsDescription());
     RUN(symbolsGetPropertyForKey());

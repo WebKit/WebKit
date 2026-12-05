@@ -130,7 +130,7 @@ JSC::JSValue jsValueForDecodedArgumentValue(JSC::JSGlobalObject* globalObject, O
     auto scope = DECLARE_THROW_SCOPE(vm);
     auto result = jsValueForDecodedArgumentValue(globalObject, value.toRaw());
     RETURN_IF_EXCEPTION(scope, JSC::JSValue());
-    result.getObject()->putDirect(vm, JSC::Identifier::fromString(vm, "isOptionSet"_s), JSC::jsBoolean(true));
+    result.getObject()->putDirect(vm, JSC::Identifiers::isOptionSetAtom(), JSC::jsBoolean(true));
     RETURN_IF_EXCEPTION(scope, JSC::JSValue());
     return result;
 }

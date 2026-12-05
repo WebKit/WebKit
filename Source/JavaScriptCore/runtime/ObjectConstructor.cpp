@@ -100,19 +100,19 @@ ObjectConstructor::ObjectConstructor(VM& vm, Structure* structure)
 
 void ObjectConstructor::finishCreation(VM& vm, JSGlobalObject* globalObject, ObjectPrototype* objectPrototype)
 {
-    Base::finishCreation(vm, 1, vm.propertyNames->Object.string(), PropertyAdditionMode::WithoutStructureTransition);
+    Base::finishCreation(vm, 1, Identifiers::ObjectAtom().string(), PropertyAdditionMode::WithoutStructureTransition);
 
-    putDirectWithoutTransition(vm, vm.propertyNames->prototype, objectPrototype, PropertyAttribute::DontEnum | PropertyAttribute::DontDelete | PropertyAttribute::ReadOnly);
+    putDirectWithoutTransition(vm, Identifiers::prototypeAtom(), objectPrototype, PropertyAttribute::DontEnum | PropertyAttribute::DontDelete | PropertyAttribute::ReadOnly);
 
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(vm.propertyNames->builtinNames().getPrototypeOfPrivateName(), objectConstructorGetPrototypeOf, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(vm.propertyNames->builtinNames().getOwnPropertyDescriptorPrivateName(), objectConstructorGetOwnPropertyDescriptor, static_cast<unsigned>(PropertyAttribute::DontEnum), 2, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(vm.propertyNames->builtinNames().getOwnPropertyNamesPrivateName(), objectConstructorGetOwnPropertyNames, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(vm.propertyNames->builtinNames().getOwnPropertySymbolsPrivateName(), objectConstructorGetOwnPropertySymbols, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(vm.propertyNames->builtinNames().keysPrivateName(), objectConstructorKeys, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(vm.propertyNames->builtinNames().definePropertyPrivateName(), objectConstructorDefineProperty, static_cast<unsigned>(PropertyAttribute::DontEnum), 3, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(vm.propertyNames->builtinNames().createPrivateName(), objectConstructorCreate, static_cast<unsigned>(PropertyAttribute::DontEnum), 2, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(vm.propertyNames->builtinNames().valuesPrivateName(), objectConstructorValues, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public);
-    JSC_NATIVE_INTRINSIC_FUNCTION_WITHOUT_TRANSITION(vm.propertyNames->builtinNames().hasOwnPrivateName(), objectConstructorHasOwn, static_cast<unsigned>(PropertyAttribute::DontEnum), 2, ImplementationVisibility::Public, ObjectHasOwnIntrinsic);
+    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::getPrototypeOfPrivateName(), objectConstructorGetPrototypeOf, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public);
+    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::getOwnPropertyDescriptorPrivateName(), objectConstructorGetOwnPropertyDescriptor, static_cast<unsigned>(PropertyAttribute::DontEnum), 2, ImplementationVisibility::Public);
+    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::getOwnPropertyNamesPrivateName(), objectConstructorGetOwnPropertyNames, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public);
+    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::getOwnPropertySymbolsPrivateName(), objectConstructorGetOwnPropertySymbols, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public);
+    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::keysPrivateName(), objectConstructorKeys, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public);
+    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::definePropertyPrivateName(), objectConstructorDefineProperty, static_cast<unsigned>(PropertyAttribute::DontEnum), 3, ImplementationVisibility::Public);
+    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::createPrivateName(), objectConstructorCreate, static_cast<unsigned>(PropertyAttribute::DontEnum), 2, ImplementationVisibility::Public);
+    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::valuesPrivateName(), objectConstructorValues, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public);
+    JSC_NATIVE_INTRINSIC_FUNCTION_WITHOUT_TRANSITION(Identifiers::hasOwnPrivateName(), objectConstructorHasOwn, static_cast<unsigned>(PropertyAttribute::DontEnum), 2, ImplementationVisibility::Public, ObjectHasOwnIntrinsic);
 }
 
 // ES 19.1.1.1 Object([value])
@@ -701,17 +701,17 @@ inline bool toPropertyDescriptor(JSGlobalObject* globalObject, JSValue in, Prope
             canUseFastPath = true;
             descriptionStructure->forEachProperty(vm, [&](const PropertyTableEntry& entry) -> bool {
                 PropertyName propertyName(entry.key());
-                if (propertyName == vm.propertyNames->enumerable)
+                if (propertyName == Identifiers::enumerableAtom())
                     enumerable = description->getDirect(entry.offset());
-                else if (propertyName == vm.propertyNames->configurable)
+                else if (propertyName == Identifiers::configurableAtom())
                     configurable = description->getDirect(entry.offset());
-                else if (propertyName == vm.propertyNames->value)
+                else if (propertyName == Identifiers::valueAtom())
                     value = description->getDirect(entry.offset());
-                else if (propertyName == vm.propertyNames->writable)
+                else if (propertyName == Identifiers::writableAtom())
                     writable = description->getDirect(entry.offset());
-                else if (propertyName == vm.propertyNames->get)
+                else if (propertyName == Identifiers::getAtom())
                     get = description->getDirect(entry.offset());
-                else if (propertyName == vm.propertyNames->set)
+                else if (propertyName == Identifiers::setAtom())
                     set = description->getDirect(entry.offset());
                 return true;
             });
@@ -743,27 +743,27 @@ inline bool toPropertyDescriptor(JSGlobalObject* globalObject, JSValue in, Prope
     }
 
     if (!canUseFastPath) {
-        enumerable = description->getIfPropertyExists(globalObject, vm.propertyNames->enumerable);
+        enumerable = description->getIfPropertyExists(globalObject, Identifiers::enumerableAtom());
         RETURN_IF_EXCEPTION(scope, false);
         if (enumerable)
             desc.setEnumerable(enumerable.toBoolean(globalObject));
 
-        configurable = description->getIfPropertyExists(globalObject, vm.propertyNames->configurable);
+        configurable = description->getIfPropertyExists(globalObject, Identifiers::configurableAtom());
         RETURN_IF_EXCEPTION(scope, false);
         if (configurable)
             desc.setConfigurable(configurable.toBoolean(globalObject));
 
-        value = description->getIfPropertyExists(globalObject, vm.propertyNames->value);
+        value = description->getIfPropertyExists(globalObject, Identifiers::valueAtom());
         RETURN_IF_EXCEPTION(scope, false);
         if (value)
             desc.setValue(value);
 
-        writable = description->getIfPropertyExists(globalObject, vm.propertyNames->writable);
+        writable = description->getIfPropertyExists(globalObject, Identifiers::writableAtom());
         RETURN_IF_EXCEPTION(scope, false);
         if (writable)
             desc.setWritable(writable.toBoolean(globalObject));
 
-        get = description->getIfPropertyExists(globalObject, vm.propertyNames->get);
+        get = description->getIfPropertyExists(globalObject, Identifiers::getAtom());
         RETURN_IF_EXCEPTION(scope, false);
         if (get) {
             if (!get.isUndefined() && !get.isCallable()) {
@@ -773,7 +773,7 @@ inline bool toPropertyDescriptor(JSGlobalObject* globalObject, JSValue in, Prope
             desc.setGetter(get);
         }
 
-        set = description->getIfPropertyExists(globalObject, vm.propertyNames->set);
+        set = description->getIfPropertyExists(globalObject, Identifiers::setAtom());
         RETURN_IF_EXCEPTION(scope, false);
         if (set) {
             if (!set.isUndefined() && !set.isCallable()) {
@@ -1400,17 +1400,17 @@ JSObject* constructObjectFromPropertyDescriptorSlow(JSGlobalObject* globalObject
     JSObject* result = constructEmptyObject(globalObject);
 
     if (descriptor.value())
-        result->putDirect(vm, vm.propertyNames->value, descriptor.value());
+        result->putDirect(vm, Identifiers::valueAtom(), descriptor.value());
     if (descriptor.writablePresent())
-        result->putDirect(vm, vm.propertyNames->writable, jsBoolean(descriptor.writable()));
+        result->putDirect(vm, Identifiers::writableAtom(), jsBoolean(descriptor.writable()));
     if (descriptor.getterPresent())
-        result->putDirect(vm, vm.propertyNames->get, descriptor.getter());
+        result->putDirect(vm, Identifiers::getAtom(), descriptor.getter());
     if (descriptor.setterPresent())
-        result->putDirect(vm, vm.propertyNames->set, descriptor.setter());
+        result->putDirect(vm, Identifiers::setAtom(), descriptor.setter());
     if (descriptor.enumerablePresent())
-        result->putDirect(vm, vm.propertyNames->enumerable, jsBoolean(descriptor.enumerable()));
+        result->putDirect(vm, Identifiers::enumerableAtom(), jsBoolean(descriptor.enumerable()));
     if (descriptor.configurablePresent())
-        result->putDirect(vm, vm.propertyNames->configurable, jsBoolean(descriptor.configurable()));
+        result->putDirect(vm, Identifiers::configurableAtom(), jsBoolean(descriptor.configurable()));
 
     return result;
 }

@@ -41,7 +41,6 @@
 #include "CodeBlock.h"
 #include "CodeCache.h"
 #include "Collector.h"
-#include "CommonIdentifiers.h"
 #include "ControlFlowProfiler.h"
 #include "CrossTaskToken.h"
 #include "CustomGetterSetterInlines.h"
@@ -267,7 +266,6 @@ VM::VM(VMType vmType, HeapType heapType, WTF::RunLoop* runLoop, bool* success)
     , deferredWorkTimer(DeferredWorkTimer::create(*this))
     , m_symbolRegistry(makeUniqueRef<SymbolRegistry>())
     , m_privateSymbolRegistry(makeUniqueRef<SymbolRegistry>(SymbolRegistry::Type::PrivateSymbol))
-    , propertyNames(CommonIdentifiers::ensureShared())
     , emptyList(new ArgList)
     , machineCodeBytesPerBytecodeWordForBaselineJIT(makeUnique<SimpleStats>())
     , symbolImplToSymbolMap(*this)
@@ -2162,17 +2160,17 @@ static PrivateSymbolImpl* lookUpPrivateNameInSets(const BuiltinNames::PrivateNam
 
 PrivateSymbolImpl* VM::lookUpPrivateName(const String& string) const
 {
-    return lookUpPrivateNameInSets(propertyNames->builtinNames().privateNameSet(), m_externalPrivateNameSet, string);
+    return lookUpPrivateNameInSets(BuiltinNames::singleton().privateNameSet(), m_externalPrivateNameSet, string);
 }
 
 PrivateSymbolImpl* VM::lookUpPrivateName(std::span<const Latin1Character> characters) const
 {
-    return lookUpPrivateNameInSets(propertyNames->builtinNames().privateNameSet(), m_externalPrivateNameSet, characters);
+    return lookUpPrivateNameInSets(BuiltinNames::singleton().privateNameSet(), m_externalPrivateNameSet, characters);
 }
 
 PrivateSymbolImpl* VM::lookUpPrivateName(std::span<const char16_t> characters) const
 {
-    return lookUpPrivateNameInSets(propertyNames->builtinNames().privateNameSet(), m_externalPrivateNameSet, characters);
+    return lookUpPrivateNameInSets(BuiltinNames::singleton().privateNameSet(), m_externalPrivateNameSet, characters);
 }
 
 } // namespace JSC
