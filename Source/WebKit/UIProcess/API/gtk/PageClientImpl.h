@@ -149,6 +149,9 @@ private:
 
 #if ENABLE(TOUCH_EVENTS)
     void doneWithTouchEvent(const WebTouchEvent&, bool wasEventHandled) override;
+#if ENABLE(COORDINATED_TOUCH_EVENTS)
+    bool isTouchPanInProgress() const override;
+#endif
 #endif
 
     void wheelEventWasNotHandledByWebCore(const NativeWebWheelEvent&) override;

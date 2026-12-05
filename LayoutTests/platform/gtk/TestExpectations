@@ -1023,8 +1023,6 @@ webkit.org/b/278719 fast/events/touch/touch-event-frames.html [ Failure ]
 webkit.org/b/278719 fast/events/touch/touch-event-pageXY.html [ Failure ]
 webkit.org/b/278719 fast/events/touch/touch-handler-count.html [ Failure ]
 webkit.org/b/278719 fast/events/touch/touch-stale-node-crash.html [ Timeout ]
-webkit.org/b/329826 fast/events/touch/touch-events-not-cancelable-once-panning.html [ Failure ]
-webkit.org/b/329826 fast/events/touch/touch-events-not-cancelable-once-panning-multiple-fingers.html [ Failure ]
 webkit.org/b/278719 imported/w3c/web-platform-tests/touch-events/idlharness.window.html [ Failure ]
 webkit.org/b/278719 imported/w3c/web-platform-tests/touch-events/touch-globaleventhandler-interface.html [ Failure ]
 
@@ -1332,11 +1330,6 @@ webkit.org/b/329973 fullscreen/full-screen-enter-while-exiting-mid-completion-ha
 webkit.org/b/329973 [ Debug ] fullscreen/full-screen-enter-while-exiting-fully-mid-completion-handler.html [ Crash Pass ]
 webkit.org/b/330314 [ Debug ] imported/w3c/web-platform-tests/css/css-overflow/scrollbar-gutter-scroll-into-view.html [ ImageOnlyFailure Pass ]
 
-webkit.org/b/330280 fast/events/touch/tap-with-prevented-touchmove-within-threshold-clicks.html [ Failure ]
-# The touches that WebKitTestRunner synthesizes on GTK don't go through the GTK gestures, so they never pan.
-webkit.org/b/332352 fast/events/touch/touch-action-pan-directions.html [ Failure ]
-webkit.org/b/332352 fast/events/touch/touch-action-added-after-load.html [ Failure ]
-webkit.org/b/332352 fast/events/touch/touch-action-in-scrolled-overflow.html [ Failure ]
 
 webkit.org/b/330505 [ Debug ] imported/w3c/web-platform-tests/hr-time/idlharness.any.serviceworker.html [ Failure Pass ]
 
