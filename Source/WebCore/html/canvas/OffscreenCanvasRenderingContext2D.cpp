@@ -167,7 +167,9 @@ bool OffscreenCanvasRenderingContext2D::commitToPlaceholder(PlaceholderRendering
     RefPtr delegate = imageBuffer->layerContentsDisplayDelegate();
     if (!delegate || !delegate->threadSafeGrContext())
         return false;
+    imageBuffer->useSpareSurfacesForDisplay();
     imageBuffer->prepareForDisplay();
+    updateMemoryCost(imageBuffer->memoryCost());
 
     auto buffer = delegate->takeDisplayBuffer();
     if (!buffer)

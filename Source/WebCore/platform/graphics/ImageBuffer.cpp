@@ -309,6 +309,12 @@ void ImageBuffer::prepareForDisplay()
         backend->prepareForDisplay();
 }
 
+void ImageBuffer::useSpareSurfacesForDisplay()
+{
+    if (auto* backend = m_backend.get())
+        backend->useSpareSurfacesForDisplay();
+}
+
 void ImageBuffer::setBackend(std::unique_ptr<ImageBufferBackend>&& backend)
 {
     if (m_backend.get() == backend.get())
