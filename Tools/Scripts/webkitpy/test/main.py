@@ -97,6 +97,7 @@ def main():
         'webkitpy.port.ios_device_unittest',
         'webkitpy.port.ios_simulator_unittest',
         'webkitpy.port.mac_unittest',
+        'webkitpy.port.visionos_simulator_unittest',
         'webkitpy.port.watch_simulator_unittest',
     )
     linux_only_tests = (
@@ -111,14 +112,24 @@ def main():
         'webkitpy.port.xvfbdriver_unittest',
     )
     windows_only_tests = ('webkitpy.port.win_unittest',)
+    # Tools that are used on Mac or Linux, but not on Windows.
+    non_windows_tests = (
+        'webkitapipy',
+        'webkitpy.llvm_profile_utils_unittest',
+        'webkitpy.port.leakdetector_unittest',
+        'webkitpy.port.leakdetector_valgrind_unittest',
+        'webkitpy.port.linux_container_sdk_utils_unittest',
+        'webkitpy.safer_cpp',
+        'webkitpy.scripts.measure_build_time_unittest',
+        'webkitsysprof',
+    )
 
     # Skip platform specific tests on Windows and Linux
     # The webkitpy EWS is run on Mac so only skip tests that won't run on it
     if sys.platform.startswith('darwin'):
         skip_tests = None
     elif sys.platform.startswith('win'):
-        skip_tests = mac_only_tests + linux_only_tests + \
-            ('webkitpy.port.leakdetector_unittest', 'webkitpy.port.leakdetector_valgrind_unittest')
+        skip_tests = mac_only_tests + linux_only_tests + non_windows_tests
     else:
         skip_tests = mac_only_tests + windows_only_tests
 
