@@ -20,6 +20,7 @@
 # (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 # SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
+import os
 import tempfile
 import unittest
 
@@ -509,10 +510,11 @@ class ExpectationsTest(unittest.TestCase):
 
     def test_single_port_name(self):
         # As Tools/glib/api_test_runner.py uses it.
-        with tempfile.NamedTemporaryFile('w', suffix='.json') as expectations_file:
-            expectations_file.write(self.FALLBACK)
-            expectations_file.flush()
-            self.expectations = TestExpectations('gtk', expectations_file.name)
+        with tempfile.TemporaryDirectory() as directory:
+            expectations_path = os.path.join(directory, 'expectations.json')
+            with open(expectations_path, 'w') as expectations_file:
+                expectations_file.write(self.FALLBACK)
+            self.expectations = TestExpectations('gtk', expectations_path)
             self.assert_exp('TestWebKit', 'WebKit.PortOverGroup', 'CRASH')
             self.assert_exp('TestWebKit', 'WebKit.GroupOverAll', 'FAIL')
 
