@@ -165,6 +165,9 @@ public:
     IPAddressSpace ipAddressSpace() const { return m_ipAddressSpace; }
     void setIPAddressSpace(IPAddressSpace ipAddressSpace) { m_ipAddressSpace = ipAddressSpace; }
 
+    const Vector<String>& resolvedCNAMEChain() const LIFETIME_BOUND { return m_resolvedCNAMEChain; }
+    void setResolvedCNAMEChain(Vector<String>&& chain) { m_resolvedCNAMEChain = WTF::move(chain); }
+
     // These functions return parsed values of the corresponding response headers.
     WEBCORE_EXPORT bool cacheControlContainsNoCache() const;
     WEBCORE_EXPORT bool cacheControlContainsNoStore() const;
@@ -289,6 +292,7 @@ protected:
     mutable UsedLegacyTLS m_usedLegacyTLS : bitWidthOfUsedLegacyTLS { UsedLegacyTLS::No };
     mutable WasPrivateRelayed m_wasPrivateRelayed : bitWidthOfWasPrivateRelayed { WasPrivateRelayed::No };
     String m_proxyName;
+    Vector<String> m_resolvedCNAMEChain;
 
 private:
     friend struct WTF::Persistence::Coder<ResourceResponse>;
@@ -322,7 +326,7 @@ struct ResourceResponseData {
     ResourceResponseData() = default;
     ResourceResponseData(ResourceResponseData&&) = default;
     ResourceResponseData& operator=(ResourceResponseData&&) = default;
-    ResourceResponseData(URL&& url, String&& mimeType, long long expectedContentLength, String&& textEncodingName, int httpStatusCode, String&& httpStatusText, String&& httpVersion, HTTPHeaderMap&& httpHeaderFields, std::optional<NetworkLoadMetrics>&& networkLoadMetrics, ResourceResponseSource source, ResourceResponseBaseType type, ResourceResponseBaseTainting tainting, bool isRedirected, UsedLegacyTLS usedLegacyTLS, WasPrivateRelayed wasPrivateRelayed, String&& proxyName, bool isRangeRequested, std::optional<CertificateInfo>&& certificateInfo, IPAddressSpace ipAddressSpace, IncludesCredentials requestIncludesCredentials)
+    ResourceResponseData(URL&& url, String&& mimeType, long long expectedContentLength, String&& textEncodingName, int httpStatusCode, String&& httpStatusText, String&& httpVersion, HTTPHeaderMap&& httpHeaderFields, std::optional<NetworkLoadMetrics>&& networkLoadMetrics, ResourceResponseSource source, ResourceResponseBaseType type, ResourceResponseBaseTainting tainting, bool isRedirected, UsedLegacyTLS usedLegacyTLS, WasPrivateRelayed wasPrivateRelayed, String&& proxyName, bool isRangeRequested, std::optional<CertificateInfo>&& certificateInfo, IPAddressSpace ipAddressSpace, IncludesCredentials requestIncludesCredentials, Vector<String>&& resolvedCNAMEChain)
         : url(WTF::move(url))
         , mimeType(WTF::move(mimeType))
         , expectedContentLength(expectedContentLength)
@@ -343,6 +347,7 @@ struct ResourceResponseData {
         , certificateInfo(WTF::move(certificateInfo))
         , ipAddressSpace(ipAddressSpace)
         , requestIncludesCredentials(requestIncludesCredentials)
+        , resolvedCNAMEChain(WTF::move(resolvedCNAMEChain))
     {
     }
 
@@ -368,6 +373,7 @@ struct ResourceResponseData {
     std::optional<CertificateInfo> certificateInfo;
     IPAddressSpace ipAddressSpace;
     IncludesCredentials requestIncludesCredentials { IncludesCredentials::Yes };
+    Vector<String> resolvedCNAMEChain;
 };
 
 } // namespace WebCore

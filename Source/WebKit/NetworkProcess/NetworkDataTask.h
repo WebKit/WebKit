@@ -145,6 +145,7 @@ public:
     bool isInitiatedByWorker() const { return m_isInitiatedByWorker; }
 
     virtual String description() const;
+    virtual Vector<String> resolvedCNAMEChain() const { return { }; }
     virtual void setH2PingCallback(const URL&, CompletionHandler<void(std::expected<WTF::Seconds, WebCore::ResourceError>&&)>&&);
 
     virtual void setPriority(WebCore::ResourceLoadPriority) { }

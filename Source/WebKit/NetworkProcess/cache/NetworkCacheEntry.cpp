@@ -101,7 +101,9 @@ Storage::Record Entry::encodeAsStorageRecord() const
         encoder << m_redirectRequest;
 
     encoder << m_maxAgeCap;
-    
+
+    encoder << m_response.resolvedCNAMEChain();
+
     encoder.encodeChecksum();
 
     Data header(encoder.span());
@@ -163,6 +165,12 @@ std::unique_ptr<Entry> Entry::decodeStorageRecord(const Storage::Record& storage
     if (!maxAgeCap)
         return nullptr;
     entry->m_maxAgeCap = WTF::move(*maxAgeCap);
+
+    std::optional<Vector<String>> resolvedCNAMEChain;
+    decoder >> resolvedCNAMEChain;
+    if (!resolvedCNAMEChain)
+        return nullptr;
+    entry->m_response.setResolvedCNAMEChain(WTF::move(*resolvedCNAMEChain));
 
     if (!decoder.verifyChecksum()) {
         LOG(NetworkCache, "(NetworkProcess) checksum verification failure\n");

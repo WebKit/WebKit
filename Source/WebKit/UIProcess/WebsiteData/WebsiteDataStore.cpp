@@ -1797,6 +1797,11 @@ void WebsiteDataStore::setResourceLoadStatisticsThirdPartyCNAMEDomainForTesting(
     protect(networkProcess())->setThirdPartyCNAMEDomainForTesting(m_sessionID, WebCore::RegistrableDomain { cnameURL }, WTF::move(completionHandler));
 }
 
+void WebsiteDataStore::setResolvedCNAMEChainForTesting(const String& host, const Vector<String>& chain, CompletionHandler<void()>&& completionHandler)
+{
+    protect(networkProcess())->setResolvedCNAMEChainForTesting(m_sessionID, host, chain, WTF::move(completionHandler));
+}
+
 void WebsiteDataStore::setCachedProcessSuspensionDelayForTesting(Seconds delay)
 {
     WebProcessCache::setCachedProcessSuspensionDelayForTesting(delay);

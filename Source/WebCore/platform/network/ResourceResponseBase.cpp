@@ -37,6 +37,7 @@
 #include "ParsedContentRange.h"
 #include "ResourceResponse.h"
 #include "WebCorePersistentCoders.h"
+#include <wtf/CrossThreadCopier.h>
 #include <wtf/MathExtras.h>
 #include <wtf/StdLibExtras.h>
 #include <wtf/TZoneMallocInlines.h>
@@ -86,6 +87,7 @@ ResourceResponseBase::ResourceResponseBase(std::optional<ResourceResponseData>&&
     , m_usedLegacyTLS(data ? data->usedLegacyTLS : UsedLegacyTLS::No)
     , m_wasPrivateRelayed(data ? data->wasPrivateRelayed : WasPrivateRelayed::No)
     , m_proxyName(data ? WTF::move(data->proxyName) : String { })
+    , m_resolvedCNAMEChain(data ? WTF::move(data->resolvedCNAMEChain) : Vector<String> { })
     , m_isRedirected(data ? data->isRedirected : false)
     , m_isRangeRequested(data ? data->isRangeRequested : false)
     , m_requestIncludesCredentials(data ? data->requestIncludesCredentials : IncludesCredentials::Yes)
@@ -122,6 +124,7 @@ ResourceResponseData ResourceResponseData::isolatedCopy() const
         result.certificateInfo = certificateInfo->isolatedCopy();
     result.ipAddressSpace = ipAddressSpace;
     result.requestIncludesCredentials = requestIncludesCredentials;
+    result.resolvedCNAMEChain = crossThreadCopy(resolvedCNAMEChain);
     return result;
 }
 
@@ -151,6 +154,7 @@ ResourceResponseData ResourceResponseBase::crossThreadData() const
         data.certificateInfo = m_certificateInfo->isolatedCopy();
     data.ipAddressSpace = m_ipAddressSpace;
     data.requestIncludesCredentials = m_requestIncludesCredentials;
+    data.resolvedCNAMEChain = crossThreadCopy(m_resolvedCNAMEChain);
 
     return data;
 }
@@ -184,6 +188,7 @@ ResourceResponse ResourceResponseBase::fromCrossThreadData(CrossThreadData&& dat
     response.m_certificateInfo = WTF::move(data.certificateInfo);
     response.m_ipAddressSpace = data.ipAddressSpace;
     response.m_requestIncludesCredentials = data.requestIncludesCredentials;
+    response.m_resolvedCNAMEChain = WTF::move(data.resolvedCNAMEChain);
     return response;
 }
 
@@ -943,7 +948,8 @@ std::optional<ResourceResponseData> ResourceResponseBase::getResponseData() cons
         m_isRangeRequested,
         std::optional<CertificateInfo> { m_certificateInfo },
         m_ipAddressSpace,
-        m_requestIncludesCredentials
+        m_requestIncludesCredentials,
+        Vector<String> { m_resolvedCNAMEChain }
     } };
 }
 
@@ -1086,7 +1092,8 @@ std::optional<WebCore::ResourceResponseData> Coder<WebCore::ResourceResponseData
         flags.contains(PersistedResponseFlag::IsRangeRequested),
         WTF::move(*certificateInfo),
         *ipAddressSpace,
-        flags.contains(PersistedResponseFlag::RequestIncludesCredentials) ? WebCore::IncludesCredentials::Yes : WebCore::IncludesCredentials::No
+        flags.contains(PersistedResponseFlag::RequestIncludesCredentials) ? WebCore::IncludesCredentials::Yes : WebCore::IncludesCredentials::No,
+        { }
     };
 }
 

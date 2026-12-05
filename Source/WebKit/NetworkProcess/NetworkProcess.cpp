@@ -1867,6 +1867,13 @@ void NetworkProcess::setThirdPartyCNAMEDomainForTesting(PAL::SessionID sessionID
     completionHandler();
 }
 
+void NetworkProcess::setResolvedCNAMEChainForTesting(PAL::SessionID sessionID, String&& host, Vector<String>&& chain, CompletionHandler<void()>&& completionHandler)
+{
+    if (CheckedPtr session = networkSession(sessionID))
+        session->setResolvedCNAMEChainForTesting(WTF::move(host), WTF::move(chain));
+    completionHandler();
+}
+
 void NetworkProcess::setPrivateClickMeasurementEnabled(bool enabled)
 {
     m_privateClickMeasurementEnabled = enabled;
