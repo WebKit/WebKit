@@ -123,8 +123,7 @@ void EntryPlan::prepare()
     if (!tryReserveCapacity(m_wasmToJSExitStubs, importFunctionCount, " WebAssembly to JavaScript stubs"_s))
         return;
 
-    if (!prepareImpl())
-        return;
+    prepareImpl();
 
     moveToState(State::Prepared);
 }
