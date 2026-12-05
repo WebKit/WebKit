@@ -212,17 +212,6 @@ void RenderLayerModelObject::styleDidChange(Style::Difference diff, const Style:
         gainedOrLostLayer = true;
         if (oldStyle && oldStyle->usedBlendMode() != BlendMode::Normal)
             layer()->willRemoveChildWithBlendMode();
-        // For CSS renderers every transform-related property forces a layer, so reaching the
-        // layer-removal branch means there is no transform and these flags can be cleared. Under
-        // LBSE a plain 2D SVG transform needs no layer, so an SVG renderer can lose its layer while
-        // still being transformed. updateFromStyle() above already set the correct flags for it, so
-        // leave them untouched here.
-        if (!isSVGLayerAwareRenderer()) {
-            setHasTransformRelatedProperty(false);
-            setHasSVGTransform(false);
-        }
-        setHasReflection(false);
-
         removeOnlyThisLayerWithRepaint();
         updateCachedNominalTransform();
         auto wasTransformed = oldStyle && (isRenderBox() || isSVGLayerAwareRenderer()) && (oldStyle->affectsTransform() || hasSVGTransform());
