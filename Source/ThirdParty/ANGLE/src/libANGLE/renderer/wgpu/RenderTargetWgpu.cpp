@@ -47,13 +47,10 @@ void RenderTargetWgpu::reset()
     mFormat      = WGPUTextureFormat_Undefined;
 }
 
-angle::Result RenderTargetWgpu::flushImageStagedUpdates(ContextWgpu *contextWgpu,
-                                                        webgpu::ClearValuesArray *deferredClears,
-                                                        uint32_t deferredClearIndex)
+angle::Result RenderTargetWgpu::flushImageStagedUpdates(ContextWgpu *contextWgpu)
 {
     gl::LevelIndex targetLevel = mImage->toGlLevel(mLevelIndex);
-    ANGLE_TRY(mImage->flushSingleLevelUpdates(contextWgpu, targetLevel, deferredClears,
-                                              deferredClearIndex));
+    ANGLE_TRY(mImage->flushSingleLevelUpdates(contextWgpu, targetLevel));
     return angle::Result::Continue;
 }
 }  // namespace rx
