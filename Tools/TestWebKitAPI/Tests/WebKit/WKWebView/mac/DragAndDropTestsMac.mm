@@ -921,55 +921,49 @@ TEST(DragAndDropTests, PromisedImageFileNameFromWebContentIsSanitized)
     [webView synchronouslyLoadHTMLString:@R"TESTHTML(
         <!DOCTYPE html>
         <body style="margin: 0;">
-        <img src="icon.png">
-        <script>
-        var sendResult = "not sent";
-
-        function sendPromisedImageData(pasteboardName, imageBase64)
-        {
-            try {
-                const png = Uint8Array.from(atob(imageBase64), c => c.charCodeAt(0));
-                const image = IPC.createSharedMemory(Math.max(png.length, 16384));
-                image.writeBytes(png);
-
-                IPC.sendMessage('UI', IPC.webPageProxyID, IPC.messages.WebPageProxy_SetPromisedDataForImage.name, [
-                    { type: 'String', value: pasteboardName },
-                    // A Ref<SharedBuffer> sent as shared memory, which must be at least a page.
-                    { type: 'uint8_t', value: 0 },
-                    { type: 'bool', value: 1 },
-                    { type: 'SharedMemory', value: image, protection: 'ReadOnly' },
-                    { type: 'String', value: 'public.png' },
-                    { type: 'bool', value: 0 },
-                    { type: 'String', value: '' },
-                    { type: 'String', value: 'zshrc' },
-                    { type: 'String', value: 'title' },
-                    { type: 'String', value: 'https://webkit.org/' },
-                    { type: 'String', value: 'https://webkit.org/' },
-                    { type: 'bool', value: 0 },
-                    { type: 'String', value: '' }
-                ]);
-                sendResult = "sent";
-            } catch (ex) {
-                sendResult = "" + ex;
-            }
-        }
-        </script>
+        <div draggable="true" style="width: 300px; height: 300px; background-color: yellow;">Drag me</div>
         </body>
         )TESTHTML"];
 
-    [simulator runFrom:NSMakePoint(25, 25) to:NSMakePoint(300, 300)];
-
     RetainPtr iconURL = [NSBundle.test_resourcesBundle URLForResource:@"icon" withExtension:@"png"];
     RetainPtr imageBase64 = [[NSData dataWithContentsOfURL:iconURL.get()] base64EncodedStringWithOptions:0];
-    RetainPtr script = [NSString stringWithFormat:@"sendPromisedImageData('%@', '%@'); sendResult", NSPasteboardNameDrag, imageBase64.get()];
 
-    EXPECT_WK_STREQ("sent", [webView stringByEvaluatingJavaScript:script]);
+    // The promised image data is snapshotted when the drag starts, so the message must be sent beforehand. Drag a
+    // non-image element so that the web process does not send its own SetPromisedDataForImage message.
+    // An empty filename with a "png" extension would yield the hidden file name ".png" without sanitization.
+    RetainPtr script = @R"JS(
+        const png = Uint8Array.from(atob(imageBase64), c => c.charCodeAt(0));
+        const image = IPC.createSharedMemory(Math.max(png.length, 16384));
+        image.writeBytes(png);
+        IPC.sendMessage('UI', IPC.webPageProxyID, IPC.messages.WebPageProxy_SetPromisedDataForImage.name, [
+            { type: 'String', value: pasteboardName },
+            // A Ref<SharedBuffer> sent as shared memory, which must be at least a page.
+            { type: 'uint8_t', value: 0 },
+            { type: 'bool', value: 1 },
+            { type: 'SharedMemory', value: image, protection: 'ReadOnly' },
+            { type: 'String', value: 'public.png' },
+            { type: 'bool', value: 0 },
+            { type: 'String', value: '' },
+            { type: 'String', value: 'png' },
+            { type: 'String', value: 'title' },
+            { type: 'String', value: 'https://webkit.org/' },
+            { type: 'String', value: 'https://webkit.org/' },
+            { type: 'bool', value: 0 },
+            { type: 'String', value: '' },
+        ]);
+    )JS";
+
+    NSError *error = nil;
+    [webView objectByCallingAsyncFunction:script withArguments:@{ @"pasteboardName": NSPasteboardNameDrag, @"imageBase64": imageBase64.get() } error:&error];
+    EXPECT_NULL(error);
+
+    [simulator runFrom:NSMakePoint(100, 100) to:NSMakePoint(100, 300)];
 
     RetainPtr<NSArray<NSURL *>> urls = [simulator receivePromisedFiles];
     EXPECT_EQ(1UL, [urls count]);
 
     RetainPtr fileName = [[urls firstObject] lastPathComponent];
-    EXPECT_WK_STREQ("zshrc", fileName);
+    EXPECT_WK_STREQ("png", fileName);
     EXPECT_FALSE([fileName hasPrefix:@"."]);
 
     for (NSURL *url in urls.get())
