@@ -763,12 +763,10 @@ DEFINE_BUILTIN_IMPLEMENTATION_I32(jsstring, equals, JSGlobalObject* globalObject
     bool rightIsNull = right.isNull();
     if (!(leftIsString || leftIsNull) || !(rightIsString || rightIsNull)) [[unlikely]]
         THROW_ILLEGAL_ARGUMENT_EXCEPTION;
-    if (!((leftIsString && rightIsString) || (leftIsNull && rightIsNull))) [[unlikely]]
-        THROW_ILLEGAL_ARGUMENT_EXCEPTION;
 
     int32_t result;
-    if (leftIsNull)
-        result = true;
+    if (leftIsNull || rightIsNull)
+        result = leftIsNull && rightIsNull;
     else {
         JSString* leftString = asString(left);
         JSString* rightString = asString(right);
