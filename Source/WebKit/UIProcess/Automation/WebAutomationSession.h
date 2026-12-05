@@ -398,6 +398,7 @@ public:
     String effectiveHandleForWebFrameProxy(const WebFrameProxy&);
 #if ENABLE(WEBDRIVER_BIDI)
     HashSet<String> bidiSubscriptionScopeForFrame(const WebFrameProxy&) const;
+    bool isInitialAboutBlankOfOpenedPage(const WebFrameProxy&, const URL&, std::optional<WebCore::NavigationIdentifier>) const;
 #endif
     String handleForWebFrameID(std::optional<WebCore::FrameIdentifier>);
     String handleForWebPageProxy(const WebPageProxy&);

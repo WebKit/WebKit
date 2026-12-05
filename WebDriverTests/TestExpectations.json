@@ -3056,13 +3056,13 @@
                 "expected": {"mac": {"status": ["PASS"]},  "all": { "status": ["FAIL"], "bug": "webkit.org/b/302058"}}
             },
             "test_window_open_with_about_blank[]": {
-                "expected": { "wpe": { "status": ["PASS"], "bug": "webkit.org/b/287929"}}
+                "expected": {"all": {"status": ["PASS"]}}
             },
             "test_window_open_with_about_blank[about:blank]": {
-                "expected": { "wpe": { "status": ["PASS"], "bug": "webkit.org/b/287929"}}
+                "expected": {"all": {"status": ["PASS"]}}
             },
             "test_window_open_with_about_blank[about:blank?test]": {
-                "expected": { "wpe": { "status": ["PASS"], "bug": "webkit.org/b/287929"}}
+                "expected": {"all": {"status": ["PASS"]}}
             },
             "test_subscribe": {
                 "expected": {"all": {"status": ["PASS"]}}
@@ -3123,13 +3123,13 @@
                 "expected": {"mac": {"status": ["PASS"]},  "all": { "status": ["FAIL"], "bug": "webkit.org/b/302058"}}
             },
             "test_window_open_with_about_blank[]": {
-                "expected": { "wpe": { "status": ["PASS"], "bug": "webkit.org/b/287929"}}
+                "expected": {"all": {"status": ["PASS"]}}
             },
             "test_window_open_with_about_blank[about:blank]": {
-                "expected": { "wpe": { "status": ["PASS"], "bug": "webkit.org/b/287929"}}
+                "expected": {"all": {"status": ["PASS"]}}
             },
             "test_window_open_with_about_blank[about:blank?test]": {
-                "expected": { "wpe": { "status": ["PASS"], "bug": "webkit.org/b/287929"}}
+                "expected": {"all": {"status": ["PASS"]}}
             },
             "test_window_open_with_url": {
                 "expected": {"mac": {"status": ["PASS"]}, "glib": { "status": ["TIMEOUT"], "bug": "webkit.org/b/287934"}}
