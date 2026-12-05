@@ -28,9 +28,10 @@
 #include "ContentSecurityPolicyDirectiveList.h"
 
 #include "ContentSecurityPolicyDirectiveNames.h"
-#include "DocumentSecurityOrigin.h"
+#include "FrameLoader.h"
 #include "HTTPParsers.h"
-#include "LocalFrameInlines.h"
+#include "LocalFrame.h"
+#include "LocalFrameLoaderClient.h"
 #include "SecurityContext.h"
 #include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
@@ -109,13 +110,24 @@ static inline URL urlFromOrigin(const SecurityOrigin& origin)
     return { URL { }, origin.toString() };
 }
 
+// A provisional frame is not in the frame tree yet.
+static FrameAncestorRange<Frame> ancestorFramesOfPossiblyProvisionalFrame(const LocalFrame& frame)
+{
+    if (frame.tree().parent())
+        return ancestorFrames(frame);
+    return inclusiveAncestorFrames(protect(frame.loader().client())->provisionalParentFrame().get());
+}
+
 static inline bool checkFrameAncestors(ContentSecurityPolicySourceListDirective* directive, const LocalFrame& frame)
 {
     if (!directive)
         return true;
     bool didReceiveRedirectResponse = false;
-    for (Ref localFrame : ancestorFrames<LocalFrame>(frame)) {
-        URL origin = urlFromOrigin(protect(protect(localFrame->document())->securityOrigin()));
+    for (Ref ancestor : ancestorFramesOfPossiblyProvisionalFrame(frame)) {
+        RefPtr securityOrigin = ancestor->frameDocumentSecurityOrigin();
+        if (!securityOrigin)
+            return false;
+        URL origin = urlFromOrigin(*securityOrigin);
         if (!origin.isValid() || !directive->allows(origin, didReceiveRedirectResponse))
             return false;
     }
