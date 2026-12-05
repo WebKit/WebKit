@@ -240,6 +240,18 @@ typedef NS_OPTIONS(NSUInteger, WPScriptAccessCategories) {
 
 #endif // !defined(WP_SUPPORTS_SCRIPT_ACCESS_CATEGORY)
 
+#if !defined(HAS_WEB_PRIVACY_LINK_COMPONENT_HIDING_API)
+
+#define WPResourceTypeLinkComponentHidingRules ((WPResourceType)14)
+
+typedef void (^WKWPResourcesLinkComponentHidingRulesCompletionHandler)(NSData *, NSError *);
+
+@interface WPResources (Staging_LinkComponentHiding)
+- (void)requestLinkComponentHidingRules:(WPResourceRequestOptions *)options completionHandler:(WKWPResourcesLinkComponentHidingRulesCompletionHandler)completion;
+@end
+
+#endif
+
 #if !defined(HAS_WEB_PRIVACY_DISABLED_SECURITY_FLAGS_API)
 
 typedef void (^WPDisabledSecurityFlagsCompletionHandler)(NSArray<NSString *> *, NSError *);
