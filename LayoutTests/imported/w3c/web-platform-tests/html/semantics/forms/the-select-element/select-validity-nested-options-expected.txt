@@ -1,0 +1,8 @@
+
+PASS Inserting and removing a selected option inside a wrapper element
+PASS Replacing the children of a wrapper element
+PASS Moving a selected option with an empty value between wrapper elements
+PASS Inserting and removing a selected option inside an optgroup
+PASS Inserting and removing an optgroup inside a wrapper element
+PASS Moving the placeholder label option into and out of an optgroup inside a wrapper element
+

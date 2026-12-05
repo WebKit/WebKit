@@ -877,7 +877,6 @@ void HTMLSelectElement::attributeChanged(const QualifiedName& name, const AtomSt
         if (m_size != oldSize) {
             invalidateStyleAndRenderersForSubtree();
             resetSelectedness(oldSelectedOption.get());
-            updateValidity();
             invalidateButtonText();
         }
         break;
@@ -1018,14 +1017,13 @@ void HTMLSelectElement::childrenChanged(const ChildChange& change)
     }
 
     setRecalcListItems();
-    updateValidity();
     m_lastOnChangeSelection.clear();
 
     HTMLFormControlElement::childrenChanged(change);
 
     // Changes made while cloning skip descendantsChanged().
     if (change.source == ChildChange::Source::Clone)
-        selectAddedOption();
+        descendantsChanged();
 
     invalidateButtonText();
 
@@ -1036,6 +1034,7 @@ void HTMLSelectElement::childrenChanged(const ChildChange& change)
 void HTMLSelectElement::descendantsChanged()
 {
     selectAddedOption();
+    updateValidity();
 }
 
 // Select the given option as the default if no option is explicitly selected.
@@ -1115,7 +1114,6 @@ void HTMLSelectElement::optionElementChildrenChanged()
 {
     setOptionsChangedOnRenderer();
     invalidateStyleForSubtree();
-    updateValidity();
     invalidateButtonText();
 }
 
@@ -1912,6 +1910,7 @@ void HTMLSelectElement::parseMultipleAttribute(const AtomString& value)
             setSelectedIndex(oldSelectedIndex);
         else {
             setRecalcListItems();
+            updateValidity();
             invalidateSelectedItems();
             invalidateButtonText();
             updateSelectedContentIfEnabled();
@@ -2843,6 +2842,7 @@ RefPtr<HTMLOptionElement> HTMLSelectElement::selectedOptionForSelectedContent() 
 void HTMLSelectElement::resetSelectedness(HTMLOptionElement* oldSelectedOption)
 {
     setRecalcListItems();
+    updateValidity();
     if (RefPtr selectedOption = selectedOptionForSelectedContent(); selectedOption != oldSelectedOption)
         updateSelectedContentIfEnabled(selectedOption.get());
 }
