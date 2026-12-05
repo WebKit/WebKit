@@ -24,6 +24,7 @@
 #pragma once
 
 #include "RenderBox.h"
+#include <array>
 #include <utility>
 
 namespace WebCore {
@@ -42,9 +43,9 @@ enum class FrameEdge : uint8_t { Left, Right, Top, Bottom };
 
 struct FrameEdgeInfo {
     explicit FrameEdgeInfo(bool preventResize = false, bool allowBorder = true)
-        : m_preventResize(FillWith { }, 4, preventResize)
-        , m_allowBorder(FillWith { }, 4, allowBorder)
     {
+        m_preventResize.fill(preventResize);
+        m_allowBorder.fill(allowBorder);
     }
 
     bool preventResize(FrameEdge edge) const { return m_preventResize[std::to_underlying(edge)]; }
@@ -54,8 +55,8 @@ struct FrameEdgeInfo {
     void setAllowBorder(FrameEdge edge, bool allowBorder) { m_allowBorder[std::to_underlying(edge)] = allowBorder; }
 
 private:
-    Vector<bool> m_preventResize;
-    Vector<bool> m_allowBorder;
+    std::array<bool, 4> m_preventResize;
+    std::array<bool, 4> m_allowBorder;
 };
 
 class RenderFrameSet final : public RenderBox {
