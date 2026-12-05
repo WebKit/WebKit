@@ -1219,7 +1219,7 @@ static void changeContentOffsetBoundedInValidRange(UIScrollView *scrollView, Web
     }
 
 #if HAVE(LIQUID_GLASS)
-    if (!WTF::areEssentiallyEqual<CGFloat>(oldContentSize.width, newContentSize.width))
+    if (!WTF::areEssentiallyEqual<CGFloat>(oldContentSize.width, newContentSize.width) || !WTF::areEssentiallyEqual<CGFloat>(oldContentSize.height, newContentSize.height))
         [self _updateFixedColorExtensionViewFrames];
 #endif
 }
