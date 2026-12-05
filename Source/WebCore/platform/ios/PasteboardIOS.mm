@@ -43,10 +43,6 @@
 #import <wtf/URL.h>
 #import <wtf/text/StringHash.h>
 
-@interface NSAttributedString (NSAttributedStringInternal)
-- (BOOL)containsAttachments;
-@end
-
 namespace WebCore {
 
 Pasteboard::Pasteboard(std::unique_ptr<PasteboardContext>&& context, const String& pasteboardName)

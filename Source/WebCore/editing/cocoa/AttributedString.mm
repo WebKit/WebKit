@@ -117,6 +117,50 @@ bool AttributedString::rangesAreSafe(const String& string, const Vector<std::pai
     return true;
 }
 
+static void setTextBlockWidth(NSTextBlock *block, CGFloat width, NSTextBlockLayer layer, CGRectEdge edge)
+{
+#if HAVE(NSTEXTBLOCK_RECT_EDGE_API)
+    [block setWidth:width type:NSTextBlockValueTypeAbsolute forLayer:layer rectEdge:edge];
+#else
+ALLOW_DEPRECATED_DECLARATIONS_BEGIN
+    [block setWidth:width type:NSTextBlockValueTypeAbsolute forLayer:layer edge:static_cast<NSRectEdge>(edge)];
+ALLOW_DEPRECATED_DECLARATIONS_END
+#endif
+}
+
+static CGFloat textBlockWidth(NSTextBlock *block, NSTextBlockLayer layer, CGRectEdge edge)
+{
+#if HAVE(NSTEXTBLOCK_RECT_EDGE_API)
+    return [block widthForLayer:layer rectEdge:edge];
+#else
+ALLOW_DEPRECATED_DECLARATIONS_BEGIN
+    return [block widthForLayer:layer edge:static_cast<NSRectEdge>(edge)];
+ALLOW_DEPRECATED_DECLARATIONS_END
+#endif
+}
+
+static void setTextBlockBorderColor(NSTextBlock *block, PlatformColor *color, CGRectEdge edge)
+{
+#if HAVE(NSTEXTBLOCK_RECT_EDGE_API)
+    [block setBorderColor:color rectEdge:edge];
+#else
+ALLOW_DEPRECATED_DECLARATIONS_BEGIN
+    [block setBorderColor:color forEdge:static_cast<NSRectEdge>(edge)];
+ALLOW_DEPRECATED_DECLARATIONS_END
+#endif
+}
+
+static PlatformColor *textBlockBorderColor(NSTextBlock *block, CGRectEdge edge)
+{
+#if HAVE(NSTEXTBLOCK_RECT_EDGE_API)
+    return [block borderColorForRectEdge:edge];
+#else
+ALLOW_DEPRECATED_DECLARATIONS_BEGIN
+    return [block borderColorForEdge:static_cast<NSRectEdge>(edge)];
+ALLOW_DEPRECATED_DECLARATIONS_END
+#endif
+}
+
 inline static void configureNSTextBlockFromParagraphStyleCommonTableAttributes(NSTextBlock* table, const ParagraphStyleCommonTableAttributes& item)
 {
     [table setValue:item.width type:NSTextBlockValueTypeAbsolute forDimension:NSTextBlockDimensionWidth];
@@ -125,37 +169,35 @@ inline static void configureNSTextBlockFromParagraphStyleCommonTableAttributes(N
     [table setValue:item.minimumHeight type:NSTextBlockValueTypeAbsolute forDimension:NSTextBlockDimensionMinimumHeight];
     [table setValue:item.maximumHeight type:NSTextBlockValueTypeAbsolute forDimension:NSTextBlockDimensionMaximumHeight];
 
-ALLOW_DEPRECATED_DECLARATIONS_BEGIN
-    [table setWidth:item.paddingMinXEdge type:NSTextBlockValueTypeAbsolute forLayer:NSTextBlockLayerPadding edge:NSRectEdgeMinX];
-    [table setWidth:item.paddingMinYEdge type:NSTextBlockValueTypeAbsolute forLayer:NSTextBlockLayerPadding edge:NSRectEdgeMinY];
-    [table setWidth:item.paddingMaxXEdge type:NSTextBlockValueTypeAbsolute forLayer:NSTextBlockLayerPadding edge:NSRectEdgeMaxX];
-    [table setWidth:item.paddingMaxYEdge type:NSTextBlockValueTypeAbsolute forLayer:NSTextBlockLayerPadding edge:NSRectEdgeMaxY];
+    setTextBlockWidth(table, item.paddingMinXEdge, NSTextBlockLayerPadding, CGRectMinXEdge);
+    setTextBlockWidth(table, item.paddingMinYEdge, NSTextBlockLayerPadding, CGRectMinYEdge);
+    setTextBlockWidth(table, item.paddingMaxXEdge, NSTextBlockLayerPadding, CGRectMaxXEdge);
+    setTextBlockWidth(table, item.paddingMaxYEdge, NSTextBlockLayerPadding, CGRectMaxYEdge);
 
-    [table setWidth:item.borderMinXEdge type:NSTextBlockValueTypeAbsolute forLayer:NSTextBlockLayerBorder edge:NSRectEdgeMinX];
-    [table setWidth:item.borderMinYEdge type:NSTextBlockValueTypeAbsolute forLayer:NSTextBlockLayerBorder edge:NSRectEdgeMinY];
-    [table setWidth:item.borderMaxXEdge type:NSTextBlockValueTypeAbsolute forLayer:NSTextBlockLayerBorder edge:NSRectEdgeMaxX];
-    [table setWidth:item.borderMaxYEdge type:NSTextBlockValueTypeAbsolute forLayer:NSTextBlockLayerBorder edge:NSRectEdgeMaxY];
+    setTextBlockWidth(table, item.borderMinXEdge, NSTextBlockLayerBorder, CGRectMinXEdge);
+    setTextBlockWidth(table, item.borderMinYEdge, NSTextBlockLayerBorder, CGRectMinYEdge);
+    setTextBlockWidth(table, item.borderMaxXEdge, NSTextBlockLayerBorder, CGRectMaxXEdge);
+    setTextBlockWidth(table, item.borderMaxYEdge, NSTextBlockLayerBorder, CGRectMaxYEdge);
 
-    [table setWidth:item.marginMinXEdge type:NSTextBlockValueTypeAbsolute forLayer:NSTextBlockLayerMargin edge:NSRectEdgeMinX];
-    [table setWidth:item.marginMinYEdge type:NSTextBlockValueTypeAbsolute forLayer:NSTextBlockLayerMargin edge:NSRectEdgeMinY];
-    [table setWidth:item.marginMaxXEdge type:NSTextBlockValueTypeAbsolute forLayer:NSTextBlockLayerMargin edge:NSRectEdgeMaxX];
-    [table setWidth:item.marginMaxYEdge type:NSTextBlockValueTypeAbsolute forLayer:NSTextBlockLayerMargin edge:NSRectEdgeMaxY];
+    setTextBlockWidth(table, item.marginMinXEdge, NSTextBlockLayerMargin, CGRectMinXEdge);
+    setTextBlockWidth(table, item.marginMinYEdge, NSTextBlockLayerMargin, CGRectMinYEdge);
+    setTextBlockWidth(table, item.marginMaxXEdge, NSTextBlockLayerMargin, CGRectMaxXEdge);
+    setTextBlockWidth(table, item.marginMaxYEdge, NSTextBlockLayerMargin, CGRectMaxYEdge);
 
     if (item.backgroundColor)
         [table setBackgroundColor:item.backgroundColor.get()];
 
     if (item.borderMinXEdgeColor)
-        [table setBorderColor:item.borderMinXEdgeColor.get() forEdge:NSRectEdgeMinX];
+        setTextBlockBorderColor(table, item.borderMinXEdgeColor, CGRectMinXEdge);
 
     if (item.borderMinYEdgeColor)
-        [table setBorderColor:item.borderMinYEdgeColor.get() forEdge:NSRectEdgeMinY];
+        setTextBlockBorderColor(table, item.borderMinYEdgeColor, CGRectMinYEdge);
 
     if (item.borderMaxXEdgeColor)
-        [table setBorderColor:item.borderMaxXEdgeColor.get() forEdge:NSRectEdgeMaxX];
+        setTextBlockBorderColor(table, item.borderMaxXEdgeColor, CGRectMaxXEdge);
 
     if (item.borderMaxYEdgeColor)
-        [table setBorderColor:item.borderMaxYEdgeColor.get() forEdge:NSRectEdgeMaxY];
-ALLOW_DEPRECATED_DECLARATIONS_END
+        setTextBlockBorderColor(table, item.borderMaxYEdgeColor, CGRectMaxYEdge);
 }
 
 inline static NSTextAlignment reconstructNSTextAlignment(ParagraphStyleAlignment alignment)
@@ -745,7 +787,6 @@ inline static ParagraphStyle extractParagraphStyle(NSParagraphStyle *style, Tabl
         auto tableID = tableEnsureResults.iterator->value;
 
         if (tableEnsureResults.isNewEntry) {
-ALLOW_DEPRECATED_DECLARATIONS_BEGIN
             newTextTables.append(TextTable {
                 {
                     [nsTable valueForDimension:NSTextBlockDimensionWidth],
@@ -754,26 +795,26 @@ ALLOW_DEPRECATED_DECLARATIONS_BEGIN
                     [nsTable valueForDimension:NSTextBlockDimensionMinimumHeight],
                     [nsTable valueForDimension:NSTextBlockDimensionMaximumHeight],
 
-                    [nsTable widthForLayer:NSTextBlockLayerPadding edge:NSRectEdgeMinX],
-                    [nsTable widthForLayer:NSTextBlockLayerPadding edge:NSRectEdgeMinY],
-                    [nsTable widthForLayer:NSTextBlockLayerPadding edge:NSRectEdgeMaxX],
-                    [nsTable widthForLayer:NSTextBlockLayerPadding edge:NSRectEdgeMaxY],
+                    textBlockWidth(nsTable, NSTextBlockLayerPadding, CGRectMinXEdge),
+                    textBlockWidth(nsTable, NSTextBlockLayerPadding, CGRectMinYEdge),
+                    textBlockWidth(nsTable, NSTextBlockLayerPadding, CGRectMaxXEdge),
+                    textBlockWidth(nsTable, NSTextBlockLayerPadding, CGRectMaxYEdge),
 
-                    [nsTable widthForLayer:NSTextBlockLayerBorder edge:NSRectEdgeMinX],
-                    [nsTable widthForLayer:NSTextBlockLayerBorder edge:NSRectEdgeMinY],
-                    [nsTable widthForLayer:NSTextBlockLayerBorder edge:NSRectEdgeMaxX],
-                    [nsTable widthForLayer:NSTextBlockLayerBorder edge:NSRectEdgeMaxY],
+                    textBlockWidth(nsTable, NSTextBlockLayerBorder, CGRectMinXEdge),
+                    textBlockWidth(nsTable, NSTextBlockLayerBorder, CGRectMinYEdge),
+                    textBlockWidth(nsTable, NSTextBlockLayerBorder, CGRectMaxXEdge),
+                    textBlockWidth(nsTable, NSTextBlockLayerBorder, CGRectMaxYEdge),
 
-                    [nsTable widthForLayer:NSTextBlockLayerMargin edge:NSRectEdgeMinX],
-                    [nsTable widthForLayer:NSTextBlockLayerMargin edge:NSRectEdgeMinY],
-                    [nsTable widthForLayer:NSTextBlockLayerMargin edge:NSRectEdgeMaxX],
-                    [nsTable widthForLayer:NSTextBlockLayerMargin edge:NSRectEdgeMaxY],
+                    textBlockWidth(nsTable, NSTextBlockLayerMargin, CGRectMinXEdge),
+                    textBlockWidth(nsTable, NSTextBlockLayerMargin, CGRectMinYEdge),
+                    textBlockWidth(nsTable, NSTextBlockLayerMargin, CGRectMaxXEdge),
+                    textBlockWidth(nsTable, NSTextBlockLayerMargin, CGRectMaxYEdge),
 
                     [nsTable backgroundColor],
-                    [nsTable borderColorForEdge:NSRectEdgeMinX],
-                    [nsTable borderColorForEdge:NSRectEdgeMinY],
-                    [nsTable borderColorForEdge:NSRectEdgeMaxX],
-                    [nsTable borderColorForEdge:NSRectEdgeMaxY]
+                    textBlockBorderColor(nsTable, CGRectMinXEdge),
+                    textBlockBorderColor(nsTable, CGRectMinYEdge),
+                    textBlockBorderColor(nsTable, CGRectMaxXEdge),
+                    textBlockBorderColor(nsTable, CGRectMaxYEdge)
                 },
                 tableID,
                 static_cast<uint64_t>([nsTable numberOfColumns]),
@@ -792,26 +833,26 @@ ALLOW_DEPRECATED_DECLARATIONS_BEGIN
                     [item valueForDimension:NSTextBlockDimensionMinimumHeight],
                     [item valueForDimension:NSTextBlockDimensionMaximumHeight],
 
-                    [item widthForLayer:NSTextBlockLayerPadding edge:NSRectEdgeMinX],
-                    [item widthForLayer:NSTextBlockLayerPadding edge:NSRectEdgeMinY],
-                    [item widthForLayer:NSTextBlockLayerPadding edge:NSRectEdgeMaxX],
-                    [item widthForLayer:NSTextBlockLayerPadding edge:NSRectEdgeMaxY],
+                    textBlockWidth(item, NSTextBlockLayerPadding, CGRectMinXEdge),
+                    textBlockWidth(item, NSTextBlockLayerPadding, CGRectMinYEdge),
+                    textBlockWidth(item, NSTextBlockLayerPadding, CGRectMaxXEdge),
+                    textBlockWidth(item, NSTextBlockLayerPadding, CGRectMaxYEdge),
 
-                    [item widthForLayer:NSTextBlockLayerBorder edge:NSRectEdgeMinX],
-                    [item widthForLayer:NSTextBlockLayerBorder edge:NSRectEdgeMinY],
-                    [item widthForLayer:NSTextBlockLayerBorder edge:NSRectEdgeMaxX],
-                    [item widthForLayer:NSTextBlockLayerBorder edge:NSRectEdgeMaxY],
+                    textBlockWidth(item, NSTextBlockLayerBorder, CGRectMinXEdge),
+                    textBlockWidth(item, NSTextBlockLayerBorder, CGRectMinYEdge),
+                    textBlockWidth(item, NSTextBlockLayerBorder, CGRectMaxXEdge),
+                    textBlockWidth(item, NSTextBlockLayerBorder, CGRectMaxYEdge),
 
-                    [item widthForLayer:NSTextBlockLayerMargin edge:NSRectEdgeMinX],
-                    [item widthForLayer:NSTextBlockLayerMargin edge:NSRectEdgeMinY],
-                    [item widthForLayer:NSTextBlockLayerMargin edge:NSRectEdgeMaxX],
-                    [item widthForLayer:NSTextBlockLayerMargin edge:NSRectEdgeMaxY],
+                    textBlockWidth(item, NSTextBlockLayerMargin, CGRectMinXEdge),
+                    textBlockWidth(item, NSTextBlockLayerMargin, CGRectMinYEdge),
+                    textBlockWidth(item, NSTextBlockLayerMargin, CGRectMaxXEdge),
+                    textBlockWidth(item, NSTextBlockLayerMargin, CGRectMaxYEdge),
 
                     [item backgroundColor],
-                    [item borderColorForEdge:NSRectEdgeMinX],
-                    [item borderColorForEdge:NSRectEdgeMinY],
-                    [item borderColorForEdge:NSRectEdgeMaxX],
-                    [item borderColorForEdge:NSRectEdgeMaxY]
+                    textBlockBorderColor(item, CGRectMinXEdge),
+                    textBlockBorderColor(item, CGRectMinYEdge),
+                    textBlockBorderColor(item, CGRectMaxXEdge),
+                    textBlockBorderColor(item, CGRectMaxYEdge)
                 },
                 tableBlockID,
                 tableID,
@@ -822,7 +863,6 @@ ALLOW_DEPRECATED_DECLARATIONS_BEGIN
                 extractTextTableBlockVerticalAlignment([item verticalAlignment]),
             });
         }
-ALLOW_DEPRECATED_DECLARATIONS_END
     };
 
     RetainPtr<NSArray<NSTextTab *>> tabStops = [style tabStops];

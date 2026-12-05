@@ -276,6 +276,7 @@ typedef NS_ENUM(NSUInteger, NSTextBlockVerticalAlignment) {
 - (UIColor *)backgroundColor;
 - (void)setBorderColor:(UIColor *)color; // Convenience method sets all edges at once
 - (void)setBorderColor:(UIColor *)color forEdge:(NSRectEdge)edge;
+- (UIColor *)borderColorForEdge:(NSRectEdge)edge;
 - (void)setVerticalAlignment:(NSTextBlockVerticalAlignment)alignment;
 - (void)setWidth:(CGFloat)val type:(NSTextBlockValueType)type forLayer:(NSTextBlockLayer)layer edge:(NSRectEdge)edge;
 - (CGFloat)valueForDimension:(NSTextBlockDimension)dimension;
@@ -325,19 +326,10 @@ typedef NS_ENUM(NSUInteger, NSTextBlockVerticalAlignment) {
 - (void)setHeaderLevel:(NSInteger)level;
 @end
 
-typedef NS_ENUM(NSUInteger, NSTextTabType) {
-    NSLeftTabStopType = 0,
-    NSRightTabStopType,
-    NSCenterTabStopType,
-    NSDecimalTabStopType
-};
-
 @interface NSColor : UIColor
-+ (id)colorWithCalibratedRed:(CGFloat)red green:(CGFloat)green blue:(CGFloat)blue alpha:(CGFloat)alpha;
 @end
 
 @interface NSTextTab ()
-- (id)initWithType:(NSTextTabType)type location:(CGFloat)loc;
 - (instancetype)initWithTextAlignment:(NSTextAlignment)alignment location:(CGFloat)loc options:(NSDictionary<NSTextTabOptionKey, id> *)options;
 @end
 
