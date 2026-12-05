@@ -1,0 +1,5 @@
+
+PASS A pending request in an iframe makes a request from the top page fail.
+PASS Navigating away from the initial about:blank document lets the next request start.
+PASS Navigating away from the initial about:blank document rejects its pending request.
+

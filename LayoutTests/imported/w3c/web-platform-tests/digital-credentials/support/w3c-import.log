@@ -10,9 +10,15 @@ Do NOT modify or remove this file.
 ------------------------------------------------------------------------
 Properties requiring vendor prefixes:
 None
-Property values requiring vendor prefixes:
-None
 ------------------------------------------------------------------------
 List of files:
+/LayoutTests/imported/w3c/web-platform-tests/digital-credentials/support/dc-nest-csp-sandbox.html
+/LayoutTests/imported/w3c/web-platform-tests/digital-credentials/support/dc-nest-csp-sandbox.html.headers
+/LayoutTests/imported/w3c/web-platform-tests/digital-credentials/support/dc-nest.html
+/LayoutTests/imported/w3c/web-platform-tests/digital-credentials/support/dc-report-get-blob-in-sandbox.html
+/LayoutTests/imported/w3c/web-platform-tests/digital-credentials/support/dc-report-get-csp-sandbox.html
+/LayoutTests/imported/w3c/web-platform-tests/digital-credentials/support/dc-report-get-csp-sandbox.html.headers
+/LayoutTests/imported/w3c/web-platform-tests/digital-credentials/support/dc-report-get.html
+/LayoutTests/imported/w3c/web-platform-tests/digital-credentials/support/dc-report-get.js
 /LayoutTests/imported/w3c/web-platform-tests/digital-credentials/support/helper.js
 /LayoutTests/imported/w3c/web-platform-tests/digital-credentials/support/iframe.html
