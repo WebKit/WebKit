@@ -119,12 +119,12 @@ private:
 #endif
 
     uint32_t m_contextThreadUID { 0 };
+    const UniqueRef<WorkerInspectorController> m_inspectorController;
     std::unique_ptr<WorkerOrWorkletScriptController> m_script;
     const UniqueRef<ScriptModuleLoader> m_moduleLoader;
     ThreadSafeWeakPtr<WorkerOrWorkletThread> m_thread;
     const RefPtr<WorkerEventLoop> m_eventLoop;
     const std::unique_ptr<EventLoopTaskGroup> m_defaultTaskGroup;
-    const UniqueRef<WorkerInspectorController> m_inspectorController;
     PAL::SessionID m_sessionID;
     ReferrerPolicy m_referrerPolicy;
     bool m_isClosing { false };
