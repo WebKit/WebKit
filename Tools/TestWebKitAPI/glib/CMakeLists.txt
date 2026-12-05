@@ -173,6 +173,7 @@ ADD_WK2_TEST(TestInputMethodContext ${TOOLS_DIR}/TestWebKitAPI/Tests/WebKit/WKWe
 
 if (ENABLE_WEBXR AND USE_OPENXR)
     ADD_WK2_TEST(TestWebKitWebXR ${TOOLS_DIR}/TestWebKitAPI/Tests/WebKit/WKWebView/glib/TestWebKitWebXR.cpp)
+    ADD_WK2_TEST(TestOpenXRUtils ${TOOLS_DIR}/TestWebKitAPI/Tests/WebKit/WKWebView/glib/TestOpenXRUtils.cpp)
 
     # The mock runtime uses the loader-negotiation structs, which older SDKs only
     # expose via a loader-internal header that is not installed. openxr_loader_negotiation.h
