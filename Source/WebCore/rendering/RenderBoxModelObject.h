@@ -269,8 +269,6 @@ protected:
 
     void willBeDestroyed() override;
 
-    void styleDidChange(Style::Difference, const Style::ComputedStyle* oldStyle) override;
-
     LayoutPoint adjustedPositionRelativeToOffsetParent(const LayoutPoint&) const;
 
     bool hasVisibleBoxDecorationStyle() const;

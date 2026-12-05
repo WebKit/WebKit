@@ -252,13 +252,6 @@ bool RenderBlock::paddingBoxLogicalHeightChanged(const Style::ComputedStyle& old
     return Style::effectiveBorderWidths(oldStyle).left() != Style::effectiveBorderWidths(newStyle).left() || Style::effectiveBorderWidths(oldStyle).right() != Style::effectiveBorderWidths(newStyle).right() || scrollbarHeightDidChange(ScrollbarOrientation::Vertical);
 }
 
-void RenderBlock::styleDidChange(Style::Difference diff, const Style::ComputedStyle* oldStyle)
-{
-    RenderBox::styleDidChange(diff, oldStyle);
-
-    propagateStyleToAnonymousChildren(StylePropagationType::BlockAndRubyChildren);
-}
-
 bool RenderBlock::childrenPreventSelfCollapsing() const
 {
     // Whether or not we collapse is dependent on whether all our normal flow children

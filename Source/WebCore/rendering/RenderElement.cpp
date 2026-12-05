@@ -567,6 +567,7 @@ void RenderElement::initializeStyle()
     LayoutIntegration::BoxTreeUpdater::updateFirstLineStyleState(*this);
     styleChangeInvalidation.invalidateLayoutAndLayerAfterChange(nullptr);
     styleDidChange(Style::DifferenceResult::NewStyle, nullptr);
+    updateAnonymousChildrenStyle(nullptr);
     styleChangeInvalidation.invalidateAfterChange(nullptr);
 
     // We shouldn't have any text children that would need styleDidChange at this point.
@@ -634,6 +635,7 @@ UniqueRef<Style::ComputedStyle> RenderElement::setStyle(UniqueRef<Style::Compute
 
     styleChangeInvalidation.invalidateLayoutAndLayerAfterChange(oldStyle.ptr());
     styleDidChange(diff, &oldStyle);
+    updateAnonymousChildrenStyle(&oldStyle);
     styleChangeInvalidation.invalidateAfterChange(oldStyle.ptr());
 
     if (hasTextChildren) {
@@ -908,6 +910,17 @@ bool RenderElement::layerCreationAllowedForSubtree() const
     }
 
     return true;
+}
+
+void RenderElement::updateAnonymousChildrenStyle(const Style::ComputedStyle* oldStyle)
+{
+    if (isRenderTable() || isRenderTableSection() || isRenderTableRow())
+        propagateStyleToAnonymousChildren(StylePropagationType::AllChildren);
+    else if (is<RenderBlock>(*this) || isInlineBox())
+        propagateStyleToAnonymousChildren(StylePropagationType::BlockAndRubyChildren);
+
+    if (CheckedPtr blockFlow = dynamicDowncast<RenderBlockFlow>(*this); blockFlow && blockFlow->multiColumnFlow())
+        blockFlow->updateStylesForColumnChildren(oldStyle);
 }
 
 void RenderElement::propagateStyleToAnonymousChildren(StylePropagationType propagationType)

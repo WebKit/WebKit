@@ -124,7 +124,6 @@ bool RenderTable::collapseBorders() const
 void RenderTable::styleDidChange(Style::Difference diff, const Style::ComputedStyle* oldStyle)
 {
     RenderBlock::styleDidChange(diff, oldStyle);
-    propagateStyleToAnonymousChildren(StylePropagationType::AllChildren);
 
     bool oldFixedTableLayout = oldStyle && oldStyle->isFixedTableLayout();
 

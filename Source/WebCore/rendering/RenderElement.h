@@ -417,6 +417,7 @@ protected:
         BlockAndRubyChildren
     };
     void propagateStyleToAnonymousChildren(StylePropagationType);
+    void updateAnonymousChildrenStyle(const Style::ComputedStyle* oldStyle);
 
     bool repaintBeforeStyleChange(Style::Difference, const Style::ComputedStyle& oldStyle, const Style::ComputedStyle& newStyle);
 
