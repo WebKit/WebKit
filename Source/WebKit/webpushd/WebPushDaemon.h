@@ -131,8 +131,8 @@ public:
     void setProtocolVersionForTesting(PushClientConnection&, unsigned, CompletionHandler<void()>&&);
 
     // Queues a click on a persistent notification for the client app identified by the subscription set,
-    // and wakes that app so it pulls the click with getPendingNotificationClicks.
-    void enqueueNotificationClick(const WebCore::PushSubscriptionSetIdentifier&, WebCore::NotificationData&&);
+    // and wakes that app so it pulls the click with getPendingNotificationClicks. Returns whether the click was queued.
+    bool enqueueNotificationClick(const WebCore::PushSubscriptionSetIdentifier&, WebCore::NotificationData&&);
     void getPendingNotificationClicks(PushClientConnection&, CompletionHandler<void(Vector<WebCore::NotificationData>&&)>&&);
     void injectNotificationClickForTesting(PushClientConnection&, WebCore::NotificationData&&, CompletionHandler<void(bool)>&&);
 
