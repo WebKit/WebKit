@@ -1,0 +1,10 @@
+Tests that an isolated trusted keydown rendering update runs before a DOM timer.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS order.join(',') is "raf,timer"
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

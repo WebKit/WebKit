@@ -8689,3 +8689,6 @@ imported/w3c/web-platform-tests/css/CSS2/floats-clear/floats-143.xht [ ImageOnly
 imported/w3c/web-platform-tests/css/CSS2/floats-clear/margin-collapse-134.xht [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/CSS2/floats-clear/no-clearance-adjoining-opposite-float.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/CSS2/floats-clear/no-clearance-due-to-large-margin-after-left-right.html [ ImageOnlyFailure ]
+
+# Races testharness window.onload setTimeout(0) against async keyDown default text insertion.
+webkit.org/b/310273 imported/w3c/web-platform-tests/uievents/textInput/basic.html [ Pass Failure ]
