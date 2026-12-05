@@ -47,10 +47,11 @@ public:
     void serialize(StringBuilder&, OptionSet<SerializationArguments>) const final;
 
     CachedImage* image() { return m_cssValue->cachedImage(); }
+    const WTF::URL& url() const LIFETIME_BOUND { return m_cssValue->url().resolved; }
     NODELETE Document* document() const;
-    
+
     CSSStyleValueType styleValueType() const final { return CSSStyleValueType::CSSStyleImageValue; }
-    
+
     RefPtr<CSSValue> toCSSValue() const final;
 
 private:
