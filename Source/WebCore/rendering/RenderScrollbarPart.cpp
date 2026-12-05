@@ -150,7 +150,6 @@ void RenderScrollbarPart::styleDidChange(Style::Difference diff, const Style::Co
     setInline(false);
     clearPositionedState();
     setFloating(false);
-    setHasNonVisibleOverflow(false);
     if (oldStyle && m_scrollbar && m_part != NoPart && diff >= Style::DifferenceResult::Repaint)
         m_scrollbar->theme().invalidatePart(protect(*m_scrollbar), m_part);
 }
