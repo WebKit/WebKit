@@ -26,6 +26,8 @@
 #include "config.h"
 #include "SourceProfiler.h"
 
+#include <mutex>
+
 namespace JSC::SourceProfiler {
 
 #if OS(DARWIN)
@@ -33,8 +35,30 @@ __attribute__((section("__DATA_DIRTY,__data")))
 #endif
 ProfilerHook g_profilerHook = nullptr;
 
-void profile(Type type, const SourceCode& source)
+void setHandler(ProfilerHook handler)
 {
+    RELEASE_ASSERT(g_jscConfig.initializeHasBeenCalled);
+    RELEASE_ASSERT(!g_jscConfig.isPermanentlyFrozen());
+    g_jscConfig.sourceProfilerHandler = handler;
+}
+
+void finalize()
+{
+    static std::once_flag once;
+    std::call_once(once, [] {
+        RELEASE_ASSERT(!g_jscConfig.isPermanentlyFrozen());
+        if (!g_profilerHook)
+            return;
+        g_jscConfig.sourceProfilerHandler = g_profilerHook;
+    });
+}
+
+void profile(Type type, JSGlobalObject* globalObject, const SourceCode& source)
+{
+    auto handler = g_jscConfig.sourceProfilerHandler;
+    if (!handler)
+        return;
+
     RefPtr<SourceProvider> provider = source.provider();
     StringView sourceView = source.view();
     StringView urlView = provider ? provider->sourceURLStripped() : nullString();
@@ -48,9 +72,11 @@ void profile(Type type, const SourceCode& source)
         .urlStr = urlView.rawCharacters(),
         .urlLength = urlView.length(),
         .urlCharSize = urlView.is8Bit() ? CharacterSize::Char8Bit : CharacterSize::Char16Bit,
+        .globalObject = globalObject,
+        .sourceCode = &source,
     };
 
-    g_profilerHook(type, &payload);
+    handler(type, &payload);
 }
 
 } // namespace JSC::SourceProfiler

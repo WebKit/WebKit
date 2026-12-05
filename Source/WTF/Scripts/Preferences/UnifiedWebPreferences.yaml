@@ -5661,6 +5661,16 @@ ScreenWakeLockAPIEnabled:
     default: false
     WebKit: true
 
+ScriptSourceProfilingEnabled:
+  type: bool
+  status: internal
+  condition: ENABLE(SCRIPT_SOURCE_PROFILING)
+  defaultsOverridable: true
+  humanReadableName: "Script source profiling"
+  sharedPreferenceForWebProcess: true
+  excludeFrom: [ WebKitLegacy, WebCore ]
+  defaultValue: false
+
 ScriptTrackingPrivacyLoggingEnabled:
   type: bool
   status: internal

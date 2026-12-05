@@ -856,6 +856,7 @@ SERIALIZATION_DESCRIPTION_FILES = \
 	Shared/PolicyDecision.serialization.in \
 	Shared/PrintInfo.serialization.in \
 	Shared/ProcessQualified.serialization.in \
+	Shared/ProfiledScriptSource.serialization.in \
 	Shared/ProvisionalFrameCreationParameters.serialization.in \
 	Shared/PushMessageForTesting.serialization.in \
 	Shared/RTCNetwork.serialization.in \

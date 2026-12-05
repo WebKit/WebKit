@@ -2168,6 +2168,16 @@ void WebsiteDataStore::setLinkDecorationFilteringDataForTesting(Vector<String>&&
     completionHandler();
 }
 
+#if ENABLE(SCRIPT_SOURCE_PROFILING) && ENABLE(IPC_TESTING_API)
+void WebsiteDataStore::setScriptSourceProfilingAlwaysProfileForTesting(bool alwaysProfile, CompletionHandler<void()>&& completionHandler)
+{
+    protect(networkProcess())->sendWithAsyncReply(Messages::NetworkProcess::SetScriptSourceProfilingAlwaysProfileForTesting(alwaysProfile), [completionHandler = WTF::move(completionHandler)](bool wantsScripts) mutable {
+        WebProcessPool::setScriptSourceProfilingAnswerForTesting(wantsScripts);
+        completionHandler();
+    });
+}
+#endif
+
 void WebsiteDataStore::requestLocalNetworkAccessPermission(WebPageProxyIdentifier pageID, WebCore::ClientOrigin&& origin, WebCore::IPAddressSpace addressSpace, CompletionHandler<void(WebCore::PermissionState)>&& completionHandler)
 {
     auto key = LocalNetworkAccessPermissionKey { WTF::move(origin), addressSpace };
