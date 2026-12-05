@@ -28,10 +28,8 @@ FAIL Unsafe positional methods throw HierarchyRequestError when parent or target
     }" threw object "TypeError: doc.body.beforeHTMLUnsafe is not a function. (In 'doc.body.beforeHTMLUnsafe("<p>text</p>")', 'doc.body.beforeHTMLUnsafe' is undefined)" that is not a DOMException HierarchyRequestError: property "code" is equal to undefined, expected 3
 FAIL prependHTMLUnsafe evaluates Trusted Types before determining the reference child target.prependHTMLUnsafe is not a function. (In 'target.prependHTMLUnsafe("<i>foo</i>")', 'target.prependHTMLUnsafe' is undefined)
 FAIL afterHTMLUnsafe evaluates Trusted Types before determining the next sibling target.afterHTMLUnsafe is not a function. (In 'target.afterHTMLUnsafe("<i>foo</i>")', 'target.afterHTMLUnsafe' is undefined)
-FAIL Element.appendHTML (Element) does not go via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
-            safe ? "<span>html;</span>" : "<span>forbidden;</span>",
-          )', 'object[method_name]' is undefined)
-FAIL Element.appendHTML (Element) does not invoke the default policy object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
+PASS Element.appendHTML (Element) does not go via createHTML with expected sink name
+PASS Element.appendHTML (Element) does not invoke the default policy
 FAIL Element.appendHTMLUnsafe (Element) goes via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
             safe ? "<span>html;</span>" : "<span>forbidden;</span>",
           )', 'object[method_name]' is undefined)
@@ -40,10 +38,8 @@ FAIL Element.appendHTMLUnsafe (Element) with vetting-free options passes the cor
 PASS Element.appendHTMLUnsafe (Element) throws TypeError when the default policy rejects the input
 FAIL Element.appendHTMLUnsafe (Element) accepts TrustedHTML without invoking the default policy's createHTML object[method_name] is not a function. (In 'object[method_name](passthrough_policy.createHTML("<span>html;</span>"))', 'object[method_name]' is undefined)
 FAIL Element.appendHTMLUnsafe (Element) accepts TrustedHTMLParserOptions without invoking the default policy's createHTML passthrough_policy.createParserOptions is not a function. (In 'passthrough_policy.createParserOptions({})', 'passthrough_policy.createParserOptions' is undefined)
-FAIL Element.prependHTML (Element) does not go via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
-            safe ? "<span>html;</span>" : "<span>forbidden;</span>",
-          )', 'object[method_name]' is undefined)
-FAIL Element.prependHTML (Element) does not invoke the default policy object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
+PASS Element.prependHTML (Element) does not go via createHTML with expected sink name
+PASS Element.prependHTML (Element) does not invoke the default policy
 FAIL Element.prependHTMLUnsafe (Element) goes via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
             safe ? "<span>html;</span>" : "<span>forbidden;</span>",
           )', 'object[method_name]' is undefined)
@@ -52,10 +48,8 @@ FAIL Element.prependHTMLUnsafe (Element) with vetting-free options passes the co
 PASS Element.prependHTMLUnsafe (Element) throws TypeError when the default policy rejects the input
 FAIL Element.prependHTMLUnsafe (Element) accepts TrustedHTML without invoking the default policy's createHTML object[method_name] is not a function. (In 'object[method_name](passthrough_policy.createHTML("<span>html;</span>"))', 'object[method_name]' is undefined)
 FAIL Element.prependHTMLUnsafe (Element) accepts TrustedHTMLParserOptions without invoking the default policy's createHTML passthrough_policy.createParserOptions is not a function. (In 'passthrough_policy.createParserOptions({})', 'passthrough_policy.createParserOptions' is undefined)
-FAIL Element.beforeHTML (Element) does not go via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
-            safe ? "<span>html;</span>" : "<span>forbidden;</span>",
-          )', 'object[method_name]' is undefined)
-FAIL Element.beforeHTML (Element) does not invoke the default policy object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
+PASS Element.beforeHTML (Element) does not go via createHTML with expected sink name
+PASS Element.beforeHTML (Element) does not invoke the default policy
 FAIL Element.beforeHTMLUnsafe (Element) goes via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
             safe ? "<span>html;</span>" : "<span>forbidden;</span>",
           )', 'object[method_name]' is undefined)
@@ -64,10 +58,8 @@ FAIL Element.beforeHTMLUnsafe (Element) with vetting-free options passes the cor
 PASS Element.beforeHTMLUnsafe (Element) throws TypeError when the default policy rejects the input
 FAIL Element.beforeHTMLUnsafe (Element) accepts TrustedHTML without invoking the default policy's createHTML object[method_name] is not a function. (In 'object[method_name](passthrough_policy.createHTML("<span>html;</span>"))', 'object[method_name]' is undefined)
 FAIL Element.beforeHTMLUnsafe (Element) accepts TrustedHTMLParserOptions without invoking the default policy's createHTML passthrough_policy.createParserOptions is not a function. (In 'passthrough_policy.createParserOptions({})', 'passthrough_policy.createParserOptions' is undefined)
-FAIL Element.afterHTML (Element) does not go via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
-            safe ? "<span>html;</span>" : "<span>forbidden;</span>",
-          )', 'object[method_name]' is undefined)
-FAIL Element.afterHTML (Element) does not invoke the default policy object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
+PASS Element.afterHTML (Element) does not go via createHTML with expected sink name
+PASS Element.afterHTML (Element) does not invoke the default policy
 FAIL Element.afterHTMLUnsafe (Element) goes via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
             safe ? "<span>html;</span>" : "<span>forbidden;</span>",
           )', 'object[method_name]' is undefined)
@@ -76,10 +68,8 @@ FAIL Element.afterHTMLUnsafe (Element) with vetting-free options passes the corr
 PASS Element.afterHTMLUnsafe (Element) throws TypeError when the default policy rejects the input
 FAIL Element.afterHTMLUnsafe (Element) accepts TrustedHTML without invoking the default policy's createHTML object[method_name] is not a function. (In 'object[method_name](passthrough_policy.createHTML("<span>html;</span>"))', 'object[method_name]' is undefined)
 FAIL Element.afterHTMLUnsafe (Element) accepts TrustedHTMLParserOptions without invoking the default policy's createHTML passthrough_policy.createParserOptions is not a function. (In 'passthrough_policy.createParserOptions({})', 'passthrough_policy.createParserOptions' is undefined)
-FAIL Element.replaceWithHTML (Element) does not go via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
-            safe ? "<span>html;</span>" : "<span>forbidden;</span>",
-          )', 'object[method_name]' is undefined)
-FAIL Element.replaceWithHTML (Element) does not invoke the default policy object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
+PASS Element.replaceWithHTML (Element) does not go via createHTML with expected sink name
+PASS Element.replaceWithHTML (Element) does not invoke the default policy
 FAIL Element.replaceWithHTMLUnsafe (Element) goes via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
             safe ? "<span>html;</span>" : "<span>forbidden;</span>",
           )', 'object[method_name]' is undefined)
@@ -88,10 +78,8 @@ FAIL Element.replaceWithHTMLUnsafe (Element) with vetting-free options passes th
 PASS Element.replaceWithHTMLUnsafe (Element) throws TypeError when the default policy rejects the input
 FAIL Element.replaceWithHTMLUnsafe (Element) accepts TrustedHTML without invoking the default policy's createHTML object[method_name] is not a function. (In 'object[method_name](passthrough_policy.createHTML("<span>html;</span>"))', 'object[method_name]' is undefined)
 FAIL Element.replaceWithHTMLUnsafe (Element) accepts TrustedHTMLParserOptions without invoking the default policy's createHTML passthrough_policy.createParserOptions is not a function. (In 'passthrough_policy.createParserOptions({})', 'passthrough_policy.createParserOptions' is undefined)
-FAIL Comment.beforeHTML (Element) does not go via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
-            safe ? "<span>html;</span>" : "<span>forbidden;</span>",
-          )', 'object[method_name]' is undefined)
-FAIL Comment.beforeHTML (Element) does not invoke the default policy object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
+PASS Comment.beforeHTML (Element) does not go via createHTML with expected sink name
+PASS Comment.beforeHTML (Element) does not invoke the default policy
 FAIL Comment.beforeHTMLUnsafe (Element) goes via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
             safe ? "<span>html;</span>" : "<span>forbidden;</span>",
           )', 'object[method_name]' is undefined)
@@ -100,10 +88,8 @@ FAIL Comment.beforeHTMLUnsafe (Element) with vetting-free options passes the cor
 PASS Comment.beforeHTMLUnsafe (Element) throws TypeError when the default policy rejects the input
 FAIL Comment.beforeHTMLUnsafe (Element) accepts TrustedHTML without invoking the default policy's createHTML object[method_name] is not a function. (In 'object[method_name](passthrough_policy.createHTML("<span>html;</span>"))', 'object[method_name]' is undefined)
 FAIL Comment.beforeHTMLUnsafe (Element) accepts TrustedHTMLParserOptions without invoking the default policy's createHTML passthrough_policy.createParserOptions is not a function. (In 'passthrough_policy.createParserOptions({})', 'passthrough_policy.createParserOptions' is undefined)
-FAIL Comment.afterHTML (Element) does not go via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
-            safe ? "<span>html;</span>" : "<span>forbidden;</span>",
-          )', 'object[method_name]' is undefined)
-FAIL Comment.afterHTML (Element) does not invoke the default policy object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
+PASS Comment.afterHTML (Element) does not go via createHTML with expected sink name
+PASS Comment.afterHTML (Element) does not invoke the default policy
 FAIL Comment.afterHTMLUnsafe (Element) goes via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
             safe ? "<span>html;</span>" : "<span>forbidden;</span>",
           )', 'object[method_name]' is undefined)
@@ -112,10 +98,8 @@ FAIL Comment.afterHTMLUnsafe (Element) with vetting-free options passes the corr
 PASS Comment.afterHTMLUnsafe (Element) throws TypeError when the default policy rejects the input
 FAIL Comment.afterHTMLUnsafe (Element) accepts TrustedHTML without invoking the default policy's createHTML object[method_name] is not a function. (In 'object[method_name](passthrough_policy.createHTML("<span>html;</span>"))', 'object[method_name]' is undefined)
 FAIL Comment.afterHTMLUnsafe (Element) accepts TrustedHTMLParserOptions without invoking the default policy's createHTML passthrough_policy.createParserOptions is not a function. (In 'passthrough_policy.createParserOptions({})', 'passthrough_policy.createParserOptions' is undefined)
-FAIL Comment.replaceWithHTML (Element) does not go via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
-            safe ? "<span>html;</span>" : "<span>forbidden;</span>",
-          )', 'object[method_name]' is undefined)
-FAIL Comment.replaceWithHTML (Element) does not invoke the default policy object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
+PASS Comment.replaceWithHTML (Element) does not go via createHTML with expected sink name
+PASS Comment.replaceWithHTML (Element) does not invoke the default policy
 FAIL Comment.replaceWithHTMLUnsafe (Element) goes via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
             safe ? "<span>html;</span>" : "<span>forbidden;</span>",
           )', 'object[method_name]' is undefined)
@@ -124,10 +108,8 @@ FAIL Comment.replaceWithHTMLUnsafe (Element) with vetting-free options passes th
 PASS Comment.replaceWithHTMLUnsafe (Element) throws TypeError when the default policy rejects the input
 FAIL Comment.replaceWithHTMLUnsafe (Element) accepts TrustedHTML without invoking the default policy's createHTML object[method_name] is not a function. (In 'object[method_name](passthrough_policy.createHTML("<span>html;</span>"))', 'object[method_name]' is undefined)
 FAIL Comment.replaceWithHTMLUnsafe (Element) accepts TrustedHTMLParserOptions without invoking the default policy's createHTML passthrough_policy.createParserOptions is not a function. (In 'passthrough_policy.createParserOptions({})', 'passthrough_policy.createParserOptions' is undefined)
-FAIL Text.beforeHTML (Element) does not go via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
-            safe ? "<span>html;</span>" : "<span>forbidden;</span>",
-          )', 'object[method_name]' is undefined)
-FAIL Text.beforeHTML (Element) does not invoke the default policy object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
+PASS Text.beforeHTML (Element) does not go via createHTML with expected sink name
+PASS Text.beforeHTML (Element) does not invoke the default policy
 FAIL Text.beforeHTMLUnsafe (Element) goes via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
             safe ? "<span>html;</span>" : "<span>forbidden;</span>",
           )', 'object[method_name]' is undefined)
@@ -136,10 +118,8 @@ FAIL Text.beforeHTMLUnsafe (Element) with vetting-free options passes the correc
 PASS Text.beforeHTMLUnsafe (Element) throws TypeError when the default policy rejects the input
 FAIL Text.beforeHTMLUnsafe (Element) accepts TrustedHTML without invoking the default policy's createHTML object[method_name] is not a function. (In 'object[method_name](passthrough_policy.createHTML("<span>html;</span>"))', 'object[method_name]' is undefined)
 FAIL Text.beforeHTMLUnsafe (Element) accepts TrustedHTMLParserOptions without invoking the default policy's createHTML passthrough_policy.createParserOptions is not a function. (In 'passthrough_policy.createParserOptions({})', 'passthrough_policy.createParserOptions' is undefined)
-FAIL Text.afterHTML (Element) does not go via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
-            safe ? "<span>html;</span>" : "<span>forbidden;</span>",
-          )', 'object[method_name]' is undefined)
-FAIL Text.afterHTML (Element) does not invoke the default policy object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
+PASS Text.afterHTML (Element) does not go via createHTML with expected sink name
+PASS Text.afterHTML (Element) does not invoke the default policy
 FAIL Text.afterHTMLUnsafe (Element) goes via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
             safe ? "<span>html;</span>" : "<span>forbidden;</span>",
           )', 'object[method_name]' is undefined)
@@ -148,10 +128,8 @@ FAIL Text.afterHTMLUnsafe (Element) with vetting-free options passes the correct
 PASS Text.afterHTMLUnsafe (Element) throws TypeError when the default policy rejects the input
 FAIL Text.afterHTMLUnsafe (Element) accepts TrustedHTML without invoking the default policy's createHTML object[method_name] is not a function. (In 'object[method_name](passthrough_policy.createHTML("<span>html;</span>"))', 'object[method_name]' is undefined)
 FAIL Text.afterHTMLUnsafe (Element) accepts TrustedHTMLParserOptions without invoking the default policy's createHTML passthrough_policy.createParserOptions is not a function. (In 'passthrough_policy.createParserOptions({})', 'passthrough_policy.createParserOptions' is undefined)
-FAIL Text.replaceWithHTML (Element) does not go via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
-            safe ? "<span>html;</span>" : "<span>forbidden;</span>",
-          )', 'object[method_name]' is undefined)
-FAIL Text.replaceWithHTML (Element) does not invoke the default policy object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
+PASS Text.replaceWithHTML (Element) does not go via createHTML with expected sink name
+PASS Text.replaceWithHTML (Element) does not invoke the default policy
 FAIL Text.replaceWithHTMLUnsafe (Element) goes via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
             safe ? "<span>html;</span>" : "<span>forbidden;</span>",
           )', 'object[method_name]' is undefined)
@@ -160,10 +138,8 @@ FAIL Text.replaceWithHTMLUnsafe (Element) with vetting-free options passes the c
 PASS Text.replaceWithHTMLUnsafe (Element) throws TypeError when the default policy rejects the input
 FAIL Text.replaceWithHTMLUnsafe (Element) accepts TrustedHTML without invoking the default policy's createHTML object[method_name] is not a function. (In 'object[method_name](passthrough_policy.createHTML("<span>html;</span>"))', 'object[method_name]' is undefined)
 FAIL Text.replaceWithHTMLUnsafe (Element) accepts TrustedHTMLParserOptions without invoking the default policy's createHTML passthrough_policy.createParserOptions is not a function. (In 'passthrough_policy.createParserOptions({})', 'passthrough_policy.createParserOptions' is undefined)
-FAIL ProcessingInstruction.beforeHTML (Element) does not go via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
-            safe ? "<span>html;</span>" : "<span>forbidden;</span>",
-          )', 'object[method_name]' is undefined)
-FAIL ProcessingInstruction.beforeHTML (Element) does not invoke the default policy object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
+PASS ProcessingInstruction.beforeHTML (Element) does not go via createHTML with expected sink name
+PASS ProcessingInstruction.beforeHTML (Element) does not invoke the default policy
 FAIL ProcessingInstruction.beforeHTMLUnsafe (Element) goes via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
             safe ? "<span>html;</span>" : "<span>forbidden;</span>",
           )', 'object[method_name]' is undefined)
@@ -172,10 +148,8 @@ FAIL ProcessingInstruction.beforeHTMLUnsafe (Element) with vetting-free options 
 PASS ProcessingInstruction.beforeHTMLUnsafe (Element) throws TypeError when the default policy rejects the input
 FAIL ProcessingInstruction.beforeHTMLUnsafe (Element) accepts TrustedHTML without invoking the default policy's createHTML object[method_name] is not a function. (In 'object[method_name](passthrough_policy.createHTML("<span>html;</span>"))', 'object[method_name]' is undefined)
 FAIL ProcessingInstruction.beforeHTMLUnsafe (Element) accepts TrustedHTMLParserOptions without invoking the default policy's createHTML passthrough_policy.createParserOptions is not a function. (In 'passthrough_policy.createParserOptions({})', 'passthrough_policy.createParserOptions' is undefined)
-FAIL ProcessingInstruction.afterHTML (Element) does not go via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
-            safe ? "<span>html;</span>" : "<span>forbidden;</span>",
-          )', 'object[method_name]' is undefined)
-FAIL ProcessingInstruction.afterHTML (Element) does not invoke the default policy object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
+PASS ProcessingInstruction.afterHTML (Element) does not go via createHTML with expected sink name
+PASS ProcessingInstruction.afterHTML (Element) does not invoke the default policy
 FAIL ProcessingInstruction.afterHTMLUnsafe (Element) goes via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
             safe ? "<span>html;</span>" : "<span>forbidden;</span>",
           )', 'object[method_name]' is undefined)
@@ -184,10 +158,8 @@ FAIL ProcessingInstruction.afterHTMLUnsafe (Element) with vetting-free options p
 PASS ProcessingInstruction.afterHTMLUnsafe (Element) throws TypeError when the default policy rejects the input
 FAIL ProcessingInstruction.afterHTMLUnsafe (Element) accepts TrustedHTML without invoking the default policy's createHTML object[method_name] is not a function. (In 'object[method_name](passthrough_policy.createHTML("<span>html;</span>"))', 'object[method_name]' is undefined)
 FAIL ProcessingInstruction.afterHTMLUnsafe (Element) accepts TrustedHTMLParserOptions without invoking the default policy's createHTML passthrough_policy.createParserOptions is not a function. (In 'passthrough_policy.createParserOptions({})', 'passthrough_policy.createParserOptions' is undefined)
-FAIL ProcessingInstruction.replaceWithHTML (Element) does not go via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
-            safe ? "<span>html;</span>" : "<span>forbidden;</span>",
-          )', 'object[method_name]' is undefined)
-FAIL ProcessingInstruction.replaceWithHTML (Element) does not invoke the default policy object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
+PASS ProcessingInstruction.replaceWithHTML (Element) does not go via createHTML with expected sink name
+PASS ProcessingInstruction.replaceWithHTML (Element) does not invoke the default policy
 FAIL ProcessingInstruction.replaceWithHTMLUnsafe (Element) goes via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
             safe ? "<span>html;</span>" : "<span>forbidden;</span>",
           )', 'object[method_name]' is undefined)
@@ -196,10 +168,8 @@ FAIL ProcessingInstruction.replaceWithHTMLUnsafe (Element) with vetting-free opt
 PASS ProcessingInstruction.replaceWithHTMLUnsafe (Element) throws TypeError when the default policy rejects the input
 FAIL ProcessingInstruction.replaceWithHTMLUnsafe (Element) accepts TrustedHTML without invoking the default policy's createHTML object[method_name] is not a function. (In 'object[method_name](passthrough_policy.createHTML("<span>html;</span>"))', 'object[method_name]' is undefined)
 FAIL ProcessingInstruction.replaceWithHTMLUnsafe (Element) accepts TrustedHTMLParserOptions without invoking the default policy's createHTML passthrough_policy.createParserOptions is not a function. (In 'passthrough_policy.createParserOptions({})', 'passthrough_policy.createParserOptions' is undefined)
-FAIL Element.appendHTML (ShadowRoot) does not go via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
-            safe ? "<span>html;</span>" : "<span>forbidden;</span>",
-          )', 'object[method_name]' is undefined)
-FAIL Element.appendHTML (ShadowRoot) does not invoke the default policy object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
+PASS Element.appendHTML (ShadowRoot) does not go via createHTML with expected sink name
+PASS Element.appendHTML (ShadowRoot) does not invoke the default policy
 FAIL Element.appendHTMLUnsafe (ShadowRoot) goes via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
             safe ? "<span>html;</span>" : "<span>forbidden;</span>",
           )', 'object[method_name]' is undefined)
@@ -208,10 +178,8 @@ FAIL Element.appendHTMLUnsafe (ShadowRoot) with vetting-free options passes the 
 PASS Element.appendHTMLUnsafe (ShadowRoot) throws TypeError when the default policy rejects the input
 FAIL Element.appendHTMLUnsafe (ShadowRoot) accepts TrustedHTML without invoking the default policy's createHTML object[method_name] is not a function. (In 'object[method_name](passthrough_policy.createHTML("<span>html;</span>"))', 'object[method_name]' is undefined)
 FAIL Element.appendHTMLUnsafe (ShadowRoot) accepts TrustedHTMLParserOptions without invoking the default policy's createHTML passthrough_policy.createParserOptions is not a function. (In 'passthrough_policy.createParserOptions({})', 'passthrough_policy.createParserOptions' is undefined)
-FAIL Element.prependHTML (ShadowRoot) does not go via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
-            safe ? "<span>html;</span>" : "<span>forbidden;</span>",
-          )', 'object[method_name]' is undefined)
-FAIL Element.prependHTML (ShadowRoot) does not invoke the default policy object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
+PASS Element.prependHTML (ShadowRoot) does not go via createHTML with expected sink name
+PASS Element.prependHTML (ShadowRoot) does not invoke the default policy
 FAIL Element.prependHTMLUnsafe (ShadowRoot) goes via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
             safe ? "<span>html;</span>" : "<span>forbidden;</span>",
           )', 'object[method_name]' is undefined)
@@ -220,10 +188,8 @@ FAIL Element.prependHTMLUnsafe (ShadowRoot) with vetting-free options passes the
 PASS Element.prependHTMLUnsafe (ShadowRoot) throws TypeError when the default policy rejects the input
 FAIL Element.prependHTMLUnsafe (ShadowRoot) accepts TrustedHTML without invoking the default policy's createHTML object[method_name] is not a function. (In 'object[method_name](passthrough_policy.createHTML("<span>html;</span>"))', 'object[method_name]' is undefined)
 FAIL Element.prependHTMLUnsafe (ShadowRoot) accepts TrustedHTMLParserOptions without invoking the default policy's createHTML passthrough_policy.createParserOptions is not a function. (In 'passthrough_policy.createParserOptions({})', 'passthrough_policy.createParserOptions' is undefined)
-FAIL Element.beforeHTML (ShadowRoot) does not go via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
-            safe ? "<span>html;</span>" : "<span>forbidden;</span>",
-          )', 'object[method_name]' is undefined)
-FAIL Element.beforeHTML (ShadowRoot) does not invoke the default policy object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
+PASS Element.beforeHTML (ShadowRoot) does not go via createHTML with expected sink name
+PASS Element.beforeHTML (ShadowRoot) does not invoke the default policy
 FAIL Element.beforeHTMLUnsafe (ShadowRoot) goes via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
             safe ? "<span>html;</span>" : "<span>forbidden;</span>",
           )', 'object[method_name]' is undefined)
@@ -232,10 +198,8 @@ FAIL Element.beforeHTMLUnsafe (ShadowRoot) with vetting-free options passes the 
 PASS Element.beforeHTMLUnsafe (ShadowRoot) throws TypeError when the default policy rejects the input
 FAIL Element.beforeHTMLUnsafe (ShadowRoot) accepts TrustedHTML without invoking the default policy's createHTML object[method_name] is not a function. (In 'object[method_name](passthrough_policy.createHTML("<span>html;</span>"))', 'object[method_name]' is undefined)
 FAIL Element.beforeHTMLUnsafe (ShadowRoot) accepts TrustedHTMLParserOptions without invoking the default policy's createHTML passthrough_policy.createParserOptions is not a function. (In 'passthrough_policy.createParserOptions({})', 'passthrough_policy.createParserOptions' is undefined)
-FAIL Element.afterHTML (ShadowRoot) does not go via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
-            safe ? "<span>html;</span>" : "<span>forbidden;</span>",
-          )', 'object[method_name]' is undefined)
-FAIL Element.afterHTML (ShadowRoot) does not invoke the default policy object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
+PASS Element.afterHTML (ShadowRoot) does not go via createHTML with expected sink name
+PASS Element.afterHTML (ShadowRoot) does not invoke the default policy
 FAIL Element.afterHTMLUnsafe (ShadowRoot) goes via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
             safe ? "<span>html;</span>" : "<span>forbidden;</span>",
           )', 'object[method_name]' is undefined)
@@ -244,10 +208,8 @@ FAIL Element.afterHTMLUnsafe (ShadowRoot) with vetting-free options passes the c
 PASS Element.afterHTMLUnsafe (ShadowRoot) throws TypeError when the default policy rejects the input
 FAIL Element.afterHTMLUnsafe (ShadowRoot) accepts TrustedHTML without invoking the default policy's createHTML object[method_name] is not a function. (In 'object[method_name](passthrough_policy.createHTML("<span>html;</span>"))', 'object[method_name]' is undefined)
 FAIL Element.afterHTMLUnsafe (ShadowRoot) accepts TrustedHTMLParserOptions without invoking the default policy's createHTML passthrough_policy.createParserOptions is not a function. (In 'passthrough_policy.createParserOptions({})', 'passthrough_policy.createParserOptions' is undefined)
-FAIL Element.replaceWithHTML (ShadowRoot) does not go via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
-            safe ? "<span>html;</span>" : "<span>forbidden;</span>",
-          )', 'object[method_name]' is undefined)
-FAIL Element.replaceWithHTML (ShadowRoot) does not invoke the default policy object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
+PASS Element.replaceWithHTML (ShadowRoot) does not go via createHTML with expected sink name
+PASS Element.replaceWithHTML (ShadowRoot) does not invoke the default policy
 FAIL Element.replaceWithHTMLUnsafe (ShadowRoot) goes via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
             safe ? "<span>html;</span>" : "<span>forbidden;</span>",
           )', 'object[method_name]' is undefined)
@@ -256,10 +218,8 @@ FAIL Element.replaceWithHTMLUnsafe (ShadowRoot) with vetting-free options passes
 PASS Element.replaceWithHTMLUnsafe (ShadowRoot) throws TypeError when the default policy rejects the input
 FAIL Element.replaceWithHTMLUnsafe (ShadowRoot) accepts TrustedHTML without invoking the default policy's createHTML object[method_name] is not a function. (In 'object[method_name](passthrough_policy.createHTML("<span>html;</span>"))', 'object[method_name]' is undefined)
 FAIL Element.replaceWithHTMLUnsafe (ShadowRoot) accepts TrustedHTMLParserOptions without invoking the default policy's createHTML passthrough_policy.createParserOptions is not a function. (In 'passthrough_policy.createParserOptions({})', 'passthrough_policy.createParserOptions' is undefined)
-FAIL Comment.beforeHTML (ShadowRoot) does not go via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
-            safe ? "<span>html;</span>" : "<span>forbidden;</span>",
-          )', 'object[method_name]' is undefined)
-FAIL Comment.beforeHTML (ShadowRoot) does not invoke the default policy object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
+PASS Comment.beforeHTML (ShadowRoot) does not go via createHTML with expected sink name
+PASS Comment.beforeHTML (ShadowRoot) does not invoke the default policy
 FAIL Comment.beforeHTMLUnsafe (ShadowRoot) goes via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
             safe ? "<span>html;</span>" : "<span>forbidden;</span>",
           )', 'object[method_name]' is undefined)
@@ -268,10 +228,8 @@ FAIL Comment.beforeHTMLUnsafe (ShadowRoot) with vetting-free options passes the 
 PASS Comment.beforeHTMLUnsafe (ShadowRoot) throws TypeError when the default policy rejects the input
 FAIL Comment.beforeHTMLUnsafe (ShadowRoot) accepts TrustedHTML without invoking the default policy's createHTML object[method_name] is not a function. (In 'object[method_name](passthrough_policy.createHTML("<span>html;</span>"))', 'object[method_name]' is undefined)
 FAIL Comment.beforeHTMLUnsafe (ShadowRoot) accepts TrustedHTMLParserOptions without invoking the default policy's createHTML passthrough_policy.createParserOptions is not a function. (In 'passthrough_policy.createParserOptions({})', 'passthrough_policy.createParserOptions' is undefined)
-FAIL Comment.afterHTML (ShadowRoot) does not go via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
-            safe ? "<span>html;</span>" : "<span>forbidden;</span>",
-          )', 'object[method_name]' is undefined)
-FAIL Comment.afterHTML (ShadowRoot) does not invoke the default policy object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
+PASS Comment.afterHTML (ShadowRoot) does not go via createHTML with expected sink name
+PASS Comment.afterHTML (ShadowRoot) does not invoke the default policy
 FAIL Comment.afterHTMLUnsafe (ShadowRoot) goes via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
             safe ? "<span>html;</span>" : "<span>forbidden;</span>",
           )', 'object[method_name]' is undefined)
@@ -280,10 +238,8 @@ FAIL Comment.afterHTMLUnsafe (ShadowRoot) with vetting-free options passes the c
 PASS Comment.afterHTMLUnsafe (ShadowRoot) throws TypeError when the default policy rejects the input
 FAIL Comment.afterHTMLUnsafe (ShadowRoot) accepts TrustedHTML without invoking the default policy's createHTML object[method_name] is not a function. (In 'object[method_name](passthrough_policy.createHTML("<span>html;</span>"))', 'object[method_name]' is undefined)
 FAIL Comment.afterHTMLUnsafe (ShadowRoot) accepts TrustedHTMLParserOptions without invoking the default policy's createHTML passthrough_policy.createParserOptions is not a function. (In 'passthrough_policy.createParserOptions({})', 'passthrough_policy.createParserOptions' is undefined)
-FAIL Comment.replaceWithHTML (ShadowRoot) does not go via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
-            safe ? "<span>html;</span>" : "<span>forbidden;</span>",
-          )', 'object[method_name]' is undefined)
-FAIL Comment.replaceWithHTML (ShadowRoot) does not invoke the default policy object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
+PASS Comment.replaceWithHTML (ShadowRoot) does not go via createHTML with expected sink name
+PASS Comment.replaceWithHTML (ShadowRoot) does not invoke the default policy
 FAIL Comment.replaceWithHTMLUnsafe (ShadowRoot) goes via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
             safe ? "<span>html;</span>" : "<span>forbidden;</span>",
           )', 'object[method_name]' is undefined)
@@ -292,10 +248,8 @@ FAIL Comment.replaceWithHTMLUnsafe (ShadowRoot) with vetting-free options passes
 PASS Comment.replaceWithHTMLUnsafe (ShadowRoot) throws TypeError when the default policy rejects the input
 FAIL Comment.replaceWithHTMLUnsafe (ShadowRoot) accepts TrustedHTML without invoking the default policy's createHTML object[method_name] is not a function. (In 'object[method_name](passthrough_policy.createHTML("<span>html;</span>"))', 'object[method_name]' is undefined)
 FAIL Comment.replaceWithHTMLUnsafe (ShadowRoot) accepts TrustedHTMLParserOptions without invoking the default policy's createHTML passthrough_policy.createParserOptions is not a function. (In 'passthrough_policy.createParserOptions({})', 'passthrough_policy.createParserOptions' is undefined)
-FAIL Text.beforeHTML (ShadowRoot) does not go via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
-            safe ? "<span>html;</span>" : "<span>forbidden;</span>",
-          )', 'object[method_name]' is undefined)
-FAIL Text.beforeHTML (ShadowRoot) does not invoke the default policy object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
+PASS Text.beforeHTML (ShadowRoot) does not go via createHTML with expected sink name
+PASS Text.beforeHTML (ShadowRoot) does not invoke the default policy
 FAIL Text.beforeHTMLUnsafe (ShadowRoot) goes via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
             safe ? "<span>html;</span>" : "<span>forbidden;</span>",
           )', 'object[method_name]' is undefined)
@@ -304,10 +258,8 @@ FAIL Text.beforeHTMLUnsafe (ShadowRoot) with vetting-free options passes the cor
 PASS Text.beforeHTMLUnsafe (ShadowRoot) throws TypeError when the default policy rejects the input
 FAIL Text.beforeHTMLUnsafe (ShadowRoot) accepts TrustedHTML without invoking the default policy's createHTML object[method_name] is not a function. (In 'object[method_name](passthrough_policy.createHTML("<span>html;</span>"))', 'object[method_name]' is undefined)
 FAIL Text.beforeHTMLUnsafe (ShadowRoot) accepts TrustedHTMLParserOptions without invoking the default policy's createHTML passthrough_policy.createParserOptions is not a function. (In 'passthrough_policy.createParserOptions({})', 'passthrough_policy.createParserOptions' is undefined)
-FAIL Text.afterHTML (ShadowRoot) does not go via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
-            safe ? "<span>html;</span>" : "<span>forbidden;</span>",
-          )', 'object[method_name]' is undefined)
-FAIL Text.afterHTML (ShadowRoot) does not invoke the default policy object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
+PASS Text.afterHTML (ShadowRoot) does not go via createHTML with expected sink name
+PASS Text.afterHTML (ShadowRoot) does not invoke the default policy
 FAIL Text.afterHTMLUnsafe (ShadowRoot) goes via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
             safe ? "<span>html;</span>" : "<span>forbidden;</span>",
           )', 'object[method_name]' is undefined)
@@ -316,10 +268,8 @@ FAIL Text.afterHTMLUnsafe (ShadowRoot) with vetting-free options passes the corr
 PASS Text.afterHTMLUnsafe (ShadowRoot) throws TypeError when the default policy rejects the input
 FAIL Text.afterHTMLUnsafe (ShadowRoot) accepts TrustedHTML without invoking the default policy's createHTML object[method_name] is not a function. (In 'object[method_name](passthrough_policy.createHTML("<span>html;</span>"))', 'object[method_name]' is undefined)
 FAIL Text.afterHTMLUnsafe (ShadowRoot) accepts TrustedHTMLParserOptions without invoking the default policy's createHTML passthrough_policy.createParserOptions is not a function. (In 'passthrough_policy.createParserOptions({})', 'passthrough_policy.createParserOptions' is undefined)
-FAIL Text.replaceWithHTML (ShadowRoot) does not go via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
-            safe ? "<span>html;</span>" : "<span>forbidden;</span>",
-          )', 'object[method_name]' is undefined)
-FAIL Text.replaceWithHTML (ShadowRoot) does not invoke the default policy object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
+PASS Text.replaceWithHTML (ShadowRoot) does not go via createHTML with expected sink name
+PASS Text.replaceWithHTML (ShadowRoot) does not invoke the default policy
 FAIL Text.replaceWithHTMLUnsafe (ShadowRoot) goes via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
             safe ? "<span>html;</span>" : "<span>forbidden;</span>",
           )', 'object[method_name]' is undefined)
@@ -328,10 +278,8 @@ FAIL Text.replaceWithHTMLUnsafe (ShadowRoot) with vetting-free options passes th
 PASS Text.replaceWithHTMLUnsafe (ShadowRoot) throws TypeError when the default policy rejects the input
 FAIL Text.replaceWithHTMLUnsafe (ShadowRoot) accepts TrustedHTML without invoking the default policy's createHTML object[method_name] is not a function. (In 'object[method_name](passthrough_policy.createHTML("<span>html;</span>"))', 'object[method_name]' is undefined)
 FAIL Text.replaceWithHTMLUnsafe (ShadowRoot) accepts TrustedHTMLParserOptions without invoking the default policy's createHTML passthrough_policy.createParserOptions is not a function. (In 'passthrough_policy.createParserOptions({})', 'passthrough_policy.createParserOptions' is undefined)
-FAIL ProcessingInstruction.beforeHTML (ShadowRoot) does not go via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
-            safe ? "<span>html;</span>" : "<span>forbidden;</span>",
-          )', 'object[method_name]' is undefined)
-FAIL ProcessingInstruction.beforeHTML (ShadowRoot) does not invoke the default policy object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
+PASS ProcessingInstruction.beforeHTML (ShadowRoot) does not go via createHTML with expected sink name
+PASS ProcessingInstruction.beforeHTML (ShadowRoot) does not invoke the default policy
 FAIL ProcessingInstruction.beforeHTMLUnsafe (ShadowRoot) goes via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
             safe ? "<span>html;</span>" : "<span>forbidden;</span>",
           )', 'object[method_name]' is undefined)
@@ -340,10 +288,8 @@ FAIL ProcessingInstruction.beforeHTMLUnsafe (ShadowRoot) with vetting-free optio
 PASS ProcessingInstruction.beforeHTMLUnsafe (ShadowRoot) throws TypeError when the default policy rejects the input
 FAIL ProcessingInstruction.beforeHTMLUnsafe (ShadowRoot) accepts TrustedHTML without invoking the default policy's createHTML object[method_name] is not a function. (In 'object[method_name](passthrough_policy.createHTML("<span>html;</span>"))', 'object[method_name]' is undefined)
 FAIL ProcessingInstruction.beforeHTMLUnsafe (ShadowRoot) accepts TrustedHTMLParserOptions without invoking the default policy's createHTML passthrough_policy.createParserOptions is not a function. (In 'passthrough_policy.createParserOptions({})', 'passthrough_policy.createParserOptions' is undefined)
-FAIL ProcessingInstruction.afterHTML (ShadowRoot) does not go via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
-            safe ? "<span>html;</span>" : "<span>forbidden;</span>",
-          )', 'object[method_name]' is undefined)
-FAIL ProcessingInstruction.afterHTML (ShadowRoot) does not invoke the default policy object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
+PASS ProcessingInstruction.afterHTML (ShadowRoot) does not go via createHTML with expected sink name
+PASS ProcessingInstruction.afterHTML (ShadowRoot) does not invoke the default policy
 FAIL ProcessingInstruction.afterHTMLUnsafe (ShadowRoot) goes via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
             safe ? "<span>html;</span>" : "<span>forbidden;</span>",
           )', 'object[method_name]' is undefined)
@@ -352,10 +298,8 @@ FAIL ProcessingInstruction.afterHTMLUnsafe (ShadowRoot) with vetting-free option
 PASS ProcessingInstruction.afterHTMLUnsafe (ShadowRoot) throws TypeError when the default policy rejects the input
 FAIL ProcessingInstruction.afterHTMLUnsafe (ShadowRoot) accepts TrustedHTML without invoking the default policy's createHTML object[method_name] is not a function. (In 'object[method_name](passthrough_policy.createHTML("<span>html;</span>"))', 'object[method_name]' is undefined)
 FAIL ProcessingInstruction.afterHTMLUnsafe (ShadowRoot) accepts TrustedHTMLParserOptions without invoking the default policy's createHTML passthrough_policy.createParserOptions is not a function. (In 'passthrough_policy.createParserOptions({})', 'passthrough_policy.createParserOptions' is undefined)
-FAIL ProcessingInstruction.replaceWithHTML (ShadowRoot) does not go via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
-            safe ? "<span>html;</span>" : "<span>forbidden;</span>",
-          )', 'object[method_name]' is undefined)
-FAIL ProcessingInstruction.replaceWithHTML (ShadowRoot) does not invoke the default policy object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
+PASS ProcessingInstruction.replaceWithHTML (ShadowRoot) does not go via createHTML with expected sink name
+PASS ProcessingInstruction.replaceWithHTML (ShadowRoot) does not invoke the default policy
 FAIL ProcessingInstruction.replaceWithHTMLUnsafe (ShadowRoot) goes via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
             safe ? "<span>html;</span>" : "<span>forbidden;</span>",
           )', 'object[method_name]' is undefined)
@@ -364,10 +308,8 @@ FAIL ProcessingInstruction.replaceWithHTMLUnsafe (ShadowRoot) with vetting-free 
 PASS ProcessingInstruction.replaceWithHTMLUnsafe (ShadowRoot) throws TypeError when the default policy rejects the input
 FAIL ProcessingInstruction.replaceWithHTMLUnsafe (ShadowRoot) accepts TrustedHTML without invoking the default policy's createHTML object[method_name] is not a function. (In 'object[method_name](passthrough_policy.createHTML("<span>html;</span>"))', 'object[method_name]' is undefined)
 FAIL ProcessingInstruction.replaceWithHTMLUnsafe (ShadowRoot) accepts TrustedHTMLParserOptions without invoking the default policy's createHTML passthrough_policy.createParserOptions is not a function. (In 'passthrough_policy.createParserOptions({})', 'passthrough_policy.createParserOptions' is undefined)
-FAIL Element.appendHTML (template.content) does not go via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
-            safe ? "<span>html;</span>" : "<span>forbidden;</span>",
-          )', 'object[method_name]' is undefined)
-FAIL Element.appendHTML (template.content) does not invoke the default policy object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
+PASS Element.appendHTML (template.content) does not go via createHTML with expected sink name
+PASS Element.appendHTML (template.content) does not invoke the default policy
 FAIL Element.appendHTMLUnsafe (template.content) goes via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
             safe ? "<span>html;</span>" : "<span>forbidden;</span>",
           )', 'object[method_name]' is undefined)
@@ -376,10 +318,8 @@ FAIL Element.appendHTMLUnsafe (template.content) with vetting-free options passe
 PASS Element.appendHTMLUnsafe (template.content) throws TypeError when the default policy rejects the input
 FAIL Element.appendHTMLUnsafe (template.content) accepts TrustedHTML without invoking the default policy's createHTML object[method_name] is not a function. (In 'object[method_name](passthrough_policy.createHTML("<span>html;</span>"))', 'object[method_name]' is undefined)
 FAIL Element.appendHTMLUnsafe (template.content) accepts TrustedHTMLParserOptions without invoking the default policy's createHTML passthrough_policy.createParserOptions is not a function. (In 'passthrough_policy.createParserOptions({})', 'passthrough_policy.createParserOptions' is undefined)
-FAIL Element.prependHTML (template.content) does not go via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
-            safe ? "<span>html;</span>" : "<span>forbidden;</span>",
-          )', 'object[method_name]' is undefined)
-FAIL Element.prependHTML (template.content) does not invoke the default policy object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
+PASS Element.prependHTML (template.content) does not go via createHTML with expected sink name
+PASS Element.prependHTML (template.content) does not invoke the default policy
 FAIL Element.prependHTMLUnsafe (template.content) goes via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
             safe ? "<span>html;</span>" : "<span>forbidden;</span>",
           )', 'object[method_name]' is undefined)
@@ -388,10 +328,8 @@ FAIL Element.prependHTMLUnsafe (template.content) with vetting-free options pass
 PASS Element.prependHTMLUnsafe (template.content) throws TypeError when the default policy rejects the input
 FAIL Element.prependHTMLUnsafe (template.content) accepts TrustedHTML without invoking the default policy's createHTML object[method_name] is not a function. (In 'object[method_name](passthrough_policy.createHTML("<span>html;</span>"))', 'object[method_name]' is undefined)
 FAIL Element.prependHTMLUnsafe (template.content) accepts TrustedHTMLParserOptions without invoking the default policy's createHTML passthrough_policy.createParserOptions is not a function. (In 'passthrough_policy.createParserOptions({})', 'passthrough_policy.createParserOptions' is undefined)
-FAIL Element.beforeHTML (template.content) does not go via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
-            safe ? "<span>html;</span>" : "<span>forbidden;</span>",
-          )', 'object[method_name]' is undefined)
-FAIL Element.beforeHTML (template.content) does not invoke the default policy object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
+PASS Element.beforeHTML (template.content) does not go via createHTML with expected sink name
+PASS Element.beforeHTML (template.content) does not invoke the default policy
 FAIL Element.beforeHTMLUnsafe (template.content) goes via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
             safe ? "<span>html;</span>" : "<span>forbidden;</span>",
           )', 'object[method_name]' is undefined)
@@ -400,10 +338,8 @@ FAIL Element.beforeHTMLUnsafe (template.content) with vetting-free options passe
 PASS Element.beforeHTMLUnsafe (template.content) throws TypeError when the default policy rejects the input
 FAIL Element.beforeHTMLUnsafe (template.content) accepts TrustedHTML without invoking the default policy's createHTML object[method_name] is not a function. (In 'object[method_name](passthrough_policy.createHTML("<span>html;</span>"))', 'object[method_name]' is undefined)
 FAIL Element.beforeHTMLUnsafe (template.content) accepts TrustedHTMLParserOptions without invoking the default policy's createHTML passthrough_policy.createParserOptions is not a function. (In 'passthrough_policy.createParserOptions({})', 'passthrough_policy.createParserOptions' is undefined)
-FAIL Element.afterHTML (template.content) does not go via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
-            safe ? "<span>html;</span>" : "<span>forbidden;</span>",
-          )', 'object[method_name]' is undefined)
-FAIL Element.afterHTML (template.content) does not invoke the default policy object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
+PASS Element.afterHTML (template.content) does not go via createHTML with expected sink name
+PASS Element.afterHTML (template.content) does not invoke the default policy
 FAIL Element.afterHTMLUnsafe (template.content) goes via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
             safe ? "<span>html;</span>" : "<span>forbidden;</span>",
           )', 'object[method_name]' is undefined)
@@ -412,10 +348,8 @@ FAIL Element.afterHTMLUnsafe (template.content) with vetting-free options passes
 PASS Element.afterHTMLUnsafe (template.content) throws TypeError when the default policy rejects the input
 FAIL Element.afterHTMLUnsafe (template.content) accepts TrustedHTML without invoking the default policy's createHTML object[method_name] is not a function. (In 'object[method_name](passthrough_policy.createHTML("<span>html;</span>"))', 'object[method_name]' is undefined)
 FAIL Element.afterHTMLUnsafe (template.content) accepts TrustedHTMLParserOptions without invoking the default policy's createHTML passthrough_policy.createParserOptions is not a function. (In 'passthrough_policy.createParserOptions({})', 'passthrough_policy.createParserOptions' is undefined)
-FAIL Element.replaceWithHTML (template.content) does not go via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
-            safe ? "<span>html;</span>" : "<span>forbidden;</span>",
-          )', 'object[method_name]' is undefined)
-FAIL Element.replaceWithHTML (template.content) does not invoke the default policy object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
+PASS Element.replaceWithHTML (template.content) does not go via createHTML with expected sink name
+PASS Element.replaceWithHTML (template.content) does not invoke the default policy
 FAIL Element.replaceWithHTMLUnsafe (template.content) goes via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
             safe ? "<span>html;</span>" : "<span>forbidden;</span>",
           )', 'object[method_name]' is undefined)
@@ -424,10 +358,8 @@ FAIL Element.replaceWithHTMLUnsafe (template.content) with vetting-free options 
 PASS Element.replaceWithHTMLUnsafe (template.content) throws TypeError when the default policy rejects the input
 FAIL Element.replaceWithHTMLUnsafe (template.content) accepts TrustedHTML without invoking the default policy's createHTML object[method_name] is not a function. (In 'object[method_name](passthrough_policy.createHTML("<span>html;</span>"))', 'object[method_name]' is undefined)
 FAIL Element.replaceWithHTMLUnsafe (template.content) accepts TrustedHTMLParserOptions without invoking the default policy's createHTML passthrough_policy.createParserOptions is not a function. (In 'passthrough_policy.createParserOptions({})', 'passthrough_policy.createParserOptions' is undefined)
-FAIL Comment.beforeHTML (template.content) does not go via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
-            safe ? "<span>html;</span>" : "<span>forbidden;</span>",
-          )', 'object[method_name]' is undefined)
-FAIL Comment.beforeHTML (template.content) does not invoke the default policy object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
+PASS Comment.beforeHTML (template.content) does not go via createHTML with expected sink name
+PASS Comment.beforeHTML (template.content) does not invoke the default policy
 FAIL Comment.beforeHTMLUnsafe (template.content) goes via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
             safe ? "<span>html;</span>" : "<span>forbidden;</span>",
           )', 'object[method_name]' is undefined)
@@ -436,10 +368,8 @@ FAIL Comment.beforeHTMLUnsafe (template.content) with vetting-free options passe
 PASS Comment.beforeHTMLUnsafe (template.content) throws TypeError when the default policy rejects the input
 FAIL Comment.beforeHTMLUnsafe (template.content) accepts TrustedHTML without invoking the default policy's createHTML object[method_name] is not a function. (In 'object[method_name](passthrough_policy.createHTML("<span>html;</span>"))', 'object[method_name]' is undefined)
 FAIL Comment.beforeHTMLUnsafe (template.content) accepts TrustedHTMLParserOptions without invoking the default policy's createHTML passthrough_policy.createParserOptions is not a function. (In 'passthrough_policy.createParserOptions({})', 'passthrough_policy.createParserOptions' is undefined)
-FAIL Comment.afterHTML (template.content) does not go via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
-            safe ? "<span>html;</span>" : "<span>forbidden;</span>",
-          )', 'object[method_name]' is undefined)
-FAIL Comment.afterHTML (template.content) does not invoke the default policy object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
+PASS Comment.afterHTML (template.content) does not go via createHTML with expected sink name
+PASS Comment.afterHTML (template.content) does not invoke the default policy
 FAIL Comment.afterHTMLUnsafe (template.content) goes via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
             safe ? "<span>html;</span>" : "<span>forbidden;</span>",
           )', 'object[method_name]' is undefined)
@@ -448,10 +378,8 @@ FAIL Comment.afterHTMLUnsafe (template.content) with vetting-free options passes
 PASS Comment.afterHTMLUnsafe (template.content) throws TypeError when the default policy rejects the input
 FAIL Comment.afterHTMLUnsafe (template.content) accepts TrustedHTML without invoking the default policy's createHTML object[method_name] is not a function. (In 'object[method_name](passthrough_policy.createHTML("<span>html;</span>"))', 'object[method_name]' is undefined)
 FAIL Comment.afterHTMLUnsafe (template.content) accepts TrustedHTMLParserOptions without invoking the default policy's createHTML passthrough_policy.createParserOptions is not a function. (In 'passthrough_policy.createParserOptions({})', 'passthrough_policy.createParserOptions' is undefined)
-FAIL Comment.replaceWithHTML (template.content) does not go via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
-            safe ? "<span>html;</span>" : "<span>forbidden;</span>",
-          )', 'object[method_name]' is undefined)
-FAIL Comment.replaceWithHTML (template.content) does not invoke the default policy object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
+PASS Comment.replaceWithHTML (template.content) does not go via createHTML with expected sink name
+PASS Comment.replaceWithHTML (template.content) does not invoke the default policy
 FAIL Comment.replaceWithHTMLUnsafe (template.content) goes via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
             safe ? "<span>html;</span>" : "<span>forbidden;</span>",
           )', 'object[method_name]' is undefined)
@@ -460,10 +388,8 @@ FAIL Comment.replaceWithHTMLUnsafe (template.content) with vetting-free options 
 PASS Comment.replaceWithHTMLUnsafe (template.content) throws TypeError when the default policy rejects the input
 FAIL Comment.replaceWithHTMLUnsafe (template.content) accepts TrustedHTML without invoking the default policy's createHTML object[method_name] is not a function. (In 'object[method_name](passthrough_policy.createHTML("<span>html;</span>"))', 'object[method_name]' is undefined)
 FAIL Comment.replaceWithHTMLUnsafe (template.content) accepts TrustedHTMLParserOptions without invoking the default policy's createHTML passthrough_policy.createParserOptions is not a function. (In 'passthrough_policy.createParserOptions({})', 'passthrough_policy.createParserOptions' is undefined)
-FAIL Text.beforeHTML (template.content) does not go via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
-            safe ? "<span>html;</span>" : "<span>forbidden;</span>",
-          )', 'object[method_name]' is undefined)
-FAIL Text.beforeHTML (template.content) does not invoke the default policy object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
+PASS Text.beforeHTML (template.content) does not go via createHTML with expected sink name
+PASS Text.beforeHTML (template.content) does not invoke the default policy
 FAIL Text.beforeHTMLUnsafe (template.content) goes via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
             safe ? "<span>html;</span>" : "<span>forbidden;</span>",
           )', 'object[method_name]' is undefined)
@@ -472,10 +398,8 @@ FAIL Text.beforeHTMLUnsafe (template.content) with vetting-free options passes t
 PASS Text.beforeHTMLUnsafe (template.content) throws TypeError when the default policy rejects the input
 FAIL Text.beforeHTMLUnsafe (template.content) accepts TrustedHTML without invoking the default policy's createHTML object[method_name] is not a function. (In 'object[method_name](passthrough_policy.createHTML("<span>html;</span>"))', 'object[method_name]' is undefined)
 FAIL Text.beforeHTMLUnsafe (template.content) accepts TrustedHTMLParserOptions without invoking the default policy's createHTML passthrough_policy.createParserOptions is not a function. (In 'passthrough_policy.createParserOptions({})', 'passthrough_policy.createParserOptions' is undefined)
-FAIL Text.afterHTML (template.content) does not go via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
-            safe ? "<span>html;</span>" : "<span>forbidden;</span>",
-          )', 'object[method_name]' is undefined)
-FAIL Text.afterHTML (template.content) does not invoke the default policy object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
+PASS Text.afterHTML (template.content) does not go via createHTML with expected sink name
+PASS Text.afterHTML (template.content) does not invoke the default policy
 FAIL Text.afterHTMLUnsafe (template.content) goes via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
             safe ? "<span>html;</span>" : "<span>forbidden;</span>",
           )', 'object[method_name]' is undefined)
@@ -484,10 +408,8 @@ FAIL Text.afterHTMLUnsafe (template.content) with vetting-free options passes th
 PASS Text.afterHTMLUnsafe (template.content) throws TypeError when the default policy rejects the input
 FAIL Text.afterHTMLUnsafe (template.content) accepts TrustedHTML without invoking the default policy's createHTML object[method_name] is not a function. (In 'object[method_name](passthrough_policy.createHTML("<span>html;</span>"))', 'object[method_name]' is undefined)
 FAIL Text.afterHTMLUnsafe (template.content) accepts TrustedHTMLParserOptions without invoking the default policy's createHTML passthrough_policy.createParserOptions is not a function. (In 'passthrough_policy.createParserOptions({})', 'passthrough_policy.createParserOptions' is undefined)
-FAIL Text.replaceWithHTML (template.content) does not go via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
-            safe ? "<span>html;</span>" : "<span>forbidden;</span>",
-          )', 'object[method_name]' is undefined)
-FAIL Text.replaceWithHTML (template.content) does not invoke the default policy object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
+PASS Text.replaceWithHTML (template.content) does not go via createHTML with expected sink name
+PASS Text.replaceWithHTML (template.content) does not invoke the default policy
 FAIL Text.replaceWithHTMLUnsafe (template.content) goes via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
             safe ? "<span>html;</span>" : "<span>forbidden;</span>",
           )', 'object[method_name]' is undefined)
@@ -496,10 +418,8 @@ FAIL Text.replaceWithHTMLUnsafe (template.content) with vetting-free options pas
 PASS Text.replaceWithHTMLUnsafe (template.content) throws TypeError when the default policy rejects the input
 FAIL Text.replaceWithHTMLUnsafe (template.content) accepts TrustedHTML without invoking the default policy's createHTML object[method_name] is not a function. (In 'object[method_name](passthrough_policy.createHTML("<span>html;</span>"))', 'object[method_name]' is undefined)
 FAIL Text.replaceWithHTMLUnsafe (template.content) accepts TrustedHTMLParserOptions without invoking the default policy's createHTML passthrough_policy.createParserOptions is not a function. (In 'passthrough_policy.createParserOptions({})', 'passthrough_policy.createParserOptions' is undefined)
-FAIL ProcessingInstruction.beforeHTML (template.content) does not go via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
-            safe ? "<span>html;</span>" : "<span>forbidden;</span>",
-          )', 'object[method_name]' is undefined)
-FAIL ProcessingInstruction.beforeHTML (template.content) does not invoke the default policy object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
+PASS ProcessingInstruction.beforeHTML (template.content) does not go via createHTML with expected sink name
+PASS ProcessingInstruction.beforeHTML (template.content) does not invoke the default policy
 FAIL ProcessingInstruction.beforeHTMLUnsafe (template.content) goes via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
             safe ? "<span>html;</span>" : "<span>forbidden;</span>",
           )', 'object[method_name]' is undefined)
@@ -508,10 +428,8 @@ FAIL ProcessingInstruction.beforeHTMLUnsafe (template.content) with vetting-free
 PASS ProcessingInstruction.beforeHTMLUnsafe (template.content) throws TypeError when the default policy rejects the input
 FAIL ProcessingInstruction.beforeHTMLUnsafe (template.content) accepts TrustedHTML without invoking the default policy's createHTML object[method_name] is not a function. (In 'object[method_name](passthrough_policy.createHTML("<span>html;</span>"))', 'object[method_name]' is undefined)
 FAIL ProcessingInstruction.beforeHTMLUnsafe (template.content) accepts TrustedHTMLParserOptions without invoking the default policy's createHTML passthrough_policy.createParserOptions is not a function. (In 'passthrough_policy.createParserOptions({})', 'passthrough_policy.createParserOptions' is undefined)
-FAIL ProcessingInstruction.afterHTML (template.content) does not go via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
-            safe ? "<span>html;</span>" : "<span>forbidden;</span>",
-          )', 'object[method_name]' is undefined)
-FAIL ProcessingInstruction.afterHTML (template.content) does not invoke the default policy object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
+PASS ProcessingInstruction.afterHTML (template.content) does not go via createHTML with expected sink name
+PASS ProcessingInstruction.afterHTML (template.content) does not invoke the default policy
 FAIL ProcessingInstruction.afterHTMLUnsafe (template.content) goes via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
             safe ? "<span>html;</span>" : "<span>forbidden;</span>",
           )', 'object[method_name]' is undefined)
@@ -520,10 +438,8 @@ FAIL ProcessingInstruction.afterHTMLUnsafe (template.content) with vetting-free 
 PASS ProcessingInstruction.afterHTMLUnsafe (template.content) throws TypeError when the default policy rejects the input
 FAIL ProcessingInstruction.afterHTMLUnsafe (template.content) accepts TrustedHTML without invoking the default policy's createHTML object[method_name] is not a function. (In 'object[method_name](passthrough_policy.createHTML("<span>html;</span>"))', 'object[method_name]' is undefined)
 FAIL ProcessingInstruction.afterHTMLUnsafe (template.content) accepts TrustedHTMLParserOptions without invoking the default policy's createHTML passthrough_policy.createParserOptions is not a function. (In 'passthrough_policy.createParserOptions({})', 'passthrough_policy.createParserOptions' is undefined)
-FAIL ProcessingInstruction.replaceWithHTML (template.content) does not go via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
-            safe ? "<span>html;</span>" : "<span>forbidden;</span>",
-          )', 'object[method_name]' is undefined)
-FAIL ProcessingInstruction.replaceWithHTML (template.content) does not invoke the default policy object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
+PASS ProcessingInstruction.replaceWithHTML (template.content) does not go via createHTML with expected sink name
+PASS ProcessingInstruction.replaceWithHTML (template.content) does not invoke the default policy
 FAIL ProcessingInstruction.replaceWithHTMLUnsafe (template.content) goes via createHTML with expected sink name object[method_name] is not a function. (In 'object[method_name](
             safe ? "<span>html;</span>" : "<span>forbidden;</span>",
           )', 'object[method_name]' is undefined)

@@ -1,20 +1,8 @@
 
-FAIL Policies determine runScripts: Element.beforeHTML (runScripts=true => true) object[method_name] is not a function. (In 'object[method_name](
-              "<span>html;</span><script>window.did_run = true<" + "/script>",
-              { runScripts: run_scripts_at_caller },
-            )', 'object[method_name]' is undefined)
-FAIL Policies determine runScripts: Element.beforeHTML (runScripts=true => false) object[method_name] is not a function. (In 'object[method_name](
-              "<span>html;</span><script>window.did_run = true<" + "/script>",
-              { runScripts: run_scripts_at_caller },
-            )', 'object[method_name]' is undefined)
-FAIL Policies determine runScripts: Element.beforeHTML (runScripts=false => true) object[method_name] is not a function. (In 'object[method_name](
-              "<span>html;</span><script>window.did_run = true<" + "/script>",
-              { runScripts: run_scripts_at_caller },
-            )', 'object[method_name]' is undefined)
-FAIL Policies determine runScripts: Element.beforeHTML (runScripts=false => false) object[method_name] is not a function. (In 'object[method_name](
-              "<span>html;</span><script>window.did_run = true<" + "/script>",
-              { runScripts: run_scripts_at_caller },
-            )', 'object[method_name]' is undefined)
+PASS Policies determine runScripts: Element.beforeHTML (runScripts=true => true)
+PASS Policies determine runScripts: Element.beforeHTML (runScripts=true => false)
+PASS Policies determine runScripts: Element.beforeHTML (runScripts=false => true)
+PASS Policies determine runScripts: Element.beforeHTML (runScripts=false => false)
 FAIL Policies determine runScripts: Element.beforeHTMLUnsafe (runScripts=true => true) object[method_name] is not a function. (In 'object[method_name](
               "<span>html;</span><script>window.did_run = true<" + "/script>",
               { runScripts: run_scripts_at_caller },
@@ -45,22 +33,10 @@ PASS createParserOptions returning 123 throws TypeError without calling createHT
 PASS createParserOptions returning "foo" throws TypeError without calling createHTML: Element.beforeHTMLUnsafe
 PASS createParserOptions returning true throws TypeError without calling createHTML: Element.beforeHTMLUnsafe
 PASS createParserOptions returning false throws TypeError without calling createHTML: Element.beforeHTMLUnsafe
-FAIL Policies determine runScripts: Element.afterHTML (runScripts=true => true) object[method_name] is not a function. (In 'object[method_name](
-              "<span>html;</span><script>window.did_run = true<" + "/script>",
-              { runScripts: run_scripts_at_caller },
-            )', 'object[method_name]' is undefined)
-FAIL Policies determine runScripts: Element.afterHTML (runScripts=true => false) object[method_name] is not a function. (In 'object[method_name](
-              "<span>html;</span><script>window.did_run = true<" + "/script>",
-              { runScripts: run_scripts_at_caller },
-            )', 'object[method_name]' is undefined)
-FAIL Policies determine runScripts: Element.afterHTML (runScripts=false => true) object[method_name] is not a function. (In 'object[method_name](
-              "<span>html;</span><script>window.did_run = true<" + "/script>",
-              { runScripts: run_scripts_at_caller },
-            )', 'object[method_name]' is undefined)
-FAIL Policies determine runScripts: Element.afterHTML (runScripts=false => false) object[method_name] is not a function. (In 'object[method_name](
-              "<span>html;</span><script>window.did_run = true<" + "/script>",
-              { runScripts: run_scripts_at_caller },
-            )', 'object[method_name]' is undefined)
+PASS Policies determine runScripts: Element.afterHTML (runScripts=true => true)
+PASS Policies determine runScripts: Element.afterHTML (runScripts=true => false)
+PASS Policies determine runScripts: Element.afterHTML (runScripts=false => true)
+PASS Policies determine runScripts: Element.afterHTML (runScripts=false => false)
 FAIL Policies determine runScripts: Element.afterHTMLUnsafe (runScripts=true => true) object[method_name] is not a function. (In 'object[method_name](
               "<span>html;</span><script>window.did_run = true<" + "/script>",
               { runScripts: run_scripts_at_caller },
@@ -91,22 +67,10 @@ PASS createParserOptions returning 123 throws TypeError without calling createHT
 PASS createParserOptions returning "foo" throws TypeError without calling createHTML: Element.afterHTMLUnsafe
 PASS createParserOptions returning true throws TypeError without calling createHTML: Element.afterHTMLUnsafe
 PASS createParserOptions returning false throws TypeError without calling createHTML: Element.afterHTMLUnsafe
-FAIL Policies determine runScripts: Element.replaceWithHTML (runScripts=true => true) object[method_name] is not a function. (In 'object[method_name](
-              "<span>html;</span><script>window.did_run = true<" + "/script>",
-              { runScripts: run_scripts_at_caller },
-            )', 'object[method_name]' is undefined)
-FAIL Policies determine runScripts: Element.replaceWithHTML (runScripts=true => false) object[method_name] is not a function. (In 'object[method_name](
-              "<span>html;</span><script>window.did_run = true<" + "/script>",
-              { runScripts: run_scripts_at_caller },
-            )', 'object[method_name]' is undefined)
-FAIL Policies determine runScripts: Element.replaceWithHTML (runScripts=false => true) object[method_name] is not a function. (In 'object[method_name](
-              "<span>html;</span><script>window.did_run = true<" + "/script>",
-              { runScripts: run_scripts_at_caller },
-            )', 'object[method_name]' is undefined)
-FAIL Policies determine runScripts: Element.replaceWithHTML (runScripts=false => false) object[method_name] is not a function. (In 'object[method_name](
-              "<span>html;</span><script>window.did_run = true<" + "/script>",
-              { runScripts: run_scripts_at_caller },
-            )', 'object[method_name]' is undefined)
+PASS Policies determine runScripts: Element.replaceWithHTML (runScripts=true => true)
+PASS Policies determine runScripts: Element.replaceWithHTML (runScripts=true => false)
+PASS Policies determine runScripts: Element.replaceWithHTML (runScripts=false => true)
+PASS Policies determine runScripts: Element.replaceWithHTML (runScripts=false => false)
 FAIL Policies determine runScripts: Element.replaceWithHTMLUnsafe (runScripts=true => true) object[method_name] is not a function. (In 'object[method_name](
               "<span>html;</span><script>window.did_run = true<" + "/script>",
               { runScripts: run_scripts_at_caller },
@@ -137,22 +101,10 @@ PASS createParserOptions returning 123 throws TypeError without calling createHT
 PASS createParserOptions returning "foo" throws TypeError without calling createHTML: Element.replaceWithHTMLUnsafe
 PASS createParserOptions returning true throws TypeError without calling createHTML: Element.replaceWithHTMLUnsafe
 PASS createParserOptions returning false throws TypeError without calling createHTML: Element.replaceWithHTMLUnsafe
-FAIL Policies determine runScripts: Element.appendHTML (runScripts=true => true) object[method_name] is not a function. (In 'object[method_name](
-              "<span>html;</span><script>window.did_run = true<" + "/script>",
-              { runScripts: run_scripts_at_caller },
-            )', 'object[method_name]' is undefined)
-FAIL Policies determine runScripts: Element.appendHTML (runScripts=true => false) object[method_name] is not a function. (In 'object[method_name](
-              "<span>html;</span><script>window.did_run = true<" + "/script>",
-              { runScripts: run_scripts_at_caller },
-            )', 'object[method_name]' is undefined)
-FAIL Policies determine runScripts: Element.appendHTML (runScripts=false => true) object[method_name] is not a function. (In 'object[method_name](
-              "<span>html;</span><script>window.did_run = true<" + "/script>",
-              { runScripts: run_scripts_at_caller },
-            )', 'object[method_name]' is undefined)
-FAIL Policies determine runScripts: Element.appendHTML (runScripts=false => false) object[method_name] is not a function. (In 'object[method_name](
-              "<span>html;</span><script>window.did_run = true<" + "/script>",
-              { runScripts: run_scripts_at_caller },
-            )', 'object[method_name]' is undefined)
+PASS Policies determine runScripts: Element.appendHTML (runScripts=true => true)
+PASS Policies determine runScripts: Element.appendHTML (runScripts=true => false)
+PASS Policies determine runScripts: Element.appendHTML (runScripts=false => true)
+PASS Policies determine runScripts: Element.appendHTML (runScripts=false => false)
 FAIL Policies determine runScripts: Element.appendHTMLUnsafe (runScripts=true => true) object[method_name] is not a function. (In 'object[method_name](
               "<span>html;</span><script>window.did_run = true<" + "/script>",
               { runScripts: run_scripts_at_caller },
@@ -183,22 +135,10 @@ PASS createParserOptions returning 123 throws TypeError without calling createHT
 PASS createParserOptions returning "foo" throws TypeError without calling createHTML: Element.appendHTMLUnsafe
 PASS createParserOptions returning true throws TypeError without calling createHTML: Element.appendHTMLUnsafe
 PASS createParserOptions returning false throws TypeError without calling createHTML: Element.appendHTMLUnsafe
-FAIL Policies determine runScripts: Element.prependHTML (runScripts=true => true) object[method_name] is not a function. (In 'object[method_name](
-              "<span>html;</span><script>window.did_run = true<" + "/script>",
-              { runScripts: run_scripts_at_caller },
-            )', 'object[method_name]' is undefined)
-FAIL Policies determine runScripts: Element.prependHTML (runScripts=true => false) object[method_name] is not a function. (In 'object[method_name](
-              "<span>html;</span><script>window.did_run = true<" + "/script>",
-              { runScripts: run_scripts_at_caller },
-            )', 'object[method_name]' is undefined)
-FAIL Policies determine runScripts: Element.prependHTML (runScripts=false => true) object[method_name] is not a function. (In 'object[method_name](
-              "<span>html;</span><script>window.did_run = true<" + "/script>",
-              { runScripts: run_scripts_at_caller },
-            )', 'object[method_name]' is undefined)
-FAIL Policies determine runScripts: Element.prependHTML (runScripts=false => false) object[method_name] is not a function. (In 'object[method_name](
-              "<span>html;</span><script>window.did_run = true<" + "/script>",
-              { runScripts: run_scripts_at_caller },
-            )', 'object[method_name]' is undefined)
+PASS Policies determine runScripts: Element.prependHTML (runScripts=true => true)
+PASS Policies determine runScripts: Element.prependHTML (runScripts=true => false)
+PASS Policies determine runScripts: Element.prependHTML (runScripts=false => true)
+PASS Policies determine runScripts: Element.prependHTML (runScripts=false => false)
 FAIL Policies determine runScripts: Element.prependHTMLUnsafe (runScripts=true => true) object[method_name] is not a function. (In 'object[method_name](
               "<span>html;</span><script>window.did_run = true<" + "/script>",
               { runScripts: run_scripts_at_caller },
@@ -229,22 +169,10 @@ PASS createParserOptions returning 123 throws TypeError without calling createHT
 PASS createParserOptions returning "foo" throws TypeError without calling createHTML: Element.prependHTMLUnsafe
 PASS createParserOptions returning true throws TypeError without calling createHTML: Element.prependHTMLUnsafe
 PASS createParserOptions returning false throws TypeError without calling createHTML: Element.prependHTMLUnsafe
-FAIL Policies determine runScripts: ShadowRoot.beforeHTML (runScripts=true => true) object[method_name] is not a function. (In 'object[method_name](
-              "<span>html;</span><script>window.did_run = true<" + "/script>",
-              { runScripts: run_scripts_at_caller },
-            )', 'object[method_name]' is undefined)
-FAIL Policies determine runScripts: ShadowRoot.beforeHTML (runScripts=true => false) object[method_name] is not a function. (In 'object[method_name](
-              "<span>html;</span><script>window.did_run = true<" + "/script>",
-              { runScripts: run_scripts_at_caller },
-            )', 'object[method_name]' is undefined)
-FAIL Policies determine runScripts: ShadowRoot.beforeHTML (runScripts=false => true) object[method_name] is not a function. (In 'object[method_name](
-              "<span>html;</span><script>window.did_run = true<" + "/script>",
-              { runScripts: run_scripts_at_caller },
-            )', 'object[method_name]' is undefined)
-FAIL Policies determine runScripts: ShadowRoot.beforeHTML (runScripts=false => false) object[method_name] is not a function. (In 'object[method_name](
-              "<span>html;</span><script>window.did_run = true<" + "/script>",
-              { runScripts: run_scripts_at_caller },
-            )', 'object[method_name]' is undefined)
+PASS Policies determine runScripts: ShadowRoot.beforeHTML (runScripts=true => true)
+PASS Policies determine runScripts: ShadowRoot.beforeHTML (runScripts=true => false)
+PASS Policies determine runScripts: ShadowRoot.beforeHTML (runScripts=false => true)
+PASS Policies determine runScripts: ShadowRoot.beforeHTML (runScripts=false => false)
 FAIL Policies determine runScripts: ShadowRoot.beforeHTMLUnsafe (runScripts=true => true) object[method_name] is not a function. (In 'object[method_name](
               "<span>html;</span><script>window.did_run = true<" + "/script>",
               { runScripts: run_scripts_at_caller },
@@ -275,22 +203,10 @@ PASS createParserOptions returning 123 throws TypeError without calling createHT
 PASS createParserOptions returning "foo" throws TypeError without calling createHTML: ShadowRoot.beforeHTMLUnsafe
 PASS createParserOptions returning true throws TypeError without calling createHTML: ShadowRoot.beforeHTMLUnsafe
 PASS createParserOptions returning false throws TypeError without calling createHTML: ShadowRoot.beforeHTMLUnsafe
-FAIL Policies determine runScripts: ShadowRoot.afterHTML (runScripts=true => true) object[method_name] is not a function. (In 'object[method_name](
-              "<span>html;</span><script>window.did_run = true<" + "/script>",
-              { runScripts: run_scripts_at_caller },
-            )', 'object[method_name]' is undefined)
-FAIL Policies determine runScripts: ShadowRoot.afterHTML (runScripts=true => false) object[method_name] is not a function. (In 'object[method_name](
-              "<span>html;</span><script>window.did_run = true<" + "/script>",
-              { runScripts: run_scripts_at_caller },
-            )', 'object[method_name]' is undefined)
-FAIL Policies determine runScripts: ShadowRoot.afterHTML (runScripts=false => true) object[method_name] is not a function. (In 'object[method_name](
-              "<span>html;</span><script>window.did_run = true<" + "/script>",
-              { runScripts: run_scripts_at_caller },
-            )', 'object[method_name]' is undefined)
-FAIL Policies determine runScripts: ShadowRoot.afterHTML (runScripts=false => false) object[method_name] is not a function. (In 'object[method_name](
-              "<span>html;</span><script>window.did_run = true<" + "/script>",
-              { runScripts: run_scripts_at_caller },
-            )', 'object[method_name]' is undefined)
+PASS Policies determine runScripts: ShadowRoot.afterHTML (runScripts=true => true)
+PASS Policies determine runScripts: ShadowRoot.afterHTML (runScripts=true => false)
+PASS Policies determine runScripts: ShadowRoot.afterHTML (runScripts=false => true)
+PASS Policies determine runScripts: ShadowRoot.afterHTML (runScripts=false => false)
 FAIL Policies determine runScripts: ShadowRoot.afterHTMLUnsafe (runScripts=true => true) object[method_name] is not a function. (In 'object[method_name](
               "<span>html;</span><script>window.did_run = true<" + "/script>",
               { runScripts: run_scripts_at_caller },
@@ -321,22 +237,10 @@ PASS createParserOptions returning 123 throws TypeError without calling createHT
 PASS createParserOptions returning "foo" throws TypeError without calling createHTML: ShadowRoot.afterHTMLUnsafe
 PASS createParserOptions returning true throws TypeError without calling createHTML: ShadowRoot.afterHTMLUnsafe
 PASS createParserOptions returning false throws TypeError without calling createHTML: ShadowRoot.afterHTMLUnsafe
-FAIL Policies determine runScripts: ShadowRoot.replaceWithHTML (runScripts=true => true) object[method_name] is not a function. (In 'object[method_name](
-              "<span>html;</span><script>window.did_run = true<" + "/script>",
-              { runScripts: run_scripts_at_caller },
-            )', 'object[method_name]' is undefined)
-FAIL Policies determine runScripts: ShadowRoot.replaceWithHTML (runScripts=true => false) object[method_name] is not a function. (In 'object[method_name](
-              "<span>html;</span><script>window.did_run = true<" + "/script>",
-              { runScripts: run_scripts_at_caller },
-            )', 'object[method_name]' is undefined)
-FAIL Policies determine runScripts: ShadowRoot.replaceWithHTML (runScripts=false => true) object[method_name] is not a function. (In 'object[method_name](
-              "<span>html;</span><script>window.did_run = true<" + "/script>",
-              { runScripts: run_scripts_at_caller },
-            )', 'object[method_name]' is undefined)
-FAIL Policies determine runScripts: ShadowRoot.replaceWithHTML (runScripts=false => false) object[method_name] is not a function. (In 'object[method_name](
-              "<span>html;</span><script>window.did_run = true<" + "/script>",
-              { runScripts: run_scripts_at_caller },
-            )', 'object[method_name]' is undefined)
+PASS Policies determine runScripts: ShadowRoot.replaceWithHTML (runScripts=true => true)
+PASS Policies determine runScripts: ShadowRoot.replaceWithHTML (runScripts=true => false)
+PASS Policies determine runScripts: ShadowRoot.replaceWithHTML (runScripts=false => true)
+PASS Policies determine runScripts: ShadowRoot.replaceWithHTML (runScripts=false => false)
 FAIL Policies determine runScripts: ShadowRoot.replaceWithHTMLUnsafe (runScripts=true => true) object[method_name] is not a function. (In 'object[method_name](
               "<span>html;</span><script>window.did_run = true<" + "/script>",
               { runScripts: run_scripts_at_caller },
@@ -367,22 +271,10 @@ PASS createParserOptions returning 123 throws TypeError without calling createHT
 PASS createParserOptions returning "foo" throws TypeError without calling createHTML: ShadowRoot.replaceWithHTMLUnsafe
 PASS createParserOptions returning true throws TypeError without calling createHTML: ShadowRoot.replaceWithHTMLUnsafe
 PASS createParserOptions returning false throws TypeError without calling createHTML: ShadowRoot.replaceWithHTMLUnsafe
-FAIL Policies determine runScripts: ShadowRoot.appendHTML (runScripts=true => true) object[method_name] is not a function. (In 'object[method_name](
-              "<span>html;</span><script>window.did_run = true<" + "/script>",
-              { runScripts: run_scripts_at_caller },
-            )', 'object[method_name]' is undefined)
-FAIL Policies determine runScripts: ShadowRoot.appendHTML (runScripts=true => false) object[method_name] is not a function. (In 'object[method_name](
-              "<span>html;</span><script>window.did_run = true<" + "/script>",
-              { runScripts: run_scripts_at_caller },
-            )', 'object[method_name]' is undefined)
-FAIL Policies determine runScripts: ShadowRoot.appendHTML (runScripts=false => true) object[method_name] is not a function. (In 'object[method_name](
-              "<span>html;</span><script>window.did_run = true<" + "/script>",
-              { runScripts: run_scripts_at_caller },
-            )', 'object[method_name]' is undefined)
-FAIL Policies determine runScripts: ShadowRoot.appendHTML (runScripts=false => false) object[method_name] is not a function. (In 'object[method_name](
-              "<span>html;</span><script>window.did_run = true<" + "/script>",
-              { runScripts: run_scripts_at_caller },
-            )', 'object[method_name]' is undefined)
+PASS Policies determine runScripts: ShadowRoot.appendHTML (runScripts=true => true)
+PASS Policies determine runScripts: ShadowRoot.appendHTML (runScripts=true => false)
+PASS Policies determine runScripts: ShadowRoot.appendHTML (runScripts=false => true)
+PASS Policies determine runScripts: ShadowRoot.appendHTML (runScripts=false => false)
 FAIL Policies determine runScripts: ShadowRoot.appendHTMLUnsafe (runScripts=true => true) object[method_name] is not a function. (In 'object[method_name](
               "<span>html;</span><script>window.did_run = true<" + "/script>",
               { runScripts: run_scripts_at_caller },
@@ -413,22 +305,10 @@ PASS createParserOptions returning 123 throws TypeError without calling createHT
 PASS createParserOptions returning "foo" throws TypeError without calling createHTML: ShadowRoot.appendHTMLUnsafe
 PASS createParserOptions returning true throws TypeError without calling createHTML: ShadowRoot.appendHTMLUnsafe
 PASS createParserOptions returning false throws TypeError without calling createHTML: ShadowRoot.appendHTMLUnsafe
-FAIL Policies determine runScripts: ShadowRoot.prependHTML (runScripts=true => true) object[method_name] is not a function. (In 'object[method_name](
-              "<span>html;</span><script>window.did_run = true<" + "/script>",
-              { runScripts: run_scripts_at_caller },
-            )', 'object[method_name]' is undefined)
-FAIL Policies determine runScripts: ShadowRoot.prependHTML (runScripts=true => false) object[method_name] is not a function. (In 'object[method_name](
-              "<span>html;</span><script>window.did_run = true<" + "/script>",
-              { runScripts: run_scripts_at_caller },
-            )', 'object[method_name]' is undefined)
-FAIL Policies determine runScripts: ShadowRoot.prependHTML (runScripts=false => true) object[method_name] is not a function. (In 'object[method_name](
-              "<span>html;</span><script>window.did_run = true<" + "/script>",
-              { runScripts: run_scripts_at_caller },
-            )', 'object[method_name]' is undefined)
-FAIL Policies determine runScripts: ShadowRoot.prependHTML (runScripts=false => false) object[method_name] is not a function. (In 'object[method_name](
-              "<span>html;</span><script>window.did_run = true<" + "/script>",
-              { runScripts: run_scripts_at_caller },
-            )', 'object[method_name]' is undefined)
+PASS Policies determine runScripts: ShadowRoot.prependHTML (runScripts=true => true)
+PASS Policies determine runScripts: ShadowRoot.prependHTML (runScripts=true => false)
+PASS Policies determine runScripts: ShadowRoot.prependHTML (runScripts=false => true)
+PASS Policies determine runScripts: ShadowRoot.prependHTML (runScripts=false => false)
 FAIL Policies determine runScripts: ShadowRoot.prependHTMLUnsafe (runScripts=true => true) object[method_name] is not a function. (In 'object[method_name](
               "<span>html;</span><script>window.did_run = true<" + "/script>",
               { runScripts: run_scripts_at_caller },
@@ -459,22 +339,10 @@ PASS createParserOptions returning 123 throws TypeError without calling createHT
 PASS createParserOptions returning "foo" throws TypeError without calling createHTML: ShadowRoot.prependHTMLUnsafe
 PASS createParserOptions returning true throws TypeError without calling createHTML: ShadowRoot.prependHTMLUnsafe
 PASS createParserOptions returning false throws TypeError without calling createHTML: ShadowRoot.prependHTMLUnsafe
-FAIL Policies determine runScripts: template.content.beforeHTML (runScripts=true => true) object[method_name] is not a function. (In 'object[method_name](
-              "<span>html;</span><script>window.did_run = true<" + "/script>",
-              { runScripts: run_scripts_at_caller },
-            )', 'object[method_name]' is undefined)
-FAIL Policies determine runScripts: template.content.beforeHTML (runScripts=true => false) object[method_name] is not a function. (In 'object[method_name](
-              "<span>html;</span><script>window.did_run = true<" + "/script>",
-              { runScripts: run_scripts_at_caller },
-            )', 'object[method_name]' is undefined)
-FAIL Policies determine runScripts: template.content.beforeHTML (runScripts=false => true) object[method_name] is not a function. (In 'object[method_name](
-              "<span>html;</span><script>window.did_run = true<" + "/script>",
-              { runScripts: run_scripts_at_caller },
-            )', 'object[method_name]' is undefined)
-FAIL Policies determine runScripts: template.content.beforeHTML (runScripts=false => false) object[method_name] is not a function. (In 'object[method_name](
-              "<span>html;</span><script>window.did_run = true<" + "/script>",
-              { runScripts: run_scripts_at_caller },
-            )', 'object[method_name]' is undefined)
+PASS Policies determine runScripts: template.content.beforeHTML (runScripts=true => true)
+PASS Policies determine runScripts: template.content.beforeHTML (runScripts=true => false)
+PASS Policies determine runScripts: template.content.beforeHTML (runScripts=false => true)
+PASS Policies determine runScripts: template.content.beforeHTML (runScripts=false => false)
 FAIL Policies determine runScripts: template.content.beforeHTMLUnsafe (runScripts=true => true) object[method_name] is not a function. (In 'object[method_name](
               "<span>html;</span><script>window.did_run = true<" + "/script>",
               { runScripts: run_scripts_at_caller },
@@ -505,22 +373,10 @@ PASS createParserOptions returning 123 throws TypeError without calling createHT
 PASS createParserOptions returning "foo" throws TypeError without calling createHTML: template.content.beforeHTMLUnsafe
 PASS createParserOptions returning true throws TypeError without calling createHTML: template.content.beforeHTMLUnsafe
 PASS createParserOptions returning false throws TypeError without calling createHTML: template.content.beforeHTMLUnsafe
-FAIL Policies determine runScripts: template.content.afterHTML (runScripts=true => true) object[method_name] is not a function. (In 'object[method_name](
-              "<span>html;</span><script>window.did_run = true<" + "/script>",
-              { runScripts: run_scripts_at_caller },
-            )', 'object[method_name]' is undefined)
-FAIL Policies determine runScripts: template.content.afterHTML (runScripts=true => false) object[method_name] is not a function. (In 'object[method_name](
-              "<span>html;</span><script>window.did_run = true<" + "/script>",
-              { runScripts: run_scripts_at_caller },
-            )', 'object[method_name]' is undefined)
-FAIL Policies determine runScripts: template.content.afterHTML (runScripts=false => true) object[method_name] is not a function. (In 'object[method_name](
-              "<span>html;</span><script>window.did_run = true<" + "/script>",
-              { runScripts: run_scripts_at_caller },
-            )', 'object[method_name]' is undefined)
-FAIL Policies determine runScripts: template.content.afterHTML (runScripts=false => false) object[method_name] is not a function. (In 'object[method_name](
-              "<span>html;</span><script>window.did_run = true<" + "/script>",
-              { runScripts: run_scripts_at_caller },
-            )', 'object[method_name]' is undefined)
+PASS Policies determine runScripts: template.content.afterHTML (runScripts=true => true)
+PASS Policies determine runScripts: template.content.afterHTML (runScripts=true => false)
+PASS Policies determine runScripts: template.content.afterHTML (runScripts=false => true)
+PASS Policies determine runScripts: template.content.afterHTML (runScripts=false => false)
 FAIL Policies determine runScripts: template.content.afterHTMLUnsafe (runScripts=true => true) object[method_name] is not a function. (In 'object[method_name](
               "<span>html;</span><script>window.did_run = true<" + "/script>",
               { runScripts: run_scripts_at_caller },
@@ -551,22 +407,10 @@ PASS createParserOptions returning 123 throws TypeError without calling createHT
 PASS createParserOptions returning "foo" throws TypeError without calling createHTML: template.content.afterHTMLUnsafe
 PASS createParserOptions returning true throws TypeError without calling createHTML: template.content.afterHTMLUnsafe
 PASS createParserOptions returning false throws TypeError without calling createHTML: template.content.afterHTMLUnsafe
-FAIL Policies determine runScripts: template.content.replaceWithHTML (runScripts=true => true) object[method_name] is not a function. (In 'object[method_name](
-              "<span>html;</span><script>window.did_run = true<" + "/script>",
-              { runScripts: run_scripts_at_caller },
-            )', 'object[method_name]' is undefined)
-FAIL Policies determine runScripts: template.content.replaceWithHTML (runScripts=true => false) object[method_name] is not a function. (In 'object[method_name](
-              "<span>html;</span><script>window.did_run = true<" + "/script>",
-              { runScripts: run_scripts_at_caller },
-            )', 'object[method_name]' is undefined)
-FAIL Policies determine runScripts: template.content.replaceWithHTML (runScripts=false => true) object[method_name] is not a function. (In 'object[method_name](
-              "<span>html;</span><script>window.did_run = true<" + "/script>",
-              { runScripts: run_scripts_at_caller },
-            )', 'object[method_name]' is undefined)
-FAIL Policies determine runScripts: template.content.replaceWithHTML (runScripts=false => false) object[method_name] is not a function. (In 'object[method_name](
-              "<span>html;</span><script>window.did_run = true<" + "/script>",
-              { runScripts: run_scripts_at_caller },
-            )', 'object[method_name]' is undefined)
+PASS Policies determine runScripts: template.content.replaceWithHTML (runScripts=true => true)
+PASS Policies determine runScripts: template.content.replaceWithHTML (runScripts=true => false)
+PASS Policies determine runScripts: template.content.replaceWithHTML (runScripts=false => true)
+PASS Policies determine runScripts: template.content.replaceWithHTML (runScripts=false => false)
 FAIL Policies determine runScripts: template.content.replaceWithHTMLUnsafe (runScripts=true => true) object[method_name] is not a function. (In 'object[method_name](
               "<span>html;</span><script>window.did_run = true<" + "/script>",
               { runScripts: run_scripts_at_caller },
@@ -597,22 +441,10 @@ PASS createParserOptions returning 123 throws TypeError without calling createHT
 PASS createParserOptions returning "foo" throws TypeError without calling createHTML: template.content.replaceWithHTMLUnsafe
 PASS createParserOptions returning true throws TypeError without calling createHTML: template.content.replaceWithHTMLUnsafe
 PASS createParserOptions returning false throws TypeError without calling createHTML: template.content.replaceWithHTMLUnsafe
-FAIL Policies determine runScripts: template.content.appendHTML (runScripts=true => true) object[method_name] is not a function. (In 'object[method_name](
-              "<span>html;</span><script>window.did_run = true<" + "/script>",
-              { runScripts: run_scripts_at_caller },
-            )', 'object[method_name]' is undefined)
-FAIL Policies determine runScripts: template.content.appendHTML (runScripts=true => false) object[method_name] is not a function. (In 'object[method_name](
-              "<span>html;</span><script>window.did_run = true<" + "/script>",
-              { runScripts: run_scripts_at_caller },
-            )', 'object[method_name]' is undefined)
-FAIL Policies determine runScripts: template.content.appendHTML (runScripts=false => true) object[method_name] is not a function. (In 'object[method_name](
-              "<span>html;</span><script>window.did_run = true<" + "/script>",
-              { runScripts: run_scripts_at_caller },
-            )', 'object[method_name]' is undefined)
-FAIL Policies determine runScripts: template.content.appendHTML (runScripts=false => false) object[method_name] is not a function. (In 'object[method_name](
-              "<span>html;</span><script>window.did_run = true<" + "/script>",
-              { runScripts: run_scripts_at_caller },
-            )', 'object[method_name]' is undefined)
+PASS Policies determine runScripts: template.content.appendHTML (runScripts=true => true)
+PASS Policies determine runScripts: template.content.appendHTML (runScripts=true => false)
+PASS Policies determine runScripts: template.content.appendHTML (runScripts=false => true)
+PASS Policies determine runScripts: template.content.appendHTML (runScripts=false => false)
 FAIL Policies determine runScripts: template.content.appendHTMLUnsafe (runScripts=true => true) object[method_name] is not a function. (In 'object[method_name](
               "<span>html;</span><script>window.did_run = true<" + "/script>",
               { runScripts: run_scripts_at_caller },
@@ -643,22 +475,10 @@ PASS createParserOptions returning 123 throws TypeError without calling createHT
 PASS createParserOptions returning "foo" throws TypeError without calling createHTML: template.content.appendHTMLUnsafe
 PASS createParserOptions returning true throws TypeError without calling createHTML: template.content.appendHTMLUnsafe
 PASS createParserOptions returning false throws TypeError without calling createHTML: template.content.appendHTMLUnsafe
-FAIL Policies determine runScripts: template.content.prependHTML (runScripts=true => true) object[method_name] is not a function. (In 'object[method_name](
-              "<span>html;</span><script>window.did_run = true<" + "/script>",
-              { runScripts: run_scripts_at_caller },
-            )', 'object[method_name]' is undefined)
-FAIL Policies determine runScripts: template.content.prependHTML (runScripts=true => false) object[method_name] is not a function. (In 'object[method_name](
-              "<span>html;</span><script>window.did_run = true<" + "/script>",
-              { runScripts: run_scripts_at_caller },
-            )', 'object[method_name]' is undefined)
-FAIL Policies determine runScripts: template.content.prependHTML (runScripts=false => true) object[method_name] is not a function. (In 'object[method_name](
-              "<span>html;</span><script>window.did_run = true<" + "/script>",
-              { runScripts: run_scripts_at_caller },
-            )', 'object[method_name]' is undefined)
-FAIL Policies determine runScripts: template.content.prependHTML (runScripts=false => false) object[method_name] is not a function. (In 'object[method_name](
-              "<span>html;</span><script>window.did_run = true<" + "/script>",
-              { runScripts: run_scripts_at_caller },
-            )', 'object[method_name]' is undefined)
+PASS Policies determine runScripts: template.content.prependHTML (runScripts=true => true)
+PASS Policies determine runScripts: template.content.prependHTML (runScripts=true => false)
+PASS Policies determine runScripts: template.content.prependHTML (runScripts=false => true)
+PASS Policies determine runScripts: template.content.prependHTML (runScripts=false => false)
 FAIL Policies determine runScripts: template.content.prependHTMLUnsafe (runScripts=true => true) object[method_name] is not a function. (In 'object[method_name](
               "<span>html;</span><script>window.did_run = true<" + "/script>",
               { runScripts: run_scripts_at_caller },
