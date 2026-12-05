@@ -723,8 +723,33 @@ void RemoteMeshProxy::setPortalChildQuads(Vector<PortalChildQuad>&& quads)
 #if ENABLE(GPU_PROCESS_MODEL)
     m_portalChildQuads = WTF::move(quads);
     updatePortalChildQuads();
+    updateSelectedPortalContentTextures();
 #else
     UNUSED_PARAM(quads);
+#endif
+}
+
+void RemoteMeshProxy::setSelectedPortalChild(std::optional<WebCore::NodeIdentifier> rootNodeID)
+{
+#if ENABLE(GPU_PROCESS_MODEL)
+    if (m_selectedPortalChildRootNodeID == rootNodeID)
+        return;
+    m_selectedPortalChildRootNodeID = rootNodeID;
+    updateSelectedPortalContentTextures();
+#else
+    UNUSED_PARAM(rootNodeID);
+#endif
+}
+
+void RemoteMeshProxy::updateSelectionOcclusionMaskBuffers(unsigned width, unsigned height, CompletionHandler<void(Vector<MachSendRight>&&)>&& callback)
+{
+#if ENABLE(GPU_PROCESS_MODEL)
+    auto sendResult = sendWithAsyncReply(Messages::RemoteMesh::UpdateSelectionOcclusionMaskBuffers(width, height), WTF::move(callback));
+    UNUSED_PARAM(sendResult);
+#else
+    UNUSED_PARAM(width);
+    UNUSED_PARAM(height);
+    callback({ });
 #endif
 }
 
@@ -752,6 +777,7 @@ std::optional<WebModel::Float4x4> RemoteMeshProxy::portalChildQuadTransform(cons
     childToPortalContent.columns[3] = simd_make_float4(quad.childOriginInPortal.x(), quad.childOriginInPortal.y(), 0.f, 1.f);
 
     constexpr float metersPerPixel = 1.f / kCSSPixelsPerMeter;
+
     simd_float4x4 portalContentToWorld = simd_matrix(
         simd_make_float4(metersPerPixel, 0.f, 0.f, 0.f),
         simd_make_float4(0.f, -metersPerPixel, 0.f, 0.f),
@@ -851,6 +877,29 @@ void RemoteMeshProxy::updatePortalChildQuads()
 
     if (!meshRemovals.isEmpty())
         processRemovals(WTF::move(meshRemovals), WTF::move(materialRemovals), WTF::move(textureRemovals), [](bool) { });
+}
+
+void RemoteMeshProxy::updateSelectedPortalContentTextures()
+{
+    Vector<WebModel::TypedResourceId> selectedTextures;
+    if (m_selectedPortalChildRootNodeID) {
+        auto selectedRoot = *m_selectedPortalChildRootNodeID;
+        for (auto& quad : m_portalChildQuads) {
+            if (quad.rootNodeID == selectedRoot && quad.nodeID == selectedRoot && m_sentPortalChildTransforms.contains(quad.nodeID))
+                selectedTextures.append(portalChildQuadResourceID(quad.nodeID, PortalChildQuadResource::Texture));
+        }
+        for (auto& quad : m_portalChildQuads) {
+            if (quad.rootNodeID == selectedRoot && quad.nodeID != selectedRoot && m_sentPortalChildTransforms.contains(quad.nodeID))
+                selectedTextures.append(portalChildQuadResourceID(quad.nodeID, PortalChildQuadResource::Texture));
+        }
+    }
+
+    if (selectedTextures == m_sentSelectedPortalContentTextures)
+        return;
+
+    m_sentSelectedPortalContentTextures = selectedTextures;
+    auto sendResult = sendWithAsyncReply(Messages::RemoteMesh::SetSelectedPortalContentTextures(WTF::move(selectedTextures)), [](bool) { });
+    UNUSED_VARIABLE(sendResult);
 }
 #endif
 

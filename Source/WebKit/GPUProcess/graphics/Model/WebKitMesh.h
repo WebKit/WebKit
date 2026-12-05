@@ -79,6 +79,8 @@ public:
     void removePortalContentTexture(uint64_t bufferIdentifier);
     void clearPortalContentTextures();
     void setPortalContentOrder(Vector<WebModel::TypedResourceId>&&);
+    void setSelectedPortalContentTextures(Vector<WebModel::TypedResourceId>&&);
+    void updateSelectionOcclusionMaskBuffers(const WebModel::ResizeMeshDescriptor&);
 #endif
     NODELETE void updateMaterial(Vector<WebModel::UpdateMaterialDescriptor>&&);
     NODELETE void setTransform(const simd_float4x4&);
@@ -95,6 +97,10 @@ private:
     WebMesh(const WebModelCreateMeshDescriptor&);
 
     RetainPtr<NSMutableArray> m_textures;
+#if ENABLE(SPATIAL_PORTAL)
+    RetainPtr<NSMutableArray> m_selectionMaskTextures;
+    bool m_hasSelectedPortalContentTextures { false };
+#endif
     const bool m_standardDynamicRange { false };
 
 #if ENABLE(GPU_PROCESS_MODEL)
