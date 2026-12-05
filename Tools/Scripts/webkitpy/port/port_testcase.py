@@ -595,7 +595,7 @@ class PortTestCase(unittest.TestCase):
         port = TestWebKitPort()
         port._options = MockOptions(root='/foo')
         if sys.platform.startswith('win'):
-            self.assertEqual(port._path_to_driver(), "/foo/DumpRenderTree.exe")
+            self.assertEqual(port._path_to_driver(), "/foo/WebKitTestRunner.exe")
         else:
             self.assertEqual(port._path_to_driver(), "/foo/WebKitTestRunner")
 
