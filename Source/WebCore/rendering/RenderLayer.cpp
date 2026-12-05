@@ -3562,6 +3562,45 @@ NODELETE static inline bool paintForFixedRootBackground(const RenderLayer* layer
     return layer->renderer().isDocumentElementRenderer() && (paintFlags & RenderLayer::PaintLayerFlag::PaintingRootBackgroundOnly);
 }
 
+static inline bool canPaintRootBackgroundSeparately(const RenderLayer& layer, const RenderLayer::LayerPaintingInfo& paintingInfo, OptionSet<RenderLayer::PaintLayerFlag> paintFlags)
+{
+    if (!layer.renderer().isDocumentElementRenderer())
+        return false;
+
+    if (!paintingInfo.rootLayer->isRenderViewLayer() || paintingInfo.regionContext)
+        return false;
+
+    static constexpr OptionSet flagsThatDoNotPaintBackgrounds {
+        RenderLayer::PaintLayerFlag::PaintingSkipRootBackground,
+        RenderLayer::PaintLayerFlag::PaintingOverlayScrollbars,
+        RenderLayer::PaintLayerFlag::CollectingEventRegion,
+        RenderLayer::PaintLayerFlag::PaintingCompositingMaskPhase,
+        RenderLayer::PaintLayerFlag::PaintingCompositingClipPathPhase,
+        RenderLayer::PaintLayerFlag::PaintingChildClippingMaskPhase,
+    };
+    return !paintFlags.containsAny(flagsThatDoNotPaintBackgrounds);
+}
+
+static inline bool shouldPaintRootBackgroundIntoViewBacking(const RenderLayer& layer, const RenderLayer::LayerPaintingInfo& paintingInfo, OptionSet<RenderLayer::PaintLayerFlag> paintFlags)
+{
+    if (!canPaintRootBackgroundSeparately(layer, paintingInfo, paintFlags))
+        return false;
+
+    return layer.isComposited() && layer.backing()->rootBackgroundPaintsIntoViewBacking();
+}
+
+static inline bool shouldPaintRootBackgroundOutsideTransform(const RenderLayer& layer, const RenderLayer::LayerPaintingInfo& paintingInfo, OptionSet<RenderLayer::PaintLayerFlag> paintFlags)
+{
+    if (!canPaintRootBackgroundSeparately(layer, paintingInfo, paintFlags) || paintFlags.contains(RenderLayer::PaintLayerFlag::PaintingRootBackgroundOnly))
+        return false;
+
+    if (layer.renderer().effectiveCapturedInViewTransition())
+        return false;
+
+    // Effects are set up inside the transform, so the background has to be painted there to get them.
+    return !layer.hasEffectThatAppliesToRootBackground();
+}
+
 static inline DisplayList::RecorderImpl* canvasDrawableRecorder(const RenderLayer& layer, GraphicsContext& context, const RenderLayer* rootLayer)
 {
     CheckedPtr renderBox = layer.renderBox();
@@ -3596,6 +3635,11 @@ static inline DisplayList::RecorderImpl* canvasDrawableRecorder(const RenderLaye
 
 void RenderLayer::paintLayer(GraphicsContext& context, const LayerPaintingInfo& paintingInfo, OptionSet<PaintLayerFlag> paintFlags)
 {
+    // Only the RenderView and the document element paint anything for the root background. Return before
+    // computing clip rects, because the caller may paint this layer again relative to another root layer.
+    if (paintFlags.contains(PaintLayerFlag::PaintingRootBackgroundOnly) && !renderer().isRenderView() && !renderer().isDocumentElementRenderer())
+        return;
+
     auto shouldContinuePaint = [&] () {
         return backing()->paintsIntoWindow()
             || backing()->paintsIntoCompositedAncestor()
@@ -3614,8 +3658,17 @@ void RenderLayer::paintLayer(GraphicsContext& context, const LayerPaintingInfo& 
     };
     
     if (paintsIntoDifferentCompositedDestination()) {
-        if (!context.performingPaintInvalidation() && !(paintingInfo.paintBehavior & PaintBehavior::FlattenCompositingLayers))
-            return;
+        if (!context.performingPaintInvalidation() && !(paintingInfo.paintBehavior & PaintBehavior::FlattenCompositingLayers)) {
+            if (!shouldPaintRootBackgroundIntoViewBacking(*this, paintingInfo, paintFlags))
+                return;
+
+            // https://drafts.csswg.org/css-backgrounds-3/#root-background
+            // "The background of the root element becomes the canvas background and its background
+            // painting area extends to cover the entire canvas."
+            // The document element has its own backing, which is positioned and transformed with
+            // the element, so the canvas background paints into the RenderView's backing instead.
+            paintFlags.add(PaintLayerFlag::PaintingRootBackgroundOnly);
+        }
 
         paintFlags.add(PaintLayerFlag::TemporaryClipRects);
     }
@@ -3665,6 +3718,14 @@ void RenderLayer::paintLayerWithEffects(GraphicsContext& context, const LayerPai
 
     // PaintLayerFlag::AppliedTransform is used in RenderReplica, to avoid applying the transform twice.
     if (paintsWithTransform(paintingInfo.paintBehavior) && !(paintFlags & PaintLayerFlag::AppliedTransform)) {
+        if (shouldPaintRootBackgroundOutsideTransform(*this, paintingInfo, paintFlags)) {
+            // https://drafts.csswg.org/css-transforms-1/#transform-rendering
+            // "When the background of an element is propagated to the canvas [...], that background
+            // is not affected by any transform specified for that element or for the root element."
+            paintLayerContentsAndReflection(context, paintingInfo, paintFlags | PaintLayerFlag::PaintingRootBackgroundOnly);
+            paintFlags.add(PaintLayerFlag::PaintingSkipRootBackground);
+        }
+
 #if ENABLE(SPATIAL_PORTAL)
         if (isHostedInSpatialPortalScene()) {
             if (!effectiveTransformForPainting(paintingInfo))
@@ -6054,7 +6115,7 @@ LayoutRect RenderLayer::localBoundingBox(OptionSet<CalculateLayerBoundsFlag> fla
         } else
             result = box->visualOverflowRect();
 
-        if (flags.contains(IncludeRootBackgroundPaintingArea) && renderer().isDocumentElementRenderer()) {
+        if (flags.contains(IncludeRootBackgroundPaintingArea) && renderer().isDocumentElementRenderer() && !(isComposited() && backing()->rootBackgroundPaintsIntoViewBacking())) {
             // If the root layer becomes composited (e.g. because some descendant with negative z-index is composited),
             // then it has to be big enough to cover the viewport in order to display the background. This is akin
             // to the code in RenderBox::paintRootBoxFillLayers().
@@ -6367,6 +6428,15 @@ bool RenderLayer::shouldApplyClipPath(OptionSet<PaintBehavior> paintBehavior, Op
         return true;
 
     return paintFlags.containsAny({ PaintLayerFlag::PaintingCompositingClipPathPhase, PaintLayerFlag::CollectingEventRegion });
+}
+
+bool RenderLayer::hasEffectThatAppliesToRootBackground() const
+{
+    // https://drafts.csswg.org/compositing-2/#pagebackdrop
+    // The background of the root element (if specified) is painted into the root element group,
+    // and any filter, clip-path, mask and opacity is then applied.
+    return isTransparent() || hasBlendMode() || isolatesBlending() || hasFilter() || hasBackdropFilter()
+        || renderer().hasClipPath() || renderer().hasMask() || hasReflection();
 }
 
 bool RenderLayer::backgroundIsKnownToBeOpaqueInRect(const LayoutRect& localRect) const

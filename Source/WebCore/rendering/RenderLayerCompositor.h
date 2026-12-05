@@ -254,6 +254,10 @@ public:
     bool needsFixedRootBackgroundLayer(const RenderLayer&) const;
     NODELETE GraphicsLayer* fixedRootBackgroundLayer() const;
 
+    // Whether the canvas background is painted into the RenderView's backing rather than
+    // into the backing of the composited document element.
+    bool shouldPaintRootBackgroundIntoViewBacking(const RenderLayer&) const;
+
     void rootOrBodyStyleChanged(RenderElement&, const Style::ComputedStyle* oldStyle);
 
     // Called after the view transparency, or the document or base background color change.
