@@ -897,7 +897,7 @@ void GraphicsContextGLCocoa::prepareForDisplayWithFinishedSignal(Function<void()
         return;
     }
     prepareTexture();
-    // The fence inserted by this will be scheduled because next BindTexImage will wait until scheduled.
+    // The fence inserted by this is scheduled by the waitUntilWorkScheduled() after bindNextDrawingBuffer().
     insertFinishedSignalOrInvoke(WTF::move(finishedSignal));
     bool success = bindNextDrawingBuffer();
     waitUntilWorkScheduled();
@@ -1223,6 +1223,9 @@ static std::expected<void, GraphicsContextGLVideoUploadOutcome> copyFromYUVVideo
     copy(static_cast<GCGLuint>(sourceTexture));
 
     EGL_ReleaseTexImage(display, pbuffer, EGL_BACK_BUFFER);
+    // Submit the copy, so that the GPU stops using the video frame's surface soon. Releasing the
+    // pbuffer doesn't submit the work, and the next submission may be much later.
+    GL_Flush();
     if (GL_GetError() != GL_NO_ERROR) {
         // Drain the rest of the errors, with an arbitrary limit in case of a driver bug.
         for (unsigned i = 0; i < 100 && GL_GetError() != GL_NO_ERROR; ++i) { }
