@@ -30,6 +30,7 @@
 
 #import "Logging.h"
 #import "PreviewConverterClient.h"
+#import "PreviewConverterMethodOverrides.h"
 #import "PreviewConverterProvider.h"
 #import "QuickLook.h"
 #import "ResourceError.h"
@@ -145,6 +146,8 @@ void PreviewConverter::platformFailedUpdating()
 void PreviewConverter::platformReceivedTemporaryFileURL(URL&& temporaryFileURL)
 {
 #if ENABLE(BLOCKING_OF_WEBCONTENT_FILE_WRITE)
+    initializeMethodOverrides();
+
     String uti = WebCore::UTIFromMIMEType(m_originalResponse.mimeType());
     if (uti.startsWith("dyn."_s)) {
         RELEASE_LOG(Process, "Got UTI %s for MIME type %s", makeUTF8CString(uti), makeUTF8CString(m_originalResponse.mimeType()));

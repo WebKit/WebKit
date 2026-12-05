@@ -443,3 +443,16 @@ classes = [
     "VKImageAnalyzer",
     "VKImageAnalyzerRequest",
 ]
+
+[[temporary-usage]]
+request = "TBD"
+cleanup = "TBD"
+classes = ["TSPTemporaryDataStorage", "TSAPdfRenderingExporterDelegate", "TPRenderingExporter"]
+selectors = [
+    { name = "newCGContextForURL:", class = "?" },
+    { name = "newCGImageSource", class = "?" },
+    { name = "preparePage:", class = "?" },
+    { name = "boundsRect", class = "?" },
+    { name = "outputPageList", class = "?" },
+]
+requires = ["ENABLE_BLOCKING_OF_WEBCONTENT_FILE_WRITE"]
