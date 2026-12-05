@@ -46,7 +46,7 @@ public:
         AV1
 #endif
     };
-    static void create(Type, const Config&, CreateCallback&&, OutputCallback&&);
+    static Ref<VideoDecoder> create(Type, const Config&, OutputCallback&&);
 
     ~LibWebRTCVPXVideoDecoder();
 

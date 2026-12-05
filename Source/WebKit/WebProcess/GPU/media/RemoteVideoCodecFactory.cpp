@@ -129,7 +129,7 @@ RemoteVideoCodecFactory::RemoteVideoCodecFactory(WebProcess& process)
 
 RemoteVideoCodecFactory::~RemoteVideoCodecFactory() = default;
 
-NODELETE static bool shouldUseLocalDecoder(std::optional<WebCore::VideoCodecType> type, const WebCore::VideoDecoder::Config& config)
+NODELETE static bool shouldUseSoftwareDecoder(std::optional<WebCore::VideoCodecType> type, const WebCore::VideoDecoder::Config& config)
 {
     if (!type)
         return true;
@@ -142,30 +142,32 @@ NODELETE static bool shouldUseLocalDecoder(std::optional<WebCore::VideoCodecType
     return false;
 }
 
-void RemoteVideoCodecFactory::createDecoder(const String& codec, const WebCore::VideoDecoder::Config& config, WebCore::VideoDecoder::CreateCallback&& createCallback, WebCore::VideoDecoder::OutputCallback&& outputCallback)
+Ref<WebCore::VideoDecoder::CreatePromise> RemoteVideoCodecFactory::createDecoder(const String& codec, const WebCore::VideoDecoder::Config& config, WebCore::VideoDecoder::OutputCallback&& outputCallback)
 {
     LibWebRTCCodecs::initializeIfNeeded();
 
     Ref libWebRTCCodecs = WebProcess::singleton().libWebRTCCodecs();
     auto type = libWebRTCCodecs->videoCodecTypeFromWebCodec(codec);
-    if (shouldUseLocalDecoder(type, config)) {
-        WebCore::VideoDecoder::createLocalDecoder(codec, config, WTF::move(createCallback), WTF::move(outputCallback));
-        return;
-    }
+    if (shouldUseSoftwareDecoder(type, config))
+        return WebCore::VideoDecoder::createSoftwareDecoder(codec, config, WTF::move(outputCallback));
+
+    WebCore::VideoDecoder::CreatePromise::Producer producer;
+    Ref promise = producer.promise();
     auto colorSpace = config.colorSpace;
     bool isH264OrH265 = *type == WebCore::VideoCodecType::H264 || *type == WebCore::VideoCodecType::H265;
     bool isAnnexB = isH264OrH265 && config.description.isEmpty();
-    libWebRTCCodecs->createDecoderAndWaitUntilReady(*type, codec, isAnnexB, WTF::move(colorSpace), config.rotation, config.isMirrored, [width = config.width, height = config.height, description = isH264OrH265 ? Vector<uint8_t> { config.description } : Vector<uint8_t> { }, createCallback = WTF::move(createCallback), outputCallback = WTF::move(outputCallback)](auto* internalDecoder) mutable {
+    libWebRTCCodecs->createDecoderAndWaitUntilReady(*type, codec, isAnnexB, WTF::move(colorSpace), config.rotation, config.isMirrored, [width = config.width, height = config.height, description = isH264OrH265 ? Vector<uint8_t> { config.description } : Vector<uint8_t> { }, producer = WTF::move(producer), outputCallback = WTF::move(outputCallback)](auto* internalDecoder) mutable {
         if (!internalDecoder) {
-            createCallback(makeUnexpected("Decoder creation failed"_s));
+            producer.reject("Decoder creation failed"_s);
             return;
         }
         if (description.size())
             protect(WebProcess::singleton().libWebRTCCodecs())->setDecoderFormatDescription(*internalDecoder, borrow(description)->span(), width, height);
 
         auto callbacks = RemoteVideoDecoderCallbacks::create(WTF::move(outputCallback));
-        createCallback(RemoteVideoDecoder::create(*internalDecoder, callbacks.copyRef()));
+        producer.resolve(RemoteVideoDecoder::create(*internalDecoder, callbacks.copyRef()));
     });
+    return promise;
 }
 
 void RemoteVideoCodecFactory::createEncoder(const String& codec, const WebCore::VideoEncoder::Config& config, WebCore::VideoEncoder::CreateCallback&& createCallback, WebCore::VideoEncoder::DescriptionCallback&& descriptionCallback, WebCore::VideoEncoder::OutputCallback&& outputCallback)

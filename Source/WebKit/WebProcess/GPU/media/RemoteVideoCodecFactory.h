@@ -42,7 +42,7 @@ public:
     ~RemoteVideoCodecFactory();
 
 private:
-    static void createDecoder(const String&, const WebCore::VideoDecoder::Config&, WebCore::VideoDecoder::CreateCallback&&, WebCore::VideoDecoder::OutputCallback&&);
+    static Ref<WebCore::VideoDecoder::CreatePromise> createDecoder(const String&, const WebCore::VideoDecoder::Config&, WebCore::VideoDecoder::OutputCallback&&);
     static void createEncoder(const String&, const WebCore::VideoEncoder::Config&, WebCore::VideoEncoder::CreateCallback&&, WebCore::VideoEncoder::DescriptionCallback&&, WebCore::VideoEncoder::OutputCallback&&);
 };
 

@@ -371,12 +371,11 @@ Ref<MediaSamplesDecoder::CreatePromise> MediaSamplesDecoder::createVideo(const V
     };
 
     auto createDecoder = [](const VideoDecoderConfiguration& configuration, VideoDecoder::OutputCallback&& callback) {
-        VideoDecoder::CreatePromise::Producer producer;
-        Ref promise = producer.promise();
-        VideoDecoder::createLocalDecoder(configuration.codec, configuration.config, [producer = WTF::move(producer)](VideoDecoder::CreateResult&& result) mutable {
-            producer.settle(WTF::move(result));
-        }, WTF::move(callback));
-        return promise;
+#if PLATFORM(COCOA)
+        return VideoDecoder::createSoftwareDecoder(configuration.codec, configuration.config, WTF::move(callback));
+#else
+        return VideoDecoder::create(configuration.codec, configuration.config, WTF::move(callback));
+#endif
     };
 
     Vector<Ref<VideoDecoder::CreatePromise>> promises;
