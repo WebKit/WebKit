@@ -103,6 +103,9 @@ NS_SWIFT_UI_ACTOR
 
 - (void)done;
 
+// The paths of this process's open files whose path contains the given string.
++ (NSArray<NSString *> *)pathsOfOpenFilesContaining:(NSString *)substring NS_SWIFT_NAME(pathsOfOpenFiles(containing:));
+
 @end
 
 NS_SWIFT_UI_ACTOR

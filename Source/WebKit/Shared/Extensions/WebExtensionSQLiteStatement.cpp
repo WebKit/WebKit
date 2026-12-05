@@ -157,6 +157,12 @@ void WebExtensionSQLiteStatement::invalidate()
     db->assertQueue();
     ASSERT(isValid());
 
+    // Closing the database already finalized this statement.
+    if (!db->sqlite3Handle()) {
+        m_handle = nullptr;
+        return;
+    }
+
     int result = sqlite3_finalize(m_handle);
     if (result != SQLITE_OK)
         RELEASE_LOG_DEBUG(Extensions, "Could not finalize statement: %s (%d)", m_db->m_lastErrorMessage, (int)result);

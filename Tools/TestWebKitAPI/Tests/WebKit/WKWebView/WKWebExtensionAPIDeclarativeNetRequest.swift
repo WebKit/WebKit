@@ -1096,6 +1096,50 @@ struct WKWebExtensionAPIDeclarativeNetRequestTests {
     }
 
     @Test
+    func removingAllDynamicRulesDoesNotLeakDatabaseConnections() async throws {
+        let backgroundScript = """
+            for (let iteration = 0; iteration < 2; ++iteration) {
+              await browser.declarativeNetRequest.updateDynamicRules({ addRules: [{ id: 1, priority: 1, action: { type: 'block' }, condition: { urlFilter: 'example.com' } }] })
+              await browser.declarativeNetRequest.updateDynamicRules({ removeRuleIds: [1] })
+            }
+
+            browser.test.notifyPass()
+            """
+
+        let declarativeNetRequestManifest: [String: Any] = [
+            "manifest_version": 3,
+            "permissions": ["declarativeNetRequest"],
+            "background": [
+                "scripts": ["background.js"],
+                "type": "module",
+                "persistent": false,
+            ],
+        ]
+
+        let manager = parseWebExtension(
+            manifest: declarativeNetRequestManifest,
+            resources: ["background.js": backgroundScript],
+            configuration: ._temporary()
+        )
+        let context = try #require(manager.context)
+
+        // Give the extension a unique identifier so it opts into saving data in the temporary configuration.
+        context.uniqueIdentifier = "org.webkit.test.extension (3B7E94C1)"
+
+        // Grant the declarativeNetRequest permission.
+        context.setPermissionStatus(.grantedExplicitly, for: WKWebExtension.Permission.declarativeNetRequest)
+
+        manager.load()
+        try await manager.run()
+
+        // Each removal deletes the database and must close its connection. Reloading the rules afterwards can leave
+        // one live connection (the database, -wal and -shm files) open on the recreated database.
+        let openDescriptorPaths = TestWebExtensionManager.pathsOfOpenFiles(containing: context.uniqueIdentifier)
+            .filter { $0.contains("DeclarativeNetRequestRules.db") }
+        #expect(openDescriptorPaths.count <= 3, "Found \(openDescriptorPaths.count) open descriptors for the rules database")
+    }
+
+    @Test
     func removeDuplicatedDynamicRuleIDs() async throws {
         let backgroundScript = """
             await browser.declarativeNetRequest.updateDynamicRules({ addRules: [{ id: 1, priority: 1, action: {type: 'block'}, condition: { urlFilter: 'foo' } }] })

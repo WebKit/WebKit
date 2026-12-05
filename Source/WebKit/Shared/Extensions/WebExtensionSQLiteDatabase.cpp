@@ -62,6 +62,12 @@ int WebExtensionSQLiteDatabase::close()
 {
     assertQueue();
 
+    // Finalize statements whose queued finalize hasn't run, so sqlite3_close_v2 doesn't leave a zombie connection open.
+    if (m_db) {
+        while (auto* statement = sqlite3_next_stmt(m_db, nullptr))
+            sqlite3_finalize(statement);
+    }
+
     int result = sqlite3_close_v2(m_db);
     if (result != SQLITE_OK) {
         RELEASE_LOG_ERROR(Extensions, "Failed to close database: %s (%d)", m_lastErrorMessage, result);

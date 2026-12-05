@@ -617,6 +617,24 @@ NSExceptionName testExceptionRaisedBySettingValue(id object, NSString *key, id v
     [self done];
 }
 
++ (NSArray<NSString *> *)pathsOfOpenFilesContaining:(NSString *)substring
+{
+    RetainPtr paths = adoptNS([[NSMutableArray alloc] init]);
+
+    int descriptorCount = getdtablesize();
+    for (int descriptor = 0; descriptor < descriptorCount; ++descriptor) {
+        std::array<char, MAXPATHLEN> path;
+        if (fcntl(descriptor, F_GETPATH, path.data()) == -1)
+            continue;
+
+        RetainPtr pathString = [NSString stringWithUTF8String:path.data()];
+        if ([pathString containsString:substring])
+            [paths addObject:pathString.get()];
+    }
+
+    return paths.autorelease();
+}
+
 @end
 
 static WKUserContentController *userContentController(BOOL usingPrivateBrowsing)
