@@ -1,0 +1,196 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<script src="../../../inspector/resources/inspector-test.js"></script>
+<script src="resources/site-isolation-debugger-test-utilities.js"></script>
+<script>
+function pauseHere()
+{
+    debugger;
+    return "resumed";
+}
+
+function test() {
+    let suite = InspectorTest.createAsyncSuite("SiteIsolation.Debugger.SameProcessPausePropagation");
+
+    let mainFrameTarget;
+    let crossOriginFrameTarget;
+    let workerTarget;
+
+    function dataForTarget(target) {
+        return WI.debuggerManager.dataForTarget(target);
+    }
+
+    function awaitPause(target) {
+        return new Promise((resolve) => {
+            let listener = WI.debuggerManager.addEventListener(WI.DebuggerManager.Event.CallFramesDidChange, (event) => {
+                if (event.data.target !== target || !dataForTarget(target).paused)
+                    return;
+                WI.debuggerManager.removeEventListener(WI.DebuggerManager.Event.CallFramesDidChange, listener);
+                resolve();
+            });
+        });
+    }
+
+    async function pauseTargetByRunning(target, expression) {
+        let paused = awaitPause(target);
+        let evaluation = target.RuntimeAgent.evaluate.invoke({expression, objectGroup: "test", returnByValue: true});
+        await Promise.race([paused, Promise.delay(5000)]);
+        return {evaluation};
+    }
+
+    async function resumeEverything() {
+        await WI.debuggerManager.resume();
+        for (let i = 0; i < 50; ++i) {
+            if (WI.targets.every((target) => !dataForTarget(target).paused && !dataForTarget(target).pausing))
+                return;
+            await Promise.delay(100);
+        }
+    }
+
+    async function waitUntilResumed(target) {
+        for (let i = 0; i < 50 && dataForTarget(target).paused; ++i)
+            await Promise.delay(100);
+    }
+
+    // An armed target traps in the next script it runs, even the test's output, so read the state without page script.
+    function snapshot() {
+        let describe = (target) => dataForTarget(target).paused ? "paused" : dataForTarget(target).pausing ? "pausing" : "running";
+        return {main: describe(mainFrameTarget), crossOrigin: describe(crossOriginFrameTarget), worker: describe(workerTarget), page: describe(WI.pageTarget)};
+    }
+
+    suite.addTestCase({
+        name: "SiteIsolation.Debugger.SameProcessPausePropagation.Setup",
+        description: "Find the main frame, the cross-origin frame and a worker of the main frame.",
+        timeout: 30000,
+        async test() {
+            mainFrameTarget = InspectorTest.mainFrameTarget;
+            crossOriginFrameTarget = await waitForFrameTargetForURLContaining("resume-frame.html");
+            InspectorTest.expectNotNull(crossOriginFrameTarget, "Should find the cross-origin frame's target.");
+            InspectorTest.expectNotEqual(mainFrameTarget.processIdentifier, crossOriginFrameTarget.processIdentifier, "The cross-origin frame should run in another process.");
+
+            workerTarget = await new Promise((resolve) => {
+                let listener = WI.targetManager.addEventListener(WI.TargetManager.Event.TargetAdded, (event) => {
+                    if (event.data.target.type !== WI.TargetType.Worker)
+                        return;
+                    WI.targetManager.removeEventListener(WI.TargetManager.Event.TargetAdded, listener);
+                    resolve(event.data.target);
+                });
+                InspectorTest.evaluateInPage(`window.testWorker = new Worker("resources/resume-worker.js")`);
+            });
+            InspectorTest.expectEqual(workerTarget.processIdentifier, mainFrameTarget.processIdentifier, "The worker should run in the main frame's process.");
+            InspectorTest.expectThat(await waitForExpressionInTarget(workerTarget, `typeof triggerDebugger === "function"`), "The worker script should be loaded.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Debugger.SameProcessPausePropagation.WorkerPause",
+        description: "A worker's pause should pause the main frame, which runs in the same process, but not the frame in another process, and not the page target.",
+        timeout: 30000,
+        async test() {
+            let {evaluation: workerEvaluation} = await pauseTargetByRunning(workerTarget, "triggerDebugger()");
+            let afterWorkerPaused = snapshot();
+
+            let {evaluation: mainFrameEvaluation} = await pauseTargetByRunning(mainFrameTarget, "0");
+            let afterMainFrameRan = snapshot();
+
+            await resumeEverything();
+            await Promise.all([workerEvaluation, mainFrameEvaluation]);
+
+            InspectorTest.expectEqual(afterWorkerPaused.worker, "paused", "The worker should be paused.");
+            InspectorTest.expectEqual(afterWorkerPaused.main, "pausing", "The main frame should be asked to pause.");
+            InspectorTest.expectEqual(afterWorkerPaused.crossOrigin, "running", "The cross-origin frame should keep running.");
+            InspectorTest.expectEqual(afterWorkerPaused.page, "running", "The page target should not be asked to pause.");
+            InspectorTest.expectEqual(afterMainFrameRan.main, "paused", "The main frame should pause when it runs a script.");
+            InspectorTest.expectEqual(afterMainFrameRan.crossOrigin, "running", "The cross-origin frame should still be running.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Debugger.SameProcessPausePropagation.MainFramePause",
+        description: "The main frame's pause should pause its worker, but not the frame in another process, and not the page target.",
+        timeout: 30000,
+        async test() {
+            let {evaluation: mainFrameEvaluation} = await pauseTargetByRunning(mainFrameTarget, "pauseHere()");
+            let afterMainFramePaused = snapshot();
+
+            let {evaluation: workerEvaluation} = await pauseTargetByRunning(workerTarget, "0");
+            let afterWorkerRan = snapshot();
+
+            await resumeEverything();
+            await Promise.all([mainFrameEvaluation, workerEvaluation]);
+
+            InspectorTest.expectEqual(afterMainFramePaused.main, "paused", "The main frame should be paused.");
+            InspectorTest.expectEqual(afterMainFramePaused.worker, "pausing", "The worker should be asked to pause.");
+            InspectorTest.expectEqual(afterMainFramePaused.crossOrigin, "running", "The cross-origin frame should keep running.");
+            InspectorTest.expectEqual(afterMainFramePaused.page, "running", "The page target should not be asked to pause.");
+            InspectorTest.expectEqual(afterWorkerRan.worker, "paused", "The worker should pause when it runs a script.");
+            InspectorTest.expectEqual(afterWorkerRan.crossOrigin, "running", "The cross-origin frame should still be running.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Debugger.SameProcessPausePropagation.CrossOriginFramePause",
+        description: "A cross-origin frame's pause should not pause the main frame or its worker, which run in another process.",
+        timeout: 30000,
+        async test() {
+            let {evaluation} = await pauseTargetByRunning(crossOriginFrameTarget, "triggerDebugger()");
+            let afterCrossOriginFramePaused = snapshot();
+
+            await resumeEverything();
+            await evaluation;
+
+            InspectorTest.expectEqual(afterCrossOriginFramePaused.crossOrigin, "paused", "The cross-origin frame should be paused.");
+            InspectorTest.expectEqual(afterCrossOriginFramePaused.main, "running", "The main frame should keep running.");
+            InspectorTest.expectEqual(afterCrossOriginFramePaused.worker, "running", "The worker should keep running.");
+            InspectorTest.expectEqual(afterCrossOriginFramePaused.page, "running", "The page target should not be asked to pause.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Debugger.SameProcessPausePropagation.UserPause",
+        description: "Pausing from the toolbar should not ask the page target to pause.",
+        timeout: 30000,
+        async test() {
+            let pausePromise = WI.debuggerManager.pause();
+            let afterPause = snapshot();
+
+            let mainFramePaused = awaitPause(mainFrameTarget);
+            mainFrameTarget.RuntimeAgent.evaluate.invoke({expression: "0", objectGroup: "test"}).catch(() => { });
+            await Promise.race([Promise.all([pausePromise, mainFramePaused]), Promise.delay(5000)]);
+
+            await resumeEverything();
+            InspectorTest.expectEqual(afterPause.main, "pausing", "The main frame should be asked to pause.");
+            InspectorTest.expectEqual(afterPause.page, "running", "The page target should not be asked to pause.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Debugger.SameProcessPausePropagation.ResumeMainFrameThread",
+        description: "Resuming the main frame while its worker is still paused should only advance it to the next run loop, not let it run free.",
+        timeout: 30000,
+        async test() {
+            let {evaluation: workerEvaluation} = await pauseTargetByRunning(workerTarget, "triggerDebugger()");
+            let {evaluation: mainFrameEvaluation} = await pauseTargetByRunning(mainFrameTarget, "0");
+            let beforeResume = snapshot();
+
+            await WI.debuggerManager.resumeThread(mainFrameTarget);
+            await waitUntilResumed(mainFrameTarget);
+            let afterResume = snapshot();
+
+            await resumeEverything();
+            await Promise.all([workerEvaluation, mainFrameEvaluation]);
+
+            InspectorTest.expectEqual(beforeResume.worker, "paused", "The worker should be paused.");
+            InspectorTest.expectEqual(beforeResume.main, "paused", "The main frame should be paused.");
+            InspectorTest.expectEqual(afterResume.worker, "paused", "The worker should stay paused.");
+            InspectorTest.expectEqual(afterResume.main, "pausing", "The main frame should be asked to pause again instead of running free.");
+        }
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+
+<body onload="runTest()">
+<p>Tests that a debugger pause pauses the targets that run in the same process, in both directions, and no others.</p>
+<iframe src="http://localhost:8000/site-isolation/inspector/debugger/resources/resume-frame.html"></iframe>
+</body>

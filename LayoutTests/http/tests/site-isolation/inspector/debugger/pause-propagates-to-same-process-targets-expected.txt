@@ -1,0 +1,43 @@
+Tests that a debugger pause pauses the targets that run in the same process, in both directions, and no others.
+
+
+
+== Running test suite: SiteIsolation.Debugger.SameProcessPausePropagation
+-- Running test case: SiteIsolation.Debugger.SameProcessPausePropagation.Setup
+PASS: Should find the cross-origin frame's target.
+PASS: The cross-origin frame should run in another process.
+PASS: The worker should run in the main frame's process.
+PASS: The worker script should be loaded.
+
+-- Running test case: SiteIsolation.Debugger.SameProcessPausePropagation.WorkerPause
+PASS: The worker should be paused.
+PASS: The main frame should be asked to pause.
+PASS: The cross-origin frame should keep running.
+PASS: The page target should not be asked to pause.
+PASS: The main frame should pause when it runs a script.
+PASS: The cross-origin frame should still be running.
+
+-- Running test case: SiteIsolation.Debugger.SameProcessPausePropagation.MainFramePause
+PASS: The main frame should be paused.
+PASS: The worker should be asked to pause.
+PASS: The cross-origin frame should keep running.
+PASS: The page target should not be asked to pause.
+PASS: The worker should pause when it runs a script.
+PASS: The cross-origin frame should still be running.
+
+-- Running test case: SiteIsolation.Debugger.SameProcessPausePropagation.CrossOriginFramePause
+PASS: The cross-origin frame should be paused.
+PASS: The main frame should keep running.
+PASS: The worker should keep running.
+PASS: The page target should not be asked to pause.
+
+-- Running test case: SiteIsolation.Debugger.SameProcessPausePropagation.UserPause
+PASS: The main frame should be asked to pause.
+PASS: The page target should not be asked to pause.
+
+-- Running test case: SiteIsolation.Debugger.SameProcessPausePropagation.ResumeMainFrameThread
+PASS: The worker should be paused.
+PASS: The main frame should be paused.
+PASS: The worker should stay paused.
+PASS: The main frame should be asked to pause again instead of running free.
+

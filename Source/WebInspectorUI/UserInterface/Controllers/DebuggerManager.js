@@ -720,8 +720,10 @@ WI.DebuggerManager = class DebuggerManager extends WI.Object
         this.dispatchEventToListeners(WI.DebuggerManager.Event.WaitingToPause);
 
         let promises = [this.awaitEvent(WI.DebuggerManager.Event.Paused, this)];
-        for (let targetData of this._targetDebuggerDataMap.values())
-            promises.push(targetData.pauseIfNeeded());
+        for (let [target, targetData] of this._targetDebuggerDataMap) {
+            if (WI.targetManager.isDebuggerThreadTarget(target))
+                promises.push(targetData.pauseIfNeeded());
+        }
         return Promise.all(promises);
     }
 
@@ -793,10 +795,10 @@ WI.DebuggerManager = class DebuggerManager extends WI.Object
     {
         let targetData = this.dataForTarget(target);
 
-        // A frame target pauses independently of everything else, so resuming one is a full resume.
-        // Other targets live in the page's process, so keep the bounded advance (bug 164305): resuming
+        // A frame target that no paused target pauses together with is independent, so resuming it is a full resume.
+        // Any other target shares its process with the paused ones, so keep the bounded advance (bug 164305): resuming
         // fully would let the target run free while the rest of the process is still paused.
-        if (target instanceof WI.FrameTarget)
+        if (target instanceof WI.FrameTarget && !this._hasPausedTargetPropagatingTo(target))
             return targetData.resumeIfNeeded();
         return targetData.continueUntilNextRunLoop();
     }
@@ -1116,15 +1118,9 @@ WI.DebuggerManager = class DebuggerManager extends WI.Object
 
         // Pause other targets because at least one target has paused.
         // FIXME: Should this be done on the backend?
-        // Don't propagate pause to/from frame targets — they run in separate processes
-        // under site isolation with independent execution. A frame target pausing should
-        // not freeze the page, and the page pausing should not force-pause frame targets.
-        if (!(target instanceof WI.FrameTarget)) {
-            for (let [otherTarget, otherTargetData] of this._targetDebuggerDataMap) {
-                if (otherTarget instanceof WI.FrameTarget)
-                    continue;
+        for (let [otherTarget, otherTargetData] of this._targetDebuggerDataMap) {
+            if (this._pausePropagatesTo(target, otherTarget))
                 otherTargetData.pauseIfNeeded();
-            }
         }
 
         let activeCallFrameDidChange = this._activeCallFrame && this._activeCallFrame.target === target;
@@ -1254,6 +1250,33 @@ WI.DebuggerManager = class DebuggerManager extends WI.Object
     }
 
     // Private
+
+    _pausePropagatesTo(pausedTarget, otherTarget)
+    {
+        if (!WI.targetManager.isDebuggerThreadTarget(otherTarget))
+            return false;
+
+        // Frame targets of one process share a thread, and the backend already holds the others while one is paused.
+        if (pausedTarget instanceof WI.FrameTarget && otherTarget instanceof WI.FrameTarget)
+            return false;
+
+        // A target in another process pauses independently, unless the global debugger pause holds its frames.
+        if (pausedTarget.processIdentifier && otherTarget.processIdentifier)
+            return pausedTarget.processIdentifier === otherTarget.processIdentifier;
+
+        // COMPATIBILITY (macOS 27.3, iOS 27.3): `Target.TargetInfo.processIdentifier` did not exist yet.
+        // WebKitLegacy does not send it either. Without it, frame targets are not paused together with other targets.
+        return !(pausedTarget instanceof WI.FrameTarget) && !(otherTarget instanceof WI.FrameTarget);
+    }
+
+    _hasPausedTargetPropagatingTo(target)
+    {
+        for (let [otherTarget, otherTargetData] of this._targetDebuggerDataMap) {
+            if (otherTarget !== target && otherTargetData.paused && this._pausePropagatesTo(otherTarget, target))
+                return true;
+        }
+        return false;
+    }
 
     _frameForExecutionContext(target, executionContextId)
     {

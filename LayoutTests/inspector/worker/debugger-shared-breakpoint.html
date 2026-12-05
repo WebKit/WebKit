@@ -46,8 +46,11 @@ function test()
 
     function areAllTargetsPaused() {
         for (let target of WI.targets) {
-            // FIXME: <https://webkit.org/b/298909> Add Debugger support for FrameTarget.
-            if (target instanceof WI.FrameTarget)
+            if (!WI.targetManager.isDebuggerThreadTarget(target))
+                continue;
+
+            // WebKitLegacy frame targets have no debugger.
+            if (target instanceof WI.FrameTarget && !target.processIdentifier)
                 continue;
 
             let targetData = WI.debuggerManager.dataForTarget(target);

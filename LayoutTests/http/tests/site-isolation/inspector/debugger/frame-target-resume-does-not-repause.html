@@ -85,16 +85,17 @@ function test() {
             let targetData = WI.debuggerManager.dataForTarget(workerTarget);
 
             let {evaluation} = await pauseAtDebuggerStatement(workerTarget, targetData);
-            InspectorTest.expectThat(targetData.paused, "The worker target should pause at the debugger statement.");
+            let pausedAtDebuggerStatement = targetData.paused;
 
             await WI.debuggerManager.resumeThread(workerTarget);
             let {result} = await evaluation;
-            InspectorTest.expectEqual(result.value, "after-debugger", "The paused evaluation should complete after the bounded resume.");
-            InspectorTest.expectThat(await waitForPaused(targetData), "The worker target should pause again at the next opportunity.");
+            let pausedAgain = await waitForPaused(targetData);
 
-            // The worker's pause pauses every target in the page's process, so fully resume
-            // everything before terminating the worker to leave the test page unpaused.
+            // The worker's pause also pauses the main frame, which runs the test's output, so fully resume everything before logging the results and terminating the worker.
             await WI.debuggerManager.resume();
+            InspectorTest.expectThat(pausedAtDebuggerStatement, "The worker target should pause at the debugger statement.");
+            InspectorTest.expectEqual(result.value, "after-debugger", "The paused evaluation should complete after the bounded resume.");
+            InspectorTest.expectThat(pausedAgain, "The worker target should pause again at the next opportunity.");
             InspectorTest.evaluateInPage(`testWorker.terminate()`);
         }
     });

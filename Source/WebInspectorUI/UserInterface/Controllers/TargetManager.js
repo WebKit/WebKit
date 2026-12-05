@@ -140,9 +140,13 @@ WI.TargetManager = class TargetManager extends WI.Object
     }
 
     // Under site isolation the page target's debugger never attaches, so it can never pause.
+    // WebKitLegacy frame targets have no process identifier, and there the page target is the debugger.
     isDebuggerThreadTarget(target)
     {
-        return target !== WI.pageTarget || !this.targets.some((target) => target instanceof WI.FrameTarget);
+        if (!(target instanceof WI.PageTarget))
+            return true;
+
+        return !this.targets.some((otherTarget) => otherTarget instanceof WI.FrameTarget && otherTarget.processIdentifier);
     }
 
     get allTargets()
