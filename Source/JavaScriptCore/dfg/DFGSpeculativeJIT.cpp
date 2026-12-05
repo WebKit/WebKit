@@ -13374,19 +13374,12 @@ void SpeculativeJIT::compilePutGlobalVariable(Node* node)
 {
     if (node->child2().useKind() == DoubleRepUse) {
         SpeculateDoubleOperand value(this, node->child2());
-        FPRTemporary scratch1(this);
         FPRTemporary result(this);
 
         FPRReg valueFPR = value.fpr();
-        FPRReg scratch1FPR = scratch1.fpr();
         FPRReg resultFPR = result.fpr();
 
-        if (m_state.forNode(node->child2()).couldBeType(SpecDoubleImpureNaN))
-            purifyNaN(valueFPR, scratch1FPR);
-        else
-            moveDouble(valueFPR, scratch1FPR);
-
-        boxDoubleAsDouble(scratch1FPR, resultFPR);
+        boxDoubleAsDouble(node->child2(), valueFPR, resultFPR);
         storeDouble(resultFPR, TrustedImmPtr(node->variablePointer()));
         noResult(node);
         return;
@@ -13456,20 +13449,13 @@ void SpeculativeJIT::compilePutClosureVar(Node* node)
     if (node->child2().useKind() == DoubleRepUse) {
         SpeculateCellOperand base(this, node->child1());
         SpeculateDoubleOperand value(this, node->child2());
-        FPRTemporary scratch1(this);
         FPRTemporary result(this);
 
         GPRReg baseGPR = base.gpr();
         FPRReg valueFPR = value.fpr();
-        FPRReg scratch1FPR = scratch1.fpr();
         FPRReg resultFPR = result.fpr();
 
-        if (m_state.forNode(node->child2()).couldBeType(SpecDoubleImpureNaN))
-            purifyNaN(valueFPR, scratch1FPR);
-        else
-            moveDouble(valueFPR, scratch1FPR);
-
-        boxDoubleAsDouble(scratch1FPR, resultFPR);
+        boxDoubleAsDouble(node->child2(), valueFPR, resultFPR);
         storeDouble(resultFPR, Address(baseGPR, JSLexicalEnvironment::offsetOfVariable(node->scopeOffset())));
         noResult(node);
         return;
@@ -13525,20 +13511,13 @@ void SpeculativeJIT::compilePutInternalField(Node* node)
     if (node->child2().useKind() == DoubleRepUse) {
         SpeculateCellOperand base(this, node->child1());
         SpeculateDoubleOperand value(this, node->child2());
-        FPRTemporary scratch1(this);
         FPRTemporary result(this);
 
         GPRReg baseGPR = base.gpr();
         FPRReg valueFPR = value.fpr();
-        FPRReg scratch1FPR = scratch1.fpr();
         FPRReg resultFPR = result.fpr();
 
-        if (m_state.forNode(node->child2()).couldBeType(SpecDoubleImpureNaN))
-            purifyNaN(valueFPR, scratch1FPR);
-        else
-            moveDouble(valueFPR, scratch1FPR);
-
-        boxDoubleAsDouble(scratch1FPR, resultFPR);
+        boxDoubleAsDouble(node->child2(), valueFPR, resultFPR);
         jitAssertGeneratorFrameSlotInBounds(baseGPR, node->internalFieldIndex());
         storeDouble(resultFPR, Address(baseGPR, fieldOffset));
         noResult(node);
@@ -15285,22 +15264,15 @@ void SpeculativeJIT::compilePutByOffset(Node* node)
     if (node->child3().useKind() == DoubleRepUse) {
         StorageOperand storage(this, node->child1());
         SpeculateDoubleOperand value(this, node->child3());
-        FPRTemporary scratch1(this);
         FPRTemporary result(this);
 
         GPRReg storageGPR = storage.gpr();
         FPRReg valueFPR = value.fpr();
-        FPRReg scratch1FPR = scratch1.fpr();
         FPRReg resultFPR = result.fpr();
 
         speculate(node, node->child2());
 
-        if (m_state.forNode(node->child3()).couldBeType(SpecDoubleImpureNaN))
-            purifyNaN(valueFPR, scratch1FPR);
-        else
-            moveDouble(valueFPR, scratch1FPR);
-
-        boxDoubleAsDouble(scratch1FPR, resultFPR);
+        boxDoubleAsDouble(node->child3(), valueFPR, resultFPR);
         storeDouble(resultFPR, Address(storageGPR, offsetRelativeToBase(storageAccessData.offset)));
         noResult(node);
         return;

@@ -8816,24 +8816,41 @@ void SpeculativeJIT::unboxNumberAsDouble(Node* node, FPRReg boxedFPR, FPRReg res
 {
     ASSERT(boxedFPR != resultFPR);
 
-    move64ToDouble(TrustedImm64(std::bit_cast<uint64_t>(JSValue::DoubleEncodeOffset)), resultFPR);
-    sub64(boxedFPR, resultFPR, resultFPR);
-    JumpList doneCases;
-    doneCases.append(branchIfNotNaN(resultFPR));
+    if (!m_compileOkay)
+        return;
 
-    moveDoubleTo64(boxedFPR, scratchGPR);
-    speculationCheck(BadType, JSValueSource { }, node, branchIfNotNumber(scratchGPR));
-    doneCases.append(branchIfNotInt32(scratchGPR));
-    convertInt32ToDouble(scratchGPR, resultFPR);
+    move64ToDouble(GPRInfo::numberTagRegister, resultFPR);
+    add64(boxedFPR, resultFPR, resultFPR);
 
-    doneCases.link(this);
+    Jump fuzzJump = emitOSRExitFuzzCheck();
+    Jump notDouble = branchIfNaN(resultFPR);
+    OSRExitJumpPlaceholder notNumber = speculationCheck(BadType, JSValueSource { }, node);
+    Label done = label();
+    addSlowPathGeneratorLambda([=, this] {
+        notDouble.link(this);
+        moveDoubleTo64(boxedFPR, scratchGPR);
+        Jump notInt32 = branchIfNotInt32(scratchGPR);
+        convertInt32ToDouble(scratchGPR, resultFPR);
+        jump().linkTo(done, this);
+
+        notInt32.link(this);
+        JumpList notNumberJumps(branchIfNotNumber(scratchGPR));
+        if (fuzzJump.isSet())
+            notNumberJumps.append(fuzzJump);
+        notNumber.fill(this, notNumberJumps);
+        jump().linkTo(done, this);
+    });
 }
 
-void SpeculativeJIT::boxDoubleAsDouble(FPRReg inputFPR, FPRReg resultFPR)
+void SpeculativeJIT::boxDoubleAsDouble(Edge valueEdge, FPRReg inputFPR, FPRReg resultFPR)
 {
-    ASSERT(inputFPR != resultFPR);
-    move64ToDouble(TrustedImm64(std::bit_cast<uint64_t>(JSValue::DoubleEncodeOffset)), resultFPR);
-    add64(inputFPR, resultFPR, resultFPR);
+    ASSERT(inputFPR != fpTempRegister && resultFPR != fpTempRegister);
+    if (m_state.forNode(valueEdge).couldBeType(SpecDoubleImpureNaN)) {
+        purifyNaN(inputFPR, resultFPR);
+        inputFPR = resultFPR;
+    }
+    move64ToDouble(GPRInfo::numberTagRegister, fpTempRegister);
+    sub64(inputFPR, fpTempRegister, resultFPR);
 }
 
 void SpeculativeJIT::compileMapStorage(Node* node)

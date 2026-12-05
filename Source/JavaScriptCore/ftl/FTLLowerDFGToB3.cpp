@@ -320,6 +320,7 @@ public:
         m_callFrame = m_out.framePointer();
         m_vmValue = m_out.constIntPtr(vm);
         m_numberTag = m_out.constInt64(JSValue::NumberTag);
+        m_numberTagAsDouble = m_out.bitCast(m_numberTag, Double);
         m_notCellMask = m_out.constInt64(JSValue::NotCellMask);
 
         if (m_graph.m_codeBlock->couldBeTainted())
@@ -2364,10 +2365,13 @@ private:
     {
         PatchpointValue* result = m_out.patchpoint(Double);
         result->append(value, ValueRep::SomeRegister);
-        result->append(m_out.doubleEncodeOffsetAsDouble, ValueRep::SomeRegister);
+        result->append(m_numberTagAsDouble, ValueRep::SomeRegister);
+        if (isX86_64() && !isX86_64_AVX())
+            result->clobber(RegisterSet::macroClobberedFPRs());
         result->setGenerator(
             [](CCallHelpers& jit, const StackmapGenerationParams& params) {
-                jit.add64(params[1].fpr(), params[2].fpr(), params[0].fpr());
+                AllowMacroScratchRegisterUsageIf allowScratchIf(jit, isX86_64() && !isX86_64_AVX());
+                jit.sub64(params[1].fpr(), params[2].fpr(), params[0].fpr());
             });
         result->effects = Effects::none();
         return result;
@@ -2377,13 +2381,10 @@ private:
     {
         PatchpointValue* result = m_out.patchpoint(Double);
         result->append(value, ValueRep::SomeRegister);
-        result->append(m_out.doubleEncodeOffsetAsDouble, ValueRep::SomeRegister);
-        if (isX86_64() && !isX86_64_AVX())
-            result->clobber(RegisterSet::macroClobberedFPRs());
+        result->append(m_numberTagAsDouble, ValueRep::SomeRegister);
         result->setGenerator(
             [](CCallHelpers& jit, const StackmapGenerationParams& params) {
-                AllowMacroScratchRegisterUsageIf allowScratchIf(jit, isX86_64() && !isX86_64_AVX());
-                jit.sub64(params[1].fpr(), params[2].fpr(), params[0].fpr());
+                jit.add64(params[1].fpr(), params[2].fpr(), params[0].fpr());
             });
         result->effects = Effects::none();
         return result;
@@ -2431,6 +2432,7 @@ private:
     {
         LBasicBlock nanCase = m_out.newBlock();
         LBasicBlock intCase = m_out.newBlock();
+        LBasicBlock nonIntCase = m_out.newBlock();
         LBasicBlock continuation = m_out.newBlock();
 
         LBasicBlock lastNext = m_out.insertNewBlocksBefore(nanCase);
@@ -2441,17 +2443,20 @@ private:
 
         m_out.appendTo(nanCase, intCase);
         LValue boxedJSValue = m_out.bitCast(boxed, Int64);
+        m_out.branch(isInt32(boxedJSValue), unsure(intCase), unsure(nonIntCase));
+
+        m_out.appendTo(intCase, nonIntCase);
+        ValueFromBlock intResult = m_out.anchor(m_out.intToDouble(unboxInt32(boxedJSValue)));
+        m_out.jump(continuation);
+
+        m_out.appendTo(nonIntCase, continuation);
         speculate(BadType, noValue(), node, isNotNumber(boxedJSValue));
         ValueFromBlock nanResult = m_out.anchor(doubleValue);
-        m_out.branch(isInt32(boxedJSValue), unsure(intCase), unsure(continuation));
-
-        m_out.appendTo(intCase, continuation);
-        ValueFromBlock intResult = m_out.anchor(m_out.intToDouble(unboxInt32(boxedJSValue)));
         m_out.jump(continuation);
 
         m_out.appendTo(continuation, lastNext);
 
-        return m_out.phi(Double, fastResult, nanResult, intResult);
+        return m_out.phi(Double, fastResult, intResult, nanResult);
     }
 
     void compileValueRep()
@@ -28492,6 +28497,7 @@ IGNORE_CLANG_WARNINGS_END
     LValue m_vmValue;
     LValue m_captured;
     LValue m_numberTag;
+    LValue m_numberTagAsDouble;
     LValue m_notCellMask;
 
     HashMap<Node*, LoweredNodeValue> m_int32Values;

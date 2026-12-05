@@ -376,6 +376,7 @@ public:
     // If all bits in the mask are set, this indicates an integer number,
     // if any but not all are set this value is a double precision number.
     static constexpr int64_t NumberTag = 0xfffe000000000000ll;
+    static_assert(NumberTag == -DoubleEncodeOffset);
     // The following constant is used for a trick in the implementation of strictEq, to detect if either of the arguments is a double
     static constexpr int64_t LowestOfHighBits = 1ULL << 49;
     static_assert(LowestOfHighBits & NumberTag);

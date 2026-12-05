@@ -1919,7 +1919,7 @@ public:
     unsigned appendExceptionHandlingOSRExit(ExitKind, unsigned eventStreamIndex, CodeOrigin, HandlerInfo* exceptionHandler, CallSiteIndex, MacroAssembler::JumpList jumpsToFail = MacroAssembler::JumpList());
 
     void unboxNumberAsDouble(Node*, FPRReg boxedFPR, FPRReg resultFPR, GPRReg scratchGPR);
-    void boxDoubleAsDouble(FPRReg inputFPR, FPRReg resultFPR);
+    void boxDoubleAsDouble(Edge, FPRReg inputFPR, FPRReg resultFPR);
 
     template<bool strict>
     GPRReg fillSpeculateInt32Internal(Edge, DataFormat& returnFormat);
