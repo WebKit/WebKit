@@ -151,6 +151,7 @@ enum class OverflowAnchor : bool;
 enum class OverflowContinue : uint8_t;
 enum class OverflowWrap : uint8_t;
 enum class OverscrollBehavior : uint8_t;
+enum class PageOrientation : uint8_t;
 enum class PaginationMode : uint8_t;
 enum class PaintBehavior : uint32_t;
 enum class PointerEvents : uint8_t;
@@ -792,6 +793,10 @@ public:
     // `@page size`
     inline const PageSize& pageSize() const LIFETIME_BOUND;
     inline void setPageSize(PageSize&&);
+
+    // `@page page-orientation`
+    inline PageOrientation pageOrientation() const;
+    inline void setPageOrientation(PageOrientation);
 
     static constexpr auto PseudoElementTypeBits = 5;
     static constexpr auto PublicPseudoIDBits = 19;
