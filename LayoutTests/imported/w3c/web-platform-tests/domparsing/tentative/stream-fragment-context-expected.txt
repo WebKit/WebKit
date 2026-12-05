@@ -1,56 +1,56 @@
 
-FAIL streamHTML on <table> creates <tbody> and rows promise_test: Unhandled rejection with value: object "TypeError: table[method] is not a function. (In 'table[method]()', 'table[method]' is undefined)"
-FAIL streamHTML on <tbody> parses <tr> children directly promise_test: Unhandled rejection with value: object "TypeError: tbody[method] is not a function. (In 'tbody[method]()', 'tbody[method]' is undefined)"
-FAIL streamHTML on <tr> parses <td> and <th> children directly promise_test: Unhandled rejection with value: object "TypeError: tr[method] is not a function. (In 'tr[method]()', 'tr[method]' is undefined)"
-FAIL streamAppendHTML on <table> creates <tbody> and rows promise_test: Unhandled rejection with value: object "TypeError: table[method] is not a function. (In 'table[method]()', 'table[method]' is undefined)"
-FAIL streamAppendHTML on <tbody> parses <tr> children directly promise_test: Unhandled rejection with value: object "TypeError: tbody[method] is not a function. (In 'tbody[method]()', 'tbody[method]' is undefined)"
-FAIL streamAppendHTML on <tr> parses <td> and <th> children directly promise_test: Unhandled rejection with value: object "TypeError: tr[method] is not a function. (In 'tr[method]()', 'tr[method]' is undefined)"
-FAIL streamPrependHTML on <table> creates <tbody> and rows promise_test: Unhandled rejection with value: object "TypeError: table[method] is not a function. (In 'table[method]()', 'table[method]' is undefined)"
-FAIL streamPrependHTML on <tbody> parses <tr> children directly promise_test: Unhandled rejection with value: object "TypeError: tbody[method] is not a function. (In 'tbody[method]()', 'tbody[method]' is undefined)"
-FAIL streamPrependHTML on <tr> parses <td> and <th> children directly promise_test: Unhandled rejection with value: object "TypeError: tr[method] is not a function. (In 'tr[method]()', 'tr[method]' is undefined)"
-FAIL streamHTMLUnsafe on <table> creates <tbody> and rows promise_test: Unhandled rejection with value: object "TypeError: table[method] is not a function. (In 'table[method]()', 'table[method]' is undefined)"
-FAIL streamHTMLUnsafe on <tbody> parses <tr> children directly promise_test: Unhandled rejection with value: object "TypeError: tbody[method] is not a function. (In 'tbody[method]()', 'tbody[method]' is undefined)"
-FAIL streamHTMLUnsafe on <tr> parses <td> and <th> children directly promise_test: Unhandled rejection with value: object "TypeError: tr[method] is not a function. (In 'tr[method]()', 'tr[method]' is undefined)"
-FAIL streamAppendHTMLUnsafe on <table> creates <tbody> and rows promise_test: Unhandled rejection with value: object "TypeError: table[method] is not a function. (In 'table[method]()', 'table[method]' is undefined)"
-FAIL streamAppendHTMLUnsafe on <tbody> parses <tr> children directly promise_test: Unhandled rejection with value: object "TypeError: tbody[method] is not a function. (In 'tbody[method]()', 'tbody[method]' is undefined)"
-FAIL streamAppendHTMLUnsafe on <tr> parses <td> and <th> children directly promise_test: Unhandled rejection with value: object "TypeError: tr[method] is not a function. (In 'tr[method]()', 'tr[method]' is undefined)"
-FAIL streamPrependHTMLUnsafe on <table> creates <tbody> and rows promise_test: Unhandled rejection with value: object "TypeError: table[method] is not a function. (In 'table[method]()', 'table[method]' is undefined)"
-FAIL streamPrependHTMLUnsafe on <tbody> parses <tr> children directly promise_test: Unhandled rejection with value: object "TypeError: tbody[method] is not a function. (In 'tbody[method]()', 'tbody[method]' is undefined)"
-FAIL streamPrependHTMLUnsafe on <tr> parses <td> and <th> children directly promise_test: Unhandled rejection with value: object "TypeError: tr[method] is not a function. (In 'tr[method]()', 'tr[method]' is undefined)"
-FAIL streamHTML on <select> parses <option> and <optgroup> promise_test: Unhandled rejection with value: object "TypeError: select[method] is not a function. (In 'select[method](options)', 'select[method]' is undefined)"
-FAIL streamHTML on <option> parses text and character references promise_test: Unhandled rejection with value: object "TypeError: option[method] is not a function. (In 'option[method]()', 'option[method]' is undefined)"
-FAIL streamAppendHTML on <select> parses <option> and <optgroup> promise_test: Unhandled rejection with value: object "TypeError: select[method] is not a function. (In 'select[method](options)', 'select[method]' is undefined)"
-FAIL streamAppendHTML on <option> parses text and character references promise_test: Unhandled rejection with value: object "TypeError: option[method] is not a function. (In 'option[method]()', 'option[method]' is undefined)"
-FAIL streamPrependHTML on <select> parses <option> and <optgroup> promise_test: Unhandled rejection with value: object "TypeError: select[method] is not a function. (In 'select[method](options)', 'select[method]' is undefined)"
-FAIL streamPrependHTML on <option> parses text and character references promise_test: Unhandled rejection with value: object "TypeError: option[method] is not a function. (In 'option[method]()', 'option[method]' is undefined)"
-FAIL streamHTMLUnsafe on <select> parses <option> and <optgroup> promise_test: Unhandled rejection with value: object "TypeError: select[method] is not a function. (In 'select[method](options)', 'select[method]' is undefined)"
-FAIL streamHTMLUnsafe on <option> parses text and character references promise_test: Unhandled rejection with value: object "TypeError: option[method] is not a function. (In 'option[method]()', 'option[method]' is undefined)"
-FAIL streamAppendHTMLUnsafe on <select> parses <option> and <optgroup> promise_test: Unhandled rejection with value: object "TypeError: select[method] is not a function. (In 'select[method](options)', 'select[method]' is undefined)"
-FAIL streamAppendHTMLUnsafe on <option> parses text and character references promise_test: Unhandled rejection with value: object "TypeError: option[method] is not a function. (In 'option[method]()', 'option[method]' is undefined)"
-FAIL streamPrependHTMLUnsafe on <select> parses <option> and <optgroup> promise_test: Unhandled rejection with value: object "TypeError: select[method] is not a function. (In 'select[method](options)', 'select[method]' is undefined)"
-FAIL streamPrependHTMLUnsafe on <option> parses text and character references promise_test: Unhandled rejection with value: object "TypeError: option[method] is not a function. (In 'option[method]()', 'option[method]' is undefined)"
-FAIL streamHTML on <svg> parses foreign content with correct SVG/HTML namespaces promise_test: Unhandled rejection with value: object "TypeError: svg[method] is not a function. (In 'svg[method]()', 'svg[method]' is undefined)"
-FAIL streamAppendHTML on <svg> parses foreign content with correct SVG/HTML namespaces promise_test: Unhandled rejection with value: object "TypeError: svg[method] is not a function. (In 'svg[method]()', 'svg[method]' is undefined)"
-FAIL streamPrependHTML on <svg> parses foreign content with correct SVG/HTML namespaces promise_test: Unhandled rejection with value: object "TypeError: svg[method] is not a function. (In 'svg[method]()', 'svg[method]' is undefined)"
-FAIL streamHTMLUnsafe on <svg> parses foreign content with correct SVG/HTML namespaces promise_test: Unhandled rejection with value: object "TypeError: svg[method] is not a function. (In 'svg[method]()', 'svg[method]' is undefined)"
-FAIL streamAppendHTMLUnsafe on <svg> parses foreign content with correct SVG/HTML namespaces promise_test: Unhandled rejection with value: object "TypeError: svg[method] is not a function. (In 'svg[method]()', 'svg[method]' is undefined)"
-FAIL streamPrependHTMLUnsafe on <svg> parses foreign content with correct SVG/HTML namespaces promise_test: Unhandled rejection with value: object "TypeError: svg[method] is not a function. (In 'svg[method]()', 'svg[method]' is undefined)"
-FAIL streamHTML on <math> parses MathML content with MathML namespace promise_test: Unhandled rejection with value: object "TypeError: math[method] is not a function. (In 'math[method]()', 'math[method]' is undefined)"
-FAIL streamAppendHTML on <math> parses MathML content with MathML namespace promise_test: Unhandled rejection with value: object "TypeError: math[method] is not a function. (In 'math[method]()', 'math[method]' is undefined)"
-FAIL streamPrependHTML on <math> parses MathML content with MathML namespace promise_test: Unhandled rejection with value: object "TypeError: math[method] is not a function. (In 'math[method]()', 'math[method]' is undefined)"
-FAIL streamHTMLUnsafe on <math> parses MathML content with MathML namespace promise_test: Unhandled rejection with value: object "TypeError: math[method] is not a function. (In 'math[method]()', 'math[method]' is undefined)"
-FAIL streamAppendHTMLUnsafe on <math> parses MathML content with MathML namespace promise_test: Unhandled rejection with value: object "TypeError: math[method] is not a function. (In 'math[method]()', 'math[method]' is undefined)"
-FAIL streamPrependHTMLUnsafe on <math> parses MathML content with MathML namespace promise_test: Unhandled rejection with value: object "TypeError: math[method] is not a function. (In 'math[method]()', 'math[method]' is undefined)"
-FAIL streamBeforeHTML targeting child in <tr> context promise_test: Unhandled rejection with value: object "TypeError: initialTd[method] is not a function. (In 'initialTd[method]()', 'initialTd[method]' is undefined)"
-FAIL streamBeforeHTML targeting child in <svg> context promise_test: Unhandled rejection with value: object "TypeError: initialRect[method] is not a function. (In 'initialRect[method]()', 'initialRect[method]' is undefined)"
-FAIL streamAfterHTML targeting child in <tr> context promise_test: Unhandled rejection with value: object "TypeError: initialTd[method] is not a function. (In 'initialTd[method]()', 'initialTd[method]' is undefined)"
-FAIL streamAfterHTML targeting child in <svg> context promise_test: Unhandled rejection with value: object "TypeError: initialRect[method] is not a function. (In 'initialRect[method]()', 'initialRect[method]' is undefined)"
-FAIL streamReplaceWithHTML targeting child in <tr> context promise_test: Unhandled rejection with value: object "TypeError: initialTd[method] is not a function. (In 'initialTd[method]()', 'initialTd[method]' is undefined)"
-FAIL streamReplaceWithHTML targeting child in <svg> context promise_test: Unhandled rejection with value: object "TypeError: initialRect[method] is not a function. (In 'initialRect[method]()', 'initialRect[method]' is undefined)"
-FAIL streamBeforeHTMLUnsafe targeting child in <tr> context promise_test: Unhandled rejection with value: object "TypeError: initialTd[method] is not a function. (In 'initialTd[method]()', 'initialTd[method]' is undefined)"
-FAIL streamBeforeHTMLUnsafe targeting child in <svg> context promise_test: Unhandled rejection with value: object "TypeError: initialRect[method] is not a function. (In 'initialRect[method]()', 'initialRect[method]' is undefined)"
-FAIL streamAfterHTMLUnsafe targeting child in <tr> context promise_test: Unhandled rejection with value: object "TypeError: initialTd[method] is not a function. (In 'initialTd[method]()', 'initialTd[method]' is undefined)"
-FAIL streamAfterHTMLUnsafe targeting child in <svg> context promise_test: Unhandled rejection with value: object "TypeError: initialRect[method] is not a function. (In 'initialRect[method]()', 'initialRect[method]' is undefined)"
-FAIL streamReplaceWithHTMLUnsafe targeting child in <tr> context promise_test: Unhandled rejection with value: object "TypeError: initialTd[method] is not a function. (In 'initialTd[method]()', 'initialTd[method]' is undefined)"
-FAIL streamReplaceWithHTMLUnsafe targeting child in <svg> context promise_test: Unhandled rejection with value: object "TypeError: initialRect[method] is not a function. (In 'initialRect[method]()', 'initialRect[method]' is undefined)"
+PASS streamHTML on <table> creates <tbody> and rows
+PASS streamHTML on <tbody> parses <tr> children directly
+PASS streamHTML on <tr> parses <td> and <th> children directly
+PASS streamAppendHTML on <table> creates <tbody> and rows
+PASS streamAppendHTML on <tbody> parses <tr> children directly
+PASS streamAppendHTML on <tr> parses <td> and <th> children directly
+PASS streamPrependHTML on <table> creates <tbody> and rows
+PASS streamPrependHTML on <tbody> parses <tr> children directly
+PASS streamPrependHTML on <tr> parses <td> and <th> children directly
+PASS streamHTMLUnsafe on <table> creates <tbody> and rows
+PASS streamHTMLUnsafe on <tbody> parses <tr> children directly
+PASS streamHTMLUnsafe on <tr> parses <td> and <th> children directly
+PASS streamAppendHTMLUnsafe on <table> creates <tbody> and rows
+PASS streamAppendHTMLUnsafe on <tbody> parses <tr> children directly
+PASS streamAppendHTMLUnsafe on <tr> parses <td> and <th> children directly
+PASS streamPrependHTMLUnsafe on <table> creates <tbody> and rows
+PASS streamPrependHTMLUnsafe on <tbody> parses <tr> children directly
+PASS streamPrependHTMLUnsafe on <tr> parses <td> and <th> children directly
+PASS streamHTML on <select> parses <option> and <optgroup>
+PASS streamHTML on <option> parses text and character references
+PASS streamAppendHTML on <select> parses <option> and <optgroup>
+PASS streamAppendHTML on <option> parses text and character references
+PASS streamPrependHTML on <select> parses <option> and <optgroup>
+PASS streamPrependHTML on <option> parses text and character references
+PASS streamHTMLUnsafe on <select> parses <option> and <optgroup>
+PASS streamHTMLUnsafe on <option> parses text and character references
+PASS streamAppendHTMLUnsafe on <select> parses <option> and <optgroup>
+PASS streamAppendHTMLUnsafe on <option> parses text and character references
+PASS streamPrependHTMLUnsafe on <select> parses <option> and <optgroup>
+PASS streamPrependHTMLUnsafe on <option> parses text and character references
+PASS streamHTML on <svg> parses foreign content with correct SVG/HTML namespaces
+PASS streamAppendHTML on <svg> parses foreign content with correct SVG/HTML namespaces
+PASS streamPrependHTML on <svg> parses foreign content with correct SVG/HTML namespaces
+PASS streamHTMLUnsafe on <svg> parses foreign content with correct SVG/HTML namespaces
+PASS streamAppendHTMLUnsafe on <svg> parses foreign content with correct SVG/HTML namespaces
+PASS streamPrependHTMLUnsafe on <svg> parses foreign content with correct SVG/HTML namespaces
+PASS streamHTML on <math> parses MathML content with MathML namespace
+PASS streamAppendHTML on <math> parses MathML content with MathML namespace
+PASS streamPrependHTML on <math> parses MathML content with MathML namespace
+PASS streamHTMLUnsafe on <math> parses MathML content with MathML namespace
+PASS streamAppendHTMLUnsafe on <math> parses MathML content with MathML namespace
+PASS streamPrependHTMLUnsafe on <math> parses MathML content with MathML namespace
+PASS streamBeforeHTML targeting child in <tr> context
+PASS streamBeforeHTML targeting child in <svg> context
+PASS streamAfterHTML targeting child in <tr> context
+PASS streamAfterHTML targeting child in <svg> context
+PASS streamReplaceWithHTML targeting child in <tr> context
+PASS streamReplaceWithHTML targeting child in <svg> context
+PASS streamBeforeHTMLUnsafe targeting child in <tr> context
+PASS streamBeforeHTMLUnsafe targeting child in <svg> context
+PASS streamAfterHTMLUnsafe targeting child in <tr> context
+PASS streamAfterHTMLUnsafe targeting child in <svg> context
+PASS streamReplaceWithHTMLUnsafe targeting child in <tr> context
+PASS streamReplaceWithHTMLUnsafe targeting child in <svg> context
 

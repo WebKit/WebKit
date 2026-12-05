@@ -1,14 +1,16 @@
+content
 
-FAIL element.streamAppendHTMLUnsafe with defer/async scripts promise_test: Unhandled rejection with value: object "TypeError: placeholder[method] is not a function. (In 'placeholder[method]({ runScripts: true })', 'placeholder[method]' is undefined)"
-FAIL element.streamAppendHTMLUnsafe: defer and module scripts run after close() resolves, one per task promise_test: Unhandled rejection with value: object "TypeError: placeholder[method] is not a function. (In 'placeholder[method]({ runScripts: true })', 'placeholder[method]' is undefined)"
-FAIL element.streamAppendHTMLUnsafe: inline defer, importmap, and speculationrules scripts promise_test: Unhandled rejection with value: object "TypeError: placeholder[method] is not a function. (In 'placeholder[method]({ runScripts: true })', 'placeholder[method]' is undefined)"
-FAIL element.streamAppendHTMLUnsafe: async scripts do not block parsing and run in load order promise_test: Unhandled rejection with value: object "TypeError: placeholder[method] is not a function. (In 'placeholder[method]({ runScripts: true })', 'placeholder[method]' is undefined)"
-FAIL element.streamAppendHTMLUnsafe with defer/module scripts should not execute on abort promise_test: Unhandled rejection with value: object "TypeError: placeholder[method] is not a function. (In 'placeholder[method]({ runScripts: true })', 'placeholder[method]' is undefined)"
-FAIL element.streamAppendHTMLUnsafe should not modify Document readyState promise_test: Unhandled rejection with value: object "TypeError: placeholder[method] is not a function. (In 'placeholder[method]({ runScripts: true })', 'placeholder[method]' is undefined)"
-FAIL element.streamHTMLUnsafe with defer/async scripts promise_test: Unhandled rejection with value: object "TypeError: placeholder[method] is not a function. (In 'placeholder[method]({ runScripts: true })', 'placeholder[method]' is undefined)"
-FAIL element.streamHTMLUnsafe: defer and module scripts run after close() resolves, one per task promise_test: Unhandled rejection with value: object "TypeError: placeholder[method] is not a function. (In 'placeholder[method]({ runScripts: true })', 'placeholder[method]' is undefined)"
-FAIL element.streamHTMLUnsafe: inline defer, importmap, and speculationrules scripts promise_test: Unhandled rejection with value: object "TypeError: placeholder[method] is not a function. (In 'placeholder[method]({ runScripts: true })', 'placeholder[method]' is undefined)"
-FAIL element.streamHTMLUnsafe: async scripts do not block parsing and run in load order promise_test: Unhandled rejection with value: object "TypeError: placeholder[method] is not a function. (In 'placeholder[method]({ runScripts: true })', 'placeholder[method]' is undefined)"
-FAIL element.streamHTMLUnsafe with defer/module scripts should not execute on abort promise_test: Unhandled rejection with value: object "TypeError: placeholder[method] is not a function. (In 'placeholder[method]({ runScripts: true })', 'placeholder[method]' is undefined)"
-FAIL element.streamHTMLUnsafe should not modify Document readyState promise_test: Unhandled rejection with value: object "TypeError: placeholder[method] is not a function. (In 'placeholder[method]({ runScripts: true })', 'placeholder[method]' is undefined)"
+
+FAIL element.streamAppendHTMLUnsafe with defer/async scripts assert_array_equals: lengths differ, expected array ["immediate"] length 1, got ["defer", "immediate"] length 2
+FAIL element.streamAppendHTMLUnsafe: defer and module scripts run after close() resolves, one per task assert_array_equals: Defer and module scripts must not run before close() lengths differ, expected array [] length 0, got ["d1", "d1-microtask", "d2", "d2-microtask", "module", "module-microtask"] length 6
+PASS element.streamAppendHTMLUnsafe: inline defer, importmap, and speculationrules scripts
+PASS element.streamAppendHTMLUnsafe: async scripts do not block parsing and run in load order
+FAIL element.streamAppendHTMLUnsafe with defer/module scripts should not execute on abort assert_array_equals: lengths differ, expected array [] length 0, got ["defer", "module"] length 2
+PASS element.streamAppendHTMLUnsafe should not modify Document readyState
+FAIL element.streamHTMLUnsafe with defer/async scripts assert_array_equals: lengths differ, expected array ["immediate"] length 1, got ["defer", "immediate"] length 2
+FAIL element.streamHTMLUnsafe: defer and module scripts run after close() resolves, one per task assert_array_equals: Defer and module scripts must not run before close() lengths differ, expected array [] length 0, got ["d1", "d1-microtask", "d2", "d2-microtask", "module", "module-microtask"] length 6
+PASS element.streamHTMLUnsafe: inline defer, importmap, and speculationrules scripts
+PASS element.streamHTMLUnsafe: async scripts do not block parsing and run in load order
+FAIL element.streamHTMLUnsafe with defer/module scripts should not execute on abort assert_array_equals: lengths differ, expected array [] length 0, got ["defer", "module"] length 2
+PASS element.streamHTMLUnsafe should not modify Document readyState
 

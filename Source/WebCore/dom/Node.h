@@ -27,6 +27,7 @@
 #include <WebCore/EventTarget.h>
 #include <WebCore/NodeIdentifier.h>
 #include <WebCore/NodeType.h>
+#include <WebCore/SetHTMLUnsafeOptions.h>
 #include <WebCore/StyleValidity.h>
 #include <WebCore/WebCoreOpaqueRoot.h>
 #include <wtf/CheckedPtr.h>
@@ -76,9 +77,12 @@ class SVGQualifiedName;
 class ShadowRoot;
 class TouchEvent;
 class TreeScope;
+class TrustedHTML;
 class WebCoreOpaqueRoot;
 
 struct SerializedNode;
+struct SetHTMLOptions;
+class TrustedHTMLParserOptions;
 
 enum class TextDirection : bool;
 
@@ -96,6 +100,7 @@ WTF_ALLOW_COMPACT_POINTERS_TO_INCOMPLETE_TYPE(WebCore::NodeRareData);
 namespace WebCore {
 
 class JSDOMGlobalObject;
+class WritableStream;
 
 enum class MutationObserverOptionType : uint8_t;
 enum class TaskSource : uint8_t;
@@ -220,6 +225,21 @@ public:
     ExceptionOr<void> after(FixedVector<NodeOrString>&&);
     ExceptionOr<void> replaceWith(FixedVector<NodeOrString>&&);
     WEBCORE_EXPORT ExceptionOr<void> remove();
+
+    // https://html.spec.whatwg.org/multipage/dynamic-markup-insertion.html#html-insertion-methods
+    ExceptionOr<Ref<WritableStream>> streamBeforeHTML(JSDOMGlobalObject&, SetHTMLOptions&&);
+    ExceptionOr<Ref<WritableStream>> streamBeforeHTMLUnsafe(JSDOMGlobalObject&, Variant<Ref<TrustedHTMLParserOptions>, SetHTMLUnsafeOptions>&&);
+    ExceptionOr<Ref<WritableStream>> streamAfterHTML(JSDOMGlobalObject&, SetHTMLOptions&&);
+    ExceptionOr<Ref<WritableStream>> streamAfterHTMLUnsafe(JSDOMGlobalObject&, Variant<Ref<TrustedHTMLParserOptions>, SetHTMLUnsafeOptions>&&);
+    ExceptionOr<Ref<WritableStream>> streamReplaceWithHTML(JSDOMGlobalObject&, SetHTMLOptions&&);
+    ExceptionOr<Ref<WritableStream>> streamReplaceWithHTMLUnsafe(JSDOMGlobalObject&, Variant<Ref<TrustedHTMLParserOptions>, SetHTMLUnsafeOptions>&&);
+    ExceptionOr<void> beforeHTML(String&&, SetHTMLOptions&&);
+    ExceptionOr<void> afterHTML(String&&, SetHTMLOptions&&);
+    ExceptionOr<void> replaceWithHTML(String&&, SetHTMLOptions&&);
+    ExceptionOr<void> beforeHTMLUnsafe(Variant<Ref<TrustedHTML>, String>&&, Variant<Ref<TrustedHTMLParserOptions>, SetHTMLUnsafeOptions>&&);
+    ExceptionOr<void> afterHTMLUnsafe(Variant<Ref<TrustedHTML>, String>&&, Variant<Ref<TrustedHTMLParserOptions>, SetHTMLUnsafeOptions>&&);
+    ExceptionOr<void> replaceWithHTMLUnsafe(Variant<Ref<TrustedHTML>, String>&&, Variant<Ref<TrustedHTMLParserOptions>, SetHTMLUnsafeOptions>&&);
+    ExceptionOr<RefPtr<ContainerNode>> parentForHTMLInsertion();
 
     // Other methods (not part of DOM)
 

@@ -1,72 +1,72 @@
 
-FAIL streamAppendHTML without a ref node promise_test: Unhandled rejection with value: object "TypeError: parent[method_name] is not a function. (In 'parent[method_name]()', 'parent[method_name]' is undefined)"
-FAIL streamPrependHTML without a ref node promise_test: Unhandled rejection with value: object "TypeError: parent[method_name] is not a function. (In 'parent[method_name]()', 'parent[method_name]' is undefined)"
-FAIL streamBeforeHTML with a ref_node at end promise_test: Unhandled rejection with value: object "TypeError: ref_node[method_name] is not a function. (In 'ref_node[method_name]()', 'ref_node[method_name]' is undefined)"
-FAIL streamBeforeHTML with a ref_node in the middle promise_test: Unhandled rejection with value: object "TypeError: ref_node[method_name] is not a function. (In 'ref_node[method_name]()', 'ref_node[method_name]' is undefined)"
-FAIL streamReplaceWithHTML with a ref_node at end promise_test: Unhandled rejection with value: object "TypeError: placeholder[method_name] is not a function. (In 'placeholder[method_name]()', 'placeholder[method_name]' is undefined)"
-FAIL streamReplaceWithHTML with a ref_node in the middle promise_test: Unhandled rejection with value: object "TypeError: placeholder[method_name] is not a function. (In 'placeholder[method_name]()', 'placeholder[method_name]' is undefined)"
-FAIL streamAfterHTML with a ref_node at end promise_test: Unhandled rejection with value: object "TypeError: ref_node.previousSibling[method_name] is not a function. (In 'ref_node.previousSibling[method_name]()', 'ref_node.previousSibling[method_name]' is undefined)"
-FAIL streamAfterHTML with a ref_node in the middle promise_test: Unhandled rejection with value: object "TypeError: ref_node.previousSibling[method_name] is not a function. (In 'ref_node.previousSibling[method_name]()', 'ref_node.previousSibling[method_name]' is undefined)"
-FAIL streamBeforeHTML with a ref_node at start promise_test: Unhandled rejection with value: object "TypeError: ref_node[method_name] is not a function. (In 'ref_node[method_name]()', 'ref_node[method_name]' is undefined)"
-FAIL streamBeforeHTML should reject if ref node is removed promise_test: Unhandled rejection with value: object "TypeError: ref_node[method_name] is not a function. (In 'ref_node[method_name]()', 'ref_node[method_name]' is undefined)"
-FAIL streamBeforeHTML should reject if ref node is no longer child of the same parent promise_test: Unhandled rejection with value: object "TypeError: ref_node[method_name] is not a function. (In 'ref_node[method_name]()', 'ref_node[method_name]' is undefined)"
-FAIL streamBeforeHTML with a comment ref_node promise_test: Unhandled rejection with value: object "TypeError: ref_node[method_name] is not a function. (In 'ref_node[method_name]()', 'ref_node[method_name]' is undefined)"
-FAIL streamBeforeHTML with a text ref_node promise_test: Unhandled rejection with value: object "TypeError: ref_node[method_name] is not a function. (In 'ref_node[method_name]()', 'ref_node[method_name]' is undefined)"
-FAIL streamBeforeHTML in a ShadowRoot promise_test: Unhandled rejection with value: object "TypeError: ref_node[method_name] is not a function. (In 'ref_node[method_name]()', 'ref_node[method_name]' is undefined)"
-FAIL streamBeforeHTML: chunk toString() removing ref_node rejects with HierarchyRequestError promise_test: Unhandled rejection with value: object "TypeError: ref_node[method_name] is not a function. (In 'ref_node[method_name]()', 'ref_node[method_name]' is undefined)"
-FAIL streamReplaceWithHTML with a ref_node at start promise_test: Unhandled rejection with value: object "TypeError: placeholder[method_name] is not a function. (In 'placeholder[method_name]()', 'placeholder[method_name]' is undefined)"
-FAIL streamReplaceWithHTML should reject if ref node is removed promise_test: Unhandled rejection with value: object "TypeError: placeholder[method_name] is not a function. (In 'placeholder[method_name]()', 'placeholder[method_name]' is undefined)"
-FAIL streamReplaceWithHTML should reject if ref node is no longer child of the same parent promise_test: Unhandled rejection with value: object "TypeError: placeholder[method_name] is not a function. (In 'placeholder[method_name]()', 'placeholder[method_name]' is undefined)"
-FAIL streamReplaceWithHTML with a comment ref_node promise_test: Unhandled rejection with value: object "TypeError: placeholder[method_name] is not a function. (In 'placeholder[method_name]()', 'placeholder[method_name]' is undefined)"
-FAIL streamReplaceWithHTML with a text ref_node promise_test: Unhandled rejection with value: object "TypeError: placeholder[method_name] is not a function. (In 'placeholder[method_name]()', 'placeholder[method_name]' is undefined)"
-FAIL streamReplaceWithHTML in a ShadowRoot promise_test: Unhandled rejection with value: object "TypeError: placeholder[method_name] is not a function. (In 'placeholder[method_name]()', 'placeholder[method_name]' is undefined)"
-FAIL streamReplaceWithHTML: chunk toString() removing ref_node rejects with HierarchyRequestError promise_test: Unhandled rejection with value: object "TypeError: placeholder[method_name] is not a function. (In 'placeholder[method_name]()', 'placeholder[method_name]' is undefined)"
-FAIL streamPrependHTML with a ref_node at start promise_test: Unhandled rejection with value: object "TypeError: parent[method_name] is not a function. (In 'parent[method_name]()', 'parent[method_name]' is undefined)"
-FAIL streamPrependHTML should reject if ref node is removed promise_test: Unhandled rejection with value: object "TypeError: parent[method_name] is not a function. (In 'parent[method_name]()', 'parent[method_name]' is undefined)"
-FAIL streamPrependHTML should reject if ref node is no longer child of the same parent promise_test: Unhandled rejection with value: object "TypeError: parent[method_name] is not a function. (In 'parent[method_name]()', 'parent[method_name]' is undefined)"
-FAIL streamPrependHTML with a comment ref_node promise_test: Unhandled rejection with value: object "TypeError: parent[method_name] is not a function. (In 'parent[method_name]()', 'parent[method_name]' is undefined)"
-FAIL streamPrependHTML with a text ref_node promise_test: Unhandled rejection with value: object "TypeError: parent[method_name] is not a function. (In 'parent[method_name]()', 'parent[method_name]' is undefined)"
-FAIL streamPrependHTML in a ShadowRoot promise_test: Unhandled rejection with value: object "TypeError: parent[method_name] is not a function. (In 'parent[method_name]()', 'parent[method_name]' is undefined)"
-FAIL streamPrependHTML: chunk toString() removing ref_node rejects with HierarchyRequestError promise_test: Unhandled rejection with value: object "TypeError: parent[method_name] is not a function. (In 'parent[method_name]()', 'parent[method_name]' is undefined)"
-FAIL streamAppendHTMLUnsafe without a ref node promise_test: Unhandled rejection with value: object "TypeError: parent[method_name] is not a function. (In 'parent[method_name]()', 'parent[method_name]' is undefined)"
-FAIL streamPrependHTMLUnsafe without a ref node promise_test: Unhandled rejection with value: object "TypeError: parent[method_name] is not a function. (In 'parent[method_name]()', 'parent[method_name]' is undefined)"
-FAIL streamBeforeHTMLUnsafe with a ref_node at end promise_test: Unhandled rejection with value: object "TypeError: ref_node[method_name] is not a function. (In 'ref_node[method_name]()', 'ref_node[method_name]' is undefined)"
-FAIL streamBeforeHTMLUnsafe with a ref_node in the middle promise_test: Unhandled rejection with value: object "TypeError: ref_node[method_name] is not a function. (In 'ref_node[method_name]()', 'ref_node[method_name]' is undefined)"
-FAIL streamReplaceWithHTMLUnsafe with a ref_node at end promise_test: Unhandled rejection with value: object "TypeError: placeholder[method_name] is not a function. (In 'placeholder[method_name]()', 'placeholder[method_name]' is undefined)"
-FAIL streamReplaceWithHTMLUnsafe with a ref_node in the middle promise_test: Unhandled rejection with value: object "TypeError: placeholder[method_name] is not a function. (In 'placeholder[method_name]()', 'placeholder[method_name]' is undefined)"
-FAIL streamAfterHTMLUnsafe with a ref_node at end promise_test: Unhandled rejection with value: object "TypeError: ref_node.previousSibling[method_name] is not a function. (In 'ref_node.previousSibling[method_name]()', 'ref_node.previousSibling[method_name]' is undefined)"
-FAIL streamAfterHTMLUnsafe with a ref_node in the middle promise_test: Unhandled rejection with value: object "TypeError: ref_node.previousSibling[method_name] is not a function. (In 'ref_node.previousSibling[method_name]()', 'ref_node.previousSibling[method_name]' is undefined)"
-FAIL streamBeforeHTMLUnsafe with a ref_node at start promise_test: Unhandled rejection with value: object "TypeError: ref_node[method_name] is not a function. (In 'ref_node[method_name]()', 'ref_node[method_name]' is undefined)"
-FAIL streamBeforeHTMLUnsafe should reject if ref node is removed promise_test: Unhandled rejection with value: object "TypeError: ref_node[method_name] is not a function. (In 'ref_node[method_name]()', 'ref_node[method_name]' is undefined)"
-FAIL streamBeforeHTMLUnsafe should reject if ref node is no longer child of the same parent promise_test: Unhandled rejection with value: object "TypeError: ref_node[method_name] is not a function. (In 'ref_node[method_name]()', 'ref_node[method_name]' is undefined)"
-FAIL streamBeforeHTMLUnsafe with a comment ref_node promise_test: Unhandled rejection with value: object "TypeError: ref_node[method_name] is not a function. (In 'ref_node[method_name]()', 'ref_node[method_name]' is undefined)"
-FAIL streamBeforeHTMLUnsafe with a text ref_node promise_test: Unhandled rejection with value: object "TypeError: ref_node[method_name] is not a function. (In 'ref_node[method_name]()', 'ref_node[method_name]' is undefined)"
-FAIL streamBeforeHTMLUnsafe in a ShadowRoot promise_test: Unhandled rejection with value: object "TypeError: ref_node[method_name] is not a function. (In 'ref_node[method_name]()', 'ref_node[method_name]' is undefined)"
-FAIL streamBeforeHTMLUnsafe: chunk toString() removing ref_node rejects with HierarchyRequestError promise_test: Unhandled rejection with value: object "TypeError: ref_node[method_name] is not a function. (In 'ref_node[method_name]()', 'ref_node[method_name]' is undefined)"
-FAIL streamReplaceWithHTMLUnsafe with a ref_node at start promise_test: Unhandled rejection with value: object "TypeError: placeholder[method_name] is not a function. (In 'placeholder[method_name]()', 'placeholder[method_name]' is undefined)"
-FAIL streamReplaceWithHTMLUnsafe should reject if ref node is removed promise_test: Unhandled rejection with value: object "TypeError: placeholder[method_name] is not a function. (In 'placeholder[method_name]()', 'placeholder[method_name]' is undefined)"
-FAIL streamReplaceWithHTMLUnsafe should reject if ref node is no longer child of the same parent promise_test: Unhandled rejection with value: object "TypeError: placeholder[method_name] is not a function. (In 'placeholder[method_name]()', 'placeholder[method_name]' is undefined)"
-FAIL streamReplaceWithHTMLUnsafe with a comment ref_node promise_test: Unhandled rejection with value: object "TypeError: placeholder[method_name] is not a function. (In 'placeholder[method_name]()', 'placeholder[method_name]' is undefined)"
-FAIL streamReplaceWithHTMLUnsafe with a text ref_node promise_test: Unhandled rejection with value: object "TypeError: placeholder[method_name] is not a function. (In 'placeholder[method_name]()', 'placeholder[method_name]' is undefined)"
-FAIL streamReplaceWithHTMLUnsafe in a ShadowRoot promise_test: Unhandled rejection with value: object "TypeError: placeholder[method_name] is not a function. (In 'placeholder[method_name]()', 'placeholder[method_name]' is undefined)"
-FAIL streamReplaceWithHTMLUnsafe: chunk toString() removing ref_node rejects with HierarchyRequestError promise_test: Unhandled rejection with value: object "TypeError: placeholder[method_name] is not a function. (In 'placeholder[method_name]()', 'placeholder[method_name]' is undefined)"
-FAIL streamPrependHTMLUnsafe with a ref_node at start promise_test: Unhandled rejection with value: object "TypeError: parent[method_name] is not a function. (In 'parent[method_name]()', 'parent[method_name]' is undefined)"
-FAIL streamPrependHTMLUnsafe should reject if ref node is removed promise_test: Unhandled rejection with value: object "TypeError: parent[method_name] is not a function. (In 'parent[method_name]()', 'parent[method_name]' is undefined)"
-FAIL streamPrependHTMLUnsafe should reject if ref node is no longer child of the same parent promise_test: Unhandled rejection with value: object "TypeError: parent[method_name] is not a function. (In 'parent[method_name]()', 'parent[method_name]' is undefined)"
-FAIL streamPrependHTMLUnsafe with a comment ref_node promise_test: Unhandled rejection with value: object "TypeError: parent[method_name] is not a function. (In 'parent[method_name]()', 'parent[method_name]' is undefined)"
-FAIL streamPrependHTMLUnsafe with a text ref_node promise_test: Unhandled rejection with value: object "TypeError: parent[method_name] is not a function. (In 'parent[method_name]()', 'parent[method_name]' is undefined)"
-FAIL streamPrependHTMLUnsafe in a ShadowRoot promise_test: Unhandled rejection with value: object "TypeError: parent[method_name] is not a function. (In 'parent[method_name]()', 'parent[method_name]' is undefined)"
-FAIL streamPrependHTMLUnsafe: chunk toString() removing ref_node rejects with HierarchyRequestError promise_test: Unhandled rejection with value: object "TypeError: parent[method_name] is not a function. (In 'parent[method_name]()', 'parent[method_name]' is undefined)"
-FAIL streamBeforeHTMLUnsafe: displacing ref_node mid-chunk drops subsequent nodes/subtrees/text/comments and close() resolves promise_test: Unhandled rejection with value: object "TypeError: ref_node[method_name] is not a function. (In 'ref_node[method_name](options)', 'ref_node[method_name]' is undefined)"
-FAIL streamBeforeHTMLUnsafe: displacing ref_node mid-chunk with sanitizer and replaceWithChildrenElements drops nodes and rejects next write promise_test: Unhandled rejection with value: object "TypeError: ref_node[method_name] is not a function. (In 'ref_node[method_name](options)', 'ref_node[method_name]' is undefined)"
-FAIL streamBeforeHTMLUnsafe: moving ref_node back into parent before next write allows stream to continue promise_test: Unhandled rejection with value: object "TypeError: ref_node[method_name] is not a function. (In 'ref_node[method_name](options)', 'ref_node[method_name]' is undefined)"
-FAIL streamReplaceWithHTMLUnsafe: displacing ref_node mid-chunk drops subsequent nodes/subtrees/text/comments and close() resolves promise_test: Unhandled rejection with value: object "TypeError: placeholder[method_name] is not a function. (In 'placeholder[method_name](options)', 'placeholder[method_name]' is undefined)"
-FAIL streamReplaceWithHTMLUnsafe: displacing ref_node mid-chunk with sanitizer and replaceWithChildrenElements drops nodes and rejects next write promise_test: Unhandled rejection with value: object "TypeError: placeholder[method_name] is not a function. (In 'placeholder[method_name](options)', 'placeholder[method_name]' is undefined)"
-FAIL streamReplaceWithHTMLUnsafe: moving ref_node back into parent before next write allows stream to continue promise_test: Unhandled rejection with value: object "TypeError: placeholder[method_name] is not a function. (In 'placeholder[method_name](options)', 'placeholder[method_name]' is undefined)"
-FAIL streamPrependHTMLUnsafe: displacing ref_node mid-chunk drops subsequent nodes/subtrees/text/comments and close() resolves promise_test: Unhandled rejection with value: object "TypeError: parent[method_name] is not a function. (In 'parent[method_name](options)', 'parent[method_name]' is undefined)"
-FAIL streamPrependHTMLUnsafe: displacing ref_node mid-chunk with sanitizer and replaceWithChildrenElements drops nodes and rejects next write promise_test: Unhandled rejection with value: object "TypeError: parent[method_name] is not a function. (In 'parent[method_name](options)', 'parent[method_name]' is undefined)"
-FAIL streamPrependHTMLUnsafe: moving ref_node back into parent before next write allows stream to continue promise_test: Unhandled rejection with value: object "TypeError: parent[method_name] is not a function. (In 'parent[method_name](options)', 'parent[method_name]' is undefined)"
-FAIL streamHTMLUnsafe: disconnecting target mid-stream continues inserting nodes into target without running scripts promise_test: Unhandled rejection with value: object "TypeError: target[method] is not a function. (In 'target[method]({ runScripts: true })', 'target[method]' is undefined)"
-FAIL streamAppendHTMLUnsafe: disconnecting target mid-stream continues inserting nodes into target without running scripts promise_test: Unhandled rejection with value: object "TypeError: target[method] is not a function. (In 'target[method]({ runScripts: true })', 'target[method]' is undefined)"
-FAIL streamPrependHTMLUnsafe: disconnecting target mid-stream continues inserting nodes into target without running scripts promise_test: Unhandled rejection with value: object "TypeError: target[method] is not a function. (In 'target[method]({ runScripts: true })', 'target[method]' is undefined)"
+PASS streamAppendHTML without a ref node
+PASS streamPrependHTML without a ref node
+PASS streamBeforeHTML with a ref_node at end
+PASS streamBeforeHTML with a ref_node in the middle
+PASS streamReplaceWithHTML with a ref_node at end
+PASS streamReplaceWithHTML with a ref_node in the middle
+PASS streamAfterHTML with a ref_node at end
+PASS streamAfterHTML with a ref_node in the middle
+PASS streamBeforeHTML with a ref_node at start
+PASS streamBeforeHTML should reject if ref node is removed
+PASS streamBeforeHTML should reject if ref node is no longer child of the same parent
+PASS streamBeforeHTML with a comment ref_node
+PASS streamBeforeHTML with a text ref_node
+PASS streamBeforeHTML in a ShadowRoot
+PASS streamBeforeHTML: chunk toString() removing ref_node rejects with HierarchyRequestError
+PASS streamReplaceWithHTML with a ref_node at start
+PASS streamReplaceWithHTML should reject if ref node is removed
+PASS streamReplaceWithHTML should reject if ref node is no longer child of the same parent
+PASS streamReplaceWithHTML with a comment ref_node
+PASS streamReplaceWithHTML with a text ref_node
+PASS streamReplaceWithHTML in a ShadowRoot
+PASS streamReplaceWithHTML: chunk toString() removing ref_node rejects with HierarchyRequestError
+PASS streamPrependHTML with a ref_node at start
+PASS streamPrependHTML should reject if ref node is removed
+PASS streamPrependHTML should reject if ref node is no longer child of the same parent
+PASS streamPrependHTML with a comment ref_node
+PASS streamPrependHTML with a text ref_node
+PASS streamPrependHTML in a ShadowRoot
+PASS streamPrependHTML: chunk toString() removing ref_node rejects with HierarchyRequestError
+PASS streamAppendHTMLUnsafe without a ref node
+PASS streamPrependHTMLUnsafe without a ref node
+PASS streamBeforeHTMLUnsafe with a ref_node at end
+PASS streamBeforeHTMLUnsafe with a ref_node in the middle
+PASS streamReplaceWithHTMLUnsafe with a ref_node at end
+PASS streamReplaceWithHTMLUnsafe with a ref_node in the middle
+PASS streamAfterHTMLUnsafe with a ref_node at end
+PASS streamAfterHTMLUnsafe with a ref_node in the middle
+PASS streamBeforeHTMLUnsafe with a ref_node at start
+PASS streamBeforeHTMLUnsafe should reject if ref node is removed
+PASS streamBeforeHTMLUnsafe should reject if ref node is no longer child of the same parent
+PASS streamBeforeHTMLUnsafe with a comment ref_node
+PASS streamBeforeHTMLUnsafe with a text ref_node
+PASS streamBeforeHTMLUnsafe in a ShadowRoot
+PASS streamBeforeHTMLUnsafe: chunk toString() removing ref_node rejects with HierarchyRequestError
+PASS streamReplaceWithHTMLUnsafe with a ref_node at start
+PASS streamReplaceWithHTMLUnsafe should reject if ref node is removed
+PASS streamReplaceWithHTMLUnsafe should reject if ref node is no longer child of the same parent
+PASS streamReplaceWithHTMLUnsafe with a comment ref_node
+PASS streamReplaceWithHTMLUnsafe with a text ref_node
+PASS streamReplaceWithHTMLUnsafe in a ShadowRoot
+PASS streamReplaceWithHTMLUnsafe: chunk toString() removing ref_node rejects with HierarchyRequestError
+PASS streamPrependHTMLUnsafe with a ref_node at start
+PASS streamPrependHTMLUnsafe should reject if ref node is removed
+PASS streamPrependHTMLUnsafe should reject if ref node is no longer child of the same parent
+PASS streamPrependHTMLUnsafe with a comment ref_node
+PASS streamPrependHTMLUnsafe with a text ref_node
+PASS streamPrependHTMLUnsafe in a ShadowRoot
+PASS streamPrependHTMLUnsafe: chunk toString() removing ref_node rejects with HierarchyRequestError
+FAIL streamBeforeHTMLUnsafe: displacing ref_node mid-chunk drops subsequent nodes/subtrees/text/comments and close() resolves assert_equals: Dropped element must not be in other_parent expected null but got Element node <p><b>x</b></p>
+FAIL streamBeforeHTMLUnsafe: displacing ref_node mid-chunk with sanitizer and replaceWithChildrenElements drops nodes and rejects next write assert_equals: Sanitizer path must drop (not append) when ref_node is displaced, including inside replaceWithChildrenElements expected null but got Element node <p><b>x</b></p>
+FAIL streamBeforeHTMLUnsafe: moving ref_node back into parent before next write allows stream to continue assert_equals: expected null but got Element node <p>dropped</p>
+FAIL streamReplaceWithHTMLUnsafe: displacing ref_node mid-chunk drops subsequent nodes/subtrees/text/comments and close() resolves assert_equals: Dropped element must not be in other_parent expected null but got Element node <p><b>x</b></p>
+FAIL streamReplaceWithHTMLUnsafe: displacing ref_node mid-chunk with sanitizer and replaceWithChildrenElements drops nodes and rejects next write assert_equals: Sanitizer path must drop (not append) when ref_node is displaced, including inside replaceWithChildrenElements expected null but got Element node <p><b>x</b></p>
+FAIL streamReplaceWithHTMLUnsafe: moving ref_node back into parent before next write allows stream to continue assert_equals: expected null but got Element node <p>dropped</p>
+FAIL streamPrependHTMLUnsafe: displacing ref_node mid-chunk drops subsequent nodes/subtrees/text/comments and close() resolves assert_equals: Dropped element must not be in other_parent expected null but got Element node <p><b>x</b></p>
+FAIL streamPrependHTMLUnsafe: displacing ref_node mid-chunk with sanitizer and replaceWithChildrenElements drops nodes and rejects next write assert_equals: Sanitizer path must drop (not append) when ref_node is displaced, including inside replaceWithChildrenElements expected null but got Element node <p><b>x</b></p>
+FAIL streamPrependHTMLUnsafe: moving ref_node back into parent before next write allows stream to continue assert_equals: expected null but got Element node <p>dropped</p>
+PASS streamHTMLUnsafe: disconnecting target mid-stream continues inserting nodes into target without running scripts
+PASS streamAppendHTMLUnsafe: disconnecting target mid-stream continues inserting nodes into target without running scripts
+PASS streamPrependHTMLUnsafe: disconnecting target mid-stream continues inserting nodes into target without running scripts
 
