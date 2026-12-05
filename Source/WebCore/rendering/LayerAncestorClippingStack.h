@@ -45,11 +45,12 @@ class RenderLayerCompositor;
 class ScrollingCoordinator;
 
 struct CompositedClipData {
-    CompositedClipData(RenderLayer* layer, const LayoutRoundedRect& roundedRect, bool isOverflowScrollEntry, const RectCorners<float>& curvatures = { 1.0f, 1.0f, 1.0f, 1.0f })
+    CompositedClipData(RenderLayer* layer, const LayoutRoundedRect& roundedRect, bool isOverflowScrollEntry, const RectCorners<float>& curvatures = { 1.0f, 1.0f, 1.0f, 1.0f }, bool followsBorderShape = false)
         : clippingLayer(layer)
         , clipRect(roundedRect)
         , isOverflowScroll(isOverflowScrollEntry)
         , cornerCurvatures(curvatures)
+        , clipsToBorderShape(followsBorderShape)
     {
     }
 
@@ -59,6 +60,7 @@ struct CompositedClipData {
     LayoutRoundedRect clipRect; // In the coordinate system of the RenderLayer that owns the stack.
     bool isOverflowScroll { false };
     RectCorners<float> cornerCurvatures { 1.0f, 1.0f, 1.0f, 1.0f };
+    bool clipsToBorderShape { false }; // True if the clipping layer's renderer has a border-shape, which clips with a path rather than the rounded rect.
 };
 
 
