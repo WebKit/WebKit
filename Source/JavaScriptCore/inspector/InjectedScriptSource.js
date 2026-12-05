@@ -1216,8 +1216,9 @@ let RemoteObject = class RemoteObject extends PrototypelessObjectBase
             return value.@@toStringTag;
 
         // NodeList in JSC is a function, check for array prior to this.
+        // FIXME: <https://webkit.org/b/288605> The hint for the first argument of a `console` call comes from its own `toString`.
         if (typeof value === "function")
-            return hint ?? value.toString();
+            return hint ?? describeCommandLineAPIMethod(value) ?? @functionProtoToString.@call(value);
 
         // If Object, try for a better name from the constructor.
         if (className === "Object" && !isOrInheritsFromProxy(value)) {
@@ -1760,6 +1761,15 @@ CommandLineAPI.methods["warn"] = function() { return inspectedGlobalObject.conso
 
 for (let name in CommandLineAPI.methods)
     CommandLineAPI.methods[name].toString = function() { return "function " + name + "() { [Command Line API] }"; };
+
+function describeCommandLineAPIMethod(value)
+{
+    for (let name in CommandLineAPI.methods) {
+        if (CommandLineAPI.methods[name] === value)
+            return "function " + name + "() { [Command Line API] }";
+    }
+    return null;
+}
 
 return injectedScript;
 }
