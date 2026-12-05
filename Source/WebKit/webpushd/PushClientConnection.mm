@@ -424,6 +424,15 @@ void PushClientConnection::setWebCenterNotificationsDisabledForTesting(const Str
 #endif
 }
 
+void PushClientConnection::getWebCenterBundlesDirectoryForTesting(CompletionHandler<void(String&&)>&& completionHandler)
+{
+#if PLATFORM(MAC) && HAVE(FULL_FEATURED_USER_NOTIFICATIONS)
+    WebPushDaemon::singleton().getWebCenterBundlesDirectoryForTesting(*this, WTF::move(completionHandler));
+#else
+    completionHandler({ });
+#endif
+}
+
 void PushClientConnection::setProtocolVersionForTesting(unsigned version, CompletionHandler<void()>&& completionHandler)
 {
     WebPushDaemon::singleton().setProtocolVersionForTesting(*this, version, WTF::move(completionHandler));
