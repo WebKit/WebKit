@@ -313,20 +313,6 @@ void PageDOMDebuggerAgent::willModifyDOMAttr(Element& element)
     debuggerAgent->breakProgram(Inspector::DebuggerFrontendDispatcher::Reason::DOM, WTF::move(pauseData), it->value.copyRef());
 }
 
-void PageDOMDebuggerAgent::willInvalidateStyleAttr(Element& element)
-{
-    CheckedPtr debuggerAgent = pausingDebuggerAgentForFrame(RefPtr { element.document().frame() });
-    if (!debuggerAgent->breakpointsActive())
-        return;
-
-    auto it = m_domAttributeModifiedBreakpoints.find(&element);
-    if (it == m_domAttributeModifiedBreakpoints.end())
-        return;
-
-    auto pauseData = buildPauseDataForDOMBreakpoint(Inspector::Protocol::DOMDebugger::DOMBreakpointType::AttributeModified, element);
-    debuggerAgent->breakProgram(Inspector::DebuggerFrontendDispatcher::Reason::DOM, WTF::move(pauseData), it->value.copyRef());
-}
-
 Ref<JSON::Object> PageDOMDebuggerAgent::buildPauseDataForDOMBreakpoint(Inspector::Protocol::DOMDebugger::DOMBreakpointType breakpointType, Node& breakpointOwner)
 {
     ASSERT(pausingDebuggerAgentForFrame(RefPtr { breakpointOwner.document().frame() })->breakpointsActive());

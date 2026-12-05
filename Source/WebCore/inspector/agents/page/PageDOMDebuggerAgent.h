@@ -59,7 +59,6 @@ public:
     void didRemoveDOMNode(Node&);
     void willDestroyDOMNode(Node&);
     void willModifyDOMAttr(Element&);
-    void willInvalidateStyleAttr(Element&);
 
 private:
     void enable();
