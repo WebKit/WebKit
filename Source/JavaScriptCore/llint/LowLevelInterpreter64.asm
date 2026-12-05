@@ -3922,6 +3922,101 @@ llintOp(op_put_internal_field, OpPutInternalField, macro (size, get, dispatch)
     dispatch()
 end)
 
+# Bit i + 1 of the result stands for local i.
+macro loadInlineLiveGeneratorLocals(size, opcodeStruct, bits, scratch, slow)
+    loadp CodeBlock[cfr], bits
+    loadp CodeBlock::m_unlinkedCode[bits], bits
+    loadp UnlinkedCodeBlock::m_rareData[bits], bits
+    loadp UnlinkedCodeBlock::RareData::m_bitVectors + BitVectorFixedVector::m_storage[bits], bits
+    getu(size, opcodeStruct, m_liveLocals, scratch)
+    loadq (constexpr (BitVectorFixedVector::Storage::offsetOfData())) + BitVector::m_bitsOrPointer[bits, scratch, 8], bits
+    bqgteq bits, 0, slow
+    lshiftq 1, bits
+end
+
+# The slow path handles modules, which save into their environment, and crashes if the generator has too few slots.
+macro loadGeneratorFrameSlots(size, get, opcodeStruct, frame, slots, slotsEnd, slow)
+    loadVariable(get, m_frame, frame)
+    bbeq JSCell::m_type[frame], constexpr ModuleEnvironmentType, slow
+    getu(size, opcodeStruct, m_firstSlot, slots)
+    leap JSInternalFieldObjectImpl_internalFields[frame, slots, SlotSize], slots
+    loadi (constexpr (JSGenerator::offsetOfNumberOfFrameSlots() - JSGenerator::offsetOfFrameSlot(0)))[slots], slotsEnd
+    leap [slots, slotsEnd, SlotSize], slotsEnd
+end
+
+macro advanceToLiveGeneratorLocal(bits, local, index)
+    tzcntq bits, index
+    urshiftq index, bits
+    negq index
+    leap [local, index, SlotSize], local
+end
+
+llintOp(op_save_generator_locals, OpSaveGeneratorLocals, macro (size, get, dispatch)
+    if ADDRESS64 and (ARM64 or ARM64E or X86_64)
+        loadInlineLiveGeneratorLocals(size, OpSaveGeneratorLocals, t0, t1, .opSaveGeneratorLocalsSlow)
+        loadGeneratorFrameSlots(size, get, OpSaveGeneratorLocals, t1, t2, t3, .opSaveGeneratorLocalsSlow)
+        getu(size, OpSaveGeneratorLocals, m_numberOfSlots, t7)
+        leap [t2, t7, SlotSize], t7
+        bpa t7, t3, .opSaveGeneratorLocalsSlow
+        btqz t0, .opSaveGeneratorLocalsCheckClear
+
+        move cfr, t5
+    .opSaveGeneratorLocalsNextRun:
+        advanceToLiveGeneratorLocal(t0, t5, t3)
+    .opSaveGeneratorLocalsLoop:
+        transferq [t5], [t2]
+        addp SlotSize, t2
+        subp SlotSize, t5
+        urshiftq 1, t0
+        btqnz t0, 1, .opSaveGeneratorLocalsLoop
+        btqnz t0, .opSaveGeneratorLocalsNextRun
+
+    .opSaveGeneratorLocalsCheckClear:
+        bpaeq t2, t7, .opSaveGeneratorLocalsBarrier
+    .opSaveGeneratorLocalsClear:
+        storeq ValueUndefined, [t2]
+        addp SlotSize, t2
+        bpb t2, t7, .opSaveGeneratorLocalsClear
+
+    .opSaveGeneratorLocalsBarrier:
+        writeBarrierOnCellWithReload(t1, macro() end)
+        dispatch()
+    end
+
+.opSaveGeneratorLocalsSlow:
+    callSlowPath(_llint_slow_path_save_generator_locals)
+    dispatch()
+end)
+
+llintOp(op_restore_generator_locals, OpRestoreGeneratorLocals, macro (size, get, dispatch)
+    if ADDRESS64 and (ARM64 or ARM64E or X86_64)
+        loadInlineLiveGeneratorLocals(size, OpRestoreGeneratorLocals, t0, t1, .opRestoreGeneratorLocalsSlow)
+        loadGeneratorFrameSlots(size, get, OpRestoreGeneratorLocals, t1, t2, t1, .opRestoreGeneratorLocalsSlow)
+        getu(size, OpRestoreGeneratorLocals, m_valueProfile, t7)
+        mulq constexpr (-sizeof(ValueProfile)), t7
+        addp metadataTable, t7
+
+        move cfr, t5
+    .opRestoreGeneratorLocalsNextRun:
+        advanceToLiveGeneratorLocal(t0, t5, t3)
+    .opRestoreGeneratorLocalsLoop:
+        bpaeq t2, t1, .opRestoreGeneratorLocalsSlow
+        loadq [t2], t6
+        storeq t6, [t5]
+        storeq t6, constexpr (-sizeof(UnlinkedMetadataTable::LinkingData)) + ValueProfile::m_buckets[t7]
+        addp SlotSize, t2
+        subp SlotSize, t5
+        subp constexpr (sizeof(ValueProfile)), t7
+        urshiftq 1, t0
+        btqnz t0, 1, .opRestoreGeneratorLocalsLoop
+        btqnz t0, .opRestoreGeneratorLocalsNextRun
+        dispatch()
+    end
+
+.opRestoreGeneratorLocalsSlow:
+    callSlowPath(_llint_slow_path_restore_generator_locals)
+    dispatch()
+end)
 
 llintOp(op_log_shadow_chicken_prologue, OpLogShadowChickenPrologue, macro (size, get, dispatch)
     acquireShadowChickenPacket(.opLogShadowChickenPrologueSlow)

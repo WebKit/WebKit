@@ -39,6 +39,7 @@
 
 namespace JSC {
 class CachedBitVector;
+class LLIntOffsetsExtractor;
 }
 
 namespace WTF {
@@ -404,6 +405,7 @@ public:
 
 private:
     friend class JSC::CachedBitVector;
+    friend class JSC::LLIntOffsetsExtractor;
     friend class FixedBitVector;
 
     static constexpr unsigned bitsInPointer()
