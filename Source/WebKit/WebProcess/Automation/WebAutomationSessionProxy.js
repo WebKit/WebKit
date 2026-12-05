@@ -288,6 +288,11 @@ let AutomationSessionProxy = class AutomationSessionProxy
         return this._nodeForIdentifier(identifier);
     }
 
+    sharedIdForNode(node)
+    {
+        return this._identifierForNode(node);
+    }
+
     // Private
 
     _execute(functionString, argumentStrings, expectsImplicitCallbackArgument, callbackTimeout)

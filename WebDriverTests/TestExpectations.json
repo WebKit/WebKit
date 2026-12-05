@@ -272,6 +272,8 @@
     "imported/selenium/py/test/selenium/webdriver/common/bidi_input_tests.py": {
         "subtests": {
             "test_file_dialog_event_handler_unsubscribe": { "expected": { "all": { "status": ["PASS"] }}},
+            "test_file_dialog_event_handler_multiple[True]": { "expected": { "all": { "status": ["PASS"] }}},
+            "test_file_dialog_event_handler_multiple[False]": { "expected": { "all": { "status": ["PASS"] }}},
             "test_input_initialized": { "expected": { "all": { "status": ["PASS"] }}},
             "test_basic_key_input": {
                 "expected": {"gtk": {"status": ["PASS"]}}
@@ -3594,10 +3596,14 @@
     },
 
     "imported/w3c/webdriver/tests/bidi/input/file_dialog_opened/file_dialog_opened.py": {
-        "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/281949"}}
+        "subtests": {
+            "test_iframe[cross_origin]": {
+                "expected": { "glib": { "status": ["FAIL"], "bug": "webkit.org/b/331770"}}
+            }
+        }
     },
     "imported/w3c/webdriver/tests/bidi/input/file_dialog_opened/tentative/show_open_file_picker.py": {
-        "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/281949"}}
+        "expected": { "all": { "status": ["SKIP"], "note": "WebKit doesn't implement window.showOpenFilePicker()"}}
     },
     "imported/w3c/webdriver/tests/bidi/input/perform_actions/invalid.py": {
         "expected": { "glib": { "status": ["SKIP"], "bug": "webkit.org/b/281949"}}
@@ -5936,11 +5942,8 @@
 
     "imported/w3c/webdriver/tests/bidi/input/file_dialog_opened/user_context_tentative.py": {
         "subtests": {
-            "test_user_context[default]": {
-                "expected": {"mac": {"status": ["FAIL"], "note": "Simulated input fails on Mac"}, "glib": {"status": ["FAIL"], "bug": "webkit.org/b/281949"}}
-            },
             "test_user_context[new]": {
-                "expected": {"mac": {"status": ["FAIL"], "note": "Simulated input fails on Mac"}, "glib": {"status": ["FAIL"], "bug": "webkit.org/b/281949"}}
+                "expected": {"mac": {"status": ["FAIL"], "note": "User contexts aren't implemented on Mac"}, "glib": {"status": ["FAIL"], "bug": "webkit.org/b/321603"}}
             }
         }
     },
