@@ -161,10 +161,11 @@ std::optional<CDMSessionType> MockCDMFactory::sessionType(const String& id) cons
     return it->value;
 }
 
-void MockCDMFactory::setSupportedDataTypes(Vector<String>&& types)
+void MockCDMFactory::setSupportedDataTypes(Vector<String>&& typesMoveIn)
 {
+    const auto types = WTF::move(typesMoveIn);
     m_supportedDataTypes.clear();
-    for (auto& type : borrow(types))
+    for (auto& type : types)
         m_supportedDataTypes.append(type);
 }
 

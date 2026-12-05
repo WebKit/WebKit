@@ -38,18 +38,20 @@
 
 namespace WebKit {
 
-static RetainPtr<NSArray<PKPaymentSetupFeature *>> toPlatformFeatures(Vector<Ref<WebCore::ApplePaySetupFeature>>&& features)
+static RetainPtr<NSArray<PKPaymentSetupFeature *>> toPlatformFeatures(Vector<Ref<WebCore::ApplePaySetupFeature>>&& featuresMoveIn)
 {
+    const auto features = WTF::move(featuresMoveIn);
     RetainPtr platformFeatures = adoptNS([[NSMutableArray alloc] initWithCapacity:features.size()]);
-    for (auto& feature : borrow(features))
+    for (auto& feature : features)
         [platformFeatures addObject:RetainPtr { feature->platformFeature() }.get()];
     return platformFeatures;
 }
 
-static RetainPtr<NSArray<PKPaymentSetupFeature *>> toPlatformFeatures(Vector<RetainPtr<PKPaymentSetupFeature>>&& features)
+static RetainPtr<NSArray<PKPaymentSetupFeature *>> toPlatformFeatures(Vector<RetainPtr<PKPaymentSetupFeature>>&& featuresMoveIn)
 {
+    const auto features = WTF::move(featuresMoveIn);
     RetainPtr platformFeatures = adoptNS([[NSMutableArray alloc] initWithCapacity:features.size()]);
-    for (auto& feature : borrow(features))
+    for (auto& feature : features)
         [platformFeatures addObject:feature.get()];
     return platformFeatures;
 }

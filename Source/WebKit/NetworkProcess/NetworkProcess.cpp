@@ -3735,9 +3735,10 @@ void NetworkProcess::setCORSDisablingPatternsForPage(WebCore::ProcessIdentifier 
     m_extensionCORSDisablingPatterns.set(pageIdentifier, WTF::move(parsedPatterns));
 }
 
-void NetworkProcess::recordMessagePortTransferDestinationsForSiteIsolation(Vector<WebCore::MessagePortIdentifier>&& ports, WebCore::ProcessIdentifier destination, CompletionHandler<void()>&& completionHandler)
+void NetworkProcess::recordMessagePortTransferDestinationsForSiteIsolation(Vector<WebCore::MessagePortIdentifier>&& portsMoveIn, WebCore::ProcessIdentifier destination, CompletionHandler<void()>&& completionHandler)
 {
-    for (auto& port : borrow(ports))
+    const auto ports = WTF::move(portsMoveIn);
+    for (auto& port : ports)
         m_messagePortChannelRegistry.recordPendingTransferDestination(port, destination);
     completionHandler();
 }

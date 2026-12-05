@@ -248,9 +248,10 @@ void GPUProcess::postWillTakeSnapshotNotification(CompletionHandler<void()>&& co
     completionHandler();
 }
 
-void GPUProcess::registerFonts(Vector<SandboxExtension::Handle>&& sandboxExtensions)
+void GPUProcess::registerFonts(Vector<SandboxExtension::Handle>&& sandboxExtensionsMoveIn)
 {
-    for (auto& sandboxExtension : borrow(sandboxExtensions))
+    const auto sandboxExtensions = WTF::move(sandboxExtensionsMoveIn);
+    for (auto& sandboxExtension : sandboxExtensions)
         SandboxExtension::consumePermanently(sandboxExtension);
 }
 

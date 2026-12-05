@@ -1349,13 +1349,14 @@ void NetworkStorageManager::addGlobalIdentifierReference(IPC::Connection& connec
     fileSystemStorageManager->addGlobalIdentifierReference(globalIdentifier);
 }
 
-void NetworkStorageManager::removeGlobalIdentifierReferences(IPC::Connection& connection, IPC::Untrusted<WebCore::ClientOrigin>&& untrustedOrigin, Vector<WebCore::FileSystemHandleGlobalIdentifier>&& globalIdentifiers)
+void NetworkStorageManager::removeGlobalIdentifierReferences(IPC::Connection& connection, IPC::Untrusted<WebCore::ClientOrigin>&& untrustedOrigin, Vector<WebCore::FileSystemHandleGlobalIdentifier>&& globalIdentifiersMoveIn)
 {
+    const auto globalIdentifiers = WTF::move(globalIdentifiersMoveIn);
     assertIsCurrent(workQueue());
     EXTRACT_WITH_MESSAGE_CHECK(origin, untrustedOrigin, connection, ProcessMayAccessStorageForSite { *this, connection, StoragePolicyScope::Strict });
 
     Ref fileSystemStorageManager = originStorageManager(origin)->fileSystemStorageManager(workQueue(), *protect(m_fileSystemStorageHandleRegistry), origin);
-    fileSystemStorageManager->removeGlobalIdentifierReferences(borrow(globalIdentifiers)->span());
+    fileSystemStorageManager->removeGlobalIdentifierReferences(globalIdentifiers.span());
 }
 
 void NetworkStorageManager::resolveGlobalIdentifier(IPC::Connection& connection, IPC::Untrusted<WebCore::ClientOrigin>&& untrustedOrigin, WebCore::FileSystemHandleGlobalIdentifier globalIdentifier, CompletionHandler<void(std::expected<WebCore::FileSystemHandleIdentifier, FileSystemStorageError>)>&& completionHandler)

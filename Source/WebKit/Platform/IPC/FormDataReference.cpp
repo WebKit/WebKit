@@ -34,9 +34,10 @@
 
 namespace IPC {
 
-FormDataReference::FormDataReference(RefPtr<WebCore::FormData>&& data, Vector<WebKit::SandboxExtensionHandle>&& sandboxExtensionHandles)
+FormDataReference::FormDataReference(RefPtr<WebCore::FormData>&& data, Vector<WebKit::SandboxExtensionHandle>&& sandboxExtensionHandlesMoveIn)
     : m_data(WTF::move(data))
 {
+    const auto sandboxExtensionHandles = WTF::move(sandboxExtensionHandlesMoveIn);
     if (!m_data)
         return;
 
@@ -61,7 +62,7 @@ FormDataReference::FormDataReference(RefPtr<WebCore::FormData>&& data, Vector<We
         return;
 
     unsigned consumedExtensions = 0;
-    for (auto& handle : borrow(sandboxExtensionHandles)) {
+    for (auto& handle : sandboxExtensionHandles) {
         if (WebKit::SandboxExtension::consumePermanently(handle))
             consumedExtensions++;
     }

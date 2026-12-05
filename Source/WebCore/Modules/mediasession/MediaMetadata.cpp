@@ -165,11 +165,12 @@ void MediaMetadata::setAlbum(const String& album)
     metadataUpdated();
 }
 
-ExceptionOr<void> MediaMetadata::setArtwork(ScriptExecutionContext& context, Vector<MediaImage>&& artwork)
+ExceptionOr<void> MediaMetadata::setArtwork(ScriptExecutionContext& context, Vector<MediaImage>&& artworkMoveIn)
 {
+    const auto artwork = WTF::move(artworkMoveIn);
     ASSERT(!m_defaultImages.size());
     Vector<MediaImage> resolvedArtwork(ReserveCapacityTag { }, artwork.size());
-    for (auto& image : borrow(artwork)) {
+    for (auto& image : artwork) {
         auto resolvedSrc = context.parseURL(image.src);
         if (!resolvedSrc.isValid())
             return Exception { ExceptionCode::TypeError };

@@ -1318,8 +1318,9 @@ static IntRect absoluteBoundsForTargetAreaRatio(const Element& element, WeakHash
     return bounds;
 }
 
-Vector<TargetedElementInfo> ElementTargetingController::extractTargets(Vector<Ref<Node>>&& nodes, RefPtr<Element>&& innerElement, CheckViewportAreaRatio checkViewportAreaRatio, IncludeNearbyElements includeNearbyElements)
+Vector<TargetedElementInfo> ElementTargetingController::extractTargets(Vector<Ref<Node>>&& nodesMoveIn, RefPtr<Element>&& innerElement, CheckViewportAreaRatio checkViewportAreaRatio, IncludeNearbyElements includeNearbyElements)
 {
+    const auto nodes = WTF::move(nodesMoveIn);
     RefPtr page = m_page.get();
     if (!page) {
         ASSERT_NOT_REACHED();
@@ -1358,7 +1359,7 @@ Vector<TargetedElementInfo> ElementTargetingController::extractTargets(Vector<Re
     RefPtr onlyMainElement = findOnlyMainElement(*bodyElement);
     auto candidates = [&] {
         Vector<Ref<Element>> elements(ReserveCapacityTag { }, nodes.size());
-        for (auto& node : borrow(nodes)) {
+        for (auto& node : nodes) {
             if (RefPtr element = dynamicDowncast<Element>(node); element && isTargetCandidate(*element, onlyMainElement.get(), innerElement.get()))
                 elements.append(element.releaseNonNull());
         }

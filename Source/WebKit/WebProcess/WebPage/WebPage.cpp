@@ -11240,11 +11240,12 @@ bool WebPage::isUsingUISideCompositing() const
 
 #if ENABLE(ADVANCED_PRIVACY_PROTECTIONS)
 
-void WebPage::setLinkDecorationFilteringData(Vector<WebCore::LinkDecorationFilteringData>&& strings)
+void WebPage::setLinkDecorationFilteringData(Vector<WebCore::LinkDecorationFilteringData>&& stringsMoveIn)
 {
+    const auto strings = WTF::move(stringsMoveIn);
     m_internals->linkDecorationFilteringData.clear();
 
-    for (auto& data : borrow(strings)) {
+    for (auto& data : strings) {
         if (data.linkDecoration.isNull()) {
             WEBPAGE_RELEASE_LOG_ERROR(ResourceLoadStatistics, "Unable to set link decoration filtering data (invalid key)");
             ASSERT_NOT_REACHED();
@@ -11264,10 +11265,11 @@ void WebPage::setLinkDecorationFilteringData(Vector<WebCore::LinkDecorationFilte
     }
 }
 
-void WebPage::setAllowedQueryParametersForAdvancedPrivacyProtections(Vector<LinkDecorationFilteringData>&& allowStrings)
+void WebPage::setAllowedQueryParametersForAdvancedPrivacyProtections(Vector<LinkDecorationFilteringData>&& allowStringsMoveIn)
 {
+    const auto allowStrings = WTF::move(allowStringsMoveIn);
     m_internals->allowedQueryParametersForAdvancedPrivacyProtections.clear();
-    for (auto& data : borrow(allowStrings)) {
+    for (auto& data : allowStrings) {
         if (data.domain.string().isNull())
             continue;
 
@@ -11524,14 +11526,15 @@ void WebPage::requestTargetedElementsForText(TargetedElementRequest&& request, C
     completion(protect(page->elementTargetingController())->searchTextInLocalFrames(WTF::move(request)));
 }
 
-void WebPage::requestTargetedFrameContent(Vector<WebCore::FrameIdentifier>&& frameIDs, CompletionHandler<void(HashMap<WebCore::FrameIdentifier, WebCore::TargetedFrameContent>&&)>&& completion)
+void WebPage::requestTargetedFrameContent(Vector<WebCore::FrameIdentifier>&& frameIDsMoveIn, CompletionHandler<void(HashMap<WebCore::FrameIdentifier, WebCore::TargetedFrameContent>&&)>&& completion)
 {
+    const auto frameIDs = WTF::move(frameIDsMoveIn);
     RefPtr page = corePage();
     if (!page)
         return completion({ });
 
     HashMap<WebCore::FrameIdentifier, WebCore::TargetedFrameContent> contentByFrame;
-    for (auto frameID : borrow(frameIDs)) {
+    for (auto frameID : frameIDs) {
         RefPtr webFrame = WebFrame::webFrame(frameID);
         RefPtr localFrame = webFrame ? webFrame->coreLocalFrame() : nullptr;
         if (!localFrame || localFrame->page() != page.get())

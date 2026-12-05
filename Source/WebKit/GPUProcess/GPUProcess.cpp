@@ -621,10 +621,11 @@ void GPUProcess::releaseTransferredImageBuffer(WebCore::ImageBufferTransferIdent
     m_transferredImageBuffers.remove(identifier);
 }
 
-void GPUProcess::releaseTransferredImageBuffers(Vector<WebCore::ImageBufferTransferIdentifier>&& identifiers)
+void GPUProcess::releaseTransferredImageBuffers(Vector<WebCore::ImageBufferTransferIdentifier>&& identifiersMoveIn)
 {
+    const auto identifiers = WTF::move(identifiersMoveIn);
     Locker locker(m_globalResourceLocker);
-    for (auto identifier : borrow(identifiers))
+    for (auto identifier : identifiers)
         m_transferredImageBuffers.remove(identifier);
 }
 

@@ -110,8 +110,9 @@ bool CryptoKeyOKP::platformCheckPairedKeys(CryptoAlgorithmIdentifier identifier,
 // id-Ed25519   OBJECT IDENTIFIER ::= { 1 3 101 112 }
 // id-Ed448     OBJECT IDENTIFIER ::= { 1 3 101 113 }
 // For all of the OIDs, the parameters MUST be absent.
-RefPtr<CryptoKeyOKP> CryptoKeyOKP::importSpki(CryptoAlgorithmIdentifier identifier, NamedCurve namedCurve, Vector<uint8_t>&& keyData, bool extractable, CryptoKeyUsageBitmap usages)
+RefPtr<CryptoKeyOKP> CryptoKeyOKP::importSpki(CryptoAlgorithmIdentifier identifier, NamedCurve namedCurve, Vector<uint8_t>&& keyDataMoveIn, bool extractable, CryptoKeyUsageBitmap usages)
 {
+    const auto keyData = WTF::move(keyDataMoveIn);
     if (!supportsNamedCurve())
         return nullptr;
 
@@ -171,7 +172,7 @@ RefPtr<CryptoKeyOKP> CryptoKeyOKP::importSpki(CryptoAlgorithmIdentifier identifi
         return nullptr;
     ++index;
 
-    return create(identifier, namedCurve, CryptoKeyType::Public, borrow(keyData)->subspan(index, keyData.size() - index), extractable, usages);
+    return create(identifier, namedCurve, CryptoKeyType::Public, keyData.subspan(index, keyData.size() - index), extractable, usages);
 }
 
 constexpr uint8_t OKPOIDFirstByte = 6;
@@ -237,8 +238,9 @@ ExceptionOr<Vector<uint8_t>> CryptoKeyOKP::exportSpki() const
 // id-Ed25519   OBJECT IDENTIFIER ::= { 1 3 101 112 }
 // id-Ed448     OBJECT IDENTIFIER ::= { 1 3 101 113 }
 // For all of the OIDs, the parameters MUST be absent.
-RefPtr<CryptoKeyOKP> CryptoKeyOKP::importPkcs8(CryptoAlgorithmIdentifier identifier, NamedCurve namedCurve, Vector<uint8_t>&& keyData, bool extractable, CryptoKeyUsageBitmap usages)
+RefPtr<CryptoKeyOKP> CryptoKeyOKP::importPkcs8(CryptoAlgorithmIdentifier identifier, NamedCurve namedCurve, Vector<uint8_t>&& keyDataMoveIn, bool extractable, CryptoKeyUsageBitmap usages)
 {
+    const auto keyData = WTF::move(keyDataMoveIn);
     if (!supportsNamedCurve())
         return nullptr;
 
@@ -306,7 +308,7 @@ RefPtr<CryptoKeyOKP> CryptoKeyOKP::importPkcs8(CryptoAlgorithmIdentifier identif
     if (keyData.size() < index + 1)
         return nullptr;
 
-    return create(identifier, namedCurve, CryptoKeyType::Private, borrow(keyData)->subspan(index, keyData.size() - index), extractable, usages);
+    return create(identifier, namedCurve, CryptoKeyType::Private, keyData.subspan(index, keyData.size() - index), extractable, usages);
 }
 
 ExceptionOr<Vector<uint8_t>> CryptoKeyOKP::exportPkcs8() const

@@ -144,14 +144,14 @@ void CcidConnection::detectContactless()
 
 void CcidConnection::trySelectFidoApplet()
 {
-    transact(Vector(std::span { kCtapNfcAppletSelectionCommand }), [weakThis = ThreadSafeWeakPtr { *this }] (Vector<uint8_t>&& response) mutable {
+    transact(Vector(std::span { kCtapNfcAppletSelectionCommand }), [weakThis = ThreadSafeWeakPtr { *this }](Vector<uint8_t>&& responseMoveIn) mutable {
+        const auto response = WTF::move(responseMoveIn);
         RELEASE_ASSERT(RunLoop::isMain());
         RefPtr protectedThis = weakThis.get();
         if (!protectedThis)
             return;
-        Borrow borrowedResponse = response;
-        if (equalSpans(borrowedResponse->span(), std::span { kCtapNfcAppletSelectionU2f })
-            || equalSpans(borrowedResponse->span(), std::span { kCtapNfcAppletSelectionCtap })) {
+        if (equalSpans(response.span(), std::span { kCtapNfcAppletSelectionU2f })
+            || equalSpans(response.span(), std::span { kCtapNfcAppletSelectionCtap })) {
             if (RefPtr service = protectedThis->m_service.get())
                 service->didConnectTag();
             return;
@@ -159,12 +159,13 @@ void CcidConnection::trySelectFidoApplet()
         // Some legacy U2F keys don't understand the FIDO applet selection command and are configured to
         // only have the FIDO applet. When applet selection fails, use the U2F_VERSION command to check
         // whether the connected tag can speak U2F, indicating one of these legacy keys.
-        protectedThis->transact(Vector(std::span { kCtapNfcU2fVersionCommand }), [weakThis = WTF::move(weakThis)] (Vector<uint8_t>&& response) mutable {
+        protectedThis->transact(Vector(std::span { kCtapNfcU2fVersionCommand }), [weakThis = WTF::move(weakThis)](Vector<uint8_t>&& responseMoveIn) mutable {
+            const auto response = WTF::move(responseMoveIn);
             RELEASE_ASSERT(RunLoop::isMain());
             RefPtr protectedThis = weakThis.get();
             if (!protectedThis)
                 return;
-            if (equalSpans(borrow(response)->span(), std::span { kCtapNfcAppletSelectionU2f })) {
+            if (equalSpans(response.span(), std::span { kCtapNfcAppletSelectionU2f })) {
                 if (RefPtr service = protectedThis->m_service.get())
                     service->didConnectTag();
                 return;

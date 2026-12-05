@@ -199,10 +199,11 @@ void RemoteRenderPassEncoder::endOcclusionQuery()
     protect(m_backing)->endOcclusionQuery();
 }
 
-void RemoteRenderPassEncoder::executeBundles(Vector<WebGPURenderBundleIdentifier>&& renderBundles)
+void RemoteRenderPassEncoder::executeBundles(Vector<WebGPURenderBundleIdentifier>&& renderBundlesMoveIn)
 {
+    const auto renderBundles = WTF::move(renderBundlesMoveIn);
     Vector<Ref<::WebGPU::RenderBundle>> convertedBundles(ReserveCapacityTag { }, renderBundles.size());
-    for (WebGPURenderBundleIdentifier identifier : borrow(renderBundles)) {
+    for (WebGPURenderBundleIdentifier identifier : renderBundles) {
         auto convertedBundle = protect(m_objectHeap)->get(identifier);
         ASSERT(convertedBundle);
         if (!convertedBundle)

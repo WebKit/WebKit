@@ -255,13 +255,14 @@ void MediaSession::setReadyState(MediaSessionReadyState state)
 #endif
 
 #if ENABLE(MEDIA_SESSION_PLAYLIST)
-ExceptionOr<void> MediaSession::setPlaylist(ScriptExecutionContext& context, Vector<Ref<MediaMetadata>>&& playlist)
+ExceptionOr<void> MediaSession::setPlaylist(ScriptExecutionContext& context, Vector<Ref<MediaMetadata>>&& playlistMoveIn)
 {
+    const auto playlist = WTF::move(playlistMoveIn);
     ALWAYS_LOG(LOGIDENTIFIER);
 
     Vector<Ref<MediaMetadata>> resolvedPlaylist(ReserveCapacityTag { }, playlist.size());
 
-    for (auto& entry : borrow(playlist)) {
+    for (auto& entry : playlist) {
         auto resolvedEntry = MediaMetadata::create(context, { entry->metadata() });
         if (resolvedEntry.hasException())
             return resolvedEntry.releaseException();

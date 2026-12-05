@@ -690,13 +690,14 @@ void ProxyingPageAgent::searchInResource(const Protocol::Network::FrameId& frame
 
     // The frontend may send an empty string when there is no requestId; treat that as the
     // frame+URL branch, matching the legacy InspectorPageAgent::searchInResource shape.
-    auto convertMatchesAndForward = [callback = callback.copyRef()](Vector<Inspector::SearchMatch>&& matches, const String& errorString) mutable {
+    auto convertMatchesAndForward = [callback = callback.copyRef()](Vector<Inspector::SearchMatch>&& matchesMoveIn, const String& errorString) mutable {
+        const auto matches = WTF::move(matchesMoveIn);
         if (!errorString.isEmpty()) {
             callback->sendFailure(errorString);
             return;
         }
         auto array = JSON::ArrayOf<Protocol::GenericTypes::SearchMatch>::create();
-        for (auto& match : borrow(matches)) {
+        for (auto& match : matches) {
             array->addItem(Protocol::GenericTypes::SearchMatch::create()
                 .setLineNumber(match.lineNumber)
                 .setLineContent(match.lineContent)

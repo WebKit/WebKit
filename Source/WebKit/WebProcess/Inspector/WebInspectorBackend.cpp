@@ -657,8 +657,9 @@ void WebInspectorBackend::searchInFrameResource(WebCore::FrameIdentifier frameID
     completionHandler(convertSearchMatches(matches.get()), String());
 }
 
-void WebInspectorBackend::searchInFramesAndRequests(Vector<WebCore::FrameIdentifier>&& frameIDs, const String& query, bool caseSensitive, bool isRegex, CompletionHandler<void(Vector<Inspector::SearchResult>&&)>&& completionHandler)
+void WebInspectorBackend::searchInFramesAndRequests(Vector<WebCore::FrameIdentifier>&& frameIDsMoveIn, const String& query, bool caseSensitive, bool isRegex, CompletionHandler<void(Vector<Inspector::SearchResult>&&)>&& completionHandler)
 {
+    const auto frameIDs = WTF::move(frameIDsMoveIn);
     // Combines both halves of InspectorPageAgent::searchInResources for the frames this process
     // hosts: match each frame's cached subresources, and also this process's BackendResourceDataStore
     // (XHR/Fetch bodies). Consolidating them here collapses the legacy Page->Network cross-agent call.
@@ -675,7 +676,7 @@ void WebInspectorBackend::searchInFramesAndRequests(Vector<WebCore::FrameIdentif
     auto searchCaseSensitive = caseSensitive ? Inspector::ContentSearchUtilities::SearchCaseSensitive::Yes : Inspector::ContentSearchUtilities::SearchCaseSensitive::No;
     auto regex = Inspector::ContentSearchUtilities::createRegularExpressionForString(query, searchType, searchCaseSensitive);
 
-    for (auto frameID : borrow(frameIDs)) {
+    for (auto frameID : frameIDs) {
         RefPtr webFrame = WebProcess::singleton().webFrame(frameID);
         if (!webFrame)
             continue;
@@ -914,8 +915,9 @@ void WebInspectorBackend::setEmulationOverrides(Inspector::EmulationOverrides&& 
     emulationManager->applyLocally();
 }
 
-void WebInspectorBackend::getFrameResourceData(Vector<WebCore::FrameIdentifier>&& frameIDs, CompletionHandler<void(Vector<std::pair<WebCore::FrameIdentifier, Inspector::FrameResourceData>>&&)>&& completionHandler)
+void WebInspectorBackend::getFrameResourceData(Vector<WebCore::FrameIdentifier>&& frameIDsMoveIn, CompletionHandler<void(Vector<std::pair<WebCore::FrameIdentifier, Inspector::FrameResourceData>>&&)>&& completionHandler)
 {
+    const auto frameIDs = WTF::move(frameIDsMoveIn);
     // Return, for each requested frame that is local to this WebContent process, its committed
     // document's protocol loaderId string (computed here via IdentifierRegistry so it matches the
     // live Network/Page events) and cached subresources. The UIProcess ProxyingPageAgent walks the
@@ -925,7 +927,7 @@ void WebInspectorBackend::getFrameResourceData(Vector<WebCore::FrameIdentifier>&
     // skipped (another process answers for them). See webkit.org/b/308896.
     Vector<std::pair<WebCore::FrameIdentifier, Inspector::FrameResourceData>> resourcesByFrame(ReserveCapacityTag { }, frameIDs.size());
 
-    for (auto frameID : borrow(frameIDs)) {
+    for (auto frameID : frameIDs) {
         RefPtr webFrame = WebProcess::singleton().webFrame(frameID);
         if (!webFrame)
             continue;
@@ -946,15 +948,16 @@ void WebInspectorBackend::getFrameResourceData(Vector<WebCore::FrameIdentifier>&
     completionHandler(WTF::move(resourcesByFrame));
 }
 
-void WebInspectorBackend::getFrameCookies(Vector<WebCore::FrameIdentifier>&& frameIDs, CompletionHandler<void(Vector<WebCore::Cookie>&&)>&& completionHandler)
+void WebInspectorBackend::getFrameCookies(Vector<WebCore::FrameIdentifier>&& frameIDsMoveIn, CompletionHandler<void(Vector<WebCore::Cookie>&&)>&& completionHandler)
 {
+    const auto frameIDs = WTF::move(frameIDsMoveIn);
     // Return the cookies each requested frame local to this WebContent process would send to its document's URL and to its
     // cached same-site subresources' URLs, the lookup Page.getCookies does without Site Isolation. Cross-site subresource
     // URLs are skipped because the NetworkProcess refuses them for this process; the Storage tab never listed their
     // cookies, since it only has a section per frame host. The UIProcess InspectorStorageAgent asks each process only for
     // the frames it hosts and merges the results.
     ListHashSet<WebCore::Cookie> cookies;
-    for (auto frameID : borrow(frameIDs)) {
+    for (auto frameID : frameIDs) {
         RefPtr webFrame = WebProcess::singleton().webFrame(frameID);
         if (RefPtr localFrame = webFrame ? webFrame->coreLocalFrame() : nullptr)
             Inspector::ResourceUtilities::collectRawCookiesForFrame(*localFrame, cookies, Inspector::ResourceUtilities::SubresourceSites::FrameSiteOnly);

@@ -211,8 +211,9 @@ NODELETE static std::span<const uint8_t> getOID(CryptoKeyEC::NamedCurve curve)
 // secp256r1 OBJECT IDENTIFIER      ::= { iso(1) member-body(2) us(840) ansi-X9-62(10045) curves(3) prime(1) 7 }
 // secp384r1 OBJECT IDENTIFIER      ::= { iso(1) identified-organization(3) certicom(132) curve(0) 34 }
 // secp521r1 OBJECT IDENTIFIER      ::= { iso(1) identified-organization(3) certicom(132) curve(0) 35 }
-RefPtr<CryptoKeyEC> CryptoKeyEC::platformImportSpki(CryptoAlgorithmIdentifier identifier, NamedCurve curve, Vector<uint8_t>&& keyData, bool extractable, CryptoKeyUsageBitmap usages)
+RefPtr<CryptoKeyEC> CryptoKeyEC::platformImportSpki(CryptoAlgorithmIdentifier identifier, NamedCurve curve, Vector<uint8_t>&& keyDataMoveIn, bool extractable, CryptoKeyUsageBitmap usages)
 {
+    const auto keyData = WTF::move(keyDataMoveIn);
     // The following is a loose check on the provided SPKI key, it aims to extract AlgorithmIdentifier, ECParameters, and Key.
     // Once the underlying crypto library is updated to accept SPKI EC Key, we should remove this hack.
     // <rdar://problem/30987628>
@@ -240,7 +241,7 @@ RefPtr<CryptoKeyEC> CryptoKeyEC::platformImportSpki(CryptoAlgorithmIdentifier id
     if (keyData.size() < index)
         return nullptr;
     if (doesUncompressedPointMatchNamedCurve(curve, keyData.size() - index))
-        return platformImportRaw(identifier, curve, Vector<uint8_t>(borrow(keyData)->subspan(index, keyData.size() - index)), extractable, usages);
+        return platformImportRaw(identifier, curve, Vector<uint8_t>(keyData.subspan(index, keyData.size() - index)), extractable, usages);
 
     // CryptoKit can read pure compressed so no need for index++ here.
     auto rv = PAL::Crypto::PlatformECKey::importCompressedPub(keyData, index, curve);
@@ -291,8 +292,9 @@ Vector<uint8_t> CryptoKeyEC::platformExportSpki() const
 // Per https://www.ietf.org/rfc/rfc5915.txt
 // ECPrivateKey ::= SEQUENCE { version INTEGER { ecPrivkeyVer1(1) }, privateKey OCTET STRING, parameters CustomECParameters, publicKey BIT STRING }
 // OpenSSL uses custom ECParameters. We follow OpenSSL as a compatibility concern.
-RefPtr<CryptoKeyEC> CryptoKeyEC::platformImportPkcs8(CryptoAlgorithmIdentifier identifier, NamedCurve curve, Vector<uint8_t>&& keyData, bool extractable, CryptoKeyUsageBitmap usages)
+RefPtr<CryptoKeyEC> CryptoKeyEC::platformImportPkcs8(CryptoAlgorithmIdentifier identifier, NamedCurve curve, Vector<uint8_t>&& keyDataMoveIn, bool extractable, CryptoKeyUsageBitmap usages)
 {
+    const auto keyData = WTF::move(keyDataMoveIn);
     // The following is a loose check on the provided PKCS8 key, it aims to extract AlgorithmIdentifier, ECParameters, and Key.
     // Once the underlying crypto library is updated to accept PKCS8 EC Key, we should remove this hack.
     // <rdar://problem/30987628>
@@ -342,7 +344,7 @@ RefPtr<CryptoKeyEC> CryptoKeyEC::platformImportPkcs8(CryptoAlgorithmIdentifier i
     auto keyBinary = keyData.subvector(index);
     if (!doesUncompressedPointMatchNamedCurve(curve, keyBinary.size()))
         return nullptr;
-    keyBinary.append(borrow(keyData)->subspan(privateKeyPos, privateKeySize));
+    keyBinary.append(keyData.subspan(privateKeyPos, privateKeySize));
 
     auto rv = PAL::Crypto::PlatformECKey::importX963Private(keyBinary, curve);
     if (!rv)

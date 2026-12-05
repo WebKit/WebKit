@@ -399,10 +399,11 @@ private:
 };
 #endif
 
-void WebUserContentController::addUserScriptMessageHandlers(Vector<WebScriptMessageHandlerData>&& scriptMessageHandlers)
+void WebUserContentController::addUserScriptMessageHandlers(Vector<WebScriptMessageHandlerData>&& scriptMessageHandlersMoveIn)
 {
+const auto scriptMessageHandlers = WTF::move(scriptMessageHandlersMoveIn);
 #if ENABLE(USER_MESSAGE_HANDLERS)
-    for (auto& handler : borrow(scriptMessageHandlers)) {
+    for (auto& handler : scriptMessageHandlers) {
         addContentWorldIfNecessary(handler.worldData);
         RefPtr world = worldMap().get(handler.worldData.identifier);
         if (!world) {

@@ -94,10 +94,11 @@ void RemoteQueue::stopListeningForIPC()
     protect(m_streamConnection)->stopReceivingMessages(Messages::RemoteQueue::messageReceiverName(), m_identifier.toUInt64());
 }
 
-void RemoteQueue::submit(Vector<WebGPUCommandBufferIdentifier>&& commandBuffers)
+void RemoteQueue::submit(Vector<WebGPUCommandBufferIdentifier>&& commandBuffersMoveIn)
 {
+    const auto commandBuffers = WTF::move(commandBuffersMoveIn);
     Vector<Ref<::WebGPU::CommandBuffer>> convertedCommandBuffers(ReserveCapacityTag { }, commandBuffers.size());
-    for (WebGPUCommandBufferIdentifier identifier : borrow(commandBuffers)) {
+    for (WebGPUCommandBufferIdentifier identifier : commandBuffers) {
         auto convertedCommandBuffer = protect(m_objectHeap)->get(identifier);
         ASSERT(convertedCommandBuffer);
         if (!convertedCommandBuffer)
@@ -135,8 +136,9 @@ void RemoteQueue::writeBuffer(
 void RemoteQueue::writeBufferWithCopy(
     WebGPUBufferIdentifier buffer,
     uint64_t bufferOffset,
-    Vector<uint8_t>&& data)
+    Vector<uint8_t>&& dataMoveIn)
 {
+    const auto data = WTF::move(dataMoveIn);
     Ref objectHeap = m_objectHeap.get();
     auto convertedBuffer = objectHeap->get(buffer);
     ASSERT(convertedBuffer);
@@ -144,7 +146,7 @@ void RemoteQueue::writeBufferWithCopy(
         return;
 
     MESSAGE_CHECK(data.size() <= WebGPU::maxCrossProcessResourceCopySize);
-    protect(m_backing)->writeBuffer(protect(*convertedBuffer), bufferOffset, borrow(data)->span());
+    protect(m_backing)->writeBuffer(protect(*convertedBuffer), bufferOffset, data.span());
 }
 
 void RemoteQueue::writeTexture(
@@ -171,10 +173,11 @@ void RemoteQueue::writeTexture(
 
 void RemoteQueue::writeTextureWithCopy(
     const WebGPU::ImageCopyTexture& destination,
-    Vector<uint8_t>&& data,
+    Vector<uint8_t>&& dataMoveIn,
     const WebGPU::ImageDataLayout& dataLayout,
     const WebGPU::Extent3D& size)
 {
+    const auto data = WTF::move(dataMoveIn);
     Ref objectHeap = m_objectHeap.get();
     auto convertedDestination = deserialize(objectHeap, destination);
     ASSERT(convertedDestination);
@@ -182,7 +185,7 @@ void RemoteQueue::writeTextureWithCopy(
         return;
 
     MESSAGE_CHECK(data.size() <= WebGPU::maxCrossProcessResourceCopySize);
-    protect(m_backing)->writeTexture(*convertedDestination, borrow(data)->span(), dataLayout, size);
+    protect(m_backing)->writeTexture(*convertedDestination, data.span(), dataLayout, size);
 }
 
 void RemoteQueue::copyExternalImageToTexture(

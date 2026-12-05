@@ -1230,8 +1230,9 @@ SUPPRESS_NODELETE NSString *PDFPluginBase::rtfPasteboardType()
 #endif
 }
 
-void PDFPluginBase::writeItemsToGeneralPasteboard(Vector<PasteboardItem>&& pasteboardItems) const
+void PDFPluginBase::writeItemsToGeneralPasteboard(Vector<PasteboardItem>&& pasteboardItemsMoveIn) const
 {
+    const auto pasteboardItems = WTF::move(pasteboardItemsMoveIn);
     auto originIdentifier = [frame = m_frame] -> String {
         if (!frame || !frame->coreLocalFrame())
             return { };
@@ -1262,7 +1263,7 @@ void PDFPluginBase::writeItemsToGeneralPasteboard(Vector<PasteboardItem>&& paste
         return content;
     };
 
-    for (auto&& [data, type] : borrow(pasteboardItems)) {
+    for (auto&& [data, type] : pasteboardItems) {
         if (![data length]) {
             ASSERT_NOT_REACHED();
             continue;

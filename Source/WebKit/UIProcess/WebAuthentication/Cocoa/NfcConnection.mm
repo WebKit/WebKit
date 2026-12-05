@@ -88,10 +88,11 @@ NfcConnection::~NfcConnection()
     stop();
 }
 
-Vector<uint8_t> NfcConnection::transact(Vector<uint8_t>&& data) const
+Vector<uint8_t> NfcConnection::transact(Vector<uint8_t>&& dataMoveIn) const
 {
+    const auto data = WTF::move(dataMoveIn);
     // The method will return an empty NSData if the tag is disconnected.
-    RetainPtr responseData = [m_session transceive:toNSData(borrow(data)->span()).get()];
+    RetainPtr responseData = [m_session transceive:toNSData(data.span()).get()];
     return makeVector(responseData.get());
 }
 

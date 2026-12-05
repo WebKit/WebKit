@@ -374,9 +374,10 @@ void BidiStorageAgent::getCookies(RefPtr<JSON::Object>&& optionalFilter, RefPtr<
     }
 
     Ref cookieStore = partition->cookieStore();
-    cookieStore->cookies([callback = WTF::move(callback), filter = WTF::move(*filter), partition = WTF::move(*partition)](Vector<WebCore::Cookie>&& storedCookies) mutable {
+    cookieStore->cookies([callback = WTF::move(callback), filter = WTF::move(*filter), partition = WTF::move(*partition)](Vector<WebCore::Cookie>&& storedCookiesMoveIn) mutable {
+        const auto storedCookies = WTF::move(storedCookiesMoveIn);
         auto cookies = JSON::ArrayOf<ProtocolCookie>::create();
-        for (const auto& cookie : borrow(storedCookies)) {
+        for (const auto& cookie : storedCookies) {
             if (partition.containsCookie(cookie) && filter.matches(cookie))
                 cookies->addItem(serializeCookie(cookie));
         }
@@ -550,12 +551,13 @@ void BidiStorageAgent::deleteCookies(RefPtr<JSON::Object>&& optionalFilter, RefP
     }
 
     Ref cookieStore = partition->cookieStore();
-    cookieStore->cookies([callback = WTF::move(callback), filter = WTF::move(*filter), partition = WTF::move(*partition), cookieStore](Vector<WebCore::Cookie>&& fetchedCookies) mutable {
+    cookieStore->cookies([callback = WTF::move(callback), filter = WTF::move(*filter), partition = WTF::move(*partition), cookieStore](Vector<WebCore::Cookie>&& fetchedCookiesMoveIn) mutable {
+        const auto fetchedCookies = WTF::move(fetchedCookiesMoveIn);
         Ref callbackAggregator = CallbackAggregator::create([callback = WTF::move(callback), partitionKey = partition.partitionKey.copyRef()] mutable {
             callback({ WTF::move(partitionKey) });
         });
 
-        for (auto& cookie : borrow(fetchedCookies)) {
+        for (auto& cookie : fetchedCookies) {
             if (partition.containsCookie(cookie) && filter.matches(cookie))
                 cookieStore->deleteCookie(cookie, [callbackAggregator] { });
         }

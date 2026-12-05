@@ -53,9 +53,10 @@ void FindStringCallbackAggregator::foundString(std::optional<FrameIdentifier> fr
     m_matches.set(*frameID, FrameMatchResult { matchCount, didWrap });
 }
 
-void FindStringCallbackAggregator::foundMatchCountsByFrame(Vector<std::pair<FrameIdentifier, uint32_t>>&& counts)
+void FindStringCallbackAggregator::foundMatchCountsByFrame(Vector<std::pair<FrameIdentifier, uint32_t>>&& countsMoveIn)
 {
-    for (auto& [frameID, count] : borrow(counts))
+    const auto counts = WTF::move(countsMoveIn);
+    for (auto& [frameID, count] : counts)
         m_matchCountsByFrame.set(frameID, count);
 }
 

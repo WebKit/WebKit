@@ -2190,9 +2190,10 @@ void WebFrame::requestContentFrameIdentifierForNode(NodeIdentifier nodeIdentifie
     completion(TextExtraction::contentFrameIdentifierForNode(nodeIdentifier));
 }
 
-void WebFrame::findFirstConnectedNode(Vector<NodeIdentifier>&& candidates, CompletionHandler<void(std::optional<NodeIdentifier>)>&& completion)
+void WebFrame::findFirstConnectedNode(Vector<NodeIdentifier>&& candidatesMoveIn, CompletionHandler<void(std::optional<NodeIdentifier>)>&& completion)
 {
-    for (auto& candidate : borrow(candidates)) {
+    const auto candidates = WTF::move(candidatesMoveIn);
+    for (auto& candidate : candidates) {
         RefPtr node = Node::fromIdentifier(candidate);
         if (node && node->isConnected())
             return completion(candidate);

@@ -65,9 +65,10 @@ Ref<AuthenticatorAssertionResponse> AuthenticatorAssertionResponse::create(Ref<A
 }
 #endif
 
-void AuthenticatorAssertionResponse::setAuthenticatorData(Vector<uint8_t>&& authenticatorData)
+void AuthenticatorAssertionResponse::setAuthenticatorData(Vector<uint8_t>&& authenticatorDataMoveIn)
 {
-    m_authenticatorData = ArrayBuffer::create(borrow(authenticatorData)->span());
+    const auto authenticatorData = WTF::move(authenticatorDataMoveIn);
+    m_authenticatorData = ArrayBuffer::create(authenticatorData.span());
 }
 
 AuthenticatorAssertionResponse::AuthenticatorAssertionResponse(Ref<ArrayBuffer>&& rawId, Ref<ArrayBuffer>&& authenticatorData, Ref<ArrayBuffer>&& signature, RefPtr<ArrayBuffer>&& userHandle, AuthenticatorAttachment attachment)

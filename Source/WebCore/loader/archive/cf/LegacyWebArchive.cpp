@@ -714,8 +714,9 @@ RefPtr<LegacyWebArchive> LegacyWebArchive::createInternal(Node& node, const Arch
     return createInternal(markupString, options, *frame, WTF::move(nodeList), frameFilter);
 }
 
-RefPtr<LegacyWebArchive> LegacyWebArchive::createInternal(const String& markupString, const ArchiveOptions& options, LocalFrame& frame, Vector<Ref<Node>>&& nodes, NOESCAPE const Function<bool(LocalFrame&)>& frameFilter)
+RefPtr<LegacyWebArchive> LegacyWebArchive::createInternal(const String& markupString, const ArchiveOptions& options, LocalFrame& frame, Vector<Ref<Node>>&& nodesMoveIn, NOESCAPE const Function<bool(LocalFrame&)>& frameFilter)
 {
+    const auto nodes = WTF::move(nodesMoveIn);
     auto& response = frame.loader().documentLoader()->response();
     URL responseURL = response.url();
 
@@ -735,7 +736,7 @@ RefPtr<LegacyWebArchive> LegacyWebArchive::createInternal(const String& markupSt
     HashSet<String> uniqueFileNames;
     String subresourcesDirectoryName = options.mainResourceFileName.isNull() ? String { } : makeString(options.mainResourceFileName, "_files"_s);
 
-    for (auto& node : borrow(nodes)) {
+    for (auto& node : nodes) {
         RefPtr frameOwnerElement = dynamicDowncast<HTMLFrameOwnerElement>(node);
         RefPtr childFrame = frameOwnerElement ? frameOwnerElement->contentFrame() : nullptr;
         RefPtr localChildFrame = dynamicDowncast<LocalFrame>(childFrame.get());

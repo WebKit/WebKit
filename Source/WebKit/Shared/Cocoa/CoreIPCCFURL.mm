@@ -31,15 +31,16 @@
 
 namespace WebKit {
 
-std::optional<CoreIPCCFURL> CoreIPCCFURL::createWithBaseURLAndBytes(std::optional<CoreIPCCFURL>&& baseURL, Vector<uint8_t>&& bytes)
+std::optional<CoreIPCCFURL> CoreIPCCFURL::createWithBaseURLAndBytes(std::optional<CoreIPCCFURL>&& baseURL, Vector<uint8_t>&& bytesMoveIn)
 {
+    const auto bytes = WTF::move(bytesMoveIn);
     if (bytes.isEmpty()) {
         // CFURL can't hold an empty URL, unlike NSURL.
         return CoreIPCCFURL { bridge_cast([NSURL URLWithString:@""]) };
     }
 
     RetainPtr baseCFURL = baseURL ? baseURL->m_cfURL.get() : nullptr;
-    if (RetainPtr newCFURL = adoptCF(CFURLCreateAbsoluteURLWithBytes(nullptr, borrow(bytes)->span().data(), bytes.size(), kCFStringEncodingUTF8, baseCFURL.get(), true)))
+    if (RetainPtr newCFURL = adoptCF(CFURLCreateAbsoluteURLWithBytes(nullptr, bytes.span().data(), bytes.size(), kCFStringEncodingUTF8, baseCFURL.get(), true)))
         return CoreIPCCFURL { WTF::move(newCFURL) };
 
     return std::nullopt;

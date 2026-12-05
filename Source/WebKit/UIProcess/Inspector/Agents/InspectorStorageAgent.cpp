@@ -228,9 +228,10 @@ void InspectorStorageAgent::getCookies(RefPtr<JSON::Object>&& filter, RefPtr<JSO
         return;
     }
 
-    fetchCookiesAccessibleToInspectedPage([callback = WTF::move(callback), filter = CookieFilter::fromProtocol(filter), partitionKey = partitionKey.value()](Vector<WebCore::Cookie>&& cookiesList) mutable {
+    fetchCookiesAccessibleToInspectedPage([callback = WTF::move(callback), filter = CookieFilter::fromProtocol(filter), partitionKey = partitionKey.value()](Vector<WebCore::Cookie>&& cookiesListMoveIn) mutable {
+        const auto cookiesList = WTF::move(cookiesListMoveIn);
         Vector<WebCore::Cookie> matchingCookies(ReserveCapacityTag { }, cookiesList.size());
-        for (const auto& cookie : borrow(cookiesList)) {
+        for (const auto& cookie : cookiesList) {
             if (filter.matches(cookie))
                 matchingCookies.append(cookie);
         }
@@ -331,9 +332,10 @@ void InspectorStorageAgent::deleteCookies(RefPtr<JSON::Object>&& filter, RefPtr<
 
     // Only cookies the page's frames can access are candidates, so a delete never reaches a cookie the inspector didn't list.
     Ref<API::HTTPCookieStore> store = cookieStore.value();
-    fetchCookiesAccessibleToInspectedPage([store, callback = WTF::move(callback), filter = CookieFilter::fromProtocol(filter), partitionKey = partitionKey.value()](Vector<WebCore::Cookie>&& fetchedCookies) mutable {
+    fetchCookiesAccessibleToInspectedPage([store, callback = WTF::move(callback), filter = CookieFilter::fromProtocol(filter), partitionKey = partitionKey.value()](Vector<WebCore::Cookie>&& fetchedCookiesMoveIn) mutable {
+        const auto fetchedCookies = WTF::move(fetchedCookiesMoveIn);
         Vector<WebCore::Cookie> toDelete(ReserveCapacityTag { }, fetchedCookies.size());
-        for (auto& cookie : borrow(fetchedCookies)) {
+        for (auto& cookie : fetchedCookies) {
             if (filter.matches(cookie))
                 toDelete.append(cookie);
         }

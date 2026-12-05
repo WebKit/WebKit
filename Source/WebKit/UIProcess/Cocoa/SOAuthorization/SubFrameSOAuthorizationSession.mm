@@ -152,8 +152,9 @@ void SubFrameSOAuthorizationSession::loadRequestToFrame()
     }
 }
 
-bool SubFrameSOAuthorizationSession::shouldInterruptLoadForXFrameOptions(Vector<Ref<SecurityOrigin>>&& frameAncestorOrigins, const String& xFrameOptions, const URL& url)
+bool SubFrameSOAuthorizationSession::shouldInterruptLoadForXFrameOptions(Vector<Ref<SecurityOrigin>>&& frameAncestorOriginsMoveIn, const String& xFrameOptions, const URL& url)
 {
+    const auto frameAncestorOrigins = WTF::move(frameAncestorOriginsMoveIn);
     switch (parseXFrameOptionsHeader(xFrameOptions)) {
     case XFrameOptionsDisposition::None:
     case XFrameOptionsDisposition::AllowAll:
@@ -162,7 +163,7 @@ bool SubFrameSOAuthorizationSession::shouldInterruptLoadForXFrameOptions(Vector<
         return true;
     case XFrameOptionsDisposition::SameOrigin: {
         auto origin = SecurityOrigin::create(url);
-        for (auto& ancestorOrigin : borrow(frameAncestorOrigins)) {
+        for (auto& ancestorOrigin : frameAncestorOrigins) {
             if (!origin->isSameSchemeHostPort(ancestorOrigin))
                 return true;
         }

@@ -1715,8 +1715,9 @@ std::optional<BackForwardItemIdentifiers> WebPageProxy::cacheOutgoingDocumentInP
     return BackForwardItemIdentifiers { fromItem->identifier(), fromItem->mainFrameItem().identifier() };
 }
 
-void WebPageProxy::suspendIframeProcessesForBackForwardCache(WebBackForwardListItem& item, Vector<Ref<WebProcessProxy>>&& iframeProcesses, CompletionHandler<void(bool)>&& completionHandler)
+void WebPageProxy::suspendIframeProcessesForBackForwardCache(WebBackForwardListItem& item, Vector<Ref<WebProcessProxy>>&& iframeProcessesMoveIn, CompletionHandler<void(bool)>&& completionHandler)
 {
+    const auto iframeProcesses = WTF::move(iframeProcessesMoveIn);
     if (iframeProcesses.isEmpty())
         return completionHandler(true);
 
@@ -1731,7 +1732,7 @@ void WebPageProxy::suspendIframeProcessesForBackForwardCache(WebBackForwardListI
             completionHandler(success);
         });
 
-    for (Ref process : borrow(iframeProcesses)) {
+    for (Ref process : iframeProcesses) {
         WEBPAGEPROXY_RELEASE_LOG(ProcessSwapping, "suspendIframeProcessesForBackForwardCache: dispatching SuspendWithFrameItem to pid %i", process->processID());
         process->sendWithAsyncReply(Messages::WebPage::SuspendWithFrameItem(mainFrameItemID), aggregator->chain(), webPageIDInProcess(process));
     }
@@ -9077,15 +9078,16 @@ void WebPageProxy::countStringMatches(const String& string, OptionSet<FindOption
     });
 }
 
-void WebPageProxy::replaceMatches(Vector<uint32_t>&& matchIndices, const String& replacementText, bool selectionOnly, CompletionHandler<void(uint64_t)>&& callback)
+void WebPageProxy::replaceMatches(Vector<uint32_t>&& matchIndicesMoveIn, const String& replacementText, bool selectionOnly, CompletionHandler<void(uint64_t)>&& callback)
 {
+    const auto matchIndices = WTF::move(matchIndicesMoveIn);
     if (matchIndices.isEmpty()) {
         sendWithAsyncReplyToFocusedOrMainFrameProcess(Messages::WebPage::ReplaceMatches({ }, replacementText, selectionOnly), WTF::move(callback));
         return;
     }
 
     HashMap<Ref<WebProcessProxy>, Vector<uint32_t>> matchIndicesByProcess;
-    for (auto matchIndex : borrow(matchIndices)) {
+    for (auto matchIndex : matchIndices) {
         auto* location = findMatchLocation(matchIndex);
         if (!location)
             continue;

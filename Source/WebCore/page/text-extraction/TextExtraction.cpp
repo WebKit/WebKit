@@ -4194,8 +4194,9 @@ RefPtr<Element> containerElementForExtractedText(const LocalFrame& frame, Extrac
     return element;
 }
 
-RefPtr<Element> containerElementForSearchTexts(const LocalFrame& frame, Vector<String>&& searchTexts, std::optional<NodeIdentifier>&& targetNodeIdentifier)
+RefPtr<Element> containerElementForSearchTexts(const LocalFrame& frame, Vector<String>&& searchTextsMoveIn, std::optional<NodeIdentifier>&& targetNodeIdentifier)
 {
+    const auto searchTexts = WTF::move(searchTextsMoveIn);
     RefPtr body = bodyOrDocumentElement(frame);
     if (!body)
         return { };
@@ -4208,7 +4209,7 @@ RefPtr<Element> containerElementForSearchTexts(const LocalFrame& frame, Vector<S
     auto targetSearchRange = makeSimpleRange(makeBoundaryPointBeforeNodeContents(*target), makeBoundaryPointAfterNodeContents(*body));
     auto bodySearchRange = makeRangeSelectingNodeContents(*body);
     bool canFallBackToFullSearch = target != body;
-    for (auto& text : borrow(searchTexts)) {
+    for (auto& text : searchTexts) {
         auto matchRange = searchForText(targetSearchRange, text);
         if (!matchRange && canFallBackToFullSearch)
             matchRange = searchForText(bodySearchRange, text);

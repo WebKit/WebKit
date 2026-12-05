@@ -300,8 +300,9 @@ static String stringify(const PaymentRequest::MethodIdentifier& identifier)
 
 // Implements the PaymentRequest Constructor
 // https://www.w3.org/TR/payment-request/#constructor
-ExceptionOr<Ref<PaymentRequest>> PaymentRequest::create(Document& document, Vector<PaymentMethodData>&& methodData, PaymentDetailsInit&& details, PaymentOptions&& options)
+ExceptionOr<Ref<PaymentRequest>> PaymentRequest::create(Document& document, Vector<PaymentMethodData>&& methodDataMoveIn, PaymentDetailsInit&& details, PaymentOptions&& options)
 {
+    const auto methodData = WTF::move(methodDataMoveIn);
     auto canCreateSession = PaymentHandler::canCreateSession(document);
     if (canCreateSession.hasException())
         return canCreateSession.releaseException();
@@ -314,7 +315,7 @@ ExceptionOr<Ref<PaymentRequest>> PaymentRequest::create(Document& document, Vect
 
     Vector<Method> serializedMethodData(ReserveCapacityTag { }, methodData.size());
     HashSet<String> seenMethodIDs;
-    for (auto& paymentMethod : borrow(methodData)) {
+    for (auto& paymentMethod : methodData) {
         auto identifier = convertAndValidatePaymentMethodIdentifier(paymentMethod.supportedMethods);
         if (!identifier)
             return Exception { ExceptionCode::RangeError, makeString('"', paymentMethod.supportedMethods, "\" is an invalid payment method identifier."_s) };
