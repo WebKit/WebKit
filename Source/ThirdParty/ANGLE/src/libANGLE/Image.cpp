@@ -134,11 +134,15 @@ angle::Result ImageSibling::orphanImages(const gl::Context *context,
         // Can't be a target and have sources.
         ASSERT(mSourcesOf.empty());
 
+        // The init state that a target keeps of its own is lost when it leaves the image.
+        result           = resolveDeferredInitForRelease(context);
         result           = mTargetOf->orphanSibling(context, this);
         *outReleaseImage = mTargetOf.set(DisplayFromContext(context), nullptr);
     }
     else
     {
+        // An image keeps the init state of a source that leaves (see Image::orphanSibling), so
+        // the source has nothing to resolve.
         for (Image *sourceImage : mSourcesOf)
         {
             result = sourceImage->orphanSibling(context, this);
@@ -147,6 +151,16 @@ angle::Result ImageSibling::orphanImages(const gl::Context *context,
     }
 
     return result;
+}
+
+angle::Result ImageSibling::resolveDeferredInitForRelease(const gl::Context *context)
+{
+    return angle::Result::Continue;
+}
+
+bool ImageSibling::isEGLImageTargetOfGLObject() const
+{
+    return mTargetOf.get() != nullptr && !mTargetOf->hasExternalSource();
 }
 
 void ImageSibling::addImageSource(egl::Image *imageSource)
@@ -647,6 +661,11 @@ Error Image::initialize(const Display *display, const gl::Context *context)
 bool Image::orphaned() const
 {
     return (mState.source == nullptr);
+}
+
+bool Image::hasExternalSource() const
+{
+    return IsExternalImageTarget(mState.target);
 }
 
 gl::InitState Image::sourceInitState() const
