@@ -273,6 +273,15 @@ static BOOL enabledForFeature(_WKFeature *feature)
     return [feature defaultValue];
 }
 
+static _WKFeature *featureForKey(NSString *key)
+{
+    for (_WKFeature *feature in [WKPreferences _features]) {
+        if ([feature.key isEqualToString:key])
+            return feature;
+    }
+    return nil;
+}
+
 - (WKWebsiteDataStore *)persistentDataStore
 {
     static WKWebsiteDataStore *dataStore;
@@ -284,18 +293,11 @@ static BOOL enabledForFeature(_WKFeature *feature)
         // Push will only function if someone has taken the step to install the test daemon service, or otherwise host it manually.
         [configuration setWebPushMachServiceName:@"org.webkit.webpushtestdaemon.service"];
 
-        if ([configuration respondsToSelector:@selector(setIsDeclarativeWebPushEnabled:)]) {
-            _WKFeature *declarativeWebPushFeature = nil;
-            NSArray<_WKFeature *> *features = [WKPreferences _features];
-            for (_WKFeature *feature in features) {
-                if ([feature.key isEqualToString:@"DeclarativeWebPush"]) {
-                    declarativeWebPushFeature = feature;
-                    break;
-                }
-            }
+        if ([configuration respondsToSelector:@selector(setIsDeclarativeWebPushEnabled:)])
+            [configuration setIsDeclarativeWebPushEnabled:enabledForFeature(featureForKey(@"DeclarativeWebPush"))];
 
-            [configuration setIsDeclarativeWebPushEnabled:enabledForFeature(declarativeWebPushFeature)];
-        }
+        if ([configuration respondsToSelector:@selector(setIsBuiltInNotificationsEnabled:)])
+            [configuration setIsBuiltInNotificationsEnabled:enabledForFeature(featureForKey(@"BuiltInNotificationsEnabled"))];
 
         dataStore = [[WKWebsiteDataStore alloc] _initWithConfiguration:configuration];
         dataStore._delegate = self;

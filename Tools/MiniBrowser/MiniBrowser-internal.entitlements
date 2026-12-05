@@ -4,6 +4,8 @@
 <dict>
 	<key>com.apple.RemoteCompositor.CanBrowseAnyEndpoint</key>
 	<true/>
+	<key>com.apple.private.webkit.webpush</key>
+	<true/>
 	<key>com.apple.security.app-sandbox</key>
 	<true/>
 	<key>com.apple.security.device.camera</key>
