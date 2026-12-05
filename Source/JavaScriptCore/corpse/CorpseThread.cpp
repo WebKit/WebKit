@@ -93,7 +93,7 @@ Vector<Thread> Thread::collect(const Snapshot& snapshot)
     Vector<Thread> result;
 
     if (!snapshot.isValid()) {
-        Error::report("Cannot read threads from an invalid snapshot");
+        CORPSE_REPORT("Cannot read threads from an invalid snapshot");
         return result;
     }
     mach_port_t task = snapshot.cookie();
@@ -103,7 +103,7 @@ Vector<Thread> Thread::collect(const Snapshot& snapshot)
     kern_return_t kr = task_threads(task, &threads, &threadCount);
     if (kr != KERN_SUCCESS) {
         pid_t pid = snapshot.process()->pid();
-        Error::report("Could not read the thread list for pid %d: %s (0x%x)",
+        CORPSE_REPORT("Could not read the thread list for pid %d: %s (0x%x)",
             static_cast<int>(pid), mach_error_string(kr), kr);
         return result;
     }
@@ -117,7 +117,7 @@ Vector<Thread> Thread::collect(const Snapshot& snapshot)
     Process* process = snapshot.process();
     bool isTranslated = process->isTranslated();
     if (isTranslated) {
-        Error::report("Thread stacks for pid %d are not available: the process runs"
+        CORPSE_REPORT("Thread stacks for pid %d are not available: the process runs"
             " under Rosetta translation, whose thread state does not describe the program",
             static_cast<int>(process->pid()));
     }
@@ -166,7 +166,7 @@ Vector<Thread> Thread::collect(const Snapshot& snapshot)
     // Failing to read the thread state leaves a thread with no stack, which on its
     // own looks the same as a thread that has none. Say which it was.
     if (unreadableStates) {
-        Error::report("Could not read the thread state of %u of %u threads in pid %d:"
+        CORPSE_REPORT("Could not read the thread state of %u of %u threads in pid %d:"
             " this build cannot read the target's architecture",
             unreadableStates, static_cast<unsigned>(threadCount),
             static_cast<int>(process->pid()));

@@ -28,11 +28,14 @@
 
 #if ENABLE(LIB_JSC_TOOLS)
 
+#include <JavaScriptCore/CorpseError.h>
 #include <JavaScriptCore/CorpseProcess.h>
 #include <JavaScriptCore/CorpseSnapshot.h>
 #include <errno.h>
+#include <limits.h>
 #include <pthread.h>
 #include <signal.h>
+#include <spawn.h>
 #include <string>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -40,6 +43,8 @@
 #include <wtf/StdLibExtras.h>
 
 #if OS(DARWIN)
+#include <crt_externs.h>
+#include <mach-o/dyld.h>
 #include <mach/mach.h>
 #include <mach/mach_vm.h>
 #endif
@@ -54,6 +59,8 @@ bool verbose = false;
 
 static Seconds s_totalSuiteTime;
 
+static unsigned s_expectedReports = 0;
+
 SuiteTracer::SuiteTracer(const char* name)
     : m_name(name)
     , m_shouldRun(!suiteFilter || std::string_view(name).contains(std::string_view(suiteFilter)))
@@ -62,12 +69,17 @@ SuiteTracer::SuiteTracer(const char* name)
         return;
     dataLogLn("--- ", m_name);
     m_start = MonotonicTime::now();
+    m_reportsAtStart = JSC::Corpse::Error::reportCount();
+    s_expectedReports = 0;
 }
 
 SuiteTracer::~SuiteTracer()
 {
     if (!m_shouldRun)
         return;
+
+    unsigned reported = JSC::Corpse::Error::reportCount() - m_reportsAtStart;
+    TEST_ASSERT_EQ(reported, s_expectedReports, "the library reported only the errors the suite asked for");
 
     Seconds elapsed = MonotonicTime::now() - m_start;
     s_totalSuiteTime += elapsed;
@@ -83,6 +95,20 @@ SuiteTracer::~SuiteTracer()
 Seconds totalSuiteTime()
 {
     return s_totalSuiteTime;
+}
+
+ExpectedErrors::ExpectedErrors(unsigned count)
+    : m_count(count)
+    , m_reportsAtStart(JSC::Corpse::Error::reportCount())
+{
+    dataLogLn("    (the next ", count, count == 1 ? " error is one" : " errors are ones", " this test asks for)");
+}
+
+ExpectedErrors::~ExpectedErrors()
+{
+    unsigned reported = JSC::Corpse::Error::reportCount() - m_reportsAtStart;
+    TEST_ASSERT_EQ(reported, m_count, "the library reported exactly the errors this test asked for");
+    s_expectedReports += reported;
 }
 
 void skipSuite(const char* name, const char* why)
@@ -127,6 +153,107 @@ void killChild(pid_t child)
     kill(child, SIGKILL);
     int status = 0;
     while (waitpid(child, &status, 0) < 0 && errno == EINTR) { }
+}
+
+static std::string executablePath()
+{
+    char buffer[PATH_MAX];
+#if OS(DARWIN)
+    uint32_t size = sizeof buffer;
+    if (_NSGetExecutablePath(buffer, &size))
+        return { };
+    return buffer;
+#else
+    ssize_t length = readlink("/proc/self/exe", buffer, sizeof buffer);
+    if (length <= 0 || static_cast<size_t>(length) >= sizeof buffer)
+        return { };
+    return std::string(buffer, length);
+#endif
+}
+
+std::optional<pid_t> spawnAndRead(char* const* arguments, std::span<uint8_t> message)
+{
+    int readyPipe[2];
+    if (pipe(readyPipe))
+        return std::nullopt;
+
+    posix_spawn_file_actions_t actions;
+    posix_spawn_file_actions_init(&actions);
+    posix_spawn_file_actions_adddup2(&actions, readyPipe[1], STDOUT_FILENO);
+    posix_spawn_file_actions_addclose(&actions, readyPipe[0]);
+    posix_spawn_file_actions_addclose(&actions, readyPipe[1]);
+
+#if OS(DARWIN)
+    char** environment = *_NSGetEnviron();
+#else
+    char** environment = environ;
+#endif
+    pid_t child = 0;
+    int spawnError = posix_spawn(&child, arguments[0], &actions, nullptr, arguments, environment);
+    posix_spawn_file_actions_destroy(&actions);
+    // Closed here so a child that dies before notifying reads as EOF rather than blocking.
+    close(readyPipe[1]);
+    if (spawnError) {
+        close(readyPipe[0]);
+        return std::nullopt;
+    }
+
+    std::span<uint8_t> unread = message;
+    while (!unread.empty()) {
+        ssize_t bytesRead = read(readyPipe[0], unread.data(), unread.size());
+        if (bytesRead < 0 && errno == EINTR)
+            continue;
+        if (bytesRead <= 0)
+            break;
+        unread = unread.subspan(static_cast<size_t>(bytesRead));
+    }
+    close(readyPipe[0]);
+    if (!unread.empty()) {
+        killChild(child);
+        return std::nullopt;
+    }
+    return child;
+}
+
+static JSC::Corpse::Address createTargetObject(Target target)
+{
+    switch (target) {
+    case Target::Pid: {
+        static uint64_t pid;
+        pid = getpid();
+        return JSC::Corpse::Address { &pid };
+    }
+    }
+    RELEASE_ASSERT_NOT_REACHED();
+}
+
+int runTarget(Target target)
+{
+    uint64_t address = createTargetObject(target).primitive();
+    if (write(STDOUT_FILENO, &address, sizeof(address)) != sizeof(address))
+        return 1;
+    while (true)
+        pause();
+}
+
+std::optional<TargetProcess> spawnTarget(Target target)
+{
+    std::string executable = executablePath();
+    if (executable.empty())
+        return std::nullopt;
+
+    std::string targetValue = std::to_string(static_cast<unsigned>(target));
+    char* const arguments[] = {
+        const_cast<char*>(executable.c_str()),
+        const_cast<char*>("--target"),
+        const_cast<char*>(targetValue.c_str()),
+        nullptr
+    };
+    uint64_t object = 0;
+    std::optional<pid_t> child = spawnAndRead(arguments, asMutableByteSpan(object));
+    if (!child)
+        return std::nullopt;
+    return TargetProcess { *child, JSC::Corpse::Address { object } };
 }
 
 SelfSnapshot::SelfSnapshot()
