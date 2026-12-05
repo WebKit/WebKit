@@ -4992,13 +4992,13 @@
     "imported/w3c/webdriver/tests/bidi/session/subscribe/contexts.py": {
         "subtests": {
             "test_subscribe_to_all_context_and_then_to_one_again": {
-                "expected": {"mac": {"status": ["PASS"]}, "all": { "status": ["FAIL"], "bug": "webkit.org/b/282981"}}
+                "expected": {"all": {"status": ["PASS"]}}
             },
             "test_subscribe_to_top_context_with_iframes": {
-                "expected": {"mac": {"status": ["PASS"]}, "all": { "status": ["TIMEOUT"], "bug": "webkit.org/b/282981"}}
+                "expected": {"all": {"status": ["PASS"]}}
             },
             "test_subscribe_to_child_context": {
-                "expected": {"mac": {"status": ["PASS"]}, "all": { "status": ["TIMEOUT"], "bug": "webkit.org/b/282981"}}
+                "expected": {"all": {"status": ["PASS"]}}
             },
             "test_subscribe_to_child_context_and_navigate_sibling_frame[same_origin]": {
                 "expected": { "all": { "status": ["PASS"]}}
@@ -5013,13 +5013,13 @@
                 "expected": { "all": { "status": ["PASS"]}}
             },
             "test_subscribe_to_one_context": {
-                "expected": {"mac": {"status": ["PASS"]}, "all": { "status": ["TIMEOUT"], "bug": "webkit.org/b/282981"}}
+                "expected": {"all": {"status": ["PASS"]}}
             },
             "test_subscribe_to_one_context_and_then_to_all": {
                 "expected": { "all": { "status": ["TIMEOUT"], "bug": "webkit.org/b/282981"}}
             },
             "test_subscribe_to_one_context_twice": {
-                "expected": {"mac": {"status": ["PASS"]}, "all": { "status": ["TIMEOUT"], "bug": "webkit.org/b/282981"}}
+                "expected": {"all": {"status": ["PASS"]}}
             }
         },
         "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/283784"}}
@@ -5027,7 +5027,7 @@
     "imported/w3c/webdriver/tests/bidi/session/subscribe/events.py": {
         "subtests": {
             "test_subscribe_to_module": {
-                "expected": {"mac": {"status": ["PASS"]}, "all": {"status": ["FAIL"], "bug": "webkit.org/b/302058"}}
+                "expected": {"all": {"status": ["PASS"]}}
             },
             "test_subscribe_to_one_event_and_then_to_module": {
                 "expected": {"mac": {"status": ["PASS", "FAIL"], "note": "Looks like a race in the test itself (the first navigation's load event can arrive after the subscription to the whole module), but Chrome and Firefox don't flake on wpt.fyi"}, "all": {"status": ["PASS"]}}
@@ -5039,8 +5039,9 @@
         "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/283784"}}
     },
     "imported/w3c/webdriver/tests/bidi/session/subscribe/invalid.py": {
-        "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/286763"}},
         "subtests": {
+            "test_params_contexts_valid_and_invalid_value": {"expected": {"all": {"status": ["PASS"]}}},
+            "test_params_events_value_valid_and_invalid_event_names": {"expected": {"all": {"status": ["PASS"]}}},
             "test_params_contexts_empty": {"expected": {"all": {"status": ["PASS"]}}},
             "test_params_contexts_value_invalid_value": {"expected": {"all": {"status": ["PASS"]}}},
             "test_params_contexts_value_invalid_type[None]": {"expected": {"all": {"status": ["PASS"]}}},
@@ -5053,6 +5054,7 @@
             "test_params_contexts_invalid_type[42]": {"expected": {"all": {"status": ["PASS"]}}},
             "test_params_contexts_invalid_type[value3]": {"expected": {"all": {"status": ["PASS"]}}},
             "test_params_empty": {"expected": {"all": {"status": ["PASS"]}}},
+            "test_params_events_empty": {"expected": {"all": {"status": ["PASS"]}}},
             "test_params_events_value_invalid_event_name[]": {"expected": {"all": {"status": ["PASS"]}}},
             "test_params_events_value_invalid_event_name[foo]": {"expected": {"all": {"status": ["PASS"]}}},
             "test_params_events_value_invalid_event_name[foo.bar]": {"expected": {"all": {"status": ["PASS"]}}},
@@ -5133,11 +5135,9 @@
             "test_subscribe_to_module_unsubscribe_from_one_event": {
                 "expected": {"all": {"status": ["PASS"]}}
             }
-        },
-        "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/287930"}}
+        }
     },
     "imported/w3c/webdriver/tests/bidi/session/unsubscribe/invalid.py": {
-        "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/287930"}},
         "subtests": {
             "test_params_empty": {"expected": {"all": {"status": ["PASS"]}}},
             "test_params_events_empty": {"expected": {"all": {"status": ["PASS"]}}},
@@ -5169,16 +5169,18 @@
             "test_params_events_value_valid_and_invalid_event_name": {"expected": {"all": {"status": ["PASS"]}}},
             "test_unsubscribe_from_one_event_and_then_from_module": {"expected": {"all": {"status": ["PASS"]}}},
             "test_params_unsubscribe_globally_without_subscription": {"expected": {"all": {"status": ["PASS"]}}},
+            "test_params_unsubscribe_globally_with_individual_subscription": {"expected": {"all": {"status": ["PASS"]}}},
             "test_unsubscribe_with_subscription_id_twice": {"expected": {"all": {"status": ["PASS"]}}}
         }
     },
     "imported/w3c/webdriver/tests/bidi/session/unsubscribe/subscriptions.py": {
         "subtests": {
+            "test_unsubscribe_with_subscription_id_after_unsubscribing_all_events_by_name": {"expected": {"all": {"status": ["PASS"]}}},
             "test_unsubscribe_partially_from_one_event": {
                 "expected": { "all": { "status": ["PASS"]}}
             },
             "test_unsubscribe_with_subscription_id": {
-                "expected": {"mac": {"status": ["PASS"]}, "all": {"status": ["FAIL"], "bug": "webkit.org/b/282981"}}
+                "expected": {"all": {"status": ["PASS"]}}
             },
             "test_unsubscribe_with_multiple_subscription_ids": {
                 "expected": {"all": {"status": ["PASS"]}}
@@ -5187,25 +5189,28 @@
                 "expected": {"all": {"status": ["PASS"]}}
             },
             "test_subscribe_twice_to_context_and_unsubscribe_once": {
-                "expected": {"mac": {"status": ["PASS"]}, "all": { "status": ["TIMEOUT"], "bug": "webkit.org/b/282981"}}
+                "expected": {"all": {"status": ["PASS"]}}
             },
             "test_unsubscribe_from_one_of_the_context": {
-                "expected": {"mac": {"status": ["PASS"]}, "all": { "status": ["TIMEOUT"], "bug": "webkit.org/b/282981"}}
+                "expected": {"all": {"status": ["PASS"]}}
             },
             "test_unsubscribe_from_closed_context": {
-                "expected": {"mac": {"status": ["PASS"]}, "glib": {"status": ["PASS"]}}
+                "expected": {"all": {"status": ["PASS"]}}
             },
             "test_subscribe_twice_to_globally_and_unsubscribe_once": {
-                "expected": {"mac": {"status": ["PASS"]}}
+                "expected": {"all": {"status": ["PASS"]}}
             },
             "test_unsubscribe_from_one_context_with_global_subscription": {
-                "expected": {"mac": {"status": ["PASS"]}}
+                "expected": {"all": {"status": ["PASS"]}}
             },
             "test_unsubscribe_globally_with_one_context_subscription": {
-                "expected": {"mac": {"status": ["PASS"]}}
+                "expected": {"all": {"status": ["PASS"]}}
+            },
+            "test_unsubscribe_globally_by_event_name_with_one_context_subscription": {
+                "expected": {"all": {"status": ["PASS"]}}
             }
         },
-        "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/287930"}}
+        "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/309502"}}
     },
 
     "imported/w3c/webdriver/tests/bidi/storage/get_cookies/filter.py": {

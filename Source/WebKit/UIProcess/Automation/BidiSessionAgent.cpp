@@ -131,6 +131,8 @@ BidiSessionAgent::~BidiSessionAgent() = default;
 
 void BidiSessionAgent::subscribe(Ref<JSON::Array>&& events, RefPtr<JSON::Array>&& contexts, RefPtr<JSON::Array>&& userContexts, Inspector::CommandCallback<Inspector::Protocol::BidiSession::SubscriptionID>&& callback)
 {
+    ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!events->length(), InvalidParameter, "At least one event name must be provided."_s);
+
     auto subscriptionID = WTF::createVersion4UUIDString();
 
     HashSet<AtomString> atomEventNames;
@@ -178,14 +180,9 @@ void BidiSessionAgent::subscribe(Ref<JSON::Array>&& events, RefPtr<JSON::Array>&
         }
     }
 
-    for (const auto& event : atomEventNames) {
-        auto addResult = m_eventSubscriptionCounts.add(event, 1);
-        if (!addResult.isNewEntry)
-            addResult.iterator->value++;
-    }
-
     LOG_WITH_STREAM(Automation, stream << "BidiSessionAgent::subscribe: adding subscriptionID="_s << subscriptionID << ", events="_s << events->toJSONString());
     m_eventSubscriptions.add(subscriptionID, BidiEventSubscription { subscriptionID, WTF::move(atomEventNames), WTF::move(browsingContextIDs), { } });
+    m_knownSubscriptionIDs.add(subscriptionID);
     subscriptionsDidChange();
 
     if (shouldReplayRealmCreatedEvents(m_eventSubscriptions.get(subscriptionID).events)) {
@@ -214,9 +211,12 @@ IGNORE_GCC_WARNINGS_END
         ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!addExpandedEventNames(eventName, eventNames), InvalidParameter, "Unknown event or module name."_s);
     }
 
+    // https://w3c.github.io/webdriver-bidi/#command-session-unsubscribe
+    // Unsubscribing by event name only removes events from global subscriptions. Subscriptions
+    // to specific browsing contexts or user contexts can only be removed by their ID.
     for (const auto& subscription : m_eventSubscriptions) {
         auto commonEventNames = eventNames.intersectionWith(subscription.value.events);
-        if (!commonEventNames.size()) {
+        if (commonEventNames.isEmpty() || !subscription.value.isGlobal()) {
             subscriptionsToKeep.add(subscription.value.id, subscription.value);
             continue;
         }
@@ -236,15 +236,8 @@ IGNORE_GCC_WARNINGS_END
     ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(matchedEvents.size() != eventNames.size(), InvalidParameter, "Some events are not subscribed to."_s);
 
     // Only modify the actual subscriptions after we validated all requested events.
+    // A subscription whose events were all removed stays a known subscription ID, as the spec requires.
     m_eventSubscriptions = WTF::move(subscriptionsToKeep);
-    m_eventSubscriptionCounts.clear();
-    for (const auto& subscription : m_eventSubscriptions.values()) {
-        for (const auto& event : subscription.events) {
-            auto addResult = m_eventSubscriptionCounts.add(event, 1);
-            if (!addResult.isNewEntry)
-                addResult.iterator->value++;
-        }
-    }
     subscriptionsDidChange();
 
     callback({ });
@@ -261,25 +254,19 @@ IGNORE_GCC_WARNINGS_END
         return;
     }
 
+    ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!subscriptions->length(), InvalidParameter, "At least one subscription ID must be provided."_s);
+
     Vector<String> subscriptionIDs;
     for (auto& subscription : *subscriptions) {
         auto subscriptionID = subscription->asString();
         ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!subscriptionID, InvalidParameter, "Subscription ID must be a valid string."_s);
-        ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!m_eventSubscriptions.contains(subscriptionID), InvalidParameter, "At least one subscription ID is unknown."_s);
+        ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!m_knownSubscriptionIDs.contains(subscriptionID), InvalidParameter, "At least one subscription ID is unknown."_s);
         subscriptionIDs.append(subscriptionID);
     }
 
     for (const auto& id : borrow(subscriptionIDs)) {
-        const auto& subscription = m_eventSubscriptions.get(id);
-
-        for (const auto& event : subscription.events) {
-            auto findResult = m_eventSubscriptionCounts.find(event);
-            if (findResult != m_eventSubscriptionCounts.end()) {
-                if (!(--findResult->value))
-                    m_eventSubscriptionCounts.remove(event);
-            }
-        }
         m_eventSubscriptions.remove(id);
+        m_knownSubscriptionIDs.remove(id);
     }
     subscriptionsDidChange();
 
@@ -288,6 +275,10 @@ IGNORE_GCC_WARNINGS_END
 
 void BidiSessionAgent::subscriptionsDidChange()
 {
+    m_subscribedEventNames.clear();
+    for (const auto& subscription : m_eventSubscriptions.values())
+        m_subscribedEventNames.addAll(subscription.events);
+
     if (RefPtr session = m_session)
         session->bidiSubscriptionsDidChange();
 }
@@ -297,7 +288,7 @@ bool BidiSessionAgent::eventIsEnabled(const String& eventName, const HashSet<Str
     // https://w3c.github.io/webdriver-bidi/#event-is-enabled
     AtomString atomEventName { eventName };
 
-    if (!m_eventSubscriptionCounts.contains(atomEventName))
+    if (!m_subscribedEventNames.contains(atomEventName))
         return false;
 
     for (const auto& subscription : m_eventSubscriptions) {
