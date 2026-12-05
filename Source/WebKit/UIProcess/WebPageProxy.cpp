@@ -4100,6 +4100,11 @@ void WebPageProxy::dispatchActivityStateChange()
     if ((changed & ActivityState::WindowIsActive) && isViewWindowActive())
         updateCurrentModifierState();
 
+#if HAVE(WINDOW_CAPTURE)
+    if (changed & ActivityState::WindowIsActive)
+        updateTabCaptureWindowCursor();
+#endif
+
     if ((internals().potentiallyChangedActivityStateFlags & ActivityState::IsVisible)) {
         if (isViewVisible())
             viewIsBecomingVisible();
@@ -5282,6 +5287,10 @@ void WebPageProxy::handleMouseEvent(Ref<NativeWebMouseEvent>&& event)
         return;
 
     recordUIProcessUserActivation(event);
+
+#if HAVE(WINDOW_CAPTURE)
+    updateTabCaptureWindowCursor();
+#endif
 
 #if PLATFORM(GTK) || PLATFORM(WPE)
     WTFBeginSignpost(event->signpostIdentifier(), HandleMouseEvent, "id: %" PRIuPTR ", type: %s", event->signpostIdentifier(), toString(event->type()).characters());
@@ -9578,6 +9587,19 @@ void WebPageProxy::updateTabCaptureWindowSize()
 {
     if (RefPtr window = m_tabCaptureWindow)
         window->updateSize();
+}
+
+void WebPageProxy::updateTabCaptureWindowCursor()
+{
+    if (RefPtr window = m_tabCaptureWindow)
+        window->updateCursor();
+}
+
+std::optional<WebCore::FloatPoint> WebPageProxy::tabCaptureWindowCursorLocationForTesting() const
+{
+    if (RefPtr window = m_tabCaptureWindow)
+        return window->cursorLocationForTesting();
+    return std::nullopt;
 }
 
 void WebPageProxy::tabCaptureWindowStateDidChange()
@@ -16321,6 +16343,10 @@ void WebPageProxy::setCursor(const WebCore::Cursor& cursor)
 {
     if (RefPtr pageClient = this->pageClient())
         pageClient->setCursor(cursor);
+
+#if HAVE(WINDOW_CAPTURE)
+    updateTabCaptureWindowCursor();
+#endif
 
     if (m_cursorDidChangeCallbackForTesting)
         m_cursorDidChangeCallbackForTesting(cursor);

@@ -1095,6 +1095,18 @@ static void dumpCALayer(TextStream& ts, CALayer *layer, bool traverse, _WKCALaye
 #endif
 }
 
+- (NSValue *)_tabCaptureCursorLocationForTesting
+{
+#if HAVE(WINDOW_CAPTURE)
+    if (!_page)
+        return nil;
+
+    if (auto location = _page->tabCaptureWindowCursorLocationForTesting())
+        return [NSValue valueWithPoint:*location];
+#endif
+    return nil;
+}
+
 - (double)_mediaCaptureReportingDelayForTesting
 {
     return _page->mediaCaptureReportingDelay().value();
