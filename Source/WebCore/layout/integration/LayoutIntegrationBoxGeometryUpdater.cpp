@@ -277,7 +277,8 @@ static std::optional<LayoutUnit> lastInflowBoxBaseline(const RenderBlock& blockC
     for (CheckedPtr inflowBox = lastInFlowChild; inflowBox; inflowBox = inflowBox->previousInFlowSiblingBox()) {
 
         auto isBaselineCanididate = [&](auto& inflowChildBox) {
-            if (inflowChildBox.isWritingModeRoot() || inflowChildBox.shouldApplyLayoutContainment() || is<RenderTable>(inflowChildBox))
+            // Invisible boxes are not taken into account (see RenderBlock::lastLineBaseline).
+            if (inflowChildBox.isWritingModeRoot() || inflowChildBox.shouldApplyLayoutContainment() || is<RenderTable>(inflowChildBox) || inflowChildBox.isForceHiddenByLineClamp())
                 return false;
 
             // The baselines of a multi-column container come from its column sets and spanners, not from its multi-column flow.

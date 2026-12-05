@@ -124,6 +124,9 @@ public:
     bool hasBeenFlowed() const { return logicalBottomInFragmentedFlow() != RenderFragmentedFlow::maxLogicalHeight(); }
 
     void expandToEncompassFragmentedFlowContentsIfNeeded();
+    // Ends the portion of the flow thread for this column set at its last column, if content goes past it. Returns whether it did.
+    bool discardOverflowColumns();
+    bool hasDiscardedOverflowColumns() const { return m_hasDiscardedOverflowColumns; }
 
     NODELETE bool requiresBalancing() const;
 
@@ -205,11 +208,14 @@ private:
 
     LayoutUnit calculateBalancedHeight(bool initial) const;
 
+    LayoutUnit contentLogicalBottomInFragmentedFlow() const;
+
     unsigned m_computedColumnCount { 1 }; // Used column count (the resulting 'N' from the pseudo-algorithm in the multicol spec)
     LayoutUnit m_computedColumnWidth; // Used column width (the resulting 'W' from the pseudo-algorithm in the multicol spec)
     LayoutUnit m_computedColumnHeight;
     LayoutUnit m_availableColumnHeight;
     bool m_columnHeightComputed { false };
+    bool m_hasDiscardedOverflowColumns { false };
 
     // The following variables are used when balancing the column set.
     LayoutUnit m_maxColumnHeight; // Maximum column height allowed.
