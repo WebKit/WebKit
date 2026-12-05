@@ -50,6 +50,12 @@ angle::Result RenderbufferWgpu::setStorageMultisample(const gl::Context *context
 {
     ASSERT(mode == gl::MultisamplingMode::Regular);
 
+    // A renderbuffer that shares the image of an EGLImage gets an image of its own.
+    if (!mOwnsImage)
+    {
+        setImageHelper(new webgpu::ImageHelper(), true);
+    }
+
     if (width == 0 || height == 0)
     {
         mImage->resetImage();
@@ -114,8 +120,10 @@ angle::Result RenderbufferWgpu::getAttachmentRenderTarget(const gl::Context *con
 
 void RenderbufferWgpu::releaseOwnershipOfImage(const gl::Context *context)
 {
+    // The image now belongs to the EGLImage. The renderbuffer gets a new image, which the
+    // respecification that orphaned the EGLImage defines.
     mOwnsImage = false;
-    setImageHelper(nullptr, true);
+    setImageHelper(new webgpu::ImageHelper(), true);
 }
 
 void RenderbufferWgpu::onSubjectStateChange(angle::SubjectIndex index,
@@ -130,19 +138,15 @@ void RenderbufferWgpu::onSubjectStateChange(angle::SubjectIndex index,
 
 void RenderbufferWgpu::setImageHelper(webgpu::ImageHelper *imageHelper, bool ownsImageHelper)
 {
-    if (mOwnsImage && mImage)
+    // Stop observing the current image also when the renderbuffer does not own it.
+    mImageObserverBinding.bind(imageHelper);
+    if (mOwnsImage)
     {
-        mImageObserverBinding.bind(nullptr);
         SafeDelete(mImage);
     }
 
     mImage     = imageHelper;
     mOwnsImage = ownsImageHelper;
-
-    if (mImage)
-    {
-        mImageObserverBinding.bind(mImage);
-    }
 
     onStateChange(angle::SubjectMessage::SubjectChanged);
 }
