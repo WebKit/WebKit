@@ -27,7 +27,7 @@
 
 #include <WebCore/Highlight.h>
 #include <WebCore/HighlightVisibility.h>
-#include <wtf/HashMap.h>
+#include <wtf/OrderedHashMap.h>
 #include <wtf/RefCounted.h>
 #include <wtf/text/AtomStringHash.h>
 
@@ -58,15 +58,13 @@ public:
 #endif
     
     WEBCORE_EXPORT void addAnnotationHighlightWithRange(Ref<StaticRange>&&);
-    const HashMap<AtomString, Ref<Highlight>>& map() const LIFETIME_BOUND { return m_map; }
-    const Vector<AtomString>& highlightNames() const LIFETIME_BOUND { return m_highlightNames; }
+    const OrderedHashMap<AtomString, Ref<Highlight>>& map() const LIFETIME_BOUND { return m_map; }
 
     Vector<HighlightHitResult> highlightsFromPoint(Document&, float x, float y, HighlightsFromPointOptions&&);
     
 private:
     HighlightRegistry() = default;
-    HashMap<AtomString, Ref<Highlight>> m_map;
-    Vector<AtomString> m_highlightNames;
+    OrderedHashMap<AtomString, Ref<Highlight>> m_map;
 
     HighlightVisibility m_highlightVisibility { HighlightVisibility::Hidden };
 };
