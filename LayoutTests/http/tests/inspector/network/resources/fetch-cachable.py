@@ -2,6 +2,7 @@
 
 import os
 import sys
+import time
 from urllib.parse import parse_qs
 
 status = os.environ.get('HTTP_X_STATUS_CODE_NEEDED')
@@ -31,3 +32,8 @@ else:
         content = ''
     sys.stdout.flush()
     sys.stdout.buffer.write(content.encode('utf-8'))
+    if status == 'incomplete':
+        # Apache may send the body chunked, ending it when the script exits.
+        # Outlive the 10s timeout of a test case to keep the response unfinished.
+        sys.stdout.flush()
+        time.sleep(10)

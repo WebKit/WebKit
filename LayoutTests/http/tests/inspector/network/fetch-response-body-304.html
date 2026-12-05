@@ -345,8 +345,7 @@ function test()
                 evaluatePagePromise(`startXHR(${JSON.stringify(url)}, "incomplete")`),
             ]);
             InspectorTest.expectTrue(receivedData, "The competing XHR should receive partial data.");
-            // The CGI exits after sending 17 of the advertised 100 bytes.
-            // Apache keeps the connection open until its idle timeout, leaving the XHR loading.
+            // The CGI sends 17 of the advertised 100 bytes and never finishes, leaving the XHR loading.
             InspectorTest.expectTrue(pendingResource.isLoading(), "The competing XHR should still be loading.");
 
             let whileLoading = await contentAsText(await fetchResource(url, "304"));
