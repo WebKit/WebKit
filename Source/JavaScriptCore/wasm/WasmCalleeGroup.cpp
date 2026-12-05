@@ -114,11 +114,17 @@ bool CalleeGroup::initializeEntrypoints()
         m_wasmIndirectCallWasmCallees[i] = m_ipintCallees->at(i).ptr();
 
 #if ENABLE(WEBASSEMBLY_OMGJIT) || ENABLE(WEBASSEMBLY_BBQJIT)
-    if (m_calleeCount && Options::useJIT() && (Options::useBBQJIT() || Options::useOMGJIT()))
-        return tryCreateEntryGates();
+    if (m_calleeCount && Options::useJIT() && (Options::useBBQJIT() || Options::useOMGJIT())) {
+        if (tryCreateEntryGates())
+            return true;
+        // Without gates no tier can be published, so the functions stay in the interpreter. That is only
+        // possible if the interpreter can run every one of them.
+        if (!Options::useWasmIPInt() || !Options::useWasmIPIntSIMD())
+            return false;
+    }
 #endif
 
-    // Without a JIT tier, functions never tier up, so their interpreter entrypoints are already final.
+    // The functions never tier up, so their interpreter entrypoints are already final.
     for (unsigned i = 0; i < m_calleeCount; ++i)
         m_wasmIndirectCallEntrypoints[i] = m_ipintCallees->at(i)->entrypoint();
     return true;
@@ -373,6 +379,7 @@ bool CalleeGroup::tryReserveCalleeForInstall(const AbstractLocker& locker, Funct
 
 bool CalleeGroup::installOptimizedCallee(Locker<Lock>& locker, const ModuleInformation& info, FunctionCodeIndex functionIndex, Ref<OptimizingJITCallee>&& callee, const FixedBitVector& outgoingJITDirectCallees, CallerCallsiteFlushes& deferred)
 {
+    RELEASE_ASSERT(canTierUp());
     auto* slot = optimizedCalleesTuple(locker, functionIndex);
     if (!slot) [[unlikely]] {
         ensureOptimizedCalleesSlow(locker);
