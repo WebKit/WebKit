@@ -1,0 +1,27 @@
+Verifies that a pointer keeps the same isPrimary value from pointerdown through pointerup, and that only the first finger touching the screen is the primary pointer. To test manually, tap the gray area; both pointerdown and pointerup should report isPrimary=true.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+
+Single finger tap:
+pointerdown: pointer1 pointerType=touch isPrimary=true
+pointerup: pointer1 pointerType=touch isPrimary=true
+
+Two fingers, first finger lifts first:
+pointerdown: pointer1 pointerType=touch isPrimary=true
+pointerdown: pointer2 pointerType=touch isPrimary=false
+pointerup: pointer1 pointerType=touch isPrimary=true
+pointerup: pointer2 pointerType=touch isPrimary=false
+
+Single finger tap after multiple fingers:
+pointerdown: pointer1 pointerType=touch isPrimary=true
+pointerup: pointer1 pointerType=touch isPrimary=true
+
+Single pencil tap:
+pointerdown: pointer1 pointerType=pen isPrimary=true
+pointerup: pointer1 pointerType=pen isPrimary=true
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

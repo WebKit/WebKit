@@ -1,0 +1,95 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ useFlexibleViewport=true ] -->
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../../../../resources/js-test.js"></script>
+<script src="../../../../resources/ui-helper.js"></script>
+<style>
+body, html {
+    margin: 0;
+}
+
+#target {
+    width: 100%;
+    height: 400px;
+    touch-action: none;
+    background: lightgray;
+}
+</style>
+<script>
+jsTestIsAsync = true;
+
+let pointerLabels;
+
+function logPointerEvent(event)
+{
+    if (!pointerLabels.has(event.pointerId))
+        pointerLabels.set(event.pointerId, `pointer${pointerLabels.size + 1}`);
+    debug(`${event.type}: ${pointerLabels.get(event.pointerId)} pointerType=${event.pointerType} isPrimary=${event.isPrimary}`);
+}
+
+function finger(id, phase)
+{
+    return { inputType: "finger", phase, id, x: 50 * id, y: 100, pressure: 0 };
+}
+
+function stylus(phase)
+{
+    return { inputType: "stylus", phase, id: 3, x: 200, y: 200, pressure: 0.5 };
+}
+
+function hidEvent(timeOffset, ...touches)
+{
+    return { inputType: "hand", timeOffset, touches };
+}
+
+async function sendEvents(title, events)
+{
+    debug(`\n${title}:`);
+    pointerLabels = new Map;
+    await UIHelper.sendEventStream({ events });
+    await UIHelper.ensurePresentationUpdate();
+}
+
+addEventListener("load", async () => {
+    description("Verifies that a pointer keeps the same isPrimary value from pointerdown through pointerup, and that only the first finger touching the screen is the primary pointer. To test manually, tap the gray area; both pointerdown and pointerup should report isPrimary=true.");
+
+    const target = document.getElementById("target");
+    for (const type of ["pointerdown", "pointerup"])
+        target.addEventListener(type, logPointerEvent);
+
+    if (!window.testRunner)
+        return;
+
+    await sendEvents("Single finger tap", [
+        hidEvent(0, finger(1, "began")),
+        hidEvent(0.1, finger(1, "ended")),
+    ]);
+
+    await sendEvents("Two fingers, first finger lifts first", [
+        hidEvent(0, finger(1, "began")),
+        hidEvent(0.1, finger(1, "stationary"), finger(2, "began")),
+        hidEvent(0.2, finger(1, "ended"), finger(2, "stationary")),
+        hidEvent(0.3, finger(2, "ended")),
+    ]);
+
+    await sendEvents("Single finger tap after multiple fingers", [
+        hidEvent(0, finger(1, "began")),
+        hidEvent(0.1, finger(1, "ended")),
+    ]);
+
+    await sendEvents("Single pencil tap", [
+        hidEvent(0, stylus("began")),
+        hidEvent(0.1, stylus("ended")),
+    ]);
+
+    finishJSTest();
+});
+</script>
+</head>
+<body>
+<div id="target"></div>
+<p id="description"></p>
+<p id="console"></p>
+</body>
+</html>
