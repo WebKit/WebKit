@@ -1,0 +1,4 @@
+
+PASS inbound-rtp's lastPacketReceivedTimestamp is coarsened to the resolution of performance.now()
+PASS remote-outbound-rtp's remoteTimestamp is coarsened to the resolution of performance.now()
+

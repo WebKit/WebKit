@@ -36,6 +36,7 @@
 #include "DocumentLoadTiming.h"
 #include "DocumentLoader.h"
 #include "FrameLoader.h"
+#include "LocalDOMWindow.h"
 #include "LocalFrame.h"
 #include "LocalFrameInlines.h"
 #include "NetworkLoadMetrics.h"
@@ -388,9 +389,10 @@ const NetworkLoadMetrics* PerformanceTiming::networkLoadMetrics() const
 unsigned long long PerformanceTiming::monotonicTimeToIntegerMilliseconds(MonotonicTime timeStamp) const
 {
     ASSERT(timeStamp.secondsSinceEpoch().seconds() >= 0);
-    if (!timeStamp)
+    RefPtr window = this->window();
+    if (!timeStamp || !window)
         return 0;
-    auto reduced = Performance::reduceTimeResolution(timeStamp.approximate<WallTime>().secondsSinceEpoch());
+    auto reduced = protect(window->performance())->reduceTimeResolution(timeStamp.approximate<WallTime>().secondsSinceEpoch());
     return static_cast<unsigned long long>(reduced.milliseconds());
 }
 
