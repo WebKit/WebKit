@@ -10,8 +10,6 @@ Do NOT modify or remove this file.
 ------------------------------------------------------------------------
 Properties requiring vendor prefixes:
 None
-Property values requiring vendor prefixes:
-None
 ------------------------------------------------------------------------
 List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/font-display/WEB_FEATURES.yml
@@ -23,6 +21,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/font-display/font-display-feature-policy-02.tentative-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/font-display/font-display-feature-policy-02.tentative-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/font-display/font-display-feature-policy-02.tentative.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/font-display/font-display-optional-stylesheet-change.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/font-display/font-display-permissions-policy-02.tentative.html.headers
 /LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/font-display/font-display-preload-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/font-display/font-display-preload-ref.html

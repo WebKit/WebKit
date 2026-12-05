@@ -14,7 +14,6 @@ PASS @getComputedStyle: 100% - legal percentage
 PASS @supports: 1000% - legal percentage
 PASS @getComputedStyle: 1000% - legal percentage
 PASS @supports: 1e9% - huge legal percentage
-FAIL @getComputedStyle: 1e9% - huge legal percentage assert_equals: huge legal percentage expected "1e+009%" but got "8191.75%"
 PASS @supports: ultra-condensed - legal enum
 PASS @getComputedStyle: ultra-condensed - legal enum
 PASS @supports: extra-condensed - legal enum

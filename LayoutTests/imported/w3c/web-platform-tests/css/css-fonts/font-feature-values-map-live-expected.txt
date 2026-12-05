@@ -1,0 +1,4 @@
+
+FAIL Two retreived maps for CSSFontFeatureValuesRule.annotation should reflect the same values undefined is not an object (evaluating 'a1.set')
+FAIL The second stylesheet should not be affected by modifications in the first undefined is not an object (evaluating 'document.styleSheets[1].cssRules[0].annotation.get')
+

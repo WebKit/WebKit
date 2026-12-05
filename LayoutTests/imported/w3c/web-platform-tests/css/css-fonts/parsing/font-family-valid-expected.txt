@@ -10,4 +10,5 @@ PASS e.style['font-family'] = "Helvetica, Verdana, sans-serif" should set the pr
 PASS e.style['font-family'] = "\"New Century Schoolbook\", serif" should set the property value
 PASS e.style['font-family'] = "'21st Century', fantasy" should set the property value
 PASS e.style['font-family'] = "\"inherit\", \"serif\"" should set the property value
+PASS e.style['font-family'] = "\"Serif\"" should set the property value
 

@@ -1,0 +1,18 @@
+
+PASS medium is 16px
+PASS initial value of font size is medium
+PASS font size large
+PASS font size x-large
+PASS font size xx-large
+PASS font size xxx-large
+PASS font size small
+PASS font size x-small
+PASS font size xx-small
+PASS font size larger
+PASS font size smaller
+PASS font size large cascaded by initial
+PASS font size large cascaded by inherit
+PASS font size large cascaded by unset
+PASS font size large cascaded by revert
+PASS font size large cascaded by revertLayer
+

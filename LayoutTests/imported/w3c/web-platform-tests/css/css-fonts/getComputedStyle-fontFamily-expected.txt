@@ -1,0 +1,5 @@
+Child
+
+PASS Parent element returns the directly specified value for fontFamily
+PASS Child element inherits the fontFamily value from its parent
+

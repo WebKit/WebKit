@@ -10,18 +10,19 @@ Do NOT modify or remove this file.
 ------------------------------------------------------------------------
 Properties requiring vendor prefixes:
 None
-Property values requiring vendor prefixes:
-None
 ------------------------------------------------------------------------
 List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/parsing/WEB_FEATURES.yml
 /LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/parsing/ahem-ex-500.otf
 /LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/parsing/font-computed.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/parsing/font-face-font-feature-settings.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/parsing/font-face-metric-overrides.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/parsing/font-face-size-adjust.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/parsing/font-face-src-format.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/parsing/font-face-src-list.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/parsing/font-face-src-local.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/parsing/font-face-src-tech.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/parsing/font-face-width.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/parsing/font-family-computed.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/parsing/font-family-invalid.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/parsing/font-family-valid.html
@@ -98,3 +99,6 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/parsing/font-width-computed.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/parsing/font-width-invalid.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/parsing/font-width-valid.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/parsing/palette-mix-computed.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/parsing/palette-mix-invalid.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/parsing/palette-mix-valid.html

@@ -10,8 +10,6 @@ Do NOT modify or remove this file.
 ------------------------------------------------------------------------
 Properties requiring vendor prefixes:
 None
-Property values requiring vendor prefixes:
-None
 ------------------------------------------------------------------------
 List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/matching/META.yml
@@ -30,6 +28,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/matching/font-weight-search-direction-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/matching/font-weight-search-direction-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/matching/font-weight-search-direction.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/matching/notdef-shape-cache.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/matching/range-descriptor-reversed-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/matching/range-descriptor-reversed-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/matching/range-descriptor-reversed.html

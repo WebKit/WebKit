@@ -1,0 +1,5 @@
+
+FAIL @font-face weight "calc(2000) calc(0)" falls back to normal (400) assert_equals: 900 should match the 900 face expected "900" but got "calc(2000) calc(0)"
+PASS @font-face weight "calc(0 / 0) calc(0 / 0)" falls back to normal (400)
+PASS @font-face weight "calc(0 / 0)" falls back to normal (400)
+
