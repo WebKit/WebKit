@@ -283,9 +283,10 @@ DatabaseBackendDispatcher::DatabaseBackendDispatcher(BackendDispatcher& backendD
     m_backendDispatcher->registerDispatcherForDomain("Database"_s, this);
 }
 
-void DatabaseBackendDispatcher::dispatch(long protocol_requestId, const String& protocol_method, Ref<JSON::Object>&& protocol_message)
+void DatabaseBackendDispatcher::dispatch(long protocol_requestId, const String& protocol_method, Ref<JSON::Object>&& protocol_messageMoveIn)
 {
     Ref<DatabaseBackendDispatcher> protect(*this);
+    const auto protocol_message = WTF::move(protocol_messageMoveIn);
 
     auto protocol_parameters = protocol_message->getObject("params"_s);
 
@@ -309,8 +310,9 @@ void DatabaseBackendDispatcher::dispatch(long protocol_requestId, const String& 
     m_backendDispatcher->reportProtocolError(BackendDispatcher::MethodNotFound, makeString("'Database."_s, protocol_method, "' was not found"_s));
 }
 
-void DatabaseBackendDispatcher::executeSQLSyncOptionalReturnValues(long protocol_requestId, RefPtr<JSON::Object>&& protocol_parameters)
+void DatabaseBackendDispatcher::executeSQLSyncOptionalReturnValues(long protocol_requestId, RefPtr<JSON::Object>&& protocol_parametersMoveIn)
 {
+    const auto protocol_parameters = WTF::move(protocol_parametersMoveIn);
     auto in_databaseId = m_backendDispatcher->getInteger(protocol_parameters.get(), "databaseId"_s, true);
     auto in_query = m_backendDispatcher->getString(protocol_parameters.get(), "query"_s, true);
     if (m_backendDispatcher->hasProtocolErrors()) {
@@ -358,8 +360,9 @@ void DatabaseBackendDispatcher::executeSQLSyncOptionalReturnValues(long protocol
     m_backendDispatcher->sendResponse(protocol_requestId, WTF::move(protocol_jsonMessage), false);
 }
 
-void DatabaseBackendDispatcher::executeSQLAsyncOptionalReturnValues(long protocol_requestId, RefPtr<JSON::Object>&& protocol_parameters)
+void DatabaseBackendDispatcher::executeSQLAsyncOptionalReturnValues(long protocol_requestId, RefPtr<JSON::Object>&& protocol_parametersMoveIn)
 {
+    const auto protocol_parameters = WTF::move(protocol_parametersMoveIn);
     auto in_databaseId = m_backendDispatcher->getInteger(protocol_parameters.get(), "databaseId"_s, true);
     auto in_query = m_backendDispatcher->getString(protocol_parameters.get(), "query"_s, true);
     if (m_backendDispatcher->hasProtocolErrors()) {
@@ -407,8 +410,9 @@ void DatabaseBackendDispatcher::executeSQLAsyncOptionalReturnValues(long protoco
     });
 }
 
-void DatabaseBackendDispatcher::executeSQLSync(long protocol_requestId, RefPtr<JSON::Object>&& protocol_parameters)
+void DatabaseBackendDispatcher::executeSQLSync(long protocol_requestId, RefPtr<JSON::Object>&& protocol_parametersMoveIn)
 {
+    const auto protocol_parameters = WTF::move(protocol_parametersMoveIn);
     auto in_databaseId = m_backendDispatcher->getInteger(protocol_parameters.get(), "databaseId"_s, true);
     auto in_query = m_backendDispatcher->getString(protocol_parameters.get(), "query"_s, true);
     if (m_backendDispatcher->hasProtocolErrors()) {
@@ -446,8 +450,9 @@ void DatabaseBackendDispatcher::executeSQLSync(long protocol_requestId, RefPtr<J
     m_backendDispatcher->sendResponse(protocol_requestId, WTF::move(protocol_jsonMessage), false);
 }
 
-void DatabaseBackendDispatcher::executeSQLAsync(long protocol_requestId, RefPtr<JSON::Object>&& protocol_parameters)
+void DatabaseBackendDispatcher::executeSQLAsync(long protocol_requestId, RefPtr<JSON::Object>&& protocol_parametersMoveIn)
 {
+    const auto protocol_parameters = WTF::move(protocol_parametersMoveIn);
     auto in_databaseId = m_backendDispatcher->getInteger(protocol_parameters.get(), "databaseId"_s, true);
     auto in_query = m_backendDispatcher->getString(protocol_parameters.get(), "query"_s, true);
     if (m_backendDispatcher->hasProtocolErrors()) {
