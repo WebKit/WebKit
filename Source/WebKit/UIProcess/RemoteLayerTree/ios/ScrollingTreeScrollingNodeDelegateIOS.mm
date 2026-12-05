@@ -434,6 +434,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
         if (scrollingStateNode.hasChangedProperty(ScrollingStateNode::Property::ScrollableAreaParams)) {
             auto params = scrollingStateNode.scrollableAreaParameters();
             updateScrollViewForOverscrollBehavior(scrollView.get(), params.horizontalOverscrollBehavior, params.verticalOverscrollBehavior, AllowOverscrollToPreventScrollPropagation::Yes);
+            [scrollView.get() setDirectionalLockEnabled:params.scrollAxisLock == WebCore::ScrollAxisLock::Auto];
         }
         if (scrollingStateNode.hasChangedProperty(ScrollingStateNode::Property::ScrollOrigin))
             recomputeInsets = true;
