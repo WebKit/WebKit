@@ -1,0 +1,21 @@
+<html>
+<head>
+<script src=../../media-resources/video-test.js></script>
+<script>
+    function canPlayThrough() {
+        testExpected("video.videoWidth", 320);
+        testExpected("video.videoHeight", 240);
+        endTest();
+    }
+
+    function init() {
+        findMediaElement();
+        waitForEventOnce('canplaythrough', canPlayThrough);
+        run("video.src = 'resources/video-h264.ts'");
+    }
+</script>
+</head>
+<body onload="init()">
+<video></video>
+</body>
+</html>
