@@ -545,14 +545,12 @@ void RenderBox::styleDidChange(Style::Difference diff, const Style::ComputedStyl
         updateShapeOutsideInfoAfterStyleChange(newStyle, oldStyle, diff);
     updateGridPositionAfterStyleChange(newStyle, oldStyle);
 
-    // Changing the position from/to absolute can potentially create/remove flex/grid items, as absolutely positioned
-    // children of a flex/grid box are out-of-flow, and thus, not flex/grid items. This means that we need to clear
-    // any override content size set by our container, because it would likely be incorrect after the style change.
-    if (isOutOfFlowPositioned() && parent() && parent()->style().display().isFlexibleBoxIncludingDeprecatedOrGridFormattingContextBox())
-        clearOverridingSize();
-
     if (oldStyle && oldStyle->hasOutOfFlowPosition() != style().hasOutOfFlowPosition()) {
         clearGridAreaContentSize();
+        // Absolutely positioned children of a flex/grid box are out-of-flow, and thus, not flex/grid items. This means that we need to clear
+        // any override content size set by our container, because it would likely be incorrect after the style change.
+        if (isOutOfFlowPositioned() && parent() && parent()->style().display().isFlexibleBoxIncludingDeprecatedOrGridFormattingContextBox())
+            clearOverridingSize();
         if (CheckedPtr containingBlock = this->containingBlock(); containingBlock && oldStyle->hasOutOfFlowPosition()) {
             // When going from out-of-flow to inflow, the containing block gains new descendant content and its preferred width becomes invalid.
             containingBlock->setNeedsLayoutAndInvalidateContentLogicalWidths();
