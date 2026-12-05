@@ -32,6 +32,7 @@
 #include "GPRInfo.h"
 #include "InitializeThreading.h"
 #include "LinkBuffer.h"
+#include "PCToCodeOriginMap.h"
 #include "ProbeContext.h"
 #include "StackAlignment.h"
 #include <limits>
@@ -10961,6 +10962,174 @@ static void testAssemblerCommonAndCodeRef()
     CHECK_EQ(static_cast<bool>(convertedJump), false);
 }
 
+static void testPCToCodeOriginMapCheckpoints()
+{
+    alignas(16) uintptr_t inlineFrameStorage[2] = { };
+    auto* inlineFrameA = std::bit_cast<InlineCallFrame*>(&inlineFrameStorage[0]);
+    auto* inlineFrameB = std::bit_cast<InlineCallFrame*>(&inlineFrameStorage[1]);
+
+    {
+        CCallHelpers jit;
+        auto startLabel = jit.label();
+        jit.nop();
+        LinkBuffer linkBuffer(jit, nullptr);
+        PCToCodeOriginMapBuilder builder(true);
+        PCToCodeOriginMap map(WTF::move(builder), linkBuffer);
+        void* startPC = linkBuffer.locationOf<NoPtrTag>(startLabel).dataLocation();
+        auto code = FINALIZE_CODE(linkBuffer, JSEntryPtrTag, nullptr, "testmasm PCToCodeOriginMap empty");
+        UNUSED_PARAM(code);
+
+        CHECK_EQ(map.findPC(startPC).has_value(), false);
+        CHECK_EQ(map.memorySize(), 0.0);
+    }
+
+    {
+        CCallHelpers jit;
+        auto startLabel = jit.label();
+        jit.nop();
+        LinkBuffer linkBuffer(jit, nullptr);
+        PCToCodeOriginMapBuilder builder(true);
+        builder.appendItem(startLabel, CodeOrigin(BytecodeIndex(7)));
+        PCToCodeOriginMap map(WTF::move(builder), linkBuffer);
+        void* startPC = linkBuffer.locationOf<NoPtrTag>(startLabel).dataLocation();
+        auto code = FINALIZE_CODE(linkBuffer, JSEntryPtrTag, nullptr, "testmasm PCToCodeOriginMap single point");
+        UNUSED_PARAM(code);
+
+        CHECK_EQ(map.findPC(startPC).has_value(), false);
+        CHECK_EQ(map.memorySize() > 0.0, true);
+    }
+
+    auto originForIndex = [&](unsigned index) -> CodeOrigin {
+        switch (index) {
+        case 31:
+            return CodeOrigin(BytecodeIndex(990, 1), inlineFrameA);
+        case 32:
+            return CodeOrigin(BytecodeIndex(1000, 1), inlineFrameA);
+        case 33:
+            return CodeOrigin(BytecodeIndex(1000, 2), inlineFrameA);
+        case 34:
+            return CodeOrigin(BytecodeIndex(500), inlineFrameB);
+        case 63:
+            return CodeOrigin(BytecodeIndex(205), inlineFrameB);
+        case 64:
+            return CodeOrigin(BytecodeIndex(200, 2), inlineFrameB);
+        case 65:
+            return CodeOrigin(BytecodeIndex(900), nullptr);
+        case 66:
+            return CodeOrigin(BytecodeIndex(897), inlineFrameA);
+        case 96:
+            return CodeOrigin(BytecodeIndex(40000, 3), nullptr);
+        case 97:
+            return CodeOrigin(BytecodeIndex(39995), inlineFrameA);
+        default: {
+            uint32_t offset = !(index % 5) ? (index * 300 + 10) : (index * 7 + 3);
+            InlineCallFrame* inlineFrame = nullptr;
+            if (index % 3 == 1)
+                inlineFrame = inlineFrameA;
+            else if (index % 3 == 2)
+                inlineFrame = inlineFrameB;
+            Checkpoint checkpoint = static_cast<Checkpoint>(index % BytecodeIndex::numberOfCheckpoints);
+            return CodeOrigin(BytecodeIndex(offset, checkpoint), inlineFrame);
+        }
+        }
+    };
+
+    auto verifyRanges = [&](unsigned rangeCount) {
+        CCallHelpers jit;
+        PCToCodeOriginMapBuilder builder(true);
+        Vector<MacroAssembler::Label> labels;
+        Vector<CodeOrigin> origins;
+        labels.reserveInitialCapacity(rangeCount + 1);
+        origins.reserveInitialCapacity(rangeCount);
+
+        for (unsigned i = 0; i < rangeCount; ++i) {
+            auto label = jit.label();
+            labels.append(label);
+            CodeOrigin origin = originForIndex(i);
+            if (i > 0)
+                CHECK_EQ(origin == origins[i - 1], false);
+            origins.append(origin);
+            builder.appendItem(label, origin);
+
+            unsigned nopCount = (i == 32 || i == 63) ? 260 : 4;
+            for (unsigned n = 0; n < nopCount; ++n)
+                jit.nop();
+        }
+        auto endLabel = jit.label();
+        labels.append(endLabel);
+        builder.appendItem(endLabel, origins.last());
+
+        LinkBuffer linkBuffer(jit, nullptr);
+        PCToCodeOriginMap map(WTF::move(builder), linkBuffer);
+        Vector<uintptr_t> rangePCs;
+        rangePCs.reserveInitialCapacity(rangeCount + 1);
+        for (const auto& label : labels)
+            rangePCs.append(linkBuffer.locationOf<NoPtrTag>(label).dataLocation<uintptr_t>());
+        auto code = FINALIZE_CODE(linkBuffer, JSEntryPtrTag, nullptr, "testmasm PCToCodeOriginMap ranges");
+        UNUSED_PARAM(code);
+
+        CHECK_EQ(map.findPC(std::bit_cast<void*>(rangePCs.first() - 1)).has_value(), false);
+        CHECK_EQ(map.findPC(std::bit_cast<void*>(rangePCs.last())).has_value(), false);
+        CHECK_EQ(map.findPC(std::bit_cast<void*>(rangePCs.last() + 1)).has_value(), false);
+
+        auto checkLookup = [&](uintptr_t pc, const CodeOrigin& expected) {
+            auto found = map.findPC(std::bit_cast<void*>(pc));
+            CHECK_EQ(found.has_value(), true);
+            CHECK_EQ(found->bytecodeIndex().offset(), expected.bytecodeIndex().offset());
+            CHECK_EQ(found->bytecodeIndex().checkpoint(), noCheckpoints);
+            CHECK_EQ(found->bytecodeIndex().asBits(), BytecodeIndex(expected.bytecodeIndex().offset()).asBits());
+            CHECK_EQ(found->inlineCallFrame(), expected.inlineCallFrame());
+        };
+
+        for (unsigned i = 0; i < rangeCount; ++i) {
+            uintptr_t startPC = rangePCs[i];
+            uintptr_t endPC = rangePCs[i + 1];
+            CHECK_EQ(endPC - startPC >= 4, true);
+            if (i == 32 || i == 63)
+                CHECK_EQ(endPC - startPC > 255, true);
+
+            checkLookup(startPC, origins[i]);
+            checkLookup(startPC + 1, origins[i]);
+            checkLookup(startPC + (endPC - startPC) / 2, origins[i]);
+            checkLookup(endPC - 1, origins[i]);
+        }
+
+        CHECK_EQ(map.memorySize() > 0.0, true);
+    };
+
+    for (unsigned rangeCount : { 1U, 31U, 32U, 33U, 34U, 63U, 64U, 65U, 100U })
+        verifyRanges(rangeCount);
+
+    auto measureUniformMap = [&](unsigned rangeCount) -> double {
+        CCallHelpers jit;
+        PCToCodeOriginMapBuilder builder(true);
+        for (unsigned i = 0; i < rangeCount; ++i) {
+            builder.appendItem(jit.label(), CodeOrigin(BytecodeIndex(i + 1)));
+            for (unsigned n = 0; n < 4; ++n)
+                jit.nop();
+        }
+        builder.appendItem(jit.label(), CodeOrigin(BytecodeIndex(rangeCount)));
+
+        LinkBuffer linkBuffer(jit, nullptr);
+        PCToCodeOriginMap map(WTF::move(builder), linkBuffer);
+        auto code = FINALIZE_CODE(linkBuffer, JSEntryPtrTag, nullptr, "testmasm PCToCodeOriginMap memorySize");
+        UNUSED_PARAM(code);
+        return map.memorySize();
+    };
+
+    double uniformSize31 = measureUniformMap(31);
+    double uniformSize32 = measureUniformMap(32);
+    double uniformSize33 = measureUniformMap(33);
+    CHECK_EQ(uniformSize32 - uniformSize31, 3.0);
+    CHECK_EQ(uniformSize33 - uniformSize32 > 3.0, true);
+
+    double uniformSize63 = measureUniformMap(63);
+    double uniformSize64 = measureUniformMap(64);
+    double uniformSize65 = measureUniformMap(65);
+    CHECK_EQ(uniformSize64 - uniformSize63, 3.0);
+    CHECK_EQ(uniformSize65 - uniformSize64 > 3.0, true);
+}
+
 #define RUN(test) do {                          \
         if (!shouldRun(#test))                  \
             break;                              \
@@ -11362,6 +11531,7 @@ void run(const char* filter) WTF_IGNORES_THREAD_SAFETY_ANALYSIS
     RUN(testProbeStackSetFlushesStraddlingWrite());
     RUN(testGPRInfoConsistency());
     RUN(testAssemblerCommonAndCodeRef());
+    RUN(testPCToCodeOriginMapCheckpoints());
 
     if (tasks.isEmpty())
         usage();
