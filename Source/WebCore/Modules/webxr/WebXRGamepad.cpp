@@ -41,11 +41,11 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(WebXRGamepad);
 constexpr int DefaultXRGamepadId = -1;
 
 // https://immersive-web.github.io/webxr-gamepads-module/#gamepad-differences
-WebXRGamepad::WebXRGamepad(double timestamp, double connectTime, const PlatformXR::FrameData::InputSource& source)
+WebXRGamepad::WebXRGamepad(MonotonicTime timestamp, MonotonicTime connectTime, const PlatformXR::FrameData::InputSource& source)
     : PlatformGamepad(DefaultXRGamepadId)
 {
-    m_lastUpdateTime = MonotonicTime::fromRawSeconds(Seconds::fromMilliseconds(timestamp).value());
-    m_connectTime = MonotonicTime::fromRawSeconds(Seconds::fromMilliseconds(connectTime).value());
+    m_lastUpdateTime = timestamp;
+    m_connectTime = connectTime;
     // In order to report a mapping of "xr-standard" the device MUST report a targetRayMode of "tracked-pointer" and MUST have a non-null gripSpace.
     // It MUST have at least one primary trigger, separate from any touchpads or thumbsticks
     if (source.targetRayMode == XRTargetRayMode::TrackedPointer && !source.buttons.isEmpty() && source.gripOrigin)

@@ -1,0 +1,3 @@
+
+PASS A gamepad's timestamp is relative to the time origin and coarsened
+

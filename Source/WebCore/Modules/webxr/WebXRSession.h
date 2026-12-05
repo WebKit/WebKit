@@ -202,6 +202,7 @@ private:
     bool referenceSpaceIsSupported(XRReferenceSpaceType) const;
 
     bool frameShouldBeRendered() const;
+    DOMHighResTimeStamp relativeTimeFromTimeOrigin(MonotonicTime) const;
     void requestFrameIfNeeded();
     void onFrame(PlatformXR::FrameData&&);
     void applyPendingRenderState();
@@ -230,7 +231,6 @@ private:
     RefPtr<WebXRRenderState> m_activeRenderState;
     RefPtr<WebXRRenderState> m_pendingRenderState;
     const Ref<WebXRReferenceSpace> m_viewerReferenceSpace;
-    MonotonicTime m_timeOrigin;
 
     unsigned m_nextCallbackId { 1 };
     Vector<Ref<XRFrameRequestCallback>> m_callbacks;

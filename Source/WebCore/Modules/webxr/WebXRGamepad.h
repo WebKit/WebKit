@@ -39,7 +39,7 @@ class WebXRGamepad final : public PlatformGamepad {
     WTF_MAKE_TZONE_ALLOCATED(WebXRGamepad);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(WebXRGamepad);
 public:
-    WebXRGamepad(double timestamp, double connectTime, const PlatformXR::FrameData::InputSource&);
+    WebXRGamepad(MonotonicTime timestamp, MonotonicTime connectTime, const PlatformXR::FrameData::InputSource&);
 
 private:
     const Vector<SharedGamepadValue>& axisValues() const LIFETIME_BOUND final { return m_axes; }
