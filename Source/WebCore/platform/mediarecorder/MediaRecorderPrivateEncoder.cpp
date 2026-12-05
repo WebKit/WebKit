@@ -31,8 +31,8 @@
 #include "AudioSampleBufferConverter.h"
 #include "CARingBuffer.h"
 #include "CMUtilities.h"
-#include "ContentType.h"
 #include "Logging.h"
+#include "MIMEType.h"
 #include "MediaRecorderPrivateOptions.h"
 #include "MediaRecorderPrivateWriter.h"
 #include "MediaSampleAVFObjC.h"
@@ -72,11 +72,10 @@ private:
 RefPtr<MediaRecorderPrivateEncoder> MediaRecorderPrivateEncoder::create(bool hasAudio, bool hasVideo, const MediaRecorderPrivateOptions& options)
 {
 #if PLATFORM(COCOA)
-    ContentType mimeType(options.mimeType);
-    auto containerType = mimeType.containerType();
+    auto mimeType = MIMEType::parse(options.mimeType);
     Ref encoder = adoptRef(*new MediaRecorderPrivateEncoder(hasAudio, hasVideo));
 
-    auto writer = MediaRecorderPrivateWriter::create(containerType.isEmpty() ? "video/mp4"_s : containerType, encoder->listener());
+    auto writer = MediaRecorderPrivateWriter::create(mimeType ? mimeType->essence() : "video/mp4"_s, encoder->listener());
     if (!writer || !encoder->initialize(options, makeUniqueRefFromNonNullUniquePtr(WTF::move(writer))))
         return nullptr;
 
@@ -133,15 +132,17 @@ bool MediaRecorderPrivateEncoder::initialize(const MediaRecorderPrivateOptions& 
 
     lazyInitialize(m_writer, writer.moveToUniquePtr());
 
-    ContentType mimeType(options.mimeType);
-    auto containerType = mimeType.containerType();
+    auto mimeType = MIMEType::parse(options.mimeType);
+    if (!mimeType)
+        return false;
+    auto& containerType = mimeType->essence();
 
-    bool isWebM = equalLettersIgnoringASCIICase(containerType, "audio/webm"_s) || equalLettersIgnoringASCIICase(containerType, "video/webm"_s);
+    bool isWebM = containerType == "audio/webm"_s || containerType == "video/webm"_s;
 
     m_videoCodec = isWebM ? 'vp08' : kCMVideoCodecType_H264;
     m_audioCodec = isWebM ? kAudioFormatOpus : kAudioFormatMPEG4AAC;
 
-    for (auto& codec : mimeType.codecs()) {
+    for (auto& codec : mimeType->codecs()) {
         if (isWebM && (codec.startsWith("vp09.02"_s)))
             m_videoCodec = 'vp92';
         else if (isWebM && (codec.startsWith("vp09"_s) || equal(codec, "vp9"_s) || equal(codec, "vp9.0"_s)))
@@ -185,7 +186,7 @@ bool MediaRecorderPrivateEncoder::initialize(const MediaRecorderPrivateOptions& 
         m_audioCodecMimeType = codecStringForMediaVideoCodecId(m_audioCodec);
     if (hasVideo())
         m_videoCodecMimeType = codecStringForMediaVideoCodecId(m_videoCodec);
-    m_mimeType = makeString(containerType);
+    m_mimeType = containerType;
 
     generateMIMEType();
 
@@ -196,8 +197,8 @@ void MediaRecorderPrivateEncoder::generateMIMEType()
 {
     assertIsMainThread();
 
-    ContentType mimeType(m_mimeType);
-    m_mimeType = makeString(mimeType.containerType(), "; codecs="_s, m_videoCodecMimeType, hasVideo() && hasAudio() ? ","_s : ""_s, m_audioCodecMimeType);
+    auto mimeType = MIMEType::parse(m_mimeType);
+    m_mimeType = makeString(mimeType ? mimeType->essence() : emptyString(), "; codecs="_s, m_videoCodecMimeType, hasVideo() && hasAudio() ? ","_s : ""_s, m_audioCodecMimeType);
 }
 
 void MediaRecorderPrivateEncoder::pause()

@@ -142,7 +142,7 @@ private:
     void notifyClientWhenReadyForMoreSamples(TrackID) final;
     bool canSetMinimumUpcomingPresentationTime(TrackID) const override;
     void setMinimumUpcomingPresentationTime(TrackID, const MediaTime&) override;
-    bool canSwitchToType(const ContentType&) final;
+    bool canSwitchToType(const MIMEType&) final;
 
     void configureParser(SourceBufferParser&);
     bool precheckInitializationSegment(const InitializationSegment&) final;

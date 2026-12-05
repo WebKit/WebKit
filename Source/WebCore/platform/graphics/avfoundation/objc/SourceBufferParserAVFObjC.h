@@ -49,16 +49,16 @@ typedef struct opaqueCMSampleBuffer *CMSampleBufferRef;
 
 namespace WebCore {
 
-class ContentType;
 class ISOBMFFPreParser;
+class MIMEType;
 
 class SourceBufferParserAVFObjC final
     : public SourceBufferParser
     , private LoggerHelper {
 public:
-    static MediaPlayerEnums::SupportsType isContentTypeSupported(const ContentType&);
+    static MediaPlayerEnums::SupportsType isMIMETypeSupported(const MIMEType&);
 
-    SourceBufferParserAVFObjC(const ContentType&, const MediaSourceConfiguration&);
+    SourceBufferParserAVFObjC(const MIMEType&, const MediaSourceConfiguration&);
     virtual ~SourceBufferParserAVFObjC();
 
     AVStreamDataParser* streamDataParser() const LIFETIME_BOUND { return m_parser.get(); }

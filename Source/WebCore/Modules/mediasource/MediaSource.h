@@ -52,9 +52,9 @@ namespace WebCore {
 
 class AudioTrack;
 class AudioTrackPrivate;
-class ContentType;
 class InbandTextTrackPrivate;
 class HTMLMediaElement;
+class MIMEType;
 class MediaSourceClientImpl;
 class MediaSourceHandle;
 class SourceBuffer;
@@ -136,7 +136,7 @@ public:
 
     NODELETE ScriptExecutionContext* scriptExecutionContext() const final;
 
-    static bool contentTypeShouldGenerateTimestamps(const ContentType&);
+    static bool mimeTypeShouldGenerateTimestamps(const MIMEType&);
 
 #if !RELEASE_LOG_DISABLED
     const Logger& logger() const final { return m_logger.get(); }
@@ -191,7 +191,7 @@ private:
     void stop() final;
     NODELETE bool virtualHasPendingActivity() const final;
 
-    static bool isTypeSupported(ScriptExecutionContext&, const String& type, Vector<ContentType>&& contentTypesRequiringHardwareSupport);
+    static bool isTypeSupported(ScriptExecutionContext&, const String& type, Vector<MIMEType>&& contentTypesRequiringHardwareSupport);
 
     void setPrivate(RefPtr<MediaSourcePrivate>&&);
     void setPrivateAndOpen(Ref<MediaSourcePrivate>&&);
@@ -217,7 +217,7 @@ private:
 
     Vector<PlatformTimeRanges> activeRanges() const;
 
-    ExceptionOr<Ref<SourceBufferPrivate>> createSourceBufferPrivate(const ContentType&);
+    ExceptionOr<Ref<SourceBufferPrivate>> createSourceBufferPrivate(const MIMEType&);
 
     void regenerateActiveSourceBuffers();
     void updateBufferedIfNeeded(bool forced = false);

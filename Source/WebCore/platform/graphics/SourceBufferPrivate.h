@@ -95,7 +95,7 @@ public:
     virtual void resetParserState();
     virtual void removedFromMediaSource();
 
-    virtual bool canSwitchToType(const ContentType&) { return false; }
+    virtual bool canSwitchToType(const MIMEType&) { return false; }
 
     void setMediaSourceEnded(bool);
     void setMode(SourceBufferAppendMode);

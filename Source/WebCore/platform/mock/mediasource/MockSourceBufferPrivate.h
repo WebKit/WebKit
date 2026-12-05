@@ -53,7 +53,7 @@ private:
     Ref<MediaPromise> appendInternal(Ref<SharedBuffer>&&) final;
     void resetParserStateInternal() final;
     bool canSetMinimumUpcomingPresentationTime(TrackID) const final;
-    bool canSwitchToType(const ContentType&) final;
+    bool canSwitchToType(const MIMEType&) final;
 
     void flush(TrackID) final { m_enqueuedSamples.clear(); }
     void enqueueSample(Ref<MediaSample>&&, TrackID) final;

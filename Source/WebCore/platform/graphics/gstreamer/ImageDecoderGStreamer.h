@@ -33,7 +33,6 @@
 
 namespace WebCore {
 
-class ContentType;
 class ImageDecoderGStreamerSample;
 
 void teardownGStreamerImageDecoders();

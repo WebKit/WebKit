@@ -29,6 +29,7 @@
 
 #include "DeprecatedGlobalSettings.h"
 #include "HTTPParsers.h"
+#include "MIMEType.h"
 #include "MediaPlayer.h"
 #include "ThreadGlobalData.h"
 #include <ranges>
@@ -40,6 +41,7 @@
 #include <wtf/SortedArrayMap.h>
 #include <wtf/StdLibExtras.h>
 #include <wtf/TZoneMallocInlines.h>
+#include <wtf/URL.h>
 #include <wtf/Vector.h>
 #include <wtf/text/MakeString.h>
 
@@ -56,7 +58,6 @@
 #endif
 
 #if HAVE(AVASSETREADER)
-#include "ContentType.h"
 #include "ImageDecoderAVFObjC.h"
 #endif
 
@@ -415,6 +416,17 @@ String MIMETypeRegistry::mediaMIMETypeForExtension(StringView extension)
     if (vector)
         return (*vector)[0];
     return mimeTypeForExtension(extension);
+}
+
+std::optional<MIMEType> MIMETypeRegistry::mediaMIMETypeForURL(const URL& url)
+{
+    RELEASE_ASSERT(isMainThread());
+
+    auto lastPathComponent = url.lastPathComponent();
+    size_t position = lastPathComponent.reverseFind('.');
+    if (position == notFound)
+        return std::nullopt;
+    return MIMEType::parse(mediaMIMETypeForExtension(lastPathComponent.substring(position + 1)));
 }
 
 String MIMETypeRegistry::mimeTypeForPath(StringView path)

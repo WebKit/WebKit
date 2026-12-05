@@ -27,9 +27,9 @@
 
 #if ENABLE(GPU_PROCESS)
 
-#include <WebCore/ContentType.h>
 #include <WebCore/FourCC.h>
 #include <WebCore/LayoutRect.h>
+#include <WebCore/MIMEType.h>
 #include <WebCore/PlatformTextTrack.h>
 #include <WebCore/SecurityOriginData.h>
 #include <wtf/text/WTFString.h>
@@ -42,7 +42,7 @@ struct RemoteMediaPlayerProxyConfiguration {
     String sourceApplicationIdentifier;
     String networkInterfaceName;
     String audioOutputDeviceId;
-    Vector<WebCore::ContentType> mediaContentTypesRequiringHardwareSupport;
+    Vector<WebCore::MIMEType> mediaContentTypesRequiringHardwareSupport;
     std::optional<Vector<String>> allowedMediaContainerTypes;
     std::optional<Vector<String>> allowedMediaCodecTypes;
     std::optional<Vector<WebCore::FourCC>> allowedMediaVideoCodecIDs;

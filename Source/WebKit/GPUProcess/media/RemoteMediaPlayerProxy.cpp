@@ -547,7 +547,7 @@ LayoutRect RemoteMediaPlayerProxy::mediaPlayerContentBoxRect() const
     return m_playerContentBoxRect;
 }
 
-const Vector<WebCore::ContentType>& RemoteMediaPlayerProxy::mediaContentTypesRequiringHardwareSupport() const
+const Vector<WebCore::MIMEType>& RemoteMediaPlayerProxy::mediaContentTypesRequiringHardwareSupport() const
 {
     return m_typesRequiringHardwareSupport;
 }

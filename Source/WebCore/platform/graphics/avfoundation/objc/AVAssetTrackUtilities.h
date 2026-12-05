@@ -27,7 +27,7 @@
 
 #if ENABLE(VIDEO) && USE(AVFOUNDATION)
 
-#include "ContentType.h"
+#include "MIMEType.h"
 #include <wtf/Forward.h>
 
 OBJC_CLASS AVAssetTrack;
@@ -36,9 +36,9 @@ namespace WebCore {
 
 struct FourCC;
 
-bool codecsMeetHardwareDecodeRequirements(const Vector<FourCC>&, const Vector<ContentType>& contentTypesRequiringHardwareDecode);
-bool contentTypeMeetsHardwareDecodeRequirements(const ContentType&, const Vector<ContentType>& contentTypesRequiringHardwareDecode);
-bool assetTrackMeetsHardwareDecodeRequirements(AVAssetTrack *, const Vector<ContentType>& contentTypesRequiringHardwareDecode);
+bool codecsMeetHardwareDecodeRequirements(const Vector<FourCC>&, const Vector<MIMEType>& mimeTypesRequiringHardwareDecode);
+bool mimeTypeMeetsHardwareDecodeRequirements(const MIMEType&, const Vector<MIMEType>& mimeTypesRequiringHardwareDecode);
+bool assetTrackMeetsHardwareDecodeRequirements(AVAssetTrack *, const Vector<MIMEType>& mimeTypesRequiringHardwareDecode);
 
 }
 
