@@ -18,8 +18,12 @@ function(WEBKIT_ADD_SWIFT_PREWARM _consumer _swift_source)
     add_library(${_prewarm} OBJECT "${_swift_source}")
 
     get_target_property(_opts ${_consumer} COMPILE_OPTIONS)
-    string(REGEX MATCH "@([^;>]+\\.platform-swift-args\\.resp)" _resp "${_opts}")
-    set(_resp "${CMAKE_MATCH_1}")
+    set(_resp_files "")
+    foreach (_opt IN LISTS _opts)
+        if (_opt MATCHES "@([^;>]+\\.resp)")
+            list(APPEND _resp_files "${CMAKE_MATCH_1}")
+        endif ()
+    endforeach ()
     list(FILTER _opts EXCLUDE REGEX "${_excluded_options}")
     target_compile_options(${_prewarm} PRIVATE ${_opts})
 
@@ -71,9 +75,10 @@ function(WEBKIT_ADD_SWIFT_PREWARM _consumer _swift_source)
         add_dependencies(${_prewarm} ${_staging_deps})
     endif ()
 
-    # Depend on the platform-swift-args.resp that the consumer's options read,
-    # which need not be named after the consumer.
-    set_source_files_properties(${_swift_source} OBJECT_DEPENDS "${_resp}")
+    if (_resp_files)
+        list(REMOVE_DUPLICATES _resp_files)
+        webkit_target_add_swift_response_file_dependencies(${_prewarm} ${_resp_files})
+    endif ()
 
     WEBKIT_RAISE_SWIFT_NINJA_PRIORITY(${_prewarm})
     add_dependencies(${_consumer} ${_prewarm})

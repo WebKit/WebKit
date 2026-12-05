@@ -987,9 +987,10 @@ webkit_target_add_swift_options(WebKitSwift
     "-Xcc -I${bmalloc_FRAMEWORK_HEADERS_DIR}"
 )
 webkit_target_add_swift_objc_importer_options(WebKitSwift "${CMAKE_CURRENT_BINARY_DIR}/WebKit.platform-swift-args.resp")
+webkit_target_add_swift_response_file_dependencies(WebKitSwift "${CMAKE_CURRENT_BINARY_DIR}/WebKit.platform-swift-args.resp")
 
 # WebKit's custom Swift @available macros, as a response file.
-set(_swift_tba_resp "${CMAKE_CURRENT_BINARY_DIR}/swift-tba-availability-macros.resp")
+set(_swift_tba_resp "${WebKit_DERIVED_SOURCES_DIR}/swift-tba-availability-macros.resp")
 # Only the deployment target of the platform being built for is known; the
 # script treats 9999 as the placeholder for the others. Mac Catalyst deploys to
 # an iOS version, like iOS does.
@@ -1018,30 +1019,65 @@ foreach (_swift_tba_platform IN ITEMS MACOSX IPHONEOS TVOS WATCHOS XROS)
 endforeach ()
 unset(_swift_tba_platform)
 unset(_swift_tba_target_platform)
-execute_process(
+set(_swift_tba_headers_folder_path /usr/local/include)
+set(_swift_tba_webkitadditions_dir ${CMAKE_OSX_SYSROOT}${_swift_tba_headers_folder_path}/WebKitAdditions)
+list(APPEND _swift_tba_env
+    BUILT_PRODUCTS_DIR=${CMAKE_BINARY_DIR}
+    SDKROOT=${CMAKE_OSX_SYSROOT}
+    WK_LIBRARY_HEADERS_FOLDER_PATH=${_swift_tba_headers_folder_path}
+    WK_WEBKITADDITIONS_HEADERS_FOLDER_PATH=${_swift_tba_webkitadditions_dir}
+)
+
+# The script sources the first of these WebKitAdditions definitions it finds, and
+# they read branch_config.json. Record which ones exist so a reconfigure notices
+# one appearing or going away.
+set(_swift_tba_inputs "${WebKit_DERIVED_SOURCES_DIR}/swift-tba-availability-macros.inputs")
+set(_swift_tba_depends
+    ${WEBKIT_DIR}/Scripts/generate-swift-availability-macros
+    ${_swift_tba_inputs}
+)
+string(JOIN "\n" _swift_tba_inputs_content ${_swift_tba_env})
+foreach (_swift_tba_input IN ITEMS
+    ${CMAKE_BINARY_DIR}${_swift_tba_headers_folder_path}/WebKitAdditions/Scripts/postprocess-framework-headers-definitions
+    ${CMAKE_BINARY_DIR}${_swift_tba_headers_folder_path}/WebKitAdditions/Scripts/branch_config.json
+    ${_swift_tba_webkitadditions_dir}/Scripts/postprocess-framework-headers-definitions
+    ${_swift_tba_webkitadditions_dir}/Scripts/branch_config.json
+)
+    if (EXISTS "${_swift_tba_input}")
+        list(APPEND _swift_tba_depends ${_swift_tba_input})
+        string(APPEND _swift_tba_inputs_content "\n${_swift_tba_input}")
+    endif ()
+endforeach ()
+file(CONFIGURE OUTPUT "${_swift_tba_inputs}" CONTENT "@_swift_tba_inputs_content@\n" @ONLY)
+
+# Write through a temporary file so an unchanged result keeps its timestamp.
+add_custom_command(
+    OUTPUT "${_swift_tba_resp}"
     COMMAND ${CMAKE_COMMAND} -E env
         ${_swift_tba_env}
-        BUILT_PRODUCTS_DIR=${CMAKE_BINARY_DIR}
-        SDKROOT=${CMAKE_OSX_SYSROOT}
-        SCRIPT_OUTPUT_FILE_0=${_swift_tba_resp}
-        WK_LIBRARY_HEADERS_FOLDER_PATH=/usr/local/include
-        WK_WEBKITADDITIONS_HEADERS_FOLDER_PATH=${CMAKE_OSX_SYSROOT}/usr/local/include/WebKitAdditions
-        bash ${WEBKIT_DIR}/Scripts/generate-swift-availability-macros
-    RESULT_VARIABLE _swift_tba_resp_result
-    OUTPUT_VARIABLE _swift_tba_resp_stdout
-    ERROR_VARIABLE _swift_tba_resp_stderr)
-if (NOT _swift_tba_resp_result EQUAL 0 OR NOT EXISTS "${_swift_tba_resp}")
-    message(FATAL_ERROR "generate-swift-availability-macros failed (exit ${_swift_tba_resp_result}).\nstdout:\n${_swift_tba_resp_stdout}\nstderr:\n${_swift_tba_resp_stderr}")
-endif ()
+        SCRIPT_OUTPUT_FILE_0=${_swift_tba_resp}.tmp
+        bash ${WEBKIT_DIR}/Scripts/generate-swift-availability-macros > /dev/null
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${_swift_tba_resp}.tmp" "${_swift_tba_resp}"
+    COMMAND ${CMAKE_COMMAND} -E rm -f "${_swift_tba_resp}.tmp"
+    DEPENDS ${_swift_tba_depends}
+    COMMENT "Generating swift-tba-availability-macros.resp"
+    VERBATIM
+)
+add_custom_target(WebKit_SwiftAvailabilityMacros DEPENDS "${_swift_tba_resp}")
+list(APPEND WebKit_SWIFT_RESPONSE_FILES "${_swift_tba_resp}")
 unset(_swift_tba_env)
-unset(_swift_tba_resp_stdout)
-unset(_swift_tba_resp_stderr)
-unset(_swift_tba_resp_result)
+unset(_swift_tba_headers_folder_path)
+unset(_swift_tba_webkitadditions_dir)
+unset(_swift_tba_inputs)
+unset(_swift_tba_inputs_content)
+unset(_swift_tba_input)
+unset(_swift_tba_depends)
 
 if (WEBKIT_SDK_IS_IOS_FAMILY)
     webkit_target_add_swift_options(WebKitSwift
         "@${_swift_tba_resp}"
     )
+    webkit_target_add_swift_response_file_dependencies(WebKitSwift "${_swift_tba_resp}")
 endif ()
 
 target_compile_options(WebKitSwift PRIVATE
