@@ -7618,6 +7618,16 @@ WebGPUImportLinearHeadroomEnabled:
   defaultValue: false
   disableInLockdownMode: true
 
+WebGPUUnrestrictedAliasingEnabled:
+  type: bool
+  status: testable
+  category: dom
+  humanReadableName: "WebGPU WGSL unrestricted_aliasing"
+  humanReadableDescription: "Enable the WGSL unrestricted_aliasing language extension"
+  defaultValue: false
+  disableInLockdownMode: true
+  sharedPreferenceForWebProcess: true
+
 WebInspectorEngineeringSettingsAllowed:
   type: bool
   status: internal

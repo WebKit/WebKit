@@ -45,6 +45,8 @@ void WGSLLanguageFeatures::initializeSetLike(DOMSetAdapter& set) const
     set.add<IDLDOMString>("texture_and_sampler_let"_s);
     set.add<IDLDOMString>("texture_formats_tier1"_s);
     set.add<IDLDOMString>("uniform_buffer_standard_layout"_s);
+    if (m_unrestrictedAliasingEnabled)
+        set.add<IDLDOMString>("unrestricted_aliasing"_s);
     set.add<IDLDOMString>("unrestricted_pointer_parameters"_s);
 }
 

@@ -162,6 +162,7 @@ namespace WGSL {
     value(TextureAndSamplerLet, texture_and_sampler_let, 1 << 10) \
     value(TextureFormatsTier1, texture_formats_tier1, 1 << 3) \
     value(UniformBufferStandardLayout, uniform_buffer_standard_layout, 1 << 11) \
+    value(UnrestrictedAliasing, unrestricted_aliasing, 1 << 14) \
     value(UnrestrictedPointerParameters, unrestricted_pointer_parameters, 1 << 4) \
 
 #define ENUM_DECLARE_VALUE(__value, _, ...) \

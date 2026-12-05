@@ -40,9 +40,9 @@
 
 namespace WebCore {
 
-GPU::GPU(Ref<WebGPUIntegration>&& backing, CreateBacking&& createBacking)
+GPU::GPU(Ref<WebGPUIntegration>&& backing, bool unrestrictedAliasingEnabled, CreateBacking&& createBacking)
     : m_backing(WTF::move(backing))
-    , m_wgslLanguageFeatures(WGSLLanguageFeatures::create())
+    , m_wgslLanguageFeatures(WGSLLanguageFeatures::create(unrestrictedAliasingEnabled))
     , m_createBacking(WTF::move(createBacking))
 {
 }

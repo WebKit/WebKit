@@ -1534,6 +1534,7 @@ public:
     virtual bool isLost() const = 0;
     // Stops generating errors, for the objects that are created invalid on purpose.
     virtual void pauseAllErrorReporting(bool pause) = 0;
+    virtual void setEnableUnrestrictedAliasing(bool) { }
 
     // Invalid objects, as for a descriptor that the caller could not convert. Creating one
     // generates no error; generateAValidationError() generates one.

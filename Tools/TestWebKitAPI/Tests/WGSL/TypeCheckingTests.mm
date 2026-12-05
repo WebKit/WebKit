@@ -1086,4 +1086,111 @@ TEST(WGSLTypeCheckingTests, PointerCompositeUniformity)
         "workgroupBarrier"_s);
 }
 
+TEST(WGSLTypeCheckingTests, UnrestrictedAliasing)
+{
+    auto aliasedShader =
+        "requires unrestricted_aliasing;\n"
+        "@group(0) @binding(0) var<storage, read_write> x: i32;\n"
+        "fn addBoth(a: ptr<storage, i32, read_write>, b: ptr<storage, i32, read_write>) {\n"
+        "    *a = *a + *b;\n"
+        "}\n"
+        "@compute @workgroup_size(1) fn main() {\n"
+        "    addBoth(&x, &x);\n"
+        "}\n"_s;
+
+    auto aliasedWithoutRequires =
+        "@group(0) @binding(0) var<storage, read_write> x: i32;\n"
+        "fn addBoth(a: ptr<storage, i32, read_write>, b: ptr<storage, i32, read_write>) {\n"
+        "    *a = *a + *b;\n"
+        "}\n"
+        "@compute @workgroup_size(1) fn main() {\n"
+        "    addBoth(&x, &x);\n"
+        "}\n"_s;
+
+    auto rejectedRequires = WGSL::staticCheck(aliasedShader, std::nullopt, { .maxBuffersForComputeStage = 8 });
+    EXPECT_TRUE(std::holds_alternative<WGSL::FailedCheck>(rejectedRequires));
+
+    expectTypeError(aliasedWithoutRequires, "invalid aliased pointer argument"_s);
+
+    auto allowed = WGSL::staticCheck(aliasedShader, std::nullopt, {
+        .maxBuffersForComputeStage = 8,
+        .enableUnrestrictedAliasing = true,
+    });
+    EXPECT_TRUE(std::holds_alternative<WGSL::SuccessfulCheck>(allowed));
+}
+
+TEST(WGSLTypeCheckingTests, UnrestrictedAliasingUniformity)
+{
+    WGSL::Configuration config {
+        .maxBuffersForComputeStage = 8,
+        .enableUnrestrictedAliasing = true,
+    };
+
+    auto aliasedNonUniformBarrier = WGSL::staticCheck(
+        "requires unrestricted_aliasing;\n"
+        "@group(0) @binding(0) var<storage, read_write> nonUniformValue: u32;\n"
+        "fn f(p: ptr<function, u32>, q: ptr<function, u32>) {\n"
+        "    *q = nonUniformValue;\n"
+        "    if (*p == 0u) { workgroupBarrier(); }\n"
+        "}\n"
+        "@compute @workgroup_size(64) fn main() {\n"
+        "    var x = 0u;\n"
+        "    f(&x, &x);\n"
+        "}\n"_s, std::nullopt, config);
+    EXPECT_TRUE(std::holds_alternative<WGSL::FailedCheck>(aliasedNonUniformBarrier));
+
+    auto aliasedOverwriteAfterBarrier = WGSL::staticCheck(
+        "requires unrestricted_aliasing;\n"
+        "@group(0) @binding(0) var<storage, read_write> nonUniformValue: u32;\n"
+        "fn f(p: ptr<function, u32>, q: ptr<function, u32>) {\n"
+        "    *q = nonUniformValue;\n"
+        "    if (*p == 0u) { workgroupBarrier(); }\n"
+        "    *q = 0u;\n"
+        "}\n"
+        "@compute @workgroup_size(64) fn main() {\n"
+        "    var x = 0u;\n"
+        "    f(&x, &x);\n"
+        "}\n"_s, std::nullopt, config);
+    EXPECT_TRUE(std::holds_alternative<WGSL::FailedCheck>(aliasedOverwriteAfterBarrier));
+
+    auto aliasedReturnNonUniform = WGSL::staticCheck(
+        "requires unrestricted_aliasing;\n"
+        "@group(0) @binding(0) var<storage, read_write> nonUniformValue: u32;\n"
+        "fn f(p: ptr<function, u32>, q: ptr<function, u32>) -> u32 {\n"
+        "    *q = nonUniformValue;\n"
+        "    return *p;\n"
+        "}\n"
+        "@compute @workgroup_size(64) fn main() {\n"
+        "    var x = 0u;\n"
+        "    if (f(&x, &x) == 0u) { workgroupBarrier(); }\n"
+        "}\n"_s, std::nullopt, config);
+    EXPECT_TRUE(std::holds_alternative<WGSL::FailedCheck>(aliasedReturnNonUniform));
+
+    auto distinctPointersUniform = WGSL::staticCheck(
+        "requires unrestricted_aliasing;\n"
+        "@group(0) @binding(0) var<storage, read_write> nonUniformValue: u32;\n"
+        "fn f(p: ptr<function, u32>, q: ptr<function, u32>) {\n"
+        "    *q = nonUniformValue;\n"
+        "    if (*p == 0u) { workgroupBarrier(); }\n"
+        "}\n"
+        "@compute @workgroup_size(64) fn main() {\n"
+        "    var x = 0u;\n"
+        "    var y = 0u;\n"
+        "    f(&x, &y);\n"
+        "}\n"_s, std::nullopt, config);
+    EXPECT_TRUE(std::holds_alternative<WGSL::SuccessfulCheck>(distinctPointersUniform));
+
+    auto aliasedUniformWrite = WGSL::staticCheck(
+        "requires unrestricted_aliasing;\n"
+        "fn f(p: ptr<function, u32>, q: ptr<function, u32>) {\n"
+        "    *q = 1u;\n"
+        "    if (*p == 1u) { workgroupBarrier(); }\n"
+        "}\n"
+        "@compute @workgroup_size(64) fn main() {\n"
+        "    var x = 0u;\n"
+        "    f(&x, &x);\n"
+        "}\n"_s, std::nullopt, config);
+    EXPECT_TRUE(std::holds_alternative<WGSL::SuccessfulCheck>(aliasedUniformWrite));
+}
+
 }

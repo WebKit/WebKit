@@ -1,0 +1,13 @@
+Tests the WGSL unrestricted_aliasing language extension when WebGPUUnrestrictedAliasingEnabled is enabled.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS navigator.gpu.wgslLanguageFeatures.has('unrestricted_aliasing') is true
+PASS validationError is null
+PASS result[0] is 14
+PASS result[1] is 24
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

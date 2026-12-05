@@ -88,6 +88,8 @@ RemoteDevice::RemoteDevice(GPUConnectionToWebProcess& gpuConnectionToWebProcess,
     , m_gpuConnectionToWebProcess(gpuConnectionToWebProcess)
     , m_gpu(gpu)
 {
+    if (auto preferences = sharedPreferencesForWebProcess(); preferences && preferences->webGPUUnrestrictedAliasingEnabled)
+        protect(m_backing)->setEnableUnrestrictedAliasing(true);
     m_streamConnection->startReceivingMessages(*this, Messages::RemoteDevice::messageReceiverName(), m_identifier.toUInt64());
 }
 
@@ -389,6 +391,8 @@ void RemoteDevice::createShaderModule(const WebGPU::ShaderModuleDescriptor& desc
     auto convertedDescriptor = deserialize(objectHeap, descriptor, hints);
     MESSAGE_CHECK(convertedDescriptor);
 
+    auto preferences = sharedPreferencesForWebProcess();
+    protect(m_backing)->setEnableUnrestrictedAliasing(preferences && preferences->webGPUUnrestrictedAliasingEnabled);
     auto shaderModule = m_backing->createShaderModule(*convertedDescriptor);
     MESSAGE_CHECK(shaderModule);
     auto remoteShaderModule = RemoteShaderModule::create(*shaderModule, objectHeap, protect(m_streamConnection), protect(m_gpu), identifier);

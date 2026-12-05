@@ -52,9 +52,9 @@ public:
 
     // createBacking makes a new backing for backing() once the current one is lost, as it is when
     // the GPU process exits.
-    static Ref<GPU> create(Ref<WebGPUIntegration>&& backing, CreateBacking&& createBacking)
+    static Ref<GPU> create(Ref<WebGPUIntegration>&& backing, bool unrestrictedAliasingEnabled, CreateBacking&& createBacking)
     {
-        return adoptRef(*new GPU(WTF::move(backing), WTF::move(createBacking)));
+        return adoptRef(*new GPU(WTF::move(backing), unrestrictedAliasingEnabled, WTF::move(createBacking)));
     }
     WEBCORE_EXPORT ~GPU();
 
@@ -74,7 +74,7 @@ public:
     WEBCORE_EXPORT Ref<WebGPUIntegration> backing();
 
 private:
-    GPU(Ref<WebGPUIntegration>&&, CreateBacking&&);
+    GPU(Ref<WebGPUIntegration>&&, bool unrestrictedAliasingEnabled, CreateBacking&&);
 
     void requestAdapter(ScriptExecutionContext&, ::WebGPU::RequestAdapterOptions&&, RequestAdapterPromise&&, bool retryIfBackingIsLost);
 

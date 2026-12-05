@@ -88,13 +88,18 @@ struct ParameterInfo {
     Node* value { nullptr };
     Node* ptrInputContents { nullptr };
     Node* ptrOutputContents { nullptr };
+    Node* ptrWrittenContents { nullptr };
 
     ParameterRequirement tagDirect;
     ParameterTag tagRetval { ParameterTag::NoRestriction };
 
     bool pointerMayBecomeNonUniform { false };
+    bool hasPointerWrites { false };
+    bool pointerWriteMayBeNonUniform { false };
     Vector<unsigned> ptrOutputSourceParamValues;
     Vector<unsigned> ptrOutputSourceParamContents;
+    Vector<unsigned> ptrWriteSourceParamValues;
+    Vector<unsigned> ptrWriteSourceParamContents;
 };
 
 using Behavior = AST::Behavior;
@@ -164,10 +169,19 @@ struct FunctionInfo {
         return nullptr;
     }
 
-    void setVariable(const String& name, Node* node)
+    void setVariable(const String& name, Node* node, bool isDirectWrite = false)
     {
         ASSERT(!scopes.isEmpty());
         borrow(scopes)->last().set(name, node);
+        for (auto& param : borrow(parameters)) {
+            if (param.ptrWrittenContents && param.name == name && node != param.ptrInputContents) {
+                if (isDirectWrite)
+                    param.hasPointerWrites = true;
+                if (param.hasPointerWrites)
+                    param.ptrWrittenContents->addEdge(node);
+                break;
+            }
+        }
     }
 
     NODELETE void resetVisited()
@@ -423,6 +437,7 @@ std::optional<Error> UniformityGraph::processFunction(AST::Function& function)
             paramInfo.ptrInputContents = info.createNode(&param);
             paramInfo.ptrInputContents->addEdge(info.cfStart);
             paramInfo.ptrOutputContents = info.createNode();
+            paramInfo.ptrWrittenContents = info.createNode();
             info.setVariable(param.name(), paramInfo.ptrInputContents);
             info.localVarDecls.add(param.name());
         } else
@@ -561,6 +576,23 @@ std::optional<Error> UniformityGraph::processFunction(AST::Function& function)
             else if (tag == ParameterTag::ValueRequiredToBeUniform)
                 paramInfo.ptrOutputSourceParamValues.append(j);
         }
+
+        if (paramInfo.hasPointerWrites && paramInfo.ptrWrittenContents) {
+            info.resetVisited();
+            HashSet<Node*> writeReachable;
+            traverse(paramInfo.ptrWrittenContents, &writeReachable);
+
+            if (writeReachable.contains(info.mayBeNonUniform))
+                paramInfo.pointerWriteMayBeNonUniform = true;
+
+            for (unsigned j = 0; j < info.parameters.size(); ++j) {
+                auto tag = getParamTag(writeReachable, j);
+                if (tag == ParameterTag::ContentsRequiredToBeUniform)
+                    paramInfo.ptrWriteSourceParamContents.append(j);
+                else if (tag == ParameterTag::ValueRequiredToBeUniform)
+                    paramInfo.ptrWriteSourceParamValues.append(j);
+            }
+        }
     }
 
     m_currentFunction = nullptr;
@@ -624,7 +656,7 @@ Node* UniformityGraph::processStatement(Node* cf, AST::Statement& statement)
         auto [cfR, vR] = processExpression(cfL, assign.rhs());
         vL->addEdge(vR);
         if (!rootIdent.isEmpty())
-            info.setVariable(rootIdent, vL);
+            info.setVariable(rootIdent, vL, true);
         return cfR;
     }
 
@@ -647,7 +679,7 @@ Node* UniformityGraph::processStatement(Node* cf, AST::Statement& statement)
 
         lhsValue->addEdge(result);
         if (!rootIdent.isEmpty())
-            info.setVariable(rootIdent, lhsValue);
+            info.setVariable(rootIdent, lhsValue, true);
         return cfR;
     }
 
@@ -663,7 +695,7 @@ Node* UniformityGraph::processStatement(Node* cf, AST::Statement& statement)
 
         lhsValue->addEdge(result);
         if (!rootIdent.isEmpty())
-            info.setVariable(rootIdent, lhsValue);
+            info.setVariable(rootIdent, lhsValue, true);
         return cfL;
     }
 
@@ -1542,6 +1574,41 @@ std::pair<Node*, Node*> UniformityGraph::processCall(Node* cf, AST::CallExpressi
 
     result->addEdge(cfAfter);
 
+    if (funcInfo) {
+        Vector<Node*> ptrWriteNodes(FillWith { }, args.size(), nullptr);
+        for (unsigned k = 0; k < args.size(); ++k) {
+            auto& paramK = funcInfo->parameters[k];
+            if (!paramK.hasPointerWrites || !std::holds_alternative<Types::Pointer>(*call.arguments()[k].inferredType()))
+                continue;
+            auto* writeNode = info.createNode(&call);
+            if (paramK.pointerWriteMayBeNonUniform)
+                writeNode->addEdge(info.mayBeNonUniform);
+            else {
+                writeNode->addEdge(callNode);
+                for (auto j : paramK.ptrWriteSourceParamValues)
+                    writeNode->addEdge(borrow(args)[j]);
+                for (auto j : paramK.ptrWriteSourceParamContents) {
+                    if (ptrArgContents[j])
+                        writeNode->addEdge(borrow(ptrArgContents)[j]);
+                }
+            }
+            ptrWriteNodes[k] = writeNode;
+        }
+        for (unsigned i = 0; i < args.size(); ++i) {
+            if (!ptrArgContents[i])
+                continue;
+            auto* rootI = rootIdentifier(call.arguments()[i]);
+            if (!rootI)
+                continue;
+            for (unsigned k = 0; k < args.size(); ++k) {
+                if (i == k || !ptrWriteNodes[k])
+                    continue;
+                if (auto* rootK = rootIdentifier(call.arguments()[k]); rootK && rootI->identifier().id() == rootK->identifier().id())
+                    borrow(ptrArgContents)[i]->addEdge(ptrWriteNodes[k]);
+            }
+        }
+    }
+
     HashSet<String> updatedPointerRoots;
     for (unsigned i = 0; i < args.size(); ++i) {
         if (funcInfo) {
@@ -1601,7 +1668,7 @@ std::pair<Node*, Node*> UniformityGraph::processCall(Node* cf, AST::CallExpressi
                             ptrResult = merged;
                         }
                     }
-                    info.setVariable(rootName, ptrResult);
+                    info.setVariable(rootName, ptrResult, paramInfo.hasPointerWrites);
                 }
             }
         } else {
