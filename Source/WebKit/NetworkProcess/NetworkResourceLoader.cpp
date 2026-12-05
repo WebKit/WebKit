@@ -2193,7 +2193,8 @@ void NetworkResourceLoader::restartNetworkLoad(WebCore::ResourceRequest&& newReq
 {
     LOADER_RELEASE_LOG("restartNetworkLoad: (hasNetworkLoad=%d)", !!m_networkLoad);
 
-    m_isWaitingContinueWillSendRequestForCachedRedirect = false;
+    // After a cached redirect, no network load has started yet.
+    auto load = std::exchange(m_isWaitingContinueWillSendRequestForCachedRedirect, false) ? FirstLoad::Yes : FirstLoad::No;
 
     if (RefPtr networkLoad = m_networkLoad) {
         LOADER_RELEASE_LOG("restartNetworkLoad: Cancelling existing network load so we can restart the load.");
@@ -2205,7 +2206,7 @@ void NetworkResourceLoader::restartNetworkLoad(WebCore::ResourceRequest&& newReq
     completionHandler({ });
 
     if (!newRequest.isEmpty())
-        startNetworkLoad(WTF::move(newRequest), FirstLoad::No);
+        startNetworkLoad(WTF::move(newRequest), load);
 }
 
 NODELETE static bool shouldTryToMatchRegistrationOnRedirection(const FetchOptions& options, bool isServiceWorkerLoaded)
