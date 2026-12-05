@@ -1951,28 +1951,28 @@ ALLOW_DEPRECATED_DECLARATIONS_END
     if (!trust)
         return nil;
 
-    auto infoDictionary = adoptCF(SecTrustCopyInfo(trust.get()));
-    // If SecTrustCopyInfo returned NULL then it's likely that the SecTrustRef has not been evaluated
+    RetainPtr result = adoptCF(SecTrustCopyResult(trust.get()));
+    // If SecTrustCopyResult returned NULL then it's likely that the SecTrustRef has not been evaluated
     // and the only way to get the information we need is to call SecTrustEvaluate ourselves.
-    if (!infoDictionary) {
+    if (!result) {
         if (!SecTrustEvaluateWithError(trust.get(), nullptr))
             return nil;
-        infoDictionary = adoptCF(SecTrustCopyInfo(trust.get()));
-        if (!infoDictionary)
+        result = adoptCF(SecTrustCopyResult(trust.get()));
+        if (!result)
             return nil;
     }
 
     // Make sure that the EV certificate is valid against our certificate chain.
-    id hasEV = [(__bridge NSDictionary *)infoDictionary.get() objectForKey:(__bridge NSString *)kSecTrustInfoExtendedValidationKey];
+    id hasEV = [(__bridge NSDictionary *)result.get() objectForKey:(__bridge NSString *)kSecTrustExtendedValidation];
     if (![hasEV isKindOfClass:[NSValue class]] || ![hasEV boolValue])
         return nil;
 
     // Make sure that we could contact revocation server and it is still valid.
-    id isNotRevoked = [(__bridge NSDictionary *)infoDictionary.get() objectForKey:(__bridge NSString *)kSecTrustInfoRevocationKey];
+    id isNotRevoked = [(__bridge NSDictionary *)result.get() objectForKey:(__bridge NSString *)kSecTrustRevocationChecked];
     if (![isNotRevoked isKindOfClass:[NSValue class]] || ![isNotRevoked boolValue])
         return nil;
 
-    _EVOrganizationName = [(__bridge NSDictionary *)infoDictionary.get() objectForKey:(__bridge NSString *)kSecTrustInfoCompanyNameKey];
+    _EVOrganizationName = [(__bridge NSDictionary *)result.get() objectForKey:(__bridge NSString *)kSecTrustOrganizationName];
     return _EVOrganizationName.get();
 }
 

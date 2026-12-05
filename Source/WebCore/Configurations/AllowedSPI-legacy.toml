@@ -55,12 +55,6 @@ selectors = [
 requires = ["!HAVE_LINK_PRESENTATION_CHANGE_FOR_RADAR_115801517"]
 
 [[legacy]]
-symbols = [
-    "kCTFontDescriptorLanguageAttribute",
-]
-requires-sdk = ["iOS <= 26.4"]
-
-[[legacy]]
 selectors = [
     { name = "addData:", class = "?" },
     { name = "dataComplete", class = "?" },
@@ -569,9 +563,6 @@ symbols = [
     "VTCopyHEVCDecoderCapabilitiesDictionary",
     "VTGetDefaultColorAttributesWithHints",
     "VTGetGVADecoderAvailability",
-    "VTImageRotationSessionCreate",
-    "VTImageRotationSessionSetProperty",
-    "VTImageRotationSessionTransferImage",
     "VTPixelBufferConformerCopyConformedPixelBuffer",
     "VTPixelBufferConformerCreateWithAttributes",
     "VTPixelBufferConformerIsConformantPixelBuffer",
@@ -674,7 +665,6 @@ symbols = [
     "kDataDetectorsReferenceDateKey",
     "kDataDetectorsTrailingText",
     "kIOSurfaceAcceleratorUnwireSurfaceKey",
-    "kMAXCaptionAppearanceSettingsChangedNotification",
     "kMRMediaRemoteNowPlayingInfoAlbum",
     "kMRMediaRemoteNowPlayingInfoArtist",
     "kMRMediaRemoteNowPlayingInfoArtworkData",
@@ -708,8 +698,6 @@ symbols = [
     "kVTHEVCDecoderProfileCapability_MaxDecodeLevel",
     "kVTHEVCDecoderProfileCapability_MaxPlaybackLevel",
     "kVTImageRotationPropertyKey_EnableHighSpeedTransfer",
-    "kVTImageRotationPropertyKey_FlipHorizontalOrientation",
-    "kVTImageRotationPropertyKey_FlipVerticalOrientation",
     "kVTPixelTransferPropertyKey_EnableHardwareAcceleratedTransfer",
     "kVTPixelTransferPropertyKey_EnableHighSpeedTransfer",
     "vk_cgImageRemoveBackground",

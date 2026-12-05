@@ -156,6 +156,7 @@
 #endif
 
 #import <pal/cf/CoreMediaSoftLink.h>
+#import <pal/cocoa/AccessibilitySoftLink.h>
 #import <pal/cocoa/MediaToolboxSoftLink.h>
 #import <pal/spi/cocoa/AccessibilitySupportSoftLink.h>
 
@@ -188,11 +189,6 @@ static NSString * const WebKitResourceMonitorURLsForTestingIdentifier = @"com.ap
 #if PLATFORM(IOS_FAMILY) && !PLATFORM(MACCATALYST)
 SOFT_LINK_PRIVATE_FRAMEWORK(BackBoardServices)
 SOFT_LINK(BackBoardServices, BKSDisplayBrightnessGetCurrent, float, (), ());
-#endif
-
-#if ENABLE(ACCESSIBILITY_ANIMATION_CONTROL)
-SOFT_LINK_LIBRARY_OPTIONAL(libAccessibility)
-SOFT_LINK_CONSTANT_MAY_FAIL(libAccessibility, kAXSReduceMotionAutoplayAnimatedImagesChangedNotification, CFStringRef)
 #endif
 
 #if PLATFORM(MAC)
@@ -1079,17 +1075,16 @@ ALLOW_DEPRECATED_DECLARATIONS_END
     addCFNotificationObserver(accessibilityPreferencesChangedCallback, kAXSInvertColorsEnabledNotification);
 #endif
 #if ENABLE(ACCESSIBILITY_ANIMATION_CONTROL)
-    if (canLoadkAXSReduceMotionAutoplayAnimatedImagesChangedNotification())
-        addCFNotificationObserver(accessibilityPreferencesChangedCallback, getkAXSReduceMotionAutoplayAnimatedImagesChangedNotificationSingleton());
+    addCFNotificationObserver(accessibilityPreferencesChangedCallback, PAL::get_Accessibility_AXAnimatedImagesEnabledDidChangeNotificationSingleton());
 #endif
 #if ENABLE(ACCESSIBILITY_VIDEO_AUTOPLAY_CONTROL)
     addCFNotificationObserver(accessibilityPreferencesChangedCallback, (__bridge CFStringRef)UIAccessibilityVideoAutoplayStatusDidChangeNotification, CFNotificationCenterGetLocalCenterSingleton());
 #endif
 #if ENABLE(ACCESSIBILITY_NON_BLINKING_CURSOR)
-    addCFNotificationObserver(accessibilityPreferencesChangedCallback, kAXSPrefersNonBlinkingCursorIndicatorDidChangeNotification);
+    addCFNotificationObserver(accessibilityPreferencesChangedCallback, PAL::get_Accessibility_AXPrefersNonBlinkingTextInsertionIndicatorDidChangeNotificationSingleton());
 #endif
 #if HAVE(MEDIA_ACCESSIBILITY_FRAMEWORK)
-    addCFNotificationObserver(mediaAccessibilityPreferencesChangedCallback, kMAXCaptionAppearanceSettingsChangedNotification);
+    addCFNotificationObserver(mediaAccessibilityPreferencesChangedCallback, kMACaptionAppearanceSettingsChangedNotification);
 #endif
 #if HAVE(POWERLOG_TASK_MODE_QUERY) && ENABLE(GPU_PROCESS)
     addCFNotificationObserver(powerLogTaskModeStartedCallback, (__bridge CFStringRef)kPLTaskingStartNotificationGlobal);
@@ -1167,14 +1162,13 @@ ALLOW_DEPRECATED_DECLARATIONS_END
     removeCFNotificationObserver(kAXSInvertColorsEnabledNotification);
 #endif
 #if ENABLE(ACCESSIBILITY_ANIMATION_CONTROL)
-    if (canLoadkAXSReduceMotionAutoplayAnimatedImagesChangedNotification())
-        removeCFNotificationObserver(getkAXSReduceMotionAutoplayAnimatedImagesChangedNotificationSingleton());
+    removeCFNotificationObserver(PAL::get_Accessibility_AXAnimatedImagesEnabledDidChangeNotificationSingleton());
 #endif
 #if ENABLE(ACCESSIBILITY_NON_BLINKING_CURSOR)
-    removeCFNotificationObserver(kAXSPrefersNonBlinkingCursorIndicatorDidChangeNotification);
+    removeCFNotificationObserver(PAL::get_Accessibility_AXPrefersNonBlinkingTextInsertionIndicatorDidChangeNotificationSingleton());
 #endif
 #if HAVE(MEDIA_ACCESSIBILITY_FRAMEWORK)
-    removeCFNotificationObserver(kMAXCaptionAppearanceSettingsChangedNotification);
+    removeCFNotificationObserver(kMACaptionAppearanceSettingsChangedNotification);
 #endif
 #if HAVE(POWERLOG_TASK_MODE_QUERY) && ENABLE(GPU_PROCESS)
     removeCFNotificationObserver((__bridge CFStringRef)kPLTaskingStartNotificationGlobal);

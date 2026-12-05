@@ -167,6 +167,19 @@ symbols = [
     "DDResultGetRange",
 ]
 
+# VTPixelRotationSession can crash before the 26 releases, so older OSes keep using VTImageRotationSession.
+[[temporary-usage]]
+request = "rdar://146808624"
+cleanup = "rdar://194181161"
+symbols = [
+    "VTImageRotationSessionCreate",
+    "VTImageRotationSessionSetProperty",
+    "VTImageRotationSessionTransferImage",
+    "kVTImageRotationPropertyKey_FlipHorizontalOrientation",
+    "kVTImageRotationPropertyKey_FlipVerticalOrientation",
+]
+requires = ["!HAVE_VT_PIXEL_ROTATION_SESSION"]
+
 [[temporary-usage]]
 requires = [ "HAVE_CGCONTEXT_STROKE_ARC" ]
 request = "rdar://169211312"

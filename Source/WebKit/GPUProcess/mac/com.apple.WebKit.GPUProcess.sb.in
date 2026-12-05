@@ -1255,7 +1255,7 @@
         (allow IOKIT_OPEN_USER_CLIENT
             (iokit-user-client-class "IOMobileFramebufferUserClient"))))
 
-;; VideoToolbox VTImageRotationSession
+;; VideoToolbox VTPixelRotationSession
 (when (equal? (param "CPU") "arm64")
     (if (equal? (param "ENABLE_SANDBOX_MESSAGE_FILTER") "YES")
         (allow IOKIT_OPEN_USER_CLIENT

@@ -32,10 +32,6 @@
 
 SOFT_LINK_LIBRARY_FOR_SOURCE(WebKit, libAccessibility)
 
-#if ENABLE(ACCESSIBILITY_ANIMATION_CONTROL)
-SOFT_LINK_FUNCTION_MAY_FAIL_FOR_SOURCE(WebKit, libAccessibility, _AXSReduceMotionAutoplayAnimatedImagesEnabled, Boolean, (), ())
-#endif
-
 #if HAVE(UPDATE_WEB_ACCESSIBILITY_SETTINGS) && ENABLE(CFPREFS_DIRECT_MODE)
 SOFT_LINK_FUNCTION_MAY_FAIL_FOR_SOURCE(WebKit, libAccessibility, _AXSUpdateWebAccessibilitySettings, void, (), ())
 #endif

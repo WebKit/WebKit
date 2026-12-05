@@ -32,10 +32,6 @@
 
 SOFT_LINK_LIBRARY_FOR_HEADER(WebKit, libAccessibility)
 
-#if ENABLE(ACCESSIBILITY_ANIMATION_CONTROL)
-SOFT_LINK_FUNCTION_MAY_FAIL_FOR_HEADER(WebKit, libAccessibility, _AXSReduceMotionAutoplayAnimatedImagesEnabled, Boolean, (), ())
-#endif
-
 #if HAVE(UPDATE_WEB_ACCESSIBILITY_SETTINGS) && ENABLE(CFPREFS_DIRECT_MODE)
 SOFT_LINK_FUNCTION_MAY_FAIL_FOR_HEADER(WebKit, libAccessibility, _AXSUpdateWebAccessibilitySettings, void, (), ())
 #endif

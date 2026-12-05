@@ -37,4 +37,14 @@ SOFT_LINK_FRAMEWORK_FOR_HEADER(PAL, Accessibility);
 
 SOFT_LINK_CLASS_FOR_HEADER(PAL, AXCustomContent);
 
+#if ENABLE(ACCESSIBILITY_ANIMATION_CONTROL)
+SOFT_LINK_FUNCTION_FOR_HEADER(PAL, Accessibility, AXAnimatedImagesEnabled, BOOL, (), ())
+SOFT_LINK_CONSTANT_FOR_HEADER(PAL, Accessibility, AXAnimatedImagesEnabledDidChangeNotification, CFStringRef)
+#endif
+
+#if ENABLE(ACCESSIBILITY_NON_BLINKING_CURSOR)
+SOFT_LINK_FUNCTION_FOR_HEADER(PAL, Accessibility, AXPrefersNonBlinkingTextInsertionIndicator, BOOL, (), ())
+SOFT_LINK_CONSTANT_FOR_HEADER(PAL, Accessibility, AXPrefersNonBlinkingTextInsertionIndicatorDidChangeNotification, CFStringRef)
+#endif
+
 #endif

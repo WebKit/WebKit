@@ -30,7 +30,9 @@
 
 // FIXME: CoreMedia doesn't specify CF_BRIDGED_TYPE to VTVideoDecoderRef. See rdar://148155269.
 typedef struct CF_BRIDGED_TYPE(id) OpaqueVTVideoDecoder* VTVideoDecoderRef;
+#if !HAVE(VT_PIXEL_ROTATION_SESSION)
 typedef struct OpaqueVTImageRotationSession* VTImageRotationSessionRef;
+#endif
 typedef struct OpaqueVTPixelBufferConformer* VTPixelBufferConformerRef;
 typedef struct OpaqueVTPixelTransferSession* VTPixelTransferSessionRef;
 
@@ -54,12 +56,19 @@ SOFT_LINK_FUNCTION_FOR_HEADER(WebCore, VideoToolbox, VTDecompressionSessionDecod
 #define VTDecompressionSessionDecodeFrameWithMultiImageCapableOutputHandler softLink_VideoToolbox_VTDecompressionSessionDecodeFrameWithMultiImageCapableOutputHandler
 SOFT_LINK_FUNCTION_FOR_HEADER(WebCore, VideoToolbox, VTDecompressionSessionDecodeFrame, OSStatus, (VTDecompressionSessionRef session, CMSampleBufferRef sampleBuffer, VTDecodeFrameFlags decodeFlags, void* sourceFrameRefCon, VTDecodeInfoFlags* infoFlagsOut), (session, sampleBuffer, decodeFlags, sourceFrameRefCon, infoFlagsOut))
 #define VTDecompressionSessionDecodeFrame softLink_VideoToolbox_VTDecompressionSessionDecodeFrame
+#if HAVE(VT_PIXEL_ROTATION_SESSION)
+SOFT_LINK_FUNCTION_FOR_HEADER(WebCore, VideoToolbox, VTPixelRotationSessionCreate, OSStatus, (CFAllocatorRef allocator, CF_RETURNS_RETAINED VTPixelRotationSessionRef* pixelRotationSessionOut), (allocator, pixelRotationSessionOut))
+#define VTPixelRotationSessionCreate softLink_VideoToolbox_VTPixelRotationSessionCreate
+SOFT_LINK_FUNCTION_FOR_HEADER(WebCore, VideoToolbox, VTPixelRotationSessionRotateImage, OSStatus, (VTPixelRotationSessionRef session, CVPixelBufferRef sourceBuffer, CVPixelBufferRef destinationBuffer), (session, sourceBuffer, destinationBuffer))
+#define VTPixelRotationSessionRotateImage softLink_VideoToolbox_VTPixelRotationSessionRotateImage
+#else
 SOFT_LINK_FUNCTION_FOR_HEADER(WebCore, VideoToolbox, VTImageRotationSessionCreate, OSStatus, (CFAllocatorRef allocator, uint32_t rotationDegrees, CF_RETURNS_RETAINED VTImageRotationSessionRef* imageRotationSessionOut), (allocator, rotationDegrees, imageRotationSessionOut))
 #define VTImageRotationSessionCreate softLink_VideoToolbox_VTImageRotationSessionCreate
 SOFT_LINK_FUNCTION_FOR_HEADER(WebCore, VideoToolbox, VTImageRotationSessionSetProperty, OSStatus, (VTImageRotationSessionRef session, CFStringRef propertyKey, CFTypeRef propertyValue), (session, propertyKey, propertyValue))
 #define VTImageRotationSessionSetProperty softLink_VideoToolbox_VTImageRotationSessionSetProperty
 SOFT_LINK_FUNCTION_FOR_HEADER(WebCore, VideoToolbox, VTImageRotationSessionTransferImage, OSStatus, (VTImageRotationSessionRef session, CVPixelBufferRef sourceBuffer, CVPixelBufferRef destinationBuffer), (session, sourceBuffer, destinationBuffer))
 #define VTImageRotationSessionTransferImage softLink_VideoToolbox_VTImageRotationSessionTransferImage
+#endif
 SOFT_LINK_FUNCTION_MAY_FAIL_FOR_HEADER(WebCore, VideoToolbox, VTIsHardwareDecodeSupported, Boolean, (CMVideoCodecType codecType), (codecType))
 #define VTIsHardwareDecodeSupported softLink_VideoToolbox_VTIsHardwareDecodeSupported
 SOFT_LINK_FUNCTION_MAY_FAIL_FOR_HEADER(WebCore, VideoToolbox, VTGetGVADecoderAvailability, OSStatus, (uint32_t* totalInstanceCountOut, uint32_t* freeInstanceCountOut), (totalInstanceCountOut, freeInstanceCountOut))
@@ -88,10 +97,27 @@ SOFT_LINK_CONSTANT_FOR_HEADER(WebCore, VideoToolbox, kVTDecompressionPropertyKey
 #define kVTDecompressionPropertyKey_RequestedMVHEVCVideoLayerIDs get_VideoToolbox_kVTDecompressionPropertyKey_RequestedMVHEVCVideoLayerIDsSingleton()
 SOFT_LINK_CONSTANT_FOR_HEADER(WebCore, VideoToolbox, kVTImageRotationPropertyKey_EnableHighSpeedTransfer, CFStringRef)
 #define kVTImageRotationPropertyKey_EnableHighSpeedTransfer get_VideoToolbox_kVTImageRotationPropertyKey_EnableHighSpeedTransferSingleton()
+#if HAVE(VT_PIXEL_ROTATION_SESSION)
+SOFT_LINK_CONSTANT_FOR_HEADER(WebCore, VideoToolbox, kVTPixelRotationPropertyKey_Rotation, CFStringRef)
+#define kVTPixelRotationPropertyKey_Rotation get_VideoToolbox_kVTPixelRotationPropertyKey_RotationSingleton()
+SOFT_LINK_CONSTANT_FOR_HEADER(WebCore, VideoToolbox, kVTPixelRotationPropertyKey_FlipHorizontalOrientation, CFStringRef)
+#define kVTPixelRotationPropertyKey_FlipHorizontalOrientation get_VideoToolbox_kVTPixelRotationPropertyKey_FlipHorizontalOrientationSingleton()
+SOFT_LINK_CONSTANT_FOR_HEADER(WebCore, VideoToolbox, kVTPixelRotationPropertyKey_FlipVerticalOrientation, CFStringRef)
+#define kVTPixelRotationPropertyKey_FlipVerticalOrientation get_VideoToolbox_kVTPixelRotationPropertyKey_FlipVerticalOrientationSingleton()
+SOFT_LINK_CONSTANT_FOR_HEADER(WebCore, VideoToolbox, kVTRotation_0, CFStringRef)
+#define kVTRotation_0 get_VideoToolbox_kVTRotation_0Singleton()
+SOFT_LINK_CONSTANT_FOR_HEADER(WebCore, VideoToolbox, kVTRotation_CW90, CFStringRef)
+#define kVTRotation_CW90 get_VideoToolbox_kVTRotation_CW90Singleton()
+SOFT_LINK_CONSTANT_FOR_HEADER(WebCore, VideoToolbox, kVTRotation_180, CFStringRef)
+#define kVTRotation_180 get_VideoToolbox_kVTRotation_180Singleton()
+SOFT_LINK_CONSTANT_FOR_HEADER(WebCore, VideoToolbox, kVTRotation_CCW90, CFStringRef)
+#define kVTRotation_CCW90 get_VideoToolbox_kVTRotation_CCW90Singleton()
+#else
 SOFT_LINK_CONSTANT_FOR_HEADER(WebCore, VideoToolbox, kVTImageRotationPropertyKey_FlipHorizontalOrientation, CFStringRef)
 #define kVTImageRotationPropertyKey_FlipHorizontalOrientation get_VideoToolbox_kVTImageRotationPropertyKey_FlipHorizontalOrientationSingleton()
 SOFT_LINK_CONSTANT_FOR_HEADER(WebCore, VideoToolbox, kVTImageRotationPropertyKey_FlipVerticalOrientation, CFStringRef)
 #define kVTImageRotationPropertyKey_FlipVerticalOrientation get_VideoToolbox_kVTImageRotationPropertyKey_FlipVerticalOrientationSingleton()
+#endif
 
 SOFT_LINK_FUNCTION_FOR_HEADER(WebCore, VideoToolbox, VTPixelTransferSessionCreate, OSStatus, (CFAllocatorRef allocator, CF_RETURNS_RETAINED VTPixelTransferSessionRef* pixelTransferSessionOut), (allocator, pixelTransferSessionOut))
 #define VTPixelTransferSessionCreate softLink_VideoToolbox_VTPixelTransferSessionCreate

@@ -27,11 +27,22 @@
 
 #if HAVE(ACCESSIBILITY_FRAMEWORK)
 
+#import <Accessibility/Accessibility.h>
 #import <dispatch/dispatch.h>
 #import <wtf/SoftLinking.h>
 
 SOFT_LINK_FRAMEWORK_FOR_SOURCE_WITH_EXPORT(PAL, Accessibility, PAL_EXPORT);
 
 SOFT_LINK_CLASS_FOR_SOURCE_WITH_EXPORT(PAL, Accessibility, AXCustomContent, PAL_EXPORT);
+
+#if ENABLE(ACCESSIBILITY_ANIMATION_CONTROL)
+SOFT_LINK_FUNCTION_FOR_SOURCE_WITH_EXPORT(PAL, Accessibility, AXAnimatedImagesEnabled, BOOL, (), (), PAL_EXPORT);
+SOFT_LINK_CONSTANT_FOR_SOURCE_WITH_EXPORT(PAL, Accessibility, AXAnimatedImagesEnabledDidChangeNotification, CFStringRef, PAL_EXPORT);
+#endif
+
+#if ENABLE(ACCESSIBILITY_NON_BLINKING_CURSOR)
+SOFT_LINK_FUNCTION_FOR_SOURCE_WITH_EXPORT(PAL, Accessibility, AXPrefersNonBlinkingTextInsertionIndicator, BOOL, (), (), PAL_EXPORT);
+SOFT_LINK_CONSTANT_FOR_SOURCE_WITH_EXPORT(PAL, Accessibility, AXPrefersNonBlinkingTextInsertionIndicatorDidChangeNotification, CFStringRef, PAL_EXPORT);
+#endif
 
 #endif

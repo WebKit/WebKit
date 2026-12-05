@@ -29,7 +29,11 @@
 #include <WebCore/FloatSize.h>
 #include <wtf/TZoneMalloc.h>
 
+#if HAVE(VT_PIXEL_ROTATION_SESSION)
+typedef struct CF_BRIDGED_TYPE(id) OpaqueVTPixelRotationSession* VTPixelRotationSessionRef;
+#else
 typedef struct OpaqueVTImageRotationSession* VTImageRotationSessionRef;
+#endif
 typedef struct CF_BRIDGED_TYPE(id) __CVBuffer *CVPixelBufferRef;
 typedef struct __CVPixelBufferPool* CVPixelBufferPoolRef;
 
@@ -81,7 +85,11 @@ private:
     OSType m_pixelFormat;
     IsCGImageCompatible m_isCGImageCompatible;
     FloatSize m_rotatedSize;
+#if HAVE(VT_PIXEL_ROTATION_SESSION)
+    RetainPtr<VTPixelRotationSessionRef> m_rotationSession;
+#else
     RetainPtr<VTImageRotationSessionRef> m_rotationSession;
+#endif
     RetainPtr<CVPixelBufferPoolRef> m_rotationPool;
     bool m_shouldUseIOSurface { true };
 };

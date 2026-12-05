@@ -1125,6 +1125,14 @@
 #define HAVE_ACCESSIBILITY_FRAMEWORK 1
 #endif
 
+// VTPixelRotationSessionRotateImage() may crash before the 26 releases (rdar://146808624).
+#if (PLATFORM(MAC) && __MAC_OS_X_VERSION_MIN_REQUIRED >= 260000) \
+    || ((PLATFORM(MACCATALYST) || PLATFORM(IOS)) && __IPHONE_OS_VERSION_MIN_REQUIRED >= 260000) \
+    || (PLATFORM(APPLETV) && __TV_OS_VERSION_MIN_REQUIRED >= 260000) \
+    || (PLATFORM(VISION) && __VISION_OS_VERSION_MIN_REQUIRED >= 260000)
+#define HAVE_VT_PIXEL_ROTATION_SESSION 1
+#endif
+
 #if __has_include(<chirp/chirp.h>)
 #define HAVE_CHIRP_SPI 1
 #endif

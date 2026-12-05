@@ -689,7 +689,6 @@ symbols = [
     "SecStaticCodeCreateWithPath",
     "SecTaskCopySigningIdentifier",
     "SecTaskGetCodeSignStatus",
-    "SecTrustCopyInfo",
     "TCCAccessPreflight",
     "UIBacklightLevelChangedNotification",
     "UIImageDataWriteToSavedPhotosAlbum",
@@ -719,7 +718,6 @@ symbols = [
     "_AXSIncreaseButtonLegibilityApp",
     "_AXSInvertColorsEnabledApp",
     "_AXSInvertColorsSetEnabledApp",
-    "_AXSReduceMotionAutoplayAnimatedImagesEnabled",
     "_AXSReduceMotionEnabledApp",
     "_AXSSetDarkenSystemColorsApp",
     "_AXSSetEnhanceTextLegibilityEnabledApp",
@@ -741,7 +739,6 @@ symbols = [
     "kAXSFullKeyboardAccessEnabledNotification",
     "kAXSIncreaseButtonLegibilityNotification",
     "kAXSInvertColorsEnabledNotification",
-    "kAXSReduceMotionAutoplayAnimatedImagesChangedNotification",
     "kAXSReduceMotionChangedNotification",
     "kCAContextDisplayId",
     "kCAContextIgnoresHitTest",
@@ -749,9 +746,6 @@ symbols = [
     "kCFHTTPCookieLocalFileDomain",
     "kMobileKeyBagLockStatusNotifyToken",
     "kSecCodeInfoUnique",
-    "kSecTrustInfoCompanyNameKey",
-    "kSecTrustInfoExtendedValidationKey",
-    "kSecTrustInfoRevocationKey",
     "kTCCServiceCamera",
     "kTCCServiceMicrophone",
     "kTCCServicePhotos",
@@ -906,13 +900,6 @@ selectors = [
 requires = [
     "ENABLE_HEAVY_AD_UNLOADING",
 ]
-
-[[legacy]]
-symbols = [
-    "_AXSPrefersNonBlinkingCursorIndicator",
-    "kAXSPrefersNonBlinkingCursorIndicatorDidChangeNotification",
-]
-requires = [ "ENABLE_ACCESSIBILITY_NON_BLINKING_CURSOR" ]
 
 [[legacy]]
 selectors = [

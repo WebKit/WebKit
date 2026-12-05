@@ -65,6 +65,26 @@ static ImageRotationSessionVT::RotationProperties transformToRotationProperties(
     return rotation;
 }
 
+#if HAVE(VT_PIXEL_ROTATION_SESSION)
+// RotationProperties::angle is a clockwise rotation in degrees.
+static CFStringRef pixelRotationForAngle(unsigned angle)
+{
+    switch (angle % 360) {
+    case 0:
+        return kVTRotation_0;
+    case 90:
+        return kVTRotation_CW90;
+    case 180:
+        return kVTRotation_180;
+    case 270:
+        return kVTRotation_CCW90;
+    default:
+        ASSERT_NOT_REACHED();
+        return kVTRotation_0;
+    }
+}
+#endif
+
 ImageRotationSessionVT::ImageRotationSessionVT(AffineTransform&& transform, FloatSize size, IsCGImageCompatible isCGImageCompatible, ShouldUseIOSurface shouldUseIOSurface)
     : ImageRotationSessionVT(transformToRotationProperties(transform), size, isCGImageCompatible, shouldUseIOSurface)
 {
@@ -94,6 +114,20 @@ void ImageRotationSessionVT::initialize(const RotationProperties& rotation, Floa
     m_rotatedSize = expandedIntSize(size);
     m_rotationPool = nullptr;
 
+#if HAVE(VT_PIXEL_ROTATION_SESSION)
+    VTPixelRotationSessionRef rawRotationSession = nullptr;
+    VTPixelRotationSessionCreate(kCFAllocatorDefault, &rawRotationSession);
+    m_rotationSession = adoptCF(rawRotationSession);
+    VTSessionSetProperty(m_rotationSession.get(), kVTPixelRotationPropertyKey_Rotation, protect(pixelRotationForAngle(m_rotationProperties.angle)));
+    // There is no public high-speed transfer property for VTPixelRotationSession. Its private one has the
+    // same value as kVTImageRotationPropertyKey_EnableHighSpeedTransfer.
+    VTSessionSetProperty(m_rotationSession.get(), kVTImageRotationPropertyKey_EnableHighSpeedTransfer, kCFBooleanTrue);
+
+    if (m_rotationProperties.flipY)
+        VTSessionSetProperty(m_rotationSession.get(), kVTPixelRotationPropertyKey_FlipVerticalOrientation, kCFBooleanTrue);
+    if (m_rotationProperties.flipX)
+        VTSessionSetProperty(m_rotationSession.get(), kVTPixelRotationPropertyKey_FlipHorizontalOrientation, kCFBooleanTrue);
+#else
     VTImageRotationSessionRef rawRotationSession = nullptr;
     VTImageRotationSessionCreate(kCFAllocatorDefault, m_rotationProperties.angle, &rawRotationSession);
     m_rotationSession = adoptCF(rawRotationSession);
@@ -103,6 +137,7 @@ void ImageRotationSessionVT::initialize(const RotationProperties& rotation, Floa
         VTImageRotationSessionSetProperty(m_rotationSession.get(), kVTImageRotationPropertyKey_FlipVerticalOrientation, kCFBooleanTrue);
     if (m_rotationProperties.flipX)
         VTImageRotationSessionSetProperty(m_rotationSession.get(), kVTImageRotationPropertyKey_FlipHorizontalOrientation, kCFBooleanTrue);
+#endif
 }
 
 RetainPtr<CVPixelBufferRef> ImageRotationSessionVT::rotate(CVPixelBufferRef pixelBuffer)
@@ -129,7 +164,11 @@ RetainPtr<CVPixelBufferRef> ImageRotationSessionVT::rotate(CVPixelBufferRef pixe
     }
     result = adoptCF(rawRotatedBuffer);
 
+#if HAVE(VT_PIXEL_ROTATION_SESSION)
+    status = VTPixelRotationSessionRotateImage(m_rotationSession.get(), pixelBuffer, rawRotatedBuffer);
+#else
     status = VTImageRotationSessionTransferImage(m_rotationSession.get(), pixelBuffer, rawRotatedBuffer);
+#endif
     if (status != noErr) {
         RELEASE_LOG_ERROR(WebRTC, "ImageRotationSessionVT failed rotating buffer with error %d", status);
         return nullptr;

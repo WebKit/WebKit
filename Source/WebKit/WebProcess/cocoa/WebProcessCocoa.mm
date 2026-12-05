@@ -1454,7 +1454,7 @@ void WebProcess::dispatchSimulatedNotificationsForPreferenceChange(const String&
     }
 #endif
     if (key == captionProfilePreferenceKey())
-        CFNotificationCenterPostNotification(CFNotificationCenterGetLocalCenterSingleton(), kMAXCaptionAppearanceSettingsChangedNotification, nullptr, nullptr, true);
+        CFNotificationCenterPostNotification(CFNotificationCenterGetLocalCenterSingleton(), kMACaptionAppearanceSettingsChangedNotification, nullptr, nullptr, true);
 }
 
 void WebProcess::handlePreferenceChange(const String& domain, const String& key, id value)

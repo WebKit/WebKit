@@ -27,12 +27,12 @@
 #import "AccessibilityPreferences.h"
 
 #import "AccessibilitySupportSPI.h"
-#import "LibAccessibilitySoftLink.h"
 
 #if ENABLE(ACCESSIBILITY_VIDEO_AUTOPLAY_CONTROL)
 #import <UIKit/UIAccessibility.h>
 #endif
 
+#import <pal/cocoa/AccessibilitySoftLink.h>
 #import <pal/spi/cocoa/AccessibilitySupportSoftLink.h>
 
 namespace AXPreferenceHelpers {
@@ -90,10 +90,10 @@ bool imageAnimationEnabled()
 #if ENABLE(ACCESSIBILITY_ANIMATION_CONTROL)
     if (shouldUseDefault()) [[unlikely]]
         return WebKit::initialImageAnimationEnabled;
-    if (WebKit::islibAccessibilityLibraryAvailable() && WebKit::canLoad_libAccessibility__AXSReduceMotionAutoplayAnimatedImagesEnabled())
-        return WebKit::softLink_libAccessibility__AXSReduceMotionAutoplayAnimatedImagesEnabled();
-#endif
+    return PAL::softLink_Accessibility_AXAnimatedImagesEnabled();
+#else
     return true;
+#endif
 }
 
 bool videoAutoplayPreviewsEnabled()
@@ -119,7 +119,7 @@ bool prefersNonBlinkingCursor()
 {
     if (shouldUseDefault()) [[unlikely]]
         return WebKit::initialPrefersNonBlinkingCursor;
-    return _AXSPrefersNonBlinkingCursorIndicator();
+    return PAL::softLink_Accessibility_AXPrefersNonBlinkingTextInsertionIndicator();
 }
 #endif
 
