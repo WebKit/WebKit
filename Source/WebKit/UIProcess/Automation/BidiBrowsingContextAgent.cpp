@@ -304,7 +304,7 @@ NODELETE static Inspector::Protocol::Automation::BrowsingContextPresentation bro
     return defaultBrowsingContextPresentation;
 }
 
-void BidiBrowsingContextAgent::create(Inspector::Protocol::BidiBrowsingContext::CreateType createType, const BrowsingContext& optionalReferenceContext, std::optional<bool>&& optionalBackground, const String& optionalUserContext, CommandCallback<BrowsingContext>&& callback)
+void BidiBrowsingContextAgent::create(Inspector::Protocol::BidiBrowsingContext::CreateType createType, const BrowsingContext& optionalReferenceContext, std::optional<bool>&& optionalBackground, const String& optionalUserContext, CommandCallbackOf<BrowsingContext, String>&& callback)
 {
     RefPtr session = m_session.get();
     ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!session, InternalError);
@@ -327,15 +327,23 @@ void BidiBrowsingContextAgent::create(Inspector::Protocol::BidiBrowsingContext::
 
         auto [resultContext, resultPresentation] = WTF::move(result.value());
         RefPtr protectedThis = weakThis;
+
+        // FIXME: Create the page in the requested user context. <https://webkit.org/b/327241>
+        String userContext = "default"_s;
+        if (RefPtr session = protectedThis ? protectedThis->m_session.get() : nullptr) {
+            if (RefPtr page = session->webPageProxyForHandle(resultContext))
+                userContext = session->bidiUserContextForPage(*page);
+        }
+
         if (background || !protectedThis) {
-            callback(WTF::move(resultContext));
+            callback({ { WTF::move(resultContext), WTF::move(userContext) } });
             return;
         }
 
         // Embedders open new tabs unselected, as WebDriver classic's New Window expects. The context exists even if
         // activating it fails, so return it either way.
-        protectedThis->activate(resultContext, [context = resultContext, callback = WTF::move(callback)](CommandResult<void>&&) mutable {
-            callback(WTF::move(context));
+        protectedThis->activate(resultContext, [context = resultContext, userContext = WTF::move(userContext), callback = WTF::move(callback)](CommandResult<void>&&) mutable {
+            callback({ { WTF::move(context), WTF::move(userContext) } });
         });
     });
 }
@@ -354,17 +362,15 @@ Inspector::Protocol::BidiBrowsingContext::BrowsingContext BidiBrowsingContextAge
     return session->handleForWebFrameID(frameID);
 }
 
-Ref<Inspector::Protocol::BidiBrowsingContext::Info> BidiBrowsingContextAgent::getNavigableInfo(const WebKit::FrameTreeNodeData& tree, const String& clientWindow, std::optional<uint64_t> maxDepth, IncludeParentID includeParentID)
+Ref<Inspector::Protocol::BidiBrowsingContext::Info> BidiBrowsingContextAgent::getNavigableInfo(const WebKit::FrameTreeNodeData& tree, const String& clientWindow, const String& userContext, std::optional<uint64_t> maxDepth, IncludeParentID includeParentID)
 {
     // https://w3c.github.io/webdriver-bidi/#get-the-navigable-info
 
-    // FIXME: Properly support different user contexts, which will likely map to different WebAutomationSessions.
-    // https://bugs.webkit.org/show_bug.cgi?id=288104
     auto info = Inspector::Protocol::BidiBrowsingContext::Info::create()
         .setContext(getBrowsingContextID(tree.info.frameID))
         .setUrl(tree.info.request.url().string())
         .setClientWindow(clientWindow)
-        .setUserContext("default"_s)
+        .setUserContext(userContext)
         .setChildrenIsNull()
         .setOriginalOpenerIsNull()
         .release();
@@ -388,7 +394,7 @@ Ref<Inspector::Protocol::BidiBrowsingContext::Info> BidiBrowsingContextAgent::ge
     auto childrenInfo = JSON::ArrayOf<Inspector::Protocol::BidiBrowsingContext::Info>::create();
     auto newDepth = maxDepth ? std::optional<uint64_t>(*maxDepth - 1) : std::nullopt;
     for (auto& child : borrow(tree.children))
-        childrenInfo->addItem(getNavigableInfo(child, clientWindow, newDepth, IncludeParentID::No));
+        childrenInfo->addItem(getNavigableInfo(child, clientWindow, userContext, newDepth, IncludeParentID::No));
 
     info->setChildren(WTF::move(childrenInfo));
     return info;
@@ -419,12 +425,13 @@ void BidiBrowsingContextAgent::getNextTree(Vector<Ref<WebPageProxy>>&& pagesToPr
     // process hosts it.
     RefPtr session = m_session;
     String clientWindow = session ? session->clientWindowHandleForPage(webPageProxy) : String();
-    webPageProxy->getAllFrames([weakThis = WeakPtr { *this }, pagesToProcess = WTF::move(pagesToProcess), resultsObject = WTF::move(resultsObject), callback = WTF::move(callback), maxDepth, protectedPage = Ref { webPageProxy }, clientWindow = WTF::move(clientWindow)](std::optional<WebKit::FrameTreeNodeData>&& tree) mutable {
+    String userContext = session ? session->bidiUserContextForPage(webPageProxy) : String();
+    webPageProxy->getAllFrames([weakThis = WeakPtr { *this }, pagesToProcess = WTF::move(pagesToProcess), resultsObject = WTF::move(resultsObject), callback = WTF::move(callback), maxDepth, protectedPage = Ref { webPageProxy }, clientWindow = WTF::move(clientWindow), userContext = WTF::move(userContext)](std::optional<WebKit::FrameTreeNodeData>&& tree) mutable {
         RefPtr protectedThis = weakThis.get();
         if (!protectedThis)
             return;
         if (tree)
-            resultsObject->addItem(protectedThis->getNavigableInfo(*tree, clientWindow, maxDepth, IncludeParentID::Yes));
+            resultsObject->addItem(protectedThis->getNavigableInfo(*tree, clientWindow, userContext, maxDepth, IncludeParentID::Yes));
         protectedThis->getNextTree(WTF::move(pagesToProcess), WTF::move(resultsObject), maxDepth, WTF::move(callback));
     });
 }
@@ -456,7 +463,7 @@ void BidiBrowsingContextAgent::getTree(const BrowsingContext& optionalRoot, std:
 
         // Every navigable of a page is in the client window of the page's top-level browsing context, whichever
         // process hosts it.
-        page->getAllFrames([weakThis = WeakPtr { *this }, frameID = *frameID, clientWindow = session->clientWindowHandleForPage(*page), maxDepth, callback = WTF::move(callback)](std::optional<FrameTreeNodeData>&& tree) mutable {
+        page->getAllFrames([weakThis = WeakPtr { *this }, frameID = *frameID, clientWindow = session->clientWindowHandleForPage(*page), userContext = session->bidiUserContextForPage(*page), maxDepth, callback = WTF::move(callback)](std::optional<FrameTreeNodeData>&& tree) mutable {
             RefPtr protectedThis = weakThis;
             if (!protectedThis)
                 return;
@@ -464,7 +471,7 @@ void BidiBrowsingContextAgent::getTree(const BrowsingContext& optionalRoot, std:
             ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!node, FrameNotFound);
 
             auto resultsObject = JSON::ArrayOf<Inspector::Protocol::BidiBrowsingContext::Info>::create();
-            resultsObject->addItem(protectedThis->getNavigableInfo(*node, clientWindow, maxDepth, IncludeParentID::Yes));
+            resultsObject->addItem(protectedThis->getNavigableInfo(*node, clientWindow, userContext, maxDepth, IncludeParentID::Yes));
             callback(WTF::move(resultsObject));
         });
         return;

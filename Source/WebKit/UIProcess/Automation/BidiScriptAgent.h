@@ -72,6 +72,7 @@ public:
         HashSet<Inspector::Protocol::BidiBrowsingContext::BrowsingContext> associatedTopLevelContexts;
         bool creationNotified { false };
         std::optional<WebCore::FrameIdentifier> frameIdentifier;
+        String userContext;
     };
 
 
