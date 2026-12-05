@@ -33,6 +33,7 @@
 #import "PrivateClickMeasurementManagerInterface.h"
 #import "PrivateClickMeasurementXPCUtilities.h"
 #import <Foundation/Foundation.h>
+#import <pal/cocoa/SPIConstants.h>
 #import <pal/spi/cf/CFUtilitiesSPI.h>
 #import <wtf/CompletionHandler.h>
 #import <wtf/FileSystem.h>
@@ -90,8 +91,8 @@ ALLOW_DEPRECATED_DECLARATIONS_BEGIN
             xpc_dictionary_set_uint64(criteria.get(), XPC_ACTIVITY_GRACE_PERIOD, oneHourSeconds);
             xpc_dictionary_set_string(criteria.get(), XPC_ACTIVITY_PRIORITY, XPC_ACTIVITY_PRIORITY_MAINTENANCE);
             xpc_dictionary_set_bool(criteria.get(), XPC_ACTIVITY_ALLOW_BATTERY, true);
-            xpc_dictionary_set_uint64(criteria.get(), XPC_ACTIVITY_RANDOM_INITIAL_DELAY, oneDaySeconds);
-            xpc_dictionary_set_bool(criteria.get(), XPC_ACTIVITY_REQUIRE_NETWORK_CONNECTIVITY, true);
+            xpc_dictionary_set_uint64(criteria.get(), PAL::XPC_ACTIVITY_RANDOM_INITIAL_DELAY, oneDaySeconds);
+            xpc_dictionary_set_bool(criteria.get(), PAL::XPC_ACTIVITY_REQUIRE_NETWORK_CONNECTIVITY, true);
             xpc_dictionary_set_bool(criteria.get(), XPC_ACTIVITY_REPEATING, true);
 
             xpc_activity_set_criteria(activity, criteria.get());

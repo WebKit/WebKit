@@ -605,9 +605,6 @@ typedef enum {
 - (/* nullable */ UIPresentationController *)_existingPresentationControllerImmediate:(BOOL)immediate effective:(BOOL)effective;
 @end
 
-extern NSString * const UIPresentationControllerDismissalTransitionDidEndNotification;
-extern NSString * const UIPresentationControllerDismissalTransitionDidEndCompletedKey;
-
 @interface _UIViewControllerTransitionContext : NSObject <UIViewControllerContextTransitioning>
 - (id <UIViewControllerTransitionCoordinator>)_transitionCoordinator;
 @end
@@ -1455,38 +1452,9 @@ BOOL UIKeyboardEnabledInputModesAllowOneToManyShortcuts(void);
 BOOL UIKeyboardEnabledInputModesAllowChineseTransliterationForText(NSString *);
 BOOL UIKeyboardIsRightToLeftInputModeActive(void);
 
-extern NSString * const UIWindowDidMoveToScreenNotification;
-extern NSString * const UIWindowDidRotateNotification;
-extern NSString * const UIWindowNewScreenUserInfoKey;
-extern NSString * const UIWindowWillRotateNotification;
-
-extern NSString * const UIKeyboardPrivateDidRequestDismissalNotification;
-
 extern NSString * const UIKeyboardIsLocalUserInfoKey;
 
 void UIImageDataWriteToSavedPhotosAlbum(NSData *imageData, id completionTarget, SEL completionSelector, void *contextInfo);
-
-extern const NSString *UIPreviewDataLink;
-extern const NSString *UIPreviewDataDDResult;
-extern const NSString *UIPreviewDataDDContext;
-
-extern const NSString *UIPreviewDataAttachmentList;
-extern const NSString *UIPreviewDataAttachmentIndex;
-
-extern NSString * const UIPreviewDataAttachmentListIsContentManaged;
-
-extern NSString *const UIBacklightLevelChangedNotification;
-
-extern NSString * const NSTextEncodingNameDocumentOption;
-extern NSString * const NSBaseURLDocumentOption;
-extern NSString * const NSTimeoutDocumentOption;
-extern NSString * const NSWebPreferencesDocumentOption;
-extern NSString * const NSWebResourceLoadDelegateDocumentOption;
-extern NSString * const NSTextSizeMultiplierDocumentOption;
-
-extern NSNotificationName const _UISceneWillBeginSystemSnapshotSequence;
-extern NSNotificationName const _UISceneDidCompleteSystemSnapshotSequence;
-extern NSNotificationName const _UIWindowSceneEnhancedWindowingModeChanged;
 
 extern CGRect UIRectInsetEdges(CGRect, UIRectEdge edges, CGFloat v);
 extern CGRect UIRectInset(CGRect, CGFloat top, CGFloat right, CGFloat bottom, CGFloat left);

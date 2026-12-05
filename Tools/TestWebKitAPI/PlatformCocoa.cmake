@@ -222,6 +222,7 @@ list(APPEND TestWebCore_SOURCES
     Tests/WebCore/cocoa/PlanarImageConverterCVTests.mm
     Tests/WebCore/cocoa/PrivateClickMeasurementCocoa.mm
     Tests/WebCore/cocoa/ResourceMonitor.mm
+    Tests/WebCore/cocoa/SPIConstants.mm
     Tests/WebCore/cocoa/ScrollbarWidthCrash.mm
     Tests/WebCore/cocoa/SerializedCryptoKeyWrap.mm
     Tests/WebCore/cocoa/ShareableSpatialImageTests.mm

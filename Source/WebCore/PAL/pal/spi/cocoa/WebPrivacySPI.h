@@ -252,8 +252,6 @@ typedef void (^WPDisabledSecurityFlagsCompletionHandler)(NSArray<NSString *> *, 
 
 WTF_EXTERN_C_BEGIN
 
-extern NSString *const WPNotificationUserInfoResourceTypeKey;
-extern NSNotificationName const WPResourceDataChangedNotificationName;
 extern NSNotificationName const WPDisabledSecurityFlagsChangedNotificationName;
 
 WTF_EXTERN_C_END

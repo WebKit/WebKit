@@ -38,6 +38,7 @@
 #import "StyleTextShadow.h"
 #import "StyleVerticalAlign.h"
 #import "TextIterator.h"
+#import <pal/cocoa/SPIConstants.h>
 #import <wtf/cocoa/TypeCastsCocoa.h>
 
 #if PLATFORM(MAC)
@@ -138,7 +139,7 @@ static void attributedStringAppendWrapper(NSMutableAttributedString *attrString,
 #if PLATFORM(MAC)
         attributes:@{ NSAccessibilityAttachmentTextAttribute : (__bridge id)adoptCF(NSAccessibilityCreateAXUIElementRef(wrapper)).get() }
 #else
-        attributes:@{ AccessibilityTokenAttachment : wrapper }
+        attributes:@{ PAL::UIAccessibilityTokenAttachment : wrapper }
 #endif
     ]).get()];
 }

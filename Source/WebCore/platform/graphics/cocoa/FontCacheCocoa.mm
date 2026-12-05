@@ -27,6 +27,7 @@
 #import "FontCache.h"
 
 #import "FontCacheCoreText.h"
+#import <pal/cocoa/SPIConstants.h>
 #import <wtf/cocoa/TypeCastsCocoa.h>
 
 #import <pal/ios/UIKitSoftLink.h>
@@ -56,7 +57,7 @@ CFStringRef contentSizeCategory()
 #if PLATFORM(IOS_FAMILY)
     return static_cast<CFStringRef>([[PAL::getUIApplicationClassSingleton() sharedApplication] preferredContentSizeCategory]);
 #else
-    return kCTFontContentSizeCategoryL;
+    return PAL::kCTFontContentSizeCategoryL;
 #endif
 }
 
@@ -82,7 +83,7 @@ static float snappedTextScaleFactor(float textScaleFactor)
 static CGFloat bodyTextSizeForContentSizeCategory(CFStringRef contentSizeCategory)
 {
 #if PLATFORM(MAC)
-    return CTFontDescriptorGetTextStyleSize(kCTUIFontTextStyleBody, contentSizeCategory, kCTFontTextStylePlatformDefault, nullptr, nullptr);
+    return CTFontDescriptorGetTextStyleSize(PAL::kCTUIFontTextStyleBody, contentSizeCategory, kCTFontTextStylePlatformDefault, nullptr, nullptr);
 #else
     RetainPtr traitCollection = [PAL::getUITraitCollectionClassSingleton() traitCollectionWithPreferredContentSizeCategory:bridge_cast(contentSizeCategory)];
     return [[PAL::getUIFontClassSingleton() preferredFontForTextStyle:PAL::get_UIKit_UIFontTextStyleBodySingleton() compatibleWithTraitCollection:traitCollection] pointSize];
@@ -96,7 +97,7 @@ float textScaleFactorForContentSizeCategory(CFStringRef contentSizeCategory)
     // The Body text style is the paragraph text size. Its size relative to the default category scales
     // the 16px default, so the factor is 1 at the default category. The factor is snapped to a few
     // buckets to limit how much of the user's setting is exposed.
-    static const CGFloat defaultBodySize = bodyTextSizeForContentSizeCategory(kCTFontContentSizeCategoryL);
+    static const CGFloat defaultBodySize = bodyTextSizeForContentSizeCategory(PAL::kCTFontContentSizeCategoryL);
     CGFloat bodySize = bodyTextSizeForContentSizeCategory(contentSizeCategory);
     return defaultBodySize && bodySize ? snappedTextScaleFactor(bodySize / defaultBodySize) : 1;
 }

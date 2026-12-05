@@ -63,6 +63,7 @@
 #import <WebCore/SharedBuffer.h>
 #import <WebCore/ThreadableWebSocketChannel.h>
 #import <WebCore/WebCoreURLResponse.h>
+#import <pal/cocoa/SPIConstants.h>
 #import <pal/spi/cf/CFNetworkSPI.h>
 #import <wtf/BlockPtr.h>
 #import <wtf/Borrow.h>
@@ -96,11 +97,6 @@ SOFT_LINK_PRIVATE_FRAMEWORK_IN_UMBRELLA_OPTIONAL(Symptoms, SymptomPresentationFe
 SOFT_LINK_PRIVATE_FRAMEWORK_IN_UMBRELLA_OPTIONAL(Symptoms, SymptomPresentationLite);
 SOFT_LINK_CLASS_OPTIONAL(SymptomAnalytics, AnalyticsWorkspace);
 SOFT_LINK_CLASS_OPTIONAL(SymptomPresentationFeed, UsageFeed);
-SOFT_LINK_CONSTANT_MAY_FAIL(SymptomPresentationFeed, kSymptomAnalyticsServiceDomainTrackingClearHistoryBundleIDs, const NSString *);
-SOFT_LINK_CONSTANT_MAY_FAIL(SymptomPresentationFeed, kSymptomAnalyticsServiceDomainTrackingClearHistoryStartDate, const NSString *);
-SOFT_LINK_CONSTANT_MAY_FAIL(SymptomPresentationFeed, kSymptomAnalyticsServiceDomainTrackingClearHistoryEndDate, const NSString *);
-SOFT_LINK_CONSTANT_MAY_FAIL(SymptomPresentationFeed, kSymptomAnalyticsServiceDomainTrackingClearHistoryKey, const NSString *);
-SOFT_LINK_CONSTANT_MAY_FAIL(SymptomPresentationLite, kSymptomAnalyticsServiceEndpoint, NSString *)
 #endif
 
 #else
@@ -1740,7 +1736,7 @@ RefPtr<WebSocketTask> NetworkSessionCocoa::createWebSocketTask(WebPageProxyIdent
         [ensureMutableRequest() addValue:StringView(protocol).createNSString().get() forHTTPHeaderField:@"Sec-WebSocket-Protocol"];
 
     // rdar://problem/68057031: explicitly disable sniffing for WebSocket handshakes.
-    [nsRequest _setProperty:@NO forKey:bridge_cast(_kCFURLConnectionPropertyShouldSniff)];
+    [nsRequest _setProperty:@NO forKey:bridge_cast(PAL::_kCFURLConnectionPropertyShouldSniff)];
 
 #if ENABLE(APP_PRIVACY_REPORT)
     if (!request.isAppInitiated())
@@ -2211,20 +2207,15 @@ void NetworkSessionCocoa::removeNetworkWebsiteData(std::optional<WallTime> modif
         || !SymptomPresentationFeedLibrary()
         || !SymptomPresentationLiteLibrary()
         || !getAnalyticsWorkspaceClassSingleton()
-        || !getUsageFeedClassSingleton()
-        || !canLoadkSymptomAnalyticsServiceEndpoint()) {
+        || !getUsageFeedClassSingleton()) {
         completionHandler();
         return;
     }
 
-    RetainPtr<AnalyticsWorkspace> workspace = adoptNS([allocAnalyticsWorkspaceInstance() initWorkspaceWithService:getkSymptomAnalyticsServiceEndpointSingleton()]);
+    RetainPtr<AnalyticsWorkspace> workspace = adoptNS([allocAnalyticsWorkspaceInstance() initWorkspaceWithService:PAL::kSymptomAnalyticsServiceEndpoint]);
     RetainPtr<UsageFeed> usageFeed = adoptNS([allocUsageFeedInstance() initWithWorkspace:workspace.get()]);
 
-    if (![usageFeed.get() respondsToSelector:@selector(performNetworkDomainsActionWithOptions:reply:)]
-        || !canLoadkSymptomAnalyticsServiceDomainTrackingClearHistoryKey()
-        || !canLoadkSymptomAnalyticsServiceDomainTrackingClearHistoryBundleIDs()
-        || !canLoadkSymptomAnalyticsServiceDomainTrackingClearHistoryStartDate()
-        || !canLoadkSymptomAnalyticsServiceDomainTrackingClearHistoryEndDate()) {
+    if (![usageFeed.get() respondsToSelector:@selector(performNetworkDomainsActionWithOptions:reply:)]) {
         completionHandler();
         return;
     }
@@ -2246,12 +2237,12 @@ void NetworkSessionCocoa::removeNetworkWebsiteData(std::optional<WallTime> modif
         bundleID = "com.apple.mobilesafari"_s;
 
     NSDictionary *options = @{
-        (id)getkSymptomAnalyticsServiceDomainTrackingClearHistoryKeySingleton(): @{
-            (id)getkSymptomAnalyticsServiceDomainTrackingClearHistoryBundleIDsSingleton(): @{
+        (id)PAL::kSymptomAnalyticsServiceDomainTrackingClearHistoryKey: @{
+            (id)PAL::kSymptomAnalyticsServiceDomainTrackingClearHistoryBundleIDs: @{
                 bundleID.createNSString().get() : contextArray.get(),
             },
-            (id)getkSymptomAnalyticsServiceDomainTrackingClearHistoryStartDateSingleton(): startDate,
-            (id)getkSymptomAnalyticsServiceDomainTrackingClearHistoryEndDateSingleton(): [NSDate distantFuture]
+            (id)PAL::kSymptomAnalyticsServiceDomainTrackingClearHistoryStartDate: startDate,
+            (id)PAL::kSymptomAnalyticsServiceDomainTrackingClearHistoryEndDate: [NSDate distantFuture]
         }
     };
 

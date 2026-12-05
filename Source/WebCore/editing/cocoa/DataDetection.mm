@@ -62,6 +62,7 @@
 #import "TypedElementDescendantIteratorInlines.h"
 #import "VisiblePosition.h"
 #import "VisibleUnits.h"
+#import <pal/cocoa/SPIConstants.h>
 #import <pal/cocoa/DataDetectorsCoreSoftLink.h>
 #import <pal/mac/DataDetectorsSoftLink.h>
 #import <pal/spi/ios/DataDetectorsUISoftLink.h>
@@ -189,11 +190,11 @@ static BOOL resultIsURL(DDResultRef result)
         return NO;
 
     static NeverDestroyed<RetainPtr<NSSet>> urlTypes = [NSSet setWithObjects:
-        protect(bridge_cast(PAL::get_DataDetectorsCore_DDBinderHttpURLKey())).get(),
-        protect(bridge_cast(PAL::get_DataDetectorsCore_DDBinderWebURLKey())).get(),
-        protect(bridge_cast(PAL::get_DataDetectorsCore_DDBinderMailURLKey())).get(),
-        protect(bridge_cast(PAL::get_DataDetectorsCore_DDBinderGenericURLKey())).get(),
-        protect(bridge_cast(PAL::get_DataDetectorsCore_DDBinderEmailKey())).get(),
+        protect(bridge_cast(PAL::DDBinderHttpURLKey)).get(),
+        protect(bridge_cast(PAL::DDBinderWebURLKey)).get(),
+        protect(bridge_cast(PAL::DDBinderMailURLKey)).get(),
+        protect(bridge_cast(PAL::DDBinderGenericURLKey)).get(),
+        protect(bridge_cast(PAL::DDBinderEmailKey)).get(),
         nil];
     RetainPtr type = PAL::softLink_DataDetectorsCore_DDResultGetType(result);
     return [urlTypes.get() containsObject:bridge_cast(type.get())];
@@ -265,9 +266,9 @@ static NSString *constructURLStringForResult(DDResultRef currentResult, NSString
     RetainPtr type = PAL::softLink_DataDetectorsCore_DDResultGetType(currentResult);
 
     if ((detectionTypes.contains(DataDetectorType::Address) && DDResultCategoryAddress == category)
-        || (detectionTypes.contains(DataDetectorType::TrackingNumber) && CFEqual(PAL::get_DataDetectorsCore_DDBinderTrackingNumberKey(), type))
-        || (detectionTypes.contains(DataDetectorType::FlightNumber) && CFEqual(PAL::get_DataDetectorsCore_DDBinderFlightInformationKey(), type))
-        || (detectionTypes.contains(DataDetectorType::LookupSuggestion) && CFEqual(PAL::get_DataDetectorsCore_DDBinderParsecSourceKey(), type))
+        || (detectionTypes.contains(DataDetectorType::TrackingNumber) && CFEqual(PAL::DDBinderTrackingNumberKey, type))
+        || (detectionTypes.contains(DataDetectorType::FlightNumber) && CFEqual(PAL::DDBinderFlightInformationKey, type))
+        || (detectionTypes.contains(DataDetectorType::LookupSuggestion) && CFEqual(PAL::DDBinderParsecSourceKey, type))
         || (detectionTypes.contains(DataDetectorType::PhoneNumber) && DDResultCategoryPhoneNumber == category)
         || (detectionTypes.contains(DataDetectorType::Link) && resultIsURL(currentResult))
         || (detectionTypes.contains(DataDetectorType::Money) && DDResultCategoryMoney == category)) {
@@ -467,7 +468,7 @@ void DataDetection::removeDataDetectedLinksInDocument(Document& document)
 
 std::optional<double> DataDetection::extractReferenceDate(NSDictionary *context)
 {
-    if (auto date = dynamic_objc_cast<NSDate>([context objectForKey:PAL::get_DataDetectorsUI_kDataDetectorsReferenceDateKeySingleton()]))
+    if (auto date = dynamic_objc_cast<NSDate>([context objectForKey:PAL::kDataDetectorsReferenceDateKey]))
         return [date timeIntervalSince1970];
     return std::nullopt;
 }
@@ -559,7 +560,7 @@ static Vector<DDQueryFragmentCore> getFragmentsFromQuery(DDScanQueryRef scanQuer
 
 static NSArray * processDataDetectorScannerResults(DDScannerRef scanner, OptionSet<DataDetectorType> types, std::optional<double> referenceDateFromContext, DDScanQueryRef scanQuery, const SimpleRange& contextRange, const Vector<DDQueryFragmentCore>& oldFragments)
 {
-    RetainPtr scannerResults = adoptCF(PAL::softLink_DataDetectorsCore_DDScannerCopyResultsWithOptions(scanner, PAL::get_DataDetectorsCore_DDScannerCopyResultsOptionsForPassiveUseSingleton() | DDScannerCopyResultsOptionsCoalesceSignatures));
+    RetainPtr scannerResults = adoptCF(PAL::softLink_DataDetectorsCore_DDScannerCopyResultsWithOptions(scanner, PAL::DDScannerCopyResultsOptionsForPassiveUse | DDScannerCopyResultsOptionsCoalesceSignatures));
 
     if (!scannerResults)
         return nil;
@@ -588,7 +589,7 @@ static NSArray * processDataDetectorScannerResults(DDScannerRef scanner, OptionS
     for (SUPPRESS_UNRETAINED_LOCAL id resultObject in (NSArray *)scannerResults.get()) {
         RetainPtr result = (DDResultRef)resultObject;
         NSIndexPath *indexPath = [NSIndexPath indexPathWithIndex:currentTopLevelIndex];
-        if (CFEqual(PAL::softLink_DataDetectorsCore_DDResultGetType(result), PAL::get_DataDetectorsCore_DDBinderSignatureBlockKey())) {
+        if (CFEqual(PAL::softLink_DataDetectorsCore_DDResultGetType(result), PAL::DDBinderSignatureBlockKey)) {
             RetainPtr subresults = (NSArray *)PAL::softLink_DataDetectorsCore_DDResultGetSubResults(result);
 
             for (NSUInteger subResultIndex = 0 ; subResultIndex < [subresults count] ; subResultIndex++) {
@@ -872,13 +873,13 @@ static std::optional<DataDetectorType> typeForResult(DDResultRef result)
     }
 
     RetainPtr type = PAL::softLink_DataDetectorsCore_DDResultGetType(result);
-    if (CFEqual(type.get(), PAL::get_DataDetectorsCore_DDBinderTrackingNumberKey()))
+    if (CFEqual(type.get(), PAL::DDBinderTrackingNumberKey))
         return DataDetectorType::TrackingNumber;
 
-    if (CFEqual(type.get(), PAL::get_DataDetectorsCore_DDBinderFlightInformationKey()))
+    if (CFEqual(type.get(), PAL::DDBinderFlightInformationKey))
         return DataDetectorType::FlightNumber;
 
-    if (CFEqual(type.get(), PAL::get_DataDetectorsCore_DDBinderParsecSourceKey()))
+    if (CFEqual(type.get(), PAL::DDBinderParsecSourceKey))
         return DataDetectorType::LookupSuggestion;
 
     if (resultIsURL(result))

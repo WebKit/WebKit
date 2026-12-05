@@ -52,15 +52,8 @@ void _AXSSetDarkenSystemColors(Boolean enabled);
 Boolean _AXSKeyRepeatEnabled();
 Boolean _AXSApplicationAccessibilityEnabled();
 void _AXSApplicationAccessibilitySetEnabled(Boolean enabled);
-extern CFStringRef kAXSApplicationAccessibilityEnabledNotification;
 
 extern CFStringRef kAXSReduceMotionPreference;
-
-extern CFStringRef kAXSReduceMotionChangedNotification;
-extern CFStringRef kAXSIncreaseButtonLegibilityNotification;
-extern CFStringRef kAXSEnhanceTextLegibilityChangedNotification;
-extern CFStringRef kAXSDarkenSystemColorsEnabledNotification;
-extern CFStringRef kAXSInvertColorsEnabledNotification;
 
 AXValueState _AXSReduceMotionEnabledApp(CFStringRef appID);
 AXValueState _AXSIncreaseButtonLegibilityApp(CFStringRef appID);
@@ -75,11 +68,8 @@ void _AXSSetEnhanceTextLegibilityEnabledApp(AXValueState enabled, CFStringRef ap
 void _AXSSetDarkenSystemColorsApp(AXValueState enabled, CFStringRef appID);
 void _AXSInvertColorsSetEnabledApp(AXValueState enabled, CFStringRef appID);
 
-extern CFStringRef kAXSFullKeyboardAccessEnabledNotification;
 Boolean _AXSFullKeyboardAccessEnabled();
 
 CFStringRef _AXSCopyPreferredContentSizeCategoryName(void) CF_RETURNS_RETAINED;
-
-extern CFStringRef kAXSAccessibilityPreferenceDomain;
 
 WTF_EXTERN_C_END

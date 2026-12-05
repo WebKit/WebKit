@@ -41,6 +41,7 @@
 #import <WebKit/WKWebsiteDataStorePrivate.h>
 #import <WebKit/_WKProcessPoolConfiguration.h>
 #import <WebKit/_WKWebsiteDataStoreConfiguration.h>
+#import <pal/cocoa/SPIConstants.h>
 #import <wtf/Box.h>
 #import <wtf/Deque.h>
 #import <wtf/MemoryPressureHandler.h>
@@ -395,9 +396,9 @@ static NSMutableArray<NSURL *> *readOnlyAccessPathsSingleton()
 
 + (void)_loadFromHTMLWithOptions:(NSDictionary<NSAttributedStringDocumentReadingOptionKey, id> *)options contentLoader:(WKNavigation *(^)(WKWebView *))loadWebContent completionHandler:(NSAttributedStringCompletionHandler)completionHandler
 {
-    if (options[NSWebPreferencesDocumentOption])
+    if (options[PAL::NSWebPreferencesDocumentOption])
         [NSException raise:NSInvalidArgumentException format:@"NSWebPreferencesDocumentOption option is not supported"];
-    if (options[NSWebResourceLoadDelegateDocumentOption])
+    if (options[PAL::NSWebResourceLoadDelegateDocumentOption])
         [NSException raise:NSInvalidArgumentException format:@"NSWebResourceLoadDelegateDocumentOption option is not supported"];
     if (options[@"WebPolicyDelegate"])
         [NSException raise:NSInvalidArgumentException format:@"WebPolicyDelegate option is not supported"];
@@ -413,7 +414,7 @@ static NSMutableArray<NSURL *> *readOnlyAccessPathsSingleton()
 
         webView.get().navigationDelegate = navigationDelegate.get();
 
-        if (auto* textZoomFactor = dynamic_objc_cast<NSNumber>(options[NSTextSizeMultiplierDocumentOption]))
+        if (auto* textZoomFactor = dynamic_objc_cast<NSNumber>(options[PAL::NSTextSizeMultiplierDocumentOption]))
             webView.get()._textZoomFactor = textZoomFactor.doubleValue;
         else
             webView.get()._textZoomFactor = 1;
@@ -487,7 +488,7 @@ static NSMutableArray<NSURL *> *readOnlyAccessPathsSingleton()
         };
 
         auto timeoutInterval = defaultTimeoutInterval;
-        if (auto* timeoutOption = dynamic_objc_cast<NSNumber>(options[NSTimeoutDocumentOption])) {
+        if (auto* timeoutOption = dynamic_objc_cast<NSNumber>(options[PAL::NSTimeoutDocumentOption])) {
             if (timeoutOption.doubleValue >= 0)
                 timeoutInterval = timeoutOption.doubleValue;
         }
@@ -534,7 +535,7 @@ static NSMutableArray<NSURL *> *readOnlyAccessPathsSingleton()
 + (void)loadFromHTMLWithString:(NSString *)string options:(NSDictionary<NSAttributedStringDocumentReadingOptionKey, id> *)options completionHandler:(NSAttributedStringCompletionHandler)completionHandler
 {
     [self _loadFromHTMLWithOptions:options contentLoader:^WKNavigation *(WKWebView *webView) {
-        RetainPtr baseURL = dynamic_objc_cast<NSURL>(options[NSBaseURLDocumentOption]);
+        RetainPtr baseURL = dynamic_objc_cast<NSURL>(options[PAL::NSBaseURLDocumentOption]);
         return [webView loadHTMLString:string baseURL:baseURL.get()];
     } completionHandler:completionHandler];
 }
@@ -542,9 +543,9 @@ static NSMutableArray<NSURL *> *readOnlyAccessPathsSingleton()
 + (void)loadFromHTMLWithData:(NSData *)data options:(NSDictionary<NSAttributedStringDocumentReadingOptionKey, id> *)options completionHandler:(NSAttributedStringCompletionHandler)completionHandler
 {
     [self _loadFromHTMLWithOptions:options contentLoader:^WKNavigation *(WKWebView *webView) {
-        RetainPtr textEncodingName = dynamic_objc_cast<NSString>(options[NSTextEncodingNameDocumentOption]);
+        RetainPtr textEncodingName = dynamic_objc_cast<NSString>(options[PAL::NSTextEncodingNameDocumentOption]);
         auto characterEncoding = static_cast<NSStringEncoding>(dynamic_objc_cast<NSNumber>(options[NSCharacterEncodingDocumentOption]).unsignedIntegerValue);
-        RetainPtr baseURL = dynamic_objc_cast<NSURL>(options[NSBaseURLDocumentOption]);
+        RetainPtr baseURL = dynamic_objc_cast<NSURL>(options[PAL::NSBaseURLDocumentOption]);
 
         if (characterEncoding && !textEncodingName) {
             auto stringEncoding = CFStringConvertNSStringEncodingToEncoding(characterEncoding);

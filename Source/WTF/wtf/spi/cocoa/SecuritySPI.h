@@ -83,7 +83,6 @@ enum {
 #endif
 
 #if PLATFORM(IOS_FAMILY)
-extern const CFStringRef kSecCodeInfoUnique;
 
 OSStatus SecStaticCodeCreateWithPath(CFURLRef, SecCSFlags, SecStaticCodeRef * CF_RETURNS_RETAINED);
 OSStatus SecCodeCopySigningInformation(SecStaticCodeRef, SecCSFlags, CFDictionaryRef * CF_RETURNS_RETAINED);

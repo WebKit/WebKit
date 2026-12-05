@@ -142,9 +142,6 @@ WTF_EXTERN_C_END
 
 WTF_EXTERN_C_BEGIN
 
-extern const char * const XPC_ACTIVITY_RANDOM_INITIAL_DELAY;
-extern const char * const XPC_ACTIVITY_REQUIRE_NETWORK_CONNECTIVITY;
-
 #if HAVE(XPC_CONNECTION_COPY_INVALIDATION_REASON)
 extern char * xpc_connection_copy_invalidation_reason(xpc_connection_t connection);
 #endif

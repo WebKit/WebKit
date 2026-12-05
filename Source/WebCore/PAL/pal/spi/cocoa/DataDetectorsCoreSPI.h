@@ -108,16 +108,6 @@ typedef enum __DDQOS {
 } DDQOS;
 #endif
 
-extern CFStringRef const DDBinderHttpURLKey;
-extern CFStringRef const DDBinderWebURLKey;
-extern CFStringRef const DDBinderMailURLKey;
-extern CFStringRef const DDBinderGenericURLKey;
-extern CFStringRef const DDBinderEmailKey;
-extern CFStringRef const DDBinderTrackingNumberKey;
-extern CFStringRef const DDBinderFlightInformationKey;
-extern CFStringRef const DDBinderParsecSourceKey;
-extern CFStringRef const DDBinderSignatureBlockKey;
-
 @interface DDScannerResult : NSObject <NSCoding, NSSecureCoding>
 @property (readonly, nonatomic) NSRange urlificationRange;
 + (NSArray *)resultsFromCoreResults:(CFArrayRef)coreResults;
@@ -191,8 +181,6 @@ enum {
 };
 
 WTF_EXTERN_C_BEGIN
-
-extern const DDScannerCopyResultsOptions DDScannerCopyResultsOptionsForPassiveUse;
 
 DDScannerRef DDScannerCreate(DDScannerType, DDScannerOptions, CFErrorRef*);
 DDScanQueryRef DDScanQueryCreate(CFAllocatorRef);

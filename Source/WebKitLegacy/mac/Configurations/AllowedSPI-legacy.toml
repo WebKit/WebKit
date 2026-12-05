@@ -81,15 +81,6 @@ selectors = [
     { name = "webViewCanCheckGeolocationAuthorizationStatus:", class = "?" },
     ]
 symbols = [
-    "_kCFStreamSocketSetNoDelay",
-    "kCFStreamPropertyCONNECTAdditionalHeaders",
-    "kCFStreamPropertyCONNECTProxy",
-    "kCFStreamPropertyCONNECTProxyHost",
-    "kCFStreamPropertyCONNECTProxyPort",
-    "kCFStreamPropertyCONNECTResponse",
-    "kCFStreamPropertySourceApplication",
-    "kCFStreamSocketSecurityLevelTLSv1_2",
-    "kGSEventHardwareKeyboardAvailabilityChangedNotification",
     "CFStringGetRangeOfCharacterClusterAtIndex",
     "CGContextGetType",
     "CGContextSetBaseCTM",

@@ -30,6 +30,7 @@
 #import "CVUtilities.h"
 #import "Logging.h"
 #import "PlanarImageConverterCV.h"
+#import <pal/cocoa/SPIConstants.h>
 #import <wtf/TZoneMallocInlines.h>
 
 #import "CoreVideoSoftLink.h"
@@ -54,11 +55,11 @@ static RetainPtr<VTPixelTransferSessionRef> createPixelTransferSession(bool shou
         RELEASE_LOG_ERROR_IF(status != kCVReturnSuccess, Media, "VTSessionSetProperty(%{public}@) error: %d", key, static_cast<int>(status));
     };
     setProperty(kVTPixelTransferPropertyKey_ScalingMode, kVTScalingMode_Trim);
-    setProperty(kVTPixelTransferPropertyKey_EnableHighSpeedTransfer, @YES);
+    setProperty(PAL::kVTPixelTransferPropertyKey_EnableHighSpeedTransfer, @YES);
     setProperty(kVTPixelTransferPropertyKey_RealTime, @YES);
 #if PLATFORM(IOS_FAMILY) && !PLATFORM(MACCATALYST)
     if (shouldUseHardwareAcceleratedTransfer)
-        setProperty(kVTPixelTransferPropertyKey_EnableHardwareAcceleratedTransfer, @YES);
+        setProperty(PAL::kVTPixelTransferPropertyKey_EnableHardwareAcceleratedTransfer, @YES);
 #else
     UNUSED_PARAM(shouldUseHardwareAcceleratedTransfer);
 #endif

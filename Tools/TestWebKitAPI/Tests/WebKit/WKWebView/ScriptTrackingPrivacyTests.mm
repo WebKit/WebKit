@@ -42,6 +42,7 @@
 #import <WebKit/WKWebsiteDataStorePrivate.h>
 #import <WebKit/_WKFeature.h>
 #import <WebKit/_WKWebsiteDataStoreConfiguration.h>
+#import <pal/cocoa/SPIConstants.h>
 #import <wtf/BlockPtr.h>
 #import <wtf/RunLoop.h>
 #import <wtf/Seconds.h>
@@ -191,7 +192,7 @@ static void installTrackingPreventionContentRuleList(WKWebsiteDataStore *dataSto
         makeTrackingPreventionContentRuleListHandler(blockedHosts, didInstallList)
     };
 
-    [[NSNotificationCenter defaultCenter] postNotificationName:PAL::get_WebPrivacy_WPResourceDataChangedNotificationNameSingleton() object:nil userInfo:@{ PAL::get_WebPrivacy_WPNotificationUserInfoResourceTypeKeySingleton() : @(WPResourceTypeDefaultTrackerBlockRules) }];
+    [[NSNotificationCenter defaultCenter] postNotificationName:PAL::WPResourceDataChangedNotificationName object:nil userInfo:@{ PAL::WPNotificationUserInfoResourceTypeKey : @(WPResourceTypeDefaultTrackerBlockRules) }];
     Util::run(&didInstallList);
 
     __block bool fetchedDataRecords = false;

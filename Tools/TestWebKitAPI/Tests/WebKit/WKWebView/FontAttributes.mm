@@ -37,6 +37,7 @@
 #import <WebKit/WKUIDelegatePrivate.h>
 #import <WebKit/WKWebViewPrivate.h>
 #import <cmath>
+#import <pal/cocoa/SPIConstants.h>
 #import <pal/spi/cf/CoreTextSPI.h>
 #import <pal/spi/cocoa/NSAttributedStringSPI.h>
 #import <wtf/Vector.h>
@@ -62,7 +63,7 @@
 - (void)_webView:(WKWebView *)webView didChangeFontAttributes:(NSDictionary<NSString *, id> *)fontAttributes
 {
     RetainPtr fontDescriptor = [checked_objc_cast<WebCore::CocoaFont>([fontAttributes objectForKey:@"NSFont"]) fontDescriptor];
-    RetainPtr fontTextStyle = checked_objc_cast<NSString>([fontDescriptor objectForKey:bridge_cast(kCTFontDescriptorTextStyleAttribute)]);
+    RetainPtr fontTextStyle = checked_objc_cast<NSString>([fontDescriptor objectForKey:bridge_cast(PAL::kCTFontDescriptorTextStyleAttribute)]);
 
     if (_willSetFont && [fontTextStyle isEqualToString:@"UICTFontTextStyleTitle1"]) {
         _done = YES;

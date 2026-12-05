@@ -36,6 +36,7 @@
 #import <WebCore/ResourceRequest.h>
 #import <WebCore/TrackingPreventionTypes.h>
 #import <numeric>
+#import <pal/cocoa/SPIConstants.h>
 #import <pal/spi/cf/CFNetworkSPI.h>
 #import <pal/spi/cocoa/NetworkSPI.h>
 #import <pal/spi/cocoa/WebPrivacySPI.h>
@@ -71,21 +72,21 @@
     _callback = callback;
 
     if (PAL::isWebPrivacyFrameworkAvailable())
-        [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(didUpdate:) name:PAL::get_WebPrivacy_WPResourceDataChangedNotificationNameSingleton() object:nil];
+        [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(didUpdate:) name:PAL::WPResourceDataChangedNotificationName object:nil];
     return self;
 }
 
 - (void)dealloc
 {
     if (PAL::isWebPrivacyFrameworkAvailable())
-        [[NSNotificationCenter defaultCenter] removeObserver:self name:PAL::get_WebPrivacy_WPResourceDataChangedNotificationNameSingleton() object:nil];
+        [[NSNotificationCenter defaultCenter] removeObserver:self name:PAL::WPResourceDataChangedNotificationName object:nil];
     [super dealloc];
 }
 
 - (void)didUpdate:(NSNotification *)notification
 {
     ASSERT(PAL::isWebPrivacyFrameworkAvailable());
-    RetainPtr type = dynamic_objc_cast<NSNumber>([retainPtr(notification.userInfo) objectForKey:PAL::get_WebPrivacy_WPNotificationUserInfoResourceTypeKeySingleton()]);
+    RetainPtr type = dynamic_objc_cast<NSNumber>([retainPtr(notification.userInfo) objectForKey:PAL::WPNotificationUserInfoResourceTypeKey]);
     if (!type)
         return;
 

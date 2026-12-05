@@ -62,8 +62,6 @@ NS_ASSUME_NONNULL_BEGIN
 
 #define kSOErrorAuthorizationPresentationFailed -7
 
-extern NSErrorDomain const SOErrorDomain;
-
 typedef NSString * SOAuthorizationOperation;
 
 @class SOAuthorization;
@@ -81,9 +79,6 @@ typedef NSString * SOAuthorizationOperation;
 @end
 
 typedef NSString * SOAuthorizationOption;
-extern SOAuthorizationOption const SOAuthorizationOptionUserActionInitiated;
-extern SOAuthorizationOption const SOAuthorizationOptionInitiatorOrigin;
-extern SOAuthorizationOption const SOAuthorizationOptionInitiatingAction;
 
 typedef NS_ENUM(NSInteger, SOAuthorizationInitiatingAction) {
     SOAuthorizationInitiatingActionRedirect,

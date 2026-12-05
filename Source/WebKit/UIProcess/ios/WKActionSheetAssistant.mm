@@ -47,6 +47,7 @@
 #import <WebCore/PathUtilities.h>
 #import <WebCore/ResolvedCaptionDisplaySettingsOptions.h>
 #import <WebCore/UIViewControllerUtilities.h>
+#import <pal/cocoa/SPIConstants.h>
 #import <pal/spi/ios/ManagedConfigurationSPI.h>
 #import <wtf/Borrow.h>
 #import <wtf/CompletionHandler.h>
@@ -618,7 +619,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
 // Extracted to a method so tests can swizzle the TCC check
 - (BOOL)_isPhotoLibraryAccessDenied
 {
-    return TCCAccessPreflight(WebKit::get_TCC_kTCCServicePhotosSingleton(), NULL) == kTCCAccessPreflightDenied;
+    return TCCAccessPreflight(PAL::kTCCServicePhotos, NULL) == kTCCAccessPreflightDenied;
 }
 
 - (BOOL)_canShowSaveImageActionForImageURL:(NSURL *)imageURL
