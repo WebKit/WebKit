@@ -130,9 +130,12 @@ void VideoPresentationInterfaceLMK::invalidatePlayerViewController()
 void VideoPresentationInterfaceLMK::presentFullscreen(bool animated, Function<void(BOOL, NSError *)>&& completionHandler)
 {
     playbackSessionInterface().startObservingNowPlayingMetadata();
-    [linearMediaPlayer() enterFullscreenWithCompletionHandler:makeBlockPtr([this, protectedThis = Ref { *this }, completionHandler = WTF::move(completionHandler)] (BOOL success, NSError *error) {
+
+    if (auto* playbackSessionModel = this->playbackSessionModel())
+        playbackSessionModel->setSpatialTrackingLabel(m_spatialTrackingLabel);
+
+    [linearMediaPlayer() enterFullscreenWithCompletionHandler:makeBlockPtr([this, protectedThis = Ref { *this }, completionHandler = WTF::move(completionHandler)](BOOL success, NSError *error) {
         if (auto* playbackSessionModel = this->playbackSessionModel()) {
-            playbackSessionModel->setSpatialTrackingLabel(m_spatialTrackingLabel);
             playbackSessionModel->setSoundStageSize(WebCore::AudioSessionSoundStageSize::Large);
 
             playableViewController().prefersAutoDimming = playbackSessionModel->prefersAutoDimming();
@@ -169,12 +172,13 @@ void VideoPresentationInterfaceLMK::enterExternalPlayback(CompletionHandler<void
     m_exitExternalPlaybackHandler = WTF::move(exitHandler);
     playbackSessionInterface().startObservingNowPlayingMetadata();
 
+    if (auto* playbackSessionModel = this->playbackSessionModel())
+        playbackSessionModel->setSpatialTrackingLabel(m_spatialTrackingLabel);
+
     // Puts the player into `enteringExternal` state.
     [linearMediaPlayer() enterExternalPlaybackWithCompletionHandler:makeBlockPtr([this, protectedThis = Ref { *this }, handler = WTF::move(enterHandler)] (BOOL success, NSError *error) mutable {
-        if (auto* playbackSessionModel = this->playbackSessionModel()) {
-            playbackSessionModel->setSpatialTrackingLabel(m_spatialTrackingLabel);
+        if (auto* playbackSessionModel = this->playbackSessionModel())
             playbackSessionModel->setSoundStageSize(WebCore::AudioSessionSoundStageSize::Large);
-        }
 
         handler(success, [m_playerViewController viewController]);
     }).get()];
