@@ -1,0 +1,7 @@
+
+
+PASS An option after an hr can be the placeholder label option.
+PASS An option after an empty optgroup can be the placeholder label option.
+PASS A select whose first option is in an optgroup has no placeholder label option.
+PASS Inserting an hr before the placeholder label option keeps it the placeholder label option.
+
