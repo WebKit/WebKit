@@ -137,6 +137,7 @@ public:
 #endif
     GraphicsLayer* backgroundLayer() const LIFETIME_BOUND { return m_backgroundLayer.get(); }
     bool backgroundLayerPaintsFixedRootBackground() const { return m_backgroundLayerPaintsFixedRootBackground; }
+    bool rootBackgroundPaintsIntoViewBacking() const { return m_rootBackgroundPaintsIntoViewBacking; }
 
     bool hasSVGPaintOrderSegments() const { return !m_svgPaintOrderSegments.isEmpty(); }
     NODELETE GraphicsLayer* svgSegmentLayerAfterCompositedChild(const RenderLayer&) const;
@@ -434,6 +435,7 @@ private:
     void updatePaintingPhases();
 
     void setBackgroundLayerPaintsFixedRootBackground(bool);
+    bool setRootBackgroundPaintsIntoViewBacking(bool);
 
     NODELETE LayoutSize contentOffsetInCompositingLayer() const;
     LayoutSize offsetRelativeToRendererOriginForDescendantLayers() const;
@@ -599,6 +601,7 @@ private:
     bool m_canCompositeFilters { false };
     bool m_canCompositeBackdropFilters { false };
     bool m_backgroundLayerPaintsFixedRootBackground { false };
+    bool m_rootBackgroundPaintsIntoViewBacking { false };
     bool m_requiresBackgroundLayer { false };
     bool m_hasSubpixelRounding { false };
 #if ENABLE(ASYNC_SCROLLING)

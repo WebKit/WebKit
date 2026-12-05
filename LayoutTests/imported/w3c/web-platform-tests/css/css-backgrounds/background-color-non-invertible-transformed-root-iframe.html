@@ -1,0 +1,13 @@
+<!doctype HTML>
+<title>Background color on the root element of an iframe covers the iframe's canvas when the root element has a non-invertible transform</title>
+<link rel="help" href="https://drafts.csswg.org/css-backgrounds-3/#root-background">
+<link rel="help" href="https://drafts.csswg.org/css-transforms-1/#transform-rendering">
+<link rel="match" href="background-color-scaled-root-iframe-ref.html">
+<iframe srcdoc="
+<!doctype HTML>
+<style>
+  html {
+    background: green;
+    transform: scale(0);
+  }
+</style>"></iframe>

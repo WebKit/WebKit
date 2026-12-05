@@ -4895,6 +4895,45 @@ bool RenderLayerCompositor::needsFixedRootBackgroundLayer(const RenderLayer& lay
     return supportsFixedRootBackgroundCompositing() && m_renderView->rootBackgroundIsEntirelyFixed();
 }
 
+bool RenderLayerCompositor::shouldPaintRootBackgroundIntoViewBacking(const RenderLayer& layer) const
+{
+    CheckedRef renderer = layer.renderer();
+    if (!renderer->isDocumentElementRenderer())
+        return false;
+
+    // An entirely fixed root background already gets its own layer in the RenderView's backing.
+    if (CheckedPtr viewLayer = m_renderView->layer(); viewLayer && needsFixedRootBackgroundLayer(*viewLayer))
+        return false;
+
+    if (renderer->effectiveCapturedInViewTransition())
+        return false;
+
+    // Effects are applied by the document element's backing, so the background has to stay there.
+    if (layer.hasEffectThatAppliesToRootBackground())
+        return false;
+
+    // An accelerated animation changes these effects on the GraphicsLayer without the style saying so,
+    // and will-change announces such a change, so keep the background in the backing they apply to.
+    static constexpr std::array effectProperties { CSSPropertyID::Opacity, CSSPropertyID::Filter, CSSPropertyID::BackdropFilter, CSSPropertyID::WebkitBackdropFilter };
+
+    auto& willChange = renderer->style().willChange();
+    for (auto property : effectProperties) {
+        if (willChange.containsProperty(property))
+            return false;
+    }
+
+    if (auto styleable = Styleable::fromRenderer(renderer)) {
+        if (auto* effectsStack = styleable->keyframeEffectStack()) {
+            for (auto property : effectProperties) {
+                if (effectsStack->isCurrentlyAffectingProperty(property))
+                    return false;
+            }
+        }
+    }
+
+    return true;
+}
+
 GraphicsLayer* RenderLayerCompositor::fixedRootBackgroundLayer() const
 {
     // Get the fixed root background from the RenderView layer's backing.

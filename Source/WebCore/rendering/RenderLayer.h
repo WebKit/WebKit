@@ -516,6 +516,8 @@ public:
     inline bool isTransparent() const; // FIXME: This function is incorrectly named. It's isNotOpaque, sometimes called hasOpacity, not isEntirelyTransparent.
 
     bool hasReflection() const { return renderer().hasReflection(); }
+    // Whether this layer has an effect that also applies to the canvas background when it is the document element's layer.
+    bool hasEffectThatAppliesToRootBackground() const;
     bool isReflection() const { return renderer().isRenderReplica(); }
     NODELETE RenderLayer* reflectionLayer() const;
     NODELETE bool isReflectionLayer(const RenderLayer&) const;

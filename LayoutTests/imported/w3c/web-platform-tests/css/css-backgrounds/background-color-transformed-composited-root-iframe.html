@@ -1,0 +1,15 @@
+<!doctype HTML>
+<title>Background color on a composited root element of an iframe is not affected by the root element's transform</title>
+<link rel="help" href="https://drafts.csswg.org/css-backgrounds-3/#root-background">
+<link rel="help" href="https://drafts.csswg.org/css-transforms-1/#transform-rendering">
+<link rel="match" href="background-color-scaled-root-iframe-ref.html">
+<meta name=fuzzy content="maxDifference=0-1;totalPixels=0-4">
+<iframe srcdoc="
+<!doctype HTML>
+<style>
+  html {
+    background: green;
+    transform: scale(0.5);
+    will-change: transform;
+  }
+</style>"></iframe>

@@ -1446,6 +1446,8 @@ bool RenderLayerBacking::updateConfiguration(const RenderLayer* compositingAnces
         layerConfigChanged = true;
 
     setBackgroundLayerPaintsFixedRootBackground(compositor->needsFixedRootBackgroundLayer(owningLayer));
+    if (setRootBackgroundPaintsIntoViewBacking(compositor->shouldPaintRootBackgroundIntoViewBacking(owningLayer)))
+        layerConfigChanged = true;
 
     if (updateBackgroundLayer(m_backgroundLayerPaintsFixedRootBackground || m_requiresBackgroundLayer))
         layerConfigChanged = true;
@@ -3241,6 +3243,20 @@ void RenderLayerBacking::setBackgroundLayerPaintsFixedRootBackground(bool backgr
     }
 }
 
+bool RenderLayerBacking::setRootBackgroundPaintsIntoViewBacking(bool rootBackgroundPaintsIntoViewBacking)
+{
+    if (rootBackgroundPaintsIntoViewBacking == m_rootBackgroundPaintsIntoViewBacking)
+        return false;
+
+    m_rootBackgroundPaintsIntoViewBacking = rootBackgroundPaintsIntoViewBacking;
+
+    // The background moves between this backing and the RenderView's, and the bounds of this
+    // backing change because they only cover the background painting area when it paints here.
+    updateCompositedBounds();
+    renderer().view().repaintRootContents();
+    return true;
+}
+
 void RenderLayerBacking::setRequiresBackgroundLayer(bool requiresBackgroundLayer)
 {
     if (requiresBackgroundLayer == m_requiresBackgroundLayer)
@@ -4000,7 +4016,7 @@ void RenderLayerBacking::updateDirectlyCompositedBackgroundColor(PaintedContents
         return;
     }
 
-    if (!contentsInfo.isSimpleContainer() || (is<RenderBox>(renderer()) && !Paint::BackgroundPainter::paintsOwnBackground(*renderBox()))) {
+    if (!contentsInfo.isSimpleContainer() || m_rootBackgroundPaintsIntoViewBacking || (is<RenderBox>(renderer()) && !Paint::BackgroundPainter::paintsOwnBackground(*renderBox()))) {
         m_graphicsLayer->setContentsToSolidColor(Color());
         return;
     }
@@ -5013,7 +5029,7 @@ OptionSet<RenderLayer::PaintLayerFlag> RenderLayerBacking::paintFlagsForLayer(co
 
     if (&graphicsLayer == m_backgroundLayer.get() && m_backgroundLayerPaintsFixedRootBackground)
         paintFlags.add({ RenderLayer::PaintLayerFlag::PaintingRootBackgroundOnly, RenderLayer::PaintLayerFlag::PaintingCompositingForegroundPhase }); // Need PaintLayerFlag::PaintingCompositingForegroundPhase to walk child layers.
-    else if (compositor().fixedRootBackgroundLayer())
+    else if (compositor().fixedRootBackgroundLayer() || m_rootBackgroundPaintsIntoViewBacking)
         paintFlags.add(RenderLayer::PaintLayerFlag::PaintingSkipRootBackground);
 
     return paintFlags;
