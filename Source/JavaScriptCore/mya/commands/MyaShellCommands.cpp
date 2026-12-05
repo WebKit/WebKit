@@ -49,6 +49,9 @@ void printUsage(FILE* out, const CommandRegistry& registry)
     fputs("Usage:\n", out);
     fputs("  mya [--pid|-p <pid>]\n", out);
     fputs("  mya [--help|-h [<command>]]\n", out);
+    fputs("Options (may be combined with the above, in any order):\n", out);
+    fputs("  --validateCommands  Check that no command or subcommand name is used twice\n", out);
+    fputs("  --batch             Exit after processing the arguments instead of entering the shell\n", out);
     fputs("Commands:\n", out);
     Vector<const Command*> withHelp;
     for (auto& command : registry.commands()) {

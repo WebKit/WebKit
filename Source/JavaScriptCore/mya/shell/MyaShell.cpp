@@ -87,10 +87,19 @@ auto Shell::parseArguments(int argc, char** argv) -> ContinuationAction
         return handleHelp(lex, m_registry) ? ContinuationAction::Exit : ContinuationAction::Error;
     }
 
+    bool exitAfterArguments = false;
     for (int i = 1; i < argc; ++i) {
         const char* argText = argv[i];
         std::string_view arg = argText;
         const char* pidText = nullptr;
+        if (arg == "--validateCommands") {
+            verifyNoDuplicateCommands(m_registry);
+            continue;
+        }
+        if (arg == "--batch") {
+            exitAfterArguments = true;
+            continue;
+        }
         if (arg == "--pid" || arg == "-p") {
             if (i + 1 >= argc) {
                 fprintf(stderr, "mya: %s requires an argument\n", argText);
@@ -115,7 +124,7 @@ auto Shell::parseArguments(int argc, char** argv) -> ContinuationAction
 
         m_session.attachAndSnapshot(pid);
     }
-    return ContinuationAction::Continue;
+    return exitAfterArguments ? ContinuationAction::Exit : ContinuationAction::Continue;
 }
 
 // Resolves a history reference ("!!" or "!<n>") to a stored command and
