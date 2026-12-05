@@ -32,6 +32,7 @@
 #include <WebCore/FormData.h>
 #include <WebCore/HTTPHeaderMap.h>
 #include <WebCore/HTTPHeaderNames.h>
+#include <WebCore/HTTPParsers.h>
 #include <WebCore/LocalFrameInlines.h>
 #include <WebCore/NetworkAgentInstrumentation.h>
 #include <WebCore/NetworkLoadMetrics.h>
@@ -202,7 +203,7 @@ void NetworkInterceptionSink::resolveInspectorRequest(ResourceLoaderIdentifier i
         // going to the network process.
         RefPtr body = resolution.body;
         Ref data = SharedBuffer::create(body ? body->span() : std::span<const uint8_t> { });
-        ResourceResponse response(URL { loader->url() }, String { resolution.mimeType }, data->size(), String());
+        auto response = ResourceResponse::responseForMIMEType(URL { loader->url() }, resolution.mimeType, data->size(), String());
         response.setSource(ResourceResponse::Source::InspectorOverride);
         if (resolution.statusCode)
             response.setHTTPStatusCode(*resolution.statusCode);
@@ -258,7 +259,7 @@ void NetworkInterceptionSink::resolveInspectorResponse(ResourceLoaderIdentifier 
     if (!resolution.reasonPhrase.isNull())
         overrideResponse.setHTTPStatusText(String { resolution.reasonPhrase });
     if (!resolution.mimeType.isNull())
-        overrideResponse.setMimeType(String { resolution.mimeType });
+        overrideResponse.setMimeType(extractMIMETypeFromMediaType(resolution.mimeType));
     if (resolution.headers) {
         setResponseHTTPHeaderFields(overrideResponse, headerMap(*resolution.headers));
         overrideResponse.setHTTPHeaderField(HTTPHeaderName::ContentType, overrideResponse.mimeType());
