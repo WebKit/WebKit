@@ -2784,6 +2784,13 @@ void RenderBlockFlow::styleWillChange(Style::Difference diff, const Style::Compu
     s_canPropagateFloatIntoSibling = oldStyle && !isFloatingOrOutOfFlowPositioned() && !avoidsFloats();
 
     if (oldStyle) {
+        // FIXME: It is highly unlikely that a style mutation has effect on both the formatting context the box lives in
+        // and the one it establishes but calling only one would require to come up with a list of properties that only affects one or the other.
+        if (diff >= Style::DifferenceResult::Repaint) {
+            if (CheckedPtr inlineLayout = this->inlineLayout())
+                inlineLayout->rootStyleWillChange(*this, newStyle);
+        }
+
         auto oldPosition = oldStyle->position();
         auto newPosition = newStyle.position();
 

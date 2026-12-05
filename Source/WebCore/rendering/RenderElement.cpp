@@ -1046,12 +1046,6 @@ void RenderElement::styleWillChange(Style::Difference diff, const Style::Compute
 
     if (oldStyle) {
         if (diff >= Style::DifferenceResult::Repaint) {
-            // FIXME: It is highly unlikely that a style mutation has effect on both the formatting context the box lives in
-            // and the one it establishes but calling only one would require to come up with a list of properties that only affects one or the other.
-            if (auto* inlineFormattingContextRoot = dynamicDowncast<RenderBlockFlow>(*this)) {
-                if (CheckedPtr inlineLayout = inlineFormattingContextRoot->inlineLayout())
-                    inlineLayout->rootStyleWillChange(*inlineFormattingContextRoot, newStyle);
-            }
             if (LayoutIntegration::BoxTreeUpdater::isInLiveFormattingContext(*this)) {
                 if (CheckedPtr lineLayout = LayoutIntegration::LineLayout::containing(*this))
                     lineLayout->styleWillChange(*this, newStyle, diff);
