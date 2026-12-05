@@ -34,6 +34,7 @@
 #include "Performance.h"
 
 #include "ContextDestructionObserverInlines.h"
+#include "CrossOriginMode.h"
 #include "Document.h"
 #include "DocumentLoader.h"
 #include "Event.h"
@@ -70,8 +71,6 @@
 namespace WebCore {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(Performance);
-
-static Seconds timePrecision { 1_ms };
 
 static bool isSignpostEnabled()
 {
@@ -172,19 +171,24 @@ ReducedResolutionSeconds Performance::nowInReducedResolutionSeconds() const
     return reduceTimeResolution(MonotonicTime::now() - m_timeOrigin);
 }
 
-ReducedResolutionSeconds Performance::reduceTimeResolution(Seconds seconds)
+ReducedResolutionSeconds Performance::reduceTimeResolution(Seconds seconds) const
 {
-    return ReducedResolutionSeconds::reduce(seconds, timePrecision);
+    return ReducedResolutionSeconds::reduce(seconds, timeResolution());
 }
 
-void Performance::allowHighPrecisionTime()
+// https://w3c.github.io/hr-time/#dfn-coarsen-time
+Seconds Performance::timeResolution(const ScriptExecutionContext* context)
 {
-    timePrecision = Seconds::highTimePrecision();
+    if (ScriptExecutionContext::crossOriginMode() == CrossOriginMode::Isolated && context && context->crossOriginIsolated())
+        return Seconds::highTimePrecision();
+    return 1_ms;
 }
 
-Seconds Performance::timeResolution()
+Seconds Performance::timeResolution() const
 {
-    return timePrecision;
+    if (!m_timeResolution)
+        m_timeResolution = timeResolution(protect(scriptExecutionContext()).get());
+    return *m_timeResolution;
 }
 
 ReducedResolutionSeconds Performance::relativeTimeFromTimeOriginInReducedResolutionSeconds(MonotonicTime timestamp) const
@@ -409,7 +413,7 @@ void Performance::enqueueLargestContentfulPaint(Ref<LargestContentfulPaint>&& pa
 
 void Performance::addNavigationTiming(DocumentLoader& documentLoader, Document& document, CachedResource& resource, const DocumentLoadTiming& timing, const NetworkLoadMetrics& metrics)
 {
-    m_navigationTiming = PerformanceNavigationTiming::create(m_timeOrigin, resource, timing, metrics, document.eventTiming(), protect(document.securityOrigin()), documentLoader.triggeringAction().type());
+    m_navigationTiming = PerformanceNavigationTiming::create(m_timeOrigin, timeResolution(), resource, timing, metrics, document.eventTiming(), protect(document.securityOrigin()), documentLoader.triggeringAction().type());
     addToEntryBuffer(protect(*m_navigationTiming));
 }
 
@@ -434,7 +438,7 @@ void Performance::addResourceTiming(ResourceTiming&& resourceTiming)
 {
     ASSERT(scriptExecutionContext());
 
-    auto entry = PerformanceResourceTiming::create(m_timeOrigin, WTF::move(resourceTiming));
+    auto entry = PerformanceResourceTiming::create(m_timeOrigin, timeResolution(), WTF::move(resourceTiming));
 
     if (m_waitingForBackupBufferToBeProcessed) {
         m_backupResourceTimingBuffer.append(WTF::move(entry));
