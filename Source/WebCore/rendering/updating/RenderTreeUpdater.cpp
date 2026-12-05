@@ -487,6 +487,9 @@ void RenderTreeUpdater::updateElementRenderer(Element& element, const Style::Ele
     // copy is kept for it. Cloned, not moved, because createRenderer() below still consumes the original, and only
     // when the display:{contents|none} store above has not already taken it.
     RefPtr modelInPortal = dynamicDowncast<HTMLModelElement>(element);
+    if (modelInPortal && elementUpdate.changes.contains(Style::Change::Renderer) && modelInPortal->isInsidePortal())
+        modelInPortal->displayInsidePortalMayHaveChanged();
+
     if (!hasDisplayContentsOrNone && modelInPortal && !element.renderer() && modelInPortal->isInsidePortal()) {
         element.storeDisplayContentsOrNoneStyle(Style::ComputedStyle::clonePtr(elementUpdateStyle));
 

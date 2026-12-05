@@ -1,0 +1,22 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ SpatialPortalEnabled=true ModelElementEnabled=true ] -->
+<html>
+<style>
+    .portal { spatial: portal; width: 300px; height: 300px; }
+    #visible { translate: -150cm 0 0; }
+    #hidden { translate: 150cm 0 0; }
+</style>
+<body>
+<div class="portal">
+    <model id="visible"><source src="../../model-element/resources/2x2x2-center.usdz"></model>
+    <model id="hidden"><source src="../../model-element/resources/2x2x2-center.usdz"></model>
+</div>
+<script src="../../resources/ui-helper.js"></script>
+<script src="../resources/spatial-portal-utils.js"></script>
+<script>
+snapshotOnceModelsRender(async () => {
+    document.getElementById("hidden").style.display = "none";
+    await UIHelper.ensureStablePresentationUpdate();
+});
+</script>
+</body>
+</html>

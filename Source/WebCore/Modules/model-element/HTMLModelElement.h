@@ -223,6 +223,7 @@ public:
 
 #if ENABLE(SPATIAL_PORTAL)
     bool isInsidePortal() const;
+    void displayInsidePortalMayHaveChanged();
     void updateEntityTransformFromCSS();
     void updateAnchorFromCSS();
 #endif

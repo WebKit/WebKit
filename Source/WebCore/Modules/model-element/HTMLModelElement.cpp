@@ -494,6 +494,14 @@ bool HTMLModelElement::isInsidePortal() const
     return !!findPortalAncestor();
 }
 
+void HTMLModelElement::displayInsidePortalMayHaveChanged()
+{
+    queueTaskKeepingObjectAlive(*this, TaskSource::DOMManipulation, [](auto& element) {
+        if (CheckedPtr controller = element.findPortalController())
+            controller->childModelDidChange(element);
+    });
+}
+
 SpatialPortalController* HTMLModelElement::findPortalController() const
 {
     RefPtr ancestor = findPortalAncestor();
@@ -608,6 +616,13 @@ void HTMLModelElement::willDetachRenderers()
     if (RefPtr page = document().page(); m_didIncrementModelElementCount && page)
         page->decrementModelElementCount();
     m_didIncrementModelElementCount = false;
+#endif
+
+#if ENABLE(SPATIAL_PORTAL)
+    if (isInsidePortal()) {
+        clearDisplayContentsOrNoneStyle();
+        displayInsidePortalMayHaveChanged();
+    }
 #endif
 }
 
@@ -2273,12 +2288,8 @@ Node::NeedsPostConnectionSteps HTMLModelElement::insertionSteps(InsertionType in
         }
 #if ENABLE(SPATIAL_PORTAL)
         updateSpatialPortalController();
-        if (isInsidePortal()) {
-            queueTaskKeepingObjectAlive(*this, TaskSource::DOMManipulation, [](auto& element) {
-                if (CheckedPtr controller = element.findPortalController())
-                    controller->childModelDidChange(element);
-            });
-        }
+        if (isInsidePortal())
+            displayInsidePortalMayHaveChanged();
 #endif
     }
 

@@ -1,0 +1,99 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ SpatialPortalEnabled=true ModelElementEnabled=true allowTestOnlyIPC=true ] -->
+<html>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<script src="../../resources/ui-helper.js"></script>
+<script src="../../model-element/resources/model-utils.js"></script>
+<script src="../resources/spatial-portal-utils.js"></script>
+<style>
+    .portal { spatial: portal; width: 400px; height: 300px; }
+</style>
+<body>
+<script>
+'use strict';
+
+window.internals?.disableModelLoadDelaysForTesting();
+
+const asset = "2x2x2-center.usdz";
+
+const hasEntity = (entities, label) => entities.some(entity => entity.element === label);
+
+const appendWrapper = portal => {
+    const wrapper = document.createElement("div");
+    portal.appendChild(wrapper);
+    return wrapper;
+};
+
+const loadModels = async (portal, modelParent = portal) => {
+    const model = appendModel(modelParent, asset);
+    model.id = "model";
+    const other = appendModel(portal, asset);
+    other.id = "other";
+
+    await Promise.all([model.ready, other.ready]);
+    await waitForSceneGraph(portal, entities => hasEntity(entities, "#model") && hasEntity(entities, "#other"), "both models are in the scene");
+    return model;
+};
+
+promise_test(async test => {
+    const portal = createPortal(test);
+    const model = await loadModels(portal);
+
+    model.style.display = "none";
+    let entities = await waitForSceneGraph(portal, entities => !hasEntity(entities, "#model"), "the hidden model leaves the scene");
+    assert_true(hasEntity(entities, "#other"), "the sibling model stays in the scene");
+
+    model.style.display = "";
+    entities = await waitForSceneGraph(portal, entities => hasEntity(entities, "#model"), "the shown model returns to the scene");
+    assert_true(hasEntity(entities, "#other"), "the sibling model is still in the scene");
+}, "display:none on a <model> inside a spatial portal removes it from the scene, and clearing it restores it");
+
+promise_test(async test => {
+    const portal = createPortal(test);
+    const wrapper = appendWrapper(portal);
+    await loadModels(portal, wrapper);
+
+    wrapper.style.display = "none";
+    let entities = await waitForSceneGraph(portal, entities => !hasEntity(entities, "#model"), "the model in the hidden wrapper leaves the scene");
+    assert_true(hasEntity(entities, "#other"), "the model outside the wrapper stays in the scene");
+
+    wrapper.style.display = "";
+    entities = await waitForSceneGraph(portal, entities => hasEntity(entities, "#model"), "the model in the shown wrapper returns to the scene");
+    assert_true(hasEntity(entities, "#other"), "the model outside the wrapper is still in the scene");
+}, "display:none on an ancestor of a <model> inside a spatial portal removes it from the scene, and clearing it restores it");
+
+promise_test(async test => {
+    const portal = createPortal(test);
+    const wrapper = appendWrapper(portal);
+    await loadModels(portal, wrapper);
+
+    wrapper.style.display = "contents";
+    await UIHelper.ensureStablePresentationUpdate();
+
+    const entities = await modelSceneGraph(portal);
+    assert_true(hasEntity(entities, "#model"), "the model in the display:contents wrapper stays in the scene");
+}, "display:contents on an ancestor of a <model> inside a spatial portal keeps it in the scene");
+
+promise_test(async test => {
+    const portal = createPortal(test);
+    const other = appendModel(portal, asset);
+    other.id = "other";
+    await other.ready;
+
+    const model = appendModel(portal, asset);
+    model.id = "model";
+    model.style.display = "none";
+    await UIHelper.ensureStablePresentationUpdate();
+    await waitForSceneGraph(portal, entities => hasEntity(entities, "#other"), "the visible model is in the scene");
+
+    let entities = await modelSceneGraph(portal);
+    assert_false(hasEntity(entities, "#model"), "a <model> inserted with display:none is not added to the scene");
+
+    model.style.display = "";
+    await model.ready;
+    entities = await waitForSceneGraph(portal, entities => hasEntity(entities, "#model"), "the shown model joins the scene");
+    assert_true(hasEntity(entities, "#other"), "the other model is still in the scene");
+}, "A <model> inserted into a spatial portal with display:none is only loaded once shown");
+</script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+
+PASS display:none on a <model> inside a spatial portal removes it from the scene, and clearing it restores it
+PASS display:none on an ancestor of a <model> inside a spatial portal removes it from the scene, and clearing it restores it
+PASS display:contents on an ancestor of a <model> inside a spatial portal keeps it in the scene
+PASS A <model> inserted into a spatial portal with display:none is only loaded once shown
+

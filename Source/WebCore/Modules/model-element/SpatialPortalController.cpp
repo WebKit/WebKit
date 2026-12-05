@@ -408,7 +408,7 @@ void SpatialPortalController::loadChildModelIfReady(HTMLModelElement& model)
     auto nodeID = model.nodeIdentifier();
 
     RefPtr modelData = model.model();
-    if (!modelData) {
+    if (!modelData || !model.renderOrDisplayContentsStyle()) {
         unloadChildModel(nodeID);
         return;
     }
