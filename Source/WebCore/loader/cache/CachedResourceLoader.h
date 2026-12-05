@@ -37,7 +37,7 @@
 #include <WebCore/Timer.h>
 #include <wtf/CheckedPtr.h>
 #include <wtf/HashMap.h>
-#include <wtf/ListHashSet.h>
+#include <wtf/OrderedHashSet.h>
 #include <wtf/RefCountedAndCanMakeWeakPtr.h>
 #include <wtf/RobinHoodHashSet.h>
 #include <wtf/WeakHashSet.h>
@@ -162,7 +162,6 @@ public:
     enum class ClearPreloadsMode { ClearSpeculativePreloads, ClearAllPreloads };
     void clearPreloads(ClearPreloadsMode);
     ResourceErrorOr<Ref<CachedResource>> preload(CachedResource::Type, CachedResourceRequest&&);
-    void printPreloadStats();
     void warnUnusedPreloads();
     void stopUnusedPreloadsTimer();
 
@@ -225,7 +224,7 @@ private:
 
     int m_requestCount { 0 };
 
-    std::unique_ptr<ListHashSet<RefPtr<CachedResource>>> m_preloads;
+    OrderedHashSet<Ref<CachedResource>> m_preloads;
     Timer m_unusedPreloadsTimer;
 
     Timer m_garbageCollectDocumentResourcesTimer;

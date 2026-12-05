@@ -1634,7 +1634,7 @@ void CachedResourceLoader::documentDidFinishLoadEvent()
 
     // If m_preloads is not empty here, it's full of link preloads,
     // as speculative preloads were cleared at DCL.
-    if (m_preloads && !m_preloads->isEmpty() && !m_unusedPreloadsTimer.isActive())
+    if (!m_preloads.isEmpty() && !m_unusedPreloadsTimer.isActive())
         m_unusedPreloadsTimer.startOneShot(unusedPreloadTimeout);
 }
 
@@ -2091,30 +2091,28 @@ ResourceErrorOr<Ref<CachedResource>> CachedResourceLoader::preload(CachedResourc
         request.setCharset(document->charset());
 
     auto resource = requestResource(type, WTF::move(request), ForPreload::Yes);
-    if (resource && (!m_preloads || !m_preloads->contains(resource.value().ptr()))) {
+    if (resource && !m_preloads.contains(resource.value())) {
         auto& resourceValue = resource.value();
         // Fonts need special treatment since just creating the resource doesn't trigger a load.
         if (RefPtr cachedFont = dynamicDowncast<CachedFont>(resourceValue.get()))
             cachedFont->beginLoadIfNeeded(*this);
         resourceValue->setIsPreloaded(true);
 
-        if (!m_preloads)
-            m_preloads = makeUnique<ListHashSet<RefPtr<CachedResource>>>();
-        m_preloads->add(resourceValue.ptr());
+        m_preloads.add(resourceValue);
     }
     return resource;
 }
 
 void CachedResourceLoader::warnUnusedPreloads()
 {
-    if (!m_preloads)
+    if (m_preloads.isEmpty())
         return;
 
     RefPtr document = this->document();
     if (!document)
         return;
 
-    for (const auto& resource : *m_preloads) {
+    for (const auto& resource : m_preloads) {
         if (resource->isLinkPreload() && resource->preloadResult() == CachedResource::PreloadResult::PreloadNotReferenced) {
             document->addConsoleMessage(MessageSource::Network, MessageLevel::Warning,
                 makeString("The resource "_s, resource->url().string(),
@@ -2132,10 +2130,10 @@ bool CachedResourceLoader::isPreloaded(const String& urlString) const
 
     const URL& url = document->encodingParseURL(urlString);
 
-    if (!m_preloads)
+    if (m_preloads.isEmpty())
         return false;
 
-    for (auto& resource : *m_preloads) {
+    for (auto& resource : m_preloads) {
         if (resource->url() == url)
             return true;
     }
@@ -2144,22 +2142,20 @@ bool CachedResourceLoader::isPreloaded(const String& urlString) const
 
 void CachedResourceLoader::clearPreloads(ClearPreloadsMode mode)
 {
-    if (!m_preloads)
+    if (m_preloads.isEmpty())
         return;
 
-    std::unique_ptr<ListHashSet<RefPtr<CachedResource>>> remainingLinkPreloads;
-    for (auto& resource : *m_preloads) {
+    // Destroying a CachedResource can run arbitrary callbacks, so m_preloads must be in a consistent state by then.
+    auto preloads = std::exchange(m_preloads, { });
+    for (auto& resource : preloads) {
         if (mode == ClearPreloadsMode::ClearSpeculativePreloads && resource->isLinkPreload()) {
-            if (!remainingLinkPreloads)
-                remainingLinkPreloads = makeUnique<ListHashSet<RefPtr<CachedResource>>>();
-            remainingLinkPreloads->add(resource);
+            m_preloads.add(resource);
             continue;
         }
         resource->setIsPreloaded(false);
         if (resource->preloadResult() == CachedResource::PreloadResult::PreloadNotReferenced)
-            MemoryCache::singleton().remove(*resource);
+            MemoryCache::singleton().remove(resource);
     }
-    m_preloads = WTF::move(remainingLinkPreloads);
 }
 
 Vector<CachedResourceHandle<CachedResource>> CachedResourceLoader::visibleResourcesToPrioritize()
