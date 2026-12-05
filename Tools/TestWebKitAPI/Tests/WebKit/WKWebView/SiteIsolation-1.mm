@@ -5409,6 +5409,45 @@ TEST(SiteIsolation, GetResourceDataFromCrossSiteIframe)
     EXPECT_WK_STREQ("2", [child.webView stringByEvaluatingJavaScript:@"String(1 + 1)"]);
 }
 
+TEST(SiteIsolation, SuppressScrollbarAnimationsReachesCrossOriginIframe)
+{
+    HTTPServer server({
+        { "/mainframe"_s, { "<!DOCTYPE html><iframe src='https://webkit.org/iframe'></iframe>"_s } },
+        { "/iframe"_s, { "<!DOCTYPE html><body>iframe</body>"_s } }
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    RetainPtr configuration = configurationWithInternals(server);
+    setFeatureEnabled(configuration.get(), @"SiteIsolationSharedProcessEnabled", false);
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(configuration, CGRectMake(0, 0, 800, 600));
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/mainframe"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+
+    RetainPtr childFrame = [webView firstChildFrame];
+    auto suppressesScrollbarAnimations = [&](WKFrameInfo *frame) {
+        return [[webView objectByEvaluatingJavaScript:@"internals.pageSuppressesScrollbarAnimations()" inFrame:frame] boolValue];
+    };
+    EXPECT_FALSE(suppressesScrollbarAnimations(nil));
+    EXPECT_FALSE(suppressesScrollbarAnimations(childFrame.get()));
+
+    WKPageSetSuppressScrollbarAnimations([webView _pageRefForTransitionToWKWebView], true);
+    EXPECT_TRUE(Util::waitFor([&] {
+        return suppressesScrollbarAnimations(nil);
+    }));
+    EXPECT_TRUE(Util::waitFor([&] {
+        return suppressesScrollbarAnimations(childFrame.get());
+    }));
+
+    [webView objectByCallingAsyncFunction:@"await new Promise(resolve => { let iframe = document.createElement('iframe'); iframe.onload = resolve; iframe.src = 'https://apple.com/iframe'; document.body.appendChild(iframe); })" withArguments:nil];
+    RetainPtr<WKFrameInfo> newChildFrame = [webView mainFrame].childFrames[1].info;
+    EXPECT_WK_STREQ(newChildFrame.get().request.URL.host, "apple.com");
+    EXPECT_TRUE(suppressesScrollbarAnimations(newChildFrame.get()));
+
+    WKPageSetSuppressScrollbarAnimations([webView _pageRefForTransitionToWKWebView], false);
+    EXPECT_TRUE(Util::waitFor([&] {
+        return !suppressesScrollbarAnimations(childFrame.get()) && !suppressesScrollbarAnimations(newChildFrame.get());
+    }));
+}
+
 #endif // PLATFORM(MAC)
 
 TEST(SiteIsolation, TopCloseFromCrossOriginIframeRunsMainFrameBeforeUnload)
