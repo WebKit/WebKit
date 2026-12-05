@@ -93,7 +93,7 @@ bool systemHasAC()
 
     if (!hasAC.has_value()) {
         hasAC = [] {
-#if PLATFORM(APPLETV)
+#if PLATFORM(APPLETV) || PLATFORM(IOS) || PLATFORM(WATCHOS) || PLATFORM(VISION)
             return true;
 #else
             RetainPtr<CFTypeRef> powerSourcesInfo = adoptCF(IOPSCopyPowerSourcesInfo());
