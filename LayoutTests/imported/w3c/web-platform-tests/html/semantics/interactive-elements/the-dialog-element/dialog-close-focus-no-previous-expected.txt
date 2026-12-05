@@ -1,5 +1,3 @@
 
-FAIL Closing a dialog with no previously focused element should not leave focus inside it. assert_equals: Focus should return to the body when there is no previously focused element. expected Element node <body><dialog id="dialog">
-  <input id="input">
-</dialog>... but got Element node <input id="input"></input>
+PASS Closing a dialog with no previously focused element should not leave focus inside it.
 

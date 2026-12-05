@@ -270,6 +270,9 @@ void HTMLDialogElement::close(const String& result, Element* source)
             options.preventScroll = true;
             element->focus(options);
         }
+    } else if (RefPtr focusedElement = document().focusedElement(); focusedElement && focusedElement != this && focusedElement->isComposedTreeInclusiveDescendantOf(*this)) {
+        // With no element to restore, focus must not stay on a descendant; the dialog itself is left to focus fixup.
+        protect(document())->setFocusedElement(nullptr);
     }
 
     queueTaskToDispatchEvent(TaskSource::UserInteraction, Event::create(eventNames().closeEvent, Event::CanBubble::No, Event::IsCancelable::No));

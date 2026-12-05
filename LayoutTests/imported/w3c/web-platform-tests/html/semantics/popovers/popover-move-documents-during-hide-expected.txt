@@ -1,5 +1,5 @@
 
-FAIL hidePopover() does not hide a popover moved and re-shown by its own beforetoggle assert_throws_dom: function "() => popover.hidePopover()" did not throw
-FAIL hidePopover() does not hide a popover moved and re-shown by its child's beforetoggle assert_throws_dom: function "() => parent.hidePopover()" did not throw
-FAIL A popover moved and re-shown in another document closes on Escape there assert_throws_dom: function "() => popover.hidePopover()" did not throw
+PASS hidePopover() does not hide a popover moved and re-shown by its own beforetoggle
+PASS hidePopover() does not hide a popover moved and re-shown by its child's beforetoggle
+PASS A popover moved and re-shown in another document closes on Escape there
 
