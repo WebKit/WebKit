@@ -113,7 +113,6 @@ ASCIILiteral RenderTableSection::renderName() const
 void RenderTableSection::styleDidChange(Style::Difference diff, const Style::ComputedStyle* oldStyle)
 {
     RenderBox::styleDidChange(diff, oldStyle);
-    propagateStyleToAnonymousChildren(StylePropagationType::AllChildren);
 
     if (CheckedPtr table = this->table(); table && oldStyle)
         table->invalidateCollapsedBordersAfterStyleChangeIfNeeded(*oldStyle, protect(style()));
