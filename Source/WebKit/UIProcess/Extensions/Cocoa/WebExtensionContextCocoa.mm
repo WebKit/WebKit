@@ -79,6 +79,7 @@
 #import "WebExtensionTab.h"
 #import "WebExtensionURLSchemeHandler.h"
 #import "WebExtensionWindow.h"
+#import "WebFrameProxy.h"
 #import "WebPageProxy.h"
 #import "WebPageProxyIdentifier.h"
 #import "WebPreferences.h"
@@ -2383,7 +2384,7 @@ void WebExtensionContext::addItemsToContextMenu(WebPageProxy& page, const Contex
     bool isMainFrame = frame && frame->isMainFrame();
 
     contextParameters.frameIdentifier = isMainFrame ? WebExtensionFrameConstants::MainFrameIdentifier : toWebExtensionFrameIdentifier(std::optional(frameInfo.frameID));
-    contextParameters.frameURL = frameInfo.request.url();
+    contextParameters.frameURL = frame ? frame->url() : URL { };
 
     RefPtr tab = getTab(page.identifier());
     if (tab)
@@ -2391,7 +2392,7 @@ void WebExtensionContext::addItemsToContextMenu(WebPageProxy& page, const Contex
 
     // Don't show context menu items unless the extension has permission, or can be granted permission
     // with an activeTab user gesture if the user interacts with one of the menu items.
-    if (!hasPermission(frameInfo.request.url(), tab.get()) && (!tab || !isMainFrame || !hasPermission(WebExtensionPermission::activeTab())))
+    if (!hasPermission(contextParameters.frameURL, tab.get()) && (!tab || !isMainFrame || !hasPermission(WebExtensionPermission::activeTab())))
         return;
 
     if (!hitTestData.absoluteImageURL.isEmpty()) {

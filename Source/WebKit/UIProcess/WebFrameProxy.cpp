@@ -783,10 +783,6 @@ void WebFrameProxy::getFrameInfo(CompletionHandler<void(std::optional<FrameInfoD
             RELEASE_LOG_ERROR(IPC, "WebFrameProxy::getFrameInfo: frameID mismatch");
             frameInfo->frameID = frameID();
         }
-        if (frameInfo->request.url() != url()) {
-            RELEASE_LOG_ERROR(IPC, "WebFrameProxy::getFrameInfo: URL mismatch");
-            frameInfo->request = ResourceRequest { URL { url() } };
-        }
         completionHandler(WTF::move(*frameInfo));
     });
 }

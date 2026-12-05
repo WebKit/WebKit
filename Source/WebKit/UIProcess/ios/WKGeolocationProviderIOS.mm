@@ -163,7 +163,8 @@ static void setEnableHighAccuracy(WKGeolocationManagerRef geolocationManager, bo
 - (void)decidePolicyForGeolocationRequestFromOrigin:(WebKit::FrameInfoData&&)frameInfo frameOrigin:(const WebCore::SecurityOriginData&)frameOrigin topOrigin:(const WebCore::SecurityOriginData&)topOrigin completionHandler:(Function<void(bool)>&&)completionHandler view:(WKWebView *)contentView
 {
     WebCore::RegistrableDomain registrableDomain(frameOrigin);
-    URL requestingURL = frameInfo.request.url();
+    RefPtr requestingFrame = WebKit::WebFrameProxy::webFrame(frameInfo.frameID);
+    URL requestingURL = requestingFrame ? requestingFrame->url() : URL { };
     GeolocationRequestData geolocationRequestData { WTF::move(requestingURL), WTF::move(frameInfo), topOrigin, WTF::move(completionHandler), contentView };
     _requestsWaitingForCoreLocationAuthorization.append(WTF::move(geolocationRequestData));
     if (_coreLocationProvider) {
