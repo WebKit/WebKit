@@ -1,0 +1,4 @@
+A message between two workers must not wait for the page's main thread.
+
+PASS
+

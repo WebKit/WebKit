@@ -1341,6 +1341,7 @@ void WebProcess::backgroundResponsivenessPing()
 
 void WebProcess::messagesAvailableForPort(const MessagePortIdentifier& identifier)
 {
+    WebMessagePortChannelProvider::singleton().noteMessagesAvailableFromNetwork(identifier);
     MessagePort::notifyMessageAvailable(identifier);
 }
 
