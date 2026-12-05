@@ -3075,6 +3075,12 @@ public:
     NODELETE WebPageProxyMessageReceiverRegistration& messageReceiverRegistration() LIFETIME_BOUND;
     NODELETE WebNotificationManagerMessageHandler& notificationManagerMessageHandler() LIFETIME_BOUND;
 
+#if ENABLE(WPE_PLATFORM)
+    void requestAudioSinkSocket(CompletionHandler<void(String)>&&);
+    void audioSinkStarted(const String &);
+    void audioSinkStopped(const String &);
+#endif
+
 #if HAVE(ESIM_AUTOFILL_SYSTEM_SUPPORT)
     bool shouldAllowAutoFillForCellularIdentifiers() const;
 #endif

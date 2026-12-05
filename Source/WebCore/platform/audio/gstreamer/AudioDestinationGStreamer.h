@@ -65,6 +65,11 @@ private:
     GRefPtr<GstElement> m_audioSink;
     CompletionHandler<void(bool)> m_startupCompletionHandler;
     CompletionHandler<void(bool)> m_stopCompletionHandler;
+    String m_audioSinkSocketPath;
+#if ENABLE(WPE_PLATFORM)
+    AudioSinkStartedCallback m_audioSinkStartedCallback;
+    AudioSinkDisposedCallback m_audioSinkStoppedCallback;
+#endif
 };
 
 } // namespace WebCore

@@ -185,7 +185,8 @@ GstElement* GStreamerQuirksManager::createAudioSink()
     return nullptr;
 }
 
-GstElement* GStreamerQuirksManager::createWebAudioSink(const String& deviceId, const GRefPtr<GstDevice>& device)
+// FIXME: maybe revert the changes done here
+GstElement* GStreamerQuirksManager::createWebAudioSink(const String&, const GRefPtr<GstDevice>&)
 {
     for (const auto& quirk : m_quirks) {
         auto* sink = quirk->createWebAudioSink();
@@ -196,8 +197,8 @@ GstElement* GStreamerQuirksManager::createWebAudioSink(const String& deviceId, c
         return sink;
     }
 
-    GST_DEBUG("Quirks didn't specify a WebAudioSink, falling back to default sink");
-    return createPlatformAudioSink("webaudio"_s, deviceId, device);
+    GST_DEBUG("Quirks didn't specify a WebAudioSink, letting the client create a default sink");
+    return nullptr;
 }
 
 GstElement* GStreamerQuirksManager::createHolePunchVideoSink(bool isLegacyPlaybin, const MediaPlayer* player)
