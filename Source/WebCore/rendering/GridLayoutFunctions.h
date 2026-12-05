@@ -38,6 +38,7 @@ struct GridTrackSize;
 }
 
 class GridSpan;
+class GridTrack;
 class RenderElement;
 class RenderGrid;
 
@@ -102,6 +103,8 @@ NODELETE bool isRelativeGridTrackBreadthAsAuto(const Style::GridTrackFitContentL
 NODELETE bool isRelativeGridTrackBreadthAsAuto(const Style::GridTrackBreadth&, std::optional<LayoutUnit> availableSpace);
 
 NODELETE const Style::GridTrackSize& rawGridTrackSize(const Style::ComputedStyle&, Style::GridTrackSizingDirection, unsigned translatedIndex, unsigned autoRepeatTracksCount, unsigned explicitGridStart);
+
+LayoutUnit usedSizeOfTracks(const Vector<UniqueRef<GridTrack>>&, const GridSpan&);
 
 } // namespace GridLayoutFunctions
 

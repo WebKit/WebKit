@@ -27,6 +27,7 @@
 #include "GridLayoutFunctions.h"
 
 #include "AncestorSubgridIterator.h"
+#include "GridTrackSizingAlgorithm.h"
 #include "RenderBoxInlines.h"
 #include "RenderBoxModelObjectInlines.h"
 #include "RenderChildIterator.h"
@@ -34,6 +35,7 @@
 #include "RenderStyleConstants.h"
 #include "StyleComputedStyle+GettersInlines.h"
 #include "StyleGridTrackSizingDirection.h"
+#include <wtf/Borrow.h>
 
 namespace WebCore::GridLayoutFunctions {
 
@@ -411,6 +413,15 @@ const Style::GridTrackSize& rawGridTrackSize(const Style::ComputedStyle& renderS
     }
 
     return trackStyles[untranslatedIndex - autoRepeatTracksCount];
+}
+
+LayoutUnit usedSizeOfTracks(const Vector<UniqueRef<GridTrack>>& gridTracks, const GridSpan& tracks)
+{
+    Borrow borrowedGridTracks = gridTracks;
+    auto tracksToSum = borrowedGridTracks->subspan(tracks.startLine(), tracks.integerSpan());
+    return std::accumulate(tracksToSum.begin(), tracksToSum.end(), 0_lu, [](LayoutUnit usedSize, auto& track) {
+        return usedSize + track->baseSize();
+    });
 }
 
 } // namespace WebCore::GridLayoutFunctions
