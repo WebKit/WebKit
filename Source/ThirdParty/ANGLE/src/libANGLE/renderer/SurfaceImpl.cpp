@@ -100,6 +100,11 @@ const angle::Format *SurfaceImpl::getClientBufferTextureColorFormat() const
     return nullptr;
 }
 
+gl::InitState SurfaceImpl::getBindTexImageInitState() const
+{
+    return gl::InitState::Initialized;
+}
+
 egl::SupportedCompositorTimings SurfaceImpl::getSupportedCompositorTimings() const
 {
     UNREACHABLE();

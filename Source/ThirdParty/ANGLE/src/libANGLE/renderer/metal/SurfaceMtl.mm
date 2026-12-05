@@ -231,6 +231,25 @@ EGLint SurfaceMtl::getSwapBehavior() const
     return EGL_BUFFER_DESTROYED;
 }
 
+gl::InitState SurfaceMtl::getBindTexImageInitState() const
+{
+    return mEmulatedAlphaNeedsInit ? gl::InitState::MayNeedInit : gl::InitState::Initialized;
+}
+
+angle::Result SurfaceMtl::initializeEmulatedAlpha(const gl::Context *context)
+{
+    ASSERT(mEmulatedAlphaNeedsInit);
+    ContextMtl *contextMtl = mtl::GetImpl(context);
+    // Initialize only the alpha channel, with a draw that keeps the other channels.
+    const mtl::Format &rgbClearFormat = contextMtl->getPixelFormat(angle::FormatID::R8G8B8_UNORM);
+    ANGLE_TRY(mtl::InitializeTextureContentsGPU(
+        context, mColorTexture, rgbClearFormat,
+        mtl::ImageNativeIndex::FromBaseZeroGLIndex(gl::ImageIndex::Make2D(0)),
+        MTLColorWriteMaskAlpha));
+    mEmulatedAlphaNeedsInit = false;
+    return angle::Result::Continue;
+}
+
 angle::Result SurfaceMtl::initializeContents(const gl::Context *context,
                                              GLenum binding,
                                              const gl::ImageIndex &imageIndex)

@@ -22,6 +22,7 @@
 #include "libANGLE/renderer/metal/DisplayMtl.h"
 #include "libANGLE/renderer/metal/FrameBufferMtl.h"
 #include "libANGLE/renderer/metal/SurfaceMtl.h"
+#include "libANGLE/renderer/metal/TextureMtl.h"
 #include "libANGLE/renderer/metal/mtl_utils.h"
 #include "libANGLE/renderer/renderer_utils.h"
 #include "libANGLE/trace.h"
@@ -1805,6 +1806,13 @@ angle::Result FramebufferMtl::invalidateImpl(const gl::Context *context,
                 const angle::Format &actualFormat   = mtlFormat.actualAngleFormat();
                 if (intendedFormat.alphaBits == 0 && actualFormat.alphaBits)
                 {
+                    // The other channels are no longer to be kept by an initialization of the
+                    // emulated alpha of a pbuffer bound to a texture.
+                    const gl::FramebufferAttachment *attachment = mState.getColorAttachment(i);
+                    if (attachment && attachment->type() == GL_TEXTURE)
+                    {
+                        mtl::GetImpl(attachment->getTexture())->onColorAttachmentInvalidated();
+                    }
                     continue;
                 }
             }

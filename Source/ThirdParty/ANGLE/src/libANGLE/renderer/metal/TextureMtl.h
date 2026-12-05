@@ -148,6 +148,8 @@ class TextureMtl : public TextureImpl
 
     angle::Result bindTexImage(const gl::Context *context, egl::Surface *surface) override;
     angle::Result releaseTexImage(const gl::Context *context) override;
+    // Called when the texture is invalidated as a framebuffer color attachment.
+    void onColorAttachmentInvalidated();
 
     angle::Result getAttachmentRenderTarget(const gl::Context *context,
                                             GLenum binding,
