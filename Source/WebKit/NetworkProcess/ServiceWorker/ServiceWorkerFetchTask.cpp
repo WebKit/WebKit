@@ -63,14 +63,19 @@ Ref<ServiceWorkerFetchTask> ServiceWorkerFetchTask::create(WebSWServerConnection
     return adoptRef(*new ServiceWorkerFetchTask(connection, loader, WTF::move(request), connectionIdentifier, workerIdentifier, registration, session, isWorkerReady, shouldRaceNetworkAndFetchHandler));
 }
 
-RefPtr<ServiceWorkerFetchTask> ServiceWorkerFetchTask::fromNavigationPreloader(WebSWServerConnection& swServerConnection, NetworkResourceLoader& loader, const WebCore::ResourceRequest& request, NetworkSession* session)
+RefPtr<ServiceWorkerFetchTask> ServiceWorkerFetchTask::fromNavigationPreloader(WebSWServerConnection& swServerConnection, NetworkResourceLoader& loader, WebCore::ResourceRequest& request, NetworkSession* session)
 {
     if (!loader.parameters().navigationPreloadIdentifier)
         return nullptr;
 
     RefPtr task = session ? session->navigationPreloaderTaskFromFetchIdentifier(*loader.parameters().navigationPreloadIdentifier) : nullptr;
-    if (!task || !task->m_preloader || task->m_isLoadingFromPreloader) {
+    if (task && !task->wasDispatchedToWorkerOf(loader))
+        task = nullptr;
+    // An enabled navigation preload belongs to event.preloadResponse, not to fetch(event.request).
+    if (!task || !task->m_preloader || task->m_isLoadingFromPreloader || task->m_preloader->isServiceWorkerNavigationPreloadEnabled() != loader.parameters().isNavigationPreload) {
         RELEASE_LOG_ERROR(ServiceWorker, "Unable to retrieve preloader, load will go to the network");
+        if (task)
+            task->applyNavigationRequestHeaders(loader, request);
         return nullptr;
     }
 
@@ -137,14 +142,18 @@ ServiceWorkerFetchTask::ServiceWorkerFetchTask(WebSWServerConnection& swServerCo
         m_timeoutTimer->startOneShot(protect(NetworkProcess::singleton())->serviceWorkerFetchTimeout());
     }
 
-    bool canUsePreloader = session && (m_shouldRaceNetworkAndFetchHandler || isNavigationRequest(loader.parameters().options.destination)) && m_currentRequest.httpMethod() == "GET"_s;
+    bool isNavigationOrRace = m_shouldRaceNetworkAndFetchHandler || isNavigationRequest(loader.parameters().options.destination);
+    // Registered even without a preloader, so the worker's fetch(event.request) can get this navigation's headers.
+    if (session && isNavigationOrRace)
+        session->addNavigationPreloaderTask(*this);
+
+    bool canUsePreloader = session && isNavigationOrRace && m_currentRequest.httpMethod() == "GET"_s;
 
     if (canUsePreloader && (m_shouldRaceNetworkAndFetchHandler || !isWorkerReady || registration.navigationPreloadState().enabled)) {
         NetworkLoadParameters parameters = loader.parameters().networkLoadParameters();
         parameters.request = m_currentRequest;
         protect(loader.networkLoadChecker())->applyCredentialsPolicy(parameters.request, parameters.storedCredentialsPolicy);
         m_preloader = ServiceWorkerNavigationPreloader::create(*session, WTF::move(parameters), registration.navigationPreloadState(), loader.shouldCaptureExtraNetworkLoadMetrics());
-        session->addNavigationPreloaderTask(*this);
 
         protect(m_preloader)->waitForResponse([weakThis = WeakPtr { *this }] {
             if (RefPtr protectedThis = weakThis.get())
@@ -162,6 +171,8 @@ ServiceWorkerFetchTask::~ServiceWorkerFetchTask()
         serviceWorkerConnection->unregisterFetch(*this);
 
     cancelPreloadIfNecessary();
+    if (CheckedPtr session = this->session())
+        session->removeNavigationPreloaderTask(*this);
 }
 
 NetworkResourceLoader* ServiceWorkerFetchTask::loader() const
@@ -669,11 +680,29 @@ void ServiceWorkerFetchTask::cancelPreloadIfNecessary()
     if (!m_preloader)
         return;
 
-    if (CheckedPtr session = this->session())
-        session->removeNavigationPreloaderTask(*this);
-
     protect(m_preloader)->cancel();
     m_preloader = nullptr;
+}
+
+// Only the service worker that got this fetch event, in its own process, may use the navigation's preloader or headers.
+bool ServiceWorkerFetchTask::wasDispatchedToWorkerOf(NetworkResourceLoader& loader) const
+{
+    RefPtr serviceWorkerConnection = m_serviceWorkerConnection;
+    auto* workerIdentifier = std::get_if<ServiceWorkerIdentifier>(&loader.parameters().workerIdentifier);
+    return serviceWorkerConnection && workerIdentifier && m_serviceWorkerIdentifier == *workerIdentifier
+        && serviceWorkerConnection->webProcessIdentifier() == loader.connectionToWebProcess().webProcessIdentifier();
+}
+
+// An unmodified FetchEvent.request keeps the navigation's origin, so its network load must send the navigation's Sec-Fetch-Site.
+void ServiceWorkerFetchTask::applyNavigationRequestHeaders(const NetworkResourceLoader& loader, ResourceRequest& request) const
+{
+    // WebCore only adds Sec-Fetch-* to potentially trustworthy URLs.
+    if (loader.parameters().options.mode != FetchOptions::Mode::Navigate || !request.hasHTTPHeaderField(HTTPHeaderName::SecFetchSite))
+        return;
+
+    auto site = m_currentRequest.httpHeaderField(HTTPHeaderName::SecFetchSite);
+    if (!site.isEmpty())
+        request.setHTTPHeaderField(HTTPHeaderName::SecFetchSite, site);
 }
 
 NetworkSession* ServiceWorkerFetchTask::session()

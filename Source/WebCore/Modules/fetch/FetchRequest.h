@@ -88,6 +88,8 @@ public:
     ResourceRequest resourceRequest() const;
     std::optional<FetchIdentifier> navigationPreloadIdentifier() const { return m_navigationPreloadIdentifier.asOptional(); }
     void setNavigationPreloadIdentifier(std::optional<FetchIdentifier> identifier) { m_navigationPreloadIdentifier = identifier; }
+    bool isNavigationPreload() const { return m_isNavigationPreload; }
+    void setIsNavigationPreload() { m_isNavigationPreload = true; }
 
     RequestPriority priority() const { return m_priority; }
 
@@ -118,6 +120,7 @@ private:
     String m_referrer;
     const Ref<AbortSignal> m_signal;
     Markable<FetchIdentifier> m_navigationPreloadIdentifier;
+    bool m_isNavigationPreload { false };
     bool m_enableContentExtensionsCheck { true };
     IPAddressSpace m_targetAddressSpace { IPAddressSpace::Public };
 };
