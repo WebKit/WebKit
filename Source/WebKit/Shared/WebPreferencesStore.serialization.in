@@ -23,6 +23,8 @@
 struct WebKit::WebPreferencesStore {
     WebKit::WebPreferencesStore::ValueMap m_values;
     WebKit::WebPreferencesStore::ValueMap m_overriddenDefaults;
+    WebKit::WebPreferencesStore::ValueMap m_overriddenValues;
+    [NotSerialized] HashSet<String> m_reportedMaskedKeys;
 };
 
 using WebKit::WebPreferencesStore::ValueMap = MemoryCompactRobinHoodHashMap<String, WebKit::WebPreferencesStore::Value>;
