@@ -901,7 +901,10 @@ protected:
 #endif
 
     void frameLoadingEventPlatformNotification(RenderView*, AXLoadingEvent);
-    void handleLabelChanged(AccessibilityObject*);
+    enum class UpdateLabelRelations : bool { No, Yes };
+    void handleLabelChanged(AccessibilityObject*, UpdateLabelRelations = UpdateLabelRelations::Yes);
+    // Notifies the objects that this object labels or describes that their name or description may have changed.
+    void handleNameOrDescriptionSourceChanged(AccessibilityObject&, UpdateLabelRelations);
 
     // CharacterOffset functions.
     enum TraverseOption { TraverseOptionDefault = 1 << 0, TraverseOptionToNodeEnd = 1 << 1, TraverseOptionIncludeStart = 1 << 2, TraverseOptionValidateOffset = 1 << 3, TraverseOptionDoNotEnterTextControls = 1 << 4 };
