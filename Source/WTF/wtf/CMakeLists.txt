@@ -865,11 +865,14 @@ endif ()
 # whichever submodule includes <__msvc_ranges_to.hpp> first.
 if (SWIFT_REQUIRED AND NOT WIN32)
     target_sources(WTF PRIVATE
+        ${WTF_DIR}/wtf/StdLibExtras.swift
         ${WTF_DIR}/wtf/WTFCompletionHandler+Extras.swift
+        ${WTF_DIR}/wtf/WTFString+Extras.swift
         ${WTF_DIR}/wtf/wtf.swift
     )
     if (APPLE)
         target_sources(WTF PRIVATE
+            ${WTF_DIR}/wtf/WTFEscapableByteSpan+Extras.swift
             ${WTF_DIR}/wtf/WTFMainThread+Extras.swift
             ${WTF_DIR}/wtf/cocoa/SoftLinking.swift
         )
