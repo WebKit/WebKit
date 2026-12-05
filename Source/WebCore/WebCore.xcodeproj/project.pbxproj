@@ -4518,6 +4518,7 @@
 		A5FA57662E85F40D00EF058F /* GridAreaLines.h in Headers */ = {isa = PBXBuildFile; fileRef = A5FA57652E85F40600EF058F /* GridAreaLines.h */; };
 		A5FA576E2E85F8A700EF058F /* GridTypeAliases.h in Headers */ = {isa = PBXBuildFile; fileRef = A5FA576D2E85F8A400EF058F /* GridTypeAliases.h */; };
 		A5B753072FE9ECF624F0535D /* TrackPositions.h in Headers */ = {isa = PBXBuildFile; fileRef = A521FD7671FEA122B5D7DB27 /* TrackPositions.h */; };
+		AABBBB2F50C0DAC7171FCB12 /* ContentAligner.h in Headers */ = {isa = PBXBuildFile; fileRef = 0AC10E584AD5327238D45EAD /* ContentAligner.h */; };
 		A5FA579E2E86FF6400EF058F /* TrackSizingFunctions.h in Headers */ = {isa = PBXBuildFile; fileRef = A5FA579D2E86FF5F00EF058F /* TrackSizingFunctions.h */; };
 		A64E4D2B9765F7A02E722660 /* EnterFullscreen.svg in Copy Modern Media Controls Images */ = {isa = PBXBuildFile; fileRef = 7D77BA3B3E7D65EE2987951B /* EnterFullscreen.svg */; platformFilters = (ios, maccatalyst, tvos, xros, ); };
 		A6D169641346B4C1000EB770 /* ShadowRoot.h in Headers */ = {isa = PBXBuildFile; fileRef = A6D169631346B4C1000EB770 /* ShadowRoot.h */; settings = {ATTRIBUTES = (Private, ); }; };
@@ -17920,6 +17921,8 @@
 		A5FA57652E85F40600EF058F /* GridAreaLines.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = GridAreaLines.h; sourceTree = "<group>"; };
 		A5FA576D2E85F8A400EF058F /* GridTypeAliases.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = GridTypeAliases.h; sourceTree = "<group>"; };
 		A521FD7671FEA122B5D7DB27 /* TrackPositions.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TrackPositions.h; sourceTree = "<group>"; };
+		EBE49CA7C69EB5C080BED286 /* ContentAligner.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = ContentAligner.cpp; sourceTree = "<group>"; };
+		0AC10E584AD5327238D45EAD /* ContentAligner.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ContentAligner.h; sourceTree = "<group>"; };
 		A5FA579D2E86FF5F00EF058F /* TrackSizingFunctions.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TrackSizingFunctions.h; sourceTree = "<group>"; };
 		A5FD1D922ADDF9CC00F90FE5 /* AncestorSubgridIterator.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = AncestorSubgridIterator.cpp; sourceTree = "<group>"; };
 		A5FD1D932ADDF9CC00F90FE5 /* AncestorSubgridIterator.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = AncestorSubgridIterator.h; sourceTree = "<group>"; };
@@ -34917,6 +34920,8 @@
 				A52460D92FF48CE4003567A5 /* BaselineAlignmentResolver.h */,
 				A52460D72FF48CE4003567A5 /* BaselineSharingGroups.cpp */,
 				A52460D62FF48CE4003567A5 /* BaselineSharingGroups.h */,
+				EBE49CA7C69EB5C080BED286 /* ContentAligner.cpp */,
+				0AC10E584AD5327238D45EAD /* ContentAligner.h */,
 				A52460D22FF48CE4003567A5 /* ExplicitGridResolver.cpp */,
 				A52460D12FF48CE4003567A5 /* ExplicitGridResolver.h */,
 				A52460D42FF48CE4003567A5 /* ExplicitGridTrackSizes.h */,
@@ -45387,6 +45392,7 @@
 				E4AAB38727AA95D7009F5899 /* ContainerQueryEvaluator.h in Headers */,
 				E455A5942902878900B6EA76 /* ContainerQueryFeatures.h in Headers */,
 				E4F1574127B93B7700B330D8 /* ContainerQueryParser.h in Headers */,
+				AABBBB2F50C0DAC7171FCB12 /* ContentAligner.h in Headers */,
 				6FB5E214221F2453003989CF /* ContentChangeObserver.h in Headers */,
 				51B45D211AB8D1E200117CD2 /* ContentExtension.h in Headers */,
 				5CDFA6C81AA4F2DA00EA8746 /* ContentExtensionActions.h in Headers */,
