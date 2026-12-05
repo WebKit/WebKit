@@ -1,0 +1,16 @@
+Tests that touch-action applies to an element in an overflow scroller that has been scrolled.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+A drag on the scroller outside of the touch-action: none element scrolls the scroller:
+PASS scrollerScrollAfterDrag > 520 is true
+PASS pageScrollAfterDrag is 0
+
+A drag on the touch-action: none element, scrolled into view, doesn't pan:
+PASS scrollerScrollAfterDrag is 500
+PASS pageScrollAfterDrag is 0
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

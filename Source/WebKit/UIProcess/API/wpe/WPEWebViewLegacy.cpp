@@ -252,6 +252,12 @@ ViewLegacy::ViewLegacy(struct wpe_view_backend* backend, const API::PageConfigur
                     {
 #if WPE_CHECK_VERSION(1, 5, 0)
                         auto* event = &axisEvent.event.base;
+#if ENABLE(COORDINATED_TOUCH_EVENTS)
+                        // The gesture controller sends no Began, so the first axis event begins the pan.
+                        auto panPhase = axisEvent.phase == WebWheelEvent::Phase::Ended ? TouchActionPanFilter::Phase::End : TouchActionPanFilter::Phase::Update;
+                        if (!view.m_touchActionPanFilter.filter(page.touchActionsForCurrentTouches(), panPhase, axisEvent.event.x_axis, axisEvent.event.y_axis))
+                            return;
+#endif
 #else
                         auto* event = &axisEvent.event;
 #endif

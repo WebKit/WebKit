@@ -26,6 +26,7 @@
 #pragma once
 
 #if USE(LIBWPE)
+#include "TouchActionPanFilter.h"
 #include "WPEWebView.h"
 #include "WebKitWebViewAccessible.h"
 #include <wtf/glib/GRefPtr.h>
@@ -77,6 +78,9 @@ private:
     bool m_verticalScrollActive { false };
 #if ENABLE(TOUCH_EVENTS)
     const std::unique_ptr<WebKit::TouchGestureController> m_touchGestureController;
+#endif
+#if ENABLE(COORDINATED_TOUCH_EVENTS)
+    WebKit::TouchActionPanFilter m_touchActionPanFilter;
 #endif
 #if USE(ATK)
     mutable GRefPtr<WebKitWebViewAccessible> m_accessible;

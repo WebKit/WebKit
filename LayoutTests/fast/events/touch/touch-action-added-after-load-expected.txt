@@ -1,0 +1,14 @@
+Tests that touch-action set on an element after the page loaded, on a page that had none, stops touch drags from panning.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+Before touch-action is set, a drag on the box pans:
+PASS scrollAfterDrag > 20 is true
+
+After touch-action: none is set, a drag on the box doesn't pan:
+PASS scrollAfterDrag is 0
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

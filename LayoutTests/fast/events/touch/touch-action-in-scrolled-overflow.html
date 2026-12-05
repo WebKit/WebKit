@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../../resources/js-test.js"></script>
+<script src="../../../resources/ui-helper.js"></script>
+<style>
+body {
+    margin: 0;
+    height: 5000px;
+}
+
+#scroller {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 300px;
+    height: 300px;
+    overflow: scroll;
+}
+
+#content {
+    position: relative;
+    height: 3000px;
+}
+
+#none {
+    position: absolute;
+    top: 500px;
+    left: 0;
+    width: 200px;
+    height: 200px;
+    touch-action: none;
+}
+</style>
+</head>
+<body>
+<div id="scroller"><div id="content"><div id="none"></div></div></div>
+<div id="console" style="position: absolute; top: 300px"></div>
+<script>
+description("Tests that touch-action applies to an element in an overflow scroller that has been scrolled.");
+window.jsTestIsAsync = true;
+
+const scroller = document.getElementById("scroller");
+let scrollerScrollAfterDrag;
+let pageScrollAfterDrag;
+
+async function drag(x, y)
+{
+    window.scrollTo(0, 0);
+    scroller.scrollTop = 500;
+    await UIHelper.renderingComplete();
+
+    eventSender.clearTouchPoints();
+    eventSender.addTouchPoint(x, y);
+    await eventSender.asyncTouchStart();
+    for (let i = 1; i <= 4; ++i) {
+        eventSender.updateTouchPoint(0, x, y - 20 * i);
+        await eventSender.asyncTouchMove();
+    }
+    await UIHelper.renderingComplete();
+    scrollerScrollAfterDrag = scroller.scrollTop;
+    pageScrollAfterDrag = window.scrollY;
+    eventSender.releaseTouchPoint(0);
+    await eventSender.asyncTouchEnd();
+    await UIHelper.renderingComplete();
+}
+
+window.addEventListener("load", async () => {
+    if (!window.eventSender) {
+        debug("This test requires WebKitTestRunner.");
+        finishJSTest();
+        return;
+    }
+
+    await UIHelper.renderingComplete();
+
+    debug("A drag on the scroller outside of the touch-action: none element scrolls the scroller:");
+    await drag(250, 290);
+    shouldBeTrue("scrollerScrollAfterDrag > 520");
+    shouldBe("pageScrollAfterDrag", "0");
+
+    debug("");
+    debug("A drag on the touch-action: none element, scrolled into view, doesn't pan:");
+    await drag(100, 190);
+    shouldBe("scrollerScrollAfterDrag", "500");
+    shouldBe("pageScrollAfterDrag", "0");
+
+    finishJSTest();
+});
+</script>
+</body>
+</html>

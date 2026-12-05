@@ -45,6 +45,11 @@ inline bool touchActionAllowsDoubleTapToZoom(OptionSet<TouchAction> touchActions
     return !touchActions.containsAny({ TouchAction::None, TouchAction::Manipulation });
 }
 
+inline bool touchActionsAllowPinchZoom(OptionSet<TouchAction> touchActions)
+{
+    return touchActions.containsAny({ TouchAction::Auto, TouchAction::Manipulation, TouchAction::PinchZoom });
+}
+
 WEBCORE_EXPORT TextStream& operator<<(TextStream&, TouchAction);
 
 }

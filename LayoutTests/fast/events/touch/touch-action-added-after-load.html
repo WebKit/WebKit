@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../../resources/js-test.js"></script>
+<script src="../../../resources/ui-helper.js"></script>
+<style>
+body {
+    margin: 0;
+    height: 5000px;
+}
+
+#box {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 200px;
+    height: 200px;
+}
+</style>
+</head>
+<body>
+<div id="box"></div>
+<div id="console" style="position: absolute; top: 200px"></div>
+<script>
+description("Tests that touch-action set on an element after the page loaded, on a page that had none, stops touch drags from panning.");
+window.jsTestIsAsync = true;
+
+let scrollAfterDrag;
+
+async function drag(x, y)
+{
+    window.scrollTo(0, 0);
+    await UIHelper.renderingComplete();
+
+    eventSender.clearTouchPoints();
+    eventSender.addTouchPoint(x, y);
+    await eventSender.asyncTouchStart();
+    for (let i = 1; i <= 4; ++i) {
+        eventSender.updateTouchPoint(0, x, y - 20 * i);
+        await eventSender.asyncTouchMove();
+    }
+    await UIHelper.renderingComplete();
+    scrollAfterDrag = window.scrollY;
+    eventSender.releaseTouchPoint(0);
+    await eventSender.asyncTouchEnd();
+    await UIHelper.renderingComplete();
+}
+
+window.addEventListener("load", async () => {
+    if (!window.eventSender) {
+        debug("This test requires WebKitTestRunner.");
+        finishJSTest();
+        return;
+    }
+
+    await UIHelper.renderingComplete();
+
+    debug("Before touch-action is set, a drag on the box pans:");
+    await drag(100, 190);
+    shouldBeTrue("scrollAfterDrag > 20");
+
+    document.getElementById("box").style.touchAction = "none";
+    await UIHelper.renderingComplete();
+
+    debug("");
+    debug("After touch-action: none is set, a drag on the box doesn't pan:");
+    await drag(100, 190);
+    shouldBe("scrollAfterDrag", "0");
+
+    finishJSTest();
+});
+</script>
+</body>
+</html>

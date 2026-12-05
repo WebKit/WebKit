@@ -1,0 +1,47 @@
+
+Tests that touch-action stops touch drags from panning in the directions it doesn't allow, that a drag that starts in such a direction doesn't pan at all, and that a tap on an element with touch-action: none still clicks.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+A vertical drag that starts outside of the boxes pans:
+PASS scrollYAfterDrag > 20 is true
+
+touch-action: none
+PASS scrollXAfterDrag is 0
+PASS scrollYAfterDrag is 0
+
+touch-action: pan-x, with a vertical drag
+PASS scrollXAfterDrag is 0
+PASS scrollYAfterDrag is 0
+
+touch-action: pan-x, with a horizontal drag
+PASS scrollXAfterDrag > 20 is true
+PASS scrollYAfterDrag is 0
+
+touch-action: pan-x, with a mostly horizontal diagonal drag
+PASS scrollXAfterDrag > 20 is true
+PASS scrollYAfterDrag is 0
+
+touch-action: pan-y, with a vertical drag
+PASS scrollXAfterDrag is 0
+PASS scrollYAfterDrag > 20 is true
+
+touch-action: pan-y, with a horizontal drag
+PASS scrollXAfterDrag is 0
+PASS scrollYAfterDrag is 0
+
+touch-action: pan-y, with a mostly horizontal diagonal drag
+PASS scrollXAfterDrag is 0
+PASS scrollYAfterDrag is 0
+
+touch-action: none on the parent of the touched element
+PASS scrollXAfterDrag is 0
+PASS scrollYAfterDrag is 0
+
+A tap on an element with touch-action: none clicks:
+PASS clickCount is 1
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

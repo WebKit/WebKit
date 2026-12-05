@@ -6213,6 +6213,7 @@ static void doneWithTouchEvents(PageClient& pageClient, const QueuedTouchEvents&
 
 void WebPageProxy::discardQueuedTouchEvents()
 {
+    internals().touchActions = WebCore::TouchAction::Auto;
     RefPtr pageClient = this->pageClient();
     while (!internals().touchEventQueue.isEmpty()) {
         auto queuedEvents = internals().touchEventQueue.takeFirst();
@@ -6250,7 +6251,7 @@ void WebPageProxy::processNextQueuedTouchEvent()
     }
 
     protect(legacyMainFrameProcess())->startResponsivenessTimer();
-    sendWithAsyncReplyToProcessContainingFrame(frameID, Messages::EventDispatcher::TouchEvent(webPageIDInProcess(processContainingFrame(frameID)), frameID, sentEvent.copyRef()), [this, protectedThis = Ref { *this }, sentEvent](IPC::Connection* connection, WebKit::WebEventType eventType, bool handled) mutable {
+    sendWithAsyncReplyToProcessContainingFrame(frameID, Messages::EventDispatcher::TouchEvent(webPageIDInProcess(processContainingFrame(frameID)), frameID, sentEvent.copyRef()), [this, protectedThis = Ref { *this }, sentEvent](IPC::Connection* connection, WebKit::WebEventType eventType, bool handled, OptionSet<WebCore::TouchAction> touchActions) mutable {
         if (connection)
             WebProcessProxy::fromConnection(*connection)->stopResponsivenessTimer();
 
@@ -6277,6 +6278,8 @@ void WebPageProxy::processNextQueuedTouchEvent()
         if (!queuedEvents.forwardedEvent->canPreventNativeGestures())
             handled = false;
 
+        internals().touchActions = touchActions;
+
         doneWithTouchEvents(*pageClient, queuedEvents, handled);
 
         if (!internals().touchEventQueue.isEmpty())
@@ -6284,6 +6287,11 @@ void WebPageProxy::processNextQueuedTouchEvent()
         else
             didFinishProcessingAllPendingTouchEvents();
     });
+}
+
+OptionSet<WebCore::TouchAction> WebPageProxy::touchActionsForCurrentTouches() const
+{
+    return internals().touchActions;
 }
 
 void WebPageProxy::handleTouchEvent(IPC::Connection*, Ref<NativeWebTouchEvent>&& event)

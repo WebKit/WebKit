@@ -582,6 +582,12 @@ void ViewPlatform::handleGesture(WPEEvent* event)
             if (phase == WebWheelEvent::Phase::Ended)
                 dx = dy = 0;
 
+#if ENABLE(COORDINATED_TOUCH_EVENTS)
+            auto panPhase = phase == WebWheelEvent::Phase::Began ? TouchActionPanFilter::Phase::Begin : phase == WebWheelEvent::Phase::Ended ? TouchActionPanFilter::Phase::End : TouchActionPanFilter::Phase::Update;
+            if (!m_touchActionPanFilter.filter(page().touchActionsForCurrentTouches(), panPhase, dx, dy))
+                return;
+#endif
+
             GRefPtr<WPEEvent> simulatedScrollEvent = adoptGRef(wpe_event_scroll_new(
                 m_wpeView.get(), WPE_INPUT_SOURCE_TOUCHSCREEN, wpe_event_get_time(event), static_cast<WPEModifiers>(0), dx, dy, TRUE, FALSE, x, y
             ));
