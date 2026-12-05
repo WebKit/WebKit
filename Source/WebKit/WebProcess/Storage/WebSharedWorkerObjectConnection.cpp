@@ -55,11 +55,11 @@ IPC::Connection* WebSharedWorkerObjectConnection::messageSenderConnection() cons
     return &WebProcess::singleton().ensureNetworkProcessConnection().connection();
 }
 
-void WebSharedWorkerObjectConnection::requestSharedWorker(const WebCore::SharedWorkerKey& sharedWorkerKey, WebCore::SharedWorkerObjectIdentifier sharedWorkerObjectIdentifier, WebCore::TransferredMessagePort&& port, const WebCore::WorkerOptions& workerOptions)
+void WebSharedWorkerObjectConnection::requestSharedWorker(const WebCore::SharedWorkerKey& sharedWorkerKey, WebCore::SharedWorkerObjectIdentifier sharedWorkerObjectIdentifier, std::optional<WebCore::FrameIdentifier> frameID, WebCore::TransferredMessagePort&& port, const WebCore::WorkerOptions& workerOptions, WebCore::IPAddressSpace clientAddressSpace)
 {
     CONNECTION_RELEASE_LOG("requestSharedWorker: sharedWorkerObjectIdentifier=%" PUBLIC_LOG_STRING, makeUTF8CString(sharedWorkerObjectIdentifier.toString()));
     WebMessagePortChannelProvider::singleton().messagePortSentToRemote(port.first);
-    send(Messages::WebSharedWorkerServerConnection::RequestSharedWorker { sharedWorkerKey, sharedWorkerObjectIdentifier, WTF::move(port), workerOptions });
+    send(Messages::WebSharedWorkerServerConnection::RequestSharedWorker { sharedWorkerKey, sharedWorkerObjectIdentifier, frameID, WTF::move(port), workerOptions, clientAddressSpace });
 }
 
 void WebSharedWorkerObjectConnection::sharedWorkerObjectIsGoingAway(const WebCore::SharedWorkerKey& sharedWorkerKey, WebCore::SharedWorkerObjectIdentifier sharedWorkerObjectIdentifier)

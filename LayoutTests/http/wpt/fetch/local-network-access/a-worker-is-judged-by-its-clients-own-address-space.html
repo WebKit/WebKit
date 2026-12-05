@@ -1,0 +1,56 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ LocalNetworkAccessEnabled=true ] -->
+<html>
+<body>
+<script src=/resources/testharness.js></script>
+<script src=/resources/testharnessreport.js></script>
+<script>
+
+// A shared or service worker is judged against the documents it serves, through the record the network
+// process kept for each document's frame. A frame outlives its documents: a navigation whose response
+// never commits, or a page restored from the back/forward cache, leaves the frame's record describing a
+// later document than the client. So each client's own address space caps its frame's record.
+//
+// The client documents are served from loopback, so their frames' records say loopback. A client that
+// claims public stands in for a stale record: its worker must be judged as public, and its fetch to a
+// loopback address refused for want of a grant. The unclaimed control shows the same worker reaches
+// loopback when its client really is a loopback document.
+
+const LOOPBACK_ORIGIN = 'https://web-platform.test:9443';
+
+function loopbackURL(resource, name, claim)
+{
+    const url = new URL('resources/' + resource, location.href.replace(location.origin, LOOPBACK_ORIGIN));
+    if (claim)
+        url.searchParams.set('claim', claim);
+    url.hash = name;
+    return url.href;
+}
+
+function outcomeOfPopup(url)
+{
+    return new Promise((resolve) => {
+        window.addEventListener('message', (event) => resolve(event.data), { once: true });
+        const popup = window.open(url);
+        window.addEventListener('message', () => popup.close(), { once: true });
+    });
+}
+
+promise_test(async () => {
+    assert_equals(await outcomeOfPopup(loopbackURL('lna-shared-worker-client.html', 'shared-control')), 'loaded');
+}, 'a shared worker of a loopback document reaches loopback');
+
+promise_test(async () => {
+    assert_equals(await outcomeOfPopup(loopbackURL('lna-shared-worker-client.html', 'shared-claimed-public', 'public')), 'blocked');
+}, 'a shared worker of a document claiming public is judged as public');
+
+promise_test(async () => {
+    assert_equals(await outcomeOfPopup(loopbackURL('lna-service-worker-client.html', 'service-control')), 'loaded');
+}, 'a service worker of a loopback document reaches loopback');
+
+promise_test(async () => {
+    assert_equals(await outcomeOfPopup(loopbackURL('lna-service-worker-client.html', 'service-claimed-public', 'public')), 'blocked');
+}, 'a service worker of a document claiming public is judged as public');
+
+</script>
+</body>
+</html>

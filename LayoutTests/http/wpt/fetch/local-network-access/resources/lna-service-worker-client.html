@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html>
+<body>
+<script>
+
+// Registers a service worker of this document's origin, asks it to fetch a loopback address, and reports
+// the outcome to the window that opened this document. A claim on the query string overwrites this
+// document's address space before the request, standing in for a frame whose record describes a later
+// document than this one.
+
+const params = new URL(location.href).searchParams;
+const name = location.hash.slice(1);
+
+async function run()
+{
+    const registration = await navigator.serviceWorker.register('lna-service-worker.js?' + name, { scope: 'lna-service-worker-scope-' + name + '/' });
+    const worker = registration.installing || registration.waiting || registration.active;
+    if (worker.state !== 'activated')
+        await new Promise((resolve) => worker.addEventListener('statechange', () => worker.state === 'activated' && resolve()));
+
+    if (params.get('claim'))
+        internals.setDocumentIPAddressSpace(params.get('claim'));
+
+    navigator.serviceWorker.onmessage = async (event) => {
+        await registration.unregister();
+        opener.postMessage(event.data, '*');
+    };
+    worker.postMessage('fetch');
+}
+
+run().catch((error) => opener.postMessage('error: ' + error, '*'));
+
+</script>
+</body>
+</html>

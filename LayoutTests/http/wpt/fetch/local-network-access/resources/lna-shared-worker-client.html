@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html>
+<body>
+<script>
+
+// Asks a shared worker of this document's origin to fetch a loopback address, and reports the outcome to
+// whichever window created this document. The worker script's URL carries this document's fragment so each
+// subtest gets its own worker rather than reusing one another subtest started. A claim on the query string
+// overwrites this document's address space first, standing in for a frame whose record describes a later
+// document than this one.
+
+const claim = new URL(location.href).searchParams.get('claim');
+if (claim)
+    internals.setDocumentIPAddressSpace(claim);
+
+const worker = new SharedWorker('lna-shared-worker.js?' + location.hash.slice(1));
+worker.port.onmessage = (event) => (opener || parent).postMessage(event.data, '*');
+worker.port.postMessage('fetch');
+
+</script>
+</body>
+</html>

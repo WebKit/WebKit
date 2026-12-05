@@ -26,6 +26,7 @@
 #pragma once
 
 #include <WebCore/CrossOriginEmbedderPolicyValue.h>
+#include <WebCore/FrameIdentifier.h>
 #include <WebCore/ProcessIdentifier.h>
 #include <WebCore/RegistrableDomain.h>
 #include <WebCore/ScriptExecutionContextIdentifier.h>
@@ -47,6 +48,7 @@ class SessionID;
 
 namespace WebCore {
 class Site;
+enum class IPAddressSpace : uint8_t;
 struct ClientOrigin;
 struct WorkerFetchResult;
 struct WorkerInitializationData;
@@ -71,7 +73,7 @@ public:
     using ContextConnectionKey = std::pair<WebCore::RegistrableDomain, WebCore::CrossOriginEmbedderPolicyValue>;
     WebSharedWorkerServerToContextConnection* contextConnectionForRegistrableDomain(const WebCore::RegistrableDomain&, WebCore::CrossOriginEmbedderPolicyValue) const;
 
-    void requestSharedWorker(WebCore::SharedWorkerKey&&, WebCore::SharedWorkerObjectIdentifier, WebCore::TransferredMessagePort&&, WebCore::WorkerOptions&&);
+    void requestSharedWorker(WebCore::SharedWorkerKey&&, WebCore::SharedWorkerObjectIdentifier, std::optional<WebCore::FrameIdentifier>, WebCore::TransferredMessagePort&&, WebCore::WorkerOptions&&, WebCore::IPAddressSpace clientAddressSpace);
     void sharedWorkerObjectIsGoingAway(const WebCore::SharedWorkerKey&, WebCore::SharedWorkerObjectIdentifier);
     void suspendForBackForwardCache(const WebCore::SharedWorkerKey&, WebCore::SharedWorkerObjectIdentifier);
     void resumeForBackForwardCache(const WebCore::SharedWorkerKey&, WebCore::SharedWorkerObjectIdentifier);

@@ -25,6 +25,8 @@
 
 #pragma once
 
+#include <WebCore/FrameIdentifier.h>
+#include <WebCore/IPAddressSpace.h>
 #include <WebCore/SharedWorkerIdentifier.h>
 #include <WebCore/SharedWorkerKey.h>
 #include <WebCore/SharedWorkerObjectIdentifier.h>
@@ -70,12 +72,18 @@ public:
     WebCore::Site topSite() const;
     WebSharedWorkerServerToContextConnection* contextConnection() const;
 
-    void addSharedWorkerObject(WebCore::SharedWorkerObjectIdentifier, const WebCore::TransferredMessagePort&);
+    void addSharedWorkerObject(WebCore::SharedWorkerObjectIdentifier, std::optional<WebCore::FrameIdentifier>, const WebCore::TransferredMessagePort&, WebCore::IPAddressSpace clientAddressSpace);
     void removeSharedWorkerObject(WebCore::SharedWorkerObjectIdentifier);
     void suspend(WebCore::SharedWorkerObjectIdentifier);
     void resume(WebCore::SharedWorkerObjectIdentifier);
     unsigned sharedWorkerObjectsCount() const { return m_sharedWorkerObjects.size(); }
     void forEachSharedWorkerObject(NOESCAPE const Function<void(WebCore::SharedWorkerObjectIdentifier, const WebCore::TransferredMessagePort&)>&) const;
+    struct ObjectFrame {
+        WebCore::ProcessIdentifier processIdentifier;
+        WebCore::FrameIdentifier frameID;
+        WebCore::IPAddressSpace clientAddressSpace;
+    };
+    Vector<ObjectFrame> sharedWorkerObjectFrames() const;
     NODELETE std::optional<WebCore::ProcessIdentifier> firstSharedWorkerObjectProcess() const;
 
     void didCreateContextConnection(WebSharedWorkerServerToContextConnection&);
@@ -94,7 +102,9 @@ public:
 
     struct SharedWorkerObjectState {
         bool isSuspended { false };
+        std::optional<WebCore::FrameIdentifier> frameID;
         std::optional<WebCore::TransferredMessagePort> port;
+        WebCore::IPAddressSpace clientAddressSpace { WebCore::IPAddressSpace::Public };
     };
 
     struct Object {

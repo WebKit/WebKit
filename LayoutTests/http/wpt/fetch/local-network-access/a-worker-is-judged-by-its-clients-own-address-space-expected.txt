@@ -1,0 +1,6 @@
+
+PASS a shared worker of a loopback document reaches loopback
+PASS a shared worker of a document claiming public is judged as public
+PASS a service worker of a loopback document reaches loopback
+PASS a service worker of a document claiming public is judged as public
+
