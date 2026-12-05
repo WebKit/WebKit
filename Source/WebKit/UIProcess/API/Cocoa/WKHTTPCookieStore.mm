@@ -31,14 +31,13 @@
 #import <WebCore/HTTPCookieAcceptPolicyCocoa.h>
 #import <pal/spi/cf/CFNetworkSPI.h>
 #import <wtf/BlockPtr.h>
-#import <wtf/HashMap.h>
+#import <wtf/Lock.h>
 #import <wtf/MainThread.h>
 #import <wtf/NeverDestroyed.h>
 #import <wtf/RetainPtr.h>
 #import <wtf/RunLoop.h>
 #import <wtf/TZoneMallocInlines.h>
 #import <wtf/URL.h>
-#import <wtf/WeakObjCPtr.h>
 #import <wtf/WorkQueue.h>
 #import <wtf/cocoa/RuntimeApplicationChecksCocoa.h>
 #import <wtf/cocoa/TypeCastsCocoa.h>
@@ -98,32 +97,31 @@ static CompletionHandler<void(Vector<WebCore::Cookie>&&)> makeCookieConversionHa
     }, CompletionHandlerCallThread::AnyThread };
 }
 
+@interface WKHTTPCookieStore ()
+- (void)_notifyObserversOfCookieChange;
+@end
+
 class WKHTTPCookieStoreObserver : public API::HTTPCookieStoreObserver {
     WTF_MAKE_TZONE_ALLOCATED_INLINE(WKHTTPCookieStoreObserver);
 public:
-    static Ref<WKHTTPCookieStoreObserver> create(id<WKHTTPCookieStoreObserver> observer)
+    static Ref<WKHTTPCookieStoreObserver> create()
     {
-        return adoptRef(*new WKHTTPCookieStoreObserver(observer));
+        return adoptRef(*new WKHTTPCookieStoreObserver);
     }
 
 private:
-    explicit WKHTTPCookieStoreObserver(id<WKHTTPCookieStoreObserver> observer)
-        : m_observer(observer)
-    {
-    }
+    WKHTTPCookieStoreObserver() = default;
 
     void cookiesDidChange(API::HTTPCookieStore& cookieStore) final
     {
-        RetainPtr observer = m_observer.get();
-        if ([observer respondsToSelector:@selector(cookiesDidChangeInCookieStore:)])
-            [observer cookiesDidChangeInCookieStore:(RetainPtr { wrapper(cookieStore) }.get())];
+        [protect(wrapper(cookieStore)) _notifyObserversOfCookieChange];
     }
-
-    WeakObjCPtr<id<WKHTTPCookieStoreObserver>> m_observer;
 };
 
 @implementation WKHTTPCookieStore {
-    HashMap<CFTypeRef, Ref<WKHTTPCookieStoreObserver>> _observers;
+    Lock _observersLock;
+    RetainPtr<NSHashTable> _observers WTF_GUARDED_BY_LOCK(_observersLock);
+    RefPtr<WKHTTPCookieStoreObserver> _registeredObserver;
 }
 
 WK_OBJECT_DISABLE_DISABLE_KVC_IVAR_ACCESS;
@@ -132,8 +130,8 @@ WK_OBJECT_DEALLOC_ON_MAIN_THREAD(WKHTTPCookieStore);
 
 - (void)dealloc
 {
-    for (Ref observer : _observers.values())
-        protect(*_cookieStore)->unregisterObserver(observer);
+    if (RefPtr registeredObserver = _registeredObserver)
+        protect(*_cookieStore)->unregisterObserver(*registeredObserver);
 
     SUPPRESS_UNCOUNTED_ARG _cookieStore->API::HTTPCookieStore::~HTTPCookieStore();
 
@@ -180,7 +178,7 @@ static std::optional<WebCore::Cookie> makeVectorElement(const WebCore::Cookie*, 
 - (void)setCookies:(NSArray<NSHTTPCookie *> *)cookies completionHandler:(void (^)(void))completionHandler
 {
     if (!RunLoop::isMain()) {
-        callOnMainRunLoop([strongSelf = protect(self), cookies = protect(cookies), completionHandler = makeBlockPtr(completionHandler)] {
+        callOnMainRunLoop([strongSelf = protect(self), cookies = adoptNS([[NSArray alloc] initWithArray:cookies]), completionHandler = makeBlockPtr(completionHandler)] {
             [strongSelf setCookies:cookies completionHandler:completionHandler.get()];
         });
         return;
@@ -209,36 +207,68 @@ static std::optional<WebCore::Cookie> makeVectorElement(const WebCore::Cookie*, 
 
 - (void)addObserver:(id<WKHTTPCookieStoreObserver>)observer
 {
-    if (!RunLoop::isMain()) {
-        callOnMainRunLoop([strongSelf = protect(self), observer = protect(observer)] {
-            [strongSelf addObserver:observer];
-        });
-        return;
+    {
+        Locker locker { _observersLock };
+        if (!_observers)
+            _observers = adoptNS([[NSHashTable alloc] initWithOptions:NSPointerFunctionsWeakMemory | NSPointerFunctionsObjectPointerPersonality capacity:0]);
+        [_observers addObject:observer];
     }
-
-    auto result = _observers.ensure((__bridge CFTypeRef)observer, [&] {
-        return WKHTTPCookieStoreObserver::create(observer);
-    });
-    if (!result.isNewEntry)
-        return;
-
-    protect(*_cookieStore)->registerObserver(protect(result.iterator->value));
+    [self _updateObserverRegistration];
 }
 
 - (void)removeObserver:(id<WKHTTPCookieStoreObserver>)observer
 {
+    {
+        Locker locker { _observersLock };
+        [_observers removeObject:observer];
+    }
+    [self _updateObserverRegistration];
+}
+
+- (BOOL)_hasObservers
+{
+    RetainPtr<id> observer;
+    {
+        Locker locker { _observersLock };
+        observer = [_observers anyObject];
+    }
+    return !!observer;
+}
+
+- (void)_updateObserverRegistration
+{
     if (!RunLoop::isMain()) {
-        callOnMainRunLoop([strongSelf = protect(self), observer = protect(observer)] {
-            [strongSelf removeObserver:observer];
+        callOnMainRunLoop([strongSelf = protect(self)] {
+            [strongSelf _updateObserverRegistration];
         });
         return;
     }
 
-    auto result = _observers.take((__bridge CFTypeRef)observer);
-    if (!result)
+    if ([self _hasObservers]) {
+        if (_registeredObserver)
+            return;
+        Ref registeredObserver = WKHTTPCookieStoreObserver::create();
+        protect(*_cookieStore)->registerObserver(registeredObserver);
+        _registeredObserver = WTF::move(registeredObserver);
         return;
+    }
 
-    protect(*_cookieStore)->unregisterObserver(*result);
+    if (RefPtr registeredObserver = std::exchange(_registeredObserver, nullptr))
+        protect(*_cookieStore)->unregisterObserver(*registeredObserver);
+}
+
+- (void)_notifyObserversOfCookieChange
+{
+    Vector<RetainPtr<id>> observers;
+    {
+        Locker locker { _observersLock };
+        observers = makeVector<RetainPtr<id>>([_observers allObjects]);
+    }
+
+    for (RetainPtr observer : observers) {
+        if ([observer respondsToSelector:@selector(cookiesDidChangeInCookieStore:)])
+            [observer cookiesDidChangeInCookieStore:self];
+    }
 }
 
 NODELETE static WebCore::HTTPCookieAcceptPolicy toHTTPCookieAcceptPolicy(WKCookiePolicy wkCookiePolicy)
@@ -354,7 +384,7 @@ NODELETE static WKCookiePolicy toWKCookiePolicy(WebCore::HTTPCookieAcceptPolicy 
 - (void)_setCookies:(NSArray<NSHTTPCookie *> *)cookies completionHandler:(void (^)(void))completionHandler
 {
     if (!RunLoop::isMain()) {
-        callOnMainRunLoop([strongSelf = protect(self), cookies = protect(cookies), completionHandler = makeBlockPtr(completionHandler)] {
+        callOnMainRunLoop([strongSelf = protect(self), cookies = adoptNS([[NSArray alloc] initWithArray:cookies]), completionHandler = makeBlockPtr(completionHandler)] {
             [strongSelf _setCookies:cookies completionHandler:completionHandler.get()];
         });
         return;
