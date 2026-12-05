@@ -1,32 +1,32 @@
 
-FAIL streamHTML prevents customized built-in construction when is is sanitized (removeAttributes is) promise_test: Unhandled rejection with value: object "TypeError: target[m.name] is not a function. (In 'target[m.name](config.options)', 'target[m.name]' is undefined)"
-FAIL streamHTML prevents customized built-in construction when is is sanitized (attributes without is) promise_test: Unhandled rejection with value: object "TypeError: target[m.name] is not a function. (In 'target[m.name](config.options)', 'target[m.name]' is undefined)"
-FAIL streamAppendHTML prevents customized built-in construction when is is sanitized (removeAttributes is) promise_test: Unhandled rejection with value: object "TypeError: target[m.name] is not a function. (In 'target[m.name](config.options)', 'target[m.name]' is undefined)"
-FAIL streamAppendHTML prevents customized built-in construction when is is sanitized (attributes without is) promise_test: Unhandled rejection with value: object "TypeError: target[m.name] is not a function. (In 'target[m.name](config.options)', 'target[m.name]' is undefined)"
-FAIL streamPrependHTML prevents customized built-in construction when is is sanitized (removeAttributes is) promise_test: Unhandled rejection with value: object "TypeError: target[m.name] is not a function. (In 'target[m.name](config.options)', 'target[m.name]' is undefined)"
-FAIL streamPrependHTML prevents customized built-in construction when is is sanitized (attributes without is) promise_test: Unhandled rejection with value: object "TypeError: target[m.name] is not a function. (In 'target[m.name](config.options)', 'target[m.name]' is undefined)"
-FAIL streamBeforeHTML prevents customized built-in construction when is is sanitized (removeAttributes is) promise_test: Unhandled rejection with value: object "TypeError: target[m.name] is not a function. (In 'target[m.name](config.options)', 'target[m.name]' is undefined)"
-FAIL streamBeforeHTML prevents customized built-in construction when is is sanitized (attributes without is) promise_test: Unhandled rejection with value: object "TypeError: target[m.name] is not a function. (In 'target[m.name](config.options)', 'target[m.name]' is undefined)"
-FAIL streamAfterHTML prevents customized built-in construction when is is sanitized (removeAttributes is) promise_test: Unhandled rejection with value: object "TypeError: target[m.name] is not a function. (In 'target[m.name](config.options)', 'target[m.name]' is undefined)"
-FAIL streamAfterHTML prevents customized built-in construction when is is sanitized (attributes without is) promise_test: Unhandled rejection with value: object "TypeError: target[m.name] is not a function. (In 'target[m.name](config.options)', 'target[m.name]' is undefined)"
-FAIL streamReplaceWithHTML prevents customized built-in construction when is is sanitized (removeAttributes is) promise_test: Unhandled rejection with value: object "TypeError: target[m.name] is not a function. (In 'target[m.name](config.options)', 'target[m.name]' is undefined)"
-FAIL streamReplaceWithHTML prevents customized built-in construction when is is sanitized (attributes without is) promise_test: Unhandled rejection with value: object "TypeError: target[m.name] is not a function. (In 'target[m.name](config.options)', 'target[m.name]' is undefined)"
-FAIL streamHTMLUnsafe prevents customized built-in construction when is is sanitized (removeAttributes is) promise_test: Unhandled rejection with value: object "TypeError: target[m.name] is not a function. (In 'target[m.name](config.options)', 'target[m.name]' is undefined)"
-FAIL streamHTMLUnsafe prevents customized built-in construction when is is sanitized (attributes without is) promise_test: Unhandled rejection with value: object "TypeError: target[m.name] is not a function. (In 'target[m.name](config.options)', 'target[m.name]' is undefined)"
-FAIL streamAppendHTMLUnsafe prevents customized built-in construction when is is sanitized (removeAttributes is) promise_test: Unhandled rejection with value: object "TypeError: target[m.name] is not a function. (In 'target[m.name](config.options)', 'target[m.name]' is undefined)"
-FAIL streamAppendHTMLUnsafe prevents customized built-in construction when is is sanitized (attributes without is) promise_test: Unhandled rejection with value: object "TypeError: target[m.name] is not a function. (In 'target[m.name](config.options)', 'target[m.name]' is undefined)"
-FAIL streamPrependHTMLUnsafe prevents customized built-in construction when is is sanitized (removeAttributes is) promise_test: Unhandled rejection with value: object "TypeError: target[m.name] is not a function. (In 'target[m.name](config.options)', 'target[m.name]' is undefined)"
-FAIL streamPrependHTMLUnsafe prevents customized built-in construction when is is sanitized (attributes without is) promise_test: Unhandled rejection with value: object "TypeError: target[m.name] is not a function. (In 'target[m.name](config.options)', 'target[m.name]' is undefined)"
-FAIL streamBeforeHTMLUnsafe prevents customized built-in construction when is is sanitized (removeAttributes is) promise_test: Unhandled rejection with value: object "TypeError: target[m.name] is not a function. (In 'target[m.name](config.options)', 'target[m.name]' is undefined)"
-FAIL streamBeforeHTMLUnsafe prevents customized built-in construction when is is sanitized (attributes without is) promise_test: Unhandled rejection with value: object "TypeError: target[m.name] is not a function. (In 'target[m.name](config.options)', 'target[m.name]' is undefined)"
-FAIL streamAfterHTMLUnsafe prevents customized built-in construction when is is sanitized (removeAttributes is) promise_test: Unhandled rejection with value: object "TypeError: target[m.name] is not a function. (In 'target[m.name](config.options)', 'target[m.name]' is undefined)"
-FAIL streamAfterHTMLUnsafe prevents customized built-in construction when is is sanitized (attributes without is) promise_test: Unhandled rejection with value: object "TypeError: target[m.name] is not a function. (In 'target[m.name](config.options)', 'target[m.name]' is undefined)"
-FAIL streamReplaceWithHTMLUnsafe prevents customized built-in construction when is is sanitized (removeAttributes is) promise_test: Unhandled rejection with value: object "TypeError: target[m.name] is not a function. (In 'target[m.name](config.options)', 'target[m.name]' is undefined)"
-FAIL streamReplaceWithHTMLUnsafe prevents customized built-in construction when is is sanitized (attributes without is) promise_test: Unhandled rejection with value: object "TypeError: target[m.name] is not a function. (In 'target[m.name](config.options)', 'target[m.name]' is undefined)"
-FAIL Control: streamHTMLUnsafe invokes customized built-in constructor when is attribute is preserved promise_test: Unhandled rejection with value: object "TypeError: target[m.name] is not a function. (In 'target[m.name]({})', 'target[m.name]' is undefined)"
-FAIL Control: streamAppendHTMLUnsafe invokes customized built-in constructor when is attribute is preserved promise_test: Unhandled rejection with value: object "TypeError: target[m.name] is not a function. (In 'target[m.name]({})', 'target[m.name]' is undefined)"
-FAIL Control: streamPrependHTMLUnsafe invokes customized built-in constructor when is attribute is preserved promise_test: Unhandled rejection with value: object "TypeError: target[m.name] is not a function. (In 'target[m.name]({})', 'target[m.name]' is undefined)"
-FAIL Control: streamBeforeHTMLUnsafe invokes customized built-in constructor when is attribute is preserved promise_test: Unhandled rejection with value: object "TypeError: target[m.name] is not a function. (In 'target[m.name]({})', 'target[m.name]' is undefined)"
-FAIL Control: streamAfterHTMLUnsafe invokes customized built-in constructor when is attribute is preserved promise_test: Unhandled rejection with value: object "TypeError: target[m.name] is not a function. (In 'target[m.name]({})', 'target[m.name]' is undefined)"
-FAIL Control: streamReplaceWithHTMLUnsafe invokes customized built-in constructor when is attribute is preserved promise_test: Unhandled rejection with value: object "TypeError: target[m.name] is not a function. (In 'target[m.name]({})', 'target[m.name]' is undefined)"
+PASS streamHTML prevents customized built-in construction when is is sanitized (removeAttributes is)
+PASS streamHTML prevents customized built-in construction when is is sanitized (attributes without is)
+PASS streamAppendHTML prevents customized built-in construction when is is sanitized (removeAttributes is)
+PASS streamAppendHTML prevents customized built-in construction when is is sanitized (attributes without is)
+PASS streamPrependHTML prevents customized built-in construction when is is sanitized (removeAttributes is)
+PASS streamPrependHTML prevents customized built-in construction when is is sanitized (attributes without is)
+PASS streamBeforeHTML prevents customized built-in construction when is is sanitized (removeAttributes is)
+PASS streamBeforeHTML prevents customized built-in construction when is is sanitized (attributes without is)
+PASS streamAfterHTML prevents customized built-in construction when is is sanitized (removeAttributes is)
+PASS streamAfterHTML prevents customized built-in construction when is is sanitized (attributes without is)
+PASS streamReplaceWithHTML prevents customized built-in construction when is is sanitized (removeAttributes is)
+PASS streamReplaceWithHTML prevents customized built-in construction when is is sanitized (attributes without is)
+PASS streamHTMLUnsafe prevents customized built-in construction when is is sanitized (removeAttributes is)
+PASS streamHTMLUnsafe prevents customized built-in construction when is is sanitized (attributes without is)
+PASS streamAppendHTMLUnsafe prevents customized built-in construction when is is sanitized (removeAttributes is)
+PASS streamAppendHTMLUnsafe prevents customized built-in construction when is is sanitized (attributes without is)
+PASS streamPrependHTMLUnsafe prevents customized built-in construction when is is sanitized (removeAttributes is)
+PASS streamPrependHTMLUnsafe prevents customized built-in construction when is is sanitized (attributes without is)
+PASS streamBeforeHTMLUnsafe prevents customized built-in construction when is is sanitized (removeAttributes is)
+PASS streamBeforeHTMLUnsafe prevents customized built-in construction when is is sanitized (attributes without is)
+PASS streamAfterHTMLUnsafe prevents customized built-in construction when is is sanitized (removeAttributes is)
+PASS streamAfterHTMLUnsafe prevents customized built-in construction when is is sanitized (attributes without is)
+PASS streamReplaceWithHTMLUnsafe prevents customized built-in construction when is is sanitized (removeAttributes is)
+PASS streamReplaceWithHTMLUnsafe prevents customized built-in construction when is is sanitized (attributes without is)
+FAIL Control: streamHTMLUnsafe invokes customized built-in constructor when is attribute is preserved assert_equals: Constructor SHOULD be called in control case expected 1 but got 0
+FAIL Control: streamAppendHTMLUnsafe invokes customized built-in constructor when is attribute is preserved assert_equals: Constructor SHOULD be called in control case expected 1 but got 0
+FAIL Control: streamPrependHTMLUnsafe invokes customized built-in constructor when is attribute is preserved assert_equals: Constructor SHOULD be called in control case expected 1 but got 0
+FAIL Control: streamBeforeHTMLUnsafe invokes customized built-in constructor when is attribute is preserved assert_equals: Constructor SHOULD be called in control case expected 1 but got 0
+FAIL Control: streamAfterHTMLUnsafe invokes customized built-in constructor when is attribute is preserved assert_equals: Constructor SHOULD be called in control case expected 1 but got 0
+FAIL Control: streamReplaceWithHTMLUnsafe invokes customized built-in constructor when is attribute is preserved assert_equals: Constructor SHOULD be called in control case expected 1 but got 0
 
