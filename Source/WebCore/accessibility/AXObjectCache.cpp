@@ -1751,6 +1751,11 @@ void AXObjectCache::handleTextChanged(AccessibilityObject* object)
         auto labeledObjects = ancestor->labelForObjects();
         for (const auto& labeledObject : labeledObjects)
             postNotification(&downcast<AccessibilityObject>(labeledObject.get()), nullptr, AXNotification::TextChanged);
+
+        // Changing a text node's data in place, or a name-source attribute like alt or title, doesn't go through
+        // childrenChanged. Post the label and description notifications that handleChildrenChanged would, but skip
+        // rebuilding relations because this kind of change can't add or remove any.
+        handleNameOrDescriptionSourceChanged(*ancestor, UpdateLabelRelations::No);
     }
 
     postNotification(object, protect(object->document()).get(), AXNotification::TextChanged);
@@ -2040,13 +2045,9 @@ void AXObjectCache::handleChildrenChanged(AccessibilityObject& object)
             shouldUpdateParent = false;
         }
 
-        if (parent->isLabel()) {
-            // A label's descendant was added or removed. Update its LabelFor relationships.
-            handleLabelChanged(parent.get());
-        }
-
-        for (const auto& describedObject : parent->descriptionForObjects())
-            postNotification(&downcast<AccessibilityObject>(describedObject.get()), nullptr, AXNotification::ExtendedDescriptionChanged);
+        // A label or description's descendant was added or removed, so update its relations and notify
+        // the objects it labels or describes.
+        handleNameOrDescriptionSourceChanged(*parent, UpdateLabelRelations::Yes);
 
         if (parent->hasElementName(ElementName::HTML_caption))
             foundTableCaption = true;
@@ -5086,22 +5087,31 @@ NODELETE static bool hasAnyARIALabelling(Element& element)
         || element.hasAttributeWithoutSynchronization(aria_labeledbyAttr);
 }
 
-void AXObjectCache::handleLabelChanged(AccessibilityObject* object)
+// A <label> doesn't label a control that has ARIA labeling, because the ARIA labeling takes precedence.
+static bool labelDefersToARIA(HTMLLabelElement& label)
+{
+    RefPtr control = Accessibility::controlForLabelElement(label);
+    return control && hasAnyARIALabelling(*control);
+}
+
+void AXObjectCache::handleLabelChanged(AccessibilityObject* object, UpdateLabelRelations updateRelations)
 {
     AXTRACE("AXObjectCache::handleLabelChanged"_s);
 
     if (!object)
         return;
 
-    bool updatedLabelFor = false;
+    // A <label> that doesn't defer to ARIA owns its LabelFor relations, so they're rebuilt from the label itself.
+    bool labelOwnsRelations = false;
     if (RefPtr label = dynamicDowncast<HTMLLabelElement>(object->element()))
-        updatedLabelFor = updateLabelFor(*label);
+        labelOwnsRelations = updateRelations == UpdateLabelRelations::Yes ? updateLabelFor(*label) : !labelDefersToARIA(*label);
 
     RefPtr document = this->document();
-    if (!updatedLabelFor) {
+    if (!labelOwnsRelations) {
         auto labeledObjects = object->labelForObjects();
         for (auto& labeledObject : labeledObjects) {
-            updateLabeledBy(RefPtr { labeledObject->element() }.get());
+            if (updateRelations == UpdateLabelRelations::Yes)
+                updateLabeledBy(RefPtr { labeledObject->element() }.get());
             postNotification(&downcast<AccessibilityObject>(labeledObject.get()), document, AXNotification::ValueChanged);
         }
     }
@@ -5109,12 +5119,19 @@ void AXObjectCache::handleLabelChanged(AccessibilityObject* object)
     postNotification(object, document, AXNotification::LabelChanged);
 }
 
+void AXObjectCache::handleNameOrDescriptionSourceChanged(AccessibilityObject& object, UpdateLabelRelations updateRelations)
+{
+    if (object.isLabel())
+        handleLabelChanged(&object, updateRelations);
+
+    for (const auto& describedObject : object.descriptionForObjects())
+        postNotification(&downcast<AccessibilityObject>(describedObject), nullptr, AXNotification::ExtendedDescriptionChanged);
+}
+
 bool AXObjectCache::updateLabelFor(HTMLLabelElement& label)
 {
-    if (RefPtr control = Accessibility::controlForLabelElement(label)) {
-        if (hasAnyARIALabelling(*control))
-            return false;
-    }
+    if (labelDefersToARIA(label))
+        return false;
 
     removeRelation(label, AXRelation::LabelFor);
     addLabelForRelation(label);

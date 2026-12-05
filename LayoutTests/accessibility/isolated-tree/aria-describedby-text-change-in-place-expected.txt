@@ -1,0 +1,11 @@
+This test ensures that an element's description updates when the text of its aria-describedby target changes in place.
+
+PASS: accessibilityController.accessibleElementById('button').customContent === 'description: Old text'
+PASS: accessibilityController.accessibleElementById('nested-button').customContent === 'description: Old nested text'
+PASS: accessibilityController.accessibleElementById('button').customContent === 'description: New text'
+PASS: accessibilityController.accessibleElementById('nested-button').customContent === 'description: New nested text'
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Press New text  Press New nested text

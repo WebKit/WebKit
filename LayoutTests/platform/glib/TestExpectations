@@ -1084,6 +1084,7 @@ accessibility/aria-expanded-links.html [ Skip ]
 accessibility/dialog-focus-on-open.html [ Failure ]
 
 # AccessibilityUIElement::customContent is not implemented.
+accessibility/aria-describedby-text-change-in-place.html [ Skip ]
 accessibility/dynamic-aria-describedby-subtree.html [ Failure ]
 accessibility/dynamic-aria-describedby-text.html [ Failure ]
 
