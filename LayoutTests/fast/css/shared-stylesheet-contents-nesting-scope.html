@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<title>Stylesheets with nesting and explicit @scope can share parsed contents, and CSSOM mutations copy them first</title>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<body>
+<script>
+const markup = `<div class="outer"><div class="inner"></div><div class="other"></div><div class="renamed"></div><div class="media"></div></div>`
+    + `<div class="wrapper"><div class="scoped"></div></div><div class="scoped" id="unscoped"></div>`;
+
+// cssRules[0] is .outer, with nested rules [0] .inner, [1] .other, [2] @media and [3] nested declarations.
+// cssRules[1] is @scope (.wrapper).
+const sheetText = `.outer {
+    color: rgb(0, 0, 1);
+    .inner { color: rgb(0, 0, 2); }
+    .other { color: rgb(0, 0, 3); }
+    @media all { .media { color: rgb(0, 0, 5); } }
+    background-color: rgb(0, 0, 4);
+}
+@scope (.wrapper) { .scoped { color: rgb(0, 128, 0); } }`;
+
+function color(root, selector)
+{
+    return getComputedStyle(root.querySelector(selector)).color;
+}
+
+function backgroundColor(root, selector)
+{
+    return getComputedStyle(root.querySelector(selector)).backgroundColor;
+}
+
+function makeHost()
+{
+    const host = document.createElement("div");
+    document.body.append(host);
+    return host.attachShadow({ mode: "open" });
+}
+
+function assertSharing(a, b, expected)
+{
+    if (window.internals)
+        assert_equals(internals.isSharingStyleSheetContents(a.link, b.link), expected, "stylesheet contents are shared");
+}
+
+async function linkFromShadowRoots(test, count, text = sheetText)
+{
+    // Every link in a test uses the same URL so they can share the parsed stylesheet contents.
+    const href = URL.createObjectURL(new Blob([text], { type: "text/css" }));
+    const roots = [];
+    const loads = [];
+    for (let i = 0; i < count; ++i) {
+        const root = makeHost();
+        root.innerHTML = `<link rel="stylesheet" href="${href}">${markup}`;
+        const link = root.querySelector("link");
+        loads.push(new Promise((resolve, reject) => {
+            link.onload = resolve;
+            link.onerror = () => reject(new Error("Failed to load stylesheet"));
+        }));
+        roots.push(root);
+    }
+    test.add_cleanup(() => {
+        roots.forEach(root => root.host.remove());
+        URL.revokeObjectURL(href);
+    });
+    await Promise.all(loads);
+    return roots.map(root => {
+        const link = root.querySelector("link");
+        return { root, link, sheet: link.sheet };
+    });
+}
+
+for (const [name, text, expected] of [
+    ["only plain style rules", ".plain { color: rgb(0, 0, 1); }", true],
+    ["nesting", ".outer { color: rgb(0, 0, 1); .inner { color: rgb(0, 0, 2); } }", true],
+    ["explicit @scope", "@scope (.wrapper) { .scoped { color: rgb(0, 128, 0); } }", true],
+    ["nesting and explicit @scope", sheetText, true],
+    ["implicit @scope", "@scope { .scoped { color: rgb(0, 128, 0); } }", false],
+    ["implicit @scope with a scope limit", "@scope to (.other) { .scoped { color: rgb(0, 128, 0); } }", false],
+]) {
+    promise_test(async t => {
+        const [a, b] = await linkFromShadowRoots(t, 2, text);
+        assertSharing(a, b, expected);
+    }, `Links to the same stylesheet with ${name} ${expected ? "share" : "do not share"} parsed contents`);
+}
+
+promise_test(async t => {
+    const [a, b] = await linkFromShadowRoots(t, 2);
+    assertSharing(a, b, true);
+    assert_equals(color(a.root, ".scoped"), "rgb(0, 128, 0)");
+    assert_equals(color(b.root, ".scoped"), "rgb(0, 128, 0)");
+    assert_equals(color(a.root, "#unscoped"), "rgb(0, 0, 0)");
+    assert_equals(color(b.root, "#unscoped"), "rgb(0, 0, 0)");
+}, "Explicit @scope applies to every stylesheet sharing the contents");
+
+promise_test(async t => {
+    const [a, b] = await linkFromShadowRoots(t, 2);
+    assertSharing(a, b, true);
+    a.sheet.cssRules[0].deleteRule(0);
+    assertSharing(a, b, false);
+    assert_equals(a.sheet.cssRules[0].cssRules.length, 3);
+    assert_equals(b.sheet.cssRules[0].cssRules.length, 4);
+    assert_equals(color(a.root, ".inner"), "rgb(0, 0, 1)");
+    assert_equals(color(b.root, ".inner"), "rgb(0, 0, 2)");
+}, "Deleting a nested rule only affects its own stylesheet");
+
+promise_test(async t => {
+    const [a, b] = await linkFromShadowRoots(t, 2);
+    assertSharing(a, b, true);
+    const innerA = a.sheet.cssRules[0].cssRules[0];
+    a.sheet.cssRules[0].style.color = "rgb(0, 0, 9)";
+    assertSharing(a, b, false);
+    assert_equals(a.sheet.cssRules[0].cssRules[0], innerA);
+
+    innerA.style.color = "rgb(0, 0, 10)";
+    assert_equals(color(a.root, ".inner"), "rgb(0, 0, 10)");
+    innerA.selectorText = ".renamed";
+    assert_equals(innerA.selectorText, "& .renamed");
+    assert_equals(color(a.root, ".renamed"), "rgb(0, 0, 10)");
+    assert_equals(color(a.root, ".inner"), "rgb(0, 0, 9)");
+
+    assert_equals(b.sheet.cssRules[0].cssRules[0].selectorText, "& .inner");
+    assert_equals(b.sheet.cssRules[0].cssRules[0].style.color, "rgb(0, 0, 2)");
+    assert_equals(color(b.root, ".outer"), "rgb(0, 0, 1)");
+    assert_equals(color(b.root, ".inner"), "rgb(0, 0, 2)");
+    assert_equals(color(b.root, ".renamed"), "rgb(0, 0, 1)");
+}, "A nested style rule wrapper obtained before copy-on-write mutates only its own stylesheet");
+
+promise_test(async t => {
+    const [a, b] = await linkFromShadowRoots(t, 2);
+    assertSharing(a, b, true);
+    const mediaA = a.sheet.cssRules[0].cssRules[2];
+    const mediaChildA = mediaA.cssRules[0];
+    const nestedDeclarationsA = a.sheet.cssRules[0].cssRules[3];
+    a.sheet.cssRules[0].style.color = "rgb(0, 0, 9)";
+    assertSharing(a, b, false);
+
+    mediaChildA.style.color = "rgb(0, 0, 11)";
+    nestedDeclarationsA.style.backgroundColor = "rgb(0, 0, 12)";
+    assert_equals(color(a.root, ".media"), "rgb(0, 0, 11)");
+    assert_equals(backgroundColor(a.root, ".outer"), "rgb(0, 0, 12)");
+
+    assert_equals(b.sheet.cssRules[0].cssRules[2].cssRules[0].style.color, "rgb(0, 0, 5)");
+    assert_equals(b.sheet.cssRules[0].cssRules[3].style.backgroundColor, "rgb(0, 0, 4)");
+    assert_equals(color(b.root, ".media"), "rgb(0, 0, 5)");
+    assert_equals(backgroundColor(b.root, ".outer"), "rgb(0, 0, 4)");
+}, "Nested @media and nested declarations wrappers obtained before copy-on-write mutate only their own stylesheet");
+
+promise_test(async t => {
+    const [a, b] = await linkFromShadowRoots(t, 2);
+    assertSharing(a, b, true);
+    a.sheet.cssRules[0].cssRules[0].styleMap.set("color", "rgb(0, 0, 13)");
+    assertSharing(a, b, false);
+    assert_equals(color(a.root, ".inner"), "rgb(0, 0, 13)");
+    assert_equals(b.sheet.cssRules[0].cssRules[0].style.color, "rgb(0, 0, 2)");
+    assert_equals(color(b.root, ".inner"), "rgb(0, 0, 2)");
+}, "Setting a nested rule's styleMap only affects its own stylesheet");
+
+promise_test(async t => {
+    const text = "@scope { .scoped { color: rgb(0, 128, 0); } }";
+    const roots = await linkFromShadowRoots(t, 3, text);
+    roots[0].sheet.insertRule(".unused { }", 1);
+    for (const { root } of roots)
+        assert_equals(color(root, ".scoped"), "rgb(0, 128, 0)");
+}, "Implicit @scope root is found for every stylesheet after one of them is mutated");
+
+test(t => {
+    const a = { root: makeHost(), sheet: new CSSStyleSheet };
+    const b = { root: makeHost(), sheet: new CSSStyleSheet };
+    t.add_cleanup(() => { a.root.host.remove(); b.root.host.remove(); });
+    for (const { root, sheet } of [a, b]) {
+        sheet.replaceSync(sheetText);
+        root.innerHTML = markup;
+        root.adoptedStyleSheets = [sheet];
+    }
+    a.sheet.cssRules[0].deleteRule(0);
+    assert_equals(b.sheet.cssRules[0].cssRules.length, 4);
+    assert_equals(color(a.root, ".inner"), "rgb(0, 0, 1)");
+    assert_equals(color(b.root, ".inner"), "rgb(0, 0, 2)");
+    assert_equals(color(a.root, ".scoped"), "rgb(0, 128, 0)");
+    assert_equals(color(b.root, ".scoped"), "rgb(0, 128, 0)");
+}, "Mutating a constructed stylesheet with nesting and @scope does not affect another one created from identical text");
+</script>
+</body>
