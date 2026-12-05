@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../http/tests/inspector/resources/inspector-test.js"></script>
+<script>
+function navigateIFrame(url) {
+    document.getElementById("child").src = url;
+}
+
+function setIgnoreNavigations(ignore) {
+    if (!window.testRunner)
+        return;
+    // The policy delegate ends the test when it is asked for a decision, unless it is told not to.
+    testRunner.skipPolicyDelegateNotifyDone();
+    testRunner.setCustomPolicyDelegate(ignore, false);
+}
+
+function test() {
+    let suite = InspectorTest.createAsyncSuite("Page.NavigationPolicyCheck");
+
+    // The frontend does not use these events, so capture the raw payloads at the observer.
+    let events = [];
+    for (let eventName of ["willCheckNavigationPolicy", "didCheckNavigationPolicy"]) {
+        let original = WI.PageObserver.prototype[eventName];
+        WI.PageObserver.prototype[eventName] = function(frameId, policyCheckId, cancel) {
+            events.push({name: eventName, frameId, policyCheckId, cancel});
+            return original.apply(this, arguments);
+        };
+    }
+    let originalFrameNavigated = WI.PageObserver.prototype.frameNavigated;
+    WI.PageObserver.prototype.frameNavigated = function(frame) {
+        events.push({name: "frameNavigated", frameId: frame.id});
+        return originalFrameNavigated.apply(this, arguments);
+    };
+
+    function eventsForFrame(frameId) {
+        return events.filter((event) => event.frameId === frameId);
+    }
+
+    async function waitUntil(predicate) {
+        for (let attempt = 0; attempt < 100; ++attempt) {
+            let result = predicate();
+            if (result)
+                return result;
+            await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+        return null;
+    }
+
+    let continuedPolicyCheckId = null;
+
+    function childFrame() {
+        return WI.networkManager.frames.find((frame) => frame.parentFrame);
+    }
+
+    suite.addTestCase({
+        name: "Page.NavigationPolicyCheck.Continue",
+        description: "A navigation that the policy lets continue should report the policy check before the frame navigates.",
+        async test() {
+            let child = await waitUntil(childFrame);
+            InspectorTest.expectThat(!!child, "Subframe should appear in WI.networkManager.frames.");
+            if (!child)
+                return;
+
+            events = [];
+            InspectorTest.evaluateInPage(`navigateIFrame("resources/blank.html?continue")`);
+            await waitUntil(() => eventsForFrame(child.id).some((event) => event.name === "frameNavigated"));
+
+            let reported = eventsForFrame(child.id);
+            InspectorTest.expectShallowEqual(reported.map((event) => event.name), ["willCheckNavigationPolicy", "didCheckNavigationPolicy", "frameNavigated"], "The policy check should be reported before the navigation commits.");
+            InspectorTest.expectThat(reported[0]?.policyCheckId && reported[0].policyCheckId === reported[1]?.policyCheckId, "Both events should have the same policyCheckId.");
+            InspectorTest.expectFalse(!!reported[1]?.cancel, "Page.didCheckNavigationPolicy should not report a cancelled navigation.");
+            InspectorTest.expectThat(!eventsForFrame(WI.networkManager.mainFrame.id).length, "No event should be reported for the main frame.");
+            continuedPolicyCheckId = reported[0]?.policyCheckId;
+        }
+    });
+
+    suite.addTestCase({
+        name: "Page.NavigationPolicyCheck.Ignore",
+        description: "A navigation that the policy ignores should report a cancelled policy check and should not navigate the frame.",
+        async test() {
+            let child = childFrame();
+
+            events = [];
+            InspectorTest.evaluateInPage(`setIgnoreNavigations(true); navigateIFrame("resources/blank.html?ignore")`);
+            await waitUntil(() => eventsForFrame(child.id).some((event) => event.name === "didCheckNavigationPolicy"));
+
+            // Let a commit arrive, if there is one, before the events are examined.
+            await new Promise((resolve) => setTimeout(resolve, 250));
+            await InspectorTest.evaluateInPage(`setIgnoreNavigations(false)`);
+
+            let reported = eventsForFrame(child.id);
+            InspectorTest.expectShallowEqual(reported.map((event) => event.name), ["willCheckNavigationPolicy", "didCheckNavigationPolicy"], "The policy check should be reported and the frame should not navigate.");
+            InspectorTest.expectThat(reported[0]?.policyCheckId && reported[0].policyCheckId === reported[1]?.policyCheckId, "Both events should have the same policyCheckId.");
+            InspectorTest.expectThat(reported[0]?.policyCheckId !== continuedPolicyCheckId, "The policyCheckId should differ from that of the previous check.");
+            InspectorTest.expectThat(reported[1]?.cancel === true, "Page.didCheckNavigationPolicy should report a cancelled navigation.");
+        }
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+</head>
+<body onload="runTest()">
+<p>Test that Page.willCheckNavigationPolicy and Page.didCheckNavigationPolicy are reported for a navigation to a new document, and that a navigation the policy ignores is reported as cancelled.</p>
+<iframe id="child" src="resources/blank.html"></iframe>
+</body>
+</html>

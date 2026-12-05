@@ -60,6 +60,16 @@ WI.PageObserver = class PageObserver extends InspectorBackend.Dispatcher
         WI.networkManager.frameDidDetach(frameId);
     }
 
+    willCheckNavigationPolicy(frameId, policyCheckId)
+    {
+        // FIXME: <https://webkit.org/b/334451> Web Inspector: start the provisional load of a frame when its navigation policy check starts
+    }
+
+    didCheckNavigationPolicy(frameId, policyCheckId, cancel)
+    {
+        // FIXME: <https://webkit.org/b/334451> Web Inspector: start the provisional load of a frame when its navigation policy check starts
+    }
+
     // COMPATIBILITY (macOS 13, iOS 16.0): `Page.defaultAppearanceDidChange` was removed in favor of `Page.defaultUserPreferencesDidChange`
     defaultAppearanceDidChange(appearance)
     {

@@ -1108,6 +1108,24 @@ void InspectorInstrumentation::frameAttachedImpl(InstrumentingAgents& instrument
         pageAgent->frameAttached(frame);
 }
 
+void InspectorInstrumentation::willCheckNavigationPolicyImpl(InstrumentingAgents& instrumentingAgents, LocalFrame& frame, DocumentLoader& loader)
+{
+    if (instrumentingAgents.enabledPageProxy())
+        return;
+
+    if (CheckedPtr pageAgent = instrumentingAgents.enabledPageAgent())
+        pageAgent->willCheckNavigationPolicy(frame, loader);
+}
+
+void InspectorInstrumentation::didCheckNavigationPolicyImpl(InstrumentingAgents& instrumentingAgents, LocalFrame& frame, DocumentLoader& loader, bool cancel)
+{
+    if (instrumentingAgents.enabledPageProxy())
+        return;
+
+    if (CheckedPtr pageAgent = instrumentingAgents.enabledPageAgent())
+        pageAgent->didCheckNavigationPolicy(frame, loader, cancel);
+}
+
 void InspectorInstrumentation::frameDetachedFromParentImpl(InstrumentingAgents& instrumentingAgents, LocalFrame& frame)
 {
     if (CheckedPtr pageAgent = instrumentingAgents.enabledPageAgent())

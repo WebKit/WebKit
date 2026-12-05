@@ -1,0 +1,19 @@
+Policy delegate: attempt to load blank.html with navigation type 'other'
+Test that Page.willCheckNavigationPolicy and Page.didCheckNavigationPolicy are reported for a navigation to a new document, and that a navigation the policy ignores is reported as cancelled.
+
+
+
+== Running test suite: Page.NavigationPolicyCheck
+-- Running test case: Page.NavigationPolicyCheck.Continue
+PASS: Subframe should appear in WI.networkManager.frames.
+PASS: The policy check should be reported before the navigation commits.
+PASS: Both events should have the same policyCheckId.
+PASS: Page.didCheckNavigationPolicy should not report a cancelled navigation.
+PASS: No event should be reported for the main frame.
+
+-- Running test case: Page.NavigationPolicyCheck.Ignore
+PASS: The policy check should be reported and the frame should not navigate.
+PASS: Both events should have the same policyCheckId.
+PASS: The policyCheckId should differ from that of the previous check.
+PASS: Page.didCheckNavigationPolicy should report a cancelled navigation.
+

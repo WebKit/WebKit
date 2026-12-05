@@ -248,6 +248,8 @@ public:
     static void loadEventFired(LocalFrame*);
     static void frameAttached(LocalFrame&);
     static void frameDetachedFromParent(LocalFrame&);
+    static void willCheckNavigationPolicy(LocalFrame&, DocumentLoader&);
+    static void didCheckNavigationPolicy(LocalFrame&, DocumentLoader&, bool cancel);
     static void didCommitLoad(LocalFrame&, DocumentLoader*);
     static void frameOwnerContentFrameChanged(Document&, HTMLFrameOwnerElement&);
     static void frameDocumentUpdated(LocalFrame&);
@@ -487,6 +489,8 @@ private:
     static void loadEventFiredImpl(InstrumentingAgents&, LocalFrame*);
     static void frameAttachedImpl(InstrumentingAgents&, LocalFrame&);
     static void frameDetachedFromParentImpl(InstrumentingAgents&, LocalFrame&);
+    static void willCheckNavigationPolicyImpl(InstrumentingAgents&, LocalFrame&, DocumentLoader&);
+    static void didCheckNavigationPolicyImpl(InstrumentingAgents&, LocalFrame&, DocumentLoader&, bool cancel);
     static void didCommitLoadImpl(InstrumentingAgents&, LocalFrame&, DocumentLoader*);
     static void frameOwnerContentFrameChangedImpl(InstrumentingAgents&, HTMLFrameOwnerElement&);
     static void frameDocumentUpdatedImpl(InstrumentingAgents&, LocalFrame&);
@@ -1302,6 +1306,18 @@ inline void InspectorInstrumentation::frameDetachedFromParent(LocalFrame& frame)
 {
     FAST_RETURN_IF_NO_FRONTENDS(void());
     frameDetachedFromParentImpl(protect(instrumentingAgents(frame)), frame);
+}
+
+inline void InspectorInstrumentation::willCheckNavigationPolicy(LocalFrame& frame, DocumentLoader& loader)
+{
+    FAST_RETURN_IF_NO_FRONTENDS(void());
+    willCheckNavigationPolicyImpl(protect(instrumentingAgents(frame)), frame, loader);
+}
+
+inline void InspectorInstrumentation::didCheckNavigationPolicy(LocalFrame& frame, DocumentLoader& loader, bool cancel)
+{
+    FAST_RETURN_IF_NO_FRONTENDS(void());
+    didCheckNavigationPolicyImpl(protect(instrumentingAgents(frame)), frame, loader, cancel);
 }
 
 inline void InspectorInstrumentation::didCommitLoad(LocalFrame& frame, DocumentLoader* loader)
