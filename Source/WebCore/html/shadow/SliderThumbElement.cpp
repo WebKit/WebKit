@@ -159,6 +159,9 @@ void SliderThumbElement::setPositionFromPoint(const LayoutPoint& absolutePoint)
     auto ratio = Decimal::fromDouble(static_cast<double>(position) / trackLength);
     auto fraction = isInlineFlipped ? Decimal(1) - ratio : ratio;
     auto stepRange = input->createStepRange(AnyStepHandling::Reject);
+    // A reversed range (maximum < minimum) has no valid value to move to.
+    if (stepRange.maximum() < stepRange.minimum())
+        return;
     auto value = stepRange.clampValue(stepRange.valueFromProportion(fraction));
 
     const LayoutUnit snappingThreshold = protect(renderer())->theme().sliderTickSnappingThreshold();

@@ -1,8 +1,48 @@
 
-PASS ':in-range' matches all elements that are candidates for constraint validation, have range limitations, and that are neither suffering from an underflow nor suffering from an overflow
-PASS ':out-of-range' matches all elements that are candidates for constraint validation, have range limitations, and that are either suffering from an underflow or suffering from an overflow
-PASS ':in-range' update number1's value < min
-PASS ':out-of-range' update number1's value < min
-PASS ':in-range' update number3's min < value
-PASS ':out-of-range' update number3's min < value
+PASS :in-range and :out-of-range don't match at the same time
+PASS :in-range matches <input type=number> that are candidates for constraint validation, have range limitations, and that are neither suffering from an underflow nor suffering from an overflow
+PASS :out-of-range matches <input type=number> that are candidates for constraint validation, have range limitations, and that are either suffering from an underflow or suffering from an overflow
+PASS :in-range doesn't <input type=number> after changing value
+PASS :out-of-range matches <input type=number> after changing value
+PASS :in-range matches <input type=number> after changing min
+PASS :out-of-range doesn't match <input type=number> after changing min
+PASS :in-range matches <input type=number> after changing max
+PASS :out-of-range doesn't match <input type=number> after changing max
+PASS :in-range matches <input type=range> that are candidates for constraint validation, have range limitations, and that are neither suffering from an underflow nor suffering from an overflow
+PASS :out-of-range matches <input type=range> that are candidates for constraint validation, have range limitations, and that are either suffering from an underflow or suffering from an overflow
+PASS :in-range doesn't match <input type=range> after changing max
+PASS :out-of-range matches <input type=range> after changing max
+PASS :in-range matches <input type=range> after changing min
+PASS :out-of-range doesn't match <input type=range> after changing min
+PASS :in-range still doesn't match <input type=range> after setting value
+PASS :out-of-range still matches <input type=range> after setting value
+PASS :in-range matches <input type=range> after changing max
+PASS :out-of-range doesn't match <input type=range> after changing max
+PASS :in-range matches <input type=range> after changing max(floating number)
+PASS :out-of-range doesn't match <input type=range> after changing max(floating number)
+PASS :in-range matches <input type=date> that are candidates for constraint validation, have range limitations, and that are neither suffering from an underflow nor suffering from an overflow
+PASS :out-of-range matches <input type=date> that are candidates for constraint validation, have range limitations, and that are either suffering from an underflow or suffering from an overflow
+PASS :in-range matches <input type=time> that are candidates for constraint validation, have range limitations, and that are neither suffering from an underflow nor suffering from an overflow
+PASS :out-of-range matches <input type=time> that are candidates for constraint validation, have range limitations, and that are either suffering from an underflow or suffering from an overflow
+PASS :in-range matches <input type=week> that are candidates for constraint validation, have range limitations, and that are neither suffering from an underflow nor suffering from an overflow
+PASS :out-of-range matches <input type=week> that are candidates for constraint validation, have range limitations, and that are either suffering from an underflow or suffering from an overflow
+PASS :in-range matches <input type=month> that are candidates for constraint validation, have range limitations, and that are neither suffering from an underflow nor suffering from an overflow
+PASS :out-of-range matches <input type=month> that are candidates for constraint validation, have range limitations, and that are either suffering from an underflow or suffering from an overflow
+PASS :in-range matches <input type=datetime-local> that are candidates for constraint validation, have range limitations, and that are neither suffering from an underflow nor suffering from an overflow
+PASS :out-of-range matches <input type=datetime-local> that are candidates for constraint validation, have range limitations, and that are either suffering from an underflow or suffering from an overflow
+PASS :in-range doesn't match elements that are candidates for constraint validation and don't have range limitations
+PASS :out-of-range doesn't match elements that are candidates for constraint validation and don't have range limitations
+PASS :in-range doesn't match elements that are not candidates for constraint validation
+PASS :out-of-range doesn't match elements that are not candidates for constraint validation
+PASS :in-range doesn't match elements that can't be range limited
+PASS :out-of-range doesn't match elements that can't be range limited
+
+
+
+
+
+
+
+
+
 
