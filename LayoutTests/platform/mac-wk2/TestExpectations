@@ -1235,6 +1235,18 @@ webkit.org/b/332404 [ x86_64 ] http/wpt/webcodecs/configure-encoder-big-frame-si
 
 # The HEVC Main 10 cases get an encoder error on Intel Macs.
 webkit.org/b/332774 [ x86_64 ] http/wpt/webcodecs/videoEncoder-high-bit-depth.html [ Failure ]
+webkit.org/b/332774 [ x86_64 ] imported/w3c/web-platform-tests/webcodecs/videoEncoder-with-alpha.tentative.https.any.html?h265_hevc [ Failure ]
+webkit.org/b/332774 [ x86_64 ] imported/w3c/web-platform-tests/webcodecs/videoEncoder-with-alpha.tentative.https.any.html?h265_annexb [ Failure ]
+webkit.org/b/332774 [ x86_64 ] imported/w3c/web-platform-tests/webcodecs/videoEncoder-with-alpha.tentative.https.any.html?h265_main10_hevc [ Failure ]
+webkit.org/b/332774 [ x86_64 ] imported/w3c/web-platform-tests/webcodecs/videoEncoder-with-alpha.tentative.https.any.html?h265_main10_annexb [ Failure ]
+webkit.org/b/332774 [ x86_64 ] imported/w3c/web-platform-tests/webcodecs/videoEncoder-with-alpha.tentative.https.any.html?h265_main42210_hevc [ Failure ]
+webkit.org/b/332774 [ x86_64 ] imported/w3c/web-platform-tests/webcodecs/videoEncoder-with-alpha.tentative.https.any.html?h265_main42210_annexb [ Failure ]
+webkit.org/b/332774 [ x86_64 ] imported/w3c/web-platform-tests/webcodecs/videoEncoder-with-alpha.tentative.https.any.worker.html?h265_hevc [ Failure ]
+webkit.org/b/332774 [ x86_64 ] imported/w3c/web-platform-tests/webcodecs/videoEncoder-with-alpha.tentative.https.any.worker.html?h265_annexb [ Failure ]
+webkit.org/b/332774 [ x86_64 ] imported/w3c/web-platform-tests/webcodecs/videoEncoder-with-alpha.tentative.https.any.worker.html?h265_main10_hevc [ Failure ]
+webkit.org/b/332774 [ x86_64 ] imported/w3c/web-platform-tests/webcodecs/videoEncoder-with-alpha.tentative.https.any.worker.html?h265_main10_annexb [ Failure ]
+webkit.org/b/332774 [ x86_64 ] imported/w3c/web-platform-tests/webcodecs/videoEncoder-with-alpha.tentative.https.any.worker.html?h265_main42210_hevc [ Failure ]
+webkit.org/b/332774 [ x86_64 ] imported/w3c/web-platform-tests/webcodecs/videoEncoder-with-alpha.tentative.https.any.worker.html?h265_main42210_annexb [ Failure ]
 
 webkit.org/b/259464 fast/events/wheel/redispatched-wheel-event.html [ Pass Failure ]
 

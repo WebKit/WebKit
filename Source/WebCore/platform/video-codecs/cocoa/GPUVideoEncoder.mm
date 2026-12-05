@@ -66,4 +66,28 @@ RefPtr<GPUVideoEncoder> GPUVideoEncoder::create(CreationInfo&& creationInfo, con
 #endif
 }
 
+std::optional<OSType> GPUVideoEncoder::pixelFormatForRGBFrames(VideoCodecType codecType, const Vector<std::pair<String, String>>& parameters, bool keepAlpha)
+{
+#if USE(AVFOUNDATION)
+    switch (codecType) {
+    case VideoCodecType::H264:
+        if (keepAlpha)
+            return { };
+        return GPUVideoEncoderVTB::pixelFormat(PlanarImageConverter::ChromaSubsampling::HorizontalAndVertical, PlanarImageConverter::eightBit, false);
+    case VideoCodecType::H265:
+        return GPUVideoEncoderVTBH265::pixelFormat(parameters, keepAlpha);
+    case VideoCodecType::VP9:
+    case VideoCodecType::AV1:
+        return { };
+    }
+    ASSERT_NOT_REACHED();
+    return { };
+#else
+    UNUSED_PARAM(codecType);
+    UNUSED_PARAM(parameters);
+    UNUSED_PARAM(keepAlpha);
+    return { };
+#endif
+}
+
 }

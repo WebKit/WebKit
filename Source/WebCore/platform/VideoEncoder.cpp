@@ -78,6 +78,11 @@ Ref<VideoEncoder::CreatePromise> VideoEncoder::create(const String& codecName, c
 
 void VideoEncoder::createLocalEncoder(const String& codecName, const Config& config, CreateCallback&& callback, DescriptionCallback&& descriptionCallback, OutputCallback&& outputCallback)
 {
+    if (config.keepAlpha) {
+        callback(makeUnexpected("Alpha keep is not supported"_s));
+        return;
+    }
+
 #if USE(LIBWEBRTC) && PLATFORM(COCOA)
     ASSERT(isVPXSupported());
     if (isVPXSupported()) {

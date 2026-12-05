@@ -1,0 +1,9 @@
+
+FAIL I420A frame keeps its alpha assert_true: vp09.00.10.08 encoding with alpha is supported expected true got false
+FAIL I420AP10 frame keeps its alpha assert_true: vp09.00.10.08 encoding with alpha is supported expected true got false
+FAIL I422AP10 frame keeps its alpha assert_true: vp09.00.10.08 encoding with alpha is supported expected true got false
+FAIL I444AP10 frame keeps its alpha assert_true: vp09.00.10.08 encoding with alpha is supported expected true got false
+FAIL RGBA frame keeps its alpha assert_true: vp09.00.10.08 encoding with alpha is supported expected true got false
+FAIL I420 frame is encoded without an alpha channel assert_true: vp09.00.10.08 encoding with alpha is supported expected true got false
+FAIL I420, I420A then I420 frames are encoded without, with, then without an alpha channel assert_true: vp09.00.10.08 encoding with alpha is supported expected true got false
+

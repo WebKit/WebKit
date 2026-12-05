@@ -36,18 +36,23 @@ class GPUVideoEncoderVTBH265 final : public GPUVideoEncoderVTB {
     WTF_MAKE_TZONE_ALLOCATED(GPUVideoEncoderVTBH265);
 public:
     static RefPtr<GPUVideoEncoderVTBH265> create(CreationInfo&&, const Vector<std::pair<String, String>>& parameters, GPUVideoEncoderCallback&&, GPUVideoEncoderDescriptionCallback&&, GPUVideoEncoderErrorCallback&&);
+    static std::optional<OSType> pixelFormat(const Vector<std::pair<String, String>>& parameters, bool keepAlpha);
 
     ~GPUVideoEncoderVTBH265() = default;
 
 private:
     GPUVideoEncoderVTBH265(CreationInfo&&, RetainPtr<CFStringRef>&& profileLevel, GPUVideoEncoderCallback&&, GPUVideoEncoderDescriptionCallback&&, GPUVideoEncoderErrorCallback&&);
 
-    static bool isProfileLevelSupported(CFStringRef, IntSize);
+    static bool isProfileLevelSupported(CFStringRef, IntSize, CMVideoCodecType);
 
     bool convertAndNotify(RetainPtr<CMSampleBufferRef>&&, GPUVideoEncoderFrameInfo&&, const PlatformVideoColorSpace&) final;
     void configureAdditionalProperties() final;
+    bool updateLHVCParameterSets(CMFormatDescriptionRef);
 
     const RetainPtr<CFStringRef> m_profileLevel;
+    RetainPtr<CMFormatDescriptionRef> m_lhvcFormatDescription;
+    std::optional<Vector<uint8_t>> m_hvccWithLHVCParameterSets;
+    Vector<std::span<const uint8_t>> m_keyframeParameterSets;
 };
 
 }
