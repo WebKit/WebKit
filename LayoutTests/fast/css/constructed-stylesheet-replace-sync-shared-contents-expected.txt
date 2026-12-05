@@ -5,8 +5,8 @@ On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE
 
 PASS sheet.cssRules.length is 1
 PASS sheet.cssRules[0].cssText is ".y { color: blue; }"
-PASS nested.cssRules.length is 1
-PASS nested.cssRules[0].selectorText is ".r"
+PASS uncacheable.cssRules.length is 2
+PASS uncacheable.cssRules[1].selectorText is ".r"
 PASS adopted.cssRules.length is 1
 PASS adopted.cssRules[0].selectorText is ".u"
 PASS other.cssRules.length is 1

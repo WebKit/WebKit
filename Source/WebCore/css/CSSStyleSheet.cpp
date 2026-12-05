@@ -688,7 +688,7 @@ CSSStyleSheet::RuleMutationScope::~RuleMutationScope()
 {
     if (RefPtr styleSheet = m_styleSheet.get()) {
         styleSheet->didMutateRules(m_mutationType, m_contentsClonedForMutation, m_insertedKeyframesRule.get(), m_modifiedKeyframesRuleName);
-        styleSheet->contents().clearHasNestingRulesCache();
+        styleSheet->contents().clearHasImplicitScopeRulesCache();
     }
 }
 

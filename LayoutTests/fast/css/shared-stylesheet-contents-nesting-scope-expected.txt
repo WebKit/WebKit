@@ -1,0 +1,15 @@
+
+PASS Links to the same stylesheet with only plain style rules share parsed contents
+PASS Links to the same stylesheet with nesting share parsed contents
+PASS Links to the same stylesheet with explicit @scope share parsed contents
+PASS Links to the same stylesheet with nesting and explicit @scope share parsed contents
+PASS Links to the same stylesheet with implicit @scope do not share parsed contents
+PASS Links to the same stylesheet with implicit @scope with a scope limit do not share parsed contents
+PASS Explicit @scope applies to every stylesheet sharing the contents
+PASS Deleting a nested rule only affects its own stylesheet
+PASS A nested style rule wrapper obtained before copy-on-write mutates only its own stylesheet
+PASS Nested @media and nested declarations wrappers obtained before copy-on-write mutate only their own stylesheet
+PASS Setting a nested rule's styleMap only affects its own stylesheet
+PASS Implicit @scope root is found for every stylesheet after one of them is mutated
+PASS Mutating a constructed stylesheet with nesting and @scope does not affect another one created from identical text
+
