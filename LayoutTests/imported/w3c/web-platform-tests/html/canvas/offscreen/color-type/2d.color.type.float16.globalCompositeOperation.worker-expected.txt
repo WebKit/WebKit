@@ -1,0 +1,6 @@
+
+PASS Compositing and blending keep float16 precision in a srgb canvas
+PASS Compositing and blending keep float16 precision in a srgb-linear canvas
+PASS Compositing and blending keep float16 precision in a display-p3 canvas
+PASS Compositing and blending keep float16 precision in a display-p3-linear canvas
+

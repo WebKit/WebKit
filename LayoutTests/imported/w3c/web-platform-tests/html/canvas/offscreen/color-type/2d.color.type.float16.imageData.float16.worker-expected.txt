@@ -1,0 +1,6 @@
+
+PASS putImageData() and getImageData() with rgba-float16 data keep float16 precision and range in a srgb canvas
+PASS putImageData() and getImageData() with rgba-float16 data keep float16 precision and range in a srgb-linear canvas
+PASS putImageData() and getImageData() with rgba-float16 data keep float16 precision and range in a display-p3 canvas
+PASS putImageData() and getImageData() with rgba-float16 data keep float16 precision and range in a display-p3-linear canvas
+

@@ -1,0 +1,6 @@
+
+PASS clearRect() clears pixels of a srgb float16 canvas
+PASS clearRect() clears pixels of a srgb-linear float16 canvas
+PASS clearRect() clears pixels of a display-p3 float16 canvas
+PASS clearRect() clears pixels of a display-p3-linear float16 canvas
+

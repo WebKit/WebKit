@@ -1,0 +1,6 @@
+
+PASS stroke() keeps float16 precision in a srgb canvas
+PASS stroke() keeps float16 precision in a srgb-linear canvas
+PASS stroke() keeps float16 precision in a display-p3 canvas
+PASS stroke() keeps float16 precision in a display-p3-linear canvas
+

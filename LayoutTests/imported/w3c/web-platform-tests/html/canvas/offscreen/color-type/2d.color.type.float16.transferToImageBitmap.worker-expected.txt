@@ -1,0 +1,6 @@
+
+PASS Drawing the ImageBitmap transferred from a float16 OffscreenCanvas keeps its precision in a srgb canvas
+PASS Drawing the ImageBitmap transferred from a float16 OffscreenCanvas keeps its precision in a srgb-linear canvas
+PASS Drawing the ImageBitmap transferred from a float16 OffscreenCanvas keeps its precision in a display-p3 canvas
+PASS Drawing the ImageBitmap transferred from a float16 OffscreenCanvas keeps its precision in a display-p3-linear canvas
+
