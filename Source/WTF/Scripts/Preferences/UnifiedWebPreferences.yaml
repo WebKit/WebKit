@@ -7298,7 +7298,7 @@ WebAPIStatisticsEnabled:
 
 WebAnimationsCustomEffectsEnabled:
   type: bool
-  status: testable
+  status: preview
   category: animation
   humanReadableName: "Web Animations custom effects"
   humanReadableDescription: "Support for the CustomEffect interface"
