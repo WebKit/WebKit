@@ -85,7 +85,7 @@ class TestGetBugsString(testing.PathTestCase):
     def setUp(self):
         super(TestGetBugsString, self).setUp()
         os.mkdir(os.path.join(self.path, '.git'))
-        # Ensure webkitpy is importable (hook imports DiffParser at module level)
+        # Ensure webkitpy is importable (main() imports it)
         if _SCRIPTS_DIR not in sys.path:
             sys.path.insert(0, _SCRIPTS_DIR)
 

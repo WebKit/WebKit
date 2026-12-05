@@ -25,10 +25,9 @@ def files(staged=True):
 
 
 staged = files(staged=True)
-unstaged = files(staged=False)
 
 project_files = []
-for line in staged or unstaged:
+for line in staged or files(staged=False):
     if line.endswith('pbxproj'):
         project_files.append(line)
 
