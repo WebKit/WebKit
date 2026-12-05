@@ -624,10 +624,17 @@ async function testEquals() {
             }
         }
 
-        assertThrowsIllegalArgument(fun, null, "foo");
-        assertThrowsIllegalArgument(fun, "foo", null);
+        for (let string of ["foo", "", "null", ...interestingStrings]) {
+            assert.eq(0, fun(null, string));
+            assert.eq(0, fun(string, null));
+        }
+
         assertThrowsIllegalArgument(fun, "foo", 42);
         assertThrowsIllegalArgument(fun, 42, "foo");
+        assertThrowsIllegalArgument(fun, null, 42);
+        assertThrowsIllegalArgument(fun, 42, null);
+        assertThrowsIllegalArgument(fun, null, undefined);
+        assertThrowsIllegalArgument(fun, undefined, null);
     }
 
     check(instance.exports.relay);
