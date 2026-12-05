@@ -208,29 +208,22 @@ void setJSCOptions(xpc_object_t initializerMessage, EnableLockdownMode enableLoc
 
     // JSC::Options::initialize runs its customization callback only on the first
     // call, so every option has to be predetermined and set in a single call.
-    bool lockdownMode = enableLockdownMode == EnableLockdownMode::Yes;
-    bool disableJIT = xpc_dictionary_get_bool(initializerMessage, "disable-jit") || enableEnhancedSecurity == EnableEnhancedSecurity::Yes;
-
-    if (lockdownMode) {
+    auto preset = JSC::Options::Preset::Default;
+    if (enableLockdownMode == EnableLockdownMode::Yes) {
         RELEASE_ASSERT(enableEnhancedSecurity == EnableEnhancedSecurity::No);
+        preset = JSC::Options::Preset::LockdownMode;
         JSC::Options::machExceptionHandlerSandboxPolicy = JSC::Options::SandboxPolicy::Block;
-    }
+    } else if (enableEnhancedSecurity == EnableEnhancedSecurity::Yes)
+        preset = JSC::Options::Preset::EnhancedSecurity;
 
-    if (!lockdownMode && !disableJIT)
+    bool disableJIT = xpc_dictionary_get_bool(initializerMessage, "disable-jit") || JSC::Options::presetDisablesJIT(preset);
+    if (preset == JSC::Options::Preset::Default && !disableJIT)
         return;
 
     JSC::Options::initialize([&] {
-        if (lockdownMode) {
+        if (disableJIT)
             JSC::ExecutableAllocator::disableJIT();
-            JSC::Options::useGenerationalGC() = false;
-            JSC::Options::useConcurrentGC() = false;
-            JSC::Options::useLLIntICs() = false;
-            JSC::Options::useWasm() = false;
-            JSC::Options::useZombieMode() = true;
-            JSC::Options::allowDoubleShape() = false;
-            JSC::Options::alwaysHaveABadTime() = true;
-        } else if (disableJIT)
-            JSC::ExecutableAllocator::disableJIT();
+        JSC::Options::applyPreset(preset);
     });
 }
 
