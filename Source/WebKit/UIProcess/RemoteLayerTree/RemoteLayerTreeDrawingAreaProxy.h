@@ -136,6 +136,7 @@ public:
     void deref() const final { RefCounted::deref(); }
 
     const RemoteLayerTreeHost& remoteLayerTreeHost() const LIFETIME_BOUND { return *m_remoteLayerTreeHost; }
+    bool hasRemoteLayerTreeHost() const { return !!m_remoteLayerTreeHost; }
     std::unique_ptr<RemoteLayerTreeHost> detachRemoteLayerTreeHost();
 
 #if ENABLE(GAZE_GLOW_FOR_INTERACTION_REGIONS)
@@ -174,6 +175,8 @@ public:
     bool hasMirrorLayerTree() const { return !!m_mirror; }
     bool isMirrorLayer(CALayer *) const;
     void mirrorLayerWasParented();
+
+    virtual void didUpdateLayerTreeWithMainFrameData(const MainFrameData&) { }
 
     RetainPtr<CALayer> layerWithIDForTesting(WebCore::PlatformLayerIdentifier) const;
 
@@ -270,6 +273,7 @@ private:
     void commitLayerTree(IPC::Connection&, const RemoteLayerTreeCommitBundle&, RemoteLayerTreeFullState&&, HashMap<ImageBufferSetIdentifier, std::unique_ptr<BufferSetBackendHandle>>&&);
     void commitLayerTreeTransaction(IPC::Connection&, const RemoteLayerTreeTransaction&, const RemoteScrollingCoordinatorTransaction&, const std::optional<MainFrameData>&, const PageData&, const TransactionID&);
     virtual void didCommitLayerTree(IPC::Connection&, const RemoteLayerTreeTransaction&, const RemoteScrollingCoordinatorTransaction&, const std::optional<MainFrameData>&, const TransactionID&) { }
+    virtual void layerTreeDidChangeOutsideCommit() { }
 
     void asyncSetLayerContents(IPC::Connection&, WebCore::PlatformLayerIdentifier, RemoteLayerBackingStoreProperties&&);
 

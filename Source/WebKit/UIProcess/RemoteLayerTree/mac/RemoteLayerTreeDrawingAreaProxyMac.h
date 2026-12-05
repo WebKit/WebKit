@@ -30,6 +30,7 @@
 #if PLATFORM(MAC)
 
 #include "DisplayLinkObserverID.h"
+#include "RemoteLayerTreeFindOverlay.h"
 #include <WebCore/AnimationFrameRate.h>
 
 namespace WebKit {
@@ -63,6 +64,10 @@ public:
 
     // The zoom override currently installed on the scrolled-contents layer, empty when there is none
     String delegatedZoomOverrideAsTextForTesting() const;
+
+    void findOverlayStatisticsForTesting(CompletionHandler<void(RemoteLayerTreeFindOverlay::Statistics&&)>&&);
+    Vector<WebCore::FloatRect> findOverlayHoleRectsForTesting() const;
+    void setFindOverlayHoldsRasterResultsForTesting(bool);
 
 private:
     RemoteLayerTreeDrawingAreaProxyMac(WebPageProxy&, WebProcessProxy&);
@@ -146,6 +151,11 @@ private:
     void viewIsBecomingVisible() final;
     void viewIsBecomingInvisible() final;
 
+    void showFindOverlay() final;
+    void hideFindOverlay() final;
+    void didUpdateLayerTreeWithMainFrameData(const MainFrameData&) final;
+    void layerTreeDidChangeOutsideCommit() final;
+
     void didChangeViewExposedRect() override;
 
     void removeObserver(std::optional<DisplayLinkObserverID>&);
@@ -222,6 +232,8 @@ private:
     // The first commit that can reflect the layout viewport we sent. This is tracked in the UI process rather
     // than reported by the web process, since commit transaction IDs are validated as they arrive.
     std::optional<TransactionID> m_layoutViewportUpdateAwaitingLayout;
+
+    const UniqueRef<RemoteLayerTreeFindOverlay> m_findOverlay;
 };
 
 } // namespace WebKit

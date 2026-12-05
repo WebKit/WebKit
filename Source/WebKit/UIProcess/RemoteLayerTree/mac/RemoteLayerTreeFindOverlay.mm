@@ -1,0 +1,1260 @@
+/*
+ * Copyright (C) 2026 Apple Inc. All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions
+ * are met:
+ * 1. Redistributions of source code must retain the above copyright
+ *    notice, this list of conditions and the following disclaimer.
+ * 2. Redistributions in binary form must reproduce the above copyright
+ *    notice, this list of conditions and the following disclaimer in the
+ *    documentation and/or other materials provided with the distribution.
+ *
+ * THIS SOFTWARE IS PROVIDED BY APPLE INC. AND ITS CONTRIBUTORS ``AS IS''
+ * AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO,
+ * THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+ * PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL APPLE INC. OR ITS CONTRIBUTORS
+ * BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+ * CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+ * SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+ * INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+ * CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+ * ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
+ * THE POSSIBILITY OF SUCH DAMAGE.
+ */
+
+#import "config.h"
+#import "RemoteLayerTreeFindOverlay.h"
+
+#if PLATFORM(MAC)
+
+#import "FindOverlayPainter.h"
+#import "RemoteLayerTreeDrawingAreaProxyMac.h"
+#import "RemoteLayerTreeHost.h"
+#import "RemoteLayerTreeNode.h"
+#import "RemoteLayerTreeTransaction.h"
+#import "RemoteScrollingCoordinatorProxy.h"
+#import "WebFrameProxy.h"
+#import "WebPageProxy.h"
+#import <QuartzCore/QuartzCore.h>
+#import <WebCore/AffineTransform.h>
+#import <WebCore/GraphicsContextCG.h>
+#import <WebCore/GraphicsLayerCA.h>
+#import <WebCore/IOSurface.h>
+#import <WebCore/ImageBufferBackend.h>
+#import <WebCore/IntPointHash.h>
+#import <WebCore/PageOverlay.h>
+#import <WebCore/PathUtilities.h>
+#import <WebCore/TileController.h>
+#import <WebCore/WebActionDisablingCALayerDelegate.h>
+#import <pal/spi/cocoa/QuartzCoreSPI.h>
+#import <wtf/BlockPtr.h>
+#import <wtf/Borrow.h>
+#import <wtf/CompletionHandler.h>
+#import <wtf/NeverDestroyed.h>
+#import <wtf/RunLoop.h>
+#import <wtf/Scope.h>
+#import <wtf/TZoneMallocInlines.h>
+#import <wtf/WorkQueue.h>
+
+@interface WKFindOverlayLayer : CALayer
+@end
+
+@implementation WKFindOverlayLayer
+@end
+
+@interface WKFindOverlayFadeOutDelegate : NSObject <CAAnimationDelegate>
+- (instancetype)initWithFindOverlay:(WebKit::RemoteLayerTreeFindOverlay&)findOverlay;
+@end
+
+@implementation WKFindOverlayFadeOutDelegate {
+    WeakPtr<WebKit::RemoteLayerTreeFindOverlay> _findOverlay;
+}
+
+- (instancetype)initWithFindOverlay:(WebKit::RemoteLayerTreeFindOverlay&)findOverlay
+{
+    if (!(self = [super init]))
+        return nil;
+
+    _findOverlay = findOverlay;
+    return self;
+}
+
+- (void)animationDidStop:(CAAnimation *)animation finished:(BOOL)finished
+{
+    if (CheckedPtr findOverlay = _findOverlay)
+        findOverlay->fadeOutAnimationDidStop(finished);
+}
+
+@end
+
+namespace WebKit {
+using namespace WebCore;
+
+WTF_MAKE_TZONE_ALLOCATED_IMPL(RemoteLayerTreeFindOverlay);
+
+static NSString * const fadeAnimationKey { @"findOverlayFade" };
+// A paint unit is one tile of the web process's find overlay layer, or the whole layer when untiled.
+static constexpr double paintUnitSize { WebCore::kDefaultTileSize };
+static constexpr double tileSizeInDevicePixels { 512 };
+// The web process sets the container size, so bound the tile grid well within the int tile indices.
+static constexpr double maximumTileCountPerAxis { 1 << 24 };
+// The longest a finished raster waits before it shows.
+static constexpr Seconds rasterResultsDelay { 16_ms };
+
+static bool hasFiniteCoordinates(const FloatRect& rect)
+{
+    return std::isfinite(rect.x()) && std::isfinite(rect.y()) && std::isfinite(rect.width()) && std::isfinite(rect.height());
+}
+
+static Ref<ConcurrentWorkQueue> rasterQueue()
+{
+    static NeverDestroyed<Ref<ConcurrentWorkQueue>> queue { ConcurrentWorkQueue::create("com.apple.WebKit.FindOverlayRaster"_s, WorkQueue::QOS::UserInteractive) };
+    return queue.get();
+}
+
+// Released on the raster queue because releasing an IOSurface calls into the kernel.
+struct FindOverlaySurface {
+    WTF_MAKE_STRUCT_TZONE_ALLOCATED(FindOverlaySurface);
+
+    explicit FindOverlaySurface(std::unique_ptr<WebCore::IOSurface>&& surface)
+        : ioSurface(WTF::move(surface))
+    {
+    }
+
+    ~FindOverlaySurface()
+    {
+        if (!isMainRunLoop())
+            return;
+        // Core Animation holds a layer's old contents until the Core Animation commit ends.
+        RunLoop::mainSingleton().dispatch([ioSurface = WTF::move(ioSurface)] mutable {
+            rasterQueue()->dispatch([ioSurface = WTF::move(ioSurface)] { });
+        });
+    }
+
+    id layerContents() const { return ioSurface->asLayerContents(); }
+    size_t totalBytes() const { return ioSurface->totalBytes(); }
+    IntSize size() const { return ioSurface->size(); }
+
+    std::unique_ptr<WebCore::IOSurface> ioSurface;
+};
+
+// Paints with the CPU because an accelerated context would keep a GPU renderer and its caches in the UI process.
+static std::unique_ptr<FindOverlaySurface> paintSurface(const IntSize& size, NOESCAPE const Function<void(GraphicsContext&)>& paint)
+{
+    ASSERT(!isMainRunLoop());
+    auto surface { WebCore::IOSurface::create(nullptr, size, ColorSpace::SRGB(), WebCore::IOSurface::Name::LayerBacking, WebCore::IOSurface::Format::BGRA) };
+    if (!surface)
+        return nullptr;
+
+    {
+        auto lockAndContext { surface->createBitmapPlatformContext() };
+        if (!lockAndContext)
+            return nullptr;
+
+        RetainPtr platformContext { lockAndContext->context };
+        CGContextClearRect(platformContext.get(), CGRectMake(0, 0, size.width(), size.height()));
+        GraphicsContextCG context { platformContext.get() };
+        context.setCTM(AffineTransform { 1, 0, 0, -1, 0, static_cast<double>(size.height()) });
+        paint(context);
+    }
+    return makeUnique<FindOverlaySurface>(WTF::move(surface));
+}
+
+static void configureLayer(CALayer *layer, NSString *name)
+{
+    [layer setName:name];
+    [layer setDelegate:[WebActionDisablingCALayerDelegate shared]];
+    [layer setAnchorPoint:CGPointZero];
+}
+
+static std::optional<AffineTransform> affineTransformToContainer(CALayer *layer, CALayer *rootContentsLayer, CALayer *containerLayer)
+{
+    for (CALayer *ancestor = layer; ancestor != rootContentsLayer; ancestor = [ancestor superlayer]) {
+        if (!ancestor || !CATransform3DIsAffine([ancestor transform]) || !CATransform3DIsAffine([[ancestor superlayer] sublayerTransform]))
+            return std::nullopt;
+    }
+
+    CGPoint origin { [containerLayer convertPoint:CGPointZero fromLayer:layer] };
+    CGPoint xUnit { [containerLayer convertPoint:CGPointMake(1, 0) fromLayer:layer] };
+    CGPoint yUnit { [containerLayer convertPoint:CGPointMake(0, 1) fromLayer:layer] };
+    AffineTransform transform { xUnit.x - origin.x, xUnit.y - origin.y, yUnit.x - origin.x, yUnit.y - origin.y, origin.x, origin.y };
+    if (!transform.inverse())
+        return std::nullopt;
+    return transform;
+}
+
+// Similar to -[CALayer convertRect:fromLayer:], map a translated rect in double precision.
+static FloatRect mapRect(const AffineTransform& transform, const FloatRect& rect)
+{
+    if (!transform.isIdentityOrTranslation())
+        return transform.mapRect(rect);
+    return { FloatPoint { static_cast<float>(rect.x() + transform.e()), static_cast<float>(rect.y() + transform.f()) }, rect.size() };
+}
+
+static Vector<FloatRect, 4> rectsAround(const FloatRect& bounds, const FloatRect& innerRect)
+{
+    Vector<FloatRect, 4> rects;
+    for (FloatRect rect : {
+        FloatRect { bounds.x(), bounds.y(), bounds.width(), innerRect.y() - bounds.y() },
+        FloatRect { bounds.x(), innerRect.maxY(), bounds.width(), bounds.maxY() - innerRect.maxY() },
+        FloatRect { bounds.x(), innerRect.y(), innerRect.x() - bounds.x(), innerRect.height() },
+        FloatRect { innerRect.maxX(), innerRect.y(), bounds.maxX() - innerRect.maxX(), innerRect.height() } }) {
+        if (!rect.isEmpty())
+            rects.append(rect);
+    }
+    return rects;
+}
+
+struct FindOverlayTileAxis {
+    enum class Level : bool { Tile, Unit };
+
+    double length { 0 };
+    double unitLength { 1 };
+    double tileLength { 1 };
+
+    bool operator==(const FindOverlayTileAxis&) const = default;
+
+    // Rounding error at an exact tile or unit edge must not add a tile or a unit.
+    static constexpr double edgeTolerance { 1e-6 };
+
+    static unsigned count(double length, double pieceLength)
+    {
+        return length > 0 ? std::max(1u, static_cast<unsigned>(std::ceil(length / pieceLength - edgeTolerance))) : 0;
+    }
+    unsigned tilesPerUnit() const { return count(unitLength, tileLength); }
+    unsigned unitCount() const { return count(length, unitLength); }
+    double unitStart(unsigned unit) const { return unit * unitLength; }
+    double unitEnd(unsigned unit) const { return std::min((unit + 1) * unitLength, length); }
+    unsigned tileCountInUnit(unsigned unit) const { return count(unitEnd(unit) - unitStart(unit), tileLength); }
+    unsigned tileCount() const
+    {
+        unsigned units { unitCount() };
+        return units ? (units - 1) * tilesPerUnit() + tileCountInUnit(units - 1) : 0;
+    }
+    unsigned unitForTile(unsigned tile) const { return tile / tilesPerUnit(); }
+    double tileStart(unsigned tile) const { return unitStart(unitForTile(tile)) + (tile % tilesPerUnit()) * tileLength; }
+    double tileEnd(unsigned tile) const { return std::min(tileStart(tile) + tileLength, unitEnd(unitForTile(tile))); }
+
+    unsigned unitAt(double coordinate) const
+    {
+        return std::min(static_cast<unsigned>(std::max(0., std::floor(coordinate / unitLength))), unitCount() - 1);
+    }
+
+    unsigned tileAt(double coordinate) const
+    {
+        unsigned unit { unitAt(coordinate) };
+        auto tileInUnit { static_cast<unsigned>(std::max(0., std::floor((coordinate - unitStart(unit)) / tileLength))) };
+        return unit * tilesPerUnit() + std::min(tileInUnit, tileCountInUnit(unit) - 1);
+    }
+
+    std::pair<int, int> indicesMeeting(double start, double end, Level level) const
+    {
+        start = std::max(start, 0.);
+        end = std::min(end, length);
+        if (start >= end || !unitCount())
+            return { 0, 0 };
+        double last { end - edgeTolerance * tileLength };
+        if (level == Level::Unit)
+            return { static_cast<int>(unitAt(start)), static_cast<int>(unitAt(last)) + 1 };
+        return { static_cast<int>(tileAt(start)), static_cast<int>(tileAt(last)) + 1 };
+    }
+};
+
+struct FindOverlayTileGrid {
+    FindOverlayTileAxis x;
+    FindOverlayTileAxis y;
+    double scale { 0 };
+    double pageScale { 0 };
+    bool isTiled { false };
+
+    bool operator==(const FindOverlayTileGrid&) const = default;
+
+    // Rounding each edge separately keeps the shared edges of neighboring tiles equal.
+    static FloatRect rect(double left, double top, double right, double bottom)
+    {
+        FloatPoint origin { narrowPrecisionToFloat(left), narrowPrecisionToFloat(top) };
+        return { origin, FloatSize { narrowPrecisionToFloat(right) - origin.x(), narrowPrecisionToFloat(bottom) - origin.y() } };
+    }
+
+    // Ignores the container size because a size change only changes the tiles at the container's edges.
+    bool hasSameTiling(const FindOverlayTileGrid& other) const
+    {
+        return scale == other.scale && pageScale == other.pageScale && isTiled == other.isTiled;
+    }
+
+    FloatRect tileRect(const IntPoint& tile) const
+    {
+        return rect(x.tileStart(tile.x()), y.tileStart(tile.y()), x.tileEnd(tile.x()), y.tileEnd(tile.y()));
+    }
+
+    IntPoint unitForTile(const IntPoint& tile) const { return { static_cast<int>(x.unitForTile(tile.x())), static_cast<int>(y.unitForTile(tile.y())) }; }
+
+    FloatRect unitRect(const IntPoint& unit) const
+    {
+        return rect(x.unitStart(unit.x()), y.unitStart(unit.y()), x.unitEnd(unit.x()), y.unitEnd(unit.y()));
+    }
+
+    // Rounding error must not add a device pixel to a tile surface.
+    static constexpr double surfaceSizeTolerance { 1e-3 };
+
+    IntSize tileSurfaceSize(const IntPoint& tile) const
+    {
+        auto size { tileRect(tile).size() };
+        return { static_cast<int>(std::ceil(size.width() * scale - surfaceSizeTolerance)), static_cast<int>(std::ceil(size.height() * scale - surfaceSizeTolerance)) };
+    }
+
+    IntRect indicesMeeting(const FloatRect& rect, FindOverlayTileAxis::Level level) const
+    {
+        auto [left, right] { x.indicesMeeting(rect.x(), rect.maxX(), level) };
+        auto [top, bottom] { y.indicesMeeting(rect.y(), rect.maxY(), level) };
+        if (left >= right || top >= bottom)
+            return { };
+        return { left, top, right - left, bottom - top };
+    }
+    IntRect tilesMeeting(const FloatRect& rect) const { return indicesMeeting(rect, FindOverlayTileAxis::Level::Tile); }
+    IntRect unitsMeeting(const FloatRect& rect) const { return indicesMeeting(rect, FindOverlayTileAxis::Level::Unit); }
+
+    FloatRect rectOfTiles(const IntRect& tiles) const
+    {
+        if (tiles.isEmpty())
+            return { };
+        return unionRect(tileRect(tiles.minXMinYCorner()), tileRect(tiles.maxXMaxYCorner() - IntSize { 1, 1 }));
+    }
+
+    IntRect tilesOfUnit(const IntPoint& unit) const
+    {
+        auto tiles { [](const FindOverlayTileAxis& axis, int unit) {
+            int first { unit * static_cast<int>(axis.tilesPerUnit()) };
+            return std::pair { first, first + static_cast<int>(axis.tileCountInUnit(unit)) };
+        } };
+        auto [left, right] { tiles(x, unit.x()) };
+        auto [top, bottom] { tiles(y, unit.y()) };
+        return { left, top, right - left, bottom - top };
+    }
+
+    IntRect unitsOfTiles(const IntRect& tiles) const
+    {
+        if (tiles.isEmpty())
+            return { };
+        IntPoint first { unitForTile(tiles.minXMinYCorner()) };
+        IntPoint last { unitForTile(tiles.maxXMaxYCorner() - IntSize { 1, 1 }) };
+        return { first, IntSize { last - first } + IntSize { 1, 1 } };
+    }
+};
+
+// Bound the tile count by the view size because the main frame's process sets the layer bounds and transforms.
+static bool tilesAreBoundedByView(const FindOverlayTileGrid& grid, const FloatSize& containerSize, const FloatSize& visibleSize, const IntSize& viewSize)
+{
+    double tileLength { tileSizeInDevicePixels / grid.scale };
+    double deviceScale { grid.scale / grid.pageScale };
+    auto maximumVisibleTileCount { [deviceScale](int viewLength) {
+        return 2 * (std::ceil(viewLength * deviceScale / tileSizeInDevicePixels) + std::ceil(viewLength / paintUnitSize) + 2);
+    } };
+    return std::max(containerSize.width(), containerSize.height()) / tileLength <= maximumTileCountPerAxis
+        && visibleSize.width() / tileLength <= maximumVisibleTileCount(viewSize.width())
+        && visibleSize.height() / tileLength <= maximumVisibleTileCount(viewSize.height());
+}
+
+static FindOverlayTileGrid makeTileGrid(const FloatSize& containerSize, double deviceScale, double pageScale)
+{
+    double scale { deviceScale * pageScale };
+    bool isTiled { GraphicsLayerCA::sizeRequiresTiledLayer(containerSize, narrowPrecisionToFloat(pageScale)) };
+    double tileLength { tileSizeInDevicePixels / scale };
+    auto axis { [isTiled, pageScale, tileLength](double length) {
+        return FindOverlayTileAxis { length, isTiled ? paintUnitSize / pageScale : std::max(length, tileLength), tileLength };
+    } };
+    return { axis(containerSize.width()), axis(containerSize.height()), scale, pageScale, isTiled };
+}
+
+struct FindOverlayTileKey {
+    double scale { 0 };
+    FloatRect unitRect;
+    FloatRect tileRect;
+    bool drawsEachRect { false };
+    Vector<FloatRect> matchRects;
+
+    bool operator==(const FindOverlayTileKey&) const = default;
+};
+
+struct FindOverlayTile {
+    WTF_MAKE_STRUCT_TZONE_ALLOCATED(FindOverlayTile);
+
+    RetainPtr<CALayer> layer;
+    std::optional<FindOverlayTileKey> wantedKey;
+    std::optional<FindOverlayTileKey> paintedKey;
+    std::unique_ptr<FindOverlaySurface> surface;
+    std::optional<FindOverlayTileKey> rasterKey;
+    std::optional<FindOverlayTileKey> readyKey;
+    std::unique_ptr<FindOverlaySurface> readySurface;
+    bool isInCoverage { false };
+};
+
+struct FindOverlayTilePlane {
+    WTF_MAKE_STRUCT_TZONE_ALLOCATED(FindOverlayTilePlane);
+
+    FindOverlayTileGrid grid;
+    HashMap<IntPoint, UniqueRef<FindOverlayTile>> tiles;
+    HashMap<IntPoint, Vector<FloatRect>> unitMatchRects;
+    IntRect coverage;
+    Vector<FloatRect> holeRects;
+};
+
+struct FindOverlayRootSnapshot {
+    FrameIdentifier frameID;
+    FindOverlayDataGeneration generation;
+    bool isMainFrameRoot { false };
+    std::optional<AffineTransform> transformToContainer;
+    std::optional<FloatRect> clipRect;
+    Vector<FloatRect> rectsMappedUnderLock;
+
+    bool operator==(const FindOverlayRootSnapshot&) const = default;
+};
+
+struct FindOverlayUpdateInputs {
+    WTF_MAKE_STRUCT_TZONE_ALLOCATED(FindOverlayUpdateInputs);
+
+    Vector<FindOverlayRootSnapshot> roots;
+    FloatRect containerBounds;
+    FloatRect visibleRect;
+    double deviceScale { 1 };
+    double pageScale { 1 };
+    FindOverlayTileGrid grid;
+    IntRect coverage;
+    bool keepsRectsNearVisibleRect { false };
+};
+
+struct FindOverlayRasterJob {
+    FindOverlayRasterGeneration generation;
+    IntPoint tileIndex;
+    FindOverlayTileKey key;
+    Vector<FloatRect> unitMatchRects;
+    IntSize size;
+};
+
+struct FindOverlayRasterResult {
+    FindOverlayRasterGeneration generation;
+    IntPoint tileIndex;
+    FindOverlayTileKey key;
+    std::unique_ptr<FindOverlaySurface> surface;
+};
+
+WTF_MAKE_STRUCT_TZONE_ALLOCATED_IMPL(FindOverlaySurface);
+WTF_MAKE_STRUCT_TZONE_ALLOCATED_IMPL(FindOverlayTile);
+WTF_MAKE_STRUCT_TZONE_ALLOCATED_IMPL(FindOverlayTilePlane);
+WTF_MAKE_STRUCT_TZONE_ALLOCATED_IMPL(FindOverlayUpdateInputs);
+
+static std::unique_ptr<FindOverlaySurface> paintTile(const FindOverlayRasterJob& job)
+{
+    ASSERT(!isMainRunLoop());
+    return paintSurface(job.size, [&](GraphicsContext& context) {
+        context.scale(narrowPrecisionToFloat(job.key.scale));
+        context.translate(-job.key.tileRect.x(), -job.key.tileRect.y());
+        paintFindOverlay(context, enclosingIntRect(job.key.unitRect), job.unitMatchRects);
+    });
+}
+
+static bool hasSameTilesAndHoles(const FindOverlayUpdateInputs& previous, const FindOverlayUpdateInputs& inputs)
+{
+    return previous.roots == inputs.roots
+        && previous.containerBounds == inputs.containerBounds
+        && previous.grid == inputs.grid
+        && previous.coverage == inputs.coverage
+        && (!previous.keepsRectsNearVisibleRect || previous.visibleRect == inputs.visibleRect);
+}
+
+RemoteLayerTreeFindOverlay::RemoteLayerTreeFindOverlay(RemoteLayerTreeDrawingAreaProxyMac& drawingArea)
+    : m_drawingArea(drawingArea)
+    , m_rasterResultsTimer(RunLoop::mainSingleton(), "RemoteLayerTreeFindOverlay::RasterResultsTimer"_s, this, &RemoteLayerTreeFindOverlay::setNeedsRasterResultsUpdate)
+{
+}
+
+// Leave the container in the layer tree so that the old layer tree keeps showing the overlay during a process swap.
+RemoteLayerTreeFindOverlay::~RemoteLayerTreeFindOverlay()
+{
+    for (auto& completionHandler : std::exchange(m_statisticsCompletionHandlers, { }))
+        completionHandler({ });
+}
+
+RetainPtr<CALayer> RemoteLayerTreeFindOverlay::rootContentsLayer() const
+{
+    Ref drawingArea { m_drawingArea };
+    if (!drawingArea->hasRemoteLayerTreeHost())
+        return nullptr;
+
+    RefPtr node { drawingArea->remoteLayerTreeHost().nodeForID(m_rootContentsLayerID.asOptional()) };
+    if (!node || node->remoteContextHostingIdentifier())
+        return nullptr;
+    return node->layer();
+}
+
+void RemoteLayerTreeFindOverlay::ensureContainerLayer()
+{
+    if (m_containerLayer)
+        return;
+
+    m_containerLayer = adoptNS([[WKFindOverlayLayer alloc] init]);
+    configureLayer(m_containerLayer.get(), @"Find overlay");
+    [m_containerLayer setOpacity:0];
+
+    // The container fades in from transparent, so the dim and tile layers can stay empty until the dim surface is painted.
+    m_isPaintingDimSurface = true;
+    rasterQueue()->dispatch([weakThis = WeakPtr { *this }] mutable {
+        auto surface { paintSurface({ 1, 1 }, [](GraphicsContext& context) {
+            paintFindOverlay(context, { 0, 0, 1, 1 }, { });
+        }) };
+        RunLoop::mainSingleton().dispatch([weakThis = WTF::move(weakThis), surface = WTF::move(surface)] mutable {
+            if (CheckedPtr checkedThis = weakThis)
+                checkedThis->didPaintDimSurface(WTF::move(surface));
+        });
+    });
+}
+
+void RemoteLayerTreeFindOverlay::didPaintDimSurface(std::unique_ptr<FindOverlaySurface>&& surface)
+{
+    m_isPaintingDimSurface = false;
+    m_dimSurface = WTF::move(surface);
+    if (m_dimSurface) {
+        for (auto& layer : borrow(m_dimLayers))
+            [layer setContents:m_dimSurface->layerContents()];
+        if (m_mainPlane) {
+            for (auto& tile : m_mainPlane->tiles.values()) {
+                if (tile->layer && !tile->surface)
+                    [tile->layer setContents:m_dimSurface->layerContents()];
+            }
+        }
+    }
+    callStatisticsCompletionHandlersIfIdle();
+}
+
+bool RemoteLayerTreeFindOverlay::containerLayerIsInUse() const
+{
+    return m_isShown || [m_containerLayer animationForKey:fadeAnimationKey];
+}
+
+// Hit testing on the scrolling thread ignores the find overlay's layers because those layers have no RemoteLayerTreeNode.
+void RemoteLayerTreeFindOverlay::attachContainerLayer(CALayer *rootContentsLayer)
+{
+    // Insert the container below the main frame's document overlays so that those overlays are not dimmed.
+    RetainPtr<CALayer> documentOverlayRootLayer;
+    if (m_documentOverlayRootLayerID) {
+        documentOverlayRootLayer = m_drawingArea->remoteLayerTreeHost().layerForID(m_documentOverlayRootLayerID.asOptional());
+        if ([documentOverlayRootLayer superlayer] != rootContentsLayer)
+            documentOverlayRootLayer = nullptr;
+    }
+
+    RetainPtr sublayers { [rootContentsLayer sublayers] };
+    if (documentOverlayRootLayer) {
+        NSUInteger index { [sublayers indexOfObject:documentOverlayRootLayer.get()] };
+        if (!index || [sublayers objectAtIndex:index - 1] != m_containerLayer.get())
+            [rootContentsLayer insertSublayer:m_containerLayer.get() below:documentOverlayRootLayer.get()];
+    } else if ([sublayers lastObject] != m_containerLayer.get())
+        [rootContentsLayer addSublayer:m_containerLayer.get()];
+
+    CGRect frame { [rootContentsLayer bounds] };
+    if (!CGRectEqualToRect([m_containerLayer frame], frame))
+        [m_containerLayer setFrame:frame];
+}
+
+void RemoteLayerTreeFindOverlay::setRootContentsLayerID(std::optional<PlatformLayerIdentifier> layerID, std::optional<PlatformLayerIdentifier> documentOverlayRootLayerID)
+{
+    if (!layerID)
+        return;
+
+    m_rootContentsLayerID = *layerID;
+    m_documentOverlayRootLayerID = documentOverlayRootLayerID;
+    if (std::exchange(m_hasPendingShow, false)) {
+        show();
+        return;
+    }
+    if (!m_containerLayer || !containerLayerIsInUse())
+        return;
+
+    if (RetainPtr rootContentsLayer = this->rootContentsLayer())
+        attachContainerLayer(rootContentsLayer.get());
+}
+
+void RemoteLayerTreeFindOverlay::reset()
+{
+    m_hasPendingShow = false;
+    if (!m_rootContentsLayerID)
+        return;
+
+    m_rootContentsLayerID = std::nullopt;
+    m_documentOverlayRootLayerID = std::nullopt;
+    m_isShown = false;
+    m_hasPendingFadeOut = false;
+    if (!m_containerLayer)
+        return;
+
+    [m_containerLayer removeAnimationForKey:fadeAnimationKey];
+    [m_containerLayer setOpacity:0];
+    [m_containerLayer removeFromSuperlayer];
+    removeTiles();
+}
+
+void RemoteLayerTreeFindOverlay::show()
+{
+    if (m_isShown)
+        return;
+
+    // After a navigation to another process, the find reply can come before the first layer tree commit.
+    if (!m_rootContentsLayerID) {
+        m_hasPendingShow = true;
+        return;
+    }
+
+    m_isShown = true;
+    ensureContainerLayer();
+    if (RetainPtr rootContentsLayer = this->rootContentsLayer())
+        attachContainerLayer(rootContentsLayer.get());
+    animateOpacity(0, 1);
+    setNeedsUpdate();
+}
+
+void RemoteLayerTreeFindOverlay::hide()
+{
+    m_hasPendingShow = false;
+    if (!m_isShown)
+        return;
+
+    m_isShown = false;
+    animateOpacity(1, 0);
+}
+
+void RemoteLayerTreeFindOverlay::animateOpacity(float from, float to)
+{
+    RetainPtr animation { [CABasicAnimation animationWithKeyPath:@"opacity"] };
+    [animation setFromValue:@(from)];
+    [animation setToValue:@(to)];
+    [animation setDuration:PageOverlay::fadeAnimationDuration().seconds()];
+    [animation setTimingFunction:[CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut]];
+    if (!to)
+        [animation setDelegate:adoptNS([[WKFindOverlayFadeOutDelegate alloc] initWithFindOverlay:*this]).get()];
+
+    [m_containerLayer setOpacity:to];
+    m_hasPendingFadeOut = !to;
+    [m_containerLayer addAnimation:animation.get() forKey:fadeAnimationKey];
+}
+
+// The fade out also ends when Core Animation removes the fade early, as when the view leaves the window.
+void RemoteLayerTreeFindOverlay::fadeOutAnimationDidStop(bool finished)
+{
+    if (finished || ![m_containerLayer animationForKey:fadeAnimationKey])
+        fadeOutDidFinish();
+}
+
+void RemoteLayerTreeFindOverlay::fadeOutDidFinish()
+{
+    if (m_isShown || !std::exchange(m_hasPendingFadeOut, false))
+        return;
+
+    [m_containerLayer removeFromSuperlayer];
+    removeTiles();
+    updateDimLayers();
+}
+
+void RemoteLayerTreeFindOverlay::setNeedsUpdate()
+{
+    if (m_hasScheduledUpdate || !m_isShown)
+        return;
+
+    m_hasScheduledUpdate = true;
+    // A pre-commit handler added after the pre-commit phase starts would not run in this transaction.
+    auto phase { [CATransaction currentPhase] };
+    if (phase == kCATransactionPhaseNull || phase == kCATransactionPhasePreLayout) {
+        addPreCommitHandler();
+        return;
+    }
+
+    RunLoop::mainSingleton().dispatch([weakThis = WeakPtr { *this }] {
+        if (CheckedPtr checkedThis = weakThis)
+            checkedThis->addPreCommitHandler();
+    });
+}
+
+void RemoteLayerTreeFindOverlay::statisticsForTesting(CompletionHandler<void(Statistics&&)>&& completionHandler)
+{
+    if (!isIdleForTesting()) {
+        m_statisticsCompletionHandlers.append(WTF::move(completionHandler));
+        return;
+    }
+
+    auto statistics { m_statistics };
+    statistics.layerQueriesUnderLock = m_layerQueriesUnderLock;
+    statistics.dimLayers = m_dimLayers.size();
+    bool showsDimSurface { !m_dimLayers.isEmpty() };
+    if (m_mainPlane) {
+        statistics.rasterScale = m_mainPlane->grid.scale;
+        for (auto& tile : m_mainPlane->tiles.values()) {
+            if (tile->surface) {
+                ++statistics.paintedTiles;
+                statistics.backingBytes += tile->surface->totalBytes();
+            }
+            if (![tile->layer superlayer])
+                continue;
+            ++statistics.tileLayers;
+            if (m_dimSurface && [tile->layer contents] == m_dimSurface->layerContents())
+                showsDimSurface = true;
+        }
+    }
+    if (showsDimSurface && m_dimSurface && [m_containerLayer superlayer])
+        statistics.backingBytes += m_dimSurface->totalBytes();
+    completionHandler(WTF::move(statistics));
+}
+
+Vector<FloatRect> RemoteLayerTreeFindOverlay::holeRectsForTesting() const
+{
+    return m_mainPlane ? m_mainPlane->holeRects : Vector<FloatRect> { };
+}
+
+bool RemoteLayerTreeFindOverlay::isIdleForTesting() const
+{
+    if (m_hasScheduledUpdate || m_hasScheduledRasterResultsUpdate || m_isPaintingDimSurface)
+        return false;
+    // A job stays in flight while a test holds its result.
+    if (m_rasterJobsInFlight)
+        return m_rasterJobsInFlight == m_heldRasterResults.size();
+    if (!m_isShown || !m_mainPlane)
+        return true;
+    for (auto& [tileIndex, tile] : m_mainPlane->tiles) {
+        if (tile->readyKey || tileNeedsRaster(*m_mainPlane, tileIndex))
+            return false;
+    }
+    return true;
+}
+
+void RemoteLayerTreeFindOverlay::callStatisticsCompletionHandlersIfIdle()
+{
+    if (m_statisticsCompletionHandlers.isEmpty() || !isIdleForTesting())
+        return;
+    for (auto& completionHandler : std::exchange(m_statisticsCompletionHandlers, { }))
+        statisticsForTesting(WTF::move(completionHandler));
+}
+
+void RemoteLayerTreeFindOverlay::addPreCommitHandler()
+{
+    // Create an implicit transaction so that the handler runs even when no layer changed.
+    [CATransaction activate];
+    [CATransaction addCommitHandler:makeBlockPtr([weakThis = WeakPtr { *this }] {
+        if (CheckedPtr checkedThis = weakThis)
+            checkedThis->update();
+    }).get() forPhase:kCATransactionPhasePreCommit];
+}
+
+void RemoteLayerTreeFindOverlay::update()
+{
+    m_hasScheduledUpdate = false;
+    auto callStatisticsCompletionHandlers { makeScopeExit([checkedThis = CheckedPtr { this }] {
+        checkedThis->callStatisticsCompletionHandlersIfIdle();
+    }) };
+
+    RetainPtr rootContentsLayer { this->rootContentsLayer() };
+    if (!rootContentsLayer)
+        return;
+
+    Ref drawingArea { m_drawingArea };
+    RefPtr page { drawingArea->page() };
+    if (!page)
+        return;
+
+    // The holes stay unchanged while the overlay fades out.
+    if (!m_isShown)
+        return;
+
+    attachContainerLayer(rootContentsLayer.get());
+
+    RefPtr scrollingCoordinator { page->scrollingCoordinatorProxy() };
+    if (!scrollingCoordinator)
+        return;
+
+    auto& host { drawingArea->remoteLayerTreeHost() };
+    FindOverlayUpdateInputs inputs { .containerBounds = [m_containerLayer bounds], .deviceScale = page->deviceScaleFactor() };
+    double pageScale { 1 };
+    {
+        // Pre-commit handlers run before Core Animation takes its transaction lock, so taking the scrolling tree lock here matches the scrolling thread's lock order.
+        Locker locker { scrollingCoordinator->scrollingTreeLock() };
+
+        CALayer *containerLayer { m_containerLayer.get() };
+        RetainPtr mainFrameClipLayer { host.layerForID(drawingArea->mainFrameClipLayerID()) };
+        inputs.visibleRect = mainFrameClipLayer ? FloatRect { [containerLayer convertRect:[mainFrameClipLayer bounds] fromLayer:mainFrameClipLayer.get()] } : inputs.containerBounds;
+        if (mainFrameClipLayer)
+            ++m_layerQueriesUnderLock;
+
+        // With delegated page scaling the page scale is a transform above the root contents layer.
+        if (RetainPtr rootLayer = host.rootLayer()) {
+            ++m_layerQueriesUnderLock;
+            double scale { [containerLayer convertRect:CGRectMake(0, 0, 1, 1) toLayer:rootLayer.get()].size.width };
+            if (std::isfinite(scale) && scale > 0)
+                pageScale = scale;
+            if (auto exposedRect = page->viewExposedRect())
+                inputs.visibleRect.intersect(FloatRect { [containerLayer convertRect:*exposedRect fromLayer:rootLayer.get()] });
+        }
+
+        inputs.roots = snapshotRoots(rootContentsLayer.get(), inputs.visibleRect);
+    }
+
+    inputs.pageScale = pageScale;
+    inputs.grid = makeTileGrid(inputs.containerBounds.size(), inputs.deviceScale, inputs.pageScale);
+    FloatRect visibleRect { intersection(inputs.visibleRect, inputs.containerBounds) };
+    if (tilesAreBoundedByView(inputs.grid, inputs.containerBounds.size(), visibleRect.size(), drawingArea->size()))
+        inputs.coverage = inputs.grid.tilesMeeting(visibleRect);
+
+    applyRasterResults();
+    if (m_lastUpdateInputs && hasSameTilesAndHoles(*m_lastUpdateInputs, inputs)) {
+        ++m_statistics.skippedUpdates;
+        scheduleRasters();
+        return;
+    }
+
+    ++m_statistics.mappingPasses;
+    updateMainPlane(inputs);
+    m_lastUpdateInputs = makeUnique<FindOverlayUpdateInputs>(WTF::move(inputs));
+    updateDimLayers();
+    scheduleRasters();
+}
+
+Vector<FindOverlayRootSnapshot> RemoteLayerTreeFindOverlay::snapshotRoots(CALayer *rootContentsLayer, const FloatRect& visibleRect) const
+{
+    Ref drawingArea { m_drawingArea };
+    RefPtr page { drawingArea->page() };
+    if (!page)
+        return { };
+
+    auto& host { drawingArea->remoteLayerTreeHost() };
+    CALayer *containerLayer { m_containerLayer.get() };
+    Vector<FindOverlayRootSnapshot> roots;
+    for (RefPtr frame = page->mainFrame(); frame; frame = frame->traverseNext().frame) {
+        auto& findOverlayData { frame->findOverlayData() };
+        if (!findOverlayData || findOverlayData->matchRects.isEmpty())
+            continue;
+
+        RetainPtr layer { host.layerForID(findOverlayData->rootContentsLayerID) };
+        if (!layer)
+            continue;
+
+        // Like the web process painter, round out and clip the holes of roots other than the main frame.
+        FindOverlayRootSnapshot root { .frameID = frame->frameID(), .generation = frame->findOverlayDataGeneration(), .isMainFrameRoot = layer.get() == rootContentsLayer };
+        if (!root.isMainFrameRoot) {
+            root.clipRect = visibleRect;
+            CALayer *ancestor { layer.get() };
+            for (; ancestor && ancestor != rootContentsLayer; ancestor = [ancestor superlayer]) {
+                if (![ancestor masksToBounds])
+                    continue;
+                root.clipRect->intersect([containerLayer convertRect:[ancestor bounds] fromLayer:ancestor]);
+                ++m_layerQueriesUnderLock;
+            }
+            if (!ancestor)
+                continue;
+        }
+
+        root.transformToContainer = affineTransformToContainer(layer.get(), rootContentsLayer, containerLayer);
+        m_layerQueriesUnderLock += 3;
+        if (!root.transformToContainer) {
+            root.rectsMappedUnderLock = findOverlayData->matchRects.map([&](auto& rect) -> FloatRect {
+                return [containerLayer convertRect:rect fromLayer:layer.get()];
+            });
+            m_layerQueriesUnderLock += findOverlayData->matchRects.size();
+        }
+        roots.append(WTF::move(root));
+    }
+    return roots;
+}
+
+Vector<FloatRect> RemoteLayerTreeFindOverlay::mapMatchRects(FindOverlayUpdateInputs& inputs, const FloatRect& matchSearchRect) const
+{
+    Vector<FloatRect> matchRects;
+    for (auto& root : borrow(inputs.roots)) {
+        RefPtr frame { WebFrameProxy::webFrame(root.frameID) };
+        if (!frame)
+            continue;
+        auto& findOverlayData { frame->findOverlayData() };
+        if (!findOverlayData)
+            continue;
+
+        auto addRect { [&root, &matchSearchRect, &matchRects](FloatRect mappedRect) {
+            if (!hasFiniteCoordinates(mappedRect))
+                return;
+            if (root.clipRect) {
+                mappedRect = enclosingIntRect(mappedRect);
+                mappedRect.intersect(*root.clipRect);
+            }
+            if (mappedRect.intersects(matchSearchRect))
+                matchRects.append(mappedRect);
+        } };
+
+        if (!root.transformToContainer) {
+            for (auto& rect : borrow(root.rectsMappedUnderLock))
+                addRect(rect);
+            continue;
+        }
+
+        FloatRect matchSearchRectInContainer { matchSearchRect };
+        matchSearchRectInContainer.inflate(1);
+        auto inverse { root.transformToContainer->inverse() };
+        FloatRect matchSearchRectInRoot { inverse ? inverse->mapRect(matchSearchRectInContainer) : FloatRect::infiniteRect() };
+        for (auto& rect : borrow(findOverlayData->matchRects)) {
+            if (rect.intersects(matchSearchRectInRoot))
+                addRect(mapRect(*root.transformToContainer, rect));
+        }
+    }
+
+    constexpr auto maximumMatchRectCount { RemoteLayerTreeTransaction::FindOverlayData::maximumMatchRectCount };
+    if (matchRects.size() <= maximumMatchRectCount)
+        return matchRects;
+
+    inputs.keepsRectsNearVisibleRect = true;
+    RemoteLayerTreeTransaction::FindOverlayData::removeMatchRectsFarthestFrom(inputs.visibleRect, matchRects);
+    return matchRects;
+}
+
+void RemoteLayerTreeFindOverlay::updateMainPlane(FindOverlayUpdateInputs& inputs)
+{
+    if (!m_mainPlane || !m_mainPlane->grid.hasSameTiling(inputs.grid)) {
+        removeTiles();
+        m_mainPlane = makeUnique<FindOverlayTilePlane>(FindOverlayTilePlane { .grid = inputs.grid });
+    }
+
+    auto& plane { *m_mainPlane };
+    plane.grid = inputs.grid;
+
+    FloatRect matchSearchRect;
+    if (auto units = inputs.grid.unitsOfTiles(inputs.coverage); !units.isEmpty())
+        matchSearchRect = findOverlayMatchSearchRect(enclosingIntRect(unionRect(inputs.grid.unitRect(units.minXMinYCorner()), inputs.grid.unitRect(units.maxXMaxYCorner() - IntSize { 1, 1 }))));
+    updateTilePlane(plane, inputs, mapMatchRects(inputs, matchSearchRect));
+}
+
+void RemoteLayerTreeFindOverlay::updateTilePlane(FindOverlayTilePlane& plane, const FindOverlayUpdateInputs& inputs, Vector<FloatRect>&& matchRects)
+{
+    auto& grid { plane.grid };
+    plane.coverage = inputs.coverage;
+
+    // Paint each unit with the match rects that the web process would use for a tile with the same rect.
+    HashMap<IntPoint, Vector<FloatRect>> unitMatchRects;
+    auto coverageUnits { grid.unitsOfTiles(inputs.coverage) };
+    for (auto& rect : borrow(matchRects)) {
+        // One more pixel covers the rounding out of each unit's rect.
+        FloatRect candidateRect { findOverlayMatchSearchRect(enclosingIntRect(rect)) };
+        candidateRect.inflate(1);
+        auto unitIndices { intersection(grid.unitsMeeting(candidateRect), coverageUnits) };
+        for (int y = unitIndices.y(); y < unitIndices.maxY(); ++y) {
+            for (int x = unitIndices.x(); x < unitIndices.maxX(); ++x) {
+                if (rect.intersects(findOverlayMatchSearchRect(enclosingIntRect(grid.unitRect({ x, y })))))
+                    unitMatchRects.add({ x, y }, Vector<FloatRect> { }).iterator->value.append(rect);
+            }
+        }
+    }
+
+    // PathUtilities joins touching rects into one path, so a tile gets every rect of each touching group that reaches the tile.
+    auto reachesTile { [](const FloatRect& matchRect, const FloatRect& tileRect) {
+        return findOverlayMatchDecorationRect(matchRect).intersects(tileRect);
+    } };
+    HashMap<IntPoint, Vector<FloatRect>> tileMatchRects;
+    for (auto& [unitIndex, rects] : unitMatchRects) {
+        auto unitTiles { intersection(grid.tilesOfUnit(unitIndex), inputs.coverage) };
+        if (rects.size() > PathUtilities::maximumShrinkWrappedRectCount) {
+            for (auto& rect : borrow(rects)) {
+                auto tiles { intersection(grid.tilesMeeting(findOverlayMatchDecorationRect(rect)), unitTiles) };
+                for (int y = tiles.y(); y < tiles.maxY(); ++y) {
+                    for (int x = tiles.x(); x < tiles.maxX(); ++x) {
+                        if (reachesTile(rect, grid.tileRect({ x, y })))
+                            tileMatchRects.add({ x, y }, Vector<FloatRect> { }).iterator->value.append(rect);
+                    }
+                }
+            }
+            continue;
+        }
+
+        Vector<size_t> parents { rects.size(), [](size_t index) {
+            return index;
+        } };
+        auto findRoot { [&parents](size_t index) {
+            while (parents[index] != index)
+                index = parents[index] = parents[parents[index]];
+            return index;
+        } };
+        for (size_t i = 0; i < rects.size(); ++i) {
+            FloatRect rect { rects[i] };
+            rect.inflate(0.5);
+            for (size_t j = i + 1; j < rects.size(); ++j) {
+                if (rect.intersects(rects[j]))
+                    parents[std::max(findRoot(i), findRoot(j))] = std::min(findRoot(i), findRoot(j));
+            }
+        }
+        for (int y = unitTiles.y(); y < unitTiles.maxY(); ++y) {
+            for (int x = unitTiles.x(); x < unitTiles.maxX(); ++x) {
+                FloatRect tileRect { grid.tileRect({ x, y }) };
+                Vector<size_t> reachingRoots;
+                for (size_t i = 0; i < rects.size(); ++i) {
+                    if (reachesTile(borrow(rects)[i], tileRect))
+                        reachingRoots.append(findRoot(i));
+                }
+                Vector<FloatRect> rectsForTile;
+                for (size_t i = 0; i < rects.size(); ++i) {
+                    if (reachingRoots.contains(findRoot(i)))
+                        rectsForTile.append(borrow(rects)[i]);
+                }
+                if (!rectsForTile.isEmpty())
+                    tileMatchRects.add({ x, y }, WTF::move(rectsForTile));
+            }
+        }
+    }
+
+    for (auto& tile : plane.tiles.values()) {
+        tile->isInCoverage = false;
+        tile->wantedKey = std::nullopt;
+    }
+
+    for (int y = inputs.coverage.y(); y < inputs.coverage.maxY(); ++y) {
+        for (int x = inputs.coverage.x(); x < inputs.coverage.maxX(); ++x) {
+            IntPoint tileIndex { x, y };
+            auto& tile { plane.tiles.ensure(tileIndex, [] {
+                return makeUniqueRef<FindOverlayTile>();
+            }).iterator->value.get() };
+            tile.isInCoverage = true;
+
+            auto rects { tileMatchRects.take(tileIndex) };
+            if (rects.isEmpty())
+                continue;
+
+            auto unitIndex { grid.unitForTile(tileIndex) };
+            bool drawsEachRect { unitMatchRects.find(unitIndex)->value.size() > PathUtilities::maximumShrinkWrappedRectCount };
+            tile.wantedKey = FindOverlayTileKey { grid.scale, grid.unitRect(unitIndex), grid.tileRect(tileIndex), drawsEachRect, WTF::move(rects) };
+        }
+    }
+
+    plane.tiles.removeIf([](auto& entry) {
+        if (entry.value->isInCoverage)
+            return false;
+        [entry.value->layer removeFromSuperlayer];
+        return true;
+    });
+
+    for (auto& [tileIndex, tile] : plane.tiles) {
+        if (!tile->isInCoverage)
+            continue;
+        if (!tile->wantedKey || (tile->paintedKey && tile->paintedKey->tileRect != tile->wantedKey->tileRect)) {
+            tile->paintedKey = std::nullopt;
+            tile->surface = nullptr;
+        }
+        updateTileLayer(plane, tileIndex);
+    }
+
+    plane.unitMatchRects = WTF::move(unitMatchRects);
+    plane.holeRects = WTF::move(matchRects);
+}
+
+void RemoteLayerTreeFindOverlay::updateTileLayer(FindOverlayTilePlane& plane, const IntPoint& tileIndex)
+{
+    auto& tile { plane.tiles.find(tileIndex)->value.get() };
+    if (!tile.layer) {
+        tile.layer = adoptNS([[CALayer alloc] init]);
+        configureLayer(tile.layer.get(), @"Find overlay tile");
+    }
+
+    FloatRect tileRect { plane.grid.tileRect(tileIndex) };
+    CALayer *layer { tile.layer.get() };
+    if (tile.surface) {
+        // The surface covers whole device pixels, so a tile at the edge of the container can reach slightly past the container.
+        FloatSize size { tile.surface->size() };
+        size.scale(1 / plane.grid.scale);
+        FloatRect frame { tileRect.location(), size };
+        if ([layer contents] != tile.surface->layerContents())
+            [layer setContents:tile.surface->layerContents()];
+        if ([layer contentsScale] != plane.grid.scale)
+            [layer setContentsScale:plane.grid.scale];
+        if (![[layer magnificationFilter] isEqualToString:kCAFilterLinear])
+            [layer setMagnificationFilter:kCAFilterLinear];
+        if (!CGRectEqualToRect([layer frame], frame))
+            [layer setFrame:frame];
+    } else {
+        if (m_dimSurface && [layer contents] != m_dimSurface->layerContents())
+            [layer setContents:m_dimSurface->layerContents()];
+        if ([layer contentsScale] != 1)
+            [layer setContentsScale:1];
+        if (![[layer magnificationFilter] isEqualToString:kCAFilterNearest])
+            [layer setMagnificationFilter:kCAFilterNearest];
+        if (!CGRectEqualToRect([layer frame], tileRect))
+            [layer setFrame:tileRect];
+    }
+
+    if ([layer superlayer] != m_containerLayer.get())
+        [m_containerLayer addSublayer:layer];
+}
+
+bool RemoteLayerTreeFindOverlay::tileWaitsForRaster(const FindOverlayTilePlane& plane, const IntPoint& tileIndex) const
+{
+    auto& tile { plane.tiles.find(tileIndex)->value.get() };
+    return tile.wantedKey && tile.paintedKey != tile.wantedKey && tile.readyKey != tile.wantedKey;
+}
+
+bool RemoteLayerTreeFindOverlay::tileNeedsRaster(const FindOverlayTilePlane& plane, const IntPoint& tileIndex) const
+{
+    return !plane.tiles.find(tileIndex)->value->rasterKey && tileWaitsForRaster(plane, tileIndex);
+}
+
+void RemoteLayerTreeFindOverlay::scheduleRasters()
+{
+    if (!m_isShown || !m_mainPlane)
+        return;
+
+    auto& plane { *m_mainPlane };
+    for (auto& [tileIndex, tile] : plane.tiles) {
+        if (!tileNeedsRaster(plane, tileIndex))
+            continue;
+        tile->rasterKey = tile->wantedKey;
+        FindOverlayRasterJob job { m_rasterGeneration, tileIndex, *tile->wantedKey, plane.unitMatchRects.get(plane.grid.unitForTile(tileIndex)), plane.grid.tileSurfaceSize(tileIndex) };
+        ++m_rasterJobsInFlight;
+        rasterQueue()->dispatch([weakThis = WeakPtr { *this }, job = WTF::move(job)] mutable {
+            auto surface { paintTile(job) };
+            RunLoop::mainSingleton().dispatch([weakThis = WTF::move(weakThis), result = FindOverlayRasterResult { job.generation, job.tileIndex, WTF::move(job.key), WTF::move(surface) }] mutable {
+                if (CheckedPtr checkedThis = weakThis)
+                    checkedThis->didRasterizeTile(WTF::move(result));
+            });
+        });
+    }
+}
+
+// An older raster with other match rects can stand in until the wanted raster is ready.
+static bool canShowInstead(const FindOverlayTileKey& paintedKey, const FindOverlayTileKey& wantedKey)
+{
+    return paintedKey.scale == wantedKey.scale && paintedKey.tileRect == wantedKey.tileRect && paintedKey.unitRect == wantedKey.unitRect;
+}
+
+bool RemoteLayerTreeFindOverlay::hasVisibleTileWaitingForRaster() const
+{
+    if (!m_mainPlane)
+        return false;
+    // The main plane only has tiles that meet the visible rect.
+    for (auto& tileIndex : m_mainPlane->tiles.keys()) {
+        if (tileWaitsForRaster(*m_mainPlane, tileIndex))
+            return true;
+    }
+    return false;
+}
+
+void RemoteLayerTreeFindOverlay::didRasterizeTile(FindOverlayRasterResult&& result)
+{
+    if (m_holdsRasterResultsForTesting) {
+        m_heldRasterResults.append(WTF::move(result));
+        callStatisticsCompletionHandlersIfIdle();
+        return;
+    }
+
+    --m_rasterJobsInFlight;
+    ++m_statistics.rasterCount;
+
+    bool isReady { false };
+    if (auto* plane = result.generation == m_rasterGeneration ? m_mainPlane.get() : nullptr) {
+        if (auto iterator = plane->tiles.find(result.tileIndex); iterator != plane->tiles.end() && iterator->value->rasterKey == result.key) {
+            iterator->value->rasterKey = std::nullopt;
+            if (m_isShown && iterator->value->wantedKey && canShowInstead(result.key, *iterator->value->wantedKey)) {
+                iterator->value->readyKey = WTF::move(result.key);
+                iterator->value->readySurface = WTF::move(result.surface);
+                isReady = true;
+            }
+        }
+    }
+    if (isReady) {
+        if (!hasVisibleTileWaitingForRaster())
+            setNeedsRasterResultsUpdate();
+        else if (!m_hasScheduledUpdate && !m_hasScheduledRasterResultsUpdate && !m_rasterResultsTimer.isActive())
+            m_rasterResultsTimer.startOneShot(rasterResultsDelay);
+    } else
+        ++m_statistics.droppedRasterResults;
+
+    scheduleRasters();
+    callStatisticsCompletionHandlersIfIdle();
+}
+
+// Raster results arrive and the timer fires outside a Core Animation commit, so the pre-commit handler can be added at once.
+void RemoteLayerTreeFindOverlay::setNeedsRasterResultsUpdate()
+{
+    if (!m_isShown || m_hasScheduledUpdate || m_hasScheduledRasterResultsUpdate)
+        return;
+
+    m_hasScheduledRasterResultsUpdate = true;
+    [CATransaction activate];
+    [CATransaction addCommitHandler:makeBlockPtr([weakThis = WeakPtr { *this }] {
+        if (CheckedPtr checkedThis = weakThis)
+            checkedThis->updateRasterResults();
+    }).get() forPhase:kCATransactionPhasePreCommit];
+}
+
+// Unlike update(), does not read the layer tree because finished rasters only change tile contents.
+void RemoteLayerTreeFindOverlay::updateRasterResults()
+{
+    if (!std::exchange(m_hasScheduledRasterResultsUpdate, false) || !m_isShown)
+        return;
+
+    applyRasterResults();
+    scheduleRasters();
+    callStatisticsCompletionHandlersIfIdle();
+}
+
+void RemoteLayerTreeFindOverlay::setHoldsRasterResultsForTesting(bool holdsRasterResults)
+{
+    m_holdsRasterResultsForTesting = holdsRasterResults;
+    if (holdsRasterResults)
+        return;
+    for (auto& result : std::exchange(m_heldRasterResults, { }))
+        didRasterizeTile(WTF::move(result));
+}
+
+// Each tile has at most one raster in flight, so a raster result is newer than what the tile shows.
+void RemoteLayerTreeFindOverlay::applyRasterResults()
+{
+    m_rasterResultsTimer.stop();
+    if (!m_mainPlane)
+        return;
+    for (auto& [tileIndex, tile] : m_mainPlane->tiles) {
+        auto readyKey { std::exchange(tile->readyKey, std::nullopt) };
+        auto readySurface { std::exchange(tile->readySurface, nullptr) };
+        if (!readyKey || !tile->wantedKey || !canShowInstead(*readyKey, *tile->wantedKey) || tile->paintedKey == tile->wantedKey)
+            continue;
+        tile->paintedKey = WTF::move(readyKey);
+        tile->surface = WTF::move(readySurface);
+        updateTileLayer(*m_mainPlane, tileIndex);
+    }
+}
+
+void RemoteLayerTreeFindOverlay::removeTiles()
+{
+    m_rasterGeneration.increment();
+    if (m_mainPlane) {
+        for (auto& tile : m_mainPlane->tiles.values())
+            [tile->layer removeFromSuperlayer];
+    }
+    m_mainPlane = nullptr;
+    m_lastUpdateInputs = nullptr;
+}
+
+void RemoteLayerTreeFindOverlay::updateDimLayers()
+{
+    if (!m_containerLayer)
+        return;
+
+    FloatRect bounds { [m_containerLayer bounds] };
+    FloatRect coveredRect { m_mainPlane ? intersection(m_mainPlane->grid.rectOfTiles(m_mainPlane->coverage), bounds) : FloatRect { } };
+    Vector<FloatRect, 4> dimRects { coveredRect.isEmpty() ? Vector<FloatRect, 4> { bounds } : rectsAround(bounds, coveredRect) };
+
+    while (m_dimLayers.size() > dimRects.size())
+        [m_dimLayers.takeLast() removeFromSuperlayer];
+    while (m_dimLayers.size() < dimRects.size()) {
+        RetainPtr layer { adoptNS([[CALayer alloc] init]) };
+        configureLayer(layer.get(), @"Find overlay dim");
+        [layer setMagnificationFilter:kCAFilterNearest];
+        if (m_dimSurface)
+            [layer setContents:m_dimSurface->layerContents()];
+        [m_containerLayer addSublayer:layer.get()];
+        m_dimLayers.append(WTF::move(layer));
+    }
+    for (size_t i = 0; i < dimRects.size(); ++i) {
+        if (!CGRectEqualToRect([m_dimLayers[i] frame], dimRects[i]))
+            [m_dimLayers[i] setFrame:dimRects[i]];
+    }
+}
+
+} // namespace WebKit
+
+#endif // PLATFORM(MAC)

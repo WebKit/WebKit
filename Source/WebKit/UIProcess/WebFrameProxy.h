@@ -54,6 +54,12 @@
 #include <WebCore/ContentFilterUnblockHandler.h>
 #endif
 
+#if PLATFORM(MAC)
+#include <WebCore/FloatRect.h>
+#include <WebCore/PlatformLayerIdentifier.h>
+#include <wtf/MonotonicObjectIdentifier.h>
+#endif
+
 namespace API {
 class Data;
 class Navigation;
@@ -138,6 +144,11 @@ struct FrameTreeNodeData;
 struct JSHandleInfo;
 struct SharedPreferencesForWebProcess;
 struct WebsitePoliciesData;
+
+#if PLATFORM(MAC)
+struct FindOverlayDataGenerationType;
+using FindOverlayDataGeneration = MonotonicObjectIdentifier<FindOverlayDataGenerationType>;
+#endif
 
 class WebFrameProxy : public API::ObjectImpl<API::Object::Type::Frame>, public IPC::MessageReceiver {
 public:
@@ -344,6 +355,20 @@ public:
     const WebCore::FrameViewportInfo& frameViewportInfo() const LIFETIME_BOUND { return m_frameViewportInfo; }
     void setFrameViewportInfo(const WebCore::FrameViewportInfo& viewportInfo) { m_frameViewportInfo = viewportInfo; }
 
+#if PLATFORM(MAC)
+    struct FindOverlayData {
+        WebCore::PlatformLayerIdentifier rootContentsLayerID;
+        Vector<WebCore::FloatRect> matchRects;
+
+        bool operator==(const FindOverlayData&) const = default;
+    };
+    FindOverlayDataGeneration findOverlayDataGeneration() const { return m_findOverlayDataGeneration; }
+    const std::optional<FindOverlayData>& findOverlayData() const LIFETIME_BOUND { return m_findOverlayData; }
+    void setFindOverlayData(WebCore::PlatformLayerIdentifier rootContentsLayerID, Vector<WebCore::FloatRect>&& matchRects);
+    void clearFindOverlayData();
+    unsigned receivedFindOverlayDataCountForTesting() const { return m_receivedFindOverlayDataCount; }
+#endif
+
     void takeSnapshotOfNode(WebCore::JSHandleIdentifier, CompletionHandler<void(std::optional<WebCore::ShareableBitmapHandle>&&)>&&);
 
     void didReceiveMessage(IPC::Connection&, IPC::Decoder&);
@@ -418,6 +443,11 @@ private:
     std::optional<WebCore::IntRect> m_remoteFrameRect;
     WebCore::FrameGeometrySyncData m_frameGeometry;
     WebCore::FrameViewportInfo m_frameViewportInfo;
+#if PLATFORM(MAC)
+    std::optional<FindOverlayData> m_findOverlayData;
+    FindOverlayDataGeneration m_findOverlayDataGeneration;
+    unsigned m_receivedFindOverlayDataCount { 0 };
+#endif
     WebCore::SandboxFlags m_effectiveSandboxFlags;
     MonotonicTime m_lastActivationTimestamp { -MonotonicTime::infinity() };
     WebCore::ReferrerPolicy m_effectiveReferrerPolicy { WebCore::ReferrerPolicy::EmptyString };
