@@ -1286,6 +1286,36 @@ No pre-PR checks to run""")
             ],
         )
 
+    def test_github_update_bugzilla(self):
+        with OutputCapture(), mocks.remote.GitHub(projects=bmocks.PROJECTS) as remote, bmocks.Bugzilla(
+                self.BUGZILLA.split('://')[-1],
+                projects=bmocks.PROJECTS, issues=bmocks.ISSUES,
+                environment=Environment(
+                    BUGS_EXAMPLE_COM_USERNAME='tcontributor@example.com',
+                    BUGS_EXAMPLE_COM_PASSWORD='password',
+                )), patch(
+            'webkitbugspy.Tracker._trackers', [bugzilla.Tracker(self.BUGZILLA)],
+        ), mocks.local.Git(
+            self.path, remote=f'https://{remote.remote}',
+            remotes=dict(fork=f'https://{remote.hosts[0]}/Contributor/WebKit'),
+        ) as repo, mocks.local.Svn():
+            repo.staged['added.txt'] = 'added'
+            self.assertEqual(0, program.main(
+                args=('pull-request', '-i', 'https://bugs.example.com/show_bug.cgi?id=1', '--no-history'),
+                path=self.path,
+            ))
+            remote.pull_requests[0]['assignees'] = [dict(login='username')]
+            repo.remotes['fork/main'] = repo.remotes['origin/main'][:-1]
+            repo.staged['added.txt'] = 'diff'
+            with patch.object(remote, 'request', wraps=remote.request) as request:
+                self.assertEqual(0, program.main(
+                    args=('pull-request', '--no-history'),
+                    path=self.path,
+                ))
+
+            self.assertEqual(len([call for call in request.call_args_list if call.args[0] == 'GET' and '/issues/' in call.args[1]]), 1)
+            self.assertEqual(repo.remotes['fork/main'], repo.remotes['origin/main'])
+
     def test_github_existing_branch_bugzilla(self):
         with OutputCapture(level=logging.INFO) as captured, mocks.remote.GitHub(
                 projects=bmocks.PROJECTS) as remote, bmocks.Bugzilla(

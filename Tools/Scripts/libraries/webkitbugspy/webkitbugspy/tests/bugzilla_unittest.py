@@ -1645,6 +1645,45 @@ What component in 'WebKit' should the bug be associated with?:
 
         self.assertEqual(captured.stdout.getvalue(), '')
 
+    def test_cc_radar_already_linked(self):
+        issues_in_radar = [dict(
+            title='Bug which is already linked to a radar',
+            timestamp=1639536160,
+            opened=True,
+            creator=mocks.USERS['Tim Contributor'],
+            assignee=mocks.USERS['Tim Contributor'],
+            description='A test issue\n<rdar://problem/1>',
+            project='WebKit',
+            component='Text',
+            version='Other',
+            keywords=['InRadar'],
+            comments=[],
+            watchers=[
+                mocks.USERS['Tim Contributor'],
+                mocks.USERS['Radar WebKit Bug Importer'],
+            ],
+        )]
+        with OutputCapture(level=logging.INFO), mocks.Bugzilla(
+            self.URL.split('://')[1], environment=wkmocks.Environment(
+                BUGS_EXAMPLE_COM_USERNAME='tcontributor@example.com',
+                BUGS_EXAMPLE_COM_PASSWORD='password',
+            ), users=mocks.USERS, issues=issues_in_radar, projects=mocks.PROJECTS,
+        ) as mock, mocks.Radar(
+            users=mocks.USERS, issues=mocks.ISSUES, projects=mocks.PROJECTS,
+        ), wkmocks.Time:
+            radar_tracker = radar.Tracker()
+            bugzilla_tracker = bugzilla.Tracker(self.URL, radar_importer=mocks.USERS['Radar WebKit Bug Importer'])
+
+            with patch('webkitbugspy.Tracker._trackers', [radar_tracker, bugzilla_tracker]):
+                rdar = Tracker.from_string('<rdar://1>')
+                with patch.object(mock, 'request', wraps=mock.request) as request:
+                    self.assertEqual(bugzilla_tracker.issue(1).cc_radar(block=True, radar=rdar), rdar)
+                self.assertEqual([call for call in request.call_args_list if call.args[0] != 'GET'], [])
+
+                mock.issues[1]['watchers'].remove(mocks.USERS['Radar WebKit Bug Importer'])
+                bugzilla_tracker.issue(1).cc_radar(block=True, radar=rdar)
+                self.assertIn(mocks.USERS['Radar WebKit Bug Importer'], bugzilla_tracker.issue(1).watchers)
+
     def test_milestone(self):
         with mocks.Bugzilla(self.URL.split('://')[1], issues=mocks.ISSUES):
             tracker = bugzilla.Tracker(self.URL)

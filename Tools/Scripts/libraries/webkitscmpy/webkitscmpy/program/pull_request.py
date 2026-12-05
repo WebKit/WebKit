@@ -524,6 +524,7 @@ class PullRequest(Command):
             'webkitscmpy.auto-rebase-branch',
             repository.config().get('pull.rebase', 'true'),
         ) == 'true'
+        rebased_remote = source_remote if rebasing else None
 
         if rebasing:
             log.info("Rebasing '{}' on '{}'...".format(repository.branch, branch_point.branch))
@@ -701,9 +702,9 @@ class PullRequest(Command):
                         return 1
 
         # Remove any active labels
-        if existing_pr and existing_pr._metadata and existing_pr._metadata.get('issue'):
+        pr_issue = existing_pr._metadata.get('issue') if existing_pr and existing_pr._metadata else None
+        if pr_issue:
             log.info("Checking PR labels for active labels...")
-            pr_issue = existing_pr._metadata['issue']
             labels = pr_issue.labels
             did_change = False
             labels_to_add = []
@@ -748,13 +749,19 @@ class PullRequest(Command):
             if isinstance(fork_remote, remote.GitHub):
                 log.info("Updating '{}' on '{}'".format(branch_point.branch, fork_remote.url))
                 with OutputCapture():
-                    did_update_branch = fork_remote.request(
+                    merge = fork_remote.request(
                         method='POST', path='merge-upstream',
                         json=dict(branch=branch_point.branch),
                         authenticated=True,
-                    ) is not None
-                if did_update_branch and run([repository.executable(), 'fetch', target, branch_point.branch], cwd=repository.root_path, capture_output=True).returncode:
-                    sys.stderr.write("Failed to fetch '{}' for '{}.' Error is non fatal, continuing...\n".format(target, branch_point.branch))
+                    )
+                did_update_branch = merge is not None
+                if did_update_branch:
+                    if source_remote == rebased_remote and merge.get('merge_type') == 'fast-forward':
+                        action, command = 'update', ['update-ref', f'refs/remotes/{target}/{branch_point.branch}', f'refs/remotes/{source_remote}/{branch_point.branch}']
+                    else:
+                        action, command = 'fetch', ['fetch', target, branch_point.branch]
+                    if run([repository.executable()] + command, cwd=repository.root_path, capture_output=True).returncode:
+                        sys.stderr.write(f"Failed to {action} '{target}' for '{branch_point.branch}.' Error is non fatal, continuing...\n")
             if not did_update_branch and rebasing:
                 log.info("Syncing '{}' to remote '{}'".format(branch_point.branch, target))
                 if run([repository.executable(), 'push', target, '{branch}:{branch}'.format(branch=branch_point.branch)], cwd=repository.root_path, env=push_env).returncode:
@@ -858,7 +865,7 @@ class PullRequest(Command):
 
         if issue and pr._metadata and pr._metadata.get('issue'):
             log.info('Syncing PR labels with issue component...')
-            pr_issue = pr._metadata['issue']
+            pr_issue = pr_issue or pr._metadata['issue']
             project = pr_issue.tracker.name
             component = issue.component
             if pr_issue.component == component or component not in pr_issue.tracker.projects.get(project, {}).get('components', {}):

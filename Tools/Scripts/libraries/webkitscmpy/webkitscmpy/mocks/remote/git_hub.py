@@ -660,6 +660,6 @@ class GitHub(bmocks.GitHub):
 
         # Update fork
         if method == 'POST' and auth and stripped_url.endswith('/merge-upstream'):
-            return mocks.Response.fromJson({}, url=url)
+            return mocks.Response.fromJson(dict(merge_type='fast-forward'), url=url)
 
         return super(GitHub, self).request(method, url, data=data, params=params, auth=auth, json=json, **kwargs)

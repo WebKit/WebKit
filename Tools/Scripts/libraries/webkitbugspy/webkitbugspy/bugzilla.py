@@ -864,6 +864,8 @@ class Tracker(GenericTracker):
         if radar and isinstance(radar.tracker, RadarTracker):
             if radar not in (issue.references or []):
                 comment_to_make = '<rdar://problem/{}>'.format(radar.id)
+            elif not user_to_cc and 'InRadar' in (issue.keywords or []):
+                return radar
             keyword_to_add = 'InRadar'
             if not user_to_cc and comment_to_make:
                 tracked_bug = None
