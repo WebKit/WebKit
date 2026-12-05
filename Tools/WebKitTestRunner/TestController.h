@@ -677,6 +677,10 @@ private:
     WKRetainPtr<WKTypeRef> handleAXCopyAttributeValueAsSize(WKDictionaryRef);
     WKRetainPtr<WKTypeRef> handleAXSearchPredicate(WKDictionaryRef);
     WKRetainPtr<WKTypeRef> handleAXElementAtPosition(WKDictionaryRef);
+    WKRetainPtr<WKTypeRef> handleAXCopyAttributeValue(WKDictionaryRef);
+    WKRetainPtr<WKTypeRef> handleAXCopyParameterizedAttributeValue(WKDictionaryRef);
+    WKRetainPtr<WKTypeRef> axAttributeValueToWK(CFTypeRef);
+    RetainPtr<CFTypeRef> axAttributeValueFromWK(WKTypeRef);
     void handleAXPerformAction(WKDictionaryRef);
     WKRetainPtr<WKTypeRef> handleAXAddNotificationListener();
     void handleAXRemoveNotificationListener();

@@ -1859,13 +1859,6 @@ Document* AccessibilityObject::topDocument() const
     return protect(document())->mainFrameDocument();
 }
 
-RenderView* AccessibilityObject::topRenderer() const
-{
-    if (!topDocument())
-        return nullptr;
-    return topDocument()->renderView();
-}
-
 unsigned AccessibilityObject::ariaLevel() const
 {
     return std::max(0, integralAttribute(aria_levelAttr));
@@ -1896,8 +1889,12 @@ String AccessibilityObject::language() const
 
 VisiblePosition AccessibilityObject::visiblePositionForPoint(const IntPoint& point) const
 {
-    // convert absolute point to view coordinates
-    CheckedPtr renderView = topRenderer();
+    // Start from the root frame of this process. In a cross-site iframe's process, that's the iframe, since
+    // the main frame's document isn't in this process.
+    RefPtr document = this->document();
+    RefPtr frame = document ? document->frame() : nullptr;
+    RefPtr rootDocument = frame ? frame->rootFrame().document() : nullptr;
+    CheckedPtr renderView = rootDocument ? rootDocument->renderView() : nullptr;
     if (!renderView)
         return VisiblePosition();
 
@@ -1913,7 +1910,7 @@ VisiblePosition AccessibilityObject::visiblePositionForPoint(const IntPoint& poi
     while (1) {
         LayoutPoint pointToUse;
 #if PLATFORM(MAC)
-        pointToUse = frameView->screenToContents(point);
+        pointToUse = AXObjectCache::mapScreenPointToContentsPoint(frameView.get(), point);
 #else
         pointToUse = point;
 #endif

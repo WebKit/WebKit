@@ -1,0 +1,12 @@
+Tests resolving text markers at a screen point and for screen bounds via the client accessibility APIs.
+
+Whole web area: "First paragraph
+
+Second paragraph"
+From the point at the start of the second paragraph: "Second paragraph"
+In the bounds of the second paragraph: "Second paragraph"
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

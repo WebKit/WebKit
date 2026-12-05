@@ -6051,6 +6051,12 @@ std::optional<WKRetainPtr<WKTypeRef>> TestController::handleAXRequest(WKStringRe
     if (WKStringIsEqualToUTF8CString(messageName, "AXElementAtPosition"))
         return handleAXElementAtPosition(dictionaryValue(messageBody));
 
+    if (WKStringIsEqualToUTF8CString(messageName, "AXCopyAttributeValue"))
+        return handleAXCopyAttributeValue(dictionaryValue(messageBody));
+
+    if (WKStringIsEqualToUTF8CString(messageName, "AXCopyParameterizedAttributeValue"))
+        return handleAXCopyParameterizedAttributeValue(dictionaryValue(messageBody));
+
     if (WKStringIsEqualToUTF8CString(messageName, "AXPerformAction")) {
         handleAXPerformAction(dictionaryValue(messageBody));
         return WKRetainPtr<WKTypeRef> { };
@@ -6398,6 +6404,126 @@ WKRetainPtr<WKTypeRef> TestController::handleAXElementAtPosition(WKDictionaryRef
         return nullptr;
 
     return adoptWK(WKUInt64Create(storeAXElement(hitElement)));
+}
+
+// Converts an attribute value for the injected bundle. Unlike axValueToWK, which turns text marker ranges
+// into the text they span for notifications, this keeps text markers and ranges as their bytes, so a test
+// can pass them back to another attribute. AccessibilityUIElementClientMac decodes them.
+WKRetainPtr<WKTypeRef> TestController::axAttributeValueToWK(CFTypeRef value)
+{
+    auto typeID = CFGetTypeID(value);
+    if (typeID == AXTextMarkerGetTypeID()) {
+        auto marker = static_cast<AXTextMarkerRef>(value);
+        WKRetainPtr dictionary = adoptWK(WKMutableDictionaryCreate());
+        setValue(dictionary, "AXTextMarker", adoptWK(WKDataCreate(AXTextMarkerGetBytePtr(marker), AXTextMarkerGetLength(marker))));
+        return dictionary;
+    }
+    if (typeID == AXTextMarkerRangeGetTypeID()) {
+        auto range = static_cast<AXTextMarkerRangeRef>(value);
+        RetainPtr start = adoptCF(AXTextMarkerRangeCopyStartMarker(range));
+        RetainPtr end = adoptCF(AXTextMarkerRangeCopyEndMarker(range));
+        if (!start || !end)
+            return nullptr;
+        WKRetainPtr dictionary = adoptWK(WKMutableDictionaryCreate());
+        setValue(dictionary, "AXTextMarkerRangeStart", adoptWK(WKDataCreate(AXTextMarkerGetBytePtr(start.get()), AXTextMarkerGetLength(start.get()))));
+        setValue(dictionary, "AXTextMarkerRangeEnd", adoptWK(WKDataCreate(AXTextMarkerGetBytePtr(end.get()), AXTextMarkerGetLength(end.get()))));
+        return dictionary;
+    }
+    if (typeID == CFArrayGetTypeID()) {
+        WKRetainPtr array = adoptWK(WKMutableArrayCreate());
+        auto cfArray = static_cast<CFArrayRef>(value);
+        for (CFIndex i = 0; i < CFArrayGetCount(cfArray); ++i) {
+            if (auto item = axAttributeValueToWK(CFArrayGetValueAtIndex(cfArray, i)))
+                WKArrayAppendItem(array.get(), item.get());
+        }
+        return array;
+    }
+    if (typeID == CFStringGetTypeID() || typeID == CFBooleanGetTypeID() || typeID == CFNumberGetTypeID() || typeID == AXUIElementGetTypeID())
+        return axValueToWK(value, nullptr);
+    return nullptr;
+}
+
+static RetainPtr<AXTextMarkerRef> axTextMarkerFromWK(WKTypeRef value)
+{
+    WKDataRef data = dataValue(value);
+    if (!data)
+        return nullptr;
+    auto bytes = WKDataGetSpan(data);
+    return adoptCF(AXTextMarkerCreate(kCFAllocatorDefault, bytes.data(), bytes.size()));
+}
+
+// The inverse of axAttributeValueToWK, for parameters. Points and rects are screen coordinates with a
+// top-left origin, as AX clients use them.
+RetainPtr<CFTypeRef> TestController::axAttributeValueFromWK(WKTypeRef value)
+{
+    if (!value)
+        return nullptr;
+
+    auto typeID = WKGetTypeID(value);
+    if (typeID == WKStringGetTypeID())
+        return toWTFString(value).createCFString();
+    if (typeID == WKBooleanGetTypeID())
+        return WKBooleanGetValue(static_cast<WKBooleanRef>(value)) ? kCFBooleanTrue : kCFBooleanFalse;
+    if (typeID == WKDoubleGetTypeID()) {
+        double number = WKDoubleGetValue(static_cast<WKDoubleRef>(value));
+        return adoptCF(CFNumberCreate(kCFAllocatorDefault, kCFNumberDoubleType, &number));
+    }
+    if (typeID == WKArrayGetTypeID()) {
+        auto array = static_cast<WKArrayRef>(value);
+        RetainPtr cfArray = adoptCF(CFArrayCreateMutable(kCFAllocatorDefault, 0, &kCFTypeArrayCallBacks));
+        for (size_t i = 0; i < WKArrayGetSize(array); ++i) {
+            if (RetainPtr item = axAttributeValueFromWK(WKArrayGetItemAtIndex(array, i)))
+                CFArrayAppendValue(cfArray.get(), item.get());
+        }
+        return cfArray;
+    }
+    if (typeID != WKDictionaryGetTypeID())
+        return nullptr;
+
+    auto dictionary = static_cast<WKDictionaryRef>(value);
+    if (WKTypeRef token = WTR::value(dictionary, "AXUIElementToken"))
+        return getAXElement(uint64Value(token));
+    if (WKTypeRef marker = WTR::value(dictionary, "AXTextMarker"))
+        return axTextMarkerFromWK(marker);
+    if (WTR::value(dictionary, "AXTextMarkerRangeStart")) {
+        RetainPtr start = axTextMarkerFromWK(WTR::value(dictionary, "AXTextMarkerRangeStart"));
+        RetainPtr end = axTextMarkerFromWK(WTR::value(dictionary, "AXTextMarkerRangeEnd"));
+        if (!start || !end)
+            return nullptr;
+        return adoptCF(AXTextMarkerRangeCreate(kCFAllocatorDefault, start.get(), end.get()));
+    }
+    if (WKDictionaryRef point = dictionaryValue(WTR::value(dictionary, "AXPoint"))) {
+        CGPoint cgPoint = CGPointMake(doubleValue(point, "x"), doubleValue(point, "y"));
+        return adoptCF(AXValueCreate(static_cast<AXValueType>(kAXValueCGPointType), &cgPoint));
+    }
+    if (WKDictionaryRef rect = dictionaryValue(WTR::value(dictionary, "AXRect"))) {
+        CGRect cgRect = CGRectMake(doubleValue(rect, "x"), doubleValue(rect, "y"), doubleValue(rect, "width"), doubleValue(rect, "height"));
+        return adoptCF(AXValueCreate(static_cast<AXValueType>(kAXValueCGRectType), &cgRect));
+    }
+    return nullptr;
+}
+
+WKRetainPtr<WKTypeRef> TestController::handleAXCopyAttributeValue(WKDictionaryRef messageBody)
+{
+    RetainPtr value = axCopyAttributeValue(messageBody);
+    return value ? axAttributeValueToWK(value.get()) : nullptr;
+}
+
+WKRetainPtr<WKTypeRef> TestController::handleAXCopyParameterizedAttributeValue(WKDictionaryRef messageBody)
+{
+    AXUIElementRef element = static_cast<AXUIElementRef>(getAXElement(uint64Value(messageBody, "elementToken")));
+    RetainPtr parameter = axAttributeValueFromWK(value(messageBody, "parameter"));
+    if (!element || !parameter)
+        return nullptr;
+
+    RetainPtr attributeName = toWTFString(stringValue(messageBody, "attributeName")).createCFString();
+    CFTypeRef result = nullptr;
+    AXError error = AXUIElementCopyParameterizedAttributeValue(element, attributeName.get(), parameter.get(), &result);
+    RetainPtr adoptedResult = adoptCF(result);
+    if (error != kAXErrorSuccess || !result)
+        return nullptr;
+
+    return axAttributeValueToWK(result);
 }
 
 void TestController::handleAXPerformAction(WKDictionaryRef messageBody)
