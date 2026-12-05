@@ -17,8 +17,7 @@ set(WebDriver_SOURCES
     WebDriverService.cpp
 )
 
-# Cocoa enables WebDriver BiDi through PlatformEnableCocoa.h rather than CMake.
-if (ENABLE_WEBDRIVER_BIDI OR APPLE)
+if (ENABLE_WEBDRIVER_BIDI)
     set(WebDriver_BIDI_PROTOCOL ${WebKit_DERIVED_SOURCES_DIR}/CombinedWebDriverBidiDomains.json)
     set(WebDriver_BIDI_COMMAND_NAMES_HEADER ${WebDriver_DERIVED_SOURCES_DIR}/WebDriverBidiCommandNames.h)
     add_custom_command(
@@ -34,9 +33,6 @@ if (ENABLE_WEBDRIVER_BIDI OR APPLE)
     )
 
     list(APPEND WebDriver_HEADERS ${WebDriver_BIDI_COMMAND_NAMES_HEADER})
-endif ()
-
-if (ENABLE_WEBDRIVER_BIDI)
     list(APPEND WebDriver_SOURCES WebSocketServer.cpp)
 endif ()
 
@@ -92,7 +88,7 @@ endif ()
 cmake_language(CALL "WEBKIT_${WebDriver_TARGET_TYPE}_DECLARE" WebDriver)
 
 add_dependencies(WebDriver JavaScriptCoreSharedScripts)
-if (ENABLE_WEBDRIVER_BIDI OR APPLE)
+if (ENABLE_WEBDRIVER_BIDI)
     add_dependencies(WebDriver WebDriverBidiProtocol)
 endif ()
 
