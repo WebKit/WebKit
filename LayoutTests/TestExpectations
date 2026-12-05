@@ -121,6 +121,8 @@ scrollingcoordinator [ Skip ]
 media/ios [ Skip ]
 media/audioSession/ios [ Skip ]
 media/wireless-playback-media-player [ Skip ]
+# GStreamer only: an MPEG-TS file as a plain media source, not through MSE or HLS.
+http/tests/media/media-mpegts-audio-tracks.html [ Skip ]
 media/encrypted-media/encrypted-media-append-encrypted-unencrypted.html [ Skip ]
 media/media-source/media-source-append-play-corrupt-aac.html [ Skip ]
 media/media-source/media-source-audio-decoding-error-fatal.html [ Skip ]

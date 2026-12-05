@@ -373,7 +373,12 @@ std::optional<TrackID> parseStreamId(const String& stringId)
     if (position == notFound || position + 1 == stringId.length())
         return parseIntegerAllowingTrailingJunk<TrackID>(stringId);
 
-    return parseIntegerAllowingTrailingJunk<TrackID>(stringId.substring(position + 1));
+    // tsdemux writes the PID as 8 hexadecimal digits ("%08x").
+    auto suffix = StringView(stringId).substring(position + 1);
+    if (suffix.length() == 8 && suffix.containsOnly<isASCIIHexDigit>())
+        return parseInteger<TrackID>(suffix, 16);
+
+    return parseIntegerAllowingTrailingJunk<TrackID>(suffix);
 }
 
 UTF8CStringView capsMediaType(const GstCaps* caps)
