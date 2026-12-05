@@ -353,23 +353,46 @@ void BorderPainter::paintBorderShape(const BorderShapePainter& borderShape, cons
         return;
 
     auto& graphicsContext = m_paintInfo.context();
-    auto deviceScaleFactor = document().deviceScaleFactor();
+    // This has to snap the same way as the shadow and background painters, which also use the pixel snapping scale factor
+    // (it includes the page scale on platforms where that is applied by the UI process). Otherwise the inner edge of the
+    // border and the edge of the inner shadow's clip don't line up, leaving a seam when the page is pinch zoomed.
+    auto deviceScaleFactor = document().pixelSnappingScaleFactor();
 
-    if (borderShape.hasSingleBorderShape()) {
+    // When the outer edge is going to be clipped (see BleedAvoidance::UseTransparencyLayer), the border has to extend beyond it, so that antialiasing
+    // of the clip is the only thing that produces a partially covered edge.
+    bool extendsBeyondOuterEdge = sides.bleedAvoidance == BleedAvoidance::UseTransparencyLayer;
+
+    // An offset shape is the area between its two edges, whichever form of border-shape it came from.
+    bool isStrokeMode = borderShape.hasSingleBorderShape() && !borderShape.isOffsetBorderShape();
+    if (isStrokeMode && !edge.width())
+        return;
+
+    if (isStrokeMode && !extendsBeyondOuterEdge) {
         // Stroke mode: stroke the path using the relevant side's width and color.
-        if (!edge.width())
-            return;
-
         GraphicsContextStateSaver stateSaver(graphicsContext);
         graphicsContext.setStrokeStyle(StrokeStyle::SolidStroke);
         graphicsContext.setStrokeThickness(edge.width().toFloat());
         graphicsContext.setStrokeColor(edge.color());
-        graphicsContext.strokePath(borderShape.pathForOuterShape(deviceScaleFactor));
+        graphicsContext.setLineJoin(LineJoin::Miter);
+        auto centerline = borderShape.pathForStrokeCenterline(deviceScaleFactor);
+        graphicsContext.setMiterLimit(BorderShapePainter::miterLimitForPath(centerline));
+        graphicsContext.strokePath(centerline);
         return;
     }
 
     // Fill mode: fill the area between the outer and inner shapes with the relevant side's color.
-    auto path = borderShape.pathForOuterShape(deviceScaleFactor);
+    auto path = extendsBeyondOuterEdge ? borderShape.pathForOuterShapeExpandedForBleed(2 / deviceScaleFactor, deviceScaleFactor) : borderShape.pathForOuterShape(deviceScaleFactor);
+
+    // A double offset shape (an outline) is two stripes with a gap between them. With the even-odd rule, the edges of the stripes are
+    // the outer edge, the two edges of the gap, and the inner edge.
+    if (borderShape.isOffsetBorderShape() && edge.style() == BorderStyle::Double) {
+        LayoutUnit outerStripeWidth;
+        LayoutUnit innerStripeWidth;
+        edge.getDoubleBorderStripeWidths(outerStripeWidth, innerStripeWidth);
+        borderShape.addOuterEdgeInsetToPath(path, outerStripeWidth.toFloat(), deviceScaleFactor);
+        borderShape.addOuterEdgeInsetToPath(path, innerStripeWidth.toFloat(), deviceScaleFactor);
+    }
+
     borderShape.addInnerShapeToPath(path, deviceScaleFactor);
 
     GraphicsContextStateSaver stateSaver(graphicsContext);

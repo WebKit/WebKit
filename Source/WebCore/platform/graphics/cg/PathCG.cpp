@@ -664,6 +664,48 @@ FloatRect PathCG::strokeBoundingRect(const Path& path, NOESCAPE const Function<v
     return zeroRectIfNull(box);
 }
 
+std::optional<Path> PathCG::strokeOutline(const Path& path, NOESCAPE const Function<void(GraphicsContext&)>& strokeStyleApplier)
+{
+    RetainPtr context = scratchContext();
+
+    CGContextSaveGState(context);
+    CGContextBeginPath(context);
+    addToCGContextPath(context.get(), path);
+
+    GraphicsContextCG graphicsContext(context);
+    strokeStyleApplier(graphicsContext);
+    // GraphicsContextCG applies state lazily, so make it update the CGContext with the stroke style before we stroke.
+    graphicsContext.updatePlatformContextStateIfNeeded();
+
+    CGContextReplacePathWithStrokedPath(context);
+    RetainPtr outline = adoptCF(CGContextCopyPath(context));
+    CGContextBeginPath(context);
+    CGContextRestoreGState(context);
+
+    if (!outline)
+        return std::nullopt;
+
+    return Path { PathCG::create(adoptCF(CGPathCreateMutableCopy(outline.get()))) };
+}
+
+std::optional<Path> PathCG::combine(const Path& a, const Path& b, PathBooleanOperation operation)
+{
+    RetainPtr<CGPathRef> result;
+    switch (operation) {
+    case PathBooleanOperation::Union:
+        result = adoptCF(CGPathCreateCopyByUnioningPath(protect(a.platformPath()), protect(b.platformPath()), false));
+        break;
+    case PathBooleanOperation::Difference:
+        result = adoptCF(CGPathCreateCopyBySubtractingPath(protect(a.platformPath()), protect(b.platformPath()), false));
+        break;
+    }
+
+    if (!result)
+        return std::nullopt;
+
+    return Path { PathCG::create(adoptCF(CGPathCreateMutableCopy(result.get()))) };
+}
+
 void addToCGContextPath(CGContextRef context, const Path& path)
 {
     if (auto* singleSegment = path.singleSegmentIfExists(); singleSegment) [[likely]] {
