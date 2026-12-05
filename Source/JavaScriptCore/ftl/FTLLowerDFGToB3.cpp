@@ -110,6 +110,7 @@
 #include "MicrotaskCall.h"
 #include "OperandsInlines.h"
 #include "PCToCodeOriginMap.h"
+#include "ParseInt.h"
 #include "ProbeContext.h"
 #include "PropertyInlineCache.h"
 #include "ProxyObject.h"
@@ -11354,14 +11355,74 @@ IGNORE_CLANG_WARNINGS_END
         nukeStructureAndSetButterfly(lowStorage(m_node->child2()), lowCell(m_node->child1()));
     }
 
+    void compileToNumberString()
+    {
+        JSGlobalObject* globalObject = m_graph.globalObjectFor(m_origin.semantic);
+        LValue string = lowString(m_node->child1());
+
+        LBasicBlock notRope = m_out.newBlock();
+        LBasicBlock isShort = m_out.newBlock();
+        LBasicBlock is8Bit = m_out.newBlock();
+        LBasicBlock loop = m_out.newBlock();
+        LBasicBlock isDigit = m_out.newBlock();
+        LBasicBlock isInteger = m_out.newBlock();
+        LBasicBlock notInteger = m_out.newBlock();
+        LBasicBlock slowPath = m_out.newBlock();
+        LBasicBlock continuation = m_out.newBlock();
+
+        m_out.branch(isRopeString(string, m_node->child1()), rarely(slowPath), usually(notRope));
+
+        LBasicBlock lastNext = m_out.appendTo(notRope, isShort);
+        LValue stringImpl = m_out.loadPtr(string, m_heaps.JSString_value);
+        LValue length = m_out.load32NonNegative(stringImpl, m_heaps.StringImpl_length);
+        m_out.branch(m_out.aboveOrEqual(m_out.sub(length, m_out.int32One), m_out.constInt32(numberOfDigitsForSafeInt32)), unsure(slowPath), unsure(isShort));
+
+        m_out.appendTo(isShort, is8Bit);
+        m_out.branch(isNot8BitStringImpl(stringImpl), rarely(slowPath), usually(is8Bit));
+
+        m_out.appendTo(is8Bit, loop);
+        LValue data = m_out.loadPtr(stringImpl, m_heaps.StringImpl_data);
+        LValue end = m_out.zeroExtPtr(length);
+        ValueFromBlock initialIndex = m_out.anchor(m_out.intPtrZero);
+        ValueFromBlock initialNumber = m_out.anchor(m_out.int32Zero);
+        m_out.jump(loop);
+
+        m_out.appendTo(loop, isDigit);
+        LValue index = m_out.phi(pointerType(), initialIndex);
+        LValue number = m_out.phi(Int32, initialNumber);
+        LValue digit = m_out.sub(m_out.load8ZeroExt32(m_out.baseIndex(m_heaps.characters8, data, index)), m_out.constInt32('0'));
+        m_out.branch(m_out.above(digit, m_out.constInt32(9)), unsure(notInteger), usually(isDigit));
+
+        m_out.appendTo(isDigit, isInteger);
+        LValue nextNumber = m_out.add(m_out.mul(number, m_out.constInt32(10)), digit);
+        LValue nextIndex = m_out.add(index, m_out.intPtrOne);
+        m_out.addIncomingToPhi(index, m_out.anchor(nextIndex));
+        m_out.addIncomingToPhi(number, m_out.anchor(nextNumber));
+        m_out.branch(m_out.below(nextIndex, end), unsure(loop), unsure(isInteger));
+
+        m_out.appendTo(isInteger, notInteger);
+        ValueFromBlock fastResult = m_out.anchor(boxInt32(nextNumber));
+        m_out.jump(continuation);
+
+        m_out.appendTo(notInteger, slowPath);
+        ValueFromBlock notIntegerResult = m_out.anchor(vmCall(Int64, operationToNumberStringAfterInteger, weakPointer(globalObject), string, m_out.castToInt32(index), number));
+        m_out.jump(continuation);
+
+        m_out.appendTo(slowPath, continuation);
+        ValueFromBlock slowResult = m_out.anchor(vmCall(Int64, operationToNumberString, weakPointer(globalObject), string));
+        m_out.jump(continuation);
+
+        m_out.appendTo(continuation, lastNext);
+        setJSValue(m_out.phi(Int64, fastResult, notIntegerResult, slowResult));
+    }
+
     void compileToNumber()
     {
         JSGlobalObject* globalObject = m_graph.globalObjectFor(m_origin.semantic);
 
         switch (m_node->child1().useKind()) {
         case StringUse: {
-            LValue value = lowString(m_node->child1());
-            setJSValue(vmCall(Int64, operationToNumberString, weakPointer(globalObject), value));
+            compileToNumberString();
             break;
         }
         case UntypedUse: {

@@ -474,6 +474,15 @@ double jsToNumber(StringView s)
     return jsToNumber(s.span16());
 }
 
+double jsToNumberAfterInteger(std::span<const Latin1Character> characters, size_t integerLength, uint64_t integer)
+{
+    ASSERT(integerLength < characters.size());
+    ASSERT(!isASCIIDigit(characters[integerLength]));
+    if (!integerLength || !canScanAsDecimal(characters))
+        return jsToNumber(characters);
+    return toDoubleAfterInteger(characters, characters, integerLength, integer);
+}
+
 static double parseFloat(StringView s)
 {
     if (s.length() == 1) {

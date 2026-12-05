@@ -4525,16 +4525,7 @@ void SpeculativeJIT::compile(Node* node)
     case ToNumber: {
         switch (node->child1().useKind()) {
         case StringUse: {
-            SpeculateCellOperand argument(this, node->child1());
-            GPRReg argumentGPR = argument.gpr();
-            speculateString(node->child1(), argumentGPR);
-
-            flushRegisters();
-            GPRFlushedCallResult result(this);
-            GPRReg resultGPR = result.gpr();
-            callOperation(operationToNumberString, resultGPR, LinkableConstant::globalObject(*this, node), argumentGPR);
-
-            jsValueResult(resultGPR, node);
+            compileToNumberString(node);
             break;
         }
         case UntypedUse: {

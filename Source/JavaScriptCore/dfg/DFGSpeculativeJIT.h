@@ -1433,6 +1433,7 @@ public:
     void compileHasStructureWithFlags(Node*);
 
     void compileParseInt(Node*);
+    void compileToNumberString(Node*);
     
     void compileValueRep(Node*);
     void compileDoubleRep(Node*);
