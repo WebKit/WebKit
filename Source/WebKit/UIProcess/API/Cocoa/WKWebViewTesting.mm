@@ -1489,6 +1489,24 @@ static void dumpCALayer(TextStream& ts, CALayer *layer, bool traverse, _WKCALaye
     });
 }
 
+- (NSString *)_printProcessAssertionTypeForTesting
+{
+    auto lockdownMode = protect(_page->legacyMainFrameProcess())->lockdownMode();
+    auto identifier = protect(_page->configuration().processPool())->readyPrintProcessIdentifier(lockdownMode);
+    if (!identifier)
+        return nil;
+
+    RefPtr process = WebKit::WebProcessProxy::processForIdentifier(*identifier);
+    if (!process)
+        return nil;
+
+    auto assertionType = process->throttler().assertionTypeForTesting();
+    if (!assertionType)
+        return nil;
+
+    return WebKit::processAssertionTypeDescription(*assertionType).createNSString().autorelease();
+}
+
 - (void)_endPrintingForTesting:(void(^)(void))completionHandler
 {
     _page->endPrinting([completionHandler = makeBlockPtr(completionHandler)] {

@@ -1533,9 +1533,15 @@ PrintProcessUseCounter::Token WebProcessPool::ensurePrintProcess(WebProcessProxy
 void WebProcessPool::printProcessUseCountDidChange(WebProcessProxy::LockdownMode lockdownMode)
 {
     auto& state = printProcessState(lockdownMode);
-    if (state.useCounter.value())
+    if (state.useCounter.value()) {
         state.idleTimer.stop();
-    else if (state.process)
+        if (RefPtr process = state.process; process && !state.inUseActivity)
+            state.inUseActivity = protect(process->throttler())->foregroundActivity("Print process in use"_s);
+        return;
+    }
+
+    state.inUseActivity = nullptr;
+    if (state.process)
         state.idleTimer.startOneShot(m_printProcessIdleTimeout);
 }
 
@@ -1577,6 +1583,7 @@ void WebProcessPool::printProcessDidDisconnect(WebProcessProxy& process)
     state.process = nullptr;
     state.dataStore = nullptr;
     state.activity = nullptr;
+    state.inUseActivity = nullptr;
     state.shutdownPreventingScope = nullptr;
     state.isReady = false;
     for (auto& callback : std::exchange(state.readyCallbacks, { }))

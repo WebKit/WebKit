@@ -842,6 +842,7 @@ private:
         RefPtr<WebProcessProxy> process;
         RefPtr<WebsiteDataStore> dataStore;
         RefPtr<ProcessThrottlerActivity> activity;
+        RefPtr<ProcessThrottlerActivity> inUseActivity;
         WebProcessProxy::ShutdownPreventingScopeCounter::Token shutdownPreventingScope;
         bool isReady { false };
         Vector<CompletionHandler<void(WebProcessProxy*)>> readyCallbacks;

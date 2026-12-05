@@ -288,6 +288,7 @@ WK_CLASS_AVAILABLE(macos(WK_MAC_TBA))
 - (void)_setPrintProcessIdleTimeoutForTesting:(NSTimeInterval)timeout;
 - (void)_setAlwaysUsePrintProcessForRemoteSnapshottingForTesting:(BOOL)alwaysUse;
 - (void)_printProcessDrawingCountsForTesting:(void(^)(NSUInteger drawnInPrintProcess, NSUInteger drawnAfterPrintProcessFailed))completionHandler;
+@property (nonatomic, readonly, copy) NSString *_printProcessAssertionTypeForTesting;
 
 - (void)_setConnectedToHardwareConsoleForTesting:(BOOL)connected;
 

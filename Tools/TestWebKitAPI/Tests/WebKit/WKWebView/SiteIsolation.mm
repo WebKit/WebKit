@@ -24699,6 +24699,42 @@ TEST(SiteIsolation, GPUProcessDrawsWhenPrintProcessDoesNotReply)
     EXPECT_EQ(counts.second, drawnAfterPrintProcessFailed + 1);
 }
 
+#if USE(RUNNINGBOARD)
+TEST(SiteIsolation, PrintProcessIsInForegroundOnlyWhileDrawing)
+{
+    HTTPServer server({
+        { "/mainframe"_s, { "<body>Mainframe<iframe src='https://b.com/subframe'></iframe></body>"_s } },
+        { "/subframe"_s, { "<body>Subframe</body>"_s } },
+    }, HTTPServer::Protocol::HttpsProxy);
+    auto [webView, navigationDelegate] = loadPageForPrintProcess(server);
+
+    auto isPrintProcessInForeground = [&] {
+        return [[webView _printProcessAssertionTypeForTesting] isEqualToString:@"foreground"];
+    };
+
+    createPDF(webView.get());
+    auto printProcess = printProcessIdentifier(webView.get());
+    ASSERT_NE(printProcess, 0);
+    EXPECT_TRUE(Util::waitFor([&] {
+        return !isPrintProcessInForeground();
+    }));
+    EXPECT_NOT_NULL([webView _printProcessAssertionTypeForTesting]);
+
+    kill(printProcess, SIGSTOP);
+    __block bool done = false;
+    [webView createPDFWithConfiguration:nil completionHandler:^(NSData *, NSError *) {
+        done = true;
+    }];
+    EXPECT_TRUE(Util::waitFor(isPrintProcessInForeground));
+    kill(printProcess, SIGCONT);
+    Util::run(&done);
+
+    EXPECT_TRUE(Util::waitFor([&] {
+        return !isPrintProcessInForeground();
+    }));
+}
+#endif
+
 static constexpr auto embeddedPDFMainframeHTML = "<body>Mainframe<iframe src='https://b.com/subframe' width='500' height='300'></iframe></body>"_s;
 // Not <embed>, which Lockdown Mode disables.
 static constexpr auto embeddedPDFSubframeHTML = "<body>Subframe<object data='/text.pdf' type='application/pdf' width='420' height='220'></object></body>"_s;
