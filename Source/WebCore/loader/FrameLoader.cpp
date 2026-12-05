@@ -1377,8 +1377,14 @@ void FrameLoader::setFirstPartyForCookies(const URL& url)
         else if (SecurityPolicy::shouldInheritSecurityOriginFromOwner(document->url())) {
             if (RefPtr parent = dynamicDowncast<LocalFrame>(localFrame->tree().parent()))
                 document->setSiteForCookies(parent->document()->siteForCookies());
-        } else if (registrableDomain.matches(document->url()))
-            document->setSiteForCookies(url);
+        } else if (localFrame->isMainFrame()) {
+            if (registrableDomain.matches(document->url()))
+                document->setSiteForCookies(url);
+        } else if (registrableDomain.matches(protect(document->securityOrigin())->data())) {
+            RefPtr parent = dynamicDowncast<LocalFrame>(localFrame->tree().parent());
+            if (RefPtr parentDocument = parent ? parent->document() : nullptr; parentDocument && parentDocument->isSameSiteForCookies(url))
+                document->setSiteForCookies(url);
+        }
     }
 }
 
