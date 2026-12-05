@@ -42,21 +42,33 @@ static bool isWithinFitTolerance(LayoutUnit position, LayoutUnit highestPosition
     return WTF::holdsAlternative<CSS::Keyword::Infinite>(fitTolerance) || position <= highestPosition + std::get<LayoutUnit>(fitTolerance);
 }
 
-// The start of the highest skipped space in the track that starts above the item's normal placement and has room for it.
-static std::optional<LayoutUnit> highestSkippedSpaceWithRoom(const Vector<GridLanesLayout::SkippedSpace>& skippedSpacesWithinTrack, LayoutUnit normalPlacementPosition, LayoutUnit spaceNeeded)
+// The index of the first skipped space in the track that has room for the item at marginBoxStart.
+static std::optional<size_t> firstSkippedSpaceWithRoom(const Vector<GridLanesLayout::SkippedSpace>& skippedSpacesWithinTrack, LayoutUnit marginBoxStart, LayoutUnit spaceNeeded)
 {
-    for (auto skippedSpace : skippedSpacesWithinTrack) {
-        if (skippedSpace.start >= normalPlacementPosition)
-            break;
-        if (skippedSpace.start + spaceNeeded <= skippedSpace.end)
-            return skippedSpace.start;
+    for (size_t skippedSpaceIndex = 0; skippedSpaceIndex < skippedSpacesWithinTrack.size(); ++skippedSpaceIndex) {
+        auto skippedSpace = skippedSpacesWithinTrack[skippedSpaceIndex];
+        if (skippedSpace.start <= marginBoxStart && marginBoxStart + spaceNeeded <= skippedSpace.end)
+            return skippedSpaceIndex;
     }
     return std::nullopt;
 }
 
+// The highest margin box start at or below candidateMarginBoxStart where the track has room for the item, in a skipped space or at or below its running position.
+static LayoutUnit highestPositionWithRoomInTrack(const Vector<GridLanesLayout::SkippedSpace>& skippedSpacesWithinTrack, LayoutUnit runningPosition, LayoutUnit candidateMarginBoxStart, LayoutUnit spaceNeeded)
+{
+    if (candidateMarginBoxStart >= runningPosition)
+        return candidateMarginBoxStart;
+    for (auto skippedSpace : skippedSpacesWithinTrack) {
+        auto marginBoxStart = std::max(candidateMarginBoxStart, skippedSpace.start);
+        if (marginBoxStart + spaceNeeded <= skippedSpace.end)
+            return marginBoxStart;
+    }
+    return runningPosition;
+}
+
 // "If there are multiple valid spaces within the tie threshold of the highest space, place it in the start-most of them."
 // The highest space is nearest the start of the stacking axis, and the start-most one is nearest the start of the grid axis.
-static std::optional<unsigned> startMostTrackWithinTieThreshold(const Vector<std::optional<LayoutUnit>>& skippedSpacePositions, GridLanesLayout::ResolvedFitTolerance fitTolerance)
+static std::optional<unsigned> startMostLineWithinTieThreshold(const Vector<std::optional<LayoutUnit>>& skippedSpacePositions, GridLanesLayout::ResolvedFitTolerance fitTolerance)
 {
     std::optional<LayoutUnit> highestPosition;
     for (auto position : skippedSpacePositions) {
@@ -69,29 +81,29 @@ static std::optional<unsigned> startMostTrackWithinTieThreshold(const Vector<std
     if (!highestPosition)
         return std::nullopt;
 
-    for (unsigned track = 0; track < skippedSpacePositions.size(); ++track) {
-        auto position = skippedSpacePositions[track];
+    for (unsigned startLine = 0; startLine < skippedSpacePositions.size(); ++startLine) {
+        auto position = skippedSpacePositions[startLine];
         if (position && isWithinFitTolerance(*position, *highestPosition, fitTolerance))
-            return track;
+            return startLine;
     }
     ASSERT_NOT_REACHED();
     return std::nullopt;
 }
 
-// The item fills the top of the skipped space, and the rest of the space stays skipped.
+// The item fills part of the skipped space, and the parts above and below it stay skipped.
 static void fillSkippedSpace(Vector<GridLanesLayout::SkippedSpace>& skippedSpacesWithinTrack, LayoutUnit marginBoxStart, LayoutUnit spaceNeeded)
 {
-    for (size_t index = 0; index < skippedSpacesWithinTrack.size(); ++index) {
-        auto skippedSpace = skippedSpacesWithinTrack[index];
-        if (skippedSpace.start != marginBoxStart)
-            continue;
-        if (marginBoxStart + spaceNeeded < skippedSpace.end)
-            borrow(skippedSpacesWithinTrack)[index].start = marginBoxStart + spaceNeeded;
-        else
-            skippedSpacesWithinTrack.removeAt(index);
+    auto skippedSpaceIndex = firstSkippedSpaceWithRoom(skippedSpacesWithinTrack, marginBoxStart, spaceNeeded);
+    if (!skippedSpaceIndex) {
+        ASSERT_NOT_REACHED();
         return;
     }
-    ASSERT_NOT_REACHED();
+    auto skippedSpace = skippedSpacesWithinTrack[*skippedSpaceIndex];
+    skippedSpacesWithinTrack.removeAt(*skippedSpaceIndex);
+    if (marginBoxStart + spaceNeeded < skippedSpace.end)
+        skippedSpacesWithinTrack.insert(*skippedSpaceIndex, { marginBoxStart + spaceNeeded, skippedSpace.end });
+    if (skippedSpace.start < marginBoxStart)
+        skippedSpacesWithinTrack.insert(*skippedSpaceIndex, { skippedSpace.start, marginBoxStart });
 }
 
 GridLanesLayout::GridLanesLayout(RenderGrid& renderGrid, unsigned gridAxisTracksCount, Style::GridTrackSizingDirection stackingAxisDirection)
@@ -300,6 +312,8 @@ GridLanesLayout::ItemPlacement GridLanesLayout::placeItemSparsely(const GridArea
 GridLanesLayout::ItemPlacement GridLanesLayout::placeItemDensely(SkippedSpaces& skippedSpaces, const Vector<UniqueRef<GridTrack>>& gridAxisTracks, const GridArea& normalPlacementArea, LayoutUnit marginBoxSize, IsAutoPlacedInGridAxis isAutoPlacedInGridAxis, ResolvedFitTolerance fitTolerance)
 {
     // "Rewind the auto-placement cursor and the running position to their values before this item's placement."
+    // FIXME: An item can go at or below a track's running position, where rewinding would let later items overlap it, so
+    // fillBelowRunningPosition() moves that running position past the item. https://github.com/w3c/csswg-drafts/issues/14919
     if (auto placement = placeIntoSkippedSpace(skippedSpaces, gridAxisTracks, normalPlacementArea, marginBoxSize, isAutoPlacedInGridAxis, fitTolerance))
         return *placement;
 
@@ -314,42 +328,77 @@ GridLanesLayout::ItemPlacement GridLanesLayout::placeItemDensely(SkippedSpaces& 
 std::optional<GridLanesLayout::ItemPlacement> GridLanesLayout::placeIntoSkippedSpace(SkippedSpaces& skippedSpaces, const Vector<UniqueRef<GridTrack>>& gridAxisTracks, const GridArea& normalPlacementArea, LayoutUnit marginBoxSize, IsAutoPlacedInGridAxis isAutoPlacedInGridAxis, ResolvedFitTolerance fitTolerance)
 {
     auto normalPlacementTracks = clampedGridAxisTracks(normalPlacementArea);
-    // FIXME: Place items that span several tracks into skipped spaces.
-    if (normalPlacementTracks.integerSpan() != 1)
-        return std::nullopt;
-
+    auto trackCount = normalPlacementTracks.integerSpan();
     auto spaceNeeded = std::max(0_lu, marginBoxSize + m_stackingAxisGridGap);
     const auto positions = skippedSpacePositions(skippedSpaces, gridAxisTracks, normalPlacementTracks, spaceNeeded, isAutoPlacedInGridAxis);
-    auto track = startMostTrackWithinTieThreshold(positions, fitTolerance);
-    if (!track)
+    auto startLine = startMostLineWithinTieThreshold(positions, fitTolerance);
+    if (!startLine)
         return std::nullopt;
 
-    auto marginBoxStart = *positions[*track];
-    fillSkippedSpace(borrow(skippedSpaces)[*track], marginBoxStart, spaceNeeded);
+    auto marginBoxStart = *positions[*startLine];
+    for (auto track = *startLine; track < *startLine + trackCount; ++track) {
+        if (marginBoxStart >= m_runningPositions[track])
+            fillBelowRunningPosition(skippedSpaces, track, marginBoxStart, marginBoxSize);
+        else
+            fillSkippedSpace(borrow(skippedSpaces)[track], marginBoxStart, spaceNeeded);
+    }
     return ItemPlacement {
-        gridAreaFromGridAxisSpan(GridSpan::translatedDefiniteGridSpan(*track, *track + 1)),
+        gridAreaFromGridAxisSpan(GridSpan::translatedDefiniteGridSpan(*startLine, *startLine + trackCount)),
         { marginBoxStart, marginBoxStart + marginBoxSize }
     };
 }
 
-// For each track the item could move to, the highest skipped space with room for it. The track needs the same used size as the
-// item's normal placement. An item with a definite position can only move within its own track.
+// For each start line the item could move to, the highest position where its tracks have room for it. The tracks need the same
+// total used size as the item's normal placement. An item with a definite position can only move within its own tracks.
 Vector<std::optional<LayoutUnit>> GridLanesLayout::skippedSpacePositions(const SkippedSpaces& skippedSpaces, const Vector<UniqueRef<GridTrack>>& gridAxisTracks, const GridSpan& normalPlacementTracks, LayoutUnit spaceNeeded, IsAutoPlacedInGridAxis isAutoPlacedInGridAxis) const
 {
-    auto normalPlacementTrack = normalPlacementTracks.startLine();
+    auto trackCount = normalPlacementTracks.integerSpan();
+    auto normalPlacementLine = normalPlacementTracks.startLine();
     // FIXME: The intrinsic width pass sizes these tracks without the container's definite height, so it can backfill differently than layout.
-    auto usedSize = gridAxisTracks[normalPlacementTrack]->baseSize();
-    auto normalPlacementPosition = m_runningPositions[normalPlacementTrack];
+    auto usedSize = GridLayoutFunctions::usedSizeOfTracks(gridAxisTracks, normalPlacementTracks);
+    auto normalPlacementPosition = maxRunningPositionForSpan(normalPlacementLine, trackCount);
 
     Vector<std::optional<LayoutUnit>> positions;
-    for (unsigned track = 0; track < gridAxisTracksCount(); ++track) {
-        bool canMoveToTrack = isAutoPlacedInGridAxis == IsAutoPlacedInGridAxis::Yes ? tracksAcceptAutoPlacedItem(track, 1) : track == normalPlacementTrack;
-        if (canMoveToTrack && gridAxisTracks[track]->baseSize() == usedSize)
-            positions.append(highestSkippedSpaceWithRoom(skippedSpaces[track], normalPlacementPosition, spaceNeeded));
+    for (unsigned startLine = 0; startLine + trackCount <= gridAxisTracksCount(); ++startLine) {
+        auto tracks = GridSpan::translatedDefiniteGridSpan(startLine, startLine + trackCount);
+        bool canMoveToTracks = isAutoPlacedInGridAxis == IsAutoPlacedInGridAxis::Yes ? tracksAcceptAutoPlacedItem(startLine, trackCount) : startLine == normalPlacementLine;
+        if (canMoveToTracks && GridLayoutFunctions::usedSizeOfTracks(gridAxisTracks, tracks) == usedSize)
+            positions.append(highestPositionWithRoom(skippedSpaces, tracks, normalPlacementPosition, spaceNeeded));
         else
             positions.append(std::nullopt);
     }
     return positions;
+}
+
+// The highest position above the item's normal placement where each of the tracks has room for the item, in a skipped space or at
+// or below the track's running position, with at least one of them in a skipped space. Each track moves the item's margin box start
+// down to where it next has room, until all of them have room at the same margin box start.
+std::optional<LayoutUnit> GridLanesLayout::highestPositionWithRoom(const SkippedSpaces& skippedSpaces, const GridSpan& tracks, LayoutUnit normalPlacementPosition, LayoutUnit spaceNeeded) const
+{
+    // At or below the running positions of all the tracks, the item would fill no skipped space.
+    auto marginBoxStartLimit = std::min(normalPlacementPosition, maxRunningPositionForSpan(tracks.startLine(), tracks.integerSpan()));
+    LayoutUnit marginBoxStart;
+    bool hasRoomInEveryTrack = false;
+    while (!hasRoomInEveryTrack && marginBoxStart < marginBoxStartLimit) {
+        hasRoomInEveryTrack = true;
+        for (auto track : tracks) {
+            auto trackMarginBoxStart = highestPositionWithRoomInTrack(skippedSpaces[track], m_runningPositions[track], marginBoxStart, spaceNeeded);
+            hasRoomInEveryTrack = hasRoomInEveryTrack && trackMarginBoxStart == marginBoxStart;
+            marginBoxStart = trackMarginBoxStart;
+        }
+    }
+    if (!hasRoomInEveryTrack)
+        return std::nullopt;
+    return marginBoxStart;
+}
+
+// The item goes at or below the track's running position. The space between the running position and the item becomes a skipped space.
+void GridLanesLayout::fillBelowRunningPosition(SkippedSpaces& skippedSpaces, unsigned track, LayoutUnit marginBoxStart, LayoutUnit marginBoxSize)
+{
+    LayoutUnit runningPosition = m_runningPositions[track];
+    if (runningPosition < marginBoxStart)
+        borrow(skippedSpaces)[track].append({ runningPosition, marginBoxStart });
+    m_runningPositions[track] = marginBoxStart + std::max(0_lu, marginBoxSize) + m_stackingAxisGridGap;
 }
 
 // A spanning item skips the space above itself in each of its tracks whose running position is above the item.
