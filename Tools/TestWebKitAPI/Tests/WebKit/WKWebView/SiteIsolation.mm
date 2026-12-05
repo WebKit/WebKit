@@ -281,12 +281,14 @@
 @property (nonatomic, readonly) BOOL didBecomeResponsive;
 @property (nonatomic, copy) void (^decidePolicyForNavigationActionWithPreferences)(WKNavigationAction *, WKWebpagePreferences *, void (^)(WKNavigationActionPolicy, WKWebpagePreferences *));
 - (void)waitForDidFinishNavigation;
+- (void)waitForWebContentProcessDidTerminate;
 @end
 
 @implementation NavigationDelegateWithUnresponsiveCallback {
     bool _finishedNavigation;
     bool _didBecomeUnresponsive;
     bool _didBecomeResponsive;
+    bool _didTerminate;
 }
 - (void)webView:(WKWebView *)webView didReceiveAuthenticationChallenge:(NSURLAuthenticationChallenge *)challenge completionHandler:(void (^)(NSURLSessionAuthChallengeDisposition, NSURLCredential *))completionHandler
 {
@@ -297,6 +299,11 @@
 {
     _finishedNavigation = false;
     TestWebKitAPI::Util::run(&_finishedNavigation);
+}
+- (void)waitForWebContentProcessDidTerminate
+{
+    _didTerminate = false;
+    TestWebKitAPI::Util::run(&_didTerminate);
 }
 - (BOOL)didBecomeUnresponsive
 {
@@ -317,6 +324,7 @@
 - (void)_webView:(WKWebView *)webView webContentProcessDidTerminateWithReason:(_WKProcessTerminationReason)reason
 {
     // Handle the termination, so that WebKit doesn't reload the page.
+    _didTerminate = true;
 }
 - (void)webView:(WKWebView *)webView decidePolicyForNavigationAction:(WKNavigationAction *)navigationAction preferences:(WKWebpagePreferences *)preferences decisionHandler:(void (^)(WKNavigationActionPolicy, WKWebpagePreferences *))decisionHandler
 {
@@ -552,15 +560,6 @@ namespace TestWebKitAPI {
 static void disableSharedProcess(WKWebViewConfiguration *configuration)
 {
     setFeatureEnabled(configuration, @"SiteIsolationSharedProcessEnabled", false);
-}
-
-static void runFunctionsDispatchedToMainRunLoop()
-{
-    bool done = false;
-    RunLoop::mainSingleton().dispatch([&] {
-        done = true;
-    });
-    Util::run(&done);
 }
 
 // WKPreferences._usesPageCache is macOS-only, so disable BFCache via the
@@ -10764,9 +10763,7 @@ TEST(SiteIsolation, SiblingIframeKeepsTopOriginAfterOtherIframeCrash)
     pid_t webKitProcess = [webKitFrame _processIdentifier];
     EXPECT_NE(webKitProcess, [appleFrame _processIdentifier]);
     kill(webKitProcess, SIGKILL);
-    while (processStillRunning(webKitProcess))
-        Util::spinRunLoop();
-    Util::runFor(0.1_s);
+    EXPECT_EQ([navigationDelegate waitForWebContentProcessDidTerminate], _WKProcessTerminationReasonCrash);
 
     EXPECT_WK_STREQ([webView objectByEvaluatingJavaScript:ancestorState inFrame:appleFrame.get()], "[[\"https://apple.com\",\"https://example.com\"],true]");
 }
@@ -11397,9 +11394,7 @@ TEST(SiteIsolation, KeyboardInputAfterFocusedIframeProcessCrash)
 
     pid_t iframeProcess = [webView firstChildFrame]._processIdentifier;
     kill(iframeProcess, SIGKILL);
-    while (processStillRunning(iframeProcess))
-        Util::spinRunLoop();
-    Util::runFor(0.1_s);
+    [navigationDelegate waitForWebContentProcessDidTerminate];
 
     // The main frame process should no longer consider the crashed iframe focused.
     EXPECT_FALSE([[webView objectByEvaluatingJavaScript:@"document.hasFocus()"] boolValue]);
@@ -13845,7 +13840,7 @@ static void runCloseViewsInsideTerminationCallbackTest(CloseViewsTiming closeVie
     EXPECT_TRUE(Util::waitFor(^{
         return openedTerminationCount > 0;
     }));
-    Util::runFor(0.1_s);
+    runFunctionsDispatchedToMainRunLoop();
 
     EXPECT_EQ(openedTerminationCount, 1u);
     EXPECT_EQ(openerTerminationCount, closeViewsTiming == CloseViewsTiming::OpenerViewCallback ? 1u : 0u);
@@ -21933,11 +21928,12 @@ static void runMainFrameNavigationCancelsCrashReloadTest(KillIframeProcess killI
 
     auto killIframeProcessForMemoryLimit = [&] {
         EXPECT_TRUE([[webView configuration].processPool _requestWebProcessTerminationForTesting:[webView firstChildFrame]._processIdentifier reason:_WKProcessTerminationReasonExceededMemoryLimit]);
-        Util::runFor(0.1_s);
+        runFunctionsDispatchedToMainRunLoop();
     };
     if (killIframeProcess == KillIframeProcess::WhileHiddenBeforeNavigation) {
         [webView removeFromSuperview];
         killIframeProcessForMemoryLimit();
+        EXPECT_FALSE([webView isLoading]);
         EXPECT_EQ(exampleRequests, 1u);
     }
 
@@ -21946,7 +21942,7 @@ static void runMainFrameNavigationCancelsCrashReloadTest(KillIframeProcess killI
             [webView addToTestWindow];
         else
             killIframeProcessForMemoryLimit();
-        Util::runFor(0.5_s);
+        runFunctionsDispatchedToMainRunLoop();
         EXPECT_EQ(exampleRequests, 1u);
     };
 
@@ -21956,28 +21952,34 @@ static void runMainFrameNavigationCancelsCrashReloadTest(KillIframeProcess killI
         while (!receivedDelayedRequest)
             Util::spinRunLoop();
         showViewOrKillIframeProcess();
+        EXPECT_WK_STREQ([webView URL].path, "/delayed");
         break;
     case MainFrameNavigation::AwaitingPolicyFromWebProcess:
         [webView evaluateJavaScript:@"location.href = '/delayed'" completionHandler:nil];
         while (!delayedNavigationDecisionHandler)
             Util::spinRunLoop();
         showViewOrKillIframeProcess();
+        EXPECT_FALSE([webView isLoading]);
         delayedNavigationDecisionHandler(WKNavigationActionPolicyAllow);
         while (!receivedDelayedRequest)
             Util::spinRunLoop();
-        Util::runFor(0.1_s);
+        runFunctionsDispatchedToMainRunLoop();
+        EXPECT_WK_STREQ([webView URL].path, "/delayed");
         EXPECT_EQ(exampleRequests, 1u);
         break;
     }
 
     [webView stopLoading];
-    Util::runFor(0.5_s);
+    [navigationDelegate waitForDidFailProvisionalNavigation];
+    runFunctionsDispatchedToMainRunLoop();
+    EXPECT_FALSE([webView isLoading]);
     EXPECT_EQ(exampleRequests, 1u);
 
     [webView removeFromSuperview];
-    Util::runFor(0.1_s);
+    runFunctionsDispatchedToMainRunLoop();
     [webView addToTestWindow];
-    Util::runFor(0.5_s);
+    runFunctionsDispatchedToMainRunLoop();
+    EXPECT_FALSE([webView isLoading]);
     EXPECT_EQ(exampleRequests, 1u);
     EXPECT_EQ([navigationDelegate didStartProvisionalNavigationCount], 2u);
 }
@@ -22089,7 +22091,8 @@ TEST(SiteIsolation, DeferredCrashReloadHappensAfterFragmentNavigation)
 
     [webView removeFromSuperview];
     EXPECT_TRUE([[webView configuration].processPool _requestWebProcessTerminationForTesting:[webView firstChildFrame]._processIdentifier reason:_WKProcessTerminationReasonExceededMemoryLimit]);
-    Util::runFor(0.1_s);
+    runFunctionsDispatchedToMainRunLoop();
+    EXPECT_FALSE([webView isLoading]);
     EXPECT_EQ(exampleRequests, 1u);
 
     [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/example#fragment"]]];

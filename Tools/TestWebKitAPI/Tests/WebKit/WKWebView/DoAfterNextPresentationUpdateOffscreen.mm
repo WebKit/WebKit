@@ -53,7 +53,7 @@ TEST(WebKit, DoAfterNextPresentationUpdateOnRelatedOffscreenView)
         }];
     }];
 
-    EXPECT_TRUE(TestWebKitAPI::Util::runFor(&secondUpdateFired, 5_s));
+    TestWebKitAPI::Util::run(&secondUpdateFired);
     EXPECT_TRUE(firstUpdateFired);
     EXPECT_TRUE(secondUpdateFired);
 }

@@ -32,6 +32,7 @@ namespace TestWebKitAPI {
 
 bool processStillRunning(pid_t);
 bool waitForProcessExitWithoutSpinningRunLoop(pid_t);
+void runFunctionsDispatchedToMainRunLoop();
 
 } // namespace TestWebKitAPI
 

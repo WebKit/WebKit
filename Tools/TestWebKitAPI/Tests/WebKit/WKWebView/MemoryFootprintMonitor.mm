@@ -90,8 +90,7 @@ TEST(MemoryFootprintMonitor, PageMemoryLimit)
     EXPECT_EQ([webView _webProcessIdentifier], pid);
 
     [webView evaluateJavaScript:@"touchMegabytes(400)" completionHandler:nil];
-    bool didTerminate = Util::runFor(&terminated, 2_s);
-    ASSERT_TRUE(didTerminate);
+    Util::run(&terminated);
     EXPECT_EQ(terminationReason, _WKProcessTerminationReasonExceededMemoryLimit);
 }
 

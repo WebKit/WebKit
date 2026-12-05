@@ -26,7 +26,9 @@
 #import "config.h"
 #import "Helpers/cocoa/ProcessTerminationTestUtilities.h"
 
+#import "Helpers/Utilities.h"
 #import <signal.h>
+#import <wtf/RunLoop.h>
 #import <wtf/Seconds.h>
 #import <wtf/Threading.h>
 
@@ -45,6 +47,15 @@ bool waitForProcessExitWithoutSpinningRunLoop(pid_t pid)
         WTF::sleep(100_ms);
     }
     return false;
+}
+
+void runFunctionsDispatchedToMainRunLoop()
+{
+    bool done = false;
+    RunLoop::mainSingleton().dispatch([&] {
+        done = true;
+    });
+    Util::run(&done);
 }
 
 } // namespace TestWebKitAPI
