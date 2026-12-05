@@ -1813,7 +1813,8 @@ template <class TreeBuilder> TreeStatement Parser<LexerType>::parseBreakStatemen
     std::optional<bool> isBreakValid;
     if (currentScope()->isStaticBlock()) [[unlikely]] {
         isBreakValid = breakIsValid();
-        semanticFailIfTrue(!currentScope()->breakIsValid() && !isBreakValid.value(), "'break' cannot cross static block boundary");
+        bool hasLabel = !match(SEMICOLON) && !allowAutomaticSemicolon();
+        semanticFailIfTrue(!hasLabel && !isBreakValid.value(), "'break' cannot cross static block boundary");
     }
 
     if (autoSemiColon()) {
