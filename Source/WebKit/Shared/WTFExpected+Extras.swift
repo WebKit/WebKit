@@ -25,6 +25,10 @@
 
 #if compiler(>=6.4)
 
+#if hasFeature(Embedded)
+import _Concurrency
+#endif
+
 /// Represents an `unexpected` value of an `std::expected<T, E>`.
 struct CxxUnexpected<Failure: Sendable>: Error {
     /// The unexpected error.

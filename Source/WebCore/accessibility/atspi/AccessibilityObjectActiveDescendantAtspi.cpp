@@ -27,7 +27,7 @@
 
 namespace WebCore {
 
-AccessibilityObjectAtspi* AccessibilityObjectAtspi::activeDescendant() const
+RefPtr<AccessibilityObjectAtspi> AccessibilityObjectAtspi::activeDescendant() const
 {
     if (!m_coreObject)
         return nullptr;

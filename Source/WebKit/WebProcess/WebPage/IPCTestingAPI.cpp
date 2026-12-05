@@ -416,7 +416,9 @@ private:
     JSIPC(WebPage& webPage, WebFrame& webFrame)
         : m_webPage(webPage)
         , m_webFrame(webFrame)
-#if ENABLE(IPC_TESTING_SWIFT)
+#if ENABLE(IPC_TESTING_SWIFT) && USE(SWIFT_EMBEDDED)
+        , m_testerProxy(makeIPCTesterReceiver())
+#elif ENABLE(IPC_TESTING_SWIFT)
         , m_testerProxy(IPCTesterReceiver::init())
 #else
         , m_testerProxy(IPCTesterReceiver::create())

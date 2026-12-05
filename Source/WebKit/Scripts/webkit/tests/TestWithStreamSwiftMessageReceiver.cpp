@@ -68,9 +68,14 @@ TestWithStreamSwiftMessageForwarder::TestWithStreamSwiftMessageForwarder(TestWit
 
 std::unique_ptr<TestWithStreamSwift> TestWithStreamSwiftMessageForwarder::getMessageTarget()
 {
+#if USE(SWIFT_EMBEDDED)
+    if (void* target = m_handler->getRetainedMessageTarget())
+        return WTF::makeUniqueWithoutFastMallocCheck<TestWithStreamSwift>(_impl::_impl_TestWithStreamSwift::makeRetained(target));
+#else
     auto target = m_handler->getMessageTarget();
     if (target)
         return WTF::makeUniqueWithoutFastMallocCheck<TestWithStreamSwift>(target.get());
+#endif
     return nullptr;
 }
 

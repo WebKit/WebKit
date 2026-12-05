@@ -450,7 +450,11 @@ void IPCTester::addReceiverForSwiftTypesTesting(IPC::Connection& connection, Com
 {
     if (!m_threadSafeReceiverForSwiftTypesTesting) {
 #if ENABLE(IPC_TESTING_SWIFT)
+#if USE(SWIFT_EMBEDDED)
+        m_receiverForSwiftTypesTesting = WTF::makeUniqueWithoutFastMallocCheck<IPCTesterReceiver>(makeIPCTesterReceiver());
+#else
         m_receiverForSwiftTypesTesting = WTF::makeUniqueWithoutFastMallocCheck<IPCTesterReceiver>(IPCTesterReceiver::init());
+#endif
         m_threadSafeReceiverForSwiftTypesTesting = MainThreadMessageReceiver::create(m_receiverForSwiftTypesTesting->getMessageReceiver());
 #else
         m_receiverForSwiftTypesTesting = IPCTesterReceiver::create();

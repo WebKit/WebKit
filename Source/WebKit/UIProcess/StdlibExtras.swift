@@ -29,7 +29,12 @@ extension WTF.String {
     var description: Swift.String {
         // We could possibly make this quicker by treating a C++ span as
         // a Sequence. For now, we want to avoid unsafe as much as possible.
+        #if hasFeature(Embedded)
+        // FIXME: Embedded Swift has no CxxStdlib overlay, so no String.init(std.string); this decodes its bytes.
+        Swift.String(decoding: WTF.makeUTF8CString(self).toStdString().map { UInt8(bitPattern: $0) }, as: UTF8.self)
+        #else
         Swift.String(WTF.makeUTF8CString(self).toStdString())
+        #endif
     }
 }
 

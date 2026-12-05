@@ -124,9 +124,14 @@ TestWithSwiftTypesMessageForwarder::TestWithSwiftTypesMessageForwarder(TestWithS
 
 std::unique_ptr<TestWithSwiftTypes> TestWithSwiftTypesMessageForwarder::getMessageTarget()
 {
+#if USE(SWIFT_EMBEDDED)
+    if (void* target = m_handler->getRetainedMessageTarget())
+        return WTF::makeUniqueWithoutFastMallocCheck<TestWithSwiftTypes>(_impl::_impl_TestWithSwiftTypes::makeRetained(target));
+#else
     auto target = m_handler->getMessageTarget();
     if (target)
         return WTF::makeUniqueWithoutFastMallocCheck<TestWithSwiftTypes>(target.get());
+#endif
     return nullptr;
 }
 

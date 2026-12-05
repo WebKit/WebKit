@@ -1082,7 +1082,11 @@ void WebBackForwardList::didReceiveProvisionalMessage(IPC::Connection& connectio
 #else // ENABLE(BACK_FORWARD_LIST_SWIFT)
 
 WebBackForwardListWrapper::WebBackForwardListWrapper(WebPageProxy& webPageProxy)
+#if USE(SWIFT_EMBEDDED)
+    : m_impl(WTF::makeUniqueWithoutFastMallocCheck<WebBackForwardList>(makeWebBackForwardList(webPageProxy)))
+#else
     : m_impl(WTF::makeUniqueWithoutFastMallocCheck<WebBackForwardList>(WebBackForwardList::init(webPageProxy)))
+#endif
     , m_messageForwarder(m_impl->getMessageReceiver())
 {
 }
@@ -1156,7 +1160,11 @@ void WebBackForwardListWrapper::clear()
 
 String WebBackForwardListWrapper::loggingString()
 {
+#if USE(SWIFT_EMBEDDED)
+    return m_impl->loggingWTFString();
+#else
     return String::fromUTF8WithLatin1Fallback(std::string(m_impl->loggingString()));
+#endif
 }
 
 #endif // ENABLE(BACK_FORWARD_LIST_SWIFT)

@@ -156,9 +156,14 @@ TestWithSwiftTypesOptInMessageForwarder::TestWithSwiftTypesOptInMessageForwarder
 
 std::unique_ptr<TestWithSwiftTypesOptIn> TestWithSwiftTypesOptInMessageForwarder::getMessageTarget()
 {
+#if USE(SWIFT_EMBEDDED)
+    if (void* target = m_handler->getRetainedMessageTarget())
+        return WTF::makeUniqueWithoutFastMallocCheck<TestWithSwiftTypesOptIn>(_impl::_impl_TestWithSwiftTypesOptIn::makeRetained(target));
+#else
     auto target = m_handler->getMessageTarget();
     if (target)
         return WTF::makeUniqueWithoutFastMallocCheck<TestWithSwiftTypesOptIn>(target.get());
+#endif
     return nullptr;
 }
 

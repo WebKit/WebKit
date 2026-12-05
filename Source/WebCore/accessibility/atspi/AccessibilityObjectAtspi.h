@@ -97,7 +97,7 @@ public:
     WEBCORE_EXPORT HashMap<String, String> attributes() const;
     WEBCORE_EXPORT RelationMap relationMap() const;
 
-    WEBCORE_EXPORT AccessibilityObjectAtspi* hitTest(const IntPoint&, Atspi::CoordinateType) const;
+    WEBCORE_EXPORT RefPtr<AccessibilityObjectAtspi> hitTest(const IntPoint&, Atspi::CoordinateType) const;
     WEBCORE_EXPORT IntRect elementRect(Atspi::CoordinateType) const;
     WEBCORE_EXPORT void scrollToMakeVisible(Atspi::ScrollType) const;
     WEBCORE_EXPORT void scrollToPoint(const IntPoint&, Atspi::CoordinateType) const;
@@ -146,12 +146,12 @@ public:
     WEBCORE_EXPORT String documentAttribute(const String&) const;
     void loadEvent(ASCIILiteral);
 
-    WEBCORE_EXPORT AccessibilityObjectAtspi* activeDescendant() const;
+    WEBCORE_EXPORT RefPtr<AccessibilityObjectAtspi> activeDescendant() const;
     void activeDescendantChanged();
 
     WEBCORE_EXPORT unsigned selectionCount() const;
     WEBCORE_EXPORT Vector<Ref<AccessibilityObjectAtspi>> selectedChildren() const;
-    WEBCORE_EXPORT AccessibilityObjectAtspi* selectedChild(unsigned) const;
+    WEBCORE_EXPORT RefPtr<AccessibilityObjectAtspi> selectedChild(unsigned) const;
     WEBCORE_EXPORT bool setChildSelected(unsigned, bool) const;
     WEBCORE_EXPORT bool clearSelection() const;
     void selectionChanged();
@@ -174,7 +174,7 @@ public:
 
     WEBCORE_EXPORT AccessibilityObjectAtspi* focusableAncestor() const;
     WEBCORE_EXPORT AccessibilityObjectAtspi* editableAncestor() const;
-    WEBCORE_EXPORT AccessibilityObjectAtspi* highestEditableAncestor() const;
+    WEBCORE_EXPORT RefPtr<AccessibilityObjectAtspi> highestEditableAncestor() const;
 
 private:
     AccessibilityObjectAtspi(AXCoreObject*, AccessibilityRootAtspi*);

@@ -1034,11 +1034,12 @@ WEBKIT_SETUP_SWIFT_AND_GENERATE_SWIFT_CPP_INTEROP_HEADER(WebKit WebKit
     "${WebKit_SWIFT_INTEROP_MODULE_PATH}"
     "${WebKit_DERIVED_SOURCES_DIR}/WebKit-Swift-Generated.h")
 
-if (SWIFT_REQUIRED)
+if (SWIFT_REQUIRED AND NOT USE_SWIFT_EMBEDDED)
     # Every frontend job imports most of WebCore's C++ declarations, at a cost
     # of seconds of CPU time and gigabytes of memory, before compiling anything.
     # One batch per core repeats that work for each core and competes with the
-    # C++ compiles for memory, so use fewer, larger batches.
+    # C++ compiles for memory, so use fewer, larger batches. Embedded Swift
+    # compiles the whole module in one job, so it has no batches.
     webkit_target_add_swift_options(WebKit "-driver-batch-count 4")
 endif ()
 
@@ -1606,6 +1607,16 @@ if (SWIFT_REQUIRED)
     )
 endif ()
 
+if (USE_SWIFT_EMBEDDED)
+    # What the Embedded Swift runtime libraries leave to the program that links them.
+    list(APPEND WebKit_PRIVATE_INCLUDE_DIRECTORIES "${WEBKIT_DIR}/Platform/swift")
+    list(APPEND WebKit_SOURCES
+        ${WEBKIT_DIR}/Platform/swift/SwiftEmbeddedExecutorStubs.cpp
+        ${WEBKIT_DIR}/Platform/swift/SwiftEmbeddedMainRunLoop.cpp
+        ${WEBKIT_DIR}/Platform/swift/SwiftEmbeddedTaskCreate.cpp
+    )
+endif ()
+
 list(APPEND WebKit_SOURCES ${WebKit_DERIVED_SOURCES})
 
 if (SWIFT_REQUIRED)
@@ -1653,6 +1664,47 @@ if (APPLE AND USE_LIBWEBRTC)
     target_link_options(WebKit PRIVATE
         "LINKER:-weak_library,$<TARGET_FILE:webrtc>")
     add_dependencies(WebKit webrtc)
+endif ()
+
+if (USE_SWIFT_EMBEDDED)
+    # Link with the C++ driver, as WebCore does: the Swift driver would add swiftrt.o, the runtime library's search
+    # path and rpath, and the libraries the objects auto-link (Embedded objects name none). In their place, the
+    # toolchain's static Embedded runtime libraries, by absolute path so that nothing resolves to a shared runtime
+    # library, in one group, as they refer to each other.
+    set_target_properties(WebKit PROPERTIES LINKER_LANGUAGE CXX)
+    string(JSON _swift_runtime_resource_path GET "${WEBKIT_SWIFT_TARGET_INFO}" "paths" "runtimeResourcePath")
+    string(JSON _swift_unversioned_triple GET "${WEBKIT_SWIFT_TARGET_INFO}" "target" "unversionedTriple")
+    set(_swift_embedded_library_dir "${_swift_runtime_resource_path}/embedded/${_swift_unversioned_triple}")
+    set(_swift_embedded_libraries "")
+    foreach (_library IN ITEMS
+        swift_Concurrency
+        swift_ConcurrencyDefaultExecutor
+        swiftCxx
+        swiftCore
+        swiftEmbeddedPlatformMultiThreadedPOSIX
+        swiftEmbeddedPlatformPOSIX
+        swiftUnicodeDataTables)
+        set(_library_path "${_swift_embedded_library_dir}/lib${_library}.a")
+        if (NOT EXISTS "${_library_path}")
+            message(FATAL_ERROR "USE_SWIFT_EMBEDDED: the Swift toolchain has no ${_library_path}")
+        endif ()
+        list(APPEND _swift_embedded_libraries "${_library_path}")
+        list(APPEND _swift_embedded_library_names "lib${_library}.a")
+    endforeach ()
+    list(JOIN _swift_embedded_libraries "," _swift_embedded_libraries)
+    target_link_libraries(WebKit PRIVATE "$<LINK_GROUP:RESCAN,${_swift_embedded_libraries}>")
+    # Keep the runtime out of the library's dynamic symbol table, as a process that also loads a Swift runtime
+    # library would bind swift_allocObject and the rest to whichever was loaded first: the archives' symbols, and the
+    # runtime functions Embedded Swift emits into WebKit's own objects. Embedded Swift also gives WebKit's own Swift
+    # declarations protected visibility, where the standard mode makes them hidden, so their symbols stay local too.
+    list(JOIN _swift_embedded_library_names ":" _swift_embedded_library_names)
+    target_link_options(WebKit PRIVATE "LINKER:--exclude-libs=${_swift_embedded_library_names}"
+        "LINKER:--version-script,${CMAKE_CURRENT_SOURCE_DIR}/swift-embedded-symbols.map")
+    set_property(TARGET WebKit APPEND PROPERTY LINK_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/swift-embedded-symbols.map")
+    # See SwiftEmbeddedTaskCreate.cpp.
+    target_link_options(WebKit PRIVATE "LINKER:--wrap=swift_task_create")
+    # The Swift driver, which links the library when not Embedded, passes --build-id; the C++ driver need not.
+    target_link_options(WebKit PRIVATE "LINKER:--build-id")
 endif ()
 
 if (SWIFT_REQUIRED AND WEBKIT_PLATFORM_MAC)

@@ -35,6 +35,10 @@
 #include <wtf/RunLoop.h>
 #include <wtf/RuntimeApplicationChecks.h>
 
+#if USE(SWIFT_EMBEDDED)
+#include "SwiftEmbeddedMainRunLoop.h"
+#endif
+
 namespace WebKit {
 
 #if !PLATFORM(COCOA)
@@ -43,6 +47,9 @@ void InitializeWebKit2()
 {
     JSC::initialize();
     WTF::initializeMainThread();
+#if USE(SWIFT_EMBEDDED)
+    installSwiftEmbeddedMainRunLoopHooks();
+#endif
     WebCore::initializeCommonAtomStrings();
 
     WTF::RefCountDebuggerBase::enableThreadingChecksGlobally();

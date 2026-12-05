@@ -2444,9 +2444,14 @@ def generate_message_handler(receiver):
 
         result.append('std::unique_ptr<%s> %s::getMessageTarget()\n' % (class_name, forwarder_class))
         result.append('{\n')
+        result.append('#if USE(SWIFT_EMBEDDED)\n')
+        result.append('    if (void* target = m_handler->getRetainedMessageTarget())\n')
+        result.append('        return WTF::makeUniqueWithoutFastMallocCheck<%s>(_impl::_impl_%s::makeRetained(target));\n' % (class_name, class_name))
+        result.append('#else\n')
         result.append('    auto target = m_handler->getMessageTarget();\n')
         result.append('    if (target)\n')
         result.append('        return WTF::makeUniqueWithoutFastMallocCheck<%s>(target.get());\n' % (class_name))
+        result.append('#endif\n')
         result.append('    return nullptr;\n')
         result.append('}\n')
         result.append('\n')
@@ -2542,6 +2547,9 @@ def generate_swift_message_handler(receiver):
     if receiver.swift_receiver_build_enabled_by:
         result.append('#if ENABLE_%s\n' % (receiver.swift_receiver_build_enabled_by))
     result.append('import WebKit_Internal\n')
+    result.append('#if hasFeature(Embedded)\n')
+    result.append('import _Concurrency\n')
+    result.append('#endif\n')
     if receiver.condition:
         result.append('#endif\n')
     if receiver.swift_receiver_build_enabled_by:
@@ -2568,9 +2576,21 @@ def generate_swift_message_handler(receiver):
     result.append('\n')
     # @used ensures these are retained even with -O -wmo: rdar://179098545
     result.append('    @used\n')
+    result.append('#if hasFeature(Embedded)\n')
+    result.append('    @_expose(!Cxx)\n')
+    result.append('#endif\n')
     result.append('    func getMessageTarget() -> %s? {\n' % (class_name))
     result.append('        target\n')
     result.append('    }\n')
+    # Embedded Swift's C++ header has no swift::Optional, so C++ takes the target as a pointer it adopts.
+    result.append('#if hasFeature(Embedded)\n')
+    result.append('\n')
+    result.append('    // Safety: the reference is passed retained, and the generated C++ adopts it at once with makeRetained.\n')
+    result.append('    @used\n')
+    result.append('    func getRetainedMessageTarget() -> UnsafeMutableRawPointer? {\n')
+    result.append('        unsafe target.map { unsafe Unmanaged.passRetained($0).toOpaque() }\n')
+    result.append('    }\n')
+    result.append('#endif\n')
 
     # A Swift handler cannot throw across the C++ boundary - swiftc will not represent a throwing
     # function in C++ at all - so IPC dispatch is pointed at one of these instead. Each catches a

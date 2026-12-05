@@ -745,7 +745,7 @@ AccessibilityObjectAtspi* AccessibilityObjectAtspi::editableAncestor() const
     return ancestor ? ancestor->wrapper() : nullptr;
 }
 
-AccessibilityObjectAtspi* AccessibilityObjectAtspi::highestEditableAncestor() const
+RefPtr<AccessibilityObjectAtspi> AccessibilityObjectAtspi::highestEditableAncestor() const
 {
     if (!m_coreObject)
         return nullptr;
