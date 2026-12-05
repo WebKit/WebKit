@@ -1,0 +1,22 @@
+Markers at the edges of what smart lists accept should trigger conversion: a three-digit number, "*" and "•" on consecutive lines.
+
+Three digits:
+| <ol>
+|   class="Apple-decimal-list"
+|   start="999"
+|   style="list-style-type: decimal;"
+|   <li>
+|     "A"
+|     <br>
+|   <li>
+|     "B<#selection-caret>"
+
+Asterisk then bullet:
+| <ul>
+|   class="Apple-disc-list"
+|   style="list-style-type: disc;"
+|   <li>
+|     "A"
+|     <br>
+|   <li>
+|     "B<#selection-caret>"

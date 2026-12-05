@@ -1,0 +1,56 @@
+Text that is not exactly a list marker should not trigger smart-list conversion, even when it starts two consecutive lines.
+
+Zero:
+| "0. A"
+| <div>
+|   "0. B<#selection-caret>"
+
+Leading zero:
+| "01. A"
+| <div>
+|   "02. B<#selection-caret>"
+
+Four digits:
+| "1000. A"
+| <div>
+|   "1001. B<#selection-caret>"
+
+Plus sign:
+| "+1. A"
+| <div>
+|   "+2. B<#selection-caret>"
+
+Minus sign:
+| "-1. A"
+| <div>
+|   "-2. B<#selection-caret>"
+
+Fullwidth digits:
+| "１. A"
+| <div>
+|   "２. B<#selection-caret>"
+
+Arabic-Indic digits:
+| "١. A"
+| <div>
+|   "٢. B<#selection-caret>"
+
+Number without a delimiter:
+| "1 A"
+| <div>
+|   "2 B<#selection-caret>"
+
+Number followed by two delimiters:
+| "1.. A"
+| <div>
+|   "2.. B<#selection-caret>"
+
+Two dashes:
+| "-- A"
+| <div>
+|   "-- B<#selection-caret>"
+
+Bullet with a combining mark:
+| "*́ A"
+| <div>
+|   "*́ B<#selection-caret>"
