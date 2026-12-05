@@ -360,6 +360,7 @@ void RemoteGPU::createModelBacking(unsigned width, unsigned height, WebModel::Im
     auto gpuProcessConnection = m_gpuConnectionToWebProcess.get();
     MESSAGE_CHECK(gpuProcessConnection);
 
+    standardDynamicRange = !WebKit::Mesh::renderBuffersHaveFloatComponents(standardDynamicRange);
     auto mesh = createModelBackingInternal(width, height, WTF::move(diffuseTexture), WTF::move(specularTexture), gpuProcessConnection->webProcessIdentity(), standardDynamicRange, WTF::move(callback));
     auto remoteMesh = RemoteMesh::create(*m_gpuConnectionToWebProcess.get(), *this, *mesh, objectHeap, protect(*m_streamConnection), identifier, standardDynamicRange);
     objectHeap->addObject(identifier, remoteMesh);
