@@ -33,6 +33,8 @@ namespace WebCore {
 // to another consumer. convertSVGPathByteStreamToAbsoluteCoordinates uses it to convert relative
 // draw commands in an SVG path into absolute.
 class SVGPathAbsoluteConverter final : public SVGPathConsumer {
+    WTF_MAKE_TZONE_ALLOCATED(SVGPathAbsoluteConverter);
+    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGPathAbsoluteConverter);
 public:
     SVGPathAbsoluteConverter(SVGPathConsumer&);
 
@@ -54,7 +56,7 @@ private:
     void curveToQuadraticSmooth(const FloatPoint& targetPoint, PathCoordinateMode) final;
     void arcTo(float r1, float r2, float angle, bool largeArcFlag, bool sweepFlag, const FloatPoint& targetPoint, PathCoordinateMode) final;
 
-    SingleThreadWeakRef<SVGPathConsumer> m_consumer;
+    const CheckedRef<SVGPathConsumer> m_consumer;
     FloatPoint m_currentPoint;
     FloatPoint m_subpathPoint;
 };

@@ -26,6 +26,8 @@
 namespace WebCore {
 
 class SVGPathStringBuilder final : public SVGPathConsumer {
+    WTF_MAKE_TZONE_ALLOCATED_EXPORT(SVGPathStringBuilder, WEBCORE_EXPORT);
+    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGPathStringBuilder);
 public:
     WEBCORE_EXPORT SVGPathStringBuilder();
     WEBCORE_EXPORT virtual ~SVGPathStringBuilder();

@@ -24,17 +24,9 @@
 #pragma once
 
 #include <WebCore/FloatPoint.h>
+#include <wtf/CheckedRef.h>
 #include <wtf/Noncopyable.h>
-#include <wtf/WeakPtr.h>
-
-namespace WebCore {
-class SVGPathConsumer;
-}
-
-namespace WTF {
-template<typename T> struct IsDeprecatedWeakRefSmartPointerException;
-template<> struct IsDeprecatedWeakRefSmartPointerException<WebCore::SVGPathConsumer> : std::true_type { };
-}
+#include <wtf/TZoneMalloc.h>
 
 namespace WebCore {
 
@@ -48,9 +40,10 @@ enum PathParsingMode {
     UnalteredParsing
 };
 
-class SVGPathConsumer : public CanMakeSingleThreadWeakPtr<SVGPathConsumer> {
+class SVGPathConsumer : public CanMakeCheckedPtr<SVGPathConsumer> {
     WTF_MAKE_TZONE_ALLOCATED(SVGPathConsumer);
     WTF_MAKE_NONCOPYABLE(SVGPathConsumer);
+    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGPathConsumer);
 public:
     SVGPathConsumer() = default;
     virtual void incrementPathSegmentCount() = 0;

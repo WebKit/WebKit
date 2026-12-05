@@ -31,6 +31,8 @@ namespace WebCore {
 class Path;
 
 class SVGPathBuilder final : public SVGPathConsumer {
+    WTF_MAKE_TZONE_ALLOCATED(SVGPathBuilder);
+    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGPathBuilder);
 public:
     SVGPathBuilder(Path&);
 
