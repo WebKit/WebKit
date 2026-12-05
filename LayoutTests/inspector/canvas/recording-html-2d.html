@@ -46,6 +46,14 @@ async function load() {
 
     cancelActions();
 
+    context.font = "20px serif";
+    context.letterSpacing = "1px";
+    context.fontKerning = "none";
+    context.fontStretch = "condensed";
+    context.fontVariantCaps = "petite-caps";
+    context.textRendering = "optimizeSpeed";
+    context.wordSpacing = "2px";
+    context.lang = "fr";
     context.strokeStyle = "red";
     context.save();
     context.strokeStyle = "blue";
