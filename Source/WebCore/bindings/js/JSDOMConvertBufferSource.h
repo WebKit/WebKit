@@ -106,14 +106,6 @@ inline RefPtr<JSC::ArrayBufferView> toPossiblySharedArrayBufferView(JSC::VM&, JS
     return wrapper->possiblySharedImpl();
 }
 
-inline RefPtr<JSC::ArrayBufferView> toUnsharedArrayBufferView(JSC::VM& vm, JSC::JSValue value)
-{
-    auto result = toPossiblySharedArrayBufferView(vm, value);
-    if (!result || result->isShared())
-        return nullptr;
-    return result;
-}
-
 namespace Detail {
 
 enum class BufferSourceConverterAllowSharedMode { Allow, Disallow };

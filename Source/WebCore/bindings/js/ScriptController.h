@@ -57,7 +57,6 @@ class RootObject;
 namespace WebCore {
 
 class CachedScriptFetcher;
-class HTMLDocument;
 class Node;
 class HTMLPlugInElement;
 class LoadableModuleScript;
@@ -149,9 +148,6 @@ public:
     // Re-runs the runtime-enable conditions for interface members whose controlling quirk is resolved
     // after the prototype may already have been created, and removes any that are no longer enabled.
     void reevaluateQuirkDependentProperties();
-
-    void namedItemAdded(HTMLDocument*, const AtomString&) { }
-    void namedItemRemoved(HTMLDocument*, const AtomString&) { }
 
     void clearScriptObjects();
     WEBCORE_EXPORT void cleanupScriptObjectsForPlugin(void*);
