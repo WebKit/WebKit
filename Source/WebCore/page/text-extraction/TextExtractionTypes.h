@@ -102,6 +102,12 @@ enum class TextVisibility : bool {
     Uncertain,
 };
 
+struct UncertainVisibilityThresholds {
+    double minimumLegibleFontSize { 4 };
+    double minimumContrastRatio { 1.5 };
+    double minimumUnclippedAreaRatio { 0.1 };
+};
+
 struct Request {
     HashMap<String, HashMap<JSHandleIdentifier, String>> clientNodeAttributes;
     std::optional<FloatRect> collectionRectInRootView;
@@ -110,7 +116,7 @@ struct Request {
     std::optional<NodeIdentifier> contextMenuTargetNodeIdentifier;
     bool mergeParagraphs { false };
     bool skipNearlyTransparentContent { false };
-    bool detectTextWithUncertainVisibility { false };
+    std::optional<UncertainVisibilityThresholds> uncertainVisibilityThresholds;
     NodeIdentifierInclusion nodeIdentifierInclusion { NodeIdentifierInclusion::None };
     OptionSet<EventListenerCategory> eventListenerCategories;
     bool includeAccessibilityAttributes { false };

@@ -93,6 +93,48 @@ typedef NS_ENUM(NSInteger, _WKTextExtractionTextRecognitionPolicy) {
     _WKTextExtractionTextRecognitionPolicyTextWithUncertainVisibility,
 } WK_API_AVAILABLE(macos(WK_MAC_TBA), ios(WK_IOS_TBA), visionos(WK_XROS_TBA));
 
+#define WK_TEXT_EXTRACTION_HAS_UNCERTAIN_VISIBILITY_THRESHOLDS 1
+
+/*!
+ Thresholds used by `_WKTextExtractionTextRecognitionPolicyTextWithUncertainVisibility` to decide which text has
+ uncertain visibility, and how text with uncertain visibility is validated with text recognition. Values outside of
+ each documented range are clamped.
+ */
+WK_CLASS_AVAILABLE(macos(WK_MAC_TBA), ios(WK_IOS_TBA), visionos(WK_XROS_TBA))
+@interface _WKTextExtractionUncertainVisibilityThresholds : NSObject <NSCopying>
+
+/*!
+ Text whose on-screen font size, in CSS pixels, is smaller than this has uncertain visibility.
+ Must be at least 0. The default value is 4.
+ */
+@property (nonatomic) CGFloat minimumLegibleFontSize;
+
+/*!
+ Text whose contrast ratio against its background is lower than this has uncertain visibility.
+ Ranges from 1 (no contrast) to 21. The default value is 1.5.
+ */
+@property (nonatomic) CGFloat minimumContrastRatio;
+
+/*!
+ Text whose unclipped area is a smaller fraction of its bounding box than this has uncertain visibility.
+ Ranges from 0 to 1. The default value is 0.1.
+ */
+@property (nonatomic) CGFloat minimumUnclippedAreaRatio;
+
+/*!
+ When more than this many text items have uncertain visibility, text is recognized in a single snapshot of the page,
+ instead of in a snapshot of each text item. The default value is 10.
+ */
+@property (nonatomic) NSUInteger maximumTextItemsToRecognizeIndividually;
+
+/*!
+ Text in canvases and images is recognized when they cover at least this fraction of the view.
+ Ranges from 0 to 1. The default value is 0.25.
+ */
+@property (nonatomic) CGFloat minimumCanvasAndImageCoverage;
+
+@end
+
 WK_CLASS_AVAILABLE(macos(26.4), ios(26.4), visionos(26.4))
 @interface _WKTextExtractionConfiguration : NSObject
 
@@ -260,6 +302,12 @@ WK_CLASS_AVAILABLE(macos(26.4), ios(26.4), visionos(26.4))
  Defaults to `_WKTextExtractionTextRecognitionPolicyAllText`.
  */
 @property (nonatomic) _WKTextExtractionTextRecognitionPolicy textRecognitionPolicy WK_API_AVAILABLE(macos(WK_MAC_TBA), ios(WK_IOS_TBA), visionos(WK_XROS_TBA));
+
+/*!
+ Thresholds used when `textRecognitionPolicy` is `_WKTextExtractionTextRecognitionPolicyTextWithUncertainVisibility`,
+ and ignored otherwise. Set this to `nil` to restore the default thresholds.
+ */
+@property (nonatomic, copy, null_resettable) _WKTextExtractionUncertainVisibilityThresholds *uncertainVisibilityThresholds WK_API_AVAILABLE(macos(WK_MAC_TBA), ios(WK_IOS_TBA), visionos(WK_XROS_TBA));
 
 /*!
  Automatically shorten extracted URLs by removing or replacing parts of each URL.
