@@ -312,10 +312,36 @@ bool DocumentScope::invalidateForContainerDependencies(LayoutDependencyUpdateCon
     return !containersToInvalidate.isEmpty();
 }
 
-// The scroll state a scroll-state query container exposes: which edges it can still be scrolled
-// toward, and which it was most recently scrolled toward.
+static std::optional<RectEdges<bool>> stuckEdges(const RenderBox& containerRenderer)
+{
+    if (!containerRenderer.isStickilyPositioned())
+        return std::nullopt;
+
+    // Only a top or left inset shifts the box down or right, and only a bottom or right inset shifts
+    // it up or left. The containing block limit can shorten a shift but never reverse it. So the
+    // sign of the offset on each axis tells which edge the box is visually shifted to stay inside.
+    // When the insets on both sides of an axis are engaged at once, they partly cancel and the net
+    // shift decides, since opposite edges never match together.
+    // https://drafts.csswg.org/css-conditional-5/#stuck
+    // FIXME: The spec doesn't say whether a box pushed back by its containing block is still stuck.
+    // It is still shifted, so it keeps matching. https://github.com/w3c/csswg-drafts/issues/12302
+    auto offset = containerRenderer.stickyPositionOffset();
+    return RectEdges<bool> {
+        offset.height() > 0, // top
+        offset.width() < 0, // right
+        offset.height() < 0, // bottom
+        offset.width() > 0 // left
+    };
+}
+
+// The scroll state a scroll-state query container exposes, one field per supported feature:
+// scrollable (scrollableEdges), scrolled (scrolledDirections), stuck (stuckEdges)
+// https://drafts.csswg.org/css-conditional-5/#scroll-state-container
 static DocumentScope::ScrollState scrollStateFor(const RenderBox& containerRenderer)
 {
+    DocumentScope::ScrollState scrollState;
+    scrollState.stuckEdges = stuckEdges(containerRenderer);
+
     CheckedPtr<const ScrollableArea> scrollableArea;
     bool canScrollHorizontally = false;
     bool canScrollVertically = false;
@@ -336,22 +362,21 @@ static DocumentScope::ScrollState scrollStateFor(const RenderBox& containerRende
     }
 
     if (!scrollableArea)
-        return { };
+        return scrollState;
 
     auto scrollPosition = scrollableArea->scrollPosition();
     auto minimumScrollPosition = scrollableArea->minimumScrollPosition();
     auto maximumScrollPosition = scrollableArea->maximumScrollPosition();
 
-    return {
-        // Top, right, bottom, left.
-        {
-            canScrollVertically && scrollPosition.y() > minimumScrollPosition.y(),
-            canScrollHorizontally && scrollPosition.x() < maximumScrollPosition.x(),
-            canScrollVertically && scrollPosition.y() < maximumScrollPosition.y(),
-            canScrollHorizontally && scrollPosition.x() > minimumScrollPosition.x()
-        },
-        scrollableArea->scrolledDirections()
+    // Top, right, bottom, left.
+    scrollState.scrollableEdges = {
+        canScrollVertically && scrollPosition.y() > minimumScrollPosition.y(),
+        canScrollHorizontally && scrollPosition.x() < maximumScrollPosition.x(),
+        canScrollVertically && scrollPosition.y() < maximumScrollPosition.y(),
+        canScrollHorizontally && scrollPosition.x() > minimumScrollPosition.x()
     };
+    scrollState.scrolledDirections = scrollableArea->scrolledDirections();
+    return scrollState;
 }
 
 // https://drafts.csswg.org/css-conditional-5/#updating-scroll-state

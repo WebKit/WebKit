@@ -1,0 +1,8 @@
+
+PASS A container that is not sticky positioned matches no value, so every negated value matches
+PASS A container stuck to the top edge does not match not top
+PASS A sticky container that is not stuck matches none and not top
+PASS A container with top and bottom insets below the scrollport is stuck to the bottom edge only
+PASS A container with top and bottom insets inside the scrollport is not stuck
+PASS A container with top and bottom insets above the scrollport is stuck to the top edge only
+

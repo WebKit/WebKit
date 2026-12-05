@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>scroll-state(stuck) with negated queries and with insets on both sides of an axis</title>
+<link rel="help" href="https://drafts.csswg.org/css-conditional-5/#stuck">
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<style>
+  .container { container-type: scroll-state; }
+
+  .scroller { width: 100px; height: 200px; overflow-y: auto; }
+  .before { height: 300px; }
+  .after { height: 1000px; }
+  .sticky { position: sticky; height: 50px; }
+  #top-sticky { top: 0; }
+  #both-sticky { top: 0; bottom: 0; }
+
+  .target {
+    --top: no;
+    --bottom: no;
+    --none: no;
+    --stuck: no;
+    --not-top: no;
+    --not-bottom: no;
+    --not-none: no;
+    --inner-not-top: no;
+  }
+  @container scroll-state(stuck: top) { .target { --top: yes; } }
+  @container scroll-state(stuck: bottom) { .target { --bottom: yes; } }
+  @container scroll-state(stuck: none) { .target { --none: yes; } }
+  @container scroll-state(stuck) { .target { --stuck: yes; } }
+  @container not scroll-state(stuck: top) { .target { --not-top: yes; } }
+  @container not scroll-state(stuck: bottom) { .target { --not-bottom: yes; } }
+  @container not scroll-state(stuck: none) { .target { --not-none: yes; } }
+  @container scroll-state(not (stuck: top)) { .target { --inner-not-top: yes; } }
+</style>
+
+<!-- A query container that is not sticky positioned. -->
+<div class="container" id="static"><div class="target" id="t-static"></div></div>
+
+<!-- A sticky container with a top inset only. -->
+<div class="scroller" id="top-scroller">
+  <div class="before"></div>
+  <div class="container sticky" id="top-sticky"><div class="target" id="t-top"></div></div>
+  <div class="after"></div>
+</div>
+
+<!-- A sticky container with both a top and a bottom inset. -->
+<div class="scroller" id="both-scroller">
+  <div class="before"></div>
+  <div class="container sticky" id="both-sticky"><div class="target" id="t-both"></div></div>
+  <div class="after"></div>
+</div>
+
+<script>
+function value(id, name) {
+  return getComputedStyle(document.getElementById(id)).getPropertyValue(name).trim();
+}
+
+function nextRenderingUpdate() {
+  return new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+}
+
+// The scroll state is snapshotted during the rendering update, so let one run after each scroll.
+async function scrollTo(id, top) {
+  document.getElementById(id).scrollTop = top;
+  await nextRenderingUpdate();
+}
+
+promise_setup(async () => { await nextRenderingUpdate(); });
+
+promise_test(async () => {
+  assert_equals(value('t-static', '--top'), 'no', 'does not match top');
+  assert_equals(value('t-static', '--none'), 'no', 'does not match none');
+  assert_equals(value('t-static', '--stuck'), 'no', 'does not match the boolean form');
+  assert_equals(value('t-static', '--not-top'), 'yes', 'matches not top');
+  assert_equals(value('t-static', '--not-none'), 'yes', 'matches not none');
+  assert_equals(value('t-static', '--inner-not-top'), 'yes', 'matches not top inside scroll-state()');
+}, 'A container that is not sticky positioned matches no value, so every negated value matches');
+
+promise_test(async () => {
+  await scrollTo('top-scroller', 600);
+  assert_equals(value('t-top', '--top'), 'yes', 'matches top');
+  assert_equals(value('t-top', '--none'), 'no', 'does not match none');
+  assert_equals(value('t-top', '--not-top'), 'no', 'does not match not top');
+  assert_equals(value('t-top', '--not-bottom'), 'yes', 'matches not bottom');
+  assert_equals(value('t-top', '--not-none'), 'yes', 'matches not none');
+  assert_equals(value('t-top', '--inner-not-top'), 'no', 'does not match not top inside scroll-state()');
+}, 'A container stuck to the top edge does not match not top');
+
+promise_test(async () => {
+  await scrollTo('top-scroller', 0);
+  assert_equals(value('t-top', '--none'), 'yes', 'matches none');
+  assert_equals(value('t-top', '--not-none'), 'no', 'does not match not none');
+  assert_equals(value('t-top', '--not-top'), 'yes', 'matches not top');
+}, 'A sticky container that is not stuck matches none and not top');
+
+promise_test(async () => {
+  await scrollTo('both-scroller', 0);
+  assert_equals(value('t-both', '--bottom'), 'yes', 'matches bottom');
+  assert_equals(value('t-both', '--top'), 'no', 'does not match top');
+}, 'A container with top and bottom insets below the scrollport is stuck to the bottom edge only');
+
+promise_test(async () => {
+  await scrollTo('both-scroller', 250);
+  assert_equals(value('t-both', '--none'), 'yes', 'matches none');
+  assert_equals(value('t-both', '--top'), 'no', 'does not match top');
+  assert_equals(value('t-both', '--bottom'), 'no', 'does not match bottom');
+}, 'A container with top and bottom insets inside the scrollport is not stuck');
+
+promise_test(async () => {
+  await scrollTo('both-scroller', 600);
+  assert_equals(value('t-both', '--top'), 'yes', 'matches top');
+  assert_equals(value('t-both', '--bottom'), 'no', 'does not match bottom');
+}, 'A container with top and bottom insets above the scrollport is stuck to the top edge only');
+</script>
