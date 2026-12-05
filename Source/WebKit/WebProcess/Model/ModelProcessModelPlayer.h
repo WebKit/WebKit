@@ -150,6 +150,10 @@ private:
 #endif
     void setHasPortal(bool) final;
 #if ENABLE(SPATIAL_PORTAL)
+    void configurePortalSelectionLayers(WebCore::GraphicsLayer* selectionLayer, WebCore::GraphicsLayer* selectionMaskLayer) final;
+    void setSelectedPortalPromotedChild(std::optional<WebCore::NodeIdentifier>) final;
+    void setPortalHostedLayerSelections(Vector<WebCore::PortalHostedLayerSelection>&&) final;
+    void updatePortalSelectionMaskState();
     void setPortalTransform(const WebCore::UsedPortalTransform&) final;
     void setPortalAction(WebCore::PortalActionKind) final;
     void setAnchor(WebCore::NodeIdentifier, std::optional<WebCore::NodeIdentifier> anchorNode, const String& placement) final;
@@ -216,6 +220,10 @@ private:
     HashMap<WebCore::NodeIdentifier, PortalHostedLayerContentsState> m_portalHostedLayerContents;
     Vector<WebCore::NodeIdentifier> m_displayedPortalChildren;
     HashMap<WebCore::NodeIdentifier, WebCore::TransformationMatrix> m_anchoredPortalChildTransforms;
+    WeakPtr<WebCore::GraphicsLayer> m_portalSelectionLayer;
+    WeakPtr<WebCore::GraphicsLayer> m_portalSelectionMaskLayer;
+    std::optional<WebCore::NodeIdentifier> m_selectedPortalChildRootNodeID;
+    Vector<WebCore::PortalHostedLayerSelection> m_portalHostedLayerSelections;
     RunLoop::Timer m_portalFrameTimer;
     unsigned m_portalFrameRetries { 0 };
     bool m_portalHostedLayersNeedResolution { false };

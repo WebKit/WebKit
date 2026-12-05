@@ -30,24 +30,23 @@
 
 #import "UIKitSPI.h"
 #import <UIKit/UIKit.h>
-#import <WebCore/FloatRect.h>
 #import <wtf/RetainPtr.h>
 #import <wtf/Vector.h>
 
 namespace WebKit {
 
-WebAutocorrectionData::WebAutocorrectionData(Vector<WebCore::FloatRect>&& textRects, std::optional<String>&& fontName, double pointSize, double weight)
+WebAutocorrectionData::WebAutocorrectionData(Vector<WebCore::SelectionGeometry>&& textSelectionGeometries, std::optional<String>&& fontName, double pointSize, double weight)
 {
-    this->textRects = WTF::move(textRects);
+    this->textSelectionGeometries = WTF::move(textSelectionGeometries);
     if (fontName.has_value())
         this->font = [UIFont fontWithName:fontName->createNSString().get() size:pointSize];
     else
         this->font = [UIFont systemFontOfSize:pointSize weight:weight];
 }
 
-WebAutocorrectionData::WebAutocorrectionData(const Vector<WebCore::FloatRect>& textRects, const RetainPtr<UIFont>& font)
+WebAutocorrectionData::WebAutocorrectionData(const Vector<WebCore::SelectionGeometry>& textSelectionGeometries, const RetainPtr<UIFont>& font)
 {
-    this->textRects = textRects;
+    this->textSelectionGeometries = textSelectionGeometries;
     this->font = font;
 }
 

@@ -502,11 +502,13 @@ NS_SWIFT_SENDABLE
 
 - (nullable id<MTLCommandBuffer>)commandBuffer;
 - (void)renderWithTexture:(id<MTLTexture>)texture commandBuffer:(id<MTLCommandBuffer>)commandBuffer;
+- (void)renderWithTexture:(id<MTLTexture>)texture selectionMaskTexture:(nullable id<MTLTexture>)selectionMaskTexture commandBuffer:(id<MTLCommandBuffer>)commandBuffer;
 - (void)updateMesh:(NSArray<WKBridgeUpdateMesh *> *)descriptor forNode:(uint64_t)node;
 - (void)removeNode:(uint64_t)node;
 - (void)updateTexture:(NSArray<WKBridgeUpdateTexture *> *)descriptor;
 - (BOOL)updatePortalContentTexture:(WKBridgeTypedResourceId *)identifier texture:(id<MTLTexture>)texture forceOpaque:(BOOL)forceOpaque;
 - (void)setPortalContentOrder:(NSArray<WKBridgeTypedResourceId *> *)identifiers;
+- (void)setSelectedPortalContentTextures:(NSArray<WKBridgeTypedResourceId *> *)identifiers;
 - (void)updateMaterial:(NSArray<WKBridgeUpdateMaterial *> *)descriptor;
 - (BOOL)processRemovals:(NSArray<WKBridgeTypedResourceId *> *)meshRemovals materialRemovals:(NSArray<WKBridgeTypedResourceId *> *)materialRemovals  textureRemovals:(NSArray<WKBridgeTypedResourceId *> *)textureRemovals;
 - (void)setTransform:(simd_float4x4)transform;

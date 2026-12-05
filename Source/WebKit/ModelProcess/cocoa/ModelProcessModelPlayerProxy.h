@@ -185,6 +185,7 @@ public:
     void setAnchor(WebCore::NodeIdentifier, std::optional<WebCore::NodeIdentifier> anchorNode, const String& placement) final;
     void setPortalHostedLayers(Vector<WebCore::PortalHostedLayer>&&);
     void setPortalHostedLayerContents(WebCore::NodeIdentifier, MachSendRight&&);
+    void setPortalHostedLayerSelections(Vector<WebCore::PortalHostedLayerSelection>&&);
     void setPromotedChildAnchor(WebCore::NodeIdentifier rootNodeID, std::optional<WebCore::NodeIdentifier> anchorNode, const String& placement);
 #endif
     void setStageMode(WebCore::StageModeOperation) final;
@@ -280,6 +281,7 @@ private:
     void updateAnchorParenting();
     void updatePortalSceneLayerGeometry();
     void updateDisplayedPortalChildren();
+    void updatePortalSelectionOverlayLayers();
     void updatePortalChildAnchoring();
     void updatePortalSceneLayerHierarchy();
     void updateAnchoredPortalChildTransforms();
@@ -387,6 +389,7 @@ private:
         bool isAttached { false };
     };
     HashMap<WebCore::NodeIdentifier, AnchoredPortalChild> m_anchoredPortalChildren;
+    HashMap<WebCore::NodeIdentifier, WebCore::PortalHostedLayerSelection> m_portalLayerSelections;
     Vector<std::pair<WebCore::NodeIdentifier, WebCore::TransformationMatrix>> m_lastSentAnchoredPortalChildTransforms;
     Vector<WebCore::NodeIdentifier> m_displayedPortalChildren;
 #endif

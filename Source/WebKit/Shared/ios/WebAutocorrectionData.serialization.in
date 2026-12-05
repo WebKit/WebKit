@@ -25,7 +25,7 @@
 headers: <UIKit/UIKit.h>
 
 struct WebKit::WebAutocorrectionData {
-    Vector<WebCore::FloatRect> textRects;
+    Vector<WebCore::SelectionGeometry> textSelectionGeometries;
     std::optional<String> fontName();
     double fontPointSize();
     double fontWeight();
