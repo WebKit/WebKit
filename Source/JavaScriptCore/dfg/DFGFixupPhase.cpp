@@ -4908,7 +4908,7 @@ private:
                 m_profitabilityChanged |= variable->mergeIsProfitableToUnbox(true);
             break;
         case Int52RepUse:
-            if (!isInt32Speculation(variable->prediction()) && isInt32OrInt52Speculation(variable->prediction()))
+            if (!isInt32Speculation(variable->prediction()) && variable->doubleFormatState() != UsingDoubleFormat && variable->couldRepresentInt52())
                 m_profitabilityChanged |= variable->mergeIsProfitableToUnbox(true);
             break;
         case CellUse:
@@ -5785,12 +5785,16 @@ private:
                             break;
             
                         ASSERT(indexForChecks != UINT_MAX);
+                        // A value stored to a local can be observed by OSR exit, or by uses pruned
+                        // from this graph, so converting it must keep -0.
+                        bool isStoredToLocal = node->op() == SetLocal;
+                        bool canIgnoreNegativeZero = !isStoredToLocal && bytecodeCanIgnoreNegativeZero(node->arithNodeFlags());
                         if (edge->isAnyIntConstant()) {
                             result = m_insertionSet.insertNode(
                                 indexForChecks, SpecInt52Any, Int52Constant, originForChecks,
                                 OpInfo(edge->constant()));
                         } else if (edge->hasDoubleResult()) {
-                            if (bytecodeCanIgnoreNegativeZero(node->arithNodeFlags())) {
+                            if (canIgnoreNegativeZero) {
                                 result = m_insertionSet.insertNode(
                                     indexForChecks, SpecInt52Any, Int52Rep, originForChecks,
                                     Edge(edge.node(), DoubleRepRealUse));
@@ -5804,7 +5808,7 @@ private:
                                 indexForChecks, SpecInt32Only, Int52Rep, originForChecks,
                                 Edge(edge.node(), Int32Use));
                         } else {
-                            if (bytecodeCanIgnoreNegativeZero(node->arithNodeFlags())) {
+                            if (canIgnoreNegativeZero) {
                                 result = m_insertionSet.insertNode(
                                     indexForChecks, SpecInt52Any, Int52Rep, originForChecks,
                                     Edge(edge.node(), RealNumberUse));
@@ -5814,6 +5818,9 @@ private:
                                     Edge(edge.node(), AnyIntUse));
                             }
                         }
+
+                        if (isStoredToLocal && result->op() == Int52Rep && result->child1().useKind() != Int32Use)
+                            result->mergeFlags(NodeBytecodeNeedsNegZero);
 
                         edge.setNode(result);
                         break;
