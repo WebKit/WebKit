@@ -67,7 +67,7 @@ def set_env_variables_from_branch_config():
                         continue
 
                 if line:
-                    value += line + '\n'
+                    value = line + '\n' + value
                     count += 1
 
             value = value.strip()
