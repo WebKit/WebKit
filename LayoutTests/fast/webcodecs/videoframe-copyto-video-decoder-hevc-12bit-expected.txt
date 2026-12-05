@@ -1,0 +1,14 @@
+
+PASS hevc-420-12bit-bt709-videorange.mp4: hardwareAcceleration prefer-hardware, format default, colorSpace srgb
+PASS hevc-420-12bit-bt709-videorange.mp4: hardwareAcceleration prefer-hardware, format default, colorSpace display-p3
+PASS hevc-420-12bit-bt709-videorange.mp4: hardwareAcceleration prefer-hardware, format RGBA, colorSpace srgb
+PASS hevc-420-12bit-bt709-videorange.mp4: hardwareAcceleration prefer-hardware, format RGBA, colorSpace display-p3
+PASS hevc-420-12bit-bt709-videorange.mp4: hardwareAcceleration prefer-hardware, format BGRA, colorSpace srgb
+PASS hevc-420-12bit-bt709-videorange.mp4: hardwareAcceleration prefer-hardware, format BGRA, colorSpace display-p3
+PASS hevc-420-12bit-bt709-videorange.mp4: hardwareAcceleration prefer-software, format default, colorSpace srgb
+PASS hevc-420-12bit-bt709-videorange.mp4: hardwareAcceleration prefer-software, format default, colorSpace display-p3
+PASS hevc-420-12bit-bt709-videorange.mp4: hardwareAcceleration prefer-software, format RGBA, colorSpace srgb
+PASS hevc-420-12bit-bt709-videorange.mp4: hardwareAcceleration prefer-software, format RGBA, colorSpace display-p3
+PASS hevc-420-12bit-bt709-videorange.mp4: hardwareAcceleration prefer-software, format BGRA, colorSpace srgb
+PASS hevc-420-12bit-bt709-videorange.mp4: hardwareAcceleration prefer-software, format BGRA, colorSpace display-p3
+

@@ -1,0 +1,10 @@
+
+PASS camera: orientation 0, format RGBA, colorSpace display-p3
+PASS camera: orientation 0, format BGRA, colorSpace display-p3
+PASS camera: orientation 90, format RGBA, colorSpace display-p3
+PASS camera: orientation 90, format BGRA, colorSpace display-p3
+PASS camera: orientation 180, format RGBA, colorSpace display-p3
+PASS camera: orientation 180, format BGRA, colorSpace display-p3
+PASS camera: orientation 270, format RGBA, colorSpace display-p3
+PASS camera: orientation 270, format BGRA, colorSpace display-p3
+

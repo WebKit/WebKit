@@ -1,0 +1,4 @@
+
+PASS ImageBitmap: frameColorSpace display-p3, format default, colorSpace srgb
+PASS ImageBitmap: frameColorSpace display-p3, format default, colorSpace display-p3
+

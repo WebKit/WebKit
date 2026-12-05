@@ -1,0 +1,8 @@
+
+PASS hevcvt-alpha-bt709-videorange.mov: playback file, format default, colorSpace srgb
+PASS hevcvt-alpha-bt709-videorange.mov: playback file, format default, colorSpace display-p3
+PASS hevcvt-alpha-bt709-videorange.mov: playback file, format RGBA, colorSpace srgb
+PASS hevcvt-alpha-bt709-videorange.mov: playback file, format RGBA, colorSpace display-p3
+PASS hevcvt-alpha-bt709-videorange.mov: playback file, format BGRA, colorSpace srgb
+PASS hevcvt-alpha-bt709-videorange.mov: playback file, format BGRA, colorSpace display-p3
+

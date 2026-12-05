@@ -1,0 +1,4 @@
+
+PASS 2D canvas: canvasKind OffscreenCanvas, frameColorSpace srgb, format default, colorSpace srgb
+PASS 2D canvas: canvasKind OffscreenCanvas, frameColorSpace srgb, format default, colorSpace display-p3
+

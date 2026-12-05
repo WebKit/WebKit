@@ -1,0 +1,146 @@
+
+PASS canvas element: format bgra8unorm, alphaMode opaque, colorSpace srgb, contents opaque
+PASS canvas element: format bgra8unorm, alphaMode opaque, colorSpace srgb, contents translucent
+PASS canvas element: format bgra8unorm, alphaMode opaque, colorSpace display-p3, contents opaque
+PASS canvas element: format bgra8unorm, alphaMode opaque, colorSpace display-p3, contents translucent
+PASS canvas element: format bgra8unorm, alphaMode opaque, colorSpace srgb-linear, contents opaque
+PASS canvas element: format bgra8unorm, alphaMode opaque, colorSpace srgb-linear, contents translucent
+PASS canvas element: format bgra8unorm, alphaMode opaque, colorSpace display-p3-linear, contents opaque
+PASS canvas element: format bgra8unorm, alphaMode opaque, colorSpace display-p3-linear, contents translucent
+PASS canvas element: format bgra8unorm, alphaMode premultiplied, colorSpace srgb, contents opaque
+PASS canvas element: format bgra8unorm, alphaMode premultiplied, colorSpace srgb, contents translucent
+PASS canvas element: format bgra8unorm, alphaMode premultiplied, colorSpace display-p3, contents opaque
+PASS canvas element: format bgra8unorm, alphaMode premultiplied, colorSpace display-p3, contents translucent
+PASS canvas element: format bgra8unorm, alphaMode premultiplied, colorSpace srgb-linear, contents opaque
+PASS canvas element: format bgra8unorm, alphaMode premultiplied, colorSpace srgb-linear, contents translucent
+PASS canvas element: format bgra8unorm, alphaMode premultiplied, colorSpace display-p3-linear, contents opaque
+PASS canvas element: format bgra8unorm, alphaMode premultiplied, colorSpace display-p3-linear, contents translucent
+PASS canvas element: format rgba8unorm, alphaMode opaque, colorSpace srgb, contents opaque
+PASS canvas element: format rgba8unorm, alphaMode opaque, colorSpace srgb, contents translucent
+PASS canvas element: format rgba8unorm, alphaMode opaque, colorSpace display-p3, contents opaque
+PASS canvas element: format rgba8unorm, alphaMode opaque, colorSpace display-p3, contents translucent
+PASS canvas element: format rgba8unorm, alphaMode opaque, colorSpace srgb-linear, contents opaque
+PASS canvas element: format rgba8unorm, alphaMode opaque, colorSpace srgb-linear, contents translucent
+PASS canvas element: format rgba8unorm, alphaMode opaque, colorSpace display-p3-linear, contents opaque
+PASS canvas element: format rgba8unorm, alphaMode opaque, colorSpace display-p3-linear, contents translucent
+PASS canvas element: format rgba8unorm, alphaMode premultiplied, colorSpace srgb, contents opaque
+PASS canvas element: format rgba8unorm, alphaMode premultiplied, colorSpace srgb, contents translucent
+PASS canvas element: format rgba8unorm, alphaMode premultiplied, colorSpace display-p3, contents opaque
+PASS canvas element: format rgba8unorm, alphaMode premultiplied, colorSpace display-p3, contents translucent
+PASS canvas element: format rgba8unorm, alphaMode premultiplied, colorSpace srgb-linear, contents opaque
+PASS canvas element: format rgba8unorm, alphaMode premultiplied, colorSpace srgb-linear, contents translucent
+PASS canvas element: format rgba8unorm, alphaMode premultiplied, colorSpace display-p3-linear, contents opaque
+PASS canvas element: format rgba8unorm, alphaMode premultiplied, colorSpace display-p3-linear, contents translucent
+PASS canvas element: format rgba16float, alphaMode opaque, colorSpace srgb, contents opaque
+PASS canvas element: format rgba16float, alphaMode opaque, colorSpace srgb, contents translucent
+PASS canvas element: format rgba16float, alphaMode opaque, colorSpace display-p3, contents opaque
+PASS canvas element: format rgba16float, alphaMode opaque, colorSpace display-p3, contents translucent
+PASS canvas element: format rgba16float, alphaMode opaque, colorSpace srgb-linear, contents opaque
+PASS canvas element: format rgba16float, alphaMode opaque, colorSpace srgb-linear, contents translucent
+PASS canvas element: format rgba16float, alphaMode opaque, colorSpace display-p3-linear, contents opaque
+PASS canvas element: format rgba16float, alphaMode opaque, colorSpace display-p3-linear, contents translucent
+PASS canvas element: format rgba16float, alphaMode premultiplied, colorSpace srgb, contents opaque
+PASS canvas element: format rgba16float, alphaMode premultiplied, colorSpace srgb, contents translucent
+PASS canvas element: format rgba16float, alphaMode premultiplied, colorSpace display-p3, contents opaque
+PASS canvas element: format rgba16float, alphaMode premultiplied, colorSpace display-p3, contents translucent
+PASS canvas element: format rgba16float, alphaMode premultiplied, colorSpace srgb-linear, contents opaque
+PASS canvas element: format rgba16float, alphaMode premultiplied, colorSpace srgb-linear, contents translucent
+PASS canvas element: format rgba16float, alphaMode premultiplied, colorSpace display-p3-linear, contents opaque
+PASS canvas element: format rgba16float, alphaMode premultiplied, colorSpace display-p3-linear, contents translucent
+PASS OffscreenCanvas: format bgra8unorm, alphaMode opaque, colorSpace srgb, contents opaque
+PASS OffscreenCanvas: format bgra8unorm, alphaMode opaque, colorSpace srgb, contents translucent
+PASS OffscreenCanvas: format bgra8unorm, alphaMode opaque, colorSpace display-p3, contents opaque
+PASS OffscreenCanvas: format bgra8unorm, alphaMode opaque, colorSpace display-p3, contents translucent
+PASS OffscreenCanvas: format bgra8unorm, alphaMode opaque, colorSpace srgb-linear, contents opaque
+PASS OffscreenCanvas: format bgra8unorm, alphaMode opaque, colorSpace srgb-linear, contents translucent
+PASS OffscreenCanvas: format bgra8unorm, alphaMode opaque, colorSpace display-p3-linear, contents opaque
+PASS OffscreenCanvas: format bgra8unorm, alphaMode opaque, colorSpace display-p3-linear, contents translucent
+PASS OffscreenCanvas: format bgra8unorm, alphaMode premultiplied, colorSpace srgb, contents opaque
+PASS OffscreenCanvas: format bgra8unorm, alphaMode premultiplied, colorSpace srgb, contents translucent
+PASS OffscreenCanvas: format bgra8unorm, alphaMode premultiplied, colorSpace display-p3, contents opaque
+PASS OffscreenCanvas: format bgra8unorm, alphaMode premultiplied, colorSpace display-p3, contents translucent
+PASS OffscreenCanvas: format bgra8unorm, alphaMode premultiplied, colorSpace srgb-linear, contents opaque
+PASS OffscreenCanvas: format bgra8unorm, alphaMode premultiplied, colorSpace srgb-linear, contents translucent
+PASS OffscreenCanvas: format bgra8unorm, alphaMode premultiplied, colorSpace display-p3-linear, contents opaque
+PASS OffscreenCanvas: format bgra8unorm, alphaMode premultiplied, colorSpace display-p3-linear, contents translucent
+PASS OffscreenCanvas: format rgba8unorm, alphaMode opaque, colorSpace srgb, contents opaque
+PASS OffscreenCanvas: format rgba8unorm, alphaMode opaque, colorSpace srgb, contents translucent
+PASS OffscreenCanvas: format rgba8unorm, alphaMode opaque, colorSpace display-p3, contents opaque
+PASS OffscreenCanvas: format rgba8unorm, alphaMode opaque, colorSpace display-p3, contents translucent
+PASS OffscreenCanvas: format rgba8unorm, alphaMode opaque, colorSpace srgb-linear, contents opaque
+PASS OffscreenCanvas: format rgba8unorm, alphaMode opaque, colorSpace srgb-linear, contents translucent
+PASS OffscreenCanvas: format rgba8unorm, alphaMode opaque, colorSpace display-p3-linear, contents opaque
+PASS OffscreenCanvas: format rgba8unorm, alphaMode opaque, colorSpace display-p3-linear, contents translucent
+PASS OffscreenCanvas: format rgba8unorm, alphaMode premultiplied, colorSpace srgb, contents opaque
+PASS OffscreenCanvas: format rgba8unorm, alphaMode premultiplied, colorSpace srgb, contents translucent
+PASS OffscreenCanvas: format rgba8unorm, alphaMode premultiplied, colorSpace display-p3, contents opaque
+PASS OffscreenCanvas: format rgba8unorm, alphaMode premultiplied, colorSpace display-p3, contents translucent
+PASS OffscreenCanvas: format rgba8unorm, alphaMode premultiplied, colorSpace srgb-linear, contents opaque
+PASS OffscreenCanvas: format rgba8unorm, alphaMode premultiplied, colorSpace srgb-linear, contents translucent
+PASS OffscreenCanvas: format rgba8unorm, alphaMode premultiplied, colorSpace display-p3-linear, contents opaque
+PASS OffscreenCanvas: format rgba8unorm, alphaMode premultiplied, colorSpace display-p3-linear, contents translucent
+PASS OffscreenCanvas: format rgba16float, alphaMode opaque, colorSpace srgb, contents opaque
+PASS OffscreenCanvas: format rgba16float, alphaMode opaque, colorSpace srgb, contents translucent
+PASS OffscreenCanvas: format rgba16float, alphaMode opaque, colorSpace display-p3, contents opaque
+PASS OffscreenCanvas: format rgba16float, alphaMode opaque, colorSpace display-p3, contents translucent
+PASS OffscreenCanvas: format rgba16float, alphaMode opaque, colorSpace srgb-linear, contents opaque
+PASS OffscreenCanvas: format rgba16float, alphaMode opaque, colorSpace srgb-linear, contents translucent
+PASS OffscreenCanvas: format rgba16float, alphaMode opaque, colorSpace display-p3-linear, contents opaque
+PASS OffscreenCanvas: format rgba16float, alphaMode opaque, colorSpace display-p3-linear, contents translucent
+PASS OffscreenCanvas: format rgba16float, alphaMode premultiplied, colorSpace srgb, contents opaque
+PASS OffscreenCanvas: format rgba16float, alphaMode premultiplied, colorSpace srgb, contents translucent
+PASS OffscreenCanvas: format rgba16float, alphaMode premultiplied, colorSpace display-p3, contents opaque
+PASS OffscreenCanvas: format rgba16float, alphaMode premultiplied, colorSpace display-p3, contents translucent
+PASS OffscreenCanvas: format rgba16float, alphaMode premultiplied, colorSpace srgb-linear, contents opaque
+PASS OffscreenCanvas: format rgba16float, alphaMode premultiplied, colorSpace srgb-linear, contents translucent
+PASS OffscreenCanvas: format rgba16float, alphaMode premultiplied, colorSpace display-p3-linear, contents opaque
+PASS OffscreenCanvas: format rgba16float, alphaMode premultiplied, colorSpace display-p3-linear, contents translucent
+PASS worker OffscreenCanvas: format bgra8unorm, alphaMode opaque, colorSpace srgb, contents opaque
+PASS worker OffscreenCanvas: format bgra8unorm, alphaMode opaque, colorSpace srgb, contents translucent
+PASS worker OffscreenCanvas: format bgra8unorm, alphaMode opaque, colorSpace display-p3, contents opaque
+PASS worker OffscreenCanvas: format bgra8unorm, alphaMode opaque, colorSpace display-p3, contents translucent
+PASS worker OffscreenCanvas: format bgra8unorm, alphaMode opaque, colorSpace srgb-linear, contents opaque
+PASS worker OffscreenCanvas: format bgra8unorm, alphaMode opaque, colorSpace srgb-linear, contents translucent
+PASS worker OffscreenCanvas: format bgra8unorm, alphaMode opaque, colorSpace display-p3-linear, contents opaque
+PASS worker OffscreenCanvas: format bgra8unorm, alphaMode opaque, colorSpace display-p3-linear, contents translucent
+PASS worker OffscreenCanvas: format bgra8unorm, alphaMode premultiplied, colorSpace srgb, contents opaque
+PASS worker OffscreenCanvas: format bgra8unorm, alphaMode premultiplied, colorSpace srgb, contents translucent
+PASS worker OffscreenCanvas: format bgra8unorm, alphaMode premultiplied, colorSpace display-p3, contents opaque
+PASS worker OffscreenCanvas: format bgra8unorm, alphaMode premultiplied, colorSpace display-p3, contents translucent
+PASS worker OffscreenCanvas: format bgra8unorm, alphaMode premultiplied, colorSpace srgb-linear, contents opaque
+PASS worker OffscreenCanvas: format bgra8unorm, alphaMode premultiplied, colorSpace srgb-linear, contents translucent
+PASS worker OffscreenCanvas: format bgra8unorm, alphaMode premultiplied, colorSpace display-p3-linear, contents opaque
+PASS worker OffscreenCanvas: format bgra8unorm, alphaMode premultiplied, colorSpace display-p3-linear, contents translucent
+PASS worker OffscreenCanvas: format rgba8unorm, alphaMode opaque, colorSpace srgb, contents opaque
+PASS worker OffscreenCanvas: format rgba8unorm, alphaMode opaque, colorSpace srgb, contents translucent
+PASS worker OffscreenCanvas: format rgba8unorm, alphaMode opaque, colorSpace display-p3, contents opaque
+PASS worker OffscreenCanvas: format rgba8unorm, alphaMode opaque, colorSpace display-p3, contents translucent
+PASS worker OffscreenCanvas: format rgba8unorm, alphaMode opaque, colorSpace srgb-linear, contents opaque
+PASS worker OffscreenCanvas: format rgba8unorm, alphaMode opaque, colorSpace srgb-linear, contents translucent
+PASS worker OffscreenCanvas: format rgba8unorm, alphaMode opaque, colorSpace display-p3-linear, contents opaque
+PASS worker OffscreenCanvas: format rgba8unorm, alphaMode opaque, colorSpace display-p3-linear, contents translucent
+PASS worker OffscreenCanvas: format rgba8unorm, alphaMode premultiplied, colorSpace srgb, contents opaque
+PASS worker OffscreenCanvas: format rgba8unorm, alphaMode premultiplied, colorSpace srgb, contents translucent
+PASS worker OffscreenCanvas: format rgba8unorm, alphaMode premultiplied, colorSpace display-p3, contents opaque
+PASS worker OffscreenCanvas: format rgba8unorm, alphaMode premultiplied, colorSpace display-p3, contents translucent
+PASS worker OffscreenCanvas: format rgba8unorm, alphaMode premultiplied, colorSpace srgb-linear, contents opaque
+PASS worker OffscreenCanvas: format rgba8unorm, alphaMode premultiplied, colorSpace srgb-linear, contents translucent
+PASS worker OffscreenCanvas: format rgba8unorm, alphaMode premultiplied, colorSpace display-p3-linear, contents opaque
+PASS worker OffscreenCanvas: format rgba8unorm, alphaMode premultiplied, colorSpace display-p3-linear, contents translucent
+PASS worker OffscreenCanvas: format rgba16float, alphaMode opaque, colorSpace srgb, contents opaque
+PASS worker OffscreenCanvas: format rgba16float, alphaMode opaque, colorSpace srgb, contents translucent
+PASS worker OffscreenCanvas: format rgba16float, alphaMode opaque, colorSpace display-p3, contents opaque
+PASS worker OffscreenCanvas: format rgba16float, alphaMode opaque, colorSpace display-p3, contents translucent
+PASS worker OffscreenCanvas: format rgba16float, alphaMode opaque, colorSpace srgb-linear, contents opaque
+PASS worker OffscreenCanvas: format rgba16float, alphaMode opaque, colorSpace srgb-linear, contents translucent
+PASS worker OffscreenCanvas: format rgba16float, alphaMode opaque, colorSpace display-p3-linear, contents opaque
+PASS worker OffscreenCanvas: format rgba16float, alphaMode opaque, colorSpace display-p3-linear, contents translucent
+PASS worker OffscreenCanvas: format rgba16float, alphaMode premultiplied, colorSpace srgb, contents opaque
+PASS worker OffscreenCanvas: format rgba16float, alphaMode premultiplied, colorSpace srgb, contents translucent
+PASS worker OffscreenCanvas: format rgba16float, alphaMode premultiplied, colorSpace display-p3, contents opaque
+PASS worker OffscreenCanvas: format rgba16float, alphaMode premultiplied, colorSpace display-p3, contents translucent
+PASS worker OffscreenCanvas: format rgba16float, alphaMode premultiplied, colorSpace srgb-linear, contents opaque
+PASS worker OffscreenCanvas: format rgba16float, alphaMode premultiplied, colorSpace srgb-linear, contents translucent
+PASS worker OffscreenCanvas: format rgba16float, alphaMode premultiplied, colorSpace display-p3-linear, contents opaque
+PASS worker OffscreenCanvas: format rgba16float, alphaMode premultiplied, colorSpace display-p3-linear, contents translucent
+

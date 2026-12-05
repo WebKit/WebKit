@@ -420,6 +420,15 @@ static RetainPtr<CVPixelBufferRef> transferPixelBuffer(CVPixelBufferRef source, 
         return nullptr;
     RetainPtr target = adoptCF(rawTarget);
     status = VTPixelTransferSessionTransferImage(transferSession.get(), source, target.get());
+    if (status == kVTPixelTransferNotSupportedErr && colorSpace != DestinationColorSpace::Unspecified && CVPixelBufferGetPixelFormatType(source) != kCVPixelFormatType_32BGRA) {
+        // Without IOSurfaces, VideoToolbox converts on the CPU, where it cannot match the colors of more than 8-bit
+        // Y'CbCr in PQ or linear transfer and wide primaries, such as HDR10, to RGB. It matches those of 8-bit RGB,
+        // so the Y'CbCr is first converted to RGB, which VideoToolbox tags with the primaries and transfer function of the source.
+        RetainPtr rgbSource = transferPixelBuffer(source, kCVPixelFormatType_32BGRA, DestinationColorSpace::Unspecified);
+        if (!rgbSource)
+            return nullptr;
+        return transferPixelBuffer(rgbSource.get(), targetPixelFormat, colorSpace);
+    }
     if (status != kCVReturnSuccess)
         return nullptr;
     return target;

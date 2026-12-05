@@ -1,0 +1,8 @@
+
+PASS h264-420-p3d65-videorange.mp4: playback file, format default, colorSpace srgb
+PASS h264-420-p3d65-videorange.mp4: playback file, format default, colorSpace display-p3
+PASS h264-420-p3d65-videorange.mp4: playback file, format RGBA, colorSpace srgb
+PASS h264-420-p3d65-videorange.mp4: playback file, format RGBA, colorSpace display-p3
+PASS h264-420-p3d65-videorange.mp4: playback file, format BGRA, colorSpace srgb
+PASS h264-420-p3d65-videorange.mp4: playback file, format BGRA, colorSpace display-p3
+

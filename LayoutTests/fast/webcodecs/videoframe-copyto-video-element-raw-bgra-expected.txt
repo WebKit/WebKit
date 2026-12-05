@@ -1,0 +1,8 @@
+
+PASS raw-bgra.mov: playback file, format default, colorSpace srgb
+PASS raw-bgra.mov: playback file, format default, colorSpace display-p3
+PASS raw-bgra.mov: playback file, format RGBA, colorSpace srgb
+PASS raw-bgra.mov: playback file, format RGBA, colorSpace display-p3
+PASS raw-bgra.mov: playback file, format BGRA, colorSpace srgb
+PASS raw-bgra.mov: playback file, format BGRA, colorSpace display-p3
+

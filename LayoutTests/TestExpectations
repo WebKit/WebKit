@@ -354,6 +354,9 @@ fast/frames/frame-append-body-child-crash.html [ Slow ]
 [ Debug ] fast/frames/lots-of-objects.html [ Slow ]
 [ Debug ] fast/frames/lots-of-iframes.html [ Slow ]
 
+# Creates a WebGL context for each of its 192 subtests, which is slow in debug builds.
+[ Debug ] fast/webcodecs/videoframe-copyto-webgl.html [ Slow ]
+
 # Builds a 10000 link aria-labelledby chain, which has to be long enough to overflow the stack on
 # release builds, so it is unavoidably slow to walk in a debug build.
 [ Debug ] accessibility/accessible-name-chain-depth-no-crash.html [ Slow ]
@@ -8685,6 +8688,45 @@ webkit.org/b/329240 webgl/video-formats/upload-path-vp9-alpha-420-bt709-videoran
 webkit.org/b/329236 webkit.org/b/329240 webgl/video-formats/upload-path-vp9-alpha-420-bt709-videorange-mse.html [ Failure ]
 webkit.org/b/329236 webgl/video-formats/upload-path-vp9-p0-420-bt709-videorange-mse.html [ Failure ]
 webkit.org/b/329235 webgl/video-formats/upload-path-vp9-p2-420-10bit-pq-videorange-mse.html [ Failure ]
+
+# The expected results of the copyTo() tests of VideoFrames record the correct output. The tests are
+# split into pages so that each known cause of failure fails its own pages.
+# SMPTE 240M colours.
+webkit.org/b/329237 fast/webcodecs/videoframe-copyto-video-decoder-smpte240m.html [ Failure ]
+webkit.org/b/329237 fast/webcodecs/videoframe-copyto-video-element-smpte240m.html [ Failure ]
+# HEVC with alpha through VideoDecoder and MediaSource.
+webkit.org/b/329241 fast/webcodecs/videoframe-copyto-video-decoder-hevc-alpha.html [ Failure ]
+webkit.org/b/329241 fast/webcodecs/videoframe-copyto-video-element-hevc-alpha-mediasource.html [ Failure ]
+# copyTo() to RGBA or BGRA of the I420A frame of hevcvt-alpha-bt709-videorange.mov played from the file
+# fails with "Unable to copy data".
+webkit.org/b/333748 fast/webcodecs/videoframe-copyto-video-element-hevc-alpha-file.html [ Failure ]
+# copyTo() to RGBA or BGRA of a GPU process frame without a VideoFrame format, such as 12-bit, 8-bit
+# 4:2:2 or ProRes, is black.
+webkit.org/b/333747 fast/webcodecs/videoframe-copyto-video-element-format-null.html [ Failure ]
+# copyTo() without a format converts a frame of an RGB format to the colorSpace of the options.
+webkit.org/b/333746 fast/webcodecs/videoframe-copyto-video-element-raw-bgra.html [ Failure ]
+webkit.org/b/333746 fast/webcodecs/videoframe-copyto-videoframe-rgb-default-format.html [ Failure ]
+webkit.org/b/333746 fast/webcodecs/videoframe-copyto-imagebitmap-srgb-default-format.html [ Failure ]
+webkit.org/b/333746 fast/webcodecs/videoframe-copyto-2dcontext-offscreen-srgb-default-format.html [ Failure ]
+# The VideoFrame of a Display P3 ImageBitmap or OffscreenCanvas is converted to sRGB.
+webkit.org/b/333751 fast/webcodecs/videoframe-copyto-imagebitmap-display-p3-rgb-format.html [ Failure ]
+webkit.org/b/333751 fast/webcodecs/videoframe-copyto-2dcontext-offscreen-display-p3-rgb-format.html [ Failure ]
+webkit.org/b/333746 webkit.org/b/333751 fast/webcodecs/videoframe-copyto-imagebitmap-display-p3-default-format.html [ Failure ]
+webkit.org/b/333746 webkit.org/b/333751 fast/webcodecs/videoframe-copyto-2dcontext-offscreen-display-p3-default-format.html [ Failure ]
+# The VideoFrame of a 2D canvas element has no color space. Once it has one, copyTo() without a format
+# also fails because of webkit.org/b/333746.
+webkit.org/b/333750 fast/webcodecs/videoframe-copyto-2dcontext-element-rgb-format.html [ Failure ]
+webkit.org/b/333750 webkit.org/b/333746 fast/webcodecs/videoframe-copyto-2dcontext-element-default-format.html [ Failure ]
+# The VideoFrames of the mock camera have no primaries or transfer function, so their copies to
+# "display-p3" are not converted.
+webkit.org/b/333749 fast/webcodecs/videoframe-copyto-media-stream-track-display-p3-rgb-format.html [ Failure ]
+# VideoDecoder.isConfigSupported() rejects H.264 High 4:2:2 (avc1.7A000C) and High 4:4:4 Predictive
+# (avc1.F4000C), which the video element plays.
+webkit.org/b/334119 fast/webcodecs/videoframe-copyto-video-decoder-h264-422-444.html [ Failure ]
+# The fragmented MP4 of HEVC with alpha does not show a frame when played from the file.
+webkit.org/b/334120 fast/webcodecs/videoframe-copyto-video-element-hevc-alpha-fragmented-file.html [ Failure ]
+# Decoding 12-bit HEVC with VideoDecoder crashes the GPU process.
+webkit.org/b/329242 fast/webcodecs/videoframe-copyto-video-decoder-hevc-12bit.html [ Skip ]
 
 [ Debug ] ipc/restrictedendpoints/deny-oversized-writeBufferWithCopy.html [ Skip ]
 

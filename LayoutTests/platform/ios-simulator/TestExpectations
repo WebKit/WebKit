@@ -34,5 +34,14 @@ webkit.org/b/329236 webkit.org/b/329245 webgl/video-formats/upload-path-vp8-420-
 webkit.org/b/329236 webkit.org/b/329240 webkit.org/b/329245 webgl/video-formats/upload-path-vp9-alpha-420-bt709-videorange-mse.html [ Failure ]
 webkit.org/b/329236 webkit.org/b/329245 webgl/video-formats/upload-path-vp9-p0-420-bt709-videorange-mse.html [ Failure ]
 webkit.org/b/329235 webkit.org/b/329245 webgl/video-formats/upload-path-vp9-p2-420-10bit-pq-videorange-mse.html [ Failure ]
+webkit.org/b/329245 fast/webcodecs/videoframe-copyto-video-element-av1.html [ Failure ]
+webkit.org/b/329245 fast/webcodecs/videoframe-copyto-video-element-mediasource.html [ Failure ]
+# The frames of the 10-bit HEVC videos are BGRA, which copyTo() without a format converts to the
+# colorSpace of the options.
+webkit.org/b/333746 fast/webcodecs/videoframe-copyto-video-element-hevc-10bit.html [ Failure ]
+# copyTo() to RGBA or BGRA of a frame with P3 D65 primaries and the BT.709 transfer function does not
+# convert the transfer function, as if it were the sRGB one.
+webkit.org/b/334118 fast/webcodecs/videoframe-copyto-video-decoder-p3d65.html [ Failure ]
+webkit.org/b/334118 fast/webcodecs/videoframe-copyto-video-element-p3d65.html [ Failure ]
 
 webkit.org/b/332732 http/wpt/webcodecs/videoEncoder-high-bit-depth.html [ Failure ]

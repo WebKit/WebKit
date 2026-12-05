@@ -197,17 +197,35 @@ var VideoFormats = (() => {
         });
     }
 
+    // Cancels the callback when it times out. While a callback is pending, the video element gathers
+    // the metadata of the frames, and new VideoFrame(video) and drawing the video read the frame of the
+    // last metadata instead of the current frame, which after a seek can be a frame from before it.
     function waitForVideoFrame(video, timeout)
     {
         return new Promise((resolve, reject) => {
             let timer;
-            video.requestVideoFrameCallback((now, metadata) => {
+            const handle = video.requestVideoFrameCallback((now, metadata) => {
                 clearTimeout(timer);
                 resolve(metadata);
             });
-            if (timeout)
-                timer = setTimeout(() => reject(new Error("timed out waiting for a video frame")), timeout);
+            if (timeout) {
+                timer = setTimeout(() => {
+                    video.cancelVideoFrameCallback(handle);
+                    reject(new Error("timed out waiting for a video frame"));
+                }, timeout);
+            }
         });
+    }
+
+    function withTimeout(promise, timeout, description)
+    {
+        let timer;
+        return Promise.race([
+            promise,
+            new Promise((resolve, reject) => {
+                timer = setTimeout(() => reject(new Error(`timed out waiting for ${description}`)), timeout);
+            }),
+        ]).finally(() => clearTimeout(timer));
     }
 
     async function attachMediaSource(video, name, info, options)
@@ -239,28 +257,35 @@ var VideoFormats = (() => {
             await attachMediaSource(video, name, info, options);
         } else
             video.src = videoURL(name);
-        const framePromise = waitForVideoFrame(video, 5000);
-        await video.play();
-        await framePromise;
+        // Lets the video present a frame before it pauses it. A video played from the file sometimes
+        // plays to the end without calling requestVideoFrameCallback, so goes on without the frame when
+        // it times out.
+        const firstFrame = waitForVideoFrame(video, 1000).catch(() => null);
+        await withTimeout(video.play(), 5000, "the video to play");
+        await firstFrame;
         video.pause();
+        // A seek right after pause(), while the video still plays, can show a later frame than that of
+        // the seek. So seeks once the video stops presenting frames.
+        await waitForStableFrame(video);
         await seekToFrame(video, 0, info);
         return video;
     }
 
     // Waits until the video stops presenting new frames: no requestVideoFrameCallback for `quiet` ms
     // (at most `limit` ms). A paused video can keep presenting frames for a while after a seek or
-    // after pause(), and drawing during that time races with it.
+    // after pause(), and drawing during that time races with it. Returns the metadata of the last frame
+    // it presented, or null.
     async function waitForStableFrame(video, quiet = 250, limit = 3000)
     {
         const end = performance.now() + limit;
+        let lastMetadata = null;
         while (performance.now() < end) {
-            const presented = await Promise.race([
-                waitForVideoFrame(video).then(() => true),
-                new Promise(resolve => setTimeout(() => resolve(false), quiet)),
-            ]);
-            if (!presented)
-                return;
+            const metadata = await waitForVideoFrame(video, quiet).catch(() => null);
+            if (!metadata)
+                break;
+            lastMetadata = metadata;
         }
+        return lastMetadata;
     }
 
     // Stops a video and releases its media resources (decoders, frames).
@@ -278,18 +303,31 @@ var VideoFormats = (() => {
         info = info || (video.dataset.videoFormatsName && videoInfo(video.dataset.videoFormatsName));
         const fps = info ? info.fps : manifest.fps;
         const start = info ? info.startTime : 0;
-        const target = start + (n + 0.5) / fps;
+        const frameTime = offset => start + (n + offset) / fps;
+        const frameIndex = time => Math.floor((time - start) * fps + 1e-3);
+        // Whether the current time and the media time of the frame presented last, if any, are in frame n.
+        const isShowingFrame = metadata => video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA
+            && frameIndex(video.currentTime) == n
+            && (!metadata || frameIndex(metadata.mediaTime) == n);
+        const target = frameTime(0.5);
         if (Math.abs(video.currentTime - target) < 1e-6 && video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
-            await waitForStableFrame(video);
-            return;
+            if (isShowingFrame(await waitForStableFrame(video)))
+                return;
         }
-        const seeked = waitForEvent(video, "seeked", 5000);
-        const frame = waitForVideoFrame(video, 1000).catch(() => null);
-        video.currentTime = target;
-        await seeked;
-        // The callback is not guaranteed for a paused seek; callers check the frame counter instead.
-        await frame;
-        await waitForStableFrame(video);
+        // A video that was playing a moment before can stop in a later frame than that of the seek, or
+        // present the frame it showed before the seek. Seeks again until the video stays at frame n, each
+        // time to another time of the frame, as a seek to the current time does not seek.
+        for (const offset of [0.5, 0.25, 0.75]) {
+            const time = frameTime(offset);
+            const seeked = waitForEvent(video, "seeked", 5000);
+            const frame = waitForVideoFrame(video, 1000).catch(() => null);
+            video.currentTime = time;
+            await seeked;
+            // The callback is not guaranteed for a paused seek; callers check the frame counter instead.
+            const metadata = await frame;
+            if (isShowingFrame((await waitForStableFrame(video)) ?? metadata))
+                return;
+        }
     }
 
     // ---- Oracle ----

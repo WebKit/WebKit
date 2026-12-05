@@ -1,0 +1,26 @@
+
+PASS hevcvt-alpha-bt709-videorange.mov: hardwareAcceleration prefer-hardware, format default, colorSpace srgb
+PASS hevcvt-alpha-bt709-videorange.mov: hardwareAcceleration prefer-hardware, format default, colorSpace display-p3
+PASS hevcvt-alpha-bt709-videorange.mov: hardwareAcceleration prefer-hardware, format RGBA, colorSpace srgb
+PASS hevcvt-alpha-bt709-videorange.mov: hardwareAcceleration prefer-hardware, format RGBA, colorSpace display-p3
+PASS hevcvt-alpha-bt709-videorange.mov: hardwareAcceleration prefer-hardware, format BGRA, colorSpace srgb
+PASS hevcvt-alpha-bt709-videorange.mov: hardwareAcceleration prefer-hardware, format BGRA, colorSpace display-p3
+PASS hevcvt-alpha-bt709-videorange.mov: hardwareAcceleration prefer-software, format default, colorSpace srgb
+PASS hevcvt-alpha-bt709-videorange.mov: hardwareAcceleration prefer-software, format default, colorSpace display-p3
+PASS hevcvt-alpha-bt709-videorange.mov: hardwareAcceleration prefer-software, format RGBA, colorSpace srgb
+PASS hevcvt-alpha-bt709-videorange.mov: hardwareAcceleration prefer-software, format RGBA, colorSpace display-p3
+PASS hevcvt-alpha-bt709-videorange.mov: hardwareAcceleration prefer-software, format BGRA, colorSpace srgb
+PASS hevcvt-alpha-bt709-videorange.mov: hardwareAcceleration prefer-software, format BGRA, colorSpace display-p3
+PASS hevcvt-alpha-bt709-videorange-frag.mp4: hardwareAcceleration prefer-hardware, format default, colorSpace srgb
+PASS hevcvt-alpha-bt709-videorange-frag.mp4: hardwareAcceleration prefer-hardware, format default, colorSpace display-p3
+PASS hevcvt-alpha-bt709-videorange-frag.mp4: hardwareAcceleration prefer-hardware, format RGBA, colorSpace srgb
+PASS hevcvt-alpha-bt709-videorange-frag.mp4: hardwareAcceleration prefer-hardware, format RGBA, colorSpace display-p3
+PASS hevcvt-alpha-bt709-videorange-frag.mp4: hardwareAcceleration prefer-hardware, format BGRA, colorSpace srgb
+PASS hevcvt-alpha-bt709-videorange-frag.mp4: hardwareAcceleration prefer-hardware, format BGRA, colorSpace display-p3
+PASS hevcvt-alpha-bt709-videorange-frag.mp4: hardwareAcceleration prefer-software, format default, colorSpace srgb
+PASS hevcvt-alpha-bt709-videorange-frag.mp4: hardwareAcceleration prefer-software, format default, colorSpace display-p3
+PASS hevcvt-alpha-bt709-videorange-frag.mp4: hardwareAcceleration prefer-software, format RGBA, colorSpace srgb
+PASS hevcvt-alpha-bt709-videorange-frag.mp4: hardwareAcceleration prefer-software, format RGBA, colorSpace display-p3
+PASS hevcvt-alpha-bt709-videorange-frag.mp4: hardwareAcceleration prefer-software, format BGRA, colorSpace srgb
+PASS hevcvt-alpha-bt709-videorange-frag.mp4: hardwareAcceleration prefer-software, format BGRA, colorSpace display-p3
+

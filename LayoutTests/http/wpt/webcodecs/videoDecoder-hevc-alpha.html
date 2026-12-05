@@ -143,9 +143,13 @@ async function checkRGBA(frame, hasAlpha)
     const [layout] = await frame.copyTo(buffer, { format: "RGBA" });
     const pixel = ([x, y]) => buffer.subarray(layout.offset + y * layout.stride + x * 4, layout.offset + y * layout.stride + x * 4 + 4);
     const opaque = pixel(opaquePoint);
-    assert_approx_equals(opaque[0], 100, 3, "RGBA R");
-    assert_approx_equals(opaque[1], 99, 3, "RGBA G");
-    assert_approx_equals(opaque[2], 96, 3, "RGBA B");
+    // copyTo() converts to "srgb", the default colorSpace of the options. The BT.709 video-range matrix
+    // gives R'G'B' 100.5/98.4/96.0 from the samples, which the BT.709 transfer, as the 1.961 power that
+    // the platform decodes SDR video with, and the sRGB transfer, with the same primaries, make
+    // 111.7/109.6/107.1 (112.0/109.8/108.0 from the 8-bit samples).
+    assert_approx_equals(opaque[0], 112, 3, "RGBA R");
+    assert_approx_equals(opaque[1], 110, 3, "RGBA G");
+    assert_approx_equals(opaque[2], 108, 3, "RGBA B");
     assert_greater_than_equal(opaque[3], 253, "RGBA opaque alpha");
     assert_equals(pixel(transparentPoint)[3], hasAlpha ? 0 : 255, "RGBA alpha on the transparent half");
 }

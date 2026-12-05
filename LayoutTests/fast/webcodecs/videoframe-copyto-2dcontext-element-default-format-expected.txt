@@ -1,0 +1,6 @@
+
+PASS 2D canvas: canvasKind canvas element, frameColorSpace srgb, format default, colorSpace srgb
+PASS 2D canvas: canvasKind canvas element, frameColorSpace srgb, format default, colorSpace display-p3
+PASS 2D canvas: canvasKind canvas element, frameColorSpace display-p3, format default, colorSpace srgb
+PASS 2D canvas: canvasKind canvas element, frameColorSpace display-p3, format default, colorSpace display-p3
+

@@ -1,0 +1,6 @@
+
+PASS ImageBitmap: frameColorSpace srgb, format RGBA, colorSpace srgb
+PASS ImageBitmap: frameColorSpace srgb, format RGBA, colorSpace display-p3
+PASS ImageBitmap: frameColorSpace srgb, format BGRA, colorSpace srgb
+PASS ImageBitmap: frameColorSpace srgb, format BGRA, colorSpace display-p3
+

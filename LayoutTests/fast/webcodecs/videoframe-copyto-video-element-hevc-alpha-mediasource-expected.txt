@@ -1,0 +1,8 @@
+
+PASS hevcvt-alpha-bt709-videorange-frag.mp4: playback MediaSource, format default, colorSpace srgb
+PASS hevcvt-alpha-bt709-videorange-frag.mp4: playback MediaSource, format default, colorSpace display-p3
+PASS hevcvt-alpha-bt709-videorange-frag.mp4: playback MediaSource, format RGBA, colorSpace srgb
+PASS hevcvt-alpha-bt709-videorange-frag.mp4: playback MediaSource, format RGBA, colorSpace display-p3
+PASS hevcvt-alpha-bt709-videorange-frag.mp4: playback MediaSource, format BGRA, colorSpace srgb
+PASS hevcvt-alpha-bt709-videorange-frag.mp4: playback MediaSource, format BGRA, colorSpace display-p3
+

@@ -89,8 +89,8 @@ async function runCase(name)
         for (let y = 0; y < height; ++y)
             data.set(rgba.subarray(layout.offset + y * layout.stride, layout.offset + y * layout.stride + width * 4), y * width * 4);
         const readback = { width, height, data };
-        // copyTo() gives the frame's own R'G'B': the BT.709 transfer function is taken as sRGB's.
-        const failures = VF.comparePatches(readback, VF.expectedPatches(info), { tolerance: VF.defaultTolerance(info) });
+        // copyTo() converts the frame to "srgb", the default colorSpace of the options.
+        const failures = VF.comparePatches(readback, VF.expectedPatches(info, { colorSpace: "srgb" }), { tolerance: VF.defaultTolerance(info, "srgb") });
         if (failures.length)
             testFailed(`${name} copyTo({ format: "RGBA" }): ${failures.join("; ")}`);
         else
