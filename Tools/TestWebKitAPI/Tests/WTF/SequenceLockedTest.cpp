@@ -89,30 +89,4 @@ TEST_F(SequenceLockedTest, Works)
     done = true;
 }
 
-TEST_F(SequenceLockedTest, DISABLED_WithoutSequenceLockedFails)
-{
-    Tester tester;
-    std::atomic<bool> done = false;
-    auto thread = Thread::create("SequenceLocked test"_s, [&] {
-        unsigned i = 0;
-        while (!done) {
-            tester = { i, i, i, i };
-            ++i;
-        }
-    }, ThreadType::Audio, Thread::QOS::UserInteractive);
-    auto threadCleanup = makeScopeExit([&] {
-        thread->waitForCompletion();
-    });
-    unsigned maxValue = 0;
-    for (int i = 0; i < 10000000; ++i) {
-        auto t = tester;
-        EXPECT_EQ(t.a, t.b) << "a:" << t.a << " b:" << t.b << " c:" << t.c << " d:" << t.d;
-        EXPECT_EQ(t.b, t.c) << "a:" << t.a << " b:" << t.b << " c:" << t.c << " d:" << t.d;
-        EXPECT_EQ(t.c, t.d) << "a:" << t.a << " b:" << t.b << " c:" << t.c << " d:" << t.d;
-        EXPECT_LE(maxValue, t.a);
-        maxValue = t.a;
-    }
-    done = true;
-}
-
 }
