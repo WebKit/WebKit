@@ -11,9 +11,10 @@ async function runWorkerFuzz(){
     const blob=new Blob([`
         onmessage=function(e){
             try {
-                let t=e.data;
-                for (let i = 0; i < 70; i++)
-                    t = btoa(t);
+                // base64 encodes every 3 characters as 4, so 3 * 2^29 characters encode to 2^31
+                // characters. As this is one more than the maximum string length (2^31 - 1),
+                // btoa() should throw.
+                btoa(e.data.repeat(3 * 2 ** 29));
             } catch (e) {
                 postMessage(e);
                 return;
