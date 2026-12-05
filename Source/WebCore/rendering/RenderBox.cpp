@@ -3101,8 +3101,11 @@ NODELETE static bool shouldFlipBeforeAfterMargins(WritingMode containingBlockWri
     return shouldFlip;
 }
 
-void RenderBox::overrideLogicalHeightForSizeContainment()
+std::optional<LayoutUnit> RenderBox::logicalHeightForSizeContainment() const
 {
+    if (!shouldApplySizeContainment() || isRenderGrid())
+        return { };
+
     LayoutUnit intrinsicHeight;
     if (auto height = explicitIntrinsicInnerLogicalHeight())
         intrinsicHeight = height.value();
@@ -3110,20 +3113,20 @@ void RenderBox::overrideLogicalHeightForSizeContainment()
         // RenderMenuList has its own theme, if there isn't explicitIntrinsicInnerLogicalHeight,
         // as a size containment, it should be treated as if there is no content, and the height
         // should the original logical height for theme.
-        return;
+        return { };
     }
 
     // We need the exact width of border and padding here, yet we can't use borderAndPadding* interfaces.
     // Because these interfaces evetually call borderAfter/Before, and RenderBlock::borderBefore
     // adds extra border to fieldset by adding intrinsicBorderForFieldset which is not needed here.
     auto borderAndPadding = RenderBox::borderBefore() + RenderBox::paddingBefore() + RenderBox::borderAfter() + RenderBox::paddingAfter();
-    setLogicalHeight(intrinsicHeight + borderAndPadding + scrollbarLogicalHeight());
+    return intrinsicHeight + borderAndPadding + scrollbarLogicalHeight();
 }
 
 void RenderBox::updateLogicalHeight()
 {
-    if (shouldApplySizeContainment() && !isRenderGrid())
-        overrideLogicalHeightForSizeContainment();
+    if (auto logicalHeight = logicalHeightForSizeContainment())
+        setLogicalHeight(*logicalHeight);
 
     if (CheckedPtr flexContainer = dynamicDowncast<RenderFlexibleBox>(parent()))
         flexContainer->setFlexItemContentLogicalHeightFromLayout(*this, contentBoxLogicalHeight());
