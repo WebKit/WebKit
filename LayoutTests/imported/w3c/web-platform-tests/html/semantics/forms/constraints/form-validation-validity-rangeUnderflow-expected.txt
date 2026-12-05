@@ -46,4 +46,9 @@ PASS [INPUT in NUMBER status] The value is less than min(integer)
 PASS [INPUT in NUMBER status] The value is less than min(floating number)
 PASS [INPUT in NUMBER status] The value is less than min(special floating number)
 PASS [INPUT in NUMBER status] The value is less than min(scientific notation)
+PASS [INPUT in RANGE status] The default min is less than value
+PASS [INPUT in RANGE status] The min is less than the default value
+PASS [INPUT in RANGE status] The min is less than value(integer)
+PASS [INPUT in RANGE status] The min is less than value(floating number)
+PASS [INPUT in RANGE status] The min is equal to value
 

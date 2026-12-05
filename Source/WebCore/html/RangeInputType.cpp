@@ -81,11 +81,6 @@ static const int rangeDefaultStepBase = 0;
 static const int rangeStepScaleFactor = 1;
 static const StepRange::StepDescription rangeStepDescription { rangeDefaultStep, rangeDefaultStepBase, rangeStepScaleFactor };
 
-NODELETE static Decimal ensureMaximum(const Decimal& proposedValue, const Decimal& minimum)
-{
-    return proposedValue >= minimum ? proposedValue : minimum;
-}
-
 RangeInputType::RangeInputType(HTMLInputElement& element)
     : InputType(Type::Range, element)
 {
@@ -126,7 +121,7 @@ StepRange RangeInputType::createStepRange(AnyStepHandling anyStepHandling) const
     Ref element = *this->element();
     const Decimal stepBase = findStepBase(rangeDefaultStepBase);
     const Decimal minimum = parseToNumber(element->attributeWithoutSynchronization(minAttr), rangeDefaultMinimum);
-    const Decimal maximum = ensureMaximum(parseToNumber(element->attributeWithoutSynchronization(maxAttr), rangeDefaultMaximum), minimum);
+    const Decimal maximum = parseToNumber(element->attributeWithoutSynchronization(maxAttr), rangeDefaultMaximum);
 
     const Decimal step = StepRange::parseStep(anyStepHandling, rangeStepDescription, element->attributeWithoutSynchronization(stepAttr));
     return StepRange(stepBase, RangeLimitations::Valid, minimum, maximum, step, rangeStepDescription);
@@ -238,11 +233,13 @@ auto RangeInputType::handleKeydownEvent(KeyboardEvent& event) -> ShouldCallBaseE
     else
         return ShouldCallBaseEventHandler::Yes; // Did not match any key binding.
 
-    newValue = stepRange.clampValue(newValue);
+    if (stepRange.maximum() >= stepRange.minimum()) {
+        newValue = stepRange.clampValue(newValue);
 
-    if (newValue != current) {
-        EventQueueScope scope;
-        setValueAsDecimal(newValue, DispatchInputAndChangeEvent);
+        if (newValue != current) {
+            EventQueueScope scope;
+            setValueAsDecimal(newValue, DispatchInputAndChangeEvent);
+        }
     }
 
     event.setDefaultHandled();
