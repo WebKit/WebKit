@@ -488,7 +488,7 @@ void WebLocalFrameLoaderClient::dispatchWillChangeDocument(const URL& currentURL
         removeStorageAccess();
 }
 
-void WebLocalFrameLoaderClient::didSameDocumentNavigationForFrameViaJS(SameDocumentNavigationType navigationType)
+void WebLocalFrameLoaderClient::didSameDocumentNavigationForFrameViaJS(SameDocumentNavigationType navigationType, WebCore::IsNavigationToCurrentFragment isNavigationToCurrentFragment)
 {
     RefPtr webPage = m_frame->page();
     if (!webPage)
@@ -550,23 +550,23 @@ void WebLocalFrameLoaderClient::didSameDocumentNavigationForFrameViaJS(SameDocum
     };
 
     // Notify the UIProcess.
-    webPage->send(Messages::WebPageProxy::DidSameDocumentNavigationForFrameViaJS(navigationType, protect(localFrame->document())->url(), navigationActionData, UserData(WebProcess::singleton().transformObjectsToHandles(userData.get()).get())));
+    webPage->send(Messages::WebPageProxy::DidSameDocumentNavigationForFrameViaJS(navigationType, isNavigationToCurrentFragment == WebCore::IsNavigationToCurrentFragment::Yes, protect(localFrame->document())->url(), navigationActionData, UserData(WebProcess::singleton().transformObjectsToHandles(userData.get()).get())));
 
 }
 
 void WebLocalFrameLoaderClient::dispatchDidPushStateWithinPage()
 {
-    didSameDocumentNavigationForFrameViaJS(SameDocumentNavigationType::SessionStatePush);
+    didSameDocumentNavigationForFrameViaJS(SameDocumentNavigationType::SessionStatePush, WebCore::IsNavigationToCurrentFragment::No);
 }
 
 void WebLocalFrameLoaderClient::dispatchDidReplaceStateWithinPage()
 {
-    didSameDocumentNavigationForFrameViaJS(SameDocumentNavigationType::SessionStateReplace);
+    didSameDocumentNavigationForFrameViaJS(SameDocumentNavigationType::SessionStateReplace, WebCore::IsNavigationToCurrentFragment::No);
 }
 
-void WebLocalFrameLoaderClient::dispatchDidPopStateWithinPage()
+void WebLocalFrameLoaderClient::dispatchDidPopStateWithinPage(WebCore::IsNavigationToCurrentFragment isNavigationToCurrentFragment)
 {
-    didSameDocumentNavigationForFrameViaJS(SameDocumentNavigationType::SessionStatePop);
+    didSameDocumentNavigationForFrameViaJS(SameDocumentNavigationType::SessionStatePop, isNavigationToCurrentFragment);
 }
 
 void WebLocalFrameLoaderClient::dispatchWillClose()

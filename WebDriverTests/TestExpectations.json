@@ -2617,7 +2617,7 @@
                 "expected": {"mac": {"status": ["PASS"]}, "all": { "status": ["TIMEOUT"], "bug": "webkit.org/b/288338"}}
             },
             "test_document_location[#foo-#foo]": {
-                "expected": { "all": { "status": ["TIMEOUT"], "bug": "webkit.org/b/288338"}}
+                "expected": { "all": { "status": ["PASS"]}}
             },
             "test_browsing_context_navigate[-#foo]": {
                 "expected": { "all": { "status": ["PASS"], "bug": "webkit.org/b/288338"}}
@@ -2626,7 +2626,7 @@
                 "expected": { "all": { "status": ["PASS"], "bug": "webkit.org/b/288338"}}
             },
             "test_browsing_context_navigate[#foo-#foo]": {
-                "expected": { "all": { "status": ["TIMEOUT"], "bug": "webkit.org/b/288338"}}
+                "expected": { "all": { "status": ["TIMEOUT"], "bug": "webkit.org/b/330783"}}
             },
             "test_iframe": {
                 "expected": { "all": { "status": ["PASS"], "bug": "webkit.org/b/288339"}}
