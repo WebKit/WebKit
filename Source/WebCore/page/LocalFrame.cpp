@@ -1859,6 +1859,14 @@ String LocalFrame::frameURLProtocol() const
     return ""_s;
 }
 
+// A provisional frame is not in the frame tree yet.
+FrameAncestorRange<Frame> ancestorFramesOfPossiblyProvisionalFrame(const LocalFrame& frame)
+{
+    if (frame.tree().parent())
+        return ancestorFrames(frame);
+    return inclusiveAncestorFrames(protect(frame.loader().client())->provisionalParentFrame().get());
+}
+
 #if PLATFORM(COCOA)
 
 static bool nodeIsMouseFocusable(Node& node)

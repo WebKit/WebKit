@@ -4764,8 +4764,7 @@ bool FrameLoader::shouldInterruptLoadForXFrameOptions(const String& content, con
     if (m_frame->settings().ignoreIframeEmbeddingProtectionsEnabled())
         return false;
 
-    RefPtr topFrame = dynamicDowncast<LocalFrame>(m_frame->tree().top());
-    if (m_frame.ptr() == topFrame)
+    if (m_frame->isMainFrame())
         return false;
 
     XFrameOptionsDisposition disposition = parseXFrameOptionsHeader(content);
@@ -4773,11 +4772,9 @@ bool FrameLoader::shouldInterruptLoadForXFrameOptions(const String& content, con
     switch (disposition) {
     case XFrameOptionsDisposition::SameOrigin: {
         Ref origin = SecurityOrigin::create(url);
-        if (!topFrame || !origin->isSameSchemeHostPort(protect(protect(topFrame->document())->securityOrigin())))
-            return true;
-        return std::ranges::any_of(ancestorFrames(m_frame.get()), [&](Frame& frame) {
-            RefPtr localFrame = dynamicDowncast<LocalFrame>(frame);
-            return !localFrame || !origin->isSameSchemeHostPort(protect(protect(localFrame->document())->securityOrigin()));
+        return std::ranges::any_of(ancestorFramesOfPossiblyProvisionalFrame(m_frame.get()), [&](Frame& ancestor) {
+            RefPtr ancestorOrigin = ancestor.frameDocumentSecurityOrigin();
+            return !ancestorOrigin || !origin->isSameSchemeHostPort(*ancestorOrigin);
         });
     }
     case XFrameOptionsDisposition::Deny:

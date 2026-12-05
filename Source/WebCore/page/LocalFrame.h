@@ -464,6 +464,7 @@ private:
 };
 
 WTF::TextStream& operator<<(WTF::TextStream&, const LocalFrame&);
+FrameAncestorRange<Frame> ancestorFramesOfPossiblyProvisionalFrame(const LocalFrame&);
 
 } // namespace WebCore
 
