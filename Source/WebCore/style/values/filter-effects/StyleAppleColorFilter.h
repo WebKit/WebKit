@@ -36,7 +36,7 @@
 #include <WebCore/StyleSepiaFunction.h>
 #include <wtf/StdLibExtras.h>
 
-#if ENABLE(NEUTRALIZE_COLOR_FILTER)
+#if ENABLE(ADAPTIVE_DARK_MODE)
 // FIXME: Properly support using WKA in modules.
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wnon-modular-include-in-module"
@@ -59,7 +59,7 @@ namespace Style {
 // Any <apple-color-filter-function>.
 // (Equivalent of https://drafts.fxtf.org/filter-effects/#typedef-filter-function)
 using AppleColorFilterValueKind = Variant<
-#if ENABLE(NEUTRALIZE_COLOR_FILTER)
+#if ENABLE(ADAPTIVE_DARK_MODE)
     ColorSchemeAdjustFunction,
 #endif
     AppleInvertLightnessFunction,
