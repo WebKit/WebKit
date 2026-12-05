@@ -18,6 +18,10 @@ function test() {
 
     let mainFrameTarget = InspectorTest.mainFrameTarget;
 
+    // Also record Media, so that capturing waits for the frame targets' Animation domain too.
+    FrameTimelineTest.enableTimelineTypes([...WI.timelineManager.enabledTimelineTypes, WI.TimelineRecord.Type.Media]);
+    const domains = ["Timeline", "Animation"];
+
     function awaitTargetEvent(eventType, predicate) {
         return new Promise((resolve) => {
             let listener = WI.targetManager.addEventListener(eventType, (event) => {
@@ -49,7 +53,7 @@ function test() {
         async test() {
             let iframeTarget = await addCrossOriginIFrameTarget("active");
 
-            await FrameTimelineTest.startCapturing([mainFrameTarget, iframeTarget]);
+            await FrameTimelineTest.startCapturing([mainFrameTarget, iframeTarget], {domains});
             InspectorTest.pass("Both frame targets started tracking.");
 
             let iframeTargetRemovedPromise = awaitTargetEvent(WI.TargetManager.Event.TargetRemoved, (target) => target === iframeTarget);
@@ -61,7 +65,7 @@ function test() {
             await FrameTimelineTest.stopCapturing();
             InspectorTest.pass("Capturing stopped.");
 
-            await FrameTimelineTest.startCapturing([mainFrameTarget]);
+            await FrameTimelineTest.startCapturing([mainFrameTarget], {domains});
             await FrameTimelineTest.stopCapturing();
             InspectorTest.pass("A later recording stopped.");
         }
@@ -73,7 +77,7 @@ function test() {
         async test() {
             let iframeTarget = await addCrossOriginIFrameTarget("stopping");
 
-            await FrameTimelineTest.startCapturing([mainFrameTarget, iframeTarget]);
+            await FrameTimelineTest.startCapturing([mainFrameTarget, iframeTarget], {domains});
             InspectorTest.pass("Both frame targets started tracking.");
 
             // The process receives the stop after the termination, so it never reports that it stopped.
@@ -85,6 +89,7 @@ function test() {
             await iframeTargetRemovedPromise;
             InspectorTest.pass("The frame target of the terminated process was removed.");
             InspectorTest.expectFalse(FrameTimelineTest.didReportTrackingEvent("capturingStopped", iframeTarget), "The frame target of the terminated process should not have reported that it stopped.");
+            InspectorTest.expectFalse(FrameTimelineTest.didReportTrackingEvent("capturingStopped", iframeTarget, "Animation"), "The frame target of the terminated process should not have reported that Animation stopped.");
         }
     });
 
@@ -104,7 +109,7 @@ function test() {
             let provisionalTarget = await provisionalTargetPromise;
             InspectorTest.expectTrue(provisionalTarget.isPaused, "The provisional frame target should be paused.");
 
-            await FrameTimelineTest.startCapturing([mainFrameTarget, iframeTarget]);
+            await FrameTimelineTest.startCapturing([mainFrameTarget, iframeTarget], {domains});
             InspectorTest.pass("Both committed frame targets started tracking.");
 
             let targetsRemovedPromise = Promise.all([

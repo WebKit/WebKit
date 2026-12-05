@@ -27,10 +27,6 @@ WI.AnimationManager = class AnimationManager
 {
     constructor()
     {
-        // FIXME: <https://webkit.org/b/330057> Pass the target of `trackingStart`, `trackingUpdate` and `trackingComplete` to TimelineManager and
-        // resolve node ids of tracking updates against that target. `MediaInstrument` also needs to start and stop tracking on every target that
-        // has the Animation domain once tracking works on frame targets.
-
         this._enabled = false;
         this._animationCollection = new WI.AnimationCollection;
         this._animationForIdentifiersByTargetMap = new Map;

@@ -938,12 +938,13 @@ WI.TimelineManager = class TimelineManager extends WI.Object
         this.capturingStarted(target, "Animation", timestamp);
     }
 
-    animationTrackingUpdated(timestamp, event)
+    animationTrackingUpdated(target, timestamp, event)
     {
         if (!this._enabled)
             return;
 
-        // FIXME: <https://webkit.org/b/331687> Drop the updates of a capture that the user stopped waiting for.
+        if (this._isTrackingDomainAbandoned(target, "Animation"))
+            return;
 
         console.assert(this.isCapturing());
         if (!this.isCapturing())
@@ -970,8 +971,10 @@ WI.TimelineManager = class TimelineManager extends WI.Object
                 return;
             }
 
-            let domNode = WI.domManager.nodeForId(event.nodeId);
-            console.assert(domNode);
+            details.target = target;
+
+            // A frame target sends no node until the frontend has requested the frame's document.
+            let domNode = event.nodeId ? WI.domManager.nodeForIdInTarget(event.nodeId, target) : null;
 
             record = new WI.MediaTimelineRecord(eventType, domNode, details);
             this._addRecord(record);

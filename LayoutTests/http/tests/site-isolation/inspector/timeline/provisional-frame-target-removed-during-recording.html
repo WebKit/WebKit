@@ -40,11 +40,11 @@ function test() {
         name: "SiteIsolation.Timeline.ProvisionalFrameTargetRemovedDuringRecording",
         description: "Stopping a recording should finish when an iframe whose cross-origin load never commits is removed.",
         async test() {
-            // Only the Timeline domain is recorded, so once the page target and the main frame target have stopped
-            // it, capturing can only be waiting for the provisional frame target.
-            WI.timelineManager.enabledTimelineTypes = [WI.TimelineRecord.Type.Layout];
+            // The provisional frame target is also started for Animation, so capturing waits for it to stop both.
+            FrameTimelineTest.enableTimelineTypes([WI.TimelineRecord.Type.Layout, WI.TimelineRecord.Type.Media]);
 
             await FrameTimelineTest.startCapturing([WI.mainTarget, mainFrameTarget]);
+            await FrameTimelineTest.awaitTrackingEvent("capturingStarted", mainFrameTarget, "Animation");
 
             // The response is delayed for longer than this test runs, so the load stays provisional.
             let provisionalTargetPromise = awaitTargetEvent(WI.TargetManager.Event.TargetAdded, (target) => target.type === WI.TargetType.Frame && target.isProvisional);
@@ -55,7 +55,10 @@ function test() {
 
             let inactivePromise = FrameTimelineTest.awaitCapturingState(WI.TimelineManager.CapturingState.Inactive);
             WI.timelineManager.stopCapturing();
-            await Promise.all([WI.mainTarget, mainFrameTarget].map((target) => FrameTimelineTest.awaitTrackingEvent("capturingStopped", target)));
+            await Promise.all([
+                ...[WI.mainTarget, mainFrameTarget].map((target) => FrameTimelineTest.awaitTrackingEvent("capturingStopped", target)),
+                FrameTimelineTest.awaitTrackingEvent("capturingStopped", mainFrameTarget, "Animation"),
+            ]);
             InspectorTest.expectEqual(WI.timelineManager.capturingState, WI.TimelineManager.CapturingState.Stopping, "Capturing should wait for the provisional frame target.");
 
             let provisionalTargetRemovedPromise = awaitTargetEvent(WI.TargetManager.Event.TargetRemoved, (target) => target === provisionalTarget);

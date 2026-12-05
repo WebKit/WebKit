@@ -47,16 +47,6 @@ FrameAnimationAgent::FrameAnimationAgent(FrameAgentContext& context)
 
 FrameAnimationAgent::~FrameAnimationAgent() = default;
 
-Inspector::Protocol::ErrorStringOr<void> FrameAnimationAgent::startTracking()
-{
-    return makeUnexpected("Not supported"_s);
-}
-
-Inspector::Protocol::ErrorStringOr<void> FrameAnimationAgent::stopTracking()
-{
-    return makeUnexpected("Not supported"_s);
-}
-
 bool FrameAnimationAgent::matchesCurrentContext(ScriptExecutionContext* scriptExecutionContext) const
 {
     auto* document = dynamicDowncast<Document>(scriptExecutionContext);

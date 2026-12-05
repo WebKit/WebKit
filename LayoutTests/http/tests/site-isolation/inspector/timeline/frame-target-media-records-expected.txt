@@ -1,0 +1,62 @@
+Test that under Site Isolation, the Media timeline records CSS animations and transitions from the frame target of the frame that runs them, with node IDs from that frame target.
+
+
+
+== Running test suite: SiteIsolation.Timeline.FrameTargetMediaRecords
+-- Running test case: SiteIsolation.Timeline.FrameTargetMediaRecords.Setup
+PASS: Should find the same-site iframe target.
+PASS: Should find the cross-origin iframe target.
+PASS: The frame targets' documents are available.
+
+-- Running test case: SiteIsolation.Timeline.FrameTargetMediaRecords.CrossOriginFrame
+PASS: Capturing stopped.
+PASS: #cross-origin-animation should have one record.
+PASS: The record for #cross-origin-animation should be a css-animation record.
+PASS: The record for #cross-origin-animation should come from the cross-origin iframe target.
+PASS: The node of the record for #cross-origin-animation should belong to the cross-origin iframe target.
+PASS: The record for #cross-origin-animation should end with "css-animation-done".
+PASS: #cross-origin-transition should have one record.
+PASS: The record for #cross-origin-transition should be a css-transition record.
+PASS: The record for #cross-origin-transition should come from the cross-origin iframe target.
+PASS: The node of the record for #cross-origin-transition should belong to the cross-origin iframe target.
+PASS: The record for #cross-origin-transition should end with "css-animation-done".
+PASS: The records should be within the recording.
+
+-- Running test case: SiteIsolation.Timeline.FrameTargetMediaRecords.MainFrameAndSameSiteFrame
+PASS: Capturing stopped.
+PASS: #main-frame-animation should have one record.
+PASS: The record for #main-frame-animation should be a css-animation record.
+PASS: The record for #main-frame-animation should come from the main frame target.
+PASS: The node of the record for #main-frame-animation should belong to the main frame target.
+PASS: The record for #main-frame-animation should end with "css-animation-done".
+PASS: #same-site-animation should have one record.
+PASS: The record for #same-site-animation should be a css-animation record.
+PASS: The record for #same-site-animation should come from the same-site iframe target.
+PASS: The node of the record for #same-site-animation should belong to the same-site iframe target.
+PASS: The record for #same-site-animation should end with "css-animation-done".
+PASS: No Media record should come from the page target.
+PASS: The page target should send no tracking updates.
+
+-- Running test case: SiteIsolation.Timeline.FrameTargetMediaRecords.CrossOriginFrameAddedDuringRecording
+PASS: Should find the frame target of the iframe added during the recording.
+PASS: The frame target of the added iframe started Animation.
+PASS: The record should be a CSS animation record.
+PASS: The record should name the CSS animation.
+PASS: The record should have no node, or the animated element in the added iframe's target.
+PASS: The added iframe's target was removed.
+PASS: Capturing stopped.
+PASS: No Media record should come from the page target.
+PASS: The page target should send no tracking updates.
+
+-- Running test case: SiteIsolation.Timeline.FrameTargetMediaRecords.ConsoleProfileInCrossOriginFrame
+PASS: Capturing is active.
+PASS: The cross-origin iframe target started Animation.
+PASS: Capturing stopped.
+PASS: #profile-animation should have one record.
+PASS: The record for #profile-animation should be a css-animation record.
+PASS: The record for #profile-animation should come from the cross-origin iframe target.
+PASS: The node of the record for #profile-animation should belong to the cross-origin iframe target.
+PASS: The record for #profile-animation should end with "css-animation-done".
+PASS: The cross-origin iframe target should report once that Animation started.
+PASS: The cross-origin iframe target should report once that Animation stopped.
+

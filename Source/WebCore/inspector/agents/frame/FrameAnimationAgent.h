@@ -42,9 +42,6 @@ public:
     ~FrameAnimationAgent();
 
 private:
-    Inspector::Protocol::ErrorStringOr<void> startTracking() override;
-    Inspector::Protocol::ErrorStringOr<void> stopTracking() override;
-
     bool matchesCurrentContext(ScriptExecutionContext*) const override;
     Inspector::Protocol::ErrorStringOr<Ref<Inspector::Protocol::DOM::Styleable>> pushStyleablePathToFrontend(const Styleable&) override;
     Inspector::Protocol::DOM::NodeId pushStyleableElementToFrontend(const Styleable&) override;
