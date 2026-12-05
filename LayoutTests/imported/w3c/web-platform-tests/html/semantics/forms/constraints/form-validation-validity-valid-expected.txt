@@ -29,6 +29,9 @@ PASS [INPUT in NUMBER status] validity.valid must be false if validity.rangeOver
 PASS [INPUT in NUMBER status] validity.valid must be false if validity.rangeUnderflow is true
 PASS [INPUT in NUMBER status] validity.valid must be false if validity.stepMismatch is true
 PASS [INPUT in NUMBER status] validity.valid must be false if validity.valueMissing is true
+PASS [INPUT in RANGE status] validity.valid must be false if validity.rangeOverflow is true
+PASS [INPUT in RANGE status] validity.valid must be false if validity.stepMismatch is true
+PASS [INPUT in RANGE status] validity.valid must be false if validity.stepMismatch and validity.rangeOverflow are true
 PASS [INPUT in CHECKBOX status] validity.valid must be false if validity.valueMissing is true
 PASS [INPUT in RADIO status] validity.valid must be false if validity.valueMissing is true
 PASS [INPUT in FILE status] validity.valid must be false if validity.valueMissing is true

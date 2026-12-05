@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html>
-<head>
 <meta charset=utf-8>
 <title>Selector: pseudo-classes (:valid, :invalid)</title>
 <link rel="author" title="Denis Ah-Kang" href="mailto:denis@w3.org" id=link1>
-<link rel=help href="https://html.spec.whatwg.org/multipage/#pseudo-classes" id=link2>
+<link rel="author" title="Ibrahim Bendebka" href="https://github.com/sb3nder">
+<link rel=help href="https://html.spec.whatwg.org/multipage/#selector-valid">
+<link rel=help href="https://html.spec.whatwg.org/multipage/#selector-invalid">
 <script src="/resources/testharness.js"></script>
 <script src="/resources/testharnessreport.js"></script>
 <script src="utils.js"></script>
@@ -13,37 +13,210 @@
   #styleTests > :valid, #validExample { background-color:green; }
   #styleTests > :invalid, #invalidExample { background-color:lime; }
 </style>
-</head>
-<body>
 <div id="log"></div>
-<div id='simpleConstraints'>
-  <input type=text id=text1 value="foobar" required>
-  <input type=text id=text2 required>
+
+<div id="valid">
+  <input type="text">
+  <input type="search">
+  <input type="url">
+  <input type="tel">
+  <input type="email">
+  <input type="password">
+
+  <input type="number">
+  <input type="range">
+
+  <input type="date">
+  <input type="datetime-local">
+  <input type="month">
+  <input type="week">
+  <input type="time">
+
+  <input type="color">
+  <input type="checkbox">
+  <input type="radio" name="radio1" id="radio1">
+  <input type="file">
+
+  <input type="submit">
+  <input type="image">
+
+  <select></select>
+  <textarea></textarea>
+  <button type="submit"></button>
+  <button></button>
 </div>
-<div id='FormSelection'>
-  <form id=form1>
-    <input type=text id=text3 value="foobar" required>
+
+<div id="requiredInvalid">
+  <input type=text required>
+  <select required>
+    <option value="" selected>placeholder</option>
+    <optgroup label="options">
+      <option value="foo">option1</option>
+    </optgroup>
+  </select>
+  <textarea required></textarea>
+</div>
+
+<div id="requiredValid">
+  <input type=text value="foobar" required>
+  <select required>
+    <option value="">placeholder</option>
+    <optgroup label="options">
+      <option value="foo" selected>option1</option>
+    </optgroup>
+  </select>
+  <textarea required>faa</textarea>
+</div>
+
+<div id="formInvalid">
+  <form>
+    <input type=text required>
   </form>
-  <form id=form2>
-    <input type=text id=text4 required>
+
+  <form id="formI1"></form>
+
+  <form id="formI2">
+    <input type=text required>
   </form>
 </div>
-<div id='FieldSetSelection'>
-  <fieldset id=fieldset1>
-    <input type=text id=text5 value="foobar" required>
+
+<div id="formValid">
+  <form></form>
+  <form disabled></form>
+
+  <form>
+    <input type=text value="foobar" required>
+  </form>
+
+  <form id="formV1"></form>
+  <input type=text value="faa" required form="formV1">
+
+  <form>
+    <fieldset class="invalid">
+      <input type="text" required form="formI1" class="invalid">
+    </fieldset>
+  </form>
+
+  <form>
+    <input type=text value="faa" required form="formI2">
+  </form>
+</div>
+
+<div id="fieldsetInvalid">
+  <fieldset>
+    <input type=text required>
   </fieldset>
-  <fieldset id=fieldset2>
-    <input type=text id=text6 required>
+
+  <fieldset>
+    <legend>
+      <input type="checkbox" required>
+    </legend>
   </fieldset>
 </div>
-<div id='patternConstraints'>
-  <input type=text id=text7 value="AAA" pattern="[0-9][A-Z]{3}">
-  <input type=text id=text8 value="0AAA" pattern="[0-9][A-Z]{3}">
+
+<div id="fieldsetValid">
+  <fieldset></fieldset>
+  <fieldset disabled></fieldset>
+
+  <fieldset>
+    <input type=text value="foobar" required>
+  </fieldset>
+
+  <fieldset>
+    <legend>
+      <input type="checkbox" checked required>
+    </legend>
+  </fieldset>
 </div>
-<div id='numberConstraints'>
-  <input type=number id=number1 value=0 min=1>
-  <input type=number id=number2 value=1 min=1>
+
+<div id="patternInvalid">
+  <input type=text value="AAA" pattern="[0-9][A-Z]{3}" id="textPatternI1">
 </div>
+
+<div id="patternValid">
+  <input type=text value="0AAA" pattern="[0-9][A-Z]{3}" id="textPatternV1">
+</div>
+
+<div id="rangeInvalid">
+  <input type=number value=0 min=1>
+  <input type="range" min="200">
+</div>
+
+<div id="rangeValid">
+  <input type=number value=1 min=1>
+  <input type="range">
+</div>
+
+<div id="stepInvalid">
+  <input type=number min="0" step="2" value="1">
+  <input type="range" max="1" step="2" value="1.5">
+</div>
+
+<div id="stepValid">
+  <input type=number step="2" value="4">
+  <input type="range" step="2" value="1.5">
+</div>
+
+<div id="noValidate">
+  <input type="hidden">
+  <input type="button">
+  <input type="reset">
+  <button type="button"></button>
+  <button type="reset"></button>
+  <output></output>
+  <label for="radio1"></label>
+</div>
+
+<div id="readonlyNoValidate">
+  <input type="text" readonly>
+  <input type="text" required readonly>
+  <input type="search" readonly>
+  <input type="url" readonly>
+  <input type="tel" readonly>
+  <input type="email" readonly>
+  <input type="password" readonly>
+  <input type="number" readonly>
+  <input type="range" readonly>
+  <input type="date" readonly>
+  <input type="datetime-local" readonly>
+  <input type="month" readonly>
+  <input type="week" readonly>
+  <input type="time" readonly>
+  <input type="color" readonly>
+  <input type="checkbox" readonly>
+  <input type="radio" name="radio2" readonly>
+  <input type="file" readonly>
+  <input type="submit" readonly>
+  <input type="image" readonly>
+</div>
+
+<fieldset disabled id="fieldsetDisabledNoValidate">
+  <input type="text">
+  <input type="text" required>
+  <input type="search">
+  <input type="url">
+  <input type="tel">
+  <input type="email">
+  <input type="password">
+  <input type="number">
+  <input type="range">
+  <input type="date">
+  <input type="datetime-local">
+  <input type="month">
+  <input type="week">
+  <input type="time">
+  <input type="color">
+  <input type="checkbox">
+  <input type="radio" name="radio3">
+  <input type="file">
+  <input type="submit">
+  <input type="image">
+  <select></select>
+  <textarea></textarea>
+</fieldset>
+<div id="disabledNoValidate"></div>
+<datalist id="datalistNoValidate"></datalist>
+
 <div id='styleTests'>
   <form>
   </form>
@@ -65,35 +238,62 @@
   <div id='invalidExample'></div>
   <div id='failExample'></div>
 </div>
+
 <script>
-  testSelectorIdsMatch("#simpleConstraints :valid", ["text1"], "':valid' matches elements that satisfy their constraints");
+  function testName(valid, constraint) {
+    let name = `:${valid ? "" : "in"}valid matches elements that are candidates for constraint validation, `;
+    name += `and that ${valid ? "" : "do not "}satisfy their ${constraint} constraints`;
+    return name;
+  }
 
-  testSelectorIdsMatch("#FormSelection :valid", ["form1", "text3"], "':valid' matches form elements that are not the form owner of any elements that themselves are candidates for constraint validation but do not satisfy their constraints");
+  testSelectorsMatch('#valid :valid', '#valid *', testName(true, ""));
 
-  testSelectorIdsMatch("#FieldSetSelection :valid", ["fieldset1", "text5"], "':valid' matches fieldset elements that have no descendant elements that themselves are candidates for constraint validation but do not satisfy their constraints");
+  testSelectorIdsMatch(':valid:invalid', [], ":valid and :invalid don't match at the same time");
 
-  testSelectorIdsMatch("#patternConstraints :valid", [ "text8" ], "':valid' matches elements that satisfy their pattern constraints");
+  testSelectorsMatch('#requiredInvalid :invalid', '#requiredInvalid>*', testName(false, "'required'"));
+  testSelectorsMatch('#requiredValid :valid', '#requiredValid>*', testName(true, "'required'"));
 
-  testSelectorIdsMatch("#numberConstraints :valid", [ "number2" ], "':valid' matches elements that satisfy their number constraints");
+  testSelectorsMatch('#formInvalid :invalid', '#formInvalid *', ":invalid matches form elements that are the form owner of one or more elements that themselves are candidates for constraint validation but do not satisfy their constraints");
+  testSelectorsMatch('#formValid :valid', '#formValid :not(.invalid)', ":valid matches form elements that are not the form owner of any elements that themselves are candidates for constraint validation but do not satisfy their constraints");
 
+  testSelectorsMatch('#fieldsetInvalid :invalid', '#fieldsetInvalid :not(legend)', ":invalid matches fieldset elements that have of one or more descendant elements that themselves are candidates for constraint validation but do not satisfy their constraints");
+  testSelectorsMatch('#fieldsetValid :valid', '#fieldsetValid :not(legend)', ":valid matches fieldset elements that have no descendant elements that themselves are candidates for constraint validation but do not satisfy their constraints");
 
-  testSelectorIdsMatch("#simpleConstraints :invalid", ["text2"], "':invalid' matches elements that do not satisfy their simple text  constraints");
+  testSelectorsMatch('#patternInvalid :invalid', '#patternInvalid *', testName(false, "'pattern'"));
+  testSelectorsMatch('#patternValid :valid', '#patternValid *', testName(true, "'pattern'"));
 
-  testSelectorIdsMatch("#FormSelection :invalid", ["form2", "text4"], "':invalid' matches form elements that are the form owner of one or more elements that themselves are candidates for constraint validation but do not satisfy their constraints");
+  textPatternI1.value = "0BBB";
+  testSelectorIdsMatch('#textPatternI1:invalid', [], ":invalid doesn't matches new elements that satisfy their 'pattern' constraints");
+  testSelectorIdsMatch('#textPatternI1:valid', ['textPatternI1'], ":valid match new elements that satisfy their 'pattern' constraints");
 
-  testSelectorIdsMatch("#FieldSetSelection :invalid", ["fieldset2", "text6"], "':invalid' matches fieldset elements that have of one or more descendant elements that themselves are candidates for constraint validation but do not satisfy their constraints");
+  textPatternV1.value = "BBB";
+  testSelectorIdsMatch('#textPatternV1:invalid', ['textPatternV1'], ":invalid matches new elements that do not satisfy their 'pattern' constraints");
+  testSelectorIdsMatch('#textPatternV1:valid', [], ":valid doesn't matches new elements that do not satisfy their 'pattern' constraints");
 
-  testSelectorIdsMatch("#patternConstraints :invalid", ["text7"], "':invalid' matches elements that do not satisfy their pattern constraints");
+  testSelectorsMatch('#rangeInvalid :invalid', '#rangeInvalid *', testName(false, "'range'"));
+  testSelectorsMatch('#rangeValid :valid', '#rangeValid *', testName(true, "'range'"));
 
-  testSelectorIdsMatch("#numberConstraints :invalid", ["number1"], "':invalid' matches elements that do not satisfy their number constraints");
+  testSelectorsMatch('#stepInvalid :invalid', '#stepInvalid *', testName(false, "'step'"));
+  testSelectorsMatch('#stepValid :valid', '#stepValid *', testName(true, "'step'"));
 
-  document.getElementById("text7").value="0BBB";
-  testSelectorIdsMatch("#patternConstraints :valid", [ "text7", "text8" ], "':valid' matches new elements that satisfy their constraints");
-  testSelectorIdsMatch("#patternConstraints :invalid", [], "':invalid' doesn't match new elements that satisfy their constraints");
+  testSelectorIdsMatch('#noValidate :invalid', [], ":invalid doesn't match elements that do not take part in constraint validation");
+  testSelectorIdsMatch('#noValidate :valid', [], ":valid doesn't match elements that do not take part in constraint validation");
 
-  document.getElementById("text8").value="BBB";
-  testSelectorIdsMatch("#patternConstraints :valid", ["text7"], "':valid' doesn't match new elements that do not satisfy their constraints");
-  testSelectorIdsMatch("#patternConstraints :invalid", ["text8"], "':invalid' matches new elements that do not satisfy their constraints");
+  testSelectorIdsMatch('#readonlyNoValidate :invalid', [], ":invalid doesn't match 'readonly' elements barred from constraint validation");
+  testSelectorIdsMatch('#readonlyNoValidate :valid', [], ":valid doesn't match 'readonly' elements barred from constraint validation");
+
+  disabledNoValidate.append(...[...fieldsetDisabledNoValidate.cloneNode(true).children].map(
+    el => { el.disabled = true; return el; }
+  ));
+  datalistNoValidate.append(...fieldsetDisabledNoValidate.cloneNode(true).children);
+  testSelectorIdsMatch('#fieldsetDisabledNoValidate :invalid', [], ":invalid doesn't match elements barred from constraint validation by a disabled fieldset parent");
+  testSelectorIdsMatch('#fieldsetDisabledNoValidate :valid', [], ":valid doesn't match elements barred from constraint validation by a disabled fieldset parent");
+
+  testSelectorIdsMatch('#disabledNoValidate :invalid', [], ":invalid doesn't match 'disabled' elements barred from constraint validation");
+  testSelectorIdsMatch('#disabledNoValidate :valid', [], ":valid doesn't match 'disabled' elements barred from constraint validation");
+
+  testSelectorIdsMatch('#datalistNoValidate :invalid', [], ":invalid doesn't match elements barred from constraint validation by a datalist parent");
+  testSelectorIdsMatch('#datalistNoValidate :valid', [], ":valid doesn't match elements barred from constraint validation by a datalist parent");
 
   function getBGColor(elem) {
     return getComputedStyle(elem).backgroundColor;
@@ -142,5 +342,3 @@
   test(testStyles.bind(undefined, "form"), ":valid/:invalid styling for <form>");
   test(testStyles.bind(undefined, "fieldset"), ":valid/:invalid styling for <fieldset>");
 </script>
-</body>
-</html>

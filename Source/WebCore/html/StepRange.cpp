@@ -89,6 +89,11 @@ Decimal StepRange::alignValueForStep(const Decimal& currentValue, const Decimal&
 
 Decimal StepRange::clampValue(const Decimal& value) const
 {
+    // A non-reversible reversed range contains no valid values; every value is
+    // kept suffering from an overflow and sanitization pins it to the minimum.
+    if (m_maximum < m_minimum && !m_isReversible)
+        return m_minimum;
+
     const Decimal inRangeValue = std::max(m_minimum, std::min(value, m_maximum));
     if (!m_hasStep)
         return inRangeValue;
