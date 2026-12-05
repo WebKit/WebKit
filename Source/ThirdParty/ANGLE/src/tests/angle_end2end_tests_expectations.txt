@@ -2811,7 +2811,6 @@
 42266907 WGPU : MipmapTestES3.MismatchingLevelFormats2/* = SKIP
 42266907 WGPU : PbufferTest.* = SKIP
 42266907 WGPU : PointSpritesTest.* = SKIP
-42266907 WGPU : RobustResourceInitTest.* = SKIP
 42266907 WGPU : Sampler2DAsFunctionParameterTest.Sampler2DAsFunctionParameter/* = SKIP
 42266907 WGPU : SamplerArrayAsFunctionParameterTest.SamplerArrayAsFunctionParameter/* = SKIP
 42266907 WGPU : SamplerArrayTest.SamplerArrayDraw/* = SKIP
@@ -2925,9 +2924,79 @@
 // WGPU y-flip transforms have a bug when run on NVIDIA GPUs on Linux or Windows.
 468025322 NVIDIA WGPU : CopyTextureVariationsTest.Copy*Texture/ES2_WebGPU__*YFlip* = SKIP
 
-// WGPU does not support resizing textures or preserving sibling face data upon redefinition yet.
-513918923 WGPU : RobustResourceInitTest.RedefineSiblingFace/* = SKIP
+// Redefining a cube map face doesn't preserve the data of the sibling faces.
 513918923 WIN OPENGL : RobustResourceInitTest.RedefineSiblingFace/* = SKIP
+
+// WGPU robust resource initialization works, but these tests fail for other reasons.
+// Copies into a texture without an image create it with the wrong size and levels, and copySubImage
+// asserts on cube maps that are not cube complete.
+42266907 WGPU : RobustResourceInitTest.CopyTexImageToOffsetCubeMap/* = SKIP
+42266907 WGPU : RobustResourceInitTestES3.DrawWithMippedTextureLastLevelInitWithCopyTexImage2D/* = SKIP
+42266907 WGPU : RobustResourceInitTestES3.DrawWithMippedTextureLastLevelInitWithCopyTexture/* = SKIP
+// The image of an immutable texture only has the levels from the effective base level.
+42266907 WGPU : RobustResourceInitTestES3.ImmutableSourceLevelOutsideBaseMaxRange/* = SKIP
+42266907 WGPU : RobustResourceInitTestES3.TexStorage2DNPOTClampedBaseLevelPBOReadPixels/* = SKIP
+// Render passes on 3D texture attachments don't set the depth slice.
+42266907 WGPU : RobustResourceInitTestES3.ClearSliceOf3DInvalidateAnotherAttachmentReadback/* = SKIP
+42266907 WGPU : RobustResourceInitTestES3.DrawToSliceOf3DBlendReadback/* = SKIP
+42266907 WGPU : RobustResourceInitTestES3.DrawToSliceOf3DReadback/* = SKIP
+42266907 WGPU : RobustResourceInitTestES3.DrawToSliceOf3DSample/* = SKIP
+42266907 WGPU : RobustResourceInitTestES3.InvalidateSliceOf3DBlendReadback/* = SKIP
+42266907 WGPU : RobustResourceInitTestES3.UploadToNonZeroSliceBlendReadback/* = SKIP
+42266907 WGPU : RobustResourceInitTestES3.UploadToWholeLevelBlendReadback/* = SKIP
+// Uploads from a pixel unpack buffer are dropped (also 3D attachments for the BlendReadback tests).
+42266907 WGPU : RobustResourceInitTestES3.PBOUploadToNonZeroSliceBlendReadback/* = SKIP
+42266907 WGPU : RobustResourceInitTestES3.PBOUploadToNonZeroSliceReadback/* = SKIP
+42266907 WGPU : RobustResourceInitTestES3.PBOUploadToWholeLevelBlendReadback/* = SKIP
+42266907 WGPU : RobustResourceInitTestES3.RGBASwizzleBaseLevelStateChangeWithPBOUnpack/* = SKIP
+42266907 WGPU : RobustResourceInitTestES3.RGBASwizzleMipmapStateChangeWithPBOUnpack/* = SKIP
+42266907 WGPU : RobustResourceInitTestES3.RGBASwizzleUndefinedMipCachedThenPBOUnpacked2D/* = SKIP
+42266907 WGPU : RobustResourceInitTestES3.RGBASwizzleUndefinedMipCachedThenPBOUnpacked2DArray/* = SKIP
+42266907 WGPU : RobustResourceInitTestES3.RGBASwizzleUndefinedMipCachedThenPBOUnpacked3D/* = SKIP
+42266907 WGPU : RobustResourceInitTestES3.RGBASwizzleUndefinedMipCachedThenPBOUnpackedCubeMap/* = SKIP
+// Multisampled rendering is not implemented (the pipeline sample count is always 1).
+42266907 WGPU : RobustResourceInitTestES3.CheckMultisampleDepthStencilRenderbufferIsCleared/* = SKIP
+// Depth blits from multisampled framebuffers (resolve) are not implemented.
+42266907 WGPU : RobustResourceInitTestES3.InitializeMultisampledDepthRenderbufferAfterCopyTextureCHROMIUM/* = SKIP
+42266907 WGPU : RobustResourceInitTestES3.MultisampledDepthInitializedCorrectly/* = SKIP
+// Sampling depth and stencil textures fails bind group validation (float sample type).
+42266907 WGPU : RobustResourceInitTestES3.DepthStencilTextureInitCombinations/* = SKIP
+42266907 WGPU : RobustResourceInitTestES3.StencilClearWithDepthInit/* = SKIP
+// Blits write destination pixels whose source is outside the read framebuffer (webkit.org/b/329941).
+42266907 WGPU : RobustResourceInitTestES3.BlitFramebufferOutOfBounds/* = SKIP
+// Depth and stencil blits draw nothing unless they can be a copy (webkit.org/b/329943).
+42266907 WGPU : RobustResourceInitTestES3.BlitDepthStencilAfterClearBuffer/* = SKIP
+// The WGSL translator asserts in TranslatorWGSL::visitSymbol on the test's shaders.
+42266907 WGPU : RobustResourceInitTestES3.BufferDataRedefinedSameSizeNoData/* = SKIP
+42266907 WGPU : RobustResourceInitTestES3.CubeMapCopySubImageMismatchedFaceRedefine/* = SKIP
+42266907 WGPU : RobustResourceInitTestES3.SparseDrawBuffers/* = SKIP
+// Integer samplers are translated to textureSample, and RGB32I/RGB32UI have no WebGPU format.
+42266907 WGPU : RobustResourceInitTestES3.TextureInit_IntRGB32/* = SKIP
+42266907 WGPU : RobustResourceInitTestES3.TextureInit_IntRGB8/* = SKIP
+42266907 WGPU : RobustResourceInitTestES3.TextureInit_UIntRGB32/* = SKIP
+42266907 WGPU : RobustResourceInitTestES3.TextureInit_UIntRGB8/* = SKIP
+// generateMipmap of cube maps blits through 2D views that don't match the cube bind group layout.
+42266907 WGPU : RobustResourceInitTestES3.GenerateMipmapCubeMap/* = SKIP
+// GL_TEXTURE_SWIZZLE_* is not implemented.
+42266907 WGPU : RobustResourceInitTestES3.RGBASwizzleUndefinedMipCachedThenInitialized/* = SKIP
+// GL_RASTERIZER_DISCARD is not implemented.
+42266907 WGPU : RobustResourceInitTestES3.RasterizerDiscardDuringInit/* = SKIP
+// copyTexImage2D into GL_ALPHA (stored as R8) reads back red instead of alpha.
+42266907 WGPU : RobustResourceInitTestES3.ReadingOutOfBoundsCopiedTextureWithUnpackBuffer/* = SKIP
+// The test uses 512 layers, more than WebGPU's default maxTextureArrayLayers (256).
+42266907 WGPU : RobustResourceInitTestES3.LargeImage2DArray/* = SKIP
+// Partial uploads into depth textures are not implemented: WebGPU copies into depth and stencil
+// textures must write whole subresources.
+42266907 WGPU : RobustResourceInitTestES3.TexSubImageInitializesRestOfLevel_Depth*/* = SKIP
+// DEPTH32F_STENCIL8 needs the depth32float-stencil8 feature, which the WebGPU device doesn't enable.
+42266907 WGPU : RobustResourceInitTestES3.TexStorage*InitializesAllLevels_Depth32FStencil8/* = SKIP
+// Textures are created with RenderAttachment usage, which WebGPU rejects for the storage formats of
+// RGB8_SNORM and RGB32F.
+42266907 WGPU : RobustResourceInitTestES3.TexSubImageInitializesRestOfLevel_RGB8Snorm/* = SKIP
+42266907 WGPU : RobustResourceInitTestES3.TexSubImageInitializesRestOfLevel_RGB32F/* = SKIP
+// RGB16UI and RGB32UI have no WebGPU texture format.
+42266907 WGPU : RobustResourceInitTestES3.TexSubImageInitializesRestOfLevel_RGB16UI/* = SKIP
+42266907 WGPU : RobustResourceInitTestES3.TexSubImageInitializesRestOfLevel_RGB32UI/* = SKIP
 
 // SPIR-V compilation error
 384593678 VULKAN : SimpleUniformTestES3.CopyOfUniformsWithArrays/* = SKIP
