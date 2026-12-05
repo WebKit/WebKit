@@ -93,6 +93,11 @@ bool InlineTextItem::isQuirkNonBreakingSpace() const
     return m_length && inlineTextBox().content()[start()] == noBreakSpace;
 }
 
+bool InlineTextItem::hasTrimmableTrailingOghamSpaceMark() const
+{
+    return m_length && inlineTextBox().content()[end() - 1] == oghamSpaceMark && style().collapseWhiteSpace();
+}
+
 bool InlineTextItem::isFullyTrimmable() const
 {
     return isWhitespace() && !TextUtil::shouldPreserveSpacesAndTabs(layoutBox());
