@@ -105,6 +105,7 @@ enum class TapHandlingResult : uint8_t;
 - (void)_scheduleForcedVisibleContentRectUpdate;
 
 - (void)_didCompleteAnimatedResize;
+- (void)_cancelAnimatedResizeRemoteFramePresentationTimeoutTimer;
 
 - (void)_didStartProvisionalLoadForMainFrame;
 - (void)_didFinishNavigation:(API::Navigation*)navigation;

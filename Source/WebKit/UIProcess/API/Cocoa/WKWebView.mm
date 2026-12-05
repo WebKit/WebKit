@@ -998,6 +998,7 @@ static void addBrowsingContextControllerMethodStubsIfNeeded()
     [self _setResourceLoadDelegate:nil];
 
 #if PLATFORM(IOS_FAMILY)
+    [self _cancelAnimatedResizeRemoteFramePresentationTimeoutTimer];
     [_contentView _webViewDestroyed];
 #endif
 
