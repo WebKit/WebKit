@@ -39,6 +39,8 @@
 #include "SVGPathParser.h"
 #include "SVGPathSource.h"
 #include <wtf/Borrow.h>
+#include <wtf/TZoneMallocInlines.h>
+#include <wtf/UniqueRef.h>
 #include <wtf/ZippedRange.h>
 
 namespace WebCore {
@@ -93,6 +95,8 @@ template<typename ControlPoint> static FloatPoint resolveControlPoint(Accelerate
 // MARK: - AcceleratedEffectShapeSVGPathSource
 
 class AcceleratedEffectShapeSVGPathSource final : public SVGPathSource {
+    WTF_MAKE_TZONE_ALLOCATED_INLINE(AcceleratedEffectShapeSVGPathSource);
+    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(AcceleratedEffectShapeSVGPathSource);
 public:
     explicit AcceleratedEffectShapeSVGPathSource(const FloatPoint& startPoint, const AcceleratedEffectShapeFunction& shape, const FloatSize& boxSize)
         : m_start(startPoint)
@@ -292,6 +296,8 @@ private:
 // MARK: - AcceleratedEffectShapeConversionPathConsumer
 
 class AcceleratedEffectShapeConversionPathConsumer final : public SVGPathConsumer {
+    WTF_MAKE_TZONE_ALLOCATED_INLINE(AcceleratedEffectShapeConversionPathConsumer);
+    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(AcceleratedEffectShapeConversionPathConsumer);
 public:
     AcceleratedEffectShapeConversionPathConsumer(Vector<AcceleratedEffectShapeFunction::Command>& commands)
         : m_commands(commands)
@@ -535,10 +541,10 @@ private:
 
 Path path(const AcceleratedEffectShapeFunction& value, const FloatRect& boundingBox)
 {
-    auto pathSource = AcceleratedEffectShapeSVGPathSource(value.startingPoint, value, boundingBox.size());
+    auto pathSource = makeUniqueRef<AcceleratedEffectShapeSVGPathSource>(value.startingPoint, value, boundingBox.size());
 
     WebCore::Path path;
-    SVGPathBuilder builder(path);
+    auto builder = makeUniqueRef<SVGPathBuilder>(path);
     SVGPathParser::parse(pathSource, builder);
 
     path.translate(toFloatSize(boundingBox.location()));
@@ -976,15 +982,15 @@ std::optional<AcceleratedEffectShapeFunction> makeShapeFromPath(const Accelerate
     // https://github.com/w3c/csswg-drafts/issues/10740
 
     Vector<AcceleratedEffectShapeFunction::Command> shapeCommands;
-    AcceleratedEffectShapeConversionPathConsumer converter(shapeCommands);
-    SVGPathByteStreamSource source(path.data.byteStream);
+    auto converter = makeUniqueRef<AcceleratedEffectShapeConversionPathConsumer>(shapeCommands);
+    auto source = makeUniqueRef<SVGPathByteStreamSource>(path.data.byteStream);
 
     if (!SVGPathParser::parse(source, converter, UnalteredParsing))
         return { };
 
     return AcceleratedEffectShapeFunction {
         .fillRule = path.fillRule,
-        .startingPoint = converter.initialMove().value_or(FloatPoint { 0, 0 }),
+        .startingPoint = converter->initialMove().value_or(FloatPoint { 0, 0 }),
         .commands = { WTF::move(shapeCommands) },
     };
 }

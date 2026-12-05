@@ -35,6 +35,7 @@
 #include "SVGPathStringBuilder.h"
 #include "SVGPathStringViewSource.h"
 #include "SVGPathTraversalStateBuilder.h"
+#include <wtf/UniqueRef.h>
 
 namespace WebCore {
 
@@ -44,8 +45,8 @@ Path buildPathFromString(StringView d)
         return { };
 
     Path path;
-    SVGPathBuilder builder(path);
-    SVGPathStringViewSource source(d);
+    auto builder = makeUniqueRef<SVGPathBuilder>(path);
+    auto source = makeUniqueRef<SVGPathStringViewSource>(d);
     SVGPathParser::parse(source, builder);
     return path;
 }
@@ -88,8 +89,8 @@ Path buildPathFromByteStream(const SVGPathByteStream& stream)
         return path.value();
 
     Path path;
-    SVGPathBuilder builder(path);
-    SVGPathByteStreamSource source(stream);
+    auto builder = makeUniqueRef<SVGPathBuilder>(path);
+    auto source = makeUniqueRef<SVGPathByteStreamSource>(stream);
     SVGPathParser::parse(source, builder);
     path = Path::createNonTransient(path.segments());
     stream.cachePath(path);
@@ -101,7 +102,7 @@ bool buildStringFromByteStream(const SVGPathByteStream& stream, String& result, 
     if (stream.isEmpty())
         return true;
 
-    SVGPathByteStreamSource source(stream);
+    auto source = makeUniqueRef<SVGPathByteStreamSource>(stream);
     return SVGPathParser::parseToString(source, result, parsingMode, checkForInitialMoveTo);
 }
 
@@ -111,14 +112,14 @@ bool buildSVGPathByteStreamFromString(StringView d, SVGPathByteStream& result, P
     if (d.isEmpty())
         return true;
 
-    SVGPathStringViewSource source(d);
+    auto source = makeUniqueRef<SVGPathStringViewSource>(d);
     return SVGPathParser::parseToByteStream(source, result, parsingMode);
 }
 
 bool canBlendSVGPathByteStreams(const SVGPathByteStream& fromStream, const SVGPathByteStream& toStream)
 {
-    SVGPathByteStreamSource fromSource(fromStream);
-    SVGPathByteStreamSource toSource(toStream);
+    auto fromSource = makeUniqueRef<SVGPathByteStreamSource>(fromStream);
+    auto toSource = makeUniqueRef<SVGPathByteStreamSource>(toStream);
     return SVGPathBlender::canBlendPaths(fromSource, toSource);
 }
 
@@ -129,10 +130,10 @@ bool buildAnimatedSVGPathByteStream(const SVGPathByteStream& fromStream, const S
     if (toStream.isEmpty())
         return true;
 
-    SVGPathByteStreamBuilder builder(result);
+    auto builder = makeUniqueRef<SVGPathByteStreamBuilder>(result);
 
-    SVGPathByteStreamSource fromSource(fromStream);
-    SVGPathByteStreamSource toSource(toStream);
+    auto fromSource = makeUniqueRef<SVGPathByteStreamSource>(fromStream);
+    auto toSource = makeUniqueRef<SVGPathByteStreamSource>(toStream);
     return SVGPathBlender::blendAnimatedPath(fromSource, toSource, builder, progress);
 }
 
@@ -144,12 +145,12 @@ bool addToSVGPathByteStream(SVGPathByteStream& streamToAppendTo, const SVGPathBy
 
     // builder is the destination of blending fromSource and bySource. The stream of builder
     // (i.e. streamToAppendTo) has to be cleared before calling addAnimatedPath.
-    SVGPathByteStreamBuilder builder(streamToAppendTo);
+    auto builder = makeUniqueRef<SVGPathByteStreamBuilder>(streamToAppendTo);
 
     SVGPathByteStream fromStreamCopy = WTF::move(streamToAppendTo);
 
-    SVGPathByteStreamSource fromSource(fromStreamCopy);
-    SVGPathByteStreamSource bySource(byStream);
+    auto fromSource = makeUniqueRef<SVGPathByteStreamSource>(fromStreamCopy);
+    auto bySource = makeUniqueRef<SVGPathByteStreamSource>(byStream);
     return SVGPathBlender::addAnimatedPath(fromSource, bySource, builder, repeatCount);
 }
 
@@ -159,11 +160,11 @@ unsigned getSVGPathSegAtLengthFromSVGPathByteStream(const SVGPathByteStream& str
         return 0;
 
     PathTraversalState traversalState(PathTraversalState::Action::SegmentAtLength);
-    SVGPathTraversalStateBuilder builder(traversalState, length);
+    auto builder = makeUniqueRef<SVGPathTraversalStateBuilder>(traversalState, length);
 
-    SVGPathByteStreamSource source(stream);
+    auto source = makeUniqueRef<SVGPathByteStreamSource>(stream);
     SVGPathParser::parse(source, builder);
-    return builder.pathSegmentIndex();
+    return builder->pathSegmentIndex();
 }
 
 float getTotalLengthOfSVGPathByteStream(const SVGPathByteStream& stream)
@@ -173,11 +174,11 @@ float getTotalLengthOfSVGPathByteStream(const SVGPathByteStream& stream)
 
     PathTraversalState traversalState(PathTraversalState::Action::TotalLength);
 
-    SVGPathTraversalStateBuilder builder(traversalState);
+    auto builder = makeUniqueRef<SVGPathTraversalStateBuilder>(traversalState);
 
-    SVGPathByteStreamSource source(stream);
+    auto source = makeUniqueRef<SVGPathByteStreamSource>(stream);
     SVGPathParser::parse(source, builder);
-    return builder.totalLength();
+    return builder->totalLength();
 }
 
 FloatPoint getPointAtLengthOfSVGPathByteStream(const SVGPathByteStream& stream, float length)
@@ -187,11 +188,11 @@ FloatPoint getPointAtLengthOfSVGPathByteStream(const SVGPathByteStream& stream, 
 
     PathTraversalState traversalState(PathTraversalState::Action::VectorAtLength);
 
-    SVGPathTraversalStateBuilder builder(traversalState, length);
+    auto builder = makeUniqueRef<SVGPathTraversalStateBuilder>(traversalState, length);
 
-    SVGPathByteStreamSource source(stream);
+    auto source = makeUniqueRef<SVGPathByteStreamSource>(stream);
     SVGPathParser::parse(source, builder);
-    return builder.currentPoint();
+    return builder->currentPoint();
 }
 
 std::optional<SVGPathByteStream> convertSVGPathByteStreamToAbsoluteCoordinates(const SVGPathByteStream& stream)
@@ -200,10 +201,10 @@ std::optional<SVGPathByteStream> convertSVGPathByteStreamToAbsoluteCoordinates(c
     if (stream.isEmpty())
         return result;
 
-    SVGPathByteStreamBuilder builder(result);
-    SVGPathAbsoluteConverter converter(builder);
+    auto builder = makeUniqueRef<SVGPathByteStreamBuilder>(result);
+    auto converter = makeUniqueRef<SVGPathAbsoluteConverter>(builder);
 
-    SVGPathByteStreamSource source(stream);
+    auto source = makeUniqueRef<SVGPathByteStreamSource>(stream);
 
     if (!SVGPathParser::parse(source, converter, UnalteredParsing, false))
         return std::nullopt;

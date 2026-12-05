@@ -30,6 +30,8 @@ namespace WebCore {
 enum class SVGPathSegType : uint8_t;
 
 class SVGPathByteStreamBuilder final : public SVGPathConsumer {
+    WTF_MAKE_TZONE_ALLOCATED(SVGPathByteStreamBuilder);
+    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGPathByteStreamBuilder);
 public:
     SVGPathByteStreamBuilder(SVGPathByteStream&);
 

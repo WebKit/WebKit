@@ -39,6 +39,7 @@
 #include "SVGVKernElement.h"
 #include <ranges>
 #include <wtf/CheckedRef.h>
+#include <wtf/UniqueRef.h>
 #include <wtf/Vector.h>
 #include <wtf/text/StringToIntegerConversion.h>
 #include <wtf/text/StringView.h>
@@ -1126,6 +1127,8 @@ static const char endChar = 0x0e;
 static const char rMoveTo = 0x15;
 
 class CFFBuilder final : public SVGPathConsumer {
+    WTF_MAKE_TZONE_ALLOCATED_INLINE(CFFBuilder);
+    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(CFFBuilder);
 public:
     CFFBuilder(Vector<char>& cffData, float width, FloatPoint origin, float unitsPerEmScalar)
         : m_cffData(cffData)
@@ -1255,14 +1258,14 @@ Vector<char> SVGToOTFFontConverter::transcodeGlyphPaths(float width, const SVGEl
     if (!ok && m_fontFaceElement)
         horizontalOriginY = scaleUnitsPerEm(protect(m_fontFaceElement)->horizontalOriginY());
 
-    CFFBuilder builder(result, width, FloatPoint(horizontalOriginX, horizontalOriginY), static_cast<float>(s_outputUnitsPerEm) / m_inputUnitsPerEm);
-    SVGPathStringViewSource source(dAttribute);
+    auto builder = makeUniqueRef<CFFBuilder>(result, width, FloatPoint(horizontalOriginX, horizontalOriginY), static_cast<float>(s_outputUnitsPerEm) / m_inputUnitsPerEm);
+    auto source = makeUniqueRef<SVGPathStringViewSource>(dAttribute);
 
     ok = SVGPathParser::parse(source, builder);
     if (!ok)
         return { };
 
-    boundingBox = builder.boundingBox();
+    boundingBox = builder->boundingBox();
 
     result.append(endChar);
     return result;
