@@ -42,6 +42,7 @@
 #include "HangDetectionDisabler.h"
 #include "ImageBufferShareableBitmapBackend.h"
 #include "InjectedBundleNodeHandle.h"
+#include "LoginDetectionMethod.h"
 #include "MessageSenderInlines.h"
 #include "ModelDowncastConvertToBackingContext.h"
 #include "NavigationActionData.h"
@@ -2257,11 +2258,15 @@ void WebChromeClient::handleAutoFillButtonClick(HTMLInputElement& inputElement)
 
 void WebChromeClient::didCompleteAutofill(HTMLInputElement& inputElement)
 {
-    auto site = Site { inputElement.document().url() };
-    if (site.isEmpty())
+    if (!inputElement.hasEverBeenPasswordField() || inputElement.value()->isEmpty())
         return;
 
-    protect(WebProcess::singleton().parentProcessConnection())->send(Messages::WebProcessProxy::DidCompleteAutofill(site), 0);
+    RefPtr page = m_page;
+    if (!page)
+        return;
+
+    if (RefPtr frame = inputElement.document().frame())
+        page->didDetectPossibleLogin(*frame, LoginDetectionMethod::Autofill);
 }
 
 void WebChromeClient::didObserveFirstPartyUserGesture()
@@ -2388,10 +2393,10 @@ void WebChromeClient::requestStorageAccess(RegistrableDomain&& subFrameDomain, R
         completionHandler({ });
 }
 
-void WebChromeClient::setLoginStatus(RegistrableDomain&& domain, IsLoggedIn loggedInStatus, CompletionHandler<void()>&& completionHandler)
+void WebChromeClient::setLoginStatus(LocalFrame& frame, RegistrableDomain&& domain, IsLoggedIn loggedInStatus, CompletionHandler<void()>&& completionHandler)
 {
     if (RefPtr page = m_page.get())
-        page->setLoginStatus(WTF::move(domain), loggedInStatus, WTF::move(completionHandler));
+        page->setLoginStatus(frame, WTF::move(domain), loggedInStatus, WTF::move(completionHandler));
     else
         completionHandler();
 }

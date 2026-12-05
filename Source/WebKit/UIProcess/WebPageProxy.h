@@ -545,6 +545,8 @@ using NodeIdentifier = ObjectIdentifier<NodeIdentifierType>;
 
 namespace WebKit {
 
+enum class LoginDetectionMethod : uint8_t;
+
 class AboutSchemeHandler;
 class AudioSessionRoutingArbitratorProxy;
 class AuthenticationChallengeProxy;
@@ -3394,6 +3396,7 @@ private:
     void notifyProcessPoolToPrewarm();
 
     void recordFirstPartyVisit(const URL&);
+    void didDetectPossibleLogin(IPC::Connection&, WebCore::FrameIdentifier, LoginDetectionMethod);
 
     bool attachmentElementEnabled();
     bool modelElementEnabled();
