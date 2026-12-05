@@ -284,6 +284,7 @@ private:
     void traverseSubgridTreeForIntrinsicSizing(NOESCAPE const LeafItemHandler&);
 
     void aggregateGridItemsForIntrinsicSizing(Vector<GridItemWithSpan>& itemsSortedByIncreasingSpan, Vector<GridItemWithSpan>& itemsCrossingFlexibleTracks, RenderGridLayoutState&);
+    void aggregateGridItemForIntrinsicSizing(RenderBox&, const GridSpan&, Vector<GridItemWithSpan>& itemsSortedByIncreasingSpan, Vector<GridItemWithSpan>& itemsCrossingFlexibleTracks, RenderGridLayoutState&);
 
     bool copyUsedTrackSizesForSubgrid();
 
