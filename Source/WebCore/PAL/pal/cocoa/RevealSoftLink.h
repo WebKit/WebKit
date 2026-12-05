@@ -32,9 +32,11 @@
 #import <pal/spi/cocoa/RevealSPI.h>
 #import <wtf/SoftLinking.h>
 
+#if PLATFORM(MAC)
 SOFT_LINK_FRAMEWORK_FOR_HEADER(PAL, Reveal)
 SOFT_LINK_CLASS_FOR_HEADER(PAL, RVPresenter)
 SOFT_LINK_CLASS_FOR_HEADER(PAL, RVPresentingContext)
+#endif
 
 SOFT_LINK_FRAMEWORK_FOR_HEADER(PAL, RevealCore)
 SOFT_LINK_CLASS_FOR_HEADER(PAL, RVItem)
