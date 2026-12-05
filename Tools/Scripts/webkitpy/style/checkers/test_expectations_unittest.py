@@ -27,6 +27,7 @@
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 import unittest
+from unittest.mock import patch
 
 from webkitpy.common.host_mock import MockHost
 from webkitpy.style.checkers.test_expectations import TestExpectationsChecker
@@ -111,3 +112,9 @@ class TestExpectationsTestCase(unittest.TestCase):
 
     def test_tab(self):
         self.assert_lines_lint(["\twebkit.org/b/1 passes/text.html [ Pass ]"], should_pass=False, expected_output="Line contains tab character.  [whitespace/tab] [5]")
+
+    def test_unrelated_files_do_not_lint_test_expectations(self):
+        host = MockHost()
+        with patch.object(host.port_factory, 'all_port_names') as all_port_names:
+            TestExpectationsChecker.lint_test_expectations({'/mock-checkout/Source/WebCore/dom/Document.cpp': [1]}, None, '/mock-checkout', host=host)
+        all_port_names.assert_not_called()
