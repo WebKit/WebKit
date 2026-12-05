@@ -193,8 +193,7 @@ auto HTMLOptionElement::insertionSteps(InsertionType insertionType, ContainerNod
         if (m_shadowTreeNeedsUpdate)
             protect(document())->addElementWithPendingUserAgentShadowTreeUpdate(*this);
         if (newOwnerSelect) {
-            if (!newOwnerSelect->multiple())
-                newOwnerSelect->queueSelectedContentUpdate(*this);
+            newOwnerSelect->queueSelectedContentUpdate(*this);
             result = NeedsPostConnectionSteps::Yes;
         }
     }
@@ -208,12 +207,9 @@ void HTMLOptionElement::postConnectionSteps()
     if (!select || !select->hasSelectedContentDescendants())
         return;
 
-    if (select->multiple()) {
-        // The select clones its options once it finishes parsing them.
-        if (select->isFinishedParsingChildren())
-            select->queueSelectedContentUpdate(*this);
+    // Inserting options one by one would otherwise clone all of them each time.
+    if (select->multiple())
         return;
-    }
 
     if (!select->isFinishedParsingChildren()) {
         if (selectedWithoutUpdate())
