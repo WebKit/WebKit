@@ -1,0 +1,6 @@
+
+PASS Presentation protocol support: org-iso-mdoc
+PASS Presentation protocol support: openid4vp-v1-signed
+PASS Presentation protocol support: openid4vp-v1-multisigned
+PASS Presentation protocol support: openid4vp-v1-unsigned
+
