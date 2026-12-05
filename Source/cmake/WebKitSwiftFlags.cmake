@@ -205,13 +205,14 @@ function(webkit_add_swift_compiler_version_options)
             ${WEBKIT_SWIFT_EXPERIMENTAL_FEATURE_FLAGS}
             ${WEBKIT_SWIFT_MEMORY_SAFETY_FLAGS}
         )
+    endif ()
 
-        # Enable the experimental SuppressedAssociatedTypes feature only before Swift 6.4, as CommonBase.xcconfig
-        # does for the 26.x SDKs. Later Swift versions deprecate it in favor of SE-503, which
-        # SuppressedAssociatedTypesWithDefaults enables.
-        if (CMAKE_Swift_COMPILER_VERSION VERSION_LESS 6.4)
-            webkit_add_swift_options("-enable-experimental-feature SuppressedAssociatedTypes")
-        endif ()
+    # Enable the experimental SuppressedAssociatedTypes feature only before Swift 6.4, as CommonBase.xcconfig
+    # does for the 26.x SDKs. Later Swift versions deprecate it in favor of SE-503, which
+    # SuppressedAssociatedTypesWithDefaults enables. Every port needs it before Swift 6.4, as WTF's Swift
+    # suppresses Copyable on an associated type.
+    if (CMAKE_Swift_COMPILER_VERSION VERSION_LESS 6.4)
+        webkit_add_swift_options("-enable-experimental-feature SuppressedAssociatedTypes")
     endif ()
 
     # Treat these warnings as errors only from Swift 6.4, as CommonBase.xcconfig does for SDKs that ship it. Swift 6.3
@@ -280,4 +281,60 @@ else ()
         # _RegexParser into every process.
         "-Xfrontend -disable-implicit-string-processing-module-import"
     )
+endif ()
+
+# Mount amended copies of two of the Swift SDK's module maps (SDKROOT/usr/share) for
+# the clang importer. Every Swift target gets them, as every one builds the modules
+# they declare. See generate-windows-modulemap-overlay.py for how they're mounted.
+#
+# FIXME(rdar://185507163): vcruntime.modulemap wraps the MSVC STL in a clang module,
+# but its `std` module names only two of the STL's __msvc_*.hpp internal headers. Each
+# of the others is compiled into whichever module includes it first, so other modules
+# can't see what it declares, e.g. std::views::transform from __msvc_ranges_to.hpp.
+#
+# FIXME(https://github.com/swiftlang/swift/issues/95098): Since Swift 6.4,
+# winsdk_um.modulemap declares <sdkddkver.h> but not <windef.h>, so a module that
+# includes <windows.h> can't see what <windef.h> declares, e.g. HWND.
+function(_webkit_add_windows_modulemap_overlay)
+    cmake_path(CONVERT "$ENV{SDKROOT}" TO_CMAKE_PATH_LIST _swift_sdkroot)
+    cmake_path(CONVERT "$ENV{VCToolsInstallDir}" TO_CMAKE_PATH_LIST _vc_tools_dir)
+    # Both variables usually end in a separator; APPEND doesn't double it.
+    cmake_path(APPEND _swift_sdkroot usr share vcruntime.modulemap OUTPUT_VARIABLE _sdk_vcruntime_mm)
+    cmake_path(APPEND _swift_sdkroot usr share winsdk_um.modulemap OUTPUT_VARIABLE _sdk_winsdk_mm)
+    cmake_path(APPEND _vc_tools_dir include OUTPUT_VARIABLE _msvc_include_dir)
+    if (_swift_sdkroot AND _vc_tools_dir AND EXISTS "${_sdk_vcruntime_mm}")
+        # Newer Swift SDKs have no winsdk_um.modulemap; they split it into um.modulemap and shared.modulemap.
+        set(_winsdk_mm_args)
+        if (EXISTS "${_sdk_winsdk_mm}")
+            set(_winsdk_mm_args --winsdk-modulemap "${_sdk_winsdk_mm}")
+        endif ()
+        # CONFIGURE_DEPENDS ensures this is rerun if VC changes its header set
+        # (subject to some known limitations of that cmake feature)
+        file(GLOB _msvc_internal_headers CONFIGURE_DEPENDS # NOLINT
+            RELATIVE "${_msvc_include_dir}"
+            "${_msvc_include_dir}/__msvc_*.hpp")
+        execute_process(
+            COMMAND "${Python_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/Tools/Scripts/swift/generate-windows-modulemap-overlay.py"
+                --vcruntime-modulemap "${_sdk_vcruntime_mm}"
+                ${_winsdk_mm_args}
+                --msvc-include-dir "${_msvc_include_dir}"
+                --output-dir "${CMAKE_BINARY_DIR}/windows-modulemaps"
+                --headers ${_msvc_internal_headers}
+            OUTPUT_VARIABLE _vfs_overlay
+            OUTPUT_STRIP_TRAILING_WHITESPACE
+            ERROR_VARIABLE _error
+            RESULT_VARIABLE _result)
+    else ()
+        set(_result 1)
+        set(_error "no readable ${_sdk_vcruntime_mm}")
+    endif ()
+    if (NOT _result EQUAL 0)
+        message(WARNING "Could not generate the amended Windows module maps for the Swift clang importer (SDKROOT='$ENV{SDKROOT}', VCToolsInstallDir='$ENV{VCToolsInstallDir}'); Swift C++ interop will likely fail to import WTF headers.\n${_error}")
+    elseif (_vfs_overlay)
+        webkit_add_swift_options("-Xcc -ivfsoverlay -Xcc ${_vfs_overlay}")
+    endif ()
+endfunction()
+
+if (WIN32)
+    _webkit_add_windows_modulemap_overlay()
 endif ()
