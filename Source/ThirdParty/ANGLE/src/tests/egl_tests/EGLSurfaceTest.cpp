@@ -4996,7 +4996,7 @@ TEST_P(EGLSurfaceTest, ClearThenPreserve)
 void EGLSurfaceTest::runPreserveWithSwapIntervalTest(EGLint swapInterval)
 {
     // Necessary for some platforms (NVIDIA on Linux) if there is no per-frame window size query.
-    setWindowVisible(mOSWindow, true);
+    setWindowVisible(mOSWindow, shouldShowWindow());
 
     initializeDisplay();
 
@@ -5086,7 +5086,7 @@ TEST_P(EGLSurfaceTest, PreserveThenResize)
     constexpr std::array<int, kSizeCount> kHeights{64, 499, 200};
 
     // Necessary for some platforms (NVIDIA on Linux) if there is no per-frame window size query.
-    setWindowVisible(mOSWindow, true);
+    setWindowVisible(mOSWindow, shouldShowWindow());
 
     initializeDisplay();
 
@@ -5185,7 +5185,7 @@ TEST_P(EGLSurfaceTest, PreserveThenResize)
 TEST_P(EGLSurfaceTest, CreatePlatformWindowSurface)
 {
     // Necessary for some platforms (NVIDIA on Linux) if there is no per-frame window size query.
-    setWindowVisible(mOSWindow, true);
+    setWindowVisible(mOSWindow, shouldShowWindow());
 
     initializeDisplay();
 
@@ -5206,7 +5206,7 @@ TEST_P(EGLSurfaceTest, CreatePlatformWindowSurface)
 TEST_P(EGLSurfaceTest, CreatePlatformWindowSurfaceEXT)
 {
     // Necessary for some platforms (NVIDIA on Linux) if there is no per-frame window size query.
-    setWindowVisible(mOSWindow, true);
+    setWindowVisible(mOSWindow, shouldShowWindow());
 
     initializeDisplay();
 
