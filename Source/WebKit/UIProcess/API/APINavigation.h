@@ -139,6 +139,7 @@ public:
     WebKit::WebBackForwardListItem* reloadItem() const LIFETIME_BOUND { return m_reloadItem.get(); }
 
     void appendRedirectionURL(const WTF::URL&);
+    const Vector<WTF::URL>& redirectChain() const LIFETIME_BOUND { return m_redirectChain; }
     Vector<WTF::URL> takeRedirectChain() { return WTF::move(m_redirectChain); }
     size_t redirectChainIndex(const WTF::URL&);
 

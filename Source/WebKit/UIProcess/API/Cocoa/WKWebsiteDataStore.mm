@@ -32,6 +32,7 @@
 #import "BackgroundFetchState.h"
 #import "BaseBoardSPI.h"
 #import "CompletionHandlerCallChecker.h"
+#import "LoginDetectionMethod.h"
 #import "NetworkProcessProxy.h"
 #import "SecurityFlagsController.h"
 #import "ShouldGrandfatherStatistics.h"
@@ -48,6 +49,7 @@
 #import "WebNotification.h"
 #import "WebNotificationManagerProxy.h"
 #import "WebPageProxy.h"
+#import "WebPrivacyHelpers.h"
 #import "WebPushDaemonConstants.h"
 #import "WebPushMessage.h"
 #import "WebResourceLoadStatisticsStore.h"
@@ -61,13 +63,16 @@
 #import <WebCore/Credential.h>
 #import <WebCore/RegistrableDomain.h>
 #import <WebCore/ResourceResponse.h>
+#import <WebCore/SecurityOrigin.h>
 #import <WebCore/SerializedCryptoKeyWrap.h>
 #import <WebCore/ServiceWorkerClientData.h>
+#import <WebCore/Site.h>
 #import <WebCore/WebCoreObjCExtras.h>
 #import <WebCore/WebCorePersistentCoders.h>
 #import <wtf/BlockPtr.h>
 #import <wtf/Borrow.h>
 #import <wtf/CallbackAggregator.h>
+#import <wtf/ListHashSet.h>
 #import <wtf/TZoneMallocInlines.h>
 #import <wtf/URL.h>
 #import <wtf/Vector.h>
@@ -113,7 +118,12 @@ public:
         , m_hasDidExceedMemoryFootprintThresholdSelector([m_delegate.get() respondsToSelector:@selector(websiteDataStore:domain:didExceedMemoryFootprintThreshold:withPageCount:processLifetime:inForeground:wasPrivateRelayed:canSuspend:)])
         , m_hasWebCryptoMasterKeySelector([m_delegate.get() respondsToSelector:@selector(webCryptoMasterKey:)])
         , m_hasDidPerformEvictionForDomainsSelector([m_delegate.get() respondsToSelector:@selector(didEvictDataForDomains:)])
+        , m_hasDidDetectPossibleLoginSelector([m_delegate.get() respondsToSelector:@selector(websiteDataStore:didDetectPossibleLoginOnDomain:method:isKnownHighValueDomain:)])
     {
+#if ENABLE(ADVANCED_PRIVACY_PROTECTIONS)
+        if (m_hasDidDetectPossibleLoginSelector)
+            WebKit::HighValueFraudTargetDomainsController::singleton();
+#endif
     }
 
 private:
@@ -143,6 +153,46 @@ private:
         });
 
         [m_delegate.get() didEvictDataForDomains:array.get()];
+    }
+
+    void didDetectPossibleLogin(const WebCore::Site& site, WebKit::LoginDetectionMethod loginMethod) final
+    {
+        ASSERT(!site.isEmpty());
+
+        RetainPtr dataStore = m_dataStore.get();
+        if (!m_hasDidDetectPossibleLoginSelector || !m_delegate || !dataStore || ![dataStore isPersistent])
+            return;
+
+        constexpr size_t maxRecentLoginDetections = 32;
+        if (!m_recentLoginDetections.appendOrMoveToLast(std::pair { site, loginMethod }).isNewEntry)
+            return;
+        if (m_recentLoginDetections.size() > maxRecentLoginDetections)
+            m_recentLoginDetections.removeFirst();
+
+        _WKLoginDetectionMethod method;
+        switch (loginMethod) {
+        case WebKit::LoginDetectionMethod::Autofill:
+            method = _WKLoginDetectionMethodAutofill;
+            break;
+        case WebKit::LoginDetectionMethod::Password:
+            method = _WKLoginDetectionMethodPassword;
+            break;
+        case WebKit::LoginDetectionMethod::OAuth:
+            method = _WKLoginDetectionMethodOAuth;
+            break;
+        case WebKit::LoginDetectionMethod::Passkey:
+            method = _WKLoginDetectionMethodPasskey;
+            break;
+        case WebKit::LoginDetectionMethod::LoginStatus:
+            method = _WKLoginDetectionMethodLoginStatus;
+            break;
+        }
+        bool isKnownHighValueDomain = false;
+#if ENABLE(ADVANCED_PRIVACY_PROTECTIONS)
+        isKnownHighValueDomain = WebKit::HighValueFraudTargetDomainsController::singleton().contains(site.domain());
+#endif
+        RELEASE_LOG(SiteIsolation, "WebsiteDataStoreClient::didDetectPossibleLogin: site %" SENSITIVE_LOG_STRING ", method %d, isKnownHighValueDomain %d", makeUTF8CString(site.loggingString()), static_cast<int>(loginMethod), isKnownHighValueDomain);
+        [m_delegate.get() websiteDataStore:dataStore.get() didDetectPossibleLoginOnDomain:site.domain().string().createNSString().get() method:method isKnownHighValueDomain:isKnownHighValueDomain];
     }
 
     void requestStorageSpace(const WebCore::SecurityOriginData& topOrigin, const WebCore::SecurityOriginData& frameOrigin, uint64_t quota, uint64_t currentSize, uint64_t spaceRequired, CompletionHandler<void(std::optional<uint64_t>)>&& completionHandler) final
@@ -364,6 +414,8 @@ private:
     bool m_hasDidExceedMemoryFootprintThresholdSelector { false };
     bool m_hasWebCryptoMasterKeySelector { false };
     bool m_hasDidPerformEvictionForDomainsSelector { false };
+    bool m_hasDidDetectPossibleLoginSelector { false };
+    ListHashSet<std::pair<WebCore::Site, WebKit::LoginDetectionMethod>> m_recentLoginDetections;
 };
 
 #if PLATFORM(IOS)

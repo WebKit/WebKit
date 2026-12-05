@@ -848,7 +848,6 @@ private:
 
     void didCollectPrewarmInformation(IPC::Untrusted<WebCore::RegistrableDomain>&&, const WebCore::PrewarmInformation&);
 
-    void didCompleteAutofill(IPC::Untrusted<WebCore::Site>&&);
     void didObserveFirstPartyUserGesture(IPC::Untrusted<WebCore::Site>&&);
 
     void logDiagnosticMessageForResourceLimitTermination(const String& limitKey);

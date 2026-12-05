@@ -61,6 +61,7 @@
 #include "LibWebRTCProvider.h"
 #include "LoadParameters.h"
 #include "Logging.h"
+#include "LoginDetectionMethod.h"
 #include "MediaKeySystemPermissionRequestManager.h"
 #include "MediaPlaybackState.h"
 #include "MessageSenderInlines.h"
@@ -9886,13 +9887,34 @@ void WebPage::requestStorageAccess(RegistrableDomain&& subFrameDomain, Registrab
     });
 }
 
-void WebPage::setLoginStatus(RegistrableDomain&& domain, IsLoggedIn loggedInStatus, CompletionHandler<void()>&& completionHandler)
+void WebPage::setLoginStatus(WebCore::LocalFrame& frame, RegistrableDomain&& domain, IsLoggedIn loggedInStatus, CompletionHandler<void()>&& completionHandler)
 {
     RefPtr page = corePage();
     if (!page)
         return completionHandler();
+    if (loggedInStatus == IsLoggedIn::LoggedIn)
+        didDetectPossibleLogin(frame, LoginDetectionMethod::LoginStatus);
     auto lastAuthentication = page->lastAuthentication() ? std::optional(*page->lastAuthentication()) : std::nullopt;
     protect(WebProcess::singleton().ensureNetworkProcessConnection().connection())->sendWithAsyncReply(Messages::NetworkConnectionToWebProcess::SetLoginStatus(WTF::move(domain), loggedInStatus, lastAuthentication), WTF::move(completionHandler));
+}
+
+void WebPage::didDetectPossibleLogin(WebCore::LocalFrame& frame, LoginDetectionMethod method)
+{
+    RefPtr document = frame.document();
+    if (!document)
+        return;
+
+    RefPtr webFrame = WebFrame::fromCoreFrame(frame);
+    if (!webFrame)
+        return;
+
+    constexpr size_t maxRecentLoginDetections = 32;
+    if (!m_recentLoginDetections.appendOrMoveToLast(std::pair { document->identifier(), method }).isNewEntry)
+        return;
+    if (m_recentLoginDetections.size() > maxRecentLoginDetections)
+        m_recentLoginDetections.removeFirst();
+
+    send(Messages::WebPageProxy::DidDetectPossibleLogin(webFrame->frameID(), method));
 }
 
 void WebPage::isLoggedIn(RegistrableDomain&& domain, CompletionHandler<void(bool)>&& completionHandler)

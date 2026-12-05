@@ -34,6 +34,7 @@
 #include "LocalService.h"
 #endif
 #include "Logging.h"
+#include "LoginDetectionMethod.h"
 #include "RelatedOriginsValidator.h"
 #include "WebAuthenticationFlags.h"
 #include "WebAuthenticatorCoordinatorProxyMessages.h"
@@ -44,6 +45,7 @@
 #include <WebCore/AuthenticatorResponseData.h>
 #include <WebCore/ExceptionData.h>
 #include <WebCore/SecurityOriginData.h>
+#include <WebCore/Site.h>
 #include <WebCore/WebAuthenticationUtils.h>
 #include <wtf/MainThread.h>
 #include <wtf/RunLoop.h>
@@ -142,6 +144,11 @@ void WebAuthenticatorCoordinatorProxy::handleRequest(WebAuthenticationRequestDat
 {
     if (!data.frameInfo)
         return handler({ }, AuthenticatorAttachment::Platform, ExceptionData { ExceptionCode::InvalidStateError, { } });
+
+    if (RefPtr page = m_webPageProxy; page && data.globalFrameID) {
+        if (RefPtr frame = WebFrameProxy::webFrame(data.globalFrameID->frameID))
+            protect(page->websiteDataStore())->didDetectPossibleLogin(Site { frame->documentSecurityOriginData() }, LoginDetectionMethod::Passkey);
+    }
 
     auto origin = API::SecurityOrigin::create(data.callerOrigin());
 

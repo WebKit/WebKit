@@ -30,8 +30,10 @@
 #include "ChromeClient.h"
 #include "DocumentPage.h"
 #include "DocumentSecurityOrigin.h"
+#include "FrameDestructionObserverInlines.h"
 #include "JSDOMConvertBoolean.h"
 #include "JSDOMPromiseDeferred.h"
+#include "LocalFrame.h"
 #include "Navigator.h"
 #include "Page.h"
 #include "RegistrableDomain.h"
@@ -87,12 +89,13 @@ void NavigatorLoginStatus::setStatus(IsLoggedIn isLoggedIn, Ref<DeferredPromise>
         return;
     }
 
+    RefPtr frame = document->frame();
     RefPtr page = document->page();
-    if (!page) {
+    if (!frame || !page) {
         promise->reject();
         return;
     }
-    page->chrome().client().setLoginStatus(RegistrableDomain::uncheckedCreateFromHost(protect(document->securityOrigin())->host()), isLoggedIn, [promise = WTF::move(promise)] {
+    page->chrome().client().setLoginStatus(*frame, RegistrableDomain::uncheckedCreateFromHost(protect(document->securityOrigin())->host()), isLoggedIn, [promise = WTF::move(promise)] {
         promise->resolve();
     });
 }

@@ -41,6 +41,7 @@
 #import <WebKit/WKProcessPoolPrivate.h>
 #import <WebKit/WKUIDelegatePrivate.h>
 #import <WebKit/WKWebViewConfigurationPrivate.h>
+#import <WebKit/WKWebsiteDataStorePrivate.h>
 #import <WebKit/_WKAuthenticationExtensionsClientInputs.h>
 #import <WebKit/_WKAuthenticationExtensionsClientOutputs.h>
 #import <WebKit/_WKAuthenticatorAssertionResponse.h>
@@ -56,6 +57,8 @@
 #import <WebKit/_WKWebAuthenticationAssertionResponse.h>
 #import <WebKit/_WKWebAuthenticationPanel.h>
 #import <WebKit/_WKWebAuthenticationPanelForTesting.h>
+#import <WebKit/_WKWebsiteDataStoreConfiguration.h>
+#import <WebKit/_WKWebsiteDataStoreDelegate.h>
 #import <wtf/BlockPtr.h>
 #import <wtf/StdLibExtras.h>
 #import <wtf/WeakRandomNumber.h>
@@ -2651,6 +2654,118 @@ TEST(WebAuthenticationPanel, DeleteOneCredential)
     EXPECT_EQ([credentials count], 0lu);
 }
 #endif // USE(APPLE_INTERNAL_SDK) || PLATFORM(IOS) || PLATFORM(VISION)
+
+} // namespace TestWebKitAPI
+
+struct PasskeyLoginDetectionEvent {
+    RetainPtr<NSString> domain;
+    _WKLoginDetectionMethod method;
+    BOOL isKnownHighValueDomain;
+};
+
+@interface TestPasskeyLoginDetectionDelegate : NSObject <_WKWebsiteDataStoreDelegate>
+@end
+
+@implementation TestPasskeyLoginDetectionDelegate {
+@public
+    Vector<PasskeyLoginDetectionEvent> events;
+}
+
+- (void)websiteDataStore:(WKWebsiteDataStore *)dataStore didDetectPossibleLoginOnDomain:(NSString *)registrableDomain method:(_WKLoginDetectionMethod)method isKnownHighValueDomain:(BOOL)isKnownHighValueDomain
+{
+    events.append({ registrableDomain, method, isKnownHighValueDomain });
+}
+
+@end
+
+namespace TestWebKitAPI {
+
+static std::pair<RetainPtr<TestWKWebView>, RetainPtr<TestPasskeyLoginDetectionDelegate>> setUpTestWebViewForPasskeyLoginDetection(NSString *directoryName, bool userSignalsEnabled)
+{
+    NSURL *directory = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:directoryName] isDirectory:YES];
+    [[NSFileManager defaultManager] removeItemAtPath:directory.path error:nil];
+
+    RetainPtr storeConfiguration = adoptNS([[_WKWebsiteDataStoreConfiguration alloc] initWithDirectory:directory]);
+    storeConfiguration.get().isolatedSiteStoreUserSignalsEnabled = userSignalsEnabled;
+    RetainPtr dataStore = adoptNS([[WKWebsiteDataStore alloc] _initWithConfiguration:storeConfiguration.get()]);
+    [dataStore _setHighValueFraudTargetDomainsForTesting:@[]];
+    RetainPtr loginDelegate = adoptNS([TestPasskeyLoginDetectionDelegate new]);
+    dataStore.get()._delegate = loginDelegate.get();
+
+    auto *configuration = [WKWebViewConfiguration _test_configurationWithTestPlugInClassName:@"WebProcessPlugInWithInternals" configureJSCForTesting:YES];
+    [configuration _setAllowTestOnlyIPC:YES];
+    [configuration setWebsiteDataStore:dataStore.get()];
+
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:NSZeroRect configuration:configuration]);
+    return { WTF::move(webView), WTF::move(loginDelegate) };
+}
+
+TEST(WebAuthenticationPanel, LoginDetectionOnGetAssertion)
+{
+    reset();
+    auto [webView, loginDelegate] = setUpTestWebViewForPasskeyLoginDetection(@"PasskeyLoginDetectionGetAssertion", true);
+    [webView focus];
+
+    RetainPtr<NSURL> testURL = [NSBundle.test_resourcesBundle URLForResource:@"web-authentication-get-assertion-hid" withExtension:@"html"];
+    NSString *html = [NSString stringWithContentsOfURL:testURL.get() encoding:NSUTF8StringEncoding error:nil];
+    EXPECT_NOT_NULL(html);
+
+    [webView loadHTMLString:html baseURL:[NSURL URLWithString:@"https://example.com/"]];
+    [webView waitForMessage:@"Succeeded!"];
+
+    EXPECT_EQ(1u, loginDelegate->events.size());
+    EXPECT_WK_STREQ(@"example.com", loginDelegate->events[0].domain.get());
+    EXPECT_EQ(_WKLoginDetectionMethodPasskey, loginDelegate->events[0].method);
+    EXPECT_FALSE(loginDelegate->events[0].isKnownHighValueDomain);
+
+    constexpr NSUInteger passkeySignal = 1 << 6;
+    WKWebsiteDataStore *dataStore = [webView configuration].websiteDataStore;
+    EXPECT_TRUE([[dataStore _isolatedSiteSignalsForTesting:[NSURL URLWithString:@"https://example.com/"]] unsignedIntegerValue] & passkeySignal);
+}
+
+TEST(WebAuthenticationPanel, LoginDetectionOnMakeCredential)
+{
+    reset();
+    auto [webView, loginDelegate] = setUpTestWebViewForPasskeyLoginDetection(@"PasskeyLoginDetectionMakeCredential", false);
+    [webView focus];
+
+    RetainPtr<NSURL> testURL = [NSBundle.test_resourcesBundle URLForResource:@"web-authentication-make-credential-hid" withExtension:@"html"];
+    NSString *html = [[NSString stringWithContentsOfURL:testURL.get() encoding:NSUTF8StringEncoding error:nil] stringByReplacingOccurrencesOfString:@"navigator.credentials.create(options);" withString:@"navigator.credentials.create(options).then(() => { window.webkit.messageHandlers.testHandler.postMessage('Succeeded!'); });"];
+    EXPECT_NOT_NULL(html);
+
+    [webView loadHTMLString:html baseURL:[NSURL URLWithString:@"https://example.com/"]];
+    [webView waitForMessage:@"Succeeded!"];
+
+    EXPECT_EQ(1u, loginDelegate->events.size());
+    EXPECT_WK_STREQ(@"example.com", loginDelegate->events[0].domain.get());
+    EXPECT_EQ(_WKLoginDetectionMethodPasskey, loginDelegate->events[0].method);
+    EXPECT_FALSE(loginDelegate->events[0].isKnownHighValueDomain);
+}
+
+TEST(WebAuthenticationPanel, LoginDetectionOnCancelledCeremony)
+{
+    reset();
+    auto [webView, loginDelegate] = setUpTestWebViewForPasskeyLoginDetection(@"PasskeyLoginDetectionCancelled", false);
+    [webView focus];
+
+    NSString *html = @"<!DOCTYPE html><script>"
+    "if (window.internals)"
+    "    internals.setMockWebAuthenticationConfiguration({ hid: { expectCancel: true } });"
+    "navigator.credentials.get({ publicKey: { challenge: new Uint8Array(16), timeout: 100 } }).then(() => {"
+    "    window.webkit.messageHandlers.testHandler.postMessage('Succeeded!');"
+    "}, () => {"
+    "    window.webkit.messageHandlers.testHandler.postMessage('Cancelled!');"
+    "});"
+    "</script>";
+
+    [webView loadHTMLString:html baseURL:[NSURL URLWithString:@"https://example.com/"]];
+    [webView waitForMessage:@"Cancelled!"];
+
+    EXPECT_EQ(1u, loginDelegate->events.size());
+    EXPECT_WK_STREQ(@"example.com", loginDelegate->events[0].domain.get());
+    EXPECT_EQ(_WKLoginDetectionMethodPasskey, loginDelegate->events[0].method);
+    EXPECT_FALSE(loginDelegate->events[0].isKnownHighValueDomain);
+}
 
 } // namespace TestWebKitAPI
 
