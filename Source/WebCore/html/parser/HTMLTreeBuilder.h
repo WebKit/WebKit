@@ -56,8 +56,8 @@ struct CustomElementConstructionData {
 class HTMLTreeBuilder {
     WTF_MAKE_TZONE_ALLOCATED(HTMLTreeBuilder);
 public:
-    HTMLTreeBuilder(HTMLDocumentParser&, HTMLDocument&, OptionSet<ParserContentPolicy>, const HTMLParserOptions&);
-    HTMLTreeBuilder(HTMLDocumentParser&, DocumentFragment&, Element& contextElement, OptionSet<ParserContentPolicy>, const HTMLParserOptions&, CustomElementRegistry*);
+    HTMLTreeBuilder(HTMLDocumentParser&, HTMLDocument&, OptionSet<ParserContentPolicy>, const HTMLParserOptions&, RefPtr<ParserSanitizerConfiguration>&& = nullptr);
+    HTMLTreeBuilder(HTMLDocumentParser&, DocumentFragment&, Element& contextElement, OptionSet<ParserContentPolicy>, const HTMLParserOptions&, CustomElementRegistry*, RefPtr<ParserSanitizerConfiguration>&& = nullptr, ContainerNode* streamTarget = nullptr, Node* reference = nullptr);
     void setShouldSkipLeadingNewline(bool);
 
     ~HTMLTreeBuilder();
@@ -78,6 +78,7 @@ public:
 
     // Done, close any open tags, etc.
     void finished();
+    void abortFragment();
 
     NODELETE bool isOnStackOfOpenElements(Element&) const;
 
