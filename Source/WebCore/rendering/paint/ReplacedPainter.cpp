@@ -217,7 +217,7 @@ void ReplacedPainter::paintBox(RenderReplaced& replaced, PaintInfo& paintInfo, c
     }
 
     bool completelyClippedOut = false;
-    if (replaced.usedStyle().hasBorderRadius()) {
+    if (replaced.usedStyle().hasBorderRadiusOrBorderShape()) {
         completelyClippedOut = replaced.borderBoxSize().isEmpty();
         if (!completelyClippedOut) {
             // Push a clip if we have a border radius, since we want to round the foreground content that gets painted.
@@ -230,7 +230,7 @@ void ReplacedPainter::paintBox(RenderReplaced& replaced, PaintInfo& paintInfo, c
         if (!isSkippedContentRoot(replaced))
             replaced.paintReplaced(paintInfo, adjustedPaintOffset);
 
-        if (replaced.usedStyle().hasBorderRadius())
+        if (replaced.usedStyle().hasBorderRadiusOrBorderShape())
             paintInfo.context().restore();
     }
 
@@ -278,7 +278,7 @@ void ReplacedPainter::paintWidget(RenderWidget& widget, PaintInfo& paintInfo, co
     if (paintInfo.phase != PaintPhase::Foreground && !needsEventRegionContentPaint)
         return;
 
-    if (widget.usedStyle().hasBorderRadius()) {
+    if (widget.usedStyle().hasBorderRadiusOrBorderShape()) {
         LayoutRect borderRect = LayoutRect(adjustedPaintOffset, widget.borderBoxSize());
 
         if (borderRect.isEmpty())
@@ -292,7 +292,7 @@ void ReplacedPainter::paintWidget(RenderWidget& widget, PaintInfo& paintInfo, co
     if (widget.m_widget && !isSkippedContentRoot(widget))
         widget.paintContents(paintInfo, paintOffset);
 
-    if (widget.usedStyle().hasBorderRadius())
+    if (widget.usedStyle().hasBorderRadiusOrBorderShape())
         paintInfo.context().restore();
 
     if (paintInfo.phase == PaintPhase::EventRegion || paintInfo.phase == PaintPhase::Accessibility)

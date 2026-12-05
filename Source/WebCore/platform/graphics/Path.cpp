@@ -486,6 +486,37 @@ FloatRect Path::strokeBoundingRect(NOESCAPE const Function<void(GraphicsContext&
 #endif
 }
 
+std::optional<Path> Path::strokeOutline(NOESCAPE const Function<void(GraphicsContext&)>& strokeStyleApplier) const
+{
+    ASSERT(strokeStyleApplier);
+
+    if (isEmpty())
+        return Path { };
+
+#if USE(CG)
+    // Unlike ensurePlatformPathImpl(), this keeps the segments used by display lists and GPU process.
+    return PathCG::strokeOutline(*this, strokeStyleApplier);
+#elif USE(SKIA)
+    return protect(const_cast<Path&>(*this).ensurePlatformPathImpl())->strokeOutline(strokeStyleApplier);
+#else
+    UNUSED_PARAM(strokeStyleApplier);
+    return std::nullopt;
+#endif
+}
+
+std::optional<Path> Path::combinedWith(const Path& other, PathBooleanOperation operation) const
+{
+#if USE(CG)
+    return PathCG::combine(*this, other, operation);
+#elif USE(SKIA)
+    return protect(const_cast<Path&>(*this).ensurePlatformPathImpl())->combine(protect(const_cast<Path&>(other).ensurePlatformPathImpl()), operation);
+#else
+    UNUSED_PARAM(other);
+    UNUSED_PARAM(operation);
+    return std::nullopt;
+#endif
+}
+
 TextStream& operator<<(TextStream& ts, const Path& path)
 {
     bool isFirst = true;

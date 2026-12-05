@@ -129,6 +129,7 @@ bool BoxHitTester::hitTestClipPath(const RenderBox& box, const HitTestLocation& 
 
 bool BoxHitTester::hitTestBorderRadius(const RenderBox& box, const HitTestLocation& hitTestLocation, const LayoutPoint& accumulatedOffset)
 {
+    // FIXME: Hit test against border-shape (https://webkit.org/b/334259).
     if (box.isRenderView() || !box.usedStyle().hasBorderRadius())
         return true;
 

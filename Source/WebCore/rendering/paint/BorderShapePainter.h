@@ -76,7 +76,10 @@ public:
     void setBorderShapePathOperations(RefPtr<PathOperation>&& outer, RefPtr<PathOperation>&& inner, Style::ZoomFactor);
 
     // Takes the border-shape (but not the radii or corner shapes) from `other`.
-    void copyBorderShapeFrom(const BorderShapePainter& other) { m_outerPathOperation = other.m_outerPathOperation; m_innerPathOperation = other.m_innerPathOperation; m_zoom = other.m_zoom; }
+    void copyBorderShapeFrom(const BorderShapePainter& other);
+
+    // Offsets of the shape keep corners mitered, however sharp they are, which is how the offsets of a polygon behave in other engines.
+    static constexpr float miterLimit = 1e10f;
 
     // True when `border-shape` is not `none`.
     bool requiresPathBasedRendering() const { return !!m_outerPathOperation; }
@@ -142,7 +145,13 @@ public:
     // This will inflate the m_borderRect, and scale the radii up accordingly. Note that this changes the meaning of "inner shape" which will no longer correspond to the padding box.
     void inflate(LayoutUnit);
 
+    // For a single border-shape, the path along which the border is stroked. The stroke width is the border width of the relevant side.
+    Path pathForStrokeCenterline(float deviceScaleFactor) const;
+
     Path pathForOuterShape(float deviceScaleFactor) const;
+    // The outer shape, expanded by `bleed`. This is used when the outer edge is going to be clipped to the outer shape, so that antialiasing
+    // of the clip is the only thing that produces a partially covered edge.
+    Path pathForOuterShapeExpandedForBleed(float bleed, float deviceScaleFactor) const;
     Path pathForInnerShape(float deviceScaleFactor) const;
 
     void addOuterShapeToPath(Path&, float deviceScaleFactor) const;
@@ -188,11 +197,24 @@ private:
     void applyBorderShapeStyle(const Style::ComputedStyle&);
     FloatRect borderShapeReferenceRect(const PathOperation&, bool isInnerShape, float deviceScaleFactor) const;
     Path pathForBorderShape(const PathOperation&, bool isInnerShape, float deviceScaleFactor) const;
+    // For a single border-shape, the area covered by the stroke. Null if the platform can't compute it.
+    std::optional<Path> strokeAreaPath(float deviceScaleFactor) const;
+    std::optional<Path> computeStrokeAreaPath(float deviceScaleFactor) const;
 
     // From the `border-shape` property. Both null when the property is `none`; the inner one is only set for the two-shape form.
     RefPtr<PathOperation> m_outerPathOperation;
     RefPtr<PathOperation> m_innerPathOperation;
     Style::ZoomFactor m_zoom { Style::ZoomFactor::none() };
+    // https://drafts.csswg.org/css-borders-4/#border-shape-relevant-side
+    BoxSide m_relevantSideForBorderShape { BoxSide::Top };
+
+    // Computing the stroke area involves path stroking and boolean operations, and is needed several times when painting,
+    // so cache it. Reset whenever the geometry or border-shape changes.
+    struct StrokeAreaCache {
+        float deviceScaleFactor;
+        std::optional<Path> path;
+    };
+    mutable std::optional<StrokeAreaCache> m_strokeAreaCache;
 };
 
 } // namespace Paint

@@ -40,6 +40,7 @@ namespace WebCore {
 class GraphicsContext;
 class Path;
 class PathStream;
+enum class PathBooleanOperation : uint8_t;
 
 class PathCG final : public PathImpl {
     WTF_MAKE_TZONE_ALLOCATED(PathCG);
@@ -78,6 +79,8 @@ public:
     bool strokeContains(const FloatPoint&, NOESCAPE const Function<void(GraphicsContext&)>& strokeStyleApplier) const;
 
     static FloatRect strokeBoundingRect(const Path&, NOESCAPE const Function<void(GraphicsContext&)>& strokeStyleApplier);
+    static std::optional<Path> strokeOutline(const Path&, NOESCAPE const Function<void(GraphicsContext&)>& strokeStyleApplier);
+    static std::optional<Path> combine(const Path&, const Path&, PathBooleanOperation);
 
 private:
     PathCG(RetainPtr<CGMutablePathRef>&&);
