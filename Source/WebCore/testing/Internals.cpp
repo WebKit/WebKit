@@ -5608,6 +5608,22 @@ ExceptionOr<void> Internals::setPageShouldSuppressHDR(bool shouldSuppressHDR)
     return { };
 }
 
+bool Internals::pageSuppressesScrollbarAnimations()
+{
+    RefPtr document = contextDocument();
+    RefPtr page = document ? document->page() : nullptr;
+    return page && page->shouldSuppressScrollbarAnimations();
+}
+
+ExceptionOr<bool> Internals::overlayScrollbarsAreLockedToHidden(Node* node) const
+{
+    auto areaOrException = scrollableAreaForNode(node);
+    if (areaOrException.hasException())
+        return areaOrException.releaseException();
+
+    return !protect(areaOrException.returnValue())->scrollbarsCanBeActive();
+}
+
 bool Internals::pageIsTakingSnapshotsForApplicationSuspension()
 {
     RefPtr document = contextDocument();

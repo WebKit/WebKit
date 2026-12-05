@@ -6442,6 +6442,60 @@ TEST(SiteIsolation, GetResourceDataFromCrossSiteIframe)
     EXPECT_WK_STREQ("2", [child.webView stringByEvaluatingJavaScript:@"String(1 + 1)"]);
 }
 
+TEST(SiteIsolation, SuppressScrollbarAnimationsReachesCrossOriginIframe)
+{
+    HTTPServer server({
+        { "/mainframe"_s, { "<!DOCTYPE html><body style='height: 2000px'><div id='scroller' style='overflow: scroll; width: 100px; height: 100px'><div style='height: 1000px'></div></div><iframe src='https://webkit.org/iframe'></iframe></body>"_s } },
+        { "/iframe"_s, { "<!DOCTYPE html><body style='height: 2000px'><div id='scroller' style='overflow: scroll; width: 100px; height: 100px'><div style='height: 1000px'></div></div></body>"_s } }
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    RetainPtr configuration = configurationWithInternals(server);
+    setFeatureEnabled(configuration.get(), @"SiteIsolationSharedProcessEnabled", false);
+    // Disable async overflow scrolling so that the overflow scrollers aren't composited. (Composited scroll bars are drawn in the UI process and currently aren't locked.)
+    setFeatureEnabled(configuration.get(), @"AsyncOverflowScrollingEnabled", false);
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(configuration, CGRectMake(0, 0, 800, 600));
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/mainframe"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+
+    auto evaluateBool = [&](NSString *script, WKFrameInfo *frame) {
+        return [[webView objectByEvaluatingJavaScript:script inFrame:frame] boolValue];
+    };
+    auto pageSuppressesScrollbarAnimations = [&](WKFrameInfo *frame) {
+        return evaluateBool(@"internals.pageSuppressesScrollbarAnimations()", frame);
+    };
+    // Checks the flag and the overflow scroller's scroll bars in the given frame. Each frame here is a root frame
+    // in its process, and root frame views always use composited scrolling, so their own scroll bars are not checked.
+    auto expectScrollbarAnimationsSuppressed = [&](WKFrameInfo *frame, bool suppressed) {
+        EXPECT_EQ(pageSuppressesScrollbarAnimations(frame), suppressed);
+        EXPECT_EQ(evaluateBool(@"internals.overlayScrollbarsAreLockedToHidden(document.getElementById('scroller'))", frame), suppressed);
+    };
+
+    RetainPtr childFrame = [webView firstChildFrame];
+    expectScrollbarAnimationsSuppressed(nil, false);
+    expectScrollbarAnimationsSuppressed(childFrame.get(), false);
+
+    WKPageSetSuppressScrollbarAnimations([webView _pageRefForTransitionToWKWebView], true);
+    EXPECT_TRUE(Util::waitFor([&] {
+        return pageSuppressesScrollbarAnimations(nil) && pageSuppressesScrollbarAnimations(childFrame.get());
+    }));
+    expectScrollbarAnimationsSuppressed(nil, true);
+    expectScrollbarAnimationsSuppressed(childFrame.get(), true);
+
+    // A cross-site iframe in a new process, created while scroll bar animations are suppressed.
+    [webView objectByCallingAsyncFunction:@"await new Promise(resolve => { let iframe = document.createElement('iframe'); iframe.onload = resolve; iframe.src = 'https://apple.com/iframe'; document.body.appendChild(iframe); })" withArguments:nil];
+    RetainPtr<WKFrameInfo> newChildFrame = [webView mainFrame].childFrames[1].info;
+    EXPECT_WK_STREQ(newChildFrame.get().request.URL.host, "apple.com");
+    expectScrollbarAnimationsSuppressed(newChildFrame.get(), true);
+
+    WKPageSetSuppressScrollbarAnimations([webView _pageRefForTransitionToWKWebView], false);
+    EXPECT_TRUE(Util::waitFor([&] {
+        return !pageSuppressesScrollbarAnimations(nil) && !pageSuppressesScrollbarAnimations(childFrame.get()) && !pageSuppressesScrollbarAnimations(newChildFrame.get());
+    }));
+    expectScrollbarAnimationsSuppressed(nil, false);
+    expectScrollbarAnimationsSuppressed(childFrame.get(), false);
+    expectScrollbarAnimationsSuppressed(newChildFrame.get(), false);
+}
+
 #endif // PLATFORM(MAC)
 
 TEST(SiteIsolation, TopCloseFromCrossOriginIframeRunsMainFrameBeforeUnload)

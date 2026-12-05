@@ -28,15 +28,17 @@
 #if PLATFORM(MAC)
 
 #import "ClassMethodSwizzler.h"
-#import "Helpers/mac/AppKitSPI.h"
-#import "Helpers/cocoa/CGImagePixelReader.h"
 #import "Helpers/PlatformUtilities.h"
 #import "Helpers/Test.h"
 #import "Helpers/Utilities.h"
+#import "Helpers/cocoa/CGImagePixelReader.h"
+#import "Helpers/cocoa/SiteIsolationTestUtilities.h"
 #import "Helpers/cocoa/TestWKWebView.h"
 #import "Helpers/cocoa/WKWebViewConfigurationExtras.h"
+#import "Helpers/mac/AppKitSPI.h"
 #import <WebCore/Color.h>
 #import <WebCore/CornerRadii.h>
+#import <WebKit/WKPage.h>
 #import <WebKit/WKSnapshotConfigurationPrivate.h>
 #import <WebKit/WKWebViewConfigurationPrivate.h>
 #import <WebKit/WKWebViewPrivate.h>
@@ -1121,6 +1123,59 @@ TEST(ScrollbarTests, ScrollerLayersDoNotAccumulate)
         [webView waitForNextPresentationUpdate];
         EXPECT_EQ(layerCount([webView layer]), initialLayerCount);
     }
+}
+
+TEST(ScrollbarTests, SuppressScrollbarAnimationsLocksSameSiteIframe)
+{
+    RetainPtr configuration = [WKWebViewConfiguration _test_configurationWithTestPlugInClassName:@"WebProcessPlugInWithInternals" configureJSCForTesting:YES];
+    // Disable async overflow scrolling so that the overflow scrollers aren't composited. (Composited scroll bars are drawn in the UI process and currently aren't locked.)
+    setFeatureEnabled(configuration.get(), @"AsyncOverflowScrollingEnabled", false);
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:configuration.get()]);
+    [webView synchronouslyLoadHTMLString:@"<body style='height: 2000px'><div id='scroller' style='overflow: scroll; width: 100px; height: 100px'><div style='height: 1000px'></div></div>"
+        "<iframe srcdoc=\"<body style='height: 2000px'><div id='scroller' style='overflow: scroll; width: 100px; height: 100px'><div style='height: 1000px'></div></div></body>\"></iframe></body>"];
+
+    auto evaluateBool = [&](NSString *script) {
+        return [[webView objectByEvaluatingJavaScript:script] boolValue];
+    };
+    auto pageSuppressesScrollbarAnimations = [&] {
+        return evaluateBool(@"internals.pageSuppressesScrollbarAnimations()");
+    };
+    auto expectFrameViewLocked = [&](NSString *documentExpression, bool locked) {
+        EXPECT_EQ(evaluateBool([NSString stringWithFormat:@"internals.overlayScrollbarsAreLockedToHidden(%@)", documentExpression]), locked);
+    };
+    auto expectScrollerLocked = [&](NSString *documentExpression, bool locked) {
+        EXPECT_EQ(evaluateBool([NSString stringWithFormat:@"internals.overlayScrollbarsAreLockedToHidden(%@.getElementById('scroller'))", documentExpression]), locked);
+    };
+    // The main frame view always uses composited scrolling, so only its overflow scroller is checked.
+    auto expectLocked = [&](bool locked) {
+        expectScrollerLocked(@"document", locked);
+        expectFrameViewLocked(@"document.querySelectorAll('iframe')[0].contentDocument", locked);
+        expectScrollerLocked(@"document.querySelectorAll('iframe')[0].contentDocument", locked);
+    };
+    auto expectNewIframeLocked = [&](bool locked) {
+        expectFrameViewLocked(@"document.querySelectorAll('iframe')[1].contentDocument", locked);
+        expectScrollerLocked(@"document.querySelectorAll('iframe')[1].contentDocument", locked);
+    };
+
+    EXPECT_FALSE(pageSuppressesScrollbarAnimations());
+    expectLocked(false);
+
+    WKPageSetSuppressScrollbarAnimations([webView _pageRefForTransitionToWKWebView], true);
+    EXPECT_TRUE(Util::waitFor([&] {
+        return pageSuppressesScrollbarAnimations();
+    }));
+    expectLocked(true);
+
+    // A same-site iframe created while scroll bar animations are suppressed.
+    [webView objectByCallingAsyncFunction:@"await new Promise(resolve => { let iframe = document.createElement('iframe'); iframe.onload = resolve; iframe.srcdoc = document.querySelector('iframe').srcdoc; document.body.appendChild(iframe); })" withArguments:nil];
+    expectNewIframeLocked(true);
+
+    WKPageSetSuppressScrollbarAnimations([webView _pageRefForTransitionToWKWebView], false);
+    EXPECT_TRUE(Util::waitFor([&] {
+        return !pageSuppressesScrollbarAnimations();
+    }));
+    expectLocked(false);
+    expectNewIframeLocked(false);
 }
 
 } // namespace TestWebKitAPI

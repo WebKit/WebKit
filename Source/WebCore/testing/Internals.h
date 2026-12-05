@@ -951,6 +951,8 @@ public:
     ExceptionOr<bool> isCanvasContextHDR(const HTMLCanvasElement&);
 
     ExceptionOr<void> setPageShouldSuppressHDR(bool);
+    bool pageSuppressesScrollbarAnimations();
+    ExceptionOr<bool> overlayScrollbarsAreLockedToHidden(Node*) const;
     bool pageIsTakingSnapshotsForApplicationSuspension();
 
     ExceptionOr<void> setIsPlayingToBluetoothOverride(std::optional<bool>);
