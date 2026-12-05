@@ -193,6 +193,7 @@ set(WTF_PUBLIC_HEADERS
     Markable.h
     MathExtras.h
     MediaTime.h
+    MemoryOperations.h
     MemoryDump.h
     MemoryFootprint.h
     MemoryPressureHandler.h

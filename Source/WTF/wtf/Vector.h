@@ -99,7 +99,7 @@ struct VectorTypeOperations
     static void initialize(T* begin, T* end)
     {
         if constexpr (VectorTraits<T>::canInitializeWithMemset)
-            memset(static_cast<void*>(begin), 0, reinterpret_cast<char*>(end) - reinterpret_cast<char*>(begin));
+            memorySet(static_cast<void*>(begin), 0, (end - begin) * sizeof(T));
         else {
             for (T* current = begin; current != end; ++current)
                 new (NotNull, current) T();
@@ -119,7 +119,7 @@ struct VectorTypeOperations
     static void move(T* src, T* srcEnd, T* dst)
     {
         if constexpr (VectorTraits<T>::canMoveWithMemcpy)
-            memcpy(static_cast<void*>(dst), static_cast<void*>(const_cast<T*>(src)), reinterpret_cast<const char*>(srcEnd) - reinterpret_cast<const char*>(src));
+            memoryCopy(static_cast<void*>(dst), static_cast<void*>(const_cast<T*>(src)), (srcEnd - src) * sizeof(T));
         else {
             while (src != srcEnd) {
                 new (NotNull, dst) T(WTF::move(*src));
@@ -138,7 +138,7 @@ struct VectorTypeOperations
     static void moveOverlapping(T* src, T* srcEnd, T* dst)
     {
         if constexpr (VectorTraits<T>::canMoveWithMemcpy)
-            memmove(static_cast<void*>(dst), static_cast<void*>(const_cast<T*>(src)), reinterpret_cast<const char*>(srcEnd) - reinterpret_cast<const char*>(src));
+            memoryMove(static_cast<void*>(dst), static_cast<void*>(const_cast<T*>(src)), (srcEnd - src) * sizeof(T));
         else {
             if (src > dst)
                 move(src, srcEnd, dst);
@@ -185,7 +185,7 @@ struct VectorTypeOperations
     {
         if constexpr (VectorTraits<T>::canFillWithMemset) {
             static_assert(sizeof(T) == 1);
-            memset(dst, val, dstEnd - dst);
+            memorySet(dst, val, dstEnd - dst);
         } else {
             while (dst != dstEnd) {
                 new (NotNull, dst) T(val);

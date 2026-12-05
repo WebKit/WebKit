@@ -373,7 +373,7 @@ ALWAYS_INLINE JSArray* tryCreateContiguousArrayWithPattern(JSGlobalObject* globa
 #if OS(DARWIN)
     memset_pattern8(static_cast<void*>(butterfly->contiguous().data()), &pattern, sizeof(EncodedJSValue) * initialLength);
     if (vectorLength > initialLength)
-        memset(static_cast<void*>(butterfly->contiguous().data() + initialLength), 0, sizeof(EncodedJSValue) * (vectorLength - initialLength));
+        memorySet(static_cast<void*>(butterfly->contiguous().data() + initialLength), 0, sizeof(EncodedJSValue) * (vectorLength - initialLength));
 #else
     for (unsigned i = 0; i < initialLength; ++i)
         butterfly->contiguous().atUnsafe(i).setWithoutWriteBarrier(pattern);

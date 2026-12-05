@@ -164,7 +164,7 @@ inline Butterfly* Butterfly::createOrGrowPropertyStorage(
     bool hasIndexingHeader = structure->hasIndexingHeader(intendedOwner);
     Butterfly* result = createUninitialized(vm, intendedOwner, preCapacity, newPropertyCapacity, hasIndexingHeader, indexingPayloadSizeInBytes);
     // Use memcpy since this butterfly is not tied to any object yet.
-    memcpy(
+    memoryCopy(
         result->propertyStorage() - oldPropertyCapacity,
         oldButterfly->propertyStorage() - oldPropertyCapacity,
         totalSize(0, oldPropertyCapacity, hasIndexingHeader, indexingPayloadSizeInBytes));
@@ -201,7 +201,7 @@ inline Butterfly* Butterfly::growArrayRight(
     if (!newBase)
         return nullptr;
     // Use memcpy since this butterfly is not tied to any object yet.
-    memcpy(static_cast<JSValue*>(newBase), static_cast<JSValue*>(theBase), oldSize);
+    memoryCopy(static_cast<JSValue*>(newBase), static_cast<JSValue*>(theBase), oldSize);
     return fromBase(newBase, 0, propertyCapacity);
 }
 
@@ -244,7 +244,7 @@ inline Butterfly* Butterfly::reallocArrayRightIfPossible(
     if (!newBase)
         return nullptr;
     // Use memcpy since this butterfly is not tied to any object yet.
-    memcpy(static_cast<JSValue*>(newBase), static_cast<JSValue*>(theBase), oldSize);
+    memoryCopy(static_cast<JSValue*>(newBase), static_cast<JSValue*>(theBase), oldSize);
     return fromBase(newBase, 0, propertyCapacity);
 }
 
@@ -262,7 +262,7 @@ inline Butterfly* Butterfly::resizeArray(
         totalSize(0, propertyCapacity, oldHasIndexingHeader, oldIndexingPayloadSizeInBytes),
         totalSize(0, propertyCapacity, newHasIndexingHeader, newIndexingPayloadSizeInBytes));
     // Use memcpy since this butterfly is not tied to any object yet.
-    memcpy(static_cast<JSValue*>(to), static_cast<JSValue*>(from), size);
+    memoryCopy(static_cast<JSValue*>(to), static_cast<JSValue*>(from), size);
     return result;
 }
 

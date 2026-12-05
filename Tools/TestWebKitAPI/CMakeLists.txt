@@ -115,6 +115,7 @@ set(TestWTF_SOURCES
     Tests/WTF/Markable.cpp
     Tests/WTF/MathExtras.cpp
     Tests/WTF/MediaTime.cpp
+    Tests/WTF/MemoryOperations.cpp
     Tests/WTF/MemoryDump.cpp
     Tests/WTF/MoveOnlyLifecycleLogger.cpp
     Tests/WTF/NakedPtr.cpp

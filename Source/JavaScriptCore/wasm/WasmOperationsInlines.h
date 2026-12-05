@@ -689,7 +689,7 @@ inline bool memoryFill(JSWebAssemblyInstance* instance, uint64_t dstAddress, uin
     if (lastDstAddress > size)
         return false;
 
-    memset(base + dstAddress, targetValue, count);
+    memorySet(base + dstAddress, targetValue, count);
     return true;
 }
 

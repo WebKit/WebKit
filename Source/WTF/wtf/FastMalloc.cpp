@@ -108,7 +108,7 @@ SUPPRESS_NODELETE char* fastStrDup(const char* src)
 {
     size_t len = strlen(src) + 1;
     char* dup = static_cast<char*>(fastMalloc(len));
-    memcpy(dup, src, len);
+    memoryCopy(dup, src, len);
     return dup;
 }
 
@@ -118,7 +118,7 @@ SUPPRESS_NODELETE void* fastMemDup(const void* mem, size_t bytes)
         return nullptr;
 
     void* result = fastMalloc(bytes);
-    memcpy(result, mem, bytes);
+    memoryCopy(result, mem, bytes);
     return result;
 }
 
@@ -126,7 +126,7 @@ SUPPRESS_NODELETE char* fastCompactStrDup(const char* src)
 {
     size_t len = strlen(src) + 1;
     char* dup = static_cast<char*>(fastCompactMalloc(len));
-    memcpy(dup, src, len);
+    memoryCopy(dup, src, len);
     return dup;
 }
 
@@ -136,7 +136,7 @@ SUPPRESS_NODELETE void* fastCompactMemDup(const void* mem, size_t bytes)
         return nullptr;
 
     void* result = fastCompactMalloc(bytes);
-    memcpy(result, mem, bytes);
+    memoryCopy(result, mem, bytes);
     return result;
 }
 

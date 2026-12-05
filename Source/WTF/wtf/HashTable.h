@@ -117,7 +117,7 @@ public:
     StatusByte* data() const { return m_bytes; }
     StatusByte& operator[](size_t index) const { return m_bytes[index]; }
 
-    void clear() { memset(m_bytes, StatusByte::empty, m_size); } // NOLINT
+    void clear() { memorySet(m_bytes, StatusByte::empty, m_size); }
 
     template<typename T, typename Functor>
     ALWAYS_INLINE void forEachFullSlot(T* slots, const Functor& functor) const

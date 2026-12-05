@@ -1399,7 +1399,7 @@ JSC_DEFINE_NOEXCEPT_JIT_OPERATION(operationArrayShiftElementsInt32, EncodedJSVal
 
     unsigned moveCount = length - 1;
     // Int32 elements are not cells, so this needs neither gcSafeMemmove nor a write barrier.
-    memmove(butterfly->contiguous().data(), butterfly->contiguous().data() + 1, sizeof(JSValue) * moveCount);
+    memoryMove(butterfly->contiguous().data(), butterfly->contiguous().data() + 1, sizeof(JSValue) * moveCount);
     butterfly->contiguous().at(array, moveCount).clear();
     butterfly->setPublicLength(moveCount);
     return JSValue::encode(result);
@@ -1447,7 +1447,7 @@ JSC_DEFINE_NOEXCEPT_JIT_OPERATION(operationArrayShiftElementsDouble, EncodedJSVa
 
     unsigned moveCount = length - 1;
     // Doubles are not cells, so this needs neither gcSafeMemmove nor a write barrier.
-    memmove(butterfly->contiguousDouble().data(), butterfly->contiguousDouble().data() + 1, sizeof(double) * moveCount);
+    memoryMove(butterfly->contiguousDouble().data(), butterfly->contiguousDouble().data() + 1, sizeof(double) * moveCount);
     butterfly->contiguousDouble().at(array, moveCount) = PNaN;
     butterfly->setPublicLength(moveCount);
     return JSValue::encode(JSValue(JSValue::EncodeAsDouble, result));

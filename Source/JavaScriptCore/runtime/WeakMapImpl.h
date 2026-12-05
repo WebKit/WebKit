@@ -198,7 +198,7 @@ public:
 
     ALWAYS_INLINE void reset(uint32_t capacity)
     {
-        memset(this, 0, allocationSize(capacity));
+        memorySet(this, 0, allocationSize(capacity));
     }
 };
 

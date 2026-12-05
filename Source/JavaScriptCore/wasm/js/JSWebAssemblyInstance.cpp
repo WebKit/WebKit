@@ -718,7 +718,7 @@ bool JSWebAssemblyInstance::copyDataSegment(JSWebAssemblyArray* array, uint32_t 
         gcSafeMemcpy(std::bit_cast<uint64_t*>(values), std::bit_cast<const uint64_t*>(segmentData), lengthInBytes);
         m_vm->writeBarrier(array);
     } else
-        memcpy(values, segmentData, lengthInBytes);
+        memoryCopy(values, segmentData, lengthInBytes);
 
     return true;
 }

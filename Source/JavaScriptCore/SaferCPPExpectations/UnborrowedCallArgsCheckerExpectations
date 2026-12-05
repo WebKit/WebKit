@@ -104,7 +104,6 @@ runtime/JSArray.cpp
 runtime/JSBigInt.cpp
 runtime/JSDateMath.cpp
 runtime/JSGenericTypedArrayViewConstructor.cpp
-runtime/JSGenericTypedArrayViewInlines.h
 runtime/JSGlobalObjectFunctions.cpp
 runtime/JSONObject.cpp
 runtime/LiteralParser.cpp
