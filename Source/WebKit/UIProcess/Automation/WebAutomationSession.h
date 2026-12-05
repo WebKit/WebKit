@@ -398,6 +398,9 @@ public:
     String effectiveHandleForWebFrameProxy(const WebFrameProxy&);
 #if ENABLE(WEBDRIVER_BIDI)
     HashSet<String> bidiSubscriptionScopeForFrame(const WebFrameProxy&) const;
+    bool isNavigationRequestedByCommand(const WebFrameProxy&, WebCore::NavigationIdentifier) const;
+    bool isInitialAboutBlankNavigation(const WebFrameProxy&, std::optional<WebCore::NavigationIdentifier>) const;
+    bool takeInitialAboutBlankNavigation(const WebFrameProxy&, std::optional<WebCore::NavigationIdentifier>);
 #endif
     String handleForWebFrameID(std::optional<WebCore::FrameIdentifier>);
     String handleForWebPageProxy(const WebPageProxy&);
@@ -610,6 +613,7 @@ private:
         { }
     };
     Vector<Ref<BidiPendingNavigation>> m_bidiPendingNavigations;
+    HashMap<WebPageProxyIdentifier, WebCore::NavigationIdentifier> m_initialAboutBlankNavigationPerPage;
     void recordNavigationIDForPendingBidiNavigation(const WebFrameProxy&, std::optional<WebCore::NavigationIdentifier>);
 
     // https://w3c.github.io/webdriver-bidi/#await-a-navigation with wait condition "committed": the command completes
