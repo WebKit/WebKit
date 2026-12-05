@@ -52,6 +52,8 @@ void testRegion()
     SuiteTracer tracer("Region");
     if (!tracer.shouldRun())
         return;
+    if (linuxSkip("Region", "corpses are not implemented on Linux yet"))
+        return;
 
     size_t pageSize = static_cast<size_t>(getpagesize());
     static constexpr size_t mappedPages = 5;

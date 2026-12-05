@@ -32,6 +32,7 @@
 #include <wtf/Assertions.h>
 #include <wtf/Ref.h>
 #include <wtf/RefCounted.h>
+#include <wtf/text/CString.h>
 
 namespace JSC::Corpse {
 
@@ -47,6 +48,8 @@ public:
 
     pid_t pid() const { return m_pid; }
     TaskHandle::Cookie cookie() const { return m_taskHandle.cookie(); }
+
+    UTF8CString executablePath() const;
 
     bool isAttached() const { return m_taskHandle.isValid(); }
 

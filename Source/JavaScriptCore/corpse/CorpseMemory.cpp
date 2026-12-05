@@ -28,10 +28,16 @@
 
 #if ENABLE(LIB_JSC_TOOLS)
 
+#if OS(DARWIN)
 #include "CorpseMachVMSPI.h"
-
-#include <limits>
 #include <mach/mach.h>
+#else
+#include <errno.h>
+#include <sys/mman.h>
+#include <sys/uio.h>
+#include <wtf/PageBlock.h>
+#endif
+#include <limits>
 #include <wtf/DataLog.h>
 #include <wtf/HexNumber.h>
 #include <wtf/StdLibExtras.h>
@@ -42,6 +48,8 @@ WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 namespace JSC::Corpse {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(Memory::Region);
+
+#if OS(DARWIN)
 
 Memory::MapResult Memory::Region::create(Memory& memory, Address remoteBase, size_t pageCount, size_t offset)
 {
@@ -77,18 +85,48 @@ Memory::MapResult Memory::Region::create(Memory& memory, Address remoteBase, siz
     return MapResult { WTF::move(region), localBase + offset };
 }
 
+Memory::Region::~Region()
+{
+    auto localBase = reinterpret_cast<mach_vm_address_t>(m_localBase);
+    mach_vm_deallocate(mach_task_self(), localBase, m_pageCount * pageSize());
+}
+
+#else
+
+Memory::MapResult Memory::Region::create(Memory& memory, Address remoteBase, size_t pageCount, size_t offset)
+{
+    size_t size = pageCount * pageSize();
+    void* target = mmap(nullptr, size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+    if (target == MAP_FAILED)
+        return MapResult { .error = Error::OutOfAddressSpace, .kernelResult = errno };
+
+    iovec local { target, size };
+    iovec remote { reinterpret_cast<void*>(remoteBase.primitive()), size };
+    ssize_t copied = process_vm_readv(memory.m_snapshotCookie, &local, 1, &remote, 1, 0);
+    if (copied != static_cast<ssize_t>(size)) {
+        KernelResult result = copied < 0 ? errno : EFAULT;
+        munmap(target, size);
+        return MapResult { .error = Error::Unknown, .kernelResult = result };
+    }
+
+    auto* localBase = static_cast<const uint8_t*>(target);
+    RefPtr<Region> region = adoptRef(new Region(memory, remoteBase, pageCount, localBase));
+    return MapResult { WTF::move(region), localBase + offset };
+}
+
+Memory::Region::~Region()
+{
+    munmap(const_cast<uint8_t*>(m_localBase), m_pageCount * pageSize());
+}
+
+#endif // OS(DARWIN)
+
 Memory::Region::Region(Memory& memory, Address remoteBase, size_t pageCount, const uint8_t* localBase)
     : m_memory(memory)
     , m_remoteBase(remoteBase)
     , m_pageCount(pageCount)
     , m_localBase(localBase)
 {
-}
-
-Memory::Region::~Region()
-{
-    auto localBase = reinterpret_cast<mach_vm_address_t>(m_localBase);
-    mach_vm_deallocate(mach_task_self(), localBase, m_pageCount * pageSize());
 }
 
 void Memory::Region::deref()
@@ -113,7 +151,11 @@ void Memory::Region::deref()
 
 size_t Memory::pageSize()
 {
+#if OS(DARWIN)
     return vm_kernel_page_size;
+#else
+    return WTF::pageSize();
+#endif
 }
 
 Memory::Memory(TaskHandle::Cookie snapshotCookie)

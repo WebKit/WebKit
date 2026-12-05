@@ -30,8 +30,10 @@
 
 #include "CorpseError.h"
 
+#if OS(DARWIN)
 #include <mach/mach.h>
 #include <mach/mach_error.h>
+#endif
 #include <wtf/TZoneMallocInlines.h>
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
@@ -41,6 +43,8 @@ namespace JSC::Corpse {
 WTF_MAKE_TZONE_ALLOCATED_IMPL(Snapshot);
 
 unsigned Snapshot::s_nextId = 1;
+
+#if OS(DARWIN)
 
 // Returns an invalid handle if the snapshot could not be taken, having reported why.
 static TaskHandle takeSnapshot(Process* process)
@@ -64,6 +68,20 @@ static TaskHandle takeSnapshot(Process* process)
     }
     return { };
 }
+
+#else
+
+// FIXME: Take a corpse on Linux. Until then a snapshot reads the live process.
+static TaskHandle takeSnapshot(Process* process)
+{
+    if (!process || !process->isAttached()) {
+        Error::report("Could not snapshot: No process attached");
+        return { };
+    }
+    return TaskHandle::adopt(process->cookie());
+}
+
+#endif // OS(DARWIN)
 
 Snapshot::Snapshot(RefPtr<Process> process)
     : m_process(WTF::move(process))
