@@ -456,6 +456,12 @@ static auto callWithColorFunction(CSSValueID id, NOESCAPE const Functor& functor
         return functor.template operator()<ColorRGBFunction<ExtendedProPhotoRGB<float>>>();
     case CSSValueID::Rec2020:
         return functor.template operator()<ColorRGBFunction<ExtendedRec2020<float>>>();
+    case CSSValueID::Rec2100Hlg:
+        return functor.template operator()<ColorRGBFunction<ExtendedRec2100HLG<float>>>();
+    case CSSValueID::Rec2100Linear:
+        return functor.template operator()<ColorRGBFunction<ExtendedRec2100Linear<float>>>();
+    case CSSValueID::Rec2100Pq:
+        return functor.template operator()<ColorRGBFunction<ExtendedRec2100PQ<float>>>();
     case CSSValueID::SRGB:
         return functor.template operator()<ColorRGBFunction<ExtendedSRGBA<float>>>();
     case CSSValueID::SrgbLinear:
@@ -474,9 +480,13 @@ static auto callWithColorFunction(CSSValueID id, NOESCAPE const Functor& functor
 }
 
 template<typename Functor>
-static auto consumeColorSpace(CSSParserTokenRange& args, NOESCAPE const Functor& functor) -> decltype(functor.template operator()<ColorRGBFunction<ExtendedSRGBA<float>>>())
+static auto consumeColorSpace(CSSParserTokenRange& args, const ColorParserState& state, NOESCAPE const Functor& functor) -> decltype(functor.template operator()<ColorRGBFunction<ExtendedSRGBA<float>>>())
 {
-    return callWithColorFunction(args.peek().id(), [&]<typename Descriptor>() {
+    auto id = args.peek().id();
+    if (!state.propertyParserState.context.cssRec2100ColorSpacesEnabled && (id == CSSValueID::Rec2100Hlg || id == CSSValueID::Rec2100Linear || id == CSSValueID::Rec2100Pq))
+        return { };
+
+    return callWithColorFunction(id, [&]<typename Descriptor>() {
         consumeIdentRaw(args);
 
         return functor.template operator()<Descriptor>();
@@ -495,12 +505,12 @@ static std::optional<CSS::Color> consumeColorFunction(CSSParserTokenRange& range
         if (!originColor)
             return { };
 
-        return consumeColorSpace(args, [&]<typename Descriptor>() {
+        return consumeColorSpace(args, state, [&]<typename Descriptor>() {
             return consumeRelativeFunctionParameters<Descriptor>(args, state, WTF::move(*originColor));
         });
     }
 
-    return consumeColorSpace(args, [&]<typename Descriptor>() {
+    return consumeColorSpace(args, state, [&]<typename Descriptor>() {
         return consumeAbsoluteFunctionParameters<Descriptor>(args, state);
     });
 }

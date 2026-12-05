@@ -57,6 +57,15 @@ TextStream& operator<<(TextStream& ts, ColorSpaceName colorSpace)
     case ColorSpaceName::ExtendedRec2020:
         ts << "Extended Rec2020"_s;
         break;
+    case ColorSpaceName::ExtendedRec2100HLG:
+        ts << "Extended Rec2100 HLG"_s;
+        break;
+    case ColorSpaceName::ExtendedRec2100Linear:
+        ts << "Extended Rec2100 Linear"_s;
+        break;
+    case ColorSpaceName::ExtendedRec2100PQ:
+        ts << "Extended Rec2100 PQ"_s;
+        break;
     case ColorSpaceName::ExtendedSRGB:
         ts << "Extended sRGB"_s;
         break;

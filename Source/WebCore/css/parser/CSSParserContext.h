@@ -83,6 +83,7 @@ struct CSSParserContext {
     bool imageControlsEnabled : 1 { false };
 #endif
     bool colorLayersEnabled : 1 { false };
+    bool cssRec2100ColorSpacesEnabled : 1 { false };
     bool cssPickerPseudoElementEnabled : 1 { false };
     bool targetTextPseudoElementEnabled : 1 { false };
     bool htmlEnhancedSelectEnabled : 1 { false };

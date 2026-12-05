@@ -43,6 +43,9 @@ enum class ColorSpaceName : uint8_t {
     ExtendedLinearSRGB,
     ExtendedProPhotoRGB,
     ExtendedRec2020,
+    ExtendedRec2100HLG,
+    ExtendedRec2100Linear,
+    ExtendedRec2100PQ,
     ExtendedSRGB,
     HSL,
     HWB,
@@ -71,6 +74,9 @@ template<typename T> struct ColorSpaceMapping<ExtendedLinearDisplayP3<T>> { stat
 template<typename T> struct ColorSpaceMapping<ExtendedLinearSRGBA<T>> { static constexpr auto colorSpace { ColorSpaceName::ExtendedLinearSRGB }; };
 template<typename T> struct ColorSpaceMapping<ExtendedProPhotoRGB<T>> { static constexpr auto colorSpace { ColorSpaceName::ExtendedProPhotoRGB }; };
 template<typename T> struct ColorSpaceMapping<ExtendedRec2020<T>> { static constexpr auto colorSpace { ColorSpaceName::ExtendedRec2020 }; };
+template<typename T> struct ColorSpaceMapping<ExtendedRec2100HLG<T>> { static constexpr auto colorSpace { ColorSpaceName::ExtendedRec2100HLG }; };
+template<typename T> struct ColorSpaceMapping<ExtendedRec2100Linear<T>> { static constexpr auto colorSpace { ColorSpaceName::ExtendedRec2100Linear }; };
+template<typename T> struct ColorSpaceMapping<ExtendedRec2100PQ<T>> { static constexpr auto colorSpace { ColorSpaceName::ExtendedRec2100PQ }; };
 template<typename T> struct ColorSpaceMapping<ExtendedSRGBA<T>> { static constexpr auto colorSpace { ColorSpaceName::ExtendedSRGB }; };
 template<typename T> struct ColorSpaceMapping<HSLA<T>> { static constexpr auto colorSpace { ColorSpaceName::HSL }; };
 template<typename T> struct ColorSpaceMapping<HWBA<T>> { static constexpr auto colorSpace { ColorSpaceName::HWB }; };
@@ -112,6 +118,12 @@ template<typename T> constexpr decltype(auto) callWithColorType(ColorSpaceName c
         return functor.template operator()<ExtendedProPhotoRGB<T>>();
     case ColorSpaceName::ExtendedRec2020:
         return functor.template operator()<ExtendedRec2020<T>>();
+    case ColorSpaceName::ExtendedRec2100HLG:
+        return functor.template operator()<ExtendedRec2100HLG<T>>();
+    case ColorSpaceName::ExtendedRec2100Linear:
+        return functor.template operator()<ExtendedRec2100Linear<T>>();
+    case ColorSpaceName::ExtendedRec2100PQ:
+        return functor.template operator()<ExtendedRec2100PQ<T>>();
     case ColorSpaceName::ExtendedSRGB:
         return functor.template operator()<ExtendedSRGBA<T>>();
     case ColorSpaceName::HSL:
@@ -169,6 +181,9 @@ template<> struct EnumTraits<WebCore::ColorSpaceName> {
         WebCore::ColorSpaceName::ExtendedLinearSRGB,
         WebCore::ColorSpaceName::ExtendedProPhotoRGB,
         WebCore::ColorSpaceName::ExtendedRec2020,
+        WebCore::ColorSpaceName::ExtendedRec2100HLG,
+        WebCore::ColorSpaceName::ExtendedRec2100Linear,
+        WebCore::ColorSpaceName::ExtendedRec2100PQ,
         WebCore::ColorSpaceName::ExtendedSRGB,
         WebCore::ColorSpaceName::HSL,
         WebCore::ColorSpaceName::HWB,

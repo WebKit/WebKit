@@ -169,6 +169,21 @@ Color::Color(AbsoluteColor<ColorRGBFunction<ExtendedRec2020<float>>>&& color)
 {
 }
 
+Color::Color(AbsoluteColor<ColorRGBFunction<ExtendedRec2100Linear<float>>>&& color)
+    : value { makeIndirectColor(WTF::move(color)) }
+{
+}
+
+Color::Color(AbsoluteColor<ColorRGBFunction<ExtendedRec2100HLG<float>>>&& color)
+    : value { makeIndirectColor(WTF::move(color)) }
+{
+}
+
+Color::Color(AbsoluteColor<ColorRGBFunction<ExtendedRec2100PQ<float>>>&& color)
+    : value { makeIndirectColor(WTF::move(color)) }
+{
+}
+
 Color::Color(AbsoluteColor<ColorRGBFunction<ExtendedSRGBA<float>>>&& color)
     : value { makeIndirectColor(WTF::move(color)) }
 {
@@ -245,6 +260,21 @@ Color::Color(RelativeColor<ColorRGBFunction<ExtendedProPhotoRGB<float>>>&& color
 }
 
 Color::Color(RelativeColor<ColorRGBFunction<ExtendedRec2020<float>>>&& color)
+    : value { makeIndirectColor(WTF::move(color)) }
+{
+}
+
+Color::Color(RelativeColor<ColorRGBFunction<ExtendedRec2100Linear<float>>>&& color)
+    : value { makeIndirectColor(WTF::move(color)) }
+{
+}
+
+Color::Color(RelativeColor<ColorRGBFunction<ExtendedRec2100HLG<float>>>&& color)
+    : value { makeIndirectColor(WTF::move(color)) }
+{
+}
+
+Color::Color(RelativeColor<ColorRGBFunction<ExtendedRec2100PQ<float>>>&& color)
     : value { makeIndirectColor(WTF::move(color)) }
 {
 }

@@ -1,0 +1,146 @@
+
+PASS Property color value 'color(rec2100-pq 0% 0% 0%)'
+PASS Property color value 'color(rec2100-pq 10% 10% 10%)'
+PASS Property color value 'color(rec2100-pq .2 .2 25%)'
+PASS Property color value 'color(rec2100-pq 0 0 0 / 1)'
+PASS Property color value 'color(rec2100-pq 0% 0 0 / 0.5)'
+PASS Property color value 'color(rec2100-pq 20% 0 10/0.5)'
+PASS Property color value 'color(rec2100-pq 20% 0 10/50%)'
+PASS Property color value 'color(rec2100-pq 400% 0 10/50%)'
+PASS Property color value 'color(rec2100-pq 50% -160 160)'
+PASS Property color value 'color(rec2100-pq 50% -200 200)'
+PASS Property color value 'color(rec2100-pq 0 0 0 / -10%)'
+PASS Property color value 'color(rec2100-pq 0 0 0 / 110%)'
+PASS Property color value 'color(rec2100-pq 0 0 0 / 300%)'
+PASS Property color value 'color(rec2100-pq 200 200 200)'
+PASS Property color value 'color(rec2100-pq 200 200 200 / 200)'
+PASS Property color value 'color(rec2100-pq -200 -200 -200)'
+PASS Property color value 'color(rec2100-pq -200 -200 -200 / -200)'
+PASS Property color value 'color(rec2100-pq 200% 200% 200%)'
+PASS Property color value 'color(rec2100-pq 200% 200% 200% / 200%)'
+PASS Property color value 'color(rec2100-pq -200% -200% -200% / -200%)'
+PASS Property color value 'color(rec2100-pq calc(0.5 + 1) calc(0.5 - 1) calc(0.5) / calc(-0.5 + 1))'
+PASS Property color value 'color(rec2100-pq calc(50% * 3) calc(-150% / 3) calc(50%) / calc(-50% * 3))'
+PASS Property color value 'color(rec2100-pq none none none / none)'
+PASS Property color value 'color(rec2100-pq none none none)'
+PASS Property color value 'color(rec2100-pq 10% none none / none)'
+PASS Property color value 'color(rec2100-pq none none none / 0.5)'
+PASS Property color value 'color(rec2100-pq 0 0 0 / none)'
+PASS Property color value 'color(rec2100-pq calc(NaN) 0 0)'
+PASS Property color value 'color(rec2100-pq calc(0 / 0) 0 0)'
+PASS Property color value 'color(rec2100-pq calc(50% + (sign(1em - 10px) * 10%)) 0 0 / 0.5)'
+PASS Property color value 'color(rec2100-pq 0.5 0 0 / calc(50% + (sign(1em - 10px) * 10%)))'
+PASS Property color value 'color(rec2100-hlg 0% 0% 0%)'
+PASS Property color value 'color(rec2100-hlg 10% 10% 10%)'
+PASS Property color value 'color(rec2100-hlg .2 .2 25%)'
+PASS Property color value 'color(rec2100-hlg 0 0 0 / 1)'
+PASS Property color value 'color(rec2100-hlg 0% 0 0 / 0.5)'
+PASS Property color value 'color(rec2100-hlg 20% 0 10/0.5)'
+PASS Property color value 'color(rec2100-hlg 20% 0 10/50%)'
+PASS Property color value 'color(rec2100-hlg 400% 0 10/50%)'
+PASS Property color value 'color(rec2100-hlg 50% -160 160)'
+PASS Property color value 'color(rec2100-hlg 50% -200 200)'
+PASS Property color value 'color(rec2100-hlg 0 0 0 / -10%)'
+PASS Property color value 'color(rec2100-hlg 0 0 0 / 110%)'
+PASS Property color value 'color(rec2100-hlg 0 0 0 / 300%)'
+PASS Property color value 'color(rec2100-hlg 200 200 200)'
+PASS Property color value 'color(rec2100-hlg 200 200 200 / 200)'
+PASS Property color value 'color(rec2100-hlg -200 -200 -200)'
+PASS Property color value 'color(rec2100-hlg -200 -200 -200 / -200)'
+PASS Property color value 'color(rec2100-hlg 200% 200% 200%)'
+PASS Property color value 'color(rec2100-hlg 200% 200% 200% / 200%)'
+PASS Property color value 'color(rec2100-hlg -200% -200% -200% / -200%)'
+PASS Property color value 'color(rec2100-hlg calc(0.5 + 1) calc(0.5 - 1) calc(0.5) / calc(-0.5 + 1))'
+PASS Property color value 'color(rec2100-hlg calc(50% * 3) calc(-150% / 3) calc(50%) / calc(-50% * 3))'
+PASS Property color value 'color(rec2100-hlg none none none / none)'
+PASS Property color value 'color(rec2100-hlg none none none)'
+PASS Property color value 'color(rec2100-hlg 10% none none / none)'
+PASS Property color value 'color(rec2100-hlg none none none / 0.5)'
+PASS Property color value 'color(rec2100-hlg 0 0 0 / none)'
+PASS Property color value 'color(rec2100-hlg calc(NaN) 0 0)'
+PASS Property color value 'color(rec2100-hlg calc(0 / 0) 0 0)'
+PASS Property color value 'color(rec2100-hlg calc(50% + (sign(1em - 10px) * 10%)) 0 0 / 0.5)'
+PASS Property color value 'color(rec2100-hlg 0.5 0 0 / calc(50% + (sign(1em - 10px) * 10%)))'
+PASS Property color value 'color(rec2100-linear 0% 0% 0%)'
+PASS Property color value 'color(rec2100-linear 10% 10% 10%)'
+PASS Property color value 'color(rec2100-linear .2 .2 25%)'
+PASS Property color value 'color(rec2100-linear 0 0 0 / 1)'
+PASS Property color value 'color(rec2100-linear 0% 0 0 / 0.5)'
+PASS Property color value 'color(rec2100-linear 20% 0 10/0.5)'
+PASS Property color value 'color(rec2100-linear 20% 0 10/50%)'
+PASS Property color value 'color(rec2100-linear 400% 0 10/50%)'
+PASS Property color value 'color(rec2100-linear 50% -160 160)'
+PASS Property color value 'color(rec2100-linear 50% -200 200)'
+PASS Property color value 'color(rec2100-linear 0 0 0 / -10%)'
+PASS Property color value 'color(rec2100-linear 0 0 0 / 110%)'
+PASS Property color value 'color(rec2100-linear 0 0 0 / 300%)'
+PASS Property color value 'color(rec2100-linear 200 200 200)'
+PASS Property color value 'color(rec2100-linear 200 200 200 / 200)'
+PASS Property color value 'color(rec2100-linear -200 -200 -200)'
+PASS Property color value 'color(rec2100-linear -200 -200 -200 / -200)'
+PASS Property color value 'color(rec2100-linear 200% 200% 200%)'
+PASS Property color value 'color(rec2100-linear 200% 200% 200% / 200%)'
+PASS Property color value 'color(rec2100-linear -200% -200% -200% / -200%)'
+PASS Property color value 'color(rec2100-linear calc(0.5 + 1) calc(0.5 - 1) calc(0.5) / calc(-0.5 + 1))'
+PASS Property color value 'color(rec2100-linear calc(50% * 3) calc(-150% / 3) calc(50%) / calc(-50% * 3))'
+PASS Property color value 'color(rec2100-linear none none none / none)'
+PASS Property color value 'color(rec2100-linear none none none)'
+PASS Property color value 'color(rec2100-linear 10% none none / none)'
+PASS Property color value 'color(rec2100-linear none none none / 0.5)'
+PASS Property color value 'color(rec2100-linear 0 0 0 / none)'
+PASS Property color value 'color(rec2100-linear calc(NaN) 0 0)'
+PASS Property color value 'color(rec2100-linear calc(0 / 0) 0 0)'
+PASS Property color value 'color(rec2100-linear calc(50% + (sign(1em - 10px) * 10%)) 0 0 / 0.5)'
+PASS Property color value 'color(rec2100-linear 0.5 0 0 / calc(50% + (sign(1em - 10px) * 10%)))'
+PASS Property color value 'color(rec2100-pq 1.00 0.50 0.200)' [Rec BT.2100 PQ all numbers]
+PASS Property color value 'color(rec2100-pq 100% 50% 20%)' [Rec BT.2100 PQ all percent]
+PASS Property color value 'color(rec2100-pq 100% 0.5 20%)' [Rec BT.2100 PQ mixed number and percent]
+PASS Property color value 'color(rec2100-pq 1.00 50% 0.2)' [Rec BT.2100 PQ mixed number and percent 2]
+PASS Property color value 'color(rec2100-pq none none none)' [Rec BT.2100 PQ all none]
+PASS Property color value 'color(rec2100-pq 1.00 none 0.2)' [Rec BT.2100 PQ number and none]
+PASS Property color value 'color(rec2100-pq 100% none 20%)' [Rec BT.2100 PQ percent and none]
+PASS Property color value 'color(rec2100-pq 100% none 0.2)' [Rec BT.2100 PQ number, percent and none]
+PASS Property color value 'color(rec2100-pq 1.00 0.50 0.200 / 0.6)' [Rec BT.2100 PQ with alpha, all numbers]
+PASS Property color value 'color(rec2100-pq 100% 50% 20% / 60%)' [Rec BT.2100 PQ with alpha, all percent]
+PASS Property color value 'color(rec2100-pq 100% 0.5 20% / 0.6)' [Rec BT.2100 PQ with alpha, mixed number and percent]
+PASS Property color value 'color(rec2100-pq 1.00 50% 0.2 / 60%)' [Rec BT.2100 PQ with alpha, mixed number and percent 2]
+PASS Property color value 'color(rec2100-pq none none none / none)' [Rec BT.2100 PQ with alpha, all none]
+PASS Property color value 'color(rec2100-pq 1.00 none 0.2 / none)' [Rec BT.2100 PQ with alpha, number and none]
+PASS Property color value 'color(rec2100-pq 100% none 20% / 30%)' [Rec BT.2100 PQ with alpha, percent and none]
+PASS Property color value 'color(rec2100-pq 100% none 0.2 / 23.7%)' [Rec BT.2100 PQ with alpha, number, percent and none]
+PASS Property color value 'color(rec2100-hlg 1.00 0.50 0.200)' [Rec BT.2100 HLG all numbers]
+PASS Property color value 'color(rec2100-hlg 100% 50% 20%)' [Rec BT.2100 HLG all percent]
+PASS Property color value 'color(rec2100-hlg 100% 0.5 20%)' [Rec BT.2100 HLG mixed number and percent]
+PASS Property color value 'color(rec2100-hlg 1.00 50% 0.2)' [Rec BT.2100 HLG mixed number and percent 2]
+PASS Property color value 'color(rec2100-hlg none none none)' [Rec BT.2100 HLG all none]
+PASS Property color value 'color(rec2100-hlg 1.00 none 0.2)' [Rec BT.2100 HLG number and none]
+PASS Property color value 'color(rec2100-hlg 100% none 20%)' [Rec BT.2100 HLG percent and none]
+PASS Property color value 'color(rec2100-hlg 100% none 0.2)' [Rec BT.2100 HLG number, percent and none]
+PASS Property color value 'color(rec2100-hlg 1.00 0.50 0.200 / 0.6)' [Rec BT.2100 HLG with alpha, all numbers]
+PASS Property color value 'color(rec2100-hlg 100% 50% 20% / 60%)' [Rec BT.2100 HLG with alpha, all percent]
+PASS Property color value 'color(rec2100-hlg 100% 0.5 20% / 0.6)' [Rec BT.2100 HLG with alpha, mixed number and percent]
+PASS Property color value 'color(rec2100-hlg 1.00 50% 0.2 / 60%)' [Rec BT.2100 HLG with alpha, mixed number and percent 2]
+PASS Property color value 'color(rec2100-hlg none none none / none)' [Rec BT.2100 HLG with alpha, all none]
+PASS Property color value 'color(rec2100-hlg 1.00 none 0.2 / none)' [Rec BT.2100 HLG with alpha, number and none]
+PASS Property color value 'color(rec2100-hlg 100% none 20% / 30%)' [Rec BT.2100 HLG with alpha, percent and none]
+PASS Property color value 'color(rec2100-hlg 100% none 0.2 / 23.7%)' [Rec BT.2100 HLG with alpha, number, percent and none]
+PASS Property color value 'color(rec2100-linear 1.00 0.50 0.200)' [Rec BT.2100 Linear all numbers]
+PASS Property color value 'color(rec2100-linear 100% 50% 20%)' [Rec BT.2100 Linear all percent]
+PASS Property color value 'color(rec2100-linear 100% 0.5 20%)' [Rec BT.2100 Linear mixed number and percent]
+PASS Property color value 'color(rec2100-linear 1.00 50% 0.2)' [Rec BT.2100 Linear mixed number and percent 2]
+PASS Property color value 'color(rec2100-linear none none none)' [Rec BT.2100 Linear all none]
+PASS Property color value 'color(rec2100-linear 1.00 none 0.2)' [Rec BT.2100 Linear number and none]
+PASS Property color value 'color(rec2100-linear 100% none 20%)' [Rec BT.2100 Linear percent and none]
+PASS Property color value 'color(rec2100-linear 100% none 0.2)' [Rec BT.2100 Linear number, percent and none]
+PASS Property color value 'color(rec2100-linear 1.00 0.50 0.200 / 0.6)' [Rec BT.2100 Linear with alpha, all numbers]
+PASS Property color value 'color(rec2100-linear 100% 50% 20% / 60%)' [Rec BT.2100 Linear with alpha, all percent]
+PASS Property color value 'color(rec2100-linear 100% 0.5 20% / 0.6)' [Rec BT.2100 Linear with alpha, mixed number and percent]
+PASS Property color value 'color(rec2100-linear 1.00 50% 0.2 / 60%)' [Rec BT.2100 Linear with alpha, mixed number and percent 2]
+PASS Property color value 'color(rec2100-linear none none none / none)' [Rec BT.2100 Linear with alpha, all none]
+PASS Property color value 'color(rec2100-linear 1.00 none 0.2 / none)' [Rec BT.2100 Linear with alpha, number and none]
+PASS Property color value 'color(rec2100-linear 100% none 20% / 30%)' [Rec BT.2100 Linear with alpha, percent and none]
+PASS Property color value 'color(rec2100-linear 100% none 0.2 / 23.7%)' [Rec BT.2100 Linear with alpha, number, percent and none]
+PASS Property color value 'color(Rec2100-PQ 0.6 0.7 0.8)' [Different case for Rec BT.2100 PQ]
+PASS Property color value 'color(REC2100-hlg 0.6 0.7 0.8)' [Different case for Rec BT.2100 HLG]
+PASS Property color value 'color(rec2100-LINEAR 0.6 0.7 0.8)' [Different case for Rec BT.2100 Linear]
+

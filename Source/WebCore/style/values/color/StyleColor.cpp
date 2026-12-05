@@ -198,6 +198,21 @@ Color::Color(RelativeColor<ColorRGBFunction<ExtendedRec2020<float>>>&& relative)
 {
 }
 
+Color::Color(RelativeColor<ColorRGBFunction<ExtendedRec2100Linear<float>>>&& relative)
+    : value { makeIndirectColor(WTF::move(relative)) }
+{
+}
+
+Color::Color(RelativeColor<ColorRGBFunction<ExtendedRec2100HLG<float>>>&& relative)
+    : value { makeIndirectColor(WTF::move(relative)) }
+{
+}
+
+Color::Color(RelativeColor<ColorRGBFunction<ExtendedRec2100PQ<float>>>&& relative)
+    : value { makeIndirectColor(WTF::move(relative)) }
+{
+}
+
 Color::Color(RelativeColor<ColorRGBFunction<ExtendedSRGBA<float>>>&& relative)
     : value { makeIndirectColor(WTF::move(relative)) }
 {
@@ -305,6 +320,9 @@ bool Color::isRelativeColor() const
         || std::holds_alternative<UniqueRef<RelativeColor<ColorRGBFunction<ExtendedLinearDisplayP3<float>>>>>(value)
         || std::holds_alternative<UniqueRef<RelativeColor<ColorRGBFunction<ExtendedProPhotoRGB<float>>>>>(value)
         || std::holds_alternative<UniqueRef<RelativeColor<ColorRGBFunction<ExtendedRec2020<float>>>>>(value)
+        || std::holds_alternative<UniqueRef<RelativeColor<ColorRGBFunction<ExtendedRec2100Linear<float>>>>>(value)
+        || std::holds_alternative<UniqueRef<RelativeColor<ColorRGBFunction<ExtendedRec2100HLG<float>>>>>(value)
+        || std::holds_alternative<UniqueRef<RelativeColor<ColorRGBFunction<ExtendedRec2100PQ<float>>>>>(value)
         || std::holds_alternative<UniqueRef<RelativeColor<ColorRGBFunction<ExtendedSRGBA<float>>>>>(value)
         || std::holds_alternative<UniqueRef<RelativeColor<ColorRGBFunction<ExtendedLinearSRGBA<float>>>>>(value)
         || std::holds_alternative<UniqueRef<RelativeColor<ColorXYZFunction<XYZA<float, WhitePoint::D50>>>>>(value)

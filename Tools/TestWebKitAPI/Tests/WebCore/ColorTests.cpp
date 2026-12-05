@@ -770,7 +770,60 @@ TEST(Color, TransferFunctionsKeepTheSignOfExtendedComponents)
     expectRoundTrip.template operator()<ExtendedA98RGB<float>>();
     expectRoundTrip.template operator()<ExtendedProPhotoRGB<float>>();
     expectRoundTrip.template operator()<ExtendedRec2020<float>>();
+    expectRoundTrip.template operator()<ExtendedRec2100HLG<float>>();
+    expectRoundTrip.template operator()<ExtendedRec2100PQ<float>>();
     expectRoundTrip.template operator()<ExtendedSRGBA<float>>();
+}
+
+TEST(Color, Rec2100TransferFunctions)
+{
+    using PQ = ExtendedRec2100PQ<float>::TransferFunction;
+    using HLG = ExtendedRec2100HLG<float>::TransferFunction;
+
+    EXPECT_NEAR(PQ::toGammaEncoded(1.0f), 0.5807f, 0.0001f);
+    EXPECT_NEAR(PQ::toLinear(1.0f), 10000.0f / 203.0f, 0.001f);
+    EXPECT_NEAR(PQ::toLinear(0.0f), 0.0f, 0.000001f);
+    EXPECT_NEAR(HLG::toGammaEncoded(1.0f), 0.75f, 0.0001f);
+    EXPECT_NEAR(HLG::toGammaEncoded(0.18f), 0.38f, 0.002f);
+    EXPECT_NEAR(HLG::toLinear(0.0f), 0.0f, 0.000001f);
+
+    using ClampedPQ = Rec2100PQTransferFunction<float, TransferFunctionMode::Clamped>;
+    using ClampedHLG = Rec2100HLGTransferFunction<float, TransferFunctionMode::Clamped>;
+    EXPECT_NEAR(ClampedPQ::toLinear(1.0f), 1.0f, 0.000001f);
+    EXPECT_NEAR(ClampedPQ::toLinear(0.5f), PQ::toLinear(0.5f), 0.000001f);
+    EXPECT_NEAR(ClampedPQ::toLinear(-0.5f), 0.0f, 0.000001f);
+    EXPECT_NEAR(ClampedPQ::toGammaEncoded(1.0f), 0.5807f, 0.0001f);
+    EXPECT_NEAR(ClampedHLG::toLinear(1.0f), 1.0f, 0.000001f);
+    EXPECT_NEAR(ClampedHLG::toLinear(0.5f), HLG::toLinear(0.5f), 0.000001f);
+    EXPECT_NEAR(ClampedHLG::toLinear(-0.5f), 0.0f, 0.000001f);
+    EXPECT_NEAR(ClampedHLG::toGammaEncoded(1.0f), 0.75f, 0.0001f);
+
+    // Bounded rec2100 types round-trip within the SDR range, and clip above it.
+    EXPECT_NEAR(asColorComponents(convertColor<Rec2100PQ<float>>(Rec2100Linear<float> { 1.0f, 0.5f, 0.0f, 1.0f }).resolved())[0], 0.5807f, 0.0001f);
+    EXPECT_NEAR(asColorComponents(convertColor<Rec2100Linear<float>>(Rec2100PQ<float> { 0.9f, 0.5f, 0.0f, 1.0f }).resolved())[0], 1.0f, 0.000001f);
+}
+
+TEST(Color, Rec2100Conversions)
+{
+    auto expectComponentsNear = [](ColorComponents<float, 4> components, ColorComponents<float, 4> expected) {
+        for (size_t i = 0; i < 4; ++i)
+            EXPECT_NEAR(components[i], expected[i], 0.0001f);
+    };
+
+    expectComponentsNear(asColorComponents(convertColor<ExtendedRec2100PQ<float>>(SRGBA<float> { 1.0f, 1.0f, 1.0f, 1.0f }).resolved()), { 0.5807f, 0.5807f, 0.5807f, 1.0f });
+    expectComponentsNear(asColorComponents(convertColor<ExtendedRec2100HLG<float>>(SRGBA<float> { 1.0f, 1.0f, 1.0f, 1.0f }).resolved()), { 0.75f, 0.75f, 0.75f, 1.0f });
+    expectComponentsNear(asColorComponents(convertColor<ExtendedRec2100Linear<float>>(SRGBA<float> { 1.0f, 1.0f, 1.0f, 1.0f }).resolved()), { 1.0f, 1.0f, 1.0f, 1.0f });
+    expectComponentsNear(asColorComponents(convertColor<ExtendedSRGBA<float>>(ExtendedRec2100PQ<float> { 0.5807f, 0.5807f, 0.5807f, 1.0f }).resolved()), { 1.0f, 1.0f, 1.0f, 1.0f });
+
+    expectComponentsNear(asColorComponents(convertColor<ExtendedRec2100HLG<float>>(ExtendedRec2100PQ<float> { 0.5807f, 0.5807f, 0.5807f, 1.0f }).resolved()), { 0.75f, 0.75f, 0.75f, 1.0f });
+
+    auto linearRec2020 = ExtendedLinearRec2020<float> { 0.25f, 0.5f, 0.75f, 1.0f };
+    EXPECT_EQ(asColorComponents(convertColor<ExtendedRec2100Linear<float>>(linearRec2020).resolved()), asColorComponents(linearRec2020.resolved()));
+    EXPECT_EQ(asColorComponents(convertColor<ExtendedLinearRec2020<float>>(convertColor<ExtendedRec2100Linear<float>>(linearRec2020)).resolved()), asColorComponents(linearRec2020.resolved()));
+
+    auto rec2020 = ExtendedRec2020<float> { 0.25f, 0.5f, 0.75f, 1.0f };
+    expectComponentsNear(asColorComponents(convertColor<ExtendedRec2020<float>>(convertColor<ExtendedRec2100PQ<float>>(rec2020)).resolved()), asColorComponents(rec2020.resolved()));
+    expectComponentsNear(asColorComponents(convertColor<ExtendedRec2020<float>>(convertColor<ExtendedRec2100HLG<float>>(rec2020)).resolved()), asColorComponents(rec2020.resolved()));
 }
 
 TEST(Color, Rec2020TransferFunctionIsGamma24)
@@ -985,10 +1038,16 @@ TEST(Color, ConvertsWithoutXYZ)
     static_assert(ConvertsWithoutXYZ<LCHA<float>, Lab<float>>);
     static_assert(ConvertsWithoutXYZ<OKLCHA<float>, OKLab<float>>);
     static_assert(ConvertsWithoutXYZ<DisplayP3<float>, ExtendedLinearDisplayP3<float>>);
+    static_assert(ConvertsWithoutXYZ<ExtendedRec2100PQ<float>, ExtendedRec2100HLG<float>>);
+    static_assert(ConvertsWithoutXYZ<ExtendedRec2100PQ<float>, ExtendedRec2100Linear<float>>);
+    static_assert(ConvertsWithoutXYZ<ExtendedRec2020<float>, ExtendedRec2100Linear<float>>);
     static_assert(!ConvertsWithoutXYZ<SRGBA<float>, DisplayP3<float>>);
     static_assert(!ConvertsWithoutXYZ<Lab<float>, XYZA<float, WhitePoint::D50>>);
     static_assert(!ConvertsWithoutXYZ<OKLab<float>, Lab<float>>);
     static_assert(!ConvertsWithoutXYZ<HSLA<float>, OKLCHA<float>>);
+
+    static_assert(EquivalentRGBPrimaries<Rec2020Primaries, Rec2100Primaries>);
+    static_assert(!EquivalentRGBPrimaries<SRGBPrimaries, DisplayP3Primaries>);
 
     static_assert(std::same_as<XYZForColorType<HSLA<float>>, XYZA<float, WhitePoint::D65>>);
     static_assert(std::same_as<XYZForColorType<LCHA<float>>, XYZA<float, WhitePoint::D50>>);

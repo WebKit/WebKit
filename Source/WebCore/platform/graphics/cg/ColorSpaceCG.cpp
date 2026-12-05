@@ -92,6 +92,11 @@ CGColorSpaceRef extendedLinearDisplayP3ColorSpaceSingleton()
     return namedColorSpace<kCGColorSpaceExtendedLinearDisplayP3>();
 }
 
+CGColorSpaceRef extendedLinearITUR_2020ColorSpaceSingleton()
+{
+    return namedColorSpace<kCGColorSpaceExtendedLinearITUR_2020>();
+}
+
 CGColorSpaceRef extendedLinearSRGBColorSpaceSingleton()
 {
     return namedColorSpace<kCGColorSpaceExtendedLinearSRGB>();

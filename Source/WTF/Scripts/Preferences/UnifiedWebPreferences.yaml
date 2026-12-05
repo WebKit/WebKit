@@ -1221,6 +1221,14 @@ CSSRandomItemFunctionEnabled:
   humanReadableDescription: "Enable support for CSS Values and Units Module Level 5 random-item()"
   defaultValue: true
 
+CSSRec2100ColorSpacesEnabled:
+  type: bool
+  category: css
+  status: testable
+  humanReadableName: "CSS rec2100 color spaces"
+  humanReadableDescription: "Enable support for the rec2100-pq, rec2100-hlg and rec2100-linear color spaces in CSS color()"
+  defaultValue: false
+
 CSSRhythmicSizingEnabled:
   type: bool
   status: testable

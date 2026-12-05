@@ -118,6 +118,7 @@ CSSParserContext::CSSParserContext(const Settings& settings)
     , imageControlsEnabled { settings.imageControlsEnabled() }
 #endif
     , colorLayersEnabled { settings.cssColorLayersEnabled() }
+    , cssRec2100ColorSpacesEnabled { settings.cssRec2100ColorSpacesEnabled() }
     , cssPickerPseudoElementEnabled { settings.cssPickerPseudoElementEnabled() }
     , targetTextPseudoElementEnabled { settings.targetTextPseudoElementEnabled() }
     , htmlEnhancedSelectEnabled { settings.htmlEnhancedSelectEnabled() }
@@ -187,6 +188,7 @@ void add(Hasher& hasher, const CSSParserContext& context)
         context.imageControlsEnabled,
 #endif
         context.colorLayersEnabled,
+        context.cssRec2100ColorSpacesEnabled,
         context.cssPickerPseudoElementEnabled,
         context.targetTextPseudoElementEnabled,
         context.htmlEnhancedSelectEnabled,

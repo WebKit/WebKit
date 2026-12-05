@@ -75,6 +75,9 @@ private:
         UniqueRef<AbsoluteColor<ColorRGBFunction<ExtendedLinearDisplayP3<float>>>>,
         UniqueRef<AbsoluteColor<ColorRGBFunction<ExtendedProPhotoRGB<float>>>>,
         UniqueRef<AbsoluteColor<ColorRGBFunction<ExtendedRec2020<float>>>>,
+        UniqueRef<AbsoluteColor<ColorRGBFunction<ExtendedRec2100Linear<float>>>>,
+        UniqueRef<AbsoluteColor<ColorRGBFunction<ExtendedRec2100HLG<float>>>>,
+        UniqueRef<AbsoluteColor<ColorRGBFunction<ExtendedRec2100PQ<float>>>>,
         UniqueRef<AbsoluteColor<ColorRGBFunction<ExtendedSRGBA<float>>>>,
         UniqueRef<AbsoluteColor<ColorRGBFunction<ExtendedLinearSRGBA<float>>>>,
         UniqueRef<AbsoluteColor<ColorXYZFunction<XYZA<float, WhitePoint::D50>>>>,
@@ -91,6 +94,9 @@ private:
         UniqueRef<RelativeColor<ColorRGBFunction<ExtendedLinearDisplayP3<float>>>>,
         UniqueRef<RelativeColor<ColorRGBFunction<ExtendedProPhotoRGB<float>>>>,
         UniqueRef<RelativeColor<ColorRGBFunction<ExtendedRec2020<float>>>>,
+        UniqueRef<RelativeColor<ColorRGBFunction<ExtendedRec2100Linear<float>>>>,
+        UniqueRef<RelativeColor<ColorRGBFunction<ExtendedRec2100HLG<float>>>>,
+        UniqueRef<RelativeColor<ColorRGBFunction<ExtendedRec2100PQ<float>>>>,
         UniqueRef<RelativeColor<ColorRGBFunction<ExtendedSRGBA<float>>>>,
         UniqueRef<RelativeColor<ColorRGBFunction<ExtendedLinearSRGBA<float>>>>,
         UniqueRef<RelativeColor<ColorXYZFunction<XYZA<float, WhitePoint::D50>>>>,
@@ -124,6 +130,9 @@ public:
     explicit Color(AbsoluteColor<ColorRGBFunction<ExtendedLinearDisplayP3<float>>>&&);
     explicit Color(AbsoluteColor<ColorRGBFunction<ExtendedProPhotoRGB<float>>>&&);
     explicit Color(AbsoluteColor<ColorRGBFunction<ExtendedRec2020<float>>>&&);
+    explicit Color(AbsoluteColor<ColorRGBFunction<ExtendedRec2100Linear<float>>>&&);
+    explicit Color(AbsoluteColor<ColorRGBFunction<ExtendedRec2100HLG<float>>>&&);
+    explicit Color(AbsoluteColor<ColorRGBFunction<ExtendedRec2100PQ<float>>>&&);
     explicit Color(AbsoluteColor<ColorRGBFunction<ExtendedSRGBA<float>>>&&);
     explicit Color(AbsoluteColor<ColorRGBFunction<ExtendedLinearSRGBA<float>>>&&);
     explicit Color(AbsoluteColor<ColorXYZFunction<XYZA<float, WhitePoint::D50>>>&&);
@@ -140,6 +149,9 @@ public:
     explicit Color(RelativeColor<ColorRGBFunction<ExtendedLinearDisplayP3<float>>>&&);
     explicit Color(RelativeColor<ColorRGBFunction<ExtendedProPhotoRGB<float>>>&&);
     explicit Color(RelativeColor<ColorRGBFunction<ExtendedRec2020<float>>>&&);
+    explicit Color(RelativeColor<ColorRGBFunction<ExtendedRec2100Linear<float>>>&&);
+    explicit Color(RelativeColor<ColorRGBFunction<ExtendedRec2100HLG<float>>>&&);
+    explicit Color(RelativeColor<ColorRGBFunction<ExtendedRec2100PQ<float>>>&&);
     explicit Color(RelativeColor<ColorRGBFunction<ExtendedSRGBA<float>>>&&);
     explicit Color(RelativeColor<ColorRGBFunction<ExtendedLinearSRGBA<float>>>&&);
     explicit Color(RelativeColor<ColorXYZFunction<XYZA<float, WhitePoint::D50>>>&&);

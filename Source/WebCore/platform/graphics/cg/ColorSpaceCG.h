@@ -92,6 +92,14 @@ template<> struct CGColorSpaceMapping<ColorSpaceName::ExtendedLinearDisplayP3> {
     }
 };
 
+WEBCORE_EXPORT CGColorSpaceRef extendedLinearITUR_2020ColorSpaceSingleton();
+template<> struct CGColorSpaceMapping<ColorSpaceName::ExtendedRec2100Linear> {
+    static CGColorSpaceRef colorSpaceSingleton()
+    {
+        return extendedLinearITUR_2020ColorSpaceSingleton();
+    }
+};
+
 WEBCORE_EXPORT CGColorSpaceRef extendedLinearSRGBColorSpaceSingleton();
 template<> struct CGColorSpaceMapping<ColorSpaceName::ExtendedLinearSRGB> {
     static CGColorSpaceRef colorSpaceSingleton()
@@ -165,6 +173,9 @@ template<> struct CGColorSpaceMapping<ColorSpaceName::OKLab> { };
 template<> struct CGColorSpaceMapping<ColorSpaceName::OKLCH> { };
 template<> struct CGColorSpaceMapping<ColorSpaceName::XYZ_D65> { };
 
+template<> struct CGColorSpaceMapping<ColorSpaceName::ExtendedRec2100HLG> { };
+template<> struct CGColorSpaceMapping<ColorSpaceName::ExtendedRec2100PQ> { };
+
 
 WEBCORE_EXPORT std::optional<ColorSpaceName> colorSpaceForCGColorSpace(CGColorSpaceRef);
 
@@ -205,6 +216,12 @@ inline CGColorSpaceRef cachedNullableCGColorSpaceSingleton(ColorSpaceName colorS
         return cachedNullableCGColorSpaceSingleton<ColorSpaceName::ExtendedProPhotoRGB>();
     case ColorSpaceName::ExtendedRec2020:
         return cachedNullableCGColorSpaceSingleton<ColorSpaceName::ExtendedRec2020>();
+    case ColorSpaceName::ExtendedRec2100HLG:
+        return cachedNullableCGColorSpaceSingleton<ColorSpaceName::ExtendedRec2100HLG>();
+    case ColorSpaceName::ExtendedRec2100Linear:
+        return cachedNullableCGColorSpaceSingleton<ColorSpaceName::ExtendedRec2100Linear>();
+    case ColorSpaceName::ExtendedRec2100PQ:
+        return cachedNullableCGColorSpaceSingleton<ColorSpaceName::ExtendedRec2100PQ>();
     case ColorSpaceName::ExtendedSRGB:
         return cachedNullableCGColorSpaceSingleton<ColorSpaceName::ExtendedSRGB>();
     case ColorSpaceName::HSL:

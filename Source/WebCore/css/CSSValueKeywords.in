@@ -1694,6 +1694,9 @@ display-p3
 display-p3-linear
 prophoto-rgb
 // rec2020
+rec2100-hlg
+rec2100-linear
+rec2100-pq
 // sRGB
 srgb-linear
 xyz

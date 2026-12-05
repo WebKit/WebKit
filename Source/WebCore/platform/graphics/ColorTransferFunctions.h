@@ -108,6 +108,20 @@ struct SRGBTransferFunction : PiecewiseTransferFunction<T, mode, ParametricTrans
     .exponent = 2.4,
 }> { };
 
+// https://drafts.csswg.org/css-color-hdr-1/#valdef-color-rec2100-pq
+template<typename T, TransferFunctionMode mode>
+struct Rec2100PQTransferFunction {
+    static T toGammaEncoded(T);
+    static T toLinear(T);
+};
+
+// https://drafts.csswg.org/css-color-hdr-1/#valdef-color-rec2100-hlg
+template<typename T, TransferFunctionMode mode>
+struct Rec2100HLGTransferFunction {
+    static T toGammaEncoded(T);
+    static T toLinear(T);
+};
+
 template<typename T, TransferFunctionMode mode, ParametricTransferFunction<T> parameters>
 T PiecewiseTransferFunction<T, mode, parameters>::toGammaEncoded(T c)
 {
@@ -123,6 +137,77 @@ T PiecewiseTransferFunction<T, mode, parameters>::toLinear(T c)
 {
     auto magnitude = std::abs(c);
     T result = magnitude <= parameters.threshold ? c / parameters.slope : std::copysign(std::pow((magnitude + parameters.offset) / parameters.scale, parameters.exponent), c);
+    if constexpr (mode == TransferFunctionMode::Clamped)
+        return clampTo<T>(result, 0, 1);
+    return result;
+}
+
+struct Rec2100PQConstants {
+    static constexpr double n = 2610.0 / 16384.0;
+    static constexpr double m = 2523.0 / 32.0;
+    static constexpr double c1 = 3424.0 / 4096.0;
+    static constexpr double c2 = 2413.0 / 128.0;
+    static constexpr double c3 = 2392.0 / 128.0;
+
+    // Ratio of HDR reference white (203 cd/m²) to PQ peak (10,000 cd/m²).
+    static constexpr double referenceWhiteToPeak = 203.0 / 10000.0;
+};
+
+template<typename T, TransferFunctionMode mode>
+T Rec2100PQTransferFunction<T, mode>::toGammaEncoded(T c)
+{
+    using C = Rec2100PQConstants;
+
+    auto xn = std::pow(std::abs(c) * C::referenceWhiteToPeak, C::n);
+    T result = std::copysign(std::pow((C::c1 + C::c2 * xn) / (1 + C::c3 * xn), C::m), c);
+    if constexpr (mode == TransferFunctionMode::Clamped)
+        return clampTo<T>(result, 0, 1);
+    return result;
+}
+
+template<typename T, TransferFunctionMode mode>
+T Rec2100PQTransferFunction<T, mode>::toLinear(T c)
+{
+    using C = Rec2100PQConstants;
+
+    auto xm = std::pow(std::abs(c), 1 / C::m);
+    auto x = std::pow(std::max(xm - C::c1, 0.0) / (C::c2 - C::c3 * xm), 1 / C::n);
+    T result = std::copysign(x / C::referenceWhiteToPeak, c);
+    if constexpr (mode == TransferFunctionMode::Clamped)
+        return clampTo<T>(result, 0, 1);
+    return result;
+}
+
+struct Rec2100HLGConstants {
+    static constexpr double a = 0.17883277;
+    static constexpr double b = 1 - 4 * a;
+    static constexpr double c = 0.55991073;
+
+    // Scales scene light so that 18% grey encodes to 0.38 and media white to 0.75.
+    static constexpr double scale = 3.7743;
+};
+
+template<typename T, TransferFunctionMode mode>
+T Rec2100HLGTransferFunction<T, mode>::toGammaEncoded(T c)
+{
+    using C = Rec2100HLGConstants;
+
+    double e = std::abs(c) / C::scale;
+    double encoded = e <= 1.0 / 12.0 ? std::sqrt(3 * e) : C::a * std::log(12 * e - C::b) + C::c;
+    T result = std::copysign(encoded, c);
+    if constexpr (mode == TransferFunctionMode::Clamped)
+        return clampTo<T>(result, 0, 1);
+    return result;
+}
+
+template<typename T, TransferFunctionMode mode>
+T Rec2100HLGTransferFunction<T, mode>::toLinear(T c)
+{
+    using C = Rec2100HLGConstants;
+
+    double e = std::abs(c);
+    double linear = e <= 0.5 ? e * e / 3 : (std::exp((e - C::c) / C::a) + C::b) / 12;
+    T result = std::copysign(linear * C::scale, c);
     if constexpr (mode == TransferFunctionMode::Clamped)
         return clampTo<T>(result, 0, 1);
     return result;

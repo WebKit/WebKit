@@ -170,6 +170,12 @@ ASCIILiteral serialization(ColorSpaceName colorSpace)
     case ColorSpaceName::Rec2020:
     case ColorSpaceName::ExtendedRec2020:
         return "rec2020"_s;
+    case ColorSpaceName::ExtendedRec2100HLG:
+        return "rec2100-hlg"_s;
+    case ColorSpaceName::ExtendedRec2100Linear:
+        return "rec2100-linear"_s;
+    case ColorSpaceName::ExtendedRec2100PQ:
+        return "rec2100-pq"_s;
     case ColorSpaceName::SRGB:
     case ColorSpaceName::ExtendedSRGB:
         return "srgb"_s;

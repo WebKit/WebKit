@@ -215,6 +215,8 @@ struct MetalColorSource {
     MetalTransferFunction transferFunction;
 };
 
+template<typename ColorType> concept HasParametricTransferFunction = !RGBGammaEncodedColorType<ColorType> || requires { ColorType::TransferFunction::parametric; };
+
 template<typename ColorType> static MetalColorSource metalColorSource()
 {
     if constexpr (RGBColorType<ColorType>) {
@@ -271,30 +273,34 @@ std::optional<MetalColorConversionUniforms> makeMetalColorConversionUniforms(Col
     if (!destination)
         return std::nullopt;
 
-    return callWithColorType<float>(sourceColorSpace, [&]<typename ColorType> -> MetalColorConversionUniforms {
-        auto source = metalColorSource<ColorType>();
-        constexpr auto componentInfo = ColorType::Model::componentInfo;
+    return callWithColorType<float>(sourceColorSpace, [&]<typename ColorType> -> std::optional<MetalColorConversionUniforms> {
+        if constexpr (!HasParametricTransferFunction<ColorType>)
+            return std::nullopt;
+        else {
+            auto source = metalColorSource<ColorType>();
+            constexpr auto componentInfo = ColorType::Model::componentInfo;
 
-        int32_t hueIndex = -1;
-        for (int32_t i = 0; i < 3; ++i) {
-            if (componentInfo[i].type == ColorComponentType::Angle)
-                hueIndex = i;
+            int32_t hueIndex = -1;
+            for (int32_t i = 0; i < 3; ++i) {
+                if (componentInfo[i].type == ColorComponentType::Angle)
+                    hueIndex = i;
+            }
+
+            return MetalColorConversionUniforms {
+                source.toXYZD65,
+                destination->fromXYZD65,
+                toMetal(OKLabConstants::okLabToNonLinearLMS),
+                { componentInfo[0].min, componentInfo[1].min, componentInfo[2].min },
+                { componentInfo[0].max, componentInfo[1].max, componentInfo[2].max },
+                { D50WhitePoint[0], D50WhitePoint[1], D50WhitePoint[2] },
+                source.transferFunction,
+                destination->transferFunction,
+                LabConstants::epsilon,
+                LabConstants::kappa,
+                hueIndex,
+                source.model,
+            };
         }
-
-        return {
-            source.toXYZD65,
-            destination->fromXYZD65,
-            toMetal(OKLabConstants::okLabToNonLinearLMS),
-            { componentInfo[0].min, componentInfo[1].min, componentInfo[2].min },
-            { componentInfo[0].max, componentInfo[1].max, componentInfo[2].max },
-            { D50WhitePoint[0], D50WhitePoint[1], D50WhitePoint[2] },
-            source.transferFunction,
-            destination->transferFunction,
-            LabConstants::epsilon,
-            LabConstants::kappa,
-            hueIndex,
-            source.model,
-        };
     });
 }
 

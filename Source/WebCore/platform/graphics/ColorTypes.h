@@ -63,6 +63,7 @@ template<typename ColorType> concept RGBBoundedColorType = UsesBoundedRGBModel<C
 template<typename ColorType> concept RGBGammaEncodedColorType = RGBColorType<ColorType> && HasLinearCounterpartMember<ColorType>;
 template<typename ColorType> concept RGBLinearEncodedColorType = RGBColorType<ColorType> && !HasLinearCounterpartMember<ColorType>;
 
+template<typename Primaries1, typename Primaries2> concept EquivalentRGBPrimaries = (Primaries1::whitePoint == Primaries2::whitePoint) && (Primaries1::linearToXYZ == Primaries2::linearToXYZ) && (Primaries1::xyzToLinear == Primaries2::xyzToLinear);
 template<typename ColorType1, typename ColorType2> concept SameRGBTypeFamily = RGBColorType<ColorType1> && RGBColorType<ColorType2> && std::same_as<typename ColorType1::Primaries, typename ColorType2::Primaries>;
 template<typename ColorType1, typename ColorType2> concept SameRGBGammaEncoding = RGBGammaEncodedColorType<ColorType1> && RGBGammaEncodedColorType<ColorType2> && std::same_as<typename ColorType1::Primaries, typename ColorType2::Primaries> && std::same_as<typename ColorType1::template TransferFunctionWithMode<TransferFunctionMode::Unclamped>, typename ColorType2::template TransferFunctionWithMode<TransferFunctionMode::Unclamped>>;
 
@@ -433,6 +434,17 @@ template<typename T> using Rec2020 = BoundedGammaEncoded<T, Rec2020Primaries, Re
 template<typename T> using LinearRec2020 = BoundedLinearEncoded<T, Rec2020Primaries>;
 template<typename T> using ExtendedRec2020 = ExtendedGammaEncoded<T, Rec2020Primaries, Rec2020TransferFunction>;
 template<typename T> using ExtendedLinearRec2020 = ExtendedLinearEncoded<T, Rec2020Primaries>;
+
+
+// https://drafts.csswg.org/css-color-hdr-1/#predefined-HDR
+struct Rec2100Primaries : Rec2020Primaries { };
+
+template<typename T> using Rec2100Linear = BoundedLinearEncoded<T, Rec2100Primaries>;
+template<typename T> using Rec2100PQ = BoundedGammaEncoded<T, Rec2100Primaries, Rec2100PQTransferFunction>;
+template<typename T> using Rec2100HLG = BoundedGammaEncoded<T, Rec2100Primaries, Rec2100HLGTransferFunction>;
+template<typename T> using ExtendedRec2100Linear = ExtendedLinearEncoded<T, Rec2100Primaries>;
+template<typename T> using ExtendedRec2100PQ = ExtendedGammaEncoded<T, Rec2100Primaries, Rec2100PQTransferFunction>;
+template<typename T> using ExtendedRec2100HLG = ExtendedGammaEncoded<T, Rec2100Primaries, Rec2100HLGTransferFunction>;
 
 
 // MARK: - Lab Color Type.
