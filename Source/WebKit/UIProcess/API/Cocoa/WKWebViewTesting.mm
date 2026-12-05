@@ -994,6 +994,17 @@ static void dumpCALayer(TextStream& ts, CALayer *layer, bool traverse, _WKCALaye
     return _page && protect(protect(_page->legacyMainFrameProcess())->throttler())->isDropNearSuspendedAssertionTimerActiveForTesting();
 }
 
+- (void)_forceWebProcessToTaskSuspendForTesting:(pid_t)processIdentifier
+{
+    if (!_page)
+        return;
+
+    _page->forEachWebContentProcess([&](auto& process, auto) {
+        if (process.processID() == processIdentifier)
+            protect(process.throttler())->invalidateAllActivitiesAndDropAssertion();
+    });
+}
+
 - (void)_setJetsamBoostEnabledForTesting:(BOOL)enabled
 {
 #if PLATFORM(MAC) && USE(RUNNINGBOARD)

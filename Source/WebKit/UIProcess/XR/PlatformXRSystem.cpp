@@ -111,7 +111,7 @@ void PlatformXRSystem::ensureImmersiveSessionActivity()
     constexpr ASCIILiteral activityName = "XR immersive session"_s;
 
     if (siteIsolationEnabled) {
-        if (std::holds_alternative<Ref<ProcessActivityGroup>>(m_immersiveSessionActivity))
+        if (auto* activityGroup = std::get_if<Ref<ProcessActivityGroup>>(&m_immersiveSessionActivity); activityGroup && (*activityGroup)->isValid())
             return;
         m_immersiveSessionActivity = protect(page->activityGroupContext())->foregroundProcessActivityGroup(activityName);
         return;

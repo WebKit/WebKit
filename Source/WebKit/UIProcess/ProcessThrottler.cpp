@@ -150,7 +150,7 @@ ProcessThrottler::ProcessThrottler(AuxiliaryProcessProxy& process, bool shouldTa
 
 ProcessThrottler::~ProcessThrottler()
 {
-    invalidateAllActivities();
+    invalidateAllActivities(ShouldNotifyProcess::No);
 }
 
 NEVER_INLINE static void crashDueToApplicationCallingMainThreadOnlyWebKitAPIFromBackgroundThread()
@@ -219,16 +219,24 @@ void ProcessThrottler::removeActivity(Activity& activity)
     updateThrottleStateIfNeeded({ });
 }
 
-void ProcessThrottler::invalidateAllActivities()
+void ProcessThrottler::invalidateAllActivities(ShouldNotifyProcess shouldNotifyProcess)
 {
     assertIfCalledFromBackgroundThread();
 
     PROCESSTHROTTLER_RELEASE_LOG("invalidateAllActivities: BEGIN (foregroundActivityCount: %u, backgroundActivityCount: %u)", m_foregroundActivities.computeSize(), m_backgroundActivities.computeSize());
-    while (!m_foregroundActivities.computeIsEmpty())
+    bool didInvalidateActivity = false;
+    while (!m_foregroundActivities.computeIsEmpty()) {
+        didInvalidateActivity = true;
         Ref { *m_foregroundActivities.begin() }->invalidate(ProcessThrottlerActivity::ForceEnableActivityLogging::Yes);
-    while (!m_backgroundActivities.computeIsEmpty())
+    }
+    while (!m_backgroundActivities.computeIsEmpty()) {
+        didInvalidateActivity = true;
         Ref { *m_backgroundActivities.begin() }->invalidate(ProcessThrottlerActivity::ForceEnableActivityLogging::Yes);
+    }
     PROCESSTHROTTLER_RELEASE_LOG("invalidateAllActivities: END");
+
+    if (didInvalidateActivity && shouldNotifyProcess == ShouldNotifyProcess::Yes)
+        protect(m_process)->didInvalidateAllActivities();
 }
 
 void ProcessThrottler::invalidateAllActivitiesAndDropAssertion()

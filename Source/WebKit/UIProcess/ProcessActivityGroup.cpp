@@ -46,14 +46,13 @@ ProcessActivityGroup::ProcessActivityGroup(ProcessActivityGroupContext& context,
 {
     auto processes = context.activityTargets();
     for (Ref process : processes) {
-        m_activities.ensure(process->coreProcessIdentifier(), [&] {
-            return createActivity(process);
-        });
+        if (!m_activities.contains(process->coreProcessIdentifier()))
+            addActivity(process);
     }
 
     context.addProcessActivityGroup(*this);
 
-    if (m_timeout)
+    if (m_isValid && m_timeout)
         m_timer.startOneShot(*m_timeout);
 }
 
@@ -70,21 +69,43 @@ Ref<ProcessThrottler::Activity> ProcessActivityGroup::createActivity(WebProcessP
     return protect(process.throttler())->backgroundActivity(m_name);
 }
 
-void ProcessActivityGroup::addActivityForTarget(WebProcessProxy& target)
+void ProcessActivityGroup::addActivity(WebProcessProxy& target)
 {
-    if (m_timeout.has_value() && !m_timer.isActive()) {
-        // The timer has fired, so we should not add new activities.
+    if (!m_isValid)
+        return;
+
+    Ref activity = createActivity(target);
+    // If a live process's throttler refuses activities (e.g. iOS suspension), invalidate the group.
+    // Exited processes are ignored here because they are about to be removed from the page.
+    if (!activity->isValid() && !target.wasTerminated()) {
+        invalidate();
         return;
     }
+    m_activities.set(target.coreProcessIdentifier(), WTF::move(activity));
+}
 
-    auto identifier = target.coreProcessIdentifier();
-    if (auto it = m_activities.find(identifier); it != m_activities.end() && it->value->isValid())
+void ProcessActivityGroup::addActivityForTarget(WebProcessProxy& target)
+{
+    if (!m_isValid)
         return;
-    m_activities.set(identifier, createActivity(target));
+
+    if (m_activities.contains(target.coreProcessIdentifier()))
+        return;
+    addActivity(target);
+}
+
+void ProcessActivityGroup::invalidate()
+{
+    m_isValid = false;
+    m_activities.clear();
+    m_timer.stop();
 }
 
 void ProcessActivityGroup::updateTargets(const Vector<Ref<WebProcessProxy>>& targets)
 {
+    if (!m_isValid)
+        return;
+
     HashSet<WebCore::ProcessIdentifier> identifiers;
     for (Ref target : targets)
         identifiers.add(target->coreProcessIdentifier());
@@ -97,7 +118,13 @@ void ProcessActivityGroup::updateTargets(const Vector<Ref<WebProcessProxy>>& tar
 
 void ProcessActivityGroup::activityTimedOut()
 {
-    m_activities.clear();
+    invalidate();
+}
+
+bool ProcessActivityGroup::hasInvalidActivityForProcess(WebCore::ProcessIdentifier identifier) const
+{
+    auto it = m_activities.find(identifier);
+    return it != m_activities.end() && !it->value->isValid();
 }
 
 ProcessActivityGroupContext::ProcessActivityGroupContext() = default;
@@ -133,6 +160,21 @@ void ProcessActivityGroupContext::didAddActivityTarget(WebProcessProxy& target)
     m_processActivityGroups.forEach([&](auto& activityGroup) {
         activityGroup.addActivityForTarget(target);
     });
+}
+
+bool ProcessActivityGroupContext::processDidLoseActivities(WebProcessProxy& process)
+{
+    // processDidLoseActivities() runs one run loop turn after activities are invalidated. Check
+    // hasInvalidActivityForProcess() so we do not invalidate a group created during that delay.
+    auto identifier = process.coreProcessIdentifier();
+    bool didInvalidateGroup = false;
+    m_processActivityGroups.forEach([&](auto& activityGroup) {
+        if (activityGroup.hasInvalidActivityForProcess(identifier)) {
+            activityGroup.invalidate();
+            didInvalidateGroup = true;
+        }
+    });
+    return didInvalidateGroup;
 }
 
 void ProcessActivityGroupContext::activityTargetsDidChange()

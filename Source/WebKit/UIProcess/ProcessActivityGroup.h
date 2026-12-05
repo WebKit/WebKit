@@ -52,6 +52,7 @@ public:
 
     void didAddActivityTarget(WebProcessProxy&);
     void activityTargetsDidChange();
+    bool processDidLoseActivities(WebProcessProxy&);
 
     void addProcessActivityGroup(ProcessActivityGroup&);
     void removeProcessActivityGroup(ProcessActivityGroup&);
@@ -71,12 +72,17 @@ public:
     void addActivityForTarget(WebProcessProxy&);
     void updateTargets(const Vector<Ref<WebProcessProxy>>&);
 
+    bool isValid() const { return m_isValid; }
+    void invalidate();
+    bool hasInvalidActivityForProcess(WebCore::ProcessIdentifier) const;
+
     unsigned processActivityGroupSizeForTesting() const { return m_activities.size(); }
 
 private:
     ProcessActivityGroup(ProcessActivityGroupContext&, ASCIILiteral name, ProcessThrottlerActivityType, std::optional<Seconds> timeout);
 
     Ref<ProcessThrottler::Activity> createActivity(WebProcessProxy&);
+    void addActivity(WebProcessProxy&);
     void activityTimedOut();
 
     WeakPtr<ProcessActivityGroupContext> m_context;
@@ -85,6 +91,7 @@ private:
     HashMap<WebCore::ProcessIdentifier, Ref<ProcessThrottlerActivity>> m_activities;
     RunLoop::Timer m_timer;
     std::optional<Seconds> m_timeout;
+    bool m_isValid { true };
 };
 
 }
