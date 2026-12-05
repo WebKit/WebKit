@@ -30,7 +30,7 @@
 #include <JavaScriptCore/Weak.h>
 #include <wtf/DoublyLinkedList.h>
 #include <wtf/Forward.h>
-#include <wtf/ListHashSet.h>
+#include <wtf/OrderedHashSet.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/URL.h>
 #include <wtf/text/TextPosition.h>
@@ -387,7 +387,7 @@ private:
     HashMap<SourceID, LineToBreakpointsMap> m_breakpointsForSourceID;
     HashSet<Ref<Breakpoint>> m_breakpoints;
     RefPtr<Breakpoint> m_specialBreakpoint;
-    ListHashSet<Ref<Breakpoint>> m_deferredBreakpoints;
+    OrderedHashSet<Ref<Breakpoint>> m_deferredBreakpoints;
     BreakpointID m_pausingBreakpointID;
 
     RefPtr<Breakpoint> m_pauseOnAllExceptionsBreakpoint;
