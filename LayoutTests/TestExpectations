@@ -132,6 +132,8 @@ media/modern-media-controls/overflow-support [ Skip ]
 media/modern-media-controls/visionos-inline-media-controls [ Skip ]
 media/wireless-route-monitoring.html [ Skip ]
 http/tests/media/modern-media-controls/overflow-support [ Skip ]
+# GStreamer only: an MPEG-TS file as a plain media source, not through MSE or HLS.
+http/tests/media/media-load-mpegts-teletext.html [ Skip ]
 media/modern-media-controls/tracks-support [ Skip ]
 fast/text-autosizing [ Skip ]
 fast/css/variables/env/ios [ Skip ]
