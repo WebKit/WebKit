@@ -656,6 +656,9 @@ media/media-source/media-source-inband-cea608-track.html [ Pass ]
 
 media/media-source/media-source-video-seek-pause.html [ Failure Pass ]
 
+# MPEG-TS file with two audio streams as a plain media source
+http/tests/media/media-mpegts-audio-tracks.html [ Pass ]
+
 # GStreamer incorrectly demux the webm and creates gaps.
 webkit.org/b/266195 media/media-source/media-managedmse-multipletracks-bufferedchange.html [ Failure ]
 
