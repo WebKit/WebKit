@@ -40,7 +40,7 @@ static constexpr auto ALG256 = "A256KW"_s;
 
 NODELETE static inline bool usagesAreInvalidForCryptoAlgorithmAESKW(CryptoKeyUsageBitmap usages)
 {
-    return usages & (CryptoKeyUsageSign | CryptoKeyUsageVerify | CryptoKeyUsageDeriveKey | CryptoKeyUsageDeriveBits | CryptoKeyUsageEncrypt | CryptoKeyUsageDecrypt);
+    return usages & (CryptoKeyUsageSign | CryptoKeyUsageVerify | CryptoKeyUsageDeriveKey | CryptoKeyUsageDeriveBits | CryptoKeyUsageEncrypt | CryptoKeyUsageDecrypt | CryptoKeyUsageEncapsulationUsages);
 }
 
 Ref<CryptoAlgorithm> CryptoAlgorithmAESKW::create()

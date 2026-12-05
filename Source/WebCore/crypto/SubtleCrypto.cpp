@@ -438,6 +438,14 @@ NODELETE static CryptoKeyUsageBitmap toCryptoKeyUsageBitmap(CryptoKeyUsage usage
         return CryptoKeyUsageWrapKey;
     case CryptoKeyUsage::UnwrapKey:
         return CryptoKeyUsageUnwrapKey;
+    case CryptoKeyUsage::EncapsulateKey:
+        return CryptoKeyUsageEncapsulateKey;
+    case CryptoKeyUsage::EncapsulateBits:
+        return CryptoKeyUsageEncapsulateBits;
+    case CryptoKeyUsage::DecapsulateKey:
+        return CryptoKeyUsageDecapsulateKey;
+    case CryptoKeyUsage::DecapsulateBits:
+        return CryptoKeyUsageDecapsulateBits;
     }
 
     RELEASE_ASSERT_NOT_REACHED();
