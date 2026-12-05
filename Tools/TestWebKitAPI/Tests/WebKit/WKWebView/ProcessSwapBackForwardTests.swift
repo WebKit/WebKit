@@ -338,6 +338,21 @@ struct ProcessSwapBackForwardTests {
     #endif
     @Test(arguments: [false, true])
     func goingBackToCOOPPageAfterItsProcessExited(siteIsolationEnabled: Bool) async throws {
+        try await Self.goingBackToCOOPPageAfterItsProcessExited(siteIsolationEnabled: siteIsolationEnabled, clearBackForwardCache: false)
+    }
+
+    #if hasAttribute(diagnose)
+    @diagnose(DeprecatedDeclaration, as: ignored, reason: "Intentionally uses a custom process pool")
+    #endif
+    @Test(arguments: [false, true])
+    func goingBackToCOOPPageAfterBackForwardCacheDroppedItsProcess(siteIsolationEnabled: Bool) async throws {
+        try await Self.goingBackToCOOPPageAfterItsProcessExited(siteIsolationEnabled: siteIsolationEnabled, clearBackForwardCache: true)
+    }
+
+    #if hasAttribute(diagnose)
+    @diagnose(DeprecatedDeclaration, as: ignored, reason: "Intentionally uses a custom process pool")
+    #endif
+    private static func goingBackToCOOPPageAfterItsProcessExited(siteIsolationEnabled: Bool, clearBackForwardCache: Bool) async throws {
         var server = try HTTPServer(protocol: .httpsProxy) { Self.coopRoutes }
 
         try await server.run { serverConfiguration in
@@ -357,6 +372,9 @@ struct ProcessSwapBackForwardTests {
             try await navigationDelegate.waitForDidFinishNavigation()
             #expect(webView._webProcessIdentifier != coopProcessIdentifier)
 
+            if clearBackForwardCache {
+                webView._clearBackForwardCache()
+            }
             try await Self.terminate(coopProcessIdentifier, in: processPool)
 
             try await Self.expectGoingBackLoadsCOOPPageInProvisionalProcess(webView: webView, navigationDelegate: navigationDelegate)
@@ -381,9 +399,13 @@ struct ProcessSwapBackForwardTests {
 
             webView.load(URLRequest(url: try #require(URL(string: "https://example.com/coop"))))
             try await navigationDelegate.waitForDidFinishNavigation()
+            let coopProcessIdentifier = webView._webProcessIdentifier
 
             webView.load(URLRequest(url: try #require(URL(string: "https://webkit.org/other"))))
             try await navigationDelegate.waitForDidFinishNavigation()
+            #expect(webView._webProcessIdentifier != coopProcessIdentifier)
+
+            try await Self.waitForExit(coopProcessIdentifier)
 
             try await Self.expectGoingBackLoadsCOOPPageInProvisionalProcess(webView: webView, navigationDelegate: navigationDelegate)
         }
@@ -471,10 +493,14 @@ struct ProcessSwapBackForwardTests {
     @diagnose(DeprecatedDeclaration, as: ignored, reason: "Intentionally uses a custom process pool")
     #endif
     private static func terminate(_ processIdentifier: pid_t, in processPool: WKProcessPool) async throws {
-        let processCount = processPool._webProcessCountIgnoringPrewarmedAndCached()
         kill(processIdentifier, SIGKILL)
-        try await waitForCondition("the process pool to drop the exited process") {
-            processPool._webProcessCountIgnoringPrewarmedAndCached() < processCount
+        try await waitForExit(processIdentifier)
+        processPool._detectAndHandleTermination(forTesting: processIdentifier)
+    }
+
+    private static func waitForExit(_ processIdentifier: pid_t) async throws {
+        try await waitForCondition("the process to exit") {
+            !isProcessRunning(processIdentifier)
         }
     }
 
