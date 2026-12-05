@@ -472,6 +472,23 @@ TEST(AdvancedPrivacyProtections, UpdateTrackingQueryParametersAfterInitializatio
     EXPECT_WK_STREQ("https://bundle-file/simple.html?garply=20", [webView URL].absoluteString);
 }
 
+TEST(AdvancedPrivacyProtections, RemoveTrackingQueryParametersFromListAfterInitialization)
+{
+    [TestProtocol registerWithScheme:@"https"];
+    QueryParameterRequestSwizzler swizzler { @[ @"foo", @"bar", @"baz" ], @[ @"", @"", @"" ], @[ @"", @"", @"" ] };
+    auto url = [NSURL URLWithString:@"https://bundle-file/simple.html?foo=10&garply=20&bar=30&baz=40"];
+
+    RetainPtr webView = createWebViewLinkDecorationFiltering();
+    [webView synchronouslyLoadRequest:[NSURLRequest requestWithURL:url]];
+    EXPECT_WK_STREQ("https://bundle-file/simple.html?garply=20", [webView URL].absoluteString);
+
+    swizzler.update(@[ @"foo" ], @[ @"" ], @[ @"" ]);
+    swizzler.waitUntilDidHandleRequest();
+
+    [webView synchronouslyLoadRequest:[NSURLRequest requestWithURL:url]];
+    EXPECT_WK_STREQ("https://bundle-file/simple.html?garply=20&bar=30&baz=40", [webView URL].absoluteString);
+}
+
 TEST(AdvancedPrivacyProtections, RemoveTrackingQueryParametersWhenDecidingNavigationPolicy)
 {
     [TestProtocol registerWithScheme:@"https"];
