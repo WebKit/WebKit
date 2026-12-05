@@ -102,19 +102,23 @@ void DeferredPromise::callFunction(JSGlobalObject& lexicalGlobalObject, ResolveM
     // FIXME: We could have error since any JS call can throw stack-overflow errors.
     // https://bugs.webkit.org/show_bug.cgi?id=203402
     switch (mode) {
-    case ResolveMode::Resolve:
-        {
-            auto& data = threadGlobalDataSingleton();
-            bool shouldSetCurrentState = !data.currentState();
-            if (shouldSetCurrentState)
-                data.setCurrentState(&lexicalGlobalObject);
-
-            deferred()->resolve(&lexicalGlobalObject, vm, resolution);
-
-            if (shouldSetCurrentState)
-                data.setCurrentState(nullptr);
+    case ResolveMode::Resolve: {
+        if (protect(scriptExecutionContext())->settingsValues().promiseThenableCurtailmentEnabled) {
+            deferred()->safeResolve(&lexicalGlobalObject, vm, resolution);
+            break;
         }
+
+        auto& data = threadGlobalDataSingleton();
+        bool shouldSetCurrentState = !data.currentState();
+        if (shouldSetCurrentState)
+            data.setCurrentState(&lexicalGlobalObject);
+
+        deferred()->resolve(&lexicalGlobalObject, vm, resolution);
+
+        if (shouldSetCurrentState)
+            data.setCurrentState(nullptr);
         break;
+    }
     case ResolveMode::Reject:
         deferred()->reject(vm, resolution);
         break;

@@ -135,6 +135,7 @@ public:
     void promiseUnhandledRejectionFromUnhandledRejectionCallback();
     void promiseEarlyHandledRejections();
     void promiseDrainDoesNotEatExceptions();
+    void promiseSafeResolveDefersCallbackObjectLookup();
     void topCallFrameAccess();
     void markedJSValueArrayAndGC();
     void classDefinitionWithJSSubclass();
@@ -604,6 +605,45 @@ void TestAPI::promiseDrainDoesNotEatExceptions()
     ScriptResult result = callFunction("(function() { Promise.resolve().then(() => { throw 2; }); throw 1; })");
     check(!result, "function should throw an error");
     check(JSValueIsNumber(context, result.error()) && JSValueToNumber(context, result.error(), nullptr) == 1, "exception payload should have been 1");
+}
+
+void TestAPI::promiseSafeResolveDefersCallbackObjectLookup()
+{
+    static unsigned thenLookups;
+
+    JSClassDefinition definition = kJSClassDefinitionEmpty;
+    definition.getProperty = [](JSContextRef, JSObjectRef, JSStringRef propertyName, JSValueRef*) -> JSValueRef {
+        if (JSStringIsEqualToUTF8CString(propertyName, "then"))
+            ++thenLookups;
+        return nullptr;
+    };
+    // Installing Object.prototype.then fires the context's watchpoint for good, so use a context no other test shares.
+    APIContext localContext;
+    JSClassRef jsClass = JSClassCreate(&definition);
+    JSObjectRef callbackObject = JSObjectMake(localContext, jsClass, nullptr);
+    JSClassRelease(jsClass);
+    JSObjectRef objectInheritingCallbackObject = JSObjectMake(localContext, nullptr, nullptr);
+    JSObjectSetPrototype(localContext, objectInheritingCallbackObject, callbackObject);
+
+    // Without a "then" somewhere on the prototype chain, resolution proves the object non-thenable from its structures alone.
+    JSValueRef exception = nullptr;
+    JSEvaluateScript(localContext, APIString("Object.prototype.then = 42;"), nullptr, nullptr, 0, &exception);
+    check(!exception, "installing Object.prototype.then should not throw");
+
+    JSC::JSGlobalObject* globalObject = localContext;
+    JSC::VM& vm = globalObject->vm();
+    auto checkDeferredLookup = [&](JSObjectRef object, const char* description) {
+        JSC::JSLockHolder locker(vm);
+        thenLookups = 0;
+        auto* promise = JSC::JSPromise::create(vm, globalObject->promiseStructure());
+        promise->safeResolve(globalObject, vm, toJS(object));
+        check(!thenLookups, "SafePromiseResolve should not call the getProperty callback synchronously for ", description);
+        vm.drainMicrotasks();
+        check(thenLookups == 1, "SafePromiseResolve should call the getProperty callback from a microtask for ", description);
+        check(promise->status() == JSC::JSPromise::Status::Fulfilled && promise->result() == toJS(object), "SafePromiseResolve should fulfill when then is not callable for ", description);
+    };
+    checkDeferredLookup(callbackObject, "a C API object");
+    checkDeferredLookup(objectInheritingCallbackObject, "an object with a C API object on its prototype chain");
 }
 
 void TestAPI::topCallFrameAccess()
@@ -1380,6 +1420,7 @@ int testCAPIViaCpp(const char* filter)
     RUN(promiseUnhandledRejectionFromUnhandledRejectionCallback());
     RUN(promiseDrainDoesNotEatExceptions());
     RUN(promiseEarlyHandledRejections());
+    RUN(promiseSafeResolveDefersCallbackObjectLookup());
     RUN(markedJSValueArrayAndGC());
     RUN(classDefinitionWithJSSubclass());
     RUN(classDefinitionRetainsParentClass());
