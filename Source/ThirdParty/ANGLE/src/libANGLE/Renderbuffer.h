@@ -169,6 +169,10 @@ class Renderbuffer final : public RefCountObject<RenderbufferID>,
     InitState initState(GLenum binding, const ImageIndex &imageIndex) const override;
     void setInitState(GLenum binding, const ImageIndex &imageIndex, InitState initState) override;
 
+    // Initializes the EGLImage that the renderbuffer is a target of if it may need initialization
+    // and the renderbuffer keeps its init state, before the renderbuffer stops using it.
+    angle::Result resolveDeferredInitForRelease(const Context *context) override;
+
     GLenum getImplementationColorReadFormat(const Context *context) const;
     GLenum getImplementationColorReadType(const Context *context) const;
 

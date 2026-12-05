@@ -211,6 +211,16 @@ class RobustResourceInitTest : public ANGLETest<>
         forceNewDisplay();
     }
 
+    // How an EGLImage target stops using the image.
+    enum class ImageTargetRelease
+    {
+        Rebind,
+        Respecify,
+        Delete,
+    };
+
+    void testEGLImageTargetReleaseKeepsSourceData(ImageTargetRelease release);
+
     bool hasGLExtension()
     {
         return IsGLExtensionEnabled("GL_ANGLE_robust_resource_initialization");
@@ -6202,6 +6212,102 @@ TEST_P(RobustResourceInitTest, AttachToBoundReadFramebufferBypass)
     // If robust resource init is working, it will return transparent black (0).
     checkFramebufferNonZeroPixels(0, 0, 0, 0, GLColor::transparentBlack);
     EXPECT_GL_NO_ERROR();
+}
+
+// An EGLImage target texture of a GL texture copies the source's init state when it is bound. The
+// source is then written. Tests that the target stopping to use the image keeps the source's data.
+void RobustResourceInitTest::testEGLImageTargetReleaseKeepsSourceData(ImageTargetRelease release)
+{
+    ANGLE_SKIP_TEST_IF(!hasGLExtension());
+    EGLWindow *window = getEGLWindow();
+    ANGLE_SKIP_TEST_IF(
+        !IsGLExtensionEnabled("GL_OES_EGL_image") ||
+        !IsEGLDisplayExtensionEnabled(window->getDisplay(), "EGL_KHR_image_base") ||
+        !IsEGLDisplayExtensionEnabled(window->getDisplay(), "EGL_KHR_gl_texture_2D_image"));
+    constexpr GLsizei kSize = 4;
+
+    GLTexture source;
+    glBindTexture(GL_TEXTURE_2D, source);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, kSize, kSize, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    EGLImageKHR image = eglCreateImageKHR(
+        window->getDisplay(), window->getContext(), EGL_GL_TEXTURE_2D_KHR,
+        reinterpret_cast<EGLClientBuffer>(static_cast<uintptr_t>(source.get())), nullptr);
+    ASSERT_EGL_SUCCESS();
+    ASSERT_NE(EGL_NO_IMAGE_KHR, image);
+
+    GLuint target = 0;
+    glGenTextures(1, &target);
+    glBindTexture(GL_TEXTURE_2D, target);
+    glEGLImageTargetTexture2DOES(GL_TEXTURE_2D, image);
+    ASSERT_GL_NO_ERROR();
+
+    std::vector<GLColor> red(kSize * kSize, GLColor::red);
+    glBindTexture(GL_TEXTURE_2D, source);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, kSize, kSize, GL_RGBA, GL_UNSIGNED_BYTE, red.data());
+    ASSERT_GL_NO_ERROR();
+
+    GLTexture otherSource;
+    EGLImageKHR otherImage = EGL_NO_IMAGE_KHR;
+    switch (release)
+    {
+        case ImageTargetRelease::Rebind:
+            glBindTexture(GL_TEXTURE_2D, otherSource);
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, kSize, kSize, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                         red.data());
+            otherImage = eglCreateImageKHR(
+                window->getDisplay(), window->getContext(), EGL_GL_TEXTURE_2D_KHR,
+                reinterpret_cast<EGLClientBuffer>(static_cast<uintptr_t>(otherSource.get())),
+                nullptr);
+            ASSERT_NE(EGL_NO_IMAGE_KHR, otherImage);
+            glBindTexture(GL_TEXTURE_2D, target);
+            glEGLImageTargetTexture2DOES(GL_TEXTURE_2D, otherImage);
+            break;
+        case ImageTargetRelease::Respecify:
+            glBindTexture(GL_TEXTURE_2D, target);
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, kSize, kSize, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                         nullptr);
+            break;
+        case ImageTargetRelease::Delete:
+            glDeleteTextures(1, &target);
+            target = 0;
+            break;
+    }
+    ASSERT_GL_NO_ERROR();
+
+    GLFramebuffer framebuffer;
+    glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, source, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    EXPECT_PIXEL_RECT_EQ(0, 0, kSize, kSize, GLColor::red);
+
+    glDeleteTextures(1, &target);
+    eglDestroyImageKHR(window->getDisplay(), image);
+    if (otherImage != EGL_NO_IMAGE_KHR)
+    {
+        eglDestroyImageKHR(window->getDisplay(), otherImage);
+    }
+}
+
+// Tests that binding an EGLImage target texture of a GL texture to another image keeps the data
+// written to the source after the target was bound.
+TEST_P(RobustResourceInitTest, EGLImageTargetRebindKeepsSourceData)
+{
+    testEGLImageTargetReleaseKeepsSourceData(ImageTargetRelease::Rebind);
+}
+
+// Tests that respecifying an EGLImage target texture of a GL texture keeps the data written to the
+// source after the target was bound.
+TEST_P(RobustResourceInitTest, EGLImageTargetRespecifyKeepsSourceData)
+{
+    testEGLImageTargetReleaseKeepsSourceData(ImageTargetRelease::Respecify);
+}
+
+// Tests that deleting an EGLImage target texture of a GL texture keeps the data written to the
+// source after the target was bound.
+TEST_P(RobustResourceInitTest, EGLImageTargetDeleteKeepsSourceData)
+{
+    testEGLImageTargetReleaseKeepsSourceData(ImageTargetRelease::Delete);
 }
 
 // Tests that redefining a single face of a cube map does not discard the

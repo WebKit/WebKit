@@ -829,6 +829,9 @@ class Texture final : public RefCountObject<TextureID>,
     friend class egl::Surface;
     angle::Result bindTexImageFromSurface(Context *context, egl::Surface *surface);
     angle::Result releaseTexImageFromSurface(const Context *context);
+    // Initializes the levels of the bound pbuffer or of the EGLImage of an external buffer that the
+    // texture is a target of that may need initialization, before the texture stops using them.
+    angle::Result resolveDeferredInitForRelease(const Context *context) override;
 
     // ANGLE-only methods, used internally
     friend class egl::Stream;

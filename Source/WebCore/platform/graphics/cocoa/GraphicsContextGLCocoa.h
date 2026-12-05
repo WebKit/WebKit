@@ -132,6 +132,7 @@ protected:
     NODELETE IOSurfacePbuffer& displayBuffer();
     NODELETE IOSurfacePbuffer& copyBuffer();
     NODELETE IOSurfacePbuffer& surfaceBuffer(SurfaceBuffer);
+    void releaseDrawingBuffer();
     bool bindNextDrawingBuffer();
     IOSurfacePbuffer createDrawingBuffer();
     IOSurfacePbuffer createPbuffer(std::unique_ptr<IOSurface>&&);
