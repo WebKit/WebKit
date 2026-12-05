@@ -73,22 +73,13 @@ void RenderTextControl::styleDidChange(Style::Difference diff, const Style::Comp
     auto innerText = innerTextElement();
     if (!innerText)
         return;
-    Ref formControlElement = textFormControlElement();
-    CheckedPtr innerTextRenderer = innerText->renderer();
-    if (innerTextRenderer && oldStyle) {
-        // FIXME: The height property of the inner text block style may be mutated by RenderTextControlSingleLine::layout.
-        // See if the original has changed before setting it and triggering a layout.
-        auto newInnerTextStyle = formControlElement->createInnerTextStyle(protect(style()));
-        auto oldInnerTextStyle = formControlElement->createInnerTextStyle(*oldStyle);
-        if (newInnerTextStyle.get() != oldInnerTextStyle.get())
-            innerTextRenderer->setStyle(WTF::move(newInnerTextStyle));
-        else if (diff == Style::DifferenceResult::RepaintIfText || diff == Style::DifferenceResult::Repaint) {
-            // Repaint is expected to be propagated down to the shadow tree when non-inherited style property changes
-            // (e.g. text-decoration-color) since that's where the value actually takes effect.
+    if (diff == Style::DifferenceResult::RepaintIfText || diff == Style::DifferenceResult::Repaint) {
+        // Repaint is expected to be propagated down to the shadow tree when non-inherited style property changes
+        // (e.g. text-decoration-color) since that's where the value actually takes effect.
+        if (CheckedPtr innerTextRenderer = innerText->renderer())
             innerTextRenderer->repaint();
-        }
     }
-    formControlElement->updatePlaceholderVisibility();
+    protect(textFormControlElement())->updatePlaceholderVisibility();
 }
 
 int RenderTextControl::scrollbarThickness() const

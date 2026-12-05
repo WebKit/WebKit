@@ -162,6 +162,7 @@ private:
     void dispatchFocusEvent(RefPtr<Element>&& oldFocusedElement, const FocusOptions&) final;
     void dispatchBlurEvent(RefPtr<Element>&& newFocusedElement) final;
     bool childShouldCreateRenderer(const Node&) const override;
+    void didRecalcStyle(OptionSet<Style::Change>) final;
     
     void setHovered(bool, Style::InvalidationScope, HitTestRequest) final;
 
