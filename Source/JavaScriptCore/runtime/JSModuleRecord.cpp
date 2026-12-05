@@ -164,8 +164,8 @@ ModuleProgramExecutable* JSModuleRecord::getOrMakeExecutable(JSGlobalObject* glo
     VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
 
-    if (SourceProfiler::g_profilerHook) [[unlikely]]
-        SourceProfiler::profile(SourceProfiler::Type::Module, sourceCode());
+    if (SourceProfiler::isActive()) [[unlikely]]
+        SourceProfiler::profile(SourceProfiler::Type::Module, globalObject, sourceCode());
 
     executable = ModuleProgramExecutable::tryCreate(globalObject, sourceCode());
     RETURN_IF_EXCEPTION(scope, nullptr);

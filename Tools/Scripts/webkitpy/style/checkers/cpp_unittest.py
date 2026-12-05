@@ -8319,6 +8319,7 @@ class WebKitStyleTest(CppStyleTestBase):
         # Ignore compiler attributes.
         self.assert_lint('static StringView substringIgnoringQueryAndFragments(const URL& url LIFETIME_BOUND)', '')
         self.assert_lint('VectorType& m_vector WTF_GUARDED_BY_LOCK(m_lock);', '')
+        self.assert_lint('SourceProfiler::ProfilerHook JSC_CONFIG_METHOD(sourceProfilerHandler);', '', 'Source/JavaScriptCore/runtime/JSCConfig.h')
         self.assert_lint('void* m_currentRingBuffer WTF_GUARDED_BY_CAPABILITY(queueSingleton()) { nullptr }', '')
 
         # Bitfields.

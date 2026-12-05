@@ -144,6 +144,7 @@ public:
     void heapMembershipChanges();
     void testBigInt();
     void sourceProfiler();
+    void sourceProfilerHookIsInConfig();
 
     NODELETE int failed() const { return m_failed; }
 
@@ -1265,6 +1266,14 @@ static String sourceFromPayload(const JSC::SourceProfiler::Payload& payload)
     return unsafeMakeSpan(static_cast<const char16_t*>(payload.sourceStr), payload.sourceLength);
 }
 
+static JSC::SourceProfiler::ProfilerHook sourceProfilerTestHook;
+
+static void forwardSourceProfilerReport(JSC::SourceProfiler::Type type, const JSC::SourceProfiler::Payload* payload)
+{
+    if (auto hook = sourceProfilerTestHook)
+        hook(type, payload);
+}
+
 void TestAPI::sourceProfiler()
 {
     using JSC::SourceProfiler::Type;
@@ -1280,9 +1289,9 @@ void TestAPI::sourceProfiler()
     profileCounter = 0;
     {
         auto resetHook = makeScopeExit([] {
-            JSC::SourceProfiler::g_profilerHook = nullptr;
+            sourceProfilerTestHook = nullptr;
         });
-        JSC::SourceProfiler::g_profilerHook = [](Type type, const JSC::SourceProfiler::Payload* payload) {
+        sourceProfilerTestHook = [](Type type, const JSC::SourceProfiler::Payload* payload) {
             profiledSources->append({ type, sourceFromPayload(*payload), ++profileCounter });
         };
 
@@ -1334,6 +1343,33 @@ void TestAPI::sourceProfiler()
     profiledSources->clear();
 }
 
+void TestAPI::sourceProfilerHookIsInConfig()
+{
+    using JSC::SourceProfiler::Type;
+
+    check(g_jscConfig.sourceProfilerHandler == forwardSourceProfilerReport, "the first VM should copy g_profilerHook into JSC::Config");
+
+    static JSC::JSGlobalObject* testGlobalObject;
+    static unsigned reports;
+    testGlobalObject = context;
+    reports = 0;
+    {
+        auto reset = makeScopeExit([] {
+            sourceProfilerTestHook = nullptr;
+            JSC::SourceProfiler::g_profilerHook = forwardSourceProfilerReport;
+        });
+        sourceProfilerTestHook = [](Type type, const JSC::SourceProfiler::Payload* payload) {
+            if (type == Type::Program && payload->globalObject == testGlobalObject && payload->sourceCode->view().contains("CONFIG_HOOK_TEST_BLURB"_s))
+                ++reports;
+        };
+
+        JSC::SourceProfiler::g_profilerHook = nullptr;
+        check(JSC::SourceProfiler::isActive(), "SourceProfiler should stay active when g_profilerHook is cleared");
+        check(!!evaluateScript("var configHookTestBlurb = 'CONFIG_HOOK_TEST_BLURB';"), "program should evaluate");
+    }
+    check(reports == 1, "SourceProfiler should report the program, with its global object and SourceCode, after g_profilerHook is cleared");
+}
+
 void initializeWTFForTesting(void)
 {
     WTF::initializeMainThread();
@@ -1343,6 +1379,7 @@ void configureJSCForTesting()
 {
     JSC::Config::configureForTesting();
     JSC::Options::machExceptionHandlerSandboxPolicy = JSC::Options::SandboxPolicy::Allow;
+    JSC::SourceProfiler::g_profilerHook = forwardSourceProfilerReport;
 }
 
 #define RUN(test) do {                                 \
@@ -1395,6 +1432,13 @@ int testCAPIViaCpp(const char* filter)
         TestAPI tester;
         tester.sourceProfiler();
         dataLog("sourceProfiler(): OK!\n");
+        failed.exchangeAdd(tester.failed());
+    }
+
+    if (shouldRun("sourceProfilerHookIsInConfig()")) {
+        TestAPI tester;
+        tester.sourceProfilerHookIsInConfig();
+        dataLog("sourceProfilerHookIsInConfig(): OK!\n");
         failed.exchangeAdd(tester.failed());
     }
 
