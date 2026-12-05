@@ -35,13 +35,26 @@
 #include <openssl/evp.h>
 #include <openssl/x509.h>
 
+#if OPENSSL_VERSION_NUMBER >= 0x30000000L
+#include <openssl/core_names.h>
+#endif
+
 namespace WebCore {
 
-static size_t getRSAModulusLength(const RSA* rsa)
+#if OPENSSL_VERSION_NUMBER >= 0x30000000L
+static BIGNUMPtr getBigNumberParameter(EVP_PKEY* pkey, const char* name)
 {
-    if (!rsa)
-        return 0;
-    return RSA_size(rsa) * 8;
+    BIGNUM* value = nullptr;
+    if (EVP_PKEY_get_bn_param(pkey, name, &value) != 1)
+        return nullptr;
+
+    return BIGNUMPtr(value);
+}
+#endif
+
+static size_t getRSAModulusLength(EVP_PKEY* pkey)
+{
+    return EVP_PKEY_size(pkey) * 8;
 }
 
 RefPtr<CryptoKeyRSA> CryptoKeyRSA::create(CryptoAlgorithmIdentifier identifier, CryptoAlgorithmIdentifier hash, bool hasHash, const CryptoKeyRSAComponents& keyData, bool extractable, CryptoKeyUsageBitmap usages)
@@ -76,6 +89,51 @@ RefPtr<CryptoKeyRSA> CryptoKeyRSA::create(CryptoAlgorithmIdentifier identifier, 
             return nullptr;
     }
 
+    // RSA_set0_key() and EVP_PKEY_set1_RSA() are deprecated only in OpenSSL 3. Other libraries keep using them.
+#if OPENSSL_VERSION_NUMBER >= 0x30000000L
+    OsslParamBldPtr builder(OSSL_PARAM_BLD_new());
+    if (!builder)
+        return nullptr;
+
+    // OSSL_PARAM_BLD_push_BN() keeps a reference to the BIGNUM until OSSL_PARAM_BLD_to_param().
+    // Secure BIGNUMs make OSSL_PARAM_free() clear the copied key components.
+    Vector<BIGNUMPtr> values;
+    auto pushParameter = [&](const char* name, const Vector<uint8_t>& bytes) {
+        if (bytes.isEmpty())
+            return false;
+        BIGNUMPtr value(BN_secure_new());
+        if (!value || !BN_bin2bn(bytes.span().data(), bytes.size(), value.get()) || OSSL_PARAM_BLD_push_BN(builder.get(), name, value.get()) != 1)
+            return false;
+        values.append(WTF::move(value));
+        return true;
+    };
+
+    if (!pushParameter(OSSL_PKEY_PARAM_RSA_N, keyData.modulus()) || !pushParameter(OSSL_PKEY_PARAM_RSA_E, keyData.exponent()))
+        return nullptr;
+
+    if (keyType == CryptoKeyType::Private) {
+        if (!pushParameter(OSSL_PKEY_PARAM_RSA_D, keyData.privateExponent())
+            || !pushParameter(OSSL_PKEY_PARAM_RSA_FACTOR1, keyData.firstPrimeInfo().primeFactor)
+            || !pushParameter(OSSL_PKEY_PARAM_RSA_FACTOR2, keyData.secondPrimeInfo().primeFactor)
+            || !pushParameter(OSSL_PKEY_PARAM_RSA_EXPONENT1, keyData.firstPrimeInfo().factorCRTExponent)
+            || !pushParameter(OSSL_PKEY_PARAM_RSA_EXPONENT2, keyData.secondPrimeInfo().factorCRTExponent)
+            || !pushParameter(OSSL_PKEY_PARAM_RSA_COEFFICIENT1, keyData.secondPrimeInfo().factorCRTCoefficient))
+            return nullptr;
+    }
+
+    OsslParamPtr params(OSSL_PARAM_BLD_to_param(builder.get()));
+    if (!params)
+        return nullptr;
+
+    EvpPKeyCtxPtr context(EVP_PKEY_CTX_new_id(EVP_PKEY_RSA, nullptr));
+    if (!context || EVP_PKEY_fromdata_init(context.get()) <= 0)
+        return nullptr;
+
+    EVP_PKEY* pkeyPointer = nullptr;
+    if (EVP_PKEY_fromdata(context.get(), &pkeyPointer, keyType == CryptoKeyType::Private ? EVP_PKEY_KEYPAIR : EVP_PKEY_PUBLIC_KEY, params.get()) <= 0)
+        return nullptr;
+    EvpPKeyPtr pkey(pkeyPointer);
+#else
     auto rsa = RSAPtr(RSA_new());
     if (!rsa)
         return nullptr;
@@ -141,6 +199,7 @@ RefPtr<CryptoKeyRSA> CryptoKeyRSA::create(CryptoAlgorithmIdentifier identifier, 
 
     if (EVP_PKEY_set1_RSA(pkey.get(), rsa.get()) != 1)
         return nullptr;
+#endif
 
     return adoptRef(new CryptoKeyRSA(identifier, hash, hasHash, keyType, WTF::move(pkey), extractable, usages));
 }
@@ -164,11 +223,7 @@ bool CryptoKeyRSA::isRestrictedToHash(CryptoAlgorithmIdentifier& identifier) con
 
 size_t CryptoKeyRSA::keySizeInBits() const
 {
-    const RSA* rsa = EVP_PKEY_get0_RSA(m_platformKey.get());
-    if (!rsa)
-        return 0;
-
-    return getRSAModulusLength(rsa);
+    return getRSAModulusLength(m_platformKey.get());
 }
 
 // Convert the exponent vector to a 32-bit value, if possible.
@@ -198,6 +253,45 @@ void CryptoKeyRSA::generatePair(CryptoAlgorithmIdentifier algorithm, CryptoAlgor
     }
 
     auto exponent = convertToBigNumber(publicExponent);
+
+    // RSA_generate_key_ex(), RSAPublicKey_dup() and EVP_PKEY_set1_RSA() are deprecated only in OpenSSL 3. Other libraries keep using them.
+#if OPENSSL_VERSION_NUMBER >= 0x30000000L
+    EvpPKeyCtxPtr context(EVP_PKEY_CTX_new_id(EVP_PKEY_RSA, nullptr));
+    if (!exponent || !context || EVP_PKEY_keygen_init(context.get()) <= 0
+        || EVP_PKEY_CTX_set_rsa_keygen_bits(context.get(), modulusLength) <= 0
+        || EVP_PKEY_CTX_set1_rsa_keygen_pubexp(context.get(), exponent.get()) <= 0) {
+        failureCallback();
+        return;
+    }
+
+    EVP_PKEY* pkeyPointer = nullptr;
+    if (EVP_PKEY_keygen(context.get(), &pkeyPointer) <= 0 || !pkeyPointer) {
+        failureCallback();
+        return;
+    }
+    EvpPKeyPtr privatePKey(pkeyPointer);
+
+    // Encoding the public key and decoding it again gives a key without the private components.
+    int length = i2d_PUBKEY(privatePKey.get(), nullptr);
+    if (length <= 0) {
+        failureCallback();
+        return;
+    }
+
+    Vector<uint8_t> publicKeyData(length);
+    uint8_t* writePointer = publicKeyData.mutableSpan().data();
+    if (i2d_PUBKEY(privatePKey.get(), &writePointer) != length) {
+        failureCallback();
+        return;
+    }
+
+    const uint8_t* readPointer = publicKeyData.span().data();
+    EvpPKeyPtr publicPKey(d2i_PUBKEY(nullptr, &readPointer, length));
+    if (!publicPKey) {
+        failureCallback();
+        return;
+    }
+#else
     auto privateRSA = RSAPtr(RSA_new());
     if (!exponent || RSA_generate_key_ex(privateRSA.get(), modulusLength, exponent.get(), nullptr) <= 0) {
         failureCallback();
@@ -221,6 +315,7 @@ void CryptoKeyRSA::generatePair(CryptoAlgorithmIdentifier algorithm, CryptoAlgor
         failureCallback();
         return;
     }
+#endif
 
     auto publicKey = CryptoKeyRSA::create(algorithm, hash, hasHash, CryptoKeyType::Public, WTF::move(publicPKey), true, usages);
     auto privateKey = CryptoKeyRSA::create(algorithm, hash, hasHash, CryptoKeyType::Private, WTF::move(privatePKey), extractable, usages);
@@ -297,18 +392,22 @@ ExceptionOr<Vector<uint8_t>> CryptoKeyRSA::exportPkcs8() const
 
 auto CryptoKeyRSA::algorithm() const -> KeyAlgorithm
 {
-    const RSA* rsa = EVP_PKEY_get0_RSA(platformKey());
-
     // FIXME: `CryptoRsaKeyAlgorithm` stores `modulusLength` as an `unsigned` requiring us to cast below. We should find a way to remove the need for a cast / ensure the cast is safe and doesn't overflow.
 
-    auto modulusLength = getRSAModulusLength(rsa);
+    auto modulusLength = getRSAModulusLength(platformKey());
     Vector<uint8_t> publicExponent;
 
-    if (rsa) {
+    // EVP_PKEY_get0_RSA() and RSA_get0_key() are deprecated only in OpenSSL 3. Other libraries keep using them.
+#if OPENSSL_VERSION_NUMBER >= 0x30000000L
+    if (BIGNUMPtr e = getBigNumberParameter(platformKey(), OSSL_PKEY_PARAM_RSA_E))
+        publicExponent = convertToBytes(e.get());
+#else
+    if (const RSA* rsa = EVP_PKEY_get0_RSA(platformKey())) {
         const BIGNUM* e;
         RSA_get0_key(rsa, nullptr, &e, nullptr);
         publicExponent = convertToBytes(e);
     }
+#endif
 
     if (m_restrictedToSpecificHash) {
         return CryptoRsaHashedKeyAlgorithm {
@@ -330,6 +429,27 @@ auto CryptoKeyRSA::algorithm() const -> KeyAlgorithm
 
 std::unique_ptr<CryptoKeyRSAComponents> CryptoKeyRSA::exportData() const
 {
+    // EVP_PKEY_get0_RSA() and the RSA_get0_*() accessors are deprecated only in OpenSSL 3. Other libraries keep using them.
+#if OPENSSL_VERSION_NUMBER >= 0x30000000L
+    bool isPrivate = type() == CryptoKeyType::Private;
+    BIGNUMPtr nValue = getBigNumberParameter(platformKey(), OSSL_PKEY_PARAM_RSA_N);
+    BIGNUMPtr eValue = getBigNumberParameter(platformKey(), OSSL_PKEY_PARAM_RSA_E);
+    BIGNUMPtr dValue = isPrivate ? getBigNumberParameter(platformKey(), OSSL_PKEY_PARAM_RSA_D) : nullptr;
+    BIGNUMPtr pValue = isPrivate ? getBigNumberParameter(platformKey(), OSSL_PKEY_PARAM_RSA_FACTOR1) : nullptr;
+    BIGNUMPtr qValue = isPrivate ? getBigNumberParameter(platformKey(), OSSL_PKEY_PARAM_RSA_FACTOR2) : nullptr;
+    BIGNUMPtr dmp1Value = isPrivate ? getBigNumberParameter(platformKey(), OSSL_PKEY_PARAM_RSA_EXPONENT1) : nullptr;
+    BIGNUMPtr dmq1Value = isPrivate ? getBigNumberParameter(platformKey(), OSSL_PKEY_PARAM_RSA_EXPONENT2) : nullptr;
+    BIGNUMPtr iqmpValue = isPrivate ? getBigNumberParameter(platformKey(), OSSL_PKEY_PARAM_RSA_COEFFICIENT1) : nullptr;
+
+    const BIGNUM* n = nValue.get();
+    const BIGNUM* e = eValue.get();
+    const BIGNUM* d = dValue.get();
+    const BIGNUM* p = pValue.get();
+    const BIGNUM* q = qValue.get();
+    const BIGNUM* dmp1 = dmp1Value.get();
+    const BIGNUM* dmq1 = dmq1Value.get();
+    const BIGNUM* iqmp = iqmpValue.get();
+#else
     const RSA* rsa = EVP_PKEY_get0_RSA(platformKey());
     if (!rsa)
         return nullptr;
@@ -339,6 +459,16 @@ std::unique_ptr<CryptoKeyRSAComponents> CryptoKeyRSA::exportData() const
     const BIGNUM* d;
     RSA_get0_key(rsa, &n, &e, &d);
 
+    const BIGNUM* p;
+    const BIGNUM* q;
+    RSA_get0_factors(rsa, &p, &q);
+
+    const BIGNUM* dmp1;
+    const BIGNUM* dmq1;
+    const BIGNUM* iqmp;
+    RSA_get0_crt_params(rsa, &dmp1, &dmq1, &iqmp);
+#endif
+
     switch (type()) {
     case CryptoKeyType::Public:
         // We need the public modulus and exponent for the public key.
@@ -347,10 +477,6 @@ std::unique_ptr<CryptoKeyRSAComponents> CryptoKeyRSA::exportData() const
         return CryptoKeyRSAComponents::createPublic(convertToBytes(n), convertToBytes(e));
     case CryptoKeyType::Private: {
         // We need the public modulus, exponent, and private exponent, as well as p and q prime information.
-        const BIGNUM* p;
-        const BIGNUM* q;
-        RSA_get0_factors(rsa, &p, &q);
-
         if (!n || !e || !d || !p || !q)
             return nullptr;
 
@@ -361,11 +487,6 @@ std::unique_ptr<CryptoKeyRSAComponents> CryptoKeyRSA::exportData() const
         secondPrimeInfo.primeFactor = convertToBytes(q);
 
         auto context = BNCtxPtr(BN_CTX_new());
-
-        const BIGNUM* dmp1;
-        const BIGNUM* dmq1;
-        const BIGNUM* iqmp;
-        RSA_get0_crt_params(rsa, &dmp1, &dmq1, &iqmp);
 
         // dmp1 -- d mod (p - 1)
         if (dmp1)
