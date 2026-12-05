@@ -147,6 +147,14 @@ class WinPortTest(port_testcase.PortTestCase):
             additions_search_path = self.make_port().default_baseline_search_path()
         self.assertEqual(search_path, additions_search_path)
 
+    def test_restore_long_paths_enabled_without_setup(self):
+        port = self.make_port()
+        port.previous_file_system_values = {}
+        writes = []
+        port.write_registry_value = lambda *args: writes.append(args)
+        port.restore_long_paths_enabled()
+        self.assertEqual(writes, [])
+
     def test_default_upload_configuration(self):
         port = self.make_port()
         configuration = port.configuration_for_upload()

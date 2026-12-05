@@ -341,6 +341,9 @@ class WinPort(ApplePort):
 
     def restore_long_paths_enabled(self):
         key = 'LongPathsEnabled'
+        # run-api-tests cleans up a test run it did not set up, so there may be nothing to restore.
+        if key not in self.previous_file_system_values:
+            return
         value = self.previous_file_system_values[key]
         self.write_registry_value(self.FILE_SYSTEM_KEY, '--wow64', self._HKLM, key, value[1], value[0])
 
