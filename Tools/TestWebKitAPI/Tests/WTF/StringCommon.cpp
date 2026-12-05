@@ -219,28 +219,58 @@ TEST(WTF_StringCommon, EqualIgnoringASCIICase)
     // EXPECT_TRUE(WTF::equalIgnoringASCIICase(u8"test"_span, "test"_span8)); // This should not compile.
 }
 
-template<typename UnsignedType, typename FindFunction>
-static void testFindBoundaryLengths(FindFunction findFunction)
+template<typename LaneType, typename FindFunction>
+static void testFindBoundaryLengths(FindFunction findFunction, LaneType target = static_cast<LaneType>(0xBEEF), std::initializer_list<size_t> lengths = { 1, 3, 4, 5, 7, 8, 9, 15, 16, 17, 31, 32, 33, 63, 64, 65, 79, 80, 81, 128 })
 {
-    // Boundary lengths around the new intermediate SIMD tier find16()/find32() gained for
-    // the [stride, threshold) gap (stride 8 for uint16_t / 4 for uint32_t on 128-bit SIMD;
-    // threshold is 32), and around the lengths where find8() changes how it searches (16 and 64).
-    // Place the target character at every position for each length.
-    constexpr auto target = static_cast<UnsignedType>(0xBEEF);
-    for (size_t length : { 1, 3, 4, 5, 7, 8, 9, 15, 16, 17, 31, 32, 33, 63, 64, 65, 79, 80, 81, 128 }) {
-        Vector<UnsignedType> buffer(length, [](size_t i) {
-            return static_cast<UnsignedType>(0x1000 + (i % 100));
+    EXPECT_EQ(findFunction(nullptr, target, 0), nullptr);
+
+    for (size_t length : lengths) {
+        Vector<LaneType> buffer(length + 1, [](size_t i) {
+            return static_cast<LaneType>(0x1000 + (i % 100));
         });
 
-        EXPECT_EQ(findFunction(buffer.span().data(), target, length), nullptr) << "length=" << length;
+        for (size_t startOffset : { 0u, 1u }) {
+            auto slice = buffer.mutableSpan().subspan(startOffset, length);
+            auto* data = slice.data();
+            EXPECT_EQ(findFunction(data, target, length), nullptr) << "length=" << length << " startOffset=" << startOffset;
 
-        for (size_t position = 0; position < length; ++position) {
-            auto withTarget = buffer;
-            withTarget[position] = target;
-            EXPECT_EQ(findFunction(withTarget.span().data(), target, length), withTarget.span().data() + position)
-                << "length=" << length << " position=" << position;
+            for (size_t position = 0; position < length; ++position) {
+                LaneType saved = slice[position];
+                slice[position] = target;
+                EXPECT_EQ(findFunction(data, target, length), data + position)
+                    << "length=" << length << " startOffset=" << startOffset << " position=" << position;
+                slice[position] = saved;
+            }
         }
     }
+}
+
+template<typename LaneType, typename FindFunction>
+static void testFind64LaneFirstMatch(FindFunction findFunction, LaneType target)
+{
+    auto testPairsInChunk = [&](size_t length, size_t chunkStart, size_t chunkSize) {
+        Vector<LaneType> buffer(length, [](size_t i) {
+            return static_cast<LaneType>(0x1000 + (i % 100));
+        });
+        auto* data = buffer.span().data();
+        for (size_t first = chunkStart; first < chunkStart + chunkSize; ++first) {
+            LaneType savedFirst = buffer[first];
+            buffer[first] = target;
+            for (size_t second = first + 1; second < chunkStart + chunkSize; ++second) {
+                LaneType savedSecond = buffer[second];
+                buffer[second] = target;
+                EXPECT_EQ(findFunction(data, target, length), data + first)
+                    << "length=" << length << " first=" << first << " second=" << second;
+                buffer[second] = savedSecond;
+            }
+            buffer[first] = savedFirst;
+        }
+    };
+
+    testPairsInChunk(100, 4, 16);
+    testPairsInChunk(20, 4, 8);
+    testPairsInChunk(100, 84, 8);
+    testPairsInChunk(100, 92, 2);
 }
 
 TEST(WTF_StringCommon, Find8BoundaryLengths)
@@ -262,6 +292,68 @@ TEST(WTF_StringCommon, Find32BoundaryLengths)
     testFindBoundaryLengths<uint32_t>([](const uint32_t* pointer, uint32_t character, size_t length) {
         return WTF::find32(pointer, character, length);
     });
+}
+
+TEST(WTF_StringCommon, Find64BoundaryLengths)
+{
+    auto find64 = [](const uint64_t* pointer, uint64_t value, size_t length) {
+        return WTF::find64(pointer, value, length);
+    };
+    constexpr uint64_t target = 0xBEEF0000BEEFull;
+    testFindBoundaryLengths<uint64_t>(find64, target, { 1, 4, 5, 6, 12, 13, 67, 68, 69, 70, 83, 84, 85, 99, 100, 101, 131, 132, 133, 200 });
+    testFind64LaneFirstMatch<uint64_t>(find64, target);
+
+    for (uint64_t edgeTarget : std::initializer_list<uint64_t> { 0, UINT64_MAX, 0x0123456789ABCDEFULL }) {
+        Vector<uint64_t> buffer(100, [edgeTarget](size_t i) {
+            return edgeTarget ^ ((i & 1) ? 1ULL : (1ULL << 32));
+        });
+        auto* data = buffer.span().data();
+        EXPECT_EQ(WTF::find64(data, edgeTarget, buffer.size()), nullptr);
+
+        for (size_t position : { 0u, 3u, 4u, 5u, 11u, 12u, 19u, 20u, 84u, 91u, 92u, 93u, 99u }) {
+            uint64_t saved = buffer[position];
+            buffer[position] = edgeTarget;
+            EXPECT_EQ(WTF::find64(data, edgeTarget, buffer.size()), data + position) << "position=" << position;
+            buffer[position] = saved;
+        }
+    }
+}
+
+TEST(WTF_StringCommon, FindDoubleBoundaryLengths)
+{
+    auto findDouble = [](const double* pointer, double value, size_t length) {
+        return WTF::findDouble(pointer, value, length);
+    };
+    constexpr double target = 12345.5;
+    testFindBoundaryLengths<double>(findDouble, target, { 1, 4, 5, 6, 12, 13, 67, 68, 69, 70, 83, 84, 85, 99, 100, 101, 131, 132, 133, 200 });
+    testFind64LaneFirstMatch<double>(findDouble, target);
+
+    auto bitsToDouble = [](uint64_t bits) {
+        return std::bit_cast<double>(bits);
+    };
+    double quietNaN = bitsToDouble(0x7ff8000000000000ULL);
+    double positiveInfinity = bitsToDouble(0x7ff0000000000000ULL);
+    double negativeInfinity = bitsToDouble(0xfff0000000000000ULL);
+
+    Vector<double> buffer(100, [](size_t i) {
+        return static_cast<double>(i) + 1.5;
+    });
+    auto* data = buffer.span().data();
+
+    for (size_t position : { 1u, 4u, 11u, 12u, 19u, 67u, 68u, 84u, 92u, 99u }) {
+        double saved = buffer[position];
+        buffer[position] = -0.0;
+        EXPECT_EQ(WTF::findDouble(data, 0.0, buffer.size()), data + position) << "position=" << position;
+        EXPECT_EQ(WTF::findDouble(data, -0.0, buffer.size()), data + position) << "position=" << position;
+        buffer[position] = 0.0;
+        EXPECT_EQ(WTF::findDouble(data, -0.0, buffer.size()), data + position) << "position=" << position;
+        buffer[position] = quietNaN;
+        EXPECT_EQ(WTF::findDouble(data, quietNaN, buffer.size()), nullptr) << "position=" << position;
+        buffer[position] = positiveInfinity;
+        EXPECT_EQ(WTF::findDouble(data, positiveInfinity, buffer.size()), data + position) << "position=" << position;
+        EXPECT_EQ(WTF::findDouble(data, negativeInfinity, buffer.size()), nullptr) << "position=" << position;
+        buffer[position] = saved;
+    }
 }
 
 TEST(WTF_StringCommon, StartsWith)
