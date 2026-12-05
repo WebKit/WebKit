@@ -77,7 +77,7 @@ void Quirk::apply(QuirksData& quirksData) const
         quirksData.addBehavior(behavior);
 }
 
-static constexpr std::array rowFields { "bugs"_s, "comment"_s, "matches"_s, "embeddedMatches"_s, "excludeMatches"_s, "queryContains"_s, "fragmentContains"_s, "environment"_s, "available"_s, "osVersion"_s, "behaviors"_s };
+static constexpr std::array rowFields { "bugs"_s, "comment"_s, "matches"_s, "embeddedMatches"_s, "excludeMatches"_s, "queryContains"_s, "fragmentContains"_s, "environment"_s, "available"_s, "osVersion"_s, "webKitVersion"_s, "behaviors"_s };
 static constexpr std::array behaviorFields { "id"_s, "script"_s, "userAgent"_s, "chromeCompatibilityVersion"_s, "cookieNames"_s, "styleSheet"_s, "styleOverride"_s, "elementSelector"_s, "documentSelector"_s, "secondaryURL"_s, "computedStyle"_s, "bugs"_s, "comment"_s };
 
 NODELETE static String nonEmptyString(const JSON::Value& value)
@@ -593,6 +593,15 @@ std::optional<Quirk> QuirkTableParser::parseRow(JSON::Value& value, size_t index
             isAvailable = false;
     }
 
+    if (RefPtr webKitVersion = fields.value("webKitVersion"_s)) {
+        String invalidValue;
+        auto range = parseVersionRange(*webKitVersion, invalidValue);
+        if (!range)
+            reject(location, Kind::InvalidWebKitVersion, "webKitVersion"_s, WTF::move(invalidValue));
+        else if (auto current = currentWebKitVersion(); current && !range->contains(*current))
+            isAvailable = false;
+    }
+
     quirk.behaviors = parseBehaviors(*object, location);
 
     const bool hasNewErrors = m_errors.size() != errorCount;
@@ -733,6 +742,8 @@ static String message(const QuirkTableParseError& error)
         return "\"available\" must be build condition names combined with !, &&, || and parentheses"_s;
     case InvalidOSVersion:
         return "\"osVersion\" must map OS names to { \"min\", \"max\" } version ranges such as { \"iOS\": { \"min\": \"17\", \"max\": \"18.2\" } }"_s;
+    case InvalidWebKitVersion:
+        return "\"webKitVersion\" must be a { \"min\", \"max\" } version range such as { \"min\": \"627.1\", \"max\": \"627.1.10\" }"_s;
     case InvalidBehaviors:
         return "\"behaviors\" must be a non-empty array"_s;
     case UnknownBehavior:

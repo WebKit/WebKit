@@ -121,6 +121,15 @@ bool OSVersionCondition::matches(const std::optional<OSVersion>& osVersion) cons
     });
 }
 
+std::optional<OSVersionCondition::Version> currentWebKitVersion()
+{
+#if defined(WEBCORE_VERSION_MAJOR) && defined(WEBCORE_VERSION_MINOR) && defined(WEBCORE_VERSION_TINY)
+    return OSVersionCondition::Version { WEBCORE_VERSION_MAJOR, WEBCORE_VERSION_MINOR, WEBCORE_VERSION_TINY };
+#else
+    return std::nullopt;
+#endif
+}
+
 #if !PLATFORM(COCOA)
 std::optional<OSVersionCondition::OSVersion> OSVersionCondition::current()
 {
