@@ -398,7 +398,7 @@ def parse_args(args):
             help=("Enable all GPU process related features, also set additional expectations and the result report flavor.")),
         optparse.make_option(
             "--site-isolation", action="store_true", default=False,
-            help=("Run each test with and without site isolation enabled and compare the results. Uses site-isolation test expectations")),
+            help=("Run each test with site isolation explicitly disabled, then explicitly enabled, and compare the results. Tests that set SiteIsolationEnabled in their header run the same way twice. Uses site-isolation test expectations")),
         optparse.make_option(
             "--site-isolation-enabled-by-default", action="store_true", default=False,
             help=("Run all tests with site isolation enabled by default (simulating SiteIsolationEnabled=true as the default preference). Individual tests can still opt out with SiteIsolationEnabled=false. Compares against expected.txt, preferring mac-site-isolation/ios-site-isolation baselines.")),

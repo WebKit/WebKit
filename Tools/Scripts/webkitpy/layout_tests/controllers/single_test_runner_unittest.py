@@ -81,6 +81,22 @@ class SkippingDriver:
         self.events.append('stop')
 
 
+class HeaderRecordingDriver:
+    def __init__(self, host):
+        self.host = host
+        self.self_comparison_headers = []
+
+    def run_test(self, driver_input, stop_when_done):
+        self.self_comparison_headers.append(driver_input.self_comparison_header)
+        return DriverOutput('PASS\n', None, None, None)
+
+    def start(self):
+        pass
+
+    def stop(self):
+        pass
+
+
 class SingleTestRunnerTest(unittest.TestCase):
 
     def _add_file(self, port, file_path, contents):
@@ -142,6 +158,26 @@ class SingleTestRunnerTest(unittest.TestCase):
 
     def test_skip_reply_with_self_compare_header_runs_once(self):
         self._assert_skipped_after_one_run(self._run_skipped_test(extra_args=['--self-compare-with-header', 'SiteIsolationEnabled=true']))
+
+    def _self_comparison_headers(self, extra_args, with_reference=False):
+        options, _ = parse_args(list(extra_args))
+        port = TestPort(MockHost(), options=options)
+        self._add_file(port, 'known/test-expected.txt', b'PASS\n')
+        expected_text_path = port.host.filesystem.join(port.layout_tests_dir(), 'known/test-expected.txt')
+        reference_files = [('==', port.host.filesystem.join(port.layout_tests_dir(), 'known/test-expected.html'))] if with_reference else None
+        driver = HeaderRecordingDriver(port.host)
+        test = Test('known/test.html', expected_text_path=expected_text_path, reference_files=reference_files)
+        SingleTestRunner(port, port._options, 'layout-test-results', '', driver, TestInput(test, timeout='30000'), False).run()
+        return driver.self_comparison_headers
+
+    def test_site_isolation_compares_explicit_off_against_explicit_on(self):
+        self.assertEqual(self._self_comparison_headers(['--site-isolation']), ['SiteIsolationEnabled=false', 'SiteIsolationEnabled=true'])
+
+    def test_site_isolation_reftest_compares_explicit_off_against_explicit_on(self):
+        self.assertEqual(self._self_comparison_headers(['--site-isolation'], with_reference=True), ['SiteIsolationEnabled=false', 'SiteIsolationEnabled=true'])
+
+    def test_self_compare_with_header_keeps_default_reference_run(self):
+        self.assertEqual(self._self_comparison_headers(['--self-compare-with-header', 'SiteIsolationEnabled=true']), [None, 'SiteIsolationEnabled=true'])
 
     def test_skip_reply_from_a_crashed_test_is_a_crash(self):
         result = self._run_skipped_test(crash=True)

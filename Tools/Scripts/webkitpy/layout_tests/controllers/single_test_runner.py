@@ -237,12 +237,13 @@ class SingleTestRunner(object):
         if self_comparison_header:
             return self._run_self_comparison_test(self_comparison_header)
         if self._options.site_isolation:
+            reference_header = 'SiteIsolationEnabled=false'
             comparison_header = 'SiteIsolationEnabled=true'
             if self._reference_files:
-                return self._run_self_comparison_test(comparison_header)
+                return self._run_self_comparison_test(comparison_header, reference_header)
             if self._test_input.test.is_wpt_crash_test:
                 return self._run_wpt_crash_test(comparison_header)
-            return self._run_self_comparison_without_reference_test(comparison_header)
+            return self._run_self_comparison_without_reference_test(comparison_header, reference_header)
         if self._reference_files:
             if self._port.get_option('no_ref_tests') or self._options.reset_results:
                 reftest_type = set([reference_file[0] for reference_file in self._reference_files])
@@ -607,11 +608,12 @@ class SingleTestRunner(object):
         reftest_type = set([reference_file[0] for reference_file in self._reference_files])
         return TestResult(self._test_input, test_result.failures, total_test_time + test_result.test_run_time, test_result.has_stderr, reftest_type=reftest_type, pid=test_result.pid, references=reference_test_names)
 
-    def _run_self_comparison_test(self, header):
+    def _run_self_comparison_test(self, header, reference_header=None):
         driver_input = self._driver_input()
         driver_input.should_run_pixel_test = True
         driver_input.force_dump_pixels = True
 
+        driver_input.self_comparison_header = reference_header
         reference_output = self._run_driver(driver_input)
         driver_input.self_comparison_header = header
         test_output = self._run_driver(driver_input)
@@ -623,8 +625,9 @@ class SingleTestRunner(object):
         test_result_writer.write_test_result(self._filesystem, self._port, self._results_directory, self._test_name, test_output, reference_output, test_result.failures)
         return TestResult(self._test_input, test_result.failures, test_result.test_run_time, test_result.has_stderr, pid=test_result.pid)
 
-    def _run_self_comparison_without_reference_test(self, header):
+    def _run_self_comparison_without_reference_test(self, header, reference_header=None):
         driver_input = self._driver_input()
+        driver_input.self_comparison_header = reference_header
         expected_driver_output = self._run_driver(driver_input)
         driver_input.self_comparison_header = header
         driver_output = self._run_driver(driver_input)
