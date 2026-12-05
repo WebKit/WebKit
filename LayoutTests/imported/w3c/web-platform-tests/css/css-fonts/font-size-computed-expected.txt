@@ -1,0 +1,27 @@
+
+PASS root
+PASS Root percentages resolve against the initial font size
+PASS div1
+PASS div2
+PASS div3
+PASS div4
+PASS div5
+PASS div6
+PASS div7
+PASS div8
+PASS The lh font size resolves to a length larger than the root font size
+PASS A child inherits its parent's lh-resolved font size
+PASS div9
+PASS div10
+PASS div11
+PASS div12
+PASS box1
+PASS box2
+PASS box3
+PASS inline initial
+PASS inline 2em
+PASS inline 0.9em
+PASS inline 90%
+PASS parent 50%, inline width:1em
+PASS parent 200%, inline width:1em
+

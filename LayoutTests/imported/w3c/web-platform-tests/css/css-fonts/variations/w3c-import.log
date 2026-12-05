@@ -10,14 +10,15 @@ Do NOT modify or remove this file.
 ------------------------------------------------------------------------
 Properties requiring vendor prefixes:
 None
-Property values requiring vendor prefixes:
-None
 ------------------------------------------------------------------------
 List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/variations/META.yml
 /LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/variations/WEB_FEATURES.yml
 /LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/variations/at-font-face-descriptors.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/variations/at-font-face-font-matching.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/variations/font-descriptor-range-reversed-002-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/variations/font-descriptor-range-reversed-002-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/variations/font-descriptor-range-reversed-002.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/variations/font-descriptor-range-reversed-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/variations/font-descriptor-range-reversed-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/variations/font-descriptor-range-reversed.html
@@ -41,6 +42,9 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/variations/font-style-interpolation.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/variations/font-style-parsing.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/variations/font-variation-settings-inherit.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/variations/font-weight-3-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/variations/font-weight-3-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/variations/font-weight-3.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/variations/font-weight-interpolation.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/variations/font-weight-lighter-bolder.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/variations/font-weight-matching-installed-fonts.html
@@ -49,6 +53,9 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/variations/font-weight-metrics-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/variations/font-weight-metrics.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/variations/font-weight-parsing.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/variations/ital-variable-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/variations/ital-variable-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/variations/ital-variable.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/variations/slnt-backslant-variable-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/variations/slnt-backslant-variable-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/variations/slnt-backslant-variable.html

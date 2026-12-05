@@ -10,12 +10,12 @@ Do NOT modify or remove this file.
 ------------------------------------------------------------------------
 Properties requiring vendor prefixes:
 None
-Property values requiring vendor prefixes:
-None
 ------------------------------------------------------------------------
 List of files:
+/LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/resources/COLR-foreground-color-single-layer-test-font.ttf
 /LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/resources/COLR-palettes-test-font-no-light-dark.ttf
 /LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/resources/COLR-palettes-test-font.ttf
+/LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/resources/NotoSansJP-cjk-kerning-test-subset.otf
 /LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/resources/NotoSansJP-kana_test-subset.otf
 /LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/resources/NotoSansMongolian-18xx.woff2
 /LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/resources/ahem-ex-250.otf

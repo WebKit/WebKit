@@ -1,0 +1,5 @@
+
+PASS Initial font-size value of html document without child element
+PASS Set font-size to html document without child element
+PASS Set calc font-size to html document without child element
+

@@ -1652,6 +1652,9 @@
     "imported/w3c/web-platform-tests/css/css-fonts/discrete-no-interpolation.html": [
         "slow"
     ],
+    "imported/w3c/web-platform-tests/css/css-fonts/font-display/font-display-optional-stylesheet-change.html": [
+        "slow"
+    ],
     "imported/w3c/web-platform-tests/css/css-fonts/font-display/font-display.html": [
         "slow"
     ],

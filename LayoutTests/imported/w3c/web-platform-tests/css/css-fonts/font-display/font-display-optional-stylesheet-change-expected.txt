@@ -1,0 +1,4 @@
+XXXX
+
+PASS An optional font must keep its painted fallback after adding an unused font face
+

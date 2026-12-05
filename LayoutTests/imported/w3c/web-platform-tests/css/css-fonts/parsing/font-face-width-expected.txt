@@ -1,0 +1,21 @@
+
+FAIL font-width: auto is valid assert_equals: expected "auto" but got ""
+PASS font-width: normal is valid
+PASS font-width: condensed is valid
+PASS font-width: 125% is valid
+PASS font-width: 75% 125% is valid
+PASS font-width: -1% is invalid
+PASS font-width: 125 is invalid
+PASS font-width: condensed expanded normal is invalid
+PASS font-width: normal, expanded is invalid
+FAIL font-stretch: auto is valid assert_equals: expected "auto" but got ""
+PASS font-stretch: normal is valid
+PASS font-stretch: condensed is valid
+PASS font-stretch: 125% is valid
+PASS font-stretch: 75% 125% is valid
+PASS font-stretch: -1% is invalid
+PASS font-stretch: 125 is invalid
+PASS font-stretch: condensed expanded normal is invalid
+PASS font-stretch: normal, expanded is invalid
+PASS font-width and font-stretch address the same descriptor
+

@@ -10,12 +10,12 @@ Do NOT modify or remove this file.
 ------------------------------------------------------------------------
 Properties requiring vendor prefixes:
 None
-Property values requiring vendor prefixes:
-None
 ------------------------------------------------------------------------
 List of files:
+/LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/variations/resources/FontStyleTest-ital-VF.woff2
 /LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/variations/resources/FontStyleTest-slnt-VF.woff2
 /LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/variations/resources/FontStyleTest-slnt_backslant-VF.woff2
+/LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/variations/resources/FontStyleTest-slnt_ital-VF.woff2
 /LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/variations/resources/Inter.no-var.subset.ttf
 /LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/variations/resources/Inter.var.subset.ttf
 /LayoutTests/imported/w3c/web-platform-tests/css/css-fonts/variations/resources/ahem.ttc

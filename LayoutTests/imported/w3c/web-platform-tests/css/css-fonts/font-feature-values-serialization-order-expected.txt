@@ -1,0 +1,12 @@
+
+PASS An empty rule serializes with one space between its braces
+FAIL The font-display descriptor serializes before feature value blocks assert_equals: expected "@font-feature-values Example { font-display: swap; @swash { pretty: 1; } }" but got "@font-feature-values Example { @swash { pretty: 1; } }"
+PASS Block types serialize in a fixed order rather than source order
+PASS Empty blocks are omitted without changing the order of nonempty blocks
+PASS Distinct names retain source order rather than alphabetical order
+PASS A repeated name takes its last value without moving its first position
+PASS Merging separated blocks preserves first name positions across and within blocks
+PASS Invalid declarations neither reserve a name's position nor replace its value
+PASS Names are case-sensitive and escaped spellings update the same name in place
+FAIL The historical-forms block serializes after the other block types assert_equals: expected "@font-feature-values Example { @styleset { b: 2; } @historical-forms { a: 1; } }" but got "@font-feature-values Example { @styleset { b: 2; } }"
+
