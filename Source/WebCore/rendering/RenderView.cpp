@@ -127,11 +127,8 @@ void RenderView::styleDidChange(Style::Difference diff, const Style::ComputedSty
     bool writingModeChanged = writingMode().computedWritingMode() != oldStyle->writingMode().computedWritingMode();
     bool directionChanged = writingMode().bidiDirection() != oldStyle->writingMode().bidiDirection();
 
-    if ((writingModeChanged || directionChanged) && multiColumnFlow()) {
-        if (frameView().pagination().mode != Pagination::Mode::Unpaginated)
-            updateColumnProgressionFromStyle(protect(style()));
+    if ((writingModeChanged || directionChanged) && multiColumnFlow())
         updateStylesForColumnChildren(oldStyle);
-    }
 
     if (directionChanged)
         frameView().topContentDirectionDidChange();

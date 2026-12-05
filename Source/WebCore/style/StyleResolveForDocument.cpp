@@ -79,8 +79,6 @@ UniqueRef<Style::ComputedStyle> resolveForDocument(const Document& document)
     if (pagination.mode != Pagination::Mode::Unpaginated) {
         Adjuster::adjustColumnStylesForPaginationMode(documentStyle, pagination.mode);
         documentStyle->setColumnGap(GapGutter::Fixed { static_cast<float>(pagination.gap) });
-        if (CheckedPtr renderView = document.renderView(); renderView && renderView->multiColumnFlow())
-            renderView->updateColumnProgressionFromStyle(documentStyle);
     }
 
     auto fontDescription = [&]() {

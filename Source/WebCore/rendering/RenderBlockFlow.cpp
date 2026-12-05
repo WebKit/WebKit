@@ -4864,30 +4864,6 @@ void RenderBlockFlow::setComputedColumnCountAndWidth(int count, LayoutUnit width
     multiColumnFlow()->setProgressionIsReversed(style().columnProgression() == ColumnProgression::Reverse);
 }
 
-void RenderBlockFlow::updateColumnProgressionFromStyle(const Style::ComputedStyle& style)
-{
-    if (!multiColumnFlow())
-        return;
-    
-    bool needsLayout = false;
-    bool oldProgressionIsInline = multiColumnFlow()->progressionIsInline();
-    bool newProgressionIsInline = style.hasInlineColumnAxis();
-    if (oldProgressionIsInline != newProgressionIsInline) {
-        multiColumnFlow()->setProgressionIsInline(newProgressionIsInline);
-        needsLayout = true;
-    }
-
-    bool oldProgressionIsReversed = multiColumnFlow()->progressionIsReversed();
-    bool newProgressionIsReversed = style.columnProgression() == ColumnProgression::Reverse;
-    if (oldProgressionIsReversed != newProgressionIsReversed) {
-        multiColumnFlow()->setProgressionIsReversed(newProgressionIsReversed);
-        needsLayout = true;
-    }
-
-    if (needsLayout)
-        setNeedsLayoutAndInvalidateContentLogicalWidths();
-}
-
 LayoutUnit RenderBlockFlow::computedColumnWidth() const
 {
     if (multiColumnFlow())
