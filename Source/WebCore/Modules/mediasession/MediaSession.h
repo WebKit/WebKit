@@ -223,6 +223,7 @@ private:
 #endif
     const RefPtr<const Logger> m_logger;
     uint64_t m_logIdentifier { 0 };
+    mutable uint64_t m_activeMediaElementSelectionIdentifier { 0 };
 
     WeakHashSet<MediaSessionObserver> m_observers;
 
@@ -236,6 +237,7 @@ private:
 #endif
     mutable Lock m_actionHandlersLock;
     mutable bool m_defaultArtworkAttempted { false };
+    mutable WeakPtr<HTMLMediaElement> m_activeMediaElementForSelection;
 
     std::optional<CaptionUserPreferencesDisplayMode> m_captionDisplayMode;
     Vector<MediaSessionCaptionTrack> m_captionTracks;

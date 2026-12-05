@@ -611,14 +611,20 @@ bool MediaSessionManagerCocoa::shouldUpdateNowPlaying(const NowPlayingInfo& nowP
 
 void MediaSessionManagerCocoa::adjustNowPlayingUpdateInterval()
 {
-    RefPtr session = nowPlayingEligibleSession().get();
+    std::optional<NowPlayingInfo> nowPlayingInfo;
+    RefPtr<PlatformMediaSessionInterface> session;
+    {
+        auto selectionScope = beginRemoteControlsSelection();
+        session = nowPlayingEligibleSession().get();
+        if (session)
+            nowPlayingInfo = session->nowPlayingInfo();
+    }
     if (!session)
         return;
 
     auto interval = [&] {
         constexpr Seconds defaultNowPlayingUpdateInterval = 5_s;
 
-        auto nowPlayingInfo = session->nowPlayingInfo();
         if (!nowPlayingInfo)
             return defaultNowPlayingUpdateInterval;
 
@@ -661,9 +667,14 @@ void MediaSessionManagerCocoa::updateNowPlayingInfo()
     BEGIN_BLOCK_OBJC_EXCEPTIONS
 
     std::optional<NowPlayingInfo> nowPlayingInfo;
-    RefPtr session = nowPlayingEligibleSession().get();
-    if (session)
-        nowPlayingInfo = session->nowPlayingInfo();
+    RefPtr<PlatformMediaSessionInterface> session;
+    {
+        // One scope covers both calls so the page is searched for its active media element once.
+        auto selectionScope = beginRemoteControlsSelection();
+        session = nowPlayingEligibleSession().get();
+        if (session)
+            nowPlayingInfo = session->nowPlayingInfo();
+    }
 
     if (!nowPlayingInfo) {
 
