@@ -52,6 +52,18 @@ class TestClone(testing.PathTestCase):
             "'cloning' is a concept which belongs solely to radar\nRadar is not available on this machine\n",
         )
 
+    def test_no_radar_authentication(self):
+        with OutputCapture() as captured, mocks.local.Git(self.path), mocks.local.Svn(), bmocks.Radar(), \
+                patch.object(bmocks.Radar.AuthenticationStrategyAppleConnect, '__init__', side_effect=Exception), patch('webkitbugspy.Tracker._trackers', [radar.Tracker()]):
+            self.assertEqual(255, program.main(
+                args=('clone', 'rdar://1'),
+                path=self.path,
+            ))
+        self.assertEqual(
+            captured.stderr.getvalue(),
+            "No valid authentication session for Radar\n'cloning' is a concept which belongs solely to radar\nRadar is not available on this machine\n",
+        )
+
     def test_no_reason(self):
         with mocks.local.Git(self.path), mocks.local.Svn(), Environment(RADAR_USERNAME='tcontributor'), bmocks.Radar(
             issues=bmocks.ISSUES,

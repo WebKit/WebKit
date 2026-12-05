@@ -387,6 +387,11 @@ class TestRadar(unittest.TestCase):
             self.assertEqual(created.component, 'Tables')
             self.assertEqual(created.version, 'Other')
 
+    def test_create_without_authentication(self):
+        with OutputCapture() as captured, mocks.Radar(), patch.object(mocks.Radar.AuthenticationStrategyAppleConnect, '__init__', side_effect=Exception):
+            self.assertIsNone(radar.Tracker().create('New bug', 'Creating new bug', project='WebKit', component='Tables', version='Other'))
+        self.assertEqual(captured.stderr.getvalue(), 'No valid authentication session for Radar\nradarclient inaccessible on this machine\n')
+
     def test_create_prompt(self):
         with wkmocks.Environment(RADAR_USERNAME='tcontributor'), mocks.Radar(issues=mocks.ISSUES, projects=mocks.PROJECTS), \
             wkmocks.Terminal.input('2', '4', '4'), OutputCapture() as captured:
