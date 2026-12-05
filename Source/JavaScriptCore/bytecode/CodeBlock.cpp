@@ -2724,6 +2724,20 @@ void CodeBlock::forceOptimizationSlowPathConcurrently()
 }
 
 #if ENABLE(DFG_JIT)
+void CodeBlock::optimizeAfterDeferredCompilationFinishes()
+{
+    dataLogLnIf(Options::verboseOSR(), *this, ": Optimizing after deferred compilation finishes.");
+    auto* jitData = baselineJITData();
+    ASSERT(jitData);
+
+    // While the plan is queued or compiling, reaching this threshold only checks on it again. When the
+    // plan is ready, forceOptimizationSlowPathConcurrently() forces the slow path, and every slow path
+    // call checks whether the plan is ready. The counter already calls into the slow path at least once
+    // per checkpoint period, so a longer threshold would not check any less often. Use that period
+    // instead of the warm-up threshold.
+    jitData->executeCounter().setNewThreshold(maximumExecutionCountsBetweenCheckpoints(CountingForBaseline, this), this);
+}
+
 void CodeBlock::setOptimizationThresholdBasedOnCompilationResult(CompilationResult result, ReoptimizationMode mode)
 {
     JITType type = jitType();
@@ -2758,7 +2772,7 @@ void CodeBlock::setOptimizationThresholdBasedOnCompilationResult(CompilationResu
         // necessarily guarantee anything. So, we make sure that even if that
         // function ends up being a no-op, we still eventually retry and realize
         // that we have optimized code ready.
-        optimizeAfterWarmUp();
+        optimizeAfterDeferredCompilationFinishes();
         return;
     case CompilationResult::CompilationInvalidated:
         // Retry with exponential backoff.
