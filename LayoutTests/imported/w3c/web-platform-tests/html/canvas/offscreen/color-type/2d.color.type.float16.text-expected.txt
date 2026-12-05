@@ -1,0 +1,8 @@
+2d.color.type.float16.text
+
+
+PASS fillText() and strokeText() keep float16 precision in a srgb canvas
+PASS fillText() and strokeText() keep float16 precision in a srgb-linear canvas
+PASS fillText() and strokeText() keep float16 precision in a display-p3 canvas
+PASS fillText() and strokeText() keep float16 precision in a display-p3-linear canvas
+

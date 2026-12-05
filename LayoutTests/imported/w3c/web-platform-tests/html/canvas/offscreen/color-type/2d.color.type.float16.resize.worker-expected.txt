@@ -1,0 +1,6 @@
+
+PASS Resizing a srgb float16 canvas keeps its color type
+PASS Resizing a srgb-linear float16 canvas keeps its color type
+PASS Resizing a display-p3 float16 canvas keeps its color type
+PASS Resizing a display-p3-linear float16 canvas keeps its color type
+

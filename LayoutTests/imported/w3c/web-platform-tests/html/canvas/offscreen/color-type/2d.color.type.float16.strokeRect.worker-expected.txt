@@ -1,0 +1,6 @@
+
+PASS strokeRect() keeps float16 precision in a srgb canvas
+PASS strokeRect() keeps float16 precision in a srgb-linear canvas
+PASS strokeRect() keeps float16 precision in a display-p3 canvas
+PASS strokeRect() keeps float16 precision in a display-p3-linear canvas
+
