@@ -114,8 +114,11 @@ static inline bool checkFrameAncestors(ContentSecurityPolicySourceListDirective*
     if (!directive)
         return true;
     bool didReceiveRedirectResponse = false;
-    for (Ref localFrame : ancestorFrames<LocalFrame>(frame)) {
-        URL origin = urlFromOrigin(protect(protect(localFrame->document())->securityOrigin()));
+    for (Ref ancestor : ancestorFrames(frame)) {
+        RefPtr ancestorOrigin = ancestor->frameDocumentSecurityOrigin();
+        if (!ancestorOrigin)
+            return false;
+        URL origin = urlFromOrigin(*ancestorOrigin);
         if (!origin.isValid() || !directive->allows(origin, didReceiveRedirectResponse))
             return false;
     }
