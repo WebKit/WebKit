@@ -46,7 +46,6 @@
 #include "ContainerNodeInlines.h"
 #include "ContentRuleListResults.h"
 #include "ContentSecurityPolicy.h"
-#include "ContentType.h"
 #include "ContextDestructionObserverInlines.h"
 #include "CookieJar.h"
 #include "DNS.h"
@@ -1598,7 +1597,7 @@ HTMLMediaElement::NetworkState HTMLMediaElement::networkState() const
 String HTMLMediaElement::canPlayType(const String& mimeType) const
 {
     MediaEngineSupportParameters parameters {
-        .type = ContentType(mimeType),
+        .type = MIMEType::parse(mimeType),
         .supportsLimitedMatroska = limitedMatroskaSupportEnabled(),
         .contentTypesRequiringHardwareSupport = mediaContentTypesRequiringHardwareSupport(),
         .allowedMediaContainerTypes = allowedMediaContainerTypes(),
@@ -2015,8 +2014,8 @@ void HTMLMediaElement::queueSelectMediaResourceTask()
                 [element = Ref { element }](Ref<Blob> blob) { element->m_blob = WTF::move(blob); }
             );
 
-            ContentType contentType;
-            element.loadResource(URL(), contentType);
+            std::optional<MIMEType> mimeType;
+            element.loadResource(URL(), mimeType);
             HTMLMEDIAELEMENT_RELEASE_LOG_WITH_THIS(&element, SelectMediaResourceUsingSrcObjectProperty);
 
             //    If that algorithm returns without aborting this one, then the load failed.
@@ -2060,8 +2059,8 @@ void HTMLMediaElement::queueSelectMediaResourceTask()
             // No type or key system information is available when the url comes
             // from the 'src' attribute so MediaPlayer
             // will have to pick a media engine based on the file extension.
-            ContentType contentType;
-            element.loadResource(absoluteURL, contentType);
+            std::optional<MIMEType> mimeType;
+            element.loadResource(absoluteURL, mimeType);
             HTMLMEDIAELEMENT_RELEASE_LOG_WITH_THIS(&element, SelectMediaResourceUsingSrcAttributeUrl);
 
             // 6. Failed with attribute: Reaching this step indicates that the media resource failed to load
@@ -2081,8 +2080,8 @@ void HTMLMediaElement::loadNextSourceChild()
 {
     HTMLMEDIAELEMENT_RELEASE_LOG(LoadNextSourceChild);
 
-    ContentType contentType;
-    auto mediaURL = selectNextSourceChild(&contentType, InvalidURLAction::Complain);
+    std::optional<MIMEType> mimeType;
+    auto mediaURL = selectNextSourceChild(&mimeType, InvalidURLAction::Complain);
     if (!mediaURL.isValid()) {
         waitForSourceChange();
         return;
@@ -2092,7 +2091,7 @@ void HTMLMediaElement::loadNextSourceChild()
     createMediaPlayer();
 
     m_loadState = LoadingFromSourceElement;
-    loadResource(mediaURL, contentType);
+    loadResource(mediaURL, mimeType);
 }
 
 void HTMLMediaElement::maybeUpdatePlayerPreload() const
@@ -2137,12 +2136,12 @@ static VideoRendererPreferences videoRendererPreferences(const Settings& setting
 }
 #endif
 
-void HTMLMediaElement::loadResource(const URL& initialURL, const ContentType& initialContentType)
+void HTMLMediaElement::loadResource(const URL& initialURL, const std::optional<MIMEType>& initialMIMEType, MIMETypeWasInferredFromExtension initialMIMETypeWasInferredFromExtension)
 {
     ASSERT(initialURL.isEmpty() || isSafeToLoadURL(initialURL, InvalidURLAction::Complain));
 
     auto logSiteIdentifier = LOGIDENTIFIER;
-    INFO_LOG(logSiteIdentifier, initialURL, initialContentType);
+    INFO_LOG(logSiteIdentifier, initialURL, initialMIMEType);
 
     RefPtr frame = document().frame();
     if (!frame) {
@@ -2218,7 +2217,8 @@ void HTMLMediaElement::loadResource(const URL& initialURL, const ContentType& in
 
     updateVolume();
 
-    auto contentType = initialContentType;
+    auto mimeType = initialMIMEType;
+    auto mimeTypeWasInferredFromExtension = initialMIMETypeWasInferredFromExtension;
 
     if (m_blob && !m_remotePlaybackConfiguration) {
         ALWAYS_LOG(logSiteIdentifier, "loading generic blob");
@@ -2228,23 +2228,25 @@ void HTMLMediaElement::loadResource(const URL& initialURL, const ContentType& in
         ThreadableBlobRegistry::registerBlobURL(protect(protect(document())->securityOrigin()).ptr(), protect(document())->policyContainer(), m_blobURLForReading, m_blob->url());
 
         url = m_blobURLForReading;
-        if (contentType.isEmpty())
-            contentType = ContentType { m_blob->type() };
+        if (!mimeType)
+            mimeType = MIMEType::parse(m_blob->type());
     }
 
     if (needsContentTypeToPlay() && !url.isEmpty()) {
-        if (contentType.isEmpty() && url.protocolIsData())
-            contentType = ContentType(mimeTypeFromDataURL(url.string()));
+        if (!mimeType && url.protocolIsData())
+            mimeType = MIMEType::parse(mimeTypeFromDataURL(url.string()));
         else {
             // If the MIME type is missing or is not meaningful, try to figure it out from the URL.
-            AtomString containerType { contentType.containerType() };
-            if (containerType.isEmpty() || containerType == applicationOctetStreamAtom() || containerType == textPlainContentTypeAtom())
-                contentType = ContentType::fromURL(url);
+            if (!mimeType || mimeType->essence() == applicationOctetStreamAtom() || mimeType->essence() == textPlainContentTypeAtom()) {
+                mimeType = MIMETypeRegistry::mediaMIMETypeForURL(url);
+                mimeTypeWasInferredFromExtension = mimeType ? MIMETypeWasInferredFromExtension::Yes : MIMETypeWasInferredFromExtension::No;
+            }
         }
     }
 
     MediaPlayer::LoadOptions options = {
-        .contentType = WTF::move(contentType),
+        .mimeType = WTF::move(mimeType),
+        .mimeTypeWasInferredFromExtension = mimeTypeWasInferredFromExtension,
         .requiresRemotePlayback = !!m_remotePlaybackConfiguration,
         .supportsLimitedMatroska = limitedMatroskaSupportEnabled(),
         .disableTeardownOnVisibilityChange = protect(document())->quirks().shouldDisableMediaLayerTeardownOnPageVisibilityChangeQuirk(),
@@ -6213,7 +6215,7 @@ bool HTMLMediaElement::havePotentialSourceChild()
     return nextURL.isValid();
 }
 
-URL HTMLMediaElement::selectNextSourceChild(ContentType* contentType, InvalidURLAction actionIfInvalid)
+URL HTMLMediaElement::selectNextSourceChild(std::optional<MIMEType>* mimeType, InvalidURLAction actionIfInvalid)
 {
     // Don't log if this was just called to find out if there are any valid <source> elements.
     bool shouldLog = willLog(WTFLogLevel::Always) && actionIfInvalid != InvalidURLAction::DoNothing;
@@ -6280,7 +6282,7 @@ URL HTMLMediaElement::selectNextSourceChild(ContentType* contentType, InvalidURL
 #if ENABLE(MEDIA_SOURCE)
                 .platformType = mediaURL.protocolIs(mediaSourceBlobProtocol) && MediaSource::lookup(mediaURL.string()) ? PlatformMediaDecodingType::MediaSource : PlatformMediaDecodingType::FileOrHLS,
 #endif
-                .type = ContentType(type),
+                .type = MIMEType::parse(type),
                 .url = mediaURL,
                 .supportsLimitedMatroska = limitedMatroskaSupportEnabled()
             };
@@ -6299,8 +6301,8 @@ URL HTMLMediaElement::selectNextSourceChild(ContentType* contentType, InvalidURL
         }
 
         // Making it this far means the <source> looks reasonable.
-        if (contentType)
-            *contentType = ContentType(type);
+        if (mimeType)
+            *mimeType = MIMEType::parse(type);
         m_nextChildNodeToConsider = Traversal<HTMLSourceElement>::nextSkippingChildren(source);
         m_currentSourceNode = WTF::move(source);
 
@@ -9453,7 +9455,7 @@ double HTMLMediaElement::mediaPlayerRequestedPlaybackRate() const
     return potentiallyPlaying() ? requestedPlaybackRate() : 0;
 }
 
-const Vector<ContentType>& HTMLMediaElement::mediaContentTypesRequiringHardwareSupport() const
+const Vector<MIMEType>& HTMLMediaElement::mediaContentTypesRequiringHardwareSupport() const
 {
     return document().settings().mediaContentTypesRequiringHardwareSupport();
 }
@@ -11243,20 +11245,23 @@ void HTMLMediaElement::scheduleRebuildMediaEngineForWirelessPlayback()
     });
 }
 
-static ContentType inferredContentTypeFromURL(const URL& url)
+static std::pair<std::optional<MIMEType>, MIMETypeWasInferredFromExtension> inferredMIMETypeFromURL(const URL& url)
 {
-    ContentType contentType;
+    std::optional<MIMEType> mimeType;
+    auto mimeTypeWasInferredFromExtension = MIMETypeWasInferredFromExtension::No;
 
     if (url.protocolIsData())
-        contentType = ContentType { mimeTypeFromDataURL(url.string()) };
+        mimeType = MIMEType::parse(mimeTypeFromDataURL(url.string()));
 
-    if (contentType.isEmpty())
-        contentType = ContentType::fromURL(url);
+    if (!mimeType) {
+        mimeType = MIMETypeRegistry::mediaMIMETypeForURL(url);
+        mimeTypeWasInferredFromExtension = mimeType ? MIMETypeWasInferredFromExtension::Yes : MIMETypeWasInferredFromExtension::No;
+    }
 
-    if (contentType.isEmpty())
-        contentType = ContentType { applicationOctetStreamAtom() };
+    if (!mimeType)
+        mimeType = MIMEType::parse(applicationOctetStreamAtom());
 
-    return contentType;
+    return { WTF::move(mimeType), mimeTypeWasInferredFromExtension };
 }
 
 void HTMLMediaElement::rebuildMediaEngineForWirelessPlayback()
@@ -11270,10 +11275,12 @@ void HTMLMediaElement::rebuildMediaEngineForWirelessPlayback()
         ASSERT_NOT_REACHED();
         break;
 
-    case LoadingFromSrcAttr:
+    case LoadingFromSrcAttr: {
         createMediaPlayer();
-        loadResource(currentSrc(), inferredContentTypeFromURL(currentSrc()));
+        auto [mimeType, mimeTypeWasInferredFromExtension] = inferredMIMETypeFromURL(currentSrc());
+        loadResource(currentSrc(), mimeType, mimeTypeWasInferredFromExtension);
         break;
+    }
 
     case LoadingFromSourceElement:
         m_currentSourceNode = nullptr;

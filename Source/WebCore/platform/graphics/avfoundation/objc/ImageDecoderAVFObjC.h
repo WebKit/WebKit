@@ -48,7 +48,6 @@ class MediaTime;
 
 namespace WebCore {
 
-class ContentType;
 class ImageDecoderAVFObjCSample;
 class ImageRotationSessionVT;
 class PixelBufferConformerCV;

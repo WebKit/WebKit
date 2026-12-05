@@ -26,7 +26,7 @@
 #include "config.h"
 #include "MIMETypeCache.h"
 
-#include "ContentType.h"
+#include "MIMEType.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
@@ -80,22 +80,21 @@ MediaPlayerEnums::SupportsType MIMETypeCache::canDecodeType(const String& mimeTy
         if (!isAvailable() || mimeType.isEmpty())
             break;
 
-        auto contentType = ContentType { mimeType };
-        auto containerType = contentType.containerType();
-        if (!supportsContainerType(containerType))
+        auto parsedMIMEType = MIMEType::parse(mimeType);
+        if (!parsedMIMEType || !supportsContainerType(parsedMIMEType->essence()))
             break;
 
-        if (contentType.codecs().isEmpty()) {
+        if (parsedMIMEType->codecs().isEmpty()) {
             result = MediaPlayerEnums::SupportsType::MayBeSupported;
             break;
         }
 
-        if (shouldOverrideExtendedType(contentType)) {
+        if (shouldOverrideExtendedType(*parsedMIMEType)) {
             result = MediaPlayerEnums::SupportsType::IsSupported;
             break;
         }
 
-        if (canDecodeExtendedType(contentType))
+        if (canDecodeExtendedType(*parsedMIMEType))
             result = MediaPlayerEnums::SupportsType::IsSupported;
 
     } while (0);
@@ -155,19 +154,19 @@ void MIMETypeCache::initializeCache(HashSet<String>&)
 {
 }
 
-bool MIMETypeCache::canDecodeExtendedType(const ContentType&)
+bool MIMETypeCache::canDecodeExtendedType(const MIMEType&)
 {
     return false;
 }
 
-bool MIMETypeCache::shouldOverrideExtendedType(const ContentType& type)
+bool MIMETypeCache::shouldOverrideExtendedType(const MIMEType& mimeType)
 {
-    ASSERT(canDecodeType(type.containerType()) != MediaPlayerEnums::SupportsType::IsNotSupported);
+    ASSERT(canDecodeType(mimeType.essence()) != MediaPlayerEnums::SupportsType::IsNotSupported);
 
     // Some sites (e.g. Modernizr) use 'audio/mpeg; codecs="mp3"' even though
     // it is not RFC 3003 compliant.
-    if (equalLettersIgnoringASCIICase(type.containerType(), "audio/mpeg"_s)) {
-        auto codecs = type.codecs();
+    if (mimeType.essence() == "audio/mpeg"_s) {
+        auto codecs = mimeType.codecs();
         return codecs.size() == 1 && codecs[0] == "mp3"_s;
     }
 

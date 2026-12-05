@@ -231,11 +231,13 @@ void SettingsBase::setMinimumDOMTimerInterval(Seconds interval)
 void SettingsBase::setMediaContentTypesRequiringHardwareSupport(const String& contentTypes)
 {
     m_mediaContentTypesRequiringHardwareSupport.shrink(0);
-    for (auto type : StringView(contentTypes).split(':'))
-        m_mediaContentTypesRequiringHardwareSupport.append(ContentType { type.toString() });
+    for (auto type : StringView(contentTypes).split(':')) {
+        if (auto mimeType = MIMEType::parse(type))
+            m_mediaContentTypesRequiringHardwareSupport.append(WTF::move(*mimeType));
+    }
 }
 
-void SettingsBase::setMediaContentTypesRequiringHardwareSupport(const Vector<ContentType>& contentTypes)
+void SettingsBase::setMediaContentTypesRequiringHardwareSupport(const Vector<MIMEType>& contentTypes)
 {
     m_mediaContentTypesRequiringHardwareSupport = contentTypes;
 }

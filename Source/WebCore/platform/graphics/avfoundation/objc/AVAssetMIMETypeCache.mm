@@ -28,7 +28,7 @@
 
 #if PLATFORM(COCOA)
 
-#import "ContentType.h"
+#import "MIMEType.h"
 #import "SourceBufferParserWebM.h"
 #import "WebMAudioUtilitiesCocoa.h"
 #import <pal/spi/cocoa/AVFoundationSPI.h>
@@ -94,31 +94,31 @@ static bool isMultichannelOpusAvailable()
 }
 #endif
 
-bool AVAssetMIMETypeCache::canDecodeExtendedType(const ContentType& typeParameter)
+bool AVAssetMIMETypeCache::canDecodeExtendedType(const MIMEType& mimeType)
 {
-    ContentType type = typeParameter;
+    auto serializedMIMEType = mimeType.serialize();
 #if ENABLE(VIDEO) && USE(AVFOUNDATION)
 #if ENABLE(OPUS)
     // Disclaim support for 'opus' if multi-channel decode is not available.
-    if ((type.containerType() == "video/mp4"_s || type.containerType() == "audio/mp4"_s)
-        && type.codecs().contains("opus"_s) && !isMultichannelOpusAvailable())
+    if ((mimeType.essence() == "video/mp4"_s || mimeType.essence() == "audio/mp4"_s)
+        && mimeType.codecs().contains("opus"_s) && !isMultichannelOpusAvailable())
         return false;
 #endif
 
     // Some platforms will disclaim support for 'flac', and only support the MP4RA registered `fLaC`
     // codec string for flac, so convert the former to the latter before querying.
-    if ((type.containerType() == "video/mp4"_s || type.containerType() == "audio/mp4"_s)
-        && type.codecs().contains("flac"_s))
-        type = ContentType(makeStringByReplacingAll(type.raw(), "flac"_s, "fLaC"_s));
+    if ((mimeType.essence() == "video/mp4"_s || mimeType.essence() == "audio/mp4"_s)
+        && mimeType.codecs().contains("flac"_s))
+        serializedMIMEType = makeStringByReplacingAll(serializedMIMEType, "flac"_s, "fLaC"_s);
 
     ASSERT(isAvailable());
 
     if (PAL::canLoad_AVFoundation_AVURLAssetExtendedMIMETypePlayabilityTreatPlaylistMIMETypesAsISOBMFFMediaDataContainersKey()) {
-        if ([PAL::getAVURLAssetClassSingleton() isPlayableExtendedMIMEType:type.raw().createNSString().get() options:@{ AVURLAssetExtendedMIMETypePlayabilityTreatPlaylistMIMETypesAsISOBMFFMediaDataContainersKey: @YES }])
+        if ([PAL::getAVURLAssetClassSingleton() isPlayableExtendedMIMEType:serializedMIMEType.createNSString().get() options:@{ AVURLAssetExtendedMIMETypePlayabilityTreatPlaylistMIMETypesAsISOBMFFMediaDataContainersKey: @YES }])
             return true;
     } else
 
-    if ([PAL::getAVURLAssetClassSingleton() isPlayableExtendedMIMEType:type.raw().createNSString().get()])
+    if ([PAL::getAVURLAssetClassSingleton() isPlayableExtendedMIMEType:serializedMIMEType.createNSString().get()])
         return true;
 
 #endif // ENABLE(VIDEO) && USE(AVFOUNDATION)

@@ -28,7 +28,7 @@
 
 #if ENABLE(MEDIA_SOURCE)
 
-#include "ContentType.h"
+#include "MIMEType.h"
 #include "MediaSourceConfiguration.h"
 #include "SharedBuffer.h"
 #include "SourceBufferParserAVFObjC.h"
@@ -40,21 +40,21 @@
 
 namespace WebCore {
 
-MediaPlayerEnums::SupportsType SourceBufferParser::isContentTypeSupported(const ContentType& type)
+MediaPlayerEnums::SupportsType SourceBufferParser::isMIMETypeSupported(const MIMEType& mimeType)
 {
-    MediaPlayerEnums::SupportsType supports = SourceBufferParserWebM::isContentTypeSupported(type);
+    MediaPlayerEnums::SupportsType supports = SourceBufferParserWebM::isMIMETypeSupported(mimeType);
     if (supports == MediaPlayerEnums::SupportsType::IsSupported)
         return supports;
-    return std::max(supports, SourceBufferParserAVFObjC::isContentTypeSupported(type));
+    return std::max(supports, SourceBufferParserAVFObjC::isMIMETypeSupported(mimeType));
 }
 
-RefPtr<SourceBufferParser> SourceBufferParser::create(const ContentType& type, const MediaSourceConfiguration& configuration)
+RefPtr<SourceBufferParser> SourceBufferParser::create(const MIMEType& mimeType, const MediaSourceConfiguration& configuration)
 {
-    if (SourceBufferParserWebM::isContentTypeSupported(type) != MediaPlayerEnums::SupportsType::IsNotSupported)
+    if (SourceBufferParserWebM::isMIMETypeSupported(mimeType) != MediaPlayerEnums::SupportsType::IsNotSupported)
         return SourceBufferParserWebM::create();
 
-    if (SourceBufferParserAVFObjC::isContentTypeSupported(type) != MediaPlayerEnums::SupportsType::IsNotSupported)
-        return adoptRef(new SourceBufferParserAVFObjC(type, configuration));
+    if (SourceBufferParserAVFObjC::isMIMETypeSupported(mimeType) != MediaPlayerEnums::SupportsType::IsNotSupported)
+        return adoptRef(new SourceBufferParserAVFObjC(mimeType, configuration));
 
     return nullptr;
 }

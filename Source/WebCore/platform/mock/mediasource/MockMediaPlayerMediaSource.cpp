@@ -86,11 +86,10 @@ MediaPlayer::SupportsType MockMediaPlayerMediaSource::supportsType(const MediaEn
     if (parameters.platformType != PlatformMediaDecodingType::MediaSource)
         return MediaPlayer::SupportsType::IsNotSupported;
 
-    auto containerType = parameters.type.containerType().convertToASCIILowercase();
-    if (containerType.isEmpty() || !mimeTypeCache().contains(containerType))
+    if (!parameters.type || !mimeTypeCache().contains(parameters.type->essence()))
         return MediaPlayer::SupportsType::IsNotSupported;
 
-    auto codecs = parameters.type.parameter(ContentType::codecsParameter());
+    auto codecs = parameters.type->parameter("codecs"_s);
     if (codecs.isEmpty())
         return MediaPlayer::SupportsType::MayBeSupported;
 

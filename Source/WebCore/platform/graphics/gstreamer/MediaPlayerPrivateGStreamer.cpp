@@ -3506,29 +3506,29 @@ MediaPlayer::SupportsType MediaPlayerPrivateGStreamer::supportsType(const MediaE
 #endif
     }
 
-    if (parameters.type.isEmpty())
+    if (!parameters.type)
         return result;
 
     // This player doesn't support pictures rendering.
-    if (parameters.type.raw().startsWith("image"_s))
+    if (parameters.type->essence().startsWith("image"_s))
         return result;
 
 #if USE(EXTERNAL_HOLEPUNCH)
     HashSet<String> externalHolePunchTypes;
     MediaPlayerPrivateHolePunch::getSupportedTypes(externalHolePunchTypes);
-    if (externalHolePunchTypes.contains(parameters.type.containerType()))
+    if (externalHolePunchTypes.contains(parameters.type->essence()))
         return result;
 #endif
 
     if (!ensureGStreamerInitialized())
         return result;
 
-    GST_DEBUG("Checking mime-type \"%s\"", makeUTF8CString(parameters.type.raw()));
+    GST_DEBUG("Checking mime-type \"%s\"", makeUTF8CString(parameters.type->serialize()));
 
     registerWebKitGStreamerElements();
 
     auto& gstRegistryScanner = GStreamerRegistryScanner::singleton();
-    result = gstRegistryScanner.isContentTypeSupported(GStreamerRegistryScanner::Configuration::Decoding, parameters.type, parameters.contentTypesRequiringHardwareSupport);
+    result = gstRegistryScanner.isMIMETypeSupported(GStreamerRegistryScanner::Configuration::Decoding, *parameters.type, parameters.contentTypesRequiringHardwareSupport);
 
     GST_DEBUG("Supported: %s", makeUTF8CString(convertEnumerationToString(result)));
     return result;

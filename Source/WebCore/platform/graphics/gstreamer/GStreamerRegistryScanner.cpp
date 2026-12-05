@@ -22,9 +22,9 @@
 #include "GStreamerQuirks.h"
 
 #if USE(GSTREAMER)
-#include "ContentType.h"
 #include "GStreamerCodecUtilities.h"
 #include "GStreamerCommon.h"
+#include "MIMEType.h"
 #include "PlatformScreen.h"
 #include "ScreenProperties.h"
 #include <fnmatch.h>
@@ -855,7 +855,7 @@ bool GStreamerRegistryScanner::supportsFeatures(const String& features) const
     return false;
 }
 
-MediaPlayerEnums::SupportsType GStreamerRegistryScanner::isContentTypeSupported(Configuration configuration, const ContentType& contentType, const Vector<ContentType>& contentTypesRequiringHardwareSupport, CaseSensitiveCodecName caseSensitive) const
+MediaPlayerEnums::SupportsType GStreamerRegistryScanner::isMIMETypeSupported(Configuration configuration, const MIMEType& mimeType, const Vector<MIMEType>& mimeTypesRequiringHardwareSupport, CaseSensitiveCodecName caseSensitive) const
 {
     VideoDecodingLimits* videoDecodingLimits = nullptr;
     if (configuration == Configuration::Decoding)
@@ -863,25 +863,25 @@ MediaPlayerEnums::SupportsType GStreamerRegistryScanner::isContentTypeSupported(
 
     using SupportsType = MediaPlayerEnums::SupportsType;
 
-    const auto containerType = contentType.containerType().convertToASCIILowercase();
+    const auto& containerType = mimeType.essence();
     if (!isContainerTypeSupported(configuration, containerType))
         return SupportsType::IsNotSupported;
 
-    int channels = parseInteger<int>(contentType.parameter("channels"_s)).value_or(1);
-    String features = contentType.parameter("features"_s);
+    int channels = parseInteger<int>(mimeType.parameter("channels"_s)).value_or(1);
+    auto features = mimeType.parameter("features"_s);
     if (channels > MEDIA_MAX_AAC_CHANNELS || channels <= 0
         || !(features.isEmpty() || supportsFeatures(features)))
         return SupportsType::IsNotSupported;
 
     bool ok;
-    float width = contentType.parameter("width"_s).toFloat(&ok);
+    float width = mimeType.parameter("width"_s).toFloat(&ok);
     if (!ok)
         width = 0;
-    float height = contentType.parameter("height"_s).toFloat(&ok);
+    float height = mimeType.parameter("height"_s).toFloat(&ok);
     if (!ok)
         height = 0;
 
-    float frameRate = contentType.parameter("framerate"_s).toFloat(&ok);
+    float frameRate = mimeType.parameter("framerate"_s).toFloat(&ok);
     if (!ok)
         frameRate = 0;
 
@@ -889,10 +889,10 @@ MediaPlayerEnums::SupportsType GStreamerRegistryScanner::isContentTypeSupported(
         || frameRate > videoDecodingLimits->mediaMaxFrameRate))
         return SupportsType::IsNotSupported;
 
-    const auto& codecs = contentType.codecs();
+    const auto codecs = mimeType.codecs();
 
 #if ENABLE(ENCRYPTED_MEDIA)
-    String cryptoblockformat = contentType.parameter("cryptoblockformat"_s);
+    auto cryptoblockformat = mimeType.parameter("cryptoblockformat"_s);
     if (!cryptoblockformat.isEmpty()) {
         OptionSet<ElementFactories::Type> factoryTypes;
         factoryTypes.add(ElementFactories::Type::Decryptor);
@@ -942,13 +942,11 @@ MediaPlayerEnums::SupportsType GStreamerRegistryScanner::isContentTypeSupported(
         return SupportsType::MayBeSupported;
 
     for (const auto& codec : codecs) {
-        bool requiresHardwareSupport = contentTypesRequiringHardwareSupport
-            .findIf([containerType, codec](auto& hardwareContentType) -> bool {
-            auto hardwareContainer = hardwareContentType.containerType();
-            if (!hardwareContainer.isEmpty()
-                && fnmatch(makeUTF8CString(hardwareContainer).legacyCStringPointer(), makeUTF8CString(containerType).legacyCStringPointer(), 0))
+        bool requiresHardwareSupport = mimeTypesRequiringHardwareSupport
+            .findIf([containerType, codec](auto& hardwareMIMEType) -> bool {
+            if (fnmatch(makeUTF8CString(hardwareMIMEType.essence()).legacyCStringPointer(), makeUTF8CString(containerType).legacyCStringPointer(), 0))
                 return false;
-            auto hardwareCodecs = hardwareContentType.codecs();
+            auto hardwareCodecs = hardwareMIMEType.codecs();
             return hardwareCodecs.isEmpty()
                 || hardwareCodecs.findIf([codec](auto& hardwareCodec) -> bool {
                     return !fnmatch(makeUTF8CString(hardwareCodec).legacyCStringPointer(), makeUTF8CString(codec).legacyCStringPointer(), 0);
@@ -961,7 +959,7 @@ MediaPlayerEnums::SupportsType GStreamerRegistryScanner::isContentTypeSupported(
     // The 'eotf' additional mime-type parameter must be supported to be compliant with
     // "YouTube TV HTML5 Technical Requirements"
     // (point 16.3.1 from https://developers.google.com/youtube/devices/living-room/files/pdf-guides/YouTube_TV_HTML5_Technical_Requirements_2018.pdf).
-    const auto eotf = contentType.parameter("eotf"_s);
+    const auto eotf = mimeType.parameter("eotf"_s);
     if (!eotf.isEmpty()) {
         if (eotf != "bt709"_s && eotf != "smpte2084"_s && eotf != "arib-std-b67"_s)
             return SupportsType::IsNotSupported;
@@ -1133,11 +1131,11 @@ GStreamerRegistryScanner::RegistryLookupResult GStreamerRegistryScanner::isConfi
         }
 #endif
 
-        auto contentType = ContentType(videoConfiguration.contentType);
-        if (!isContainerTypeSupported(configuration, contentType.containerType()))
+        auto mimeType = MIMEType::parse(videoConfiguration.contentType);
+        if (!mimeType || !isContainerTypeSupported(configuration, mimeType->essence()))
             return { false, false, nullptr };
 
-        auto codecs = contentType.codecs();
+        auto codecs = mimeType->codecs();
         allCodecs.appendVector(codecs);
         videoCodecs.appendVector(WTF::move(codecs));
     }
@@ -1149,11 +1147,11 @@ GStreamerRegistryScanner::RegistryLookupResult GStreamerRegistryScanner::isConfi
             makeUTF8CString(audioConfiguration.contentType), makeUTF8CString(audioConfiguration.channels),
             audioConfiguration.bitrate.value_or(0), audioConfiguration.samplerate.value_or(0));
 #endif
-        auto contentType = ContentType(audioConfiguration.contentType);
-        if (!isContainerTypeSupported(configuration, contentType.containerType()))
+        auto mimeType = MIMEType::parse(audioConfiguration.contentType);
+        if (!mimeType || !isContainerTypeSupported(configuration, mimeType->essence()))
             return { false, false, nullptr };
 
-        allCodecs.appendVector(contentType.codecs());
+        allCodecs.appendVector(mimeType->codecs());
     }
 
     bool isUsingHardware = false;

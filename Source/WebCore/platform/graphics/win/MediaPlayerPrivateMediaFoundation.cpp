@@ -209,10 +209,10 @@ void MediaPlayerPrivateMediaFoundation::getSupportedTypes(HashSet<String>& types
 
 MediaPlayer::SupportsType MediaPlayerPrivateMediaFoundation::supportsType(const MediaEngineSupportParameters& parameters)
 {
-    if (parameters.type.isEmpty())
+    if (!parameters.type)
         return MediaPlayer::SupportsType::IsNotSupported;
 
-    if (mimeTypeCache().contains(parameters.type.containerType()))
+    if (mimeTypeCache().contains(parameters.type->essence()))
         return MediaPlayer::SupportsType::IsSupported;
 
     return MediaPlayer::SupportsType::IsNotSupported;

@@ -30,8 +30,8 @@
 
 #import "CDMInstance.h"
 #import "CDMSessionAVContentKeySession.h"
-#import "ContentType.h"
 #import "Logging.h"
+#import "MIMEType.h"
 #import "MediaPlayerPrivateMediaSourceAVFObjC.h"
 #import "MediaSourcePrivateClient.h"
 #import "MediaStrategy.h"
@@ -114,15 +114,15 @@ void MediaSourcePrivateAVFObjC::willShutdown()
     });
 }
 
-MediaSourcePrivate::AddStatus MediaSourcePrivateAVFObjC::addSourceBuffer(const ContentType& contentType, const MediaSourceConfiguration& configuration, RefPtr<SourceBufferPrivate>& outPrivate)
+MediaSourcePrivate::AddStatus MediaSourcePrivateAVFObjC::addSourceBuffer(const MIMEType& mimeType, const MediaSourceConfiguration& configuration, RefPtr<SourceBufferPrivate>& outPrivate)
 {
-    DEBUG_LOG(LOGIDENTIFIER, contentType);
+    DEBUG_LOG(LOGIDENTIFIER, mimeType);
 
     RefPtr renderer = m_renderer.get();
     if (!renderer)
         return AddStatus::InvalidState;
 
-    RefPtr parser = SourceBufferParser::create(contentType, configuration);
+    RefPtr parser = SourceBufferParser::create(mimeType, configuration);
     if (!parser)
         return AddStatus::NotSupported;
 #if !RELEASE_LOG_DISABLED

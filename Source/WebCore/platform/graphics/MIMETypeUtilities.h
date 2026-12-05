@@ -25,13 +25,13 @@
 
 #pragma once
 
-#include <WebCore/ContentType.h>
+#include <WebCore/MIMEType.h>
 #include <wtf/Forward.h>
 
 namespace WebCore {
 
 struct FourCC;
 
-WEBCORE_EXPORT bool contentTypeMeetsContainerAndCodecTypeRequirements(const ContentType&, const std::optional<Vector<String>>& allowedMediaContainerTypes, const std::optional<Vector<String>>& allowedMediaCodecTypes);
+WEBCORE_EXPORT bool mimeTypeMeetsContainerAndCodecTypeRequirements(const MIMEType&, const std::optional<Vector<String>>& allowedMediaContainerTypes, const std::optional<Vector<String>>& allowedMediaCodecTypes);
 
 }

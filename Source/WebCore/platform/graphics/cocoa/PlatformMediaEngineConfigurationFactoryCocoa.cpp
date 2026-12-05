@@ -72,7 +72,7 @@ static std::optional<PlatformMediaCapabilitiesInfo> computeMediaCapabilitiesInfo
         auto& videoConfiguration = configuration.video.value();
         MediaEngineSupportParameters parameters {
             .platformType = configuration.type,
-            .type = ContentType(videoConfiguration.contentType),
+            .type = MIMEType::parse(videoConfiguration.contentType),
             .allowedMediaContainerTypes = configuration.allowedMediaContainerTypes,
             .allowedMediaCodecTypes = configuration.allowedMediaCodecTypes
         };
@@ -83,7 +83,7 @@ static std::optional<PlatformMediaCapabilitiesInfo> computeMediaCapabilitiesInfo
         if (MediaPlayer::supportsType(parameters, selection) != MediaPlayer::SupportsType::IsSupported)
             return std::nullopt;
 
-        auto codecs = parameters.type.codecs();
+        auto codecs = parameters.type->codecs();
         if (codecs.size() != 1)
             return std::nullopt;
 
@@ -162,7 +162,7 @@ static std::optional<PlatformMediaCapabilitiesInfo> computeMediaCapabilitiesInfo
 
     MediaEngineSupportParameters parameters {
         .platformType = configuration.type,
-        .type = ContentType(configuration.audio.value().contentType),
+        .type = MIMEType::parse(configuration.audio.value().contentType),
         .allowedMediaContainerTypes = configuration.allowedMediaContainerTypes,
         .allowedMediaCodecTypes = configuration.allowedMediaCodecTypes,
     };

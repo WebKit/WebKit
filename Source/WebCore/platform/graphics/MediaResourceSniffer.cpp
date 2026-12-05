@@ -90,7 +90,7 @@ void MediaResourceSniffer::dataReceived(PlatformMediaResource&, const SharedBuff
     if (mimeType.isEmpty() && m_received < m_maxSize)
         return;
     if (!m_producer.isSettled())
-        m_producer.resolve(ContentType { WTF::move(mimeType) });
+        m_producer.resolve(MIMEType::parse(mimeType));
     cancel();
 }
 
@@ -107,7 +107,7 @@ void MediaResourceSniffer::loadFinished(PlatformMediaResource&, const NetworkLoa
         return;
     Ref contiguousBuffer = m_content.takeBufferAsContiguous();
     auto mimeType = MIMESniffer::getMIMETypeFromContent(contiguousBuffer->span());
-    m_producer.resolve(ContentType { WTF::move(mimeType) });
+    m_producer.resolve(MIMEType::parse(mimeType));
     cancel();
 }
 

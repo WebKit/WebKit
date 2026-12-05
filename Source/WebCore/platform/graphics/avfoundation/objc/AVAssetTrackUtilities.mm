@@ -37,11 +37,11 @@
 
 namespace WebCore {
 
-static Vector<FourCC> contentTypesToCodecs(const Vector<ContentType>& contentTypes)
+static Vector<FourCC> mimeTypesToCodecs(const Vector<MIMEType>& mimeTypes)
 {
     Vector<FourCC> codecs;
-    for (auto& contentType : contentTypes) {
-        auto codecStrings = contentType.codecs();
+    for (auto& mimeType : mimeTypes) {
+        auto codecStrings = mimeType.codecs();
         for (auto& codecString : codecStrings) {
             // https://tools.ietf.org/html/rfc6381
             // Within a 'codecs' parameter value, "." is reserved as a hierarchy delimiter
@@ -52,7 +52,7 @@ static Vector<FourCC> contentTypesToCodecs(const Vector<ContentType>& contentTyp
     return codecs;
 }
 
-bool codecsMeetHardwareDecodeRequirements(const Vector<FourCC>& codecs, const Vector<ContentType>& contentTypesRequiringHardwareDecode)
+bool codecsMeetHardwareDecodeRequirements(const Vector<FourCC>& codecs, const Vector<MIMEType>& mimeTypesRequiringHardwareDecode)
 {
     static bool hasBattery = systemHasBattery();
 
@@ -64,10 +64,10 @@ bool codecsMeetHardwareDecodeRequirements(const Vector<FourCC>& codecs, const Ve
     if (!canLoad_VideoToolbox_VTIsHardwareDecodeSupported())
         return true;
 
-    if (contentTypesRequiringHardwareDecode.isEmpty())
+    if (mimeTypesRequiringHardwareDecode.isEmpty())
         return true;
 
-    Vector<FourCC> hardwareCodecs = contentTypesToCodecs(contentTypesRequiringHardwareDecode);
+    Vector<FourCC> hardwareCodecs = mimeTypesToCodecs(mimeTypesRequiringHardwareDecode);
 
     for (auto& codec : codecs) {
         if (hardwareCodecs.contains(codec) && !VTIsHardwareDecodeSupported(codec.value))
@@ -76,13 +76,13 @@ bool codecsMeetHardwareDecodeRequirements(const Vector<FourCC>& codecs, const Ve
     return true;
 }
 
-bool contentTypeMeetsHardwareDecodeRequirements(const ContentType& contentType, const Vector<ContentType>& contentTypesRequiringHardwareDecode)
+bool mimeTypeMeetsHardwareDecodeRequirements(const MIMEType& mimeType, const Vector<MIMEType>& mimeTypesRequiringHardwareDecode)
 {
-    Vector<FourCC> codecs = contentTypesToCodecs({ contentType });
-    return codecsMeetHardwareDecodeRequirements(codecs, contentTypesRequiringHardwareDecode);
+    Vector<FourCC> codecs = mimeTypesToCodecs({ mimeType });
+    return codecsMeetHardwareDecodeRequirements(codecs, mimeTypesRequiringHardwareDecode);
 }
 
-bool assetTrackMeetsHardwareDecodeRequirements(AVAssetTrack *track, const Vector<ContentType>& contentTypesRequiringHardwareDecode)
+bool assetTrackMeetsHardwareDecodeRequirements(AVAssetTrack *track, const Vector<MIMEType>& mimeTypesRequiringHardwareDecode)
 {
     Vector<FourCC> codecs;
     for (NSUInteger i = 0, count = track.formatDescriptions.count; i < count; ++i) {
@@ -90,7 +90,7 @@ bool assetTrackMeetsHardwareDecodeRequirements(AVAssetTrack *track, const Vector
         if (PAL::CMFormatDescriptionGetMediaType(description.get()) == kCMMediaType_Video)
             codecs.append(FourCC(PAL::CMFormatDescriptionGetMediaSubType(description.get())));
     }
-    return codecsMeetHardwareDecodeRequirements(codecs, contentTypesRequiringHardwareDecode);
+    return codecsMeetHardwareDecodeRequirements(codecs, mimeTypesRequiringHardwareDecode);
 }
 
 }

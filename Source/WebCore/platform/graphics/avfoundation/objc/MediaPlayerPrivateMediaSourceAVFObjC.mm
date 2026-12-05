@@ -35,10 +35,10 @@
 #import "AudioVideoRendererAVFObjC.h"
 #import "CDMInstance.h"
 #import "CDMSessionAVContentKeySession.h"
-#import "ContentTypeUtilities.h"
 #import "GraphicsContext.h"
 #import "IOSurface.h"
 #import "Logging.h"
+#import "MIMETypeUtilities.h"
 #import "MediaPlayerIdentifier.h"
 #import "MediaSessionManagerCocoa.h"
 #import "MediaSourcePrivate.h"
@@ -216,15 +216,18 @@ MediaPlayer::SupportsType MediaPlayerPrivateMediaSourceAVFObjC::supportsTypeAndC
         return MediaPlayer::SupportsType::IsNotSupported;
 #endif
 
-    if (!contentTypeMeetsContainerAndCodecTypeRequirements(parameters.type, parameters.allowedMediaContainerTypes, parameters.allowedMediaCodecTypes))
+    if (!parameters.type)
         return MediaPlayer::SupportsType::IsNotSupported;
 
-    auto supported = SourceBufferParser::isContentTypeSupported(parameters.type);
+    if (!mimeTypeMeetsContainerAndCodecTypeRequirements(*parameters.type, parameters.allowedMediaContainerTypes, parameters.allowedMediaCodecTypes))
+        return MediaPlayer::SupportsType::IsNotSupported;
+
+    auto supported = SourceBufferParser::isMIMETypeSupported(*parameters.type);
 
     if (supported != MediaPlayer::SupportsType::IsSupported)
         return supported;
 
-    if (!contentTypeMeetsHardwareDecodeRequirements(parameters.type, parameters.contentTypesRequiringHardwareSupport))
+    if (!mimeTypeMeetsHardwareDecodeRequirements(*parameters.type, parameters.contentTypesRequiringHardwareSupport))
         return MediaPlayer::SupportsType::IsNotSupported;
 
     return MediaPlayer::SupportsType::IsSupported;
@@ -1192,7 +1195,7 @@ void MediaPlayerPrivateMediaSourceAVFObjC::initializationDataEncountered(const S
 }
 #endif
 
-const Vector<ContentType>& MediaPlayerPrivateMediaSourceAVFObjC::mediaContentTypesRequiringHardwareSupport() const
+const Vector<MIMEType>& MediaPlayerPrivateMediaSourceAVFObjC::mediaContentTypesRequiringHardwareSupport() const
 {
     return m_player.get()->mediaContentTypesRequiringHardwareSupport();
 }

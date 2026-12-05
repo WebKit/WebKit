@@ -47,7 +47,7 @@ class AudioDestination;
 class AudioIOCallback;
 class AudioVideoRenderer;
 class CDMFactory;
-class ContentType;
+class MIMEType;
 class NowPlayingManager;
 class VideoFrame;
 
@@ -81,7 +81,7 @@ public:
 
 #if ENABLE(VIDEO)
     virtual void nativeImageFromVideoFrame(const VideoFrame&, CompletionHandler<void(std::optional<RefPtr<NativeImage>>&&)>&&);
-    virtual bool canDecodeExtendedType(PlatformMediaDecodingType, const ContentType&) { return false; }
+    virtual bool canDecodeExtendedType(PlatformMediaDecodingType, const MIMEType&) { return false; }
     virtual void ensureCodecsSupportChecksInitialized() { }
 #endif
 

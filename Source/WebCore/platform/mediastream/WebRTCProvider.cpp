@@ -27,9 +27,9 @@
 #include "WebRTCProvider.h"
 
 #include "AV1Utilities.h"
-#include "ContentType.h"
 #include "HEVCUtilities.h"
 #include "Logging.h"
+#include "MIMEType.h"
 #include "PlatformMediaCapabilitiesDecodingInfo.h"
 #include "PlatformMediaCapabilitiesEncodingInfo.h"
 #include "PlatformMediaDecodingConfiguration.h"
@@ -141,12 +141,12 @@ std::optional<RTCRtpCapabilities> WebRTCProvider::senderCapabilities(const Strin
     return { };
 }
 
-std::optional<RTCRtpCodec> WebRTCProvider::codecCapability(const ContentType& contentType, const std::optional<RTCRtpCapabilities>& capabilities)
+std::optional<RTCRtpCodec> WebRTCProvider::codecCapability(const std::optional<MIMEType>& mimeType, const std::optional<RTCRtpCapabilities>& capabilities)
 {
-    if (!capabilities)
+    if (!capabilities || !mimeType)
         return { };
 
-    auto containerType = contentType.containerType();
+    auto& containerType = mimeType->essence();
     for (auto& codec : capabilities->codecs) {
         if (equalIgnoringASCIICase(containerType, codec.mimeType))
             return codec;
@@ -204,22 +204,24 @@ bool WebRTCProvider::isH264EncoderSmooth(const PlatformMediaCapabilitiesVideoCon
     return true;
 }
 
-static String contentTypeFromRTPVideoMimeType(const String& mimeType)
+static String contentTypeFromRTPVideoMIMEType(const String& rtpMIMEType)
 {
-    ContentType contentType { mimeType };
-    auto containerType = contentType.containerType();
-    if (equalLettersIgnoringASCIICase(containerType, "video/h264"_s)) {
+    auto mimeType = MIMEType::parse(rtpMIMEType);
+    if (!mimeType)
+        return { };
+    auto& containerType = mimeType->essence();
+    if (containerType == "video/h264"_s) {
         // https://datatracker.ietf.org/doc/html/rfc6184#section-8.1
-        auto profileLevelId = contentType.parameter("profile-level-id"_s);
+        auto profileLevelId = mimeType->parameter("profile-level-id"_s);
         if (profileLevelId.isEmpty())
             profileLevelId = "42001f"_s;
         return makeString("video/mp4;codecs=avc1."_s, profileLevelId);
     }
 
-    if (equalLettersIgnoringASCIICase(containerType, "video/h265"_s)) {
+    if (containerType == "video/h265"_s) {
         // https://datatracker.ietf.org/doc/html/rfc7798#section-7.1
         HEVCParameters parameters;
-        auto profileSpace = contentType.parameter("profile-space"_s);
+        auto profileSpace = mimeType->parameter("profile-space"_s);
         if (!profileSpace.isEmpty()) {
             auto result = parseInteger<uint16_t>(profileSpace);
             if (!result || result > 3)
@@ -227,7 +229,7 @@ static String contentTypeFromRTPVideoMimeType(const String& mimeType)
             parameters.generalProfileSpace = *result;
         }
 
-        auto profileId = contentType.parameter("profile-id"_s);
+        auto profileId = mimeType->parameter("profile-id"_s);
         if (!profileId.isEmpty()) {
             auto result = parseInteger<uint16_t>(profileId);
             if (!result)
@@ -236,7 +238,7 @@ static String contentTypeFromRTPVideoMimeType(const String& mimeType)
         } else
             parameters.generalProfileIDC = 1;
 
-        auto profileCompatibilityIndicator = contentType.parameter("profile-compatibility-indicator"_s);
+        auto profileCompatibilityIndicator = mimeType->parameter("profile-compatibility-indicator"_s);
         if (!profileCompatibilityIndicator.isEmpty()) {
             auto compatibilityFlags = parseInteger<uint32_t>(profileCompatibilityIndicator, 16);
             if (!compatibilityFlags)
@@ -245,7 +247,7 @@ static String contentTypeFromRTPVideoMimeType(const String& mimeType)
         } else
             parameters.generalProfileCompatibilityFlags = 1 << parameters.generalProfileIDC;
 
-        auto tierFlag = contentType.parameter("tier-flag"_s);
+        auto tierFlag = mimeType->parameter("tier-flag"_s);
         if (tierFlag.isEmpty() || tierFlag == "0"_s)
             parameters.generalTierFlag = 0;
         else if (tierFlag == "1"_s)
@@ -253,7 +255,7 @@ static String contentTypeFromRTPVideoMimeType(const String& mimeType)
         else
             return { };
 
-        auto levelId = contentType.parameter("level-id"_s);
+        auto levelId = mimeType->parameter("level-id"_s);
         if (!levelId.isEmpty()) {
             auto result = parseInteger<uint16_t>(levelId);
             if (!result)
@@ -265,12 +267,12 @@ static String contentTypeFromRTPVideoMimeType(const String& mimeType)
         return makeString("video/mp4;codecs="_s, createHEVCCodecParametersString(parameters));
     }
 
-    if (equalLettersIgnoringASCIICase(containerType, "video/vp9"_s)) {
+    if (containerType == "video/vp9"_s) {
         // https://www.rfc-editor.org/rfc/rfc9628.html#payloadFormatParameters
         VPCodecConfigurationRecord parameters;
         parameters.codecName = "vp09"_s;
 
-        auto profileId = contentType.parameter("profile-id"_s);
+        auto profileId = mimeType->parameter("profile-id"_s);
         if (!profileId.isEmpty()) {
             auto result = parseInteger<uint8_t>(profileId);
             if (!result || *result > 3)
@@ -286,12 +288,12 @@ static String contentTypeFromRTPVideoMimeType(const String& mimeType)
         return makeString("video/mp4;codecs="_s, createVPCodecParametersString(parameters));
     }
 
-    if (equalLettersIgnoringASCIICase(containerType, "video/av1"_s)) {
+    if (containerType == "video/av1"_s) {
         // https://www.iana.org/assignments/media-types/video/AV1
         AV1CodecConfigurationRecord parameters;
         parameters.codecName = "av01"_s;
 
-        auto profile = contentType.parameter("profile"_s);
+        auto profile = mimeType->parameter("profile"_s);
         if (!profile.isEmpty()) {
             auto result = parseEnumFromStringView<AV1ConfigurationProfile>(profile);
             if (!result)
@@ -299,7 +301,7 @@ static String contentTypeFromRTPVideoMimeType(const String& mimeType)
             parameters.profile = *result;
         }
 
-        auto levelIdx = contentType.parameter("level-idx"_s);
+        auto levelIdx = mimeType->parameter("level-idx"_s);
         if (!levelIdx.isEmpty()) {
             auto result = parseEnumFromStringView<AV1ConfigurationLevel>(levelIdx);
             if (!result)
@@ -308,7 +310,7 @@ static String contentTypeFromRTPVideoMimeType(const String& mimeType)
         } else
             parameters.level = AV1ConfigurationLevel::Level_3_1;
 
-        auto tier = contentType.parameter("tier"_s);
+        auto tier = mimeType->parameter("tier"_s);
         if (!tier.isEmpty()) {
             if (tier == "M"_s)
                 parameters.tier = AV1ConfigurationTier::Main;
@@ -323,7 +325,7 @@ static String contentTypeFromRTPVideoMimeType(const String& mimeType)
         return makeString("video/mp4;codecs="_s, createAV1CodecParametersString(parameters));
     }
 
-    if (equalLettersIgnoringASCIICase(containerType, "video/vp8"_s))
+    if (containerType == "video/vp8"_s)
         return "video/webm;codecs=vp08.00.50.08"_s;
 
     return { };
@@ -338,8 +340,8 @@ void WebRTCProvider::createDecodingConfiguration(PlatformMediaDecodingConfigurat
 
 #if ENABLE(WEB_RTC)
     if (info.configuration.video) {
-        ContentType contentType { info.configuration.video->contentType };
-        auto codec = codecCapability(contentType, videoDecodingCapabilities());
+        auto mimeType = MIMEType::parse(info.configuration.video->contentType);
+        auto codec = codecCapability(mimeType, videoDecodingCapabilities());
         if (!codec) {
             callback({ { }, WTF::move(info.configuration) });
             return;
@@ -354,8 +356,8 @@ void WebRTCProvider::createDecodingConfiguration(PlatformMediaDecodingConfigurat
         }
     }
     if (info.configuration.audio) {
-        ContentType contentType { info.configuration.audio->contentType };
-        auto codec = codecCapability(contentType, audioDecodingCapabilities());
+        auto mimeType = MIMEType::parse(info.configuration.audio->contentType);
+        auto codec = codecCapability(mimeType, audioDecodingCapabilities());
         if (!codec) {
             callback({ { }, WTF::move(info.configuration) });
             return;
@@ -366,7 +368,7 @@ void WebRTCProvider::createDecodingConfiguration(PlatformMediaDecodingConfigurat
     if (info.powerEfficient && info.configuration.video) {
         auto videoConfiguration = info.configuration;
         videoConfiguration.audio = { };
-        videoConfiguration.video->contentType = contentTypeFromRTPVideoMimeType(info.configuration.video->contentType);
+        videoConfiguration.video->contentType = contentTypeFromRTPVideoMIMEType(info.configuration.video->contentType);
         videoConfiguration.type = PlatformMediaDecodingType::MediaSource;
 
         PlatformMediaEngineConfigurationFactory::createDecodingConfiguration(WTF::move(videoConfiguration), [info = WTF::move(info), callback = WTF::move(callback)](auto&& result) mutable {
@@ -393,8 +395,8 @@ void WebRTCProvider::createEncodingConfiguration(PlatformMediaEncodingConfigurat
 
 #if ENABLE(WEB_RTC)
     if (info.configuration.video) {
-        ContentType contentType { info.configuration.video->contentType };
-        auto codec = codecCapability(contentType, videoEncodingCapabilities());
+        auto mimeType = MIMEType::parse(info.configuration.video->contentType);
+        auto codec = codecCapability(mimeType, videoEncodingCapabilities());
         if (!codec) {
             callback({ { }, WTF::move(info.configuration) });
             return;
@@ -409,8 +411,8 @@ void WebRTCProvider::createEncodingConfiguration(PlatformMediaEncodingConfigurat
         }
     }
     if (info.configuration.audio) {
-        ContentType contentType { info.configuration.audio->contentType };
-        auto codec = codecCapability(contentType, audioEncodingCapabilities());
+        auto mimeType = MIMEType::parse(info.configuration.audio->contentType);
+        auto codec = codecCapability(mimeType, audioEncodingCapabilities());
         if (!codec) {
             callback({ { }, WTF::move(info.configuration) });
             return;

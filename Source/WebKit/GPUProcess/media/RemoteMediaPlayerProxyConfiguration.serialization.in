@@ -27,7 +27,7 @@ struct WebKit::RemoteMediaPlayerProxyConfiguration {
     String sourceApplicationIdentifier;
     String networkInterfaceName;
     String audioOutputDeviceId;
-    Vector<WebCore::ContentType> mediaContentTypesRequiringHardwareSupport;
+    Vector<WebCore::MIMEType> mediaContentTypesRequiringHardwareSupport;
     std::optional<Vector<String>> allowedMediaContainerTypes;
     std::optional<Vector<String>> allowedMediaCodecTypes;
     std::optional<Vector<WebCore::FourCC>> allowedMediaVideoCodecIDs;
