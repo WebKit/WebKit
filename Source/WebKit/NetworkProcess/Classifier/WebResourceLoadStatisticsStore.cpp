@@ -772,6 +772,24 @@ void WebResourceLoadStatisticsStore::setFirstPartyWebsiteDataRemovalMode(FirstPa
     });
 }
 
+void WebResourceLoadStatisticsStore::setScriptWrittenStorageRemovalEnabled(bool enabled, CompletionHandler<void()>&& completionHandler)
+{
+    ASSERT(RunLoop::isMain());
+
+    if (isEphemeral()) {
+        completionHandler();
+        return;
+    }
+
+    postTask([enabled, completionHandler = WTF::move(completionHandler)](auto& store) mutable {
+        if (RefPtr statisticsStore = store.m_statisticsStore)
+            statisticsStore->setScriptWrittenStorageRemovalEnabled(enabled);
+        postTaskReply([completionHandler = WTF::move(completionHandler)] mutable {
+            completionHandler();
+        });
+    });
+}
+
 void WebResourceLoadStatisticsStore::setPersistedDomains(const HashSet<RegistrableDomain>& domains)
 {
     ASSERT(RunLoop::isMain());
