@@ -116,7 +116,7 @@ ScriptedAnimationController::CallbackId ScriptedAnimationController::registerCal
     callback->m_id = callbackId;
     RefPtr<ImminentlyScheduledWorkScope> workScope;
     if (RefPtr page = this->page())
-        workScope = page->opportunisticTaskScheduler().makeScheduledWorkScope();
+        workScope = page->opportunisticTaskScheduler().makeScheduledWorkScope(ImminentlyScheduledWorkScope::Source::AnimationFrame);
     m_callbackDataList.append({ WTF::move(callback), UserGestureIndicator::currentUserGesture(), WTF::move(workScope) });
 
     if (RefPtr document = m_document.get())

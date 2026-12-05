@@ -35,6 +35,7 @@
 #include <JavaScriptCore/HeapInlines.h>
 #include <JavaScriptCore/JSGlobalObject.h>
 #include <wtf/DataLog.h>
+#include <wtf/Scope.h>
 #include <wtf/SystemTracing.h>
 
 namespace WebCore {
@@ -44,7 +45,7 @@ OpportunisticTaskScheduler::OpportunisticTaskScheduler(Page& page)
     , m_runLoopObserver(makeUniqueRef<RunLoopObserver>(RunLoopObserver::WellKnownOrder::OpportunisticTask, [weakThis = WeakPtr { this }] {
         if (RefPtr protectedThis = weakThis.get())
             protectedThis->runLoopObserverFired();
-    }, RunLoopObserver::Type::OneShot))
+    }, RunLoopObserver::Type::Repeating))
 {
 }
 
@@ -63,20 +64,26 @@ void OpportunisticTaskScheduler::rescheduleIfNeeded(MonotonicTime deadline)
         return;
 
     m_runloopCountAfterBeingScheduled = 0;
+    m_didWaitForTimer = false;
     m_currentDeadline = deadline;
     m_runLoopObserver->invalidate();
     if (!m_runLoopObserver->isScheduled())
         m_runLoopObserver->schedule();
 }
 
-Ref<ImminentlyScheduledWorkScope> OpportunisticTaskScheduler::makeScheduledWorkScope()
+Ref<ImminentlyScheduledWorkScope> OpportunisticTaskScheduler::makeScheduledWorkScope(ImminentlyScheduledWorkScope::Source source)
 {
-    return ImminentlyScheduledWorkScope::create(*this);
+    return ImminentlyScheduledWorkScope::create(*this, source);
 }
 
 void OpportunisticTaskScheduler::runLoopObserverFired()
 {
     constexpr bool verbose = false;
+
+    // Repeating observer avoids waking the run loop on each retry.
+    auto stopObserving = makeScopeExit([&observer = m_runLoopObserver.get()] {
+        observer.invalidate();
+    });
 
     if (!m_currentDeadline)
         return;
@@ -103,28 +110,54 @@ void OpportunisticTaskScheduler::runLoopObserverFired()
 
     m_runloopCountAfterBeingScheduled++;
 
-    bool shouldRunTask = [&] {
-        static constexpr auto numRetriesWhileScheduledWorkIsImminent = 9;
-        if (hasImminentlyScheduledWork())
-            return m_runloopCountAfterBeingScheduled > numRetriesWhileScheduledWorkIsImminent;
+    // If an imminent timer (<= 1 ms delay) was scheduled more than 2 ms ago, don't wait for it
+    // (e.g., its document may now be in the back/forward cache).
+    static constexpr auto numRetriesWhileTimerIsImminent = 9;
+    static constexpr auto maximumAgeOfImminentTimer = 2_ms;
+    bool shouldWaitForTimer = hasImminentlyScheduledTimer()
+        && m_runloopCountAfterBeingScheduled <= numRetriesWhileTimerIsImminent
+        && currentTime - m_lastImminentlyScheduledTimerTime < maximumAgeOfImminentTimer;
 
-        static constexpr auto maxRetriesWhenScheduledWorkIsNotImminent = 4;
-        if (m_runloopCountAfterBeingScheduled > maxRetriesWhenScheduledWorkIsNotImminent)
-            return true;
+    // A timer scheduled during the rendering update cannot fire until the update finishes, which
+    // can take more than 2 ms.
+    static constexpr auto numRetriesWhileTimerFromRenderingUpdateIsImminent = 3;
+    static constexpr auto minimumRemainingTimeToWaitForTimerFromRenderingUpdate = 3_ms;
+    bool shouldWaitForTimerFromRenderingUpdate = hasImminentlyScheduledTimerFromRenderingUpdate(*page)
+        && m_runloopCountAfterBeingScheduled <= numRetriesWhileTimerFromRenderingUpdateIsImminent
+        && remainingTime >= minimumRemainingTimeToWaitForTimerFromRenderingUpdate;
 
-        static constexpr auto desiredFractionOfRenderingInterval = 0.95;
-        if (remainingTime > desiredFractionOfRenderingInterval * page->preferredRenderingUpdateInterval())
-            return true;
-
-        return false;
-    }();
-
-    if (!shouldRunTask) {
-        dataLogLnIf(verbose, "[OPPORTUNISTIC TASK] GaveUp: task gets rescheduled ", remainingTime, " ", hasImminentlyScheduledWork(), " ", page->preferredRenderingUpdateInterval(), " ", m_runloopCountAfterBeingScheduled, " signpost:(", JSC::activeJSGlobalObjectSignpostIntervalCount.load(), ")");
-        m_runLoopObserver->invalidate();
-        m_runLoopObserver->schedule();
+    if (shouldWaitForTimer || shouldWaitForTimerFromRenderingUpdate) {
+        dataLogLnIf(verbose, "[OPPORTUNISTIC TASK] GaveUp: task waits for an imminent timer ", remainingTime, " ", m_runloopCountAfterBeingScheduled, " signpost:(", JSC::activeJSGlobalObjectSignpostIntervalCount.load(), ")");
+        m_didWaitForTimer = true;
+        stopObserving.release();
         return;
     }
+
+    // Once waited-for timers fire, give the work they started a few turns before running the task.
+    if (m_didWaitForTimer) {
+        bool shouldRunTask = [&] {
+            static constexpr auto numRetriesWhileScheduledWorkIsImminent = 9;
+            if (hasImminentlyScheduledWork())
+                return m_runloopCountAfterBeingScheduled > numRetriesWhileScheduledWorkIsImminent;
+
+            static constexpr auto maxRetriesWhenScheduledWorkIsNotImminent = 4;
+            if (m_runloopCountAfterBeingScheduled > maxRetriesWhenScheduledWorkIsNotImminent)
+                return true;
+
+            static constexpr auto desiredFractionOfRenderingInterval = 0.95;
+            return remainingTime > desiredFractionOfRenderingInterval * page->preferredRenderingUpdateInterval();
+        }();
+        if (!shouldRunTask) {
+            dataLogLnIf(verbose, "[OPPORTUNISTIC TASK] GaveUp: task gets rescheduled after waiting for a timer ", remainingTime, " ", m_runloopCountAfterBeingScheduled, " signpost:(", JSC::activeJSGlobalObjectSignpostIntervalCount.load(), ")");
+            stopObserving.release();
+            m_runLoopObserver->invalidate();
+            m_runLoopObserver->schedule();
+            return;
+        }
+    }
+
+    stopObserving.release();
+    m_runLoopObserver->invalidate();
 
     TraceScope tracingScope {
         PerformOpportunisticallyScheduledTasksStart,
@@ -143,16 +176,40 @@ void OpportunisticTaskScheduler::runLoopObserverFired()
     page->performOpportunisticallyScheduledTasks(deadline);
 }
 
-ImminentlyScheduledWorkScope::ImminentlyScheduledWorkScope(OpportunisticTaskScheduler& scheduler)
+bool OpportunisticTaskScheduler::hasImminentlyScheduledTimerFromRenderingUpdate(const Page& page) const
+{
+    return m_timerScopesInRenderingUpdate && m_timerScopeRenderingUpdateTimestamp == page.lastRenderingUpdateTimestamp();
+}
+
+ImminentlyScheduledWorkScope::ImminentlyScheduledWorkScope(OpportunisticTaskScheduler& scheduler, Source source)
     : m_scheduler(&scheduler)
+    , m_source(source)
 {
     scheduler.m_imminentlyScheduledWorkCount++;
+    if (source == Source::Timer) {
+        scheduler.m_imminentlyScheduledTimerCount++;
+        scheduler.m_lastImminentlyScheduledTimerTime = ApproximateTime::now();
+        if (RefPtr page = scheduler.m_page) {
+            m_renderingUpdateTimestamp = page->lastRenderingUpdateTimestamp();
+            if (scheduler.m_timerScopeRenderingUpdateTimestamp != m_renderingUpdateTimestamp) {
+                scheduler.m_timerScopeRenderingUpdateTimestamp = m_renderingUpdateTimestamp;
+                scheduler.m_timerScopesInRenderingUpdate = 0;
+            }
+            scheduler.m_timerScopesInRenderingUpdate++;
+        }
+    }
 }
 
 ImminentlyScheduledWorkScope::~ImminentlyScheduledWorkScope()
 {
-    if (m_scheduler)
-        m_scheduler->m_imminentlyScheduledWorkCount--;
+    if (!m_scheduler)
+        return;
+    m_scheduler->m_imminentlyScheduledWorkCount--;
+    if (m_source == Source::Timer) {
+        m_scheduler->m_imminentlyScheduledTimerCount--;
+        if (m_scheduler->m_timerScopesInRenderingUpdate && m_scheduler->m_timerScopeRenderingUpdateTimestamp == m_renderingUpdateTimestamp)
+            m_scheduler->m_timerScopesInRenderingUpdate--;
+    }
 }
 
 static bool isBusyForTimerBasedGC(JSC::VM& vm)
