@@ -8,6 +8,7 @@
 
 #include "libANGLE/renderer/wgpu/UtilsWgpu.h"
 
+#include <array>
 #include <sstream>
 #include "common/unsafe_buffers.h"
 #include "dawn/dawn_proc_table.h"
@@ -52,7 +53,7 @@ fn vs_main(in: VertexInput) -> VertexOutput {
 
 struct ClearParamsUniforms
 {
-    float clearColor[4];
+    std::array<float, 4> clearColor;
     float clearDepth;
     float padding[3];
 };
@@ -707,22 +708,24 @@ angle::Result UtilsWgpu::clear(ContextWgpu *context, ClearParams params)
 
     ASSERT(clearParamsUniformBuffer.valid());
 
-    ClearParamsUniforms *bufferData = reinterpret_cast<ClearParamsUniforms *>(
-        clearParamsUniformBuffer.getMapWritePointer(0, sizeof(ClearParamsUniforms)));
-    ANGLE_UNSAFE_BUFFERS(
-        memcpy(&bufferData->clearColor,
-               params.clearColorValue.value_or(gl::ColorF(0.0, 0.0, 0.0, 0.0)).data(),
-               sizeof(bufferData->clearColor)));
-    bufferData->clearDepth = params.clearDepthValue.value_or(0.0);
+    ClearParamsUniforms &bufferData =
+        angle::reinterpret_span<ClearParamsUniforms>(
+            clearParamsUniformBuffer.getMapWritePointer(0, sizeof(ClearParamsUniforms)))
+            .front();
+    const gl::ColorF clearColor = params.clearColorValue.value_or(gl::ColorF(0.0, 0.0, 0.0, 0.0));
+    bufferData.clearColor = {clearColor.red, clearColor.green, clearColor.blue, clearColor.alpha};
+    bufferData.clearDepth = params.clearDepthValue.value_or(0.0);
 
     ANGLE_TRY(clearParamsUniformBuffer.unmap());
 
     // Now create the bind group containing the clear params uniform buffer.
     WGPUBindGroupEntry bgEntry = WGPU_BIND_GROUP_ENTRY_INIT;
     bgEntry.binding            = 0;
-    bgEntry.buffer             = clearParamsUniformBuffer.getBuffer().get();
-    bgEntry.offset             = 0;
-    bgEntry.size               = sizeof(ClearParamsUniforms);
+    webgpu::BufferSlice clearParamsSlice =
+        clearParamsUniformBuffer.slice().subslice(0, sizeof(ClearParamsUniforms));
+    bgEntry.buffer = clearParamsSlice.buffer().get();
+    bgEntry.offset = clearParamsSlice.offset();
+    bgEntry.size   = clearParamsSlice.size();
 
     WGPUBindGroupDescriptor bgDesc = WGPU_BIND_GROUP_DESCRIPTOR_INIT;
     bgDesc.layout                  = cachedPipeline->bindGroupLayout.get();
@@ -931,7 +934,7 @@ angle::Result UtilsWgpu::drawQuad(ContextWgpu *context,
 
     wgpu->queueWriteBuffer(context->getQueue().get(), vertexBuffer.get(), 0, vertices,
                            sizeof(vertices));
-    commandBuffer.setVertexBuffer(0, vertexBuffer, 0, sizeof(vertices));
+    commandBuffer.setVertexBuffer(0, webgpu::BufferSlice(wgpu, vertexBuffer));
 
     commandBuffer.draw(4, 1, 0, 0);
 

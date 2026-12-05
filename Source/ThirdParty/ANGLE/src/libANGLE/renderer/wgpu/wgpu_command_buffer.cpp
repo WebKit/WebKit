@@ -217,28 +217,22 @@ void CommandBuffer::setViewport(float x,
     mState.hasSetViewportCommand = true;
 }
 
-void CommandBuffer::setIndexBuffer(BufferHandle buffer,
-                                   WGPUIndexFormat format,
-                                   uint64_t offset,
-                                   uint64_t size)
+void CommandBuffer::setIndexBuffer(const BufferSlice &buffer, WGPUIndexFormat format)
 {
     SetIndexBufferCommand *setIndexBufferCommand = initCommand<CommandID::SetIndexBuffer>();
-    setIndexBufferCommand->buffer = GetReferencedObject(mState.referencedBuffers, buffer);
-    setIndexBufferCommand->format                = format;
-    setIndexBufferCommand->offset                = offset;
-    setIndexBufferCommand->size                  = size;
+    setIndexBufferCommand->buffer = GetReferencedObject(mState.referencedBuffers, buffer.buffer());
+    setIndexBufferCommand->format = format;
+    setIndexBufferCommand->offset = buffer.offset();
+    setIndexBufferCommand->size   = buffer.size();
 }
 
-void CommandBuffer::setVertexBuffer(uint32_t slot,
-                                    BufferHandle buffer,
-                                    uint64_t offset,
-                                    uint64_t size)
+void CommandBuffer::setVertexBuffer(uint32_t slot, const BufferSlice &buffer)
 {
     SetVertexBufferCommand *setVertexBufferCommand = initCommand<CommandID::SetVertexBuffer>();
     setVertexBufferCommand->slot                   = slot;
-    setVertexBufferCommand->buffer = GetReferencedObject(mState.referencedBuffers, buffer);
-    setVertexBufferCommand->offset                 = offset;
-    setVertexBufferCommand->size                   = size;
+    setVertexBufferCommand->buffer = GetReferencedObject(mState.referencedBuffers, buffer.buffer());
+    setVertexBufferCommand->offset = buffer.offset();
+    setVertexBufferCommand->size   = buffer.size();
 }
 
 void CommandBuffer::clear()

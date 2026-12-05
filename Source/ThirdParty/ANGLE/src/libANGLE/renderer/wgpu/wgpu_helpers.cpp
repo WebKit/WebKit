@@ -363,10 +363,10 @@ angle::Result ImageHelper::stageTextureUpload(ContextWgpu *contextWgpu,
     ANGLE_TRY(
         bufferHelper.initBuffer(mProcTable, device, allocationSize, usage, MapAtCreation::Yes));
     LoadImageFunctionInfo loadFunctionInfo = webgpuFormat.getTextureLoadFunction(type);
-    uint8_t *data                          = bufferHelper.getMapWritePointer(0, allocationSize);
+    angle::Span<uint8_t> data              = bufferHelper.getMapWritePointer(0, allocationSize);
     loadFunctionInfo.loadFunction(contextWgpu->getImageLoadContext(), glExtents.width,
                                   glExtents.height, glExtents.depth, pixels, inputRowPitch,
-                                  inputDepthPitch, data, outputRowPitch, outputDepthPitch);
+                                  inputDepthPitch, data.data(), outputRowPitch, outputDepthPitch);
     ANGLE_TRY(bufferHelper.unmap());
 
     WGPUTexelCopyBufferLayout textureDataLayout = WGPU_TEXEL_COPY_BUFFER_LAYOUT_INIT;
@@ -504,7 +504,7 @@ angle::Result ImageHelper::copyImageCpuReadback(const gl::Context *context,
                                        WGPUBufferUsage_CopySrc | WGPUBufferUsage_CopyDst,
                                        MapAtCreation::Yes));
 
-    uint8_t *stagingPointer = stagingBuffer.getMapWritePointer(0, allocationSize);
+    angle::Span<uint8_t> stagingData = stagingBuffer.getMapWritePointer(0, allocationSize);
     const angle::Format &copyFormat =
         GetFormatFromFormatType(formatInfo.internalFormat, formatInfo.type);
     PackPixelsParams packPixelsParams(sourceArea, copyFormat, static_cast<GLuint>(outputRowPitch),
@@ -528,7 +528,7 @@ angle::Result ImageHelper::copyImageCpuReadback(const gl::Context *context,
         // Load from scratch buffer to our pixel buffer
         loadFunctionInfo.loadFunction(contextWgpu->getImageLoadContext(), sourceArea.width,
                                       sourceArea.height, 1, memoryBuffer.data(),
-                                      packPixelsParams.outputPitch, 0, stagingPointer,
+                                      packPixelsParams.outputPitch, 0, stagingData.data(),
                                       outputRowPitch, 0);
     }
     else
@@ -536,7 +536,7 @@ angle::Result ImageHelper::copyImageCpuReadback(const gl::Context *context,
         // We read directly from the framebuffer into our pixel buffer.
         ANGLE_TRY(srcImage->readPixels(contextWgpu, sourceArea, packPixelsParams,
                                        srcImage->toWgpuLevel(gl::LevelIndex(0)), 0,
-                                       stagingPointer));
+                                       stagingData.data()));
     }
 
     ANGLE_TRY(stagingBuffer.unmap());
@@ -871,18 +871,22 @@ angle::Result BufferHelper::unmap()
     return angle::Result::Continue;
 }
 
-uint8_t *BufferHelper::getMapWritePointer(size_t offset, size_t size) const
+angle::Span<uint8_t> BufferHelper::getMapWritePointer(size_t offset, size_t size) const
 {
     ASSERT(mProcTable->bufferGetMapState(mBuffer.get()) == WGPUBufferMapState_Mapped);
     ASSERT(mMappedState.has_value());
     ASSERT(mMappedState->offset <= offset);
     ASSERT(mMappedState->offset + mMappedState->size >= offset + size);
 
-    void *mapPtr = mProcTable->bufferGetMappedRange(mBuffer.get(), GetSafeBufferMapOffset(offset),
-                                                    GetSafeBufferMapSize(offset, size));
+    size_t safeOffset = GetSafeBufferMapOffset(offset);
+    size_t safeSize   = GetSafeBufferMapSize(offset, size);
+    void *mapPtr      = mProcTable->bufferGetMappedRange(mBuffer.get(), safeOffset, safeSize);
     ASSERT(mapPtr);
 
-    return AdjustMapPointerForOffset(static_cast<uint8_t *>(mapPtr), offset);
+    // SAFETY: wgpuBufferGetMappedRange() returns the range of safeSize bytes at safeOffset.
+    angle::Span<uint8_t> mappedRange =
+        ANGLE_UNSAFE_BUFFERS(angle::Span<uint8_t>(static_cast<uint8_t *>(mapPtr), safeSize));
+    return mappedRange.subspan(offset - safeOffset, size);
 }
 
 const uint8_t *BufferHelper::getMapReadPointer(size_t offset, size_t size) const
@@ -932,6 +936,11 @@ webgpu::BufferHandle BufferHelper::getBuffer() const
     return mBuffer;
 }
 
+BufferSlice BufferHelper::slice() const
+{
+    return BufferSlice(mProcTable, mBuffer);
+}
+
 uint64_t BufferHelper::requestedSize() const
 {
     return mRequestedSize;
@@ -955,10 +964,16 @@ angle::Result BufferHelper::readDataImmediate(ContextWgpu *context,
         ANGLE_TRY(unmap());
     }
 
+    // The copy starts at the offset rounded down to the copy alignment.
+    size_t safeCopyOffset   = rx::roundDownPow2(offset, webgpu::kBufferCopyToBufferAlignment);
+    size_t offsetAdjustment = offset - safeCopyOffset;
+    size_t copySize = roundUpPow2(size + offsetAdjustment, webgpu::kBufferCopyToBufferAlignment);
+
     // Create a staging buffer just big enough for this copy but aligned for both copying and
     // mapping.
     const size_t stagingBufferSize = roundUpPow2(
-        size, std::max(webgpu::kBufferCopyToBufferAlignment, webgpu::kBufferMapOffsetAlignment));
+        copySize,
+        std::max(webgpu::kBufferCopyToBufferAlignment, webgpu::kBufferMapOffsetAlignment));
 
     ANGLE_TRY(result->buffer.initBuffer(
         mProcTable, context->getDisplay()->getDevice(), stagingBufferSize,
@@ -967,12 +982,18 @@ angle::Result BufferHelper::readDataImmediate(ContextWgpu *context,
     // Copy the source buffer to staging and flush the commands
     webgpu::CommandEncoderHandle commandEncoder;
     ANGLE_TRY(context->getCurrentCommandEncoder(reason, &commandEncoder));
-    size_t safeCopyOffset   = rx::roundDownPow2(offset, webgpu::kBufferCopyToBufferAlignment);
-    size_t offsetAdjustment = offset - safeCopyOffset;
-    size_t copySize = roundUpPow2(size + offsetAdjustment, webgpu::kBufferCopyToBufferAlignment);
-    mProcTable->commandEncoderCopyBufferToBuffer(commandEncoder.get(), mBuffer.get(),
-                                                 safeCopyOffset, result->buffer.getBuffer().get(),
-                                                 0, copySize);
+    // The range may extend past the end of the buffer, for example when reading back out-of-bounds
+    // vertex data in a non-robust context. Copy only the part within the buffer. The rest of the
+    // staging buffer reads as zeros.
+    BufferSlice source      = slice();
+    uint64_t availableSize  = safeCopyOffset < source.size() ? source.size() - safeCopyOffset : 0;
+    uint64_t sourceCopySize = std::min<uint64_t>(copySize, availableSize);
+    if (sourceCopySize > 0)
+    {
+        CopyBufferToBuffer(mProcTable, commandEncoder,
+                           source.subslice(safeCopyOffset, sourceCopySize),
+                           result->buffer.slice().subslice(0, sourceCopySize));
+    }
 
     ANGLE_TRY(context->flush(reason));
 
@@ -985,9 +1006,9 @@ angle::Result BufferHelper::readDataImmediate(ContextWgpu *context,
 
 angle::Result BufferHelper::recordWriteData(ContextWgpu *context,
                                             size_t offset,
-                                            const uint8_t *data,
-                                            size_t size)
+                                            angle::Span<const uint8_t> data)
 {
+    size_t size = data.size();
     ASSERT(!mMappedState.has_value());
     ASSERT(offset % kBufferCopyToBufferAlignment == 0);
     ASSERT(size % kBufferCopyToBufferAlignment == 0);
@@ -997,7 +1018,7 @@ angle::Result BufferHelper::recordWriteData(ContextWgpu *context,
     ANGLE_TRY(stagingBuffer.initBuffer(mProcTable, context->getDevice(), size,
                                        WGPUBufferUsage_CopySrc | WGPUBufferUsage_MapWrite,
                                        MapAtCreation::Yes));
-    ANGLE_UNSAFE_TODO(memcpy(stagingBuffer.getMapWritePointer(0, size), data, size));
+    stagingBuffer.getMapWritePointer(0, size).copy_from(data);
     ANGLE_TRY(stagingBuffer.unmap());
 
     webgpu::CommandEncoderHandle commandEncoder;
