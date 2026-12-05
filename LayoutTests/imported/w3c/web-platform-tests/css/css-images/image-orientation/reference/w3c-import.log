@@ -10,8 +10,6 @@ Do NOT modify or remove this file.
 ------------------------------------------------------------------------
 Properties requiring vendor prefixes:
 None
-Property values requiring vendor prefixes:
-None
 ------------------------------------------------------------------------
 List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-images/image-orientation/reference/image-orientation-background-image-ref.html
@@ -28,8 +26,13 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-images/image-orientation/reference/image-orientation-img-object-fit-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-images/image-orientation/reference/image-orientation-list-style-image-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-images/image-orientation/reference/image-orientation-mask-image-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-images/image-orientation/reference/image-orientation-none-background-repeat-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-images/image-orientation/reference/image-orientation-none-border-image-repeat-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-images/image-orientation/reference/image-orientation-none-content-images-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-images/image-orientation/reference/image-orientation-none-cross-origin-background-repeat-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-images/image-orientation/reference/image-orientation-none-cross-origin-border-image-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-images/image-orientation/reference/image-orientation-none-cross-origin-border-image-repeat-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-images/image-orientation/reference/image-orientation-none-cross-origin-canvas-css-image-value-ref.sub.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-images/image-orientation/reference/image-orientation-none-cross-origin-canvas-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-images/image-orientation/reference/image-orientation-none-cross-origin-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-images/image-orientation/reference/image-orientation-none-cross-origin-svg-ref.html

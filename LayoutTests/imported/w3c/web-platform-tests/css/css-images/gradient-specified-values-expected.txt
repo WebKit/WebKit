@@ -1,0 +1,11 @@
+Test
+
+PASS Named colors
+PASS RGB colors
+PASS Hex colors
+PASS HSL colors
+PASS HWB colors
+PASS Gradient line of linear-gradient()
+PASS Gradient line of radial-gradient()
+PASS Gradient line of conic-gradient()
+
