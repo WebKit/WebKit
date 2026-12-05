@@ -1,18 +1,32 @@
 
-PASS ':valid' matches elements that satisfy their constraints
-PASS ':valid' matches form elements that are not the form owner of any elements that themselves are candidates for constraint validation but do not satisfy their constraints
-PASS ':valid' matches fieldset elements that have no descendant elements that themselves are candidates for constraint validation but do not satisfy their constraints
-PASS ':valid' matches elements that satisfy their pattern constraints
-PASS ':valid' matches elements that satisfy their number constraints
-PASS ':invalid' matches elements that do not satisfy their simple text  constraints
-PASS ':invalid' matches form elements that are the form owner of one or more elements that themselves are candidates for constraint validation but do not satisfy their constraints
-PASS ':invalid' matches fieldset elements that have of one or more descendant elements that themselves are candidates for constraint validation but do not satisfy their constraints
-PASS ':invalid' matches elements that do not satisfy their pattern constraints
-PASS ':invalid' matches elements that do not satisfy their number constraints
-PASS ':valid' matches new elements that satisfy their constraints
-PASS ':invalid' doesn't match new elements that satisfy their constraints
-PASS ':valid' doesn't match new elements that do not satisfy their constraints
-PASS ':invalid' matches new elements that do not satisfy their constraints
+FAIL :valid matches elements that are candidates for constraint validation, and that satisfy their  constraints assert_array_equals: lengths differ, expected array […, Element node <input type="tel"></input>, Element node <input type="email"></input>, Element node <input type="password"></input>, Element node <input type="number"></input>, Element node <input type="range"></input>, Element node <input type="date"></input>, Element node <input type="datetime-local"></input>, Element node <input type="month"></input>, Element node <input type="week"></input>, Element node <input type="time"></input>, Element node <input type="color"></input>, Element node <input type="checkbox"></input>, Element node <input type="radio" name="radio1" id="radio1"></input>, Element node <input type="file"></input>, Element node <input type="submit"></input>, Element node <input type="image"></input>, Element node <select></select>, Element node <textarea></textarea>, Element node <button type="submit"></button>, Element node <button></button>] length 23, got […, Element node <input type="url"></input>, Element node <input type="tel"></input>, Element node <input type="email"></input>, Element node <input type="password"></input>, Element node <input type="number"></input>, Element node <input type="range"></input>, Element node <input type="date"></input>, Element node <input type="datetime-local"></input>, Element node <input type="month"></input>, Element node <input type="week"></input>, Element node <input type="time"></input>, Element node <input type="color"></input>, Element node <input type="checkbox"></input>, Element node <input type="radio" name="radio1" id="radio1"></input>, Element node <input type="file"></input>, Element node <input type="submit"></input>, Element node <select></select>, Element node <textarea></textarea>, Element node <button type="submit"></button>, Element node <button></button>] length 22
+PASS :valid and :invalid don't match at the same time
+PASS :invalid matches elements that are candidates for constraint validation, and that do not satisfy their 'required' constraints
+PASS :valid matches elements that are candidates for constraint validation, and that satisfy their 'required' constraints
+PASS :invalid matches form elements that are the form owner of one or more elements that themselves are candidates for constraint validation but do not satisfy their constraints
+PASS :valid matches form elements that are not the form owner of any elements that themselves are candidates for constraint validation but do not satisfy their constraints
+PASS :invalid matches fieldset elements that have of one or more descendant elements that themselves are candidates for constraint validation but do not satisfy their constraints
+PASS :valid matches fieldset elements that have no descendant elements that themselves are candidates for constraint validation but do not satisfy their constraints
+PASS :invalid matches elements that are candidates for constraint validation, and that do not satisfy their 'pattern' constraints
+PASS :valid matches elements that are candidates for constraint validation, and that satisfy their 'pattern' constraints
+PASS :invalid doesn't matches new elements that satisfy their 'pattern' constraints
+PASS :valid match new elements that satisfy their 'pattern' constraints
+PASS :invalid matches new elements that do not satisfy their 'pattern' constraints
+PASS :valid doesn't matches new elements that do not satisfy their 'pattern' constraints
+PASS :invalid matches elements that are candidates for constraint validation, and that do not satisfy their 'range' constraints
+PASS :valid matches elements that are candidates for constraint validation, and that satisfy their 'range' constraints
+PASS :invalid matches elements that are candidates for constraint validation, and that do not satisfy their 'step' constraints
+PASS :valid matches elements that are candidates for constraint validation, and that satisfy their 'step' constraints
+PASS :invalid doesn't match elements that do not take part in constraint validation
+PASS :valid doesn't match elements that do not take part in constraint validation
+PASS :invalid doesn't match 'readonly' elements barred from constraint validation
+PASS :valid doesn't match 'readonly' elements barred from constraint validation
+PASS :invalid doesn't match elements barred from constraint validation by a disabled fieldset parent
+PASS :valid doesn't match elements barred from constraint validation by a disabled fieldset parent
+PASS :invalid doesn't match 'disabled' elements barred from constraint validation
+PASS :valid doesn't match 'disabled' elements barred from constraint validation
+PASS :invalid doesn't match elements barred from constraint validation by a datalist parent
+PASS :valid doesn't match elements barred from constraint validation by a datalist parent
 PASS :valid/:invalid styling for <form>
 PASS empty form correctly styled on page-load
 PASS valid form correctly styled on page-load
@@ -29,6 +43,22 @@ PASS programmatically adding valid to empty fieldset results in correct style
 PASS programmatically adding invalid to empty fieldset results in correct style
 PASS programmatically-invalidated fieldset correctly styled
 PASS programmatically-validated fieldset correctly styled
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
