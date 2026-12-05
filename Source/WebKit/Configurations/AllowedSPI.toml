@@ -543,3 +543,12 @@ requires = [
     # NW_CONNECTION_HAS_FAILED_RESOLUTION_REPORT (from an internal SDK header).
     "USE_APPLE_INTERNAL_SDK"
 ]
+
+# Only used in debug builds: release builds do not import this declaration.
+[[not-web-essential]]
+request = "rdar://194260191"
+requires = ["!SDKDB_HAS_164901718", "HAVE_UIINTELLIGENCESUPPORT_FRAMEWORK", "!NDEBUG"]
+swift-decls = [
+    { name = "Foundation.AttributeDynamicLookup.subscript(dynamicMember:)", type_kinds = { "AttributeDynamicLookup" = "enum" }, extension = "UIIntelligenceSupport", extension_base_depth = 1 },
+]
+allow-unused = true
