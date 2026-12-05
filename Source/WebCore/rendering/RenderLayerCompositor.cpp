@@ -1724,11 +1724,12 @@ void RenderLayerCompositor::collectViewTransitionNewContentLayers(RenderLayer& l
     if (!activeViewTransition)
         return;
 
-    auto* capturedElement = activeViewTransition->namedElements().find(layer.renderer().style().pseudoElementNameArgument());
-    if (!capturedElement)
+    const auto& namedElements = activeViewTransition->namedElements();
+    auto it = namedElements.find(layer.renderer().style().pseudoElementNameArgument());
+    if (it == namedElements.end())
         return;
 
-    auto newStyleable = capturedElement->newElement.styleable();
+    auto newStyleable = it->value->newElement.styleable();
     if (!newStyleable)
         return;
 

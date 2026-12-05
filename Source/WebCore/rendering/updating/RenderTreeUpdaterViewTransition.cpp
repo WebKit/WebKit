@@ -155,14 +155,18 @@ static RenderPtr<RenderBox> createRendererIfNeeded(RenderElement& documentElemen
     Ref document = documentElementRenderer.document();
     RenderPtr<RenderBox> renderer;
     if (pseudoElementType == PseudoElementType::ViewTransitionOld || pseudoElementType == PseudoElementType::ViewTransitionNew) {
-        const auto* capturedElement = document->activeViewTransition()->namedElements().find(name);
-        ASSERT(capturedElement);
+        RefPtr activeViewTransition = document->activeViewTransition();
+        ASSERT(activeViewTransition);
+        const auto& namedElements = activeViewTransition->namedElements();
+        auto it = namedElements.find(name);
+        ASSERT(it != namedElements.end());
+        const auto& capturedElement = it->value;
         if (pseudoElementType == PseudoElementType::ViewTransitionOld && !capturedElement->oldImage)
             return nullptr;
         if (pseudoElementType == PseudoElementType::ViewTransitionNew && !capturedElement->newElement)
             return nullptr;
 
-        auto& state = pseudoElementType == PseudoElementType::ViewTransitionOld ? capturedElement->oldState : capturedElement->newState;
+        const auto& state = pseudoElementType == PseudoElementType::ViewTransitionOld ? capturedElement->oldState : capturedElement->newState;
 
         auto newStyle = Style::ComputedStyle::clone(*style);
         RenderPtr<RenderViewTransitionCapture> rendererViewTransition = WebCore::createRenderer<RenderViewTransitionCapture>(RenderObject::Type::ViewTransitionCapture, document, WTF::move(newStyle), state.isRootElement);

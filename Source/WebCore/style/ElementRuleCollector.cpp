@@ -589,11 +589,12 @@ static Vector<AtomString> classListForNamedViewTransitionPseudoElement(const Doc
 
     ASSERT(!name.isNull());
 
-    auto* capturedElement = activeViewTransition->namedElements().find(name);
-    if (!capturedElement)
+    const auto& namedElements = activeViewTransition->namedElements();
+    auto it = namedElements.find(name);
+    if (it == namedElements.end())
         return { };
 
-    return capturedElement->classList;
+    return it->value->classList;
 }
 
 inline bool ElementRuleCollector::ruleMatches(const RuleData& ruleData, unsigned& specificity, ScopeOrdinal styleScopeOrdinal, const ScopingRootWithDistance* scopingRoot)

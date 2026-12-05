@@ -38,7 +38,7 @@
 #include "VisibilityChangeClient.h"
 #include <wtf/CheckedRef.h>
 #include <wtf/NativePromise.h>
-#include <wtf/OrderedHashSet.h>
+#include <wtf/OrderedHashMap.h>
 #include <wtf/Ref.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/text/AtomString.h>
@@ -96,80 +96,11 @@ public:
     RefPtr<MutableStyleProperties> groupStyleProperties;
 };
 
-struct OrderedNamedElementsMap {
-public:
-    bool contains(const AtomString& key) const
-    {
-        return m_keys.contains(key);
-    }
-
-    void add(const AtomString& key, CapturedElement& value)
-    {
-        m_keys.add(key);
-        m_map.set(key, makeUniqueRef<CapturedElement>(value));
-    }
-
-    void remove(const AtomString& key)
-    {
-        m_map.remove(key);
-        m_keys.remove(key);
-    }
-
-    auto& keys() const LIFETIME_BOUND
-    {
-        return m_keys;
-    }
-
-    auto& map() const LIFETIME_BOUND
-    {
-        return m_map;
-    }
-
-    auto& map() LIFETIME_BOUND
-    {
-        return m_map;
-    }
-
-    bool isEmpty() const
-    {
-        return m_keys.isEmpty();
-    }
-
-    size_t size() const
-    {
-        return m_keys.size();
-    }
-
-    CapturedElement* find(const AtomString& key)
-    {
-        if (auto it = m_map.find(key); it != m_map.end())
-            return &it->value;
-        return nullptr;
-    }
-
-    const CapturedElement* find(const AtomString& key) const
-    {
-        if (auto it = m_map.find(key); it != m_map.end())
-            return &it->value;
-        return nullptr;
-    }
-
-    void swap(OrderedNamedElementsMap& other)
-    {
-        m_keys.swap(other.m_keys);
-        m_map.swap(other.m_map);
-    }
-
-private:
-    OrderedHashSet<AtomString> m_keys;
-    HashMap<AtomString, UniqueRef<CapturedElement>> m_map;
-};
-
 struct ViewTransitionParams {
     WTF_MAKE_TZONE_ALLOCATED(ViewTransitionParams);
 public:
 
-    OrderedNamedElementsMap namedElements;
+    OrderedHashMap<AtomString, UniqueRef<CapturedElement>> namedElements;
     FloatSize initialLargeViewportSize;
     float initialPageZoom { 1 };
     MonotonicTime startTime;
@@ -207,7 +138,7 @@ public:
     NODELETE DOMPromise& finished();
 
     ViewTransitionPhase phase() const { return m_phase; }
-    const OrderedNamedElementsMap& namedElements() const LIFETIME_BOUND { return m_namedElements; };
+    const OrderedHashMap<AtomString, UniqueRef<CapturedElement>>& namedElements() const LIFETIME_BOUND { return m_namedElements; }
 
     NODELETE Document* document() const;
 
@@ -261,7 +192,7 @@ private:
 
     bool isCrossDocument() { return m_isCrossDocument; }
 
-    OrderedNamedElementsMap m_namedElements;
+    OrderedHashMap<AtomString, UniqueRef<CapturedElement>> m_namedElements;
     ViewTransitionPhase m_phase { ViewTransitionPhase::PendingCapture };
     FloatSize m_initialLargeViewportSize;
     float m_initialPageZoom { 1 };
