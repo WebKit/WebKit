@@ -25,6 +25,28 @@ selectors = [
 ]
 requires = ["HAVE_SAFE_BROWSING"]
 
+# SafariSafeBrowsing is essentially a WebKit framework, used to implement
+# WebKit's Safe Browsing support; it is not a system framework beneath WebKit.
+[[not-web-essential]]
+request = "rdar://165225257"
+classes = [
+    "SSBLookupContext",
+]
+selectors = [
+    { name = "isMalware", class = "?" },
+    { name = "isPhishing", class = "?" },
+    { name = "isUnwantedSoftware", class = "?" },
+    { name = "learnMoreURL", class = "?" },
+    { name = "localizedProviderDisplayName", class = "?" },
+    { name = "localizedProviderShortName", class = "?" },
+    { name = "lookUpURL:completionHandler:", class = "?" },
+    { name = "lookUpURL:isMainFrame:hasHighConfidenceOfSafety:completionHandler:", class = "?" },
+    { name = "malwareDetailsBaseURLString", class = "?" },
+    { name = "reportAnErrorBaseURLString", class = "?" },
+    { name = "serviceLookupResults", class = "?" },
+    { name = "sharedLookupContext", class = "?" },
+]
+
 [[not-web-essential]]
 request = "rdar://166711133"
 selectors = [
@@ -193,6 +215,9 @@ requires = ["HAVE_LIQUID_GLASS"]
 request = "rdar://157886589"
 selectors = [
     {name = "allowedCategories", class = "WPFingerprintingScript"},
+    { name = "isFirstParty", class = "?" },
+    { name = "isTopDomain", class = "?" },
+    { name = "requestFingerprintingScripts:completionHandler:", class = "?" },
 ]
 requires = ["ENABLE_SCRIPT_TRACKING_PRIVACY_PROTECTIONS"]
 
@@ -210,6 +235,41 @@ selectors = [
     {name = "requestDisabledSecurityFlags:", class = "?"},
 ]
 requires = ["ENABLE_ADVANCED_PRIVACY_PROTECTIONS"]
+
+# WebPrivacy is a WebKit component that downloads privacy-related resources
+# (tracker, link filtering and quirks data) from an Apple server; it does not
+# interact with the system. This is not really a permanent exception request;
+# it's a bug to change audit-spi to stop tracking WebPrivacy as SPI.
+[[not-web-essential]]
+request = "rdar://157886589"
+selectors = [
+    { name = "canBlock", class = "?" },
+    { name = "domainPairings", class = "?" },
+    { name = "netMaskLength", class = "?" },
+    { name = "prepareResourceMonitorRulesForStore:completionHandler:", class = "?" },
+    { name = "queryParameter", class = "?" },
+    { name = "quirkDomains", class = "?" },
+    { name = "quirks", class = "?" },
+    { name = "requestAllowedLinkFilteringData:completionHandler:", class = "?" },
+    { name = "requestHighValueFraudTargetDomains:completionHandler:", class = "?" },
+    { name = "requestLinkFilteringData:completionHandler:", class = "?" },
+    { name = "requestStorageAccessPromptQuirksData:completionHandler:", class = "?" },
+    { name = "requestStorageAccessUserAgentStringQuirksData:completionHandler:", class = "?" },
+    { name = "requestTrackerDomainNamesData:completionHandler:", class = "?" },
+    { name = "requestTrackerNetworkAddresses:completionHandler:", class = "?" },
+    { name = "setAfterUpdates:", class = "?" },
+    { name = "triggerPages", class = "?" },
+    { name = "userAgentString", class = "?" },
+]
+
+[[not-web-essential]]
+# Same request as above: this is WebPrivacy, which audit-spi should stop
+# tracking as SPI.
+request = "rdar://157886589"
+selectors = [
+    { name = "requestResourceMonitorRulesSource:completionHandler:", class = "?" },
+]
+requires = ["ENABLE_HEAVY_AD_UNLOADING"]
 
 [[temporary-usage]]
 request = "rdar://157888734"
@@ -542,4 +602,28 @@ requires = [
     # The code checks HAVE_NW_ACTIVITY (not defined in <wtf/PlatformHave.h>) and
     # NW_CONNECTION_HAS_FAILED_RESOLUTION_REPORT (from an internal SDK header).
     "USE_APPLE_INTERNAL_SDK"
+]
+
+# Selectors and classes defined by WebKit's own frameworks (WebKitLegacy
+# delegate callbacks and informal protocols, WebKitLegacy classes, and
+# internal WebCore / WebKit categories). No OS framework provides them, so they
+# are not system SPI. This is not really a permanent exception request; it's a
+# bug to change audit-spi to treat interfaces defined by WebKit's own frameworks
+# as part of the WebKit stack.
+[[not-web-essential]]
+request = "rdar://194279772"
+classes = [
+    "WebArchive",
+    "WebResource",
+    "WebSelectionRect",
+]
+selectors = [
+    { name = "setContainsEnd:", class = "?" },
+    { name = "setContainsStart:", class = "?" },
+    { name = "setIsFirstOnLine:", class = "?" },
+    { name = "setIsHorizontal:", class = "?" },
+    { name = "setIsInFixedPosition:", class = "?" },
+    { name = "setIsLastOnLine:", class = "?" },
+    { name = "setIsLineBreak:", class = "?" },
+    { name = "webProcessPlugInBrowserContextController:didSameDocumentNavigationForFrame:", class = "?" },
 ]
