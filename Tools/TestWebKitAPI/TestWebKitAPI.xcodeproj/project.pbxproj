@@ -620,6 +620,7 @@
 				WebKit/WKWebView/DigitalCredentialsNetworkProcess.swift,
 				WebKit/WKWebView/HTTP2Server.swift,
 				WebKit/WKWebView/HTTP3Server.swift,
+				WebKit/WKWebView/IDBDeleteRecovery.swift,
 				WebKit/WKWebView/ImageServicesMenuTests.swift,
 				WebKit/WKWebView/IndexedDBTempFileSize.swift,
 				WebKit/WKWebView/LayoutModeTests.swift,

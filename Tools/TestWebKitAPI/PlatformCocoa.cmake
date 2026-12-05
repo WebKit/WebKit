@@ -829,6 +829,7 @@ list(APPEND TestWebKit_SOURCES
     Tests/WebKit/WKWebView/DigitalCredentialsNetworkProcess.swift
     Tests/WebKit/WKWebView/HTTP2Server.swift
     Tests/WebKit/WKWebView/HTTP3Server.swift
+    Tests/WebKit/WKWebView/IDBDeleteRecovery.swift
     Tests/WebKit/WKWebView/ImageServicesMenuTests.swift
     Tests/WebKit/WKWebView/IndexedDBTempFileSize.swift
     Tests/WebKit/WKWebView/LayoutModeTests.swift
