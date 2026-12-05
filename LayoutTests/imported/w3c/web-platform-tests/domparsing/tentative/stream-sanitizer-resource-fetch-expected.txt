@@ -1,6 +1,6 @@
 
-FAIL streamHTML prevents server-observable resource fetch when src attribute is sanitized promise_test: Unhandled rejection with value: object "TypeError: target[m.name] is not a function. (In 'target[m.name]({ sanitizer: { removeAttributes: ["src"] } })', 'target[m.name]' is undefined)"
-FAIL streamAppendHTML prevents server-observable resource fetch when src attribute is sanitized promise_test: Unhandled rejection with value: object "TypeError: target[m.name] is not a function. (In 'target[m.name]({ sanitizer: { removeAttributes: ["src"] } })', 'target[m.name]' is undefined)"
+PASS streamHTML prevents server-observable resource fetch when src attribute is sanitized
+PASS streamAppendHTML prevents server-observable resource fetch when src attribute is sanitized
 FAIL streamPrependHTML prevents server-observable resource fetch when src attribute is sanitized promise_test: Unhandled rejection with value: object "TypeError: target[m.name] is not a function. (In 'target[m.name]({ sanitizer: { removeAttributes: ["src"] } })', 'target[m.name]' is undefined)"
 FAIL streamBeforeHTML prevents server-observable resource fetch when src attribute is sanitized promise_test: Unhandled rejection with value: object "TypeError: target[m.name] is not a function. (In 'target[m.name]({ sanitizer: { removeAttributes: ["src"] } })', 'target[m.name]' is undefined)"
 FAIL streamAfterHTML prevents server-observable resource fetch when src attribute is sanitized promise_test: Unhandled rejection with value: object "TypeError: target[m.name] is not a function. (In 'target[m.name]({ sanitizer: { removeAttributes: ["src"] } })', 'target[m.name]' is undefined)"

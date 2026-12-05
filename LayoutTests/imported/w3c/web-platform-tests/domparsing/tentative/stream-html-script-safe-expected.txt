@@ -1,10 +1,6 @@
 
-FAIL Streaming setter streamHTML targeting an HTML <script> element throws NotSupportedError and preserves children assert_throws_dom: function "() => {
-        target[method]();
-      }" threw object "TypeError: target[method] is not a function. (In 'target[method]()', 'target[method]' is undefined)" that is not a DOMException NotSupportedError: property "code" is equal to undefined, expected 9
-FAIL Streaming setter streamAppendHTML targeting an HTML <script> element throws NotSupportedError and preserves children assert_throws_dom: function "() => {
-        target[method]();
-      }" threw object "TypeError: target[method] is not a function. (In 'target[method]()', 'target[method]' is undefined)" that is not a DOMException NotSupportedError: property "code" is equal to undefined, expected 9
+PASS Streaming setter streamHTML targeting an HTML <script> element throws NotSupportedError and preserves children
+PASS Streaming setter streamAppendHTML targeting an HTML <script> element throws NotSupportedError and preserves children
 FAIL Streaming setter streamPrependHTML targeting an HTML <script> element throws NotSupportedError and preserves children assert_throws_dom: function "() => {
         target[method]();
       }" threw object "TypeError: target[method] is not a function. (In 'target[method]()', 'target[method]' is undefined)" that is not a DOMException NotSupportedError: property "code" is equal to undefined, expected 9
@@ -35,12 +31,8 @@ FAIL Streaming setter streamAfterHTMLUnsafe targeting an HTML <script> element t
 FAIL Streaming setter streamReplaceWithHTMLUnsafe targeting an HTML <script> element throws NotSupportedError and preserves children assert_throws_dom: function "() => {
         target[method]();
       }" threw object "TypeError: target[method] is not a function. (In 'target[method]()', 'target[method]' is undefined)" that is not a DOMException NotSupportedError: property "code" is equal to undefined, expected 9
-FAIL Streaming setter streamHTML targeting an SVG <script> element throws NotSupportedError and preserves children assert_throws_dom: function "() => {
-        target[method]();
-      }" threw object "TypeError: target[method] is not a function. (In 'target[method]()', 'target[method]' is undefined)" that is not a DOMException NotSupportedError: property "code" is equal to undefined, expected 9
-FAIL Streaming setter streamAppendHTML targeting an SVG <script> element throws NotSupportedError and preserves children assert_throws_dom: function "() => {
-        target[method]();
-      }" threw object "TypeError: target[method] is not a function. (In 'target[method]()', 'target[method]' is undefined)" that is not a DOMException NotSupportedError: property "code" is equal to undefined, expected 9
+PASS Streaming setter streamHTML targeting an SVG <script> element throws NotSupportedError and preserves children
+PASS Streaming setter streamAppendHTML targeting an SVG <script> element throws NotSupportedError and preserves children
 FAIL Streaming setter streamPrependHTML targeting an SVG <script> element throws NotSupportedError and preserves children assert_throws_dom: function "() => {
         target[method]();
       }" threw object "TypeError: target[method] is not a function. (In 'target[method]()', 'target[method]' is undefined)" that is not a DOMException NotSupportedError: property "code" is equal to undefined, expected 9
@@ -71,12 +63,8 @@ FAIL Streaming setter streamAfterHTMLUnsafe targeting an SVG <script> element th
 FAIL Streaming setter streamReplaceWithHTMLUnsafe targeting an SVG <script> element throws NotSupportedError and preserves children assert_throws_dom: function "() => {
         target[method]();
       }" threw object "TypeError: target[method] is not a function. (In 'target[method]()', 'target[method]' is undefined)" that is not a DOMException NotSupportedError: property "code" is equal to undefined, expected 9
-FAIL streamHTML on <script> throws NotSupportedError before validating sanitizer config assert_throws_dom: function "() => {
-        script[method]({ sanitizer: { elements: ["div"], removeElements: ["div"] } });
-      }" threw object "TypeError: script[method] is not a function. (In 'script[method]({ sanitizer: { elements: ["div"], removeElements: ["div"] } })', 'script[method]' is undefined)" that is not a DOMException NotSupportedError: property "code" is equal to undefined, expected 9
-FAIL streamAppendHTML on <script> throws NotSupportedError before validating sanitizer config assert_throws_dom: function "() => {
-        script[method]({ sanitizer: { elements: ["div"], removeElements: ["div"] } });
-      }" threw object "TypeError: script[method] is not a function. (In 'script[method]({ sanitizer: { elements: ["div"], removeElements: ["div"] } })', 'script[method]' is undefined)" that is not a DOMException NotSupportedError: property "code" is equal to undefined, expected 9
+PASS streamHTML on <script> throws NotSupportedError before validating sanitizer config
+PASS streamAppendHTML on <script> throws NotSupportedError before validating sanitizer config
 FAIL streamPrependHTML on <script> throws NotSupportedError before validating sanitizer config assert_throws_dom: function "() => {
         script[method]({ sanitizer: { elements: ["div"], removeElements: ["div"] } });
       }" threw object "TypeError: script[method] is not a function. (In 'script[method]({ sanitizer: { elements: ["div"], removeElements: ["div"] } })', 'script[method]' is undefined)" that is not a DOMException NotSupportedError: property "code" is equal to undefined, expected 9

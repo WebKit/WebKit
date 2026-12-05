@@ -1,16 +1,16 @@
 
-FAIL Sanitizer bypass check for streamHTML with default safe config promise_test: Unhandled rejection with value: object "TypeError: target[m.name] is not a function. (In 'target[m.name](options)', 'target[m.name]' is undefined)"
-FAIL Sanitizer bypass check for streamHTML with removeAttributes onerror promise_test: Unhandled rejection with value: object "TypeError: target[m.name] is not a function. (In 'target[m.name](options)', 'target[m.name]' is undefined)"
-FAIL Sanitizer bypass check for streamHTML with attributes src only promise_test: Unhandled rejection with value: object "TypeError: target[m.name] is not a function. (In 'target[m.name](options)', 'target[m.name]' is undefined)"
-FAIL Sanitizer bypass check for streamHTML with removeElements img promise_test: Unhandled rejection with value: object "TypeError: target[m.name] is not a function. (In 'target[m.name](options)', 'target[m.name]' is undefined)"
-FAIL Sanitizer bypass check for streamHTML with removeElements div with nested img promise_test: Unhandled rejection with value: object "TypeError: target[m.name] is not a function. (In 'target[m.name](options)', 'target[m.name]' is undefined)"
-FAIL Sanitizer bypass check for streamHTML with removeAttributes src promise_test: Unhandled rejection with value: object "TypeError: target[m.name] is not a function. (In 'target[m.name](options)', 'target[m.name]' is undefined)"
-FAIL Sanitizer bypass check for streamAppendHTML with default safe config promise_test: Unhandled rejection with value: object "TypeError: target[m.name] is not a function. (In 'target[m.name](options)', 'target[m.name]' is undefined)"
-FAIL Sanitizer bypass check for streamAppendHTML with removeAttributes onerror promise_test: Unhandled rejection with value: object "TypeError: target[m.name] is not a function. (In 'target[m.name](options)', 'target[m.name]' is undefined)"
-FAIL Sanitizer bypass check for streamAppendHTML with attributes src only promise_test: Unhandled rejection with value: object "TypeError: target[m.name] is not a function. (In 'target[m.name](options)', 'target[m.name]' is undefined)"
-FAIL Sanitizer bypass check for streamAppendHTML with removeElements img promise_test: Unhandled rejection with value: object "TypeError: target[m.name] is not a function. (In 'target[m.name](options)', 'target[m.name]' is undefined)"
-FAIL Sanitizer bypass check for streamAppendHTML with removeElements div with nested img promise_test: Unhandled rejection with value: object "TypeError: target[m.name] is not a function. (In 'target[m.name](options)', 'target[m.name]' is undefined)"
-FAIL Sanitizer bypass check for streamAppendHTML with removeAttributes src promise_test: Unhandled rejection with value: object "TypeError: target[m.name] is not a function. (In 'target[m.name](options)', 'target[m.name]' is undefined)"
+PASS Sanitizer bypass check for streamHTML with default safe config
+PASS Sanitizer bypass check for streamHTML with removeAttributes onerror
+PASS Sanitizer bypass check for streamHTML with attributes src only
+PASS Sanitizer bypass check for streamHTML with removeElements img
+PASS Sanitizer bypass check for streamHTML with removeElements div with nested img
+PASS Sanitizer bypass check for streamHTML with removeAttributes src
+PASS Sanitizer bypass check for streamAppendHTML with default safe config
+PASS Sanitizer bypass check for streamAppendHTML with removeAttributes onerror
+PASS Sanitizer bypass check for streamAppendHTML with attributes src only
+PASS Sanitizer bypass check for streamAppendHTML with removeElements img
+PASS Sanitizer bypass check for streamAppendHTML with removeElements div with nested img
+PASS Sanitizer bypass check for streamAppendHTML with removeAttributes src
 FAIL Sanitizer bypass check for streamPrependHTML with default safe config promise_test: Unhandled rejection with value: object "TypeError: target[m.name] is not a function. (In 'target[m.name](options)', 'target[m.name]' is undefined)"
 FAIL Sanitizer bypass check for streamPrependHTML with removeAttributes onerror promise_test: Unhandled rejection with value: object "TypeError: target[m.name] is not a function. (In 'target[m.name](options)', 'target[m.name]' is undefined)"
 FAIL Sanitizer bypass check for streamPrependHTML with attributes src only promise_test: Unhandled rejection with value: object "TypeError: target[m.name] is not a function. (In 'target[m.name](options)', 'target[m.name]' is undefined)"

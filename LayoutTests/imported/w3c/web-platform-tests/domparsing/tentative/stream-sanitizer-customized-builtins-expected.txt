@@ -1,8 +1,8 @@
 
-FAIL streamHTML prevents customized built-in construction when is is sanitized (removeAttributes is) promise_test: Unhandled rejection with value: object "TypeError: target[m.name] is not a function. (In 'target[m.name](config.options)', 'target[m.name]' is undefined)"
-FAIL streamHTML prevents customized built-in construction when is is sanitized (attributes without is) promise_test: Unhandled rejection with value: object "TypeError: target[m.name] is not a function. (In 'target[m.name](config.options)', 'target[m.name]' is undefined)"
-FAIL streamAppendHTML prevents customized built-in construction when is is sanitized (removeAttributes is) promise_test: Unhandled rejection with value: object "TypeError: target[m.name] is not a function. (In 'target[m.name](config.options)', 'target[m.name]' is undefined)"
-FAIL streamAppendHTML prevents customized built-in construction when is is sanitized (attributes without is) promise_test: Unhandled rejection with value: object "TypeError: target[m.name] is not a function. (In 'target[m.name](config.options)', 'target[m.name]' is undefined)"
+PASS streamHTML prevents customized built-in construction when is is sanitized (removeAttributes is)
+PASS streamHTML prevents customized built-in construction when is is sanitized (attributes without is)
+PASS streamAppendHTML prevents customized built-in construction when is is sanitized (removeAttributes is)
+PASS streamAppendHTML prevents customized built-in construction when is is sanitized (attributes without is)
 FAIL streamPrependHTML prevents customized built-in construction when is is sanitized (removeAttributes is) promise_test: Unhandled rejection with value: object "TypeError: target[m.name] is not a function. (In 'target[m.name](config.options)', 'target[m.name]' is undefined)"
 FAIL streamPrependHTML prevents customized built-in construction when is is sanitized (attributes without is) promise_test: Unhandled rejection with value: object "TypeError: target[m.name] is not a function. (In 'target[m.name](config.options)', 'target[m.name]' is undefined)"
 FAIL streamBeforeHTML prevents customized built-in construction when is is sanitized (removeAttributes is) promise_test: Unhandled rejection with value: object "TypeError: target[m.name] is not a function. (In 'target[m.name](config.options)', 'target[m.name]' is undefined)"
