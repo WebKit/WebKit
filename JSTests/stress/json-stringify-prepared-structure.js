@@ -182,3 +182,50 @@ for (const depth of [2, 3, 5]) {
     }
     check('specials', [plain(), ...specials, plain(), ...specials, plain()]);
 }
+
+// Symbol-keyed properties, including private fields, are skipped wherever they are in the property order.
+{
+    const symbol = Symbol('s');
+    class PrivateFirst { #p = 1; constructor(i) { this.a = i; this.b = 'b' + i; } }
+    class PrivateLast { a = 1; #p = 2; }
+    class PrivateMiddle { a = 1; #p = 'private'; b = 'x'; }
+    class PrivateOnly { #p = 1; }
+    class Derived extends PrivateFirst { #q = 3; c = 'c'; d = 4; }
+
+    const makers = [
+        i => new PrivateFirst(i),
+        () => new PrivateLast,
+        () => new PrivateMiddle,
+        () => new PrivateOnly,
+        i => new Derived(i),
+        i => ({ [symbol]: i, a: i }),
+        i => ({ a: i, [symbol]: 'symbol', b: i }),
+        i => ({ a: i, [symbol]: i }),
+        i => ({ [symbol]: i }),
+        i => ({ a: i, [Symbol.toPrimitive]() { return 'x'; } }),
+    ];
+    for (let i = 0; i < makers.length; i++) {
+        const make = makers[i];
+        check(`symbol key ${i}`, [make(0), make(1), make(2)]);
+        check(`symbol key ${i} nested`, { x: make(0), y: [{ z: make(1) }, make(2)] });
+        check(`symbol key ${i} 16-bit`, [make(0), make(1), '中', make(2)]);
+    }
+    check('symbol keys', makers.map((make, i) => make(i)).concat(makers.map((make, i) => make(i + 10))));
+
+    // A boxed BigInt throws whether or not it has a symbol-keyed property.
+    for (const withSymbol of [false, true]) {
+        const boxed = Object.setPrototypeOf(Object(1n), Object.prototype);
+        if (withSymbol)
+            boxed[symbol] = 1;
+        let error;
+        try {
+            JSON.stringify(boxed);
+        } catch (e) {
+            error = e;
+        }
+        shouldBe(error instanceof TypeError, true);
+    }
+
+    shouldBe(JSON.stringify([new PrivateMiddle, new PrivateMiddle, new PrivateOnly]), '[{"a":1,"b":"x"},{"a":1,"b":"x"},{}]');
+    shouldBe(JSON.stringify([{ [symbol]: 1 }, { [symbol]: 1, a: 2 }], null, 1), '[\n {},\n {\n  "a": 2\n }\n]');
+}

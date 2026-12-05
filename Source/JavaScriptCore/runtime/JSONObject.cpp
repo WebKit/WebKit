@@ -1777,6 +1777,10 @@ NEVER_INLINE void FastStringifier<CharType, bufferMode>::appendUnpreparedObject(
         recordFailure("callable object"_s);
         return;
     }
+    if (object.type() != FinalObjectType && object.inherits<BigIntObject>()) [[unlikely]] {
+        recordFailure("BigInt object"_s);
+        return;
+    }
     auto& structure = *object.structure();
     if (structure.hasPolyProto()) [[unlikely]] {
         recordFailure("hasPolyProto"_s);
@@ -1836,10 +1840,8 @@ NEVER_INLINE void FastStringifier<CharType, bufferMode>::appendUnpreparedObject(
                 }
                 return true;
             }
-            if (entry.key()->isSymbol()) {
-                recordFailure("symbol"_s);
-                return false;
-            }
+            if (entry.key()->isSymbol())
+                return true;
         }
         auto& name = *entry.key();
 
