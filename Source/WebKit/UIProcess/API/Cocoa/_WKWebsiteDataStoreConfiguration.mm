@@ -995,6 +995,16 @@ NODELETE static WebKit::UnifiedOriginStorageLevel toUnifiedOriginStorageLevel(_W
     _configuration->setQualifiedServerTrustDebugEnabledForTesting(enabled);
 }
 
+- (BOOL)isolatedSiteStoreUserSignalsEnabled
+{
+    return _configuration->isolatedSiteStoreUserSignalsEnabled();
+}
+
+- (void)setIsolatedSiteStoreUserSignalsEnabled:(BOOL)enabled
+{
+    _configuration->setIsolatedSiteStoreUserSignalsEnabled(enabled);
+}
+
 - (NSUUID *)identifier
 {
     auto currentIdentifier = _configuration->identifier();

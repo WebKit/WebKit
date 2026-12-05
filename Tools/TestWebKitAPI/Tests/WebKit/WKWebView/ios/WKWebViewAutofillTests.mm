@@ -35,6 +35,7 @@
 #import "WKBrowserEngineDefinitions.h"
 #import <WebKit/WKWebViewPrivate.h>
 #import <WebKit/WKWebsiteDataStorePrivate.h>
+#import <WebKit/_WKWebsiteDataStoreConfiguration.h>
 #import <pal/spi/ios/BrowserEngineKitSPI.h>
 #import <wtf/BlockPtr.h>
 
@@ -57,13 +58,13 @@ typedef UIView <UITextInputPrivate> AutoFillInputView;
     RetainPtr<TestInputDelegate> _testDelegate;
 }
 
-- (instancetype)initWithFrame:(CGRect)frame
+- (instancetype)initWithFrame:(CGRect)frame configuration:(WKWebViewConfiguration *)configuration
 {
-    if (!(self = [super initWithFrame:frame]))
+    if (!(self = [super initWithFrame:frame configuration:configuration]))
         return nil;
 
     _testDelegate = adoptNS([[TestInputDelegate alloc] init]);
-    [_testDelegate setFocusStartsInputSessionPolicyHandler:[] (WKWebView *, id <_WKFocusedElementInfo>) -> _WKFocusStartsInputSessionPolicy {
+    [_testDelegate setFocusStartsInputSessionPolicyHandler:[](WKWebView *, id<_WKFocusedElementInfo>) -> _WKFocusStartsInputSessionPolicy {
         return _WKFocusStartsInputSessionPolicyAllow;
     }];
     self._inputDelegate = _testDelegate.get();
@@ -112,11 +113,15 @@ TEST(WKWebViewAutoFillTests, UsernameAndPasswordField)
 
 TEST(WKWebViewAutoFillTests, AutofillMarksSiteAsIsolated)
 {
-    RetainPtr webView = adoptNS([[AutoFillTestView alloc] initWithFrame:CGRectMake(0, 0, 320, 500)]);
+    RetainPtr storeConfiguration = adoptNS([[_WKWebsiteDataStoreConfiguration alloc] initNonPersistentConfiguration]);
+    storeConfiguration.get().isolatedSiteStoreUserSignalsEnabled = YES;
+    RetainPtr dataStore = adoptNS([[WKWebsiteDataStore alloc] _initWithConfiguration:storeConfiguration.get()]);
+    [dataStore _setHighValueFraudTargetDomainsForTesting:@[]];
+    RetainPtr webViewConfiguration = adoptNS([WKWebViewConfiguration new]);
+    [webViewConfiguration setWebsiteDataStore:dataStore.get()];
+    RetainPtr webView = adoptNS([[AutoFillTestView alloc] initWithFrame:CGRectMake(0, 0, 320, 500) configuration:webViewConfiguration.get()]);
     NSURL *url = [NSURL URLWithString:@"https://example.com/"];
     [webView synchronouslyLoadHTMLString:@"<input id='user' type='email'><input id='password' type='password'>" baseURL:url];
-
-    WKWebsiteDataStore *dataStore = [webView configuration].websiteDataStore;
 
     // Loading the page has already marked the site with Signal::FirstPartyVisit, so check for the
     // autofill signal rather than mere membership.

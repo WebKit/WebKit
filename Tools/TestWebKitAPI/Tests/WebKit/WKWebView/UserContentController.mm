@@ -56,6 +56,7 @@
 #import <WebKit/_WKProcessPoolConfiguration.h>
 #import <WebKit/_WKUserContentWorld.h>
 #import <WebKit/_WKUserStyleSheet.h>
+#import <WebKit/_WKWebsiteDataStoreConfiguration.h>
 #import <wtf/RetainPtr.h>
 #import <wtf/Vector.h>
 #import <wtf/WeakObjCPtr.h>
@@ -1422,15 +1423,19 @@ TEST(WKUserContentController, BeforeFocusEvent)
 
 TEST(WKUserContentController, AutofillScriptingMarksSiteAsIsolated)
 {
-    RetainPtr webView = adoptNS([TestWKWebView new]);
+    RetainPtr storeConfiguration = adoptNS([[_WKWebsiteDataStoreConfiguration alloc] initNonPersistentConfiguration]);
+    storeConfiguration.get().isolatedSiteStoreUserSignalsEnabled = YES;
+    RetainPtr dataStore = adoptNS([[WKWebsiteDataStore alloc] _initWithConfiguration:storeConfiguration.get()]);
+    [dataStore _setHighValueFraudTargetDomainsForTesting:@[]];
+    RetainPtr webViewConfiguration = adoptNS([WKWebViewConfiguration new]);
+    [webViewConfiguration setWebsiteDataStore:dataStore.get()];
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:webViewConfiguration.get()]);
     RetainPtr configuration = adoptNS([WKContentWorldConfiguration new]);
     configuration.get().autofillScriptingEnabled = YES;
     RetainPtr autofillWorld = [WKContentWorld worldWithConfiguration:configuration.get()];
 
     NSURL *url = [NSURL URLWithString:@"https://example.com/"];
     [webView synchronouslyLoadHTMLString:@"<input id='password' type='password'>" baseURL:url];
-
-    WKWebsiteDataStore *dataStore = [webView configuration].websiteDataStore;
 
     // Loading the page has already marked the site with Signal::FirstPartyVisit, so check for the
     // autofill signal rather than mere membership.

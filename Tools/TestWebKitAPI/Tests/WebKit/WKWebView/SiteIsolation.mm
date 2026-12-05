@@ -593,8 +593,10 @@ static std::pair<RetainPtr<TestWKWebView>, RetainPtr<TestNavigationDelegate>> si
 
     [dataStoreConfiguration setHTTPSProxy:[NSURL URLWithString:[NSString stringWithFormat:@"https://127.0.0.1:%d/", server.port()]]];
     [dataStoreConfiguration setAdditionalDomainsWithUserInteractionForTesting:domainsWithUserInteraction];
+    dataStoreConfiguration.get().isolatedSiteStoreUserSignalsEnabled = YES;
 
     RetainPtr dataStore = adoptNS([[WKWebsiteDataStore alloc] _initWithConfiguration:dataStoreConfiguration.get()]);
+    [dataStore _setHighValueFraudTargetDomainsForTesting:@[]];
     [dataStore _setResourceLoadStatisticsEnabled:YES];
 
     RetainPtr configuration = adoptNS([WKWebViewConfiguration new]);
@@ -23344,6 +23346,23 @@ TEST(SiteIsolation, SharedProcessIgnoresHighValueFraudTargetDomainsWhenDisabled)
     [navigationDelegate waitForDidFinishNavigation];
 
     // The list is populated but the preference is off, so b.com is still allowed to share a process.
+    checkFrameTreesInProcesses(webView.get(), {
+        { "https://example.com"_s, { { RemoteFrame }, { RemoteFrame } } },
+        { RemoteFrame, { { "https://b.com"_s }, { "https://c.com"_s } } },
+    });
+}
+
+TEST(SiteIsolation, SharedProcessIgnoresVisitedSitesWhenUserSignalsDisabled)
+{
+    auto server = serverWithTwoCrossSiteFrames();
+    auto [webView, navigationDelegate] = siteIsolatedViewWithHighValueFraudTargetDomains(server, @[], SiteIsolationHighValueFraudTargetDomainsEnabled::Yes);
+
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://b.com/frame"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/example"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+
     checkFrameTreesInProcesses(webView.get(), {
         { "https://example.com"_s, { { RemoteFrame }, { RemoteFrame } } },
         { RemoteFrame, { { "https://b.com"_s }, { "https://c.com"_s } } },

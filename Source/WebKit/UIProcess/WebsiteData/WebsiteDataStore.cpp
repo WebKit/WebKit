@@ -1553,6 +1553,11 @@ IsolatedSiteStore& WebsiteDataStore::isolatedSiteStore() LIFETIME_BOUND
     RELEASE_ASSERT(RunLoop::isMain());
 
     if (!m_isolatedSiteStore) {
+        if (!m_configuration->isolatedSiteStoreUserSignalsEnabled()) {
+            lazyInitialize(m_isolatedSiteStore, IsolatedSiteStore::create({ }, { }, false, computeSiteIsolationHighValueFraudTargetDomainsEnabled(), { }));
+            return *m_isolatedSiteStore;
+        }
+
         IsolatedSiteStore::UserInteractionDomainFetcher fetcher = [weakThis = WeakPtr { *this }](CompletionHandler<void(std::optional<HashMap<WebCore::RegistrableDomain, WallTime>>&&)>&& completionHandler) mutable {
             RefPtr protectedThis = weakThis.get();
             if (!protectedThis || !protectedThis->trackingPreventionEnabled())
@@ -1561,7 +1566,7 @@ IsolatedSiteStore& WebsiteDataStore::isolatedSiteStore() LIFETIME_BOUND
             protectedThis->fetchDomainsWithUserInteraction(WTF::move(completionHandler));
         };
 
-        lazyInitialize(m_isolatedSiteStore, IsolatedSiteStore::create(isPersistent() ? resolvedDirectories().isolatedSitesDirectory : String { }, WTF::move(fetcher), computeSiteIsolationHighValueFraudTargetDomainsEnabled(), platformAdditionalDomainsWithUserInteraction()));
+        lazyInitialize(m_isolatedSiteStore, IsolatedSiteStore::create(isPersistent() ? resolvedDirectories().isolatedSitesDirectory : String { }, WTF::move(fetcher), true, computeSiteIsolationHighValueFraudTargetDomainsEnabled(), platformAdditionalDomainsWithUserInteraction()));
     }
 
     return *m_isolatedSiteStore;

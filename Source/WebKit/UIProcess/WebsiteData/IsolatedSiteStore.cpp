@@ -70,18 +70,20 @@ WorkQueue& IsolatedSiteStore::sharedWorkQueueSingleton()
     return workQueue.get();
 }
 
-Ref<IsolatedSiteStore> IsolatedSiteStore::create(const String& databaseDirectoryPath, UserInteractionDomainFetcher&& userInteractionDomainFetcher, bool highValueFraudTargetDomainsEnabled, HashSet<WebCore::RegistrableDomain>&& additionalSitesForTesting)
+Ref<IsolatedSiteStore> IsolatedSiteStore::create(const String& databaseDirectoryPath, UserInteractionDomainFetcher&& userInteractionDomainFetcher, bool userSignalsEnabled, bool highValueFraudTargetDomainsEnabled, HashSet<WebCore::RegistrableDomain>&& additionalSitesForTesting)
 {
-    return adoptRef(*new IsolatedSiteStore(databaseDirectoryPath, WTF::move(userInteractionDomainFetcher), highValueFraudTargetDomainsEnabled, WTF::move(additionalSitesForTesting)));
+    return adoptRef(*new IsolatedSiteStore(databaseDirectoryPath, WTF::move(userInteractionDomainFetcher), userSignalsEnabled, highValueFraudTargetDomainsEnabled, WTF::move(additionalSitesForTesting)));
 }
 
-IsolatedSiteStore::IsolatedSiteStore(const String& databaseDirectoryPath, UserInteractionDomainFetcher&& userInteractionDomainFetcher, bool highValueFraudTargetDomainsEnabled, HashSet<WebCore::RegistrableDomain>&& additionalSitesForTesting)
+IsolatedSiteStore::IsolatedSiteStore(const String& databaseDirectoryPath, UserInteractionDomainFetcher&& userInteractionDomainFetcher, bool userSignalsEnabled, bool highValueFraudTargetDomainsEnabled, HashSet<WebCore::RegistrableDomain>&& additionalSitesForTesting)
     : m_userInteractionDomainFetcher(WTF::move(userInteractionDomainFetcher))
     , m_additionalSitesForTesting(WTF::move(additionalSitesForTesting))
+    , m_userSignalsEnabled(userSignalsEnabled)
     , m_isPersistent(!databaseDirectoryPath.isEmpty())
     , m_highValueFraudTargetDomainsEnabled(highValueFraudTargetDomainsEnabled)
 {
     ASSERT(isMainRunLoop());
+    ASSERT(!m_isPersistent || m_userSignalsEnabled);
 
     if (!m_isPersistent) {
         m_isLoaded = true;
@@ -279,6 +281,9 @@ void IsolatedSiteStore::saveSite(const WebCore::RegistrableDomain& domain, const
 void IsolatedSiteStore::recordSignals(const WebCore::RegistrableDomain& domain, OptionSet<Signal> signals, WallTime lastUpdated)
 {
     RELEASE_ASSERT(isMainRunLoop());
+
+    if (!m_userSignalsEnabled)
+        return;
 
     auto& entry = m_sites.add(domain, Entry { }).iterator->value;
     if (entry.signals.containsAll(signals) && entry.lastUpdated >= lastUpdated)

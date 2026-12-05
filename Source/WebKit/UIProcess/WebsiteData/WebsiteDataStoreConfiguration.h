@@ -288,6 +288,9 @@ public:
     const String& isolatedSitesDirectory() const LIFETIME_BOUND { return m_directories.isolatedSitesDirectory; }
     void setIsolatedSitesDirectory(String&& directory) { m_directories.isolatedSitesDirectory = WTF::move(directory); }
 
+    bool isolatedSiteStoreUserSignalsEnabled() const { return m_isolatedSiteStoreUserSignalsEnabled; }
+    void setIsolatedSiteStoreUserSignalsEnabled(bool enabled) { m_isolatedSiteStoreUserSignalsEnabled = enabled; }
+
     std::optional<unsigned> overridePersistentNotificationMinimumLifetimeForTesting() const { return m_overrideServiceWorkerRegistrationCountTestingValue; }
     void setOverridePersistentNotificationMinimumLifetimeForTesting(unsigned count) { m_overrideServiceWorkerRegistrationCountTestingValue = count; }
 
@@ -397,6 +400,7 @@ private:
     String m_webContentRestrictionsConfigurationFile;
 #endif
     String m_additionalDomainsWithUserInteractionForTesting;
+    bool m_isolatedSiteStoreUserSignalsEnabled { false };
 };
 
 }
