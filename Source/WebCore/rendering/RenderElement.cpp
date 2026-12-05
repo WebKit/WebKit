@@ -672,18 +672,12 @@ static void logStyleDifference(const RenderElement& renderer, const Style::Compu
 
 UniqueRef<Style::ComputedStyle> RenderElement::setStyle(UniqueRef<Style::ComputedStyle>&& style, Style::DifferenceResult minimalStyleDifference)
 {
-    // FIXME: Should change RenderView so it can use initializeStyle too.
-    // If we do that, we can assert m_hasInitializedStyle unconditionally,
-    // and remove the check of m_hasInitializedStyle below too.
-    ASSERT(m_hasInitializedStyle || isRenderView());
+    ASSERT(m_hasInitializedStyle);
 
-    auto diff = Style::Difference { };
-    if (m_hasInitializedStyle) {
-        diff = Style::difference(protect(this->style()), style);
+    auto diff = Style::difference(protect(this->style()), style);
 #if !LOG_DISABLED
-        logStyleDifference(*this, this->style(), style, diff);
+    logStyleDifference(*this, this->style(), style, diff);
 #endif
-    }
 
     diff.result = std::max(diff.result, minimalStyleDifference);
     diff = adjustStyleDifference(diff);
@@ -693,7 +687,7 @@ UniqueRef<Style::ComputedStyle> RenderElement::setStyle(UniqueRef<Style::Compute
     auto didRepaint = repaintBeforeStyleChange(diff, protect(this->style()), style);
     styleWillChange(diff, style);
     auto oldStyle = mutableStyle().replace(WTF::move(style));
-    bool detachedFromParent = !parent();
+    bool detachedFromParent = !parent() && !isRenderView();
     // Also on equal style changes, since the first-line style of an inline box can change with them. Text reads it below.
     LayoutIntegration::BoxTreeUpdater::updateFirstLineStyleState(*this);
 
@@ -1236,7 +1230,7 @@ void RenderElement::styleDidChange(Style::Difference diff, const Style::Computed
             repaintClientsOfReferencedSVGResources();
     }
 
-    if (!parent())
+    if (!parent() && !isRenderView())
         return;
 
     // When effective style containment changes, quote and counter scoping
