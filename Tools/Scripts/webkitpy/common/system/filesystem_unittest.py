@@ -79,7 +79,7 @@ class GenericFileSystemTests(object):
     def test_glob__double_star_recursive(self):
         self.fs.chdir(self.generic_test_dir)
         self.addCleanup(self.fs.chdir, self.orig_cwd)
-        self.assertEqual(set(self.fs.glob('**/deep', recursive=True)), {'foodir/subdir/deep'})
+        self.assertEqual(set(self.fs.glob('**/deep', recursive=True)), {self.fs.join('foodir', 'subdir', 'deep')})
 
     def test_glob__double_star_default_non_recursive(self):
         self.fs.chdir(self.generic_test_dir)
