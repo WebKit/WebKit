@@ -51,7 +51,7 @@ NavigationAction::UIEventWithKeyStateData::UIEventWithKeyStateData(const UIEvent
 NavigationAction::MouseEventData::MouseEventData(const MouseEvent& mouseEvent)
     : UIEventWithKeyStateData { mouseEvent }
     , absoluteLocation { mouseEvent.absoluteLocation() }
-    , locationInRootViewCoordinates { mouseEvent.locationInRootViewCoordinates() }
+    , locationInMainFrameViewCoordinates { mouseEvent.locationInMainFrameViewCoordinates() }
     , button { mouseEvent.button() }
     , syntheticClickType { mouseEvent.syntheticClickType() }
     , buttonDown { mouseEvent.buttonDown() }

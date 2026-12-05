@@ -175,7 +175,7 @@ std::optional<NavigationActionData> WebFrameLoaderClient::navigationActionData(c
         webPage->canHandleRequest(request),
         navigationAction.shouldOpenExternalURLsPolicy(),
         navigationAction.downloadAttribute(),
-        mouseEventData ? mouseEventData->locationInRootViewCoordinates : FloatPoint(),
+        mouseEventData ? mouseEventData->locationInMainFrameViewCoordinates : FloatPoint(),
         redirectResponse,
         navigationAction.isRequestFromClientOrUserInput(),
         navigationAction.hasOpenedFrames(),
