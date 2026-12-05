@@ -446,6 +446,7 @@ Page::Page(PageConfiguration&& pageConfiguration)
     , m_imageAnimationTimeline(ImageAnimationTimeline::normal())
     , m_domTimerAlignmentInterval(DOMTimer::defaultAlignmentInterval())
     , m_domTimerAlignmentIntervalIncreaseTimer(*this, &Page::domTimerAlignmentIntervalIncreaseTimerFired)
+    , m_interactionTaskDeferralTimer(*this, &Page::interactionTaskDeferralTimerFired)
     , m_activityState(pageInitialActivityState())
     , m_alternativeTextClient(WTF::move(pageConfiguration.alternativeTextClient))
     , m_socketProvider(WTF::move(pageConfiguration.socketProvider))
@@ -586,6 +587,7 @@ Page::Page(PageConfiguration&& pageConfiguration)
 
 Page::~Page()
 {
+    wakeDeferredEventLoops();
     m_validationMessageClient = nullptr;
     m_diagnosticLoggingClient = nullptr;
     m_performanceLoggingClient = nullptr;
@@ -649,6 +651,7 @@ void Page::clearPreviousItemFromAllPages(BackForwardFrameItemIdentifier frameIte
 
 void Page::willEnterBackForwardCache()
 {
+    stopDeferringTasksForInteractionRendering();
     destroyRenderTrees();
 
 #if ENABLE(THREADED_ANIMATIONS)
@@ -932,6 +935,7 @@ void Page::setMainFrameURLAndOrigin(const URL& url, RefPtr<SecurityOrigin>&& ori
 
 void Page::setIsClosing()
 {
+    stopDeferringTasksForInteractionRendering();
     m_topDocumentSyncData->isClosing = true;
     if (settings().siteIsolationEnabled())
         documentSyncClient().broadcastIsClosingToOtherProcesses(true);
@@ -2355,6 +2359,8 @@ void Page::layoutIfNeeded(OptionSet<LayoutOptions> layoutOptions)
 void Page::scheduleRenderingUpdate(OptionSet<RenderingUpdateStep> requestedSteps)
 {
     LOG_WITH_STREAM(EventLoop, stream << "Page " << this << " scheduleTimedRenderingUpdate() - requestedSteps " << requestedSteps << " remaining steps " << m_renderingUpdateRemainingSteps);
+    if (requestedSteps != OptionSet<RenderingUpdateStep> { RenderingUpdateStep::EventTiming })
+        ++m_nonEventTimingRenderingUpdateRequestGeneration;
     if (m_renderingUpdateRemainingSteps.isEmpty()) {
         scheduleRenderingUpdateInternal();
         return;
@@ -2391,6 +2397,123 @@ std::optional<Seconds> Page::timeToNextRenderingUpdateForTesting() const
         return std::nullopt;
 
     return *nextUpdate - MonotonicTime::now();
+}
+
+bool Page::hasPendingStyleOrLayout() const
+{
+    return findMatchingLocalDocument([](Document& document) {
+        RefPtr view = document.view();
+        return (document.renderTreeState() == Document::RenderTreeState::Built && document.hasPendingStyleRecalc())
+            || (view && view->layoutContext().isLayoutPending());
+    });
+}
+
+void Page::deferTasksForInteractionRendering(Document& document, uint64_t initialNonEventTimingRenderingUpdateRequestGeneration)
+{
+    Ref protectedDocument { document };
+    if (!protectedDocument->isFullyActive() || protectedDocument->page() != this)
+        return;
+    if (isClosing() || !isVisibleAndActive() || chrome().client().layerTreeStateIsFrozen())
+        return;
+    if (!m_renderingUpdateRemainingSteps.isEmpty() || m_renderingUpdateStalled)
+        return;
+
+    bool hasNewNonEventTimingRenderingUpdate = m_nonEventTimingRenderingUpdateRequestGeneration != initialNonEventTimingRenderingUpdateRequestGeneration;
+    if (!hasNewNonEventTimingRenderingUpdate && !hasPendingStyleOrLayout())
+        return;
+
+    constexpr Seconds minimumInteractionTaskDeferralCap { 50_ms };
+    constexpr Seconds maximumInteractionTaskDeferralCap { 80_ms };
+    auto deferralCap = std::clamp(2 * preferredRenderingUpdateInterval(), minimumInteractionTaskDeferralCap, maximumInteractionTaskDeferralCap);
+
+    if (m_isDeferringTasksForInteractionRendering) {
+        if (m_deferredDOMTimers.computeIsEmpty() && m_deferredEventLoops.isEmptyIgnoringNullReferences())
+            m_interactionTaskDeferralTimer.startOneShot(deferralCap);
+        return;
+    }
+
+    if (!m_deferredDOMTimers.computeIsEmpty())
+        return;
+
+    m_isDeferringTasksForInteractionRendering = true;
+    if (++m_interactionTaskDeferralGeneration == std::numeric_limits<uint32_t>::max())
+        m_interactionTaskDeferralGeneration = 1;
+    m_interactionDeferralStartRequestGeneration = initialNonEventTimingRenderingUpdateRequestGeneration;
+    m_interactionTaskDeferralTimer.startOneShot(deferralCap);
+}
+
+bool Page::deferDOMTimerIfNeeded(Document& document, DOMTimer& timer)
+{
+    if (m_isDeferringTasksForInteractionRendering) {
+        if (!document.isFullyActive() || document.page() != this || isClosing() || !isVisibleAndActive() || chrome().client().layerTreeStateIsFrozen())
+            stopDeferringTasksForInteractionRendering();
+    }
+
+    if (!m_isDeferringTasksForInteractionRendering && m_deferredDOMTimers.computeIsEmpty())
+        return false;
+
+    timer.willDeferForInteractionRendering();
+    m_deferredDOMTimers.add(timer);
+    return true;
+}
+
+bool Page::shouldDeferEventLoopTaskForInteractionRendering(Document& document, EventLoop& eventLoop, EventLoopTask& task)
+{
+    if (!m_isDeferringTasksForInteractionRendering)
+        return false;
+
+    if (!document.isFullyActive() || document.page() != this || isClosing() || !isVisibleAndActive() || chrome().client().layerTreeStateIsFrozen()) {
+        stopDeferringTasksForInteractionRendering();
+        return false;
+    }
+
+    if (auto deferredGeneration = task.deferredForInteractionGeneration()) {
+        if (deferredGeneration != m_interactionTaskDeferralGeneration)
+            return false;
+    } else
+        task.setDeferredForInteractionGeneration(m_interactionTaskDeferralGeneration);
+
+    m_deferredEventLoops.add(eventLoop);
+    return true;
+}
+
+void Page::wakeDeferredEventLoops()
+{
+    auto deferredEventLoops = std::exchange(m_deferredEventLoops, { });
+    for (Ref eventLoop : deferredEventLoops)
+        eventLoop->scheduleToRunIfNeeded();
+}
+
+void Page::stopDeferringTasksForInteractionRendering()
+{
+    if (!std::exchange(m_isDeferringTasksForInteractionRendering, false))
+        return;
+
+    wakeDeferredEventLoops();
+    m_deferredDOMTimers.removeNullReferences();
+    if (m_deferredDOMTimers.computeIsEmpty())
+        m_interactionTaskDeferralTimer.stop();
+    else
+        m_interactionTaskDeferralTimer.startOneShot(0_s);
+}
+
+void Page::interactionTaskDeferralTimerFired()
+{
+    if (std::exchange(m_isDeferringTasksForInteractionRendering, false)) {
+        if (m_nonEventTimingRenderingUpdateRequestGeneration != m_interactionDeferralStartRequestGeneration)
+            m_renderingUpdateStalled = true;
+        wakeDeferredEventLoops();
+        m_deferredDOMTimers.removeNullReferences();
+    }
+
+    RefPtr timer = m_deferredDOMTimers.tryTakeFirst();
+    if (!timer)
+        return;
+
+    timer->runDeferredForInteractionRendering();
+
+    if (!m_isDeferringTasksForInteractionRendering && !m_deferredDOMTimers.computeIsEmpty())
+        m_interactionTaskDeferralTimer.startOneShot(0_s);
 }
 
 void Page::didScheduleRenderingUpdate()
@@ -2885,6 +3008,11 @@ void Page::renderingUpdateCompleted()
     if (m_unfulfilledRequestedSteps) {
         scheduleRenderingUpdateInternal();
         m_unfulfilledRequestedSteps = { };
+    }
+
+    if (m_renderingUpdateRemainingSteps.isEmpty()) {
+        m_renderingUpdateStalled = false;
+        stopDeferringTasksForInteractionRendering();
     }
 
     if (!isUtilityPage()) {
@@ -3824,6 +3952,8 @@ void Page::setActivityState(OptionSet<ActivityState> activityState)
         if (RefPtr manager = mediaSessionManagerIfExists())
             manager->updateNowPlayingInfoIfNecessary();
         stopKeyboardScrollAnimation();
+        if (!isVisibleAndActive())
+            stopDeferringTasksForInteractionRendering();
     }
 
     if (RefPtr document = localMainFrame ? localMainFrame->document() : nullptr) {
@@ -4938,6 +5068,7 @@ bool Page::hasAnyLocalFrame() const
 
 void Page::didChangeMainDocument(Document* newDocument)
 {
+    stopDeferringTasksForInteractionRendering();
     m_topDocumentSyncData = newDocument ? newDocument->syncData() : DocumentSyncData::create();
 
     if (settings().siteIsolationEnabled())
