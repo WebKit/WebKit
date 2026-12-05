@@ -30,6 +30,7 @@
 #include "SubresourceLoader.h"
 
 #include "CachedRawResource.h"
+#include "CachedScript.h"
 #include "CrossOriginAccessControl.h"
 #include "DiagnosticLoggingClient.h"
 #include "DiagnosticLoggingKeys.h"
@@ -387,6 +388,26 @@ void SubresourceLoader::didReceivePreviewResponse(ResourceResponse&& response)
 
 #endif
 
+static void requireScriptTrackingPrivacyProtectionsForCNAMEChainIfNeeded(CachedResource& resource, const ResourceResponse& response, LocalFrame& frame)
+{
+    if (response.resolvedCNAMEChain().isEmpty() || resource.type() != CachedResource::Type::Script)
+        return;
+
+    Ref script = downcast<CachedScript>(resource);
+    if (script->requiresPrivacyProtections())
+        return;
+
+    RefPtr page = frame.page();
+    if (!page || !page->requiresScriptTrackingPrivacyProtections(response.resolvedCNAMEChain()))
+        return;
+
+    script->setRequiresPrivacyProtections();
+    if (RefPtr resourceToRevalidate = resource.resourceToRevalidate()) {
+        if (RefPtr scriptToRevalidate = dynamicDowncast<CachedScript>(*resourceToRevalidate))
+            scriptToRevalidate->setRequiresPrivacyProtections();
+    }
+}
+
 static bool isLocationURLFailure(const ResourceResponse& response)
 {
     auto locationString = response.httpHeaderField(HTTPHeaderName::Location);
@@ -450,6 +471,9 @@ void SubresourceLoader::didReceiveResponse(ResourceResponse&& response, Completi
     }
 
     RefPtr frame = m_frame;
+    if (resource && frame)
+        requireScriptTrackingPrivacyProtectionsForCNAMEChainIfNeeded(*resource, response, *frame);
+
     if (resource && resource->resourceToRevalidate()) {
         if (response.httpStatusCode() == httpStatus304NotModified) {
             // Existing resource is ok, just use it updating the expiration time.

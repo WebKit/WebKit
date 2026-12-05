@@ -1127,6 +1127,11 @@ struct WKWebsiteData {
     protect(*_websiteDataStore)->setLinkDecorationFilteringDataForTesting(makeVector<String>(queryParameters), makeBlockPtr(completionHandler));
 }
 
+- (void)_setResolvedCNAMEChainForTesting:(NSArray<NSString *> *)cnameChain forHost:(NSString *)host completionHandler:(void (^)(void))completionHandler
+{
+    protect(*_websiteDataStore)->setResolvedCNAMEChainForTesting(host, makeVector<String>(cnameChain), makeBlockPtr(completionHandler));
+}
+
 - (void)_setPrivateTokenIPCForTesting:(bool)enabled
 {
     protect(*_websiteDataStore)->setPrivateTokenIPCForTesting(enabled);

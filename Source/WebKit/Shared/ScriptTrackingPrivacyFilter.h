@@ -34,6 +34,7 @@
 #include <wtf/text/WTFString.h>
 
 namespace WebCore {
+class RegistrableDomain;
 class SecurityOrigin;
 }
 
@@ -65,6 +66,7 @@ public:
     ScriptTrackingPrivacyFilter(ScriptTrackingPrivacyRules&&);
 
     bool matches(const URL&, const WebCore::SecurityOrigin& topOrigin);
+    bool matches(const String& host, const WebCore::SecurityOrigin& topOrigin);
     bool shouldAllowAccess(const URL&, const WebCore::SecurityOrigin& topOrigin, WebCore::ScriptTrackingPrivacyCategory);
 
 private:
@@ -73,6 +75,7 @@ private:
         WebCore::ScriptTrackingPrivacyFlags allowedCategories;
     };
     LookupResult lookup(const URL&, const WebCore::SecurityOrigin& topOrigin);
+    LookupResult lookup(const String& host, const WebCore::RegistrableDomain& scriptTopDomain, const WebCore::SecurityOrigin& topOrigin);
 
     HostToAllowedCategoriesMap m_thirdPartyHosts;
     HostToAllowedCategoriesMap m_thirdPartyTopDomains;

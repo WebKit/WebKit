@@ -61,13 +61,15 @@ ScriptTrackingPrivacyFilter::ScriptTrackingPrivacyFilter(ScriptTrackingPrivacyRu
 
 auto ScriptTrackingPrivacyFilter::lookup(const URL& url, const WebCore::SecurityOrigin& topOrigin) -> LookupResult
 {
-    WebCore::RegistrableDomain scriptTopDomain { url };
+    return lookup(url.host().toStringWithoutCopying(), WebCore::RegistrableDomain { url }, topOrigin);
+}
 
-    auto scriptTopDomainName = scriptTopDomain.string();
+auto ScriptTrackingPrivacyFilter::lookup(const String& hostName, const WebCore::RegistrableDomain& scriptTopDomain, const WebCore::SecurityOrigin& topOrigin) -> LookupResult
+{
+    auto& scriptTopDomainName = scriptTopDomain.string();
     if (scriptTopDomainName.isEmpty())
         return { };
 
-    auto hostName = url.host().toStringWithoutCopying();
     if (hostName.isEmpty())
         return { };
 
@@ -91,6 +93,11 @@ auto ScriptTrackingPrivacyFilter::lookup(const URL& url, const WebCore::Security
 bool ScriptTrackingPrivacyFilter::matches(const URL& url, const WebCore::SecurityOrigin& topOrigin)
 {
     return lookup(url, topOrigin).foundMatch;
+}
+
+bool ScriptTrackingPrivacyFilter::matches(const String& host, const WebCore::SecurityOrigin& topOrigin)
+{
+    return lookup(host, WebCore::RegistrableDomain::uncheckedCreateFromHost(host), topOrigin).foundMatch;
 }
 
 bool ScriptTrackingPrivacyFilter::shouldAllowAccess(const URL& url, const WebCore::SecurityOrigin& topOrigin, WebCore::ScriptTrackingPrivacyCategory category)

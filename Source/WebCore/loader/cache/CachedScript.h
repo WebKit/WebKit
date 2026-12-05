@@ -47,6 +47,7 @@ public:
     WEBCORE_EXPORT void withScriptConcurrently(ShouldDecodeAsUTF8Only, NOESCAPE const ScopedLambda<void(StringView)>&);
 
     bool requiresPrivacyProtections() const { return m_requiresPrivacyProtections; }
+    void setRequiresPrivacyProtections() { m_requiresPrivacyProtections = true; }
 
 private:
     bool mayTryReplaceEncodedData() const final { return true; }
