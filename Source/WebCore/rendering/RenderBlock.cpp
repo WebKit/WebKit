@@ -214,15 +214,10 @@ RenderBlock::~RenderBlock()
     // Do not add any more code here. Add it to willBeDestroyed() instead.
 }
 
-void RenderBlock::styleWillChange(Style::Difference diff, const Style::ComputedStyle& newStyle)
+void RenderBlock::updateFromStyle()
 {
-    CheckedPtr oldStyle = hasInitializedStyle() ? &style() : nullptr;
-    setBlockLevelReplacedOrAtomicInline(newStyle.display().isInlineType());
-    if (oldStyle) {
-        if (isLegend() && oldStyle->floating() == Float::None && newStyle.floating() != Float::None)
-            setIsExcludedFromNormalLayout(false);
-    }
-    RenderBox::styleWillChange(diff, newStyle);
+    RenderBox::updateFromStyle();
+    setBlockLevelReplacedOrAtomicInline(style().display().isInlineType());
 }
 
 bool RenderBlock::scrollbarWidthDidChange(const Style::ComputedStyle& oldStyle, const Style::ComputedStyle& newStyle, ScrollbarOrientation orientation)
@@ -259,6 +254,9 @@ bool RenderBlock::paddingBoxLogicalHeightChanged(const Style::ComputedStyle& old
 
 void RenderBlock::styleDidChange(Style::Difference diff, const Style::ComputedStyle* oldStyle)
 {
+    if (oldStyle && isLegend() && oldStyle->floating() == Float::None && style().floating() != Float::None)
+        setIsExcludedFromNormalLayout(false);
+
     RenderBox::styleDidChange(diff, oldStyle);
 
     if (oldStyle)
