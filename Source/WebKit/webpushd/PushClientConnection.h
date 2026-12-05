@@ -128,6 +128,7 @@ private:
     void getAppBadgeForTesting(CompletionHandler<void(std::optional<uint64_t>)>&&);
     void getWebCenterNotificationsForTesting(CompletionHandler<void(Vector<String>&&)>&&);
     void setWebCenterNotificationsDisabledForTesting(const String& centerIdentifier, bool disabled, CompletionHandler<void()>&&);
+    void activateLatestWebCenterNotificationForTesting(const String& centerIdentifier, CompletionHandler<void(bool)>&&);
     void setProtocolVersionForTesting(unsigned, CompletionHandler<void()>&&);
 
     void getPendingNotificationClicks(CompletionHandler<void(Vector<WebCore::NotificationData>&&)>&&);
