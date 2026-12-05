@@ -1102,7 +1102,12 @@ void WebPage::didConcludeEditDrag()
 
     m_pendingImageElementsForDropSnapshot.clear();
 
-    RefPtr frame = m_page->focusController().focusedOrMainFrame();
+    // concludeEditDrag() edited the document under the mouse. With site isolation, the focused frame can be in another process.
+    RefPtr<LocalFrame> frame;
+    if (RefPtr document = m_page->dragController().documentUnderMouse())
+        frame = document->frame();
+    if (!frame)
+        frame = m_page->focusController().focusedOrMainFrame();
     if (!frame) {
         computeAndSendEditDragSnapshot();
         return;

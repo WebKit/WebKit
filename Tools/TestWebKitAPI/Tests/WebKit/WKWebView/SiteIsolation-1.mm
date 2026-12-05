@@ -5590,4 +5590,141 @@ TEST(SiteIsolation, ModelElementLoadsInCrossOriginIframe)
 
 #endif // ENABLE(GPU_PROCESS_MODEL)
 
+#if PLATFORM(IOS_FAMILY) && ENABLE(IPC_TESTING_API) && ENABLE(DRAG_SUPPORT) && !PLATFORM(MACCATALYST)
+
+// DidConcludeDrop clears the drop snapshot state of the process that took the drop, so that an image finishing its load
+// after the drop doesn't send a stray edit drag snapshot. A drop into a cross-site iframe leaves that state in the
+// iframe's process.
+TEST(SiteIsolation, DidConcludeDropReachesCrossOriginIframeProcess)
+{
+    HTTPServer server({
+        { "/mainframe"_s, { "<meta name='viewport' content='width=device-width, initial-scale=1'><body style='margin: 0'><iframe style='position: absolute; left: 100px; top: 100px; width: 300px; height: 200px; border: none;' src='https://webkit.org/iframe'></iframe></body>"_s } },
+        { "/iframe"_s, { "<body style='margin: 0'><div id='editor' contenteditable style='width: 300px; height: 100px;'></div></body>"_s } }
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(ipcTestingConfiguration(server), CGRectMake(0, 0, 400, 400));
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/mainframe"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+    [webView waitForNextPresentationUpdate];
+    RetainPtr childFrame = [webView firstChildFrame];
+    EXPECT_NE(childFrame.get()._processIdentifier, [webView _webProcessIdentifier]);
+
+    // Look up the message name once: the lookup is slow in debug builds, and the listener sees every message.
+    NSString *countConcludeDrops = @"window.concludeDropCount = 0;"
+        "const didConcludeDrop = IPC.messages.WebPage_DidConcludeDrop.name;"
+        "IPC.addIncomingMessageListener('UI', message => {"
+        "    if (message.name === didConcludeDrop)"
+        "        ++window.concludeDropCount;"
+        "}); true";
+    [webView objectByEvaluatingJavaScript:countConcludeDrops];
+    [webView objectByEvaluatingJavaScript:countConcludeDrops inFrame:childFrame.get()];
+    auto concludeDropCount = [&](WKFrameInfo *frame) {
+        return [[webView objectByEvaluatingJavaScript:@"window.concludeDropCount" inFrame:frame] intValue];
+    };
+
+    RetainPtr itemProvider = adoptNS([[NSItemProvider alloc] init]);
+    [itemProvider registerObject:@"Hello" visibility:NSItemProviderRepresentationVisibilityAll];
+    RetainPtr simulator = adoptNS([[DragAndDropSimulator alloc] initWithWebView:webView.get()]);
+    [simulator setExternalItemProviders:@[ itemProvider.get() ]];
+    [simulator runFrom:CGPointMake(250, 150) to:CGPointMake(250, 150)];
+    EXPECT_WK_STREQ("Hello", [webView stringByEvaluatingJavaScript:@"editor.textContent" inFrame:childFrame.get()]);
+    // Like a drop into the main frame, the drop leaves the caret after the dropped text instead of selecting it.
+    EXPECT_TRUE([[webView objectByEvaluatingJavaScript:@"getSelection().isCollapsed" inFrame:childFrame.get()] boolValue]);
+
+    EXPECT_TRUE(Util::waitFor([&] {
+        return concludeDropCount(childFrame.get()) == 1;
+    }));
+    EXPECT_EQ(0, concludeDropCount(nil));
+}
+
+// On a device, UIKit can conclude a drop after the drag ended, which resets the current drag information. An image that
+// finishes loading after that mustn't send a drop snapshot from the iframe's process.
+TEST(SiteIsolation, DidConcludeDropAfterDragEndReachesCrossOriginIframeProcess)
+{
+    std::optional<Connection> heldImageConnection;
+    Function<void(Connection)> respond;
+    respond = [&](Connection connection) {
+        connection.receiveHTTPRequest([&, connection](Vector<char>&& request) {
+            if (request.isEmpty())
+                return;
+            auto path = HTTPServer::parsePath(request);
+            if (path == "/image.png"_s) {
+                heldImageConnection = connection;
+                return;
+            }
+            auto body = path == "/mainframe"_s
+                ? "<meta name='viewport' content='width=device-width, initial-scale=1'><body style='margin: 0'><iframe style='position: absolute; left: 100px; top: 100px; width: 300px; height: 200px; border: none;' src='https://webkit.org/iframe'></iframe></body>"_s
+                : "<body style='margin: 0'><div id='editor' contenteditable style='width: 300px; height: 100px;'></div></body>"_s;
+            connection.send(HTTPResponse(body).serialize(), [&, connection] {
+                respond(connection);
+            });
+        });
+    };
+    HTTPServer server([&](Connection connection) {
+        respond(connection);
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(ipcTestingConfiguration(server), CGRectMake(0, 0, 400, 400));
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/mainframe"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+    [webView waitForNextPresentationUpdate];
+    RetainPtr childFrame = [webView firstChildFrame];
+    EXPECT_NE(childFrame.get()._processIdentifier, [webView _webProcessIdentifier]);
+
+    // Look up the message names once: the lookup is slow in debug builds, and the listeners see every message.
+    NSString *countMessages = @"window.concludeDropCount = 0;"
+        "window.editDragSnapshotCount = 0;"
+        "const didConcludeDrop = IPC.messages.WebPage_DidConcludeDrop.name;"
+        "const didReceiveEditDragSnapshot = IPC.messages.WebPageProxy_DidReceiveEditDragSnapshot.name;"
+        "IPC.addIncomingMessageListener('UI', message => {"
+        "    if (message.name === didConcludeDrop)"
+        "        ++window.concludeDropCount;"
+        "});"
+        "IPC.addOutgoingMessageListener('UI', message => {"
+        "    if (message.name === didReceiveEditDragSnapshot)"
+        "        ++window.editDragSnapshotCount;"
+        "}); true";
+    [webView objectByEvaluatingJavaScript:countMessages];
+    [webView objectByEvaluatingJavaScript:countMessages inFrame:childFrame.get()];
+    auto count = [&](NSString *name, WKFrameInfo *frame) {
+        return [[webView objectByEvaluatingJavaScript:[NSString stringWithFormat:@"window.%@", name] inFrame:frame] intValue];
+    };
+
+    // The dropped image keeps loading, so the iframe's process waits for it before sending the drop snapshot.
+    RetainPtr itemProvider = adoptNS([[NSItemProvider alloc] init]);
+    RetainPtr markup = [@"<img src='https://webkit.org/image.png' width='50' height='50'>" dataUsingEncoding:NSUTF8StringEncoding];
+    [itemProvider registerDataRepresentationForTypeIdentifier:UTTypeHTML.identifier visibility:NSItemProviderRepresentationVisibilityAll loadHandler:[markup](void (^completionHandler)(NSData *, NSError *)) -> NSProgress * {
+        completionHandler(markup.get(), nil);
+        return nil;
+    }];
+    RetainPtr simulator = adoptNS([[DragAndDropSimulator alloc] initWithWebView:webView.get()]);
+    [simulator setDropAnimationTiming:DropAnimationShouldFinishWhenConcludeDropIsCalled];
+    [simulator setExternalItemProviders:@[ itemProvider.get() ]];
+    [simulator runFrom:CGPointMake(250, 150) to:CGPointMake(250, 150)];
+    EXPECT_EQ(1, [[webView objectByEvaluatingJavaScript:@"editor.querySelectorAll('img').length" inFrame:childFrame.get()] intValue]);
+    EXPECT_TRUE(Util::waitFor([&] {
+        return heldImageConnection.has_value();
+    }));
+
+    // The drag ends once the main frame's process, then the iframe's process, replies to DragEnded. Replies arrive in
+    // order, so a round trip to each process after that means the drag information has been reset.
+    [webView objectByEvaluatingJavaScript:@"true"];
+    [webView objectByEvaluatingJavaScript:@"true" inFrame:childFrame.get()];
+    [simulator concludeDrop];
+    EXPECT_TRUE(Util::waitFor([&] {
+        return count(@"concludeDropCount", childFrame.get()) == 1;
+    }));
+    EXPECT_EQ(0, count(@"concludeDropCount", nil));
+
+    RetainPtr imageData = [NSData dataWithContentsOfURL:[NSBundle.test_resourcesBundle URLForResource:@"400x400-green" withExtension:@"png"]];
+    heldImageConnection->send(HTTPResponse({ { "Content-Type"_s, "image/png"_s } }, imageData.get()).serialize());
+    EXPECT_TRUE(Util::waitFor([&] {
+        return [[webView objectByEvaluatingJavaScript:@"editor.querySelector('img').complete" inFrame:childFrame.get()] boolValue];
+    }));
+    [webView waitForNextPresentationUpdate];
+    EXPECT_EQ(0, count(@"editDragSnapshotCount", childFrame.get()));
+}
+
+#endif // PLATFORM(IOS_FAMILY) && ENABLE(IPC_TESTING_API) && ENABLE(DRAG_SUPPORT) && !PLATFORM(MACCATALYST)
+
 } // namespace TestWebKitAPI

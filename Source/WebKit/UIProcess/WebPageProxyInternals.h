@@ -414,6 +414,9 @@ public:
     WebCore::DragHandlingMethod currentDragHandlingMethod { WebCore::DragHandlingMethod::None };
     // The frame that handled the most recent drag controller action, after it was forwarded to any remote frame.
     std::optional<WebCore::FrameIdentifier> currentDragTargetFrameID;
+    // The frame that performed the most recent drop, for DidConcludeDrop. Ending the drag doesn't clear it, since UIKit
+    // can conclude the drop after that.
+    std::optional<WebCore::FrameIdentifier> concludeDropFrameID;
 
     struct DragTarget {
         std::optional<WebCore::FrameIdentifier> frameID;

@@ -1457,9 +1457,13 @@ void WebPageProxy::didReceiveEditDragSnapshot(RefPtr<WebCore::TextIndicator>&& t
 
 void WebPageProxy::didConcludeDrop()
 {
-    protect(m_legacyMainFrameProcess)->send(Messages::WebPage::DidConcludeDrop(), webPageIDInMainFrameProcess());
+    // Until the drop has been performed, the frame that will perform it is the current drag target.
+    auto frameID = std::exchange(internals().concludeDropFrameID, std::nullopt);
+    if (!frameID)
+        frameID = internals().currentDragTargetFrameID;
+    sendToProcessContainingFrame(frameID, Messages::WebPage::DidConcludeDrop());
 }
-#endif
+#endif // ENABLE(DRAG_SUPPORT)
 
 #if ENABLE(MODEL_PROCESS)
 void WebPageProxy::didReceiveInteractiveModelElement(std::optional<WebCore::FrameIdentifier> frameID, std::optional<WebCore::NodeIdentifier> nodeID)

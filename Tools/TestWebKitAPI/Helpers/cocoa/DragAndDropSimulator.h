@@ -52,7 +52,9 @@ typedef NS_ENUM(NSInteger, DragAndDropPhase) {
 
 typedef NS_ENUM(NSInteger, DropAnimationTiming) {
     DropAnimationShouldFinishAfterHandlingDrop,
-    DropAnimationShouldFinishBeforeHandlingDrop
+    DropAnimationShouldFinishBeforeHandlingDrop,
+    // The drop animation finishes when the test calls -concludeDrop, which can be after the drag ended, like on a device.
+    DropAnimationShouldFinishWhenConcludeDropIsCalled
 };
 
 typedef NSDictionary<NSNumber *, NSValue *> *ProgressToCGPointValueMap;
@@ -132,6 +134,8 @@ typedef NSDictionary<NSNumber *, NSValue *> *ProgressToCGPointValueMap;
 @property (nonatomic, readonly) NSArray *dropPreviews;
 @property (nonatomic, readonly) NSArray *delayedDropPreviews;
 @property (nonatomic) DropAnimationTiming dropAnimationTiming;
+
+- (void)concludeDrop;
 
 #endif // PLATFORM(IOS_FAMILY)
 

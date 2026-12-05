@@ -941,6 +941,11 @@ IGNORE_WARNINGS_END
     [[_webView dropInteractionDelegate] dropInteraction:[_webView dropInteraction] concludeDrop:_dropSession.get()];
 }
 
+- (void)concludeDrop
+{
+    [self _invokeDropAnimationCompletionBlocksAndConcludeDrop];
+}
+
 - (BOOL)containsDraggedType:(NSString *)expectedType
 {
     for (NSItemProvider *itemProvider in self.sourceItemProviders) {
@@ -965,7 +970,7 @@ IGNORE_WARNINGS_END
     if (self.dropCompletionBlock)
         self.dropCompletionBlock(handled, itemProviders);
 
-    if (_dropAnimationTiming == DropAnimationShouldFinishBeforeHandlingDrop) {
+    if (_dropAnimationTiming == DropAnimationShouldFinishBeforeHandlingDrop || _dropAnimationTiming == DropAnimationShouldFinishWhenConcludeDropIsCalled) {
         _isDoneWithCurrentRun = true;
         return;
     }
