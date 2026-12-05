@@ -41,6 +41,7 @@
 #include <WebCore/StyleCounterReset.h>
 #include <WebCore/StyleCounterSet.h>
 #include <WebCore/StyleGapGutter.h>
+#include <WebCore/StyleInset.h>
 #include <WebCore/StyleLinkParameters.h>
 #include <WebCore/StyleMarginTrim.h>
 #include <WebCore/StyleMaskBorder.h>
@@ -177,6 +178,8 @@ public:
     PortalTransform portalTransform;
 #if ENABLE(SPATIAL_PORTAL)
     EnvironmentMap environmentMap;
+    InsetEdge insetFront;
+    InsetEdge insetBack;
 #endif
 
     Style::ContainerType containerType;

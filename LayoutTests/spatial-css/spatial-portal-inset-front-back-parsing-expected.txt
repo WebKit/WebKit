@@ -1,0 +1,29 @@
+
+PASS Property inset-front has initial value auto
+PASS Property inset-front does not inherit
+PASS e.style['inset-front'] = "auto" should set the property value
+PASS e.style['inset-front'] = "-10px" should set the property value
+PASS e.style['inset-front'] = "-20%" should set the property value
+PASS e.style['inset-front'] = "calc(2em + 3ex)" should set the property value
+PASS e.style['inset-front'] = "none" should not set the property value
+PASS e.style['inset-front'] = "60" should not set the property value
+PASS e.style['inset-front'] = "10px 20%" should not set the property value
+PASS Property inset-front value 'auto'
+PASS Property inset-front value 'calc(10px + 0.5em)'
+PASS Property inset-front value '-40%'
+PASS Property inset-front value 'calc(50% + 60px)'
+PASS Property inset-back has initial value auto
+PASS Property inset-back does not inherit
+PASS e.style['inset-back'] = "auto" should set the property value
+PASS e.style['inset-back'] = "-10px" should set the property value
+PASS e.style['inset-back'] = "-20%" should set the property value
+PASS e.style['inset-back'] = "calc(2em + 3ex)" should set the property value
+PASS e.style['inset-back'] = "none" should not set the property value
+PASS e.style['inset-back'] = "60" should not set the property value
+PASS e.style['inset-back'] = "10px 20%" should not set the property value
+PASS Property inset-back value 'auto'
+PASS Property inset-back value 'calc(10px + 0.5em)'
+PASS Property inset-back value '-40%'
+PASS Property inset-back value 'calc(50% + 60px)'
+PASS inset-front and inset-back interpolate by computed value
+

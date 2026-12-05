@@ -7127,6 +7127,30 @@
                 "url": "https://www.w3.org/TR/css-logical/#inset-properties"
             }
         },
+        "inset-back": {
+            "animation-type": "by computed value",
+            "initial": "auto",
+            "values": [
+                "auto"
+            ],
+            "codegen-properties": {
+                "comment": "Z-axis inset from the back of a spatial container's containing volume.",
+                "enable-if": "ENABLE_SPATIAL_PORTAL",
+                "settings-flag": "spatialPortalEnabled",
+                "computed": {
+                    "value": {
+                        "path": ["m_nonInheritedData", "rareData"],
+                        "kind": "reference",
+                        "type": "Style::InsetEdge"
+                    }
+                },
+                "parser": "auto | <length-percentage>"
+            },
+            "specification": {
+                "url": "https://webkit.github.io/explainers/css-spatial/Overview.html#propdef-inset-back"
+            },
+            "status": "in development"
+        },
         "inset-block": {
             "longhands": [
                 "inset-block-start",
@@ -7177,6 +7201,30 @@
                 "category": "css-logical-props",
                 "url": "https://www.w3.org/TR/css-logical/#inset-properties"
             }
+        },
+        "inset-front": {
+            "animation-type": "by computed value",
+            "initial": "auto",
+            "values": [
+                "auto"
+            ],
+            "codegen-properties": {
+                "comment": "Z-axis inset from the front of a spatial container's containing volume.",
+                "enable-if": "ENABLE_SPATIAL_PORTAL",
+                "settings-flag": "spatialPortalEnabled",
+                "computed": {
+                    "value": {
+                        "path": ["m_nonInheritedData", "rareData"],
+                        "kind": "reference",
+                        "type": "Style::InsetEdge"
+                    }
+                },
+                "parser": "auto | <length-percentage>"
+            },
+            "specification": {
+                "url": "https://webkit.github.io/explainers/css-spatial/Overview.html#propdef-inset-front"
+            },
+            "status": "in development"
         },
         "inset-inline": {
             "longhands": [
