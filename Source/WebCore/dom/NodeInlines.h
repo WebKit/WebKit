@@ -23,7 +23,6 @@
 #include <WebCore/CharacterData.h>
 #include <WebCore/Document.h>
 #include <WebCore/Element.h>
-#include <WebCore/EventLoop.h>
 #include <WebCore/EventTargetInlines.h>
 #include <WebCore/GCReachableRef.h>
 #include <WebCore/InspectorInstrumentationPublic.h>
@@ -35,6 +34,7 @@
 #include <WebCore/RenderBox.h>
 #include <WebCore/RenderObjectNode.h>
 #include <WebCore/ShadowRoot.h>
+#include <WebCore/TaskSource.h>
 #include <WebCore/TreeScopeInlines.h>
 
 namespace WebCore {
@@ -275,7 +275,7 @@ template<typename T, typename Task>
 void Node::queueTaskKeepingNodeAlive(T& node, TaskSource source, Task&& task)
 {
     static_assert(!std::is_base_of_v<ActiveDOMObject, T>, "Use ActiveDOMObject::queueTaskKeepingObjectAlive instead");
-    protect(protect(node.document())->eventLoop())->queueTask(source, [protectedThis = GCReachableRef(node), task = std::forward<Task>(task)]() mutable {
+    protect(node.document())->queueTask(source, [protectedThis = GCReachableRef(node), task = std::forward<Task>(task)] mutable {
         // Static analyzer does not know about GCReachableRef.
         SUPPRESS_UNCOUNTED_ARG task(protectedThis.get());
     });

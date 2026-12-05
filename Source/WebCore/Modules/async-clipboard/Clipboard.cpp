@@ -33,7 +33,6 @@
 #include "Document.h"
 #include "DocumentPage.h"
 #include "Editor.h"
-#include "EventLoop.h"
 #include "EventTargetInterfaces.h"
 #include "FrameInlines.h"
 #include "JSBlob.h"
@@ -135,7 +134,7 @@ void Clipboard::readText(Ref<DeferredPromise>&& promise)
     }
 
     auto reject = [&] {
-        protect(document->eventLoop())->queueTask(TaskSource::Clipboard,
+        document->queueTask(TaskSource::Clipboard,
             [promise = WTF::move(promise)] mutable {
                 promise->reject(ExceptionCode::NotAllowedError);
             });
@@ -169,7 +168,7 @@ void Clipboard::readText(Ref<DeferredPromise>&& promise)
         return;
     }
 
-    protect(document->eventLoop())->queueTask(TaskSource::Clipboard,
+    document->queueTask(TaskSource::Clipboard,
         [promise = WTF::move(promise), text = WTF::move(text)] mutable {
             promise->resolve<IDLDOMString>(WTF::move(text));
         });
@@ -203,7 +202,7 @@ void Clipboard::read(Ref<DeferredPromise>&& promise)
 
     auto reject = [&] {
         m_activeSession = std::nullopt;
-        protect(document->eventLoop())->queueTask(TaskSource::Clipboard,
+        document->queueTask(TaskSource::Clipboard,
             [promise = WTF::move(promise)] mutable {
                 promise->reject(ExceptionCode::NotAllowedError);
             });
@@ -230,7 +229,7 @@ void Clipboard::read(Ref<DeferredPromise>&& promise)
         m_activeSession = {{ WTF::move(pasteboard), WTF::move(clipboardItems), changeCountAtStart }};
     }
 
-    protect(document->eventLoop())->queueTask(TaskSource::Clipboard,
+    document->queueTask(TaskSource::Clipboard,
         [promise = WTF::move(promise), items = m_activeSession->items] mutable {
             promise->resolve<IDLSequence<IDLInterface<ClipboardItem>>>(items);
         });

@@ -43,6 +43,7 @@
 #include "DocumentQuirks.h"
 #include "EmptyScriptExecutionContext.h"
 #include "ErrorEvent.h"
+#include "EventLoop.h"
 #include "FontLoadRequest.h"
 #include "FrameDestructionObserverInlines.h"
 #include "JSDOMExceptionHandling.h"
@@ -913,6 +914,11 @@ bool ScriptExecutionContext::ensureOnContextThreadForCrossThreadTask(ScriptExecu
 
     crossThreadTask.performTask();
     return true;
+}
+
+void ScriptExecutionContext::queueTask(TaskSource source, Function<void()>&& task)
+{
+    protect(eventLoop())->queueTask(source, WTF::move(task));
 }
 
 void ScriptExecutionContext::postTaskToResponsibleDocument(Function<void(Document&)>&& callback)

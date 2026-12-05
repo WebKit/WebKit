@@ -28,7 +28,6 @@
 
 #include "ContentType.h"
 #include "DocumentPage.h"
-#include "EventLoop.h"
 #include "JSDOMConvertDictionary.h"
 #include "JSDOMPromiseDeferred.h"
 #include "JSMediaCapabilitiesDecodingInfo.h"
@@ -42,6 +41,7 @@
 #include "PlatformMediaCapabilitiesLogging.h"
 #include "PlatformMediaEngineConfigurationFactory.h"
 #include "Settings.h"
+#include "TaskSource.h"
 #include "WebRTCProvider.h"
 #include <JavaScriptCore/HeapCellInlines.h>
 #include <wtf/Logger.h>
@@ -259,7 +259,7 @@ void MediaCapabilities::decodingInfo(ScriptExecutionContext& context, MediaDecod
     // 6. Return p.
 
     PlatformMediaEngineConfigurationFactory::DecodingConfigurationCallback callback = [promise = WTF::move(promise), context = protect(context)](PlatformMediaCapabilitiesDecodingInfo&& info) mutable {
-        protect(context->eventLoop())->queueTask(TaskSource::MediaElement, [promise = WTF::move(promise), info = WTF::move(info)] mutable {
+        context->queueTask(TaskSource::MediaElement, [promise = WTF::move(promise), info = WTF::move(info)] mutable {
             promise->resolve<IDLDictionary<MediaCapabilitiesDecodingInfo>>(fromPlatform(WTF::move(info)));
         });
     };
@@ -316,7 +316,7 @@ void MediaCapabilities::encodingInfo(ScriptExecutionContext& context, MediaEncod
     // 6. Return p.
 
     PlatformMediaEngineConfigurationFactory::EncodingConfigurationCallback callback = [promise = WTF::move(promise), context = protect(context)](PlatformMediaCapabilitiesEncodingInfo&& info) mutable {
-        protect(context->eventLoop())->queueTask(TaskSource::MediaElement, [promise = WTF::move(promise), info = WTF::move(info)] () mutable {
+        context->queueTask(TaskSource::MediaElement, [promise = WTF::move(promise), info = WTF::move(info)] mutable {
             promise->resolve<IDLDictionary<MediaCapabilitiesEncodingInfo>>(fromPlatform(WTF::move(info)));
         });
     };

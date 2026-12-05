@@ -27,8 +27,8 @@
 
 #include <JavaScriptCore/WeakGCSet.h>
 #include <WebCore/DOMTimer.h>
-#include <WebCore/EventLoop.h>
 #include <WebCore/ScriptExecutionContext.h>
+#include <WebCore/TaskSource.h>
 #include <wtf/CheckedRef.h>
 #include <wtf/CrossThreadTask.h>
 #include <wtf/NativePromise.h>
@@ -68,7 +68,7 @@ void ScriptExecutionContext::enqueueTaskWhenSettled(Ref<Promise>&& promise, Task
         RefPtr protectedThis = weakThis.get();
         if (!protectedThis)
             return;
-        protect(protectedThis->eventLoop())->queueTask(taskSource, [task = WTF::move(task), result = WTF::move(result)] mutable {
+        protectedThis->queueTask(taskSource, [task = WTF::move(task), result = WTF::move(result)] mutable {
             task(WTF::move(result));
         });
     });

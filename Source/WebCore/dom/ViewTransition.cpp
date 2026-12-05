@@ -325,7 +325,7 @@ void ViewTransition::callUpdateCallback()
         RefPtr protectedThis = weakThis;
         if (!protectedThis || !protectedThis->document())
             return;
-        protect(protect(protectedThis->document())->eventLoop())->queueTask(TaskSource::DOMManipulation, [weakThis] {
+        protect(protectedThis->document())->queueTask(TaskSource::DOMManipulation, [weakThis] {
             RefPtr protectedThis = weakThis;
             LOG_WITH_STREAM(ViewTransitions, stream << "ViewTransition " << protectedThis.get() << " update callback timed out");
             if (!protectedThis)
@@ -345,7 +345,7 @@ void ViewTransition::scheduleUpdateCallback()
 {
     Ref document = *this->document();
     document->viewTransitionUpdateCallbackQueue().append(*this);
-    protect(document->eventLoop())->queueTask(TaskSource::DOMManipulation, [weakDocument = WeakPtr<Document, WeakPtrImplWithEventTargetData> { document.get() }] {
+    document->queueTask(TaskSource::DOMManipulation, [weakDocument = WeakPtr<Document, WeakPtrImplWithEventTargetData> { document.get() }] {
         if (RefPtr document = weakDocument.get())
             flushUpdateCallbackQueue(*document);
     });
@@ -399,7 +399,7 @@ void ViewTransition::setupViewTransition()
         RefPtr protectedThis = weakThis;
         if (!protectedThis || !protectedThis->document())
             return;
-        protect(protect(protectedThis->document())->eventLoop())->queueTask(TaskSource::DOMManipulation, [weakThis] {
+        protect(protectedThis->document())->queueTask(TaskSource::DOMManipulation, [weakThis] {
             RefPtr protectedThis = weakThis;
             if (!protectedThis)
                 return;
@@ -935,7 +935,7 @@ void ViewTransition::whenPendingCapturesComplete(Function<void()>&& then)
         RefPtr protectedThis = weakThis;
         if (!protectedThis || !protectedThis->document())
             return;
-        protect(protect(protectedThis->document())->eventLoop())->queueTask(TaskSource::DOMManipulation, [weakThis] {
+        protect(protectedThis->document())->queueTask(TaskSource::DOMManipulation, [weakThis] {
             RefPtr protectedThis = weakThis;
             if (!protectedThis || !protectedThis->hasPendingCaptures())
                 return;

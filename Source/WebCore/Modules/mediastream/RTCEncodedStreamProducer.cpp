@@ -29,7 +29,6 @@
 
 #if ENABLE(WEB_RTC)
 
-#include "EventLoop.h"
 #include "FrameRateMonitor.h"
 #include "JSDOMConvertInterface.h"
 #include "JSDOMConvertNumbers.h"
@@ -42,6 +41,7 @@
 #include "ReadableStreamSource.h"
 #include "ScriptExecutionContextInlines.h"
 #include "Settings.h"
+#include "TaskSource.h"
 #include "WritableStreamSink.h"
 #include <wtf/TZoneMallocInlines.h>
 
@@ -193,7 +193,7 @@ void RTCEncodedStreamProducer::generateKeyFrame(ScriptExecutionContext& context,
         return;
 
     if (!backend->requestKeyFrame(rid)) {
-        protect(context.eventLoop())->queueTask(TaskSource::Networking, [promise = WTF::move(promise)]() mutable {
+        context.queueTask(TaskSource::Networking, [promise = WTF::move(promise)] mutable {
             promise->reject(Exception { ExceptionCode::NotFoundError, "rid was not found or is empty"_s });
         });
         return;

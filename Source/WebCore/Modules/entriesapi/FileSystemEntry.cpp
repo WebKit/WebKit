@@ -73,7 +73,7 @@ void FileSystemEntry::getParent(ScriptExecutionContext& context, RefPtr<FileSyst
         if (!document)
             return;
 
-        protect(document->eventLoop())->queueTask(TaskSource::Networking, [successCallback = WTF::move(successCallback), errorCallback = WTF::move(errorCallback), result = WTF::move(result), pendingActivity = WTF::move(pendingActivity)] () mutable {
+        document->queueTask(TaskSource::Networking, [successCallback = WTF::move(successCallback), errorCallback = WTF::move(errorCallback), result = WTF::move(result), pendingActivity = WTF::move(pendingActivity)] mutable {
             if (result.hasException()) {
                 if (errorCallback)
                     errorCallback->invoke(DOMException::create(result.releaseException()));

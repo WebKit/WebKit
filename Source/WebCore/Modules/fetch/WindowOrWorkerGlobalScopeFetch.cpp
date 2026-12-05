@@ -31,7 +31,6 @@
 #include "DOMWrapperWorld.h"
 #include "DeferredFetchRegistry.h"
 #include "DocumentQuirks.h"
-#include "EventLoop.h"
 #include "FetchBody.h"
 #include "FetchLaterResult.h"
 #include "FetchResponse.h"
@@ -55,6 +54,7 @@
 #include "SecurityOrigin.h"
 #include "SecurityOriginData.h"
 #include "SecurityPolicy.h"
+#include "TaskSource.h"
 #include "UserGestureIndicator.h"
 #include "WorkerGlobalScope.h"
 #include <limits>
@@ -86,7 +86,7 @@ static void doFetch(ScriptExecutionContext& scope, FetchRequest::Info&& input, F
     }
 
     FetchResponse::fetch(scope, request.get(), [promise = WTF::move(promise), scope = Ref { scope }, userGestureToken = UserGestureIndicator::currentUserGesture()]<typename Result> (Result&& result) mutable {
-        protect(scope->eventLoop())->queueTask(TaskSource::Networking, [promise = WTF::move(promise), userGestureToken = WTF::move(userGestureToken), result = std::forward<Result>(result)] () mutable {
+        scope->queueTask(TaskSource::Networking, [promise = WTF::move(promise), userGestureToken = WTF::move(userGestureToken), result = std::forward<Result>(result)] mutable {
             if (!userGestureToken || userGestureToken->hasExpired(UserGestureToken::maximumIntervalForUserGestureForwardingForFetch()) || !userGestureToken->processingUserGesture()) {
                 promise.settle(WTF::move(result));
                 return;
