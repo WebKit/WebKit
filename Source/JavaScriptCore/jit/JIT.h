@@ -554,6 +554,10 @@ namespace JSC {
         void emitSlow_op_enumerator_put_by_val(const JSInstruction*, Vector<SlowCaseEntry>::iterator&);
 
         void emitSlow_op_add(const JSInstruction*, Vector<SlowCaseEntry>::iterator&);
+        void emitSlow_op_bitand(const JSInstruction*, Vector<SlowCaseEntry>::iterator&);
+        void emitSlow_op_bitor(const JSInstruction*, Vector<SlowCaseEntry>::iterator&);
+        void emitSlow_op_bitxor(const JSInstruction*, Vector<SlowCaseEntry>::iterator&);
+        void emitSlow_op_lshift(const JSInstruction*, Vector<SlowCaseEntry>::iterator&);
         void emitSlow_op_call_direct_eval(const JSInstruction*, Vector<SlowCaseEntry>::iterator&);
         void emitSlow_op_eq(const JSInstruction*, Vector<SlowCaseEntry>::iterator&);
         void emitSlow_op_get_callee(const JSInstruction*, Vector<SlowCaseEntry>::iterator&);
@@ -809,6 +813,8 @@ namespace JSC {
 
         template<typename Op, typename SnippetGenerator>
         void emitBitBinaryOpFastPath(const JSInstruction* currentInstruction);
+        template<typename Op>
+        void emitBitBinaryOpSlowPath(const JSInstruction*, Vector<SlowCaseEntry>::iterator&, SlowPathFunction);
 
         template<typename Op>
         void emitRightShiftFastPath(const JSInstruction* currentInstruction, JITRightShiftGenerator::ShiftType);
