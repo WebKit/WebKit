@@ -112,6 +112,54 @@ using namespace WebKit::WebPushD;
 using WebCore::PushSubscriptionSetIdentifier;
 using WebCore::SecurityOriginData;
 
+#if PLATFORM(MAC) && HAVE(FULL_FEATURED_USER_NOTIFICATIONS)
+
+ALLOW_DEPRECATED_DECLARATIONS_BEGIN
+
+@interface WebPushDaemonWebCenterClickRelay : NSObject <NSUserNotificationCenterDelegate>
+- (void)observeCenterWithIdentifier:(NSString *)centerIdentifier;
+@end
+
+@implementation WebPushDaemonWebCenterClickRelay {
+    RetainPtr<NSMutableDictionary<NSString *, NSUserNotificationCenter *>> _centers;
+}
+
+- (instancetype)init
+{
+    if (!(self = [super init]))
+        return nil;
+    _centers = adoptNS([[NSMutableDictionary alloc] init]);
+    return self;
+}
+
+- (void)observeCenterWithIdentifier:(NSString *)centerIdentifier
+{
+    if ([_centers objectForKey:centerIdentifier])
+        return;
+
+    RetainPtr center = [NSUserNotificationCenter _centerForIdentifier:centerIdentifier type:_NSUserNotificationCenterTypeWeb];
+    [center setDelegate:self];
+    [_centers setObject:center.get() forKey:centerIdentifier];
+}
+
+- (void)userNotificationCenter:(NSUserNotificationCenter *)center didActivateNotification:(NSUserNotification *)notification
+{
+    // For now, only accept clicks on the notification body as we currently post without activation buttons.
+    if (notification.activationType != NSUserNotificationActivationTypeContentsClicked)
+        return;
+
+    String centerIdentifier = retainPtr([[_centers allKeysForObject:center] firstObject]).get();
+    String notificationIdentifier = retainPtr(notification.identifier).get();
+    RetainPtr<NSDictionary> userInfo = notification.userInfo;
+    ensureOnMainRunLoop([centerIdentifier = WTF::move(centerIdentifier).isolatedCopy(), notificationIdentifier = WTF::move(notificationIdentifier).isolatedCopy(), userInfo = WTF::move(userInfo)] {
+        ::WebPushD::WebPushDaemon::singleton().handleWebCenterNotificationActivation(centerIdentifier, notificationIdentifier, userInfo.get());
+    });
+}
+@end
+ALLOW_DEPRECATED_DECLARATIONS_END
+
+#endif // PLATFORM(MAC) && HAVE(FULL_FEATURED_USER_NOTIFICATIONS)
+
 namespace WebPushD {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(WebPushDaemon);
@@ -180,7 +228,20 @@ static String webCenterIdentifier(const String& hostAppBundleIdentifier, const S
     return makeString("web."_s, hostAppBundleIdentifier, '@', host);
 }
 
-static RetainPtr<NSDictionary> webCenterNotificationUserInfo(const WebCore::NotificationData& notificationData)
+// Keys used with posted notification userInfo so clicks can be routed back to the data store that
+// showed the notification.
+// Their presence also marks a notification as being from webpushd as opposed to legacy clients.
+static NSString * const webCenterHostAppBundleIdentifierKey = @"WebKitWebPushHostAppBundleIdentifier";
+static NSString * const webCenterDataStoreIdentifierKey = @"WebKitWebPushDataStoreIdentifier";
+
+// webpushd's centers are "web.<host app bundle identifier>@<host>" (see webCenterIdentifier()). Safari's "web.<host>"
+// centers still belong to SafariNotificationAgent.
+static bool isWebPushDaemonWebCenterIdentifier(const String& centerIdentifier)
+{
+    return centerIdentifier.startsWith("web."_s) && centerIdentifier.contains('@');
+}
+
+static RetainPtr<NSDictionary> webCenterNotificationUserInfo(const WebCore::NotificationData& notificationData, const PushSubscriptionSetIdentifier& identifier)
 {
     // All browsers cap web provided notification data at 1MB
     static constexpr NSUInteger maximumSerializedSize = 1024 * 1024;
@@ -193,6 +254,9 @@ static RetainPtr<NSDictionary> webCenterNotificationUserInfo(const WebCore::Noti
     }
 
     userInfo.get()[@"headTruncateSubtitle"] = @YES;
+    userInfo.get()[webCenterHostAppBundleIdentifierKey] = identifier.bundleIdentifier.createNSString().get();
+    if (identifier.dataStoreIdentifier)
+        userInfo.get()[webCenterDataStoreIdentifierKey] = identifier.dataStoreIdentifier->toString().createNSString().get();
     return userInfo;
 }
 
@@ -1119,7 +1183,7 @@ ALLOW_DEPRECATED_DECLARATIONS_BEGIN
     notification.get().hasActionButton = NO;
     if (platformShouldPlaySound(notificationData))
         notification.get().soundName = NSUserNotificationDefaultSoundName;
-    notification.get().userInfo = webCenterNotificationUserInfo(notificationData).get();
+    notification.get().userInfo = webCenterNotificationUserInfo(notificationData, identifier).get();
 
     [center deliverNotification:notification.get()];
 ALLOW_DEPRECATED_DECLARATIONS_END
@@ -1146,6 +1210,105 @@ ALLOW_DEPRECATED_DECLARATIONS_BEGIN
 ALLOW_DEPRECATED_DECLARATIONS_END
     center.get()._notificationsDisabled = disabled;
     completionHandler();
+}
+
+void WebPushDaemon::activateLatestWebCenterNotificationForTesting(PushClientConnection& connection, const String& centerIdentifier, CompletionHandler<void(bool)>&& replySender)
+{
+    if (!connection.hostAppHasPushInjectEntitlement() || !m_usingMockPushService)
+        return replySender(false);
+
+ALLOW_DEPRECATED_DECLARATIONS_BEGIN
+    RetainPtr notification = [_WKMockWebNotificationCenter latestDeliveredNotificationForTesting:centerIdentifier.createNSString().get()];
+    if (!notification)
+        return replySender(false);
+
+    replySender(handleWebCenterNotificationActivation(centerIdentifier, retainPtr([notification identifier]).get(), retainPtr([notification userInfo]).get()));
+ALLOW_DEPRECATED_DECLARATIONS_END
+}
+
+void WebPushDaemon::startWebCenterClickRelay()
+{
+    if (m_webCenterClickRelay)
+        return;
+
+    m_webCenterClickRelay = adoptNS([[WebPushDaemonWebCenterClickRelay alloc] init]);
+
+ALLOW_DEPRECATED_DECLARATIONS_BEGIN
+    [NSUserNotificationCenter _registerForOnDemandCallback:makeBlockPtr([](NSString *centerIdentifier) {
+        ensureOnMainRunLoop([centerIdentifier = String { centerIdentifier }.isolatedCopy()] {
+            WebPushDaemon::singleton().observeWebCenterForClicks(centerIdentifier);
+        });
+    }).get()];
+ALLOW_DEPRECATED_DECLARATIONS_END
+
+    RELEASE_LOG(Push, "Registered for web center notification activations");
+}
+
+void WebPushDaemon::observeWebCenterForClicks(const String& centerIdentifier)
+{
+    if (!isWebPushDaemonWebCenterIdentifier(centerIdentifier)) {
+        RELEASE_LOG(Push, "Ignoring on-demand callback for web center %{sensitive}s, which webpushd doesn't own", makeUTF8CString(centerIdentifier));
+        return;
+    }
+
+    [m_webCenterClickRelay observeCenterWithIdentifier:centerIdentifier.createNSString().get()];
+}
+
+bool WebPushDaemon::handleWebCenterNotificationActivation(const String& centerIdentifier, const String& notificationIdentifier, NSDictionary *userInfo)
+{
+    static constexpr size_t maximumRememberedActivations = 100;
+
+    if (!isWebPushDaemonWebCenterIdentifier(centerIdentifier)) {
+        RELEASE_LOG(Push, "Ignoring activation on web center %{sensitive}s, which webpushd doesn't own", makeUTF8CString(centerIdentifier));
+        return false;
+    }
+
+    if (!notificationIdentifier.isEmpty()) {
+        if (!m_recentlyActivatedWebCenterNotifications.add(notificationIdentifier).isNewEntry) {
+            RELEASE_LOG(Push, "Ignoring repeated activation of web center notification %{public}s", makeUTF8CString(notificationIdentifier));
+            return false;
+        }
+        if (m_recentlyActivatedWebCenterNotifications.size() > maximumRememberedActivations)
+            m_recentlyActivatedWebCenterNotifications.removeFirst();
+    }
+
+    String bundleIdentifier = dynamic_objc_cast<NSString>([userInfo objectForKey:webCenterHostAppBundleIdentifierKey]);
+    if (bundleIdentifier.isEmpty()) {
+        RELEASE_LOG_ERROR(Push, "Ignoring activation of a web center notification without a host app bundle identifier");
+        return false;
+    }
+
+    std::optional<WTF::UUID> dataStoreIdentifier;
+    if (String dataStoreIdentifierString = dynamic_objc_cast<NSString>([userInfo objectForKey:webCenterDataStoreIdentifierKey]); !dataStoreIdentifierString.isEmpty()) {
+        dataStoreIdentifier = WTF::UUID::parse(dataStoreIdentifierString);
+        if (!dataStoreIdentifier) {
+            RELEASE_LOG_ERROR(Push, "Ignoring activation of a web center notification with an invalid data store identifier");
+            return false;
+        }
+    }
+
+    auto notificationData = WebCore::NotificationData::fromDictionary(userInfo);
+    if (!notificationData) {
+        RELEASE_LOG_ERROR(Push, "Ignoring activation of a web center notification without notification data");
+        return false;
+    }
+
+    // The notification has to be on the center its host app and origin map to.
+    if (webCenterIdentifier(bundleIdentifier, SecurityOriginData::fromURL(URL { notificationData->originString })) != centerIdentifier) {
+        RELEASE_LOG_ERROR(Push, "Ignoring activation of a web center notification that doesn't match web center %{sensitive}s", makeUTF8CString(centerIdentifier));
+        return false;
+    }
+
+    // Only clicks on persistent notifications are queued (see enqueueNotificationClick()).
+    if (!notificationData->serviceWorkerRegistrationURL.isValid()) {
+        RELEASE_LOG(Push, "Ignoring activation of a non-persistent web center notification");
+        return false;
+    }
+
+    // Web centers are only used for unpartitioned (browser) data stores.
+    PushSubscriptionSetIdentifier identifier { .bundleIdentifier = WTF::move(bundleIdentifier), .pushPartition = { }, .dataStoreIdentifier = dataStoreIdentifier };
+    enqueueNotificationClick(identifier, WTF::move(*notificationData));
+    return true;
 }
 
 #endif // PLATFORM(MAC)

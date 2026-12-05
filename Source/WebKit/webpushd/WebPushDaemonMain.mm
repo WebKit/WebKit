@@ -181,12 +181,15 @@ int WebPushDaemonMain(int argc, char** argv)
         static struct option options[] = {
             { "machServiceName", required_argument, 0, 'm' },
             { "incomingPushServiceName", required_argument, 0, 'p' },
-            { "useMockPushService", no_argument, 0, 'f' }
+            { "useMockPushService", no_argument, 0, 'f' },
+            { "enableWebCenterClickRelay", no_argument, 0, 'r' },
+            { 0, 0, 0, 0 }
         };
 
         const char* machServiceName = defaultMachServiceName;
         const char* incomingPushServiceName = defaultIncomingPushServiceName;
         bool useMockPushService = false;
+        bool enableWebCenterClickRelay = false;
 
         int c;
         int optionIndex;
@@ -200,6 +203,9 @@ int WebPushDaemonMain(int argc, char** argv)
                 break;
             case 'f':
                 useMockPushService = true;
+                break;
+            case 'r':
+                enableWebCenterClickRelay = true;
                 break;
             default:
                 fprintf(stderr, "Unknown option: %c\n", optopt);
@@ -224,6 +230,15 @@ int WebPushDaemonMain(int argc, char** argv)
             String webClipCachePath = FileSystem::pathByAppendingComponent(webPushDirectoryPath, "WebClipCache.plist"_s);
 
             ::WebPushD::WebPushDaemon::singleton().startPushService(String::fromLatin1(incomingPushServiceName), pushDatabasePath, webClipCachePath);
+
+#if PLATFORM(MAC) && HAVE(FULL_FEATURED_USER_NOTIFICATIONS)
+            // Off unless asked for: registering with usernoted makes webpushd a legacy notification client, and how that
+            // interacts with SafariNotificationAgent's web centers hasn't been verified on a real system yet.
+            if (enableWebCenterClickRelay)
+                ::WebPushD::WebPushDaemon::singleton().startWebCenterClickRelay();
+#else
+            UNUSED_VARIABLE(enableWebCenterClickRelay);
+#endif
         }
     }
     CFRunLoopRun();

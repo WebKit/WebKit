@@ -215,6 +215,14 @@ ALLOW_DEPRECATED_DECLARATIONS_END
 }
 
 ALLOW_DEPRECATED_DECLARATIONS_BEGIN
++ (NSUserNotification *)latestDeliveredNotificationForTesting:(NSString *)centerIdentifier
+{
+    RetainPtr<_WKMockWebNotificationCenter> center = [webNotificationCenters() objectForKey:centerIdentifier];
+    if (!center)
+        return nil;
+    return retainPtr([center->m_notifications lastObject]).autorelease();
+}
+
 - (void)deliverNotification:(NSUserNotification *)notification
 {
     [m_notifications addObject:notification];

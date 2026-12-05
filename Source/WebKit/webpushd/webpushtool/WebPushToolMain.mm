@@ -142,6 +142,22 @@ static bool registerDaemonWithLaunchD(WebPushTool::PreferTestService preferTestS
         xpc_dictionary_set_bool(machServices.get(), serviceName, true);
         xpc_dictionary_set_value(plist.get(), "MachServices", machServices.get());
     }
+#if PLATFORM(MAC)
+    {
+        // Launch the hosted webpushd when one of its web center notifications is clicked, the way usernoted
+        // relays clicks to legacy NSUserNotificationCenter clients.
+        OSObjectPtr events = adoptOSObject(xpc_array_create(nullptr, 0));
+        xpc_array_set_string(events.get(), XPC_ARRAY_APPEND, "didActivateNotification");
+        OSObjectPtr matching = adoptOSObject(xpc_dictionary_create(nullptr, nullptr, 0));
+        xpc_dictionary_set_value(matching.get(), "events", events.get());
+        xpc_dictionary_set_bool(matching.get(), "webcenter", true);
+        OSObjectPtr streamEvents = adoptOSObject(xpc_dictionary_create(nullptr, nullptr, 0));
+        xpc_dictionary_set_value(streamEvents.get(), "org.webkit.webpushtestdaemon", matching.get());
+        OSObjectPtr launchEvents = adoptOSObject(xpc_dictionary_create(nullptr, nullptr, 0));
+        xpc_dictionary_set_value(launchEvents.get(), "com.apple.usernotificationcenter.matching", streamEvents.get());
+        xpc_dictionary_set_value(plist.get(), "LaunchEvents", launchEvents.get());
+    }
+#endif
     {
         OSObjectPtr programArguments = adoptOSObject(xpc_array_create(nullptr, 0));
 #if PLATFORM(MAC)
@@ -151,6 +167,9 @@ static bool registerDaemonWithLaunchD(WebPushTool::PreferTestService preferTestS
 #endif
         xpc_array_set_string(programArguments.get(), XPC_ARRAY_APPEND, "--machServiceName");
         xpc_array_set_string(programArguments.get(), XPC_ARRAY_APPEND, serviceName);
+#if PLATFORM(MAC)
+        xpc_array_set_string(programArguments.get(), XPC_ARRAY_APPEND, "--enableWebCenterClickRelay");
+#endif
         xpc_dictionary_set_value(plist.get(), "ProgramArguments", programArguments.get());
     }
 

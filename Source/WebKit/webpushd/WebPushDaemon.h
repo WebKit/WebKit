@@ -44,6 +44,7 @@
 #include <wtf/Forward.h>
 #include <wtf/HashMap.h>
 #include <wtf/HashSet.h>
+#include <wtf/ListHashSet.h>
 #include <wtf/MonotonicTime.h>
 #include <wtf/OSObjectPtr.h>
 #include <wtf/StdList.h>
@@ -54,6 +55,10 @@
 #include "WebClipCache.h"
 
 @class FBSOpenApplicationService;
+#endif
+
+#if PLATFORM(MAC)
+@class WebPushDaemonWebCenterClickRelay;
 #endif
 
 namespace JSC {
@@ -126,6 +131,11 @@ public:
 #if PLATFORM(MAC) && HAVE(FULL_FEATURED_USER_NOTIFICATIONS)
     void getWebCenterNotificationsForTesting(PushClientConnection&, CompletionHandler<void(Vector<String>&&)>&&);
     void setWebCenterNotificationsDisabledForTesting(PushClientConnection&, const String& centerIdentifier, bool disabled, CompletionHandler<void()>&&);
+    void activateLatestWebCenterNotificationForTesting(PushClientConnection&, const String& centerIdentifier, CompletionHandler<void(bool)>&&);
+
+    void startWebCenterClickRelay();
+    void observeWebCenterForClicks(const String& centerIdentifier);
+    bool handleWebCenterNotificationActivation(const String& centerIdentifier, const String& notificationIdentifier, NSDictionary *userInfo);
 #endif
 
     void setProtocolVersionForTesting(PushClientConnection&, unsigned, CompletionHandler<void()>&&);
@@ -205,6 +215,11 @@ private:
 #if HAVE(FULL_FEATURED_USER_NOTIFICATIONS)
     RetainPtr<Class> m_userNotificationCenterClass;
 #endif // HAVE(FULL_FEATURED_USER_NOTIFICATIONS)
+
+#if PLATFORM(MAC) && HAVE(FULL_FEATURED_USER_NOTIFICATIONS)
+    RetainPtr<WebPushDaemonWebCenterClickRelay> m_webCenterClickRelay;
+    ListHashSet<String> m_recentlyActivatedWebCenterNotifications;
+#endif
 
 #if PLATFORM(IOS)
     const RetainPtr<FBSOpenApplicationService> m_openService;
