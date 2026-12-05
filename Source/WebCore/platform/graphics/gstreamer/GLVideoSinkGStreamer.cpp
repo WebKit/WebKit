@@ -171,6 +171,14 @@ static void webKitGLVideoSinkConstructed(GObject* object)
             gst_element_link(imxVideoConvert, upload);
             sinkPad = adoptGRef(gst_element_get_static_pad(imxVideoConvert, "sink"));
         }
+
+        // playbin runs with native-video for this sink, so playsink does not deinterlace.
+        if (GRefPtr deinterlaceFactory = adoptGRef(gst_element_factory_find("deinterlace"))) {
+            auto* deinterlace = gst_element_factory_create(deinterlaceFactory.get(), nullptr);
+            gst_bin_add(GST_BIN_CAST(sink), deinterlace);
+            gst_element_link(deinterlace, imxVideoConvert ? imxVideoConvert : upload);
+            sinkPad = adoptGRef(gst_element_get_static_pad(deinterlace, "sink"));
+        }
     } else {
         sink->priv->sinkPadProbeData = GLSinkHolder::create(GThreadSafeWeakPtr(GST_ELEMENT_CAST(sink)));
         sink->priv->sinkPadProbe = PadProbeHandle<GLSinkHolder>::create(*sink->priv->sinkPadProbeData, GRefPtr(sinkPad), GST_PAD_PROBE_TYPE_QUERY_DOWNSTREAM, [](const auto& holder, const auto&, auto info) -> GstPadProbeReturn {
