@@ -67,6 +67,7 @@
 #include "ScriptDisallowedScope.h"
 #include "Settings.h"
 #include "ShadowRoot.h"
+#include "StylePropertiesInlines.h"
 #include "TextControlInnerElements.h"
 #include "TextEvent.h"
 #include "TextIterator.h"
@@ -776,8 +777,21 @@ void TextFieldInputType::capsLockStateMayHaveChanged()
     if (!capsLockIndicator)
         return;
 
+    RefPtr inlineStyle = capsLockIndicator->inlineStyle();
+    bool wasDrawingCapsLockIndicator = inlineStyle && inlineStyle->propertyAsValueID(CSSPropertyID::Display) == CSSValueID::Block;
     bool shouldDrawCapsLockIndicator = this->shouldDrawCapsLockIndicator();
     capsLockIndicator->setInlineStyleProperty(CSSPropertyID::Display, shouldDrawCapsLockIndicator ? CSSValueID::Block : CSSValueID::None, IsImportant::Yes);
+    if (shouldDrawCapsLockIndicator == wasDrawingCapsLockIndicator)
+        return;
+
+    // Showing or hiding the caps lock indicator resizes the inner text, which may move the selection
+    // out of view (say, the caret was after the last character in the text field). Reveal it again
+    // once layout is up to date.
+    Ref element = *this->element();
+    if (element->document().focusedElement() != element.ptr())
+        return;
+    if (RefPtr frame = element->document().frame(); frame && frame->selection().isFocusedAndActive())
+        protect(frame->selection())->setNeedsSelectionUpdate(FrameSelection::RevealSelectionAfterUpdate::Forced);
 }
 
 bool TextFieldInputType::shouldDrawAutoFillButton() const

@@ -1,0 +1,5 @@
+
+
+PASS Changing the document direction while a text field is focused does not scroll the viewport to reveal it
+PASS Resizing a focused text field does not scroll the viewport to reveal it
+

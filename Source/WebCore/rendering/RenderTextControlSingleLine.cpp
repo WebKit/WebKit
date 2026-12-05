@@ -30,7 +30,6 @@
 #include "ContainerNodeInlines.h"
 #include "Font.h"
 #include "FontCascadeInlines.h"
-#include "FrameSelection.h"
 #include "HTMLNames.h"
 #include "HitTestResult.h"
 #include "InlineIteratorLineBox.h"
@@ -274,13 +273,6 @@ void RenderTextControlSingleLine::layout()
             addOverflowFromOutOfFlowBoxes();
         } else if (auto* placeholderLayer = placeholderBox->layer(); placeholderLayer && placeholderBox->location() != oldPlaceholderLocation)
             placeholderLayer->setNeedsPositionUpdate();
-    }
-
-    if (innerTextSizeChanged && frame().selection().isFocusedAndActive() && document().focusedElement() == &inputElement()) {
-        // The caps lock indicator was hidden or shown. If it is now visible then it may be occluding
-        // the current selection (say, the caret was after the last character in the text field).
-        // Schedule an update and reveal of the current selection.
-        protect(frame().selection())->setNeedsSelectionUpdate(FrameSelection::RevealSelectionAfterUpdate::Forced);
     }
 }
 
