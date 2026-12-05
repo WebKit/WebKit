@@ -31,6 +31,7 @@
 #include <WebCore/MockWebAuthenticationConfiguration.h>
 
 OBJC_CLASS NSData;
+OBJC_CLASS WKNFReaderSessionDelegate;
 
 namespace WebKit {
 
@@ -40,14 +41,14 @@ public:
 
     NSData* transceive();
     NODELETE void receiveStopPolling();
-    void receiveStartPolling();
+    void receiveStartPolling(WKNFReaderSessionDelegate *);
 
 private:
     MockNfcService(AuthenticatorTransportServiceObserver&, const WebCore::MockWebAuthenticationConfiguration&);
 
     void platformStartDiscovery() final;
 
-    void detectTags() const;
+    void detectTags(WKNFReaderSessionDelegate *) const;
 
     WebCore::MockWebAuthenticationConfiguration m_configuration;
 };

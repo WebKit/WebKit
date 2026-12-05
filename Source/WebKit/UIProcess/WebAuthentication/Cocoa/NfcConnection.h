@@ -27,21 +27,41 @@
 
 #if ENABLE(WEB_AUTHN) && HAVE(NEAR_FIELD)
 
+#include <wtf/Function.h>
 #include <wtf/RefCountedAndCanMakeWeakPtr.h>
 #include <wtf/RetainPtr.h>
 #include <wtf/RunLoop.h>
 
 OBJC_CLASS NFReaderSession;
+OBJC_CLASS NFTag;
 OBJC_CLASS NSArray;
+OBJC_CLASS NSData;
 OBJC_CLASS WKNFReaderSessionDelegate;
 
 namespace WebKit {
 
 class NfcService;
 
+// The NFReaderSession operations used by NfcConnection. This allows MockNfcService to provide
+// its own session instead of a real NFReaderSession.
+class NfcReaderSession : public RefCounted<NfcReaderSession> {
+public:
+    virtual ~NfcReaderSession() = default;
+
+    virtual void setDelegate(WKNFReaderSessionDelegate *) = 0;
+    virtual void startPolling() = 0;
+    virtual void stopPolling() = 0;
+    virtual bool connectTag(NFTag *) = 0;
+    virtual void disconnectTag() = 0;
+    virtual RetainPtr<NSData> transceive(NSData *) = 0;
+    virtual void endSession() = 0;
+    virtual void endSessionWithCompletionHandler(Function<void()>&&) = 0;
+};
+
 class NfcConnection : public RefCountedAndCanMakeWeakPtr<NfcConnection> {
 public:
     static Ref<NfcConnection> create(RetainPtr<NFReaderSession>&&, NfcService&);
+    static Ref<NfcConnection> create(Ref<NfcReaderSession>&&, NfcService&);
     ~NfcConnection();
 
     Vector<uint8_t> transact(Vector<uint8_t>&& data) const;
@@ -52,12 +72,12 @@ public:
     void didDetectTags(NSArray *);
 
 private:
-    NfcConnection(RetainPtr<NFReaderSession>&&, NfcService&);
+    NfcConnection(Ref<NfcReaderSession>&&, NfcService&);
 
     void restartPolling();
     void startPolling();
 
-    const RetainPtr<NFReaderSession> m_session;
+    const Ref<NfcReaderSession> m_session;
     const RetainPtr<WKNFReaderSessionDelegate> m_delegate;
     WeakPtr<NfcService> m_service;
     RunLoop::Timer m_retryTimer;
