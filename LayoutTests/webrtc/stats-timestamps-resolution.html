@@ -1,0 +1,54 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>The timestamps of WebRTC stats are coarsened</title>
+<script src="../resources/testharness.js"></script>
+<script src="../resources/testharnessreport.js"></script>
+</head>
+<body>
+<script src="routines.js"></script>
+<script>
+async function statsWith(connection, type, member)
+{
+    for (let i = 0; i < 200; ++i) {
+        const report = await connection.getStats();
+        for (const stats of report.values()) {
+            if (stats.type === type && stats[member] !== undefined)
+                return stats;
+        }
+        await new Promise(resolve => setTimeout(resolve, 50));
+    }
+    assert_unreached(`No ${type} stats with ${member}`);
+}
+
+const receivingConnection = (async () => {
+    if (window.testRunner)
+        testRunner.setUserMediaPermission(true);
+
+    const localStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    let secondConnection;
+    await new Promise((resolve, reject) => {
+        createConnections((connection) => {
+            connection.addTrack(localStream.getAudioTracks()[0], localStream);
+        }, (connection) => {
+            secondConnection = connection;
+            secondConnection.ontrack = resolve;
+        });
+        setTimeout(() => reject("Test timed out"), 5000);
+    });
+    return secondConnection;
+})();
+
+promise_test(async () => {
+    const stats = await statsWith(await receivingConnection, "inbound-rtp", "lastPacketReceivedTimestamp");
+    assert_equals(stats.lastPacketReceivedTimestamp, Math.round(stats.lastPacketReceivedTimestamp));
+}, "inbound-rtp's lastPacketReceivedTimestamp is coarsened to the resolution of performance.now()");
+
+promise_test(async () => {
+    const stats = await statsWith(await receivingConnection, "remote-outbound-rtp", "remoteTimestamp");
+    assert_equals(stats.remoteTimestamp, Math.round(stats.remoteTimestamp));
+}, "remote-outbound-rtp's remoteTimestamp is coarsened to the resolution of performance.now()");
+</script>
+</body>
+</html>

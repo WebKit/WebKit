@@ -518,12 +518,29 @@ RTCStatsReport::VideoSourceStats RTCStatsReport::VideoSourceStats::convert(const
     };
 }
 
+template<typename T>
+static void reduceTimeResolution(T& stats, Seconds timeResolution)
+{
+    auto reduce = [timeResolution](double timestamp) {
+        return ReducedResolutionSeconds::reduce(Seconds::fromMilliseconds(timestamp), timeResolution).milliseconds();
+    };
+    stats.timestamp = reduce(stats.timestamp);
+    if constexpr (requires { stats.lastPacketReceivedTimestamp; }) {
+        if (stats.lastPacketReceivedTimestamp)
+            stats.lastPacketReceivedTimestamp = reduce(*stats.lastPacketReceivedTimestamp);
+    }
+    if constexpr (requires { stats.remoteTimestamp; }) {
+        if (stats.remoteTimestamp)
+            stats.remoteTimestamp = reduce(*stats.remoteTimestamp);
+    }
+}
+
 template<typename T, typename PreciseType>
 void addToStatsMap(DOMMapAdapter& report, const webrtc::RTCStats& rtcStats, Seconds timeResolution)
 {
     // This is a cast from a webrtc type, not much we can do to make it safe.
     SUPPRESS_MEMORY_UNSAFE_CAST auto stats = T::convert(static_cast<const PreciseType&>(rtcStats));
-    stats.timestamp = ReducedResolutionSeconds::reduce(Seconds::fromMilliseconds(stats.timestamp), timeResolution).milliseconds();
+    reduceTimeResolution(stats, timeResolution);
     auto statsId = stats.id;
     report.set<IDLDOMString, IDLDictionary<T>>(WTF::move(statsId), WTF::move(stats));
 }
@@ -534,7 +551,7 @@ void addToStatsMap(DOMMapAdapter& report, const webrtc::RTCStats& rtcStats, cons
 {
     // This is a cast from a webrtc type, not much we can do to make it safe.
     SUPPRESS_MEMORY_UNSAFE_CAST auto stats = T::convert(static_cast<const PreciseType&>(rtcStats), trackIds);
-    stats.timestamp = ReducedResolutionSeconds::reduce(Seconds::fromMilliseconds(stats.timestamp), timeResolution).milliseconds();
+    reduceTimeResolution(stats, timeResolution);
     auto statsId = stats.id;
     report.set<IDLDOMString, IDLDictionary<T>>(WTF::move(statsId), WTF::move(stats));
 }
