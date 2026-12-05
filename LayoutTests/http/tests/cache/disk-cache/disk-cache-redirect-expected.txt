@@ -92,7 +92,7 @@ response headers: {"Status":"307","Location":"unique-cacheable"}
 response source: Network
 
 response headers: {"Status":"301","Location":"/cache/resources/compass-no-cache.jpg"}
-response source: Memory cache after validation
+response source: Network
 
 response headers: {"Status":"302","Location":"/cache/resources/compass-no-cache.jpg"}
 response source: Network
@@ -140,16 +140,16 @@ response headers: {"Status":"307","Location":"unique-cacheable","Cache-control":
 response source: Memory cache
 
 response headers: {"Status":"301","Location":"/cache/resources/compass-no-cache.jpg","Cache-control":"max-age=100"}
-response source: Memory cache after validation
+response source: Network
 
 response headers: {"Status":"302","Location":"/cache/resources/compass-no-cache.jpg","Cache-control":"max-age=100"}
-response source: Memory cache after validation
+response source: Network
 
 response headers: {"Status":"303","Location":"/cache/resources/compass-no-cache.jpg","Cache-control":"max-age=100"}
-response source: Memory cache after validation
+response source: Network
 
 response headers: {"Status":"307","Location":"/cache/resources/compass-no-cache.jpg","Cache-control":"max-age=100"}
-response source: Memory cache after validation
+response source: Network
 
 --------Testing loads through memory cache (subresource behavior)--------
 response headers: {"Status":"301","Location":"unique-cacheable"}
@@ -165,7 +165,7 @@ response headers: {"Status":"307","Location":"unique-cacheable"}
 response source: Network
 
 response headers: {"Status":"301","Location":"/cache/resources/compass-no-cache.jpg"}
-response source: Memory cache after validation
+response source: Network
 
 response headers: {"Status":"302","Location":"/cache/resources/compass-no-cache.jpg"}
 response source: Network
@@ -213,16 +213,16 @@ response headers: {"Status":"307","Location":"unique-cacheable","Cache-control":
 response source: Memory cache
 
 response headers: {"Status":"301","Location":"/cache/resources/compass-no-cache.jpg","Cache-control":"max-age=100"}
-response source: Memory cache after validation
+response source: Network
 
 response headers: {"Status":"302","Location":"/cache/resources/compass-no-cache.jpg","Cache-control":"max-age=100"}
-response source: Memory cache after validation
+response source: Network
 
 response headers: {"Status":"303","Location":"/cache/resources/compass-no-cache.jpg","Cache-control":"max-age=100"}
-response source: Memory cache after validation
+response source: Network
 
 response headers: {"Status":"307","Location":"/cache/resources/compass-no-cache.jpg","Cache-control":"max-age=100"}
-response source: Memory cache after validation
+response source: Network
 
 PASS successfullyParsed is true
 

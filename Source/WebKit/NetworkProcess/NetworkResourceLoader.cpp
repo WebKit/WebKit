@@ -2696,10 +2696,13 @@ void NetworkResourceLoader::validateCacheEntry(WebCore::ResourceRequest&& reques
     LOADER_RELEASE_LOG("validateCacheEntry:");
     ASSERT(!m_networkLoad);
 
+    // After a cached redirect, revalidate the entry's own URL, unless the page made a same-origin conditional request.
+    bool shouldUseOriginalRequest = originalRequest().url() == request.url() || (originalRequest().isConditional() && protocolHostAndPortAreEqual(originalRequest().url(), request.url()));
+    ResourceRequest revalidationRequest = shouldUseOriginalRequest ? originalRequest() : WTF::move(request);
+    m_requestForCacheEntryValidation = revalidationRequest;
+
     // If the request is already conditional then the revalidation was not triggered by the disk cache
     // and we should not overwrite the existing conditional headers.
-    ResourceRequest revalidationRequest = protocolHostAndPortAreEqual(originalRequest().url(), request.url()) ? originalRequest() : WTF::move(request);
-    m_requestForCacheEntryValidation = revalidationRequest;
     if (!revalidationRequest.isConditional()) {
         String eTag = entry->response().httpHeaderField(HTTPHeaderName::ETag);
         String lastModified = entry->response().httpHeaderField(HTTPHeaderName::LastModified);
