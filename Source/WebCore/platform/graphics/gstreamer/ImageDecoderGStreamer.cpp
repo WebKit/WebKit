@@ -86,7 +86,7 @@ public:
 
 private:
     ImageDecoderGStreamerSample(GRefPtr<GstSample>&& sample, const FloatSize& presentationSize)
-        : MediaSampleGStreamer(WTF::move(sample), presentationSize, { })
+        : MediaSampleGStreamer(WTF::move(sample), presentationSize, { }, std::nullopt)
         , m_frame(VideoFrameGStreamer::createWrappedSample(this->sample()))
     {
         m_image = m_frame->convertToImage();
