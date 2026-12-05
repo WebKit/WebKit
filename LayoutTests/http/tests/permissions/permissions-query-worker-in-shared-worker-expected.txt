@@ -1,0 +1,15 @@
+This test checks that Permissions::query() does not crash when called from a dedicated worker nested inside a shared worker, which has no associated page
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+Querying from a dedicated worker nested inside a shared worker
+PASS queryResult is "rejected: NotSupportedError"
+Querying from a dedicated worker owned by this page
+PASS queryResult is "resolved: prompt"
+Querying from this page
+PASS queryResult is "resolved: prompt"
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

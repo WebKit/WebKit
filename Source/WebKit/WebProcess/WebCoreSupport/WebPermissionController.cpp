@@ -91,8 +91,12 @@ void WebPermissionController::query(WebCore::ClientOrigin&& origin, WebCore::Per
 
     std::optional<WebPageProxyIdentifier> proxyIdentifier;
     if (source == WebCore::PermissionQuerySource::Window || source == WebCore::PermissionQuerySource::DedicatedWorker) {
-        ASSERT(page);
-        proxyIdentifier = WebPage::fromCorePage(*page)->webPageProxyIdentifier();
+        RefPtr webPage = page ? WebPage::fromCorePage(*page) : nullptr;
+        if (!webPage) {
+            completionHandler(std::nullopt);
+            return;
+        }
+        proxyIdentifier = webPage->webPageProxyIdentifier();
     }
 
     // Answered where the decision is enforced: the UI client could say granted and then have the
@@ -137,8 +141,10 @@ void WebPermissionController::notifyObserversIfNeeded(WebCore::PermissionName pe
             continue;
 
         query(WebCore::ClientOrigin { observer->origin() }, WebCore::PermissionDescriptor { permissionName }, protect(observer->page()), source, [weakObserver = WeakPtr { observer.get() }](auto newState) {
+            if (!newState)
+                return;
             CheckedPtr observer = weakObserver.get();
-            if (observer && newState != observer->currentState())
+            if (observer && *newState != observer->currentState())
                 observer->stateChanged(*newState);
         });
     }

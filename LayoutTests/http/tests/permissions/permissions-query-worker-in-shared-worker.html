@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="/js-test-resources/js-test.js"></script>
+</head>
+<body>
+<script>
+
+description("This test checks that Permissions::query() does not crash when called from a dedicated worker nested inside a shared worker, which has no associated page")
+
+jsTestIsAsync = true;
+
+var queryResult = null;
+
+function queryInNestedWorker()
+{
+    return new Promise((resolve) => {
+        var sharedWorker = new SharedWorker('resources/permissions-query-worker-in-shared-worker.js');
+        sharedWorker.port.onmessage = (message) => resolve(message.data);
+        sharedWorker.port.postMessage(1);
+    });
+}
+
+function queryInDedicatedWorker()
+{
+    return new Promise((resolve) => {
+        var worker = new Worker('resources/permissions-query-nested-worker.js');
+        worker.onmessage = (message) => resolve(message.data);
+        worker.postMessage(1);
+    });
+}
+
+async function queryInWindow()
+{
+    try {
+        var status = await navigator.permissions.query({ name: "geolocation" });
+        return "resolved: " + status.state;
+    } catch (error) {
+        return "rejected: " + error.name;
+    }
+}
+
+(async function () {
+    // A dedicated worker nested inside a shared worker runs in a page-less context, so the
+    // permission state cannot be resolved and the promise is rejected, rather than the
+    // WebContent process sending a permission query with no page identifier.
+    debug("Querying from a dedicated worker nested inside a shared worker");
+    queryResult = await queryInNestedWorker();
+    shouldBeEqualToString("queryResult", "rejected: NotSupportedError");
+
+    // Queries from contexts that do have a page must keep working.
+    debug("Querying from a dedicated worker owned by this page");
+    queryResult = await queryInDedicatedWorker();
+    shouldBeEqualToString("queryResult", "resolved: prompt");
+
+    debug("Querying from this page");
+    queryResult = await queryInWindow();
+    shouldBeEqualToString("queryResult", "resolved: prompt");
+
+    finishJSTest();
+})();
+
+</script>
+</body>
+</html>
