@@ -33,7 +33,8 @@ enum class ParserContentPolicy : uint8_t {
     AllowScriptingContent = 1 << 0,
     DoNotMarkAlreadyStarted = 1 << 1,
     AllowDeclarativeShadowRoots = 1 << 2,
-    AlwaysParseAsHTML = 1 << 3
+    AlwaysParseAsHTML = 1 << 3,
+    RunStreamingScripts = 1 << 4
 };
 
 constexpr OptionSet<ParserContentPolicy> DefaultParserContentPolicy = { ParserContentPolicy::AllowScriptingContent, ParserContentPolicy::AllowDeclarativeShadowRoots };
