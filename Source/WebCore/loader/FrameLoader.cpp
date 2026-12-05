@@ -1425,6 +1425,8 @@ void FrameLoader::updateURLAndHistory(const URL& newURL, RefPtr<SerializedScript
         history->pushState(WTF::move(stateObject), newURL.string());
         protect(client())->dispatchDidPushStateWithinPage();
     }
+
+    InspectorInstrumentation::didNavigateWithinPage(protect(m_frame));
 }
 
 // This does the same kind of work that didOpenURL does, except it relies on the fact
@@ -1509,6 +1511,7 @@ void FrameLoader::loadInSameDocument(URL&& url, RefPtr<SerializedScriptValue> st
     }
 
     m_client->dispatchDidNavigateWithinPage();
+    InspectorInstrumentation::didNavigateWithinPage(protect(m_frame));
 
     document->statePopped(stateObject ? stateObject.releaseNonNull() : SerializedScriptValue::nullValue());
     m_client->dispatchDidPopStateWithinPage();

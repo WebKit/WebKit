@@ -130,6 +130,7 @@ private:
     void domContentEventFired(double timestamp, WebCore::FrameIdentifier);
     void loadEventFired(double timestamp, WebCore::FrameIdentifier);
     void frameDetached(WebCore::FrameIdentifier);
+    void navigatedWithinDocument(IPC::Connection&, WebCore::FrameIdentifier, IPC::Untrusted<URL>&&, IPC::Untrusted<URL>&& baseURL);
 
     void removeAllRegisteredReceivers();
 

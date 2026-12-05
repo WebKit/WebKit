@@ -66,6 +66,7 @@ public:
     virtual void loadEventFired(WebCore::LocalFrame&) = 0;
     virtual void frameNavigated(WebCore::LocalFrame&) = 0;
     virtual void frameDetached(WebCore::LocalFrame&) = 0;
+    virtual void navigatedWithinDocument(WebCore::LocalFrame&) = 0;
     virtual void loaderDetachedFromFrame(WebCore::DocumentLoader&) = 0;
 
     // User preference / accessibility events

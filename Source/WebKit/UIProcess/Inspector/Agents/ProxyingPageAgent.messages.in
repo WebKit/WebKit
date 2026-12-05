@@ -35,4 +35,5 @@ messages -> Inspector::ProxyingPageAgent {
     DomContentEventFired(double timestamp, WebCore::FrameIdentifier frameID)
     LoadEventFired(double timestamp, WebCore::FrameIdentifier frameID)
     FrameDetached(WebCore::FrameIdentifier frameID)
+    NavigatedWithinDocument(WebCore::FrameIdentifier frameID, IPC::Untrusted<URL> url, IPC::Untrusted<URL> baseURL)
 }

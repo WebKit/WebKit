@@ -1119,6 +1119,14 @@ void InspectorInstrumentation::frameDetachedFromParentImpl(InstrumentingAgents& 
         pageProxy->frameDetached(frame);
 }
 
+void InspectorInstrumentation::didNavigateWithinPageImpl(InstrumentingAgents& instrumentingAgents, LocalFrame& frame)
+{
+    if (CheckedPtr pageProxy = instrumentingAgents.enabledPageProxy())
+        pageProxy->navigatedWithinDocument(frame);
+    else if (CheckedPtr pageAgent = instrumentingAgents.enabledPageAgent())
+        pageAgent->navigatedWithinDocument(frame);
+}
+
 void InspectorInstrumentation::didCommitLoadImpl(InstrumentingAgents& instrumentingAgents, LocalFrame& frame, DocumentLoader* loader)
 {
     if (!instrumentingAgents.developerExtrasEnabled()) [[likely]]

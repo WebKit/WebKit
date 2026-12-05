@@ -424,10 +424,11 @@ WI.NetworkManager = class NetworkManager extends WI.Object
         if (!WI.settings.sourceMapsEnabled.value)
             return;
 
-        // The baseURL could have come from a "//# sourceURL". Attempt to get a
-        // reasonable absolute URL for the base by using the main resource's URL.
-        if (WI.networkManager.mainFrame)
-            baseURL = absoluteURL(baseURL, WI.networkManager.mainFrame.url);
+        // The baseURL could have come from a "//# sourceURL". Attempt to get a reasonable absolute
+        // URL for the base by using the document URL of the frame that owns the source code.
+        let frame = originalSourceCode.parentFrame || originalSourceCode.resource?.parentFrame || this._mainFrame;
+        if (frame)
+            baseURL = absoluteURL(baseURL, frame.documentURL);
 
         if (sourceMapURL.startsWith("data:")) {
             this._loadAndParseSourceMap(sourceMapURL, baseURL, originalSourceCode);
@@ -663,6 +664,18 @@ WI.NetworkManager = class NetworkManager extends WI.Object
     }
 
     // PageObserver
+
+    frameDidNavigateWithinDocument(frameIdentifier, url, baseURL)
+    {
+        if (this._waitingForMainFrameResourceTreePayload)
+            return;
+
+        let frame = this.frameForIdentifier(frameIdentifier);
+        if (!frame)
+            return;
+
+        frame.navigatedWithinDocument(url, baseURL);
+    }
 
     frameDidNavigate(framePayload)
     {
