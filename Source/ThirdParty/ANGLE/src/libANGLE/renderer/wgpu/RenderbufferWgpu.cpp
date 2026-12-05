@@ -29,6 +29,7 @@ RenderbufferWgpu::~RenderbufferWgpu() {}
 
 void RenderbufferWgpu::onDestroy(const gl::Context *context)
 {
+    (void)recordSharedImageUpdates(context);
     setImageHelper(nullptr, true);
 }
 
@@ -49,6 +50,13 @@ angle::Result RenderbufferWgpu::setStorageMultisample(const gl::Context *context
                                                       gl::MultisamplingMode mode)
 {
     ASSERT(mode == gl::MultisamplingMode::Regular);
+
+    // An EGLImage target, or a source whose image the EGLImage kept, gets an image of its own.
+    if (mImage == nullptr || !mOwnsImage)
+    {
+        ANGLE_TRY(recordSharedImageUpdates(context));
+        setImageHelper(new webgpu::ImageHelper(), true);
+    }
 
     if (width == 0 || height == 0)
     {
@@ -72,6 +80,13 @@ angle::Result RenderbufferWgpu::setStorageMultisample(const gl::Context *context
                                 webgpuFormat.getActualImageFormatID(), contextWgpu->getDevice(),
                                 gl::LevelIndex(0), desc));
 
+    // The updates staged for the previous storage are lost with it. The new storage has no
+    // contents yet, so stage its robust resource initialization. The texture is new.
+    mImage->removeStagedUpdates(gl::LevelIndex(0));
+    mImage->stageRobustResourceClear(
+        gl::ImageIndex::Make2D(0), gl::Extents(width, height, 1), webgpuFormat.getIntendedFormat(),
+        webgpuFormat.getActualImageFormat(), webgpu::ImageHelper::Storage::New);
+
     return angle::Result::Continue;
 }
 
@@ -79,6 +94,7 @@ angle::Result RenderbufferWgpu::setStorageEGLImageTarget(const gl::Context *cont
                                                          egl::Image *image)
 {
     ImageWgpu *imageWgpu = webgpu::GetImpl(image);
+    ANGLE_TRY(recordSharedImageUpdates(context));
     setImageHelper(imageWgpu->getImage(), false);
     ASSERT(mImage->isInitialized());
 
@@ -89,7 +105,8 @@ angle::Result RenderbufferWgpu::initializeContents(const gl::Context *context,
                                                    GLenum binding,
                                                    const gl::ImageIndex &imageIndex)
 {
-    UNIMPLEMENTED();
+    // The clear of robust resource initialization is staged when the storage is allocated
+    // (setStorageMultisample()) or the attachment invalidated (FramebufferWgpu::invalidate()).
     return angle::Result::Continue;
 }
 
@@ -114,8 +131,23 @@ angle::Result RenderbufferWgpu::getAttachmentRenderTarget(const gl::Context *con
 
 void RenderbufferWgpu::releaseOwnershipOfImage(const gl::Context *context)
 {
+    // The renderbuffer is the source of an EGLImage and stops using the image, which the EGLImage
+    // keeps.
+    if (mImage->isInitialized())
+    {
+        (void)mImage->flushStagedUpdates(webgpu::GetImpl(context));
+    }
     mOwnsImage = false;
     setImageHelper(nullptr, true);
+}
+
+angle::Result RenderbufferWgpu::recordSharedImageUpdates(const gl::Context *context)
+{
+    if (mOwnsImage || mImage == nullptr || !mImage->isInitialized() || context == nullptr)
+    {
+        return angle::Result::Continue;
+    }
+    return mImage->flushStagedUpdates(webgpu::GetImpl(context));
 }
 
 void RenderbufferWgpu::onSubjectStateChange(angle::SubjectIndex index,

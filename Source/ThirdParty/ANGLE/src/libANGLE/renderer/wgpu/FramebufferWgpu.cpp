@@ -38,14 +38,14 @@ angle::Result FramebufferWgpu::discard(const gl::Context *context,
                                        size_t count,
                                        const GLenum *attachments)
 {
-    return angle::Result::Continue;
+    return invalidateImpl(context, count, attachments, nullptr);
 }
 
 angle::Result FramebufferWgpu::invalidate(const gl::Context *context,
                                           size_t count,
                                           const GLenum *attachments)
 {
-    return angle::Result::Continue;
+    return invalidateImpl(context, count, attachments, nullptr);
 }
 
 angle::Result FramebufferWgpu::invalidateSub(const gl::Context *context,
@@ -53,6 +53,93 @@ angle::Result FramebufferWgpu::invalidateSub(const gl::Context *context,
                                              const GLenum *attachments,
                                              const gl::Rectangle &area)
 {
+    // The invalidated region of an attachment may keep its contents (OpenGL ES 3.0 section 4.5),
+    // so a region that doesn't cover an attachment entirely leaves it as is.
+    return invalidateImpl(context, count, attachments, &area);
+}
+
+angle::Result FramebufferWgpu::invalidateImpl(const gl::Context *context,
+                                              size_t count,
+                                              const GLenum *attachments,
+                                              const gl::Rectangle *area)
+{
+    // The contents of the invalidated attachments become undefined (OpenGL ES 3.0 section 4.5).
+    // With robust resource initialization they read the initialization values instead. The clear is
+    // staged, so that the next render pass into the attachment can do it with its load operations,
+    // and every other use of the image records it first. Staging the clear makes the framebuffers
+    // that use the image record it at their next sync, which also ends the current render pass.
+    if (!context->isRobustResourceInitEnabled())
+    {
+        return angle::Result::Continue;
+    }
+
+    gl::DrawBufferMask invalidateColor;
+    bool invalidateDepth   = false;
+    bool invalidateStencil = false;
+    for (size_t i = 0; i < count; ++i)
+    {
+        const GLenum attachment = ANGLE_UNSAFE_TODO(attachments[i]);
+        switch (attachment)
+        {
+            case GL_COLOR:
+                invalidateColor.set(0);
+                break;
+            case GL_DEPTH:
+            case GL_DEPTH_ATTACHMENT:
+                invalidateDepth = true;
+                break;
+            case GL_STENCIL:
+            case GL_STENCIL_ATTACHMENT:
+                invalidateStencil = true;
+                break;
+            case GL_DEPTH_STENCIL_ATTACHMENT:
+                invalidateDepth   = true;
+                invalidateStencil = true;
+                break;
+            default:
+                ASSERT(attachment >= GL_COLOR_ATTACHMENT0 &&
+                       attachment < GL_COLOR_ATTACHMENT0 + gl::IMPLEMENTATION_MAX_DRAW_BUFFERS);
+                invalidateColor.set(attachment - GL_COLOR_ATTACHMENT0);
+                break;
+        }
+    }
+
+    auto stageClear = [area](RenderTargetWgpu *renderTarget, bool clearDepth, bool clearStencil) {
+        webgpu::ImageHelper *image = renderTarget ? renderTarget->getImage() : nullptr;
+        if (image == nullptr || !image->isInitialized())
+        {
+            return;
+        }
+        if (area != nullptr)
+        {
+            const WGPUExtent3D size = image->getLevelSize(renderTarget->getLevelIndex());
+            const bool coversAttachment =
+                area->x <= 0 && area->y <= 0 &&
+                static_cast<int64_t>(area->x) + area->width >= static_cast<int64_t>(size.width) &&
+                static_cast<int64_t>(area->y) + area->height >= static_cast<int64_t>(size.height);
+            if (!coversAttachment)
+            {
+                return;
+            }
+        }
+        image->stageRobustResourceClearOfLayer(renderTarget->getGlLevel(), renderTarget->getLayer(),
+                                               clearDepth, clearStencil);
+    };
+
+    for (size_t colorIndexGL : invalidateColor)
+    {
+        stageClear(mRenderTargetCache.getColors()[colorIndexGL], false, false);
+    }
+
+    // Only the invalidated aspects of a packed depth/stencil image are cleared, and only those
+    // that are attached.
+    invalidateDepth   = invalidateDepth && mState.hasDepth();
+    invalidateStencil = invalidateStencil && mState.hasStencil();
+    if (invalidateDepth || invalidateStencil)
+    {
+        stageClear(mRenderTargetCache.getDepthStencil(), invalidateDepth, invalidateStencil);
+    }
+
     return angle::Result::Continue;
 }
 
@@ -138,10 +225,9 @@ angle::Result FramebufferWgpu::clearImpl(const gl::Context *context,
 
     if (clearWithDraw)
     {
-        // Flush any deferred clears so that they do not overwrite this clearWithDraw.
-        // TODO(anglebug.com/474131922): in the future this should just start a render pass for the
-        // draw call to be added to.
-        ANGLE_TRY(flushDeferredClears(contextWgpu));
+        // The draw of the clear comes after the updates staged for the attachments, such as their
+        // robust resource initialization. The sync of the clear doesn't record them.
+        ANGLE_TRY(flushAttachmentUpdates(context, mState.getColorAttachmentsMask(), true));
 
         // If a scissor, need to flip the clearArea if this framebuffer is flipped.
         if (mFlipY)
@@ -173,71 +259,76 @@ angle::Result FramebufferWgpu::clearImpl(const gl::Context *context,
         return contextWgpu->getUtils()->clear(contextWgpu, std::move(clearParams));
     }
 
-    webgpu::PackedRenderPassDescriptor clearRenderPassDesc;
-
-    for (size_t enabledDrawBuffer : clearColorBuffers)
+    // The clear overwrites the cleared aspects of the attachments entirely, so the updates staged
+    // for them before it are dropped, as a staged update drops those that it overwrites
+    // (ImageHelper::removeStagedUpdatesSupersededBy()).
+    for (size_t colorIndexGL : clearColorBuffers)
     {
-        clearRenderPassDesc.colorAttachments.push_back(webgpu::CreateNewClearColorAttachment(
-            getClearColorWithCorrectAlpha(clearColorValue, enabledDrawBuffer),
-            WGPU_DEPTH_SLICE_UNDEFINED,
-            mRenderTargetCache.getColorDraw(mState, enabledDrawBuffer)->getTextureView()));
+        mRenderTargetCache.getColorDraw(mState, colorIndexGL)
+            ->removeImageStagedUpdatesSupersededByClear(false, false);
+    }
+    if (clearDepth || clearStencil)
+    {
+        mRenderTargetCache.getDepthStencil()->removeImageStagedUpdatesSupersededByClear(
+            clearDepth, clearStencil);
+    }
+
+    // Clear with the load operations of the render pass of the framebuffer, with all its
+    // attachments, as for a draw (startNewRenderPass()). The render pass loads the attachments that
+    // are not cleared, or does the staged clears that it can do with its load operations, and
+    // records the other updates staged for them before it. The next draw continues it instead of
+    // starting another one. If a clear started the current render pass and it has no command yet,
+    // its load operations are changed instead (as in
+    // FramebufferMtl::clearWithLoadOpRenderPassStarted()), unless updates are staged for the
+    // attachments, which come after that render pass.
+    webgpu::PackedRenderPassDescriptor *renderPassDesc =
+        contextWgpu->getRenderPassDescForLoadOpClear();
+    if (renderPassDesc == nullptr ||
+        !webgpu::HaveSameAttachments(*renderPassDesc, createRenderPassDesc()) ||
+        hasAttachmentStagedUpdates())
+    {
+        ANGLE_TRY(startNewRenderPass(contextWgpu));
+        contextWgpu->setDrawsContinueRenderPass();
+        renderPassDesc = contextWgpu->getRenderPassDescForLoadOpClear();
+        ASSERT(renderPassDesc != nullptr);
+    }
+
+    // Each clear sets the cleared buffers to the clear values (OpenGL ES 3.0 section 4.2.3), so the
+    // cleared attachments get this clear's values. The other attachments keep their load
+    // operations, which may be the clears of an earlier clear.
+    ASSERT((clearColorBuffers & mState.getColorAttachmentsMask()) == clearColorBuffers);
+    size_t colorAttachmentIndex = 0;
+    for (size_t colorIndexGL : mState.getColorAttachmentsMask())
+    {
+        if (clearColorBuffers.test(colorIndexGL))
+        {
+            webgpu::PackedRenderPassColorAttachment &colorAttachment =
+                renderPassDesc->colorAttachments[colorAttachmentIndex];
+            colorAttachment.loadOp = WGPULoadOp_Clear;
+            colorAttachment.clearValue =
+                getClearColorWithCorrectAlpha(clearColorValue, colorIndexGL);
+        }
+        ++colorAttachmentIndex;
     }
 
     if (clearDepth || clearStencil)
     {
-        clearRenderPassDesc.depthStencilAttachment = webgpu::CreateNewClearDepthStencilAttachment(
-            clearDepthValue, clearStencilValue,
-            mRenderTargetCache.getDepthStencil()->getTextureView(), clearDepth, clearStencil);
-    }
-
-    // Attempt to end a render pass if one has already been started.
-    bool isActiveRenderPass =
-        mCurrentRenderPassDesc != clearRenderPassDesc || contextWgpu->hasActiveRenderPass();
-
-    if (mDeferredClears.any())
-    {
-        // Merge the current clear command with any deferred clears. This is to keep the clear paths
-        // simpler so they only need to consider the current or the deferred clears.
-        mergeClearWithDeferredClears(clearColorValue, clearColorBuffers, clearDepthValue,
-                                     clearStencilValue, clearColor, clearDepth, clearStencil);
-        if (isActiveRenderPass)
+        ASSERT(renderPassDesc->depthStencilAttachment.has_value());
+        webgpu::PackedRenderPassDepthStencilAttachment &dsAttachment =
+            renderPassDesc->depthStencilAttachment.value();
+        if (clearDepth)
         {
-            ANGLE_TRY(flushDeferredClears(contextWgpu));
+            ASSERT(!dsAttachment.depthReadOnly);
+            dsAttachment.depthLoadOp     = WGPULoadOp_Clear;
+            dsAttachment.depthClearValue = clearDepthValue;
         }
-        else
+        if (clearStencil)
         {
-            for (size_t colorIndexGL : mDeferredClears.getColorMask())
-            {
-                RenderTargetWgpu *renderTarget =
-                    mRenderTargetCache.getColorDraw(mState, colorIndexGL);
-                webgpu::ClearValues deferredClearValue;
-                deferredClearValue = mDeferredClears[colorIndexGL];
-                renderTarget->getImage()->stageClear(renderTarget->getGlLevel(), deferredClearValue,
-                                                     false, false);
-            }
-            if (mDeferredClears.hasDepth() || mDeferredClears.hasStencil())
-            {
-                webgpu::ClearValues dsClearValue = {};
-                dsClearValue.depthValue          = mDeferredClears.getDepthValue();
-                dsClearValue.stencilValue        = mDeferredClears.getStencilValue();
-                RenderTargetWgpu *renderTarget   = mRenderTargetCache.getDepthStencil();
-                renderTarget->getImage()->stageClear(renderTarget->getGlLevel(), dsClearValue,
-                                                     mDeferredClears.hasDepth(),
-                                                     mDeferredClears.hasStencil());
-            }
-            mDeferredClears.reset();
+            ASSERT(!dsAttachment.stencilReadOnly);
+            dsAttachment.stencilLoadOp     = WGPULoadOp_Clear;
+            dsAttachment.stencilClearValue = clearStencilValue;
         }
-        return angle::Result::Continue;
     }
-
-    if (isActiveRenderPass)
-    {
-        ANGLE_TRY(contextWgpu->endRenderPass(webgpu::RenderPassClosureReason::NewRenderPass));
-    }
-
-    mCurrentRenderPassDesc = std::move(clearRenderPassDesc);
-    ANGLE_TRY(contextWgpu->startRenderPass(mCurrentRenderPassDesc));
-    ANGLE_TRY(contextWgpu->endRenderPass(webgpu::RenderPassClosureReason::NewRenderPass));
     return angle::Result::Continue;
 }
 
@@ -356,8 +447,6 @@ angle::Result FramebufferWgpu::readPixels(const gl::Context *context,
 
     ContextWgpu *contextWgpu = GetImplAs<ContextWgpu>(context);
 
-    ANGLE_TRY(flushDeferredClears(contextWgpu));
-
     GLuint outputSkipBytes = 0;
     PackPixelsParams params;
     ANGLE_TRY(webgpu::ImageHelper::getReadPixelsParams(contextWgpu, pack, packBuffer, format, type,
@@ -374,6 +463,10 @@ angle::Result FramebufferWgpu::readPixels(const gl::Context *context,
 
     RenderTargetWgpu *readRT = getReadPixelsRenderTarget();
     uint32_t layer           = readRT->getLayer();
+
+    // The read comes after the updates staged for the attachment. The sync of the framebuffer may
+    // have left them staged, as for a draw or a clear that records nothing.
+    ANGLE_TRY(readRT->flushImageStagedUpdates(contextWgpu));
 
     webgpu::ImageHelper *sourceImageHelper = readRT->getImage();
     ANGLE_UNSAFE_TODO(ANGLE_TRY(
@@ -404,10 +497,6 @@ angle::Result FramebufferWgpu::blit(const gl::Context *context,
     {
         scissor = &context->getState().getScissor();
     }
-
-    // Flush any deferred clears on the read and draw framebuffers.
-    ANGLE_TRY(readFBOWgpu->flushDeferredClears(contextWgpu));
-    ANGLE_TRY(flushDeferredClears(contextWgpu));
 
     if (blitColor)
     {
@@ -466,6 +555,10 @@ angle::Result FramebufferWgpu::blit(const gl::Context *context,
             }
             else
             {
+                // The other blits record the updates staged for both images first
+                // (getBlitImageAndSize()).
+                ANGLE_TRY(readRT->getImage()->flushStagedUpdates(contextWgpu));
+                ANGLE_TRY(drawRT->getImage()->flushStagedUpdates(contextWgpu));
                 UNIMPLEMENTED();
             }
         }
@@ -576,29 +669,19 @@ angle::Result FramebufferWgpu::syncState(const gl::Context *context,
         }
     }
 
-    // Like in Vulkan, defer clears for draw framebuffer ops as well as clears to read framebuffer
-    // attachments that are not taking part in a blit operation.
-    ASSERT(mDeferredClears.empty());
-
-    const bool isBlitCommand     = command >= gl::Command::Blit && command <= gl::Command::BlitAll;
-    bool deferColorClears        = binding == GL_DRAW_FRAMEBUFFER;
-    bool deferDepthStencilClears = binding == GL_DRAW_FRAMEBUFFER;
-    if (binding == GL_READ_FRAMEBUFFER && isBlitCommand)
+    // A draw or a clear records the updates staged for the attachments when it starts the render
+    // pass, which does the clears of whole attachments with its load operations
+    // (startNewRenderPass()). The render pass is ended below, so the draw starts a new one. A clear
+    // with a draw records them before it (clearImpl()). A draw or a clear that records nothing,
+    // such as a clear whose scissor intersects no pixel, leaves them staged, and the dirty bits are
+    // consumed. So every other use of an attachment records the updates staged for it itself,
+    // such as readPixels(), blit() and the copies, and doesn't rely on this sync.
+    if (binding != GL_DRAW_FRAMEBUFFER ||
+        (command != gl::Command::Draw && command != gl::Command::Clear))
     {
-        uint32_t blitMask =
-            static_cast<uint32_t>(command) - static_cast<uint32_t>(gl::Command::Blit);
-        if ((blitMask & gl::CommandBlitBufferColor) == 0)
-        {
-            deferColorClears = true;
-        }
-        if ((blitMask & (gl::CommandBlitBufferDepth | gl::CommandBlitBufferStencil)) == 0)
-        {
-            deferDepthStencilClears = true;
-        }
+        ANGLE_TRY(
+            flushAttachmentUpdates(context, dirtyColorAttachments, dirtyDepthStencilAttachment));
     }
-
-    ANGLE_TRY(flushAttachmentUpdates(context, dirtyColorAttachments, dirtyDepthStencilAttachment,
-                                     deferColorClears, deferDepthStencilClears));
 
     // Notify the ContextWgpu to update the pipeline desc or restart the renderpass
     ANGLE_TRY(contextWgpu->onFramebufferChange(this, command));
@@ -618,32 +701,7 @@ RenderTargetWgpu *FramebufferWgpu::getReadPixelsRenderTarget() const
     return mRenderTargetCache.getColorRead(mState);
 }
 
-void FramebufferWgpu::addNewColorAttachments(
-    std::vector<webgpu::PackedRenderPassColorAttachment> newColorAttachments)
-{
-    if (!mNewRenderPassDesc.has_value())
-    {
-        mNewRenderPassDesc = webgpu::PackedRenderPassDescriptor();
-    }
-
-    for (webgpu::PackedRenderPassColorAttachment &colorAttachment : newColorAttachments)
-    {
-        mNewRenderPassDesc->colorAttachments.push_back(colorAttachment);
-    }
-}
-
-void FramebufferWgpu::updateDepthStencilAttachment(
-    webgpu::PackedRenderPassDepthStencilAttachment newRenderPassDepthStencilAttachment)
-{
-    if (!mNewRenderPassDesc.has_value())
-    {
-        mNewRenderPassDesc = webgpu::PackedRenderPassDescriptor();
-    }
-    mNewRenderPassDesc->depthStencilAttachment = std::move(newRenderPassDepthStencilAttachment);
-}
-
 angle::Result FramebufferWgpu::flushOneColorAttachmentUpdate(const gl::Context *context,
-                                                             bool deferClears,
                                                              uint32_t colorIndexGL)
 {
     ContextWgpu *contextWgpu           = GetImplAs<ContextWgpu>(context);
@@ -653,15 +711,7 @@ angle::Result FramebufferWgpu::flushOneColorAttachmentUpdate(const gl::Context *
     drawRenderTarget = mRenderTargetCache.getColorDraw(mState, colorIndexGL);
     if (drawRenderTarget)
     {
-        if (deferClears)
-        {
-            ANGLE_TRY(drawRenderTarget->flushImageStagedUpdates(contextWgpu, &mDeferredClears,
-                                                                colorIndexGL));
-        }
-        else
-        {
-            ANGLE_TRY(drawRenderTarget->flushImageStagedUpdates(contextWgpu, nullptr, 0));
-        }
+        ANGLE_TRY(drawRenderTarget->flushImageStagedUpdates(contextWgpu));
     }
 
     if (mState.getReadBufferState() != GL_NONE && mState.getReadIndex() == colorIndexGL)
@@ -669,7 +719,7 @@ angle::Result FramebufferWgpu::flushOneColorAttachmentUpdate(const gl::Context *
         readRenderTarget = mRenderTargetCache.getColorRead(mState);
         if (readRenderTarget && readRenderTarget != drawRenderTarget)
         {
-            ANGLE_TRY(readRenderTarget->flushImageStagedUpdates(contextWgpu, nullptr, 0));
+            ANGLE_TRY(readRenderTarget->flushImageStagedUpdates(contextWgpu));
         }
     }
 
@@ -678,14 +728,11 @@ angle::Result FramebufferWgpu::flushOneColorAttachmentUpdate(const gl::Context *
 
 angle::Result FramebufferWgpu::flushAttachmentUpdates(const gl::Context *context,
                                                       gl::DrawBufferMask dirtyColorAttachments,
-                                                      bool dirtyDepthStencilAttachment,
-                                                      bool deferColorClears,
-                                                      bool deferDepthStencilClears)
+                                                      bool dirtyDepthStencilAttachment)
 {
     for (size_t colorIndexGL : dirtyColorAttachments)
     {
-        ANGLE_TRY(flushOneColorAttachmentUpdate(context, deferColorClears,
-                                                static_cast<uint32_t>(colorIndexGL)));
+        ANGLE_TRY(flushOneColorAttachmentUpdate(context, static_cast<uint32_t>(colorIndexGL)));
     }
 
     ContextWgpu *contextWgpu         = GetImplAs<ContextWgpu>(context);
@@ -693,81 +740,90 @@ angle::Result FramebufferWgpu::flushAttachmentUpdates(const gl::Context *context
 
     if (depthStencilRt && dirtyDepthStencilAttachment)
     {
-        if (deferDepthStencilClears)
-        {
-            // The underlying ImageHelper will check if a clear has a stencil value and store the
-            // deferred clear in the correct index.
-            ANGLE_TRY(depthStencilRt->flushImageStagedUpdates(contextWgpu, &mDeferredClears,
-                                                              webgpu::kUnpackedDepthIndex));
-        }
-        else
-        {
-            ANGLE_TRY(depthStencilRt->flushImageStagedUpdates(contextWgpu, nullptr, 0));
-        }
+        ANGLE_TRY(depthStencilRt->flushImageStagedUpdates(contextWgpu));
     }
 
-    // If we added any new attachments, we start a render pass to fully flush the updates.
-    if (mNewRenderPassDesc.has_value())
-    {
-        ANGLE_TRY(startRenderPassNewAttachments(contextWgpu));
-    }
     return angle::Result::Continue;
 }
 
-angle::Result FramebufferWgpu::flushDeferredClears(ContextWgpu *contextWgpu)
+bool FramebufferWgpu::hasAttachmentStagedUpdates() const
 {
-    if (mDeferredClears.empty())
-    {
-        return angle::Result::Continue;
-    }
-    ANGLE_TRY(contextWgpu->endRenderPass(webgpu::RenderPassClosureReason::NewRenderPass));
-
-    webgpu::PackedRenderPassDescriptor clearRenderPassDesc;
     for (size_t colorIndexGL : mState.getColorAttachmentsMask())
     {
-        if (!mDeferredClears.test(colorIndexGL))
+        if (mRenderTargetCache.getColorDraw(mState, colorIndexGL)->hasImageStagedUpdates())
         {
-            continue;
+            return true;
         }
-        clearRenderPassDesc.colorAttachments.push_back(webgpu::CreateNewClearColorAttachment(
-            mDeferredClears[colorIndexGL].clearColor, mDeferredClears[colorIndexGL].depthSlice,
-            mRenderTargetCache.getColorDraw(mState, colorIndexGL)->getTextureView()));
     }
-    if (mRenderTargetCache.getDepthStencil() &&
-        (mDeferredClears.hasDepth() || mDeferredClears.hasStencil()))
-    {
-        clearRenderPassDesc.depthStencilAttachment = webgpu::CreateNewClearDepthStencilAttachment(
-            mDeferredClears.getDepthValue(), mDeferredClears.getStencilValue(),
-            mRenderTargetCache.getDepthStencil()->getTextureView(), !mDeferredClears.hasDepth(),
-            !mDeferredClears.hasStencil());
-    }
-
-    mCurrentRenderPassDesc = std::move(clearRenderPassDesc);
-    ANGLE_TRY(contextWgpu->startRenderPass(mCurrentRenderPassDesc));
-    ANGLE_TRY(contextWgpu->endRenderPass(webgpu::RenderPassClosureReason::NewRenderPass));
-
-    mDeferredClears.reset();
-
-    return angle::Result::Continue;
-}
-
-angle::Result FramebufferWgpu::startRenderPassNewAttachments(ContextWgpu *contextWgpu)
-{
-    // Flush out a render pass if there is an active one.
-    ANGLE_TRY(contextWgpu->endRenderPass(webgpu::RenderPassClosureReason::NewRenderPass));
-
-    ASSERT(mNewRenderPassDesc.has_value());
-    mCurrentRenderPassDesc = std::move(mNewRenderPassDesc.value());
-    mNewRenderPassDesc.reset();
-
-    ANGLE_TRY(contextWgpu->startRenderPass(mCurrentRenderPassDesc));
-    return angle::Result::Continue;
+    RenderTargetWgpu *depthStencil = mRenderTargetCache.getDepthStencil();
+    return depthStencil && depthStencil->hasImageStagedUpdates();
 }
 
 angle::Result FramebufferWgpu::startNewRenderPass(ContextWgpu *contextWgpu)
 {
     ANGLE_TRY(contextWgpu->endRenderPass(webgpu::RenderPassClosureReason::NewRenderPass));
 
+    webgpu::PackedRenderPassDescriptor newRenderPass = createRenderPassDesc();
+    ANGLE_TRY(flushAttachmentUpdatesForRenderPass(contextWgpu, &newRenderPass));
+    ANGLE_TRY(contextWgpu->startRenderPass(newRenderPass));
+
+    return angle::Result::Continue;
+}
+
+angle::Result FramebufferWgpu::flushAttachmentUpdatesForRenderPass(
+    ContextWgpu *contextWgpu,
+    webgpu::PackedRenderPassDescriptor *renderPassDesc)
+{
+    // Record the updates staged for the attachments before the render pass. When all the updates of
+    // an attachment are clears of the whole attachment, such as its robust resource initialization,
+    // the render pass does the last one with its load operations instead.
+    size_t colorAttachmentIndex = 0;
+    for (size_t colorIndexGL : mState.getColorAttachmentsMask())
+    {
+        RenderTargetWgpu *renderTarget = mRenderTargetCache.getColorDraw(mState, colorIndexGL);
+        std::optional<webgpu::ClearUpdate> loadOpClear;
+        ANGLE_TRY(renderTarget->flushImageStagedUpdatesForRenderPass(
+            contextWgpu, /*renderPassHasDepth=*/false, /*renderPassHasStencil=*/false,
+            &loadOpClear));
+        if (loadOpClear.has_value())
+        {
+            webgpu::PackedRenderPassColorAttachment &colorAttachment =
+                renderPassDesc->colorAttachments[colorAttachmentIndex];
+            colorAttachment.loadOp     = WGPULoadOp_Clear;
+            colorAttachment.clearValue = loadOpClear->clearValues.clearColor;
+        }
+        ++colorAttachmentIndex;
+    }
+    if (RenderTargetWgpu *renderTarget = mRenderTargetCache.getDepthStencil())
+    {
+        // The depth and stencil aspects load separately. An aspect that the clear doesn't clear
+        // keeps its load operation.
+        std::optional<webgpu::ClearUpdate> loadOpClear;
+        ANGLE_TRY(renderTarget->flushImageStagedUpdatesForRenderPass(
+            contextWgpu, mState.hasDepth(), mState.hasStencil(), &loadOpClear));
+
+        ASSERT(renderPassDesc->depthStencilAttachment.has_value());
+        webgpu::PackedRenderPassDepthStencilAttachment &dsAttachment =
+            renderPassDesc->depthStencilAttachment.value();
+        if (loadOpClear.has_value() && loadOpClear->hasDepth)
+        {
+            ASSERT(mState.hasDepth());
+            dsAttachment.depthLoadOp     = WGPULoadOp_Clear;
+            dsAttachment.depthClearValue = loadOpClear->clearValues.depthValue;
+        }
+        if (loadOpClear.has_value() && loadOpClear->hasStencil)
+        {
+            ASSERT(mState.hasStencil());
+            dsAttachment.stencilLoadOp     = WGPULoadOp_Clear;
+            dsAttachment.stencilClearValue = loadOpClear->clearValues.stencilValue;
+        }
+    }
+
+    return angle::Result::Continue;
+}
+
+webgpu::PackedRenderPassDescriptor FramebufferWgpu::createRenderPassDesc() const
+{
     webgpu::PackedRenderPassDescriptor newRenderPass;
     for (size_t colorIndexGL : mState.getColorAttachmentsMask())
     {
@@ -776,17 +832,7 @@ angle::Result FramebufferWgpu::startNewRenderPass(ContextWgpu *contextWgpu)
             mRenderTargetCache.getColorDraw(mState, colorIndexGL)->getTextureView();
         colorAttachment.depthSlice = WGPU_DEPTH_SLICE_UNDEFINED;
         colorAttachment.storeOp    = WGPUStoreOp_Store;
-
-        if (mDeferredClears.test(colorIndexGL))
-        {
-            colorAttachment.loadOp     = WGPULoadOp_Clear;
-            colorAttachment.clearValue = mDeferredClears[colorIndexGL].clearColor;
-            mDeferredClears.reset(colorIndexGL);
-        }
-        else
-        {
-            colorAttachment.loadOp = WGPULoadOp_Load;
-        }
+        colorAttachment.loadOp     = WGPULoadOp_Load;
 
         newRenderPass.colorAttachments.push_back(colorAttachment);
     }
@@ -797,52 +843,10 @@ angle::Result FramebufferWgpu::startNewRenderPass(ContextWgpu *contextWgpu)
                 mRenderTargetCache.getDepthStencil()->getTextureView(), mState.hasDepth(),
                 mState.hasStencil());
 
-        if (mDeferredClears.hasDepth())
-        {
-            dsAttachment.depthLoadOp     = WGPULoadOp_Clear;
-            dsAttachment.depthClearValue = mDeferredClears.getDepthValue();
-            mDeferredClears.reset(webgpu::kUnpackedDepthIndex);
-        }
-        if (mDeferredClears.hasStencil())
-        {
-            dsAttachment.stencilLoadOp     = WGPULoadOp_Clear;
-            dsAttachment.stencilClearValue = mDeferredClears.getStencilValue();
-            mDeferredClears.reset(webgpu::kUnpackedStencilIndex);
-        }
-
         newRenderPass.depthStencilAttachment = dsAttachment;
     }
 
-    mCurrentRenderPassDesc = std::move(newRenderPass);
-    ANGLE_TRY(contextWgpu->startRenderPass(mCurrentRenderPassDesc));
-
-    return angle::Result::Continue;
-}
-
-void FramebufferWgpu::mergeClearWithDeferredClears(const gl::ColorF &clearValue,
-                                                   gl::DrawBufferMask clearColorBuffers,
-                                                   float depthValue,
-                                                   uint32_t stencilValue,
-                                                   bool clearColor,
-                                                   bool clearDepth,
-                                                   bool clearStencil)
-{
-    for (size_t enabledDrawBuffer : clearColorBuffers)
-    {
-        mDeferredClears.store(static_cast<uint32_t>(enabledDrawBuffer),
-                              {getClearColorWithCorrectAlpha(clearValue, enabledDrawBuffer),
-                               WGPU_DEPTH_SLICE_UNDEFINED, 0, 0});
-    }
-    if (clearDepth)
-    {
-        mDeferredClears.store(webgpu::kUnpackedDepthIndex,
-                              {gl::ColorF(), WGPU_DEPTH_SLICE_UNDEFINED, depthValue, 0});
-    }
-    if (clearStencil)
-    {
-        mDeferredClears.store(webgpu::kUnpackedStencilIndex,
-                              {gl::ColorF(), WGPU_DEPTH_SLICE_UNDEFINED, 0, stencilValue});
-    }
+    return newRenderPass;
 }
 
 gl::Rectangle FramebufferWgpu::getReadArea(const gl::Context *context,

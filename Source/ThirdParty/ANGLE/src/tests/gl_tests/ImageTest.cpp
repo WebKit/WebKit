@@ -16334,6 +16334,374 @@ TEST_P(ImageTest, CreateImageWithNonCurrentContextTwoThreads)
     ASSERT_NE(currentStep, Step::Abort);
 }
 
+#if defined(ANGLE_ENABLE_WGPU)
+// With robust resource initialization, the WebGPU back end stages the initialization of an
+// invalidated framebuffer attachment on its image, until the next use of the image records it. An
+// EGLImage of a WebGPU texture is also read outside of GL, so an EGLImage target that stops using
+// the image records the updates staged for it, and they come before the work that is submitted
+// next. The tests attach an EGLImage target of a WebGPU texture that holds red to a framebuffer,
+// release the target, and read the texture through WebGPU.
+class ImageTestWebGPURobustInit : public ImageTest
+{
+  protected:
+    static constexpr uint32_t kSize = 4;
+
+    enum class Target
+    {
+        Texture,
+        Renderbuffer,
+    };
+
+    enum class Release
+    {
+        // The target is bound to another EGLImage.
+        Rebind,
+        // The target is given storage of its own.
+        Respecify,
+        // The target is deleted.
+        Delete,
+    };
+
+    ImageTestWebGPURobustInit() { setRobustResourceInit(true); }
+
+    // The tests use none of the programs of ImageTest.
+    void testSetUp() override {}
+    void testTearDown() override {}
+
+    void createRedWebGPUTextureImage(WGPUTexture *textureOut, EGLImageKHR *imageOut)
+    {
+        std::vector<GLubyte> data;
+        for (uint32_t i = 0; i < kSize * kSize; ++i)
+        {
+            data.insert(data.end(), {255, 0, 0, 255});
+        }
+        WGPUTextureDescriptor desc = WGPU_TEXTURE_DESCRIPTOR_INIT;
+        desc.usage     = WGPUTextureUsage_CopySrc | WGPUTextureUsage_CopyDst |
+                         WGPUTextureUsage_RenderAttachment | WGPUTextureUsage_TextureBinding;
+        desc.dimension = WGPUTextureDimension_2D;
+        desc.size      = {kSize, kSize, 1};
+        desc.format    = WGPUTextureFormat_RGBA8Unorm;
+        const EGLint attribs[] = {EGL_NONE};
+        createEGLImageWebGPUTextureClientBufferSource(desc, attribs, data, kSize * 4, textureOut,
+                                                      imageOut);
+    }
+
+    // Reads the texture through WebGPU, after the work that GL has submitted.
+    std::vector<GLColor> readWebGPUTexture(WGPUTexture texture)
+    {
+        constexpr uint32_t kBytesPerRow = 256;
+
+        const DawnProcTable &wgpu = getWebGPUProcs();
+        WGPUDevice device         = getWebGPUDevice();
+        EGLAttrib eglDevice       = 0;
+        EXPECT_EGL_TRUE(
+            eglQueryDisplayAttribEXT(getEGLWindow()->getDisplay(), EGL_DEVICE_EXT, &eglDevice));
+        EGLAttrib adapterAttrib = 0;
+        EXPECT_EGL_TRUE(eglQueryDeviceAttribEXT(reinterpret_cast<EGLDeviceEXT>(eglDevice),
+                                                EGL_WEBGPU_ADAPTER_ANGLE, &adapterAttrib));
+        WGPUAdapter adapter   = reinterpret_cast<WGPUAdapter>(adapterAttrib);
+        WGPUInstance instance = wgpu.adapterGetInstance(adapter);
+
+        WGPUBufferDescriptor bufferDesc = WGPU_BUFFER_DESCRIPTOR_INIT;
+        bufferDesc.size                 = kBytesPerRow * kSize;
+        bufferDesc.usage                = WGPUBufferUsage_MapRead | WGPUBufferUsage_CopyDst;
+        WGPUBuffer buffer               = wgpu.deviceCreateBuffer(device, &bufferDesc);
+
+        WGPUCommandEncoder encoder   = wgpu.deviceCreateCommandEncoder(device, nullptr);
+        WGPUTexelCopyTextureInfo src = WGPU_TEXEL_COPY_TEXTURE_INFO_INIT;
+        src.texture                  = texture;
+        WGPUTexelCopyBufferInfo dst  = WGPU_TEXEL_COPY_BUFFER_INFO_INIT;
+        dst.buffer                   = buffer;
+        dst.layout.bytesPerRow       = kBytesPerRow;
+        dst.layout.rowsPerImage      = kSize;
+        WGPUExtent3D extent          = {kSize, kSize, 1};
+        wgpu.commandEncoderCopyTextureToBuffer(encoder, &src, &dst, &extent);
+        WGPUCommandBuffer commands = wgpu.commandEncoderFinish(encoder, nullptr);
+        WGPUQueue queue            = wgpu.deviceGetQueue(device);
+        wgpu.queueSubmit(queue, 1, &commands);
+
+        WGPUBufferMapCallbackInfo callback = WGPU_BUFFER_MAP_CALLBACK_INFO_INIT;
+        callback.mode                      = WGPUCallbackMode_WaitAnyOnly;
+        callback.callback           = [](WGPUMapAsyncStatus, WGPUStringView, void *, void *) {};
+        WGPUFutureWaitInfo waitInfo = WGPU_FUTURE_WAIT_INFO_INIT;
+        waitInfo.future =
+            wgpu.bufferMapAsync(buffer, WGPUMapMode_Read, 0, bufferDesc.size, callback);
+        EXPECT_EQ(wgpu.instanceWaitAny(instance, 1, &waitInfo, UINT64_MAX), WGPUWaitStatus_Success);
+
+        std::vector<GLColor> colors;
+        const GLubyte *pixels = static_cast<const GLubyte *>(
+            wgpu.bufferGetConstMappedRange(buffer, 0, bufferDesc.size));
+        EXPECT_NE(pixels, nullptr);
+        for (uint32_t y = 0; pixels && y < kSize; ++y)
+        {
+            for (uint32_t x = 0; x < kSize; ++x)
+            {
+                const GLubyte *pixel = pixels + y * kBytesPerRow + x * 4;
+                colors.push_back(GLColor(pixel[0], pixel[1], pixel[2], pixel[3]));
+            }
+        }
+
+        wgpu.bufferUnmap(buffer);
+        wgpu.bufferRelease(buffer);
+        wgpu.commandBufferRelease(commands);
+        wgpu.commandEncoderRelease(encoder);
+        wgpu.queueRelease(queue);
+        wgpu.instanceRelease(instance);
+        wgpu.adapterRelease(adapter);
+        wgpu.deviceRelease(device);
+        return colors;
+    }
+
+    // Creates the WebGPU texture `mSource` that holds red, the framebuffer `mFramebuffer` and the
+    // EGLImage target `mTexture` or `mRenderbuffer` of `target`, attached to it.
+    void setUpTarget(Target target)
+    {
+        createRedWebGPUTextureImage(&mSource, &mImage);
+        mTarget = target;
+        glBindFramebuffer(GL_FRAMEBUFFER, mFramebuffer);
+        if (target == Target::Texture)
+        {
+            createEGLImageTargetTexture2D(mImage, mTexture);
+            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, mTexture,
+                                   0);
+        }
+        else
+        {
+            createEGLImageTargetRenderbuffer(mImage, mRenderbuffer);
+            glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER,
+                                      mRenderbuffer);
+        }
+        ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    }
+
+    void invalidateAttachment()
+    {
+        glBindFramebuffer(GL_FRAMEBUFFER, mFramebuffer);
+        const GLenum attachment = GL_COLOR_ATTACHMENT0;
+        glInvalidateFramebuffer(GL_FRAMEBUFFER, 1, &attachment);
+        ASSERT_GL_NO_ERROR();
+    }
+
+    void releaseTarget(Release release)
+    {
+        switch (release)
+        {
+            case Release::Rebind:
+                createRedWebGPUTextureImage(&mOtherSource, &mOtherImage);
+                if (mTarget == Target::Texture)
+                {
+                    glBindTexture(GL_TEXTURE_2D, mTexture);
+                    glEGLImageTargetTexture2DOES(GL_TEXTURE_2D, mOtherImage);
+                }
+                else
+                {
+                    glBindRenderbuffer(GL_RENDERBUFFER, mRenderbuffer);
+                    glEGLImageTargetRenderbufferStorageOES(GL_RENDERBUFFER, mOtherImage);
+                }
+                break;
+            case Release::Respecify:
+                if (mTarget == Target::Texture)
+                {
+                    glBindTexture(GL_TEXTURE_2D, mTexture);
+                    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, kSize, kSize, 0, GL_RGBA,
+                                 GL_UNSIGNED_BYTE, nullptr);
+                }
+                else
+                {
+                    glBindRenderbuffer(GL_RENDERBUFFER, mRenderbuffer);
+                    glRenderbufferStorage(GL_RENDERBUFFER, GL_RGBA8, kSize, kSize);
+                }
+                break;
+            case Release::Delete:
+                // Delete the framebuffer first, so that the target isn't kept alive by it.
+                glBindFramebuffer(GL_FRAMEBUFFER, 0);
+                mFramebuffer.reset();
+                mTexture.reset();
+                mRenderbuffer.reset();
+                break;
+        }
+        ASSERT_GL_NO_ERROR();
+    }
+
+    // Checks that WebGPU reads `expected` from `mSource` after glFinish.
+    void expectSourceAfterFinish(const GLColor &expected)
+    {
+        glFinish();
+        const std::vector<GLColor> external = readWebGPUTexture(mSource);
+        EXPECT_EQ(external, std::vector<GLColor>(kSize * kSize, expected)) << "through WebGPU";
+
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        mFramebuffer.reset();
+        mTexture.reset();
+        mRenderbuffer.reset();
+        eglDestroyImageKHR(getEGLWindow()->getDisplay(), mImage);
+        getWebGPUProcs().textureRelease(mSource);
+        if (mOtherSource)
+        {
+            eglDestroyImageKHR(getEGLWindow()->getDisplay(), mOtherImage);
+            getWebGPUProcs().textureRelease(mOtherSource);
+        }
+        ASSERT_GL_NO_ERROR();
+    }
+
+    void testInvalidateThenRelease(Target target, Release release)
+    {
+        ANGLE_SKIP_TEST_IF(!hasWebGPUDeviceExt() || !hasWebGPUTextureExt());
+        setUpTarget(target);
+        invalidateAttachment();
+        releaseTarget(release);
+        expectSourceAfterFinish(GLColor::transparentBlack);
+    }
+
+    WGPUTexture mSource      = nullptr;
+    EGLImageKHR mImage       = EGL_NO_IMAGE_KHR;
+    WGPUTexture mOtherSource = nullptr;
+    EGLImageKHR mOtherImage  = EGL_NO_IMAGE_KHR;
+    Target mTarget           = Target::Texture;
+    GLTexture mTexture;
+    GLRenderbuffer mRenderbuffer;
+    GLFramebuffer mFramebuffer;
+};
+
+// An invalidated EGLImage target texture that is bound to another image initializes the image.
+TEST_P(ImageTestWebGPURobustInit, InvalidateTextureTargetThenRebind)
+{
+    testInvalidateThenRelease(Target::Texture, Release::Rebind);
+}
+
+// An invalidated EGLImage target texture that is respecified initializes the image.
+TEST_P(ImageTestWebGPURobustInit, InvalidateTextureTargetThenRespecify)
+{
+    testInvalidateThenRelease(Target::Texture, Release::Respecify);
+}
+
+// An invalidated EGLImage target texture that is deleted initializes the image.
+TEST_P(ImageTestWebGPURobustInit, InvalidateTextureTargetThenDelete)
+{
+    testInvalidateThenRelease(Target::Texture, Release::Delete);
+}
+
+// An invalidated EGLImage target renderbuffer that is bound to another image initializes the image.
+TEST_P(ImageTestWebGPURobustInit, InvalidateRenderbufferTargetThenRebind)
+{
+    testInvalidateThenRelease(Target::Renderbuffer, Release::Rebind);
+}
+
+// An invalidated EGLImage target renderbuffer that is respecified initializes the image.
+TEST_P(ImageTestWebGPURobustInit, InvalidateRenderbufferTargetThenRespecify)
+{
+    testInvalidateThenRelease(Target::Renderbuffer, Release::Respecify);
+}
+
+// An invalidated EGLImage target renderbuffer that is deleted initializes the image.
+TEST_P(ImageTestWebGPURobustInit, InvalidateRenderbufferTargetThenDelete)
+{
+    testInvalidateThenRelease(Target::Renderbuffer, Release::Delete);
+}
+
+// An EGLImage target that is not invalidated keeps the contents of the image when it is bound to
+// another image.
+TEST_P(ImageTestWebGPURobustInit, RebindTextureTargetKeepsContents)
+{
+    ANGLE_SKIP_TEST_IF(!hasWebGPUDeviceExt() || !hasWebGPUTextureExt());
+    setUpTarget(Target::Texture);
+    releaseTarget(Release::Rebind);
+    expectSourceAfterFinish(GLColor::red);
+}
+
+// A glClear whose scissor intersects no pixel leaves the initialization of an invalidated
+// attachment staged, and binding the target to another image records it.
+TEST_P(ImageTestWebGPURobustInit, InvalidateThenClearWithEmptyScissorThenRebind)
+{
+    ANGLE_SKIP_TEST_IF(!hasWebGPUDeviceExt() || !hasWebGPUTextureExt());
+    setUpTarget(Target::Texture);
+    invalidateAttachment();
+
+    // OpenGL ES 3.0 section 4.2.3: Clear applies the scissor test, so it clears no pixel.
+    glEnable(GL_SCISSOR_TEST);
+    glScissor(0, 0, 0, 0);
+    glClearColor(0, 1, 0, 1);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glDisable(GL_SCISSOR_TEST);
+    EXPECT_GL_NO_ERROR();
+
+    releaseTarget(Release::Rebind);
+    expectSourceAfterFinish(GLColor::transparentBlack);
+}
+
+// A glClearBufferfv whose scissor is outside of the framebuffer leaves the initialization of an
+// invalidated attachment staged, and binding the target to another image records it.
+TEST_P(ImageTestWebGPURobustInit, InvalidateThenClearBufferWithScissorOutsideFramebufferThenRebind)
+{
+    ANGLE_SKIP_TEST_IF(!hasWebGPUDeviceExt() || !hasWebGPUTextureExt());
+    setUpTarget(Target::Texture);
+    invalidateAttachment();
+
+    // OpenGL ES 3.0 section 4.2.3: ClearBuffer* applies the scissor test like Clear.
+    glEnable(GL_SCISSOR_TEST);
+    glScissor(kSize, kSize, 1, 1);
+    const GLfloat green[] = {0, 1, 0, 1};
+    glClearBufferfv(GL_COLOR, 0, green);
+    glDisable(GL_SCISSOR_TEST);
+    EXPECT_GL_NO_ERROR();
+
+    releaseTarget(Release::Rebind);
+    expectSourceAfterFinish(GLColor::transparentBlack);
+}
+
+// A triangle fan draw that covers no pixel leaves the initialization of an invalidated attachment
+// staged, and binding the target to another image records it.
+TEST_P(ImageTestWebGPURobustInit, InvalidateThenTriangleFanOutsideViewportThenRebind)
+{
+    ANGLE_SKIP_TEST_IF(!hasWebGPUDeviceExt() || !hasWebGPUTextureExt());
+    setUpTarget(Target::Texture);
+    invalidateAttachment();
+
+    // The fan is right of the clip volume, so it covers no pixel. The WebGPU back end doesn't draw
+    // triangle fans yet.
+    ANGLE_GL_PROGRAM(program, essl1_shaders::vs::Simple(), essl1_shaders::fs::Green());
+    const GLfloat vertices[] = {2, -1, 3, -1, 3, 1, 2, 1};
+    GLBuffer vertexBuffer;
+    glBindBuffer(GL_ARRAY_BUFFER, vertexBuffer);
+    glBufferData(GL_ARRAY_BUFFER, sizeof(vertices), vertices, GL_STATIC_DRAW);
+    const GLint positionLocation = glGetAttribLocation(program, essl1_shaders::PositionAttrib());
+    glVertexAttribPointer(positionLocation, 2, GL_FLOAT, GL_FALSE, 0, nullptr);
+    glEnableVertexAttribArray(positionLocation);
+    glUseProgram(program);
+    glDrawArrays(GL_TRIANGLE_FAN, 0, 4);
+    EXPECT_GL_NO_ERROR();
+    glDisableVertexAttribArray(positionLocation);
+
+    releaseTarget(Release::Rebind);
+    expectSourceAfterFinish(GLColor::transparentBlack);
+}
+
+// A draw with a vertex attribute that has no enabled array leaves the initialization of an
+// invalidated attachment staged, and binding the target to another image records it.
+TEST_P(ImageTestWebGPURobustInit, InvalidateThenDrawWithAttributeWithoutArrayThenRebind)
+{
+    ANGLE_SKIP_TEST_IF(!hasWebGPUDeviceExt() || !hasWebGPUTextureExt());
+    setUpTarget(Target::Texture);
+    invalidateAttachment();
+
+    // OpenGL ES 3.0 section 2.9: the position comes from the current generic attribute value, the
+    // same for all vertices, so the triangle covers no pixel. The WebGPU back end doesn't implement
+    // attributes without arrays yet: its pipeline creation fails, so the draw generates
+    // INVALID_OPERATION before the render pass of the draw starts.
+    ANGLE_GL_PROGRAM(program, essl1_shaders::vs::Simple(), essl1_shaders::fs::Green());
+    glUseProgram(program);
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+    const GLenum drawError = glGetError();
+    EXPECT_TRUE(drawError == GL_NO_ERROR || drawError == GL_INVALID_OPERATION) << drawError;
+
+    releaseTarget(Release::Rebind);
+    expectSourceAfterFinish(GLColor::transparentBlack);
+}
+
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(ImageTestWebGPURobustInit);
+ANGLE_INSTANTIATE_TEST(ImageTestWebGPURobustInit, ES3_WEBGPU());
+#endif  // defined(ANGLE_ENABLE_WGPU)
+
 ANGLE_INSTANTIATE_TEST_ES2_AND_ES3_AND(ImageTest,
                                        ES3_VULKAN().enable(Feature::AllocateNonZeroMemory));
 

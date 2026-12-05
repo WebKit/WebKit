@@ -10,6 +10,7 @@
 #include <stdint.h>
 #include <webgpu/webgpu.h>
 #include <algorithm>
+#include <optional>
 
 #include "libANGLE/Error.h"
 #include "libANGLE/ImageIndex.h"
@@ -40,6 +41,9 @@ struct ClearUpdate
     ClearValues clearValues;
     bool hasDepth;
     bool hasStencil;
+    // Whether the clear writes all the aspects of the image. A clear of a depth/stencil image may
+    // clear only one of them.
+    bool clearsAllAspects;
 };
 
 struct SubresourceUpdate
@@ -66,15 +70,17 @@ struct SubresourceUpdate
 
     SubresourceUpdate(UpdateSource targetUpdateSource,
                       gl::LevelIndex newTargetLevel,
-                      ClearValues clearValues,
-                      bool hasDepth,
-                      bool hasStencil)
+                      uint32_t newLayerIndex,
+                      uint32_t newLayerCount,
+                      const gl::Box &newBox,
+                      const ClearUpdate &newClearData)
     {
-        updateSource          = targetUpdateSource;
-        targetLevel           = newTargetLevel;
-        clearData.clearValues = clearValues;
-        clearData.hasDepth    = hasDepth;
-        clearData.hasStencil  = hasStencil;
+        updateSource = targetUpdateSource;
+        targetLevel  = newTargetLevel;
+        layerIndex   = newLayerIndex;
+        layerCount   = newLayerCount;
+        box          = newBox;
+        clearData    = newClearData;
     }
 
     UpdateSource updateSource;
@@ -84,7 +90,8 @@ struct SubresourceUpdate
 
     gl::LevelIndex targetLevel;
     // The texel region within a layer. `z` and `depth` are only used for 3D textures; 2D array and
-    // cube map layers are tracked in `layerIndex` and `layerCount`.
+    // cube map layers are tracked in `layerIndex` and `layerCount`. Clears cover the whole of each
+    // layer, or of each slice of a 3D texture.
     gl::Box box         = gl::Box(0, 0, 0, 0, 0, 1);
     uint32_t layerIndex = 0;
     uint32_t layerCount = 1;
@@ -109,11 +116,20 @@ class ImageHelper : public angle::Subject
                                angle::FormatID actualFormatID,
                                webgpu::TextureHandle externalTexture);
 
+    // Records the staged updates in the order they were staged, uploads as copies and clears as
+    // render passes of their own.
     angle::Result flushStagedUpdates(ContextWgpu *contextWgpu);
-    angle::Result flushSingleLevelUpdates(ContextWgpu *contextWgpu,
-                                          gl::LevelIndex levelGL,
-                                          ClearValuesArray *deferredClears,
-                                          uint32_t deferredClearIndex);
+    angle::Result flushSingleLevelUpdates(ContextWgpu *contextWgpu, gl::LevelIndex levelGL);
+    // Records the updates staged for the level `levelGL` before a render pass that draws into its
+    // layer `layer`, like flushSingleLevelUpdates(). If all the updates of that layer are clears
+    // that the render pass can do with its load operations, removes them instead, and returns the
+    // last one in `loadOpClearOut`.
+    angle::Result flushSingleSubresourceStagedUpdates(ContextWgpu *contextWgpu,
+                                                      gl::LevelIndex levelGL,
+                                                      uint32_t layer,
+                                                      bool renderPassHasDepth,
+                                                      bool renderPassHasStencil,
+                                                      std::optional<ClearUpdate> *loadOpClearOut);
 
     WGPUTextureDescriptor createTextureDescriptor(WGPUTextureUsage usage,
                                                   WGPUTextureDimension dimension,
@@ -135,10 +151,44 @@ class ImageHelper : public angle::Subject
                                      const uint8_t *pixels,
                                      const gl::Offset &destOffset = gl::kOffsetZero);
 
+    // Stages a clear of the layers `layerIndex` to `layerIndex + layerCount - 1` of the level, or
+    // of the slices in `box` of a 3D texture level. `box` covers the whole level.
     void stageClear(gl::LevelIndex targetLevel,
-                    ClearValues clearValues,
-                    bool hasDepth,
-                    bool hasStencil);
+                    uint32_t layerIndex,
+                    uint32_t layerCount,
+                    const gl::Box &box,
+                    const ClearUpdate &clearData);
+    // Stages the clear of EGL_ANGLE_robust_resource_initialization for the subresource `index` of
+    // an image of `actualFormat` that implements `intendedFormat`, whose level has the size
+    // `glExtents`: depth 1, stencil 0, and color 0 except alpha 1 when only `actualFormat` has
+    // alpha. Each layer is cleared separately. `storage` tells whether the subresource will be in
+    // a texture that is created after this, which WebGPU fills with zeros.
+    enum class Storage
+    {
+        New,
+        Reused,
+    };
+    void stageRobustResourceClear(const gl::ImageIndex &index,
+                                  const gl::Extents &glExtents,
+                                  const angle::Format &intendedFormat,
+                                  const angle::Format &actualFormat,
+                                  Storage storage);
+    // Stages the clear of EGL_ANGLE_robust_resource_initialization for the layer `layer`, or the
+    // slice of a 3D texture, of the level `levelGL` of the image, which must exist. Of the aspects
+    // of a depth/stencil image, only those of `clearDepth` and `clearStencil` are cleared.
+    void stageRobustResourceClearOfLayer(gl::LevelIndex levelGL,
+                                         uint32_t layer,
+                                         bool clearDepth,
+                                         bool clearStencil);
+
+    // Removes the updates staged for the layer `layer`, or the slice of a 3D texture, of the level
+    // `levelGL` that a clear of the whole layer overwrites. Of a depth/stencil image, the clear is
+    // of the aspects in `clearDepth` and `clearStencil`.
+    void removeStagedUpdatesSupersededByClearOfLayer(gl::LevelIndex levelGL,
+                                                     uint32_t layer,
+                                                     bool clearDepth,
+                                                     bool clearStencil);
+    bool hasStagedUpdatesInLevel(gl::LevelIndex levelGL) const;
 
     void removeStagedUpdates(gl::LevelIndex levelToRemove);
     void removeSingleSubresourceStagedUpdates(gl::LevelIndex levelToRemove,
@@ -146,6 +196,15 @@ class ImageHelper : public angle::Subject
                                               uint32_t layerCount);
 
     void resetImage();
+
+    // Records the updates staged for the level of `dstIndex` before a copy that writes the region
+    // of `extents` at `dstOffset` of it into the image directly. The updates that the copy
+    // overwrites entirely are removed instead, as a staged upload of the region would remove them
+    // (appendSubresourceUpdate()).
+    angle::Result flushSingleLevelUpdatesBeforeCopy(ContextWgpu *contextWgpu,
+                                                    const gl::ImageIndex &dstIndex,
+                                                    const gl::Offset &dstOffset,
+                                                    const gl::Extents &extents);
 
     angle::Result CopyImage(ContextWgpu *contextWgpu,
                             ImageHelper *srcImage,
@@ -163,6 +222,8 @@ class ImageHelper : public angle::Subject
                                        const gl::Extents &dstExtent,
                                        const gl::InternalFormat &formatInfo,
                                        ImageHelper *srcImage,
+                                       gl::LevelIndex srcLevel,
+                                       uint32_t srcLayer,
                                        const gl::Extents &srcExtents);
 
     static angle::Result getReadPixelsParams(rx::ContextWgpu *contextWgpu,
@@ -215,7 +276,27 @@ class ImageHelper : public angle::Subject
     bool isInitialized() const { return mInitialized; }
 
   private:
+    // Stages `update` after the updates of the level, and removes those that it overwrites
+    // entirely.
     void appendSubresourceUpdate(gl::LevelIndex level, SubresourceUpdate &&update);
+    void removeStagedUpdatesSupersededBy(gl::LevelIndex level, const SubresourceUpdate &update);
+    // The layer index and the region of a clear of the layer `layer`, or the slice of a 3D texture,
+    // of the level `levelGL`, which must be in the image.
+    void getLayerClearRegion(gl::LevelIndex levelGL,
+                             uint32_t layer,
+                             uint32_t *layerIndexOut,
+                             gl::Box *boxOut) const;
+    // Whether the update's level, layers and region are in the image.
+    bool isUpdateInImage(const SubresourceUpdate &update) const;
+    // If all the updates staged for the layer `layer` of the level `levelGL` are clears that a
+    // render pass into the layer can do with its load operations, returns the last one. These are
+    // clears of exactly that layer, not of a 3D texture, of the same aspects, and of aspects that
+    // the render pass has.
+    std::optional<ClearUpdate> getStagedClearForRenderPass(gl::LevelIndex levelGL,
+                                                           uint32_t layer,
+                                                           bool renderPassHasDepth,
+                                                           bool renderPassHasStencil);
+    angle::Result encodeClear(ContextWgpu *contextWgpu, const SubresourceUpdate &update);
     std::vector<SubresourceUpdate> *getLevelUpdates(gl::LevelIndex level);
 
     const DawnProcTable *mProcTable = nullptr;

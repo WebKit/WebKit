@@ -310,6 +310,18 @@ class RobustResourceInitTestES3 : public RobustResourceInitTest
     template <typename PixelT>
     void testFloatRenderbufferInit(GLenum internalFormat, GLenum type);
     void testPackedDepthStencilClearOneAspectAfterInvalidate(GLenum buffer);
+    void testPackedDepthStencilInvalidateOneAspect(GLenum attachment);
+    void testTexStorageInitializesAllLevels(GLenum target, GLenum internalFormat);
+    void testTexSubImageInitializesRestOfColorLevel(GLenum internalFormat,
+                                                    GLenum format,
+                                                    GLenum type,
+                                                    const std::vector<uint8_t> &redTexel);
+    void testTexSubImageInitializesRestOfDepthLevel(GLenum internalFormat,
+                                                    GLenum format,
+                                                    GLenum type,
+                                                    const std::vector<uint8_t> &texel);
+    void testPackedDepthStencilDrawWithOneAspectAfterInvalidate(GLenum attachment);
+    void expectTextureSamples(GLuint texture, GLsizei size, const GLColor &expected);
 };
 
 using RobustResourceInitWithInvalidationTest = RobustResourceInitTestES3;
@@ -324,7 +336,8 @@ class RobustResourceInitWithPaddingTest : public RobustResourceInitTest
 // it only works on the implemented renderers
 TEST_P(RobustResourceInitTest, ExpectedRendererSupport)
 {
-    bool shouldHaveSupport = IsD3D11() || IsOpenGL() || IsOpenGLES() || IsVulkan() || IsMetal();
+    bool shouldHaveSupport =
+        IsD3D11() || IsOpenGL() || IsOpenGLES() || IsVulkan() || IsMetal() || IsWebGPU();
     EXPECT_EQ(shouldHaveSupport, hasGLExtension());
     EXPECT_EQ(shouldHaveSupport, hasEGLExtension());
     EXPECT_EQ(shouldHaveSupport, hasRobustSurfaceInit());
@@ -4421,6 +4434,394 @@ TEST_P(RobustResourceInitTestES3, PackedDepthStencilClearStencilAfterInvalidate)
     testPackedDepthStencilClearOneAspectAfterInvalidate(GL_STENCIL);
 }
 
+void RobustResourceInitTestES3::testPackedDepthStencilDrawWithOneAspectAfterInvalidate(
+    GLenum attachment)
+{
+    GLTexture color;
+    glBindTexture(GL_TEXTURE_2D, color);
+    glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, kWidth, kHeight);
+
+    GLRenderbuffer depthStencil;
+    glBindRenderbuffer(GL_RENDERBUFFER, depthStencil);
+    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, kWidth, kHeight);
+
+    GLFramebuffer fbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, color, 0);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER,
+                              depthStencil);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    // Store depth and stencil values other than the initialization values.
+    glClearDepthf(0.0f);
+    glClearStencil(0x5A);
+    glClear(GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
+    glFinish();
+
+    const GLenum discard = GL_DEPTH_STENCIL_ATTACHMENT;
+    glInvalidateFramebuffer(GL_FRAMEBUFFER, 1, &discard);
+
+    // Detach the other aspect, so that the draw that initializes the renderbuffer uses only one of
+    // its aspects.
+    const GLenum otherAttachment =
+        attachment == GL_DEPTH_ATTACHMENT ? GL_STENCIL_ATTACHMENT : GL_DEPTH_ATTACHMENT;
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, otherAttachment, GL_RENDERBUFFER, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    // Draw green where the attached aspect has its initialization value: depth 1.0 or stencil 0.
+    glDepthFunc(GL_EQUAL);
+    glDepthMask(GL_FALSE);
+    glStencilFunc(GL_EQUAL, 0, 0xFF);
+    glStencilOp(GL_KEEP, GL_KEEP, GL_KEEP);
+    glEnable(attachment == GL_DEPTH_ATTACHMENT ? GL_DEPTH_TEST : GL_STENCIL_TEST);
+    ANGLE_GL_PROGRAM(drawGreen, essl1_shaders::vs::Simple(), essl1_shaders::fs::Green());
+    drawQuad(drawGreen, essl1_shaders::PositionAttrib(), 1.0f);
+    ASSERT_GL_NO_ERROR();
+    EXPECT_PIXEL_RECT_EQ(0, 0, kWidth, kHeight, GLColor::green);
+
+    // Attach the other aspect again, and draw blue where depth is 1.0 and stencil is 0.
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, otherAttachment, GL_RENDERBUFFER, depthStencil);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    glEnable(GL_DEPTH_TEST);
+    glEnable(GL_STENCIL_TEST);
+    ANGLE_GL_PROGRAM(drawBlue, essl1_shaders::vs::Simple(), essl1_shaders::fs::Blue());
+    drawQuad(drawBlue, essl1_shaders::PositionAttrib(), 1.0f);
+    ASSERT_GL_NO_ERROR();
+    EXPECT_PIXEL_RECT_EQ(0, 0, kWidth, kHeight, GLColor::blue);
+}
+
+// Test that a draw with only the depth aspect of an invalidated packed depth-stencil renderbuffer
+// attached initializes its stencil as well.
+TEST_P(RobustResourceInitTestES3, InvalidatePackedDepthStencilThenDrawWithDepthOnly)
+{
+    ANGLE_SKIP_TEST_IF(!hasGLExtension());
+    testPackedDepthStencilDrawWithOneAspectAfterInvalidate(GL_DEPTH_ATTACHMENT);
+}
+
+// Test that a draw with only the stencil aspect of an invalidated packed depth-stencil
+// renderbuffer attached initializes its depth as well.
+TEST_P(RobustResourceInitTestES3, InvalidatePackedDepthStencilThenDrawWithStencilOnly)
+{
+    ANGLE_SKIP_TEST_IF(!hasGLExtension());
+    testPackedDepthStencilDrawWithOneAspectAfterInvalidate(GL_STENCIL_ATTACHMENT);
+}
+
+// Test that a draw into a texture that was never written keeps an upload into it. The upload
+// comes after the robust resource initialization of the texture.
+TEST_P(RobustResourceInitTestES3, TexSubImageThenDrawIntoUninitializedTexture)
+{
+    ANGLE_SKIP_TEST_IF(!hasGLExtension());
+
+    GLTexture texture;
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, kWidth, kHeight, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                 nullptr);
+    const std::vector<GLColor> greenData(kWidth / 2 * kHeight / 2, GLColor::green);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, kWidth / 2, kHeight / 2, GL_RGBA, GL_UNSIGNED_BYTE,
+                    greenData.data());
+
+    GLFramebuffer fbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    // Draw to the top half.
+    ANGLE_GL_PROGRAM(drawRed, essl1_shaders::vs::Simple(), essl1_shaders::fs::Red());
+    glEnable(GL_SCISSOR_TEST);
+    glScissor(0, kHeight / 2, kWidth, kHeight / 2);
+    drawQuad(drawRed, essl1_shaders::PositionAttrib(), 0.5f);
+    glDisable(GL_SCISSOR_TEST);
+    ASSERT_GL_NO_ERROR();
+
+    EXPECT_PIXEL_RECT_EQ(0, kHeight / 2, kWidth, kHeight / 2, GLColor::red);
+    EXPECT_PIXEL_RECT_EQ(0, 0, kWidth / 2, kHeight / 2, GLColor::green);
+    EXPECT_PIXEL_RECT_EQ(kWidth / 2, 0, kWidth / 2, kHeight / 2, GLColor::transparentBlack);
+}
+
+// Test that a draw into a cube map face that was never written keeps an upload into another face.
+TEST_P(RobustResourceInitTestES3, DrawIntoUninitializedCubeMapFaceKeepsUploadToOtherFace)
+{
+    ANGLE_SKIP_TEST_IF(!hasGLExtension());
+
+    GLTexture texture;
+    glBindTexture(GL_TEXTURE_CUBE_MAP, texture);
+    glTexStorage2D(GL_TEXTURE_CUBE_MAP, 1, GL_RGBA8, kWidth, kHeight);
+    const std::vector<GLColor> greenData(kWidth / 2 * kHeight / 2, GLColor::green);
+    glTexSubImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X, 0, 0, 0, kWidth / 2, kHeight / 2, GL_RGBA,
+                    GL_UNSIGNED_BYTE, greenData.data());
+
+    GLFramebuffer fbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_CUBE_MAP_NEGATIVE_X,
+                           texture, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    // Draw to the left half.
+    ANGLE_GL_PROGRAM(drawRed, essl1_shaders::vs::Simple(), essl1_shaders::fs::Red());
+    glEnable(GL_SCISSOR_TEST);
+    glScissor(0, 0, kWidth / 2, kHeight);
+    drawQuad(drawRed, essl1_shaders::PositionAttrib(), 0.5f);
+    glDisable(GL_SCISSOR_TEST);
+    ASSERT_GL_NO_ERROR();
+
+    EXPECT_PIXEL_RECT_EQ(0, 0, kWidth / 2, kHeight, GLColor::red);
+    EXPECT_PIXEL_RECT_EQ(kWidth / 2, 0, kWidth / 2, kHeight, GLColor::transparentBlack);
+
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_CUBE_MAP_POSITIVE_X,
+                           texture, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    EXPECT_PIXEL_RECT_EQ(0, 0, kWidth / 2, kHeight / 2, GLColor::green);
+    EXPECT_PIXEL_RECT_EQ(kWidth / 2, 0, kWidth / 2, kHeight, GLColor::transparentBlack);
+    EXPECT_PIXEL_RECT_EQ(0, kHeight / 2, kWidth / 2, kHeight / 2, GLColor::transparentBlack);
+}
+
+// Test that a draw into an RGB texture that was never written keeps an upload into it. The upload
+// comes after the robust resource initialization of the texture, which sets alpha to 1 (OpenGL ES
+// 3.0 section 3.9.2.1, table 3.24).
+TEST_P(RobustResourceInitTestES3, TexSubImageThenDrawIntoUninitializedRGBTexture)
+{
+    ANGLE_SKIP_TEST_IF(!hasGLExtension());
+
+    GLTexture texture;
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB8, kWidth, kHeight, 0, GL_RGB, GL_UNSIGNED_BYTE, nullptr);
+    std::vector<GLubyte> green(kWidth / 2 * kHeight / 2 * 3, 0);
+    for (size_t i = 1; i < green.size(); i += 3)
+    {
+        green[i] = 255;
+    }
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, kWidth / 2, kHeight / 2, GL_RGB, GL_UNSIGNED_BYTE,
+                    green.data());
+
+    GLFramebuffer fbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    // Draw to the top half.
+    ANGLE_GL_PROGRAM(drawRed, essl1_shaders::vs::Simple(), essl1_shaders::fs::Red());
+    glEnable(GL_SCISSOR_TEST);
+    glScissor(0, kHeight / 2, kWidth, kHeight / 2);
+    drawQuad(drawRed, essl1_shaders::PositionAttrib(), 0.5f);
+    glDisable(GL_SCISSOR_TEST);
+    ASSERT_GL_NO_ERROR();
+
+    EXPECT_PIXEL_RECT_EQ(0, kHeight / 2, kWidth, kHeight / 2, GLColor::red);
+    EXPECT_PIXEL_RECT_EQ(0, 0, kWidth / 2, kHeight / 2, GLColor::green);
+    EXPECT_PIXEL_RECT_EQ(kWidth / 2, 0, kWidth / 2, kHeight / 2, GLColor::black);
+}
+
+// Test that a draw into a face of an RGB cube map that was never written keeps an upload into
+// another face.
+TEST_P(RobustResourceInitTestES3, DrawIntoUninitializedRGBCubeMapFaceKeepsUploadToOtherFace)
+{
+    ANGLE_SKIP_TEST_IF(!hasGLExtension());
+
+    GLTexture texture;
+    glBindTexture(GL_TEXTURE_CUBE_MAP, texture);
+    glTexStorage2D(GL_TEXTURE_CUBE_MAP, 1, GL_RGB8, kWidth, kHeight);
+    std::vector<GLubyte> green(kWidth / 2 * kHeight / 2 * 3, 0);
+    for (size_t i = 1; i < green.size(); i += 3)
+    {
+        green[i] = 255;
+    }
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    glTexSubImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X, 0, 0, 0, kWidth / 2, kHeight / 2, GL_RGB,
+                    GL_UNSIGNED_BYTE, green.data());
+
+    GLFramebuffer fbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_CUBE_MAP_NEGATIVE_X,
+                           texture, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    // Draw to the left half.
+    ANGLE_GL_PROGRAM(drawRed, essl1_shaders::vs::Simple(), essl1_shaders::fs::Red());
+    glEnable(GL_SCISSOR_TEST);
+    glScissor(0, 0, kWidth / 2, kHeight);
+    drawQuad(drawRed, essl1_shaders::PositionAttrib(), 0.5f);
+    glDisable(GL_SCISSOR_TEST);
+    ASSERT_GL_NO_ERROR();
+
+    EXPECT_PIXEL_RECT_EQ(0, 0, kWidth / 2, kHeight, GLColor::red);
+    EXPECT_PIXEL_RECT_EQ(kWidth / 2, 0, kWidth / 2, kHeight, GLColor::black);
+
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_CUBE_MAP_POSITIVE_X,
+                           texture, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    EXPECT_PIXEL_RECT_EQ(0, 0, kWidth / 2, kHeight / 2, GLColor::green);
+    EXPECT_PIXEL_RECT_EQ(kWidth / 2, 0, kWidth / 2, kHeight, GLColor::black);
+    EXPECT_PIXEL_RECT_EQ(0, kHeight / 2, kWidth / 2, kHeight / 2, GLColor::black);
+}
+
+// Samples |texture| into an RGBA8 framebuffer of size |size|, and checks that it reads |expected|.
+void RobustResourceInitTestES3::expectTextureSamples(GLuint texture,
+                                                     GLsizei size,
+                                                     const GLColor &expected)
+{
+    ANGLE_GL_PROGRAM(program, essl1_shaders::vs::Texture2D(), essl1_shaders::fs::Texture2D());
+    GLTexture color;
+    glBindTexture(GL_TEXTURE_2D, color);
+    glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, size, size);
+    GLFramebuffer fbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, color, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    glViewport(0, 0, size, size);
+    glClearColor(0.0f, 0.0f, 1.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    drawQuad(program, essl1_shaders::PositionAttrib(), 0.5f);
+    ASSERT_GL_NO_ERROR();
+    EXPECT_PIXEL_RECT_EQ(0, 0, size, size, expected);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+}
+
+// Test that textures that were never written read the robust resource initialization values when
+// they are sampled: color 0, and alpha 1 for formats without alpha (OpenGL ES 3.0 section 3.9.2.1,
+// table 3.24).
+TEST_P(RobustResourceInitTestES3, SampleNeverWrittenTexture)
+{
+    ANGLE_SKIP_TEST_IF(!hasGLExtension());
+
+    constexpr GLsizei kSize = 16;
+    for (GLenum internalFormat : {GL_RGBA8, GL_RGB8})
+    {
+        const GLenum format = internalFormat == GL_RGBA8 ? GL_RGBA : GL_RGB;
+        const GLColor expected(0, 0, 0, internalFormat == GL_RGBA8 ? 0 : 255);
+        for (bool texStorage : {false, true})
+        {
+            SCOPED_TRACE(::testing::Message() << "internal format 0x" << std::hex << internalFormat
+                                              << ", glTexStorage2D " << texStorage);
+            GLTexture texture;
+            glBindTexture(GL_TEXTURE_2D, texture);
+            if (texStorage)
+            {
+                glTexStorage2D(GL_TEXTURE_2D, 1, internalFormat, kSize, kSize);
+            }
+            else
+            {
+                glTexImage2D(GL_TEXTURE_2D, 0, internalFormat, kSize, kSize, 0, format,
+                             GL_UNSIGNED_BYTE, nullptr);
+            }
+            expectTextureSamples(texture, kSize, expected);
+        }
+    }
+}
+
+// Test that a used texture that is redefined with the same size and format, which may keep its
+// storage, is initialized again.
+TEST_P(RobustResourceInitTestES3, RedefineUsedTextureWithSameDefinition)
+{
+    ANGLE_SKIP_TEST_IF(!hasGLExtension());
+
+    constexpr GLsizei kSize = 16;
+    const std::vector<GLColor> greenData(kSize * kSize, GLColor::green);
+    GLTexture texture;
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, kSize, kSize, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                 greenData.data());
+    expectTextureSamples(texture, kSize, GLColor::green);
+
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, kSize, kSize, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    expectTextureSamples(texture, kSize, GLColor::transparentBlack);
+}
+
+// Uploads green to the whole level 0 of |texture|, a new |size| x |size| RGBA8 texture, and
+// attaches it to |framebuffer|.
+static void SetUpFramebufferWithUploadedTexture(GLTexture &texture,
+                                                GLFramebuffer &framebuffer,
+                                                GLsizei size)
+{
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, size, size);
+    glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    const std::vector<GLColor> green(size * size, GLColor::green);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, size, size, GL_RGBA, GL_UNSIGNED_BYTE, green.data());
+}
+
+// Test that glReadPixels after a clear whose scissor intersects no pixel reads the data uploaded to
+// the attachment before the clear. The clear writes no pixel (OpenGL ES 3.0 sections 4.1.2 and
+// 4.2.3).
+TEST_P(RobustResourceInitTestES3, TexSubImageThenEmptyScissorClearThenReadPixels)
+{
+    constexpr GLsizei kSize = 4;
+    GLTexture texture;
+    GLFramebuffer framebuffer;
+    SetUpFramebufferWithUploadedTexture(texture, framebuffer, kSize);
+
+    glEnable(GL_SCISSOR_TEST);
+    glScissor(100, 100, 1, 1);
+    glClearColor(1.0f, 0.0f, 0.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glDisable(GL_SCISSOR_TEST);
+    ASSERT_GL_NO_ERROR();
+
+    EXPECT_PIXEL_RECT_EQ(0, 0, kSize, kSize, GLColor::green);
+}
+
+// Test that glCopyTexSubImage2D after a clear whose scissor intersects no pixel copies the data
+// uploaded to the read attachment before the clear.
+TEST_P(RobustResourceInitTestES3, TexSubImageThenEmptyScissorClearThenCopyTexSubImage)
+{
+    constexpr GLsizei kSize = 4;
+    GLTexture texture;
+    GLFramebuffer framebuffer;
+    SetUpFramebufferWithUploadedTexture(texture, framebuffer, kSize);
+
+    glEnable(GL_SCISSOR_TEST);
+    glScissor(100, 100, 1, 1);
+    glClearColor(1.0f, 0.0f, 0.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glDisable(GL_SCISSOR_TEST);
+
+    GLTexture destination;
+    glBindTexture(GL_TEXTURE_2D, destination);
+    glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, kSize, kSize);
+    glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0, kSize, kSize);
+    ASSERT_GL_NO_ERROR();
+
+    GLFramebuffer destinationFramebuffer;
+    glBindFramebuffer(GL_FRAMEBUFFER, destinationFramebuffer);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, destination, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    EXPECT_PIXEL_RECT_EQ(0, 0, kSize, kSize, GLColor::green);
+}
+
+// Test that glReadPixels after a draw that covers no pixel reads the data uploaded to the
+// attachment before the draw.
+TEST_P(RobustResourceInitTestES3, TexSubImageThenEmptyDrawThenReadPixels)
+{
+    constexpr GLsizei kSize = 4;
+    GLTexture texture;
+    GLFramebuffer framebuffer;
+    SetUpFramebufferWithUploadedTexture(texture, framebuffer, kSize);
+
+    // The fan is right of the clip volume, so it covers no pixel. The WebGPU back end doesn't draw
+    // triangle fans yet.
+    ANGLE_GL_PROGRAM(program, essl1_shaders::vs::Simple(), essl1_shaders::fs::Red());
+    const GLfloat vertices[] = {2, -1, 3, -1, 3, 1, 2, 1};
+    GLBuffer vertexBuffer;
+    glBindBuffer(GL_ARRAY_BUFFER, vertexBuffer);
+    glBufferData(GL_ARRAY_BUFFER, sizeof(vertices), vertices, GL_STATIC_DRAW);
+    const GLint positionLocation = glGetAttribLocation(program, essl1_shaders::PositionAttrib());
+    glVertexAttribPointer(positionLocation, 2, GL_FLOAT, GL_FALSE, 0, nullptr);
+    glEnableVertexAttribArray(positionLocation);
+    glUseProgram(program);
+    glDrawArrays(GL_TRIANGLE_FAN, 0, 4);
+    glDisableVertexAttribArray(positionLocation);
+    ASSERT_GL_NO_ERROR();
+
+    EXPECT_PIXEL_RECT_EQ(0, 0, kSize, kSize, GLColor::green);
+}
+
 // Test that initializing an invalidated color attachment keeps the contents of the other color
 // attachment.
 TEST_P(RobustResourceInitTestES3, InvalidateOneOfTwoColorAttachmentsThenDraw)
@@ -4556,6 +4957,153 @@ TEST_P(RobustResourceInitTestES3, InvalidateColorThenClearDepthThenDrawDepthOnly
     ASSERT_GL_NO_ERROR();
 
     EXPECT_PIXEL_RECT_EQ(0, 0, kWidth, kHeight, GLColor::transparentBlack);
+}
+
+// Test that a clear of the color after glInvalidateFramebuffer of the color and the depth
+// initializes the depth before a draw that tests against it. The invalidated contents become
+// undefined (OpenGL ES 3.0 section 4.5), and robust resource initialization makes the depth 1.
+TEST_P(RobustResourceInitTestES3, InvalidateThenClearColorThenDraw)
+{
+    ANGLE_SKIP_TEST_IF(!hasGLExtension());
+
+    GLTexture color;
+    glBindTexture(GL_TEXTURE_2D, color);
+    glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, kWidth, kHeight);
+    GLRenderbuffer depth;
+    glBindRenderbuffer(GL_RENDERBUFFER, depth);
+    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT16, kWidth, kHeight);
+
+    GLFramebuffer fbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, color, 0);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, depth);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    ANGLE_GL_PROGRAM(drawGreen, essl1_shaders::vs::Simple(), essl1_shaders::fs::Green());
+
+    // With the depth 0, no draw passes GL_LESS.
+    glClearColor(1.0f, 0.0f, 0.0f, 1.0f);
+    glClearDepthf(0.0f);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+
+    constexpr GLenum kAttachments[] = {GL_COLOR_ATTACHMENT0, GL_DEPTH_ATTACHMENT};
+    glInvalidateFramebuffer(GL_FRAMEBUFFER, 2, kAttachments);
+    glClearColor(0.0f, 0.0f, 1.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+
+    // Draw green into the left half at the depth 0.5, from a vertex buffer. It passes GL_LESS
+    // against the initialized depth 1.
+    glEnable(GL_DEPTH_TEST);
+    glDepthFunc(GL_LESS);
+    glEnable(GL_SCISSOR_TEST);
+    glScissor(0, 0, kWidth / 2, kHeight);
+    drawQuad(drawGreen, essl1_shaders::PositionAttrib(), 0.0f, 1.0f, true);
+    glDisable(GL_SCISSOR_TEST);
+    glDisable(GL_DEPTH_TEST);
+    ASSERT_GL_NO_ERROR();
+
+    EXPECT_PIXEL_RECT_EQ(0, 0, kWidth / 2, kHeight, GLColor::green);
+    EXPECT_PIXEL_RECT_EQ(kWidth / 2, 0, kWidth / 2, kHeight, GLColor::blue);
+}
+
+// Test that a clear of the color after a clear of the color and the depth and
+// glInvalidateFramebuffer of the depth initializes the depth before a draw that tests against it,
+// instead of keeping the depth of the first clear.
+TEST_P(RobustResourceInitTestES3, ClearThenInvalidateDepthThenClearColorThenDraw)
+{
+    ANGLE_SKIP_TEST_IF(!hasGLExtension());
+
+    GLTexture color;
+    glBindTexture(GL_TEXTURE_2D, color);
+    glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, kWidth, kHeight);
+    GLRenderbuffer depth;
+    glBindRenderbuffer(GL_RENDERBUFFER, depth);
+    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT16, kWidth, kHeight);
+
+    GLFramebuffer fbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, color, 0);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, depth);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    ANGLE_GL_PROGRAM(drawGreen, essl1_shaders::vs::Simple(), essl1_shaders::fs::Green());
+
+    // With the depth 0, no draw passes GL_LESS.
+    glClearColor(1.0f, 0.0f, 0.0f, 1.0f);
+    glClearDepthf(0.0f);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+
+    const GLenum discard = GL_DEPTH_ATTACHMENT;
+    glInvalidateFramebuffer(GL_FRAMEBUFFER, 1, &discard);
+    glClearColor(0.0f, 0.0f, 1.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+
+    // Draw green into the left half at the depth 0.5, from a vertex buffer. It passes GL_LESS
+    // against the initialized depth 1.
+    glEnable(GL_DEPTH_TEST);
+    glDepthFunc(GL_LESS);
+    glEnable(GL_SCISSOR_TEST);
+    glScissor(0, 0, kWidth / 2, kHeight);
+    drawQuad(drawGreen, essl1_shaders::PositionAttrib(), 0.0f, 1.0f, true);
+    glDisable(GL_SCISSOR_TEST);
+    glDisable(GL_DEPTH_TEST);
+    ASSERT_GL_NO_ERROR();
+
+    EXPECT_PIXEL_RECT_EQ(0, 0, kWidth / 2, kHeight, GLColor::green);
+    EXPECT_PIXEL_RECT_EQ(kWidth / 2, 0, kWidth / 2, kHeight, GLColor::blue);
+}
+
+// Test that a glClearBufferfv of one color attachment initializes the other one, which
+// glInvalidateFramebuffer invalidated, and keeps it initialized for a draw into both.
+TEST_P(RobustResourceInitTestES3, InvalidateOneOfTwoColorAttachmentsThenClearOtherThenDraw)
+{
+    ANGLE_SKIP_TEST_IF(!hasGLExtension());
+
+    constexpr char kFS[] = R"(#version 300 es
+precision mediump float;
+layout(location = 0) out vec4 color0;
+layout(location = 1) out vec4 color1;
+void main()
+{
+    color0 = vec4(0, 1, 0, 1);
+    color1 = vec4(0, 1, 0, 1);
+})";
+    ANGLE_GL_PROGRAM(drawGreen, essl3_shaders::vs::Simple(), kFS);
+
+    GLTexture textures[2];
+    GLFramebuffer fbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    for (GLenum i = 0; i < 2; ++i)
+    {
+        glBindTexture(GL_TEXTURE_2D, textures[i]);
+        glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, kWidth, kHeight);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0 + i, GL_TEXTURE_2D, textures[i],
+                               0);
+    }
+    constexpr GLenum kDrawBuffers[] = {GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1};
+    glDrawBuffers(2, kDrawBuffers);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    glClearColor(1.0f, 0.0f, 0.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+
+    const GLenum discard = GL_COLOR_ATTACHMENT1;
+    glInvalidateFramebuffer(GL_FRAMEBUFFER, 1, &discard);
+    // OpenGL ES 3.0 section 4.2.3: ClearBuffer* of the draw buffer 0 clears only that buffer.
+    const GLfloat blue[] = {0.0f, 0.0f, 1.0f, 1.0f};
+    glClearBufferfv(GL_COLOR, 0, blue);
+
+    // Draw green into the left half of both, from a vertex buffer.
+    glEnable(GL_SCISSOR_TEST);
+    glScissor(0, 0, kWidth / 2, kHeight);
+    drawQuad(drawGreen, essl3_shaders::PositionAttrib(), 0.5f, 1.0f, true);
+    glDisable(GL_SCISSOR_TEST);
+    ASSERT_GL_NO_ERROR();
+
+    glReadBuffer(GL_COLOR_ATTACHMENT0);
+    EXPECT_PIXEL_RECT_EQ(0, 0, kWidth / 2, kHeight, GLColor::green);
+    EXPECT_PIXEL_RECT_EQ(kWidth / 2, 0, kWidth / 2, kHeight, GLColor::blue);
+    glReadBuffer(GL_COLOR_ATTACHMENT1);
+    EXPECT_PIXEL_RECT_EQ(0, 0, kWidth / 2, kHeight, GLColor::green);
+    EXPECT_PIXEL_RECT_EQ(kWidth / 2, 0, kWidth / 2, kHeight, GLColor::transparentBlack);
 }
 
 // Test that initializing an invalidated layer of a 2D array texture initializes its other layers,
@@ -5057,6 +5605,1041 @@ TEST_P(RobustResourceInitTest, RenderbufferColorClearWithDepthInit)
     drawQuad(drawRed, essl1_shaders::PositionAttrib(), 0.0f);
     EXPECT_PIXEL_RECT_EQ(0, 0, kSize, kSize, GLColor::red);
     ASSERT_GL_NO_ERROR();
+}
+
+// Test that a depth renderbuffer that is first used by a draw is initialized to 1.0, as
+// EGL_ANGLE_robust_resource_initialization requires, so a draw at depth 0.5 with GL_LESS passes the
+// depth test.
+TEST_P(RobustResourceInitTest, DrawWithUninitializedDepthRenderbuffer)
+{
+    ANGLE_SKIP_TEST_IF(!hasGLExtension());
+
+    constexpr int kSize = 16;
+
+    GLRenderbuffer colorRenderbuffer;
+    glBindRenderbuffer(GL_RENDERBUFFER, colorRenderbuffer);
+    glRenderbufferStorage(GL_RENDERBUFFER, GL_RGBA4, kSize, kSize);
+
+    GLRenderbuffer depthRenderbuffer;
+    glBindRenderbuffer(GL_RENDERBUFFER, depthRenderbuffer);
+    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT16, kSize, kSize);
+
+    GLFramebuffer framebuffer;
+    glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER,
+                              colorRenderbuffer);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER,
+                              depthRenderbuffer);
+    EXPECT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    glEnable(GL_DEPTH_TEST);
+    glDepthFunc(GL_LESS);
+    ANGLE_GL_PROGRAM(drawRed, essl1_shaders::vs::Simple(), essl1_shaders::fs::Red());
+    drawQuad(drawRed, essl1_shaders::PositionAttrib(), 0.0f);
+    EXPECT_PIXEL_RECT_EQ(0, 0, kSize, kSize, GLColor::red);
+
+    // A second draw at the same depth fails the depth test.
+    ANGLE_GL_PROGRAM(drawGreen, essl1_shaders::vs::Simple(), essl1_shaders::fs::Green());
+    drawQuad(drawGreen, essl1_shaders::PositionAttrib(), 0.0f);
+    EXPECT_PIXEL_RECT_EQ(0, 0, kSize, kSize, GLColor::red);
+    ASSERT_GL_NO_ERROR();
+}
+
+// Checks that the framebuffer reads |inside| in the rectangle at (x, y) of size |size| x |size|
+// and |outside| elsewhere in the |width| x |height| area at the origin.
+static void ExpectPixelsInsideAndOutsideSquare(int width,
+                                               int height,
+                                               int x,
+                                               int y,
+                                               int size,
+                                               const GLColor &inside,
+                                               const GLColor &outside)
+{
+    std::vector<GLColor> pixels(width * height);
+    glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
+    for (int py = 0; py < height; ++py)
+    {
+        for (int px = 0; px < width; ++px)
+        {
+            const bool isInside = px >= x && px < x + size && py >= y && py < y + size;
+            ASSERT_EQ(isInside ? inside : outside, pixels[py * width + px])
+                << "at " << px << ", " << py;
+        }
+    }
+}
+
+// Test that a used texture that is resized with a null glTexImage2D is initialized again, and
+// that a later partial glTexSubImage2D keeps its data.
+TEST_P(RobustResourceInitTestES3, ResizeUsedTextureThenTexSubImage)
+{
+    ANGLE_SKIP_TEST_IF(!hasGLExtension());
+
+    constexpr int kSize    = 16;
+    constexpr int kNewSize = 32;
+    constexpr int kSubSize = 8;
+
+    GLTexture texture;
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB8, kSize, kSize, 0, GL_RGB, GL_UNSIGNED_BYTE, nullptr);
+
+    GLFramebuffer framebuffer;
+    glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    glClearColor(0.0f, 1.0f, 0.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+    EXPECT_PIXEL_RECT_EQ(0, 0, kSize, kSize, GLColor::green);
+
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB8, kNewSize, kNewSize, 0, GL_RGB, GL_UNSIGNED_BYTE,
+                 nullptr);
+    std::vector<GLubyte> subData(kSubSize * kSubSize * 3, 0);
+    for (int i = 0; i < kSubSize * kSubSize; ++i)
+    {
+        subData[i * 3] = 255;
+    }
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, kSubSize, kSubSize, GL_RGB, GL_UNSIGNED_BYTE,
+                    subData.data());
+    ASSERT_GL_NO_ERROR();
+
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    ExpectPixelsInsideAndOutsideSquare(kNewSize, kNewSize, 0, 0, kSubSize, GLColor::red,
+                                       GLColor::black);
+    ASSERT_GL_NO_ERROR();
+}
+
+// Test that a used RGBA texture that is redefined as RGB with a null glTexImage2D is initialized
+// again, with alpha 1, and that a later partial glCopyTexSubImage2D keeps its data.
+TEST_P(RobustResourceInitTestES3, RedefineUsedTextureAsRGBThenCopyTexSubImage)
+{
+    ANGLE_SKIP_TEST_IF(!hasGLExtension());
+
+    constexpr int kSize    = 16;
+    constexpr int kSubSize = 4;
+    constexpr int kOffset  = 2;
+
+    GLTexture texture;
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, kSize, kSize, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+
+    GLFramebuffer framebuffer;
+    glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    glClearColor(0.0f, 1.0f, 0.0f, 0.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+    EXPECT_PIXEL_RECT_EQ(0, 0, kSize, kSize, GLColor(0, 255, 0, 0));
+
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB8, kSize, kSize, 0, GL_RGB, GL_UNSIGNED_BYTE, nullptr);
+
+    GLRenderbuffer sourceRenderbuffer;
+    glBindRenderbuffer(GL_RENDERBUFFER, sourceRenderbuffer);
+    glRenderbufferStorage(GL_RENDERBUFFER, GL_RGBA8, kSize, kSize);
+    GLFramebuffer sourceFramebuffer;
+    glBindFramebuffer(GL_FRAMEBUFFER, sourceFramebuffer);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER,
+                              sourceRenderbuffer);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    glClearColor(1.0f, 0.0f, 0.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glCopyTexSubImage2D(GL_TEXTURE_2D, 0, kOffset, kOffset, 0, 0, kSubSize, kSubSize);
+    ASSERT_GL_NO_ERROR();
+
+    glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    ExpectPixelsInsideAndOutsideSquare(kSize, kSize, kOffset, kOffset, kSubSize, GLColor::red,
+                                       GLColor::black);
+    ASSERT_GL_NO_ERROR();
+}
+
+// Test that level 0 of a used, mipmapped RGB 2D array texture that is redefined with more layers
+// is initialized again in all layers, and that a later partial glTexSubImage3D to all layers keeps
+// its data.
+TEST_P(RobustResourceInitTestES3, RedefineUsedMipmapped2DArrayWithMoreLayersThenTexSubImage)
+{
+    ANGLE_SKIP_TEST_IF(!hasGLExtension());
+
+    constexpr int kSize      = 16;
+    constexpr int kLayers    = 2;
+    constexpr int kNewLayers = 4;
+    constexpr int kSubSize   = 8;
+
+    GLTexture texture;
+    glBindTexture(GL_TEXTURE_2D_ARRAY, texture);
+    glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_RGB8, kSize, kSize, kLayers, 0, GL_RGB,
+                 GL_UNSIGNED_BYTE, nullptr);
+    glTexImage3D(GL_TEXTURE_2D_ARRAY, 1, GL_RGB8, kSize / 2, kSize / 2, kLayers, 0, GL_RGB,
+                 GL_UNSIGNED_BYTE, nullptr);
+
+    GLFramebuffer framebuffer;
+    glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+    glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, texture, 0, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    glClearColor(0.0f, 1.0f, 0.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+    EXPECT_PIXEL_RECT_EQ(0, 0, kSize, kSize, GLColor::green);
+
+    glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_RGB8, kSize, kSize, kNewLayers, 0, GL_RGB,
+                 GL_UNSIGNED_BYTE, nullptr);
+    std::vector<GLubyte> subData(kSubSize * kSubSize * kNewLayers * 3, 0);
+    for (int i = 0; i < kSubSize * kSubSize * kNewLayers; ++i)
+    {
+        subData[i * 3] = 255;
+    }
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    glTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, 0, 0, 0, kSubSize, kSubSize, kNewLayers, GL_RGB,
+                    GL_UNSIGNED_BYTE, subData.data());
+    ASSERT_GL_NO_ERROR();
+
+    for (int layer = 0; layer < kNewLayers; ++layer)
+    {
+        glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, texture, 0, layer);
+        ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+        ExpectPixelsInsideAndOutsideSquare(kSize, kSize, 0, 0, kSubSize, GLColor::red,
+                                           GLColor::black);
+    }
+    ASSERT_GL_NO_ERROR();
+}
+
+// Defines the two levels of a 16x16 RGBA8 texture with GL_TEXTURE_MAX_LEVEL 1, uses it as a render
+// target, and then redefines both levels with twice the size. A texture with more than one level
+// is kept when a level is redefined, so its image doesn't have the new level definitions until it
+// is recreated.
+static void SetUpUsedMipmappedTextureThenRedefineLevels(GLuint texture)
+{
+    constexpr int kSize = 16;
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 1);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, kSize, kSize, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    glTexImage2D(GL_TEXTURE_2D, 1, GL_RGBA8, kSize / 2, kSize / 2, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                 nullptr);
+
+    GLFramebuffer framebuffer;
+    glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    glClearColor(0.0f, 1.0f, 0.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+    EXPECT_PIXEL_RECT_EQ(0, 0, kSize, kSize, GLColor::green);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, kSize * 2, kSize * 2, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                 nullptr);
+    glTexImage2D(GL_TEXTURE_2D, 1, GL_RGBA8, kSize, kSize, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    ASSERT_GL_NO_ERROR();
+}
+
+// Test that glCopyTexSubImage2D into a redefined level of a used, mipmapped texture writes the
+// new level, and that the rest of the level is initialized.
+TEST_P(RobustResourceInitTestES3, CopyTexSubImageIntoRedefinedLevel)
+{
+    ANGLE_SKIP_TEST_IF(!hasGLExtension());
+
+    constexpr int kLevelSize = 16;
+    constexpr int kSubSize   = 12;
+    constexpr int kOffset    = 2;
+
+    GLTexture texture;
+    SetUpUsedMipmappedTextureThenRedefineLevels(texture);
+
+    GLRenderbuffer sourceRenderbuffer;
+    glBindRenderbuffer(GL_RENDERBUFFER, sourceRenderbuffer);
+    glRenderbufferStorage(GL_RENDERBUFFER, GL_RGBA8, kLevelSize, kLevelSize);
+    GLFramebuffer sourceFramebuffer;
+    glBindFramebuffer(GL_FRAMEBUFFER, sourceFramebuffer);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER,
+                              sourceRenderbuffer);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    glClearColor(1.0f, 0.0f, 0.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glCopyTexSubImage2D(GL_TEXTURE_2D, 1, kOffset, kOffset, 0, 0, kSubSize, kSubSize);
+    ASSERT_GL_NO_ERROR();
+
+    GLFramebuffer framebuffer;
+    glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 1);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    ExpectPixelsInsideAndOutsideSquare(kLevelSize, kLevelSize, kOffset, kOffset, kSubSize,
+                                       GLColor::red, GLColor::transparentBlack);
+    ASSERT_GL_NO_ERROR();
+}
+
+// Test that glCopySubTextureCHROMIUM into a redefined level of a used, mipmapped texture writes the
+// new level, and that the rest of the level is initialized.
+TEST_P(RobustResourceInitTestES3, CopySubTextureIntoRedefinedLevel)
+{
+    ANGLE_SKIP_TEST_IF(!hasGLExtension());
+    ANGLE_SKIP_TEST_IF(!IsGLExtensionEnabled("GL_CHROMIUM_copy_texture"));
+
+    constexpr int kLevelSize = 16;
+    constexpr int kSubSize   = 12;
+    constexpr int kOffset    = 2;
+
+    GLTexture texture;
+    SetUpUsedMipmappedTextureThenRedefineLevels(texture);
+
+    const std::vector<GLColor> red(kLevelSize * kLevelSize, GLColor::red);
+    GLTexture source;
+    glBindTexture(GL_TEXTURE_2D, source);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, kLevelSize, kLevelSize, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                 red.data());
+    glCopySubTextureCHROMIUM(source, 0, GL_TEXTURE_2D, texture, 1, kOffset, kOffset, 0, 0, kSubSize,
+                             kSubSize, GL_FALSE, GL_FALSE, GL_FALSE);
+    ASSERT_GL_NO_ERROR();
+
+    GLFramebuffer framebuffer;
+    glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 1);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    ExpectPixelsInsideAndOutsideSquare(kLevelSize, kLevelSize, kOffset, kOffset, kSubSize,
+                                       GLColor::red, GLColor::transparentBlack);
+    ASSERT_GL_NO_ERROR();
+}
+
+// Test that glCopySubTextureCHROMIUM from a redefined level of a used, mipmapped texture reads the
+// new level.
+TEST_P(RobustResourceInitTestES3, CopySubTextureFromRedefinedLevel)
+{
+    ANGLE_SKIP_TEST_IF(!hasGLExtension());
+    ANGLE_SKIP_TEST_IF(!IsGLExtensionEnabled("GL_CHROMIUM_copy_texture"));
+
+    constexpr int kLevelSize = 16;
+    constexpr int kSubSize   = 12;
+    constexpr int kOffset    = 2;
+
+    GLTexture source;
+    SetUpUsedMipmappedTextureThenRedefineLevels(source);
+    const std::vector<GLColor> red(kLevelSize * kLevelSize, GLColor::red);
+    glTexSubImage2D(GL_TEXTURE_2D, 1, 0, 0, kLevelSize, kLevelSize, GL_RGBA, GL_UNSIGNED_BYTE,
+                    red.data());
+
+    GLTexture texture;
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, kLevelSize, kLevelSize, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                 nullptr);
+    GLFramebuffer framebuffer;
+    glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    glClearColor(0.0f, 0.0f, 1.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+
+    glCopySubTextureCHROMIUM(source, 1, GL_TEXTURE_2D, texture, 0, kOffset, kOffset, 0, 0, kSubSize,
+                             kSubSize, GL_FALSE, GL_FALSE, GL_FALSE);
+    ASSERT_GL_NO_ERROR();
+
+    ExpectPixelsInsideAndOutsideSquare(kLevelSize, kLevelSize, kOffset, kOffset, kSubSize,
+                                       GLColor::red, GLColor::blue);
+    ASSERT_GL_NO_ERROR();
+}
+
+// Test that glCopySubTextureCHROMIUM into a part of a level of a texture that has no image yet
+// keeps the initialization of the rest of the level: alpha 1 for a format without alpha (OpenGL ES
+// 3.0 section 3.9.2.1, table 3.24).
+TEST_P(RobustResourceInitTestES3, CopySubTextureIntoFreshRGBKeepsInit)
+{
+    ANGLE_SKIP_TEST_IF(!hasGLExtension());
+    ANGLE_SKIP_TEST_IF(!IsGLExtensionEnabled("GL_CHROMIUM_copy_texture"));
+
+    constexpr int kSize    = 4;
+    constexpr int kSubSize = 2;
+
+    const std::vector<GLColor> red(kSize * kSize, GLColor::red);
+    GLTexture source;
+    glBindTexture(GL_TEXTURE_2D, source);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, kSize, kSize, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                 red.data());
+
+    GLTexture texture;
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB8, kSize, kSize, 0, GL_RGB, GL_UNSIGNED_BYTE, nullptr);
+    glCopySubTextureCHROMIUM(source, 0, GL_TEXTURE_2D, texture, 0, 0, 0, 0, 0, kSubSize, kSubSize,
+                             GL_FALSE, GL_FALSE, GL_FALSE);
+    ASSERT_GL_NO_ERROR();
+
+    GLFramebuffer framebuffer;
+    glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    ExpectPixelsInsideAndOutsideSquare(kSize, kSize, 0, 0, kSubSize, GLColor::red, GLColor::black);
+    ASSERT_GL_NO_ERROR();
+}
+
+// Test that glCopySubTextureCHROMIUM into a part of a level of a texture that has no image yet
+// keeps the data uploaded to the rest of the level before the copy.
+TEST_P(RobustResourceInitTestES3, CopySubTextureIntoFreshKeepsUpload)
+{
+    ANGLE_SKIP_TEST_IF(!IsGLExtensionEnabled("GL_CHROMIUM_copy_texture"));
+
+    constexpr int kSize    = 4;
+    constexpr int kSubSize = 2;
+
+    const std::vector<GLColor> red(kSize * kSize, GLColor::red);
+    GLTexture source;
+    glBindTexture(GL_TEXTURE_2D, source);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, kSize, kSize, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                 red.data());
+
+    const std::vector<GLColor> green(kSize * kSize, GLColor::green);
+    GLTexture texture;
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, kSize, kSize, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                 green.data());
+    glCopySubTextureCHROMIUM(source, 0, GL_TEXTURE_2D, texture, 0, 0, 0, 0, 0, kSubSize, kSubSize,
+                             GL_FALSE, GL_FALSE, GL_FALSE);
+    ASSERT_GL_NO_ERROR();
+
+    GLFramebuffer framebuffer;
+    glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    ExpectPixelsInsideAndOutsideSquare(kSize, kSize, 0, 0, kSubSize, GLColor::red, GLColor::green);
+    ASSERT_GL_NO_ERROR();
+}
+
+// Stores depth 0.0 and stencil 0x5A in a packed depth-stencil renderbuffer, invalidates
+// |attachment|, and checks that only the invalidated aspects read the initialization values.
+void RobustResourceInitTestES3::testPackedDepthStencilInvalidateOneAspect(GLenum attachment)
+{
+    GLRenderbuffer color;
+    glBindRenderbuffer(GL_RENDERBUFFER, color);
+    glRenderbufferStorage(GL_RENDERBUFFER, GL_RGBA8, kWidth, kHeight);
+
+    GLRenderbuffer depthStencil;
+    glBindRenderbuffer(GL_RENDERBUFFER, depthStencil);
+    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, kWidth, kHeight);
+
+    GLFramebuffer fbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, color);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER,
+                              depthStencil);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+    glClearDepthf(0.0f);
+    glClearStencil(0x5A);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
+
+    // OpenGL ES 3.0 section 4.5: the aspect of the packed depth-stencil attachment that is not
+    // invalidated must be preserved.
+    glInvalidateFramebuffer(GL_FRAMEBUFFER, 1, &attachment);
+    ASSERT_GL_NO_ERROR();
+
+    const bool depthInvalidated = attachment == GL_DEPTH_ATTACHMENT;
+    glDepthMask(GL_FALSE);
+    glStencilOp(GL_KEEP, GL_KEEP, GL_KEEP);
+    ANGLE_GL_PROGRAM(drawGreen, essl1_shaders::vs::Simple(), essl1_shaders::fs::Green());
+    ANGLE_GL_PROGRAM(drawBlue, essl1_shaders::vs::Simple(), essl1_shaders::fs::Blue());
+
+    // Draw green where the depth is 1.0, and blue where it is 0.0.
+    glEnable(GL_DEPTH_TEST);
+    glDepthFunc(GL_LESS);
+    drawQuad(drawGreen, essl1_shaders::PositionAttrib(), 0.0f);
+    glDepthFunc(GL_GREATER);
+    drawQuad(drawBlue, essl1_shaders::PositionAttrib(), 0.0f);
+    glDisable(GL_DEPTH_TEST);
+    ASSERT_GL_NO_ERROR();
+    GLColor depthResult;
+    glReadPixels(kWidth / 2, kHeight / 2, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, &depthResult);
+
+    // Draw green where the stencil is 0, and blue where it is 0x5A.
+    glClear(GL_COLOR_BUFFER_BIT);
+    glEnable(GL_STENCIL_TEST);
+    glStencilFunc(GL_EQUAL, 0, 0xFF);
+    drawQuad(drawGreen, essl1_shaders::PositionAttrib(), 0.0f);
+    glStencilFunc(GL_EQUAL, 0x5A, 0xFF);
+    drawQuad(drawBlue, essl1_shaders::PositionAttrib(), 0.0f);
+    glDisable(GL_STENCIL_TEST);
+    ASSERT_GL_NO_ERROR();
+    GLColor stencilResult;
+    glReadPixels(kWidth / 2, kHeight / 2, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, &stencilResult);
+
+    // The aspect that is not invalidated keeps its contents.
+    EXPECT_EQ(depthInvalidated ? stencilResult : depthResult, GLColor::blue);
+
+    // The invalidated aspect either keeps its contents or reads the initialization value. The
+    // WebGPU back end initializes it.
+    const GLColor &invalidatedResult = depthInvalidated ? depthResult : stencilResult;
+    if (IsWebGPU())
+    {
+        EXPECT_EQ(invalidatedResult, GLColor::green);
+    }
+    else
+    {
+        EXPECT_TRUE(invalidatedResult == GLColor::green || invalidatedResult == GLColor::blue)
+            << invalidatedResult;
+    }
+}
+
+// Test that invalidating the depth of a packed depth-stencil attachment initializes only the depth.
+TEST_P(RobustResourceInitTestES3, InvalidateDepthOfPackedDepthStencil)
+{
+    ANGLE_SKIP_TEST_IF(!hasGLExtension());
+    testPackedDepthStencilInvalidateOneAspect(GL_DEPTH_ATTACHMENT);
+}
+
+// Test that invalidating the stencil of a packed depth-stencil attachment initializes only the
+// stencil.
+TEST_P(RobustResourceInitTestES3, InvalidateStencilOfPackedDepthStencil)
+{
+    ANGLE_SKIP_TEST_IF(!hasGLExtension());
+    testPackedDepthStencilInvalidateOneAspect(GL_STENCIL_ATTACHMENT);
+}
+
+// Defines the levels of a texture of |target| and |internalFormat| with glTexStorage*, and checks
+// that every level and layer reads the robust resource initialization values: color 0 with alpha 1
+// for formats without alpha (OpenGL ES 3.0 section 3.9.2.1, table 3.24), depth 1.0 and stencil 0.
+void RobustResourceInitTestES3::testTexStorageInitializesAllLevels(GLenum target,
+                                                                   GLenum internalFormat)
+{
+    constexpr GLsizei kSize   = 8;
+    constexpr GLsizei kLevels = 3;
+    constexpr GLsizei kLayers = 3;
+
+    GLTexture texture;
+    glBindTexture(target, texture);
+    GLsizei depth = 1;
+    if (target == GL_TEXTURE_2D_ARRAY || target == GL_TEXTURE_3D)
+    {
+        depth = target == GL_TEXTURE_3D ? kSize : kLayers;
+        glTexStorage3D(target, kLevels, internalFormat, kSize, kSize, depth);
+    }
+    else
+    {
+        glTexStorage2D(target, kLevels, internalFormat, kSize, kSize);
+    }
+    ASSERT_GL_NO_ERROR();
+
+    const bool hasStencil =
+        internalFormat == GL_DEPTH24_STENCIL8 || internalFormat == GL_DEPTH32F_STENCIL8;
+    const bool isDepthStencil = hasStencil || internalFormat == GL_DEPTH_COMPONENT16 ||
+                                internalFormat == GL_DEPTH_COMPONENT24 ||
+                                internalFormat == GL_DEPTH_COMPONENT32F;
+    const GLenum attachment   = hasStencil ? GL_DEPTH_STENCIL_ATTACHMENT : GL_DEPTH_ATTACHMENT;
+    const GLColor initColor(0, 0, 0, internalFormat == GL_RGBA8 ? 0 : 255);
+
+    ANGLE_GL_PROGRAM(drawGreen, essl1_shaders::vs::Simple(), essl1_shaders::fs::Green());
+    ANGLE_GL_PROGRAM(drawBlue, essl1_shaders::vs::Simple(), essl1_shaders::fs::Blue());
+
+    GLFramebuffer fbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    for (GLint level = 0; level < kLevels; ++level)
+    {
+        const GLsizei levelSize = kSize >> level;
+        const GLsizei layerCount =
+            target == GL_TEXTURE_CUBE_MAP ? 6 : (target == GL_TEXTURE_3D ? depth >> level : depth);
+
+        GLRenderbuffer color;
+        if (isDepthStencil)
+        {
+            glBindRenderbuffer(GL_RENDERBUFFER, color);
+            glRenderbufferStorage(GL_RENDERBUFFER, GL_RGBA8, levelSize, levelSize);
+            glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, color);
+        }
+
+        for (GLint layer = 0; layer < layerCount; ++layer)
+        {
+            SCOPED_TRACE(::testing::Message() << "level " << level << ", layer " << layer);
+            const GLenum textureAttachment = isDepthStencil ? attachment : GL_COLOR_ATTACHMENT0;
+            if (target == GL_TEXTURE_2D)
+            {
+                glFramebufferTexture2D(GL_FRAMEBUFFER, textureAttachment, target, texture, level);
+            }
+            else if (target == GL_TEXTURE_CUBE_MAP)
+            {
+                glFramebufferTexture2D(GL_FRAMEBUFFER, textureAttachment,
+                                       GL_TEXTURE_CUBE_MAP_POSITIVE_X + layer, texture, level);
+            }
+            else
+            {
+                glFramebufferTextureLayer(GL_FRAMEBUFFER, textureAttachment, texture, level, layer);
+            }
+            ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+            if (!isDepthStencil)
+            {
+                EXPECT_PIXEL_RECT_EQ(0, 0, levelSize, levelSize, initColor);
+                continue;
+            }
+
+            // Draw green where the depth is 1.0, then blue where the stencil is also 0.
+            glViewport(0, 0, levelSize, levelSize);
+            glDepthMask(GL_FALSE);
+            glEnable(GL_DEPTH_TEST);
+            glDepthFunc(GL_LESS);
+            drawQuad(drawGreen, essl1_shaders::PositionAttrib(), 0.0f);
+            EXPECT_PIXEL_RECT_EQ(0, 0, levelSize, levelSize, GLColor::green);
+            if (hasStencil)
+            {
+                glEnable(GL_STENCIL_TEST);
+                glStencilFunc(GL_EQUAL, 0, 0xFF);
+                glStencilOp(GL_KEEP, GL_KEEP, GL_KEEP);
+                drawQuad(drawBlue, essl1_shaders::PositionAttrib(), 0.0f);
+                glDisable(GL_STENCIL_TEST);
+                EXPECT_PIXEL_RECT_EQ(0, 0, levelSize, levelSize, GLColor::blue);
+            }
+            glDisable(GL_DEPTH_TEST);
+            glDepthMask(GL_TRUE);
+        }
+        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, 0);
+    }
+    ASSERT_GL_NO_ERROR();
+}
+
+// Test that every level of a 2D texture defined with glTexStorage2D is initialized.
+TEST_P(RobustResourceInitTestES3, TexStorage2DInitializesAllLevels_RGBA8)
+{
+    ANGLE_SKIP_TEST_IF(!hasGLExtension());
+    testTexStorageInitializesAllLevels(GL_TEXTURE_2D, GL_RGBA8);
+}
+
+TEST_P(RobustResourceInitTestES3, TexStorage2DInitializesAllLevels_RGB8)
+{
+    ANGLE_SKIP_TEST_IF(!hasGLExtension());
+    testTexStorageInitializesAllLevels(GL_TEXTURE_2D, GL_RGB8);
+}
+
+TEST_P(RobustResourceInitTestES3, TexStorage2DInitializesAllLevels_Depth16)
+{
+    ANGLE_SKIP_TEST_IF(!hasGLExtension());
+    testTexStorageInitializesAllLevels(GL_TEXTURE_2D, GL_DEPTH_COMPONENT16);
+}
+
+TEST_P(RobustResourceInitTestES3, TexStorage2DInitializesAllLevels_Depth24)
+{
+    ANGLE_SKIP_TEST_IF(!hasGLExtension());
+    testTexStorageInitializesAllLevels(GL_TEXTURE_2D, GL_DEPTH_COMPONENT24);
+}
+
+TEST_P(RobustResourceInitTestES3, TexStorage2DInitializesAllLevels_Depth32F)
+{
+    ANGLE_SKIP_TEST_IF(!hasGLExtension());
+    testTexStorageInitializesAllLevels(GL_TEXTURE_2D, GL_DEPTH_COMPONENT32F);
+}
+
+TEST_P(RobustResourceInitTestES3, TexStorage2DInitializesAllLevels_Depth24Stencil8)
+{
+    ANGLE_SKIP_TEST_IF(!hasGLExtension());
+    testTexStorageInitializesAllLevels(GL_TEXTURE_2D, GL_DEPTH24_STENCIL8);
+}
+
+TEST_P(RobustResourceInitTestES3, TexStorage2DInitializesAllLevels_Depth32FStencil8)
+{
+    ANGLE_SKIP_TEST_IF(!hasGLExtension());
+    testTexStorageInitializesAllLevels(GL_TEXTURE_2D, GL_DEPTH32F_STENCIL8);
+}
+
+// Test that every level and face of a cube map defined with glTexStorage2D is initialized.
+TEST_P(RobustResourceInitTestES3, TexStorageCubeMapInitializesAllLevels_RGBA8)
+{
+    ANGLE_SKIP_TEST_IF(!hasGLExtension());
+    testTexStorageInitializesAllLevels(GL_TEXTURE_CUBE_MAP, GL_RGBA8);
+}
+
+TEST_P(RobustResourceInitTestES3, TexStorageCubeMapInitializesAllLevels_RGB8)
+{
+    ANGLE_SKIP_TEST_IF(!hasGLExtension());
+    testTexStorageInitializesAllLevels(GL_TEXTURE_CUBE_MAP, GL_RGB8);
+}
+
+TEST_P(RobustResourceInitTestES3, TexStorageCubeMapInitializesAllLevels_Depth16)
+{
+    ANGLE_SKIP_TEST_IF(!hasGLExtension());
+    testTexStorageInitializesAllLevels(GL_TEXTURE_CUBE_MAP, GL_DEPTH_COMPONENT16);
+}
+
+TEST_P(RobustResourceInitTestES3, TexStorageCubeMapInitializesAllLevels_Depth24)
+{
+    ANGLE_SKIP_TEST_IF(!hasGLExtension());
+    testTexStorageInitializesAllLevels(GL_TEXTURE_CUBE_MAP, GL_DEPTH_COMPONENT24);
+}
+
+TEST_P(RobustResourceInitTestES3, TexStorageCubeMapInitializesAllLevels_Depth32F)
+{
+    ANGLE_SKIP_TEST_IF(!hasGLExtension());
+    testTexStorageInitializesAllLevels(GL_TEXTURE_CUBE_MAP, GL_DEPTH_COMPONENT32F);
+}
+
+TEST_P(RobustResourceInitTestES3, TexStorageCubeMapInitializesAllLevels_Depth24Stencil8)
+{
+    ANGLE_SKIP_TEST_IF(!hasGLExtension());
+    testTexStorageInitializesAllLevels(GL_TEXTURE_CUBE_MAP, GL_DEPTH24_STENCIL8);
+}
+
+TEST_P(RobustResourceInitTestES3, TexStorageCubeMapInitializesAllLevels_Depth32FStencil8)
+{
+    ANGLE_SKIP_TEST_IF(!hasGLExtension());
+    testTexStorageInitializesAllLevels(GL_TEXTURE_CUBE_MAP, GL_DEPTH32F_STENCIL8);
+}
+
+// Test that every level and layer of a 2D array texture defined with glTexStorage3D is
+// initialized.
+TEST_P(RobustResourceInitTestES3, TexStorage2DArrayInitializesAllLevels_RGBA8)
+{
+    ANGLE_SKIP_TEST_IF(!hasGLExtension());
+    testTexStorageInitializesAllLevels(GL_TEXTURE_2D_ARRAY, GL_RGBA8);
+}
+
+TEST_P(RobustResourceInitTestES3, TexStorage2DArrayInitializesAllLevels_RGB8)
+{
+    ANGLE_SKIP_TEST_IF(!hasGLExtension());
+    testTexStorageInitializesAllLevels(GL_TEXTURE_2D_ARRAY, GL_RGB8);
+}
+
+TEST_P(RobustResourceInitTestES3, TexStorage2DArrayInitializesAllLevels_Depth16)
+{
+    ANGLE_SKIP_TEST_IF(!hasGLExtension());
+    testTexStorageInitializesAllLevels(GL_TEXTURE_2D_ARRAY, GL_DEPTH_COMPONENT16);
+}
+
+TEST_P(RobustResourceInitTestES3, TexStorage2DArrayInitializesAllLevels_Depth24)
+{
+    ANGLE_SKIP_TEST_IF(!hasGLExtension());
+    testTexStorageInitializesAllLevels(GL_TEXTURE_2D_ARRAY, GL_DEPTH_COMPONENT24);
+}
+
+TEST_P(RobustResourceInitTestES3, TexStorage2DArrayInitializesAllLevels_Depth32F)
+{
+    ANGLE_SKIP_TEST_IF(!hasGLExtension());
+    testTexStorageInitializesAllLevels(GL_TEXTURE_2D_ARRAY, GL_DEPTH_COMPONENT32F);
+}
+
+TEST_P(RobustResourceInitTestES3, TexStorage2DArrayInitializesAllLevels_Depth24Stencil8)
+{
+    ANGLE_SKIP_TEST_IF(!hasGLExtension());
+    testTexStorageInitializesAllLevels(GL_TEXTURE_2D_ARRAY, GL_DEPTH24_STENCIL8);
+}
+
+TEST_P(RobustResourceInitTestES3, TexStorage2DArrayInitializesAllLevels_Depth32FStencil8)
+{
+    ANGLE_SKIP_TEST_IF(!hasGLExtension());
+    testTexStorageInitializesAllLevels(GL_TEXTURE_2D_ARRAY, GL_DEPTH32F_STENCIL8);
+}
+
+// Test that every level and slice of a 3D texture defined with glTexStorage3D is initialized.
+TEST_P(RobustResourceInitTestES3, TexStorage3DInitializesAllLevels_RGBA8)
+{
+    ANGLE_SKIP_TEST_IF(!hasGLExtension());
+    testTexStorageInitializesAllLevels(GL_TEXTURE_3D, GL_RGBA8);
+}
+
+TEST_P(RobustResourceInitTestES3, TexStorage3DInitializesAllLevels_RGB8)
+{
+    ANGLE_SKIP_TEST_IF(!hasGLExtension());
+    testTexStorageInitializesAllLevels(GL_TEXTURE_3D, GL_RGB8);
+}
+
+// Defines a 2D texture of |internalFormat| with a null glTexImage2D, and another one with
+// glTexStorage2D if the format is sized, uploads |redTexel| to the bottom-left quarter of each, and
+// checks through sampling that the rest reads color 0 and alpha 1 (OpenGL ES 3.0 section 3.9.2.1,
+// table 3.24).
+void RobustResourceInitTestES3::testTexSubImageInitializesRestOfColorLevel(
+    GLenum internalFormat,
+    GLenum format,
+    GLenum type,
+    const std::vector<uint8_t> &redTexel)
+{
+    constexpr GLsizei kSize    = 16;
+    constexpr GLsizei kSubSize = kSize / 2;
+
+    const bool isInteger          = format == GL_RGB_INTEGER;
+    constexpr char kIntegerVS[]   = R"(#version 300 es
+in vec4 position;
+out vec2 texcoord;
+void main()
+{
+    gl_Position = position;
+    texcoord = position.xy * 0.5 + 0.5;
+})";
+    constexpr char kIntegerFS[]   = R"(#version 300 es
+precision highp float;
+precision highp usampler2D;
+precision highp isampler2D;
+uniform SAMPLER_TYPE tex;
+in vec2 texcoord;
+out vec4 color;
+void main()
+{
+    color = vec4(texelFetch(tex, ivec2(texcoord * 16.0), 0));
+})";
+    constexpr char kSamplerType[] = "SAMPLER_TYPE";
+    std::string integerFS         = kIntegerFS;
+    integerFS.replace(
+        integerFS.find(kSamplerType), sizeof(kSamplerType) - 1,
+        internalFormat == GL_RGB8UI || internalFormat == GL_RGB16UI || internalFormat == GL_RGB32UI
+            ? "usampler2D"
+            : "isampler2D");
+    GLProgram program;
+    if (isInteger)
+    {
+        program.makeRaster(kIntegerVS, integerFS.c_str());
+    }
+    else
+    {
+        program.makeRaster(essl1_shaders::vs::Texture2D(), essl1_shaders::fs::Texture2D());
+    }
+    ASSERT_TRUE(program.valid());
+
+    std::vector<uint8_t> subData;
+    for (GLsizei i = 0; i < kSubSize * kSubSize; ++i)
+    {
+        subData.insert(subData.end(), redTexel.begin(), redTexel.end());
+    }
+
+    GLTexture colorTexture;
+    glBindTexture(GL_TEXTURE_2D, colorTexture);
+    glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, kSize, kSize);
+    GLFramebuffer fbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, colorTexture, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    glViewport(0, 0, kSize, kSize);
+
+    for (bool texStorage : {false, true})
+    {
+        if (texStorage && internalFormat == format)
+        {
+            continue;
+        }
+        GLTexture texture;
+        glBindTexture(GL_TEXTURE_2D, texture);
+        if (texStorage)
+        {
+            glTexStorage2D(GL_TEXTURE_2D, 1, internalFormat, kSize, kSize);
+        }
+        else
+        {
+            glTexImage2D(GL_TEXTURE_2D, 0, internalFormat, kSize, kSize, 0, format, type, nullptr);
+        }
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, kSubSize, kSubSize, format, type, subData.data());
+        ASSERT_GL_NO_ERROR();
+
+        glClearColor(0.0f, 0.0f, 1.0f, 1.0f);
+        glClear(GL_COLOR_BUFFER_BIT);
+        drawQuad(program, isInteger ? "position" : essl1_shaders::PositionAttrib(), 0.5f);
+        ASSERT_GL_NO_ERROR();
+
+        ExpectPixelsInsideAndOutsideSquare(kSize, kSize, 0, 0, kSubSize, GLColor::red,
+                                           GLColor::black);
+    }
+}
+
+// Test that a partial glTexSubImage2D into a texture whose format has no alpha, but whose storage
+// may, keeps the rest of the level initialized.
+TEST_P(RobustResourceInitTestES3, TexSubImageInitializesRestOfLevel_RGB)
+{
+    ANGLE_SKIP_TEST_IF(!hasGLExtension());
+    testTexSubImageInitializesRestOfColorLevel(GL_RGB, GL_RGB, GL_UNSIGNED_BYTE, {255, 0, 0});
+}
+
+TEST_P(RobustResourceInitTestES3, TexSubImageInitializesRestOfLevel_RGB8)
+{
+    ANGLE_SKIP_TEST_IF(!hasGLExtension());
+    testTexSubImageInitializesRestOfColorLevel(GL_RGB8, GL_RGB, GL_UNSIGNED_BYTE, {255, 0, 0});
+}
+
+TEST_P(RobustResourceInitTestES3, TexSubImageInitializesRestOfLevel_RGB565)
+{
+    ANGLE_SKIP_TEST_IF(!hasGLExtension());
+    testTexSubImageInitializesRestOfColorLevel(GL_RGB565, GL_RGB, GL_UNSIGNED_SHORT_5_6_5,
+                                               {0x00, 0xF8});
+}
+
+TEST_P(RobustResourceInitTestES3, TexSubImageInitializesRestOfLevel_SRGB8)
+{
+    ANGLE_SKIP_TEST_IF(!hasGLExtension());
+    testTexSubImageInitializesRestOfColorLevel(GL_SRGB8, GL_RGB, GL_UNSIGNED_BYTE, {255, 0, 0});
+}
+
+TEST_P(RobustResourceInitTestES3, TexSubImageInitializesRestOfLevel_RGB8Snorm)
+{
+    ANGLE_SKIP_TEST_IF(!hasGLExtension());
+    testTexSubImageInitializesRestOfColorLevel(GL_RGB8_SNORM, GL_RGB, GL_BYTE, {127, 0, 0});
+}
+
+TEST_P(RobustResourceInitTestES3, TexSubImageInitializesRestOfLevel_RGB16F)
+{
+    ANGLE_SKIP_TEST_IF(!hasGLExtension());
+    // Half-float 1.0 is 0x3C00.
+    testTexSubImageInitializesRestOfColorLevel(GL_RGB16F, GL_RGB, GL_HALF_FLOAT,
+                                               {0x00, 0x3C, 0x00, 0x00, 0x00, 0x00});
+}
+
+TEST_P(RobustResourceInitTestES3, TexSubImageInitializesRestOfLevel_RGB32F)
+{
+    ANGLE_SKIP_TEST_IF(!hasGLExtension());
+    // Float 1.0 is 0x3F800000.
+    testTexSubImageInitializesRestOfColorLevel(GL_RGB32F, GL_RGB, GL_FLOAT,
+                                               {0x00, 0x00, 0x80, 0x3F, 0, 0, 0, 0, 0, 0, 0, 0});
+}
+
+TEST_P(RobustResourceInitTestES3, TexSubImageInitializesRestOfLevel_RGB8UI)
+{
+    ANGLE_SKIP_TEST_IF(!hasGLExtension());
+    testTexSubImageInitializesRestOfColorLevel(GL_RGB8UI, GL_RGB_INTEGER, GL_UNSIGNED_BYTE,
+                                               {1, 0, 0});
+}
+
+TEST_P(RobustResourceInitTestES3, TexSubImageInitializesRestOfLevel_RGB8I)
+{
+    ANGLE_SKIP_TEST_IF(!hasGLExtension());
+    testTexSubImageInitializesRestOfColorLevel(GL_RGB8I, GL_RGB_INTEGER, GL_BYTE, {1, 0, 0});
+}
+
+TEST_P(RobustResourceInitTestES3, TexSubImageInitializesRestOfLevel_RGB16UI)
+{
+    ANGLE_SKIP_TEST_IF(!hasGLExtension());
+    testTexSubImageInitializesRestOfColorLevel(GL_RGB16UI, GL_RGB_INTEGER, GL_UNSIGNED_SHORT,
+                                               {1, 0, 0, 0, 0, 0});
+}
+
+TEST_P(RobustResourceInitTestES3, TexSubImageInitializesRestOfLevel_RGB16I)
+{
+    ANGLE_SKIP_TEST_IF(!hasGLExtension());
+    testTexSubImageInitializesRestOfColorLevel(GL_RGB16I, GL_RGB_INTEGER, GL_SHORT,
+                                               {1, 0, 0, 0, 0, 0});
+}
+
+TEST_P(RobustResourceInitTestES3, TexSubImageInitializesRestOfLevel_RGB32UI)
+{
+    ANGLE_SKIP_TEST_IF(!hasGLExtension());
+    testTexSubImageInitializesRestOfColorLevel(GL_RGB32UI, GL_RGB_INTEGER, GL_UNSIGNED_INT,
+                                               {1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0});
+}
+
+TEST_P(RobustResourceInitTestES3, TexSubImageInitializesRestOfLevel_RGB32I)
+{
+    ANGLE_SKIP_TEST_IF(!hasGLExtension());
+    testTexSubImageInitializesRestOfColorLevel(GL_RGB32I, GL_RGB_INTEGER, GL_INT,
+                                               {1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0});
+}
+
+// Defines a 2D depth texture of |internalFormat| with a null glTexImage2D, and another one with
+// glTexStorage2D, uploads |texel| (depth 0.0, and stencil 0x5A if the format has stencil) to the
+// bottom-left quarter of each, and checks that the rest reads depth 1.0 and stencil 0.
+void RobustResourceInitTestES3::testTexSubImageInitializesRestOfDepthLevel(
+    GLenum internalFormat,
+    GLenum format,
+    GLenum type,
+    const std::vector<uint8_t> &texel)
+{
+    constexpr GLsizei kSize    = 16;
+    constexpr GLsizei kSubSize = kSize / 2;
+    const bool hasStencil      = format == GL_DEPTH_STENCIL;
+
+    std::vector<uint8_t> subData;
+    for (GLsizei i = 0; i < kSubSize * kSubSize; ++i)
+    {
+        subData.insert(subData.end(), texel.begin(), texel.end());
+    }
+
+    ANGLE_GL_PROGRAM(drawGreen, essl1_shaders::vs::Simple(), essl1_shaders::fs::Green());
+    ANGLE_GL_PROGRAM(drawRed, essl1_shaders::vs::Simple(), essl1_shaders::fs::Red());
+
+    GLRenderbuffer color;
+    glBindRenderbuffer(GL_RENDERBUFFER, color);
+    glRenderbufferStorage(GL_RENDERBUFFER, GL_RGBA8, kSize, kSize);
+    GLFramebuffer fbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, color);
+    glViewport(0, 0, kSize, kSize);
+
+    for (bool texStorage : {false, true})
+    {
+        GLTexture texture;
+        glBindTexture(GL_TEXTURE_2D, texture);
+        if (texStorage)
+        {
+            glTexStorage2D(GL_TEXTURE_2D, 1, internalFormat, kSize, kSize);
+        }
+        else
+        {
+            glTexImage2D(GL_TEXTURE_2D, 0, internalFormat, kSize, kSize, 0, format, type, nullptr);
+        }
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, kSubSize, kSubSize, format, type, subData.data());
+        ASSERT_GL_NO_ERROR();
+
+        glFramebufferTexture2D(GL_FRAMEBUFFER,
+                               hasStencil ? GL_DEPTH_STENCIL_ATTACHMENT : GL_DEPTH_ATTACHMENT,
+                               GL_TEXTURE_2D, texture, 0);
+        ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+        // Draw green where the depth is 1.0.
+        glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+        glClear(GL_COLOR_BUFFER_BIT);
+        glDepthMask(GL_FALSE);
+        glEnable(GL_DEPTH_TEST);
+        glDepthFunc(GL_LESS);
+        drawQuad(drawGreen, essl1_shaders::PositionAttrib(), 0.0f);
+        glDisable(GL_DEPTH_TEST);
+        ASSERT_GL_NO_ERROR();
+        ExpectPixelsInsideAndOutsideSquare(kSize, kSize, 0, 0, kSubSize, GLColor::black,
+                                           GLColor::green);
+
+        if (hasStencil)
+        {
+            // Draw red where the stencil is 0.
+            glClear(GL_COLOR_BUFFER_BIT);
+            glEnable(GL_STENCIL_TEST);
+            glStencilFunc(GL_EQUAL, 0, 0xFF);
+            glStencilOp(GL_KEEP, GL_KEEP, GL_KEEP);
+            drawQuad(drawRed, essl1_shaders::PositionAttrib(), 0.0f);
+            glDisable(GL_STENCIL_TEST);
+            ASSERT_GL_NO_ERROR();
+            ExpectPixelsInsideAndOutsideSquare(kSize, kSize, 0, 0, kSubSize, GLColor::black,
+                                               GLColor::red);
+        }
+        glDepthMask(GL_TRUE);
+    }
+}
+
+// Test that a partial glTexSubImage2D into a depth texture keeps the rest of the level
+// initialized.
+TEST_P(RobustResourceInitTestES3, TexSubImageInitializesRestOfLevel_Depth16)
+{
+    ANGLE_SKIP_TEST_IF(!hasGLExtension());
+    testTexSubImageInitializesRestOfDepthLevel(GL_DEPTH_COMPONENT16, GL_DEPTH_COMPONENT,
+                                               GL_UNSIGNED_SHORT, {0, 0});
+}
+
+TEST_P(RobustResourceInitTestES3, TexSubImageInitializesRestOfLevel_Depth24)
+{
+    ANGLE_SKIP_TEST_IF(!hasGLExtension());
+    testTexSubImageInitializesRestOfDepthLevel(GL_DEPTH_COMPONENT24, GL_DEPTH_COMPONENT,
+                                               GL_UNSIGNED_INT, {0, 0, 0, 0});
+}
+
+TEST_P(RobustResourceInitTestES3, TexSubImageInitializesRestOfLevel_Depth32F)
+{
+    ANGLE_SKIP_TEST_IF(!hasGLExtension());
+    testTexSubImageInitializesRestOfDepthLevel(GL_DEPTH_COMPONENT32F, GL_DEPTH_COMPONENT, GL_FLOAT,
+                                               {0, 0, 0, 0});
+}
+
+TEST_P(RobustResourceInitTestES3, TexSubImageInitializesRestOfLevel_Depth24Stencil8)
+{
+    ANGLE_SKIP_TEST_IF(!hasGLExtension());
+    // The stencil is in the low 8 bits.
+    testTexSubImageInitializesRestOfDepthLevel(GL_DEPTH24_STENCIL8, GL_DEPTH_STENCIL,
+                                               GL_UNSIGNED_INT_24_8, {0x5A, 0, 0, 0});
+}
+
+TEST_P(RobustResourceInitTestES3, TexSubImageInitializesRestOfLevel_Depth32FStencil8)
+{
+    ANGLE_SKIP_TEST_IF(!hasGLExtension());
+    // A float depth, then the stencil in the low 8 bits of the second word.
+    testTexSubImageInitializesRestOfDepthLevel(GL_DEPTH32F_STENCIL8, GL_DEPTH_STENCIL,
+                                               GL_FLOAT_32_UNSIGNED_INT_24_8_REV,
+                                               {0, 0, 0, 0, 0x5A, 0, 0, 0});
 }
 
 // Test that redefining a 2D array texture doesn't bypass robust resource initialization.
@@ -7290,13 +8873,15 @@ ANGLE_INSTANTIATE_TEST_ES2_AND_ES3_AND(
     ES3_METAL().enable(Feature::EmulateDontCareLoadWithRandomClear),
     ES3_METAL().enable(Feature::AllocateNonZeroTextures),
     ES2_METAL().enable(Feature::AllocateNonZeroTextures),
-    ES2_VULKAN().enable(Feature::AllocateNonZeroMemory));
+    ES2_VULKAN().enable(Feature::AllocateNonZeroMemory),
+    ES3_WEBGPU());
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(RobustResourceInitTestES3);
 ANGLE_INSTANTIATE_TEST_ES3_AND(RobustResourceInitTestES3,
                                ES3_METAL().enable(Feature::EmulateDontCareLoadWithRandomClear),
                                ES3_METAL().enable(Feature::AllocateNonZeroTextures),
-                               ES3_VULKAN().enable(Feature::AllocateNonZeroMemory));
+                               ES3_VULKAN().enable(Feature::AllocateNonZeroMemory),
+                               ES3_WEBGPU());
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(RobustResourceInitWithInvalidationTest);
 ANGLE_INSTANTIATE_TEST_ES3_AND(RobustResourceInitWithInvalidationTest,

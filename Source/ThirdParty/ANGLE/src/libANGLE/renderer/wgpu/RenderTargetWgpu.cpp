@@ -47,13 +47,32 @@ void RenderTargetWgpu::reset()
     mFormat      = WGPUTextureFormat_Undefined;
 }
 
-angle::Result RenderTargetWgpu::flushImageStagedUpdates(ContextWgpu *contextWgpu,
-                                                        webgpu::ClearValuesArray *deferredClears,
-                                                        uint32_t deferredClearIndex)
+angle::Result RenderTargetWgpu::flushImageStagedUpdates(ContextWgpu *contextWgpu)
 {
     gl::LevelIndex targetLevel = mImage->toGlLevel(mLevelIndex);
-    ANGLE_TRY(mImage->flushSingleLevelUpdates(contextWgpu, targetLevel, deferredClears,
-                                              deferredClearIndex));
+    ANGLE_TRY(mImage->flushSingleLevelUpdates(contextWgpu, targetLevel));
     return angle::Result::Continue;
+}
+
+angle::Result RenderTargetWgpu::flushImageStagedUpdatesForRenderPass(
+    ContextWgpu *contextWgpu,
+    bool renderPassHasDepth,
+    bool renderPassHasStencil,
+    std::optional<webgpu::ClearUpdate> *loadOpClearOut)
+{
+    return mImage->flushSingleSubresourceStagedUpdates(contextWgpu, getGlLevel(), mLayerIndex,
+                                                       renderPassHasDepth, renderPassHasStencil,
+                                                       loadOpClearOut);
+}
+
+void RenderTargetWgpu::removeImageStagedUpdatesSupersededByClear(bool clearDepth, bool clearStencil)
+{
+    mImage->removeStagedUpdatesSupersededByClearOfLayer(getGlLevel(), mLayerIndex, clearDepth,
+                                                        clearStencil);
+}
+
+bool RenderTargetWgpu::hasImageStagedUpdates() const
+{
+    return mImage->hasStagedUpdatesInLevel(getGlLevel());
 }
 }  // namespace rx

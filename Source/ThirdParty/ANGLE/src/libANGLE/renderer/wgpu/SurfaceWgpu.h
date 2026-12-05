@@ -20,11 +20,15 @@
 namespace rx
 {
 
-class SurfaceWgpu : public SurfaceImpl
+class SurfaceWgpu : public SurfaceImpl, public angle::ObserverInterface
 {
   public:
     SurfaceWgpu(const egl::SurfaceState &surfaceState);
     ~SurfaceWgpu() override;
+
+    // Forwards the changes of the attachment images, such as updates staged for them, so that the
+    // framebuffers of the surface record them at their next sync.
+    void onSubjectStateChange(angle::SubjectIndex index, angle::SubjectMessage message) override;
 
   protected:
     struct AttachmentImage
@@ -38,6 +42,17 @@ class SurfaceWgpu : public SurfaceImpl
                                                const webgpu::Format &webgpuFormat,
                                                webgpu::DeviceHandle device,
                                                AttachmentImage *outDepthStencilAttachment);
+    // Stages the robust resource initialization of a new image of the attachment, or of the image
+    // after its contents are destroyed, in place of the updates staged for it before.
+    static void StageAttachmentInitialization(AttachmentImage *attachment,
+                                              webgpu::ImageHelper::Storage storage);
+
+    void observeAttachmentImages(AttachmentImage *colorAttachment,
+                                 AttachmentImage *depthStencilAttachment);
+
+  private:
+    angle::ObserverBinding mColorImageObserverBinding;
+    angle::ObserverBinding mDepthStencilImageObserverBinding;
 };
 
 class OffscreenSurfaceWgpu : public SurfaceWgpu

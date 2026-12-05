@@ -36,9 +36,20 @@ class RenderTargetWgpu final : public FramebufferAttachmentRenderTarget
              WGPUTextureFormat format);
     void reset();
 
-    angle::Result flushImageStagedUpdates(ContextWgpu *contextWgpu,
-                                          webgpu::ClearValuesArray *deferredClears,
-                                          uint32_t deferredClearIndex);
+    angle::Result flushImageStagedUpdates(ContextWgpu *contextWgpu);
+    // Records the updates staged for the render target before a render pass that draws into it,
+    // except that clears of the render target that the render pass can do with its load operations
+    // are removed and the last one is returned in `loadOpClearOut`.
+    angle::Result flushImageStagedUpdatesForRenderPass(
+        ContextWgpu *contextWgpu,
+        bool renderPassHasDepth,
+        bool renderPassHasStencil,
+        std::optional<webgpu::ClearUpdate> *loadOpClearOut);
+    // Removes the updates staged for the render target that a clear of all of it overwrites. Of a
+    // depth/stencil image, the clear is of the aspects in `clearDepth` and `clearStencil`.
+    void removeImageStagedUpdatesSupersededByClear(bool clearDepth, bool clearStencil);
+    // Whether updates are staged for the level of the render target.
+    bool hasImageStagedUpdates() const;
 
     webgpu::TextureViewHandle getTextureView() { return mTextureView; }
     webgpu::ImageHelper *getImage() { return mImage; }
