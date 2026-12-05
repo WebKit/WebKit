@@ -113,7 +113,10 @@ void testRotLWithImmShift(T valueInt, int32_t shift)
     root->clearSuccessors();
     root->appendNew<Value>(proc, Return, Origin(), root->appendNew<Value>(proc, RotL, Origin(), value, ammount));
 
-    CHECK_EQ(compileAndRun<T>(proc, valueInt, shift), rotateLeft(valueInt, shift));
+    auto code = compileProc(proc);
+    if (isARM64())
+        checkInstructionCount(*code, "neg", 0);
+    CHECK_EQ(invoke<T>(*code, valueInt, shift), rotateLeft(valueInt, shift));
 }
 
 // Tests for scalar rotate-from-shift-xor-or synthesis added in
