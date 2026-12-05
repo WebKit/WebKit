@@ -602,27 +602,72 @@ FloatScrollSnapOffsetsInfo LayoutScrollSnapOffsetsInfo::convertUnits(float devic
 
 }
 
+template <typename InfoType, typename UnitType, typename SizeType>
+NODELETE static bool snapOffsetsAreMutuallyVisible(const InfoType& info, const SnapOffset<UnitType>& horizontal, const SnapOffset<UnitType>& vertical, const SizeType& viewportSize)
+{
+    return offsetHasVisibleSnapArea(info, horizontal, vertical, ScrollEventAxis::Horizontal, viewportSize)
+        && offsetHasVisibleSnapArea(info, vertical, horizontal, ScrollEventAxis::Vertical, viewportSize);
+}
+
+template <typename InfoType, typename UnitType, typename SizeType, typename PointType>
+static std::optional<std::pair<UnitType, std::optional<unsigned>>> closestSnapOffsetVisibleWithOtherAxis(const InfoType& info, ScrollEventAxis axis, const SnapOffset<UnitType>& otherAxisSnapOffset, const SizeType& viewportSize, PointType scrollDestinationOffset)
+{
+    const auto& snapOffsets = info.offsetsForAxis(axis);
+    Borrow borrowedSnapOffsets = snapOffsets;
+    auto destination = componentForAxis<UnitType, PointType>(scrollDestinationOffset, axis);
+    std::optional<std::pair<UnitType, std::optional<unsigned>>> closest;
+    float closestDistance = 0;
+    for (unsigned i = 0; i < snapOffsets.size(); i++) {
+        const auto& snapOffset = borrowedSnapOffsets[i];
+        bool isVisible = axis == ScrollEventAxis::Horizontal
+            ? snapOffsetsAreMutuallyVisible(info, snapOffset, otherAxisSnapOffset, viewportSize)
+            : snapOffsetsAreMutuallyVisible(info, otherAxisSnapOffset, snapOffset, viewportSize);
+        if (!isVisible)
+            continue;
+        float distance = std::abs(float { snapOffset.offset - destination });
+        if (!closest || distance < closestDistance) {
+            closest = std::make_pair(snapOffset.offset, std::make_optional(i));
+            closestDistance = distance;
+        }
+    }
+    return closest;
+}
+
 template <typename InfoType, typename UnitType, typename SizeType, typename PointType>
 std::pair<UnitType, std::optional<unsigned>> static ensureVisibleTarget(const InfoType& info, std::pair<UnitType, std::optional<unsigned>>& horizontal, std::pair<UnitType, std::optional<unsigned>>& vertical, ScrollEventAxis axis, const SizeType& viewportSize, PointType scrollDestinationOffset)
 {
+    auto result = [&] {
+        return axis == ScrollEventAxis::Horizontal ? horizontal : vertical;
+    };
+
+    if (!horizontal.second || !vertical.second)
+        return result();
+
     const auto& snapOffsetsHorizontal = info.offsetsForAxis(ScrollEventAxis::Horizontal);
     const auto& snapOffsetsVertical = info.offsetsForAxis(ScrollEventAxis::Vertical);
-    
-    if (horizontal.second && vertical.second && !offsetHasVisibleSnapArea(info, snapOffsetsHorizontal[*horizontal.second], snapOffsetsVertical[*vertical.second], ScrollEventAxis::Horizontal, viewportSize) && !offsetHasVisibleSnapArea(info, snapOffsetsVertical[*vertical.second], snapOffsetsHorizontal[*horizontal.second], ScrollEventAxis::Vertical, viewportSize)) {
-        
-        auto compatibleHorizontalSnapArea = findCompatibleSnapArea(info, borrow(snapOffsetsHorizontal)[*horizontal.second], ScrollEventAxis::Horizontal, viewportSize, scrollDestinationOffset);
-        auto compatibleVerticalSnapArea = findCompatibleSnapArea(info, borrow(snapOffsetsVertical)[*vertical.second], ScrollEventAxis::Vertical, viewportSize, scrollDestinationOffset);
+    Borrow borrowedSnapOffsetsHorizontal = snapOffsetsHorizontal;
+    Borrow borrowedSnapOffsetsVertical = snapOffsetsVertical;
+    const auto& horizontalSnapOffset = borrowedSnapOffsetsHorizontal[*horizontal.second];
+    const auto& verticalSnapOffset = borrowedSnapOffsetsVertical[*vertical.second];
+    if (snapOffsetsAreMutuallyVisible(info, horizontalSnapOffset, verticalSnapOffset, viewportSize))
+        return result();
 
-        if (compatibleHorizontalSnapArea != notFound && compatibleVerticalSnapArea != notFound) {
-            auto horizontalSnapArea = info.snapAreas[snapOffsetsHorizontal[*horizontal.second].snapAreaIndices[compatibleHorizontalSnapArea]];
-            auto verticalSnapArea = info.snapAreas[snapOffsetsVertical[*vertical.second].snapAreaIndices[compatibleVerticalSnapArea]];
-            
-            auto closerSnapArea = (horizontalSnapArea.x() - scrollDestinationOffset.x()) * (horizontalSnapArea.x() - scrollDestinationOffset.x()) + (horizontalSnapArea.y() - scrollDestinationOffset.y()) * (horizontalSnapArea.y() - scrollDestinationOffset.y()) > (verticalSnapArea.x() - scrollDestinationOffset.x()) * (verticalSnapArea.x() - scrollDestinationOffset.x()) + (verticalSnapArea.y() - scrollDestinationOffset.y()) * (verticalSnapArea.y() - scrollDestinationOffset.y()) ? verticalSnapArea : horizontalSnapArea;
-            horizontal = { closerSnapArea.x(), std::nullopt };
-            vertical = { closerSnapArea.y(), std::nullopt };
-        }
-    }
-    return axis == ScrollEventAxis::Horizontal ? horizontal : vertical;
+    auto distanceToDestination = [&](UnitType x, UnitType y) {
+        float deltaX = x - scrollDestinationOffset.x();
+        float deltaY = y - scrollDestinationOffset.y();
+        return deltaX * deltaX + deltaY * deltaY;
+    };
+
+    auto verticalForHorizontal = closestSnapOffsetVisibleWithOtherAxis(info, ScrollEventAxis::Vertical, horizontalSnapOffset, viewportSize, scrollDestinationOffset);
+    auto horizontalForVertical = closestSnapOffsetVisibleWithOtherAxis(info, ScrollEventAxis::Horizontal, verticalSnapOffset, viewportSize, scrollDestinationOffset);
+
+    bool keepVertical = horizontalForVertical && (!verticalForHorizontal || distanceToDestination(horizontalForVertical->first, vertical.first) <= distanceToDestination(horizontal.first, verticalForHorizontal->first));
+    if (keepVertical)
+        horizontal = *horizontalForVertical;
+    else if (verticalForHorizontal)
+        vertical = *verticalForHorizontal;
+
+    return result();
 }
 
 template <> template <>
