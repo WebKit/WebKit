@@ -106,6 +106,20 @@ static void forEachRendererAfterRangeStart(const RenderRange& renderRange, NOESC
     }
 }
 
+#if ASSERT_ENABLED
+static bool isRendererAfterRangeStart(const RenderRange& renderRange, const RenderObject& renderer)
+{
+    bool found = false;
+    forEachRendererAfterRangeStart(renderRange, [&](const RenderObject& currentRenderer) {
+        if (&renderer != &currentRenderer)
+            return IterationStatus::Continue;
+        found = true;
+        return IterationStatus::Done;
+    });
+    return found;
+}
+#endif
+
 void RenderHighlight::setRenderRange(const RenderRange& renderRange)
 {
     ASSERT(renderRange.start() && renderRange.end());
@@ -149,14 +163,8 @@ RenderObject::HighlightState RenderHighlight::highlightStateForRenderer(const Re
     if (&renderer == m_renderRange.end())
         return RenderObject::HighlightState::End;
 
-    auto state = RenderObject::HighlightState::None;
-    forEachRendererAfterRangeStart(m_renderRange, [&](const RenderObject& currentRenderer) {
-        if (&renderer != &currentRenderer || !currentRenderer.canBeSelectionLeaf())
-            return IterationStatus::Continue;
-        state = RenderObject::HighlightState::Inside;
-        return IterationStatus::Done;
-    });
-    return state;
+    ASSERT(isRendererAfterRangeStart(m_renderRange, renderer));
+    return renderer.canBeSelectionLeaf() ? RenderObject::HighlightState::Inside : RenderObject::HighlightState::None;
 }
 
 void RenderHighlight::forEachRendererInRange(NOESCAPE const Function<void(RenderObject&)>& function) const

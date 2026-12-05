@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../resources/runner.js"></script>
+<title>Tracking the repaint cost of one CSS Custom Highlight API range covering many renderers</title>
+<style>
+    body { margin: 0; }
+    #doc {
+        width: 784px;
+        padding: 8px;
+        font: 8px/9px monospace, monospace;
+    }
+    #before {
+        position: absolute;
+        top: -100000px;
+    }
+    ::highlight(demo) {
+        color: hsl(0 80% 45%);
+    }
+</style>
+</head>
+<body>
+<pre id="log"></pre>
+<div id="doc"><div id="before"></div></div>
+<script>
+// The range starts in offscreen content that is never painted and ends in content that is all visible, so
+// painting each visible text box is cheap and anything proportional to its distance from the range start shows.
+const N_OFFSCREEN_SPANS = 20000;
+const N_VISIBLE_SPANS = 2000;
+
+function appendSpans(parent, count) {
+    for (let i = 0; i < count; ++i) {
+        const span = document.createElement("span");
+        span.textContent = "ab ";
+        parent.appendChild(span);
+    }
+}
+
+function buildDocument() {
+    appendSpans(document.getElementById("before"), N_OFFSCREEN_SPANS);
+    appendSpans(document.getElementById("doc"), N_VISIBLE_SPANS);
+}
+
+function registerHighlight() {
+    CSS.highlights.clear();
+    const doc = document.getElementById("doc");
+    const range = document.createRange();
+    range.setStart(document.getElementById("before").firstChild.firstChild, 0);
+    range.setEnd(doc.lastChild.firstChild, 2);
+    CSS.highlights.set("demo", new Highlight(range));
+}
+
+function cleanUp() {
+    document.body.style.removeProperty("background-color");
+    if (window.CSS && CSS.highlights)
+        CSS.highlights.clear();
+    document.getElementById("doc").textContent = "";
+}
+
+// Dirty the whole viewport inside a requestAnimationFrame callback, then measure how long it takes for a
+// MessageChannel task posted from that same callback to run, which is after the rendering update. The body
+// background propagates to the canvas, so changing it repaints the viewport without dirtying layout.
+let dirtyToggle = 0;
+function measureOneRenderingUpdate(onMeasured) {
+    const start = PerfTestRunner.now();
+    document.body.style.backgroundColor = (dirtyToggle ^= 1) ? "rgb(255, 255, 255)" : "rgb(254, 254, 254)";
+    const channel = new MessageChannel();
+    channel.port1.onmessage = () => {
+        onMeasured(PerfTestRunner.now() - start);
+    };
+    channel.port2.postMessage(0);
+}
+
+function runRepaintTest() {
+    measureOneRenderingUpdate((elapsed) => {
+        if (PerfTestRunner.measureValueAsync(elapsed))
+            requestAnimationFrame(runRepaintTest);
+    });
+}
+
+function setupTest() {
+    if (!window.CSS || !CSS.highlights) {
+        PerfTestRunner.log("FAIL: this browser has no CSS Custom Highlight API.");
+        return;
+    }
+    buildDocument();
+    registerHighlight();
+    PerfTestRunner.prepareToMeasureValuesAsync({ done: cleanUp, unit: "ms" });
+    requestAnimationFrame(runRepaintTest);
+}
+
+onload = setupTest;
+</script>
+</body>
+</html>
