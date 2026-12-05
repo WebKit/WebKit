@@ -81,26 +81,11 @@ class FramebufferWgpu : public FramebufferImpl
 
     RenderTargetWgpu *getReadPixelsRenderTarget() const;
 
-    void addNewColorAttachments(
-        std::vector<webgpu::PackedRenderPassColorAttachment> newColorAttachments);
-
-    void updateDepthStencilAttachment(
-        webgpu::PackedRenderPassDepthStencilAttachment newRenderPassDepthStencilAttachment);
-
-    angle::Result flushOneColorAttachmentUpdate(const gl::Context *context,
-                                                bool deferClears,
-                                                uint32_t colorIndexGL);
+    angle::Result flushOneColorAttachmentUpdate(const gl::Context *context, uint32_t colorIndexGL);
 
     angle::Result flushAttachmentUpdates(const gl::Context *context,
                                          gl::DrawBufferMask dirtyColorAttachments,
-                                         bool dirtyDepthStencilAttachment,
-                                         bool deferColorClears,
-                                         bool deferDepthStencilClears);
-
-    angle::Result flushDeferredClears(ContextWgpu *contextWgpu);
-
-    // Starts a new render pass iff there are new color and/or depth/stencil attachments.
-    angle::Result startRenderPassNewAttachments(ContextWgpu *contextWgpu);
+                                         bool dirtyDepthStencilAttachment);
 
     angle::Result startNewRenderPass(ContextWgpu *contextWgpu);
 
@@ -122,6 +107,17 @@ class FramebufferWgpu : public FramebufferImpl
     bool flipY() const { return mFlipY; }
 
   private:
+    // The descriptor of a render pass of the framebuffer with all its attachments, which loads and
+    // stores them.
+    webgpu::PackedRenderPassDescriptor createRenderPassDesc() const;
+
+    // With robust resource initialization, stages the clear of robust resource initialization on
+    // the invalidated attachments. If `area` is given, only on those that it covers entirely.
+    angle::Result invalidateImpl(const gl::Context *context,
+                                 size_t count,
+                                 const GLenum *attachments,
+                                 const gl::Rectangle *area);
+
     gl::ColorF getClearColorWithCorrectAlpha(const gl::ColorF &clearValue, size_t drawBufferIndex);
 
     angle::Result clearImpl(const gl::Context *context,
@@ -131,14 +127,6 @@ class FramebufferWgpu : public FramebufferImpl
                             const gl::ColorF &clearColorValue,
                             float clearDepthValue,
                             uint32_t clearStencilValue);
-
-    void mergeClearWithDeferredClears(const gl::ColorF &clearValue,
-                                      gl::DrawBufferMask clearColorBuffers,
-                                      float depthValue,
-                                      uint32_t stencilValue,
-                                      bool clearColor,
-                                      bool clearDepth,
-                                      bool clearStencil);
 
     bool formatsAndSizesMatchForDirectCopy(const gl::Context *context,
                                            const FramebufferWgpu *readFramebuffer,
@@ -173,16 +161,9 @@ class FramebufferWgpu : public FramebufferImpl
                                       WGPUExtent3D *levelSizeOut);
 
     RenderTargetCache<RenderTargetWgpu> mRenderTargetCache;
-    webgpu::PackedRenderPassDescriptor mCurrentRenderPassDesc;
 
     gl::DrawBuffersArray<WGPUTextureFormat> mCurrentColorAttachmentFormats;
     WGPUTextureFormat mCurrentDepthStencilFormat = WGPUTextureFormat_Undefined;
-
-    // Secondary descriptor to track new clears that are added and should be run in a new render
-    // pass during flushColorAttachmentUpdates.
-    std::optional<webgpu::PackedRenderPassDescriptor> mNewRenderPassDesc;
-
-    webgpu::ClearValuesArray mDeferredClears;
 
     // Whether this framebuffer should be rendered to with a negated y coordinate.
     bool mFlipY = false;
