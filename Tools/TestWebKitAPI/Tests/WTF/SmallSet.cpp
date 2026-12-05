@@ -149,6 +149,89 @@ TEST(WTF_SmallSet, HundredUint64) { testSmallSetOfUnsigned<uint64_t>(100); }
 
 TEST(WTF_SmallSet, Pointers) { testSmallSetOfPointers(); }
 
+struct IdentityPtrHash {
+    static unsigned hash(int* key) { return PtrHash<int*>::hash(key); }
+    static bool equal(int* a, int* b) { return a == b; }
+    static constexpr bool safeToCompareToEmptyOrDeleted = true;
+};
+
+template<typename Hash, unsigned inlineSize>
+using PointerSmallSet = SmallSet<int*, Hash, HashTraits<int*>, inlineSize>;
+
+template<typename Hash, unsigned inlineSize>
+void testSmallSetOfPointersInlineAddResult()
+{
+    PointerSmallSet<Hash, inlineSize> set;
+    std::array<int, inlineSize> array { };
+
+    for (unsigned size = 1; size <= array.size(); ++size) {
+        auto result = set.add(&array[size - 1]);
+        EXPECT_TRUE(result.isNewEntry);
+        EXPECT_EQ(*result.entry, &array[size - 1]);
+        EXPECT_EQ(set.size(), size);
+        for (unsigned i = 0; i < size; ++i) {
+            EXPECT_TRUE(set.contains(&array[i]));
+            auto existing = set.add(&array[i]);
+            EXPECT_FALSE(existing.isNewEntry);
+            EXPECT_EQ(*existing.entry, &array[i]);
+        }
+        for (unsigned i = size; i < array.size(); ++i)
+            EXPECT_FALSE(set.contains(&array[i]));
+        EXPECT_EQ(set.size(), size);
+    }
+}
+
+template<typename Hash, unsigned inlineSize>
+void testSmallSetOfPointersInlineMove()
+{
+    using Set = PointerSmallSet<Hash, inlineSize>;
+    std::array<int, inlineSize> array { };
+    constexpr unsigned initialSize = 3;
+
+    auto expectContainsFirst = [&](const Set& set, unsigned count) {
+        EXPECT_EQ(set.size(), count);
+        for (unsigned i = 0; i < count; ++i)
+            EXPECT_TRUE(set.contains(&array[i]));
+        for (unsigned i = count; i < array.size(); ++i)
+            EXPECT_FALSE(set.contains(&array[i]));
+    };
+
+    auto expectAddsNext = [&](Set& set, unsigned count) {
+        auto result = set.add(&array[count]);
+        EXPECT_TRUE(result.isNewEntry);
+        EXPECT_EQ(*result.entry, &array[count]);
+        auto existing = set.add(&array[count]);
+        EXPECT_FALSE(existing.isNewEntry);
+        EXPECT_EQ(*existing.entry, &array[count]);
+        expectContainsFirst(set, count + 1);
+    };
+
+    Set source;
+    for (unsigned i = 0; i < initialSize; ++i)
+        source.add(&array[i]);
+
+    Set constructed { WTF::move(source) };
+    expectContainsFirst(constructed, initialSize);
+    expectContainsFirst(source, 0);
+    expectAddsNext(constructed, initialSize);
+    expectAddsNext(source, 0);
+
+    Set assigned;
+    assigned.add(&array[array.size() - 1]);
+    assigned = WTF::move(constructed);
+    expectContainsFirst(assigned, initialSize + 1);
+    expectContainsFirst(constructed, 0);
+    expectAddsNext(assigned, initialSize + 1);
+    expectAddsNext(constructed, 0);
+}
+
+TEST(WTF_SmallSet, PointersInlineAddResult) { testSmallSetOfPointersInlineAddResult<WTF::PtrHashBase<int*, false>, 8>(); }
+TEST(WTF_SmallSet, PointersInlineAddResultCustomHash) { testSmallSetOfPointersInlineAddResult<IdentityPtrHash, 8>(); }
+TEST(WTF_SmallSet, PointersInlineAddResultInlineSize32) { testSmallSetOfPointersInlineAddResult<WTF::PtrHashBase<int*, false>, 32>(); }
+TEST(WTF_SmallSet, PointersInlineMove) { testSmallSetOfPointersInlineMove<WTF::PtrHashBase<int*, false>, 8>(); }
+TEST(WTF_SmallSet, PointersInlineMoveCustomHash) { testSmallSetOfPointersInlineMove<IdentityPtrHash, 8>(); }
+TEST(WTF_SmallSet, PointersInlineMoveInlineSize32) { testSmallSetOfPointersInlineMove<WTF::PtrHashBase<int*, false>, 32>(); }
+
 TEST(WTF_SmallSet, VectorUint16) { testVectorsOfSmallSetsOfUnsigned<uint16_t>(); }
 TEST(WTF_SmallSet, VectorUint32) { testVectorsOfSmallSetsOfUnsigned<uint32_t>(); }
 TEST(WTF_SmallSet, VectorUint64) { testVectorsOfSmallSetsOfUnsigned<uint64_t>(); }

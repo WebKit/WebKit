@@ -127,9 +127,14 @@ public:
         ASSERT(isValidEntry(value));
 
         if (isSmall()) {
-            for (unsigned i = 0; i < m_size; i++) {
-                if (equal(m_inline.smallStorage[i], value))
-                    return { iterator { i, std::span { m_inline.smallStorage } }, false };
+            if constexpr (canCompareAllInlineSlots) {
+                if (unsigned matches = inlineSlotsMatching(value))
+                    return { iterator { static_cast<unsigned>(std::countr_zero(matches)), std::span { m_inline.smallStorage } }, false };
+            } else {
+                for (unsigned i = 0; i < m_size; i++) {
+                    if (equal(m_inline.smallStorage[i], value))
+                        return { iterator { i, std::span { m_inline.smallStorage } }, false };
+                }
             }
 
             if (m_size < SmallArraySize) {
@@ -161,7 +166,9 @@ public:
     {
         ASSERT(isValidEntry(value));
         if (isSmall()) {
-            // We only need to search up to m_size because we store things linearly inside m_smallStorage.
+            if constexpr (canCompareAllInlineSlots)
+                return inlineSlotsMatching(value);
+            // We only need to search up to m_size because we store things linearly inside m_inline.smallStorage.
             for (unsigned i = 0; i < m_size; i++) {
                 if (m_inline.smallStorage[i] == value)
                     return true;
@@ -204,6 +211,20 @@ public:
     }
 
 private:
+    static constexpr bool canCompareAllInlineSlots = std::is_pointer_v<T> && std::is_same_v<Hash, PtrHashBase<T, false>>
+        && SmallArraySize < std::numeric_limits<unsigned>::digits;
+
+    // Compares every inline slot so the search has no data-dependent loop exit. This relies on slots at
+    // index m_size and above holding the empty value, which never equals a valid entry.
+    unsigned inlineSlotsMatching(T value) const
+    {
+        unsigned matches = 0;
+        for (unsigned i = 0; i < SmallArraySize; ++i)
+            matches |= static_cast<unsigned>(m_inline.smallStorage[i] == value) << i;
+        ASSERT(!(matches >> m_size));
+        return matches;
+    }
+
     static bool isEmptyBucket(const T& value)
     {
         return isHashTraitsEmptyValue<Traits>(value);
