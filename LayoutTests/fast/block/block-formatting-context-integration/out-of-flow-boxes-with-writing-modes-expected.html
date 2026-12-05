@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<style>
+body { font: 10px/12px monospace; }
+.cb { position: relative; width: 120px; height: 90px; border: 1px solid; margin: 3px; display: inline-block; vertical-align: top; }
+.vrl { writing-mode: vertical-rl; }
+.vlr { writing-mode: vertical-lr; }
+.htb { writing-mode: horizontal-tb; }
+.a { position: absolute; background: lightblue; border: 2px solid blue; padding: 1px 3px 5px 7px; box-sizing: border-box; }
+</style>
+<!-- Explicit offsets and border-box sizes replace static positions, insets and alignment. -->
+<div class="cb">before<div class="a vrl" style="left: 0; top: 12px; width: 50px; height: 78px">static vertical text</div></div>
+<div class="cb"><div class="a vrl" style="left: 10px; top: 5px; width: 50px; height: 75px">stretched inline size</div></div>
+<div class="cb"><div class="a vlr" style="left: 20px; top: 5px; width: 90px; height: 70px">stretched both ways</div></div>
+<div class="cb"><div class="a vrl" style="left: 38px; top: 20px; width: 44px; height: 50px">auto</div></div>
+<div class="cb"><div class="a vrl" style="left: 76px; top: 20px; width: 44px; height: 50px">al</div></div>
+<div class="cb"><div class="a vlr" style="left: 41px; top: 39px; width: 74px; height: 46px">percent</div></div>
+<div class="cb"><div class="a vrl" style="left: 94px; top: 0; width: 26px; height: 70px">min max</div></div>
+<div class="cb"><div class="a vrl" style="left: 10px; top: 14px; width: 98px; height: 68px">long text that wraps into several vertical lines</div></div>
+<div class="cb vrl">before<div class="a htb" style="left: 0; top: 0; width: 108px; height: 34px">static horizontal text</div></div>
+<div class="cb vrl"><div class="a htb" style="left: 5px; top: 4px; width: 105px; height: 34px">horizontal in vertical</div></div>
+<div class="cb vrl"><div class="a vlr" style="left: 5px; top: 5px; width: 38px; height: 52.015625px">flipped<div>blocks</div></div></div>
+<div class="cb vrl"><div class="a vlr" style="left: 8px; top: 4px; width: 104px; height: 82px">flipped stretched</div></div>
+<div class="cb"><div class="a vrl" style="left: 5px; top: 32.984375px; width: 26px; height: 52.015625px; direction: rtl">rtl end</div></div>
+<div class="cb" style="direction: rtl"><div class="a vrl" style="left: 70px; top: 5px; width: 50px; height: 85px">rtl containing block</div></div>
+<div class="cb"><div class="a vrl" style="left: 5px; top: 5px; width: 46px; height: 40px"><div style="height: 30px; background: green"></div><div class="htb" style="width: 20px; background: orange">o</div>text</div></div>

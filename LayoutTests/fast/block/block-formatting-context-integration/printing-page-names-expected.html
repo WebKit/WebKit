@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<style>
+body { margin: 0; font-family: -apple-system; font-size: 10px; line-height: 12px; }
+.x { border: 1px solid; width: 100px; height: 20px; }
+.pg { position: relative; height: 799px; contain: size; overflow: hidden; break-before: page; }
+.pg > div { position: absolute; left: 8px; }
+</style>
+<!-- One page-sized box per page with the boxes positioned explicitly instead of page names. -->
+<div class=pg style="break-before: auto"><div class=x style="top: 8px"></div><div class=x style="top: 30px; border-color: green"></div></div>
+<div class=pg><div class=x style="top: 0; border-color: blue"></div></div>
+<div class=pg><div class=x style="top: 0; border-color: orange"></div></div>
+<div class=pg><div class=x style="top: 0; border-color: purple"></div><div class=x style="top: 22px; border-color: red"></div></div>
+<div class=pg><div class=x style="top: 0; height: 40px">d</div></div>
+<div class=pg><div class=x style="top: 0"></div><div style="top: 22px">text</div><div class=x style="top: 34px; border-color: green"></div></div>
+<script>
+if (window.testRunner)
+    testRunner.setPrinting();
+</script>

@@ -1,0 +1,16 @@
+<!DOCTYPE html><html><head><style>
+body { font: 10px monospace; }
+.cb { position: relative; width: 200px; height: 80px; border: 1px solid; margin: 4px; display: inline-block; vertical-align: top; }
+.a { position: absolute; inset: 0; background: lightblue; }
+.f { width: 50px; height: 20px; }
+</style>
+</head><body><div class="cb"><div id="justify" class="a f" style="justify-self: center;">justify</div></div>
+<div class="cb"><div id="align" class="a f" style="align-self: end;">align</div></div>
+<div class="cb" id="containingBlock" style="width: 150px;"><div class="a f" style="justify-self: end; align-self: end">resized</div></div>
+<div class="cb"><div id="text" class="a" style="justify-self: center; align-self: center">longer text</div></div>
+<div class="cb"><div style="margin-left: 30px; justify-items: center;" id="items">text<div class="a f" style="inset: auto">items</div></div></div>
+<div class="cb"><div id="insets" class="a f" style="place-self: center; inset: 10px;">insets</div></div>
+
+
+
+</body></html>

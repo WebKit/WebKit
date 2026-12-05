@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<style>
+.root { display: flow-root; width: 300px; background: lightgray; margin-bottom: 10px; }
+.g { background: rgba(0, 128, 0, 0.3); }
+.s { height: 10px; }
+</style>
+<!-- Plain blocks instead of anonymous blocks, spacers instead of margins and explicit line breaks instead of wrapping. -->
+<div class="root">
+  <div>text before the block</div>
+  <div class="s"></div>
+  <div class="g">block</div>
+  <div class="s"></div>
+  <div>text after the block</div>
+</div>
+<div class="root" style="direction: rtl">
+  <div class="g">right to left text that wraps onto a second line<br>here</div>
+  <div class="s" style="height: 20px"></div>
+  <div class="g" style="direction: ltr">left to right text inside an rtl root with <span dir="rtl">rtl span</span></div>
+</div>

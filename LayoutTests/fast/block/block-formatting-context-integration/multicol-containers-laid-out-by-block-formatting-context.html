@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<style>
+body { font: 16px/20px sans-serif; }
+.mc { border: 2px solid blue; margin: 8px 0; width: 360px; }
+.s { column-span: all; background-color: orange; }
+</style>
+<div class="mc" style="columns: 3; column-gap: 10px; padding: 5px">Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.</div>
+<div class="mc" style="column-count: 2; height: 60px">One two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty.</div>
+<div class="mc" style="column-width: 100px; column-gap: 5%"><div>First block</div><div style="break-before: column">After a forced break</div><div>More text in the column after the break.</div></div>
+<div class="mc" style="columns: 2"><div>Before the spanner, some text that goes into two balanced columns above it.</div><div class="s">Spanner</div><div>After the spanner, more text that goes into two balanced columns below it.</div></div>
+<div class="mc" style="columns: 2; direction: rtl">Right to left columns with some text in them to balance across the two columns.</div>
+<div class="mc" style="columns: 2; column-fill: auto; height: 80px">Column fill auto: one two three four five six seven eight nine ten eleven twelve thirteen fourteen.</div>
+<div class="mc" style="columns: 2; max-height: 40px">Max height: one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen.</div>
+<div style="overflow: hidden; border: 1px solid green; padding: 4px"><div class="mc" style="columns: 3">In a block formatting context root inside another one, some text for three balanced columns.</div></div>
+<div style="float: left; border: 1px solid green"><div style="columns: 3; column-gap: 0">A<br>float<br>sized<br>by<br>the<br>columns</div></div>

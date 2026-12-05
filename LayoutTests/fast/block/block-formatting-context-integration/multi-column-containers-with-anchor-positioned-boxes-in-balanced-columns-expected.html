@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<style>
+body { font: 10px/12px monospace; margin: 4px; }
+.cell { display: inline-block; vertical-align: top; width: 190px; margin: 0 4px 4px 0; }
+.mc { columns: 2; column-gap: 8px; border: 2px solid green; }
+.rel { position: relative; }
+.anchor { width: 40px; height: 12px; background-color: rgba(255, 165, 0, 0.5); }
+.abs { position: absolute; width: 30px; height: 8px; background-color: rgba(0, 0, 255, 0.3); }
+</style>
+<div class=cell><div class=mc><div class=rel><div class=anchor></div>aaaa bbbb cccc dddd eeee ffff gggg hhhh iiii jjjj<div class=abs style="left: 40px; top: 2px"></div></div></div></div>
+<div class=cell><div class=mc><div class=rel>aaaa<div class=anchor></div>bbbb cccc dddd eeee ffff gggg hhhh iiii jjjj kkkk<div class=abs style="left: 40px; top: 14px"></div></div></div></div>
+<div class=cell><div class=mc><div class=rel>aaaa bbbb cccc dddd eeee ffff<div class=anchor></div>gggg<div class=abs style="left: 40px; top: 26px"></div></div></div></div>

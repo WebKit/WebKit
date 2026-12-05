@@ -41,15 +41,13 @@
 
 namespace WebCore {
 
-static bool hasTextBoxTrimEnd(const RenderBlock& blockContainer)
+bool LineClampUpdater::hasTextBoxTrimEnd(const RenderBlock& blockContainer)
 {
     auto textBoxTrim = blockContainer.style().textBoxTrim();
     return textBoxTrim == TextBoxTrim::TrimEnd || textBoxTrim == TextBoxTrim::TrimBoth;
 }
 
-// Whether the last line before the clamp point gets its block end trimmed when it is inside this block, given whether it would when
-// it is inside the parent.
-static bool shouldTrimEndAtClampPoint(const RenderBlock& blockContainer, bool parentShouldTrimEnd)
+bool LineClampUpdater::shouldTrimEndAtClampPoint(const RenderBlock& blockContainer, bool parentShouldTrimEnd)
 {
     // "trim-end: For block containers and column boxes: trim the block-end side of the last formatted line to the specified metric
     // of its root inline box. If there is no such line, or if there is intervening non-zero padding or borders, there is no effect."
@@ -104,7 +102,16 @@ LineClampUpdater::LineClampUpdater(const RenderBlock& blockContainer)
     auto maximumLinesForBlockContainer = m_blockContainer->style().maxLines().tryValue();
     if (!canBeLineClampContainer(blockContainer))
         maximumLinesForBlockContainer = { };
-    if (blockContainer.isFieldset() || (layoutState->legacyLineClamp() && blockContainer.isNonReplacedAtomicInlineLevelBox()) || blockContainer.isFloatingOrOutOfFlowPositioned()) {
+    // In the content of a -webkit-box with -webkit-line-clamp, max-lines only clamps a line-clamp container, whose content is an independent
+    // formatting context the -webkit-box does not count the lines of: "Only line boxes in the same block formatting context are counted."
+    // On any other box it does nothing, and the -webkit-box counts the box's lines (https://drafts.csswg.org/css-overflow-4/#max-lines).
+    auto isLineClampContainerInLegacyLineClamp = false;
+    if (maximumLinesForBlockContainer && layoutState->legacyLineClamp() && m_blockContainer->style().overflowContinue() != OverflowContinue::WebkitLegacy) {
+        isLineClampContainerInLegacyLineClamp = shouldDiscardOverflow(m_blockContainer);
+        if (!isLineClampContainerInLegacyLineClamp)
+            maximumLinesForBlockContainer = { };
+    }
+    if (blockContainer.isFieldset() || (layoutState->legacyLineClamp() && blockContainer.isNonReplacedAtomicInlineLevelBox()) || isLineClampContainerInLegacyLineClamp || blockContainer.isFloatingOrOutOfFlowPositioned()) {
         // Legacy line clamp does not cross into the interior of an atomic inline-level box.
         layoutState->setLineClamp({ });
 
@@ -184,11 +191,46 @@ LineClampUpdater::~LineClampUpdater()
     layoutState->setLineClamp(RenderLayoutState::LineClamp { m_previousLineClamp->maximumLines - std::min(m_previousLineClamp->maximumLines, lineCount), m_previousLineClamp->shouldDiscardOverflow, m_previousLineClamp->clampAfterBox, m_previousLineClamp->isStableTextWrap, hasConstrainedTextWrapContent, m_previousLineClamp->shouldTrimEndAtClampPoint });
 }
 
+bool LineClampUpdater::contentFitsWithinMaximumLines(const RenderBlockFlow& lineClampContainer)
+{
+    // The block ellipsis goes on the last formatted line of the block with the clamped line.
+    CheckedPtr<const RenderBlockFlow> blockWithClampedLine;
+    for (CheckedPtr<const RenderObject> descendant = &lineClampContainer; descendant; descendant = descendant->nextInPreOrder(&lineClampContainer)) {
+        auto* blockFlow = dynamicDowncast<RenderBlockFlow>(*descendant);
+        if (blockFlow && blockFlow->childrenInline() && blockFlow->inlineLayout() && blockFlow->inlineLayout()->hasEllipsisInBlockDirectionOnLastFormattedLine()) {
+            blockWithClampedLine = blockFlow;
+            break;
+        }
+    }
+    if (!blockWithClampedLine || !blockWithClampedLine->inlineLayout()->contentFitsWithinMaximumLines())
+        return false;
+    for (CheckedPtr<const RenderObject> renderer = blockWithClampedLine; renderer && renderer != &lineClampContainer; renderer = renderer->parent()) {
+        CheckedPtr parent = renderer->parent();
+        if (parent->isInlineBox())
+            continue;
+        if (auto* blockFlow = dynamicDowncast<RenderBlockFlow>(*parent); blockFlow && blockFlow->childrenInline()) {
+            if (!blockFlow->inlineLayout() || !blockFlow->inlineLayout()->contentFitsWithinMaximumLines())
+                return false;
+            continue;
+        }
+        // "A point between two in-flow block-level sibling boxes in the line-clamp container's block formatting context."
+        // https://drafts.csswg.org/css-overflow-4/#line-clamp-containers
+        if (renderer->nextInFlowSibling())
+            return false;
+    }
+    return true;
+}
+
 bool LineClampUpdater::isAutoLineClampRoot() const
 {
+    return isAutoLineClampRoot(m_blockContainer);
+}
+
+bool LineClampUpdater::isAutoLineClampRoot(const RenderBlock& blockContainer)
+{
     // line-clamp: auto (or just a block-ellipsis value) leaves max-lines at auto on a line-clamp container.
-    auto& style = m_blockContainer->style();
-    return style.maxLines().isAuto() && shouldDiscardOverflow(m_blockContainer) && canBeLineClampContainer(m_blockContainer);
+    auto& style = blockContainer.style();
+    return style.maxLines().isAuto() && shouldDiscardOverflow(blockContainer) && canBeLineClampContainer(blockContainer);
 }
 
 void LineClampUpdater::setMaximumLines(size_t maximumLines)
@@ -227,15 +269,26 @@ static std::optional<LayoutUnit> autoClampBlockSizeLimit(const RenderBlock& line
 
 bool LineClampUpdater::fitsAutoClampBlockSizeLimit() const
 {
-    auto blockSizeLimit = autoClampBlockSizeLimit(m_blockContainer);
-    return !blockSizeLimit || contentLogicalBottom(m_blockContainer) <= *blockSizeLimit;
+    return fitsAutoClampBlockSizeLimit(m_blockContainer, contentLogicalBottom(m_blockContainer));
+}
+
+bool LineClampUpdater::fitsAutoClampBlockSizeLimit(const RenderBlock& lineClampContainer, LayoutUnit containerContentLogicalBottom)
+{
+    auto blockSizeLimit = autoClampBlockSizeLimit(lineClampContainer);
+    return !blockSizeLimit || containerContentLogicalBottom <= *blockSizeLimit;
 }
 
 Vector<LineClampUpdater::AutoClampPoint> LineClampUpdater::autoClampPoints() const
 {
-    if (!isAutoLineClampRoot() || fitsAutoClampBlockSizeLimit())
+    return autoClampPoints(m_blockContainer, contentLogicalBottom(m_blockContainer), [](const RenderBox& box) {
+        return std::pair { box.logicalTop(), box.logicalHeight() };
+    });
+}
+
+Vector<LineClampUpdater::AutoClampPoint> LineClampUpdater::autoClampPoints(const RenderBlock& lineClampContainer, LayoutUnit containerContentLogicalBottom, NOESCAPE const LogicalTopAndHeight& logicalTopAndHeight)
+{
+    if (!isAutoLineClampRoot(lineClampContainer) || fitsAutoClampBlockSizeLimit(lineClampContainer, containerContentLogicalBottom))
         return { };
-    auto& lineClampContainer = m_blockContainer.get();
     auto blockSizeLimit = *autoClampBlockSizeLimit(lineClampContainer);
 
     // "The auto clamp point will be set to the last possible clamp point such that, for it and all previous possible clamp points,
@@ -243,7 +296,7 @@ Vector<LineClampUpdater::AutoClampPoint> LineClampUpdater::autoClampPoints() con
     // if its automatic block size were infinite."
     // https://drafts.csswg.org/css-overflow-4/#line-clamp-containers
     // These are the possible clamp points up to the last one whose content ends within that block size. Block-end margins are not taken
-    // into account here: block layout collapses them once it lays out the content clamped (see RenderBlockFlow::layoutInFlowChildren).
+    // into account here: block layout collapses them once it lays out the content clamped.
     // The lines of this block formatting context in the subtree, and the ones of them that end within the block size limit.
     auto countLines = [&](const RenderBox& root) -> std::pair<size_t, size_t> {
         size_t lineCount = 0;
@@ -259,7 +312,7 @@ Vector<LineClampUpdater::AutoClampPoint> LineClampUpdater::autoClampPoints() con
                 // The line-clamp container's block size limit in this block's coordinates, less the border and padding (of the block and its ancestors) still following its lines.
                 auto availableHeightForLines = blockSizeLimit;
                 for (CheckedPtr<const RenderBlock> ancestor = blockFlow; ancestor && ancestor != &lineClampContainer; ancestor = ancestor->containingBlock())
-                    availableHeightForLines -= ancestor->logicalTop() + ancestor->borderAndPaddingAfter();
+                    availableHeightForLines -= logicalTopAndHeight(*ancestor).first + ancestor->borderAndPaddingAfter();
                 lineCount += blockFlow->inlineLayout()->lineCountForHeight(LayoutUnit::max()).first;
                 fittingLineCount += blockFlow->inlineLayout()->lineCountForHeight(availableHeightForLines).first;
             }
@@ -298,8 +351,9 @@ Vector<LineClampUpdater::AutoClampPoint> LineClampUpdater::autoClampPoints() con
     auto appendClampPointsForChildren = [&](auto& appendClampPointsForChildren, const RenderBlock& parent, LayoutUnit parentLogicalTop, bool parentFits, bool parentShouldTrimEnd) -> std::optional<bool> {
         auto endsWithLineBox = false;
         for (CheckedPtr child = parent.firstInFlowChildBox(); child; child = child->nextInFlowSiblingBox()) {
-            auto childLogicalTop = parentLogicalTop + child->logicalTop();
-            auto overflows = !parentFits && childLogicalTop + child->logicalHeight() > blockSizeLimit;
+            auto [childOffset, childLogicalHeight] = logicalTopAndHeight(*child);
+            auto childLogicalTop = parentLogicalTop + childOffset;
+            auto overflows = !parentFits && childLogicalTop + childLogicalHeight > blockSizeLimit;
             if (overflows) {
                 // A block keeps its set height whatever its content, and its min-height keeps it at least that tall, so no clamp point inside it fits either.
                 // A height that behaves as auto (e.g. an indefinite percentage, or min-content) is not a set height: it is the height of the content.

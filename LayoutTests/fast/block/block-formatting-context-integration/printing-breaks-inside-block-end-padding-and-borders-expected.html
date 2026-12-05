@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<script>if (window.testRunner) testRunner.setPrinting();</script>
+<style>
+body { margin: 0; font-family: -apple-system; font-size: 10px; line-height: 12px; }
+.p { break-before: page; }
+.b { width: 200px; border: 4px solid blue; }
+.pg { height: 799px; contain: size; overflow: hidden; }
+.t { border-top: none; height: 0; }
+</style>
+<!-- Every page starts with a forced break; the boxes crossing a page end are split by hand or shown through a clip. -->
+<div class=pg><div style="height: 765px"></div><div class=b style="padding-bottom: 20px; border-bottom-width: 20px">Lorem ipsum</div></div>
+<div class="b t p" style="padding-bottom: 2px; border-bottom-width: 20px"></div>after
+<div class="pg p"><div style="height: 760px"></div><div class=b style="border-bottom-width: 40px">Lorem ipsum</div></div>
+<div class="b t p" style="border-bottom-width: 17px"></div>after
+<div class="pg p"><div style="height: 765px"></div><div class=b style="height: 40px; border-bottom-width: 30px"></div></div>
+<div class="b t p" style="height: 10px; border-bottom-width: 30px"></div>after
+<div class="pg p"><div style="height: 750px"></div><div class=b style="border-bottom: 30px solid green"><div class=b style="width: 150px; border-bottom-width: 15px">Lorem ipsum</div></div></div>
+<div class=p style="display: flow-root; height: 16px; contain: size; clip-path: inset(0 -10px -10px)"><div class=b style="margin-top: -49px; border-bottom: 30px solid green"><div class=b style="width: 150px; border-bottom-width: 15px">Lorem ipsum</div></div></div>
+<div style="position: relative">after</div>

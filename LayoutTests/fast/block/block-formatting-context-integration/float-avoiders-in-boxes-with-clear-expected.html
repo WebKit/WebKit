@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<style>
+.roots { display: flex; flex-wrap: wrap; gap: 10px; align-items: start; }
+.root { position: relative; width: 200px; background: lightgray; font: 10px/12px monospace; }
+.root > * { position: absolute; }
+.l { width: 40px; height: 30px; background: rgba(0, 128, 0, 0.6); }
+.r { left: 170px; width: 30px; height: 50px; background: rgba(0, 0, 255, 0.5); }
+.s { top: 30px; width: 60px; height: 20px; background: rgba(0, 128, 128, 0.6); }
+.h { height: 12px; background: rgba(255, 0, 255, 0.3); }
+.a { background: rgba(255, 128, 0, 0.8); }
+</style>
+<!-- Floats, cleared boxes and float avoiders replaced by absolutely positioned boxes at their final offsets. -->
+<div class="roots">
+<div class="root" style="height: 54px"><div class="l"></div><div class="s"></div><div class="h" style="left: 60px; top: 30px; width: 140px; height: 24px">beside the float in the<br>cleared box</div></div>
+<div class="root" style="height: 42px"><div class="l"></div><div class="h" style="top: 30px; width: 200px">first in a cleared box</div></div>
+<div class="root" style="height: 50px"><div class="l"></div><div class="r"></div><div class="h" style="top: 30px; width: 170px">beside the right float only</div></div>
+<div class="root" style="height: 62px"><div class="l"></div><div class="s"></div><div class="h" style="top: 50px; width: 170px">too wide to fit</div></div>
+<div class="root" style="height: 47px"><div class="l" style="top: 5px"></div><div class="s" style="top: 35px; width: 20px; height: 10px"></div><div class="h" style="left: 20px; top: 35px; width: 170px">all waiting for their top</div></div>
+<div class="root" style="height: 62px"><div class="l"></div><div class="h" style="top: 50px; width: 200px">a margin larger than the float</div></div>
+<div class="root" style="height: 50px"><div class="l"></div><div class="s"></div><div class="h" style="left: 60px; top: 30px; width: 140px">after a nested float</div></div>
+<div class="root" style="height: 54px"><div class="l"></div><div class="s"></div><div style="left: 60px; top: 30px; width: 140px">an inline-level out-of-<br>flow box</div><span class="a" style="left: 60px; top: 30px">A</span></div>
+<div class="root" style="height: 48px"><div class="l"></div><table style="top: 30px"><tr><td>a table in a cleared box</td></tr></table></div>
+</div>

@@ -43,6 +43,10 @@ public:
     WEBCORE_EXPORT int innerLineHeight() const;
 #endif
 
+    // The block size of its content box from its inner text, its rows included, with the scrollbar it may have in the block axis, which an auto
+    // block size takes (computeLogicalHeight). None without an inner text or with field-sizing: content, which sizes it like its content.
+    std::optional<LayoutUnit> intrinsicContentLogicalHeight() const;
+
 protected:
     RenderTextControl(Type, HTMLTextFormControlElement&, UniqueRef<Style::ComputedStyle>&&);
 

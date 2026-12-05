@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<style>
+.root { position: relative; width: 300px; height: 53px; padding: 0 30px 0 10px; border-left: 4px solid; }
+.root div { position: absolute; background: rgba(0, 0, 0, 0.15); }
+</style>
+<!-- Resolved offsets as absolutely positioned boxes instead of direction-dependent auto margins. -->
+<div class="root">
+  <div style="left: 22px; top: 0; width: 200px; height: 45px; padding-left: 7px; padding-right: 21px; border-left: 3px solid; border-right: 9px solid">
+    <div style="left: 157px; top: 0; width: 50px; height: 10px"></div>
+    <div style="left: 157px; top: 10px; width: 50px; height: 10px"></div>
+    <div style="left: 80px; top: 20px; width: 120px; height: 20px; padding-left: 5px; border-right: 2px solid">
+      <div style="left: 11px; top: 0; width: 30px; height: 10px"></div>
+      <div style="left: 50px; top: 10px; width: 30px; height: 10px"></div>
+    </div>
+    <div style="left: -93px; top: 40px; width: 300px; height: 5px"></div>
+  </div>
+  <div style="left: 10px; top: 45px; width: 285px; height: 8px"></div>
+</div>

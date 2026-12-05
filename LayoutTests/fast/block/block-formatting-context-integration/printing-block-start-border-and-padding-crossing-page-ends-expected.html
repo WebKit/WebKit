@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<style>
+body { margin: 0; font-family: -apple-system; font-size: 10px; line-height: 12px; }
+.o { border-left: 8px solid orange; width: 200px; }
+.p { break-before: page; }
+.g { border-left: 16px solid green; height: 20px; }
+.b { border-left: 4px solid purple; }
+.m { border-left: 4px solid; height: 30px; }
+.w { height: 799px; overflow: hidden; contain: size; }
+.f { height: 799px; contain: size; overflow: hidden; }
+</style>
+<!-- Each page holds its own slice of the boxes after a forced break; the box with the tall border is shown through page-sized clips. -->
+<div class=f><div class=o style="height: 800px"></div></div>
+<div class="o p" style="padding-top: 101px"><div class=g></div></div><div class=m></div>
+<div class="w p"><div class=o style="padding-top: 60px; border-top: 850px solid blue"><div class=g></div></div></div>
+<div class=p style="display: flow-root; height: 131px; contain: size; clip-path: inset(0 -20px -20px)"><div class=o style="margin-top: -799px; padding-top: 60px; border-top: 850px solid blue"><div class=g></div></div></div><div class=m style="position: relative"></div>
+<div class="f p"><div class=o style="height: 300px; padding-top: 500px"><div class=b style="height: 300px"></div></div></div>
+<div class="o p"><div class=b style="padding-top: 101px"><div class=g></div></div></div><div class=m style="position: relative"></div>
+<div class="f p"><div class=o style="height: 800px"></div></div>
+<div class="o p" style="padding-top: 101px"><div class=g></div></div><div class=m></div>
+<div class="f p"><div class=o style="height: 800px"></div></div>
+<div class="f p"><div class=o style="height: 800px"></div></div>
+<div class="o p" style="padding-top: 112px"><div class=g></div></div><div class=m></div>
+<script>if (window.testRunner) testRunner.setPrinting();</script>

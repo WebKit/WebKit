@@ -112,6 +112,13 @@ RenderMultiColumnSpannerPlaceholder* RenderMultiColumnFlow::findColumnSpannerPla
 
 void RenderMultiColumnFlow::layout()
 {
+    beginContentLayout();
+    RenderBlockFlow::layout();
+    endContentLayout();
+}
+
+void RenderMultiColumnFlow::beginContentLayout()
+{
     ASSERT(!m_inLayout);
     m_inLayout = true;
     m_lastSetWorkedOn = nullptr;
@@ -121,7 +128,12 @@ void RenderMultiColumnFlow::layout()
             multiColumnSet->beginFlow(this);
         }
     }
-    RenderFragmentedFlow::layout();
+    willLayOutContent();
+}
+
+void RenderMultiColumnFlow::endContentLayout()
+{
+    didLayOutContent();
     if (CheckedPtr lastSet = lastMultiColumnSet()) {
         if (!nextColumnSetOrSpannerSiblingOf(lastSet))
             lastSet->endFlow(this, logicalHeight());
@@ -152,30 +164,6 @@ void RenderMultiColumnFlow::willBeRemovedFromTree()
     RenderFragmentedFlow::willBeRemovedFromTree();
 }
 
-void RenderMultiColumnFlow::fragmentedFlowDescendantBoxLaidOut(RenderBox* descendant)
-{
-    CheckedPtr placeholder = dynamicDowncast<RenderMultiColumnSpannerPlaceholder>(*descendant);
-    if (!placeholder)
-        return;
-
-    CheckedPtr container = placeholder->containingBlock();
-
-    for (CheckedPtr prev = previousColumnSetOrSpannerSiblingOf(placeholder->spanner()); prev; prev = previousColumnSetOrSpannerSiblingOf(prev)) {
-        if (CheckedPtr multiColumnSet = dynamicDowncast<RenderMultiColumnSet>(*prev)) {
-            multiColumnSet->endFlow(container.get(), placeholder->logicalTop());
-            break;
-        }
-    }
-
-    for (CheckedPtr next = nextColumnSetOrSpannerSiblingOf(placeholder->spanner()); next; next = nextColumnSetOrSpannerSiblingOf(next)) {
-        if (CheckedPtr multiColumnSet = dynamicDowncast<RenderMultiColumnSet>(*next)) {
-            m_lastSetWorkedOn = multiColumnSet.get();
-            multiColumnSet->beginFlow(container.get());
-            break;
-        }
-    }
-}
-
 RenderBox::LogicalExtentComputedValues RenderMultiColumnFlow::computeLogicalHeight(LayoutUnit logicalHeight, LayoutUnit logicalTop) const
 {
     // We simply remain at our intrinsic height.
@@ -185,28 +173,6 @@ RenderBox::LogicalExtentComputedValues RenderMultiColumnFlow::computeLogicalHeig
 LayoutUnit RenderMultiColumnFlow::initialLogicalWidth() const
 {
     return columnWidth();
-}
-
-void RenderMultiColumnFlow::setPageBreak(const RenderBlock* block, LayoutUnit offset, LayoutUnit spaceShortage)
-{
-    // Only positive values are interesting (and allowed) here. Zero space shortage may be reported
-    // when we're at the top of a column and the element has zero height. Ignore this, and also
-    // ignore any negative values, which may occur when we set an early break in order to honor
-    // widows in the next column.
-    if (spaceShortage <= 0)
-        return;
-
-    if (auto* multicolSet = downcast<RenderMultiColumnSet>(fragmentAtBlockOffset(block, offset)))
-        multicolSet->recordSpaceShortage(spaceShortage);
-}
-
-void RenderMultiColumnFlow::updateMinimumPageHeight(const RenderBlock* block, LayoutUnit offset, LayoutUnit minHeight)
-{
-    if (!hasValidFragmentInfo())
-        return;
-
-    if (auto* multicolSet = downcast<RenderMultiColumnSet>(fragmentAtBlockOffset(block, offset)))
-        multicolSet->updateMinimumColumnHeight(minHeight);
 }
 
 void RenderMultiColumnFlow::updateSpaceShortageForSizeContainment(const RenderBlock* block, LayoutUnit offset, LayoutUnit shortage)
@@ -270,17 +236,6 @@ void RenderMultiColumnFlow::setFragmentRangeForBox(const RenderBox& box, RenderF
     }
 
     RenderFragmentedFlow::setFragmentRangeForBox(box, startFragment, endFragment);
-}
-
-bool RenderMultiColumnFlow::addForcedFragmentBreak(const RenderBlock* block, LayoutUnit offset, RenderBox* /*breakChild*/, bool /*isBefore*/, LayoutUnit* offsetBreakAdjustment)
-{
-    if (CheckedPtr multicolSet = downcast<RenderMultiColumnSet>(fragmentAtBlockOffset(block, offset))) {
-        multicolSet->addForcedBreak(offset);
-        if (offsetBreakAdjustment)
-            *offsetBreakAdjustment = pageLogicalHeightForOffset(offset) ? pageRemainingLogicalHeightForOffset(offset, IncludePageBoundary) : 0_lu;
-        return true;
-    }
-    return false;
 }
 
 LayoutSize RenderMultiColumnFlow::offsetFromContainer(const RenderElement& enclosingContainer, const LayoutPoint& physicalPoint, bool* offsetDependsOnPoint) const

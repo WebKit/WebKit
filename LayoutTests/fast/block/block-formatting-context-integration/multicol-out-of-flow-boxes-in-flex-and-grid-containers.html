@@ -1,0 +1,8 @@
+<!DOCTYPE html>
+<style>
+body { font: 16px/20px sans-serif; margin: 4px; }
+.mc { columns: 3; column-gap: 10px; column-fill: auto; height: 120px; width: 600px; border: 2px solid blue; margin-bottom: 8px; }
+.abs { position: absolute; border: 1px solid green; width: 170px; }
+</style>
+<div class="mc"><div style="height: 40px"></div><div style="display: flex; position: relative; height: 30px; border: 1px solid orange"><div class="abs" style="top: 20px; left: 5px">Out-of-flow box in a flex container whose content breaks across the columns, one two three four five six seven eight nine ten</div></div></div>
+<div class="mc"><div style="display: grid; position: relative; grid-template-rows: 60px 60px; border: 1px solid orange"><div class="abs" style="grid-row: 2; top: 10px">In the second row of a grid, one two three four five six seven eight nine ten eleven twelve</div></div></div>

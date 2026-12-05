@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<style>
+.root { display: inline-block; width: 180px; height: 120px; margin: 4px; vertical-align: top; background: lightgray; font: 10px/12px monospace; }
+.a { margin: 5px 0 0 5px; border: 2px solid black; background: lightblue; }
+.vrl { writing-mode: vertical-rl; }
+.c { width: 30px; height: 40px; background: green; }
+</style>
+<!-- Out-of-flow scroll containers replaced with in-flow ones of explicit sizes placed with margins. -->
+<div class="root"><div class="a vrl" style="overflow-x: hidden; overflow-y: scroll; width: 45px; height: 40px"><div class="c"></div></div></div>
+<div class="root"><div class="a vrl" style="overflow-x: scroll; overflow-y: hidden; width: 30px; height: 55px"><div class="c"></div></div></div>
+<div class="root"><div class="a vrl" style="overflow: scroll; width: 60px; height: 50px">both</div></div>
+<div class="root"><div class="a" style="overflow-x: hidden; overflow-y: scroll; width: 45px; height: 40px"><div class="c"></div></div></div>
+<div class="root"><div class="a" style="overflow: scroll; width: 40px; height: 30px">scrolls</div></div>
+<div class="root"><div class="a" style="overflow: auto; margin: 38px 0 0 58px; width: 60px; height: 40px">centered with long text</div></div>

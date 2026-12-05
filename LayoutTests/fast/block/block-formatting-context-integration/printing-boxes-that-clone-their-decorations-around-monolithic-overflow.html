@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<style>
+body { margin: 0; }
+.clone { -webkit-box-decoration-break: clone; box-decoration-break: clone; border: solid black; border-width: 50px 0; border-bottom-color: gray; }
+.monolithic { contain: size; width: 50%; border: 4px solid green; }
+</style>
+<div class=clone style="height: 2500px">
+  <div class=monolithic style="height: 5000px"></div>
+</div>
+<div class=clone style="height: 1500px; break-before: page; border-color: blue">
+  <div class=monolithic style="height: 4000px"></div>
+</div>
+<div style="border: 3px solid purple; height: 40px">after</div>
+<script>
+if (window.testRunner)
+    testRunner.setPrinting();
+</script>

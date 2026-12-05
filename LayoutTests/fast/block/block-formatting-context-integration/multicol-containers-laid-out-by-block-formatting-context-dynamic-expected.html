@@ -1,0 +1,19 @@
+<!DOCTYPE html><html><head><style>
+body { font: 16px/20px sans-serif; }
+.mc { border: 2px solid blue; margin: 8px 0; width: 360px; columns: 2; }
+.s { column-span: all; background-color: orange; }
+</style>
+</head><body><div class="mc" id="text">Some text in two columns, which gets longer after the first layout and takes more lines in both, and after the second.</div>
+<div class="mc" id="count" style="column-count: 3;">The column count changes after the first layout, which balances the text again.</div>
+<div class="mc" id="width" style="width: 360px;">The width of the container changes after the first layout.</div>
+<div class="mc"><div id="before">Before the spanner, text that gets longer after the first layout.</div><div class="s">Spanner</div><div>After the spanner, text that goes into two balanced columns.</div></div>
+<div style="columns: 2; column-fill: auto; column-gap: 0; width: 100px; height: 100px; background-color: green">
+<div style="height: 50px"></div>
+<div><div style="float: left; width: 100%; height: 100px; background-color: lightgreen"></div></div>
+<div id="afterFloat" style="clear: both; height: 50px; background-color: darkgreen;"></div>
+</div>
+<div style="columns: 2; column-fill: auto; column-gap: 0; width: 200px; height: 100px; border: 2px solid blue"><div style="height: 55px"></div><table cellspacing="0" cellpadding="0"><tbody><tr><td><div style="height: 50px; width: 25px"></div></td><td style="width: 3em; background-color: orange; vertical-align: bottom">Text</td></tr></tbody></table><div style="border-top: 2px solid"></div></div>
+
+
+
+</body></html>

@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<style>
+body { margin: 0; font-family: -apple-system; font-size: 10px; line-height: 12px; }
+.pg { position: relative; height: 799px; contain: size; overflow: hidden; break-before: page; }
+.pg > * { position: absolute; left: 8px; }
+</style>
+<!-- One page-sized box per page; the formatting context root that moves to the second page is a positioned border box with its lines spelled out. -->
+<div class=pg style="break-before: auto"><ul style="top: 8px; margin: 0"><li>Lorem ipsum</li></ul></div>
+<div class=pg><div style="top: 0; height: 60px; border-left: 3px solid blue">Lorem ipsum dolor sit amet, consectetur<br>adipiscing elit, sed do eiusmod tempor<br>incididunt ut labore. Lorem ipsum dolor<br>sit amet, consectetur adipiscing elit, sed<br>do eiusmod tempor incididunt ut labore.</div><div style="top: 60px">Lorem ipsum dolor sit amet.</div></div>
+<script>
+if (window.testRunner)
+    testRunner.setPrinting();
+</script>

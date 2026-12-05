@@ -1,0 +1,18 @@
+<!DOCTYPE html><html><head><style>
+.roots { display: flex; flex-wrap: wrap; gap: 10px; align-items: start; }
+.root { display: flow-root; width: 200px; background: lightgray; font: 10px/12px monospace; }
+.l { float: left; width: 40px; height: 30px; background: rgba(0, 128, 0, 0.6); }
+.r { float: right; width: 30px; height: 50px; background: rgba(0, 0, 255, 0.5); }
+p { margin: 0; background: rgba(255, 255, 0, 0.4); }
+</style>
+</head><body><div class="roots">
+<div class="root" id="resized" style="width: 160px;"><a><div class="r" id="wider" style="width: 60px;"></div><p id="text">a block-level box after a float, whose text got longer</p><p>and another one</p></a></div>
+<div class="root"><span>text<div style="background: silver" id="inserted"><span class="l" style="height: 50px;"></span>a block-level box that gets a float</div>lines after it that wrap around that float and more text</span></div>
+<div class="root"><span><p>a block next to a float that goes away</p>text after it</span></div>
+<div class="root"><div><a><span class="r" style="height: 30px"></span><p id="margin" style="margin-top: 20px;">a margin that collapses through the block container grows</p></a></div><p>after</p></div>
+<div class="root"><span><span class="l"></span>texttext after it</span></div>
+</div>
+
+
+
+</body></html>

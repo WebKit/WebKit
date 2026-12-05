@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 12px; margin: 4px; }
+.cell { display: inline-block; vertical-align: top; width: 190px; margin: 0 4px 4px 0; }
+.outer { columns: 2; column-fill: auto; column-gap: 8px; height: 90px; border: 2px solid green; transform: translateX(0); }
+.transformed { border: 2px solid green; transform: translateX(0); height: 90px; }
+.mc { columns: 2; column-gap: 6px; border: 1px solid blue; }
+.rel { position: relative; }
+.abs { position: absolute; background-color: rgba(0, 0, 255, 0.3); }
+.fixed { position: fixed; background-color: rgba(255, 0, 0, 0.3); }
+</style>
+<div class=cell><div class=outer><div class=mc><div class=rel>Lorem ipsum dolor sit amet, consectetur.<div class=abs style="top: 0; left: 20px; width: 30px; height: 20px"><div class=fixed style="top: 10px; left: 10px; width: 40px; height: 30px"></div></div></div></div></div></div>
+<div class=cell><div class=outer><div class=mc><div class=rel>Lorem ipsum dolor sit amet.<div class=abs style="top: 4px; left: 10px; width: 50px">Absolutely positioned.<div class=fixed style="bottom: 0; right: 0; width: 30px">Fixed in the outer box.</div></div></div></div></div></div>
+<div class=cell><div class=transformed><div class=mc><div class=rel>Lorem ipsum dolor sit amet, consectetur adipiscing elit.<div class=abs style="left: 30px; width: 30px; height: 70px"><div class=fixed style="width: 20px; height: 20px"></div></div></div></div></div></div>
+<div class=cell><div class=transformed><div class=mc><div class=rel>Lorem ipsum dolor sit amet, consectetur.<div class=abs style="top: 0; left: 30px; width: 30px">Absolutely positioned.<div class=fixed style="top: 30px; left: 0; width: 60px">Fixed in the transformed box.</div></div></div></div></div></div>

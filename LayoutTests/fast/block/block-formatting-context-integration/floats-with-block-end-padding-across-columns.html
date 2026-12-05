@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 12px; margin: 4px; }
+.cell { display: inline-block; vertical-align: top; width: 190px; margin: 0 4px 4px 0; }
+.mc { columns: 4; column-gap: 6px; column-fill: auto; height: 30px; border: 2px solid green; }
+.float { float: left; width: 30px; background-color: rgba(0, 0, 255, 0.3); }
+</style>
+<div class=cell><div class=mc>Lorem ipsum.<div class=float style="padding-bottom: 70px"></div></div></div>
+<div class=cell><div class=mc><div class=float style="padding-bottom: 60px">Float</div>Lorem ipsum dolor sit amet.</div></div>
+<div class=cell><div class=mc><div class=float style="padding-bottom: 40px; border-bottom: 8px solid blue">Float text.</div>Lorem ipsum.</div></div>
+<div class=cell><div class=mc style="columns: 3; height: auto"><div class=float style="padding-bottom: 50px">Float</div>Lorem ipsum dolor sit amet, consectetur adipiscing elit.</div></div>

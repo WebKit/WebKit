@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<style>
+body { margin: 0; font: 20px/23.5546875px -apple-system; }
+div { position: absolute; white-space: pre; }
+.flex { left: 0; width: 300px; height: 60px; background-color: lightgray; }
+.ib { width: 59.8125px; background-color: green; line-height: 40px; }
+.short { height: 10px; background-color: blue; }
+</style>
+<!-- Absolutely positioned boxes at the baseline-aligned offsets replace the inline-blocks whose last line holds a block
+     inside an inline box. -->
+<div class=flex style="top: 0"></div>
+<div class=ib style="left: 0; top: 8.78125px; height: 40px">Details</div>
+<div style="left: 59.8125px; top: 29.453125px"> after</div>
+
+<div class=flex style="top: 70px"></div>
+<div class=ib style="left: 0; top: 73.78125px; height: 40px">Details</div>
+<div class="short" style="left: 0; top: 113.78125px; width: 59.8125px"></div>
+<div style="left: 59.8125px; top: 104.453125px"> after</div>
+
+<div class=flex style="top: 140px"></div>
+<div class=ib style="left: 0; top: 143px; width: 77.796875px; height: 54px">Details</div>
+<div style="left: 0; top: 183px; font-size: 12px; line-height: 14px">Block in inline</div>
+<div style="left: 77.796875px; top: 175.203125px"> after</div>
+
+<div class=flex style="top: 210px"></div>
+<div style="left: 0; top: 246.953125px">before </div>
+<div class=ib style="left: 61.265625px; top: 211.28125px; height: 55px">Details</div>
+<div class="short" style="left: 61.265625px; top: 251.28125px; width: 59.8125px"></div>

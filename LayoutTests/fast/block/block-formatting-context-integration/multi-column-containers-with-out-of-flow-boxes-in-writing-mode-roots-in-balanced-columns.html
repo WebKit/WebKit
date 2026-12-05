@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 12px; margin: 4px; }
+.cell { display: inline-block; vertical-align: top; width: 190px; margin: 0 4px 4px 0; }
+.mc { columns: 2; column-gap: 8px; border: 2px solid green; }
+.rel { position: relative; }
+.abs { position: absolute; width: 24px; height: 40px; background-color: rgba(0, 0, 255, 0.3); }
+.vertical { writing-mode: vertical-rl; height: 60px; }
+</style>
+<div class=cell><div class=mc>Lorem ipsum dolor sit amet.<div class="rel vertical">Consectetur.<div class=abs style="top: 10px; left: 0"></div></div></div></div>
+<div class=cell><div class=mc>Lorem ipsum dolor sit amet.<div class="rel vertical">Consectetur.<div class=abs></div></div></div></div>
+<div class=cell><div class=mc>Lorem ipsum dolor sit amet.<div class=vertical style="height: 80px"><div class=rel style="writing-mode: horizontal-tb; width: 40px">Sit amet.<div class=abs style="top: 20px; height: 50px"></div></div></div></div></div>
+<div class=cell><div class=mc style="writing-mode: vertical-rl; height: 150px">Lorem ipsum dolor sit amet.<div class=rel style="writing-mode: vertical-lr">Consectetur.<div class=abs style="width: 70px; height: 24px; left: 10px; top: 0"></div></div></div></div>
+<div class=cell><div class=mc>Lorem ipsum dolor sit amet.<div class="rel vertical">Consectetur.<div class=abs style="top: 0; left: 0; position: absolute; width: 30px; height: 30px">X<div class=abs style="top: 20px; left: 4px; width: 10px; height: 60px"></div></div></div></div></div>

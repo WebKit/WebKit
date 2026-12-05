@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<style>
+frameset { border: 20px solid green; background-color: lightgreen; }
+</style>
+<body>
+<script>
+// A fullscreen frameset is fixed positioned, and its own layout lays it out.
+window.testRunner?.waitUntilDone();
+const frameset = document.body.appendChild(document.createElement("frameset"));
+frameset.setAttribute("cols", "100,*,*");
+for (let i = 0; i < 3; ++i)
+    frameset.appendChild(document.createElement("frame"));
+document.addEventListener("fullscreenchange", async () => {
+    await window.testRunner?.updatePresentation();
+    window.testRunner?.notifyDone();
+}, { once: true });
+window.internals?.withUserGesture(() => frameset.requestFullscreen());
+</script>

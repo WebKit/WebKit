@@ -72,6 +72,8 @@ public:
     unsigned computedColumnCount() const { return m_computedColumnCount; }
     LayoutUnit computedColumnWidth() const { return m_computedColumnWidth; }
     LayoutUnit computedColumnHeight() const { return m_computedColumnHeight; }
+    // The block size of the set (computeLogicalHeight).
+    LayoutUnit availableColumnHeight() const { return m_availableColumnHeight; }
     bool columnHeightComputed() const { return m_columnHeightComputed; }
 
     void setComputedColumnWidthAndCount(LayoutUnit width, unsigned count)
@@ -98,6 +100,18 @@ public:
     void clearForcedBreaks();
     void addForcedBreak(LayoutUnit offsetFromFirstPage);
 
+    // What the boxes the render tree lays out in the columns reported for column balancing since prepareForLayout, and the column height
+    // from a balancer outside the set, the block formatting context's.
+    Vector<LayoutUnit> forcedBreakOffsets() const { return m_contentRuns.map([](auto& run) { return run.breakOffset(); }); }
+    LayoutUnit minSpaceShortage() const { return m_minSpaceShortage; }
+    LayoutUnit spaceShortageForSizeContainment() const { return m_spaceShortageForSizeContainment; }
+    void setColumnHeight(LayoutUnit computedColumnHeight, LayoutUnit availableColumnHeight)
+    {
+        m_computedColumnHeight = computedColumnHeight;
+        m_availableColumnHeight = availableColumnHeight;
+        m_columnHeightComputed = true;
+    }
+
     // (Re-)calculate the column height. This is first and foremost needed by sets that are to
     // balance the column height, but even when it isn't to be balanced, this is necessary if the
     // multicol container's height is constrained. If |initial| is set, and we are to balance, guess
@@ -114,6 +128,8 @@ public:
     void updateLogicalWidth() override;
 
     void prepareForLayout(bool initial);
+    // Once the set has its position and size.
+    void updateAfterLayout();
     // Begin laying out content for this column set. This happens at the beginning of flow thread
     // layout, and when advancing from a previous column set or spanner to this one.
     void beginFlow(RenderBox* container);

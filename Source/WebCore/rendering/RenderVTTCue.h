@@ -46,6 +46,9 @@ public:
     RenderVTTCue(VTTCueBox&, UniqueRef<Style::ComputedStyle>&&);
     virtual ~RenderVTTCue();
 
+    // The cue box positioning of the WebVTT rendering rules, from where the cue box is once laid out.
+    void positionCueBox();
+
 private:
     void layout() override;
 

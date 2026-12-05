@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<style>
+body { font: 12px/14px monospace; margin: 4px; }
+.c { position: relative; width: 420px; height: 60px; outline: 1px solid blue; margin-bottom: 4px; }
+input, textarea, select { font: 12px/14px monospace; }
+</style>
+<div class="c"><input style="position: absolute; top: 4px; left: 4px" value="positioned"><input style="position: absolute; top: 4px; right: 4px" placeholder="placeholder"></div>
+<div class="c"><input type="search" style="position: absolute; top: 4px; left: 4px" placeholder="search"><input style="position: absolute; top: 4px; bottom: 4px; right: 4px" value="stretched"></div>
+<div class="c"><textarea style="position: absolute; top: 2px; left: 4px" placeholder="positioned textarea"></textarea><select size="3" style="position: absolute; top: 2px; right: 4px"><option>one</option><option>two</option></select></div>
+<div class="c"><input type="file" style="position: absolute; top: 4px; left: 4px"><input style="position: absolute; top: 4px; left: 250px; right: 4px" value="inset width"></div>

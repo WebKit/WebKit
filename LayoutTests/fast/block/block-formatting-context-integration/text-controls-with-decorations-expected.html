@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<style>body { font-family: monospace; font-size: 12px; } input { position: absolute; margin: 0; box-sizing: border-box; } .gray { color: darkgray; } .gray::-webkit-search-cancel-button { visibility: hidden; }</style>
+<!-- Absolutely positioned controls with explicit border box sizes replace the line layout and the intrinsic sizes, and a gray value
+replaces the search placeholder. -->
+<datalist id="list"><option value="one"><option value="two"></datalist>
+<input type="search" value="search" style="left: 10px; top: 8px; width: 155.875px; height: 21px">
+<input type="number" value="12" style="left: 173.0625px; top: 8px; width: 155.875px; height: 21px">
+<input list="list" value="list" style="left: 336.140625px; top: 8px; width: 145.875px; height: 21px">
+<input id="contacts" value="contacts" style="left: 489.21875px; top: 8px; width: 155.875px; height: 21px">
+<input type="password" id="credentials" value="secret" style="left: 10px; top: 31px; width: 155.875px; height: 21px">
+<input type="password" id="strong" value="strong" style="left: 173.0625px; top: 31px; width: 153.875px; height: 21px">
+<input id="card" value="card" style="left: 334.140625px; top: 31px; width: 155.875px; height: 21px">
+<input type="search" value="no padding" style="padding: 0; left: 497.21875px; top: 33px; width: 145.875px; height: 17px">
+<input type="search" value="tall" style="left: 10px; top: 55.890625px; width: 155.875px; height: 40px">
+<input type="number" value="3" style="left: 173.0625px; top: 66.890625px; width: 155.875px; height: 18px">
+<input list="list" value="padded" style="padding: 6px; border: 3px solid; left: 336.140625px; top: 60.390625px; width: 159.875px; height: 31px">
+<input type="search" value="big" style="font-size: 20px; left: 503.21875px; top: 54px; width: 266.765625px; height: 37px">
+<input type="search" value="narrow search field" style="left: 10px; top: 111.390625px; width: 40px; height: 21px">
+<input type="search" dir="rtl" value="right to left" style="left: 57.1875px; top: 111.390625px; width: 153.875px; height: 21px">
+<input type="number" value="12345" style="left: 218.265625px; top: 111.390625px; width: 54.84375px; height: 21px">
+<input type="password" id="strongTall" value="strong" style="left: 280.3125px; top: 97.890625px; width: 153.875px; height: 48px">
+<input type="search" class="gray" value="placeholder" style="left: 10px; top: 147.890625px; width: 155.875px; height: 21px">
+<input type="number" placeholder="number" style="left: 173.0625px; top: 147.890625px; width: 155.875px; height: 21px">
+<input id="contactsShort" value="short" style="left: 336.140625px; top: 150.390625px; width: 155.875px; height: 16px">
+<input type="search" value="center" style="text-align: center; left: 499.21875px; top: 147.890625px; width: 150px; height: 21px">
+<input type="search" value="vertical" style="writing-mode: vertical-lr; left: 10px; top: 170.890625px; width: 21px; height: 155.875px">
+<input type="number" value="5" style="writing-mode: vertical-lr; left: 31px; top: 170.890625px; width: 21px; height: 155.875px">
+<input id="contactsVertical" value="contacts" style="writing-mode: vertical-lr; left: 52px; top: 170.890625px; width: 21px; height: 155.875px">
+<script>
+internals.setAutofillButtonType(document.getElementById("contacts"), "Contacts");
+internals.setAutofillButtonType(document.getElementById("credentials"), "Credentials");
+internals.setAutofillButtonType(document.getElementById("strong"), "StrongPassword");
+internals.setAutofillButtonType(document.getElementById("card"), "CreditCard");
+internals.setAutofillButtonType(document.getElementById("strongTall"), "StrongPassword");
+internals.setAutofillButtonType(document.getElementById("contactsShort"), "Contacts");
+internals.setAutofillButtonType(document.getElementById("contactsVertical"), "Contacts");
+</script>

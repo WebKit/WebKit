@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<style>
+body { font: 12px/14px monospace; margin: 4px; }
+input { grid-area: 1 / 1; justify-self: start; align-self: start; box-sizing: border-box; font: 12px/14px monospace; }
+.c { display: inline-grid; outline: 1px solid blue; margin: 0 4px 4px 0; vertical-align: top; }
+.hidden::-webkit-textfield-decoration-container { display: none; }
+</style>
+<!-- Controls with explicit border box sizes stacked in one grid cell and offset by margins replace the line layout in the vertical containers. -->
+<datalist id="list"><option value="one"><option value="two"></datalist>
+<div class="c" style="width: 110px; height: 300px"><input type="search" value="search" style="writing-mode: vertical-lr; margin: 2px 0 0 2px; width: 24px; height: 267px"><input type="number" value="5" style="writing-mode: vertical-lr; margin: 2px 0 0 30px; width: 24px; height: 267px"><input list="list" value="list" style="writing-mode: vertical-lr; margin: 2px 0 0 58px; width: 22px; height: 255px"><input class="contacts" value="contacts" style="writing-mode: vertical-lr; margin: 2px 0 0 84px; width: 24px; height: 267px"></div>
+<div class="c" style="width: 111px; height: 300px"><input type="search" value="wide" style="writing-mode: vertical-rl; margin: 2px 0 0 69px; width: 40px; height: 267px"><input type="number" value="3" style="writing-mode: vertical-rl; margin: 2px 0 0 45px; width: 20px; height: 267px"><input type="search" value="narrow" style="writing-mode: vertical-rl; padding: 0; margin: 2px 0 0 33px; width: 8px; height: 255px"><input type="search" dir="rtl" value="right to left" style="writing-mode: vertical-rl; margin: 2px 0 0 2px; width: 24px; height: 265px"></div>
+<div class="c" style="width: 119px; height: 300px"><input type="password" class="strong" value="strong" style="writing-mode: vertical-rl; margin: 2px 0 0 93px; width: 24px; height: 265px"><input type="password" class="strong" value="strong" style="writing-mode: vertical-rl; margin: 2px 0 0 39px; width: 50px; height: 265px"><input type="search" value="big" style="writing-mode: vertical-rl; font-size: 18px; margin: 2px 0 0 2px; width: 33px; height: 397px"></div>
+<div class="c" style="width: 300px; height: 273.953125px"><input type="search" value="vertical" style="writing-mode: vertical-lr; margin: 2px 0 0 2px; width: 24px; height: 267px"><input type="number" value="7" style="writing-mode: vertical-rl; margin: 2px 0 0 30px; width: 24px; height: 267px"><input class="hidden" type="search" placeholder="hidden" style="margin: 259px 0 0 58px; width: 170px; height: 10px"><input class="hidden" type="search" value="hidden" style="writing-mode: vertical-lr; margin: 4px 0 0 232px; width: 10px; height: 265px"></div>
+<script>
+for (const input of document.querySelectorAll(".contacts"))
+    internals.setAutofillButtonType(input, "Contacts");
+for (const input of document.querySelectorAll(".strong"))
+    internals.setAutofillButtonType(input, "StrongPassword");
+</script>

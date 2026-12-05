@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<style>
+body { font-family: monospace; font-size: 10px; line-height: 12px; }
+div { position: absolute; width: 250px; }
+.root { background: lightgray; }
+.c { background: silver; }
+span { background: rgba(0, 0, 255, 0.2); }
+.h { visibility: hidden; }
+</style>
+<!-- Absolutely positioned copies of each line, with the other parts hidden, carry the offsets, opacity, blending, clipping
+     and layers that the inline boxes had. -->
+<div class=root style="left: 8px; top: 8px; height: 175.453125px"></div>
+<div class=root style="left: 268px; top: 8px; height: 196px"></div>
+<div class=root style="left: 528px; top: 8px; height: 40px"></div>
+<div class=c style="left: 8px; top: 8px; height: 12px"></div>
+<div class=c style="left: 8px; top: 25px; height: 24px"></div>
+<div class=c style="left: 8px; top: 54px; height: 12px"></div>
+<div class=c style="left: 8px; top: 71px; height: 12px"></div>
+<div class=c style="left: 8px; top: 88px; height: 46px"></div>
+<div class=c style="left: 8px; top: 139px; height: 22.453125px"></div>
+<div class=c style="left: 8px; top: 166.453125px; height: 12px"></div>
+<div class=c style="left: 268px; top: 8px; height: 12px"></div>
+<div class=c style="left: 268px; top: 25px; height: 24px"></div>
+<div class=c style="left: 268px; top: 54px; height: 40px"></div>
+<div class=c style="left: 268px; top: 99px; width: 24px; height: 100px"></div>
+
+<div style="left: 8px; top: 8px">text <span class=h>relative</span> after</div>
+<div style="left: 8px; top: 25px">text <span class=h>translucent text that wraps across more than one line in the box</span> after</div>
+<div style="left: 8px; top: 54px">text <span class=h>blended</span> <span>isolated</span> <span class=h>clipped</span></div>
+<div style="left: 8px; top: 71px">text <span>z-index</span> <span class=h>will-change</span></div>
+<div style="left: 8px; top: 125px"><span>after</span></div>
+<div style="left: 8px; top: 108px; background: orange">block-level box</div>
+<div style="left: 8px; top: 91px"><span>relative</span></div>
+<div style="left: 18px; top: 13px"><span class=h>text </span><span>relative</span></div>
+<div style="left: 8px; top: 25px; opacity: 0.5"><span class=h>text </span><span>translucent text that wraps across more than one line in the box</span></div>
+<div style="left: 8px; top: 54px; mix-blend-mode: multiply"><span class=h>text </span><span>blended</span></div>
+<div style="left: 8px; top: 54px; height: 12px; clip-path: inset(2px 77.9716796875px 2px 134.021484375px)"><span class=h>text blended isolated </span><span>clipped</span></div>
+<div style="left: 86px; top: 71px; width: 67px; height: 12px; overflow: hidden; will-change: opacity"><div style="left: -78px; top: 0"><span class=h>text z-index </span><span>will-change</span></div></div>
+<div style="left: 8px; top: 139px; opacity: 0.8"><span>a<span style="display: inline-block; width: 50px; height: 20px; background: green"></span>b</span></div>
+<div style="left: 8px; top: 168.453125px"><span><span class=h style="background: none">nested relative</span></span></div>
+<div style="left: 11px; top: 168.453125px"><span>nested relative</span></div>
+
+<div style="left: 268px; top: 8px; direction: rtl">rtl <span class=h>relative</span> text</div>
+<div style="left: 278px; top: 8px; direction: rtl"><span class=h>rtl </span><span>relative</span><span class=h> text</span></div>
+<div style="left: 268px; top: 25px"><span class=h style="padding: 3px; border: 1px solid">padded and bordered</span><br>second line</div>
+<div style="left: 268px; top: 30px"><span style="padding: 3px; border: 1px solid">padded and bordered</span></div>
+<div style="left: 268px; top: 54px; height: 40px; opacity: 0.5"><span>opacity</span><div style="left: 0; top: 15px; width: auto; background: rgba(0, 0, 255, 0.2)">absolute</div></div>
+<div style="left: 268px; top: 99px; width: auto; height: 100px; writing-mode: vertical-rl">vertical <span class=h>relative</span> text</div>
+<div style="left: 268px; top: 109px; width: auto; height: 100px; writing-mode: vertical-rl"><span class=h>vertical </span><span>relative</span></div>
+<div style="left: 548px; top: 8px"><span>relative</span></div>
+<div style="left: 548px; top: 20px; width: auto; background: rgba(0, 0, 255, 0.2)">absolute</div>

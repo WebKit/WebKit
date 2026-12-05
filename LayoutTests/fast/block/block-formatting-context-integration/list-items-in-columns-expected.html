@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 12px; }
+.mc { position: relative; width: 330px; height: 70px; border: 1px solid; margin-bottom: 6px; }
+.col { position: absolute; top: 0; left: 0; width: 103.328125px; }
+.c2 { left: 113.328125px; }
+ul, ol { margin: 0; padding-left: 20px; }
+.cont { list-style: none; }
+</style>
+<!-- Explicit column boxes holding the list items of each column instead of multi-column fragmentation. -->
+<div class=mc><div class=col><ul><li>one</li><li>two</li><li>three</li><li>four</li><li>five</li></ul></div><div class="col c2"><ul><li>six</li><li>seven, which wraps onto a second line</li><li>eight</li></ul></div></div>
+<div class=mc><div class="col c2"><ol><li>first line does not fit</li><li>two</li></ol></div></div>
+<div class=mc><div class=col style="top: 50px"><ul><li>a block in the list</li></ul></div><div class="col c2"><ul><li class=cont>item<br>another block<br>a third one</li><li>next</li></ul></div></div>
+<div class=mc><div class=col><ol><li>outer</li></ol><ol style="padding-left: 40px"><li>nested one</li><li>nested two</li><li>nested three</li></ol><ol start="2"><li>after the nested</li></ol></div><div class="col c2"><ol start="2"><li class=cont>list</li><li>three</li><li>four</li><li>five</li></ol></div></div>
+<div class=mc><div class=col style="top: 40px"><ul style="list-style-type: square"><li style="font-size: 20px; line-height: 24px">big</li></ul></div><div class="col c2"><ul style="list-style-type: square"><li>small</li><li style="list-style-image: none; list-style-type: '→ '">string marker</li></ul></div></div>

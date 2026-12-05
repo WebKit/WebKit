@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<style>
+body { font: 16px/20px sans-serif; margin: 4px; }
+math { font-size: 24px; }
+.abs { position: absolute; border: 1px solid green; padding: 1px; font: 14px/16px sans-serif; }
+</style>
+<!-- The out-of-flow boxes are outside the MathML at explicit offsets, with explicit sizes and text offsets. -->
+<p style="margin-top: 40px"><math><mrow style="padding: 10px; border: 1px solid blue"><mi>x</mi><mo>+</mo><mi>y</mi><mtext></mtext><mtext></mtext></mrow></math></p>
+<p style="margin-top: 60px"><math display="block"><mfrac><mi>a</mi><mrow><mi>b</mi><mtext></mtext></mrow></mfrac></math></p>
+<div class="abs" style="left: 5px; top: 11px; width: 89.5px; height: 10.328125px"><div style="margin-top: -2.703125px">Above the row</div></div>
+<div class="abs" style="left: 104.609375px; top: 62.390625px; width: 120px; height: 13.28125px"><div style="margin-top: -2.59375px">Right of the row</div></div>
+<div class="abs" style="left: 407.65625px; top: 161.921875px; width: 115.96875px; height: 10.453125px"><div style="margin-top: -2.59375px">Beside the fraction</div></div>

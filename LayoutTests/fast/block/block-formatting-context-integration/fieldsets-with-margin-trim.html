@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 12px; }
+.c { width: 400px; border: 1px solid; margin-bottom: 6px; }
+fieldset { margin: 2px; padding: 2px; border: 4px solid green; }
+legend { padding: 0 2px; margin-top: 6px; margin-bottom: 8px; }
+p { margin: 6px 0; background-color: silver; }
+</style>
+<div class=c><fieldset style="margin-trim: block-start"><legend>Legend first</legend><p>one</p><p>two</p></fieldset><fieldset style="margin-trim: block-end"><legend>Legend first</legend><p>one</p><p>two</p></fieldset></div>
+<div class=c><fieldset style="margin-trim: block"><p>before the legend</p><legend>Legend after content</legend><p>after</p></fieldset></div>
+<div class=c><fieldset style="margin-trim: block"><p>no legend</p><p>two</p></fieldset><fieldset style="margin-trim: block"><legend>Only a legend</legend></fieldset></div>
+<div class=c><fieldset style="margin-trim: block; float: left"><legend>Floating</legend><p>one</p></fieldset><fieldset style="margin-trim: block; display: inline-block"><legend>Inline-block</legend><p>one</p></fieldset></div>

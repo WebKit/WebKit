@@ -718,7 +718,6 @@ public:
 
     bool selfNeedsLayout() const { return m_stateBitfields.hasFlag(StateFlag::NeedsLayout); }
     bool needsOutOfFlowMovementLayout() const { return m_stateBitfields.hasFlag(StateFlag::NeedsOutOfFlowMovementLayout); }
-    bool needsOutOfFlowMovementLayoutOnly() const;
 
     bool outOfFlowChildNeedsLayout() const { return m_stateBitfields.hasFlag(StateFlag::OutOfFlowChildNeedsLayout); }
     bool needsSimplifiedNormalFlowLayout() const { return m_stateBitfields.hasFlag(StateFlag::NeedsSimplifiedNormalFlowLayout); }
@@ -1400,15 +1399,6 @@ inline bool RenderObject::needsLayout() const
         || outOfFlowChildNeedsLayout()
         || needsSimplifiedNormalFlowLayout()
         || needsOutOfFlowMovementLayout();
-}
-
-inline bool RenderObject::needsOutOfFlowMovementLayoutOnly() const
-{
-    return needsOutOfFlowMovementLayout()
-        && !selfNeedsLayout()
-        && !normalChildNeedsLayout()
-        && !outOfFlowChildNeedsLayout()
-        && !needsSimplifiedNormalFlowLayout();
 }
 
 inline bool RenderObject::needsSimplifiedNormalFlowLayoutOnly() const

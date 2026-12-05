@@ -1615,10 +1615,8 @@ void RenderObject::outputRenderSubTreeAndMark(TextStream& stream, const RenderOb
 {
     outputRenderObject(stream, markedObject == this, depth);
 
-    if (auto* blockFlow = dynamicDowncast<RenderBlockFlow>(*this)) {
-        blockFlow->outputPlacedFloats(stream, depth + 1);
+    if (auto* blockFlow = dynamicDowncast<RenderBlockFlow>(*this))
         blockFlow->outputLineTree(stream, depth + 1);
-    }
 
     for (CheckedPtr child = firstChildSlow(); child; child = child->nextSibling())
         child->outputRenderSubTreeAndMark(stream, markedObject, depth + 1);

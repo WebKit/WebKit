@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<style>
+body { margin: 0; font-family: -apple-system; font-size: 10px; line-height: 12px; }
+.ib { display: inline-block; vertical-align: top; width: 80px; border: 1px solid blue; position: relative; }
+.ib > div { position: absolute; left: 0; }
+.pg { position: relative; height: 799px; contain: size; break-before: page; }
+.pg > div { position: absolute; left: 8px; width: 1050px; }
+</style>
+<!-- One page-sized box per page; the lines that move to the second page are positioned there, with fixed-height inline-blocks holding positioned lines and a positioned box instead of paragraphs and a float. -->
+<div class=pg style="break-before: auto"></div>
+<div class=pg><div style="top: 0">Text <div class=ib style="height: 58px"><div style="top: 2px">one</div><div style="top: 16px">two</div><div style="top: 30px">three</div><div style="top: 44px">four</div></div> after the inline-block.</div>
+<div style="top: 60px">Text <div class=ib style="height: 22px"><div style="top: 0; width: 20px; height: 20px; border: 1px solid green"></div><div style="top: 2px; left: 22px">a float in it</div></div> more text.</div></div>
+<script>
+if (window.testRunner)
+    testRunner.setPrinting();
+</script>

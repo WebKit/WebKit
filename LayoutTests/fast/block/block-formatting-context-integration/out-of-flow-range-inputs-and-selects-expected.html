@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<style>body { font-family: monospace; font-size: 12px; } .root { width: 300px; height: 60px; margin: 4px; border: 1px solid; } .b { display: block; }</style>
+<!-- In-flow controls of explicit sizes placed with margins instead of out-of-flow insets; the static position with explicit insets. -->
+<div class="root"><input type="range" class="b" style="margin: 7px 0 0 7px; width: 129px; height: 16px"></div>
+<div class="root"><input type="range" class="b" style="margin: 7px 0 0 22px; width: 256px; height: 46px"></div>
+<div class="root"><input type="range" class="b" style="margin: 42px 0 0 218px; width: 80px; height: 16px"></div>
+<div class="root" style="position: relative">text <input type="range" style="position: absolute; left: 28.796875px; top: 0"></div>
+<div class="root"><select class="b" style="margin: 2px 0 0 10px; width: 112px; height: 20px"><option>option</option><option>a longer option</option></select></div>
+<div class="root"><select class="b" style="width: 300px; height: 20px"><option>stretched</option></select></div>
+<div class="root" dir="rtl"><select class="b" style="margin-top: 3px; width: 92px; height: 20px"><option>right to left</option></select><input type="range" class="b" style="margin: 19px 2px 0 0; width: 129px; height: 16px"></div>

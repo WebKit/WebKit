@@ -1,0 +1,16 @@
+<!DOCTYPE html><html><head><style>
+body { font-family: monospace; font-size: 10px; line-height: 12px; }
+table { margin-bottom: 5px; border-spacing: 2px; background: lightgray; }
+td { background: silver; }
+</style>
+</head><body><table style="width: 300px"><tbody><tr><td id="grows">grows a lot so that this row gets taller</td><td style="vertical-align: middle">middle</td><td style="vertical-align: bottom">bottom</td><td>baseline</td></tr></tbody></table>
+<table><tbody><tr><td><div id="margin" style="margin: 25px 5px 5px;">margin</div></td><td>other</td></tr></tbody></table>
+<table id="resized" style="width: 150px;"><tbody><tr><td>text that wraps once the table is narrower than it is now</td><td>x</td></tr></tbody></table>
+<table><tbody><tr><td id="alignment" style="height: 50px; vertical-align: middle;">changes its vertical alignment</td></tr></tbody></table>
+<table><tbody><tr><td><span>a<div id="block-level-box" style="margin-bottom: 20px;">block-level box</div>b</span></td></tr></tbody></table>
+<table style="border-collapse: collapse"><tbody><tr><td id="border" style="border: 5px solid;">border</td><td style="border: 1px solid">x</td></tr></tbody></table>
+<table><tbody><tr><td id="inserted">start<div style="margin: 4px 0px;">inserted block</div></td></tr></tbody></table>
+
+
+
+</body></html>

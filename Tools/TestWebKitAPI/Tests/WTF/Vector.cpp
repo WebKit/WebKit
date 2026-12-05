@@ -2432,6 +2432,37 @@ TEST(WTF_Vector, InsertFill)
         EXPECT_EQ(vector[i + 150], i + 50U);
 }
 
+TEST(WTF_Vector, InsertNothing)
+{
+    // Not moved with memcpy: moving one onto itself zeroes it, like a smart pointer that releases what it held.
+    struct Element {
+        Element(unsigned value)
+            : value(value)
+        {
+        }
+        Element(const Element&) = default;
+        Element(Element&& other)
+            : value(other.value)
+        {
+            other.value = 0;
+        }
+        Element& operator=(const Element&) = default;
+        unsigned value;
+    };
+    static_assert(!VectorTraits<Element>::canMoveWithMemcpy);
+
+    Vector<Element> vector { 1, 2, 3 };
+    vector.insertVector(0, Vector<Element> { });
+    vector.insertVector(1, Vector<Element> { });
+    vector.insertSpan(2, std::span<const Element> { });
+    vector.insertFill(0, Element { 4 }, 0);
+
+    EXPECT_EQ(vector.size(), 3U);
+    EXPECT_EQ(vector[0].value, 1U);
+    EXPECT_EQ(vector[1].value, 2U);
+    EXPECT_EQ(vector[2].value, 3U);
+}
+
 TEST(WTF_Vector, fromRangeConstructorBasicTypes)
 {
     auto isPrime = [](int n) {

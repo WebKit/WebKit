@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<style>
+body { font: 20px/40px monospace; }
+div { position: absolute; }
+.root { background: lightgray; }
+.p { background: lightblue; }
+.v { writing-mode: vertical-rl; }
+</style>
+<!-- Boxes with explicit sizes and lines positioned past their edges replace text-box-trim. -->
+<div class="root" style="left: 10px; top: 10px; width: 140px; height: 91.734375px"></div>
+<div class="root" style="left: 166px; top: 10px; width: 140px; height: 51.734375px"></div>
+<div class="root" style="left: 322px; top: 10px; width: 140px; height: 131.734375px"></div>
+<div class="root" style="left: 478px; top: 10px; width: 140px; height: 84px"></div>
+<div class="root" style="left: 634px; top: 10px; width: 140px; height: 75.5px"></div>
+<div class="root" style="left: 10px; top: 145.734375px; width: 140px; height: 91.734375px"></div>
+<div class="root" style="left: 166px; top: 145.734375px; width: 140px; height: 131.734375px"></div>
+<div class="root" style="left: 322px; top: 145.734375px; width: 140px; height: 151.5px"></div>
+<div class="root" style="left: 478px; top: 145.734375px; width: 140px; height: 151.5px"></div>
+<div class="root" style="left: 634px; top: 145.734375px; width: 140px; height: 80px"></div>
+<div class="root" style="left: 10px; top: 301.234375px; width: 51.734375px; height: 140px"></div>
+<div class="root" style="left: 77.734375px; top: 301.234375px; width: 140px; height: 111.5px"></div>
+<div class="root" style="left: 233.734375px; top: 301.234375px; width: 140px; height: 130px"></div>
+<div class="p" style="left: 166px; top: 10px; width: 140px; height: 25.15625px"></div>
+<div class="p" style="left: 166px; top: 35.15625px; width: 140px; height: 26.578125px"></div>
+<div class="p" style="left: 322px; top: 10px; width: 140px; height: 65.15625px"></div>
+<div class="p" style="left: 322px; top: 75.15625px; width: 140px; height: 40px"></div>
+<div class="p" style="left: 322px; top: 115.15625px; width: 140px; height: 26.578125px"></div>
+<div class="p" style="left: 478px; top: 14px; width: 140px; height: 40px"></div>
+<div class="p" style="left: 478px; top: 54px; width: 140px; height: 40px"></div>
+<div class="p" style="left: 634px; top: 10px; width: 140px; height: 40px"></div>
+<div class="p" style="left: 634px; top: 50px; width: 140px; height: 31.5px"></div>
+<div class="p" style="left: 10px; top: 145.734375px; width: 140px; height: 25.15625px"></div>
+<div class="p" style="left: 10px; top: 170.890625px; width: 140px; height: 26.578125px"></div>
+<div class="p" style="left: 10px; top: 197.46875px; width: 140px; height: 40px"></div>
+<div class="p" style="left: 166px; top: 145.734375px; width: 140px; height: 120px"></div>
+<div class="p" style="left: 166px; top: 265.734375px; width: 140px; height: 11.734375px"></div>
+<div class="p" style="left: 634px; top: 145.734375px; width: 140px; height: 80px"></div>
+<div class="p" style="left: 36.578125px; top: 301.234375px; width: 25.15625px; height: 140px"></div>
+<div class="p" style="left: 10px; top: 301.234375px; width: 26.578125px; height: 140px"></div>
+<div class="p" style="left: 77.734375px; top: 301.234375px; width: 140px; height: 40px"></div>
+<div class="p" style="left: 77.734375px; top: 341.234375px; width: 140px; height: 71.5px"></div>
+<div class="p" style="left: 233.734375px; top: 301.234375px; width: 140px; height: 40px"></div>
+<div class="p" style="left: 233.734375px; top: 341.234375px; width: 140px; height: 71.5px"></div>
+<div style="left: 10px; top: -4.84375px">inline</div>
+<div style="left: 10px; top: 35.15625px">content</div>
+<div style="left: 10px; top: 75.15625px">only</div>
+<div style="left: 166px; top: -4.84375px">first</div>
+<div style="left: 166px; top: 35.15625px">last</div>
+<div style="left: 322px; top: -4.84375px">nested</div>
+<div style="left: 322px; top: 35.15625px">first</div>
+<div style="left: 322px; top: 75.15625px">middle</div>
+<div style="left: 322px; top: 115.15625px">nested last</div>
+<div style="left: 478px; top: 14px">padding</div>
+<div style="left: 478px; top: 54px">second</div>
+<div style="left: 634px; top: 10px">first</div>
+<div style="left: 634px; top: 50px">padding</div>
+<div style="left: 10px; top: 130.890625px">child trims</div>
+<div style="left: 10px; top: 170.890625px">its content</div>
+<div style="left: 10px; top: 197.46875px">after</div>
+<div style="left: 166px; top: 145.734375px">new</div>
+<div style="left: 166px; top: 185.734375px">formatting</div>
+<div style="left: 166px; top: 225.734375px">context</div>
+<div style="left: 166px; top: 250.890625px">after</div>
+<div style="left: 322px; top: 145.734375px">before</div>
+<div style="left: 322px; top: 185.734375px">block in</div>
+<div style="left: 322px; top: 225.734375px">inline</div>
+<div style="left: 322px; top: 265.734375px">last</div>
+<div style="left: 478px; top: 137.234375px">block in</div>
+<div style="left: 478px; top: 177.234375px">inline</div>
+<div style="left: 478px; top: 217.234375px">first</div>
+<div style="left: 478px; top: 257.234375px">after</div>
+<div style="left: 634px; top: 145.734375px">empty</div>
+<div style="left: 634px; top: 185.734375px">before</div>
+<div style="left: 77.734375px; top: 301.234375px">in a new</div>
+<div style="left: 77.734375px; top: 341.234375px">formatting</div>
+<div style="left: 77.734375px; top: 381.234375px">context</div>
+<div style="left: 233.734375px; top: 301.234375px">in an</div>
+<div style="left: 233.734375px; top: 341.234375px">out-of-flow</div>
+<div style="left: 233.734375px; top: 381.234375px">box</div>
+<div class="v" style="left: 36.578125px; top: 301.234375px">vertical</div>
+<div class="v" style="left: -3.421875px; top: 301.234375px">text</div>

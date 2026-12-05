@@ -1,0 +1,23 @@
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 12px; margin: 5px; }
+fieldset { margin: 0 0 6px 0; padding: 4px; border: 3px solid green; }
+legend { background-color: lightblue; }
+.vrl { writing-mode: vertical-rl; height: 260px; margin-bottom: 10px; border: 1px solid gray; }
+.vlr { writing-mode: vertical-lr; height: 260px; margin-bottom: 10px; border: 1px solid gray; }
+</style>
+<div class="vrl">
+<fieldset><legend>Legend</legend>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor.</fieldset>
+<fieldset style="height: 150px"><legend style="text-align: center; padding: 4px">Centered</legend>Lorem ipsum dolor sit amet.</fieldset>
+<fieldset style="direction: rtl"><legend style="margin-inline-start: 10px">Right to left</legend>Lorem ipsum dolor sit amet.</fieldset>
+<fieldset style="width: 30px"><legend style="padding: 5px">Fixed</legend>Lorem ipsum dolor sit amet, consectetur.</fieldset>
+<fieldset style="float: left; height: 100px"><legend>Floating</legend>Lorem ipsum dolor.</fieldset>
+<fieldset style="columns: 2; column-gap: 10px; height: 200px"><legend>Columns</legend>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor.</fieldset>
+<fieldset style="writing-mode: vertical-lr"><legend>Parallel vertical-lr</legend>Lorem ipsum dolor sit amet, consectetur.</fieldset>
+<fieldset style="writing-mode: sideways-rl"><legend>Sideways</legend>Lorem ipsum dolor sit amet.</fieldset>
+</div>
+<div class="vlr">
+<fieldset><legend>Legend</legend>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor.</fieldset>
+<fieldset style="direction: rtl"><legend style="text-align: right">Right to left</legend>Lorem ipsum dolor sit amet.</fieldset>
+<fieldset style="writing-mode: vertical-rl"><legend>Parallel vertical-rl</legend>Lorem ipsum dolor sit amet, consectetur.</fieldset>
+<div style="position: relative; width: 60px"><fieldset style="position: absolute; top: 10px; left: 0; height: 120px"><legend>Out-of-flow</legend>Lorem ipsum dolor sit amet.</fieldset></div>
+</div>

@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<style>
+body { font: 10px/12px monospace; }
+.stf { display: inline-block; vertical-align: top; border: 1px solid; margin: 0 2px 4px 0; background: #eee; }
+.cb { position: relative; display: inline-block; vertical-align: top; width: 200px; height: 60px; border: 1px solid; margin: 0 2px 4px 0; }
+.abs { position: absolute; background: lightblue; }
+</style>
+<!-- Fixed widths and plain blocks in a column instead of shrink-to-fit sizing of blocks inside inline boxes. -->
+<div style="float: left; width: 40.015625px; border: 1px solid"><div>float</div><div style="padding: 0 5px; background: lightgreen">block</div><div>end</div></div>
+<div class="stf" style="width: 40px"><div><a href="#">link</a></div><div style="width: 40px; height: 20px; background: green"></div><div><a href="#">after</a></div></div>
+<div class="stf" style="width: 132.03125px"><div>text</div><img style="display: block; width: 60px; height: 10px; background: green"><div>more text that is long</div></div>
+<div class="cb"><div class="abs" style="left: 10px; width: 30px"><div>icon</div><div style="width: 30px; height: 15px; background: green"></div></div></div>
+<div class="cb"><div class="abs" style="right: 0; width: 150.03125px"><div>block in inline with text</div><div>tail</div></div></div>
+<div class="stf" style="width: 78.015625px"><div style="width: 39px; background: lightgreen">percent</div><div>words go here</div></div>
+<div style="display: flex"><div style="width: 66.015625px; border: 1px solid"><div>flex item</div><div style="background: lightgreen">inner block</div></div><div>sibling</div></div>

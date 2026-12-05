@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<style>
+body { font: 13px sans-serif; }
+.big::placeholder { font: 30px sans-serif; color: green; }
+textarea { box-sizing: border-box; height: 35px; padding: 2px; border: 1px solid; margin: 2px; }
+</style>
+<!-- Explicit border box sizes instead of content-based field sizing; a top-aligned inline textarea instead of the float. -->
+<div><textarea class=big placeholder="textarea" style="width: 129.40625px"></textarea> inline</div>
+<div><textarea class=big placeholder="textarea" style="display: block; width: 129.40625px"></textarea></div>
+<div><textarea class=big placeholder="textarea" style="width: 129.40625px; vertical-align: top"></textarea>float</div>
+<div><textarea class=big placeholder="scroll" style="overflow: scroll; width: 91.015625px"></textarea> <textarea class=big placeholder="hidden" style="overflow: hidden; width: 96.09375px"></textarea></div>
+<div><textarea class=big placeholder="textarea" style="width: 33.625px; height: 19px">value</textarea> with a value</div>

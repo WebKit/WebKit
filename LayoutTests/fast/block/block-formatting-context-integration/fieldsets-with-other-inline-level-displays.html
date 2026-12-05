@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<style>
+body { font: 10px/12px monospace; margin: 4px; }
+.c { width: 520px; outline: 1px solid blue; margin-bottom: 6px; }
+fieldset { margin: 2px 4px; padding: 4px; border: 3px solid green; vertical-align: baseline; }
+legend { background-color: rgba(0, 0, 255, 0.2); }
+</style>
+<div class=c>text <fieldset style="display: inline-flex"><legend>flex</legend>one<br>two</fieldset> text <fieldset style="display: inline-grid"><legend>grid</legend>one</fieldset> text</div>
+<div class=c>text <fieldset style="display: -webkit-inline-box; -webkit-box-pack: center; width: 120px; height: 40px"><legend>box</legend><div>one</div><div>two</div></fieldset> text <fieldset style="display: inline-table"><legend>table</legend>cell</fieldset> text</div>
+<div class=c style="text-align: center">text <fieldset style="display: inline-flex; vertical-align: middle"><legend style="float: right">float</legend>content of the fieldset</fieldset> text</div>

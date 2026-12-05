@@ -220,6 +220,11 @@ void RenderDeprecatedFlexibleBox::styleWillChange(Style::Difference diff, const 
     };
     if (shouldClearLineClamp())
         clearLineClamp();
+    // Whether the children stretch or fit their content in the cross axis depends on these, which their own layout reads.
+    if (hasInitializedStyle() && (style().boxOrient() != newStyle.boxOrient() || style().boxAlign() != newStyle.boxAlign())) {
+        for (CheckedRef child : childrenOfType<RenderBox>(*this))
+            child->setChildNeedsLayout(MarkingBehavior::OnlyThis);
+    }
     RenderBlock::styleWillChange(diff, newStyle);
 }
 

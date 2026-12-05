@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<style>
+body { margin: 0; font-family: -apple-system; font-size: 10px; line-height: 12px; }
+.mc { width: 300px; height: 120px; border: 1px solid; margin: 0 6px 6px 0; float: left; position: relative; }
+/* No columns or block-step-size: each box fragment is positioned at its stepped offset with an explicit height. */
+.mc > div { position: absolute; width: 96px; }
+.mc > .st { width: 93px; border-left: 3px solid blue; }
+.mc > .g { width: 94px; border: 1px solid green; }
+</style>
+<div class=mc><div class=st style="left: 102px; top: 0; height: 48px">Lorem ipsum dolor sit amet, consectetur adipiscing elit.</div><div style="left: 102px; top: 60px">Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor</div><div style="left: 204px; top: 0">incididunt ut labore.</div></div>
+<div class=mc><div class=st style="left: 0; top: 18.5px; height: 101.5px">Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore. Lorem ipsum dolor sit</div><div class=st style="left: 102px; top: 0; height: 60px">amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore.</div><div class=st style="left: 102px; top: 78.5px; height: 41.5px">Lorem ipsum dolor sit amet, consectetur</div><div class=st style="left: 204px; top: 0; height: 12px">adipiscing elit.</div></div>
+<div class=mc><div class=st style="left: 0; top: 86px; height: 34px">Lorem ipsum dolor sit amet,</div><div class=st style="left: 102px; top: 0; height: 60px">consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore.</div><div style="left: 102px; top: 66px">after</div></div>
+<div class=mc><div class=g style="left: 0; top: 50px; height: 69px; border-bottom: none"></div><div class=g style="left: 102px; top: 0; height: 113px; border-top: none"></div><div class=st style="left: 1px; top: 56px; width: 91px; height: 64px">Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod</div><div class=st style="left: 103px; top: 0; width: 91px; height: 96px">tempor incididunt ut labore. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore.</div><div style="left: 103px; top: 101px; width: 94px">inner after</div></div>
+<div class=mc><div class=st style="left: 0; top: 77px; height: 43px">Lorem ipsum dolor sit amet, consectetur</div><div class=st style="left: 102px; top: 0; height: 48px">adipiscing elit, sed do eiusmod tempor incididunt ut labore.</div><div class=st style="left: 102px; top: 55px; height: 65px">Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod</div><div class=st style="left: 204px; top: 0; height: 24px">tempor incididunt ut labore.</div></div>
+<div class=mc><div class=st style="left: 102px; top: 0; height: 12px">Lorem ipsum</div><div style="left: 102px; top: 13px">after</div></div>

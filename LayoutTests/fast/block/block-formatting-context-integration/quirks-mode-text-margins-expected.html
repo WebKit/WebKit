@@ -1,0 +1,27 @@
+<style>
+.root { width: 300px; background: lightgray; }
+p, h1, ul { margin: 0; }
+</style>
+<!-- Spacers replace the margins, a padded block replaces the table and an explicit height replaces the quirky percentage height. -->
+<div class="root">
+  <div style="height: 16px"></div>
+  <p>quirky paragraph margins at the top</p>
+  <div style="height: 21.4375px"></div>
+  <h1>heading</h1>
+  <div style="height: 21.4375px"></div>
+  <ul><li style="display: block">block list entry</li></ul>
+  <div style="height: 16px"></div>
+  <div><p>nested paragraph</p></div>
+  <div style="height: 30px"></div>
+  <p>explicit margin</p>
+  <div style="height: 16px"></div>
+</div>
+<div style="height: 10px"></div>
+<div style="padding: 3px 0 13px 3px">
+  <div class="root"><div style="height: 16px"></div><p>paragraph in a flow-root in a table cell</p><div style="height: 16px"></div><p>second</p><div style="height: 16px"></div></div>
+</div>
+<div class="root" style="padding: 5px">
+  <div style="height: 40px"></div>
+  <div style="height: 292px">percentage height stays on the legacy path</div>
+</div>
+<div style="height: 2px"></div>

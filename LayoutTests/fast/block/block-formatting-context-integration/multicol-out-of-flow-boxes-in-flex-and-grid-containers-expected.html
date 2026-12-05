@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<style>
+body { font: 16px/20px sans-serif; margin: 4px; }
+.mc { position: relative; height: 120px; width: 600px; border: 2px solid blue; margin-bottom: 8px; }
+/* No columns, flex, grid or static positions: each fragment is a positioned box at its column offset. */
+.mc > div { position: absolute; }
+.o { width: 191.328125px; border: 1px solid orange; }
+.abs { width: 170px; border: 1px solid green; }
+</style>
+<div class="mc"><div class="o" style="left: 0; top: 40px; height: 30px"></div><div class="abs" style="left: 6px; top: 61px; height: 58px; border-bottom: none">Out-of-flow box in a flex container whose</div><div class="abs" style="left: 209.328125px; top: 0; height: 80px; border-top: none">content breaks across the columns, one two three four five six seven eight nine ten</div></div>
+<div class="mc"><div class="o" style="left: 0; top: 0; height: 119px; border-bottom: none"></div><div class="o" style="left: 203.328125px; top: 0; height: 1px; border-top: none"></div><div class="abs" style="left: 1px; top: 71px; height: 48px; border-bottom: none">In the second row of a grid, one two three four</div><div class="abs" style="left: 204.328125px; top: 0; height: 40px; border-top: none">five six seven eight nine ten eleven twelve</div></div>

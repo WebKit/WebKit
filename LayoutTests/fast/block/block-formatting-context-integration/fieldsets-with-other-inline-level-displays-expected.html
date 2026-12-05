@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<style>
+body { font: 10px/12px monospace; margin: 4px; }
+div { position: absolute; box-sizing: border-box; }
+.c { left: 4px; width: 520px; outline: 1px solid blue; }
+.f { border: 3px solid green; }
+.w { height: 3px; background: white; }
+.l { padding: 0 2px; background-color: rgba(0, 0, 255, 0.2); }
+</style>
+<!-- Absolutely positioned bordered boxes, legend boxes and text at the baseline-aligned offsets replace the inline-level fieldsets. -->
+<div class="c" style="top: 4px; height: 51px"></div>
+<div style="left: 4px; top: 21.984375px">text</div>
+<div class="f" style="left: 38px; top: 10.5px; width: 42.015625px; height: 42.5px"></div>
+<div class="w" style="left: 45px; top: 10.5px; width: 28.015625px"></div>
+<div class="l" style="left: 45px; top: 6px">flex</div>
+<div style="left: 45px; top: 22px">one<br>two</div>
+<div style="left: 90px; top: 21.984375px">text</div>
+<div class="f" style="left: 124.015625px; top: 10.5px; width: 42.015625px; height: 30.5px"></div>
+<div class="w" style="left: 131.015625px; top: 10.5px; width: 28.015625px"></div>
+<div class="l" style="left: 131.015625px; top: 6px">grid</div>
+<div style="left: 131.015625px; top: 22px">one</div>
+<div style="left: 176px; top: 21.984375px">text</div>
+
+<div class="c" style="top: 61px; height: 58px"></div>
+<div style="left: 4px; top: 90.984375px">text</div>
+<div class="f" style="left: 38px; top: 67.5px; width: 134px; height: 49.5px"></div>
+<div class="w" style="left: 45px; top: 67.5px; width: 22.015625px"></div>
+<div class="l" style="left: 45px; top: 63px">box</div>
+<div style="left: 45px; top: 79px">one<br>two</div>
+<div style="left: 182px; top: 90.984375px">text</div>
+<div class="f" style="left: 216px; top: 79.5px; width: 48.015625px; height: 30.5px"></div>
+<div class="w" style="left: 223px; top: 79.5px; width: 34.015625px"></div>
+<div class="l" style="left: 223px; top: 75px">table</div>
+<div style="left: 223px; top: 91px">cell</div>
+<div style="left: 274px; top: 90.984375px">text</div>
+
+<div class="c" style="top: 125px; height: 39px"></div>
+<div style="left: 4px; top: 125px; width: 520px; text-align: center">text <span style="display: inline-block; vertical-align: middle; width: 152.03125px; height: 35px; margin: 2px 4px"></span> text</div>
+<div class="f" style="left: 187.984375px; top: 131.5px; width: 152.03125px; height: 30.5px"></div>
+<div class="w" style="left: 246.984375px; top: 131.5px; width: 34.015625px"></div>
+<div class="l" style="left: 246.984375px; top: 127px; width: 34.015625px; text-align: center">float</div>
+<div style="left: 194.984375px; top: 143px; width: 138.03125px; text-align: center">content of the fieldset</div>

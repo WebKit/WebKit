@@ -1,0 +1,16 @@
+<!DOCTYPE html><html><head><style>
+.roots { display: flex; flex-wrap: wrap; gap: 10px; align-items: start; }
+.root { display: flow-root; width: 200px; background: lightgray; font: 10px/12px monospace; }
+.l { float: left; width: 40px; height: 30px; background: rgba(0, 128, 0, 0.6); }
+.s { float: left; width: 60px; height: 20px; background: rgba(0, 128, 128, 0.6); }
+.h { overflow: hidden; background: rgba(255, 0, 255, 0.3); }
+</style>
+</head><body><div class="roots">
+<div class="root"><div class="l" id="taller" style="height: 60px;"></div><div style="clear: left"><div class="s"></div><div class="h">a float above that gets taller</div></div></div>
+<div class="root"><div class="l"></div><div id="clear-added" style="clear: left;"><div class="s"></div><div class="h">clear added</div></div></div>
+<div class="root"><div class="l"></div><div style="clear: left"><div class="s" id="wider" style="width: 120px;"></div><div class="h">a float beside that gets wider</div></div></div>
+</div>
+
+
+
+</body></html>

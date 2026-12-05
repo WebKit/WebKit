@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<style>
+body { font: 10px monospace; }
+.m { position: relative; width: 300px; border: 1px solid; margin: 0 2px 2px; overflow: hidden; }
+.m div { position: absolute; white-space: nowrap; }
+.b { background: lightblue; }
+</style>
+<!-- Marquee contents as explicitly sized, absolutely positioned boxes in clipping boxes. -->
+<div class="m" style="height: 12px"><div style="left: 0; top: 0">plain text in a marquee that is long enough to overflow the width of the box</div></div>
+<div class="m" style="height: 52px"><div class="b" style="left: 0; top: 0; width: 66.015625px">block child</div><div class="b" style="left: 0; top: 12px; width: 100px">fixed</div><div class="b" style="left: 3px; top: 27px; width: 36.015625px; padding: 5px">padded</div></div>
+<div class="m" style="height: 60px"><div class="b" style="left: 0; top: 0; width: 300px">up child</div><div class="b" style="left: 0; top: 12px; width: 300px">second</div></div>
+<div class="m" style="height: 36px"><div style="left: 0; top: 0">text</div><div class="b" style="left: 0; top: 12px; width: 66.015625px">mixed block</div><div style="left: 0; top: 24px">more text</div></div>
+<div class="m" style="height: 24px"><div class="b" style="left: 113.984375px; top: 0; width: 72.015625px">auto margins</div><div class="b" style="left: 0; top: 12px; width: 54.015625px">flow-root</div></div>
+<div class="m" style="height: 12px"><div class="b" style="left: 0; top: 0; width: 78.015625px">behavior none</div></div>
+<div style="width: 200px"><div style="display: inline-block; width: 194px; height: 12px; margin: 2px; border: 1px solid; overflow: hidden; white-space: nowrap">inline-block marquee</div> after</div>

@@ -568,9 +568,7 @@ void RenderTreeBuilder::attachToRenderElementInternal(RenderElement& parent, Ren
                 if (is<RenderVideo>(*newChild))
                     return false;
 #endif
-                // Since we can't actually run static position only layout for a block container (RenderBlockFlow::layoutBlock() does not have such fine grained layout flow)
-                // floats get rebuilt which assumes (see intruding floats) parent block containers do the same.
-                return !block->containsFloats();
+                return true;
             };
             if (isEligibleForStaticPositionLayoutOnly()) {
                 // FIXME: Introduce a dirty bit to bridge the gap between parent and containing block which would
@@ -654,7 +652,6 @@ void RenderTreeBuilder::moveChildren(RenderBoxModelObject& from, RenderBoxModelO
         if (CheckedPtr blockFlow = dynamicDowncast<RenderBlock>(from)) {
             blockFlow->removeOutOfFlowBoxes(nullptr);
             RenderBlock::removePercentHeightDescendant(*blockFlow);
-            removePlacedFloats(*blockFlow);
         }
     }
 
@@ -679,15 +676,6 @@ void RenderTreeBuilder::moveChildren(RenderBoxModelObject& from, RenderBoxModelO
         move(from, to, *child, beforeChild, normalizeAfterInsertion);
         child = nextSibling;
     }
-}
-
-void RenderTreeBuilder::moveAllChildrenIncludingFloats(RenderBlock& from, RenderBlock& to, RenderTreeBuilder::NormalizeAfterInsertion normalizeAfterInsertion)
-{
-    if (is<RenderBlockFlow>(from)) {
-        blockFlowBuilder().moveAllChildrenIncludingFloats(downcast<RenderBlockFlow>(from), to, normalizeAfterInsertion);
-        return;
-    }
-    moveAllChildren(from, to, normalizeAfterInsertion);
 }
 
 void RenderTreeBuilder::normalizeTreeAfterStyleChange(RenderElement& renderer, Style::ComputedStyle& oldStyle)
@@ -742,6 +730,21 @@ void RenderTreeBuilder::normalizeTreeAfterStyleChange(RenderElement& renderer, S
                     break;
                 multiColumnBuilder().restoreColumnSpannersForContainer(*protect(oldEnclosingFragmentedFlow.get()), containingBlock);
             }
+            // A column-span: all element spans the columns of the nearest multicol ancestor in the same block formatting context only
+            // (css-multicol-1 §6.1): those in a box that starts or stops establishing one stop or start spanning (isValidColumnSpanner).
+            if (!is<RenderBlock>(renderer) || !oldEnclosingFragmentedFlow || !renderer.parent())
+                return;
+            auto& style = renderer.style();
+            auto formattingContextMayHaveChanged = oldStyle.overflowX() != style.overflowX() || oldStyle.overflowY() != style.overflowY()
+                || oldStyle.floating() != style.floating() || oldStyle.hasOutOfFlowPosition() != style.hasOutOfFlowPosition()
+                || oldStyle.usedContain() != style.usedContain() || oldStyle.containerType() != style.containerType()
+                || oldStyle.alignContent() != style.alignContent() || oldStyle.writingMode() != style.writingMode()
+                || oldStyle.blockStepSize() != style.blockStepSize() || oldStyle.overflowContinue() != style.overflowContinue();
+            if (!formattingContextMayHaveChanged)
+                return;
+            multiColumnBuilder().restoreColumnSpannersForContainer(*oldEnclosingFragmentedFlow, renderer);
+            if (oldEnclosingFragmentedFlow)
+                multiColumnBuilder().multiColumnDescendantInserted(*oldEnclosingFragmentedFlow, renderer);
         }
     };
 
@@ -779,7 +782,6 @@ void RenderTreeBuilder::normalizeTreeAfterStyleChange(RenderElement& renderer, S
                     }
                 };
                 clearDescendantFloats();
-                removePlacedFloats(*blockFlow);
                 // Fresh floats need to be reparented if they actually belong to the previous anonymous block.
                 // It copies the logic of RenderBlock::addChildIgnoringContinuation
                 if (CheckedPtr previousSibling = dynamicDowncast<RenderBoxModelObject>(blockFlow->previousSibling()); previousSibling && previousSibling->isAnonymousBlock())
@@ -1197,25 +1199,6 @@ void RenderTreeBuilder::markBoxForRelayoutAfterSplit(RenderBoxModelObject& box)
         tableSection->setNeedsCellRecalc();
 
     box.setNeedsLayoutAndInvalidateContentLogicalWidths();
-}
-
-void RenderTreeBuilder::removePlacedFloats(RenderBlock& renderer)
-{
-    if (renderer.renderTreeBeingDestroyed())
-        return;
-
-    CheckedPtr blockFlow = dynamicDowncast<RenderBlockFlow>(renderer);
-    if (!blockFlow)
-        return;
-
-    if (!blockFlow->containsFloats())
-        return;
-    // Here we remove the floats from the descendants as well, which changes the block's float list.
-    auto floatBoxes = WTF::map(blockFlow->placedFloats().list(), [](auto& floatItem) {
-        return CheckedRef { downcast<RenderBox>(*protect(floatItem.layoutBox())->rendererForIntegration()) };
-    });
-    for (auto& floatBox : floatBoxes)
-        floatBox->removeFloatingOrOutOfFlowChildFromBlockLists();
 }
 
 RenderPtr<RenderBox> RenderTreeBuilder::createAnonymousBoxWithSameTypeAndWithStyle(const RenderBox& renderer, const Style::ComputedStyle& style)

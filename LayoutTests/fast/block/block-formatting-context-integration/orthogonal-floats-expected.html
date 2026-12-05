@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 12px; }
+.c { width: 300px; border: 1px solid; margin-bottom: 6px; overflow: hidden; position: relative; }
+.f { position: absolute; left: 0; top: 0; writing-mode: vertical-rl; border: 1px solid blue; padding: 2px; margin: 2px; }
+.t { position: absolute; top: 0; white-space: nowrap; }
+.mc { width: 330px; height: 60px; border: 1px solid; margin-bottom: 6px; position: relative; }
+</style>
+<!-- Floats and columns replaced with absolutely positioned boxes of explicit sizes and explicit line breaks. -->
+<div class=c style="height: 45.53125px"><div class=f style="width: 24px; height: 35.53125px">vertical<br>float</div><div class=t style="left: 34px">Text beside the orthogonal float, which wraps around it<br>and goes below it at the end of this text.</div></div>
+<div class=c style="height: 60px"><div class=f style="left: 242px; writing-mode: vertical-lr; width: 48px; height: 50px">a fixed height that wraps</div><div class=f style="margin-top: 6px; width: 12px; height: 35.140625px">second</div><div class=t style="left: 22px">Text beside both floats.</div></div>
+<div class=c style="height: 47.03125px"><div class=t style="left: 22px">Some text content, with the float placed by the line, and<br>more text after it to wrap.</div><span class=f style="width: 12px; height: 37.03125px">in inline</span></div>
+<div class=c style="height: 46.765625px"><div class=f style="writing-mode: horizontal-tb; width: 39.15625px; height: 36.765625px"><div style="position: absolute; left: 27.15625px; top: 2px; writing-mode: vertical-rl; width: 12px; height: 34.765625px; border: 1px solid green">a block</div><div style="position: absolute; left: 2px; top: 2px; width: 23.15625px; height: 12px; border: 1px solid red">back</div></div><div class=t style="left: 49.15625px">Text.</div></div>
+<div class=mc><div class=t style="left: 0; top: 40px">Text beside it, which</div><div class=f style="left: 113.328125px; width: 26px; height: 50px"><div style="width: 24px; height: 48px; border: 1px solid green">does not fit</div></div><div class=t style="left: 149.328125px">goes on.</div></div>
+<div class=mc><span class=f style="left: 113.328125px; width: 26px; height: 50px"><span style="display: block; width: 24px; height: 48px; border: 1px solid green">pushed float</span></span></div>

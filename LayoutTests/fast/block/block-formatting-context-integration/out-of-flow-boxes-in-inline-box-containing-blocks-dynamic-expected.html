@@ -1,0 +1,14 @@
+<!DOCTYPE html><html><head><style>
+body { font: 10px/14px monospace; }
+.root { width: 160px; border: 1px solid; margin: 2px; padding: 3px; display: inline-block; vertical-align: top; }
+.rel { position: relative; background: lightyellow; border: 2px solid orange; }
+.a { position: absolute; background: lightblue; }
+</style>
+</head><body><div class="root">text <span class="rel">inline<span class="a" id="size" style="right: 0px; bottom: 0px; width: 40px; height: 8px;"></span></span> text</div>
+<div class="root">text <span id="position" style="position: relative;">inline<span class="a" style="left: 0; top: 0; width: 20px; height: 8px"></span></span> text</div>
+<div class="root">text <span class="rel">inline<span class="a" id="insets" style="left: auto; top: 0px; width: 20px; height: 8px; right: 0px;"></span></span> text</div>
+<div class="root" id="width" style="width: 80px;">some text <span class="rel">inline box<span class="a" style="inset: 0; opacity: 0.5"></span></span> text</div>
+
+
+
+</body></html>

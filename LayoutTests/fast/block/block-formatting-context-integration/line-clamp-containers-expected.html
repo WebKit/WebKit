@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<style>
+body { font: 10px/12px monospace; }
+.c { position: absolute; width: 180px; border: 1px solid; }
+.c > * { position: absolute; left: 0; top: 0; width: 180px; }
+.p { background: lightblue; }
+.box { height: 10px; background: green; }
+</style>
+<!-- Only the lines before each clamp point, with explicit ellipses; floats and paragraphs placed with explicit offsets. -->
+<div class=c style="left: 10px; top: 10px; height: 33px"><div class=p style="top: 3px">first</div><div class=p style="top: 18px">second&#x2026;</div></div>
+<div class=c style="left: 196px; top: 10px; height: 33px"><div class=p style="top: 3px">one</div><div class=p style="top: 18px">two&#x2026;</div></div>
+<div class=c style="left: 382px; top: 10px; height: 24px"><div>inline content only that<br>wraps onto more lines than&#x2026;</div></div>
+<div class=c style="left: 568px; top: 10px; height: 46px"><div class=p style="top: 3px">one</div><div class=box style="top: 18px"></div><div class=p style="top: 31px">two lines of text that wrap&#x2026;</div></div>
+<div class=c style="left: 10px; top: 62px; height: 33px"><div class=p style="top: 3px">fits</div><div class=p style="top: 18px">within</div></div>
+<div class=c style="left: 196px; top: 62px; height: 40px"><div class=p style="top: 3px">one</div><div class=p style="top: 25px">two&#x2026;</div></div>
+<div class=c style="left: 382px; top: 62px; height: 33px"><div class=p style="top: 3px">one</div><div class=p style="top: 18px">two&#x2026;</div><div style="left: 100px; top: 33px; width: auto">static</div></div>
+<div class=c style="left: 568px; top: 62px; height: 36px"><div>before inline<br>block in inline<br>after tail&#x2026;</div></div>
+<div class=c style="left: 382px; top: 104px; height: 48px"><div>l1<br>l2<br>b1<br>b2&#x2026;</div></div>
+<div class=c style="left: 568px; top: 104px; height: 33px"><div class=p style="top: 3px">one</div><div class=p style="top: 18px">two&#x2026;</div></div>
+<div class=c style="left: 568px; top: 143px; height: 36px"><div>inline content only that wraps onto more lines than the block size lets through</div></div>
+<div class=c style="left: 10px; top: 185px; height: 28px"><div class=p style="top: 3px">one</div><div class=box style="top: 18px"></div></div>
+<div class=c style="left: 196px; top: 185px; height: 30px"><div class=p style="top: 3px">some balanced text<br>that wraps onto lines&#x2026;</div></div>
+<div style="height: 211px"></div>
+<div>before <div style="display: inline-block; width: 180px; border: 1px solid; margin: 2px">inline-block<br>line-clamp&#x2026;</div> after</div>

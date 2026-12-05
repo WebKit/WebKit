@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<style>
+body { font: 16px/20px sans-serif; }
+.grid { display: grid; grid-template-columns: 150px 1fr 100px; width: 420px; border: 2px solid blue; margin-bottom: 8px; gap: 4px; }
+.item { border: 1px solid green; margin: 3px 4px; background-color: lightyellow; }
+</style>
+<div class="grid" style="grid-template-rows: 60px auto"><div class="item">Stretched in a fixed row with text that overflows it.</div><div class="item" style="justify-self: start; align-self: start">Fit-content</div><div class="item" style="justify-self: center; align-self: end; background-color: lightblue">Centered</div><div class="item" style="grid-column: span 2">An auto row from this spanning item with more text in it than fits on one line.</div><div class="item" style="height: 50%; background-color: pink">Half</div></div>
+<div class="grid" style="grid-template-rows: 80px"><div class="item" style="margin: auto; background-color: lavender">Auto margins</div><div class="item" style="min-height: 70px; max-width: 80px; align-self: start; background-color: lightgreen">Min and max</div><div class="item" style="height: stretch; align-self: start; margin-bottom: 20px; background-color: lightblue">Stretch</div></div>
+<div class="grid" style="grid-template-rows: auto auto"><div class="item" style="contain: size; contain-intrinsic-block-size: 30px">Size contained</div><div class="item" style="padding: 5px"></div><div class="item" style="position: relative; background-color: lightblue"><div>Text</div><div style="position: absolute; bottom: 0; right: 0; width: 10px; height: 10px; background-color: orange"></div></div><div class="item" style="align-content: center; height: 50px; align-self: start">Centered</div><div class="item" style="text-box-trim: trim-both; line-height: 40px; align-self: start">Trimmed</div><div class="item" contenteditable style="align-self: start"></div></div>
+<div class="grid" style="grid-template-columns: min-content max-content auto"><div class="item">Min content track</div><div class="item">Max content track</div><div class="item" style="width: 50%">Half of the track</div></div>

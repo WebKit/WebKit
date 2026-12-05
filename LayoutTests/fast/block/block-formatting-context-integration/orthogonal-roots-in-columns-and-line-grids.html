@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 12px; }
+.mc { columns: 3; column-fill: auto; column-gap: 10px; width: 330px; height: 70px; border: 1px solid; margin-bottom: 6px; }
+.o { writing-mode: vertical-rl; border: 1px solid blue; }
+.grid { -webkit-line-grid: grid; -webkit-line-snap: baseline; font-size: 14px; line-height: 19px; width: 330px; border: 1px solid; margin-bottom: 6px; padding-top: 3px; }
+.small { font-size: 9px; }
+</style>
+<div class=mc><div style="height: 30px"></div><div class=o style="height: 40px">vertical<br>text</div>after</div>
+<div class=mc><div style="height: 20px"></div><div class=o style="height: 60px">does not fit below</div>after</div>
+<div class=mc><div class=o style="height: 50px">one</div><div class=o style="height: 50px">two<br>lines</div>after</div>
+<div class=grid><div class=small>snapped</div><div class="o small" style="height: 60px; margin-top: 3px">a grid<br>of its own</div><div class=small>snapped after</div></div>
+<div class=grid><div class="o small" style="height: 60px; -webkit-line-grid: none">no grid<br>here</div><div class=small>after</div></div>

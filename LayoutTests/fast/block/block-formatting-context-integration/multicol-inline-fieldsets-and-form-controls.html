@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<style>
+body { font: 12px/14px sans-serif; margin: 4px; }
+.c { width: 520px; outline: 1px solid blue; margin-bottom: 6px; }
+fieldset { columns: 2; column-gap: 8px; width: 160px; margin: 0; vertical-align: top; }
+.vertical { writing-mode: vertical-rl; height: 160px; width: auto; }
+.form { columns: 2; column-gap: 4px; }
+</style>
+<div class=c>text <fieldset style="display: inline"><legend>inline</legend>one two three four five six seven eight nine ten</fieldset> text</div>
+<div class=c>text <fieldset style="display: -webkit-inline-box"><legend>inline box</legend>one two three four five six seven eight nine ten</fieldset> text <fieldset style="display: inline-table"><legend>inline table</legend>one two three four five six</fieldset></div>
+<div class=c><fieldset class=vertical><legend>orthogonal</legend>one two three four five six seven eight nine ten</fieldset></div>
+<div class=c>text <fieldset class=vertical style="display: inline-block"><legend>orthogonal inline</legend>one two three four five six</fieldset> text <fieldset class=vertical style="float: right"><legend>orthogonal float</legend>one two three four five six</fieldset></div>
+<div class=c>text <progress class=form value=0.5></progress> text <meter class=form value=0.3></meter> text <input type=checkbox class=form> text <input type=color class=form> text <input type=date class=form></div>
+<div class=c><progress class=form style="display: block" value=0.5></progress><meter class=form style="display: block" value=0.3></meter><input type=date class=form style="display: block"></div>

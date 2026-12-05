@@ -111,7 +111,7 @@ public:
     NODELETE bool canCreateControlPartForBorderOnly(const RenderElement&) const final;
     NODELETE bool canCreateControlPartForDecorations(const RenderElement&) const final;
 
-    int baselinePosition(const RenderBox&) const final;
+    int baselinePosition(const RenderBox&, LayoutUnit borderBoxLogicalHeight) const final;
 
     bool supportsLargeFormControls() const final;
 

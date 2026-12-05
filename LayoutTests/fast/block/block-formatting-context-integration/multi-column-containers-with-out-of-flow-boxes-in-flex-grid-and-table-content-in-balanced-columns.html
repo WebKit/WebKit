@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 12px; margin: 4px; }
+.cell { display: inline-block; vertical-align: top; width: 190px; margin: 0 4px 4px 0; }
+.mc { columns: 2; column-gap: 8px; border: 2px solid green; }
+.rel { position: relative; }
+.abs { position: absolute; width: 24px; height: 60px; background-color: rgba(0, 0, 255, 0.3); }
+</style>
+<div class=cell><div class=mc><div class=rel>Lorem ipsum dolor sit amet.<div style="display: flex"><div>Consectetur.<div class=abs></div></div></div></div></div></div>
+<div class=cell><div class=mc><div class=rel>Lorem ipsum dolor sit amet.<div style="display: flex"><div class=abs></div><div>Consectetur.</div></div></div></div></div>
+<div class=cell><div class=mc><div class=rel>Lorem ipsum dolor sit amet.<table><tr><td>Consectetur.<div class=abs></div></td></tr></table></div></div></div>
+<div class=cell><div class=mc><div class=rel>Lorem ipsum dolor sit amet.<div style="display: grid"><div>Consectetur.<div class=abs></div></div></div></div></div></div>

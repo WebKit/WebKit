@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 16px; }
+div { margin: 6px; }
+.base, .base::picker(select) { appearance: base-select; }
+/* Inline-blocks the size of the controls, lowered to the control baselines, holding absolutely positioned controls. */
+.p { display: inline-block; position: relative; width: 44px; height: 23px; vertical-align: -3px; }
+.p > * { position: absolute; left: 0; top: 0; margin: 0; }
+.s { width: 122.203125px; height: 37px; vertical-align: -12.453125px; }
+</style>
+<div>Color <span class="p"><input type="color" value="#00ff00"></span> input <span class="p" style="width: 60px; height: 30px"><input type="color" value="#0000ff" style="width: 60px; height: 30px"></span> in a line</div>
+<div style="font-size: 24px">Bigger <span class="p"><input type="color" value="#ff8800"></span> text</div>
+<div>Select <span class="p s"><select class="base"><option>first option</option><option>second</option></select></span> with base appearance</div>
+<div>List box <span class="p" style="width: 90.953125px; height: 74px; vertical-align: -54.953125px"><select class="base" multiple size="3"><option>one</option><option>two</option><option>three</option></select></span> rows</div>
+<div style="float: left; border: 1px solid green">Float <span class="p"><input type="color"></span> <span class="p s" style="width: 74px"><select class="base"><option>pick</option></select></span></div>

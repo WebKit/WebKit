@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<style>
+.roots { display: flex; flex-wrap: wrap; gap: 10px; align-items: start; }
+.root { position: relative; width: 200px; height: 30px; background: lightgray; font: 10px/12px monospace; }
+.root > * { position: absolute; left: 0; top: 0; }
+.l { width: 40px; height: 30px; background: rgba(0, 128, 0, 0.6); }
+.root > .r { left: 170px; width: 30px; height: 50px; background: rgba(0, 0, 255, 0.5); }
+.h { overflow: hidden; height: 12px; background: rgba(255, 0, 255, 0.3); }
+table { border-spacing: 0; background: rgba(255, 128, 0, 0.4); }
+td { padding: 0; }
+</style>
+<!-- Float avoiders replaced by absolutely positioned boxes at their final offsets. -->
+<div class="roots">
+<div class="root"><div class="l"></div><div class="h" style="left: 40px; width: 150px; height: 24px">percentages under the float</div></div>
+<div class="root"><div class="l"></div><div class="h" style="left: 60px; width: 140px; height: 24px">a percentage past the float</div></div>
+<div class="root" style="height: 50px"><div class="l"></div><div class="r"></div><div class="h" style="left: 60px; width: 110px">between floats</div></div>
+<div class="root" style="height: 50px"><div class="r"></div><div class="h" style="left: 103px; width: 50px">auto</div></div>
+<div class="root"><div class="l"></div><div class="h" style="left: 48px; width: 100px">auto end margin</div></div>
+<div class="root" style="height: 36px"><div class="l"></div><table style="left: 40px; width: 140px"><tr><td>a table with percentage margins and text that wraps</td></tr></table></div>
+<div class="root" style="height: 50px"><div class="r"></div><table style="left: 110.984375px"><tr><td>a table</td></tr></table></div>
+<div class="root"><div class="l"></div><div class="h" style="left: 40px; width: 150px">too wide with its margin</div></div>
+<div class="root"><div class="l"></div><div class="h" style="left: 104px; width: 80px; height: 24px">used margins 64px 20px</div></div>
+</div>

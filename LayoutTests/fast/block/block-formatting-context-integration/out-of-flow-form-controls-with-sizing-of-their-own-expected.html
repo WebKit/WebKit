@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<style>
+body { font: 12px/14px monospace; margin: 4px; }
+.c { display: flow-root; width: 420px; height: 60px; outline: 1px solid blue; margin-bottom: 4px; }
+input, textarea, select { font: 12px/14px monospace; display: block; }
+</style>
+<!-- Absolutely positioned controls replaced with in-flow blocks of explicit sizes placed with margins. -->
+<div class="c"><input style="margin: 4px 0 0 4px; width: 156px; height: 14px" value="positioned"><input style="margin: -24px 0 0 244px; width: 156px; height: 14px" placeholder="placeholder"></div>
+<div class="c"><input type="search" style="margin: 4px 0 0 4px; width: 172px; height: 24px" placeholder="search"><input style="margin: -24px 0 0 244px; width: 156px; height: 42px" value="stretched"></div>
+<div class="c"><textarea style="margin: 2px 0 0 4px; width: 155px; height: 28px" placeholder="positioned textarea"></textarea><select size="3" style="margin: -36px 0 0 377px; width: 39px; height: 46px"><option>one</option><option>two</option></select></div>
+<div class="c"><input type="file" style="margin: 4px 0 0 4px; width: 245px; height: 20px"><input style="margin: -20px 0 0 250px; width: 150px; height: 14px" value="inset width"></div>

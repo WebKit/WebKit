@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<style>
+.root { display: flow-root; width: 300px; background: lightgray; margin-bottom: 10px; }
+.g { background: rgba(0, 128, 0, 0.3); }
+</style>
+<!-- Spacers with the collapsed margin heights and explicit block heights instead of margins collapsing through phantom line boxes. -->
+<div class="root">
+  <div class="g" style="height: 10px"></div>
+  <div style="height: 30px"></div>
+  <div class="g" style="height: 10px"></div>
+</div>
+<div class="root">
+  <div class="g" style="height: 10px"></div>
+  <div style="height: 20px"></div>
+  <div class="g" style="height: 18px"></div>
+  <div style="height: 30px"></div>
+  <div class="g" style="height: 10px"></div>
+</div>
+<div class="root">
+  <div class="g" style="height: 10px"></div>
+  <div style="height: 30px"></div>
+  <div class="g" style="height: 10px"></div>
+</div>
+<div class="root">
+  <div style="height: 30px"></div>
+  <div class="g">text</div>
+</div>

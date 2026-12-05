@@ -1,0 +1,19 @@
+<!DOCTYPE html><html><head><style>
+.roots { display: flex; flex-wrap: wrap; gap: 10px; align-items: start; }
+.root { display: flow-root; width: 200px; background: lightgray; font: 10px/12px monospace; }
+.l { float: left; width: 40px; height: 30px; background: rgba(0, 128, 0, 0.6); }
+.r { float: right; width: 30px; height: 50px; background: rgba(0, 0, 255, 0.5); }
+p { margin: 6px 0; background: rgba(255, 255, 0, 0.3); }
+</style>
+</head><body><div class="roots">
+<div class="root" id="resized" style="width: 160px;"><div class="l" id="wider" style="width: 70px;"></div><div class="r" id="taller" style="height: 90px;"></div><p>text beside two block-level floats</p><p>a paragraph the float grows into</p></div>
+<div class="root"><div class="l" id="side" style="float: right;"></div><div class="l" style="height: 20px;"></div><p id="inserted-before">a float that moves to the other side and one added before this</p></div>
+<div class="root"><p>text next to a float that goes away</p></div>
+<div class="root"><div><div class="l"></div></div><p id="margin" style="margin-top: 25px;">a margin that collapses through the float's block grows</p></div>
+<div class="root"><div><div class="l" style="height: 40px"></div></div><p>text</p><div id="cleared" style="display: block; clear: both;">cleared</div></div>
+<div class="root"><div class="l" style="height: 40px"></div><p>text</p><div id="uncleared" style="clear: none;">not cleared anymore</div></div>
+</div>
+
+
+
+</body></html>

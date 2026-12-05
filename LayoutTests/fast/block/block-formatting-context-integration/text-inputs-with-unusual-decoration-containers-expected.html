@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<style>
+body { font: 12px sans-serif; margin: 4px; }
+input { width: 160px; margin: 2px; display: block; }
+.empty::-webkit-search-decoration, .empty::-webkit-inner-spin-button { visibility: hidden; }
+.tall { height: 40px; }
+.short { height: 9px; }
+.vertical { writing-mode: vertical-lr; width: auto; height: 120px; display: inline-block; }
+</style>
+<!-- Plain controls instead of restyled decoration containers; empty controls with hidden decorations and explicit sizes where the container renders nothing. -->
+<input type=search class=empty style="height: 8px">
+<input type=search class="empty tall">
+<input type=search class="empty short">
+<input type=number class="empty tall">
+<input type=search value="inline-flex">
+<input type=search class="tall" placeholder="a placeholder">
+<input type=number class="short" value=7>
+<input type=search class="tall" placeholder="a placeholder">
+<input type=search class="empty tall">
+<input type=search class="tall" value="floating">
+<input type=search class="tall" placeholder="out-of-flow">
+<input type=search class=empty style="height: 8px">
+<input type=search class="empty vertical" style="width: 8px">
+<input type=search class="vertical" value="vertical">

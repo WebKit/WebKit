@@ -68,7 +68,7 @@ public:
 
     Style::PaddingBox platformPopupInternalPaddingBox(const Style::ComputedStyle&, float deviceScaleFactor) const final;
 
-    int baselinePosition(const RenderBox&) const final;
+    int baselinePosition(const RenderBox&, LayoutUnit borderBoxLogicalHeight) const final;
 
     bool isControlStyled(const Style::ComputedStyle&) const final;
 

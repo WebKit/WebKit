@@ -23,6 +23,7 @@
 
 #include "config.h"
 #include "RenderTextControlSingleLine.h"
+#include "RenderAncestorIterator.h"
 
 #include "BlockHitTester.h"
 #include "CSSFontSelector.h"
@@ -33,7 +34,6 @@
 #include "FrameSelection.h"
 #include "HTMLNames.h"
 #include "HitTestResult.h"
-#include "InlineIteratorLineBox.h"
 #include "LayoutScope.h"
 #include "LocalFrame.h"
 #include "LocalFrameView.h"
@@ -87,196 +87,41 @@ static void resetOverriddenHeight(RenderBox* box, const RenderObject* ancestor)
     }
 }
 
+void RenderTextControlSingleLine::resetInnerTextBlockSize()
+{
+    resetOverriddenHeight(innerTextRenderer(), this);
+    resetOverriddenHeight(innerBlockElement() ? innerBlockElement()->renderBox() : nullptr, this);
+}
+
+bool RenderTextControlSingleLine::shrinkInnerTextToContentBox(LayoutUnit contentBoxLogicalHeight, LayoutUnit borderBoxLogicalHeight)
+{
+    CheckedPtr innerTextRenderer = this->innerTextRenderer();
+    if (!innerTextRenderer || innerTextRenderer->logicalHeight() <= borderBoxLogicalHeight || !containerElement())
+        return false;
+    protect(innerTextRenderer->mutableStyle())->setLogicalHeight(Style::PreferredSize::Fixed { contentBoxLogicalHeight });
+    innerTextRenderer->setNeedsLayout(MarkingBehavior::OnlyThis);
+    if (CheckedPtr innerBlockRenderer = innerBlockElement() ? innerBlockElement()->renderBox() : nullptr) {
+        protect(innerBlockRenderer->mutableStyle())->setLogicalHeight(Style::PreferredSize::Fixed { contentBoxLogicalHeight });
+        innerBlockRenderer->setNeedsLayout(MarkingBehavior::OnlyThis);
+    }
+    if (CheckedPtr containerRenderer = containerElement()->renderBox())
+        containerRenderer->setChildNeedsLayout(MarkingBehavior::OnlyThis);
+    return true;
+}
+
 void RenderTextControlSingleLine::layout()
 {
     StackStats::LayoutCheckPoint layoutCheckPoint;
 
-    if (simplifiedLayout())
-        return;
-
-    // FIXME: We should remove the height-related hacks in layout() and
-    // styleDidChange(). We need them because we want to:
-    // - Center the inner elements vertically if the input height is taller than
-    //   the intrinsic height of the inner elements.
-    // - Shrink the heights of the inner elements if the input height is smaller
-    //   than the intrinsic heights of the inner elements.
-    // - Make the height of the container element equal to the intrinsic height of
-    //   the inner elements when the field has a strong password button.
-    //
-    // We don't honor padding and borders for textfields without decorations
-    // and type=search if the text height is taller than the contentBoxHeight()
-    // because of compability.
-
     CheckedPtr innerTextRenderer = this->innerTextRenderer();
-    CheckedPtr innerBlockRenderer = innerBlockElement() ? innerBlockElement()->renderBox() : nullptr;
-    RefPtr container = containerElement();
-    CheckedPtr containerRenderer = container ? container->renderBox() : nullptr;
-
-    // To ensure consistency between layouts, we need to reset any conditionally overridden height.
-    resetOverriddenHeight(innerTextRenderer.get(), this);
-    resetOverriddenHeight(innerBlockRenderer, this);
-    resetOverriddenHeight(containerRenderer, this);
-
-    // Save the old size of the inner text (if we have one) as we will need to layout the placeholder
-    // and update selection if it changes. One way the size may change is if text decorations are
-    // toggled. For example, hiding and showing the caps lock indicator will cause a size change.
-    LayoutSize oldInnerTextSize;
-    if (innerTextRenderer)
-        oldInnerTextSize = innerTextRenderer->borderBoxSize();
-
+    auto oldInnerTextSize = innerTextRenderer ? innerTextRenderer->borderBoxSize() : LayoutSize { };
     {
+        // The block formatting context lays out the content, centers the inner text and places the placeholder (BlockFormattingContext::layoutTextControlContent).
         auto scope = LayoutScope { *this };
         RenderBlockFlow::layoutBlock(RelayoutChildren::No);
     }
 
-    // Set the text block height
-    LayoutUnit inputContentBoxLogicalHeight = logicalHeight() - borderAndPaddingLogicalHeight();
-    LayoutUnit logicalHeightLimit = logicalHeight();
-    LayoutUnit innerTextLogicalHeight;
-    if (innerTextRenderer)
-        innerTextLogicalHeight = innerTextRenderer->logicalHeight();
-
-    auto shrinkInnerTextRendererIfNeeded = [&] {
-        if (!innerTextRenderer || innerTextLogicalHeight <= logicalHeightLimit)
-            return;
-        // Let the simple (non-container based) inner text overflow (and clip) to be able to center it.
-        if (!containerRenderer)
-            return;
-
-        if (inputContentBoxLogicalHeight != innerTextLogicalHeight)
-            setNeedsLayout(MarkingBehavior::OnlyThis);
-
-        protect(innerTextRenderer->mutableStyle())->setLogicalHeight(Style::PreferredSize::Fixed { inputContentBoxLogicalHeight });
-        innerTextRenderer->setNeedsLayout(MarkingBehavior::OnlyThis);
-        if (innerBlockRenderer) {
-            protect(innerBlockRenderer->mutableStyle())->setLogicalHeight(Style::PreferredSize::Fixed { inputContentBoxLogicalHeight });
-            innerBlockRenderer->setNeedsLayout(MarkingBehavior::OnlyThis);
-        }
-        innerTextLogicalHeight = inputContentBoxLogicalHeight;
-    };
-    shrinkInnerTextRendererIfNeeded();
-
-    // The container might be taller because of decoration elements.
-    LayoutUnit oldContainerLogicalTop;
-    if (containerRenderer) {
-        containerRenderer->layoutIfNeeded();
-        oldContainerLogicalTop = containerRenderer->logicalTop();
-        LayoutUnit containerLogicalHeight = containerRenderer->logicalHeight();
-
-        CheckedPtr autoFillStrongPasswordButtonRenderer = [&]() -> RenderBox* {
-            if (!inputElement().hasAutofillStrongPasswordButton())
-                return nullptr;
-
-            RefPtr autoFillButtonElement = protect(inputElement())->autoFillButtonElement();
-            if (!autoFillButtonElement)
-                return nullptr;
-
-            return autoFillButtonElement->renderBox();
-        }();
-
-        CheckedRef containerStyle = containerRenderer->mutableStyle();
-        auto usedZoomForLength = containerStyle->usedZoomForLength().value;
-        if (autoFillStrongPasswordButtonRenderer && innerTextRenderer && innerBlockRenderer) {
-            auto newContainerHeight = innerTextLogicalHeight;
-
-            // Don't expand the container height if the AutoFill button is wrapped onto a new line.
-            if (autoFillStrongPasswordButtonRenderer->logicalTop() < innerBlockRenderer->logicalBottom())
-                newContainerHeight = std::max<LayoutUnit>(newContainerHeight, autoFillStrongPasswordButtonRenderer->logicalHeight());
-
-            containerStyle->setLogicalHeight(Style::PreferredSize::Fixed { newContainerHeight / usedZoomForLength });
-            setNeedsLayout(MarkingBehavior::OnlyThis);
-        } else if (containerLogicalHeight > logicalHeightLimit) {
-            containerStyle->setLogicalHeight(Style::PreferredSize::Fixed { logicalHeightLimit / usedZoomForLength });
-            setNeedsLayout(MarkingBehavior::OnlyThis);
-        } else if (containerRenderer->logicalHeight() < contentBoxLogicalHeight()) {
-            containerStyle->setLogicalHeight(Style::PreferredSize::Fixed { contentBoxLogicalHeight() / usedZoomForLength });
-            setNeedsLayout(MarkingBehavior::OnlyThis);
-        } else
-            containerStyle->setLogicalHeight(Style::PreferredSize::Fixed { containerLogicalHeight / usedZoomForLength });
-    }
-
-    // If we need another layout pass, we have changed one of children's height so we need to relayout them.
-    if (needsLayout()) {
-        auto scope = LayoutScope { *this };
-        RenderBlockFlow::layoutBlock(RelayoutChildren::Yes);
-    }
-
-    // Fix up the y-position of the container as it may have been flexed when the strong password or strong
-    // confirmation password button wraps to the next line.
-    if (inputElement().hasAutofillStrongPasswordButton() && containerRenderer)
-        containerRenderer->setLogicalTop(oldContainerLogicalTop);
-
-    // Center the child block in the block progression direction (vertical centering for horizontal text fields).
-    auto centerRendererIfNeeded = [&](RenderBox& renderer) {
-        auto height = [&] {
-            if (auto* blockFlow = dynamicDowncast<RenderBlockFlow>(renderer)) {
-                if (auto lineBox = InlineIterator::firstLineBoxFor(*blockFlow))
-                    return LayoutUnit { std::max(lineBox->logicalHeight(), lineBox->contentLogicalHeight()) };
-            }
-            return renderer.logicalHeight();
-        }();
-        auto contentBoxHeight = contentBoxLogicalHeight();
-        if (contentBoxHeight == height)
-            return;
-        renderer.setLogicalTop(renderer.logicalTop() + (contentBoxHeight / 2 - height / 2));
-    };
-    if (!container && innerTextRenderer)
-        centerRendererIfNeeded(*innerTextRenderer);
-    else if (container && containerRenderer)
-        centerRendererIfNeeded(*containerRenderer);
-
-    bool innerTextSizeChanged = innerTextRenderer && innerTextRenderer->borderBoxSize() != oldInnerTextSize;
-
-    RefPtr placeholderElement = protect(inputElement())->placeholderElement();
-    if (CheckedPtr placeholderBox = placeholderElement ? placeholderElement->renderBox() : nullptr) {
-        auto innerTextWidth = LayoutUnit { };
-        auto usedZoomForLength = placeholderBox->style().usedZoomForLength().value;
-        if (innerTextRenderer)
-            innerTextWidth = innerTextRenderer->logicalWidth();
-        protect(placeholderBox->mutableStyle())->setWidth(Style::PreferredSize::Fixed { (innerTextWidth - placeholderBox->horizontalBorderAndPaddingExtent()) / usedZoomForLength });
-        bool neededLayout = placeholderBox->needsLayout();
-        bool placeholderBoxEverHadLayout = placeholderBox->everHadLayout();
-        if (innerTextSizeChanged) {
-            // The caps lock indicator was hidden. Layout the placeholder. Its layout does not affect its parent.
-            placeholderBox->setChildNeedsLayout(MarkingBehavior::OnlyThis);
-        }
-        placeholderBox->layoutIfNeeded();
-        auto placeholderTopLeft = containerRenderer ? containerRenderer->location() : LayoutPoint { };
-        CheckedPtr innerBlockRenderer = innerBlockElement() ? innerBlockElement()->renderBox() : nullptr;
-        if (innerBlockRenderer)
-            placeholderTopLeft += toLayoutSize(innerBlockRenderer->location());
-        if (innerTextRenderer)
-            placeholderTopLeft += toLayoutSize(innerTextRenderer->location());
-        auto oldPlaceholderLocation = placeholderBox->location();
-        placeholderBox->setLogicalLeft(placeholderTopLeft.x());
-        // Here the container box indicates the renderer that the placeholder content is aligned with (no parent and/or containing block relationship).
-        CheckedPtr<RenderBox> containerBox = innerTextRenderer ? innerTextRenderer.get() : innerBlockRenderer ? innerBlockRenderer.get() : containerRenderer.get();
-        if (containerBox) {
-            auto placeholderHeight = [&] {
-                if (CheckedPtr blockFlow = dynamicDowncast<RenderBlockFlow>(*placeholderBox)) {
-                    if (auto placeholderLineBox = InlineIterator::firstLineBoxFor(*blockFlow))
-                        return LayoutUnit { std::max(placeholderLineBox->logicalHeight(), placeholderLineBox->contentLogicalHeight()) };
-                }
-                return placeholderBox->logicalHeight();
-            };
-            // Center vertical align the placeholder content.
-            auto logicalTop = placeholderTopLeft.y() + (containerBox->logicalHeight() / 2 - placeholderHeight() / 2);
-            placeholderBox->setLogicalTop(logicalTop);
-        }
-        if (!placeholderBoxEverHadLayout && placeholderBox->checkForRepaintDuringLayout()) {
-            // This assumes a shadow tree without floats. If floats are added, the logic should be shared with RenderBlock::layoutBlockChild.
-            placeholderBox->repaint();
-        }
-        // The placeholder gets layout last, after the parent text control and its other children,
-        // so in order to get the correct overflow from the placeholder we need to recompute it now.
-        if (neededLayout) {
-            computeInFlowOverflow(blockStartRelativeContentBoxRect());
-            addOverflowFromOutOfFlowBoxes();
-        } else if (auto* placeholderLayer = placeholderBox->layer(); placeholderLayer && placeholderBox->location() != oldPlaceholderLocation)
-            placeholderLayer->setNeedsPositionUpdate();
-    }
-
-    if (innerTextSizeChanged && frame().selection().isFocusedAndActive() && document().focusedElement() == &inputElement()) {
+    if (innerTextRenderer && innerTextRenderer->borderBoxSize() != oldInnerTextSize && frame().selection().isFocusedAndActive() && document().focusedElement() == &inputElement()) {
         // The caps lock indicator was hidden or shown. If it is now visible then it may be occluding
         // the current selection (say, the caret was after the last character in the text field).
         // Schedule an update and reveal of the current selection.
@@ -517,6 +362,27 @@ bool RenderTextControlInnerBlock::shouldHideFromScreenCapture() const
 {
     RefPtr input = dynamicDowncast<HTMLInputElement>(element()->shadowHost());
     return input && input->shouldHideFromScreenCapture();
+}
+
+// The text control makes room for the caret of editable inner text (endPaddingWidthForCaret), which the content of the text control does not
+// give its intrinsic widths, and which the style diff of the inner text only repaints for.
+static void invalidateTextControlIntrinsicWidths(RenderTextControlInnerBlock& innerText)
+{
+    if (CheckedPtr textControl = ancestorsOfType<RenderTextControl>(innerText).first())
+        textControl->setNeedsLayoutAndInvalidateContentLogicalWidths();
+}
+
+void RenderTextControlInnerBlock::styleDidChange(Style::Difference diff, const Style::ComputedStyle* oldStyle)
+{
+    RenderBlockFlow::styleDidChange(diff, oldStyle);
+    if (oldStyle && oldStyle->userModify() != style().userModify())
+        invalidateTextControlIntrinsicWidths(*this);
+}
+
+void RenderTextControlInnerBlock::insertedIntoTree()
+{
+    RenderBlockFlow::insertedIntoTree();
+    invalidateTextControlIntrinsicWidths(*this);
 }
 
 bool RenderTextControlInnerBlock::canBeProgramaticallyScrolled() const

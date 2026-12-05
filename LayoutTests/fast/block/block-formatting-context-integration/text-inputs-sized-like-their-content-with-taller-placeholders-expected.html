@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<style>
+body { font: 13px sans-serif; }
+.big::placeholder { font: 30px sans-serif; color: green; }
+.small::placeholder { font: 8px sans-serif; color: green; }
+input { box-sizing: border-box; padding: 2px; border: 1px solid; margin: 2px; }
+</style>
+<!-- Explicit border box sizes replace field-sizing: content. -->
+<div><input class=big placeholder="tall placeholder" style="width: 207.796875px; height: 35px"> text</div>
+<div><input class=big style="padding: 0; border: none; width: 148.484375px; height: 35px" placeholder="no padding"> text <input class=big style="width: 101.078125px; height: 6px" placeholder="clipped"></div>
+<div><input class=big type=search placeholder="search" style="width: 107.046875px; height: 35px"> text <input class=big type=search placeholder="search with value" value="v" style="width: 23.03125px; height: 19px"></div>
+<div><input class=big type=password placeholder="password" style="width: 134.40625px; height: 35px"> text <input class=big type=number placeholder="12" style="width: 50.375px; height: 35px"></div>
+<div><input class=big style="direction: rtl; width: 146.078125px; height: 35px" placeholder="right to left"> text</div>
+<div><input class=big style="width: 159.453125px; height: 26px" placeholder="fixed height"> text <input class=small placeholder="small placeholder" style="width: 68.265625px; height: 19px"></div>
+<div><input class=big type=email placeholder="block" style="display: block; width: 76.046875px; height: 35px"></div>

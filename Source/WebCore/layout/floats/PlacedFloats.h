@@ -58,6 +58,9 @@ public:
         Item(const Box&, Position, const BoxGeometry& absoluteBoxGeometry, LayoutPoint localTopLeft, std::optional<size_t> line);
         Item(const Box&, Position, const Rect& marginBoxRect, const BoxGeometry& absoluteBoxGeometry, LayoutPoint localTopLeft);
         Item(const Box&, Position);
+        // A float from outside the formatting context of the inline content whose placed floats list it, which it lists without its box
+        // (isInFormattingContextOf()).
+        Item(Position, const BoxGeometry& absoluteBoxGeometry, LayoutPoint localTopLeft, RefPtr<const LayoutShape>&&);
 
         ~Item();
 
@@ -72,6 +75,8 @@ public:
         AxisPosition<ParentFormattingContextRoot> marginBoxLeft() const { return AxisPosition<ParentFormattingContextRoot> { m_marginBoxRect.left() }; }
         AxisPosition<ParentFormattingContextRoot> marginBoxRight() const { return AxisPosition<ParentFormattingContextRoot> { m_marginBoxRect.right() }; }
         LayoutSize marginBoxSize() const { return m_marginBoxRect.size(); }
+        Rect absoluteRectWithMargin() const { return m_marginBoxRect; }
+        Rect absoluteBorderBoxRect() const { return BoxGeometry::borderBoxRect(m_absoluteBoxGeometry); }
         AxisPosition<ParentFormattingContextRoot> borderBoxTop() const { return AxisPosition<ParentFormattingContextRoot> { BoxGeometry::borderBoxRect(m_absoluteBoxGeometry).top() }; }
         AxisPosition<ParentFormattingContextRoot> borderBoxLeft() const { return AxisPosition<ParentFormattingContextRoot> { BoxGeometry::borderBoxRect(m_absoluteBoxGeometry).left() }; }
         BoxGeometry::HorizontalEdges inlineAxisMargin() const { return m_absoluteBoxGeometry.horizontalMargin(); }
@@ -80,6 +85,8 @@ public:
         std::optional<size_t> placedByLine() const { return m_placedByLine; }
 
         const Box& layoutBox() const;
+        // None for a float from outside the formatting context of the inline content whose placed floats list it.
+        const Box* layoutBoxIfExists() const;
 
         void moveOnBlockAxis(LayoutUnit);
 

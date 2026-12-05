@@ -1,0 +1,12 @@
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 12px; }
+.mc { position: relative; width: 330px; height: 60px; border: 1px solid; margin-bottom: 10px; }
+.f { position: absolute; top: 0; box-sizing: border-box; width: 103.328125px; border: 1px solid blue; }
+.c2 { left: 113.328125px; border-top: none; }
+.c3 { left: 226.65625px; border-top: none; }
+.open { border-bottom: none; }
+</style>
+<!-- Explicit column fragments of the unclamped boxes instead of line-clamp in multi-column containers. -->
+<div class=mc><div class="f open" style="top: 12px; height: 48px">one<br>two<br>three</div><div class="f c2" style="height: 49px">four<br>five<br>six<br>seven</div></div>
+<div class=mc><div class="f open" style="top: 24px; height: 36px">one<br>two</div><div class="f c2 open" style="height: 60px">three<br>four<br>five<br>six<br>seven</div><div class="f c3" style="height: 1px"></div></div>
+<div class=mc><div class="f open" style="top: 24px; height: 36px">one<br>two</div><div class="f c2 open" style="height: 60px">three<br>four<br>five<br>six<br>seven</div><div class="f c3" style="height: 25px">eight<br>nine</div></div>

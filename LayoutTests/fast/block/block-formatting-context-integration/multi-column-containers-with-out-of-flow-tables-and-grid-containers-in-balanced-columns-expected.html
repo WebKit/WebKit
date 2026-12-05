@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 12px; margin: 4px; }
+.cell { display: inline-block; vertical-align: top; width: 190px; margin: 0 4px 4px 0; }
+.mc { display: flex; column-gap: 8px; border: 2px solid green; }
+.mc > div { width: 89px; flex-shrink: 0; position: relative; }
+.mc > .anchor { position: absolute; width: 0; }
+.win, .win > div, .win table, .win .grid { position: absolute; }
+.win { overflow: hidden; }
+table { border: 1px solid blue; border-spacing: 0; }
+td { padding: 1px 0; }
+.grid { display: grid; grid-template-columns: 20px 20px; width: 40px; outline: 1px solid blue; }
+</style>
+<!-- Columns replaced by flex rows with explicit line breaks; the out-of-flow table and grid split between columns are shown through one clip window per column. -->
+<div class=cell><div class=mc style="height: 82px"><div>Lorem ipsum<br>dolor sit amet,<br>consectetur<br>adipiscing elit.</div>
+<div class=anchor><div class=win style="left: -60px; top: -60px; width: 400px; height: 142px"><div style="position: absolute; left: 60px; top: 60px; width: 89px"><table style="left: 50px; top: 40px"><tr><td>row 0</td></tr><tr><td>row 1</td></tr><tr><td>row 2</td></tr><tr><td>row 3</td></tr><tr><td>row 4</td></tr><tr><td>row 5</td></tr><tr><td>row 6</td></tr><tr><td>row 7</td></tr></table></div></div><div class=win style="left: 93px; top: 0; width: 300px; height: 200px"><div style="position: absolute; left: 4px; top: -82px; width: 89px"><table style="left: 50px; top: 40px"><tr><td>row 0</td></tr><tr><td>row 1</td></tr><tr><td>row 2</td></tr><tr><td>row 3</td></tr><tr><td>row 4</td></tr><tr><td>row 5</td></tr><tr><td>row 6</td></tr><tr><td>row 7</td></tr></table></div></div></div></div></div>
+<div class=cell><div class=mc style="height: 80px"><div>Lorem ipsum<br>dolor sit amet,<br>consectetur<br>adipiscing elit.</div>
+<div class=anchor><div class=win style="left: -60px; top: -60px; width: 400px; height: 140px"><div style="position: absolute; left: 60px; top: 60px; width: 89px"><div class=grid style="left: 50px; top: 32px"><div>item 0</div><div>item 1</div><div>item 2</div><div>item 3</div><div>item 4</div><div>item 5</div><div>item 6</div><div>item 7</div><div>item</div></div></div></div><div class=win style="left: 93px; top: 0; width: 300px; height: 200px"><div style="position: absolute; left: 4px; top: -80px; width: 89px"><div class=grid style="left: 50px; top: 32px"><div>item 0</div><div>item 1</div><div>item 2</div><div>item 3</div><div>item 4</div><div>item 5</div><div>item 6</div><div>item 7</div><div>item</div></div></div></div></div></div></div>
+<div class=cell><div class=mc style="height: 80px"><div>Lorem ipsum<br>dolor sit amet.<br>Consectetur<br>adipiscing elit.</div>
+<div class=anchor><div class=win style="left: -60px; top: -60px; width: 400px; height: 140px"><div style="position: absolute; left: 60px; top: 60px; width: 89px"><table style="left: 50px; top: 24px"><tr><td>row 0</td></tr><tr><td>row 1</td></tr><tr><td>row 2</td></tr><tr><td>row 3</td></tr><tr><td>row 4</td></tr><tr><td>row 5</td></tr><tr><td>row 6</td></tr><tr><td>row 7</td></tr></table></div></div><div class=win style="left: 93px; top: 0; width: 300px; height: 200px"><div style="position: absolute; left: 4px; top: -80px; width: 89px"><table style="left: 50px; top: 24px"><tr><td>row 0</td></tr><tr><td>row 1</td></tr><tr><td>row 2</td></tr><tr><td>row 3</td></tr><tr><td>row 4</td></tr><tr><td>row 5</td></tr><tr><td>row 6</td></tr><tr><td>row 7</td></tr></table></div></div></div></div></div>

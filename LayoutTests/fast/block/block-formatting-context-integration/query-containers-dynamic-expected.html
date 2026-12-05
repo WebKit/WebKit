@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<style>
+body { font: 10px/12px monospace; margin: 4px; }
+.q { container-type: inline-size; outline: 1px solid blue; margin-bottom: 4px; }
+.s { container-type: size; outline: 1px solid blue; height: 40px; margin-bottom: 4px; }
+.child { background-color: rgba(0, 128, 0, 0.3); }
+@container (width < 150px) { .child { background-color: rgba(255, 165, 0, 0.5); padding-left: 10px; } .hide { display: none; } }
+@container (width >= 150px) { .child { border-left: 5px solid tan; } .wide { display: inline-block; width: 40px; height: 10px; background-color: tan; } }
+</style>
+<div class="q" style="width: 100px"><div class="child">container that becomes narrow <span class="hide">hidden after</span><span class="wide"></span></div></div>
+<div class="q" style="width: 260px"><div class="child">container that becomes wide <span class="hide">shown before</span><span class="wide"></span></div></div>
+<div style="width: 200px"><div class="q" style="width: 50%"><div class="child">container in a box that becomes narrow</div></div></div>
+<div class="s" style="width: 120px"><div class="child">size container</div></div>
+<div class="q" style="width: 250px"><div class="child">much longer text in the container that wraps onto more lines</div></div>

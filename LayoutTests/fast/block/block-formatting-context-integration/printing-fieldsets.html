@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 12px; }
+fieldset { margin: 0; padding: 2px; border: 4px solid green; width: 150px; }
+legend { padding: 0 2px; }
+p { margin: 2px 0; }
+</style>
+<div style="height: 740px"></div><fieldset><legend>Legend</legend><p>one</p><p>two</p><p>three</p><p>four</p><p>five</p><p>six</p></fieldset><div>after</div>
+<div style="break-before: page; height: 760px"></div><fieldset style="height: 60px"><legend>Legend</legend><p>one</p><p>two</p><p>three</p></fieldset><div>after</div>
+<script>
+if (window.testRunner)
+    testRunner.setPrinting();
+</script>

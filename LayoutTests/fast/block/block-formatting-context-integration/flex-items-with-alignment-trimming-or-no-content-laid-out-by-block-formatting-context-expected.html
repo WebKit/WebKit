@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<style>
+body { font: 16px/20px sans-serif; }
+.flex { display: flex; width: 400px; height: 100px; border: 2px solid blue; margin-bottom: 8px; }
+.item { flex: 1; border: 1px solid green; margin: 4px 6px; }
+</style>
+<div class="flex" style="align-items: flex-start"><div class="item" style="padding: 5px; background-color: lightgreen"></div><div class="item" style="height: 30px; background-color: lightblue"></div><div class="item" contenteditable style="background-color: lightyellow"></div><div class="item" style="min-height: 50px; background-color: pink"></div></div>
+<div class="flex"><div class="item" style="align-content: center; background-color: lightgreen">Centered</div><div class="item" style="align-content: end; background-color: lightblue"><div>Two lines</div><div>at the end</div></div><div class="item" style="align-content: center; height: 10px; align-self: flex-start; background-color: pink">Overflowing</div><div class="item" style="align-content: unsafe center; height: 10px; align-self: flex-start; overflow: auto; background-color: lavender">Scrolled<br>content<br>here</div></div>
+<div class="flex" style="align-items: flex-start"><div class="item" style="text-box-trim: trim-both; line-height: 40px; background-color: lightgreen">Trimmed</div><div class="item" style="text-box-trim: trim-start; text-box-edge: cap; background-color: lightblue"><div>Start</div><div>trimmed</div></div><div class="item" style="text-box-trim: trim-end; line-height: 30px; background-color: pink"><div>End</div><div>trimmed</div></div><div class="item" style="line-height: 40px; background-color: lavender">Not trimmed</div></div>
+<div style="line-height: 40px"><div class="flex" style="align-items: flex-start; height: auto"><div class="item" style="background-color: lightyellow">Inside a trimmed block</div><div class="item" style="text-box-trim: trim-end; background-color: lightgreen">Its own trim only</div></div></div>

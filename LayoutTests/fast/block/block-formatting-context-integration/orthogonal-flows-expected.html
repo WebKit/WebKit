@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<style>
+.root { display: flow-root; position: relative; width: 300px; background: lightgray; margin-bottom: 8px; font-family: monospace; font-size: 10px; border: solid blue; border-width: 1px 2px 3px 4px; padding: 3px 5px 7px 9px; }
+.vertical-root { display: inline-block; vertical-align: top; height: 200px; margin-right: 8px; }
+.a { position: absolute; }
+.box { background: lightblue; width: 300px; height: 10px; }
+.vbox { background: lightblue; width: 10px; height: 200px; top: 3px; }
+.rl { writing-mode: vertical-rl; }
+.lr { writing-mode: vertical-lr; }
+.orthogonal { background: green; color: white; border: solid orange; border-width: 2px 5px 3px 4px; padding: 6px 3px 7px 8px; }
+.inline { display: inline-block; background: purple; color: white; margin: 3px 7px 5px 2px; }
+</style>
+<!-- Block flow replaced with absolutely positioned boxes of explicit sizes. -->
+<div class="root" style="height: 120px">
+  <div class="a box" style="left: 9px; top: 7px"></div>
+  <div class="a orthogonal rl" style="left: 21px; top: 27px; width: 48px; height: 88px">vertical text in a fixed block size container</div>
+  <div class="a box" style="left: 9px; top: 137px"></div>
+</div>
+<div class="root" style="height: 518.015625px">
+  <div class="a box" style="left: 9px; top: 7px"></div>
+  <div class="a orthogonal lr" style="left: 21px; top: 27px; width: 48px; height: 60px">vertical-lr text with a height</div>
+  <div class="a orthogonal rl" style="left: 21px; top: 109px; width: 40px; height: 48.015625px">centered</div>
+  <div class="a orthogonal rl" style="left: 21px; top: 185.015625px; width: 60px; height: 300px">percentages</div>
+  <div class="a box" style="left: 9px; top: 507.015625px"></div>
+</div>
+<div class="root" dir="rtl" style="height: 100px">
+  <div class="a orthogonal rl" style="left: 259px; top: 13px; width: 24px; height: 52px">right to left</div>
+  <div class="a box" style="left: 9px; top: 103px"></div>
+</div>
+<div class="root" style="height: 60px">text <span class="inline rl" style="width: 36px; height: 60.015625px">orthogonal inline-block</span> text <span class="inline lr" style="width: 12px; height: 40px">fixed</span></div>
+<div class="root vertical-root" style="width: 406.046875px">
+  <div class="a vbox" style="left: 13px"></div>
+  <div class="a orthogonal" style="left: 35px; top: 13px; width: 204.046875px; height: 12px">horizontal text in a vertical root</div>
+  <div class="a orthogonal rl" style="left: 271.046875px; top: 13px; width: 12px; height: 168px">vertical-rl in vertical-lr</div>
+  <div class="a orthogonal" style="left: 315.046875px; top: 11px; width: 60px; height: 24px">fixed width</div>
+  <div class="a vbox" style="left: 401.046875px"></div>
+</div>
+<div class="root vertical-root" style="width: 142.015625px" dir="rtl">
+  <div class="a orthogonal" style="left: 35px; top: 169px; width: 90.015625px; height: 12px">horizontal text</div>
+  <div class="a vbox" style="left: 13px"></div>
+</div>

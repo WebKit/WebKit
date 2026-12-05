@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 12px; }
+.mc { columns: 3; column-fill: auto; column-gap: 10px; width: 330px; height: 70px; border: 1px solid; margin-bottom: 10px; }
+.lc { line-clamp: 3; border: 1px solid green; }
+p { margin: 2px 0; }
+.box { height: 10px; background-color: blue; }
+.float { float: left; width: 20px; height: 20px; background-color: blue; }
+</style>
+<div class=mc><div class=lc><p>one</p><p>two</p><p>three</p><p>four</p><div class=box></div></div><div>after</div></div>
+<div class=mc><div style="height: 48px"></div><div style="display: flow-root; border: 1px solid green"><p>one</p><p>two</p><p>three</p><p style="line-clamp: 1">four<br>five</p></div><div>after</div></div>
+<div class=mc><div class=lc><div><p>one</p><p>two</p></div><div><p>three</p><div class=float></div><p>four</p></div></div><div>after</div></div>

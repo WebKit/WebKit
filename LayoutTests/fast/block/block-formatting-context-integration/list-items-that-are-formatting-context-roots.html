@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 16px; }
+ul { margin: 10px 0; padding-left: 40px; }
+.scroller { overflow: auto; border: 1px solid green; }
+.root { display: flow-root; border: 1px solid blue; }
+.float { float: left; width: 150px; border: 1px solid green; margin-left: 40px; }
+</style>
+<ul><li class="scroller">Scroll container list item</li><li class="scroller">Second item<br>on two lines</li></ul>
+<ul><li class="root">Flow-root list item</li></ul>
+<ul style="list-style-type: decimal"><li class="float">Floating item</li><li class="float">Another floating item</li></ul>
+<div style="clear: both"></div>
+<ul style="display: flex"><li style="display: list-item">List item in a flex container</li></ul>
+<ul><li class="scroller" style="font-size: 30px">Big marker</li></ul>
+<ol><li class="root" style="list-style-type: upper-roman"><div>Block content</div></li></ol>

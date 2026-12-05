@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<style>
+body { font: 16px/20px sans-serif; }
+.abs { position: absolute; border: 1px solid green; width: 300px; }
+</style>
+<div style="height: 500px"></div>
+<div style="display: flex; position: relative; height: 40px; border: 1px solid orange"><div class="abs" style="top: 30px; left: 20px">Out-of-flow box in a flex container whose content continues on the next page.<br>2<br>3<br>4<br>5<br>6<br>7<br>8<br>9<br>10<br>11<br>12<br>13<br>14</div></div>
+<script>
+if (window.testRunner)
+    testRunner.setPrinting();
+</script>

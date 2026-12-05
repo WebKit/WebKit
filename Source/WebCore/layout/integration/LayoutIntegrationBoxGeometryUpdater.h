@@ -35,6 +35,7 @@ namespace WebCore {
 
 class RenderBox;
 class RenderBlock;
+class RenderBlockFlow;
 class RenderLineBreak;
 class RenderTable;
 
@@ -50,6 +51,10 @@ public:
     void setFormattingContextContentGeometry(std::optional<LayoutUnit> availableLogicalWidth, std::optional<Layout::IntrinsicWidthMode>);
     void updateBoxGeometryAfterIntegrationLayout(const Layout::ElementBox&, LayoutUnit availableWidth);
     void updateGridItemBoxGeometryAfterIntegrationLayout(const Layout::ElementBox&, LayoutUnit gridAreaInlineSize);
+    // The geometry the block formatting context gave the boxes it laid out in its content, which their renderers get once all of it is laid out.
+    using LaidOutBoxGeometry = Function<const Layout::BoxGeometry*(const RenderBox&)>;
+    // The baseline the inline formatting context aligns an inline-block the block formatting context laid out by, from that geometry.
+    static void setInlineBlockBaseline(const RenderBlockFlow&, Layout::BoxGeometry&, const LaidOutBoxGeometry&);
 
     Layout::ConstraintsForInlineContent formattingContextConstraints(LayoutUnit availableWidth);
 

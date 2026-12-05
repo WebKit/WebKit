@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<style>
+body { font: 14px/18px sans-serif; margin: 4px; }
+ul, ol { position: relative; margin: 4px 0; padding-left: 30px; border: 1px solid blue; }
+li { position: absolute; top: 0; border: 1px solid green; white-space: nowrap; }
+</style>
+<!-- Flex, grid and positioned list items replaced by absolutely positioned list items with explicit sizes. -->
+<ul style="height: 20px"><li style="left: 30px; width: 108.125px">Flex item list item</li><li style="left: 180.125px; width: 92.59375px; list-style-type: square">Square marker</li><li style="left: 314.71875px; width: 249.53125px">Wraps in its flex item, one two three four</li></ul>
+<ol style="height: 40px"><li style="left: 30px; width: 358px">Grid item one</li><li value="10" style="left: 430px; width: 358px">Grid item ten</li><li style="left: 30px; top: 20px; width: 358px; list-style: lower-roman">Roman</li></ol>
+<ul style="height: 60px"><li style="left: 40px; top: 5px; width: 200px">Out-of-flow list item</li><li style="left: 702.515625px; top: 35px; width: 75.484375px">Bottom right</li></ul>
+<ol style="height: 20px"><li style="left: 30px; width: 142.734375px; font-size: 24px">Large marker</li><li style="left: 174.734375px; width: 112.046875px">Block in a list item</li><li style="left: 288.78125px; width: 84.015625px">Flow root first</li></ol>

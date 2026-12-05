@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<style>
+body { margin-bottom: 10px; }
+.root { position: relative; width: 300px; background: lightgray; }
+.root div { position: absolute; left: 0; width: 300px; height: 10px; background: rgba(0, 128, 0, 0.3); }
+.root .border { height: 1px; background: black; }
+.gap { height: 10px; }
+</style>
+<!-- Margins collapsed through empty boxes as explicit offsets; empty boxes omitted. -->
+<div class="root" style="height: 50px">
+  <div style="top: 0"></div>
+  <div style="top: 40px"></div>
+</div>
+<div class="gap"></div>
+<div class="root" style="height: 35px">
+  <div style="top: 25px"></div><div style="top: 25px"></div>
+</div>
+<div class="gap"></div>
+<div class="root" style="height: 60px">
+  <div style="top: 50px"></div>
+</div>
+<div class="gap"></div>
+<div class="root" style="height: 54px">
+  <div style="top: 1px"></div>
+  <div class="border" style="top: 18px"></div>
+  <div style="top: 44px"></div>
+</div>
+<div class="gap"></div>
+<div class="root" style="height: 60px">
+  <div style="top: 0"></div>
+  <div style="top: 10px"></div><div style="top: 10px"></div>
+  <div style="top: 50px"></div>
+</div>
+<div class="gap"></div>
+<div class="root" style="height: 0"></div>
+<div class="gap"></div>
+<div class="root" style="height: 90px">
+  <div style="top: 30px; height: 5px"></div>
+  <div style="top: 50px"></div>
+  <div style="top: 80px"></div>
+</div>

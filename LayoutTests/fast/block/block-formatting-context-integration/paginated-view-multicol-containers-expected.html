@@ -1,0 +1,10 @@
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 12px; margin: 5px; width: 290px; }
+.mc { display: flex; align-items: start; column-gap: 8px; width: 180px; border: 1px solid green; }
+.mc > div { width: 86px; }
+</style>
+<!-- The paginated view fits on one page; columns replaced with flex items holding each column's text. -->
+<div class=mc style="height: 60px"><div>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod</div><div>tempor incididunt ut labore et dolore magna aliqua.</div></div>
+<div style="height: 220px"></div>
+<div class=mc style="height: 96px"><div>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna</div><div>aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.</div></div>
+<div style="display: flow-root; border: 1px solid"><div class=mc style="height: 60px"><div>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod</div><div>tempor incididunt ut labore et dolore magna aliqua.</div></div></div>

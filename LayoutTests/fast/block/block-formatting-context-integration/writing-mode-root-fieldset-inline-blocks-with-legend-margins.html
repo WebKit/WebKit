@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 12px; margin: 5px; }
+fieldset { margin: 0; padding: 4px; border: 3px solid green; }
+legend { background-color: lightblue; padding: 0 2px; }
+.c { display: inline-block; vertical-align: top; width: 180px; height: 160px; margin: 0 6px 6px 0; border: 1px solid gray; }
+</style>
+<div class=c style="writing-mode: horizontal-tb">Before <fieldset style="display: inline-block; writing-mode: horizontal-bt"><legend style="margin-bottom: 8px">Legend</legend>Lorem ipsum.</fieldset> after.</div>
+<div class=c style="writing-mode: horizontal-bt">Before <fieldset style="display: inline-block; writing-mode: horizontal-tb"><legend style="margin-top: 8px">Legend</legend>Lorem ipsum.</fieldset> after.</div>
+<div class=c style="writing-mode: vertical-rl">Before <fieldset style="display: inline-block; writing-mode: vertical-lr"><legend style="margin-left: 8px">Legend</legend>Lorem ipsum.</fieldset> after.</div>
+<div class=c style="writing-mode: vertical-lr">Before <fieldset style="display: inline-block; writing-mode: vertical-rl"><legend style="margin-right: 8px">Legend</legend>Lorem ipsum.</fieldset> after.</div>

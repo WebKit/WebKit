@@ -27,7 +27,7 @@ The bar for changing this file is high. Entries state rules, invariants and dire
 
 ## Terms
 
-- IFC, FFC and GFC: the inline, flex and grid formatting contexts in `layout/formattingContexts/`. Render tree layout: the `layout()` code on renderers.
+- BFC, IFC, FFC and GFC: the block, inline, flex and grid formatting contexts in `layout/formattingContexts/`. Render tree layout: the `layout()` code on renderers.
 - The integration (`layout/integration/`) runs a formatting context for a renderer and writes the results into renderers.
 - Containing block means `containingBlock()`, which is always a `RenderBlock` and can differ from the CSS containing block.
 - Block-start relative: the axes stay physical (x is horizontal in every writing mode), but the block-axis coordinate is measured from the block-start edge, the right or bottom edge when `WritingMode::isBlockFlipped()`.
@@ -36,9 +36,9 @@ The bar for changing this file is high. Entries state rules, invariants and dire
 ## Which code lays out a box
 
 - Inline content, SVG text included: IFC (`LayoutIntegration::LineLayout`). There is no other line layout.
-- Block-level children of a block container: render tree layout (`RenderBlockFlow::layoutBlockChildren()`). Flex: FFC (`LayoutIntegration::FlexLayout`). `display: -webkit-box` never uses FFC. Tables, MathML and the rest of SVG: their renderers.
+- Block containers: BFC (`LayoutIntegration::BlockLayout`), the content of a block formatting context root included, up to the boxes of another formatting context. Flex: FFC (`LayoutIntegration::FlexLayout`). `display: -webkit-box` never uses FFC. Tables, MathML and the rest of SVG: their renderers.
 - Grid: GFC when `LayoutIntegration::canUseForGridLayout()` accepts the grid, `RenderGrid` otherwise. `gridLayoutAvoidanceReason()` lists why a grid is rejected.
-- Out-of-flow boxes: their containing block's renderer, after its in-flow content (`RenderBlock::layoutOutOfFlowBoxes()`).
+- Out-of-flow boxes: BFC, once their containing block has laid out its in-flow content (`RenderBlock::layoutOutOfFlowBoxes()`).
 
 ## Layout
 
@@ -74,4 +74,4 @@ The bar for changing this file is high. Entries state rules, invariants and dire
 
 - In debug builds, `showRenderTree(&renderer)` prints the whole tree with a legend, marks the renderer with `*`, and shows why each renderer needs layout.
 - In debug builds, `notifyutil -p com.apple.WebKit.showLegacyGridReasons` prints, with `WTFLogAlways`, why the document's grids are not laid out by GFC. It works once a grid has been checked.
-- To compare GFC with `RenderGrid`, run the test with GFC off: `run-webkit-tests --internal-feature GridFormattingContextIntegrationEnabled=false <test>`. IFC and FFC have no other path to compare with.
+- To compare GFC with `RenderGrid`, run the test with GFC off: `run-webkit-tests --internal-feature GridFormattingContextIntegrationEnabled=false <test>`. BFC, IFC and FFC have no other path to compare with.

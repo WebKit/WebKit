@@ -1,0 +1,18 @@
+<!DOCTYPE html><html><head><style>
+body { font: 10px monospace; }
+.root { display: flow-root; position: relative; width: 250px; min-height: 30px; border: 1px solid; margin-bottom: 4px; }
+marquee { display: block; border: 2px solid green; padding: 3px; }
+.b { background: lightblue; }
+.fit { width: min-content; border: 1px solid blue; }
+</style>
+</head><body><div class="root"><marquee behavior="alternate" scrollamount="0" id="text">much longer text in the nested marquee that overflows</marquee></div>
+<div class="root"><marquee behavior="alternate" scrollamount="0" id="direction" direction="up"><div class="b">block child</div></marquee></div>
+<div class="root"><div class="fit"><marquee behavior="alternate" scrollamount="0" id="vertical" direction="down">in a min-content box</marquee></div></div>
+<div class="root"><div class="fit"><marquee behavior="none" scrollamount="0" id="behavior">behavior change</marquee></div></div>
+<div class="root"><marquee behavior="alternate" scrollamount="0" style="width: 200px;" id="resized"><div class="b">resized marquee</div></marquee></div>
+<div class="root"><marquee behavior="alternate" scrollamount="0" style="position: absolute" id="out-of-flow-text">out-of-flow marquee with longer text that overflows the box</marquee></div>
+<div class="root"><marquee behavior="alternate" scrollamount="0" style="position: absolute; width: min-content" id="out-of-flow-direction" direction="up">out-of-flow direction change</marquee></div>
+
+
+
+</body></html>

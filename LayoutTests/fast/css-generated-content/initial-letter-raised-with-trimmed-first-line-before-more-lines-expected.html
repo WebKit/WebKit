@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<style>
+body { margin: 0; font: 20px/24px sans-serif; }
+.case { position: absolute; left: 0; }
+.target { text-box-trim: trim-start; white-space: nowrap; }
+.target::first-letter { -webkit-initial-letter: 2 1; color: green; }
+.text { text-box-edge: text; }
+.cap { text-box-edge: cap alphabetic; }
+.three::first-letter { -webkit-initial-letter: 3 2; }
+.hidden { visibility: hidden; }
+</style>
+<div class=case style="top: 50px"><div class="target text">Raised letter</div></div>
+<div class=case style="top: 150px"><div class="target cap">Raised letter</div></div>
+<div class=case style="top: 250px"><div class="target text three">Raised letter</div></div>

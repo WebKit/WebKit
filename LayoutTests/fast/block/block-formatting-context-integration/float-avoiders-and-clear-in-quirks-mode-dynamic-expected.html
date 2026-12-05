@@ -1,0 +1,17 @@
+<html><head><style>
+body { font: 10px/12px monospace; }
+.left { float: left; width: 60px; height: 30px; background: orange; }
+.avoider { overflow: hidden; background: lightblue; }
+td { vertical-align: top; border: 1px solid; width: 240px; }
+</style>
+</head><body><div style="margin-top: 10px"><div class="left"></div><p class="avoider" id="width" style="width: 760px;">gets wider than the space beside the float</p></div>
+<table><tbody><tr>
+<td><div class="left" id="float" style="width: 220px;"></div><p class="avoider">beside a float that grows</p></td>
+<td><div class="left"></div><p id="clear" style="clear: left;">gets clear</p><p>next</p></td>
+</tr><tr>
+<td><div class="left" style="height: 10px"></div><p><span class="avoider" style="display: block; margin-top: 5px;" id="no-margin">gets a margin</span></p></td>
+</tr></tbody></table>
+
+
+
+</body></html>

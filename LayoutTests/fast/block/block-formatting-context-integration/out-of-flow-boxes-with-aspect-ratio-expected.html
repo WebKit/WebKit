@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<style>
+body { font: 10px monospace; }
+.cb { position: relative; width: 150px; height: 90px; border: 1px solid; margin: 3px; display: inline-block; vertical-align: top; }
+.a { position: absolute; background: lightblue; }
+</style>
+<!-- Explicit offsets, widths and heights replace the aspect ratios and insets; plain blocks replace the flex and grid boxes. -->
+<div class="cb"><div class="a" style="width: 60px; height: 30px">width</div></div>
+<div class="cb"><div class="a" style="width: 60px; height: 30px">height</div></div>
+<div class="cb"><div class="a" style="width: 90px; height: 45px">pct height</div></div>
+<div class="cb"><div class="a" style="top: 10px; width: 140px; height: 70px">block insets</div></div>
+<div class="cb"><div class="a" style="left: 10px; width: 130px; height: 65px">inline insets</div></div>
+<div class="cb"><div class="a" style="left: 5px; top: 5px; width: 140px; height: 70px">all insets</div></div>
+<div class="cb"><div class="a" style="width: 54.015625px; height: 27px">no insets</div></div>
+<div class="cb"><div class="a" style="width: 60px; height: 48px">overflowing content that wraps a lot</div></div>
+<div class="cb"><div class="a" style="width: 40px; height: 30px">max-width</div></div>
+<div class="cb"><div class="a" style="width: 160px; height: 80px">min-height</div></div>
+<div class="cb"><div class="a" style="width: 132.03125px; height: 20px">longwordthatisverylong</div></div>
+<div class="cb"><div class="a" style="width: 60px; height: 30px">min-width</div></div>
+<div class="cb"><div class="a" style="width: 60px; height: 44px; padding: 4px; box-sizing: border-box">bp border-box</div></div>
+<div class="cb"><div class="a" style="width: 60px; height: 34px; padding: 4px; box-sizing: border-box">auto ratio</div></div>
+<div class="cb"><div class="a" style="width: 60px; height: 30px"><div style="height: 50%; background: green; width: 10px"></div></div></div>
+<div class="cb"><div class="a" style="width: 60px; height: 30px">flex</div></div>
+<div class="cb"><div class="a" style="width: 60px; height: 30px">grid</div></div>
+<div class="cb"><div class="a" style="width: 60px; height: 10px">both</div></div>
+<div class="cb" style="writing-mode: vertical-rl"><div class="a" style="left: 120px; top: 0; width: 30px; height: 18.015625px">vrl</div></div>

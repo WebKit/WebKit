@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<style>
+body { margin: 0; }
+div { position: absolute; box-sizing: border-box; }
+.t { white-space: pre; font: normal 400 10px -apple-system; }
+</style>
+<!-- Static snapshot: every box fragment and line is an absolutely positioned box, no columns. -->
+<div style="left:0;top:0;width:800px;height:600px;overflow:hidden">
+<div style="left:0px;top:0px;width:302px;height:88px;border-top:1px solid rgb(0, 0, 0);border-right:1px solid rgb(0, 0, 0);border-bottom:1px solid rgb(0, 0, 0);border-left:1px solid rgb(0, 0, 0)"></div>
+<div style="left:1px;top:37px;width:300px;height:14px;border-top:1px solid rgb(0, 0, 255);border-right:1px solid rgb(0, 0, 255);border-bottom:1px solid rgb(0, 0, 255);border-left:1px solid rgb(0, 0, 255)"></div>
+<div class=t style="left:2px;top:38px;line-height:12px">spanner in a block in an inline box</div>
+<div style="left:308px;top:0px;width:302px;height:102px;border-top:1px solid rgb(0, 0, 0);border-right:1px solid rgb(0, 0, 0);border-bottom:1px solid rgb(0, 0, 0);border-left:1px solid rgb(0, 0, 0)"></div>
+<div style="left:309px;top:37px;width:300px;height:14px;border-top:1px solid rgb(0, 0, 255);border-right:1px solid rgb(0, 0, 255);border-bottom:1px solid rgb(0, 0, 255);border-left:1px solid rgb(0, 0, 255)"></div>
+<div class=t style="left:310px;top:38px;line-height:12px">spanner</div>
+<div style="left:0px;top:108px;width:302px;height:114px;border-top:1px solid rgb(0, 0, 0);border-right:1px solid rgb(0, 0, 0);border-bottom:1px solid rgb(0, 0, 0);border-left:1px solid rgb(0, 0, 0)"></div>
+<div style="left:1px;top:145px;width:300px;height:14px;border-top:1px solid rgb(0, 0, 255);border-right:1px solid rgb(0, 0, 255);border-bottom:1px solid rgb(0, 0, 255);border-left:1px solid rgb(0, 0, 255)"></div>
+<div style="left:1px;top:171px;width:300px;height:14px;border-top:1px solid rgb(0, 0, 255);border-right:1px solid rgb(0, 0, 255);border-bottom:1px solid rgb(0, 0, 255);border-left:1px solid rgb(0, 0, 255)"></div>
+<div class=t style="left:2px;top:146px;line-height:12px">first spanner</div>
+<div class=t style="left:2px;top:172px;line-height:12px">second spanner</div>
+<div class=t style="left:1px;top:1px;line-height:12px">Lorem ipsum dolor</div>
+<div class=t style="left:1px;top:13px;line-height:12px">sit amet,</div>
+<div class=t style="left:1px;top:25px;line-height:12px">consectetur</div>
+<div class=t style="left:103px;top:1px;line-height:12px">adipiscing elit, sed</div>
+<div class=t style="left:103px;top:13px;line-height:12px">do eiusmod tempor</div>
+<div class=t style="left:103px;top:25px;line-height:12px">incididunt ut labore</div>
+<div class=t style="left:205px;top:1px;line-height:12px">et dolore magna</div>
+<div class=t style="left:205px;top:13px;line-height:12px">aliqua. inline</div>
+<div class=t style="left:1px;top:51px;line-height:12px">block text</div>
+<div class=t style="left:1px;top:63px;line-height:12px">after Lorem ipsum</div>
+<div class=t style="left:1px;top:75px;line-height:12px">dolor sit amet,</div>
+<div class=t style="left:103px;top:51px;line-height:12px">consectetur</div>
+<div class=t style="left:103px;top:63px;line-height:12px">adipiscing elit, sed</div>
+<div class=t style="left:103px;top:75px;line-height:12px">do eiusmod tempor</div>
+<div class=t style="left:205px;top:51px;line-height:12px">incididunt ut labore</div>
+<div class=t style="left:205px;top:63px;line-height:12px">et dolore magna</div>
+<div class=t style="left:205px;top:75px;line-height:12px">aliqua.</div>
+<div class=t style="left:309px;top:1px;line-height:12px">Lorem ipsum dolor</div>
+<div class=t style="left:309px;top:13px;line-height:12px">sit amet,</div>
+<div class=t style="left:309px;top:25px;line-height:12px">consectetur</div>
+<div class=t style="left:411px;top:1px;line-height:12px">adipiscing elit, sed</div>
+<div class=t style="left:411px;top:13px;line-height:12px">do eiusmod tempor</div>
+<div class=t style="left:411px;top:25px;line-height:12px">incididunt ut labore</div>
+<div class=t style="left:513px;top:1px;line-height:12px">et dolore magna</div>
+<div class=t style="left:513px;top:13px;line-height:12px">aliqua. x</div>
+<div class=t style="left:513px;top:25px;line-height:12px">block in inline</div>
+<div class=t style="left:309px;top:51px;line-height:12px">more</div>
+<div class=t style="left:309px;top:63px;line-height:12px">y</div>
+<div class=t style="left:314.546875px;top:63px;line-height:12px"> Lorem ipsum</div>
+<div class=t style="left:309px;top:75px;line-height:12px">dolor sit amet,</div>
+<div class=t style="left:411px;top:51px;line-height:12px">consectetur</div>
+<div class=t style="left:411px;top:63px;line-height:12px">adipiscing elit, sed</div>
+<div class=t style="left:411px;top:75px;line-height:12px">do eiusmod tempor</div>
+<div class=t style="left:513px;top:51px;line-height:12px">incididunt ut labore</div>
+<div class=t style="left:513px;top:63px;line-height:12px">et dolore magna</div>
+<div class=t style="left:513px;top:75px;line-height:12px">aliqua.</div>
+<div class=t style="left:1px;top:109px;line-height:12px">Lorem ipsum dolor</div>
+<div class=t style="left:1px;top:121px;line-height:12px">sit amet,</div>
+<div class=t style="left:1px;top:133px;line-height:12px">consectetur</div>
+<div class=t style="left:103px;top:109px;line-height:12px">adipiscing elit, sed</div>
+<div class=t style="left:103px;top:121px;line-height:12px">do eiusmod tempor</div>
+<div class=t style="left:103px;top:133px;line-height:12px">incididunt ut labore</div>
+<div class=t style="left:205px;top:109px;line-height:12px">et dolore magna</div>
+<div class=t style="left:205px;top:121px;line-height:12px">aliqua. two</div>
+<div class=t style="left:205px;top:133px;line-height:12px">first</div>
+<div class=t style="left:1px;top:159px;line-height:12px">middle</div>
+<div class=t style="left:1px;top:185px;line-height:12px">last</div>
+<div class=t style="left:1px;top:197px;line-height:12px">spanners Lorem</div>
+<div class=t style="left:1px;top:209px;line-height:12px">ipsum dolor sit</div>
+<div class=t style="left:103px;top:185px;line-height:12px">amet, consectetur</div>
+<div class=t style="left:103px;top:197px;line-height:12px">adipiscing elit, sed</div>
+<div class=t style="left:103px;top:209px;line-height:12px">do eiusmod tempor</div>
+<div class=t style="left:205px;top:185px;line-height:12px">incididunt ut labore</div>
+<div class=t style="left:205px;top:197px;line-height:12px">et dolore magna</div>
+<div class=t style="left:205px;top:209px;line-height:12px">aliqua.</div>
+</div>

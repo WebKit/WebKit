@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<style>
+body { margin: 0; font-family: -apple-system; font-size: 10px; line-height: 12px; }
+body > div, body > img { position: absolute; }
+</style>
+<!-- Every box and line is absolutely positioned where it prints, with the ellipses spelled out, without line clamping or fragmentation; the first clamped box has its lines cut at the page end, like the monolithic -webkit-box. -->
+<div style="left: 8px; top: 758px; width: 150px; height: 60px; border: 1px solid green"></div>
+<div style="left: 8px; top: 2368px; width: 150px; height: 40px; border: 1px solid green"></div>
+<div style="left: 8px; top: 3936px; width: 150px; height: 70px; border: 1px solid green"></div>
+<div style="left: 9px; top: 759px; width: 150px; height: 40px; overflow: hidden; contain: size"><div>Lorem ipsum dolor sit amet,<br>consectetur adipiscing elit,<br>sed do eiusmod tempor<br>incididunt ut labore. Lorem</div></div>
+<div style="left: 9px; top: 799px; width: 150px; height: 20px; overflow: hidden; contain: size"><div style="margin-top: -4px">incididunt ut labore. Lorem<br>ipsum dolor sit amet,&hellip;</div></div>
+<div style="left: 8px; top: 820px">after</div>
+<div style="left: 9px; top: 2369px">Lorem ipsum dolor sit amet,<br>consectetur adipiscing elit,</div>
+<div style="left: 9px; top: 2397px">sed do eiusmod tempor</div><div style="left: 122.84375px; top: 2397px">&hellip;</div>
+<div style="left: 8px; top: 2410px">after</div>
+<div style="left: 9px; top: 3937px">Lorem ipsum dolor sit amet,<br>consectetur adipiscing elit.<br>Lorem ipsum dolor sit amet,<br>consectetur adipiscing elit,</div>
+<div style="left: 9px; top: 3937px; width: 150px; height: 70px; overflow: hidden; contain: size"><div style="position: absolute; top: 58px">sed do eiusmod tempor</div><div style="position: absolute; left: 113.84375px; top: 58px">&hellip;</div></div>
+<div style="left: 8px; top: 4008px">after</div>
+<script>
+if (window.testRunner)
+    testRunner.setPrinting();
+</script>

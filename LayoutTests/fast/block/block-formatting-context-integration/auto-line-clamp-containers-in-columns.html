@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 12px; }
+.mc { columns: 3; column-fill: auto; column-gap: 10px; width: 330px; height: 70px; border: 1px solid; margin-bottom: 10px; }
+.alc { line-clamp: auto; max-height: 50px; border: 1px solid green; }
+p { margin: 2px 0; }
+.box { height: 10px; background-color: blue; }
+</style>
+<div class=mc><div class=alc><p>one</p><p>two</p><p>three</p><p>four</p><div class=box></div></div><div>after</div></div>
+<div class=mc><div style="height: 48px"></div><div class=alc style="max-height: 60px"><p>one</p><p>two</p><p>three</p><p>four</p><p>five</p><div class=box></div></div><div>after</div></div>

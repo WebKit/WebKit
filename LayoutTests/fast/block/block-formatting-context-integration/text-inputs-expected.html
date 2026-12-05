@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<style>
+body { font: 12px/14px monospace; margin: 4px; }
+input { position: absolute; margin: 0; box-sizing: border-box; }
+span { position: absolute; white-space: pre; }
+.c { width: 300px; outline: 1px solid blue; margin-bottom: 4px; }
+.gray { color: darkgray; }
+</style>
+<!-- Absolutely positioned controls with explicit border box sizes replace the line layout and the block-level control, a padded
+wrapper replaces the float, and gray values replace the placeholders. -->
+<input value="value" style="left: 6px; top: 6px; width: 155.875px; height: 21px">
+<input class="gray" value="placeholder" style="left: 6px; top: 31px; width: 155.875px; height: 21px">
+<span style="left: 163.875px; top: 29px"> text</span>
+<input value="tall" style="left: 6px; top: 60px; width: 155.875px; height: 48px">
+<input class="gray" value="tall placeholder" style="left: 6px; top: 112px; width: 155.875px; height: 48px">
+<input value="short" style="left: 6px; top: 168px; width: 155.875px; height: 16px">
+<input class="gray" value="big" style="font-size: 20px; padding: 6px; left: 6px; top: 188px; width: 258.765625px; height: 39px">
+<input class="gray" value="block-level" style="left: 6px; top: 233px; width: 164px; height: 21px">
+<span style="left: 4px; top: 256px">after</span>
+<input type="password" value="secret" style="left: 6px; top: 276px; width: 155.875px; height: 21px">
+<input type="email" class="gray" value="email" style="left: 6px; top: 301px; width: 155.875px; height: 21px">
+<input type="number" style="left: 165.875px; top: 301px; width: 61px; height: 21px">
+<input value="tall line" style="left: 6px; top: 330px; width: 155.875px; height: 21px">
+<input class="gray" value="line height" style="line-height: 25px; left: 6px; top: 360px; width: 155.875px; height: 33px">
+<span style="left: 4px; top: 404.609375px">baseline </span>
+<input value="aligned" style="left: 70.796875px; top: 401px; width: 155.875px; height: 21px">
+<span style="left: 228.685546875px; top: 404.609375px"> text</span>
+<div class="c" style="height: 50px"></div>
+<div class="c" style="height: 104px"></div>
+<div class="c" style="height: 63px"></div>
+<div class="c" style="height: 37px"><div style="padding: 25px 0 0 226.046875px"><input value="float" style="position: static; display: block; width: 71.953125px; height: 21px"></div></div>
+<div class="c" style="height: 50px"></div>
+<div class="c" style="line-height: 30px; height: 67px"></div>
+<div class="c" style="height: 25px"></div>

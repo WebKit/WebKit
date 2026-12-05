@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<style>
+.root { display: inline-block; vertical-align: top; width: 70px; margin-right: 6px; background: lightgray; }
+.fill { background: rgba(0, 128, 0, 0.6); }
+.wrapper { margin: 7px 0 3px; border: solid blue; border-width: 2px 0 4px; padding: 5px 0; background: yellow; }
+</style>
+<!-- Explicit heights replace -webkit-fill-available. -->
+<div class="root" style="height: 200px"><div class="fill" style="height: 200px"></div></div>
+<div class="root" style="height: 200px"><div class="fill" style="height: 186px; margin: 10px 0; padding: 4px; border: 3px solid black"></div></div>
+<div class="root" style="height: 200px"><div class="wrapper"><div class="fill" style="height: 174px"></div></div></div>
+<div class="root" style="height: 200px"><div class="wrapper"><div class="fill" style="height: 120px"></div></div></div>
+<div class="root" style="height: 200px"><div class="fill" style="height: 200px"></div></div>
+<div class="root" style="height: 200px"><div class="fill" style="height: 200px"></div></div>
+<div class="root" style="height: 150px"><div class="fill" style="height: 150px"><div style="height: 75px; width: 20px; background: purple"></div></div></div>
+<div class="root"><div class="fill">auto block size root</div></div>

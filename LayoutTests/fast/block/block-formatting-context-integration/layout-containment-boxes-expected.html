@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<style>
+body { margin: 0; font-family: -apple-system; font-size: 10px; line-height: 12px; }
+.root { position: relative; width: 150px; background-color: lightgray; margin: 0 6px 6px 0; float: left; }
+.root > * { position: absolute; }
+.f { width: 30px; height: 30px; background-color: rgba(0, 128, 0, 0.6); }
+.m { height: 10px; background-color: blue; }
+.b { border: 2px solid orange; }
+</style>
+<!-- Absolutely positioned boxes with explicit sizes and paddings instead of layout containment. -->
+<div class=root style="height: 34px"><div class=b style="width: 146px; padding: 10px 0"><div class=m></div></div></div>
+<div class=root style="height: 30px"><div style="width: 150px; padding: 10px 0; background-color: orange"><div class=m></div></div></div>
+<div class=root style="height: 30px"><div style="width: 150px; padding: 10px 0; background-color: orange"><div class=m></div></div></div>
+<div class=root style="height: 30px"><div class=f></div><div class=b style="left: 30px; width: 116px">beside the float</div></div>
+<div class=root style="height: 34px"><div class=b style="width: 116px; height: 30px; padding-left: 30px"><div class=f style="position: absolute; left: 0; top: 0"></div>x</div></div>
+<div class=root style="height: 34px"><div class=b style="width: 146px; height: 30px">x<div style="position: absolute; top: 2px; right: 2px; width: 10px; height: 10px; background-color: purple"></div></div></div>
+<div class=root style="height: 30.21875px"><span style="left: 0; top: 18.21875px">x</span><span style="left: 15.625px; top: 18.21875px">y</span><div class=b style="left: 5.359375px; top: 0">a<br>b</div></div>
+<div class=root style="height: 24px"><div class=b style="width: 146px; height: 20px"></div></div>
+<div class=root style="height: 16px"><div class=b style="width: 146px">visible content</div></div>
+<div class=root style="height: 48px"><div class=b style="width: 136px; padding: 5px"><div class=b style="padding: 10px 0"><div class=m></div></div></div></div>
+<div class=root style="height: 40px"><div class=b style="width: 146px; height: 20px"><div style="height: 38px; width: 10px; background-color: blue"></div></div></div>

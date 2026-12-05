@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 12px; }
+.mc { columns: 2; column-fill: auto; column-gap: 10px; height: 100px; width: 420px; border: 1px solid; margin-bottom: 10px; }
+.fo-content { border: 1px solid green; }
+</style>
+<div class=mc>
+<div style="height: 60px; border: 1px solid blue"></div>
+<svg width="180" height="100" style="display: block"><foreignObject x="0" y="0" width="180" height="100" class=fo><div class=fo-content>one<br>two<br>three<br>four<br>five<br>six<br>seven</div></foreignObject></svg>
+</div>
+<div class=mc>
+<div style="height: 30px; border: 1px solid blue"></div>
+<div style="border: 1px solid">before<svg width="180" height="50" style="vertical-align: top"><foreignObject x="10" y="5" width="160" height="45" class=fo><div class=fo-content>one<br>two<br>three</div></foreignObject></svg>after</div>
+<svg width="180" height="70" style="display: block"><foreignObject x="0" y="10" width="180" height="60" class=fo><div class=fo-content style="columns: 2; column-fill: auto; height: 40px">one<br>two<br>three<br>four<br>five<br>six</div></foreignObject></svg>
+</div>
+<div class=mc>
+<svg width="180" height="150" style="display: block"><foreignObject x="0" y="0" width="180" height="150" class=fo><div class=fo-content>one<br>two<br>three<br>four<br>five<br>six<br>seven<br>eight<br>nine<br>ten<br>eleven</div></foreignObject></svg>
+<div style="height: 20px; border: 1px solid blue"></div>
+</div>

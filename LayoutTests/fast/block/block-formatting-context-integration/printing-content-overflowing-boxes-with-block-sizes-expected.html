@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<style>
+body { margin: 0; }
+.d { border-left: 4px solid; border-top: 2px solid; border-bottom: 2px solid; }
+.pg { height: 799px; contain: size; overflow: hidden; }
+</style>
+<!-- The boxes crossing the page end are clipped on the first page and their remainders placed explicitly after a forced break. -->
+<div class=pg>
+<div class=d style="height: 740px"></div>
+<div class=d style="height: 30px"><div class=d style="height: 100px; margin-left: 100px"></div></div>
+<div class=d style="height: 30px; margin-left: 200px"></div>
+</div>
+<div style="break-before: page; position: relative">
+<div class=d style="position: absolute; top: 0; left: 104px; right: 0; border-top: none; height: 49px"></div>
+<div class=d style="position: absolute; top: 0; left: 200px; right: 0; border-top: none; height: 11px"></div>
+</div>
+<script>if (window.testRunner) testRunner.setPrinting();</script>

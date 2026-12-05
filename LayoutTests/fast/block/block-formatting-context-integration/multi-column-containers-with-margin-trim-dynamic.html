@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 12px; margin: 4px; }
+.cell { display: inline-block; vertical-align: top; width: 190px; margin: 0 4px 4px 0; }
+.mc { columns: 2; column-gap: 8px; border: 2px solid green; }
+p { margin: 10px 0; background-color: lightblue; }
+</style>
+<div class=cell><div class=mc id=a><p>Lorem ipsum dolor sit amet.</p><p>Consectetur adipiscing elit.</p><p>Sed do eiusmod tempor.</p></div></div>
+<div class=cell><div class=mc id=b style="margin-trim: block"><p>Lorem ipsum dolor sit amet.</p><p>Consectetur adipiscing elit.</p></div></div>
+<div class=cell><div class=mc style="margin-trim: block"><p id=c>Lorem.</p><p>Consectetur adipiscing elit.</p><p>Sed do eiusmod tempor.</p></div></div>
+<div class=cell><div style="display: flex; align-items: start"><div class=mc id=d style="width: 180px"><p>Lorem ipsum dolor sit amet.</p><p>Consectetur adipiscing.</p></div></div></div>
+<script>
+document.body.offsetHeight;
+document.getElementById("a").style.marginTrim = "block";
+document.getElementById("b").style.marginTrim = "none";
+document.getElementById("c").firstChild.data = "Lorem ipsum dolor sit amet, consectetur.";
+document.getElementById("d").style.marginTrim = "block-start";
+</script>

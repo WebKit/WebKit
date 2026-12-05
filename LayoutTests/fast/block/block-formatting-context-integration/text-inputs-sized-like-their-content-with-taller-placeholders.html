@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<style>
+body { font: 13px sans-serif; }
+.big::placeholder { font: 30px sans-serif; color: green; }
+.small::placeholder { font: 8px sans-serif; color: green; }
+input { field-sizing: content; padding: 2px; border: 1px solid; margin: 2px; }
+</style>
+<div><input class=big placeholder="tall placeholder"> text</div>
+<div><input class=big style="padding: 0; border: none" placeholder="no padding"> text <input class=big style="height: 0" placeholder="clipped"></div>
+<div><input class=big type=search placeholder="search"> text <input class=big type=search placeholder="search with value" value="v"></div>
+<div><input class=big type=password placeholder="password"> text <input class=big type=number placeholder="12"></div>
+<div><input class=big style="direction: rtl" placeholder="right to left"> text</div>
+<div><input class=big style="height: 20px" placeholder="fixed height"> text <input class=small placeholder="small placeholder"></div>
+<div><input class=big type=email placeholder="block" style="display: block"></div>

@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<style>
+body { font: 16px/20px sans-serif; margin: 4px; }
+.container { position: relative; width: 300px; height: 80px; border: 2px solid blue; margin-bottom: 8px; padding: 4px; }
+.flex { display: flex; }
+.abs { position: absolute; border: 1px solid green; padding: 2px; }
+</style>
+<div class="container flex"><div>Item</div><div class="abs" style="top: 5px; right: 10px">Top right</div><div class="abs" style="bottom: 0; left: 30%; width: 40%">Percentages</div></div>
+<div class="container flex" style="justify-content: center; align-items: flex-end"><div class="abs">Static position, centered</div></div>
+<div class="container flex" style="flex-direction: column; align-items: center"><div class="abs" style="top: 0; bottom: 0; left: 0; right: 0; margin: auto; width: 150px; height: 30px">Auto margins</div></div>
+<div class="container flex"><div class="abs" style="left: 10px; top: 10px; width: 200px">Outer<div class="abs" style="left: 20px; top: 30px">Nested out-of-flow box</div></div></div>
+<div class="container flex"><div style="width: 100px">In a flex item <div class="abs" style="top: 40px; left: 140px; width: 30px; height: 20px; background: orange; padding: 0"></div></div></div>
+<div class="container" style="display: -webkit-box; -webkit-box-orient: vertical"><div>First child</div><div class="abs" style="left: 120px">Static block position</div><div>Last child</div></div>
+<table class="container" style="border-spacing: 0"><tr><td>Cell</td></tr><div class="abs" style="right: 0; top: 20px">In a table</div></table>

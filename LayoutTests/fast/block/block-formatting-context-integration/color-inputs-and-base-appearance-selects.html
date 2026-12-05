@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 16px; }
+div { margin: 6px; }
+.base, .base::picker(select) { appearance: base-select; }
+</style>
+<div>Color <input type="color" value="#00ff00"> input <input type="color" value="#0000ff" style="width: 60px; height: 30px"> in a line</div>
+<div style="font-size: 24px">Bigger <input type="color" value="#ff8800"> text</div>
+<div>Select <select class="base"><option>first option</option><option>second</option></select> with base appearance</div>
+<div>List box <select class="base" multiple size="3"><option>one</option><option>two</option><option>three</option></select> rows</div>
+<div style="float: left; border: 1px solid green">Float <input type="color"> <select class="base"><option>pick</option></select></div>

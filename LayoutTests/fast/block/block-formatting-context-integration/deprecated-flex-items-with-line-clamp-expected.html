@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<style>
+body { font: 16px/20px sans-serif; margin: 4px; }
+.clamp { overflow: hidden; width: 300px; border: 2px solid blue; margin-bottom: 6px; }
+.item { border: 1px solid green; padding: 2px; margin-top: 6px; height: 20px; }
+.item:first-child { margin-top: 3px; }
+</style>
+<!-- Plain blocks with explicit heights, line breaks and typed ellipses replace the clamped deprecated flex boxes. -->
+<div class="clamp" style="height: 40px">One two three four five six seven eight<br>nine ten eleven twelve thirteen fourteen&hellip;</div>
+<div class="clamp" style="height: 78px"><div class="item" style="height: 40px">One<br>Two</div><div class="item">Three&hellip;</div></div>
+<div class="clamp" style="height: 40px; padding: 4px">One two three four five six seven eight<br>nine ten eleven twelve thirteen fourteen&hellip;<br>fifteen sixteen seventeen</div>
+<div class="clamp" style="height: 100px"><div class="item" style="height: 62px"><div>One</div><div style="border: 1px solid orange">Two<br>Three</div></div><div class="item">Four&hellip;</div></div>
+<div class="clamp" style="height: 26px"><div class="item" style="width: 30.25px">O&hellip;</div></div>
+<div class="clamp" style="width: 396px; height: 40px">In a flex item, one two three four five six seven eight<br>nine ten eleven twelve thirteen</div>
+<div class="clamp" style="height: 84px"><div class="item" style="height: 40px">Flex item one two three four five six<br>seven eight nine ten eleven twelve&hellip;<br>thirteen fourteen</div><div class="item">After</div></div>

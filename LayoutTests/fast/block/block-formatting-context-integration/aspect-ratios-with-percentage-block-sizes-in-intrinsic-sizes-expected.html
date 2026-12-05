@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<style>
+.root { display: flow-root; margin-bottom: 4px; }
+.box { border: 1px solid blue; }
+.ratio { background: rgba(0, 128, 0, 0.5); }
+</style>
+<!-- Explicit widths and heights instead of aspect-ratio boxes with percentage heights in min-content and max-content boxes. -->
+<div class="root"><div class="box" style="width: 50px; height: 50px"><div class="ratio" style="height: 50px"></div></div></div>
+<div class="root"><div class="box" style="width: 60px; height: 60px"><div class="ratio" style="height: 30px"></div></div></div>
+<div class="root"><div class="box" style="width: 40px; height: 80px"><div class="ratio" style="height: 40px"></div></div></div>
+<div class="root"><div class="box" style="width: 200px; height: 80px"><div class="ratio" style="height: 20px"></div></div></div>
+<div class="root"><div class="box" style="width: 35px; height: 50px"><div class="ratio" style="height: 35px"></div></div></div>
+<div class="root"><div class="box" style="width: 30px; height: 50px"><div class="ratio" style="height: 30px"></div></div></div>
+<div class="root"><div class="box" style="width: 25px; height: 50px">text<div class="ratio" style="height: 25px"></div></div></div>
+<div class="root"><div class="box" style="width: 0"></div></div>
+<div class="root"><div class="box" style="width: 50px; height: 50px; padding: 5px; box-sizing: border-box"><div class="ratio" style="height: 38px"></div></div></div>
+<div class="root"><div class="box" style="float: left; width: 30px; height: 30px"><div class="ratio" style="height: 30px"></div></div></div>
+<div class="root" style="height: 40px"><div class="ratio" style="width: 120px; height: 40px"></div></div>

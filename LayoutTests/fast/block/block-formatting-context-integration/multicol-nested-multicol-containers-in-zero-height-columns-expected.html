@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<style>
+body { margin: 0; }
+.outer { width: 300px; height: 100px; margin-bottom: 10px; }
+.spanner { height: 50px; background-color: green; }
+/* No columns: each column piece of the orange box and its blue content is an explicitly sized box. */
+.row { display: flex; }
+.row > div { width: 100px; }
+.inner { background-color: orange; }
+.content { width: 50px; background-color: blue; }
+</style>
+<div class=outer><div class=spanner></div><div style="width: 100px; padding-top: 1px"><div class=inner style="height: 25px"><div class=content style="height: 20px"></div></div></div></div>
+<div class=outer><div class=spanner></div><div style="width: 100px; padding-top: 1px"><div class=inner style="height: 25px"><div class=content style="height: 20px"></div></div></div></div>
+<div class=outer style="height: auto"><div class=spanner></div><div class=row style="height: 9px"><div style="padding-top: 1px"><div class=inner style="height: 8px"><div class=content style="height: 8px"></div></div></div><div><div class=inner style="height: 9px"><div class=content style="height: 9px"></div></div></div><div><div class=inner style="height: 8px"><div class=content style="height: 3px"></div></div></div></div><div class=spanner></div></div>

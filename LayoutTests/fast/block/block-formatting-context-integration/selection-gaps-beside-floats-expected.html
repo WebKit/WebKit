@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<style>
+.container { display: flow-root; width: 300px; margin-bottom: 10px; }
+.left { float: left; width: 60px; height: 50px; border: 2px solid green; }
+.right { float: right; width: 60px; height: 50px; border: 2px solid green; }
+.gap { height: 20px; }
+.highlight { position: absolute; z-index: -1; background-color: rgb(179, 215, 254); }
+</style>
+<!-- Backgrounds in the selection highlight color replace the selection. -->
+<div class="highlight" style="left: 72px; top: 8px; width: 720px; height: 56px"></div>
+<div class="highlight" style="left: 8px; top: 64px; width: 236px; height: 66px"></div>
+<div class="highlight" style="left: 72px; top: 130px; width: 720px; height: 48px"></div>
+<div class="highlight" style="left: 72px; top: 178px; width: 125px; height: 18px"></div>
+<div class="container"><div class="left"></div><div>first line</div><div class="gap"></div><div>after the gap</div></div>
+<div class="container"><div class="right"></div><div>first line</div><div class="gap"></div><div>after the gap</div></div>
+<div class="container"><div class="left"></div><div><div>nested line</div><div class="gap"></div><div>nested after the gap</div></div></div>

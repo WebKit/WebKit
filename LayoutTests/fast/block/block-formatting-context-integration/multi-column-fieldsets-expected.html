@@ -1,0 +1,18 @@
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 12px; margin: 5px; }
+fieldset { width: 220px; margin: 0 0 6px 0; padding: 4px; border: 3px solid green; }
+legend { background-color: lightblue; }
+.row { display: flex; column-gap: 10px; }
+.row > div { width: 105px; }
+.narrow .row > div { width: 70px; }
+.box { height: 30px; background-color: orange; }
+</style>
+<!-- Columns replaced by flex rows of fixed-width boxes with explicit line breaks. -->
+<fieldset><legend>Balanced</legend><div class="row"><div>Lorem ipsum dolor sit<br>amet, consectetur<br>adipiscing elit, sed<br>do eiusmod tempor</div><div>incididunt ut labore<br>et dolore magna<br>aliqua.</div></div></fieldset>
+<fieldset class="narrow" style="position: absolute; left: 631px; top: 82px; width: 150px"><legend>Floating</legend><div class="row"><div class="box"></div><div class="box" style="background-color: blue"></div></div></fieldset>
+<div><fieldset class="narrow" style="display: inline-block; vertical-align: top; width: 150px"><legend>Inline-block</legend><div class="row"><div>Lorem ipsum<br>dolor sit amet,</div><div>consectetur<br>adipiscing elit.</div></div></fieldset> after</div>
+<div style="position: relative; height: 70px"><fieldset class="narrow" style="position: absolute; left: 250px; top: 0; width: 150px"><legend>Out-of-flow</legend><div class="row"><div>Lorem ipsum<br>dolor sit amet,</div><div>consectetur<br>adipiscing elit.</div></div></fieldset></div>
+<fieldset><legend>Column spanner</legend><div class="row"><div>Lorem ipsum dolor sit</div><div>amet.</div></div><div style="background-color: yellow">Spanning</div><div class="row"><div>Consectetur<br>adipiscing elit, sed</div><div>do eiusmod tempor.</div></div></fieldset>
+<fieldset style="direction: rtl"><legend style="margin-inline-start: 10px">Right to left</legend><div class="row"><div>Lorem ipsum dolor sit<br>amet, consectetur</div><div>adipiscing elit.</div></div></fieldset>
+<fieldset><legend>Shrink-to-fit with a long legend</legend>Lorem ipsum.</fieldset>
+<div style="position: relative; height: 70px"><fieldset style="width: 200px; border-bottom-width: 2px"><legend>In columns</legend><div class="row"><div style="width: 95px">Lorem ipsum dolor<br>sit amet,<br>consectetur<br>adipiscing elit, sed</div><div style="width: 95px">do eiusmod tempor<br>incididunt ut labore<br>et dolore magna<br>aliqua.</div></div></fieldset><div style="position: absolute; left: 255px; top: 0; width: 214px; height: 1px; background-color: green"></div></div>

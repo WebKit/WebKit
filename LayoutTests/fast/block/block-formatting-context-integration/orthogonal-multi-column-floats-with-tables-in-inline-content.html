@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<style>
+body { margin: 0; font-family: -apple-system; font-size: 10px; line-height: 12px; }
+.container { width: 380px; margin-bottom: 10px; }
+.mc { width: 120px; height: 180px; columns: 3; column-fill: auto; column-gap: 6px; border: 1px solid; float: left; margin: 0 6px 6px 0; }
+.lr { writing-mode: vertical-lr; }
+.rl { writing-mode: vertical-rl; }
+td { border: 1px solid blue; }
+</style>
+<div class=container><div class="mc lr"><table><tr><td>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore.</td></tr><tr><td>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore.</td></tr></table></div>Text beside the float. Text beside the float. Text beside the float.</div>
+<div class=container><div class="mc rl"><table><tr><td>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore.</td></tr><tr><td>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore.</td></tr></table></div>Text beside the float. Text beside the float. Text beside the float.</div>
+<div class=container>Text before the float. <div class="mc lr"><table style="border-spacing: 5px"><tr><td>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore.</td><td>Lorem ipsum dolor sit amet.</td></tr><tr><td colspan=2>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore.</td></tr></table></div>Text after the float.</div>

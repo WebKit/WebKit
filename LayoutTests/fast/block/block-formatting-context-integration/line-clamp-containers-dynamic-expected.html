@@ -1,0 +1,15 @@
+<!DOCTYPE html><html><head><style>
+body { font: 10px/12px monospace; }
+.clamp { line-clamp: 2; width: 180px; border: 1px solid; margin: 2px; float: left; }
+p { margin: 3px 0; background: lightblue; }
+</style>
+</head><body><div class="clamp" id="more" style="line-clamp: 4;"><p>one</p><div><p>two</p><p>three</p></div><p>four <span style="display: inline-block">inline-block</span></p></div>
+<div class="clamp" id="fewer" style="line-clamp: 2;"><p>one</p><div><p>two</p><p>three</p></div><p>four</p><p>five</p></div>
+<div class="clamp" id="none" style="line-clamp: none;"><p>one</p><div><p>two three four five six seven</p></div><p>four</p></div>
+<div class="clamp"><p>one</p><p id="text">two two two two two two two two two two two two</p><p>three</p></div>
+<div class="clamp" id="auto" style="line-clamp: auto; max-height: 60px;"><p>one</p><p>two</p><p>three</p><p>four</p></div>
+<div class="clamp" id="width" style="width: 100px;"><p>text that wraps once the box gets narrower</p><p>after</p></div>
+
+
+
+</body></html>

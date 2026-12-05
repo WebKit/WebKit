@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<style>
+body { font: 16px/20px serif; }
+div { position: absolute; white-space: nowrap; }
+.root { box-sizing: border-box; width: 202px; border: 1px solid; }
+.l { color: green; font-size: 77.0833969116211px; line-height: normal; }
+.s { display: inline-block; width: 42.875px; }
+.w { display: inline-block; width: 55.671875px; }
+</style>
+<!-- Absolutely positioned big letters at the initial letter font size and positioned lines (inline-block spacers for the
+     letter width) replace the initial letters. -->
+<div class=root style="left: 8px; top: 8px; height: 118.421875px"></div>
+<div class=root style="left: 216px; top: 8px; height: 114.84375px"></div>
+<div class=root style="left: 424px; top: 8px; height: 62px"></div>
+<div class=root style="left: 8px; top: 130.421875px; height: 117.40625px"></div>
+<div class=root style="left: 216px; top: 130.421875px; height: 114.78125px"></div>
+
+<div class=l style="left: 9px; top: -5.4062957763671875px">S</div>
+<div class=l style="left: 9px; top: 51.01557922363281px">S</div>
+<div class=l style="left: 217px; top: -5.4062957763671875px">S</div>
+<div class=l style="left: 217px; top: 51.01557922363281px">S</div>
+<div class=l style="left: 425px; top: -5.4062957763671875px">S</div>
+<div class=l style="left: 9px; top: 117.01557922363281px">A</div>
+<div class=l style="left: 9px; top: 172.4218292236328px">N</div>
+<div class=l style="left: 217px; top: 117.01557922363281px">O</div>
+<div class=l style="left: 217px; top: 173.4999542236328px">N</div>
+
+<div style="left: 9px; top: 9px"><span class=s></span>hort.</div>
+<div style="left: 9px; top: 65.421875px">econd paragraph with its own</div>
+<div style="left: 9px; top: 85.421875px"><span class=s></span>initial letter and more</div>
+<div style="left: 9px; top: 105.421875px"><span class=s></span>text.</div>
+
+<div style="left: 217px; top: 9px"><span class=s></span>hort.</div>
+<div style="left: 217px; top: 65.421875px">econd with a margin and text</div>
+<div style="left: 217px; top: 85.421875px"><span class=s></span>that wraps.</div>
+
+<div style="left: 425px; top: 9px"><span class=s></span>hort.</div>
+<div style="left: 425px; top: 29px"><span class=s></span>no initial letter here but</div>
+<div style="left: 425px; top: 49px"><span class=s></span>text beside the first one</div>
+
+<div style="left: 9px; top: 151.421875px"><span class=w></span>sunk one.</div>
+<div style="left: 9px; top: 206.828125px">ext one with more words to</div>
+<div style="left: 9px; top: 226.828125px"><span class=w></span>wrap around.</div>
+
+<div style="left: 217px; top: 131.421875px"><span class=w></span>ne.</div>
+<div style="left: 217px; top: 187.90625px">ested paragraph with an initial</div>
+<div style="left: 217px; top: 207.90625px"><span class=w></span>letter.</div>

@@ -1,0 +1,21 @@
+<!DOCTYPE html><html><head><style>
+.root { display: flow-root; width: 250px; background: lightgray; font-family: monospace; font-size: 10px; line-height: 12px; }
+.c { background: silver; margin-bottom: 5px; }
+span { background: rgba(0, 0, 255, 0.2); }
+</style>
+</head><body><div class="root" id="resized" style="width: 200px;">
+  <div class="c">text <span id="offset" style="position: relative; top: 15px;">moves down</span> after</div>
+  <div class="c">text <span id="text" style="position: relative">grows a lot so that it wraps onto another line</span> after</div>
+  <div class="c">text <span id="gets-layer" style="position: relative; left: 5px;">gets a layer</span> after</div>
+  <div class="c">text <span id="loses-layer" style="position: static; left: 10px;">loses its layer</span> after</div>
+  <div class="c">text <span id="opacity" style="opacity: 1;">gets opaque</span> after</div>
+  <div id="before" style="height: 30px;"></div>
+  <div class="c"><span style="position: relative; top: 4px">moved by the content before</span></div>
+</div>
+<div class="root" style="position: relative; height: 40px">
+  text <span id="becomes-container" style="position: relative;">stops being a containing block and becomes one again<span style="position: absolute; top: 12px; left: 0">absolute</span></span>
+</div>
+
+
+
+</body></html>

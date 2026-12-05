@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<style>
+body { font: 12px/14px monospace; margin: 4px; }
+meter, progress { position: absolute; margin: 0; }
+.c { position: relative; width: 420px; outline: 1px solid blue; }
+.c span { position: absolute; white-space: pre; }
+.gap { height: 4px; }
+</style>
+<!-- Controls and text placed with explicit absolute offsets instead of block, float and line layout. -->
+<div class="c" style="height: 16px"><meter value="0.3" style="left: 2px; top: 2px"></meter><meter min="0" max="10" low="3" high="7" value="8" style="left: 66px; top: 2px"></meter><progress value="40" max="100" style="left: 130px; top: 2px"></progress></div>
+<div class="gap"></div>
+<div class="c" style="height: 34px"><meter value="0.6" style="left: 2px; top: 2px; width: 150px; height: 30px"></meter><progress value="20" max="100" style="left: 156px; top: 2px; width: 200px; height: 10px"></progress></div>
+<div class="gap"></div>
+<div class="c" style="height: 28px"><meter value="0.5" style="left: 2px; top: 0"></meter><progress value="70" max="100" style="left: 298px; top: 16px">after</progress><span style="left: 0; top: 14px">after</span></div>
+<div class="gap"></div>
+<div class="c" style="height: 18.953125px"><span style="left: 0; top: 4.953125px">baseline </span><meter value="0.4" style="left: 66.796875px; top: 2px"></meter><span style="left: 128.8125px; top: 4.953125px"> text </span><progress value="50" max="100" style="left: 174.015625px; top: 2px"></progress></div>
+<div class="gap"></div>
+<div class="c" style="height: 16px"><meter value="0.4" style="appearance: none; width: 80px; height: 12px; border: 1px solid; left: 2px; top: 2px"></meter><progress value="30" max="100" style="appearance: none; width: 80px; border: 1px solid; left: 86px; top: 2px"></progress></div>

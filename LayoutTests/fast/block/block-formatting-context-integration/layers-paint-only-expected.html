@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<style>
+.root { position: relative; width: 400px; height: 419px; background: lightgray; margin-bottom: 10px; }
+.root > div { position: absolute; left: 0; width: 400px; }
+.box { background: rgba(0, 128, 0, 0.5); padding: 4px; }
+.root > .box, .p > .box { left: 20px; width: 352px; }
+.p > .box { position: absolute; top: 0; }
+</style>
+<!-- Every box absolutely positioned at its resolved offset instead of margins collapsing around and through layers. -->
+<div class="root">
+  <div class="box" style="top: 10px; opacity: 0.6">opacity</div>
+  <div class="box" style="top: 46px; transform: translateX(20px) rotate(3deg)">transform</div>
+  <div class="box" style="top: 82px; filter: hue-rotate(90deg)">filter</div>
+  <div class="box" style="top: 118px; will-change: transform">will-change</div>
+  <div class="box" style="top: 154px; mix-blend-mode: multiply">mix-blend-mode</div>
+  <div class="p" style="top: 210px; height: 26px; opacity: 0.8"><div class="box" style="transform: scale(0.8)">margins collapse through layers</div></div>
+  <div class="p" style="top: 251px; height: 46px; transform: translateY(5px)"><div class="box" style="top: 10px">flow-root with a transform</div></div>
+  <div style="top: 312px; display: flex; height: 46px; opacity: 0.7; transform: rotate(-2deg)"><span class="box" style="margin: 10px 20px">flex container</span><span class="box" style="margin: 10px 20px">with a layer</span></div>
+  <div class="box" style="top: 383px">after</div>
+</div>

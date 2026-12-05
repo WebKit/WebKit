@@ -1,0 +1,8 @@
+<!DOCTYPE html>
+<style>
+body { font: 16px/20px sans-serif; }
+.flex { display: flex; width: 400px; border: 2px solid blue; margin-bottom: 8px; align-items: flex-start; }
+.item { flex: 1; border: 1px solid green; margin: 4px 6px; }
+</style>
+<div class="flex"><div class="item" style="line-clamp: 2">One<br>Two<br>Three<br>Four</div><div class="item" style="max-lines: 1; continue: discard">One<br>Two</div><div class="item" style="line-clamp: auto; max-height: 50px">One<br>Two<br>Three<br>Four</div><div class="item" style="line-clamp: 3"><div>One</div><div>Two<br>Three<br>Four</div></div></div>
+<div class="flex"><div class="item" style="line-clamp: 2">One</div><div class="item" style="line-clamp: 2; text-box-trim: trim-end; line-height: 40px">One<br>Two<br>Three</div></div>

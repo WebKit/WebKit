@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<style>
+body { font: 16px/20px sans-serif; margin: 4px; }
+math { font-size: 20px; }
+.b { border: 1px solid green; padding: 2px; }
+</style>
+<p><math><mi>x</mi><mo>+</mo><mn>2</mn><mo>=</mo><mi>y</mi></math></p>
+<math display="block"><mfrac><mi>a</mi><mrow><mi>b</mi><mo>+</mo><mn>1</mn></mrow></mfrac></math>
+<p><math><mtext class="b">Text in mtext</mtext><mspace width="10px"></mspace><mtext><div class="b" style="width: 120px; margin: 0 auto">Block in mtext</div></mtext></math></p>
+<p style="width: 200px"><math><mtext><div class="b" style="margin-left: 20px; margin-right: 40px">A block in a token wider than its content allows, which wraps</div></mtext></math></p>
+<p><math><mtext style="width: 300px; background: lightgray"><div class="b" style="width: 120px; margin: 0 auto">Auto margins</div></mtext></math></p>
+<p><math><mtext style="width: 300px; background: lightgray; text-align: -webkit-right"><div class="b" style="width: 120px; margin-right: 10px">-webkit-right</div></mtext></math></p>
+<math display="block" style="text-align: -webkit-center"><mtext><div class="b" style="width: 100px">Not centered</div></mtext><msqrt><mi>z</mi></msqrt></math>

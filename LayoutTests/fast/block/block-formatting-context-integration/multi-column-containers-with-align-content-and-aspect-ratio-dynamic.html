@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 12px; margin: 4px; }
+.cell { display: inline-block; vertical-align: top; width: 190px; margin: 0 4px 4px 0; }
+.mc { columns: 2; column-gap: 8px; border: 2px solid green; }
+h4 { column-span: all; margin: 0; background-color: lightblue; }
+p { margin: 0; }
+</style>
+<div class=cell><div style="display: grid; height: 90px"><div class=mc id=a style="align-content: end">Lorem ipsum.</div></div></div>
+<div class=cell><div class=mc id=b style="height: 80px; align-content: center">Lorem ipsum.</div></div>
+<div class=cell><div class=mc style="height: 120px; align-content: end"><p id=c>Lorem.</p><h4>Spanner</h4><p>Sed do eiusmod tempor.</p></div></div>
+<div class=cell><div class=mc id=d style="width: 100px; aspect-ratio: 2 / 1; column-fill: auto">Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore.</div></div>
+<div class=cell><div style="display: grid; height: 90px"><div class=mc id=e style="align-content: center">Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor.</div></div></div>
+<script>
+document.body.offsetHeight;
+document.getElementById("a").firstChild.data = "Lorem ipsum dolor sit amet, consectetur adipiscing elit.";
+document.getElementById("b").firstChild.data = "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor.";
+document.getElementById("c").firstChild.data = "Lorem ipsum dolor sit amet, consectetur.";
+document.getElementById("d").style.width = "180px";
+document.getElementById("e").firstChild.data = "Lorem ipsum dolor sit amet.";
+</script>

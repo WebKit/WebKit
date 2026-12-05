@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 12px; margin: 4px; }
+.box { border: 1px solid gray; margin-bottom: 4px; display: flow-root; }
+.mc { columns: 2; column-gap: 8px; border: 2px solid green; writing-mode: vertical-rl; }
+h4 { column-span: all; margin: 0; background-color: lightblue; }
+p { margin: 0; }
+</style>
+<div class=box><div class=mc style="height: 120px">Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt.</div></div>
+<div class=box><div class=mc style="height: 120px; width: 60px; column-fill: auto"><p>Lorem ipsum dolor sit amet, consectetur.</p><h4>Spanner</h4><p>Sed do eiusmod tempor incididunt.</p></div></div>
+<div class=box><div class=mc style="height: 100px; float: left">Lorem ipsum dolor sit amet, consectetur adipiscing.</div>Text beside the orthogonal multi-column float.</div>
+<div class=box>Text <div class=mc style="height: 80px; display: inline-block">Lorem ipsum dolor sit amet.</div> after.</div>
+<div class=box style="direction: rtl"><div class=mc style="height: 90px; writing-mode: vertical-lr">Lorem ipsum dolor sit amet, consectetur adipiscing elit.</div></div>
+<div class=box><div class=mc>Lorem ipsum dolor.</div><div class=mc style="float: left">Sit amet.</div></div>

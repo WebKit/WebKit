@@ -1,0 +1,8 @@
+<!DOCTYPE html>
+<style>
+body { font: 16px/20px sans-serif; }
+.mc { display: inline-block; border: 2px solid blue; width: 200px; columns: 2; column-gap: 10px; vertical-align: baseline; }
+</style>
+Before <div class="mc">Text in an inline-block multi-column container, balanced.</div> after.
+<p>Before <div class="mc" style="width: auto; column-width: 60px">Shrink to fit.</div> after.</p>
+<p>Before <div class="mc">Before the spanner.<div style="column-span: all; background-color: lightgray">Spanner</div>After it.</div> after.</p>

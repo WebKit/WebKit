@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<style>
+.mc { columns: 3; column-gap: 10px; width: 320px; border: 1px solid; margin-bottom: 8px; font: 12px/16px monospace; }
+.s { column-span: all; background: silver; }
+.b { height: 30px; background: lightblue; }
+</style>
+<div class="mc">text before the spanner that fills a few lines in the columns<div class="s">a spanner with text</div>text after the spanner in the columns again</div>
+<div class="mc"><div class="b"></div><div class="s" style="margin: 10px 20px; padding: 5px; border: 2px solid green">spanner with margins, border and padding</div><div class="b"></div></div>
+<div class="mc"><div class="s"><div class="b" style="width: 50%"></div><p style="margin: 5px">block children</p></div></div>
+<div class="mc"><div class="b"></div><div class="s" style="height: 40px">fixed height</div><div class="s">two in a row</div><div class="b"></div></div>
+<div class="mc"><div class="s"><span style="float: left; width: 30px; height: 30px; background: orange"></span>a float in the spanner</div><div class="b"></div></div>
+<div class="mc" style="height: 120px; column-fill: auto"><div class="b"></div><div class="s">spanner in a multicol with a height</div><div class="b"></div></div>

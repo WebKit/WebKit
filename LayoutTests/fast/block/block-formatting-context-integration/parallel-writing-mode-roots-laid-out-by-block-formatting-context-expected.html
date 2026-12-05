@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<style>
+.c { border: 1px solid; margin: 4px; font: 12px/16px monospace; display: inline-block; vertical-align: top; position: relative; height: 150px; }
+.c > * { position: absolute; }
+.l { writing-mode: vertical-lr; border: 2px solid green; padding: 2px; }
+.r { writing-mode: vertical-rl; border: 2px solid blue; padding: 1px; }
+.t { width: 16px; height: 150px; top: 0; }
+.b { width: 10px; background: silver; }
+</style>
+<!-- Writing mode roots placed and sized explicitly with absolute positioning. -->
+<div class="c" style="width: 98px"><div class="t" style="writing-mode: vertical-rl; left: 82px">before</div><div class="l" style="left: 21px; top: 3px; width: 48px; height: 136px">vertical-lr in vertical-rl with text that wraps</div><div class="t" style="writing-mode: vertical-rl; left: 0">after</div></div>
+<div class="c" style="width: 82px"><div class="l" style="left: 29px; top: 3px; width: 40px; height: 136px">fixed width</div><div class="l" style="left: 0; top: 10px; width: 16px; height: 122px">auto</div></div>
+<div class="c" style="width: 48px"><div class="r" style="left: 0; top: 0; width: 26px; height: 144px"><div class="b" style="height: 30px"></div>rl in lr</div><div class="t" style="writing-mode: vertical-lr; left: 32px">text</div></div>
+<div class="c" style="width: 200px; height: 50px"><div style="left: 0; top: 0; width: 192px; height: 42px; writing-mode: horizontal-bt; border: 2px solid; padding: 2px">horizontal-bt in horizontal-tb<div class="b" style="width: 40px; height: 10px"></div></div></div>
+<div class="c" style="width: 130px"><div class="l" style="left: 5px; top: 3px; width: 112px; height: 75px; overflow: auto">percentage height with overflow that scrolls when long</div></div>

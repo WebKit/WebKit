@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<style>
+body { font: 14px/18px sans-serif; margin: 4px; }
+p { width: 320px; outline: 1px solid blue; margin: 0 0 40px 0; color: transparent; }
+p::first-letter { color: green; }
+.drop::first-letter { -webkit-initial-letter: 3; }
+.sunk::first-letter { -webkit-initial-letter: 2 3; }
+.raised::first-letter { -webkit-initial-letter: 3 1; }
+.vertical { display: contents; writing-mode: vertical-rl; }
+.vertical-p { writing-mode: vertical-rl; height: 260px; width: auto; }
+.horizontal { display: contents; writing-mode: horizontal-tb; }
+</style>
+<!-- The initial letters take the writing mode of the inline box they are in, which is orthogonal to the paragraph. -->
+<p class=drop><span class=vertical><b>Orthogonal initial letter</b> with more text after it to wrap around the letter over a few lines of the paragraph.</span></p>
+<p class=sunk><span class=vertical><b>Sunken orthogonal letter</b> with more text after it to wrap around the letter over a few lines.</span></p>
+<p class=raised><span class=vertical><b>Raised orthogonal letter</b> with more text after it to wrap around the letter over a few lines.</span></p>
+<p class="drop vertical-p"><span class=horizontal><b>Horizontal letter</b> in a vertical paragraph with more text to wrap around it.</span></p>

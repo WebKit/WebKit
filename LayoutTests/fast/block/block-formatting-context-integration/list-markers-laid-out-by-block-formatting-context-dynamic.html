@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<style>
+ol, ul { width: 300px; border: 1px solid; margin: 0 0 4px 60px; padding-left: 30px; font: 14px/18px monospace; }
+</style>
+<ol><li id="value">value</li><li>next</li></ol>
+<ul><li id="type">type</li></ul>
+<ol><li id="font">font size</li></ol>
+<ul><li id="text"><span>first line</span></li></ul>
+<ol id="list"><li>one</li></ol>
+<script>
+document.body.offsetHeight;
+document.getElementById("value").value = 12345;
+document.getElementById("type").style.listStyleType = "'*** '";
+document.getElementById("font").style.fontSize = "24px";
+document.getElementById("text").firstChild.firstChild.data = "a longer first line that wraps onto a second line of text in the item";
+document.getElementById("list").appendChild(document.createElement("li")).textContent = "two";
+</script>

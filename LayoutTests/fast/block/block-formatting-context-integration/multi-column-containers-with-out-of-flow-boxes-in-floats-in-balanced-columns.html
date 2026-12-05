@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 12px; margin: 4px; }
+.cell { display: inline-block; vertical-align: top; width: 190px; margin: 0 4px 4px 0; }
+.mc { columns: 2; column-gap: 8px; border: 2px solid green; }
+.float { float: left; position: relative; width: 40px; border: 1px solid; }
+.abs { position: absolute; background-color: rgba(0, 0, 255, 0.3); }
+</style>
+<div class=cell><div class=mc><div class=float>Float.<div class=abs style="top: 4px; left: 10px; width: 30px">Absolutely positioned in a float.</div></div>Lorem ipsum dolor sit amet, consectetur.</div></div>
+<div class=cell><div class=mc>Lorem ipsum dolor sit amet. <div class=float style="float: right">Float<div class=abs style="width: 30px; height: 60px"></div></div>Consectetur adipiscing elit, sed do.</div></div>
+<div class=cell><div class=mc><div class=float style="padding-top: 10px">Float <span style="position: relative">inline<span class=abs style="top: 0; width: 40px">In an inline box.</span></span></div>Lorem ipsum dolor sit amet, consectetur adipiscing.</div></div>
+<div class=cell><div class=mc><p style="margin: 0">Lorem ipsum dolor.</p><div class=float><div><div class=abs style="bottom: -50px; width: 30px; height: 20px"></div>Nested.</div></div>Sit amet, consectetur.</div></div>

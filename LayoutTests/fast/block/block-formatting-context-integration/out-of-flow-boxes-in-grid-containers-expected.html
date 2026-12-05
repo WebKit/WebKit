@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<style>
+body { font: 16px/20px sans-serif; margin: 4px; }
+.grid { position: relative; height: 84px; width: 320px; border: 2px solid blue; padding: 6px; margin-bottom: 8px; }
+.grid > .item { display: inline-block; vertical-align: top; height: 30px; background: lightgray; }
+.abs { position: absolute; box-sizing: border-box; border: 1px solid green; padding: 1px; }
+</style>
+<!-- Blocks with inline-block items replace the grids, and the out-of-flow boxes have explicit offsets and sizes instead of grid areas. -->
+<div class="grid"><div class="item" style="width: 100px; margin-right: 4px"></div><div class="item" style="width: 120px"></div><div class="abs" style="left: 235.03125px; top: 4px; width: 92.96875px; height: 24px">Padding box</div><div class="abs" style="left: 120px; top: 70px; width: 70.703125px; height: 24px">Grid area</div></div>
+<div class="grid"><div class="abs" style="left: 186.078125px; top: 66px; width: 69.828125px; height: 24px">Centered</div><div class="abs" style="left: 299.53125px; top: 40px; width: 32.46875px; height: 24px">End</div><div class="abs" style="left: 0; top: 0; width: 37.796875px; height: 24px">Start</div></div>
+<div class="grid"><div class="abs" style="left: 6px; top: 40px; width: 224px; height: 56px">Stretched in the area</div><div class="abs" style="left: 159px; top: 6px; width: 106px; height: 24px">Auto margins</div></div>
+<div class="grid"><div class="item" style="width: 100px">Item <div class="abs" style="left: 6px; top: 20px; width: 98.25px; height: 24px">From an item</div></div></div>
+<div class="grid" style="direction: rtl"><div class="item" style="width: 100px"></div><div class="abs" style="left: 5px; top: 40px; width: 84.9375px; height: 24px">Right to left</div><div class="abs" style="left: 30.859375px; top: 0; width: 67.140625px; height: 24px">Self start</div></div>

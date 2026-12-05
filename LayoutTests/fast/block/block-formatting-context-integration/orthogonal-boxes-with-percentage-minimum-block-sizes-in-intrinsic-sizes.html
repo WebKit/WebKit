@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<style>
+body { font: 10px/12px monospace; margin: 4px; }
+.row { clear: both; padding: 4px 0; }
+.shrink { float: left; border: 4px solid orange; border-style: none solid; margin-right: 8px; }
+.inline { display: inline-block; vertical-align: top; border: 4px solid orange; border-style: none solid; margin-right: 8px; }
+.v { writing-mode: vertical-rl; width: 30px; height: 20px; background-color: rgba(0, 0, 255, 0.3); }
+.h { width: 20px; height: 30px; background-color: rgba(0, 128, 0, 0.3); }
+</style>
+<div class=row><div class=shrink><div class=v style="min-width: calc(80px + 0%)">a</div></div><div class=shrink><div class=v style="min-width: calc(60px + 10%)">b</div></div><div class=shrink><div class=v style="min-width: 200%">c</div></div><div class=shrink><div class=v style="min-width: calc(50% + 40px); box-sizing: border-box; padding-left: 6px">d</div></div></div>
+<div class=row><div class=inline><div class=v style="min-width: calc(70px + 5%)">e</div></div><div class=inline><div class=v style="min-width: 70px">f</div></div></div>
+<div class=row style="writing-mode: vertical-lr; height: 160px"><div class=shrink style="border-style: solid none"><div class=h style="min-height: calc(90px + 0%)">g</div></div><div class=shrink style="border-style: solid none"><div class=h style="min-height: 150%">h</div></div></div>

@@ -1,0 +1,8 @@
+<!DOCTYPE html>
+<style>body { font-family: monospace; font-size: 12px; } .root { width: 300px; height: 60px; margin: 4px; border: 1px solid; } .b { display: block; }</style>
+<!-- Final state with in-flow controls of explicit sizes placed with margins instead of out-of-flow insets. -->
+<div class="root" style="width: 200px"><input type="range" class="b" style="margin: 7px 0 0 7px; width: 129px; height: 16px"></div>
+<div class="root"><input type="range" class="b" style="margin: 7px 0 0 7px; width: 129px; height: 16px" value="90"></div>
+<div class="root"><input type="range" class="b" style="margin: 7px 0 0 7px; width: 286px; height: 16px"></div>
+<div class="root"><select class="b" style="margin: 2px 0 0 10px; width: 144px; height: 20px"><option>a much longer option</option></select></div>
+<div class="root"><select class="b" style="margin: 2px 0 0 232px; width: 68px; height: 20px"><option>moved</option></select></div>

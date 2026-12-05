@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<style>
+.before { position: absolute; left: 8px; width: 200px; height: 160px; background: green; }
+.column { position: absolute; left: 218px; width: 200px; }
+p { margin: 0; }
+.drop::first-letter { -webkit-initial-letter: 2 4; padding-right: 0.1em; }
+.raised::first-letter { -webkit-initial-letter: 3 2; padding-right: 0.1em; }
+</style>
+<!-- The paragraphs are absolutely positioned at the top of the second column instead of being pushed there by the column break. -->
+<div class="before" style="top: 8px"></div><div class="column" style="top: 8px"><p class="drop">Example with a sunken initial letter and the lines alongside it, which go to the next column with it.</p></div>
+<div class="before" style="top: 218px"></div><div class="column" style="top: 218px"><p class="raised">Example with a raised initial letter and the lines alongside it, which go to the next column with it.</p></div>

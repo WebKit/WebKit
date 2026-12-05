@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<style>
+body { font: 16px/20px sans-serif; }
+.mc { border: 2px solid blue; margin: 8px 0; width: 360px; columns: 2; column-gap: 10px; }
+td { border: 1px solid gray; }
+</style>
+<div class="mc"><div>Before the table</div><table><tr><td>Row 1</td></tr><tr><td>Row 2</td></tr><tr><td>Row 3</td></tr><tr><td>Row 4</td></tr><tr><td>Row 5</td></tr><tr><td>Row 6</td></tr></table><div>After the table</div></div>
+<div class="mc" style="column-fill: auto; height: 90px"><div>Before the table</div><table><tr><td>Row 1</td></tr><tr><td>Row 2</td></tr><tr><td>Row 3</td></tr><tr><td>Row 4</td></tr><tr><td>Row 5</td></tr></table></div>
+<div class="mc"><div style="display: flex; gap: 10px"><div>Flex 1</div><div>Flex 2</div></div>Text after the flex container, which goes on into the next column.</div>
+<div class="mc">Text before the grid container in the first column.<div style="display: grid; grid-template-columns: 1fr 1fr"><div>G1</div><div>G2</div></div>Text after the grid container.</div>
+<div class="mc">Text <button>Button</button> and <select><option>Select</option></select> controls in the lines, with more text to balance across.</div>
+<div class="mc"><div style="overflow: hidden; border: 1px solid green">A block formatting context root in the columns with text that breaks across them both.</div></div>
+<div class="mc"><div style="float: left; width: 80px; display: flex; flex-direction: column; background: pink"><div>F1</div><div>F2</div><div>F3</div></div>Text beside a flex float that the render tree lays out in the columns.</div>

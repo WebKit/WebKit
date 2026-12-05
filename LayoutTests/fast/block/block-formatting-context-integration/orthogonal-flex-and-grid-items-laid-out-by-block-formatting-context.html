@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<style>
+body { font: 16px/20px sans-serif; margin: 4px; }
+.c { border: 2px solid blue; margin-bottom: 8px; width: 500px; }
+.flex { display: flex; height: 120px; }
+.grid { display: grid; grid-template-columns: 150px 1fr; grid-template-rows: 100px; }
+.i { border: 1px solid green; padding: 2px; margin: 3px; }
+.v { writing-mode: vertical-rl; }
+.vl { writing-mode: vertical-lr; }
+</style>
+<div class="c flex" style="align-items: flex-start"><div class="i v">Vertical item that wraps in the block size of its container</div><div class="i v" style="height: 50%">Half</div><div class="i vl" style="width: 30%">Percent block size</div></div>
+<div class="c flex" style="flex-direction: column; height: auto"><div class="i v" style="height: 80px">Vertical in a column, one two three</div><div class="i v">Stretched</div></div>
+<div class="c grid"><div class="i v">Vertical in a grid area, one two three four</div><div class="i vl" style="align-self: start; justify-self: center">Aligned</div></div>
+<div class="c grid v" style="height: 160px; grid-template-columns: 70px 1fr; grid-template-rows: 200px 1fr"><div class="i" style="writing-mode: horizontal-tb">Horizontal in a vertical grid, one two three</div><div class="i" style="writing-mode: horizontal-tb; width: 50%">Half the area</div></div>

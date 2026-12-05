@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<style>
+.cb { width: 180px; border: 1px solid black; margin: 0 4px 4px 0; display: inline-block; vertical-align: top; }
+.b { background-color: rgba(0, 128, 0, 0.4); }
+.c { display: inline-block; width: 40px; height: 10px; background-color: rgba(0, 0, 255, 0.4); }
+.f { float: left; width: 50px; height: 20px; background-color: orange; }
+.fr { float: right; width: 30px; height: 20px; background-color: orange; }
+</style>
+<!-- Explicit pixel sizes instead of the intrinsic and min-intrinsic keywords. -->
+<div class=cb><div class=b style="width: 84px"><div class=c></div> <div class=c></div></div></div>
+<div class=cb><div class=b style="width: 180px"><div class=c></div> <div class=c></div> <div class=c></div> <div class=c></div> <div class=c></div></div></div>
+<div class=cb><div class=b style="width: 40px"><div class=c></div> <div class=c></div></div></div>
+<div class=cb><div class=b style="width: 160px; margin-right: 20px"><div class=c></div> <div class=c></div></div></div>
+<div class=cb><div class=b style="width: 160px; margin-left: 20px"><div class=c></div> <div class=c></div></div></div>
+<div class=cb><div class=b style="width: 40px"><div class=c></div> <div class=c></div></div></div>
+<div class=cb><div class=b style="width: 40px"><div class=c></div> <div class=c></div></div></div>
+<div class=cb><div class=b style="height: 28px"><div class=c></div><div style="width: 30px; height: 10px; background-color: blue"></div></div></div>
+<div class=cb><div class=b style="height: 36px"><div class=c></div> <div class=c></div> <div class=c></div> <div class=c></div> <div class=c></div></div></div>
+<div class=cb><div class=b style="height: 18px"><div class=c></div></div></div>
+<div class=cb><div class=b style="height: 28px; padding: 5px; box-sizing: border-box"><div class=c></div></div></div>
+<div class=cb><div class=f></div><div class=b style="width: 84px; overflow: hidden"><div class=c></div> <div class=c></div></div></div>
+<div class=cb><div class=f></div><div class=b style="width: 172px; overflow: hidden"><div class=c></div> <div class=c></div> <div class=c></div> <div class=c></div></div></div>
+<div class=cb><div class=f></div><div class=b style="width: 130px; overflow: hidden"><div class=c></div></div></div>
+<div class=cb><div class=f></div><div class=b style="width: 180px; overflow: hidden"><div class=c></div></div></div>
+<div class=cb><div class=f></div><div class=b style="width: 180px; overflow: hidden"><div class=c></div></div></div>
+<div class=cb><div class=f></div><div class=fr></div><div class=b style="width: 100px; overflow: hidden"><div class=c></div></div></div>
+<div class=cb><div class=b style="height: 30px"><div class=c style="display: block"></div></div><div class=c></div></div>
+<div class=cb><div style="height: 20px"></div><div class=c></div></div>
+<div class=cb><div class=b style="width: 40px; margin: 0 auto"><div class=c></div></div></div>
+<div class=cb><div style="float: left; border: 1px solid blue"><div class=b style="width: 84px"><div class=c></div> <div class=c></div></div><div class=b style="width: 40px"><div class=c></div> <div class=c></div></div></div></div>
+<div class=cb><div class=b style="width: 60px; box-sizing: border-box; padding: 0 10px"><div class=c></div> <div class=c></div></div></div>
+<div class=cb style="writing-mode: vertical-lr; width: auto; height: 120px"><div class=b style="width: 40px"><div class=c></div></div><div class=b style="width: 40px"><div class=c></div> <div class=c></div></div></div>
+<div class=cb><div class=b style="height: 30px; width: 60px"></div></div>
+<div class=cb><div class=b style="width: 84px"><div class=c></div> <div class=c></div><div style="width: 42px; height: 10px; background-color: blue"></div></div></div>
+<div class=cb><div class=b style="width: 150px; margin-right: 30px"><div class=c></div> <div class=c></div></div></div>
+<div class=cb><div class=b style="width: 60px"><div class=c></div> <div class=c></div></div></div>
+<div class=cb style="width: 30px"><div class=b style="width: 0; padding: 0 20px; height: 10px"></div></div>

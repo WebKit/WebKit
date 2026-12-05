@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 12px; margin: 4px; }
+.cell { display: inline-block; vertical-align: top; width: 190px; margin: 0 4px 4px 0; }
+.mc { display: flex; column-gap: 8px; border: 2px solid green; height: 60px; }
+.mc > div { width: 89px; flex-shrink: 0; }
+.mc > .anchor { position: absolute; width: 0; }
+.f { position: absolute; width: 24px; height: 40px; background-color: rgba(0, 0, 255, 0.3); }
+.vertical { writing-mode: vertical-rl; height: 60px; }
+</style>
+<!-- Columns replaced by flex rows with explicit line breaks; out-of-flow boxes, their column fragments and the text overflowing into the next column are explicitly placed boxes. -->
+<div class=cell><div class=mc><div>Lorem ipsum<br>dolor sit amet.</div><div><div class=vertical style="overflow: hidden">Consectetur.</div></div>
+<div class=anchor><div class=vertical style="position: absolute; left: 194px; top: -60px; height: 61.84375px; clip-path: inset(60px 0 0 0)">Consectetur.</div><div class=f style="left: 97px; top: 10px"></div></div></div></div>
+<div class=cell><div class=mc><div>Lorem ipsum<br>dolor sit amet.</div><div><div class=vertical style="overflow: hidden">Consectetur.</div></div>
+<div class=anchor><div class=vertical style="position: absolute; left: 194px; top: -60px; height: 61.84375px; clip-path: inset(60px 0 0 0)">Consectetur.</div><div class=f style="left: 73px; top: 0"></div></div></div></div>
+<div class=cell><div class=mc style="height: 80px"><div>Lorem ipsum<br>dolor sit amet.</div><div><div class=vertical style="height: 80px"><div style="writing-mode: horizontal-tb; width: 40px">Sit amet.</div></div></div>
+<div class=anchor><div class=f style="left: 97px; top: 20px; height: 50px"></div></div></div></div>
+<div class=cell><div class=mc style="writing-mode: vertical-rl; width: 24px; height: 150px"><div style="width: auto; height: 71px">Lorem ipsum<br>dolor sit amet.</div><div style="width: auto; height: 71px"><div style="writing-mode: vertical-lr">Consectetur.</div></div>
+<div class=anchor><div class=f style="left: -24px; top: 0; width: 68px; height: 24px"></div><div class=f style="left: -2px; top: 79px; width: 2px; height: 24px"></div></div></div></div>
+<div class=cell><div class=mc><div>Lorem ipsum<br>dolor sit amet.</div><div><div class=vertical style="overflow: hidden">Consectetur.</div></div>
+<div class=anchor><div class=vertical style="position: absolute; left: 194px; top: -60px; height: 61.84375px; clip-path: inset(60px 0 0 0)">Consectetur.</div><div class=f style="left: 97px; top: 0; width: 30px; height: 30px; writing-mode: vertical-rl">X</div><div class=f style="left: 101px; top: 20px; width: 10px; height: 40px"></div><div class=f style="left: 198px; top: 0; width: 10px; height: 20px"></div></div></div></div>

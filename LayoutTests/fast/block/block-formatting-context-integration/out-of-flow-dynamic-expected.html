@@ -1,0 +1,29 @@
+<!DOCTYPE html><html><head><style>
+.root { display: flow-root; width: 400px; background: lightgray; margin-bottom: 10px; }
+.box { height: 20px; margin: 10px 0; background: lightblue; }
+.abs { position: absolute; width: 30px; height: 10px; background: green; }
+</style>
+</head><body><div class="root">
+  <div class="box" id="first" style="height: 50px;"></div>
+  <div class="abs"></div>
+  <div class="box"></div>
+</div>
+<div class="root" style="position: relative" id="container">
+  <div class="box"></div>
+  <div class="abs" style="right: 0px;"></div><div class="box"></div>
+</div>
+<div class="root">
+  <div class="box"></div>
+  <div class="abs" id="becomesStatic" style="position: static;"></div>
+  <div class="box" id="becomesAbsolute" style="position: absolute; width: 50px;"></div>
+</div>
+<div style="position: relative; height: 60px">
+  <div style="display: flex; flex-direction: column; flex-wrap: wrap; position: absolute; width: 100px">
+    <div style="flex: none; height: 50px; position: relative; background: green"><div></div><div style="position: absolute; top: 5px; width: 10px; height: 10px; background: blue;" id="moves"></div></div>
+    <div id="growsWider" style="width: 50px;"></div>
+  </div>
+</div>
+
+
+
+</body></html>

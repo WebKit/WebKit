@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<style>
+.roots { display: flex; flex-wrap: wrap; gap: 10px; align-items: start; }
+.root { display: flow-root; position: relative; width: 200px; height: 90px; background: lightgray; font-family: monospace; font-size: 10px; line-height: 12px; }
+fieldset { background: lightblue; margin: 0; position: absolute; box-sizing: border-box; }
+legend { background: orange; }
+.i { display: inline-block; vertical-align: top; }
+</style>
+<!-- Block fieldsets at explicit offsets with explicit border-box sizes replace the out-of-flow flex and grid fieldsets; inline-blocks of
+explicit sizes replace the items. -->
+<div class="roots">
+<div class="root"><fieldset style="left: 5px; top: 5px; width: 73.03125px; height: 35.75px"><legend>legend</legend><div class=i style="width: 24.015625px">flex</div><div class=i style="width: 30.015625px">items</div></fieldset></div>
+<div class="root"><fieldset style="left: 5px; top: 5px; width: 190px; height: 35.75px"><legend>stretched</legend><div class=i>flex</div></fieldset></div>
+<div class="root"><fieldset style="left: 56px; top: 31.25px; width: 139px; height: 53.75px"><legend style="height: 20px">tall legend</legend><div class=i style="height: 22px">sized</div></fieldset></div>
+<div class="root"><fieldset style="left: 5px; top: 5px; width: 195px; height: 47.75px"><legend>a legend wider than the content</legend><div class=i>x</div></fieldset></div>
+<div class="root">text more<fieldset style="left: 0; top: 12px; width: 67.015625px; height: 35.75px"><legend>static</legend>position</fieldset></div>
+<div class="root"><fieldset style="left: 5px; top: 5px; width: 47.015625px; height: 35.75px"><legend>grid</legend><div class=i style="width: 14px">a</div><div class=i style="width: 14.015625px">b</div></fieldset></div>
+<div class="root"><fieldset style="left: 10px; top: 10px; width: 180px; height: 70px"><legend style="margin-left: 20px">inset</legend><div class=i style="width: 80.5px; height: 46.25px">a</div><div class=i style="width: 80.5px; height: 46.25px">b</div></fieldset></div>
+<div class="root"><fieldset style="left: 5px; top: 5px; width: 170px; height: 38px; border-width: 6px; padding: 4px"><legend style="text-align: center">centered</legend><div class=i style="width: 75px">a</div><div class=i style="width: 75px">b</div></fieldset></div>
+<div class="root"><fieldset style="left: 5px; top: 5px; width: 73.015625px; height: 25.75px"><div>no legend</div></fieldset></div>
+<div class="root" dir="rtl"><fieldset style="left: 98.984375px; top: 5px; width: 101.015625px; height: 35.75px"><legend>right to left</legend><div>x</div></fieldset></div>
+<div class="root" style="writing-mode: vertical-rl; width: 90px; height: 150px"><fieldset style="left: 54.25px; top: 5px; width: 35.75px; height: 71.015625px"><legend>vertical</legend><div class=i style="height: 26px">a</div><div class=i style="height: 26.015625px">b</div></fieldset></div>
+<div class="root"><fieldset style="left: 5px; top: 5px; width: 59.015625px; height: 35.75px"><legend>column</legend><div>a</div><div style="position: absolute; left: 7.5px; top: 40px; width: 48.015625px">absolute inside</div></fieldset></div>
+</div>

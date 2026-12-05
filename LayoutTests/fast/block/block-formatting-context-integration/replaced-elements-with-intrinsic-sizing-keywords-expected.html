@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<style>
+body { font: 10px/12px monospace; }
+.root { display: inline-block; vertical-align: top; width: 150px; border: 1px solid; margin: 0 2px 4px 0; }
+.r { display: block; background: lightblue; }
+</style>
+<!-- Explicit widths and heights instead of the intrinsic sizing keywords; a positioned box and a margin instead of the float. -->
+<div class="root"><img class="r" style="width: 200px; height: 40px" src="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='40'><rect width='200' height='40' fill='green'/></svg>"></div>
+<div class="root"><img class="r" style="width: 60px; height: 30px; margin-left: 45px" src="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='60' height='30'><rect width='60' height='30' fill='green'/></svg>"></div>
+<div class="root"><img class="r" style="width: 150px; height: 30px" src="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='40'><rect width='200' height='40' fill='green'/></svg>"></div>
+<div class="root"><img class="r" style="width: 80px; height: 40px" src="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='80' height='40'><rect width='80' height='40' fill='green'/></svg>"></div>
+<div class="root"><img class="r" style="width: 50px; height: 20px" src="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='50' height='20'><rect width='50' height='20' fill='green'/></svg>"></div>
+<div class="root"><canvas class="r" width="40" height="20" style="width: 40px; height: 20px; background: green"></canvas></div>
+<div class="root"><svg class="r" style="width: 300px; height: 150px" viewBox="0 0 20 10"><rect width="20" height="10" fill="green"/></svg></div>
+<div class="root"><img class="r" style="width: 60px; height: 30px" src="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg'/>"></div>
+<div class="root" style="height: 30px"><div style="position: absolute; width: 50px; height: 30px; background: orange"></div><img class="r" style="width: 60px; height: 20px; margin-left: 50px" src="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='60' height='20'><rect width='60' height='20' fill='green'/></svg>"></div>

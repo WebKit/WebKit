@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<style>
+body { font: 14px/18px sans-serif; margin: 4px; width: 500px; }
+.b { border: 1px solid green; margin: 4px 10px; }
+</style>
+<fieldset style="writing-mode: vertical-rl; height: 100px; margin: 4px 0"><legend>Vertical</legend>Vertical fieldset content</fieldset>
+<div class="b" style="writing-mode: vertical-lr; aspect-ratio: 2 / 1">Orthogonal root with an aspect ratio</div>
+<div class="b" style="writing-mode: vertical-rl; align-content: center; height: 80px">Orthogonal, aligned content</div>
+<div class="b" style="columns: 2; text-box-trim: trim-both">Multi-column container with text-box-trim, one two three four five six seven eight nine ten eleven twelve</div>
+<div style="display: flex; gap: 6px"><fieldset style="flex: 1"><legend>Flex item</legend>Fieldset in a flex container</fieldset><fieldset style="display: inline-block"><legend>Second</legend>Item</fieldset></div>
+<div>Before <fieldset style="display: inline-block; vertical-align: top"><legend>Inline</legend>Inline-block fieldset</fieldset> after</div>
+<fieldset style="height: 40px"><legend style="font-size: 24px">Tall legend</legend>Fixed block size</fieldset>
+<fieldset style="aspect-ratio: 4 / 1; width: 200px"><legend style="font-size: 24px">Aspect ratio</legend>Content</fieldset>

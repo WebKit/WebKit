@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<style>
+body { font: 14px/18px sans-serif; margin: 4px; width: 400px; }
+.b { border: 1px solid green; margin: 3px 0; }
+p { margin: 2px 0; }
+.box { height: 10px; background: lightblue; }
+</style>
+<!-- No line-clamp: the content past the clamp point is left out, with explicit ellipses, line breaks and heights. -->
+<div class="b">Inline content that wraps onto more lines than the block size lets<br>through, one two three four five six seven eight nine ten eleven</div>
+<div class="b"><p>First&#x2026;</p></div>
+<div class="b"><p>One</p><div class="box"></div></div>
+<div class="b">Fits within its block size limit</div>
+<div class="b">Balanced text that the block size limit clamps<br>after some of its lines, one two three four five<br>six seven eight nine ten eleven twelve thirteen</div>
+<div class="b" style="height: 17px">Trimmed at the auto clamp point, one two three four five six&#x2026;</div>
+<div>before <div class="b" style="display: inline-block; width: 150px; vertical-align: top">An inline-block with an<br>auto clamp point, one&#x2026;</div> after</div>
+<div style="height: 60px"><div class="b" style="float: left; width: 180px">A float with an auto clamp<br>point, one two three four&#x2026;</div></div>

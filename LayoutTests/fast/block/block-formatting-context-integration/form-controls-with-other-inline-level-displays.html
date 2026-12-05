@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<style>
+body { font: 12px/14px monospace; margin: 4px; }
+.c { width: 520px; outline: 1px solid blue; margin-bottom: 4px; }
+input, select, textarea, meter, progress { margin: 2px 4px; font: 12px/14px monospace; }
+</style>
+<div class="c">text <input type="file" style="display: inline"> text <meter value="0.5" style="display: inline"></meter> text <progress value="0.5" style="display: inline-flex"></progress> text</div>
+<div class="c">text <select size="3" style="display: inline-flex"><option>one</option><option>two</option><option>three</option></select> text <select multiple style="display: inline; height: 50px"><option>one</option><option>two</option></select> text</div>
+<div class="c">text <input value="inline" style="display: inline"> text <input type="search" value="grid" style="display: inline-grid; width: 80px"> text <textarea rows="2" cols="8" style="display: inline">table</textarea> text</div>
+<div class="c">text <input type="file" style="display: inline-table"> text <input value="cell" style="display: table-cell"> text <meter value="0.3" style="display: table-cell"></meter> text</div>
+<div class="c" style="text-align: center">text <progress value="0.2" style="display: inline; width: 50px"></progress> <input type="number" value="5" style="display: inline-flex; vertical-align: middle"> text</div>

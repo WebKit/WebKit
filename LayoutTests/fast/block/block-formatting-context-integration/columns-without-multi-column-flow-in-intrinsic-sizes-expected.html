@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<style>
+.fit { float: left; clear: left; border: 2px solid blue; margin: 4px; }
+.c { height: 20px; background-color: lightgreen; }
+.g { font-family: monospace; font-size: 10px; background-color: orange; }
+</style>
+<!-- Explicit widths matching the column-based intrinsic widths, and a plain block instead of generated content, without columns. -->
+<div class="fit"><div class="c" style="width: 130px"></div></div>
+<div class="fit"><div class="c" style="width: 140px"></div></div>
+<div class="fit"><div class="c" style="width: 20px"></div></div>
+<div class="fit"><div><div class="g" style="width: 172.046875px">generated</div></div></div>
+<div class="fit" style="display: inline-block; float: none"><div class="c" style="width: 30px"></div></div>

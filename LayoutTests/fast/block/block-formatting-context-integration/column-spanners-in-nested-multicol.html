@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<style>
+body { font-family: monospace; font-size: 10px; line-height: 12px; }
+.outer { columns: 2; column-gap: 10px; width: 500px; border: 1px solid black; margin-bottom: 10px; }
+.inner { columns: 2; column-gap: 6px; border: 1px solid blue; }
+.span { column-span: all; border: 1px solid green; }
+.b { height: 30px; background-color: lightblue; }
+</style>
+<div class="outer">
+    <div class="b"></div>
+    <div class="inner">
+        <div>Text before the spanner in the inner columns, enough to wrap a few times.</div>
+        <div class="span">A spanner of the inner multicol container.</div>
+        <div>Text after the spanner in the inner columns, enough to wrap a few times too.</div>
+    </div>
+    <div class="b"></div>
+</div>
+<div class="outer" style="height: 120px; column-fill: auto">
+    <div class="inner">
+        <div class="b"></div>
+        <div class="span" style="padding: 4px">A padded spanner<br>on two lines</div>
+        <div class="b" style="height: 60px"></div>
+        <div class="span">A second spanner</div>
+        <div class="b"></div>
+    </div>
+</div>

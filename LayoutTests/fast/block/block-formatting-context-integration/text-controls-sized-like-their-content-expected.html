@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<style>
+body { font: 12px/14px monospace; margin: 4px; }
+input, textarea { margin: 2px; vertical-align: top; font: 12px/14px monospace; box-sizing: border-box; }
+.c { width: 420px; outline: 1px solid blue; margin-bottom: 4px; }
+</style>
+<!-- Explicit border box sizes replace field-sizing: content. -->
+<div class="c"><input value="sized" style="width: 52.015625px; height: 24px"><input placeholder="a longer placeholder" style="width: 160.03125px; height: 24px"><input value="" style="width: 18px; height: 24px"><input type="number" value="12345" style="width: 61.015625px; height: 24px"><input type="search" value="search" style="width: 87.53125px; height: 24px"></div>
+<div class="c"><textarea style="width: 50.015625px; height: 36px">two
+lines</textarea><textarea placeholder="textarea placeholder" style="width: 158.03125px; height: 22px"></textarea><input placeholder="big placeholder" style="font-size: 18px; width: 184.03125px; height: 33px"></div>
+<div class="c"><input value="block-level" style="display: block; width: 95.21875px; height: 24px"><input value="float" style="float: right; width: 52.015625px; height: 24px">after<input value="height" style="height: 40px; width: 59.21875px"></div>

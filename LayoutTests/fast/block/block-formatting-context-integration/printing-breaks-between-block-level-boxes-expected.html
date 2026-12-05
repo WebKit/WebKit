@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<style>
+body { margin: 0; }
+.pg { position: relative; height: 799px; contain: size; overflow: hidden; break-before: page; }
+.pg > * { position: absolute; left: 0; display: block; }
+.pg > img { z-index: 1; }
+.w { width: 1066px; background-color: white; }
+</style>
+<!-- One page-sized box per page with the visible boxes positioned explicitly; images paint on top like replaced content. -->
+<div class=pg style="break-before: auto"><div style="top: 510px; width: 1056px; height: 112px; border: 5px solid"></div><img style="top: 647px; width: 50px; height: 100px"></div>
+<div class=pg></div>
+<div class=pg><div style="top: 446px; width: 1066px; border-top: 30px solid blue"></div><div style="top: 637px; width: 1066px; border-top: 4px solid"></div></div>
+<div class=pg><img class=w style="top: 59px; width: 20px; height: 300px"><div style="top: 359px; width: 1060px; height: 500px; border: 3px solid red; border-bottom: none"></div></div>
+<div class=pg><div style="top: 0; width: 1060px; height: 281px; border: 3px solid red; border-top: none"></div><div class=w style="top: 284px; height: 10px"></div></div>
+<div class=pg><img style="top: 0px; width: 30px; height: 590px"></div>
+<div class=pg><img style="top: 311px; left: 10px; width: 40px; height: 100px"><img style="top: 461px; width: 30px; height: 900px"></div>
+<div class=pg><img style="top: -338px; width: 30px; height: 900px"></div>
+<div class=pg><div style="top: 83px; width: 1056px; height: 400px; border: 5px solid"></div><div class=w style="top: 493px; height: 306px"></div></div>
+<div class=pg></div>
+<div class=pg></div>
+<div class=pg></div>
+<div class=pg><div style="top: 0px; width: 1066px; border-top: 20px solid"></div><div class=w style="top: 20px; height: 100px"></div><img style="top: 20px; width: 50px; height: 100px"></div>
+<div class=pg></div>
+<div class=pg><div style="top: 0px; width: 1062px; height: 100px; border: 2px solid"></div></div>
+<div class=pg><img class=w style="top: 300px; width: 50px; height: 100px; border: 2px solid"><img class=w style="top: 404px; width: 50px; height: 100px; border: 2px solid"><img class=w style="top: 508px; width: 50px; height: 100px; border: 2px solid"><img class=w style="top: 612px; width: 50px; height: 100px; border: 2px solid"></div>
+<div class=pg style="height: 700px"><img class=w style="top: 0px; width: 50px; height: 100px; border: 2px solid"><img class=w style="top: 104px; width: 50px; height: 100px; border: 2px solid"><img class=w style="top: 208px; width: 50px; height: 100px; border: 2px solid"><img class=w style="top: 312px; width: 50px; height: 100px; border: 2px solid"><img class=w style="top: 416px; width: 50px; height: 100px; border: 2px solid"><img class=w style="top: 520px; width: 50px; height: 100px; border: 2px solid"></div>
+<script>if (window.testRunner) testRunner.setPrinting();</script>

@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<style>
+html { overflow: hidden; }
+body { margin: 0; }
+div { position: absolute; }
+.vertical { width: 4px; border-left: 1px solid rgb(170, 170, 170); border-right: 1px solid black; background-color: rgb(208, 208, 208); }
+.horizontal { height: 4px; border-top: 1px solid rgb(170, 170, 170); border-bottom: 1px solid black; background-color: rgb(208, 208, 208); }
+</style>
+<!-- The parser does not create framesets inside a div, so the final state is drawn with boxes: the empty frames are the white page and
+the frame borders are bordered strips. The first column shows the frameset from its top, the second column its column border, which
+the frameset paints from the top of its second row over its full height. -->
+<div style="left: 0; top: 0; width: 400px; height: 50px; background-color: green"></div>
+<div class=vertical style="left: 100px; top: 50px; height: 550px"></div>
+<div class=horizontal style="left: 0; top: 150px; width: 800px"></div>
+<div class=vertical style="left: 500px; top: 0; height: 156px"></div>

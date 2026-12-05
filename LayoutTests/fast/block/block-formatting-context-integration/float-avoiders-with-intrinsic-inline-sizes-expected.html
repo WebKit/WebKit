@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<style>
+body { font: 10px/12px monospace; }
+.root { position: relative; width: 300px; height: 30px; border: 1px solid; margin-bottom: 4px; }
+.root > *, .m > * { position: absolute; left: 100px; top: 0; }
+.root > .float, .m > .float { left: 0; width: 100px; height: 30px; background: orange; }
+.root > .right { left: 240px; width: 60px; height: 50px; background: tan; }
+.avoider { overflow: hidden; background: lightblue; border: 2px solid blue; padding: 1px; height: 12px; }
+.leaf { background: lightgreen; }
+.root > .m { left: 0; width: 280px; height: 30px; border: 1px solid green; overflow: hidden; }
+</style>
+<!-- Float avoiders replaced by absolutely positioned boxes with their resolved sizes and offsets. -->
+<div class="root" style="height: 54px"><div class="float"></div><div class="avoider" style="width: 42.015625px; height: 48px">min-content box text</div></div>
+<div class="root" style="height: 48px"><div class="float"></div><div class="avoider" style="left: 0; top: 30px; width: 240.046875px">max-content box text that is long enough</div></div>
+<div class="root"><div class="float"></div><div class="avoider" style="width: 102.03125px">fit-content short</div></div>
+<div class="root" style="height: 60px"><div class="float"></div><div class="avoider" style="left: 0; top: 30px; width: 294px; height: 24px">fit-content box text that is long enough to wrap around</div></div>
+<div class="root" style="height: 68px"><div class="float"></div><div class="right"></div><div class="avoider" style="left: 0; top: 50px; width: 240.046875px">fit-content between two floats text text</div></div>
+<div class="root"><div class="float"></div><div class="avoider" style="width: 194px">min-width max-content text</div></div>
+<div class="root" style="height: 48px"><div class="float"></div><div class="avoider" style="left: 0; top: 30px; width: 294px">min-width fit-content text that wraps a lot</div></div>
+<div class="root" style="height: 54px"><div class="float"></div><div class="avoider" style="width: 42.015625px; height: 48px">max-width min-content</div></div>
+<div class="root"><div class="float"></div><div class="avoider" style="width: 194px">stretch</div></div>
+<div class="root"><div class="float"></div><div class="avoider" style="width: 194px">min-width stretch</div></div>
+<div class="root"><div class="float"></div><div class="avoider" style="width: 194px">max-width stretch</div></div>
+<div class="root"><div class="float"></div><div class="avoider" style="width: 40px; height: 20px">ratio</div></div>
+<div class="root" style="height: 54.5px"><div class="float"></div><div class="avoider" style="width: 194px; height: 48.5px">ratio with an auto height</div></div>
+<div class="root"><div class="float"></div><div class="avoider" style="width: 64.015625px">calc-size</div></div>
+<div class="root"><div class="float"></div><div class="avoider" style="left: 160.984375px; width: 72.015625px">auto margins</div></div>
+<div class="root"><div class="float"></div><input value="input"></div>
+<div class="root" style="height: 31px"><div class="float"></div><button style="width: 200px">button text that is longer than the space beside</button></div>
+<div class="root" style="height: 50px"><div class="right"></div><button style="left: 124.234375px">auto margin button</button></div>
+<div class="root"><div class="float"></div><select><option>select option</option></select></div>
+<div class="root"><div class="float"></div><div class="leaf" style="width: 120.03125px">flex fit-content box</div></div>
+<div class="root"><div class="float"></div><div class="leaf" style="width: 200px">flex min-width max-content text</div></div>
+<div class="root"><div class="float"></div><div class="leaf" style="width: 200px">grid stretch</div></div>
+<div class="root" style="height: 66.65625px"><div class="float"></div><div class="leaf" style="width: 200px; height: 66.65625px">flex ratio</div></div>
+<div class="root"><div class="float"></div><div class="leaf" style="width: 200px">flex fit-content with a max-width that stretches</div></div>
+<div class="root"><div class="float"></div><div class="leaf" style="width: 200px; height: 25px">flex ratio stretch</div></div>
+<div class="root"><div class="float"></div><math display="block" class="leaf" style="width: 200px"><mi>x</mi><mo>+</mo><mi>y</mi></math></div>
+<div class="root"><div class="float"></div><table class="leaf" style="width: 150px"><tr><td>table max-width with text that wraps</td></tr></table></div>
+<div class="root" style="height: 48px"><div class="float"></div><table class="leaf" style="left: 0; top: 30px; width: 250px"><tr><td>table min-width</td></tr></table></div>
+<div class="root" style="height: 32px"><div class="m"><div class="float"></div><div class="avoider" style="width: 78.015625px">marquee child</div></div></div>
+<div class="root" style="height: 44px"><div class="m" style="height: 42px"><div class="float"></div><div class="leaf" style="left: 0; top: 30px; width: 276.046875px">marquee flex child that is long enough to wrap</div></div></div>

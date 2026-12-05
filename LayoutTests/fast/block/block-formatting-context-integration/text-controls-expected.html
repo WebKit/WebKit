@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<style>body { font-family: monospace; font-size: 12px; } input, textarea { position: absolute; margin: 0; box-sizing: border-box; } .gray { color: darkgray; } .gray::-webkit-search-cancel-button { visibility: hidden; }</style>
+<!-- Absolutely positioned controls with explicit border box sizes replace the line layout and the intrinsic sizes, and gray values
+replace the placeholders. -->
+<input style="left: 10px; top: 8px; width: 155.875px; height: 21px">
+<input value="value" style="left: 173.0625px; top: 8px; width: 155.875px; height: 21px">
+<input class="gray" value="placeholder" style="left: 336.140625px; top: 8px; width: 155.875px; height: 21px">
+<input value="both" style="left: 499.21875px; top: 8px; width: 155.875px; height: 21px">
+<input type="password" value="secret" style="left: 10px; top: 31px; width: 155.875px; height: 21px">
+<input type="search" value="search" style="left: 173.0625px; top: 31px; width: 155.875px; height: 21px">
+<input type="search" class="gray" value="search" style="left: 336.140625px; top: 31px; width: 155.875px; height: 21px">
+<input type="number" value="12" style="left: 499.21875px; top: 31px; width: 155.875px; height: 21px">
+<input value="tall" style="left: 10px; top: 54px; width: 155.875px; height: 48px">
+<input value="short" style="left: 173.0625px; top: 70px; width: 155.875px; height: 16px">
+<input value="padded" style="padding: 6px; border: 3px solid; left: 336.140625px; top: 62.5px; width: 159.875px; height: 31px">
+<input value="big" style="font-size: 20px; left: 503.21875px; top: 56.375px; width: 266.765625px; height: 37px">
+<input value="long text that overflows the field" style="left: 10px; top: 112.5px; width: 64px; height: 21px">
+<input dir="rtl" value="right to left" style="left: 81.1875px; top: 112.5px; width: 153.875px; height: 21px">
+<input value="center" style="text-align: center; left: 242.265625px; top: 112.5px; width: 155.875px; height: 21px">
+<input value="line height" style="line-height: 30px; left: 405.34375px; top: 104px; width: 155.875px; height: 38px">
+<input class="gray" value="sized to content" style="left: 10px; top: 153.5px; width: 98.609375px; height: 21px">
+<input value="value sized" style="left: 115.796875px; top: 153.5px; width: 72.390625px; height: 21px">
+<input type="search" value="tall search" style="left: 195.390625px; top: 144px; width: 155.875px; height: 40px">
+<input type="number" value="3" style="left: 358.46875px; top: 155px; width: 155.875px; height: 18px">
+<textarea style="left: 10px; top: 186px; width: 167px; height: 32px"></textarea>
+<textarea style="left: 184.1875px; top: 186px; width: 167px; height: 32px">text in a textarea that wraps over lines</textarea>
+<textarea class="gray" style="left: 358.390625px; top: 186px; width: 167px; height: 32px">placeholder</textarea>
+<textarea style="left: 532.59375px; top: 186px; width: 97px; height: 32px">a</textarea>
+<textarea style="left: 10px; top: 240.953125px; width: 167px; height: 26px">scrolls
+when
+too
+small</textarea>
+<textarea dir="rtl" style="left: 184.1875px; top: 234.953125px; width: 167px; height: 32px">right to left</textarea>
+<textarea style="padding: 8px; resize: none; left: 358.390625px; top: 222.953125px; width: 173px; height: 44px">padded</textarea>
+<textarea style="left: 538.59375px; top: 234.953125px; width: 18.828125px; height: 32px">a
+b</textarea>
+<input value="vertical" style="writing-mode: vertical-lr; left: 10px; top: 271.90625px; width: 21px; height: 155.875px">
+<textarea style="writing-mode: vertical-lr; left: 31px; top: 271.90625px; width: 32px; height: 167px">vertical</textarea>

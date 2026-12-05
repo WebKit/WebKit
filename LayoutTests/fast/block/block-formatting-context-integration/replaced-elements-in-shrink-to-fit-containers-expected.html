@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<style>
+.s { display: inline-block; vertical-align: top; border: 1px solid; margin: 3px; height: 60px; }
+.f { float: left; border: 1px solid; margin: 3px; height: 60px; }
+.c { position: absolute; z-index: -1; top: 2px; height: 134px; border: 1px solid; }
+.c > img { display: block; margin-left: 1px; }
+img, canvas, video, iframe { background: green; border: 0; }
+</style>
+<!-- Containers with explicit widths around replaced elements with explicit sizes; positioned boxes instead of the table. -->
+<div class="s" style="width: 40px"><img src="../../images/resources/green-256x256.png" style="width: 40px; height: 40px"></div>
+<div class="s" style="width: 30px"><img src="../../images/resources/green-256x256.png" style="width: 30px; height: 30px"></div>
+<div class="s" style="width: 256px"><img src="../../images/resources/green-256x256.png" style="width: 128px; height: 128px"></div>
+<div class="s" style="width: 30px"><img src="../../images/resources/green-256x256.png" style="width: 30px; height: 30px"></div>
+<div class="s" style="width: 50px"><img src="../../images/resources/green-256x256.png" style="width: 50px; height: 50px"></div>
+<div class="s" style="width: 20px"><img src="../../images/resources/green-256x256.png" style="width: 20px; height: 20px"></div>
+<div class="s" style="width: 70px"><img src="../../images/resources/green-256x256.png" style="width: 70px; height: 10px"></div>
+<div class="s" style="width: 60px"><img src="../../images/resources/green-256x256.png" style="width: 60px; height: 20px"></div>
+<div class="s" style="width: 30px"><img src="../../images/resources/green-256x256.png" style="width: 20px; height: 20px; padding: 0 5px"></div>
+<div class="s" style="width: 25px"><img src="../../images/resources/green-256x256.png" style="width: 25px; height: 25px"></div>
+<div class="s" style="width: 40px"><img src="../../images/resources/green-100x100.svg" style="width: 40px; height: 40px"></div>
+<div class="s" style="width: 60px"><img src="../../images/resources/green-100x100.svg" style="width: 60px; height: 60px"></div>
+<div class="s" style="width: 50px"><canvas width="50" height="20" style="width: 50px; height: 20px"></canvas></div>
+<div class="s" style="width: 100px"><canvas width="50" height="20" style="width: 100px; height: 40px"></canvas></div>
+<div class="s" style="width: 300px"><iframe style="width: 300px; height: 30px"></iframe></div>
+<div class="s" style="width: 60px"><video style="width: 60px; height: 30px"></video></div>
+<div class="s" style="width: 76px">text <img src="../../images/resources/green-256x256.png" style="width: 20px; height: 20px"> text</div>
+<div class="s" style="width: 45px"><img src="../../images/resources/green-256x256.png" style="width: 45px; height: 45px; display: block"></div>
+<div class="s" style="width: 35px"><img src="../../images/resources/green-256x256.png" style="width: 35px; height: 35px; display: block"></div>
+<div style="clear: both"></div>
+<div class="f" style="width: 40px"><img src="../../images/resources/green-256x256.png" style="width: 40px; height: 40px"></div>
+<div class="f" style="width: 30px"><img src="../../images/resources/green-256x256.png" style="width: 30px; height: 30px"></div>
+<div class="f" style="width: 256px"><img src="../../images/resources/green-256x256.png" style="width: 128px; height: 128px"></div>
+<div class="f" style="width: 30px"><img src="../../images/resources/green-256x256.png" style="width: 30px; height: 30px"></div>
+<div class="f" style="width: 50px"><img src="../../images/resources/green-256x256.png" style="width: 50px; height: 50px"></div>
+<div class="f" style="width: 20px"><img src="../../images/resources/green-256x256.png" style="width: 20px; height: 20px"></div>
+<div class="f" style="width: 70px"><img src="../../images/resources/green-256x256.png" style="width: 70px; height: 10px"></div>
+<div class="f" style="width: 60px"><img src="../../images/resources/green-256x256.png" style="width: 60px; height: 20px"></div>
+<div class="f" style="width: 30px"><img src="../../images/resources/green-256x256.png" style="width: 20px; height: 20px; padding: 0 5px"></div>
+<div style="clear: both"></div>
+<div style="position: relative; height: 140px"><div class="c" style="left: 2px; width: 42px"><img src="../../images/resources/green-256x256.png" style="width: 40px; height: 40px; margin-top: 45px"></div><div class="c" style="left: 48px; width: 32px"><img src="../../images/resources/green-256x256.png" style="width: 30px; height: 30px; margin-top: 50px"></div><div class="c" style="left: 84px; width: 258px"><img src="../../images/resources/green-256x256.png" style="width: 128px; height: 128px; margin-top: 1px"></div><div class="c" style="left: 346px; width: 130px"><img src="../../images/resources/green-256x256.png" style="width: 128px; height: 128px; margin-top: 1px"></div><div class="c" style="left: 480px; width: 52px"><img src="../../images/resources/green-256x256.png" style="width: 50px; height: 50px; margin-top: 40px"></div><div class="c" style="left: 536px; width: 22px"><img src="../../images/resources/green-256x256.png" style="width: 20px; height: 20px; margin-top: 55px"></div><div class="c" style="left: 562px; width: 72px"><img src="../../images/resources/green-256x256.png" style="width: 70px; height: 10px; margin-top: 62px"></div><div class="c" style="left: 638px; width: 62px"><img src="../../images/resources/green-256x256.png" style="width: 60px; height: 20px; margin-top: 55px"></div></div>

@@ -46,6 +46,7 @@
 #include "HitTestResult.h"
 #include "ImageBuffer.h"
 #include "InlineIteratorInlineBox.h"
+#include "LayoutIntegrationBlockLayout.h"
 #include "LayoutIntegrationLineLayout.h"
 #include "LayoutRepainter.h"
 #include "LayoutScope.h"
@@ -218,8 +219,12 @@ void RenderBlock::styleWillChange(Style::Difference diff, const Style::ComputedS
 {
     CheckedPtr oldStyle = hasInitializedStyle() ? &style() : nullptr;
     setBlockLevelReplacedOrAtomicInline(newStyle.display().isInlineType());
-    if (oldStyle) {
-        if (isLegend() && oldStyle->floating() == Float::None && newStyle.floating() != Float::None)
+    if (oldStyle && isLegend()) {
+        if (!isFloatingOrOutOfFlowPositioned() && (newStyle.floating() != Float::None || newStyle.hasOutOfFlowPosition())) {
+            if (CheckedPtr fieldset = dynamicDowncast<RenderBlock>(parent()); fieldset && fieldset->isFieldset() && fieldset->findFieldsetLegend() == this)
+                fieldset->setLegendsAfterRenderedLegendNeedLayout(*this);
+        }
+        if (oldStyle->floating() == Float::None && newStyle.floating() != Float::None)
             setIsExcludedFromNormalLayout(false);
     }
     RenderBox::styleWillChange(diff, newStyle);
@@ -453,6 +458,8 @@ std::optional<ScrollbarUpdateScope> RenderBlock::updateScrollInfoAfterLayout()
 
 void RenderBlock::relayoutRenderBlockForScrollbarChange(RenderBlock& block)
 {
+    if (LayoutIntegration::BlockLayout::relayoutForScrollbarChange(block))
+        return;
     if (block.sizesLogicalWidthToFitContent())
         block.invalidateContentLogicalWidths();
     block.setNeedsLayout(MarkingBehavior::OnlyThis);
@@ -526,20 +533,44 @@ void RenderBlock::restoreLayoutBitsAfterInterleavedLayout()
     }
 }
 
+// A style-interleaved layout runs before the descendants of query containers have their style resolved.
+// It only needs the size of these containers, so don't lay out content that is about to be restyled.
+// The block size of a grid with size containment depends on its tracks, so it is laid out normally.
+bool RenderBlock::isQueryContainerSkippedByInterleavedLayout() const
+{
+    return document().styleScope().isQueryContainerWithUnresolvedDescendants(element()) && !(isRenderGrid() && shouldApplySizeContainment());
+}
+
+void RenderBlock::willSkipContentForInterleavedLayout()
+{
+    auto& state = queryContainersSkippedByInterleavedLayout().ensure(*this, [&] {
+        return QueryContainerSkippedByInterleavedLayout { borderBoxSize(), { } };
+    }).iterator->value;
+    state.needsLayoutStateToRestore = needsLayoutState();
+}
+
+void RenderBlock::restoreSizesBeforeInterleavedLayout(const RenderBlock& box)
+{
+    auto& containers = queryContainersSkippedByInterleavedLayout();
+    if (containers.computeIsEmpty())
+        return;
+    auto containersInContent = Vector<CheckedRef<RenderBlock>> { };
+    for (auto [container, state] : containers) {
+        if (container.isDescendantOf(&box) && !container.isQueryContainerSkippedByInterleavedLayout())
+            containersInContent.append(container);
+    }
+    for (auto& container : containersInContent)
+        container->setBorderBoxSize(containers.take(container.get()).borderBoxSizeBeforeInterleavedLayout);
+}
+
 void RenderBlock::layout()
 {
     StackStats::LayoutCheckPoint layoutCheckPoint;
 
     auto& layoutContext = this->layoutContext();
 
-    // A style-interleaved layout runs before the descendants of query containers have their style resolved.
-    // It only needs the size of these containers, so don't lay out content that is about to be restyled.
-    // The block size of a grid with size containment depends on its tracks, so it is laid out normally.
-    if (document().styleScope().isQueryContainerWithUnresolvedDescendants(element()) && !(isRenderGrid() && shouldApplySizeContainment())) {
-        auto& state = queryContainersSkippedByInterleavedLayout().ensure(*this, [&] {
-            return QueryContainerSkippedByInterleavedLayout { borderBoxSize(), { } };
-        }).iterator->value;
-        state.needsLayoutStateToRestore = needsLayoutState();
+    if (isQueryContainerSkippedByInterleavedLayout()) {
+        willSkipContentForInterleavedLayout();
 
         // Keep the block size from the last layout, unless size containment determines it.
         // The descendants keep their layout bits, so the layout after style resolution lays out the content.
@@ -796,8 +827,13 @@ bool RenderBlock::simplifiedLayout()
     // relative positioned container. So if we can have fixed pos objects in our positioned objects list check if any of them
     // are statically positioned and thus need to move with their absolute ancestors.
     bool canContainFixedPosObjects = canContainFixedPositionObjects();
-    if (outOfFlowChildNeedsLayout() || canContainFixedPosObjects)
-        layoutOutOfFlowBoxes(RelayoutChildren::No, !outOfFlowChildNeedsLayout() && canContainFixedPosObjects ? FixedPositionObjectsOnly::Yes : FixedPositionObjectsOnly::No);
+    if (outOfFlowChildNeedsLayout() || canContainFixedPosObjects) {
+        // The block formatting context lays out the out-of-flow boxes whose containing block it lays out.
+        if (CheckedPtr root = outOfFlowBoxes() ? LayoutIntegration::BlockLayout::blockFormattingContextRoot(*this) : nullptr)
+            LayoutIntegration::BlockLayout { *root }.layoutOutOfFlowBoxes(*this, RelayoutChildren::No);
+        else
+            layoutOutOfFlowBoxes(RelayoutChildren::No, !outOfFlowChildNeedsLayout() && canContainFixedPosObjects ? FixedPositionObjectsOnly::Yes : FixedPositionObjectsOnly::No);
+    }
     addOverflowFromOutOfFlowBoxes();
 
     // Transform-origin depends on box size. When simplified layout doesn't change our
@@ -815,35 +851,6 @@ bool RenderBlock::simplifiedLayout()
     return true;
 }
 
-static void markFixedPositionBoxForLayoutIfNeeded(RenderBox& positionedChild, const RenderBoxModelObject& containingBlock)
-{
-    if (positionedChild.style().position() != PositionType::Fixed)
-        return;
-
-    bool hasStaticBlockPosition = positionedChild.style().hasStaticBlockPosition(containingBlock.isHorizontalWritingMode());
-    bool hasStaticInlinePosition = positionedChild.style().hasStaticInlinePosition(containingBlock.isHorizontalWritingMode());
-    if (!hasStaticBlockPosition && !hasStaticInlinePosition)
-        return;
-
-    CheckedPtr parent = positionedChild.parent();
-    while (parent && !is<RenderView>(*parent) && parent->style().position() != PositionType::Absolute)
-        parent = parent->parent();
-    if (!parent || parent->style().position() != PositionType::Absolute)
-        return;
-
-    if (hasStaticInlinePosition) {
-        RenderBox::LogicalExtentComputedValues computedValues;
-        positionedChild.computeLogicalWidth(computedValues);
-        LayoutUnit newLeft = computedValues.position;
-        if (newLeft != positionedChild.logicalLeft())
-            positionedChild.setChildNeedsLayout(MarkingBehavior::OnlyThis);
-    } else if (hasStaticBlockPosition) {
-        auto logicalTop = positionedChild.logicalTop();
-        if (logicalTop != positionedChild.computeLogicalHeight(positionedChild.logicalHeight(), logicalTop).position)
-            positionedChild.setChildNeedsLayout(MarkingBehavior::OnlyThis);
-    }
-}
-
 std::pair<LayoutUnit, LayoutUnit> RenderBlock::intrinsicLogicalMarginStartAndEnd(const RenderBox& child) const
 {
     // Resolving against a zero reference makes auto and percentage margins 0 (only the fixed
@@ -854,132 +861,23 @@ std::pair<LayoutUnit, LayoutUnit> RenderBlock::intrinsicLogicalMarginStartAndEnd
     return { startValue, endValue };
 }
 
-static void layoutOutOfFlowBox(RenderBox& outOfFlowBox, RenderBoxModelObject& containingBlock, RelayoutChildren relayoutChildren, FixedPositionObjectsOnly fixedPositionObjectsOnly)
-{
-    ASSERT(outOfFlowBox.isOutOfFlowPositioned());
-
-    // A box that skips its contents also contains its out-of-flow descendants (layout containment). An inline box can't skip its contents.
-    if (CheckedPtr box = dynamicDowncast<RenderBox>(containingBlock); box && protect(box->layoutContext())->isSkippedContentRootForLayout(*box)) {
-        outOfFlowBox.clearNeedsLayoutForSkippedContent();
-        return;
-    }
-
-    if (CheckedPtr grid = dynamicDowncast<RenderGrid>(containingBlock))
-        grid->setGridAreaContentSizeForOutOfFlow(outOfFlowBox);
-
-    // An inline box has no fragment range or layout state of its own, so fragmentation and pagination use its block container.
-    CheckedRef enclosingBlock = [&] -> RenderBlock& {
-        if (containingBlock.isInlineBox())
-            return *LayoutIntegration::LineLayout::blockContainer(containingBlock);
-        return downcast<RenderBlock>(containingBlock);
-    }();
-
-    enclosingBlock->estimateFragmentRangeForBoxChild(outOfFlowBox);
-
-    // A fixed position element with an absolute positioned ancestor has no way of knowing if the latter has changed position. So
-    // if this is a fixed position element, mark it for layout if it has an abspos ancestor and needs to move with that ancestor, i.e. 
-    // it has static position.
-    markFixedPositionBoxForLayoutIfNeeded(outOfFlowBox, containingBlock);
-    if (fixedPositionObjectsOnly == FixedPositionObjectsOnly::Yes) {
-        outOfFlowBox.layoutIfNeeded();
-        return;
-    }
-
-    CheckedRef outOfFlowBoxStyle = outOfFlowBox.style();
-    // When a non-positioned block element moves, it may have positioned children that are implicitly positioned relative to the
-    // non-positioned block.  Rather than trying to detect all of these movement cases, we just always lay out positioned
-    // objects that are positioned implicitly like this.  Such objects are rare, and so in typical DHTML menu usage (where everything is
-    // positioned explicitly) this should not incur a performance penalty.
-    auto needsLayout = [&] {
-        if (relayoutChildren == RelayoutChildren::Yes)
-            return true;
-        if (outOfFlowBox.parent() == &containingBlock)
-            return false;
-        if (outOfFlowBoxStyle->hasStaticBlockPosition(containingBlock.isHorizontalWritingMode()))
-            return true;
-        if (outOfFlowBoxStyle->hasStaticInlinePosition(containingBlock.isHorizontalWritingMode())) {
-            // FIXME: We could just set the logical left on this out-of-flow box since the box itself does not really need layout (we are just moving an out-of-flow renderer here).
-            return outOfFlowBox.logicalLeft() != PositionedLayoutConstraints { outOfFlowBox, LogicalBoxAxis::Inline }.computedInlineStaticDistance();
-        }
-        return false;
-    };
-    if (needsLayout())
-        outOfFlowBox.setChildNeedsLayout(MarkingBehavior::OnlyThis);
-
-    // If relayoutChildren is set and the child has percentage padding or an embedded content box, we also need to invalidate the childs pref widths.
-    if (relayoutChildren == RelayoutChildren::Yes && outOfFlowBox.shouldInvalidateContentWidths())
-        outOfFlowBox.invalidateContentLogicalWidths(MarkingBehavior::OnlyThis);
-    
-    outOfFlowBox.markForPaginationRelayoutIfNeeded();
-    
-    // We don't have to do a full layout.  We just have to update our position. Try that first. If we have shrink-to-fit width
-    // and we hit the available width constraint, the layoutIfNeeded() will catch it and do a full layout.
-    if (outOfFlowBox.needsOutOfFlowMovementLayoutOnly() && outOfFlowBox.tryLayoutDoingOutOfFlowMovementOnly()) {
-        if (Style::AnchorPositionEvaluator::isAnchorPositioned(outOfFlowBoxStyle))
-            Style::AnchorPositionEvaluator::captureScrollSnapshots(outOfFlowBox);
-        // The motion path transform depends on the box's position within its containing block.
-        if (MotionPath::needsUpdateAfterContainingBlockLayout(outOfFlowBoxStyle->offsetPath()))
-            outOfFlowBox.updateLayerTransform();
-        outOfFlowBox.clearNeedsLayout();
-    }
-
-    // If we are paginated or in a line grid, compute a vertical position for our object now.
-    // If it's wrong we'll lay out again.
-    auto logicalTopInContainingBlock = [&] {
-        return containingBlock.isHorizontalWritingMode() ? outOfFlowBox.y() : outOfFlowBox.x();
-    };
-    LayoutUnit oldLogicalTop;
-    auto* layoutState = outOfFlowBox.layoutContext().layoutState();
-    bool needsBlockDirectionLocationSetBeforeLayout = outOfFlowBox.needsLayout() && layoutState && layoutState->needsBlockDirectionLocationSetBeforeLayout();
-    if (needsBlockDirectionLocationSetBeforeLayout) {
-        if (containingBlock.isHorizontalWritingMode() == outOfFlowBox.isHorizontalWritingMode())
-            outOfFlowBox.updateLogicalHeight();
-        else
-            outOfFlowBox.updateLogicalWidth();
-        oldLogicalTop = logicalTopInContainingBlock();
-    }
-
-    outOfFlowBox.layoutIfNeeded();
-    
-    CheckedPtr parent = outOfFlowBox.parent();
-    bool layoutChanged = false;
-    if (CheckedPtr flexibleBox = dynamicDowncast<RenderFlexibleBox>(*parent); flexibleBox && flexibleBox->setStaticPositionForPositionedLayout(outOfFlowBox)) {
-        // The static position of an abspos child of a flexbox depends on its size
-        // (for example, they can be centered). So we may have to reposition the
-        // item after layout.
-        // FIXME: We could probably avoid a layout here and just reposition?
-        layoutChanged = true;
-    }
-
-    // Lay out again if our estimate was wrong.
-    if (layoutChanged || (needsBlockDirectionLocationSetBeforeLayout && logicalTopInContainingBlock() != oldLogicalTop)) {
-        outOfFlowBox.setChildNeedsLayout(MarkingBehavior::OnlyThis);
-        outOfFlowBox.layoutIfNeeded();
-    }
-
-    if (enclosingBlock->updateFragmentRangeForBoxChild(outOfFlowBox)) {
-        outOfFlowBox.setNeedsLayout(MarkingBehavior::OnlyThis);
-        outOfFlowBox.layoutIfNeeded();
-    }
-    
-    if (layoutState && layoutState->isPaginated()) {
-        if (CheckedPtr blockFlow = dynamicDowncast<RenderBlockFlow>(enclosingBlock)) {
-            auto offset = offsetFromBlock(*blockFlow, outOfFlowBox);
-            blockFlow->adjustSizeContainmentChildForPagination(outOfFlowBox, outOfFlowBox.isHorizontalWritingMode() ? offset.height() : offset.width());
-        }
-    }
-}
-
 void RenderBlock::layoutOutOfFlowBoxes(RelayoutChildren relayoutChildren, FixedPositionObjectsOnly fixedPositionObjectsOnly)
 {
     auto* outOfFlowDescendants = outOfFlowBoxes();
     if (!outOfFlowDescendants)
         return;
 
+    // The block formatting context lays out the out-of-flow boxes of a block container whose content it lays out, and those of a containing block
+    // another formatting context lays out, like a table, a flex or a grid container.
+    if (CheckedPtr root = is<RenderBlockFlow>(*this) ? LayoutIntegration::BlockLayout::blockFormattingContextRoot(*this) : nullptr) {
+        LayoutIntegration::BlockLayout { *root }.layoutOutOfFlowBoxes(*this, relayoutChildren);
+        setOutOfFlowChildNeedsLayoutBit(false);
+        return;
+    }
     // Do not cache outOfFlowDescendants->end() in a local variable, since |outOfFlowDescendants| can be mutated
     // as it is walked. We always need to fetch the new end() value dynamically.
-    for (CheckedRef descendant : *outOfFlowDescendants)
-        layoutOutOfFlowBox(descendant, *this, relayoutChildren, fixedPositionObjectsOnly);
+    for (auto& descendant : *outOfFlowDescendants)
+        LayoutIntegration::BlockLayout::layoutOutOfFlowBoxOfOtherFormattingContext(descendant, *this, relayoutChildren, fixedPositionObjectsOnly);
     setOutOfFlowChildNeedsLayoutBit(false);
 }
 
@@ -1212,7 +1110,6 @@ GapRects RenderBlock::selectionGaps(RenderBlock& rootBlock, const LayoutPoint& r
                 }
             }
         }
-        clipOutFloatingBoxes(rootBlock, paintInfo, rootBlockPhysicalPosition, offsetFromRootBlock);
     }
 
     // FIXME: overflow: auto/scroll fragments need more math here, since painting in the border box is different from painting in the padding box (one is scrolled, the other is fixed).
@@ -1713,27 +1610,6 @@ PositionWithAffinity RenderBlock::positionForPoint(const LayoutPoint& point, Hit
         pointInLogicalContents = pointInLogicalContents.transposedPoint();
 
     if (childrenInline()) {
-        // The line boxes this walk visits do not include the floats, so a container with a block level box on a line
-        // answers a point above its content with that box. Take the leading floats here instead, the way the block
-        // level children walk below does.
-        auto positionForPointOnLeadingFloat = [&]() -> std::optional<PositionWithAffinity> {
-            if (!containsFloats())
-                return { };
-            CheckedPtr blockFlow = dynamicDowncast<RenderBlockFlow>(*this);
-            if (!blockFlow || !blockFlow->hasBlocksInInlineLayout())
-                return { };
-            for (CheckedRef childBox : childrenOfType<RenderBox>(*this)) {
-                if (!childBox->isFloating())
-                    return { };
-                if (!isChildHitTestCandidate(childBox, source))
-                    continue;
-                if (pointInLogicalContents.y() < logicalTopForChild(childBox) + logicalHeightForChild(childBox))
-                    return positionForPointRespectingEditingBoundaries(*this, childBox, pointInContents, source);
-            }
-            return { };
-        };
-        if (auto position = positionForPointOnLeadingFloat())
-            return *position;
         return positionForPointWithInlineChildren(pointInLogicalContents, source);
     }
 
@@ -1769,7 +1645,7 @@ PositionWithAffinity RenderBlock::positionForPoint(const LayoutPoint& point, Hit
                 continue;
             auto childLogicalBottom = logicalTopForChild(childBox) + logicalHeightForChild(childBox);
             if (auto* blockFlow = dynamicDowncast<RenderBlockFlow>(childBox))
-                childLogicalBottom = std::max(childLogicalBottom, blockFlow->lowestFloatLogicalBottom());
+                childLogicalBottom = std::max(childLogicalBottom, blockFlow->lowestFloatLogicalBottomIncludingFloatsPlacedByBlockFormattingContext());
             // We hit child if our click is above the bottom of its padding box (like IE6/7 and FF3).
             if (pointInLogicalContents.y() < childLogicalBottom || (boxesIncludeBlockEndEdge && pointInLogicalContents.y() == childLogicalBottom))
                 return positionForPointRespectingEditingBoundaries(*this, childBox, pointInContents, source);
@@ -2259,128 +2135,6 @@ RenderFragmentContainer* RenderBlock::fragmentAtBlockOffset(LayoutUnit blockOffs
     return nullptr;
 }
 
-static bool canComputeFragmentRangeForBox(const RenderBlock& parentBlock, const RenderBox& childBox, const RenderFragmentedFlow& enclosingFragmentedFlow)
-{
-    if (!enclosingFragmentedFlow.hasFragments())
-        return false;
-
-    if (!childBox.canHaveOutsideFragmentRange())
-        return false;
-
-    return enclosingFragmentedFlow.hasCachedFragmentRangeForBox(parentBlock);
-}
-
-bool RenderBlock::childBoxIsUnsplittableForFragmentation(const RenderBox& child) const
-{
-    CheckedPtr fragmentedFlow = enclosingFragmentedFlow();
-    bool checkColumnBreaks = fragmentedFlow && fragmentedFlow->shouldCheckColumnBreaks();
-    bool checkPageBreaks = !checkColumnBreaks && view().frameView().layoutContext().layoutState()->pageLogicalHeight();
-    return child.isUnsplittableForPagination() || child.style().breakInside() == BreakInside::Avoid
-        || (checkColumnBreaks && child.style().breakInside() == BreakInside::AvoidColumn)
-        || (checkPageBreaks && child.style().breakInside() == BreakInside::AvoidPage);
-}
-
-void RenderBlock::computeFragmentRangeForBoxChild(const RenderBox& box) const
-{
-    CheckedPtr fragmentedFlow = enclosingFragmentedFlow();
-    ASSERT(fragmentedFlow && canComputeFragmentRangeForBox(*this, box, *fragmentedFlow));
-    ASSERT(box.fragmentedFlowState() == FragmentedFlowState::InsideFlow);
-
-    CheckedPtr<RenderFragmentContainer> startFragment;
-    CheckedPtr<RenderFragmentContainer> endFragment;
-    LayoutUnit offsetFromLogicalTopOfFirstFragment = box.offsetFromLogicalTopOfFirstPage();
-    if (childBoxIsUnsplittableForFragmentation(box))
-        startFragment = endFragment = fragmentedFlow->fragmentAtBlockOffset(this, offsetFromLogicalTopOfFirstFragment, true);
-    else {
-        startFragment = fragmentedFlow->fragmentAtBlockOffset(this, offsetFromLogicalTopOfFirstFragment, true);
-        endFragment = fragmentedFlow->fragmentAtBlockOffset(this, offsetFromLogicalTopOfFirstFragment + logicalHeightForChild(box), true);
-    }
-
-    fragmentedFlow->setFragmentRangeForBox(box, startFragment, endFragment);
-}
-
-void RenderBlock::estimateFragmentRangeForBoxChild(const RenderBox& box) const
-{
-    CheckedPtr fragmentedFlow = enclosingFragmentedFlow();
-    if (!fragmentedFlow || box.fragmentedFlowState() == FragmentedFlowState::NotInsideFlow || !canComputeFragmentRangeForBox(*this, box, *fragmentedFlow))
-        return;
-
-    if (childBoxIsUnsplittableForFragmentation(box)) {
-        computeFragmentRangeForBoxChild(box);
-        return;
-    }
-
-    auto estimatedValues = box.computeLogicalHeight(RenderFragmentedFlow::maxLogicalHeight(), logicalTopForChild(box));
-    LayoutUnit offsetFromLogicalTopOfFirstFragment = box.offsetFromLogicalTopOfFirstPage();
-    CheckedPtr startFragment = fragmentedFlow->fragmentAtBlockOffset(this, offsetFromLogicalTopOfFirstFragment, true);
-    CheckedPtr endFragment = fragmentedFlow->fragmentAtBlockOffset(this, offsetFromLogicalTopOfFirstFragment + estimatedValues.extent, true);
-
-    fragmentedFlow->setFragmentRangeForBox(box, startFragment, endFragment);
-}
-
-bool RenderBlock::updateFragmentRangeForBoxChild(const RenderBox& box) const
-{
-    CheckedPtr fragmentedFlow = enclosingFragmentedFlow();
-    if (!fragmentedFlow || box.fragmentedFlowState() == FragmentedFlowState::NotInsideFlow || !canComputeFragmentRangeForBox(*this, box, *fragmentedFlow))
-        return false;
-
-    RenderFragmentContainer* startFragment = nullptr;
-    RenderFragmentContainer* endFragment = nullptr;
-    fragmentedFlow->getFragmentRangeForBox(box, startFragment, endFragment);
-
-    computeFragmentRangeForBoxChild(box);
-
-    RenderFragmentContainer* newStartFragment = nullptr;
-    RenderFragmentContainer* newEndFragment = nullptr;
-    fragmentedFlow->getFragmentRangeForBox(box, newStartFragment, newEndFragment);
-
-
-    // Changing the start fragment means we shift everything and a relayout is needed.
-    if (newStartFragment != startFragment)
-        return true;
-
-    // The fragment range of the box has changed. Some boxes (e.g floats) may have been positioned assuming
-    // a different range.
-    if (box.needsLayoutAfterFragmentRangeChange() && newEndFragment != endFragment)
-        return true;
-
-    return false;
-}
-
-LayoutUnit RenderBlock::collapsedMarginBeforeForChild(const RenderBox& child) const
-{
-    // If the child has the same directionality as we do, then we can just return its
-    // collapsed margin.
-    if (!child.isWritingModeRoot())
-        return child.collapsedMarginBefore();
-    
-    // The child has a different directionality.  If the child is parallel, then it's just
-    // flipped relative to us.  We can use the collapsed margin for the opposite edge.
-    if (child.isHorizontalWritingMode() == isHorizontalWritingMode())
-        return child.collapsedMarginAfter();
-    
-    // The child is perpendicular to us, which means its margins don't collapse but are on the
-    // "logical left/right" sides of the child box.  We can just return the raw margin in this case.  
-    return marginBeforeForChild(child);
-}
-
-LayoutUnit RenderBlock::collapsedMarginAfterForChild(const RenderBox& child) const
-{
-    // If the child has the same directionality as we do, then we can just return its
-    // collapsed margin.
-    if (!child.isWritingModeRoot())
-        return child.collapsedMarginAfter();
-    
-    // The child has a different directionality.  If the child is parallel, then it's just
-    // flipped relative to us.  We can use the collapsed margin for the opposite edge.
-    if (child.isHorizontalWritingMode() == isHorizontalWritingMode())
-        return child.collapsedMarginBefore();
-    
-    // The child is perpendicular to us, which means its margins don't collapse but are on the
-    // "logical left/right" side of the child box.  We can just return the raw margin in this case.  
-    return marginAfterForChild(child);
-}
-
 bool RenderBlock::hasMarginBeforeQuirk(const RenderBox& child) const
 {
     // If the child has the same directionality as we do, then we can just return its
@@ -2547,7 +2301,7 @@ bool RenderBlock::hasDefiniteLogicalHeightForPercentageResolutionFromStyle() con
             return true;
     }
 
-    if (isGridItem() && gridAreaContentLogicalHeight())
+    if (isGridItem() && overridingContainingBlockContentLogicalHeight())
         return true;
 
     if (isFlexItem()) {
@@ -2611,6 +2365,11 @@ std::optional<LayoutUnit> RenderBlock::availableLogicalHeightForPercentageComput
 
         // Shadow content of a replaced element, sized by RenderReplaced::layoutShadowContent().
         if (auto overridingLogicalHeight = (is<RenderReplaced>(parent()) ? overridingBorderBoxLogicalHeight() : std::nullopt))
+            return contentBoxLogicalHeight(*overridingLogicalHeight);
+
+        // The container of a text control's inner text and decorations, which the block formatting context gives the block size the text
+        // control has for it (BlockFormattingContext::layoutTextControlContent), like the fixed one RenderTextControlSingleLine::layout gives it.
+        if (auto overridingLogicalHeight = (isRenderTextControlInnerContainer() ? overridingBorderBoxLogicalHeight() : std::nullopt))
             return contentBoxLogicalHeight(*overridingLogicalHeight);
 
         auto& style = this->style();
@@ -2777,6 +2536,15 @@ RenderBox* RenderBlock::findFieldsetLegend(FieldsetFindLegendOption option) cons
         }
     }
     return { };
+}
+
+void RenderBlock::setLegendsAfterRenderedLegendNeedLayout(const RenderBox& renderedLegend)
+{
+    ASSERT(isFieldset());
+    for (CheckedPtr sibling = renderedLegend.nextSiblingBox(); sibling; sibling = sibling->nextSiblingBox()) {
+        if (sibling->isLegend())
+            sibling->setNeedsLayout();
+    }
 }
 
 void RenderBlock::adjustBorderBoxRectForPainting(LayoutRect& paintRect)
@@ -2987,19 +2755,6 @@ String RenderBlock::updateSecurityDiscCharacters(const Style::ComputedStyle& sty
 
     return makeStringByReplacingAll(string, discCharacterToReplace, textSecurityDiscPUACodePoint);
 #endif
-}
-
-LayoutUnit RenderBlock::layoutOverflowLogicalBottom(const RenderBlock& renderer)
-{
-    ASSERT(is<RenderGrid>(renderer) || is<RenderFlexibleBox>(renderer));
-    auto maxChildLogicalBottom = LayoutUnit { };
-    for (auto& child : childrenOfType<RenderBox>(renderer)) {
-        if (child.isOutOfFlowPositioned())
-            continue;
-        auto childLogicalBottom = renderer.logicalTopForChild(child) + renderer.logicalHeightForChild(child) + renderer.marginAfterForChild(child);
-        maxChildLogicalBottom = std::max(maxChildLogicalBottom, childLogicalBottom);
-    }
-    return std::max(renderer.paddingBoxLogicalBottom(), maxChildLogicalBottom + renderer.paddingAfter());
 }
 
 void RenderBlock::updateInFlowDescendantTransformsAfterLayout()

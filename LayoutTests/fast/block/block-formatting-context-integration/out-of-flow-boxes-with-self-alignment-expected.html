@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<style>
+body { font: 10px monospace; }
+.cb { position: relative; width: 200px; height: 80px; border: 1px solid; margin: 4px; display: inline-block; vertical-align: top; }
+.a, .s { position: absolute; background: lightblue; }
+</style>
+<!-- Explicit offsets and sizes replace the self-alignment and static positions. -->
+<div class="cb"><div class="a" style="left: 75px; top: 30px; width: 50px; height: 20px">cc</div></div>
+<div class="cb"><div class="a" style="left: 150px; top: 60px; width: 50px; height: 20px">ee</div></div>
+<div class="cb"><div class="a" style="left: 140px; top: 10px; width: 50px; height: 20px">sse</div></div>
+<div class="cb"><div class="a" style="left: 0; top: 60px; width: 50px; height: 20px">left</div></div>
+<div class="cb"><div class="a" style="left: 150px; top: 60px; width: 50px; height: 20px">right</div></div>
+<div class="cb"><div class="a" style="left: 66.984375px; top: 34px; width: 66.015625px; height: 12px">fit content</div></div>
+<div class="cb"><div class="a" style="left: 0; top: 0; width: 200px; height: 80px">stretch</div></div>
+<div class="cb"><div class="a" style="left: 5px; top: 5px; width: 78.015625px; height: 12px">start margins</div></div>
+<div class="cb"><div class="a" style="left: 75px; top: 30px; width: 50px; height: 20px">auto margins</div></div>
+<div class="cb"><div class="a" style="left: 0; top: 0; width: 260px; height: 100px">overflow</div></div>
+<div class="cb"><div class="a" style="left: -30px; top: -20px; width: 260px; height: 100px">unsafe</div></div>
+<div class="cb"><div class="a" style="left: 0; top: 0; width: 260px; height: 100px">safe</div></div>
+<div class="cb" style="overflow: hidden"><div class="a" style="left: 0; top: 0; width: 260px; height: 100px">scroller</div></div>
+<div class="cb" style="direction: rtl"><div class="a" style="left: 150px; top: 60px; width: 50px; height: 20px">rtl start</div></div>
+<div class="cb" style="direction: rtl"><div class="a" style="left: 0; top: 0; width: 50px; height: 20px">rtl left</div></div>
+<div class="cb" style="writing-mode: vertical-lr"><div class="a" style="left: 75px; top: 60px; width: 50px; height: 20px">vlr</div></div>
+<div class="cb" style="writing-mode: vertical-rl"><div class="a" style="left: 0; top: 30px; width: 50px; height: 20px">vrl</div></div>
+<div class="cb"><img class="a" style="left: 85px; top: 50px; width: 30px; height: 30px; background: green"></div>
+<div class="cb"><button class="a" style="left: 74.796875px; top: 29px; width: 50.40625px; height: 22px">button</button></div>
+<div class="cb"><div class="a" style="left: 175.984375px; top: 34px; width: 24.015625px; height: 12px">flex</div></div>
+<div class="cb"><div class="a" style="left: 90px; top: 34px; width: 20px; height: 12px"><div style="height: 0; width: 20px; background: green"></div>pct</div></div>
+<div class="cb"><div class="a" style="left: 40px; top: 35px; width: 120px; height: 10px">minmax</div></div>
+<div class="cb"><div style="margin-left: 30px">text<div class="s" style="left: 90px; top: 12px; width: 50px; height: 20px">static c</div></div></div>
+<div class="cb"><div style="margin-left: 30px">text<div class="s" style="left: 150px; top: 12px; width: 50px; height: 20px">items end</div></div></div>
+<div class="cb"><div style="margin-left: 30px">text<div class="s" style="left: 30px; top: 12px; width: 50px; height: 20px">legacy</div></div></div>
+<div class="cb"><div style="margin-left: 30px; direction: rtl">text<div class="s" style="left: 30px; top: 12px; width: 50px; height: 20px">rtl parent</div></div></div>
+<div class="cb"><div style="margin-left: 30px">text<div class="s" style="left: 90px; top: 12px; width: 50px; height: 20px">block static</div></div></div>
+<div class="cb"><div style="margin-left: 30px">text<div class="s" style="left: 90px; top: 30px; width: 50px; height: 20px">mixed</div></div></div>
+<div class="cb"><div style="margin-left: 30px">text<div class="s" style="left: 105.984375px; top: 12px; width: 18.015625px; height: 20px">fit</div></div></div>
+<div class="cb"><span style="margin-left: 30px">text<span class="s" style="left: 54px; top: 0; width: 50px; height: 20px">in span</span></span></div>
+<div class="cb"><div style="height: 60px"><div class="s" style="left: 75px; top: 20px; width: 50px; height: 20px">flex parent</div></div></div>
+<div class="cb"><div class="s" style="left: 10px; top: 0; width: 50px; height: 20px">one inset</div></div>

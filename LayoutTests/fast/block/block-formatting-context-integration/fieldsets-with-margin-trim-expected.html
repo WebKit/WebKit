@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 12px; }
+div { position: absolute; box-sizing: border-box; }
+.c { left: 8px; width: 402px; border: 1px solid; }
+.f { left: 11px; width: 396px; border: 4px solid green; }
+.l { left: 17px; padding: 0 2px; background: white; }
+.p { left: 17px; width: 384px; background-color: silver; }
+</style>
+<!-- Absolutely positioned bordered boxes, white-backed legend boxes and silver boxes replace fieldsets with trimmed margins. -->
+<div class="c" style="top: 8px; height: 142px"></div>
+<div class="f" style="top: 15px; height: 60px"></div>
+<div class="l" style="top: 11px">Legend first</div>
+<div class="p" style="top: 33px">one</div>
+<div class="p" style="top: 51px">two</div>
+<div class="f" style="top: 87px; height: 60px"></div>
+<div class="l" style="top: 83px">Legend first</div>
+<div class="p" style="top: 111px">one</div>
+<div class="p" style="top: 129px">two</div>
+
+<div class="c" style="top: 156px; height: 70px"></div>
+<div class="f" style="top: 169px; height: 54px"></div>
+<div class="l" style="top: 165px">Legend after content</div>
+<div class="p" style="top: 187px">before the legend</div>
+<div class="p" style="top: 205px">after</div>
+
+<div class="c" style="top: 232px; height: 70px"></div>
+<div class="f" style="top: 235px; height: 42px"></div>
+<div class="p" style="top: 241px">no legend</div>
+<div class="p" style="top: 259px">two</div>
+<div class="f" style="top: 283px; height: 16px"></div>
+<div class="l" style="top: 279px">Only a legend</div>
+
+<div class="c" style="top: 308px; height: 46px"></div>
+<div class="f" style="top: 315px; height: 36px; width: 54.65625px"></div>
+<div class="l" style="top: 311px">Floating</div>
+<div class="p" style="top: 333px; width: 42.65625px">one</div>
+<div class="f" style="left: 69.65625px; top: 315px; height: 36px; width: 72.796875px"></div>
+<div class="l" style="left: 75.65625px; top: 311px">Inline-block</div>
+<div class="p" style="left: 75.65625px; top: 333px; width: 60.796875px">one</div>

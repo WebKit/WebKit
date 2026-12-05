@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 12px; margin: 4px; }
+.c { display: inline-block; vertical-align: top; position: relative; width: 180px; height: 170px; margin: 0 6px 6px 0; border: 1px solid green; }
+.s { float: left; width: 81px; height: 79px; }
+.v { height: 165.890625px; }
+.r { float: right; }
+.f { position: absolute; width: 60px; height: 66px; border: solid blue; border-width: 1px 2px 3px 4px; padding: 2px 3px 4px 5px; }
+.f.v { height: 152.890625px; }
+</style>
+<!-- Floats replaced by empty floats of the same margin box size in the container's writing mode, with absolutely positioned boxes in their own writing modes drawn at the float offsets. -->
+<div class=c style="writing-mode: horizontal-tb"><div class="s"></div><div class="f" style="writing-mode: horizontal-bt; left: 3px; top: 1px">Float with its own writing mode.<div style="margin-top: 4px; border: 1px solid">Block in it.</div></div>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.</div>
+<div class=c style="writing-mode: horizontal-tb"><div class="s r"></div><div class="f" style="writing-mode: horizontal-bt; left: 102px; top: 1px">Float with its own writing mode.<div style="margin-top: 4px; border: 1px solid">Block in it.</div></div>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.</div>
+<div class=c style="writing-mode: horizontal-bt"><div class="s"></div><div class="f" style="writing-mode: horizontal-tb; left: 3px; top: 92px">Float with its own writing mode.<div style="margin-top: 4px; border: 1px solid">Block in it.</div></div>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.</div>
+<div class=c style="writing-mode: vertical-rl"><div class="s v"></div><div class="f v" style="writing-mode: vertical-lr; left: 102px; top: 1px">Float with its own writing mode.<div style="margin-top: 4px; border: 1px solid">Block in it.</div></div>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.</div>
+<div class=c style="writing-mode: vertical-lr"><div class="s v r"></div><div class="f v" style="writing-mode: vertical-rl; left: 3px; top: 5.109375px">Float with its own writing mode.<div style="margin-top: 4px; border: 1px solid">Block in it.</div></div>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.</div>
+<div class=c style="writing-mode: vertical-rl"><div class="s v"></div><div class="f v" style="writing-mode: sideways-lr; left: 102px; top: 1px">Float with its own writing mode.<div style="margin-top: 4px; border: 1px solid">Block in it.</div></div>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.</div>
+<div class=c style="writing-mode: horizontal-tb"><div class="s"></div><div class="f" style="writing-mode: horizontal-bt; direction: rtl; left: 3px; top: 1px">Float with its own writing mode.<div style="margin-top: 4px; border: 1px solid">Block in it.</div></div>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.</div>
+<div class=c style="writing-mode: vertical-lr"><div class="s v"></div><div class="f v" style="writing-mode: vertical-rl; text-align: center; left: 3px; top: 1px">Float with its own writing mode.<div style="margin-top: 4px; border: 1px solid">Block in it.</div></div>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.</div>

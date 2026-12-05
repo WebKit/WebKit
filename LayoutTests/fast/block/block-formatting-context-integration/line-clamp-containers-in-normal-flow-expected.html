@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<style>
+body { font: 14px/18px sans-serif; margin: 4px; width: 400px; }
+.b { border: 1px solid green; margin: 3px 0; }
+.b, .b * { white-space: nowrap; }
+p { margin: 2px 0; }
+</style>
+<!-- The visible lines written out with explicit breaks and ellipses, with fixed heights, instead of line-clamp. -->
+<p class="b">One two three four five six seven eight nine ten eleven twelve<br>thirteen fourteen fifteen sixteen seventeen eighteen nineteen&#x2026;</p>
+<div class="b"><p>First</p><p>Second, which wraps onto a second line because it is long<br>enough to do that&#x2026;</p></div>
+<div class="b"><p>Fits within its lines</p></div>
+<div class="b" style="height: 35px">Trimmed at the clamp point, one two three four five six seven<br>eight nine ten eleven twelve thirteen fourteen</div>
+<div class="b">max-lines on a scroll container, one two three four five six seven<br>eight nine ten eleven twelve thirteen</div>
+<div class="b">-webkit-line-clamp outside a -webkit-box does nothing, one two<br>three four five six seven eight nine ten</div>
+<div class="b" style="padding: 0"><div>Outer one</div><div class="b">A line-clamp container in a -webkit-box, one two three four&#x2026;</div><div>Outer three</div><div>Outer four</div></div>
+<div class="b"><div class="b">Nested container one two three four five six seven eight nine&#x2026;</div><p>After the nested one</p><p>Hidden&#x2026;</p></div>
+<div class="b"><div>Exactly two lines in a block in the container, one two three four<br>five six seven eight nine ten</div></div>

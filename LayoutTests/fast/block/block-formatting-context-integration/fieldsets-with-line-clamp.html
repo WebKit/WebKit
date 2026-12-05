@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 12px; }
+.c { width: 400px; border: 1px solid; margin-bottom: 6px; }
+fieldset { margin: 2px; padding: 2px; border: 4px solid green; }
+legend { padding: 0 2px; }
+p { margin: 2px 0; }
+</style>
+<div class=c><fieldset style="line-clamp: 2"><legend>Two lines</legend><p>one</p><p>two</p><p>three</p></fieldset><fieldset style="line-clamp: 3"><legend>Legend<br>with two lines</legend>one<br>two<br>three<br>four</fieldset></div>
+<div class=c><fieldset style="line-clamp: 2"><legend>Fits</legend><p>one</p><p>two</p></fieldset><fieldset style="-webkit-line-clamp: 2; display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden"><legend>-webkit-box</legend>one<br>two<br>three</fieldset></div>
+<div class=c><fieldset style="line-clamp: auto; max-height: 40px"><legend>Auto</legend><p>one</p><p>two</p><p>three</p><p>four</p></fieldset><fieldset style="line-clamp: auto; height: 50px"><legend style="border: 1px solid blue">Tall<br>legend</legend>one<br>two<br>three<br>four</fieldset></div>
+<div class=c><fieldset style="float: left; line-clamp: 2"><legend>Float</legend><p>one</p><p>two</p><p>three</p></fieldset><fieldset style="display: inline-block; line-clamp: 2"><legend>Inline-block</legend><p>one</p><p>two</p><p>three</p></fieldset></div>

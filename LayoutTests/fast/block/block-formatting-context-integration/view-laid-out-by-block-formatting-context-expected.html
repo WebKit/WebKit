@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<style>
+html { height: 100%; }
+body { font: 16px/20px sans-serif; margin: 10px; height: 50%; border: 2px solid blue; }
+.fixed { position: fixed; right: 10px; bottom: 10px; width: 40px; height: 40px; background-color: green; }
+.icb { position: absolute; left: 50%; bottom: 0; width: 30px; height: 30px; background-color: orange; }
+.percent { height: 50%; background-color: lightyellow; }
+</style>
+<div class="percent">Half of the body, which is half of the view</div>
+<div class="fixed"></div>
+<div class="icb"></div>
+<div style="float: right; width: 60px; height: 60px; background-color: lightblue"></div>
+<div id="dynamic">Text that changed after the first layout</div>

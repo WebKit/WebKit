@@ -1,0 +1,22 @@
+<style>
+body { font: 12px/14px monospace; margin: 4px; }
+input, textarea { margin: 2px; vertical-align: top; font: 12px/14px monospace; }
+.c { width: 360px; outline: 1px solid blue; margin-bottom: 4px; }
+</style>
+<div class="c"><input id="a" value="value"><input id="b" style="float: right; width: 40%"><textarea id="c">text</textarea></div>
+<div class="c"><input id="d" style="height: 30px" placeholder="placeholder"><input id="e"></div>
+<script>
+document.body.offsetHeight;
+document.getElementById("a").value = "a changed value";
+document.body.offsetHeight;
+document.getElementById("b").value = "floating";
+document.body.offsetHeight;
+document.getElementById("c").value = "changed text";
+document.body.offsetHeight;
+document.getElementById("d").placeholder = "changed placeholder";
+document.body.offsetHeight;
+document.getElementById("e").focus();
+document.execCommand("insertText", false, "typed");
+document.body.offsetHeight;
+document.getElementById("e").blur();
+</script>

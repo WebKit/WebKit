@@ -1,0 +1,12 @@
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 12px; margin: 5px; }
+.mc { columns: 2; column-gap: 8px; width: 180px; border: 1px solid green; }
+</style>
+<script>
+if (window.internals)
+    internals.setPagination("LeftToRightPaginated", 10, 300);
+</script>
+<div class=mc>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.</div>
+<div style="height: 220px"></div>
+<div class=mc>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.</div>
+<div style="display: flow-root; border: 1px solid"><div class=mc style="column-fill: auto; height: 60px">Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.</div></div>

@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<style>
+body { font: 10px/12px monospace; }
+.clamp { display: flow-root; width: 120px; border: 1px solid; margin: 2px; float: left; }
+p { margin: 2px 0; background: lightblue; }
+.float { float: left; width: 40px; background: yellow; }
+.tall { float: left; width: 40px; height: 30px; background: green; }
+</style>
+<!-- Blocks with explicit heights and explicit ellipses and line breaks instead of line clamping; padding and spacers instead of
+content alignment, block step sizing and margins collapsing through an empty block. -->
+<div class="clamp" style="height: 24px">inline content only that wraps onto&#x2026;<br>more lines than the clamp lets through</div>
+<div class="clamp" style="height: 26px"><div><p>exactly two lines of text</p></div></div>
+<div class="clamp" style="height: 24px"><div>one</div><div style="height: 12px">two two two two tw&#x2026;<br>two two</div><div>after the clamp point</div></div>
+<div class="clamp" style="height: 39px"><div style="padding: 3px; border: 2px solid blue"><div style="margin: 4px 0">one</div><div style="padding: 2px">two&#x2026;</div><div>three</div></div></div>
+<div class="clamp" style="height: 42px"><div><table><tr><td>cell cell cell cell</td></tr></table>after a table cell</div></div>
+<div class="clamp" style="height: 48px">start <span style="display: inline-block; width: 40px">in in in in in in</span> and more text after it</div>
+<div class="clamp" style="height: 24px"><div><div style="display: flex"><div>flex flex flex flex</div></div>after a flex item</div></div>
+<div class="clamp" style="height: 36px"><div><div style="overflow: hidden">hidden hidden hidden hidden</div>after the overflow</div></div>
+<div class="clamp" style="height: 24px"><div><div class="float">float float float</div>text beside a float that&#x2026;<br>wraps</div></div>
+<div class="clamp" style="height: 36px"><div>before <span>inline <div>block block block</div> after after after&#x2026;</span> end end</div></div>
+<div class="clamp" style="height: 36px"><div><div>lead</div>text <span><div>b1 b1 b1 b1 b1</div><div>b2</div></span> tail tail tail tail</div></div>
+<div class="clamp" style="position: relative; height: 24px"><div>text <div style="position: absolute; top: 0; left: 60px; width: 50px">abs abs abs abs</div> word word word word</div></div>
+<div class="clamp" style="height: 24px"><div style="text-box-trim: trim-both"><div>one</div><div>two&#x2026;</div><div>three</div></div></div>
+<div class="clamp" style="height: 38px"><div><div style="padding-top: 14px; height: 36px"><div>one</div><div>two&#x2026;</div><div>three</div></div></div></div>
+<div class="clamp" style="height: 54px"><div><div class="float">float</div><table style="width: 90%"><tr><td>cell cell cell cell</td></tr></table>after</div></div>
+<div class="clamp" style="height: 36px"><div><div class="float">float float</div><div style="display: flow-root">beside beside beside beside</div>after</div></div>
+<div class="clamp" style="height: 40px"><div style="padding-top: 2px; height: 38px"><div>one</div><div>two&#x2026;</div><div>three</div></div></div>
+<div class="clamp" style="height: 24px"><div>first</div><div><div><div>second</div></div></div></div>
+<div class="clamp" style="height: 24px"><div><div>one</div><div>two</div></div></div>
+<div class="clamp" style="height: 17px"><div><div style="margin: 5px 0; height: 12px">m m m m m m m m m &#x2026;<br>m m</div></div><div>after</div></div>
+<div class="clamp" style="height: 12px"><div>one line<div style="position: relative"><div style="position: absolute; left: 0; width: 100px"><table><tr><td>abs cell abs cell abs cell</td></tr></table></div></div></div></div>
+<div class="clamp" style="height: 24px"><div><div class="float">float</div><div>beside a float, two lines</div></div></div>
+<div class="clamp" style="height: 20px"><div style="display: flow-root"><div class="float" style="height: 30px">float</div><div style="display: flow-root; margin: 8px 0; height: 12px">step step&#x2026;<br>step step</div>after</div></div>
+<div class="clamp" style="height: 56px"><div><div class="float" style="height: 14px">float</div><table style="width: 100px"><tr><td>cell cell cell cell cell cell</td></tr></table>after</div></div>
+<div class="clamp" style="height: 66px"><div><div><span class="tall" style="height: 40px"></span>text</div><div style="height: 30px"></div><div style="height: 24px"><span class="tall"></span>the float goes down&#x2026;<br>past the one before</div>after</div></div>
+<div class="clamp" style="overflow: hidden; padding: 4px; height: 24px"><div>one two three four five six seven&#x2026;<br>eight nine</div></div>

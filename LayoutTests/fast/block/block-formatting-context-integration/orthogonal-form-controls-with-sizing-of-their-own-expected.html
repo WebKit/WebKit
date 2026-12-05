@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<style>
+body { font: 12px/14px monospace; margin: 4px; }
+input, textarea, select { margin: 2px; font: 12px/14px monospace; }
+.c { width: 420px; outline: 1px solid blue; margin-bottom: 4px; }
+.v { writing-mode: vertical-lr; }
+.t { width: 14px; height: 251px; }
+.ta { width: 28px; height: 255px; }
+</style>
+<!-- Form controls get explicit sizes; the float is a block with a negative margin and float avoidance an explicit margin. -->
+<div class="c"><input class="v t" value="vertical"><input class="v t" value="second"><textarea class="v ta">vertical textarea</textarea><select class="v" size="3" style="width: 46px; height: 39px"><option>one</option><option>two</option></select><input type="file" class="v" style="width: 20px; height: 245px"></div>
+<div class="c" style="height: 152px"><input class="v" style="display: block; width: 14px; height: 120px" value="block-level"><div style="padding-left: 28px">after the floating input</div><input class="v t" style="display: block; margin-top: -12px" value="float"></div>
+<div class="c" style="writing-mode: vertical-rl; height: 160px; margin-left: 28px"><input class="t" value="horizontal"><textarea class="ta" placeholder="horizontal textarea"></textarea><select size="2" style="width: 31px; height: 39px"><option>one</option></select></div>

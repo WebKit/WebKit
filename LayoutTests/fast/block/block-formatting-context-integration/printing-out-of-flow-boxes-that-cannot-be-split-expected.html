@@ -1,0 +1,11 @@
+<!DOCTYPE html><!-- webkit-test-runner [ dumpCSSPageBoxes=true ] -->
+<style>
+@page { size: 500px 250px; margin: 0; }
+body { margin: 0; }
+.pg { position: relative; height: 250px; overflow: hidden; }
+.pg > div { position: absolute; width: 80px; height: 100px; border: 2px solid green; }
+</style>
+<!-- Page-tall clipping boxes that fill each page, with the canvases drawn as bordered boxes positioned where each page shows them. -->
+<div class=pg><div style="top: 0; left: 0"></div><div style="top: 104px; left: 0"></div><div style="top: 208px; left: 0"></div><div style="top: 50px; left: 150px"></div><div style="top: 100px; left: 300px"></div><div style="top: 204px; left: 300px"></div></div>
+<div class=pg><div style="top: -42px; left: 0"></div><div style="top: 62px; left: 0"></div><div style="top: 0; left: 150px"></div><div style="top: 104px; left: 150px"></div><div style="top: -46px; left: 300px"></div><div style="top: 58px; left: 300px"></div><div style="top: 162px; left: 300px"></div></div>
+<div class=pg><div style="top: 0; left: 150px; height: 48px; border-bottom: none"></div><div style="top: -88px; left: 300px"></div></div>

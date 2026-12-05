@@ -1,0 +1,13 @@
+
+<style>
+body { margin: 4px; }
+input, textarea { font: 12px/14px monospace; }
+.c { outline: 1px solid blue; margin-bottom: 6px; width: 500px; }
+</style>
+<div class=c style="display: flex; flex-direction: column; flex-wrap: wrap"><input value="column flex"><input type="search" value="search in a column"></div>
+<div class=c style="display: flex; flex-direction: column; flex-wrap: wrap"><input value="no border" style="border: none; font: 10px monospace"><input value="no border, padding" style="border: none; padding: 3px; font: 10px monospace"></div>
+<div class=c style="display: grid"><div style="display: grid; grid-template-columns: subgrid"><div style="display: flex; flex-direction: column; flex-wrap: wrap"><input value="in a subgrid" style="border: none; font: 10px monospace"></div></div></div>
+<div class=c style="display: flex; height: 40px"><input value="stretched"><input type="search" value="stretched search"><input type="number" value="12"></div>
+<div class=c style="display: flex; align-items: center; height: 40px"><input value="centered" style="height: 30px"><input type="search" placeholder="placeholder" style="flex: 1"></div>
+<div class=c style="display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 36px"><input value="grid item"><input type="search" value="grid search"></div>
+<div class=c style="display: grid; grid-template-rows: 20px 50px"><textarea placeholder="textarea in a track"></textarea><input value="tall track" style="padding: 4px"></div>

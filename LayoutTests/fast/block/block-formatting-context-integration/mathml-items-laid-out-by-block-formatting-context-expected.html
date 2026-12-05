@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<style>
+body { margin: 0; }
+.b, .t, .c { position: absolute; box-sizing: border-box; }
+.t { white-space: pre; }
+.c { overflow: hidden; }
+.m { position: absolute; font: 16px/20px sans-serif; }
+math { font-size: 20px; }
+.t { font: 20px/20px math; }
+</style>
+<!-- The blocks inside token elements are absolutely positioned boxes and lines; only the two formulas without blocks stay MathML, absolutely positioned. -->
+<div style="position: absolute; left: 0; top: 0; width: 1202.421875px; height: 1px"></div>
+<div class=m style="left: 4px; top: 16px"><math><mi>x</mi><mo>+</mo><mn>2</mn><mo>=</mo><mi>y</mi></math></div>
+<div class=m style="left: 4px; top: 52px; width: 792px"><math display="block"><mfrac><mi>a</mi><mrow><mi>b</mi><mo>+</mo><mn>1</mn></mrow></mfrac></math></div>
+<div class=b style="left: 4px; top: 104.625px; width: 116.453125px; height: 19.65625px; border: 1px solid #008000"></div>
+<div class=b style="left: 130.453125px; top: 103.96875px; width: 126px; height: 20.3125px; border: 1px solid #008000"></div>
+<div class=b style="left: 24px; top: 141.75px; width: 526.046875px; height: 24.515625px; border: 1px solid #008000"></div>
+<div class=b style="left: 4px; top: 182.265625px; width: 300px; height: 24.15625px; background-color: #d3d3d3"></div>
+<div class=b style="left: 91px; top: 182.265625px; width: 126px; height: 24.15625px; border: 1px solid #008000"></div>
+<div class=b style="left: 4px; top: 222.421875px; width: 300px; height: 24.8125px; background-color: #d3d3d3"></div>
+<div class=b style="left: 168px; top: 222.421875px; width: 126px; height: 24.8125px; border: 1px solid #008000"></div>
+<div class=b style="left: 339.5px; top: 263.234375px; width: 106px; height: 20.3125px; border: 1px solid #008000"></div>
+<div class=t style="left: 7px; top: 105.859375px">Text in mtext</div>
+<div class=t style="left: 133.453125px; top: 105.84375px">Block in mtext</div>
+<div class=t style="left: 27px; top: 143.625px">A block in a token wider than its content allows, which wraps</div>
+<div class=t style="left: 94px; top: 183.484375px">Auto margins</div>
+<div class=t style="left: 180.640625px; top: 224.296875px">-webkit-right</div>
+<div class=t style="left: 342.5px; top: 265.109375px">Not centered</div>

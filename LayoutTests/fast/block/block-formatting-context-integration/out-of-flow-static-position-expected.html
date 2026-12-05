@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<style>
+.root { display: flow-root; width: 400px; background: lightgray; margin-bottom: 10px; }
+.box { background: lightblue; margin: 10px 0; height: 20px; }
+.abs { position: absolute; width: 30px; height: 10px; background: green; }
+.fixed { position: fixed; width: 30px; height: 10px; background: blue; }
+.inline { position: absolute; display: inline; width: 40px; background: orange; }
+</style>
+<!-- Static positions replaced with explicit insets. -->
+<div class="root">
+  <div class="abs" style="left: 8px; top: 8px"></div>
+  <div class="box"></div>
+  <div class="abs" style="left: 8px; top: 48px"></div>
+  <div style="margin: 20px 0 30px"></div>
+  <div class="abs" style="left: 8px; top: 73px"></div>
+  <div class="box"></div>
+</div>
+<div class="root" style="padding: 7px">
+  <div style="margin-top: 15px"><div class="abs" style="left: 15px; top: 130px"></div><div class="box"></div><div class="fixed" style="left: 15px; top: 160px"></div></div>
+  <div style="border-top: 3px solid blue; padding-left: 20px; margin-top: 25px"><div class="abs" style="left: 35px; top: 178px"></div><div class="box"></div></div>
+</div>
+<div class="root" dir="rtl" style="padding: 0 10px">
+  <div class="box"></div>
+  <div class="abs" style="left: 388px; top: 275px"></div>
+  <div style="padding-right: 30px"><div class="abs" style="left: 358px; top: 275px"></div><div class="box"></div></div>
+</div>
+<div class="root" style="text-align: center; height: 40px"><span class="inline" style="left: 208px; top: 315px">center</span><div class="box"></div><span class="inline" style="text-align: right; left: 208px; top: 355px">x</span></div>
+<div class="root" style="text-align: right; height: 20px"><span class="inline" style="left: 408px; top: 365px">right</span><div></div></div>
+<div class="root" dir="rtl" style="text-align: left; height: 20px"><span class="inline" style="left: -32px; top: 395px">left</span><div></div></div>
+<div class="root" dir="rtl" style="text-align: end; height: 20px"><span class="inline" style="left: -32px; top: 425px">end</span><div></div></div>

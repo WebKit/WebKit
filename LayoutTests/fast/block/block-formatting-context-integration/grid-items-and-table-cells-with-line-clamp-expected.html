@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<style>
+body { font: 16px/20px sans-serif; margin: 4px; }
+.grid { position: relative; width: 560px; border: 2px solid blue; margin-bottom: 8px; }
+.i { position: absolute; top: 0; border: 1px solid green; }
+td { border: 1px solid green; vertical-align: top; width: 170px; }
+</style>
+<!-- Clamped grid items replaced by absolutely positioned boxes and clamped cells by cells, holding the visible lines with a literal ellipsis. -->
+<div class="grid" style="height: 62px"><div class="i" style="left: 0; width: 180.65625px; height: 40px">One two three four five<br>six seven eight nine&hellip;</div><div class="i" style="left: 188.65625px; width: 180.671875px; height: 40px">One<br>Two&hellip;</div><div class="i" style="left: 377.328125px; width: 180.65625px; height: 60px">One<br>Two three four five six<br>seven eight nine ten&hellip;</div></div>
+<div class="grid" style="height: 42px"><div class="i" style="left: 0; width: 180.65625px; height: 20px">Fits in its lines</div><div class="i" style="left: 188.65625px; width: 180.671875px; height: 40px">Balanced lines of text<br>that the clamp cuts&hellip;</div></div>
+<table style="border-spacing: 4px; border: 2px solid blue"><tr><td>One two three four five<br>six seven eight nine&hellip;</td><td>One two three four five<br>six seven eight nine&hellip;</td><td>Not clamped, one two three four five six seven</td></tr></table>

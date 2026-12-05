@@ -248,8 +248,6 @@ private:
     void mapAbsoluteToLocalPoint(OptionSet<MapCoordinatesMode>, TransformState&) const override;
     bool requiresFragmentedFlow() const override;
 
-    void computeColumnCountAndWidth() override;
-
     NODELETE bool shouldRepaint(const LayoutRect&) const;
 
     // Returns true if we determine that the accumulated dirty rect makes up a significant fraction of viewRect.

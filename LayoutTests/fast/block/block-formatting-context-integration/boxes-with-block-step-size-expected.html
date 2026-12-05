@@ -1,0 +1,15 @@
+<!DOCTYPE html><!-- webkit-test-runner [ CSSRhythmicSizingEnabled=true ] -->
+<style>
+body { font: 10px monospace; }
+.wrap { width: 250px; border: 1px solid; margin: 2px; display: inline-block; vertical-align: top; }
+.s { background: lightblue; }
+</style>
+<!-- Explicit margins and spacers instead of block-step-size rounding. -->
+<div class="wrap"><div class="s" style="margin: 9px 0">one line</div><div class="s" style="margin-bottom: 3px">two<br>lines</div><div class="s" style="height: 30px">exact</div></div>
+<div class="wrap"><div style="margin-bottom: 20px">margin</div><div class="s" style="margin-bottom: 9px">after margin</div><div>after</div></div>
+<div class="wrap"><div class="s" style="margin-top: 9px">margins</div><div style="height: 30px"></div><div class="s" style="padding: 3px; border: 2px solid; margin-bottom: 4px">bp</div></div>
+<div class="wrap"><div class="s" style="display: flex; margin-top: 9px">flex</div><div class="s" style="display: grid; height: 41px; margin: 9.5px 0">grid</div></div>
+<div class="wrap"><div class="s" style="margin: 4px 0 9px">negative</div><div class="s">unsupported</div></div>
+<div class="wrap" style="padding-top: 1px"><div class="s" style="display: flow-root; margin: 21.5px 0 11.5px"><div style="margin-top: 15px">nested</div></div></div>
+<div class="wrap"><div class="s" style="overflow: hidden; margin-top: 9px">overflow</div><div class="s" style="display: flow-root; margin: 9px 0">flow-root</div></div>
+<div class="wrap" style="writing-mode: vertical-rl; height: 120px"><div class="s" style="margin: 0 9px">vertical</div><div class="s" style="margin-left: 9px">two</div></div>

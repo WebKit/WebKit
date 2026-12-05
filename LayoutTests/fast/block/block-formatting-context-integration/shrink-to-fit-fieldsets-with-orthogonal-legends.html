@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<style>
+body { font: 12px/15px sans-serif; margin: 4px; }
+fieldset { margin: 3px; padding: 4px; border: 3px solid; vertical-align: top; }
+legend { border: 1px solid blue; padding: 1px 2px; writing-mode: vertical-rl; height: 40px; }
+</style>
+<fieldset style="display: inline-block"><legend>a vertical legend that wraps</legend>x</fieldset>
+<fieldset style="display: inline-block"><legend style="margin: 0 10px 0 5px">with margins</legend>x</fieldset>
+<fieldset style="display: inline-block; overflow: scroll"><legend>scrollbars</legend>x</fieldset>
+<fieldset style="float: left"><legend>in a float</legend>x</fieldset>
+<div style="display: inline-block"><fieldset><legend>in an inline-block</legend>x</fieldset></div>
+<fieldset style="display: inline-block; writing-mode: vertical-lr; height: auto"><legend style="writing-mode: horizontal-tb; width: 40px; height: auto">a horizontal legend</legend>x</fieldset>

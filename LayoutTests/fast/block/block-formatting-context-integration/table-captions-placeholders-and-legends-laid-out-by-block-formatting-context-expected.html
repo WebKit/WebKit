@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<style>
+body { font: 14px/18px sans-serif; margin: 4px; }
+.t { margin-bottom: 6px; }
+table { border: 2px solid blue; }
+td, .caption { border: 1px solid green; }
+.caption { text-align: center; }
+.gray { color: darkgray; }
+.gray::-webkit-search-cancel-button { visibility: hidden; }
+.fieldset { position: absolute; border: 2px groove #C0C0C0; }
+.legend { position: absolute; background: white; }
+.text { position: absolute; }
+.vertical { writing-mode: vertical-rl; }
+</style>
+<!-- Blocks replace the captions, gray values replace the placeholders, and bordered boxes with white boxes over the border replace
+the fieldsets and their legends. -->
+<div class="t"><div class="caption" style="width: 298px">A caption that wraps in the width of its table,<br>one two three four five six</div><table style="width: 300px"><tr><td>Cell</td></tr></table></div>
+<div class="t" style="width: 155.171875px; padding-bottom: 4px"><table style="width: 155.171875px"><tr><td>Cell with some text in it</td></tr></table><div class="caption" style="width: 120px; margin: 4px auto 0">Bottom, centered</div></div>
+<div class="t" style="width: 250px"><div class="caption" style="text-align: right; padding: 3px; margin-left: 30px">With a start margin</div><table style="width: 250px"><tr><td>Cell</td></tr></table></div>
+<div><input class="gray" value="Placeholder of an input" style="width: 200px"> <input class="gray" type="search" value="Search placeholder"> <textarea class="gray" rows="2" cols="15">Placeholder of a textarea that wraps</textarea></div>
+<div class="fieldset" style="left: 4px; top: 244.34375px; width: 105.640625px; height: 161px"></div>
+<div class="legend" style="left: 103.640625px; top: 256.84375px; width: 18px; height: 95.859375px"></div>
+<div class="text vertical" style="left: 103.640625px; top: 258.84375px">Vertical legend</div>
+<div class="text vertical" style="left: 62.75px; top: 256.84375px">Content of a vertical<br>fieldset</div>
+<div class="fieldset" style="left: 6px; top: 419.34375px; width: 271px; height: 39.640625px"></div>
+<div class="legend" style="left: 89.734375px; top: 411.34375px; width: 107.53125px; height: 18px"></div>
+<div class="text" style="left: 91.734375px; top: 411.34375px">Centered legend</div>
+<div class="text" style="left: 18.5px; top: 434.234375px">Content</div>

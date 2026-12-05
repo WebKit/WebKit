@@ -89,16 +89,30 @@ public:
     static FirstFormattedLineCandidate firstFormattedLineRootFor(RenderBlock& blockContainer, const RenderBoxModelObject& marker);
     static Vector<CheckedPtr<RenderListItem>> listItemsWithOutsideMarkerFor(const RenderBlockFlow& inlineRoot, const Vector<SingleThreadWeakPtr<RenderListItem>>&);
 
-    // Where the line our outside marker is aligned with put it.
+    // Where the line our outside marker is aligned with puts it, in the logical coordinates of the line's root: the edge of the line the marker
+    // goes against and the line's baseline, from which the marker's own size places it once it has one (placeOutsideMarker).
     struct OutsideMarkerPosition {
         SingleThreadWeakPtr<RenderBlockFlow> firstFormattedLineRoot;
-        FloatPoint topLeft;
+        float markerEdge { 0 };
+        float lineBaseline { 0 };
         bool isLineStartConstrainedByFloat { false };
     };
     void setOutsideMarkerPosition(OutsideMarkerPosition&&);
     const std::optional<OutsideMarkerPosition>& outsideMarkerPosition() const LIFETIME_BOUND { return m_outsideMarkerPosition; }
     // The layout bounds of our outside marker on its line, computed when the marker is laid out.
     std::pair<float, float> markerLayoutBounds() const { return m_markerLayoutBounds; }
+
+    // What layoutBlock does for the outside marker of a list item whose content the block formatting context lays out: the marker is laid
+    // out before the content, its line of its own in quirks mode goes above the block children, and it goes against its first formatted
+    // line once the content and the boxes in it have their geometry.
+    void layoutOutsideMarker(RelayoutChildren);
+    // The layout bounds of the outside marker from its block size, once its content is laid out, which the block formatting context gives
+    // when it lays the marker out.
+    void updateOutsideMarkerLayoutBounds(LayoutUnit markerLogicalHeight);
+    bool markerNeedsOwnLine() const;
+    // The line of its own the marker gets above the block children in quirks mode, none otherwise.
+    LayoutUnit markerOwnLineBlockSize() const { return markerNeedsOwnLine() ? lineHeight() : 0_lu; }
+    void placeOutsideMarkerAfterLayout();
 
 private:
     ASCIILiteral renderName() const final { return "RenderListItem"_s; }

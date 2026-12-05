@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<style>
+.canvas { position: absolute; left: 12px; width: 120px; height: 30px; overflow: hidden; background: lightgray; }
+.drawable { width: fit-content; background: green; color: white; font-family: monospace; font-size: 10px; height: 20px; }
+.text { position: absolute; left: 8px; }
+</style>
+<!-- Absolutely positioned clipped boxes replace the canvases that draw their laid out content, which is sized like an absolutely positioned
+     box in the canvas. The canvas in the span sits at a fractional offset; its bitmap's soft right edge and text shift are drawn directly. -->
+<div class="canvas" style="top: 12px"><div class="drawable">inline canvas</div></div>
+<div class="canvas" style="top: 54px"><div class="drawable">block canvas</div></div>
+<div class="canvas" style="top: 88px"><div class="drawable" style="width: 24px; overflow: hidden">percent</div></div>
+<div class="text" style="top: 146px">text</div>
+<div class="canvas" style="top: 126px; left: 40px">
+<svg width="120" height="20" style="position: absolute; left: 1px"><rect width="54" height="20" fill="green"/></svg>
+<div class="drawable" style="position: relative; margin-left: 1px; text-indent: -0.25px; background: none">in a span</div></div>
+<div class="text" style="top: 164px">text</div>
+<div class="canvas" style="top: 186px"><div class="drawable" style="width: 60px; overflow: hidden">block in a span</div></div>
+<div style="height: 208px"></div>

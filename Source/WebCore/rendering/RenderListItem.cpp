@@ -606,8 +606,7 @@ void RenderListItem::layoutBlock(RelayoutChildren relayoutChildren, LayoutUnit p
 
     auto markerScope = ListItemOutsideMarkerScope { protect(view().frameView().layoutContext()), *this };
     RenderBlockFlow::layoutBlock(relayoutChildren, pageLogicalHeight);
-    placeOutsideMarker(*outsideMarker);
-    addOverflowFromContainedBox(*outsideMarker);
+    placeOutsideMarkerAfterLayout();
 }
 
 static std::pair<float, float> layoutBoundsForMarkerText(const Style::ComputedStyle& style, const String& text)
@@ -645,7 +644,7 @@ static std::pair<float, float> layoutBoundsForMarkerText(const Style::ComputedSt
     return { primaryFontAscentAndDescent.first + halfLeading, primaryFontAscentAndDescent.second + halfLeading };
 }
 
-static std::pair<float, float> outsideMarkerLayoutBounds(const RenderBlockFlow& marker, const String& markerText)
+static std::pair<float, float> outsideMarkerLayoutBounds(const RenderBlockFlow& marker, const String& markerText, LayoutUnit markerLogicalHeight)
 {
     ASSERT(marker.isOutsideListMarker());
     if (CheckedPtr image = imageForMarker(marker))
@@ -653,7 +652,6 @@ static std::pair<float, float> outsideMarkerLayoutBounds(const RenderBlockFlow& 
 
     CheckedRef style = marker.style();
     if (listMarkerUsesContentProperty(style, protect(marker.document()))) {
-        auto markerLogicalHeight = marker.logicalHeight();
         auto contentBaseline = marker.firstLineBaseline().value_or(markerLogicalHeight);
         return { contentBaseline.toFloat(), (markerLogicalHeight - contentBaseline).toFloat() };
     }
@@ -684,42 +682,67 @@ static LayoutUnit outsideMarkerContentLogicalTop(const RenderBlockFlow& marker)
     return rootInlineBox ? LayoutUnit { -rootInlineBox->logicalTop() } : 0_lu;
 }
 
+bool RenderListItem::markerNeedsOwnLine() const
+{
+    if (!outsideMarker() || childrenInline())
+        return false;
+    // Quirks mode puts the marker of a list item that starts with a nested list on a line of its own above that list, rather than on the line its first item makes.
+    for (CheckedPtr child = firstChild(); child; child = child->nextSibling()) {
+        auto boxType = markerSearchBoxType(*child);
+        if (boxType != MarkerSearchBoxType::Opaque)
+            return boxType == MarkerSearchBoxType::NestedListInQuirksMode;
+    }
+    return false;
+}
+
 void RenderListItem::layoutExcludedChildren(RelayoutChildren relayoutChildren)
 {
-    CheckedPtr outsideMarker = this->outsideMarker();
-    if (!outsideMarker)
+    if (!outsideMarker())
         return RenderBlockFlow::layoutExcludedChildren(relayoutChildren);
-
-    auto markerNeedsOwnLine = [&] {
-        // Quirks mode puts the marker of a list item that starts with a nested list on a line of its own above that list, rather than on the line its first item makes.
-        for (CheckedPtr child = firstChild(); child; child = child->nextSibling()) {
-            auto boxType = markerSearchBoxType(*child);
-            if (boxType != MarkerSearchBoxType::Opaque)
-                return boxType == MarkerSearchBoxType::NestedListInQuirksMode;
-        }
-        return false;
-    };
 
     // The marker takes no part in layout, so a line of its own is room this list item makes for it before its block
     // children are placed. layoutBlockChildren calls us right after it starts them at the content edge.
-    if (!childrenInline() && markerNeedsOwnLine())
+    if (markerNeedsOwnLine())
         setLogicalHeight(logicalHeight() + lineHeight());
 
+    layoutOutsideMarker(relayoutChildren);
+    RenderBlockFlow::layoutExcludedChildren(relayoutChildren);
+}
+
+void RenderListItem::layoutOutsideMarker(RelayoutChildren relayoutChildren)
+{
+    CheckedPtr outsideMarker = this->outsideMarker();
+    if (!outsideMarker)
+        return;
     outsideMarker->setIsExcludedFromNormalLayout(true);
     if (relayoutChildren == RelayoutChildren::Yes)
         outsideMarker->setNeedsLayout(MarkingBehavior::OnlyThis);
     auto markerNeedsLayout = outsideMarker->needsLayout();
     outsideMarker->layoutIfNeeded();
 
-    if (markerNeedsLayout) {
-        auto layoutBounds = outsideMarkerLayoutBounds(*outsideMarker, markerText());
-        // The line the marker is aligned with made room for it, so it has to be laid out again when the marker needs a different amount.
-        if (m_outsideMarkerPosition && layoutBounds != m_markerLayoutBounds)
-            invalidateOutsideMarkerContainer();
-        m_markerLayoutBounds = layoutBounds;
-    }
+    if (markerNeedsLayout)
+        updateOutsideMarkerLayoutBounds(outsideMarker->logicalHeight());
+}
 
-    RenderBlockFlow::layoutExcludedChildren(relayoutChildren);
+void RenderListItem::updateOutsideMarkerLayoutBounds(LayoutUnit markerLogicalHeight)
+{
+    CheckedPtr outsideMarker = this->outsideMarker();
+    if (!outsideMarker)
+        return;
+    auto layoutBounds = outsideMarkerLayoutBounds(*outsideMarker, markerText(), markerLogicalHeight);
+    // The line the marker is aligned with made room for it, so it has to be laid out again when the marker needs a different amount.
+    if (m_outsideMarkerPosition && layoutBounds != m_markerLayoutBounds)
+        invalidateOutsideMarkerContainer();
+    m_markerLayoutBounds = layoutBounds;
+}
+
+void RenderListItem::placeOutsideMarkerAfterLayout()
+{
+    CheckedPtr outsideMarker = this->outsideMarker();
+    if (!outsideMarker)
+        return;
+    placeOutsideMarker(*outsideMarker);
+    addOverflowFromContainedBox(*outsideMarker);
 }
 
 bool RenderListItem::hasLineIfEmpty() const
@@ -839,10 +862,13 @@ void RenderListItem::placeOutsideMarker(RenderBlockFlow& marker)
         return;
     }
 
-    // Line layout placed the marker on the line as if it belonged to the list item establishing that formatting context.
-    // Take it from there: out to our own border box start, then across the in-flow content up to us.
-    auto logicalTop = LayoutUnit { markerPosition->topLeft.y() };
-    auto logicalLeft = LayoutUnit { markerPosition->topLeft.x() } + outsideMarkerLogicalLeftOffsetFor(*firstFormattedLineRoot, *this, markerPosition->isLineStartConstrainedByFloat);
+    // Line layout placed the marker on the line as if it belonged to the list item establishing that formatting context: its first
+    // baseline on the line's, against the edge of the line on our inline start side. Take it from there: out to our own border box
+    // start, then across the in-flow content up to us.
+    auto logicalTop = LayoutUnit { markerPosition->lineBaseline - marker.firstLineBaseline().value_or(marker.logicalHeight()).toFloat() };
+    auto markerMarginStart = outsideMarkerOffsetFromLineStart(marker).toFloat();
+    auto markerLogicalLeft = writingMode().isLogicalLeftInlineStart() ? markerPosition->markerEdge + markerMarginStart : markerPosition->markerEdge - markerMarginStart - marker.logicalWidth().toFloat();
+    auto logicalLeft = LayoutUnit { markerLogicalLeft } + outsideMarkerLogicalLeftOffsetFor(*firstFormattedLineRoot, *this, markerPosition->isLineStartConstrainedByFloat);
     for (CheckedPtr<RenderBlock> ancestor = firstFormattedLineRoot; ancestor && ancestor != this; ancestor = ancestor->containingBlock()) {
         // Inside a fragmented flow the coordinates are in flow thread space, where the content is one continuous
         // strip. The column the line ended up in is a sibling of the flow thread rather than an ancestor, so leave

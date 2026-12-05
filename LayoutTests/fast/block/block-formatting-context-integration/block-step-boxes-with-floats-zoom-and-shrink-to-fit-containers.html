@@ -1,0 +1,12 @@
+<!DOCTYPE html><!-- webkit-test-runner [ CSSRhythmicSizingEnabled=true ] -->
+<style>
+body { font: 10px monospace; }
+.wrap { width: 250px; border: 1px solid; margin: 2px; display: inline-block; vertical-align: top; }
+.s { block-step-size: 30px; background: lightblue; }
+.f { float: left; width: 20px; height: 37px; background: green; }
+</style>
+<div class="wrap"><div class="s"><div class="f"></div>contains its float</div><div class="s">after</div></div>
+<div class="wrap"><div style="display: inline-block; border: 1px solid blue"><div class="s">shrink-to-fit</div></div><div style="float: left; border: 1px solid blue"><div class="s">in a float</div></div></div>
+<div class="wrap"><div class="s" style="zoom: 2; block-step-size: 15px">zoom</div><div class="s" style="zoom: 2; block-step-size: inherit">inherit</div></div>
+<div class="wrap"><div class="f"></div><div class="s">beside a float</div><div class="s">two<br>lines</div></div>
+<div class="wrap"><div class="s" style="height: 45px"><div style="height: 50%; background: orange">percent</div></div><div class="s" style="min-height: 35px">min</div></div>

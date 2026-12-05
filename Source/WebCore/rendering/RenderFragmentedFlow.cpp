@@ -75,7 +75,6 @@ static void forEachFragmentInRange(FragmentList& fragmentList, const RenderFragm
 RenderFragmentedFlow::RenderFragmentedFlow(Type type, Document& document, UniqueRef<Style::ComputedStyle>&& style)
     : RenderBlockFlow(type, document, WTF::move(style), BlockFlowFlag::IsFragmentedFlow)
     , m_fragmentsInvalidated(false)
-    , m_fragmentsHaveUniformLogicalHeight(true)
     , m_pageLogicalSizeChanged(false)
 {
     ASSERT(isRenderFragmentedFlow());
@@ -119,24 +118,10 @@ void RenderFragmentedFlow::validateFragments()
 {
     if (m_fragmentsInvalidated) {
         m_fragmentsInvalidated = false;
-        m_fragmentsHaveUniformLogicalHeight = true;
 
         if (hasFragments()) {
-            LayoutUnit previousFragmentLogicalHeight;
-            bool firstFragmentVisited = false;
-            
-            for (CheckedRef fragment : m_fragmentList) {
+            for (CheckedRef fragment : m_fragmentList)
                 fragment->deleteAllRenderBoxFragmentInfo();
-
-                LayoutUnit fragmentLogicalHeight = fragment->pageLogicalHeight();
-
-                if (!firstFragmentVisited)
-                    firstFragmentVisited = true;
-                else if (m_fragmentsHaveUniformLogicalHeight && previousFragmentLogicalHeight != fragmentLogicalHeight)
-                    m_fragmentsHaveUniformLogicalHeight = false;
-
-                previousFragmentLogicalHeight = fragmentLogicalHeight;
-            }
 
             setFragmentRangeForBox(*this, protect(firstFragment()), protect(lastFragment()));
         }
@@ -150,12 +135,19 @@ void RenderFragmentedFlow::layout()
 {
     StackStats::LayoutCheckPoint layoutCheckPoint;
 
-    m_pageLogicalSizeChanged = m_fragmentsInvalidated && everHadLayout();
-
-    validateFragments();
-
+    willLayOutContent();
     RenderBlockFlow::layout();
+    didLayOutContent();
+}
 
+void RenderFragmentedFlow::willLayOutContent()
+{
+    m_pageLogicalSizeChanged = m_fragmentsInvalidated && everHadLayout();
+    validateFragments();
+}
+
+void RenderFragmentedFlow::didLayOutContent()
+{
     m_pageLogicalSizeChanged = false;
 }
 
@@ -647,6 +639,9 @@ LayoutUnit RenderFragmentedFlow::offsetFromLogicalTopOfFirstFragment(const Rende
         return container;
     };
     while (currentBox && !is<RenderView>(*currentBox) && !currentBox->isRenderFragmentedFlow()) {
+        // The block formatting context lays the box out where it puts it, which is not the box's location yet (LayoutIntegration::BlockIntegrationUtils::layoutIndependentFormattingContext).
+        if (auto offsetInFragmentedFlow = currentBox->view().frameView().layoutContext().offsetInFragmentedFlow(*currentBox))
+            return (isHorizontalWritingMode() ? blockRect.y() : blockRect.x()) + *offsetInFragmentedFlow;
         CheckedPtr containerBox = dynamicDowncast<RenderBox>(nextBoxContainer(*currentBox));
         if (!containerBox)
             return 0;

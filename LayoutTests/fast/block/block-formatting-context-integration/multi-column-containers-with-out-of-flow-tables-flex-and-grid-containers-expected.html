@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 12px; margin: 4px; }
+.cell { display: inline-block; vertical-align: top; width: 190px; margin: 0 4px 4px 0; }
+.mc { display: flex; column-gap: 8px; height: 80px; border: 2px solid green; }
+.mc > div { width: 89px; flex-shrink: 0; position: relative; }
+.mc > .anchor { position: absolute; width: 0; }
+.win, .win > div, .win table, .win .flex, .win .grid, .frag { position: absolute; }
+.win { overflow: hidden; }
+.win > div { width: 89px; }
+table { border: 1px solid blue; border-spacing: 0; }
+td { padding: 1px 0; }
+.frag { box-sizing: border-box; width: 28.953125px; border: 0 solid blue; border-left-width: 1px; border-right-width: 1px; }
+.frag > div { padding: 1px 0; }
+.frag > .pushed { padding: 0 0 2px; }
+.flex { display: flex; flex-direction: column; width: 40px; outline: 1px solid blue; }
+.grid { display: grid; grid-template-columns: 20px 20px; width: 40px; outline: 1px solid blue; }
+</style>
+<!-- Columns replaced by flex rows with explicit line breaks; the out-of-flow boxes split between columns are shown through one clip window per column, or as one bordered box per column when rows move to the next column. -->
+<div class=cell><div class=mc><div>Lorem ipsum<br>dolor sit amet,<br>consectetur<br>adipiscing elit.</div>
+<div class=anchor><div class=frag style="left: 50px; top: 40px; height: 40px; border-top-width: 1px"><div>row 0</div><div>row 1</div></div><div class=frag style="left: 147px; top: 0px; height: 80px"><div class=pushed>row 2</div><div>row 3</div><div>row 4</div><div>row 5</div><div>row 6</div></div><div class=frag style="left: 244px; top: 0px; height: 15px; border-bottom-width: 1px"><div class=pushed>row 7</div></div></div></div></div>
+<div class=cell><div class=mc><div>Lorem ipsum<br>dolor sit amet,<br>consectetur<br>adipiscing elit.</div>
+<div class=anchor><div class=win style="left: -60px; top: -60px; width: 200px; height: 140px"><div style="left: 60px; top: 60px"><div class=flex style="left: 50px; top: 32px"><div>item 0</div><div>item 1</div><div>item 2</div><div>item 3</div><div>item 4</div><div>item 5</div><div>item 6</div><div>item 7</div></div></div></div><div class=win style="left: 93px; top: 0; width: 100px; height: 200px"><div style="left: 4px; top: -80px"><div class=flex style="left: 50px; top: 32px"><div>item 0</div><div>item 1</div><div>item 2</div><div>item 3</div><div>item 4</div><div>item 5</div><div>item 6</div><div>item 7</div></div></div></div></div></div></div>
+<div class=cell><div class=mc><div>Lorem ipsum<br>dolor sit amet,<br>consectetur<br>adipiscing elit.</div>
+<div class=anchor><div class=win style="left: -60px; top: -60px; width: 200px; height: 140px"><div style="left: 60px; top: 60px"><div class=grid style="left: 50px; top: 32px"><div>item 0</div><div>item 1</div><div>item 2</div><div>item 3</div><div>item 4</div><div>item 5</div><div>item 6</div><div>item 7</div><div>item</div></div></div></div><div class=win style="left: 93px; top: 0; width: 100px; height: 200px"><div style="left: 4px; top: -80px"><div class=grid style="left: 50px; top: 32px"><div>item 0</div><div>item 1</div><div>item 2</div><div>item 3</div><div>item 4</div><div>item 5</div><div>item 6</div><div>item 7</div><div>item</div></div></div></div></div></div></div>
+<div class=cell><div class=mc><div>Lorem ipsum<br>dolor sit amet.<br>Consectetur<br>adipiscing elit.</div>
+<div class=anchor><div class=win style="left: -60px; top: -60px; width: 200px; height: 140px"><div style="left: 60px; top: 60px"><table style="left: 50px; top: 24px"><tr><td>row 0</td></tr><tr><td>row 1</td></tr><tr><td>row 2</td></tr><tr><td>row 3</td></tr><tr><td>row 4</td></tr><tr><td>row 5</td></tr><tr><td>row 6</td></tr><tr><td>row 7</td></tr></table></div></div><div class=win style="left: 93px; top: 0; width: 100px; height: 200px"><div style="left: 4px; top: -80px"><table style="left: 50px; top: 24px"><tr><td>row 0</td></tr><tr><td>row 1</td></tr><tr><td>row 2</td></tr><tr><td>row 3</td></tr><tr><td>row 4</td></tr><tr><td>row 5</td></tr><tr><td>row 6</td></tr><tr><td>row 7</td></tr></table></div></div></div></div></div>
+<div class=cell><div class=mc><div style="padding-top: 8px">Lorem ipsum<br>dolor sit amet.</div>
+<div class=anchor><div class=win style="left: -60px; top: -60px; width: 200px; height: 140px"><div style="left: 60px; top: 60px"><div class=flex style="left: 39px; top: 32px"><div>item 0</div><div>item 1</div><div>item 2</div><div>item 3</div><div>item 4</div><div>item 5</div><div>item 6</div><div>item 7</div></div></div></div><div class=win style="left: 93px; top: 0; width: 100px; height: 200px"><div style="left: 4px; top: -80px"><div class=flex style="left: 39px; top: 32px"><div>item 0</div><div>item 1</div><div>item 2</div><div>item 3</div><div>item 4</div><div>item 5</div><div>item 6</div><div>item 7</div></div></div></div></div></div></div>

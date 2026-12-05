@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<style>
+body { font: 10px/12px monospace; margin: 4px; }
+.c { position: relative; width: 300px; height: 70px; outline: 1px solid blue; margin-bottom: 6px; }
+.t { position: absolute; border: 1px solid; }
+canvas.t { background-color: green; border: none; }
+</style>
+<!-- Static positions, grid areas and shrink-to-fit sizes replaced with explicit insets and widths. -->
+<div class=c style="display: flex; justify-content: center; align-items: end;"><table class=t style="left: 130.984375px; top: 50px; width: 38.015625px"><tr><td>table</td></tr></table><div class=t style="display: flex; left: 200px; top: 5px; width: 54.03125px"><div>flex</div><div>items</div></div><canvas class=t width=20 height=20 style="left: 275px; top: 5px;"></canvas><div>item</div></div>
+<div class=c style="display: grid; grid-template-columns: 50px 100px 1fr; grid-template-rows: 20px 1fr;"><div class=t style="display: grid; left: 50px; top: 20px; width: 12.03125px; grid-template-columns: 1fr 1fr;"><span>a</span><span>b</span></div><table class=t style="left: 216.984375px; top: 0; width: 83.015625px; padding-left: 15px;"><tr><td>in an area</td></tr></table><input class=t style="left: 60px; top: 40px; width: 50px;"><div>cell</div></div>
+<table class=c style="height: auto;"><tr><td style="position: relative; height: 40px; width: 120px;">cell<div class=t style="display: flex; left: 10px; top: 28px; width: 84.015625px">flex in a cell</div></td><td>other<canvas class=t width=10 height=10 style="left: 290px; top: 0;"></canvas></td></tr></table>
+<div class=c style="display: flex; flex-direction: column; align-items: center;"><div>item</div><div class=t style="display: grid; left: 115.984375px; top: 0; width: 66.015625px">static grid</div><div><table class=t style="left: 150px; top: 12px; width: 68.015625px"><tr><td>in an item</td></tr></table></div></div>
+<div class=c style="display: -webkit-box;"><table class=t style="left: 10px; top: 45px; width: 104.015625px"><tr><td>in a -webkit-box</td></tr></table><div>item</div></div>

@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<style>
+div { position: absolute; }
+.root { left: 8px; top: 8px; width: 300px; height: 298px; background: lightgray; }
+.fr { background: rgba(0, 128, 0, 0.2); }
+</style>
+<!-- Flow roots, paragraph margins and line clamping replaced by absolutely positioned boxes and lines with explicit line breaks and an ellipsis. -->
+<div class="root">
+  <div style="left: 0; top: 16px">paragraph before</div>
+  <div class="fr" style="left: 10px; top: 50px; width: 280px; height: 104px"><div style="left: 5px; top: 25px; width: 270px">text inside a flow-root with a paragraph<br>margin</div><div style="left: 5px; top: 81px">more <b>text</b></div></div>
+  <div style="left: 0; top: 170px">paragraph after</div>
+  <div class="fr" style="left: 0; top: 204px; width: 300px; height: 0"></div>
+  <div class="fr" style="left: 0; top: 214px; width: 300px; height: 38px"><div class="fr" style="left: 0; top: 10px; width: 300px; height: 18px">nested <i>flow-root</i> text</div></div>
+  <div class="fr" style="left: 0; top: 262px; width: 300px; height: 36px">a line-clamp container clamped at its<br>maximum height, which hides the lines&hellip;</div>
+</div>

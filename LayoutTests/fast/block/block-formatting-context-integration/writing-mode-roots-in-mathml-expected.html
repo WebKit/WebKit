@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 16px; }
+.vertical { display: block; box-sizing: border-box; writing-mode: vertical-lr; background-color: lightgreen; border: 1px solid green; }
+.horizontal { display: block; box-sizing: border-box; writing-mode: horizontal-tb; background-color: lightgreen; border: 1px solid green; }
+</style>
+<!-- Explicit border box sizes on the writing mode roots instead of orthogonal flow sizing. -->
+<p><math><mtext><span class="vertical" style="width: 13.453125px; height: 80.765625px">vertical text</span></mtext><mo>+</mo><mi>x</mi></math></p>
+<p><math><mrow><mtext><span class="vertical" style="width: 11.90625px; height: 27.171875px">two</span></mtext><mtext><span class="vertical" style="width: 13.46875px; height: 73.4375px">boxes here</span></mtext></mrow></math></p>
+<p style="writing-mode: vertical-rl; height: 150px"><math><mtext><span class="horizontal" style="width: 100.8125px; height: 13.453125px">horizontal text</span></mtext><mi>y</mi></math></p>

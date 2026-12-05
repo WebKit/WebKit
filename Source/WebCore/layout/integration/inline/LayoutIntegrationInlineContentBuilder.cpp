@@ -109,7 +109,17 @@ FloatRect InlineContentBuilder::build(std::unique_ptr<Layout::InlineLayoutResult
     inlineContent.releaseCaches();
     auto damageRect = FloatRect { };
 
-    if (!layoutResult || layoutResult->range == Layout::InlineLayoutResult::Range::Full) {
+    // The lines of a fragmentainer follow those of the fragmentainers before, where the content they end with continues: the last box of
+    // each layout box is found again over all the lines.
+    if (layoutResult && layoutResult->range == Layout::InlineLayoutResult::Range::FromBreak) {
+        for (auto& box : inlineContent.displayContent().boxes)
+            box.clearIsLastForLayoutBox();
+        auto firstNewLineIndex = inlineContent.displayContent().lines.size();
+        inlineContent.displayContent().append(WTF::move(layoutResult->displayContent));
+        updateOverflow(inlineContent, firstNewLineIndex);
+        for (size_t lineIndex = firstNewLineIndex; lineIndex < inlineContent.displayContent().lines.size(); ++lineIndex)
+            damageRect.unite(inlineContent.displayContent().lines[lineIndex].inkOverflow());
+    } else if (!layoutResult || layoutResult->range == Layout::InlineLayoutResult::Range::Full) {
         for (auto& line : inlineContent.displayContent().lines)
             damageRect.unite(line.inkOverflow());
 
@@ -383,7 +393,7 @@ void InlineContentBuilder::computeOverflowFromBoxes(InlineContent& inlineContent
 
     for (size_t lineIndex = startIndex; lineIndex < lines.size(); ++lineIndex) {
         auto& line = lines[lineIndex];
-        auto lineScrollableOverflowRect = line.hasBlockLevelBox() ? FloatRect { } : line.scrollableOverflow();
+        auto lineScrollableOverflowRect = line.hasBlockLevelBox() ? FloatRect { } : line.contentScrollableOverflow();
         auto adjustOverflowLogicalWidthWithBlockFlowQuirk = [&] {
             if (line.hasBlockLevelBox()) {
                 // A block box contributes its own through layoutOverflowRectForPropagation(), which uses the margin the box ended up with.
@@ -416,7 +426,7 @@ void InlineContentBuilder::computeOverflowFromBoxes(InlineContent& inlineContent
         // display boxes (see InlineDisplayContentBuilder) RenderBlockFlow expects visual overflow.
         // Visual overflow propagation is slightly different from ink overflow when it comes to renderers with self painting layers.
         // -and for now we consult atomic renderers for such visual overflow which is not how we are supposed to do in LFC.
-        // (visual overflow is computed during their ::layout() call which we issue right before running inline layout in RenderBlockFlow::layoutInlineContent)
+        // (visual overflow is computed during their ::layout() call which we issue right before running inline layout)
         auto firstTextBoxIndex = std::optional<size_t> { };
         auto lastTextBoxIndex = std::optional<size_t> { };
         for (; boxIndex < boxes.size() && boxes[boxIndex].lineIndex() == lineIndex; ++boxIndex) {
@@ -443,6 +453,9 @@ void InlineContentBuilder::computeOverflowFromBoxes(InlineContent& inlineContent
             if (box.isAtomicInlineBox() || box.isBlockLevelBox()) {
                 if (box.isBlockLevelBox())
                     inlineContent.setHasBlockLevelBoxes();
+                // A block-level box that breaks across fragmentainers has the overflow of all its fragments on its first line.
+                if (box.isBlockLevelBox() && !box.isFirstForLayoutBox())
+                    continue;
 
                 CheckedRef renderer = downcast<RenderBox>(*box.layoutBox().rendererForIntegration());
                 if (!renderer->hasSelfPaintingLayer()) {

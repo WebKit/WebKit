@@ -1,0 +1,18 @@
+<!DOCTYPE html><!-- webkit-test-runner [ dumpCSSPageBoxes=true ] -->
+<style>
+:root { print-color-adjust: exact; }
+body { margin: 0; }
+.pg { height: 192px; contain: size; overflow: hidden; break-before: page; }
+.pg:first-child { break-before: auto; }
+.y { background: yellow; }
+.b { width: 50px; background: blue; }
+</style>
+<!-- One page-sized block per page with the visible parts of the containers and their items as plain blocks. -->
+<div class="pg y"><div class=b style="height: 192px"></div></div>
+<div class="pg y"><div class=b style="height: 192px"></div></div>
+<div class="pg y"><div class=b style="height: 192px"></div></div>
+<div class=pg><div class=y><div class=b style="height: 96px"></div>Text in a flex item</div><div class=y><div class=b style="height: 78px"></div></div></div>
+<div class="pg y"><div class=b style="height: 192px"></div></div>
+<div class="pg y"><div class=b style="height: 192px"></div></div>
+<div class="pg y"><div class=b style="height: 192px"></div></div>
+<div class=pg style="height: 40px"><div class=y><div class=b style="height: 18px"></div>Text in a grid item</div></div>

@@ -1,0 +1,20 @@
+<!DOCTYPE html><!-- webkit-test-runner [ AttachmentElementEnabled=true ] -->
+<style>
+div { font-family: monospace; }
+.width { height: 10px; background-color: green; }
+</style>
+<div><attachment id="grows" subtitle="short"></attachment>text after</div>
+<div class="width" id="growsWidth"></div>
+<div style="float: left"><attachment id="growsInFloat" subtitle="short"></attachment></div>
+<div class="width" id="growsInFloatWidth" style="clear: left"></div>
+<div><attachment id="shrinks" subtitle="a subtitle that makes the attachment wide"></attachment>text after</div>
+<div class="width" id="shrinksWidth"></div>
+<script>
+document.body.offsetHeight;
+for (const [id, subtitle] of [["grows", "a subtitle that makes the attachment wide"], ["growsInFloat", "a subtitle that makes the attachment wide"], ["shrinks", "short"]]) {
+    const attachment = document.getElementById(id);
+    attachment.setAttribute("subtitle", subtitle);
+    // The width right after the change, before any later layout.
+    document.getElementById(id + "Width").style.width = attachment.offsetWidth + "px";
+}
+</script>

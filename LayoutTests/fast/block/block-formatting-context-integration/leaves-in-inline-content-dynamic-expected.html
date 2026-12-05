@@ -1,0 +1,27 @@
+<!DOCTYPE html><html><head><style>
+.roots { display: flex; gap: 10px; align-items: start; }
+.root { display: flow-root; width: 250px; background: lightgray; font-family: monospace; font-size: 10px; line-height: 12px; }
+.c { background: silver; }
+.f { display: flex; gap: 5px; background: rgba(0, 128, 0, 0.6); }
+span { background: rgba(0, 0, 255, 0.2); }
+</style>
+</head><body><div class="roots">
+<div class="root" id="resized" style="width: 180px;">
+  <div class="c"><span>before<div class="f" id="margin" style="margin: 10px 0px 30px;"><div>margin</div></div>after</span></div>
+  <div class="c"><span>before<div class="f"><div id="text">flex text that got a lot longer than it was</div></div>after</span></div>
+  <div class="c"><span>before<div class="f"><div>flex item text that wraps once the root is narrower</div><div>second</div></div>after</span></div>
+  <div class="c"><span id="inserted">start<div>block</div><div class="f" style="margin: 4px 0px;"><div>inserted</div></div>end</span></div>
+  <div class="c"><span>frontback</span></div>
+</div>
+<div class="root">
+  <div class="c"><span>canvas<canvas id="canvas" width="50" height="20" style="display: block; background: green; height: 40px;"></canvas>after</span></div>
+  <div class="c"><span>table<table><tbody><tr><td id="cell">cell text that is longer</td></tr></tbody></table>after</span></div>
+  <div class="c"><span>display<div class="f" id="display" style="display: flex;"><div>inline-flex and back</div></div>after</span></div>
+  <div class="b" id="before-kept" style="height: 30px;"></div>
+  <div class="c"><span>kept<div class="f" style="margin: 7px 0"><div>lines</div></div>after</span></div>
+</div>
+</div>
+
+
+
+</body></html>

@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<style>
+body { font: 10px/12px monospace; margin: 4px; }
+.c { position: relative; width: 300px; height: 70px; outline: 1px solid blue; margin-bottom: 6px; }
+.t { position: absolute; border: 1px solid; }
+canvas.t { background-color: green; border: none; }
+</style>
+<div class=c id=flex style="display: flex; justify-content: end; align-items: end;"><table class=t><tr><td>table</td></tr></table><div class=t style="display: flex; left: 200px; top: 5px;" id=flexBox><div>flex box</div><div>items</div></div><canvas class=t width=20 height=20 style="right: 5px; top: 5px;"></canvas><div>item</div></div>
+<div class=c id=grid style="display: grid; grid-template-columns: 20px 150px 1fr; grid-template-rows: 20px 1fr;"><div class=t style="display: grid; grid-column: 2; grid-row: 2; grid-template-columns: 1fr 1fr;"><span>a</span><span>b</span></div><table class=t style="grid-column: 3; grid-row: 1 / 3; right: 0; padding-left: 10%;" id=inArea><tr><td>in the area</td></tr></table><input class=t style="left: 60px; top: 40px; width: 50px;"><div>cell</div></div>
+<table class=c style="height: auto;"><tr><td style="position: relative; height: 40px; width: 200px;" id=cell>cell<div class=t style="display: flex; left: 10px; bottom: 0;">flex in a cell</div></td><td>other<canvas class=t width=10 height=10 style="right: 0; top: 0;"></canvas></td></tr></table>
+<div class=c id=column style="width: 200px; display: flex; flex-direction: column; align-items: center;"><div>item</div><div class=t style="display: grid;">static grid</div><div><table class=t><tr><td>in an item</td></tr></table></div></div>
+<div class=c style="display: -webkit-box;"><table class=t style="left: 10px; bottom: 5px;"><tr><td>in a -webkit-box</td></tr></table><div>item</div></div>

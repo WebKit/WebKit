@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<style>
+.roots { display: flex; gap: 10px; align-items: start; }
+.root { display: flow-root; width: 250px; background: lightgray; font-family: monospace; font-size: 10px; line-height: 12px; }
+.c { background: silver; }
+.n { display: flow-root; background: silver; border: 1px solid black; }
+.p { position: relative; height: 70px; }
+.a { position: absolute; width: 150px; background: silver; border: 1px solid black; }
+.b { height: 12px; background: rgba(0, 128, 0, 0.6); }
+span { background: rgba(0, 0, 255, 0.2); }
+</style>
+<!-- Blocks as siblings of split spans instead of blocks inside inline boxes; an explicit offset instead of the static position. -->
+<div class="roots">
+<div class="root">
+  <div class="n"><span style="padding-left: 10px">text before</span><div class="b" style="margin: 10px 0"></div><span style="padding-right: 10px">text after</span></div>
+  <div class="n" style="border: none"><div class="b" style="margin: 15px 0"></div></div>
+  <div class="n" style="border: none; height: 10px"></div>
+  <div class="b"></div>
+  <div class="n" style="margin-top: 10px; border: none"><div class="b" style="margin-top: 20px"></div><span>after</span></div>
+  <div class="n" style="margin-bottom: 10px; border: none"><span>before</span><div class="b" style="margin-bottom: 20px"></div></div>
+  <div class="c"><span>outside</span><div class="n" style="margin: 6px 0"><span>a</span><div class="b" style="margin: 9px 0"></div><span>b</span></div><span>outside</span></div>
+  <div class="n" style="overflow: hidden"><span>p</span><div><span>deep</span><div class="b" style="margin: 4px 0"></div><span>er</span></div><span>q</span></div>
+  <div class="n" dir="rtl"><span>rtl text</span><div class="b" style="width: 100px; margin-right: 10px">own text</div><span>more</span></div>
+  <div class="n" style="writing-mode: vertical-rl; height: 60px"><span>tb</span><div class="b" style="width: 12px; margin: 0 5px"></div><span>rl</span></div>
+</div>
+<div class="root">
+  <div class="p"><div class="a"><span style="padding-left: 10px">text before</span><div class="b" style="margin: 10px 0"></div><span style="padding-right: 10px">text after</span></div></div>
+  <div class="p"><div class="a" style="right: 0; border: none"><span>before</span><div class="b" style="margin-bottom: 20px"></div></div></div>
+  <div class="p"><div class="a" style="bottom: 0; border: none"><div class="b" style="margin-top: 20px"></div><span>after</span></div></div>
+  <div class="p"><div class="a" style="height: 30px"></div></div>
+  <div class="p">static position continues<div class="a" style="top: 12px; left: 0"><span>a</span><div class="b" style="margin: 5px 0"></div><span>b</span></div></div>
+  <div class="p"><div class="a" style="width: 50%; top: 5px; bottom: 5px; height: auto"><span>stretched</span><div class="b"><span>c</span><div class="n"><span>d</span><div class="b"></div><span>e</span></div><span>f</span></div><span>g</span></div></div>
+</div>
+</div>

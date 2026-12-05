@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<style>
+body { font: 10px/12px monospace; margin: 4px 30px; }
+.c { display: inline-block; vertical-align: top; margin: 0 20px 4px 0; outline: 1px solid blue; }
+.v { writing-mode: vertical-rl; background-color: rgba(0, 128, 0, 0.3); }
+.h { writing-mode: horizontal-tb; background-color: rgba(255, 165, 0, 0.4); }
+</style>
+<div class="c"><ul style="margin: 0; padding: 0; height: 50px"><li class="v">vertical list item text that wraps</li></ul></div>
+<div class="c"><ol style="margin: 0; padding: 0; height: 60px"><li class="v">numbered vertical list item that wraps</li></ol></div>
+<div class="c"><ul style="margin: 0; padding: 0; height: 50px"><li class="v" style="list-style-position: inside">inside marker text that wraps</li></ul></div>
+<div class="c v"><ol style="margin: 0; padding: 0; width: 80px"><li class="h">horizontal list item in vertical text</li></ol></div>
+<div class="c"><ul style="margin: 0; padding: 0"><li class="v" style="list-style-type: none">no marker</li></ul></div>
+<div class="c"><ul style="margin: 0; padding: 0; height: 70px"><li class="v"><div>block content in a vertical list item</div></li></ul></div>
+<div style="width: 300px"><ol style="margin: 0; padding: 0 30px"><li class="v" style="height: 70px">vertical list item with a fixed block size</li></ol></div>

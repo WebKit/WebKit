@@ -328,18 +328,23 @@ std::optional<FloatingContext::BlockAxisPositionWithClearance> FloatingContext::
         return BlockAxisPositionWithClearance { logicalTopRelativeToBlockFormattingContextRoot - containingBlockRootRelativeTop, clearance };
     };
 
-    auto clear = clearInBlockFormattingContext(layoutBox);
-    if (clear == Clear::Left)
-        return lowestPositionOnBlockAxis(placedFloats().lowestPositionOnBlockAxis(Clear::InlineStart));
+    return lowestPositionOnBlockAxis(blockEndOfFloatsToClear(layoutBox));
+}
 
-    if (clear == Clear::Right)
-        return lowestPositionOnBlockAxis(placedFloats().lowestPositionOnBlockAxis(Clear::InlineEnd));
-
-    if (clear == Clear::Both)
-        return lowestPositionOnBlockAxis(placedFloats().lowestPositionOnBlockAxis());
-
-    ASSERT_NOT_REACHED();
-    return { };
+std::optional<AxisPosition<ParentFormattingContextRoot>> FloatingContext::blockEndOfFloatsToClear(const Box& layoutBox) const
+{
+    ASSERT(layoutBox.hasFloatClear());
+    switch (clearInBlockFormattingContext(layoutBox)) {
+    case Clear::Left:
+        return placedFloats().lowestPositionOnBlockAxis(Clear::InlineStart);
+    case Clear::Right:
+        return placedFloats().lowestPositionOnBlockAxis(Clear::InlineEnd);
+    case Clear::Both:
+        return placedFloats().lowestPositionOnBlockAxis();
+    default:
+        ASSERT_NOT_REACHED();
+        return { };
+    }
 }
 
 NODELETE static bool floatContainsLine(const PlacedFloats::Item& floatItem, AxisPosition<ParentFormattingContextRoot> candidateTop, AxisPosition<ParentFormattingContextRoot> candidateBottom, LayoutUnit candidateHeight)
@@ -351,7 +356,7 @@ NODELETE static bool floatContainsLine(const PlacedFloats::Item& floatItem, Axis
     return floatItem.marginBoxTop() < candidateBottom && floatItem.marginBoxBottom() > candidateTop;
 }
 
-static std::optional<std::pair<AxisPosition<ParentFormattingContextRoot>, AxisPosition<ParentFormattingContextRoot>>> computeShapeEdge(const PlacedFloats::Item& floatItem, AxisPosition<ParentFormattingContextRoot> candidateTop, LayoutUnit candidateHeight)
+static std::optional<std::pair<AxisPosition<ParentFormattingContextRoot>, AxisPosition<ParentFormattingContextRoot>>> computeShapeEdge(const PlacedFloats::Item& floatItem, AxisPosition<ParentFormattingContextRoot> candidateTop, LayoutUnit candidateHeight, WritingMode placedFloatsWritingMode)
 {
     RefPtr shape = floatItem.shape();
     if (!shape)
@@ -366,6 +371,11 @@ static std::optional<std::pair<AxisPosition<ParentFormattingContextRoot>, AxisPo
     auto segment = shape->getExcludedInterval(positionInShape, std::max(candidateHeight, 1_lu));
     if (!segment.isValid)
         return { };
+    // The interval is in the inline direction of the float's containing block, which may be the opposite of the placed floats' one.
+    if (shape->writingMode().isInlineOpposing(placedFloatsWritingMode)) {
+        auto borderBoxInlineSize = floatItem.boxGeometry().borderBoxWidth().toFloat();
+        segment = { borderBoxInlineSize - segment.logicalRight, borderBoxInlineSize - segment.logicalLeft };
+    }
 
     // FIXME: This is potentially slow.
     auto bottom = candidateTop + 1_lu;
@@ -378,13 +388,13 @@ static std::optional<std::pair<AxisPosition<ParentFormattingContextRoot>, AxisPo
     return std::pair { std::max(shapeLeft, floatItem.marginBoxLeft()), bottom };
 }
 
-static std::optional<std::pair<AxisPosition<ParentFormattingContextRoot>, AxisPosition<ParentFormattingContextRoot>>> computeFloatEdgeAndBottom(const PlacedFloats::Item& floatItem, AxisPosition<ParentFormattingContextRoot> candidateTop, AxisPosition<ParentFormattingContextRoot> candidateBottom, LayoutUnit candidateHeight)
+static std::optional<std::pair<AxisPosition<ParentFormattingContextRoot>, AxisPosition<ParentFormattingContextRoot>>> computeFloatEdgeAndBottom(const PlacedFloats::Item& floatItem, AxisPosition<ParentFormattingContextRoot> candidateTop, AxisPosition<ParentFormattingContextRoot> candidateBottom, LayoutUnit candidateHeight, WritingMode placedFloatsWritingMode)
 {
     if (!floatContainsLine(floatItem, candidateTop, candidateBottom, candidateHeight))
         return { };
 
     if (floatItem.shape())
-        return computeShapeEdge(floatItem, candidateTop, candidateHeight);
+        return computeShapeEdge(floatItem, candidateTop, candidateHeight, placedFloatsWritingMode);
 
     auto edge = floatItem.isStartPositioned() ? floatItem.marginBoxRight() : floatItem.marginBoxLeft();
     return std::pair { edge, floatItem.marginBoxBottom() };
@@ -401,6 +411,7 @@ FloatingContext::Constraints FloatingContext::constraints(AxisPosition<Formattin
     auto adjustedCandidateTop = m_rootTopLeft.y() + candidateTop.value();
     auto adjustedCandidateBottom = adjustedCandidateTop + (candidateBottom - candidateTop);
     auto candidateHeight = adjustedCandidateBottom - adjustedCandidateTop;
+    auto placedFloatsWritingMode = placedFloats.blockFormattingContextRoot().style().writingMode();
 
     auto start = std::optional<Point<ParentFormattingContextRoot>> { };
     auto end = std::optional<Point<ParentFormattingContextRoot>> { };
@@ -411,7 +422,7 @@ FloatingContext::Constraints FloatingContext::constraints(AxisPosition<Formattin
             if ((start && floatItem.isStartPositioned()) || (end && !floatItem.isStartPositioned()))
                 continue;
 
-            auto edgeAndBottom = computeFloatEdgeAndBottom(floatItem, adjustedCandidateTop, adjustedCandidateBottom, candidateHeight);
+            auto edgeAndBottom = computeFloatEdgeAndBottom(floatItem, adjustedCandidateTop, adjustedCandidateBottom, candidateHeight, placedFloatsWritingMode);
             if (!edgeAndBottom)
                 continue;
 
@@ -428,7 +439,7 @@ FloatingContext::Constraints FloatingContext::constraints(AxisPosition<Formattin
     } else {
         for (auto index = placedFloats.list().size(); index-- > firstFloatToCheck;) {
             auto& floatItem = placedFloats.list()[index];
-            auto edgeAndBottom = computeFloatEdgeAndBottom(floatItem, adjustedCandidateTop, adjustedCandidateBottom, candidateHeight);
+            auto edgeAndBottom = computeFloatEdgeAndBottom(floatItem, adjustedCandidateTop, adjustedCandidateBottom, candidateHeight, placedFloatsWritingMode);
             if (!edgeAndBottom)
                 continue;
 

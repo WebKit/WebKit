@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 12px; line-height: 16px; }
+ul, ol { margin: 4px 0; }
+</style>
+<!-- Markers on list items with plain lines of text; nested blocks, roots and floats flattened or placed explicitly. -->
+<ul><li>inline content</li><li>a block<br>another block</li></ul>
+<ol><li>nested blocks</li><li style="list-style: none"><span style="font-variant-numeric: tabular-nums">2. </span>inside marker</li></ol>
+<ul style="position: relative"><li></li><li style="position: absolute; top: 0; left: 80px; list-style-type: circle">nested list</li></ul>
+<ul><li style="position: relative; padding: 1px">a formatting context root<span style="position: absolute; left: 0; top: 0; right: 0; bottom: 0; border: 1px solid"></span></li></ul>
+<ul><li>a flex container</li></ul>
+<ul><li style="list-style-image: none; list-style-type: square"><span style="font-size: 20px; line-height: 30px">larger text</span></li></ul>
+<ul><li></li><li>after an empty list item</li></ul>
+<div style="width: 200px; direction: rtl"><ul><li>right to left</li></ul></div>
+<div style="width: 150px; height: 20px; padding-top: 4px"><ul style="margin: 0"><li>in a float</li></ul></div>
+<ul><li style="list-style: none">a list item root</li></ul>

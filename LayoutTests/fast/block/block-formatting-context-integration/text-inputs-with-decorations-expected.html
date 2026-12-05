@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<style>
+body { font: 12px/14px monospace; margin: 4px; }
+input { position: absolute; margin: 0; box-sizing: border-box; font: 12px/14px monospace; }
+.c { width: 420px; outline: 1px solid blue; margin-bottom: 4px; }
+.gray { color: darkgray; }
+.gray::-webkit-search-cancel-button { visibility: hidden; }
+</style>
+<!-- Absolutely positioned controls with explicit border box sizes replace the line layout and the block-level control, a padded
+wrapper replaces the float, and gray values replace the search placeholders. -->
+<input type="search" value="search" style="left: 6px; top: 6px; width: 172px; height: 24px">
+<input type="search" class="gray" value="search placeholder" style="left: 182px; top: 6px; width: 172px; height: 24px">
+<input type="number" value="42" style="left: 6px; top: 34px; width: 172px; height: 24px">
+<input type="number" placeholder="number" style="left: 182px; top: 34px; width: 172px; height: 24px">
+<input type="search" class="gray" value="big" style="font-size: 20px; left: 6px; top: 66px; width: 288px; height: 37px">
+<input type="search" value="padded" style="padding: 8px; left: 6px; top: 107px; width: 176px; height: 34px">
+<input type="number" value="7" style="left: 186px; top: 107px; width: 172px; height: 50px">
+<input type="search" class="gray" value="block-level search" style="left: 6px; top: 163px; width: 200px; height: 24px">
+<span style="position: absolute; left: 4px; top: 189px">after</span>
+<input type="search" class="gray" dir="rtl" value="right to left" style="left: 6px; top: 209px; width: 170px; height: 24px">
+<span style="position: absolute; left: 178px; top: 207px">baseline </span>
+<input type="search" value="aligned" style="left: 6px; top: 237px; width: 172px; height: 24px">
+<div class="c" style="height: 56px"></div>
+<div class="c" style="height: 95px"></div>
+<div class="c" style="height: 40px"><div style="padding: 28px 0 0 325px"><input type="number" value="3" style="position: static; display: block; width: 93px; height: 24px"></div></div>
+<div class="c" style="height: 56px"></div>

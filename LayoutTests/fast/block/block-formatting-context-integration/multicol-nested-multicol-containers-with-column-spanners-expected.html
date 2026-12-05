@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<style>
+body { margin: 0; }
+.box { display: flex; flex-wrap: wrap; width: 100px; height: 100px; background-color: red; float: left; margin: 0 10px 10px 0; overflow: hidden; }
+/* No columns: the green column content is laid out as plain boxes. */
+.box > div { width: 50px; }
+.g { background-color: green; }
+</style>
+<div class=box><div class=g style="width: 100px"></div></div>
+<div class=box><div class=g style="width: 100px"></div></div>
+<div class=box><div class=g></div></div>
+<div class=box><div class=g></div><div class=g style="height: 50px"></div></div>
+<!-- The content after the inner spanner in the third box paints outside its clip. -->
+<div class=g style="position: absolute; left: 220px; top: 105px; width: 50px; height: 15px"></div>

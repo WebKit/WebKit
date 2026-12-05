@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 12px; margin: 4px; }
+.cell { display: inline-block; vertical-align: top; width: 190px; margin: 0 4px 4px 0; }
+.mc { columns: 2; column-gap: 8px; border: 2px solid green; }
+.lc { border: 1px solid blue; }
+</style>
+<div class=cell><div class=lc style="line-clamp: 2">First line.<div class=mc>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod.</div>Second line, and a third one that is clamped away.</div>After.</div>
+<div class=cell><div class=lc style="line-clamp: 1">First line.<div class=mc>Lorem ipsum dolor sit amet, consectetur adipiscing elit.</div>Second line.</div>After.</div>
+<div class=cell><div class=lc style="line-clamp: 3"><div class=mc>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod.</div><p style="margin: 0">One. Two. Three. Four. Five. Six. Seven. Eight. Nine. Ten. Eleven. Twelve.</p></div>After.</div>
+<div class=cell><div class=lc style="display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden">First line.<div class=mc>Lorem ipsum dolor sit amet, consectetur adipiscing elit.</div>Second line, and a third one that is clamped away.</div>After.</div>
+<div class=cell><div class=lc style="line-clamp: 2; max-height: 200px"><div style="float: left; width: 40px; height: 20px; background-color: orange"></div>First line.<div class=mc style="float: right; width: 80px">Lorem ipsum dolor sit amet.</div>Second line, and a third one that is clamped away.</div>After.</div>

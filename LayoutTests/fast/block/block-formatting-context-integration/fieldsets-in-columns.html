@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 12px; }
+.mc { columns: 3; column-fill: auto; column-gap: 10px; width: 330px; height: 70px; border: 1px solid; margin-bottom: 6px; }
+fieldset { margin: 0; padding: 2px; border: 4px solid green; }
+legend { padding: 0 2px; }
+p { margin: 2px 0; }
+</style>
+<div class=mc><div style="height: 30px"></div><fieldset><legend>Legend</legend><p>one</p><p>two</p><p>three</p><p>four</p><p>five</p></fieldset>after</div>
+<div class=mc><div style="height: 60px"></div><fieldset><legend>Legend</legend><p>one</p><p>two</p></fieldset>after</div>
+<div class=mc><div style="height: 64px"></div><fieldset><legend style="border: 1px solid blue">Legend<br>two lines</legend><p>one</p><p>two</p></fieldset>after</div>
+<div class=mc><div style="height: 40px"></div><fieldset><p>one</p><p>two</p><p>three</p><p>four</p></fieldset>after</div>
+<div class=mc><div style="height: 20px"></div><fieldset style="break-inside: avoid"><legend>Legend</legend><p>one</p><p>two</p><p>three</p></fieldset>after</div>
+<div class=mc><div style="height: 30px"></div><fieldset style="height: 50px"><legend>Legend</legend><p>one</p><p>two</p><p>three</p><p>four</p><p>five</p></fieldset>after</div>
+<div class=mc><div style="height: 20px"></div><fieldset style="margin-top: 2px"><legend style="margin-top: 8px">Legend</legend><p>one</p><p>two</p><p>three</p><p>four</p></fieldset>after</div>

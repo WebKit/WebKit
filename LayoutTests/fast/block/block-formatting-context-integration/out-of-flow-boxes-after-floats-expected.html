@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<style>
+.roots { display: flex; flex-wrap: wrap; gap: 10px; align-items: start; }
+.root { display: flow-root; position: relative; width: 200px; background: lightgray; font: 10px/12px monospace; }
+.l { position: absolute; width: 40px; height: 30px; background: rgba(0, 128, 0, 0.6); }
+.r { position: absolute; width: 30px; height: 50px; background: rgba(0, 0, 255, 0.5); }
+.a { position: absolute; background: rgba(255, 128, 0, 0.8); }
+p { margin: 0; }
+</style>
+<!-- Absolutely positioned boxes replace the floats, the out-of-flow boxes have explicit offsets and the text is padded away from the floats. -->
+<div class="roots">
+<div class="root" style="height: 42px"><p>before</p><div class="l" style="left: 0; top: 12px"></div><span class="a" style="left: 40px; top: 12px">A</span><p style="padding-left: 40px">after</p></div>
+<div class="root" style="text-align: center; height: 62px"><p>centered</p><div class="l" style="left: 0; top: 12px"></div><div class="r" style="left: 170px; top: 12px"></div><span class="a" style="left: 105px; top: 12px">A</span><p style="margin: 0 30px 0 40px">after</p></div>
+<div class="root" style="text-align: right; height: 62px"><p>right</p><div class="r" style="left: 170px; top: 12px"></div><span class="a" style="left: 170px; top: 12px; width: 6.015625px">A</span><p style="margin-right: 30px">after</p></div>
+<div class="root" style="height: 30px"><div class="l" style="left: 0; top: 0"></div><span class="a" style="left: 40px; top: 0">B</span><p style="padding-left: 40px">a pseudo-element</p></div>
+<div class="root" dir="rtl" style="height: 62px"><p>rtl</p><div class="l" style="left: 0; top: 12px"></div><div class="r" style="left: 170px; top: 12px"></div><span class="a" style="left: 163.984375px; top: 12px; width: 6.015625px">A</span><p style="margin: 0 30px 0 40px">after</p></div>
+<div class="root" style="height: 50px"><div class="l" style="left: 0; top: 20px"></div><span class="a" style="left: 40px; top: 20px">A</span><p style="padding: 20px 0 0 40px">a pending float</p></div>
+<div class="root" style="height: 54px"><div class="l" style="left: 0; top: 30px; height: 15px"></div><span class="a" style="left: 40px; top: 30px">A</span><p style="padding: 30px 0 0 40px">margins collapse below the float</p></div>
+<div class="root" style="height: 42px"><p>inset</p><div class="l" style="left: 0; top: 12px"></div><span class="a" style="left: 5px; top: 12px">A</span><p style="padding-left: 40px">after</p></div>
+<div class="root" style="height: 36px"><p>below</p><div class="l" style="left: 0; top: 12px; height: 5px"></div><p style="padding-left: 40px">text that goes below the</p><p>float</p><span class="a" style="left: 0; top: 36px">A</span></div>
+<div class="root" style="height: 30px"><div class="l" style="left: 0; top: 0"></div><span class="a" style="left: 50px; top: 0">A</span><p style="padding-left: 50px">a margin past the float</p></div>
+<div class="root" style="height: 30px"><div class="l" style="left: 0; top: 0"></div><img class="a" style="left: 40px; top: 0; width: 10px; height: 10px"><p style="padding-left: 40px">an image</p></div>
+</div>

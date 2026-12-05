@@ -147,9 +147,9 @@ void RenderThemeIOS::adjustCheckboxStyle(Style::ComputedStyle& style, const Elem
     style.setHeight(size);
 }
 
-int RenderThemeIOS::baselinePosition(const RenderBox& box) const
+int RenderThemeIOS::baselinePosition(const RenderBox& box, LayoutUnit borderBoxLogicalHeight) const
 {
-    auto baseline = RenderTheme::baselinePosition(box);
+    auto baseline = RenderTheme::baselinePosition(box, borderBoxLogicalHeight);
     if (!box.isHorizontalWritingMode())
         return baseline;
 

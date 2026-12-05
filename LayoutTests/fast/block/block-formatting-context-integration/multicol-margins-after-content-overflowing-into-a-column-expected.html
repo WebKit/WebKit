@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<style>
+body { margin: 0; font-family: -apple-system; font-size: 10px; line-height: 12px; }
+.mc { display: flex; width: 100px; height: 100px; border: 1px solid; float: left; margin: 0 6px 6px 0; }
+/* Columns are flex items holding the boxes at their final offsets, with spacers for margins. */
+.mc > div { width: 50px; }
+.g { background-color: green; }
+.o { background-color: orange; }
+</style>
+<div class=mc><div class=g></div><div><div class=g style="height: 60px"></div><div class=o style="height: 40px"></div></div></div>
+<div class=mc><div class=g></div><div><div class=g style="height: 50px"></div><div class=o style="height: 30px"></div></div></div>
+<div class=mc><div class=g></div><div><div class=g style="height: 20px"></div><div style="height: 15px"></div><div class=o style="height: 20px; width: 40px"></div></div></div>
+<div class=mc><div class=g></div><div><div class=g style="height: 20px"></div><div style="height: 25px"></div><div class=o style="height: 20px; width: 40px"></div></div></div>

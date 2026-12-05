@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 12px; }
+div { position: absolute; box-sizing: border-box; }
+.c { left: 8px; width: 402px; border: 1px solid; }
+.f { left: 11px; width: 396px; border: 4px solid green; }
+.w { left: 17px; height: 4px; background: white; }
+.l { left: 17px; padding: 0 2px; }
+.t { left: 17px; }
+</style>
+<!-- Absolutely positioned boxes with the contained sizes, legend boxes and positioned text replace the size-contained fieldsets. -->
+<div class="c" style="top: 8px; height: 62px"></div>
+<div class="f" style="top: 15px; height: 38px"></div>
+<div class="w" style="top: 15px; width: 75.9375px"></div>
+<div class="l" style="top: 11px">Intrinsic height</div>
+<div class="t" style="top: 27px">one</div>
+<div class="f" style="top: 59px; height: 8px"></div>
+<div class="w" style="top: 59px; width: 92.21875px"></div>
+<div class="l" style="top: 55px">No intrinsic height</div>
+<div class="t" style="top: 71px">one</div>
+
+<div class="c" style="top: 76px; height: 58px"></div>
+<div class="f" style="top: 83px; height: 48px"></div>
+<div class="w" style="top: 83px; width: 87.171875px"></div>
+<div class="l" style="top: 79px">Size containment</div>
+<div class="t" style="top: 95px">one</div>
+<div class="t" style="top: 109px">two</div>
+<div class="t" style="top: 123px">three</div>
+
+<div class="c" style="top: 140px; height: 92px"></div>
+<div class="f" style="top: 153px; height: 38px; width: 12px"></div>
+<div class="w" style="top: 153px; width: 63.96875px"></div>
+<div class="l" style="top: 143px">Inline-size<br>containment</div>
+<div class="t" style="top: 171px">content</div>
+<div class="f" style="top: 197px; height: 32px; width: 92px"></div>
+<div class="w" style="top: 197px; width: 72.015625px"></div>
+<div class="l" style="top: 193px">Intrinsic width</div>
+<div class="t" style="top: 209px">content</div>
+
+<div class="c" style="top: 238px; height: 38px"></div>
+<div class="f" style="top: 245px; height: 32px; width: 12px"></div>
+<div class="w" style="top: 245px; width: 42.65625px"></div>
+<div class="l" style="top: 241px">Floating</div>
+<div class="t" style="top: 257px">content</div>
+<div class="f" style="left: 27px; top: 255px; height: 18px; width: 72px; border-top: 0"></div>
+<div style="left: 27px; top: 251px; width: 6px; height: 4px; background: green"></div>
+<div style="left: 93px; top: 251px; width: 6px; height: 4px; background: green"></div>
+<div style="left: 25px; top: 239px"><span style="display: inline-block; width: 64px; height: 32px; margin: 2px; padding-left: 8px">Inline-<br>block</span> text</div>

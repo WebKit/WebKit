@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<style>
+body { font: 10px monospace; }
+.cb { position: relative; width: 300px; height: 120px; border: 1px solid; margin: 4px; }
+.anchor { width: 40px; height: 20px; background: orange; margin: 10px 30px; }
+.a { position: absolute; background: lightblue; }
+.box { position: absolute; width: 60px; height: 60px; }
+</style>
+<!-- The final state with explicit offsets instead of anchor functions; a scroll snap position replaces the scrolling script, and the
+scrolled content of the scroller without scrollbars is offset explicitly. The box anchored in the scroller is composited like in the test. -->
+<div class="cb"><div class="anchor" style="margin-left: 80px"></div><div class="a" style="left: 120px; top: 30px">moves</div></div>
+<div class="cb"><div style="overflow: scroll; height: 80px; width: 200px; position: relative; scroll-snap-type: y mandatory"><div style="position: absolute; top: 30px; width: 1px; height: 1px; scroll-snap-align: start"></div><div style="height: 200px"><div class="anchor" style="margin-top: 60px"></div></div></div><div class="a" style="left: 70px; top: 50px; will-change: transform">scrolled</div></div>
+<div class="cb"><div class="anchor" style="height: 50px"></div><div class="a" style="left: 70px; top: 10px; height: 50px">grows</div></div>
+<div class="cb" style="overflow: hidden"><div class="box" style="left: 0; top: -30px; background: orange"></div><div class="box" style="left: 66px; top: 30px; background: orange"></div><div class="box" style="left: 0; top: 30px; background: green">fits</div></div>

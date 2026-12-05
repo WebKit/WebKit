@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<style>
+.cb { position: relative; width: 180px; border: 1px solid black; margin: 0 4px 4px 0; display: inline-block; vertical-align: top; }
+.b { background-color: rgba(0, 128, 0, 0.4); }
+.x { display: flex; flex-wrap: wrap; column-gap: 4px; }
+.c { display: inline-block; width: 40px; height: 10px; background-color: rgba(0, 0, 255, 0.4); }
+.f { width: 50px; height: 20px; background-color: orange; }
+.a { position: absolute; left: 0; top: 0; }
+.t { position: relative; height: 18px; }
+.t > .c { position: absolute; top: 4px; }
+canvas { display: block; background-color: rgba(0, 128, 0, 0.4); border: 2px solid green; }
+</style>
+<!-- Resolved fixed widths instead of intrinsic/min-intrinsic keywords; floats replaced by an absolutely positioned box or a block above, tables by fixed-size blocks. -->
+<div class=cb><div class="b x" style="width: 84px"><div class=c></div><div class=c></div></div></div>
+<div class=cb><div class="b x" style="width: 180px"><div class=c></div><div class=c></div><div class=c></div><div class=c></div><div class=c></div></div></div>
+<div class=cb><div class="b x" style="width: 40px"><div class=c></div><div class=c></div></div></div>
+<div class=cb><div class="b x" style="width: 160px"><div class=c></div><div class=c></div></div></div>
+<div class=cb><div class="b x" style="width: 160px; margin-left: 20px"><div class=c></div><div class=c></div></div></div>
+<div class=cb><div class="b x" style="width: 40px"><div class=c></div><div class=c></div></div></div>
+<div class=cb><div class="b x" style="width: 40px"><div class=c></div><div class=c></div></div></div>
+<div class=cb style="height: 20px"><div class="f a"></div><div class="b x" style="width: 84px; margin-left: 50px"><div class=c></div><div class=c></div></div></div>
+<div class=cb style="height: 20px"><div class="f a"></div><div class="b x" style="width: 128px; margin-left: 50px"><div class=c></div><div class=c></div><div class=c></div></div></div>
+<div class=cb style="height: 20px"><div class="f a"></div><div class="b x" style="width: 130px; margin-left: 50px"><div class=c></div></div></div>
+<div class=cb><div class=f></div><div class="b x"><div class=c></div></div></div>
+<div class=cb><div class=f></div><div class="b x"><div class=c></div></div></div>
+<div class=cb style="height: 20px"><div class="f a"></div><div class="b x" style="width: 40px; margin-left: 50px"><div class=c></div><div class=c></div></div></div>
+<div class=cb><div class="b x" style="width: 40px; margin-left: 70px"><div class=c></div></div></div>
+<div class=cb><div class="b x" style="width: 80px; column-gap: 0"><div class=c></div><div class=c></div></div></div>
+<div class=cb><div class="b x" style="width: 80px; column-gap: 0"><div class=c></div><div class=c></div></div></div>
+<div class=cb><div class="b t" style="width: 80px"><div class=c style="left: 0"></div><div class=c style="left: 40px"></div></div></div>
+<div class=cb><div class="b t" style="width: 80px"><div class=c style="left: 0"></div><div class=c style="left: 40px"></div></div></div>
+<div class=cb><div class="b t" style="width: 50px"><div class=c style="left: 0"></div></div></div>
+<div class=cb><div class=f></div><div class="b t" style="width: 1000px"><div class=c style="left: 0"></div></div></div>
+<div class=cb><canvas width=60 height=20 style="width: 60px"></canvas></div>
+<div class=cb><canvas width=60 height=20 style="width: 60px"></canvas></div>
+<div class=cb><canvas width=60 height=20 style="width: 60px"></canvas></div>
+<div class=cb><canvas width=60 height=20 style="width: 60px; margin-left: 10px"></canvas></div>
+<div class=cb><canvas width=60 height=20 style="width: 60px; height: 10px"></canvas></div>
+<div class=cb style="height: 24px"><div class="f a"></div><canvas width=60 height=20 style="width: 60px; margin-left: 50px"></canvas></div>
+<div class=cb><svg style="display: block; width: 300px; height: 75px; background-color: rgba(0, 128, 0, 0.4)" viewBox="0 0 40 10"></svg></div>
+<div class=cb><div style="width: 84px; border: 1px solid blue"><div class="b x" style="width: 84px"><div class=c></div><div class=c></div></div><canvas width=60 height=20 style="width: 60px"></canvas></div></div>
+<div class=cb><button style="display: block; width: 56px"><div class=c></div></button></div>
+<div class=cb><div class="b x" style="height: 10px"><div class=c></div></div></div>

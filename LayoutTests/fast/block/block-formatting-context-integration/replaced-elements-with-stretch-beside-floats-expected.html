@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<style>
+body { margin: 4px; }
+.c { display: inline-block; vertical-align: top; width: 150px; margin: 0 4px 4px 0; outline: 1px solid black; position: relative; }
+.fl { position: absolute; z-index: -1; background-color: gray; }
+.fr { position: absolute; z-index: -1; background-color: silver; }
+canvas, svg { position: absolute; background-color: green; border: 0; }
+</style>
+<!-- Absolutely positioned boxes with explicit sizes instead of floats and stretched replaced elements. -->
+<div class=c style="height: 30px"><div class=fl style="left: 0px; top: 0px; width: 50px; height: 30px"></div><canvas width=1 height=1 style="left: 50px; top: 0px; width: 100px; height: 20px"></canvas></div>
+<div class=c style="height: 50px"><div class=fl style="left: 0px; top: 0px; width: 50px; height: 30px"></div><canvas width=2 height=1 style="left: 50px; top: 0px; width: 100px; height: 50px"></canvas></div>
+<div class=c style="height: 130px"><div class=fl style="left: 0px; top: 0px; width: 50px; height: 30px"></div><div class=fr style="left: 100px; top: 30px; width: 50px; height: 30px"></div><canvas width=1 height=1 style="left: 0px; top: 30px; width: 100px; height: 100px"></canvas></div>
+<div class=c style="height: 55px"><div class=fl style="left: 0px; top: 0px; width: 50px; height: 30px"></div><div class=fr style="left: 110px; top: 30px; width: 40px; height: 25px"></div><canvas width=2 height=1 style="left: 50px; top: 0px; width: 60px; height: 40px"></canvas></div>
+<div class=c style="height: 30px"><div class=fl style="left: 0px; top: 0px; width: 50px; height: 30px"></div><canvas width=1 height=1 style="left: 50px; top: 0px; width: 100px; height: 15px"></canvas></div>
+<div class=c style="height: 30px"><div class=fl style="left: 0px; top: 0px; width: 50px; height: 30px"></div><canvas width=1 height=1 style="left: 50px; top: 0px; width: 100px; height: 15px"></canvas></div>
+<div class=c style="height: 30px"><div class=fl style="left: 0px; top: 0px; width: 50px; height: 30px"></div><canvas width=1 height=1 style="left: 50px; top: 0px; width: 80px; height: 15px; padding: 0 5px; border: solid blue; border-width: 0 5px"></canvas></div>
+<div class=c style="height: 30px"><div class=fl style="left: 0px; top: 0px; width: 50px; height: 30px"></div><canvas width=1 height=1 style="left: 50px; top: 0px; width: 100px; height: 20px"></canvas></div>
+<div class=c style="height: 30px"><div class=fl style="left: 0px; top: 0px; width: 50px; height: 30px"></div><canvas width=1 height=1 style="left: 80px; top: 0px; width: 70px; height: 20px"></canvas></div>
+<div class=c style="height: 30px"><div class=fl style="left: 0px; top: 0px; width: 50px; height: 30px"></div><canvas width=1 height=1 style="left: 50px; top: 0px; width: 100px; height: 20px"></canvas></div>
+<div class=c style="height: 30px"><div class=fl style="left: 0px; top: 0px; width: 50px; height: 30px"></div><canvas width=1 height=1 style="left: 50px; top: 0px; width: 100px; height: 20px"></canvas></div>
+<div class=c style="height: 30px"><div class=fl style="left: 0px; top: 0px; width: 50px; height: 30px"></div><canvas width=1 height=1 style="left: 50px; top: 0px; width: 90px; height: 20px"></canvas></div>
+<div class=c style="height: 25px"><div class=fr style="left: 110px; top: 0px; width: 40px; height: 25px"></div><canvas width=1 height=1 style="left: 0px; top: 0px; width: 110px; height: 20px"></canvas></div>
+<div class=c style="height: 30px"><div class=fl style="left: 0px; top: 0px; width: 50px; height: 30px"></div><div class=fr style="left: 110px; top: 0px; width: 40px; height: 25px"></div><svg style="left: 50px; top: 0px; width: 60px; height: 20px"></svg></div>
+<div class=c style="height: 50px"><div class=fl style="left: 0px; top: 0px; width: 50px; height: 30px"></div><svg viewBox="0 0 20 10" style="left: 50px; top: 0px; width: 100px; height: 50px"></svg></div>
+<div class=c style="height: 50px"><div class=fl style="left: 0px; top: 0px; width: 50px; height: 30px"></div><canvas width=1 height=1 style="left: 0px; top: 30px; width: 150px; height: 20px"></canvas></div>
+<div class=c style="height: 50px"><div class=fl style="left: 0px; top: 0px; width: 50px; height: 30px"></div><canvas width=1 height=1 style="left: 0px; top: 30px; width: 150px; height: 20px"></canvas></div>
+<div class=c style="height: 20px"><canvas width=1 height=1 style="left: 10px; top: 0px; width: 130px; height: 20px"></canvas></div>
+<div class=c style="height: 60px"><div class=fl style="left: 0px; top: 0px; width: 50px; height: 30px"></div><canvas width=1 height=1 style="left: 50px; top: 0px; width: 100px; height: 30px"></canvas></div>
+<div class=c style="height: 30px"><div class=fl style="left: 0px; top: 0px; width: 50px; height: 30px"></div><canvas width=1 height=1 style="left: 50px; top: 0px; width: 100px; height: 20px"></canvas></div>
+<div class=c style="height: 30px"><div class=fl style="left: 0px; top: 0px; width: 50px; height: 30px"></div><canvas width=1 height=1 style="left: 70px; top: 0px; width: 60px; height: 20px"></canvas></div>
+<div class=c style="height: 30px"><div class=fl style="left: 0px; top: 0px; width: 50px; height: 30px"></div><canvas width=1 height=1 style="left: 50px; top: 0px; width: 100px; height: 20px; box-sizing: border-box; padding: 5px 10px"></canvas></div>
+<div class=c style="height: 30px"><div class=fl style="left: 0px; top: 0px; width: 50px; height: 30px"></div><canvas width=300 height=30 style="left: 50px; top: 0px; width: 100px; height: 10px"></canvas></div>
+<div class=c style="height: 50px"><div class=fl style="left: 0px; top: 0px; width: 50px; height: 30px"></div><canvas width=2 height=1 style="left: 50px; top: 0px; width: 100px; height: 50px"></canvas></div>
+<div class=c style="height: 30px"><div class=fl style="left: 0px; top: 0px; width: 50px; height: 30px"></div><canvas width=1 height=1 style="left: 50px; top: 0px; width: 100px; height: 25px"></canvas></div>
+<div class=c style="height: 30px"><div class=fl style="left: 0px; top: 0px; width: 50px; height: 30px"></div><canvas width=1 height=1 style="left: 50px; top: 0px; width: 80px; height: 20px"></canvas></div>
+<div class=c style="height: 25px"><div class=fr style="left: 110px; top: 0px; width: 40px; height: 25px"></div><canvas width=1 height=1 style="left: 0px; top: 0px; width: 110px; height: 20px"></canvas></div>
+<div class=c style="height: 50px"><div class=fl style="left: 0px; top: 0px; width: 50px; height: 30px"></div><canvas width=1 height=1 style="left: 0px; top: 30px; width: 150px; height: 20px"></canvas></div>
+<div class=c style="height: 30px"><div class=fl style="left: 0px; top: 0px; width: 160px; height: 30px"></div><canvas width=1 height=1 style="left: 160px; top: 0px; width: 0px; height: 20px"></canvas></div>
+<div class=c style="height: 50px"><div class=fl style="left: 0px; top: 0px; width: 145px; height: 30px"></div><canvas width=1 height=1 style="left: 0px; top: 30px; width: 140px; height: 20px; padding: 0 5px"></canvas></div>
+<div class=c style="height: 15px"><div class=fl style="left: 0px; top: 0px; width: 50px; height: 1px"></div><div class=fl style="left: 0px; top: 1px; width: 80px; height: 1px"></div><canvas width=1 height=1 style="left: 80px; top: 0px; width: 70px; height: 15px"></canvas></div>
+<div class=c style="width: 30px; height: 150px"><div class=fl style="left: 0px; top: 0px; width: 30px; height: 50px"></div><canvas width=1 height=1 style="left: 0px; top: 50px; width: 20px; height: 100px"></canvas></div>
+<div class=c style="width: 25px; height: 150px"><div class=fr style="left: 0px; top: 110px; width: 25px; height: 40px"></div><canvas width=1 height=1 style="left: 5px; top: 0px; width: 20px; height: 110px"></canvas></div>

@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<style>
+body { font: 10px/12px monospace; }
+.root { margin: 2px; border: 1px solid; float: left; clear: left; }
+.y { background: yellow; }
+.ib { display: inline-block; background: pink; }
+.c { background: lightblue; }
+</style>
+<!-- Explicit widths and pixel paddings instead of percentage paddings resolved against measured content. -->
+<div class="root" style="width: 150.03125px"><div class="y"><div class="c" style="padding-left: 75.015625px">float with a padded child</div></div></div>
+<div class="root" style="position: relative; height: 30px; width: 300px"><div class="y" style="position: absolute; width: 48.015625px"><div class="c" style="padding-left: 14.390625px">absolute</div></div></div>
+<div class="root" style="width: 72.015625px"><span class="ib" style="width: 72.015625px"><div class="c" style="padding: 7.1875px">inline-block</div></span></div>
+<div class="root" style="width: 66.015625px"><div class="y"><table class="c" style="width: 66.015625px; padding-left: 13.203125px"><tr><td>table cell</td></tr></table></div></div>
+<div class="root" style="width: 96.03125px"><div class="y">text <span class="ib c" style="width: 36.015625px; padding-right: 28.796875px">atomic</span> text</div></div>
+<div class="root" style="width: 74.015625px"><div class="y"><div class="c" style="padding: 0 11.390625px">max-content</div></div></div>
+<div class="root" style="width: 66.015625px"><div class="y"><div class="c" style="padding: 0 16.5px">inner float</div><div>after</div></div></div>
+<div class="root" style="width: 66.015625px"><div class="y"><div class="c" style="padding-left: 26.40625px">fit-content</div></div></div>
+<div class="root" style="width: 36.015625px"><div class="y"><div class="c" style="padding-left: 14.40625px">nested</div></div></div>
+<div class="root" style="width: 80px"><div class="y"><div class="c" style="padding-left: 16px">border-box</div></div></div>
+<div class="root" style="width: 24.015625px"><div class="y"><div class="c" style="padding-right: 7.203125px">flex</div></div></div>
+<div class="root" style="width: 300px"><div class="c" style="display: flex; width: 150px; padding: 0 30px"><div style="width: 30px">a</div><div style="width: 30px">b</div></div></div>
+<div class="root" style="width: 200px"><div class="c" style="display: flex; width: 150px; padding: 0 13px"><div style="width: 30px">c</div></div></div>

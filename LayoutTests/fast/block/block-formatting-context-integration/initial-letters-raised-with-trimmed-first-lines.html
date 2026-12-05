@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<style>
+body { margin: 0; font: 20px/24px sans-serif; }
+.spacer { height: 50px; background: lightgray; }
+.target { width: 300px; text-box-trim: trim-start; text-box-edge: text; }
+.target::first-letter { -webkit-initial-letter: 2 1; color: green; }
+.three::first-letter { -webkit-initial-letter: 3 2; }
+.cap { text-box-edge: cap alphabetic; }
+</style>
+<div class=spacer></div>
+<div class=target>Apex.</div>
+<div class=spacer></div>
+<div class=target>Apex of the line, which wraps around the raised letter.</div>
+<div class=spacer></div>
+<div class="target three">Raised three lines high and two down.</div><div style="width: 300px">After it, beside the letter.</div>
+<div class=spacer></div>
+<div class="target cap">Cap edge trimming moves it too.</div>
+<div style="display: flow-root; width: 300px"><div class=target>Inside a root.</div></div>

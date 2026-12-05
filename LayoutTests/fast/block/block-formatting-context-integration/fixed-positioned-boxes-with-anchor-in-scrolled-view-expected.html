@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<style>
+body { margin: 0; height: 2000px; font: 10px/12px monospace; }
+div { position: absolute; width: 50px; }
+.anchor { height: 20px; background: lightgray; }
+.anchored { background: lightgreen; }
+</style>
+<script>
+if (window.testRunner)
+    testRunner.waitUntilDone();
+window.addEventListener("load", () => {
+    window.scrollTo(0, 300);
+    requestAnimationFrame(() => {
+        if (window.testRunner)
+            testRunner.notifyDone();
+    });
+});
+</script>
+<!-- Absolutely positioned boxes at the document offsets of the scrolled view replace the anchors and the anchor-positioned fixed boxes. -->
+<body>
+<div class=anchor style="left: 120px; top: 400px">b</div>
+<div class=anchor style="left: 20px; top: 800px">a</div>
+<div class=anchor style="left: 220px; top: 850px">c</div>
+<div class=anchored style="left: 20px; top: 820px; height: 200px">below</div>
+<div class=anchored style="left: 120px; top: 100px; height: 300px">above</div>
+<div class=anchored style="left: 220px; top: 600px; height: 300px">center</div>
+<div class=anchored style="left: 70px; top: 820px; height: 200px">unsafe</div>
+</body>

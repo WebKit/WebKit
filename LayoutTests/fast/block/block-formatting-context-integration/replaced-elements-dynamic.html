@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<style>
+.cb { width: 220px; height: 90px; border: 1px solid; margin: 3px; display: inline-block; vertical-align: top; overflow: hidden; }
+img, video, canvas, iframe, object { background: green; }
+.auto { height: auto; }
+</style>
+<div class="cb" id="height"><img src="../../images/resources/green-256x256.png" style="height: 50%"></div>
+<div class="cb" id="width"><img src="../../images/resources/green-256x256.png" style="width: 50%"></div>
+<div id="target" style="width: 100px; height: 50px; background: red"><div style="height: 100%"><div></div><iframe style="height: 100%; width: 100%; border: 0; background: green; vertical-align: bottom"></iframe></div></div>
+<div class="cb"><div id="inner" style="height: 100%"><div></div><img src="../../images/resources/green-256x256.png" style="height: 100%; vertical-align: bottom"></div></div>
+<div class="cb"><img id="style" src="../../images/resources/green-256x256.png" style="width: 30px"></div>
+<div class="cb" id="block"><img src="../../images/resources/green-256x256.png" style="display: block; height: 80%"></div>
+<div class="cb" id="float"><img src="../../images/resources/green-256x256.png" style="float: left; height: 40%"></div>
+<script>
+window.onload = () => {
+document.body.offsetHeight;
+document.getElementById("height").style.height = "60px";
+document.getElementById("width").style.width = "120px";
+document.getElementById("inner").parentNode.style.height = "50px";
+document.getElementById("target").style.height = "100px";
+document.getElementById("style").style.width = "50px";
+document.getElementById("block").style.height = "40px";
+document.getElementById("float").style.height = "70px";
+};
+</script>

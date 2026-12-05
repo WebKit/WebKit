@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<style>
+body { margin: 0; font-family: -apple-system; font-size: 12px; }
+.flex { display: flex; align-items: center; width: 300px; height: 60px; background-color: lightgray; margin-bottom: 10px; font: 20px/1 -apple-system; }
+.inline-block { display: inline-block; height: 40px; background-color: green; font: 20px/40px -apple-system; }
+.clipped { height: 0; overflow: hidden; }
+.short { height: 10px; overflow: hidden; background-color: blue; }
+</style>
+<div class=flex><div><div class=inline-block><span>Details<div class=clipped>Details</div></span></div> after</div></div>
+<div class=flex><div><div class=inline-block><span>Details<div class=short>Details</div></span></div> after</div></div>
+<div class=flex><div><div class=inline-block style="height: auto"><span>Details<div style="font-size: 12px; line-height: 14px">Block in inline</div></span></div> after</div></div>
+<div class=flex><div>before <div class=inline-block style="height: auto"><span>Details<div style="margin-bottom: 5px" class=short>Details</div></span></div></div></div>

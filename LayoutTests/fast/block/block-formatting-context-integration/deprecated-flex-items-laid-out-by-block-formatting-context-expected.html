@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<style>
+body { font: 16px/20px sans-serif; margin: 4px; }
+.box { position: relative; width: 360px; border: 2px solid blue; margin-bottom: 6px; }
+.item { position: absolute; border: 1px solid green; padding: 2px; }
+</style>
+<!-- Absolutely positioned items with explicit offsets and sizes instead of -webkit-box layout. -->
+<div class="box" style="height: 112px"><div class="item" style="left: 0; top: 0; width: 354px; height: 20px">Stretched to the box</div><div class="item" style="left: 117px; top: 28px; width: 120px; height: 20px">Centered</div><div class="item" style="left: 10px; top: 58px; width: 314px; height: 20px">Margins</div><div class="item" style="left: 20px; top: 86px; width: 400px; height: 20px">Wider than the box</div></div>
+<div class="box" style="height: 52px"><div class="item" style="left: 0; top: 0; width: 82.703125px; height: 20px">Fits content</div><div class="item" style="left: 232.171875px; top: 26px; width: 121.828125px; height: 20px">Auto start margin</div></div>
+<div class="box" style="height: 52px; text-align: -webkit-center"><div class="item" style="left: 98.71875px; top: 0; width: 156.546875px; height: 20px">Centered by box-align</div><div class="item" style="left: 87px; top: 26px; width: 180px; height: 20px">Half</div></div>
+<div class="box" style="height: 52px; text-align: -webkit-center"><div class="item" style="left: 77px; top: 0; width: 200px; height: 20px">Centered by text-align</div><div class="item" style="left: 77px; top: 26px; width: 200px; height: 20px">Not by justify-self</div></div>
+<div class="box" style="height: 70px"><div class="item" style="left: 0; top: 0; width: 68.484375px; height: 64px">Stretched</div><div class="item" style="left: 74.484375px; top: 0; width: 80.9375px; height: 30px">Own height</div><div class="item" style="left: 161.421875px; top: 6px; width: 137.84375px; height: 52px">Stretched past max</div><div class="item" style="left: 305.265625px; top: 0; width: 28.453125px; height: 35px">Half</div></div>
+<div class="box" style="height: 46px"><div class="item" style="left: 0; top: 0; width: 141.109375px; height: 40px">Wraps to its content</div><div class="item" style="left: 147.109375px; top: 0; width: 38.234375px; height: 40px">Taller<br>item</div><div class="item" style="left: 191.34375px; top: 0; width: 162.65625px; height: 40px">Flexed</div></div>
+<div class="box" style="height: 46px"><div class="item" style="left: 0; top: 10px; width: 30.25px; height: 20px">One</div><div class="item" style="left: 36.25px; top: 0; width: 32.90625px; height: 40px">Two<br>lines</div><div class="item" style="left: 75.15625px; top: 10px; width: 186.03125px; height: 20px">Flexed twice</div><div class="item" style="left: 267.1875px; top: 10px; width: 86.8125px; height: 20px">Once</div></div>
+<div class="box" style="height: 140px"><div class="item" style="left: 0; top: 0; width: 354px; height: 20px">Own block size</div><div class="item" style="left: 0; top: 26px; width: 354px; height: 51px">Flexed in the block axis</div><div class="item" style="left: 0; top: 83px; width: 354px; height: 51px">Flexed too</div></div>
+<div class="box">Anonymous block <span>with inline content</span><div class="item" style="position: static">Block</div>more text</div>

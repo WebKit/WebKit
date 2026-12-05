@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<style>
+body { margin: 0; font-family: -apple-system; font-size: 10px; line-height: 20px; }
+.pg { position: relative; height: 799px; contain: size; break-before: page; }
+.pg > div { position: absolute; top: 0; left: 0; }
+.c { width: 1062px; border-left: 4px solid; }
+.pg > .t { left: 4px; }
+</style>
+<!-- One page-sized box per page: each container is an empty bordered box of its final height running into the next page, its lines are positioned per page, and the line with an inline box is a positioned bordered box. -->
+<div class=pg style="break-before: auto"><div class=c style="height: 1419px"></div><div class=t>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a</div></div>
+<div class=pg><div class=t>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a</div></div>
+<div class=pg><div class=c style="height: 1439px"></div><div class=t>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a</div></div>
+<div class=pg><div class=t>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a</div><div style="top: 624px; left: 4px; width: 4px; height: 12px; border-left: 4px solid green"></div></div>
+<div class=pg><div class=c style="height: 1419px"></div><div class=t>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a</div></div>
+<div class=pg><div class=t>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a</div></div>
+<script>if (window.testRunner) testRunner.setPrinting();</script>

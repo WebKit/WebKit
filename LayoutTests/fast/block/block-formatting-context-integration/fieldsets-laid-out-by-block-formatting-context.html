@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<style>
+.c { width: 300px; margin-bottom: 6px; font: 12px/16px monospace; }
+fieldset { margin: 4px; }
+.b { height: 10px; background: silver; }
+</style>
+<div class="c"><fieldset><legend>legend</legend>content of the fieldset</fieldset></div>
+<div class="c"><fieldset><legend style="text-align: center">centered</legend><div class="b"></div></fieldset></div>
+<div class="c"><fieldset><legend style="text-align: right">right</legend>text</fieldset></div>
+<div class="c"><fieldset style="border-top-width: 30px"><legend>thick border</legend>text</fieldset></div>
+<div class="c"><fieldset><legend style="font-size: 24px; padding: 4px; border: 2px solid green">big legend</legend>text</fieldset></div>
+<div class="c"><fieldset><legend style="margin-top: 10px; margin-bottom: 5px">legend margins</legend>text</fieldset></div>
+<div class="c"><fieldset>no legend</fieldset></div>
+<div class="c"><fieldset style="height: 80px"><legend>fixed height</legend>text</fieldset></div>
+<div class="c"><fieldset style="height: 80px; box-sizing: border-box"><legend>border-box</legend>text</fieldset></div>
+<div class="c" dir="rtl"><fieldset><legend>right to left</legend>text</fieldset></div>
+<div class="c" dir="rtl"><fieldset><legend style="text-align: left">rtl left</legend>text</fieldset></div>
+<div class="c"><fieldset><legend><div class="b" style="width: 40px"></div>block legend</legend></fieldset></div>
+<div class="c"><fieldset style="width: max-content"><legend>a long legend that is wider than the content</legend>short</fieldset></div>
+<div class="c"><fieldset style="padding: 10px 20px"><legend style="width: 50%">half width</legend><p style="margin: 8px 0">paragraph</p></fieldset></div>

@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<style>
+.c { width: 300px; border: 1px solid; margin-bottom: 4px; font: 12px/16px monospace; }
+.v { writing-mode: vertical-rl; border: 2px solid green; padding: 2px; }
+</style>
+<div class="c"><div class="v"><span id="text">short</span></div>after</div>
+<div class="c"><div class="v" id="width" style="width: 40px">width changes</div></div>
+<div class="c"><div class="v"><div id="block" style="height: 20px; background: silver"></div></div></div>
+<div class="c"><div class="v" id="margin">margin changes</div></div>
+<script>
+document.body.offsetHeight;
+document.getElementById("text").firstChild.data = "a much longer text that wraps onto more vertical lines";
+document.getElementById("width").style.width = "90px";
+document.getElementById("block").style.height = "60px";
+document.getElementById("margin").style.marginLeft = "40px";
+</script>

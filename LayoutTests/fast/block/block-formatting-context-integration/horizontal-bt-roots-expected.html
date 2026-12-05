@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<style>
+body { margin: 4px; }
+div { position: absolute; box-sizing: border-box; }
+.c { width: 182px; border: solid black; border-width: 4px 1px 9px; }
+.b { width: 180px; height: 18px; background-color: rgba(0, 128, 0, 0.4); }
+.r1 { top: 4px; } .r2 { top: 139px; } .r3 { top: 254px; } .r4 { top: 363px; } .r5 { top: 457px; }
+.x1 { left: 4px; } .x2 { left: 194px; } .x3 { left: 384px; } .x4 { left: 574px; }
+</style>
+<!-- Absolutely positioned top-to-bottom boxes and text at the offsets of the bottom-to-top layout replace the horizontal-bt roots. -->
+<div class="c r1 x1" style="height: 39px"></div>
+<div style="left: 5px; top: 10px">text in the root</div>
+
+<div class="c r1 x2" style="height: 73px"></div>
+<div class="b" style="left: 195px; top: 40px">block one</div>
+<div class="b" style="left: 195px; top: 16px">block two</div>
+
+<div class="c r1 x3" style="height: 131px"></div>
+<div class="b" style="left: 385px; top: 98px">fixed height root</div>
+<div style="left: 385px; top: 74px">text after</div>
+
+<div class="c r1 x4" style="height: 61px"></div>
+<div style="left: 575px; top: 10px; width: 50px; height: 40px; background-color: gray"></div>
+<div style="left: 625px; top: 14px">that wraps around it<br>text beside the float</div>
+
+<div class="c r2 x1" style="height: 63px"></div>
+<div class="b" style="left: 5px; top: 165px"></div>
+<div class="b" style="left: 5px; top: 165px">nested collapsing</div>
+
+<div class="c r2 x2" style="height: 111px"></div>
+<div style="left: 195px; top: 217px">text</div>
+<div style="left: 200px; top: 148px; width: 30px; height: 30px; background-color: green"></div>
+<div style="left: 350px; top: 216px; width: 20px; height: 20px; background-color: blue"></div>
+
+<div class="c r2 x3" style="height: 111px"></div>
+<div style="left: 385px; top: 217px">ab</div>
+<div style="left: 385px; top: 187px; width: 30px; height: 30px; background-color: orange"></div>
+
+<div class="c r2 x4" style="height: 67px"></div>
+<div class="b" style="left: 575px; top: 151px">block in content</div>
+<div style="left: 575px; top: 173px">inline <span style="border: 2px solid red; padding: 3px">box</span> text</div>
+
+<div class="c r3 x1" style="height: 103px"></div>
+<div class="b" style="left: 5px; top: 308px; height: 30px; padding-top: 12px">flow root</div>
+<div class="b" style="left: 5px; top: 266px; height: 36px">text in it<br>overflow hidden that wraps</div>
+
+<div class="c r3 x2" style="height: 75px"></div>
+<div style="left: 335px; top: 284px; width: 40px; height: 30px; background-color: gray"></div>
+<div class="b" style="left: 195px; top: 292px; width: 140px">avoider</div>
+<div class="b" style="left: 195px; top: 266px">cleared</div>
+
+<div class="c r3 x3" style="height: 67px"></div>
+<div class="b" style="left: 385px; top: 284px; direction: rtl">rtl block</div>
+<div style="left: 385px; top: 260px; width: 180px; direction: rtl">rtl text</div>
+
+<div class="c r3 x4" style="height: 105px"></div>
+<div class="b" style="left: 575px; top: 322px">horizontal-tb inside</div>
+<div class="b" style="left: 575px; top: 266px; width: 36px; height: 50px; writing-mode: vertical-rl">vertical inside</div>
+
+<div class="c r4 x1" style="height: 81px; display: flex; flex-direction: column-reverse; overflow: auto; padding: 2px 0 6px">
+<div class="b" style="position: static; flex: none; width: auto; margin-bottom: 4px">scroll a</div>
+<div class="b" style="position: static; flex: none; width: auto; margin-bottom: 6px">scroll b</div>
+<div class="b" style="position: static; flex: none; width: auto; margin-bottom: 6px">scroll c</div>
+<div class="b" style="position: static; flex: none; width: auto; margin: 6px 0">scroll d</div>
+</div>
+
+<div class="c r4 x2" style="height: 21px"></div>
+<div style="left: 200px; top: 372px; border: solid; border-width: 3px 1px 8px; padding: 2px 0 5px">oof bt text</div>
+
+<div class="c r4 x3" style="height: 88px"></div>
+<div class="b" style="left: 385px; top: 375px; height: 57px; border-top: 6px solid; padding-top: 28px">nested bt root</div>
+<div class="b" style="left: 385px; top: 387px">child</div>
+
+<div class="c r4 x4" style="height: 90px"></div>
+<div style="left: 575px; top: 420px">in</div>
+<div class="b" style="left: 575px; top: 397px">block in inline</div>
+<div style="left: 575px; top: 369px">after</div>
+
+<div class="c r5 x1" style="height: 57px"></div>
+<div style="left: 5px; top: 463px">two&hellip;<br>one</div>
+
+<div class="c r5 x2" style="height: 77px"></div>
+<div class="b" style="left: 195px; top: 469px; width: 75.984375px; height: 46px; border-bottom: 6px solid; padding-top: 4px">two lines<br>inline block</div>
+<div style="left: 274.984375px; top: 473px">after</div>

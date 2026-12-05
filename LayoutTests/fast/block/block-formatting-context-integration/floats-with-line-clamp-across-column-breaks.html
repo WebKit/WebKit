@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 12px; }
+.mc { columns: 3; column-fill: auto; column-gap: 10px; width: 330px; height: 60px; border: 1px solid; margin-bottom: 10px; }
+.f { float: left; width: 80px; line-clamp: 5; border: 1px solid green; }
+.spacer { height: 24px; }
+p { margin: 0; }
+</style>
+<div class=mc><div class=spacer></div><div class=f>one<br>two<br>three<br>four<br>five<br>six<br>seven</div>after</div>
+<div class=mc><div class=spacer></div><div class=f>one<br>two<br>three<br>four<br>five</div>after</div>
+<div class=mc><div class=spacer></div><div class=f style="line-clamp: auto; max-height: 50px">one<br>two<br>three<br>four<br>five<br>six<br>seven</div>after</div>
+<div class=mc><div class=spacer></div><div class=f style="line-clamp: 3 no-ellipsis">one<br>two<br>three<br>four<br>five</div>after</div>
+<div class=mc><div class=spacer></div><div class=f style="line-clamp: 4"><p>one</p><p>two</p><p>three</p><p>four</p><p>five</p></div>after</div>

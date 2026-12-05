@@ -1,0 +1,20 @@
+<!DOCTYPE html><html><head><style>
+.roots { display: flex; flex-wrap: wrap; gap: 6px; align-items: start; }
+.root { display: flow-root; position: relative; width: 150px; height: 50px; background: lightgray; font-family: monospace; font-size: 10px; line-height: 12px; }
+.f { display: flex; height: 26px; padding: 5px; background: silver; }
+.a { position: absolute; background: rgba(0, 128, 0, 0.6); }
+</style>
+</head><body><div class="roots">
+<div class="root"><div class="f" id="justify" style="justify-content: center;"><div class="a">justified</div></div></div>
+<div class="root"><div class="f" id="align" style="align-items: flex-end;"><div class="a">aligned</div></div></div>
+<div class="root"><div class="f" style="justify-content: center; align-items: center"><div class="a" id="text">longer text</div></div></div>
+<div class="root"><div class="f" id="resized" style="justify-content: flex-end; align-items: center; width: 80px;"><div class="a">resized</div></div></div>
+<div class="root"><div class="f" id="direction" style="justify-content: flex-end; flex-direction: column;"><div class="a">direction</div></div></div>
+<div class="root"><div class="f" id="padding" style="justify-content: center; align-items: flex-end; padding: 2px 10px 8px 20px;"><div class="a">padding</div></div></div>
+<div class="root"><div class="f" style="justify-content: center; align-items: center"><div class="a" id="insets" style="left: auto;">inset</div></div></div>
+<div class="root"><div class="f" style="justify-content: flex-end; align-items: center"><div class="a" id="margin" style="margin-right: 10px;">margin</div></div></div>
+</div>
+
+
+
+</body></html>

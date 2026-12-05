@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<style>
+body { font: 10px/12px monospace; }
+.root { display: inline-block; vertical-align: top; width: 240px; border: 1px solid; margin: 0 2px 4px 0; position: relative; }
+.left { position: absolute; left: 0; top: 0; width: 60px; height: 30px; background: orange; }
+.right { position: absolute; right: 0; top: 0; width: 40px; height: 45px; background: tan; }
+.vertical { writing-mode: vertical-rl; background: lightblue; }
+.vertical-lr { writing-mode: vertical-lr; background: lightgreen; }
+</style>
+<!-- Floats replaced with absolutely positioned boxes, float avoidance with explicit margins and sizes. -->
+<div class="root" style="height: 60px"><div class="left"></div><div class="vertical" style="height: 60px; width: 48px; margin-left: 60px">vertical text beside the float</div></div>
+<div class="root" style="height: 50px"><div class="left"></div><div class="right"></div><div class="vertical-lr" style="height: 50px; width: 48px; margin-left: 60px">vertical-lr between floats</div></div>
+<div class="root" style="height: 40px"><div class="left"></div><div class="vertical" style="height: 40px; width: 36px; margin-left: 60px">vertical with a margin</div></div>
+<div class="root" style="height: 30px"><div class="left"></div><div class="vertical" style="height: 20px; width: 120px; margin-left: 60px">too wide vertical text that becomes many columns wide here</div></div>
+<div class="root" style="height: 45px"><div class="right"></div><div class="vertical" style="height: 40px; width: 24px; margin-left: 108px">auto margins</div></div>
+<div class="root" style="height: 40px"><div class="left"></div><div class="vertical" style="height: 40px; width: 48px; margin-left: 156px">auto margins beside left</div></div>
+<div class="root" style="height: 40px"><div class="left"></div><div class="vertical" style="height: 40px; width: 24px; margin-left: 276px">auto start</div></div>
+<div class="root" style="direction: rtl; height: 45px"><div class="right"></div><div class="vertical" style="height: 40px; width: 24px; margin-right: 40px">rtl container</div></div>
+<div class="root" style="height: 120.03125px"><div class="left"></div><div class="vertical" style="height: 120.03125px; width: 12px; margin-left: 60px">auto height vertical</div></div>
+<div class="root" style="height: 100px"><div class="left"></div><div class="vertical" style="height: 50px; width: 24px; margin-left: 60px">percent height</div></div>
+<div class="root" style="height: 40px"><div class="left"></div><div class="vertical" style="height: 40px; width: 30px; overflow: hidden; margin-left: 60px">fixed width</div></div>
+<div class="root" style="height: 40px"><div class="left"></div><div class="vertical" style="height: 40px; width: 24px; margin-left: 60px">negative margin</div></div>
+<div class="root" style="height: 200px; width: 80px; background: lightblue"><div class="left" style="left: 20px"></div><div style="width: 80px; height: 36px; margin-top: 30px; background: lightblue">horizontal in vertical root beside float</div></div>

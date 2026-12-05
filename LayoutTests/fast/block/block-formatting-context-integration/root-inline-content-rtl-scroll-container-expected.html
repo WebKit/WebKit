@@ -1,0 +1,7 @@
+<!DOCTYPE html>
+<style>
+.root { width: 300px; padding: 4px; border: 2px solid gray; background: lightgray; font-size: 20px; line-height: 20px; }
+span { position: absolute; right: 4px; top: 4px; white-space: pre; }
+</style>
+<!-- A block-level scroll container holding a spacer as tall as the two lines, and absolutely positioned lines, replace the flex item with inline content. -->
+<div class="root" dir="rtl" style="overflow: scroll; height: 50px; position: relative"><div style="height: 40px"></div><span>right to left text in a scroll</span><span style="top: 24px">container that wraps</span></div>

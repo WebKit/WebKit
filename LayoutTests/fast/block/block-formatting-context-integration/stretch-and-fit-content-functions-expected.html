@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<style>
+.container { display: flow-root; width: 300px; margin-bottom: 5px; outline: 1px solid; }
+.box { background: green; height: 20px; }
+.positioned { position: relative; width: 300px; height: 120px; margin-bottom: 5px; outline: 1px solid; }
+.narrow { width: 100px; display: flow-root; margin-bottom: 5px; outline: 1px solid; }
+.item { display: inline-block; width: 60px; height: 10px; background: blue; }
+</style>
+<!-- Explicit sizes replace stretch(), fit-content() and min-content. -->
+<div class="container"><div class="box" style="width: 150px; margin-left: 30px"></div></div>
+<div class="container"><div class="box" style="width: 110px; margin-left: 30px; padding-left: 10px"></div></div>
+<div class="container"><div class="box" style="width: 125px"></div></div>
+<div class="container" style="height: 100px"><div class="box" style="height: 30px; margin-top: 10px; width: 50px"></div></div>
+<div class="container" style="height: 100px"><div class="box" style="height: 40px; width: 50px"><div style="height: 20px; background: blue"></div></div></div>
+<div class="container"><div style="width: 100px; background: green"><span class="item"></span> <span class="item"></span></div></div>
+<div class="container"><div style="width: 124px; margin-left: 20px; background: green"><span class="item"></span> <span class="item"></span></div></div>
+<div class="container"><div style="width: 60px; background: green"><span class="item"></span> <span class="item"></span></div></div>
+<div class="narrow"><div style="background: green"><span class="item"></span> <span class="item"></span></div></div>
+<div class="narrow"><div class="box" style="width: 90px"></div></div>
+<div class="positioned"><div class="box" style="position: absolute; top: 15px; left: 10px; width: 130px"></div>
+<div style="position: absolute; top: 60px; left: 0; width: 120px; background: green"><span class="item"></span> <span class="item"></span> <span class="item"></span></div></div>
+<div class="positioned" style="height: 200px"><div style="position: absolute; top: 0; left: 0; width: 100px; height: 100px; background: green"></div></div>

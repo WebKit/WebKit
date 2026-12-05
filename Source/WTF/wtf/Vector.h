@@ -137,6 +137,9 @@ struct VectorTypeOperations
 
     static void moveOverlapping(T* src, T* srcEnd, T* dst)
     {
+        // Like inserting nothing: moving each element onto itself would destroy it.
+        if (src == dst)
+            return;
         if constexpr (VectorTraits<T>::canMoveWithMemcpy)
             memmove(static_cast<void*>(dst), static_cast<void*>(const_cast<T*>(src)), reinterpret_cast<const char*>(srcEnd) - reinterpret_cast<const char*>(src));
         else {

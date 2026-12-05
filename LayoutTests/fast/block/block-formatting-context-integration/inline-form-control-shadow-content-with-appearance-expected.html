@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<style>
+body { font: 12px/14px monospace; margin: 4px; }
+div, input { position: absolute; }
+div { white-space: pre; }
+input { margin: 0; height: 18.328125px; }
+input::-webkit-slider-thumb { position: relative; top: -1.15625px; }
+.track::-webkit-slider-thumb { visibility: hidden; }
+.thumb { appearance: none; background: none; }
+.c { left: 4px; width: 520px; outline: 1px solid blue; }
+.p { display: inline-block; vertical-align: top; margin: 0 2px; }
+</style>
+<!-- Absolutely positioned range inputs replace the inputs whose shadow parts are inline: a track-only input shows the
+     value, and a transparent input at the minimum value draws the thumb at the inline-start edge. Empty inline-blocks
+     hold the text around them. -->
+<div class=c style="top: 4px; height: 23.28125px"></div>
+<div class=c style="top: 33.28125px; height: 28.78125px"></div>
+<div style="left: 4px; top: 13.28125px">text <span class=p style="width: 129px"></span> text <span class=p style="width: 200px"></span> text</div>
+<div style="left: 4px; top: 42.5625px">text <span class=p style="width: 129px"></span> text <span class=p style="width: 129px"></span> text</div>
+<input type=range class=track style="left: 42px; top: 6px"><input type=range class=thumb value=0 style="left: 42px; top: 6px">
+<input type=range class=track value=20 style="left: 218.203125px; top: 6px; width: 200px"><input type=range class=thumb value=0 style="left: 218.203125px; top: 6px; width: 200px">
+<input type=range style="left: 42px; top: 35.28125px">
+<input type=range class=track style="left: 218.203125px; top: 41.734375px"><input type=range class=thumb value=0 style="left: 218.203125px; top: 41.734375px">

@@ -76,9 +76,6 @@ public:
     void validateFragments();
     void invalidateFragments(MarkingBehavior = MarkingBehavior::ContainingBlockChain);
     bool hasValidFragmentInfo() const { return !m_fragmentsInvalidated && !m_fragmentList.computeIsEmpty(); }
-    
-    // Called when a descendant box's layout is finished and it has been positioned within its container.
-    virtual void fragmentedFlowDescendantBoxLaidOut(RenderBox*) = 0;
 
     void styleDidChange(Style::Difference, const Style::ComputedStyle* oldStyle) override;
 
@@ -88,14 +85,9 @@ public:
     LayoutUnit pageLogicalHeightForOffset(LayoutUnit) const;
     LayoutUnit pageRemainingLogicalHeightForOffset(LayoutUnit, PageBoundaryRule = IncludePageBoundary) const;
 
-    virtual void setPageBreak(const RenderBlock*, LayoutUnit offset, LayoutUnit spaceShortage) = 0;
-    virtual void updateMinimumPageHeight(const RenderBlock*, LayoutUnit offset, LayoutUnit minHeight) = 0;
-
     virtual void updateSpaceShortageForSizeContainment(const RenderBlock*, LayoutUnit offset, LayoutUnit shortage) = 0;
 
     virtual RenderFragmentContainer* fragmentAtBlockOffset(const RenderBox*, LayoutUnit, bool extendLastFragment = false) const;
-
-    bool fragmentsHaveUniformLogicalHeight() const { return m_fragmentsHaveUniformLogicalHeight; }
 
     virtual RenderFragmentContainer* mapFromFlowToFragment(TransformState&) const = 0;
 
@@ -114,8 +106,6 @@ public:
 
     // Check if the object should be painted in this fragment and if the fragment is part of this flow thread.
     bool objectShouldFragmentInFlowFragment(const RenderObject*, const RenderFragmentContainer*) const;
-
-    virtual bool addForcedFragmentBreak(const RenderBlock*, LayoutUnit, RenderBox* breakChild, bool isBefore, LayoutUnit* offsetBreakAdjustment = 0) = 0;
 
     virtual bool isPageLogicalHeightKnown() const = 0;
     bool pageLogicalSizeChanged() const { return m_pageLogicalSizeChanged; }
@@ -149,6 +139,9 @@ public:
     bool boxIsFragmented(const RenderBox&) const;
 
     void layout() override;
+    // What layout() does around laying the flow out as a block container, for a block formatting context that lays it out itself.
+    void willLayOutContent();
+    void didLayOutContent();
 
     bool cachedEnclosingFragmentedFlowNeedsUpdate() const override { return false; }
 
@@ -216,7 +209,6 @@ protected:
     FragmentIntervalTree m_fragmentIntervalTree;
 
     bool m_fragmentsInvalidated : 1;
-    bool m_fragmentsHaveUniformLogicalHeight : 1;
     bool m_pageLogicalSizeChanged : 1;
 };
 

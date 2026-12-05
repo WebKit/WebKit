@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<style>
+.root { display: flow-root; width: 300px; height: 300px; background: lightgray; margin-bottom: 10px; font-family: monospace; font-size: 10px; }
+.box { background: rgba(0, 128, 0, 0.5); margin-top: 6px; }
+.content { height: 40px; width: 50px; background: blue; }
+</style>
+<!-- Fixed heights instead of min-content/max-content/fit-content min and max heights, top margins only. -->
+<div class="root">
+  <div class="box" style="height: 40px"><div class="content"></div></div>
+  <div class="box" style="height: 40px; padding: 3px; border: 2px solid black"><div class="content"></div></div>
+  <div class="box" style="height: 40px"><div class="content"></div></div>
+  <div class="box" style="height: 12px; padding: 5px">text that wraps onto a few lines in this box</div>
+  <div class="box" style="height: 80px"><div style="height: 40px; width: 20px; background: purple"></div><div class="content"></div></div>
+</div>

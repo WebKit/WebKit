@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<style>
+body { font: 10px monospace; }
+.stf { display: inline-block; vertical-align: top; border: 1px solid; margin: 2px; height: 80px; }
+.cb { position: relative; display: inline-block; vertical-align: top; width: 200px; height: 90px; border: 1px solid; margin: 2px; }
+.a { position: absolute; top: 0; left: 0; bottom: 0; border: 1px solid blue; }
+canvas { background: green; }
+</style>
+<!-- Fixed widths and heights instead of percentage heights and aspect ratios resolved during intrinsic sizing. -->
+<div class="stf" style="width: 80px"><canvas style="display: block; width: 80px; height: 40px"></canvas></div>
+<div class="stf" style="width: 0"></div>
+<div class="stf" style="width: 80px"><div style="height: 40px; background: lightblue"></div></div>
+<div class="stf" style="width: 40px"><div style="height: 80px; background: pink"></div></div>
+<div class="stf" style="width: 94.015625px">text <canvas style="width: 64px; height: 32px"></canvas></div>
+<div class="cb"><div class="a" style="width: 88px"><canvas style="display: block; width: 88px; height: 44px"></canvas></div></div>
+<div class="cb"><div class="a" style="width: 60px; height: 60px"><div style="height: 60px; background: lightblue"></div></div></div>
+<div style="height: 60px"><div style="float: left; width: 336.015625px; border: 1px solid">float <canvas style="width: 300px; height: 150px"></canvas></div></div>

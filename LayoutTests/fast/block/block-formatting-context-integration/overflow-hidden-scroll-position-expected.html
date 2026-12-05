@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<style>
+.root { display: flow-root; width: 300px; background: lightgray; }
+.clip { overflow: hidden; height: 50px; margin: 10px 0; }
+.content { height: 100px; width: 350px; margin: -50px 0 0 -50px; background: linear-gradient(to bottom right, green, blue); }
+</style>
+<!-- The final scroll position is replaced with negative margins on the content; the logged text is written out. -->
+<div class="root">
+  <div class="clip"><div class="content"></div></div>
+  <div>scroll size 350x100, position 50,50</div>
+</div>

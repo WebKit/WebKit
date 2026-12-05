@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<style>
+body { font: 16px/20px sans-serif; margin: 4px; }
+table { border: 2px solid blue; margin-bottom: 8px; border-spacing: 2px; }
+td { border: 1px solid green; padding: 2px; }
+.v { writing-mode: vertical-rl; }
+.vl { writing-mode: vertical-lr; }
+</style>
+<table><tr><td>Horizontal cell</td><td class="v">Vertical cell with text that wraps</td><td class="vl" style="height: 80px">Vertical-lr cell, fixed height</td></tr></table>
+<table style="width: 400px"><tr><td class="v">One two three four five six</td><td>Wide horizontal cell that sets the row height with some text that wraps to more lines</td></tr></table>
+<table class="v" style="height: 200px"><tr><td style="writing-mode: horizontal-tb">Horizontal in a vertical table</td><td>Vertical</td></tr></table>

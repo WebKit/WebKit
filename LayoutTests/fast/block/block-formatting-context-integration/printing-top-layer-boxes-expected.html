@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<style>
+.b { border-left: 4px solid; height: 300px; margin: 20px 0; }
+.p { position: absolute; border: 2px solid blue; width: 100px; height: 50px; background: white; overflow: auto; }
+</style>
+<div class=b></div><div style="margin-left: 150px"><div class=b></div><div class=b></div><div class=b></div></div>
+<div class=b></div><div class=b></div><div class=b></div>
+<!-- Absolutely positioned boxes where the top layer popovers end up. -->
+<div class=p style="left: 8px; top: 20px">start</div>
+<div class=p style="left: 158px; top: 340px">popover</div>
+<div class=p style="left: calc(50% - 52px); top: 1103px">centered</div>
+<script>
+if (window.testRunner)
+    testRunner.setPrinting();
+</script>

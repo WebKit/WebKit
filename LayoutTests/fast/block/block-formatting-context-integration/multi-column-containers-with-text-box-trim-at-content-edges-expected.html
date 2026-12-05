@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 30px; margin: 4px; }
+.cell { display: inline-block; vertical-align: top; width: 190px; margin: 0 4px 4px 0; }
+.mc { columns: 2; column-gap: 8px; border: 2px solid green; background-color: lightyellow; }
+.box { border: 2px solid green; background-color: lightyellow; }
+.row { display: flex; gap: 8px; align-items: start; }
+.row > div { width: 89px; }
+h4 { column-span: all; margin: 0; background-color: orange; }
+p { margin: 0; }
+</style>
+<div class=cell><div class=box style="text-box: trim-both cap alphabetic">Lorem.</div></div>
+<div class=cell><div class=box><div class=row><div>Lorem ipsum dolor sit amet,</div><div style="text-box: trim-end cap alphabetic">consectetur adipiscing elit, sed do.</div></div></div></div>
+<div class=cell><div class=box><div class=row><div style="text-box: trim-start cap alphabetic">Lorem ipsum</div><div>dolor sit amet.</div></div><h4>Spanner</h4><div class=row><div>Sed do eiusmod</div><div style="text-box: trim-end cap alphabetic">tempor.</div></div></div></div>
+<div class=cell><div class=box><div class=row><div>Lorem ipsum dolor sit amet,</div><div style="text-box: trim-end cap alphabetic">consectetur adipiscing elit, sed do.</div></div></div></div>

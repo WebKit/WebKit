@@ -1,0 +1,9 @@
+<style>
+body { font: 10px/12px monospace; }
+div { position: absolute; left: 8px; }
+.float { width: 10px; height: 30px; background-color: green; }
+.block { width: 10px; height: 10px; background-color: blue; }
+</style>
+<!-- Floats, blocks in inline boxes and the text beside them replaced by absolutely positioned boxes at their final offsets. -->
+<div class="block" style="top: 50px"></div><div class="float" style="top: 50px"></div><div style="left: 18px; top: 60px">after</div>
+<div class="block" style="top: 124px"></div><div class="float" style="top: 124px"></div><div style="left: 18px; top: 134px">the stretched body keeps the margins of the content laid out again</div>

@@ -1,0 +1,14 @@
+<!DOCTYPE html><html><head><style>
+.root { display: flow-root; margin-bottom: 5px; }
+.box { background: green; }
+.scroller { height: 39px; overflow: auto; }
+.content { width: 10px; height: 20px; background: orange; }
+table { border-spacing: 0; }
+td { padding: 0; }
+</style>
+</head><body><div class="root"><div class="box" style="width: max-content"><table><tbody><tr><td><div class="scroller"><div class="content" id="grows" style="height: 40px;"></div></div></td></tr></tbody></table></div></div>
+<div class="root"><div class="box" style="width: fit-content"><div style="display: flex; overflow: auto; height: 39px"><div class="content" style="height: 20px;" id="shrinks"></div></div></div></div>
+
+
+
+</body></html>

@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<style>
+body { margin: 4px; }
+.cb { position: relative; display: inline-block; vertical-align: top; width: 180px; height: 70px; margin: 0 4px 4px 0; outline: 1px solid blue; }
+.b { display: block; position: relative; margin: 0; }
+</style>
+<!-- Out-of-flow meters and progress elements replaced with in-flow blocks of explicit sizes placed with margins; the fixed one is composited like fixed boxes. -->
+<div class=cb><meter class=b value=0.6 style="width: 80px; height: 16px"></meter><progress class=b value=0.3 style="width: 160px; height: 16px; margin: 38px 0 0 20px"></progress></div>
+<div class=cb><meter class=b value=0.4 style="width: 80px; height: 16px; margin: 10px 0 0 10px"></meter><progress class=b value=0.7 style="width: 160px; height: 16px; margin-top: 4px"></progress></div>
+<div class=cb><meter class=b value=0.5 style="width: 60px; height: 30px; margin-left: 115px"></meter><progress class=b value=0.5 style="width: 120px; height: 16px; margin: 19px 0 0 20px"></progress></div>
+<div class=cb><meter class=b value=0.8 style="appearance: none; width: 80px; height: 20px"></meter><progress class=b value=0.2 style="appearance: none; width: 70px; height: 16px; margin: 20px 0 0 110px"></progress></div>
+<div class=cb><meter class=b value=0.6 style="writing-mode: vertical-rl; width: 16px; height: 80px; margin: 5px 0 0 164px"></meter><progress class=b value=0.4 style="writing-mode: vertical-rl; width: 16px; height: 160px; margin: -85px 0 0 10px"></progress></div>
+<div class=cb><meter class=b value=0.3 style="width: 80px; height: 16px; margin-left: 100px"></meter><progress class=b value=0.6 style="width: 160px; height: 16px; margin: 66px 0 0 108px; will-change: transform"></progress></div>

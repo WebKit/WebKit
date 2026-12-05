@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<style>
+body { font: 10px monospace; }
+.root { display: flow-root; width: 250px; border: 1px solid; margin-bottom: 4px; }
+.m { border: 2px solid green; padding: 3px; overflow: hidden; height: 12px; }
+.h { white-space: nowrap; }
+.b { background: lightblue; }
+.fit { border: 1px solid blue; }
+.float { width: 40px; height: 20px; background: orange; }
+</style>
+<!-- Marquees replaced by clipping boxes with explicit sizes, unwrapped or explicitly broken lines and explicitly sized children. -->
+<div class="root"><div class="m h">long text in a nested marquee that is long enough to overflow the box</div></div>
+<div class="root"><div class="m h" style="width: 150px; height: 52px"><div class="b" style="width: 66.015625px">block child</div><div class="b" style="width: 60px">fixed</div><div class="b" style="padding: 5px; margin: 3px; width: 36.015625px">padded</div></div></div>
+<div class="root"><div class="m" style="height: 200px"><div class="b">up child</div><div class="b">second</div></div></div>
+<div class="root"><div class="m" style="height: 50px">down text that wraps in a vertical marquee</div></div>
+<div class="root"><div class="m h" style="width: 0">min-content marquee</div></div>
+<div class="root"><div class="m h" style="width: 222.046875px">fit-content marquee text that is long</div></div>
+<div class="root"><div class="m h" style="width: 78.015625px">behavior none</div></div>
+<div class="root"><div class="m" style="width: 48.015625px; height: 200px">vertical<br>min-<br>content<br>text</div></div>
+<div class="root"><div class="m h" dir="rtl" style="height: 24px"><div class="b" style="width: 54.015625px">rtl child</div> rtl text</div></div>
+<div class="root"><div class="m h" style="height: 24px"><div class="b" style="width: 120px">half</div><div class="b" style="width: 72.015625px; margin: 0 auto">auto margins</div></div></div>
+<div class="root"><div class="m h" style="height: 34px"><div class="m h" style="width: 80px">inner</div>outer</div></div>
+<div class="root"><div style="height: 5px"></div><div class="m h" style="height: 30px">margins</div><div style="height: 10px"></div><div class="m h">collapse</div><div style="height: 10px"></div></div>
+<div class="root"><div class="fit" style="width: 10px"><div class="m h" style="width: 0">in a min-content box</div></div></div>
+<div class="root"><div class="fit" style="width: 58.015625px"><div class="m" style="width: 48.015625px; height: 200px">vertical<br>in a<br>min-<br>content<br>box</div></div></div>
+<div class="root"><div class="fit" style="width: 214.046875px"><div class="m h">behavior none in a max-content box</div></div></div>
+<div class="root" style="display: flex; align-items: flex-start"><div class="float"></div><div class="m h" style="width: 100px">beside a float</div></div>
+<div class="root"><div class="m h" style="height: 20px; position: relative"><div class="b" style="width: 78.015625px; text-indent: 40px">after a float</div><div class="float" style="position: absolute; left: 3px; top: 3px"></div></div></div>

@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 16px; }
+.box { display: -webkit-box; border: 2px solid blue; margin: 10px; width: 300px; }
+.vertical { -webkit-box-orient: vertical; }
+.child { writing-mode: vertical-lr; background-color: lightgreen; border: 1px solid green; }
+.horizontal-child { writing-mode: horizontal-tb; background-color: lightgreen; border: 1px solid green; }
+</style>
+<div class="box"><div class="child">vertical child</div><div>sibling text</div></div>
+<div class="box vertical"><div class="child">vertical child</div><div>sibling</div></div>
+<div class="box" style="height: 100px; -webkit-box-align: stretch"><div class="child">stretched</div></div>
+<div class="box" style="writing-mode: vertical-rl; height: 150px; width: auto"><div class="horizontal-child">horizontal child</div></div>
+<div class="box"><div class="child" style="-webkit-box-flex: 1">flexible</div><div style="-webkit-box-flex: 1">other</div></div>

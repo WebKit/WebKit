@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<style>
+body { font: 10px monospace; margin: 0; }
+.c { background: lightblue; margin: 4px 0; }
+.p { position: relative; overflow: clip; }
+.wrap { width: 300px; border: 1px solid; display: inline-block; vertical-align: top; }
+</style>
+<!-- Contained boxes replaced by boxes with explicit sizes, clips and offsets; paint containment is replaced by relative positioning, which paints in the same phase, and a clip. -->
+<div class="wrap">
+<div class="c" style="height: 0">size</div>
+<div class="c" style="height: 25px">cis</div>
+<div class="c" style="height: 42px">inline-size</div>
+<div class="c" style="height: 44px">layout<div style="padding-top: 20px">child margin</div></div>
+<div class="c p" style="height: 62px">paint<div style="padding-top: 20px; width: 400px">overflow</div></div>
+<div class="c p" style="height: 40px">strict</div>
+<div class="c p" style="height: 39px">content<br>x</div>
+<div style="width: 80px; border: 1px solid"><div class="c" style="height: 24px">min-content of contained</div></div>
+<div style="width: 0; border: 1px solid"><div class="c" style="height: 0">max-content of size contained</div></div>
+<div class="c p" style="height: 12px">auto visible</div>
+<div class="c p" style="height: 30px"></div>
+<div class="c" style="height: 30px">auto 30px</div>
+<span style="display: inline-block; width: 50px; height: 20px; background: pink"></span>text after
+<div class="c" style="height: 12px; padding-top: 10px; margin-top: 10px">collapse?</div>
+</div>
+<style>
+.cb { position: relative; width: 110px; height: 50px; border: 1px solid; margin: 4px; display: inline-block; vertical-align: top; }
+.oof { position: absolute; left: 0; top: 0; width: 0; height: 0; background: lightblue; }
+</style>
+<div class="cb"><div class="oof">size</div></div>
+<div class="cb"><div class="oof">size<br>layout</div></div>
+<div class="cb"></div>
+<div class="cb"><div class="oof" style="width: 70px; height: 25px">cis</div></div>
+<div class="cb"><div class="oof" style="width: 70px; height: 25px">cis auto</div></div>
+<div class="cb"><div class="oof" style="width: 100px; padding: 3px">width</div></div>
+<div class="cb"><div class="oof" style="left: 10px; width: 90px">stretch</div></div>
+<div class="cb"><div class="oof">inline-<br>size</div></div>
+<div class="cb"><div class="oof">insets</div></div>
+<div class="cb"><div class="oof">flex</div></div>
+<div class="cb"><div class="oof">minmax</div></div>

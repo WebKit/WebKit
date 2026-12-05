@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<style>
+body { font: 16px/20px sans-serif; }
+.flex { width: 120px; height: 300px; border: 2px solid blue; float: left; margin-right: 8px; }
+.item { border: 1px solid green; background-color: lightyellow; }
+</style>
+<!-- Block containers with the flexed sizes as explicit heights. -->
+<div class="flex"><div class="item" style="height: 150px">Grows</div><div class="item" style="height: 146px">Grows</div></div>
+<div class="flex"><div class="item" style="height: 30px; background-color: lightblue">Capped</div><div class="item" style="height: 266px">Grows</div></div>
+<div class="flex"><div class="item" style="height: 148px; background-color: pink">Half</div><div class="item" style="height: 148px">Grows</div></div>
+<div class="flex"><div class="item" style="height: 298px; background-color: lavender">Stretch</div><div class="item" style="height: 20px">Grows</div></div>

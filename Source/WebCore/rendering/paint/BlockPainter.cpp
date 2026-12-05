@@ -239,7 +239,8 @@ void BlockPainter::paintSubtree()
     auto& paintInfo = m_paintInfo;
     // The non-painting traversal phases walk the tree once, so they take the floats after the other children.
     auto floatOrder = isNonPaintingTraversalPhase(paintInfo.phase) ? PaintOrderIterator::FloatOrder::AfterOtherChildren : PaintOrderIterator::FloatOrder::TreeOrder;
-    for (auto iterator = PaintOrderIterator { m_root, m_paintOffset, PaintOrderIterator::Direction::Forward, floatOrder }; !iterator.atEnd(); iterator.traverseNext()) {
+    auto childBlocks = paintInfo.fragmentainer ? PaintOrderIterator::ChildBlocks::ReportAsItems : PaintOrderIterator::ChildBlocks::Enter;
+    for (auto iterator = PaintOrderIterator { m_root, m_paintOffset, PaintOrderIterator::Direction::Forward, floatOrder, childBlocks }; !iterator.atEnd(); iterator.traverseNext()) {
         CheckedRef block = iterator.block();
         auto paintOffset = iterator.paintOffset();
 
@@ -464,10 +465,20 @@ void BlockPainter::paintChild(RenderBlock& block, PaintInfo& paintInfo, const La
             // Only a RenderBlockFlow places floats.
             if (is<RenderBlockFlow>(block))
                 paintFloat(paintInfo, child, childPoint);
-        } else if (paintType == PaintBlockType::StackingContainer)
-            Paint::paintAsStackingContainer(child, paintInfoForChild, childPoint);
-        else
-            Paint::paint(child, paintInfoForChild, childPoint);
+        } else {
+            GraphicsContextStateSaver fragmentainerStateSaver(paintInfoForChild.context(), false);
+            auto paintInfoForFragmentainer = std::optional<PaintInfo> { };
+            if (paintInfoForChild.fragmentainer) {
+                paintInfoForFragmentainer = child.paintInfoForFragmentainer(paintInfoForChild, childPoint, fragmentainerStateSaver);
+                if (!paintInfoForFragmentainer)
+                    return;
+            }
+            auto& childPaintInfo = paintInfoForFragmentainer ? *paintInfoForFragmentainer : paintInfoForChild;
+            if (paintType == PaintBlockType::StackingContainer)
+                Paint::paintAsStackingContainer(child, childPaintInfo, childPoint);
+            else
+                Paint::paint(child, childPaintInfo, childPoint);
+        }
     }
 }
 
@@ -629,9 +640,9 @@ BlockPainter::ContentsAction BlockPainter::paintBeforeContents(RenderBlock& bloc
         if (!paintInfo.paintBehavior.contains(PaintBehavior::EventRegionIncludeForeground))
             return ContentsAction::Stop;
 
-        bool needsTraverseDescendants = block.hasVisualOverflow() || block.containsFloats() || !eventRegionContext->contains(enclosingIntRect(borderRect)) || block.view().needsEventRegionUpdateForNonCompositedFrame();
-        LOG_WITH_STREAM(EventRegions, stream << "RenderBlock " << block << " needsTraverseDescendants for event region: hasVisualOverflow: " << block.hasVisualOverflow() << " containsFloats: "
-            << block.containsFloats() <<  " border box is outside current region: " << !eventRegionContext->contains(enclosingIntRect(borderRect)) << " needsEventRegionUpdateForNonCompositedFrame:" << block.view().needsEventRegionUpdateForNonCompositedFrame());
+        bool needsTraverseDescendants = block.hasVisualOverflow() || !eventRegionContext->contains(enclosingIntRect(borderRect)) || block.view().needsEventRegionUpdateForNonCompositedFrame();
+        LOG_WITH_STREAM(EventRegions, stream << "RenderBlock " << block << " needsTraverseDescendants for event region: hasVisualOverflow: " << block.hasVisualOverflow()
+            << " border box is outside current region: " << !eventRegionContext->contains(enclosingIntRect(borderRect)) << " needsEventRegionUpdateForNonCompositedFrame:" << block.view().needsEventRegionUpdateForNonCompositedFrame());
 #if ENABLE(TOUCH_ACTION_REGIONS)
         needsTraverseDescendants |= document->mayHaveElementsWithNonAutoTouchAction();
         LOG_WITH_STREAM(EventRegions, stream << "  may have touch-action elements: " << document->mayHaveElementsWithNonAutoTouchAction());
@@ -656,7 +667,7 @@ BlockPainter::ContentsAction BlockPainter::paintBeforeContents(RenderBlock& bloc
 #endif
 
 #if ENABLE(TOUCH_EVENT_REGIONS)
-        ASSERT_IMPLIES(!needsTraverseDescendants, !block.hasVisualOverflow() && !block.containsFloats());
+        ASSERT_IMPLIES(!needsTraverseDescendants, !block.hasVisualOverflow());
 
         // Skip traversing descendants of this block when building event regions if:
         //
@@ -709,8 +720,11 @@ void BlockPainter::paintAfterContents(RenderBlock& block, PaintInfo& paintInfo, 
     }
 
     // 5. paint outline.
-    if ((paintPhase == PaintPhase::Outline || paintPhase == PaintPhase::SelfOutline) && block.hasOutline() && block.usedStyle().visibility() == UsedVisibility::Visible)
-        OutlinePainter { paintInfo }.paintOutline(block, LayoutRect(paintOffset, block.borderBoxSize()));
+    if ((paintPhase == PaintPhase::Outline || paintPhase == PaintPhase::SelfOutline) && block.hasOutline() && block.usedStyle().visibility() == UsedVisibility::Visible) {
+        block.paintDecorationsPerFragment(paintInfo, paintOffset, [&](auto& rect) {
+            OutlinePainter { paintInfo }.paintOutline(block, rect);
+        });
+    }
 
     // 7. paint caret.
     // If the caret's node's render object's containing block is this block, and the paint action is PaintPhase::Foreground,
@@ -745,16 +759,24 @@ void BlockPainter::paintColumnRules(RenderBlock& block, PaintInfo& paintInfo, co
     }
 }
 
-void BlockPainter::paintFloat(PaintInfo& paintInfo, RenderBox& floatBox, const LayoutPoint& floatBoxLocation)
+void BlockPainter::paintFloat(PaintInfo& paintInfoForBlock, RenderBox& floatBox, const LayoutPoint& floatBoxLocation)
 {
     ASSERT(floatBox.isFloating() && !floatBox.hasSelfPaintingLayer());
 
-    auto preservePhase = isNonPaintingTraversalPhase(paintInfo.phase);
-    if (paintInfo.phase != PaintPhase::Float && !preservePhase)
+    auto preservePhase = isNonPaintingTraversalPhase(paintInfoForBlock.phase);
+    if (paintInfoForBlock.phase != PaintPhase::Float && !preservePhase)
         return;
     // Layout skips the floats that line-clamp hides after the clamp point.
     if (floatBox.isForceHiddenByLineClamp())
         return;
+    GraphicsContextStateSaver fragmentainerStateSaver(paintInfoForBlock.context(), false);
+    auto paintInfoForFragmentainer = std::optional<PaintInfo> { };
+    if (paintInfoForBlock.fragmentainer) {
+        paintInfoForFragmentainer = floatBox.paintInfoForFragmentainer(paintInfoForBlock, floatBoxLocation, fragmentainerStateSaver);
+        if (!paintInfoForFragmentainer)
+            return;
+    }
+    auto& paintInfo = paintInfoForFragmentainer ? *paintInfoForFragmentainer : paintInfoForBlock;
 
     GraphicsContextStateSaver stateSaver(paintInfo.context(), false);
 

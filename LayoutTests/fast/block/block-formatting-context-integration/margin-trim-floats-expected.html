@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<style>
+body { font: 12px/16px sans-serif; margin: 4px; }
+.root { position: relative; width: 300px; border: 1px solid; margin-bottom: 4px; }
+.root > * { position: absolute; left: 0; top: 0; }
+.r { box-sizing: border-box; width: 300px; border: 1px solid red; }
+.f { width: 40px; height: 20px; background: green; }
+.av { height: 20px; background: blue; }
+</style>
+<!-- Trimmed margins, floats and clearance as explicit offsets and sizes. -->
+<div class=root style="height: 47px"><div class=r style="height: 47px"></div><div class=f style="left: 1px; top: 1px"></div><div class=av style="left: 41px; top: 1px; width: 258px"></div><div class=av style="left: 1px; top: 26px; width: 298px"></div></div>
+<div class=root style="height: 62px"><div class=r style="height: 62px"></div><div class=f style="left: 259px; top: 1px; height: 40px"></div><div class=av style="left: 1px; top: 41px; width: 280px"></div></div>
+<div class=root style="height: 54px"><div class=r style="height: 54px"></div><div class=f style="left: 1px; top: 1px"></div><div style="left: 1px; top: 21px">cleared</div><div style="left: 1px; top: 37px">last</div></div>
+<div class=root style="height: 23px"><div class=r style="height: 23px"></div><div class=f style="left: 1px; top: 1px; height: 5px"></div><div style="left: 1px; top: 6px">cleared past its margin</div></div>
+<div class=root style="height: 38px"><div class=r style="height: 38px"></div><div style="left: 1px; top: 1px">text</div><div class=f style="left: 1px; top: 17px"></div><div class=av style="left: 41px; top: 17px; width: 200px"></div></div>
+<div class=root style="height: 57px"><div class=r style="height: 18px"></div><div style="left: 1px; top: 1px">text</div><div class=f style="left: 1px; top: 17px; height: 40px"></div><div class=av style="left: 41px; top: 18px; width: 259px">after an overhanging float</div></div>
+<div class=root style="height: 76px"><div class=f></div><div class=av style="left: 40px; width: 260px"></div><div style="top: 30px">cleared</div><div class=f style="top: 46px; height: 30px"></div></div>
+<div class=root style="height: 24px"><div class=f style="height: 8px"></div><div style="top: 8px">cleared in a child</div></div>
+<div class=root style="height: 36px"><div>text</div><div class=f style="top: 16px"></div></div>
+<div class=root style="height: 63px"><div class=f></div><div style="left: 40px">inline</div><div class=av style="top: 27px; width: 300px"></div><div style="top: 47px">after</div></div>
+<div class=root style="height: 22px"><div class=f></div><table style="left: 40px; background: orange"><tr><td>table</td></tr></table></div>

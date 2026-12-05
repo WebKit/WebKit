@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<style>
+body { font: 10px/12px monospace; margin: 4px; }
+.c { margin: 0 4px 4px 0; vertical-align: top; outline: 1px solid blue; }
+.ib { display: inline-block; }
+.v { writing-mode: vertical-rl; background-color: rgba(0, 128, 0, 0.3); }
+.h { writing-mode: horizontal-tb; background-color: rgba(255, 165, 0, 0.4); }
+.box { display: inline-block; width: 8px; height: 14px; background-color: tan; }
+</style>
+<div class="c ib"><div class="v">vertical text <span class="box"></span> with an inline-block</div></div>
+<div class="c ib"><div class="v">vertical <span class="v ib" style="background-color: rgba(0, 0, 255, 0.2)">nested inline-block that wraps</span> text</div></div>
+<div class="c ib"><div class="v"><div class="h" style="width: 40px">horizontal in vertical</div>after it</div></div>
+<div class="c ib"><div class="v"><div style="float: left; width: 20px; height: 20px; background-color: tan"></div>vertical text beside a float</div></div>
+<div class="c ib"><div class="v" style="padding: 3px 5px; border: 2px solid; margin: 3px 6px">vertical with border, padding and margins</div></div>
+<div class="c ib"><span>before </span><span class="v ib">vertical inline-block</span><span> after</span></div>
+<div class="c ib"><div class="v" style="float: left">vertical float that wraps</div><div>text after</div></div>
+<div class="c ib" style="height: 60px"><div class="v">vertical text in a fixed block size</div></div>
+<div class="c ib"><div style="max-height: 50px"><div class="v">vertical text under a max block size</div></div></div>
+<div class="c" style="float: left"><div class="v">vertical text in a float</div></div>
+<div class="c" style="width: fit-content; clear: left"><div class="v">vertical text in a fit-content box <span class="box"></span></div></div>
+<div class="c" style="display: flex"><div><div class="v">vertical text in a flex item <span class="box"></span></div></div></div>
+<div style="position: relative; height: 90px"><div class="c" style="position: absolute"><div class="v">vertical text in an absolutely positioned box</div></div></div>

@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<style>
+body { font: 16px/20px sans-serif; margin: 4px; }
+.container { position: relative; width: 300px; height: 80px; border: 2px solid blue; margin-bottom: 8px; padding: 4px; }
+.abs { position: absolute; box-sizing: border-box; border: 1px solid green; padding: 2px; }
+</style>
+<!-- Plain blocks replace the flex and -webkit-box containers, and the out-of-flow boxes have explicit offsets and sizes. -->
+<div class="container"><div>Item</div><div class="abs" style="left: 230.625px; top: 5px; width: 67.375px; height: 26px">Top right</div><div class="abs" style="left: 92.390625px; top: 62px; width: 129.1875px; height: 26px">Percentages</div></div>
+<div class="container"><div class="abs" style="left: 65.609375px; top: 58px; width: 176.765625px; height: 26px">Static position, centered</div></div>
+<div class="container"><div class="abs" style="left: 76px; top: 26px; width: 156px; height: 36px">Auto margins</div></div>
+<div class="container"><div class="abs" style="left: 10px; top: 10px; width: 206px; height: 26px">Outer<div class="abs" style="left: 20px; top: 30px; width: 166.078125px; height: 26px">Nested out-of-flow box</div></div></div>
+<div class="container"><div style="width: 100px">In a flex item <div class="abs" style="left: 140px; top: 40px; width: 32px; height: 22px; background: orange; padding: 0"></div></div></div>
+<div class="container"><div>First child</div><div class="abs" style="left: 120px; top: 24px; width: 147.40625px; height: 26px">Static block position</div><div>Last child</div></div>
+<div class="abs" style="left: 713.171875px; top: 20px; width: 71.828125px; height: 26px">In a table</div><table class="container" style="border-spacing: 0"><tr><td>Cell</td></tr></table>

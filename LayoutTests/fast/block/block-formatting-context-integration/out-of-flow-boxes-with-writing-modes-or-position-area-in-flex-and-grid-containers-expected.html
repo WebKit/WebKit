@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<style>
+body { font: 16px/20px sans-serif; margin: 4px; }
+.c { position: relative; width: 320px; height: 110px; border: 2px solid blue; margin-bottom: 8px; padding: 4px; }
+.abs { position: absolute; box-sizing: border-box; border: 1px solid green; padding: 1px; }
+.v { writing-mode: vertical-rl; }
+.vl { writing-mode: vertical-lr; }
+</style>
+<!-- Plain blocks replace the flex and grid containers, and explicit offsets and sizes replace static positions, grid areas and position-area. -->
+<div class="c"><div class="abs v" style="left: 152px; top: 4px; width: 24px; height: 98.265625px">Vertical static</div><div class="abs v" style="left: 10px; top: 5px; width: 64px; height: 64px">Vertical with insets</div><div class="abs vl" style="left: 304px; top: 27.734375px; width: 24px; height: 90.265625px">Bottom right</div></div>
+<div class="c"><div class="abs v" style="left: 304px; top: 4px; width: 24px; height: 76.0625px">In an area</div><div class="abs vl" style="left: 229px; top: 49px; width: 24px; height: 64px">Stretched</div></div>
+<div class="c v"><div class="abs" style="left: 240px; top: 4px; width: 44px; height: 114px">Horizontal in vertical grid</div></div>
+<div class="c"><div style="margin: 40px 0 0 100px; width: 118px; height: 68px; border: 1px solid orange">Anchor</div><div class="abs" style="left: 224px; top: 94px; width: 37.796875px; height: 24px">Area</div><div class="abs" style="left: 73.3125px; top: 20px; width: 30.6875px; height: 24px">Left</div></div>

@@ -79,7 +79,6 @@ NODELETE static bool canMergeContiguousAnonymousBlocks(const RenderObject& rende
 
 RenderTreeBuilder::Block::Block(RenderTreeBuilder& builder)
     : m_builder(builder)
-    , m_buildsSimpleAnonymousBlocks(!builder.view().settings().anonymousBlockGenerationDisabled())
 {
 }
 
@@ -87,21 +86,6 @@ struct ParentAndBeforeChild {
     SingleThreadWeakPtr<RenderElement> parent;
     SingleThreadWeakPtr<RenderObject> beforeChild;
 };
-
-NODELETE static bool hasInlineInFlowChild(const RenderBlock& parent)
-{
-    for (CheckedPtr child = parent.firstChild(); child; child = child->nextSibling()) {
-        if (child->isFloatingOrOutOfFlowPositioned())
-            continue;
-        // An outside marker takes no part in in-flow layout, so it does not make the children inline. A
-        // list item left holding nothing but its marker still has the marker's line though.
-        if (child->isOutsideListMarker() && (child->previousSibling() || child->nextSibling()))
-            continue;
-        if (child->isInline())
-            return true;
-    }
-    return false;
-}
 
 static std::optional<ParentAndBeforeChild> findParentAndBeforeChildForNonSibling(RenderBlock& parent, const RenderObject& child, RenderObject& beforeChild)
 {
@@ -171,43 +155,6 @@ void RenderTreeBuilder::Block::attach(RenderBlock& parent, RenderPtr<RenderObjec
             attach(parent, WTF::move(child), splitBeforeChild);
             return;
         }
-    }
-
-    auto shouldBuildAnonymousBlock = [&] {
-        if (m_buildsSimpleAnonymousBlocks)
-            return true;
-
-        // A flex or grid container's children are its items, and CSS requires a box around a run of inline content
-        // to make one out of it, so this is not the anonymous block generation the feature is about.
-        if (parent.style().display().isFlexibleBoxIncludingDeprecatedOrGridFormattingContextBox())
-            return true;
-        if (parent.isAnonymousBlock() && (parent.isGridItem() || parent.isFlexItemIncludingDeprecated())) {
-            // An anonymous flex or grid item takes its display value from the box it wraps, not from the flex or grid container it is an item of.
-            return true;
-        }
-#if ENABLE(MATHML)
-        if (parent.isRenderMathMLBlock())
-            return true;
-#endif
-        return parent.isFieldset() || parent.isRenderMultiColumnFlow();
-    };
-
-    if (!shouldBuildAnonymousBlock()) {
-        auto hasInFlowChild = [&](auto& container) {
-            CheckedPtr firstInFlowChild = container.firstInFlowChild();
-            if (!firstInFlowChild)
-                return false;
-            // An outside marker takes no part in in-flow layout either, so it leaves the decision to the content.
-            return !firstInFlowChild->isOutsideListMarker() || firstInFlowChild->nextInFlowSibling();
-        };
-        if (!child->isFloatingOrOutOfFlowPositioned() && !hasInFlowChild(parent))
-            parent.setChildrenInline(child->isInline());
-        else if (child->isInline() && !child->isOutsideListMarker()) {
-            // An outside marker takes no part in in-flow layout, so it does not make the children inline.
-            parent.setChildrenInline(true);
-        }
-        m_builder.attachToRenderElement(parent, WTF::move(child), beforeChild);
-        return;
     }
 
     if (child->isFloatingOrOutOfFlowPositioned()) {
@@ -287,7 +234,6 @@ void RenderTreeBuilder::Block::removeLeftoverAnonymousBlock(RenderBlock& anonymo
     if (isAnyOf<RenderButton, RenderTextControl>(*parent))
         return;
 
-    m_builder.removePlacedFloats(anonymousBlock);
     // FIXME: This should really just be a moveAllChilrenTo (see webkit.org/b/182495)
     moveAllChildrenToInternal(anonymousBlock, *parent);
     auto toBeDestroyed = m_builder.detachFromRenderElement(*parent, anonymousBlock, WillBeDestroyed::Yes);
@@ -357,7 +303,7 @@ RenderPtr<RenderObject> RenderTreeBuilder::Block::detach(RenderBlock& parent, Re
         } else {
             // Take all the children out of the |nextSibling| block and put them in
             // the |previousSibling| block.
-            m_builder.moveAllChildrenIncludingFloats(*nextBlock, *previousBlock, RenderTreeBuilder::NormalizeAfterInsertion::No);
+            m_builder.moveAllChildren(*nextBlock, *previousBlock, RenderTreeBuilder::NormalizeAfterInsertion::No);
 
             // Delete the now-empty block's lines and nuke it.
             if (CheckedPtr blockFlow = dynamicDowncast<RenderBlockFlow>(*nextBlock))
@@ -410,9 +356,6 @@ RenderPtr<RenderObject> RenderTreeBuilder::Block::detach(RenderBlock& parent, Re
         // If this was our last child be sure to clear out our line boxes.
         if (CheckedPtr blockFlow = dynamicDowncast<RenderBlockFlow>(parent); blockFlow && blockFlow->childrenInline())
             blockFlow->invalidateLineLayout(RenderBlockFlow::InvalidationReason::InternalMove);
-    } else if (!m_buildsSimpleAnonymousBlocks) {
-        if (auto hasInlineChild = hasInlineInFlowChild(parent); parent.childrenInline() != hasInlineChild)
-            parent.setChildrenInline(hasInlineChild);
     }
     return takenChild;
 }

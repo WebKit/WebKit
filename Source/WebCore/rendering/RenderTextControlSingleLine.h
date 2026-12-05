@@ -44,6 +44,11 @@ public:
 
     bool innerTextElementHasNonVisibleOverflow() const;
 
+    // The block size its layout gives the inner text, and the block around it, when the inner text is taller than the border box, which the
+    // container of the inner text and the decorations does not let overflow (layout()), and back to auto.
+    void resetInnerTextBlockSize();
+    bool shrinkInnerTextToContentBox(LayoutUnit contentBoxLogicalHeight, LayoutUnit borderBoxLogicalHeight);
+
 protected:
     HTMLElement* containerElement() const;
     HTMLElement* innerBlockElement() const;
@@ -105,6 +110,8 @@ public:
 private:
     bool hasLineIfEmpty() const override { return true; }
     bool canBeProgramaticallyScrolled() const override;
+    void styleDidChange(Style::Difference, const Style::ComputedStyle* oldStyle) final;
+    void insertedIntoTree() final;
 };
 
 } // namespace WebCore

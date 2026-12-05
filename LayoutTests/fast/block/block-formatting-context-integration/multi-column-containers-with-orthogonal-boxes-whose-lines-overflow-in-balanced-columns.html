@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<style>
+body { margin: 0; font: 20px/24px sans-serif; }
+.mc { columns: 2; column-gap: 10px; width: 330px; border: 1px solid; margin: 4px; }
+.v { writing-mode: vertical-rl; height: 40px; background: lightblue; }
+.lr { writing-mode: vertical-lr; }
+.vmc { writing-mode: vertical-lr; height: 200px; width: auto; }
+.h { writing-mode: horizontal-tb; width: 40px; background: lightblue; }
+</style>
+<div class=mc><div>Lorem ipsum</div><div class=v>Consectetur.</div><div>dolor sit amet</div></div>
+<div class=mc><div class=v>Consectetur adipiscing.</div></div>
+<div class=mc><div>Lorem ipsum</div><div class=v style="height: 60px">Consectetur.</div></div>
+<div class=mc><div>Lorem ipsum</div><div class="v lr">Consectetur.</div><div>dolor sit amet</div></div>
+<div class=mc><div class=v><div style="height: 30px">Adipiscing elit.</div></div><div>dolor</div></div>
+<div class=mc><div class=v style="overflow: hidden">Consectetur.</div><div>dolor</div></div>
+<div class=mc><div class=v style="direction: rtl">Consectetur.</div><div>dolor</div></div>
+<div class=mc><div class=v>Lorem <span style="display: inline-block">Consectetur.</span></div><div>dolor</div></div>
+<div class="mc vmc"><div>Lorem</div><div class=h>Consectetur.</div><div>dolor sit amet</div></div>

@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<style>
+body { font: 16px/20px sans-serif; }
+.mc { border: 2px solid blue; margin: 8px 0; width: 360px; columns: 3; column-gap: 10px; }
+.ib { display: inline-block; width: 40px; height: 30px; background-color: orange; vertical-align: middle; }
+.r { width: 30px; height: 40px; background-color: green; }
+</style>
+<ul class="mc"><li>One</li><li>Two</li><li>Three</li><li>Four</li><li>Five</li><li>Six</li><li>Seven</li></ul>
+<ol class="mc" style="columns: 2"><li>First item with more text</li><li>Second</li><li>Third item</li><li>Fourth</li></ol>
+<div class="mc">Text with a canvas <canvas class="r" width="30" height="40"></canvas> inside the lines and more text after it to fill the columns.</div>
+<div class="mc">Text with <span class="ib"></span> inline-blocks <span class="ib">ib</span> in the lines, spread over the columns with more text.</div>
+<div class="mc"><div>Block before</div><canvas class="r" style="display: block; width: 60px; height: 50px" width="60" height="50"></canvas><div>Block after the block-level canvas.</div></div>

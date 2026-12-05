@@ -1,0 +1,17 @@
+<!DOCTYPE html><html><head><style>
+.roots { display: flex; flex-wrap: wrap; gap: 10px; align-items: start; }
+.root { display: flow-root; position: relative; width: 200px; height: 110px; background: lightgray; font: 10px/12px monospace; }
+.s { width: 120px; height: 60px; border: 2px solid black; padding: 3px; background: lightblue; }
+.a { position: absolute; top: 5px; left: 60px; }
+</style>
+</head><body><div class="roots">
+<div class="root"><div class="s" style="overflow: auto"><span id="grows">x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x</span></div></div>
+<div class="root"><div class="s" style="overflow: auto"><span id="shrinks">x</span></div></div>
+<div class="root"><div class="s" style="overflow: auto; height: auto"><span id="widens">xxxxxxxxxxxxxxxxxxxxxxxxx</span></div></div>
+<div class="root"><div class="s a" style="overflow: auto"><div id="out-of-flow-grows">x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x 120</div></div></div>
+<div class="root"><div class="s" id="becomes-scroll" style="overflow: scroll;">a box that becomes a scroll container</div></div>
+</div>
+
+
+
+</body></html>

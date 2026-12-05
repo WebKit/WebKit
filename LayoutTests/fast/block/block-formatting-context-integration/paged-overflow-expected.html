@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<style>
+.paged { width: 200px; height: 100px; border: 2px solid black; margin-bottom: 10px; }
+.page { width: 416px; white-space: nowrap; }
+</style>
+<!-- Paged overflow replaced with the first page's lines, broken explicitly, in a scroller as wide as the pages. -->
+<div class="paged" style="overflow: auto"><div class="page">Lorem ipsum dolor sit amet,<br>consectetur adipiscing elit.<br>Maecenas lacinia massa in<br>lectus pretium vulputate.</div></div>
+<div class="paged" style="overflow: auto"><div class="page">Lorem ipsum dolor sit amet,<br>consectetur adipiscing elit.<br>Maecenas lacinia massa in<br>lectus pretium vulputate.</div></div>
+<div class="paged" style="overflow: hidden">Lorem ipsum dolor sit amet,<br>consectetur adipiscing elit.<br>Maecenas lacinia massa in<br>lectus pretium vulputate.<br>Curabitur viverra augue in leo</div>
+<div style="float: left; width: 210px"><div class="paged">Lorem ipsum dolor sit amet, consectetur adipiscing elit. Maecenas lacinia massa in lectus.</div></div>

@@ -1,0 +1,9 @@
+<!DOCTYPE html>
+<style>
+body { font: 16px/20px sans-serif; }
+.mc { border: 2px solid blue; margin: 8px 0; width: 360px; height: 100px; columns: 3; column-gap: 10px; column-fill: auto; }
+.cb { position: relative; }
+.a { position: absolute; left: 20px; width: 80px; background-color: lightgreen; }
+</style>
+<div class="mc"><div class="cb"><div style="height: 60px; background-color: lightgray"></div><div class="a" style="top: 45px">An out-of-flow box whose content goes on into the next column.</div></div></div>
+<div class="mc"><div style="height: 100px"></div><div class="cb">Text in the second column.<div class="a" style="top: 20px"><div style="height: 70px; background-color: green"></div><div style="height: 40px; background-color: orange"></div></div></div></div>

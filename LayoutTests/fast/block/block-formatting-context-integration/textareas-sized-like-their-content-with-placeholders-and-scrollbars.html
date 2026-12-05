@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<style>
+body { font: 13px sans-serif; }
+.big::placeholder { font: 30px sans-serif; color: green; }
+textarea { field-sizing: content; padding: 2px; border: 1px solid; margin: 2px; }
+</style>
+<div><textarea class=big placeholder="textarea"></textarea> inline</div>
+<div><textarea class=big placeholder="textarea" style="display: block"></textarea></div>
+<div><textarea class=big placeholder="textarea" style="float: left"></textarea> float</div>
+<div style="clear: both"><textarea class=big placeholder="scroll" style="overflow: scroll"></textarea> <textarea class=big placeholder="hidden" style="overflow: hidden"></textarea></div>
+<div><textarea class=big placeholder="textarea">value</textarea> with a value</div>

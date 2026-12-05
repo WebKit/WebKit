@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<style>
+body { font: 12px/15px sans-serif; margin: 4px; }
+div { position: absolute; }
+.f { box-sizing: border-box; width: 234px; border: 3px solid; }
+.l { border: 1px solid blue; padding: 1px 2px; background: white; }
+.l > span { display: inline-block; }
+.vertical { writing-mode: vertical-rl; }
+</style>
+<!-- Absolutely positioned bordered boxes and white-backed legend boxes with inline-block pieces replace the fieldsets
+     and their flex, grid, table and orthogonal legends. -->
+<div class="f" style="left: 7px; top: 15px; height: 52px"></div>
+<div class="l" style="left: 14px; top: 7px"><span style="margin-right: 4px">a</span><span>flex legend</span></div>
+<div style="left: 14px; top: 30px">content<br>two</div>
+
+<div class="f" style="left: 250.328125px; top: 15px; height: 52px"></div>
+<div class="l" style="left: 277.328125px; top: 7px"><span style="width: 30px">b</span><span>grid legend</span></div>
+<div style="left: 257.328125px; top: 30px">content<br>two</div>
+
+<div class="f" style="left: 493.65625px; top: 22.5px; height: 59.5px"></div>
+<div class="l" style="left: 569.953125px; top: 7px; height: 30px; text-align: center">a table legend</div>
+<div style="left: 500.65625px; top: 45px">content<br>two</div>
+
+<div class="f" style="left: 7px; top: 101.5px; height: 57.5px"></div>
+<div class="l" style="left: 136.625px; top: 88px; padding-bottom: 12px; direction: rtl"><span style="margin-left: 4px">c</span><span>flex, right to left</span></div>
+<div style="left: 14px; top: 122px; width: 220px; direction: rtl">content<br>two</div>
+
+<div class="f" style="left: 250.328125px; top: 107.5px; height: 74.5px"></div>
+<div class="l vertical" style="left: 257.328125px; top: 88px">vertical</div>
+<div style="left: 257.328125px; top: 134.015625px">content<br>two</div>
+
+<div class="f" style="left: 493.65625px; top: 96px; height: 37px"></div>
+<div class="l" style="left: 500.65625px; top: 88px; direction: rtl">a legend in another direction</div>
+<div style="left: 500.65625px; top: 111px">content</div>
+
+<div class="f" style="left: 7px; top: 188px; width: 53px; height: 174px"></div>
+<div class="l vertical" style="left: 48px; top: 195px"><span style="margin-bottom: 4px">d</span><span>flex in vertical</span></div>
+<div class="vertical" style="left: 14px; top: 195px">content<br>two</div>
+
+<div class="f" style="left: 78.328125px; top: 188px; width: 71.515625px; height: 174px"></div>
+<div class="l" style="left: 119.328125px; top: 195px">horizontal</div>
+<div class="vertical" style="left: 85.328125px; top: 195px">content<br>two</div>
+
+<div class="f" style="left: 186.6875px; top: 196px; height: 47px"></div>
+<div class="l" style="left: 193.6875px; top: 188px">trimmed margins</div>
+<div style="left: 193.6875px; top: 221px">content</div>
+
+<div class="f" style="left: 430.03125px; top: 198px; height: 39px"></div>
+<div class="l" style="left: 437.03125px; top: 188px; padding: 3px">a legend that trims</div>
+<div style="left: 437.03125px; top: 215px">content</div>
+
+<div class="f" style="left: 7px; top: 376px; width: 134px; height: 37px"></div>
+<div class="l" style="left: 14px; top: 368px"><span style="width: 30px">e</span><span>in a float</span></div>
+<div style="left: 14px; top: 391px">content</div>

@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<style>
+body { font: 12px/14px sans-serif; margin: 4px; }
+.c { width: 460px; outline: 1px solid blue; margin-bottom: 6px; }
+.a { display: inline-block; -webkit-appearance: -apple-pay-button; }
+.vertical { writing-mode: vertical-rl; }
+.horizontal { writing-mode: horizontal-tb; }
+</style>
+<div class=c>text <div class=a>pay text</div> text <span class=a style="width: 60px; height: 20px"></span> text <div class=a style="vertical-align: middle">middle<br>two</div> text</div>
+<div class=c style="height: 60px">text <div class=a style="height: 50%; padding: 3px">percent</div> text <div class=a style="display: inline flow-root; width: 80px">flow root</div> text <div class="a vertical">vertical</div> text</div>
+<div class=c>text <fieldset class=vertical style="display: inline-flex; margin: 0"><legend>legend</legend>fieldset</fieldset> text</div>
+<div class="c vertical" style="height: 260px; width: auto">text <div class=a>pay</div> text <div class="a horizontal">horizontal</div> text</div>

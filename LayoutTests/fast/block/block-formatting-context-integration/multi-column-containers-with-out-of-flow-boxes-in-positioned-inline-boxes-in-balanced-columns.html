@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 12px; margin: 4px; }
+.cell { display: inline-block; vertical-align: top; width: 190px; margin: 0 4px 4px 0; }
+.mc { columns: 2; column-gap: 8px; border: 2px solid green; }
+.rel { position: relative; }
+.abs { position: absolute; background-color: rgba(0, 0, 255, 0.3); }
+canvas.abs { background-color: rgba(255, 0, 0, 0.4); }
+</style>
+<div class=cell><div class=mc>Lorem ipsum <span class=rel style="border: 1px solid">dolor<span class=abs style="top: 0; left: 10px; width: 30px">Absolutely positioned text in a positioned inline box.</span></span> sit amet.</div></div>
+<div class=cell><div class=mc>Lorem ipsum dolor sit amet, <span class=rel>consectetur<span class=abs style="width: 40px">Static position text.</span></span> adipiscing elit.</div></div>
+<div class=cell><div class=mc>Lorem ipsum <span class=rel>dolor<canvas class=abs width=30 height=60 style="top: 2px; left: 4px"></canvas></span> sit amet, consectetur.</div></div>
+<div class=cell><div class=mc>Lorem ipsum dolor <span class=rel>sit<span class=abs style="width: 50px; height: 70px; contain: size; left: 5px; top: 3px"></span></span> amet, consectetur adipiscing elit, sed do.</div></div>
+<div class=cell><div class=mc>Lorem <span class=rel>ipsum<span class=abs style="top: 0; width: 60px">Outer box.<span class=abs style="top: 14px; left: 10px; width: 30px">Inner box in the outer one.</span></span></span> dolor sit amet.</div></div>
+<div class=cell><div class=mc style="column-gap: 0">Lorem ipsum<br>dolor sit<br><span class=rel>amet<span class=abs style="bottom: 0; right: 0; width: 30px; height: 40px"></span></span><br>consectetur<br>adipiscing</div></div>

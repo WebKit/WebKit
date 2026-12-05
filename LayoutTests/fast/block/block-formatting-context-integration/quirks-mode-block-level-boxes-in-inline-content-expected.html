@@ -1,0 +1,29 @@
+<style>
+body { font-family: monospace; font-size: 10px; line-height: 12px; background: lightgray; }
+p { background: yellow; margin: 0; }
+.root { width: 250px; background: silver; }
+.b { height: 12px; background: rgba(0, 128, 0, 0.6); }
+span { background: rgba(0, 0, 255, 0.2); }
+.g { height: 10px; }
+</style>
+<!-- Sibling blocks with spacers replace the blocks in inline content and their margins. -->
+<div><span>the body's first line</span></div>
+<div class="g"></div>
+<p>a paragraph after a line keeps its quirky margins</p>
+<div class="g"></div>
+<div><span>more text</span></div>
+<div style="height: 5px"></div>
+<div class="root">
+<div><span>text before</span></div><div class="g"></div><p>a paragraph in inline content</p><div class="g"></div><div><span>text after</span></div>
+<div class="g"></div>
+<p>quirky margins at the start</p><div class="g"></div><div><span>after</span></div>
+<div><span>before</span></div><div class="g"></div><p>quirky margins at the end</p><div class="g"></div>
+<p>next paragraph</p><div class="g"></div>
+<div><span>x</span></div><div class="b" style="height: 15px"></div><div><span>y</span></div>
+<div style="height: 51px"></div>
+<div class="b"></div><div><span>after</span></div>
+<div class="g"></div><p>after a box that collapses through</p><div class="g"></div>
+<div><span>one</span></div><div class="g"></div><p>nested</p><div class="g"></div><div><span>two</span></div>
+</div>
+<div style="height: 5px"></div>
+<div><span>the body's last line</span></div><div class="g"></div><p>the last paragraph of the body</p>

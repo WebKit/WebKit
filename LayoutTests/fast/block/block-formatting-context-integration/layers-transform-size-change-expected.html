@@ -1,0 +1,13 @@
+<!DOCTYPE html><html><head><style>
+.root { display: flow-root; width: 400px; background: lightgray; }
+.rotated { transform: rotate(10deg); background: rgba(0, 128, 0, 0.5); margin: 20px; }
+</style>
+</head><body><div class="root" id="root" style="width: 300px;">
+  <div class="rotated"><div id="content" style="height: 80px;"></div></div>
+  <div class="rotated" style="width: 50%"><div style="height: 20px"></div></div>
+  <div style="display: flex; transform: rotate(-10deg); margin: 30px 20px; background: rgba(0, 0, 255, 0.3)"><div id="flexItem" style="height: 60px; width: 40%;"></div></div>
+</div>
+
+
+
+</body></html>

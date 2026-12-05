@@ -87,6 +87,10 @@ public:
 
     std::optional<double> preferredAspectRatio() const override;
     FloatSize preferredAspectRatioAsSize() const override;
+    // The natural size and the preferred aspect ratio in the logical axes of the box, which its size comes from (CSS 2.2 §10.3.2, css-sizing-4
+    // §5.1): the content's, or what size containment or object-view-box gives, and the default object size for an image whose content has no
+    // natural width or height, the size of the containing block unless given.
+    std::pair<FloatSize, FloatSize> naturalSizeAndPreferredAspectRatio(std::optional<LayoutSize> defaultObjectSize = { }) const;
 
     // The content box max-content width of an element with a preferred aspect ratio but no natural size, measured into the
     // available space. Used for flex base sizes.

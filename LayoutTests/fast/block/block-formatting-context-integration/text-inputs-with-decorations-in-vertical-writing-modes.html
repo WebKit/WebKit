@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<style>
+body { font: 12px/14px monospace; margin: 4px; }
+input { margin: 2px; font: 12px/14px monospace; }
+.c { height: 300px; outline: 1px solid blue; margin: 0 4px 4px 0; display: inline-block; vertical-align: top; }
+.hidden::-webkit-textfield-decoration-container { display: none; }
+</style>
+<datalist id="list"><option value="one"><option value="two"></datalist>
+<div class="c" style="writing-mode: vertical-lr"><input type="search" value="search"><input type="number" value="5"><input list="list" value="list"><input class="contacts" value="contacts"></div>
+<div class="c" style="writing-mode: vertical-rl"><input type="search" style="width: 40px" value="wide"><input type="number" style="width: 10px" value="3"><input type="search" style="width: 8px; padding: 0" value="narrow"><input type="search" dir="rtl" value="right to left"></div>
+<div class="c" style="writing-mode: vertical-rl"><input type="password" class="strong" value="strong"><input type="password" class="strong" style="width: 40px" value="strong"><input type="search" style="font-size: 18px" value="big"></div>
+<div class="c" style="height: auto; width: 300px"><input type="search" style="writing-mode: vertical-lr" value="vertical"><input type="number" style="writing-mode: vertical-rl" value="7"><input class="hidden" type="search" placeholder="hidden"><input class="hidden" type="search" style="writing-mode: vertical-lr" value="hidden"></div>
+<script>
+for (const input of document.querySelectorAll(".contacts"))
+    internals.setAutofillButtonType(input, "Contacts");
+for (const input of document.querySelectorAll(".strong"))
+    internals.setAutofillButtonType(input, "StrongPassword");
+</script>

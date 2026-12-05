@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<style>
+body { margin: 0; }
+div { position: absolute; box-sizing: border-box; }
+.t { white-space: pre; font: normal 400 16px sans-serif; }
+</style>
+<!-- Static snapshot: every box fragment and line is an absolutely positioned box, no columns. -->
+<div style="left:0;top:0;width:800px;height:600px;overflow:hidden">
+<div style="left:8px;top:60px;width:364px;height:84px;border-top:2px solid rgb(0, 0, 255);border-right:2px solid rgb(0, 0, 255);border-bottom:2px solid rgb(0, 0, 255);border-left:2px solid rgb(0, 0, 255)"></div>
+<div style="left:10px;top:82px;width:360px;height:20px;background-color:rgb(211, 211, 211)"></div>
+<div style="left:8px;top:308px;width:364px;height:44px;border-top:2px solid rgb(0, 0, 255);border-right:2px solid rgb(0, 0, 255);border-bottom:2px solid rgb(0, 0, 255);border-left:2px solid rgb(0, 0, 255)"></div>
+<div class=t style="left:10px;top:82px;line-height:20px">Spanner</div>
+<div class=t style="left:10px;top:62px;line-height:20px">Before the spanner.</div>
+<div class=t style="left:10px;top:102px;line-height:20px">Text after the spanner,</div>
+<div class=t style="left:10px;top:122px;line-height:20px">which goes on in the</div>
+<div class=t style="left:195px;top:102px;line-height:20px">second column with the</div>
+<div class=t style="left:195px;top:122px;line-height:20px">box at its static position.</div>
+<div class=t style="left:10px;top:310px;line-height:20px">A block before the box.</div>
+<div class=t style="left:10px;top:330px;line-height:20px">A block after the box,</div>
+<div class=t style="left:195px;top:310px;line-height:20px">whose text goes on into</div>
+<div class=t style="left:195px;top:330px;line-height:20px">the second column.</div>
+<div style="left:8px;top:8px;width:364px;height:44px;border-top:2px solid rgb(0, 0, 255);border-right:2px solid rgb(0, 0, 255);border-bottom:2px solid rgb(0, 0, 255);border-left:2px solid rgb(0, 0, 255)"></div>
+<div class=t style="left:10px;top:10px;line-height:20px">Text in two balanced</div>
+<div class=t style="left:10px;top:30px;line-height:20px">columns, with an out-of-</div>
+<div class=t style="left:195px;top:10px;line-height:20px">flow box in the second</div>
+<div class=t style="left:195px;top:30px;line-height:20px">one.</div>
+<div class=t style="left:226.140625px;top:30px;line-height:20px"> More text after it.</div>
+<div style="left:10px;top:90px;width:40px;height:30px;background-color:rgb(0, 128, 0)"></div>
+<div style="left:330px;top:20px;width:40px;height:30px;background-color:rgb(255, 165, 0)"></div>
+<div style="left:10px;top:142px;width:40px;height:30px;background-color:rgb(255, 165, 0)"></div>
+<div style="left:8px;top:152px;width:364px;height:44px;border-top:2px solid rgb(0, 0, 255);border-right:2px solid rgb(0, 0, 255);border-bottom:2px solid rgb(0, 0, 255);border-left:2px solid rgb(0, 0, 255)"></div>
+<div class=t style="left:10px;top:154px;line-height:20px">Lines in the first column</div>
+<div class=t style="left:10px;top:174px;line-height:20px">and in the second, with</div>
+<div class=t style="left:195px;top:154px;line-height:20px">an inline-level out-of-</div>
+<div class=t style="left:195px;top:174px;line-height:20px">flow box</div>
+<div class=t style="left:258.140625px;top:174px;line-height:20px">in one.</div>
+<div style="left:73.140625px;top:214px;width:40px;height:30px;background-color:rgb(128, 0, 128)"></div>
+<div style="left:18px;top:204px;width:364px;height:44px;border-top:2px solid rgb(0, 0, 255);border-right:2px solid rgb(0, 0, 255);border-bottom:2px solid rgb(0, 0, 255);border-left:2px solid rgb(0, 0, 255)"></div>
+<div class=t style="left:20px;top:206px;line-height:20px">A transformed container,</div>
+<div class=t style="left:20px;top:226px;line-height:20px">whose fixed positioned</div>
+<div class=t style="left:205px;top:206px;line-height:20px">box</div>
+<div class=t style="left:230.796875px;top:206px;line-height:20px"> it contains.</div>
+<div style="left:120px;top:266px;width:40px;height:30px;background-color:rgb(0, 128, 128)"></div>
+<div style="left:8px;top:256px;width:364px;height:44px;border-top:2px solid rgb(0, 0, 255);border-right:2px solid rgb(0, 0, 255);border-bottom:2px solid rgb(0, 0, 255);border-left:2px solid rgb(0, 0, 255)"></div>
+<div class=t style="left:10px;top:258px;line-height:20px">The box's containing</div>
+<div class=t style="left:10px;top:278px;line-height:20px">block is around the</div>
+<div class=t style="left:195px;top:258px;line-height:20px">container.</div>
+<div class=t style="left:264.390625px;top:258px;line-height:20px"> Text after it in</div>
+<div class=t style="left:195px;top:278px;line-height:20px">the columns.</div>
+<div style="left:388px;top:256px;width:40px;height:30px;background-color:rgb(255, 165, 0)"></div>
+<div style="left:10px;top:330px;width:40px;height:30px;background-color:rgb(0, 128, 0)"></div>
+<div style="left:8px;top:360px;width:364px;height:59px;border-top:2px solid rgb(0, 0, 255);border-right:2px solid rgb(0, 0, 255);border-bottom:2px solid rgb(0, 0, 255);border-left:2px solid rgb(0, 0, 255)"></div>
+<div style="left:10px;top:377px;width:360px;height:20px;background-color:rgb(211, 211, 211)"></div>
+<div class=t style="left:10px;top:377px;line-height:20px">Spanner</div>
+<div class=t style="left:10px;top:397px;line-height:20px">A block after the</div>
+<div class=t style="left:195px;top:397px;line-height:20px">spanner and the box.</div>
+<div style="left:10px;top:392px;width:40px;height:30px;background-color:rgb(255, 165, 0)"></div>
+</div>

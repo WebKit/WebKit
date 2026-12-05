@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<style>
+body { margin: 0; font-family: -apple-system; font-size: 12px; line-height: 16px; }
+.editable { border: 2px solid; inline-size: 100px; margin: 4px; }
+.vertical-rl { writing-mode: vertical-rl; }
+.vertical-lr { writing-mode: vertical-lr; }
+.horizontal { writing-mode: horizontal-tb; }
+.container { block-size: 150px; border: 1px solid green; margin: 4px; }
+</style>
+<div class="editable vertical-rl" contenteditable></div>
+<div class="editable vertical-lr" contenteditable></div>
+<div class="editable vertical-rl" contenteditable style="direction: rtl; float: left"></div>
+<div class="editable vertical-lr" contenteditable style="line-height: 30px; float: left"></div>
+<div style="clear: both"></div>
+<div class="container vertical-rl"><div class="editable horizontal" contenteditable></div><div class="editable horizontal" contenteditable style="line-height: 24px"></div></div>

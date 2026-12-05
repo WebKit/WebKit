@@ -79,13 +79,10 @@ LayoutSize RenderAttachment::layoutWideLayoutAttachmentOnly()
     return { };
 }
 
-void RenderAttachment::layout()
+void RenderAttachment::updateIntrinsicSize()
 {
     if (auto size = layoutWideLayoutAttachmentOnly(); !size.isEmpty()) {
         setIntrinsicSize(size);
-        RenderReplaced::layout();
-        if (hasShadowContent())
-            layoutShadowContent(intrinsicSize());
         return;
     }
 
@@ -97,11 +94,16 @@ void RenderAttachment::layout()
     }
 
     setIntrinsicSize(newIntrinsicSize);
+}
+
+void RenderAttachment::layout()
+{
+    updateIntrinsicSize();
 
     RenderReplaced::layout();
-    
+
     if (hasShadowContent())
-        layoutShadowContent(newIntrinsicSize);
+        layoutShadowContent(intrinsicSize());
 }
 
 bool RenderAttachment::shouldDrawBorder() const

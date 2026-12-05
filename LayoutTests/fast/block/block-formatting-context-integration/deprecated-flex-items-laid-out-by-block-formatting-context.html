@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<style>
+body { font: 16px/20px sans-serif; margin: 4px; }
+.box { display: -webkit-box; width: 360px; border: 2px solid blue; margin-bottom: 6px; }
+.vertical { -webkit-box-orient: vertical; }
+.horizontal { -webkit-box-orient: horizontal; }
+.item { border: 1px solid green; padding: 2px; }
+</style>
+<div class="box vertical"><div class="item">Stretched to the box</div><div class="item" style="width: 120px; margin: 2px auto">Centered</div><div class="item" style="margin: 2px 30px 2px 10px">Margins</div><div class="item" style="width: 400px; margin: 0 20px">Wider than the box</div></div>
+<div class="box vertical" style="-webkit-box-align: start"><div class="item">Fits content</div><div class="item" style="margin-left: auto">Auto start margin</div></div>
+<div class="box vertical" style="-webkit-box-align: center; text-align: -webkit-center"><div class="item">Centered by box-align</div><div class="item" style="width: 50%">Half</div></div>
+<div class="box vertical" style="text-align: -webkit-center"><div class="item" style="width: 200px">Centered by text-align</div><div class="item" style="width: 200px; justify-self: end">Not by justify-self</div></div>
+<div class="box horizontal" style="height: 70px"><div class="item">Stretched</div><div class="item" style="height: 30px">Own height</div><div class="item" style="max-height: 20px; margin: 6px 0">Stretched past max</div><div class="item" style="height: 50%">Half</div></div>
+<div class="box horizontal"><div class="item">Wraps to its content</div><div class="item">Taller<br>item</div><div class="item" style="-webkit-box-flex: 1">Flexed</div></div>
+<div class="box horizontal" style="-webkit-box-align: center"><div class="item">One</div><div class="item">Two<br>lines</div><div class="item" style="-webkit-box-flex: 2">Flexed twice</div><div class="item" style="-webkit-box-flex: 1">Once</div></div>
+<div class="box vertical" style="height: 140px"><div class="item">Own block size</div><div class="item" style="-webkit-box-flex: 1">Flexed in the block axis</div><div class="item" style="-webkit-box-flex: 1; min-height: 10px">Flexed too</div></div>
+<div class="box vertical">Anonymous block <span>with inline content</span><div class="item">Block</div>more text</div>

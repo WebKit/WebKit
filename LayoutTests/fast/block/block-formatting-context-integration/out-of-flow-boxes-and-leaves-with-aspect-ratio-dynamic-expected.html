@@ -1,0 +1,18 @@
+<!DOCTYPE html><html><head><style>
+body { font: 10px monospace; }
+.wrap { width: 300px; border: 1px solid; margin: 2px; }
+.cb { position: relative; width: 150px; height: 90px; border: 1px solid; margin: 3px; display: inline-block; vertical-align: top; }
+.a { position: absolute; background: lightblue; }
+.l { background: lightblue; }
+</style>
+</head><body><div class="wrap"><div class="l" id="leafRatio" style="display: flex; aspect-ratio: 6 / 1;">leaf ratio</div></div>
+<div class="wrap"><div class="l" id="leafHeight" style="display: flex; aspect-ratio: 2 / 1; height: 20px;">leaf height</div></div>
+<div class="cb"><div class="a" id="ratio" style="aspect-ratio: 1 / 1; width: 60px;">ratio</div></div>
+<div class="cb"><div class="a" id="height" style="aspect-ratio: 2 / 1; height: 40px;">height</div></div>
+<div class="cb"><div class="a" id="insets" style="aspect-ratio: 2 / 1; top: 10px; bottom: 40px;">insets</div></div>
+<div class="cb" id="containingBlock" style="height: 60px;"><div class="a" style="aspect-ratio: 2; height: 50%">containing block</div></div>
+<div class="cb"><div class="a" id="text" style="aspect-ratio: 4; width: 60px">text that grows to wrap over lines</div></div>
+
+
+
+</body></html>

@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<style>
+.root { display: inline-block; position: relative; height: 220px; margin: 0 6px 6px 0; vertical-align: top; background: lightgray; font-family: monospace; font-size: 10px; border: solid blue; border-width: 1px 2px 3px 4px; padding: 3px 5px 7px 9px; }
+.root div { position: absolute; box-sizing: border-box; }
+.lr { writing-mode: vertical-lr; }
+.rl { writing-mode: vertical-rl; }
+.slr { writing-mode: sideways-lr; }
+.srl { writing-mode: sideways-rl; }
+.box { background: lightblue; }
+.auto { background: green; }
+.border { border: solid green; border-width: 1px 3px 5px 7px; padding: 2px 4px; }
+.flow-root { background: orange; }
+.leaf-table { background: purple; }
+.leaf-flex { background: brown; }
+.relative { background: pink; }
+.inline-block { display: inline-block; inline-size: 20px; block-size: 8px; background: teal; }
+.nested { display: inline-block; background: yellow; }
+.nested-item { display: inline-block; background: green; border: solid blue; border-width: 2px 5px 3px 4px; padding: 6px 3px 7px 8px; margin: 10px 6px 4px 12px; }
+</style>
+<!-- Roots with explicit widths and absolutely positioned boxes at explicit physical offsets and sizes instead of vertical block
+layout (margin collapsing, auto margins, percentages, relative offsets); the roots keep their writing modes for the text. -->
+<div class="root lr" style="width: 139px"><div class="box" style="left: 9px; top: 9px; width: 12px; height: 208px">text in a box</div><div class="box" style="left: 25px; top: 23px; width: 12px; height: 180px"></div><div class="auto" style="left: 41px; top: 47px; width: 10px; height: 132px"></div><div class="border" style="left: 51px; top: 3px; width: 30px; height: 220px">bordered <span class="inline-block"></span> text</div><div class="flow-root" style="left: 84px; top: 11px; width: 27px; height: 204px"></div><div class="box" style="left: 99px; top: 17px; width: 12px; height: 192px"></div><div class="leaf-table" style="left: 114px; top: 7px; width: 14px; height: 110px"></div><div class="leaf-flex" style="left: 128px; top: 23px; width: 10px; height: 200px"></div><div class="relative" style="left: 141px; top: 18px; width: 10px; height: 220px"></div></div>
+<div class="root rl" style="width: 139px"><div class="box" style="left: 136px; top: 9px; width: 12px; height: 208px">text in a box</div><div class="box" style="left: 120px; top: 23px; width: 12px; height: 180px"></div><div class="auto" style="left: 106px; top: 47px; width: 10px; height: 132px"></div><div class="border" style="left: 76px; top: 3px; width: 30px; height: 220px">bordered <span class="inline-block"></span> text</div><div class="flow-root" style="left: 46px; top: 11px; width: 27px; height: 204px"></div><div class="box" style="left: 46px; top: 17px; width: 12px; height: 192px"></div><div class="leaf-table" style="left: 29px; top: 7px; width: 14px; height: 110px"></div><div class="leaf-flex" style="left: 19px; top: 23px; width: 10px; height: 200px"></div><div class="relative" style="left: 6px; top: 18px; width: 10px; height: 220px"></div></div>
+<div class="root lr" dir="rtl" style="width: 104px"><div class="box" style="left: 9px; top: 9px; width: 12px; height: 208px">text in a box</div><div class="auto" style="left: 21px; top: 47px; width: 10px; height: 132px"></div><div class="border" style="left: 31px; top: 3px; width: 30px; height: 220px">bordered <span class="inline-block"></span> text</div><div class="flow-root" style="left: 64px; top: 11px; width: 12px; height: 204px"></div><div class="box" style="left: 64px; top: 17px; width: 12px; height: 183px"></div><div class="leaf-table" style="left: 79px; top: 109px; width: 14px; height: 110px"></div><div class="leaf-flex" style="left: 93px; top: 3px; width: 10px; height: 200px"></div><div class="relative" style="left: 106px; top: -12px; width: 10px; height: 220px"></div></div>
+<div class="root rl" dir="rtl" style="width: 104px"><div class="box" style="left: 101px; top: 9px; width: 12px; height: 208px">text in a box</div><div class="auto" style="left: 91px; top: 47px; width: 10px; height: 132px"></div><div class="border" style="left: 61px; top: 3px; width: 30px; height: 220px">bordered <span class="inline-block"></span> text</div><div class="flow-root" style="left: 46px; top: 11px; width: 12px; height: 204px"></div><div class="box" style="left: 46px; top: 17px; width: 12px; height: 183px"></div><div class="leaf-table" style="left: 29px; top: 109px; width: 14px; height: 110px"></div><div class="leaf-flex" style="left: 19px; top: 3px; width: 10px; height: 200px"></div><div class="relative" style="left: 6px; top: -12px; width: 10px; height: 220px"></div></div>
+<div class="root slr" style="width: 72px"><div class="box" style="left: 9px; top: 9px; width: 12px; height: 208px">text in a box</div><div class="auto" style="left: 21px; top: 47px; width: 10px; height: 132px"></div><div class="border" style="left: 31px; top: 3px; width: 30px; height: 220px">bordered <span class="inline-block"></span> text</div><div class="leaf-flex" style="left: 61px; top: 3px; width: 10px; height: 200px"></div><div class="relative" style="left: 74px; top: -12px; width: 10px; height: 220px"></div></div>
+<div class="root srl" dir="rtl" style="width: 72px"><div class="box" style="left: 69px; top: 9px; width: 12px; height: 208px">text in a box</div><div class="auto" style="left: 59px; top: 47px; width: 10px; height: 132px"></div><div class="border" style="left: 29px; top: 3px; width: 30px; height: 220px">bordered <span class="inline-block"></span> text</div><div class="leaf-flex" style="left: 19px; top: 3px; width: 10px; height: 200px"></div><div class="relative" style="left: 6px; top: -12px; width: 10px; height: 220px"></div></div>
+<div class="root rl" style="text-align: center; width: 34px"><div style="left: 19px; top: 3px; width: 12px; height: 220px">centered text</div><div class="box" style="left: 31px; top: 93px; width: 12px; height: 40px"></div><div class="auto" style="left: 9px; top: 69px; width: 10px; height: 50px"></div></div>
+<div class="root lr" style="width: 50px">text <span class="nested"><span class="nested-item">x</span></span> text</div>
+<div class="root rl" style="width: 50px">text <span class="nested"><span class="nested-item">x</span></span> text</div>
+<div class="root slr" style="width: 50px">text <span class="nested"><span class="nested-item">x</span></span> text</div>
+<div class="root srl" style="width: 50px">text <span class="nested"><span class="nested-item">x</span></span> text</div>

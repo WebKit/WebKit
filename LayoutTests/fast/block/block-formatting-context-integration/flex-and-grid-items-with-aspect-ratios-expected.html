@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<style>
+body { font: 16px/20px sans-serif; }
+.box { position: relative; width: 300px; border: 2px solid blue; margin-bottom: 8px; }
+.item { background-color: green; }
+.grid .item { position: absolute; }
+</style>
+<!-- Blocks and absolutely positioned boxes with explicit sizes replace the flex and grid items sized by aspect ratios. -->
+<div class="box" style="height: 150px"><div class="item" style="width: 60px; height: 30px"></div><div class="item" style="width: 180px; height: 90px"></div><div class="item" style="width: 90px; height: 30px; background-color: lightgreen">Text</div></div>
+<div class="box grid" style="height: 140px"><div class="item" style="left: 200px; top: 0; width: 100px; height: 100px; background-color: lightgreen"></div><div class="item" style="left: 0; top: 80px; width: 60px; height: 30px; background-color: olive">Text</div><div class="item" style="left: 200px; top: 80px; width: 100px; height: 200px; background-color: teal"></div></div>

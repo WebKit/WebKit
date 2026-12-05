@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 12px; margin: 4px; }
+.vrl { writing-mode: vertical-rl; height: 160px; border: 1px solid gray; margin-bottom: 4px; display: flow-root; }
+.mc { columns: 2; column-gap: 8px; border: 2px solid green; }
+h4 { column-span: all; margin: 0; background-color: lightblue; }
+p { margin: 0; }
+</style>
+<div class=vrl><div class=mc style="writing-mode: vertical-lr">Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor.</div><div class=mc>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor.</div><div class=mc style="writing-mode: vertical-lr; width: 60px; column-fill: auto"><p>Lorem ipsum dolor sit amet, consectetur adipiscing elit.</p><h4>Spanner</h4><p>Sed do eiusmod tempor incididunt.</p></div><div class=mc style="writing-mode: vertical-lr; float: left; width: 50px">Lorem ipsum dolor sit amet, consectetur.</div></div>
+<div style="display: flow-root; border: 1px solid gray"><div class=mc style="writing-mode: horizontal-bt; width: 300px">Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore.</div></div>
+<div style="position: relative; height: 120px; border: 1px solid gray"><div class=mc style="writing-mode: vertical-rl; position: absolute; top: 4px; left: 4px; height: 100px">Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor.</div></div>

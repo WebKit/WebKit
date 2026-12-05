@@ -1,0 +1,8 @@
+<!DOCTYPE html>
+<style>
+body { font: 16px/20px sans-serif; }
+.wm { height: 260px; margin: 8px; display: inline-block; vertical-align: top; }
+.mc { border: 2px solid blue; margin: 0 8px; columns: 2; column-gap: 10px; }
+</style>
+<div class="wm" style="writing-mode: vertical-rl"><div class="mc">Text in two balanced columns of a vertical-rl multi-column container.</div><div class="mc">Before the spanner.<div style="column-span: all; background-color: lightgray">Spanner</div>After the spanner, with a float<div style="float: left; inline-size: 40px; block-size: 30px; background-color: orange"></div> in the columns.</div></div>
+<div class="wm" style="writing-mode: vertical-lr"><div class="mc">Text in two balanced columns of a vertical-lr multi-column container.</div><div class="mc" style="column-fill: auto; block-size: 60px"><div style="block-size: 100px; background-color: green"></div></div></div>

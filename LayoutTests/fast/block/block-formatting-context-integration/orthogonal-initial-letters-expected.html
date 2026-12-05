@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<style>
+body { font: 14px/18px sans-serif; margin: 4px; }
+.p { display: flow-root; width: 320px; outline: 1px solid blue; margin: 0 0 40px 0; color: transparent; }
+/* Each initial letter is in a fixed-size paragraph of its own writing mode, offset to where the orthogonal letter ends up. */
+.letter { margin: 0; color: transparent; }
+.letter::first-letter { color: green; }
+.drop::first-letter { -webkit-initial-letter: 3; }
+.sunk::first-letter { -webkit-initial-letter: 2 3; }
+.raised::first-letter { -webkit-initial-letter: 3 1; }
+.v { writing-mode: vertical-rl; }
+</style>
+<div class=p style="height: 54px"><p class="letter drop v" style="margin: 3.734375px 0 0 3.40625px; width: 49px; height: 51px"><b>Or</b></p></div>
+<div class=p style="height: 36px"><p class="letter sunk v" style="margin: 21.734375px 0 0 21.265625px; width: 30px; height: 27px"><b>Su</b></p></div>
+<div class=p style="height: 72px"><p class="letter raised v" style="margin: 3.734375px 0 0 3.734375px; width: 46px; height: 47px"><b>Ra</b></p></div>
+<div class=p style="width: 54px; height: 260px"><p class="letter drop" style="margin: -3.734375px 0 0 4.109375px; width: 47px; height: 46px"><b>Ho</b></p></div>

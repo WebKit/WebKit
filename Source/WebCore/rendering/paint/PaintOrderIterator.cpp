@@ -56,9 +56,10 @@ bool PaintOrderIterator::canIterate(const RenderBlock& block)
     return isIterableBlockType(block);
 }
 
-PaintOrderIterator::PaintOrderIterator(RenderBlock& root, const LayoutPoint& paintOffset, Direction direction, FloatOrder floatOrder)
+PaintOrderIterator::PaintOrderIterator(RenderBlock& root, const LayoutPoint& paintOffset, Direction direction, FloatOrder floatOrder, ChildBlocks childBlocks)
     : m_direction(direction)
     , m_floatOrder(floatOrder)
+    , m_childBlocks(childBlocks)
 {
     ASSERT(canIterate(root));
     m_parentStack.append({ root, paintOffset + root.location() });
@@ -214,7 +215,7 @@ void PaintOrderIterator::visitChild(RenderBox& child)
     parent().child = &child;
 
     CheckedPtr childBlock = dynamicDowncast<RenderBlock>(child);
-    if (!childBlock || !isIterableBlockType(*childBlock)) {
+    if (!childBlock || !isIterableBlockType(*childBlock) || m_childBlocks == ChildBlocks::ReportAsItems) {
         parent().event = Event::Child;
         return;
     }

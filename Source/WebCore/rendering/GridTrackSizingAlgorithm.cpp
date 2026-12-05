@@ -52,22 +52,22 @@ namespace WebCore {
 
 class ScopedGridAreaContentLogicalHeight {
 public:
-    ScopedGridAreaContentLogicalHeight(RenderBox& gridItem, RenderBox::GridAreaSize size)
+    ScopedGridAreaContentLogicalHeight(RenderBox& gridItem, RenderBox::ContainingBlockContentSize size)
         : m_gridItem(gridItem)
-        , m_previous(gridItem.gridAreaContentLogicalHeight())
+        , m_previous(gridItem.overridingContainingBlockContentLogicalHeight())
     {
-        m_gridItem->setGridAreaContentLogicalHeight(size);
+        m_gridItem->setOverridingContainingBlockContentLogicalHeight(size);
     }
     ~ScopedGridAreaContentLogicalHeight()
     {
         if (m_previous)
-            m_gridItem->setGridAreaContentLogicalHeight(*m_previous);
+            m_gridItem->setOverridingContainingBlockContentLogicalHeight(*m_previous);
         else
-            m_gridItem->clearGridAreaContentLogicalHeight();
+            m_gridItem->clearOverridingContainingBlockContentLogicalHeight();
     }
 private:
     const CheckedRef<RenderBox> m_gridItem;
-    std::optional<RenderBox::GridAreaSize> m_previous;
+    std::optional<RenderBox::ContainingBlockContentSize> m_previous;
 };
 
 class ScopedOverridingContentSizeForGridItem {
@@ -202,9 +202,9 @@ static void setOverridingContainingBlockContentSizeForGridItem(const RenderGrid&
     // the directions.
     direction = GridLayoutFunctions::flowAwareDirection(grid, *gridItem.containingBlock(), direction);
     if (direction == Style::GridTrackSizingDirection::Columns)
-        gridItem.setGridAreaContentLogicalWidth(size);
+        gridItem.setOverridingContainingBlockContentLogicalWidth(size);
     else
-        gridItem.setGridAreaContentLogicalHeight(size);
+        gridItem.setOverridingContainingBlockContentLogicalHeight(size);
 }
 
 // GridTrackSizingAlgorithm private.
@@ -1121,7 +1121,7 @@ LayoutUnit GridTrackSizingAlgorithmStrategy::minContentContributionForGridItem(R
             gridItem.invalidateContentLogicalWidths();
 
         // Row-axis override for preferred-width computation:
-        // - intrinsic column sizing: gridAreaContentLogicalHeight = sum of definite max
+        // - intrinsic column sizing: overridingContainingBlockContentLogicalHeight = sum of definite max
         //   row tracks (https://drafts.csswg.org/css-grid-2/#algo-track-sizing).
         // - second-column-pass min-content: stretched row size as the item's content size.
         auto minContentLogicalWidth = [&] {
@@ -1132,7 +1132,7 @@ LayoutUnit GridTrackSizingAlgorithmStrategy::minContentContributionForGridItem(R
                 }
             } else if (needsGridItemMinContentContributionForSecondColumnPass) {
                 auto rowSize = renderGrid()->gridAreaBreadthForGridItemIncludingAlignmentOffsets(gridItem, Style::GridTrackSizingDirection::Rows);
-                auto stretchedSize = !GridLayoutFunctions::isOrthogonalGridItem(*renderGrid(), gridItem) ? gridItem.constrainLogicalHeightByMinMax(rowSize, { }) : gridItem.constrainLogicalWidthByMinMax(rowSize, renderGrid()->contentBoxWidth(), *renderGrid());
+                auto stretchedSize = !GridLayoutFunctions::isOrthogonalGridItem(*renderGrid(), gridItem) ? gridItem.constrainLogicalHeightByMinMax(rowSize, { }) : gridItem.constrainLogicalWidthByMinMax(rowSize, renderGrid()->contentBoxWidth());
                 ScopedOverridingContentSizeForGridItem scope(*renderGrid(), gridItem, stretchedSize, Style::GridTrackSizingDirection::Rows);
                 return gridItem.minContentLogicalWidthContribution();
             } else if (shouldTreatGridAreaBlockSizeAsIndefinite(gridItem)) {
@@ -1185,7 +1185,7 @@ LayoutUnit GridTrackSizingAlgorithmStrategy::maxContentContributionForGridItem(R
         if (gridItem.shouldInvalidateContentWidths() || definiteRowsEstimateForColumnIntrinsicWidth)
             gridItem.invalidateContentLogicalWidths();
 
-        // Row-axis override for preferred-width computation: gridAreaContentLogicalHeight =
+        // Row-axis override for preferred-width computation: overridingContainingBlockContentLogicalHeight =
         // sum of definite max row tracks (https://drafts.csswg.org/css-grid-2/#algo-track-sizing).
         auto maxContentLogicalWidth = [&] {
             if (isComputingColumnIntrinsicWidthForNonOrthogonalItem) {
@@ -1459,7 +1459,7 @@ LayoutUnit GridTrackSizingAlgorithmStrategy::minLogicalSizeForGridItem(RenderBox
     auto gridItemInlineDirection = GridLayoutFunctions::flowAwareDirection(*renderGrid(), gridItem, Style::GridTrackSizingDirection::Columns);
     bool isRowAxis = direction() == gridItemInlineDirection;
     if (isRowAxis)
-        return isComputingInlineSizeContainment() ? 0_lu : gridItem.computeLogicalWidthUsing(gridItemMinSize, availableSize.value_or(0), *renderGrid()) + GridLayoutFunctions::marginLogicalSizeForGridItem(*renderGrid(), gridItemInlineDirection, gridItem);
+        return isComputingInlineSizeContainment() ? 0_lu : gridItem.computeLogicalWidthUsing(gridItemMinSize, availableSize.value_or(0)) + GridLayoutFunctions::marginLogicalSizeForGridItem(*renderGrid(), gridItemInlineDirection, gridItem);
     bool overrideSizeHasChanged = updateOverridingContainingBlockContentSizeForGridItem(gridItem, gridItemInlineDirection, availableSize);
     layoutGridItemForMinSizeComputation(gridItem, overrideSizeHasChanged);
     auto gridItemBlockDirection = GridLayoutFunctions::flowAwareDirection(*renderGrid(), gridItem, Style::GridTrackSizingDirection::Rows);

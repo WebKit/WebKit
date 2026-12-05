@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 12px; }
+.c { position: relative; width: 400px; height: 80px; border: 1px solid; margin-bottom: 6px; }
+fieldset { position: absolute; margin: 0; padding: 2px; border: 4px solid green; box-sizing: border-box; }
+legend { padding: 0 2px; }
+p { margin: 2px 0; }
+</style>
+<!-- The out-of-flow fieldsets have explicit offsets and border-box sizes instead of static positions, insets and sizes from content. -->
+<div class=c><fieldset style="left: 2px; top: 2px; width: 51.640625px; height: 50px"><legend>Legend</legend><p>one</p><p>two</p></fieldset><fieldset style="left: 102px; top: 2px; width: 119.25px; height: 36px"><legend style="margin-top: 6px">Legend with a margin</legend><p>one</p></fieldset><fieldset style="left: 326px; top: 2px; width: 72px; height: 56px"><legend>A legend wider than the fieldset</legend>x</fieldset></div>
+<div class=c><fieldset style="left: 2px; top: 42px; width: 51px; height: 36px"><legend>Bottom</legend><p>one</p></fieldset><fieldset style="left: 82px; top: 2px; width: 44.9375px; height: 76px"><legend>Insets</legend><p>one</p></fieldset><fieldset style="left: 162px; top: 2px; width: 54.734375px; height: 52px"><legend style="border: 1px solid blue; padding: 4px">Tall<br>legend</legend><p>one</p></fieldset><fieldset style="left: 315.796875px; top: 2px; width: 82.203125px; height: 20px"><legend>Only a legend</legend></fieldset></div>
+<div class=c>Static <fieldset style="left: 2px; top: 14px; width: 85.359375px; height: 36px"><legend>Static position</legend><p>one</p></fieldset><fieldset dir=rtl style="left: 349.09375px; top: 2px; width: 48.90625px; height: 36px"><legend>RTL</legend><p>content</p></fieldset><div style="position: absolute; left: 200px; top: 0; width: 121.328125px; height: 40px"><fieldset style="position: static; margin: 2px"><legend>In an out-of-flow box</legend><p>one</p></fieldset></div></div>
+<div class=c style="columns: 3; column-fill: auto; column-gap: 10px; position: relative"><div style="height: 50px"></div><fieldset style="position: relative; box-sizing: content-box"><legend>Relative</legend><p>one</p><p>two</p><p>three</p></fieldset><fieldset style="left: 142px; top: 42px; width: 68.140625px; height: 64px"><legend>In columns</legend><p>one</p><p>two</p><p>three</p></fieldset></div>

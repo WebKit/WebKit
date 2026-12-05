@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<style>
+body { font: 10px/12px monospace; }
+.root { display: flow-root; position: relative; margin-bottom: 5px; }
+.s { overflow: scroll; height: 40px; border: 2px solid; background: lightblue; }
+.box { background: orange; }
+</style>
+<!-- Explicit widths that include the scrollbars replace the intrinsic sizes. -->
+<div class="root"><div class="box" style="float: left; width: 79.015625px"><div class="s">in a float</div></div></div>
+<div class="root"><div class="box" style="width: 139.03125px"><div class="s">in a max-content box</div></div></div>
+<div class="root"><span class="box" style="display: inline-block; width: 127.03125px"><div class="s">in an inline-block</div></span></div>
+<div class="root"><div class="s" style="width: 123.03125px">fit-content itself</div></div>
+<div class="root" style="height: 50px"><div class="s" style="position: absolute; width: 141.03125px">absolutely positioned</div></div>
+<div class="root"><div class="box" style="float: left; width: 49px"><div class="s" style="overflow: auto; height: 20px"><div style="width: 30px; height: 50px; background: green"></div></div></div></div>
+<div class="root" style="height: 50px"><div class="s" style="position: absolute; overflow: auto; height: 20px; width: 45px"><div style="width: 30px; height: 50px; background: green"></div></div></div>

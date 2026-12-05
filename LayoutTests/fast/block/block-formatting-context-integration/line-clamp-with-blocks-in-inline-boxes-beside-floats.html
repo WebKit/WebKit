@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<style>
+body { margin: 0; font-family: -apple-system; font-size: 12px; line-height: 14px; }
+.clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; width: 200px; margin-bottom: 10px; border: 1px solid; }
+.float { float: left; width: 40px; height: 40px; background-color: green; }
+</style>
+<div class=clamp><div><div class=float></div><span><div>Text beside the float.</div></span></div></div>
+<div class=clamp><div><div class=float></div><span><span><div>Text beside the float.</div></span></span></div></div>
+<div class=clamp><div><div class=float></div><span><div>Text beside the float.</div><span></span></span></div></div>
+<div class=clamp><div><div class=float style="float: right"></div><span><div style="text-align: right">Text beside the float.</div></span></div></div>

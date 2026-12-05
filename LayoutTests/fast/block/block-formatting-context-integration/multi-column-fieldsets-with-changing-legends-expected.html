@@ -1,0 +1,9 @@
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 12px; margin: 5px; }
+fieldset { width: 220px; margin: 0 0 6px 0; padding: 4px; border: 3px solid green; columns: 2; column-gap: 10px; }
+legend { max-width: 150px; background-color: lightblue; }
+</style>
+<fieldset><legend id="inFlow">A legend that takes two lines of the legend box, which is narrower than the fieldset</legend>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.</fieldset>
+<div style="display: flex; align-items: start"><fieldset><legend id="flexItem">A legend that takes two lines of the legend box, which is narrower than the fieldset</legend>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.</fieldset></div>
+<fieldset style="float: left; width: auto"><legend id="floating">A longer legend</legend>Lorem ipsum.</fieldset>
+<div style="clear: left">after</div>
