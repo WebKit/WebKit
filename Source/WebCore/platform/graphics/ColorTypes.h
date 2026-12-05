@@ -36,9 +36,9 @@
 
 namespace WebCore {
 
-template<typename, typename> struct BoundedGammaEncoded;
+template<typename, typename, template<typename, TransferFunctionMode> typename> struct BoundedGammaEncoded;
 template<typename, typename> struct BoundedLinearEncoded;
-template<typename, typename> struct ExtendedGammaEncoded;
+template<typename, typename, template<typename, TransferFunctionMode> typename> struct ExtendedGammaEncoded;
 template<typename, typename> struct ExtendedLinearEncoded;
 template<typename> struct HSLA;
 template<typename> struct HWBA;
@@ -55,16 +55,16 @@ template<typename T> concept HasCanonicalTypeMember = requires { typename T::Can
 template<typename T, typename U> concept ColorTypeWithComponentType = ColorType<T> && HasComponentType<T, U>;
 template<typename T> concept InvertibleColorType = ColorType<T> && T::Model::isInvertible;
 
-template<typename ColorType> concept HasGammaEncodedCounterpartMember = requires { typename ColorType::GammaEncodedCounterpart; };
 template<typename ColorType> concept HasLinearCounterpartMember = requires { typename ColorType::LinearCounterpart; };
 
 template<typename ColorType> concept RGBColorType = UsesRGBModel<ColorType>;
 template<typename ColorType> concept RGBExtendedColorType = UsesExtendedRGBModel<ColorType>;
 template<typename ColorType> concept RGBBoundedColorType = UsesBoundedRGBModel<ColorType>;
 template<typename ColorType> concept RGBGammaEncodedColorType = RGBColorType<ColorType> && HasLinearCounterpartMember<ColorType>;
-template<typename ColorType> concept RGBLinearEncodedColorType = RGBColorType<ColorType> && HasGammaEncodedCounterpartMember<ColorType>;
+template<typename ColorType> concept RGBLinearEncodedColorType = RGBColorType<ColorType> && !HasLinearCounterpartMember<ColorType>;
 
-template<typename ColorType1, typename ColorType2> concept SameRGBTypeFamily = RGBColorType<ColorType1> && RGBColorType<ColorType2> && std::same_as<typename ColorType1::Descriptor, typename ColorType2::Descriptor>;
+template<typename ColorType1, typename ColorType2> concept SameRGBTypeFamily = RGBColorType<ColorType1> && RGBColorType<ColorType2> && std::same_as<typename ColorType1::Primaries, typename ColorType2::Primaries>;
+template<typename ColorType1, typename ColorType2> concept SameRGBGammaEncoding = RGBGammaEncodedColorType<ColorType1> && RGBGammaEncodedColorType<ColorType2> && std::same_as<typename ColorType1::Primaries, typename ColorType2::Primaries> && std::same_as<typename ColorType1::template TransferFunctionWithMode<TransferFunctionMode::Unclamped>, typename ColorType2::template TransferFunctionWithMode<TransferFunctionMode::Unclamped>>;
 
 template<typename ColorType> concept XYZColorType = UsesXYZModel<ColorType>;
 
@@ -211,12 +211,11 @@ constexpr bool operator==(const ColorType& a, const ColorType& b)
 
 // MARK: - RGB Color Types.
 
-template<typename T, typename D, typename ColorType, typename M, typename TF> struct RGBAType : ColorWithAlphaHelper<ColorType> {
+template<typename T, typename P, typename ColorType, typename M> struct RGBAType : ColorWithAlphaHelper<ColorType> {
     using ComponentType = T;
     using Model = M;
-    using TransferFunction = TF;
-    using Descriptor = D;
-    static constexpr auto whitePoint = D::whitePoint;
+    using Primaries = P;
+    static constexpr auto whitePoint = P::whitePoint;
 
     constexpr RGBAType(T red, T green, T blue, T alpha = AlphaTraits<T>::opaque)
         : red { red }
@@ -242,48 +241,52 @@ protected:
     T alpha;
 };
 
-template<typename T, typename D>
-struct BoundedGammaEncoded : RGBAType<T, D, BoundedGammaEncoded<T, D>, RGBModel<T, RGBBoundedness::Bounded>, typename D::template TransferFunction<T, TransferFunctionMode::Clamped>> {
-    using RGBAType<T, D, BoundedGammaEncoded<T, D>, RGBModel<T, RGBBoundedness::Bounded>, typename D::template TransferFunction<T, TransferFunctionMode::Clamped>>::RGBAType;
+template<typename T, typename P, template<typename, TransferFunctionMode> typename TF>
+struct BoundedGammaEncoded : RGBAType<T, P, BoundedGammaEncoded<T, P, TF>, RGBModel<T, RGBBoundedness::Bounded>> {
+    using RGBAType<T, P, BoundedGammaEncoded<T, P, TF>, RGBModel<T, RGBBoundedness::Bounded>>::RGBAType;
 
-    using LinearCounterpart = BoundedLinearEncoded<T, D>;
-    using ExtendedCounterpart = ExtendedGammaEncoded<T, D>;
-    
-    template<typename Replacement> using SelfWithReplacementComponent = BoundedGammaEncoded<Replacement, D>;
+    template<TransferFunctionMode Mode> using TransferFunctionWithMode = TF<T, Mode>;
+    using TransferFunction = TransferFunctionWithMode<TransferFunctionMode::Clamped>;
+
+    using LinearCounterpart = BoundedLinearEncoded<T, P>;
+    using ExtendedCounterpart = ExtendedGammaEncoded<T, P, TF>;
+
+    template<typename Replacement> using SelfWithReplacementComponent = BoundedGammaEncoded<Replacement, P, TF>;
 };
 
-template<typename T, typename D>
-struct BoundedLinearEncoded : RGBAType<T, D, BoundedLinearEncoded<T, D>, RGBModel<T, RGBBoundedness::Bounded>, typename D::template TransferFunction<T, TransferFunctionMode::Clamped>> {
-    using RGBAType<T, D, BoundedLinearEncoded<T, D>, RGBModel<T, RGBBoundedness::Bounded>, typename D::template TransferFunction<T, TransferFunctionMode::Clamped>>::RGBAType;
+template<typename T, typename P>
+struct BoundedLinearEncoded : RGBAType<T, P, BoundedLinearEncoded<T, P>, RGBModel<T, RGBBoundedness::Bounded>> {
+    using RGBAType<T, P, BoundedLinearEncoded<T, P>, RGBModel<T, RGBBoundedness::Bounded>>::RGBAType;
 
-    static constexpr auto linearToXYZ = D::linearToXYZ;
-    static constexpr auto xyzToLinear = D::xyzToLinear;
+    static constexpr auto linearToXYZ = P::linearToXYZ;
+    static constexpr auto xyzToLinear = P::xyzToLinear;
 
-    using GammaEncodedCounterpart = BoundedGammaEncoded<T, D>;
-    using ExtendedCounterpart = ExtendedLinearEncoded<T, D>;
+    using ExtendedCounterpart = ExtendedLinearEncoded<T, P>;
 
-    template<typename Replacement> using SelfWithReplacementComponent = BoundedLinearEncoded<Replacement, D>;
+    template<typename Replacement> using SelfWithReplacementComponent = BoundedLinearEncoded<Replacement, P>;
 };
 
-template<typename T, typename D>
-struct ExtendedGammaEncoded : RGBAType<T, D, ExtendedGammaEncoded<T, D>, RGBModel<T, RGBBoundedness::Extended>, typename D::template TransferFunction<T, TransferFunctionMode::Unclamped>> {
-    using RGBAType<T, D, ExtendedGammaEncoded<T, D>, RGBModel<T, RGBBoundedness::Extended>, typename D::template TransferFunction<T, TransferFunctionMode::Unclamped>>::RGBAType;
+template<typename T, typename P, template<typename, TransferFunctionMode> typename TF>
+struct ExtendedGammaEncoded : RGBAType<T, P, ExtendedGammaEncoded<T, P, TF>, RGBModel<T, RGBBoundedness::Extended>> {
+    using RGBAType<T, P, ExtendedGammaEncoded<T, P, TF>, RGBModel<T, RGBBoundedness::Extended>>::RGBAType;
 
-    using LinearCounterpart = ExtendedLinearEncoded<T, D>;
-    using BoundedCounterpart = BoundedGammaEncoded<T, D>;
+    template<TransferFunctionMode Mode> using TransferFunctionWithMode = TF<T, Mode>;
+    using TransferFunction = TransferFunctionWithMode<TransferFunctionMode::Unclamped>;
+
+    using LinearCounterpart = ExtendedLinearEncoded<T, P>;
+    using BoundedCounterpart = BoundedGammaEncoded<T, P, TF>;
     using Reference = LinearCounterpart;
 };
 
-template<typename T, typename D>
-struct ExtendedLinearEncoded : RGBAType<T, D, ExtendedLinearEncoded<T, D>, RGBModel<T, RGBBoundedness::Extended>, typename D::template TransferFunction<T, TransferFunctionMode::Unclamped>> {
-    using RGBAType<T, D, ExtendedLinearEncoded<T, D>, RGBModel<T, RGBBoundedness::Extended>, typename D::template TransferFunction<T, TransferFunctionMode::Unclamped>>::RGBAType;
+template<typename T, typename P>
+struct ExtendedLinearEncoded : RGBAType<T, P, ExtendedLinearEncoded<T, P>, RGBModel<T, RGBBoundedness::Extended>> {
+    using RGBAType<T, P, ExtendedLinearEncoded<T, P>, RGBModel<T, RGBBoundedness::Extended>>::RGBAType;
 
-    static constexpr auto linearToXYZ = D::linearToXYZ;
-    static constexpr auto xyzToLinear = D::xyzToLinear;
+    static constexpr auto linearToXYZ = P::linearToXYZ;
+    static constexpr auto xyzToLinear = P::xyzToLinear;
 
-    using GammaEncodedCounterpart = ExtendedGammaEncoded<T, D>;
-    using BoundedCounterpart = BoundedLinearEncoded<T, D>;
-    using Reference = XYZA<T, D::whitePoint>;
+    using BoundedCounterpart = BoundedLinearEncoded<T, P>;
+    using Reference = XYZA<T, P::whitePoint>;
 };
 
 template<typename ColorType, typename Replacement> using ColorTypeWithReplacementComponent = typename ColorType::template SelfWithReplacementComponent<Replacement>;
@@ -322,8 +325,7 @@ constexpr BoundedColorType clipToGamut(ColorType color)
     return makeFromComponentsClampingExceptAlpha<BoundedColorType>(asColorComponents(color.resolved()));
 }
 
-struct SRGBADescriptor {
-    template<typename T, TransferFunctionMode Mode> using TransferFunction = SRGBTransferFunction<T, Mode>;
+struct SRGBPrimaries {
     static constexpr auto whitePoint = WhitePoint::D65;
 
     // https://drafts.csswg.org/css-color/#color-conversion-code
@@ -339,14 +341,13 @@ struct SRGBADescriptor {
     };
 };
 
-template<typename T> using SRGBA = BoundedGammaEncoded<T, SRGBADescriptor>;
-template<typename T> using LinearSRGBA = BoundedLinearEncoded<T, SRGBADescriptor>;
-template<typename T> using ExtendedSRGBA = ExtendedGammaEncoded<T, SRGBADescriptor>;
-template<typename T> using ExtendedLinearSRGBA = ExtendedLinearEncoded<T, SRGBADescriptor>;
+template<typename T> using SRGBA = BoundedGammaEncoded<T, SRGBPrimaries, SRGBTransferFunction>;
+template<typename T> using LinearSRGBA = BoundedLinearEncoded<T, SRGBPrimaries>;
+template<typename T> using ExtendedSRGBA = ExtendedGammaEncoded<T, SRGBPrimaries, SRGBTransferFunction>;
+template<typename T> using ExtendedLinearSRGBA = ExtendedLinearEncoded<T, SRGBPrimaries>;
 
 
-struct A98RGBDescriptor {
-    template<typename T, TransferFunctionMode Mode> using TransferFunction = A98RGBTransferFunction<T, Mode>;
+struct A98RGBPrimaries {
     static constexpr auto whitePoint = WhitePoint::D65;
 
     // https://drafts.csswg.org/css-color/#color-conversion-code
@@ -362,14 +363,13 @@ struct A98RGBDescriptor {
     };
 };
 
-template<typename T> using A98RGB = BoundedGammaEncoded<T, A98RGBDescriptor>;
-template<typename T> using LinearA98RGB = BoundedLinearEncoded<T, A98RGBDescriptor>;
-template<typename T> using ExtendedA98RGB = ExtendedGammaEncoded<T, A98RGBDescriptor>;
-template<typename T> using ExtendedLinearA98RGB = ExtendedLinearEncoded<T, A98RGBDescriptor>;
+template<typename T> using A98RGB = BoundedGammaEncoded<T, A98RGBPrimaries, A98RGBTransferFunction>;
+template<typename T> using LinearA98RGB = BoundedLinearEncoded<T, A98RGBPrimaries>;
+template<typename T> using ExtendedA98RGB = ExtendedGammaEncoded<T, A98RGBPrimaries, A98RGBTransferFunction>;
+template<typename T> using ExtendedLinearA98RGB = ExtendedLinearEncoded<T, A98RGBPrimaries>;
 
 
-struct DisplayP3Descriptor {
-    template<typename T, TransferFunctionMode Mode> using TransferFunction = SRGBTransferFunction<T, Mode>;
+struct DisplayP3Primaries {
     static constexpr auto whitePoint = WhitePoint::D65;
 
     // https://drafts.csswg.org/css-color/#color-conversion-code
@@ -385,14 +385,13 @@ struct DisplayP3Descriptor {
     };
 };
 
-template<typename T> using DisplayP3 = BoundedGammaEncoded<T, DisplayP3Descriptor>;
-template<typename T> using LinearDisplayP3 = BoundedLinearEncoded<T, DisplayP3Descriptor>;
-template<typename T> using ExtendedDisplayP3 = ExtendedGammaEncoded<T, DisplayP3Descriptor>;
-template<typename T> using ExtendedLinearDisplayP3 = ExtendedLinearEncoded<T, DisplayP3Descriptor>;
+template<typename T> using DisplayP3 = BoundedGammaEncoded<T, DisplayP3Primaries, SRGBTransferFunction>;
+template<typename T> using LinearDisplayP3 = BoundedLinearEncoded<T, DisplayP3Primaries>;
+template<typename T> using ExtendedDisplayP3 = ExtendedGammaEncoded<T, DisplayP3Primaries, SRGBTransferFunction>;
+template<typename T> using ExtendedLinearDisplayP3 = ExtendedLinearEncoded<T, DisplayP3Primaries>;
 
 
-struct ProPhotoRGBDescriptor {
-    template<typename T, TransferFunctionMode Mode> using TransferFunction = ProPhotoRGBTransferFunction<T, Mode>;
+struct ProPhotoRGBPrimaries {
     static constexpr auto whitePoint = WhitePoint::D50;
 
     // https://drafts.csswg.org/css-color/#color-conversion-code
@@ -408,14 +407,13 @@ struct ProPhotoRGBDescriptor {
     };
 };
 
-template<typename T> using ProPhotoRGB = BoundedGammaEncoded<T, ProPhotoRGBDescriptor>;
-template<typename T> using LinearProPhotoRGB = BoundedLinearEncoded<T, ProPhotoRGBDescriptor>;
-template<typename T> using ExtendedProPhotoRGB = ExtendedGammaEncoded<T, ProPhotoRGBDescriptor>;
-template<typename T> using ExtendedLinearProPhotoRGB = ExtendedLinearEncoded<T, ProPhotoRGBDescriptor>;
+template<typename T> using ProPhotoRGB = BoundedGammaEncoded<T, ProPhotoRGBPrimaries, ProPhotoRGBTransferFunction>;
+template<typename T> using LinearProPhotoRGB = BoundedLinearEncoded<T, ProPhotoRGBPrimaries>;
+template<typename T> using ExtendedProPhotoRGB = ExtendedGammaEncoded<T, ProPhotoRGBPrimaries, ProPhotoRGBTransferFunction>;
+template<typename T> using ExtendedLinearProPhotoRGB = ExtendedLinearEncoded<T, ProPhotoRGBPrimaries>;
 
 
-struct Rec2020Descriptor {
-    template<typename T, TransferFunctionMode Mode> using TransferFunction = Rec2020TransferFunction<T, Mode>;
+struct Rec2020Primaries {
     static constexpr auto whitePoint = WhitePoint::D65;
 
     // https://drafts.csswg.org/css-color/#color-conversion-code
@@ -431,10 +429,10 @@ struct Rec2020Descriptor {
     };
 };
 
-template<typename T> using Rec2020 = BoundedGammaEncoded<T, Rec2020Descriptor>;
-template<typename T> using LinearRec2020 = BoundedLinearEncoded<T, Rec2020Descriptor>;
-template<typename T> using ExtendedRec2020 = ExtendedGammaEncoded<T, Rec2020Descriptor>;
-template<typename T> using ExtendedLinearRec2020 = ExtendedLinearEncoded<T, Rec2020Descriptor>;
+template<typename T> using Rec2020 = BoundedGammaEncoded<T, Rec2020Primaries, Rec2020TransferFunction>;
+template<typename T> using LinearRec2020 = BoundedLinearEncoded<T, Rec2020Primaries>;
+template<typename T> using ExtendedRec2020 = ExtendedGammaEncoded<T, Rec2020Primaries, Rec2020TransferFunction>;
+template<typename T> using ExtendedLinearRec2020 = ExtendedLinearEncoded<T, Rec2020Primaries>;
 
 
 // MARK: - Lab Color Type.

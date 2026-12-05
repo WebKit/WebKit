@@ -128,33 +128,37 @@ template<typename ColorType> struct ColorConversion<ColorType, ColorType> {
 
 // Main conversion.
 
-//                ┌ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ┼ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ┐
-//                 Matrix Conversions    ┌───────────┐│┌───────────┐
-//                │                      │ XYZ (D50) │││ XYZ (D65) │                                                                                                                      │
-//                                       └─────▲─────┘│└─────▲─────┘
-//                │                            │      │      │                                                                                                                            │
-//       ┌─────────────────────────┬───────────┘      │      └───────────┬───────────────────────────────┬───────────────────────────────┬───────────────────────────────┬─────────────────────────┐
-//       │        │                │                  │                  │                               │                               │                               │                │        │
-//       │                         │                  │                  │                               │                               │                               │                         │
-//       │        │                │                  │                  │                               │                               │                               │                │        │
-//       │          ProPhotoRGB───────────────────┐   │   SRGB──────────────────────────┐ DisplayP3─────────────────────┐ A98RGB────────────────────────┐ Rec2020───────────────────────┐          │
-//       │        │ │           ┌────────────────┐│   │   │           ┌────────────────┐│ │           ┌────────────────┐│ │           ┌────────────────┐│ │           ┌────────────────┐│ │        │
-//       │          │     ┌─────▶︎ LinearExtended ││   │   │     ┌─────▶︎ LinearExtended ││ │     ┌─────▶︎ LinearExtended ││ │     ┌─────▶︎ LinearExtended ││ │     ┌─────▶︎ LinearExtended ││          │
-//       │        │ │     │     └────────▲───────┘│   │   │     │     └────────▲───────┘│ │     │     └────────▲───────┘│ │     │     └────────▲───────┘│ │     │     └────────▲───────┘│ │        │
-//       │         ─│─ ─ ─│─ ─ ─ ─ ─ ─ ─ ┼ ─ ─ ─ ─│─ ─│─ ─│─ ─ ─│─ ─ ─ ─ ─ ─ ─ ┼ ─ ─ ─ ─│─│─ ─ ─│─ ─ ─ ─ ─ ─ ─ ┼ ─ ─ ─ ─│─│─ ─ ─│─ ─ ─ ─ ─ ─ ─ ┼ ─ ─ ─ ─│─│─ ─ ─│─ ─ ─ ─ ─ ─ ─ ┼ ─ ─ ─ ─│─         │
-//       │          │┌────────┐          │        │   │   │┌────────┐          │        │ │┌────────┐          │        │ │┌────────┐          │        │ │┌────────┐          │        │          │
-//       │          ││ Linear │          │        │   │   ││ Linear │          │        │ ││ Linear │          │        │ ││ Linear │          │        │ ││ Linear │          │        │          │
-//       │          │└────▲───┘          │        │   │   │└────▲───┘          │        │ │└────▲───┘          │        │ │└────▲───┘          │        │ │└────▲───┘          │        │          │
-//       │          │     │              │        │   │   │     │              │        │ │     │              │        │ │     │              │        │ │     │              │        │          │
-// ┌───────────┐    │┌────────┐ ┌────────────────┐│   │   │┌────────┐ ┌────────────────┐│ │┌────────┐ ┌────────────────┐│ │┌────────┐ ┌────────────────┐│ │┌────────┐ ┌────────────────┐│    ┌───────────┐
-// │    Lab    │    ││ Gamma  │─│ GammaExtended  ││   │   ││ Gamma  │─│ GammaExtended  ││ ││ Gamma  │─│ GammaExtended  ││ ││ Gamma  │─│ GammaExtended  ││ ││ Gamma  │─│ GammaExtended  ││    │   OKLab   │
-// └─────▲─────┘    │└────────┘ └────────────────┘│   │   │└────▲───┘ └────────────────┘│ │└────────┘ └────────────────┘│ │└────────┘ └────────────────┘│ │└────────┘ └────────────────┘│    └─────▲─────┘
-//       │          └─────────────────────────────┘   │   └─────┼───────────────────────┘ └─────────────────────────────┘ └─────────────────────────────┘ └─────────────────────────────┘          │
-//       │                                            │      ┌──┴──────────┐                                                                                                                       │
-//       │                                            │      │             │                                                                                                                       │
-// ┌───────────┐                                      │┌───────────┐ ┌───────────┐                                                                                                           ┌───────────┐
-// │    LCH    │                                      ││    HSL    │ │    HWB    │                                                                                                           │   OKLCH   │
-// └───────────┘                                      │└───────────┘ └───────────┘                                                                                                           └───────────┘
+//                ┌ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ┼ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─┐
+//                  Matrix Conversions               ┌───────────┐│┌───────────┐
+//                │                                  │ XYZ (D50) │││ XYZ (D65) │                                                                                                                                                     │
+//                                                   └─────▲─────┘│└─────▲─────┘
+//                │                                        │      │      │                                                                                                                                                           │
+//       ┌─────────────────────────┬───────────────────────┘      │      └──────────┬───────────────────────────────────────┬───────────────────────────────────────┬───────────────────────────────────────┬──────────────────────────────────┐
+//       │        │                │                              │                 │                                       │                                       │                                       │                        │         │
+//       │                         │                              │                 │                                       │                                       │                                       │                                  │
+//       │        │                │                              │                 │                                       │                                       │                                       │                        │         │
+//       │          ProPhotoRGB━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓  │  SRGB━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓ DisplayP3━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓ A98RGB━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓ Rec2020━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓           │
+//       │        │ ┃                    ┌────────────────┐    ┃  │  ┃               ┌────────────────┐    ┃ ┃               ┌────────────────┐    ┃ ┃               ┌────────────────┐    ┃ ┃               ┌────────────────┐    ┃ │         │
+//       │          ┃              ┌─────▶︎ LinearExtended │    ┃  │  ┃         ┌─────▶︎ LinearExtended │    ┃ ┃         ┌─────▶︎ LinearExtended │    ┃ ┃         ┌─────▶︎ LinearExtended │    ┃ ┃         ┌─────▶︎ LinearExtended │    ┃           │
+//       │        │ ┃              │     └────────▲───────┘    ┃  │  ┃         │     └────────▲───────┘    ┃ ┃         │     └────────▲───────┘    ┃ ┃         │     └────────▲───────┘    ┃ ┃         │     └────────▲───────┘    ┃ │         │
+//       │         ─┃─ ─ ─ ─ ─ ─ ─ ┼ ─ ─ ─ ─ ─ ─ ─│─ ─ ─ ─ ─ ─ ┃ ─│─ ┃ ─ ─ ─ ─ ┼ ─ ─ ─ ─ ─ ─ ─│─ ─ ─ ─ ─ ─ ┃─┃ ─ ─ ─ ─ ┼ ─ ─ ─ ─ ─ ─ ─│─ ─ ─ ─ ─ ─ ┃─┃ ─ ─ ─ ─ ┼ ─ ─ ─ ─ ─ ─ ─│─ ─ ─ ─ ─ ─ ┃─┃ ─ ─ ─ ─ ┼ ─ ─ ─ ─ ─ ─ ─│─ ─ ─ ─ ─ ─ ┃─          │
+//       │          ┃         ┌────────┐          │            ┃  │  ┃    ┌────────┐          │            ┃ ┃    ┌────────┐          │            ┃ ┃    ┌────────┐          │            ┃ ┃    ┌────────┐          │            ┃           │
+//       │          ┃         │ Linear │          │            ┃  │  ┃    │ Linear │          │            ┃ ┃    │ Linear │          │            ┃ ┃    │ Linear │          │            ┃ ┃    │ Linear │          │            ┃           │
+//       │          ┃         └────▲───┘          │            ┃  │  ┃    └────▲───┘          │            ┃ ┃    └────▲───┘          │            ┃ ┃    └────▲───┘          │            ┃ ┃    └────▲───┘          │            ┃           │
+//       │          ┃              │              │            ┃  │  ┃         │              │            ┃ ┃         │              │            ┃ ┃         │              │            ┃ ┃         │              │            ┃           │
+//       │          ┃              │              │            ┃  │  ┃         │              │            ┃ ┃         │              │            ┃ ┃         │              │            ┃ ┃         │              │            ┃           │
+//       │          ┃  ProPhotoRGB─┼──────────────┼─────────┐  ┃  │  ┃  sRGB───┼──────────────┼─────────┐  ┃ ┃  sRGB───┼──────────────┼─────────┐  ┃ ┃  A98RGB─┼──────────────┼─────────┐  ┃ ┃  Rec2020┼──────────────┼─────────┐  ┃           │
+//       │          ┃  │           │              │         │  ┃  │  ┃  │      │              │         │  ┃ ┃  │      │              │         │  ┃ ┃  │      │              │         │  ┃ ┃  │      │              │         │  ┃           │
+// ┌───────────┐    ┃  │      ┌────────┐ ┌────────────────┐ │  ┃  │  ┃  │ ┌────────┐ ┌────────────────┐ │  ┃ ┃  │ ┌────────┐ ┌────────────────┐ │  ┃ ┃  │ ┌────────┐ ┌────────────────┐ │  ┃ ┃  │ ┌────────┐ ┌────────────────┐ │  ┃     ┌───────────┐
+// │    Lab    │    ┃  │      │ Gamma  │─│ GammaExtended  │ │  ┃  │  ┃  │ │ Gamma  │─│ GammaExtended  │ │  ┃ ┃  │ │ Gamma  │─│ GammaExtended  │ │  ┃ ┃  │ │ Gamma  │─│ GammaExtended  │ │  ┃ ┃  │ │ Gamma  │─│ GammaExtended  │ │  ┃     │   OKLab   │
+// └─────▲─────┘    ┃  │      └────────┘ └────────────────┘ │  ┃  │  ┃  │ └────▲───┘ └────────────────┘ │  ┃ ┃  │ └────────┘ └────────────────┘ │  ┃ ┃  │ └────────┘ └────────────────┘ │  ┃ ┃  │ └────────┘ └────────────────┘ │  ┃     └─────▲─────┘
+//       │          ┃  └────────────────────────────────────┘  ┃  │  ┃  └──────┼────────────────────────┘  ┃ ┃  └───────────────────────────────┘  ┃ ┃  └───────────────────────────────┘  ┃ ┃  └───────────────────────────────┘  ┃           │
+//       │          ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │  ┗━━━━━━━━━┿━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛           │
+//       │                                                        │        ┌───┴─────────┐                                                                                                                                                     │
+//       │                                                        │        │             │                                                                                                                                                     │
+// ┌───────────┐                                                  │  ┌───────────┐ ┌───────────┐                                                                                                                                         ┌───────────┐
+// │    LCH    │                                                  │  │    HSL    │ │    HWB    │                                                                                                                                         │   OKLCH   │
+// └───────────┘                                                  │  └───────────┘ └───────────┘                                                                                                                                         └───────────┘
 
 template<typename Output, typename Input> struct ColorConversion {
 public:
@@ -175,7 +179,7 @@ public:
         else if constexpr (!RGBColorType<Output> && !XYZColorType<Output>)
             return convertColor<Output>(convertColor<typename Output::Reference>(color));
 
-        // 3. Handle conversions within a RGBFamily (e.g. all have the same descriptor).
+        // 3. Handle conversions within a RGBFamily (e.g. all have the same primaries).
         else if constexpr (SameRGBTypeFamily<Output, Input>)
             return handleRGBFamilyConversion(color);
 
@@ -226,7 +230,7 @@ private:
         return { ColorType::TransferFunction::toLinear(c1), ColorType::TransferFunction::toLinear(c2), ColorType::TransferFunction::toLinear(c3), alpha };
     }
 
-    template<RGBLinearEncodedColorType ColorType> static constexpr auto toGammaEncoded(const ColorType& color) -> typename ColorType::GammaEncodedCounterpart
+    template<RGBGammaEncodedColorType ColorType> static constexpr ColorType toGammaEncoded(const typename ColorType::LinearCounterpart& color)
     {
         auto [c1, c2, c3, alpha] = color.resolved();
         return { ColorType::TransferFunction::toGammaEncoded(c1), ColorType::TransferFunction::toGammaEncoded(c2), ColorType::TransferFunction::toGammaEncoded(c3), alpha };
@@ -246,42 +250,44 @@ private:
     {
         static_assert(SameRGBTypeFamily<Output, Input>);
 
-        //  RGB Family────────────────────┐
-        //  │           ┌────────────────┐│
-        //  │     ┌─────▶︎ LinearExtended ││
-        //  │     │     └────────▲───────┘│
-        //  │     │              │        │
-        //  │┌────────┐          │        │
-        //  ││ Linear │          │        │
-        //  │└────▲───┘          │        │
-        //  │     │              │        │
-        //  │┌────────┐ ┌────────────────┐│
-        //  ││ Gamma  │─│ GammaExtended  ││
-        //  │└────────┘ └────────────────┘│
-        //  └─────────────────────────────┘
+        //  RGB Family━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+        //  ┃               ┌────────────────┐    ┃
+        //  ┃         ┌─────▶︎ LinearExtended │    ┃
+        //  ┃         │     └────────▲───────┘    ┃
+        //  ┃         │              │            ┃
+        //  ┃    ┌────────┐          │            ┃
+        //  ┃    │ Linear │          │            ┃
+        //  ┃    └────▲───┘          │            ┃
+        //  ┃         │              │            ┃
+        //  ┃         │              │            ┃
+        //  ┃  Transfer Function ────┼─────────┐  ┃
+        //  ┃  │      │              │         │  ┃
+        //  ┃  │ ┌────────┐ ┌────────────────┐ │  ┃
+        //  ┃  │ │ Gamma  │─│ GammaExtended  │ │  ┃
+        //  ┃  │ └────────┘ └────────────────┘ │  ┃
+        //  ┃  └───────────────────────────────┘  ┃
+        //  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 
         // This handles conversions between any two of these within the same family, so SRGBLinear -> SRGB, but not
         // SRGBLinear -> A98RGB.
 
         auto boundsConversion = [](auto color) {
-            if constexpr (RGBExtendedColorType<Output> && RGBBoundedColorType<Input>)
+            if constexpr (RGBExtendedColorType<Output> && RGBBoundedColorType<decltype(color)>)
                 return toExtended(color);
-            else if constexpr (RGBBoundedColorType<Output> && RGBExtendedColorType<Input>)
+            else if constexpr (RGBBoundedColorType<Output> && RGBExtendedColorType<decltype(color)>)
                 return toBounded(color);
             else
                 return color;
         };
 
-        auto gammaConversion = [](auto color) {
-            if constexpr (RGBGammaEncodedColorType<Output> && RGBLinearEncodedColorType<Input>)
-                return toGammaEncoded(color);
-            else if constexpr (RGBLinearEncodedColorType<Output> && RGBGammaEncodedColorType<Input>)
-                return toLinearEncoded(color);
-            else
-                return color;
-        };
-
-        return boundsConversion(gammaConversion(color));
+        if constexpr (SameRGBGammaEncoding<Output, Input>)
+            return boundsConversion(color);
+        else if constexpr (RGBGammaEncodedColorType<Output>)
+            return toGammaEncoded<Output>(convertColor<typename Output::LinearCounterpart>(color));
+        else if constexpr (RGBGammaEncodedColorType<Input>)
+            return boundsConversion(toLinearEncoded(color));
+        else
+            return boundsConversion(color);
     }
 
     static constexpr Output handleMatrixConversion(const Input& color)
@@ -289,20 +295,20 @@ private:
         static_assert((RGBLinearEncodedColorType<Input> && RGBExtendedColorType<Input>) || XYZColorType<Input>);
         static_assert((RGBLinearEncodedColorType<Output> && RGBExtendedColorType<Output>) || XYZColorType<Output>);
 
-        //  ┌ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ┼ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ┐
-        //   Matrix Conversions    ┌───────────┐│┌───────────┐
-        //  │                      │ XYZ (D50) │││ XYZ (D65) │                                                                                                                      │
-        //                         └─────▲─────┘│└─────▲─────┘
-        //  │                            │      │      │                                                                                                                            │
-        //                   ┌───────────┘      │      └───────────┬───────────────────────────────┬───────────────────────────────┬───────────────────────────────┐
-        //  │                │                  │                  │                               │                               │                               │                │
-        //                   │                  │                  │                               │                               │                               │
-        //  │                │                  │                  │                               │                               │                               │                │
-        //    ProPhotoRGB───────────────────┐   │   SRGB──────────────────────────┐ DisplayP3─────────────────────┐ A98RGB────────────────────────┐ Rec2020───────────────────────┐
-        //  │ │           ┌────────────────┐│   │   │           ┌────────────────┐│ │           ┌────────────────┐│ │           ┌────────────────┐│ │           ┌────────────────┐│ │
-        //    │     ┌─────▶︎ LinearExtended ││   │   │     ┌─────▶︎ LinearExtended ││ │     ┌─────▶︎ LinearExtended ││ │     ┌─────▶︎ LinearExtended ││ │     ┌─────▶︎ LinearExtended ││
-        //  │ │     │     └────────▲───────┘│   │   │     │     └────────▲───────┘│ │     │     └────────▲───────┘│ │     │     └────────▲───────┘│ │     │     └────────▲───────┘│ │
-        //   ─│─ ─ ─│─ ─ ─ ─ ─ ─ ─ ┼ ─ ─ ─ ─│─ ─│─ ─│─ ─ ─│─ ─ ─ ─ ─ ─ ─ ┼ ─ ─ ─ ─│─│─ ─ ─│─ ─ ─ ─ ─ ─ ─ ┼ ─ ─ ─ ─│─│─ ─ ─│─ ─ ─ ─ ─ ─ ─ ┼ ─ ─ ─ ─│─│─ ─ ─│─ ─ ─ ─ ─ ─ ─ ┼ ─ ─ ─ ─│─
+        //  ┌ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ┼ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─┐
+        //    Matrix Conversions               ┌───────────┐│┌───────────┐
+        //  │                                  │ XYZ (D50) │││ XYZ (D65) │                                                                                                                                                     │
+        //                                     └─────▲─────┘│└─────▲─────┘
+        //  │                                        │      │      │                                                                                                                                                           │
+        //                   ┌───────────────────────┘      │      └──────────┬───────────────────────────────────────┬───────────────────────────────────────┬───────────────────────────────────────┐
+        //  │                │                              │                 │                                       │                                       │                                       │                        │
+        //                   │                              │                 │                                       │                                       │                                       │
+        //  │                │                              │                 │                                       │                                       │                                       │                        │
+        //    ProPhotoRGB━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓  │  SRGB━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓ DisplayP3━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓ A98RGB━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓ Rec2020━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+        //  │ ┃                    ┌────────────────┐    ┃  │  ┃               ┌────────────────┐    ┃ ┃               ┌────────────────┐    ┃ ┃               ┌────────────────┐    ┃ ┃               ┌────────────────┐    ┃ │
+        //    ┃              ┌─────▶︎ LinearExtended │    ┃  │  ┃         ┌─────▶︎ LinearExtended │    ┃ ┃         ┌─────▶︎ LinearExtended │    ┃ ┃         ┌─────▶︎ LinearExtended │    ┃ ┃         ┌─────▶︎ LinearExtended │    ┃
+        //  │ ┃              │     └────────▲───────┘    ┃  │  ┃         │     └────────▲───────┘    ┃ ┃         │     └────────▲───────┘    ┃ ┃         │     └────────▲───────┘    ┃ ┃         │     └────────▲───────┘    ┃ │
+        //   ─┃─ ─ ─ ─ ─ ─ ─ ┼ ─ ─ ─ ─ ─ ─ ─│─ ─ ─ ─ ─ ─ ┃ ─│─ ┃ ─ ─ ─ ─ ┼ ─ ─ ─ ─ ─ ─ ─│─ ─ ─ ─ ─ ─ ┃─┃ ─ ─ ─ ─ ┼ ─ ─ ─ ─ ─ ─ ─│─ ─ ─ ─ ─ ─ ┃─┃ ─ ─ ─ ─ ┼ ─ ─ ─ ─ ─ ─ ─│─ ─ ─ ─ ─ ─ ┃─┃ ─ ─ ─ ─ ┼ ─ ─ ─ ─ ─ ─ ─│─ ─ ─ ─ ─ ─ ┃─
 
         // This handles conversions between extended linear color types that can be converted using pre-defined
         // 3x3 matrices.

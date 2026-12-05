@@ -218,14 +218,14 @@ struct MetalColorSource {
 template<typename ColorType> static MetalColorSource metalColorSource()
 {
     if constexpr (RGBColorType<ColorType>) {
-        auto matrix = simd_mul(toXYZD65(ColorType::whitePoint), toMetal(ColorType::Descriptor::linearToXYZ));
+        auto matrix = simd_mul(toXYZD65(ColorType::whitePoint), toMetal(ColorType::Primaries::linearToXYZ));
         if constexpr (RGBGammaEncodedColorType<ColorType>)
             return { colorModelRGB, matrix, toMetal(ColorType::TransferFunction::parametric) };
         else
             return { colorModelRGB, matrix, linearTransferFunction };
     } else if constexpr (std::same_as<ColorType, HSLA<float>> || std::same_as<ColorType, HWBA<float>>) {
         auto model = std::same_as<ColorType, HSLA<float>> ? colorModelHSL : colorModelHWB;
-        return { model, toMetal(SRGBADescriptor::linearToXYZ), toMetal(SRGBA<float>::TransferFunction::parametric) };
+        return { model, toMetal(SRGBPrimaries::linearToXYZ), toMetal(SRGBA<float>::TransferFunction::parametric) };
     } else if constexpr (std::same_as<ColorType, Lab<float>> || std::same_as<ColorType, LCHA<float>>) {
         auto model = std::same_as<ColorType, Lab<float>> ? colorModelLab : colorModelLCH;
         return { model, toXYZD65(WhitePoint::D50), linearTransferFunction };
@@ -245,7 +245,7 @@ struct MetalColorDestination {
 
 template<RGBColorType T> static MetalColorDestination metalColorDestination()
 {
-    auto matrix = toMetal(T::Descriptor::xyzToLinear);
+    auto matrix = toMetal(T::Primaries::xyzToLinear);
     if constexpr (RGBGammaEncodedColorType<T>)
         return { matrix, toMetal(T::TransferFunction::parametric) };
     else

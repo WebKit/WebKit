@@ -35,9 +35,11 @@ class HTMLButtonElement;
 class HTMLFormElement;
 class VisibleSelection;
 
-struct SRGBADescriptor;
-template<typename, typename> struct BoundedGammaEncoded;
-template<typename T> using SRGBA = BoundedGammaEncoded<T, SRGBADescriptor>;
+enum class TransferFunctionMode : uint8_t;
+struct SRGBPrimaries;
+template<typename, TransferFunctionMode> struct SRGBTransferFunction;
+template<typename, typename, template<typename, TransferFunctionMode> typename> struct BoundedGammaEncoded;
+template<typename T> using SRGBA = BoundedGammaEncoded<T, SRGBPrimaries, SRGBTransferFunction>;
 
 struct SimpleRange;
 struct TextRecognitionResult;
