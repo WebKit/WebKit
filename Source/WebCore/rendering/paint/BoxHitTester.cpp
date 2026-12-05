@@ -75,7 +75,7 @@ bool BoxHitTester::hitTest(RenderBox& box, const HitTestRequest& request, HitTes
         if (!hitTestClipPath(box, locationInContainer, accumulatedOffset))
             return false;
 
-        if (!hitTestBorderRadius(box, locationInContainer, accumulatedOffset))
+        if (!hitTestBorderContour(box, locationInContainer, accumulatedOffset))
             return false;
 
         box.updateHitTestResult(result, locationInContainer.point() - toLayoutSize(adjustedLocation));
@@ -127,9 +127,9 @@ bool BoxHitTester::hitTestClipPath(const RenderBox& box, const HitTestLocation& 
     );
 }
 
-bool BoxHitTester::hitTestBorderRadius(const RenderBox& box, const HitTestLocation& hitTestLocation, const LayoutPoint& accumulatedOffset)
+bool BoxHitTester::hitTestBorderContour(const RenderBox& box, const HitTestLocation& hitTestLocation, const LayoutPoint& accumulatedOffset)
 {
-    if (box.isRenderView() || !box.usedStyle().hasBorderRadius())
+    if (box.isRenderView() || !box.usedStyle().hasBorderRadiusOrBorderShape())
         return true;
 
     LayoutPoint adjustedLocation = accumulatedOffset + box.location();

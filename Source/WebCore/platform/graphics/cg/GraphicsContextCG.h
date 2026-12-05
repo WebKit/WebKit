@@ -49,6 +49,10 @@ public:
     // Returns the platform context for any purpose, including draws. Conservative estimate.
     CGContextRef platformContext() const final { return contextForDraw(); }
 
+    // Applies any pending GraphicsContextState changes to the platform context. Use this when the CGContext is
+    // going to be used directly (for example, to stroke a path), without drawing through this GraphicsContext.
+    void updatePlatformContextStateIfNeeded() const;
+
     const ColorSpace& colorSpace() const final;
 
     void save(GraphicsContextState::Purpose = GraphicsContextState::Purpose::SaveRestore) final;
@@ -167,9 +171,8 @@ public:
 #endif
 
 private:
-    // Applying the pending state does not change the observable state of the context, so this is
-    // usable from the const accessors.
-    void updatePlatformContextStateIfNeeded() const;
+    // Applying the pending state does not change the observable state of the context, so
+    // updatePlatformContextStateIfNeeded() is usable from the const accessors.
     void updatePlatformContextState();
 
     void setCGDropShadow(const std::optional<GraphicsDropShadow>&, bool shadowsIgnoreTransforms);

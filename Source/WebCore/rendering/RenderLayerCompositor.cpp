@@ -2201,7 +2201,8 @@ static bool styleAffectsLayerGeometry(const Style::ComputedStyle& style)
 {
     return !style.clip().isAuto()
         || !style.clipPath().isNone()
-        || style.border().hasBorderRadius();
+        || style.border().hasBorderRadius()
+        || style.hasBorderShape();
 }
 
 static bool filterOutsetsChanged(const Style::ComputedStyle& oldStyle, const Style::ComputedStyle& newStyle)
@@ -3806,10 +3807,10 @@ Vector<CompositedClipData> RenderLayerCompositor::computeAncestorClippingStack(c
                 if (box->usedStyle().hasBorderRadius())
                     cornerCurvatures = Paint::BorderShapePainter::shapeForBorderRect(box->usedStyle(), box->borderBoxRect()).cornerCurvatures();
 
-                CompositedClipData clipData { const_cast<RenderLayer*>(&ancestorLayer), clipRoundedRect, true, cornerCurvatures };
+                CompositedClipData clipData { const_cast<RenderLayer*>(&ancestorLayer), clipRoundedRect, true, cornerCurvatures, box->style().hasBorderShape() };
                 newStack.insert(0, WTF::move(clipData));
                 currentClippedLayer = &ancestorLayer;
-            } else if (box->hasNonVisibleOverflow() && box->usedStyle().hasBorderRadius()) {
+            } else if (box->hasNonVisibleOverflow() && box->usedStyle().hasBorderRadiusOrBorderShape()) {
                 if (haveNonScrollableClippingIntermediateLayer) {
                     pushNonScrollableClip(*currentClippedLayer, ancestorLayer);
                     haveNonScrollableClippingIntermediateLayer = false;
@@ -3823,7 +3824,7 @@ Vector<CompositedClipData> RenderLayerCompositor::computeAncestorClippingStack(c
                 rect.moveBy(-offset);
                 clipRoundedRect.setRect(rect);
 
-                CompositedClipData clipData { const_cast<RenderLayer*>(&ancestorLayer), clipRoundedRect, false, borderShape.cornerCurvatures() };
+                CompositedClipData clipData { const_cast<RenderLayer*>(&ancestorLayer), clipRoundedRect, false, borderShape.cornerCurvatures(), box->style().hasBorderShape() };
                 newStack.insert(0, WTF::move(clipData));
                 currentClippedLayer = &ancestorLayer;
             } else
