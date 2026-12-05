@@ -177,17 +177,31 @@ template<typename T> struct CrossThreadCopierBase<false, true, Ref<T>> {
     }
 };
 
-// Default specialization for AtomString of CrossThreadCopyable classes.
-template<> struct CrossThreadCopierBase<false, false, AtomString> {
+// Strings can be shared across threads as is: StringImpl's refcounting, its lazily set hash and flags, and its destruction
+// are all thread-safe, including for atoms, since all threads share the atom string table.
+template<> struct CrossThreadCopierBase<false, false, String> {
     using Type = String;
-    static constexpr bool IsNeeded = true;
+    static constexpr bool IsNeeded = false;
+    static Type copy(const String& source)
+    {
+        return source;
+    }
+    static Type copy(String&& source)
+    {
+        return WTF::move(source);
+    }
+};
+
+template<> struct CrossThreadCopierBase<false, false, AtomString> {
+    using Type = AtomString;
+    static constexpr bool IsNeeded = false;
     static Type copy(const AtomString& source)
     {
-        return source.string().isolatedCopy();
+        return source;
     }
     static Type copy(AtomString&& source)
     {
-        return source.releaseString().isolatedCopy();
+        return WTF::move(source);
     }
 };
 

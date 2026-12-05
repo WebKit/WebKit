@@ -36,7 +36,6 @@ public:
     explicit MediaDescription(String&& codec)
         : m_codec(WTF::move(codec))
     {
-        ASSERT(m_codec.isSafeToSendToAnotherThread());
     }
     virtual ~MediaDescription() = default;
 
