@@ -51,7 +51,6 @@ IDBServer::IDBServer(WorkQueue& queue, const String& databaseDirectoryPath, Spac
     , m_queue(queue)
 {
     assertIsCurrent(m_queue);
-    RELEASE_ASSERT(databaseDirectoryPath.isSafeToSendToAnotherThread());
 
     m_databaseDirectoryPath = databaseDirectoryPath;
     upgradeFilesIfNecessary();

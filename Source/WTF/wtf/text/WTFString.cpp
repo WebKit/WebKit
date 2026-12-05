@@ -293,20 +293,8 @@ String String::isolatedCopy() const &
 
 String String::isolatedCopy() &&
 {
-    if (isSafeToSendToAnotherThread()) {
-        // Since we know that our string is a temporary that will be destroyed
-        // we can just steal the m_impl from it, thus avoiding a copy.
-        return { WTF::move(*this) };
-    }
-
-    SUPPRESS_UNCOUNTED_ARG return m_impl ? m_impl->isolatedCopy() : String { };
-}
-
-bool String::isSafeToSendToAnotherThread() const
-{
-    // An atom is not exclusively owned even when it has a single reference: any thread can get a new reference to it
-    // by atomizing the same characters through the shared atom string table.
-    return isEmpty() || (m_impl->hasOneRef() && !m_impl->isAtom());
+    // Strings can be shared across threads, so there is no need to copy a temporary.
+    return { WTF::move(*this) };
 }
 
 template<bool allowEmptyEntries>

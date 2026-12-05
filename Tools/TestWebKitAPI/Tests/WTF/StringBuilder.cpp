@@ -34,7 +34,9 @@
 #include "MoveOnly.h"
 #include "Helpers/Test.h"
 #include "Helpers/WTFTestUtilities.h"
+#include <atomic>
 #include <sstream>
+#include <wtf/Threading.h>
 #include <wtf/text/MakeString.h>
 #include <wtf/unicode/CharacterNames.h>
 
@@ -597,6 +599,47 @@ TEST(StringBuilderTest, ToAtomStringOnEmpty)
         AtomString atomString = builder.toAtomString();
         EXPECT_EQ(emptyAtom(), atomString);
     }
+}
+
+TEST(StringBuilderTest, ToAtomStringBufferSharedAcrossThreads)
+{
+    // When its buffer is full, toAtomString() turns the buffer itself into an atom. Other threads can then get references
+    // to it through the atom string table at any time, so the builder must not reallocate it in place when it grows.
+    static constexpr auto characters = "ToAtomStringBufferSharedAcrossThreads"_s;
+    String expectedAfterGrowing = makeString(characters, '!');
+    auto atomizeAndGrow = [&] {
+        StringBuilder builder;
+        builder.reserveCapacity(static_cast<unsigned>(characters.length()));
+        builder.append(characters);
+        bool succeeded = builder.toAtomString() == characters;
+        builder.append('!');
+        return succeeded && builder.toString() == expectedAfterGrowing;
+    };
+
+    // Without other threads, the builder's buffer itself becomes the atom.
+    EXPECT_TRUE(atomizeAndGrow());
+
+    // Other threads keep atomizing the same characters, so they sometimes hold references to the builder's buffer.
+    std::atomic<bool> done { false };
+    std::atomic<unsigned> failureCount { 0 };
+    Vector<Ref<Thread>> threads;
+    for (unsigned i = 0; i < 4; ++i) {
+        threads.append(Thread::create("ToAtomStringBufferSharedAcrossThreads"_s, [&] {
+            while (!done.load()) {
+                AtomString atom { characters.span8() };
+                if (!(atom == characters))
+                    ++failureCount;
+            }
+        }));
+    }
+    for (unsigned i = 0; i < 2000; ++i) {
+        if (!atomizeAndGrow())
+            ++failureCount;
+    }
+    done = true;
+    for (auto& thread : threads)
+        thread->waitForCompletion();
+    EXPECT_EQ(failureCount.load(), 0u);
 }
 
 } // namespace
