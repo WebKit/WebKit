@@ -54,6 +54,7 @@ public:
 
 private:
     void styleDidChange(Style::Difference, const Style::ComputedStyle* oldStyle) override;
+    void updateFromStyle() override;
     void imageChanged(const Style::Image&, const IntRect* = nullptr) override;
 
     void layoutHorizontalPart();
