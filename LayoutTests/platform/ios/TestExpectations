@@ -3256,8 +3256,6 @@ fast/css-generated-content/initial-letter-pagination-sunken.html [ Skip ]
 fast/css-generated-content/initial-letter-pagination-raised-rl.html [ Skip ]
 fast/css-generated-content/initial-letter-pagination-sunken-rl.html [ Skip ]
 
-webkit.org/b/158420 http/tests/navigation/redirect-to-fragment2.html [ Failure ]
-
 # These tests are not supported on ios-simulator
 workers/wasm-hashset-many-2.html [ Skip ]
 workers/wasm-references.html [ Skip ]
