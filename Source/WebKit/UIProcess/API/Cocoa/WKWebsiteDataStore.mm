@@ -1127,6 +1127,11 @@ struct WKWebsiteData {
     protect(*_websiteDataStore)->setLinkDecorationFilteringDataForTesting(makeVector<String>(queryParameters), makeBlockPtr(completionHandler));
 }
 
+- (void)_setLinkComponentHidingDataForTesting:(NSString *)json completionHandler:(void (^)(void))completionHandler
+{
+    protect(*_websiteDataStore)->setLinkComponentHidingDataForTesting(json, makeBlockPtr(completionHandler));
+}
+
 - (void)_setPrivateTokenIPCForTesting:(bool)enabled
 {
     protect(*_websiteDataStore)->setPrivateTokenIPCForTesting(enabled);
