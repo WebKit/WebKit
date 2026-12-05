@@ -518,6 +518,11 @@ void ServiceWorkerFetchTask::continueFetchTaskWith(ResourceRequest&& request)
     }
     if (m_timeoutTimer)
         m_timeoutTimer->startOneShot(protect(NetworkProcess::singleton())->serviceWorkerFetchTimeout());
+    // The preload was for the request before the redirect.
+    if (m_isLoadingFromPreloader) {
+        cancelPreloadIfNecessary();
+        m_isLoadingFromPreloader = false;
+    }
     m_currentRequest = WTF::move(request);
     startFetch();
 }
@@ -571,7 +576,8 @@ void ServiceWorkerFetchTask::loadResponseFromPreloader()
 
 void ServiceWorkerFetchTask::preloadResponseIsReady()
 {
-    if (m_shouldRaceNetworkAndFetchHandler && !m_wasHandled) {
+    // Once the fetch handler didn't respond, the network response is used whatever its status.
+    if (m_shouldRaceNetworkAndFetchHandler && !m_wasHandled && !m_isLoadingFromPreloader) {
         ASSERT(m_preloader);
         if (!m_preloader->response().isSuccessful()) {
             cancelPreloadIfNecessary();
