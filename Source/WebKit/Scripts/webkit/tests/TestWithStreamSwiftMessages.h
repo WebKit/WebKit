@@ -81,7 +81,7 @@ public:
     static constexpr bool isStreamEncodable = true;
     static constexpr bool isStreamBatched = false;
 
-    explicit SendString(const String& url)
+    explicit SendString(const String& url LIFETIME_BOUND)
         : m_url(url)
     {
     }
@@ -112,7 +112,7 @@ public:
     static constexpr auto callbackThread = WTF::CompletionHandlerCallThread::ConstructionThread;
     using ReplyArguments = std::tuple<int64_t>;
     using Reply = CompletionHandler<void(int64_t)>;
-    explicit SendStringSync(const String& url)
+    explicit SendStringSync(const String& url LIFETIME_BOUND)
         : m_url(url)
     {
     }

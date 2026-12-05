@@ -301,6 +301,25 @@ def arguments_constructor_name(type, name):
 
     return name
 
+
+# A message borrows arguments passed by const reference, so they are LIFETIME_BOUND, and owns
+# arguments passed by rvalue reference, which move into members held by value.
+def constructor_parameter_name(type, name):
+    return name + 'MoveIn' if type.endswith('&&') else name
+
+
+def constructor_parameter(type, name):
+    if type.endswith('&&'):
+        return '%s %s' % (type, constructor_parameter_name(type, name))
+    if type.endswith('&'):
+        return '%s %s LIFETIME_BOUND' % (type, name)
+    return '%s %s' % (type, name)
+
+
+def member_type(type):
+    return type[:-2] if type.endswith('&&') else type
+
+
 def message_to_struct_declaration(receiver, message):
     result = []
     function_parameters = [(function_parameter_type(x.type, x.kind), x.name) for x in message.parameters]
@@ -344,10 +363,10 @@ def message_to_struct_declaration(receiver, message):
             else:
                 result.append('    using Promise = WTF::NativePromise<std::tuple<%s>, IPC::Error>;\n' % ', '.join([parameter.type for parameter in message.reply_parameters]))
 
-    result.append('    %s%s(%s)\n' % (len(message.parameters) == 1 and 'explicit ' or '', message.name, ', '.join([' '.join(x) for x in function_parameters])))
+    result.append('    %s%s(%s)\n' % (len(message.parameters) == 1 and 'explicit ' or '', message.name, ', '.join([constructor_parameter(*x) for x in function_parameters])))
     for i in range(len(message.parameters)):
         parameter = message.parameters[i]
-        result.append('        %s m_%s(%s)\n' % (',' if i else ':', parameter.name, arguments_constructor_name(parameter.type, parameter.name)))
+        result.append('        %s m_%s(%s)\n' % (',' if i else ':', parameter.name, arguments_constructor_name(parameter.type, constructor_parameter_name(*function_parameters[i]))))
     result.append('    {\n')
     result += generate_dispatched_for_x(receiver.receiver_dispatched_from, spacing='        ')
     result.append('    }\n\n')
@@ -395,7 +414,7 @@ def message_to_struct_declaration(receiver, message):
         result.append('    ')
         if requires_suppress_forward_decl[i]:
             result.append('SUPPRESS_FORWARD_DECL_MEMBER ')
-        result.append('%s m_%s;\n' % parameter)
+        result.append('%s m_%s;\n' % (member_type(parameter[0]), parameter[1]))
     result.append('};\n')
     return surround_in_condition(''.join(result), message.condition)
 

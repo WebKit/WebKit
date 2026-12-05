@@ -51,7 +51,7 @@ public:
     static constexpr bool replyCanDispatchOutOfOrder = false;
     static constexpr bool deferSendingIfSuspended = false;
 
-    explicit AlwaysEnabled(const String& url)
+    explicit AlwaysEnabled(const String& url LIFETIME_BOUND)
         : m_url(url)
     {
     }
@@ -76,7 +76,7 @@ public:
     static constexpr bool replyCanDispatchOutOfOrder = false;
     static constexpr bool deferSendingIfSuspended = false;
 
-    explicit EnabledIfPassValidation(const String& url)
+    explicit EnabledIfPassValidation(const String& url LIFETIME_BOUND)
         : m_url(url)
     {
     }
@@ -101,7 +101,7 @@ public:
     static constexpr bool replyCanDispatchOutOfOrder = false;
     static constexpr bool deferSendingIfSuspended = false;
 
-    explicit EnabledIfSomeFeatureEnabledAndPassValidation(const String& url)
+    explicit EnabledIfSomeFeatureEnabledAndPassValidation(const String& url LIFETIME_BOUND)
         : m_url(url)
     {
     }
@@ -131,7 +131,7 @@ public:
     using ReplyArguments = std::tuple<String, double>;
     using Reply = CompletionHandler<void(String&&, double)>;
     using Promise = WTF::NativePromise<std::tuple<String, double>, IPC::Error>;
-    explicit MessageWithReply(const String& url)
+    explicit MessageWithReply(const String& url LIFETIME_BOUND)
         : m_url(url)
     {
     }
@@ -156,7 +156,7 @@ public:
     static constexpr bool replyCanDispatchOutOfOrder = false;
     static constexpr bool deferSendingIfSuspended = false;
 
-    MessageWithReplyReply(const String& reply, double value)
+    MessageWithReplyReply(const String& reply LIFETIME_BOUND, double value)
         : m_reply(reply)
         , m_value(value)
     {

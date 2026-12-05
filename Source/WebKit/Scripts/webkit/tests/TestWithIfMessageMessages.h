@@ -52,7 +52,7 @@ public:
     static constexpr bool replyCanDispatchOutOfOrder = false;
     static constexpr bool deferSendingIfSuspended = false;
 
-    explicit LoadURL(const String& url)
+    explicit LoadURL(const String& url LIFETIME_BOUND)
         : m_url(url)
     {
     }
@@ -79,7 +79,7 @@ public:
     static constexpr bool replyCanDispatchOutOfOrder = false;
     static constexpr bool deferSendingIfSuspended = false;
 
-    LoadURL(const String& url, int64_t value)
+    LoadURL(const String& url LIFETIME_BOUND, int64_t value)
         : m_url(url)
         , m_value(value)
     {

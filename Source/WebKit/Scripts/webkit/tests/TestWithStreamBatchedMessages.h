@@ -53,7 +53,7 @@ public:
     static constexpr bool isStreamEncodable = true;
     static constexpr bool isStreamBatched = true;
 
-    explicit SendString(const String& url)
+    explicit SendString(const String& url LIFETIME_BOUND)
         : m_url(url)
     {
     }

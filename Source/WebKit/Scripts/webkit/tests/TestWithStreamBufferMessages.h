@@ -53,7 +53,7 @@ public:
     static constexpr bool replyCanDispatchOutOfOrder = false;
     static constexpr bool deferSendingIfSuspended = false;
 
-    explicit SendStreamBuffer(const IPC::StreamConnectionBuffer& stream)
+    explicit SendStreamBuffer(const IPC::StreamConnectionBuffer& stream LIFETIME_BOUND)
         : m_stream(stream)
     {
     }

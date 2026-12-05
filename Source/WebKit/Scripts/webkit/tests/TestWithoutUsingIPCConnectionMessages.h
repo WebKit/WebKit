@@ -127,7 +127,7 @@ public:
     static constexpr bool replyCanDispatchOutOfOrder = false;
     static constexpr bool deferSendingIfSuspended = false;
 
-    explicit MessageWithArgument(const String& argument)
+    explicit MessageWithArgument(const String& argument LIFETIME_BOUND)
         : m_argument(argument)
     {
     }
@@ -157,7 +157,7 @@ public:
     using ReplyArguments = std::tuple<>;
     using Reply = CompletionHandler<void()>;
     using Promise = WTF::NativePromise<void, IPC::Error>;
-    explicit MessageWithArgumentAndEmptyReply(const String& argument)
+    explicit MessageWithArgumentAndEmptyReply(const String& argument LIFETIME_BOUND)
         : m_argument(argument)
     {
     }
@@ -187,7 +187,7 @@ public:
     using ReplyArguments = std::tuple<String>;
     using Reply = CompletionHandler<void(String&&)>;
     using Promise = WTF::NativePromise<String, IPC::Error>;
-    explicit MessageWithArgumentAndReplyWithArgument(const String& argument)
+    explicit MessageWithArgumentAndReplyWithArgument(const String& argument LIFETIME_BOUND)
         : m_argument(argument)
     {
     }
@@ -234,7 +234,7 @@ public:
     static constexpr bool replyCanDispatchOutOfOrder = false;
     static constexpr bool deferSendingIfSuspended = false;
 
-    explicit MessageWithoutArgumentAndReplyWithArgumentReply(const String& reply)
+    explicit MessageWithoutArgumentAndReplyWithArgumentReply(const String& reply LIFETIME_BOUND)
         : m_reply(reply)
     {
     }
@@ -281,7 +281,7 @@ public:
     static constexpr bool replyCanDispatchOutOfOrder = false;
     static constexpr bool deferSendingIfSuspended = false;
 
-    explicit MessageWithArgumentAndReplyWithArgumentReply(const String& reply)
+    explicit MessageWithArgumentAndReplyWithArgumentReply(const String& reply LIFETIME_BOUND)
         : m_reply(reply)
     {
     }

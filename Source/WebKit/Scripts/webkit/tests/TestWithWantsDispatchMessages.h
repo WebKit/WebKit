@@ -51,7 +51,7 @@ public:
     static constexpr bool replyCanDispatchOutOfOrder = false;
     static constexpr bool deferSendingIfSuspended = false;
 
-    explicit TestMessage(const String& url)
+    explicit TestMessage(const String& url LIFETIME_BOUND)
         : m_url(url)
     {
     }
