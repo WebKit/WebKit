@@ -27,7 +27,10 @@
 
 #import "Helpers/cocoa/HTTPServer.h"
 #import "Helpers/PlatformUtilities.h"
+#import "Helpers/Test.h"
+#import "Helpers/cocoa/SiteIsolationTestUtilities.h"
 #import "Helpers/cocoa/TestNavigationDelegate.h"
+#import "Helpers/cocoa/TestUIDelegate.h"
 #import "TestURLSchemeHandler.h"
 #import "Helpers/cocoa/TestWKWebView.h"
 #import "Helpers/cocoa/WKWebViewConfigurationExtras.h"
@@ -37,6 +40,7 @@
 #import <WebKit/WKPreferencesPrivate.h>
 #import <WebKit/WKURLSchemeTaskPrivate.h>
 #import <WebKit/WKUserContentControllerPrivate.h>
+#import <WebKit/WKWebViewConfigurationPrivate.h>
 #import <WebKit/WKWebViewPrivateForTesting.h>
 #import <WebKit/WKWebsiteDataStorePrivate.h>
 #import <WebKit/_WKUserContentWorld.h>
@@ -1608,6 +1612,45 @@ TEST(InAppBrowserPrivacy, AboutBlankSubFrameMatchesTopFrameNonAppBound)
         }];
     }
     TestWebKitAPI::Util::run(&isDone);
+    cleanUpInAppBrowserPrivacyTestSettings();
+}
+
+TEST(InAppBrowserPrivacy, ScriptInjectionIntoNonAppBoundCrossSiteIframeLogsConsoleWarning)
+{
+    initializeInAppBrowserPrivacyTestSettings();
+
+    RetainPtr configuration = [WKWebViewConfiguration _test_configurationWithTestPlugInClassName:@"WebProcessPlugInWithInternals" configureJSCForTesting:YES];
+    RetainPtr schemeHandler = adoptNS([[InAppBrowserSchemeHandler alloc] init]);
+    [configuration setURLSchemeHandler:schemeHandler.get() forURLScheme:@"in-app-browser"];
+    [[configuration preferences] _setNeedsInAppBrowserPrivacyQuirks:NO];
+    [configuration setLimitsNavigationsToAppBoundDomains:YES];
+    [configuration _setShouldSendConsoleLogsToUIProcessForTesting:YES];
+    auto [webView, navigationDelegate] = TestWebKitAPI::siteIsolatedViewAndDelegate(configuration, CGRectMake(0, 0, 800, 600));
+
+    RetainPtr consoleMessages = adoptNS([NSMutableArray new]);
+    RetainPtr uiDelegate = adoptNS([TestUIDelegate new]);
+    [uiDelegate setDidReceiveConsoleLogForTesting:^(NSString *log) {
+        [consoleMessages addObject:log];
+    }];
+    [webView setUIDelegate:uiDelegate.get()];
+
+    // An app-bound main frame with an iframe that is not app-bound.
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"in-app-browser://apple.com/in-app-browser-privacy-test-user-script-nested-iframe"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+
+    RetainPtr childFrame = [webView firstChildFrame];
+    __block bool done = false;
+    [webView evaluateJavaScript:@"location.href" inFrame:childFrame.get() inContentWorld:WKContentWorld.pageWorld completionHandler:^(id result, NSError *error) {
+        EXPECT_NULL(result);
+        EXPECT_EQ(error.code, WKErrorJavaScriptAppBoundDomain);
+        done = true;
+    }];
+    TestWebKitAPI::Util::run(&done);
+
+    EXPECT_TRUE(TestWebKitAPI::Util::waitFor([&] {
+        return [consoleMessages containsObject:@"Ignoring user script injection for non-app bound domain."];
+    }));
+
     cleanUpInAppBrowserPrivacyTestSettings();
 }
 
