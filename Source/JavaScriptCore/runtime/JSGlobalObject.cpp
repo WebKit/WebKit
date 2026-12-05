@@ -3932,7 +3932,7 @@ void JSGlobalObject::cachedFunctionExecutableForFunctionConstructor(FunctionExec
     if (executable->source().provider()->couldBeTainted())
         return;
     auto* unlinkedExecutable = executable->unlinkedExecutable();
-    if (unlinkedExecutable->features() & NoEvalCacheFeature)
+    if (unlinkedExecutable->features() & TaggedTemplateFeature)
         return;
     m_executableForCachedFunctionExecutableForFunctionConstructor.set(vm(), executable);
 }

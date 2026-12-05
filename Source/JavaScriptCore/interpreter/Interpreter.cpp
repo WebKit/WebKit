@@ -231,6 +231,11 @@ JSValue eval(CallFrame* callFrame, JSValue thisValue, JSScope* callerScopeChain,
             callerBaselineCodeBlock->directEvalCodeCache().set(globalObject, callerBaselineCodeBlock, cacheKey, eval);
     }
 
+    // Template objects belong to the top-level executable and every evaluation needs its own, so eval code with
+    // tagged templates always runs in a fresh executable, sharing only the unlinked code of a cacheable one.
+    if (!eval->canShareExecutable())
+        eval = DirectEvalExecutable::createSharingUnlinkedCode(globalObject, *eval);
+
     RELEASE_AND_RETURN(scope, vm.interpreter.executeEval(eval, thisValue, callerScopeChain));
 }
 

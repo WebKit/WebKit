@@ -335,7 +335,7 @@ std::expected<typename Parser<LexerType>::ParseInnerResult, String> Parser<Lexer
     if (scope->shadowsArguments())
         features |= ShadowsArgumentsFeature;
     if (m_seenTaggedTemplateInNonReparsingFunctionMode)
-        features |= NoEvalCacheFeature;
+        features |= TaggedTemplateFeature;
     if (scope->hasNonSimpleParameterList())
         features |= NonSimpleParameterListFeature;
     if (scope->usesImportMeta())

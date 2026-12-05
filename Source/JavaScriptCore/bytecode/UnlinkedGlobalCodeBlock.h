@@ -49,7 +49,7 @@ public:
     void setSourceMappingURLDirective(const String& sourceMappingURL) { m_sourceMappingURLDirective = sourceMappingURL.impl(); }
 
     CodeFeatures codeFeatures() const { return m_features; }
-    bool allowDirectEvalCache() const { return !(m_features & NoEvalCacheFeature); }
+    bool canShareExecutable() const { return !(m_features & TaggedTemplateFeature); }
     LexicallyScopedFeatures lexicallyScopedFeatures() const { return m_lexicallyScopedFeatures; }
     bool hasCapturedVariables() const { return m_hasCapturedVariables; }
 

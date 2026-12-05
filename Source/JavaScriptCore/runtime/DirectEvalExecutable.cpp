@@ -68,6 +68,17 @@ DirectEvalExecutable* DirectEvalExecutable::create(JSGlobalObject* globalObject,
     return executable;
 }
 
+DirectEvalExecutable* DirectEvalExecutable::createSharingUnlinkedCode(JSGlobalObject* globalObject, DirectEvalExecutable& other)
+{
+    VM& vm = globalObject->vm();
+    UnlinkedEvalCodeBlock* unlinkedEvalCode = other.unlinkedCodeBlock();
+    auto* executable = new (NotNull, allocateCell<DirectEvalExecutable>(vm)) DirectEvalExecutable(globalObject, other.source(), unlinkedEvalCode->lexicallyScopedFeatures(), other.derivedContextType(), other.needsClassFieldInitializer(), other.privateBrandRequirement(), other.isArrowFunctionContext(), other.isInsideOrdinaryFunction(), other.evalContextType());
+    executable->finishCreation(vm);
+    executable->recordParse(unlinkedEvalCode->codeFeatures(), unlinkedEvalCode->lexicallyScopedFeatures(), unlinkedEvalCode->hasCapturedVariables());
+    executable->m_unlinkedCodeBlock.set(vm, executable, unlinkedEvalCode);
+    return executable;
+}
+
 DirectEvalExecutable::DirectEvalExecutable(JSGlobalObject* globalObject, const SourceCode& source, LexicallyScopedFeatures lexicallyScopedFeatures, DerivedContextType derivedContextType, NeedsClassFieldInitializer needsClassFieldInitializer, PrivateBrandRequirement privateBrandRequirement, bool isArrowFunctionContext, bool isInsideOrdinaryFunction, EvalContextType evalContextType)
     : EvalExecutable(globalObject, source, lexicallyScopedFeatures, derivedContextType, isArrowFunctionContext, isInsideOrdinaryFunction, evalContextType, needsClassFieldInitializer, privateBrandRequirement)
 {
