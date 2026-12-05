@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<style>
+body { font-family: monospace; font-size: 10px; line-height: 12px; }
+.outer { display: flex; gap: 10px; width: 500px; border: 1px solid black; margin-bottom: 10px; align-items: start; }
+.outer > div { width: 245px; }
+.inner { border: 1px solid blue; }
+.cols { display: flex; gap: 6px; }
+.cols > div { width: 118.5px; }
+.span { border: 1px solid green; }
+.b { height: 30px; background-color: lightblue; }
+</style>
+<!-- Flex rows of column boxes with the fragments of the inner multicol and its spanners built by hand instead of nested multicol containers. -->
+<div class="outer">
+    <div>
+        <div class="b"></div>
+        <div class="inner" style="border-bottom: none">
+            <div class="cols"><div>Text before the<br>spanner in the<br>inner columns,</div><div>enough to wrap a<br>few times.</div></div>
+            <div class="span" style="border-bottom: none">A spanner of the inner multicol</div>
+        </div>
+    </div>
+    <div>
+        <div class="inner" style="border-top: none">
+            <div class="span" style="border-top: none">container.</div>
+            <div class="cols"><div>Text after the<br>spanner in the<br>inner columns,</div><div>enough to wrap a<br>few times too.</div></div>
+        </div>
+        <div class="b"></div>
+    </div>
+</div>
+<div class="outer" style="height: 120px">
+    <div>
+        <div class="inner">
+            <div class="cols"><div class="b" style="height: 15px"></div><div class="b" style="height: 15px"></div></div>
+            <div class="span" style="padding: 4px">A padded spanner<br>on two lines</div>
+            <div class="cols"><div class="b"></div><div class="b"></div></div>
+            <div class="span">A second spanner</div>
+            <div class="cols"><div class="b" style="height: 15px"></div><div class="b" style="height: 15px"></div></div>
+        </div>
+    </div>
+</div>

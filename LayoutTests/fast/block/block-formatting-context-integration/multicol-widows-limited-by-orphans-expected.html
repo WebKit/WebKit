@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<style>
+body { margin: 0; font-family: -apple-system; font-size: 10px; }
+.mc { display: flex; width: 200px; height: 104px; line-height: 26px; border: 1px solid; margin-bottom: 6px; }
+.mc > div { width: 50px; }
+</style>
+<!-- Columns replaced by flex rows with explicit line breaks, with the line counts that widows and orphans give. -->
+<div class=mc><div>1<br>2<br>3<br>4</div><div>5<br>6<br>7</div><div>8<br>9</div></div>
+<div class=mc><div>1<br>2<br>3<br>4</div><div>5<br>6</div><div>7<br>8<br>9<br>10</div></div>
+<div class=mc style="height: 78px"><div>1<br>2<br>3</div><div>4<br>5<br>6</div><div>7</div></div>

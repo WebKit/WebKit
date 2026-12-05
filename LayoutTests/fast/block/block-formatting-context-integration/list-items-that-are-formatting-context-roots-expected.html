@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 16px; }
+ul { margin: 10px 0; padding-left: 40px; }
+.box { border: 1px solid green; }
+.clipped { list-style: none; }
+.root { border: 1px solid blue; list-style: none; }
+</style>
+<!-- Plain bordered list items instead of scroll containers (whose clipped markers are left out) and flow roots; floats replaced by absolutely positioned items. -->
+<ul><li class="box clipped">Scroll container list item</li><li class="box clipped">Second item<br>on two lines</li></ul>
+<ul><li class="root">Flow-root list item</li></ul>
+<ul style="list-style-type: decimal; position: relative; height: 38px; margin-bottom: 0"><li class="box" style="position: absolute; left: 80px; width: 150px">Floating item</li><li class="box" style="position: absolute; left: 272px; width: 150px">Another floating item</li></ul>
+<ul><li>List item in a flex container</li></ul>
+<ul><li class="box clipped" style="font-size: 30px">Big marker</li></ul>
+<ol><li class="root">Block content</li></ol>

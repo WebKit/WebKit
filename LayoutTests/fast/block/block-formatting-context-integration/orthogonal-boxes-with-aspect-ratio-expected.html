@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 12px; margin: 4px; }
+.c { display: inline-block; vertical-align: top; width: 190px; height: 190px; margin: 0 4px 4px 0; border: 1px solid green; }
+.o { writing-mode: vertical-rl; border: 2px solid blue; padding: 2px; margin: 2px; }
+.e { width: 12px; height: 70px; padding-right: 130px; }
+</style>
+<!-- Aspect ratios and content alignment replaced with explicit sizes and padding. -->
+<div class=c>Lorem ipsum <div class=o style="width: 36px; height: 80px">Centered content in an orthogonal box.</div> dolor sit amet.</div>
+<div class=c>Lorem ipsum <div class=o style="width: 60px; height: 120px">Orthogonal box with an aspect ratio.</div> dolor sit amet.</div>
+<div class=c>Lorem ipsum <div class="o e">End aligned.</div> dolor sit amet.</div>
+<div class=c>Lorem ipsum <div class=o style="float: left; width: 36px; height: 80px">Centered content in an orthogonal box.</div> dolor sit amet.</div>
+<div class=c>Lorem ipsum <div class=o style="float: left; width: 60px; height: 120px">Orthogonal box with an aspect ratio.</div> dolor sit amet.</div>
+<div class=c>Lorem ipsum <div class="o e" style="float: left">End aligned.</div> dolor sit amet.</div>
+<div class=c>Lorem ipsum <div class=o style="display: inline-block; width: 36px; height: 80px">Centered content in an orthogonal box.</div> dolor sit amet.</div>
+<div class=c>Lorem ipsum <div class=o style="display: inline-block; width: 60px; height: 120px">Orthogonal box with an aspect ratio.</div> dolor sit amet.</div>
+<div class=c>Lorem ipsum <div class="o e" style="display: inline-block">End aligned.</div> dolor sit amet.</div>

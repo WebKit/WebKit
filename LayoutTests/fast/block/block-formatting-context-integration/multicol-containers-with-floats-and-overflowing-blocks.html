@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<style>
+body { font: 16px/20px sans-serif; }
+.mc { border: 2px solid blue; margin: 8px 0; width: 360px; columns: 2; column-gap: 10px; }
+.f { float: left; width: 50px; height: 50px; background-color: green; margin-right: 4px; }
+.s { column-span: all; background-color: orange; }
+</style>
+<div class="mc"><div class="f"></div>Text beside a float in the first column, which goes on in the second column after the float.</div>
+<div class="mc"><div style="float: right; width: 60px; background-color: lightgreen">A float with text in it that breaks across the columns</div>Text beside it.</div>
+<div class="mc"><div style="height: 20px; background-color: pink"><div style="height: 120px; width: 30px; background-color: purple"></div></div><div>After a block whose content overflows it.</div></div>
+<div class="mc"><div style="height: 20px; background-color: pink"><div style="height: 200px; width: 30px; background-color: purple"></div></div></div>
+<div class="mc"><div style="height: 30px; overflow: hidden; background-color: pink"><div style="height: 200px; width: 30px; background-color: purple"></div></div><div>After a block that clips its overflow.</div></div>
+<div class="mc"><div style="height: 30px; background-color: pink"><div style="height: 100px; width: 30px; background-color: purple"></div></div><div class="s">Spanner</div><div>After the spanner.</div></div>

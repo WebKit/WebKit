@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 12px; }
+.mc { columns: 3; column-fill: auto; column-gap: 10px; width: 330px; height: 70px; border: 1px solid; margin-bottom: 6px; }
+.f { float: left; width: 60px; border: 1px solid blue; }
+p { margin: 2px 0; }
+</style>
+<div class=mc><div style="height: 30px"></div><div class=f style="overflow: auto; height: 50px"><p>a scroll container</p><p>two</p></div>Text beside and after the monolithic float.</div>
+<div class=mc><div style="height: 20px"></div><div class=f style="contain: size; height: 40px"><p>size containment</p></div>Text beside the float.</div>
+<div class=mc><div class=f style="overflow: auto; height: 90px"><div style="height: 5px"></div><p>taller than a column</p><p>two</p><p>three</p><p>four</p><p>five</p><p>six</p><p>seven</p></div>Text beside the float, which goes on.</div>
+<div class=mc>Text before <div class=f style="overflow: auto; height: 50px"><p>a float in inline content</p></div>and after it.</div>

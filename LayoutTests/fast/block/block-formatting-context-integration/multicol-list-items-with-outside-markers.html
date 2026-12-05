@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<style>
+body { font: 12px/14px monospace; margin: 4px 30px; }
+.c { width: 360px; outline: 1px solid blue; margin-bottom: 6px; }
+li { columns: 2; column-gap: 10px; }
+</style>
+<div class="c"><ul style="margin: 0; padding-left: 20px"><li>multi-column list item text that flows into the second column</li></ul></div>
+<div class="c"><ol style="margin: 0; padding-left: 20px"><li style="columns: 3">numbered item in three columns that wrap</li><li>second numbered item in columns</li></ol></div>
+<div class="c"><ul style="margin: 0; padding-left: 20px"><li style="list-style-position: inside">inside marker in a multi-column list item</li></ul></div>
+<div class="c"><ul style="margin: 0; padding-left: 20px"><li><div style="height: 40px"></div><div style="column-span: all; height: 10px; background-color: tan"></div>marker beside the line after the spanner</li></ul></div>
+<div class="c"><ul style="margin: 0; padding-left: 20px"><li style="column-fill: auto; height: 30px"><div style="height: 30px; background-color: rgba(0, 128, 0, 0.3)"></div>line in the second column</li></ul></div>

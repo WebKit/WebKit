@@ -1,0 +1,10 @@
+<!DOCTYPE html><!-- webkit-test-runner [ HTMLInCanvasEnabled=true ] -->
+<style>
+.canvas { width: 120px; height: 30px; background: lightgray; margin: 4px; overflow: hidden; }
+span.canvas { display: inline-block; }
+.drawable { background: green; color: white; font-family: monospace; font-size: 10px; height: 20px; width: 60px; }
+</style>
+<!-- Final state with clipping boxes the size of the canvases, holding what the canvases draw, instead of canvases with drawable content.
+The canvas at a fractional left edge currently draws its element image 1px to the right. -->
+<div style="width: 160px">text<span class="canvas"><div class="drawable" style="margin-left: 1px">inline</div></span></div>
+<div style="width: 160px"><div class="canvas"><div class="drawable">block</div></div></div>

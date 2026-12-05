@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<style>
+.scroller { position: relative; overflow: hidden; width: 300px; height: 150px; background: lightgray; margin-bottom: 10px; font-size: 16px; line-height: 16px; }
+.scroller div { position: absolute; }
+.sticky { background: rgba(0, 128, 0, 0.7); height: 20px; }
+.content { left: 10px; width: 265px; background: rgba(0, 0, 255, 0.3); }
+.track { top: 0; right: 0; width: 15px; height: 150px; background: rgb(192, 192, 192); }
+.thumb { right: 0; width: 15px; background: rgb(128, 128, 128); }
+</style>
+<!-- Unscrolled clipping boxes with the content shifted by the scroll offsets, boxes at the stuck positions and painted scrollbars replace
+the scrolled scrollers and sticky positioning. -->
+<div class="scroller">
+  <div class="content" style="top: -10px; height: 60px"></div>
+  <div class="content" style="top: 60px; height: 60px"></div>
+  <div class="content" style="top: 130px; height: 60px"></div>
+  <div class="sticky" style="top: 0; left: 0; width: 285px">sticky</div>
+  <div class="track"></div><div class="thumb" style="top: 56px; height: 70px"></div>
+</div>
+<div class="scroller">
+  <div class="content" style="top: -70px; height: 220px"></div>
+  <div class="sticky" style="top: 10px; left: 30px; width: 245px">nested sticky</div>
+  <div class="sticky" style="top: 130px; left: 0; width: 285px">bottom sticky</div>
+  <div class="track"></div><div class="thumb" style="top: 35px; height: 66px"></div>
+</div>

@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<style>
+.c { width: 300px; border: 1px solid; margin-bottom: 4px; font: 12px/16px monospace; }
+.ib { display: inline-block; border: 2px solid green; padding: 2px; margin: 3px; }
+.b { height: 10px; background: silver; }
+</style>
+<div class="c">before <span class="ib"><span id="text">short</span><div class="b" style="background: gray"></div></span> after</div>
+<div class="c">before <span class="ib"><div id="grow" class="b" style="width: 20px"></div><div class="b" style="background: gray"></div></span> after</div>
+<div class="c">before <span class="ib"><div id="hidden">first line</div><div>last line</div></span> after</div>
+<div class="c">before <span class="ib"><div style="overflow: auto; width: 60px; height: 30px"><div class="b"></div><div id="tall" class="b"></div></div></span> after</div>
+<div class="c" id="width">before <span class="ib" style="width: 50%"><div class="b"></div>half</span> after</div>
+<script>
+document.body.offsetHeight;
+document.getElementById("text").firstChild.data = "a longer text in the inline-block";
+document.getElementById("grow").style.width = "90px";
+document.getElementById("hidden").style.display = "none";
+document.getElementById("tall").style.height = "60px";
+document.getElementById("width").style.width = "200px";
+</script>

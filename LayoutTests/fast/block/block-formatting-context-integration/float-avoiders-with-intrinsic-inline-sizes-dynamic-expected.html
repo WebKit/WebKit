@@ -1,0 +1,16 @@
+<!DOCTYPE html><html><head><style>
+body { font: 10px/12px monospace; }
+.root { display: flow-root; width: 300px; border: 1px solid; margin-bottom: 4px; }
+.float { float: left; width: 100px; height: 30px; background: orange; }
+.avoider { overflow: hidden; background: lightblue; border: 2px solid blue; padding: 1px; }
+.leaf { background: lightgreen; }
+</style>
+</head><body><div class="root"><div class="float"></div><div class="avoider" style="width: fit-content" id="text">longer text in the fit-content box that wraps beside the float</div></div>
+<div class="root"><div class="float" id="float" style="width: 180px;"></div><div class="avoider" style="width: fit-content">fit-content beside a float that grows</div></div>
+<div class="root"><div class="float"></div><div class="avoider" id="keyword" style="width: max-content;">sizing keyword change</div></div>
+<div class="root"><div class="float"></div><button style="display: block" id="button">a button label that is too long for the space</button></div>
+<div class="root"><div class="float"></div><div class="leaf" style="display: flex; min-width: max-content;" id="flex">flex box that gets a min-width</div></div>
+
+
+
+</body></html>

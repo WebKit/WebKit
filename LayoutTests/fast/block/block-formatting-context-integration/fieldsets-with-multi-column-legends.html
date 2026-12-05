@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 12px; margin: 4px; }
+.cell { display: inline-block; vertical-align: top; width: 190px; margin: 0 4px 4px 0; }
+fieldset { margin: 0; border: 4px solid green; padding: 2px; }
+legend { columns: 2; column-gap: 6px; column-rule: 1px solid blue; padding: 0 2px; background-color: rgba(0, 0, 255, 0.1); }
+</style>
+<div class=cell><fieldset><legend style="width: 150px">Lorem ipsum dolor sit amet, consectetur adipiscing elit.</legend>Content.</fieldset></div>
+<div class=cell><fieldset><legend>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor.</legend>Content after a legend that fits its content.</fieldset></div>
+<div class=cell><fieldset><legend style="width: 80%; text-align: center; column-count: 3">Lorem ipsum dolor sit amet, consectetur adipiscing elit.</legend>Centered legend.</fieldset></div>
+<div class=cell><fieldset dir=rtl><legend style="width: 120px">Lorem ipsum dolor sit amet, consectetur.</legend>Right to left.</fieldset></div>
+<div class=cell><fieldset><legend style="width: 100%"><div style="height: 70px; background-color: rgba(0, 128, 0, 0.3)">Tall legend content.</div></legend>Content.</fieldset></div>
+<div class=cell><fieldset><legend style="width: 160px; column-fill: auto; height: 30px">Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod.</legend>Fixed height legend.</fieldset></div>

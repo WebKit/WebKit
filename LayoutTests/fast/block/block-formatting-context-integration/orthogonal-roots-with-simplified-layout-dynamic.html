@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<style>
+body { font: 10px/12px monospace; margin: 30px; }
+.v { writing-mode: vertical-rl; outline: 1px solid blue; width: 120px; height: 60px; margin-bottom: 40px; will-change: transform; }
+.box { width: 30px; height: 30px; background-color: green; margin: 5px; }
+</style>
+<div class="v"><div class="box" id="shadow"></div>vertical text</div>
+<div class="v" style="writing-mode: vertical-lr"><div class="box" id="outline"></div>vertical text</div>
+<div style="width: 300px"><div class="v"><div class="box" id="float-shadow" style="float: left"></div>vertical text</div></div>
+<script>
+document.body.offsetHeight;
+document.getElementById("shadow").style.boxShadow = "20px 20px 0 10px orange";
+document.getElementById("outline").style.outline = "25px solid orange";
+document.getElementById("float-shadow").style.boxShadow = "-20px 20px 0 10px orange";
+</script>

@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 12px; }
+.c { width: 400px; border: 1px solid; margin-bottom: 6px; }
+fieldset { display: inline-block; margin: 2px; padding: 2px; border: 4px solid green; }
+legend { padding: 0 2px; }
+p { margin: 2px 0; }
+</style>
+<div class=c>Text <fieldset><legend>Legend</legend><p>one</p><p>two</p></fieldset> text after the fieldset.</div>
+<div class=c>Text <fieldset style="margin-top: 8px"><legend>Legend with a margin</legend><p>one</p></fieldset> text <fieldset><legend>Only a legend</legend></fieldset> text <fieldset><legend>Legend</legend>inline content</fieldset> end</div>
+<div class=c>Text <fieldset style="vertical-align: top"><legend style="border: 1px solid blue; padding: 4px">Tall<br>legend</legend><p>one</p></fieldset> <fieldset style="vertical-align: middle; width: 60px"><legend>A legend wider than the fieldset</legend>x</fieldset> <fieldset style="height: 40px"><legend>Height</legend><p>one</p></fieldset> end</div>
+<div class=c dir=rtl>Text <fieldset><legend>RTL</legend><p>content</p></fieldset> <fieldset style="text-align: center"><legend style="text-align: center">Centered</legend><p>a wider line</p></fieldset> end</div>
+<div class=c>Text <fieldset><legend>Outer</legend>a <fieldset><legend>Inner</legend><p>nested</p></fieldset> b</fieldset> <fieldset><p>no legend</p></fieldset> end</div>
+<div class=c style="columns: 3; column-fill: auto; column-gap: 10px; height: 70px"><div style="height: 30px"></div>Text <fieldset><legend>In columns</legend><p>one</p><p>two</p></fieldset> after</div>

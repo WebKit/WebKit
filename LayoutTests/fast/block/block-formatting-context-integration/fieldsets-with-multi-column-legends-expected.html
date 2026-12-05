@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 12px; margin: 4px; }
+div { position: absolute; box-sizing: border-box; }
+.f { width: 190px; border: 4px solid green; }
+.w { height: 4px; background: white; }
+.l { background-color: rgba(0, 0, 255, 0.1); }
+.r { width: 1px; background-color: blue; }
+</style>
+<!-- Absolutely positioned boxes, column rule lines and one positioned text block per column replace the fieldsets
+     with multi-column legends. -->
+<div class="f" style="left: 4px; top: 14px; height: 34px"></div>
+<div class="w" style="left: 10px; top: 14px; width: 154px"></div>
+<div class="l" style="left: 10px; top: 4px; width: 154px; height: 24px"></div>
+<div class="r" style="left: 86.5px; top: 4px; height: 24px"></div>
+<div style="left: 12px; top: 4px">Lorem ipsum<br>dolor sit amet,</div>
+<div style="left: 90px; top: 4px">consectetur<br>adipiscing elit.</div>
+<div style="left: 10px; top: 30px">Content.</div>
+
+<div class="f" style="left: 200.921875px; top: 20px; height: 52px"></div>
+<div class="w" style="left: 206.921875px; top: 20px; width: 178px"></div>
+<div class="l" style="left: 206.921875px; top: 4px; width: 178px; height: 36px"></div>
+<div class="r" style="left: 295.421875px; top: 4px; height: 36px"></div>
+<div style="left: 208.921875px; top: 4px">Lorem ipsum<br>dolor sit amet,<br>consectetur</div>
+<div style="left: 298.921875px; top: 4px">adipiscing elit,<br>sed do eiusmod<br>tempor.</div>
+<div style="left: 206.921875px; top: 42px">Content after a legend that fits its<br>content.</div>
+
+<div class="f" style="left: 397.859375px; top: 20px; width: 201.484375px; height: 40px"></div>
+<div class="w" style="left: 420.8125px; top: 20px; width: 155.578125px"></div>
+<div class="l" style="left: 420.8125px; top: 4px; width: 155.578125px; height: 36px"></div>
+<div class="r" style="left: 471.828125px; top: 4px; height: 36px"></div>
+<div class="r" style="left: 524.34375px; top: 4px; height: 36px"></div>
+<div style="left: 422.8125px; top: 4px; width: 46.515625px; text-align: center">Lorem<br>ipsum<br>dolor sit</div>
+<div style="left: 475.328125px; top: 4px; width: 46.515625px; text-align: center">amet,<br>consectetur<br>adipiscing</div>
+<div style="left: 527.84375px; top: 4px; width: 46.515625px; text-align: center">elit.</div>
+<div style="left: 403.859375px; top: 42px">Centered legend.</div>
+
+<div class="f" style="left: 594.78125px; top: 14px; height: 34px"></div>
+<div class="w" style="left: 654.78125px; top: 14px; width: 124px"></div>
+<div class="l" style="left: 654.78125px; top: 4px; width: 124px; height: 24px"></div>
+<div class="r" style="left: 716.28125px; top: 4px; height: 24px"></div>
+<div style="left: 719.78125px; top: 4px; width: 57px; direction: rtl">Lorem<br>ipsum dolor</div>
+<div style="left: 656.78125px; top: 4px; width: 57px; direction: rtl">sit amet, consectetur.</div>
+<div style="left: 600.78125px; top: 30px; width: 178px; direction: rtl">Right to left.</div>
+
+<div class="f" style="left: 4px; top: 91.5px; height: 39.5px"></div>
+<div class="w" style="left: 10px; top: 91.5px; width: 182px"></div>
+<div class="l" style="left: 10px; top: 76px; width: 182px; height: 35px"></div>
+<div style="left: 12px; top: 76px; width: 86px; height: 35px; background-color: rgba(0, 128, 0, 0.3)">Tall legend<br>content.</div>
+<div style="left: 104px; top: 76px; width: 86px; height: 35px; background-color: rgba(0, 128, 0, 0.3)"></div>
+<div class="r" style="left: 100.5px; top: 76px; height: 35px"></div>
+<div style="left: 10px; top: 113px">Content.</div>
+
+<div class="f" style="left: 200.921875px; top: 89px; height: 37px"></div>
+<div class="w" style="left: 206.921875px; top: 89px; width: 164px"></div>
+<div class="l" style="left: 206.921875px; top: 76px; width: 164px; height: 30px"></div>
+<div class="r" style="left: 288.421875px; top: 76px; height: 30px"></div>
+<div class="r" style="left: 371.421875px; top: 76px; height: 30px"></div>
+<div style="left: 208.921875px; top: 76px">Lorem ipsum<br>dolor sit amet,</div>
+<div style="left: 291.921875px; top: 76px">consectetur<br>adipiscing elit,</div>
+<div style="left: 374.921875px; top: 76px">sed do<br>eiusmod.</div>
+<div style="left: 206.921875px; top: 108px">Fixed height legend.</div>

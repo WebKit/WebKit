@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<style>
+body { font: 10px/14px monospace; margin: 4px; }
+.clamp { overflow: hidden; width: 220px; margin-bottom: 8px; background-color: rgba(255, 255, 0, 0.5); }
+fieldset { margin: 2px 0; padding: 2px 4px; }
+</style>
+<!-- Clipping blocks with explicit heights and explicit ellipses instead of line clamping. -->
+<div class=clamp style="height: 94px"><div>line 1<br>line 2<fieldset>field 1<br>field 2<legend>legend</legend></fieldset>line 3&#x2026;<br>line 4</div></div>
+<div class=clamp style="height: 82px"><div><fieldset>field 1<br>field 2<br>field 3</fieldset>line 1<br>line 2&#x2026;<br>line 3</div></div>
+<div class=clamp style="height: 94px"><div>line 1<div><fieldset><legend>legend</legend>field<br>field</fieldset>line 2</div>line 3&#x2026;<br>line 4</div></div>

@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<style>
+body { margin: 0; }
+div { position: absolute; }
+.b { border-left: 4px solid; }
+.top { border: 2px solid blue; width: 100px; height: 50px; background-color: white; }
+</style>
+<!-- Columns replaced by absolutely positioned bars; the top layer boxes are absolutely positioned boxes above a backdrop box. -->
+<div style="left: 100px; top: 100px; width: 400px; height: 150px; border: 1px solid"></div>
+<div class=b style="left: 101px; top: 111px; height: 80px"></div>
+<div class=b style="left: 131px; top: 201px; height: 50px"></div>
+<div class=b style="left: 267.65625px; top: 101px; height: 30px"></div>
+<div class=b style="left: 267.65625px; top: 141px; height: 80px"></div>
+<div class=b style="left: 237.65625px; top: 231px; height: 20px"></div>
+<div class=b style="left: 374.3125px; top: 101px; height: 60px"></div>
+<div class=b style="left: 374.3125px; top: 171px; height: 80px"></div>
+<div style="position: fixed; inset: 0; background-color: rgba(0, 0, 0, 0.1)"></div>
+<div class=top style="left: 101px; top: 101px; outline: auto 1px -webkit-focus-ring-color">dialog</div>
+<div class=top style="left: 131px; top: 201px">popover</div>

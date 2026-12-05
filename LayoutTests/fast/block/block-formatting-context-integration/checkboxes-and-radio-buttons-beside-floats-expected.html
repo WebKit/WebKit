@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<style>
+body { font: 10px/12px monospace; }
+.root { display: inline-block; vertical-align: top; width: 200px; border: 1px solid; margin: 0 2px 4px 0; position: relative; }
+.left { float: left; width: 60px; height: 40px; background: orange; }
+.right { float: right; width: 40px; height: 30px; background: tan; }
+input { width: 50px; height: 10px; margin: 0; position: absolute; }
+</style>
+<!-- Absolutely positioned inputs at explicit offsets instead of block-level inputs placed beside floats. -->
+<div class="root"><div class="left"></div><input type="checkbox" style="left: 60px; top: 2px"><input type="radio" style="left: 60px; top: 14px"></div>
+<div class="root"><div class="right"></div><input type="checkbox" style="left: 55px; top: 2px"><input type="radio" style="width: 150px; left: 0; top: 14px"></div>
+<div class="root"><div class="left"></div><input type="checkbox" style="left: 150px; top: 2px"></div>
+<div class="root"><div class="left"></div><span>inline</span><div style="height: 14px"></div><span>after</span><input type="radio" style="left: 60px; top: 14px"></div>
+<div class="root" style="position: static"><div class="left"></div><div style="height: 52px"></div><input type="checkbox" style="left: 219px; top: 95px"><input type="checkbox" style="left: 300px; top: 100px; margin: 2px 0"></div>

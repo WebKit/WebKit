@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<style>
+body { font: 10px/12px monospace; margin: 4px; }
+.q { display: flow-root; outline: 1px solid blue; margin-bottom: 4px; }
+.s { display: flow-root; outline: 1px solid blue; height: 40px; margin-bottom: 4px; }
+.child { background-color: rgba(0, 128, 0, 0.3); border-left: 5px solid tan; }
+.narrow { background-color: rgba(255, 165, 0, 0.5); padding-left: 10px; border-left: none; }
+.wide { display: inline-block; width: 40px; height: 10px; background-color: tan; }
+</style>
+<!-- Classes picked by hand replace the container queries; flow-root replaces the containment of the query containers. -->
+<div class="q" style="width: 300px"><div class="child">text in a wide container <span>shown</span><span class="wide"></span></div></div>
+<div class="q" style="width: 120px"><div class="child narrow">text in a narrow container</div></div>
+<div class="s" style="width: 200px"><div class="child">text in a size container that overflows its block size of forty pixels</div></div>
+<div class="q" style="width: 300px"><div class="q" style="width: 150px"><div class="child">nested container at half the width</div></div></div>
+<div class="q" style="float: left; width: 100px; margin-right: 4px"><div class="child narrow">floating container</div></div>
+<div class="q" style="display: inline-block; width: 200px"><div class="child">inline-block container</div></div>
+<div style="clear: left; position: relative; height: 50px"><div class="q" style="position: absolute; width: 140px"><div class="child narrow">absolutely positioned container</div></div></div>
+<div class="q" style="width: 250px; overflow: hidden"><div class="child">scroll container text</div>more text after</div>

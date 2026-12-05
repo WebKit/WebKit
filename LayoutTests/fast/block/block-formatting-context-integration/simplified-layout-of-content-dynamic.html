@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<style>
+body { font: 14px/18px sans-serif; margin: 4px; }
+.layer { will-change: transform; width: 250px; border: 2px solid blue; margin-bottom: 120px; }
+.b { border: 1px solid green; margin: 3px; }
+</style>
+<div class="layer"><div class="b"><div class="b"><div class="b" id="shadow">Shadow outside the layer</div></div></div></div>
+<div class="layer"><div class="b"><p>Text <span id="inlineShadow" style="display: inline-block; border: 1px solid orange">inline-block</span> more text</p></div></div>
+<div class="layer" style="position: relative"><div class="b">Content<div id="abs" style="position: absolute; left: 10px; top: 10px; border: 1px solid red">Out-of-flow</div></div></div>
+<script>
+document.body.offsetHeight;
+document.getElementById("shadow").style.boxShadow = "300px 60px 0 10px orange";
+document.getElementById("inlineShadow").style.outline = "40px solid lightblue";
+document.getElementById("abs").style.left = "300px";
+</script>

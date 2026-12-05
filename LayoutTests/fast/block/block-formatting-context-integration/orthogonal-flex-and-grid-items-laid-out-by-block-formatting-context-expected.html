@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<style>
+body { font: 16px/20px sans-serif; margin: 4px; }
+.c { border: 2px solid blue; margin-bottom: 8px; width: 500px; position: relative; }
+.i { border: 1px solid green; padding: 2px; margin: 3px; position: absolute; }
+.v { writing-mode: vertical-rl; }
+.vl { writing-mode: vertical-lr; }
+</style>
+<!-- Flex and grid items replaced with absolutely positioned boxes of explicit sizes. -->
+<div class=c style="height: 120px"><div class="i v" style="left: 0; top: 0; width: 80px; height: 108px">Vertical item that wraps in the block size of its container</div><div class="i v" style="left: 92px; top: 0; width: 20px; height: 60px">Half</div><div class="i vl" style="left: 124px; top: 0; width: 150px; height: 108px">Percent block size</div></div>
+<div class=c style="height: 172.484375px"><div class="i v" style="left: 0; top: 0; width: 488px; height: 80px">Vertical in a column, one two three</div><div class="i v" style="left: 0; top: 92px; width: 488px; height: 68.484375px">Stretched</div></div>
+<div class=c style="height: 100px"><div class="i v" style="left: 0; top: 0; width: 138px; height: 88px">Vertical in a grid area, one two three four</div><div class="i vl" style="left: 309px; top: 0; width: 20px; height: 53.375px">Aligned</div></div>
+<div class=c style="height: 160px"><div class=i style="left: 300px; top: 0; width: 188px; height: 58px">Horizontal in a vertical grid, one two three</div><div class=i style="left: 388px; top: 70px; width: 100px; height: 78px">Half the area</div></div>

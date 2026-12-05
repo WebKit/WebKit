@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<style>
+body { margin: 0; }
+.r { border: 2px solid blue; box-sizing: border-box; }
+.c { border: 2px solid green; margin-bottom: 4px; }
+</style>
+<!-- Blocks with explicit sizes instead of aspect-ratio boxes with percentage heights in grid, flex and table containers. -->
+<div class=c style="height: 50px"><div class=r style="width: 100px; height: 50px; margin: 0 auto"></div></div>
+<div class=c style="height: 50px"><div class=r style="width: 80px; height: 40px; margin: 0 auto"></div></div>
+<div class=c style="height: 40px"><div class=r style="width: 40px; height: 20px"></div></div>
+<div class=c style="display: inline-block; vertical-align: top; width: 4px; height: 30px"><div class=r style="width: 60px; height: 30px"></div></div>
+<div class=c style="height: 50px"><div class=r style="width: 80px; height: 40px"></div></div>
+<div class=c style="height: 50px"><div class=r style="width: 100px; height: 50px"></div></div>
+<table class=c style="height: 60px"><tr><td><div style="width: 8px; height: 50px"><div class=r style="width: 100px; height: 50px"></div></div></td></tr></table>
+<table class=c style="height: 60px"><tr><td><div style="width: 8px; height: 40px"><div class=r style="width: 80px; height: 40px"></div></div></td></tr></table>

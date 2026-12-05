@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 12px; margin: 4px; }
+div { position: absolute; }
+.float { width: 40px; height: 40px; border: 20px solid silver; padding: 6px; }
+.c { outline: 1px solid blue; }
+.v { writing-mode: vertical-rl; }
+</style>
+<!-- Floats with shapes replaced by absolutely positioned boxes, and the lines wrapping along the shapes by lines at explicit offsets. -->
+<div class=float style="left: 10px; top: 10px"></div>
+<div style="left: 4px; top: 4px">Lorem ipsum dolor sit amet, consectetur</div>
+<div style="left: 92px; top: 16px">adipiscing elit, sed do<br>eiusmod tempor incididunt<br>ut labore et dolore magna<br>aliqua.</div>
+<div class=float style="left: 106px; top: 114px; border-radius: 50%; border-width: 10px 30px"></div>
+<div style="left: 92px; top: 70px">Lorem ipsum dolor sit<br>amet, consectetur</div>
+<div style="left: 4px; top: 94px">adipiscing elit, sed do eiusmod tempor<br>incididunt ut labore et dolore magna aliqua.</div>
+<div class=float style="left: 10px; top: 130px; border-width: 16px"></div>
+<div class=v style="left: 88px; top: 124px; width: 12px">Lorem ipsum dolor sit amet, consectetur</div>
+<div class=v style="left: 52px; top: 206px; width: 36px">adipiscing elit, sed do<br>eiusmod tempor<br>incididunt.</div>
+<div class=c style="left: 4px; top: 4px; width: 220px; height: 60px"></div>
+<div class=c style="left: 4px; top: 70px; width: 220px; height: 48px"></div>
+<div class=c style="left: 4px; top: 124px; width: 96px; height: 200px"></div>

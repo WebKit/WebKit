@@ -1,0 +1,8 @@
+<!DOCTYPE html>
+<style>
+.root { display: flow-root; width: 300px; background: lightgray; }
+.p { writing-mode: vertical-rl; width: 18px; height: 40px; margin-left: 20px; background: lightblue; }
+</style>
+<!-- Vertical paragraphs with physical margins and explicit sizes; the selection text is written out. -->
+<div class="root"><div class="p">first</div><div class="p">second</div></div>
+<pre>"first\n\nsecond\n\n"</pre>

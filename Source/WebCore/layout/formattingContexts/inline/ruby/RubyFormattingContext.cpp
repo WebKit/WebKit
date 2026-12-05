@@ -187,19 +187,21 @@ static InlineLayoutUnit overhangableSpaceAdvance(const InlineDisplay::Box& adjac
     return TextUtil::width(*adjacentTextBox, adjacentDisplayBox.style().fontCascade(), whitespaceStart, whitespaceEnd, { }, TextUtil::UseTrailingWhitespaceMeasuringOptimization::No);
 }
 
-InlineLayoutUnit RubyFormattingContext::annotationBoxLogicalWidth(const Box& rubyBaseLayoutBox, InlineFormattingContext& inlineFormattingContext)
+InlineLayoutUnit RubyFormattingContext::annotationBoxLogicalWidth(const Box& rubyBaseLayoutBox, InlineFormattingContext& inlineFormattingContext, std::optional<IntrinsicWidthMode> intrinsicWidthMode)
 {
     ASSERT(rubyBaseLayoutBox.isRubyBase());
     CheckedPtr annotationBox = rubyBaseLayoutBox.associatedRubyAnnotationBox();
     if (!annotationBox)
         return { };
 
+    if (intrinsicWidthMode)
+        return inlineFormattingContext.formattingUtils().intrinsicMarginBoxWidth(*annotationBox, IntrinsicWidthMode::Maximum);
     inlineFormattingContext.integrationUtils().layoutWithFormattingContextForBox(*annotationBox);
 
     return inlineFormattingContext.geometryForBox(*annotationBox).marginBoxWidth();
 }
 
-InlineLayoutUnit RubyFormattingContext::baseEndAdditionalLogicalWidth(const Box& rubyBaseLayoutBox, const LineRunList& lineRuns, const InlineContentBreaker::ContinuousContent::RunList& candidateRuns, InlineFormattingContext& inlineFormattingContext)
+InlineLayoutUnit RubyFormattingContext::baseEndAdditionalLogicalWidth(const Box& rubyBaseLayoutBox, const LineRunList& lineRuns, const InlineContentBreaker::ContinuousContent::RunList& candidateRuns, InlineFormattingContext& inlineFormattingContext, std::optional<IntrinsicWidthMode> intrinsicWidthMode)
 {
     ASSERT(rubyBaseLayoutBox.isRubyBase());
     if (hasInterlinearAnnotation(rubyBaseLayoutBox)) {
@@ -207,10 +209,10 @@ InlineLayoutUnit RubyFormattingContext::baseEndAdditionalLogicalWidth(const Box&
         // Let's adjust the inline box end width to accomodate such overflowing interlinear annotations.
         auto rubyBaseContentWidth = baseLogicalWidthFromRubyBaseEnd(rubyBaseLayoutBox, lineRuns, candidateRuns);
         ASSERT(rubyBaseContentWidth >= 0);
-        return std::max(0.f, annotationBoxLogicalWidth(rubyBaseLayoutBox, inlineFormattingContext) - rubyBaseContentWidth);
+        return std::max(0.f, annotationBoxLogicalWidth(rubyBaseLayoutBox, inlineFormattingContext, intrinsicWidthMode) - rubyBaseContentWidth);
     }
     // While inter-character annotations don't participate in inline layout, they take up space.
-    return annotationBoxLogicalWidth(rubyBaseLayoutBox, inlineFormattingContext);
+    return annotationBoxLogicalWidth(rubyBaseLayoutBox, inlineFormattingContext, intrinsicWidthMode);
 }
 
 size_t RubyFormattingContext::applyRubyAlignOnBaseContent(size_t rubyBaseStart, Line& line, HashMap<const Box*, InlineLayoutUnit>& alignmentOffsetList, InlineFormattingContext& inlineFormattingContext)

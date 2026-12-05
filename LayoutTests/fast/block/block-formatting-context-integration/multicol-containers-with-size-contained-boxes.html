@@ -1,0 +1,8 @@
+<!DOCTYPE html>
+<style>
+body { font: 16px/20px sans-serif; }
+.mc { border: 2px solid blue; margin: 8px 0; width: 360px; columns: 2; column-gap: 10px; }
+</style>
+<div class="mc">Text before the box.<div style="contain: size; height: 20px; background-color: lightgray"><div style="height: 100px; width: 50px; background-color: green"></div></div>Text after the box with size containment, whose overflow the columns make room for.</div>
+<div class="mc"><div style="height: 30px; background-color: lightgray"></div><div><div style="contain: size; display: flex; height: 10px"><div style="height: 80px; width: 50px; background-color: orange"></div></div></div>A flex container with size containment in a block.</div>
+<div class="mc"><div style="height: 20px; background-color: lightgray"></div><div style="contain: size; float: left; width: 30px; height: 10px; border: 1px solid red"><div style="height: 40px; width: 20px; background-color: blue"></div></div><div style="height: 10px; background-color: lightgray"></div></div>

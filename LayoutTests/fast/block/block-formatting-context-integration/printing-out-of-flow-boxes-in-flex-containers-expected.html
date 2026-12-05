@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<style>
+body { margin: 0; font: 16px/20px sans-serif; }
+.pg { position: relative; height: 799px; contain: size; break-before: page; }
+.pg > div { position: absolute; }
+</style>
+<!-- One page-sized box per page; the out-of-flow box is an empty bordered box overflowing into the next page, with its lines in positioned boxes per page. -->
+<div class=pg style="break-before: auto"><div style="top: 508px; left: 8px; width: 1048px; height: 40px; border: 1px solid orange"></div><div style="top: 539px; left: 29px; width: 300px; height: 319px; border: 1px solid green"></div><div style="top: 540px; left: 30px; width: 300px">Out-of-flow box in a flex container whose content continues on the next page.<br>2<br>3<br>4<br>5<br>6<br>7<br>8<br>9<br>10<br>11</div></div>
+<div class=pg><div style="top: 0; left: 30px">12<br>13<br>14</div></div>
+<script>
+if (window.testRunner)
+    testRunner.setPrinting();
+</script>

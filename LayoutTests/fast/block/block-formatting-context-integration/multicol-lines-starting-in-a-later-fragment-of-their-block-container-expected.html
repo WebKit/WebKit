@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<style>
+body { margin: 0; font-family: -apple-system; font-size: 10px; line-height: 12px; }
+.mc { width: 180px; height: 120px; border: 1px solid; float: left; margin: 0 6px 6px 0; }
+/* No columns or floats: float pieces and the text of each column are positioned at the column offsets. They paint
+   after both containers, like the column content does. */
+.mc > div { position: absolute; top: 1px; width: 56px; }
+.mc > .f { background-color: rgba(0, 128, 0, 0.3); }
+</style>
+<div class=mc><div class=f style="left: 1px; top: 51px; width: 64px; height: 70px"></div><div class=f style="left: 63px; width: 64px; height: 120px"></div><div class=f style="left: 125px; width: 64px; height: 7px"></div><div style="left: 125px; top: 8px">Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor</div><div style="left: 187px">incididunt ut labore. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod</div><div style="left: 249px">tempor incididunt ut labore. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do</div><div style="left: 311px">eiusmod tempor incididunt ut labore.</div></div>
+<div class=mc><div class=f style="left: 189px; top: 101px; height: 20px"></div><div class=f style="left: 251px; height: 120px"></div><div style="left: 313px">Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt</div><div style="left: 375px">ut labore.<br>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor</div><div style="left: 437px">incididunt ut labore. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod</div><div style="left: 499px">tempor incididunt ut labore.</div></div>

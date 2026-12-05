@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<style>
+body { margin: 0; }
+div { position: absolute; box-sizing: border-box; }
+.t { white-space: pre; font: normal 400 16px sans-serif; }
+</style>
+<!-- Static snapshot: every box fragment and line is an absolutely positioned box, no columns. -->
+<div style="left:0;top:0;width:800px;height:600px;overflow:hidden">
+<div style="left:8px;top:8px;width:364px;height:124px;border-top:2px solid rgb(0, 0, 255);border-right:2px solid rgb(0, 0, 255);border-bottom:2px solid rgb(0, 0, 255);border-left:2px solid rgb(0, 0, 255)"></div>
+<div style="left:8px;top:140px;width:364px;height:114px;border-top:2px solid rgb(0, 0, 255);border-right:2px solid rgb(0, 0, 255);border-bottom:2px solid rgb(0, 0, 255);border-left:2px solid rgb(0, 0, 255)"></div>
+<div style="left:8px;top:262px;width:364px;height:35px;border-top:2px solid rgb(0, 0, 255);border-right:2px solid rgb(0, 0, 255);border-bottom:2px solid rgb(0, 0, 255);border-left:2px solid rgb(0, 0, 255)"></div>
+<div style="left:10px;top:30px;width:175px;height:20px;background-color:rgb(211, 211, 211)"></div>
+<div style="left:10px;top:30px;width:50px;height:100px;background-color:rgb(0, 128, 0)"></div>
+<div class=t style="left:10px;top:10px;line-height:20px">Text before the box.</div>
+<div class=t style="left:10px;top:50px;line-height:20px">Text after the box with</div>
+<div class=t style="left:10px;top:70px;line-height:20px">size containment,</div>
+<div class=t style="left:10px;top:90px;line-height:20px">whose overflow the</div>
+<div class=t style="left:10px;top:110px;line-height:20px">columns make room for.</div>
+<div style="left:10px;top:142px;width:175px;height:30px;background-color:rgb(211, 211, 211)"></div>
+<div style="left:10px;top:172px;width:50px;height:80px;background-color:rgb(255, 165, 0)"></div>
+<div class=t style="left:10px;top:182px;line-height:20px">A flex container with</div>
+<div class=t style="left:10px;top:202px;line-height:20px">size containment in a</div>
+<div class=t style="left:10px;top:222px;line-height:20px">block.</div>
+<div style="left:10px;top:264px;width:175px;height:20px;background-color:rgb(211, 211, 211)"></div>
+<div style="left:10px;top:284px;width:175px;height:10px;background-color:rgb(211, 211, 211)"></div>
+<div style="left:195px;top:264px;width:32px;height:12px;border-top:1px solid rgb(255, 0, 0);border-right:1px solid rgb(255, 0, 0);border-bottom:1px solid rgb(255, 0, 0);border-left:1px solid rgb(255, 0, 0)"></div>
+<div style="left:196px;top:265px;width:20px;height:30px;background-color:rgb(0, 0, 255)"></div>
+<div style="left:381px;top:264px;width:20px;height:10px;background-color:rgb(0, 0, 255)"></div>
+</div>

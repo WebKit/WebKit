@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<style>
+body { font: 16px/20px sans-serif; }
+.flex { width: 400px; height: 100px; border: 2px solid blue; margin-bottom: 8px; }
+.item { position: absolute; border: 1px solid green; }
+</style>
+<!-- Flex items replaced by absolutely positioned boxes with explicit sizes, painted after all containers like the flex items. -->
+<div class="flex"></div>
+<div class="flex"></div>
+<div class="flex"></div>
+<div class="flex"></div>
+<div class="flex"></div>
+<div class="item" style="left: 16px; top: 14px; width: 186px; height: 90px"><div>First line of a stretched flex item.</div><div>More text that overflows the item.</div><div>And more.</div><div>And more.</div></div>
+<div class="item" style="left: 216px; top: 14px; width: 186px; height: 90px"><div>Text</div></div>
+<div style="position: absolute; left: 383px; top: 85px; width: 20px; height: 20px; background-color: orange"></div>
+<div class="item" style="left: 16px; top: 126px; width: 386px; height: 40px; overflow: hidden"><div style="height: 80px; background-color: lightgray">A clipped block in a column flex item.</div></div>
+<div class="item" style="left: 16px; top: 176px; width: 386px; height: 40px">Second</div>
+<div class="item" style="left: 16px; top: 238px; width: 186px; height: 70px"><div>A flex item whose content gives it its block size.</div><div style="height: 30px; background-color: lightgray"></div></div>
+<div class="item" style="left: 216px; top: 238px; width: 186px; height: 20px">Short</div>
+<div class="item" style="left: 16px; top: 350px; width: 186px; height: 30px; background-color: lightgreen">A flex item with size containment.</div>
+<div class="item" style="left: 216px; top: 350px; width: 186px; height: 0"></div>
+<div class="item" style="left: 16px; top: 462px; width: 86px; height: 40px; background-color: lightyellow">Fixed block size with more text than fits.</div>
+<div class="item" style="left: 116px; top: 462px; width: 86px; height: 70px; background-color: lightblue">Minimum</div>
+<div class="item" style="left: 216px; top: 462px; width: 86px; height: 30px; background-color: pink">A maximum block size with more text than fits.</div>
+<div class="item" style="left: 316px; top: 462px; width: 86px; height: 50px; background-color: lavender">Half</div>

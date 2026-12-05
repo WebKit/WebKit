@@ -26,22 +26,26 @@
 #include "RenderBlockFlow.h"
 
 #include "AXObjectCache.h"
+#include "BlockFormattingUtils.h"
+#include "BlockIntegrationUtils.h"
 #include "BlockStepSizing.h"
 #include "DocumentView.h"
 #include "Editor.h"
 #include "ElementInlines.h"
-#include "FloatingContext.h"
+#include "FontCascadeInlines.h"
 #include "FrameSelection.h"
 #include "HTMLInputElement.h"
 #include "HTMLTextAreaElement.h"
 #include "HitTestLocation.h"
 #include "InlineContentCache.h"
+#include "InlineContentConstrainer.h"
 #include "InlineIteratorBoxInlines.h"
 #include "InlineIteratorInlineBox.h"
 #include "InlineIteratorLineBoxInlines.h"
 #include "InlineIteratorLogicalOrderTraversal.h"
 #include "InlineIteratorTextBox.h"
 #include "InlineWalker.h"
+#include "LayoutIntegrationBlockLayout.h"
 #include "LayoutIntegrationLineLayout.h"
 #include "LayoutIntegrationUtils.h"
 #include "LayoutRepainter.h"
@@ -73,7 +77,6 @@
 #include "RenderMarquee.h"
 #include "RenderMultiColumnFlow.h"
 #include "RenderMultiColumnSet.h"
-#include "RenderMultiColumnSpannerPlaceholder.h"
 #include "RenderObjectInlines.h"
 #include "RenderTableCellInlines.h"
 #include "RenderText.h"
@@ -100,21 +103,10 @@ namespace WebCore {
 WTF_MAKE_TZONE_ALLOCATED_IMPL(RenderBlockFlow);
 WTF_MAKE_TZONE_ALLOCATED_IMPL(RenderBlockFlowRareData);
 
-bool RenderBlock::s_canPropagateFloatIntoSibling = false;
-
-struct SameSizeAsMarginInfo {
-    uint32_t bitfields : 16;
-    LayoutUnit margins[2];
-    LayoutUnit marginBeforeWithClearance;
-};
-
 static_assert(sizeof(MarginValues) == sizeof(LayoutUnit[4]), "MarginValues should stay small");
-static_assert(sizeof(RenderBlockFlow::MarginInfo) == sizeof(SameSizeAsMarginInfo), "MarginInfo should stay small");
 
 RenderBlockFlowRareData::RenderBlockFlowRareData(const RenderBlockFlow& block)
     : m_margins(positiveMarginBeforeDefault(block), negativeMarginBeforeDefault(block), positiveMarginAfterDefault(block), negativeMarginAfterDefault(block))
-    , m_lineBreakToAvoidWidow(-1)
-    , m_didBreakAtLineToAvoidWidow(false)
     , m_hasPercentageBasisForDescendants(false)
 {
 }
@@ -131,64 +123,6 @@ Layout::InlineContentCache& RenderBlockFlow::ensureInlineContentCache()
 void RenderBlockFlow::resetInlineContentCache()
 {
     m_inlineContentCache = nullptr;
-}
-
-// Our MarginInfo state used when laying out block children.
-RenderBlockFlow::MarginInfo::MarginInfo(const RenderBlockFlow& block, IgnoreScrollbarForAfterMargin ignoreScrollbarForAfterMargin)
-{
-    ASSERT(block.isRenderView() || block.parent());
-
-    m_canCollapseWithChildren = !block.createsNewFormattingContext() && !block.isRenderView();
-    m_canCollapseMarginBeforeWithChildren = m_canCollapseWithChildren && !block.borderAndPaddingBefore();
-
-    // We only collapse our bottom margin with our children's when our block size "behaves as auto"
-    // (CSS Sizing 3) - auto, an intrinsic keyword, an unresolveable stretch, or a cyclic percentage. A
-    // specified/resolvable height would risk odd visual effects when children overflow the parent yet
-    // still collapse with it. We also don't collapse if we have any bottom border/padding.
-    auto canCollapseMarginAfterWithChildren = [&]() -> bool {
-        if (!m_canCollapseWithChildren)
-            return false;
-
-        if (!block.logicalHeightBehavesAsAuto())
-            return false;
-        if (block.borderAndPaddingAfter())
-            return false;
-        // FIXME: Check if all callsites are supposed to take scrollbar into account here.
-        return ignoreScrollbarForAfterMargin == IgnoreScrollbarForAfterMargin::Yes || !block.scrollbarLogicalHeight();
-    };
-    m_canCollapseMarginAfterWithChildren = canCollapseMarginAfterWithChildren();
-
-    m_quirkContainer = block.isRenderTableCell() || block.isBody();
-
-    // A block-start margin that our containing block trims away must not be collapsed with our children's
-    // margins either, even though it is still part of our margin box. The side the containing block trims is
-    // expressed in its own writing mode, so it is only our block-start margin when we share that writing mode:
-    // for a block-opposing or perpendicular box it is a different edge, which does not seed the margins below.
-    auto blockStartMarginIsTrimmed = [&] {
-        if (block.isWritingModeRoot())
-            return false;
-        CheckedPtr containingBlock = dynamicDowncast<RenderBlockFlow>(block.parent());
-        return containingBlock && containingBlock->shouldTrimChildMargin(Style::MarginTrimSide::BlockStart, block);
-    };
-    auto canCollapseOwnMarginBeforeWithChildren = m_canCollapseMarginBeforeWithChildren && !blockStartMarginIsTrimmed();
-    m_positiveMargin = canCollapseOwnMarginBeforeWithChildren ? block.maxPositiveMarginBefore() : 0_lu;
-    m_negativeMargin = canCollapseOwnMarginBeforeWithChildren ? block.maxNegativeMarginBefore() : 0_lu;
-}
-
-RenderBlockFlow::MarginInfo::MarginInfo(bool canCollapseWithChildren, bool canCollapseMarginBeforeWithChildren, bool canCollapseMarginAfterWithChildren, bool quirkContainer, bool atBeforeSideOfBlock, bool atAfterSideOfBlock,  bool hasMarginBeforeQuirk, bool hasMarginAfterQuirk, bool determinedMarginBeforeQuirk, LayoutUnit positiveMargin, LayoutUnit negativeMargin, LayoutUnit marginBeforeWithClearance)
-    : m_canCollapseWithChildren(canCollapseWithChildren)
-    , m_canCollapseMarginBeforeWithChildren(canCollapseMarginBeforeWithChildren)
-    , m_canCollapseMarginAfterWithChildren(canCollapseMarginAfterWithChildren)
-    , m_quirkContainer(quirkContainer)
-    , m_atBeforeSideOfBlock(atBeforeSideOfBlock)
-    , m_atAfterSideOfBlock(atAfterSideOfBlock)
-    , m_hasMarginBeforeQuirk(hasMarginBeforeQuirk)
-    , m_hasMarginAfterQuirk(hasMarginAfterQuirk)
-    , m_determinedMarginBeforeQuirk(determinedMarginBeforeQuirk)
-    , m_positiveMargin(positiveMargin)
-    , m_negativeMargin(negativeMargin)
-    , m_marginBeforeWithClearance(marginBeforeWithClearance)
-{
 }
 
 RenderBlockFlow::RenderBlockFlow(Type type, Element& element, UniqueRef<Style::ComputedStyle>&& style, OptionSet<BlockFlowFlag> flags)
@@ -220,111 +154,6 @@ void RenderBlockFlow::willBeDestroyed()
 RenderMultiColumnFlow* RenderBlockFlow::multiColumnFlowSlowCase() const
 {
     return rareBlockFlowData()->m_multiColumnFlow.get();
-}
-
-RenderBlockFlow* RenderBlockFlow::previousSiblingWithOverhangingFloats(bool& parentHasFloats) const
-{
-    // Attempt to locate a previous sibling with overhanging floats. We skip any elements that are
-    // out of flow (like floating/positioned elements), and we also skip over any objects that may have shifted
-    // to avoid floats.
-    parentHasFloats = false;
-    for (RenderObject* sibling = previousSibling(); sibling; sibling = sibling->previousSibling()) {
-        if (auto* siblingBlock = dynamicDowncast<RenderBlockFlow>(*sibling)) {
-            if (!siblingBlock->avoidsFloats())
-                return siblingBlock;
-        }
-        if (sibling->isFloating())
-            parentHasFloats = true;
-    }
-    return nullptr;
-}
-
-void RenderBlockFlow::rebuildPlacedFloatsFromIntrudingFloats()
-{
-    if (protect(layoutContext())->isSkippedContentRootForLayout(*this)) {
-        if (containsFloats()) {
-            clearPlacedFloats();
-            for (CheckedRef descendant : descendantsOfType<RenderBlockFlow>(*this))
-                descendant->clearPlacedFloats();
-        }
-        return;
-    }
-
-    auto mayHaveStalePlacedFloats = [&] {
-        if (style().isSkippedRootOrSkippedContent())
-            return true;
-        if (auto wasSkipped = wasSkippedDuringLastLayoutDueToContentVisibility())
-            return *wasSkipped;
-        return false;
-    };
-    if (mayHaveStalePlacedFloats())
-        m_placedFloats = nullptr;
-
-    HashSet<CheckedPtr<RenderBox>> oldIntrudingFloatSet;
-
-    if (m_placedFloats) {
-        if (!childrenInline()) {
-            for (auto& floatItem : m_placedFloats->list()) {
-                CheckedRef floatBox = downcast<RenderBox>(*protect(floatItem.layoutBox())->rendererForIntegration());
-                if (!floatBox->isDescendantOf(this))
-                    oldIntrudingFloatSet.add(floatBox.ptr());
-            }
-        }
-        clearPlacedFloats();
-    }
-
-    // Inline blocks are covered by the isBlockLevelReplacedOrAtomicInline() check in the avoidFloats method.
-    if (avoidsFloats() || isDocumentElementRenderer() || isRenderView() || isFloatingOrOutOfFlowPositioned() || isRenderTableCell()) {
-        if (!oldIntrudingFloatSet.isEmpty())
-            markAllDescendantsWithFloatsForLayout();
-        return;
-    }
-
-    auto parentBlock = [&]() -> CheckedPtr<RenderBlockFlow> {
-        if (auto* blockFlowParent = dynamicDowncast<RenderBlockFlow>(parent()))
-            return blockFlowParent;
-        if (parent() && parent()->isInlineBox())
-            return dynamicDowncast<RenderBlockFlow>(protect(parent())->containingBlock());
-        // We should not process floats if the parent node is not a RenderBlock. Otherwise, we will add
-        // floats in an invalid context. This will cause a crash arising from a bad cast on the parent.
-        // See <rdar://problem/8049753>, where float property is applied on a text node in a SVG.
-        return { };
-    }();
-    if (!parentBlock)
-        return;
-
-    // First add in floats from the parent. Self-collapsing blocks let their parent track any floats that intrude into
-    // them (as opposed to floats they contain themselves) so check for those here too. If margin collapsing has moved
-    // us up past the top a previous sibling then we need to check for floats from the parent too.
-    bool parentHasFloats = false;
-    CheckedPtr previousBlock = previousSiblingWithOverhangingFloats(parentHasFloats);
-    LayoutUnit logicalTopOffset = logicalTop();
-    bool parentHasIntrudingFloats = !parentHasFloats && (!previousBlock  || previousBlock->isSelfCollapsingBlock() || previousBlock->logicalTop() > logicalTopOffset) && parentBlock->lowestFloatLogicalBottom() > logicalTopOffset;
-    if (parentHasFloats || parentHasIntrudingFloats)
-        addIntrudingFloats(parentBlock.get(), parentBlock.get(), parentBlock->logicalLeftOffsetForContent(), logicalTopOffset);
-
-    // Add overhanging floats from the previous RenderBlock, but only if it has a float that intrudes into our space.    
-    if (previousBlock) {
-        logicalTopOffset -= previousBlock->logicalTop();
-        if (previousBlock->lowestFloatLogicalBottom() > logicalTopOffset)
-            addIntrudingFloats(previousBlock, parentBlock.get(), 0, logicalTopOffset);
-    }
-
-    if (!childrenInline() && !oldIntrudingFloatSet.isEmpty()) {
-        // If there are previously intruding floats that no longer intrude, then children with floats
-        // should also get layout because they might need their float lists cleared.
-        if (m_placedFloats->list().size() < oldIntrudingFloatSet.size())
-            markAllDescendantsWithFloatsForLayout();
-        else {
-            for (auto& floatItem : m_placedFloats->list()) {
-                oldIntrudingFloatSet.remove(&downcast<RenderBox>(*protect(floatItem.layoutBox())->rendererForIntegration()));
-                if (oldIntrudingFloatSet.isEmpty())
-                    break;
-            }
-            if (!oldIntrudingFloatSet.isEmpty())
-                markAllDescendantsWithFloatsForLayout();
-        }
-    }
 }
 
 void RenderBlockFlow::adjustIntrinsicLogicalWidthsForColumns(LayoutUnit& minLogicalWidth, LayoutUnit& maxLogicalWidth) const
@@ -370,10 +199,8 @@ std::pair<LayoutUnit, LayoutUnit> RenderBlockFlow::computeIntrinsicLogicalWidths
             maxLogicalWidth = width.value();
             needAdjustIntrinsicLogicalWidthsForColumns = false;
         }
-    } else if (childrenInline())
-        std::tie(minLogicalWidth, maxLogicalWidth) = computeInlineIntrinsicLogicalWidths();
-    else
-        std::tie(minLogicalWidth, maxLogicalWidth) = computeBlockIntrinsicLogicalWidths();
+    } else
+        std::tie(minLogicalWidth, maxLogicalWidth) = LayoutIntegration::BlockLayout::computeIntrinsicInlineSizes(*this);
 
     maxLogicalWidth = std::max(minLogicalWidth, maxLogicalWidth);
 
@@ -401,52 +228,11 @@ std::pair<LayoutUnit, LayoutUnit> RenderBlockFlow::computeIntrinsicLogicalWidths
     return { minLogicalWidth + scrollbarWidth, maxLogicalWidth + scrollbarWidth };
 }
 
-bool RenderBlockFlow::recomputeLogicalWidthAndColumnWidth()
-{
-    bool changed = recomputeLogicalWidth();
-
-    LayoutUnit oldColumnWidth = computedColumnWidth();
-    computeColumnCountAndWidth();
-    
-    return changed || oldColumnWidth != computedColumnWidth();
-}
-
 LayoutUnit RenderBlockFlow::columnGap() const
 {
     if (style().columnGap().isNormal())
         return LayoutUnit(style().fontDescription().usedSize()); // "1em" is recommended as the normal gap setting. Matches <p> margins.
     return Style::evaluate<LayoutUnit>(style().columnGap(), contentBoxLogicalWidth(), style().usedZoomForLength());
-}
-
-void RenderBlockFlow::computeColumnCountAndWidth()
-{
-    // Calculate our column width and column count.
-    // FIXME: Can overflow on fast/block/float/float-not-removed-from-next-sibling4.html, see https://bugs.webkit.org/show_bug.cgi?id=68744
-    unsigned desiredColumnCount = 1;
-    LayoutUnit desiredColumnWidth = contentBoxLogicalWidth();
-
-    // For now, we don't support multi-column layouts when printing, since we have to do a lot of work for proper pagination.
-    if (document().paginated() || (style().columnCount().isAuto() && style().columnWidth().isAuto()) || !style().hasInlineColumnAxis()) {
-        setComputedColumnCountAndWidth(desiredColumnCount, desiredColumnWidth);
-        return;
-    }
-
-    LayoutUnit availWidth = desiredColumnWidth;
-    LayoutUnit colGap = columnGap();
-    LayoutUnit colWidth = std::max(1_lu, Style::evaluate<LayoutUnit>(style().columnWidth().tryLength().value_or(0_css_px), style().usedZoomForLength()));
-    unsigned colCount = std::max<unsigned>(1, style().columnCount().tryValue().value_or(1).value);
-
-    if (style().columnWidth().isAuto() && !style().columnCount().isAuto()) {
-        desiredColumnCount = colCount;
-        desiredColumnWidth = std::max<LayoutUnit>(0, (availWidth - ((desiredColumnCount - 1) * colGap)) / desiredColumnCount);
-    } else if (!style().columnWidth().isAuto() && style().columnCount().isAuto()) {
-        desiredColumnCount = std::max<unsigned>(1, ((availWidth + colGap) / (colWidth + colGap)).toUnsigned());
-        desiredColumnWidth = ((availWidth + colGap) / desiredColumnCount) - colGap;
-    } else {
-        desiredColumnCount = std::max<unsigned>(std::min(colCount, ((availWidth + colGap) / (colWidth + colGap)).toUnsigned()), 1);
-        desiredColumnWidth = ((availWidth + colGap) / desiredColumnCount) - colGap;
-    }
-    setComputedColumnCountAndWidth(desiredColumnCount, desiredColumnWidth);
 }
 
 bool RenderBlockFlow::willCreateColumns() const
@@ -505,257 +291,48 @@ void RenderBlockFlow::setChildrenInline(bool value)
     RenderBlock::setChildrenInline(value);
 }
 
-void RenderBlockFlow::layoutBlockWithNoChildren()
-{
-    ASSERT(!firstChild());
-
-    // Empty block containers produce empty formatting lines which may affect trim-start/end.
-    auto textBoxTrimmer = TextBoxTrimmer { *this };
-    auto repainter = LayoutRepainter { *this };
-
-    // FIXME: Instead of taking floats from previous sibling and forwarding them to next unconditionally, we should completely skip these empty block containers.
-    rebuildPlacedFloatsFromIntrudingFloats();
-
-    auto computeInlineAxisSize =[&] {
-        updateLogicalWidth();
-    };
-    computeInlineAxisSize();
-
-    auto computeBlockAxisSize =[&] {
-        auto& style = this->style();
-
-        if (!is<RenderTableCell>(*this)) {
-            initMaxMarginValues();
-            setHasMarginBeforeQuirk(style.marginBefore().hasQuirk());
-            setHasMarginAfterQuirk(style.marginAfter().hasQuirk());
-        }
-        setLogicalHeight(borderAndPaddingLogicalHeight() + scrollbarLogicalHeight() + (hasLineIfEmpty() ? lineHeight() : 0_lu));
-        updateLogicalHeight();
-    };
-    computeBlockAxisSize();
-
-    auto computeOverflow = [&] {
-        clearOverflow();
-        addVisualEffectOverflow();
-        addVisualOverflowFromTheme();
-    };
-    computeOverflow();
-
-    auto updateLayerProperties = [&] {
-        updateLayerTransform();
-    };
-    if (hasLayer())
-        updateLayerProperties();
-
-    repainter.repaintAfterLayout();
-}
-
-void RenderBlockFlow::layoutBlock(RelayoutChildren relayoutChildren, LayoutUnit pageLogicalHeight)
+void RenderBlockFlow::layoutBlock(RelayoutChildren relayoutChildren, LayoutUnit)
 {
     ASSERT(needsLayout());
+    LayoutIntegration::BlockLayout::layoutBlockContainer(*this, relayoutChildren);
+}
 
-    if (relayoutChildren == RelayoutChildren::No && simplifiedLayout())
+void RenderBlockFlow::repaintInlineContentAfterLayout(LayoutUnit repaintLogicalTop, LayoutUnit repaintLogicalBottom)
+{
+    if (repaintLogicalTop == repaintLogicalBottom || (usedStyle().visibility() != UsedVisibility::Visible && !enclosingLayer()->hasVisibleContent()))
         return;
 
-    auto isPaginated = [&] {
-        // FIXME: RenderMarquee::computePosition may trigger layout by calling min/maxContentLogicalWidthContribution during didLayout.
-        if (auto* layoutState = view().frameView().layoutContext().layoutState())
-            return layoutState->isPaginated();
-        return false;
-    }();
-
-    if (!firstChild() && !isPaginated && !is<RenderMultiColumnSet>(*this) && (parent() && parent()->isBlockContainer()))
-        return layoutBlockWithNoChildren();
-
-    LayoutRepainter repainter(*this);
-
-    // Before computing our logical width, dirty the preferred widths of any percent-height
-    // descendants with intrinsic aspect ratios. Our height may have changed, and those
-    // descendants' preferred widths depend on our height transitively (via height: % and
-    // aspect ratio). This must happen before recomputeLogicalWidthAndColumnWidth() so that
-    // a shrink-to-fit width (e.g., a float) picks up the updated preferred widths. Descendants that resolve their
-    // percentage against a basis that hasn't changed since they were last dirtied are left alone.
-    dirtyForLayoutFromPercentageHeightDescendantsIfBasisChanged();
-
-    if (recomputeLogicalWidthAndColumnWidth())
-        relayoutChildren = RelayoutChildren::Yes;
-
-    if (auto* layoutState = view().frameView().layoutContext().layoutState(); layoutState && layoutState->legacyLineClamp() && !isFieldset())
-        relayoutChildren = RelayoutChildren::Yes;
-
-    rebuildPlacedFloatsFromIntrudingFloats();
-
-    LayoutUnit previousHeight = logicalHeight();
-    // FIXME: should this start out as borderAndPaddingLogicalHeight() + scrollbarLogicalHeight(),
-    // for consistency with other render classes?
-    resetLogicalHeightBeforeLayoutIfNeeded();
-
-    bool pageLogicalHeightChanged = false;
-    checkForPaginationLogicalHeightChange(relayoutChildren, pageLogicalHeight, pageLogicalHeightChanged);
-
-    LayoutUnit repaintLogicalTop;
-    LayoutUnit repaintLogicalBottom;
-    LayoutUnit maxFloatLogicalBottom;
-    LayoutUnit pageRemaining;
-    const Style::ComputedStyle& styleToUse = style();
-    do {
-        LayoutStateMaintainer statePusher(*this, locationOffset(), isTransformed() || hasReflection() || styleToUse.writingMode().isBlockFlipped(), pageLogicalHeight, pageLogicalHeightChanged);
-
-        preparePaginationBeforeBlockLayout(relayoutChildren);
-        if (isPaginated)
-            pageRemaining = pageLogicalHeightForOffset(0_lu);
-
-        // We use four values, maxTopPos, maxTopNeg, maxBottomPos, and maxBottomNeg, to track
-        // our current maximal positive and negative margins. These values are used when we
-        // are collapsed with adjacent blocks, so for example, if you have block A and B
-        // collapsing together, then you'd take the maximal positive margin from both A and B
-        // and subtract it from the maximal negative margin from both A and B to get the
-        // true collapsed margin. This algorithm is recursive, so when we finish layout()
-        // our block knows its current maximal positive/negative values.
-        //
-        // Start out by setting our margin values to our current margins. Table cells have
-        // no margins, so we don't fill in the values for table cells.
-        bool isCell = isRenderTableCell();
-        if (!isCell) {
-            initMaxMarginValues();
-
-            setHasMarginBeforeQuirk(styleToUse.marginBefore().hasQuirk());
-            setHasMarginAfterQuirk(styleToUse.marginAfter().hasQuirk());
-            setPaginationStrut(0);
-        }
-        if (!firstChild() && !isAnonymousBlock())
-            setChildrenInline(true);
-        dirtyForLayoutFromPercentageHeightDescendantsIfBasisChanged();
-        layoutInFlowChildren(relayoutChildren, previousHeight, repaintLogicalTop, repaintLogicalBottom, maxFloatLogicalBottom);
-        // Expand our intrinsic height to encompass floats.
-        LayoutUnit toAdd = borderAndPaddingAfter() + scrollbarLogicalHeight();
-        if (lowestFloatLogicalBottom() > (logicalHeight() - toAdd) && createsNewFormattingContext() && !establishesLineClampContainer())
-            setLogicalHeight(lowestFloatLogicalBottom() + toAdd);
-        if (shouldBreakAtLineToAvoidWidow()) {
-            setEverHadLayout();
-            continue;
-        }
-        break;
-    } while (true);
-
-    if (relayoutForPagination()) {
-        ASSERT(!shouldBreakAtLineToAvoidWidow());
-        return;
+    // FIXME: We could tighten up the left and right invalidation points if the inline content layout filled them in based off the particular lines
+    // it had to lay out. We wouldn't need the hasNonVisibleOverflow() hack in that case either.
+    LayoutUnit repaintLogicalLeft = logicalLeftVisualOverflow();
+    LayoutUnit repaintLogicalRight = logicalRightVisualOverflow();
+    if (hasNonVisibleOverflow()) {
+        // If we have clipped overflow, we should use layout overflow as well, since visual overflow from lines didn't propagate to our block's overflow.
+        // Note the old code did this as well but even for overflow:visible. The addition of hasNonVisibleOverflow() at least tightens up the hack a bit.
+        // The inline content layout should compute the entire repaint rect.
+        repaintLogicalLeft = std::min(repaintLogicalLeft, logicalLeftLayoutOverflow());
+        repaintLogicalRight = std::max(repaintLogicalRight, logicalRightLayoutOverflow());
     }
 
-    // Calculate our new height.
-    LayoutUnit oldHeight = logicalHeight();
-    auto afterPaddingEdge = paddingBoxLogicalBottom();
+    LayoutRect repaintRect;
+    if (isHorizontalWritingMode())
+        repaintRect = LayoutRect(repaintLogicalLeft, repaintLogicalTop, repaintLogicalRight - repaintLogicalLeft, repaintLogicalBottom - repaintLogicalTop);
+    else
+        repaintRect = LayoutRect(repaintLogicalTop, repaintLogicalLeft, repaintLogicalBottom - repaintLogicalTop, repaintLogicalRight - repaintLogicalLeft);
 
-    updateLogicalHeight();
-    LayoutUnit newHeight = logicalHeight();
+    if (hasNonVisibleOverflow()) {
+        // Adjust repaint rect for scroll offset
+        repaintRect.moveBy(-scrollPosition());
 
-    auto undoBottomMarginCollapsingIfMinHeightApplied = [&] {
-        // When min-height increases the block's height beyond the auto height, the last
-        // child's bottom margin can no longer collapse through the parent (CSS2 8.3.1).
-        // Reset the propagated after-margin to just the parent's own margin.
-        if (newHeight <= oldHeight || !style().logicalHeight().isAuto())
-            return;
-        auto& logicalMinHeight = style().logicalMinHeight();
-        if (logicalMinHeight.isAuto() || logicalMinHeight.isPossiblyZero())
-            return;
-        setMaxMarginAfterValues(std::max(0_lu, marginAfter(writingMode())), std::max(0_lu, -marginAfter(writingMode())));
-    };
-    undoBottomMarginCollapsingIfMinHeightApplied();
-
-    LayoutUnit alignContentShift;
-    auto shouldApplyAlignContent = [&] {
-        // Alignment isn't supported when fragmenting.
-        if (isPaginated && pageRemaining <= newHeight)
-            return false;
-        // Table cell alignment is handled in RenderTableCell::computeIntrinsicPadding.
-        if (isRenderTableCell())
-            return false;
-        return !is<HTMLInputElement>(element());
-    };
-    if (shouldApplyAlignContent()) {
-        alignContentShift = shiftForAlignContent(oldHeight, repaintLogicalTop, repaintLogicalBottom);
-        afterPaddingEdge += alignContentShift;
-        if (alignContentShift < 0)
-            ensureRareBlockFlowData().m_alignContentShift = alignContentShift;
-    } else if (hasRareBlockFlowData())
-        rareBlockFlowData()->m_alignContentShift = { };
-
-    {
-        // FIXME: This could be removed once relayoutForPagination() either stop recursing or we manage to
-        // re-order them.
-        LayoutStateMaintainer statePusher(*this, locationOffset(), isTransformed() || hasReflection() || styleToUse.writingMode().isBlockFlipped(), pageLogicalHeight, pageLogicalHeightChanged);
-
-        if (oldHeight != newHeight) {
-            if (oldHeight > newHeight && maxFloatLogicalBottom > newHeight && !childrenInline()) {
-                // One of our children's floats may have become an overhanging float for us. We need to look for it.
-                for (auto& blockFlow : childrenOfType<RenderBlockFlow>(*this)) {
-                    if (blockFlow.isFloatingOrOutOfFlowPositioned())
-                        continue;
-                    if (blockFlow.lowestFloatLogicalBottom() + blockFlow.logicalTop() > newHeight)
-                        addOverhangingFloats(blockFlow);
-                }
-            }
-        }
-
-        // Add overflow from children (unless we're multi-column, since in that case all our child overflow is clipped anyway).
-        auto contentArea = blockStartRelativeContentBoxRect();
-        if (writingMode().isHorizontal())
-            contentArea.shiftMaxYEdgeTo(afterPaddingEdge - paddingAfter());
-        else
-            contentArea.shiftMaxXEdgeTo(afterPaddingEdge - paddingAfter());
-        updateInFlowDescendantTransformsAfterLayout();
-        computeInFlowOverflow(contentArea, isHorizontalWritingMode() ? ComputeOverflowOptions::MarginsExtendContentAreaX : ComputeOverflowOptions::MarginsExtendContentAreaY);
-
-        if (isDocumentElementRenderer() || previousHeight != newHeight || alignContentShift)
-            layoutOutOfFlowBoxes(RelayoutChildren::Yes);
-        else
-            layoutOutOfFlowBoxes(relayoutChildren);
-        addOverflowFromOutOfFlowBoxes();
+        // Don't allow this rect to spill out of our overflow box.
+        repaintRect.intersect(LayoutRect(LayoutPoint(), borderBoxSize()));
     }
 
-    auto* state = view().frameView().layoutContext().layoutState();
-    if (state && state->pageLogicalHeight())
-        setPageLogicalOffset(state->pageLogicalOffset(this, logicalTop()));
-
-    updateLayerTransform();
-
-    // FIXME: This repaint logic should be moved into a separate helper function!
-    // Repaint with our new bounds if they are different from our old bounds.
-    bool didFullRepaint = repainter.repaintAfterLayout();
-    if (!didFullRepaint && repaintLogicalTop != repaintLogicalBottom && (usedStyle().visibility() == UsedVisibility::Visible || enclosingLayer()->hasVisibleContent())) {
-        // FIXME: We could tighten up the left and right invalidation points if we let layoutInlineChildren fill them in based off the particular lines
-        // it had to lay out. We wouldn't need the hasNonVisibleOverflow() hack in that case either.
-        LayoutUnit repaintLogicalLeft = logicalLeftVisualOverflow();
-        LayoutUnit repaintLogicalRight = logicalRightVisualOverflow();
-        if (hasNonVisibleOverflow()) {
-            // If we have clipped overflow, we should use layout overflow as well, since visual overflow from lines didn't propagate to our block's overflow.
-            // Note the old code did this as well but even for overflow:visible. The addition of hasNonVisibleOverflow() at least tightens up the hack a bit.
-            // layoutInlineChildren should be patched to compute the entire repaint rect.
-            repaintLogicalLeft = std::min(repaintLogicalLeft, logicalLeftLayoutOverflow());
-            repaintLogicalRight = std::max(repaintLogicalRight, logicalRightLayoutOverflow());
-        }
-        
-        LayoutRect repaintRect;
-        if (isHorizontalWritingMode())
-            repaintRect = LayoutRect(repaintLogicalLeft, repaintLogicalTop, repaintLogicalRight - repaintLogicalLeft, repaintLogicalBottom - repaintLogicalTop);
-        else
-            repaintRect = LayoutRect(repaintLogicalTop, repaintLogicalLeft, repaintLogicalBottom - repaintLogicalTop, repaintLogicalRight - repaintLogicalLeft);
-
-        if (hasNonVisibleOverflow()) {
-            // Adjust repaint rect for scroll offset
-            repaintRect.moveBy(-scrollPosition());
-
-            // Don't allow this rect to spill out of our overflow box.
-            repaintRect.intersect(LayoutRect(LayoutPoint(), borderBoxSize()));
-        }
-
-        // Make sure the rect is still non-empty after intersecting for overflow above
-        if (!repaintRect.isEmpty()) {
-            repaintRectangle(repaintRect); // We need to do a partial repaint of our content.
-            if (hasReflection())
-                repaintRectangle(reflectedRect(repaintRect));
-        }
+    // Make sure the rect is still non-empty after intersecting for overflow above
+    if (!repaintRect.isEmpty()) {
+        repaintRectangle(repaintRect); // We need to do a partial repaint of our content.
+        if (hasReflection())
+            repaintRectangle(reflectedRect(repaintRect));
     }
 }
 
@@ -830,19 +407,24 @@ void RenderBlockFlow::dirtyForLayoutFromPercentageHeightDescendants()
 
 void RenderBlockFlow::dirtyForLayoutFromPercentageHeightDescendantsIfBasisChanged()
 {
+    // Without descendants the basis is not needed, and computing it walks up the containing blocks.
+    dirtyForLayoutFromPercentageHeightDescendantsIfBasisChanged(percentHeightDescendants() ? availableLogicalHeightForPercentageComputation() : std::nullopt);
+}
+
+bool RenderBlockFlow::dirtyForLayoutFromPercentageHeightDescendantsIfBasisChanged(std::optional<LayoutUnit> percentageBasis)
+{
     auto* descendants = percentHeightDescendants();
     if (!descendants) {
         // Descendants registered later resolve against the basis at that time, so forget the recorded one.
         if (hasRareBlockFlowData())
             rareBlockFlowData()->m_hasPercentageBasisForDescendants = false;
-        return;
+        return false;
     }
 
     // Skip the descendants that resolve against this block's percentage basis when it is unchanged since they were last
     // dirtied. Keep dirtying the ones that may depend on something else: those of table cells and of the RenderView (which
     // also holds stretch and -webkit-fill-available boxes that resolve against other blocks), those across a writing-mode
     // change, out-of-flow tables, and in quirks mode those that skipped a non-anonymous containing block.
-    auto percentageBasis = availableLogicalHeightForPercentageComputation();
     auto& rareData = ensureRareBlockFlowData();
     bool percentageBasisIsUnchanged = !isRenderTableCell() && !isRenderView() && rareData.m_hasPercentageBasisForDescendants && rareData.m_percentageBasisForDescendants == percentageBasis;
     rareData.m_percentageBasisForDescendants = percentageBasis;
@@ -865,69 +447,14 @@ void RenderBlockFlow::dirtyForLayoutFromPercentageHeightDescendantsIfBasisChange
         return false;
     };
 
+    auto didDirtyDescendant = false;
     for (CheckedRef descendant : *descendants) {
         if (percentageBasisIsUnchanged && resolvesOnlyAgainstPercentageBasis(descendant))
             continue;
         dirtyForLayoutFromPercentageHeightDescendant(descendant);
+        didDirtyDescendant = true;
     }
-}
-
-LayoutUnit RenderBlockFlow::shiftForAlignContent(LayoutUnit intrinsicLogicalHeight, LayoutUnit& repaintLogicalTop, LayoutUnit& repaintLogicalBottom)
-{
-    auto alignment = style().alignContent().resolve();
-
-    // Exit if no alignment necessary.
-    if (alignment.isNormal() || alignment.isStartward())
-        return 0_lu;
-
-    // Calculate alignment shift.
-    LayoutUnit computedLogicalHeight = logicalHeight();
-    LayoutUnit space = computedLogicalHeight - intrinsicLogicalHeight;
-    if (space <= 0) {
-        bool overflowIsSafe = (alignment.overflow() == OverflowAlignment::Default && !isScrollContainerY())
-            || alignment.overflow() == OverflowAlignment::Safe
-            || alignment.position() == ContentPosition::Normal;
-        if (overflowIsSafe)
-            return 0_lu; // Floored at zero; we're done
-    }
-    if (alignment.isCentered())
-        space = space / 2;
-
-    // Now shift all our content.
-    if (CheckedPtr inlineLayout = this->inlineLayout())
-        inlineLayout->shiftLinesByInBlockDirection(space);
-    else {
-        for (CheckedPtr child = firstChildBox(); child; child = child->nextSiblingBox()) {
-            // A float is in our float list too and moves with it below, so leave it alone here.
-            if (child->isFloating())
-                continue;
-            setLogicalTopForChild(*child, logicalTopForChild(*child) + space);
-            if (child->isOutOfFlowPositioned() && child->style().hasStaticBlockPosition(isHorizontalWritingMode())) {
-                ASSERT(child->layer());
-                child->layer()->setStaticBlockPosition(child->layer()->staticBlockPosition() + space);
-                child->setChildNeedsLayout(MarkingBehavior::OnlyThis);
-            }
-        }
-    }
-    if (m_placedFloats) {
-        auto shiftX = isHorizontalWritingMode() ? 0_lu : -space;
-        auto shiftY = isHorizontalWritingMode() ? space : 0_lu;
-        for (size_t index = 0; index < m_placedFloats->list().size(); ++index) {
-            m_placedFloats->moveOnBlockAxis(index, isHorizontalWritingMode() ? shiftY : shiftX);
-            // Only a float this container lays out moves with this container's content. Anything else in the list is a copy of an entry in another box's list.
-            CheckedRef floatBox = downcast<RenderBox>(*protect(m_placedFloats->list()[index].layoutBox())->rendererForIntegration());
-            if (floatBox->containingBlock() == this)
-                floatBox->move(shiftX, shiftY);
-        }
-    }
-
-    // Update repaint region.
-    if (space < 0_lu)
-        repaintLogicalTop += space;
-    else
-        repaintLogicalBottom += space;
-
-    return space;
+    return didDirtyDescendant;
 }
 
 bool RenderBlockFlow::establishesLineClampContainer() const
@@ -937,320 +464,15 @@ bool RenderBlockFlow::establishesLineClampContainer() const
     return LineClampUpdater::shouldDiscardOverflow(*this) && !multiColumnFlow();
 }
 
-static bool contentFitsWithinMaximumLines(const RenderBlockFlow& lineClampContainer)
-{
-    // The block ellipsis goes on the last formatted line of the block with the clamped line.
-    CheckedPtr<const RenderBlockFlow> blockWithClampedLine;
-    for (CheckedPtr<const RenderObject> descendant = &lineClampContainer; descendant; descendant = descendant->nextInPreOrder(&lineClampContainer)) {
-        auto* blockFlow = dynamicDowncast<RenderBlockFlow>(*descendant);
-        if (blockFlow && blockFlow->childrenInline() && blockFlow->inlineLayout() && blockFlow->inlineLayout()->hasEllipsisInBlockDirectionOnLastFormattedLine()) {
-            blockWithClampedLine = blockFlow;
-            break;
-        }
-    }
-    if (!blockWithClampedLine || !blockWithClampedLine->inlineLayout()->contentFitsWithinMaximumLines())
-        return false;
-    for (CheckedPtr<const RenderObject> renderer = blockWithClampedLine.get(); renderer && renderer != &lineClampContainer; renderer = renderer->parent()) {
-        CheckedPtr parent = renderer->parent();
-        if (parent->isInlineBox())
-            continue;
-        if (auto* blockFlow = dynamicDowncast<RenderBlockFlow>(*parent); blockFlow && blockFlow->childrenInline()) {
-            if (!blockFlow->inlineLayout() || !blockFlow->inlineLayout()->contentFitsWithinMaximumLines())
-                return false;
-            continue;
-        }
-        // "A point between two in-flow block-level sibling boxes in the line-clamp container's block formatting context."
-        // https://drafts.csswg.org/css-overflow-4/#line-clamp-containers
-        if (renderer->nextInFlowSibling())
-            return false;
-    }
-    return true;
-}
-
-void RenderBlockFlow::layoutInFlowChildren(RelayoutChildren relayoutChildren, LayoutUnit previousHeight, LayoutUnit& repaintLogicalTop, LayoutUnit& repaintLogicalBottom, LayoutUnit& maxFloatLogicalBottom)
-{
-    if (!firstChild()) {
-        // Empty block containers produce empty formatting lines which may affect trim-start/end.
-        auto textBoxTrimmer = TextBoxTrimmer { *this };
-
-        auto logicalHeight = borderAndPaddingLogicalHeight() + scrollbarLogicalHeight();
-        if (hasLineIfEmpty())
-            logicalHeight += lineHeight();
-        setLogicalHeight(logicalHeight);
-
-        repaintLogicalTop = { };
-        repaintLogicalBottom = { };
-        maxFloatLogicalBottom = { };
-        return;
-    }
-
-    // FIXME: We should bail out sooner when subtree layout entry point is _inside_ a skipped subtree.
-    if ((layoutContext().isSkippedContentRootForLayout(*this) || layoutContext().isSkippedContentForLayout(*this)) && !(isRenderMultiColumnFlow() || multiColumnFlow())) {
-        clearNeedsLayoutForSkippedContent();
-        return;
-    }
-
-    // With line-clamp, trim-end applies to the last line before the clamp point (see LineBoxBuilder::applyTextBoxTrimOnLineBoxIfNeeded).
-    auto didTrimEndAtClampPoint = false;
-    {
-        auto textBoxTrimmer = TextBoxTrimmer { *this };
-        auto lineClampUpdater = LineClampUpdater { *this };
-        auto layoutChildren = [&](RelayoutChildren relayoutChildren) {
-            childrenInline() ? layoutInlineChildren(relayoutChildren, previousHeight, repaintLogicalTop, repaintLogicalBottom) : layoutBlockChildren(relayoutChildren, maxFloatLogicalBottom);
-        };
-        // Content takes its lines off the line-clamp budget as it gets laid out, so content in this line-clamp container's formatting context can't be skipped over.
-        auto* layoutState = view().frameView().layoutContext().layoutState();
-        auto hasLineClamp = layoutState && layoutState->lineClamp();
-        layoutChildren(hasLineClamp ? RelayoutChildren::Yes : relayoutChildren);
-
-        auto relayoutContent = [&] {
-            rebuildPlacedFloatsFromIntrudingFloats();
-            for (CheckedRef descendant : descendantsOfType<RenderBox>(*this))
-                descendant->setNeedsLayout(MarkingBehavior::OnlyThis);
-            layoutChildren(RelayoutChildren::Yes);
-        };
-        auto clampAtAutoClampPointIfNeeded = [&] {
-            auto autoClampPoints = lineClampUpdater.autoClampPoints();
-            if (autoClampPoints.isEmpty())
-                return false;
-            // Laid out clamped, block-end margins may still take the line-clamp container past the block size limit (see LineClampUpdater::autoClampPoints).
-            // Then the clamp point is the previous one.
-            do {
-                lineClampUpdater.setAutoClampPoint(autoClampPoints.takeLast());
-                relayoutContent();
-            } while (!autoClampPoints.isEmpty() && !lineClampUpdater.fitsAutoClampBlockSizeLimit());
-            return true;
-        };
-        auto didClamp = clampAtAutoClampPointIfNeeded();
-        if (!didClamp && lineClampUpdater.isAutoLineClampRoot() && lineClampUpdater.hasConstrainedTextWrapContent()) {
-            // Nothing got truncated, but the content laid out as if 'text-wrap-style' were 'stable' "must be rebalanced", and
-            // "if this rebalancing would cause the logical height of the content to grow, the cutoff point must be reevaluated".
-            // https://drafts.csswg.org/css-overflow-4/#line-clamp
-            lineClampUpdater.setIsStableTextWrap(false);
-            relayoutContent();
-            clampAtAutoClampPointIfNeeded();
-        } else if (!didClamp && lineClampUpdater.isLineClampRoot() && contentFitsWithinMaximumLines(*this)) {
-            // Nothing gets clamped, but this is still a line-clamp container (e.g. its floats are clipped to its block-end content
-            // edge), so the content is laid out again with no limit on the number of lines instead of without line-clamp.
-            lineClampUpdater.setMaximumLines(std::numeric_limits<size_t>::max());
-            relayoutContent();
-        }
-        auto lineClamp = layoutState ? layoutState->lineClamp() : std::nullopt;
-        didTrimEndAtClampPoint = lineClamp && lineClamp->shouldTrimEndAtClampPoint && !lineClamp->maximumLines;
-    }
-
-    {
-        auto applyTextBoxTrimEndIfNeeded = [&] {
-            // The content after the clamp point is not rendered, and laying it out again here would not clamp it.
-            if (didTrimEndAtClampPoint)
-                return;
-            // With block children and blocks-inside-inline, there's no way to tell what the last formatted line is until after we finished laying out the subtree.
-            // Dirty the last formatted line (in the last IFC) and issue relayout with forcing trimming the last line if applicable.
-            if (CheckedPtr rootForLastFormattedLine = TextBoxTrimmer::lastInlineFormattingContextRootForTrimEnd(*this)) {
-                ASSERT(rootForLastFormattedLine != this);
-                // FIXME: We should be able to damage the last line only.
-                for (CheckedPtr<RenderBoxModelObject> ancestor = rootForLastFormattedLine; ancestor && ancestor != this; ancestor = ancestor->containingBlock())
-                    ancestor->setNeedsLayout(MarkingBehavior::OnlyThis);
-
-                auto textBoxTrimmer = TextBoxTrimmer { *this, *rootForLastFormattedLine };
-                childrenInline() ? layoutInlineChildren(RelayoutChildren::No, previousHeight, repaintLogicalTop, repaintLogicalBottom) : layoutBlockChildren(RelayoutChildren::No, maxFloatLogicalBottom);
-            }
-        };
-        applyTextBoxTrimEndIfNeeded();
-    }
-}
-
 static inline bool isSkippedContentRootOrSkippedContent(const RenderBlockFlow& blockFlow)
 {
     return isSkippedContentRoot(blockFlow) || blockFlow.isSkippedContent();
 }
 
-void RenderBlockFlow::layoutBlockChildren(RelayoutChildren relayoutChildren, LayoutUnit& maxFloatLogicalBottom)
-{
-    ASSERT(firstChild());
-
-    setLogicalHeight(borderAndPaddingBefore());
-    auto* layoutState = view().frameView().layoutContext().layoutState(); 
-
-    // The margin struct caches all our current margin collapsing state.
-    auto marginInfo = MarginInfo { *this, MarginInfo::IgnoreScrollbarForAfterMargin::No };
-
-    bool marginTrimBlockStartFromContainingBlock = layoutState->marginTrimBlockStart();
-    bool newMarginTrimBlockStartForSubtree = [&] {
-        if (style().marginTrim().contains(Style::MarginTrimSide::BlockStart))
-            return true;
-        if (!marginInfo.canCollapseMarginBeforeWithChildren() && marginTrimBlockStartFromContainingBlock)
-            return false;
-        return marginTrimBlockStartFromContainingBlock;
-    }();
-
-    layoutState->setMarginTrimBlockStart(newMarginTrimBlockStartForSubtree);
-    auto resetBlockStartMarginTrimming = WTF::makeScopeExit([&] {
-        layoutState->setMarginTrimBlockStart(marginTrimBlockStartFromContainingBlock);
-    });
-
-    // Fieldsets need to find their legend and position it inside the border of the object.
-    // The legend then gets skipped during normal layout. The same is true for ruby text.
-    // It doesn't get included in the normal layout process but is instead skipped.
-    layoutExcludedChildren(relayoutChildren);
-
-    LayoutUnit previousFloatLogicalBottom;
-    maxFloatLogicalBottom = 0;
-
-    RenderBox* next = firstChildBox();
-
-    while (next) {
-        RenderBox& child = *next;
-        next = child.nextSiblingBox();
-
-        if (child.isExcludedFromNormalLayout())
-            continue; // Skip this child, since it will be positioned by the specialized subclass (fieldsets and ruby runs).
-
-        if (layoutContext().isSkippedContentForLayout(child) && !(isRenderMultiColumnFlow() || multiColumnFlow())) {
-            ASSERT(child.isColumnSpanner());
-
-            child.clearNeedsLayout();
-            child.clearNeedsLayoutForSkippedContent();
-            continue;
-        }
-
-        updateBlockChildDirtyBitsBeforeLayout(relayoutChildren, child);
-
-        if (child.isOutOfFlowPositioned()) {
-            if (relayoutChildren == RelayoutChildren::Yes && PositionedLayoutConstraints::alignmentDependsOnStaticPositionRectangleSize(child))
-                child.setChildNeedsLayout(MarkingBehavior::OnlyThis);
-            child.containingBlock()->addOutOfFlowBox(child);
-            adjustOutOfFlowBlock(child, marginInfo);
-            continue;
-        }
-        if (child.isFloating()) {
-            auto markSiblingsIfIntrudingForLayout = [&] {
-                // Let's find out if this float box is (was) intruding to sibling boxes and mark them for layout accordingly. 
-                if (!child.selfNeedsLayout() || !child.everHadLayout()) {
-                    // At this point the float list is purged, we can't check whether
-                    // this is a new or an existing float in this block container.
-                    return;
-                }
-                for (auto* nextSibling = child.nextSibling(); nextSibling; nextSibling = nextSibling->nextSibling()) {
-                    CheckedPtr block = dynamicDowncast<RenderBlockFlow>(*nextSibling);
-                    if (!block)
-                        continue;
-                    if (block->avoidsFloats() && !block->shrinkToAvoidFloats())
-                        continue;
-                    if (isSkippedContentRootOrSkippedContent(*block) || block->containsFloat(child))
-                        block->markAllDescendantsWithFloatsForLayout();
-                }
-            };
-            LineClampUpdater::setIsForcedHidden(child, LineClampUpdater::isAfterClampPoint(child));
-            if (child.isForceHiddenByLineClamp()) {
-                LineClampUpdater::skipLayoutForForcedHidden(child);
-                continue;
-            }
-            child.setIsClippedByLineClamp(LineClampUpdater::isInsideLineClampContainer(child));
-            markSiblingsIfIntrudingForLayout();
-            insertFloatingBoxAndMarkForLayout(child, marginInfo);
-            continue;
-        }
-
-        // Lay out the child.
-        layoutBlockChild(child, marginInfo, previousFloatLogicalBottom, maxFloatLogicalBottom);
-
-        // What follows this child is after the clamp point.
-        if (auto* layoutState = view().frameView().layoutContext().layoutState(); layoutState && layoutState->lineClamp() && layoutState->lineClamp()->clampAfterBox == &child)
-            layoutState->setLineClamp(RenderLayoutState::LineClamp { 0, layoutState->lineClamp()->shouldDiscardOverflow, { }, false, false, layoutState->lineClamp()->shouldTrimEndAtClampPoint });
-    }
-    
-    if (style().marginTrim().contains(Style::MarginTrimSide::BlockEnd))
-        adjustBlockEndChildrenForMarginTrim();
-    // Now do the handling of the bottom of the block, adding in our bottom border/padding and
-    // determining the correct collapsed bottom margin information.
-    auto borderBoxLogicalHeight = handleAfterSideOfBlock(marginInfo, logicalHeight() - borderAndPaddingBefore());
-    setLogicalHeight(borderBoxLogicalHeight);
-}
-
-RenderBlockFlow::BlockPositionAndMargin RenderBlockFlow::layoutBlockChildFromInlineLayout(RenderBox& child, LayoutUnit contentHeight, MarginInfo marginInfo)
-{
-    // Render tree uses block height to track the child block layout position. Set it to the current position before calling layoutBlockChild.
-    setLogicalHeight(contentHeight);
-
-    auto* layoutState = view().frameView().layoutContext().layoutState();
-    auto applyMarginTrimBlockStartIfApplicable = [&]() -> std::optional<bool> {
-        if (!style().marginTrim().contains(Style::MarginTrimSide::BlockStart))
-            return { };
-        // Only a block that is still at the block-start edge has its margin trimmed; a preceding line or block has already cleared that state.
-        if (!marginInfo.canCollapseWithMarginBefore())
-            return { };
-        auto previousMarginTrimBlockStart = layoutState->marginTrimBlockStart();
-        layoutState->setMarginTrimBlockStart(true);
-        return previousMarginTrimBlockStart;
-    };
-    auto previousMarginTrimBlockStart = applyMarginTrimBlockStartIfApplicable();
-
-    auto previousFloatLogicalBottom = LayoutUnit { };
-    auto maxFloatLogicalBottom = LayoutUnit { };
-    layoutBlockChild(child, marginInfo, previousFloatLogicalBottom, maxFloatLogicalBottom);
-
-    if (previousMarginTrimBlockStart)
-        layoutState->setMarginTrimBlockStart(*previousMarginTrimBlockStart);
-
-    return { logicalTopForChild(child), logicalHeight(), marginInfo };
-}
-
-void RenderBlockFlow::adjustBlockEndChildrenForMarginTrim()
-{
-    ASSERT(style().marginTrim().contains(Style::MarginTrimSide::BlockEnd));
-    // FIXME: A preceding sibling's block-end margin collapses through a self-collapsing child to the block-end
-    // edge, so it is adjoining the trimmed edge and should be trimmed too, but it has already been accumulated
-    // into MarginInfo by the time we get here and still contributes to our block size when we cannot collapse
-    // with our children. The block-start edge handles the equivalent case with LayoutState::marginTrimBlockStart.
-    // The trimmed margins themselves are discarded by marginValuesForChild, but any self collapsing child
-    // at the block-end edge still needs its position adjusted to below the last non self-collapsing child in
-    // its containing block, so walk back up the container to find them.
-    // The children it positions are in flow, so their containing block is the block whose children it walks.
-    CheckedPtr<RenderBlockFlow> containingBlock = this;
-    CheckedPtr child = lastChildBox();
-    while (child) {
-        if (child->isExcludedFromNormalLayout() || !child->isInFlow()) {
-            child = child->previousSiblingBox();
-            continue;
-        }
-
-        if (child->isSelfCollapsingBlock()) {
-            containingBlock->setLogicalTopForChild(*child, containingBlock->logicalHeight());
-            child = child->previousSiblingBox();
-        }  else if (CheckedPtr nestedBlock = dynamicDowncast<RenderBlockFlow>(*child); nestedBlock && nestedBlock->isBlockContainer() && !nestedBlock->childrenInline() && !nestedBlock->style().marginTrim().contains(Style::MarginTrimSide::BlockEnd)) {
-            // The margins *inside* this nested block are protected so we should not introspect and try to trim any of them.
-            if (!MarginInfo { *nestedBlock }.canCollapseMarginAfterWithChildren())
-                break;
-
-            containingBlock = nestedBlock;
-            child = child->lastChildBox();
-        } else
-            // We hit another type of block child that doesn't apply to our search. We can just
-            // end the search since nothing before this block can affect the bottom margin of the outer one we are trimming for.
-            break;
-    }
-}
-
 void RenderBlockFlow::simplifiedNormalFlowLayout()
 {
-    if (!childrenInline()) {
-        RenderBlock::simplifiedNormalFlowLayout();
-        return;
-    }
-
-    for (InlineWalker walker(*this); !walker.atEnd(); walker.advance()) {
-        CheckedPtr renderer = walker.current();
-        if (CheckedPtr box = dynamicDowncast<RenderBox>(renderer); box && box->needsLayout() && !box->isOutOfFlowPositioned())
-            box->layout();
-        else if (isAnyOf<RenderText, RenderLineBreak>(renderer) || renderer->isInlineBox())
-            renderer->clearNeedsLayout();
-    }
-
-    if (auto* lineLayout = inlineLayout()) {
-        if (auto damageRect = lineLayout->updateOverflow())
-            repaintRectangle(*damageRect);
-    }
+    // The block formatting context lays out the content, which only has its overflow recomputed here.
+    LayoutIntegration::BlockLayout::simplifiedLayoutOfContent(*this);
 }
 
 void RenderBlockFlow::computeAndSetLineLayoutPath()
@@ -1267,227 +489,9 @@ LayoutIntegration::LineLayout& RenderBlockFlow::ensureInlineLayout()
     return *inlineLayout();
 }
 
-void RenderBlockFlow::layoutInlineChildren(RelayoutChildren relayoutChildren, LayoutUnit previousHeight, LayoutUnit& repaintLogicalTop, LayoutUnit& repaintLogicalBottom)
-{
-    layoutExcludedChildren(relayoutChildren);
-
-    computeAndSetLineLayoutPath();
-
-    layoutInlineContent(relayoutChildren, previousHeight, repaintLogicalTop, repaintLogicalBottom);
-}
-
-void RenderBlockFlow::performBlockStepSizing(RenderBox& child, LayoutUnit blockStepSizeForChild) const
-{
-    ASSERT(BlockStepSizing::childHasSupportedStyle(child.style()));
-
-    auto extraSpace = BlockStepSizing::computeExtraSpace(blockStepSizeForChild, logicalMarginBoxHeightForChild(child));
-    if (!extraSpace)
-        return;
-
-    switch (child.style().blockStepInsert()) {
-    case BlockStepInsert::MarginBox:
-        BlockStepSizing::distributeExtraSpaceToChildMargins(child, extraSpace, writingMode());
-        break;
-    case BlockStepInsert::ContentBox:
-        BlockStepSizing::distributeExtraSpaceToChildContentArea(child, extraSpace, writingMode());
-        break;
-    case BlockStepInsert::PaddingBox:
-        BlockStepSizing::distributeExtraSpaceToChildPadding(child, extraSpace, writingMode());
-        break;
-    }
-}
-
-void RenderBlockFlow::layoutBlockChild(RenderBox& child, MarginInfo& marginInfo, LayoutUnit& previousFloatLogicalBottom, LayoutUnit& maxFloatLogicalBottom)
-{
-    // This happens before the child's own layout, so its descendants are already up to date by the time it lays them out.
-    LineClampUpdater::setIsForcedHidden(child, LineClampUpdater::isAfterClampPoint(child));
-    if (child.isForceHiddenByLineClamp())
-        return LineClampUpdater::skipLayoutForForcedHidden(child);
-
-    LayoutUnit oldPosMarginBefore = maxPositiveMarginBefore();
-    LayoutUnit oldNegMarginBefore = maxNegativeMarginBefore();
-
-    // The child is a normal flow object. Compute the margins we will use for collapsing now.
-    child.computeAndSetBlockDirectionMargins(*this);
-
-    // Try to guess our correct logical top position. In most cases this guess will
-    // be correct. Only if we're wrong (when we compute the real logical top position)
-    // will we have to potentially relayout.
-    LayoutUnit estimateWithoutPagination;
-    LayoutUnit logicalTopEstimate = estimateLogicalTopPosition(child, marginInfo, estimateWithoutPagination);
-
-    // Cache our old rect so that we can dirty the proper repaint rects if the child moves.
-    LayoutRect oldRect = child.borderBoxRectInContainer();
-    LayoutUnit oldLogicalTop = logicalTopForChild(child);
-
-#if ASSERT_ENABLED
-    LayoutSize oldLayoutDelta = view().frameView().layoutContext().layoutDelta();
-#endif
-    // Position the child as though it didn't collapse with the top.
-    setLogicalTopForChild(child, logicalTopEstimate, ApplyLayoutDelta);
-    estimateFragmentRangeForBoxChild(child);
-
-    auto* childBlockFlow = dynamicDowncast<RenderBlockFlow>(child);
-    bool markDescendantsWithFloats = false;
-    if (logicalTopEstimate != oldLogicalTop && !child.avoidsFloats() && childBlockFlow && childBlockFlow->containsFloats())
-        markDescendantsWithFloats = true;
-    else if (logicalTopEstimate.mightBeSaturated()) [[unlikely]]
-        // logicalTopEstimate, returned by estimateLogicalTopPosition, might be saturated for
-        // very large elements. If it does the comparison with oldLogicalTop might yield a
-        // false negative as adding and removing margins, borders etc from a saturated number
-        // might yield incorrect results. If this is the case always mark for layout.
-        markDescendantsWithFloats = true;
-    else if (!child.avoidsFloats() || child.shrinkToAvoidFloats()) {
-        // If an element might be affected by the presence of floats, then always mark it for
-        // layout.
-        LayoutUnit fb = std::max(previousFloatLogicalBottom, lowestFloatLogicalBottom());
-        if (fb > logicalTopEstimate)
-            markDescendantsWithFloats = true;
-    }
-
-    if (childBlockFlow) {
-        if (markDescendantsWithFloats)
-            childBlockFlow->markAllDescendantsWithFloatsForLayout();
-        if (!child.isWritingModeRoot())
-            previousFloatLogicalBottom = std::max(previousFloatLogicalBottom, oldLogicalTop + childBlockFlow->lowestFloatLogicalBottom());
-    }
-
-    child.markForPaginationRelayoutIfNeeded();
-
-    bool childHadLayout = child.everHadLayout();
-    bool childNeededLayout = child.needsLayout();
-    if (childNeededLayout)
-        child.layout();
-
-    auto& childStyle = child.style();
-    if (auto blockStepSizeForChild = childStyle.blockStepSize().tryLength(); blockStepSizeForChild && BlockStepSizing::childHasSupportedStyle(childStyle))
-        performBlockStepSizing(child, Style::evaluate<LayoutUnit>(*blockStepSizeForChild, childStyle.usedZoomForLength()));
-
-    // Cache if we are at the top of the block right now.
-    bool atBeforeSideOfBlock = marginInfo.atBeforeSideOfBlock();
-
-    // Now determine the correct ypos based off examination of collapsing margin
-    // values.
-    LayoutUnit logicalTopBeforeClear = collapseMargins(child, marginInfo);
-
-    // Now check for clear.
-    LayoutUnit logicalTopAfterClear = clearFloatsIfNeeded(child, marginInfo, oldPosMarginBefore, oldNegMarginBefore, logicalTopBeforeClear);
-    
-    bool paginated = view().frameView().layoutContext().layoutState()->isPaginated();
-    if (paginated)
-        logicalTopAfterClear = adjustBlockChildForPagination(logicalTopAfterClear, estimateWithoutPagination, child, atBeforeSideOfBlock && logicalTopBeforeClear == logicalTopAfterClear);
-
-    setLogicalTopForChild(child, logicalTopAfterClear, ApplyLayoutDelta);
-
-    // Now we have a final top position. See if it really does end up being different from our estimate.
-    // clearFloatsIfNeeded can also mark the child as needing a layout even though we didn't move. This happens
-    // when collapseMargins dynamically adds overhanging floats because of a child with negative margins.
-    if (logicalTopAfterClear != logicalTopEstimate || child.needsLayout() || (paginated && childBlockFlow && childBlockFlow->shouldBreakAtLineToAvoidWidow())) {
-        if (child.shrinkToAvoidFloats()) {
-            // The child's width depends on the line width. When the child shifts to clear an item, its width can
-            // change (because it has more available line width). So mark the item as dirty.
-            child.setChildNeedsLayout(MarkingBehavior::OnlyThis);
-        }
-        
-        if (childBlockFlow) {
-            if (!child.avoidsFloats() && childBlockFlow->containsFloats())
-                childBlockFlow->markAllDescendantsWithFloatsForLayout();
-            child.markForPaginationRelayoutIfNeeded();
-        }
-    }
-
-    if (updateFragmentRangeForBoxChild(child))
-        child.setNeedsLayout(MarkingBehavior::OnlyThis);
-
-    // In case our guess was wrong, relayout the child.
-    child.layoutIfNeeded();
-
-    // We are no longer at the top of the block if we encounter a non-empty child.  
-    // This has to be done after checking for clear, so that margins can be reset if a clear occurred.
-    if (marginInfo.atBeforeSideOfBlock() && !child.isSelfCollapsingBlock()) {
-        marginInfo.setAtBeforeSideOfBlock(false);
-
-        if (auto* layoutState = frame().view()->layoutContext().layoutState(); layoutState && layoutState->marginTrimBlockStart())
-            layoutState->setMarginTrimBlockStart(false);
-    }
-    // Now place the child in the correct left position
-    determineLogicalLeftPositionForChild(child, ApplyLayoutDelta);
-
-    // Update our height now that the child has been placed in the correct position.
-    setLogicalHeight(logicalHeight() + logicalHeightForChildForFragmentation(child));
-
-    // If the child has overhanging floats that intrude into following siblings (or possibly out
-    // of this block), then the parent gets notified of the floats now.
-    if (childBlockFlow && childBlockFlow->containsFloats())
-        maxFloatLogicalBottom = std::max(maxFloatLogicalBottom, addOverhangingFloats(*childBlockFlow));
-
-    LayoutSize childOffset = child.location() - oldRect.location();
-    if (childOffset.width() || childOffset.height()) {
-        view().frameView().layoutContext().addLayoutDelta(childOffset);
-
-        // If the child moved, we have to repaint it as well as any floating/positioned
-        // descendants. An exception is if we need a layout. In this case, we know we're going to
-        // repaint ourselves (and the child) anyway.
-        if (childHadLayout && !selfNeedsLayout() && child.checkForRepaintDuringLayout())
-            child.repaintDuringLayoutIfMoved(oldRect);
-    }
-
-    if (!childHadLayout && child.checkForRepaintDuringLayout())
-        child.repaint();
-
-    if (paginated) {
-        if (CheckedPtr fragmentedFlow = enclosingFragmentedFlow())
-            fragmentedFlow->fragmentedFlowDescendantBoxLaidOut(&child);
-        // Check for an after page/column break.
-        LayoutUnit newHeight = applyAfterBreak(child, logicalHeight(), marginInfo);
-        if (newHeight != borderBoxHeight())
-            setLogicalHeight(newHeight);
-    }
-
-    ASSERT(view().frameView().layoutContext().layoutDeltaMatches(oldLayoutDelta));
-}
-
-void RenderBlockFlow::adjustOutOfFlowBlock(RenderBox& child, const MarginInfo& marginInfo)
-{
-    bool isHorizontal = isHorizontalWritingMode();
-    bool hasStaticBlockPosition = child.style().hasStaticBlockPosition(isHorizontal);
-
-    LayoutUnit blockPosition = 0;
-    LayoutUnit inlinePosition = 0;
-
-    // https://drafts.csswg.org/css-position-3/#staticpos-rect
-    // > Boxes in the top layer always use the initial containing block as their static-position rectangle.
-    // In other cases, we compute the static position as usual.
-    if (RefPtr element = child.element(); !(element && element->isInTopLayer())) [[likely]] {
-        blockPosition = logicalHeight();
-        if (!marginInfo.canCollapseWithMarginBefore()) {
-            // Positioned blocks don't collapse margins, so add the margin provided by
-            // the container now. The child's own margin is added later when calculating its logical top.
-            LayoutUnit collapsedBeforePos = marginInfo.positiveMargin();
-            LayoutUnit collapsedBeforeNeg = marginInfo.negativeMargin();
-            blockPosition += collapsedBeforePos - collapsedBeforeNeg;
-        }
-
-        if (child.style().originalDisplay().isInlineType())
-            inlinePosition = staticInlinePositionForOriginalDisplayInline(blockPosition);
-        else
-            inlinePosition = startOffsetForContent();
-    }
-
-    CheckedPtr childLayer = child.layer();
-    if (childLayer->staticBlockPosition() != blockPosition) {
-        childLayer->setStaticBlockPosition(blockPosition);
-        if (hasStaticBlockPosition)
-            child.setChildNeedsLayout(MarkingBehavior::OnlyThis);
-    }
-
-    setStaticInlinePositionForChild(child, inlinePosition);
-}
-
 void RenderBlockFlow::determineLogicalLeftPositionForChild(RenderBox& child, ApplyLayoutDeltaMode applyDelta)
 {
     LayoutUnit startPosition = borderAndPaddingStart();
-    LayoutUnit initialStartPosition = startPosition;
     auto verticalScrollbarWidthClampedToContentBox = std::min<LayoutUnit>(verticalScrollbarWidth(), std::max(0_lu, logicalWidth() - borderAndPaddingLogicalWidth()));
     if ((shouldPlaceVerticalScrollbarOnLeft() || style().scrollbarGutter().isStableBothEdges()) && isHorizontalWritingMode())
         startPosition += (writingMode().isLogicalLeftInlineStart() ? 1 : -1) * verticalScrollbarWidthClampedToContentBox;
@@ -1498,20 +502,8 @@ void RenderBlockFlow::determineLogicalLeftPositionForChild(RenderBox& child, App
     LayoutUnit childMarginStart = marginStartForChild(child);
     LayoutUnit newPosition = startPosition + childMarginStart;
 
-    LayoutUnit positionToAvoidFloats;
-    
-    if (child.avoidsFloats() && containsFloats())
-        positionToAvoidFloats = startOffsetForLine(logicalTopForChild(child), logicalHeightForChild(child));
-
-    // If the child has an offset from the content edge to avoid floats then use that, otherwise let any negative
-    // margin pull it back over the content edge or any positive margin push it out.
-    // If the child is being centred then the margin calculated to do that has factored in any offset required to
-    // avoid floats, so use it if necessary.
-
     if (style().textAlign() == Style::TextAlign::WebKitCenter || child.style().marginStart(writingMode()).isAuto())
-        newPosition = std::max(newPosition, positionToAvoidFloats + childMarginStart);
-    else if (positionToAvoidFloats > initialStartPosition)
-        newPosition = std::max(newPosition, positionToAvoidFloats);
+        newPosition = std::max(newPosition, childMarginStart);
 
     // justify-self self-alignment shifts a block-level box within its containing
     // block's free inline space. Unlike auto margins and the legacy -webkit-* text-
@@ -1536,156 +528,6 @@ void RenderBlockFlow::determineLogicalLeftPositionForChild(RenderBox& child, App
     setLogicalLeftForChild(child, writingMode().isLogicalLeftInlineStart() ? newPosition : totalAvailableLogicalWidth - newPosition - logicalWidthForChild(child), applyDelta);
 }
 
-void RenderBlockFlow::adjustFloatingBlock(const MarginInfo& marginInfo, RenderBox& floatBox, LayoutUnit marginBoxLogicalWidth)
-{
-    // The float should be positioned taking into account the bottom margin
-    // of the previous flow. We add that margin into the height, get the
-    // float positioned properly, and then subtract the margin out of the
-    // height again. In the case of self-collapsing blocks, we always just
-    // use the top margins, since the self-collapsing block collapsed its
-    // own bottom margin into its top margin.
-    //
-    // Note also that the previous flow may collapse its margin into the top of
-    // our block. If this is the case, then we do not add the margin in to our
-    // height when computing the position of the float. This condition can be tested
-    // for by simply calling canCollapseWithMarginBefore. See
-    // http://www.hixie.ch/tests/adhoc/css/box/block/margin-collapse/046.html for
-    // an example of this scenario.
-    LayoutUnit marginOffset = marginInfo.canCollapseWithMarginBefore() ? 0_lu : marginInfo.margin();
-    setLogicalHeight(logicalHeight() + marginOffset);
-    positionNewFloat(floatBox, marginBoxLogicalWidth);
-    setLogicalHeight(logicalHeight() - marginOffset);
-}
-
-void RenderBlockFlow::setStaticInlinePositionForChild(RenderBox& child, LayoutUnit inlinePosition)
-{
-    child.layer()->setStaticInlinePosition(inlinePosition);
-}
-
-LayoutUnit RenderBlockFlow::staticInlinePositionForOriginalDisplayInline(LayoutUnit logicalTop)
-{
-    Style::TextAlign textAlign = style().textAlign();
-
-    float logicalLeft = logicalLeftOffsetForLine(logicalTop);
-    float logicalRight = logicalRightOffsetForLine(logicalTop);
-
-    bool isRightAligned = false;
-    switch (textAlign) {
-    case Style::TextAlign::Left:
-    case Style::TextAlign::WebKitLeft:
-        break;
-    case Style::TextAlign::Right:
-    case Style::TextAlign::WebKitRight:
-        isRightAligned = true;
-        break;
-    case Style::TextAlign::Center:
-    case Style::TextAlign::WebKitCenter:
-        logicalLeft += (logicalRight - logicalLeft) / 2;
-        break;
-    case Style::TextAlign::Justify:
-    case Style::TextAlign::Start:
-        if (writingMode().isBidiRTL())
-            isRightAligned = true;
-        break;
-    case Style::TextAlign::End:
-        if (writingMode().isBidiLTR())
-            isRightAligned = true;
-        break;
-    }
-
-    if (isRightAligned == writingMode().isLogicalLeftLineLeft())
-        logicalLeft = logicalRight;
-
-    if (!writingMode().isLogicalLeftInlineStart())
-        return LayoutUnit(logicalWidth() - logicalLeft);
-
-    return LayoutUnit(logicalLeft);
-}
-
-MarginValues RenderBlockFlow::marginValuesForChild(RenderBox& child) const
-{
-    LayoutUnit childBeforePositive;
-    LayoutUnit childBeforeNegative;
-    LayoutUnit childAfterPositive;
-    LayoutUnit childAfterNegative;
-
-    LayoutUnit beforeMargin;
-    LayoutUnit afterMargin;
-
-    auto* childRenderBlock = dynamicDowncast<RenderBlockFlow>(child);
-    
-    // If the child has the same directionality as we do, then we can just return its
-    // margins in the same direction.
-    if (!child.isWritingModeRoot()) {
-        if (childRenderBlock) {
-            childBeforePositive = childRenderBlock->maxPositiveMarginBefore();
-            childBeforeNegative = childRenderBlock->maxNegativeMarginBefore();
-            childAfterPositive = childRenderBlock->maxPositiveMarginAfter();
-            childAfterNegative = childRenderBlock->maxNegativeMarginAfter();
-        } else {
-            beforeMargin = child.marginBefore(child.writingMode());
-            afterMargin = child.marginAfter(child.writingMode());
-        }
-    } else if (child.isHorizontalWritingMode() == isHorizontalWritingMode()) {
-        // The child has a different directionality. If the child is parallel, then it's just
-        // flipped relative to us. We can use the margins for the opposite edges.
-        if (childRenderBlock) {
-            childBeforePositive = childRenderBlock->maxPositiveMarginAfter();
-            childBeforeNegative = childRenderBlock->maxNegativeMarginAfter();
-            childAfterPositive = childRenderBlock->maxPositiveMarginBefore();
-            childAfterNegative = childRenderBlock->maxNegativeMarginBefore();
-        } else {
-            beforeMargin = child.marginAfter(child.writingMode());
-            afterMargin = child.marginBefore(child.writingMode());
-        }
-    } else {
-        // The child is perpendicular to us, which means its margins don't collapse but are on the
-        // "logical left/right" sides of the child box. We can just return the raw margin in this case.
-        beforeMargin = marginBeforeForChild(child);
-        afterMargin = marginAfterForChild(child);
-    }
-
-    // Resolve uncollapsing margins into their positive/negative buckets.
-    if (beforeMargin) {
-        if (beforeMargin > 0)
-            childBeforePositive = beforeMargin;
-        else
-            childBeforeNegative = -beforeMargin;
-    }
-    if (afterMargin) {
-        if (afterMargin > 0)
-            childAfterPositive = afterMargin;
-        else
-            childAfterNegative = -afterMargin;
-    }
-
-    // The block-start margin is trimmed either because this is the first in-flow child of a margin-trimming
-    // container, or because the layout state flag says it collapses through to the block-start edge of a
-    // margin-trimming ancestor. That flag is only set while we are still at the block-start edge, so it cannot
-    // reach a child that is preceded by an in-flow sibling with content. See layoutBlockChildren and the
-    // clearing in layoutBlockChild.
-    auto blockStartMarginIsTrimmed = [&] {
-        if (shouldTrimChildMargin(Style::MarginTrimSide::BlockStart, child))
-            return true;
-        auto* layoutState = view().frameView().layoutContext().layoutState();
-        return layoutState && layoutState->marginTrimBlockStart();
-    }();
-    auto blockEndMarginIsTrimmed = shouldTrimChildMargin(Style::MarginTrimSide::BlockEnd, child);
-
-    auto selfCollapsingMarginsAreTrimmed = (blockStartMarginIsTrimmed || blockEndMarginIsTrimmed) && child.isSelfCollapsingBlock();
-
-    if (blockStartMarginIsTrimmed || selfCollapsingMarginsAreTrimmed) {
-        childBeforePositive = 0_lu;
-        childBeforeNegative = 0_lu;
-    }
-    if (blockEndMarginIsTrimmed || selfCollapsingMarginsAreTrimmed) {
-        childAfterPositive = 0_lu;
-        childAfterNegative = 0_lu;
-    }
-
-    return MarginValues(childBeforePositive, childBeforeNegative, childAfterPositive, childAfterNegative);
-}
-
 bool RenderBlockFlow::childrenPreventSelfCollapsing() const
 {
     if (!childrenInline())
@@ -1696,401 +538,6 @@ bool RenderBlockFlow::childrenPreventSelfCollapsing() const
 
     // Containers with no children.
     return false;
-}
-
-LayoutUnit RenderBlockFlow::collapseMargins(RenderBox& child, MarginInfo& marginInfo)
-{
-    auto logicalTopBeforeMarginCollapse = logicalHeight();
-    auto logicalTopAfterMarginCollapse = collapseMarginsWithChildInfo(&child, marginInfo);
-    auto marginCollapseMovedParentRendererUp = logicalTopAfterMarginCollapse < logicalTopBeforeMarginCollapse;
-    // If margin collapsing with the child did not move the parent up, we don't have to recalculate intruding floats.
-    // This should be handled in `rebuildPlacedFloatsFromIntrudingFloats`.
-    if (!marginCollapseMovedParentRendererUp)
-        return logicalTopAfterMarginCollapse;
-
-    // Search for and handle potential intruding floats from previous siblings if margin collapsing moves the parent upward.
-    auto handleIntrudingFloatsFromPreviousSiblings = [&] {
-        for (auto* previousSibling = child.previousSibling(); previousSibling; previousSibling = previousSibling->previousSibling()) {
-            CheckedPtr previousBlockSibling = dynamicDowncast<RenderBlockFlow>(previousSibling);
-            if (!previousBlockSibling || previousBlockSibling->createsNewFormattingContext())
-                continue;
-            if (previousBlockSibling->logicalTop() + previousBlockSibling->lowestFloatLogicalBottom() <= logicalTopAfterMarginCollapse)
-                break;
-            // If |child| is a self-collapsing block it may have collapsed into a previous sibling and although it hasn't reduced the height of the parent yet
-            // any floats from the parent will now overhang.
-            auto oldLogicalHeight = logicalHeight();
-            setLogicalHeight(logicalTopAfterMarginCollapse);
-            if (previousBlockSibling->containsFloats() && !previousBlockSibling->avoidsFloats())
-                addOverhangingFloats(*previousBlockSibling);
-            setLogicalHeight(oldLogicalHeight);
-        }
-    };
-    handleIntrudingFloatsFromPreviousSiblings();
-    // If |child|'s previous sibling is or contains a self-collapsing block that cleared a float and margin collapsing resulted in |child| moving up
-    // into the margin area of the self-collapsing block then the float it clears is now intruding into |child|. Layout again so that we can look for
-    // floats in the parent that overhang |child|'s new logical top.
-    ASSERT(marginCollapseMovedParentRendererUp);
-    if (containsFloats() && !child.avoidsFloats() && lowestFloatLogicalBottom() > logicalTopAfterMarginCollapse)
-        child.setNeedsLayout(MarkingBehavior::OnlyThis);
-    return logicalTopAfterMarginCollapse;
-}
-
-std::optional<LayoutUnit> RenderBlockFlow::selfCollapsingMarginBeforeWithClear(RenderObject* candidate)
-{
-    CheckedPtr candidateBlockFlow = dynamicDowncast<RenderBlockFlow>(candidate);
-    if (!candidateBlockFlow)
-        return { };
-
-    if (!candidateBlockFlow->isSelfCollapsingBlock())
-        return { };
-
-    if (candidateBlockFlow->usedStyle().clear() == UsedClear::None || !containsFloats())
-        return { };
-
-    auto clear = computedClearDeltaForChild(*candidateBlockFlow, candidateBlockFlow->logicalHeight());
-    // Just because a block box has the clear property set, it does not mean we always get clearance (e.g. when the box is below the cleared floats)
-    if (clear < candidateBlockFlow->logicalBottom())
-        return { };
-
-    return marginValuesForChild(*candidateBlockFlow).positiveMarginBefore();
-}
-
-LayoutUnit RenderBlockFlow::collapseMarginsWithChildInfo(RenderBox* child, MarginInfo& marginInfo)
-{
-    bool childIsSelfCollapsing = child && child->isSelfCollapsingBlock();
-    bool beforeQuirk = child && hasMarginBeforeQuirk(*child);
-    bool afterQuirk = child && hasMarginAfterQuirk(*child);
-    ASSERT_IMPLIES(frame().view()->layoutContext().layoutState()->marginTrimBlockStart(), marginInfo.atBeforeSideOfBlock());
-
-    // Get the four margin values for the child and cache them.
-    MarginValues childMargins = child ? marginValuesForChild(*child) : MarginValues(0, 0, 0, 0);
-        // Get our max pos and neg top margins.
-    LayoutUnit posTop = childMargins.positiveMarginBefore();
-    LayoutUnit negTop = childMargins.negativeMarginBefore();
-
-    // For self-collapsing blocks, collapse our bottom margins into our
-    // top to get new posTop and negTop values.
-    if (childIsSelfCollapsing) {
-        posTop = std::max(posTop, childMargins.positiveMarginAfter());
-        negTop = std::max(negTop, childMargins.negativeMarginAfter());
-    }
-
-    if (marginInfo.canCollapseWithMarginBefore()) {
-        // This child is collapsing with the top of the
-        // block. If it has larger margin values, then we need to update
-        // our own maximal values.
-        if (!document().inQuirksMode() || !marginInfo.quirkContainer() || !beforeQuirk)
-            setMaxMarginBeforeValues(std::max(posTop, maxPositiveMarginBefore()), std::max(negTop, maxNegativeMarginBefore()));
-
-        // The minute any of the margins involved isn't a quirk, don't
-        // collapse it away, even if the margin is smaller (www.webreference.com
-        // has an example of this, a <dt> with 0.8em author-specified inside
-        // a <dl> inside a <td>.
-        if (!marginInfo.determinedMarginBeforeQuirk() && !beforeQuirk && (posTop - negTop)) {
-            setHasMarginBeforeQuirk(false);
-            marginInfo.setDeterminedMarginBeforeQuirk(true);
-        }
-
-        if (!marginInfo.determinedMarginBeforeQuirk() && beforeQuirk && !marginBefore(writingMode())) {
-            // We have no top margin and our top child has a quirky margin.
-            // We will pick up this quirky margin and pass it through.
-            // This deals with the <td><div><p> case.
-            // Don't do this for a block that split two inlines though. You do
-            // still apply margins in this case.
-            setHasMarginBeforeQuirk(true);
-        }
-    }
-
-    if (marginInfo.quirkContainer() && marginInfo.atBeforeSideOfBlock() && (posTop - negTop))
-        marginInfo.setHasMarginBeforeQuirk(beforeQuirk);
-
-    LayoutUnit logicalTopBeforeMarginCollapse = logicalHeight();
-    LayoutUnit logicalTopAfterMarginCollapse = logicalTopBeforeMarginCollapse;
-    // If the child's previous sibling is a self-collapsing block that cleared a float then its top border edge has been set at the bottom border edge
-    // of the float. Since we want to collapse the child's top margin with the self-collapsing block's top and bottom margins we need to adjust our parent's height to match the 
-    // margin top of the self-collapsing block. If the resulting collapsed margin leaves the child still intruding into the float then we will want to clear it.
-    if (!marginInfo.canCollapseWithMarginBefore()) {
-        if (auto value = selfCollapsingMarginBeforeWithClear(child->previousSibling()))
-            setLogicalHeight(logicalHeight() - *value);
-    }
-
-    if (childIsSelfCollapsing) {
-        // This child has no height. We need to compute our
-        // position before we collapse the child's margins together,
-        // so that we can get an accurate position for the zero-height block.
-        LayoutUnit collapsedBeforePos = std::max(marginInfo.positiveMargin(), childMargins.positiveMarginBefore());
-        LayoutUnit collapsedBeforeNeg = std::max(marginInfo.negativeMargin(), childMargins.negativeMarginBefore());
-        marginInfo.setMargin(collapsedBeforePos, collapsedBeforeNeg);
-
-        // Now collapse the child's margins together, which means examining our
-        // bottom margin values as well.
-        marginInfo.setPositiveMarginIfLarger(childMargins.positiveMarginAfter());
-        marginInfo.setNegativeMarginIfLarger(childMargins.negativeMarginAfter());
-
-        if (!marginInfo.canCollapseWithMarginBefore()) {
-            // We need to make sure that the position of the self-collapsing block
-            // is correct, since it could have overflowing content
-            // that needs to be positioned correctly (e.g., a block that
-            // had a specified height of 0 but that actually had subcontent).
-            logicalTopAfterMarginCollapse = logicalHeight() + collapsedBeforePos - collapsedBeforeNeg;
-        }
-    } else {
-        if (!marginInfo.atBeforeSideOfBlock() || (!marginInfo.canCollapseMarginBeforeWithChildren()
-            && (!document().inQuirksMode() || !marginInfo.quirkContainer() || !marginInfo.hasMarginBeforeQuirk()))) {
-            // We're collapsing with a previous sibling's margins and not
-            // with the top of the block.
-            setLogicalHeight(logicalHeight() + std::max(marginInfo.positiveMargin(), posTop) - std::max(marginInfo.negativeMargin(), negTop));
-            logicalTopAfterMarginCollapse = logicalHeight();
-        }
-
-        marginInfo.setPositiveMargin(childMargins.positiveMarginAfter());
-        marginInfo.setNegativeMargin(childMargins.negativeMarginAfter());
-
-        if (marginInfo.margin())
-            marginInfo.setHasMarginAfterQuirk(afterQuirk);
-    }
-
-    // If margins would pull us past the top of the next page, then we need to pull back and pretend like the margins
-    // collapsed into the page edge.
-    auto* layoutState = view().frameView().layoutContext().layoutState();
-    if (layoutState->isPaginated() && layoutState->pageLogicalHeight() && logicalTopAfterMarginCollapse > logicalTopBeforeMarginCollapse
-        && hasNextPage(logicalTopBeforeMarginCollapse)) {
-        LayoutUnit logicalTopBeforePagination = logicalTopAfterMarginCollapse;
-        logicalTopAfterMarginCollapse = std::min(logicalTopAfterMarginCollapse, nextPageLogicalTop(logicalTopBeforeMarginCollapse));
-        setLogicalHeight(logicalHeight() + (logicalTopAfterMarginCollapse - logicalTopBeforePagination));
-    }
-
-    return logicalTopAfterMarginCollapse;
-}
-
-bool RenderBlockFlow::isChildEligibleForMarginTrim(Style::MarginTrimSide marginTrimSide, const RenderBox& child) const
-{
-    ASSERT(style().marginTrim().contains(marginTrimSide));
-    if (!child.style().display().isBlockType())
-        return false;
-    // https://drafts.csswg.org/css-box-4/#margin-trim-block
-    // 3.3.1. Trimming Block Container Content
-    // For block containers specifically, margin-trim discards:
-    switch (marginTrimSide) {
-    case Style::MarginTrimSide::BlockStart:
-        // The block-start margin of a block-level first child, when trimming at the block-start edge.
-        return firstInFlowChildBox() == &child;
-    case Style::MarginTrimSide::BlockEnd:
-        // The block-end margin of a block-level last child, when trimming at the block-end edge.
-        return lastInFlowChildBox() == &child;
-    }
-    ASSERT_NOT_REACHED();
-    return false;
-}
-
-LayoutUnit RenderBlockFlow::clearFloatsIfNeeded(RenderBox& child, MarginInfo& marginInfo, LayoutUnit oldTopPosMargin, LayoutUnit oldTopNegMargin, LayoutUnit yPos)
-{
-    LayoutUnit heightIncrease = computedClearDeltaForChild(child, yPos);
-    if (!heightIncrease)
-        return yPos;
-
-    if (child.isSelfCollapsingBlock()) {
-        // For self-collapsing blocks that clear, they can still collapse their
-        // margins with following siblings. Reset the current margins to represent
-        // the self-collapsing block's margins only.
-        MarginValues childMargins = marginValuesForChild(child);
-        marginInfo.setPositiveMargin(std::max(childMargins.positiveMarginBefore(), childMargins.positiveMarginAfter()));
-        marginInfo.setNegativeMargin(std::max(childMargins.negativeMarginBefore(), childMargins.negativeMarginAfter()));
-
-        // CSS2.1 states:
-        // "If the top and bottom margins of an element with clearance are adjoining, its margins collapse with 
-        // the adjoining margins of following siblings but that resulting margin does not collapse with the bottom margin of the parent block."
-        // So the parent's bottom margin cannot collapse through this block or any subsequent self-collapsing blocks. Check subsequent siblings
-        // for a block with height - if none is found then don't allow the margins to collapse with the parent.
-        bool wouldCollapseMarginsWithParent = marginInfo.canCollapseMarginAfterWithChildren();
-        for (RenderBox* curr = child.nextSiblingBox(); curr && wouldCollapseMarginsWithParent; curr = curr->nextSiblingBox()) {
-            if (!curr->isFloatingOrOutOfFlowPositioned() && !curr->isSelfCollapsingBlock())
-                wouldCollapseMarginsWithParent = false;
-        }
-        if (wouldCollapseMarginsWithParent)
-            marginInfo.setCanCollapseMarginAfterWithChildren(false);
-
-        // For now set the border-top of |child| flush with the bottom border-edge of the float so it can layout any floating or positioned children of
-        // its own at the correct vertical position. If subsequent siblings attempt to collapse with |child|'s margins in |collapseMargins| we will
-        // adjust the height of the parent to |child|'s margin top (which if it is positive sits up 'inside' the float it's clearing) so that all three 
-        // margins can collapse at the correct vertical position.
-        // Per CSS2.1 we need to ensure that any negative margin-top clears |child| beyond the bottom border-edge of the float so that the top border edge of the child
-        // (i.e. its clearance)  is at a position that satisfies the equation: "the amount of clearance is set so that clearance + margin-top = [height of float],
-        // i.e., clearance = [height of float] - margin-top".
-        setLogicalHeight(child.logicalTop() + childMargins.negativeMarginBefore());
-    } else
-        // Increase our height by the amount we had to clear.
-        setLogicalHeight(logicalHeight() + heightIncrease);
-    
-    if (marginInfo.canCollapseWithMarginBefore()) {
-        // We can no longer collapse with the top of the block since a clear
-        // occurred. The empty blocks collapse into the cleared block.
-        // https://www.w3.org/TR/CSS2/visuren.html#clearance
-        // "CSS2.1 - Computing the clearance of an element on which 'clear' is set is done..."
-        setMaxMarginBeforeValues(oldTopPosMargin, oldTopNegMargin);
-        marginInfo.setAtBeforeSideOfBlock(false);
-    }
-
-    return yPos + heightIncrease;
-}
-
-void RenderBlockFlow::marginBeforeEstimateForChild(RenderBox& child, LayoutUnit& positiveMarginBefore, LayoutUnit& negativeMarginBefore) const
-{
-    // Give up if in quirks mode and we're a body/table cell and the top margin of the child box is quirky.
-    // Give up if the child specified -webkit-margin-collapse: separate that prevents collapsing.
-    if (document().inQuirksMode() && hasMarginBeforeQuirk(child) && (isRenderTableCell() || isBody()))
-        return;
-
-    // If we are trimming the block start margins then that means
-    // grandchild margins we would collapse with below are discarded along with it
-    // (i.e. they would have no effect on the estimate).
-    auto* layoutState = view().frameView().layoutContext().layoutState();
-    if (shouldTrimChildMargin(Style::MarginTrimSide::BlockStart, child) || (layoutState && layoutState->marginTrimBlockStart()))
-        return;
-
-    LayoutUnit beforeChildMargin = marginBeforeForChild(child);
-    positiveMarginBefore = std::max(positiveMarginBefore, beforeChildMargin);
-    negativeMarginBefore = std::max(negativeMarginBefore, -beforeChildMargin);
-
-    CheckedPtr childBlock = dynamicDowncast<RenderBlockFlow>(child);
-    if (!childBlock)
-        return;
-    
-    if (childBlock->childrenInline() || childBlock->isWritingModeRoot())
-        return;
-
-    if (!MarginInfo { *childBlock }.canCollapseMarginBeforeWithChildren())
-        return;
-
-    RenderBox* grandchildBox = childBlock->firstChildBox();
-    for (; grandchildBox; grandchildBox = grandchildBox->nextSiblingBox()) {
-        if (!grandchildBox->isFloatingOrOutOfFlowPositioned())
-            break;
-    }
-    
-    if (!grandchildBox)
-        return;
-
-    // Make sure to update the block margins now for the grandchild box so that we're looking at current values.
-    if (grandchildBox->needsLayout()) {
-        grandchildBox->computeAndSetBlockDirectionMargins(*this);
-        if (auto* grandchildBlock = dynamicDowncast<RenderBlock>(*grandchildBox)) {
-            grandchildBlock->setHasMarginBeforeQuirk(grandchildBox->style().marginBefore().hasQuirk());
-            grandchildBlock->setHasMarginAfterQuirk(grandchildBox->style().marginAfter().hasQuirk());
-        }
-    }
-
-    // If we have a 'clear' value but also have a margin we may not actually require clearance to move past any floats.
-    // If that's the case we want to be sure we estimate the correct position including margins after any floats rather
-    // than use 'clearance' later which could give us the wrong position.
-    auto grandchildMarginBefore = childBlock->shouldTrimChildMargin(Style::MarginTrimSide::BlockStart, *grandchildBox) ? 0_lu : childBlock->marginBeforeForChild(*grandchildBox);
-    if (grandchildBox->usedStyle().clear() != UsedClear::None && !grandchildMarginBefore)
-        return;
-
-    // Collapse the margin of the grandchild box with our own to produce an estimate.
-    childBlock->marginBeforeEstimateForChild(*grandchildBox, positiveMarginBefore, negativeMarginBefore);
-}
-
-LayoutUnit RenderBlockFlow::estimateLogicalTopPosition(RenderBox& child, const MarginInfo& marginInfo, LayoutUnit& estimateWithoutPagination)
-{
-    // FIXME: We need to eliminate the estimation of vertical position, because when it's wrong we sometimes trigger a pathological
-    // relayout if there are intruding floats.
-    LayoutUnit logicalTopEstimate = logicalHeight();
-    if (!marginInfo.canCollapseWithMarginBefore()) {
-        LayoutUnit positiveMarginBefore;
-        LayoutUnit negativeMarginBefore;
-        if (child.selfNeedsLayout()) {
-            // Try to do a basic estimation of how the collapse is going to go.
-            marginBeforeEstimateForChild(child, positiveMarginBefore, negativeMarginBefore);
-        } else {
-            // Use the cached collapsed margin values from a previous layout. Most of the time they
-            // will be right.
-            MarginValues marginValues = marginValuesForChild(child);
-            positiveMarginBefore = std::max(positiveMarginBefore, marginValues.positiveMarginBefore());
-            negativeMarginBefore = std::max(negativeMarginBefore, marginValues.negativeMarginBefore());
-        }
-
-        // Collapse the result with our current margins.
-        logicalTopEstimate += std::max(marginInfo.positiveMargin(), positiveMarginBefore) - std::max(marginInfo.negativeMargin(), negativeMarginBefore);
-    }
-
-    // Adjust logicalTopEstimate down to the next page if the margins are so large that we don't fit on the current
-    // page.
-    auto* layoutState = view().frameView().layoutContext().layoutState();
-    if (layoutState->isPaginated() && layoutState->pageLogicalHeight() && logicalTopEstimate > logicalHeight()
-        && hasNextPage(logicalHeight()))
-        logicalTopEstimate = std::min(logicalTopEstimate, nextPageLogicalTop(logicalHeight()));
-
-    logicalTopEstimate += computedClearDeltaForChild(child, logicalTopEstimate);
-
-    estimateWithoutPagination = logicalTopEstimate;
-
-    if (layoutState->isPaginated()) {
-        // If the object has a page or column break value of "before", then we should shift to the top of the next page.
-        logicalTopEstimate = applyBeforeBreak(child, logicalTopEstimate);
-
-        // For replaced elements and scrolled elements, we want to shift them to the next page if they don't fit on the current one.
-        logicalTopEstimate = adjustForUnsplittableChild(child, logicalTopEstimate);
-
-        if (!child.selfNeedsLayout()) {
-            if (auto* block = dynamicDowncast<RenderBlock>(child))
-                logicalTopEstimate += block->paginationStrut();
-        }
-    }
-
-    return logicalTopEstimate;
-}
-
-void RenderBlockFlow::setCollapsedBottomMargin(const MarginInfo& marginInfo)
-{
-    if (marginInfo.canCollapseWithMarginAfter() && !marginInfo.canCollapseWithMarginBefore()) {
-        // Update our max pos/neg bottom margins, since we collapsed our bottom margins
-        // with our children.
-        auto shouldTrimBlockEndMargin = style().marginTrim().contains(Style::MarginTrimSide::BlockEnd);
-        auto propagatedPositiveMargin = shouldTrimBlockEndMargin ? 0_lu : marginInfo.positiveMargin();
-        auto propagatedNegativeMargin = shouldTrimBlockEndMargin ? 0_lu : marginInfo.negativeMargin();
-        setMaxMarginAfterValues(std::max(maxPositiveMarginAfter(), propagatedPositiveMargin), std::max(maxNegativeMarginAfter(), propagatedNegativeMargin));
-
-        if (!marginInfo.hasMarginAfterQuirk())
-            setHasMarginAfterQuirk(false);
-
-        if (marginInfo.hasMarginAfterQuirk() && !marginAfter(writingMode())) {
-            // We have no bottom margin and our last child has a quirky margin.
-            // We will pick up this quirky margin and pass it through.
-            // This deals with the <td><div><p> case.
-            setHasMarginAfterQuirk(true);
-        }
-    }
-}
-
-LayoutUnit RenderBlockFlow::handleAfterSideOfBlock(MarginInfo& marginInfo, LayoutUnit contentBoxLogicalHeight)
-{
-    marginInfo.setAtAfterSideOfBlock(true);
-
-    // If our last child was a self-collapsing block with clearance then our logical height is flush with the
-    // bottom edge of the float that the child clears. The correct vertical position for the margin-collapsing we want
-    // to perform now is at the child's margin-top - so adjust our height to that position.
-    auto borderBoxLogicalHeight = borderAndPaddingBefore() + contentBoxLogicalHeight;
-    if (auto selfCollapsingMarginBeforeWithClear = this->selfCollapsingMarginBeforeWithClear(lastChild()))
-        borderBoxLogicalHeight -= *selfCollapsingMarginBeforeWithClear;
-
-    // If we can't collapse with children then add in the bottom margin.
-    if (!marginInfo.canCollapseWithMarginAfter() && !marginInfo.canCollapseWithMarginBefore()
-        && (!document().inQuirksMode() || !marginInfo.quirkContainer() || !marginInfo.hasMarginAfterQuirk())) {
-        borderBoxLogicalHeight += marginInfo.margin();
-    }
-
-    // Now add in our bottom border/padding.
-    borderBoxLogicalHeight += borderAndPaddingAfter() + scrollbarLogicalHeight();
-
-    // Negative margins can cause our height to shrink below our minimal height (border/padding).
-    // If this happens, ensure that the computed height is increased to the minimal height.
-    borderBoxLogicalHeight = std::max(borderBoxLogicalHeight, borderAndPaddingLogicalHeight() + scrollbarLogicalHeight());
-
-    // Update our bottom collapsed margin info.
-    setCollapsedBottomMargin(marginInfo);
-
-    return borderBoxLogicalHeight;
 }
 
 void RenderBlockFlow::setMaxMarginBeforeValues(LayoutUnit pos, LayoutUnit neg)
@@ -2117,509 +564,24 @@ void RenderBlockFlow::setMaxMarginAfterValues(LayoutUnit pos, LayoutUnit neg)
     rareBlockFlowData()->m_margins.setNegativeMarginAfter(neg);
 }
 
-static bool inNormalFlow(RenderBox& child)
+bool RenderBlockFlow::isChildEligibleForMarginTrim(Style::MarginTrimSide marginTrimSide, const RenderBox& child) const
 {
-    RenderBoxModelObject* curr = child.containingBlock();
-    while (curr && curr != &child.view()) {
-        if (curr->isRenderFragmentedFlow())
-            return true;
-        if (curr->isFloatingOrOutOfFlowPositioned())
-            return false;
-        curr = curr->containingBlock();
-    }
-    return true;
-}
-
-// https://drafts.csswg.org/css-page-3/#using-named-pages
-static AtomString usedPageValue(const RenderElement& renderer)
-{
-    for (CheckedRef ancestor : lineageOfType<RenderElement>(renderer)) {
-        if (auto name = ancestor->style().pageName().tryValue())
-            return name->value;
-    }
-    return emptyAtom();
-}
-
-enum class PageValueEdge : bool { Start, End };
-
-static CheckedPtr<RenderBox> firstOrLastInFlowChild(const RenderBox& box, PageValueEdge edge)
-{
-    CheckedPtr blockFlow = dynamicDowncast<RenderBlockFlow>(box);
-    if (!blockFlow || blockFlow->childrenInline())
-        return nullptr;
-    // A multicol container's content is in its flow. Column sets and spanners are siblings of the flow.
-    if (CheckedPtr<RenderBox> multiColumnFlow = blockFlow->multiColumnFlow())
-        return multiColumnFlow;
-    CheckedPtr child = edge == PageValueEdge::Start ? blockFlow->firstInFlowChildBox() : blockFlow->lastInFlowChildBox();
-    if (CheckedPtr placeholder = dynamicDowncast<RenderMultiColumnSpannerPlaceholder>(child))
-        return placeholder->spanner();
-    return child;
-}
-
-static AtomString startOrEndPageName(const RenderBox& box, PageValueEdge edge)
-{
-    AtomString name;
-    for (CheckedPtr<const RenderBox> descendant = &box; descendant; descendant = firstOrLastInFlowChild(*descendant, edge)) {
-        if (auto value = descendant->style().pageName().tryValue())
-            name = value->value;
-    }
-    return name;
-}
-
-static bool pageValuesForceBreakBefore(const RenderBlockFlow& parent, const RenderBox& child)
-{
-    // A multicol container's children are its flow, column sets and spanners, not its content. Blocks inside inlines aren't supported.
-    if (!parent.view().frameView().layoutContext().hasRenderersWithNamedPage() || parent.multiColumnFlow() || parent.childrenInline())
+    ASSERT(style().marginTrim().contains(marginTrimSide));
+    if (!child.style().display().isBlockType())
         return false;
-    CheckedPtr previous = child.previousInFlowSiblingBox();
-    if (!previous)
-        return false;
-    auto endName = startOrEndPageName(*previous, PageValueEdge::End);
-    auto startName = startOrEndPageName(child, PageValueEdge::Start);
-    if (endName == startName)
-        return false;
-    auto parentUsedValue = usedPageValue(parent);
-    return (endName.isNull() ? parentUsedValue : endName) != (startName.isNull() ? parentUsedValue : startName);
-}
-
-LayoutUnit RenderBlockFlow::applyBeforeBreak(RenderBox& child, LayoutUnit logicalOffset)
-{
-    // FIXME: Add page break checking here when we support printing.
-    CheckedPtr fragmentedFlow = enclosingFragmentedFlow();
-    bool isInsideMulticolFlow = !!fragmentedFlow;
-    bool checkColumnBreaks = fragmentedFlow && fragmentedFlow->shouldCheckColumnBreaks() && (!shouldApplyLayoutContainment() || child.previousSibling());
-    bool checkPageBreaks = !checkColumnBreaks && view().frameView().layoutContext().layoutState()->pageLogicalHeight(); // FIXME: Once columns can print we have to check this.
-    bool checkFragmentBreaks = false;
-    bool checkBeforeAlways = (checkColumnBreaks && child.style().breakBefore() == BreakBetween::Column)
-        || (checkPageBreaks && (alwaysPageBreak(child.style().breakBefore()) || pageValuesForceBreakBefore(*this, child)));
-    if (checkBeforeAlways && inNormalFlow(child) && hasNextPage(logicalOffset)) {
-        if (checkColumnBreaks) {
-            if (isInsideMulticolFlow)
-                checkFragmentBreaks = true;
-        }
-        if (checkFragmentBreaks) {
-            LayoutUnit offsetBreakAdjustment;
-            if (fragmentedFlow->addForcedFragmentBreak(this, offsetFromLogicalTopOfFirstPage() + logicalOffset, &child, true, &offsetBreakAdjustment))
-                return logicalOffset + offsetBreakAdjustment;
-        }
-        return nextPageLogicalTop(logicalOffset, IncludePageBoundary);
+    // https://drafts.csswg.org/css-box-4/#margin-trim-block
+    // 3.3.1. Trimming Block Container Content
+    // For block containers specifically, margin-trim discards:
+    switch (marginTrimSide) {
+    case Style::MarginTrimSide::BlockStart:
+        // The block-start margin of a block-level first child, when trimming at the block-start edge.
+        return firstInFlowChildBox() == &child;
+    case Style::MarginTrimSide::BlockEnd:
+        // The block-end margin of a block-level last child, when trimming at the block-end edge.
+        return lastInFlowChildBox() == &child;
     }
-    return logicalOffset;
-}
-
-LayoutUnit RenderBlockFlow::applyAfterBreak(RenderBox& child, LayoutUnit logicalOffset, MarginInfo& marginInfo)
-{
-    // FIXME: Add page break checking here when we support printing.
-    CheckedPtr fragmentedFlow = enclosingFragmentedFlow();
-    bool isInsideMulticolFlow = !!fragmentedFlow;
-    bool checkColumnBreaks = fragmentedFlow && fragmentedFlow->shouldCheckColumnBreaks();
-    bool checkPageBreaks = !checkColumnBreaks && view().frameView().layoutContext().layoutState()->pageLogicalHeight(); // FIXME: Once columns can print we have to check this.
-    bool checkFragmentBreaks = false;
-    bool checkAfterAlways = (checkColumnBreaks && child.style().breakAfter() == BreakBetween::Column)
-        || (checkPageBreaks && alwaysPageBreak(child.style().breakAfter()));
-    if (checkAfterAlways && inNormalFlow(child) && hasNextPage(logicalOffset)) {
-
-        // So our margin doesn't participate in the next collapsing steps.
-        marginInfo.clearMargin();
-
-        if (checkColumnBreaks) {
-            if (isInsideMulticolFlow)
-                checkFragmentBreaks = true;
-        }
-        if (checkFragmentBreaks) {
-            LayoutUnit offsetBreakAdjustment;
-            if (fragmentedFlow->addForcedFragmentBreak(this, offsetFromLogicalTopOfFirstPage() + logicalOffset, &child, false, &offsetBreakAdjustment))
-                return logicalOffset + offsetBreakAdjustment;
-        }
-        return nextPageLogicalTop(logicalOffset, IncludePageBoundary);
-    }
-    return logicalOffset;
-}
-
-LayoutUnit RenderBlockFlow::adjustBlockChildForPagination(LayoutUnit logicalTopAfterClear, LayoutUnit estimateWithoutPagination, RenderBox& child, bool atBeforeSideOfBlock)
-{
-    auto* childRenderBlock = dynamicDowncast<RenderBlock>(child);
-
-    if (estimateWithoutPagination != logicalTopAfterClear) {
-        // Our guess prior to pagination movement was wrong. Before we attempt to paginate, let's try again at the new
-        // position.
-        setLogicalHeight(logicalTopAfterClear);
-        setLogicalTopForChild(child, logicalTopAfterClear, ApplyLayoutDelta);
-
-        if (child.shrinkToAvoidFloats()) {
-            // The child's width depends on the line width. When the child shifts to clear an item, its width can
-            // change (because it has more available line width). So mark the item as dirty.
-            child.setChildNeedsLayout(MarkingBehavior::OnlyThis);
-        }
-        
-        if (childRenderBlock) {
-            if (!child.avoidsFloats() && childRenderBlock->containsFloats())
-                downcast<RenderBlockFlow>(*childRenderBlock).markAllDescendantsWithFloatsForLayout();
-            child.markForPaginationRelayoutIfNeeded();
-        }
-
-        // Our guess was wrong. Make the child lay itself out again.
-        child.layoutIfNeeded();
-    }
-
-    LayoutUnit oldTop = logicalTopAfterClear;
-
-    // If the object has a page or column break value of "before", then we should shift to the top of the next page.
-    LayoutUnit result = applyBeforeBreak(child, logicalTopAfterClear);
-
-    if (child.shouldApplySizeContainment())
-        adjustSizeContainmentChildForPagination(child, result);
-
-    // For replaced elements and scrolled elements, we want to shift them to the next page if they don't fit on the current one.
-    LayoutUnit logicalTopBeforeUnsplittableAdjustment = result;
-    LayoutUnit logicalTopAfterUnsplittableAdjustment = adjustForUnsplittableChild(child, result);
-    
-    LayoutUnit paginationStrut;
-    LayoutUnit unsplittableAdjustmentDelta = logicalTopAfterUnsplittableAdjustment - logicalTopBeforeUnsplittableAdjustment;
-    LayoutUnit childLogicalHeight = child.logicalHeight();
-    if (unsplittableAdjustmentDelta) {
-        setPageBreak(result, childLogicalHeight - unsplittableAdjustmentDelta);
-        paginationStrut = unsplittableAdjustmentDelta;
-    } else if (childRenderBlock && childRenderBlock->paginationStrut())
-        paginationStrut = childRenderBlock->paginationStrut();
-
-    if (paginationStrut) {
-        // We are willing to propagate out to our parent block as long as we were at the top of the block prior
-        // to collapsing our margins, and as long as we didn't clear or move as a result of other pagination.
-        if (atBeforeSideOfBlock && oldTop == result && !isOutOfFlowPositioned() && !isRenderTableCell()) {
-            // FIXME: Should really check if we're exceeding the page height before propagating the strut, but we don't
-            // have all the information to do so (the strut only has the remaining amount to push). Gecko gets this wrong too
-            // and pushes to the next page anyway, so not too concerned about it.
-            setPaginationStrut(result + paginationStrut);
-            if (childRenderBlock)
-                childRenderBlock->setPaginationStrut(0);
-        } else
-            result += paginationStrut;
-    }
-
-    if (!unsplittableAdjustmentDelta) {
-        if (LayoutUnit pageLogicalHeight = pageLogicalHeightForOffset(result)) {
-            LayoutUnit remainingLogicalHeight = pageRemainingLogicalHeightForOffset(result, ExcludePageBoundary);
-            LayoutUnit spaceShortage = child.logicalHeight() - remainingLogicalHeight;
-            if (spaceShortage > 0) {
-                // If the child crosses a column boundary, report a break, in case nothing inside it
-                // has already done so. The column balancer needs to know how much it has to stretch
-                // the columns to make more content fit. If no breaks are reported (but do occur),
-                // the balancer will have no clue. Only measure the space after the last column
-                // boundary, in case it crosses more than one.
-                LayoutUnit spaceShortageInLastColumn = intMod(spaceShortage, pageLogicalHeight);
-                setPageBreak(result, spaceShortageInLastColumn ? spaceShortageInLastColumn : spaceShortage);
-            } else if (remainingLogicalHeight == pageLogicalHeight && offsetFromLogicalTopOfFirstPage() + child.logicalTop()) {
-                // We're at the very top of a page or column, and it's not the first one. This child
-                // may turn out to be the smallest piece of content that causes a page break, so we
-                // need to report it.
-                setPageBreak(result, childLogicalHeight);
-            }
-        }
-    }
-
-    // Similar to how we apply clearance. Boost height() to be the place where we're going to position the child.
-    setLogicalHeight(logicalHeight() + (result - oldTop));
-    
-    // Return the final adjusted logical top.
-    return result;
-}
-
-static inline LayoutUnit calculateMinimumPageHeight(const Style::ComputedStyle& renderStyle, const InlineIterator::LineBoxIterator& lastLine, LayoutUnit lineTop, LayoutUnit lineBottom)
-{
-    // We may require a certain minimum number of lines per page in order to satisfy
-    // orphans and widows, and that may affect the minimum page height.
-    unsigned lineCount = std::max<unsigned>(renderStyle.orphans().tryValue().value_or(1).value, renderStyle.widows().tryValue().value_or(1).value);
-    if (lineCount > 1) {
-        auto line = lastLine;
-        for (unsigned i = 1; i < lineCount && line->previous(); i++)
-            line = line->previous();
-
-        // FIXME: Paginating using line overflow isn't all fine. See FIXME in
-        // adjustLinePositionForPagination() for more details.
-        lineTop = std::min(line->logicalTop(), line->inkOverflowLogicalTop());
-    }
-    return lineBottom - lineTop;
-}
-
-static inline bool needsAppleMailPaginationQuirk(const RenderBlockFlow& renderer)
-{
-    if (!renderer.settings().appleMailPaginationQuirkEnabled())
-        return false;
-
-    RefPtr element = renderer.element();
-    if (element && element->idForStyleResolution() == "messageContentContainer"_s)
-        return true;
-
+    ASSERT_NOT_REACHED();
     return false;
-}
-
-NODELETE static void clearShouldBreakAtLineToAvoidWidowIfNeeded(RenderBlockFlow& blockFlow)
-{
-    if (!blockFlow.shouldBreakAtLineToAvoidWidow())
-        return;
-    blockFlow.clearShouldBreakAtLineToAvoidWidow();
-    blockFlow.setDidBreakAtLineToAvoidWidow();
-}
-
-RenderBlockFlow::LinePaginationAdjustment RenderBlockFlow::computeLineAdjustmentForPagination(const InlineIterator::LineBoxIterator& lineBox, LayoutUnit delta, LayoutUnit floatMinimumBottom)
-{
-    // In blocks-in-inline case the nested block has been adjusted already by the block layout code.
-    bool isBlockInInline = lineBox->lineLeftmostLeafBox() && lineBox->lineLeftmostLeafBox()->isBlockLevelBox();
-    if (isBlockInInline) {
-        clearShouldBreakAtLineToAvoidWidowIfNeeded(*this);
-        return { };
-    }
-
-    auto computeLeafBoxTopAndBottom = [&] {
-        auto lineTop = LayoutUnit::max();
-        auto lineBottom = LayoutUnit::min();
-        for (auto& box : lineBox->leafBoxes()) {
-            if (box.logicalTop() < lineTop)
-                lineTop = box.logicalTop();
-            if (box.logicalBottom() > lineBottom)
-                lineBottom = box.logicalBottom();
-        }
-        return std::pair { lineTop, lineBottom };
-    };
-
-    auto logicalOverflowTop = LayoutUnit { lineBox->inkOverflowLogicalTop() };
-    auto logicalOverflowBottom = LayoutUnit { lineBox->inkOverflowLogicalBottom() };
-    auto logicalOverflowHeight = logicalOverflowBottom - logicalOverflowTop;
-    auto logicalTop = LayoutUnit { lineBox->logicalTop() };
-    auto logicalOffset = std::min(logicalTop, logicalOverflowTop);
-
-    if (floatMinimumBottom) {
-        // Don't push a float to the next page if it is taller than the page.
-        auto floatHeight = floatMinimumBottom - logicalTop;
-        if (floatHeight > pageLogicalHeightForOffset(floatMinimumBottom))
-            floatMinimumBottom = 0_lu;
-    }
-
-    auto logicalBottom = std::max(std::max(LayoutUnit { lineBox->logicalBottom() }, logicalOverflowBottom), floatMinimumBottom);
-    auto lineHeight = logicalBottom - logicalOffset;
-
-    updateMinimumPageHeight(logicalOffset, calculateMinimumPageHeight(style(), lineBox, logicalOffset, logicalBottom));
-    logicalOffset += delta;
-
-    LayoutUnit pageLogicalHeight = pageLogicalHeightForOffset(logicalOffset);
-
-    if (!pageLogicalHeight || !hasNextPage(logicalOffset)) {
-        clearShouldBreakAtLineToAvoidWidowIfNeeded(*this);
-        return { };
-    }
-
-    CheckedPtr fragmentedFlow = enclosingFragmentedFlow();
-    bool hasUniformPageLogicalHeight = !fragmentedFlow || fragmentedFlow->fragmentsHaveUniformLogicalHeight();
-
-    if (hasUniformPageLogicalHeight && logicalOverflowHeight > pageLogicalHeight) {
-        // We are so tall that we are bigger than a page. Before we give up and just leave the line where it is, try drilling into the
-        // line and computing a new height that excludes anything we consider "blank space". We will discard margins, descent, and even overflow. If we are
-        // able to fit with the blank space and overflow excluded, we will give the line its own page with the highest non-blank element being aligned with the
-        // top of the page.
-        // FIXME: We are still honoring gigantic margins, which does leave open the possibility of blank pages caused by this heuristic. It remains to be seen whether or not
-        // this will be a real-world issue. For now we don't try to deal with this problem.
-        std::tie(logicalOffset, logicalBottom) = computeLeafBoxTopAndBottom();
-        lineHeight = logicalBottom - logicalOffset;
-        if (logicalOffset == LayoutUnit::max() || lineHeight > pageLogicalHeight) {
-            // Give up. We're genuinely too big even after excluding blank space and overflow.
-            clearShouldBreakAtLineToAvoidWidowIfNeeded(*this);
-            return { };
-        }
-        pageLogicalHeight = pageLogicalHeightForOffset(logicalOffset);
-    }
-
-    LayoutUnit remainingLogicalHeight = pageRemainingLogicalHeightForOffset(logicalOffset, ExcludePageBoundary);
-
-    int lineNumber = lineBox->lineIndex() + 1;
-    if (remainingLogicalHeight < lineHeight || (shouldBreakAtLineToAvoidWidow() && lineBreakToAvoidWidow() == lineNumber)) {
-        if (lineBreakToAvoidWidow() == lineNumber)
-            clearShouldBreakAtLineToAvoidWidowIfNeeded(*this);
-        // If we have a non-uniform page height, then we have to shift further possibly.
-        if (!hasUniformPageLogicalHeight && !pushToNextPageWithMinimumLogicalHeight(remainingLogicalHeight, logicalOffset, lineHeight))
-            return { };
-        if (lineHeight > pageLogicalHeight) {
-            // Split the top margin in order to avoid splitting the visible part of the line.
-            remainingLogicalHeight -= std::min(lineHeight - pageLogicalHeight, std::max(0_lu, logicalOverflowTop - logicalTop));
-        }
-        LayoutUnit totalLogicalHeight = lineHeight + std::max<LayoutUnit>(0, logicalOffset);
-        LayoutUnit pageLogicalHeightAtNewOffset = hasUniformPageLogicalHeight ? pageLogicalHeight : pageLogicalHeightForOffset(logicalOffset + remainingLogicalHeight);
-
-        setPageBreak(logicalOffset, lineHeight - remainingLogicalHeight);
-
-        bool avoidFirstLinePageBreak = lineBox->isFirst() && totalLogicalHeight < pageLogicalHeightAtNewOffset && !floatMinimumBottom;
-        auto orphansValue = style().orphans().tryValue();
-        bool affectedByOrphans = orphansValue && orphansValue->value >= lineNumber;
-
-        if ((avoidFirstLinePageBreak || affectedByOrphans) && !isOutOfFlowPositioned() && !isRenderTableCell()) {
-            if (needsAppleMailPaginationQuirk(*this))
-                return { };
-
-            auto firstLineBox = InlineIterator::firstLineBoxFor(*this);
-            auto firstLineBoxOverflowTop = LayoutUnit { firstLineBox ? firstLineBox->inkOverflowLogicalTop() : 0 };
-            auto firstLineUpperOverhang = std::max(-firstLineBoxOverflowTop, 0_lu);
-            setPaginationStrut(remainingLogicalHeight + logicalOffset + firstLineUpperOverhang);
-
-            return { };
-        }
-
-        return { remainingLogicalHeight, true };
-    }
-
-    if (remainingLogicalHeight == pageLogicalHeight) {
-        // We're at the very top of a page or column.
-        bool isFirstLine = lineBox->isFirst();
-        if (!isFirstLine || offsetFromLogicalTopOfFirstPage())
-            setPageBreak(logicalOffset, lineHeight);
-
-        return { 0_lu, !isFirstLine };
-    }
-
-    return { };
-}
-
-void RenderBlockFlow::setBreakAtLineToAvoidWidow(int lineToBreak)
-{
-    ASSERT(lineToBreak >= 0);
-    ASSERT(!ensureRareBlockFlowData().m_didBreakAtLineToAvoidWidow);
-    ensureRareBlockFlowData().m_lineBreakToAvoidWidow = lineToBreak;
-}
-
-void RenderBlockFlow::setDidBreakAtLineToAvoidWidow()
-{
-    ASSERT(!shouldBreakAtLineToAvoidWidow());
-    if (!hasRareBlockFlowData())
-        return;
-
-    rareBlockFlowData()->m_didBreakAtLineToAvoidWidow = true;
-}
-
-void RenderBlockFlow::clearDidBreakAtLineToAvoidWidow()
-{
-    if (!hasRareBlockFlowData())
-        return;
-
-    rareBlockFlowData()->m_didBreakAtLineToAvoidWidow = false;
-}
-
-void RenderBlockFlow::clearShouldBreakAtLineToAvoidWidow() const
-{
-    ASSERT(shouldBreakAtLineToAvoidWidow());
-    if (!hasRareBlockFlowData())
-        return;
-
-    rareBlockFlowData()->m_lineBreakToAvoidWidow = -1;
-}
-
-bool RenderBlockFlow::hasNextPage(LayoutUnit logicalOffset) const
-{
-    ASSERT(view().frameView().layoutContext().layoutState() && view().frameView().layoutContext().layoutState()->isPaginated());
-
-    CheckedPtr fragmentedFlow = enclosingFragmentedFlow();
-    if (!fragmentedFlow)
-        return true; // Printing and multi-column both make new pages to accommodate content.
-
-    // See if we're in the last fragment.
-    LayoutUnit pageOffset = offsetFromLogicalTopOfFirstPage() + logicalOffset;
-    CheckedPtr fragment = fragmentedFlow->fragmentAtBlockOffset(this, pageOffset, true);
-    if (!fragment)
-        return false;
-
-    // The last column set makes new columns to accommodate content.
-    if (fragment->isLastFragment())
-        return true;
-
-    RenderFragmentContainer* startFragment = nullptr;
-    RenderFragmentContainer* endFragment = nullptr;
-    fragmentedFlow->getFragmentRangeForBox(*this, startFragment, endFragment);
-    return (endFragment && fragment != endFragment);
-}
-
-LayoutUnit RenderBlockFlow::adjustForUnsplittableChild(RenderBox& child, LayoutUnit logicalOffset, LayoutUnit childBeforeMargin, LayoutUnit childAfterMargin)
-{
-    // When flexboxes are embedded inside a block flow, they don't perform any adjustments for unsplittable
-    // children. We'll treat flexboxes themselves as unsplittable just to get them to paginate properly inside
-    // a block flow.
-    bool isUnsplittable = childBoxIsUnsplittableForFragmentation(child);
-    if (!isUnsplittable) {
-        auto* flexibleBox = dynamicDowncast<RenderFlexibleBox>(child);
-        if (!(flexibleBox && !flexibleBox->isFlexibleBoxImpl()))
-        return logicalOffset;
-    }
-    
-    CheckedPtr fragmentedFlow = enclosingFragmentedFlow();
-    LayoutUnit childLogicalHeight = logicalHeightForChild(child) + childBeforeMargin + childAfterMargin;
-    LayoutUnit pageLogicalHeight = pageLogicalHeightForOffset(logicalOffset);
-    bool hasUniformPageLogicalHeight = !fragmentedFlow || fragmentedFlow->fragmentsHaveUniformLogicalHeight();
-    if (isUnsplittable)
-        updateMinimumPageHeight(logicalOffset, childLogicalHeight);
-    if (!pageLogicalHeight || (hasUniformPageLogicalHeight && childLogicalHeight > pageLogicalHeight)
-        || !hasNextPage(logicalOffset))
-        return logicalOffset;
-    LayoutUnit remainingLogicalHeight = pageRemainingLogicalHeightForOffset(logicalOffset, ExcludePageBoundary);
-    if (remainingLogicalHeight < childLogicalHeight) {
-        if (!hasUniformPageLogicalHeight && !pushToNextPageWithMinimumLogicalHeight(remainingLogicalHeight, logicalOffset, childLogicalHeight))
-            return logicalOffset;
-        auto result = logicalOffset + remainingLogicalHeight;
-        bool isInitialLetter = child.isFloating() && child.style().pseudoElementType() == PseudoElementType::FirstLetter && child.style().initialLetter().drop() > 0;
-        if (isInitialLetter) {
-            // Increase our logical height to ensure that lines all get pushed along with the letter.
-            setLogicalHeight(logicalOffset + remainingLogicalHeight);
-        }
-        return result;
-    }
-
-    return logicalOffset;
-}
-
-bool RenderBlockFlow::pushToNextPageWithMinimumLogicalHeight(LayoutUnit& adjustment, LayoutUnit logicalOffset, LayoutUnit minimumLogicalHeight) const
-{
-    bool checkFragment = false;
-    CheckedPtr fragmentedFlow = enclosingFragmentedFlow();
-    CheckedPtr<RenderFragmentContainer> currentFragmentContainer;
-    for (auto pageLogicalHeight = pageLogicalHeightForOffset(logicalOffset + adjustment); pageLogicalHeight; pageLogicalHeight = pageLogicalHeightForOffset(logicalOffset + adjustment)) {
-        if (minimumLogicalHeight <= pageLogicalHeight)
-            return true;
-        auto adjustedOffset = logicalOffset + adjustment;
-        if (!hasNextPage(adjustedOffset))
-            return false;
-        if (fragmentedFlow) {
-            // While in layout and the columnsets are not balanced yet, we keep finding the same (infinite tall) column over and over again.
-            CheckedPtr nextFragmentContainer = fragmentedFlow->fragmentAtBlockOffset(this, adjustedOffset, true);
-            ASSERT(nextFragmentContainer);
-            if (nextFragmentContainer == currentFragmentContainer)
-                return false;
-            currentFragmentContainer = nextFragmentContainer;
-        }
-        adjustment += pageLogicalHeight;
-        checkFragment = true;
-    }
-    return !checkFragment;
-}
-
-void RenderBlockFlow::setPageBreak(LayoutUnit offset, LayoutUnit spaceShortage)
-{
-    if (CheckedPtr fragmentedFlow = enclosingFragmentedFlow())
-        fragmentedFlow->setPageBreak(this, offsetFromLogicalTopOfFirstPage() + offset, spaceShortage);
-}
-
-void RenderBlockFlow::updateMinimumPageHeight(LayoutUnit offset, LayoutUnit minHeight)
-{
-    if (CheckedPtr fragmentedFlow = enclosingFragmentedFlow())
-        fragmentedFlow->updateMinimumPageHeight(this, offsetFromLogicalTopOfFirstPage() + offset, minHeight);
-}
-
-LayoutUnit RenderBlockFlow::nextPageLogicalTop(LayoutUnit logicalOffset, PageBoundaryRule pageBoundaryRule) const
-{
-    LayoutUnit pageLogicalHeight = pageLogicalHeightForOffset(logicalOffset);
-    if (!pageLogicalHeight)
-        return logicalOffset;
-    
-    // The logicalOffset is in our coordinate space.  We can add in our pushed offset.
-    LayoutUnit remainingLogicalHeight = pageRemainingLogicalHeightForOffset(logicalOffset);
-    if (pageBoundaryRule == ExcludePageBoundary)
-        return logicalOffset + (remainingLogicalHeight ? remainingLogicalHeight : pageLogicalHeight);
-    return logicalOffset + remainingLogicalHeight;
 }
 
 LayoutUnit RenderBlockFlow::pageLogicalTopForOffset(LayoutUnit offset) const
@@ -2658,7 +620,7 @@ LayoutUnit RenderBlockFlow::pageLogicalHeightForOffset(LayoutUnit offset) const
 LayoutUnit RenderBlockFlow::pageRemainingLogicalHeightForOffset(LayoutUnit offset, PageBoundaryRule pageBoundaryRule) const
 {
     offset += offsetFromLogicalTopOfFirstPage();
-    
+
     if (CheckedPtr fragmentedFlow = enclosingFragmentedFlow())
         return fragmentedFlow->pageRemainingLogicalHeightForOffset(offset, pageBoundaryRule);
 
@@ -2672,92 +634,9 @@ LayoutUnit RenderBlockFlow::pageRemainingLogicalHeightForOffset(LayoutUnit offse
     return remainingHeight;
 }
 
-LayoutUnit RenderBlockFlow::logicalHeightForChildForFragmentation(const RenderBox& child) const
-{
-    return logicalHeightForChild(child);
-}
-
-void RenderBlockFlow::adjustSizeContainmentChildForPagination(RenderBox& child, LayoutUnit offset)
-{
-    if (!child.shouldApplySizeContainment())
-        return;
-
-    LayoutUnit childOverflowHeight = child.isHorizontalWritingMode() ? child.layoutOverflowRect().maxY() : child.layoutOverflowRect().maxX();
-    LayoutUnit childLogicalHeight = std::max(child.logicalHeight(), childOverflowHeight);
-
-    LayoutUnit remainingLogicalHeight = pageRemainingLogicalHeightForOffset(offset, ExcludePageBoundary);
-
-    LayoutUnit spaceShortage = childLogicalHeight - remainingLogicalHeight;
-    if (spaceShortage <= 0)
-        return;
-
-    if (CheckedPtr fragmentedFlow = enclosingFragmentedFlow())
-        fragmentedFlow->updateSpaceShortageForSizeContainment(this, offsetFromLogicalTopOfFirstPage() + offset, spaceShortage);
-}
-
-bool RenderBlockFlow::containsFloats() const
-{
-    return m_placedFloats && !m_placedFloats->isEmpty();
-}
-
-bool RenderBlockFlow::containsFloat(const RenderBox& renderer) const
-{
-    return m_placedFloats && m_placedFloats->contains(renderer.layoutBox());
-}
-
-bool RenderBlockFlow::subtreeContainsFloat(const RenderBox& renderer) const
-{
-    if (containsFloat(renderer))
-        return true;
-
-    for (auto& blockFlow : descendantsOfType<RenderBlockFlow>(*this)) {
-        if (blockFlow.containsFloat(renderer))
-            return true;
-    }
-
-    return false;
-}
-
-bool RenderBlockFlow::subtreeContainsFloats() const
-{
-    if (containsFloats())
-        return true;
-
-    for (auto& blockFlow : descendantsOfType<RenderBlockFlow>(*this)) {
-        if (blockFlow.containsFloats())
-            return true;
-    }
-
-    return false;
-}
-
 void RenderBlockFlow::styleDidChange(Style::Difference diff, const Style::ComputedStyle* oldStyle)
 {
     RenderBlock::styleDidChange(diff, oldStyle);
-    
-    // After our style changed, if we lose our ability to propagate floats into next sibling
-    // blocks, then we need to find the top most parent containing that overhanging float and
-    // then mark its descendants with floats for layout and clear all floats from its next
-    // sibling blocks that exist in our float list. See bug 56299 and 62875.
-    bool canPropagateFloatIntoSibling = !isFloatingOrOutOfFlowPositioned() && !avoidsFloats();
-    if (diff == Style::DifferenceResult::Layout && s_canPropagateFloatIntoSibling && !canPropagateFloatIntoSibling && hasOverhangingFloats()) {
-        RenderBlockFlow* parentBlock = this;
-        for (CheckedRef ancestor : ancestorsOfType<RenderBlockFlow>(*this)) {
-            if (ancestor->isRenderView())
-                break;
-            if (ancestor->hasOverhangingFloats()) {
-                for (auto& floatItem : m_placedFloats->list()) {
-                    if (ancestor->hasOverhangingFloat(downcast<RenderBox>(*protect(floatItem.layoutBox())->rendererForIntegration()))) {
-                        parentBlock = ancestor.ptr();
-                        break;
-                    }
-                }
-            }
-        }
-
-        parentBlock->markAllDescendantsWithFloatsForLayout();
-        parentBlock->markSiblingsWithFloatsForLayout();
-    }
 
     if (diff == Style::DifferenceResult::Layout && selfNeedsLayout() && childrenInline()) {
         for (auto walker = InlineWalker(*this); !walker.atEnd(); walker.advance())
@@ -2770,684 +649,165 @@ void RenderBlockFlow::styleDidChange(Style::Difference diff, const Style::Comput
 
 void RenderBlockFlow::updateStylesForColumnChildren(const Style::ComputedStyle* oldStyle)
 {
-    auto columnsNeedLayout = oldStyle && (oldStyle->columnCount() != style().columnCount() || oldStyle->columnWidth() != style().columnWidth()); 
+    auto columnsNeedLayout = oldStyle && (oldStyle->columnCount() != style().columnCount() || oldStyle->columnWidth() != style().columnWidth());
+    // The block formatting context trims the margins at the edges of the flow's content with the container's margin-trim (css-box-4 §3.3).
+    auto flowNeedsLayout = oldStyle && oldStyle->marginTrim() != style().marginTrim();
     for (CheckedPtr child = firstChildBox(); child && (child->isRenderFragmentedFlow() || child->isRenderMultiColumnSet()); child = child->nextSiblingBox()) {
         child->setStyle(Style::ComputedStyle::createAnonymousStyleWithDisplay(protect(style()), Style::DisplayType::BlockFlow));
         if (columnsNeedLayout)
             child->setNeedsLayoutAndInvalidateContentLogicalWidths();
+        else if (flowNeedsLayout && child->isRenderFragmentedFlow())
+            child->setNeedsLayout();
     }
 }
 
 void RenderBlockFlow::styleWillChange(Style::Difference diff, const Style::ComputedStyle& newStyle)
 {
-    CheckedPtr oldStyle = hasInitializedStyle() ? &style() : nullptr;
-    s_canPropagateFloatIntoSibling = oldStyle && !isFloatingOrOutOfFlowPositioned() && !avoidsFloats();
-
-    if (oldStyle) {
-        // FIXME: It is highly unlikely that a style mutation has effect on both the formatting context the box lives in
-        // and the one it establishes but calling only one would require to come up with a list of properties that only affects one or the other.
-        if (diff >= Style::DifferenceResult::Repaint) {
-            if (CheckedPtr inlineLayout = this->inlineLayout())
-                inlineLayout->rootStyleWillChange(*this, newStyle);
-        }
-
-        auto oldPosition = oldStyle->position();
-        auto newPosition = newStyle.position();
-
-        if (parent() && diff == Style::DifferenceResult::Layout && oldPosition != newPosition) {
-            if (containsFloats() && !isFloating() && !isOutOfFlowPositioned() && newStyle.hasOutOfFlowPosition())
-                markAllDescendantsWithFloatsForLayout();
-        }
+    // FIXME: It is highly unlikely that a style mutation has effect on both the formatting context the box lives in
+    // and the one it establishes but calling only one would require to come up with a list of properties that only affects one or the other.
+    if (hasInitializedStyle() && diff >= Style::DifferenceResult::Repaint) {
+        if (CheckedPtr inlineLayout = this->inlineLayout())
+            inlineLayout->rootStyleWillChange(*this, newStyle);
     }
 
     RenderBlock::styleWillChange(diff, newStyle);
-}
-
-// A float from another block's list, for the block's list: at its position there minus the offset, whose width is on the horizontal axis in every writing mode.
-static Layout::PlacedFloats::Item copiedFloatItem(const RenderBlockFlow& block, const RenderBlockFlow& fromBlock, const Layout::PlacedFloats::Item& floatItem, LayoutSize offset)
-{
-    CheckedRef floatBox = downcast<RenderBox>(*protect(floatItem.layoutBox())->rendererForIntegration());
-    // Each list is in the inline direction of its block.
-    auto fromLeftToRight = fromBlock.writingMode().isLogicalLeftInlineStart();
-    auto isLeftToRight = block.writingMode().isLogicalLeftInlineStart();
-
-    auto marginBoxSize = floatItem.marginBoxSize();
-    auto marginBoxLogicalLeft = fromLeftToRight ? floatItem.marginBoxLeft().value() : fromBlock.logicalWidth() - floatItem.marginBoxRight().value();
-    auto marginBoxLogicalTopLeft = LayoutPoint { marginBoxLogicalLeft, floatItem.marginBoxTop().value() } - (block.isHorizontalWritingMode() ? offset : offset.transposedSize());
-    auto inlineAxisMargin = floatItem.inlineAxisMargin();
-    auto marginOnLogicalLeft = fromLeftToRight ? inlineAxisMargin.start : inlineAxisMargin.end;
-    auto marginBefore = floatItem.borderBoxTop().value() - floatItem.marginBoxTop().value();
-    auto borderBoxLogicalWidth = block.logicalWidthForChild(floatBox);
-    auto borderBoxLogicalHeight = block.logicalHeightForChild(floatBox);
-
-    auto marginOnLogicalRight = marginBoxSize.width() - marginOnLogicalLeft - borderBoxLogicalWidth;
-    auto marginStart = isLeftToRight ? marginOnLogicalLeft : marginOnLogicalRight;
-    auto marginEnd = isLeftToRight ? marginOnLogicalRight : marginOnLogicalLeft;
-
-    auto marginBoxInlineStart = isLeftToRight ? marginBoxLogicalTopLeft.x() : block.logicalWidth() - (marginBoxLogicalTopLeft.x() + marginBoxSize.width());
-    auto borderBoxTopLeft = LayoutPoint { marginBoxInlineStart + marginStart, marginBoxLogicalTopLeft.y() + marginBefore };
-
-    auto boxGeometry = Layout::BoxGeometry { };
-    boxGeometry.setTopLeft(borderBoxTopLeft);
-    boxGeometry.setContentBoxWidth(borderBoxLogicalWidth);
-    boxGeometry.setContentBoxHeight(borderBoxLogicalHeight);
-    boxGeometry.setBorder({ });
-    boxGeometry.setPadding({ });
-    boxGeometry.setHorizontalMargin({ marginStart, marginEnd });
-    boxGeometry.setVerticalMargin({ marginBefore, marginBoxSize.height() - marginBefore - borderBoxLogicalHeight });
-
-    auto position = (floatBox->usedStyle().floating() == UsedFloat::Left) == isLeftToRight ? Layout::PlacedFloats::Item::Position::Start : Layout::PlacedFloats::Item::Position::End;
-    auto marginBoxRect = Layout::Rect { marginBoxLogicalTopLeft.y(), marginBoxInlineStart, marginBoxSize.width(), marginBoxSize.height() };
-    return { floatBox->layoutBox(), position, marginBoxRect, boxGeometry, borderBoxTopLeft };
-}
-
-void RenderBlockFlow::addFloatsToNewParent(RenderBlockFlow& toBlockFlow) const
-{
-    // When a portion of the render tree is being detached, anonymous blocks
-    // will be combined as their children are deleted. In this process, the
-    // anonymous block later in the tree is merged into the one preceeding it.
-    // It can happen that the later block (this) contains floats that the
-    // previous block (toBlockFlow) did not contain, and thus are not in the
-    // float list for toBlockFlow. This can result in toBlockFlow
-    // containing floats that are not in its float list, but are in
-    // the float lists of siblings and parents. This can cause
-    // problems when the float itself is deleted, since the deletion code
-    // assumes that if a float is not in its containing block's float
-    // list, it isn't in any float list. In order to
-    // preserve this condition (removing it has serious performance
-    // implications), we need to copy the floats from the old block
-    // (this) to the new block (toBlockFlow). The float's metrics will likely
-    // all be wrong, but since toBlockFlow is already marked for layout, this
-    // will get fixed before anything gets displayed.
-    // See bug https://bugs.webkit.org/show_bug.cgi?id=115566
-    if (!m_placedFloats)
-        return;
-
-    if (protect(layoutContext())->isSkippedContentForLayout(toBlockFlow))
-        return;
-
-    for (auto& floatItem : m_placedFloats->list()) {
-        CheckedRef floatBox = downcast<RenderBox>(*protect(floatItem.layoutBox())->rendererForIntegration());
-        if (toBlockFlow.containsFloat(floatBox))
-            continue;
-        toBlockFlow.placedFloats().add(copiedFloatItem(toBlockFlow, *this, floatItem, { }));
-    }
 }
 
 void RenderBlockFlow::computeInFlowOverflow(LayoutRect contentArea, OptionSet<ComputeOverflowOptions> options)
 {
     RenderBlock::computeInFlowOverflow(contentArea, options);
 
-    auto addOverflowFromFloats = [&] {
-        if (!containsFloats())
-            return;
-        auto shouldIncludeFloats = !multiColumnFlow() && (options.contains(ComputeOverflowOptions::RecomputeFloats) || createsNewFormattingContext() || hasSelfPaintingLayer());
-
-        // Painting and hit testing reach the floats of this block, overhanging ones included, through its ink overflow.
-        // Floats with a layer of their own are included too, since the layer can stop painting itself without this block being laid out again.
-        auto addInkOverflowFromOwnFloat = [&](const RenderBox& floatBox, LayoutSize offset) {
-            if (paintContainmentApplies() || hasPotentiallyScrollableOverflow())
-                return;
-            auto floatInkOverflowRect = floatBox.visualOverflowRectForPropagation(writingMode());
-            floatInkOverflowRect.move(offset);
-            if (CheckedPtr fragmentedFlow = enclosingFragmentedFlow())
-                fragmentedFlow->addFragmentsVisualOverflow(*this, floatInkOverflowRect);
-            addVisualOverflow(floatInkOverflowRect);
-        };
-
-        for (auto& floatItem : m_placedFloats->list()) {
-            CheckedRef floatBox = downcast<RenderBox>(*protect(floatItem.layoutBox())->rendererForIntegration());
-            // The floats that intrude from the parent or a previous sibling add to the overflow of the block they are in.
-            if (!floatBox->isDescendantOf(this))
-                continue;
-            auto borderBoxOffset = toLayoutSize(Layout::IntegrationUtils::toMarginAndBorderBoxVisualRect(floatItem.boxGeometry(), borderBoxSize(), writingMode()).second.location());
-            if (shouldIncludeFloats)
-                addOverflowFromFloatBox(floatBox, borderBoxOffset);
-            if (floatBox->containingBlock() == this)
-                addInkOverflowFromOwnFloat(floatBox, borderBoxOffset);
-        }
-    };
-    addOverflowFromFloats();
-}
-
-void RenderBlockFlow::clipOutFloatingBoxes(RenderBlock& rootBlock, const PaintInfo* paintInfo, const LayoutPoint& rootBlockPhysicalPosition, const LayoutSize& offsetFromRootBlock)
-{
-    if (!m_placedFloats)
-        return;
-
-    for (auto& floatItem : m_placedFloats->list()) {
-        CheckedRef floatRenderer = downcast<RenderBox>(*protect(floatItem.layoutBox())->rendererForIntegration());
-        auto floatBox = Layout::IntegrationUtils::toMarginAndBorderBoxVisualRect(floatItem.boxGeometry(), borderBoxSize(), writingMode()).second;
-        // Pagination may lay the float out again after it is placed, and the float paints with the size it has now.
-        floatBox.setSize(floatRenderer->borderBoxSize());
-        floatBox.move(offsetFromRootBlock);
-        rootBlock.blockStartRelativeToPhysical(floatBox);
-        floatBox.moveBy(rootBlockPhysicalPosition);
-        paintInfo->context().clipOut(snappedIntRect(floatBox));
-    }
-}
-
-void RenderBlockFlow::insertFloatingBoxAndMarkForLayout(RenderBox& floatBox, const MarginInfo& marginInfo)
-{
-    ASSERT(floatBox.isFloating());
-    ASSERT(!layoutContext().isSkippedContentForLayout(*this));
-
-    // Our location is irrelevant if we're unsplittable or no pagination is in effect. Just lay out the float.
-    bool isChildRenderBlock = floatBox.isRenderBlock();
-    if (isChildRenderBlock && !floatBox.needsLayout() && view().frameView().layoutContext().layoutState()->pageLogicalHeightChanged())
-        floatBox.setChildNeedsLayout(MarkingBehavior::OnlyThis);
-
-    bool needsBlockDirectionLocationSetBeforeLayout = isChildRenderBlock && view().frameView().layoutContext().layoutState()->needsBlockDirectionLocationSetBeforeLayout();
-    if (!needsBlockDirectionLocationSetBeforeLayout || isWritingModeRoot()) {
-        // We are unsplittable if we're a block flow root.
-        floatBox.layoutIfNeeded();
-    } else {
-        floatBox.updateLogicalWidth();
-        floatBox.computeAndSetBlockDirectionMargins(*this);
-    }
-
-    // The block lists the float already, and it stays where it is.
-    if (containsFloat(floatBox))
-        return;
-
-    // The float goes into the list once it is placed.
-    adjustFloatingBlock(marginInfo, floatBox, logicalWidthForChild(floatBox) + marginStartForChild(floatBox) + marginEndForChild(floatBox));
-}
-
-Layout::PlacedFloats& RenderBlockFlow::placedFloats()
-{
-    if (!m_placedFloats)
-        m_placedFloats = makeUnique<Layout::PlacedFloats>(layoutBox());
-    return *m_placedFloats;
-}
-
-void RenderBlockFlow::clearPlacedFloats()
-{
-    if (m_placedFloats)
-        m_placedFloats->clear();
-}
-
-void RenderBlockFlow::removeFloatingBox(RenderBox& floatBox)
-{
-    if (m_placedFloats)
-        m_placedFloats->remove(floatBox.layoutBox());
-}
-
-bool RenderBlockFlow::hasLeftFloats() const
-{
-    if (!m_placedFloats)
-        return false;
-    // The list is in the block's inline direction, as its FloatingContext is.
-    return writingMode().isLogicalLeftInlineStart() ? m_placedFloats->hasStartPositioned() : m_placedFloats->hasEndPositioned();
-}
-
-bool RenderBlockFlow::hasRightFloats() const
-{
-    if (!m_placedFloats)
-        return false;
-    return writingMode().isLogicalLeftInlineStart() ? m_placedFloats->hasEndPositioned() : m_placedFloats->hasStartPositioned();
-}
-
-auto RenderBlockFlow::offsetForPositioningFloat(UsedFloat floatType, LayoutUnit logicalTop, LayoutUnit fixedOffset) const -> OffsetForPositioningFloat
-{
-    // The list is in the block's inline direction, as its FloatingContext is.
-    auto isLeftToRight = writingMode().isLogicalLeftInlineStart();
-    auto blockLogicalWidth = logicalWidth();
-    auto isLeftFloat = floatType == UsedFloat::Left;
-    auto result = OffsetForPositioningFloat { fixedOffset, { } };
-    for (auto& floatItem : m_placedFloats->list()) {
-        if ((floatItem.isStartPositioned() == isLeftToRight) != isLeftFloat)
-            continue;
-        // A float that takes no room vertically doesn't count, even in vertical writing modes.
-        auto marginBoxSize = floatItem.marginBoxSize();
-        if (!(isHorizontalWritingMode() ? marginBoxSize.height() : marginBoxSize.width()))
-            continue;
-        // FIXME: The float's block axis edges shouldn't need to be floored. See <https://webkit.org/b/125831> for more details.
-        if (logicalTop < floatItem.marginBoxTop().value().floor() || logicalTop >= floatItem.marginBoxBottom().value().floor())
-            continue;
-        auto edge = [&] {
-            if (isLeftFloat)
-                return isLeftToRight ? floatItem.marginBoxRight().value() : blockLogicalWidth - floatItem.marginBoxLeft().value();
-            return isLeftToRight ? floatItem.marginBoxLeft().value() : blockLogicalWidth - floatItem.marginBoxRight().value();
-        }();
-        if (isLeftFloat ? edge <= result.offset : edge >= result.offset)
-            continue;
-        result = { edge, floatItem.marginBoxBottom().value() - logicalTop };
-    }
-    return result;
-}
-
-auto RenderBlockFlow::logicalLeftOffsetForPositioningFloat(LayoutUnit logicalTop, LayoutUnit fixedOffset) const -> OffsetForPositioningFloat
-{
-    auto result = OffsetForPositioningFloat { fixedOffset, { } };
-    if (hasLeftFloats())
-        result = offsetForPositioningFloat(UsedFloat::Left, logicalTop, fixedOffset);
-    result.offset = adjustLogicalLeftOffsetForLine(result.offset);
-    return result;
-}
-
-auto RenderBlockFlow::logicalRightOffsetForPositioningFloat(LayoutUnit logicalTop, LayoutUnit fixedOffset) const -> OffsetForPositioningFloat
-{
-    auto result = OffsetForPositioningFloat { fixedOffset, { } };
-    if (hasRightFloats())
-        result = offsetForPositioningFloat(UsedFloat::Right, logicalTop, fixedOffset);
-    result.offset = adjustLogicalRightOffsetForLine(result.offset);
-    return result;
-}
-
-// The block's FloatingContext is rooted at the block and works in its inline direction, and a float child's containing block is the block itself.
-static Layout::FloatingContext::ContainingBlock floatContainingBlock(const RenderBlockFlow& block)
-{
-    auto contentBoxLogicalLeft = block.logicalLeftOffsetForContent();
-    auto contentBoxLogicalWidth = block.logicalRightOffsetForContent() - contentBoxLogicalLeft;
-    auto contentBoxInlineStart = block.writingMode().isLogicalLeftInlineStart() ? contentBoxLogicalLeft : block.logicalWidth() - (contentBoxLogicalLeft + contentBoxLogicalWidth);
-    return { { }, { contentBoxInlineStart, contentBoxLogicalWidth } };
-}
-
-auto RenderBlockFlow::computeLogicalLocationForFloat(RenderBox& childBox, LayoutUnit marginBoxLogicalWidth, LayoutUnit& logicalTopOffset) -> FloatLogicalLocation
-{
-    bool isInitialLetter = childBox.style().pseudoElementType() == PseudoElementType::FirstLetter && childBox.style().initialLetter().drop() > 0;
-
-    if (isInitialLetter) {
-        if (auto lowestInitialLetterLogicalBottom = this->lowestInitialLetterLogicalBottom()) {
-            auto letterClearance =  *lowestInitialLetterLogicalBottom - logicalTopOffset;
-            if (letterClearance > 0) {
-                logicalTopOffset += letterClearance;
-                setLogicalHeight(logicalHeight() + letterClearance);
-            }
+    // The block formatting context leaves a float to its containing block, which paints it and takes it in its overflow (css-overflow-3 §3.3),
+    // and so its ancestors do too.
+    for (auto& renderer : floatsPlacedByBlockFormattingContext()) {
+        addOverflowFromFloatBox(renderer, renderer->locationOffset());
+        // Painting and hit testing reach the floats of this block through its ink overflow, also a float with a layer of its own, which can
+        // stop painting itself without this block being laid out again.
+        if (renderer->hasSelfPaintingLayer() && !enclosingFragmentedFlow() && !paintContainmentApplies() && !hasPotentiallyScrollableOverflow()) {
+            auto inkOverflowRect = renderer->visualOverflowRectForPropagation(writingMode());
+            inkOverflowRect.move(renderer->locationOffset());
+            addVisualOverflow(inkOverflowRect);
         }
     }
-
-    auto floatLogicalLeftFromFloatingContext = [&] {
-        auto isLeftToRight = writingMode().isLogicalLeftInlineStart();
-        auto borderBoxInlineSize = logicalWidth();
-        auto containingBlock = floatContainingBlock(*this);
-
-        auto marginStart = marginStartForChild(childBox);
-        auto marginEnd = marginEndForChild(childBox);
-        auto marginBefore = marginBeforeForChild(childBox);
-        auto borderBoxLogicalWidth = marginBoxLogicalWidth - marginStart - marginEnd;
-
-        auto boxGeometry = Layout::BoxGeometry { };
-        boxGeometry.setTopLeft({ containingBlock.contentBox.logicalLeft + marginStart, logicalTopOffset + marginBefore });
-        boxGeometry.setContentBoxWidth(borderBoxLogicalWidth);
-        boxGeometry.setContentBoxHeight(logicalHeightForChild(childBox));
-        boxGeometry.setBorder({ });
-        boxGeometry.setPadding({ });
-        boxGeometry.setHorizontalMargin({ marginStart, marginEnd });
-        boxGeometry.setVerticalMargin({ marginBefore, marginAfterForChild(childBox) });
-
-        auto floatingContext = Layout::FloatingContext { layoutBox(), placedFloats(), { }, borderBoxInlineSize };
-        auto borderBoxTopLeft = floatingContext.positionForFloat(protect(childBox.layoutBox()), boxGeometry, containingBlock);
-
-        logicalTopOffset = borderBoxTopLeft.y() - marginBefore;
-        auto borderBoxLogicalLeft = isLeftToRight ? borderBoxTopLeft.x() : borderBoxInlineSize - (borderBoxTopLeft.x() + borderBoxLogicalWidth);
-        return borderBoxLogicalLeft - (isLeftToRight ? marginStart : marginEnd);
-    };
-
-    auto floatLogicalLeftAlignedWithLineGrid = [&] {
-        LayoutUnit logicalLeftOffset = logicalLeftOffsetForContent(); // Constant part of left offset.
-        LayoutUnit logicalRightOffset = logicalRightOffsetForContent(); // Constant part of right offset.
-
-        LayoutUnit floatLogicalWidth = std::min(marginBoxLogicalWidth, logicalRightOffset - logicalLeftOffset); // The width we look for.
-
-        bool insideFragmentedFlow = enclosingFragmentedFlow();
-
-        // Down to where the float that narrows the space ends, a pixel at a time when a side has no float.
-        auto distanceToNextPosition = [](const OffsetForPositioningFloat& left, const OffsetForPositioningFloat& right) {
-            return std::min(left.heightRemaining.value_or(1_lu), right.heightRemaining.value_or(1_lu));
-        };
-
-        if (childBox.usedStyle().floating() == UsedFloat::Left) {
-            auto left = logicalLeftOffsetForPositioningFloat(logicalTopOffset, logicalLeftOffset);
-            auto right = logicalRightOffsetForPositioningFloat(logicalTopOffset, logicalRightOffset);
-            while (right.offset - left.offset < floatLogicalWidth) {
-                logicalTopOffset += distanceToNextPosition(left, right);
-                left = logicalLeftOffsetForPositioningFloat(logicalTopOffset, logicalLeftOffset);
-                if (insideFragmentedFlow) {
-                    // Have to re-evaluate all of our offsets, since they may have changed.
-                    logicalRightOffset = logicalRightOffsetForContent(); // Constant part of right offset.
-                    logicalLeftOffset = logicalLeftOffsetForContent(); // Constant part of left offset.
-                    floatLogicalWidth = std::min(marginBoxLogicalWidth, logicalRightOffset - logicalLeftOffset);
-                }
-                right = logicalRightOffsetForPositioningFloat(logicalTopOffset, logicalRightOffset);
-            }
-            return std::max(logicalLeftOffset - borderAndPaddingLogicalLeft(), left.offset);
-        }
-        auto right = logicalRightOffsetForPositioningFloat(logicalTopOffset, logicalRightOffset);
-        auto left = logicalLeftOffsetForPositioningFloat(logicalTopOffset, logicalLeftOffset);
-        while (right.offset - left.offset < floatLogicalWidth) {
-            logicalTopOffset += distanceToNextPosition(left, right);
-            right = logicalRightOffsetForPositioningFloat(logicalTopOffset, logicalRightOffset);
-            if (insideFragmentedFlow) {
-                // Have to re-evaluate all of our offsets, since they may have changed.
-                logicalRightOffset = logicalRightOffsetForContent(); // Constant part of right offset.
-                logicalLeftOffset = logicalLeftOffsetForContent(); // Constant part of left offset.
-                floatLogicalWidth = std::min(marginBoxLogicalWidth, logicalRightOffset - logicalLeftOffset);
-            }
-            left = logicalLeftOffsetForPositioningFloat(logicalTopOffset, logicalLeftOffset);
-        }
-        // Use the original width of the float here, since the local variable
-        // |floatLogicalWidth| was capped to the available line width. See
-        // fast/block/float/clamped-right-float.html.
-        return right.offset - marginBoxLogicalWidth;
-    };
-    auto floatLogicalLeft = style().lineAlign() == LineAlign::None ? floatLogicalLeftFromFloatingContext() : floatLogicalLeftAlignedWithLineGrid();
-
-    LayoutUnit childLogicalLeftMargin = writingMode().isLogicalLeftInlineStart() ? marginStartForChild(childBox) : marginEndForChild(childBox);
-    LayoutUnit childBeforeMargin = marginBeforeForChild(childBox);
-    
-    if (isInitialLetter)
-        adjustInitialLetterPosition(childBox, logicalTopOffset, childBeforeMargin);
-    
-    setLogicalLeftForChild(childBox, floatLogicalLeft + childLogicalLeftMargin);
-    setLogicalTopForChild(childBox, logicalTopOffset + childBeforeMargin);
-    return { floatLogicalLeft, childLogicalLeftMargin, childBeforeMargin };
 }
 
-void RenderBlockFlow::adjustInitialLetterPosition(RenderBox& childBox, LayoutUnit& logicalTopOffset, LayoutUnit& marginBeforeOffset)
+Vector<CheckedRef<RenderBox>> RenderBlockFlow::floatsPlacedByBlockFormattingContext() const
 {
-    CheckedRef style = firstLineStyle();
-    const FontMetrics& fontMetrics = style->metricsOfPrimaryFont();
-    if (!fontMetrics.capHeight())
-        return;
-
-    LayoutUnit heightOfLine = lineHeight();
-    LayoutUnit beforeMarginBorderPadding = childBox.borderAndPaddingBefore() + childBox.marginBefore(childBox.writingMode());
-    
-    // Make an adjustment to align with the cap height of a theoretical block line.
-    LayoutUnit adjustment = fontMetrics.intAscent() + (heightOfLine - fontMetrics.intHeight()) / 2 - fontMetrics.intCapHeight() - beforeMarginBorderPadding;
-    logicalTopOffset += adjustment;
-
-    // For sunken and raised caps, we have to make some adjustments. Test if we're sunken or raised (dropHeightDelta will be
-    // positive for raised and negative for sunken).
-    int dropHeightDelta = childBox.style().initialLetter().height() - childBox.style().initialLetter().drop();
-
-    // If we're sunken, the float needs to shift down but lines still need to avoid it. In order to do that we increase the float's margin.
-    if (dropHeightDelta < 0)
-        marginBeforeOffset += -dropHeightDelta * heightOfLine;
-    
-    // If we're raised, then we actually have to grow the height of the block, since the lines have to be pushed down as though we're placing
-    // empty lines beside the first letter.
-    if (dropHeightDelta > 0)
-        setLogicalHeight(logicalHeight() + dropHeightDelta * heightOfLine);
-}
-
-void RenderBlockFlow::positionNewFloat(RenderBox& childBox, LayoutUnit marginBoxLogicalWidth)
-{
-    ASSERT(childBox.containingBlock() == this);
-
-    LayoutUnit logicalTop = logicalHeight();
-    // The float cannot start above the top position of an earlier float.
-    if (auto lowestFloatTop = placedFloats().lowestTopPositionOnBlockAxis())
-        logicalTop = std::max(lowestFloatTop->value(), logicalTop);
-
-    LayoutRect oldRect = childBox.borderBoxRectInContainer();
-    auto childBoxUsedClear = childBox.usedStyle().clear();
-    if (childBoxUsedClear == UsedClear::Left || childBoxUsedClear == UsedClear::Both)
-        logicalTop = std::max(lowestFloatLogicalBottom(UsedClear::Left), logicalTop);
-    if (childBoxUsedClear == UsedClear::Right || childBoxUsedClear == UsedClear::Both)
-        logicalTop = std::max(lowestFloatLogicalBottom(UsedClear::Right), logicalTop);
-
-    auto floatLocation = computeLogicalLocationForFloat(childBox, marginBoxLogicalWidth, logicalTop);
-    LayoutUnit childLogicalTop = logicalTopForChild(childBox);
-
-    estimateFragmentRangeForBoxChild(childBox);
-
-    childBox.markForPaginationRelayoutIfNeeded();
-    childBox.layoutIfNeeded();
-
-    auto* layoutState = view().frameView().layoutContext().layoutState();
-    bool isPaginated = layoutState->isPaginated();
-    if (isPaginated) {
-        // If we are unsplittable and don't fit, then we need to move down.
-        // We include our margins as part of the unsplittable area.
-        LayoutUnit newLogicalTop = adjustForUnsplittableChild(childBox, logicalTop, childLogicalTop - logicalTop, marginAfterForChild(childBox));
-
-        // See if we have a pagination strut that is making us move down further.
-        // Note that an unsplittable child can't also have a pagination strut, so this
-        // is exclusive with the case above.
-        CheckedPtr childBlock = dynamicDowncast<RenderBlock>(childBox);
-        if (childBlock && childBlock->paginationStrut()) {
-            newLogicalTop += childBlock->paginationStrut();
-            childBlock->setPaginationStrut(0);
+    auto floats = Vector<CheckedRef<RenderBox>> { };
+    if (!childrenInline()) {
+        for (CheckedPtr child = firstChildBox(); child; child = child->nextSiblingBox()) {
+            if (child->isFloating())
+                floats.append(*child);
         }
-
-        if (newLogicalTop != logicalTop) {
-            floatLocation = computeLogicalLocationForFloat(childBox, marginBoxLogicalWidth, newLogicalTop);
-            if (childBlock)
-                childBlock->setChildNeedsLayout(MarkingBehavior::OnlyThis);
-            childBox.layoutIfNeeded();
-            logicalTop = newLogicalTop;
-        }
-
-        if (updateFragmentRangeForBoxChild(childBox)) {
-            childBox.setNeedsLayout(MarkingBehavior::OnlyThis);
-            childBox.layoutIfNeeded();
-        }
+        return floats;
     }
-
-    auto marginBoxLogicalHeight = logicalHeightForChildForFragmentation(childBox) + (logicalTopForChild(childBox) - logicalTop) + marginAfterForChild(childBox);
-
-    // The placed float takes its shape from the float's layout box.
-    if (ShapeOutsideInfo* shapeOutside = childBox.shapeOutsideInfo()) {
-        shapeOutside->invalidateForSizeChangeIfNeeded();
-        protect(childBox.layoutBox())->setShape(&shapeOutside->computedShape());
-    } else if (childBox.layoutBox().shape())
-        protect(childBox.layoutBox())->setShape({ });
-
-    auto isLeftToRight = writingMode().isLogicalLeftInlineStart();
-    auto borderBoxLogicalWidth = logicalWidthForChild(childBox);
-    auto borderBoxLogicalHeight = logicalHeightForChild(childBox);
-    auto marginOnLogicalRight = marginBoxLogicalWidth - floatLocation.marginOnLogicalLeft - borderBoxLogicalWidth;
-    auto marginStart = isLeftToRight ? floatLocation.marginOnLogicalLeft : marginOnLogicalRight;
-    auto marginEnd = isLeftToRight ? marginOnLogicalRight : floatLocation.marginOnLogicalLeft;
-    auto marginBoxInlineStart = isLeftToRight ? floatLocation.marginBoxLogicalLeft : logicalWidth() - (floatLocation.marginBoxLogicalLeft + marginBoxLogicalWidth);
-
-    auto boxGeometry = Layout::BoxGeometry { };
-    boxGeometry.setTopLeft({ marginBoxInlineStart + marginStart, logicalTop + floatLocation.marginBefore });
-    boxGeometry.setContentBoxWidth(borderBoxLogicalWidth);
-    boxGeometry.setContentBoxHeight(borderBoxLogicalHeight);
-    boxGeometry.setBorder({ });
-    boxGeometry.setPadding({ });
-    boxGeometry.setHorizontalMargin({ marginStart, marginEnd });
-    boxGeometry.setVerticalMargin({ floatLocation.marginBefore, marginBoxLogicalHeight - floatLocation.marginBefore - borderBoxLogicalHeight });
-    auto& placedFloats = this->placedFloats();
-    // The block is the float's containing block and the FloatingContext's root.
-    auto floatingContext = Layout::FloatingContext { layoutBox(), placedFloats, { }, logicalWidth() };
-    placedFloats.add(floatingContext.makeFloatItem(childBox.layoutBox(), boxGeometry, { }));
-
-    // If the child moved, we have to repaint it.
-    if (childBox.checkForRepaintDuringLayout())
-        childBox.repaintDuringLayoutIfMoved(oldRect);
-}
-
-LayoutUnit RenderBlockFlow::logicalLeftFloatOffsetForLine(LayoutUnit logicalTop, LayoutUnit fixedOffset, LayoutUnit logicalHeight) const
-{
-    if (!hasLeftFloats())
-        return fixedOffset;
-
-    auto leftFloatsEdge = floatEdgesFromFloatingContext(logicalTop, logicalHeight).first;
-    return leftFloatsEdge ? std::max(fixedOffset, *leftFloatsEdge) : fixedOffset;
-}
-
-LayoutUnit RenderBlockFlow::logicalRightFloatOffsetForLine(LayoutUnit logicalTop, LayoutUnit fixedOffset, LayoutUnit logicalHeight) const
-{
-    if (!hasRightFloats())
-        return fixedOffset;
-
-    auto rightFloatsEdge = floatEdgesFromFloatingContext(logicalTop, logicalHeight).second;
-    return rightFloatsEdge ? std::min(fixedOffset, *rightFloatsEdge) : fixedOffset;
-}
-
-std::pair<std::optional<LayoutUnit>, std::optional<LayoutUnit>> RenderBlockFlow::floatEdgesFromFloatingContext(LayoutUnit logicalTop, LayoutUnit logicalHeight) const
-{
-    auto candidateTop = Layout::AxisPosition<Layout::FormattingContextRoot> { logicalTop };
-    auto candidateBottom = candidateTop + logicalHeight;
-    auto floatingContext = Layout::FloatingContext { protect(layoutBox()), *m_placedFloats, { }, logicalWidth() };
-    auto constraints = floatingContext.constraints(candidateTop, candidateBottom, Layout::FloatingContext::MayBeAboveLastFloat::Yes);
-
-    // FloatingContext positions are relative to the inline start edge.
-    auto isLeftToRight = writingMode().isLogicalLeftInlineStart();
-    auto logicalPosition = [&](auto& constraint) -> std::optional<LayoutUnit> {
-        if (!constraint)
-            return { };
-        return isLeftToRight ? constraint->x().value() : logicalWidth() - constraint->x().value();
-    };
-    if (isLeftToRight)
-        return { logicalPosition(constraints.start), logicalPosition(constraints.end) };
-    return { logicalPosition(constraints.end), logicalPosition(constraints.start) };
-}
-
-LayoutUnit RenderBlockFlow::nextFloatLogicalBottomBelowForBlock(LayoutUnit logicalHeight) const
-{
-    if (!m_placedFloats)
-        return logicalHeight;
-
-    auto nextFloatBottom = std::optional<LayoutUnit> { };
-    for (auto& floatItem : m_placedFloats->list()) {
-        if (!floatItem.marginBoxSize().height())
-            continue;
-        auto floatBottom = floatItem.marginBoxBottom().value();
-        if (floatBottom > logicalHeight && (!nextFloatBottom || floatBottom < *nextFloatBottom))
-            nextFloatBottom = floatBottom;
+    if (!m_lineLayout || !m_lineLayout->hasFloatsInContent())
+        return floats;
+    // In tree order, which the placed floats are not in once a negative margin puts a float past another one (PlacedFloats::add).
+    for (CheckedPtr descendant = firstChild(); descendant;) {
+        if (descendant->isFloating())
+            floats.append(downcast<RenderBox>(*descendant));
+        descendant = descendant->isInlineBox() ? descendant->nextInPreOrder(this) : descendant->nextInPreOrderAfterChildren(this);
     }
-    return nextFloatBottom.value_or(0_lu);
+    return floats;
 }
 
-LayoutUnit RenderBlockFlow::lowestFloatLogicalBottom() const
+LayoutUnit RenderBlockFlow::lowestFloatLogicalBottomIncludingFloatsPlacedByBlockFormattingContext() const
 {
-    return lowestFloatLogicalBottom(UsedClear::Both);
-}
-
-LayoutUnit RenderBlockFlow::lowestFloatLogicalBottom(UsedClear usedClear) const
-{
-    if (!m_placedFloats)
-        return 0;
-    // The PlacedFloats list keeps the lowest float bottom on each side, the inline start and end of the block.
-    auto isLeftToRight = writingMode().isLogicalLeftInlineStart();
-    auto side = Clear::Both;
-    if (usedClear == UsedClear::Left)
-        side = isLeftToRight ? Clear::InlineStart : Clear::InlineEnd;
-    else if (usedClear == UsedClear::Right)
-        side = isLeftToRight ? Clear::InlineEnd : Clear::InlineStart;
-    // A float that ends above the block's top counts as ending at 0, as when the block has no float.
-    auto lowestPosition = m_placedFloats->lowestPositionOnBlockAxis(side);
-    return lowestPosition ? std::max(0_lu, lowestPosition->value()) : 0_lu;
-}
-
-std::optional<LayoutUnit> RenderBlockFlow::lowestInitialLetterLogicalBottom() const
-{
-    if (!m_placedFloats)
-        return { };
-    auto lowestFloatBottom = std::optional<LayoutUnit> { };
-    for (auto& floatItem : m_placedFloats->list()) {
-        CheckedRef floatStyle = floatItem.layoutBox().style();
-        if (floatStyle->pseudoElementType() == PseudoElementType::FirstLetter && floatStyle->initialLetter().drop() > 0)
-            lowestFloatBottom = std::max(lowestFloatBottom.value_or(0_lu), floatItem.marginBoxBottom().value());
+    auto lowestFloatBottom = LayoutUnit { };
+    for (auto& floatBox : floatsPlacedByBlockFormattingContext())
+        lowestFloatBottom = std::max(lowestFloatBottom, logicalTopForChild(floatBox) + logicalHeightForChild(floatBox) + marginAfterForChild(floatBox));
+    for (CheckedRef child : childrenOfType<RenderBlockFlow>(*this)) {
+        if (!child->isFloatingOrOutOfFlowPositioned() && !child->createsNewFormattingContext())
+            lowestFloatBottom = std::max(lowestFloatBottom, logicalTopForChild(child) + child->lowestFloatLogicalBottomIncludingFloatsPlacedByBlockFormattingContext());
     }
     return lowestFloatBottom;
 }
 
-LayoutUnit RenderBlockFlow::addOverhangingFloats(RenderBlockFlow& child)
+LayoutUnit RenderBlockFlow::logicalLeftFloatOffsetForLine(LayoutUnit logicalTop, LayoutUnit fixedOffset, LayoutUnit logicalHeight) const
 {
-    ASSERT(!layoutContext().isSkippedContentForLayout(*this));
-    // Prevent floats from being added to the canvas by the root element, e.g., <html>.
-    if (!child.containsFloats() || child.createsNewFormattingContext())
-        return 0;
-
-    LayoutUnit childLogicalTop = child.logicalTop();
-    LayoutUnit childLogicalLeft = child.logicalLeft();
-    LayoutUnit lowestFloatLogicalBottom;
-
-    auto childIsLeftToRight = child.writingMode().isLogicalLeftInlineStart();
-    for (auto& floatItem : child.m_placedFloats->list()) {
-        LayoutUnit floatLogicalBottom = std::min(floatItem.marginBoxBottom().value(), LayoutUnit::max() - childLogicalTop);
-        LayoutUnit logicalBottom = childLogicalTop + floatLogicalBottom;
-        lowestFloatLogicalBottom = std::max(lowestFloatLogicalBottom, logicalBottom);
-        CheckedRef renderer = downcast<RenderBox>(*protect(floatItem.layoutBox())->rendererForIntegration());
-
-        if (logicalBottom > logicalHeight()) {
-            // If the object is not in the list, we add it now.
-            if (!containsFloat(renderer)) {
-                LayoutSize offset = isHorizontalWritingMode() ? LayoutSize(-childLogicalLeft, -childLogicalTop) : LayoutSize(-childLogicalTop, -childLogicalLeft);
-                placedFloats().add(copiedFloatItem(*this, child, floatItem, offset));
-            }
-        } else {
-            // Since the float doesn't overhang, it didn't get put into our list. We need to add its overflow in to the child now.
-            if (renderer->isDescendantOf(&child)) {
-                // The positions in the list are relative to the child's inline start edge.
-                auto borderBoxLogicalLeft = childIsLeftToRight ? floatItem.borderBoxLeft().value() : child.logicalWidth() - floatItem.borderBoxLeft().value() - child.logicalWidthForChild(renderer);
-                auto borderBoxLogicalTop = floatItem.borderBoxTop().value();
-                child.addOverflowFromFloatBox(renderer, isHorizontalWritingMode() ? LayoutSize(borderBoxLogicalLeft, borderBoxLogicalTop) : LayoutSize(borderBoxLogicalTop, borderBoxLogicalLeft));
-            }
-        }
-    }
-    return lowestFloatLogicalBottom;
+    return lineOffsetFromFloatsPlacedByBlockFormattingContext(true, logicalTop, fixedOffset, logicalHeight);
 }
 
-bool RenderBlockFlow::hasOverhangingFloat(const RenderBox& floatBox)
+LayoutUnit RenderBlockFlow::logicalRightFloatOffsetForLine(LayoutUnit logicalTop, LayoutUnit fixedOffset, LayoutUnit logicalHeight) const
 {
-    if (!m_placedFloats || !parent())
-        return false;
-
-    for (auto& floatItem : m_placedFloats->list()) {
-        if (&floatItem.layoutBox() == &floatBox.layoutBox())
-            return floatItem.marginBoxBottom().value() > logicalHeight();
-    }
-    return false;
+    return lineOffsetFromFloatsPlacedByBlockFormattingContext(false, logicalTop, fixedOffset, logicalHeight);
 }
 
-void RenderBlockFlow::addIntrudingFloats(RenderBlockFlow* previousBlock, RenderBlockFlow* container, LayoutUnit logicalLeftOffset, LayoutUnit logicalTopOffset)
+static const RenderBlockFlow& formattingContextRootOf(const RenderBlockFlow& blockContainer)
 {
-    ASSERT(!avoidsFloats());
-    ASSERT(!layoutContext().isSkippedContentForLayout(*this));
+    if (blockContainer.createsNewFormattingContext())
+        return blockContainer;
+    CheckedPtr containingBlock = dynamicDowncast<RenderBlockFlow>(blockContainer.containingBlock());
+    return containingBlock ? formattingContextRootOf(*containingBlock) : blockContainer;
+}
 
-    // If we create our own block formatting context then our contents don't interact with floats outside it, even those from our parent.
-    if (createsNewFormattingContext())
-        return;
+bool RenderBlockFlow::hasFloatsPlacedByBlockFormattingContextInFormattingContext() const
+{
+    return view().frameView().layoutContext().hasFloatsPlacedByBlockFormattingContext(formattingContextRootOf(*this));
+}
 
-    // If the parent or previous sibling doesn't have any floats to add, don't bother.
-    if (!previousBlock->m_placedFloats)
-        return;
-
-    logicalLeftOffset += marginLogicalLeft();
-
-    for (auto& floatItem : previousBlock->m_placedFloats->list()) {
-        if (floatItem.marginBoxBottom().value() > logicalTopOffset) {
-            CheckedRef floatBox = downcast<RenderBox>(*protect(floatItem.layoutBox())->rendererForIntegration());
-            if (!containsFloat(floatBox)) {
-                // Applying the child's margin makes no sense in the case where the child was passed in.
-                // since this margin was added already through the modification of the |logicalLeftOffset| variable
-                // above. |logicalLeftOffset| will equal the margin in this case, so it's already been taken
-                // into account. Only apply this code if previousBlock is the parent, since otherwise the left margin
-                // will get applied twice.
-                LayoutSize offset = isHorizontalWritingMode()
-                    ? LayoutSize(logicalLeftOffset - (previousBlock != container ? previousBlock->marginLeft() : 0_lu), logicalTopOffset)
-                    : LayoutSize(logicalTopOffset, logicalLeftOffset - (previousBlock != container ? previousBlock->marginTop() : 0_lu));
-
-                placedFloats().add(copiedFloatItem(*this, *previousBlock, floatItem, offset));
+// The line-left or line-right edge of the space the floats the block formatting context placed in its formatting context leave beside a line of
+// the block, in the logical coordinates of the block, which shares the writing mode of the formatting context.
+LayoutUnit RenderBlockFlow::lineOffsetFromFloatsPlacedByBlockFormattingContext(bool isLineLeft, LayoutUnit logicalTop, LayoutUnit fixedOffset, LayoutUnit logicalHeight) const
+{
+    if (!hasFloatsPlacedByBlockFormattingContextInFormattingContext())
+        return fixedOffset;
+    CheckedRef root = formattingContextRootOf(*this);
+    auto logicalLocationInRoot = [&](const RenderBox& box) {
+        auto location = LayoutPoint { };
+        for (CheckedPtr<const RenderBox> current = &box; current && current != root.ptr();) {
+            CheckedPtr containingBlock = current->containingBlock();
+            if (!containingBlock)
+                break;
+            location.move(containingBlock->logicalLeftForChild(*current), containingBlock->logicalTopForChild(*current));
+            current = WTF::move(containingBlock);
+        }
+        return location;
+    };
+    auto blockLocation = logicalLocationInRoot(*this);
+    auto offset = fixedOffset;
+    // The block containers of the formatting context, and the inline boxes in their content, but not what establishes a formatting context
+    // of its own, floats included.
+    for (CheckedPtr<const RenderObject> descendant = root.ptr(); descendant;) {
+        CheckedPtr blockContainer = dynamicDowncast<RenderBlockFlow>(*descendant);
+        auto isInFormattingContext = descendant == root.ptr() || (blockContainer && !blockContainer->createsNewFormattingContext() && !blockContainer->isFloatingOrOutOfFlowPositioned());
+        if (!isInFormattingContext && !descendant->isInlineBox()) {
+            descendant = descendant->nextInPreOrderAfterChildren(root.ptr());
+            continue;
+        }
+        if (blockContainer) {
+            auto containerLocation = logicalLocationInRoot(*blockContainer);
+            auto writingMode = blockContainer->writingMode();
+            for (auto& floatBox : blockContainer->floatsPlacedByBlockFormattingContext()) {
+                if (floatBox->isLegacyRenderSVGRoot() || floatBox->usedStyle().floating() == UsedFloat::None)
+                    continue;
+                auto marginBoxLogicalTop = containerLocation.y() + blockContainer->logicalTopForChild(floatBox) - blockContainer->marginBeforeForChild(floatBox) - blockLocation.y();
+                auto marginBoxLogicalBottom = marginBoxLogicalTop + blockContainer->marginBeforeForChild(floatBox) + blockContainer->logicalHeightForChild(floatBox) + blockContainer->marginAfterForChild(floatBox);
+                auto intersectsLine = logicalHeight ? marginBoxLogicalTop < logicalTop + logicalHeight && marginBoxLogicalBottom > logicalTop : marginBoxLogicalTop <= logicalTop && marginBoxLogicalBottom > logicalTop;
+                if (!intersectsLine || (floatBox->usedStyle().floating() == UsedFloat::Left) != isLineLeft)
+                    continue;
+                auto marginBoxLogicalLeft = containerLocation.x() + blockContainer->logicalLeftForChild(floatBox) - floatBox->marginLogicalLeft(writingMode) - blockLocation.x();
+                auto marginBoxLogicalRight = marginBoxLogicalLeft + floatBox->marginLogicalLeft(writingMode) + blockContainer->logicalWidthForChild(floatBox) + floatBox->marginLogicalRight(writingMode);
+                offset = isLineLeft ? std::max(offset, marginBoxLogicalRight) : std::min(offset, marginBoxLogicalLeft);
             }
         }
+        descendant = descendant->nextInPreOrder(root.ptr());
     }
+    return offset;
 }
 
 void RenderBlockFlow::markAllDescendantsWithFloatsForLayout(RenderBox* floatToRemove, bool inLayout)
 {
-    if (!everHadLayout() && !containsFloats())
+    if (!everHadLayout())
         return;
 
     MarkingBehavior markParents = inLayout ? MarkingBehavior::OnlyThis : MarkingBehavior::ContainingBlockChain;
     setChildNeedsLayout(markParents);
 
     if (floatToRemove) {
-        if (isSkippedContentRootOrSkippedContent(*this)) {
+        if (isSkippedContentRootOrSkippedContent(*this))
             clearNeedsLayout(HadSkippedLayout::Yes);
-            // The float list of skipped content may refer to destroyed floats, so it is not searched for this one. The float state goes
-            // as a whole instead, which the next layout of the content starts over anyway (see rebuildPlacedFloatsFromIntrudingFloats()).
-            clearPlacedFloats();
-        } else
-            removeFloatingBox(*floatToRemove);
     } else if (childrenInline())
         return;
 
@@ -3465,133 +825,18 @@ void RenderBlockFlow::markAllDescendantsWithFloatsForLayout(RenderBox* floatToRe
                 block->setChildNeedsLayout(markParents);
             continue;
         }
-        auto shouldCheckSubtree = isSkippedContentRootOrSkippedContent(*blockFlow)
-            || (floatToRemove ? blockFlow->subtreeContainsFloat(*floatToRemove) : blockFlow->subtreeContainsFloats()) || blockFlow->shrinkToAvoidFloats();
-        if (shouldCheckSubtree)
+        if (isSkippedContentRootOrSkippedContent(*blockFlow) || blockFlow->shrinkToAvoidFloats())
             blockFlow->markAllDescendantsWithFloatsForLayout(floatToRemove, inLayout);
     }
 }
 
-void RenderBlockFlow::markSiblingsWithFloatsForLayout(RenderBox* floatToRemove)
+void RenderBlockFlow::markSiblingsWithFloatsForLayout(RenderBox& floatToRemove)
 {
-    ASSERT(!floatToRemove || floatToRemove->isFloating());
-
-    auto markSiblingsWithIntrusiveFloatForLayoutIfApplicable = [&](RenderBox& floatBoxToRemove) {
-        for (CheckedPtr nextSibling = this->nextSibling(); nextSibling; nextSibling = nextSibling->nextSibling()) {
-            CheckedPtr nextSiblingBlockFlow = dynamicDowncast<RenderBlockFlow>(*nextSibling);
-            if (!nextSiblingBlockFlow)
-                continue;
-            auto shouldCheckSubtree = isSkippedContentRootOrSkippedContent(*nextSiblingBlockFlow) || nextSiblingBlockFlow->containsFloat(floatBoxToRemove);
-            if (shouldCheckSubtree)
-                nextSiblingBlockFlow->markAllDescendantsWithFloatsForLayout(&floatBoxToRemove);
-        }
-    };
-
-    if (floatToRemove) {
-        markSiblingsWithIntrusiveFloatForLayoutIfApplicable(*floatToRemove);
-        return;
+    ASSERT(floatToRemove.isFloating());
+    for (CheckedPtr nextSibling = this->nextSibling(); nextSibling; nextSibling = nextSibling->nextSibling()) {
+        if (CheckedPtr nextSiblingBlockFlow = dynamicDowncast<RenderBlockFlow>(*nextSibling); nextSiblingBlockFlow && isSkippedContentRootOrSkippedContent(*nextSiblingBlockFlow))
+            nextSiblingBlockFlow->markAllDescendantsWithFloatsForLayout(&floatToRemove);
     }
-
-    if (!m_placedFloats)
-        return;
-
-    for (auto& floatItem : m_placedFloats->list())
-        markSiblingsWithIntrusiveFloatForLayoutIfApplicable(downcast<RenderBox>(*protect(floatItem.layoutBox())->rendererForIntegration()));
-}
-
-LayoutUnit RenderBlockFlow::computedClearDeltaForChild(RenderBox& child, LayoutUnit logicalTop)
-{
-    // There is no need to compute clearance if we have no floats.
-    if (!containsFloats())
-        return 0;
-    
-    // At least one float is present. We need to perform the clearance computation.
-    UsedClear usedClear = child.usedStyle().clear();
-    bool clearSet = usedClear != UsedClear::None;
-    LayoutUnit logicalBottom;
-    switch (usedClear) {
-    case UsedClear::None:
-        break;
-    case UsedClear::Left:
-        logicalBottom = lowestFloatLogicalBottom(UsedClear::Left);
-        break;
-    case UsedClear::Right:
-        logicalBottom = lowestFloatLogicalBottom(UsedClear::Right);
-        break;
-    case UsedClear::Both:
-        logicalBottom = lowestFloatLogicalBottom();
-        break;
-    }
-
-    // We also clear floats if we are too big to sit on the same line as a float (and wish to avoid floats by default).
-    LayoutUnit result = clearSet ? std::max<LayoutUnit>(0, logicalBottom - logicalTop) : 0_lu;
-    if (!result && child.avoidsFloats()) {
-        LayoutUnit newLogicalTop = logicalTop;
-        while (true) {
-            LayoutUnit availableLogicalWidthAtNewLogicalTopOffset = availableLogicalWidthForLine(newLogicalTop, logicalHeightForChild(child));
-            if (availableLogicalWidthAtNewLogicalTopOffset == availableLogicalWidthForContent())
-                return newLogicalTop - logicalTop;
-
-            LayoutRect borderBox = child.borderBoxRect();
-            LayoutUnit childBorderBoxLogicalWidthAtOldLogicalTopOffset = isHorizontalWritingMode() ? borderBox.width() : borderBox.height();
-
-            // FIXME: None of this is right for perpendicular writing-mode children.
-            LayoutUnit childOldLogicalWidth = child.logicalWidth();
-            LayoutUnit childOldMarginLeft = child.marginLeft();
-            LayoutUnit childOldMarginRight = child.marginRight();
-            LayoutUnit childOldLogicalTop = child.logicalTop();
-
-            child.setLogicalTop(newLogicalTop);
-            child.updateLogicalWidth();
-            borderBox = child.borderBoxRect();
-            LayoutUnit childBorderBoxLogicalWidth = isHorizontalWritingMode() ? borderBox.width() : borderBox.height();
-
-            child.setLogicalTop(childOldLogicalTop);
-            child.setLogicalWidth(childOldLogicalWidth);
-            child.setMarginLeft(childOldMarginLeft);
-            child.setMarginRight(childOldMarginRight);
-
-            auto fitsNextToFloat = [&] {
-                // The border box of a BFC must not overlap the margin box of any float (CSS 2.1 SS 9.5).
-                // The child is positioned at max(marginStart, positionToAvoidFloats). The margin only
-                // consumes available space to the extent it exceeds positionToAvoidFloats.
-                //
-                // float: right (does not fit, border box end overlaps with float)
-                //
-                //   |  margin left  |   border box   |
-                //   |       available        |   float    |
-                //
-                // float: left (does fit, notice that margin box may overlap with float)
-                //
-                //   |  margin left  |   border box   |
-                //   |   float    ||       available       |
-                //
-                auto childLogicalHeight = logicalHeightForChild(child);
-                // No end-side float: the child's margin can only push its border box into the container's overflow, not into a float.
-                if (endOffsetForLine(newLogicalTop, childLogicalHeight) <= endOffsetForContent())
-                    return childBorderBoxLogicalWidth <= availableLogicalWidthAtNewLogicalTopOffset;
-
-                auto positionToAvoidFloats = startOffsetForLine(newLogicalTop, childLogicalHeight) - startOffsetForContent();
-                auto marginOffset = std::max(marginStartForChild(child), positionToAvoidFloats) - positionToAvoidFloats;
-                return marginOffset + childBorderBoxLogicalWidth <= availableLogicalWidthAtNewLogicalTopOffset;
-            };
-            if (fitsNextToFloat()) {
-                // Even though we may not be moving, if the logical width did shrink because of the presence of new floats, then
-                // we need to force a relayout as though we shifted. This happens because of the dynamic addition of overhanging floats
-                // from previous siblings when negative margins exist on a child (see the addOverhangingFloats call at the end of collapseMargins).
-                if (childBorderBoxLogicalWidthAtOldLogicalTopOffset != childBorderBoxLogicalWidth)
-                    child.setChildNeedsLayout(MarkingBehavior::OnlyThis);
-                return newLogicalTop - logicalTop;
-            }
-
-            newLogicalTop = nextFloatLogicalBottomBelowForBlock(newLogicalTop);
-            ASSERT(newLogicalTop >= logicalTop);
-            if (newLogicalTop < logicalTop)
-                break;
-        }
-        ASSERT_NOT_REACHED();
-    }
-    return result;
 }
 
 void RenderBlockFlow::addOverflowFromInlineChildren()
@@ -3902,17 +1147,6 @@ GapRects RenderBlockFlow::inlineSelectionGaps(RenderBlock& rootBlock, const Layo
     return result;
 }
 
-bool RenderBlockFlow::needsLayoutAfterFragmentRangeChange() const
-{
-    // A block without floats or that expands to enclose them won't need a relayout
-    // after a fragment range change. There is no overflow content needing relayout
-    // in the fragment chain because the fragment range can only shrink after the estimation.
-    if (!containsFloats() || createsNewFormattingContext())
-        return false;
-
-    return true;
-}
-
 void RenderBlockFlow::setMultiColumnFlow(RenderMultiColumnFlow& fragmentedFlow)
 {
     ASSERT(!hasRareBlockFlowData() || !rareBlockFlowData()->m_multiColumnFlow);
@@ -4143,50 +1377,6 @@ PositionWithAffinity RenderBlockFlow::positionForPoint(const LayoutPoint& point,
     return RenderBlock::positionForPoint(point, source, nullptr);
 }
 
-bool RenderBlockFlow::relayoutForPagination()
-{
-    if (!multiColumnFlow() || !multiColumnFlow()->shouldRelayoutForPagination())
-        return false;
-    
-    multiColumnFlow()->setNeedsHeightsRecalculation(false);
-    multiColumnFlow()->setInBalancingPass(true); // Prevent re-entering this method (and recursion into layout).
-
-    bool needsRelayout;
-    bool neededRelayout = false;
-    bool firstPass = true;
-    do {
-        // Column heights may change here because of balancing. We may have to do multiple layout
-        // passes, depending on how the contents is fitted to the changed column heights. In most
-        // cases, laying out again twice or even just once will suffice. Sometimes we need more
-        // passes than that, though, but the number of retries should not exceed the number of
-        // columns, unless we have a bug.
-        needsRelayout = false;
-        for (CheckedPtr multicolSet = multiColumnFlow()->firstMultiColumnSet(); multicolSet; multicolSet = multicolSet->nextSiblingMultiColumnSet()) {
-            if (multicolSet->recalculateColumnHeight(firstPass))
-                needsRelayout = true;
-            if (needsRelayout) {
-                // Once a column set gets a new column height, that column set and all successive column
-                // sets need to be laid out over again, since their logical top will be affected by
-                // this, and therefore their column heights may change as well, at least if the multicol
-                // height is constrained.
-                multicolSet->setChildNeedsLayout(MarkingBehavior::OnlyThis);
-            }
-        }
-        if (needsRelayout) {
-            // Layout again. Column balancing resulted in a new height.
-            neededRelayout = true;
-            protect(multiColumnFlow())->setChildNeedsLayout(MarkingBehavior::OnlyThis);
-            setChildNeedsLayout(MarkingBehavior::OnlyThis);
-            layoutBlock(RelayoutChildren::No);
-        }
-        firstPass = false;
-    } while (needsRelayout);
-    
-    multiColumnFlow()->setInBalancingPass(false);
-    
-    return neededRelayout;
-}
-
 bool RenderBlockFlow::hasContentfulInlineOrBlockLine() const
 {
     return inlineLayout() && inlineLayout()->hasContentfulInlineOrBlockLine();
@@ -4255,93 +1445,6 @@ void RenderBlockFlow::invalidateLineLayout(InvalidationReason invalidationReason
     }
 
     m_lineLayout = nullptr;
-}
-
-bool RenderBlockFlow::layoutSimpleBlockContentInInline(MarginInfo& marginInfo)
-{
-    if (!inlineLayout() || !inlineLayout()->hasContent())
-        return false;
-
-    if (is<RenderTableCell>(*this)) {
-        // Intrinsic padding changes requires full layout to get the cell repositioned.
-        return false;
-    }
-
-    auto layoutBlockLevelBoxes = [&]() -> bool {
-        for (auto walker = InlineWalker(*this); !walker.atEnd(); walker.advance()) {
-            ASSERT(!walker.current()->selfNeedsLayout());
-
-            CheckedRef renderer = *walker.current();
-            CheckedPtr blockRenderer = dynamicDowncast<RenderBox>(renderer.get());
-            if (!blockRenderer || !blockRenderer->isBlockLevelBox()) {
-                // The line this content sits on consumes the margin after of the preceding block level box as the
-                // spacing before the line, so nothing is left to collapse with the container's margin after.
-                auto isContentfulInline = [&] {
-                    if (CheckedPtr text = dynamicDowncast<RenderText>(renderer.get()))
-                        return text->hasRenderedText();
-                    return !renderer->isInlineBox() && !renderer->isFloatingOrOutOfFlowPositioned();
-                };
-                if (isContentfulInline()) {
-                    marginInfo.setMargin({ }, { });
-                    marginInfo.setAtBeforeSideOfBlock(false);
-                }
-                continue;
-            }
-
-            auto logicalHeight = blockRenderer->logicalHeight();
-            auto isEligibleForBlockOnlyLayout = [&] {
-                // Do not interfere with margin collapsing.
-                if (!blockRenderer->isInFlow() || !logicalHeight)
-                    return false;
-                // FIXME: This should be some narrower test.
-                if (blockRenderer->isRenderTable())
-                    return false;
-                if (CheckedPtr renderBlock = dynamicDowncast<RenderBlock>(*blockRenderer))
-                    return !renderBlock->containsFloats();
-                return true;
-            };
-            if (!isEligibleForBlockOnlyLayout())
-                return false;
-
-            auto displayBox = InlineIterator::boxFor(*blockRenderer);
-            if (!displayBox) {
-                ASSERT_NOT_REACHED();
-                return false;
-            }
-
-            auto borderBoxLogicalTop = logicalTopForChild(*blockRenderer);
-            auto marginBoxLogicalTop = borderBoxLogicalTop;
-
-            if (!marginInfo.canCollapseWithMarginBefore()) {
-                // Although this box is not expected to change position or size (since no self-layout is set),
-                // we treat layout as starting at the box's top margin to avoid confusion when the container performs layout on it.
-                // This logic is copied from estimateLogicalTopPosition.
-                auto marginValues = marginValuesForChild(*blockRenderer);
-                marginBoxLogicalTop -= std::max(marginInfo.positiveMargin(), marginValues.positiveMarginBefore()) - std::max(marginInfo.negativeMargin(), marginValues.negativeMarginBefore());
-            }
-
-            marginInfo = layoutBlockChildFromInlineLayout(*blockRenderer, marginBoxLogicalTop, marginInfo).marginInfo;
-            auto shouldFallbackToNormalInlineLayout = [&] {
-                if (logicalHeight != blockRenderer->logicalHeight())
-                    return true;
-                if (CheckedPtr renderBlock = dynamicDowncast<RenderBlock>(*blockRenderer))
-                    return renderBlock->containsFloats();
-                return false;
-            };
-            if (shouldFallbackToNormalInlineLayout())
-                return false;
-            setLogicalTopForChild(*blockRenderer, borderBoxLogicalTop);
-        }
-        return true;
-    };
-
-    if (!layoutBlockLevelBoxes()) {
-        rebuildPlacedFloatsFromIntrudingFloats();
-        return false;
-    }
-
-    protect(inlineLayout())->updateOverflow();
-    return true;
 }
 
 NODELETE static bool hasSimpleStaticPositionForInlineLevelOutOfFlowChildrenByStyle(const Style::ComputedStyle& rootStyle)
@@ -4475,41 +1578,6 @@ RenderBlockFlow::InlineContentStatus RenderBlockFlow::markInlineContentDirtyForL
     return { hasSimpleOutOfFlowContentOnly, hasDirtyInFlowBlockLevelElement, hasInFlowBlockLevelElement ? contentNeedsNormalChildLayoutOnly : std::nullopt };
 }
 
-std::optional<LayoutUnit> RenderBlockFlow::updateLineClampStateAndLogicalHeightAfterLayout()
-{
-    auto& layoutState = *view().frameView().layoutContext().layoutState();
-    auto legacyLineClamp = layoutState.legacyLineClamp();
-    if (!legacyLineClamp || isFloatingOrOutOfFlowPositioned())
-        return { };
-
-    CheckedRef inlineLayout = *this->inlineLayout();
-
-    legacyLineClamp->currentLineCount += inlineLayout->lineCount();
-    if (legacyLineClamp->clampedRenderer) {
-        // We've already clamped this flex container at a previous flex item.
-        layoutState.setLegacyLineClamp(*legacyLineClamp);
-        return { };
-    }
-
-    auto clampedContentHeight = [&]() -> std::optional<LayoutUnit> {
-        if (auto clampedHeight = inlineLayout->clampedContentLogicalHeight())
-            return clampedHeight;
-        if (legacyLineClamp->currentLineCount == legacyLineClamp->maximumLineCount) {
-            // Even if we did not truncate the content, this might be our clamping position.
-            return LayoutUnit { inlineLayout->contentLogicalHeight() };
-        }
-        return { };
-    };
-    if (auto logicalHeight = clampedContentHeight()) {
-        legacyLineClamp->clampedContentLogicalHeight = logicalHeight;
-        legacyLineClamp->clampedRenderer = this;
-        layoutState.setLegacyLineClamp(*legacyLineClamp);
-        return logicalHeight;
-    }
-    layoutState.setLegacyLineClamp(*legacyLineClamp);
-    return { };
-}
-
 void RenderBlockFlow::updateRepaintTopAndBottomAfterLayout(RelayoutChildren relayoutChildren, std::optional<LayoutRect> partialRepaintRect, std::pair<float, float> oldContentTopAndBottomIncludingInkOverflow, LayoutUnit& repaintLogicalTop, LayoutUnit& repaintLogicalBottom)
 {
     auto isFullLayout = selfNeedsLayout() || relayoutChildren == RelayoutChildren::Yes;
@@ -4543,111 +1611,7 @@ void RenderBlockFlow::updateRepaintTopAndBottomAfterLayout(RelayoutChildren rela
     repaintLogicalBottom = std::max(LayoutUnit::fromFloatCeil(damageBottomIncludingInkOverflow), logicalHeight());
 }
 
-void RenderBlockFlow::layoutInlineContent(RelayoutChildren relayoutChildren, LayoutUnit previousHeight, LayoutUnit& repaintLogicalTop, LayoutUnit& repaintLogicalBottom)
-{
-    auto inlineContentStatus = markInlineContentDirtyForLayout(relayoutChildren);
-    if (inlineContentStatus.hasSimpleOutOfFlowContentOnly) {
-        // Shortcut the layout.
-        m_lineLayout = nullptr;
-
-        setStaticPositionsForSimpleOutOfFlowContent();
-        setLogicalHeight(borderAndPaddingLogicalHeight() + scrollbarLogicalHeight());
-        return;
-    }
-
-    auto oldContentTopAndBottomIncludingInkOverflow = inlineContentTopAndBottomIncludingInkOverflow();
-    m_previousInlineLayoutContentTopAndBottomIncludingInkOverflow = { };
-
-    auto mayRunSimpleBlockContentInInlineLayout = inlineContentStatus.onlyBlockContentNeedsLayout && *inlineContentStatus.onlyBlockContentNeedsLayout;
-    if (mayRunSimpleBlockContentInInlineLayout) {
-        auto marginInfo = MarginInfo { *this, MarginInfo::IgnoreScrollbarForAfterMargin::No };
-        if (layoutSimpleBlockContentInInline(marginInfo)) {
-            setLogicalHeight(previousHeight);
-            handleAfterSideOfBlock(marginInfo, previousHeight - (borderAndPaddingLogicalHeight() + scrollbarLogicalHeight()));
-            // Pass empty rect as partialRepaintRect because child blocks issue their own repaints if needed.
-            updateRepaintTopAndBottomAfterLayout(relayoutChildren, LayoutRect { }, oldContentTopAndBottomIncludingInkOverflow, repaintLogicalTop, repaintLogicalBottom);
-            return;
-        }
-    }
-
-    CheckedRef inlineLayout = ensureInlineLayout();
-
-    ASSERT(containingBlock() || is<RenderView>(*this));
-    inlineLayout->updateFormattingContextGeometries(containingBlock() ? containingBlockLogicalWidthForContent() : LayoutUnit());
-
-    auto marginInfo = MarginInfo { *this, MarginInfo::IgnoreScrollbarForAfterMargin::No };
-    auto shouldForceFullLayout = relayoutChildren == RelayoutChildren::Yes || inlineContentStatus.hasDirtyInFlowBlockLevelElement ? LayoutIntegration::LineLayout::ForceFullLayout::Yes : LayoutIntegration::LineLayout::ForceFullLayout::No;
-    auto partialRepaintRect = inlineLayout->layout(marginInfo, shouldForceFullLayout);
-
-    auto contentBoxHeight = [&]() -> LayoutUnit {
-        if (auto clampedContentHeight = updateLineClampStateAndLogicalHeightAfterLayout())
-            return *clampedContentHeight;
-        if (hasContentfulInlineOrBlockLine())
-            return inlineLayout->contentLogicalHeight();
-        if (hasLineIfEmpty())
-            return lineHeight();
-        return { };
-    };
-    auto borderBoxLogicalHeight = handleAfterSideOfBlock(marginInfo, contentBoxHeight());
-    setLogicalHeight(borderBoxLogicalHeight);
-    updateRepaintTopAndBottomAfterLayout(relayoutChildren, partialRepaintRect, oldContentTopAndBottomIncludingInkOverflow, repaintLogicalTop, repaintLogicalBottom);
-
-    if (CheckedPtr cache = document().existingAXObjectCache())
-        cache->onLaidOutInlineContent(*this);
-}
-
-void RenderBlockFlow::setStaticPositionsForSimpleOutOfFlowContent()
-{
-    ASSERT(childrenInline());
-#ifndef NDEBUG
-    ASSERT(!hasLineIfEmpty());
-    for (auto walker = InlineWalker(*this); !walker.atEnd(); walker.advance()) {
-        if (walker.current()->style().display().isInlineType()) {
-            ASSERT(hasSimpleStaticPositionForInlineLevelOutOfFlowChildrenByStyle(style()));
-            break;
-        }
-    }
-#endif
-    // We have nothing but out-of-flow boxes so we don't need to run the actual line layout.
-    // Instead, we can just set the static positions to the point where all these boxes would end up.
-    // This is a common case when using transforms to animate positioned boxes.
-    auto staticPosition = LayoutPoint { borderAndPaddingStart(), borderAndPaddingBefore() };
-
-    for (auto walker = InlineWalker(*this); !walker.atEnd(); walker.advance()) {
-        CheckedRef renderer = downcast<RenderBox>(*walker.current());
-        CheckedRef layer = *renderer->layer();
-
-        ASSERT(renderer->isOutOfFlowPositioned());
-
-        auto previousStaticPosition = LayoutPoint { layer->staticInlinePosition(), layer->staticBlockPosition() };
-        auto delta = staticPosition - previousStaticPosition;
-        auto hasStaticInlinePositioning = renderer->style().hasStaticInlinePosition(isHorizontalWritingMode());
-
-        layer->setStaticInlinePosition(staticPosition.x());
-        layer->setStaticBlockPosition(staticPosition.y());
-
-        if (!delta.isZero() && hasStaticInlinePositioning)
-            renderer->setChildNeedsLayout(MarkingBehavior::OnlyThis);
-    }
-}
-
 #if ENABLE(TREE_DEBUGGING)
-void RenderBlockFlow::outputPlacedFloats(WTF::TextStream& stream, int depth) const
-{
-    if (!m_placedFloats)
-        return;
-
-    for (auto& floatItem : m_placedFloats->list()) {
-        int printedCharacters = 0;
-        while (++printedCharacters <= depth * 2)
-            stream << " ";
-
-        stream << "             ";
-        stream << "float (" << &floatItem.layoutBox() << ") margin box " << LayoutRect { { floatItem.marginBoxLeft().value(), floatItem.marginBoxTop().value() }, floatItem.marginBoxSize() };
-        stream.nextLine();
-    }
-}
-
 void RenderBlockFlow::outputLineTree(WTF::TextStream& stream, int depth) const
 {
     if (auto* inlineLayout = this->inlineLayout())
@@ -4806,21 +1770,10 @@ void RenderBlockFlow::layoutExcludedChildren(RelayoutChildren relayoutChildren)
 
     if (fragmentedFlow->needsLayout()) {
         for (CheckedPtr columnSet = fragmentedFlow->firstMultiColumnSet(); columnSet; columnSet = columnSet->nextSiblingMultiColumnSet())
-            columnSet->prepareForLayout(!fragmentedFlow->inBalancingPass());
+            columnSet->prepareForLayout(true);
 
         fragmentedFlow->invalidateFragments(MarkingBehavior::OnlyThis);
-        fragmentedFlow->setNeedsHeightsRecalculation(true);
         fragmentedFlow->layout();
-    } else {
-        // At the end of multicol layout, relayoutForPagination() is called unconditionally, but if
-        // no children are to be laid out (e.g. fixed width with layout already being up-to-date),
-        // we want to prevent it from doing any work, so that the column balancing machinery doesn't
-        // kick in and trigger additional unnecessary layout passes. Actually, it's not just a good
-        // idea in general to not waste time on balancing content that hasn't been re-laid out; we
-        // are actually required to guarantee this. The calculation of implicit breaks needs to be
-        // preceded by a proper layout pass, since it's layout that sets up content runs, and the
-        // runs get deleted right after every pass.
-        fragmentedFlow->setNeedsHeightsRecalculation(false);
     }
     determineLogicalLeftPositionForChild(*fragmentedFlow);
 }
@@ -4910,6 +1863,14 @@ unsigned RenderBlockFlow::computedColumnCount() const
     return 1;
 }
 
+void RenderBlockFlow::setAlignContentShiftForOverflow(LayoutUnit alignContentShift)
+{
+    if (alignContentShift < 0)
+        ensureRareBlockFlowData().m_alignContentShift = alignContentShift;
+    else if (hasRareBlockFlowData())
+        rareBlockFlowData()->m_alignContentShift = { };
+}
+
 LayoutOptionalOutsets RenderBlockFlow::allowedLayoutOverflow() const
 {
     LayoutOptionalOutsets allowance = RenderBox::allowedLayoutOverflow();
@@ -4931,28 +1892,6 @@ LayoutOptionalOutsets RenderBlockFlow::allowedLayoutOverflow() const
     }
 
     return allowance;
-}
-
-std::pair<LayoutUnit, LayoutUnit> RenderBlockFlow::computeInlineIntrinsicLogicalWidths() const
-{
-    ASSERT(!shouldApplyInlineSizeContainment());
-
-    if (!firstChild())
-        return { };
-
-    const_cast<RenderBlockFlow&>(*this).computeAndSetLineLayoutPath();
-
-    auto intrinsicLogicalWidths = protect(const_cast<RenderBlockFlow&>(*this).ensureInlineLayout())->computeIntrinsicWidthConstraints();
-    for (auto walker = InlineWalker(*this); !walker.atEnd(); walker.advance()) {
-        auto* renderer = walker.current();
-        if (renderer->isOutOfFlowPositioned() || renderer->isOutsideListMarker()) {
-            // Out-of-flow boxes and an outside list marker take no part in this computation, so their own content
-            // widths are still to be computed.
-            continue;
-        }
-        renderer->clearContentLogicalWidthsInvalidation();
-    }
-    return intrinsicLogicalWidths;
 }
 
 }

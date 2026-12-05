@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<style>
+body { font: 12px/14px monospace; margin: 4px; }
+.c { width: 520px; outline: 1px solid blue; margin-bottom: 4px; }
+input, select, textarea, meter, progress { position: absolute; margin: 0; font: 12px/14px monospace; }
+.line { position: absolute; left: 4px; width: 520px; }
+.s { display: inline-block; }
+</style>
+<!-- Form controls replaced by absolutely positioned ones at their final offsets; the lines keep their text with empty inline-blocks as wide as the controls' margin boxes. -->
+<div class="c" style="height: 40.546875px"></div>
+<div class="c" style="height: 54px"></div>
+<div class="c" style="height: 49.953125px"></div>
+<div class="c" style="height: 44.546875px"></div>
+<div class="c" style="height: 28px"></div>
+<div class="line" style="top: 8.984375px">text <span class="s" style="width: 253px"></span> text <span class="s" style="width: 68px"></span> text</div>
+<div class="line" style="top: 30.546875px"><span class="s" style="width: 128px"></span> text</div>
+<input type="file" style="left: 44px; top: 6px">
+<meter value="0.5" style="left: 340.203125px; top: 8.421875px"></meter>
+<progress value="0.5" style="left: 8px; top: 30px"></progress>
+<div class="line" style="top: 88.546875px">text <span class="s" style="width: 62px"></span> text <span class="s" style="width: 47px"></span> text</div>
+<select size="3" style="left: 44px; top: 54.546875px"><option>one</option><option>two</option><option>three</option></select>
+<select multiple style="left: 149.203125px; top: 50.546875px; height: 50px"><option>one</option><option>two</option></select>
+<div class="line" style="top: 135.5px">text <span class="s" style="width: 180px"></span> text <span class="s" style="width: 88px"></span> text <span class="s" style="width: 93px"></span> text</div>
+<input value="inline" style="left: 44px; top: 130.5px">
+<input type="search" value="grid" style="left: 267.203125px; top: 130.5px; width: 80px">
+<textarea rows="2" cols="8" style="left: 398.40625px; top: 108.546875px">table</textarea>
+<div class="line" style="top: 167.5px">text <span class="s" style="width: 253px"></span> text <span class="s" style="width: 180px"></span></div>
+<div class="line" style="top: 191.046875px">text <span class="s" style="width: 68px"></span> text</div>
+<input type="file" style="left: 44px; top: 164.515625px">
+<input value="cell" style="left: 340.203125px; top: 162.5px">
+<meter value="0.3" style="left: 44px; top: 190.5px"></meter>
+<div class="line" style="top: 214.703125px; text-align: center">text <span class="s" style="width: 58px"></span> <span class="s" style="width: 180px"></span> text</div>
+<progress value="0.2" style="left: 145.390625px; top: 214.140625px; width: 50px"></progress>
+<input type="number" value="5" style="left: 210.59375px; top: 211.046875px">

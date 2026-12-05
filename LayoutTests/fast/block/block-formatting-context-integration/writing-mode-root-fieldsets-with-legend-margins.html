@@ -1,0 +1,10 @@
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 12px; margin: 5px; }
+fieldset { margin: 0; padding: 4px; border: 3px solid green; }
+legend { background-color: lightblue; }
+.vrl { writing-mode: vertical-rl; height: 140px; border: 1px solid gray; margin-bottom: 4px; }
+</style>
+<div class="vrl"><fieldset><legend style="margin-right: 10px">Before</legend>Lorem ipsum.</fieldset><fieldset><legend style="margin-left: 10px">After</legend>Lorem ipsum.</fieldset><fieldset style="writing-mode: vertical-lr"><legend style="margin-left: 10px">Flipped before</legend>Lorem ipsum.</fieldset><fieldset style="writing-mode: vertical-lr"><legend style="margin-right: 10px">Flipped after</legend>Lorem ipsum.</fieldset><fieldset style="writing-mode: vertical-lr; float: left"><legend style="margin-left: 10px">Flipped float</legend>Lorem ipsum.</fieldset></div>
+<div style="display: flow-root; border: 1px solid gray"><fieldset style="writing-mode: vertical-lr; height: 120px"><legend style="margin-left: 10px">Orthogonal lr</legend>Lorem ipsum dolor sit amet.</fieldset></div>
+<div style="display: flow-root; border: 1px solid gray; direction: rtl"><fieldset style="writing-mode: vertical-rl; height: 120px"><legend style="margin-right: 10px">Orthogonal rl in rtl</legend>Lorem ipsum dolor sit amet.</fieldset></div>
+<div style="display: flow-root; border: 1px solid gray"><div dir=rtl><fieldset style="writing-mode: vertical-lr; height: 60px"><legend style="margin-left: 10px">In rtl</legend>Lorem ipsum.</fieldset></div><fieldset style="writing-mode: vertical-lr; height: 60px; float: left"><legend style="margin-left: 10px">Float</legend>Lorem ipsum.</fieldset><span><fieldset style="writing-mode: vertical-lr; height: 60px; display: inline-block"><legend style="margin-left: 10px">Inline</legend>Lorem.</fieldset></span></div>

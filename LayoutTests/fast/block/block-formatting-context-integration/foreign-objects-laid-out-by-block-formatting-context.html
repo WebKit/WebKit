@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<style>
+body { font: 16px/20px sans-serif; margin: 4px; }
+svg { border: 1px solid blue; display: block; margin-bottom: 6px; }
+.b { border: 1px solid green; padding: 2px; }
+</style>
+<svg width="320" height="110"><foreignObject x="10" y="10" width="220" height="90"><div class="b">Content of a foreignObject that wraps to more than one line</div><div class="b" style="width: 50%; margin-left: auto">Half</div></foreignObject></svg>
+<svg width="320" height="110"><foreignObject x="20" y="5" width="120" height="100" style="writing-mode: vertical-rl"><div class="b">Vertical text in a foreignObject</div></foreignObject></svg>
+<svg width="320" height="110"><foreignObject x="0" y="0" width="300" height="100" style="position: relative"><div class="b" style="height: 50%">Percent height</div><div style="position: absolute; right: 5px; bottom: 5px" class="b">Out-of-flow</div></foreignObject></svg>
+<svg width="320" height="80"><foreignObject x="30" y="20" width="200" height="50" transform="rotate(5)"><p style="margin: 10px 0" class="b">Transformed, with margins</p></foreignObject></svg>

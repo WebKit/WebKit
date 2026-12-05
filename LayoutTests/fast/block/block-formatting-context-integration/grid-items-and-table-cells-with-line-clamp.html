@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<style>
+body { font: 16px/20px sans-serif; margin: 4px; }
+.grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; width: 560px; border: 2px solid blue; margin-bottom: 8px; align-items: start; }
+.i { border: 1px solid green; }
+td { border: 1px solid green; vertical-align: top; width: 170px; }
+</style>
+<div class="grid"><div class="i" style="line-clamp: 2">One two three four five six seven eight nine ten eleven twelve thirteen</div><div class="i" style="line-clamp: auto; max-height: 45px">One<br>Two<br>Three<br>Four</div><div class="i" style="line-clamp: 3"><div>One</div><div>Two three four five six seven eight nine ten eleven</div></div></div>
+<div class="grid"><div class="i" style="line-clamp: 4">Fits in its lines</div><div class="i" style="line-clamp: 2; text-wrap: balance">Balanced lines of text that the clamp cuts after two of them, one two three</div></div>
+<table style="border-spacing: 4px; border: 2px solid blue"><tr><td style="line-clamp: 2">One two three four five six seven eight nine ten eleven twelve thirteen fourteen</td><td style="line-clamp: auto; max-height: 40px">One two three four five six seven eight nine ten eleven twelve thirteen fourteen</td><td>Not clamped, one two three four five six seven</td></tr></table>

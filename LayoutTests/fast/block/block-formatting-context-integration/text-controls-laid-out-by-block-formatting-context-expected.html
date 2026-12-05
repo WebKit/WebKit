@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<style>
+body { font: 14px/18px sans-serif; margin: 4px; }
+input, textarea { margin: 3px; }
+.gray { color: darkgray; }
+.sized { box-sizing: border-box; }
+</style>
+<!-- Gray values replace the placeholders, and explicit sizes replace content sizing and the flex layout. -->
+<div><input value="Plain input"> <input value="Tall input" style="height: 40px"> <input class="gray" value="Placeholder"> <input type="search" value="Search"></div>
+<div><input value="Wide input" style="width: 300px; padding: 6px; border: 2px solid green"> <input value="Short" style="height: 10px"></div>
+<div><textarea rows="3" cols="20">Textarea with three rows of text that wraps onto more lines</textarea> <textarea class="gray" style="width: 150px; height: 50px">Textarea placeholder</textarea></div>
+<div><input class="sized" value="Content sized" style="width: 86.625px"> <textarea class="sized" style="width: 53.859375px; height: 32px">Content
+sized</textarea></div>
+<div style="width: 400px"><input class="sized" value="In a flex container" style="width: 193px; height: 32px; vertical-align: top"><textarea class="sized" style="width: 191px; height: 32px; margin-left: 7px; vertical-align: top">Flexed textarea</textarea></div>
+<div style="writing-mode: vertical-rl; height: 150px"><input value="Vertical input"> <textarea rows="2">Vertical textarea</textarea></div>

@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<style>
+body { font: 12px/14px monospace; margin: 4px; }
+input, textarea, select { margin: 2px; font: 12px/14px monospace; }
+.c { width: 420px; outline: 1px solid blue; margin-bottom: 4px; }
+.v { writing-mode: vertical-lr; }
+</style>
+<div class="c"><input class="v" value="vertical"><input class="v" value="second"><textarea class="v">vertical textarea</textarea><select class="v" size="3"><option>one</option><option>two</option></select><input type="file" class="v"></div>
+<div class="c"><input class="v" style="display: block; height: 120px" value="block-level"><input class="v" style="float: left" value="float">after the floating input</div>
+<div class="c" style="writing-mode: vertical-rl; height: 160px"><input value="horizontal"><textarea placeholder="horizontal textarea"></textarea><select size="2"><option>one</option></select></div>

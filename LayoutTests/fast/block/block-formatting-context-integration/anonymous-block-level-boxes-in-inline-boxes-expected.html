@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 12px; line-height: 16px; }
+.mark { width: 40px; height: 20px; margin: 6px 0 4px; background-color: green; }
+.c { width: 200px; border: 1px solid; margin-bottom: 6px; }
+</style>
+<!-- Block children of the container instead of block-level ::checkmark boxes inside inline inputs. -->
+<div class=c>before<div class=mark></div>after</div>
+<div class=c>before<div class=mark></div>after</div>
+<div class=c><span style="border: 1px solid blue; border-right: none">a box</span><div class=mark></div><span style="border: 1px solid blue; border-left: none">and text</span></div>
+<div class=c style="direction: rtl">before<div class=mark></div>after</div>
+<div class=c style="display: flow-root"><div style="float: left; width: 30px; height: 50px; border: 1px solid"></div>text<div class=mark></div>beside a float</div>

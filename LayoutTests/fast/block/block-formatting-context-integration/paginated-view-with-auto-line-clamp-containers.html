@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 12px; margin: 5px; }
+.alc { line-clamp: auto; max-height: 50px; border: 1px solid green; width: 150px; margin-bottom: 4px; }
+p { margin: 2px 0; }
+</style>
+<script>
+if (window.internals)
+    internals.setPagination("TopToBottomPaginated", 10, 100);
+</script>
+<div class=alc><p>one</p><p>two</p><p>three</p><p>four</p></div>
+<div class=alc><p>one</p><p>two</p><p>three</p><p>four</p></div>
+<div class=alc style="max-height: 70px"><p>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore.</p><p>Lorem ipsum dolor sit amet, consectetur adipiscing elit.</p></div>
+<div>after</div>

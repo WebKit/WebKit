@@ -1,0 +1,33 @@
+<style>
+body { font: 10px/12px monospace; }
+.box { position: absolute; }
+.left { width: 60px; height: 30px; background: orange; }
+.avoider { background: lightblue; }
+td { vertical-align: top; border: 1px solid; width: 240px; }
+.c { position: relative; }
+</style>
+<!-- Floats, avoiders and cleared boxes replaced by absolutely positioned boxes at their final offsets. -->
+<div class="box left" style="left: 8px; top: 10px"></div>
+<div class="box avoider" style="left: 8px; top: 40px; width: 760px; height: 12px">a paragraph that avoids the float and goes below it</div>
+<table class="box" style="left: 8px; top: 62px"><tr>
+<td><div class="c" style="height: 73px"><div class="box left"></div><div class="box avoider" style="top: 30px; width: 220px; height: 15px">below the float in a cell</div><div class="box" style="top: 58px">next</div></div></td>
+<td><div class="c" style="height: 30px"><div class="box left"></div><div class="box avoider" style="left: 60px; width: 180px; height: 30px">beside the float in a<br>cell</div></div></td>
+<td><div class="c" style="height: 73px"><div class="box left"></div><div class="box" style="top: 30px">cleared in a cell</div><div class="box" style="top: 58px">next</div></div></td>
+</tr><tr>
+<td><div class="c" style="height: 45px"><div class="box left"></div><div class="box" style="top: 30px">after an empty cleared box</div></div></td>
+<td><div class="c" style="height: 45px"><div class="box left"></div><div class="box avoider" style="top: 30px; width: 220px; height: 15px">after an empty paragraph</div></div></td>
+<td><div class="c" style="height: 45px"><div class="box left"></div><div class="box avoider" style="top: 30px; width: 220px; height: 15px">nested</div></div></td>
+</tr><tr>
+<td><div class="c" style="height: 70px"><div class="box left" style="top: 10px"></div><div class="box avoider" style="top: 40px; width: 220px; height: 30px">below the float after a<br>margin</div></div></td>
+<td><div class="c" style="height: 55px"><div class="box left" style="top: 10px"></div><div class="box" style="top: 40px">cleared after a margin</div></div></td>
+<td><div class="c" style="height: 57px"><div class="box left" style="top: 12px"></div><div class="box avoider" style="top: 42px; width: 220px; height: 15px">deeper</div></div></td>
+</tr><tr>
+<td><div class="c" style="height: 56px"><div class="box left" style="height: 10px"></div><div class="box avoider" style="top: 13px; width: 240px; height: 30px">below the float with its<br>margin</div></div></td>
+<td><div class="c" style="height: 41px"><div class="box left" style="height: 10px"></div><div class="box avoider" style="top: 13px; width: 240px; height: 15px">below the float, inner margin</div></div></td>
+</tr></table>
+<div class="box" style="left: 8px; top: 342px">first</div>
+<div class="box left" style="left: 8px; top: 364px"></div>
+<div class="box" style="left: 752px; top: 364px; width: 40px; height: 40px; background: tan"></div>
+<h3 class="box" style="left: 8px; top: 404px; margin: 0">a heading that clears the right float</h3>
+<div class="box left" style="left: 8px; top: 432.6875px"></div>
+<div class="box" style="left: 8px; top: 462.6875px">deep clear</div>

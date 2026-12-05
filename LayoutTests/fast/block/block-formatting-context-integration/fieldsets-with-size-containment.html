@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 12px; }
+.c { width: 400px; border: 1px solid; margin-bottom: 6px; }
+fieldset { margin: 2px; padding: 2px; border: 4px solid green; }
+legend { padding: 0 2px; }
+p { margin: 2px 0; }
+</style>
+<div class=c><fieldset style="contain: size; contain-intrinsic-height: 30px"><legend>Intrinsic height</legend><p>one</p></fieldset><fieldset style="contain: size"><legend>No intrinsic height</legend><p>one</p></fieldset></div>
+<div class=c><fieldset style="contain: size; height: 40px"><legend>Size containment</legend><p>one</p><p>two</p><p>three</p></fieldset></div>
+<div class=c><fieldset style="contain: inline-size; width: max-content"><legend>Inline-size containment</legend><p>content</p></fieldset><fieldset style="contain: inline-size; width: max-content; contain-intrinsic-width: 80px"><legend>Intrinsic width</legend><p>content</p></fieldset></div>
+<div class=c><fieldset style="float: left; contain: inline-size"><legend>Floating</legend><p>content</p></fieldset><fieldset style="display: inline-block; contain: size; contain-intrinsic-size: 60px 20px"><legend>Inline-block</legend></fieldset> text</div>

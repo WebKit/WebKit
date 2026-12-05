@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<style>
+body { font: 10px/12px monospace; }
+.cb { position: relative; display: inline-block; vertical-align: top; width: 150px; height: 80px; border: 1px solid; margin: 0 2px 4px 0; }
+.abs { position: absolute; background: lightblue; }
+</style>
+<!-- Explicit offsets and sizes replace static positions and sizes from content; hidden, clamped and contained content is written out. -->
+<div class="cb">text <div class="abs" style="width: 50px; height: 20px; left: 10px; top: 12px; background: orange"></div></div>
+<div class="cb"><div class="abs" style="left: 0; top: 0; width: 80px; height: 24px">clamped text<br>that goes on&hellip;</div></div>
+<div class="cb"><div class="abs" style="left: 95.984375px; top: 0; width: 54.015625px; height: 12px">contained</div></div>
+<div class="cb"><div class="abs" style="left: 0; top: 5px; width: 150px; height: 24px"><ul style="margin: 0"><li>list item with a<br>marker</li></ul></div></div>
+<div class="cb"><div class="abs" style="left: 60px; top: 20px; width: 90px; height: 36px"><ol style="margin: 0"><li>list in<br>a flex<br>item</li></ol></div>block</div>
+<div class="cb"><div style="padding: 5px 3px">row</div><div class="abs" style="left: 2px; top: 30px; width: 40px; height: 10px; background: orange"></div></div>
+<div class="cb"><div class="abs" style="left: 0; top: 65px; width: 30px; height: 15px">sized</div></div>
+<div class="cb"><div class="abs" style="top: 10px; left: 20px; width: 110px; height: 60px">stretched</div></div>
+<div class="cb"><span>inline</span> after<div class="abs" style="left: 0; top: 12px; width: 102.03125px; height: 12px">in inline content</div></div>
+<div class="cb"><div class="abs" style="left: 75px; top: 40px; width: 75px; height: 40px">percentages</div></div>

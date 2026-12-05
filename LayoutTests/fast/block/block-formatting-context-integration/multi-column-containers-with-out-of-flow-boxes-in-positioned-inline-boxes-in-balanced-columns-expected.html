@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 12px; margin: 4px; }
+.cell { display: inline-block; vertical-align: top; width: 190px; margin: 0 4px 4px 0; }
+.mc { display: flex; column-gap: 8px; border: 2px solid green; }
+.mc > div { width: 89px; flex-shrink: 0; }
+.mc > .anchor { position: absolute; width: 0; }
+.rel { position: relative; }
+.f { position: absolute; background-color: rgba(0, 0, 255, 0.3); }
+.f.canvas { background-color: rgba(255, 0, 0, 0.4); }
+</style>
+<!-- Columns replaced by flex rows with explicit line breaks; each column fragment of an out-of-flow box is an explicitly placed box. -->
+<div class=cell><div class=mc style="height: 49px"><div>Lorem ipsum<br><span class=rel style="border: 1px solid">dolor</span> sit amet.</div>
+<div class=anchor><span class=f style="left: 11px; top: 12.109375px; width: 30px; height: 36.890625px">Absolutely<br>positioned<br>text in</span><span class=f style="left: 108px; top: 0; width: 30px; height: 48px">a<br>positioned<br>inline<br>box.</span></div></div></div>
+<div class=cell><div class=mc style="height: 36px"><div>Lorem ipsum<br>dolor sit amet,<br><span class=rel>consectetur</span></div><div>adipiscing elit.</div>
+<div class=anchor><span class=f style="left: 57.8125px; top: 24px; width: 40px; height: 12px">Static</span><span class=f style="left: 154.8125px; top: 0; width: 40px; height: 24px">position<br>text.</span></div></div></div>
+<div class=cell><div class=mc style="height: 38px"><div>Lorem ipsum<br><span class=rel>dolor</span> sit amet,<br>consectetur.</div>
+<div class=anchor><span class="f canvas" style="left: 4px; top: 14.109375px; width: 30px; height: 23.890625px"></span><span class="f canvas" style="left: 101px; top: 0; width: 30px; height: 36.109375px"></span></div></div></div>
+<div class=cell><div class=mc style="height: 85.109375px"><div>Lorem ipsum<br>dolor <span class=rel>sit</span> amet,<br>consectetur<br>adipiscing elit,<br>sed do.</div>
+<div class=anchor><span class=f style="left: 32.8125px; top: 15.109375px; width: 50px; height: 70px"></span></div></div></div>
+<div class=cell><div class=mc style="height: 38.109375px"><div>Lorem <span class=rel>ipsum</span><br>dolor sit amet.</div>
+<div class=anchor><span class=f style="left: 61.859375px; top: 0.109375px; width: 60px; height: 12px">Outer box.</span><span class=f style="left: 71.859375px; top: 14.109375px; width: 30px; height: 24px">Inner<br>box in</span><span class=f style="left: 168.859375px; top: 0; width: 30px; height: 36.109375px; padding-top: 0.109375px; box-sizing: border-box">the<br>outer<br>one.</span></div></div></div>
+<div class=cell><div class=mc style="height: 36px; column-gap: 0"><div style="width: 93px">Lorem ipsum<br>dolor sit<br><span class=rel>amet</span></div><div style="width: 93px">consectetur<br>adipiscing</div>
+<div class=anchor><span class=f style="left: -5.96875px; top: -3.890625px; width: 30px; height: 39.890625px"></span><span class=f style="left: 87.03125px; top: 0; width: 30px; height: 0.109375px"></span></div></div></div>

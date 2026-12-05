@@ -1,0 +1,26 @@
+<style>
+.root { width: 300px; background: lightgray; }
+p, h1, ul, li { background: rgba(0, 128, 0, 0.3); height: 20px; }
+p, h1, ul { margin: 0; }
+</style>
+<!-- Spacers replace the margins and an explicit height replaces the quirky percentage height. -->
+<div class="root">
+  <div style="height: 16px"></div>
+  <p></p>
+  <div style="height: 21.4375px"></div>
+  <h1></h1>
+  <div style="height: 21.4375px"></div>
+  <ul><li style="display: block"></li></ul>
+  <div style="height: 16px"></div>
+  <div><p></p></div>
+  <div style="height: 30px"></div>
+  <p></p>
+  <div style="height: 16px"></div>
+</div>
+<div style="height: 10px"></div>
+<div class="root" style="padding: 5px">
+  <div style="height: 20px"></div>
+  <div style="height: 10px; background: green"></div>
+  <div style="height: 10px"></div>
+  <div style="height: 292px; background: blue"></div>
+</div>

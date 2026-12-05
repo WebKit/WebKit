@@ -1,0 +1,15 @@
+<!DOCTYPE html><html><head><style>
+body { font: 20px/40px monospace; }
+.root { display: inline-block; vertical-align: top; position: relative; width: 150px; height: 130px; margin: 2px; background: lightgray; }
+.box { position: absolute; top: 0; left: 5px; width: 140px; background: lightblue; }
+p { margin: 0; background: lightgreen; }
+</style>
+</head><body><div class="root"><div class="box" id="trim" style="text-box-trim: trim-both;"><p>first</p><p>last</p></div></div>
+<div class="root"><div class="box" style="text-box-trim: trim-both"><p>first</p><p id="text">longer last line text</p></div></div>
+<div class="root"><div class="box" style="text-box-trim: trim-end"><p>first</p><p id="appended">last</p><p></p></div></div>
+<div class="root"><div class="box" style="text-box-trim: trim-start"><p id="padding" style="padding-top: 6px;">first</p><p>second</p></div></div>
+<div class="root"><div class="box" style="text-box-trim: trim-start;" id="inline">inline</div></div>
+
+
+
+</body></html>

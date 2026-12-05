@@ -37,7 +37,6 @@ class RenderBlockFlow;
 class RenderBox;
 class RenderElement;
 class RenderFragmentedFlow;
-class RenderMultiColumnFlow;
 class RenderObject;
 
 class RenderLayoutState {
@@ -68,6 +67,10 @@ public:
     RenderLayoutState() = default;
     RenderLayoutState(const LocalFrameViewLayoutContext::LayoutStateStack&, RenderBox&, const LayoutSize& offset, LayoutUnit pageHeight, bool pageHeightChanged, std::optional<LineClamp>, std::optional<LegacyLineClamp>);
     explicit RenderLayoutState(RenderElement&);
+    // A block container the block formatting context lays out, which has no layout state of its own: the boxes in it the render tree lays out
+    // on their own snap their content to the line grid of its content, from the offset the block formatting context gives them, and break
+    // their content across the pages around it from there.
+    RenderLayoutState(const RenderLayoutState& ancestor, RenderBox& blockContainer, LayoutSize layoutOffset, RenderBlockFlow& lineGrid, LayoutSize lineGridOffset);
 
     bool isPaginated() const { return m_isPaginated; }
 
@@ -80,14 +83,11 @@ public:
 
     RenderBlockFlow* lineGrid() const { return m_lineGrid.get(); }
     LayoutSize lineGridOffset() const { return m_lineGridOffset; }
-    LayoutSize lineGridPaginationOrigin() const { return m_lineGridPaginationOrigin; }
 
     LayoutSize paintOffset() const { return m_paintOffset; }
     LayoutSize layoutOffset() const { return m_layoutOffset; }
 
     LayoutSize pageOffset() const { return m_pageOffset; }
-
-    bool needsBlockDirectionLocationSetBeforeLayout() const { return m_lineGrid || (m_isPaginated && m_pageLogicalHeight); }
 
 #if ASSERT_ENABLED
     RenderElement* renderer() const { return m_renderer; }
@@ -102,13 +102,10 @@ public:
 #endif
 
     void setLineClamp(std::optional<LineClamp> lineClamp) { m_lineClamp = lineClamp; }
-    std::optional<LineClamp> lineClamp() { return m_lineClamp; }
+    std::optional<LineClamp> lineClamp() const { return m_lineClamp; }
 
     void setLegacyLineClamp(std::optional<LegacyLineClamp> legacyLineClamp) { m_legacyLineClamp = legacyLineClamp; }
     std::optional<LegacyLineClamp> legacyLineClamp() const { return m_legacyLineClamp; }
-
-    void setMarginTrimBlockStart(bool marginTrimBlockStart) { m_marginTrimBlockStart = marginTrimBlockStart; }
-    bool marginTrimBlockStart() const { return m_marginTrimBlockStart; }
 
 private:
     void computeOffsets(const RenderLayoutState& ancestor, RenderBox&, LayoutSize offset);
@@ -117,7 +114,6 @@ private:
     void computePaginationInformation(const LocalFrameViewLayoutContext::LayoutStateStack&, RenderBox&, LayoutUnit pageLogicalHeight, bool pageLogicalHeightChanged);
     void propagateLineGridInfo(const RenderLayoutState& ancestor, RenderBox&);
     NODELETE void establishLineGrid(const LocalFrameViewLayoutContext::LayoutStateStack&, RenderBlockFlow&);
-    void computeLineGridPaginationOrigin(const RenderMultiColumnFlow&);
 
     // Do not add anything apart from bitfields. See https://bugs.webkit.org/show_bug.cgi?id=100173
     bool m_clipped : 1 { false };
@@ -128,7 +124,6 @@ private:
     bool m_layoutDeltaForRepaintXSaturated : 1 { false };
     bool m_layoutDeltaForRepaintYSaturated : 1 { false };
 #endif
-    bool m_marginTrimBlockStart : 1 { false };
 
     // The current line grid that we're snapping to and the offset of the start of the grid.
     SingleThreadWeakPtr<RenderBlockFlow> m_lineGrid;
@@ -155,7 +150,6 @@ private:
     // The offset of the start of the first page in the nearest enclosing pagination model.
     LayoutSize m_pageOffset;
     LayoutSize m_lineGridOffset;
-    LayoutSize m_lineGridPaginationOrigin;
     std::optional<LineClamp> m_lineClamp;
     std::optional<LegacyLineClamp> m_legacyLineClamp;
 #if ASSERT_ENABLED
@@ -184,6 +178,20 @@ public:
 private:
     const CheckedPtr<LocalFrameViewLayoutContext> m_context;
     bool m_didDisablePaintOffsetCache { false };
+};
+
+// Pushes the layout states of block containers the block formatting context lays out (LayoutIntegration::BlockIntegrationUtils::layoutIndependentFormattingContext).
+class LineGridLayoutStateMaintainer {
+    WTF_MAKE_NONCOPYABLE(LineGridLayoutStateMaintainer);
+public:
+    explicit LineGridLayoutStateMaintainer(LocalFrameViewLayoutContext&);
+    ~LineGridLayoutStateMaintainer();
+
+    void push(RenderBox& blockContainer, LayoutSize layoutOffset, RenderBlockFlow& lineGrid, LayoutSize lineGridOffset);
+
+private:
+    LocalFrameViewLayoutContext& m_context;
+    unsigned m_pushedLayoutStateCount { 0 };
 };
 
 class LayoutStateDisabler {

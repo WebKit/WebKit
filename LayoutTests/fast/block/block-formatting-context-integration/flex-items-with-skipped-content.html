@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<style>
+body { font: 16px/20px sans-serif; }
+.flex { display: flex; width: 400px; border: 2px solid blue; margin-bottom: 8px; align-items: flex-start; }
+.item { flex: 1; border: 1px solid green; margin: 4px 6px; background-color: lightyellow; }
+</style>
+<div class="flex"><div class="item" style="content-visibility: hidden">Skipped</div><div class="item" style="content-visibility: hidden; contain-intrinsic-block-size: 30px; padding: 4px">Skipped<div style="position: absolute; width: 10px; height: 10px; background-color: red"></div></div><div class="item">Shown</div></div>
+<div class="flex"><div class="item" id="revealed" style="content-visibility: hidden; position: relative">Revealed<br>with two lines<div style="position: absolute; top: 0; right: 0; width: 10px; height: 10px; background-color: orange"></div></div><div class="item">Beside it</div></div>
+<div class="flex" style="flex-direction: column"><div class="item" id="hidden">Hidden<br>later</div><div class="item">After it</div></div>
+<script>
+document.body.offsetHeight;
+document.getElementById("revealed").style.contentVisibility = "visible";
+document.getElementById("hidden").style.contentVisibility = "hidden";
+</script>

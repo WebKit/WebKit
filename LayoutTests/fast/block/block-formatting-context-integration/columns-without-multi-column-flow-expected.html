@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<style>
+.c { columns: 2; column-gap: 10px; column-rule: 2px solid green; border: 1px solid; width: 300px; font-family: monospace; font-size: 10px; line-height: 12px; margin-bottom: 6px; }
+.e { border: 1px solid; width: 300px; margin-bottom: 6px; }
+.g { border: 1px solid blue; width: 280px; }
+.b { height: 20px; border: 1px solid red; }
+.f { float: left; width: 40px; height: 30px; border: 1px solid orange; }
+</style>
+<!-- Plain blocks instead of empty multicol containers and of generated blocks with columns, and no columns on the text control. -->
+<div class="e" style="height: 20px"></div>
+<div class="e" style="padding: 5px"></div>
+<div class="c"><div><div class="g">a generated block with columns, which lays out its text in one column like any block</div>text after the generated block</div></div>
+<div class="c" style="columns: 3 50px"><div style="padding-top: 4px"><div class="g">a generated block with columns, which lays out its text in one column like any block</div>text</div><div class="b"></div></div>
+<div class="f"></div><div class="e" style="height: 10px; overflow: hidden"></div>
+<div style="columns: 2; column-gap: 8px; width: 400px; height: 90px; column-fill: auto; border: 1px solid; font-family: monospace; font-size: 10px; line-height: 12px">
+<div class="b" style="height: 70px"></div>
+<div><div class="g">a generated block with columns, which lays out its text in one column like any block</div>in the second column</div>
+<div class="e" style="height: 40px; width: 150px"></div>
+</div>
+<input style="width: 200px" value="a text control with columns">

@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<style>
+.root { display: flow-root; width: 300px; background: lightgray; margin-bottom: 8px; }
+math { background: lightblue; line-height: normal; math-style: normal; }
+.m { background: lightblue; text-align: center; line-height: 0; }
+</style>
+<!-- Inline math in centered or padded blocks instead of block-level math; the relative position keeps the paint order of the overlapping glyph. -->
+<div class="root">
+  <div class="m"><math><mi>x</mi><mo>=</mo><mfrac><mrow><mo>-</mo><mi>b</mi></mrow><mrow><mn>2</mn><mi>a</mi></mrow></mfrac></math></div>
+  <div class="m" style="margin: 6px 20px; padding: 4px; border: 2px solid"><math><msqrt><mi>a</mi><mo>+</mo><mi>b</mi></msqrt></math></div>
+  <div class="m" style="width: 120px"><math style="position: relative"><munderover><mo>&#x2211;</mo><mi>i</mi><mi>n</mi></munderover><mi>i</mi></math></div>
+  <div class="m"><math><mspace width="400px" height="10px" style="background: green"></mspace></math></div>
+  <div class="m"><math><mtable><mtr><mtd><mn>1</mn></mtd><mtd><mn>2</mn></mtd></mtr><mtr><mtd><mn>3</mn></mtd><mtd><mn>4</mn></mtd></mtr></mtable></math></div>
+  <div class="m" style="margin-top: 20px"><math><mi>collapsing</mi></math></div>
+</div>
+<div class="root" dir="rtl"><div class="m"><math><mi>a</mi><mo>&lt;</mo><mi>b</mi></math></div><div class="m" style="width: 57.921875px; padding-right: 42.078125px; text-align: start"><math><mn>12</mn></math></div></div>
+<div class="root"><div style="background: orange"><span>r</span><span>o</span><span>w</span></div></div>

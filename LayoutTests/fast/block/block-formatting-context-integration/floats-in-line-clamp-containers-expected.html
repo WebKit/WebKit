@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<style>
+body { font: 10px/12px monospace; }
+.clamp { display: inline-block; vertical-align: top; position: relative; width: 150px; height: 24px; border: 1px solid; margin: 0 2px 4px 0; padding: 2px; background: lightyellow; }
+.clamp > * { position: absolute; left: 2px; top: 2px; }
+.float { width: 30px; height: 24px; background: skyblue; }
+.clamp > .right { left: 132px; width: 20px; height: 20px; background: tan; }
+</style>
+<!-- Clamped containers replaced by boxes holding the visible lines with a literal ellipsis; floats cut at the clamp point are boxes of the visible height. -->
+<div class="clamp"><div>line 1</div><div class="float" style="top: 14px; height: 12px"></div><div style="left: 36px; top: 14px">line 2&hellip;</div></div>
+<div class="clamp"><div>line 1<br>line 2&hellip;</div></div>
+<div class="clamp"><div>line 1<br>line 2&hellip;</div></div>
+<div class="clamp"><div class="float"></div><div style="left: 36px">line 1 line 2 and<br>more text that&hellip;</div></div>
+<div class="clamp"><div>line 1<br>line 2</div><div class="right" style="top: 26px"></div></div>
+<div class="clamp"><div class="float"></div><div style="left: 36px">nested line 1<br>line 2&hellip;</div></div>
+<div class="clamp" style="height: 12px"><div class="right"></div><div>only line</div><div class="float" style="top: 14px; height: 40px"></div></div>

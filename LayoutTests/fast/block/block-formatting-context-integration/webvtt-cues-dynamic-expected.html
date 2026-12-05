@@ -1,0 +1,9 @@
+<!DOCTYPE html>
+<style>
+.video { position: relative; will-change: transform; width: 400px; height: 180px; }
+.cue { position: absolute; font: 9px sans-serif; white-space: pre-line; color: white; }
+.cue > div { display: inline-block; width: 100%; }
+.cue span { background-color: rgba(0, 0, 0, 0.8); }
+</style>
+<!-- Absolutely positioned boxes styled like the rendered cues, in a composited box in place of the (white) video in its final state. -->
+<div class="video"><div class="cue" style="left: 0px; top: 170px; width: 400px; text-align: center"><div><span>a cue whose text got a lot longer than before</span></div></div><div class="cue" style="left: 40px; top: 10px; width: 360px; text-align: start"><div><span>moves to the start</span></div></div><div class="cue" style="left: 0px; top: 160px; width: 400px; text-align: center"><div><span>an added cue</span></div></div></div>

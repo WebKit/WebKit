@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 12px; }
+.c { width: 300px; border: 1px solid; margin-bottom: 6px; overflow: hidden; }
+fieldset { float: left; margin: 2px; padding: 2px; border: 4px solid green; }
+legend { padding: 0 2px; }
+p { margin: 2px 0; }
+</style>
+<div class=c><fieldset><legend>Legend</legend><p>one</p><p>two</p></fieldset>Text beside the floating fieldset, which wraps around it below its legend.</div>
+<div class=c><fieldset style="float: right; margin-top: 8px"><legend>Legend with a margin</legend><p>one</p></fieldset><fieldset><legend style="border: 1px solid blue; padding: 4px">Tall<br>legend</legend><p>one</p></fieldset>Text beside the floating fieldsets.</div>
+<div class=c>Some text <fieldset><legend>Legend</legend><p>a float in inline content</p></fieldset>and more text after it, which wraps around it.</div>
+<div class=c><fieldset style="width: 100px; height: 40px"><legend>A legend wider than the fieldset</legend><p>one</p></fieldset>Text.</div>
+<div class=c><fieldset style="text-align: right"><legend style="text-align: right">Right</legend><p>a wider line of content</p></fieldset><fieldset dir=rtl><legend>RTL</legend><p>content</p></fieldset>Text.</div>
+<div class=c><fieldset><p>no legend</p></fieldset><fieldset style="margin-top: 10px"><legend style="margin-bottom: 4px">Margins</legend></fieldset>Text.</div>

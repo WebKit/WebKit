@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<style>
+.root { display: inline-block; position: relative; height: 160px; width: 120px; margin: 0 6px 6px 0; vertical-align: top; background: lightgray; border: solid blue; border-width: 1px 2px 3px 4px; padding: 3px 5px 7px 9px; font-family: monospace; font-size: 10px; }
+.root div { position: absolute; }
+.lr { writing-mode: vertical-lr; }
+.rl { writing-mode: vertical-rl; }
+.box { background: lightblue; }
+.abs { background: green; }
+.insets { background: orange; }
+.stretch { background: purple; }
+.centered { background: brown; }
+.fit { background: pink; }
+.container { background: yellow; }
+</style>
+<!-- Horizontal roots with absolutely positioned boxes at explicit physical offsets and sizes instead of vertical writing modes,
+logical insets and static positions; writing modes remain only on the fixed-size boxes that show vertical text. -->
+<div class="root"><div class="box" style="left: 14px; top: 3px; width: 10px; height: 40px"></div><div class="abs" style="left: 29px; top: 3px; width: 8px; height: 20px"></div><div class="insets" style="left: 116px; top: 10px; width: 12px; height: 30px"></div><div class="stretch" style="left: 40px; top: 20px; width: 6px; height: 120px"></div><div class="centered" style="left: 60px; top: 73px; width: 14px; height: 24px"></div><div class="fit lr" style="left: 70px; top: 3px; width: 12px; height: 66.015625px">fit content</div><div class="container" style="left: 29px; top: 9px; width: 30px; height: 148px"><div class="abs" style="left: 0px; top: 124px; width: 8px; height: 20px"></div></div></div>
+<div class="root"><div class="box" style="left: 114px; top: 3px; width: 10px; height: 40px"></div><div class="abs" style="left: 101px; top: 3px; width: 8px; height: 20px"></div><div class="insets" style="left: 6px; top: 10px; width: 12px; height: 30px"></div><div class="stretch" style="left: 88px; top: 20px; width: 6px; height: 120px"></div><div class="centered" style="left: 60px; top: 73px; width: 14px; height: 24px"></div><div class="fit rl" style="left: 52px; top: 3px; width: 12px; height: 66.015625px">fit content</div><div class="container" style="left: 79px; top: 9px; width: 30px; height: 148px"><div class="abs" style="left: 22px; top: 124px; width: 8px; height: 20px"></div></div></div>
+<div class="root"><div class="box" style="left: 14px; top: 123px; width: 10px; height: 40px"></div><div class="abs" style="left: 29px; top: 143px; width: 8px; height: 20px"></div><div class="insets" style="left: 116px; top: 130px; width: 12px; height: 30px"></div><div class="stretch" style="left: 40px; top: 30px; width: 6px; height: 120px"></div><div class="centered" style="left: 60px; top: 73px; width: 14px; height: 24px"></div><div class="fit lr" dir="rtl" style="left: 70px; top: 96.984375px; width: 12px; height: 66.015625px">fit content</div><div class="container" style="left: 29px; top: 9px; width: 30px; height: 148px"><div class="abs" style="left: 0px; top: 4px; width: 8px; height: 20px"></div></div></div>
+<div class="root"><div class="box" style="left: 114px; top: 123px; width: 10px; height: 40px"></div><div class="abs" style="left: 101px; top: 143px; width: 8px; height: 20px"></div><div class="insets" style="left: 6px; top: 130px; width: 12px; height: 30px"></div><div class="stretch" style="left: 88px; top: 30px; width: 6px; height: 120px"></div><div class="centered" style="left: 60px; top: 73px; width: 14px; height: 24px"></div><div class="fit rl" dir="rtl" style="left: 52px; top: 96.984375px; width: 12px; height: 66.015625px">fit content</div><div class="container" style="left: 79px; top: 9px; width: 30px; height: 148px"><div class="abs" style="left: 22px; top: 4px; width: 8px; height: 20px"></div></div></div>
+<div class="root"><div class="rl" style="left: 100px; top: 11px; width: 12px; height: 24px; white-space: pre">text </div><div class="abs" style="left: 104px; top: 35px; width: 8px; height: 20px"></div><div class="box" style="left: 85px; top: 11px; width: 10px; height: 40px"></div><div class="abs" style="left: 72px; top: 17px; width: 8px; height: 20px"></div></div>
+<div class="root"><div class="container" style="left: 9px; top: 3px; width: 40px; height: 160px"></div><div class="abs" style="left: 9px; top: 43px; width: 8px; height: 20px"></div></div>

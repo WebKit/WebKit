@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<style>
+body { font: 10px/12px monospace; }
+.root { position: relative; display: inline-block; vertical-align: top; width: 90px; margin: 2px; background: lightgray; }
+.root > div { position: absolute; left: 0; top: 0; box-sizing: border-box; width: 90px; }
+.c { background: lightyellow; outline: 1px solid orange; }
+.b { height: 10px; background: lightblue; }
+</style>
+<!-- Trimmed margins as explicit offsets and heights. -->
+<div class="root" style="height: 26px"><div class="c" style="height: 26px"></div><div class="b"></div><div class="b" style="top: 16px"></div></div>
+<div class="root" style="height: 17px"><div class="c" style="height: 11px; border-top: 1px solid"></div><div class="b" style="top: 1px"></div></div>
+<div class="root" style="height: 34px"><div class="c" style="top: 6px; height: 28px"></div><div class="b" style="top: 6px"></div><div class="b" style="top: 22px"></div></div>
+<div class="root" style="height: 26px"><div class="b"></div><div class="b" style="top: 16px"></div></div>
+<div class="root" style="height: 26px"><div class="c" style="height: 26px; border: 1px solid">text<br>text</div></div>
+<div class="root" style="height: 23px"><div class="c" style="height: 17px"></div><div class="b" style="top: 7px"></div></div>
+<div class="root" style="height: 19px"><div class="c" style="top: 8px; height: 11px; border-bottom: 1px solid"></div><div class="b" style="top: 8px"></div></div>
+<div class="root" style="height: 36px"><div class="b" style="top: 20px"></div><div class="c" style="top: 20px; height: 0"></div></div>
+<div class="root" style="height: 27px"><div class="c" style="height: 27px"></div><div class="b"></div><div class="b" style="top: 17px"></div></div>
+<div class="root" style="height: 28px"><div class="c" style="height: 28px"></div><div class="b"></div><div style="top: 16px">text</div></div>

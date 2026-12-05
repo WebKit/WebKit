@@ -1,0 +1,8 @@
+<!DOCTYPE html>
+<style>
+.f { display: inline-block; position: relative; overflow: hidden; width: 190px; height: 120px; border: 1px solid; margin: 0 2px 2px 0; background: green; font: 16px/20px serif; white-space: nowrap; }
+.f > div { position: absolute; box-sizing: border-box; background: lightblue; }
+</style>
+<body>
+<!-- Static final state: boxes with explicit positions and sizes replace the frames and their stretched quirks mode bodies. -->
+<div class="f"><div style="left: 4px; top: 10px; width: 182px; height: 90px">margins</div></div><div class="f"><div style="left: 13px; top: 13px; width: 164px; height: 94px">html padding</div></div><div class="f"><div style="left: 4px; top: 4px; width: 118.328125px; height: 88.5px; padding-top: 68.5px">percentage margin</div></div><div class="f"><div style="left: 4px; top: 4px; width: 182px; height: 200px">content</div></div><div class="f" style="height: 150px"><div style="left: 4px; top: 4px; width: 182px; height: 142px">viewport</div></div><div>90 120 94 120 89 140 200 208 142 150 </div>

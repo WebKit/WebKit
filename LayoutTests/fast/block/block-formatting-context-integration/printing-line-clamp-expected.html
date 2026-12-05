@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<style>
+body { margin: 0; font-family: -apple-system; font-size: 10px; line-height: 12px; }
+.pg { position: relative; height: 799px; contain: size; break-before: page; }
+.pg > div { position: absolute; left: 9px; }
+</style>
+<!-- One page-sized box per page; the clamped box is an empty bordered box running into the next page, and its lines, including the ellipsis, are spelled out. -->
+<div class=pg style="break-before: auto"><div style="top: 768px; left: 8px; width: 150px; height: 78px; border: 1px solid green"></div><div style="top: 769px">Lorem ipsum dolor sit amet,<br>consectetur adipiscing elit,</div></div>
+<div class=pg><div style="top: 0">sed do eiusmod tempor<br>incididunt ut labore. Lorem<br>ipsum dolor sit amet,<br>consectetur adipiscing elit,&hellip;</div><div style="top: 49px; left: 8px">Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore.</div></div>
+<script>
+if (window.testRunner)
+    testRunner.setPrinting();
+</script>

@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<style>
+.roots { display: flex; flex-wrap: wrap; gap: 10px; align-items: start; }
+.root { position: relative; width: 200px; background: lightgray; font: 10px/12px monospace; }
+.root > * { position: absolute; left: 0; top: 0; }
+.l { width: 40px; height: 30px; background: rgba(0, 128, 0, 0.6); }
+.root > .r { left: 170px; width: 30px; height: 50px; background: rgba(0, 0, 255, 0.5); }
+.p { width: 200px; height: 24px; background: rgba(255, 255, 0, 0.4); }
+</style>
+<!-- Floats, blocks in inline boxes and the lines beside them replaced by absolutely positioned boxes at their final offsets. -->
+<div class="roots">
+<div class="root" style="height: 50px"><div class="p">a block-level box in an<br>inline box after a float</div><div class="p" style="top: 28px; height: 12px">and another one</div><div class="r"></div></div>
+<div class="root" style="height: 84px"><div>text</div><div style="top: 12px; width: 200px; height: 36px; background: silver"></div><div class="l" style="top: 12px; height: 50px"></div><div style="left: 40px; top: 12px">a float inside a block-<br>level box in inline<br>content<br>lines after it that wrap<br>around that float and more</div><div style="top: 72px">text</div></div>
+<div class="root" style="height: 42px"><div>block</div><div class="l" style="top: 12px"></div><div style="left: 40px; top: 12px">a float after a block-<br>level box in an inline box</div></div>
+<div class="root" style="height: 58px"><div class="p" style="top: 10px">a margin collapsing through<br>the block container</div><div class="r"></div><div style="top: 34px">text after it wrapping<br>around</div></div>
+<div class="root" style="height: 56px"><div class="p" style="top: 20px"></div><div class="l" style="top: 20px"></div><div style="left: 40px; top: 20px">after a self-collapsing<br>block<br>more text after it</div></div>
+<div class="root" style="height: 70px"><div class="p" style="top: 24px"></div><div class="l" style="height: 70px"></div><div style="left: 40px">intruding</div><div style="left: 40px; top: 24px">block in an inline box<br>beside an intruding float<br>text after</div></div>
+<div class="root" style="height: 52px"><div class="p" style="top: 16px">the block container's top<br>moves down with the margin</div><div class="p" style="top: 40px; height: 12px">after</div><div class="r" style="top: 16px; height: 30px"></div></div>
+<div class="root" dir="rtl" style="height: 30px"><div class="p" style="height: 12px"></div><div class="l"></div><div style="width: 200px">from right to left<br>text after the block</div></div>
+</div>

@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<style>
+body { margin-bottom: 10px; }
+.root { position: relative; width: 300px; background: lightgray; }
+.root div { position: absolute; left: 0; width: 300px; background: rgba(0, 128, 0, 0.3); }
+.gap { height: 10px; }
+</style>
+<!-- Collapsed margins and min/max-height results as explicit offsets and heights. -->
+<div class="root" style="height: 140px">
+  <div style="top: 0; height: 10px"></div><div style="top: 0; height: 10px"></div>
+  <div style="top: 35px; height: 5px"></div>
+  <div style="top: 40px; height: 50px"></div><div style="top: 40px; height: 10px"></div>
+  <div style="top: 100px; height: 5px"></div>
+  <div style="top: 105px; height: 20px"></div><div style="top: 105px; height: 10px"></div>
+  <div style="top: 135px; height: 5px"></div>
+</div>
+<div class="gap"></div>
+<div class="root" style="height: 79px">
+  <div style="top: 0; height: 4px"></div><div style="top: 0; height: 10px"></div>
+  <div style="top: 29px; height: 5px"></div>
+  <div style="top: 49px; height: 10px"></div>
+  <div style="top: 74px; height: 5px"></div>
+</div>
+<div class="gap"></div>
+<div class="root" style="height: 70px">
+  <div style="top: 10px; height: 10px"></div>
+  <div style="top: 60px; height: 10px"></div>
+</div>
+<div class="gap"></div>
+<div class="root" style="height: 200px">
+  <div style="top: 0; height: 100px"></div><div style="top: 0; height: 10px"></div>
+  <div style="top: 110px; height: 5px"></div>
+  <div style="top: 115px; height: 40px"></div><div style="top: 115px; height: 10px"></div>
+  <div style="top: 165px; height: 5px"></div>
+</div>
+<div class="gap"></div>
+<div class="root" style="height: 110px">
+  <div style="top: 0; height: 10px"></div><div style="top: 0; height: 10px"></div>
+  <div style="top: 35px; height: 5px"></div>
+  <div style="top: 40px; height: 40px"></div><div style="top: 40px; height: 10px"></div>
+  <div style="top: 105px; height: 5px"></div>
+</div>

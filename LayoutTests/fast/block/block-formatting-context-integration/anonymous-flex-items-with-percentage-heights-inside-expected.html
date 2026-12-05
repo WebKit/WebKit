@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<style>
+body { font: 10px monospace; }
+.p { background: lightblue; width: 30px; display: inline-block; vertical-align: top; }
+img { background: green; width: 10px; }
+.c { margin: 3px; width: 200px; border: 1px solid; }
+</style>
+<!-- Fixed heights instead of percentages resolved inside anonymous flex items. -->
+<button style="height: 60px">text <span class="p" style="height: 27.5px">ib</span></button>
+<button style="height: 60px; display: block">block <img style="height: 27.5px"></button>
+<button>auto <span class="p">ib</span></button>
+<button style="height: 60px; box-sizing: content-box; padding: 5px">pad <span class="p" style="height: 30px">ib</span></button>
+<div class="c" style="display: -webkit-box; height: 80px">text <span class="p" style="height: 40px">box</span></div>
+<div class="c" style="display: -webkit-box; -webkit-box-orient: vertical; height: 80px">text <span class="p" style="height: 40px">vertical</span></div>
+<div class="c" style="display: -webkit-box; height: 80px">text <img style="height: 40px"></div>
+<div class="c" style="display: -webkit-box; height: 80px">text <span class="p" style="height: 40px"><span class="p" style="height: 20px; background: pink">in</span></span></div>
+<div class="c" style="display: -webkit-box">text <span class="p">auto box</span><div style="height: 50px; width: 5px"></div></div>

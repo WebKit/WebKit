@@ -1,0 +1,9 @@
+<!DOCTYPE html>
+<style>
+body { font: 10px/12px monospace; margin: 30px; }
+.v { writing-mode: vertical-rl; outline: 1px solid blue; width: 120px; height: 60px; margin-bottom: 40px; will-change: transform; }
+.box { width: 30px; height: 30px; background-color: green; margin: 5px; }
+</style>
+<div class="v"><div class="box" style="box-shadow: 20px 20px 0 10px orange"></div>vertical text</div>
+<div class="v" style="writing-mode: vertical-lr"><div class="box" style="outline: 25px solid orange"></div>vertical text</div>
+<div style="width: 300px"><div class="v"><div class="box" style="float: left; box-shadow: -20px 20px 0 10px orange"></div>vertical text</div></div>

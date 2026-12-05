@@ -1,0 +1,13 @@
+<!DOCTYPE html><!-- webkit-test-runner [ AttachmentElementEnabled=true ] -->
+<style>
+div { font-family: monospace; }
+.width { height: 10px; background-color: green; }
+attachment { width: 224px; }
+</style>
+<!-- Final subtitles with an explicit width: an attachment keeps its widest intrinsic width once it grew. -->
+<div><attachment subtitle="a subtitle that makes the attachment wide"></attachment>text after</div>
+<div class="width" style="width: 224px"></div>
+<div style="float: left"><attachment subtitle="a subtitle that makes the attachment wide"></attachment></div>
+<div class="width" style="clear: left; width: 224px"></div>
+<div><attachment subtitle="short"></attachment>text after</div>
+<div class="width" style="width: 224px"></div>

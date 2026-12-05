@@ -63,6 +63,9 @@ public:
     const FloatRect& lineBoxRect() const LIFETIME_BOUND { return m_lineBoxRect; }
     const FloatRect& lineBoxLogicalRect() const LIFETIME_BOUND { return m_lineBoxLogicalRect; }
     const FloatRect& scrollableOverflow() const LIFETIME_BOUND { return m_scrollableOverflow; }
+    // The scrollable overflow of the line's own content, before the overflow of the boxes on it (InlineContentBuilder::computeOverflowFromBoxes),
+    // which a recompute starts from again.
+    const FloatRect& contentScrollableOverflow() const LIFETIME_BOUND { return m_contentScrollableOverflow; }
     const FloatRect& inkOverflow() const LIFETIME_BOUND { return m_inkOverflow; }
 
     float enclosingBorderBoxLogicalTop() const { return m_enclosingBorderBoxLogicalTopAndBottom.top; }
@@ -125,6 +128,7 @@ private:
     FloatRect m_lineBoxRect;
     FloatRect m_lineBoxLogicalRect;
     FloatRect m_scrollableOverflow;
+    FloatRect m_contentScrollableOverflow;
     // FIXME: This should be transitioned to spec aligned overflow value.
     FloatRect m_inkOverflow;
     // Enclosing top and bottom includes all inline level boxes (border box) vertically.
@@ -154,6 +158,7 @@ inline Line::Line(bool hasInflowBox, bool hasContentfulBox, bool hasBlockLevelBo
     : m_lineBoxRect(lineBoxRect)
     , m_lineBoxLogicalRect(lineBoxLogicalRect)
     , m_scrollableOverflow(scrollableOverflow)
+    , m_contentScrollableOverflow(scrollableOverflow)
     , m_enclosingBorderBoxLogicalTopAndBottom(enclosingBorderBoxLogicalTopAndBottom)
     , m_enclosingContentAreaLogicalTopAndBottom(enclosingContentAreaLogicalTopAndBottom)
     , m_alignmentBaseline(alignmentBaseline)
@@ -174,6 +179,7 @@ inline Line::Line(const FloatRect& lineBoxRect, EnclosingTopAndBottom enclosingB
     : m_lineBoxRect(lineBoxRect)
     , m_lineBoxLogicalRect(lineBoxRect)
     , m_scrollableOverflow(lineBoxRect)
+    , m_contentScrollableOverflow(lineBoxRect)
     , m_enclosingBorderBoxLogicalTopAndBottom(enclosingBorderBoxLogicalTopAndBottom)
     , m_enclosingContentAreaLogicalTopAndBottom(enclosingBorderBoxLogicalTopAndBottom)
     , m_alignmentBaseline(alignmentBaseline)
@@ -191,6 +197,7 @@ inline void Line::moveInBlockDirection(float offset)
 
     m_lineBoxRect.move(physicalOffset);
     m_scrollableOverflow.move(physicalOffset);
+    m_contentScrollableOverflow.move(physicalOffset);
     m_inkOverflow.move(physicalOffset);
     m_lineBoxLogicalRect.move({ { }, offset });
     m_enclosingBorderBoxLogicalTopAndBottom.top += offset;
@@ -205,6 +212,7 @@ inline void Line::shrinkInBlockDirection(float delta)
 
     m_lineBoxRect.contract(physicalDelta);
     m_scrollableOverflow.contract(physicalDelta);
+    m_contentScrollableOverflow.contract(physicalDelta);
     m_inkOverflow.contract(physicalDelta);
     m_lineBoxLogicalRect.contract({ { }, delta });
     m_enclosingBorderBoxLogicalTopAndBottom.bottom -= delta;
@@ -215,6 +223,7 @@ inline void Line::setLineBoxRectForSVGText(const FloatRect& rect)
 {
     m_lineBoxRect = rect;
     m_scrollableOverflow = rect;
+    m_contentScrollableOverflow = rect;
     m_inkOverflow = rect;
     m_lineBoxLogicalRect = m_isHorizontal ? rect : rect.transposedRect();
     m_enclosingBorderBoxLogicalTopAndBottom.top = m_lineBoxLogicalRect.y();

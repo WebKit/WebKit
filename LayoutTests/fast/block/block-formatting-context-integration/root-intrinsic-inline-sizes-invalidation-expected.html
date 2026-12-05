@@ -1,0 +1,12 @@
+<!DOCTYPE html><html><head><style>
+.container { display: flow-root; margin-bottom: 10px; }
+.root { float: left; border: 20px solid blue; }
+.child { background: orange; height: 10px; }
+</style>
+</head><body><div class="container"><div class="root"><div class="child" style="width: 50px"></div><div class="child" id="out-of-flow" style="width: 100px; position: absolute;"></div></div></div>
+<div class="container"><div class="root"><div class="child" style="width: 50px"></div><div class="child" id="width" style="width: 20px;"></div></div></div>
+<div class="container"><div class="root"><div><div id="text">xx xxxxx xxx</div></div></div></div>
+
+
+
+</body></html>

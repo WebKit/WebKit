@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<style>
+div { position: absolute; }
+.root { background: lightgray; }
+.root div { left: 0; width: 100%; height: 10px; background: rgba(0, 128, 0, 0.3); }
+</style>
+<!-- Formatting context roots replaced by absolutely positioned boxes whose children sit at explicit offsets instead of collapsing margins. -->
+<div class="root" style="left: 8px; top: 8px; width: 300px; height: 45px; overflow: hidden"><div style="top: 10px"></div><div style="top: 35px"></div></div>
+<div class="root" style="left: 8px; top: 63px; width: 300px; height: 100px; overflow: hidden"><div style="top: 10px"></div><div style="top: 35px; height: 150px"></div></div>
+<div class="root" style="left: 8px; top: 173px; width: 100px; height: 45px"><div style="top: 10px"></div><div style="top: 35px; width: 50px"></div></div>
+<div style="left: 108px; top: 173px; width: 100px; height: 40px; background: lightgray"></div>
+<div class="root" style="left: 108px; top: 217px; width: 300px; height: 60px; overflow: hidden"><div style="left: 200px; top: 10px; width: 100px"></div><div style="left: 130px; top: 30px; width: 150px; height: 100px"></div></div>
+<div class="root" style="left: 400px; top: 50px; width: 100px; height: 450px"><div style="top: 10px"></div><div style="top: 35px; height: 225px"></div></div>

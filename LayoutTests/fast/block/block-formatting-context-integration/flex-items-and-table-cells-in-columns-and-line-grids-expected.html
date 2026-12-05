@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<style>
+body { font: 16px/20px sans-serif; margin: 4px; }
+div { position: absolute; box-sizing: border-box; }
+.mc { left: 4px; width: 604px; height: 124px; border: 2px solid blue; }
+.a { border: 1px solid green; border-bottom: 0; }
+.b { border: 1px solid green; border-top: 0; }
+.s { font-size: 13px; line-height: 15px; left: 5px; }
+</style>
+<!-- Absolutely positioned border pieces and line-broken text per column replace the fragmented flex items and table cells;
+     explicit offsets replace the line grid snapping. -->
+<div class="mc" style="top: 4px"></div>
+<div class="a" style="left: 6px; top: 56px; width: 131.328125px; height: 70px"></div>
+<div class="a" style="left: 137.328125px; top: 56px; width: 62px; height: 70px"></div>
+<div class="b" style="left: 209.328125px; top: 6px; width: 131.328125px; height: 61px"></div>
+<div class="b" style="left: 340.65625px; top: 6px; width: 62px; height: 61px"></div>
+<div style="left: 7px; top: 57px">One two three<br>four five six seven<br>eight nine ten</div>
+<div style="left: 138.328125px; top: 57px">Side</div>
+<div style="left: 210.328125px; top: 6px">eleven twelve<br>thirteen fourteen<br>fifteen sixteen</div>
+
+<div class="mc" style="top: 136px"></div>
+<div class="a" style="left: 6px; top: 168px; width: 159.96875px; height: 90px"></div>
+<div class="a" style="left: 165.96875px; top: 168px; width: 33.359375px; height: 90px"></div>
+<div class="b" style="left: 209.328125px; top: 138px; width: 159.96875px; height: 62px"></div>
+<div class="b" style="left: 369.296875px; top: 138px; width: 33.359375px; height: 62px"></div>
+<div style="left: 8px; top: 170px">Cell content that<br>breaks across the<br>columns of the multi-<br>column container,</div>
+<div style="left: 167.96875px; top: 234px">Two</div>
+<div style="left: 211.328125px; top: 138px">one two three four<br>five six seven eight<br>nine ten</div>
+
+<div style="left: 4px; top: 278px; width: 400px; height: 59px; border: 1px solid green"></div>
+<div class="s" style="top: 297px">Snapped to the line grid, one two three four five six seven eight nine</div>
+<div class="s" style="top: 321px">ten eleven twelve thirteen</div>

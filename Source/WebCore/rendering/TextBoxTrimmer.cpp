@@ -31,6 +31,7 @@
 #include "InlineIteratorLineBoxInlines.h"
 #include "LocalFrameViewInlines.h"
 #include "RenderBoxModelObjectInlines.h"
+#include "RenderElementInlines.h"
 #include "RenderMultiColumnFlow.h"
 #include "RenderObjectDocument.h"
 #include "RenderView.h"

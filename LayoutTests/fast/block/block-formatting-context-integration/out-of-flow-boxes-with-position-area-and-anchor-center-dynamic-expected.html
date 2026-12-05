@@ -1,0 +1,15 @@
+<!DOCTYPE html><html><head><style>
+body { font: 10px monospace; }
+.cb { position: relative; width: 200px; height: 100px; border: 1px solid; margin: 4px; display: inline-block; vertical-align: top; }
+.anchor { position: absolute; left: 70px; top: 35px; width: 60px; height: 30px; background: orange; }
+.a { position: absolute; background: lightblue; }
+</style>
+</head><body><div class="cb"><div id="moves" class="anchor" style="anchor-name: --a; left: 20px;"></div><div class="a" style="position-anchor: --a; position-area: bottom right">moves</div></div>
+<div class="cb"><div class="anchor" style="anchor-name: --a"></div><div id="area" class="a" style="position-anchor: --a; position-area: left bottom;">area</div></div>
+<div class="cb" id="resized" style="width: 260px;"><div class="anchor" style="anchor-name: --a"></div><div class="a" style="position-anchor: --a; position-area: span-all right">resized</div></div>
+<div class="cb"><div id="grows" class="anchor" style="anchor-name: --a; width: 120px;"></div><div class="a" style="position-anchor: --a; justify-self: anchor-center; top: 0">grows</div></div>
+<div class="cb"><div class="anchor" style="anchor-name: --a"></div><div id="text" class="a" style="position-anchor: --a; position-area: left">longer text</div></div>
+
+
+
+</body></html>

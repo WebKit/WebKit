@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<style>
+body { font: 16px/20px sans-serif; margin: 4px; }
+.clamp { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; width: 300px; border: 2px solid blue; margin-bottom: 6px; }
+.item { border: 1px solid green; padding: 2px; margin: 3px 0; }
+</style>
+<div class="clamp" style="-webkit-line-clamp: 2">One two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty</div>
+<div class="clamp" style="-webkit-line-clamp: 3"><div class="item">One<br>Two</div><div class="item">Three<br>Four</div><div class="item">Five</div></div>
+<div class="clamp" style="-webkit-line-clamp: 2; padding: 4px"><p style="margin: 0">One two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen</p></div>
+<div class="clamp" style="-webkit-line-clamp: 4"><div class="item"><div>One</div><div style="display: flow-root; border: 1px solid orange">Two<br>Three</div></div><div class="item">Four<br>Five<br>Six</div></div>
+<div class="clamp" style="-webkit-line-clamp: 1; -webkit-box-align: start"><div class="item">One</div><div class="item">Two</div></div>
+<div style="display: flex; width: 400px"><div class="clamp" style="-webkit-line-clamp: 2; width: auto; flex: 1">In a flex item, one two three four five six seven eight nine ten eleven twelve thirteen</div></div>
+<div class="clamp" style="-webkit-line-clamp: 2"><div class="item" style="display: flex"><div>Flex item one two three four five six seven eight nine ten eleven twelve thirteen fourteen</div></div><div class="item">After</div></div>

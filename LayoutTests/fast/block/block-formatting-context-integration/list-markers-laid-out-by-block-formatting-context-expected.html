@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<style>
+ol, ul { width: 300px; border: 1px solid; margin: 0 0 4px 40px; padding-left: 30px; font: 14px/18px monospace; }
+.b { position: absolute; left: 0; top: 0; width: 300px; height: 10px; background: silver; }
+</style>
+<!-- List items hold plain lines only: leading blocks, margins and floats become padding, absolutely positioned boxes and inline offsets. -->
+<ul><li>disc</li><li style="list-style-type: square">square</li><li style="list-style-type: circle">circle<br>two lines</li></ul>
+<ol><li>one</li><li>two</li><li value="100">hundred</li><li style="font-size: 24px">big</li></ol>
+<ol><li style="position: relative; padding-top: 10px"><span class="b"></span>block first</li><li>nested block</li><li style="padding: 10px 0 14px">margin</li></ol>
+<ul><li style="list-style-type: '>> '">string marker</li><li style="list-style-type: 'longer string marker: '">long</li></ul>
+<ol style="list-style-type: upper-roman"><li>i</li><li>ii</li><li>iii</li><li>iv</li><li>viii</li></ol>
+<ul><li style="list-style-image: url(../../images/resources/green-100x100.svg)">svg image marker</li></ul>
+<ul><li style="position: relative"><span style="position: absolute; left: 0; top: 0; width: 30px; height: 20px; background: orange"></span><span style="margin-left: 30px">after a float</span></li></ul>
+<ul dir="rtl"><li>right to left</li><li>second</li></ul>
+<ol><li style="line-height: 40px">tall line</li><li><span style="font-size: 30px">large text</span></li></ol>
+<ul><li></li><li>after an empty item</li></ul>
+<ol><li>::marker <style>.m::marker { color: green; font-size: 20px; }</style></li><li class="m">styled marker</li></ol>

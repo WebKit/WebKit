@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<style>
+.s { width: 90px; height: 50px; border: 2px solid; padding: 3px 18px; font: 10px/12px monospace; margin-bottom: 5px; background: lightblue; }
+.b { height: 5px; background: green; }
+</style>
+<!-- Padding replaces the scrollbar gutters; the boxes that show a scrollbar keep it on one edge and get the padding on the other. -->
+<div class="s"><div class="b"></div>auto</div>
+<div class="s" dir="rtl"><div class="b"></div>right to left, hidden</div>
+<div class="s" style="overflow: scroll; width: 105px; padding-right: 3px"><div class="b"></div><div>scroll</div></div>
+<div class="s" dir="rtl">right to left, inline content only</div>
+<div class="s" style="writing-mode: vertical-lr; height: 90px; width: 50px; padding: 18px 3px"><div class="b" style="width: 5px; height: auto"></div></div>
+<div class="s" style="overflow: auto; width: 105px; padding-right: 3px"><div class="b"></div><div class="b" style="height: 80px"></div></div>
+<div style="display: flex; flex-direction: column; align-items: start"><div class="s" dir="rtl">right to left, inline content only, in a flex item</div><div class="s" dir="rtl"><div class="b"></div>right to left, in a flex item</div></div>

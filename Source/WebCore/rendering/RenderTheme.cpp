@@ -1184,9 +1184,9 @@ Color RenderTheme::platformInactiveListBoxSelectionForegroundColor(OptionSet<Sty
     return platformInactiveSelectionForegroundColor(options);
 }
 
-int RenderTheme::baselinePosition(const RenderBox& box) const
+int RenderTheme::baselinePosition(const RenderBox& box, LayoutUnit borderBoxLogicalHeight) const
 {
-    return box.isHorizontalWritingMode() ? box.borderBoxHeight() : LayoutUnit(box.borderBoxWidth() / 2.0f);
+    return box.isHorizontalWritingMode() ? borderBoxLogicalHeight : LayoutUnit(borderBoxLogicalHeight / 2.0f);
 }
 
 bool RenderTheme::isControlContainer(StyleAppearance appearance) const

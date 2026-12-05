@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<style>
+body { margin: 0; }
+.page { height: 100px; overflow: hidden; }
+.body { font-family: -apple-system; font-size: 10px; line-height: 12px; margin: 5px; }
+.alc { border: 1px solid green; width: 150px; margin-bottom: 4px; }
+p { margin: 2px 0; }
+</style>
+<!-- Pages of the paginated view replaced with clipping windows onto two copies of the content; line clamping replaced with the clamped lines and their ellipses written out. -->
+<div class="page">
+<div class="body">
+<div class=alc><p>one</p><p>two</p><p>three&#x2026;</p></div>
+<div class=alc><p>one</p><p>two</p><p>three&#x2026;</p></div>
+<div class=alc><p>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore.</p><p>Lorem ipsum dolor sit amet,&#x2026;</p></div>
+<div>after</div>
+</div>
+</div>
+<div class="page" style="margin-top: 10px"><div style="margin-top: -100px">
+<div class="body">
+<div class=alc><p>one</p><p>two</p><p>three&#x2026;</p></div>
+<div class=alc><p>one</p><p>two</p><p>three&#x2026;</p></div>
+<div class=alc><p>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore.</p><p>Lorem ipsum dolor sit amet,&#x2026;</p></div>
+<div>after</div>
+</div>
+</div></div>

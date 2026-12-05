@@ -1,0 +1,9 @@
+<!DOCTYPE html>
+<style>
+body { font: 16px/20px sans-serif; }
+.flex { position: relative; width: 400px; border: 2px solid blue; margin-bottom: 8px; }
+.item { position: absolute; top: 4px; border: 1px solid green; }
+</style>
+<!-- Clamped flex items replaced by absolutely positioned boxes holding the visible lines and a literal ellipsis. -->
+<div class="flex" style="height: 70px"><div class="item" style="left: 6px; width: 86px; height: 40px">One<br>Two&hellip;</div><div class="item" style="left: 106px; width: 86px; height: 20px">One</div><div class="item" style="left: 206px; width: 86px; height: 40px">One<br>Two&hellip;</div><div class="item" style="left: 306px; width: 86px; height: 60px">One<br>Two<br>Three&hellip;</div></div>
+<div class="flex" style="height: 79px"><div class="item" style="left: 6px; width: 186px; height: 20px">One</div><div class="item" style="left: 206px; width: 186px; height: 69px; line-height: 40px">One<br>Two&hellip;</div></div>

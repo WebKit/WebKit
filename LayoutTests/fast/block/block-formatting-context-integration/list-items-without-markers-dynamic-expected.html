@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<style>
+.roots { display: flex; gap: 10px; align-items: start; }
+.root { flex: none; position: relative; width: 155px; background: lightgray; font-family: monospace; font-size: 10px; line-height: 12px; }
+.i { position: absolute; left: 20px; width: 104px; height: 12px; background: silver; }
+ul { list-style: none; margin: 0; padding: 0 0 0 20px; }
+li, .d { background: silver; }
+.d { margin-left: 20px; }
+.marker::marker { content: "> "; }
+</style>
+<!-- The final state written statically: marker-less items are plain boxes with explicit offsets, items with markers are simple list items. -->
+<div class="roots">
+<div class="root" style="width: 124px; height: 198px">
+  <div class="i" style="top: 0; height: 48px">changed text that is long enough to wrap to a second line</div>
+  <div class="i" style="top: 68px">margin</div>
+  <div class="i" style="top: 85px">inserted</div>
+  <div class="i" style="top: 102px">value</div>
+  <div class="i" style="top: 114px">after</div>
+  <div class="i" style="top: 126px; width: 52px; height: 72px">flex item text that grows<br>block</div>
+  <div class="i" style="top: 126px; left: 72px; width: 52px; height: 47px; padding-top: 25px">x</div>
+</div>
+<div class="root"><ul><li style="list-style: disc">gets a marker</li></ul><div class="d">next</div></div>
+<div class="root"><div class="d">loses its marker</div><div class="d">next</div></div>
+<div class="root"><ul><li class="marker">gets marker content</li></ul></div>
+<div class="root"><div class="d">gets a marker and loses it</div></div>
+</div>

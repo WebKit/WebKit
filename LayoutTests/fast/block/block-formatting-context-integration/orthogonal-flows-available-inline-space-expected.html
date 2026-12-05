@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<style>
+body { font: 10px/12px monospace; }
+.root { display: inline-block; vertical-align: top; width: 90px; border: 1px solid; margin: 2px; }
+.vrl { writing-mode: vertical-rl; background: lightblue; }
+.vlr { writing-mode: vertical-lr; background: lightgreen; }
+.htb { writing-mode: horizontal-tb; background: orange; }
+</style>
+<!-- Orthogonal boxes and their containers get explicit sizes. -->
+<div class="root"><div class="vrl" style="width: 12px; height: 66.015625px">auto height</div></div>
+<div class="root" style="height: 80px"><div class="vrl" style="width: 36px; height: 80px">fixed height containing block text</div></div>
+<div class="root" style="height: 70px"><div class="vlr" style="width: 48px; height: 70px">maximum height containing block</div></div>
+<div class="root" style="height: 100px"><div class="vrl" style="width: 24px; height: 60.015625px">percentage height</div></div>
+<div class="root" style="height: 45px"><div class="vrl" style="width: 24px; height: 45px">ratio box</div></div>
+<div class="root" style="height: 90px">text <span class="vrl" style="display: inline-block; width: 12px; height: 72.015625px">inline-block</span> after</div>
+<div class="root" style="height: 90px"><div class="vrl" style="width: 30px; height: 45px; margin: 5px 30px">sized</div></div>
+<div class="root" style="height: 90px"><div class="vrl" style="width: 24px; height: 40px; border: 2px solid; padding: 3px">max height</div></div>
+<div class="root" style="height: 90px; width: 132.03125px; background: lightblue"><div class="htb" style="width: 132.03125px">horizontal in vertical</div></div>
+<div class="root" style="height: 90px; width: 70px; background: lightblue"><div class="htb" style="width: 35px; margin-left: 35px">percent</div></div>
+<div class="root" style="height: 60px"><div class="vrl" style="width: 66.015625px; height: 12px"><div class="htb" style="width: 66.015625px">nested back</div></div></div>

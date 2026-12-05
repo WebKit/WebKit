@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<style>
+.c { width: 300px; border: 1px solid; margin-bottom: 4px; font: 12px/16px monospace; }
+.ib { display: inline-block; border: 2px solid green; padding: 2px; margin: 3px; }
+.b { height: 10px; background: silver; }
+</style>
+<div class="c">before <span class="ib">inline block text</span> after</div>
+<div class="c">before <span class="ib"><div class="b" style="width: 40px"></div><div>two lines<br>of text</div></span> after</div>
+<div class="c">before <span class="ib" style="overflow: hidden"><div>hidden overflow</div></span> after</div>
+<div class="c">before <span class="ib" style="width: 50%"><div class="b"></div>half</span> after</div>
+<div class="c">before <span class="ib"></span> empty</div>
+<div class="c">before <span class="ib"><span class="ib">nested</span> text</span> after</div>
+<div class="c">before <span class="ib" style="vertical-align: top"><div class="b" style="width: 20px; height: 30px"></div></span> <span class="ib" style="vertical-align: middle">middle</span> <span class="ib" style="vertical-align: bottom">bottom<br>two</span> after</div>
+<div class="c">before <span class="ib">long text in an inline-block that is wider than the room left on the line</span> after</div>
+<div class="c">before <span class="ib" style="min-width: 120px; text-align: center">centered</span> <span class="ib" style="max-width: 40px">max width text</span></div>
+<div class="c">before <span class="ib"><span style="float: right; width: 20px; height: 20px; background: orange"></span>float inside</span> after</div>
+<div class="c">before <span class="ib" style="position: relative">relative<span style="position: absolute; top: 0; left: 100%; width: 10px; height: 10px; background: orange"></span></span> after</div>
+<div class="c">before <span class="ib" style="overflow: auto; height: 30px"><div class="b" style="width: 50px; height: 50px"></div></span> after</div>
+<div class="c">before <span class="ib" style="padding: 5%">percentage padding</span> after</div>
+<div class="c" dir="rtl">before <span class="ib">right to left<div class="b" style="width: 30px"></div></span> after</div>
+<div class="c">before <span class="ib"><div style="display: flex"><span>flex</span></div></span> <span class="ib"><table><tr><td>cell</td></tr></table></span> after</div>
+<div class="c">before <span class="ib"><div class="b" style="width: 30px; margin-bottom: 10px"></div><div style="margin-top: 5px">margins</div></span> after</div>
+<div class="c" style="line-height: 30px">before <span class="ib" style="line-height: 16px">line height<br>inside</span> after</div>

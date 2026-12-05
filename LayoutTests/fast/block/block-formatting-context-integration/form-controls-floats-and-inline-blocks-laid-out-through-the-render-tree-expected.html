@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<style>
+body { font: 14px/18px sans-serif; margin: 4px; }
+.b { border: 1px solid green; padding: 2px; }
+body > * { position: absolute; margin: 0; }
+</style>
+<!-- Inline-blocks, floats, form controls and the text around them replaced by absolutely positioned boxes at their final offsets. -->
+<div style="left: 4px; top: 66.21875px">Before</div>
+<span class="b" style="left: 49.125px; top: 4px; writing-mode: vertical-rl; width: 54px; height: 70px">Vertical inline-block</span>
+<span class="b" style="left: 113.015625px; top: 63.234375px; appearance: auto; -webkit-appearance: button">Appearance</span>
+<div style="left: 194.53125px; top: 66.21875px; white-space: pre"> after</div>
+<div class="b" style="left: 4px; top: 87.234375px; writing-mode: vertical-lr; width: 18px; height: 80px">Vertical float</div>
+<div class="b" style="left: 772px; top: 87.234375px; writing-mode: vertical-rl; width: 18px; height: 63.046875px">Right float</div>
+<div style="left: 28px; top: 87.234375px">Text beside the floats</div>
+<progress value="30" max="100" style="left: 4px; top: 179.8125px"></progress>
+<meter value="0.6" style="left: 147.875px; top: 179.8125px"></meter>
+<input type="checkbox" checked style="left: 223.765625px; top: 181px">
+<input type="radio" style="left: 243.65625px; top: 181px">
+<input type="file" style="left: 261.546875px; top: 178.34375px">
+<select multiple size="3" style="left: 4px; top: 196.34375px"><option>One</option><option>Two</option><option>Three</option></select>
+<input type="date" value="2024-01-02" style="left: 55.875px; top: 219.453125px">
+<input type="color" style="left: 144.59375px; top: 216.109375px">
+<progress value="50" max="100" style="left: 4px; top: 244.453125px; width: 684px"></progress>
+<meter value="0.2" style="left: 694px; top: 244.453125px; width: 80px"></meter>
+<input type="checkbox" style="left: 782px; top: 247.453125px">

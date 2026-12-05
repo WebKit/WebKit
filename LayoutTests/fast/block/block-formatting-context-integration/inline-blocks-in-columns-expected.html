@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 12px; }
+div { position: absolute; box-sizing: border-box; white-space: nowrap; }
+.mc { left: 8px; width: 332px; height: 72px; border: 1px solid; }
+.ib { width: 62px; border: 1px solid blue; }
+</style>
+<!-- Absolutely positioned boxes, border pieces and line-broken text at the column offsets replace the inline-blocks
+     in columns (the fieldset is drawn as a bordered box with a legend gap). -->
+<div class=mc style="top: 8px"></div>
+<div style="left: 122.328125px; top: 9px">Text</div>
+<div class=ib style="left: 145.46875px; top: 9px; height: 46px"></div>
+<div style="left: 146.46875px; top: 12px">one</div>
+<div style="left: 146.46875px; top: 26px">two</div>
+<div style="left: 146.46875px; top: 40px">three</div>
+<div style="left: 122.328125px; top: 55px">after the inline-<br>block, which goes on</div>
+<div style="left: 235.65625px; top: 9px">and wraps.</div>
+
+<div class=mc style="top: 86px"></div>
+<div style="left: 9px; top: 107px">Text</div>
+<div class=ib style="left: 32.140625px; top: 107px; height: 50px; border-bottom: 0"></div>
+<div class=ib style="left: 145.46875px; top: 87px; height: 42px; border-top: 0"></div>
+<div style="left: 33.140625px; top: 110px">taller than a<br>column</div>
+<div style="left: 122.328125px; top: 129px">after</div>
+
+<div class=mc style="top: 164px"></div>
+<div style="left: 9px; top: 165px">Text</div>
+<div class=ib style="left: 32.140625px; top: 165px; height: 30px"></div>
+<div style="left: 33.140625px; top: 166px; width: 20px; height: 20px; background-color: green"></div>
+<div style="left: 53.140625px; top: 168px">a float<br>in it</div>
+<div style="left: 9px; top: 211.984375px">text</div>
+<div class=ib style="left: 30.34375px; top: 195px; height: 36px"></div>
+<div style="left: 31.34375px; top: 198px">baseline</div>
+<div class=ib style="left: 31.34375px; top: 212px; width: 42px; height: 18px"></div>
+<div style="left: 32.34375px; top: 215px">nested</div>
+<div style="left: 33.140625px; top: 194px; width: 10px; height: 10px; background-color: orange"></div>
+<div style="left: 122.328125px; top: 165px">more text that wraps<br>onto the next lines<br>and into the next<br>column.</div>
+
+<div class=mc style="top: 242px"></div>
+<div style="left: 122.328125px; top: 274.984375px">Text</div>
+<div style="left: 147.46875px; top: 249px; width: 54.109375px; height: 46px; border: 4px solid green"></div>
+<div style="left: 153.46875px; top: 249px; width: 42.109375px; height: 4px; background: white"></div>
+<div style="left: 155.46875px; top: 245px">Fieldset</div>
+<div style="left: 153.46875px; top: 261px">one</div>
+<div style="left: 153.46875px; top: 275px">two</div>
+<div style="left: 122.328125px; top: 297px">after</div>
+
+<div class=mc style="top: 320px"></div>
+<div style="left: 122.328125px; top: 321px; width: 82px; height: 32px; border: 1px solid"></div>
+<div style="left: 123.328125px; top: 324px">one</div>
+<div style="left: 123.328125px; top: 338px">two</div>
+<div style="left: 140.78125px; top: 338px">&hellip;</div>
+<div style="left: 122.328125px; top: 353px">text</div>

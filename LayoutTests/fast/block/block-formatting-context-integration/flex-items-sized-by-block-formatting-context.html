@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<style>
+body { font: 16px/20px sans-serif; }
+.flex { display: flex; width: 400px; height: 100px; border: 2px solid blue; margin-bottom: 8px; }
+.item { flex: 1; border: 1px solid green; margin: 4px 6px; }
+</style>
+<div class="flex" style="align-items: flex-start"><div class="item" style="aspect-ratio: 4 / 1; background-color: lightgreen">Aspect ratio</div><div class="item">Beside it</div></div>
+<div class="flex" style="flex-direction: column; height: auto"><div class="item" style="flex: 0 0 auto; background-color: lightyellow">A column flex item measured for its flex basis, with two lines of text in it.</div><div class="item" style="flex-basis: 40px; background-color: lightblue">Basis</div></div>
+<div class="flex" style="flex-direction: column; height: auto"><div class="item" style="flex: 0 0 content; height: 20px; background-color: lavender">A flex basis from the content, not from the block size, with more lines of text than that.</div></div>
+<div class="flex" style="flex-direction: column; align-items: flex-start; height: auto"><div class="item" style="background-color: lightyellow">Fit-content in a column</div><div class="item" style="width: 150px; background-color: lightblue">A width of its own</div><div class="item" style="max-width: 120px; background-color: pink">A maximum inline size with text that wraps</div></div>

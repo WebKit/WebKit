@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<style>
+body { margin: 0; font-family: -apple-system; font-size: 10px; line-height: 12px; }
+.o { writing-mode: vertical-rl; border: 1px solid blue; height: 60px; width: 24px; }
+.pg { position: relative; height: 799px; contain: size; overflow: hidden; break-before: page; }
+.pg > div { position: absolute; left: 8px; }
+</style>
+<!-- One page-sized box per page with the vertical box and the following line positioned explicitly. -->
+<div class=pg style="break-before: auto"><div class=o style="top: 728px">vertical<br>text</div></div>
+<div class=pg><div style="top: 0">after</div></div>
+<script>
+if (window.testRunner)
+    testRunner.setPrinting();
+</script>

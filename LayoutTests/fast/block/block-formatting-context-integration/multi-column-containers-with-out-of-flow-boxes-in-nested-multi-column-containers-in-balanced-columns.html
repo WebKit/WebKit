@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 12px; margin: 4px; }
+.cell { display: inline-block; vertical-align: top; width: 190px; margin: 0 4px 4px 0; }
+.mc { columns: 2; column-gap: 8px; border: 2px solid green; }
+.inner { columns: 2; column-gap: 4px; border: 1px solid blue; }
+.rel { position: relative; }
+.abs { position: absolute; width: 20px; height: 60px; background-color: rgba(0, 0, 255, 0.3); }
+</style>
+<div class=cell><div class=mc><div class=rel>Lorem ipsum dolor sit amet.<div class=inner>Consectetur adipiscing elit.<div class=abs></div> Sed do.</div></div></div></div>
+<div class=cell><div class=mc><div class=rel>Lorem ipsum dolor sit amet.<div class=inner>Consectetur adipiscing elit sed do eiusmod tempor.<div class=abs style="height: 30px"></div></div>Incididunt ut labore.</div></div></div>

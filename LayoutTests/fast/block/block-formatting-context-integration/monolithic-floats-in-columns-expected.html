@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<style>
+body { margin: 0; }
+.b, .t, .clip, .sc { position: absolute; box-sizing: border-box; }
+.t { white-space: pre; }
+.clip { overflow: hidden; width: 62px; }
+.sc { left: 0; width: 62px; height: 92px; border: 1px solid blue; overflow: auto; font-family: -apple-system; font-size: 10px; line-height: 12px; }
+.sc p { margin: 2px 0; }
+</style>
+<!-- Columns written out as absolutely positioned boxes and lines; the float taller than a column is the same scroll container shown through two clipping boxes. -->
+<div class=b style="left: 8px; top: 8px; width: 332px; height: 72px; border-top: 1px solid rgb(0, 0, 0); border-right: 1px solid rgb(0, 0, 0); border-bottom: 1px solid rgb(0, 0, 0); border-left: 1px solid rgb(0, 0, 0)"></div>
+<div class=b style="left: 8px; top: 86px; width: 332px; height: 72px; border-top: 1px solid rgb(0, 0, 0); border-right: 1px solid rgb(0, 0, 0); border-bottom: 1px solid rgb(0, 0, 0); border-left: 1px solid rgb(0, 0, 0)"></div>
+<div class=b style="left: 8px; top: 164px; width: 332px; height: 72px; border-top: 1px solid rgb(0, 0, 0); border-right: 1px solid rgb(0, 0, 0); border-bottom: 1px solid rgb(0, 0, 0); border-left: 1px solid rgb(0, 0, 0)"></div>
+<div class=b style="left: 8px; top: 242px; width: 332px; height: 72px; border-top: 1px solid rgb(0, 0, 0); border-right: 1px solid rgb(0, 0, 0); border-bottom: 1px solid rgb(0, 0, 0); border-left: 1px solid rgb(0, 0, 0)"></div>
+<div class=t style="left: 9px; top: 39.109375px; font: 10px/11.765625px -apple-system">Text beside and after</div>
+<div class=t style="left: 9px; top: 51.109375px; font: 10px/11.765625px -apple-system">the monolithic float.</div>
+<div class=t style="left: 71px; top: 107.109375px; font: 10px/11.765625px -apple-system">Text</div>
+<div class=t style="left: 71px; top: 119.109375px; font: 10px/11.765625px -apple-system">beside</div>
+<div class=t style="left: 71px; top: 131.109375px; font: 10px/11.765625px -apple-system">the</div>
+<div class=t style="left: 71px; top: 143.109375px; font: 10px/11.765625px -apple-system">float.</div>
+<div class=t style="left: 71px; top: 165.109375px; font: 10px/11.765625px -apple-system">Text</div>
+<div class=t style="left: 71px; top: 177.109375px; font: 10px/11.765625px -apple-system">beside</div>
+<div class=t style="left: 71px; top: 189.109375px; font: 10px/11.765625px -apple-system">the</div>
+<div class=t style="left: 71px; top: 201.109375px; font: 10px/11.765625px -apple-system">float,</div>
+<div class=t style="left: 71px; top: 213.109375px; font: 10px/11.765625px -apple-system">which</div>
+<div class=t style="left: 184.328125px; top: 165.109375px; font: 10px/11.765625px -apple-system">goes</div>
+<div class=t style="left: 184.328125px; top: 177.109375px; font: 10px/11.765625px -apple-system">on.</div>
+<div class=t style="left: 9px; top: 243.109375px; font: 10px/11.765625px -apple-system">Text before</div>
+<div class=t style="left: 66.3125px; top: 243.109375px; font: 10px/11.765625px -apple-system">and after</div>
+<div class=t style="left: 71px; top: 255.109375px; font: 10px/11.765625px -apple-system">it.</div>
+<div class=b style="left: 122.328125px; top: 9px; width: 62px; height: 52px; border-top: 1px solid rgb(0, 0, 255); border-right: 1px solid rgb(0, 0, 255); border-bottom: 1px solid rgb(0, 0, 255); border-left: 1px solid rgb(0, 0, 255)"></div>
+<div class=t style="left: 123.328125px; top: 12.109375px; font: 10px/11.765625px -apple-system">a scroll</div>
+<div class=t style="left: 123.328125px; top: 24.109375px; font: 10px/11.765625px -apple-system">container</div>
+<div class=t style="left: 123.328125px; top: 38.109375px; font: 10px/11.765625px -apple-system">two</div>
+<div class=b style="left: 9px; top: 107px; width: 62px; height: 42px; border-top: 1px solid rgb(0, 0, 255); border-right: 1px solid rgb(0, 0, 255); border-bottom: 1px solid rgb(0, 0, 255); border-left: 1px solid rgb(0, 0, 255)"></div>
+<div class=t style="left: 10px; top: 110.109375px; font: 10px/11.765625px -apple-system">size</div>
+<div class=t style="left: 10px; top: 122.109375px; font: 10px/11.765625px -apple-system">containment</div>
+<div class=b style="left: 9px; top: 255px; width: 62px; height: 52px; border-top: 1px solid rgb(0, 0, 255); border-right: 1px solid rgb(0, 0, 255); border-bottom: 1px solid rgb(0, 0, 255); border-left: 1px solid rgb(0, 0, 255)"></div>
+<div class=t style="left: 10px; top: 258.109375px; font: 10px/11.765625px -apple-system">a float in</div>
+<div class=t style="left: 10px; top: 270.109375px; font: 10px/11.765625px -apple-system">inline</div>
+<div class=t style="left: 10px; top: 282.109375px; font: 10px/11.765625px -apple-system">content</div>
+<div class=clip style="left: 9px; top: 165px; height: 70px"><div class=sc style="top: 0"><div style="height: 5px"></div><p>taller than a column</p><p>two</p><p>three</p><p>four</p><p>five</p><p>six</p><p>seven</p></div></div>
+<div class=clip style="left: 122.328125px; top: 165px; height: 22px"><div class=sc style="top: -70px"><div style="height: 5px"></div><p>taller than a column</p><p>two</p><p>three</p><p>four</p><p>five</p><p>six</p><p>seven</p></div></div>

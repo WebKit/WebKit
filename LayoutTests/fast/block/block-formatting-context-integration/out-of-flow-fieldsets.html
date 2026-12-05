@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 12px; }
+.c { position: relative; width: 400px; height: 80px; border: 1px solid; margin-bottom: 6px; }
+fieldset { position: absolute; margin: 2px; padding: 2px; border: 4px solid green; }
+legend { padding: 0 2px; }
+p { margin: 2px 0; }
+</style>
+<div class=c><fieldset style="top: 0; left: 0"><legend>Legend</legend><p>one</p><p>two</p></fieldset><fieldset style="top: 0; left: 100px"><legend style="margin-top: 6px">Legend with a margin</legend><p>one</p></fieldset><fieldset style="top: 0; right: 0; width: 60px"><legend>A legend wider than the fieldset</legend>x</fieldset></div>
+<div class=c><fieldset style="bottom: 0; left: 0"><legend>Bottom</legend><p>one</p></fieldset><fieldset style="top: 0; bottom: 0; left: 80px"><legend>Insets</legend><p>one</p></fieldset><fieldset style="top: 0; left: 160px; height: 40px"><legend style="border: 1px solid blue; padding: 4px">Tall<br>legend</legend><p>one</p></fieldset><fieldset style="top: 0; right: 0"><legend>Only a legend</legend></fieldset></div>
+<div class=c>Static <fieldset><legend>Static position</legend><p>one</p></fieldset><fieldset dir=rtl style="top: 0; right: 0"><legend>RTL</legend><p>content</p></fieldset><div style="position: absolute; left: 200px; top: 0"><fieldset style="position: static"><legend>In an out-of-flow box</legend><p>one</p></fieldset></div></div>
+<div class=c style="columns: 3; column-fill: auto; column-gap: 10px; position: relative"><div style="height: 50px"></div><fieldset style="position: relative; margin: 0"><legend>Relative</legend><p>one</p><p>two</p><p>three</p></fieldset><fieldset style="top: 40px; left: 140px"><legend>In columns</legend><p>one</p><p>two</p><p>three</p></fieldset></div>

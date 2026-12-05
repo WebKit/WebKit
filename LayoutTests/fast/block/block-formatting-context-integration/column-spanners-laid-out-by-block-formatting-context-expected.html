@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<style>
+.mc { width: 320px; border: 1px solid; margin-bottom: 8px; font: 12px/16px monospace; }
+.row { display: flex; gap: 10px; }
+.row > div { width: 100px; }
+.s { background: silver; }
+.b { height: 10px; background: lightblue; }
+</style>
+<!-- Flex rows of column boxes with the column content split by hand instead of multicol containers with spanners. -->
+<div class="mc"><div class="row"><div>text before<br>the spanner</div><div>that fills a<br>few lines in</div><div>the columns</div></div><div class="s">a spanner with text</div><div class="row"><div>text after<br>the spanner</div><div>in the<br>columns again</div></div></div>
+<div class="mc"><div class="row"><div class="b"></div><div class="b"></div><div class="b"></div></div><div class="s" style="margin: 10px 20px; padding: 5px; border: 2px solid green">spanner with margins, border and padding</div><div class="row"><div class="b"></div><div class="b"></div><div class="b"></div></div></div>
+<div class="mc"><div class="s"><div class="b" style="width: 160px; height: 30px"></div><div style="padding: 5px">block children</div></div></div>
+<div class="mc"><div class="row"><div class="b"></div><div class="b"></div><div class="b"></div></div><div class="s" style="height: 40px">fixed height</div><div class="s">two in a row</div><div class="row"><div class="b"></div><div class="b"></div><div class="b"></div></div></div>
+<div class="mc"><div class="s" style="position: relative; height: 30px; padding-left: 30px"><span style="position: absolute; left: 0; top: 0; width: 30px; height: 30px; background: orange"></span>a float in the spanner</div><div class="row"><div class="b"></div><div class="b"></div><div class="b"></div></div></div>
+<div class="mc" style="height: 120px"><div class="row"><div class="b"></div><div class="b"></div><div class="b"></div></div><div class="s">spanner in a multicol with a height</div><div class="b" style="width: 100px; height: 30px"></div></div>

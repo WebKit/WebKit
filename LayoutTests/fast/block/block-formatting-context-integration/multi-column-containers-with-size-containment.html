@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 12px; margin: 4px; }
+.cell { display: inline-block; vertical-align: top; width: 190px; height: 110px; margin: 0 4px 4px 0; }
+.mc { columns: 2; column-gap: 8px; border: 2px solid green; }
+h4 { column-span: all; margin: 0; background-color: lightblue; }
+p { margin: 0; }
+</style>
+<div class=cell><div class=mc style="contain: size">Lorem ipsum dolor sit amet, consectetur adipiscing elit.</div>After.</div>
+<div class=cell><div class=mc style="contain: size; contain-intrinsic-block-size: 60px">Lorem ipsum dolor sit amet, consectetur adipiscing elit.</div>After.</div>
+<div class=cell><div class=mc style="contain: size; height: 80px; column-fill: auto">Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore.</div></div>
+<div class=cell><div class=mc style="contain: size; contain-intrinsic-block-size: 50px"><p>Lorem ipsum dolor sit amet.</p><h4>Spanner</h4><p>Sed do eiusmod tempor.</p></div></div>
+<div class=cell><div class=mc style="contain: inline-size; float: left; contain-intrinsic-inline-size: 120px">Lorem ipsum dolor sit amet, consectetur.</div>Text beside it.</div>
+<div class=cell><div class=mc style="contain: inline-size">Lorem ipsum dolor sit amet, consectetur adipiscing elit.</div></div>
+<div class=cell>Text <div class=mc style="display: inline-block; width: 120px; contain: size; contain-intrinsic-block-size: 40px">Lorem ipsum dolor sit amet.</div> after.</div>
+<div class=cell><div style="display: flex; align-items: start"><div class=mc style="width: 180px; contain: size; contain-intrinsic-block-size: 30px">Lorem ipsum dolor sit amet, consectetur adipiscing elit.</div></div></div>
+<div class=cell><div style="display: grid"><div class=mc style="contain: size">Lorem ipsum dolor sit amet, consectetur adipiscing elit.</div></div></div>
+<div class=cell><div class=mc style="contain: size; contain-intrinsic-block-size: 30px; float: left; width: 180px">Lorem ipsum dolor sit amet, consectetur adipiscing elit.</div>Text.</div>
+<div class=cell><div class=mc style="contain: inline-size; float: left">Lorem ipsum.</div>Text beside it.</div>

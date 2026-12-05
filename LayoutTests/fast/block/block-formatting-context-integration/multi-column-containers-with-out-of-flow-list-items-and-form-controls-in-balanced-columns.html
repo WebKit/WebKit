@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 12px; margin: 4px; }
+.cell { display: inline-block; vertical-align: top; width: 190px; margin: 0 4px 4px 0; }
+.mc { columns: 2; column-gap: 8px; border: 2px solid green; }
+.rel { position: relative; }
+.abs { position: absolute; }
+li.abs { width: 60px; outline: 1px solid blue; }
+</style>
+<div class=cell><div class=mc><div class=rel>Lorem ipsum dolor sit amet, consectetur adipiscing elit.<ul style="margin: 0; padding-left: 14px"><li class=abs style="top: 40px; left: 50px">list item with text over a few lines in it</li></ul></div></div></div>
+<div class=cell><div class=mc><div class=rel>Lorem ipsum dolor sit amet, consectetur adipiscing elit.<textarea class=abs style="top: 30px; left: 40px; width: 40px; height: 60px"></textarea></div></div></div>
+<div class=cell><div class=mc><div class=rel>Lorem ipsum dolor sit amet, consectetur adipiscing elit.<input class=abs style="top: 50px; left: 30px; width: 50px; height: 30px"></div></div></div>
+<div class=cell><div class=mc><div class=rel>Lorem ipsum dolor sit amet, consectetur adipiscing elit.<button class=abs style="top: 40px; left: 30px; height: 40px">button</button></div></div></div>
+<div class=cell><div class=mc><div class=rel>Lorem ipsum dolor sit amet, consectetur adipiscing elit.<select class=abs style="top: 50px; left: 30px; height: 30px"><option>select</option></select></div></div></div>
+<div class=cell><div class=mc><div class=rel>Lorem ipsum dolor sit amet, consectetur adipiscing elit.<select class=abs size=4 style="top: 30px; left: 30px"><option>one</option><option>two</option><option>three</option><option>four</option></select></div></div></div>
+<div class=cell><div class=mc><div class=rel>Lorem ipsum dolor sit amet, consectetur adipiscing elit.<progress class=abs style="top: 60px; left: 30px; height: 20px" value=0.5></progress><input type=range class=abs style="top: 40px; left: 30px"></div></div></div>

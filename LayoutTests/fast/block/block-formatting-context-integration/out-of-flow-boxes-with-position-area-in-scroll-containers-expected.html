@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<style>
+body { font: 10px monospace; }
+.cb { position: relative; width: 200px; height: 100px; border: 1px solid; margin: 4px; }
+.anchor { position: absolute; left: 70px; top: 35px; width: 60px; height: 30px; background: orange; }
+.a { position: absolute; background: lightblue; }
+</style>
+<!-- Explicit offsets and sizes replace position-area. -->
+<div class="cb" style="overflow: hidden"><div style="width: 400px; height: 300px"></div><div class="anchor"></div><div class="a" style="left: 130px; top: 65px; width: 135px; height: 12px">scrollable</div></div>
+<div class="cb" style="overflow: scroll" dir="rtl"><div style="height: 200px"></div><div class="anchor"></div><div class="a" style="left: 70px; top: 35px; width: 60px; height: 30px; background: green">left scrollbar</div></div>
+<div class="cb" style="overflow: scroll; writing-mode: vertical-rl"><div style="height: 200px; width: 20px"></div><div class="anchor"></div><div class="a" style="left: 70px; top: 35px; width: 60px; height: 30px; background: green">vertical-rl</div></div>

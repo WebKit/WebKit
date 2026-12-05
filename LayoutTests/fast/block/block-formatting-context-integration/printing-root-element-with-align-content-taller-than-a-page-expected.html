@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<style>
+html { font-family: -apple-system; font-size: 10px; line-height: 12px; }
+body { margin: 0; }
+div { position: absolute; }
+</style>
+<!-- The root's border and content are absolutely positioned boxes at the start of the root, without align-content. -->
+<div style="top: 0; left: 0; width: 1062px; height: 2000px; border: 2px solid"></div>
+<div style="top: 2px; left: 2px">Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.</div>
+<div style="top: 34px; left: 2px; height: 100px; border-left: 4px solid"></div>
+<script>
+if (window.testRunner)
+    testRunner.setPrinting();
+</script>

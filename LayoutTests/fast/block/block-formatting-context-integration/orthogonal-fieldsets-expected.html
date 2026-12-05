@@ -1,0 +1,21 @@
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 12px; margin: 5px; }
+fieldset { margin: 0 0 6px 0; padding: 4px; border: 3px solid green; }
+legend { background-color: lightblue; }
+.vrl { writing-mode: vertical-rl; }
+.vlr { writing-mode: vertical-lr; }
+</style>
+<fieldset class="vrl" style="height: 70px"><legend id="inFlow">Legend that wraps</legend>Lorem ipsum dolor sit amet.</fieldset>
+<fieldset class="vlr" style="height: 70px"><legend style="padding: 4px">Vertical-lr</legend>Lorem ipsum dolor.</fieldset>
+<fieldset class="vrl" style="height: 70px; width: 40px"><legend style="padding: 6px">Fixed</legend>Lorem ipsum dolor sit.</fieldset>
+<fieldset class="vrl" style="height: 70px; direction: rtl"><legend style="text-align: right">Right</legend>Lorem ipsum.</fieldset>
+<div style="width: 360px; height: 96px">
+<fieldset class="vrl" style="float: left; height: 80px; margin-right: 6px"><legend id="floating">Legend that wraps</legend>Lorem ipsum.</fieldset>
+<fieldset class="vlr" style="float: right; height: 80px"><legend>Right float</legend>Lorem ipsum.</fieldset>
+Before <fieldset class="vrl" style="display: inline-block; height: 80px"><legend id="inlineBlock">Legend that wraps</legend>Lorem ipsum.</fieldset> after.
+</div>
+<div class="vrl" style="height: 110px; border: 1px solid gray">
+<fieldset style="writing-mode: horizontal-tb; width: 150px"><legend>Horizontal-tb</legend>Lorem ipsum dolor sit amet, consectetur adipiscing elit.</fieldset>
+<fieldset style="writing-mode: horizontal-tb; width: 100px"><legend style="text-align: center">Centered</legend>Lorem ipsum dolor sit amet.</fieldset>
+</div>
+<fieldset class="vrl" style="position: absolute; left: 420px; top: 5px; height: 150px"><legend id="outOfFlow">Out-of-flow legend that is longer than the fieldset</legend>Lorem ipsum dolor sit amet, consectetur adipiscing elit.</fieldset>

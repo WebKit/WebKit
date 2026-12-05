@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<style>
+body { font: 12px/14px monospace; margin: 4px; }
+input, textarea { margin: 2px; vertical-align: top; font: 12px/14px monospace; }
+.c { width: 360px; outline: 1px solid blue; margin-bottom: 4px; position: relative; }
+</style>
+<div class="c"><input placeholder="a longer placeholder after"><input style="height: 36px" placeholder="new placeholder"><textarea placeholder="new textarea placeholder"></textarea></div>
+<div class="c" style="height: 50px"><input style="position: absolute; top: 4px; left: 10px; height: 40px" placeholder="positioned"><textarea style="position: absolute; right: 4px; top: 2px" placeholder="changed placeholder"></textarea></div>
+<div class="c" style="display: flex"><input placeholder="flex item" value="value"><textarea style="height: 50px">flex item textarea</textarea></div>
+<div class="c"><input value="a changed value"><input style="height: 30px" value="typed"><textarea>changed text</textarea></div>

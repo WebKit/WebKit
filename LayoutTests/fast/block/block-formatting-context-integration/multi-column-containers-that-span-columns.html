@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 12px; margin: 4px; }
+.outer { columns: 3; column-gap: 10px; border: 1px solid gray; width: 400px; margin-bottom: 6px; }
+.inner { columns: 2; column-gap: 6px; column-span: all; border: 2px solid green; }
+p { margin: 0; }
+</style>
+<div class=outer><p>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor.</p><div class=inner>Spanning multi-column container with two columns of its own, lorem ipsum dolor sit amet.</div><p>Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris.</p></div>
+<div class=outer><div class=inner style="height: 40px; column-fill: auto">Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore.</div><p>After the spanner, lorem ipsum dolor sit amet, consectetur.</p></div>
+<div class=outer><p>Before.</p><div class=inner style="margin: 8px 20px; columns: 3">One two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen.</div></div>
+<div class=inner style="width: 300px">A multi-column container with column-span: all outside any columns.</div>

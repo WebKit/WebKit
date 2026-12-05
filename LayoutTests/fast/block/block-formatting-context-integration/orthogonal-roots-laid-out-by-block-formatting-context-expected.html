@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<style>
+.c { width: 300px; border: 1px solid; margin-bottom: 4px; font: 12px/16px monospace; }
+.v { writing-mode: vertical-rl; border: 2px solid green; padding: 2px 4px; margin: 3px 5px; }
+.l { writing-mode: vertical-lr; border: 2px solid blue; padding: 1px; }
+</style>
+<!-- The orthogonal roots have explicit widths and heights instead of sizes from their content or percentages. -->
+<div class="c"><div class="v" style="width: 16px; height: 252.046875px">vertical text in a horizontal block</div>after</div>
+<div class="c" style="height: 120px"><div class="v" style="width: 64px; height: 106px">vertical text in a fixed height block that wraps</div></div>
+<div class="c"><div class="l" style="width: 48px; height: 80px">vertical-lr with a height</div></div>
+<div class="c"><div class="v" style="width: 150px; height: 72.015625px">half width</div></div>
+<div class="c"><div class="v" style="width: 16px; height: 57.609375px; margin: 0 0 0 136px">centered</div></div>
+<div class="c"><div class="v" style="width: 32px; height: 30px"><div style="height: 30px; background: silver">block</div><div>two</div></div></div>
+<div class="c" style="height: 100px"><div class="v" style="width: 191px; height: 50px; overflow: auto">percentage height with overflow that scrolls when the text is long</div></div>
+<div class="c"><div class="v" style="width: 16px; height: 113.625px"><span style="float: left; width: 10px; height: 20px; background: orange"></span>a float in it</div></div>
+<div class="c"><div class="v" style="width: 58px; height: 34px"><div style="writing-mode: horizontal-tb; width: 40px; height: 32px; border: 1px solid">nested back</div>text</div></div>
+<div class="c"><div class="v" style="width: 48px; height: 150px">limits on the inline size that the long text is wrapped in</div></div>
+<div class="c"><div class="v" style="width: 16px; height: 79.21875px">max-content</div></div>
+<div class="c"><div class="v" style="width: 16px; height: 129.625px; padding: 15px">percentage padding</div></div>
+<div class="c" dir="rtl"><div class="v" style="width: 16px; height: 93.625px">right to left</div></div>
+<div class="c"><div class="v" style="width: 16px; height: 57.609375px; position: relative">relative<div style="position: absolute; top: 0; left: 0; width: 10px; height: 10px; background: orange"></div></div></div>
+<div class="c"><div class="v" style="overflow: scroll; width: 100px; height: 80px; box-sizing: border-box"><div style="width: 100%; height: 100%; background: silver"></div></div></div>

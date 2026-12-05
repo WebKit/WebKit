@@ -26,6 +26,7 @@
 #include "config.h"
 #include "LayoutIntegrationFormattingContextLayout.h"
 
+#include "BlockFormattingContext.h"
 #include "BlockLayoutState.h"
 #include "InlineLayoutState.h"
 #include "LayoutContainingBlockChainIterator.h"
@@ -107,15 +108,15 @@ void layoutGridItemWithFormattingContext(const Layout::ElementBox& box, std::opt
     // descendants resolve percentage/calc sizes and offsets against it during layout (including when the item
     // computes its overflow), and resolve the item's own geometry against it below rather than against the grid
     // container's content box.
-    renderer->setGridAreaContentLogicalWidth(gridAreaInlineSize);
+    renderer->setOverridingContainingBlockContentLogicalWidth(gridAreaInlineSize);
     // A grid item measured while sizing the rows has no grid area block size yet. Leave it unset rather than
     // set it to an indefinite size, which hasDefiniteLogicalHeightForPercentageResolutionFromStyle() would
     // treat as definite.
     if (gridAreaBlockSize)
-        renderer->setGridAreaContentLogicalHeight(*gridAreaBlockSize);
+        renderer->setOverridingContainingBlockContentLogicalHeight(*gridAreaBlockSize);
     layoutRendererWithOverridingBorderBoxSize(renderer.get(), overridingBorderBoxLogicalWidth, overridingBorderBoxLogicalHeight);
     updateGridItemBoxGeometry(box, gridAreaInlineSize, layoutState);
-    renderer->clearGridAreaContentSize();
+    renderer->clearOverridingContainingBlockContentSize();
 }
 
 NODELETE static inline size_t remainingLinesForLineClamp(auto& inlineLayoutState)
@@ -171,61 +172,40 @@ NODELETE static inline void updateIFCLineClampAfterLayout(auto& inlineLayoutStat
     }
 }
 
-void layoutWithFormattingContextForBlockInInline(const Layout::ElementBox& block, LayoutPoint blockLineLogicalTopLeft, Layout::InlineLayoutState& inlineLayoutState, Layout::LayoutState& layoutState)
+Layout::BlockContentBreak layoutWithBlockFormattingContextForBlockInInline(Layout::BlockFormattingContext& blockFormattingContext, Layout::BlockLayoutResult& blockLayoutResult, const Layout::ElementBox& block, LayoutPoint blockLineLogicalTopLeft, Layout::InlineLayoutState& inlineLayoutState, Layout::LayoutState& layoutState)
 {
-    auto& parentBlockLayoutState = inlineLayoutState.parentBlockLayoutState();
     CheckedRef blockRenderer = downcast<RenderBox>(*block.rendererForIntegration());
-    CheckedRef rootBlockContainer = downcast<RenderBlockFlow>(*rootLayoutBox(block).rendererForIntegration());
-    auto& renderTreeLayoutState = *rootBlockContainer->view().frameView().layoutContext().layoutState();
+    auto lineLogicalTop = blockLineLogicalTopLeft.y();
+    // The inline formatting context keeps the inline margins it took from the style (BoxGeometryUpdater::setFormattingContextContentGeometry),
+    // which size the line. The box's own inline content, as the root of its inline formatting context, gets the geometry the block formatting
+    // context gave it, with the used ones (LineLayout::updateFormattingContextGeometries).
+    auto inlineMargins = layoutState.geometryForBox(block).horizontalMargin();
+    // -webkit-line-clamp counts the lines of the box in the layout state.
+    auto lineClamp = inlineLayoutState.parentBlockLayoutState().lineClamp();
+    auto isLegacyLineClamp = lineClamp && lineClamp->isLegacy;
+    auto& renderTreeLayoutState = *blockRenderer->view().frameView().layoutContext().layoutState();
+    if (isLegacyLineClamp)
+        updateRenderTreeLineClampBeforeLayout(inlineLayoutState, renderTreeLayoutState);
+    auto box = blockFormattingContext.layoutBlockLevelBoxInInlineContent(blockRenderer, lineLogicalTop, inlineLayoutState.lineCount(), inlineLayoutState.lineCountWithInlineContentIncludingNestedBlocks(), inlineLayoutState.placedFloats(), blockLayoutResult);
 
-    updateRenderTreeLineClampBeforeLayout(inlineLayoutState, renderTreeLayoutState);
-
-    auto positionAndMargin = RenderBlockFlow::BlockPositionAndMargin { };
-    auto layoutBlockRenderer = [&] {
-        if (inlineLayoutState.lineCount()) {
-            auto textBoxTrimStartDisabler = TextBoxTrimStartDisabler { blockRenderer.get() };
-            positionAndMargin = rootBlockContainer->layoutBlockChildFromInlineLayout(blockRenderer.get(), blockLineLogicalTopLeft.y(), Layout::IntegrationUtils::toMarginInfo(parentBlockLayoutState.marginState()));
-            return;
-        }
-        positionAndMargin = rootBlockContainer->layoutBlockChildFromInlineLayout(blockRenderer.get(), blockLineLogicalTopLeft.y(), Layout::IntegrationUtils::toMarginInfo(parentBlockLayoutState.marginState()));
-    };
-    layoutBlockRenderer();
-    ASSERT(!blockRenderer->needsLayout());
-
-    auto updateIFCAfterLayout = [&] {
-        auto updater = BoxGeometryUpdater { layoutState, protect(rootLayoutBox(block)) };
-        updater.updateBoxGeometryAfterIntegrationLayout(block, rootBlockContainer->contentBoxLogicalWidth());
-
-        auto& blockGeometry = layoutState.ensureGeometryForBox(block);
-        auto borderBoxTop = LayoutUnit { };
-
-        auto contentOffsetAfterSelfCollapsingBlock = blockRenderer->isSelfCollapsingBlock() ? std::max(0_lu, positionAndMargin.childLogicalTop - positionAndMargin.containerLogicalBottom) : 0_lu;
-        if (contentOffsetAfterSelfCollapsingBlock) {
-            // This is where "next line top position" diverges from "current line's bottom".
-            // See the last paragraph at https://www.w3.org/TR/CSS22/box.html#collapsing-margins
-            // Instead of stretching the line box (by setting margin on the box) let's simply offset the box.
-            // In practical terms, this means the starting position of the next line may not align exactly with where the bottom of the block ends.
-            borderBoxTop = contentOffsetAfterSelfCollapsingBlock;
-            blockGeometry.setVerticalMargin({ { }, { } });
-        } else {
-            borderBoxTop = positionAndMargin.childLogicalTop - blockLineLogicalTopLeft.y();
-            auto advanceAfter = LayoutUnit { };
-            if (alwaysPageBreak(blockRenderer->style().breakAfter()) || blockRenderer->isSelfCollapsingBlock())
-                advanceAfter = std::max(0_lu, positionAndMargin.containerLogicalBottom - positionAndMargin.childLogicalTop - blockRenderer->logicalHeight());
-            blockGeometry.setVerticalMargin({ borderBoxTop, advanceAfter });
-        }
-        blockGeometry.setTopLeft(LayoutPoint { blockGeometry.marginStart(), borderBoxTop });
-
+    // The line of the box ends where the content after it starts, and the box sits in it at its border box top.
+    // Its border and padding are the ones the block formatting context has, which a fieldset's legend adds to (RenderBlock::intrinsicBorderForFieldset).
+    auto& blockGeometry = layoutState.ensureGeometryForBox(block);
+    blockGeometry = box.geometry;
+    blockGeometry.setHorizontalMargin(inlineMargins);
+    blockGeometry.setVerticalMargin({ box.logicalBottom - lineLogicalTop - box.geometry.borderBoxHeight(), { } });
+    blockGeometry.setTopLeft({ blockGeometry.marginStart(), Layout::BoxGeometry::borderBoxTop(box.geometry) - lineLogicalTop });
+    inlineLayoutState.marginState() = box.marginState;
+    // Like updateIFCLineClampAfterLayout: the lines of the box count towards the line-clamp budget for the lines that follow it.
+    if (isLegacyLineClamp)
         updateIFCLineClampAfterLayout(inlineLayoutState, renderTreeLayoutState);
-        auto marginState = Layout::IntegrationUtils::toMarginState(positionAndMargin.marginInfo);
-        // This box's clearance sits above its margin before, so that margin is behind the position the content after
-        // the box starts at, even though the box keeps it for that content (CSS 2.2 8.3.1, 9.5.2). A negative margin
-        // before is not above the border box at all, which is why this is the positive part only.
-        if (auto marginBeforeWithClearance = rootBlockContainer->selfCollapsingMarginBeforeWithClear(blockRenderer.ptr()))
-            marginState.marginBeforeWithClearance = *marginBeforeWithClearance;
-        parentBlockLayoutState.marginState() = marginState;
-    };
-    updateIFCAfterLayout();
+    else
+        inlineLayoutState.setLineCountWithInlineContentIncludingNestedBlocks(inlineLayoutState.lineCountWithInlineContentIncludingNestedBlocks() + box.lineCount);
+    if (box.breaksBefore)
+        return Layout::BlockContentBreak::Before;
+    if (box.breaksAfter)
+        return Layout::BlockContentBreak::After;
+    return box.breaksInside ? Layout::BlockContentBreak::Inside : Layout::BlockContentBreak::No;
 }
 
 LayoutUnit formattingContextRootLogicalWidthForType(const Layout::ElementBox& box, LogicalWidthType logicalWidthType)

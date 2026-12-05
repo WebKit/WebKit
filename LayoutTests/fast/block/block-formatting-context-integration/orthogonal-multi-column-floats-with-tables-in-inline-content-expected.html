@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<style>
+body { margin: 0; font-family: -apple-system; font-size: 10px; line-height: 12px; }
+.container { position: relative; width: 380px; margin-bottom: 10px; }
+.mc { width: 120px; height: 180px; columns: 3; column-fill: auto; column-gap: 6px; border: 1px solid; position: absolute; }
+.lr { writing-mode: vertical-lr; }
+.rl { writing-mode: vertical-rl; }
+td { border: 1px solid blue; }
+</style>
+<!-- The floats are absolutely positioned boxes where they were placed, and the text is offset next to them. -->
+<div class=container style="height: 24px"><div class="mc lr" style="left: 0; top: 0"><table><tr><td>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore.</td></tr><tr><td>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore.</td></tr></table></div><div style="margin-left: 128px">Text beside the float. Text beside the float. Text beside the float.</div></div>
+<div class=container style="height: 36px"><div class="mc rl" style="left: 128px; top: 0"><table><tr><td>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore.</td></tr><tr><td>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore.</td></tr></table></div><div style="margin-left: 256px">Text beside the float.<br>Text beside the float.<br>Text beside the float.</div></div>
+<div class=container style="height: 154px"><div style="margin-left: 256px">Text before the float. Text</div><div class="mc lr" style="left: 0; top: 142px"><table style="border-spacing: 5px"><tr><td>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore.</td><td>Lorem ipsum dolor sit amet.</td></tr><tr><td colspan=2>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore.</td></tr></table></div><div style="margin: 130px 0 0 128px">after the float.</div></div>

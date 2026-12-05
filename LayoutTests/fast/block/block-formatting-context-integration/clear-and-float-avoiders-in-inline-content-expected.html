@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<style>
+body { font: 10px/12px monospace; }
+.root { display: inline-block; vertical-align: top; width: 240px; border: 1px solid; margin: 0 2px 4px 0; position: relative; }
+.left { position: absolute; top: 0; left: 0; width: 60px; height: 30px; background: orange; }
+.right { position: absolute; top: 0; left: 200px; width: 40px; height: 45px; background: tan; }
+.box { background: lightblue; }
+.beside { padding-left: 60px; }
+</style>
+<!-- Absolutely positioned boxes instead of floats, and padding, spacers and explicit widths instead of clearance and float avoidance of blocks in inline content. -->
+<div class="root"><span class="left"></span><div class="beside" style="height: 30px">text more</div><div style="background: lightgreen">cleared block in inline</div>after</div>
+<div class="root"><span class="left"></span><div class="beside">inline<div class="box">avoider in inline</div>after</div></div>
+<div class="root"><span class="left"></span><div class="beside" style="height: 30px">inline</div><div class="box" style="width: 220px">too wide avoider in inline</div>after</div>
+<div class="root"><span class="right"></span><span class="left"></span><div class="beside" style="height: 45px">a</div><div>both</div>b</div>
+<div class="root"><span class="left" style="height: 10px"></span><div style="padding-top: 20px">margin past the float</div></div>
+<div class="root"><span class="left"></span><div class="beside" style="height: 30px">x</div><div>nested clear</div>y</div>
+<div class="root" style="height: 30px"><span class="left"></span><div class="box" style="margin-left: 100px; width: 100px">auto margins</div></div>
+<div class="root" style="height: 45px"><span class="right"></span><div class="box" style="width: 200px">avoider beside right</div>z</div>
+<div class="root"><span class="left"></span><div class="beside">text that wraps around the<br>float<div class="box">avoider after lines</div></div>tail</div>
+<div class="root" style="direction: rtl"><span class="left"></span><div class="beside">rtl<div class="box">avoider</div></div><div style="padding-top: 6px">clear</div></div>
+<div class="root"><span class="left"></span><div style="height: 30px"></div>after empty cleared</div>
+<div class="root" style="height: 30px"><span class="left"></span><table style="background: lightgreen; margin-left: 60px"><tr><td>table in inline</td></tr></table></div>

@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<style>
+body { font-family: monospace; font-size: 10px; line-height: 12px; }
+table { margin-bottom: 5px; border-spacing: 2px; background: lightgray; }
+td { background: silver; }
+.b { height: 12px; background: rgba(0, 128, 0, 0.6); }
+.s5 { height: 5px; }
+</style>
+<!-- Spacers and padding replace the margins inside the cells, an inline-block replaces the vertical cells and the rtl block, plain text
+replaces the flex item, a block replaces the caption, and a box positioned on the page replaces the one positioned in the cell. -->
+<table><tr><td>text</td><td><div class="b"></div><div style="height: 10px"></div><div class="b"></div></td><td><div class="s5"></div><div class="b"></div><div class="s5"></div></td></tr></table>
+<table style="width: 300px"><tr><td style="height: 50px; vertical-align: middle">middle</td><td style="vertical-align: bottom">bottom</td><td style="vertical-align: top">top</td><td>baseline<br>second</td><td><span style="font-size: 20px">big</span></td></tr></table>
+<table style="border-collapse: collapse"><tr><td style="border: 3px solid; padding: 4px">collapsed</td><td style="border: 1px solid"><div style="padding: 5px"><div class="b"></div></div></td></tr></table>
+<table style="border-collapse: collapse; text-align: center"><tr><td style="border: 1px solid">ltr</td><td dir="rtl" style="border: 3px solid; padding: 2px">rtl text in a cell<div style="text-align: right"><span class="b" style="display: inline-block; vertical-align: top; width: 50px"></span></div></td><td dir="rtl" style="border: 3px solid">rtl inline content only</td><td style="border: 3px solid"><span style="display: inline-block; vertical-align: top; writing-mode: vertical-rl">vertical</span></td></tr></table>
+<table><tr><td rowspan="2">spans two rows</td><td>a</td></tr><tr><td><div style="height: 8px"></div><div class="b"></div><div style="height: 8px"></div></td></tr></table>
+<table><tr><td></td><td style="padding: 5px"></td><td><div></div></td><td style="width: 100px">fixed width cell with text that wraps</td></tr></table>
+<table><tr><td><div style="height: 10px"></div>paragraph<div style="height: 10px"></div></td><td><div style="height: 20px"></div>big margins<div style="height: 20px"></div></td></tr></table>
+<div style="display: table; width: 300px; background: lightgray"><div style="display: table-cell">anonymous row</div><div style="display: table-cell"><div style="height: 4px"></div><div class="b"></div><div style="height: 4px"></div></div></div>
+<table><tr><td>a<div class="s5"></div><div class="b"></div><div class="s5"></div>b</td><td>flex</td><td>relative</td></tr></table>
+<table><tr><td><span style="display: inline-block; vertical-align: top; writing-mode: vertical-rl">vertical</span></td><td dir="rtl">rtl</td><td style="overflow: hidden; height: 20px">clipped<br>more<br>more</td></tr></table>
+<div style="width: 43px">caption</div><table><thead><tr><th>header</th></tr></thead><tbody><tr><td>body</td></tr></tbody></table>
+<div style="position: absolute; left: 48px; top: 397px; width: 10px; height: 5px; background: blue"></div>

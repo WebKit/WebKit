@@ -176,7 +176,6 @@ public:
     bool isExtrinsicallySized() const;
 
     LayoutRange gridAreaRangeForOutOfFlow(const RenderBox&, Style::GridTrackSizingDirection) const;
-    void setGridAreaContentSizeForOutOfFlow(RenderBox&) const;
 
 protected:
     void willBeDestroyed() override;

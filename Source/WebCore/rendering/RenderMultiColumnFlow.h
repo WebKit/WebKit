@@ -52,17 +52,15 @@ public:
     NODELETE RenderMultiColumnSpannerPlaceholder* findColumnSpannerPlaceholder(const RenderBox& spanner) const;
 
     void layout() override;
+    // What layout() does around laying the flow out as a block container, for a block formatting context that lays it out itself: the column
+    // sets track where the flow starts and ends in them.
+    void beginContentLayout();
+    void endContentLayout();
 
     unsigned columnCount() const { return m_columnCount; }
     LayoutUnit columnWidth() const { return m_columnWidth; }
     LayoutUnit columnHeightAvailable() const { return m_columnHeightAvailable; }
     void setColumnHeightAvailable(LayoutUnit available) { m_columnHeightAvailable = available; }
-    bool inBalancingPass() const { return m_inBalancingPass; }
-    void setInBalancingPass(bool balancing) { m_inBalancingPass = balancing; }
-    bool needsHeightsRecalculation() const { return m_needsHeightsRecalculation; }
-    void setNeedsHeightsRecalculation(bool recalculate) { m_needsHeightsRecalculation = recalculate; }
-
-    bool shouldRelayoutForPagination() const { return !m_inBalancingPass && m_needsHeightsRecalculation; }
 
     void setColumnCountAndWidth(unsigned count, LayoutUnit width)
     {
@@ -102,18 +100,14 @@ private:
     ASCIILiteral renderName() const override;
     void addFragmentToThread(RenderFragmentContainer*) override;
     void willBeRemovedFromTree() override;
-    void fragmentedFlowDescendantBoxLaidOut(RenderBox*) override;
     LogicalExtentComputedValues computeLogicalHeight(LayoutUnit logicalHeight, LayoutUnit logicalTop) const override;
     LayoutUnit initialLogicalWidth() const override;
     // The multi-column container takes its baselines from its column sets, which know which part of the flow is in each column.
     std::optional<LayoutUnit> firstLineBaseline() const final { return { }; }
     std::optional<LayoutUnit> lastLineBaseline() const final { return { }; }
-    void setPageBreak(const RenderBlock*, LayoutUnit offset, LayoutUnit spaceShortage) override;
-    void updateMinimumPageHeight(const RenderBlock*, LayoutUnit offset, LayoutUnit minHeight) override;
     void updateSpaceShortageForSizeContainment(const RenderBlock*, LayoutUnit offset, LayoutUnit shortage) override;
     RenderFragmentContainer* fragmentAtBlockOffset(const RenderBox*, LayoutUnit, bool extendLastFragment = false) const override;
     void setFragmentRangeForBox(const RenderBox&, RenderFragmentContainer*, RenderFragmentContainer*) override;
-    bool addForcedFragmentBreak(const RenderBlock*, LayoutUnit, RenderBox* breakChild, bool isBefore, LayoutUnit* offsetBreakAdjustment = 0) override;
     bool isPageLogicalHeightKnown() const override;
 
 private:
@@ -129,8 +123,6 @@ private:
 
     LayoutUnit m_columnHeightAvailable; // Total height available to columns, or 0 if auto.
     bool m_inLayout { false }; // Set while we're laying out the flow thread, during which colum set heights are unknown.
-    bool m_inBalancingPass { false }; // Guard to avoid re-entering column balancing.
-    bool m_needsHeightsRecalculation { false };
     
     bool m_progressionIsInline { false };
     bool m_progressionIsReversed { false };

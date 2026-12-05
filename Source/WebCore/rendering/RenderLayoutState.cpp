@@ -80,6 +80,31 @@ RenderLayoutState::RenderLayoutState(const LocalFrameViewLayoutContext::LayoutSt
     computePaginationInformation(layoutStateStack, renderer, pageLogicalHeight, pageLogicalHeightChanged);
 }
 
+RenderLayoutState::RenderLayoutState(const RenderLayoutState& ancestor, RenderBox& blockContainer, LayoutSize layoutOffset, RenderBlockFlow& lineGrid, LayoutSize lineGridOffset)
+    : m_clipped(ancestor.isClipped())
+    , m_isPaginated(ancestor.isPaginated())
+    , m_pageLogicalHeightChanged(ancestor.pageLogicalHeightChanged())
+    , m_lineGrid(lineGrid)
+    , m_clipRect(ancestor.clipRect())
+    , m_paintOffset(layoutOffset)
+    , m_layoutOffset(layoutOffset)
+    , m_layoutDeltaForRepaint(ancestor.layoutDelta())
+    , m_pageLogicalHeight(ancestor.pageLogicalHeight())
+    , m_pageOffset(ancestor.pageOffset())
+    , m_lineGridOffset(lineGridOffset)
+    , m_lineClamp(ancestor.m_lineClamp)
+    , m_legacyLineClamp(ancestor.m_legacyLineClamp)
+#if ASSERT_ENABLED
+    , m_renderer(&blockContainer)
+#endif
+{
+    UNUSED_PARAM(blockContainer);
+#if ASSERT_ENABLED
+    m_layoutDeltaForRepaintXSaturated = ancestor.m_layoutDeltaForRepaintXSaturated;
+    m_layoutDeltaForRepaintYSaturated = ancestor.m_layoutDeltaForRepaintYSaturated;
+#endif
+}
+
 void RenderLayoutState::computeOffsets(const RenderLayoutState& ancestor, RenderBox& renderer, LayoutSize offset)
 {
     bool fixed = renderer.isFixedPositioned();
@@ -153,7 +178,8 @@ void RenderLayoutState::computePaginationInformation(const LocalFrameViewLayoutC
         m_pageOffset = ancestor->pageOffset();
 
         // Disable pagination for objects we don't support. For now this includes overflow:scroll/auto, inline blocks and writing mode roots.
-        if (renderer.isUnsplittableForPagination()) {
+        // Nor for boxes the block formatting context keeps whole.
+        if (renderer.isUnsplittableForPagination() || renderer.view().frameView().layoutContext().isMonolithicBox(renderer)) {
             m_pageLogicalHeight = 0;
             m_isPaginated = false;
         } else
@@ -163,11 +189,6 @@ void RenderLayoutState::computePaginationInformation(const LocalFrameViewLayoutC
     // Propagate line grid information.
     if (ancestor)
         propagateLineGridInfo(*ancestor, renderer);
-
-    if (lineGrid() && (lineGrid()->writingMode().computedWritingMode() == renderer.writingMode().computedWritingMode())) {
-        if (CheckedPtr columnFlow = dynamicDowncast<RenderMultiColumnFlow>(renderer))
-            computeLineGridPaginationOrigin(*columnFlow);
-    }
 
     // If we have a new grid to track, then add it to our set.
     if (!renderer.style().lineGrid().isNone()) {
@@ -183,43 +204,6 @@ LayoutUnit RenderLayoutState::pageLogicalOffset(RenderBox* child, LayoutUnit chi
     return m_layoutOffset.width() + childLogicalOffset - m_pageOffset.width();
 }
 
-void RenderLayoutState::computeLineGridPaginationOrigin(const RenderMultiColumnFlow& multicol)
-{
-    if (!isPaginated() || !pageLogicalHeight())
-        return;
-
-    if (!multicol.progressionIsInline())
-        return;
-    // We need to cache a line grid pagination origin so that we understand how to reset the line grid
-    // at the top of each column.
-    // Get the current line grid and offset.
-    ASSERT(m_lineGrid);
-
-    // Now determine our position on the grid. Our baseline needs to be adjusted to the nearest baseline multiple
-    // as established by the line box.
-    // FIXME: Need to handle crazy line-box-contain values that cause the root line box to not be considered. I assume
-    // the grid should honor line-box-contain.
-    CheckedPtr lineGrid = m_lineGrid;
-    bool isHorizontalWritingMode = lineGrid->isHorizontalWritingMode();
-    LayoutUnit lineGridBlockOffset = isHorizontalWritingMode ? m_lineGridOffset.height() : m_lineGridOffset.width();
-    LayoutUnit firstLineTop = lineGridBlockOffset + lineGrid->borderAndPaddingBefore();
-    LayoutUnit pageLogicalTop = isHorizontalWritingMode ? m_pageOffset.height() : m_pageOffset.width();
-    if (pageLogicalTop <= firstLineTop)
-        return;
-
-    // Shift to the next highest line grid multiple past the page logical top. Cache the delta
-    // between this new value and the page logical top as the pagination origin.
-    auto lineBoxHeight = LayoutUnit::fromFloatCeil(protect(lineGrid->style())->usedLineHeight());
-    if (!roundToInt(lineBoxHeight))
-        return;
-    LayoutUnit remainder = roundToInt(pageLogicalTop - firstLineTop) % roundToInt(lineBoxHeight);
-    LayoutUnit paginationDelta = lineBoxHeight - remainder;
-    if (isHorizontalWritingMode)
-        m_lineGridPaginationOrigin.setHeight(paginationDelta);
-    else
-        m_lineGridPaginationOrigin.setWidth(paginationDelta);
-}
-
 void RenderLayoutState::propagateLineGridInfo(const RenderLayoutState& ancestor, RenderBox& renderer)
 {
     // Disable line grids for objects we don't support. For now this includes overflow:scroll/auto, inline blocks and
@@ -229,7 +213,6 @@ void RenderLayoutState::propagateLineGridInfo(const RenderLayoutState& ancestor,
 
     m_lineGrid = ancestor.lineGrid();
     m_lineGridOffset = ancestor.lineGridOffset();
-    m_lineGridPaginationOrigin = ancestor.lineGridPaginationOrigin();
 }
 
 void RenderLayoutState::establishLineGrid(const LocalFrameViewLayoutContext::LayoutStateStack& layoutStateStack, RenderBlockFlow& renderer)
@@ -291,6 +274,24 @@ LayoutStateMaintainer::~LayoutStateMaintainer()
     m_context.popLayoutState();
     if (m_paintOffsetCacheIsDisabled)
         m_context.enablePaintOffsetCache();
+}
+
+LineGridLayoutStateMaintainer::LineGridLayoutStateMaintainer(LocalFrameViewLayoutContext& context)
+    : m_context(context)
+{
+}
+
+void LineGridLayoutStateMaintainer::push(RenderBox& blockContainer, LayoutSize layoutOffset, RenderBlockFlow& lineGrid, LayoutSize lineGridOffset)
+{
+    ASSERT(m_context.layoutState());
+    m_context.m_layoutStateStack.append(makeUnique<RenderLayoutState>(*m_context.layoutState(), blockContainer, layoutOffset, lineGrid, lineGridOffset));
+    ++m_pushedLayoutStateCount;
+}
+
+LineGridLayoutStateMaintainer::~LineGridLayoutStateMaintainer()
+{
+    for (; m_pushedLayoutStateCount; --m_pushedLayoutStateCount)
+        m_context.popLayoutState();
 }
 
 LayoutStateDisabler::LayoutStateDisabler(CheckedRef<LocalFrameViewLayoutContext>&& context)

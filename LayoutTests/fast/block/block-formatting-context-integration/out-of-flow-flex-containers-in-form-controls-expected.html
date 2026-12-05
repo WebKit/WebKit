@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<style>
+.container { position: relative; display: flow-root; width: 400px; height: 60px; border: 1px solid; margin-bottom: 5px; }
+.slider { position: absolute; left: 50px; top: 10px; width: 200px; height: 16px; margin: 0; padding: 0; border: 0; appearance: none; background: none; }
+.decorations::-webkit-textfield-decoration-container { width: 150px; }
+</style>
+<!-- The sliders are absolutely positioned inputs without track appearance; their slider containers stay in flow. -->
+<div class="container"><input class="slider" type="range"></div>
+<div class="container"><input class="decorations" type="search" value="search"> <input class="decorations" type="number" value="1"></div>
+<div class="container">text <input type="search" value="static position"> text</div>
+<div class="container" style="writing-mode: vertical-rl; height: 150px">text <input type="number" value="2"> <input class="slider" type="range" style="height: 24px"></div>

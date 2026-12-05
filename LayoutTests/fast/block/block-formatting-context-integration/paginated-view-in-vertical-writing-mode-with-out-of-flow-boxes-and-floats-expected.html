@@ -1,0 +1,17 @@
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 12px; margin: 0; }
+.page { position: absolute; left: 0; width: 800px; height: 150px; overflow: hidden; }
+.page div { position: absolute; }
+.v { writing-mode: vertical-rl; white-space: nowrap; }
+</style>
+<!-- The two pages of the paginated view replaced with clipping windows holding absolutely positioned boxes with explicit line breaks. -->
+<div class="page" style="top: 0">
+<div style="left: 765px; top: 85px; width: 30px; height: 60px; background-color: green"></div>
+<div class="v" style="left: 663px; top: 5px; width: 132px; height: 140px">Lorem ipsum<br>dolor sit amet,<br>consectetur<br>adipiscing elit, sed do<br>eiusmod tempor incididunt<br>ut labore et dolore magna<br>aliqua. Lorem ipsum dolor sit<br>amet, consectetur adipiscing<br>elit, sed do eiusmod tempor<br>incididunt ut labore et dolore<br>magna aliqua.</div>
+<div class="v" style="left: 541px; top: 5px; width: 120px; height: 138px; border: 1px solid blue">Lorem ipsum dolor sit amet,<br>consectetur adipiscing elit,<br>sed do eiusmod tempor<br>incididunt ut labore et<br>dolore magna aliqua. Lorem<br>ipsum dolor sit amet,<br>consectetur adipiscing elit,<br>sed do eiusmod tempor<br>incididunt ut labore et<br>dolore magna aliqua.</div>
+<div style="left: 542px; top: 124px; width: 20px; height: 20px; background-color: orange"></div>
+<div style="left: 460px; top: 20px; width: 40px; height: 40px; background-color: blue"></div>
+</div>
+<div class="page" style="top: 160px">
+<div class="v" style="left: 680px; top: 5px; width: 120px; height: 140px">Lorem ipsum dolor sit amet,<br>consectetur adipiscing elit,<br>sed do eiusmod tempor<br>incididunt ut labore et dolore<br>magna aliqua. Lorem ipsum<br>dolor sit amet, consectetur<br>adipiscing elit, sed do<br>eiusmod tempor incididunt<br>ut labore et dolore magna<br>aliqua.</div>
+</div>

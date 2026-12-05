@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 12px; margin: 4px; }
+div { position: absolute; }
+.outer { top: 4px; width: 186px; height: 100px; border: 2px solid green; }
+.spanner { width: 89px; overflow: scroll; background-color: rgba(0, 0, 255, 0.2); }
+.clip { width: 89px; overflow: hidden; }
+</style>
+<!-- Absolutely positioned lines and clipped scrollers replace the columns and the column spanners. -->
+<div class="outer" style="left: 4px"></div>
+<div class="outer" style="left: 200.921875px"></div>
+<div class="outer" style="left: 397.859375px"></div>
+<div class="outer" style="left: 594.78125px"></div>
+<div style="left: 6px; top: 6px">Lorem</div>
+<div style="left: 6px; top: 18px">ipsum</div>
+<div style="left: 52.5px; top: 6px">dolor sit</div>
+<div style="left: 52.5px; top: 18px">amet.</div>
+<div style="left: 6px; top: 45px">Consectetur</div>
+<div style="left: 6px; top: 57px">adipiscing</div>
+<div style="left: 52.5px; top: 45px">elit.</div>
+<div style="left: 202.921875px; top: 6px">Lorem</div>
+<div style="left: 202.921875px; top: 18px">ipsum</div>
+<div style="left: 202.921875px; top: 30px">dolor sit</div>
+<div style="left: 249.421875px; top: 6px">amet,</div>
+<div style="left: 249.421875px; top: 18px">consectetur.</div>
+<div style="left: 202.921875px; top: 72px">Adipiscing</div>
+<div style="left: 202.921875px; top: 84px">elit, sed</div>
+<div style="left: 249.421875px; top: 72px">do</div>
+<div style="left: 249.421875px; top: 84px">eiusmod.</div>
+<div style="left: 399.859375px; top: 6px">Before.</div>
+<div style="left: 399.859375px; top: 86px">Lorem</div>
+<div style="left: 446.359375px; top: 86px">ipsum.</div>
+<div style="left: 496.859375px; top: 46px">Dolor sit</div>
+<div style="left: 543.359375px; top: 46px">amet.</div>
+<div style="left: 596.78125px; top: 6px">Before.</div>
+<div style="left: 693.78125px; top: 11px">Lorem</div>
+<div style="left: 693.78125px; top: 23px">ipsum</div>
+<div style="left: 740.28125px; top: 11px">dolor sit</div>
+<div style="left: 740.28125px; top: 23px">amet.</div>
+<div class="spanner" style="left: 6px; top: 30px; height: 15px"></div>
+<div class="spanner" style="left: 202.921875px; top: 42px; height: 30px"><div style="position: static">Scrolled spanner.</div></div>
+<div class="spanner" style="left: 496.859375px; top: 6px; height: 40px; overflow: auto"><div style="position: static">Spanner past the column end.</div></div>
+<div class="clip" style="left: 596.78125px; top: 96px; height: 10px"><div class="spanner" style="height: 15px"></div></div>
+<div class="clip" style="left: 693.78125px; top: 6px; height: 5px"><div class="spanner" style="top: -10px; height: 15px"></div></div>

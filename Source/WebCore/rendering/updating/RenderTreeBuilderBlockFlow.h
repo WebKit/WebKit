@@ -38,7 +38,6 @@ public:
     NODELETE BlockFlow(RenderTreeBuilder&);
 
     void attach(RenderBlockFlow& parent, RenderPtr<RenderObject> child, RenderObject* beforeChild);
-    void moveAllChildrenIncludingFloats(RenderBlockFlow& from, RenderBlock& to, RenderTreeBuilder::NormalizeAfterInsertion);
 
 private:
     RenderTreeBuilder& m_builder;

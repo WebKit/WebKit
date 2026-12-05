@@ -1,0 +1,13 @@
+<!DOCTYPE html><!-- webkit-test-runner [ dumpCSSPageBoxes=true ] -->
+<style>
+@page { size: 400px 200px; margin: 0; }
+body { margin: 0; line-height: 20px; }
+.pg { position: relative; height: 200px; }
+.pg > span { position: absolute; top: 0; }
+</style>
+<!-- Page-tall boxes that fill each page without forced breaks or page names; the letters sharing a page are positioned side by side. -->
+<div class=pg>a</div>
+<div class=pg><span style="left: 0">b</span><span style="left: 2em">c</span><span style="left: 4em">d</span></div>
+<div class=pg>e</div>
+<div class=pg><span style="left: 2em">f</span><span style="left: 4em">g</span></div>
+<div class=pg style="height: 198px; border-top: 2px solid blue">h</div>

@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<style>
+.roots { display: flex; gap: 10px; align-items: start; }
+.root { position: relative; width: 250px; background: lightgray; font-family: monospace; font-size: 10px; line-height: 12px; }
+.i { position: absolute; left: 10px; width: 240px; height: 12px; background: silver; }
+.b { position: absolute; height: 12px; background: rgba(0, 128, 0, 0.6); }
+span { background: rgba(0, 0, 255, 0.2); }
+</style>
+<!-- Marker-less list items as plain boxes with explicit offsets and sizes. -->
+<div class="roots">
+<div class="root" style="height: 331px">
+  <div class="i" style="top: 0">one</div>
+  <div class="i" style="top: 22px">two</div>
+  <div class="i" style="top: 44px">three</div>
+  <div class="i" style="top: 71px">first</div>
+  <div class="i" style="top: 83px">last</div>
+  <div class="i" style="top: 115px; height: 31px"></div>
+  <div class="i" style="top: 115px; left: 20px; width: 230px">nested</div>
+  <div class="i" style="top: 132px; left: 25px; width: 218px; border: 1px solid">nested root</div>
+  <div class="i" style="top: 151px">ordered</div>
+  <div class="i" style="top: 163px">next</div>
+  <div style="position: absolute; top: 177px; left: 2px">a div that is a list item</div>
+  <div class="i" style="top: 191px; height: 46px"><span>text</span></div>
+  <div style="position: absolute; top: 225px; left: 10px"><span>more</span></div>
+  <div class="b" style="top: 208px; left: 10px; width: 240px"></div>
+  <div class="i" style="top: 237px; height: 30px; overflow: hidden">clipped<br>second<br>third</div>
+  <div class="i" style="top: 267px; width: 96.015625px">fits its content</div>
+  <div class="i" style="top: 279px">right to left</div>
+  <div class="i" style="top: 291px; width: 12px; height: 40px; writing-mode: vertical-rl">vertical</div>
+</div>
+<div class="root" style="height: 119px">
+  <div class="i" style="top: 5px; left: 15px; width: 115px; height: 29px">flex item</div>
+  <div class="b" style="top: 22px; left: 15px; width: 115px"></div>
+  <div class="i" style="top: 0; left: 135px; width: 115px; height: 39px">second</div>
+  <div class="i" style="top: 39px; width: 120px; height: 28px">grid item</div>
+  <div class="i" style="top: 39px; left: 130px; width: 120px; height: 28px"></div>
+  <div class="b" style="top: 52px; left: 133px; width: 114px"></div>
+  <div class="i" style="top: 67px; width: 100px">inline-block</div>
+  <div class="i" style="top: 84px; left: 20px; width: 100px">absolute</div>
+</div>
+</div>

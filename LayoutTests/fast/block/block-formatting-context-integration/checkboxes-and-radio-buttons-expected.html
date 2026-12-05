@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 16px; }
+div { margin: 6px; }
+/* Boxes the size of the controls, lowered to the control baseline 2px above the border box bottom, holding absolutely positioned controls. */
+.c { display: inline-block; position: relative; width: 12px; height: 12px; margin: 3px 2px; vertical-align: -5px; }
+.c > input { position: absolute; left: 0; top: 0; width: 100%; height: 100%; margin: 0; }
+</style>
+<div>Checkbox <span class="c"><input type="checkbox"></span> and radio <span class="c"><input type="radio"></span> in a line, <span class="c"><input type="checkbox" checked></span> checked.</div>
+<div style="font-size: 30px">Big text <span class="c"><input type="checkbox"></span> <span class="c"><input type="radio" checked></span> aligned</div>
+<div>Sized <span class="c" style="width: 30px; height: 30px"><input type="checkbox"></span> <span class="c" style="width: 20px; height: 20px; margin: 10px; vertical-align: -12px"><input type="radio"></span> boxes</div>
+<div>No appearance <span style="display: inline-block; box-sizing: border-box; width: 14px; height: 14px; border: 2px solid green; margin: 3px 2px"></span> here</div>
+<div style="width: 120px; border: 1px solid blue">Wrapping text with <span class="c"><input type="checkbox"></span> a checkbox <span class="c"><input type="radio"></span> and a radio button</div>
+<div style="writing-mode: vertical-rl; height: 180px">Vertical <span class="c" style="vertical-align: baseline"><input type="checkbox"></span> text <span class="c" style="vertical-align: baseline"><input type="radio"></span></div>
+<div style="float: left; border: 1px solid green">In a float <span class="c"><input type="checkbox"></span></div>
+<div style="clear: left">Percentage block sizes <span class="c"><input type="checkbox"></span> <span class="c"><input type="radio"></span> in an auto block size</div>

@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<style>
+body { margin: 0; font-family: -apple-system; font-size: 10px; line-height: 14px; }
+body > div, body > img { position: absolute; }
+</style>
+<!-- Every box and line is absolutely positioned where it prints, without floats, line grids or fragmentation; list markers come from empty positioned list items. -->
+<div style="left: 8px; top: 799px; width: 120px; height: 55px; border: 1px solid green"></div>
+<div style="left: 936px; top: 1519px; width: 120px; height: 190.21875px; border: 1px solid green"></div>
+<div style="left: 23px; top: 813px; display: list-item; list-style: disc outside"></div>
+<div style="left: 951px; top: 1527px; display: list-item; list-style: disc outside"></div>
+<div style="left: 23px; top: 813px">Lorem ipsum dolor sit<br>amet, consectetur<br>adipiscing elit.</div>
+<div style="left: 951px; top: 1527px">Lorem ipsum dolor sit<br>amet, consectetur<br>adipiscing elit, sed do<br>eiusmod tempor<br>incididunt ut labore.</div>
+<div style="left: 951px; top: 1598.21875px">Lorem ipsum dolor sit<br>amet, consectetur<br>adipiscing elit, sed do<br>eiusmod tempor<br>incididunt ut labore.<br>Lorem ipsum dolor sit<br>amet, consectetur<br>adipiscing elit.</div>
+<div style="left: 8px; top: 778px">Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore.</div>
+<div style="left: 8px; top: 1519px">Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt<br>ut labore.</div>
+<script>
+if (window.testRunner)
+    testRunner.setPrinting();
+</script>

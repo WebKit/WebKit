@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<style>
+body { font: 9px/11px sans-serif; margin: 4px; }
+.grid { -webkit-line-grid: grid; -webkit-line-snap: baseline; font-size: 14px; line-height: 19px; width: 400px; border: 1px solid; margin-bottom: 4px; padding-top: 3px; }
+.ib { display: inline-block; vertical-align: top; font-size: 9px; border: 1px solid blue; margin-top: 2px; padding-top: 1px; }
+</style>
+<div class=grid>text <span class=ib>an inline-block<br>has a grid of its own</span> after</div>
+<div class=grid>text <span class=ib style="-webkit-line-grid: none">no line grid<br>here</span> <span class=ib style="-webkit-line-grid: other; line-height: 13px">a grid named<br>other</span> after</div>
+<div class=grid>text <span class=ib><span style="display: block; margin-top: 3px">a block in it<br>two</span><span style="display: block; -webkit-line-snap: contain; font-size: 12px">contain</span></span> after</div>
+<div class=grid>text <span class=ib style="-webkit-line-snap: none">no snapping<br>here</span> <span class=ib style="height: 50px; overflow: hidden">overflow hidden<br>two</span></div>

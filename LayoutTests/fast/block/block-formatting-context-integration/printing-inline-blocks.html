@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 12px; }
+.ib { display: inline-block; vertical-align: top; width: 80px; border: 1px solid blue; }
+p { margin: 2px 0; }
+</style>
+<div style="height: 740px"></div><div>Text <div class=ib><p>one</p><p>two</p><p>three</p><p>four</p></div> after the inline-block.</div>
+<div>Text <div class=ib><div style="float: left; width: 20px; height: 20px; border: 1px solid green"></div><p>a float in it</p></div> more text.</div>
+<script>
+if (window.testRunner)
+    testRunner.setPrinting();
+</script>

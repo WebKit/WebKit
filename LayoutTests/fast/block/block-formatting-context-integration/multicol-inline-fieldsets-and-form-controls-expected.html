@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<style>
+body { font: 12px/14px sans-serif; margin: 4px; }
+.c { width: 520px; outline: 1px solid blue; margin-bottom: 6px; }
+fieldset { display: inline-block; width: 160px; margin: 0; vertical-align: top; }
+.vertical { writing-mode: vertical-rl; height: 160px; width: auto; }
+/* Columns are replaced by side-by-side boxes. The color input keeps its columns: they split its swatch, which has no other markup. */
+.cols { display: flex; gap: 8px; }
+.cols > div { inline-size: 76px; }
+</style>
+<div class=c>text <fieldset><legend>inline</legend><div class=cols><div>one two three four five six</div><div>seven eight nine ten</div></div></fieldset> text</div>
+<div class=c>text <fieldset><legend>inline box</legend><div class=cols><div>one two three four five six</div><div>seven eight nine ten</div></div></fieldset> text <fieldset><legend>inline table</legend><div class=cols><div>one two three</div><div>four five six</div></div></fieldset></div>
+<div class=c><fieldset class=vertical style="display: block"><legend>orthogonal</legend><div class=cols><div>one two three four five six</div><div>seven eight nine ten</div></div></fieldset></div>
+<div class=c>text <fieldset class=vertical><legend>orthogonal inline</legend><div class=cols><div>one two three</div><div>four five six</div></div></fieldset> text <fieldset class=vertical style="float: right"><legend>orthogonal float</legend><div class=cols><div>one two three</div><div>four five six</div></div></fieldset></div>
+<div class=c>text <progress value=0.5></progress> text <meter value=0.3></meter> text <input type=checkbox> text <input type=color style="columns: 2; column-gap: 4px"> text <input type=date></div>
+<div class=c><progress style="display: block" value=0.5></progress><meter style="display: block" value=0.3></meter><input type=date style="display: block; box-sizing: border-box; width: 160px"></div>

@@ -73,10 +73,24 @@ BoxGeometry PlacedFloats::Item::boxGeometry() const
 
 PlacedFloats::Item::~Item() = default;
 
+PlacedFloats::Item::Item(Position position, const BoxGeometry& absoluteBoxGeometry, LayoutPoint localTopLeft, RefPtr<const LayoutShape>&& shape)
+    : m_position(position)
+    , m_absoluteBoxGeometry(absoluteBoxGeometry)
+    , m_marginBoxRect(BoxGeometry::marginBoxRect(absoluteBoxGeometry))
+    , m_localTopLeft(localTopLeft)
+    , m_shape(WTF::move(shape))
+{
+}
+
 const Box& PlacedFloats::Item::layoutBox() const
 {
     ASSERT(m_renderer);
     return m_renderer->layoutBox();
+}
+
+const Box* PlacedFloats::Item::layoutBoxIfExists() const
+{
+    return m_renderer ? &m_renderer->layoutBox() : nullptr;
 }
 
 void PlacedFloats::Item::moveOnBlockAxis(LayoutUnit offset)
@@ -101,8 +115,10 @@ static const RenderElement& floatRenderer(const Box& floatBox)
 
 void PlacedFloats::add(Item newFloatItem)
 {
-    ASSERT(!contains(newFloatItem.layoutBox()));
-    m_floatRenderers.add(protect(floatRenderer(newFloatItem.layoutBox())));
+    if (CheckedPtr layoutBox = newFloatItem.layoutBoxIfExists()) {
+        ASSERT(!contains(*layoutBox));
+        m_floatRenderers.add(protect(floatRenderer(*layoutBox)));
+    }
 
     auto isStartPositioned = newFloatItem.isStartPositioned();
     auto& lowestPositionOnBlockAxis = isStartPositioned ? m_lowestStartPositionOnBlockAxis : m_lowestEndPositionOnBlockAxis;
@@ -158,6 +174,8 @@ bool PlacedFloats::Item::isInFormattingContextOf(const ElementBox& formattingCon
 {
     // Render tree layout places a block-level float with a FloatingContext rooted at its containing block, which may be a block container in a parent block formatting context.
     ASSERT(formattingContextRoot.establishesFormattingContext() || formattingContextRoot.isBlockContainer());
+    if (!m_renderer)
+        return false;
     CheckedRef layoutBox = this->layoutBox();
     ASSERT(!is<InitialContainingBlock>(layoutBox));
     for (CheckedRef containingBlock : containingBlockChain(layoutBox.get())) {
@@ -172,7 +190,7 @@ bool PlacedFloats::remove(const Box& floatBox)
     if (!m_floatRenderers.remove(protect(floatRenderer(floatBox))))
         return false;
     auto index = m_list.findIf([&floatBox](auto& placedFloatItem) {
-        return &placedFloatItem.layoutBox() == &floatBox;
+        return placedFloatItem.layoutBoxIfExists() == &floatBox;
     });
     m_list.removeAt(index);
     invalidateLastConstraintsPositionFrom(index);

@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 16px; }
+.box { position: relative; border: 2px solid blue; margin: 10px; width: 300px; }
+.box > div { position: absolute; box-sizing: border-box; }
+.child { writing-mode: vertical-lr; background-color: lightgreen; border: 1px solid green; }
+.horizontal-child { background-color: lightgreen; border: 1px solid green; }
+</style>
+<!-- Absolutely positioned children with explicit offsets and border box sizes in boxes with explicit heights instead of
+-webkit-box layout of writing mode roots. -->
+<div class="box" style="height: 93.671875px"><div class="child" style="left: 0; top: 0; width: 93.671875px; height: 93.671875px">vertical child</div><div style="left: 93.671875px; top: 0; width: 78.71875px; height: 93.671875px">sibling text</div></div>
+<div class="box" style="height: 111.671875px"><div class="child" style="left: 0; top: 0; width: 20px; height: 93.671875px">vertical child</div><div style="left: 0; top: 93.671875px; width: 300px; height: 18px">sibling</div></div>
+<div class="box" style="height: 100px"><div class="child" style="left: 0; top: 0; width: 100px; height: 71.328125px">stretched</div></div>
+<div class="box" style="height: 150px; width: 760px"><div class="horizontal-child" style="left: 0; top: 0; width: 112.484375px; height: 150px">horizontal child</div></div>
+<div class="box" style="height: 53.53125px"><div class="child" style="left: 0; top: 0; width: 157.578125px; height: 53.53125px">flexible</div><div style="left: 157.578125px; top: 0; width: 142.421875px; height: 53.53125px">other</div></div>

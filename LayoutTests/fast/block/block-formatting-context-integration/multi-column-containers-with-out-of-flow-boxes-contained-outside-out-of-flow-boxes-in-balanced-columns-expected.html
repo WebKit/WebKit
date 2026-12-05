@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<style>
+body { margin: 0; }
+.b, .t, .c { position: absolute; box-sizing: border-box; }
+.t { white-space: pre; }
+.c { overflow: hidden; }
+.t { font: 10px/12px monospace; }
+</style>
+<!-- Every column fragment written out as absolutely positioned boxes and lines instead of balanced columns with out-of-flow boxes. -->
+<div class=b style="left: 4px; top: 4px; width: 190px; height: 40px; border: 2px solid #008000"></div>
+<div class=t style="left: 6px; top: 6px">aaaa bbbb cccc</div>
+<div class=t style="left: 6px; top: 18px">dddd</div>
+<div class=t style="left: 103px; top: 6px">hhhh</div>
+<div class=t style="left: 127px; top: 6px"> iiii jjjj</div>
+<div class=t style="left: 103px; top: 18px">kkkk llll</div>
+<div class=t style="left: 6px; top: 30px">eeee ffff gggg</div>
+<div class=b style="left: 26px; top: 30px; width: 40px; height: 10px; background-color: rgba(0, 0, 255, 0.3)"></div>
+<div class=b style="left: 10px; top: 20px; width: 20px; height: 8px; background-color: rgba(255, 0, 0, 0.3)"></div>
+<div class=b style="left: 204px; top: 4px; width: 190px; height: 28px; border: 2px solid #008000"></div>
+<div class=t style="left: 303px; top: 6px">eeee ffff gggg</div>
+<div class=t style="left: 303px; top: 18px">hhhh iiii</div>
+<div class=t style="left: 206px; top: 6px">aaaa bbbb cccc</div>
+<div class=t style="left: 206px; top: 18px">dddd</div>
+<div class=b style="left: 353px; top: 6px; width: 30px; height: 12px; background-color: rgba(0, 0, 255, 0.3)"></div>
+<div class=b style="left: 216px; top: 26px; width: 30px; height: 10px; background-color: rgba(255, 0, 0, 0.3)"></div>

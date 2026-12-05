@@ -318,7 +318,7 @@ static bool isVideoWithDefaultObjectSize(const RenderReplaced* maybeVideo)
     return false;
 }
 
-static FloatSize computeIntrinsicSizeForRenderer(const RenderReplaced& replacedRenderer)
+static FloatSize computeIntrinsicSizeForRenderer(const RenderReplaced& replacedRenderer, std::optional<LayoutSize> defaultObjectSize)
 {
     ASSERT(!replacedRenderer.shouldApplySizeOrInlineSizeContainment());
 
@@ -342,9 +342,13 @@ static FloatSize computeIntrinsicSizeForRenderer(const RenderReplaced& replacedR
         if (CheckedRef imageResource = renderImage->imageResource(); intrinsicSize.isEmpty() && imageResource->hasDecodedImage()) {
             auto naturalDimensions = imageResource->naturalDimensions();
             if (!naturalDimensions.width || !naturalDimensions.height) {
+                if (defaultObjectSize)
+                    return FloatSize { *defaultObjectSize };
                 CheckedPtr containingBlock = renderImage->isOutOfFlowPositioned() ? renderImage->container() : renderImage->containingBlock();
                 if (CheckedPtr renderBox = dynamicDowncast<RenderBox>(containingBlock)) {
-                    intrinsicSize.setWidth(renderBox->contentBoxLogicalWidth());
+                    // The new block formatting context gives the content width of a containing block it has not committed yet.
+                    auto overridingContainingBlockContentLogicalWidth = !renderImage->isGridItem() ? renderImage->overridingContainingBlockContentLogicalWidth() : std::nullopt;
+                    intrinsicSize.setWidth(overridingContainingBlockContentLogicalWidth ? overridingContainingBlockContentLogicalWidth->value_or(0_lu) : renderBox->contentBoxLogicalWidth());
                     intrinsicSize.setHeight(renderBox->availableLogicalHeight(AvailableLogicalHeightType::IncludeMarginBorderPadding));
                 }
             }
@@ -364,13 +368,15 @@ static FloatSize computeIntrinsicSizeForRenderer(const RenderReplaced& replacedR
     return { replacedRenderer.intrinsicLogicalWidth(), replacedRenderer.intrinsicLogicalHeight() };
 }
 
-void RenderReplaced::computeIntrinsicSizesConstrainedByTransferredMinMaxSizes(FloatSize& intrinsicSize, FloatSize& intrinsicRatio) const
+std::pair<FloatSize, FloatSize> RenderReplaced::naturalSizeAndPreferredAspectRatio(std::optional<LayoutSize> defaultObjectSize) const
 {
+    auto intrinsicSize = FloatSize { };
+    auto intrinsicRatio = FloatSize { };
     if (shouldApplySizeOrInlineSizeContainment()) {
         intrinsicSize = FloatSize { intrinsicLogicalWidth(), intrinsicLogicalHeight() };
         intrinsicRatio = RenderReplaced::preferredAspectRatioAsSize();
     } else {
-        intrinsicSize = computeIntrinsicSizeForRenderer(*this);
+        intrinsicSize = computeIntrinsicSizeForRenderer(*this, defaultObjectSize);
         intrinsicRatio = preferredAspectRatioAsSize();
 
         auto sizeToCache = isHorizontalWritingMode() ? intrinsicSize : intrinsicSize.transposedSize();
@@ -399,6 +405,12 @@ void RenderReplaced::computeIntrinsicSizesConstrainedByTransferredMinMaxSizes(Fl
             }
         }
     }
+    return { intrinsicSize, intrinsicRatio };
+}
+
+void RenderReplaced::computeIntrinsicSizesConstrainedByTransferredMinMaxSizes(FloatSize& intrinsicSize, FloatSize& intrinsicRatio) const
+{
+    std::tie(intrinsicSize, intrinsicRatio) = naturalSizeAndPreferredAspectRatio();
 
     if (style().aspectRatio().isRatio() && !intrinsicRatio.isEmpty() && intrinsicSize.width() > 0) {
         // aspect-ratio: <ratio> overrides the natural aspect ratio, so the natural block size is the natural inline size
@@ -607,6 +619,9 @@ LayoutUnit RenderReplaced::computeConstrainedLogicalWidth() const
             logicalWidth = containerWidth - left - right;
         } else
             logicalWidth = containerWidth;
+    } else if (auto containingBlockContentLogicalWidth = overridingContainingBlockContentLogicalWidth(); containingBlockContentLogicalWidth && !isGridItem()) {
+        // The new block formatting context gives the content width of a containing block it has not committed yet.
+        logicalWidth = containingBlockContentLogicalWidth->value_or(0_lu);
     } else
         logicalWidth = protect(containingBlock())->contentBoxLogicalWidth();
 
@@ -1206,6 +1221,9 @@ LayoutUnit RenderReplaced::computeReplacedLogicalWidthUsing(const SizeType& logi
         [&](const CSS::Keyword::Stretch&) -> LayoutUnit {
             auto availableWidth = calculateContainerWidth();
             auto borderAndPadding = borderAndPaddingLogicalWidth();
+            // The block formatting context gives it the stretch-fit inline size beside the floats it places (LocalFrameViewLayoutContext::stretchFitInlineSize).
+            if (auto stretchFitInlineSize = layoutContext().stretchFitInlineSize(*this))
+                return std::max(borderAndPadding, *stretchFitInlineSize) - borderAndPadding;
             LayoutUnit marginStart;
             LayoutUnit marginEnd;
             auto logicalWidthResult = fillAvailableMeasure(availableWidth, marginStart, marginEnd);
@@ -1214,15 +1232,6 @@ LayoutUnit RenderReplaced::computeReplacedLogicalWidthUsing(const SizeType& logi
             // them, and floats resolve stretch against the containing block (see RenderBox::computeSizingKeywordLogicalWidthUsing()).
             // The legacy -webkit-fill-available branch below intentionally skips this shrink
             // to preserve its pre-stretch-keyword behavior.
-            if (!isInline() && !isFloating()) {
-                ASSERT(containingBlock());
-                if (CheckedRef containingBlock = *this->containingBlock(); containingBlock->containsFloats()) {
-                    LayoutUnit logicalHeight;
-                    if (auto height = computeContentLogicalHeight(style().logicalHeight(), std::nullopt))
-                        logicalHeight = *height + borderAndPaddingLogicalHeight();
-                    logicalWidthResult = std::min(logicalWidthResult, shrinkLogicalWidthToAvoidFloats(marginStart, marginEnd, containingBlock, logicalHeight));
-                }
-            }
             return std::max(borderAndPadding, logicalWidthResult) - borderAndPadding;
         },
         [&](const CSS::Keyword::WebkitFillAvailable&) -> LayoutUnit {
@@ -1263,8 +1272,8 @@ bool RenderReplaced::replacedMinMaxLogicalHeightComputesAsNone(const auto& logic
         return true;
 
     if (isGridItem() && logicalHeight.isPercentOrCalculated()) {
-        if (auto gridAreaContentLogicalHeight = this->gridAreaContentLogicalHeight())
-            return !*gridAreaContentLogicalHeight;
+        if (auto overridingContainingBlockContentLogicalHeight = this->overridingContainingBlockContentLogicalHeight())
+            return !*overridingContainingBlockContentLogicalHeight;
     }
 
     // stretch with an indefinite containing block behaves as the initial
@@ -1365,7 +1374,7 @@ LayoutUnit RenderReplaced::computeReplacedLogicalHeightUsingGeneric(const SizeTy
         if (isOutOfFlowPositioned()) {
             PositionedLayoutConstraints constraints(*this, LogicalBoxAxis::Block);
             availableHeight = constraints.containingSize();
-        } else if (auto gridAreaLogicalHeight = isGridItem() ? this->gridAreaContentLogicalHeight() : std::nullopt; gridAreaLogicalHeight && *gridAreaLogicalHeight)
+        } else if (auto gridAreaLogicalHeight = isGridItem() ? this->overridingContainingBlockContentLogicalHeight() : std::nullopt; gridAreaLogicalHeight && *gridAreaLogicalHeight)
             availableHeight = gridAreaLogicalHeight->value();
         else if (stretchedHeight)
             availableHeight = stretchedHeight.value();

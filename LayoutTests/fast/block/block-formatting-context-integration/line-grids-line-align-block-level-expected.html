@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<style>
+body { margin: 4px; }
+.grid { position: relative; width: 250px; padding: 0 7px 0 5px; margin-bottom: 4px; }
+.box { position: absolute; top: 0; height: 10px; background: green; }
+</style>
+<!-- Boxes at explicit offsets instead of floats and block-level boxes aligned to a line grid. -->
+<div class=grid style="height: 20px">
+  <div class=box style="left: 33.546875px; width: 40px;"></div>
+  <div class=box style="left: 184px; width: 50px; background: blue;"></div>
+  <div class=box style="left: 103.640625px; width: 60px; background: orange;"></div>
+  <div class=box style="left: 5px; top: 10px; width: 250px;"></div>
+</div>
+<div class=grid style="height: 70px">
+  <div class=box style="left: 33.546875px; width: 120px; height: 20px;"></div>
+  <div class=box style="left: 33.546875px; top: 20px; width: 120px; height: 30px; background: blue;"></div>
+  <div class=box style="left: 33.546875px; top: 50px; width: 100px; background: gray;"></div>
+  <div class=box style="left: 33.546875px; top: 60px; width: 200.453125px; background: orange;"></div>
+</div>
+<div class=grid style="height: 35px">
+  <div class=box style="left: 33.546875px; width: 120px; height: 15px;"></div>
+  <div class=box style="left: 33.546875px; top: 15px; width: 80px; background: blue;"></div>
+  <div class=box style="left: 5px; top: 25px; width: 250px; background: gray;"></div>
+</div>
+<div class=grid style="height: 10px">
+  <div class=box style="left: 33.546875px; width: 40px;"></div>
+  <div class=box style="left: 184px; width: 50px; background: blue;"></div>
+  <div class=box style="left: 100.640625px; width: 66.359375px; background: gray;"></div>
+</div>
+<div class=grid style="height: 20px">
+  <div class=box style="left: 5px; width: 10px;"></div>
+  <img style="position: absolute; left: 133.765625px; top: 10px; width: 8px; height: 8px; background: red;">
+</div>

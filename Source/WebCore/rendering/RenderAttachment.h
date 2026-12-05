@@ -53,6 +53,9 @@ public:
 
     bool paintWideLayoutAttachmentOnly(const PaintInfo&, const LayoutPoint& offset) const;
 
+    // Measures the content for the natural size, which layout() does first.
+    void updateIntrinsicSize();
+
 private:
     void element() const = delete;
     ASCIILiteral renderName() const override { return "RenderAttachment"_s; }

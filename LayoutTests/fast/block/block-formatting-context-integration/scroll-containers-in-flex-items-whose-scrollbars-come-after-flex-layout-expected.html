@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<style>
+body { font: 12px/14px sans-serif; margin: 4px; }
+.container { height: 120px; margin-bottom: 4px; }
+.item { width: 150px; flex: none; }
+.scrolls-x { overflow-x: auto; white-space: nowrap; outline: 1px solid blue; }
+.scrolls-y { overflow-y: auto; height: 42px; outline: 1px solid blue; }
+.after { outline: 1px solid green; }
+</style>
+<div class=container><div class=item><div class=scrolls-x>Content wider than the scroll container, which gets a horizontal scrollbar.</div><div class=after>After the scroll container.</div></div></div>
+<div class=container><div class=item><div class=scrolls-y>Content taller than the scroll container, which gets a vertical scrollbar and wraps again in the narrower space it leaves.</div><div class=after>After the scroll container.</div></div></div>
+<div class=container><div class=item><div style="overflow: hidden"><div class=scrolls-x>Content wider than the scroll container in a root.</div><p class=after style="margin: 4px 0">After it in the root.</p></div><div class=after>After the root.</div></div></div>

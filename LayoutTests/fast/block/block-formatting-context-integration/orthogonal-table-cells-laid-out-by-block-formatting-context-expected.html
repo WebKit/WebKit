@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<style>
+body { font: 16px/20px sans-serif; margin: 4px; }
+* { box-sizing: border-box; }
+.table { position: relative; border: 2px solid blue; margin-bottom: 8px; }
+.td { position: absolute; border: 1px solid green; padding: 2px; }
+.v { writing-mode: vertical-rl; }
+.vl { writing-mode: vertical-lr; }
+</style>
+<!-- Absolutely positioned boxes with explicit sizes replace the tables, and padding replaces the vertical alignment in the cells. -->
+<div class="table" style="width: 210.484375px; height: 236.328125px"><div class="td" style="left: 2px; top: 2px; width: 86.484375px; height: 228.328125px; padding-top: 93.15625px">Horizontal cell</div><div class="td v" style="left: 90.484375px; top: 2px; width: 26px; height: 228.328125px">Vertical cell with text that wraps</div><div class="td vl" style="left: 118.484375px; top: 2px; width: 86px; height: 228.328125px; padding-left: 12px">Vertical-lr cell, fixed height</div></div>
+<div class="table" style="width: 400px; height: 199.859375px"><div class="td v" style="left: 2px; top: 2px; width: 26px; height: 191.859375px">One two three four five six</div><div class="td" style="left: 30px; top: 2px; width: 364px; height: 191.859375px; padding-top: 74.921875px">Wide horizontal cell that sets the row height with some text that wraps to more lines</div></div>
+<div class="table" style="width: 210.546875px; height: 200px"><div class="td" style="left: 2px; top: 2px; width: 202.546875px; height: 58.484375px; padding-top: 18.234375px">Horizontal in a vertical table</div><div class="td v" style="left: 2px; top: 62.484375px; width: 202.546875px; height: 131.53125px; padding-right: 90.265625px">Vertical</div></div>

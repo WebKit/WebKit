@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<style>body { font-family: monospace; font-size: 12px; } .t { margin: 4px; } table { border: 1px solid; } .caption { background: lightblue; text-align: center; } td { border: 1px solid; }</style>
+<!-- Blocks with explicit widths and line breaks replace the captions, and positioned blocks (one transformed) replace the foreign objects.
+The file inputs stay as they are, nothing else paints them. -->
+<div class="t"><div class="caption" style="width: 50.421875px">a<br>caption</div><table style="width: 50.421875px"><tr><td>cell</td></tr></table></div>
+<div class="t"><table style="width: 74.8125px"><tr><td>cell</td></tr></table><div class="caption" style="width: 64.8125px; padding: 5px"><div style="height: 12px"></div>caption<br>with a<br>paragraph<div style="height: 12px"></div>and a<br>div<div style="height: 10px"></div></div></div>
+<div class="t"><div class="caption" style="width: 200px; text-align: right">a caption that is longer<br>than the table is wide and<br>wraps</div><table style="width: 200px"><tr><td>cell</td></tr></table></div>
+<div class="t"><div class="caption" dir="rtl" style="width: 50.421875px">rtl<br>caption</div><table style="width: 50.421875px"><tr><td>cell</td></tr></table></div>
+<svg width="300" height="120" style="border: 1px solid"></svg> <svg width="300" height="120" style="border: 1px solid"></svg>
+<div style="position: absolute; left: 19px; top: 355px; width: 200px; height: 40px; background: lightgreen">foreign object paragraph<div style="height: 12px"></div>text</div>
+<div style="position: absolute; left: 338px; top: 338px; width: 144px; padding: 3px; transform: scale(1.5); transform-origin: 0 0">transformed <b>content</b><div style="margin-top: 8px">block</div></div>
+<div><input type="file"> <input type="file" multiple> <input type="file" style="width: 120px; padding: 4px"> <input type="file" dir="rtl"></div>

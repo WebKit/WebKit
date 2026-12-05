@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<style>
+body { font: 12px/16px sans-serif; margin: 4px; }
+.root { width: 300px; border: 1px solid; margin-bottom: 4px; }
+.box { border: 2px solid blue; padding: 3px; margin: 5px 0; }
+</style>
+<!-- Empty boxes with explicit sizes instead of boxes with hidden content sized by contain-intrinsic-size. -->
+<div class=root>
+  <div>before</div>
+  <div class=box></div>
+  <div>after an empty hidden box</div>
+  <div class=box style="height: 40px"></div>
+  <div>after a sized hidden box</div>
+  <div class=box style="width: 70px; height: 30px"></div>
+  <div class=box style="height: 25px"></div>
+  <div class=box style="float: left; width: 60px; height: 20px"></div>
+  <div style="overflow: hidden;">beside the float</div>
+  <span>inline <span class=box style="display: inline-block; width: 40px; height: 10px"></span> after</span>
+  <div class=box style="height: 50px"></div>
+</div>
+<div class=root>
+  <div style="float: left; border: 1px solid green;"><div class=box style="width: 40px"></div><div>text</div></div>
+  <div style="display: inline-block; border: 1px solid green;"><div class=box style="width: 70px; height: 15px"></div></div>
+  <div style="clear: both; width: max-content; border: 1px solid red;"><div class=box style="width: 120px"></div></div>
+  <div class=box style="margin-left: -5000px; height: 64px"></div>
+  <div>after an off-screen auto box</div>
+  <div>on-screen auto content<br>two</div>
+  <div>after an on-screen auto box</div>
+</div>
+<div class=box style="position: absolute; left: 340px; top: 4px; width: 80px; height: 30px"></div>
+<div class=box style="position: absolute; left: 340px; top: 60px; width: 80px; height: 30px"></div>

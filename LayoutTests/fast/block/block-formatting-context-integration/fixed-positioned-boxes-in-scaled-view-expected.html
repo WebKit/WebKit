@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html>
+<style>
+::-webkit-scrollbar { width: 0; height: 0; }
+body { margin: 0; font: 10px/12px monospace; }
+div { position: absolute; background: lightgreen; }
+</style>
+<script>
+if (window.testRunner)
+    testRunner.waitUntilDone();
+window.addEventListener("load", async () => {
+    if (window.testRunner) {
+        await testRunner.setPageScaleFactor(2, 0, 0);
+        testRunner.notifyDone();
+    }
+});
+</script>
+<!-- Absolutely positioned boxes at explicit offsets replace the fixed and percentage-sized boxes; one keeps a
+     compositing layer like the fixed box it replaces so its scaled text rasterizes the same way. -->
+<body>
+<div style="left: 0; top: 0; width: 100px; background: lightgray">block</div>
+<div style="left: 0; top: 12px; width: 60px">static<br>fixed</div>
+<div style="left: 200px; top: 240px; width: 200px; height: 60px">fixed</div>
+<div style="left: 170px; top: 140px; width: 60px; height: 20px">centered</div>
+<div style="left: 10px; top: 40px; width: 80px; will-change: transform">left</div>
+<div style="left: 0; top: 80px; width: 200px; height: 60px; background: lightblue">abs</div>
+</body>
+</html>

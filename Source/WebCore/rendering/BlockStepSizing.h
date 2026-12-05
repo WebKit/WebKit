@@ -28,8 +28,6 @@
 namespace WebCore {
 
 class LayoutUnit;
-class RenderBox;
-class WritingMode;
 
 namespace Style {
 class ComputedStyle;
@@ -40,10 +38,6 @@ namespace BlockStepSizing {
 NODELETE bool childHasSupportedStyle(const Style::ComputedStyle& childStyle);
 
 NODELETE LayoutUnit computeExtraSpace(LayoutUnit stepSize, LayoutUnit boxOuterSize);
-
-void distributeExtraSpaceToChildMargins(RenderBox& child, LayoutUnit extraSpace, WritingMode containingBlockWritingMode);
-NODELETE void distributeExtraSpaceToChildPadding(RenderBox& /* child */, LayoutUnit /* extraSpace */, WritingMode /* containingBlockWritingMode */);
-NODELETE void distributeExtraSpaceToChildContentArea(RenderBox& /* child */, LayoutUnit /* extraSpace */, WritingMode /* containingBlockWritingMode */);
 
 } // namespace BlockStepSizing
 

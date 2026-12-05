@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 12px; }
+.c { width: 500px; border: 1px solid; margin-bottom: 6px; }
+fieldset { margin: 2px; padding: 2px; border: 4px solid green; }
+legend { padding: 0 2px; }
+p { margin: 2px 0; }
+</style>
+<div class=c style="display: flex; align-items: flex-start"><fieldset><legend>Flex item</legend><p>one</p><p>two</p></fieldset><fieldset style="flex: 1"><legend style="margin-top: 6px">Margin</legend><p>one</p></fieldset><fieldset style="align-self: stretch"><legend style="border: 1px solid blue; padding: 4px">Tall<br>legend</legend><p>stretched</p></fieldset></div>
+<div class=c style="display: grid; grid-template-columns: 1fr 1fr 1fr"><fieldset><legend>Grid item</legend><p>one</p></fieldset><fieldset style="height: 50px"><legend>Height</legend><p>one</p><p>two</p></fieldset><fieldset><legend>Only a legend</legend></fieldset></div>
+<div class=c><fieldset style="height: 50px"><legend>Align content</legend><p style="margin-top: 15px">centered</p></fieldset><fieldset style="columns: 2; column-gap: 10px; width: 200px"><legend>Columns</legend><p>one</p><p>two</p><p>three</p><p>four</p></fieldset></div>
+<div class=c><fieldset style="writing-mode: vertical-rl; height: 80px"><legend>Vertical</legend><p>one</p><p>two</p></fieldset><fieldset style="aspect-ratio: 4 / 1; width: 200px"><legend>Aspect ratio</legend><p>one</p></fieldset><fieldset style="margin-trim: block"><legend>Margin trim</legend><p>one</p><p>two</p></fieldset></div>
+<div class=c><fieldset><legend style="display: flex; gap: 4px"><span>Flex</span><span>legend</span></legend><p>one</p></fieldset><fieldset><legend style="display: grid; grid-template-columns: auto auto; column-gap: 4px"><span>Grid</span><span>legend</span></legend><p>one</p></fieldset><fieldset><legend style="display: table; border: 1px solid blue">Table legend</legend><p>one</p></fieldset></div>

@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<style>
+body { font: 12px/16px monospace; }
+div { position: absolute; }
+.f { left: 12px; width: 288px; border: 2px groove ThreeDFace; }
+.l { padding: 0 2px; background: white; }
+.t { left: 23px; }
+.b { height: 10px; background: silver; }
+</style>
+<!-- Absolutely positioned grooved boxes, white-backed legend boxes and text replace the fieldsets. -->
+<div class="f" style="top: 15px; height: 34.6875px"></div>
+<div class="l" style="left: 23px; top: 8px">legend</div>
+<div class="t" style="top: 28.1875px">content of the fieldset</div>
+
+<div class="f" style="top: 66.6875px; height: 28.6875px"></div>
+<div class="l" style="left: 127.1875px; top: 59.6875px">centered</div>
+<div class="t b" style="top: 79.875px; width: 270px"></div>
+
+<div class="f" style="top: 112.375px; height: 34.6875px"></div>
+<div class="l" style="left: 252.984375px; top: 105.375px">right</div>
+<div class="t" style="top: 125.5625px">text</div>
+
+<div class="f" style="top: 157.0625px; height: 27.6875px; border-top-width: 30px"></div>
+<div style="left: 23px; top: 157.0625px; width: 90.421875px; height: 30px; background: white"></div>
+<div class="l" style="left: 23px; top: 164.0625px">thick border</div>
+<div class="t" style="top: 191.25px">text</div>
+
+<div class="f" style="top: 235.75px; height: 40.6875px"></div>
+<div class="l" style="left: 23px; top: 222.75px; font-size: 24px; padding: 4px; border: 2px solid green">big legend</div>
+<div class="t" style="top: 254.9375px">text</div>
+
+<div class="f" style="top: 301.4375px; height: 39.6875px"></div>
+<div class="l" style="left: 23px; top: 294.4375px">legend margins</div>
+<div class="t" style="top: 319.625px">text</div>
+
+<div class="f" style="top: 351.125px; height: 27.6875px"></div>
+<div class="t" style="top: 357.3125px">no legend</div>
+
+<div class="f" style="top: 395.8125px; height: 84.6875px"></div>
+<div class="l" style="left: 23px; top: 388.8125px">fixed height</div>
+<div class="t" style="top: 409px">text</div>
+
+<div class="f" style="top: 497.5px; height: 69px"></div>
+<div class="l" style="left: 23px; top: 490.5px">border-box</div>
+<div class="t" style="top: 510.6875px">text</div>
+
+<div class="f" style="top: 583.5px; height: 34.6875px"></div>
+<div class="l" style="left: 195.375px; top: 576.5px">right to left</div>
+<div class="t" style="top: 596.6875px; width: 270px; direction: rtl">text</div>
+
+<div class="f" style="top: 635.1875px; height: 34.6875px"></div>
+<div class="l" style="left: 23px; top: 628.1875px">rtl left</div>
+<div class="t" style="top: 648.375px; width: 270px; direction: rtl">text</div>
+
+<div class="f" style="top: 691.875px; height: 23.6875px"></div>
+<div class="l" style="left: 23px; top: 679.875px"><div class="b" style="position: static; width: 40px"></div>block legend</div>
+
+<div class="f" style="top: 732.5625px; height: 34.6875px; width: 338.859375px"></div>
+<div class="l" style="left: 23px; top: 725.5625px">a long legend that is wider than the content</div>
+<div class="t" style="top: 745.75px">short</div>
+
+<div class="f" style="top: 784.25px; height: 59px"></div>
+<div class="l" style="left: 34px; top: 777.25px; width: 124px">half width</div>
+<div style="left: 34px; top: 811.25px">paragraph</div>
+<div style="position: static; height: 839.25px"></div>

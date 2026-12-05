@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 12px; margin: 4px; }
+.cell { display: inline-block; vertical-align: top; width: 190px; margin: 0 4px 4px 0; }
+.mc { columns: 2; column-gap: 8px; border: 2px solid green; }
+.rel { position: relative; }
+.abs { position: absolute; background-color: rgba(0, 0, 255, 0.3); }
+</style>
+<div class=cell><div class=mc><div class=rel>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod.<div class=abs style="top: 10px; left: 20px; width: 40px; height: 20px"></div></div></div></div>
+<div class=cell><div class=mc><div class=rel>Lorem ipsum dolor sit amet, consectetur.<div class=abs style="top: 0; left: 30px; width: 30px">Absolutely positioned text that is taller than the content.</div></div></div></div>
+<div class=cell><div class=mc><div class=rel>Lorem ipsum dolor sit amet, consectetur adipiscing elit.<span class=abs style="width: 50px">static position</span> sed do eiusmod tempor incididunt.</div></div></div>
+<div class=cell><div class=mc style="position: relative">Lorem ipsum dolor sit amet, consectetur adipiscing elit.<div class=abs style="bottom: 0; right: 0; width: 30px; height: 30px"></div></div></div>
+<div class=cell><div class=mc style="height: 80px"><div class=rel>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor.<div class=abs style="top: 30px; left: 10px; width: 50px; height: 60px"></div></div></div></div>
+<div class=cell><div class=mc><div class=rel><p style="margin: 0">Lorem ipsum dolor sit amet.</p><div class=abs style="left: 50px; width: 30px">Absolutely positioned text after a paragraph.</div><p style="margin: 4px 0 0">Consectetur adipiscing elit.</p></div></div></div>
+<div class=cell><div class=mc><div class=rel style="overflow: hidden">Lorem ipsum dolor sit amet, consectetur.<div class=abs style="top: 0; left: 30px; width: 30px">Absolutely positioned text that is taller than the content.</div></div></div></div>
+<div class=cell><div class=mc style="direction: rtl"><div class=rel>Lorem ipsum dolor sit amet, consectetur.<div class=abs style="top: 0; right: 30px; width: 30px">Absolutely positioned text that is taller than the content.</div></div></div></div>
+<div class=cell><div class=mc style="writing-mode: vertical-lr; height: 120px"><div class=rel>Lorem ipsum dolor sit amet.<div class=abs style="left: 0; top: 30px; height: 30px">Absolutely positioned text that is wider than the content.</div></div></div></div>
+<div class=cell><div class=mc><div class=rel>Lorem ipsum dolor sit amet, consectetur.<div class=abs style="top: 0; left: 30px; width: 50px">Outer box.<div class=abs style="top: 14px; left: 10px; width: 30px">Absolutely positioned text in an absolutely positioned box.</div></div></div></div></div>
+<div class=cell><div class=mc><div class=rel>Lorem ipsum dolor sit amet, consectetur adipiscing elit.<div class=abs style="top: 0; left: 20px; width: 60px; overflow: hidden"><div>Clipping box.</div><div><span class=abs style="width: 30px">Absolutely positioned text in a clipping box.</span></div></div></div></div></div>
+<div class=cell><div class=mc><div style="transform: translateX(0)">Lorem ipsum dolor sit amet, consectetur.<div style="position: fixed; top: 0; left: 30px; width: 30px; background-color: rgba(0, 0, 255, 0.3)">Fixed positioned text that is taller than the content.</div></div></div></div>
+<div class=cell><div class=mc><div style="transform: translateX(0); padding-top: 6px"><div style="margin-left: 10px">Lorem ipsum dolor sit amet, consectetur adipiscing elit.<div style="position: fixed; left: 30px; width: 40px; background-color: rgba(255, 0, 0, 0.3)">Fixed positioned text at its static position.</div></div></div></div></div>
+<div class=cell><div class=mc>Lorem ipsum <span class=rel style="border: 1px solid">dolor<span class=abs style="top: 0; left: 10px; width: 30px">Absolutely positioned text in a positioned inline box.</span></span> sit amet.</div></div>
+<div class=cell><div class=mc>Lorem ipsum dolor sit amet, <span class=rel>consectetur adipiscing elit, sed do eiusmod<span class=abs style="top: 4px; right: 0; width: 30px">Positioned from the end.</span></span> tempor.</div></div>
+<div class=cell><div class=mc style="direction: rtl"><p style="margin: 0 6px">Lorem ipsum <span class=rel>dolor sit amet<span class=abs style="top: 2px; left: 0; width: 40px">Absolutely positioned text in rtl.</span></span> consectetur.</p></div></div>

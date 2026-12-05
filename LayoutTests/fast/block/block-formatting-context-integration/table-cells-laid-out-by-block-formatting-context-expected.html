@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<style>
+body { font: 16px/20px sans-serif; }
+table { border: 2px solid blue; margin-bottom: 8px; border-spacing: 4px; width: 500px; }
+td { border: 1px solid green; padding: 3px; background-color: lightyellow; }
+</style>
+<table><tr><td>A cell with less text.</td><td style="vertical-align: middle">Middle</td><td style="vertical-align: bottom; background-color: lightblue">Bottom</td><td style="vertical-align: baseline; font-size: 24px">Base</td><td style="vertical-align: baseline">line</td></tr></table>
+<table style="height: 120px"><tr><td style="height: 50%"><div style="height: 100%; background-color: pink">Percent</div></td><td style="position: relative"><div>Text</div><div style="position: absolute; bottom: 0; right: 0; width: 10px; height: 10px; background-color: orange"></div></td><td style="padding: 8px"></td></tr></table>
+<table><tr><td style="contain: size; contain-intrinsic-block-size: 60px; vertical-align: top">Size contained</td><td style="text-box-trim: trim-both; line-height: 40px; vertical-align: top">Trimmed</td><td style="content-visibility: hidden">Skipped</td><td style="overflow: hidden; height: 30px"><div style="height: 60px; background-color: lavender">Clipped</div></td><td><div style="float: left; width: 30px; height: 50px; background-color: lightgreen"></div>Beside a float</td></tr></table>
+<table style="table-layout: fixed"><tr><td style="width: 100px">Fixed layout cell with text</td><td rowspan="2" style="background-color: lightblue">Spanning two rows</td></tr><tr><td contenteditable></td></tr></table>

@@ -94,6 +94,7 @@ private:
     void layout() override;
 
     bool layoutInlineChildrenWithoutLineLayout();
+    void layoutInlineChildrenWithLineLayout();
     void computePerCharacterLayoutInformation();
 
     void updateFromStyle() final;

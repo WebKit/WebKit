@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<style>
+body { font: 12px/14px monospace; margin: 4px; }
+.c { outline: 1px solid blue; margin-bottom: 6px; width: 260px; position: relative; }
+.a { position: absolute; margin: 0; }
+</style>
+<!-- Absolutely positioned or top-aligned inline form controls with spacers and explicit line breaks instead of block-level and floating ones. -->
+<div class="c"><input type="checkbox" checked class="a" style="left: 2px; top: 0"><input type="radio" class="a" style="left: 20px; top: 18px"><div style="height: 36px"></div>text after</div>
+<div class="c"><input type="checkbox" class="a" style="left: 2px; top: 3px"><input type="radio" checked class="a" style="left: 240px; top: 8px"><div style="padding-left: 16px">text beside floating form<br>controls that wraps around</div>them</div>
+<div class="c" style="height: 40px"><input type="checkbox" checked class="a" style="top: 13px; left: 32px"><input type="color" class="a" style="top: 17px; left: 216px">text</div>
+<div class="c"><input type="checkbox" class="a" style="writing-mode: vertical-rl; left: 2px; top: 0"><div style="height: 15px"></div><span>before </span><input type="checkbox" checked style="writing-mode: vertical-lr"><span> after</span></div>
+<div class="c"><input type="color" class="a" style="width: 80px; left: 0; top: 0"><div style="height: 23px"></div><div style="height: 14px"><input type="color" style="height: 30px; margin: 0; vertical-align: top">after</div></div>

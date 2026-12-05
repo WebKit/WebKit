@@ -1,0 +1,14 @@
+<!DOCTYPE html><html><head><style>
+.root { display: inline-block; height: 150px; margin: 0 6px 6px 0; vertical-align: top; background: lightgray; font-family: monospace; font-size: 10px; }
+.lr { writing-mode: vertical-lr; }
+.rl { writing-mode: vertical-rl; }
+.box { background: lightblue; margin: 4px 0; }
+.sized { block-size: 10px; inline-size: 50px; background: green; }
+</style>
+</head><body><div class="root lr"><div class="box">first line that wraps</div><div class="sized" style="block-size: 20px; inline-size: 30px;"></div><div class="box">last</div></div>
+<div class="root rl"><div class="box">first line that wraps</div><div class="sized" style="block-size: 20px; inline-size: 30px;"></div><div class="box">last</div></div>
+<div class="root rl" dir="rtl"><div class="box">first line that wraps</div><div class="sized" style="block-size: 20px; inline-size: 30px;"></div><div class="box">last</div></div>
+
+
+
+</body></html>

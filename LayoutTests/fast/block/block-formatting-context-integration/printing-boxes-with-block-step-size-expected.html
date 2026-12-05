@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 12px; }
+.st { border-left: 3px solid blue; width: 200px; }
+.pg { margin: 0 -8px; padding: 0 8px; height: 799px; contain: size; overflow: hidden; break-before: page; }
+.pg:first-child { margin-top: -8px; padding-top: 8px; height: 791px; }
+</style>
+<!-- One page-sized box per page, with the step-sized spacing as explicit margins and the boxes split by hand. -->
+<div class=pg><div style="height: 740px"></div><div class=st style="margin-top: 10.5px; height: 60px">Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore. Lorem ipsum dolor</div></div>
+<div class=pg><div class=st>sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore.</div><div class=st style="margin-top: 12px">Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore.</div></div>
+<div class=pg><div style="height: 768px"></div><div class=st style="margin-top: 11.5px; height: 30px">Lorem ipsum dolor sit amet, consectetur</div></div>
+<div class=pg><div class=st>adipiscing elit, sed do eiusmod tempor incididunt ut labore. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore.</div><div style="margin-top: 11.5px">Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore.</div></div>
+<div class=pg><div style="height: 784px"></div></div>
+<div class=pg><div class=st>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore.</div><div style="margin-top: 10.5px">Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore.</div></div>
+<div class=pg><div style="height: 708px"></div><div class=st style="margin-top: 10.5px; height: 90px">Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore. Lorem ipsum dolor sit amet, consectetur</div></div>
+<div class=pg><div class=st>adipiscing elit, sed do eiusmod tempor incididunt ut labore. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore.</div><div style="margin-top: 10.5px">Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore.</div></div>
+<div class=pg><div style="height: 793px"></div></div>
+<div class=pg style="height: 40px"><div class=st>Lorem ipsum</div><div style="margin-top: 9px">Lorem ipsum dolor sit amet.</div></div>
+<script>
+if (window.testRunner)
+    testRunner.setPrinting();
+</script>

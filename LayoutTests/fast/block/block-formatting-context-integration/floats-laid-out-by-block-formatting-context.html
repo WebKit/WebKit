@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<style>
+.container { width: 300px; border: 1px solid; margin-bottom: 5px; font: 12px/16px monospace; }
+.f { float: left; border: 2px solid green; padding: 2px; margin: 3px; }
+.r { float: right; border: 2px solid blue; padding: 2px; }
+.b { height: 10px; background: silver; }
+</style>
+<div class="container"><div class="f"><div class="b" style="width: 50px"></div><div class="b" style="width: 80px"></div></div>text beside the float that wraps around it on a few lines of content</div>
+<div class="container"><div class="f" style="width: 40%"><div class="b"></div><div style="margin: 5px 0">text in the float</div></div><div class="r">right float with text</div>text between the floats</div>
+<div class="container"><div class="f" style="height: 50px"><div class="b" style="width: 30px; height: 50%"></div></div>a float with a definite height</div>
+<div class="container"><div class="f" style="overflow: auto; height: 30px; width: 60px"><div class="b" style="height: 60px"></div></div>a scrolling float</div>
+<div class="container"><div class="f" style="overflow: auto; height: 30px"><div class="b" style="width: 50px; height: 60px"></div></div>a scrolling float that fits its content</div>
+<div class="container"><div class="f"><div class="f"><div class="b" style="width: 20px"></div></div><div class="b" style="width: 40px"></div>nested</div>a nested float</div>
+<div class="container"><div class="f"><div class="b" style="width: 40px; margin-top: 10px"></div><div class="b" style="width: 40px; margin-bottom: 10px"></div></div>margins inside a float do not collapse through it</div>
+<div class="container">text <span class="f" style="display: block"><span class="b" style="display: block; width: 30px"></span>in line</span> a float in inline content and more text after it</div>
+<div class="container"><div class="f" style="align-content: center; height: 40px"><div class="b" style="width: 30px"></div></div>align-content</div>
+<div class="container"><div class="f" style="shape-outside: circle(50%); width: 40px; height: 40px; border-radius: 50%"></div>shape-outside text that wraps along the circle of the float, which takes the space</div>
+<div class="container"><div class="f" style="position: relative"><div class="b" style="width: 30px"></div><div style="position: absolute; top: 0; left: 40px; width: 10px; height: 10px; background: orange"></div></div>an out-of-flow box in a float</div>
+<div class="container" style="writing-mode: vertical-rl; height: 100px; width: auto"><div class="f"><div class="b" style="width: 10px; height: 30px"></div></div>vertical text</div>

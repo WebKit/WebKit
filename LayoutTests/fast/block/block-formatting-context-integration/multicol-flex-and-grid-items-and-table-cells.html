@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<style>
+body { font: 16px/20px sans-serif; }
+.flex, .grid { width: 500px; border: 2px solid blue; margin-bottom: 8px; }
+.flex { display: flex; align-items: flex-start; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; }
+.columns { columns: 2; column-gap: 10px; border: 1px solid green; margin: 3px; flex: 1; }
+table { border: 2px solid blue; width: 500px; margin-bottom: 8px; }
+</style>
+<div class="flex"><div class="columns">One two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen.</div><div class="columns" style="height: 60px; column-fill: auto">One two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen.</div></div>
+<div class="flex" style="flex-direction: column; height: 120px; align-items: stretch"><div class="columns" style="flex: 1; column-fill: auto">Filling the height its flex container gives it: one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty.</div></div>
+<div class="grid" style="grid-template-rows: 80px"><div class="columns">A grid item with columns: one two three four five six seven eight nine ten eleven twelve.</div><div class="columns"><div>Before</div><div style="column-span: all; background-color: lightblue">Spanner</div><div>After the spanner with more text.</div></div></div>
+<table><tr><td class="columns" style="display: table-cell">A table cell with columns: one two three four five six seven eight nine ten eleven twelve thirteen fourteen.</td><td>Beside</td></tr></table>

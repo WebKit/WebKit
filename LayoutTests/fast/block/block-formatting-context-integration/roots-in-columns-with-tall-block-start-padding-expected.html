@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<style>
+.outer { display: inline-block; vertical-align: top; position: relative; width: 300px; height: 100px; border: 1px solid; margin: 0 0 8px 8px; }
+.outer > * { position: absolute; box-sizing: border-box; }
+.g { width: 145px; border: 1px solid green; }
+.b { border: 1px solid blue; }
+</style>
+<!-- Absolutely positioned boxes replace the column fragments: the sliced green box in each column and the blue box in the second column. -->
+<div class=outer>
+<div class=g style="left: 0; top: 0; height: 100px; border-bottom: none"></div><div class=g style="left: 155px; top: 0; height: 62px; border-top: none"></div><div class=b style="left: 156px; top: 31px; width: 16px; height: 30px"></div><span style="left: 160px; top: 37px; line-height: 18px">x</span>
+</div>
+<div class=outer>
+<div class=g style="left: 0; top: 0; height: 100px; border-bottom: none"></div><div class=g style="left: 155px; top: 0; height: 94px; border-top: none"></div><div class=b style="left: 156px; top: 61px; width: 143px; height: 32px"></div><span style="left: 157px; top: 62px; line-height: 18px">x</span>
+</div>

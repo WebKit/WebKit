@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<style>
+body { margin: 0; }
+div { position: absolute; box-sizing: border-box; }
+.t { white-space: pre; font: normal 400 16px sans-serif; }
+</style>
+<!-- Static snapshot: every box fragment and line is an absolutely positioned box, no columns. -->
+<div style="left:0;top:0;width:800px;height:600px;overflow:hidden">
+<div style="left:8px;top:8px;width:364px;height:64px;border-top:2px solid rgb(0, 0, 255);border-right:2px solid rgb(0, 0, 255);border-bottom:2px solid rgb(0, 0, 255);border-left:2px solid rgb(0, 0, 255)"></div>
+<div style="left:8px;top:80px;width:364px;height:84px;border-top:2px solid rgb(0, 0, 255);border-right:2px solid rgb(0, 0, 255);border-bottom:2px solid rgb(0, 0, 255);border-left:2px solid rgb(0, 0, 255)"></div>
+<div style="left:8px;top:172px;width:364px;height:64px;border-top:2px solid rgb(0, 0, 255);border-right:2px solid rgb(0, 0, 255);border-bottom:2px solid rgb(0, 0, 255);border-left:2px solid rgb(0, 0, 255)"></div>
+<div style="left:8px;top:244px;width:364px;height:104px;border-top:2px solid rgb(0, 0, 255);border-right:2px solid rgb(0, 0, 255);border-bottom:2px solid rgb(0, 0, 255);border-left:2px solid rgb(0, 0, 255)"></div>
+<div style="left:8px;top:356px;width:364px;height:44px;border-top:2px solid rgb(0, 0, 255);border-right:2px solid rgb(0, 0, 255);border-bottom:2px solid rgb(0, 0, 255);border-left:2px solid rgb(0, 0, 255)"></div>
+<div style="left:8px;top:408px;width:364px;height:74px;border-top:2px solid rgb(0, 0, 255);border-right:2px solid rgb(0, 0, 255);border-bottom:2px solid rgb(0, 0, 255);border-left:2px solid rgb(0, 0, 255)"></div>
+<div style="left:10px;top:425px;width:360px;height:20px;background-color:rgb(255, 165, 0)"></div>
+<div class=t style="left:10px;top:425px;line-height:20px">Spanner</div>
+<div style="left:10px;top:10px;width:50px;height:50px;background-color:rgb(0, 128, 0)"></div>
+<div class=t style="left:64px;top:10px;line-height:20px">Text beside a</div>
+<div class=t style="left:64px;top:30px;line-height:20px">float in the first</div>
+<div class=t style="left:64px;top:50px;line-height:20px">column, which</div>
+<div class=t style="left:195px;top:10px;line-height:20px">goes on in the second</div>
+<div class=t style="left:195px;top:30px;line-height:20px">column after the float.</div>
+<div style="left:125px;top:82px;width:60px;height:80px;background-color:rgb(144, 238, 144)"></div>
+<div style="left:310px;top:82px;width:60px;height:60px;background-color:rgb(144, 238, 144)"></div>
+<div class=t style="left:125px;top:82px;line-height:20px">A float</div>
+<div class=t style="left:125px;top:102px;line-height:20px">with text</div>
+<div class=t style="left:125px;top:122px;line-height:20px">in it that</div>
+<div class=t style="left:125px;top:142px;line-height:20px">breaks</div>
+<div class=t style="left:310px;top:82px;line-height:20px">across</div>
+<div class=t style="left:310px;top:102px;line-height:20px">the</div>
+<div class=t style="left:310px;top:122px;line-height:20px">columns</div>
+<div class=t style="left:10px;top:82px;line-height:20px">Text beside it.</div>
+<div style="left:10px;top:174px;width:175px;height:20px;background-color:rgb(255, 192, 203)"></div>
+<div style="left:10px;top:174px;width:30px;height:60px;background-color:rgb(128, 0, 128)"></div>
+<div style="left:195px;top:174px;width:30px;height:60px;background-color:rgb(128, 0, 128)"></div>
+<div class=t style="left:10px;top:194px;line-height:20px">After a block whose</div>
+<div class=t style="left:10px;top:214px;line-height:20px">content overflows it.</div>
+<div style="left:10px;top:246px;width:175px;height:20px;background-color:rgb(255, 192, 203)"></div>
+<div style="left:10px;top:246px;width:30px;height:100px;background-color:rgb(128, 0, 128)"></div>
+<div style="left:195px;top:246px;width:30px;height:100px;background-color:rgb(128, 0, 128)"></div>
+<div style="left:10px;top:358px;width:175px;height:30px;background-color:rgb(255, 192, 203)"></div>
+<div style="left:10px;top:358px;width:175px;height:30px;overflow:hidden"><div style="left:0px;top:0px;width:30px;height:40px;background-color:rgb(128, 0, 128)"></div></div>
+<div class=t style="left:195px;top:358px;line-height:20px">After a block that clips</div>
+<div class=t style="left:195px;top:378px;line-height:20px">its overflow.</div>
+<div style="left:10px;top:410px;width:175px;height:15px;background-color:rgb(255, 192, 203)"></div>
+<div style="left:195px;top:410px;width:175px;height:15px;background-color:rgb(255, 192, 203)"></div>
+<div style="left:10px;top:445px;width:175px;height:0px;background-color:rgb(255, 192, 203)"></div>
+<div style="left:10px;top:410px;width:30px;height:15px;background-color:rgb(128, 0, 128)"></div>
+<div style="left:195px;top:410px;width:30px;height:15px;background-color:rgb(128, 0, 128)"></div>
+<div style="left:10px;top:445px;width:30px;height:35px;background-color:rgb(128, 0, 128)"></div>
+<div style="left:195px;top:445px;width:30px;height:35px;background-color:rgb(128, 0, 128)"></div>
+<div class=t style="left:10px;top:445px;line-height:20px">After the spanner.</div>
+</div>

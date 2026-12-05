@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<style>
+div { position: absolute; left: 0; width: 300px; }
+.root { left: 8px; background: lightgray; }
+.root div { background: rgba(0, 128, 0, 0.2); }
+</style>
+<!-- Margins replaced by absolutely positioned boxes at the offsets the margins give. -->
+<div class="root" style="top: 8px; height: 140px">
+  <div style="top: 0; height: 10px"></div>
+  <div style="top: 40px; height: 75px"><div style="top: 25px; height: 10px"></div></div>
+  <div style="top: 130px; height: 10px"></div>
+</div>
+<div class="root" style="top: 158px; height: 60px">
+  <div style="top: 20px; height: 40px"><div style="top: 0; height: 40px"><div style="top: 30px; height: 10px"></div></div></div>
+</div>
+<div class="root" style="top: 228px; height: 135px">
+  <div style="top: 0; height: 10px"></div>
+  <div style="top: 30px; height: 0"></div>
+  <div style="top: 60px; height: 10px"></div>
+  <div style="top: 85px; height: 25px"><div style="top: 25px; height: 0"></div></div>
+  <div style="top: 125px; height: 10px"></div>
+</div>
+<div class="root" style="top: 373px; height: 110px">
+  <div style="top: 0; height: 65px"><div style="top: 0; height: 10px"></div><div style="top: 10px; height: 55px"><div style="top: 0; height: 5px"></div></div></div>
+  <div style="top: 100px; height: 10px"></div>
+</div>

@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<style>
+body { font: 12px/14px monospace; margin: 4px; }
+input { appearance: base; width: 30px; height: 30px; border: 2px solid; margin: 4px; vertical-align: top; }
+input::checkmark { font: 20px/30px monospace; }
+.text:checked::checkmark { content: "x" / ""; }
+.wide::checkmark { display: inline-block; width: 20px; background-color: rgba(0, 128, 0, 0.3); }
+.padded::checkmark { padding: 4px; background-color: rgba(255, 165, 0, 0.4); }
+select { appearance: base-select; font: 12px monospace; margin: 4px; vertical-align: top; }
+select::picker-icon { background-color: rgba(0, 0, 255, 0.2); padding: 0 3px; }
+</style>
+<div>
+<input type="checkbox" checked>
+<input type="checkbox" class="text" checked>
+<input type="radio" checked>
+<input type="checkbox" class="wide" checked>
+<input type="checkbox" class="padded" checked>
+<input type="checkbox">
+text after
+</div>
+<div><select><option>first option</option><option>second</option></select> after the select</div>
+<div style="width: 200px"><span>before </span><input type="checkbox" class="padded text" checked><span> after the checkbox in a line that wraps</span></div>

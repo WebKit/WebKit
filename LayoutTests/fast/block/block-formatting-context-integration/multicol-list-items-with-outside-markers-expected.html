@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<style>
+body { font: 12px/14px monospace; margin: 4px 30px; }
+.c { width: 360px; outline: 1px solid blue; margin-bottom: 6px; }
+/* Columns are flex items; the marker comes from the list item holding the line it sits beside. Column content
+   paints over markers, so the green box is positioned. */
+.cols { display: flex; gap: 10px; }
+.cols > div { flex: 1 0 0; }
+.cols > .third { flex: none; width: 106.65625px; }
+.li { display: list-item; }
+</style>
+<div class="c"><ul style="margin: 0; padding-left: 20px"><li><div class=cols><div>multi-column list item text that flows into</div><div>the second column</div></div></li></ul></div>
+<div class="c"><ol style="margin: 0; padding-left: 20px"><li><div class=cols><div class=third>numbered item in three</div><div class=third>columns that wrap</div><div class=third></div></div></li><li><div class=cols><div>second numbered item</div><div>in columns</div></div></li></ol></div>
+<div class="c"><ul style="margin: 0; padding-left: 20px"><div class=cols><div class=li style="list-style-position: inside">inside marker in a</div><div>multi-column list item</div></div></ul></div>
+<div class="c"><ul style="margin: 0; padding-left: 20px"><div style="height: 20px"></div><div style="height: 10px; background-color: tan"></div><div class=cols><div class=li>marker beside the line</div><div>after the spanner</div></div></ul></div>
+<div class="c"><ul style="margin: 0; padding-left: 20px"><div class=cols><div style="position: relative; height: 30px; background-color: rgba(0, 128, 0, 0.3)"></div><div class=li>line in the second column</div></div></ul></div>

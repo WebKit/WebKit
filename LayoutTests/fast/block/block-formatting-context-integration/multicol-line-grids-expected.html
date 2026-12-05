@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<style>
+body { margin: 0; font-family: -apple-system; font-size: 10px; line-height: 12px; }
+.mc { width: 300px; height: 120px; border: 1px solid; margin: 0 6px 6px 0; float: left; position: relative; }
+/* No columns or line grid: each column's lines are placed at the offsets the grid snaps them to. */
+.mc > div { position: absolute; width: 96px; line-height: 14px; }
+.mc > .f { width: 30px; height: 30px; background-color: rgba(0, 128, 0, 0.3); }
+</style>
+<div class=mc><div style="top: 14px">Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore. Lorem</div><div style="left: 102px; top: 0.21875px">ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore.<br>Lorem ipsum dolor sit amet,</div><div style="left: 204px; top: 0.21875px">consectetur adipiscing elit.</div></div>
+<div class=mc><div style="top: 56px">Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed</div><div style="left: 102px; top: 0.21875px">do eiusmod tempor incididunt ut labore. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut</div><div style="left: 204px; top: 0.21875px">labore.</div></div>
+<div class=mc><div style="top: 5px">Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore. Lorem ipsum dolor sit</div><div style="left: 102px; top: 4.984375px">amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed</div><div style="left: 204px; top: 4.984375px">do eiusmod tempor incididunt ut labore.</div></div>
+<div class=mc><div class=f></div><div style="top: 0.21875px"><div style="margin-left: 30px">Lorem ipsum<br>dolor sit<br>amet,</div>consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore. Lorem</div><div style="left: 102px; top: 0.21875px">ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore.</div></div>
+<div class=mc><div style="top: 0.21875px">Lorem ipsum dolor sit amet, consectetur adipiscing elit.</div><div style="top: 70.21875px">Lorem ipsum dolor sit amet, consectetur</div><div style="left: 102px; top: 0.21875px">adipiscing elit, sed do eiusmod tempor incididunt ut labore. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor</div><div style="left: 204px; top: 0.21875px">incididunt ut labore.</div></div>
+<div class=mc><div style="top: 5.21875px">Lorem ipsum dolor sit amet, consectetur adipiscing elit.</div><div style="top: 75.21875px">Lorem ipsum dolor sit amet, consectetur</div><div style="left: 102px; top: 0.21875px">adipiscing elit, sed do eiusmod tempor incididunt ut labore.</div><div style="left: 102px; top: 70.21875px">Lorem ipsum dolor sit amet, consectetur</div><div style="left: 204px; top: 0.21875px">adipiscing elit, sed do eiusmod tempor incididunt ut labore.</div></div>

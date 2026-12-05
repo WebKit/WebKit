@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<style>
+body { margin: 0; }
+.b, .t, .c { position: absolute; box-sizing: border-box; }
+.t { white-space: pre; }
+.c { overflow: hidden; }
+.t { font: 9px/10px sans-serif; }
+</style>
+<!-- Every line placed at its snapped position with absolute positioning instead of a line grid. -->
+<div class=b style="left: 4px; top: 4px; width: 260px; height: 315.75px; border: 2px solid #000000"></div>
+<div class=b style="left: 9px; top: 54.0625px; width: 250px; height: 52px; border-top: 3px solid #008000"></div>
+<div class=t style="left: 9px; top: 16.5625px">first</div>
+<div class=t style="left: 9px; top: 35.5625px">second</div>
+<div class=t style="left: 9px; top: 72.5625px">after a border</div>
+<div class=t style="left: 9px; top: 91.5625px">two</div>
+<div class=t style="left: 9px; top: 111.0625px; font: 20px/23px sans-serif">contain</div>
+<div class=t style="left: 9px; top: 148.5625px">margins collapse through</div>
+<div class=t style="left: 9px; top: 170.5625px">not snapped</div>
+<div class=t style="left: 9px; top: 189.5625px">two</div>
+<div class=t style="left: 9px; top: 224.40625px">inline</div>
+<div class=t style="left: 9px; top: 262.40625px">block in inline</div>
+<div class=t style="left: 9px; top: 300.25px">after</div>
+<div class=t style="left: 7px; top: 332.3125px">cell on c</div>
+<div class=t style="left: 7px; top: 358.3125px">back on a</div>
+<div class=t style="left: 7px; top: 381.3125px">two</div>
+<div class=t style="left: 4px; top: 408.375px">snapped</div>
+<div class=t style="left: 4px; top: 424.4375px">size containment</div>
+<div class=t style="left: 4px; top: 435.4375px">has a grid of its own</div>
+<div class=t style="left: 4px; top: 463.4375px">on a</div>
+<div class=t style="left: 4px; top: 488.5px">on b</div>
+<div class=t style="left: 4px; top: 503.5px">b</div>
+<div class=t style="left: 4px; top: 532.5px">back on a</div>
+<div class=t style="left: 4px; top: 555.5px">a</div>
+<div class=t style="left: 4px; top: 570.5625px">own grid c</div>
+<div class=t style="left: 4px; top: 583.5625px">c</div>
+<div class=b style="left: 275px; top: 181.125px; width: 250px; height: 36px; border-top: 1px solid #000000"></div>
+<div class=b style="left: 275px; top: 329.25px; width: 20px; height: 25px; background-color: #008000"></div>
+<div class=t style="left: 275px; top: 13.5625px">snapped</div>
+<div class=c style="left: 275px; top: 30.0625px; width: 250px; height: 42px"><div class=t style="left: 0; top: 4.5625px">a scroll container</div></div>
+<div class=c style="left: 275px; top: 30.0625px; width: 250px; height: 42px"><div class=t style="left: 0; top: 23.5625px">has a grid of its own</div></div>
+<div class=t style="left: 275px; top: 107.625px">text</div>
+<div class=t style="left: 292px; top: 88.625px">an inline-block</div>
+<div class=t style="left: 292px; top: 107.625px">too</div>
+<div class=t style="left: 275px; top: 145.625px">a flow-root</div>
+<div class=t style="left: 275px; top: 164.625px">is in the grid</div>
+<div class=c style="left: 275px; top: 182.125px; width: 250px; height: 35px"><div class=t style="left: 0; top: 20.5px">so is overflow: hidden</div></div>
+<div class=t style="left: 282px; top: 229.6875px">before a table</div>
+<div class=t style="left: 286px; top: 252.75px">cell on b</div>
+<div class=t style="left: 286px; top: 265.75px">two</div>
+<div class=t style="left: 286px; top: 288.75px">back on the grid</div>
+<div class=t style="left: 286px; top: 307.75px">two</div>
+<div class=t style="left: 275px; top: 373.75px">below the float</div>
+<div class=t style="left: 275px; top: 392.75px">two</div>
+<div class=c style="left: 425px; top: 25px; width: 60.53125px; height: 38.0625px; overflow: auto"><div class=t style="left: 0; top: 4.5625px">out-of-flow</div><div class=t style="left: 0; top: 23.5625px">scroll container</div></div>
+<div class=t style="left: 277px; top: 419.8125px">text beside</div>
+<div class=t style="left: 425px; top: 438.75px">out-of-flow</div>
+<div class=t style="left: 425px; top: 457.75px">two</div>
+<div class=t style="left: 547px; top: 9.71875px; font: 14px/16px sans-serif">positioned</div>
+<div class=t style="left: 547px; top: 34.71875px">inner</div>
+<div class=t style="left: 547px; top: 55.71875px">two</div>
+<div class=b style="left: 610px; top: 93px; width: 38px; height: 100px; border-right: 2px solid #000000"></div>
+<div class=t style="left: 671.5px; top: 93px; writing-mode: vertical-rl">vertical-rl</div>
+<div class=t style="left: 652.5px; top: 93px; writing-mode: vertical-rl">two</div>
+<div class=t style="left: 614.5px; top: 93px; writing-mode: vertical-rl">after a border</div>
+<div class=t style="left: 574.5px; top: 96px; writing-mode: vertical-rl">cell</div>
+<div class=t style="left: 555.5px; top: 96px; writing-mode: vertical-rl">two</div>
+<div class=b style="left: 605px; top: 204px; width: 38px; height: 100px; border-left: 2px solid #000000"></div>
+<div class=t style="left: 555.5px; top: 204px; writing-mode: vertical-lr">vertical-lr</div>
+<div class=t style="left: 590.5px; top: 204px; writing-mode: vertical-lr">two</div>
+<div class=t style="left: 611.5px; top: 204px; writing-mode: vertical-lr">after a border</div>
+<div class=t style="left: 548px; width: 120px; top: 340.5px; direction: rtl">right to left</div>
+<div class=t style="left: 548px; width: 120px; top: 359.5px; direction: rtl">two</div>
+<div class=t style="left: 547px; top: 503.5625px">float</div>
+<div class=t style="left: 547px; top: 522.5625px">two</div>
+<div class=t style="left: 547px; top: 409.5625px">no name</div>
+<div class=t style="left: 547px; top: 428.5625px">still snaps</div>
+<div class=t style="left: 547px; top: 465.5625px">flow-root</div>

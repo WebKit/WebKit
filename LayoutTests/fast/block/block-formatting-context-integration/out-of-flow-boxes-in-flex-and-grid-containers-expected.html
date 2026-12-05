@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<style>
+.roots { display: flex; flex-wrap: wrap; gap: 10px; align-items: start; }
+.root { display: flow-root; position: relative; width: 200px; height: 70px; background: lightgray; font-family: monospace; font-size: 10px; line-height: 12px; }
+.f { height: 40px; padding: 5px; background: silver; }
+.g { padding: 4px; background: silver; }
+.a { position: absolute; background: rgba(0, 128, 0, 0.6); }
+</style>
+<!-- Plain blocks replace the flex and grid containers, and the out-of-flow boxes have explicit offsets and sizes. -->
+<div class="roots">
+<div class="root"><div class="f"><div style="padding: 14px 0 0 82.984375px">item</div></div><div class="a" style="left: 10px; top: 5px; width: 30.015625px; height: 12px">inset</div></div>
+<div class="root"><div class="f"></div><div class="a" style="left: 20px; top: 10px; width: 160px; height: 50px">all insets</div></div>
+<div class="root"><div class="f"></div><div class="a" style="left: 150px; top: 50px; width: 50px; height: 20px"></div></div>
+<div class="root"><div class="f"></div><div class="a" style="left: 0; top: 0; width: 80px; height: 12px">percentage</div></div>
+<div class="root"><div style="padding: 10px"><div class="f"></div></div><div class="a" style="left: 163.984375px; top: 0; width: 36.015625px; height: 12px">deeper</div></div>
+<div class="root" dir="rtl"><div class="f"></div><div class="a" style="left: 118.984375px; top: 3px; width: 78.015625px; height: 12px">right to left</div></div>
+<div class="root"><div class="g"><div>a</div></div><div class="a" style="left: 4px; top: 4px; width: 90.015625px; height: 12px">static position</div></div>
+<div class="root"><div class="g" style="margin-left: 30px"><div>a</div></div><div class="a" style="left: 34px; top: 2px; width: 78.015625px; height: 12px">inline static</div></div>
+<div class="root"><div class="g"></div><div class="a" style="left: 5px; top: 53px; width: 60.015625px; height: 12px">grid inset</div></div>
+<div class="root" dir="rtl"><div class="g"><div>a</div></div><div class="a" style="left: 117.984375px; top: 4px; width: 78.015625px; height: 12px">right to left</div></div>
+</div>

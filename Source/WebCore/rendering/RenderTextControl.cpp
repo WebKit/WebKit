@@ -121,28 +121,37 @@ RenderBox::LogicalExtentComputedValues RenderTextControl::computeLogicalHeight(L
         return logicalHeightExtent;
     }
 
-    if (CheckedPtr innerTextBox = innerText->renderBox()) {
-        LayoutUnit nonContentHeight = innerTextBox->borderAndPaddingLogicalHeight() + innerTextBox->marginLogicalHeight();
-        logicalHeight = computeControlLogicalHeight(innerTextBox->lineHeight(), nonContentHeight);
-
-        // We are able to have a horizontal scrollbar if the overflow style is scroll, or if its auto and there's no word wrap.
-        auto shouldIncludeScrollbarHeight = [&] {
-            auto& style = this->style();
-            auto isHorizontalWritingMode = this->isHorizontalWritingMode();
-            return (isHorizontalWritingMode && style.overflowX() == Overflow::Scroll) || (!isHorizontalWritingMode && style.overflowY() == Overflow::Scroll);
-        };
-        if (shouldIncludeScrollbarHeight())
-            logicalHeight += scrollbarThickness();
-        
+    if (auto contentLogicalHeight = intrinsicContentLogicalHeight()) {
+        logicalHeight = *contentLogicalHeight;
         // FIXME: The logical height of the inner text box should have been added
         // before calling computeLogicalHeight to avoid this hack.
         if (CheckedPtr flexContainer = dynamicDowncast<RenderFlexibleBox>(parent()))
             flexContainer->setFlexItemContentLogicalHeightFromLayout(*this, logicalHeight);
-        
+
         logicalHeight += borderAndPaddingLogicalHeight();
     }
 
     return RenderBox::computeLogicalHeight(logicalHeight, logicalTop);
+}
+
+std::optional<LayoutUnit> RenderTextControl::intrinsicContentLogicalHeight() const
+{
+    auto innerText = innerTextElement();
+    CheckedPtr innerTextBox = innerText ? innerText->renderBox() : nullptr;
+    if (!innerTextBox || style().fieldSizing() == FieldSizing::Content)
+        return { };
+    LayoutUnit nonContentHeight = innerTextBox->borderAndPaddingLogicalHeight() + innerTextBox->marginLogicalHeight();
+    auto logicalHeight = computeControlLogicalHeight(innerTextBox->lineHeight(), nonContentHeight);
+
+    // We are able to have a horizontal scrollbar if the overflow style is scroll, or if its auto and there's no word wrap.
+    auto shouldIncludeScrollbarHeight = [&] {
+        auto& style = this->style();
+        auto isHorizontalWritingMode = this->isHorizontalWritingMode();
+        return (isHorizontalWritingMode && style.overflowX() == Overflow::Scroll) || (!isHorizontalWritingMode && style.overflowY() == Overflow::Scroll);
+    };
+    if (shouldIncludeScrollbarHeight())
+        logicalHeight += scrollbarThickness();
+    return logicalHeight;
 }
 
 void RenderTextControl::hitInnerTextElement(HitTestResult& result, const LayoutPoint& pointInContainer, const LayoutPoint& accumulatedOffset)

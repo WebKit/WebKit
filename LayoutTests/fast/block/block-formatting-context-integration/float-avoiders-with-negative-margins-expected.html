@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<style>
+body { font: 10px/12px monospace; }
+.root { display: inline-block; vertical-align: top; position: relative; width: 240px; height: 30px; border: 1px solid; margin: 0 2px 4px 0; }
+.root > * { position: absolute; left: 0; top: 0; }
+.left { width: 60px; height: 30px; background: orange; }
+.root > .right { left: 200px; width: 40px; height: 45px; background: tan; }
+.avoider { overflow: hidden; height: 12px; background: lightblue; }
+</style>
+<!-- Float avoiders replaced by absolutely positioned boxes at their final offsets; the box overlapping the float paints its background below it and its text above it. -->
+<div class="root" style="height: 42px"><div class="left"></div><div class="avoider" style="left: -20px; top: 30px; width: 260px">negative start beside a float</div></div>
+<div class="root" style="height: 42px"><div class="avoider" style="left: -20px; width: 260px">negative start without floats</div><div class="left" style="top: 12px"></div></div>
+<div class="root" style="height: 57px"><div class="right"></div><div class="avoider" style="top: 45px; width: 260px">negative end beside a right float</div></div>
+<div class="root" style="height: 57px"><div class="left"></div><div class="right"></div><div class="avoider" style="left: -10px; top: 45px; width: 260px">negative both beside two floats that wraps</div></div>
+<div class="root"><div class="left"></div><div class="avoider" style="left: 60px; width: 150px">fixed width negative</div></div>
+<div class="root" style="height: 42px"><div class="left"></div><div class="avoider" style="left: -30px; top: 30px; width: 200px">too wide negative</div></div>
+<div class="root" style="height: 45px"><div class="right"></div><div class="avoider" style="left: -10px; width: 180px">fits with negative start</div></div>
+<div class="root" style="height: 42px"><div class="left"></div><div class="avoider" style="left: -2px; top: 30px; width: 242px">calc margin</div></div>
+<div class="root"><div class="left"></div><div class="avoider" style="left: 72.390625px; width: 167.609375px">calc past the float</div></div>
+<div class="root"><div class="left"></div><div class="avoider" style="left: 80px; width: 160px">margin past the float</div></div>
+<div class="root" style="height: 42px"><div class="left"></div><div class="avoider" style="top: 30px; width: 290px">negative end beside left float</div></div>
+<div class="root"><div class="left"></div><table style="left: 60px; background: lightgreen"><tr><td>table negative</td></tr></table></div>
+<div class="root" style="height: 57px; direction: rtl"><div class="right"></div><div class="avoider" style="top: 45px; width: 260px">rtl negative start</div></div>
+<div class="root"><div class="left"></div><div class="avoider" style="left: 60px; width: 100px; height: 24px">negative and auto</div></div>
+<div class="root"><div class="avoider" style="left: 40px; width: 200px"></div><div class="left"></div><div style="left: 40px; width: 200px">float with negative margin</div></div>

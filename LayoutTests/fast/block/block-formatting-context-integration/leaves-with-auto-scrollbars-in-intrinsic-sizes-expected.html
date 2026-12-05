@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<style>
+.root { margin-bottom: 5px; height: 39px; }
+.box { background: green; width: 25px; }
+.scroller { height: 39px; overflow: auto; }
+.content { width: 10px; height: 40px; background: orange; }
+</style>
+<!-- Plain scrollers in boxes with the fixed resolved width instead of intrinsic widths that include the scrollbar. -->
+<div class="root"><div class="box"><div class="scroller"><div class="content"></div></div></div></div>
+<div class="root"><div class="box"><div class="scroller"><div class="content"></div></div></div></div>
+<div class="root"></div>
+<div class="root"><div class="box"><div class="scroller"><div class="content"></div></div></div></div>

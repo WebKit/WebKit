@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<style>
+body { font: 10px monospace; }
+.root { display: flow-root; width: 250px; height: 60px; border: 1px solid; margin-bottom: 4px; }
+.m { overflow: hidden; white-space: nowrap; height: 12px; border: 2px solid green; padding: 3px; }
+.b { background: lightblue; }
+</style>
+<!-- Out-of-flow marquees replaced with in-flow clipping blocks of explicit sizes. -->
+<div class="root"><div class="m" style="width: 114.03125px">out-of-flow marquee</div></div>
+<div class="root"><div class="m" style="width: 240px">out-of-flow marquee text that is long enough to overflow the box</div></div>
+<div class="root"><div class="m" style="width: 220px; margin-left: 10px">left and right</div></div>
+<div class="root"><div class="m" style="width: 0">min-content</div></div>
+<div class="root"><div class="m" style="width: 306.0625px">behavior none out-of-flow marquee text that is long</div></div>
+<div class="root"><div class="m" style="width: 240px; height: 40px; white-space: normal">vertical out-of-flow marquee text that wraps</div></div>
+<div class="root"><div class="m" style="width: 66.015625px; height: 24px; margin-left: 173.984375px"><div class="b">block child</div><div class="b" style="width: 50px">fixed</div></div></div>
+<div class="root" style="direction: rtl"><div class="m" style="width: 120.03125px">rtl containing block</div></div>
+<div class="root">text before <div class="m" style="width: 156.03125px">static position after text</div></div>

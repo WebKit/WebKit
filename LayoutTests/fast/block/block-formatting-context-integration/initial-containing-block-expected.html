@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html style="margin: 4px 6px; padding: 2px; border: 2px solid; height: 180px">
+<style>
+body { font: 10px/12px monospace; margin: 0; }
+div, iframe { position: absolute; }
+iframe { width: 140px; height: 90px; border: 1px solid; }
+.a { background: lightblue; }
+.f { background: lightgreen; will-change: transform; }
+</style>
+<!-- Explicit sizes replace the percentages of the initial containing block, and explicit offsets replace the static, inset
+     and auto margin positions of the absolutely positioned and fixed boxes, here and in the frames. The fixed boxes'
+     replacements keep compositing layers so their text rasterizes the same way. -->
+<body>
+<div style="left: 13px; top: 13px; width: 759px; height: 20px; background: lightgray">block</div>
+<div style="left: 13px; top: 38px">text after</div>
+<div class=a style="left: 43px; top: 38px">static abs</div>
+<div class=a style="left: 10px; top: 330px; width: 117.75px; height: 30px">abs</div>
+<div class=a style="left: 352.5px; top: 370px; width: 80px; height: 15px">auto margins</div>
+<div class=a style="left: 689.984375px; top: 400px">fit-content abs</div>
+<div class=a style="left: 200px; top: 560px; width: 40px; height: 60px">overflow</div>
+<div class=f style="left: 696.5px; top: 560px; width: 78.5px; height: 30px">fixed</div>
+<div class=f style="left: 362.5px; top: 492.5px; width: 60px; height: 15px">centered</div>
+<div class=f style="left: 13px; top: 50px">static fixed</div>
+<iframe style="left: 15px; top: 122px" srcdoc="<style>body { margin: 0; font: 10px/12px monospace; } div { position: absolute; direction: rtl; }</style><div style='left: 76px; top: 4px; width: 60px; background: lightgray'>block</div><div style='left: 106px; top: 16px; width: 30px; background: lightblue'>abs</div><div style='left: 5px; top: 73px; background: lightgreen; will-change: transform'>fixed</div><div style='left: 104.984375px; top: 40px; background: lightblue'>right</div>"></iframe>
+<iframe style="left: 167px; top: 122px" srcdoc="<style>body { margin: 0; font: 10px/12px monospace; } div { position: absolute; writing-mode: vertical-rl; width: 12px; }</style><div style='left: 124px; top: 4px; height: 50px; background: lightgray'>block</div><div style='left: 112px; top: 4px; height: 30px; background: lightblue'>abs</div><div style='left: 5px; top: 54.984375px; background: lightgreen; will-change: transform'>fixed</div>"></iframe>
+<iframe style="left: 319px; top: 122px" srcdoc="<style>body { margin: 0; font: 10px/12px monospace; } div { position: absolute; direction: rtl; }</style><div style='left: 86px; top: 4px; width: 50px; background: lightgray'>block</div><div style='left: 117.984375px; top: 16px; background: lightblue'>abs</div><div style='left: 105.984375px; top: 5px; background: lightgreen; will-change: transform'>fixed</div>"></iframe>
+<iframe style="left: 471px; top: 122px" srcdoc="<style>html { background: lightgray; } body { margin: 0; font: 10px/12px monospace; } div { position: absolute; }</style><div style='left: 10px; top: 5px; width: 120px; height: 58px; box-sizing: border-box; border: 2px solid'></div><div style='left: 15px; top: 10px; width: 110px; height: 13.5px; background: lightblue'>half</div><div style='left: 121.984375px; top: 78px; background: lightgreen'>abs</div>"></iframe>
+<iframe style="left: 623px; top: 122px" srcdoc="<style>body { margin: 0; font: 10px/12px monospace; } div { position: absolute; }</style><div style='left: 10px; top: 15px; width: 100px; height: 18px; border: 2px solid'></div><div style='left: 15px; top: 20px; width: 94px; background: lightgray'>abs html</div><div style='left: 93.984375px; top: 23px; background: lightblue'>abs</div>"></iframe>
+<iframe style="left: 15px; top: 218px" srcdoc="<style>body { margin: 0; font: 10px/12px monospace; } div { position: absolute; }</style><div style='left: 26px; top: 53px; width: 100px; border: 2px solid'><div style='position: static; padding: 3px'><div style='position: static; background: lightgray'>fixed html</div></div></div>"></iframe>
+<iframe style="left: 167px; top: 218px" srcdoc="<style>html { background: lightgray; } body { margin: 0; font: 10px/12px monospace; } div { position: absolute; }</style><div style='left: 5px; top: 5px; width: 126px; height: 76px; border: 2px solid'></div><div style='left: 15px; top: 15px'>quirks</div>"></iframe>
+<iframe style="left: 319px; top: 218px" srcdoc="<style>html { background: lightgray; } body { margin: 0; font: 10px/12px monospace; } div { position: absolute; }</style><div style='left: 5px; top: 5px; width: 126px; height: 76px; border: 2px solid'></div><div style='left: 15px; top: 15px; width: 110px; height: 30px; background: lightblue'>quirks</div><div style='left: 15px; top: 45px; width: 30px; height: 45px; background: lightgreen'>abs</div>"></iframe>
+<iframe style="left: 471px; top: 218px" srcdoc="<style>body { margin: 0; font: 10px/12px monospace; } div { position: absolute; }</style><div style='position: static; height: 300px; width: 200px; background: lightgray'>tall</div><div style='left: 94.984375px; top: 63px; background: lightgreen; will-change: transform'>fixed</div><div style='left: 0; top: 60px; height: 50px; background: lightblue'>start</div>"></iframe>
+</body>
+</html>

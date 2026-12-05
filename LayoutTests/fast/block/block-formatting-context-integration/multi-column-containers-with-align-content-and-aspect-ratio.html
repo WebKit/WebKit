@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 12px; margin: 4px; }
+.cell { display: inline-block; vertical-align: top; width: 190px; margin: 0 4px 4px 0; }
+.mc { columns: 2; column-gap: 8px; border: 2px solid green; }
+h4 { column-span: all; margin: 0; background-color: lightblue; }
+p { margin: 0; }
+</style>
+<div class=cell><div class=mc style="height: 80px; align-content: center">Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor.</div></div>
+<div class=cell><div class=mc style="height: 80px; align-content: end">Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor.</div></div>
+<div class=cell><div class=mc style="height: 80px; align-content: space-between">Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor.</div></div>
+<div class=cell><div class=mc style="height: 120px; align-content: center"><p>Lorem ipsum dolor sit amet, consectetur.</p><h4>Spanner</h4><p>Sed do eiusmod tempor incididunt ut labore.</p></div></div>
+<div class=cell><div class=mc style="aspect-ratio: 2 / 1; column-fill: auto">Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.</div></div>
+<div class=cell><div class=mc style="aspect-ratio: 2 / 1; align-content: center">Lorem ipsum dolor sit amet, consectetur adipiscing elit.</div></div>
+<div class=cell><div style="display: flex; align-items: start"><div class=mc style="width: 180px; aspect-ratio: 2 / 1; column-fill: auto">Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore.</div></div></div>
+<div class=cell><div style="display: grid; height: 90px"><div class=mc style="align-content: end">Lorem ipsum dolor sit amet, consectetur adipiscing elit.</div></div></div>
+<div class=cell><div class=mc style="float: left; width: 180px; height: 70px; align-content: end">Lorem ipsum dolor sit amet, consectetur adipiscing elit.</div></div>
+<div class=cell>Text <div class=mc style="display: inline-block; width: 120px; aspect-ratio: 2 / 1; column-fill: auto">Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do.</div> after.</div>

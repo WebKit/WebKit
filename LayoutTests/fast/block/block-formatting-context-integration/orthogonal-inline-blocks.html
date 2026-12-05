@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 12px; }
+.c { width: 400px; border: 1px solid; margin-bottom: 6px; }
+.o { display: inline-block; border: 1px solid blue; padding: 2px; }
+.rl { writing-mode: vertical-rl; }
+.lr { writing-mode: vertical-lr; }
+</style>
+<div class=c>Text <span class="o rl">vertical<br>rl</span> text <span class="o lr">vertical<br>lr</span> after</div>
+<div class=c>Text <span class="o rl" style="height: 40px">a fixed height that wraps</span> text <span class="o rl" style="width: 30px; vertical-align: top">top</span> <span class="o lr" style="vertical-align: middle">middle</span> end</div>
+<div class=c style="height: 60px">Text <span class="o rl" style="margin: 4px 6px">margins</span> <span class="o rl" style="height: 50%">percentage height</span> end</div>
+<div class=c>Text <span class="o rl"><span style="display: block; border: 1px solid green">a block</span><span style="display: inline-block; writing-mode: horizontal-tb; border: 1px solid red">horizontal</span></span> end</div>
+<div class=c style="columns: 3; column-fill: auto; height: 50px"><div style="height: 30px"></div>Text <span class="o rl">vertical</span> after</div>

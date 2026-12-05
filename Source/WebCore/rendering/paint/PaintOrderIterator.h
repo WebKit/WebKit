@@ -71,11 +71,14 @@ public:
 
     enum class Direction : bool { Forward, Reverse };
     enum class FloatOrder : bool { TreeOrder, AfterOtherChildren };
+    // In a fragmentainer that paints the fragments of the boxes in it (PaintInfo::fragmentainer), each child is reported as an item, which
+    // paints with the paint info of its fragment (RenderBox::paintInfoForFragmentainer).
+    enum class ChildBlocks : bool { Enter, ReportAsItems };
 
     static bool canIterate(const RenderBlock&);
 
     // The paint offset is the one RenderBlock::paint() receives, before adding the block's location.
-    PaintOrderIterator(RenderBlock& root, const LayoutPoint& paintOffset, Direction = Direction::Forward, FloatOrder = FloatOrder::TreeOrder);
+    PaintOrderIterator(RenderBlock& root, const LayoutPoint& paintOffset, Direction = Direction::Forward, FloatOrder = FloatOrder::TreeOrder, ChildBlocks = ChildBlocks::Enter);
 
     bool atEnd() const { return m_parentStack.isEmpty(); }
     Event event() const { return parent().event; }
@@ -147,6 +150,7 @@ private:
     Vector<Parent, 16> m_parentStack;
     const Direction m_direction;
     const FloatOrder m_floatOrder;
+    const ChildBlocks m_childBlocks;
 };
 
 } // namespace Paint

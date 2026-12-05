@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<style>
+body { margin: 0; font-family: -apple-system; font-size: 10px; line-height: 12px; }
+.mc { display: flex; align-items: flex-start; gap: 10px; width: 380px; height: 100px; border: 1px solid black; margin: 0 0 6px 6px; float: left; }
+/* Columns are side-by-side boxes; list item pieces and the boxes pushed to the next column are placed in them. */
+.mc > div { width: 185px; }
+.li { margin-left: 10px; border-left: 2px solid; }
+img { display: block; width: 30px; height: 20px; background-color: green; }
+.v { writing-mode: vertical-rl; border: 1px solid; }
+</style>
+<div class=mc><div><img style="height: 40px"><div class=li>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore</div><div class=li>Lorem ipsum dolor sit amet,</div></div><div><div class=li>consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore</div><div class=li>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore</div></div></div>
+<div class=mc style="height: auto"><div><div class=li>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore</div><div class=li>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do</div></div><div><div class=li>eiusmod tempor incididunt ut labore</div><div class=li>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore</div></div></div>
+<div class=mc><div><img style="height: 70px"></div><div><button style="display: block; height: 40px">button</button><img></div></div>
+<div class=mc><div><img style="height: 70px"></div><div><div class=v style="height: 50px">Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed</div><img></div></div>
+<div class=mc style="height: auto"><div><img style="height: 30px"><textarea style="display: block; height: 60px">textarea</textarea></div><div><img style="height: 30px"></div></div>

@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 12px; margin: 4px; }
+.cell { display: inline-block; vertical-align: top; width: 380px; margin: 0 4px 4px 0; }
+.outer { columns: 2; column-gap: 10px; border: 2px solid blue; }
+.inner { columns: 2; column-gap: 6px; border: 1px solid green; }
+.span { column-span: all; background-color: lightblue; }
+</style>
+<div class=cell><div class=outer>Before the inner container. <div class=inner>Lorem ipsum dolor sit amet, consectetur adipiscing elit.<div class=span>Spanner</div>Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.</div>After the inner container, lorem ipsum dolor sit amet.</div></div>
+<div class=cell><div class=outer style="height: 100px; column-fill: auto"><div class=inner>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor.<div class=span>Spanner in fixed-height outer columns</div>Ut labore et dolore magna aliqua, ut enim ad minim veniam, quis nostrud exercitation.<div class=span>Second spanner</div>Ullamco laboris nisi ut aliquip.</div></div></div>
+<div class=cell><div class=outer><div class=inner><div class=span>Spanner first</div>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod.</div></div></div>

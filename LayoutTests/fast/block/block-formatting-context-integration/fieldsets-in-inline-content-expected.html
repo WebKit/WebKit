@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<style>
+body { margin: 4px; }
+.c { display: inline-block; vertical-align: top; width: 185px; margin: 0 4px 4px 0; outline: 1px solid black; }
+fieldset { margin: 0; }
+legend { padding: 0; }
+</style>
+<!-- Fieldsets as direct block children with explicit, non-collapsing margins replace fieldsets inside inline boxes. -->
+<div class=c><div>before</div><fieldset><legend>legend</legend>content</fieldset><div>after</div></div>
+<div class=c><fieldset><legend>legend</legend>content</fieldset><div>after</div></div>
+<div class=c><fieldset style="margin-top: 30px"><legend>legend</legend>content</fieldset></div>
+<div class=c><fieldset style="margin-top: 35px"><legend>tall legend margin</legend>content</fieldset></div>
+<div class=c><fieldset><legend style="font-size: 30px">big legend</legend>content</fieldset></div>
+<div class=c><fieldset>no legend</fieldset></div>
+<div class=c><fieldset style="margin-top: 10px"><legend>legend</legend>a</fieldset><fieldset style="margin: 15px 0"><legend>legend</legend>b</fieldset></div>
+<div class=c><div>block</div><fieldset style="margin-top: 25px"><legend>legend</legend>c</fieldset></div>
+<div class=c><div>block</div><fieldset style="margin-top: 25px"><legend>legend</legend>d</fieldset></div>
+<div class=c><fieldset><legend>legend</legend>e</fieldset><div style="margin-top: 20px">after block</div></div>
+<div class=c><fieldset style="border-width: 8px; padding: 0"><legend style="border: 3px solid">legend</legend>f</fieldset></div>
+<div class=c style="direction: rtl"><div>a</div><fieldset><legend>legend</legend>content</fieldset><div>b</div></div>
+<div class=c style="position: relative"><div style="position: absolute; width: 50px; height: 70px; background-color: gray"></div><div style="padding-left: 50px">a</div><fieldset style="margin-left: 50px"><legend>legend</legend>content</fieldset><div>b</div></div>
+<div class=c><div>a</div><fieldset style="width: 47.09375px"><legend>legend</legend>content</fieldset><div>b</div></div>
+<div class=c style="width: 75.09375px"><div>a</div><fieldset><legend>shrink</legend>content</fieldset><div>b</div></div>
+<div class=c><fieldset style="color: #00e; text-decoration: underline"><legend>link legend</legend>g</fieldset></div>
+<div class=c style="writing-mode: vertical-lr; height: 150px; width: auto"><fieldset><legend>legend</legend>vertical</fieldset></div>

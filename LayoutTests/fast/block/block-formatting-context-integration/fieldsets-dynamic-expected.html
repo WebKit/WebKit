@@ -1,0 +1,19 @@
+<!DOCTYPE html><html><head><style>
+body { font: 12px/14px monospace; }
+.root { display: flow-root; width: 300px; background: lightgray; margin-bottom: 8px; }
+fieldset { background: lightblue; }
+legend { background: orange; }
+</style>
+</head><body><div class="root" id="resized" style="width: 200px;">
+  <p style="margin: 10px 0">before</p>
+  <fieldset><legend id="text">a legend whose text wraps over several lines</legend>content</fieldset>
+  <fieldset><legend id="margin" style="margin-top: 20px;">margin</legend>content</fieldset>
+  <fieldset>content</fieldset>
+  <fieldset id="added"><legend>added legend</legend>content</fieldset>
+  <fieldset><legend id="height" style="height: 30px;">height</legend>content</fieldset>
+</div>
+<div class="root" style="width: auto; display: inline-block"><fieldset><legend id="wider">a legend that got wider</legend>x</fieldset></div>
+
+
+
+</body></html>

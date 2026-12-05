@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<style>
+body { font: 12px/14px monospace; margin: 4px; }
+input { position: absolute; margin: 0; box-sizing: border-box; font: 16px/20px monospace; }
+.c { position: absolute; left: 4px; width: 520px; outline: 1px solid blue; }
+</style>
+<!-- Absolutely positioned controls with explicit border box sizes replace the line layout. -->
+<datalist id="list"><option value="one"><option value="two"></datalist>
+<div class="c" style="top: 4px; height: 34px"></div>
+<div class="c" style="top: 42px; height: 42px"></div>
+<div class="c" style="top: 88px; height: 45.046875px"></div>
+<input type="search" value="short search" style="left: 6px; top: 6px; width: 239px; height: 12px">
+<input type="search" value="no padding" style="padding: 0; left: 249px; top: 6px; width: 223px; height: 8px">
+<input type="search" value="border box" style="left: 6px; top: 22px; width: 239px; height: 14px">
+<input type="number" value="5" style="left: 6px; top: 44px; width: 239px; height: 22px">
+<input list="list" value="list" style="left: 249px; top: 44px; width: 223px; height: 18px">
+<input type="search" value="max height" style="left: 6px; top: 70px; width: 239px; height: 12px">
+<input type="search" value="no appearance" style="-webkit-appearance: none; left: 6px; top: 90px; width: 225px; height: 12px">
+<input type="password" class="strong" value="strong" style="left: 235px; top: 90px; width: 237px; height: 22px">
+<span style="position: absolute; left: 4px; top: 114px">baseline </span>
+<input type="search" value="aligned" style="left: 70.796875px; top: 119.046875px; width: 239px; height: 12px">
+<script>
+for (const input of document.querySelectorAll(".strong"))
+    internals.setAutofillButtonType(input, "StrongPassword");
+</script>

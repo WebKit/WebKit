@@ -51,21 +51,4 @@ LayoutUnit computeExtraSpace(LayoutUnit stepSize, LayoutUnit boxOuterSize)
     return { };
 }
 
-void distributeExtraSpaceToChildMargins(RenderBox& child, LayoutUnit extraSpace, WritingMode containingBlockWritingMode)
-{
-    auto halfExtraSpace = extraSpace / 2;
-    child.setMarginBefore(child.marginBefore(containingBlockWritingMode) + halfExtraSpace);
-    child.setMarginAfter(child.marginAfter(containingBlockWritingMode) + halfExtraSpace);
-}
-
-NO_RETURN_DUE_TO_ASSERT void distributeExtraSpaceToChildPadding(RenderBox& /* child */, LayoutUnit /* extraSpace */, WritingMode /* containingBlockWritingMode */)
-{
-    ASSERT_NOT_IMPLEMENTED_YET();
-}
-
-NO_RETURN_DUE_TO_ASSERT void distributeExtraSpaceToChildContentArea(RenderBox& /* child */, LayoutUnit /* extraSpace */, WritingMode /* containingBlockWritingMode */)
-{
-    ASSERT_NOT_IMPLEMENTED_YET();
-}
-
 } // namespace WebCore::BlockStepSizing

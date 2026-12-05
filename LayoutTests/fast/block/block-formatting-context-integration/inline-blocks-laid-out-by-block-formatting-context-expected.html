@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<style>
+body { font: 12px/16px monospace; }
+div { position: absolute; }
+.c { left: 8px; width: 302px; box-sizing: border-box; border: 1px solid; }
+.ib { box-sizing: border-box; border: 2px solid green; }
+.b { background: silver; }
+.t { white-space: pre; }
+.p { display: inline-block; vertical-align: top; }
+</style>
+<!-- Absolutely positioned boxes and text at the offsets of the laid out inline-blocks replace them; empty inline-blocks
+     of the same margin-box widths hold the text around them. -->
+<div class=c style="top: 8px; height: 32px"></div>
+<div class=ib style="left: 62.40625px; top: 12px; width: 130.421875px; height: 24px"></div>
+<div class=t style="left: 66.40625px; top: 16px">inline block text</div>
+<div class=t style="left: 9px; top: 16px">before <span class=p style="width: 136.421875px"></span> after</div>
+<div class=c style="top: 44px; height: 58px"></div>
+<div class=ib style="left: 62.40625px; top: 48px; width: 72.8125px; height: 50px"></div>
+<div class=b style="left: 66.40625px; top: 52px; width: 40px; height: 10px"></div>
+<div class=t style="left: 66.40625px; top: 62px">two lines<br>of text</div>
+<div class=t style="left: 9px; top: 78px">before <span class=p style="width: 78.8125px"></span> after</div>
+<div class=c style="top: 106px; height: 35.953125px"></div>
+<div class=ib style="left: 62.40625px; top: 110px; width: 116.03125px; height: 24px"></div>
+<div class=t style="left: 66.40625px; top: 114px">hidden overflow</div>
+<div class=t style="left: 9px; top: 124.953125px">before <span class=p style="width: 122.03125px"></span> after</div>
+<div class=c style="top: 145.953125px; height: 42px"></div>
+<div class=ib style="left: 62.40625px; top: 149.953125px; width: 158px; height: 34px"></div>
+<div class=b style="left: 66.40625px; top: 153.953125px; width: 150px; height: 10px"></div>
+<div class=t style="left: 66.40625px; top: 163.953125px">half</div>
+<div class=t style="left: 9px; top: 163.953125px">before <span class=p style="width: 164px"></span> after</div>
+<div class=c style="top: 191.953125px; height: 19.953125px"></div>
+<div class=ib style="left: 62.40625px; top: 195.953125px; width: 8px; height: 8px"></div>
+<div class=t style="left: 9px; top: 194.90625px">before <span class=p style="width: 14px"></span> empty</div>
+<div class=c style="top: 215.90625px; height: 46px"></div>
+<div class=ib style="left: 62.40625px; top: 219.90625px; width: 101.234375px; height: 38px"></div>
+<div class=ib style="left: 69.40625px; top: 226.90625px; width: 51.21875px; height: 24px"></div>
+<div class=t style="left: 73.40625px; top: 230.90625px">nested</div>
+<div class=t style="left: 123.625px; top: 230.90625px; white-space: pre"> text</div>
+<div class=t style="left: 9px; top: 230.90625px">before <span class=p style="width: 107.234375px"></span> after</div>
+<div class=c style="top: 265.90625px; height: 48px"></div>
+<div class=ib style="left: 62.40625px; top: 269.90625px; width: 28px; height: 38px"></div>
+<div class=b style="left: 66.40625px; top: 273.90625px; width: 20px; height: 30px"></div>
+<div class=ib style="left: 103.609375px; top: 285.90625px; width: 51.21875px; height: 24px"></div>
+<div class=t style="left: 107.609375px; top: 289.90625px">middle</div>
+<div class=ib style="left: 168.015625px; top: 269.90625px; width: 51.21875px; height: 40px"></div>
+<div class=t style="left: 172.015625px; top: 273.90625px">bottom<br>two</div>
+<div class=t style="left: 9px; top: 266.90625px">before <span class=p style="width: 34px; height: 44px"></span> <span class=p style="width: 57.21875px; height: 30px; vertical-align: middle"></span> <span class=p style="width: 57.21875px; height: 46px; vertical-align: bottom"></span> after</div>
+<div class=c style="top: 317.90625px; height: 80px"></div>
+<div class=t style="left: 9px; top: 318.90625px">before</div>
+<div class=ib style="left: 12px; top: 337.90625px; width: 294px; height: 40px"></div>
+<div class=t style="left: 16px; top: 341.90625px">long text in an inline-block that is<br>wider than the room left on the line</div>
+<div class=t style="left: 9px; top: 380.90625px">after</div>
+<div class=c style="top: 401.90625px; height: 64px"></div>
+<div class=ib style="left: 62.40625px; top: 437.90625px; width: 128px; height: 24px"></div>
+<div class=t style="left: 66.40625px; top: 441.90625px; width: 120px; text-align: center">centered</div>
+<div class=ib style="left: 203.609375px; top: 405.90625px; width: 48px; height: 56px"></div>
+<div class=t style="left: 207.609375px; top: 409.90625px">max<br>width<br>text</div>
+<div class=t style="left: 9px; top: 441.90625px">before <span class=p style="width: 134px"></span> <span class=p style="width: 54px"></span></div>
+<div class=c style="top: 469.90625px; height: 36px"></div>
+<div class=ib style="left: 62.40625px; top: 473.90625px; width: 114.421875px; height: 28px"></div>
+<div style="left: 152.828125px; top: 477.90625px; width: 20px; height: 20px; background: orange"></div>
+<div class=t style="left: 66.40625px; top: 477.90625px">float inside</div>
+<div class=t style="left: 9px; top: 477.90625px">before <span class=p style="width: 120.421875px"></span> after</div>
+<div class=c style="top: 509.90625px; height: 32px"></div>
+<div class=ib style="left: 62.40625px; top: 513.90625px; width: 65.609375px; height: 24px"></div>
+<div class=t style="left: 66.40625px; top: 517.90625px">relative</div>
+<div class=t style="left: 9px; top: 517.90625px">before <span class=p style="width: 71.609375px"></span> after</div>
+<div class=c style="top: 545.90625px; height: 49.953125px"></div>
+<div class=ib style="left: 62.40625px; top: 549.90625px; height: 30px; overflow: auto; box-sizing: content-box; padding: 2px"><div class=b style="position: static; width: 50px; height: 50px"></div></div>
+<div class=t style="left: 9px; top: 578.859375px">before <span class=p style="width: 79px"></span> after</div>
+<div class=c style="top: 599.859375px; height: 58px"></div>
+<div class=ib style="left: 62.40625px; top: 603.859375px; width: 163.625px; height: 50px"></div>
+<div class=t style="left: 79.40625px; top: 620.859375px">percentage padding</div>
+<div class=t style="left: 9px; top: 620.859375px">before <span class=p style="width: 169.625px"></span> after</div>
+<div class=c style="top: 661.859375px; height: 42px"></div>
+<div class=ib style="left: 161.15625px; top: 665.859375px; width: 101.625px; height: 34px"></div>
+<div class=t style="left: 165.15625px; top: 669.859375px; width: 93.625px; direction: rtl">right to left</div>
+<div class=b style="left: 228.78125px; top: 685.859375px; width: 30px; height: 10px"></div>
+<div class=t style="left: 9px; top: 669.859375px; width: 300px; direction: rtl">before <span class=p style="width: 107.625px"></span> after</div>
+<div class=c style="top: 707.859375px; height: 48.953125px"></div>
+<div class=ib style="left: 62.40625px; top: 728.8125px; width: 36.8125px; height: 24px"></div>
+<div class=t style="left: 66.40625px; top: 732.8125px">flex</div>
+<div class=ib style="left: 112.421875px; top: 711.859375px; width: 42.8125px; height: 30px"></div>
+<div class=t style="left: 119.421875px; top: 718.859375px">cell</div>
+<div class=t style="left: 9px; top: 732.8125px">before <span class=p style="width: 42.8125px"></span> <span class=p style="width: 48.8125px"></span> after</div>
+<div class=c style="top: 760.8125px; height: 52px"></div>
+<div class=ib style="left: 62.40625px; top: 764.8125px; width: 58.421875px; height: 44px"></div>
+<div class=b style="left: 66.40625px; top: 768.8125px; width: 30px; height: 10px"></div>
+<div class=t style="left: 66.40625px; top: 788.8125px">margins</div>
+<div class=t style="left: 9px; top: 788.8125px">before <span class=p style="width: 64.421875px"></span> after</div>
+<div class=c style="top: 816.8125px; height: 48px"></div>
+<div class=ib style="left: 62.40625px; top: 820.8125px; width: 87.21875px; height: 40px"></div>
+<div class=t style="left: 66.40625px; top: 824.8125px">line height<br>inside</div>
+<div class=t style="left: 9px; top: 840.8125px">before <span class=p style="width: 93.21875px"></span> after</div>
+<div style="left: 126.015625px; top: 515.90625px; width: 10px; height: 10px; background: orange"></div>
+<div style="position: static; height: 856.8125px"></div>

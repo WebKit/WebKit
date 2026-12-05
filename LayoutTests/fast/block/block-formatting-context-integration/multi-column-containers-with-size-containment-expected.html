@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 12px; margin: 4px; }
+.cell { display: inline-block; vertical-align: top; width: 190px; height: 110px; margin: 0 4px 4px 0; }
+.mc { display: flex; column-gap: 8px; border: 2px solid green; }
+.mc > div { width: 89px; flex-shrink: 0; position: relative; }
+.narrow > div { width: 56px; }
+.row { display: flex; align-items: flex-start; }
+h4 { margin: 0; background-color: lightblue; }
+</style>
+<!-- Columns replaced by flex rows with explicit line breaks; the contained sizes are explicit sizes, and an invisible line gives the inline-block the baseline of the last line in the unfragmented column content. -->
+<div class=cell><div class=mc style="height: 0"><div>Lorem ipsum<br>dolor sit amet,</div><div>consectetur<br>adipiscing elit.</div></div>After.</div>
+<div class=cell><div class=mc style="height: 60px"><div>Lorem ipsum<br>dolor sit amet,</div><div>consectetur<br>adipiscing elit.</div></div>After.</div>
+<div class=cell><div class=mc style="height: 80px"><div>Lorem ipsum<br>dolor sit amet,<br>consectetur<br>adipiscing elit,<br>sed do eiusmod<br>tempor incididunt</div><div>ut labore et<br>dolore.</div></div></div>
+<div class=cell><div style="border: 2px solid green; height: 50px"><div class=mc style="border: 0"><div>Lorem ipsum</div><div>dolor sit amet.</div></div><h4>Spanner</h4><div class=mc style="border: 0"><div>Sed do eiusmod</div><div>tempor.</div></div></div></div>
+<div class=cell><div class=row><div class="mc narrow" style="width: 120px"><div>Lorem<br>ipsum<br>dolor sit</div><div>amet,<br>consectetur.</div></div><div>Text beside it.</div></div></div>
+<div class=cell><div class=mc><div>Lorem ipsum<br>dolor sit amet,</div><div>consectetur<br>adipiscing elit.</div></div></div>
+<div class=cell>Text <div style="display: inline-block; border: 2px solid green; width: 120px; height: 40px"><div class="mc narrow" style="border: 0"><div>Lorem<br>ipsum</div><div>dolor sit<br>amet.</div></div><div style="margin-top: 12px; visibility: hidden">x</div></div> after.</div>
+<div class=cell><div class=mc style="width: 180px; height: 30px"><div style="width: 86px">Lorem ipsum<br>dolor sit amet,</div><div style="width: 86px">consectetur<br>adipiscing elit.</div></div></div>
+<div class=cell><div class=mc style="height: 0"><div>Lorem ipsum<br>dolor sit amet,</div><div>consectetur<br>adipiscing elit.</div></div></div>
+<div class=cell><div class=mc style="width: 180px; height: 30px"><div style="width: 86px">Lorem ipsum<br>dolor sit amet,</div><div style="width: 86px">consectetur<br>adipiscing elit.</div></div>Text.</div>
+<div class=cell><div class=row><div class=mc style="width: 8px"><div style="width: 0">Lorem</div><div style="width: 0">ipsum.</div></div><div>Text beside it.</div></div></div>

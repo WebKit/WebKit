@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<style>
+body { margin: 4px; }
+.ib { display: inline-block; vertical-align: top; background-color: rgba(0, 0, 255, 0.2); margin: 0 4px 4px 0; }
+.r { background-color: rgba(0, 128, 0, 0.4); }
+.o { display: inline-block; vertical-align: top; height: 110px; margin: 0 4px 4px 0; position: relative; width: 120px; }
+.a { position: absolute; top: 0; background-color: rgba(0, 0, 255, 0.2); }
+</style>
+<!-- Explicit widths and heights instead of aspect-ratio boxes with percentage heights. -->
+<div class=o><div class=ib style="width: 106px; height: 106px"><div class=r style="height: 53px"></div></div></div>
+<div class=o><div class=ib></div></div>
+<div class=o><div class=ib style="height: 100px"></div></div>
+<div class=o><div class=ib style="width: 80px; height: 100px"><div class=r style="height: 40px"></div></div></div>
+<div class=o><div class=ib style="width: 80px; height: 100px"><div class=r style="height: 40px"></div></div></div>
+<div class=o><div class=a style="width: 90px; height: 90px"><div class=r style="height: 45px"></div></div></div>
+<div class=o></div>
+<div class=o><div class=a style="width: 66px; height: 110px"><div class=r style="height: 33px"></div></div></div>
+<div class=o><div class=a style="width: 110px; height: 110px; overflow: scroll"><div class=r style="width: 95px; height: 47.5px"></div></div></div>
+<div class=o><div class=a style="width: 200px; height: 100px"><div class=r style="height: 100px"></div></div></div>
+<div style="height: 80px; margin-bottom: 4px"><div style="width: 80px; height: 80px; background-color: rgba(0, 0, 255, 0.2)"><div class=r style="height: 40px"></div></div></div>
+<div style="height: 80px; margin-bottom: 4px"><div style="width: 80px; height: 80px; background-color: rgba(0, 0, 255, 0.2)"><div class=r style="height: 40px"></div></div></div>
+<table style="height: 80px"><tr><td><div class=ib></div></td></tr></table>

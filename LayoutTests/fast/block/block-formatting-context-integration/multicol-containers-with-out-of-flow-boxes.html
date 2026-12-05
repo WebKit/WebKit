@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<style>
+body { font: 16px/20px sans-serif; }
+.mc { border: 2px solid blue; margin: 8px 0; width: 360px; columns: 2; column-gap: 10px; }
+.abs { position: absolute; width: 40px; height: 30px; background-color: orange; }
+</style>
+<div class="mc" style="position: relative">Text in two balanced columns, with an out-of-flow box in the second one.<div class="abs" style="background-color: green"></div> More text after it.<div class="abs" style="right: 0; bottom: 0"></div></div>
+<div class="mc">Before the spanner.<div style="column-span: all; background-color: lightgray">Spanner</div>Text after the spanner, which goes on in the second column<div class="abs"></div> with the box at its static position.</div>
+<div class="mc" style="position: relative">Lines in the first column and in the second, with an inline-level out-of-flow box <span class="abs" style="background-color: purple"></span>in one.</div>
+<div class="mc" style="transform: translateX(10px)">A transformed container, whose fixed positioned box<div style="position: fixed; width: 40px; height: 30px; left: 100px; background-color: teal"></div> it contains.</div>
+<div style="position: relative; width: 400px"><div class="mc">The box's containing block is around the container.<div class="abs" style="left: 380px; top: 0"></div> Text after it in the columns.</div></div>
+<div class="mc"><div>A block before the box.</div><div class="abs" style="background-color: green"></div><div>A block after the box, whose text goes on into the second column.</div></div>
+<div class="mc" style="position: relative"><div style="height: 30px"></div><div style="column-span: all; background-color: lightgray">Spanner</div><div class="abs"></div><div>A block after the spanner and the box.</div></div>

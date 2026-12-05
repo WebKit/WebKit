@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<style>
+body { font: 12px/14px monospace; margin: 4px; }
+input { margin: 2px; vertical-align: top; font: 12px/14px monospace; }
+.c { width: 420px; outline: 1px solid blue; margin-bottom: 4px; }
+</style>
+<datalist id="list"><option value="one"><option value="two"></datalist>
+<div class="c"><input type="search" style="height: 40px" value="tall search"><input type="number" style="height: 30px" value="5"><input list="list" style="height: 36px" value="list"></div>
+<div class="c"><input type="search" style="height: 40px; box-sizing: border-box" placeholder="border box"><input type="search" style="height: 18px" value="short"></div>
+<div class="c"><input type="password" class="strong" style="height: 40px" value="strong"><span>baseline </span><input type="search" style="height: 30px; vertical-align: baseline" value="aligned"></div>
+<script>
+for (const input of document.querySelectorAll(".strong"))
+    internals.setAutofillButtonType(input, "StrongPassword");
+</script>

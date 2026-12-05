@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<style>
+.fit { float: left; clear: left; border: 2px solid blue; margin: 4px; }
+.c { columns: 60px 2; column-gap: 10px; height: 20px; background-color: lightgreen; }
+.p::before { display: block; columns: 3; column-gap: 5px; content: "generated"; font-family: monospace; font-size: 10px; background-color: orange; }
+</style>
+<div class="fit"><div class="c"></div></div>
+<div class="fit"><div class="c" style="columns: 40px 3"></div></div>
+<div class="fit"><div class="c" style="columns: 2; column-gap: 20px"></div></div>
+<div class="fit"><div class="p"></div></div>
+<div class="fit" style="display: inline-block; float: none"><div class="c" style="columns: 30px"></div></div>

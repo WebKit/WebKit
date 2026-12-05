@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 12px; }
+.alc { line-clamp: auto; max-height: 50px; border: 1px solid green; width: 150px; }
+p { margin: 2px 0; }
+</style>
+<div class=alc><p>one</p><p>two</p><p>three</p><p>four</p></div><div>after</div>
+<div style="height: 720px"></div><div class=alc style="max-height: 70px"><p>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore.</p><p>Lorem ipsum dolor sit amet, consectetur adipiscing elit.</p><p>four</p></div><div>after</div>
+<script>
+if (window.testRunner)
+    testRunner.setPrinting();
+</script>

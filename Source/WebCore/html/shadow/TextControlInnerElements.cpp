@@ -107,6 +107,13 @@ std::optional<Style::UnadjustedStyle> TextControlInnerContainer::resolveCustomSt
     if (shadowHostStyle)
         RenderTheme::singleton().adjustTextControlInnerContainerStyle(elementStyleStyle.get(), *shadowHostStyle, shadowHost.get());
 
+    // The text control centers the container in its content box as a block-level box in its normal flow (RenderTextControlSingleLine::layout),
+    // whatever display, float and position the author gives it.
+    if (auto display = elementStyleStyle->display(); display.doesGenerateBox())
+        elementStyleStyle->setDisplay(display.blockified());
+    elementStyleStyle->setFloating(Float::None);
+    elementStyleStyle->setPosition(PositionType::Static);
+
     return elementStyle;
 }
 

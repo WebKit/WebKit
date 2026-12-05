@@ -284,10 +284,10 @@ bool RenderThemeMac::canCreateControlPartForDecorations(const RenderElement& ren
     return renderer.style().usedAppearance() == StyleAppearance::MenulistButton;
 }
 
-int RenderThemeMac::baselinePosition(const RenderBox& renderer) const
+int RenderThemeMac::baselinePosition(const RenderBox& renderer, LayoutUnit borderBoxLogicalHeight) const
 {
     auto appearance = renderer.style().usedAppearance();
-    auto baseline = RenderTheme::baselinePosition(renderer);
+    auto baseline = RenderTheme::baselinePosition(renderer, borderBoxLogicalHeight);
     if ((appearance == StyleAppearance::Checkbox || appearance == StyleAppearance::Radio) && renderer.isHorizontalWritingMode())
         return baseline - (2 * renderer.style().usedZoom());
     return baseline;

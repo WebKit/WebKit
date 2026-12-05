@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<style>
+.roots { display: flex; flex-wrap: wrap; gap: 10px; align-items: start; }
+.root { display: flow-root; position: relative; z-index: 0; width: 200px; background: lightgray; font: 10px/12px monospace; }
+.l { position: absolute; z-index: -1; top: 0; left: 0; width: 40px; height: 30px; background: rgba(0, 128, 0, 0.6); }
+.r { position: absolute; z-index: -1; top: 0; right: 0; width: 30px; height: 50px; background: rgba(0, 0, 255, 0.5); }
+table { border-spacing: 0; background: rgba(255, 0, 255, 0.3); }
+td { padding: 0; }
+</style>
+<!-- Absolutely positioned boxes replace the floats, and explicit margins and widths place the tables beside or below them. -->
+<div class="roots">
+<div class="root" style="height: 32px"><div class="l"></div><p style="margin: 4px 0; padding-left: 40px">a clearfix with table pseudo-elements</p></div>
+<div class="root" style="height: 30px"><div class="l"></div><table style="margin-left: 40px"><tr><td>short</td></tr></table></div>
+<div class="root" style="height: 50px"><div class="l"></div><div class="r"></div><table style="margin-left: 40px; width: 130px"><tr><td>a long text that wraps in the space between the floats</td></tr></table></div>
+<div class="root" style="height: 54px"><div class="l"></div><table style="margin-top: 30px; width: 170px"><tr><td>fixed width that does not fit</td></tr></table></div>
+<div class="root" style="height: 42px"><div class="l"></div><table style="margin-top: 30px; width: 100%"><tr><td>full width</td></tr></table></div>
+<div class="root" style="height: 42px"><div class="l"></div><table style="margin-top: 30px"><tr><td>a_long_unbreakable_word_wider_than_the_space</td></tr></table></div>
+<div class="root" style="height: 30px"><div class="l"></div><table style="margin-left: 40px; width: 160px"><tr><td>a margin under the float, with text that wraps</td></tr></table></div>
+<div class="root" style="height: 36px"><div class="l"></div><table style="margin-left: 60px; width: 140px"><tr><td>a margin past the float, with text that wraps</td></tr></table></div>
+<div class="root" style="height: 50px"><div class="r"></div><table style="margin-left: 60.984375px"><tr><td>centered</td></tr></table></div>
+<div class="root" dir="rtl" style="height: 50px"><div class="l"></div><div class="r"></div><table style="margin-right: 30px; width: 130px"><tr><td>right to left text that wraps in the space</td></tr></table></div>
+<div class="root" style="height: 32px"><div class="l"></div><table border="3" cellpadding="2" style="margin-left: 40px; width: 160px"><tr><td>a table with border and padding, text that wraps</td></tr></table></div>
+<div class="root" style="height: 32px"><div class="l"></div><div style="display: table; border: 2px solid; padding: 2px; margin-left: 40px; width: 152px">a display: table box with text that wraps</div></div>
+<div class="root" style="height: 36px"><div class="l"></div><table style="margin-left: 40px"><caption>a caption that wraps</caption><tr><td>and a cell</td></tr></table></div>
+<div class="root" style="height: 36px"><div class="l" style="height: 10px"></div><div class="l" style="top: 10px; width: 100px; height: 20px"></div><table style="margin-left: 100px; width: 100px"><tr><td>a table beside a wider float further down</td></tr></table></div>
+</div>

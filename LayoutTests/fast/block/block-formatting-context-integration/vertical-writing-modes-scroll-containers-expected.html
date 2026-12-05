@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<style>
+.root { display: inline-block; position: relative; height: 120px; width: 100px; margin: 0 6px 6px 0; vertical-align: top; background: lightgray; border: solid blue; border-width: 1px 2px 3px 4px; padding: 3px 5px 7px 9px; font-family: monospace; font-size: 10px; overflow: scroll; }
+.root div { position: absolute; }
+.lr { writing-mode: vertical-lr; }
+.rl { writing-mode: vertical-rl; }
+.box { background: lightblue; }
+.start { background: green; }
+.end { background: orange; }
+</style>
+<!-- Absolutely positioned boxes at explicit physical offsets and sizes instead of block layout in the vertical scroll containers. -->
+<div class="root lr"><div class="box" style="left: 9px; top: 8px; width: 10px; height: 95px"></div><div class="start" style="left: 19px; top: 3px; width: 10px; height: 30px"></div><div class="end" style="left: 29px; top: 78px; width: 10px; height: 30px"></div><div class="" style="left: 39px; top: 3px; width: 12px; height: 105px">some text</div></div>
+<div class="root rl"><div class="box" style="left: 84px; top: 8px; width: 10px; height: 95px"></div><div class="start" style="left: 74px; top: 3px; width: 10px; height: 30px"></div><div class="end" style="left: 64px; top: 78px; width: 10px; height: 30px"></div><div class="" style="left: 52px; top: 3px; width: 12px; height: 105px">some text</div></div>
+<div class="root lr" dir="rtl"><div class="box" style="left: 9px; top: 8px; width: 10px; height: 95px"></div><div class="start" style="left: 19px; top: 78px; width: 10px; height: 30px"></div><div class="end" style="left: 29px; top: 3px; width: 10px; height: 30px"></div><div class="" style="left: 39px; top: 3px; width: 12px; height: 105px">some text</div></div>
+<div class="root rl" dir="rtl"><div class="box" style="left: 84px; top: 8px; width: 10px; height: 95px"></div><div class="start" style="left: 74px; top: 78px; width: 10px; height: 30px"></div><div class="end" style="left: 64px; top: 3px; width: 10px; height: 30px"></div><div class="" style="left: 52px; top: 3px; width: 12px; height: 105px">some text</div></div>
+<br>
+<div class="root lr"><div class="" style="left: 9px; top: 3px; width: 85px; height: 105px">some text in the root only</div></div>
+<div class="root rl"><div class="" style="left: 9px; top: 3px; width: 85px; height: 105px">some text in the root only</div></div>
+<div class="root lr" dir="rtl"><div class="" style="left: 9px; top: 3px; width: 85px; height: 105px">some text in the root only</div></div>
+<div class="root rl" dir="rtl"><div class="" style="left: 9px; top: 3px; width: 85px; height: 105px">some text in the root only</div></div>

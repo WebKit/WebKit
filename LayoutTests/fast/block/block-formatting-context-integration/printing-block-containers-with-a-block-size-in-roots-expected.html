@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 12px; }
+.h { height: 40px; border-left: 3px solid blue; width: 150px; }
+.r { border: 1px solid green; }
+</style>
+<!-- The root split by hand at the page end: its last row of border and the overflowing lines start the next page after a forced break. -->
+<div style="margin: -8px -8px 0; padding: 8px 8px 0; height: 791px; contain: size; overflow: hidden"><div style="height: 750px"></div><div class=r style="border-bottom: none; height: 41px"><div class=h>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor</div></div></div></div>
+<div class=r style="break-before: page; border-top: none; height: 0; position: relative"><div style="position: absolute; left: 3px; width: 150px">incididunt ut labore. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore.</div></div><div>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore.</div>
+<script>
+if (window.testRunner)
+    testRunner.setPrinting();
+</script>

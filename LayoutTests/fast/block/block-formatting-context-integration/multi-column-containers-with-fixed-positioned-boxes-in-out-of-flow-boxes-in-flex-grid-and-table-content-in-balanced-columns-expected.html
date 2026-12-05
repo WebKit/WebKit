@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<style>
+body { margin: 0; }
+.b, .t, .c { position: absolute; box-sizing: border-box; }
+.t { white-space: pre; }
+.c { overflow: hidden; }
+.t { font: 10px/12px sans-serif; }
+</style>
+<!-- Every column fragment written out as absolutely positioned boxes and lines instead of balanced columns with out-of-flow boxes. -->
+<div class=b style="left: 4px; top: 4px; width: 332px; height: 22px; border: 1px solid #000000"></div>
+<div class=b style="left: 4px; top: 30px; width: 332px; height: 22px; border: 1px solid #000000"></div>
+<div class=b style="left: 4px; top: 56px; width: 332px; height: 22px; border: 1px solid #000000"></div>
+<div class=b style="left: 4px; top: 82px; width: 332px; height: 30px; border: 1px solid #000000"></div>
+<div class=b style="left: 4px; top: 116px; width: 332px; height: 30px; border: 1px solid #000000"></div>
+<div class=b style="left: 4px; top: 150px; width: 332px; height: 22px; border: 1px solid #000000"></div>
+<div class=b style="left: 5px; top: 5px; width: 103.328125px; height: 20px; background-color: #90ee90"></div>
+<div class=b style="left: 118.328125px; top: 5px; width: 103.328125px; height: 20px; background-color: #90ee90"></div>
+<div class=b style="left: 231.65625px; top: 5px; width: 103.328125px; height: 20px; background-color: #90ee90"></div>
+<div class=b style="left: 9px; top: 9px; width: 60px; height: 16px; background-color: #add8e6"></div>
+<div class=b style="left: 122.328125px; top: 5px; width: 60px; height: 4px; background-color: #add8e6"></div>
+<div class=b style="left: 15px; top: 15px; width: 50px; height: 10px; background-color: #ffa500"></div>
+<div class=b style="left: 128.328125px; top: 5px; width: 50px; height: 20px; background-color: #ffa500"></div>
+<div class=b style="left: 241.65625px; top: 5px; width: 50px; height: 20px; background-color: #ffa500"></div>
+<div class=t style="left: 128.328125px; top: 5px">one two</div>
+<div class=t style="left: 241.65625px; top: 5px">three four</div>
+<div class=t style="left: 241.65625px; top: 25px">five six</div>
+<div class=t style="left: 241.65625px; top: 45px">seven</div>
+<div class=b style="left: 5px; top: 31px; width: 103.328125px; height: 20px; background-color: #90ee90"></div>
+<div class=b style="left: 118.328125px; top: 31px; width: 103.328125px; height: 20px; background-color: #90ee90"></div>
+<div class=b style="left: 231.65625px; top: 31px; width: 103.328125px; height: 20px; background-color: #90ee90"></div>
+<div class=b style="left: 9px; top: 35px; width: 60px; height: 16px; background-color: #add8e6"></div>
+<div class=b style="left: 122.328125px; top: 31px; width: 60px; height: 4px; background-color: #add8e6"></div>
+<div class=t style="left: 9px; top: 35px">static</div>
+<div class=b style="left: 9px; top: 47px; width: 50px; height: 4px; background-color: #ffa500"></div>
+<div class=b style="left: 122.328125px; top: 31px; width: 50px; height: 20px; background-color: #ffa500"></div>
+<div class=b style="left: 235.65625px; top: 31px; width: 50px; height: 26px; background-color: #ffa500"></div>
+<div class=b style="left: 5px; top: 57px; width: 103.328125px; height: 20px; background-color: #90ee90"></div>
+<div class=b style="left: 118.328125px; top: 57px; width: 103.328125px; height: 20px; background-color: #90ee90"></div>
+<div class=b style="left: 231.65625px; top: 57px; width: 103.328125px; height: 20px; background-color: #90ee90"></div>
+<div class=b style="left: 9px; top: 61px; width: 60px; height: 16px; background-color: #add8e6"></div>
+<div class=b style="left: 122.328125px; top: 57px; width: 60px; height: 4px; background-color: #add8e6"></div>
+<div class=b style="left: 9px; top: 67px; width: 50px; height: 10px; background-color: #ffa500"></div>
+<div class=b style="left: 122.328125px; top: 57px; width: 50px; height: 20px; background-color: #ffa500"></div>
+<div class=b style="left: 235.65625px; top: 57px; width: 50px; height: 20px; background-color: #ffa500"></div>
+<div class=b style="left: 5px; top: 83px; width: 103.328125px; height: 28px; background-color: #90ee90"></div>
+<div class=b style="left: 118.328125px; top: 83px; width: 103.328125px; height: 28px; background-color: #90ee90"></div>
+<div class=b style="left: 231.65625px; top: 83px; width: 103.328125px; height: 4px; background-color: #90ee90"></div>
+<div class=b style="left: 235.65625px; top: 91px; width: 60px; height: 20px; background-color: #add8e6"></div>
+<div class=b style="left: 241.65625px; top: 91px; width: 50px; height: 50px; background-color: #ffa500"></div>
+<div class=b style="left: 5px; top: 117px; width: 103.328125px; height: 28px; background-color: #90ee90"></div>
+<div class=b style="left: 118.328125px; top: 117px; width: 103.328125px; height: 28px; background-color: #90ee90"></div>
+<div class=b style="left: 231.65625px; top: 117px; width: 103.328125px; height: 4px; background-color: #90ee90"></div>
+<div class=b style="left: 235.65625px; top: 125px; width: 60px; height: 20px; background-color: #add8e6"></div>
+<div class=b style="left: 235.65625px; top: 125px; width: 50px; height: 50px; background-color: #ffa500"></div>
+<div class=b style="left: 5px; top: 151px; width: 103.328125px; height: 20px; background-color: #90ee90"></div>
+<div class=b style="left: 118.328125px; top: 151px; width: 103.328125px; height: 20px; background-color: #90ee90"></div>
+<div class=b style="left: 231.65625px; top: 151px; width: 103.328125px; height: 20px; background-color: #90ee90"></div>
+<div class=b style="left: 9px; top: 155px; width: 60px; height: 16px; background-color: #add8e6"></div>
+<div class=b style="left: 122.328125px; top: 151px; width: 60px; height: 4px; background-color: #add8e6"></div>
+<div class=b style="left: 13px; top: 163px; width: 60px; height: 8px; background-color: #add8e6"></div>
+<div class=b style="left: 126.328125px; top: 151px; width: 60px; height: 12px; background-color: #add8e6"></div>
+<div class=b style="left: 15px; top: 163px; width: 50px; height: 8px; background-color: #ffa500"></div>
+<div class=b style="left: 128.328125px; top: 151px; width: 50px; height: 20px; background-color: #ffa500"></div>
+<div class=b style="left: 241.65625px; top: 151px; width: 50px; height: 22px; background-color: #ffa500"></div>

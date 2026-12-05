@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<style>
+body { font: 12px/14px monospace; margin: 4px; }
+textarea { position: absolute; margin: 0; box-sizing: border-box; font: 12px/14px monospace; }
+span { position: absolute; white-space: pre; }
+.c { width: 360px; outline: 1px solid blue; margin-bottom: 4px; }
+</style>
+<!-- Absolutely positioned textareas with explicit border box sizes replace the line layout and the block-level textarea, and
+padded wrappers replace the float and the line with the scrolling textarea. -->
+<textarea style="left: 6px; top: 6px; width: 169px; height: 36px">text in a textarea</textarea>
+<textarea style="left: 186.1875px; top: 6px; width: 169px; height: 36px" placeholder="placeholder text that wraps in the textarea"></textarea>
+<textarea style="left: 6px; top: 50px; width: 99px; height: 64px" placeholder="rows and cols"></textarea>
+<textarea style="left: 109px; top: 50px; width: 169px; height: 44px; padding: 6px" placeholder="short padded textarea"></textarea>
+<textarea style="left: 6px; top: 120px; width: 214px; height: 36px" placeholder="block-level"></textarea>
+<span style="left: 4px; top: 158px">after</span>
+<span style="left: 4px; top: 190.953125px">baseline </span>
+<textarea rows="1" style="left: 70.796875px; top: 178px; width: 169px; height: 22px">aligned</textarea>
+<span style="left: 4px; top: 204.953125px">text</span>
+<textarea style="resize: none; border-width: 5px; left: 179px; top: 224.953125px; width: 169px; height: 42px" placeholder="thick border"></textarea>
+<div class="c" style="height: 40px"></div>
+<div class="c" style="height: 68px"></div>
+<div class="c" style="height: 52px"><div style="padding: 40px 0 0 273px"><textarea style="position: static; display: block; width: 85px; height: 36px">floating textarea</textarea></div></div>
+<div class="c" style="height: 42.953125px"></div>
+<div class="c" style="height: 55px"><div style="padding: 2px 0 0 2px"><textarea rows="2" style="position: static; display: block; overflow: scroll; width: 169px; height: 51px">scrollbars</textarea></div></div>

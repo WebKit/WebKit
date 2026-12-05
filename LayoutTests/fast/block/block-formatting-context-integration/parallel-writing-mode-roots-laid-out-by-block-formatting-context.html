@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<style>
+.c { border: 1px solid; margin: 4px; font: 12px/16px monospace; display: inline-block; vertical-align: top; }
+.v { writing-mode: vertical-rl; height: 150px; }
+.l { writing-mode: vertical-lr; border: 2px solid green; padding: 2px; margin: 3px 5px; }
+.r { writing-mode: vertical-rl; border: 2px solid blue; padding: 1px; }
+.b { width: 10px; background: silver; }
+</style>
+<div class="c v">before<div class="l">vertical-lr in vertical-rl with text that wraps</div>after</div>
+<div class="c v"><div class="l" style="width: 40px">fixed width</div><div class="l" style="margin: 10px auto">auto</div></div>
+<div class="c" style="writing-mode: vertical-lr; height: 150px"><div class="r"><div class="b" style="height: 30px"></div>rl in lr</div>text</div>
+<div class="c" style="width: 200px"><div style="writing-mode: horizontal-bt; border: 2px solid; padding: 2px">horizontal-bt in horizontal-tb<div class="b" style="width: 40px; height: 10px"></div></div></div>
+<div class="c v"><div class="l" style="height: 50%; overflow: auto">percentage height with overflow that scrolls when long</div></div>

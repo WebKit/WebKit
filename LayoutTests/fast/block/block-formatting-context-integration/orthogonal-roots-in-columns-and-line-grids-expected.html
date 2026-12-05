@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 12px; }
+.mc { position: relative; width: 330px; height: 70px; border: 1px solid; margin-bottom: 6px; }
+.mc > * { position: absolute; }
+.o { writing-mode: vertical-rl; border: 1px solid blue; }
+.grid { font-size: 14px; line-height: 19px; width: 330px; border: 1px solid; margin-bottom: 6px; padding-top: 3px; }
+.small { font-size: 9px; height: 19px; }
+</style>
+<!-- Columns are absolutely positioned pieces, line grid snapping is explicit padding, and the orthogonal boxes have explicit sizes. -->
+<div class=mc><div class=o style="left: 113.328125px; top: 0; width: 24px; height: 40px">vertical<br>text</div><div style="left: 113.328125px; top: 42px">after</div></div>
+<div class=mc><div class=o style="left: 113.328125px; top: 0; width: 24px; height: 60px">does not fit below</div><div style="left: 226.65625px; top: 0">after</div></div>
+<div class=mc><div class=o style="left: 0; top: 0; width: 12px; height: 50px">one</div><div class=o style="left: 113.328125px; top: 0; width: 24px; height: 50px">two<br>lines</div><div style="left: 113.328125px; top: 52px">after</div></div>
+<div class=grid><div class=small style="padding-top: 2.09375px">snapped</div><div class="o small" style="width: 38px; height: 60px; padding-right: 0.5px; margin-top: 3px">a grid<br>of its own</div><div class=small style="padding-top: 11px">snapped after</div></div>
+<div class=grid><div class="o small" style="width: 38px; height: 60px">no grid<br>here</div><div class=small style="padding-top: 16px">after</div></div>

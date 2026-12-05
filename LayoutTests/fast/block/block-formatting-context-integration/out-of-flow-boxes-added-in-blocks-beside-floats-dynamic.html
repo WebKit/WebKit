@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<style>
+body { margin: 0; font-family: -apple-system; font-size: 12px; line-height: 14px; }
+.container { width: 300px; margin-bottom: 10px; display: flow-root; }
+.float { float: left; width: 60px; height: 40px; background-color: green; }
+.positioned { position: relative; border: 1px solid; }
+.cleared { clear: left; }
+.out-of-flow { position: absolute; display: none; right: 0; bottom: 0; width: 20px; height: 20px; background-color: blue; }
+.shown .out-of-flow { display: block; }
+</style>
+<div class=container><div class=float></div><div class=positioned><div>Text beside the float.</div><div class=cleared>Text below the float.</div><div class=out-of-flow></div></div></div>
+<div class=container><div class=float></div><div><div class=positioned><div>Text beside the float.</div><div class=cleared>Text below the float.</div><div class=out-of-flow></div></div></div></div>
+<div class=container><div class=float></div><ul style="margin: 0"><li class=positioned><div>Text beside the float.</div><div class=cleared>Text below the float.</div><div class=out-of-flow></div></li></ul></div>
+<div class=container><div class=float></div><div class=positioned><div class=positioned><div>Text beside the float.</div><div class=cleared>Text below the float.</div><div class=out-of-flow></div></div><div class=out-of-flow style="left: 0"></div></div></div>
+<script>
+document.body.offsetHeight;
+document.body.className = "shown";
+</script>

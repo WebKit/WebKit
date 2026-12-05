@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<style>
+body { font: 12px/16px monospace; }
+div { position: absolute; box-sizing: border-box; white-space: nowrap; }
+.b { border: 2px groove rgb(192, 192, 192); }
+.gap { background: white; }
+.l { padding: 0 2px; }
+.v { writing-mode: vertical-rl; }
+</style>
+<!-- Absolutely positioned boxes replace the fieldsets: a groove border box, a white box over the legend gap, and the legend and content text at explicit offsets. -->
+<div class="b" style="left: 12px; top: 15px; width: 292px; height: 38.6875px"></div>
+<div class="gap" style="left: 175.375px; top: 15px; width: 97.625px; height: 2px"></div>
+<div class="l" style="left: 175.375px; top: 8px; width: 97.625px; text-align: right">right, margin</div>
+<div style="left: 23px; top: 28.1875px; width: 270px; text-align: right">text</div>
+<div class="b" style="left: 12px; top: 66.6875px; width: 292px; height: 38.6875px"></div>
+<div class="gap" style="left: 175.375px; top: 66.6875px; width: 97.625px; height: 2px"></div>
+<div class="l" style="left: 175.375px; top: 59.6875px; width: 97.625px; text-align: right">start, margin</div>
+<div style="left: 23px; top: 79.875px; width: 270px; text-align: right">text</div>
+<div class="b" style="left: 12px; top: 118.375px; width: 292px; height: 38.6875px"></div>
+<div class="gap" style="left: 23px; top: 118.375px; width: 90.421875px; height: 2px"></div>
+<div class="l" style="left: 23px; top: 111.375px; width: 90.421875px">left, margin</div>
+<div style="left: 23px; top: 131.5625px; width: 270px; text-align: right">text</div>
+<div class="b" style="left: 12px; top: 170.0625px; width: 292px; height: 38.6875px"></div>
+<div class="gap" style="left: 166.578125px; top: 170.0625px; width: 126.421875px; height: 2px"></div>
+<div class="l" style="left: 166.578125px; top: 163.0625px; width: 126.421875px; text-align: right">ltr right, margin</div>
+<div style="left: 23px; top: 183.25px; width: 270px">text</div>
+<div class="b" style="left: 12px; top: 221.75px; width: 292px; height: 38.6875px"></div>
+<div class="gap" style="left: 43px; top: 221.75px; width: 126.421875px; height: 2px"></div>
+<div class="l" style="left: 43px; top: 214.75px; width: 126.421875px">ltr start, margin</div>
+<div style="left: 23px; top: 234.9375px; width: 270px">text</div>
+<div class="b" style="left: 258.3125px; top: 266.4375px; width: 38.6875px; height: 222px"></div>
+<div class="gap" style="left: 295px; top: 395.828125px; width: 2px; height: 61.609375px"></div>
+<div class="l v" style="left: 288px; top: 395.828125px; width: 16px; height: 61.609375px; padding: 2px 0">vertical</div>
+<div class="v" style="left: 267.8125px; top: 277.4375px; width: 16px; height: 200px; text-align: end">text</div>

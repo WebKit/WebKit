@@ -1,0 +1,20 @@
+<!DOCTYPE html><html><head><style>
+.roots { display: flex; flex-wrap: wrap; gap: 10px; align-items: start; }
+.root { display: flow-root; width: 200px; background: lightgray; font: 10px/12px monospace; }
+.l { float: left; width: 40px; height: 30px; background: rgba(0, 128, 0, 0.6); }
+.c { background: rgba(255, 255, 0, 0.4); }
+p { margin: 6px 0; }
+</style>
+</head><body><div class="roots">
+<div class="root"><div class="l" id="taller" style="height: 60px;"></div><div class="c" style="clear: both">below a float that grows</div></div>
+<div class="root"><div class="l"></div><div class="c" id="clear-added" style="clear: left;">clear added</div></div>
+<div class="root"><div class="l"></div><div class="c" id="clear-removed" style="clear: none;">clear removed</div></div>
+<div class="root"><div class="l"></div><div class="c" id="margin" style="clear: both; margin-top: 40px;">a margin that grows past the float</div></div>
+<div class="root"><p id="inserted-before">a float added before</p><div class="l"></div><div class="c" style="clear: both">this cleared block</div></div>
+<div class="root"><div class="c" style="clear: both">a float removed</div></div>
+<div class="root"><div><div class="l" id="clearfix-float" style="height: 50px;"></div><div style="clear: both"></div></div><p>after a clearfix whose float grows</p></div>
+</div>
+
+
+
+</body></html>

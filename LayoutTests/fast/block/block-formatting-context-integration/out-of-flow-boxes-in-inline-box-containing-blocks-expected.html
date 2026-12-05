@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<style>
+body { font: 10px/14px monospace; }
+.root { position: relative; width: 160px; border: 1px solid; margin: 2px; padding: 3px; display: inline-block; vertical-align: top; }
+.rel { background: lightyellow; border: 2px solid orange; padding: 0 4px; }
+.a { position: absolute; background: lightblue; }
+</style>
+<!-- The inline boxes are not positioned: the out-of-flow boxes have explicit offsets and sizes in the block that contains the inline boxes. -->
+<div class="root">text <span class="rel">inline</span> text<span class="a" style="left: 35px; top: 4px; width: 20px; height: 8px"></span></div>
+<div class="root">text <span class="rel">inline</span> text<span class="a" style="left: 59px; top: 8px; width: 20px; height: 8px"></span></div>
+<div class="root">text <span class="rel">inline</span> text<span class="a" style="left: 35px; top: 4px; width: 44px; height: 12px">stretch</span></div>
+<div class="root">a <span class="rel">across two lines of text here</span> b<span class="a" style="left: 17px; top: 4px; width: 44px; height: 26px; opacity: 0.5"></span></div>
+<div class="root">text <span>inline</span> more text<div class="a" style="left: 3px; top: 17px; width: 30px; height: 6px"></div></div>
+<div class="root">text <span>inline</span> more text<span class="a" style="left: 69px; top: 5px; width: 30px; height: 6px"></span></div>
+<div class="root">text <span class="rel">percent</span> text<span class="a" style="left: 60px; top: 16px; width: 25px; height: 5px"></span></div>
+<div class="root">text <span class="rel">margins</span><span class="a" style="left: 55px; top: 7px; width: 10px; height: 6px"></span></div>
+<div class="root"><div>before</div>text <span class="rel">anonymous block</span><div>after</div><span class="a" style="left: 37px; top: 18px; width: 10px; height: 6px"></span></div>
+<div class="root" style="direction: rtl">text <span class="rel">right to left across lines</span><span class="a" style="left: 128.96875px; top: 4px; width: 10px; height: 6px"></span></div>
+<div class="root" style="writing-mode: vertical-rl; height: 120px; width: auto">text <span class="rel">vertical</span> text<span class="a" style="left: 0; top: 35px; width: 6px; height: 10px"></span></div>
+<div class="root">text <span class="rel"><span>nested </span></span> text<span class="a" style="left: 35px; top: 10px; width: 10px; height: 6px"></span></div>
+<div style="position: relative; direction: rtl; font: 14px/19px sans-serif; width: 250px; padding: 3px;">text <span>right to left inline box that wraps onto a second line</span><span class="a" style="left: 203.953125px; top: 13.5px; width: 42.03125px; height: 22px; font: 9px/11px sans-serif;">right to left<br>two</span></div>

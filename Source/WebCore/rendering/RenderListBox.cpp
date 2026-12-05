@@ -175,7 +175,11 @@ void RenderListBox::layout()
 {
     StackStats::LayoutCheckPoint layoutCheckPoint;
     RenderBlockFlow::layout();
+    updateScrollingAfterLayout();
+}
 
+void RenderListBox::updateScrollingAfterLayout()
+{
     if (m_scrollbar) {
         bool enabled = numVisibleItems() < numItems();
         protect(m_scrollbar)->setEnabled(enabled);
@@ -300,7 +304,7 @@ LayoutUnit RenderListBox::listLogicalHeight() const
     return itemLogicalHeight() * numItems() - itemBlockSpacing;
 }
 
-RenderBox::LogicalExtentComputedValues RenderListBox::computeLogicalHeight(LayoutUnit, LayoutUnit logicalTop) const
+LayoutUnit RenderListBox::intrinsicContentLogicalHeight() const
 {
     LayoutUnit logicalHeight = itemLogicalHeight() * size() - itemBlockSpacing;
 
@@ -308,6 +312,12 @@ RenderBox::LogicalExtentComputedValues RenderListBox::computeLogicalHeight(Layou
         if (auto explicitIntrinsicHeight = explicitIntrinsicInnerLogicalHeight())
             logicalHeight = explicitIntrinsicHeight.value();
     }
+    return logicalHeight;
+}
+
+RenderBox::LogicalExtentComputedValues RenderListBox::computeLogicalHeight(LayoutUnit, LayoutUnit logicalTop) const
+{
+    auto logicalHeight = intrinsicContentLogicalHeight();
 
     if (CheckedPtr flexContainer = dynamicDowncast<RenderFlexibleBox>(parent()))
         flexContainer->setFlexItemContentLogicalHeightFromLayout(*this, logicalHeight);

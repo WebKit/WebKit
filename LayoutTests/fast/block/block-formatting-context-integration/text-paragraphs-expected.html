@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<style>
+.root { display: flow-root; width: 300px; background: lightgray; margin-bottom: 10px; }
+.root p { margin: 0; background: rgba(0, 128, 0, 0.2); }
+</style>
+<!-- Spacers with the collapsed margin heights instead of paragraph margins, and a horizontal-tb root instead of horizontal-bt. -->
+<div class="root">
+  <div style="height: 16px"></div>
+  <p>The quick brown fox jumps over the lazy dog, and then it jumps over the lazy dog again.</p>
+  <div style="height: 16px"></div>
+  <p>Short.</p>
+  <div style="height: 30px"></div>
+  <p style="padding: 4px; border: 2px solid">Bordered paragraph with enough text to wrap onto a second line.</p>
+  <div style="height: 25px"></div>
+  <div><p>Nested paragraph whose margin collapses with its parent.</p></div>
+  <div style="height: 16px"></div>
+</div>
+<div class="root" style="font: 20px/30px serif">
+  <div>First<br>second<br><br>fourth</div>
+  <div style="height: 15px"></div>
+  <div style="text-align: center">centered text</div>
+  <div style="text-align: right; text-indent: 20px">right aligned text with an indent that wraps onto the next line</div>
+  <div style="text-align: justify">justified text that should wrap onto more than one line in this box</div>
+</div>
+<div class="root"><div style="height: 16px"></div><p style="border: solid blue; border-width: 2px 0 8px; padding: 1px 0 6px">Text in a horizontal-bt root.</p><div style="height: 16px"></div></div>

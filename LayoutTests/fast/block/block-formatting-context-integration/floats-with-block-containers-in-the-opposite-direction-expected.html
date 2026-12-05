@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<style>
+body { font: 10px/12px monospace; }
+.root { display: inline-block; vertical-align: top; position: relative; width: 250px; height: 30px; border: 1px solid; margin: 0 2px 4px 0; }
+.root > * { position: absolute; left: 0; top: 0; }
+.left { width: 60px; height: 30px; background: orange; }
+.root > .right { left: 210px; width: 40px; height: 45px; background: tan; }
+.rtl { direction: rtl; }
+.avoider { height: 12px; background: lightblue; }
+</style>
+<!-- Floats, float avoiders and the lines beside them replaced by absolutely positioned boxes; right-to-left lines end at explicit edges. -->
+<div class="root" style="height: 36px"><div class="left"></div><div class="rtl" style="width: 250px">rtl text that wraps around the<br>left float and keeps going on<br>the next lines</div></div>
+<div class="root" style="height: 45px"><div style="left: 13px; width: 216px; height: 36px; border-left: 3px solid; border-right: 5px solid"></div><div class="right"></div><div class="left"></div><div class="rtl" style="width: 210px">rtl text with padding<br>and margins beside two<br>floats here</div></div>
+<div class="root"><div class="left"></div><div class="rtl avoider" style="left: 60px; width: 190px">rtl avoider</div></div>
+<div class="root"><div class="left"></div><div class="rtl avoider" style="left: 150px; width: 100px; height: 24px">fixed avoider in rtl</div></div>
+<div class="root"><div class="left"></div><div class="rtl avoider" style="left: 130px; width: 100px">avoider margin</div></div>
+<div class="root" style="height: 45px"><div class="right"></div><div class="rtl avoider" style="left: 55px; width: 100px">auto margins</div></div>
+<div class="root" style="height: 48px"><div class="left"></div><div class="right"></div><div class="rtl" style="width: 210px">floats in rtl container<br>with text around them</div><div style="left: 60px; top: 24px">ltr text after the rtl</div><div style="top: 36px">container floats</div></div>
+<div class="root"><div class="left" style="left: 10px"></div><div class="left" style="left: 75px"></div><div style="left: 135px">second float next<br>to first</div></div>
+<div class="root" style="height: 45px"><div class="right" style="left: 190px"></div><div class="avoider" style="width: 190px">ltr avoider after rtl floats</div></div>
+<div class="root"><div class="left"></div><div style="left: 60px">nested ltr text in rtl beside<br>float that wraps around</div></div>
+<div class="root" style="height: 54px"><div class="left"></div><div class="rtl" style="top: 30px; width: 250px">cleared<br>after</div></div>
+<div class="root" style="height: 36px"><div class="left"></div><div class="rtl" style="width: 250px">inline<br>block in inline<br>after</div></div>
+<div class="root" style="height: 40px"><div class="left"></div><div class="rtl" style="width: 250px">text</div><div class="rtl" style="left: 207.984375px">oof</div></div>
+<div class="root"><div class="left"></div><table class="rtl" style="left: 213.984375px; background: lightgreen"><tr><td>table</td></tr></table></div>
+<div class="root"><div class="left"></div><div class="rtl avoider" style="left: 63.96875px; width: 186.03125px">fit content in rtl beside float</div></div>
+<div class="root" style="height: 69px"><div class="left"></div><div style="left: 60px">ltr in rtl root beside a left<br>float with text that wraps</div><div class="right" style="top: 24px"></div><div class="avoider" style="left: 60px; top: 24px; width: 150px">ltr avoider</div></div>
+<div class="root" style="height: 45px"><div class="left" style="width: 75px"></div><div class="right"></div><div class="rtl" style="width: 185px">percentages</div></div>
+<div class="root" style="height: 60px"><div class="rtl" style="width: 250px">block before</div><div class="left" style="left: 10px; top: 12px"></div><div class="right" style="top: 12px"></div><div class="rtl" style="top: 12px; width: 210px">block after the floats<br>in rtl that wraps<br>around</div><div class="avoider" style="top: 48px; width: 210px">ltr avoider after</div></div>
+<div class="root" style="height: 42px"><div class="rtl" style="width: 220px">block</div><div class="left" style="left: 10px; top: 12px"></div><div class="rtl avoider" style="left: 140px; top: 12px; width: 80px">rtl avoider</div></div>
+<div class="root" style="height: 60px"><div class="rtl" style="width: 220px">block</div><div class="left" style="left: 10px; top: 12px"></div><div class="rtl" style="top: 12px; width: 205px">child text that wraps<br>beside the float in<br>the padded rtl block<br>container</div></div>

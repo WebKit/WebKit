@@ -1,0 +1,12 @@
+<!DOCTYPE html><html><head><style>
+body { font: 10px/12px monospace; }
+.root { display: inline-block; vertical-align: top; width: 90px; border: 1px solid; margin: 2px; }
+.vrl { writing-mode: vertical-rl; background: lightblue; }
+</style>
+</head><body><div class="root" style="height: 80px"><div class="vrl" id="text">longer text in the vertical box</div></div>
+<div class="root" style="height: 80px"><div id="mode" style="writing-mode: vertical-lr;">becomes vertical text</div></div>
+<div class="root" style="height: 80px">a <span class="vrl" style="display: inline-block" id="inline">longer inline-block text</span> b</div>
+
+
+
+</body></html>

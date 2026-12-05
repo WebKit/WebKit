@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<style>
+body { font: 10px/12px monospace; margin: 4px; }
+.cell { display: inline-block; vertical-align: top; width: 240px; margin: 0 4px 4px 0; }
+.outer { columns: 2; column-gap: 8px; border: 2px solid green; }
+.inner { columns: 2; column-gap: 4px; border: 1px solid blue; }
+.spanner { column-span: all; position: relative; background-color: rgba(255, 165, 0, 0.3); }
+.abs { position: absolute; background-color: rgba(0, 0, 255, 0.3); }
+</style>
+<div class=cell><div class=outer>aaaa bbbb<div class=inner>cccc dddd eeee<div class=spanner>spanner<div class=abs style="top: 2px; left: 30px; width: 20px; height: 10px"></div></div>ffff gggg hhhh</div>iiii jjjj kkkk</div></div>
+<div class=cell><div class=outer><div class=inner>aaaa bbbb cccc dddd<div class=spanner>spanner text<div class=abs style="bottom: 0; right: 0; width: 16px; height: 8px"></div></div>eeee ffff</div>gggg hhhh iiii jjjj kkkk llll</div></div>
+<div class=cell><div class=outer>aaaa<div class=inner>bbbb cccc<div class=spanner>spanner<div class=inner style="border-color: purple">dddd eeee<div class=spanner style="position: static">inner spanner<div class=abs style="top: 4px; left: 60px; width: 30px; height: 10px"></div></div>ffff</div></div>gggg hhhh</div>iiii jjjj</div></div>

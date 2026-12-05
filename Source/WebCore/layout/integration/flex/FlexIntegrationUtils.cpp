@@ -26,6 +26,7 @@
 #include "config.h"
 #include "FlexIntegrationUtils.h"
 
+#include "LayoutIntegrationBlockLayout.h"
 #include "LocalFrameView.h"
 #include "RenderBlockFlow.h"
 #include "RenderBoxInlines.h"
@@ -330,6 +331,9 @@ bool FlexIntegrationUtils::flexItemHasPercentHeightDescendants(const RenderBox& 
     if (!renderBlock)
         return false;
 
+    if (CheckedPtr blockFlow = dynamicDowncast<RenderBlockFlow>(*renderBlock); blockFlow && BlockLayout::contentDependsOnBlockSize(*blockFlow))
+        return true;
+
     // FlexibleBoxImpl's like RenderButton might wrap their children in anonymous blocks. Those anonymous blocks are
     // skipped for percentage height calculations in RenderBox::computePercentageLogicalHeight() and thus
     // addPercentHeightDescendant() is never called for them. This means that this method would always wrongly
@@ -590,7 +594,7 @@ std::optional<LayoutUnit> FlexIntegrationUtils::computeMainAxisExtentForFlexItem
                 return flexItem->intrinsicLogicalWidthContributionsIgnoringMinMax().second - flexItem->borderAndPaddingLogicalWidth();
             }
         }
-        return flexItem->computeLogicalWidthUsing(size, mainAxisSizeForLengthResolution, flexBox()) - flexItem->borderAndPaddingLogicalWidth();
+        return flexItem->computeLogicalWidthUsing(size, mainAxisSizeForLengthResolution) - flexItem->borderAndPaddingLogicalWidth();
     };
 
     // A definite main size resolves to a length without measuring the item's content, so it needs no scope.
@@ -707,7 +711,7 @@ LayoutUnit FlexIntegrationUtils::constrainFlexItemLogicalHeightByMinMax(const Fl
 LayoutUnit FlexIntegrationUtils::constrainFlexItemLogicalWidthByMinMax(const FlexLayoutItem& flexLayoutItem, LayoutUnit logicalWidth, LayoutUnit availableWidth) const
 {
     CheckedRef flexItem = flexLayoutItem.renderer;
-    return flexItem->constrainLogicalWidthByMinMax(logicalWidth, availableWidth, flexBox());
+    return flexItem->constrainLogicalWidthByMinMax(logicalWidth, availableWidth);
 }
 
 template<typename SizeType> std::optional<LayoutUnit> FlexIntegrationUtils::computePercentageLogicalHeightForFlexItem(const FlexLayoutItem& flexLayoutItem, const SizeType& size) const
@@ -739,7 +743,7 @@ template std::optional<LayoutUnit> FlexIntegrationUtils::computeLogicalHeightUsi
 template<typename SizeType> LayoutUnit FlexIntegrationUtils::computeLogicalWidthUsingForFlexItem(const FlexLayoutItem& flexLayoutItem, const SizeType& size, LayoutUnit availableWidth) const
 {
     CheckedRef flexItem = flexLayoutItem.renderer;
-    return flexItem->computeLogicalWidthUsing(size, availableWidth, flexBox());
+    return flexItem->computeLogicalWidthUsing(size, availableWidth);
 }
 
 template LayoutUnit FlexIntegrationUtils::computeLogicalWidthUsingForFlexItem<Style::PreferredSize>(const FlexLayoutItem&, const Style::PreferredSize&, LayoutUnit) const;

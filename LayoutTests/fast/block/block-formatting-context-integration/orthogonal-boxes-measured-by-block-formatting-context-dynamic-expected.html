@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<style>
+body { font: 10px/12px monospace; margin: 4px; }
+.c { display: inline-block; margin: 0 4px 4px 0; vertical-align: top; outline: 1px solid blue; }
+.v { writing-mode: vertical-rl; background-color: rgba(0, 128, 0, 0.3); }
+.box { display: inline-block; width: 8px; height: 14px; background-color: tan; }
+</style>
+<div class="c"><div class="v">much longer vertical text that wraps</div></div>
+<div class="c"><div class="v">vertical text with <span class="box" style="height: 60px"></span> an inline-block</div></div>
+<div class="c" style="height: 90px"><div class="v">vertical text in a block size that changes</div></div>
+<div class="c"><div style="max-height: 70px"><div class="v">vertical text under a max block size</div></div></div>
+<div class="c"><span>before </span><span class="v c">vertical inline-block text that wraps</span></div>
+<div class="c"><div class="v" style="float: left">vertical float text that wraps</div>after</div>

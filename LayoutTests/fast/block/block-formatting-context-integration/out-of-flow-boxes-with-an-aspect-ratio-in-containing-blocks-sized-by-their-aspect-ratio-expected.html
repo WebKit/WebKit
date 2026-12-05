@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<style>
+body { font: 10px/12px monospace; }
+.root { display: inline-block; vertical-align: top; width: 150px; border: 1px solid; margin: 0 2px 4px 0; }
+.cb { position: relative; height: 84.375px; background: #eee; }
+.abs { position: absolute; display: block; background: lightblue; }
+</style>
+<!-- Explicit heights replace the aspect ratios of the containing blocks and explicit sizes replace those of the out-of-flow boxes. -->
+<div class="root"><div class="cb"><span class="abs" style="left: 119.984375px; top: 56.53125px; width: 30.015625px; height: 27.84375px">Video</span></div></div>
+<div class="root"><div class="cb"><a class="abs" style="left: 50px; top: 0; width: 100px; height: 84.375px">wide</a></div></div>
+<div class="root"><div class="cb"><div class="abs" style="left: 10px; top: 0; width: 84.375px; height: 42.1875px">text that is longer than the ratio width</div></div></div>
+<div class="root"><div class="cb" style="padding: 10px; height: 73.125px"><div class="abs" style="box-sizing: border-box; border: 3px solid; left: 10px; top: 0; width: 46.5625px; height: 46.5625px">bb</div></div></div>
+<div class="root"><div class="cb"><div class="abs" style="left: 0; top: 0; width: 47.1875px; height: 47.1875px">insets</div></div></div>
+<div class="root"><div class="cb"><div class="abs" style="left: 0; top: 0; width: 21.09375px; height: 42.1875px">max</div></div></div>
+<div class="root"><div class="cb"><span><span class="abs" style="left: 0; top: 0; width: 42.015625px; height: 33.75px">in inline content</span></span></div></div>
+<div class="root"><div class="cb" style="height: 75px"><div><div class="abs" style="left: 20px; top: 10px; width: 67.5px; height: 45px">nested</div></div></div></div>

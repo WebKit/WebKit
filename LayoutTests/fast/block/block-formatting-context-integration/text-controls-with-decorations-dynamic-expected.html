@@ -1,0 +1,8 @@
+<!DOCTYPE html>
+<style>body { font-family: monospace; font-size: 12px; } div { margin: 2px; }</style>
+<div><input type="search" id="search" value="now has a value"> <input type="number" id="number" value="12" style="height: 40px;"> <input id="contacts" value="contacts"> <input type="password" id="strong" value="strong"></div>
+<div><input type="search" id="width" value="width" style="width: 60px;"> <input type="number" id="font" value="3" style="font-size: 20px;"> <input id="removed" value="removed"> <input type="search" id="value" value="a much longer value than the field"></div>
+<script>
+if (window.internals)
+    internals.setAutofillButtonType(document.getElementById("contacts"), "Contacts");
+</script>

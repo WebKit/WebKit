@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<style>
+body { font: 12px/14px monospace; margin: 4px; }
+meter, progress { margin: 2px; vertical-align: top; }
+.c { width: 420px; outline: 1px solid blue; margin-bottom: 4px; }
+</style>
+<div class="c"><meter value="0.3"></meter><meter min="0" max="10" low="3" high="7" value="8"></meter><progress value="40" max="100"></progress></div>
+<div class="c"><meter value="0.6" style="width: 150px; height: 30px"></meter><progress value="20" max="100" style="width: 200px; height: 10px"></progress></div>
+<div class="c"><meter value="0.5" style="display: block"></meter><progress value="70" max="100" style="float: right">after</progress>after</div>
+<div class="c"><span>baseline </span><meter value="0.4" style="vertical-align: baseline"></meter><span> text </span><progress value="50" max="100" style="vertical-align: baseline"></progress></div>
+<div class="c"><meter value="0.4" style="appearance: none; width: 80px; height: 12px; border: 1px solid"></meter><progress value="30" max="100" style="appearance: none; width: 80px; border: 1px solid"></progress></div>

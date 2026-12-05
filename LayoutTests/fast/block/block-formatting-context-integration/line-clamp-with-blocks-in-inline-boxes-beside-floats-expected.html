@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<style>
+body { margin: 0; font-family: -apple-system; font-size: 12px; line-height: 14px; }
+.clamp { position: relative; overflow: hidden; width: 200px; height: 14px; margin-bottom: 10px; border: 1px solid; }
+.float { position: absolute; top: 0; left: 0; width: 40px; height: 40px; background-color: green; }
+</style>
+<!-- One-line clipping boxes with absolutely positioned squares and padded text instead of clamped blocks in inline boxes beside floats. -->
+<div class=clamp><div class=float></div><div style="padding-left: 40px">Text beside the float.</div></div>
+<div class=clamp><div class=float></div><div style="padding-left: 40px">Text beside the float.</div></div>
+<div class=clamp><div class=float></div><div style="padding-left: 40px">Text beside the float.</div></div>
+<div class=clamp><div class=float style="left: 160px"></div><div style="padding-right: 40px; text-align: right">Text beside the float.</div></div>

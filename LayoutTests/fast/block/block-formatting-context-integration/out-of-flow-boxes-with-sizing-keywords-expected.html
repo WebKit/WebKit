@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<style>
+body { font: 10px/12px monospace; }
+.cb { position: relative; width: 120px; height: 90px; border: 1px solid; margin: 3px; display: inline-block; vertical-align: top; }
+.vrl { writing-mode: vertical-rl; }
+.a { position: absolute; background: lightblue; border: 2px solid blue; padding: 1px 3px 5px 7px; box-sizing: border-box; }
+.flex { display: flex; flex-wrap: wrap; }
+</style>
+<!-- Explicit offsets and border-box sizes replace the sizing keywords. -->
+<div class="cb"><div class="a" style="left: 5px; top: 5px; width: 56.015625px; height: 46px">min content text</div></div>
+<div class="cb"><div class="a" style="left: 5px; top: 5px; width: 80.015625px; height: 22px">max content</div></div>
+<div class="cb"><div class="a" style="left: 5px; top: 5px; width: 115px; height: 34px">fit content that wraps</div></div>
+<div class="cb"><div class="a" style="left: 19px; top: 5px; width: 101px; height: 22px">stretch</div></div>
+<div class="cb"><div class="a" style="left: 6px; top: 7px; width: 98px; height: 22px">fill available</div></div>
+<div class="cb"><div class="a" style="left: 5px; top: 5px; width: 56.015625px; height: 22px">min max</div></div>
+<div class="cb"><div class="a" style="left: 5px; top: 5px; width: 56.015625px; height: 34px">max min content</div></div>
+<div class="cb"><div class="a" style="left: 5px; top: 5px; width: 115px; height: 34px">min fit content text</div></div>
+<div class="cb"><div class="a" style="left: 5px; top: 5px; width: 64px; height: 46px">height min content</div></div>
+<div class="cb"><div class="a" style="left: 5px; top: 5px; width: 74.015625px; height: 22px">height max</div></div>
+<div class="cb"><div class="a" style="left: 5px; top: 5px; width: 64px; height: 70px">max height fit content text</div></div>
+<div class="cb"><div class="a" style="left: 5px; top: 13px; width: 56.015625px; height: 77px">stretch</div></div>
+<div class="cb"><div class="a" style="left: 5px; top: 10px; width: 98.015625px; height: 90px">fill available</div></div>
+<div class="cb"><div class="a" style="left: 5px; top: 10px; width: 80.015625px; height: 80px">min stretch</div></div>
+<div class="cb"><div class="a" style="left: 5px; top: 10px; width: 62.015625px; height: 90px">max fill</div></div>
+<div class="cb"><div class="a vrl" style="left: 5px; top: 5px; width: 50px; height: 58.015625px">vertical min content</div></div>
+<div class="cb"><div class="a vrl" style="left: 5px; top: 5px; width: 38px; height: 85px">vertical stretch</div></div>
+<div class="cb vrl"><div class="a" style="left: 65px; top: 5px; width: 50px; height: 70.015625px">horizontal in vertical</div></div>
+<div class="cb vrl"><div class="a vrl" style="left: 89px; top: 5px; width: 26px; height: 130.03125px">vertical max content</div></div>
+<div class="cb"><div class="a flex" style="left: 5px; top: 5px; width: 56.015625px; height: 46px"><div>flex</div><div>min content</div></div></div>
+<div class="cb"><div class="a flex" style="left: 5px; top: 5px; width: 80.03125px; height: 22px"><div>flex</div><div>min fit</div></div></div>
+<div class="cb"><div class="a flex" style="left: 5px; top: 5px; width: 56.03125px; height: 85px"><div>flex</div><div>max</div></div></div>

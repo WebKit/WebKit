@@ -1,0 +1,14 @@
+<!DOCTYPE html><html><head><style>
+.container { width: 300px; border: 1px solid; margin-bottom: 5px; font: 12px/16px monospace; }
+.f { float: left; border: 2px solid green; padding: 2px; margin: 3px; }
+.b { height: 10px; background: silver; }
+</style>
+</head><body><div class="container"><div class="f"><div id="grow" class="b" style="width: 90px;"></div><div class="b" style="background: gray"></div></div>text beside the float that wraps around it on a few lines</div>
+<div class="container"><div class="f"><span id="text">a longer text in the float</span><div class="b" style="background: gray"></div></div>text beside the float that wraps around it on a few lines</div>
+<div class="container"><div id="height" class="f" style="height: 50px;"><div class="b" style="width: 30px; height: 50%"></div></div>a float whose height changes</div>
+<div class="container"><div class="f"><div id="hidden" class="b" style="width: 40px; display: none;"></div><div class="b" style="width: 20px"></div></div>a float whose content goes away</div>
+<div class="container"><div class="f"><div style="overflow: auto; width: 60px; height: 30px"><div class="b"></div><div id="tall" class="b" style="height: 60px;"></div></div></div>a scroll container in a float that gets a scrollbar</div>
+
+
+
+</body></html>

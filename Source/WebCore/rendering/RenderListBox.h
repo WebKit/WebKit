@@ -87,6 +87,11 @@ public:
 
     NODELETE bool isScrollableOrRubberbandable() final;
 
+    // The block size of its content box, of its rows, which an auto block size takes (computeLogicalHeight).
+    LayoutUnit intrinsicContentLogicalHeight() const;
+    // Its scrollbar and its scroll position for the rows it has room for once it has its size, and the selection it scrolls to (layout()).
+    void updateScrollingAfterLayout();
+
 private:
     static constexpr int optionsSpacingInlineStart = 2;
 

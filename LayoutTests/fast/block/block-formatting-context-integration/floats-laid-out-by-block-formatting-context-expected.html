@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<style>
+body { font: 12px/16px monospace; }
+.container { width: 300px; border: 1px solid; margin-bottom: 5px; }
+.box { position: absolute; }
+.f { border: 2px solid green; padding: 2px; }
+.r { border: 2px solid blue; padding: 2px; }
+.b { height: 10px; background: silver; }
+</style>
+<!-- Floats and the lines beside them replaced by absolutely positioned boxes with explicit sizes and offsets. -->
+<div class="container" style="height: 48px"></div>
+<div class="container" style="height: 40px"></div>
+<div class="container" style="height: 32px"></div>
+<div class="container" style="height: 60px"></div>
+<div class="container" style="height: 32px"></div>
+<div class="container" style="height: 16px"></div>
+<div class="container" style="height: 64px"></div>
+<div class="container" style="height: 32px"></div>
+<div class="container" style="height: 16px"></div>
+<div class="container" style="height: 80px"></div>
+<div class="container" style="height: 16px"></div>
+<div class="container" style="width: 40px; height: 100px; margin-left: 45px"></div>
+
+<div class="box f" style="left: 12px; top: 12px; width: 80px; height: 20px"><div class="b" style="width: 50px"></div><div class="b" style="width: 80px"></div></div>
+<div class="box" style="left: 103px; top: 9px">text beside the float that<br>wraps around it on a few<br>lines of content</div>
+
+<div class="box f" style="left: 12px; top: 67px; width: 120px; height: 52px"><div class="b"></div><div style="padding-top: 5px">text in the<br>float</div></div>
+<div class="box r" style="left: 149.765625px; top: 64px; width: 151.234375px; height: 16px">right float with text</div>
+<div class="box" style="left: 143px; top: 88px">text between the floats</div>
+
+<div class="box f" style="left: 146px; top: 114px; width: 30px; height: 50px"><div class="b" style="height: 25px"></div></div>
+<div class="box" style="left: 187px; top: 111px">a float with a<br>definite height</div>
+
+<div class="box f" style="left: 190px; top: 153px; width: 60px; height: 30px; overflow: auto"><div class="b" style="height: 60px"></div></div>
+<div class="box" style="left: 261px; top: 150px">a</div>
+<div class="box" style="left: 9px; top: 194px">scrolling float</div>
+
+<div class="box f" style="left: 12px; top: 220px; width: 65px; height: 30px; overflow: auto"><div class="b" style="width: 50px; height: 60px"></div></div>
+<div class="box" style="left: 88px; top: 217px">a scrolling float that fits<br>its content</div>
+
+<div class="box f" style="left: 91px; top: 259px; width: 43.21875px; height: 40px"><div class="b" style="width: 40px"></div><div class="box f" style="left: 5px; top: 5px; width: 20px; height: 10px"><div class="b" style="width: 20px"></div></div><div class="box" style="left: 2px; top: 26px">nested</div></div>
+<div class="box" style="left: 145.21875px; top: 256px">a nested float</div>
+
+<div class="box f" style="left: 148.21875px; top: 282px; width: 40px; height: 40px"><div class="b" style="width: 40px; position: relative; top: 10px"></div><div class="b" style="width: 40px; position: relative; top: 10px"></div></div>
+<div class="box" style="left: 199.21875px; top: 279px">margins inside<br>a float do not<br>collapse<br>through it</div>
+
+<div class="box f" style="left: 12px; top: 353px; width: 50.421875px; height: 26px"><div class="b" style="width: 30px"></div>in line</div>
+<div class="box" style="left: 73.421875px; top: 350px">text a float in inline content<br>and more text after it</div>
+
+<div class="box f" style="left: 76.421875px; top: 392px; width: 30px; height: 40px"><div class="b" style="width: 30px; position: relative; top: 15px"></div></div>
+<div class="box" style="left: 117.421875px; top: 389px">align-content</div>
+
+<div class="box f" style="left: 120.421875px; top: 415px; width: 40px; height: 40px; border-radius: 50%"></div>
+<div class="box" style="left: 169.078125px; top: 412px">shape-outside text</div>
+<div class="box" style="left: 171.421875px; top: 428px">that wraps along</div>
+<div class="box" style="left: 170.953125px; top: 444px">the circle of the</div>
+<div class="box" style="left: 161.390625px; top: 460px">float, which takes</div>
+<div class="box" style="left: 9px; top: 476px">the space</div>
+
+<div class="box" style="left: 53px; top: 499px">an out-of-flow box in a float</div>
+<div class="box f" style="left: 12px; top: 502px; width: 30px; height: 10px"><div class="b" style="width: 30px"></div></div>
+<div class="box" style="left: 54px; top: 504px; width: 10px; height: 10px; background: orange"></div>
+
+<div class="box f" style="left: 73px; top: 525px; width: 10px; height: 30px"><div class="b" style="width: 10px; height: 30px"></div></div>
+<div class="box" style="left: 54px; top: 522px; width: 16px; height: 100px; writing-mode: vertical-rl">vertical text</div>

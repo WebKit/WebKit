@@ -1,0 +1,17 @@
+<!DOCTYPE html><html><head><style>
+.root { display: flow-root; width: 300px; background: lightgray; margin-bottom: 8px; }
+button, input { display: block; margin: 4px 0; }
+</style>
+</head><body><div class="root" id="resized" style="width: 200px;">
+  <button id="text">a button whose text got longer</button>
+  <button style="margin: 6px auto">centered</button>
+  <button style="width: 50%">half the width</button>
+  <input type="submit" value="submit">
+  <button style="display: flex; justify-content: space-between; width: 120px"><span>flex</span><span>button</span></button>
+  <div style="margin-top: 10px"><button style="margin-top: 20px">collapsing margins</button></div>
+</div>
+<div class="root" dir="rtl"><button>right to left</button><button style="margin-right: 20px">margin</button></div>
+
+
+
+</body></html>

@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<style>
+body { font: 16px/20px sans-serif; margin: 4px; }
+svg { border: 1px solid blue; display: block; margin-bottom: 6px; }
+.b { border: 1px solid green; padding: 2px; }
+</style>
+<!-- Content of the foreignObjects with explicit sizes and offsets instead of auto and percentage sizes; the out-of-flow box is drawn where the test paints it today, at its foreignObject offset from the page origin. -->
+<svg width="320" height="110"><foreignObject x="10" y="10" width="220" height="90"><div class="b" style="height: 60px">Content of a foreignObject that wraps to more than one line</div><div class="b" style="width: 110px; height: 20px; margin-left: 104px">Half</div></foreignObject></svg>
+<svg width="320" height="110"><foreignObject x="20" y="5" width="120" height="100"><div class="b" style="writing-mode: vertical-rl; width: 60px; height: 94px; margin-left: 54px">Vertical text in a foreignObject</div></foreignObject></svg>
+<svg width="320" height="110"><foreignObject x="0" y="0" width="300" height="100"><div class="b" style="height: 50px">Percent height</div></foreignObject></svg>
+<svg width="320" height="80"><foreignObject x="30" y="20" width="200" height="50" transform="rotate(5)"><div style="height: 10px"></div><div class="b" style="height: 20px">Transformed, with margins</div></foreignObject></svg>
+<div class="b" style="position: absolute; left: 210.75px; top: 69px; width: 78.25px; height: 20px">Out-of-flow</div>

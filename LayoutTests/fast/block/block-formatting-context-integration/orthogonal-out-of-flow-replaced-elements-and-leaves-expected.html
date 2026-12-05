@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<style>
+body { font: 12px/16px sans-serif; margin: 4px; }
+.cb { position: relative; width: 300px; height: 120px; border: 1px solid; margin-bottom: 4px; display: inline-block; vertical-align: top; }
+img, canvas { background: green; }
+canvas { position: absolute; }
+.v { writing-mode: vertical-rl; position: absolute; }
+.bg { background: lightblue; }
+</style>
+<!-- Boxes in the writing mode of their containing block, at explicit offsets with explicit sizes; plain blocks replace the flex, grid and table boxes. -->
+<div class=cb><canvas width=40 height=20 style="left: 5px; top: 5px"></canvas><canvas width=40 height=20 style="left: 248px; top: 93px"></canvas><canvas width=40 height=20 style="left: 100px; top: 10px; width: 90px; height: 45px"></canvas></div>
+<div class=cb style="width: 120px; height: 200px"><canvas width=40 height=20 style="left: 5px; top: 5px"></canvas><canvas width=40 height=20 style="left: 80px; top: 0"></canvas></div>
+<div class=cb>text <canvas width=40 height=20 style="left: 22.671875px; top: 0"></canvas> static</div>
+<div class=cb><div class="v bg" style="left: 5px; top: 5px; width: 16px; height: 86.734375px"><div class=v style="left: 0; top: 0; width: 16px; height: 68.046875px">flex item one</div><div class=v style="left: 0; top: 68.046875px; width: 16px; height: 18.6875px">two</div></div><div class="v bg" style="left: 80px; top: 5px; width: 32px; height: 60px">grid item text</div><div class="v bg" style="left: 150px; top: 5px; width: 16px; height: 47.375px; padding: 3px">table cell</div><div class="v bg" style="left: 284px; top: 0; width: 16px; height: 120px">stretched flex</div></div>

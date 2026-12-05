@@ -68,10 +68,4 @@ void RenderTreeBuilder::BlockFlow::attach(RenderBlockFlow& parent, RenderPtr<Ren
     m_builder.blockBuilder().attach(parent, WTF::move(child), beforeChildOrPlaceholder);
 }
 
-void RenderTreeBuilder::BlockFlow::moveAllChildrenIncludingFloats(RenderBlockFlow& from, RenderBlock& to, RenderTreeBuilder::NormalizeAfterInsertion normalizeAfterInsertion)
-{
-    m_builder.moveAllChildren(from, to, normalizeAfterInsertion);
-    from.addFloatsToNewParent(downcast<RenderBlockFlow>(to));
-}
-
 }

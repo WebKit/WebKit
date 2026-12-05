@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<style>
+body { margin: 0; font-family: -apple-system; font-size: 10px; line-height: 12px; }
+.mc { position: relative; width: 240px; height: 120px; border: 1px solid; margin: 0 6px 6px 0; float: left; }
+.f { float: left; width: 20px; height: 20px; background-color: rgba(0, 128, 0, 0.3); }
+/* No columns: the text of each column and the boxes that cannot be split are positioned at their column offsets.
+   .w and the box around "elit." clip overflow like the columns do. */
+.mc > div { position: absolute; top: 0; width: 76px; }
+.mc > .ib { width: 70px; border: 1px solid blue; }
+.mc > .w { width: 82px; height: 120px; overflow: hidden; }
+</style>
+<div class=mc><div style="left: 0">Lorem ipsum dolor sit amet, consectetur adipiscing elit.</div><div class=ib style="left: 82px"><div style="margin: 5px 0">Lorem ipsum dolor sit amet, consectetur adipiscing elit.</div><div class=f></div><div>Lorem ipsum dolor sit amet, consectetur adipiscing elit.</div></div><div style="left: 164px">Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore.</div></div>
+<div class=mc><div style="left: 82px; width: 74px; overflow: auto; height: 80px; border: 1px solid"><div style="margin-top: 10px">Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore.</div><div class=f></div>Lorem ipsum dolor sit amet, consectetur adipiscing elit.</div><div style="left: 82px; top: 82px">Lorem ipsum dolor sit amet, consectetur</div><div style="left: 164px">adipiscing elit, sed do eiusmod tempor incididunt ut labore.</div></div>
+<div class=mc><div style="left: 0; top: 50px; width: auto; writing-mode: vertical-rl; height: 60px; border: 1px solid"><div>Lorem ipsum dolor sit amet, consectetur adipiscing elit.</div></div><div style="left: 82px">Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore.</div></div>
+<div class=mc><div class=w style="left: 0"><div style="margin-top: 50px; width: 74px; height: 60px; border: 1px solid"><div style="margin: 4px">Lorem ipsum dolor sit amet, consectetur adipiscing elit.</div></div></div><div style="left: 87px; top: -1px; overflow: hidden"><div style="position: relative; top: -4px">elit.</div></div><div style="left: 82px">Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore.</div></div>
+<div class=mc><div style="left: 0">Lorem ipsum dolor sit amet, consectetur adipiscing elit.</div><div class=ib style="left: 82px; overflow: hidden"><div style="display: flow-root; border: 1px solid">Lorem ipsum dolor sit amet, consectetur adipiscing elit.</div></div><div style="left: 82px; top: 78.21875px">Lorem ipsum dolor sit amet, consectetur</div><div style="left: 164px">adipiscing elit, sed do eiusmod tempor incididunt ut labore.</div></div>

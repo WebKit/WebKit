@@ -461,14 +461,6 @@ AnimationTriggersEnabled:
   humanReadableDescription: "Support for the timeline-trigger, animation-trigger and event-trigger CSS properties"
   defaultValue: false
 
-AnonymousBlockGenerationDisabled:
-  type: bool
-  status: unstable
-  category: css
-  humanReadableName: "Disable anonymous block generation"
-  humanReadableDescription: "Disable anonymous block generation for mixed blocks"
-  defaultValue: false
-
 AppBadgeEnabled:
   type: bool
   status: unstable

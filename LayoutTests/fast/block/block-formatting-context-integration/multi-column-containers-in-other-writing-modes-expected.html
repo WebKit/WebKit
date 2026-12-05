@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<style>
+body { margin: 0; font-family: -apple-system; font-size: 10px; line-height: 12px; }
+.b, .l, .c { position: absolute; box-sizing: border-box; }
+.c { overflow: hidden; }
+.l { white-space: pre; }
+.c .l { padding: 0 13px; }
+.lr { writing-mode: vertical-lr; }
+.rl { writing-mode: vertical-rl; }
+.g { border: 1px solid gray; }
+.m { border: 2px solid green; }
+</style>
+<!-- Each column is a clipping box showing the explicitly broken lines of its column set at explicit offsets, instead of multi-column layout; the padding keeps lines next to a column painted for their glyph overflow. -->
+<div class="b g" style="left: 4px; top: 4px; width: 224px; height: 162px"></div>
+<div class="b m" style="left: 175px; top: 5px; width: 52px; height: 160px"></div>
+<div class="b m" style="left: 123px; top: 5px; width: 52px; height: 160px"></div>
+<div class="b m" style="left: 59px; top: 5px; width: 64px; height: 160px"></div>
+<div class="b" style="left: 85px; top: 7px; width: 12px; height: 156px; background-color: lightblue"></div>
+<div class="b m" style="left: 5px; top: 5px; width: 54px; height: 160px"></div>
+<div class="b g" style="left: 4px; top: 170px; width: 792px; height: 30px"></div>
+<div class="b m" style="left: 5px; top: 171px; width: 304px; height: 28px"></div>
+<div class="b g" style="left: 4px; top: 200px; width: 792px; height: 122px"></div>
+<div class="b m" style="left: 9px; top: 205px; width: 64px; height: 104px"></div>
+<div class="l lr" style="left: 85px; top: 7px; font-weight: bold">Spanner</div>
+<div class="l" style="left: 7px; top: 173px; writing-mode: horizontal-bt">Lorem ipsum dolor sit amet,<br>consectetur adipiscing elit,</div>
+<div class="l" style="left: 161px; top: 173px; writing-mode: horizontal-bt">sed do eiusmod tempor<br>incididunt ut labore et dolore.</div>
+<div class="l rl" style="left: 11px; top: 207px">Lorem<br>ipsum<br>dolor sit<br>amet,<br>consectetur</div>
+<div class="l rl" style="left: 11px; top: 261px">adipiscing<br>elit, sed<br>do<br>eiusmod<br>tempor.</div>
+<div class=c style="left: 177px; top: 0; width: 48px; height: 85px"><div class="l lr" style="left: -13px; top: 7px">Lorem ipsum<br>dolor sit amet,<br>consectetur<br>adipiscing elit,</div><div class="l lr" style="left: 35px; top: 7px">sed do<br>eiusmod<br>tempor.</div></div>
+<div class=c style="left: 177px; top: 85px; width: 48px; height: 85px"><div class="l lr" style="left: -61px; top: 4px">Lorem ipsum<br>dolor sit amet,<br>consectetur<br>adipiscing elit,</div><div class="l lr" style="left: -13px; top: 4px">sed do<br>eiusmod<br>tempor.</div></div>
+<div class=c style="left: 125px; top: 0; width: 48px; height: 85px"><div class="l rl" style="left: -13px; top: 7px">Lorem ipsum<br>dolor sit amet,<br>consectetur<br>adipiscing elit,</div><div class="l rl" style="left: -49px; top: 7px">sed do<br>eiusmod<br>tempor.</div></div>
+<div class=c style="left: 125px; top: 85px; width: 48px; height: 85px"><div class="l rl" style="left: 35px; top: 4px">Lorem ipsum<br>dolor sit amet,<br>consectetur<br>adipiscing elit,</div><div class="l rl" style="left: -1px; top: 4px">sed do<br>eiusmod<br>tempor.</div></div>
+<div class=c style="left: 61px; top: 0; width: 24px; height: 85px"><div class="l lr" style="left: -13px; top: 7px">Lorem ipsum<br>dolor sit amet,</div><div class="l lr" style="left: 11px; top: 7px">consectetur<br>adipiscing elit.</div></div>
+<div class=c style="left: 61px; top: 85px; width: 24px; height: 85px"><div class="l lr" style="left: -37px; top: 4px">Lorem ipsum<br>dolor sit amet,</div><div class="l lr" style="left: -13px; top: 4px">consectetur<br>adipiscing elit.</div></div>
+<div class=c style="left: 97px; top: 0; width: 24px; height: 85px"><div class="l lr" style="left: -13px; top: 7px">Sed do</div><div class="l lr" style="left: -1.03125px; top: 7px">eiusmod</div><div class="l lr" style="left: 11px; top: 7px">tempor<br>incididunt.</div></div>
+<div class=c style="left: 97px; top: 85px; width: 24px; height: 85px"><div class="l lr" style="left: -37px; top: 4px">Sed do</div><div class="l lr" style="left: -25.03125px; top: 4px">eiusmod</div><div class="l lr" style="left: -13px; top: 4px">tempor<br>incididunt.</div></div>
+<div class=c style="left: 7px; top: 0; width: 50px; height: 85px"><div class="l lr" style="left: -13px; top: 7px">Lorem ipsum<br>dolor sit amet,</div><div class="l lr" style="left: 37px; top: 7px">consectetur.</div></div>
+<div class=c style="left: 7px; top: 85px; width: 50px; height: 85px"><div class="l lr" style="left: -63px; top: 4px">Lorem ipsum<br>dolor sit amet,</div><div class="l lr" style="left: -13px; top: 4px">consectetur.</div></div>

@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 12px; margin: 4px; }
+.cell { display: inline-block; vertical-align: top; width: 190px; margin: 0 4px 4px 0; }
+.mc { display: flex; column-gap: 8px; border: 2px solid green; }
+.mc > div { width: 89px; flex-shrink: 0; position: relative; }
+.mc > .anchor { position: absolute; width: 0; }
+.f { position: absolute; background-color: rgba(255, 0, 0, 0.4); }
+.abs { position: absolute; background-color: rgba(0, 0, 255, 0.3); }
+.scroller { position: relative; overflow: auto; height: 50px; border: 1px solid; }
+</style>
+<!-- Columns replaced by flex rows with explicit line breaks; each column fragment of an out-of-flow canvas is an explicitly placed box, and the unfragmented scrollers sit in a single column. -->
+<div class=cell><div class=mc style="height: 35px"><div>Lorem ipsum<br>dolor sit amet,</div><div>consectetur.</div>
+<div class=anchor><div class=f style="left: 30px; top: 0; width: 30px; height: 35px"></div><div class=f style="left: 127px; top: 0; width: 30px; height: 35px"></div></div></div></div>
+<div class=cell><div class=mc style="height: 36px"><div>Lorem ipsum<br>dolor sit amet,<br>consectetur</div><div>adipiscing elit.<br>sed do eiusmod<br>tempor.</div>
+<div class=anchor><div class=f style="left: 166.921875px; top: 0; width: 40px; height: 30px"></div></div></div></div>
+<div class=cell><div class=mc style="height: 37px"><div>Lorem ipsum<br>dolor sit amet.</div><div>Consectetur<br>adipiscing elit.</div>
+<div class=anchor><div class=f style="left: 50px; top: 24px; width: 20px; height: 13px"></div><div class=f style="left: 147px; top: 0; width: 20px; height: 37px"></div></div></div></div>
+<div class=cell><div class=mc style="height: 52px"><div><div class=scroller>Lorem ipsum dolor sit amet, consectetur.<div class=abs style="top: 20px; left: 30px; width: 30px">Absolutely positioned text in a scroller.</div></div></div></div></div>
+<div class=cell><div class=mc style="height: 66px"><div>Lorem ipsum dolor sit amet.<div class=scroller style="overflow: scroll; height: 40px">Consectetur adipiscing.<div class=abs style="left: 10px; width: 40px; height: 60px"></div></div></div><div>Sed do eiusmod<br>tempor incididunt.</div></div></div>
+<div class=cell><div class=mc style="height: 56px"><div>Lorem ipsum dolor sit amet.<div class=scroller style="height: 30px"><div class=abs style="top: 0; width: 30px; height: 80px"></div>Scrolled.</div></div><div>Consectetur<br>adipiscing elit.</div></div></div>

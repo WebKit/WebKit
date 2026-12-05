@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<style>
+.roots { display: flex; gap: 10px; align-items: start; }
+.root { display: flow-root; width: 250px; background: lightgray; font-family: monospace; font-size: 10px; line-height: 12px; }
+.c { background: silver; }
+.f { display: flex; gap: 5px; background: rgba(0, 128, 0, 0.6); }
+span { background: rgba(0, 0, 255, 0.2); }
+</style>
+<!-- The leaves are plain block children between separate lines, with spacers instead of margins, instead of blocks inside inline boxes. -->
+<div class="roots">
+<div class="root">
+  <div class="c"><div><span style="padding-left: 10px">text before</span></div><div style="height: 10px"></div><div class="f"><div>flex</div><div>items</div></div><div style="height: 10px"></div><div><span style="padding-right: 10px">text after</span></div></div>
+  <div style="height: 15px"></div>
+  <div class="c"><div class="f"><div>at the start</div></div><div><span>after</span></div></div>
+  <div class="c"><div><span>before</span></div><div class="f"><div>at the end</div></div></div>
+  <div style="height: 20px"></div>
+  <div class="c"><div class="f" style="justify-content: space-between"><span><a href="#">left</a></span><span><a href="#">right</a></span></div></div>
+  <div class="c"><div><span>grid</span></div><div style="padding: 5px 10px"><div style="display: grid; grid-template-columns: 1fr 1fr; background: orange"><div>one</div><div>two</div></div></div><div><span>after</span></div></div>
+  <div class="c"><div><span>canvas</span></div><div style="padding: 4px 0"><canvas width="50" height="20" style="display: block; background: green"></canvas></div><div><span>after</span></div></div>
+  <div class="c"><div><span>svg</span></div><svg style="display: block" width="40" height="20"><rect width="40" height="20" fill="blue"/></svg><div><span>after</span></div></div>
+  <div class="c"><div><span>table</span></div><div style="padding: 3px 0"><table style="border: 2px solid"><tr><td>c1</td><td>c2</td></tr></table></div><div><span>after</span></div></div>
+  <div class="c"><div><span>collapsed</span></div><table style="border-collapse: collapse; border: 4px solid"><tr><td style="border: 2px solid">c</td></tr></table><div><span>after</span></div></div>
+</div>
+<div class="root">
+  <div class="c"><div><span>half</span></div><div class="f" style="width: 125px; margin-left: 125px"><div>right</div></div><div><span>tail</span></div></div>
+  <div class="c" dir="rtl"><div><span>rtl</span></div><div class="f" style="width: 100px; margin-left: 140px; margin-right: auto"><div>own</div></div><div><span>more</span></div></div>
+  <div style="height: 10px"></div>
+  <div class="c" style="padding-top: 10px">after an empty flex container</div>
+  <div class="c"><div><span>button</span></div><button style="display: block">button</button><div><span>after</span></div></div>
+  <div class="c"><div><span><span>nested</span></span></div><div class="f"><div>deep</div></div><div><span><span>x</span>y</span></div></div>
+  <div class="c" style="height: 60px"><div><span>percent</span></div><div class="f" style="height: 30px"><div>half the height</div></div><div><span>x</span></div></div>
+  <div class="c"><div><span>mixed</span></div><div>block</div><div style="height: 8px"><div class="f"><div>flex</div></div></div><div>block</div><div><span>x</span></div></div>
+  <div style="border: 1px solid"><div><span>a</span></div><div style="height: 6px"></div><div class="f"><div>in a nested root</div></div><div style="height: 6px"></div><div><span>b</span></div></div>
+  <div style="position: relative; height: 50px"><div style="position: absolute; width: 150px; border: 1px solid"><div><span>a</span></div><div style="height: 6px"></div><div class="f"><div>out of flow</div></div><div style="height: 6px"></div><div><span>b</span></div></div></div>
+</div>
+<div class="root" style="writing-mode: vertical-rl; height: 150px">
+  <div><span>vertical</span></div><div style="width: 5px"></div><div class="f"><div>flex</div></div><div style="width: 5px"></div><div><span>text</span></div>
+</div>
+</div>

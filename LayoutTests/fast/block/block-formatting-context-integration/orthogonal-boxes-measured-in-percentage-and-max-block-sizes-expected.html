@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<style>
+body { margin: 4px; }
+.ib { display: inline-block; vertical-align: top; background-color: rgba(0, 0, 255, 0.2); margin: 0 4px 4px 0; }
+.outer { display: inline-block; vertical-align: top; height: 90px; margin: 0 4px 4px 0; }
+.v { writing-mode: vertical-rl; background-color: rgba(0, 128, 0, 0.4); }
+.c { display: flow-root; width: 190px; margin: 0 4px 4px 0; outline: 1px solid black; }
+.fc { width: fit-content; background-color: rgba(0, 0, 255, 0.2); }
+</style>
+<!-- Percentage and max block sizes resolved to pixels; orthogonal boxes get explicit sizes. -->
+<div class=outer><div class=ib style="height: 90px"><div class=v style="width: 72px; height: 47.96875px">vertical text that wraps</div></div></div>
+<div class=outer><div class=ib><div class=v style="width: 36px; height: 86px">vertical text that wraps</div></div></div>
+<div class=ib><div class=v style="width: 72px; height: 60px">text in a max block size</div></div>
+<div class=ib><div class=v style="width: 72px; height: 60px">percent and max block size</div></div>
+<div class=ib style="height: 100px"><div class=v style="width: 90px; height: 50px">text in a percent block size</div></div>
+<div class=ib style="height: 100px"><span class=v style="display: inline-block; width: 90px; height: 50px">inline block text that wraps</span></div>
+<div class=ib style="height: 100px"><div class=v style="float: left; width: 72px; height: 50px">floating text that wraps</div></div>
+<div class=ib style="height: 100px"><div class=v style="width: 72px; height: 50px">text with a percent max</div></div>
+<div class=ib style="height: 100px"><div class=v style="width: 54px; height: 47.078125px">nested percent text</div></div>
+<div class=ib style="height: 100px; padding: 10px"><div class=v style="width: 54px; height: 60px">calc block size text</div></div>
+<div class=ib style="width: 100px; height: 50px"><div class=v style="width: 90px; height: 50px">aspect ratio text that wraps</div></div>
+<div class=ib style="height: 100px"><div style="height: 20px; padding: 10px; border: 5px solid"><div class=v style="width: 54px; height: 41.765625px">border box text</div></div></div>
+<div class=ib style="height: 100px"><div class=v style="width: 54px; height: 50px">vertical flex text</div></div>
+<div class=ib style="height: 100px"><div class=v style="width: 54px; height: 100px">stretch block size text that wraps</div></div>
+<div class=ib style="height: 100px"><div style="height: 50px; padding-top: 5.390625px"><div class=v style="width: 54px; height: 51.546875px">percent padding text</div></div></div>
+<div class=c style="height: 80px"><div class=fc><div class=v style="width: 36px; height: 80px">fit content percent text</div></div></div>
+<div class=c style="height: 80px"><div class=fc style="height: 80px"><div class=v style="width: 72px; height: 47.078125px">stretch then percent text</div></div></div>
+<div class=c style="height: 80px"><div class=fc style="height: 80px"><div class=v style="width: 36px; height: 80px">through an auto block</div></div></div>
+<div class=c style="height: 80px"><div class=fc style="height: 64px; overflow: hidden"><div class=v style="width: 54px; height: 59.53125px">scroll container text</div></div></div>

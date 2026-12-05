@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<body>
+<script>
+// SVG text outside an SVG root in a paged view, which SVG lays out without breaking it.
+if (window.internals)
+    internals.setPagination("LeftToRightPaginated", 10, 200);
+const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
+text.setAttribute("style", "border: 5px solid green; padding: 10px; margin: 20px; font-size: 40px; fill: green");
+text.setAttribute("y", "50");
+text.textContent = "SVG text";
+document.replaceChild(text, document.documentElement);
+</script>

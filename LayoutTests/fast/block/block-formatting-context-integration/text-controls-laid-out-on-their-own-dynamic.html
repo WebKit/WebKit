@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<style>
+body { font: 12px/14px monospace; margin: 4px; }
+input, textarea { margin: 2px; vertical-align: top; font: 12px/14px monospace; }
+.c { width: 360px; outline: 1px solid blue; margin-bottom: 4px; position: relative; }
+</style>
+<div class="c"><input id="a" placeholder="before"><input id="b" style="height: 36px"><textarea id="c"></textarea></div>
+<div class="c" style="height: 50px"><input id="d" style="position: absolute; top: 4px; left: 10px; height: 30px" placeholder="positioned"><textarea id="e" style="position: absolute; right: 4px; top: 2px" placeholder="positioned textarea"></textarea></div>
+<div class="c" style="display: flex"><input id="f" placeholder="flex item"><textarea id="g">flex item textarea</textarea></div>
+<div class="c"><input id="h" value="value"><input id="i" style="height: 30px"><textarea id="j">text</textarea></div>
+<script>
+document.body.offsetHeight;
+document.getElementById("h").value = "a changed value";
+document.getElementById("i").focus();
+document.execCommand("insertText", false, "typed");
+document.getElementById("i").blur();
+document.getElementById("j").value = "changed text";
+document.getElementById("a").placeholder = "a longer placeholder after";
+document.getElementById("b").placeholder = "new placeholder";
+document.getElementById("c").placeholder = "new textarea placeholder";
+document.getElementById("d").style.height = "40px";
+document.getElementById("e").placeholder = "changed placeholder";
+document.getElementById("f").value = "value";
+document.getElementById("g").style.height = "50px";
+</script>

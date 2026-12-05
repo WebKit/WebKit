@@ -1,0 +1,9 @@
+<!DOCTYPE html>
+<style>
+body { font: 16px/20px sans-serif; }
+.outer { border: 2px solid black; margin: 8px 0; width: 420px; height: 100px; columns: 2; column-gap: 20px; column-fill: auto; }
+.mc { border: 2px solid blue; columns: 2; column-gap: 10px; }
+</style>
+<div class="outer"><div style="height: 40px"></div><div class="mc">Text in a multi-column container in the columns of another, which they slice where it is.</div></div>
+<div class="outer"><div style="height: 100px"></div><div class="mc" style="float: left; width: 150px">A floating multi-column container in the second column.</div></div>
+<div class="outer" style="position: relative"><div class="mc" style="position: absolute; top: 60px; left: 0; width: 160px">An out-of-flow one, from where it is in the columns.</div></div>

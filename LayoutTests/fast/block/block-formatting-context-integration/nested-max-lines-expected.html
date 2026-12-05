@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<style>
+body { font: 10px/12px monospace; }
+div { position: absolute; }
+.c { border: 1px solid; }
+.p { background: lightblue; }
+.n { background: lightgreen; }
+.g { background: green; }
+.t { white-space: pre; }
+</style>
+<!-- Clamped boxes replaced by absolutely positioned boxes and lines; the visible lines are explicit and the clamped ones end with an ellipsis character. -->
+<div class=c style="left: 10px; top: 10px; width: 180px; height: 72px"></div>
+<div class=p style="left: 11px; top: 14px; width: 180px; height: 12px"></div>
+<div class=n style="left: 11px; top: 29px; width: 180px; height: 24px"></div>
+<div class=p style="left: 11px; top: 56px; width: 180px; height: 24px"></div>
+<div class=c style="left: 196px; top: 10px; width: 180px; height: 105px"></div>
+<div class=p style="left: 197px; top: 14px; width: 180px; height: 12px"></div>
+<div class=n style="left: 197px; top: 29px; width: 180px; height: 39px"></div>
+<div class=p style="left: 197px; top: 29px; width: 180px; height: 12px"></div>
+<div class=p style="left: 197px; top: 44px; width: 180px; height: 24px"></div>
+<div class=p style="left: 197px; top: 71px; width: 180px; height: 12px"></div>
+<div class=p style="left: 197px; top: 86px; width: 180px; height: 12px"></div>
+<div class=p style="left: 197px; top: 101px; width: 180px; height: 12px"></div>
+<div class=c style="left: 382px; top: 10px; width: 180px; height: 96px"></div>
+<div class=n style="left: 383px; top: 11px; width: 180px; height: 48px"></div>
+<div class=p style="left: 383px; top: 62px; width: 180px; height: 12px"></div>
+<div class=p style="left: 383px; top: 77px; width: 180px; height: 12px"></div>
+<div class=p style="left: 383px; top: 92px; width: 180px; height: 12px"></div>
+<div class=c style="left: 568px; top: 10px; width: 180px; height: 60px"></div>
+<div class=n style="left: 569px; top: 23px; width: 180px; height: 24px"></div>
+<div class=c style="left: 568px; top: 76px; width: 180px; height: 72px"></div>
+<div class=p style="left: 569px; top: 80px; width: 180px; height: 12px"></div>
+<div class=n style="left: 569px; top: 95px; width: 180px; height: 36px"></div>
+<div class=p style="left: 569px; top: 134px; width: 180px; height: 12px"></div>
+<div class=c style="left: 10px; top: 154px; width: 180px; height: 90px"></div>
+<div class=p style="left: 11px; top: 158px; width: 180px; height: 12px"></div>
+<div class=n style="left: 11px; top: 173px; width: 180px; height: 39px"></div>
+<div class=n style="left: 11px; top: 173px; width: 180px; height: 24px"></div>
+<div class=p style="left: 11px; top: 200px; width: 180px; height: 12px"></div>
+<div class=p style="left: 11px; top: 215px; width: 180px; height: 12px"></div>
+<div class=p style="left: 11px; top: 230px; width: 180px; height: 12px"></div>
+<div class=c style="left: 196px; top: 154px; width: 180px; height: 24px"></div>
+<div class=n style="left: 197px; top: 155px; width: 180px; height: 24px"></div>
+<div class=c style="left: 382px; top: 154px; width: 180px; height: 57px"></div>
+<div class=n style="left: 383px; top: 155px; width: 180px; height: 39px"></div>
+<div class=n style="left: 383px; top: 155px; width: 180px; height: 12px"></div>
+<div class=p style="left: 383px; top: 170px; width: 180px; height: 24px"></div>
+<div class=p style="left: 383px; top: 197px; width: 180px; height: 12px"></div>
+<div class=c style="left: 568px; top: 154px; width: 180px; height: 69px"></div>
+<div class=n style="left: 569px; top: 155px; width: 180px; height: 51px"></div>
+<div class=p style="left: 569px; top: 182px; width: 180px; height: 24px"></div>
+<div class=p style="left: 569px; top: 209px; width: 180px; height: 12px"></div>
+<div class=c style="left: 196px; top: 229px; width: 180px; height: 40px"></div>
+<div class=p style="left: 197px; top: 233px; width: 180px; height: 12px"></div>
+<div class=n style="left: 197px; top: 248px; width: 180px; height: 12px"></div>
+<div class=g style="left: 197px; top: 260px; width: 180px; height: 10px"></div>
+<div class=c style="left: 382px; top: 229px; width: 180px; height: 57px"></div>
+<div class=p style="left: 383px; top: 233px; width: 180px; height: 12px"></div>
+<div class=n style="left: 383px; top: 248px; width: 180px; height: 24px"></div>
+<div class=p style="left: 383px; top: 275px; width: 180px; height: 12px"></div>
+<div class=c style="left: 568px; top: 229px; width: 180px; height: 54px"></div>
+<div class=n style="left: 569px; top: 230px; width: 180px; height: 36px"></div>
+<div class=p style="left: 569px; top: 269px; width: 180px; height: 12px"></div>
+<div class=c style="left: 10px; top: 290px; width: 180px; height: 42px"></div>
+<div class=n style="left: 11px; top: 291px; width: 180px; height: 24px"></div>
+<div class=p style="left: 11px; top: 318px; width: 180px; height: 12px"></div>
+<div class=t style="left: 11px; top: 14px">one</div>
+<div class=t style="left: 11px; top: 29px">nested with two lines of&hellip;</div>
+<div class=t style="left: 11px; top: 41px">text in it</div>
+<div class=t style="left: 11px; top: 56px">two lines of text after the</div>
+<div class=t style="left: 11px; top: 68px">nested one&hellip;</div>
+<div class=t style="left: 197px; top: 14px">one</div>
+<div class=t style="left: 197px; top: 29px">a block&hellip;</div>
+<div class=t style="left: 197px; top: 44px">and another one, all in the</div>
+<div class=t style="left: 197px; top: 56px">nested budget</div>
+<div class=t style="left: 197px; top: 71px">after</div>
+<div class=t style="left: 197px; top: 86px">and more</div>
+<div class=t style="left: 197px; top: 101px">hidden</div>
+<div class=t style="left: 383px; top: 11px">the nested budget does not</div>
+<div class=t style="left: 383px; top: 23px">hide&hellip;</div>
+<div class=t style="left: 383px; top: 35px">anything</div>
+<div class=t style="left: 383px; top: 47px">in it</div>
+<div class=t style="left: 383px; top: 62px">one</div>
+<div class=t style="left: 383px; top: 77px">two</div>
+<div class=t style="left: 383px; top: 92px">hidden</div>
+<div class=t style="left: 569px; top: 11px">before inline</div>
+<div class=t style="left: 569px; top: 23px">block in inline with a&hellip;</div>
+<div class=t style="left: 569px; top: 35px">budget of its own</div>
+<div class=t style="left: 569px; top: 47px">after tail</div>
+<div class=t style="left: 569px; top: 59px">l5&hellip;</div>
+<div class=t style="left: 569px; top: 80px">one</div>
+<div class=t style="left: 569px; top: 95px">-webkit-line-clamp on a block</div>
+<div class=t style="left: 569px; top: 107px">counts in the budget around</div>
+<div class=t style="left: 569px; top: 119px">it</div>
+<div class=t style="left: 569px; top: 134px">after&hellip;</div>
+<div class=t style="left: 11px; top: 158px">one</div>
+<div class=t style="left: 11px; top: 173px">nested in nested, one more&hellip;</div>
+<div class=t style="left: 11px; top: 185px">line</div>
+<div class=t style="left: 11px; top: 200px">after the inner one</div>
+<div class=t style="left: 11px; top: 215px">after</div>
+<div class=t style="left: 11px; top: 230px">hidden</div>
+<div class=t style="left: 197px; top: 155px">the nested budget outlasts</div>
+<div class=t style="left: 197px; top: 167px">the one around it</div>
+<div class=t style="left: 383px; top: 155px">one line</div>
+<div class=t style="left: 383px; top: 170px">fits in the budget of the box</div>
+<div class=t style="left: 383px; top: 182px">around it, so no ellipsis</div>
+<div class=t style="left: 383px; top: 197px">after</div>
+<div class=t style="left: 569px; top: 155px">no budget of its own, two</div>
+<div class=t style="left: 569px; top: 167px">lines</div>
+<div class=t style="left: 569px; top: 182px">fits in the budget around it</div>
+<div class=t style="left: 569px; top: 194px">too</div>
+<div class=t style="left: 569px; top: 209px">after</div>
+<div class=t style="left: 197px; top: 233px">one</div>
+<div class=t style="left: 197px; top: 248px">x</div>
+<div class=t style="left: 383px; top: 233px">one</div>
+<div class=t style="left: 383px; top: 248px">nested in a -webkit-box with</div>
+<div class=t style="left: 383px; top: 260px">two lines</div>
+<div class=t style="left: 383px; top: 275px">two&hellip;</div>
+<div class=t style="left: 569px; top: 230px">three lines that end at the</div>
+<div class=t style="left: 569px; top: 242px">clamp point of a budget that</div>
+<div class=t style="left: 569px; top: 254px">outlasts the one around</div>
+<div class=t style="left: 569px; top: 269px">after</div>
+<div class=t style="left: 11px; top: 291px">outside any line-clamp</div>
+<div class=t style="left: 11px; top: 303px">container, with two lines</div>
+<div class=t style="left: 11px; top: 318px">after</div>

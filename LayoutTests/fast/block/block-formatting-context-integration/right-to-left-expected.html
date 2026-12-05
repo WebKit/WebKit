@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<style>
+.root { display: flow-root; width: 300px; padding-left: 10px; padding-right: 20px; }
+.root div { background: rgba(0, 0, 0, 0.2); }
+</style>
+<!-- Left-to-right boxes with explicit left margins replace the right-to-left placement. -->
+<div class="root">
+  <div style="width: 100px; height: 20px; margin-left: 200px"></div>
+  <div style="width: 100px; height: 20px; margin-left: 185px"></div>
+  <div style="width: 100px; height: 20px; margin-left: 200px"></div>
+  <div style="width: 100px; height: 20px"></div>
+  <div style="height: 30px; padding-left: 5px; border-right: 7px solid">
+    <div style="width: 40px; height: 10px; margin-left: 248px"></div>
+    <div style="height: 10px">
+      <div style="width: 30px; height: 5px"></div>
+    </div>
+  </div>
+</div>

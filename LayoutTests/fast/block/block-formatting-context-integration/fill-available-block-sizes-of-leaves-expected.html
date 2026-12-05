@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<style>
+body { font: 12px/16px sans-serif; margin: 4px; }
+.root { position: absolute; width: 300px; height: 120px; border: 1px solid; padding: 3px; }
+.leaf { box-sizing: border-box; background: lightblue; border: 2px solid blue; padding: 2px; margin-top: 4px; height: 120px; }
+</style>
+<!-- Absolutely positioned roots with plain blocks of explicit heights replace the fill-available flex, grid and table leaves. -->
+<div class=root style="left: 4px; top: 4px"><div class=leaf>flex</div></div>
+<div class=root style="left: 315.328125px; top: 4px"><div class=leaf style="height: 60px">grid in a percentage parent</div></div>
+<div class=root style="left: 4px; top: 136px"><div class=leaf style="width: 40.03125px; padding: 50px 0 0 5px">table</div></div>
+<div class=root style="left: 315.328125px; top: 136px"><div class=leaf>capped</div></div>
+<div class=root style="left: 4px; top: 268px; height: 75px"><div style="height: 75px; background: lightblue;">block container in a box with an aspect ratio</div></div>
+<div class=root style="left: 315.328125px; top: 268px; height: 83px"><div class=leaf style="height: 75px">leaf in a box with an aspect ratio</div></div>

@@ -1,0 +1,15 @@
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 12px; margin: 5px; }
+fieldset { width: 220px; margin: 0 0 6px 0; padding: 4px; border: 3px solid green; column-gap: 10px; }
+legend { background-color: lightblue; }
+.columns { columns: 2; }
+.box { height: 30px; background-color: orange; }
+</style>
+<fieldset class="columns"><legend>Balanced</legend>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.</fieldset>
+<fieldset class="columns" style="float: right; width: 150px"><legend>Floating</legend><div class="box"></div><div class="box" style="background-color: blue"></div></fieldset>
+<div><fieldset class="columns" style="display: inline-block; width: 150px"><legend>Inline-block</legend>Lorem ipsum dolor sit amet, consectetur adipiscing elit.</fieldset> after</div>
+<div style="position: relative; height: 70px"><fieldset class="columns" style="position: absolute; left: 250px; top: 0; width: 150px"><legend>Out-of-flow</legend>Lorem ipsum dolor sit amet, consectetur adipiscing elit.</fieldset></div>
+<fieldset class="columns"><legend>Column spanner</legend>Lorem ipsum dolor sit amet.<div style="column-span: all; background-color: yellow">Spanning</div>Consectetur adipiscing elit, sed do eiusmod tempor.</fieldset>
+<fieldset class="columns" style="direction: rtl"><legend style="margin-inline-start: 10px">Right to left</legend>Lorem ipsum dolor sit amet, consectetur adipiscing elit.</fieldset>
+<fieldset class="columns" style="float: left"><legend>Shrink-to-fit with a long legend</legend>Lorem ipsum.</fieldset>
+<div style="clear: left; columns: 2; width: 500px; column-fill: auto; height: 70px"><fieldset class="columns" style="width: 200px"><legend>In columns</legend>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.</fieldset></div>

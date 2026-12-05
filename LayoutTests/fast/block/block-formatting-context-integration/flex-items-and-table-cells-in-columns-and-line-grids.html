@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<style>
+body { font: 16px/20px sans-serif; margin: 4px; }
+.mc { columns: 3; column-gap: 10px; column-fill: auto; height: 120px; width: 600px; border: 2px solid blue; margin-bottom: 8px; }
+.b { border: 1px solid green; }
+.g { -webkit-line-grid: grid; line-height: 24px; }
+.s { -webkit-line-snap: baseline; }
+</style>
+<div class="mc"><div style="height: 50px"></div><div style="display: flex"><div class="b" style="flex: 1">One two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen</div><div class="b" style="width: 60px">Side</div></div></div>
+<div class="mc"><div style="height: 30px"></div><table style="border-spacing: 0"><tr><td class="b">Cell content that breaks across the columns of the multi-column container, one two three four five six seven eight nine ten</td><td class="b">Two</td></tr></table></div>
+<div class="g" style="width: 400px"><div style="height: 10px"></div><div style="display: flex"><div class="b s" style="flex: 1; font-size: 13px; line-height: 15px">Snapped to the line grid, one two three four five six seven eight nine ten eleven twelve thirteen</div></div></div>

@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 16px; }
+.container { position: relative; height: 150px; border: 1px solid blue; margin: 10px; }
+.boundary { position: absolute; left: 20px; top: 20px; width: 200px; height: 100px; overflow: hidden; border: 2px solid green; }
+.float { float: right; width: 40px; height: 40px; background-color: orange; }
+fieldset { position: absolute; left: 260px; top: 10px; border: 2px solid green; padding: 4px; }
+legend { display: flex; gap: 4px; }
+</style>
+<div class="container">
+    <div class="boundary"><div class="float"></div><div id="text">Short text</div></div>
+    <fieldset><legend><span>flex</span><span>legend</span></legend>Fieldset content<br>on two lines</fieldset>
+</div>
+<div class="container">
+    <div class="boundary" style="writing-mode: vertical-lr"><div id="verticalText">Short</div></div>
+    <fieldset style="right: 10px; left: auto; width: 150px"><legend><span>wide</span></legend><div id="fieldsetText">Content</div></fieldset>
+</div>
+<script>
+document.body.offsetHeight;
+document.getElementById("text").firstChild.data = "Text that wraps onto more lines than before beside the float";
+document.getElementById("verticalText").firstChild.data = "Vertical text that wraps";
+document.getElementById("fieldsetText").firstChild.data = "Content that wraps in the fieldset";
+</script>

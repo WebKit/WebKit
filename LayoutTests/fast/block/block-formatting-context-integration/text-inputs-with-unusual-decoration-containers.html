@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<style>
+body { font: 12px sans-serif; margin: 4px; }
+input { width: 160px; margin: 2px; display: block; }
+.contents::-webkit-textfield-decoration-container { display: contents; }
+.inline::-webkit-textfield-decoration-container { display: inline-flex; }
+.block::-webkit-textfield-decoration-container { display: block; }
+.none::-webkit-textfield-decoration-container { display: none; }
+.float::-webkit-textfield-decoration-container { float: right; }
+.absolute::-webkit-textfield-decoration-container { position: absolute; bottom: 0; }
+.tall { height: 40px; }
+.short { height: 9px; }
+.vertical { writing-mode: vertical-lr; width: auto; height: 120px; display: inline-block; }
+</style>
+<input type=search class=contents value="contents">
+<input type=search class="contents tall" placeholder="a placeholder">
+<input type=search class="contents short" value="short">
+<input type=number class="contents tall" value=5>
+<input type=search class=inline value="inline-flex">
+<input type=search class="inline tall" placeholder="a placeholder">
+<input type=number class="inline short" value=7>
+<input type=search class="block tall" placeholder="a placeholder">
+<input type=search class="none tall" placeholder="a placeholder">
+<input type=search class="float tall" value="floating">
+<input type=search class="absolute tall" placeholder="out-of-flow">
+<input type=search class="contents" style="direction: rtl;" placeholder="right to left">
+<input type=search class="contents vertical" value="vertical">
+<input type=search class="inline vertical" value="vertical">

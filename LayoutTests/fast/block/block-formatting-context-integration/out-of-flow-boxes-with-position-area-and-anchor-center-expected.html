@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<style>
+body { font: 10px monospace; }
+.cb { position: relative; width: 150px; height: 70px; border: 1px solid; margin: 4px; display: inline-block; vertical-align: top; }
+.anchor { position: absolute; left: 50px; top: 25px; width: 50px; height: 20px; background: orange; }
+.a { position: absolute; background: lightblue; }
+</style>
+<!-- Explicit offsets and sizes replace position-area and anchor-center. -->
+<div class="cb"><div class="anchor"></div><div class="a" style="left: 65.984375px; top: 13px; width: 18.015625px; height: 12px">top</div></div>
+<div class="cb"><div class="anchor"></div><div class="a" style="left: 100px; top: 45px; width: 12.015625px; height: 12px">br</div></div>
+<div class="cb"><div class="anchor"></div><div class="a" style="left: 75.984375px; top: 13px; width: 24.015625px; height: 12px">span</div></div>
+<div class="cb"><div class="anchor"></div><div class="a" style="left: 56.984375px; top: 29px; width: 36.015625px; height: 12px">center</div></div>
+<div class="cb"><div class="anchor"></div><div class="a" style="left: 50.984375px; top: 13px; width: 48.015625px; height: 12px">span all</div></div>
+<div class="cb"><div class="anchor"></div><div class="a" style="left: 100px; top: 13px; width: 25px; height: 12px">pct</div></div>
+<div class="cb"><div class="anchor"></div><div class="a" style="left: 0; top: 0; width: 150px; height: 25px">stretch</div></div>
+<div class="cb"><div class="anchor"></div><div class="a" style="left: 54px; top: 53px; width: 42.015625px; height: 12px">margins</div></div>
+<div class="cb"><div class="anchor"></div><div class="a" style="left: 60px; top: 1px; width: 30px; height: 24px">auto margins</div></div>
+<div class="cb"><div class="anchor"></div><div class="a" style="left: 0; top: 29px; width: 120px; height: 12px">overflows</div></div>
+<div class="cb" style="direction: rtl"><div class="anchor"></div><div class="a" style="left: 100px; top: 45px; width: 18.015625px; height: 12px">rtl</div></div>
+<div class="cb" style="writing-mode: vertical-rl"><div class="anchor"></div><div class="a" style="left: 100px; top: 45px; width: 12px; height: 18.015625px">vrl</div></div>
+<div class="cb" style="writing-mode: vertical-lr"><div class="anchor"></div><div class="a" style="left: 38px; top: 6.984375px; width: 12px; height: 18.015625px">vlr</div></div>
+<div class="cb"><div class="anchor"></div><div class="a" style="left: 36px; top: 0; width: 78.015625px; height: 12px">anchor-center</div></div>
+<div class="cb"><div class="anchor"></div><div class="a" style="left: 65px; top: 30px; width: 20px; height: 10px">both</div></div>
+<div class="cb"><div class="anchor" style="left: 0"></div><div class="a" style="left: 0; top: 0; width: 100px; height: 12px">clamped</div></div>
+<div class="cb"><div class="anchor" style="left: 0"></div><div class="a" style="left: -25px; top: 0; width: 100px; height: 12px">unsafe</div></div>
+<div class="cb"><div class="anchor"></div><img class="a" style="left: 30px; top: 45px; width: 20px; height: 20px; background: green"></div>
+<div class="cb"><div class="anchor"></div><button class="a" style="left: 99.59375px; top: 3px; width: 50.40625px; height: 22px">button</button></div>
+<div class="cb" style="overflow: hidden"><div class="anchor"></div><div class="a" style="left: 100px; top: 29px; width: 150px; height: 12px">scroller</div></div>
+<div class="cb"><div style="height: 40px"></div><span class="anchor" style="position: static; display: inline-block">in flow</span><div class="a" style="left: 0; top: 58px; width: 78.015625px; height: 12px">inflow anchor</div></div>

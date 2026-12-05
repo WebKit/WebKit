@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<style>
+progress, meter, .clip { position: absolute; margin: 0; }
+.clip { overflow: hidden; }
+.clip > * { position: static; display: block; }
+</style>
+<!-- Absolutely positioned controls with explicit sizes replace the theme sized controls in flex, grid, multicol and float layout; clipped boxes stand in for the column fragments. -->
+<progress style="left: 8px; top: 8px; width: 160px; height: 16px" value="30" max="100"></progress>
+<meter style="left: 178px; top: 8px; width: 80px; height: 16px" value="70" min="0" max="100"></meter>
+<progress style="left: 268px; top: 8px; width: 120px; height: 30px" value="60" max="100"></progress>
+<meter style="left: 398px; top: 8px; width: 120px; height: 30px" value="20" min="0" max="100"></meter>
+<progress style="left: 8px; top: 38px; width: 160px; height: 16px" value="30" max="100"></progress>
+<meter style="left: 390px; top: 38px; width: 80px; height: 16px" value="70" min="0" max="100"></meter>
+<progress style="left: 692px; top: 38px; width: 160px; height: 16px" value="60" max="100"></progress>
+<progress style="left: 8px; top: 54px; width: 16px; height: 160px; writing-mode: vertical-lr" value="30" max="100"></progress>
+<meter style="left: 8px; top: 224px; width: 16px; height: 80px; writing-mode: vertical-lr" value="70" min="0" max="100"></meter>
+<progress style="left: 8px; top: 304px; width: 160px; height: 16px" value="30" max="100"></progress>
+<div class="clip" style="left: 8px; top: 320px; width: 80px; height: 15px"><meter style="width: 80px; height: 16px" value="70" min="0" max="100"></meter></div>
+<div class="clip" style="left: 266px; top: 304px; width: 80px; height: 1px"><meter style="width: 80px; height: 16px; margin-top: -15px" value="70" min="0" max="100"></meter></div>
+<progress style="left: 266px; top: 305px; width: 120px; height: 30px" value="60" max="100"></progress>
+<progress style="left: 8px; top: 364px; width: 160px; height: 16px" value="40" max="100"></progress>
+<meter style="left: 168px; top: 364px; width: 80px; height: 16px" value="40" min="0" max="100"></meter>

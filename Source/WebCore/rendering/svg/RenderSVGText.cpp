@@ -193,12 +193,8 @@ void RenderSVGText::layout()
 
     ASSERT(childrenInline());
 
-    rebuildPlacedFloatsFromIntrudingFloats();
-    if (!layoutInlineChildrenWithoutLineLayout()) {
-        LayoutUnit repaintLogicalTop;
-        LayoutUnit repaintLogicalBottom;
-        layoutInlineChildren(RelayoutChildren::Yes, logicalHeight(), repaintLogicalTop, repaintLogicalBottom);
-    }
+    if (!layoutInlineChildrenWithoutLineLayout())
+        layoutInlineChildrenWithLineLayout();
 
     computePerCharacterLayoutInformation();
 
@@ -271,6 +267,34 @@ bool RenderSVGText::layoutInlineChildrenWithoutLineLayout()
     if (cache)
         cache->onLaidOutInlineContent(*this);
     return true;
+}
+
+// The content the SVG text display content can't be built for, like bidi text, goes on lines. SVG text has no floats, block-level boxes or margins.
+void RenderSVGText::layoutInlineChildrenWithLineLayout()
+{
+    if (!firstChild() && !hasLineIfEmpty()) {
+        destroyLineLayout();
+        setLogicalHeight(borderAndPaddingLogicalHeight());
+        return;
+    }
+
+    markInlineContentDirtyForLayout(RelayoutChildren::Yes);
+    computeAndSetLineLayoutPath();
+    CheckedRef inlineLayout = ensureInlineLayout();
+    inlineLayout->updateFormattingContextGeometries(containingBlockLogicalWidthForContent());
+    inlineLayout->layout(Layout::BlockLayoutState { { }, { }, { }, style().textBoxEdge() }, LayoutIntegration::LineLayout::ForceFullLayout::Yes);
+
+    auto contentLogicalHeight = [&] -> LayoutUnit {
+        if (inlineLayout->hasContentfulInlineLine())
+            return inlineLayout->contentLogicalHeight();
+        if (hasLineIfEmpty())
+            return lineHeight();
+        return { };
+    };
+    setLogicalHeight(borderAndPaddingLogicalHeight() + contentLogicalHeight());
+
+    if (CheckedPtr cache = document().existingAXObjectCache())
+        cache->onLaidOutInlineContent(*this);
 }
 
 void RenderSVGText::computePerCharacterLayoutInformation()

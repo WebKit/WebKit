@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<style>
+body { margin: 0; font: 20px/24px sans-serif; }
+.box, .w, .strip, .s { position: absolute; }
+.box { box-sizing: border-box; border: 1px solid; }
+.w { overflow: hidden; }
+.strip { top: 0; }
+.ln { width: 160px; }
+.v { writing-mode: vertical-rl; height: 40px; background: lightblue; }
+.lr { writing-mode: vertical-lr; }
+.vl { writing-mode: vertical-lr; height: 95px; }
+.h { width: 40px; background: lightblue; }
+</style>
+<!-- Each column is a clipping box onto one unfragmented strip of the content, placed at explicit offsets, instead of balanced columns. -->
+<div style="position: absolute; top: 0; width: 1px; height: 702px"></div>
+<div class=box style="left: 4px; top: 4px; width: 332px; height: 71px"></div>
+<div class=w style="left: 0; top: 0; width: 170px; height: 74px"><div class=strip style="left: 5px"><div class=s style="top: 5px"><div class=ln>Lorem ipsum</div></div><div class=s style="top: 29px"><div class=v>Consectetur.</div></div><div class=s style="top: 74px"><div class=ln>dolor sit amet</div></div></div></div>
+<div class=w style="left: 170px; top: 5px; width: 610px; height: 695px"><div class=strip style="left: 5px"><div class=s style="top: -69px"><div class=ln>Lorem ipsum</div></div><div class=s style="top: -45px"><div class=v>Consectetur.</div></div><div class=s style="top: 0"><div class=ln>dolor sit amet</div></div></div></div>
+<div class=box style="left: 4px; top: 79px; width: 332px; height: 56px"></div>
+<div class=w style="left: 0; top: 0; width: 170px; height: 134px"><div class=strip style="left: 5px"><div class=s style="top: 80px"><div class=v>Consectetur adipiscing.</div></div></div></div>
+<div class=w style="left: 170px; top: 80px; width: 610px; height: 620px"><div class=strip style="left: 5px"><div class=s style="top: -54px"><div class=v>Consectetur adipiscing.</div></div></div></div>
+<div class=box style="left: 4px; top: 139px; width: 332px; height: 71px"></div>
+<div class=w style="left: 0; top: 0; width: 170px; height: 209px"><div class=strip style="left: 5px"><div class=s style="top: 140px"><div class=ln>Lorem ipsum</div></div><div class=s style="top: 209px"><div class=v style="height: 60px">Consectetur.</div></div></div></div>
+<div class=w style="left: 170px; top: 140px; width: 170px; height: 69px"><div class=strip style="left: 5px"><div class=s style="top: -69px"><div class=ln>Lorem ipsum</div></div><div class=s style="top: 0"><div class=v style="height: 60px">Consectetur.</div></div></div></div>
+<div class=w style="left: 340px; top: 140px; width: 440px; height: 560px"><div class=strip style="left: 5px"><div class=s style="top: -138px"><div class=ln>Lorem ipsum</div></div><div class=s style="top: -69px"><div class=v style="height: 60px">Consectetur.</div></div></div></div>
+<div class=box style="left: 4px; top: 214px; width: 332px; height: 71px"></div>
+<div class=w style="left: 0; top: 0; width: 170px; height: 284px"><div class=strip style="left: 5px"><div class=s style="top: 215px"><div class=ln>Lorem ipsum</div></div><div class=s style="top: 239px"><div class="v lr">Consectetur.</div></div><div class=s style="top: 284px"><div class=ln>dolor sit amet</div></div></div></div>
+<div class=w style="left: 170px; top: 215px; width: 610px; height: 485px"><div class=strip style="left: 5px"><div class=s style="top: -69px"><div class=ln>Lorem ipsum</div></div><div class=s style="top: -45px"><div class="v lr">Consectetur.</div></div><div class=s style="top: 0"><div class=ln>dolor sit amet</div></div></div></div>
+<div class=box style="left: 4px; top: 289px; width: 332px; height: 48px"></div>
+<div class=w style="left: 0; top: 0; width: 170px; height: 336px"><div class=strip style="left: 5px"><div class=s style="top: 290px"><div class=v><div style="height: 30px">Adipiscing elit.</div></div></div><div class=s style="top: 336px"><div class=ln>dolor</div></div></div></div>
+<div class=w style="left: 170px; top: 290px; width: 610px; height: 410px"><div class=strip style="left: 5px"><div class=s style="top: -46px"><div class=v><div style="height: 30px">Adipiscing elit.</div></div></div><div class=s style="top: 0"><div class=ln>dolor</div></div></div></div>
+<div class=box style="left: 4px; top: 341px; width: 332px; height: 42px"></div>
+<div class=w style="left: 0; top: 0; width: 170px; height: 382px"><div class=strip style="left: 5px"><div class=s style="top: 342px"><div class=v style="overflow: hidden">Consectetur.</div></div><div class=s style="top: 382px"><div class=ln>dolor</div></div></div></div>
+<div class=w style="left: 170px; top: 342px; width: 610px; height: 358px"><div class=strip style="left: 5px"><div class=s style="top: -40px"><div class=v style="overflow: hidden">Consectetur.</div></div><div class=s style="top: 0"><div class=ln>dolor</div></div></div></div>
+<div class=box style="left: 4px; top: 387px; width: 332px; height: 42px"></div>
+<div class=w style="left: 0; top: 0; width: 170px; height: 428px"><div class=strip style="left: 5px"><div class=s style="top: 388px"><div class=v style="direction: rtl">Consectetur.</div></div><div class=s style="top: 428px"><div class=ln>dolor</div></div></div></div>
+<div class=w style="left: 170px; top: 388px; width: 610px; height: 312px"><div class=strip style="left: 5px"><div class=s style="top: -40px"><div class=v style="direction: rtl">Consectetur.</div></div><div class=s style="top: 0"><div class=ln>dolor</div></div></div></div>
+<div class=box style="left: 4px; top: 433px; width: 332px; height: 59px"></div>
+<div class=w style="left: 0; top: 0; width: 170px; height: 491px"><div class=strip style="left: 5px"><div class=s style="top: 434px"><div class=v>Lorem <span style="display: inline-block">Consectetur.</span></div></div><div class=s style="top: 491px"><div class=ln>dolor</div></div></div></div>
+<div class=w style="left: 170px; top: 434px; width: 610px; height: 266px"><div class=strip style="left: 5px"><div class=s style="top: -57px"><div class=v>Lorem <span style="display: inline-block">Consectetur.</span></div></div><div class=s style="top: 0"><div class=ln>dolor</div></div></div></div>
+<div class=box style="left: 4px; top: 496px; width: 71px; height: 202px"></div>
+<div class=w style="left: 0; top: 0; width: 74px; height: 597px"><div class=strip style="top: 497px"><div class=s style="left: 5px"><div class=vl>Lorem</div></div><div class=s style="left: 29px"><div class=h>Consectetur.</div></div><div class=s style="left: 74px"><div class=vl>dolor sit amet</div></div></div></div>
+<div class=w style="left: 5px; top: 597px; width: 775px; height: 103px"><div class=strip style="top: 5px"><div class=s style="left: -69px"><div class=vl>Lorem</div></div><div class=s style="left: -45px"><div class=h>Consectetur.</div></div><div class=s style="left: 0"><div class=vl>dolor sit amet</div></div></div></div>

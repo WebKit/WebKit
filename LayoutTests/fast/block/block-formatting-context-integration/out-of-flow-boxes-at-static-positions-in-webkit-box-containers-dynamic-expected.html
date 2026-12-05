@@ -1,0 +1,13 @@
+<!DOCTYPE html><html><head><style>
+body { font: 10px/12px monospace; }
+.root { position: relative; display: inline-block; vertical-align: top; width: 150px; height: 70px; border: 1px solid; margin: 0 2px 4px 0; }
+.abs { position: absolute; background: lightgreen; }
+.box { display: -webkit-box; -webkit-box-orient: vertical; border: 2px solid gray; padding: 3px; }
+</style>
+</head><body><div class="root"><div class="box"><div id="first">first child that wraps onto more lines</div><span class="abs">oof</span></div></div>
+<div class="root"><div class="box" id="padding" style="padding: 10px;"><div>first</div><span class="abs">oof</span></div></div>
+<div class="root"><div class="box" id="orient" style="-webkit-box-orient: horizontal;"><div>first</div><span class="abs">oof</span><div>second</div></div></div>
+
+
+
+</body></html>

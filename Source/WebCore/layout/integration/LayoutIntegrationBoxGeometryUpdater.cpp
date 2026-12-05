@@ -267,9 +267,60 @@ static bool shouldUseMarginBoxAsBaseline(const RenderBox& renderBox)
     return false;
 }
 
-static std::optional<LayoutUnit> baselineForBox(const RenderBox&);
+// The geometry the baselines come from: that of the renderers, or, for the boxes the block formatting context laid out, the one it gave them,
+// which their renderers get once all of its content is laid out.
+class BaselineGeometry {
+public:
+    explicit BaselineGeometry(const BoxGeometryUpdater::LaidOutBoxGeometry* laidOutBoxGeometry = nullptr)
+        : m_laidOutBoxGeometry(laidOutBoxGeometry)
+    {
+    }
 
-static std::optional<LayoutUnit> lastInflowBoxBaseline(const RenderBlock& blockContainer)
+    LayoutUnit logicalTop(const RenderBox& box) const
+    {
+        if (auto* geometry = laidOutGeometry(box))
+            return Layout::BoxGeometry::borderBoxTop(*geometry);
+        return box.logicalTop();
+    }
+    LayoutUnit logicalHeight(const RenderBox& box) const
+    {
+        if (auto* geometry = laidOutGeometry(box))
+            return geometry->borderBoxHeight();
+        return box.logicalHeight();
+    }
+    // On the line-over side, like the margins the inline formatting context places the box with (verticalLogicalMargin), which the block
+    // formatting context gives it there too (BlockFormattingContext::layoutInlineBlock).
+    LayoutUnit marginBefore(const RenderBox& box) const
+    {
+        if (auto* geometry = laidOutGeometry(box))
+            return geometry->marginBefore();
+        auto writingMode = box.writingMode();
+        return writingMode.isHorizontal() ? box.marginTop() : writingMode.isLineOverLeft() ? box.marginLeft() : box.marginRight();
+    }
+    LayoutUnit marginBoxLogicalHeight(const RenderBox& box, WritingMode writingMode) const
+    {
+        if (auto* geometry = laidOutGeometry(box))
+            return geometry->marginBoxHeight();
+        return box.marginBoxLogicalHeight(writingMode);
+    }
+    // The border and padding on the line-over side, from where the font metrics put an empty line's baseline.
+    LayoutUnit lineOverBorderAndPadding(const RenderBox& box, WritingMode writingMode) const
+    {
+        if (auto* geometry = laidOutGeometry(box))
+            return geometry->borderBefore() + geometry->paddingBefore();
+        return writingMode.isHorizontal() ? box.borderTop() + box.paddingTop() : box.borderRight() + box.paddingRight();
+    }
+
+    const Layout::BoxGeometry* laidOutGeometry(const RenderBox& box) const { return m_laidOutBoxGeometry ? (*m_laidOutBoxGeometry)(box) : nullptr; }
+
+private:
+
+    const BoxGeometryUpdater::LaidOutBoxGeometry* m_laidOutBoxGeometry { nullptr };
+};
+
+static std::optional<LayoutUnit> baselineForBox(const RenderBox&, const BaselineGeometry& = BaselineGeometry { });
+
+static std::optional<LayoutUnit> lastInflowBoxBaseline(const RenderBlock& blockContainer, const BaselineGeometry& baselineGeometry = BaselineGeometry { })
 {
     CheckedPtr lastInFlowChild = blockContainer.lastInFlowChildBox();
     for (CheckedPtr inflowBox = lastInFlowChild; inflowBox; inflowBox = inflowBox->previousInFlowSiblingBox()) {
@@ -298,8 +349,8 @@ static std::optional<LayoutUnit> lastInflowBoxBaseline(const RenderBlock& blockC
         }
 
         if (isAnyOf<RenderFlexibleBox, RenderGrid, RenderBlockFlow, RenderTextControlInnerContainer, RenderMenuList>(*inflowBox)) {
-            if (auto baseline = baselineForBox(*inflowBox)) {
-                auto baselineValue = inflowBox->logicalTop() + *baseline;
+            if (auto baseline = baselineForBox(*inflowBox, baselineGeometry)) {
+                auto baselineValue = baselineGeometry.logicalTop(*inflowBox) + *baseline;
                 return baselineValue;
             }
             continue;
@@ -307,14 +358,14 @@ static std::optional<LayoutUnit> lastInflowBoxBaseline(const RenderBlock& blockC
     }
 
     if (!lastInFlowChild && blockContainer.hasLineIfEmpty()) {
-        auto baselineValue = fontMetricsBasedBaseline(blockContainer) + (blockContainer.containingBlock()->writingMode().isHorizontal() ? blockContainer.borderTop() + blockContainer.paddingTop() : blockContainer.borderRight() + blockContainer.paddingRight());
+        auto baselineValue = fontMetricsBasedBaseline(blockContainer) + baselineGeometry.lineOverBorderAndPadding(blockContainer, blockContainer.containingBlock()->writingMode());
         return baselineValue;
     }
 
     return { };
 }
 
-static std::optional<LayoutUnit> baselineForBox(const RenderBox& renderBox)
+static std::optional<LayoutUnit> baselineForBox(const RenderBox& renderBox, const BaselineGeometry& baselineGeometry)
 {
     auto writingMode = renderBox.containingBlock()->writingMode();
     if (renderBox.shouldApplyLayoutContainment())
@@ -340,7 +391,7 @@ static std::optional<LayoutUnit> baselineForBox(const RenderBox& renderBox)
         return { };
 
     auto borderBoxBottom = renderBox.borderBoxHeight();
-    auto marginBoxBottom = renderBox.marginBoxLogicalHeight(writingMode) - (writingMode.isHorizontal() ? renderBox.marginTop() : renderBox.marginRight());
+    auto marginBoxBottom = baselineGeometry.marginBoxLogicalHeight(renderBox, writingMode) - baselineGeometry.marginBefore(renderBox);
 
     if (auto* renderImage = dynamicDowncast<RenderImage>(renderBox)) {
         UNUSED_VARIABLE(renderImage);
@@ -377,14 +428,14 @@ static std::optional<LayoutUnit> baselineForBox(const RenderBox& renderBox)
         if (CheckedPtr innerTextRenderer = textControl->innerTextRenderer()) {
             auto baseline = LayoutUnit { };
             if (innerTextRenderer->inlineLayout()) {
-                auto marginBoxLogicalHeight = innerTextRenderer->marginBoxLogicalHeight(writingMode);
+                auto marginBoxLogicalHeight = baselineGeometry.marginBoxLogicalHeight(*innerTextRenderer, writingMode);
                 auto lastLineBaseline = protect(innerTextRenderer->inlineLayout())->lastLineBaseline().value_or(0_lu);
                 baseline = std::min(marginBoxLogicalHeight, lastLineBaseline);
             } else
                 baseline = fontMetricsBasedBaseline(*innerTextRenderer);
-            baseline = innerTextRenderer->logicalTop() + baseline;
+            baseline = baselineGeometry.logicalTop(*innerTextRenderer) + baseline;
             for (CheckedPtr ancestor = innerTextRenderer->containingBlock(); ancestor && ancestor != textControl; ancestor = ancestor->containingBlock())
-                baseline = ancestor->logicalTop() + baseline;
+                baseline = baselineGeometry.logicalTop(*ancestor) + baseline;
             return baseline;
         }
         // input::-webkit-textfield-decoration-container { display: none }
@@ -410,7 +461,7 @@ static std::optional<LayoutUnit> baselineForBox(const RenderBox& renderBox)
 
     if (isAnyOf<RenderMenuList, RenderTextControlInnerContainer>(renderBox)) {
         // Both menu list and inner container are types of flex box but they behave slightly differently so always check them before checking for flex.
-        return lastInflowBoxBaseline(downcast<RenderBlock>(renderBox));
+        return lastInflowBoxBaseline(downcast<RenderBlock>(renderBox), baselineGeometry);
     }
 
     if (isAnyOf<RenderFlexibleBox, RenderGrid>(renderBox))
@@ -422,7 +473,7 @@ static std::optional<LayoutUnit> baselineForBox(const RenderBox& renderBox)
             // <fieldset> with no legend.
             if (CheckedPtr inlineLayout = blockFlow->inlineLayout())
                 return inlineLayout->lastLineBaseline().value_or(0_lu);
-            return lastInflowBoxBaseline(*blockFlow);
+            return lastInflowBoxBaseline(*blockFlow, baselineGeometry);
         }
         return { };
     }
@@ -430,12 +481,12 @@ static std::optional<LayoutUnit> baselineForBox(const RenderBox& renderBox)
     if (renderBox.element() && renderBox.element()->isFormControlElement()) {
         // For "leaf" theme objects like checkbox, let the theme decide what the baseline position is.
         if (renderBox.style().hasUsedAppearance() && !renderBox.theme().isControlContainer(renderBox.style().usedAppearance()))
-            return renderBox.theme().baselinePosition(renderBox);
+            return renderBox.theme().baselinePosition(renderBox, baselineGeometry.logicalHeight(renderBox));
 
-        // Non-RenderTextControlSingleLine input type like input type color.
+        // Non-RenderTextControlSingleLine input type like input type color, where the block formatting context put the container.
         if (CheckedPtr container = dynamicDowncast<RenderBox>(renderBox.firstInFlowChild())) {
             if (auto baseline = container->firstLineBaseline())
-                return container->logicalTop() + *baseline;
+                return baselineGeometry.logicalTop(*container) + *baseline;
         }
         // e.g. leaf theme objects with no appearance (none) and empty content (e.g. before pseudo and content: "").
         return { };
@@ -460,7 +511,7 @@ static std::optional<LayoutUnit> baselineForBox(const RenderBox& renderBox)
         // calculate the baseline as if -webkit-line-clamp wasn't used.
         // For simplicity, we use this for all uses of deprecated flexbox.
         auto bottomOfContent = deprecatedFlexBox->borderBefore() + deprecatedFlexBox->paddingBefore() + deprecatedFlexBox->contentBoxLogicalHeight();
-        auto baseline = lastInflowBoxBaseline(*deprecatedFlexBox);
+        auto baseline = lastInflowBoxBaseline(*deprecatedFlexBox, baselineGeometry);
         if (baseline && *baseline <= bottomOfContent)
             return *baseline;
         return { };
@@ -473,15 +524,28 @@ static std::optional<LayoutUnit> baselineForBox(const RenderBox& renderBox)
         auto baseline = [&] -> std::optional<LayoutUnit> {
             // Note that here we only take the left and bottom into consideration. Our caller takes the right and top into consideration.
             if (!blockFlow->childrenInline())
-                return lastInflowBoxBaseline(*blockFlow);
+                return lastInflowBoxBaseline(*blockFlow, baselineGeometry);
 
             if (!blockFlow->hasContentfulInlineOrBlockLine()) {
                 ASSERT(blockFlow->hasLineIfEmpty());
-                return fontMetricsBasedBaseline(*blockFlow) + (writingMode.isHorizontal() ? blockFlow->borderTop() + blockFlow->paddingTop() : blockFlow->borderRight() + blockFlow->paddingRight());
+                return fontMetricsBasedBaseline(*blockFlow) + baselineGeometry.lineOverBorderAndPadding(*blockFlow, writingMode);
             }
 
-            if (CheckedPtr inlineLayout = blockFlow->inlineLayout())
-                return inlineLayout->lastLineBaseline();
+            if (CheckedPtr inlineLayout = blockFlow->inlineLayout()) {
+                // A block-level box on the last line the block formatting context laid out is where it put it, which its renderer is not yet.
+                return inlineLayout->lastLineBaseline([&](const RenderBox& blockLevelBox) -> std::optional<LayoutUnit> {
+                    auto* geometry = baselineGeometry.laidOutGeometry(blockLevelBox);
+                    if (!geometry)
+                        return { };
+                    // CSS Align §9.1: for legacy reasons a block container that is a block-axis scroll container has its last baseline at its block-end margin edge.
+                    auto isBlockAxisScrollContainer = is<RenderBlockFlow>(blockLevelBox) && !blockLevelBox.isWritingModeRoot() && (blockLevelBox.isHorizontalWritingMode() ? blockLevelBox.isScrollContainerY() : blockLevelBox.isScrollContainerX());
+                    if (isBlockAxisScrollContainer)
+                        return Layout::BoxGeometry::borderBoxTop(*geometry) + geometry->borderBoxHeight() + geometry->marginAfter();
+                    if (auto baseline = blockLevelBox.lastLineBaseline())
+                        return Layout::BoxGeometry::borderBoxTop(*geometry) + *baseline;
+                    return { };
+                });
+            }
 
             ASSERT_NOT_REACHED();
             return marginBoxBottom;
@@ -489,7 +553,7 @@ static std::optional<LayoutUnit> baselineForBox(const RenderBox& renderBox)
         // "Additionally, if the position of a scroll container’s first/last baseline is outside its border edge, that baseline’s position is clamped to the border edge."
         // https://drafts.csswg.org/css-align-3/#baseline-export
         if (baseline && (blockFlow->isScrollContainerX() || blockFlow->isScrollContainerY()))
-            baseline = std::clamp(*baseline, LayoutUnit { }, blockFlow->logicalHeight());
+            baseline = std::clamp(*baseline, LayoutUnit { }, baselineGeometry.logicalHeight(*blockFlow));
         return baseline;
     }
 
@@ -497,7 +561,7 @@ static std::optional<LayoutUnit> baselineForBox(const RenderBox& renderBox)
     return { };
 }
 
-static inline void setIntegrationBaseline(const RenderBox& renderBox, Layout::BoxGeometry& boxGeometry)
+static inline void setIntegrationBaseline(const RenderBox& renderBox, Layout::BoxGeometry& boxGeometry, const BaselineGeometry& baselineGeometry = BaselineGeometry { })
 {
     boxGeometry.setBaseline({ });
     if (renderBox.isFloatingOrOutOfFlowPositioned())
@@ -539,10 +603,10 @@ static inline void setIntegrationBaseline(const RenderBox& renderBox, Layout::Bo
         return;
 
     auto rootWritingMode = renderBox.containingBlock()->writingMode();
-    auto marginBefore = renderBox.writingMode().isHorizontal() ? renderBox.marginTop() : renderBox.marginRight();
+    auto marginBefore = baselineGeometry.marginBefore(renderBox);
 
-    if (auto baseline = baselineForBox(renderBox)) {
-        *baseline = rootWritingMode.isLineInverted() ? renderBox.logicalHeight() - *baseline : *baseline;
+    if (auto baseline = baselineForBox(renderBox, baselineGeometry)) {
+        *baseline = rootWritingMode.isLineInverted() ? baselineGeometry.logicalHeight(renderBox) - *baseline : *baseline;
         boxGeometry.setBaseline(marginBefore + *baseline);
         return;
     }
@@ -553,7 +617,7 @@ static inline void setIntegrationBaseline(const RenderBox& renderBox, Layout::Bo
         return;
     }
 
-    auto marginBoxLogicalHeight = renderBox.marginBoxLogicalHeight(rootWritingMode);
+    auto marginBoxLogicalHeight = baselineGeometry.marginBoxLogicalHeight(renderBox, rootWritingMode);
     if (renderBox.isFieldset()) {
         boxGeometry.setSynthesizedBaseline(marginBoxLogicalHeight);
         return;
@@ -697,7 +761,8 @@ Layout::ConstraintsForInlineContent BoxGeometryUpdater::formattingContextConstra
     auto padding = logicalPadding(rootRenderer, availableWidth, writingMode);
     auto border = logicalBorder(rootRenderer, writingMode);
     border.vertical.before += intrinsicBorder(rootRenderer);
-    if (writingMode.isVertical() && writingMode.isLineInverted()) {
+    // The content starts past the border and padding on the block-start side, which is the line-under one in vertical-lr and horizontal-bt.
+    if (writingMode.isLineInverted()) {
         padding.vertical = { padding.vertical.after, padding.vertical.before };
         border.vertical = { border.vertical.after, border.vertical.before };
     }
@@ -720,6 +785,11 @@ Layout::ConstraintsForInlineContent BoxGeometryUpdater::formattingContextConstra
         : contentBoxLeft;
 
     return { { horizontalConstraints, contentBoxTop }, contentBoxLineLeftEdge, rootRenderer->borderBoxSize() };
+}
+
+void BoxGeometryUpdater::setInlineBlockBaseline(const RenderBlockFlow& inlineBlock, Layout::BoxGeometry& boxGeometry, const LaidOutBoxGeometry& laidOutBoxGeometry)
+{
+    setIntegrationBaseline(inlineBlock, boxGeometry, BaselineGeometry { &laidOutBoxGeometry });
 }
 
 void BoxGeometryUpdater::updateBoxGeometryAfterIntegrationLayout(const Layout::ElementBox& layoutBox, LayoutUnit availableWidth)

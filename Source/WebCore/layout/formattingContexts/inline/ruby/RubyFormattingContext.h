@@ -41,8 +41,9 @@ class Rect;
 class RubyFormattingContext {
 public:
     // Line building
-    static InlineLayoutUnit annotationBoxLogicalWidth(const Box& rubyBaseLayoutBox, InlineFormattingContext&);
-    static InlineLayoutUnit baseEndAdditionalLogicalWidth(const Box& rubyBaseLayoutBox, const LineRunList&, const InlineContentBreaker::ContinuousContent::RunList&, InlineFormattingContext&);
+    // While measuring the intrinsic sizes of the content, from the max-content contribution of the annotation box, without laying it out.
+    static InlineLayoutUnit annotationBoxLogicalWidth(const Box& rubyBaseLayoutBox, InlineFormattingContext&, std::optional<IntrinsicWidthMode> = { });
+    static InlineLayoutUnit baseEndAdditionalLogicalWidth(const Box& rubyBaseLayoutBox, const LineRunList&, const InlineContentBreaker::ContinuousContent::RunList&, InlineFormattingContext&, std::optional<IntrinsicWidthMode> = { });
     static HashMap<const Box*, InlineLayoutUnit> applyRubyAlign(Line&, InlineFormattingContext&);
     static InlineLayoutUnit applyRubyAlignOnAnnotationBox(Line&, InlineLayoutUnit spaceToDistribute, InlineFormattingContext&);
 

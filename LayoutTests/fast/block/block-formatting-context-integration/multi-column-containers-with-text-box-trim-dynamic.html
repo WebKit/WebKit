@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 30px; margin: 4px; }
+.cell { display: inline-block; vertical-align: top; width: 190px; margin: 0 4px 4px 0; }
+.mc { columns: 2; column-gap: 8px; border: 2px solid green; background-color: lightyellow; }
+.box { border: 2px solid green; background-color: lightyellow; }
+.row { display: flex; gap: 8px; align-items: start; }
+.row > div { width: 89px; }
+h4 { column-span: all; margin: 0; background-color: orange; }
+p { margin: 0; }
+</style>
+<div class=cell><div class=mc id=a>Lorem.</div></div>
+<div class=cell><div class=mc id=b>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do.</div></div>
+<div class=cell><div class=mc id=c style="text-box: trim-both cap alphabetic">Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do.</div></div>
+<script>
+document.body.offsetHeight;
+document.getElementById("a").style.textBox = "trim-both cap alphabetic";
+document.getElementById("b").style.textBox = "trim-end cap alphabetic";
+document.getElementById("c").style.textBox = "normal";
+</script>

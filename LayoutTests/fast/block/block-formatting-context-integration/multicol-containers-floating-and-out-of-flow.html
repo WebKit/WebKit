@@ -1,0 +1,9 @@
+<!DOCTYPE html>
+<style>
+body { font: 16px/20px sans-serif; }
+.mc { border: 2px solid blue; columns: 2; column-gap: 10px; }
+</style>
+<div style="height: 130px"><div class="mc" style="float: left; width: 200px">A floating multi-column container with balanced columns.</div>Text beside the float.</div>
+<div style="height: 70px"><div class="mc" style="float: right; column-width: 60px; column-count: auto">Its width fits its columns.</div>Text beside it.</div>
+<div style="position: relative; height: 160px"><div class="mc" style="position: absolute; left: 10px; top: 0; width: 240px">An out-of-flow multi-column container.<div style="column-span: all; background-color: lightgray">Spanner</div>Text after the spanner in balanced columns.</div>
+<div class="mc" style="position: absolute; right: 0; top: 0; column-width: 50px">Shrink to fit.</div></div>

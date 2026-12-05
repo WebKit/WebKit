@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<style>
+body { margin: 0; font-family: -apple-system; font-size: 10px; line-height: 12px; }
+div { position: absolute; }
+.mc { width: 300px; height: 60px; border: 1px solid; left: 0; }
+.a { border: 2px solid blue; width: 30px; height: 10px; left: 1px; }
+.t { left: 307px; }
+</style>
+<script>if (window.testRunner) testRunner.setPrinting();</script>
+<!-- Bordered boxes, the text in the second column and the out-of-flow boxes are positioned explicitly instead of multi-column layout. -->
+<div class=mc style="top: 500px"></div><div class=t style="top: 511px">after</div>
+<div class=mc style="top: 568px"></div><div class=t style="top: 579px">after</div>
+<div class=a style="top: 571px"></div><div class=a style="top: 639px"></div>

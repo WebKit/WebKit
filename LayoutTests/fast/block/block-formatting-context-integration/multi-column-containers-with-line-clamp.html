@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 12px; margin: 4px; }
+.cell { display: inline-block; vertical-align: top; width: 190px; margin: 0 4px 4px 0; }
+.mc { columns: 2; column-gap: 8px; border: 2px solid green; }
+h4 { column-span: all; margin: 0; background-color: lightblue; }
+p { margin: 0; }
+</style>
+<div class=cell><div class=mc style="line-clamp: 2">Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore.</div>After.</div>
+<div class=cell><div class=mc style="line-clamp: 1"><p>Lorem ipsum dolor sit amet.</p><h4>Spanner</h4><p>Sed do eiusmod tempor incididunt.</p></div>After.</div>
+<div class=cell><div class=mc style="line-clamp: auto; max-height: 36px">Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.</div>After.</div>
+<div class=cell><div class=mc style="line-clamp: 2; float: left; width: 180px">Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod.</div>After.</div>
+<div class=cell><div style="display: flex; align-items: start"><div class=mc style="width: 180px; line-clamp: 1">Lorem ipsum dolor sit amet, consectetur adipiscing elit.</div></div></div>
+<div class=cell><div class=mc style="max-lines: 1; continue: collapse"><div style="line-clamp: 1">Lorem ipsum dolor sit amet, consectetur adipiscing elit.</div></div>After.</div>
+<div><div class=cell><div class=mc style="continue: discard; height: 36px">Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.</div>After.</div></div>

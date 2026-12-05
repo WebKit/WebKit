@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<style>
+.cb { width: 200px; height: 100px; border: 1px solid; margin: 3px; display: inline-block; vertical-align: top; overflow: hidden; }
+.s { margin: 10px 0 0 30px; }
+img, canvas, iframe, video { display: block; background: green; border: 0; }
+</style>
+<!-- Out-of-flow replaced elements replaced with in-flow blocks of explicit sizes placed with margins. -->
+<div style="height: 0"><img src="../../images/resources/green-256x256.png" style="position: relative; left: 292px; top: 392px; width: 30px; height: 30px"></div>
+<div class="cb"><img src="../../images/resources/green-256x256.png" style="margin: 10px 0 0 10px; width: 40px; height: 40px"></div>
+<div class="cb"><img src="../../images/resources/green-256x256.png" style="margin: 45px 0 0 140px; width: 50px; height: 50px"></div>
+<div class="cb"><img src="../../images/resources/green-256x256.png" style="margin: 10px 0 0 10px; width: 30px; height: 30px"></div>
+<div class="cb"><img src="../../images/resources/green-256x256.png" style="margin-left: 50px; width: 100px; height: 100px"></div>
+<div class="cb"><img src="../../images/resources/green-256x256.png" style="width: 40px; height: 40px"></div>
+<div class="cb"><img src="../../images/resources/green-256x256.png" style="width: 30px; height: 15px"></div>
+<div class="cb"><img src="../../images/resources/green-256x256.png" style="margin-left: 20px; width: 160px; height: 100px"></div>
+<div class="cb"><img src="../../images/resources/green-100x100.svg" style="margin: 10px 0 0 20px; width: 100px; height: 100px"></div>
+<div class="cb"><img src="../../images/resources/green-100x100.svg" style="margin: 10px 0 0 20px; width: 100px; height: 100px"></div>
+<div class="cb"><iframe style="margin: 10px 0 0 10px; width: 300px; height: 150px"></iframe></div>
+<div class="cb"><iframe style="margin: 10px 0 0 10px; width: 100px; height: 40px"></iframe></div>
+<div class="cb"><canvas width="40" height="20" style="margin-left: 80px; width: 120px; height: 60px"></canvas></div>
+<div class="cb"><div class="s"><canvas width="40" height="20" style="width: 170px; height: 90px"></canvas></div></div>
+<div class="cb"><div class="s"><img src="../../images/resources/green-256x256.png" style="width: 50px; height: 50px; box-sizing: border-box; padding: 5px"></div></div>
+<div class="cb"><video style="margin: 10px 0 0 10px; width: 80px; height: 40px"></video></div>
+<div class="cb"></div>

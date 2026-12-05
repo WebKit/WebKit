@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<style>
+.container { display: flex; flex-direction: column; height: 200px; width: 100px; float: left; margin-right: 10px; border: 1px solid black; }
+.item { flex-grow: 0; flex-shrink: 0; background-color: green; }
+.content { height: 20px; width: 50px; background-color: blue; }
+</style>
+<!-- The auto basis is the block size property: 30px * 2. -->
+<div class="container"><div class="item" style="flex-basis: calc-size(auto, size * 2); height: 30px"><div class="content"></div></div></div>
+<!-- The percentage resolves against the flex container: 50% of 200px. -->
+<div class="container"><div class="item" style="flex-basis: calc-size(max-content, 50%)"><div class="content"></div></div></div>
+<!-- The auto basis is the block size property, itself a calc-size(): 20px + 5px + 10px. -->
+<div class="container"><div class="item" style="flex-basis: calc-size(auto, size + 10px); height: calc-size(fit-content, size + 5px)"><div class="content"></div></div></div>
+<!-- The same calc-size() on both: the content block size, 20px * 3. -->
+<div class="container"><div class="item" style="flex-basis: calc-size(auto, size * 3); height: calc-size(auto, size * 3)"><div class="content"></div></div></div>

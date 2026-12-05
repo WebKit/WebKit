@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 30px; margin: 4px; }
+.cell { display: inline-block; vertical-align: top; width: 190px; margin: 0 4px 4px 0; }
+.mc { columns: 2; column-gap: 8px; border: 2px solid green; background-color: lightyellow; }
+h4 { column-span: all; margin: 0; background-color: orange; }
+p { margin: 0; }
+</style>
+<div class=cell><div class=mc style="text-box: trim-both cap alphabetic">Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do.</div></div>
+<div class=cell><div class=mc style="text-box: trim-start cap alphabetic">Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do.</div></div>
+<div class=cell><div class=mc style="text-box: trim-both cap alphabetic; height: 100px; column-fill: auto"><p>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod.</p></div></div>
+<div class=cell><div style="display: flex; align-items: start"><div class=mc style="width: 180px; text-box: trim-both cap alphabetic">Lorem ipsum dolor sit amet, consectetur.</div></div></div>

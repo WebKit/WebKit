@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<style>
+body { margin: 0; font: 20px/normal sans-serif; }
+div { position: absolute; white-space: nowrap; }
+.spacer { left: 0; width: 800px; height: 50px; background: lightgray; }
+.l { left: 0; color: green; font-size: 52.977535247802734px; }
+.l3 { font-size: 86.43704223632812px; }
+.i { display: inline-block; }
+</style>
+<!-- Absolutely positioned big letters at the initial letter font sizes and positioned lines at the trimmed offsets replace
+     the raised initial letters and text-box-trim; inline-block spacers as wide as the letter boxes indent the first lines beside them. The raised letter of the last root
+     overlaps the line before it, whose text paints over the float. -->
+<div class=spacer style="top: 0"></div>
+<div class=spacer style="top: 73.5px"></div>
+<div class=spacer style="top: 171px"></div>
+<div class=spacer style="top: 292.5px"></div>
+<div class=l style="top: 19.25313949584961px">A</div>
+<div style="left: 0; top: 50px"><span class=i style="width: 35.34375px"></span>pex.</div>
+<div class=l style="top: 92.75314331054688px">A</div>
+<div style="left: 0; top: 123.5px"><span class=i style="width: 35.34375px"></span>pex of the line, which wraps</div>
+<div style="left: 0; top: 147.5px">around the raised letter.</div>
+<div class="l l3" style="top: 183.48867797851562px">R</div>
+<div style="left: 0; top: 221px"><span class=i style="width: 62.4375px"></span>aised three lines high and</div>
+<div style="left: 0; top: 245px"><span class=i style="width: 62.4375px"></span>two down.</div>
+<div style="left: 0; top: 269px">After it, beside the letter.</div>
+<div class=l style="top: 307.7062683105469px">C</div>
+<div style="left: 0; top: 338.453125px"><span class=i style="width: 38.265625px"></span>ap edge trimming moves it</div>
+<div class=l style="top: 355.1906433105469px">I</div>
+<div style="left: 0; top: 362.4375px">too.</div>
+<div style="left: 0; top: 385.9375px"><span class=i style="width: 14.734375px"></span>nside a root.</div>

@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<style>
+.roots { display: flex; flex-wrap: wrap; gap: 10px; align-items: start; }
+.root { display: flow-root; position: relative; width: 200px; height: 70px; background: lightgray; font-family: monospace; font-size: 10px; line-height: 12px; }
+.g { position: absolute; background: rgba(0, 128, 0, 0.6); }
+.w { position: absolute; background: orange; }
+.g > div, .w > div { position: absolute; }
+button, input { position: absolute; }
+</style>
+<!-- Explicit offsets and sizes replace static positions and sizes from content; absolutely positioned children replace the grid and -webkit-box items. -->
+<div class="roots">
+<div class="root"><button style="left: 10px; top: 10px; width: 91.625px; height: 18px">fits its content</button></div>
+<div class="root"><button style="left: 10px; top: 10px; width: 180px; height: 18px">stretched</button></div>
+<div class="root"><button style="left: 95px; top: 35px; width: 100px; height: 30px; padding: 2px">sized</button></div>
+<div class="root">text <button style="left: 30px; top: 0; width: 90.03125px; height: 18px">static position</button> more</div>
+<div class="root"><input type="button" value="input" style="left: 30px; top: 20px; width: 42.59375px; height: 18px"></div>
+<div class="root"><div class="g" style="left: 5px; top: 5px; width: 150px; height: 12px"><div style="left: 0; top: 0">a</div><div style="left: 75px; top: 0">b</div></div></div>
+<div class="root"><div class="g" style="left: 5px; top: 5px; width: 132.03125px; height: 12px"><div style="left: 0; top: 0">fits</div><div style="left: 66.015625px; top: 0">its content</div></div></div>
+<div class="root"><div class="g" style="left: 10px; top: 10px; width: 180px; height: 50px"><div style="left: 0; top: 0">inset</div><div style="left: 90px; top: 0">grid</div></div></div>
+<div class="root"><div>before</div><div class="g" style="left: 0; top: 12px; width: 96.03125px; height: 12px"><div style="left: 0; top: 0">static</div><div style="left: 48.015625px; top: 0">position</div></div></div>
+<div class="root"><div class="w" style="left: 5px; top: 5px; width: 54.03125px; height: 12px"><div style="left: 0; top: 0">webkit</div><div style="left: 36.015625px; top: 0">box</div></div></div>
+<div class="root"><div class="w" style="left: 115px; top: 5px; width: 80px; height: 24px"><div style="left: 0; top: 0">vertical</div><div style="left: 0; top: 12px">box</div></div></div>
+<div class="root"><div class="g" style="left: 0; top: 0; width: 150px; height: 12px"><div style="left: 0; top: 40px">absolute in the grid</div><div style="left: 0; top: 0">x</div></div></div>
+<div class="root" dir="rtl"><button style="left: 125.4375px; top: 10px; width: 74.5625px; height: 18px">right to left</button></div>
+<div class="root" style="writing-mode: vertical-rl; width: 70px; height: 150px"><div class="g" style="left: 58px; top: 5px; width: 12px; height: 96.03125px"><div style="left: 0; top: 0">vertical</div><div style="left: 0; top: 48.015625px">grid</div></div></div>
+</div>

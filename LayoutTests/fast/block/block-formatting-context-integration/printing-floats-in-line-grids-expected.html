@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<style>body { font-family: -apple-system; font-size: 10px; line-height: 12px; } .g { line-height: 14px; } .f { position: absolute; z-index: -1; left: 8px; width: 80px; border: 2px solid green; }
+.pg { position: relative; margin: 0 -8px; padding: 0 8px; height: 799px; contain: size; overflow: hidden; break-before: page; }
+.pg:first-child { margin-top: -8px; padding-top: 8px; height: 791px; break-before: auto; }</style>
+<!-- One page-sized box per page; grid-snapped lines are placed with explicit paddings and the floats are absolutely positioned pieces. -->
+<div class="pg g"><div style="height: 600px"></div><div style="padding: 2px 0 0 84px">Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore.</div><div class=f style="top: 608px; height: 200px; border-bottom: none">Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod</div></div>
+<div class="pg g"><div style="height: 700px"></div><div style="padding-left: 84px">Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore.</div><div class=f style="top: 0; border-top: none; padding-top: 0.21875px">tempor incididunt ut labore.</div><div class=f style="top: 700px; height: 200px; border-bottom: none; padding-top: 12px">Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor</div></div>
+<div class="pg g" style="height: 300px"><div class=f style="top: 0; border-top: none; padding-top: 0.21875px">incididunt ut labore. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore.</div></div>
+<script>
+if (window.testRunner)
+    testRunner.setPrinting();
+</script>

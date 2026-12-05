@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<style>
+body { font: 12px/14px monospace; margin: 4px; }
+select { position: absolute; margin: 0; font: 12px/14px monospace; }
+.c { position: relative; width: 420px; outline: 1px solid blue; }
+.c span { position: absolute; white-space: pre; }
+.gap { height: 4px; }
+</style>
+<!-- List boxes and text placed with explicit absolute offsets instead of block, float and line layout; the float stays below the outlines. -->
+<div class="c" style="height: 65px"><select size="3" style="left: 2px; top: 2px"><option>one</option><option>two</option><option>three</option><option>four</option></select><select multiple style="left: 60px; top: 2px"><option selected>first</option><option>second</option></select></div>
+<div class="gap"></div>
+<div class="c" style="height: 81px"><select size="2" style="padding: 6px; border: 3px solid; left: 2px; top: 2px"><option>padded</option><option>list</option></select><select size="4" style="font-size: 16px; left: 83px; top: 2px"><option>big</option></select></div>
+<div class="gap"></div>
+<div class="c" style="height: 62px"><select size="3" style="width: 150px; left: 2px; top: 0"><option>block-level</option></select><select size="2" style="left: 343px; top: 50px; z-index: -1"><option>floating</option><option>list</option></select><span style="left: 0; top: 48px">after</span></div>
+<div class="gap"></div>
+<div class="c" style="height: 37.953125px"><span style="left: 0; top: 23.953125px">baseline </span><select size="2" style="left: 66.796875px; top: 2px"><option>aligned</option><option>list</option></select><span style="left: 136.8125px; top: 23.953125px"> text</span></div>

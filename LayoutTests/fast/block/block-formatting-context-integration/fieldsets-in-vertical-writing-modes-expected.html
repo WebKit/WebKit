@@ -1,0 +1,50 @@
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 12px; margin: 5px; }
+div { position: absolute; box-sizing: border-box; }
+.c { border: 1px solid gray; height: 262px; }
+.f { border: 3px solid green; }
+.l { background-color: lightblue; padding: 2px 0; }
+.rl { writing-mode: vertical-rl; }
+.lr { writing-mode: vertical-lr; }
+</style>
+<!-- Absolutely positioned bordered boxes and legend boxes replace the fieldsets; line breaks are explicit. -->
+<div class="c" style="left: 5px; top: 5px; width: 335px"></div>
+<div class="f" style="left: 292px; top: 6px; width: 43px; height: 254px"></div>
+<div class="l rl" style="left: 327px; top: 13px">Legend</div>
+<div class="rl" style="left: 299px; top: 13px">Lorem ipsum dolor sit amet, consectetur<br>adipiscing elit, sed do eiusmod tempor.</div>
+<div class="f" style="left: 249px; top: 6px; width: 35px; height: 164px"></div>
+<div class="l rl" style="left: 272px; top: 61.78125px; padding: 4px">Centered</div>
+<div class="rl" style="left: 256px; top: 13px">Lorem ipsum dolor sit amet.</div>
+<div class="f" style="left: 214px; top: 6px; width: 31px; height: 254px"></div>
+<div class="l rl" style="left: 237px; top: 182.265625px">Right to left</div>
+<div class="rl" style="left: 221px; top: 13px; height: 240px; direction: rtl">Lorem ipsum dolor sit amet.</div>
+<div class="f" style="left: 170px; top: 6px; width: 35px; height: 254px"></div>
+<div class="l rl" style="left: 192px; top: 13px; padding: 5px">Fixed</div>
+<div class="rl" style="left: 176px; top: 13px">Lorem ipsum dolor sit amet, consectetur.</div>
+<div class="f" style="left: 135px; top: 6px; width: 31px; height: 114px"></div>
+<div class="l rl" style="left: 158px; top: 13px">Floating</div>
+<div class="rl" style="left: 142px; top: 13px">Lorem ipsum dolor.</div>
+<div class="f" style="left: 76px; top: 6px; width: 55px; height: 214px"></div>
+<div class="l rl" style="left: 123px; top: 13px">Columns</div>
+<div class="rl" style="left: 83px; top: 13px">Lorem ipsum dolor<br>sit amet,<br>consectetur</div>
+<div class="rl" style="left: 83px; top: 118px">adipiscing elit, sed<br>do eiusmod<br>tempor.</div>
+<div class="f" style="left: 46px; top: 6px; width: 30px; height: 254px"></div>
+<div class="l lr" style="left: 41px; top: 13px">Parallel vertical-lr</div>
+<div class="lr" style="left: 57px; top: 13px">Lorem ipsum dolor sit amet, consectetur.</div>
+<div class="f" style="left: 6px; top: 6px; width: 31px; height: 254px"></div>
+<div class="l" style="left: 29px; top: 13px; writing-mode: sideways-rl">Sideways</div>
+<div style="left: 13px; top: 13px; writing-mode: sideways-rl">Lorem ipsum dolor sit amet.</div>
+
+<div class="c" style="left: 5px; top: 277px; width: 179px"></div>
+<div class="f" style="left: 11px; top: 278px; width: 42px; height: 254px"></div>
+<div class="l lr" style="left: 6px; top: 285px">Legend</div>
+<div class="lr" style="left: 22px; top: 285px">Lorem ipsum dolor sit amet, consectetur<br>adipiscing elit, sed do eiusmod tempor.</div>
+<div class="f" style="left: 58px; top: 278px; width: 30px; height: 254px"></div>
+<div class="l lr" style="left: 53px; top: 464.265625px">Right to left</div>
+<div class="lr" style="left: 69px; top: 285px; height: 240px; direction: rtl">Lorem ipsum dolor sit amet.</div>
+<div class="f" style="left: 88px; top: 278px; width: 31px; height: 254px"></div>
+<div class="l rl" style="left: 111px; top: 285px">Parallel vertical-rl</div>
+<div class="rl" style="left: 95px; top: 285px">Lorem ipsum dolor sit amet, consectetur.</div>
+<div class="f" style="left: 128px; top: 288px; width: 42px; height: 134px"></div>
+<div class="l lr" style="left: 123px; top: 295px">Out-of-flow</div>
+<div class="lr" style="left: 139px; top: 295px">Lorem ipsum dolor sit<br>amet.</div>

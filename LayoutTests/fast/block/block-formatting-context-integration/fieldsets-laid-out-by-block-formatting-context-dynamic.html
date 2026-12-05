@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<style>
+.c { width: 300px; margin-bottom: 6px; font: 12px/16px monospace; }
+fieldset { margin: 4px; }
+</style>
+<div class="c"><fieldset><legend id="text">short</legend>content</fieldset></div>
+<div class="c"><fieldset><legend id="size">legend</legend>content</fieldset></div>
+<div class="c"><fieldset id="border"><legend>legend</legend>content</fieldset></div>
+<div class="c"><fieldset><legend id="align">legend</legend>content</fieldset></div>
+<div class="c"><fieldset id="add">content</fieldset></div>
+<script>
+document.body.offsetHeight;
+document.getElementById("text").firstChild.data = "a longer legend text";
+document.getElementById("size").style.fontSize = "24px";
+document.getElementById("border").style.borderTopWidth = "30px";
+document.getElementById("align").style.textAlign = "right";
+var legend = document.createElement("legend");
+legend.textContent = "added legend";
+document.getElementById("add").prepend(legend);
+</script>

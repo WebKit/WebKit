@@ -1,0 +1,13 @@
+<style>
+body { font: 10px monospace; }
+.frame { border: 2px solid blue; margin: 2px; }
+table { border: 1px solid; margin: 2px; }
+td { border: 1px solid; padding: 2px; }
+</style>
+<!-- Empty boxes replace the hidden media elements and pixel sizes replace the percentage heights. -->
+<div class="frame"><div style="height: 90px"></div></div>
+<div class="frame" style="height: 120px"></div>
+<div class="frame">before <span class="frame" style="display: inline-block"><span style="display: inline-block; width: 120px; height: 60px"></span></span> after</div>
+<div class="frame"><div style="height: 31px"></div></div>
+<div class="frame"><table><tr><td>percentage row and cell</td></tr><tr><td>auto</td></tr></table></div>
+<div class="frame" style="height: 100px"><table><tr style="height: 23.984375px"><td>row</td></tr><tr style="height: 48px"><td>cell</td></tr></table></div>

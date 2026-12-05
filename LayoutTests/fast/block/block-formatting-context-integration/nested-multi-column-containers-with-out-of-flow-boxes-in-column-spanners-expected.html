@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<style>
+body { font: 10px/12px monospace; margin: 4px; }
+div { position: absolute; box-sizing: border-box; }
+.t { white-space: pre; }
+.s { background-color: rgba(255, 165, 0, 0.3); }
+.a { background-color: rgba(0, 0, 255, 0.3); }
+</style>
+<!-- Nested columns and spanners replaced by absolutely positioned boxes and lines in the column positions; the line split between outer columns is two clipped copies. -->
+<div style="left: 0; top: 0; width: 800px; height: 600px; overflow: hidden">
+<div style="left: 4px; top: 4px; width: 240px; height: 41px; border-top: 2px solid green; border-left: 2px solid green; border-right: 2px solid green; border-bottom: 2px solid green;"></div>
+<div class=t style="left: 6px; top: 6px">aaaa bbbb</div>
+<div style="left: 6px; top: 18px; width: 114px; height: 25px; border-top: 1px solid blue; border-left: 1px solid blue; border-right: 1px solid blue;"></div>
+<div style="left: 128px; top: 6px; width: 114px; height: 13px; border-left: 1px solid blue; border-right: 1px solid blue; border-bottom: 1px solid blue;"></div>
+<div class=t style="left: 7px; top: 19px">cccc dddd</div>
+<div class=t style="left: 65px; top: 19px">eeee</div>
+<div class=t style="left: 129px; top: 6px">ffff gggg</div>
+<div class=t style="left: 187px; top: 6px">hhhh</div>
+<div class=t style="left: 128px; top: 19px">iiii jjjj kkkk</div>
+<div style="left: 254px; top: 4px; width: 240px; height: 35px; border-top: 2px solid green; border-left: 2px solid green; border-right: 2px solid green; border-bottom: 2px solid green;"></div>
+<div style="left: 256px; top: 6px; width: 114px; height: 31px; border-top: 1px solid blue; border-left: 1px solid blue; border-right: 1px solid blue;"></div>
+<div style="left: 378px; top: 6px; width: 114px; height: 7px; border-left: 1px solid blue; border-right: 1px solid blue; border-bottom: 1px solid blue;"></div>
+<div class=t style="left: 257px; top: 7px">aaaa bbbb</div>
+<div class=t style="left: 315px; top: 7px">cccc dddd</div>
+<div style="left: 0; top: 0px; width: 800px; height: 37px; overflow: hidden"><div style="top: 0px"><div class=t style="left: 257px; top: 31px">eeee ffff</div></div></div>
+<div style="left: 0; top: 6px; width: 800px; height: 594px; overflow: hidden"><div style="top: -6px"><div class=t style="left: 379px; top: 0px">eeee ffff</div></div></div>
+<div class=t style="left: 378px; top: 13px">gggg hhhh iiii</div>
+<div class=t style="left: 378px; top: 25px">jjjj kkkk llll</div>
+<div style="left: 504px; top: 4px; width: 240px; height: 54px; border-top: 2px solid green; border-left: 2px solid green; border-right: 2px solid green; border-bottom: 2px solid green;"></div>
+<div class=t style="left: 506px; top: 6px">aaaa</div>
+<div style="left: 506px; top: 18px; width: 114px; height: 38px; border-top: 1px solid blue; border-left: 1px solid blue; border-right: 1px solid blue;"></div>
+<div style="left: 628px; top: 6px; width: 114px; height: 38px; border-left: 1px solid blue; border-right: 1px solid blue; border-bottom: 1px solid blue;"></div>
+<div class=t style="left: 507px; top: 19px">bbbb cccc</div>
+<div class=t style="left: 629px; top: 31px">gggg hhhh</div>
+<div class=t style="left: 628px; top: 44px">iiii jjjj</div>
+<div class=s style="left: 7px; top: 31px; width: 112px; height: 12px"></div>
+<div class=t style="left: 7px; top: 31px">spanner</div>
+<div class=a style="left: 37px; top: 33px; width: 20px; height: 10px"></div>
+<div class=s style="left: 257px; top: 19px; width: 112px; height: 12px"></div>
+<div class=t style="left: 257px; top: 19px">spanner text</div>
+<div class=a style="left: 353px; top: 23px; width: 16px; height: 8px"></div>
+<div class=s style="left: 507px; top: 31px; width: 112px; height: 25px"></div>
+<div class=s style="left: 629px; top: 6px; width: 112px; height: 25px"></div>
+<div style="left: 507px; top: 43px; width: 112px; height: 13px; border-top: 1px solid purple; border-left: 1px solid purple; border-right: 1px solid purple;"></div>
+<div style="left: 629px; top: 6px; width: 112px; height: 25px; border-left: 1px solid purple; border-right: 1px solid purple; border-bottom: 1px solid purple;"></div>
+<div class=s style="left: 630px; top: 6px; width: 110px; height: 12px"></div>
+<div class=t style="left: 507px; top: 31px">spanner</div>
+<div class=t style="left: 508px; top: 44px">dddd</div>
+<div class=t style="left: 565px; top: 44px">eeee</div>
+<div class=t style="left: 630px; top: 6px">inner spanner</div>
+<div class=t style="left: 630px; top: 18px">ffff</div>
+<div class=a style="left: 567px; top: 35px; width: 30px; height: 10px"></div>
+</div>

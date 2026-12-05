@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<style>
+body { margin: 0; }
+.g { border-left: 16px solid green; height: 50px; }
+.m { border-left: 4px solid; height: 30px; }
+</style>
+<!-- Empty spacers and forced breaks instead of top margins that do not fit on the page. -->
+<div style="height: 100px"></div>
+<div class=g style="break-before: page"></div><div class=m></div>
+<div style="height: 100px; break-before: page"></div>
+<div class=g style="break-before: page; height: 900px"></div><div class=m></div>
+<script>if (window.testRunner) testRunner.setPrinting();</script>

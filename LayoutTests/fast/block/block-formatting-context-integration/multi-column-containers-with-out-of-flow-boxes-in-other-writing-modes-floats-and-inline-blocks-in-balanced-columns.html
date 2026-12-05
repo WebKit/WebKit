@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 12px; margin: 4px; }
+.cell { display: inline-block; vertical-align: top; width: 190px; margin: 0 4px 4px 0; }
+.mc { columns: 2; column-gap: 8px; border: 2px solid green; }
+.rel { position: relative; }
+.abs { position: absolute; width: 24px; height: 60px; background-color: rgba(0, 0, 255, 0.3); }
+.vertical { writing-mode: vertical-rl; height: 80px; }
+</style>
+<div class=cell><div class=mc><div class=rel>Lorem ipsum dolor sit amet.<div dir=rtl>Consectetur adipiscing.<div class=abs></div></div></div></div></div>
+<div class=cell><div class=mc><div class=rel>Lorem ipsum dolor sit amet.<div class=vertical>Consectetur.<div class=abs></div></div></div></div></div>
+<div class=cell><div class=mc><div class=rel>Lorem ipsum dolor <span style="display: inline-block; width: 50px; border: 1px solid">sit amet.<div class=abs></div></span> consectetur.</div></div></div>
+<div class=cell><div class=mc><div class=rel>Lorem ipsum.<div style="float: right; width: 50px; border: 1px solid">Dolor sit.<div class=abs></div></div>Amet consectetur adipiscing elit.</div></div></div>
+<div class=cell><div class=mc><div class=rel>Lorem ipsum dolor.<fieldset style="margin: 0; padding: 2px"><legend>legend</legend>Sit amet.<div class=abs></div></fieldset></div></div></div>
+<div class=cell><div class=mc><div class=rel dir=rtl>Lorem ipsum dolor sit amet.<div dir=ltr>Consectetur adipiscing.<div class=abs></div></div></div></div></div>
+<div class=cell><div class=mc><div style="transform: translateX(0)">Lorem ipsum dolor.<div style="position: relative; left: 10px">Sit amet consectetur.<div class=abs style="position: fixed"></div></div></div></div></div>
+<div class=cell><div class=mc><div class=rel>Lorem ipsum dolor.<ul style="margin: 0; padding-left: 14px"><li>Sit amet.<div class=abs></div></li></ul></div></div></div>
+<div class=cell><div class=mc style="writing-mode: vertical-rl; height: 150px"><div class=rel>Lorem ipsum dolor sit amet.<div style="writing-mode: vertical-lr">Consectetur adipiscing.<div class=abs style="width: 60px; height: 24px"></div></div></div></div></div>

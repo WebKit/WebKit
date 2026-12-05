@@ -37,6 +37,7 @@
 
 namespace WebCore {
 
+class GraphicsContextStateSaver;
 class LayoutRoundedRectRadii;
 class LocalFrameView;
 class RenderBlockFlow;
@@ -230,7 +231,8 @@ public:
     LayoutRect applyVisualEffectOverflow(const LayoutRect&, EnumSet<VisualEffectOverflowOption> = { }) const;
     virtual void addOverflowFromInFlowChildren(OptionSet<ComputeOverflowOptions> = { });
     void addOverflowFromContainedBox(const RenderBox& child, OptionSet<ComputeOverflowOptions> = { });
-    void addOverflowFromFloatBox(const RenderBox& floatBox, LayoutSize borderBoxOffset);
+    // A float at this offset from the box, which no float list of the render tree lists.
+    void addOverflowFromFloatBox(const RenderBox&, LayoutSize offsetFromThis);
 
     LayoutRect logicalVisualOverflowRectForPropagation(const WritingMode) const;
     LayoutRect visualOverflowRectForPropagation(const WritingMode) const;
@@ -340,7 +342,7 @@ public:
     // pass runs again afterwards. May lay out the box, hence non-const.
     LayoutUnit computeIntrinsicLogicalHeight();
 
-    LayoutUnit constrainLogicalWidthByMinMax(LayoutUnit, LayoutUnit, const RenderBoxModelObject& containingBlock, AllowIntrinsic = AllowIntrinsic::Yes) const;
+    LayoutUnit constrainLogicalWidthByMinMax(LayoutUnit, LayoutUnit, AllowIntrinsic = AllowIntrinsic::Yes) const;
     LayoutUnit constrainLogicalHeightByMinMax(LayoutUnit logicalHeight, std::optional<LayoutUnit> intrinsicContentHeight, IsComputingIntrinsicSize = IsComputingIntrinsicSize::No) const;
     LayoutUnit constrainContentBoxLogicalHeightByMinMax(LayoutUnit logicalHeight, std::optional<LayoutUnit> intrinsicContentHeight) const;
 
@@ -363,12 +365,10 @@ public:
     inline bool hasStretchedLogicalWidth(StretchingMode = StretchingMode::Normal) const;
     bool isStretchingColumnFlexItem() const;
 
-    LayoutUnit shrinkLogicalWidthToAvoidFloats(LayoutUnit childMarginStart, LayoutUnit childMarginEnd, const RenderBlock& containingBlock, std::optional<LayoutUnit> logicalHeight = { }) const;
-
-    LayoutUnit computeLogicalWidthUsing(const Style::PreferredSize& logicalWidth, LayoutUnit availableLogicalWidth, const RenderBoxModelObject& containingBlock) const;
-    LayoutUnit computeLogicalWidthUsing(const Style::MinimumSize& logicalWidth, LayoutUnit availableLogicalWidth, const RenderBoxModelObject& containingBlock) const;
-    LayoutUnit computeLogicalWidthUsing(const Style::MaximumSize& logicalWidth, LayoutUnit availableLogicalWidth, const RenderBoxModelObject& containingBlock) const;
-    LayoutUnit computeLogicalWidthUsing(const Style::FlexBasis& logicalWidth, LayoutUnit availableLogicalWidth, const RenderBoxModelObject& containingBlock) const;
+    LayoutUnit computeLogicalWidthUsing(const Style::PreferredSize& logicalWidth, LayoutUnit availableLogicalWidth) const;
+    LayoutUnit computeLogicalWidthUsing(const Style::MinimumSize& logicalWidth, LayoutUnit availableLogicalWidth) const;
+    LayoutUnit computeLogicalWidthUsing(const Style::MaximumSize& logicalWidth, LayoutUnit availableLogicalWidth) const;
+    LayoutUnit computeLogicalWidthUsing(const Style::FlexBasis& logicalWidth, LayoutUnit availableLogicalWidth) const;
 
     LayoutUnit resolveCalcSizeLogicalWidth(const Style::UnevaluatedCalcSize&, LayoutUnit keywordContentLogicalWidth, LayoutUnit percentResolutionLogicalWidth) const;
     LayoutUnit resolveCalcSizeLogicalHeight(const Style::UnevaluatedCalcSize&, LayoutUnit keywordContentLogicalHeight, LayoutUnit percentageBaseLogicalHeight) const;
@@ -390,6 +390,7 @@ public:
     std::optional<LayoutUnit> computePercentageLogicalHeight(const Style::Percentage<CSS::NonnegativeLayoutUnitClamped, float>& logicalHeight, UpdatePercentageHeightDescendants = UpdatePercentageHeightDescendants::Yes) const;
     std::optional<LayoutUnit> computePercentageLogicalHeight(const Style::UnevaluatedCalculation<CSS::LengthPercentage<CSS::NonnegativeLayoutUnitClamped, float>>& logicalHeight, UpdatePercentageHeightDescendants = UpdatePercentageHeightDescendants::Yes) const;
     std::optional<LayoutUnit> computePercentageLogicalHeight(const Style::UnevaluatedCalcSize& logicalHeight, UpdatePercentageHeightDescendants = UpdatePercentageHeightDescendants::Yes) const;
+    bool skipContainingBlockForPercentHeightCalculation(const RenderBox& containingBlock, bool isPerpendicularWritingMode) const;
     bool hasAutoHeightOrContainingBlockWithAutoHeight(UpdatePercentageHeightDescendants = UpdatePercentageHeightDescendants::Yes) const;
 
     LayoutUnit availableLogicalHeight(AvailableLogicalHeightType) const override;
@@ -431,16 +432,19 @@ public:
     NODELETE void clearOverridingBorderBoxLogicalWidth();
     NODELETE void clearOverridingSize();
 
-    // Grid item's containing block is not the grid container, but the grid area, for which we don't have a renderer.
-    using GridAreaSize = std::optional<LayoutUnit>;
-    NODELETE std::optional<GridAreaSize> gridAreaContentWidth(WritingMode) const;
-    NODELETE std::optional<GridAreaSize> gridAreaContentHeight(WritingMode) const;
-    NODELETE std::optional<GridAreaSize> gridAreaContentLogicalWidth() const;
-    NODELETE std::optional<GridAreaSize> gridAreaContentLogicalHeight() const;
-    void setGridAreaContentLogicalWidth(GridAreaSize);
-    void setGridAreaContentLogicalHeight(GridAreaSize);
-    NODELETE void clearGridAreaContentSize();
-    NODELETE void clearGridAreaContentLogicalHeight();
+    // The content size of the containing block when it is not the content box of containingBlock(): a grid item's containing block is
+    // its grid area, which has no renderer, and the new block formatting context lays out some boxes through the render tree before it
+    // writes their containing block's geometry. A nullopt size is indefinite.
+    using ContainingBlockContentSize = std::optional<LayoutUnit>;
+    NODELETE std::optional<ContainingBlockContentSize> overridingContainingBlockContentWidth(WritingMode) const;
+    NODELETE std::optional<ContainingBlockContentSize> overridingContainingBlockContentHeight(WritingMode) const;
+    NODELETE std::optional<ContainingBlockContentSize> overridingContainingBlockContentLogicalWidth() const;
+    NODELETE std::optional<ContainingBlockContentSize> overridingContainingBlockContentLogicalHeight() const;
+    void setOverridingContainingBlockContentLogicalWidth(ContainingBlockContentSize);
+    void setOverridingContainingBlockContentLogicalHeight(ContainingBlockContentSize);
+    NODELETE void clearOverridingContainingBlockContentSize();
+    NODELETE void clearOverridingContainingBlockContentLogicalWidth();
+    NODELETE void clearOverridingContainingBlockContentLogicalHeight();
 
     // These are currently only used by Flexbox code. In some cases we must layout flex items with a different main size
     // (the size in the main direction) than the one specified by the item in order to compute the value of flex basis, i.e.,
@@ -489,6 +493,13 @@ public:
     ControlPart* ensureControlPartForBorderOnly();
     ControlPart* ensureControlPartForDecorations();
 
+    // Paints decorations, from the border box rect paint gets, once for each fragment of a box that the block formatting context broke across
+    // pages or columns into fragments that are not slices of its rect in the strip of fragmentainers (LocalFrameViewLayoutContext::boxFragments).
+    void paintDecorationsPerFragment(PaintInfo&, const LayoutPoint& paintOffset, NOESCAPE const Function<void(const LayoutRect&)>& paint);
+    // In a column that paints the fragments in it of the boxes that clone their decorations across columns (PaintInfo::fragmentainer), the
+    // paint info for this box, none when it is not in the column: it paints like the strip of columns paints it, clipped at the column's edges
+    // it crosses, unless it is one of those boxes or one is in it.
+    std::optional<PaintInfo> paintInfoForFragmentainer(const PaintInfo&, const LayoutPoint& paintOffset, GraphicsContextStateSaver&) const;
     void imageChanged(const Style::Image&, const IntRect* = nullptr) override;
 
     virtual void adjustBorderBoxRectForPainting(LayoutRect&) { };
@@ -558,10 +569,6 @@ public:
     bool hasFragmentRangeInFragmentedFlow() const;
     virtual LayoutUnit offsetFromLogicalTopOfFirstPage() const;
     NODELETE RenderBoxFragmentInfo* renderBoxFragmentInfo(RenderFragmentContainer*, RenderBoxFragmentInfoFlags = RenderBoxFragmentInfoFlags::CacheRenderBoxFragmentInfo) const;
-
-    // True if this box can have a range in an outside fragmentation context.
-    bool canHaveOutsideFragmentRange() const { return !isRenderFragmentedFlow(); }
-    virtual bool needsLayoutAfterFragmentRangeChange() const { return false; }
 
     bool hasUnsplittableScrollingOverflow() const;
     bool isUnsplittableForPagination() const;
@@ -643,8 +650,6 @@ protected:
 
     void mapAbsoluteToLocalPoint(OptionSet<MapCoordinatesMode>, TransformState&) const override;
 
-    bool skipContainingBlockForPercentHeightCalculation(const RenderBox& containingBlock, bool isPerpendicularWritingMode) const;
-
     NODELETE void incrementVisuallyNonEmptyPixelCountIfNeeded(const IntSize&);
     NODELETE bool shouldIgnoreAspectRatio() const;
     // -webkit-fill-available always resolves through the containing-block chain (walking up to the
@@ -704,7 +709,7 @@ private:
 
     template<typename Keyword> std::pair<LayoutUnit, LayoutUnit> computeIntrinsicKeywordLogicalWidths(Keyword, LayoutUnit borderAndPadding) const;
 
-    template<typename SizeType> LayoutUnit computeLogicalWidthUsingGeneric(const SizeType& logicalWidth, LayoutUnit availableLogicalWidth, const RenderBoxModelObject& containingBlock) const;
+    template<typename SizeType> LayoutUnit computeLogicalWidthUsingGeneric(const SizeType& logicalWidth, LayoutUnit availableLogicalWidth) const;
     template<typename SizeType> LayoutUnit computeCalcSizeOnAutoLogicalWidth(const SizeType& logicalWidth, LayoutUnit autoLogicalWidth, LayoutUnit availableLogicalWidth) const;
     template<typename SizeType> LayoutUnit computeSizingKeywordLogicalWidthUsingGeneric(const SizeType& logicalWidth, LayoutUnit availableLogicalWidth, LayoutUnit borderAndPadding) const;
 

@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<style>
+.row { height: 50px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, 50px); background: green; }
+.grid > div { height: 20px; border: 2px solid blue; }
+</style>
+<div class="row"><div style="float: left"><div class="grid" style="max-width: calc(50% + 120px)"><div></div><div></div><div></div></div></div></div>
+<div class="row"><div style="display: inline-block"><div class="grid" style="max-width: calc(50% + 120px)"><div></div><div></div><div></div></div></div></div>
+<div class="row"><div style="width: fit-content"><div class="grid" style="max-width: calc(50% + 120px)"><div></div><div></div><div></div></div></div></div>
+<div class="row"><div style="float: left"><div><div class="grid" style="max-width: calc(50% + 120px)"><div></div><div></div><div></div></div></div></div></div>
+<div class="row"><div style="float: left"><div class="grid" style="min-width: calc(50% + 120px)"><div></div><div></div><div></div></div></div></div>

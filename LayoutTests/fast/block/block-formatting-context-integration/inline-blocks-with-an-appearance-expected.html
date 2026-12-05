@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<style>
+body { font: 12px/14px sans-serif; margin: 4px; }
+div { position: absolute; white-space: pre; }
+.c { left: 4px; outline: 1px solid blue; }
+.a { -webkit-appearance: -apple-pay-button; width: 100px; height: 30px; }
+.p { display: inline-block; vertical-align: top; }
+.vertical { writing-mode: vertical-rl; }
+</style>
+<!-- Absolutely positioned boxes with the appearance at explicit offsets and sizes replace the inline-blocks with an
+     appearance (their text paints over the button); empty inline-blocks hold the text around them. -->
+<div class=c style="top: 4px; width: 460px; height: 48.765625px"></div>
+<div class=c style="top: 58.765625px; width: 460px; height: 60px"></div>
+<div class=c style="top: 124.765625px; width: 460px; height: 64.796875px"></div>
+<div class=c style="top: 195.5625px; width: 143px; height: 260px"></div>
+
+<div style="left: 4px; top: 22.765625px">text <span class=p style="width: 100px"></span> text <span class=p style="width: 100px"></span> text <span class=p style="width: 100px"></span> text</div>
+<div class=a style="left: 26.671875px; top: 22.765625px">pay text</div>
+<div class=a style="left: 152.671875px; top: 4px"></div>
+<div class=a style="left: 278.6875px; top: 15.859375px">middle<br>two</div>
+
+<div style="left: 4px; top: 85.546875px">text <span class=p style="width: 106px"></span> text <span class=p style="width: 100px"></span> text <span class=p style="width: 100px"></span> text</div>
+<div class=a style="left: 26.671875px; top: 82.546875px; width: 100px; height: 30px; padding: 3px">percent</div>
+<div class=a style="left: 158.671875px; top: 85.546875px">flow root</div>
+<div class="a vertical" style="left: 284.6875px; top: 58.765625px; height: 38.015625px">vertical</div>
+
+<div style="left: 4px; top: 175.578125px">text <span class=p style="width: 41.6875px"></span> text</div>
+<div style="left: 26.671875px; top: 124.765625px; width: 31.6875px; height: 58.046875px; border: 2px groove ThreeDFace"></div>
+<div style="left: 60.359375px; top: 135.765625px; width: 2px; height: 40.046875px; background: white"></div>
+<div class=vertical style="left: 54.359375px; top: 137.765625px">legend</div>
+<div class=vertical style="left: 36.171875px; top: 135.765625px">fieldset</div>
+
+<div class=vertical style="left: 90px; top: 195.5625px">text <span class=p style="height: 30px"></span> text <span class=p style="height: 30px"></span> text</div>
+<div class="a vertical" style="left: 4px; top: 218.234375px">pay</div>
+<div class=a style="left: 47px; top: 274.234375px">horizontal</div>

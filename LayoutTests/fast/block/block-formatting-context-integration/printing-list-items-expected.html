@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<style>
+body { margin: 0; font-family: -apple-system; font-size: 10px; line-height: 12px; }
+ul { margin: 0; padding-left: 20px; }
+.pg { position: relative; height: 799px; contain: size; overflow: hidden; break-before: page; }
+.pg > ul { position: absolute; left: 8px; right: 8px; }
+</style>
+<!-- One page-sized box per page, each holding the list items that land on it as an unfragmented, positioned list. -->
+<div class=pg style="break-before: auto"><ul style="top: 728px"><li>one</li><li>two</li><li>three</li><li>four</li><li>five</li></ul></div>
+<div class=pg><ul style="top: 0"><li>six, which wraps onto a second line, and goes on</li><li>seven</li><li>eight</li></ul></div>
+<script>
+if (window.testRunner)
+    testRunner.setPrinting();
+</script>

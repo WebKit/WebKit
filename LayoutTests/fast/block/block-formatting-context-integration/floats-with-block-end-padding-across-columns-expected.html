@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 12px; margin: 4px; }
+.cell { display: inline-block; vertical-align: top; width: 190px; margin: 0 4px 4px 0; }
+.mc { height: 30px; border: 2px solid green; }
+.box { position: absolute; }
+.float { width: 30px; background-color: rgba(0, 0, 255, 0.3); }
+</style>
+<!-- Multi-column containers replaced by empty boxes, with absolutely positioned float pieces and lines at their column offsets painted above all of them. -->
+<div class=cell><div class=mc></div></div>
+<div class=cell><div class=mc></div></div>
+<div class=cell><div class=mc></div></div>
+<div class=cell><div class=mc style="height: 48px"></div></div>
+<div class=box style="left: 6px; top: 6px">Lorem<br>ipsum.</div>
+<div class="box float" style="left: 6px; top: 30px; height: 6px"></div>
+<div class="box float" style="left: 54px; top: 6px; height: 30px"></div>
+<div class="box float" style="left: 102px; top: 6px; height: 30px"></div>
+<div class="box float" style="left: 150px; top: 6px; height: 4px"></div>
+<div class="box float" style="left: 202.921875px; top: 6px; height: 30px">Float</div>
+<div class="box float" style="left: 250.921875px; top: 6px; height: 30px"></div>
+<div class="box float" style="left: 298.921875px; top: 6px; height: 12px"></div>
+<div class=box style="left: 298.921875px; top: 18px">Lorem</div>
+<div class=box style="left: 346.921875px; top: 6px">ipsum<br>dolor sit</div>
+<div class=box style="left: 394.921875px; top: 6px">amet.</div>
+<div class="box float" style="left: 399.859375px; top: 6px; height: 30px">Float<br>text.</div>
+<div class="box float" style="left: 447.859375px; top: 6px; height: 30px"></div>
+<div class="box float" style="left: 495.859375px; top: 6px; height: 4px; border-bottom: 8px solid blue"></div>
+<div class=box style="left: 495.859375px; top: 18px">Lorem</div>
+<div class=box style="left: 543.859375px; top: 6px">ipsum.</div>
+<div class="box float" style="left: 596.78125px; top: 6px; height: 48px">Float</div>
+<div class="box float" style="left: 660.78125px; top: 6px; height: 14px"></div>
+<div class=box style="left: 660.78125px; top: 20px">Lorem<br>ipsum dolor</div>
+<div class=box style="left: 724.78125px; top: 6px">sit amet,<br>consectetur<br>adipiscing<br>elit.</div>

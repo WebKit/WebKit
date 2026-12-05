@@ -141,8 +141,8 @@ public:
 
     // A method to obtain the baseline position for a "leaf" control.  This will only be used if a baseline
     // position cannot be determined by examining child content. Checkboxes and radio buttons are examples of
-    // controls that need to do this.
-    virtual int baselinePosition(const RenderBox&) const;
+    // controls that need to do this. From the border box block size of the box, which its formatting context may give it before the box has it.
+    virtual int baselinePosition(const RenderBox&, LayoutUnit borderBoxLogicalHeight) const;
 
     // A method for asking if a control is a container or not.  Leaf controls have to have some special behavior (like
     // the baseline position API above).

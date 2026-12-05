@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<style>
+body { margin: 0; font-family: -apple-system; font-size: 10px; line-height: 12px; }
+.mc { position: relative; width: 300px; height: 120px; border: 1px solid; margin: 0 6px 6px 0; float: left; }
+/* No columns, flex or forced breaks: each fragment is a positioned box at its column offset. */
+.mc > div { position: absolute; top: 0; border: 0 solid; }
+.x, .mc > .x { border: 1px solid; }
+.mc > .item { width: 57.828125px; border-width: 1px; }
+</style>
+<div class=mc><div style="left: 102px; width: 92px; height: 118px; border-width: 2px 2px 0"><div class=x style="height: 30px; width: 50px"></div></div><div style="left: 204px; width: 92px; height: 0; border-width: 0 2px 2px"></div><div class=x style="left: 204px; top: 2px; height: 50px; width: 50px; border-color: green"></div></div>
+<div class=mc><div class=item style="left: 102px; height: 119px; border-bottom: none">Lorem ipsum dolor sit amet, consectetur adipiscing elit.</div><div class=item style="left: 161.828125px; height: 119px; border-bottom: none">Lorem ipsum dolor sit amet, consectetur adipiscing elit.</div><div class=item style="left: 204px; height: 0; border-top: none"></div><div class=item style="left: 263.828125px; height: 0; border-top: none"></div><div style="left: 204px; top: 1px; width: 96px">Lorem ipsum dolor sit amet, consectetur adipiscing elit.</div></div>

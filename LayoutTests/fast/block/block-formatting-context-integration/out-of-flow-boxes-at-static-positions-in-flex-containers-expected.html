@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<style>
+.roots { display: flex; flex-wrap: wrap; gap: 6px; align-items: start; }
+.root { display: flow-root; position: relative; width: 150px; height: 50px; background: lightgray; font-family: monospace; font-size: 10px; line-height: 12px; }
+.f { height: 26px; padding: 5px 7px 3px 9px; border: solid; border-width: 1px 2px 3px 4px; background: silver; }
+.a { position: absolute; background: rgba(0, 128, 0, 0.6); }
+.v { writing-mode: vertical-rl; width: 50px; height: 150px; }
+.v .f { height: auto; width: 26px; }
+</style>
+<!-- Plain blocks replace the flex containers, and the out-of-flow boxes have explicit offsets and sizes instead of static positions. -->
+<div class="roots">
+<div class="root"><div class="f"></div><div class="a" style="left: 58.984375px; top: 13px; width: 36.015625px; height: 12px">center</div></div>
+<div class="root"><div class="f"></div><div class="a" style="left: 92.984375px; top: 20px; width: 48.015625px; height: 12px">flex-end</div></div>
+<div class="root"><div class="f"></div><div class="a" style="left: 13px; top: 6px; width: 42.015625px; height: 12px">between</div></div>
+<div class="root"><div class="f"></div><div class="a" style="left: 58.984375px; top: 6px; width: 36.015625px; height: 12px">around</div></div>
+<div class="root"><div class="f"></div><div class="a" style="left: 58.984375px; top: 20px; width: 36.015625px; height: 12px">evenly</div></div>
+<div class="root"><div class="f"></div><div class="a" style="left: 74.984375px; top: 6px; width: 66.015625px; height: 12px">row-reverse</div></div>
+<div class="root"><div class="f"></div><div class="a" style="left: 13px; top: 6px; width: 48.015625px; height: 12px">flex-end</div></div>
+<div class="root"><div class="f"></div><div class="a" style="left: 58.984375px; top: 13px; width: 36.015625px; height: 12px">column</div></div>
+<div class="root"><div class="f"></div><div class="a" style="left: 98.984375px; top: 20px; width: 42.015625px; height: 12px">reverse</div></div>
+<div class="root"><div class="f"></div><div class="a" style="left: 13px; top: 20px; width: 72.015625px; height: 12px">wrap-reverse</div></div>
+<div class="root"><div class="f"></div><div class="a" style="left: 13px; top: 6px; width: 48.015625px; height: 12px">flex-end</div></div>
+<div class="root"><div class="f" style="width: 20px"></div><div class="a" style="left: 13px; top: 6px; width: 66.015625px; height: 40px">safe center</div></div>
+<div class="root"><div class="f" style="width: 20px"></div><div class="a" style="left: -10px; top: -1px; width: 66.015625px; height: 40px">overflowing</div></div>
+<div class="root"><div class="f"></div><div class="a" style="left: 62.984375px; top: 20px; width: 78.015625px; height: 12px">last baseline</div></div>
+<div class="root"><div class="f"></div><div class="a" style="left: 92.984375px; top: 6px; width: 48.015625px; height: 12px">self-end</div></div>
+<div class="root"><div class="f"></div><div class="a" dir="rtl" style="left: 47px; top: 13px; width: 60.015625px; height: 12px">rtl center</div></div>
+<div class="root"><div class="f"></div><div class="a" dir="rtl" style="left: 13px; top: 6px; width: 72.015625px; height: 12px">rtl flex-end</div></div>
+<div class="root" dir="rtl"><div class="f"></div><div class="a" dir="ltr" style="left: 80.984375px; top: 13px; width: 60.015625px; height: 12px">ltr in rtl</div></div>
+<div class="root" dir="rtl"><div class="f"></div><div class="a" style="left: 80.984375px; top: 20px; width: 60.015625px; height: 12px">rtl in rtl</div></div>
+<div class="root"><div class="f"></div><div class="a" style="left: 57.984375px; top: 11px; width: 42.015625px; height: 12px">margins</div></div>
+<div class="root"><div class="f"></div><div class="a" style="left: 40.984375px; top: 13px; width: 72.015625px; height: 12px">auto margins</div></div>
+<div class="root"><div class="f"></div><div class="a" style="left: 4px; top: 13px; width: 24.015625px; height: 12px">left</div><div class="a" style="left: 58.984375px; top: 36px; width: 36.015625px; height: 12px">bottom</div></div>
+<div class="root"><div style="padding: 4px 0 0 11px"><div class="f"></div></div><div class="a" style="left: 64.484375px; top: 17px; width: 36.015625px; height: 12px">nested</div></div>
+<div class="root">text <span class="f" style="display: inline-block; width: 70px; height: 20px"></span><span class="a" style="left: 59.984375px; top: 10px; width: 36.015625px; height: 12px">inline</span></div>
+<div class="root"><div class="f"><div style="padding: 7px 0 0 103.984375px">item</div></div><div class="a" style="left: 116.984375px; top: 13px; width: 24.015625px; height: 12px">flex</div></div>
+<div class="root"><div class="f"></div><img class="a" style="left: 67px; top: 14px; width: 20px; height: 10px" src="data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw=="></div>
+<div class="root v"><div class="f"></div><div class="a" style="left: 22px; top: 50.984375px; width: 12px; height: 48.015625px">vertical</div></div>
+<div class="root v"><div class="f"></div><div class="a" style="left: 15px; top: 107.984375px; width: 12px; height: 36.015625px">column</div></div>
+</div>

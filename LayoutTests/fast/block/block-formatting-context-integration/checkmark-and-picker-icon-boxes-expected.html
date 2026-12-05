@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<style>
+body { font: 12px/14px monospace; margin: 4px; }
+.i { display: inline-block; box-sizing: border-box; width: 30px; height: 30px; border: 2px solid; margin: 4px; vertical-align: top; font: 11px system-ui; }
+.cm { display: inline-block; font: 20px/30px monospace; }
+.padded { padding: 4px; background-color: rgba(255, 165, 0, 0.4); }
+select { appearance: base-select; font: 12px monospace; margin: 4px; vertical-align: top; }
+select::picker-icon { background-color: rgba(0, 0, 255, 0.2); padding: 0 3px; }
+</style>
+<!-- Inline-blocks instead of base appearance checkboxes and their ::checkmark boxes. -->
+<div>
+<span class="i"></span>
+<span class="i"><span class="cm">x</span></span>
+<span class="i"></span>
+<span class="i"></span>
+<span class="i"><span class="cm padded"></span></span>
+<span class="i"></span>
+text after
+</div>
+<div><select><option>first option</option><option>second</option></select> after the select</div>
+<div style="width: 200px"><span>before </span><span class="i"><span class="cm padded">x</span></span><span> after the checkbox in a line that wraps</span></div>

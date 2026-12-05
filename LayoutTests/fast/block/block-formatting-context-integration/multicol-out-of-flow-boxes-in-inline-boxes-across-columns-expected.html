@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<style>
+body { margin: 0; font-family: -apple-system; font-size: 10px; line-height: 20px; }
+.mc { display: flex; align-items: flex-start; width: 100px; height: 100px; border: 1px solid; float: left; margin: 0 6px 6px 0; position: relative; }
+/* No columns or out-of-flow boxes in inline boxes: each column is a flex item and the green pieces are positioned
+   at their column offsets. */
+.mc > div { width: 50px; }
+img { display: inline-block; vertical-align: top; width: 20px; height: 20px; background-color: lightblue; }
+.mc > .g { position: absolute; width: 10px; background-color: green; }
+</style>
+<div class=mc><div style="width: 45px; margin-left: 5px"><img><img><img><img><img><img><img><img><img><img></div><div style="width: 45px; margin-left: 5px"><img><img><img><img><img><img></div><div class=g style="left: 5px; top: 4.109375px; height: 95.890625px"></div><div class=g style="left: 55px; top: 0; height: 56.109375px"></div></div>
+<div class=mc><div><img><img><img><img><img><img><img><img><img><img></div><div><img><img><img><img></div><div class=g style="left: 50px; top: 6.109375px; height: 30px"></div></div>
+<div class=mc><div><span style="background-color: lightblue">a a a a a a a a a a a a a a a</span></div></div>

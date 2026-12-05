@@ -423,13 +423,7 @@ AnchorSearchStatus ScrollAnchoringController::examineAnchorCandidate(RenderObjec
         if (!is<RenderElement>(candidate))
             return false;
 
-        if (candidate.isInline())
-            return true;
-
-        if (CheckedPtr blockFlow = dynamicDowncast<RenderBlockFlow>(candidate))
-            return blockFlow->subtreeContainsFloats();
-
-        return false;
+        return candidate.isInline();
     };
 
     auto rects = computeScrollerRelativeRects(candidate, RespectScrollPadding::Yes);

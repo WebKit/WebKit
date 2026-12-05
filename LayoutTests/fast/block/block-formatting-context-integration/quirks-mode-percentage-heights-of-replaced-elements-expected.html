@@ -1,0 +1,18 @@
+<html style="margin: 3px; padding: 2px; border: 1px solid; height: 588px">
+<body style="margin: 7px 0 9px 0; padding: 3px; border: 2px solid blue; height: 562px">
+<style>
+.g { background: green; width: 10px; }
+.i { display: inline-block; vertical-align: top; }
+.box { background: lightblue; }
+</style>
+<!-- Green boxes with pixel heights replace the transparent replaced elements with quirky percentage heights. -->
+<span class="g i" style="height: 30px"></span> <span class="g i" style="height: 24px"></span> <span class="g i" style="height: 18px"></span>
+<div class="g" style="height: 24px"></div>
+<div class="box" style="height: 60px; padding: 3px"><div style="margin: 4px; padding: 5px; border: 1px solid"><div class="g" style="height: 30px"></div></div></div>
+<div class="box"><div class="g" style="height: 20px"></div></div>
+<div class="box" style="height: 50px"><div class="g" style="height: 40px"></div></div>
+<div class="box" style="height: 44.953125px"><div class="g" style="height: 22.46875px"></div></div>
+<div class="box" style="height: 30px"><div class="g" style="height: 15px"></div></div>
+<div class="box" style="height: 30px; padding: 5px"><div class="g" style="height: 15px"></div></div>
+</body>
+</html>

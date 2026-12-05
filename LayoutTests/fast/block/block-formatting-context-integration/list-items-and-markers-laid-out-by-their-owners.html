@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<style>
+body { font: 14px/18px sans-serif; margin: 4px; }
+ul, ol { margin: 4px 0; padding-left: 30px; border: 1px solid blue; }
+li { border: 1px solid green; }
+</style>
+<ul style="display: flex; gap: 40px"><li>Flex item list item</li><li style="list-style-type: square">Square marker</li><li>Wraps in its flex item, one two three four</li></ul>
+<ol style="display: grid; grid-template-columns: 1fr 1fr; column-gap: 40px"><li>Grid item one</li><li value="10">Grid item ten</li><li style="list-style: lower-roman">Roman</li></ol>
+<ul style="position: relative; height: 60px"><li style="position: absolute; left: 40px; top: 5px; width: 200px">Out-of-flow list item</li><li style="position: absolute; right: 10px; bottom: 5px">Bottom right</li></ul>
+<ol style="display: flex"><li style="font-size: 24px">Large marker</li><li><div>Block in a list item</div></li><li><div style="display: flow-root">Flow root first</div></li></ol>

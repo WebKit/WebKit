@@ -1,0 +1,16 @@
+<!DOCTYPE html><html><head><style>
+body { font: 10px/12px monospace; margin: 30px; }
+.c { margin-bottom: 50px; }
+.f { will-change: transform; margin: 0 40px; vertical-align: top; }
+meter, progress { appearance: none; width: 80px; height: 16px; }
+.on::file-selector-button { box-shadow: 20px 20px 0 10px orange; }
+meter.on::-webkit-meter-bar { box-shadow: 20px 20px 0 10px orange; }
+progress.on::-webkit-progress-bar { box-shadow: -20px 20px 0 10px orange; }
+.on::-webkit-search-cancel-button { outline: 15px solid orange; }
+</style>
+</head><body><div class="c">text <input type="file" class="f on"> text <meter class="f on" value="0.5"></meter> text</div>
+<div class="c" style="width: 400px">text <progress class="f on" value="0.5"></progress> text <input type="search" class="f on" value="search"> text</div>
+
+
+
+</body></html>

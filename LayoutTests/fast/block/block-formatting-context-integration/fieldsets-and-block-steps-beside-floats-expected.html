@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<style>
+body { font: 10px/12px monospace; }
+.root { display: inline-block; vertical-align: top; width: 220px; border: 1px solid; margin: 0 2px 4px 0; position: relative; }
+.left { position: absolute; left: 0; top: 0; width: 60px; height: 50px; background: orange; }
+.right { position: absolute; right: 0; top: 0; width: 40px; height: 70px; background: tan; }
+</style>
+<!-- Absolutely positioned boxes replace the floats; explicit margins replace float avoidance and block steps. -->
+<div class="root" style="height: 50px"><div class="left"></div><fieldset style="margin-left: 60px"><legend>Hello world</legend>Some fieldset content.</fieldset></div>
+<div class="root" style="height: 67.75px"><div class="left"></div><fieldset style="margin: 10px 0 0 60px"><legend style="font-size: 20px">Tall legend</legend>content that wraps beside the float</fieldset></div>
+<div class="root" style="height: 70px"><div class="right"></div><div>text</div><fieldset style="width: 120px"><legend>fixed</legend>fixed width fieldset</fieldset></div>
+<div class="root" style="height: 50px"><div class="left"></div><div style="margin: 3px 0 3px 60px; height: 24px; background: lightblue">block step beside the float with text that wraps</div><div style="padding-left: 60px">after</div></div>
+<div class="root" style="height: 50px"><div class="left"></div><div style="margin: 9px 0 0 60px; background: lightblue">step and margin</div></div>
+<div class="root" style="height: 46px"><div class="left" style="height: 20px"></div><div style="margin-top: 20px; width: 200px; background: lightblue">too wide step box</div></div>
+<div class="root" style="height: 85.75px"><div class="left"></div><fieldset style="width: 200px; margin-top: 50px"><legend>too wide</legend>below the float</fieldset></div>
+<div class="root" style="height: 77.75px"><div class="left"></div><div style="height: 10px"></div><fieldset style="margin: 5px 2px 0 60px"><legend style="margin-top: 15px">legend margin</legend>margins beside the float</fieldset></div>

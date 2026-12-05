@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<style>
+body { font: 10px/12px monospace; }
+.root { position: relative; display: inline-block; vertical-align: top; width: 150px; height: 70px; border: 1px solid; margin: 0 2px 4px 0; }
+.abs { position: absolute; background: lightgreen; height: 12px; }
+.box { border: 2px solid gray; padding: 3px; }
+.ib { display: inline-block; vertical-align: top; }
+</style>
+<!-- Plain blocks replace the -webkit-box containers, and the out-of-flow boxes have explicit offsets instead of static positions. -->
+<div class="root"><div class="box" style="font-weight: bold; height: 24px"><span class="abs" style="left: 5px; top: 5px; width: 18.015625px">oof</span>title text that gets<br>clamped after two line&hellip;</div></div>
+<div class="root"><div class="box"><div>first</div><span class="abs" style="left: 5px; top: 17px; width: 18.015625px">oof</span><div>second</div></div></div>
+<div class="root"><div class="box"><div class="ib" style="width: 30.015625px">first</div><span class="abs" style="left: 35.015625px; top: 5px; width: 18.015625px">oof</span><div class="ib" style="width: 36.015625px">second</div></div></div>
+<div class="root"><div class="box"><div style="padding-left: 73.96875px"><div class="ib" style="width: 36.015625px">second</div><div class="ib" style="width: 30.015625px">first</div></div><span class="abs" style="left: 41.015625px; top: 5px; width: 18.015625px">oof</span></div></div>
+<div class="root"><div class="box" style="width: 24.015625px"><span class="abs" style="left: 5px; top: 5px; width: 42.015625px">in flex</span>text</div></div>
+<div class="root" style="direction: rtl"><div class="box" style="padding-right: 10px"><span class="abs" style="left: 65.984375px; top: 5px; width: 72.015625px">rtl vertical</span>text</div></div>
+<div class="root"><div class="box"><div style="height: 20px">tall</div><span class="abs" style="left: 40px; top: 25px; width: 24.015625px">left</span></div></div>

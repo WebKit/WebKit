@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<style>
+.container { width: 200px; border: 1px solid; }
+.float { float: left; width: 40px; height: 100px; background: green; }
+p { margin: 0; font-size: 0; line-height: 0; }
+.box { display: inline-block; width: 70px; height: 25px; vertical-align: top; background: lightblue; }
+#bar { width: 20px; background: blue; }
+</style>
+<div class="container"><div class="float" id="float"></div><p id="boxes"><span class="box"></span> <span class="box"></span> <span class="box"></span> <span class="box"></span> <span class="box"></span></p></div>
+<div id="bar"></div>
+<script>
+document.body.offsetHeight;
+document.getElementById("float").style.width = "120px";
+document.getElementById("bar").style.height = document.getElementById("boxes").offsetHeight + "px";
+</script>

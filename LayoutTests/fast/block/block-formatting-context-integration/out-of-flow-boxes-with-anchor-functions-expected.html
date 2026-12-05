@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<style>
+body { font: 10px monospace; }
+.cb { position: relative; width: 300px; height: 120px; border: 1px solid; margin: 4px; }
+.anchor { width: 40px; height: 20px; background: orange; margin: 10px 30px; }
+.a { position: absolute; background: lightblue; }
+</style>
+<!-- Explicit offsets and sizes replace the anchor functions, fallbacks and position-visibility. -->
+<div class="cb"><div class="anchor"></div><div class="a" style="left: 70px; top: 30px; width: 66.015625px; height: 12px">below right</div></div>
+<div class="cb"><div class="anchor"></div><div class="a" style="left: 30px; top: 10px; width: 40px; height: 40px">size</div></div>
+<div class="cb"><div class="anchor" style="margin-top: 90px"></div><div class="a" style="left: 30px; top: 60px; width: 24.015625px; height: 30px">flip</div></div>
+<div class="cb"><div class="anchor"></div><div class="a" style="left: 231.984375px; top: 30px; width: 48.015625px; height: 12px">fallback</div></div>
+<div class="cb"><div class="anchor"></div><div class="a" style="left: 30px; top: -2px; width: 40px; height: 12px">above</div></div>
+<div class="cb" style="overflow: hidden"><div class="anchor"></div><div class="a" style="left: 30px; top: 30px; width: 36.015625px; height: 200px; visibility: hidden">hidden</div></div>
+<div class="anchor"></div><div class="a" style="left: 78px; top: 790px; width: 18.015625px; height: 12px">icb</div>
+<div class="cb"><div class="anchor"></div><div class="a" style="left: 70px; top: 30px; width: 36.015625px; height: 12px"><div style="height: 0; background: green; width: 10px"></div>nested</div></div>

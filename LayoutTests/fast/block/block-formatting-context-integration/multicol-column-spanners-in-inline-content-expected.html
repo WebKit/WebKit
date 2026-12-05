@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<style>
+body { margin: 0; }
+div { position: absolute; box-sizing: border-box; }
+.t { white-space: pre; font: normal 400 10px -apple-system; }
+</style>
+<!-- Column rules of the column rows with content in every column. -->
+<div style="left:78px;top:1px;width:2px;height:12px;background-color:black"></div>
+<div style="left:162px;top:1px;width:2px;height:12px;background-color:black"></div>
+<div style="left:78px;top:93px;width:2px;height:12px;background-color:black"></div>
+<div style="left:162px;top:93px;width:2px;height:12px;background-color:black"></div>
+<!-- Static snapshot: every box fragment and line is an absolutely positioned box, no columns. -->
+<div style="left:0;top:0;width:800px;height:600px;overflow:hidden">
+<div style="left:0px;top:0px;width:242px;height:62px;border-top:1px solid rgb(0, 0, 0);border-right:1px solid rgb(0, 0, 0);border-bottom:1px solid rgb(0, 0, 0);border-left:1px solid rgb(0, 0, 0)"></div>
+<div style="left:1px;top:13px;width:240px;height:12px;background-color:rgb(173, 216, 230)"></div>
+<div style="left:1px;top:37px;width:240px;height:12px;background-color:rgb(173, 216, 230)"></div>
+<div style="left:0px;top:68px;width:242px;height:38px;border-top:1px solid rgb(0, 0, 0);border-right:1px solid rgb(0, 0, 0);border-bottom:1px solid rgb(0, 0, 0);border-left:1px solid rgb(0, 0, 0)"></div>
+<div style="left:1px;top:81px;width:240px;height:12px;background-color:rgb(173, 216, 230)"></div>
+<div style="left:0px;top:112px;width:242px;height:38px;border-top:1px solid rgb(0, 0, 0);border-right:1px solid rgb(0, 0, 0);border-bottom:1px solid rgb(0, 0, 0);border-left:1px solid rgb(0, 0, 0)"></div>
+<div style="left:0px;top:156px;width:242px;height:38px;border-top:1px solid rgb(0, 0, 0);border-right:1px solid rgb(0, 0, 0);border-bottom:1px solid rgb(0, 0, 0);border-left:1px solid rgb(0, 0, 0)"></div>
+<div style="left:1px;top:169px;width:240px;height:12px;background-color:rgb(173, 216, 230)"></div>
+<div class=t style="left:1px;top:13px;line-height:12px">spanner</div>
+<div class=t style="left:1px;top:37px;line-height:12px">spanner</div>
+<div class=t style="left:1px;top:81px;line-height:12px">spanner</div>
+<div class=t style="left:1px;top:169px;line-height:12px">spanner</div>
+<div class=t style="left:1px;top:1px;line-height:12px">a</div>
+<div class=t style="left:84.328125px;top:1px;line-height:12px">b</div>
+<div class=t style="left:167.65625px;top:1px;line-height:12px">c</div>
+<div class=t style="left:1px;top:25px;line-height:12px">d</div>
+<div class=t style="left:1px;top:49px;line-height:12px">e</div>
+<div class=t style="left:1px;top:69px;line-height:12px">ab</div>
+<div class=t style="left:1px;top:93px;line-height:12px">block</div>
+<div class=t style="left:84.328125px;top:93px;line-height:12px">c</div>
+<div class=t style="left:167.65625px;top:93px;line-height:12px">block</div>
+<div class=t style="left:1px;top:157px;line-height:12px">a</div>
+<div class=t style="left:1px;top:181px;line-height:12px">b</div>
+<div style="left:1px;top:125px;width:240px;height:12px;background-color:rgb(173, 216, 230)"></div>
+<div class=t style="left:21px;top:113px;line-height:12px">a</div>
+<div class=t style="left:1px;top:125px;line-height:12px">spanner</div>
+<div class=t style="left:21px;top:137px;line-height:12px">b</div>
+</div>

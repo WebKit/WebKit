@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<style>
+body { font: 10px/12px monospace; margin: 4px; }
+.row { clear: both; padding: 4px 0; }
+.shrink { float: left; border: 4px solid orange; border-style: none solid; margin-right: 8px; }
+.inline { display: inline-block; vertical-align: top; border: 4px solid orange; border-style: none solid; margin-right: 8px; }
+.v { writing-mode: vertical-rl; height: 20px; background-color: rgba(0, 0, 255, 0.3); }
+.h { width: 20px; background-color: rgba(0, 128, 0, 0.3); }
+</style>
+<!-- Minimum sizes and shrink-to-fit sizes replaced with explicit sizes. -->
+<div class=row><div class=shrink style="width: 80px"><div class=v style="width: 80px">a</div></div><div class=shrink style="width: 60px"><div class=v style="width: 66px">b</div></div><div class=shrink style="width: 30px"><div class=v style="width: 60px">c</div></div><div class=shrink style="width: 40px"><div class=v style="width: 54px; padding-left: 6px">d</div></div></div>
+<div class=row><div class=inline style="width: 70px"><div class=v style="width: 73.5px">e</div></div><div class=inline style="width: 70px"><div class=v style="width: 70px">f</div></div></div>
+<div class=row style="writing-mode: vertical-lr; height: 160px"><div class=shrink style="border-style: solid none; height: 30px"><div class=h style="height: 90px">g</div></div><div class=shrink style="border-style: solid none; height: 30px"><div class=h style="height: 45px">h</div></div></div>

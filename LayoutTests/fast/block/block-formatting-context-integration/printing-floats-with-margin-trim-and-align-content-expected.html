@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<style>
+body { margin: 0; font-family: -apple-system; font-size: 10px; line-height: 12px; }
+body > div, body > img { position: absolute; }
+</style>
+<!-- Every box and line is absolutely positioned where it prints, without floats, margin-trim, align-content or fragmentation. -->
+<div style="left: 8px; top: 708px; width: 80px; height: 409px; border: 2px solid green"></div>
+<div style="left: 10px; top: 710px; width: 78px; height: 197px; border-left: 2px solid black"></div>
+<div style="left: 10px; top: 927px; width: 78px; height: 192px; border-left: 2px solid black"></div>
+<div style="left: 8px; top: 1344px; width: 80px; height: 300px; border: 2px solid green"></div>
+<div style="left: 12px; top: 710px">Lorem ipsum<br>dolor sit amet,<br>consectetur<br>adipiscing elit,<br>sed do eiusmod<br>tempor<br>incididunt ut</div>
+<div style="left: 12px; top: 799px">labore. Lorem<br>ipsum dolor sit<br>amet,<br>consectetur<br>adipiscing elit,<br>sed do eiusmod<br>tempor<br>incididunt ut<br>labore.</div>
+<div style="left: 12px; top: 927px">Lorem ipsum<br>dolor sit amet,<br>consectetur<br>adipiscing elit,<br>sed do eiusmod<br>tempor<br>incididunt ut<br>labore. Lorem<br>ipsum dolor sit<br>amet,<br>consectetur<br>adipiscing elit,<br>sed do eiusmod<br>tempor<br>incididunt ut<br>labore.</div>
+<div style="left: 10px; top: 1400px">Lorem ipsum<br>dolor sit amet,<br>consectetur<br>adipiscing elit,<br>sed do eiusmod<br>tempor<br>incididunt ut<br>labore. Lorem<br>ipsum dolor sit<br>amet,<br>consectetur<br>adipiscing elit,<br>sed do eiusmod<br>tempor<br>incididunt ut<br>labore.</div>
+<div style="left: 92px; top: 708px">Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut<br>labore. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt<br>ut labore.</div>
+<div style="left: 92px; top: 1344px">Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut<br>labore. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt<br>ut labore.</div>
+<script>
+if (window.testRunner)
+    testRunner.setPrinting();
+</script>

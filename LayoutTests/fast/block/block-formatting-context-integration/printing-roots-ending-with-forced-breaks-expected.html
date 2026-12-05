@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<style>
+body { margin: 0; font-family: -apple-system; font-size: 10px; line-height: 12px; }
+.x { border: 1px solid; width: 150px; }
+.pg { position: relative; height: 799px; contain: size; break-before: page; }
+.pg > div { position: absolute; left: 8px; }
+</style>
+<!-- One page-sized box per page; the flex container is a bordered box positioned explicitly that overflows its page box into the next page. -->
+<div class=pg style="break-before: auto"></div>
+<div class=pg><div style="top: 0; width: 1046px; height: 797px; border: 2px solid"></div><div class=x style="top: 2px; left: 10px; height: 30px; width: 50px"></div></div>
+<div class=pg><div class=x style="top: 2px; height: 100px; width: 50px; border-color: green"></div></div>
+<script>
+if (window.testRunner)
+    testRunner.setPrinting();
+</script>

@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<style>
+body { font: 10px/12px monospace; }
+.root { display: flow-root; margin-bottom: 4px; }
+.box { border: 1px solid blue; }
+.vertical { writing-mode: vertical-rl; background: lightgreen; }
+</style>
+<!-- Intrinsic widths of the boxes and inline sizes of the orthogonal children replaced by explicit sizes. -->
+<div class="root"><div class="box" style="width: 12px"><div class="vertical" style="height: 204.046875px">vertical text in a min-content box</div></div></div>
+<div class="root"><div class="box" style="width: 38px"><div class="vertical" style="margin: 0 10px; padding: 3px; height: 126.03125px">vertical with margins</div></div></div>
+<div class="root"><div class="box" style="width: 72px"><div class="vertical" style="height: 60px">vertical with a fixed height and text that wraps</div></div></div>
+<div class="root"><div class="box" style="width: 30.015625px; height: 42px; position: relative"><div class="vertical" style="width: 12px; height: 30.015625px">float</div><div style="position: absolute; left: 0; top: 30px">after</div></div></div>
+<div class="root"><div class="box" style="width: 12px"><div class="vertical" style="height: 78.015625px">vertical flex</div></div></div>
+<div class="root"><div class="box" style="width: 30px"><div class="vertical"><div style="width: 30px; height: 40px; background: tan"></div></div></div></div>
+<div class="root"><div class="box" style="display: inline-block; width: 12px"><div class="vertical" style="height: 204.046875px">inline-block with a vertical child</div></div></div>

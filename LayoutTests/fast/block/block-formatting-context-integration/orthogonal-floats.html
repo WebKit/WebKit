@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<style>
+body { font-family: -apple-system; font-size: 10px; line-height: 12px; }
+.c { width: 300px; border: 1px solid; margin-bottom: 6px; overflow: hidden; }
+.f { float: left; writing-mode: vertical-rl; border: 1px solid blue; padding: 2px; margin: 2px; }
+.mc { columns: 3; column-fill: auto; column-gap: 10px; width: 330px; height: 60px; border: 1px solid; margin-bottom: 6px; }
+</style>
+<div class=c><div class=f>vertical<br>float</div>Text beside the orthogonal float, which wraps around it and goes below it at the end of this text.</div>
+<div class=c><div class=f style="float: right; writing-mode: vertical-lr; height: 50px">a fixed height that wraps</div><div class=f style="margin-top: 6px">second</div>Text beside both floats.</div>
+<div class=c>Some text <span class=f>in inline</span>content, with the float placed by the line, and more text after it to wrap.</div>
+<div class=c><div class=f><div style="border: 1px solid green">a block</div><div style="writing-mode: horizontal-tb; border: 1px solid red">back</div></div>Text.</div>
+<div class=mc><div style="height: 40px"></div><div class=f><div style="border: 1px solid green">does not fit</div></div>Text beside it, which goes on.</div>
+<div class=mc><div style="height: 40px"></div><span class=f><span style="display: block; border: 1px solid green">pushed float</span></span></div>

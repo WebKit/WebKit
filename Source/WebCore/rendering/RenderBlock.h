@@ -106,13 +106,9 @@ public:
     void markForPaginationRelayoutIfNeeded() override;
     
     // FIXME-BLOCKFLOW: Remove virtualizaion when all of the line layout code has been moved out of RenderBlock
-    virtual bool containsFloats() const { return false; }
 
-    inline LayoutUnit availableLogicalWidthForLine(LayoutUnit position, LayoutUnit logicalHeight) const;
     LayoutUnit logicalRightOffsetForLine(LayoutUnit position, LayoutUnit logicalHeight = 0_lu) const;
     LayoutUnit logicalLeftOffsetForLine(LayoutUnit position, LayoutUnit logicalHeight = 0_lu) const;
-    inline LayoutUnit startOffsetForLine(LayoutUnit position, LayoutUnit logicalHeight) const;
-    inline LayoutUnit endOffsetForLine(LayoutUnit position, LayoutUnit logicalHeight) const;
 
     LayoutUnit textIndentOffset() const;
 
@@ -183,8 +179,6 @@ public:
     enum ApplyLayoutDeltaMode { ApplyLayoutDelta, DoNotApplyLayoutDelta };
     LayoutUnit logicalWidthForChild(const RenderBox& child) const { return isHorizontalWritingMode() ? child.borderBoxWidth() : child.borderBoxHeight(); }
     LayoutUnit logicalHeightForChild(const RenderBox& child) const { return isHorizontalWritingMode() ? child.borderBoxHeight() : child.borderBoxWidth(); }
-    inline LayoutUnit logicalMarginBoxHeightForChild(const RenderBox& child) const;
-    LayoutSize logicalSizeForChild(const RenderBox& child) const { return isHorizontalWritingMode() ? child.borderBoxSize() : child.borderBoxSize().transposedSize(); }
     LayoutUnit logicalTopForChild(const RenderBox& child) const { return isHorizontalWritingMode() ? child.y() : child.x(); }
     LayoutUnit logicalLeftForChild(const RenderBox& child) const { return isHorizontalWritingMode() ? child.x() : child.y(); }
     NODELETE void setLogicalLeftForChild(RenderBox& child, LayoutUnit logicalLeft, ApplyLayoutDeltaMode = DoNotApplyLayoutDelta);
@@ -195,21 +189,14 @@ public:
     LayoutUnit marginEndForChild(const RenderBoxModelObject& child) const { return child.marginEnd(writingMode()); }
     void setMarginBeforeForChild(RenderBox& child, LayoutUnit value) const { child.setMarginBefore(value, writingMode()); }
     void setMarginAfterForChild(RenderBox& child, LayoutUnit value) const { child.setMarginAfter(value, writingMode()); }
-    LayoutUnit collapsedMarginBeforeForChild(const RenderBox& child) const;
-    LayoutUnit collapsedMarginAfterForChild(const RenderBox& child) const;
 
     std::pair<RenderObject*, RenderElement*> firstLetterAndContainer(RenderObject* skipThisAsFirstLetter = nullptr);
 
     virtual void scrollbarsChanged(bool /*horizontalScrollbarChanged*/, bool /*verticalScrollbarChanged*/) { }
 
-    LayoutUnit availableLogicalWidthForContent() const
-    { 
-        return std::max(0_lu, logicalRightOffsetForContent() - logicalLeftOffsetForContent());
-    }
     LayoutUnit logicalLeftOffsetForContent() const;
     LayoutUnit logicalRightOffsetForContent() const;
     LayoutUnit startOffsetForContent() const;
-    LayoutUnit endOffsetForContent() const;
 
     LayoutUnit logicalLeftSelectionOffset(RenderBlock& rootBlock, LayoutUnit position, const LogicalSelectionOffsetCaches&);
     LayoutUnit logicalRightSelectionOffset(RenderBlock& rootBlock, LayoutUnit position, const LogicalSelectionOffsetCaches&);
@@ -243,6 +230,9 @@ public:
 
     enum FieldsetFindLegendOption { FieldsetIgnoreFloatingOrOutOfFlow, FieldsetIncludeFloatingOrOutOfFlow };
     RenderBox* findFieldsetLegend(FieldsetFindLegendOption = FieldsetIgnoreFloatingOrOutOfFlow) const;
+    // The legends after the rendered legend of this fieldset, when it stops being one: the next one becomes the rendered legend, which the
+    // fieldset lays out out of the flow of its content (layoutExcludedChildren).
+    void setLegendsAfterRenderedLegendNeedLayout(const RenderBox&);
     virtual void layoutExcludedChildren(RelayoutChildren);
     virtual std::pair<LayoutUnit, LayoutUnit> computeIntrinsicLogicalWidthsForFieldsetLegend() const;
 
@@ -252,18 +242,23 @@ public:
 
     void layoutOutOfFlowBoxes(RelayoutChildren, FixedPositionObjectsOnly = FixedPositionObjectsOnly::No);
 
-    void estimateFragmentRangeForBoxChild(const RenderBox&) const;
-    bool updateFragmentRangeForBoxChild(const RenderBox&) const;
-
     static void relayoutRenderBlockForScrollbarChange(RenderBlock&);
 
     // Gives the query containers that a style-interleaved layout sized without laying out their content back their
     // layout bits, so the layout after style resolution lays them out.
     static void restoreLayoutBitsAfterInterleavedLayout();
+    // A query container whose descendants a style-interleaved layout runs before the style resolution of, which only sizes it.
+    bool isQueryContainerSkippedByInterleavedLayout() const;
+    // Keeps its size and its layout bits for the layout after style resolution, before a style-interleaved layout sizes it.
+    void willSkipContentForInterleavedLayout();
+    // The query containers in the content of a box get back the size a style-interleaved layout changed, which the layout after style
+    // resolution starts from, like the layout of each of them does (layout()).
+    static void restoreSizesBeforeInterleavedLayout(const RenderBlock&);
+
+    bool establishesIndependentFormattingContextIgnoringDisplayType(const Style::ComputedStyle&) const;
 
 protected:
     RenderFragmentedFlow* locateEnclosingFragmentedFlow() const override;
-    bool establishesIndependentFormattingContextIgnoringDisplayType(const Style::ComputedStyle&) const;
 
     void layout() override;
 
@@ -285,8 +280,6 @@ protected:
     void beginUpdateScrollInfoAfterLayoutTransaction();
     void endAndCommitUpdateScrollInfoAfterLayoutTransaction();
 
-    void removeFromUpdateScrollInfoAfterLayoutTransaction();
-
     std::optional<ScrollbarUpdateScope> updateScrollInfoAfterLayout();
 
     void styleWillChange(Style::Difference, const Style::ComputedStyle& newStyle) override;
@@ -295,15 +288,9 @@ protected:
     bool simplifiedLayout();
     virtual void simplifiedNormalFlowLayout();
 
-    bool childBoxIsUnsplittableForFragmentation(const RenderBox& child) const;
-
-    static LayoutUnit layoutOverflowLogicalBottom(const RenderBlock&);
-
     virtual void computeInFlowOverflow(LayoutRect contentArea, OptionSet<ComputeOverflowOptions> = { });
     void addOverflowFromOutOfFlowBoxes();
     void addVisualOverflowFromTheme();
-
-    void computeFragmentRangeForBoxChild(const RenderBox&) const;
 
     void updateBlockChildDirtyBitsBeforeLayout(RelayoutChildren, RenderBox&);
 
@@ -355,7 +342,6 @@ private:
         LayoutUnit lastLogicalTop, LayoutUnit lastLogicalLeft, LayoutUnit lastLogicalRight, LayoutUnit logicalBottom, const LogicalSelectionOffsetCaches&, const PaintInfo*);
 
     // FIXME-BLOCKFLOW: Remove virtualizaion when all callers have moved to RenderBlockFlow
-    virtual void clipOutFloatingBoxes(RenderBlock&, const PaintInfo*, const LayoutPoint&, const LayoutSize&) { };
 
     virtual PositionWithAffinity positionForPointWithInlineChildren(const LayoutPoint&, HitTestSource);
 
@@ -368,7 +354,6 @@ private:
 
 private:
     // Used to store state between styleWillChange and styleDidChange
-    static bool s_canPropagateFloatIntoSibling;
 };
 
 NODELETE LayoutUnit blockDirectionOffset(RenderBlock& rootBlock, const LayoutSize& offsetFromRootBlock);

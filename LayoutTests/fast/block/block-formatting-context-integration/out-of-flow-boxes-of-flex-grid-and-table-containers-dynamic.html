@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<style>
+body { font: 10px/12px monospace; margin: 4px; }
+.c { position: relative; width: 300px; height: 60px; outline: 1px solid blue; margin-bottom: 6px; }
+.abs { position: absolute; width: 40px; height: 20px; background-color: rgba(0, 0, 255, 0.3); }
+</style>
+<div class=c id=flex style="display: flex; justify-content: start; align-items: start"><div class=abs></div><div>item</div></div>
+<div class=c id=grid style="display: grid; grid-template-columns: 50px 100px 1fr; grid-template-rows: 20px 1fr"><div class=abs style="grid-column: 2; grid-row: 2; width: auto"></div><div>cell</div></div>
+<table class=c style="height: auto"><tr><td id=cell style="position: relative; height: 40px; width: 120px">cell<div class=abs id=inCell style="left: 10px; bottom: 0"></div></td><td>other</td></tr></table>
+<div class=c id=flex2 style="display: flex; flex-direction: column; align-items: center"><div>item</div><div class=abs id=sized>sized</div></div>
+<script>
+document.body.offsetHeight;
+document.getElementById("flex").style.justifyContent = "center";
+document.getElementById("flex").style.alignItems = "end";
+document.getElementById("grid").style.gridTemplateColumns = "20px 150px 1fr";
+document.getElementById("cell").style.width = "200px";
+document.getElementById("flex2").style.width = "200px";
+document.getElementById("sized").style.width = "80px";
+</script>

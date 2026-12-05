@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<style>
+body { font: 12px/14px monospace; }
+.cb { position: relative; width: 200px; height: 90px; border: 1px solid; margin: 3px; display: inline-block; vertical-align: top; }
+.c { position: absolute; background: lightblue; }
+.orange { background: orange; }
+.green { background: green; }
+.white { color: white; }
+</style>
+<!-- Explicit sizes and colors replace size containment and the container queries. -->
+<div class="cb"><div class="c" style="left: 5px; top: 5px; width: 190px; height: 80px"><div class="green white">stretched size container</div></div></div>
+<div class="cb"><div class="c" style="left: 5px; top: 5px; width: 60px; height: 56px"><div class="orange">narrow inline size container</div></div></div>
+<div class="cb"><div class="c" style="left: 5px; top: 5px; width: 150px; height: 28px"><div class="green">fit-content with an intrinsic size</div></div></div>
+<div class="cb"><div class="c" style="left: 5px; top: 5px; width: 190px; height: 60px"><div class="green white">intrinsic block size</div></div></div>
+<div class="cb"><div class="c" style="left: 4px; top: 4px; width: 192px; height: 38px"><div class="green">flow-root</div><div style="height: 10px"></div><div>margins stay inside</div></div></div>
+<div class="cb"><div class="c" style="left: 0; top: 0; width: 90px; height: 40px"><div class="orange">small size container</div></div></div>

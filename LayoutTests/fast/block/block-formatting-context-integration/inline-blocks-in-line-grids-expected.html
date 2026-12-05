@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<style>
+body { font: 14px/normal sans-serif; margin: 4px; }
+div { position: absolute; box-sizing: border-box; white-space: nowrap; }
+.grid { left: 4px; width: 402px; border: 1px solid; }
+.ib { border: 1px solid blue; }
+.s { font-size: 9px; }
+</style>
+<!-- Absolutely positioned boxes and text at the snapped offsets (rounded up to layout units) replace the inline-blocks in line grids. -->
+<div class=grid style="top: 4px; height: 48.28125px"></div>
+<div style="left: 5px; top: 9.734375px">text</div>
+<div class=ib style="left: 31.453125px; top: 10px; width: 82.046875px; height: 41.0625px"></div>
+<div class=s style="left: 32.453125px; top: 16.578125px">an inline-block</div>
+<div class=s style="left: 32.453125px; top: 35.578125px">has a grid of its own</div>
+<div style="left: 113.5px; top: 9.734375px; white-space: pre"> after</div>
+
+<div class=grid style="top: 56.28125px; height: 48.21875px"></div>
+<div style="left: 5px; top: 62.015625px">text</div>
+<div class=ib style="left: 31.453125px; top: 62.28125px; width: 46.03125px; height: 41px"></div>
+<div class=s style="left: 32.453125px; top: 68.78125px">no line grid</div>
+<div class=s style="left: 32.453125px; top: 87.78125px">here</div>
+<div class=ib style="left: 81.375px; top: 62.28125px; width: 54.546875px; height: 29.0625px"></div>
+<div class=s style="left: 82.375px; top: 65.859375px">a grid named</div>
+<div class=s style="left: 82.375px; top: 78.859375px">other</div>
+<div style="left: 135.921875px; top: 62.015625px; white-space: pre"> after</div>
+
+<div class=grid style="top: 108.5px; height: 95.21875px"></div>
+<div style="left: 5px; top: 114.234375px">text</div>
+<div class=ib style="left: 31.453125px; top: 114.5px; width: 47.03125px; height: 88px"></div>
+<div class=s style="left: 32.453125px; top: 140px">a block in it</div>
+<div class=s style="left: 32.453125px; top: 159px">two</div>
+<div style="left: 32.453125px; top: 185px; font-size: 12px">contain</div>
+<div style="left: 78.484375px; top: 114.234375px; white-space: pre"> after</div>
+
+<div class=grid style="top: 207.71875px; height: 60.21875px"></div>
+<div style="left: 5px; top: 213.453125px">text</div>
+<div class=ib style="left: 31.453125px; top: 213.71875px; width: 51.046875px; height: 41px"></div>
+<div class=s style="left: 32.453125px; top: 220.21875px">no snapping</div>
+<div class=s style="left: 32.453125px; top: 239.21875px">here</div>
+<div class=ib style="left: 86.390625px; top: 213.71875px; width: 65.046875px; height: 53px"></div>
+<div class=s style="left: 87.390625px; top: 220.296875px">overflow hidden</div>
+<div class=s style="left: 87.390625px; top: 239.296875px">two</div>

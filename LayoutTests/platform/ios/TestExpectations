@@ -10376,3 +10376,6 @@ webkit.org/b/332874 imported/w3c/web-platform-tests/css/CSS2/floats-clear/margin
 webkit.org/b/332874 imported/w3c/web-platform-tests/css/CSS2/floats-clear/margin-collapse-023.xht [ ImageOnlyFailure ]
 webkit.org/b/332874 imported/w3c/web-platform-tests/css/CSS2/floats-clear/margin-collapse-024.xht [ ImageOnlyFailure ]
 webkit.org/b/332874 imported/w3c/web-platform-tests/css/CSS2/floats-clear/margin-collapse-027.xht [ ImageOnlyFailure ]
+
+# The render tree path lays out right-to-left inline content of a scroll container as if its vertical scrollbar was on the left, which it is not on iOS.
+webkit.org/b/328816 fast/block/block-formatting-context-integration/root-inline-content-rtl-scroll-container.html [ ImageOnlyFailure ]

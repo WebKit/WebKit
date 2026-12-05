@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<style>
+.root { display: flow-root; width: 300px; background: lightgray; margin-bottom: 10px; font-family: monospace; font-size: 10px; }
+.contained { background: rgba(0, 128, 0, 0.5); margin: 6px 0; }
+.wrapper { background: yellow; margin: 4px 0; }
+.child { height: 30px; width: 40px; background: blue; }
+</style>
+<!-- Explicit sizes with overflowing content replace size containment. -->
+<div class="root">
+  <div class="contained" style="height: 40px"><div class="child"></div><div class="child"></div></div>
+  <div class="contained" style="height: 0"><div class="child"></div></div>
+  <div class="contained" style="height: 25px; padding: 3px; border: 2px solid black">text inside</div>
+  <div class="contained" style="height: 30px"></div>
+  <div style="margin: 10px 0"><div class="contained" style="height: 15px; margin: 8px 0"></div></div>
+</div>
+<div class="root">
+  <div class="wrapper" style="width: 111px"><div class="contained" style="height: 22px"></div></div>
+  <div class="wrapper" style="width: 0"><div class="contained" style="height: 0">wide content that is ignored</div></div>
+  <div class="wrapper" style="width: 60px"><div style="background: green">some words</div></div>
+  <div class="wrapper" style="width: 40px"><div style="background: green">words</div><div class="child"></div></div>
+</div>

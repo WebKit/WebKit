@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<style>
+body { font: 16px/20px sans-serif; }
+.flex { display: flex; flex-direction: column; width: 120px; height: 300px; border: 2px solid blue; float: left; margin-right: 8px; }
+.item { border: 1px solid green; background-color: lightyellow; }
+</style>
+<div class="flex"><div class="item" style="flex: 1 1 content; min-height: 50%">Grows</div><div class="item" style="flex: 1 1 content">Grows</div></div>
+<div class="flex"><div class="item" style="flex: 1 1 content; max-height: 10%; background-color: lightblue">Capped</div><div class="item" style="flex: 1 1 content">Grows</div></div>
+<div class="flex"><div class="item" style="flex: 1 1 content; height: 50%; background-color: pink">Half</div><div class="item" style="flex: 1 1 content">Grows</div></div>
+<div class="flex"><div class="item" style="flex: 1 1 content; min-height: stretch; background-color: lavender">Stretch</div><div class="item" style="flex: 1 1 content">Grows</div></div>

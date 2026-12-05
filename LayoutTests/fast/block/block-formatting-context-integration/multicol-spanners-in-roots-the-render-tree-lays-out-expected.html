@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<style>
+.multicol { position: relative; width: 500px; height: 200px; margin-bottom: 10px; }
+/* No columns or spanners: every column piece is a positioned box at its final offset. */
+.multicol > div { position: absolute; }
+.g { background: green; }
+.b { background: blue; }
+.k { border: 0 solid black; }
+</style>
+<!-- A fieldset with a multi-column container and its spanner inside. -->
+<div class="multicol">
+    <div class="g" style="left: 0; top: 0; width: 240px; height: 100px"></div>
+    <div class="k" style="left: 0; top: 100px; width: 230px; height: 95px; border-width: 5px 5px 0"></div>
+    <div class="g" style="left: 10px; top: 110px; width: 105px; height: 40px"></div>
+    <div class="g" style="left: 125px; top: 110px; width: 105px; height: 40px"></div>
+    <div class="b" style="left: 10px; top: 150px; width: 220px; height: 30px"></div>
+    <div class="g" style="left: 10px; top: 180px; width: 105px; height: 20px"></div>
+    <div class="g" style="left: 125px; top: 180px; width: 105px; height: 20px"></div>
+    <div class="k" style="left: 260px; top: 0; width: 230px; height: 45px; border-width: 0 5px 5px"></div>
+    <div class="g" style="left: 270px; top: 0; width: 105px; height: 40px"></div>
+    <div class="g" style="left: 385px; top: 0; width: 105px; height: 40px"></div>
+    <div class="g" style="left: 260px; top: 50px; width: 240px; height: 40px"></div>
+</div>
+<!-- A spanner with a multi-column container and its spanner inside. -->
+<div class="multicol" style="height: 150px">
+    <div class="g" style="left: 0; top: 0; width: 240px; height: 40px"></div>
+    <div class="g" style="left: 0; top: 40px; width: 115px; height: 40px"></div>
+    <div class="g" style="left: 125px; top: 40px; width: 115px; height: 40px"></div>
+    <div class="k" style="left: 0; top: 80px; width: 234px; height: 67px; border-width: 3px 3px 0"></div>
+    <div class="g" style="left: 3px; top: 83px; width: 112px; height: 40px"></div>
+    <div class="g" style="left: 125px; top: 83px; width: 112px; height: 40px"></div>
+    <div class="b" style="left: 3px; top: 123px; width: 234px; height: 27px"></div>
+    <div class="k" style="left: 260px; top: 0; width: 234px; height: 43px; border-width: 0 3px 3px"></div>
+    <div class="b" style="left: 263px; top: 0; width: 234px; height: 3px"></div>
+    <div class="g" style="left: 263px; top: 3px; width: 112px; height: 40px"></div>
+    <div class="g" style="left: 385px; top: 3px; width: 112px; height: 40px"></div>
+    <div class="g" style="left: 260px; top: 46px; width: 115px; height: 40px"></div>
+    <div class="g" style="left: 385px; top: 46px; width: 115px; height: 40px"></div>
+    <div class="g" style="left: 260px; top: 86px; width: 240px; height: 40px"></div>
+</div>

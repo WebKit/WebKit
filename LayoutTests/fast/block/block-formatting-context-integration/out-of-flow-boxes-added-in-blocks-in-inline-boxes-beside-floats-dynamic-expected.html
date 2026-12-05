@@ -1,0 +1,16 @@
+<!DOCTYPE html><html><head><style>
+body { margin: 0; font-family: -apple-system; font-size: 12px; line-height: 14px; }
+.container { width: 300px; margin-bottom: 10px; display: flow-root; }
+.float { float: left; width: 60px; height: 40px; background-color: green; }
+.positioned { position: relative; border: 1px solid; }
+.cleared { clear: left; }
+.out-of-flow { position: absolute; width: 20px; height: 20px; background-color: blue; }
+</style>
+<!-- Blocks in inline boxes, whose new out-of-flow boxes need their static position, laid out with their lines beside the float. -->
+</head><body><div class="container"><div class="float"></div><a><div class="positioned"><div>Text beside the float.</div><div class="cleared">Text below the float.</div><div class="out-of-flow"></div></div></a></div>
+<div class="container"><div class="float"></div><span style="position: relative">Before <div class="positioned"><div>Text beside the float.</div><div class="cleared">Text below the float.</div><div class="out-of-flow"></div></div> after</span></div>
+<div class="container"><div class="float"></div><a><div class="positioned"><div class="positioned"><div>Text beside the float.</div><div class="cleared">Text below the float.</div><div class="out-of-flow"></div></div></div></a></div>
+
+
+
+</body></html>

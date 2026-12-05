@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<style>
+body { margin: 0; font-family: -apple-system; font-size: 10px; line-height: 12px; }
+.cell { display: inline-block; vertical-align: top; width: 190px; height: 140px; margin: 0 6px 6px 0; }
+.g { -webkit-line-grid: grid; line-height: 17px; }
+.mc { columns: 2; column-gap: 6px; column-fill: auto; height: 100px; border: 1px solid; }
+.s { -webkit-line-snap: baseline; }
+.c { -webkit-line-snap: contain; }
+</style>
+<div class=cell><div class=g id=a><div class=mc><div class=s>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore.</div></div></div></div>
+<div class=cell><div class=g style="padding-top: 4px"><div class=mc><div class=s id=b>Lorem ipsum.</div></div></div></div>
+<div class=cell><div class=g><div class=mc id=c><div class=s>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore.</div></div></div></div>
+<script>
+document.body.offsetHeight;
+document.getElementById("a").style.paddingTop = "6px";
+document.getElementById("b").firstChild.data = "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore.";
+document.getElementById("c").style.paddingTop = "5px";
+</script>

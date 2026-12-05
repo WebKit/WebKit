@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<style>
+body { margin: 0; font-family: -apple-system; font-size: 10px; line-height: 12px; }
+.mc { width: 300px; height: 60px; border: 1px solid; margin: 0 6px 6px 0; }
+.f { float: left; }
+.rel { position: relative; }
+/* No columns or static positions: column content and out-of-flow boxes are positioned at their final offsets. */
+.p { position: absolute; width: 96px; }
+.a { position: absolute; border: 2px solid blue; width: 30px; height: 10px; }
+</style>
+<div class="mc f rel"><div class=p style="left: 0; top: 0">Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor</div><div class=p style="left: 102px; top: 0">incididunt ut labore et dolore magna aliqua.</div><div class=a style="left: 58.96875px; top: 48px"></div></div>
+<div class="mc f rel"><div class=p style="left: 102px; top: 10px">after</div><div class=a style="left: 0; top: 70px"></div></div>
+<div class="mc f rel"><div class=p style="left: 102px; top: 10px">after</div><div class=a style="left: 5px; top: 70px"></div><div class=a style="left: 0; top: 5px"></div></div>
+<div class="mc f rel" style="left: 10px"><div class=p style="left: 102px; top: 10px">after</div><div class=a style="left: 0; top: 70px"></div></div>
+<div class="mc f"><div class=p style="left: 103px; top: 147px">after</div><div class=a style="left: 1px; top: 207px"></div><div class=a style="left: 1px; top: 222px"></div></div>
+<div class="f rel" style="border: 1px solid green; padding: 3px; margin: 0 6px 6px 0"><div class=mc style="margin: 0"><div class=p style="left: 106px; top: 14px">after</div></div><div class=a style="left: 4px; top: 74px"></div></div>
+<div class="mc f rel"><div class=p style="left: 102px; top: 10px; width: 86px; border: 3px solid green; padding: 2px">inner</div><div class=p style="left: 102px; top: 32px">after</div><div class=a style="left: 5px; top: 75px"></div></div>
+<div class="mc f rel" style="height: 100px; width: 200px"><div style="position: absolute; right: 70px; top: 0; writing-mode: vertical-rl">after</div><div class=a style="left: 96px; top: 0"></div></div>
+<div class="mc f rel" style="height: 50px"><div class=p style="left: 0; top: 0">Lorem ipsum dolor</div><div class=p style="left: 102px; top: 0">sit amet</div><div class=p style="left: 0; top: 12px; width: 298px; border: 1px solid">spanner</div><div class=p style="left: 0; top: 26px">consectetur adipiscing elit, sed</div><div class=p style="left: 102px; top: 26px">do eiusmod tempor incididunt</div><div class=a style="left: 58.96875px; top: 48px"></div></div>
+<div class="mc f rel" style="height: 120px"><div class=p style="left: 0; top: 20px; width: 94px; height: 40px; border: 1px solid green"></div><div class=p style="left: 53px; top: 31px; width: 42px">inner</div><div class=p style="left: 0; top: 62px">after</div><div class=a style="left: 1px; top: 71px"></div></div>
+<div class="mc f rel"><div class=p style="left: 102px; top: 10px; width: 94px; border: 1px solid green">flex</div><table class=p style="left: 102px; top: 24px; width: auto; border: 1px solid green"><tr><td>cell</td></tr></table><div class=p style="left: 102px; top: 44px">x<span style="display: inline-block; border: 1px solid green">ib</span></div><div class=a style="left: 1px; top: 71px"></div><div class=a style="left: 4px; top: 88px"></div><div class=a style="left: 15.203125px; top: 105px"></div></div>

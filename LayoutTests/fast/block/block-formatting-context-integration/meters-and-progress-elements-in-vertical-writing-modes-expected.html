@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<style>
+body { font: 12px/14px monospace; margin: 4px; }
+meter, progress { position: absolute; margin: 0; }
+.c { position: relative; width: 420px; outline: 1px solid blue; }
+.c span { position: absolute; }
+.v { writing-mode: vertical-lr; }
+.rl { writing-mode: vertical-rl; }
+</style>
+<!-- Controls and text placed with explicit absolute offsets instead of block, float and line layout; the float stays below the outlines. -->
+<div class="c" style="height: 154.546875px"><meter class="v" value="0.3" style="left: 2px; top: 92px"></meter><progress class="v" value="40" max="100" style="left: 18px; top: 32px"></progress><meter class="v" value="0.6" style="width: 30px; height: 120px; left: 34px; top: 32px"></meter><progress class="v" value="20" max="100" style="height: 150px; left: 68px; top: 2px"></progress></div>
+<div style="height: 4px"></div>
+<div class="c" style="height: 76px"><meter class="v" value="0.5" style="left: 2px; top: 0"></meter><progress class="v" value="70" max="100" style="left: 2px; top: 64px; z-index: -1"></progress><span style="left: 16px; top: 62px">after</span></div>
+<div style="height: 4px"></div>
+<div class="c" style="height: 160px; margin-left: 16px"><meter class="rl" value="0.4" style="left: 404.609375px; top: 2px"></meter><progress class="rl" value="50" max="100" style="left: 387.203125px; top: 2px"></progress></div>
