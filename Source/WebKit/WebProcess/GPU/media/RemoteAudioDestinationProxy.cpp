@@ -188,7 +188,11 @@ void RemoteAudioDestinationProxy::startRendering(CompletionHandler<void(bool)>&&
         return;
     }
 
-    connection->sendWithAsyncReply(Messages::RemoteAudioDestinationManager::StartAudioDestination(*m_destinationID), [protectedThis = Ref { *this }, completionHandler = WTF::move(completionHandler)](bool isPlaying, size_t latency) mutable {
+    uint64_t startFrame = 0;
+#if PLATFORM(COCOA)
+    startFrame = m_currentFrame.load(std::memory_order_acquire);
+#endif
+    connection->sendWithAsyncReply(Messages::RemoteAudioDestinationManager::StartAudioDestination(*m_destinationID, startFrame), [protectedThis = Ref { *this }, completionHandler = WTF::move(completionHandler)](bool isPlaying, size_t latency) mutable {
         protectedThis->setIsPlaying(isPlaying);
         protectedThis->m_audioUnitLatency = latency;
         completionHandler(isPlaying);
@@ -226,8 +230,9 @@ void RemoteAudioDestinationProxy::renderAudio(unsigned frameCount)
     ASSERT(!isMainRunLoop());
 
 #if PLATFORM(COCOA)
+    uint64_t currentFrame = m_currentFrame.load(std::memory_order_relaxed);
     while (frameCount) {
-        auto sampleTime = m_currentFrame / static_cast<double>(m_remoteSampleRate);
+        auto sampleTime = currentFrame / static_cast<double>(m_remoteSampleRate);
         auto hostTime =  MonotonicTime::fromMachAbsoluteTime(mach_absolute_time());
         size_t numberOfFrames = std::min(frameCount, maxAudioBufferListSampleCount);
         frameCount -= numberOfFrames;
@@ -245,9 +250,10 @@ void RemoteAudioDestinationProxy::renderAudio(unsigned frameCount)
             m_outputBus->setChannelMemory(i, memory);
         }
         size_t framesToRender = pullRendered(numberOfFrames);
-        m_ringBuffer->store(m_audioBufferList->list(), numberOfFrames, m_currentFrame);
+        m_ringBuffer->store(m_audioBufferList->list(), numberOfFrames, currentFrame);
         render(sampleTime, hostTime, framesToRender);
-        m_currentFrame += numberOfFrames;
+        currentFrame += numberOfFrames;
+        m_currentFrame.store(currentFrame, std::memory_order_release);
     }
 #endif
 }

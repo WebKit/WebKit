@@ -96,7 +96,7 @@ private:
 #if PLATFORM(COCOA)
     std::unique_ptr<ProducerSharedCARingBuffer> m_ringBuffer;
     std::unique_ptr<WebCore::WebAudioBufferList> m_audioBufferList;
-    uint64_t m_currentFrame { 0 };
+    std::atomic<uint64_t> m_currentFrame { 0 };
 #endif
     IPC::Semaphore m_renderSemaphore;
 
