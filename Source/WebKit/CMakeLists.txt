@@ -1653,15 +1653,26 @@ if (APPLE AND USE_LIBWEBRTC)
     add_dependencies(WebKit webrtc)
 endif ()
 
-if (SWIFT_REQUIRED AND WEBKIT_PLATFORM_MAC)
-    WEBKIT_ADD_SWIFT_PREWARM(WebKit SwiftPrewarmMac.swift)
-    # _WebKit_SwiftUI has no C++ interop either, so it shares WebKitSwift's modules.
-    WEBKIT_ADD_SWIFT_PREWARM(WebKitSwift SwiftPrewarmObjCMac.swift)
-    add_dependencies(_WebKit_SwiftUI SwiftPrewarmObjCMac)
-    # Nothing reads these modules before WebKit's Swift is compiled. Build them once the
-    # C++ compiles drain, while WebKit's dependency scan leaves the machine idle, instead
-    # of slowing down the C++ compiles and the Swift chain that leads to WebKit.
-    WEBKIT_ORDER_SWIFT_COMPILE_AFTER(SwiftPrewarmObjCMac PAL)
+if (SWIFT_REQUIRED)
+    if (WEBKIT_PLATFORM_MAC)
+        WEBKIT_ADD_SWIFT_PREWARM(WebKit SwiftPrewarmMac.swift
+            RESPONSE_FILES "${CMAKE_CURRENT_BINARY_DIR}/WebKit.platform-swift-args.resp" "${_swift_tba_resp}")
+        # _WebKit_SwiftUI has no C++ interop either, so it shares WebKitSwift's modules.
+        WEBKIT_ADD_SWIFT_PREWARM(WebKitSwift SwiftPrewarmObjCMac.swift
+            RESPONSE_FILES "${CMAKE_CURRENT_BINARY_DIR}/WebKit.platform-swift-args.resp")
+        add_dependencies(_WebKit_SwiftUI SwiftPrewarmObjCMac)
+        # Nothing reads these modules before WebKit's Swift is compiled. Build them once the
+        # C++ compiles drain, while WebKit's dependency scan leaves the machine idle, instead
+        # of slowing down the C++ compiles and the Swift chain that leads to WebKit.
+        WEBKIT_ORDER_SWIFT_COMPILE_AFTER(SwiftPrewarmObjCMac PAL)
+    elseif (WEBKIT_SDK_IS_IOS_FAMILY AND NOT WEBKIT_SDK_IS_MACCATALYST)
+        WEBKIT_ADD_SWIFT_PREWARM(WebKit SwiftPrewarmIOS.swift
+            RESPONSE_FILES "${CMAKE_CURRENT_BINARY_DIR}/WebKit.platform-swift-args.resp" "${_swift_tba_resp}")
+        WEBKIT_ADD_SWIFT_PREWARM(WebKitSwift SwiftPrewarmObjCIOS.swift
+            RESPONSE_FILES "${CMAKE_CURRENT_BINARY_DIR}/WebKit.platform-swift-args.resp" "${_swift_tba_resp}")
+        add_dependencies(_WebKit_SwiftUI SwiftPrewarmObjCIOS)
+        WEBKIT_ORDER_SWIFT_COMPILE_AFTER(SwiftPrewarmObjCIOS PAL)
+    endif ()
 endif ()
 
 if (DEFINED WebKit_SWIFT_INTEROP_SOURCES)

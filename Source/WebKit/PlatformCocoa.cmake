@@ -1023,16 +1023,21 @@ execute_process(
         ${_swift_tba_env}
         BUILT_PRODUCTS_DIR=${CMAKE_BINARY_DIR}
         SDKROOT=${CMAKE_OSX_SYSROOT}
-        SCRIPT_OUTPUT_FILE_0=${_swift_tba_resp}
+        SCRIPT_OUTPUT_FILE_0=${_swift_tba_resp}.tmp
         WK_LIBRARY_HEADERS_FOLDER_PATH=/usr/local/include
         WK_WEBKITADDITIONS_HEADERS_FOLDER_PATH=${CMAKE_OSX_SYSROOT}/usr/local/include/WebKitAdditions
         bash ${WEBKIT_DIR}/Scripts/generate-swift-availability-macros
     RESULT_VARIABLE _swift_tba_resp_result
     OUTPUT_VARIABLE _swift_tba_resp_stdout
     ERROR_VARIABLE _swift_tba_resp_stderr)
-if (NOT _swift_tba_resp_result EQUAL 0 OR NOT EXISTS "${_swift_tba_resp}")
+if (NOT _swift_tba_resp_result EQUAL 0 OR NOT EXISTS "${_swift_tba_resp}.tmp")
     message(FATAL_ERROR "generate-swift-availability-macros failed (exit ${_swift_tba_resp_result}).\nstdout:\n${_swift_tba_resp_stdout}\nstderr:\n${_swift_tba_resp_stderr}")
 endif ()
+# Avoid bumping the timestamp on unchanged reconfigures.
+file(READ "${_swift_tba_resp}.tmp" _availability_flags)
+file(CONFIGURE OUTPUT "${_swift_tba_resp}" CONTENT "@_availability_flags@" @ONLY)
+file(REMOVE "${_swift_tba_resp}.tmp")
+unset(_availability_flags)
 unset(_swift_tba_env)
 unset(_swift_tba_resp_stdout)
 unset(_swift_tba_resp_stderr)
@@ -2323,6 +2328,12 @@ function(WEBKIT_DEFINE_PROCESS_EXTENSIONS)
         WEBKIT_EMBED_ENTITLEMENTS(${_name} ${_entitlements})
 
         WEBKIT_EXECUTABLE(${_name})
+
+        if (NOT TARGET SwiftPrewarmIOSExtensions)
+            WEBKIT_ADD_SWIFT_PREWARM(${_name} SwiftPrewarmIOSExtensions.swift EDGES 12)
+        else ()
+            add_dependencies(${_name} SwiftPrewarmIOSExtensions)
+        endif ()
     endfunction()
 
     WEBKIT_RESOLVE_ENTITLEMENTS(_webcontent_ext_ents "WebContentProcessExtension.entitlements")
