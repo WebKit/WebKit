@@ -246,7 +246,7 @@ void MathMLPainter::paintRoot(RenderMathMLRoot& root, PaintInfo& info, const Lay
 {
     BlockPainter::paint(root, info, paintOffset);
 
-    if (info.context().paintingDisabled() || root.usedStyle().visibility() != UsedVisibility::Visible || !root.isValid())
+    if (info.context().paintingDisabled() || info.phase != PaintPhase::Foreground || root.usedStyle().visibility() != UsedVisibility::Visible || !root.isValid())
         return;
 
     // We draw the radical operator.
