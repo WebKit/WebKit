@@ -94,6 +94,7 @@ public:
 
     void deviceScaleFactorDidChange();
     void didInvalidateFindRects();
+    void setMatchRectsForRemoteFrameProcess(WebCore::ProcessIdentifier, Vector<WebCore::FloatRect>&&);
 
     void redraw();
 
@@ -105,6 +106,7 @@ private:
     void drawRect(WebCore::PageOverlay&, WebCore::GraphicsContext&, const WebCore::IntRect& dirtyRect) override;
 
     Vector<WebCore::FloatRect> rectsForTextMatchesInRect(WebCore::IntRect clipRect);
+    void reportMatchRectsToMainFrameProcess();
 
     void updateFindUIAfterFindingAllMatches(bool found, const String&, OptionSet<FindOptions>, unsigned maxMatchCount, bool shouldUpdateFindIndicator);
     void updateFindUIAfterIncrementalFind(bool found, const String&, OptionSet<FindOptions>, unsigned maxMatchCount, unsigned cueMatchCount, WebCore::DidWrap, std::optional<WebCore::FrameIdentifier>, CompletionHandler<void(std::optional<WebCore::FrameIdentifier>, Vector<WebCore::IntRect>&&, uint32_t, int32_t, bool)>&&);
@@ -136,6 +138,9 @@ private:
     bool m_lastFoundRangeDidWrap { false };
     const std::unique_ptr<FindIndicator> m_findIndicator;
     String m_previousFindString;
+
+    HashMap<WebCore::ProcessIdentifier, Vector<WebCore::FloatRect>> m_matchRectsByRemoteFrameProcess;
+    Vector<WebCore::FloatRect> m_lastReportedMatchRects;
 };
 
 } // namespace WebKit

@@ -195,6 +195,47 @@ TEST_P(FindOverlay, SingleFrameDimsPageAndRingsMatches)
         EXPECT_EQ(values[i], valuesBeforeFind[i]) << "scrollbar at (" << points[i].x << ", " << points[i].y << ")";
 }
 
+TEST_P(FindOverlay, CrossOriginChildFrameMatchHasHole)
+{
+    FrameSpec spec {
+        .body = "<style>body { margin: 0; background: white; }</style><p style='position: absolute; left: 600px; top: 20px; margin: 0'>hello</p>"_s,
+        .children = { {
+            .host = "b.com"_s,
+            .body = "<style>body { margin: 0; background: white; }"
+                "p { position: absolute; margin: 0; left: 20px; top: 30px; font: 20px/25px monospace; }</style><p>hello</p>"_s,
+            .iframeAttributes = "style='position: absolute; left: 100px; top: 100px; width: 400px; height: 200px; border: 0'"_s,
+        } },
+    };
+    FindTestPage page { spec, GetParam() };
+    TestWKWebView *webView { page.webView() };
+    PrivateFindSPITester find { webView };
+
+    constexpr CGPoint outsideIFrame { 600, 200 };
+    constexpr CGPoint insideIFrameAwayFromMatch { 400, 250 };
+    constexpr CGPoint insideMatchAboveGlyphs { 150, 132 };
+    Vector<CGPoint> points { outsideIFrame, insideIFrameAwayFromMatch, insideMatchAboveGlyphs };
+
+    auto stableValues { [webView, &points](NOESCAPE const Function<bool(const Vector<int>&)>& showsExpectedState) {
+        Vector<int> values;
+        Vector<int> previousValues;
+        EXPECT_TRUE(Util::waitFor([&] {
+            previousValues = std::exchange(values, windowRedValues(webView, points));
+            return values.size() == points.size() && values == previousValues && showsExpectedState(values);
+        }));
+        return values;
+    } };
+
+    EXPECT_EQ(find.findString(@"hello", safariFindOptions).matchCount, 2u);
+
+    auto values { stableValues([&](auto& capturedValues) {
+        return capturedValues[0] <= dimOverWhite + 2;
+    }) };
+    ASSERT_EQ(values.size(), points.size());
+    EXPECT_NEAR(values[0], dimOverWhite, 2) << "dim over the main frame";
+    EXPECT_NEAR(values[1], dimOverWhite, 2) << "dim over the child frame away from the match";
+    EXPECT_GE(values[2], 253) << "hole over the match in the cross-origin child frame";
+}
+
 } // namespace TestWebKitAPI
 
 #endif // PLATFORM(MAC)
