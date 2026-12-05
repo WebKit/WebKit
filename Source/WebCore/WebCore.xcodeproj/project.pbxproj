@@ -8670,6 +8670,9 @@
 		0FC276B826DAF9B70093E8ED /* ReferencedSVGResources.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ReferencedSVGResources.h; sourceTree = "<group>"; };
 		0FC276BA26DAF9E90093E8ED /* ReferencedSVGResources.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = ReferencedSVGResources.cpp; sourceTree = "<group>"; };
 		0FC276BC26DB19000093E8ED /* SVGResourceElementClient.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = SVGResourceElementClient.h; sourceTree = "<group>"; };
+		0FC41A2E2D9B4E1100CA1001 /* CameraMovedEvent.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = CameraMovedEvent.cpp; sourceTree = "<group>"; };
+		0FC41A2F2D9B4E1100CA1002 /* CameraMovedEvent.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = CameraMovedEvent.h; sourceTree = "<group>"; };
+		0FC41A302D9B4E1100CA1003 /* CameraMovedEvent.idl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = CameraMovedEvent.idl; sourceTree = "<group>"; };
 		0FC5FB6429C4D7EC001EDFE5 /* RenderingMode.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = RenderingMode.cpp; sourceTree = "<group>"; };
 		0FC692BA257C0F400098E3F9 /* ScrollAnimationKinetic.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ScrollAnimationKinetic.h; sourceTree = "<group>"; };
 		0FC692BC257C0F410098E3F9 /* ScrollAnimationKinetic.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = ScrollAnimationKinetic.cpp; sourceTree = "<group>"; };
@@ -33596,6 +33599,9 @@
 				F55B3D7C1251F12D003EF269 /* ButtonInputType.h */,
 				830030F71B7D398800ED3AAC /* CachedHTMLCollection.h */,
 				CD814C342996CA6A005A780A /* CachedHTMLCollectionInlines.h */,
+				0FC41A2E2D9B4E1100CA1001 /* CameraMovedEvent.cpp */,
+				0FC41A2F2D9B4E1100CA1002 /* CameraMovedEvent.h */,
+				0FC41A302D9B4E1100CA1003 /* CameraMovedEvent.idl */,
 				313171571FB0969E008D91FC /* CanvasBase.cpp */,
 				313171541FB079D1008D91FC /* CanvasBase.h */,
 				72BE1E9830660D54008E5A73 /* CanvasContent.h */,

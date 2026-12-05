@@ -153,6 +153,30 @@ class SpatialVideoSupport extends MediaControllerSupport
         this._cameraFieldOfView = clampFieldOfView(media.defaultFieldOfView);
         this._yaw = media.defaultYaw * Math.PI / 180;
         this._pitch = clampPitch(media.defaultPitch * Math.PI / 180);
+        this._yawInDegrees = degreesAsGiven(media.defaultYaw, this._yaw);
+        this._pitchInDegrees = degreesAsGiven(media.defaultPitch, this._pitch);
+        this._reportedCamera = { yaw: media.defaultYaw, pitch: media.defaultPitch, fieldOfView: media.defaultFieldOfView };
+    }
+
+    // The element holds whatever was last reported to it, so a live value that differs from that is
+    // one a page assigned, and the renderer adopts it.
+    _adoptScriptedCameraView()
+    {
+        const media = this.mediaController.media;
+        const reported = this._reportedCamera;
+        if (!media || !reported || typeof media.yaw !== "number")
+            return;
+
+        if (media.yaw !== reported.yaw) {
+            this._yaw = media.yaw * Math.PI / 180;
+            this._yawInDegrees = degreesAsGiven(media.yaw, this._yaw);
+        }
+        if (media.pitch !== reported.pitch) {
+            this._pitch = clampPitch(media.pitch * Math.PI / 180);
+            this._pitchInDegrees = degreesAsGiven(media.pitch, this._pitch);
+        }
+        if (media.fieldOfView !== reported.fieldOfView)
+            this._cameraFieldOfView = clampFieldOfView(media.fieldOfView);
     }
 
     _enable()
@@ -589,6 +613,9 @@ class SpatialVideoSupport extends MediaControllerSupport
     {
         if (!this._active)
             return;
+
+        this._adoptScriptedCameraView();
+
         const gl = this._gl;
 
         if (!this._useVideoFrameCallback && !this._uploadFrame())
@@ -632,7 +659,13 @@ class SpatialVideoSupport extends MediaControllerSupport
         const host = this.mediaController.host;
         if (!host || typeof host.spatialCameraDidMove !== "function")
             return;
-        host.spatialCameraDidMove(this._yaw * 180 / Math.PI, this._pitch * 180 / Math.PI, this._cameraFieldOfView);
+        const camera = {
+            yaw: degreesFor(this._yawInDegrees, this._yaw),
+            pitch: degreesFor(this._pitchInDegrees, this._pitch),
+            fieldOfView: this._cameraFieldOfView,
+        };
+        this._reportedCamera = camera;
+        host.spatialCameraDidMove(camera.yaw, camera.pitch, camera.fieldOfView);
     }
 
     _reportRendererActive(active)
@@ -747,6 +780,16 @@ function clampPitch(radians)
 {
     const limit = Math.PI / 2 - 0.01;
     return Math.max(-limit, Math.min(limit, radians));
+}
+
+function degreesAsGiven(degrees, radians)
+{
+    return degrees * Math.PI / 180 === radians ? { degrees, radians } : null;
+}
+
+function degreesFor(given, radians)
+{
+    return given && given.radians === radians ? given.degrees : radians * 180 / Math.PI;
 }
 
 function perspective(fovDegrees, aspect, near, far)

@@ -1,0 +1,70 @@
+Testing the live camera attributes. yaw, pitch and fieldOfView are the camera as it is now: writable, not reflected to the markup, and reported by a cameramoved event that carries them. The renderer runs against the element's own media controls host, so the order the draw loop uses, adopting what the page assigned before reporting what it drew, is the order under test.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+Before the camera has moved, the live values report the declared view:
+PASS video.yaw is 90
+PASS video.pitch is -15
+PASS video.fieldOfView is 60
+
+They are writable, and writing one does not rewrite the markup or the declared value:
+PASS video.yaw is 10
+PASS video.defaultYaw is 90
+PASS video.getAttribute('yaw') is "90"
+
+Changing the declared view frames the camera again, so it takes the live value with it:
+PASS video.getAttribute('yaw') is "45"
+PASS video.yaw is 45
+
+Assigning a declared value it already has is how a page returns to the view it declared:
+PASS video.yaw is 45
+
+A value that is not a finite number is a TypeError, as for any WebIDL double:
+PASS video.yaw = NaN threw exception TypeError: The provided value is non-finite.
+PASS video.fieldOfView = Infinity threw exception TypeError: The provided value is non-finite.
+
+The event carries the camera:
+PASS movedEvent.yaw is 1
+PASS movedEvent.pitch is 2
+PASS movedEvent.fieldOfView is 3
+PASS movedEvent.bubbles is false
+PASS movedEvent.cancelable is false
+
+...and defaults to zero for anything the page leaves out:
+PASS bareEvent.yaw is 0
+PASS bareEvent.pitch is 0
+PASS bareEvent.fieldOfView is 0
+
+oncameramoved is an event handler IDL attribute:
+PASS handled is 7
+
+The renderer reports where it drew, and the element holds that:
+PASS video.yaw is within 0.0001 of 50
+
+Changing the declared view then moves the camera, rather than being undone by the live value:
+PASS support._yaw is within 0.0001 of 2.0943951023931953
+PASS video.yaw is 120
+
+The renderer adopts a live value a page assigned, clamping what it needs to:
+PASS support._yaw is within 0.0001 of 3.141592653589793
+PASS support._pitch is within 0.0001 of 1.5607963267948965
+PASS support._cameraFieldOfView is 30
+
+A live value it reported itself is not re-adopted:
+PASS support._yaw is 1.25
+
+A move the renderer made reaches the page as an event carrying it:
+PASS moves.length > 0 && Math.abs(moves[moves.length - 1].yaw - yawDrawn) < 0.0001 became true
+PASS moves[moves.length - 1].yaw is video.yaw
+
+A value the renderer adopts unchanged is reported back as the page wrote it, rather than as a number converted out of radians, so the assignment does not read as a move:
+PASS video.yaw is 123.456
+
+One it has to clamp is a camera the page did not ask for, so that does report a move. Events reach the page in the order they were queued, so that move being the first one to follow the assignment is also how the assignment reads as no move:
+PASS moves.length > movesBeforeAssignment && Math.abs(moves[movesBeforeAssignment].pitch - pitchLimitInDegrees) < 0.0001 became true
+PASS moves[movesBeforeAssignment].pitch is video.pitch
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

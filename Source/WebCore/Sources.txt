@@ -1656,6 +1656,7 @@ html/BaseClickableWithKeyInputType.cpp
 html/BaseDateAndTimeInputType.cpp
 html/BaseTextInputType.cpp
 html/ButtonInputType.cpp
+html/CameraMovedEvent.cpp
 html/CanvasBase.cpp @header:RenderStyleGetters @cost:8
 html/CanvasNoiseInjection.cpp
 html/CheckboxInputType.cpp
@@ -4148,6 +4149,7 @@ JSCSSUnitValue.cpp
 JSCSSUnparsedValue.cpp
 JSCSSViewTransitionRule.cpp
 JSCacheQueryOptions.cpp
+JSCameraMovedEvent.cpp
 JSCanvasCaptureMediaStreamTrack.cpp
 JSCanvasCompositing.cpp
 JSCanvasDirection.cpp

@@ -1,0 +1,157 @@
+<!-- webkit-test-runner [ SpatialVideoRenderingEnabled=true ] -->
+<!DOCTYPE html>
+<script src="../../../resources/js-test.js"></script>
+<script src="../resources/media-controls-loader.js" type="text/javascript"></script>
+<body>
+<!-- No src, so the element's own renderer never gets a frame size to enable on and the draw loop
+     under test is the only one reporting a camera. The projection still creates the media controls,
+     so the element has a host. -->
+<video id="video" style="width: 320px; height: 240px;" projection="equirectangular" yaw="90" pitch="-15" fieldofview="60"></video>
+<div id="shadow"></div>
+<script type="text/javascript">
+
+description("Testing the live camera attributes. <code>yaw</code>, <code>pitch</code> and <code>fieldOfView</code> are the camera as it is now: writable, not reflected to the markup, and reported by a <code>cameramoved</code> event that carries them. The renderer runs against the element's own media controls host, so the order the draw loop uses, adopting what the page assigned before reporting what it drew, is the order under test.");
+
+window.jsTestIsAsync = true;
+
+const video = document.getElementById("video");
+const pitchLimitInDegrees = 90 - 0.01 * 180 / Math.PI;
+
+debug("Before the camera has moved, the live values report the declared view:");
+shouldBe("video.yaw", "90");
+shouldBe("video.pitch", "-15");
+shouldBe("video.fieldOfView", "60");
+
+debug("");
+debug("They are writable, and writing one does not rewrite the markup or the declared value:");
+video.yaw = 10;
+shouldBe("video.yaw", "10");
+shouldBe("video.defaultYaw", "90");
+shouldBeEqualToString("video.getAttribute('yaw')", "90");
+
+debug("");
+debug("Changing the declared view frames the camera again, so it takes the live value with it:");
+video.defaultYaw = 45;
+shouldBeEqualToString("video.getAttribute('yaw')", "45");
+shouldBe("video.yaw", "45");
+
+debug("");
+debug("Assigning a declared value it already has is how a page returns to the view it declared:");
+video.yaw = 10;
+video.defaultYaw = 45;
+shouldBe("video.yaw", "45");
+
+debug("");
+debug("A value that is not a finite number is a <code>TypeError</code>, as for any WebIDL double:");
+shouldThrow("video.yaw = NaN", "'TypeError: The provided value is non-finite'");
+shouldThrow("video.fieldOfView = Infinity", "'TypeError: The provided value is non-finite'");
+
+debug("");
+debug("The event carries the camera:");
+window.movedEvent = new CameraMovedEvent("cameramoved", { yaw: 1, pitch: 2, fieldOfView: 3 });
+shouldBe("movedEvent.yaw", "1");
+shouldBe("movedEvent.pitch", "2");
+shouldBe("movedEvent.fieldOfView", "3");
+shouldBeFalse("movedEvent.bubbles");
+shouldBeFalse("movedEvent.cancelable");
+
+debug("");
+debug("...and defaults to zero for anything the page leaves out:");
+window.bareEvent = new CameraMovedEvent("cameramoved");
+shouldBe("bareEvent.yaw", "0");
+shouldBe("bareEvent.pitch", "0");
+shouldBe("bareEvent.fieldOfView", "0");
+
+debug("");
+debug("<code>oncameramoved</code> is an event handler IDL attribute:");
+window.handled = null;
+video.oncameramoved = e => { window.handled = e.yaw; };
+video.dispatchEvent(new CameraMovedEvent("cameramoved", { yaw: 7 }));
+shouldBe("handled", "7");
+video.oncameramoved = null;
+
+const shadowRoot = document.querySelector("div#shadow").attachShadow({ mode: "open" });
+const container = shadowRoot.appendChild(document.createElement("div"));
+window.support = new SpatialVideoSupport({
+    media: video,
+    host: internals.controlsHostForMediaElement(video),
+    shadowRoot,
+    container,
+});
+
+// Stands in for a presented frame: the draw loop adopts what the page assigned, draws, then reports.
+function presentFrame()
+{
+    support._adoptScriptedCameraView();
+    support._reportCamera();
+}
+
+function becomes(expression)
+{
+    return new Promise(resolve => shouldBecomeEqual(expression, "true", resolve));
+}
+
+(async () => {
+    window.moves = [];
+    video.addEventListener("cameramoved", e => moves.push(e));
+
+    debug("");
+    debug("The renderer reports where it drew, and the element holds that:");
+    support._yaw = 50 * Math.PI / 180;
+    presentFrame();
+    shouldBeCloseTo("video.yaw", 50, 0.0001);
+
+    debug("");
+    debug("Changing the declared view then moves the camera, rather than being undone by the live value:");
+    video.defaultYaw = 120;
+    support.handleEvent(); // What the webkitcameraviewchanged listener does.
+    presentFrame();
+    shouldBeCloseTo("support._yaw", 120 * Math.PI / 180, 0.0001);
+    shouldBe("video.yaw", "120");
+
+    debug("");
+    debug("The renderer adopts a live value a page assigned, clamping what it needs to:");
+    video.yaw = 180;
+    video.pitch = 400;
+    video.fieldOfView = 5;
+    presentFrame();
+    shouldBeCloseTo("support._yaw", Math.PI, 0.0001);
+    shouldBeCloseTo("support._pitch", Math.PI / 2 - 0.01, 0.0001);
+    shouldBe("support._cameraFieldOfView", "30");
+
+    debug("");
+    debug("A live value it reported itself is not re-adopted:");
+    support._yaw = 1.25;
+    presentFrame();
+    presentFrame();
+    shouldBe("support._yaw", "1.25");
+
+    debug("");
+    debug("A move the renderer made reaches the page as an event carrying it:");
+    window.yawDrawn = 2 * 180 / Math.PI;
+    support._yaw = 2;
+    presentFrame();
+    await becomes("moves.length > 0 && Math.abs(moves[moves.length - 1].yaw - yawDrawn) < 0.0001");
+    shouldBe("moves[moves.length - 1].yaw", "video.yaw");
+
+    debug("");
+    debug("A value the renderer adopts unchanged is reported back as the page wrote it, rather than as a number converted out of radians, so the assignment does not read as a move:");
+    window.movesBeforeAssignment = moves.length;
+    video.yaw = 123.456;
+    presentFrame();
+    shouldBe("video.yaw", "123.456");
+
+    debug("");
+    debug("One it has to clamp is a camera the page did not ask for, so that does report a move. Events reach the page in the order they were queued, so that move being the first one to follow the assignment is also how the assignment reads as no move:");
+    video.pitch = 400;
+    presentFrame();
+    await becomes("moves.length > movesBeforeAssignment && Math.abs(moves[movesBeforeAssignment].pitch - pitchLimitInDegrees) < 0.0001");
+    shouldBe("moves[movesBeforeAssignment].pitch", "video.pitch");
+
+    video.remove();
+    shadowRoot.host.remove();
+    finishJSTest();
+})();
+
+</script>
+</body>

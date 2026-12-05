@@ -29,6 +29,7 @@
 #if ENABLE(VIDEO)
 
 #include "CSSPropertyNames.h"
+#include "CameraMovedEvent.h"
 #include "Chrome.h"
 #include "ChromeClient.h"
 #include "Document.h"
@@ -251,8 +252,15 @@ void HTMLVideoElement::attributeChanged(const QualifiedName& name, const AtomStr
             scheduleEvent(eventNames().webkitprojectionchangedEvent);
         }
 
-        if ((name == fieldofviewAttr || name == yawAttr || name == pitchAttr) && document().settings().spatialVideoRenderingEnabled())
+        if ((name == fieldofviewAttr || name == yawAttr || name == pitchAttr) && document().settings().spatialVideoRenderingEnabled()) {
+            if (name == yawAttr)
+                m_cameraYaw = std::nullopt;
+            else if (name == pitchAttr)
+                m_cameraPitch = std::nullopt;
+            else
+                m_cameraFieldOfView = std::nullopt;
             scheduleEvent(eventNames().webkitcameraviewchangedEvent);
+        }
 
 #if PLATFORM(IOS_FAMILY) && ENABLE(WIRELESS_PLAYBACK_TARGET)
         if (name == webkitairplayAttr)
@@ -270,7 +278,24 @@ void HTMLVideoElement::spatialCameraDidMove(double yaw, double pitch, double fie
     m_cameraPitch = pitch;
     m_cameraFieldOfView = fieldOfView;
 
-    scheduleEvent(eventNames().webkitcameramovedEvent);
+    scheduleEvent(CameraMovedEvent::create(eventNames().cameramovedEvent, yaw, pitch, fieldOfView));
+}
+
+// The renderer adopts a scripted value on its next frame and reports back what it used, so these
+// store without clamping and the bounds stay in one place.
+void HTMLVideoElement::setYaw(double yaw)
+{
+    m_cameraYaw = yaw;
+}
+
+void HTMLVideoElement::setPitch(double pitch)
+{
+    m_cameraPitch = pitch;
+}
+
+void HTMLVideoElement::setFieldOfView(double fieldOfView)
+{
+    m_cameraFieldOfView = fieldOfView;
 }
 
 enum class DeclaredProjection : uint8_t { Auto, Rectilinear, Projection };
