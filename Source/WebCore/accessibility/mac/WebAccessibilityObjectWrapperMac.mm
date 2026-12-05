@@ -896,9 +896,8 @@ ALLOW_DEPRECATED_IMPLEMENTATIONS_BEGIN
     static NeverDestroyed tableRowAttrs = [] {
         auto tempArray = adoptNS([[NSMutableArray alloc] initWithArray:attributes.get().get()]);
         [tempArray addObject:NSAccessibilityIndexAttribute];
-        // FIXME: Consider exposing NSAccessibilityARIARowIndexAttribute and NSAccessibilityRowIndexDescriptionAttribute,
-        // i.e. aria-rowindex and aria-rowindextext, just like already done for cells
-        // https://bugs.webkit.org/show_bug.cgi?id=296857
+        [tempArray addObject:NSAccessibilityARIARowIndexAttribute];
+        [tempArray addObject:NSAccessibilityRowIndexDescriptionAttribute];
         return tempArray;
     }();
     static NeverDestroyed tableColAttrs = [] {
@@ -2322,6 +2321,7 @@ static MemoryCompactLookupOnlyRobinHoodHashMap<String, AttributeHandlerEntry> cr
     static constexpr AttributePrecondition exposableTableOrTreeOrTableColumnPreconditions[] = { AttributePrecondition::IsExposableTable, AttributePrecondition::IsTree, AttributePrecondition::IsTableColumn };
     static constexpr AttributePrecondition exposableTableOrExposedTableCellPreconditions[] = { AttributePrecondition::IsExposableTable, AttributePrecondition::IsExposedTableCell };
     static constexpr AttributePrecondition exposedTableCellPreconditions[] = { AttributePrecondition::IsExposedTableCell };
+    static constexpr AttributePrecondition exposedTableCellOrTableRowPreconditions[] = { AttributePrecondition::IsExposedTableCell, AttributePrecondition::IsTableRow };
     static constexpr AttributePrecondition treeItemOrARIATreeGridRowPreconditions[] = { AttributePrecondition::IsTreeItem, AttributePrecondition::IsARIATreeGridRow };
     static constexpr AttributePrecondition mathElementPreconditions[] = { AttributePrecondition::IsMathElement };
 #if !HAVE(AX_TEXT_MARKER_RANGE_FOR_INTERSECTION_WITH_SELECTION_RANGE)
@@ -2433,9 +2433,9 @@ static MemoryCompactLookupOnlyRobinHoodHashMap<String, AttributeHandlerEntry> cr
         { NSAccessibilityRowIndexRangeAttribute, { handleRowIndexRangeAttribute, exposedTableCellPreconditions } },
         { NSAccessibilityColumnIndexRangeAttribute, { handleColumnIndexRangeAttribute, exposedTableCellPreconditions } },
         { NSAccessibilityARIAColumnIndexAttribute, { handleARIAColumnIndexAttribute, exposedTableCellPreconditions } },
-        { NSAccessibilityARIARowIndexAttribute, { handleARIARowIndexAttribute, exposedTableCellPreconditions } },
+        { NSAccessibilityARIARowIndexAttribute, { handleARIARowIndexAttribute, exposedTableCellOrTableRowPreconditions } },
         { NSAccessibilityColumnIndexDescriptionAttribute, { handleColumnIndexDescriptionAttribute, exposedTableCellPreconditions } },
-        { NSAccessibilityRowIndexDescriptionAttribute, { handleRowIndexDescriptionAttribute, exposedTableCellPreconditions } },
+        { NSAccessibilityRowIndexDescriptionAttribute, { handleRowIndexDescriptionAttribute, exposedTableCellOrTableRowPreconditions } },
         { NSAccessibilityDisclosedRowsAttribute, { handleDisclosedRowsAttribute, treeItemOrARIATreeGridRowPreconditions } },
         { NSAccessibilityDisclosedByRowAttribute, { handleDisclosedByRowAttribute, treeItemOrARIATreeGridRowPreconditions } },
         { NSAccessibilityStartTextMarkerAttribute, { handleStartTextMarkerAttribute, { } } },
