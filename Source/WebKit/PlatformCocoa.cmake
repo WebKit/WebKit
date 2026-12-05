@@ -1070,7 +1070,7 @@ add_dependencies(WebKitSwift WebKit WebKit::_WebKit_SwiftUI)
 WEBKIT_LIBRARY(WebKitSwift)
 
 # Re-sign WebKit.framework whenever the dylib inside it changes.
-list(APPEND WebKit_CODE_SIGN_INPUTS $<TARGET_FILE:WebKitSwift>)
+WEBKIT_ADD_CODE_SIGN_INPUTS(WebKit $<TARGET_FILE:WebKitSwift>)
 
 WEBKIT_RAISE_SWIFT_NINJA_PRIORITY(WebKit)
 WEBKIT_RAISE_SWIFT_NINJA_PRIORITY(WebKitSwift)
@@ -1096,6 +1096,7 @@ function(WEBKIT_COMPILE_TEXT_EXTRACTION_FILTER_MODEL _resources_dir _platform)
     add_custom_target(WebKitTextExtractionFilterModel ALL DEPENDS
         ${_text_extraction_filter_model_outputs})
     add_dependencies(WebKit WebKitTextExtractionFilterModel)
+    WEBKIT_ADD_CODE_SIGN_INPUTS(WebKit ${_text_extraction_filter_model_outputs})
 endfunction()
 
 # Defines the auxiliary process targets, along with the framework content that
@@ -1185,7 +1186,7 @@ function(WEBKIT_DEFINE_XPC_SERVICES)
         endif ()
         WEBKIT_PROCESS_INFO_PLIST(${_svc_ENTRY_POINT}/Info-${_info_plist_variant}.plist
             ${_contents_dir}/Info.plist PREPROCESS PREPROCESSOR_DEFINITIONS ${_info_plist_definitions})
-        set_property(TARGET ${_target} APPEND PROPERTY LINK_DEPENDS ${_contents_dir}/Info.plist)
+        WEBKIT_ADD_CODE_SIGN_INPUTS(${_target} ${_contents_dir}/Info.plist)
 
         if (NOT WEBKIT_SDK_IS_MACOS)
             target_link_options(${_target} PRIVATE
@@ -1232,9 +1233,10 @@ function(WEBKIT_DEFINE_XPC_SERVICES)
 
         # XPC services are part of WebKit.framework, so they must finish
         # signing before the framework bundle signs.
-        # FIXME: The framework isn't signed again when only an XPC service
-        # changes, so its seal over the service goes stale.
         add_dependencies(WebKit_CodeSign ${_target}_CodeSign)
+        if (WEBKIT_SDK_IS_MACOS)
+            WEBKIT_ADD_CODE_SIGN_INPUTS(WebKit $<TARGET_FILE:${_target}>)
+        endif ()
     endfunction()
 
     WEBKIT_XPC_SERVICE(WebProcess
@@ -1451,12 +1453,16 @@ foreach (_i RANGE ${_migrate_last})
 endforeach ()
 file(WRITE "${_migrate_pairs_file}" "${_migrate_pairs_content}")
 
+set(_migrate_stamp "${CMAKE_BINARY_DIR}/WebKit_MigrateHeaders.stamp")
 add_custom_target(WebKit_MigrateHeaders
-    COMMAND ${CMAKE_COMMAND} -P ${CMAKE_SOURCE_DIR}/Source/cmake/MigrateHeaders.cmake "${_migrate_pairs_file}"
+    COMMAND ${CMAKE_COMMAND} -P ${CMAKE_SOURCE_DIR}/Source/cmake/MigrateHeaders.cmake "${_migrate_pairs_file}" "${_migrate_stamp}"
+    BYPRODUCTS ${_migrate_stamp}
     COMMENT "Migrating WebCore/WebKitLegacy headers into WebKit.framework/{Headers,PrivateHeaders}/"
 )
 add_dependencies(WebKit_MigrateHeaders WebCore_CopyPrivateHeaders WebKitLegacy_CopyHeaders)
 add_dependencies(WebKit WebKit_MigrateHeaders)
+WEBKIT_ADD_CODE_SIGN_INPUTS(WebKit ${_migrate_stamp})
+unset(_migrate_stamp)
 unset(_migrate_pairs_file)
 unset(_migrate_pairs_content)
 unset(_migrate_in_lines)
@@ -2156,9 +2162,8 @@ function(WEBKIT_EMBED_EXTENSION _host_target _ext_name _host_bundle_id)
             "$<TARGET_FILE_DIR:${_host_target}>/Extensions/${_ext_name}.appex")
 
     # The host embeds the extension in POST_BUILD, before signing, so a change
-    # to the extension has to re-sign the host. Call this before the host's
-    # WEBKIT_EXECUTABLE.
-    set(${_host_target}_CODE_SIGN_INPUTS ${${_host_target}_CODE_SIGN_INPUTS} $<TARGET_FILE:${_ext_name}> PARENT_SCOPE)
+    # to the extension has to re-sign the host.
+    WEBKIT_ADD_CODE_SIGN_INPUTS(${_host_target} $<TARGET_FILE:${_ext_name}>)
 endfunction()
 
 function(WEBKIT_DEFINE_IOS_RESOURCES)
@@ -2188,27 +2193,18 @@ function(WEBKIT_DEFINE_IOS_RESOURCES)
 
     WEBKIT_COMPILE_TEXT_EXTRACTION_FILTER_MODEL(${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/WebKit.framework ${WEBKIT_SDK_MODULE_OS})
 
-    add_custom_command(TARGET WebKit POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E make_directory
-            ${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/WebKit.framework/en.lproj
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            ${WEBKIT_DIR}/en.lproj/InfoPlist.strings
-            ${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/WebKit.framework/en.lproj/InfoPlist.strings
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+    WEBKIT_COPY_FILES(WebKit_CopyBundleResources
+        DESTINATION ${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/WebKit.framework
+        FILES
             ${WEBKIT_DIR}/Resources/ResourceLoadStatistics/corePrediction_model
-            ${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/WebKit.framework/corePrediction_model
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different
             ${WEBKIT_DIR}/WebKitSwift/RealityKit/studio_lighting_objectmode_v3.reibl
-            ${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/WebKit.framework/studio_lighting_objectmode_v3.reibl
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different
             ${WEBKIT_DIR}/WebKitSwift/RealityKit/studio_lighting_objectmode_v3_diffmap.ktx
-            ${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/WebKit.framework/studio_lighting_objectmode_v3_diffmap.ktx
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different
             ${WEBKIT_DIR}/WebKitSwift/RealityKit/studio_lighting_objectmode_v3_specmap.ktx
-            ${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/WebKit.framework/studio_lighting_objectmode_v3_specmap.ktx
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different
             ${_wk_assets_staging}/Assets.car
-            ${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/WebKit.framework/Assets.car
+        FLATTENED NO_SYMLINK STAMP)
+    add_dependencies(WebKit WebKit_CopyBundleResources)
+
+    add_custom_command(TARGET WebKit POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E rm -rf
             ${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/WebKit.framework/Resources
         COMMAND ${CMAKE_COMMAND} -E rm -rf
@@ -2257,6 +2253,7 @@ function(WEBKIT_DEFINE_IOS_RESOURCES)
     endforeach ()
     add_custom_target(WebKitIOSSandboxProfiles ALL DEPENDS ${WebKit_SB_FILES})
     add_dependencies(WebKit WebKitIOSSandboxProfiles)
+    WEBKIT_ADD_CODE_SIGN_INPUTS(WebKit ${WebKit_SB_FILES})
 endfunction()
 
 function(WEBKIT_DEFINE_PROCESS_EXTENSIONS)
@@ -2278,6 +2275,7 @@ function(WEBKIT_DEFINE_PROCESS_EXTENSIONS)
         WEBKIT_EXECUTABLE_DECLARE(${_name})
         set(${_name}_SOURCES ${_swift_source})
         add_dependencies(${_name} WebKit)
+        WEBKIT_ADD_CODE_SIGN_INPUTS(${_name} ${_appex_dir}/Info.plist)
 
         set_target_properties(${_name} PROPERTIES
             RUNTIME_OUTPUT_DIRECTORY "${_appex_dir}"
@@ -2522,6 +2520,7 @@ if (WebKit_WEBKITADDITIONS_HEADERS)
         DEPENDS ${WebKit_WEBKITADDITIONS_HEADERS})
     list(APPEND WebKit_DEPENDENCIES WebKit_ReplaceWebKitAdditionsIncludes)
     list(APPEND WebKit_INTERFACE_DEPENDENCIES WebKit_ReplaceWebKitAdditionsIncludes)
+    WEBKIT_ADD_CODE_SIGN_INPUTS(WebKit ${WebKit_WEBKITADDITIONS_HEADERS})
 
     if (USE_HEADER_MAPS)
         # WebKit's own sources are the exception: they have to keep seeing the
@@ -2605,6 +2604,7 @@ foreach (_atom
 endforeach ()
 add_custom_target(WebKit_GenerateAutomationAtoms DEPENDS ${WebKit_AUTOMATION_ATOMS})
 list(APPEND WebKit_DEPENDENCIES WebKit_CopyAutomationProtocol WebKit_GenerateAutomationAtoms)
+WEBKIT_ADD_CODE_SIGN_INPUTS(WebKit ${WebKit_AUTOMATION_ATOMS})
 
 # XPC Services
 
@@ -2658,15 +2658,17 @@ function(WEBKIT_DEFINE_MACOS_RESOURCES)
 
     add_custom_target(WebKitSandboxProfiles ALL DEPENDS ${WebKit_SB_FILES})
     add_dependencies(WebKit WebKitSandboxProfiles)
+    WEBKIT_ADD_CODE_SIGN_INPUTS(WebKit ${WebKit_SB_FILES})
 
-    # FIXME: Compile the nib again when WebContentProcess.xib changes, and make it a LINK_DEPENDS of WebProcess, so that
-    # the .xpc is signed again then.
-    add_custom_command(OUTPUT ${WebKit_XPC_SERVICE_DIR}/com.apple.WebKit.WebContent.xpc/Contents/Resources/WebContentProcess.nib COMMAND
-        ibtool --compile ${WebKit_XPC_SERVICE_DIR}/com.apple.WebKit.WebContent.xpc/Contents/Resources/WebContentProcess.nib ${WEBKIT_DIR}/Resources/WebContentProcess.xib
+    set(_webcontent_nib ${WebKit_XPC_SERVICE_DIR}/com.apple.WebKit.WebContent.xpc/Contents/Resources/WebContentProcess.nib)
+    add_custom_command(OUTPUT ${_webcontent_nib} COMMAND
+        ibtool --compile ${_webcontent_nib} ${WEBKIT_DIR}/Resources/WebContentProcess.xib
+        DEPENDS ${WEBKIT_DIR}/Resources/WebContentProcess.xib
         VERBATIM)
-    add_custom_target(WebContentProcessNib ALL DEPENDS ${WebKit_XPC_SERVICE_DIR}/com.apple.WebKit.WebContent.xpc/Contents/Resources/WebContentProcess.nib)
+    add_custom_target(WebContentProcessNib ALL DEPENDS ${_webcontent_nib})
     # Must be in place before WebProcess links and seals the .xpc.
     add_dependencies(WebProcess WebContentProcessNib)
+    WEBKIT_ADD_CODE_SIGN_INPUTS(WebProcess ${_webcontent_nib})
 
     set(_wk_xcassets
         ${WEBKIT_DIR}/Resources/SafeBrowsing.xcassets
@@ -2692,21 +2694,15 @@ function(WEBKIT_DEFINE_MACOS_RESOURCES)
         VERBATIM)
     add_custom_target(WebKit_Assets DEPENDS ${WebKit_RESOURCES_DIR}/Assets.car)
     add_dependencies(WebKit WebKit_Assets)
+    WEBKIT_ADD_CODE_SIGN_INPUTS(WebKit ${WebKit_RESOURCES_DIR}/Assets.car)
 
     WEBKIT_COMPILE_TEXT_EXTRACTION_FILTER_MODEL(${WebKit_RESOURCES_DIR} macos)
 
-    add_custom_command(OUTPUT ${WebKit_RESOURCES_DIR}/corePrediction_model COMMAND
-        ${CMAKE_COMMAND} -E copy_if_different ${WEBKIT_DIR}/Resources/ResourceLoadStatistics/corePrediction_model ${WebKit_RESOURCES_DIR}/corePrediction_model
-        DEPENDS ${WEBKIT_DIR}/Resources/ResourceLoadStatistics/corePrediction_model
-        VERBATIM)
-    add_custom_target(WebKitCorePredictionModel ALL DEPENDS ${WebKit_RESOURCES_DIR}/corePrediction_model)
-    add_dependencies(WebKit WebKitCorePredictionModel)
-
-    WEBKIT_COPY_FILES(WebKit_CopyLocalizedResources
-        DESTINATION ${WebKit_RESOURCES_DIR}/en.lproj
-        FILES ${WEBKIT_DIR}/en.lproj/InfoPlist.strings
+    WEBKIT_COPY_FILES(WebKitCorePredictionModel
+        DESTINATION ${WebKit_RESOURCES_DIR}
+        FILES ${WEBKIT_DIR}/Resources/ResourceLoadStatistics/corePrediction_model
         FLATTENED NO_SYMLINK)
-    add_dependencies(WebKit WebKit_CopyLocalizedResources)
+    add_dependencies(WebKit WebKitCorePredictionModel)
 
     file(MAKE_DIRECTORY ${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/WebKit.framework/Versions/A/Frameworks)
     file(CREATE_LINK Versions/Current/Frameworks
@@ -2721,10 +2717,24 @@ target_link_options(WebKit PRIVATE
 
 endif ()
 
+# Copy with STAMP on iOS, since iOS revisions before Bug 333346 write this file outside ninja.
+if (NOT WEBKIT_SDK_IS_MACOS)
+    set(_wk_localized_copy_stamp STAMP)
+endif ()
+WEBKIT_COPY_FILES(WebKit_CopyLocalizedResources
+    DESTINATION "${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/WebKit.framework/${WEBKIT_FRAMEWORK_RESOURCES_PATH}en.lproj"
+    FILES ${WEBKIT_DIR}/en.lproj/InfoPlist.strings
+    FLATTENED NO_SYMLINK ${_wk_localized_copy_stamp})
+add_dependencies(WebKit WebKit_CopyLocalizedResources)
+unset(_wk_localized_copy_stamp)
+
 # WebKit.framework/Modules: the module maps, the Swift module and the SwiftUI
 # cross-import declaration.
 set(_webkit_framework_dir "${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/WebKit.framework")
 set(_webkit_modules_dir "${_webkit_framework_dir}/${WEBKIT_FRAMEWORK_VERSION_PATH}Modules")
+set(_webkit_module_maps
+    "${_webkit_modules_dir}/module.modulemap"
+    "${_webkit_modules_dir}/module.private.modulemap")
 file(MAKE_DIRECTORY "${_webkit_framework_dir}")
 if (WEBKIT_FRAMEWORK_VERSION_PATH)
     file(CREATE_LINK "Versions/Current/Modules" "${_webkit_framework_dir}/Modules" SYMBOLIC)
@@ -2795,12 +2805,10 @@ add_custom_command(
     COMMENT "Preprocessing ${_modulemap_platform}_Private.modulemap"
     VERBATIM
 )
-add_custom_target(WebKit_CopyModules DEPENDS
-    "${_webkit_modules_dir}/module.modulemap"
-    "${_webkit_modules_dir}/module.private.modulemap"
-)
+add_custom_target(WebKit_CopyModules DEPENDS ${_webkit_module_maps})
 # WebKit's own Swift compile loads the private module map from the framework.
 list(APPEND WebKit_DEPENDENCIES WebKit_CopyModules)
+WEBKIT_ADD_CODE_SIGN_INPUTS(WebKit ${_webkit_module_maps})
 
 # Stage WebKit's Swift module via a tracked add_custom_command so ninja replays
 # the copies whenever the staged files go missing. POST_BUILD on the dylib link
@@ -2831,7 +2839,7 @@ add_custom_command(
 # The staging command depends on WebKit's Swift module, so this target must not
 # be added to WebKit_DEPENDENCIES; ALL is what gets it built.
 add_custom_target(WebKit_StageSwiftModule ALL DEPENDS ${_webkit_staged_swiftmodule_artifacts})
-list(APPEND WebKit_CODE_SIGN_INPUTS ${_webkit_staged_swiftmodule_artifacts})
+WEBKIT_ADD_CODE_SIGN_INPUTS(WebKit ${_webkit_staged_swiftmodule_artifacts})
 
 add_custom_command(
     OUTPUT "${_webkit_modules_dir}/WebKit.swiftcrossimport/SwiftUI.swiftoverlay"
@@ -2844,5 +2852,6 @@ add_custom_command(
 add_custom_target(WebKit_SwiftCrossImport ALL DEPENDS
     "${_webkit_modules_dir}/WebKit.swiftcrossimport/SwiftUI.swiftoverlay")
 add_dependencies(WebKit WebKit_SwiftCrossImport)
+WEBKIT_ADD_CODE_SIGN_INPUTS(WebKit "${_webkit_modules_dir}/WebKit.swiftcrossimport/SwiftUI.swiftoverlay")
 
 add_subdirectory(${WEBKIT_DIR}/_WebKit_SwiftUI)

@@ -75,11 +75,7 @@ set_target_properties(MobileMiniBrowser PROPERTIES
     MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_BINARY_DIR}/Info.plist
 )
 # The bundle's signature covers its Info.plist and resources.
-set(MobileMiniBrowser_CODE_SIGN_INPUTS ${_compiled_storyboards} ${CMAKE_CURRENT_BINARY_DIR}/Info.plist)
-foreach (_resource IN LISTS MobileMiniBrowser_RESOURCES)
-    get_filename_component(_name ${_resource} NAME)
-    list(APPEND MobileMiniBrowser_CODE_SIGN_INPUTS ${_resources_dir}/${_name})
-endforeach ()
+WEBKIT_ADD_CODE_SIGN_INPUTS(MobileMiniBrowser ${_compiled_storyboards} ${CMAKE_CURRENT_BINARY_DIR}/Info.plist)
 if (WEBKIT_SDK_IS_MACCATALYST)
     foreach (_service IN ITEMS WebProcess NetworkProcess GPUProcess)
         set_property(TARGET MobileMiniBrowser APPEND PROPERTY LINK_DEPENDS $<TARGET_FILE:${_service}>)

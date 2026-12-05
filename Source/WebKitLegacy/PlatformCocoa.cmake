@@ -1114,8 +1114,6 @@ if (NOT EXISTS "${_wkl_fw}/PrivateHeaders")
                      "${_wkl_fw}/PrivateHeaders" SYMBOLIC)
 endif ()
 
-configure_file(${WEBKITLEGACY_DIR}/Modules/WebKitLegacy.modulemap
-               ${_wkl_fw}/Modules/module.modulemap COPYONLY)
 set(_wkl_modulemap_body "")
 foreach (_file ${WebKitLegacy_LEGACY_FORWARDING_HEADERS_FILES})
     get_filename_component(_name "${_file}" NAME)
@@ -1125,11 +1123,18 @@ foreach (_file ${WebKitLegacy_LEGACY_FORWARDING_HEADERS_FILES})
     string(APPEND _wkl_modulemap_body "    header \"${_name}\"\n")
 endforeach ()
 string(APPEND _wkl_modulemap_body "    header \"WorkAround173516139.h\"\n")
-file(WRITE ${_wkl_fw}/Modules/module.private.modulemap
+set(_wkl_private_modulemap_staged ${CMAKE_CURRENT_BINARY_DIR}/WebKitLegacy-module.private.modulemap)
+file(CONFIGURE OUTPUT ${_wkl_private_modulemap_staged} @ONLY CONTENT
 "framework module WebKitLegacy [system] {
 ${_wkl_modulemap_body}    export *
 }
 ")
+WEBKIT_COPY_MODULE_MAPS(WebKitLegacy_CopyModules ${_wkl_fw}/Modules STAMP
+    PUBLIC ${WEBKITLEGACY_DIR}/Modules/WebKitLegacy.modulemap
+    PRIVATE ${_wkl_private_modulemap_staged})
+add_dependencies(WebKitLegacy WebKitLegacy_CopyModules)
+list(APPEND WebKitLegacy_INTERFACE_DEPENDENCIES WebKitLegacy_CopyModules)
+unset(_wkl_private_modulemap_staged)
 unset(_wkl_modulemap_body)
 configure_file(${WEBKITLEGACY_DIR}/Modules/WorkAround173516139.h
                ${WebKitLegacy_FRAMEWORK_HEADERS_DIR}/WebKitLegacy/WorkAround173516139.h
@@ -1211,6 +1216,7 @@ foreach (_xib IN LISTS WebKitLegacy_XIBS)
 endforeach ()
 add_custom_target(WebKitLegacy_CompileXIBs DEPENDS ${WebKitLegacy_NIBS})
 add_dependencies(WebKitLegacy WebKitLegacy_CompileXIBs)
+WEBKIT_ADD_CODE_SIGN_INPUTS(WebKitLegacy ${WebKitLegacy_NIBS})
 
 
 # WebKit reexports WebKitLegacy, so the legacy ObjC API is part of WebKit's

@@ -1,5 +1,6 @@
-# Usage: cmake -P MigrateHeaders.cmake <pairs-file>
+# Usage: cmake -P MigrateHeaders.cmake <pairs-file> <stamp-file>
 #   <pairs-file> contains one "src|dst" pair per line.
+#   <stamp-file> is touched whenever a stub is written, and left alone otherwise.
 #
 # For each pair, write a forwarding stub at <dst> containing
 #   #import <WebKitLegacy/<basename>.h>
@@ -11,6 +12,8 @@
 # diagnostic marker; it is not copied.
 
 file(STRINGS "${CMAKE_ARGV3}" _pairs)
+set(_stamp "${CMAKE_ARGV4}")
+set(_changed FALSE)
 foreach (_pair IN LISTS _pairs)
     if (NOT _pair)
         continue ()
@@ -30,5 +33,9 @@ foreach (_pair IN LISTS _pairs)
         # symlink chain back into the source tree and overwrite the real header.
         file(REMOVE "${_dst}")
         file(WRITE "${_dst}" "${_stub_content}")
+        set(_changed TRUE)
     endif ()
 endforeach ()
+if (_changed OR NOT EXISTS "${_stamp}")
+    file(TOUCH "${_stamp}")
+endif ()

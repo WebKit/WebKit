@@ -92,10 +92,10 @@ add_dependencies(_WebKit_SwiftUI WebKit WebKit_StageSwiftModule WebKit_CopyModul
 # Stage the swiftmodule inside the framework under the target triple, the layout
 # the Swift importer expects when it resolves the overlay.
 set(_swiftui_module_dir "${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/_WebKit_SwiftUI.framework/${WEBKIT_FRAMEWORK_VERSION_PATH}Modules/_WebKit_SwiftUI.swiftmodule")
-set(_WebKit_SwiftUI_CODE_SIGN_INPUTS "")
+set(_swiftui_staged_swiftmodule_artifacts "")
 set(_swiftui_stage_swiftmodule_commands "")
 foreach (_ext IN ITEMS swiftmodule swiftdoc abi.json)
-    list(APPEND _WebKit_SwiftUI_CODE_SIGN_INPUTS "${_swiftui_module_dir}/${WEBKIT_SWIFT_MODULE_TRIPLE}.${_ext}")
+    list(APPEND _swiftui_staged_swiftmodule_artifacts "${_swiftui_module_dir}/${WEBKIT_SWIFT_MODULE_TRIPLE}.${_ext}")
     list(APPEND _swiftui_stage_swiftmodule_commands
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
             "${CMAKE_CURRENT_BINARY_DIR}/_WebKit_SwiftUI.${_ext}"
@@ -103,13 +103,14 @@ foreach (_ext IN ITEMS swiftmodule swiftdoc abi.json)
     )
 endforeach ()
 add_custom_command(
-    OUTPUT ${_WebKit_SwiftUI_CODE_SIGN_INPUTS}
+    OUTPUT ${_swiftui_staged_swiftmodule_artifacts}
     DEPENDS "${CMAKE_CURRENT_BINARY_DIR}/_WebKit_SwiftUI.swiftmodule"
     COMMAND ${CMAKE_COMMAND} -E make_directory "${_swiftui_module_dir}"
     ${_swiftui_stage_swiftmodule_commands}
     VERBATIM
 )
-add_custom_target(_WebKit_SwiftUI_StageSwiftModule ALL DEPENDS ${_WebKit_SwiftUI_CODE_SIGN_INPUTS})
+add_custom_target(_WebKit_SwiftUI_StageSwiftModule ALL DEPENDS ${_swiftui_staged_swiftmodule_artifacts})
+WEBKIT_ADD_CODE_SIGN_INPUTS(_WebKit_SwiftUI ${_swiftui_staged_swiftmodule_artifacts})
 
 WEBKIT_FRAMEWORK(_WebKit_SwiftUI)
 WEBKIT_RAISE_SWIFT_NINJA_PRIORITY(_WebKit_SwiftUI)

@@ -243,6 +243,9 @@ if (USE_FRAMEWORK_BUNDLES)
     )
 endif ()
 
+# WebInspectorUI reads InspectorBackendCommands.js from JavaScriptCore_SCRIPTS_DIR.
+list(APPEND JavaScriptCore_SCRIPTS_SOURCES ${JavaScriptCore_DERIVED_SOURCES_DIR}/inspector/InspectorBackendCommands.js)
+
 # The directory flattening performed below mirrors what the Mac port does with private headers.
 
 foreach (_file ${JavaScriptCore_SCRIPTS_SOURCES})

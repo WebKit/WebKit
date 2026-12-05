@@ -22,8 +22,9 @@ for my $i (0 .. $#ARGV) {
 if (grep({ /^-t/ || /^--version$/ } @ARGV)) {
     # CMake ends every generate with "<make program> -C <build dir> -t restat ...".
     # It used to run "-t cleandead" around there too, but no longer does, so do it
-    # ourselves. Restatting afterwards then fixes up the
-    # log entries for whatever we just removed.
+    # ourselves, and then recompact while the removed files are still missing so
+    # ninja drops their log entries. Otherwise a file written there outside ninja
+    # later, like by an older revision's configure, is removed by the next cleandead.
     my ($toolIndex) = grep({ $ARGV[$_] eq '-t' } 0 .. $#ARGV);
     my $isRestat = defined($toolIndex) && ($ARGV[$toolIndex + 1] // '') eq 'restat';
 
@@ -46,6 +47,8 @@ if (grep({ /^-t/ || /^--version$/ } @ARGV)) {
                 print($tty $message);
                 close($tty);
             }
+        } else {
+            `"$ninja" $dirArg -t recompact 2>&1`;
         }
     }
     exec($ninja, @ARGV);

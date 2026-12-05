@@ -110,6 +110,7 @@ if (APPLE)
         # macOS uses a versioned bundle (Versions/A/ + Versions/Current/
         # symlinks); other platforms are flat.
         set(WEBKIT_FRAMEWORK_VERSION_PATH "Versions/A/")
+        set(WEBKIT_FRAMEWORK_RESOURCES_PATH "Versions/A/Resources/")
     endif ()
 
     set(JavaScriptCore_HEADERS_DIR         "${CMAKE_BINARY_DIR}/JavaScriptCore.framework/${WEBKIT_FRAMEWORK_VERSION_PATH}Headers")

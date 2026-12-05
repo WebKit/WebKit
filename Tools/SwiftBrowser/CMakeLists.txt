@@ -99,7 +99,7 @@ set_target_properties(SwiftBrowser PROPERTIES
     Swift_MODULE_NAME SwiftBrowser
 )
 # The bundle's signature covers its Info.plist and resources.
-set(SwiftBrowser_CODE_SIGN_INPUTS ${CMAKE_CURRENT_BINARY_DIR}/Info.plist ${SwiftBrowser_Resources_Directory}/Assets.car)
+WEBKIT_ADD_CODE_SIGN_INPUTS(SwiftBrowser ${CMAKE_CURRENT_BINARY_DIR}/Info.plist ${SwiftBrowser_Resources_Directory}/Assets.car)
 if (NOT WEBKIT_PLATFORM_MAC)
     set_target_properties(SwiftBrowser PROPERTIES
         CODE_SIGN_BUNDLE "$<TARGET_BUNDLE_DIR:SwiftBrowser>")

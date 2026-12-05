@@ -1681,14 +1681,12 @@ WEBKIT_PROCESS_INFO_PLIST(${WEBCORE_DIR}/Info.plist ${CMAKE_CURRENT_BINARY_DIR}/
 
 if (WEBKIT_SDK_IS_MACOS)
 
-set(WebCore_LOCALIZED_RESOURCES_DIR "${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/WebCore.framework/Versions/A/Resources/en.lproj")
-WEBKIT_COPY_FILES(WebCore_CopyLocalizedResources
-    DESTINATION "${WebCore_LOCALIZED_RESOURCES_DIR}"
-    FILES
-        ${WEBCORE_DIR}/en.lproj/Localizable.stringsdict
-        ${WEBCORE_DIR}/en.lproj/modern-media-controls-localized-strings.js
-    FLATTENED NO_SYMLINK)
-add_dependencies(WebCore WebCore_CopyLocalizedResources)
+set(WebCore_RESOURCES_DIR "${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/WebCore.framework/Versions/A/Resources")
+set(WebCore_LOCALIZED_RESOURCES_DIR "${WebCore_RESOURCES_DIR}/en.lproj")
+set(WebCore_LOCALIZED_RESOURCES
+    ${WEBCORE_DIR}/en.lproj/Localizable.stringsdict
+    ${WEBCORE_DIR}/en.lproj/modern-media-controls-localized-strings.js
+)
 
 # Localizable.strings for copyLocalizedString(), with the WebKitAdditions strings
 # appended, like Xcode's "Concatenate and Copy Localizable.strings" build phase.
@@ -1717,6 +1715,7 @@ add_custom_command(
     VERBATIM)
 add_custom_target(WebCore_CopyLocalizableStrings DEPENDS ${WebCore_LOCALIZED_RESOURCES_DIR}/Localizable.strings)
 add_dependencies(WebCore WebCore_CopyLocalizableStrings)
+WEBKIT_ADD_CODE_SIGN_INPUTS(WebCore ${WebCore_LOCALIZED_RESOURCES_DIR}/Localizable.strings)
 
 # Copy the proper resources over, mirroring Xcode's Resources build phase.
 # Listed explicitly (rather than globbed) so null builds stay clean.
@@ -1743,42 +1742,6 @@ set(WebCore_BUNDLE_RESOURCES
     ${WEBCORE_DIR}/Resources/textAreaResizeCorner@2x.png
     ${WEBCORE_DIR}/page/QuirkTable.json
 )
-WEBKIT_COPY_FILES(WebCore_CopyBundleResources
-    DESTINATION "${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/WebCore.framework/Versions/A/Resources"
-    FILES ${WebCore_BUNDLE_RESOURCES}
-    FLATTENED NO_SYMLINK)
-add_dependencies(WebCore WebCore_CopyBundleResources)
-
-WEBKIT_COPY_FILES(WebCore_CopyAudioResources
-    DESTINATION "${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/WebCore.framework/Versions/A/Resources/audio"
-    FILES ${WEBCORE_DIR}/platform/audio/resources/Composite.wav
-    FLATTENED NO_SYMLINK)
-add_dependencies(WebCore WebCore_CopyAudioResources)
-
-# Stage the in-tree WebCore module maps into the framework bundle so the Swift
-# Clang importer finds them as real modules via -F (as JavaScriptCore does, and
-# as iOS does below). -import-underlying-module needs the public one.
-if (SWIFT_REQUIRED)
-    set(_webcore_modules_dir "${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/WebCore.framework/Versions/A/Modules")
-    add_custom_command(
-        OUTPUT "${_webcore_modules_dir}/module.modulemap"
-        COMMAND ${CMAKE_COMMAND} -E make_directory "${_webcore_modules_dir}"
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            "${WEBCORE_DIR}/WebCore.modulemap" "${_webcore_modules_dir}/module.modulemap"
-        MAIN_DEPENDENCY "${WEBCORE_DIR}/WebCore.modulemap"
-        VERBATIM)
-    add_custom_command(
-        OUTPUT "${_webcore_modules_dir}/module.private.modulemap"
-        COMMAND ${CMAKE_COMMAND} -E make_directory "${_webcore_modules_dir}"
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            "${WEBCORE_DIR}/WebCore_Private.modulemap" "${_webcore_modules_dir}/module.private.modulemap"
-        MAIN_DEPENDENCY "${WEBCORE_DIR}/WebCore_Private.modulemap"
-        VERBATIM)
-    add_custom_target(WebCore_CopyPrivateModuleMap ALL DEPENDS
-        "${_webcore_modules_dir}/module.modulemap"
-        "${_webcore_modules_dir}/module.private.modulemap")
-    add_dependencies(WebCore WebCore_CopyPrivateModuleMap)
-endif ()
 
 # Modern media controls button icons. RenderThemeCocoa::mediaControlsImageDataForIconNameAndType
 # loads these at runtime from WebCore.framework/Resources/modern-media-controls/images/<name>.<type>;
@@ -1886,54 +1849,81 @@ endif ()
 else ()
 
 set(_wc_fw "${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/WebCore.framework")
+set(WebCore_RESOURCES_DIR "${_wc_fw}")
+# Copy the resources and module maps with STAMP, since iOS revisions before Bug 333346 write them outside ninja.
+set(_wc_copy_stamp STAMP)
 if (WEBKIT_SDK_IS_WATCHOS)
     set(_wc_media_controls_images watchOS)
 else ()
     set(_wc_media_controls_images iOS)
 endif ()
 
-add_custom_command(TARGET WebCore POST_BUILD
-    # FIXME: Replace all of these with WEBCORE_COPY_FILES so that ninja can
-    # track their dependencies and clean them up. Should be expressible with
-    # rdar://188725492.
-    COMMAND ${CMAKE_COMMAND} -E copy_directory "${WEBCORE_DIR}/en.lproj" "${_wc_fw}/en.lproj"
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different
-        "${WEBCORE_DIR}/Resources/ContentFilterBlockedPage.html"
-        "${WEBCORE_DIR}/Resources/linearSRGB.icc"
-        "${WEBCORE_DIR}/Resources/ListButtonArrow.png"
-        "${WEBCORE_DIR}/Resources/ListButtonArrow@2x.png"
-        "${WEBCORE_DIR}/Resources/missingImage.png"
-        "${WEBCORE_DIR}/Resources/missingImage@2x.png"
-        "${WEBCORE_DIR}/Resources/missingImage@3x.png"
-        "${WEBCORE_DIR}/Resources/modelDefaultDiffuseData"
-        "${WEBCORE_DIR}/Resources/modelDefaultSpecularData"
-        "${WEBCORE_DIR}/Resources/textAreaResizeCorner.png"
-        "${WEBCORE_DIR}/Resources/textAreaResizeCorner@2x.png"
-        "${WEBCORE_DIR}/page/QuirkTable.json"
-        "${_wc_fw}/"
-    COMMAND ${CMAKE_COMMAND} -E make_directory "${_wc_fw}/audio"
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different
-        "${WEBCORE_DIR}/platform/audio/resources/Composite.wav"
-        "${_wc_fw}/audio/"
-    COMMAND ${CMAKE_COMMAND} -E copy_directory
-        "${WEBCORE_DIR}/Modules/modern-media-controls"
-        "${_wc_fw}/modern-media-controls"
-    # The controls load their images from images/, which Xcode populates with this platform's set.
-    # FIXME: Instead of copying the entire directory and then deleting, we
-    # should only copy what we need.
-    COMMAND ${CMAKE_COMMAND} -E rm -rf "${_wc_fw}/modern-media-controls/images"
-    COMMAND ${CMAKE_COMMAND} -E copy_directory
-        "${WEBCORE_DIR}/Modules/modern-media-controls/images/${_wc_media_controls_images}"
-        "${_wc_fw}/modern-media-controls/images"
-    COMMAND ${CMAKE_COMMAND} -E rm -rf "${_wc_fw}/Resources"
-    COMMENT "Installing WebCore.framework resources (flat iOS layout)")
+set(WebCore_LOCALIZED_RESOURCES
+    ${WEBCORE_DIR}/en.lproj/Localizable.strings
+    ${WEBCORE_DIR}/en.lproj/Localizable.stringsdict
+    ${WEBCORE_DIR}/en.lproj/modern-media-controls-localized-strings.js
+)
 
-configure_file("${WEBCORE_DIR}/WebCore.modulemap"
-               "${_wc_fw}/Modules/module.modulemap" COPYONLY)
-configure_file("${WEBCORE_DIR}/WebCore_Private.modulemap"
-               "${_wc_fw}/Modules/module.private.modulemap" COPYONLY)
+set(WebCore_BUNDLE_RESOURCES
+    ${WEBCORE_DIR}/Resources/ContentFilterBlockedPage.html
+    ${WEBCORE_DIR}/Resources/linearSRGB.icc
+    ${WEBCORE_DIR}/Resources/ListButtonArrow.png
+    ${WEBCORE_DIR}/Resources/ListButtonArrow@2x.png
+    ${WEBCORE_DIR}/Resources/missingImage.png
+    ${WEBCORE_DIR}/Resources/missingImage@2x.png
+    ${WEBCORE_DIR}/Resources/missingImage@3x.png
+    ${WEBCORE_DIR}/Resources/modelDefaultDiffuseData
+    ${WEBCORE_DIR}/Resources/modelDefaultSpecularData
+    ${WEBCORE_DIR}/Resources/textAreaResizeCorner.png
+    ${WEBCORE_DIR}/Resources/textAreaResizeCorner@2x.png
+    ${WEBCORE_DIR}/page/QuirkTable.json
+)
+
+# The controls load their images from images/, which Xcode populates with this platform's set.
+WEBKIT_COPY_DIRECTORY(WebCore_CopyModernMediaControls
+    SOURCE "${WEBCORE_DIR}/Modules/modern-media-controls"
+    DESTINATION "${_wc_fw}/modern-media-controls"
+    EXCLUDE images)
+add_dependencies(WebCore WebCore_CopyModernMediaControls)
+WEBKIT_COPY_DIRECTORY(WebCore_CopyModernMediaControlsImages
+    SOURCE "${WEBCORE_DIR}/Modules/modern-media-controls/images/${_wc_media_controls_images}"
+    DESTINATION "${_wc_fw}/modern-media-controls/images")
+add_dependencies(WebCore WebCore_CopyModernMediaControlsImages)
+
+add_custom_command(TARGET WebCore POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E rm -rf "${_wc_fw}/Resources"
+    COMMENT "Removing WebCore.framework/Resources (flat iOS layout)")
 
 endif ()
+
+# The Swift Clang importer finds WebCore and WebCore_Private as modules via -F only with these in the bundle.
+if (SWIFT_REQUIRED OR NOT WEBKIT_SDK_IS_MACOS)
+    WEBKIT_COPY_MODULE_MAPS(WebCore_CopyModules
+        "${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/WebCore.framework/${WEBKIT_FRAMEWORK_VERSION_PATH}Modules"
+        PUBLIC "${WEBCORE_DIR}/WebCore.modulemap"
+        PRIVATE "${WEBCORE_DIR}/WebCore_Private.modulemap"
+        ${_wc_copy_stamp})
+    add_dependencies(WebCore WebCore_CopyModules)
+endif ()
+
+WEBKIT_COPY_FILES(WebCore_CopyLocalizedResources
+    DESTINATION "${WebCore_RESOURCES_DIR}/en.lproj"
+    FILES ${WebCore_LOCALIZED_RESOURCES}
+    FLATTENED NO_SYMLINK ${_wc_copy_stamp})
+add_dependencies(WebCore WebCore_CopyLocalizedResources)
+
+WEBKIT_COPY_FILES(WebCore_CopyBundleResources
+    DESTINATION "${WebCore_RESOURCES_DIR}"
+    FILES ${WebCore_BUNDLE_RESOURCES}
+    FLATTENED NO_SYMLINK ${_wc_copy_stamp})
+add_dependencies(WebCore WebCore_CopyBundleResources)
+
+WEBKIT_COPY_FILES(WebCore_CopyAudioResources
+    DESTINATION "${WebCore_RESOURCES_DIR}/audio"
+    FILES ${WEBCORE_DIR}/platform/audio/resources/Composite.wav
+    FLATTENED NO_SYMLINK ${_wc_copy_stamp})
+add_dependencies(WebCore WebCore_CopyAudioResources)
+unset(_wc_copy_stamp)
 
 if (WEBKIT_SDK_IS_IOS_FAMILY)
 

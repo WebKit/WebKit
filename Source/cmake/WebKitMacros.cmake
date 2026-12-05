@@ -874,6 +874,35 @@ function(_WEBKIT_ADD_CODE_SIGN _target)
         list(APPEND _arg_DEPENDS ${_entitlements_path})
     endif ()
 
+    # Inputs registered with WEBKIT_ADD_CODE_SIGN_INPUTS() and the copy helpers, whenever that happens.
+    set(_input_keys ${_target})
+    get_target_property(_output_name ${_target} OUTPUT_NAME)
+    if (NOT _output_name)
+        set(_output_name ${_target})
+    endif ()
+    get_target_property(_target_type ${_target} TYPE)
+    get_target_property(_is_app ${_target} MACOSX_BUNDLE)
+    get_target_property(_is_loadable_bundle ${_target} BUNDLE)
+    if (_is_framework)
+        list(APPEND _input_keys ${_output_name}.framework)
+    elseif (_sign_bundle AND NOT _sign_bundle MATCHES "\\$<")
+        get_filename_component(_bundle_name "${_sign_bundle}" NAME)
+        list(APPEND _input_keys ${_bundle_name})
+    elseif (_is_app AND _target_type STREQUAL "EXECUTABLE")
+        list(APPEND _input_keys ${_output_name}.app)
+    elseif (_is_loadable_bundle AND _target_type STREQUAL "MODULE_LIBRARY")
+        get_target_property(_bundle_extension ${_target} BUNDLE_EXTENSION)
+        if (NOT _bundle_extension)
+            set(_bundle_extension bundle)
+        endif ()
+        list(APPEND _input_keys ${_output_name}.${_bundle_extension})
+    endif ()
+    foreach (_key IN LISTS _input_keys)
+        _WEBKIT_CODE_SIGN_INPUTS_PROPERTY(_property ${_key})
+        list(APPEND _arg_DEPENDS "$<TARGET_GENEX_EVAL:WebKitCodeSignInputs,$<TARGET_PROPERTY:WebKitCodeSignInputs,${_property}>>")
+    endforeach ()
+    set_property(GLOBAL APPEND PROPERTY _WEBKIT_CODE_SIGNED_TARGETS ${_target})
+
     # Info.plist changes break the signature.
     get_target_property(_info_plist ${_target} MACOSX_FRAMEWORK_INFO_PLIST)
     if (_info_plist)
@@ -886,7 +915,6 @@ function(_WEBKIT_ADD_CODE_SIGN _target)
         endif ()
     endif ()
 
-    get_target_property(_target_type ${_target} TYPE)
     if (NOT _is_framework)
         # Executables and dylibs have no "sign last" ordering constraint (unlike a
         # framework, which must sign after its embedded bundles). Attach the
@@ -905,9 +933,9 @@ function(_WEBKIT_ADD_CODE_SIGN _target)
             VERBATIM
             COMMENT "Code signing ${_target}")
         # A POST_BUILD command only re-runs when the target relinks, so make a
-        # change to any signing input, like the entitlements or the
-        # ${_target}_CODE_SIGN_INPUTS, force a relink; otherwise the binary
-        # would stay signed with the stale inputs.
+        # change to any signing input, like the entitlements or the inputs
+        # registered with WEBKIT_ADD_CODE_SIGN_INPUTS(), force a relink; otherwise
+        # the binary would stay signed with the stale inputs.
         if (_arg_DEPENDS)
             set_property(TARGET ${_target} APPEND PROPERTY
                 LINK_DEPENDS ${_arg_DEPENDS})
@@ -952,6 +980,70 @@ function(_WEBKIT_ADD_CODE_SIGN _target)
     add_custom_target(${_target}_CodeSign ALL DEPENDS ${_codesign_stamp} ${_link_stamp})
     add_dependencies(${_target}_CodeSign ${_target})
     set_target_properties(${_target} PROPERTIES LINK_STAMP ${_link_stamp})
+endfunction()
+
+# Signing inputs live in WebKitCodeSignInputs properties keyed by target or bundle name, read at generate time.
+function(_WEBKIT_CODE_SIGN_INPUTS_PROPERTY _out_var _key)
+    if (NOT TARGET WebKitCodeSignInputs)
+        add_library(WebKitCodeSignInputs INTERFACE)
+    endif ()
+    string(MAKE_C_IDENTIFIER "${_key}" _id)
+    set(${_out_var} WEBKIT_CODE_SIGN_INPUTS_${_id} PARENT_SCOPE)
+endfunction()
+
+# Sets _out_var to the name of the innermost bundle containing _dir, or to an empty string.
+function(_WEBKIT_INNERMOST_BUNDLE _out_var _dir)
+    string(REGEX MATCHALL "[^/]+\\.(framework|xpc|appex|app|bundle)/" _bundles "${_dir}/")
+    set(_bundle "")
+    if (_bundles)
+        list(GET _bundles -1 _bundle)
+        string(REGEX REPLACE "/$" "" _bundle "${_bundle}")
+    endif ()
+    set(${_out_var} "${_bundle}" PARENT_SCOPE)
+endfunction()
+
+# Makes the files written into _dir signing inputs of the innermost bundle containing _dir, if any.
+function(_WEBKIT_ADD_BUNDLE_CODE_SIGN_INPUTS _dir)
+    _WEBKIT_INNERMOST_BUNDLE(_bundle "${_dir}")
+    if (NOT APPLE OR NOT _bundle)
+        return ()
+    endif ()
+    _WEBKIT_CODE_SIGN_INPUTS_PROPERTY(_property ${_bundle})
+    set_property(TARGET WebKitCodeSignInputs APPEND PROPERTY ${_property} ${ARGN})
+endfunction()
+
+# Adds signing inputs that no copy helper writes, from any directory and before or after the target is signed.
+function(WEBKIT_ADD_CODE_SIGN_INPUTS _target)
+    if (NOT APPLE)
+        return ()
+    endif ()
+    _WEBKIT_CODE_SIGN_INPUTS_PROPERTY(_property ${_target})
+    set_property(TARGET WebKitCodeSignInputs APPEND PROPERTY ${_property} ${ARGN})
+    get_property(_deferred GLOBAL PROPERTY _WEBKIT_CODE_SIGN_INPUT_TARGETS SET)
+    if (NOT _deferred)
+        cmake_language(DEFER DIRECTORY "${CMAKE_SOURCE_DIR}" CALL _WEBKIT_CHECK_CODE_SIGN_INPUT_TARGETS)
+    endif ()
+    set_property(GLOBAL APPEND PROPERTY _WEBKIT_CODE_SIGN_INPUT_TARGETS ${_target})
+endfunction()
+
+# Stops configuring if WEBKIT_ADD_CODE_SIGN_INPUTS() named a target that is never signed, which would drop its inputs.
+function(_WEBKIT_CHECK_CODE_SIGN_INPUT_TARGETS)
+    get_property(_targets GLOBAL PROPERTY _WEBKIT_CODE_SIGN_INPUT_TARGETS)
+    get_property(_signed_targets GLOBAL PROPERTY _WEBKIT_CODE_SIGNED_TARGETS)
+    list(REMOVE_DUPLICATES _targets)
+    foreach (_target IN LISTS _targets)
+        if (_target IN_LIST _signed_targets)
+            continue ()
+        endif ()
+        if (TARGET ${_target})
+            get_target_property(_skip_codesign ${_target} SKIP_CODESIGN)
+            get_target_property(_type ${_target} TYPE)
+            if (_skip_codesign OR NOT _type MATCHES "^(SHARED_LIBRARY|MODULE_LIBRARY|EXECUTABLE)$")
+                continue ()
+            endif ()
+        endif ()
+        message(FATAL_ERROR "WEBKIT_ADD_CODE_SIGN_INPUTS(${_target}): ${_target} is not signed by WEBKIT_FRAMEWORK(), WEBKIT_LIBRARY() or WEBKIT_EXECUTABLE()")
+    endforeach ()
 endfunction()
 
 macro(_WEBKIT_TARGET_INTERFACE _target)
@@ -1135,13 +1227,19 @@ function(_WEBKIT_REMOVE_STALE_INSTALLED_FILES target_name)
     file(WRITE "${manifest}" "${contents}\n")
 endfunction()
 
+# STAMP makes each copy's ninja output a stamp file rather than the copy, so `ninja -t cleandead` in a
+# revision that writes those destinations outside ninja leaves them alone. It requires NO_SYMLINK.
 function(WEBKIT_COPY_FILES target_name)
-    set(options FLATTENED NO_SYMLINK)
+    set(options FLATTENED NO_SYMLINK STAMP)
     set(oneValueArgs DESTINATION)
     set(multiValueArgs FILES COMMAND)
     cmake_parse_arguments(opt "${options}" "${oneValueArgs}" "${multiValueArgs}" ${ARGN})
+    if (opt_STAMP AND APPLE AND NOT opt_NO_SYMLINK AND NOT opt_COMMAND)
+        message(FATAL_ERROR "WEBKIT_COPY_FILES(${target_name}): STAMP requires NO_SYMLINK")
+    endif ()
     set(files ${opt_FILES})
     set(dst_files)
+    set(outputs)
 
     foreach (file IN LISTS files)
         if (IS_ABSOLUTE ${file})
@@ -1172,19 +1270,41 @@ function(WEBKIT_COPY_FILES target_name)
         else ()
             set(command ${CMAKE_COMMAND} -E copy_if_different)
         endif ()
-        add_custom_command(OUTPUT ${dst_file}
-            COMMAND ${command} ${src_file} ${dst_file}
-            MAIN_DEPENDENCY ${src_file}
-            VERBATIM
-        )
+        if (opt_STAMP)
+            file(RELATIVE_PATH stamp_name "${opt_DESTINATION}" "${dst_file}")
+            set(output "${CMAKE_CURRENT_BINARY_DIR}/${target_name}-stamps/${stamp_name}.stamp")
+            add_custom_command(OUTPUT ${output}
+                COMMAND ${CMAKE_COMMAND} -E make_directory ${opt_DESTINATION}
+                COMMAND ${command} ${src_file} ${dst_file}
+                COMMAND ${CMAKE_COMMAND} -E touch ${output}
+                MAIN_DEPENDENCY ${src_file}
+                VERBATIM
+            )
+        else ()
+            set(output ${dst_file})
+            add_custom_command(OUTPUT ${dst_file}
+                COMMAND ${command} ${src_file} ${dst_file}
+                MAIN_DEPENDENCY ${src_file}
+                VERBATIM
+            )
+        endif ()
         list(APPEND dst_files ${dst_file})
+        list(APPEND outputs ${output})
     endforeach ()
-    _WEBKIT_ADD_SYMLINK_COMMANDS(dst_files "${link_srcs}" "${link_dsts}")
+    set(symlink_dsts)
+    _WEBKIT_ADD_SYMLINK_COMMANDS(symlink_dsts "${link_srcs}" "${link_dsts}")
+    list(APPEND dst_files ${symlink_dsts})
+    list(APPEND outputs ${symlink_dsts})
     _WEBKIT_REMOVE_STALE_INSTALLED_FILES(${target_name} ${dst_files})
-    add_custom_target(${target_name} ALL DEPENDS ${dst_files})
+    add_custom_target(${target_name} ALL DEPENDS ${outputs})
+    _WEBKIT_ADD_BUNDLE_CODE_SIGN_INPUTS("${opt_DESTINATION}" ${outputs})
 endfunction()
 
 function(WEBKIT_SYMLINK_FILES target_name)
+    if (APPLE)
+        WEBKIT_COPY_FILES(${target_name} ${ARGN})
+        return ()
+    endif ()
     set(options FLATTENED)
     set(oneValueArgs DESTINATION)
     set(multiValueArgs FILES)
@@ -1207,11 +1327,7 @@ function(WEBKIT_SYMLINK_FILES target_name)
             file(MAKE_DIRECTORY ${opt_DESTINATION}/${file_dir})
             set(dst_file ${opt_DESTINATION}/${file})
         endif ()
-        if (APPLE AND CMAKE_GENERATOR MATCHES "Ninja")
-            list(APPEND link_srcs ${src_file})
-            list(APPEND link_dsts ${dst_file})
-            continue ()
-        elseif (CMAKE_HOST_UNIX)
+        if (CMAKE_HOST_UNIX)
             set(command ln -sfn)
         else ()
             set(command ${CMAKE_COMMAND} -E create_symlink)
@@ -1223,9 +1339,42 @@ function(WEBKIT_SYMLINK_FILES target_name)
         )
         list(APPEND dst_files ${dst_file})
     endforeach ()
-    _WEBKIT_ADD_SYMLINK_COMMANDS(dst_files "${link_srcs}" "${link_dsts}")
     _WEBKIT_REMOVE_STALE_INSTALLED_FILES(${target_name} ${dst_files})
     add_custom_target(${target_name} ALL DEPENDS ${dst_files})
+endfunction()
+
+# Copies the PUBLIC and PRIVATE module maps into _modules_dir as module.modulemap and module.private.modulemap.
+# STAMP works as it does for WEBKIT_COPY_FILES().
+function(WEBKIT_COPY_MODULE_MAPS _target _modules_dir)
+    cmake_parse_arguments(opt "STAMP" "PUBLIC;PRIVATE" "" ${ARGN})
+    set(_copies "${_modules_dir}/module.modulemap")
+    set(_sources "${opt_PUBLIC}")
+    if (opt_PRIVATE)
+        list(APPEND _copies "${_modules_dir}/module.private.modulemap")
+        list(APPEND _sources "${opt_PRIVATE}")
+    endif ()
+    set(_outputs)
+    foreach (_source _copy IN ZIP_LISTS _sources _copies)
+        if (opt_STAMP)
+            get_filename_component(_name "${_copy}" NAME)
+            set(_output "${CMAKE_CURRENT_BINARY_DIR}/${_target}-stamps/${_name}.stamp")
+            add_custom_command(OUTPUT "${_output}"
+                COMMAND ${CMAKE_COMMAND} -E make_directory "${_modules_dir}"
+                COMMAND ${CMAKE_COMMAND} -E copy "${_source}" "${_copy}"
+                COMMAND ${CMAKE_COMMAND} -E touch "${_output}"
+                MAIN_DEPENDENCY "${_source}"
+                VERBATIM)
+        else ()
+            set(_output "${_copy}")
+            add_custom_command(OUTPUT "${_output}"
+                COMMAND ${CMAKE_COMMAND} -E copy "${_source}" "${_output}"
+                MAIN_DEPENDENCY "${_source}"
+                VERBATIM)
+        endif ()
+        list(APPEND _outputs "${_output}")
+    endforeach ()
+    add_custom_target(${_target} ALL DEPENDS ${_outputs})
+    _WEBKIT_ADD_BUNDLE_CODE_SIGN_INPUTS("${_modules_dir}" ${_outputs})
 endfunction()
 
 # WEBKIT_ADD_UMBRELLA_INVALIDATION_HEADER(<copy-target> DESTINATION <dir> FILES <headers>...)
@@ -1272,6 +1421,7 @@ function(WEBKIT_ADD_UMBRELLA_INVALIDATION_HEADER copy_target)
     )
     add_custom_target(${copy_target}_WorkAround173516139 DEPENDS "${header}")
     add_dependencies(${copy_target} ${copy_target}_WorkAround173516139)
+    _WEBKIT_ADD_BUNDLE_CODE_SIGN_INPUTS("${opt_DESTINATION}" "${header}")
 endfunction()
 
 # Copies the contents of SOURCE into DESTINATION, merging with what's already
@@ -1307,6 +1457,7 @@ function(WEBKIT_COPY_DIRECTORY target_name)
     )
     add_custom_target(${target_name} ALL DEPENDS "${stamp}")
     set_property(TARGET ${target_name} APPEND PROPERTY ADDITIONAL_CLEAN_FILES "${opt_DESTINATION}")
+    _WEBKIT_ADD_BUNDLE_CODE_SIGN_INPUTS("${opt_DESTINATION}" "${stamp}")
 endfunction()
 
 # Sets out_var to a COMMAND that writes DEPFILE, listing every file and
@@ -1674,8 +1825,8 @@ function(_webkit_generate_platform_swift_args _target _resp_path)
 endfunction()
 
 function(_webkit_setup_swift_header_deps _target _stamp _header _resp)
-    # Discover _CopyHeaders/_CopyPrivateHeaders targets for this target and its
-    # direct framework dependencies. Called via cmake_language(DEFER CALL ...)
+    # Discover _CopyHeaders/_CopyPrivateHeaders/_CopyModules targets for this target
+    # and its direct framework dependencies. Called via cmake_language(DEFER CALL ...)
     # so targets declared after WEBKIT_SETUP_SWIFT_AND_GENERATE_SWIFT_CPP_INTEROP_HEADER
     # (e.g. ${_target}_CopyHeaders itself) are visible to if(TARGET ...).
     set(_candidates "${_target}")
@@ -1684,7 +1835,7 @@ function(_webkit_setup_swift_header_deps _target _stamp _header _resp)
     endif ()
     set(_deps "")
     foreach (_lib IN LISTS _candidates)
-        foreach (_suffix IN ITEMS _CopyHeaders _CopyPrivateHeaders _GLibAPIHeaders)
+        foreach (_suffix IN ITEMS _CopyHeaders _CopyPrivateHeaders _CopyModules _GLibAPIHeaders)
             if (TARGET "${_lib}${_suffix}")
                 list(APPEND _deps "${_lib}${_suffix}")
             endif ()
