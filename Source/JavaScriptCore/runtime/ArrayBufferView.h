@@ -235,7 +235,7 @@ bool ArrayBufferView::setImpl(ArrayBufferView* array, size_t byteOffset)
         return false;
 
     uint8_t* base = static_cast<uint8_t*>(baseAddress());
-    memmove(base + byteOffset, array->baseAddress(), arrayByteLength);
+    memoryMove(base + byteOffset, array->baseAddress(), arrayByteLength);
     return true;
 }
 
@@ -246,7 +246,7 @@ bool ArrayBufferView::setRangeImpl(const void* data, size_t dataByteLength, size
         return false;
 
     uint8_t* base = static_cast<uint8_t*>(baseAddress());
-    memmove(base + byteOffset, data, dataByteLength);
+    memoryMove(base + byteOffset, data, dataByteLength);
     return true;
 }
 
@@ -256,7 +256,7 @@ bool ArrayBufferView::getRangeImpl(void* destination, size_t dataByteLength, siz
         return false;
 
     const uint8_t* base = static_cast<const uint8_t*>(baseAddress());
-    memmove(destination, base + byteOffset, dataByteLength);
+    memoryMove(destination, base + byteOffset, dataByteLength);
     return true;
 }
 
@@ -266,7 +266,7 @@ bool ArrayBufferView::zeroRangeImpl(size_t byteOffset, size_t rangeByteLength)
         return false;
 
     uint8_t* base = static_cast<uint8_t*>(baseAddress());
-    memset(base + byteOffset, 0, rangeByteLength);
+    memorySet(base + byteOffset, 0, rangeByteLength);
     return true;
 }
 

@@ -46,6 +46,7 @@
 #include <wtf/Compiler.h>
 #include <wtf/GetPtr.h>
 #include <wtf/IterationStatus.h>
+#include <wtf/MemoryOperations.h>
 #include <wtf/NotFound.h>
 #include <wtf/TypeCasts.h>
 #include <wtf/TypeTraits.h>
@@ -1147,41 +1148,39 @@ NODELETE bool spansOverlap(std::span<T, TExtent> a, std::span<U, UExtent> b)
         && static_cast<const void*>(b.data()) < static_cast<const void*>(std::to_address(a.end()));
 }
 
-// memcpy() is not annotated NODELETE, but it runs no destructors, so the suppression is safe.
 template<typename T, std::size_t TExtent, typename U, std::size_t UExtent>
-NODELETE SUPPRESS_NODELETE void memcpySpan(std::span<T, TExtent> destination, std::span<U, UExtent> source)
+NODELETE void memcpySpan(std::span<T, TExtent> destination, std::span<U, UExtent> source)
 {
     static_assert(sizeof(T) == sizeof(U));
     static_assert(std::is_trivially_copyable_v<T> || std::is_floating_point_v<T>);
     static_assert(std::is_trivially_copyable_v<U> || std::is_floating_point_v<U>);
     RELEASE_ASSERT(destination.size() >= source.size());
     ASSERT_WITH_SECURITY_IMPLICATION(!spansOverlap(destination.first(source.size()), source));
-    memcpy(destination.data(), source.data(), source.size_bytes()); // NOLINT
+    memoryCopy(destination.data(), source.data(), source.size_bytes());
 }
 
-// memmove() is not annotated NODELETE, but it runs no destructors, so the suppression is safe.
 template<typename T, std::size_t TExtent, typename U, std::size_t UExtent>
-NODELETE SUPPRESS_NODELETE void memmoveSpan(std::span<T, TExtent> destination, std::span<U, UExtent> source)
+NODELETE void memmoveSpan(std::span<T, TExtent> destination, std::span<U, UExtent> source)
 {
     static_assert(sizeof(T) == sizeof(U));
     static_assert(std::is_trivially_copyable_v<T> || std::is_floating_point_v<T>);
     static_assert(std::is_trivially_copyable_v<U> || std::is_floating_point_v<U>);
     RELEASE_ASSERT(destination.size() >= source.size());
-    memmove(destination.data(), source.data(), source.size_bytes()); // NOLINT
+    memoryMove(destination.data(), source.data(), source.size_bytes());
 }
 
 template<typename T, std::size_t Extent>
 void memsetSpan(std::span<T, Extent> destination, uint8_t byte)
 {
     static_assert(std::is_trivially_copyable_v<T>);
-    memset(static_cast<void*>(destination.data()), byte, destination.size_bytes()); // NOLINT
+    memorySet(static_cast<void*>(destination.data()), byte, destination.size_bytes());
 }
 
 template<typename T, std::size_t Extent>
 void zeroSpan(std::span<T, Extent> destination)
 {
     static_assert(std::is_trivially_copyable_v<T> || std::is_floating_point_v<T>);
-    memset(destination.data(), 0, destination.size_bytes()); // NOLINT
+    memorySet(destination.data(), 0, destination.size_bytes());
 }
 
 template<typename T>

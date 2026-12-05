@@ -576,6 +576,7 @@
 		DD3DC96827A4BF8E007E5B61 /* MonotonicTime.h in Headers */ = {isa = PBXBuildFile; fileRef = 0F66B2831DC97BAB004A1D3F /* MonotonicTime.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		DD3DC96927A4BF8E007E5B61 /* ThreadSafeRefCounted.h in Headers */ = {isa = PBXBuildFile; fileRef = A8A4733E151A825B004123FF /* ThreadSafeRefCounted.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		DD3DC96A27A4BF8E007E5B61 /* MediaTime.h in Headers */ = {isa = PBXBuildFile; fileRef = CD5497AB15857D0300B5BC30 /* MediaTime.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		A377A24A74FB4E9F8418B226 /* MemoryOperations.h in Headers */ = {isa = PBXBuildFile; fileRef = 1F71224408F1401C94A9F562 /* MemoryOperations.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		DD3DC96B27A4BF8E007E5B61 /* GlobalVersion.h in Headers */ = {isa = PBXBuildFile; fileRef = 0F30BA8B1E78708E002CA847 /* GlobalVersion.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		DD3DC96C27A4BF8E007E5B61 /* StdUnorderedMap.h in Headers */ = {isa = PBXBuildFile; fileRef = 793BFADD9CED44B8B9FBCA16 /* StdUnorderedMap.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		DD3DC96D27A4BF8E007E5B61 /* CrossThreadCopier.h in Headers */ = {isa = PBXBuildFile; fileRef = 515F794C1CFC9F4A00CCED93 /* CrossThreadCopier.h */; settings = {ATTRIBUTES = (Private, ); }; };
@@ -1790,6 +1791,7 @@
 		CD48A87024C8A21600F5800C /* Observer.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Observer.h; sourceTree = "<group>"; };
 		CD5497AA15857D0300B5BC30 /* MediaTime.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = MediaTime.cpp; sourceTree = "<group>"; };
 		CD5497AB15857D0300B5BC30 /* MediaTime.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = MediaTime.h; sourceTree = "<group>"; };
+		1F71224408F1401C94A9F562 /* MemoryOperations.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = MemoryOperations.h; sourceTree = "<group>"; };
 		CDCC9BC422382FCE00FFB51C /* AggregateLogger.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = AggregateLogger.h; path = wtf/AggregateLogger.h; sourceTree = SOURCE_ROOT; };
 		CDD4AC772D9C309A00D11414 /* UTF8CStringView.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = UTF8CStringView.cpp; sourceTree = "<group>"; };
 		CDD4AC782D9C309A00D11414 /* UTF8CStringView.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = UTF8CStringView.h; sourceTree = "<group>"; };
@@ -2638,6 +2640,7 @@
 				CD5497AB15857D0300B5BC30 /* MediaTime.h */,
 				231829052EF0B0D00078588C /* MemoryDump.h */,
 				ADF2CE641E39F106006889DB /* MemoryFootprint.h */,
+				1F71224408F1401C94A9F562 /* MemoryOperations.h */,
 				AD89B6B51E6415080090707F /* MemoryPressureHandler.cpp */,
 				AD89B6B61E6415080090707F /* MemoryPressureHandler.h */,
 				A8A472CC151A825B004123FF /* MessageQueue.h */,
@@ -3785,6 +3788,7 @@
 				DD3DC96A27A4BF8E007E5B61 /* MediaTime.h in Headers */,
 				231829062EF0B0D00078588C /* MemoryDump.h in Headers */,
 				DD3DC8D227A4BF8E007E5B61 /* MemoryFootprint.h in Headers */,
+				A377A24A74FB4E9F8418B226 /* MemoryOperations.h in Headers */,
 				DD3DC97727A4BF8E007E5B61 /* MemoryPressureHandler.h in Headers */,
 				E30362332F2D5F2A00AF6173 /* MemoryStatusSPI.h in Headers */,
 				DD3DC92427A4BF8E007E5B61 /* MessageQueue.h in Headers */,

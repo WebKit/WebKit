@@ -127,10 +127,7 @@ platform/ScrollSnapAnimatorState.cpp
 platform/SharedBuffer.cpp
 platform/animation/AcceleratedEffect.cpp
 platform/animation/values/shapes/AcceleratedEffectShapeFunction.cpp
-platform/audio/AudioBus.cpp
 platform/audio/AudioDSPKernelProcessor.cpp
-platform/audio/AudioUtilities.cpp
-platform/audio/DynamicsCompressorKernel.cpp
 platform/audio/HRTFDatabase.cpp
 platform/audio/MultiChannelResampler.cpp
 platform/audio/Reverb.cpp

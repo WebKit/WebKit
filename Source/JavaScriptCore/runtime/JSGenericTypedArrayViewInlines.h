@@ -312,7 +312,7 @@ bool JSGenericTypedArrayView<Adaptor>::setFromTypedArray(JSGlobalObject* globalO
                 target[i] = source[i];
             return true;
         }
-        memmove(target, source, byteLength);
+        memoryMove(target, source, byteLength);
         return true;
     };
 

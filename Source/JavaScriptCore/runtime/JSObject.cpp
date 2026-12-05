@@ -1483,7 +1483,7 @@ ArrayStorage* JSObject::constructConvertedArrayStorageWithoutCopyingElements(VM&
     Butterfly* newButterfly = Butterfly::createUninitialized(vm, this, 0, propertyCapacity, true, ArrayStorage::sizeFor(neededLength));
 
     // memcpy is fine since newButterfly is not tied to any object yet.
-    memcpy(
+    memoryCopy(
         static_cast<JSValue*>(newButterfly->base(0, propertyCapacity)),
         static_cast<JSValue*>(this->butterfly()->base(0, propertyCapacity)),
         propertyCapacity * sizeof(EncodedJSValue));
@@ -4183,7 +4183,7 @@ void JSObject::shiftButterflyAfterFlattening(const ConcurrentJSLocker&, VM& vm, 
     void* newBase = newButterfly->base(0, outOfLineCapacityAfter);
 
     // memcpy is fine since newButterfly is not tied to any object yet.
-    memcpy(static_cast<JSValue*>(newBase), static_cast<JSValue*>(currentBase), Butterfly::totalSize(0, outOfLineCapacityAfter, hasIndexingHeader, indexingPayloadSizeInBytes));
+    memoryCopy(static_cast<JSValue*>(newBase), static_cast<JSValue*>(currentBase), Butterfly::totalSize(0, outOfLineCapacityAfter, hasIndexingHeader, indexingPayloadSizeInBytes));
     
     setButterfly(vm, newButterfly);
 }

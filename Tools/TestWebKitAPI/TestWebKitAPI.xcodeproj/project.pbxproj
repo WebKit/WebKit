@@ -1465,6 +1465,7 @@
 				WTF/Markable.cpp,
 				WTF/MathExtras.cpp,
 				WTF/MediaTime.cpp,
+				WTF/MemoryOperations.cpp,
 				WTF/MemoryDump.cpp,
 				WTF/MoveOnlyLifecycleLogger.cpp,
 				WTF/NakedPtr.cpp,

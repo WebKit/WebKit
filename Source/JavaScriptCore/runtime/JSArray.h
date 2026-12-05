@@ -316,9 +316,9 @@ ALWAYS_INLINE void copyArrayElements(T* buffer, unsigned offset, U* source, unsi
     if constexpr (std::is_same_v<T, U>) {
         if constexpr (fillMode == ArrayFillMode::Empty) {
             if constexpr (needsGCSafeOps == NeedsGCSafeOps::No && sizeof(T) == sizeof(U))
-                memcpy(buffer + offset, source + sourceOffset, sizeof(T) * sourceSize);
+                memoryCopy(buffer + offset, source + sourceOffset, sizeof(T) * sourceSize);
             else if constexpr (std::is_same_v<T, double>)
-                memcpy(buffer + offset, source + sourceOffset, sizeof(double) * sourceSize);
+                memoryCopy(buffer + offset, source + sourceOffset, sizeof(double) * sourceSize);
             else
                 gcSafeMemcpy(buffer + offset, source + sourceOffset, sizeof(JSValue) * sourceSize);
             return;
