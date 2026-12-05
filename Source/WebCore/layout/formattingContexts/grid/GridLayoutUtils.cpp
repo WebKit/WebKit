@@ -767,18 +767,20 @@ static bool usesContentBasedMinimumSize(const PlacedGridItem& gridItem, LogicalB
 
 // https://drafts.csswg.org/css-grid-1/#min-size-auto
 // "Otherwise, the automatic minimum size is zero, as usual."
-static BorderBoxSize automaticMinimumInlineSizeFromAspectRatio()
+static BorderBoxSize automaticMinimumInlineSizeFromAspectRatio(const PlacedGridItem& gridItem, LayoutUnit borderAndPadding)
 {
-    // FIXME: Use the min-content size, capped by the maximum size, in the ratio-dependent axis of a grid item with a preferred aspect ratio.
-    return BorderBoxSize::zeroSized();
+    // FIXME: Use the min-content size, capped by the maximum size, in the ratio-dependent axis of a grid item with a preferred aspect ratio
+    // that is neither a replaced element, nor a scroll container in that axis.
+    return borderBoxSizeForSpecifiedSize(gridItem.boxSizing(), 0_lu, borderAndPadding);
 }
 
 // https://drafts.csswg.org/css-grid-1/#min-size-auto
 // "Otherwise, the automatic minimum size is zero, as usual."
-static BorderBoxSize automaticMinimumBlockSizeFromAspectRatio()
+static BorderBoxSize automaticMinimumBlockSizeFromAspectRatio(const PlacedGridItem& gridItem, LayoutUnit borderAndPadding)
 {
-    // FIXME: Use the min-content size, capped by the maximum size, in the ratio-dependent axis of a grid item with a preferred aspect ratio.
-    return BorderBoxSize::zeroSized();
+    // FIXME: Use the min-content size, capped by the maximum size, in the ratio-dependent axis of a grid item with a preferred aspect ratio
+    // that is neither a replaced element, nor a scroll container in that axis.
+    return borderBoxSizeForSpecifiedSize(gridItem.boxSizing(), 0_lu, borderAndPadding);
 }
 
 // https://drafts.csswg.org/css-grid-1/#min-size-auto
@@ -791,7 +793,7 @@ BorderBoxSize automaticMinimumInlineSize(const PlacedGridItem& gridItem, LayoutU
 
     // Otherwise, the automatic minimum size is zero, as usual.
     if (!usesContentBasedMinimumSize(gridItem, LogicalBoxAxis::Inline, trackSizingFunctions))
-        return automaticMinimumInlineSizeFromAspectRatio();
+        return automaticMinimumInlineSizeFromAspectRatio(gridItem, borderAndPadding);
 
     // However, if in a given dimension the grid item spans only grid tracks that have a fixed max
     // track sizing function, then its specified size suggestion and content size suggestion in that
@@ -842,7 +844,7 @@ BorderBoxSize automaticMinimumBlockSize(const PlacedGridItem& gridItem, LayoutUn
 
     // Otherwise, the automatic minimum size is zero, as usual.
     if (!usesContentBasedMinimumSize(gridItem, LogicalBoxAxis::Block, trackSizingFunctions))
-        return automaticMinimumBlockSizeFromAspectRatio();
+        return automaticMinimumBlockSizeFromAspectRatio(gridItem, borderAndPadding);
 
     // However, if in a given dimension the grid item spans only grid tracks that have a fixed max
     // track sizing function, then its specified size suggestion and content size suggestion in that
