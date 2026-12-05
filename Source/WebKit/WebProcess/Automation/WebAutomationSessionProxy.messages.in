@@ -66,5 +66,6 @@ messages -> WebAutomationSessionProxy {
     ReloadFrame(WebCore::FrameIdentifier frameID, OptionSet<WebCore::ReloadOption> reloadOptions)
     RectForBidiScreenshot(WebCore::PageIdentifier pageID, std::optional<WebCore::FrameIdentifier> frameID, bool documentOrigin, std::optional<WebCore::FloatRect> clip, std::optional<double> maxWidth, std::optional<double> maxHeight) -> (std::optional<String> errorType, WebCore::IntRect rect, WebCore::IntSize bitmapSize)
     SetLogEntriesEnabled(bool enabled)
+    PrintBidiPage(WebCore::PageIdentifier pageID, std::optional<WebCore::FrameIdentifier> frameID, bool background, WebCore::FloatSize pageSizeInCentimeters, WebCore::FloatBoxExtent marginInCentimeters, double scale, bool shrinkToFit, Vector<std::pair<uint64_t, uint64_t>> pageRanges) -> (String data, String errorType)
 #endif
 }
