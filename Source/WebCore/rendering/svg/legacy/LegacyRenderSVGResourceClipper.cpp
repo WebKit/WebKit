@@ -95,20 +95,21 @@ auto LegacyRenderSVGResourceClipper::pathOnlyClipping(GraphicsContext& context, 
     WindRule clipRule = WindRule::NonZero;
     Path clipPath;
 
-    auto rendererRequiresMaskClipping = [&clipPath](auto& renderer) {
+    enum class ChildClipping : uint8_t { Ignore, Path, Mask };
+    auto childClipping = [&clipPath](const RenderElement& renderer) {
         // Only shapes or paths are supported for direct clipping. We need to fall back to masking for texts.
         if (is<RenderSVGText>(renderer))
-            return true;
+            return ChildClipping::Mask;
         auto& style = renderer.style();
         if (style.display() == Style::DisplayType::None || renderer.usedStyle().visibility() != UsedVisibility::Visible)
-            return false;
+            return ChildClipping::Ignore;
         // Current shape in clip-path gets clipped too. Fall back to masking.
         if (!style.clipPath().isNone())
-            return true;
+            return ChildClipping::Mask;
         // Fall back to masking if there is more than one clipping path.
         if (!clipPath.isEmpty())
-            return true;
-        return false;
+            return ChildClipping::Mask;
+        return ChildClipping::Path;
     };
 
     // If clip-path only contains one visible shape or path, we can use path-based clipping. Invisible
@@ -125,16 +126,18 @@ auto LegacyRenderSVGResourceClipper::pathOnlyClipping(GraphicsContext& context, 
             continue;
 
         // For <use> elements, check visibility of the target element and skip if no visible target.
-        if (RefPtr useElement = dynamicDowncast<SVGUseElement>(graphicsElement.get())) {
-            CheckedPtr clipChildRenderer = useElement->rendererClipChild();
+        CheckedPtr<RenderElement> clipChildRenderer = renderer;
+        if (RefPtr useElement = dynamicDowncast<SVGUseElement>(graphicsElement)) {
+            clipChildRenderer = useElement->rendererClipChild();
             if (!clipChildRenderer)
                 continue;
-            if (rendererRequiresMaskClipping(*clipChildRenderer))
-                return { };
-        } else {
-            if (rendererRequiresMaskClipping(*renderer))
-                return { };
         }
+
+        auto clipping = childClipping(*clipChildRenderer);
+        if (clipping == ChildClipping::Mask)
+            return { };
+        if (clipping == ChildClipping::Ignore)
+            continue;
 
         clipPath = graphicsElement->toClipPath();
         clipRule = renderer->style().clipRule();
