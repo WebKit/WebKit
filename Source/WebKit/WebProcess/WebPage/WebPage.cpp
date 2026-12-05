@@ -5972,6 +5972,10 @@ void WebPage::updateRendering()
 {
     protect(corePage())->updateRendering();
 
+#if PLATFORM(MAC)
+    findController().updateMatchRectsIfNeeded();
+#endif
+
 #if PLATFORM(IOS_FAMILY)
     if (auto pendingUpdate = std::exchange(m_pendingFocusedElementUpdate, { }))
         emitDeferredFocusedElementUpdate(WTF::move(*pendingUpdate));

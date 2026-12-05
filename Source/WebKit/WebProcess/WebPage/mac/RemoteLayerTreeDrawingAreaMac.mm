@@ -63,6 +63,19 @@ bool RemoteLayerTreeDrawingAreaMac::usesDelegatedPageScaling() const
     return page && page->settings().unifiedMacZoomEnabled();
 }
 
+bool RemoteLayerTreeDrawingAreaMac::usesUIProcessFindOverlay() const
+{
+    Ref webPage { m_webPage };
+    RefPtr page { webPage->corePage() };
+    if (!page || !page->settings().findOverlayInUIProcessEnabled())
+        return false;
+#if ENABLE(PDF_PLUGIN)
+    if (webPage->mainFramePlugIn())
+        return false;
+#endif
+    return true;
+}
+
 void RemoteLayerTreeDrawingAreaMac::setColorSpace(std::optional<WebCore::ColorSpace> colorSpace)
 {
     m_displayColorSpace = colorSpace;

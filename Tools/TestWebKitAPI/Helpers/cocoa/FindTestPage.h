@@ -28,6 +28,8 @@
 #ifdef __cplusplus
 
 #import "HTTPServer.h"
+#import <sys/types.h>
+#import <wtf/Noncopyable.h>
 #import <wtf/RetainPtr.h>
 #import <wtf/Vector.h>
 #import <wtf/text/WTFString.h>
@@ -62,6 +64,16 @@ private:
     HTTPServer m_server;
     RetainPtr<TestWKWebView> m_webView;
     RetainPtr<TestNavigationDelegate> m_navigationDelegate;
+};
+
+class StoppedProcess {
+    WTF_MAKE_NONCOPYABLE(StoppedProcess);
+public:
+    explicit StoppedProcess(pid_t);
+    ~StoppedProcess();
+
+private:
+    pid_t m_processIdentifier;
 };
 
 } // namespace TestWebKitAPI

@@ -106,7 +106,8 @@ public:
     void invalidateRectsForMarkersInNode(Node&);
 
     WeakPtr<RenderedDocumentMarker> markerContainingPoint(const LayoutPoint&, DocumentMarkerType);
-    WEBCORE_EXPORT Vector<FloatRect> renderedRectsForMarkers(DocumentMarkerType);
+    enum class ShouldClipToFrame : bool { No, Yes };
+    WEBCORE_EXPORT Vector<FloatRect> renderedRectsForMarkers(DocumentMarkerType, ShouldClipToFrame = ShouldClipToFrame::Yes);
 
     template<IterationDirection = IterationDirection::Forwards>
     WEBCORE_EXPORT void forEach(const SimpleRange&, OptionSet<DocumentMarkerType>, NOESCAPE const Function<bool(Node&, RenderedDocumentMarker&)>&);

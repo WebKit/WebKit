@@ -29,6 +29,7 @@
 #import "Helpers/cocoa/SiteIsolationTestUtilities.h"
 #import "Helpers/cocoa/TestNavigationDelegate.h"
 #import "Helpers/cocoa/TestWKWebView.h"
+#import <signal.h>
 #import <wtf/text/MakeString.h>
 #import <wtf/text/StringBuilder.h>
 
@@ -93,5 +94,18 @@ void FindTestPage::load(const String& url, SiteIsolation siteIsolation, RetainPt
 }
 
 FindTestPage::~FindTestPage() = default;
+
+StoppedProcess::StoppedProcess(pid_t processIdentifier)
+    : m_processIdentifier(processIdentifier)
+{
+    // kill() with 0 or -1 would stop the test runner's process group or every process of the user.
+    RELEASE_ASSERT(m_processIdentifier > 0);
+    kill(m_processIdentifier, SIGSTOP);
+}
+
+StoppedProcess::~StoppedProcess()
+{
+    kill(m_processIdentifier, SIGCONT);
+}
 
 } // namespace TestWebKitAPI

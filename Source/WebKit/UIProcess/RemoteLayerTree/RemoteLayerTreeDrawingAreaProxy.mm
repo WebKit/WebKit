@@ -403,6 +403,11 @@ void RemoteLayerTreeDrawingAreaProxy::commitLayerTree(IPC::Connection& connectio
     if (bundle.mainFrameData)
         MESSAGE_CHECK_BASE(webProcessProxy().hasConnection(connection), connection);
 
+    for (auto& transaction : borrow(bundle.transactions)) {
+        if (auto& findOverlayData = transaction.first->findOverlayData())
+            MESSAGE_CHECK_BASE(findOverlayData->rootContentsLayerID.processIdentifier() == WebProcessProxy::fromConnection(connection)->coreProcessIdentifier(), connection);
+    }
+
     // The `sendRights` vector must have __block scope to be captured by
     // the commit handler block below without the need to copy it.
     __block Vector<MachSendRight, 16> sendRights;
