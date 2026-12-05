@@ -654,6 +654,9 @@ media/video-with-alpha-422-10bit.html [ Timeout ]
 media/media-source/media-source-mp4ttsimple.html [ Pass ]
 media/media-source/media-source-inband-cea608-track.html [ Pass ]
 
+# MPEG-TS files as a plain media source
+http/tests/media/media-load-mpegts-teletext.html [ Pass ]
+
 media/media-source/media-source-video-seek-pause.html [ Failure Pass ]
 
 # GStreamer incorrectly demux the webm and creates gaps.
