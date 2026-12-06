@@ -1409,7 +1409,10 @@ JSValue Graph::tryGetConstantProperty(
         return JSValue();
     }
     
-    return tryGetConstantProperty(base, structure.set(), offset);
+    JSValue result = tryGetConstantProperty(base, structure.setUnwatched(), offset);
+    if (result)
+        structure.watch(*this);
+    return result;
 }
 
 JSValue Graph::tryGetConstantProperty(const AbstractValue& base, PropertyOffset offset)
@@ -2152,7 +2155,7 @@ std::pair<Graph::ProtocolWatchResult, RegisteredStructureSet> Graph::tryWatchArr
         // FIXME: Express these per-structure conditions as an ObjectPropertyConditionSet and watch it
         // through watchConditions() instead. Rewriting the conditions by hand for every protocol is
         // error prone, especially if the set of conditions ever changes.
-        arrayIterable.m_structure.forEach([&](const RegisteredStructure& structure) {
+        arrayIterable.m_structure.forEachUnwatched([&](const RegisteredStructure& structure) {
             ASSERT(structure->typeInfo().type() == ArrayType);
             // A set spanning several realms is fine so long as every one of them is watched.
             JSGlobalObject* realm = structure->realm();
@@ -2165,8 +2168,10 @@ std::pair<Graph::ProtocolWatchResult, RegisteredStructureSet> Graph::tryWatchArr
                 && DFG::isWatchingAllArrayIteratorProtocolWatchpointsForAllocation(this, realm);
         });
 
-        if (allGood)
+        if (allGood) {
+            arrayIterable.m_structure.watch(*this);
             return { ProtocolWatchResult::Proven, { } };
+        }
     }
 
     if (canSpeculate) {
@@ -2205,7 +2210,7 @@ std::pair<Graph::ProtocolWatchResult, RegisteredStructure> Graph::tryWatchSetIte
         // FIXME: Express these per-structure conditions as an ObjectPropertyConditionSet and watch it
         // through watchConditions() instead. Rewriting the conditions by hand for every protocol is
         // error prone, especially if the set of conditions ever changes.
-        setIterable.m_structure.forEach([&](const RegisteredStructure& structure) {
+        setIterable.m_structure.forEachUnwatched([&](const RegisteredStructure& structure) {
             ASSERT(structure->typeInfo().type() == JSSetType);
             // A set spanning several realms is fine so long as every one of them is watched.
             JSGlobalObject* realm = structure->realm();
@@ -2220,8 +2225,10 @@ std::pair<Graph::ProtocolWatchResult, RegisteredStructure> Graph::tryWatchSetIte
                 && structure->getConcurrently(m_vm.propertyNames->iteratorSymbol.impl()) == invalidOffset;
         });
 
-        if (allGood)
+        if (allGood) {
+            setIterable.m_structure.watch(*this);
             return { ProtocolWatchResult::Proven, { } };
+        }
     }
 
     if (canSpeculate) {
@@ -2246,11 +2253,13 @@ bool Graph::isNeverResizableOrGrowableSharedTypedArrayIncludingDataView(const Ab
         return false;
 
     bool allAreNonResizable = true;
-    structureSet.forEach(
+    structureSet.forEachUnwatched(
         [&](RegisteredStructure structure) {
             if (isResizableOrGrowableSharedTypedArrayIncludingDataView(structure->classInfoForCells()))
                 allAreNonResizable = false;
         });
+    if (allAreNonResizable)
+        structureSet.watch(*this);
     return allAreNonResizable;
 }
 

@@ -638,6 +638,7 @@ private:
             }
 
             AbstractValue value = m_interpreter.forNode(node);
+            value.m_structure.clearWatchedOrMakeTopIfUnwatched(m_graph);
             {
                 auto iter = m_aiCheckedNodes.find(node);
                 if (iter != m_aiCheckedNodes.end()) {
@@ -5926,7 +5927,7 @@ IGNORE_CLANG_WARNINGS_END
             if ((value.m_type && !(value.m_type & ~SpecObject)) && value.m_structure.isFinite()) {
                 bool hasPolyProto = false;
                 bool hasMonoProto = false;
-                value.m_structure.forEach([&] (RegisteredStructure structure) {
+                value.m_structure.forEachUnwatched([&](RegisteredStructure structure) {
                     if (structure->hasPolyProto())
                         hasPolyProto = true;
                     else
@@ -5934,11 +5935,13 @@ IGNORE_CLANG_WARNINGS_END
                 });
 
                 if (hasMonoProto && !hasPolyProto) {
+                    value.m_structure.watch(m_graph);
                     setJSValue(m_out.load64(structure, m_heaps.Structure_prototype));
                     return;
                 }
 
                 if (hasPolyProto && !hasMonoProto) {
+                    value.m_structure.watch(m_graph);
                     setJSValue(m_out.load64(m_out.baseIndex(m_heaps.properties.atAnyNumber(), object, m_out.constInt64(knownPolyProtoOffset), ScaleEight, JSObject::offsetOfInlineStorage())));
                     return;
                 }
@@ -8671,10 +8674,12 @@ IGNORE_CLANG_WARNINGS_END
                 auto& base = m_state.forNode(baseEdge);
                 if (!base.m_structure.isFinite())
                     return false;
-                if (auto structure = base.m_structure.onlyStructure()) {
+                if (auto structure = base.m_structure.onlyStructureUnwatched()) {
                     JSGlobalObject* globalObject = m_graph.globalObjectFor(m_node->origin.semantic);
-                    if (structure.get() == globalObject->originalArrayStructureForIndexingType(CopyOnWriteArrayWithContiguous))
+                    if (structure.get() == globalObject->originalArrayStructureForIndexingType(CopyOnWriteArrayWithContiguous)) {
+                        base.m_structure.watch(m_graph);
                         return true;
+                    }
                 }
                 return false;
             };
@@ -12943,7 +12948,7 @@ IGNORE_CLANG_WARNINGS_END
                 cases.append(SwitchCase(weakStructureID(structure), blocks[i], Weight(1)));
             }
         }
-        bool structuresChecked = m_interpreter.forNode(m_node->child1()).m_structure.isSubsetOf(baseSet);
+        bool structuresChecked = m_interpreter.forNode(m_node->child1()).m_structure.isSubsetOf(m_graph, baseSet);
 
         bool everyCaseLoadsFromBaseButterfly = data.cases.size() >= 2 && std::ranges::all_of(data.cases, [](const MultiGetByOffsetCase& getCase) {
             return getCase.method().kind() == GetByOffsetMethod::Load && !isInlineOffset(getCase.method().offset());
@@ -13059,7 +13064,7 @@ IGNORE_CLANG_WARNINGS_END
                 cases.append(SwitchCase(weakStructureID(structure), blocks[i], Weight(1)));
             }
         }
-        bool structuresChecked = m_interpreter.forNode(m_node->child1()).m_structure.isSubsetOf(baseSet);
+        bool structuresChecked = m_interpreter.forNode(m_node->child1()).m_structure.isSubsetOf(m_graph, baseSet);
 
         bool everyVariantReplacesInBaseButterfly = data.variants.size() >= 2 && std::ranges::all_of(data.variants, [](const PutByVariant& variant) {
             return variant.kind() == PutByVariant::Replace && !isInlineOffset(variant.offset());
@@ -13161,7 +13166,7 @@ IGNORE_CLANG_WARNINGS_END
             else
                 cases.append(SwitchCase(weakStructureID(structure), blocks[variant.result() ? trueBlock : falseBlock], Weight(1)));
         }
-        bool structuresChecked = m_interpreter.forNode(m_node->child1()).m_structure.isSubsetOf(baseSet);
+        bool structuresChecked = m_interpreter.forNode(m_node->child1()).m_structure.isSubsetOf(m_graph, baseSet);
         emitSwitchForMultiByOffset(base, structuresChecked, cases, exit);
 
         LBasicBlock lastNext = m_out.m_nextBlock;
@@ -13235,7 +13240,7 @@ IGNORE_CLANG_WARNINGS_END
             baseSet.add(variant.structure);
             (variant.result ? trueStructures : falseStructures).append(variant.structure);
         }
-        bool structuresChecked = m_interpreter.forNode(m_node->child1()).m_structure.isSubsetOf(baseSet);
+        bool structuresChecked = m_interpreter.forNode(m_node->child1()).m_structure.isSubsetOf(m_graph, baseSet);
 
         if (structuresChecked && !data.variants.isEmpty()) {
             if (falseStructures.isEmpty()) {
@@ -18667,15 +18672,17 @@ IGNORE_CLANG_WARNINGS_END
             bool skipIndexingMaskCheck = false;
             if (baseValue.isType(SpecObject) && baseValue.m_structure.isFinite()) {
                 bool hasIndexing = false;
-                baseValue.m_structure.forEach([&] (RegisteredStructure structure) {
+                baseValue.m_structure.forEachUnwatched([&](RegisteredStructure structure) {
                     if (structure->indexingType() > ArrayWithUndecided)
                         hasIndexing = true;
                 });
                 if (!hasIndexing)
                     skipIndexingMaskCheck = true;
-                onlyStructure = baseValue.m_structure.onlyStructure();
+                onlyStructure = baseValue.m_structure.onlyStructureUnwatched();
                 if (onlyStructure)
                     rareData = onlyStructure->tryRareData();
+                if (skipIndexingMaskCheck || onlyStructure)
+                    baseValue.m_structure.watch(m_graph);
             }
 
             LValue notHavingIndexing = nullptr;
@@ -19011,10 +19018,12 @@ IGNORE_CLANG_WARNINGS_END
 
         m_out.appendTo(checkStructureBlock);
         LValue structureID;
-        auto structure = m_state.forNode(baseEdge.node()).m_structure.onlyStructure();
-        if (structure)
+        auto& baseStructure = m_state.forNode(baseEdge.node()).m_structure;
+        auto structure = baseStructure.onlyStructureUnwatched();
+        if (structure) {
+            baseStructure.watch(m_graph);
             structureID = m_out.constInt32(structure->id().bits());
-        else
+        } else
             structureID = m_out.load32(base, m_heaps.JSCell_structureID);
 
         LValue hasEnumeratorStructure = m_out.equal(structureID, m_out.load32(enumerator, m_heaps.JSPropertyNameEnumerator_cachedStructureIDForNamesAndOffsets));
@@ -19171,10 +19180,12 @@ IGNORE_CLANG_WARNINGS_END
 
         m_out.appendTo(checkStructureBlock);
         LValue structureID;
-        auto structure = m_state.forNode(baseEdge.node()).m_structure.onlyStructure();
-        if (structure)
+        auto& baseStructure = m_state.forNode(baseEdge.node()).m_structure;
+        auto structure = baseStructure.onlyStructureUnwatched();
+        if (structure) {
+            baseStructure.watch(m_graph);
             structureID = m_out.constInt32(structure->id().bits());
-        else
+        } else
             structureID = m_out.load32(base, m_heaps.JSCell_structureID);
 
         LValue hasEnumeratorStructure = m_out.equal(structureID, m_out.load32(enumerator, m_heaps.JSPropertyNameEnumerator_cachedStructureIDForNamesAndOffsets));

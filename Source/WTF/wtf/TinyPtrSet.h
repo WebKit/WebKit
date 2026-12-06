@@ -354,8 +354,10 @@ private:
 
     static constexpr uintptr_t fatFlag = 1;
     static constexpr uintptr_t reservedFlag = 2;
-    static constexpr uintptr_t flags = fatFlag | reservedFlag;
-    static constexpr uintptr_t reservedValue = 4;
+    static constexpr uintptr_t secondReservedFlag = 4;
+    static constexpr uintptr_t reservedFlags = reservedFlag | secondReservedFlag;
+    static constexpr uintptr_t flags = fatFlag | reservedFlags;
+    static constexpr uintptr_t reservedValue = 8;
 
     static constexpr unsigned defaultStartingSize = 4;
     
@@ -413,9 +415,8 @@ private:
     ALWAYS_INLINE void copyFrom(const TinyPtrSet& other)
     {
         if (other.isThin() || other.m_pointer == reservedValue) {
-            bool value = getReservedFlag();
-            m_pointer = other.m_pointer;
-            setReservedFlag(value);
+            uintptr_t value = getReservedFlags();
+            m_pointer = (other.m_pointer & ~reservedFlags) | value;
             return;
         }
         copyFromOutOfLine(other);
@@ -499,7 +500,8 @@ private:
     }
     void set(uintptr_t pointer, bool singleEntry)
     {
-        m_pointer = pointer | (singleEntry ? 0 : fatFlag) | (m_pointer & reservedFlag);
+        ASSERT(!(pointer & flags));
+        m_pointer = pointer | (singleEntry ? 0 : fatFlag) | (m_pointer & reservedFlags);
     }
     bool getReservedFlag() const { return m_pointer & reservedFlag; }
     void setReservedFlag(bool value)
@@ -508,6 +510,20 @@ private:
             m_pointer |= reservedFlag;
         else
             m_pointer &= ~reservedFlag;
+    }
+    bool getSecondReservedFlag() const { return m_pointer & secondReservedFlag; }
+    void setSecondReservedFlag(bool value)
+    {
+        if (value)
+            m_pointer |= secondReservedFlag;
+        else
+            m_pointer &= ~secondReservedFlag;
+    }
+    uintptr_t getReservedFlags() const { return m_pointer & reservedFlags; }
+    void setReservedFlags(uintptr_t value)
+    {
+        ASSERT(!(value & ~reservedFlags));
+        m_pointer = (m_pointer & ~reservedFlags) | value;
     }
     
     uintptr_t m_pointer;
