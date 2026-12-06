@@ -172,6 +172,12 @@ static bool shouldEnableLocalNetworkAccess(const std::string& pathOrURL)
     return pathContains(pathOrURL, "/local-network-access/");
 }
 
+static bool shouldEnableDigitalCredentialsOpenID4VP(const std::string& pathOrURL)
+{
+    // Enabled by path because the next WPT import overwrites any test header added to imported tests.
+    return pathContains(pathOrURL, "/digital-credentials/");
+}
+
 static bool shouldDumpCSSPageBoxes(const std::string& pathOrURL)
 {
     if (!isWebPlatformTestURL(URL { { }, String::fromUTF8(pathOrURL.c_str()) }))
@@ -216,6 +222,8 @@ TestFeatures hardcodedFeaturesBasedOnPathForTest(const TestCommand& command)
         features.boolTestRunnerFeatures.insert({ "globalPrivacyControl", true });
     if (shouldEnableLocalNetworkAccess(command.pathOrURL))
         features.boolWebPreferenceFeatures.insert({ "LocalNetworkAccessEnabled", true });
+    if (shouldEnableDigitalCredentialsOpenID4VP(command.pathOrURL))
+        features.boolWebPreferenceFeatures.insert({ "DigitalCredentialsOpenID4VPEnabled", true });
     if (shouldDumpCSSPageBoxes(command.pathOrURL))
         features.boolTestRunnerFeatures.insert({ "dumpCSSPageBoxes", true });
 

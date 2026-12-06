@@ -1,0 +1,41 @@
+
+PASS unsigned: the sample unchanged
+PASS unsigned: the sample with an extra unknown member
+PASS unsigned: response_mode missing
+PASS unsigned: response_mode 'dc_api'
+PASS unsigned: response_mode that is a number
+PASS unsigned: response_mode 'DC_API.JWT'
+PASS unsigned: response_mode inherited from the prototype, not an own property
+PASS signed: the sample unchanged
+PASS signed: a compact JWS with a signature that does not verify
+PASS signed: a payload with extra, unknown claims alongside response_mode 'dc_api.jwt'
+PASS signed: request missing
+PASS signed: request not a string
+PASS signed: payload part that is valid base64url but not JSON
+PASS signed: payload JSON that is an array
+PASS signed: payload JSON that is null
+PASS signed: payload JSON object without response_mode
+PASS signed: payload response_mode 'dc_api'
+PASS signed: an empty payload part
+PASS signed: request with no '.' separators
+PASS signed: payload response_mode that is a number
+PASS multisigned: the sample unchanged
+PASS multisigned: payload missing
+PASS multisigned: payload not a string
+PASS multisigned: payload JSON that is an array
+PASS multisigned: payload JSON that is null
+PASS multisigned: payload JSON object without response_mode
+PASS multisigned: payload response_mode 'dc_api'
+PASS multisigned: payload that is valid base64url but not JSON
+PASS multisigned: an empty payload
+PASS multisigned: payload response_mode that is a number
+PASS multisigned: a payload with extra, unknown claims alongside response_mode 'dc_api.jwt'
+PASS unsigned: own response_mode is valid but toJSON returns invalid response_mode
+PASS unsigned: no own response_mode but toJSON returns valid response_mode
+PASS signed: request inherited from the prototype, not an own property
+PASS signed: own request is valid but toJSON returns an invalid request
+PASS signed: no own request but toJSON returns a valid request
+PASS multisigned: payload inherited from the prototype, not an own property
+PASS multisigned: own payload is valid but toJSON returns an invalid payload
+PASS multisigned: no own payload but toJSON returns a valid payload
+

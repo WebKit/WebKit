@@ -109,6 +109,34 @@ static std::optional<DigitalCredentialPresentationProtocol> convertProtocolStrin
     return std::nullopt;
 }
 
+// FIXME: Pending a decision on where response_mode validation should live. rdar://193277432
+static bool hasJWTResponseMode(StringView json)
+{
+    RefPtr value = JSON::Value::parseJSON(json);
+    if (!value)
+        return false;
+
+    RefPtr object = value->asObject();
+    return object && object->getString("response_mode"_s) == "dc_api.jwt"_s;
+}
+
+static bool hasJWTResponseModeInBase64URL(StringView encodedJSON)
+{
+    auto decoded = base64URLDecode(encodedJSON);
+    return decoded && hasJWTResponseMode(String::fromUTF8( borrow(*decoded)->span()));
+}
+
+static bool hasJWTResponseModeInCompactJWS(const String& compactJWS)
+{
+    auto parts = compactJWS.splitAllowingEmptyEntries('.');
+    return parts.size() == 3 && hasJWTResponseModeInBase64URL(borrow(parts)[1]);
+}
+
+static Exception invalidResponseModeException()
+{
+    return Exception { ExceptionCode::TypeError, "The request must have a \"response_mode\" of \"dc_api.jwt\"."_s };
+}
+
 static ExceptionOr<std::optional<UnvalidatedDigitalCredentialRequest>> jsToCredentialRequest(const Document& document, const DigitalCredentialGetRequest& request)
 {
     auto protocol = convertProtocolString(document, request.protocol);
@@ -126,32 +154,47 @@ static ExceptionOr<std::optional<UnvalidatedDigitalCredentialRequest>> jsToCrede
     if (scope.exception()) [[unlikely]]
         return Exception { ExceptionCode::ExistingExceptionError };
 
+    if (jsonString.isNull())
+        return Exception { ExceptionCode::TypeError, "The request is not JSON-serializable."_s };
+
     if (isOpenID4VPPresentationProtocol(*protocol) && jsonString.length() > maxOpenID4VPRequestDataLength)
         return Exception { ExceptionCode::TypeError, "The request is too large."_s };
+
+    auto checkedData = JSC::JSONParse(globalObject, jsonString);
+    if (scope.exception()) [[unlikely]]
+        return Exception { ExceptionCode::ExistingExceptionError };
+    if (!checkedData || !checkedData.isObject()) [[unlikely]]
+        return Exception { ExceptionCode::TypeError, "The request is not a JSON object."_s };
 
     using enum DigitalCredentialPresentationProtocol;
     switch (*protocol) {
     case OrgIsoMdoc: {
-        auto result = convertDictionary<MobileDocumentRequest>(*globalObject, request.data.get());
+        auto result = convertDictionary<MobileDocumentRequest>(*globalObject, checkedData);
         if (result.hasException(scope)) [[unlikely]]
             return Exception { ExceptionCode::ExistingExceptionError };
         return std::make_optional<UnvalidatedDigitalCredentialRequest>(result.releaseReturnValue());
     }
     case Openid4vpV1Signed: {
-        auto result = convertDictionary<OpenID4VPSignedRequest>(*globalObject, request.data.get());
+        auto result = convertDictionary<OpenID4VPSignedRequest>(*globalObject, checkedData);
         if (result.hasException(scope)) [[unlikely]]
             return Exception { ExceptionCode::ExistingExceptionError };
-        return std::make_optional<UnvalidatedDigitalCredentialRequest>(result.releaseReturnValue());
+        auto signedRequest = result.releaseReturnValue();
+        if (!hasJWTResponseModeInCompactJWS(signedRequest.request))
+            return invalidResponseModeException();
+        return std::make_optional<UnvalidatedDigitalCredentialRequest>(WTF::move(signedRequest));
     }
     case Openid4vpV1Multisigned: {
-        auto result = convertDictionary<OpenID4VPMultisignedRequest>(*globalObject, request.data.get());
+        auto result = convertDictionary<OpenID4VPMultisignedRequest>(*globalObject, checkedData);
         if (result.hasException(scope)) [[unlikely]]
             return Exception { ExceptionCode::ExistingExceptionError };
-        return std::make_optional<UnvalidatedDigitalCredentialRequest>(result.releaseReturnValue());
+        auto multisignedRequest = result.releaseReturnValue();
+        if (!hasJWTResponseModeInBase64URL(multisignedRequest.payload))
+            return invalidResponseModeException();
+        return std::make_optional<UnvalidatedDigitalCredentialRequest>(WTF::move(multisignedRequest));
     }
     case Openid4vpV1Unsigned:
-        if (jsonString.isNull())
-            return Exception { ExceptionCode::TypeError, "The request is not JSON-serializable."_s };
+        if (!hasJWTResponseMode(jsonString))
+            return invalidResponseModeException();
         return std::make_optional<UnvalidatedDigitalCredentialRequest>(OpenID4VPUnsignedRequest { jsonString });
     }
     RELEASE_ASSERT_NOT_REACHED();

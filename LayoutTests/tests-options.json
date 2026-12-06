@@ -1904,6 +1904,12 @@
     "imported/w3c/web-platform-tests/custom-state-pseudo-class/state-css-selector.tentative.html": [
         "slow"
     ],
+    "imported/w3c/web-platform-tests/digital-credentials/bfcache-pending-request.https.html": [
+        "slow"
+    ],
+    "imported/w3c/web-platform-tests/digital-credentials/get-openid4vp-request-validation.https.html": [
+        "slow"
+    ],
     "imported/w3c/web-platform-tests/dom/events/Event-dispatch-on-disabled-elements.html": [
         "slow"
     ],
