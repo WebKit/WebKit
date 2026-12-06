@@ -1,0 +1,5 @@
+
+PASS skipTransition() after awaiting updateCallbackDone does not reject ready
+PASS skipTransition() inside updateCallbackDone.then() does not reject ready
+PASS updateCallbackDone and ready resolve in the same turn before chained microtasks
+

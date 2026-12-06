@@ -1,0 +1,3 @@
+
+FAIL requestAnimationFrame callbacks run before the outbound cross-document view transition capture assert_equals: the captured old snapshot must reflect the rAF resize (300px), which only happens if the rAF callback ran before the outbound capture expected "300px" but got "100px"
+

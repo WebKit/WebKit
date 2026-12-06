@@ -1,0 +1,3 @@
+
+PASS pageswap includes a view transition when the opt-in is added in the navigating task
+

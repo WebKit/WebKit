@@ -1,0 +1,3 @@
+
+FAIL Superseding a navigation discards its captured old state assert_equals: final page must not adopt the aborted navigation's state expected "pagereveal:null" but got "pagereveal:transition"
+

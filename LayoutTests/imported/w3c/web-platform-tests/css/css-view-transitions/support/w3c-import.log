@@ -10,8 +10,6 @@ Do NOT modify or remove this file.
 ------------------------------------------------------------------------
 Properties requiring vendor prefixes:
 None
-Property values requiring vendor prefixes:
-None
 ------------------------------------------------------------------------
 List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/support/backdrop-filter-while-promise-pending-iframe-ref.html
@@ -20,5 +18,6 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/support/common.js
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/support/dialog-in-rtl-iframe-child.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/support/frame-helper.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/support/iframe-cross-origin-svg-filter-child.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/support/iframe-scrollbar-child.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/support/transition-in-empty-iframe-child.html

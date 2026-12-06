@@ -1,0 +1,8 @@
+a
+b
+c
+d
+
+
+PASS Clearing view-transition pseudo-elements with nested style update should not crash
+

@@ -1,0 +1,3 @@
+
+PASS pageswap fires once when its handler changes the session history during a traversal
+

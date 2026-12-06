@@ -1,0 +1,3 @@
+
+PASS content-visibility:auto ancestor is skipped again once the transition finishes
+

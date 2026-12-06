@@ -7373,6 +7373,18 @@ imported/w3c/web-platform-tests/css/css-view-transitions/scoped/ [ Skip ]
 # waitUntil() method.
 imported/w3c/web-platform-tests/css/css-view-transitions/view-transition-waituntil-animation-manipulation.html [ ImageOnlyFailure ]
 
+imported/w3c/web-platform-tests/css/css-view-transitions/backdrop-filter-in-root-old-snapshot.html [ ImageOnlyFailure ]
+imported/w3c/web-platform-tests/css/css-view-transitions/iframe-cross-origin-svg-filter.tentative.sub.https.html [ ImageOnlyFailure ]
+imported/w3c/web-platform-tests/css/css-view-transitions/object-view-box-new-image.html [ ImageOnlyFailure ]
+imported/w3c/web-platform-tests/css/css-view-transitions/object-view-box-old-image.html [ ImageOnlyFailure ]
+imported/w3c/web-platform-tests/css/css-view-transitions/paint-holding-in-iframe-ancestor-opacity.html [ ImageOnlyFailure ]
+imported/w3c/web-platform-tests/css/css-view-transitions/paint-holding-in-iframe-scrolled-into-view.html [ ImageOnlyFailure ]
+imported/w3c/web-platform-tests/css/css-view-transitions/paint-holding-in-iframe-transformed.html [ ImageOnlyFailure ]
+imported/w3c/web-platform-tests/css/css-view-transitions/paint-holding-in-iframe-transparent.html [ ImageOnlyFailure ]
+
+webkit.org/b/334508 imported/w3c/web-platform-tests/css/css-view-transitions/caret-position-from-point-pseudo-element.html [ Skip ]
+imported/w3c/web-platform-tests/css/css-view-transitions/move-element-on-skip-during-start.html [ Skip ]
+
 # -- END: View transitions -- #
 
 # web-platform-tests/css/css-break failures
