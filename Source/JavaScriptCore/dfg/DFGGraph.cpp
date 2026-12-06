@@ -745,7 +745,9 @@ void Graph::handleSuccessor(Vector<BasicBlock*, 16>& worklist, BasicBlock* block
         worklist.append(successor);
     }
     
-    if (!successor->predecessors.contains(block))
+    // Each block is visited once, so several edges from one block to the same successor are
+    // appended back to back, and comparing with the last predecessor dedups them.
+    if (successor->predecessors.isEmpty() || successor->predecessors.last() != block)
         successor->predecessors.append(block);
 }
 
@@ -753,6 +755,8 @@ void Graph::determineReachability()
 {
     Vector<BasicBlock*, 16> worklist;
     for (BasicBlock* entrypoint : m_roots) {
+        if (entrypoint->isReachable)
+            continue;
         entrypoint->isReachable = true;
         worklist.append(entrypoint);
     }

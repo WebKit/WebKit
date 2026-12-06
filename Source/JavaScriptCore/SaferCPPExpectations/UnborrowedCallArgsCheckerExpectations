@@ -1,7 +1,6 @@
 API/JSWrapperMap.mm
 assembler/AbstractMacroAssembler.h
 b3/B3BasicBlock.cpp
-b3/B3BasicBlockUtils.h
 b3/B3GenericBlockInsertionSet.h
 b3/B3InsertionSet.cpp
 b3/B3LowerToAir.cpp

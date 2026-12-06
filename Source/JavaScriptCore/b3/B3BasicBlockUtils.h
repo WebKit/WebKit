@@ -85,7 +85,7 @@ void updatePredecessorsAfter(BasicBlock* root)
 }
 
 template<typename BasicBlock>
-void clearPredecessors(Vector<std::unique_ptr<BasicBlock>>& blocks)
+void clearPredecessors(const Vector<std::unique_ptr<BasicBlock>>& blocks)
 {
     for (auto& block : blocks) {
         if (block)
@@ -93,11 +93,29 @@ void clearPredecessors(Vector<std::unique_ptr<BasicBlock>>& blocks)
     }
 }
 
-template<typename BasicBlock>
-void recomputePredecessors(Vector<std::unique_ptr<BasicBlock>>& blocks)
+template<typename BasicBlock, typename Roots>
+void recomputePredecessors(const Vector<std::unique_ptr<BasicBlock>>& blocks, const Roots& roots)
 {
     clearPredecessors(blocks);
-    updatePredecessorsAfter(blocks[0].get());
+
+    // Visiting each block once adds each of its edges once. Several edges from one block to the
+    // same successor are appended back to back, so comparing with the last predecessor dedups them.
+    GraphNodeWorklist<BasicBlock*, IndexSet<BasicBlock*>> worklist;
+    worklist.pushAll(roots);
+    while (BasicBlock* block = worklist.pop()) {
+        for (BasicBlock* successor : block->successorBlocks()) {
+            auto& predecessors = successor->predecessors();
+            if (predecessors.isEmpty() || predecessors.last() != block)
+                predecessors.append(block);
+            worklist.push(successor);
+        }
+    }
+}
+
+template<typename BasicBlock>
+void recomputePredecessors(const Vector<std::unique_ptr<BasicBlock>>& blocks)
+{
+    recomputePredecessors(blocks, std::array { blocks[0].get() });
 }
 
 template<typename BasicBlock>
