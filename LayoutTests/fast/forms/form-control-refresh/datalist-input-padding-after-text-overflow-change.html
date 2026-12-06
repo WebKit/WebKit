@@ -1,0 +1,10 @@
+<!DOCTYPE html><!-- webkit-test-runner [ FormControlRefreshEnabled=true ] -->
+<style>
+input { font: 20px monospace; width: 300px; }
+</style>
+<input id="control" list="suggestions" value="text">
+<datalist id="suggestions"><option value="first"></datalist>
+<script>
+document.body.offsetHeight;
+control.style.textOverflow = "ellipsis";
+</script>
