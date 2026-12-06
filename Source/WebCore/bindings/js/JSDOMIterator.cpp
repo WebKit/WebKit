@@ -46,10 +46,10 @@ void addValueIterableMethods(JSC::JSGlobalObject& globalObject, JSC::JSObject& p
         prototype.putDirect(vm, otherIdentifier, value, attributes);
     };
 
-    copyProperty(vm.propertyNames->builtinNames().entriesPrivateName(), vm.propertyNames->builtinNames().entriesPublicName());
-    copyProperty(vm.propertyNames->builtinNames().forEachPrivateName(), vm.propertyNames->builtinNames().forEachPublicName());
-    copyProperty(vm.propertyNames->builtinNames().keysPrivateName(), vm.propertyNames->builtinNames().keysPublicName());
-    copyProperty(vm.propertyNames->builtinNames().valuesPrivateName(), vm.propertyNames->builtinNames().valuesPublicName());
+    copyProperty(JSC::Identifiers::entriesPrivateName(), JSC::Identifiers::entriesAtom());
+    copyProperty(JSC::Identifiers::forEachPrivateName(), JSC::Identifiers::forEachAtom());
+    copyProperty(JSC::Identifiers::keysPrivateName(), JSC::Identifiers::keysAtom());
+    copyProperty(JSC::Identifiers::valuesPrivateName(), JSC::Identifiers::valuesAtom());
 }
 
 }

@@ -217,9 +217,9 @@ ALWAYS_INLINE bool JSObject::canPerformFastPutInlineExcludingProto()
     ASSERT_NOT_REACHED();
 }
 
-ALWAYS_INLINE bool JSObject::canPerformFastPutInline(VM& vm, PropertyName propertyName)
+ALWAYS_INLINE bool JSObject::canPerformFastPutInline(VM&, PropertyName propertyName)
 {
-    if (propertyName == vm.propertyNames->underscoreProto) [[unlikely]]
+    if (propertyName == Identifiers::underscoreProtoAtom()) [[unlikely]]
         return false;
     return canPerformFastPutInlineExcludingProto();
 }
@@ -346,7 +346,7 @@ inline bool JSObject::noSideEffectMayHaveNonIndexProperty(VM& vm, PropertyName p
 {
     // This function only supports non-index PropertyNames.
     ASSERT(!parseIndex(propertyName));
-    ASSERT(propertyName != vm.propertyNames->length);
+    ASSERT(propertyName != Identifiers::lengthAtom());
     for (auto* object = this; object; object = object->getPrototypeDirect().getObject()) {
         auto inlineTypeFlags = object->inlineTypeFlags();
         if (TypeInfo::overridesGetOwnPropertySlot(inlineTypeFlags) && object->classInfo() != ArrayPrototype::info()) [[unlikely]]

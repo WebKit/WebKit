@@ -367,7 +367,6 @@ namespace JSC {
         
         VM& vm() const { return m_vm; }
         ParserArena& parserArena() const LIFETIME_BOUND { return m_scopeNode->parserArena(); }
-        const CommonIdentifiers& propertyNames() const { return m_vm.propertyNames.get(); }
 
         bool isConstructor() const { return m_codeBlock->isConstructor(); }
         bool allowsTailCallOptimization() const { return m_allowTailCallOptimization; }
@@ -1339,7 +1338,7 @@ namespace JSC {
             return isFunctionNode()
                 && !needsArguments()
                 && !hasShadowsArgumentsCodeFeature()
-                && node->isArgumentsLengthAccess(vm())
+                && node->isArgumentsLengthAccess()
                 && !isArrowFunctionParseMode(parseMode())
                 && !isGeneratorOrAsyncFunctionBodyParseMode(parseMode());
         }

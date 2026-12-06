@@ -231,10 +231,10 @@ JSObject* JSAPIGlobalObject::moduleLoaderCreateImportMetaProperties(JSGlobalObje
     JSObject* metaProperties = constructEmptyObject(vm, globalObject->nullPrototypeObjectStructure());
     RETURN_IF_EXCEPTION(scope, nullptr);
 
-    metaProperties->putDirect(vm, Identifier::fromString(vm, "filename"_s), key);
+    metaProperties->putDirect(vm, Identifiers::filenameAtom(), key);
     RETURN_IF_EXCEPTION(scope, nullptr);
 
-    metaProperties->putDirect(vm, JSC::Identifier::fromString(vm, "url"_s), key);
+    metaProperties->putDirect(vm, JSC::Identifiers::urlAtom(), key);
     RETURN_IF_EXCEPTION(scope, nullptr);
 
     return metaProperties;

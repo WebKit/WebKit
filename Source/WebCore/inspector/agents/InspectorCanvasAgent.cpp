@@ -588,14 +588,13 @@ void InspectorCanvasAgent::consoleStartRecordingCanvas(InspectorCanvas& inspecto
 {
     RecordingOptions recordingOptions;
     if (options) {
-        JSC::VM& vm = exec.vm();
-        if (JSC::JSValue optionSingleFrame = options->get(&exec, JSC::Identifier::fromString(vm, "singleFrame"_s)); !optionSingleFrame.isUndefined())
+        if (JSC::JSValue optionSingleFrame = options->get(&exec, JSC::Identifiers::singleFrameAtom()); !optionSingleFrame.isUndefined())
             recordingOptions.frameCount = optionSingleFrame.toBoolean(&exec) ? 1 : 0;
-        if (JSC::JSValue optionFrameCount = options->get(&exec, JSC::Identifier::fromString(vm, "frameCount"_s)); !optionFrameCount.isUndefined())
+        if (JSC::JSValue optionFrameCount = options->get(&exec, JSC::Identifiers::frameCountAtom()); !optionFrameCount.isUndefined())
             recordingOptions.frameCount = optionFrameCount.toNumber(&exec);
-        if (JSC::JSValue optionMemoryLimit = options->get(&exec, JSC::Identifier::fromString(vm, "memoryLimit"_s)); !optionMemoryLimit.isUndefined())
+        if (JSC::JSValue optionMemoryLimit = options->get(&exec, JSC::Identifiers::memoryLimitAtom()); !optionMemoryLimit.isUndefined())
             recordingOptions.memoryLimit = optionMemoryLimit.toNumber(&exec);
-        if (JSC::JSValue optionName = options->get(&exec, JSC::Identifier::fromString(vm, "name"_s)); !optionName.isUndefined())
+        if (JSC::JSValue optionName = options->get(&exec, JSC::Identifiers::nameAtom()); !optionName.isUndefined())
             recordingOptions.name = optionName.toWTFString(&exec);
     }
     startRecording(inspectorCanvas, Inspector::Protocol::Recording::Initiator::Console, WTF::move(recordingOptions));

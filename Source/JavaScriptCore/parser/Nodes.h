@@ -218,8 +218,8 @@ namespace JSC {
         virtual bool isOptionalChain() const { return false; }
         virtual bool isOptionalCall() const { return false; }
         virtual bool isPrivateIdentifier() const { return false; }
-        virtual bool isArgumentsLengthAccess(VM&) const { return false; }
-        virtual bool isArguments(VM&) const { return false; }
+        virtual bool isArgumentsLengthAccess() const { return false; }
+        virtual bool isArguments() const { return false; }
 
         virtual void emitBytecodeInConditionContext(BytecodeGenerator&, Label&, Label&, FallThroughMode);
 
@@ -637,7 +637,7 @@ namespace JSC {
         ResolveNode(const JSTokenLocation&, UniquedStringImpl*, const JSTextPosition& start);
 
         UniquedStringImpl* ident() const { return m_ident; }
-        bool isArguments(VM& vm) const final { return m_ident == vm.propertyNames->arguments.impl(); }
+        bool isArguments() const final { return m_ident == Identifiers::argumentsAtom().impl(); }
         bool getFromScopeCanThrow(BytecodeGenerator&) const;
 
     private:
@@ -786,14 +786,14 @@ namespace JSC {
         bool isComputedClassField() const { return isClassField() && hasComputedName(); }
         void setIsOverriddenByDuplicate() { m_isOverriddenByDuplicate = true; }
 
-        ALWAYS_INLINE static bool isUnderscoreProtoSetter(VM& vm, const PropertyNode& node)
+        ALWAYS_INLINE static bool isUnderscoreProtoSetter(const PropertyNode& node)
         {
-            return isUnderscoreProtoSetter(vm, node.name(), node.type(), node.needsSuperBinding(), node.isClassProperty());
+            return isUnderscoreProtoSetter(node.name(), node.type(), node.needsSuperBinding(), node.isClassProperty());
         }
 
-        ALWAYS_INLINE static bool isUnderscoreProtoSetter(VM& vm, UniquedStringImpl* name, Type type, bool needsSuperBinding, bool isClassProperty)
+        ALWAYS_INLINE static bool isUnderscoreProtoSetter(UniquedStringImpl* name, Type type, bool needsSuperBinding, bool isClassProperty)
         {
-            return name && name == vm.propertyNames->underscoreProto.impl() && type == Type::Constant && !needsSuperBinding && !isClassProperty;
+            return name && name == Identifiers::underscoreProtoAtom().impl() && type == Type::Constant && !needsSuperBinding && !isClassProperty;
         }
 
     private:
@@ -908,7 +908,7 @@ namespace JSC {
         UniquedStringImpl* ident() const { return m_ident; }
         DotType type() const { return m_type; }
         bool isPrivateMember() const { return m_type == DotType::PrivateMember; }
-        bool isArgumentsLengthAccess(VM& vm) const final { return m_base->isArguments(vm) && ident() == vm.propertyNames->length.impl(); }
+        bool isArgumentsLengthAccess() const final { return m_base->isArguments() && ident() == Identifiers::lengthAtom().impl(); }
 
         RegisterID* emitGetPropertyValue(BytecodeGenerator&, RegisterID* dst, RegisterID* base, RefPtr<RegisterID>& thisValue);
         RegisterID* emitGetPropertyValue(BytecodeGenerator&, RegisterID* dst, RegisterID* base);

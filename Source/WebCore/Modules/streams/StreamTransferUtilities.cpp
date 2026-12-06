@@ -61,11 +61,11 @@ static ExceptionOr<void> packAndPostMessage(JSDOMGlobalObject& globalObject, Mes
         return Exception { ExceptionCode::InvalidStateError, "Unable to post message"_s };
     JSC::Strong<JSC::JSString> strongType(vm.get(), jsType);
 
-    data->putDirect(vm.get(), vm->propertyNames->type, jsType);
+    data->putDirect(vm.get(), JSC::Identifiers::typeAtom(), jsType);
     if (catchScope.exception()) [[unlikely]]
         return Exception { ExceptionCode::InvalidStateError, "Unable to set value"_s };
 
-    data->putDirect(vm.get(), vm->propertyNames->value, value);
+    data->putDirect(vm.get(), JSC::Identifiers::valueAtom(), value);
     if (catchScope.exception()) [[unlikely]]
         return Exception { ExceptionCode::InvalidStateError, "Unable to set value"_s };
 
@@ -135,10 +135,10 @@ private:
         Ref vm = globalObject.vm();
         auto catchScope = DECLARE_TOP_EXCEPTION_SCOPE(vm);
 
-        auto typeValue = object.get(&globalObject, vm->propertyNames->type);
+        auto typeValue = object.get(&globalObject, JSC::Identifiers::typeAtom());
         if (catchScope.exception()) [[unlikely]]
             return false;
-        auto value = object.get(&globalObject, vm->propertyNames->value);
+        auto value = object.get(&globalObject, JSC::Identifiers::valueAtom());
         if (catchScope.exception()) [[unlikely]]
             return false;
 
@@ -262,10 +262,10 @@ private:
         Ref vm = globalObject.vm();
         auto catchScope = DECLARE_TOP_EXCEPTION_SCOPE(vm);
 
-        auto typeValue = object.get(&globalObject, vm->propertyNames->type);
+        auto typeValue = object.get(&globalObject, JSC::Identifiers::typeAtom());
         if (catchScope.exception()) [[unlikely]]
             return false;
-        auto value = object.get(&globalObject, vm->propertyNames->value);
+        auto value = object.get(&globalObject, JSC::Identifiers::valueAtom());
         if (catchScope.exception()) [[unlikely]]
             return false;
 

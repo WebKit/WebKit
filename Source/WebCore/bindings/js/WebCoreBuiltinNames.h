@@ -29,7 +29,6 @@
 
 #include <JavaScriptCore/BuiltinNames.h>
 #include <JavaScriptCore/BuiltinUtils.h>
-#include <JavaScriptCore/CommonIdentifiers.h>
 #include <wtf/NeverDestroyed.h>
 
 #if USE(APPLE_INTERNAL_SDK)
@@ -819,9 +818,6 @@ private:
     friend class WTF::NeverDestroyed<WebCoreBuiltinNames>;
     WebCoreBuiltinNames();
 
-    // commonVM() will keep JSC's CommonIdentifiers around forever anyway and it simplifies the
-    // ownership logic to strongly hold it here too.
-    const Ref<const JSC::CommonIdentifiers> m_commonIdentifiers;
     JSC::BuiltinNames::PrivateNameSet m_privateNameSet;
     WEBCORE_COMMON_PRIVATE_IDENTIFIERS_EACH_PROPERTY_NAME(DECLARE_BUILTIN_NAMES)
 };

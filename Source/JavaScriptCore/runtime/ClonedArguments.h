@@ -26,7 +26,7 @@
 #pragma once
 
 #include <JavaScriptCore/ArgumentsMode.h>
-#include <JavaScriptCore/CommonIdentifiers.h>
+#include <JavaScriptCore/BuiltinNames.h>
 #include <JavaScriptCore/JSObject.h>
 
 namespace JSC {

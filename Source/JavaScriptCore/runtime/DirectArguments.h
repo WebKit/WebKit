@@ -25,8 +25,8 @@
 
 #pragma once
 
+#include <JavaScriptCore/BuiltinNames.h>
 #include <JavaScriptCore/CagedBarrierPtr.h>
-#include <JavaScriptCore/CommonIdentifiers.h>
 #include <JavaScriptCore/DirectArgumentsOffset.h>
 #include <JavaScriptCore/GenericArgumentsImpl.h>
 #include <wtf/CagedPtr.h>

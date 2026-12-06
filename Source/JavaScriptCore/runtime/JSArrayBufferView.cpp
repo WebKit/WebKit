@@ -375,7 +375,7 @@ bool JSArrayBufferView::isIteratorProtocolFastAndNonObservable()
     if (getPrototypeDirect() != globalObject->typedArrayPrototype(typedArrayType))
         return false;
 
-    if (getDirectOffset(vm, vm.propertyNames->iteratorSymbol) != invalidOffset)
+    if (getDirectOffset(vm, Identifiers::iteratorSymbol()) != invalidOffset)
         return false;
 
     return true;

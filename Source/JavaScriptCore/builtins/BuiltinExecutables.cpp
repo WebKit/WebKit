@@ -280,7 +280,7 @@ UnlinkedFunctionExecutable* BuiltinExecutables::name##Executable() \
 {\
     unsigned index = static_cast<unsigned>(BuiltinCodeIndex::name);\
     if (!m_unlinkedExecutables[index])\
-        m_unlinkedExecutables[index] = createBuiltinExecutable(name##Source(), s_JSCBuiltinSourceMetadata[index], m_vm.propertyNames->builtinNames().executableName(), s_##name##ImplementationVisibility, s_##name##ConstructorKind, s_##name##ConstructAbility, s_##name##InlineAttribute);\
+        m_unlinkedExecutables[index] = createBuiltinExecutable(name##Source(), s_JSCBuiltinSourceMetadata[index], BuiltinNames::singleton().executableName(), s_##name##ImplementationVisibility, s_##name##ConstructorKind, s_##name##ConstructAbility, s_##name##InlineAttribute);\
     return m_unlinkedExecutables[index];\
 }
 JSC_FOREACH_BUILTIN_CODE(DEFINE_BUILTIN_EXECUTABLES)

@@ -122,7 +122,7 @@ ALWAYS_INLINE Identifier JSValue::toPropertyKey(JSGlobalObject* globalObject) co
         RELEASE_AND_RETURN(scope, asString(*this)->toIdentifier(globalObject));
 
     JSValue primitive = toPrimitive(globalObject, PreferString);
-    RETURN_IF_EXCEPTION(scope, vm.propertyNames->emptyIdentifier);
+    RETURN_IF_EXCEPTION(scope, Identifiers::emptyIdentifier());
     if (primitive.isSymbol())
         RELEASE_AND_RETURN(scope, Identifier::fromUid(asSymbol(primitive)->privateName()));
 

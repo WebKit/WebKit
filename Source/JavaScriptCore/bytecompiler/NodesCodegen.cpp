@@ -200,12 +200,12 @@ static RegisterID* emitHomeObjectForCallee(BytecodeGenerator& generator)
 {
     if ((generator.isDerivedClassContext() || generator.isDerivedConstructorContext()) && generator.parseMode() != SourceParseMode::ClassFieldInitializerMode) {
         RegisterID* derivedConstructor = generator.emitLoadDerivedConstructorFromArrowFunctionLexicalEnvironment();
-        return generator.emitGetById(generator.newTemporary(), derivedConstructor, generator.propertyNames().builtinNames().homeObjectPrivateName().impl());
+        return generator.emitGetById(generator.newTemporary(), derivedConstructor, Identifiers::homeObjectPrivateName().impl());
     }
 
     RegisterID callee;
     callee.setIndex(CallFrameSlot::callee);
-    return generator.emitGetById(generator.newTemporary(), &callee, generator.propertyNames().builtinNames().homeObjectPrivateName().impl());
+    return generator.emitGetById(generator.newTemporary(), &callee, Identifiers::homeObjectPrivateName().impl());
 }
 
 static RegisterID* emitSuperBaseForCallee(BytecodeGenerator& generator)
@@ -553,7 +553,7 @@ RefPtr<RegisterID> ArrayNode::emitBytecode(BytecodeGenerator& generator, Registe
 
     if (m_elision) {
         RegisterID* value = generator.emitLoad(nullptr, jsNumber(m_elision + length));
-        generator.emitPutById(array.get(), generator.propertyNames().length.impl(), value);
+        generator.emitPutById(array.get(), Identifiers::lengthAtom().impl(), value);
     }
 
     return generator.move(dst, array.get());
@@ -579,7 +579,7 @@ handleSpread:
     
     if (m_elision) {
         generator.emitBinaryOp<OpAdd>(index.get(), index.get(), generator.emitLoad(nullptr, jsNumber(m_elision)), OperandTypes(ResultType::numberTypeIsInt32(), ResultType::numberTypeIsInt32()));
-        generator.emitPutById(array.get(), generator.propertyNames().length.impl(), index.get());
+        generator.emitPutById(array.get(), Identifiers::lengthAtom().impl(), index.get());
     }
     return generator.move(dst, array.get());
 }
@@ -690,7 +690,7 @@ RefPtr<RegisterID> ObjectLiteralNode::emitBytecode(BytecodeGenerator& generator,
 
 static inline void emitPutHomeObject(BytecodeGenerator& generator, RegisterID* function, RegisterID* homeObject)
 {
-    generator.emitPutById(function, generator.propertyNames().builtinNames().homeObjectPrivateName().impl(), homeObject);
+    generator.emitPutById(function, Identifiers::homeObjectPrivateName().impl(), homeObject);
 }
 
 void PropertyListNode::emitDeclarePrivateFieldNames(BytecodeGenerator& generator, RegisterID* scope)
@@ -781,8 +781,8 @@ RegisterID* PropertyListNode::emitBytecode(BytecodeGenerator& generator, Registe
                 if (propertyNode->needsSuperBinding())
                     emitPutHomeObject(generator, value.get(), base);
                 auto setterOrGetterIdent = propertyNode->m_type & PropertyNode::PrivateGetter
-                    ? generator.propertyNames().builtinNames().getPrivateName().impl()
-                    : generator.propertyNames().builtinNames().setPrivateName().impl();
+                    ? Identifiers::getPrivateName().impl()
+                    : Identifiers::setPrivateName().impl();
                 generator.emitDirectPutById(getterSetterObj.get(), setterOrGetterIdent, value.get());
             };
 
@@ -983,7 +983,7 @@ void PropertyListNode::emitPutConstantProperty(BytecodeGenerator& generator, Reg
     // Private fields are handled in a synthetic classFieldInitializer function, not here.
     ASSERT(!(node.type() & PropertyNode::PrivateField));
 
-    if (PropertyNode::isUnderscoreProtoSetter(generator.vm(), node)) {
+    if (PropertyNode::isUnderscoreProtoSetter(node)) {
         RefPtr<RegisterID> prototype = generator.emitNode(node.m_assign);
         generator.emitDirectSetPrototypeOf<InvalidPrototypeMode::Ignore>(newObj, prototype.get(), m_position, m_position, m_position);
         return;
@@ -1056,7 +1056,7 @@ void PropertyListNode::emitSaveComputedFieldName(BytecodeGenerator& generator, P
 
     if (node.isStaticClassField()) {
         Ref<Label> validPropertyNameLabel = generator.newLabel();
-        RefPtr<RegisterID> prototypeString = generator.emitLoad(nullptr, JSValue(generator.addStringConstant(generator.propertyNames().prototype.impl())));
+        RefPtr<RegisterID> prototypeString = generator.emitLoad(nullptr, JSValue(generator.addStringConstant(Identifiers::prototypeAtom().impl())));
         generator.emitJumpIfFalse(generator.emitBinaryOp<OpStricteq>(generator.newTemporary(), prototypeString.get(), propertyName.get(), OperandTypes(ResultType::stringType(), ResultType::stringType())), validPropertyNameLabel.get());
         generator.emitThrowTypeError("Cannot declare a static field named 'prototype'"_s);
         generator.emitLabel(validPropertyNameLabel.get());
@@ -1166,7 +1166,7 @@ RegisterID* BaseDotNode::emitGetPropertyValue(BytecodeGenerator& generator, Regi
             generator.emitCheckPrivateBrand(base, privateBrandSymbol.get(), privateTraits.isStatic());
 
             RefPtr<RegisterID> getterSetterObj = generator.emitGetFromScope(generator.newTemporary(), scope.get(), var, ThrowIfNotFound);
-            RefPtr<RegisterID> getterFunction = generator.emitDirectGetById(generator.newTemporary(), getterSetterObj.get(), generator.propertyNames().builtinNames().getPrivateName().impl());
+            RefPtr<RegisterID> getterFunction = generator.emitDirectGetById(generator.newTemporary(), getterSetterObj.get(), Identifiers::getPrivateName().impl());
             CallArguments args(generator, nullptr);
             generator.move(args.thisRegister(), base);
             return generator.emitCall(dst, getterFunction.get(), NoExpectedFunction, args, m_position, m_position, m_position, DebuggableCall::Yes);
@@ -1218,7 +1218,7 @@ RegisterID* BaseDotNode::emitPutProperty(BytecodeGenerator& generator, RegisterI
             generator.emitCheckPrivateBrand(base, privateBrandSymbol.get(), privateTraits.isStatic());
 
             RefPtr<RegisterID> getterSetterObj = generator.emitGetFromScope(generator.newTemporary(), scope.get(), var, ThrowIfNotFound);
-            RefPtr<RegisterID> setterFunction = generator.emitDirectGetById(generator.newTemporary(), getterSetterObj.get(), generator.propertyNames().builtinNames().setPrivateName().impl());
+            RefPtr<RegisterID> setterFunction = generator.emitDirectGetById(generator.newTemporary(), getterSetterObj.get(), Identifiers::setPrivateName().impl());
             CallArguments args(generator, nullptr, 1);
             generator.move(args.thisRegister(), base);
             generator.move(args.argumentRegister(0), value);
@@ -1339,7 +1339,7 @@ RefPtr<RegisterID> EvalFunctionCallNode::emitBytecode(BytecodeGenerator& generat
     if (generator.constructorKind() == ConstructorKind::Extends && generator.needsToUpdateArrowFunctionContext() && generator.isThisUsedInInnerArrowFunction())
         generator.emitLoadThisFromArrowFunctionLexicalEnvironment();
 
-    Variable var = generator.variable(generator.propertyNames().eval.impl());
+    Variable var = generator.variable(Identifiers::evalAtom().impl());
     RefPtr<RegisterID> local = var.local();
     RefPtr<RegisterID> func;
     if (local) {
@@ -1496,7 +1496,7 @@ RefPtr<RegisterID> StaticBlockFunctionCallNode::emitBytecode(BytecodeGenerator& 
 RefPtr<RegisterID> FunctionCallResolveNode::emitBytecode(BytecodeGenerator& generator, RegisterID* dst)
 {
     if (!ASSERT_ENABLED) {
-        if (m_ident == generator.vm().propertyNames->builtinNames().assertPrivateName().impl()) [[unlikely]]
+        if (m_ident == Identifiers::assertPrivateName().impl()) [[unlikely]]
             return generator.move(dst, generator.emitLoad(nullptr, jsUndefined()));
     }
 
@@ -2032,7 +2032,7 @@ RegisterID* BytecodeIntrinsicNode::emit_intrinsic_toObject(BytecodeGenerator& ge
         ASSERT(!node->m_next);
         return generator.move(dst, generator.emitToObject(temp.get(), src.get(), static_cast<StringNode*>(node->m_expr)->value()));
     }
-    return generator.move(dst, generator.emitToObject(temp.get(), src.get(), generator.vm().propertyNames->emptyIdentifier.impl()));
+    return generator.move(dst, generator.emitToObject(temp.get(), src.get(), Identifiers::emptyIdentifier().impl()));
 }
 
 RegisterID* BytecodeIntrinsicNode::emit_intrinsic_toThis(BytecodeGenerator& generator, RegisterID* dst)
@@ -2308,9 +2308,9 @@ RefPtr<RegisterID> CallFunctionCallDotNode::emitBytecode(BytecodeGenerator& gene
     auto makeFunction = [&] {
         if (m_base->isSuperNode()) {
             RefPtr<RegisterID> thisValue = generator.ensureThis();
-            function = generator.emitGetById(generator.tempDestination(dst), base.get(), thisValue.get(), generator.propertyNames().builtinNames().callPublicName().impl());
+            function = generator.emitGetById(generator.tempDestination(dst), base.get(), thisValue.get(), Identifiers::callAtom().impl());
         } else
-            function = generator.emitGetById(generator.tempDestination(dst), base.get(), generator.propertyNames().builtinNames().callPublicName().impl());
+            function = generator.emitGetById(generator.tempDestination(dst), base.get(), Identifiers::callAtom().impl());
 
         if (isOptionalCall())
             generator.emitOptionalCheck(function.get());
@@ -2382,7 +2382,7 @@ RefPtr<RegisterID> HasOwnPropertyFunctionCallDotNode::emitBytecode(BytecodeGener
 
     generator.emitExpressionInfo(subexpressionDivot(), subexpressionStart(), subexpressionEnd());
 
-    RefPtr<RegisterID> function = generator.emitGetById(generator.newTemporary(), base.get(), generator.propertyNames().hasOwnProperty.impl());
+    RefPtr<RegisterID> function = generator.emitGetById(generator.newTemporary(), base.get(), Identifiers::hasOwnPropertyAtom().impl());
     if (isOptionalCall())
         generator.emitOptionalCheck(function.get());
 
@@ -2406,7 +2406,7 @@ RefPtr<RegisterID> HasOwnPropertyFunctionCallDotNode::emitBytecode(BytecodeGener
         if (m_base->isThisNode()) {
             // After generator.ensureThis (which must be invoked in |base|'s materialization), we can ensure that |this| is in local this-register.
             ASSERT(base);
-            return generator.variable(generator.propertyNames().builtinNames().thisPrivateName().impl(), ThisResolutionType::Local) == context->baseVariable().value();
+            return generator.variable(Identifiers::thisPrivateName().impl(), ThisResolutionType::Local) == context->baseVariable().value();
         }
         return false;
     };
@@ -2464,9 +2464,9 @@ RefPtr<RegisterID> ApplyFunctionCallDotNode::emitBytecode(BytecodeGenerator& gen
     auto makeFunction = [&] {
         if (m_base->isSuperNode()) {
             RefPtr<RegisterID> thisValue = generator.ensureThis();
-            function = generator.emitGetById(generator.tempDestination(dst), base.get(), thisValue.get(), generator.propertyNames().builtinNames().applyPublicName().impl());
+            function = generator.emitGetById(generator.tempDestination(dst), base.get(), thisValue.get(), Identifiers::applyAtom().impl());
         } else
-            function = generator.emitGetById(generator.tempDestination(dst), base.get(), generator.propertyNames().builtinNames().applyPublicName().impl());
+            function = generator.emitGetById(generator.tempDestination(dst), base.get(), Identifiers::applyAtom().impl());
 
         if (isOptionalCall())
             generator.emitOptionalCheck(function.get());
@@ -2583,7 +2583,7 @@ RefPtr<RegisterID> ReflectConstructFunctionCallDotNode::emitBytecode(BytecodeGen
     if (m_base->isOptionalChainBase())
         generator.emitOptionalCheck(callArguments.thisRegister());
     generator.emitExpressionInfo(subexpressionDivot(), subexpressionStart(), subexpressionEnd());
-    generator.emitGetById(function.get(), callArguments.thisRegister(), generator.propertyNames().construct.impl());
+    generator.emitGetById(function.get(), callArguments.thisRegister(), Identifiers::constructAtom().impl());
     if (isOptionalCall())
         generator.emitOptionalCheck(function.get());
 
@@ -2791,7 +2791,7 @@ RefPtr<RegisterID> PostfixNode::emitDot(BytecodeGenerator& generator, RegisterID
         RefPtr<RegisterID> value;
         if (privateTraits.isGetter()) {
             RefPtr<RegisterID> getterSetterObj = generator.emitGetFromScope(generator.newTemporary(), scope.get(), var, ThrowIfNotFound);
-            RefPtr<RegisterID> getterFunction = generator.emitDirectGetById(generator.newTemporary(), getterSetterObj.get(), generator.propertyNames().builtinNames().getPrivateName().impl());
+            RefPtr<RegisterID> getterFunction = generator.emitDirectGetById(generator.newTemporary(), getterSetterObj.get(), Identifiers::getPrivateName().impl());
             CallArguments args(generator, nullptr);
             generator.move(args.thisRegister(), base.get());
             value = generator.emitCall(generator.newTemporary(), getterFunction.get(), NoExpectedFunction, args, m_position, m_position, m_position, DebuggableCall::Yes);
@@ -2805,7 +2805,7 @@ RefPtr<RegisterID> PostfixNode::emitDot(BytecodeGenerator& generator, RegisterID
 
         if (privateTraits.isSetter()) {
             RefPtr<RegisterID> getterSetterObj = generator.emitGetFromScope(generator.newTemporary(), scope.get(), var, ThrowIfNotFound);
-            RefPtr<RegisterID> setterFunction = generator.emitDirectGetById(generator.newTemporary(), getterSetterObj.get(), generator.propertyNames().builtinNames().setPrivateName().impl());
+            RefPtr<RegisterID> setterFunction = generator.emitDirectGetById(generator.newTemporary(), getterSetterObj.get(), Identifiers::setPrivateName().impl());
             CallArguments args(generator, nullptr, 1);
             generator.move(args.thisRegister(), base.get());
             generator.move(args.argumentRegister(0), value.get());
@@ -3083,7 +3083,7 @@ RefPtr<RegisterID> PrefixNode::emitDot(BytecodeGenerator& generator, RegisterID*
 
         if (privateTraits.isGetter()) {
             RefPtr<RegisterID> getterSetterObj = generator.emitGetFromScope(generator.newTemporary(), scope.get(), var, ThrowIfNotFound);
-            RefPtr<RegisterID> getterFunction = generator.emitDirectGetById(generator.newTemporary(), getterSetterObj.get(), generator.propertyNames().builtinNames().getPrivateName().impl());
+            RefPtr<RegisterID> getterFunction = generator.emitDirectGetById(generator.newTemporary(), getterSetterObj.get(), Identifiers::getPrivateName().impl());
             CallArguments args(generator, nullptr);
             generator.move(args.thisRegister(), base.get());
             value = generator.emitCall(propDst.get(), getterFunction.get(), NoExpectedFunction, args, m_position, m_position, m_position, DebuggableCall::Yes);
@@ -3097,7 +3097,7 @@ RefPtr<RegisterID> PrefixNode::emitDot(BytecodeGenerator& generator, RegisterID*
 
         if (privateTraits.isSetter()) {
             RefPtr<RegisterID> getterSetterObj = generator.emitGetFromScope(generator.newTemporary(), scope.get(), var, ThrowIfNotFound);
-            RefPtr<RegisterID> setterFunction = generator.emitDirectGetById(generator.newTemporary(), getterSetterObj.get(), generator.propertyNames().builtinNames().setPrivateName().impl());
+            RefPtr<RegisterID> setterFunction = generator.emitDirectGetById(generator.newTemporary(), getterSetterObj.get(), Identifiers::setPrivateName().impl());
             CallArguments args(generator, nullptr, 1);
             generator.move(args.thisRegister(), base.get());
             generator.move(args.argumentRegister(0), value);
@@ -5836,7 +5836,6 @@ RefPtr<RegisterID> ClassExprNode::emitBytecode(BytecodeGenerator& generator, Reg
     if (shouldInstallBrandOnConstructor)
         generator.emitInstallPrivateClassBrand(constructor.get());
 
-    const auto& propertyNames = generator.propertyNames();
     RefPtr<RegisterID> prototype = generator.emitNewObject(generator.newTemporary());
 
     if (superclass) {
@@ -5851,7 +5850,7 @@ RefPtr<RegisterID> ClassExprNode::emitBytecode(BytecodeGenerator& generator, Reg
         generator.emitExpressionInfo(divot(), divotStart(), divotEnd());
         generator.emitThrowTypeError("The superclass is not a constructor."_s);
         generator.emitLabel(superclassIsConstructorLabel.get());
-        generator.emitGetById(protoParent.get(), superclass.get(), generator.propertyNames().prototype.impl());
+        generator.emitGetById(protoParent.get(), superclass.get(), Identifiers::prototypeAtom().impl());
 
         generator.emitDirectSetPrototypeOf<InvalidPrototypeMode::Throw>(constructor.get(), superclass.get(), m_position, m_position, m_position); // never actually throws
         generator.emitLabel(superclassIsNullLabel.get());
@@ -5861,11 +5860,11 @@ RefPtr<RegisterID> ClassExprNode::emitBytecode(BytecodeGenerator& generator, Reg
     if (needsHomeObject)
         emitPutHomeObject(generator, constructor.get(), prototype.get());
 
-    RefPtr<RegisterID> constructorNameRegister = generator.emitLoad(nullptr, propertyNames.constructor.impl());
+    RefPtr<RegisterID> constructorNameRegister = generator.emitLoad(nullptr, Identifiers::constructorAtom().impl());
     generator.emitCallDefineProperty(prototype.get(), constructorNameRegister.get(), constructor.get(), nullptr, nullptr,
         BytecodeGenerator::PropertyConfigurable | BytecodeGenerator::PropertyWritable, m_position);
 
-    RefPtr<RegisterID> prototypeNameRegister = generator.emitLoad(nullptr, propertyNames.prototype.impl());
+    RefPtr<RegisterID> prototypeNameRegister = generator.emitLoad(nullptr, Identifiers::prototypeAtom().impl());
     generator.emitCallDefineProperty(constructor.get(), prototypeNameRegister.get(), prototype.get(), nullptr, nullptr, 0, m_position);
 
     Vector<UnlinkedFunctionExecutable::ClassElementDefinition> staticElementDefinitions;
@@ -5881,7 +5880,7 @@ RefPtr<RegisterID> ClassExprNode::emitBytecode(BytecodeGenerator& generator, Reg
             // https://bugs.webkit.org/show_bug.cgi?id=196867
             emitPutHomeObject(generator, instanceFieldInitializer.get(), prototype.get());
 
-            generator.emitDirectPutById(constructor.get(), generator.propertyNames().builtinNames().instanceFieldInitializerPrivateName().impl(), instanceFieldInitializer.get());
+            generator.emitDirectPutById(constructor.get(), Identifiers::instanceFieldInitializerPrivateName().impl(), instanceFieldInitializer.get());
         }
     }
 
@@ -5982,7 +5981,7 @@ void ArrayPatternNode::bindValue(BytecodeGenerator& generator, RegisterID* rhs) 
     RefPtr<RegisterID> nextOrIndex = generator.newTemporary();
     {
         generator.emitExpressionInfo(divot(), divotStart(), divotEnd());
-        RefPtr<RegisterID> iteratorSymbol = generator.emitGetById(generator.newTemporary(), iterable.get(), generator.propertyNames().iteratorSymbol.impl());
+        RefPtr<RegisterID> iteratorSymbol = generator.emitGetById(generator.newTemporary(), iterable.get(), Identifiers::iteratorSymbol().impl());
         CallArguments args(generator, nullptr, 0);
         generator.move(args.thisRegister(), iterable.get());
         generator.emitIteratorOpen(iterator.get(), nextOrIndex.get(), iteratorSymbol.get(), args, this, /* isImmediatelyStepped */ false);

@@ -43,7 +43,7 @@ JSC_DEFINE_CUSTOM_GETTER(errorInstanceMaterializingStackGetter, (JSGlobalObject*
     VM& vm = globalObject->vm();
     auto* errorInstance = uncheckedDowncast<ErrorInstance>(JSValue::decode(thisValue));
     errorInstance->materializeErrorInfoIfNeeded(vm);
-    return JSValue::encode(errorInstance->getDirect(vm, vm.propertyNames->stack));
+    return JSValue::encode(errorInstance->getDirect(vm, Identifiers::stackAtom()));
 }
 
 ErrorInstance::ErrorInstance(VM& vm, Structure* structure, ErrorType errorType)
@@ -82,7 +82,7 @@ ErrorInstance* ErrorInstance::create(JSGlobalObject* globalObject, Structure* st
     JSValue cause;
     if (options.isObject()) {
         // Since `throw undefined;` is valid, we need to distinguish the case where `cause` is an explicit undefined.
-        cause = asObject(options)->getIfPropertyExists(globalObject, vm.propertyNames->cause);
+        cause = asObject(options)->getIfPropertyExists(globalObject, Identifiers::causeAtom());
         RETURN_IF_EXCEPTION(scope, nullptr);
     }
 
@@ -150,10 +150,10 @@ void ErrorInstance::finishCreation(VM& vm, const String& message, JSValue cause,
     }
 
     if (!messageWithSource.isNull())
-        putDirect(vm, vm.propertyNames->message, jsString(vm, WTF::move(messageWithSource)), static_cast<unsigned>(PropertyAttribute::DontEnum));
+        putDirect(vm, Identifiers::messageAtom(), jsString(vm, WTF::move(messageWithSource)), static_cast<unsigned>(PropertyAttribute::DontEnum));
 
     if (!cause.isEmpty())
-        putDirect(vm, vm.propertyNames->cause, cause, static_cast<unsigned>(PropertyAttribute::DontEnum));
+        putDirect(vm, Identifiers::causeAtom(), cause, static_cast<unsigned>(PropertyAttribute::DontEnum));
 }
 
 void ErrorInstance::finishCreation(VM& vm, const String& message, JSValue cause, JSCell* owner, CallLinkInfo* callLinkInfo)
@@ -168,10 +168,10 @@ void ErrorInstance::finishCreation(VM& vm, const String& message, JSValue cause,
     }
     vm.writeBarrier(this);
     if (!message.isNull())
-        putDirect(vm, vm.propertyNames->message, jsString(vm, message), static_cast<unsigned>(PropertyAttribute::DontEnum));
+        putDirect(vm, Identifiers::messageAtom(), jsString(vm, message), static_cast<unsigned>(PropertyAttribute::DontEnum));
 
     if (!cause.isEmpty())
-        putDirect(vm, vm.propertyNames->cause, cause, static_cast<unsigned>(PropertyAttribute::DontEnum));
+        putDirect(vm, Identifiers::causeAtom(), cause, static_cast<unsigned>(PropertyAttribute::DontEnum));
 }
 
 void ErrorInstance::finishCreation(VM& vm, String&& message, LineColumn lineColumn, String&& sourceURL, String&& stackString, String&& cause)
@@ -184,9 +184,9 @@ void ErrorInstance::finishCreation(VM& vm, String&& message, LineColumn lineColu
     m_stackString = WTF::move(stackString);
     m_hasErrorInfo = !m_stackString.isNull();
     if (!message.isNull())
-        putDirect(vm, vm.propertyNames->message, jsString(vm, WTF::move(message)), static_cast<unsigned>(PropertyAttribute::DontEnum));
+        putDirect(vm, Identifiers::messageAtom(), jsString(vm, WTF::move(message)), static_cast<unsigned>(PropertyAttribute::DontEnum));
     if (!cause.isNull())
-        putDirect(vm, vm.propertyNames->cause, jsString(vm, WTF::move(cause)), static_cast<unsigned>(PropertyAttribute::DontEnum));
+        putDirect(vm, Identifiers::causeAtom(), jsString(vm, WTF::move(cause)), static_cast<unsigned>(PropertyAttribute::DontEnum));
 }
 
 void ErrorInstance::finishCreationForEmbedderError(VM& vm)
@@ -229,7 +229,7 @@ String ErrorInstance::sanitizedMessageString(JSGlobalObject* globalObject)
     Integrity::auditStructureID(structureID());
 
     JSValue messageValue;
-    auto messagePropertName = vm.propertyNames->message;
+    auto messagePropertName = Identifiers::messageAtom();
     PropertySlot messageSlot(this, PropertySlot::InternalMethodType::VMInquiry, &vm);
     if (JSObject::getOwnPropertySlot(this, globalObject, messagePropertName, messageSlot) && messageSlot.isValue())
         messageValue = messageSlot.getValue(globalObject, messagePropertName);
@@ -248,7 +248,7 @@ String ErrorInstance::sanitizedNameString(JSGlobalObject* globalObject)
     Integrity::auditStructureID(structureID());
 
     JSValue nameValue;
-    auto namePropertName = vm.propertyNames->name;
+    auto namePropertName = Identifiers::nameAtom();
     PropertySlot nameSlot(this, PropertySlot::InternalMethodType::VMInquiry, &vm);
 
     JSValue currentObj = this;
@@ -292,7 +292,7 @@ String ErrorInstance::tryGetMessageForDebugging()
     VM& vm = this->vm();
 
     JSValue messageValue;
-    auto messagePropertName = vm.propertyNames->message;
+    auto messagePropertName = Identifiers::messageAtom();
     PropertySlot messageSlot(this, PropertySlot::InternalMethodType::VMInquiry, &vm);
     if (JSObject::getOwnNonIndexPropertySlot(vm, structure(), messagePropertName, messageSlot))
         messageValue = messageSlot.getPureResult();
@@ -354,13 +354,13 @@ bool ErrorInstance::materializeErrorInfoIfNeeded(VM& vm)
     if (m_hasErrorInfo) {
         auto attributes = static_cast<unsigned>(PropertyAttribute::DontEnum);
 
-        putDirect(vm, vm.propertyNames->line, jsNumber(m_lineColumn.line), attributes);
-        putDirect(vm, vm.propertyNames->column, jsNumber(m_lineColumn.column), attributes);
+        putDirect(vm, Identifiers::lineAtom(), jsNumber(m_lineColumn.line), attributes);
+        putDirect(vm, Identifiers::columnAtom(), jsNumber(m_lineColumn.column), attributes);
         if (!m_sourceURL.isEmpty())
-            putDirect(vm, vm.propertyNames->sourceURL, jsString(vm, WTF::move(m_sourceURL)), attributes);
+            putDirect(vm, Identifiers::sourceURLAtom(), jsString(vm, WTF::move(m_sourceURL)), attributes);
 
         if (!m_stackPropertyProvidedByCapturedStackTrace)
-            putDirect(vm, vm.propertyNames->stack, jsString(vm, WTF::move(m_stackString)), attributes);
+            putDirect(vm, Identifiers::stackAtom(), jsString(vm, WTF::move(m_stackString)), attributes);
     }
 
     m_errorInfoMaterialized = true;
@@ -369,10 +369,10 @@ bool ErrorInstance::materializeErrorInfoIfNeeded(VM& vm)
 
 bool ErrorInstance::materializeErrorInfoIfNeeded(VM& vm, PropertyName propertyName)
 {
-    if (propertyName == vm.propertyNames->line
-        || propertyName == vm.propertyNames->column
-        || propertyName == vm.propertyNames->sourceURL
-        || propertyName == vm.propertyNames->stack)
+    if (propertyName == Identifiers::lineAtom()
+        || propertyName == Identifiers::columnAtom()
+        || propertyName == Identifiers::sourceURLAtom()
+        || propertyName == Identifiers::stackAtom())
         return materializeErrorInfoIfNeeded(vm);
     return false;
 }
@@ -380,7 +380,7 @@ bool ErrorInstance::materializeErrorInfoIfNeeded(VM& vm, PropertyName propertyNa
 bool ErrorInstance::trySaveCapturedStackTraceForLazyMaterialization(VM& vm, Vector<StackFrame>& stackTrace)
 {
     bool needsPlaceholder = !m_capturedStackTrace;
-    if (needsPlaceholder && (isValidOffset(getDirectOffset(vm, vm.propertyNames->stack)) || !isStructureExtensible()))
+    if (needsPlaceholder && (isValidOffset(getDirectOffset(vm, Identifiers::stackAtom())) || !isStructureExtensible()))
         return false;
     auto capturedStackTrace = makeUnique<Vector<StackFrame>>(WTF::move(stackTrace));
     {
@@ -389,7 +389,7 @@ bool ErrorInstance::trySaveCapturedStackTraceForLazyMaterialization(VM& vm, Vect
     }
     m_stackString = String();
     if (needsPlaceholder)
-        putDirectCustomAccessor(vm, vm.propertyNames->stack, CustomGetterSetter::create(vm, errorInstanceMaterializingStackGetter, nullptr), PropertyAttribute::DontEnum | PropertyAttribute::CustomValue);
+        putDirectCustomAccessor(vm, Identifiers::stackAtom(), CustomGetterSetter::create(vm, errorInstanceMaterializingStackGetter, nullptr), PropertyAttribute::DontEnum | PropertyAttribute::CustomValue);
     vm.writeBarrier(this);
     return true;
 }
@@ -410,7 +410,7 @@ bool ErrorInstance::materializeCapturedStackPropertyIfSaved(VM& vm)
         DeferGCForAWhile deferGC(vm);
         stackString = Interpreter::stackTraceAsString(vm, *capturedStackTrace);
     }
-    putDirect(vm, vm.propertyNames->stack, jsString(vm, WTF::move(stackString)), static_cast<unsigned>(PropertyAttribute::DontEnum));
+    putDirect(vm, Identifiers::stackAtom(), jsString(vm, WTF::move(stackString)), static_cast<unsigned>(PropertyAttribute::DontEnum));
     return true;
 }
 

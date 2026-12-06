@@ -27,7 +27,7 @@
 
 #include <JavaScriptCore/BuiltinUtils.h>
 #include <JavaScriptCore/BytecodeIntrinsicRegistry.h>
-#include <JavaScriptCore/CommonIdentifiers.h>
+#include <JavaScriptCore/Identifiers.h>
 #include <JavaScriptCore/JSCBuiltins.h>
 #include <wtf/RobinHoodHashMap.h>
 #include <wtf/RobinHoodHashSet.h>
@@ -35,17 +35,33 @@
 
 namespace JSC {
 
-#define DECLARE_BUILTIN_NAMES_IN_JSC(name) const JSC::Identifier m_##name;
-#define DECLARE_BUILTIN_SYMBOLS_IN_JSC(name) const JSC::Identifier m_##name##Symbol; const JSC::Identifier m_##name##SymbolPrivateIdentifier;
 #define DECLARE_BUILTIN_SYMBOL_ACCESSOR(name) \
-    const JSC::Identifier& name##Symbol() const { return m_##name##Symbol; }
+    const JSC::Identifier& name##Symbol() const { return Identifiers::name##Symbol(); }
 #define DECLARE_BUILTIN_IDENTIFIER_ACCESSOR_IN_JSC(name) \
-    const JSC::Identifier& name##PublicName() const { return m_##name; } \
-    JSC::Identifier name##PrivateName() const { return JSC::Identifier::fromUid(*std::bit_cast<SymbolImpl*>(&JSC::Symbols::name##PrivateName)); }
-#define DECLARE_BUILTIN_OVERRIDDEN_NAME_IN_JSC(name, string) const JSC::Identifier m_##name;
+    const JSC::Identifier& name##PublicName() const { return Identifiers::name##Atom(); } \
+    const JSC::Identifier& name##PrivateName() const { return Identifiers::name##PrivateName(); }
 #define DECLARE_BUILTIN_OVERRIDDEN_NAME_ACCESSOR_IN_JSC(name, string) \
-    const JSC::Identifier& name() const { return m_##name; }
+    const JSC::Identifier& name() const { return Identifiers::name##Atom(); }
 
+
+#define JSC_COMMON_PRIVATE_IDENTIFIERS_EACH_WELL_KNOWN_SYMBOL(macro) \
+    macro(hasInstance) \
+    macro(isConcatSpreadable) \
+    macro(asyncIterator) \
+    macro(iterator) \
+    macro(match) \
+    macro(matchAll) \
+    macro(replace) \
+    macro(search) \
+    macro(species) \
+    macro(split) \
+    macro(toPrimitive) \
+    macro(toStringTag) \
+    macro(unscopables)
+
+#define JSC_COMMON_PRIVATE_IDENTIFIERS_EACH_EXPLICIT_RESOURCE_MANAGEMENT_WELL_KNOWN_SYMBOL(macro) \
+    macro(dispose) \
+    macro(asyncDispose)
 
 #define JSC_COMMON_PRIVATE_IDENTIFIERS_EACH_PROPERTY_NAME(macro) \
     JSC_COMMON_BYTECODE_INTRINSIC_FUNCTIONS_EACH_NAME(macro) \
@@ -222,6 +238,11 @@ namespace JSC {
     macro(AsyncDisposableStack) \
 
 
+#define JSC_PRIVATE_NAMES_WITHOUT_BUILTIN_PUBLIC_NAME(macro) \
+    macro(dollarVM) \
+    macro(polyProto) \
+    macro(stack)
+
 namespace Symbols {
 #define DECLARE_BUILTIN_STATIC_SYMBOLS(name) extern JS_EXPORT_PRIVATE SymbolImpl::StaticSymbolImpl name##Symbol;
 JSC_COMMON_PRIVATE_IDENTIFIERS_EACH_WELL_KNOWN_SYMBOL(DECLARE_BUILTIN_STATIC_SYMBOLS)
@@ -236,7 +257,42 @@ JSC_COMMON_PRIVATE_IDENTIFIERS_EACH_PROPERTY_NAME(DECLARE_BUILTIN_PRIVATE_NAMES)
 extern JS_EXPORT_PRIVATE SymbolImpl::StaticSymbolImpl dollarVMPrivateName;
 extern JS_EXPORT_PRIVATE SymbolImpl::StaticSymbolImpl polyProtoPrivateName;
 extern JS_EXPORT_PRIVATE SymbolImpl::StaticSymbolImpl stackPrivateName;
+
+#define DECLARE_SYMBOL_INDEX(name) name##Index,
+enum class WellKnownSymbolIndex : unsigned {
+    JSC_COMMON_PRIVATE_IDENTIFIERS_EACH_WELL_KNOWN_SYMBOL(DECLARE_SYMBOL_INDEX)
+    JSC_COMMON_PRIVATE_IDENTIFIERS_EACH_EXPLICIT_RESOURCE_MANAGEMENT_WELL_KNOWN_SYMBOL(DECLARE_SYMBOL_INDEX)
+    Count
+};
+
+enum class PrivateNameIndex : unsigned {
+    JSC_FOREACH_BUILTIN_FUNCTION_NAME(DECLARE_SYMBOL_INDEX)
+    JSC_COMMON_PRIVATE_IDENTIFIERS_EACH_PROPERTY_NAME(DECLARE_SYMBOL_INDEX)
+    JSC_PRIVATE_NAMES_WITHOUT_BUILTIN_PUBLIC_NAME(DECLARE_SYMBOL_INDEX)
+    Count
+};
+#undef DECLARE_SYMBOL_INDEX
+
+extern JS_EXPORT_PRIVATE const std::array<StaticSymbolIdentifier, static_cast<unsigned>(WellKnownSymbolIndex::Count)> wellKnownSymbolIdentifiers;
+extern JS_EXPORT_PRIVATE const std::array<StaticSymbolIdentifier, static_cast<unsigned>(PrivateNameIndex::Count)> privateNameIdentifiers;
 }
+
+namespace Identifiers {
+
+#define DEFINE_WELL_KNOWN_SYMBOL_IDENTIFIER(name) \
+    inline const Identifier& name##Symbol() { return Identifier::fromStaticSymbol(std::get<static_cast<unsigned>(Symbols::WellKnownSymbolIndex::name##Index)>(Symbols::wellKnownSymbolIdentifiers)); }
+JSC_COMMON_PRIVATE_IDENTIFIERS_EACH_WELL_KNOWN_SYMBOL(DEFINE_WELL_KNOWN_SYMBOL_IDENTIFIER)
+JSC_COMMON_PRIVATE_IDENTIFIERS_EACH_EXPLICIT_RESOURCE_MANAGEMENT_WELL_KNOWN_SYMBOL(DEFINE_WELL_KNOWN_SYMBOL_IDENTIFIER)
+#undef DEFINE_WELL_KNOWN_SYMBOL_IDENTIFIER
+
+#define DEFINE_PRIVATE_NAME_IDENTIFIER(name) \
+    inline const Identifier& name##PrivateName() { return Identifier::fromStaticSymbol(std::get<static_cast<unsigned>(Symbols::PrivateNameIndex::name##Index)>(Symbols::privateNameIdentifiers)); }
+JSC_FOREACH_BUILTIN_FUNCTION_NAME(DEFINE_PRIVATE_NAME_IDENTIFIER)
+JSC_COMMON_PRIVATE_IDENTIFIERS_EACH_PROPERTY_NAME(DEFINE_PRIVATE_NAME_IDENTIFIER)
+JSC_PRIVATE_NAMES_WITHOUT_BUILTIN_PUBLIC_NAME(DEFINE_PRIVATE_NAME_IDENTIFIER)
+#undef DEFINE_PRIVATE_NAME_IDENTIFIER
+
+} // namespace Identifiers
 
 class BuiltinNames {
     WTF_MAKE_NONCOPYABLE(BuiltinNames);
@@ -246,16 +302,17 @@ public:
     using PrivateNameSet = MemoryCompactLookupOnlyRobinHoodHashSet<String>;
     using WellKnownSymbolMap = MemoryCompactLookupOnlyRobinHoodHashMap<String, SymbolImpl*>;
 
-    explicit BuiltinNames(CommonIdentifiers*);
+    BuiltinNames();
+    JS_EXPORT_PRIVATE static const BuiltinNames& singleton();
 
     // FIXME: Move WebCore's builtin private names into JSC so they live in m_privateNameSet.
     const PrivateNameSet& privateNameSet() const LIFETIME_BOUND { return m_privateNameSet; }
-    static PrivateSymbolImpl* lookUpPrivateName(const PrivateNameSet&, const String&);
+    JS_EXPORT_PRIVATE static PrivateSymbolImpl* lookUpPrivateName(const PrivateNameSet&, const String&);
     static PrivateSymbolImpl* lookUpPrivateName(const PrivateNameSet&, std::span<const Latin1Character>);
     static PrivateSymbolImpl* lookUpPrivateName(const PrivateNameSet&, std::span<const char16_t>);
 
     SymbolImpl* lookUpWellKnownSymbol(const Identifier&) const;
-    SymbolImpl* lookUpWellKnownSymbol(const String&) const;
+    JS_EXPORT_PRIVATE SymbolImpl* lookUpWellKnownSymbol(const String&) const;
     SymbolImpl* lookUpWellKnownSymbol(std::span<const Latin1Character>) const;
     SymbolImpl* lookUpWellKnownSymbol(std::span<const char16_t>) const;
 
@@ -267,22 +324,12 @@ public:
     JSC_COMMON_PRIVATE_IDENTIFIERS_EACH_WELL_KNOWN_SYMBOL(DECLARE_BUILTIN_SYMBOL_ACCESSOR)
     JSC_COMMON_PRIVATE_IDENTIFIERS_EACH_EXPLICIT_RESOURCE_MANAGEMENT_WELL_KNOWN_SYMBOL(DECLARE_BUILTIN_SYMBOL_ACCESSOR)
     JSC_FOREACH_BUILTIN_OVERRIDDEN_NAME(DECLARE_BUILTIN_OVERRIDDEN_NAME_ACCESSOR_IN_JSC)
-    const JSC::Identifier& dollarVMPublicName() const { return m_dollarVMName; }
-    const JSC::Identifier& dollarVMPrivateName() const { return m_dollarVMPrivateName; }
-    const JSC::Identifier& polyProtoName() const { return m_polyProtoPrivateName; }
-    const JSC::Identifier& stackPrivateName() const { return m_stackPrivateName; }
+    const JSC::Identifier& dollarVMPublicName() const { return Identifiers::dollarVMAtom(); }
+    const JSC::Identifier& dollarVMPrivateName() const { return Identifiers::dollarVMPrivateName(); }
+    const JSC::Identifier& polyProtoName() const { return Identifiers::polyProtoPrivateName(); }
+    const JSC::Identifier& stackPrivateName() const { return Identifiers::stackPrivateName(); }
 
 private:
-    Identifier m_emptyIdentifier;
-    JSC_FOREACH_BUILTIN_FUNCTION_NAME(DECLARE_BUILTIN_NAMES_IN_JSC)
-    JSC_COMMON_PRIVATE_IDENTIFIERS_EACH_PROPERTY_NAME(DECLARE_BUILTIN_NAMES_IN_JSC)
-    JSC_COMMON_PRIVATE_IDENTIFIERS_EACH_WELL_KNOWN_SYMBOL(DECLARE_BUILTIN_SYMBOLS_IN_JSC)
-    JSC_COMMON_PRIVATE_IDENTIFIERS_EACH_EXPLICIT_RESOURCE_MANAGEMENT_WELL_KNOWN_SYMBOL(DECLARE_BUILTIN_SYMBOLS_IN_JSC)
-    const JSC::Identifier m_dollarVMName;
-    const JSC::Identifier m_dollarVMPrivateName;
-    const JSC::Identifier m_polyProtoPrivateName;
-    const JSC::Identifier m_stackPrivateName;
-    JSC_FOREACH_BUILTIN_OVERRIDDEN_NAME(DECLARE_BUILTIN_OVERRIDDEN_NAME_IN_JSC)
     PrivateNameSet m_privateNameSet;
     WellKnownSymbolMap m_wellKnownSymbolsMap;
 };

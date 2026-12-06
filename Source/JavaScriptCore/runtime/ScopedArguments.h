@@ -25,7 +25,7 @@
 
 #pragma once
 
-#include <JavaScriptCore/CommonIdentifiers.h>
+#include <JavaScriptCore/BuiltinNames.h>
 #include <JavaScriptCore/GenericArgumentsImpl.h>
 #include <JavaScriptCore/JSLexicalEnvironment.h>
 #include <JavaScriptCore/Watchpoint.h>

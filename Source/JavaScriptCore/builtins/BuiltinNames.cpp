@@ -28,6 +28,7 @@
 #include "BuiltinNames.h"
 
 #include "IdentifierInlines.h"
+#include <wtf/NeverDestroyed.h>
 #include <wtf/TZoneMallocInlines.h>
 
 namespace JSC {
@@ -47,13 +48,23 @@ SymbolImpl::StaticSymbolImpl dollarVMPrivateName { "$vm", SymbolImpl::s_flagIsPr
 SymbolImpl::StaticSymbolImpl polyProtoPrivateName { "PolyProto", SymbolImpl::s_flagIsPrivate };
 SymbolImpl::StaticSymbolImpl stackPrivateName { "stack", SymbolImpl::s_flagIsPrivate };
 
+#define WELL_KNOWN_SYMBOL_IDENTIFIER(name) { &name##Symbol },
+constinit const std::array<StaticSymbolIdentifier, static_cast<unsigned>(WellKnownSymbolIndex::Count)> wellKnownSymbolIdentifiers { {
+    JSC_COMMON_PRIVATE_IDENTIFIERS_EACH_WELL_KNOWN_SYMBOL(WELL_KNOWN_SYMBOL_IDENTIFIER)
+    JSC_COMMON_PRIVATE_IDENTIFIERS_EACH_EXPLICIT_RESOURCE_MANAGEMENT_WELL_KNOWN_SYMBOL(WELL_KNOWN_SYMBOL_IDENTIFIER)
+} };
+#undef WELL_KNOWN_SYMBOL_IDENTIFIER
+
+#define PRIVATE_NAME_IDENTIFIER(name) { &name##PrivateName },
+constinit const std::array<StaticSymbolIdentifier, static_cast<unsigned>(PrivateNameIndex::Count)> privateNameIdentifiers { {
+    JSC_FOREACH_BUILTIN_FUNCTION_NAME(PRIVATE_NAME_IDENTIFIER)
+    JSC_COMMON_PRIVATE_IDENTIFIERS_EACH_PROPERTY_NAME(PRIVATE_NAME_IDENTIFIER)
+    JSC_PRIVATE_NAMES_WITHOUT_BUILTIN_PUBLIC_NAME(PRIVATE_NAME_IDENTIFIER)
+} };
+#undef PRIVATE_NAME_IDENTIFIER
+
 } // namespace Symbols
 
-#define INITIALIZE_BUILTIN_NAMES_IN_JSC(name) , m_##name(Identifier::fromString(#name ""_s))
-#define INITIALIZE_BUILTIN_SYMBOLS_IN_JSC(name) \
-    , m_##name##Symbol(JSC::Identifier::fromUid(static_cast<SymbolImpl&>(JSC::Symbols::name##Symbol))) \
-    , m_##name##SymbolPrivateIdentifier(Identifier::fromString(#name ""_s))
-#define INITIALIZE_BUILTIN_OVERRIDDEN_NAME_IN_JSC(name, string) , m_##name(Identifier::fromString(string))
 #define INITIALIZE_PUBLIC_TO_PRIVATE_ENTRY(name) \
     do { \
         SymbolImpl* symbol = &static_cast<SymbolImpl&>(JSC::Symbols::name##PrivateName); \
@@ -62,36 +73,25 @@ SymbolImpl::StaticSymbolImpl stackPrivateName { "stack", SymbolImpl::s_flagIsPri
     } while (0);
 
 #define INITIALIZE_WELL_KNOWN_SYMBOL_PUBLIC_TO_PRIVATE_ENTRY(name) \
-    do { \
-        SymbolImpl* symbol = static_cast<SymbolImpl*>(m_##name##Symbol.impl()); \
-        m_wellKnownSymbolsMap.add(m_##name##SymbolPrivateIdentifier.impl(), symbol); \
-    } while (0);
+    m_wellKnownSymbolsMap.add(Identifiers::name##Atom().impl(), &static_cast<SymbolImpl&>(JSC::Symbols::name##Symbol));
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(BuiltinNames);
 
-// We treat the dollarVM name as a special case below for $vm (because CommonIdentifiers does not
-// yet support the $ character).
-BuiltinNames::BuiltinNames(CommonIdentifiers* commonIdentifiers)
-    : m_emptyIdentifier(commonIdentifiers->emptyIdentifier)
-    JSC_FOREACH_BUILTIN_FUNCTION_NAME(INITIALIZE_BUILTIN_NAMES_IN_JSC)
-    JSC_COMMON_PRIVATE_IDENTIFIERS_EACH_PROPERTY_NAME(INITIALIZE_BUILTIN_NAMES_IN_JSC)
-    JSC_COMMON_PRIVATE_IDENTIFIERS_EACH_WELL_KNOWN_SYMBOL(INITIALIZE_BUILTIN_SYMBOLS_IN_JSC)
-    JSC_COMMON_PRIVATE_IDENTIFIERS_EACH_EXPLICIT_RESOURCE_MANAGEMENT_WELL_KNOWN_SYMBOL(INITIALIZE_BUILTIN_SYMBOLS_IN_JSC)
-    , m_dollarVMName(Identifier::fromString("$vm"_s))
-    , m_dollarVMPrivateName(Identifier::fromUid(static_cast<SymbolImpl&>(Symbols::dollarVMPrivateName)))
-    , m_polyProtoPrivateName(Identifier::fromUid(static_cast<SymbolImpl&>(Symbols::polyProtoPrivateName)))
-    , m_stackPrivateName(Identifier::fromUid(static_cast<SymbolImpl&>(Symbols::stackPrivateName)))
-    JSC_FOREACH_BUILTIN_OVERRIDDEN_NAME(INITIALIZE_BUILTIN_OVERRIDDEN_NAME_IN_JSC)
+BuiltinNames::BuiltinNames()
 {
     JSC_FOREACH_BUILTIN_FUNCTION_NAME(INITIALIZE_PUBLIC_TO_PRIVATE_ENTRY)
     JSC_COMMON_PRIVATE_IDENTIFIERS_EACH_PROPERTY_NAME(INITIALIZE_PUBLIC_TO_PRIVATE_ENTRY)
     JSC_COMMON_PRIVATE_IDENTIFIERS_EACH_WELL_KNOWN_SYMBOL(INITIALIZE_WELL_KNOWN_SYMBOL_PUBLIC_TO_PRIVATE_ENTRY)
     JSC_COMMON_PRIVATE_IDENTIFIERS_EACH_EXPLICIT_RESOURCE_MANAGEMENT_WELL_KNOWN_SYMBOL(INITIALIZE_WELL_KNOWN_SYMBOL_PUBLIC_TO_PRIVATE_ENTRY)
-    m_privateNameSet.add(static_cast<SymbolImpl*>(m_dollarVMPrivateName.impl()));
+    m_privateNameSet.add(&static_cast<SymbolImpl&>(Symbols::dollarVMPrivateName));
 }
 
-#undef INITIALIZE_BUILTIN_NAMES_IN_JSC
-#undef INITIALIZE_BUILTIN_SYMBOLS_IN_JSC
+const BuiltinNames& BuiltinNames::singleton()
+{
+    static NeverDestroyed<const BuiltinNames> builtinNames;
+    return builtinNames;
+}
+
 #undef INITIALIZE_PUBLIC_TO_PRIVATE_ENTRY
 #undef INITIALIZE_WELL_KNOWN_SYMBOL_PUBLIC_TO_PRIVATE_ENTRY
 

@@ -397,7 +397,7 @@ JSC_DEFINE_HOST_FUNCTION(temporalPlainDatePrototypeFuncToZonedDateTime, (JSGloba
         JSObject* itemObj = asObject(item);
 
         // Step 3.a: Let timeZoneLike be ? Get(item, "timeZone").
-        JSValue timeZoneLike = itemObj->get(globalObject, vm.propertyNames->timeZone);
+        JSValue timeZoneLike = itemObj->get(globalObject, Identifiers::timeZoneAtom());
         RETURN_IF_EXCEPTION(scope, { });
 
         // Step 3.b: If timeZoneLike is undefined:
@@ -411,7 +411,7 @@ JSC_DEFINE_HOST_FUNCTION(temporalPlainDatePrototypeFuncToZonedDateTime, (JSGloba
             tzOpt = toTemporalTimeZoneIdentifier(globalObject, timeZoneLike);
             RETURN_IF_EXCEPTION(scope, { });
             // Step 3.c.ii: temporalTime = ? Get(item, "plainTime").
-            temporalTime = itemObj->get(globalObject, Identifier::fromString(vm, "plainTime"_s));
+            temporalTime = itemObj->get(globalObject, Identifiers::plainTimeAtom());
             RETURN_IF_EXCEPTION(scope, { });
         }
     } else {

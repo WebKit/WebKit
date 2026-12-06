@@ -1209,7 +1209,7 @@ void HTMLMediaElement::postConnectionSteps()
             auto& vm = globalObject.vm();
             auto scope = DECLARE_THROW_SCOPE(vm);
 
-            auto functionValue = globalObject.get(&lexicalGlobalObject, JSC::Identifier::fromString(vm, "setupCaptionMirroring"_s));
+            auto functionValue = globalObject.get(&lexicalGlobalObject, JSC::Identifiers::setupCaptionMirroringAtom());
             if (scope.exception()) [[unlikely]]
                 return false;
             if (functionValue.isUndefinedOrNull())
@@ -1239,7 +1239,7 @@ void HTMLMediaElement::postConnectionSteps()
             auto& vm = globalObject.vm();
             auto scope = DECLARE_THROW_SCOPE(vm);
 
-            auto functionValue = globalObject.get(&lexicalGlobalObject, JSC::Identifier::fromString(vm, "setupCaptionMirroring"_s));
+            auto functionValue = globalObject.get(&lexicalGlobalObject, JSC::Identifiers::setupCaptionMirroringAtom());
             if (scope.exception()) [[unlikely]]
                 return false;
             if (functionValue.isUndefinedOrNull())
@@ -1292,7 +1292,7 @@ void HTMLMediaElement::pauseAfterDetachedTask()
             auto* controllerObject = controllerValue.toObject(&lexicalGlobalObject);
             RETURN_IF_EXCEPTION(scope, false);
 
-            auto functionValue = controllerObject->get(&lexicalGlobalObject, JSC::Identifier::fromString(vm, "deinitialize"_s));
+            auto functionValue = controllerObject->get(&lexicalGlobalObject, JSC::Identifiers::deinitializeAtom());
             if (scope.exception()) [[unlikely]]
                 return false;
             if (functionValue.isUndefinedOrNull())
@@ -9682,7 +9682,7 @@ bool HTMLMediaElement::ensureMediaControls()
             // Return value:
             //     A reference to the created media controller instance.
 
-            auto functionValue = globalObject.get(&lexicalGlobalObject, JSC::Identifier::fromString(vm, "createControls"_s));
+            auto functionValue = globalObject.get(&lexicalGlobalObject, JSC::Identifiers::createControlsAtom());
             if (functionValue.isUndefinedOrNull())
                 return false;
 
@@ -9731,7 +9731,7 @@ bool HTMLMediaElement::ensureMediaControls()
             auto* controllerObject = controllerValue.toObject(&lexicalGlobalObject);
             RETURN_IF_EXCEPTION(scope, false);
 
-            auto functionValue = controllerObject->get(&lexicalGlobalObject, JSC::Identifier::fromString(vm, "reinitialize"_s));
+            auto functionValue = controllerObject->get(&lexicalGlobalObject, JSC::Identifiers::reinitializeAtom());
             if (scope.exception()) [[unlikely]]
                 return false;
             if (functionValue.isUndefinedOrNull())
@@ -10840,7 +10840,7 @@ void HTMLMediaElement::setShowingStats(bool shouldShowStats)
         auto* controllerObject = controllerValue.toObject(&lexicalGlobalObject);
         RETURN_IF_EXCEPTION(scope, false);
 
-        auto functionValue = controllerObject->get(&lexicalGlobalObject, JSC::Identifier::fromString(vm, "setShowingStats"_s));
+        auto functionValue = controllerObject->get(&lexicalGlobalObject, JSC::Identifiers::setShowingStatsAtom());
         if (scope.exception()) [[unlikely]]
             return false;
         if (functionValue.isUndefinedOrNull())

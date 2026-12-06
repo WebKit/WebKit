@@ -90,15 +90,15 @@ RegExpConstructor::RegExpConstructor(VM& vm, Structure* structure)
 
 void RegExpConstructor::finishCreation(VM& vm, RegExpPrototype* regExpPrototype)
 {
-    Base::finishCreation(vm, 2, vm.propertyNames->RegExp.string(), PropertyAdditionMode::WithoutStructureTransition);
+    Base::finishCreation(vm, 2, Identifiers::RegExpAtom().string(), PropertyAdditionMode::WithoutStructureTransition);
     ASSERT(inherits(info()));
 
-    putDirectWithoutTransition(vm, vm.propertyNames->prototype, regExpPrototype, PropertyAttribute::DontEnum | PropertyAttribute::DontDelete | PropertyAttribute::ReadOnly);
+    putDirectWithoutTransition(vm, Identifiers::prototypeAtom(), regExpPrototype, PropertyAttribute::DontEnum | PropertyAttribute::DontDelete | PropertyAttribute::ReadOnly);
 
     JSGlobalObject* globalObject = regExpPrototype->realm();
 
     GetterSetter* speciesGetterSetter = GetterSetter::create(vm, globalObject, JSFunction::create(vm, globalObject, 0, "get [Symbol.species]"_s, globalFuncSpeciesGetter, ImplementationVisibility::Public, SpeciesGetterIntrinsic), nullptr);
-    putDirectNonIndexAccessorWithoutTransition(vm, vm.propertyNames->speciesSymbol, speciesGetterSetter, PropertyAttribute::Accessor | PropertyAttribute::ReadOnly | PropertyAttribute::DontEnum);
+    putDirectNonIndexAccessorWithoutTransition(vm, Identifiers::speciesSymbol(), speciesGetterSetter, PropertyAttribute::Accessor | PropertyAttribute::ReadOnly | PropertyAttribute::DontEnum);
 }
 
 JSC_DEFINE_HOST_FUNCTION(regExpConstructorEscape, (JSGlobalObject* globalObject, CallFrame* callFrame))
@@ -351,7 +351,7 @@ JSObject* constructRegExp(JSGlobalObject* globalObject, const ArgList& args,  JS
     RETURN_IF_EXCEPTION(scope, nullptr);
 
     if (!newTarget && constructAsRegExp && flagsArg.isUndefined()) {
-        JSValue constructor = patternArg.get(globalObject, vm.propertyNames->constructor);
+        JSValue constructor = patternArg.get(globalObject, Identifiers::constructorAtom());
         RETURN_IF_EXCEPTION(scope, nullptr);
         if (callee == constructor) {
             // We know that patternArg is a object otherwise constructAsRegExp would be false.
@@ -379,10 +379,10 @@ JSObject* constructRegExp(JSGlobalObject* globalObject, const ArgList& args,  JS
     }
 
     if (constructAsRegExp) {
-        JSValue pattern = patternArg.get(globalObject, vm.propertyNames->source);
+        JSValue pattern = patternArg.get(globalObject, Identifiers::sourceAtom());
         RETURN_IF_EXCEPTION(scope, nullptr);
         if (flagsArg.isUndefined()) {
-            flagsArg = patternArg.get(globalObject, vm.propertyNames->flags);
+            flagsArg = patternArg.get(globalObject, Identifiers::flagsAtom());
             RETURN_IF_EXCEPTION(scope, nullptr);
         }
         patternArg = pattern;

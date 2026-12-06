@@ -793,7 +793,7 @@ public:
                 else
                     symbol = static_cast<SymbolImpl*>(&protect(vm.symbolRegistry())->symbolForKey(str).leakRef());
             } else if (m_isWellKnownSymbol)
-                symbol = vm.propertyNames->builtinNames().lookUpWellKnownSymbol(buffer);
+                symbol = BuiltinNames::singleton().lookUpWellKnownSymbol(buffer);
             else
                 symbol = vm.lookUpPrivateName(buffer);
             RELEASE_ASSERT(symbol);

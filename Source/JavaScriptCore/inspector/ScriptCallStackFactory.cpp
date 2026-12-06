@@ -148,9 +148,9 @@ static bool extractSourceInformationFromException(JSC::JSGlobalObject* globalObj
     auto scope = DECLARE_TOP_EXCEPTION_SCOPE(vm);
 
     // FIXME: <http://webkit.org/b/115087> Web Inspector: Should not need to evaluate JavaScript handling exceptions
-    JSValue lineValue = exceptionObject->getDirect(vm, Identifier::fromString(vm, "line"_s));
-    JSValue columnValue = exceptionObject->getDirect(vm, Identifier::fromString(vm, "column"_s));
-    JSValue sourceURLValue = exceptionObject->getDirect(vm, Identifier::fromString(vm, "sourceURL"_s));
+    JSValue lineValue = exceptionObject->getDirect(vm, Identifiers::lineAtom());
+    JSValue columnValue = exceptionObject->getDirect(vm, Identifiers::columnAtom());
+    JSValue sourceURLValue = exceptionObject->getDirect(vm, Identifiers::sourceURLAtom());
 
     bool result = false;
     if (lineValue && lineValue.isNumber()

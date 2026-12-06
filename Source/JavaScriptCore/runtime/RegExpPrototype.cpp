@@ -77,30 +77,30 @@ void RegExpPrototype::finishCreation(VM& vm, JSGlobalObject* globalObject)
 {
     Base::finishCreation(vm);
     ASSERT(inherits(info()));
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(vm.propertyNames->compile, regExpProtoFuncCompile, static_cast<unsigned>(PropertyAttribute::DontEnum), 2, ImplementationVisibility::Public);
-    JSC_NATIVE_INTRINSIC_FUNCTION_WITHOUT_TRANSITION(vm.propertyNames->exec, regExpProtoFuncExec, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public, RegExpExecIntrinsic);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(vm.propertyNames->toString, regExpProtoFuncToString, static_cast<unsigned>(PropertyAttribute::DontEnum), 0, ImplementationVisibility::Public);
-    JSC_NATIVE_INTRINSIC_GETTER_WITHOUT_TRANSITION(vm.propertyNames->global, regExpProtoGetterGlobal, PropertyAttribute::DontEnum | PropertyAttribute::Accessor, RegExpGlobalIntrinsic);
-    JSC_NATIVE_INTRINSIC_GETTER_WITHOUT_TRANSITION(vm.propertyNames->dotAll, regExpProtoGetterDotAll, PropertyAttribute::DontEnum | PropertyAttribute::Accessor, RegExpDotAllIntrinsic);
-    JSC_NATIVE_INTRINSIC_GETTER_WITHOUT_TRANSITION(vm.propertyNames->hasIndices, regExpProtoGetterHasIndices, PropertyAttribute::DontEnum | PropertyAttribute::Accessor, RegExpHasIndicesIntrinsic);
-    JSC_NATIVE_INTRINSIC_GETTER_WITHOUT_TRANSITION(vm.propertyNames->ignoreCase, regExpProtoGetterIgnoreCase, PropertyAttribute::DontEnum | PropertyAttribute::Accessor, RegExpIgnoreCaseIntrinsic);
-    JSC_NATIVE_INTRINSIC_GETTER_WITHOUT_TRANSITION(vm.propertyNames->multiline, regExpProtoGetterMultiline, PropertyAttribute::DontEnum | PropertyAttribute::Accessor, RegExpMultilineIntrinsic);
-    JSC_NATIVE_INTRINSIC_GETTER_WITHOUT_TRANSITION(vm.propertyNames->sticky, regExpProtoGetterSticky, PropertyAttribute::DontEnum | PropertyAttribute::Accessor, RegExpStickyIntrinsic);
-    JSC_NATIVE_INTRINSIC_GETTER_WITHOUT_TRANSITION(vm.propertyNames->unicode, regExpProtoGetterUnicode, PropertyAttribute::DontEnum | PropertyAttribute::Accessor, RegExpUnicodeIntrinsic);
-    JSC_NATIVE_INTRINSIC_GETTER_WITHOUT_TRANSITION(vm.propertyNames->unicodeSets, regExpProtoGetterUnicodeSets, PropertyAttribute::DontEnum | PropertyAttribute::Accessor, RegExpUnicodeSetsIntrinsic);
-    JSC_NATIVE_GETTER_WITHOUT_TRANSITION(vm.propertyNames->source, regExpProtoGetterSource, PropertyAttribute::DontEnum | PropertyAttribute::Accessor);
-    JSC_NATIVE_GETTER_WITHOUT_TRANSITION(vm.propertyNames->flags, regExpProtoGetterFlags, PropertyAttribute::DontEnum | PropertyAttribute::Accessor);
+    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::compileAtom(), regExpProtoFuncCompile, static_cast<unsigned>(PropertyAttribute::DontEnum), 2, ImplementationVisibility::Public);
+    JSC_NATIVE_INTRINSIC_FUNCTION_WITHOUT_TRANSITION(Identifiers::execAtom(), regExpProtoFuncExec, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public, RegExpExecIntrinsic);
+    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::toStringAtom(), regExpProtoFuncToString, static_cast<unsigned>(PropertyAttribute::DontEnum), 0, ImplementationVisibility::Public);
+    JSC_NATIVE_INTRINSIC_GETTER_WITHOUT_TRANSITION(Identifiers::globalAtom(), regExpProtoGetterGlobal, PropertyAttribute::DontEnum | PropertyAttribute::Accessor, RegExpGlobalIntrinsic);
+    JSC_NATIVE_INTRINSIC_GETTER_WITHOUT_TRANSITION(Identifiers::dotAllAtom(), regExpProtoGetterDotAll, PropertyAttribute::DontEnum | PropertyAttribute::Accessor, RegExpDotAllIntrinsic);
+    JSC_NATIVE_INTRINSIC_GETTER_WITHOUT_TRANSITION(Identifiers::hasIndicesAtom(), regExpProtoGetterHasIndices, PropertyAttribute::DontEnum | PropertyAttribute::Accessor, RegExpHasIndicesIntrinsic);
+    JSC_NATIVE_INTRINSIC_GETTER_WITHOUT_TRANSITION(Identifiers::ignoreCaseAtom(), regExpProtoGetterIgnoreCase, PropertyAttribute::DontEnum | PropertyAttribute::Accessor, RegExpIgnoreCaseIntrinsic);
+    JSC_NATIVE_INTRINSIC_GETTER_WITHOUT_TRANSITION(Identifiers::multilineAtom(), regExpProtoGetterMultiline, PropertyAttribute::DontEnum | PropertyAttribute::Accessor, RegExpMultilineIntrinsic);
+    JSC_NATIVE_INTRINSIC_GETTER_WITHOUT_TRANSITION(Identifiers::stickyAtom(), regExpProtoGetterSticky, PropertyAttribute::DontEnum | PropertyAttribute::Accessor, RegExpStickyIntrinsic);
+    JSC_NATIVE_INTRINSIC_GETTER_WITHOUT_TRANSITION(Identifiers::unicodeAtom(), regExpProtoGetterUnicode, PropertyAttribute::DontEnum | PropertyAttribute::Accessor, RegExpUnicodeIntrinsic);
+    JSC_NATIVE_INTRINSIC_GETTER_WITHOUT_TRANSITION(Identifiers::unicodeSetsAtom(), regExpProtoGetterUnicodeSets, PropertyAttribute::DontEnum | PropertyAttribute::Accessor, RegExpUnicodeSetsIntrinsic);
+    JSC_NATIVE_GETTER_WITHOUT_TRANSITION(Identifiers::sourceAtom(), regExpProtoGetterSource, PropertyAttribute::DontEnum | PropertyAttribute::Accessor);
+    JSC_NATIVE_GETTER_WITHOUT_TRANSITION(Identifiers::flagsAtom(), regExpProtoGetterFlags, PropertyAttribute::DontEnum | PropertyAttribute::Accessor);
     JSFunction* matchFunction = JSFunction::create(vm, globalObject, 1, "[Symbol.match]"_s, regExpProtoFuncMatch, ImplementationVisibility::Public, RegExpMatchIntrinsic);
-    putDirectWithoutTransition(vm, vm.propertyNames->matchSymbol, matchFunction, static_cast<unsigned>(PropertyAttribute::DontEnum));
+    putDirectWithoutTransition(vm, Identifiers::matchSymbol(), matchFunction, static_cast<unsigned>(PropertyAttribute::DontEnum));
     JSFunction* matchAllFunction = JSFunction::create(vm, globalObject, 1, "[Symbol.matchAll]"_s, regExpProtoFuncMatchAll, ImplementationVisibility::Public);
-    putDirectWithoutTransition(vm, vm.propertyNames->matchAllSymbol, matchAllFunction, static_cast<unsigned>(PropertyAttribute::DontEnum));
+    putDirectWithoutTransition(vm, Identifiers::matchAllSymbol(), matchAllFunction, static_cast<unsigned>(PropertyAttribute::DontEnum));
     JSFunction* replaceFunction = JSFunction::create(vm, globalObject, 2, "[Symbol.replace]"_s, regExpProtoFuncReplace, ImplementationVisibility::Public);
-    putDirectWithoutTransition(vm, vm.propertyNames->replaceSymbol, replaceFunction, static_cast<unsigned>(PropertyAttribute::DontEnum));
+    putDirectWithoutTransition(vm, Identifiers::replaceSymbol(), replaceFunction, static_cast<unsigned>(PropertyAttribute::DontEnum));
     JSFunction* searchFunction = JSFunction::create(vm, globalObject, 1, "[Symbol.search]"_s, regExpProtoFuncSearch, ImplementationVisibility::Public, RegExpSearchIntrinsic);
-    putDirectWithoutTransition(vm, vm.propertyNames->searchSymbol, searchFunction, static_cast<unsigned>(PropertyAttribute::DontEnum));
+    putDirectWithoutTransition(vm, Identifiers::searchSymbol(), searchFunction, static_cast<unsigned>(PropertyAttribute::DontEnum));
     JSFunction* splitFunction = JSFunction::create(vm, globalObject, 2, "[Symbol.split]"_s, regExpProtoFuncSplit, ImplementationVisibility::Public, RegExpSplitIntrinsic);
-    putDirectWithoutTransition(vm, vm.propertyNames->splitSymbol, splitFunction, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    JSC_NATIVE_INTRINSIC_FUNCTION_WITHOUT_TRANSITION(vm.propertyNames->test, regExpProtoFuncTest, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public, RegExpTestIntrinsic);
+    putDirectWithoutTransition(vm, Identifiers::splitSymbol(), splitFunction, static_cast<unsigned>(PropertyAttribute::DontEnum));
+    JSC_NATIVE_INTRINSIC_FUNCTION_WITHOUT_TRANSITION(Identifiers::testAtom(), regExpProtoFuncTest, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public, RegExpTestIntrinsic);
 }
 
 // ------------------------------ Functions ---------------------------
@@ -113,7 +113,7 @@ JSValue regExpExec(JSGlobalObject* globalObject, JSValue thisValue, JSString* st
     ASSERT(thisValue.isObject());
 
     JSObject* thisObject = asObject(thisValue);
-    JSValue regExpExec = thisObject->get(globalObject, vm.propertyNames->exec);
+    JSValue regExpExec = thisObject->get(globalObject, Identifiers::execAtom());
     RETURN_IF_EXCEPTION(scope, { });
     JSFunction* regExpBuiltinExec = globalObject->regExpProtoExecFunction();
 
@@ -208,7 +208,7 @@ static JSValue regExpMatchSlow(JSGlobalObject* globalObject, JSObject* thisObjec
     auto scope = DECLARE_THROW_SCOPE(vm);
 
     // 4. Let flags be ? ToString(? Get(regexp, "flags")).
-    JSValue flagsValue = thisObject->get(globalObject, vm.propertyNames->flags);
+    JSValue flagsValue = thisObject->get(globalObject, Identifiers::flagsAtom());
     RETURN_IF_EXCEPTION(scope, { });
     String flags = flagsValue.toWTFString(globalObject);
     RETURN_IF_EXCEPTION(scope, { });
@@ -222,7 +222,7 @@ static JSValue regExpMatchSlow(JSGlobalObject* globalObject, JSObject* thisObjec
 
     // 7. Perform ? Set(regexp, "lastIndex", +0𝔽, true).
     PutPropertySlot lastIndexSlot(thisObject, true);
-    thisObject->methodTable()->put(thisObject, globalObject, vm.propertyNames->lastIndex, jsNumber(0), lastIndexSlot);
+    thisObject->methodTable()->put(thisObject, globalObject, Identifiers::lastIndexAtom(), jsNumber(0), lastIndexSlot);
     RETURN_IF_EXCEPTION(scope, { });
 
     // 8. Let array be ! ArrayCreate(0).
@@ -264,7 +264,7 @@ static JSValue regExpMatchSlow(JSGlobalObject* globalObject, JSObject* thisObjec
         // 10.e. If matchString is the empty String, then
         if (!matchString->length()) {
             // 10.e.i. Let thisIndex be ℝ(? ToLength(? Get(regexp, "lastIndex"))).
-            JSValue lastIndexValue = thisObject->get(globalObject, vm.propertyNames->lastIndex);
+            JSValue lastIndexValue = thisObject->get(globalObject, Identifiers::lastIndexAtom());
             RETURN_IF_EXCEPTION(scope, { });
             uint64_t thisIndex = lastIndexValue.toLength(globalObject);
             RETURN_IF_EXCEPTION(scope, { });
@@ -274,7 +274,7 @@ static JSValue regExpMatchSlow(JSGlobalObject* globalObject, JSObject* thisObjec
 
             // 10.e.iii. Perform ? Set(regexp, "lastIndex", 𝔽(nextIndex), true).
             PutPropertySlot slot(thisObject, true);
-            thisObject->methodTable()->put(thisObject, globalObject, vm.propertyNames->lastIndex, jsNumber(nextIndex), slot);
+            thisObject->methodTable()->put(thisObject, globalObject, Identifiers::lastIndexAtom(), jsNumber(nextIndex), slot);
             RETURN_IF_EXCEPTION(scope, { });
         }
 
@@ -363,7 +363,7 @@ static inline Yarr::FlagsString flagsString(JSGlobalObject* globalObject, JSObje
     OptionSet<Yarr::Flags> flags;
 
 #define JSC_RETRIEVE_REGEXP_FLAG(key, name, lowerCaseName, index) \
-    JSValue lowerCaseName##Value = regexp->get(globalObject, vm.propertyNames->lowerCaseName); \
+    JSValue lowerCaseName##Value = regexp->get(globalObject, Identifiers::lowerCaseName##Atom()); \
     RETURN_IF_EXCEPTION(scope, { }); \
     if (lowerCaseName##Value.toBoolean(globalObject)) \
         flags.add(Yarr::Flags::name);
@@ -391,7 +391,7 @@ static ALWAYS_INLINE bool regExpFlagsWatchpointIsValid(VM& vm, RegExpObject* reg
         return true;
 
 #define JSC_CHECK_REGEXP_FLAG_PROPERTY(key, name, lowerCaseName, index) \
-    if (regExpObject->getDirectOffset(vm, vm.propertyNames->lowerCaseName) != invalidOffset) \
+    if (regExpObject->getDirectOffset(vm, Identifiers::lowerCaseName##Atom()) != invalidOffset) \
         return false;
     JSC_REGEXP_FLAGS(JSC_CHECK_REGEXP_FLAG_PROPERTY)
 #undef JSC_CHECK_REGEXP_FLAG_PROPERTY
@@ -413,12 +413,12 @@ JSC_DEFINE_HOST_FUNCTION(regExpProtoFuncToString, (JSGlobalObject* globalObject,
     JSObject* thisObject = asObject(thisValue);
     Integrity::auditStructureID(thisObject->structureID());
 
-    JSValue sourceValue = thisObject->get(globalObject, vm.propertyNames->source);
+    JSValue sourceValue = thisObject->get(globalObject, Identifiers::sourceAtom());
     RETURN_IF_EXCEPTION(scope, { });
     String source = sourceValue.toWTFString(globalObject);
     RETURN_IF_EXCEPTION(scope, { });
 
-    JSValue flagsValue = thisObject->get(globalObject, vm.propertyNames->flags);
+    JSValue flagsValue = thisObject->get(globalObject, Identifiers::flagsAtom());
     RETURN_IF_EXCEPTION(scope, { });
     String flags = flagsValue.toWTFString(globalObject);
     RETURN_IF_EXCEPTION(scope, { });
@@ -617,34 +617,34 @@ JSValue regExpSearchGeneric(JSGlobalObject* globalObject, JSObject* thisObject, 
             RELEASE_AND_RETURN(scope, regExpSearchFast(globalObject, regExp, str));
     }
 
-    auto previousLastIndex = thisObject->get(globalObject, vm.propertyNames->lastIndex);
+    auto previousLastIndex = thisObject->get(globalObject, Identifiers::lastIndexAtom());
     RETURN_IF_EXCEPTION(scope, { });
 
     bool isPreviousLastIndexZero = sameValue(globalObject, previousLastIndex, jsNumber(0));
     RETURN_IF_EXCEPTION(scope, { });
     if (!isPreviousLastIndexZero) {
         PutPropertySlot slot(thisObject, true);
-        thisObject->methodTable()->put(thisObject, globalObject, vm.propertyNames->lastIndex, jsNumber(0), slot);
+        thisObject->methodTable()->put(thisObject, globalObject, Identifiers::lastIndexAtom(), jsNumber(0), slot);
         RETURN_IF_EXCEPTION(scope, { });
     }
 
     JSValue match = regExpExec(globalObject, thisObject, str);
     RETURN_IF_EXCEPTION(scope, { });
 
-    auto currentLastIndex = thisObject->get(globalObject, vm.propertyNames->lastIndex);
+    auto currentLastIndex = thisObject->get(globalObject, Identifiers::lastIndexAtom());
     RETURN_IF_EXCEPTION(scope, { });
     bool isCurrentAndPreviousLastIndexSame = sameValue(globalObject, currentLastIndex, previousLastIndex);
     RETURN_IF_EXCEPTION(scope, { });
     if (!isCurrentAndPreviousLastIndexSame) {
         PutPropertySlot slot(thisObject, true);
-        thisObject->methodTable()->put(thisObject, globalObject, vm.propertyNames->lastIndex, previousLastIndex, slot);
+        thisObject->methodTable()->put(thisObject, globalObject, Identifiers::lastIndexAtom(), previousLastIndex, slot);
         RETURN_IF_EXCEPTION(scope, { });
     }
 
     if (match.isNull())
         return jsNumber(-1);
 
-    RELEASE_AND_RETURN(scope, match.get(globalObject, vm.propertyNames->index));
+    RELEASE_AND_RETURN(scope, match.get(globalObject, Identifiers::indexAtom()));
 }
 
 JSC_DEFINE_HOST_FUNCTION(regExpProtoFuncSearch, (JSGlobalObject* globalObject, CallFrame* callFrame))
@@ -1154,7 +1154,7 @@ JSValue regExpSplitSlow(JSGlobalObject* globalObject, JSObject* thisObject, JSSt
     // 4. Let speciesCtor be ? SpeciesConstructor(regexp, %RegExp%).
     JSObject* speciesConstructor;
     {
-        JSValue constructorValue = thisObject->get(globalObject, vm.propertyNames->constructor);
+        JSValue constructorValue = thisObject->get(globalObject, Identifiers::constructorAtom());
         RETURN_IF_EXCEPTION(scope, { });
         if (constructorValue.isUndefined())
             speciesConstructor = globalObject->regExpConstructor();
@@ -1163,7 +1163,7 @@ JSValue regExpSplitSlow(JSGlobalObject* globalObject, JSObject* thisObject, JSSt
                 throwTypeError(globalObject, scope, "|this|.constructor is not an Object or undefined"_s);
                 return { };
             }
-            JSValue speciesValue = asObject(constructorValue)->get(globalObject, vm.propertyNames->speciesSymbol);
+            JSValue speciesValue = asObject(constructorValue)->get(globalObject, Identifiers::speciesSymbol());
             RETURN_IF_EXCEPTION(scope, { });
             if (speciesValue.isUndefinedOrNull())
                 speciesConstructor = globalObject->regExpConstructor();
@@ -1178,7 +1178,7 @@ JSValue regExpSplitSlow(JSGlobalObject* globalObject, JSObject* thisObject, JSSt
     }
 
     // 5. Let flags be ? ToString(? Get(regexp, "flags")).
-    JSValue flagsValue = thisObject->get(globalObject, vm.propertyNames->flags);
+    JSValue flagsValue = thisObject->get(globalObject, Identifiers::flagsAtom());
     RETURN_IF_EXCEPTION(scope, { });
     String flags = flagsValue.toWTFString(globalObject);
     RETURN_IF_EXCEPTION(scope, { });
@@ -1262,7 +1262,7 @@ JSValue regExpSplitSlow(JSGlobalObject* globalObject, JSObject* thisObject, JSSt
     while (searchIndex < size) {
         // 19.a. Perform ? Set(splitter, "lastIndex", 𝔽(searchIndex), true).
         PutPropertySlot lastIndexSlot(splitter, true);
-        splitter->methodTable()->put(splitter, globalObject, vm.propertyNames->lastIndex, jsNumber(searchIndex), lastIndexSlot);
+        splitter->methodTable()->put(splitter, globalObject, Identifiers::lastIndexAtom(), jsNumber(searchIndex), lastIndexSlot);
         RETURN_IF_EXCEPTION(scope, { });
 
         // 19.b. Let matchResult be ? RegExpExec(splitter, string).
@@ -1277,7 +1277,7 @@ JSValue regExpSplitSlow(JSGlobalObject* globalObject, JSObject* thisObject, JSSt
         }
         // 19.d. Else,
         // 19.d.i. Let matchEnd be ℝ(? ToLength(? Get(splitter, "lastIndex"))).
-        JSValue lastIndexValue = splitter->get(globalObject, vm.propertyNames->lastIndex);
+        JSValue lastIndexValue = splitter->get(globalObject, Identifiers::lastIndexAtom());
         RETURN_IF_EXCEPTION(scope, { });
         uint64_t matchEnd = lastIndexValue.toLength(globalObject);
         RETURN_IF_EXCEPTION(scope, { });
@@ -1312,7 +1312,7 @@ JSValue regExpSplitSlow(JSGlobalObject* globalObject, JSObject* thisObject, JSSt
 
         // 19.d.iv.6. Let numberOfCaptures be ? LengthOfArrayLike(matchResult).
         JSObject* matchObject = asObject(matchResult);
-        JSValue lengthValue = matchObject->get(globalObject, vm.propertyNames->length);
+        JSValue lengthValue = matchObject->get(globalObject, Identifiers::lengthAtom());
         RETURN_IF_EXCEPTION(scope, { });
 
         uint64_t numberOfCaptures = lengthValue.toLength(globalObject);
@@ -1497,7 +1497,7 @@ JSValue regExpReplaceGeneric(JSGlobalObject* globalObject, JSObject* thisObject,
     }
 
     // 7. Let flags be ? ToString(? Get(rx, "flags")).
-    JSValue flagsValue = thisObject->get(globalObject, vm.propertyNames->flags);
+    JSValue flagsValue = thisObject->get(globalObject, Identifiers::flagsAtom());
     RETURN_IF_EXCEPTION(scope, { });
     String flags = flagsValue.toWTFString(globalObject);
     RETURN_IF_EXCEPTION(scope, { });
@@ -1512,7 +1512,7 @@ JSValue regExpReplaceGeneric(JSGlobalObject* globalObject, JSObject* thisObject,
     if (global) {
         fullUnicode = flags.contains('u') || flags.contains('v');
         PutPropertySlot slot(thisObject, true);
-        thisObject->methodTable()->put(thisObject, globalObject, vm.propertyNames->lastIndex, jsNumber(0), slot);
+        thisObject->methodTable()->put(thisObject, globalObject, Identifiers::lastIndexAtom(), jsNumber(0), slot);
         RETURN_IF_EXCEPTION(scope, { });
     }
 
@@ -1558,13 +1558,13 @@ JSValue regExpReplaceGeneric(JSGlobalObject* globalObject, JSObject* thisObject,
         //            c. Let nextIndex be AdvanceStringIndex(S, thisIndex, fullUnicode).
         //            d. Perform ? Set(rx, "lastIndex", F(nextIndex), true).
         if (matchStr.isEmpty()) {
-            JSValue lastIndexValue = thisObject->get(globalObject, vm.propertyNames->lastIndex);
+            JSValue lastIndexValue = thisObject->get(globalObject, Identifiers::lastIndexAtom());
             RETURN_IF_EXCEPTION(scope, { });
             uint64_t thisIndex = lastIndexValue.toLength(globalObject);
             RETURN_IF_EXCEPTION(scope, { });
             uint64_t nextIndex = advanceStringIndex(str, stringLength, thisIndex, fullUnicode);
             PutPropertySlot slot(thisObject, true);
-            thisObject->methodTable()->put(thisObject, globalObject, vm.propertyNames->lastIndex, jsNumber(nextIndex), slot);
+            thisObject->methodTable()->put(thisObject, globalObject, Identifiers::lastIndexAtom(), jsNumber(nextIndex), slot);
             RETURN_IF_EXCEPTION(scope, { });
         }
     }
@@ -1580,7 +1580,7 @@ JSValue regExpReplaceGeneric(JSGlobalObject* globalObject, JSObject* thisObject,
         JSObject* result = asObject(results.at(i));
 
         // a. Let resultLength be ? LengthOfArrayLike(result).
-        JSValue lengthValue = result->get(globalObject, vm.propertyNames->length);
+        JSValue lengthValue = result->get(globalObject, Identifiers::lengthAtom());
         RETURN_IF_EXCEPTION(scope, { });
         uint64_t resultLength = lengthValue.toLength(globalObject);
         RETURN_IF_EXCEPTION(scope, { });
@@ -1597,7 +1597,7 @@ JSValue regExpReplaceGeneric(JSGlobalObject* globalObject, JSObject* thisObject,
 
         // d. Let matchLength be the number of code units in matched.
         // e. Let position be ? ToIntegerOrInfinity(? Get(result, "index")).
-        JSValue positionValue = result->get(globalObject, vm.propertyNames->index);
+        JSValue positionValue = result->get(globalObject, Identifiers::indexAtom());
         RETURN_IF_EXCEPTION(scope, { });
         double positionDouble = positionValue.toIntegerOrInfinity(globalObject);
         RETURN_IF_EXCEPTION(scope, { });
@@ -1630,7 +1630,7 @@ JSValue regExpReplaceGeneric(JSGlobalObject* globalObject, JSObject* thisObject,
         }
 
         // j. Let namedCaptures be ? Get(result, "groups").
-        JSValue namedCapturesValue = result->get(globalObject, vm.propertyNames->groups);
+        JSValue namedCapturesValue = result->get(globalObject, Identifiers::groupsAtom());
         RETURN_IF_EXCEPTION(scope, { });
 
         String replacement;
@@ -1771,7 +1771,7 @@ JSC_DEFINE_HOST_FUNCTION(regExpProtoFuncMatchAll, (JSGlobalObject* globalObject,
         return JSValue::encode(iterator);
     }
 
-    JSValue constructorValue = thisObject->get(globalObject, vm.propertyNames->constructor);
+    JSValue constructorValue = thisObject->get(globalObject, Identifiers::constructorAtom());
     RETURN_IF_EXCEPTION(scope, { });
 
     JSObject* constructor;
@@ -1781,7 +1781,7 @@ JSC_DEFINE_HOST_FUNCTION(regExpProtoFuncMatchAll, (JSGlobalObject* globalObject,
         if (!constructorValue.isObject()) [[unlikely]]
             return throwVMTypeError(globalObject, scope, "|this|.constructor is not an Object or undefined"_s);
 
-        JSValue speciesValue = asObject(constructorValue)->get(globalObject, vm.propertyNames->speciesSymbol);
+        JSValue speciesValue = asObject(constructorValue)->get(globalObject, Identifiers::speciesSymbol());
         RETURN_IF_EXCEPTION(scope, { });
 
         if (speciesValue.isUndefinedOrNull())
@@ -1793,7 +1793,7 @@ JSC_DEFINE_HOST_FUNCTION(regExpProtoFuncMatchAll, (JSGlobalObject* globalObject,
         }
     }
 
-    JSValue flagsValue = thisObject->get(globalObject, vm.propertyNames->flags);
+    JSValue flagsValue = thisObject->get(globalObject, Identifiers::flagsAtom());
     RETURN_IF_EXCEPTION(scope, { });
     String flags = flagsValue.toWTFString(globalObject);
     RETURN_IF_EXCEPTION(scope, { });
@@ -1807,13 +1807,13 @@ JSC_DEFINE_HOST_FUNCTION(regExpProtoFuncMatchAll, (JSGlobalObject* globalObject,
     JSObject* matcher = construct(globalObject, constructor, constructData, ArgList { constructorArgs.data(), constructorArgs.size() });
     RETURN_IF_EXCEPTION(scope, { });
 
-    JSValue lastIndexValue = thisObject->get(globalObject, vm.propertyNames->lastIndex);
+    JSValue lastIndexValue = thisObject->get(globalObject, Identifiers::lastIndexAtom());
     RETURN_IF_EXCEPTION(scope, { });
     uint64_t lastIndex = lastIndexValue.toLength(globalObject);
     RETURN_IF_EXCEPTION(scope, { });
 
     PutPropertySlot slot(matcher, true);
-    matcher->methodTable()->put(matcher, globalObject, vm.propertyNames->lastIndex, jsNumber(lastIndex), slot);
+    matcher->methodTable()->put(matcher, globalObject, Identifiers::lastIndexAtom(), jsNumber(lastIndex), slot);
     RETURN_IF_EXCEPTION(scope, { });
 
     bool global = flags.contains('g');

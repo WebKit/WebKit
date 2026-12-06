@@ -1002,7 +1002,7 @@ private:
                                     if (structure->hasPolyProto()) {
                                         StorageAccessData* data = m_graph.m_storageAccessData.add();
                                         data->offset = knownPolyProtoOffset;
-                                        data->identifierNumber = m_graph.identifiers().ensure(m_graph.m_vm.propertyNames->builtinNames().polyProtoName().impl());
+                                        data->identifierNumber = m_graph.identifiers().ensure(Identifiers::polyProtoPrivateName().impl());
                                         NodeOrigin origin = node->origin.withInvalidExit();
                                         Node* prototypeNode = m_insertionSet.insertConstant(
                                             indexInBlock + 1, origin, m_graph.freeze(prototype));
@@ -1356,7 +1356,6 @@ private:
                     break;
 
                 JSGlobalObject* globalObject = m_graph.globalObjectFor(node->origin.semantic);
-                VM& vm = m_graph.m_vm;
 
                 AbstractValue& descriptor = m_state.forNode(node->child3());
                 RegisteredStructure registered = descriptor.m_structure.onlyStructure();
@@ -1386,12 +1385,12 @@ private:
                     break;
 
                 std::array<UniquedStringImpl*, Node::numberOfDescriptorSlots> descriptorKeyImpls = {
-                    vm.propertyNames->enumerable.impl(),
-                    vm.propertyNames->configurable.impl(),
-                    vm.propertyNames->value.impl(),
-                    vm.propertyNames->writable.impl(),
-                    vm.propertyNames->get.impl(),
-                    vm.propertyNames->set.impl(),
+                    Identifiers::enumerableAtom().impl(),
+                    Identifiers::configurableAtom().impl(),
+                    Identifiers::valueAtom().impl(),
+                    Identifiers::writableAtom().impl(),
+                    Identifiers::getAtom().impl(),
+                    Identifiers::setAtom().impl(),
                 };
 
                 std::array<PropertyOffset, Node::numberOfDescriptorSlots> offsets;
@@ -2082,7 +2081,7 @@ private:
                 auto& structureSet = argument.m_structure;
                 if (argument.isType(~SpecPromiseObject) && structureSet.isFinite() && structureSet.size() == 1) {
                     JSGlobalObject* globalObject = m_graph.globalObjectFor(node->origin.semantic);
-                    auto conditionSet = m_graph.tryEnsureAbsence(globalObject, structureSet.toStructureSet(), CacheableIdentifier::createFromImmortalIdentifier(m_graph.m_vm.propertyNames->then.impl()));
+                    auto conditionSet = m_graph.tryEnsureAbsence(globalObject, structureSet.toStructureSet(), CacheableIdentifier::createFromImmortalIdentifier(Identifiers::thenAtom().impl()));
                     if (conditionSet.isValid()) {
                         if (m_graph.watchConditions(conditionSet)) {
                             node->setOpAndDefaultFlags(FulfillPromiseFirstResolving);
@@ -2109,7 +2108,7 @@ private:
                 auto& structureSet = argument.m_structure;
                 if (structureSet.isFinite() && structureSet.size() == 1) {
                     JSGlobalObject* globalObject = m_graph.globalObjectFor(node->origin.semantic);
-                    auto conditionSet = m_graph.tryEnsureAbsence(globalObject, structureSet.toStructureSet(), CacheableIdentifier::createFromImmortalIdentifier(m_graph.m_vm.propertyNames->then.impl()));
+                    auto conditionSet = m_graph.tryEnsureAbsence(globalObject, structureSet.toStructureSet(), CacheableIdentifier::createFromImmortalIdentifier(Identifiers::thenAtom().impl()));
                     if (conditionSet.isValid()) {
                         if (m_graph.watchConditions(conditionSet)) {
                             node->setResolvedValueKnownNonThenable();
@@ -2155,7 +2154,7 @@ private:
                             auto& structureSet = argument.m_structure;
                             if (structureSet.isFinite() && structureSet.size() == 1) {
                                 JSGlobalObject* globalObject = m_graph.globalObjectFor(node->origin.semantic);
-                                auto conditionSet = m_graph.tryEnsureAbsence(globalObject, structureSet.toStructureSet(), CacheableIdentifier::createFromImmortalIdentifier(m_graph.m_vm.propertyNames->then.impl()));
+                                auto conditionSet = m_graph.tryEnsureAbsence(globalObject, structureSet.toStructureSet(), CacheableIdentifier::createFromImmortalIdentifier(Identifiers::thenAtom().impl()));
                                 if (conditionSet.isValid()) {
                                     if (m_graph.watchConditions(conditionSet)) {
                                         m_interpreter.execute(indexInBlock); // Push CFA over this node after we get the state before.

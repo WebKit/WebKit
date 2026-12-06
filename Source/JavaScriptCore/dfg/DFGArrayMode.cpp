@@ -189,14 +189,14 @@ ArrayMode ArrayMode::fromObserved(ArrayProfile profile, Array::Action action, bo
     }
 }
 
-NODELETE static bool canBecomeGetArrayLength(Graph& graph, Node* node)
+NODELETE static bool canBecomeGetArrayLength(Node* node)
 {
     if (node->op() == GetArrayLength)
         return true;
     if (node->op() != GetById)
         return false;
     auto uid = node->cacheableIdentifier().uid();
-    return uid == graph.m_vm.propertyNames->length.impl();
+    return uid == Identifiers::lengthAtom().impl();
 }
 
 ArrayMode ArrayMode::refine(
@@ -256,7 +256,7 @@ ArrayMode ArrayMode::refine(
         return withTypeAndConversion(Array::Contiguous, Array::Convert);
     case Array::Undecided: {
         // As long as we have a JSArray getting its length shouldn't require any sane chainness.
-        if (canBecomeGetArrayLength(graph, node) && isJSArray())
+        if (canBecomeGetArrayLength(node) && isJSArray())
             return *this;
 
         // If we have an OriginalArray and the JSArray prototype chain is sane,

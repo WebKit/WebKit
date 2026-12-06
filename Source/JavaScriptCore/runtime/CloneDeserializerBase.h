@@ -922,7 +922,7 @@ protected:
 
         Identifier identifier = Identifier::fromString(vm, cachedString->string());
         if constexpr (endState == WalkerState::ArrayEndVisitNamedMember)
-            RELEASE_ASSERT(identifier != vm.propertyNames->length);
+            RELEASE_ASSERT(identifier != Identifiers::lengthAtom());
 
         JSValue terminal = readTerminal();
         RETURN_IF_EXCEPTION(scope, VisitNamedMemberResult::Error);

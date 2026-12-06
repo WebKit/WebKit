@@ -495,7 +495,7 @@ bool JSGenericTypedArrayView<Adaptor>::setFromArrayLike(JSGlobalObject* globalOb
     JSObject* source = sourceValue.toObject(globalObject);
     RETURN_IF_EXCEPTION(scope, { });
 
-    JSValue sourceLengthValue = source->get(globalObject, vm.propertyNames->length);
+    JSValue sourceLengthValue = source->get(globalObject, Identifiers::lengthAtom());
     RETURN_IF_EXCEPTION(scope, { });
     size_t sourceLength = sourceLengthValue.toLength(globalObject);
     RETURN_IF_EXCEPTION(scope, { });

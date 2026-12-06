@@ -172,12 +172,12 @@ WTF::String ellipsizeAt(unsigned maxLength, StringView string)
     return makeString(string.left(maxLength - 1), horizontalEllipsis);
 }
 
-PropertyName temporalUnitPluralPropertyName(VM& vm, TemporalUnit unit)
+PropertyName temporalUnitPluralPropertyName(TemporalUnit unit)
 {
     switch (unit) {
 #define JSC_TEMPORAL_UNIT_PLURAL_PROPERTY_NAME(name, capitalizedName) \
     case TemporalUnit::capitalizedName:                               \
-        return vm.propertyNames->name##s;
+        return Identifiers::name##sAtom();
         JSC_TEMPORAL_UNITS(JSC_TEMPORAL_UNIT_PLURAL_PROPERTY_NAME)
 #undef JSC_TEMPORAL_UNIT_PLURAL_PROPERTY_NAME
     }
@@ -185,12 +185,12 @@ PropertyName temporalUnitPluralPropertyName(VM& vm, TemporalUnit unit)
     RELEASE_ASSERT_NOT_REACHED();
 }
 
-PropertyName temporalUnitSingularPropertyName(VM& vm, TemporalUnit unit)
+PropertyName temporalUnitSingularPropertyName(TemporalUnit unit)
 {
     switch (unit) {
 #define JSC_TEMPORAL_UNIT_SINGULAR_PROPERTY_NAME(name, capitalizedName) \
     case TemporalUnit::capitalizedName:                                 \
-        return vm.propertyNames->name;
+        return Identifiers::name##Atom();
         JSC_TEMPORAL_UNITS(JSC_TEMPORAL_UNIT_SINGULAR_PROPERTY_NAME)
 #undef JSC_TEMPORAL_UNIT_SINGULAR_PROPERTY_NAME
     }
@@ -322,7 +322,7 @@ std::tuple<TemporalUnit, TemporalUnit, RoundingMode, double> extractDifferenceOp
 
     // Step 1: NOTE: Read options in alphabetical order: largestUnit, roundingIncrement, roundingMode, smallestUnit.
     // Step 2: Let largestUnit be ? GetTemporalUnitValuedOption(options, "largestUnit", ~unset~).
-    auto largestUnitMaybeAuto = temporalUnitValued(globalObject, options, vm.propertyNames->largestUnit);
+    auto largestUnitMaybeAuto = temporalUnitValued(globalObject, options, Identifiers::largestUnitAtom());
     RETURN_IF_EXCEPTION(scope, { });
     // Step 3: Let roundingIncrement be ? GetRoundingIncrementOption(options).
     auto roundingIncrement = temporalRoundingIncrement(globalObject, options);
@@ -331,7 +331,7 @@ std::tuple<TemporalUnit, TemporalUnit, RoundingMode, double> extractDifferenceOp
     auto roundingMode = temporalRoundingMode(globalObject, options, RoundingMode::Trunc);
     RETURN_IF_EXCEPTION(scope, { });
     // Step 5: Let smallestUnit be ? GetTemporalUnitValuedOption(options, "smallestUnit", ~unset~).
-    auto smallestUnitMaybeAuto = temporalUnitValued(globalObject, options, vm.propertyNames->smallestUnit);
+    auto smallestUnitMaybeAuto = temporalUnitValued(globalObject, options, Identifiers::smallestUnitAtom());
     RETURN_IF_EXCEPTION(scope, { });
 
     // Step 6: Perform ? ValidateTemporalUnitValue(largestUnit, unitGroup, « ~auto~ »).
@@ -403,7 +403,7 @@ std::optional<unsigned> temporalFractionalSecondDigits(JSGlobalObject* globalObj
     if (!options)
         return std::nullopt;
 
-    JSValue value = options->get(globalObject, vm.propertyNames->fractionalSecondDigits);
+    JSValue value = options->get(globalObject, Identifiers::fractionalSecondDigitsAtom());
     RETURN_IF_EXCEPTION(scope, std::nullopt);
 
     if (value.isUndefined())
@@ -471,7 +471,7 @@ PrecisionData toSecondsStringPrecisionRecord(std::optional<TemporalUnit> smalles
 // https://tc39.es/proposal-temporal/#sec-temporal-getroundingmodeoption
 RoundingMode temporalRoundingMode(JSGlobalObject* globalObject, JSObject* options, RoundingMode fallback)
 {
-    return intlOption<RoundingMode>(globalObject, options, globalObject->vm().propertyNames->roundingMode, {
+    return intlOption<RoundingMode>(globalObject, options, Identifiers::roundingModeAtom(), {
         { "ceil"_s, RoundingMode::Ceil }, { "floor"_s, RoundingMode::Floor }, { "expand"_s, RoundingMode::Expand }, { "trunc"_s, RoundingMode::Trunc },
         { "halfCeil"_s, RoundingMode::HalfCeil }, { "halfFloor"_s, RoundingMode::HalfFloor }, { "halfExpand"_s, RoundingMode::HalfExpand }, { "halfTrunc"_s, RoundingMode::HalfTrunc }, { "halfEven"_s, RoundingMode::HalfEven }
         }, "roundingMode must be \"ceil\", \"floor\", \"expand\", \"trunc\", \"halfCeil\", \"halfFloor\", \"halfExpand\", \"halfTrunc\", or \"halfEven\""_s, fallback);
@@ -539,7 +539,7 @@ double temporalRoundingIncrement(JSGlobalObject* globalObject, JSObject* options
     auto scope = DECLARE_THROW_SCOPE(vm);
 
     // Step 1-2: Get "roundingIncrement"; if undefined return 1.
-    double increment = doubleNumberOption(globalObject, options, vm.propertyNames->roundingIncrement, 1);
+    double increment = doubleNumberOption(globalObject, options, Identifiers::roundingIncrementAtom(), 1);
     RETURN_IF_EXCEPTION(scope, 0);
 
     // Step 3: ToIntegerWithTruncation — if not finite, throw a RangeError.
@@ -564,7 +564,7 @@ double temporalRoundingIncrement(JSGlobalObject* globalObject, JSObject* options
 // https://tc39.es/proposal-temporal/#sec-temporal-totemporaloverflow
 TemporalOverflow toTemporalOverflow(JSGlobalObject* globalObject, JSObject* options)
 {
-    return intlOption<TemporalOverflow>(globalObject, options, globalObject->vm().propertyNames->overflow,
+    return intlOption<TemporalOverflow>(globalObject, options, Identifiers::overflowAtom(),
         { { "constrain"_s, TemporalOverflow::Constrain }, { "reject"_s, TemporalOverflow::Reject } },
         "overflow must be either \"constrain\" or \"reject\""_s, TemporalOverflow::Constrain);
 }
@@ -582,7 +582,7 @@ TemporalOverflow toTemporalOverflow(JSGlobalObject* globalObject, JSValue val)
 // https://tc39.es/proposal-temporal/#sec-temporal-gettemporalshowcalendarnameoption
 String temporalShowCalendarName(JSGlobalObject* globalObject, JSObject* options)
 {
-    return intlOption<String>(globalObject, options, globalObject->vm().propertyNames->calendarName,
+    return intlOption<String>(globalObject, options, Identifiers::calendarNameAtom(),
         { { "auto"_s, "auto"_s }, { "always"_s, "always"_s }, { "never"_s, "never"_s }, { "critical"_s, "critical"_s } },
         "calendarName must be \"auto\", \"always\", \"never\", or \"critical\""_s, "auto"_s);
 }
@@ -656,7 +656,7 @@ CalendarID toTemporalCalendarIdentifier(JSGlobalObject* globalObject, JSValue ca
 // https://tc39.es/proposal-temporal/#sec-temporal-totemporaldisambiguation
 TemporalDisambiguation toTemporalDisambiguation(JSGlobalObject* globalObject, JSObject* options)
 {
-    return intlOption<TemporalDisambiguation>(globalObject, options, globalObject->vm().propertyNames->disambiguation,
+    return intlOption<TemporalDisambiguation>(globalObject, options, Identifiers::disambiguationAtom(),
         { { "compatible"_s, TemporalDisambiguation::Compatible }, { "earlier"_s, TemporalDisambiguation::Earlier },
             { "later"_s, TemporalDisambiguation::Later }, { "reject"_s, TemporalDisambiguation::Reject } },
         "disambiguation must be one of \"compatible\", \"earlier\", \"later\", or \"reject\""_s,
@@ -666,7 +666,7 @@ TemporalDisambiguation toTemporalDisambiguation(JSGlobalObject* globalObject, JS
 // https://tc39.es/proposal-temporal/#sec-temporal-totemporaloffset
 TemporalOffsetDisambiguation toTemporalOffset(JSGlobalObject* globalObject, JSObject* options, TemporalOffsetDisambiguation fallback)
 {
-    return intlOption<TemporalOffsetDisambiguation>(globalObject, options, globalObject->vm().propertyNames->offset,
+    return intlOption<TemporalOffsetDisambiguation>(globalObject, options, Identifiers::offsetAtom(),
         { { "use"_s, TemporalOffsetDisambiguation::Use }, { "prefer"_s, TemporalOffsetDisambiguation::Prefer },
             { "ignore"_s, TemporalOffsetDisambiguation::Ignore }, { "reject"_s, TemporalOffsetDisambiguation::Reject } },
         "offset must be one of \"use\", \"prefer\", \"ignore\", or \"reject\""_s,
@@ -694,13 +694,13 @@ bool isPartialTemporalObject(JSGlobalObject* globalObject, JSValue value)
         return false;
 
     // Steps 3-4: If Get(value, "calendar") is not undefined, return false.
-    JSValue calendar = object->get(globalObject, vm.propertyNames->calendar);
+    JSValue calendar = object->get(globalObject, Identifiers::calendarAtom());
     RETURN_IF_EXCEPTION(scope, false);
     if (!calendar.isUndefined())
         return false;
 
     // Steps 5-6: If Get(value, "timeZone") is not undefined, return false.
-    JSValue timeZone = object->get(globalObject, vm.propertyNames->timeZone);
+    JSValue timeZone = object->get(globalObject, Identifiers::timeZoneAtom());
     RETURN_IF_EXCEPTION(scope, false);
     if (!timeZone.isUndefined())
         return false;

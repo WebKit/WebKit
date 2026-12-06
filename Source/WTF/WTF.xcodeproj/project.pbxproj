@@ -196,6 +196,8 @@
 		6C590092C493481082B46764 /* LayeredHashMap.h in Headers */ = {isa = PBXBuildFile; fileRef = 5F7FF33281764EBABC8DFF84 /* LayeredHashMap.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		70A993FE1AD7151300FA615B /* SymbolRegistry.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 70A993FC1AD7151300FA615B /* SymbolRegistry.cpp */; };
 		70ECA60D1B02426800449739 /* AtomStringImpl.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 70ECA60A1B02426800449739 /* AtomStringImpl.cpp */; };
+		E3A70D042F0C000100A1B2C3 /* AtomStrings.cpp in Sources */ = {isa = PBXBuildFile; fileRef = E3A70D012F0C000100A1B2C3 /* AtomStrings.cpp */; };
+		E3A70D062F0C000100A1B2C3 /* AtomStrings.yaml in Headers */ = {isa = PBXBuildFile; fileRef = E3A70D022F0C000100A1B2C3 /* AtomStrings.yaml */; settings = {ATTRIBUTES = (Private, ); }; };
 		70ECA60F1B02426800449739 /* UniquedStringImpl.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 70ECA60E1B02426800449739 /* UniquedStringImpl.cpp */; };
 		7203449B26A6C44C000A5F54 /* MonotonicObjectIdentifier.h in Headers */ = {isa = PBXBuildFile; fileRef = 7203449A26A6C44C000A5F54 /* MonotonicObjectIdentifier.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		7310722B5EF464F16AAE91D7 /* CanBorrow.h in Headers */ = {isa = PBXBuildFile; fileRef = 41036C754D844912316DC00E /* CanBorrow.h */; settings = {ATTRIBUTES = (Private, ); }; };
@@ -1017,6 +1019,23 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXBuildRule section */
+		E3A70D072F0C000100A1B2C3 /* PBXBuildRule */ = {
+			isa = PBXBuildRule;
+			compilerSpec = com.apple.compilers.proxy.script;
+			filePatterns = "*/wtf/text/AtomStrings.yaml";
+			fileType = pattern.proxy;
+			inputFiles = (
+				"$(SRCROOT)/Scripts/GenerateAtomStrings.rb",
+			);
+			isEditable = 1;
+			name = "Generate Atom Strings";
+			outputFiles = (
+				"$(HEADER_OUTPUT_DIR)/text/AtomStrings.h",
+				"$(DERIVED_FILE_DIR)/AtomStringsData.h",
+			);
+			runOncePerArchitecture = 0;
+			script = "mkdir -p \"$(dirname \"${SCRIPT_OUTPUT_FILE_0}\")\" \"$(dirname \"${SCRIPT_OUTPUT_FILE_1}\")\"\n/usr/bin/env ruby \"${SCRIPT_INPUT_FILE_0}\" --input \"${INPUT_FILE_PATH}\" --header \"${SCRIPT_OUTPUT_FILE_0}\" --data \"${SCRIPT_OUTPUT_FILE_1}\"\n";
+		};
 		147572882CCD82170027BA8F /* PBXBuildRule */ = {
 			isa = PBXBuildRule;
 			compilerSpec = com.apple.compilers.proxy.script;
@@ -1500,6 +1519,9 @@
 		70A993FC1AD7151300FA615B /* SymbolRegistry.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = SymbolRegistry.cpp; sourceTree = "<group>"; };
 		70A993FD1AD7151300FA615B /* SymbolRegistry.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = SymbolRegistry.h; sourceTree = "<group>"; };
 		70ECA60A1B02426800449739 /* AtomStringImpl.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = AtomStringImpl.cpp; sourceTree = "<group>"; };
+		E3A70D012F0C000100A1B2C3 /* AtomStrings.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = AtomStrings.cpp; sourceTree = "<group>"; };
+		E3A70D022F0C000100A1B2C3 /* AtomStrings.yaml */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.yaml; path = AtomStrings.yaml; sourceTree = "<group>"; };
+		E3A70D032F0C000100A1B2C3 /* GenerateAtomStrings.rb */ = {isa = PBXFileReference; lastKnownFileType = text.script.ruby; path = GenerateAtomStrings.rb; sourceTree = "<group>"; };
 		70ECA60B1B02426800449739 /* SymbolImpl.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = SymbolImpl.h; sourceTree = "<group>"; };
 		70ECA60C1B02426800449739 /* UniquedStringImpl.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = UniquedStringImpl.h; sourceTree = "<group>"; };
 		70ECA60E1B02426800449739 /* UniquedStringImpl.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = UniquedStringImpl.cpp; sourceTree = "<group>"; };
@@ -3007,6 +3029,8 @@
 				A8A4731F151A825B004123FF /* AtomStringHash.h */,
 				70ECA60A1B02426800449739 /* AtomStringImpl.cpp */,
 				A8A47320151A825B004123FF /* AtomStringImpl.h */,
+				E3A70D012F0C000100A1B2C3 /* AtomStrings.cpp */,
+				E3A70D022F0C000100A1B2C3 /* AtomStrings.yaml */,
 				9BD8F40A176C2AD80002D865 /* AtomStringTable.h */,
 				8134013615B092FD001FF0B8 /* Base64.cpp */,
 				8134013715B092FD001FF0B8 /* Base64.h */,
@@ -3118,6 +3142,7 @@
 				DDBF3D852EE23C2400F32872 /* check-ccache-compilation-caching.sh */,
 				DD28DF2329D368BD00BBB459 /* generate-tapi-filelist.py */,
 				DDE7455D2F731D80008013AB /* generate-unified-source-bundles.py */,
+				E3A70D032F0C000100A1B2C3 /* GenerateAtomStrings.rb */,
 				DD3DCA0627A4E176007E5B61 /* GeneratePreferences.rb */,
 				DD3DCA0727A4E176007E5B61 /* GenerateSecurityFlags.rb */,
 			);
@@ -3545,6 +3570,7 @@
 				DDF307CE27C086DF006A526F /* AtomString.h in Headers */,
 				DDF307E327C086DF006A526F /* AtomStringHash.h in Headers */,
 				DDF307CA27C086DF006A526F /* AtomStringImpl.h in Headers */,
+				E3A70D062F0C000100A1B2C3 /* AtomStrings.yaml in Headers */,
 				DDF307DB27C086DF006A526F /* AtomStringTable.h in Headers */,
 				DD725ECA2D8A443E00E72544 /* audit-spi-if-needed.sh in Headers */,
 				E382C9E12E9089E600843CA6 /* AuditToken.h in Headers */,
@@ -4345,6 +4371,7 @@
 				077FEABC2EE0084F0071F92D /* Verify Module */,
 			);
 			buildRules = (
+				E3A70D072F0C000100A1B2C3 /* PBXBuildRule */,
 				147572882CCD82170027BA8F /* PBXBuildRule */,
 				DDE748582F77554F008013AB /* PBXBuildRule */,
 				DDF307FB27C08869006A526F /* PBXBuildRule */,
@@ -4559,6 +4586,7 @@
 				A8A47435151A825B004123FF /* AtomString.cpp in Sources */,
 				70ECA60D1B02426800449739 /* AtomStringImpl.cpp in Sources */,
 				A5BA15FA182435A600A82E69 /* AtomStringImplCF.cpp in Sources */,
+				E3A70D042F0C000100A1B2C3 /* AtomStrings.cpp in Sources */,
 				E382C9E22E9089E600843CA6 /* AuditToken.mm in Sources */,
 				1469419D16EAB10A0024E146 /* AutodrainedPool.cpp in Sources */,
 				0F43D8F11DB5ADDC00108FB6 /* AutomaticThread.cpp in Sources */,

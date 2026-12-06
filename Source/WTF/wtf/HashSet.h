@@ -123,6 +123,9 @@ public:
     void addVoid(const ValueType&);
     void addVoid(ValueType&&);
 
+    // The caller guarantees that no equal value is in the set, so no value is compared.
+    void addAssumingAbsent(ValueType&& value) { m_impl.addAssumingAbsent(WTF::move(value)); }
+
     // An alternate version of add() that finds the object by hashing and comparing
     // with some other type, to avoid the cost of type conversion if the object is already
     // in the table. HashTranslator must have the following function members:

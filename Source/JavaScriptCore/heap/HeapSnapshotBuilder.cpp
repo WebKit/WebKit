@@ -418,7 +418,7 @@ void HeapSnapshotBuilder::dumpToStream(PrintStream& out, KeepEdges keepEdges)
             JSObject* object = asObject(node.cell);
             if (JSGlobalObject* globalObject = object->realmMayBeNull()) {
                 PropertySlot slot(object, PropertySlot::InternalMethodType::VMInquiry, &vm);
-                if (!object->getOwnPropertySlot(object, globalObject, vm.propertyNames->constructor, slot))
+                if (!object->getOwnPropertySlot(object, globalObject, Identifiers::constructorAtom(), slot))
                     className = JSObject::calculatedClassName(object);
             }
         }

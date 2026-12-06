@@ -226,7 +226,7 @@ ALWAYS_INLINE uint64_t toLength(JSGlobalObject* globalObject, JSObject* object)
     default:
         break;
     }
-    JSValue lengthValue = object->get(globalObject, vm.propertyNames->length);
+    JSValue lengthValue = object->get(globalObject, Identifiers::lengthAtom());
     RETURN_IF_EXCEPTION(scope, { });
     RELEASE_AND_RETURN(scope, lengthValue.toLength(globalObject));
 }

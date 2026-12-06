@@ -1112,9 +1112,9 @@ private:
                         unsigned vectorLength =
                             Butterfly::optimalContiguousVectorLength(structure, publicLength);
 
-                        UniquedStringImpl* indexUID = vm().propertyNames->index.impl();
-                        UniquedStringImpl* inputUID = vm().propertyNames->input.impl();
-                        UniquedStringImpl* groupsUID = vm().propertyNames->groups.impl();
+                        UniquedStringImpl* indexUID = Identifiers::indexAtom().impl();
+                        UniquedStringImpl* inputUID = Identifiers::inputAtom().impl();
+                        UniquedStringImpl* groupsUID = Identifiers::groupsAtom().impl();
                         unsigned indexIndex = m_graph.identifiers().ensure(indexUID);
                         unsigned inputIndex = m_graph.identifiers().ensure(inputUID);
                         unsigned groupsIndex = m_graph.identifiers().ensure(groupsUID);

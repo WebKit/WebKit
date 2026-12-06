@@ -596,7 +596,7 @@ void JIT::emit_op_get_length(const JSInstruction* currentInstruction)
     auto bytecode = currentInstruction->as<OpGetLength>();
     VirtualRegister resultVReg = bytecode.m_dst;
     VirtualRegister baseVReg = bytecode.m_base;
-    const Identifier* ident = &vm().propertyNames->length;
+    const Identifier* ident = &Identifiers::lengthAtom();
 
     using BaselineJITRegisters::GetById::baseGPR;
     using BaselineJITRegisters::GetById::resultGPR;

@@ -127,7 +127,7 @@ void JSCallbackObject<Parent>::init(JSGlobalObject* globalObject)
     } while ((jsClass = jsClass->parentClass));
 
     if (hasConvertToType) {
-        this->putDirect(vm, vm.propertyNames->toPrimitiveSymbol,
+        this->putDirect(vm, Identifiers::toPrimitiveSymbol(),
             JSFunction::create(vm, globalObject, 1, "[Symbol.toPrimitive]"_s, customToPrimitive, ImplementationVisibility::Public),
             static_cast<unsigned>(PropertyAttribute::DontEnum));
     }
@@ -210,7 +210,7 @@ bool JSCallbackObject<Parent>::getOwnPropertySlot(JSObject* object, JSGlobalObje
     if (found)
         return true;
 
-    if (propertyName.uid() == vm.propertyNames->toStringTagSymbol.impl()) {
+    if (propertyName.uid() == Identifiers::toStringTagSymbol().impl()) {
         String className = thisObject->classRef()->className();
         if (className.isEmpty())
             className = thisObject->className();

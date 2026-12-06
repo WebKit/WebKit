@@ -153,7 +153,7 @@ JSC_DEFINE_CUSTOM_GETTER(webAssemblyExceptionProtoGetterStack, (JSGlobalObject* 
     JSWebAssemblyException* jsException = getException(globalObject, JSValue::decode(thisValue));
     RETURN_IF_EXCEPTION(throwScope, { });
 
-    JSValue stack = jsException->getDirect(vm, vm.propertyNames->builtinNames().stackPrivateName());
+    JSValue stack = jsException->getDirect(vm, Identifiers::stackPrivateName());
     if (!stack)
         return JSValue::encode(jsUndefined());
     return JSValue::encode(stack);

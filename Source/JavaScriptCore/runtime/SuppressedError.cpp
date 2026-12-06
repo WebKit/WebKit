@@ -42,10 +42,10 @@ ErrorInstance* createSuppressedError(JSGlobalObject* globalObject, VM& vm, Struc
 
     auto* suppressedError = ErrorInstance::create(vm, structure, messageString, JSValue(), appender, type, ErrorType::SuppressedError, useCurrentFrame);
 
-    suppressedError->putDirect(vm, vm.propertyNames->error, error, static_cast<unsigned>(PropertyAttribute::DontEnum));
+    suppressedError->putDirect(vm, Identifiers::errorAtom(), error, static_cast<unsigned>(PropertyAttribute::DontEnum));
     RETURN_IF_EXCEPTION(scope, nullptr);
 
-    suppressedError->putDirect(vm, vm.propertyNames->suppressed, suppressed, static_cast<unsigned>(PropertyAttribute::DontEnum));
+    suppressedError->putDirect(vm, Identifiers::suppressedAtom(), suppressed, static_cast<unsigned>(PropertyAttribute::DontEnum));
     RETURN_IF_EXCEPTION(scope, nullptr);
 
     return suppressedError;

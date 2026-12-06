@@ -80,7 +80,7 @@ JSArray* JSTemplateObjectDescriptor::createTemplateObject(JSGlobalObject* global
     objectConstructorFreeze(globalObject, rawObject);
     RETURN_IF_EXCEPTION(scope, nullptr);
 
-    templateObject->putDirect(vm, vm.propertyNames->raw, rawObject, PropertyAttribute::ReadOnly | PropertyAttribute::DontEnum | PropertyAttribute::DontDelete);
+    templateObject->putDirect(vm, Identifiers::rawAtom(), rawObject, PropertyAttribute::ReadOnly | PropertyAttribute::DontEnum | PropertyAttribute::DontDelete);
 
     scope.release();
     objectConstructorFreeze(globalObject, templateObject);

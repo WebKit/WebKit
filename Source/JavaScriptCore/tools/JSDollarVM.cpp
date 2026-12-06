@@ -668,9 +668,8 @@ IGNORE_WARNINGS_END
     static bool getOwnPropertySlot(JSObject* object, JSGlobalObject* globalObject, PropertyName propertyName, PropertySlot& slot)
     {
         DollarVMAssertScope assertScope;
-        VM& vm = globalObject->vm();
         RuntimeArray* thisObject = uncheckedDowncast<RuntimeArray>(object);
-        if (propertyName == vm.propertyNames->length) {
+        if (propertyName == Identifiers::lengthAtom()) {
             slot.setCacheableCustom(thisObject, PropertyAttribute::DontDelete | PropertyAttribute::ReadOnly | PropertyAttribute::DontEnum, runtimeArrayLengthGetter);
             return true;
         }

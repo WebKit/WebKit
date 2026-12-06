@@ -156,8 +156,8 @@ JSValue WaiterListManager::waitAsyncImpl(JSGlobalObject* globalObject, VM& vm, V
         }
     }
 
-    object->putDirect(vm, vm.propertyNames->async, jsBoolean(isAsync));
-    object->putDirect(vm, vm.propertyNames->value, value);
+    object->putDirect(vm, Identifiers::asyncAtom(), jsBoolean(isAsync));
+    object->putDirect(vm, Identifiers::valueAtom(), value);
     return object;
 }
 

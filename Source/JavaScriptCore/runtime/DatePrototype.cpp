@@ -308,16 +308,16 @@ void DatePrototype::finishCreation(VM& vm, JSGlobalObject* globalObject)
     Base::finishCreation(vm);
     ASSERT(inherits(info()));
 
-    JSFunction* toUTCStringFunction = JSFunction::create(vm, globalObject, 0, vm.propertyNames->toUTCString.string(), dateProtoFuncToUTCString, ImplementationVisibility::Public);
-    putDirectWithoutTransition(vm, vm.propertyNames->toUTCString, toUTCStringFunction, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    putDirectWithoutTransition(vm, vm.propertyNames->toGMTString, toUTCStringFunction, static_cast<unsigned>(PropertyAttribute::DontEnum));
+    JSFunction* toUTCStringFunction = JSFunction::create(vm, globalObject, 0, Identifiers::toUTCStringAtom().string(), dateProtoFuncToUTCString, ImplementationVisibility::Public);
+    putDirectWithoutTransition(vm, Identifiers::toUTCStringAtom(), toUTCStringFunction, static_cast<unsigned>(PropertyAttribute::DontEnum));
+    putDirectWithoutTransition(vm, Identifiers::toGMTStringAtom(), toUTCStringFunction, static_cast<unsigned>(PropertyAttribute::DontEnum));
 
     JSFunction* toPrimitiveFunction = JSFunction::create(vm, globalObject, 1, "[Symbol.toPrimitive]"_s, dateProtoFuncToPrimitiveSymbol, ImplementationVisibility::Public);
-    putDirectWithoutTransition(vm, vm.propertyNames->toPrimitiveSymbol, toPrimitiveFunction, PropertyAttribute::DontEnum | PropertyAttribute::ReadOnly);
+    putDirectWithoutTransition(vm, Identifiers::toPrimitiveSymbol(), toPrimitiveFunction, PropertyAttribute::DontEnum | PropertyAttribute::ReadOnly);
 
     if (Options::useTemporal()) {
-        JSFunction* toTemporalInstantFunction = JSFunction::create(vm, globalObject, 0, vm.propertyNames->toTemporalInstant.string(), dateProtoFuncToTemporalInstant, ImplementationVisibility::Public);
-        putDirectWithoutTransition(vm, vm.propertyNames->toTemporalInstant, toTemporalInstantFunction, static_cast<unsigned>(PropertyAttribute::DontEnum));
+        JSFunction* toTemporalInstantFunction = JSFunction::create(vm, globalObject, 0, Identifiers::toTemporalInstantAtom().string(), dateProtoFuncToTemporalInstant, ImplementationVisibility::Public);
+        putDirectWithoutTransition(vm, Identifiers::toTemporalInstantAtom(), toTemporalInstantFunction, static_cast<unsigned>(PropertyAttribute::DontEnum));
     }
     // The constructor will be added later, after DateConstructor has been built.
 }
@@ -961,7 +961,7 @@ JSC_DEFINE_HOST_FUNCTION(dateProtoFuncToJSON, (JSGlobalObject* globalObject, Cal
     if (timeValue.isNumber() && !std::isfinite(timeValue.asNumber()))
         return JSValue::encode(jsNull());
 
-    JSValue toISOValue = object->get(globalObject, vm.propertyNames->toISOString);
+    JSValue toISOValue = object->get(globalObject, Identifiers::toISOStringAtom());
     RETURN_IF_EXCEPTION(scope, encodedJSValue());
 
     auto callData = JSC::getCallDataInline(toISOValue);

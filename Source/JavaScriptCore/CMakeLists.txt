@@ -1141,7 +1141,6 @@ set(JavaScriptCore_PRIVATE_FRAMEWORK_HEADERS
     runtime/CloneSerializerBase.h
     runtime/ClonedArguments.h
     runtime/CodeSpecializationKind.h
-    runtime/CommonIdentifiers.h
     runtime/CompilationResult.h
     runtime/Completion.h
     runtime/Concurrency.h
@@ -1222,6 +1221,7 @@ set(JavaScriptCore_PRIVATE_FRAMEWORK_HEADERS
     runtime/ISO8601.h
     runtime/Identifier.h
     runtime/IdentifierInlines.h
+    runtime/Identifiers.h
     runtime/ImplementationVisibility.h
     runtime/ImportMap.h
     runtime/IndexingHeader.h

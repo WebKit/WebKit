@@ -898,7 +898,7 @@ static void discardBidiHandleState(JSC::JSObject* scriptObject)
     // drops its old handle table and is safe when WebCore disallows script.
     SUPPRESS_UNCOUNTED_LOCAL JSC::VM& vm = scriptObject->realm()->vm();
     JSC::JSLockHolder locker(vm);
-    scriptObject->putDirect(vm, JSC::Identifier::fromString(vm, "_bidiHandleState"_s), JSC::jsUndefined());
+    scriptObject->putDirect(vm, JSC::Identifiers::_bidiHandleStateAtom(), JSC::jsUndefined());
 }
 #endif
 

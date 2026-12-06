@@ -99,16 +99,15 @@ void JSObservableArray::getOwnPropertyNames(JSObject* object, JSGlobalObject* le
         propertyNames.add(Identifier::from(vm, i));
 
     if (mode == DontEnumPropertiesMode::Include)
-        propertyNames.add(vm.propertyNames->length);
+        propertyNames.add(JSC::Identifiers::lengthAtom());
 
     thisObject->getOwnNonIndexPropertyNames(lexicalGlobalObject, propertyNames, mode);
 }
 
 bool JSObservableArray::getOwnPropertySlot(JSObject* object, JSGlobalObject* lexicalGlobalObject, PropertyName propertyName, PropertySlot& slot)
 {
-    VM& vm = lexicalGlobalObject->vm();
     JSObservableArray* thisObject = uncheckedDowncast<JSObservableArray>(object);
-    if (propertyName == vm.propertyNames->length) {
+    if (propertyName == JSC::Identifiers::lengthAtom()) {
         slot.setCacheableCustom(thisObject, PropertyAttribute::DontDelete | PropertyAttribute::DontEnum, arrayLengthGetter);
         return true;
     }
@@ -141,7 +140,7 @@ bool JSObservableArray::put(JSCell* cell, JSGlobalObject* lexicalGlobalObject, P
     auto scope = DECLARE_THROW_SCOPE(vm);
 
     auto* thisObject = uncheckedDowncast<JSObservableArray>(cell);
-    if (propertyName == vm.propertyNames->length)
+    if (propertyName == JSC::Identifiers::lengthAtom())
         return observableArraySetLength(thisObject, lexicalGlobalObject, scope, value);
 
     if (auto index = parseIndex(propertyName))
@@ -166,7 +165,7 @@ bool JSObservableArray::deleteProperty(JSCell* cell, JSGlobalObject* lexicalGlob
     VM& vm = lexicalGlobalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
 
-    if (propertyName == vm.propertyNames->length)
+    if (propertyName == JSC::Identifiers::lengthAtom())
         return false;
 
     if (auto index = parseIndex(propertyName))
@@ -194,7 +193,7 @@ bool JSObservableArray::defineOwnProperty(JSObject* object, JSGlobalObject* glob
     auto scope = DECLARE_THROW_SCOPE(vm);
 
     JSObservableArray* thisObject = uncheckedDowncast<JSObservableArray>(object);
-    if (propertyName == vm.propertyNames->length) {
+    if (propertyName == JSC::Identifiers::lengthAtom()) {
         if (descriptor.isAccessorDescriptor())
             return typeError(globalObject, scope, throwException, "Not allowed to change access mechanism for 'length' property"_s);
         if (descriptor.configurablePresent() && descriptor.configurable())

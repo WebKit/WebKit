@@ -125,7 +125,7 @@ toTemporalPartialDurationRecord(JSGlobalObject* globalObject, JSObject* duration
     // Steps 4-22 (per unit): Get(durationLike, "<unit>"); if !undefined, ? ToIntegerIfIntegral.
     bool any = false;
     for (TemporalUnit unit : temporalUnitsInTableOrder) {
-        JSValue value = durationLike->get(globalObject, temporalUnitPluralPropertyName(vm, unit));
+        JSValue value = durationLike->get(globalObject, temporalUnitPluralPropertyName(unit));
         RETURN_IF_EXCEPTION(scope, std::nullopt);
         if (value.isUndefined())
             continue;
@@ -273,7 +273,7 @@ static RelativeToRecord getTemporalRelativeToOption(JSGlobalObject* globalObject
     auto scope = DECLARE_THROW_SCOPE(vm);
 
     // Step 1: Let value be ? Get(options, "relativeTo").
-    JSValue relativeToValue = options->get(globalObject, Identifier::fromString(vm, "relativeTo"_s));
+    JSValue relativeToValue = options->get(globalObject, Identifiers::relativeToAtom());
     RETURN_IF_EXCEPTION(scope, { });
 
     // Step 2: If value is undefined, return the Record with both fields undefined.
@@ -799,7 +799,7 @@ ISO8601::Duration TemporalDuration::round(JSGlobalObject* globalObject, JSValue 
 
     // Step 8: NOTE: The following steps read options in alphabetical order.
     // Step 9: Let largestUnit be ? GetTemporalUnitValuedOption(roundTo, "largestUnit", ~unset~).
-    auto largestUnitMaybeAuto = temporalUnitValued(globalObject, options, vm.propertyNames->largestUnit);
+    auto largestUnitMaybeAuto = temporalUnitValued(globalObject, options, Identifiers::largestUnitAtom());
     RETURN_IF_EXCEPTION(scope, { });
     // Steps 10-12: Let relativeToRecord = ? GetTemporalRelativeToOption(roundTo).
     RelativeToRecord relativeTo;
@@ -816,7 +816,7 @@ ISO8601::Duration TemporalDuration::round(JSGlobalObject* globalObject, JSValue 
 
     if (!smallest) {
         // Step 15: Let smallestUnit be ? GetTemporalUnitValuedOption(roundTo, "smallestUnit", ~unset~).
-        auto smallestUnitMaybeAuto = temporalUnitValued(globalObject, options, vm.propertyNames->smallestUnit);
+        auto smallestUnitMaybeAuto = temporalUnitValued(globalObject, options, Identifiers::smallestUnitAtom());
         RETURN_IF_EXCEPTION(scope, { });
         // Step 16: Perform ? ValidateTemporalUnitValue(smallestUnit, ~datetime~).
         validateTemporalUnitValue(globalObject, smallestUnitMaybeAuto, UnitGroup::DateTime, AllowedUnit::None, "smallestUnit"_s);
@@ -997,7 +997,7 @@ double TemporalDuration::total(JSGlobalObject* globalObject, JSValue optionsValu
         relativeTo = getTemporalRelativeToOption(globalObject, options);
         RETURN_IF_EXCEPTION(scope, 0);
         // Step 11: unit = ? GetTemporalUnitValuedOption(totalOf, "unit", unset).
-        unitString = intlStringOption(globalObject, options, vm.propertyNames->unit, { }, { }, { });
+        unitString = intlStringOption(globalObject, options, Identifiers::unitAtom(), { }, { }, { });
         RETURN_IF_EXCEPTION(scope, 0);
     }
 
@@ -1076,7 +1076,7 @@ String TemporalDuration::toString(JSGlobalObject* globalObject, JSValue optionsV
     auto roundingMode = temporalRoundingMode(globalObject, options, RoundingMode::Trunc);
     RETURN_IF_EXCEPTION(scope, { });
     // Step 7: Let smallestUnit be ? GetTemporalUnitValuedOption(resolvedOptions, "smallestUnit", ~unset~).
-    auto smallestUnitResult = temporalUnitValued(globalObject, options, vm.propertyNames->smallestUnit);
+    auto smallestUnitResult = temporalUnitValued(globalObject, options, Identifiers::smallestUnitAtom());
     RETURN_IF_EXCEPTION(scope, { });
     // Step 8: Perform ? ValidateTemporalUnitValue(smallestUnit, ~time~).
     validateTemporalUnitValue(globalObject, smallestUnitResult, UnitGroup::Time, AllowedUnit::None, "smallestUnit"_s);

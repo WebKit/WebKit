@@ -94,7 +94,7 @@
 #include <JavaScriptCore/BytecodeConventions.h>
 #include <JavaScriptCore/CellContainerInlines.h>
 #include <JavaScriptCore/CodeSpecializationKind.h>
-#include <JavaScriptCore/CommonIdentifiers.h>
+#include <JavaScriptCore/BuiltinNames.h>
 #include <JavaScriptCore/ConstantMode.h>
 #include <JavaScriptCore/ConstructAbility.h>
 #include <JavaScriptCore/DeferredWorkTimer.h>

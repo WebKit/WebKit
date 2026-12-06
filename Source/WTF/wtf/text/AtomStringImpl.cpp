@@ -512,14 +512,4 @@ bool AtomStringImpl::isInAtomStringTable(StringImpl* string)
 }
 #endif
 
-void AtomStringImpl::reserveTableCapacityIfEmpty(unsigned capacity)
-{
-    AtomStringTableLocker locker;
-    auto& atomStringTable = stringTable();
-    if (atomStringTable.isEmpty()) {
-        atomStringTable.clear();
-        atomStringTable.reserveInitialCapacity(capacity);
-    }
-}
-
 } // namespace WTF

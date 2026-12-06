@@ -514,10 +514,10 @@ String JSObject::calculatedClassName(JSObject* object)
     // Check for a display name of obj.constructor.
     // This is useful to get `Foo` for the `(class Foo).prototype` object.
     PropertySlot slot(object, PropertySlot::InternalMethodType::VMInquiry, &vm);
-    if (object->getOwnPropertySlot(object, globalObject, vm.propertyNames->constructor, slot)) {
+    if (object->getOwnPropertySlot(object, globalObject, Identifiers::constructorAtom(), slot)) {
         EXCEPTION_ASSERT(!scope.exception());
         if (slot.isValue()) {
-            if (JSObject* ctorObject = dynamicDowncast<JSObject>(slot.getValue(globalObject, vm.propertyNames->constructor))) {
+            if (JSObject* ctorObject = dynamicDowncast<JSObject>(slot.getValue(globalObject, Identifiers::constructorAtom()))) {
                 if (JSFunction* constructorFunction = dynamicDowncast<JSFunction>(ctorObject))
                     constructorFunctionName = constructorFunction->calculatedDisplayName(vm);
                 else if (InternalFunction* constructorFunction = dynamicDowncast<InternalFunction>(ctorObject))
@@ -538,10 +538,10 @@ String JSObject::calculatedClassName(JSObject* object)
             if (protoValue.isObject()) {
                 JSObject* protoObject = asObject(protoValue);
                 PropertySlot slot(protoValue, PropertySlot::InternalMethodType::VMInquiry, &vm);
-                if (protoObject->getPropertySlot(globalObject, vm.propertyNames->constructor, slot)) {
+                if (protoObject->getPropertySlot(globalObject, Identifiers::constructorAtom(), slot)) {
                     EXCEPTION_ASSERT(!scope.exception());
                     if (slot.isValue()) {
-                        if (JSObject* ctorObject = dynamicDowncast<JSObject>(slot.getValue(globalObject, vm.propertyNames->constructor))) {
+                        if (JSObject* ctorObject = dynamicDowncast<JSObject>(slot.getValue(globalObject, Identifiers::constructorAtom()))) {
                             if (JSFunction* constructorFunction = dynamicDowncast<JSFunction>(ctorObject))
                                 constructorFunctionName = constructorFunction->calculatedDisplayName(vm);
                             else if (InternalFunction* constructorFunction = dynamicDowncast<InternalFunction>(ctorObject))
@@ -559,10 +559,10 @@ String JSObject::calculatedClassName(JSObject* object)
 
     if (constructorFunctionName.isNull() || constructorFunctionName == "Object"_s) {
         PropertySlot slot(object, PropertySlot::InternalMethodType::VMInquiry, &vm);
-        if (object->getPropertySlot(globalObject, vm.propertyNames->toStringTagSymbol, slot)) {
+        if (object->getPropertySlot(globalObject, Identifiers::toStringTagSymbol(), slot)) {
             EXCEPTION_ASSERT(!scope.exception());
             if (slot.isValue()) {
-                JSValue value = slot.getValue(globalObject, vm.propertyNames->toStringTagSymbol);
+                JSValue value = slot.getValue(globalObject, Identifiers::toStringTagSymbol());
                 if (value.isString()) {
                     auto tag = asString(value)->value(globalObject);
                     if (scope.exception()) [[unlikely]]
@@ -953,17 +953,17 @@ bool JSObject::putInlineSlow(JSGlobalObject* globalObject, PropertyName property
     return putInlineFast(globalObject, propertyName, value, slot);
 }
 
-bool JSObject::mightBeSpecialProperty(VM& vm, JSType type, UniquedStringImpl* uid)
+bool JSObject::mightBeSpecialProperty(JSType type, UniquedStringImpl* uid)
 {
     switch (type) {
     case ArrayType:
     case DerivedArrayType:
-        return uid == vm.propertyNames->length.impl();
+        return uid == Identifiers::lengthAtom().impl();
     case JSFunctionType:
-        return uid == vm.propertyNames->length.impl() || uid == vm.propertyNames->name.impl() || uid == vm.propertyNames->prototype.impl();
+        return uid == Identifiers::lengthAtom().impl() || uid == Identifiers::nameAtom().impl() || uid == Identifiers::prototypeAtom().impl();
     case StringObjectType:
     case DerivedStringObjectType:
-        return uid == vm.propertyNames->length.impl() || parseIndex(*uid);
+        return uid == Identifiers::lengthAtom().impl() || parseIndex(*uid);
     default:
         return true;
     }
@@ -1017,7 +1017,7 @@ bool JSObject::definePropertyOnReceiver(JSGlobalObject* globalObject, PropertyNa
     receiver = receiverForDefinePropertyOnReceiver(receiver);
 
     if (slot.isTaintedByOpaqueObject() || receiver->methodTable()->defineOwnProperty != JSObject::defineOwnProperty) {
-        if (mightBeSpecialProperty(vm, receiver->type(), propertyName.uid()))
+        if (mightBeSpecialProperty(receiver->type(), propertyName.uid()))
             return definePropertyOnReceiverSlow(globalObject, propertyName, value, originalReceiver, receiver, slot.isStrictMode());
     }
 
@@ -2299,7 +2299,7 @@ bool JSObject::putDirectCustomAccessor(VM& vm, PropertyName propertyName, JSValu
     Structure* structure = this->structure();
     if (attributes & PropertyAttribute::ReadOnly)
         structure->setContainsReadOnlyProperties();
-    structure->setHasAnyKindOfGetterSetterPropertiesWithProtoCheck(propertyName == vm.propertyNames->underscoreProto);
+    structure->setHasAnyKindOfGetterSetterPropertiesWithProtoCheck(propertyName == Identifiers::underscoreProtoAtom());
     return result;
 }
 
@@ -2316,7 +2316,7 @@ void JSObject::putDirectCustomGetterSetterWithoutTransition(VM& vm, PropertyName
 
     if (attributes & PropertyAttribute::ReadOnly)
         structure->setContainsReadOnlyProperties();
-    structure->setHasAnyKindOfGetterSetterPropertiesWithProtoCheck(propertyName == vm.propertyNames->underscoreProto);
+    structure->setHasAnyKindOfGetterSetterPropertiesWithProtoCheck(propertyName == Identifiers::underscoreProtoAtom());
 }
 
 bool JSObject::putDirectNonIndexAccessor(VM& vm, PropertyName propertyName, GetterSetter* accessor, unsigned attributes)
@@ -2329,7 +2329,7 @@ bool JSObject::putDirectNonIndexAccessor(VM& vm, PropertyName propertyName, Gett
     if (attributes & PropertyAttribute::ReadOnly)
         structure->setContainsReadOnlyProperties();
 
-    structure->setHasAnyKindOfGetterSetterPropertiesWithProtoCheck(propertyName == vm.propertyNames->underscoreProto);
+    structure->setHasAnyKindOfGetterSetterPropertiesWithProtoCheck(propertyName == Identifiers::underscoreProtoAtom());
     return result;
 }
 
@@ -2343,7 +2343,7 @@ void JSObject::putDirectNonIndexAccessorWithoutTransition(VM& vm, PropertyName p
     if (attributes & PropertyAttribute::ReadOnly)
         structure->setContainsReadOnlyProperties();
 
-    structure->setHasAnyKindOfGetterSetterPropertiesWithProtoCheck(propertyName == vm.propertyNames->underscoreProto);
+    structure->setHasAnyKindOfGetterSetterPropertiesWithProtoCheck(propertyName == Identifiers::underscoreProtoAtom());
 }
 
 // https://tc39.es/ecma262/#sec-hasproperty
@@ -2615,20 +2615,20 @@ JSValue JSObject::ordinaryToPrimitive(JSGlobalObject* globalObject, PreferredPri
 
     JSValue value;
     if (hint == PreferString) {
-        value = callToPrimitiveFunction<CachedSpecialPropertyKey::ToString>(globalObject, this, vm.propertyNames->toString, hint);
+        value = callToPrimitiveFunction<CachedSpecialPropertyKey::ToString>(globalObject, this, Identifiers::toStringAtom(), hint);
         EXCEPTION_ASSERT(!scope.exception() || scope.exception() == value.asCell());
         if (value)
             return value;
-        value = callToPrimitiveFunction<CachedSpecialPropertyKey::ValueOf>(globalObject, this, vm.propertyNames->valueOf, hint);
+        value = callToPrimitiveFunction<CachedSpecialPropertyKey::ValueOf>(globalObject, this, Identifiers::valueOfAtom(), hint);
         EXCEPTION_ASSERT(!scope.exception() || scope.exception() == value.asCell());
         if (value)
             return value;
     } else {
-        value = callToPrimitiveFunction<CachedSpecialPropertyKey::ValueOf>(globalObject, this, vm.propertyNames->valueOf, hint);
+        value = callToPrimitiveFunction<CachedSpecialPropertyKey::ValueOf>(globalObject, this, Identifiers::valueOfAtom(), hint);
         EXCEPTION_ASSERT(!scope.exception() || scope.exception() == value.asCell());
         if (value)
             return value;
-        value = callToPrimitiveFunction<CachedSpecialPropertyKey::ToString>(globalObject, this, vm.propertyNames->toString, hint);
+        value = callToPrimitiveFunction<CachedSpecialPropertyKey::ToString>(globalObject, this, Identifiers::toStringAtom(), hint);
         EXCEPTION_ASSERT(!scope.exception() || scope.exception() == value.asCell());
         if (value)
             return value;
@@ -2653,7 +2653,7 @@ JSValue JSObject::toPrimitive(JSGlobalObject* globalObject, PreferredPrimitiveTy
     if (auto* tag = structure()->defaultToPrimitiveFastAndNonObservable(vm))
         return tag;
 
-    JSValue value = callToPrimitiveFunction<CachedSpecialPropertyKey::ToPrimitive>(globalObject, this, vm.propertyNames->toPrimitiveSymbol, preferredType);
+    JSValue value = callToPrimitiveFunction<CachedSpecialPropertyKey::ToPrimitive>(globalObject, this, Identifiers::toPrimitiveSymbol(), preferredType);
     RETURN_IF_EXCEPTION(scope, { });
     if (value)
         return value;
@@ -2701,7 +2701,7 @@ bool JSObject::hasInstance(JSGlobalObject* globalObject, JSValue value, JSValue 
     if (info.implementsDefaultHasInstance()) {
         if (!value.isObject())
             return false;
-        JSValue prototype = get(globalObject, vm.propertyNames->prototype);
+        JSValue prototype = get(globalObject, Identifiers::prototypeAtom());
         RETURN_IF_EXCEPTION(scope, false);
         RELEASE_AND_RETURN(scope, defaultHasInstance(globalObject, value, prototype));
     }
@@ -2721,7 +2721,7 @@ bool JSObject::hasInstance(JSGlobalObject* globalObject, JSValue value)
 {
     VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
-    JSValue hasInstanceValue = get(globalObject, vm.propertyNames->hasInstanceSymbol);
+    JSValue hasInstanceValue = get(globalObject, Identifiers::hasInstanceSymbol());
     RETURN_IF_EXCEPTION(scope, false);
 
     RELEASE_AND_RETURN(scope, hasInstance(globalObject, value, hasInstanceValue));
@@ -2901,7 +2901,7 @@ JSString* JSObject::toString(JSGlobalObject* globalObject) const
     if (auto* tag = structure()->defaultToPrimitiveFastAndNonObservable(vm))
         return tag;
 
-    JSValue primitive = callToPrimitiveFunction<CachedSpecialPropertyKey::ToPrimitive>(globalObject, this, vm.propertyNames->toPrimitiveSymbol, PreferString);
+    JSValue primitive = callToPrimitiveFunction<CachedSpecialPropertyKey::ToPrimitive>(globalObject, this, Identifiers::toPrimitiveSymbol(), PreferString);
     RETURN_IF_EXCEPTION(scope, jsEmptyString(vm));
     if (!primitive) [[likely]] {
         primitive = ordinaryToPrimitive(globalObject, PreferString);
@@ -3701,7 +3701,7 @@ bool JSObject::putDirectNativeFunction(VM& vm, JSGlobalObject* globalObject, con
 {
     StringImpl* name = propertyName.publicName();
     if (!name)
-        name = vm.propertyNames->anonymous.impl();
+        name = Identifiers::anonymousAtom().impl();
     ASSERT(name);
 
     JSFunction* function = JSFunction::create(vm, globalObject, functionLength, name, nativeFunction, implementationVisibility, intrinsic);
@@ -3712,7 +3712,7 @@ bool JSObject::putDirectNativeFunction(VM& vm, JSGlobalObject* globalObject, con
 {
     StringImpl* name = propertyName.publicName();
     if (!name)
-        name = vm.propertyNames->anonymous.impl();
+        name = Identifiers::anonymousAtom().impl();
     ASSERT(name);
 
     JSFunction* function = JSFunction::create(vm, globalObject, functionLength, name, nativeFunction, implementationVisibility, intrinsic, callHostFunctionAsConstructor, signature);
@@ -3723,7 +3723,7 @@ void JSObject::putDirectNativeFunctionWithoutTransition(VM& vm, JSGlobalObject* 
 {
     StringImpl* name = propertyName.publicName();
     if (!name)
-        name = vm.propertyNames->anonymous.impl();
+        name = Identifiers::anonymousAtom().impl();
     ASSERT(name);
     JSFunction* function = JSFunction::create(vm, globalObject, functionLength, name, nativeFunction, implementationVisibility, intrinsic);
     putDirectWithoutTransition(vm, propertyName, function, attributes);
@@ -3733,7 +3733,7 @@ JSFunction* JSObject::putDirectBuiltinFunction(VM& vm, JSGlobalObject* globalObj
 {
     StringImpl* name = propertyName.publicName();
     if (!name)
-        name = vm.propertyNames->anonymous.impl();
+        name = Identifiers::anonymousAtom().impl();
     ASSERT(name);
     JSFunction* function = JSFunction::create(vm, globalObject, static_cast<FunctionExecutable*>(functionExecutable), globalObject);
     putDirect(vm, propertyName, function, attributes);

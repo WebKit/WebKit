@@ -183,12 +183,12 @@ private:
         Base::finishCreation(vm);
         JSC::JSObject* dollar = JSC::JSFinalObject::create(vm, JSC::JSFinalObject::createStructure(vm, this, objectPrototype(), 0));
         JSC::JSObject* agent = JSC::JSFinalObject::create(vm, JSC::JSFinalObject::createStructure(vm, this, objectPrototype(), 0));
-        JSC::Identifier startId = JSC::Identifier::fromString(vm, "start"_s);
+        JSC::Identifier startId = JSC::Identifiers::startAtom();
         agent->putDirect(vm, startId, JSC::JSFunction::create(vm, this, 1, "start"_s, functionDollarAgentStart, JSC::ImplementationVisibility::Public));
-        dollar->putDirect(vm, JSC::Identifier::fromString(vm, "agent"_s), agent);
+        dollar->putDirect(vm, JSC::Identifiers::agentAtom(), agent);
 
         // Add shouldExit() function to $
-        JSC::Identifier shouldExitId = JSC::Identifier::fromString(vm, "shouldExit"_s);
+        JSC::Identifier shouldExitId = JSC::Identifiers::shouldExitAtom();
         dollar->putDirect(vm, shouldExitId, JSC::JSFunction::create(vm, this, 0, "shouldExit"_s, functionShouldExit, JSC::ImplementationVisibility::Public));
 
         putDirect(vm, JSC::Identifier::fromString(vm, "$"_s), dollar);

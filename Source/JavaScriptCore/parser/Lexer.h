@@ -291,9 +291,9 @@ ALWAYS_INLINE UniquedStringImpl* Lexer<T>::makeLatin1Identifier(std::span<const 
 }
 
 #if ASSERT_ENABLED
-bool isSafeBuiltinIdentifier(VM&, UniquedStringImpl*);
+bool isSafeBuiltinIdentifier(UniquedStringImpl*);
 #else
-ALWAYS_INLINE bool isSafeBuiltinIdentifier(VM&, UniquedStringImpl*) { return true; }
+ALWAYS_INLINE bool isSafeBuiltinIdentifier(UniquedStringImpl*) { return true; }
 #endif // ASSERT_ENABLED
 
 namespace LexerDetail {

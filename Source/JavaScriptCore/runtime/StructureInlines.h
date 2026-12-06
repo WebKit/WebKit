@@ -262,9 +262,9 @@ inline PropertyOffset Structure::add(VM& vm, PropertyName propertyName, unsigned
         if (attributes & PropertyAttribute::ReadOnlyOrAccessorOrCustomAccessorOrValue)
             setHasNonConfigurableReadOnlyOrGetterSetterProperties(true);
     }
-    if (propertyName == vm.propertyNames->underscoreProto)
+    if (propertyName == Identifiers::underscoreProtoAtom())
         setHasUnderscoreProtoPropertyExcludingOriginalProto(true);
-    else if (propertyName == vm.propertyNames->then)
+    else if (propertyName == Identifiers::thenAtom())
         setHasSpecialProperties(true);
 
     auto rep = propertyName.uid();
@@ -422,9 +422,9 @@ ALWAYS_INLINE auto Structure::addOrReplacePropertyWithoutTransition(VM& vm, Prop
         if (newAttributes & PropertyAttribute::ReadOnlyOrAccessorOrCustomAccessorOrValue)
             setHasNonConfigurableReadOnlyOrGetterSetterProperties(true);
     }
-    if (propertyName == vm.propertyNames->underscoreProto)
+    if (propertyName == Identifiers::underscoreProtoAtom())
         setHasUnderscoreProtoPropertyExcludingOriginalProto(true);
-    else if (propertyName == vm.propertyNames->then)
+    else if (propertyName == Identifiers::thenAtom())
         setHasSpecialProperties(true);
 
     PropertyOffset newOffset = table->nextOffset(m_inlineCapacity);
@@ -743,10 +743,10 @@ inline JSString* Structure::defaultToPrimitiveFastAndNonObservable(VM& vm)
 
         // Memoize Slow only when the verdict is stable. An empty cache with no own special property is
         // merely not-yet-probed, so leave it Unknown and let a later call reach Fast once it populates.
-        bool hasOwnSpecialProperty = isValidOffset(get(vm, vm.propertyNames->valueOf))
-            || isValidOffset(get(vm, vm.propertyNames->toString))
-            || isValidOffset(get(vm, vm.propertyNames->toPrimitiveSymbol))
-            || isValidOffset(get(vm, vm.propertyNames->toStringTagSymbol));
+        bool hasOwnSpecialProperty = isValidOffset(get(vm, Identifiers::valueOfAtom()))
+            || isValidOffset(get(vm, Identifiers::toStringAtom()))
+            || isValidOffset(get(vm, Identifiers::toPrimitiveSymbol()))
+            || isValidOffset(get(vm, Identifiers::toStringTagSymbol()));
         if (hasOwnSpecialProperty)
             rareData->setCachedHasDefaultToPrimitiveFastAndNonObservable(TriState::False);
     }

@@ -304,20 +304,20 @@ JSValue JSInjectedScriptHost::functionDetails(JSGlobalObject* globalObject, Call
 
     String scriptID = String::number(sourceCode->provider()->asID());
     JSObject* location = constructEmptyObject(globalObject);
-    location->putDirect(vm, Identifier::fromString(vm, "scriptId"_s), jsString(vm, WTF::move(scriptID)));
-    location->putDirect(vm, Identifier::fromString(vm, "lineNumber"_s), jsNumber(lineNumber));
-    location->putDirect(vm, Identifier::fromString(vm, "columnNumber"_s), jsNumber(columnNumber));
+    location->putDirect(vm, Identifiers::scriptIdAtom(), jsString(vm, WTF::move(scriptID)));
+    location->putDirect(vm, Identifiers::lineNumberAtom(), jsNumber(lineNumber));
+    location->putDirect(vm, Identifiers::columnNumberAtom(), jsNumber(columnNumber));
 
     JSObject* result = constructEmptyObject(globalObject);
-    result->putDirect(vm, Identifier::fromString(vm, "location"_s), location);
+    result->putDirect(vm, Identifiers::locationAtom(), location);
 
     String name = function->name(vm);
     if (!name.isEmpty())
-        result->putDirect(vm, Identifier::fromString(vm, "name"_s), jsString(vm, WTF::move(name)));
+        result->putDirect(vm, Identifiers::nameAtom(), jsString(vm, WTF::move(name)));
 
     String displayName = function->displayName(vm);
     if (!displayName.isEmpty())
-        result->putDirect(vm, Identifier::fromString(vm, "displayName"_s), jsString(vm, WTF::move(displayName)));
+        result->putDirect(vm, Identifiers::displayNameAtom(), jsString(vm, WTF::move(displayName)));
 
     return result;
 }
@@ -326,8 +326,8 @@ static JSObject* constructInternalProperty(JSGlobalObject* globalObject, const S
 {
     VM& vm = globalObject->vm();
     JSObject* result = constructEmptyObject(globalObject);
-    result->putDirect(vm, Identifier::fromString(vm, "name"_s), jsString(vm, name));
-    result->putDirect(vm, Identifier::fromString(vm, "value"_s), value);
+    result->putDirect(vm, Identifiers::nameAtom(), jsString(vm, name));
+    result->putDirect(vm, Identifiers::valueAtom(), value);
     return result;
 }
 
@@ -384,10 +384,10 @@ JSValue JSInjectedScriptHost::getOwnPrivatePropertyMethods(JSGlobalObject* globa
     if (!object) [[unlikely]]
         return result;
 
-    Identifier nameIdentifier = Identifier::fromString(vm, "name"_s);
-    Identifier valueIdentifier = Identifier::fromString(vm, "value"_s);
-    Identifier getIdentifier = Identifier::fromString(vm, "get"_s);
-    Identifier setIdentifier = Identifier::fromString(vm, "set"_s);
+    Identifier nameIdentifier = Identifiers::nameAtom();
+    Identifier valueIdentifier = Identifiers::valueAtom();
+    Identifier getIdentifier = Identifiers::getAtom();
+    Identifier setIdentifier = Identifiers::setAtom();
 
     enum class IncludeStatic : bool { No, Yes };
 
@@ -428,9 +428,9 @@ JSValue JSInjectedScriptHost::getOwnPrivatePropertyMethods(JSGlobalObject* globa
                 JSValue getter = jsUndefined();
                 JSValue setter = jsUndefined();
                 if (JSObject* holder = dynamicDowncast<JSObject>(memberValue)) {
-                    getter = holder->get(globalObject, vm.propertyNames->builtinNames().getPrivateName());
+                    getter = holder->get(globalObject, Identifiers::getPrivateName());
                     RETURN_IF_EXCEPTION(scope, void());
-                    setter = holder->get(globalObject, vm.propertyNames->builtinNames().setPrivateName());
+                    setter = holder->get(globalObject, Identifiers::setPrivateName());
                     RETURN_IF_EXCEPTION(scope, void());
                 }
                 descriptor->putDirect(vm, getIdentifier, getter);
@@ -461,7 +461,7 @@ JSValue JSInjectedScriptHost::getOwnPrivatePropertyMethods(JSGlobalObject* globa
             if (!symbolTable || !scopeHasPrivateMethod(symbolTable, IncludeStatic::Yes))
                 continue;
 
-            JSValue classBrand = classScope->get(globalObject, vm.propertyNames->builtinNames().privateClassBrandPrivateName());
+            JSValue classBrand = classScope->get(globalObject, Identifiers::privateClassBrandPrivateName());
             RETURN_IF_EXCEPTION(scope, void());
             if (classBrand != classConstructor)
                 continue;
@@ -481,9 +481,9 @@ JSValue JSInjectedScriptHost::getOwnPrivatePropertyMethods(JSGlobalObject* globa
         }
 
         // When inspecting the class `prototype`, either directly or via the instance.
-        JSValue classConstructorValue = object->getDirect(vm, vm.propertyNames->constructor);
+        JSValue classConstructorValue = object->getDirect(vm, Identifiers::constructorAtom());
         if (JSFunction* classConstructor = classConstructorValue ? dynamicDowncast<JSFunction>(classConstructorValue) : nullptr) {
-            JSValue classConstructorPrototype = classConstructor->get(globalObject, vm.propertyNames->prototype);
+            JSValue classConstructorPrototype = classConstructor->get(globalObject, Identifiers::prototypeAtom());
             RETURN_IF_EXCEPTION(scope, { });
             if (classConstructorPrototype == object) {
                 appendStaticPrivateMethods(classConstructor);
@@ -498,7 +498,7 @@ JSValue JSInjectedScriptHost::getOwnPrivatePropertyMethods(JSGlobalObject* globa
     MarkedVector<SymbolTable*> seenSymbolTables;
     MarkedVector<JSScope*> instanceScopes;
     for (JSValue prototype = object->getPrototypeDirect(); prototype.isObject(); prototype = asObject(prototype)->getPrototypeDirect()) {
-        JSValue constructorValue = asObject(prototype)->getDirect(vm, vm.propertyNames->constructor);
+        JSValue constructorValue = asObject(prototype)->getDirect(vm, Identifiers::constructorAtom());
         if (!constructorValue)
             continue;
         JSFunction* constructorFunction = dynamicDowncast<JSFunction>(constructorValue);
@@ -515,7 +515,7 @@ JSValue JSInjectedScriptHost::getOwnPrivatePropertyMethods(JSGlobalObject* globa
             if (!scopeHasPrivateMethod(symbolTable, IncludeStatic::No))
                 continue;
 
-            JSValue instanceBrand = classScope->get(globalObject, vm.propertyNames->builtinNames().privateBrandPrivateName());
+            JSValue instanceBrand = classScope->get(globalObject, Identifiers::privateBrandPrivateName());
             RETURN_IF_EXCEPTION(scope, { });
             if (!instanceBrand.isSymbol())
                 continue;
@@ -593,7 +593,7 @@ JSValue JSInjectedScriptHost::getInternalProperties(JSGlobalObject* globalObject
             unsigned index = 0;
             JSArray* array = constructEmptyArray(globalObject, nullptr);
             RETURN_IF_EXCEPTION(scope, JSValue());
-            JSValue thisObject = jsScope->get(globalObject, vm.propertyNames->builtinNames().thisPrivateName());
+            JSValue thisObject = jsScope->get(globalObject, Identifiers::thisPrivateName());
             RETURN_IF_EXCEPTION(scope, JSValue());
             array->putDirectIndex(globalObject, index++, constructInternalProperty(globalObject, "boundThis"_s, thisObject));
             RETURN_IF_EXCEPTION(scope, JSValue());
@@ -645,10 +645,10 @@ JSValue JSInjectedScriptHost::getInternalProperties(JSGlobalObject* globalObject
 
         for (auto&& liveRegistration : WTF::move(liveRegistrations)) {
             JSObject* registrationObject = constructEmptyObject(globalObject);
-            registrationObject->putDirect(vm, Identifier::fromString(vm, "target"_s), liveRegistration.target);
-            registrationObject->putDirect(vm, Identifier::fromString(vm, "heldValue"_s), liveRegistration.heldValue);
+            registrationObject->putDirect(vm, Identifiers::targetAtom(), liveRegistration.target);
+            registrationObject->putDirect(vm, Identifiers::heldValueAtom(), liveRegistration.heldValue);
             if (liveRegistration.unregisterToken)
-                registrationObject->putDirect(vm, Identifier::fromString(vm, "unregisterToken"_s), liveRegistration.unregisterToken);
+                registrationObject->putDirect(vm, Identifiers::unregisterTokenAtom(), liveRegistration.unregisterToken);
             liveArray->putDirectIndex(globalObject, liveIndex++, registrationObject);
             RETURN_IF_EXCEPTION(scope, JSValue());
         }
@@ -662,9 +662,9 @@ JSValue JSInjectedScriptHost::getInternalProperties(JSGlobalObject* globalObject
 
         for (auto&& deadRegistration : WTF::move(deadRegistrations)) {
             JSObject* registrationObject = constructEmptyObject(globalObject);
-            registrationObject->putDirect(vm, Identifier::fromString(vm, "heldValue"_s), deadRegistration.heldValue);
+            registrationObject->putDirect(vm, Identifiers::heldValueAtom(), deadRegistration.heldValue);
             if (deadRegistration.unregisterToken)
-                registrationObject->putDirect(vm, Identifier::fromString(vm, "unregisterToken"_s), deadRegistration.unregisterToken);
+                registrationObject->putDirect(vm, Identifiers::unregisterTokenAtom(), deadRegistration.unregisterToken);
             deadArray->putDirectIndex(globalObject, deadIndex++, registrationObject);
             RETURN_IF_EXCEPTION(scope, JSValue());
         }
@@ -811,8 +811,8 @@ JSValue JSInjectedScriptHost::weakMapEntries(JSGlobalObject* globalObject, CallF
 
     for (unsigned index = 0; index < buffer.size(); index += 2) {
         JSObject* entry = constructEmptyObject(globalObject);
-        entry->putDirect(vm, Identifier::fromString(vm, "key"_s), buffer.at(index));
-        entry->putDirect(vm, Identifier::fromString(vm, "value"_s), buffer.at(index + 1));
+        entry->putDirect(vm, Identifiers::keyAtom(), buffer.at(index));
+        entry->putDirect(vm, Identifiers::valueAtom(), buffer.at(index + 1));
         array->putDirectIndex(globalObject, index / 2, entry);
         RETURN_IF_EXCEPTION(scope, JSValue());
     }
@@ -854,7 +854,7 @@ JSValue JSInjectedScriptHost::weakSetEntries(JSGlobalObject* globalObject, CallF
 
     for (unsigned index = 0; index < buffer.size(); ++index) {
         JSObject* entry = constructEmptyObject(globalObject);
-        entry->putDirect(vm, Identifier::fromString(vm, "value"_s), buffer.at(index));
+        entry->putDirect(vm, Identifiers::valueAtom(), buffer.at(index));
         array->putDirectIndex(globalObject, index, entry);
         RETURN_IF_EXCEPTION(scope, JSValue());
     }
@@ -923,7 +923,7 @@ JSValue JSInjectedScriptHost::iteratorEntries(JSGlobalObject* globalObject, Call
     if (!iterator)
         return jsUndefined();
 
-    IterationRecord iterationRecord = { iterator, iterator.get(globalObject, vm.propertyNames->next) };
+    IterationRecord iterationRecord = { iterator, iterator.get(globalObject, Identifiers::nextAtom()) };
 
     unsigned numberToFetch = 5;
     JSValue numberToFetchArg = callFrame->argument(1);
@@ -946,7 +946,7 @@ JSValue JSInjectedScriptHost::iteratorEntries(JSGlobalObject* globalObject, Call
         RETURN_IF_EXCEPTION(scope, { });
 
         JSObject* entry = constructEmptyObject(globalObject);
-        entry->putDirect(vm, Identifier::fromString(vm, "value"_s), nextValue);
+        entry->putDirect(vm, Identifiers::valueAtom(), nextValue);
         array->putDirectIndex(globalObject, i, entry);
         if (scope.exception()) [[unlikely]] {
             scope.release();
@@ -986,10 +986,10 @@ JSValue JSInjectedScriptHost::queryInstances(JSGlobalObject* globalObject, CallF
     JSValue prototype = object;
 
     PropertySlot prototypeSlot(object, PropertySlot::InternalMethodType::VMInquiry, &vm);
-    if (object->getPropertySlot(globalObject, vm.propertyNames->prototype, prototypeSlot)) {
+    if (object->getPropertySlot(globalObject, Identifiers::prototypeAtom(), prototypeSlot)) {
         RETURN_IF_EXCEPTION(scope, { });
         if (prototypeSlot.isValue()) {
-            JSValue prototypeValue = prototypeSlot.getValue(globalObject, vm.propertyNames->prototype);
+            JSValue prototypeValue = prototypeSlot.getValue(globalObject, Identifiers::prototypeAtom());
             if (prototypeValue.isObject()) {
                 prototype = prototypeValue;
                 object = asObject(prototype);

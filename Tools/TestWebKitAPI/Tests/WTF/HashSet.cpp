@@ -1062,4 +1062,59 @@ TEST(WTF_HashSet, InlineWeakPtr)
     EXPECT_LT(set.size(), 16u);
 }
 
+TEST(WTF_HashSet, AddAssumingAbsent)
+{
+    HashSet<unsigned> set;
+    set.reserveInitialCapacity(1000);
+    for (unsigned key = 1; key <= 1000; ++key)
+        set.addAssumingAbsent(unsigned { key });
+    EXPECT_EQ(set.size(), 1000u);
+    for (unsigned key = 1; key <= 1000; ++key)
+        EXPECT_TRUE(set.contains(key));
+    EXPECT_FALSE(set.contains(1001));
+    EXPECT_TRUE(set.add(1001).isNewEntry);
+    EXPECT_FALSE(set.add(500).isNewEntry);
+    EXPECT_EQ(set.size(), 1001u);
+}
+
+TEST(WTF_HashSet, AddAssumingAbsentExpands)
+{
+    HashSet<unsigned> set;
+    for (unsigned key = 1; key <= 10000; ++key)
+        set.addAssumingAbsent(unsigned { key });
+    EXPECT_EQ(set.size(), 10000u);
+    for (unsigned key = 1; key <= 10000; ++key)
+        EXPECT_TRUE(set.contains(key));
+    EXPECT_FALSE(set.contains(10001));
+    set.remove(5000);
+    EXPECT_FALSE(set.contains(5000));
+    set.addAssumingAbsent(5000);
+    EXPECT_TRUE(set.contains(5000));
+    EXPECT_EQ(set.size(), 10000u);
+}
+
+struct EqualCountingHash {
+    static unsigned hash(unsigned key) { return intHash(key); }
+    static bool equal(unsigned a, unsigned b)
+    {
+        ++equalCount;
+        return a == b;
+    }
+    static constexpr bool safeToCompareToEmptyOrDeleted = true;
+    static unsigned equalCount;
+};
+unsigned EqualCountingHash::equalCount = 0;
+
+TEST(WTF_HashSet, AddAssumingAbsentDoesNotCompareKeys)
+{
+    HashSet<unsigned, EqualCountingHash> set;
+    EqualCountingHash::equalCount = 0;
+    for (unsigned key = 1; key <= 5000; ++key)
+        set.addAssumingAbsent(unsigned { key });
+    EXPECT_EQ(set.size(), 5000u);
+#if !ASSERT_ENABLED
+    EXPECT_EQ(EqualCountingHash::equalCount, 0u);
+#endif
+}
+
 } // namespace TestWebKitAPI

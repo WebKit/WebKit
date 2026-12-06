@@ -127,30 +127,29 @@ struct ScopeLabelInfo {
     bool isLoop;
 };
 
-ALWAYS_INLINE static bool isArguments(const VM& vm, UniquedStringImpl* ident)
+ALWAYS_INLINE static bool isArguments(UniquedStringImpl* ident)
 {
-    return vm.propertyNames->arguments.impl() == ident;
+    return Identifiers::argumentsAtom().impl() == ident;
 }
-ALWAYS_INLINE static bool isEval(const VM& vm, UniquedStringImpl* ident)
+ALWAYS_INLINE static bool isEval(UniquedStringImpl* ident)
 {
-    return vm.propertyNames->eval.impl() == ident;
+    return Identifiers::evalAtom().impl() == ident;
 }
-ALWAYS_INLINE static bool isEvalOrArgumentsIdentifier(const VM& vm, UniquedStringImpl* ident)
+ALWAYS_INLINE static bool isEvalOrArgumentsIdentifier(UniquedStringImpl* ident)
 {
-    return isEval(vm, ident) || isArguments(vm, ident);
+    return isEval(ident) || isArguments(ident);
 }
-ALWAYS_INLINE static bool isStrictModeReservedWord(const VM& vm, UniquedStringImpl* ident)
+ALWAYS_INLINE static bool isStrictModeReservedWord(UniquedStringImpl* ident)
 {
-    auto& propertyNames = vm.propertyNames.get();
-    return propertyNames.implementsKeyword.impl() == ident
-        || propertyNames.interfaceKeyword.impl() == ident
-        || propertyNames.letKeyword.impl() == ident
-        || propertyNames.packageKeyword.impl() == ident
-        || propertyNames.privateKeyword.impl() == ident
-        || propertyNames.protectedKeyword.impl() == ident
-        || propertyNames.publicKeyword.impl() == ident
-        || propertyNames.staticKeyword.impl() == ident
-        || propertyNames.yieldKeyword.impl() == ident;
+    return Identifiers::implementsAtom().impl() == ident
+        || Identifiers::interfaceAtom().impl() == ident
+        || Identifiers::letAtom().impl() == ident
+        || Identifiers::packageAtom().impl() == ident
+        || Identifiers::privateAtom().impl() == ident
+        || Identifiers::protectedAtom().impl() == ident
+        || Identifiers::publicAtom().impl() == ident
+        || Identifiers::staticAtom().impl() == ident
+        || Identifiers::yieldAtom().impl() == ident;
 }
 ALWAYS_INLINE static bool isIdentifierOrKeyword(const JSToken& token)
 {
@@ -168,9 +167,8 @@ struct Scope {
     WTF_MAKE_NONCOPYABLE(Scope);
 
 public:
-    Scope(const VM& vm, Scope* containingScope, ImplementationVisibility implementationVisibility, LexicallyScopedFeatures lexicallyScopedFeatures, bool isFunction, bool isGeneratorFunction, bool isArrowFunction, bool isAsyncFunction, bool isStaticBlock)
-        : m_vm(vm)
-        , m_containingScope(containingScope)
+    Scope(Scope* containingScope, ImplementationVisibility implementationVisibility, LexicallyScopedFeatures lexicallyScopedFeatures, bool isFunction, bool isGeneratorFunction, bool isArrowFunction, bool isAsyncFunction, bool isStaticBlock)
+        : m_containingScope(containingScope)
         , m_isFunction(isFunction)
         , m_isGeneratorFunction(isGeneratorFunction)
         , m_isArrowFunction(isArrowFunction)
@@ -387,7 +385,7 @@ public:
         addResult.iterator->value.clearIsVar();
 
         DeclarationResultMask result = DeclarationResult::Valid;
-        if (isEvalOrArgumentsIdentifier(m_vm, ident))
+        if (isEvalOrArgumentsIdentifier(ident))
             result |= DeclarationResult::InvalidStrictMode;
         return result;
     }
@@ -396,7 +394,7 @@ public:
     {
         ASSERT(m_allowsVarDeclarations);
         DeclarationResultMask result = DeclarationResult::Valid;
-        bool isValidStrictMode = !isEvalOrArgumentsIdentifier(m_vm, ident);
+        bool isValidStrictMode = !isEvalOrArgumentsIdentifier(ident);
         m_isValidStrictMode = m_isValidStrictMode && isValidStrictMode;
         auto addResult = m_declaredVariables.add(ident);
         addResult.iterator->value.setIsVar();
@@ -409,7 +407,7 @@ public:
     {
         ASSERT(m_allowsVarDeclarations);
         DeclarationResultMask result = DeclarationResult::Valid;
-        bool isValidStrictMode = !isEvalOrArgumentsIdentifier(m_vm, ident);
+        bool isValidStrictMode = !isEvalOrArgumentsIdentifier(ident);
         if (!isValidStrictMode)
             result |= DeclarationResult::InvalidStrictMode;
         m_isValidStrictMode = m_isValidStrictMode && isValidStrictMode;
@@ -427,7 +425,7 @@ public:
     {
         ASSERT(m_allowsLexicalDeclarations);
         DeclarationResultMask result = DeclarationResult::Valid;
-        bool isValidStrictMode = !isEvalOrArgumentsIdentifier(m_vm, ident);
+        bool isValidStrictMode = !isEvalOrArgumentsIdentifier(ident);
         if (!isValidStrictMode)
             result |= DeclarationResult::InvalidStrictMode;
         m_isValidStrictMode = m_isValidStrictMode && isValidStrictMode;
@@ -475,7 +473,7 @@ public:
     {
         ASSERT(m_allowsLexicalDeclarations);
         DeclarationResultMask result = DeclarationResult::Valid;
-        bool isValidStrictMode = !isEvalOrArgumentsIdentifier(m_vm, ident);
+        bool isValidStrictMode = !isEvalOrArgumentsIdentifier(ident);
         m_isValidStrictMode = m_isValidStrictMode && isValidStrictMode;
         auto addResult = m_lexicalVariables.add(ident);
         if (isConstant)
@@ -504,7 +502,7 @@ public:
 
     ALWAYS_INLINE bool hasDeclaredGlobalArguments()
     {
-        UniquedStringImpl* ident = m_vm.propertyNames->arguments.impl();
+        UniquedStringImpl* ident = Identifiers::argumentsAtom().impl();
         return hasLexicallyDeclaredVariable(ident) || hasDeclaredVariable(ident) || shadowsArguments();
     }
 
@@ -608,10 +606,10 @@ public:
     {
         ASSERT(m_allowsVarDeclarations);
         DeclarationResultMask result = DeclarationResult::Valid;
-        bool isArgumentsIdent = isArguments(m_vm, ident);
+        bool isArgumentsIdent = isArguments(ident);
         auto addResult = m_declaredVariables.add(ident);
         bool isDuplicateParameter = !addResult.isNewEntry && addResult.iterator->value.isParameter();
-        bool isValidStrictMode = !isDuplicateParameter && m_vm.propertyNames->eval.impl() != ident && !isArgumentsIdent && !isStrictModeReservedWord(m_vm, ident);
+        bool isValidStrictMode = !isDuplicateParameter && Identifiers::evalAtom().impl() != ident && !isArgumentsIdent && !isStrictModeReservedWord(ident);
         addResult.iterator->value.clearIsVar();
         addResult.iterator->value.setIsParameter();
         m_isValidStrictMode = m_isValidStrictMode && isValidStrictMode;
@@ -737,7 +735,7 @@ public:
         if (m_usesEval)
             setInnerArrowFunctionUsesEval();
         
-        if (usedVariablesContains(m_vm.propertyNames->arguments.impl()))
+        if (usedVariablesContains(Identifiers::argumentsAtom().impl()))
             setInnerArrowFunctionUsesArguments();
     }
 
@@ -766,7 +764,7 @@ public:
             // If nestedScope is a non-arrow function and there is an "arguments" reference,
             // we need to filter it because it should not propagate out.
             UniquedStringImpl* argumentsIdentifierOrNull = nestedScope->isFunctionBoundary() && nestedScope->hasArguments() && !nestedScope->isArrowFunctionBoundary()
-                ? m_vm.propertyNames->arguments.impl() : nullptr;
+                ? Identifiers::argumentsAtom().impl() : nullptr;
             // We don't want a declared variable that is used in an inner scope to be thought of as captured if
             // that inner scope is both a lexical scope and not a function. Only inner functions and "catch"
             // statements can cause variables to be captured.
@@ -1021,7 +1019,6 @@ private:
     }
 
     // Fields up to m_lexicalVariables are arranged to share a cache line.
-    const VM& m_vm;
     Scope* m_containingScope;
     DeclarationStacks::FunctionStack m_functionDeclarations;
     bool m_shadowsArguments : 1 { false };
@@ -1055,6 +1052,9 @@ private:
     bool m_asyncFunctionBodyDoesNotUseAwait : 1 { false };
     bool m_usesAwait : 1 { false };
     int m_loopDepth { 0 };
+    int m_switchDepth { 0 };
+    EvalContextType m_evalContextType { EvalContextType::None };
+    DerivedContextType m_derivedContextType { DerivedContextType::None };
     SuperBinding m_expectedSuperBinding { SuperBinding::NotNeeded };
     ImplementationVisibility m_implementationVisibility;
     LexicallyScopedFeatures m_lexicallyScopedFeatures;
@@ -1070,9 +1070,6 @@ private:
     UniquedStringImplPtrSet m_variablesBeingHoisted;
     typedef Vector<ScopeLabelInfo, 2> LabelStack;
     std::unique_ptr<LabelStack> m_labels;
-    int m_switchDepth { 0 };
-    EvalContextType m_evalContextType { EvalContextType::None };
-    DerivedContextType m_derivedContextType { DerivedContextType::None };
 
     UniquedStringImpl* m_lastAddedUsedVariable { nullptr };
     Vector<UniquedStringImplPtrSet, 6> m_usedVariables;
@@ -1265,7 +1262,7 @@ private:
 
     ALWAYS_INLINE SourceParseMode sourceParseMode() const { return m_parseMode; }
     ALWAYS_INLINE FunctionMode functionMode() const { return m_functionMode; }
-    ALWAYS_INLINE bool isEvalOrArguments(UniquedStringImpl* ident) { return isEvalOrArgumentsIdentifier(m_vm, ident); }
+    ALWAYS_INLINE bool isEvalOrArguments(UniquedStringImpl* ident) { return isEvalOrArgumentsIdentifier(ident); }
 
     Scope* upperScope(int n)
     {
@@ -1365,7 +1362,7 @@ private:
             isAsyncFunction = parentScope->isAsyncFunction();
             isStaticBlock = parentScope->isStaticBlock();
         }
-        m_currentScope = &m_scopeStack.alloc(m_vm, parentScope, implementationVisibility, lexicallyScopedFeatures, isFunction, isGeneratorFunction, isArrowFunction, isAsyncFunction, isStaticBlock);
+        m_currentScope = &m_scopeStack.alloc(parentScope, implementationVisibility, lexicallyScopedFeatures, isFunction, isGeneratorFunction, isArrowFunction, isAsyncFunction, isStaticBlock);
         return m_currentScope;
     }
 
@@ -1920,7 +1917,7 @@ private:
     {
         if (token.m_type == LET)
             return true;
-        if (token.m_type == ESCAPED_KEYWORD && token.m_data.ident == m_vm.propertyNames->letKeyword.impl()) [[unlikely]]
+        if (token.m_type == ESCAPED_KEYWORD && token.m_data.ident == Identifiers::letAtom().impl()) [[unlikely]]
             return true;
         return false;
     }
@@ -1939,7 +1936,7 @@ private:
     {
         if (token.m_type == AWAIT)
             return true;
-        if (token.m_type == ESCAPED_KEYWORD && token.m_data.ident == m_vm.propertyNames->awaitKeyword.impl()) [[unlikely]]
+        if (token.m_type == ESCAPED_KEYWORD && token.m_data.ident == Identifiers::awaitAtom().impl()) [[unlikely]]
             return true;
         return false;
     }
@@ -1963,7 +1960,7 @@ private:
     {
         if (token.m_type == YIELD)
             return true;
-        if (token.m_type == ESCAPED_KEYWORD && token.m_data.ident == m_vm.propertyNames->yieldKeyword.impl()) [[unlikely]]
+        if (token.m_type == ESCAPED_KEYWORD && token.m_data.ident == Identifiers::yieldAtom().impl()) [[unlikely]]
             return true;
         return false;
     }
@@ -1976,9 +1973,9 @@ private:
     bool matchAllowedEscapedContextualKeyword()
     {
         ASSERT(m_token.m_type == ESCAPED_KEYWORD);
-        return (m_token.m_data.ident == m_vm.propertyNames->letKeyword.impl() && !strictMode())
-            || (m_token.m_data.ident == m_vm.propertyNames->awaitKeyword.impl() && canUseIdentifierAwait())
-            || (m_token.m_data.ident == m_vm.propertyNames->yieldKeyword.impl() && canUseIdentifierYield());
+        return (m_token.m_data.ident == Identifiers::letAtom().impl() && !strictMode())
+            || (m_token.m_data.ident == Identifiers::awaitAtom().impl() && canUseIdentifierAwait())
+            || (m_token.m_data.ident == Identifiers::yieldAtom().impl() && canUseIdentifierYield());
     }
 
     const char* disallowedIdentifierLetReason()
@@ -2011,7 +2008,7 @@ private:
 
     ALWAYS_INLINE bool isArgumentsIdentifier()
     {
-        return m_token.m_data.ident == m_vm.propertyNames->arguments.impl();
+        return m_token.m_data.ident == Identifiers::argumentsAtom().impl();
     }
 
     // If you're using this directly, you probably should be using

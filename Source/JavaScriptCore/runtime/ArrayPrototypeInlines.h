@@ -27,7 +27,7 @@
 
 #include "ArrayConstructor.h"
 #include "ArrayPrototype.h"
-#include "CommonIdentifiers.h"
+#include "BuiltinNames.h"
 #include "Error.h"
 #include "ExceptionHelpers.h"
 #include "GetVM.h"
@@ -63,7 +63,7 @@ ALWAYS_INLINE bool arraySpeciesWatchpointIsValid(VM& vm, JSObject* thisObject)
     if (!thisObject->hasCustomProperties())
         return true;
 
-    return thisObject->getDirectOffset(vm, vm.propertyNames->constructor) == invalidOffset;
+    return thisObject->getDirectOffset(vm, Identifiers::constructorAtom()) == invalidOffset;
 }
 
 ALWAYS_INLINE bool arrayMissingIsConcatSpreadable(VM& vm, JSObject* thisObject)
@@ -87,7 +87,7 @@ ALWAYS_INLINE bool arrayMissingIsConcatSpreadable(VM& vm, JSObject* thisObject)
     if (!thisObject->hasCustomProperties())
         return true;
 
-    return thisObject->getDirectOffset(vm, vm.propertyNames->isConcatSpreadableSymbol) == invalidOffset;
+    return thisObject->getDirectOffset(vm, Identifiers::isConcatSpreadableSymbol()) == invalidOffset;
 }
 
 ALWAYS_INLINE std::pair<SpeciesConstructResult, JSObject*> speciesConstructArray(JSGlobalObject* globalObject, JSObject* thisObject, uint64_t length)
@@ -109,7 +109,7 @@ ALWAYS_INLINE std::pair<SpeciesConstructResult, JSObject*> speciesConstructArray
         if (isValid) [[likely]]
             return std::pair { SpeciesConstructResult::FastPath, nullptr };
 
-        constructor = thisObject->get(globalObject, vm.propertyNames->constructor);
+        constructor = thisObject->get(globalObject, Identifiers::constructorAtom());
         RETURN_IF_EXCEPTION(scope, exceptionResult);
 
         if (constructor == globalObject->arrayConstructor() && globalObject->arraySpeciesWatchpointSet().state() == IsWatched)
@@ -123,7 +123,7 @@ ALWAYS_INLINE std::pair<SpeciesConstructResult, JSObject*> speciesConstructArray
                 return std::pair { SpeciesConstructResult::FastPath, nullptr };
         }
         if (constructor.isObject()) {
-            constructor = constructor.get(globalObject, vm.propertyNames->speciesSymbol);
+            constructor = constructor.get(globalObject, Identifiers::speciesSymbol());
             RETURN_IF_EXCEPTION(scope, exceptionResult);
             if (constructor.isNull())
                 return std::pair { SpeciesConstructResult::FastPath, nullptr };
@@ -163,7 +163,7 @@ ALWAYS_INLINE void setLength(JSGlobalObject* globalObject, VM& vm, JSObject* obj
     }
     scope.release();
     PutPropertySlot slot(obj, throwException);
-    obj->methodTable()->put(obj, globalObject, vm.propertyNames->length, jsNumber(value), slot);
+    obj->methodTable()->put(obj, globalObject, Identifiers::lengthAtom(), jsNumber(value), slot);
 }
 
 // The shift/unshift function implement the shift/unshift behaviour required

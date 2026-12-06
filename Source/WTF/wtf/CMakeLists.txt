@@ -663,6 +663,7 @@ set(WTF_SOURCES
     text/ASCIILiteral.cpp
     text/AtomString.cpp
     text/AtomStringImpl.cpp
+    text/AtomStrings.cpp
     text/Base64.cpp
     text/CString.cpp
     text/ExternalStringImpl.cpp
@@ -827,7 +828,18 @@ endif ()
 
 set(WTF_INTERFACE_LIBRARIES WTF)
 set(WTF_INTERFACE_INCLUDE_DIRECTORIES ${WTF_FRAMEWORK_HEADERS_DIR})
-set(WTF_INTERFACE_DEPENDENCIES WTF_CopyHeaders)
+
+add_custom_command(
+    OUTPUT ${WTF_DERIVED_SOURCES_DIR}/wtf/text/AtomStrings.h ${WTF_HEADERS_DIR}/text/AtomStrings.h ${WTF_DERIVED_SOURCES_DIR}/AtomStringsData.h
+    MAIN_DEPENDENCY ${WTF_DIR}/wtf/text/AtomStrings.yaml
+    DEPENDS ${WTF_DIR}/Scripts/GenerateAtomStrings.rb
+    COMMAND ${CMAKE_COMMAND} -E make_directory ${WTF_DERIVED_SOURCES_DIR}/wtf/text ${WTF_HEADERS_DIR}/text
+    COMMAND ${Ruby_EXECUTABLE} ${WTF_DIR}/Scripts/GenerateAtomStrings.rb --input ${WTF_DIR}/wtf/text/AtomStrings.yaml --header ${WTF_DERIVED_SOURCES_DIR}/wtf/text/AtomStrings.h --data ${WTF_DERIVED_SOURCES_DIR}/AtomStringsData.h
+    COMMAND ${CMAKE_COMMAND} -E copy ${WTF_DERIVED_SOURCES_DIR}/wtf/text/AtomStrings.h ${WTF_HEADERS_DIR}/text/AtomStrings.h
+    VERBATIM)
+add_custom_target(WTF_GenerateAtomStrings DEPENDS ${WTF_DERIVED_SOURCES_DIR}/wtf/text/AtomStrings.h ${WTF_HEADERS_DIR}/text/AtomStrings.h ${WTF_DERIVED_SOURCES_DIR}/AtomStringsData.h)
+set(WTF_INTERFACE_DEPENDENCIES WTF_CopyHeaders WTF_GenerateAtomStrings)
+set(WTF_DEPENDENCIES WTF_GenerateAtomStrings)
 
 WEBKIT_FRAMEWORK_DECLARE(WTF)
 WEBKIT_INCLUDE_CONFIG_FILES_IF_EXISTS()

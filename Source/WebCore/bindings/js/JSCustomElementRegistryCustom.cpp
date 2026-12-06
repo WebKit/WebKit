@@ -124,7 +124,7 @@ JSValue JSCustomElementRegistry::define(JSGlobalObject& lexicalGlobalObject, Cal
         return jsUndefined();
     }
 
-    JSValue prototypeValue = constructor->get(&lexicalGlobalObject, vm.propertyNames->prototype);
+    JSValue prototypeValue = constructor->get(&lexicalGlobalObject, JSC::Identifiers::prototypeAtom());
     RETURN_IF_EXCEPTION(scope, { });
     if (!prototypeValue.isObject())
         return throwTypeError(&lexicalGlobalObject, scope, "Custom element constructor's prototype must be an object"_s);
@@ -133,12 +133,12 @@ JSValue JSCustomElementRegistry::define(JSGlobalObject& lexicalGlobalObject, Cal
     QualifiedName name(nullAtom(), localName, HTMLNames::xhtmlNamespaceURI);
     auto elementInterface = JSCustomElementInterface::create(name, constructor, realm());
 
-    auto* connectedCallback = getCustomElementCallback(lexicalGlobalObject, prototypeObject, Identifier::fromString(vm, "connectedCallback"_s));
+    auto* connectedCallback = getCustomElementCallback(lexicalGlobalObject, prototypeObject, JSC::Identifiers::connectedCallbackAtom());
     if (connectedCallback)
         elementInterface->setConnectedCallback(connectedCallback);
     RETURN_IF_EXCEPTION(scope, { });
 
-    auto* disconnectedCallback = getCustomElementCallback(lexicalGlobalObject, prototypeObject, Identifier::fromString(vm, "disconnectedCallback"_s));
+    auto* disconnectedCallback = getCustomElementCallback(lexicalGlobalObject, prototypeObject, JSC::Identifiers::disconnectedCallbackAtom());
     if (disconnectedCallback)
         elementInterface->setDisconnectedCallback(disconnectedCallback);
     RETURN_IF_EXCEPTION(scope, { });
@@ -146,21 +146,21 @@ JSValue JSCustomElementRegistry::define(JSGlobalObject& lexicalGlobalObject, Cal
     RefPtr document = dynamicDowncast<Document>(registry.scriptExecutionContext());
     bool moveBeforeEnabled = document && document->settings().moveBeforeEnabled();
     if (moveBeforeEnabled) {
-        auto* connectedMoveCallback = getCustomElementCallback(lexicalGlobalObject, prototypeObject, Identifier::fromString(vm, "connectedMoveCallback"_s));
+        auto* connectedMoveCallback = getCustomElementCallback(lexicalGlobalObject, prototypeObject, JSC::Identifiers::connectedMoveCallbackAtom());
         if (connectedMoveCallback)
             elementInterface->setConnectedMoveCallback(connectedMoveCallback);
         RETURN_IF_EXCEPTION(scope, { });
     }
 
-    auto* adoptedCallback = getCustomElementCallback(lexicalGlobalObject, prototypeObject, Identifier::fromString(vm, "adoptedCallback"_s));
+    auto* adoptedCallback = getCustomElementCallback(lexicalGlobalObject, prototypeObject, JSC::Identifiers::adoptedCallbackAtom());
     if (adoptedCallback)
         elementInterface->setAdoptedCallback(adoptedCallback);
     RETURN_IF_EXCEPTION(scope, { });
 
-    auto* attributeChangedCallback = getCustomElementCallback(lexicalGlobalObject, prototypeObject, Identifier::fromString(vm, "attributeChangedCallback"_s));
+    auto* attributeChangedCallback = getCustomElementCallback(lexicalGlobalObject, prototypeObject, JSC::Identifiers::attributeChangedCallbackAtom());
     RETURN_IF_EXCEPTION(scope, { });
     if (attributeChangedCallback) {
-        auto observedAttributesValue = constructor->get(&lexicalGlobalObject, Identifier::fromString(vm, "observedAttributes"_s));
+        auto observedAttributesValue = constructor->get(&lexicalGlobalObject, JSC::Identifiers::observedAttributesAtom());
         RETURN_IF_EXCEPTION(scope, { });
         if (!observedAttributesValue.isUndefined()) {
             auto observedAttributes = convert<IDLSequence<IDLAtomStringAdaptor<IDLDOMString>>>(lexicalGlobalObject, observedAttributesValue);
@@ -170,7 +170,7 @@ JSValue JSCustomElementRegistry::define(JSGlobalObject& lexicalGlobalObject, Cal
         }
     }
 
-    auto disabledFeaturesValue = constructor->get(&lexicalGlobalObject, Identifier::fromString(vm, "disabledFeatures"_s));
+    auto disabledFeaturesValue = constructor->get(&lexicalGlobalObject, JSC::Identifiers::disabledFeaturesAtom());
     RETURN_IF_EXCEPTION(scope, { });
     if (!disabledFeaturesValue.isUndefined()) {
         auto disabledFeatures = convert<IDLSequence<IDLDOMString>>(lexicalGlobalObject, disabledFeaturesValue);
@@ -183,27 +183,27 @@ JSValue JSCustomElementRegistry::define(JSGlobalObject& lexicalGlobalObject, Cal
             elementInterface->disableShadow();
     }
 
-    auto formAssociatedValue = constructor->get(&lexicalGlobalObject, Identifier::fromString(vm, "formAssociated"_s));
+    auto formAssociatedValue = constructor->get(&lexicalGlobalObject, JSC::Identifiers::formAssociatedAtom());
     RETURN_IF_EXCEPTION(scope, { });
     if (formAssociatedValue.toBoolean(&lexicalGlobalObject)) {
         elementInterface->setIsFormAssociated();
 
-        auto* formAssociatedCallback = getCustomElementCallback(lexicalGlobalObject, prototypeObject, Identifier::fromString(vm, "formAssociatedCallback"_s));
+        auto* formAssociatedCallback = getCustomElementCallback(lexicalGlobalObject, prototypeObject, JSC::Identifiers::formAssociatedCallbackAtom());
         RETURN_IF_EXCEPTION(scope, { });
         if (formAssociatedCallback)
             elementInterface->setFormAssociatedCallback(formAssociatedCallback);
 
-        auto* formResetCallback = getCustomElementCallback(lexicalGlobalObject, prototypeObject, Identifier::fromString(vm, "formResetCallback"_s));
+        auto* formResetCallback = getCustomElementCallback(lexicalGlobalObject, prototypeObject, JSC::Identifiers::formResetCallbackAtom());
         RETURN_IF_EXCEPTION(scope, { });
         if (formResetCallback)
             elementInterface->setFormResetCallback(formResetCallback);
 
-        auto* formDisabledCallback = getCustomElementCallback(lexicalGlobalObject, prototypeObject, Identifier::fromString(vm, "formDisabledCallback"_s));
+        auto* formDisabledCallback = getCustomElementCallback(lexicalGlobalObject, prototypeObject, JSC::Identifiers::formDisabledCallbackAtom());
         RETURN_IF_EXCEPTION(scope, { });
         if (formDisabledCallback)
             elementInterface->setFormDisabledCallback(formDisabledCallback);
 
-        auto* formStateRestoreCallback = getCustomElementCallback(lexicalGlobalObject, prototypeObject, Identifier::fromString(vm, "formStateRestoreCallback"_s));
+        auto* formStateRestoreCallback = getCustomElementCallback(lexicalGlobalObject, prototypeObject, JSC::Identifiers::formStateRestoreCallbackAtom());
         RETURN_IF_EXCEPTION(scope, { });
         if (formStateRestoreCallback)
             elementInterface->setFormStateRestoreCallback(formStateRestoreCallback);

@@ -9266,11 +9266,11 @@ JSC::JSValue Internals::dumpJSNodeStatistics()
     auto* result = JSC::constructEmptyObject(globalObject);
     auto makeEntry = [&](const Entry& e) {
         auto* obj = JSC::constructEmptyObject(globalObject);
-        obj->putDirect(vm, JSC::Identifier::fromString(vm, "connected"_s), JSC::jsNumber(e.connected));
-        obj->putDirect(vm, JSC::Identifier::fromString(vm, "count"_s), JSC::jsNumber(e.count));
+        obj->putDirect(vm, JSC::Identifiers::connectedAtom(), JSC::jsNumber(e.connected));
+        obj->putDirect(vm, JSC::Identifiers::countAtom(), JSC::jsNumber(e.count));
         return obj;
     };
-    result->putDirect(vm, JSC::Identifier::fromString(vm, "nodes"_s), makeEntry(totals));
+    result->putDirect(vm, JSC::Identifiers::nodesAtom(), makeEntry(totals));
     for (auto& [key, entry] : stats)
         result->putDirect(vm, JSC::Identifier::fromString(vm, key), makeEntry(entry));
 
@@ -9678,7 +9678,7 @@ static void storeNextResults(DOMAsyncIterator& iterator, Vector<JSC::Strong<JSC:
         results.append({ vm.get(), value });
 
         auto scope = DECLARE_THROW_SCOPE(vm);
-        auto done = value.get(globalObject, vm->propertyNames->done);
+        auto done = value.get(globalObject, JSC::Identifiers::doneAtom());
         if (scope.exception()) {
             promise.reject(Exception { ExceptionCode::ExistingExceptionError });
             return;

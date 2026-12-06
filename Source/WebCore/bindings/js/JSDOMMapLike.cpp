@@ -54,7 +54,7 @@ void clearBackingMap(JSC::JSGlobalObject& lexicalGlobalObject, JSC::JSObject& ba
 {
     auto& vm = JSC::getVM(&lexicalGlobalObject);
     auto scope = DECLARE_THROW_SCOPE(vm);
-    auto function = lexicalGlobalObject.mapPrototype()->getDirect(vm, vm.propertyNames->builtinNames().clearPrivateName());
+    auto function = lexicalGlobalObject.mapPrototype()->getDirect(vm, JSC::Identifiers::clearPrivateName());
     ASSERT(function);
     RETURN_IF_EXCEPTION(scope, void());
 
@@ -69,7 +69,7 @@ void setToBackingMap(JSC::JSGlobalObject& lexicalGlobalObject, JSC::JSObject& ba
 {
     auto& vm = JSC::getVM(&lexicalGlobalObject);
     auto scope = DECLARE_THROW_SCOPE(vm);
-    auto function = lexicalGlobalObject.mapPrototype()->getDirect(vm, vm.propertyNames->builtinNames().setPrivateName());
+    auto function = lexicalGlobalObject.mapPrototype()->getDirect(vm, JSC::Identifiers::setPrivateName());
     ASSERT(function);
     RETURN_IF_EXCEPTION(scope, void());
 

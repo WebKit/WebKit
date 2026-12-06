@@ -447,7 +447,7 @@ JSC_DEFINE_JIT_OPERATION(operationCreateThis, JSCell*, (JSGlobalObject* globalOb
         OPERATION_RETURN(scope, result);
     }
 
-    JSValue proto = constructor->get(globalObject, vm.propertyNames->prototype);
+    JSValue proto = constructor->get(globalObject, Identifiers::prototypeAtom());
     OPERATION_RETURN_IF_EXCEPTION(scope, nullptr);
     if (proto.isObject())
         OPERATION_RETURN(scope, constructEmptyObject(globalObject, asObject(proto)));
@@ -870,7 +870,7 @@ ALWAYS_INLINE EncodedJSValue getByValCellInt(JSGlobalObject* globalObject, VM& v
         if (index == -1) [[likely]] {
             if (auto* array = dynamicDowncast<JSArray>(base); array && array->definitelyNegativeOneMiss()) [[likely]]
                 return JSValue::encode(jsUndefined());
-            return JSValue::encode(JSValue(base).get(globalObject, vm.propertyNames->negativeOneIdentifier));
+            return JSValue::encode(JSValue(base).get(globalObject, Identifiers::negativeOneAtom()));
         }
 
         // Go the slowest way possible because negative indices don't use indexed storage.
@@ -3426,7 +3426,7 @@ JSC_DEFINE_JIT_OPERATION(operationHasIndexedProperty, size_t, (JSGlobalObject* g
             // what?
             if (auto* array = dynamicDowncast<JSArray>(object); array && array->definitelyNegativeOneMiss()) [[likely]]
                 OPERATION_RETURN(scope, false);
-            OPERATION_RETURN(scope, object->hasProperty(globalObject, vm.propertyNames->negativeOneIdentifier));
+            OPERATION_RETURN(scope, object->hasProperty(globalObject, Identifiers::negativeOneAtom()));
         }
 
         // Go the slowest way possible because negative indices don't use indexed storage.
@@ -3447,7 +3447,7 @@ JSC_DEFINE_JIT_OPERATION(operationHasEnumerableIndexedProperty, size_t, (JSGloba
         if (subscript == -1) [[likely]] {
             if (auto* array = dynamicDowncast<JSArray>(baseCell); array && array->definitelyNegativeOneMiss()) [[likely]]
                 OPERATION_RETURN(scope, false);
-            OPERATION_RETURN(scope, object->hasProperty(globalObject, vm.propertyNames->negativeOneIdentifier));
+            OPERATION_RETURN(scope, object->hasProperty(globalObject, Identifiers::negativeOneAtom()));
         }
 
         // Go the slowest way possible because negative indices don't use indexed storage.
@@ -4464,7 +4464,7 @@ JSC_DEFINE_JIT_OPERATION(operationStringSplitRegExp, EncodedJSValue, (JSGlobalOb
     }
 
     // Slow path: the instance has an own @@split override. Look it up and call it.
-    JSValue splitter = separator->get(globalObject, vm.propertyNames->splitSymbol);
+    JSValue splitter = separator->get(globalObject, Identifiers::splitSymbol());
     OPERATION_RETURN_IF_EXCEPTION(scope, encodedJSValue());
     if (!splitter.isUndefinedOrNull()) {
         auto callData = JSC::getCallData(splitter);
@@ -4511,7 +4511,7 @@ JSC_DEFINE_JIT_OPERATION(operationStringMatchRegExp, EncodedJSValue, (JSGlobalOb
     if (regexp->isSymbolMatchFastAndNonObservable(globalObject)) [[likely]]
         OPERATION_RETURN(scope, JSValue::encode(regExpMatchFast(globalObject, regexp, thisString)));
 
-    JSValue matcher = regexp->get(globalObject, vm.propertyNames->matchSymbol);
+    JSValue matcher = regexp->get(globalObject, Identifiers::matchSymbol());
     OPERATION_RETURN_IF_EXCEPTION(scope, encodedJSValue());
     if (!matcher.isUndefinedOrNull()) {
         auto callData = JSC::getCallData(matcher);
@@ -4549,7 +4549,7 @@ JSC_DEFINE_JIT_OPERATION(operationStringSearchRegExp, EncodedJSValue, (JSGlobalO
     if (regexp->isSymbolSearchFastAndNonObservable(globalObject)) [[likely]]
         OPERATION_RETURN(scope, JSValue::encode(regExpSearchFast(globalObject, regexp, thisString)));
 
-    JSValue searcher = regexp->get(globalObject, vm.propertyNames->searchSymbol);
+    JSValue searcher = regexp->get(globalObject, Identifiers::searchSymbol());
     OPERATION_RETURN_IF_EXCEPTION(scope, encodedJSValue());
     if (!searcher.isUndefinedOrNull()) {
         auto callData = JSC::getCallData(searcher);
@@ -4796,10 +4796,10 @@ JSC_DEFINE_JIT_OPERATION(operationFunctionBind, JSBoundFunction*, (JSGlobalObjec
         // at the time of creation of JSBoundFunction.
         length = PNaN; // Defer computation.
     } else {
-        bool found = target->hasOwnProperty(globalObject, vm.propertyNames->length);
+        bool found = target->hasOwnProperty(globalObject, Identifiers::lengthAtom());
         OPERATION_RETURN_IF_EXCEPTION(scope, nullptr);
         if (found) {
-            JSValue lengthValue = target->get(globalObject, vm.propertyNames->length);
+            JSValue lengthValue = target->get(globalObject, Identifiers::lengthAtom());
             OPERATION_RETURN_IF_EXCEPTION(scope, nullptr);
             length = lengthValue.toIntegerOrInfinity(globalObject);
             OPERATION_RETURN_IF_EXCEPTION(scope, nullptr);
@@ -4808,7 +4808,7 @@ JSC_DEFINE_JIT_OPERATION(operationFunctionBind, JSBoundFunction*, (JSGlobalObjec
             else
                 length = 0;
         }
-        JSValue nameValue = target->get(globalObject, vm.propertyNames->name);
+        JSValue nameValue = target->get(globalObject, Identifiers::nameAtom());
         OPERATION_RETURN_IF_EXCEPTION(scope, nullptr);
         if (nameValue.isString())
             name = asString(nameValue);

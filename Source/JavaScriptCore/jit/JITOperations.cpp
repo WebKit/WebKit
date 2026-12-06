@@ -803,7 +803,7 @@ static ALWAYS_INLINE JSValue inByValMegamorphic(JSGlobalObject* globalObject, VM
     UniquedStringImpl* uid = const_cast<UniquedStringImpl*>(propertyName.data);
 
     JSObject* baseObject = asObject(baseValue);
-    if (!canUseMegamorphicInById(vm, uid)) [[unlikely]] {
+    if (!canUseMegamorphicInById(uid)) [[unlikely]] {
         dataLogLnIf(verbose, " ", __LINE__);
         if (propertyCache && propertyCache->considerRepatchingCacheMegamorphic(vm)) {
             repatchInBySlowPathCall(callFrame->codeBlock(), *propertyCache, InByKind::ByVal);
@@ -1691,7 +1691,7 @@ static ALWAYS_INLINE void putByValOptimize(JSGlobalObject* globalObject, CodeBlo
                 if (subscript.isSymbol() || !parseIndex(*propertyName.data))
                     identifier = CacheableIdentifier::createFromCell(subscript.asCell());
             } else {
-                identifier = nonStringPrimitiveKeyForSubscript(vm, subscript);
+                identifier = nonStringPrimitiveKeyForSubscript(subscript);
                 isNonStringPrimitiveKey = !!identifier;
             }
 
@@ -1774,7 +1774,7 @@ static ALWAYS_INLINE void directPutByValOptimize(JSGlobalObject* globalObject, C
             if (subscript.isSymbol() || !parseIndex(*propertyName.data))
                 identifier = CacheableIdentifier::createFromCell(subscript.asCell());
         } else {
-            identifier = nonStringPrimitiveKeyForSubscript(vm, subscript);
+            identifier = nonStringPrimitiveKeyForSubscript(subscript);
             isNonStringPrimitiveKey = !!identifier;
         }
 
@@ -1963,7 +1963,7 @@ ALWAYS_INLINE static void putByValMegamorphic(JSGlobalObject* globalObject, VM& 
 
     PutPropertySlot slot(baseValue, isStrict);
 
-    if (!canUseMegamorphicPutById(vm, uid)) [[unlikely]] {
+    if (!canUseMegamorphicPutById(uid)) [[unlikely]] {
         if (propertyCache && propertyCache->considerRepatchingCacheMegamorphic(vm))
             repatchPutBySlowPathCall(callFrame->codeBlock(), *propertyCache, kind);
         scope.release();
@@ -3513,7 +3513,7 @@ JSC_DEFINE_JIT_OPERATION(operationGetByValOptimize, EncodedJSValue, (EncodedJSVa
                 if (subscript.isSymbol() || !parseIndex(*propertyName.data))
                     identifier = CacheableIdentifier::createFromCell(subscript.asCell());
             } else {
-                identifier = nonStringPrimitiveKeyForSubscript(vm, subscript);
+                identifier = nonStringPrimitiveKeyForSubscript(subscript);
                 isNonStringPrimitiveKey = !!identifier;
             }
 
@@ -3621,7 +3621,7 @@ static ALWAYS_INLINE JSValue getByValMegamorphic(JSGlobalObject* globalObject, V
     auto propertyName = CacheableIdentifier::getCacheableIdentifier(subscript.asCell());
     UniquedStringImpl* uid = const_cast<UniquedStringImpl*>(propertyName.data);
 
-    if (!canUseMegamorphicGetByIdExcludingIndex(vm, uid)) [[unlikely]] {
+    if (!canUseMegamorphicGetByIdExcludingIndex(uid)) [[unlikely]] {
         if (propertyCache && propertyCache->considerRepatchingCacheMegamorphic(vm))
             repatchGetBySlowPathCall(callFrame->codeBlock(), *propertyCache, kind);
         if (kind == GetByKind::ByVal)
@@ -3794,7 +3794,7 @@ JSC_DEFINE_JIT_OPERATION(operationGetByValWithThisOptimize, EncodedJSValue, (Enc
                 if (subscript.isSymbol() || !parseIndex(*propertyName.data))
                     identifier = CacheableIdentifier::createFromCell(subscript.asCell());
             } else {
-                identifier = nonStringPrimitiveKeyForSubscript(vm, subscript);
+                identifier = nonStringPrimitiveKeyForSubscript(subscript);
                 isNonStringPrimitiveKey = !!identifier;
             }
 

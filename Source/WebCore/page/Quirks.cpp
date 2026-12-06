@@ -841,7 +841,7 @@ bool Quirks::needsDisableDOMPasteAccessQuirk() const
 
         Ref vm = globalObject->vm();
         JSC::JSLockHolder lock(vm);
-        auto tableauPrepProperty = JSC::Identifier::fromString(vm, "tableauPrep"_s);
+        auto tableauPrepProperty = JSC::Identifiers::tableauPrepAtom();
         return globalObject->hasProperty(globalObject, tableauPrepProperty);
     });
 }

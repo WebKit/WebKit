@@ -78,7 +78,7 @@ static ExceptionOr<bool> isReadableByteSource(JSC::ThrowScope& throwScope, JSDOM
         return false;
 
     Ref vm = globalObject.vm();
-    auto typeValue = object->get(&globalObject, JSC::Identifier::fromString(vm, "type"_s));
+    auto typeValue = object->get(&globalObject, JSC::Identifiers::typeAtom());
     RETURN_IF_EXCEPTION(throwScope, Exception { ExceptionCode::ExistingExceptionError });
 
     if (typeValue.isUndefined())

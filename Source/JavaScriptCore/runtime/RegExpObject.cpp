@@ -62,8 +62,7 @@ DEFINE_VISIT_CHILDREN(RegExpObject);
 
 bool RegExpObject::getOwnPropertySlot(JSObject* object, JSGlobalObject* globalObject, PropertyName propertyName, PropertySlot& slot)
 {
-    VM& vm = globalObject->vm();
-    if (propertyName == vm.propertyNames->lastIndex) {
+    if (propertyName == Identifiers::lastIndexAtom()) {
         RegExpObject* regExp = uncheckedDowncast<RegExpObject>(object);
         unsigned attributes = regExp->lastIndexIsWritable() ? PropertyAttribute::DontDelete | PropertyAttribute::DontEnum : PropertyAttribute::DontDelete | PropertyAttribute::DontEnum | PropertyAttribute::ReadOnly;
         slot.setValue(regExp, attributes, regExp->getLastIndex());
@@ -74,17 +73,15 @@ bool RegExpObject::getOwnPropertySlot(JSObject* object, JSGlobalObject* globalOb
 
 bool RegExpObject::deleteProperty(JSCell* cell, JSGlobalObject* globalObject, PropertyName propertyName, DeletePropertySlot& slot)
 {
-    VM& vm = globalObject->vm();
-    if (propertyName == vm.propertyNames->lastIndex)
+    if (propertyName == Identifiers::lastIndexAtom())
         return false;
     return Base::deleteProperty(cell, globalObject, propertyName, slot);
 }
 
-void RegExpObject::getOwnSpecialPropertyNames(JSObject*, JSGlobalObject* globalObject, PropertyNameArrayBuilder& propertyNames, DontEnumPropertiesMode mode)
+void RegExpObject::getOwnSpecialPropertyNames(JSObject*, JSGlobalObject*, PropertyNameArrayBuilder& propertyNames, DontEnumPropertiesMode mode)
 {
-    VM& vm = globalObject->vm();
     if (mode == DontEnumPropertiesMode::Include)
-        propertyNames.add(vm.propertyNames->lastIndex);
+        propertyNames.add(Identifiers::lastIndexAtom());
 }
 
 bool RegExpObject::defineOwnProperty(JSObject* object, JSGlobalObject* globalObject, PropertyName propertyName, const PropertyDescriptor& descriptor, bool shouldThrow)
@@ -92,7 +89,7 @@ bool RegExpObject::defineOwnProperty(JSObject* object, JSGlobalObject* globalObj
     VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
 
-    if (propertyName == vm.propertyNames->lastIndex) {
+    if (propertyName == Identifiers::lastIndexAtom()) {
         RegExpObject* regExp = uncheckedDowncast<RegExpObject>(object);
         if (descriptor.configurablePresent() && descriptor.configurable())
             return typeError(globalObject, scope, shouldThrow, UnconfigurablePropertyChangeConfigurabilityError);
@@ -141,7 +138,7 @@ bool RegExpObject::put(JSCell* cell, JSGlobalObject* globalObject, PropertyName 
     auto scope = DECLARE_THROW_SCOPE(vm);
     RegExpObject* thisObject = uncheckedDowncast<RegExpObject>(cell);
 
-    if (propertyName == vm.propertyNames->lastIndex) {
+    if (propertyName == Identifiers::lastIndexAtom()) {
         if (!thisObject->lastIndexIsWritable())
             return typeError(globalObject, scope, slot.isStrictMode(), ReadonlyPropertyWriteError);
 

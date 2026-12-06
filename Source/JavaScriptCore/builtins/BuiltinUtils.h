@@ -26,9 +26,9 @@
 
 #pragma once
 
-#include <JavaScriptCore/CommonIdentifiers.h>
 #include <JavaScriptCore/ConstructAbility.h>
 #include <JavaScriptCore/ConstructorKind.h>
+#include <JavaScriptCore/Identifier.h>
 #include <JavaScriptCore/ImplementationVisibility.h>
 #include <JavaScriptCore/InlineAttribute.h>
 

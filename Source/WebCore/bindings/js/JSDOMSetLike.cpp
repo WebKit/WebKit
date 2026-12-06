@@ -57,7 +57,7 @@ std::pair<bool, std::reference_wrapper<JSC::JSObject>> getBackingSet(JSC::JSGlob
 void clearBackingSet(JSC::JSGlobalObject& lexicalGlobalObject, JSC::JSObject& backingSet)
 {
     auto& vm = JSC::getVM(&lexicalGlobalObject);
-    auto function = lexicalGlobalObject.jsSetPrototype()->getDirect(vm, vm.propertyNames->builtinNames().clearPrivateName());
+    auto function = lexicalGlobalObject.jsSetPrototype()->getDirect(vm, JSC::Identifiers::clearPrivateName());
     ASSERT(function);
 
     auto callData = JSC::getCallData(function);
@@ -69,7 +69,7 @@ void clearBackingSet(JSC::JSGlobalObject& lexicalGlobalObject, JSC::JSObject& ba
 void addToBackingSet(JSC::JSGlobalObject& lexicalGlobalObject, JSC::JSObject& backingSet, JSC::JSValue item)
 {
     auto& vm = JSC::getVM(&lexicalGlobalObject);
-    auto function = lexicalGlobalObject.jsSetPrototype()->getDirect(vm, vm.propertyNames->builtinNames().addPrivateName());
+    auto function = lexicalGlobalObject.jsSetPrototype()->getDirect(vm, JSC::Identifiers::addPrivateName());
     ASSERT(function);
 
     auto callData = JSC::getCallData(function);
