@@ -1495,22 +1495,14 @@ class Git(Scm):
         if need_commit_signature:
             command += ['-c', 'commit.gpgsign=false']
         code = run(
-            command + ['rebase', '--onto', target_ref, base_ref or target_ref, head_ref],
+            command + ['rebase'] + (['--ignore-date'] if recommit else []) + ['--onto', target_ref, base_ref or target_ref, head_ref],
             cwd=self.root_path,
         ).returncode
-        if code or not recommit:
+        if code or not recommit or not need_commit_signature:
             return code
 
-        command = [
-            self.executable(), 'filter-branch', '-f',
-            '--env-filter', "GIT_AUTHOR_DATE='{date}';GIT_COMMITTER_DATE='{date}'".format(
-                date='{} -{}'.format(int(time.time()), self.gmtoffset())
-            ),
-        ]
-        if need_commit_signature:
-            command += ['--commit-filter', 'git commit-tree -S "$@"']
         return run(
-            command + ['refs/heads/{}...{}'.format(target_ref, head_ref)],
+            [self.executable(), 'filter-branch', '-f', '--commit-filter', 'git commit-tree -S "$@"', f'refs/heads/{target_ref}...{head_ref}'],
             cwd=self.root_path,
             env={**os.environ, 'FILTER_BRANCH_SQUELCH_WARNING': '1'},
             capture_output=True,
