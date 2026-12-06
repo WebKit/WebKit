@@ -160,22 +160,22 @@ function mac_process_network_entitlements()
 function webcontent_sandbox_entitlements()
 {
     plistbuddy Add :com.apple.private.security.mutable-state-flags array
-    plistbuddy Add :com.apple.private.security.mutable-state-flags:0 string EnableExperimentalSandbox
-    plistbuddy Add :com.apple.private.security.mutable-state-flags:1 string BlockIOKitInWebContentSandbox
-    plistbuddy Add :com.apple.private.security.mutable-state-flags:2 string local:WebContentProcessLaunched
-    plistbuddy Add :com.apple.private.security.mutable-state-flags:3 string EnableQuickLookSandboxResources
-    plistbuddy Add :com.apple.private.security.mutable-state-flags:4 string ParentProcessCanEnableQuickLookStateFlag
-    plistbuddy Add :com.apple.private.security.mutable-state-flags:5 string UnifiedPDFEnabled
-    plistbuddy Add :com.apple.private.security.mutable-state-flags:6 string WebProcessDidNotInjectStoreBundle
-    plistbuddy Add :com.apple.private.security.mutable-state-flags:7 string BlockUserInstalledFonts
+    plistbuddy Add :com.apple.private.security.mutable-state-flags: string EnableExperimentalSandbox
+    plistbuddy Add :com.apple.private.security.mutable-state-flags: string BlockIOKitInWebContentSandbox
+    plistbuddy Add :com.apple.private.security.mutable-state-flags: string local:WebContentProcessLaunched
+    plistbuddy Add :com.apple.private.security.mutable-state-flags: string EnableQuickLookSandboxResources
+    plistbuddy Add :com.apple.private.security.mutable-state-flags: string ParentProcessCanEnableQuickLookStateFlag
+    plistbuddy Add :com.apple.private.security.mutable-state-flags: string UnifiedPDFEnabled
+    plistbuddy Add :com.apple.private.security.mutable-state-flags: string WebProcessDidNotInjectStoreBundle
+    plistbuddy Add :com.apple.private.security.mutable-state-flags: string BlockUserInstalledFonts
     plistbuddy Add :com.apple.private.security.enable-state-flags array
-    plistbuddy Add :com.apple.private.security.enable-state-flags:0 string EnableExperimentalSandbox
-    plistbuddy Add :com.apple.private.security.enable-state-flags:1 string BlockIOKitInWebContentSandbox
-    plistbuddy Add :com.apple.private.security.enable-state-flags:2 string local:WebContentProcessLaunched
-    plistbuddy Add :com.apple.private.security.enable-state-flags:3 string ParentProcessCanEnableQuickLookStateFlag
-    plistbuddy Add :com.apple.private.security.enable-state-flags:4 string UnifiedPDFEnabled
-    plistbuddy Add :com.apple.private.security.enable-state-flags:5 string WebProcessDidNotInjectStoreBundle
-    plistbuddy Add :com.apple.private.security.enable-state-flags:6 string BlockUserInstalledFonts
+    plistbuddy Add :com.apple.private.security.enable-state-flags: string EnableExperimentalSandbox
+    plistbuddy Add :com.apple.private.security.enable-state-flags: string BlockIOKitInWebContentSandbox
+    plistbuddy Add :com.apple.private.security.enable-state-flags: string local:WebContentProcessLaunched
+    plistbuddy Add :com.apple.private.security.enable-state-flags: string ParentProcessCanEnableQuickLookStateFlag
+    plistbuddy Add :com.apple.private.security.enable-state-flags: string UnifiedPDFEnabled
+    plistbuddy Add :com.apple.private.security.enable-state-flags: string WebProcessDidNotInjectStoreBundle
+    plistbuddy Add :com.apple.private.security.enable-state-flags: string BlockUserInstalledFonts
 }
 
 function extract_notification_names() {
