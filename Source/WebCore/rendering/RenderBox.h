@@ -588,6 +588,7 @@ public:
 
     bool shrinkToAvoidFloats() const;
     bool avoidsFloats() const;
+    static bool avoidsFloats(const RenderBox&, const Style::ComputedStyle&);
 
     LayoutUnit lineHeight() const;
 

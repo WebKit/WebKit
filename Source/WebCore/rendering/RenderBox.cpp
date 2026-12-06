@@ -4548,16 +4548,21 @@ bool RenderBox::shrinkToAvoidFloats() const
 
 bool RenderBox::avoidsFloats() const
 {
-    if (is<RenderReplaced>(*this) || isLegend() || (element() && element()->isFormControlElement()))
+    return avoidsFloats(*this, style());
+}
+
+bool RenderBox::avoidsFloats(const RenderBox& box, const Style::ComputedStyle& style)
+{
+    if (is<RenderReplaced>(box) || box.isLegend() || (box.element() && box.element()->isFormControlElement()))
         return true;
 
 #if ENABLE(MATHML)
-    if (is<RenderMathMLBlock>(*this))
+    if (is<RenderMathMLBlock>(box))
         return true;
 #endif
 
-    if (CheckedPtr renderBlock = dynamicDowncast<RenderBlock>(*this))
-        return renderBlock->createsNewFormattingContext();
+    if (CheckedPtr renderBlock = dynamicDowncast<RenderBlock>(box))
+        return RenderBlock::createsNewFormattingContext(*renderBlock, style);
 
     return false;
 }

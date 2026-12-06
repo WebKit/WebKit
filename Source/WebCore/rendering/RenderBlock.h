@@ -127,7 +127,9 @@ public:
     NODELETE LayoutRect logicalRectToPhysicalRect(const LayoutPoint& physicalPosition, const LayoutRect& logicalRect) const;
 
     bool establishesIndependentFormattingContext() const;
+    static bool establishesIndependentFormattingContext(const RenderBlock&, const Style::ComputedStyle&);
     bool createsNewFormattingContext() const;
+    static bool createsNewFormattingContext(const RenderBlock&, const Style::ComputedStyle&);
 
     static TextRun constructTextRun(StringView, const Style::ComputedStyle&,
         ExpansionBehavior = ExpansionBehavior::defaultBehavior(), TextRunFlags = DefaultTextRunFlags);
@@ -263,7 +265,7 @@ public:
 
 protected:
     RenderFragmentedFlow* locateEnclosingFragmentedFlow() const override;
-    bool establishesIndependentFormattingContextIgnoringDisplayType(const Style::ComputedStyle&) const;
+    static bool establishesIndependentFormattingContextIgnoringDisplayType(const RenderBlock&, const Style::ComputedStyle&);
 
     void layout() override;
 

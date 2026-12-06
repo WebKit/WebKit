@@ -211,7 +211,7 @@ void RenderGrid::styleDidChange(Style::Difference diff, const Style::ComputedSty
     auto subgridDidChange = this->subgridDidChange(*oldStyle);
     auto isSubgridWithIndependentFormattingContextChange = [&] {
         if (newStyle->gridTemplateRows().subgrid || newStyle->gridTemplateColumns().subgrid)
-            return establishesIndependentFormattingContextIgnoringDisplayType(*oldStyle) != establishesIndependentFormattingContextIgnoringDisplayType(newStyle);
+            return establishesIndependentFormattingContextIgnoringDisplayType(*this, *oldStyle) != establishesIndependentFormattingContextIgnoringDisplayType(*this, newStyle);
         return false;
     };
     if (explicitGridDidResize(*oldStyle)
@@ -2381,7 +2381,7 @@ bool RenderGrid::isSubgrid(Style::GridTrackSizingDirection direction) const
     // context (like contain layout, or position:absolute), then the used value
     // of grid-template-rows/columns is 'none' and the container is not a subgrid.
     // https://drafts.csswg.org/css-grid-2/#subgrid-listing
-    if (establishesIndependentFormattingContextIgnoringDisplayType(protect(style())))
+    if (establishesIndependentFormattingContextIgnoringDisplayType(*this, protect(style())))
         return false;
     if (isExcludedFromNormalLayout())
         return false;
