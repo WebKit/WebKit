@@ -543,7 +543,11 @@ nothing to commit, working tree clean
                 cwd=self.path,
                 generator=lambda *args, **kwargs: self.pull(autostash=True),
             ), mocks.Subprocess.Route(
-                self.executable, 'rebase', '--fork-point', '--autostash', re.compile(r'refs/remotes/.+'),
+                self.executable, 'rebase', '--fork-point', '--autostash', '--ignore-date', re.compile(r'refs/remotes/.+'),
+                cwd=self.path,
+                generator=lambda *args, **kwargs: self.pull(autostash=True),
+            ), mocks.Subprocess.Route(
+                self.executable, '-c', 'commit.gpgsign=false', 'rebase', '--fork-point', '--autostash', '--ignore-date', re.compile(r'refs/remotes/.+'),
                 cwd=self.path,
                 generator=lambda *args, **kwargs: self.pull(autostash=True),
             ), mocks.Subprocess.Route(
@@ -810,6 +814,13 @@ nothing to commit, working tree clean
                 self.executable, 'merge-base', '--is-ancestor', re.compile(r'.+'), re.compile(r'.+'),
                 cwd=self.path,
                 generator=lambda *args, **kwargs: self.is_ancestor(args[3], args[4]),
+            ), mocks.Subprocess.Route(
+                self.executable, 'merge-base', '--fork-point', re.compile(r'.+'), 'HEAD',
+                cwd=self.path,
+                generator=lambda *args, **kwargs: mocks.ProcessCompletion(
+                    returncode=0,
+                    stdout='{}\n'.format(self.find(args[3]).hash),
+                ) if not self.is_ancestor(args[3], args[4]).returncode else mocks.ProcessCompletion(returncode=1),
             ), mocks.Subprocess.Route(
                 self.executable, 'merge-base', re.compile(r'.+'), re.compile(r'.+'),
                 cwd=self.path,
