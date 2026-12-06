@@ -1,0 +1,101 @@
+<script src="../../resources/js-test.js"></script>
+<script>
+
+jsTestIsAsync = true;
+
+description("WGSL hexadecimal float literals with f or h suffix must be exactly representable (https://bugs.webkit.org/show_bug.cgi?id=334512).");
+
+const cases = [
+    {
+        name: "inexact f32 hex float (25-bit significand)",
+        code: `
+const c = 0x1.000001p0f;
+@compute @workgroup_size(1) fn main() { _ = c; }
+`,
+        shouldCompile: false,
+    },
+    {
+        name: "inexact f32 hex float (>53-bit significand)",
+        code: `
+const c = 0x1.00000000000001p0f;
+@compute @workgroup_size(1) fn main() { _ = c; }
+`,
+        shouldCompile: false,
+    },
+    {
+        name: "f32 hex float subnormal underflow",
+        code: `
+const c = 0x1p-150f;
+@compute @workgroup_size(1) fn main() { _ = c; }
+`,
+        shouldCompile: false,
+    },
+    {
+        name: "f32 hex float inexact subnormal",
+        code: `
+const c = 0x1.fffffep-127f;
+@compute @workgroup_size(1) fn main() { _ = c; }
+`,
+        shouldCompile: false,
+    },
+    {
+        name: "exact f32 hex float max normal",
+        code: `
+const c = 0x1.fffffep127f;
+@compute @workgroup_size(1) fn main() { _ = c; }
+`,
+        shouldCompile: true,
+    },
+    {
+        name: "exact f32 hex float min subnormal",
+        code: `
+const c = 0x1p-149f;
+@compute @workgroup_size(1) fn main() { _ = c; }
+`,
+        shouldCompile: true,
+    },
+    {
+        name: "exact f32 hex float max subnormal",
+        code: `
+const c = 0x1.fffffcp-127f;
+@compute @workgroup_size(1) fn main() { _ = c; }
+`,
+        shouldCompile: true,
+    },
+    {
+        name: "unsuffixed hex float with 25-bit significand",
+        code: `
+const c = 0x1.000001p0;
+@compute @workgroup_size(1) fn main() { _ = f32(c); }
+`,
+        shouldCompile: true,
+    },
+];
+
+async function main() {
+    const adapter = await navigator.gpu.requestAdapter();
+    const device = await adapter.requestDevice();
+
+    for (const testCase of cases) {
+        device.pushErrorScope("validation");
+        const module = device.createShaderModule({ code: testCase.code });
+        const info = await module.getCompilationInfo();
+        const scopeError = await device.popErrorScope();
+        const errors = info.messages.filter(message => message.type === "error");
+        const compiled = errors.length === 0 && !scopeError;
+
+        if (compiled === testCase.shouldCompile)
+            testPassed(`${testCase.name}: ${testCase.shouldCompile ? "compiled" : "was rejected"}`);
+        else if (testCase.shouldCompile)
+            testFailed(`${testCase.name}: was rejected: ${errors.map(m => m.message).join(", ")}`);
+        else
+            testFailed(`${testCase.name}: compiled, but should have been rejected`);
+    }
+}
+
+main().catch(e => {
+    testFailed("Exception: " + e);
+}).finally(() => {
+    finishJSTest();
+});
+</script>

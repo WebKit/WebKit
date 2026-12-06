@@ -144,6 +144,32 @@ TEST(WGSLLexerTests, SingleTokens)
     checkSingleFloatLiteral("42e-3"_s, TokenType::AbstractFloatLiteral, 42e-3);
     checkSingleFloatLiteral("42e-3f"_s, TokenType::FloatLiteral, 42e-3f);
     checkSingleFloatLiteral("34028235000000000000000000000000000000f"_s, TokenType::FloatLiteral, 34028234663852885981170418348451692544.0f);
+
+    // Exact hex float literals with f/h suffix.
+    checkSingleFloatLiteral("0x1.fffffep0f"_s, TokenType::FloatLiteral, 0x1.fffffep0f);
+    checkSingleFloatLiteral("0x1.fffffep127f"_s, TokenType::FloatLiteral, 0x1.fffffep127f);
+    checkSingleFloatLiteral("0x1p-149f"_s, TokenType::FloatLiteral, 0x1p-149f);
+    checkSingleFloatLiteral("0x1.fffffcp-127f"_s, TokenType::FloatLiteral, 0x1.fffffcp-127f);
+    checkSingleFloatLiteral("0x0.0p999999f"_s, TokenType::FloatLiteral, 0.0f);
+    checkSingleFloatLiteral("0x1.ffcp0h"_s, TokenType::HalfLiteral, 0x1.ffcp0);
+    checkSingleFloatLiteral("0x1.ffcp15h"_s, TokenType::HalfLiteral, 0x1.ffcp15);
+    checkSingleFloatLiteral("0x1p-24h"_s, TokenType::HalfLiteral, 0x1p-24);
+    checkSingleFloatLiteral("0x1.ff8p-15h"_s, TokenType::HalfLiteral, 0x1.ff8p-15);
+
+    // Inexact or out-of-range hex float literals with f/h suffix.
+    checkSingleToken("0x1.000001p0f"_s, TokenType::Invalid);
+    checkSingleToken("0x1.00000000000001p0f"_s, TokenType::Invalid);
+    checkSingleToken("0x1p-150f"_s, TokenType::Invalid);
+    checkSingleToken("0x1.fffffep-127f"_s, TokenType::Invalid);
+    checkSingleToken("0x1p128f"_s, TokenType::Invalid);
+    checkSingleToken("0x1.ffep0h"_s, TokenType::Invalid);
+    checkSingleToken("0x1.001p0h"_s, TokenType::Invalid);
+    checkSingleToken("0x1p-25h"_s, TokenType::Invalid);
+    checkSingleToken("0x1.ffcp-15h"_s, TokenType::Invalid);
+    checkSingleToken("0x1p16h"_s, TokenType::Invalid);
+
+    // Unsuffixed hex float literals are AbstractFloat and may have >24-bit significand.
+    checkSingleFloatLiteral("0x1.000001p0"_s, TokenType::AbstractFloatLiteral, 0x1.000001p0);
 }
 
 TEST(WGSLLexerTests, KeywordTokens)

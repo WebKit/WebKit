@@ -664,6 +664,90 @@ bool Lexer<T>::isAtEndOfFile() const
     return false;
 }
 
+// https://www.w3.org/TR/WGSL/#numeric-literals
+// A hexadecimal floating point literal with a 'f' or 'h' suffix must not overflow and must be
+// exactly representable by the target type.
+static bool isHexFloatExactlyRepresentable(std::span<const char> literal, char suffix)
+{
+    int64_t significandBits;
+    int64_t maxExponent;
+    int64_t minSubnormalExponent;
+    if (suffix == 'f') {
+        significandBits = 24;
+        maxExponent = 127;
+        minSubnormalExponent = -149;
+    } else if (suffix == 'h') {
+        significandBits = 11;
+        maxExponent = 15;
+        minSubnormalExponent = -24;
+    } else
+        return true;
+
+    ASSERT(literal.size() >= 2 && literal[0] == '0' && (literal[1] == 'x' || literal[1] == 'X'));
+    size_t i = 2;
+    int64_t bitIndex = 0;
+    std::optional<int64_t> dotBitIndex;
+    std::optional<int64_t> firstOneBit;
+    int64_t lastOneBit = 0;
+
+    for (; i < literal.size(); ++i) {
+        char c = literal[i];
+        if (c == 'p' || c == 'P')
+            break;
+        if (c == '.') {
+            dotBitIndex = bitIndex;
+            continue;
+        }
+        uint8_t nibble = toASCIIHexValue(c);
+        if (nibble) {
+            for (int bit = 0; bit < 4; ++bit) {
+                if (nibble & (8 >> bit)) {
+                    if (!firstOneBit)
+                        firstOneBit = bitIndex + bit;
+                    lastOneBit = bitIndex + bit;
+                }
+            }
+        }
+        bitIndex += 4;
+    }
+
+    if (!firstOneBit)
+        return true;
+
+    int64_t significandWidth = lastOneBit - *firstOneBit + 1;
+    if (significandWidth > significandBits)
+        return false;
+
+    int64_t binaryExponent = 0;
+    if (i < literal.size()) {
+        ASSERT(literal[i] == 'p' || literal[i] == 'P');
+        ++i;
+        bool negative = false;
+        if (i < literal.size() && (literal[i] == '+' || literal[i] == '-')) {
+            negative = (literal[i] == '-');
+            ++i;
+        }
+        CheckedInt64 parsedExponent = 0;
+        for (; i < literal.size(); ++i) {
+            parsedExponent *= 10;
+            parsedExponent += static_cast<int64_t>(literal[i] - '0');
+            if (parsedExponent.hasOverflowed())
+                return false;
+        }
+        binaryExponent = negative ? -parsedExponent.value() : parsedExponent.value();
+    }
+
+    int64_t pointPosition = dotBitIndex.value_or(bitIndex);
+    CheckedInt64 msbExponent = pointPosition - 1 - *firstOneBit;
+    msbExponent += binaryExponent;
+    CheckedInt64 lsbExponent = pointPosition - 1 - lastOneBit;
+    lsbExponent += binaryExponent;
+    if (msbExponent.hasOverflowed() || lsbExponent.hasOverflowed())
+        return false;
+
+    return msbExponent.value() <= maxExponent && lsbExponent.value() >= minSubnormalExponent;
+}
+
 template <typename T>
 Token Lexer<T>::lexNumber()
 {
@@ -1112,6 +1196,8 @@ Token Lexer<T>::lexNumber()
     for (unsigned i = 0; i < length; ++i)
         buffer[i] = start[i];
     buffer[length] = '\0';
+    if ((suffix == 'f' || suffix == 'h') && !isHexFloatExactlyRepresentable(borrow(buffer)->span().first(length), suffix))
+        return makeToken(TokenType::Invalid);
     size_t parsedLength;
     auto maybeResult = stringToDouble(borrow(buffer)->span(), parsedLength);
     if (!maybeResult || parsedLength != length)
