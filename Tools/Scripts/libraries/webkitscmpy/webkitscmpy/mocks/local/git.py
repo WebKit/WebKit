@@ -73,7 +73,7 @@ class Git(mocks.Subprocess):
         try:
             self.executable = local.Git.executable()
         except (OSError, AssertionError):
-            self.executable = '/usr/bin/git'
+            self.executable = os.path.realpath('/usr/bin/git')
 
         with open(datafile or os.path.join(os.path.dirname(os.path.dirname(__file__)), 'git-repo.json')) as file:
             self.commits = json.load(file)
