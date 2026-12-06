@@ -645,6 +645,7 @@ void RenderElement::initializeStyle()
     m_hasInitializedStyle = true;
     LayoutIntegration::BoxTreeUpdater::updateFirstLineStyleState(*this);
     styleDidChange(Style::DifferenceResult::NewStyle, nullptr);
+    updateAnonymousChildrenStyle(nullptr);
 
     // We shouldn't have any text children that would need styleDidChange at this point.
     ASSERT(!childrenOfType<RenderText>(*this).first());
@@ -707,6 +708,7 @@ UniqueRef<Style::ComputedStyle> RenderElement::setStyle(UniqueRef<Style::Compute
     adjustFragmentedFlowStateOnContainingBlockChangeIfNeeded(oldStyle, protect(this->style()));
 
     styleDidChange(diff, &oldStyle);
+    updateAnonymousChildrenStyle(&oldStyle);
 
     if (hasTextChildren) {
         // The old style has the old inherited values of the text.
@@ -980,6 +982,17 @@ bool RenderElement::layerCreationAllowedForSubtree() const
     }
 
     return true;
+}
+
+void RenderElement::updateAnonymousChildrenStyle(const Style::ComputedStyle* oldStyle)
+{
+    if (isRenderTable() || isRenderTableSection() || isRenderTableRow())
+        propagateStyleToAnonymousChildren(StylePropagationType::AllChildren);
+    else if (is<RenderBlock>(*this) || isInlineBox())
+        propagateStyleToAnonymousChildren(StylePropagationType::BlockAndRubyChildren);
+
+    if (CheckedPtr blockFlow = dynamicDowncast<RenderBlockFlow>(*this); blockFlow && blockFlow->multiColumnFlow())
+        blockFlow->updateStylesForColumnChildren(oldStyle);
 }
 
 void RenderElement::propagateStyleToAnonymousChildren(StylePropagationType propagationType)

@@ -2763,9 +2763,6 @@ void RenderBlockFlow::styleDidChange(Style::Difference diff, const Style::Comput
         for (auto walker = InlineWalker(*this); !walker.atEnd(); walker.advance())
             protect(walker.current())->invalidateContentLogicalWidths();
     }
-
-    if (multiColumnFlow())
-        updateStylesForColumnChildren(oldStyle);
 }
 
 void RenderBlockFlow::updateStylesForColumnChildren(const Style::ComputedStyle* oldStyle)
