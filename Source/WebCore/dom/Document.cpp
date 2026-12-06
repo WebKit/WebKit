@@ -12849,6 +12849,12 @@ RefPtr<ViewTransition> Document::startViewTransition(StartViewTransitionCallback
     return m_activeViewTransition;
 }
 
+void Document::reinstallActiveViewTransitionStyles()
+{
+    if (RefPtr viewTransition = m_activeViewTransition; viewTransition && m_hasViewTransitionPseudoElementTree)
+        viewTransition->reinstallDynamicStyles();
+}
+
 void Document::performPendingViewTransitions()
 {
     if (!m_activeViewTransition) {
