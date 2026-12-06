@@ -474,9 +474,11 @@ class IPIntCallee final : public Callee {
     friend class JSC::LLIntOffsetsExtractor;
     friend class Callee;
 public:
-    static Ref<IPIntCallee> create(FunctionIPIntMetadataGenerator& generator, FunctionSpaceIndex index, const RTT& signatureRTT, std::pair<const Name*, RefPtr<NameSection>>&& name)
+    // Take ownership of the metadata generator so we can free it when done since we're the last users.
+    static Ref<IPIntCallee> create(std::unique_ptr<FunctionIPIntMetadataGenerator>&& generator, FunctionSpaceIndex index, const RTT& signatureRTT, std::pair<const Name*, RefPtr<NameSection>>&& name)
     {
-        return adoptRef(*new IPIntCallee(generator, index, signatureRTT, WTF::move(name)));
+        auto ownedGenerator = WTF::move(generator);
+        return adoptRef(*new IPIntCallee(*ownedGenerator, index, signatureRTT, WTF::move(name)));
     }
 
     FunctionCodeIndex functionIndex() const { return m_functionIndex; }

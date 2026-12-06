@@ -71,16 +71,10 @@ IPIntPlan::IPIntPlan(VM& vm, Ref<ModuleInformation> info, CompilerMode compilerM
     m_currentIndex = m_moduleInformation->functions.size();
 }
 
-bool IPIntPlan::prepareImpl()
+void IPIntPlan::prepareImpl()
 {
-    const auto& functions = m_moduleInformation->functions;
-    if (!tryReserveCapacity(m_wasmInternalFunctions, functions.size(), "WebAssembly functions"_s))
-        return false;
-    m_wasmInternalFunctions.resize(functions.size());
-
     if (!m_ipintCallees)
-        m_ipintCallees = IPIntCallees::create(functions.size());
-    return true;
+        m_ipintCallees = IPIntCallees::create(m_moduleInformation->functions.size());
 }
 
 void IPIntPlan::compileFunction(FunctionCodeIndex functionIndex)
@@ -101,13 +95,11 @@ void IPIntPlan::compileFunction(FunctionCodeIndex functionIndex)
         return;
     }
 
-    m_wasmInternalFunctions[functionIndex] = WTF::move(*parseAndCompileResult);
-
     {
-        auto callee = IPIntCallee::create(*m_wasmInternalFunctions[functionIndex], functionIndexSpace, signature, { });
+        auto callee = IPIntCallee::create(WTF::move(*parseAndCompileResult), functionIndexSpace, signature, { });
         ASSERT(!callee->entrypoint());
         bool usesSIMD = m_moduleInformation->usesSIMD(functionIndex);
-        // Immediately tier up to BBQ for SIMD, if necesary.
+        // IPInt cannot interpret this function, so it must tier up on its first call.
         if (usesSIMD && !Options::useWasmIPIntSIMD())
             callee->tierUpCounter().setNewThreshold(0);
 
@@ -134,7 +126,7 @@ void IPIntPlan::didCompleteCompilation()
 {
     generateStubsIfNecessary();
 
-    unsigned functionCount = m_wasmInternalFunctions.size();
+    unsigned functionCount = m_moduleInformation->functions.size();
     if (!m_calleesAlreadyRegistered && functionCount) {
         // Set names here rather than at IPIntCallee creation: during streaming the name section
         // (which follows the code section) has not been parsed yet when a function is compiled.
