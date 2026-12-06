@@ -78,7 +78,7 @@ GstSpeechSynthesisWrapper::GstSpeechSynthesisWrapper(const PlatformSpeechSynthes
     });
 
     m_src = GST_ELEMENT_CAST(g_object_new(WEBKIT_TYPE_FLITE_SRC, nullptr));
-    GRefPtr<GstElement> audioSink = createPlatformAudioSink("speech"_s);
+    GRefPtr<GstElement> audioSink = createPlatformAudioSink("speech"_si);
     if (!audioSink) {
         GST_ERROR("Failed to create GStreamer audio sink element");
         return;

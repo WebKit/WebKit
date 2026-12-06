@@ -46,10 +46,10 @@ public:
     explicit ScopedTimelines() = default;
     virtual ~ScopedTimelines() = default;
 
-    void unregisterNamedTimeline(const AtomString&, const Styleable&);
+    void unregisterNamedTimeline(AtomStringImpl*, const Styleable&);
     void resolveScopedTimelineForAnimation(CSSAnimation&);
     void updateNamedTimelineMapForTimelineScope(const Style::NameScope&, const Styleable&);
-    void updateTimelineForTimelineScope(const Ref<ScrollTimeline>&, const AtomString&);
+    void updateTimelineForTimelineScope(const Ref<ScrollTimeline>&, AtomStringImpl*);
     void unregisterNamedTimelinesAssociatedWithElement(const Styleable&);
     void removePendingOperationsForCSSAnimation(const CSSAnimation&);
     bool isPendingTimelineAttachment(const WebAnimation&) const;
@@ -60,26 +60,26 @@ protected:
     virtual std::optional<Style::ScopedName> resolutionScopedNameForAnimation(const CSSAnimation&) const = 0;
     virtual void syncAnimationWithScopedTimelines(CSSAnimation&) const = 0;
 
-    Vector<Ref<ScrollTimeline>>& timelines(const AtomString&) LIFETIME_BOUND;
+    Vector<Ref<ScrollTimeline>>& timelines(AtomStringImpl*) LIFETIME_BOUND;
     void registerTimeline(Vector<Ref<ScrollTimeline>>&, Ref<ScrollTimeline>&&);
     void forEachTimeline(NOESCAPE const Function<bool(ScrollTimeline&)>&) const;
 private:
     Vector<WeakStyleable> scopeElements(const Style::CustomIdent&);
-    void updateCSSAnimationsAssociatedWithNamedTimeline(const AtomString&);
+    void updateCSSAnimationsAssociatedWithNamedTimeline(AtomStringImpl*);
     void updateTimelinesForScope(Vector<Ref<ScrollTimeline>>, const Styleable&);
 
     enum class AllowsDeferral : bool { No, Yes };
     void resolveScopedTimelineForAnimation(CSSAnimation&, AllowsDeferral);
     RefPtr<ScrollTimeline> timelineForElement(const Vector<Ref<ScrollTimeline>>&, const Styleable&, Style::ScopeOrdinal targetTimelineScopeOrdinal, const Element*);
     RefPtr<ScrollTimeline> scopedTimelineForElement(const Vector<Ref<ScrollTimeline>>&, const Styleable&, const Element*);
-    ScrollTimeline& inactiveTimeline(const AtomString&);
+    ScrollTimeline& inactiveTimeline(AtomStringImpl*);
 
     using ScopeEntry = std::pair<Style::NameScope, WeakStyleable>;
     OrderedHashSet<Ref<CSSAnimation>> m_cssAnimationsPendingAttachment;
     Vector<ScopeEntry> m_scopeEntries;
-    HashMap<AtomString, Vector<Ref<ScrollTimeline>>> m_nameToTimelineMap;
+    HashMap<RefPtr<AtomStringImpl>, Vector<Ref<ScrollTimeline>>> m_nameToTimelineMap;
     HashSet<Ref<ScrollTimeline>> m_removedTimelines;
-    HashSet<AtomString> m_timelineNamesPendingAnimationUpdate;
+    HashSet<RefPtr<AtomStringImpl>> m_timelineNamesPendingAnimationUpdate;
 };
 
 } // namespace WebCore

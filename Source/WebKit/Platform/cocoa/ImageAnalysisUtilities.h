@@ -53,7 +53,7 @@ WebCore::TextRecognitionResult makeTextRecognitionResult(VKCImageAnalysis *);
 RetainPtr<VKCImageAnalyzer> createImageAnalyzer();
 RetainPtr<VKCImageAnalyzerRequest> createImageAnalyzerRequest(CGImageRef, VKAnalysisTypes);
 
-void requestVisualTranslation(VKCImageAnalyzer *, NSURL *, const String& source, const String& target, CGImageRef, CompletionHandler<void(WebCore::TextRecognitionResult&&)>&&);
+void requestVisualTranslation(VKCImageAnalyzer *, NSURL *, StringImpl* source, StringImpl* target, CGImageRef, CompletionHandler<void(WebCore::TextRecognitionResult&&)>&&);
 void requestBackgroundRemoval(CGImageRef, CompletionHandler<void(CGImageRef)>&&);
 
 constexpr VKAnalysisTypes analysisTypesForElementFullscreenVideo()
@@ -73,7 +73,7 @@ constexpr VKAnalysisTypes analysisTypesForFullscreenVideo()
     return analysisTypesForElementFullscreenVideo() | VKAnalysisTypeVisualSearch;
 }
 
-std::pair<RetainPtr<NSData>, RetainPtr<CFStringRef>> imageDataForRemoveBackground(CGImageRef, const String& sourceMIMEType);
+std::pair<RetainPtr<NSData>, RetainPtr<CFStringRef>> imageDataForRemoveBackground(CGImageRef, StringImpl* sourceMIMEType);
 
 #if PLATFORM(IOS_FAMILY)
 using PlatformImageAnalysisObject = VKCImageAnalysisInteraction;
@@ -91,7 +91,7 @@ enum class TextRecognitionLevel : bool { Accurate, Fast };
 void recognizeText(CGImageRef, std::optional<TextRecognitionLevel>, CompletionHandler<void(NSString *, NSError *)>&&);
 
 struct RecognizedTextLine {
-    String text;
+    RefPtr<StringImpl> text;
     WebCore::FloatRect rect;
 };
 void recognizeTextLines(CGImageRef, std::optional<TextRecognitionLevel>, CompletionHandler<void(Vector<RecognizedTextLine>&&, NSError *)>&&);

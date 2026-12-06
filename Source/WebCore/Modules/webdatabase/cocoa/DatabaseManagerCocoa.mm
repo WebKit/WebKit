@@ -33,9 +33,9 @@
 
 namespace WebCore {
 
-void DatabaseManager::platformInitialize(const String& databasePath)
+void DatabaseManager::platformInitialize(StringImpl* databasePath)
 {
-    if (databasePath.isEmpty())
+    if (isEmpty(databasePath))
         return;
 
     // The path needs to exist so that we can resolve it via realPath().

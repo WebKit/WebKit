@@ -100,7 +100,7 @@ public:
     bool canDrawAtSize(const RenderElement&, const FloatSize&) const final;
     bool drawsSVGImage() const final;
     bool hasHDRContent() const override final;
-    WTF::String accessibilityDescription() const final;
+    RefPtr<StringImpl> accessibilityDescription() const final;
     bool isAnimated() const final;
     void startAnimation() final;
     void stopAnimation() final;
@@ -151,7 +151,7 @@ private:
     };
     ReferencedSVGResource referencedSVGResource(const RenderElement&) const;
     RefPtr<SVGSVGElement> svgImageRootElement(const RenderElement&) const;
-    CheckedPtr<LegacyRenderSVGResourceContainer> uncheckedRenderSVGResource(TreeScope&, const AtomString& fragment) const;
+    CheckedPtr<LegacyRenderSVGResourceContainer> uncheckedRenderSVGResource(TreeScope&, AtomStringImpl* fragment) const;
     CheckedPtr<LegacyRenderSVGResourceContainer> uncheckedRenderSVGResource(const RenderElement*) const;
     CheckedPtr<LegacyRenderSVGResourceContainer> legacyRenderSVGResource(const RenderElement*) const;
     RenderSVGResourceContainer* renderSVGResource(const RenderElement*) const;

@@ -120,7 +120,7 @@ bool MemoryCache::add(CachedResource& resource)
     if (disabled())
         return false;
 
-    if (resource.resourceRequest().httpMethod() != "GET"_s)
+    if (!equal(resource.resourceRequest().httpMethod(), "GET"_s))
         return false;
 
     ASSERT_WITH_SECURITY_IMPLICATION(isMainThread());
@@ -531,7 +531,7 @@ bool MemoryCache::inLiveDecodedResourcesList(CachedResource& resource) const
     return m_liveDecodedResources.contains(resource);
 }
 
-void MemoryCache::removeResourcesWithOrigin(const SecurityOrigin& origin, const String& cachePartition)
+void MemoryCache::removeResourcesWithOrigin(const SecurityOrigin& origin, StringImpl* cachePartition)
 {
     RELEASE_ASSERT(isMainThread());
     Vector<WeakPtr<CachedResource>> resourcesWithOrigin;
@@ -539,7 +539,7 @@ void MemoryCache::removeResourcesWithOrigin(const SecurityOrigin& origin, const 
         for (auto& keyValue : *resources) {
             Ref resource = *keyValue.value;
             auto& partitionName = keyValue.key.second;
-            if (partitionName == cachePartition) {
+            if (equal(partitionName, cachePartition)) {
                 resourcesWithOrigin.append(resource);
                 continue;
             }
@@ -559,7 +559,7 @@ void MemoryCache::removeResourcesWithOrigin(const SecurityOrigin& origin)
 {
     RELEASE_ASSERT(isMainThread());
     RegistrableDomain domain = RegistrableDomain::uncheckedCreateFromHost(origin.host());
-    String originPartition = domain.isEmpty() ? emptyString() : domain.string();
+    RefPtr<StringImpl> originPartition = domain.isEmpty() ? emptyString() : domain.string();
     removeResourcesWithOrigin(origin, originPartition);
 }
 
@@ -578,7 +578,7 @@ void MemoryCache::removeResourcesWithOrigins(PAL::SessionID sessionID, const Has
     if (!resourceMap)
         return;
 
-    HashSet<String> originPartitions;
+    HashSet<RefPtr<StringImpl>> originPartitions;
 
     for (auto& origin : origins) {
         RegistrableDomain domain = RegistrableDomain::uncheckedCreateFromHost(origin->host());
@@ -610,8 +610,8 @@ void MemoryCache::getOriginsWithCache(SecurityOriginSet& origins)
         for (auto& keyValue : *resources) {
             Ref resource = *keyValue.value;
             auto& partitionName = keyValue.key.second;
-            if (!partitionName.isEmpty())
-                origins.add(SecurityOrigin::create("http"_s, partitionName, 0));
+            if (!isEmpty(partitionName))
+                origins.add(SecurityOrigin::create("http"_si, partitionName, 0));
             else
                 origins.add(SecurityOrigin::create(resource->url()));
         }
@@ -629,8 +629,8 @@ HashSet<Ref<SecurityOrigin>> MemoryCache::originsWithCache(PAL::SessionID sessio
         for (auto& keyValue : *it->value) {
             Ref resource = *keyValue.value;
             auto& partitionName = keyValue.key.second;
-            if (!partitionName.isEmpty())
-                origins.add(SecurityOrigin::create("http"_s, partitionName, 0));
+            if (!isEmpty(partitionName))
+                origins.add(SecurityOrigin::create("http"_si, partitionName, 0));
             else
                 origins.add(SecurityOrigin::create(resource->url()));
         }

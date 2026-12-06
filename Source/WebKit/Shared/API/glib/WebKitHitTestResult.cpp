@@ -220,13 +220,13 @@ WebKitHitTestResult* webkitHitTestResultCreate(const WebHitTestResultData& hitTe
 {
     unsigned context = WEBKIT_HIT_TEST_RESULT_CONTEXT_DOCUMENT;
 
-    if (!hitTestResult.absoluteLinkURL.isEmpty())
+    if (!isEmpty(hitTestResult.absoluteLinkURL))
         context |= WEBKIT_HIT_TEST_RESULT_CONTEXT_LINK;
 
-    if (!hitTestResult.absoluteImageURL.isEmpty())
+    if (!isEmpty(hitTestResult.absoluteImageURL))
         context |= WEBKIT_HIT_TEST_RESULT_CONTEXT_IMAGE;
 
-    if (!hitTestResult.absoluteMediaURL.isEmpty())
+    if (!isEmpty(hitTestResult.absoluteMediaURL))
         context |= WEBKIT_HIT_TEST_RESULT_CONTEXT_MEDIA;
 
     if (hitTestResult.isContentEditable)
@@ -243,13 +243,13 @@ WebKitHitTestResult* webkitHitTestResultCreate(const WebHitTestResultData& hitTe
         "link-uri", context & WEBKIT_HIT_TEST_RESULT_CONTEXT_LINK ? makeUTF8CString(hitTestResult.absoluteLinkURL) : UTF8CString { },
         "image-uri", context & WEBKIT_HIT_TEST_RESULT_CONTEXT_IMAGE ? makeUTF8CString(hitTestResult.absoluteImageURL) : UTF8CString { },
         "media-uri", context & WEBKIT_HIT_TEST_RESULT_CONTEXT_MEDIA ? makeUTF8CString(hitTestResult.absoluteMediaURL) : UTF8CString { },
-        "link-title", !hitTestResult.linkTitle.isEmpty() ? makeUTF8CString(hitTestResult.linkTitle) : UTF8CString { },
-        "link-label", !hitTestResult.linkLabel.isEmpty() ? makeUTF8CString(hitTestResult.linkLabel) : UTF8CString { }));
+        "link-title", !isEmpty(hitTestResult.linkTitle) ? makeUTF8CString(hitTestResult.linkTitle) : UTF8CString { },
+        "link-label", !isEmpty(hitTestResult.linkLabel) ? makeUTF8CString(hitTestResult.linkLabel) : UTF8CString { }));
 }
 
-static bool stringIsEqualToCString(const String& string, const UTF8CString& cString)
+static bool stringIsEqualToCString(StringImpl* string, const UTF8CString& cString)
 {
-    return ((string.isEmpty() && cString.isNull()) || (makeUTF8CString(string) == cString));
+    return ((isEmpty(string) && cString.isNull()) || (makeUTF8CString(string) == cString));
 }
 
 bool webkitHitTestResultCompare(WebKitHitTestResult* hitTestResult, const WebHitTestResultData& webHitTestResult)

@@ -113,7 +113,7 @@ NSDictionary *toNSDictionary(JSContextRef context, JSValueRef valueRef, NullValu
         if (nullPolicy == NullValuePolicy::NotAllowed && JSValueIsNull(context, item))
             continue;
 
-        auto *key = toString(propertyName.get()).createNSString().get();
+        auto *key = createNSString(toString(propertyName.get())).get();
         auto *itemValue = toJSValue(context, item);
 
         if (valuePolicy == ValuePolicy::StopAtTopLevel) {
@@ -138,7 +138,7 @@ JSValueRef toJSValueRef(JSContextRef context, NSURL *url, NullOrEmptyString null
 {
     ASSERT(context);
 
-    return toJSValueRef(context, url.absoluteURL.absoluteString, nullOrEmptyString);
+    return toJSValueRef(context, StringImpl::create(url.absoluteURL.absoluteString).get(), nullOrEmptyString);
 }
 
 JSValueRef toJSValueRefOrJSNull(JSContextRef context, id object)

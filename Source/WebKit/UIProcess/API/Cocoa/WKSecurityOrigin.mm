@@ -51,12 +51,12 @@ WK_OBJECT_DEALLOC_ON_MAIN_THREAD(WKSecurityOrigin);
 
 - (NSString *)protocol
 {
-    return _securityOrigin->securityOrigin().protocol().createNSString().autorelease();
+    return createNSString(_securityOrigin->securityOrigin().protocol()).autorelease();
 }
 
 - (NSString *)host
 {
-    return _securityOrigin->securityOrigin().host().createNSString().autorelease();
+    return createNSString(_securityOrigin->securityOrigin().host()).autorelease();
 }
 
 - (NSInteger)port

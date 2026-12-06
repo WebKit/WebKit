@@ -132,7 +132,7 @@ RefPtr<SVGSVGElement> CachedImage::svgImageRootElement(const RenderElement& rend
     return image->rootElement(descriptorForRenderer(renderer, ImageDrawDescriptor { DefaultSizing { }.resolve(image->naturalDimensions()), renditionOptionsForRenderer(renderer) }));
 }
 
-CheckedPtr<LegacyRenderSVGResourceContainer> CachedImage::uncheckedRenderSVGResource(TreeScope& treeScope, const AtomString& fragment) const
+CheckedPtr<LegacyRenderSVGResourceContainer> CachedImage::uncheckedRenderSVGResource(TreeScope& treeScope, AtomStringImpl* fragment) const
 {
     CheckedPtr renderSVGResource = ReferencedSVGResources::referencedRenderResource(treeScope, fragment);
     m_isRenderSVGResource = !!renderSVGResource;
@@ -144,7 +144,7 @@ CheckedPtr<LegacyRenderSVGResourceContainer> CachedImage::uncheckedRenderSVGReso
     if (!renderer)
         return nullptr;
 
-    if (!m_referencingModes.contains(SVGReferencingMode::ResourceDocument) || !m_url.resolved.string().contains('#')) {
+    if (!m_referencingModes.contains(SVGReferencingMode::ResourceDocument) || !contains(m_url.resolved.string(), '#')) {
         m_isRenderSVGResource = false;
         return nullptr;
     }
@@ -176,7 +176,7 @@ RenderSVGResourceContainer* CachedImage::renderSVGResource(const RenderElement* 
     if (!renderer)
         return nullptr;
 
-    if (!m_referencingModes.contains(SVGReferencingMode::ResourceDocument) || !m_url.resolved.string().contains('#'))
+    if (!m_referencingModes.contains(SVGReferencingMode::ResourceDocument) || !contains(m_url.resolved.string(), '#'))
         return nullptr;
 
     if (!m_cachedImage) {
@@ -605,9 +605,9 @@ bool CachedImage::hasHDRContent() const
     return m_cachedImage && protect(m_cachedImage)->hasHDRContent();
 }
 
-WTF::String CachedImage::accessibilityDescription() const
+RefPtr<StringImpl> CachedImage::accessibilityDescription() const
 {
-    return m_cachedImage ? protect(m_cachedImage)->accessibilityDescription() : WTF::String();
+    return m_cachedImage ? protect(m_cachedImage)->accessibilityDescription() : nullptr;
 }
 
 bool CachedImage::isAnimated() const

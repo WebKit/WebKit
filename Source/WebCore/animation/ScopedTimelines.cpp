@@ -98,7 +98,7 @@ Vector<WeakStyleable> ScopedTimelines::scopeElements(const Style::CustomIdent& n
     return timelineScopeElements;
 }
 
-ScrollTimeline& ScopedTimelines::inactiveTimeline(const AtomString& name)
+ScrollTimeline& ScopedTimelines::inactiveTimeline(AtomStringImpl* name)
 {
     auto& timelines = this->timelines(name);
     timelines.append(ScrollTimeline::createInactiveStyleOriginatedTimeline(name));
@@ -220,14 +220,14 @@ RefPtr<ScrollTimeline> ScopedTimelines::timelineForElement(const Vector<Ref<Scro
     return nullptr;
 }
 
-Vector<Ref<ScrollTimeline>>& ScopedTimelines::timelines(const AtomString& name)
+Vector<Ref<ScrollTimeline>>& ScopedTimelines::timelines(AtomStringImpl* name)
 {
     return m_nameToTimelineMap.ensure(name, [] {
         return Vector<Ref<ScrollTimeline>> { };
     }).iterator->value;
 }
 
-void ScopedTimelines::updateTimelineForTimelineScope(const Ref<ScrollTimeline>& timeline, const AtomString& name)
+void ScopedTimelines::updateTimelineForTimelineScope(const Ref<ScrollTimeline>& timeline, AtomStringImpl* name)
 {
     Vector<Styleable> matchedTimelineScopeElements;
     RefPtr timelineElement = originatingElementExcludingTimelineScope(timeline);
@@ -255,7 +255,7 @@ void ScopedTimelines::updateTimelineForTimelineScope(const Ref<ScrollTimeline>& 
     }
 }
 
-void ScopedTimelines::updateCSSAnimationsAssociatedWithNamedTimeline(const AtomString& name)
+void ScopedTimelines::updateCSSAnimationsAssociatedWithNamedTimeline(AtomStringImpl* name)
 {
     // First, we need to gather all CSS Animations attached to existing timelines
     // with the specified name. We do this prior to updating animation-to-timeline
@@ -307,7 +307,7 @@ void ScopedTimelines::documentDidResolveStyle()
     m_removedTimelines.clear();
 }
 
-void ScopedTimelines::unregisterNamedTimeline(const AtomString& name, const Styleable& styleable)
+void ScopedTimelines::unregisterNamedTimeline(AtomStringImpl* name, const Styleable& styleable)
 {
     LOG_WITH_STREAM(Animations, stream << "ScopedTimelines::unregisterNamedTimeline: " << name << " styleable: " << styleable);
 

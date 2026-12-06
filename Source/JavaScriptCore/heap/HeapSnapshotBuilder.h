@@ -135,13 +135,13 @@ public:
 
     void setOpaqueRootReachabilityReasonForCell(JSCell*, ASCIILiteral) final;
     void setWrappedObjectForCell(JSCell*, void*) final;
-    void setLabelForCell(JSCell*, const String&) final;
+    void setLabelForCell(JSCell*, StringImpl*) final;
 
     // KeepEdges::Yes keeps the edges so that the build can be serialized again, for example with another client. The
     // first such serialization must directly follow buildSnapshot(). Otherwise the serialization consumes the edges, to
     // avoid holding a filtered copy.
     enum class KeepEdges : bool { No, Yes };
-    String json(KeepEdges = KeepEdges::No);
+    RefPtr<StringImpl> json(KeepEdges = KeepEdges::No);
     void dumpToStream(PrintStream&, KeepEdges = KeepEdges::No);
 
     bool hasOverflowed() const { return m_hasOverflowed; }
@@ -153,7 +153,7 @@ public:
         virtual ~Client() = default;
 
         virtual bool heapSnapshotBuilderIgnoreNode(const HeapSnapshotBuilder&, JSCell*) { return false; }
-        virtual String heapSnapshotBuilderOverrideClassName(const HeapSnapshotBuilder&, JSCell*, const String& currentClassName) { return currentClassName; }
+        virtual RefPtr<StringImpl> heapSnapshotBuilderOverrideClassName(const HeapSnapshotBuilder&, JSCell*, StringImpl* currentClassName) { return currentClassName; }
         virtual bool heapSnapshotBuilderIsElement(const HeapSnapshotBuilder&, JSCell*) { return false; }
     };
     void setClient(Client* client) { m_client = client; }
@@ -163,7 +163,7 @@ private:
     // for an existing node can be done concurrently without a lock.
     NODELETE bool previousSnapshotHasNodeForCell(JSCell*, NodeIdentifier&);
 
-    String descriptionForNode(const HeapSnapshotNode&);
+    RefPtr<StringImpl> descriptionForNode(const HeapSnapshotNode&);
 
     struct RootData {
         ASCIILiteral reachabilityFromOpaqueRootReasons;
@@ -182,7 +182,7 @@ private:
     Vector<HeapSnapshotEdge> m_edges;
     HashMap<JSCell*, RootData> m_rootData;
     HashMap<JSCell*, void*> m_wrappedObjectPointers;
-    HashMap<JSCell*, String> m_cellLabels;
+    HashMap<JSCell*, RefPtr<StringImpl>> m_cellLabels;
     HashSet<JSCell*> m_appendedCells WTF_GUARDED_BY_LOCK(m_buildingNodeMutex);
     SnapshotType m_snapshotType;
 

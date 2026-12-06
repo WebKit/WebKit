@@ -57,8 +57,8 @@ JSValue RegExpSubstringGlobalAtomCache::collectMatches(JSGlobalObject* globalObj
     VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
 
-    const String& pattern = regExp->atom();
-    ASSERT(!pattern.isEmpty());
+    const RefPtr<StringImpl>& pattern = regExp->atom();
+    ASSERT(!isEmpty(pattern));
 
     JSString* substringBase = substring->substringBase();
     unsigned substringOffset = substring->substringOffset();
@@ -69,7 +69,7 @@ JSValue RegExpSubstringGlobalAtomCache::collectMatches(JSGlobalObject* globalObj
 
     size_t numberOfMatches = 0;
     size_t startIndex = 0;
-    MatchResult lastResult { 0, pattern.length() };
+    MatchResult lastResult { 0, length(pattern) };
     ([&] ALWAYS_INLINE_LAMBDA {
         if (regExp != m_lastRegExp.get())
             return;
@@ -80,13 +80,13 @@ JSValue RegExpSubstringGlobalAtomCache::collectMatches(JSGlobalObject* globalObj
         if (substringLength < m_lastSubstringLength) {
             // A one-character atom cannot match across the cut, so drop the matches in the removed tail
             // when that is cheaper than recounting the prefix.
-            if (pattern.length() != 1)
+            if (length(pattern) != 1)
                 return;
             unsigned removedLength = m_lastSubstringLength - substringLength;
             if (removedLength > substringLength)
                 return;
             StringView removed = baseView->substring(substringOffset + substringLength, removedLength);
-            size_t removedMatches = countSingleCharacterMatches(removed, pattern.codeUnitAt(0));
+            size_t removedMatches = countSingleCharacterMatches(removed, codeUnitAt(pattern, 0));
             ASSERT(removedMatches <= m_lastNumberOfMatches);
             numberOfMatches = m_lastNumberOfMatches - removedMatches;
             startIndex = substringLength;
@@ -97,10 +97,10 @@ JSValue RegExpSubstringGlobalAtomCache::collectMatches(JSGlobalObject* globalObj
         lastResult = m_lastResult;
     })();
 
-    bool oneCharacterMatch = pattern.length() == 1;
+    bool oneCharacterMatch = length(pattern) == 1;
     if (oneCharacterMatch) {
         if (startIndex < substringLength) {
-            numberOfMatches += countSingleCharacterMatches(baseView->substring(substringOffset + startIndex, substringLength - startIndex), pattern.codeUnitAt(0));
+            numberOfMatches += countSingleCharacterMatches(baseView->substring(substringOffset + startIndex, substringLength - startIndex), codeUnitAt(pattern, 0));
             startIndex = substringLength;
         }
     } else {
@@ -156,7 +156,7 @@ JSValue RegExpSubstringGlobalAtomCache::collectMatches(JSGlobalObject* globalObj
         if (!butterfly || butterfly->length() != numberOfMatches || m_lastRegExp.get() != regExp) {
             JSString* patternString = (butterfly && m_lastRegExp.get() == regExp)
                 ? asString(butterfly->get(0))
-                : (oneCharacterMatch ? jsSingleCharacterString(vm, pattern.codeUnitAt(0)) : jsString(vm, pattern));
+                : (oneCharacterMatch ? jsSingleCharacterString(vm, codeUnitAt(pattern, 0)) : jsString(vm, pattern));
             butterfly = JSCellButterfly::tryCreateFilled(vm, CopyOnWriteArrayWithContiguous, static_cast<unsigned>(numberOfMatches), patternString);
             if (!butterfly) [[unlikely]] {
                 throwOutOfMemoryError(globalObject, scope);

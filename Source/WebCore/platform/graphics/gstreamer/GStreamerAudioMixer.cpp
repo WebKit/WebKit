@@ -46,7 +46,7 @@ GStreamerAudioMixer::GStreamerAudioMixer()
     GST_DEBUG_CATEGORY_INIT(webkit_media_gst_audio_mixer_debug, "webkitaudiomixer", 0, "WebKit GStreamer audio mixer");
 }
 
-GStreamerAudioMixer::MixerPipeline& GStreamerAudioMixer::ensureMixerPipeline(DataMutexLocker<StreamingMembers>& locker, const String& deviceId, const GRefPtr<GstDevice>& device)
+GStreamerAudioMixer::MixerPipeline& GStreamerAudioMixer::ensureMixerPipeline(DataMutexLocker<StreamingMembers>& locker, StringImpl* deviceId, const GRefPtr<GstDevice>& device)
 {
     auto result = locker->m_pipelines.find(deviceId);
     if (result != locker->m_pipelines.end()) {
@@ -77,13 +77,13 @@ GStreamerAudioMixer::MixerPipeline& GStreamerAudioMixer::ensureMixerPipeline(Dat
     auto mp = std::unique_ptr<MixerPipeline>(new MixerPipeline {
         WTF::move(pipeline),
         GRefPtr<GstElement>(mixer),
-        RunLoop::Timer(RunLoop::mainSingleton(), "GStreamerAudioMixer::TeardownTimer"_s, [deviceId] { GStreamerAudioMixer::singleton().teardownPipeline(deviceId); })
+        RunLoop::Timer(RunLoop::mainSingleton(), "GStreamerAudioMixer::TeardownTimer"_s, [deviceId = RefPtr { deviceId }] { GStreamerAudioMixer::singleton().teardownPipeline(deviceId); })
     });
     auto addResult = locker->m_pipelines.set(deviceId, WTF::move(mp));
     return *addResult.iterator->value;
 }
 
-void GStreamerAudioMixer::teardownPipeline(const String& deviceId)
+void GStreamerAudioMixer::teardownPipeline(StringImpl* deviceId)
 {
     DataMutexLocker locker { m_streamingMembers };
     auto it = locker->m_pipelines.find(deviceId);
@@ -97,9 +97,9 @@ void GStreamerAudioMixer::teardownPipeline(const String& deviceId)
     locker->m_pipelines.remove(deviceId);
 }
 
-void GStreamerAudioMixer::ensureState(GstStateChange stateChange, const String& deviceId)
+void GStreamerAudioMixer::ensureState(GstStateChange stateChange, StringImpl* deviceId)
 {
-    auto resolvedDeviceId = deviceId.isEmpty() ? "default"_s : deviceId;
+    RefPtr<StringImpl> resolvedDeviceId = isEmpty(deviceId) ? "default"_si : RefPtr<StringImpl> { deviceId };
     DataMutexLocker locker { m_streamingMembers };
     auto it = locker->m_pipelines.find(resolvedDeviceId);
     RELEASE_ASSERT(it != locker->m_pipelines.end());
@@ -131,13 +131,13 @@ void GStreamerAudioMixer::ensureState(GstStateChange stateChange, const String& 
     }
 }
 
-GRefPtr<GstPad> GStreamerAudioMixer::registerProducer(GstElement* interaudioSink, std::optional<int> forcedSampleRate, std::optional<GstClockTime> periodTime, const String& deviceId, const GRefPtr<GstDevice>& device)
+GRefPtr<GstPad> GStreamerAudioMixer::registerProducer(GstElement* interaudioSink, std::optional<int> forcedSampleRate, std::optional<GstClockTime> periodTime, StringImpl* deviceId, const GRefPtr<GstDevice>& device)
 {
-    auto resolvedDeviceId = deviceId.isEmpty() ? "default"_s : deviceId;
+    RefPtr<StringImpl> resolvedDeviceId = isEmpty(deviceId) ? "default"_si : RefPtr<StringImpl> { deviceId };
     DataMutexLocker locker { m_streamingMembers };
     auto& mp = ensureMixerPipeline(locker, resolvedDeviceId, device);
 
-    GstElement* src = makeGStreamerElement("interaudiosrc"_s, String::fromLatin1(unsafeSpan(GST_ELEMENT_NAME(interaudioSink))));
+    GstElement* src = makeGStreamerElement("interaudiosrc"_s, StringImpl::fromLatin1(unsafeSpan(GST_ELEMENT_NAME(interaudioSink))));
 
     g_object_set(src, "channel", GST_ELEMENT_NAME(interaudioSink), nullptr);
     if (periodTime)
@@ -180,7 +180,7 @@ GRefPtr<GstPad> GStreamerAudioMixer::registerProducer(GstElement* interaudioSink
     locker->m_padToDeviceId.set(mixerPad.get(), resolvedDeviceId);
 
     GST_DEBUG_OBJECT(mp.pipeline.get(), "Registered audio producer %" GST_PTR_FORMAT, mixerPad.get());
-    dumpBinToDotFile(mp.pipeline.get(), "audio-mixer-after-producer-registration"_s);
+    dumpBinToDotFile(mp.pipeline.get(), "audio-mixer-after-producer-registration"_si);
     return mixerPad;
 }
 
@@ -220,7 +220,7 @@ void GStreamerAudioMixer::unregisterProducer(const GRefPtr<GstPad>& mixerPad)
         gst_element_set_state(mp.pipeline.get(), GST_STATE_PAUSED);
         mp.teardownTimer.startOneShot(s_teardownTimeout);
         GST_DEBUG_OBJECT(mp.pipeline.get(), "No producers left for device '%s', paused pipeline; teardown in %.0f seconds.", makeUTF8CString(deviceId), s_teardownTimeout.seconds());
-        dumpBinToDotFile(mp.pipeline.get(), "audio-mixer-after-producer-unregistration"_s);
+        dumpBinToDotFile(mp.pipeline.get(), "audio-mixer-after-producer-unregistration"_si);
     }
 }
 

@@ -169,7 +169,7 @@ RefPtr<RegisterID> RegExpNode::emitBytecode(BytecodeGenerator& generator, Regist
 
     auto flags = Yarr::parseFlags(StringView { m_flags });
     ASSERT(flags);
-    RegExp* regExp = RegExp::create(generator.vm(), String { m_pattern }, flags.value());
+    RegExp* regExp = RegExp::create(generator.vm(), protect(m_pattern).get(), flags.value());
     if (regExp->isValid()) {
         regExp->setIsComingFromLiteral();
         return generator.emitNewRegExp(generator.finalDestination(dst), regExp);
@@ -1567,7 +1567,7 @@ RegisterID* BytecodeIntrinsicNode::emit_intrinsic_getByIdDirectPrivate(BytecodeG
     RefPtr<RegisterID> base = generator.emitNode(node);
     node = node->m_next;
     ASSERT(node->m_expr->isString());
-    SymbolImpl* symbol = generator.vm().lookUpPrivateName(String(static_cast<StringNode*>(node->m_expr)->value()));
+    SymbolImpl* symbol = generator.vm().lookUpPrivateName(protect(static_cast<StringNode*>(node->m_expr)->value()).get());
     ASSERT(symbol);
     ASSERT(!node->m_next);
     return generator.emitDirectGetById(generator.finalDestination(dst), base.get(), generator.parserArena().identifierArena().makeIdentifier(generator.vm(), symbol));
@@ -1852,7 +1852,7 @@ RegisterID* BytecodeIntrinsicNode::emit_intrinsic_putByIdDirectPrivate(BytecodeG
     RefPtr<RegisterID> base = generator.emitNode(node);
     node = node->m_next;
     ASSERT(node->m_expr->isString());
-    SymbolImpl* symbol = generator.vm().lookUpPrivateName(String(static_cast<StringNode*>(node->m_expr)->value()));
+    SymbolImpl* symbol = generator.vm().lookUpPrivateName(protect(static_cast<StringNode*>(node->m_expr)->value()).get());
     ASSERT(symbol);
     node = node->m_next;
     RefPtr<RegisterID> value = generator.emitNode(node);
@@ -6153,7 +6153,7 @@ void ObjectPatternNode::toString(StringBuilder& builder) const
     builder.append('{');
     for (size_t i = 0; i < m_targetPatterns.size(); i++) {
         if (m_targetPatterns[i].wasString)
-            builder.appendQuotedJSONString(String(m_targetPatterns[i].propertyName));
+            builder.appendQuotedJSONString(protect(m_targetPatterns[i].propertyName).get());
         else
             builder.append(StringView { m_targetPatterns[i].propertyName });
         builder.append(':');

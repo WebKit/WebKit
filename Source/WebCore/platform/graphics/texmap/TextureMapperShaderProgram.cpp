@@ -816,7 +816,7 @@ static UTF8CString getProgramLog(GLuint program)
 }
 #endif
 
-TextureMapperShaderProgram::TextureMapperShaderProgram(const String& vertex, const String& fragment)
+TextureMapperShaderProgram::TextureMapperShaderProgram(StringImpl* vertex, StringImpl* fragment)
 {
     m_vertexShader = glCreateShader(GL_VERTEX_SHADER);
     {

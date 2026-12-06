@@ -35,10 +35,10 @@ namespace WebCore {
 template<typename> class ExceptionOr;
 
 struct ApplePayPaymentOrderDetails {
-    String orderTypeIdentifier; // required
-    String orderIdentifier; // required
-    String webServiceURL; // required
-    String authenticationToken; // required
+    RefPtr<StringImpl> orderTypeIdentifier; // required
+    RefPtr<StringImpl> orderIdentifier; // required
+    RefPtr<StringImpl> webServiceURL; // required
+    RefPtr<StringImpl> authenticationToken; // required
 };
 
 ExceptionOr<ApplePayPaymentOrderDetails> convertAndValidate(ApplePayPaymentOrderDetails&&);

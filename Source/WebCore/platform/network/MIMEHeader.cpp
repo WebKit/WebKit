@@ -43,31 +43,31 @@
 
 namespace WebCore {
 
-typedef HashMap<String, String> KeyValueMap;
+typedef HashMap<RefPtr<StringImpl>, RefPtr<StringImpl>> KeyValueMap;
 
 static KeyValueMap retrieveKeyValuePairs(WebCore::SharedBufferChunkReader& buffer)
 {
     KeyValueMap keyValuePairs;
-    String line;
-    String key;
+    RefPtr<StringImpl> line;
+    RefPtr<StringImpl> key;
     StringBuilder value;
-    while (!(line = buffer.nextChunkAsUTF8StringWithLatin1Fallback()).isNull()) {
-        if (line.isEmpty())
+    while ((line = buffer.nextChunkAsUTF8StringWithLatin1Fallback())) {
+        if (isEmpty(line))
             break; // Empty line means end of key/value section.
-        if (line[0] == '\t') {
-            ASSERT(!key.isEmpty());
+        if (codeUnitAt(line, 0) == '\t') {
+            ASSERT(!isEmpty(key));
             value.append(StringView(line).substring(1));
             continue;
         }
         // New key/value, store the previous one if any.
-        if (!key.isEmpty()) {
+        if (!isEmpty(key)) {
             if (keyValuePairs.find(key) != keyValuePairs.end())
                 LOG_ERROR("Key duplicate found in MIME header. Key is '%s', previous value replaced.", makeUTF8CString(key));
-            keyValuePairs.add(key, value.toString().trim(deprecatedIsSpaceOrNewline));
-            key = String();
+            keyValuePairs.add(key, trim(value.toString(), deprecatedIsSpaceOrNewline));
+            key = nullptr;
             value.clear();
         }
-        size_t semicolonIndex = line.find(':');
+        size_t semicolonIndex = find(line, ':');
         if (semicolonIndex == notFound) {
             // This is not a key value pair, ignore.
             continue;
@@ -76,8 +76,8 @@ static KeyValueMap retrieveKeyValuePairs(WebCore::SharedBufferChunkReader& buffe
         value.append(StringView(line).substring(semicolonIndex + 1));
     }
     // Store the last property if there is one.
-    if (!key.isEmpty())
-        keyValuePairs.set(key, value.toString().trim(deprecatedIsSpaceOrNewline));
+    if (!isEmpty(key))
+        keyValuePairs.set(key, trim(value.toString(), deprecatedIsSpaceOrNewline));
     return keyValuePairs;
 }
 
@@ -87,10 +87,10 @@ RefPtr<MIMEHeader> MIMEHeader::parseHeader(SharedBufferChunkReader& buffer)
     KeyValueMap keyValuePairs = retrieveKeyValuePairs(buffer);
     KeyValueMap::iterator mimeParametersIterator = keyValuePairs.find("content-type"_s);
     if (mimeParametersIterator != keyValuePairs.end()) {
-        String contentType, charset, multipartType, endOfPartBoundary;
+        RefPtr<StringImpl> contentType, charset, multipartType, endOfPartBoundary;
         if (auto mimeType = MIMEType::parse(mimeParametersIterator->value)) {
             contentType = mimeType->essence();
-            charset = mimeType->charset().trim(deprecatedIsSpaceOrNewline);
+            charset = trim(mimeType->charset(), deprecatedIsSpaceOrNewline);
             multipartType = mimeType->parameter("type"_s);
             endOfPartBoundary = mimeType->parameter("boundary"_s);
         }
@@ -100,7 +100,7 @@ RefPtr<MIMEHeader> MIMEHeader::parseHeader(SharedBufferChunkReader& buffer)
         else {
             mimeHeader->m_multipartType = multipartType;
             mimeHeader->m_endOfPartBoundary = endOfPartBoundary;
-            if (mimeHeader->m_endOfPartBoundary.isNull()) {
+            if (!mimeHeader->m_endOfPartBoundary) {
                 LOG_ERROR("No boundary found in multipart MIME header.");
                 return nullptr;
             }

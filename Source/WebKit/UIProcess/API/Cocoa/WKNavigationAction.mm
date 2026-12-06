@@ -292,9 +292,9 @@ WK_OBJECT_DEALLOC_ON_MAIN_THREAD(WKNavigationAction);
 - (NSString *)_targetFrameName
 {
     auto& name = _navigationAction->targetFrameName();
-    if (name.isNull())
+    if (!name)
         return nil;
-    return name.createNSString().autorelease();
+    return createNSString(name).autorelease();
 }
 
 - (BOOL)_hasOpener

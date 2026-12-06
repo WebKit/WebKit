@@ -75,13 +75,13 @@ BidiStorageAgent::~BidiStorageAgent() = default;
 // domain in https://httpwg.org/specs/rfc6265.html#storage-model has none.
 static bool isDomainCookie(const WebCore::Cookie& cookie)
 {
-    return cookie.domain.startsWith('.');
+    return startsWith(cookie.domain, '.');
 }
 
-static String domainForCookie(const WebCore::Cookie& cookie)
+static RefPtr<StringImpl> domainForCookie(const WebCore::Cookie& cookie)
 {
     if (isDomainCookie(cookie))
-        return cookie.domain.substring(1);
+        return substring(cookie.domain, 1);
     return cookie.domain;
 }
 
@@ -142,18 +142,18 @@ Ref<ProtocolCookie> BidiStorageAgent::serializeCookie(const WebCore::Cookie& coo
 
 // MARK: Cookie filters.
 
-static std::optional<String> stringMember(const JSON::Object& object, const String& name, bool& isInvalid)
+static std::optional<RefPtr<StringImpl>> stringMember(const JSON::Object& object, StringImpl* name, bool& isInvalid)
 {
     RefPtr value = object.getValue(name);
     if (!value)
         return std::nullopt;
     auto string = value->asString();
-    if (string.isNull())
+    if (!string)
         isInvalid = true;
     return string;
 }
 
-static std::optional<bool> booleanMember(const JSON::Object& object, const String& name, bool& isInvalid)
+static std::optional<bool> booleanMember(const JSON::Object& object, StringImpl* name, bool& isInvalid)
 {
     RefPtr value = object.getValue(name);
     if (!value)
@@ -165,7 +165,7 @@ static std::optional<bool> booleanMember(const JSON::Object& object, const Strin
 }
 
 // A js-uint: an integer from 0 to 2^53 - 1.
-static std::optional<uint64_t> unsignedIntegerMember(const JSON::Object& object, const String& name, bool& isInvalid)
+static std::optional<uint64_t> unsignedIntegerMember(const JSON::Object& object, StringImpl* name, bool& isInvalid)
 {
     RefPtr value = object.getValue(name);
     if (!value)
@@ -184,11 +184,11 @@ static Inspector::Protocol::ErrorStringOr<Vector<uint8_t>> deserializeProtocolBy
     RefPtr object = protocolBytes.asObject();
     SYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!object, InvalidParameter);
 
-    auto type = Inspector::Protocol::WebDriverBidiHelpers::parseEnumValueFromString<BytesValueType>(object->getString("type"_s));
+    auto type = Inspector::Protocol::WebDriverBidiHelpers::parseEnumValueFromString<BytesValueType>(object->getString("type"_si));
     SYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!type, InvalidParameter);
 
-    auto value = object->getString("value"_s);
-    SYNC_FAIL_WITH_PREDEFINED_ERROR_IF(value.isNull(), InvalidParameter);
+    auto value = object->getString("value"_si);
+    SYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!value, InvalidParameter);
 
     switch (*type) {
     case BytesValueType::String:
@@ -211,22 +211,22 @@ Inspector::Protocol::ErrorStringOr<BidiCookieFilter> BidiCookieFilter::fromProto
         return filter;
 
     bool isInvalid = false;
-    filter.name = stringMember(*protocolFilter, "name"_s, isInvalid);
-    filter.domain = stringMember(*protocolFilter, "domain"_s, isInvalid);
-    filter.path = stringMember(*protocolFilter, "path"_s, isInvalid);
-    filter.size = unsignedIntegerMember(*protocolFilter, "size"_s, isInvalid);
-    filter.httpOnly = booleanMember(*protocolFilter, "httpOnly"_s, isInvalid);
-    filter.secure = booleanMember(*protocolFilter, "secure"_s, isInvalid);
-    filter.expiry = unsignedIntegerMember(*protocolFilter, "expiry"_s, isInvalid);
+    filter.name = stringMember(*protocolFilter, "name"_si, isInvalid);
+    filter.domain = stringMember(*protocolFilter, "domain"_si, isInvalid);
+    filter.path = stringMember(*protocolFilter, "path"_si, isInvalid);
+    filter.size = unsignedIntegerMember(*protocolFilter, "size"_si, isInvalid);
+    filter.httpOnly = booleanMember(*protocolFilter, "httpOnly"_si, isInvalid);
+    filter.secure = booleanMember(*protocolFilter, "secure"_si, isInvalid);
+    filter.expiry = unsignedIntegerMember(*protocolFilter, "expiry"_si, isInvalid);
     SYNC_FAIL_WITH_PREDEFINED_ERROR_IF(isInvalid, InvalidParameter);
 
-    if (auto sameSite = stringMember(*protocolFilter, "sameSite"_s, isInvalid)) {
+    if (auto sameSite = stringMember(*protocolFilter, "sameSite"_si, isInvalid)) {
         SYNC_FAIL_WITH_PREDEFINED_ERROR_IF(isInvalid, InvalidParameter);
         filter.sameSite = Inspector::Protocol::WebDriverBidiHelpers::parseEnumValueFromString<CookieSameSitePolicy>(*sameSite);
         SYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!filter.sameSite, InvalidParameter);
     }
 
-    if (RefPtr value = protocolFilter->getValue("value"_s)) {
+    if (RefPtr value = protocolFilter->getValue("value"_si)) {
         auto bytes = deserializeProtocolBytes(*value);
         if (!bytes)
             return makeUnexpected(bytes.error());
@@ -238,13 +238,13 @@ Inspector::Protocol::ErrorStringOr<BidiCookieFilter> BidiCookieFilter::fromProto
 
 bool BidiCookieFilter::matches(const WebCore::Cookie& cookie) const
 {
-    if (name && *name != cookie.name)
+    if (name && !equal(*name, cookie.name))
         return false;
     if (value && *value != utf8Bytes(cookie.value))
         return false;
-    if (domain && *domain != domainForCookie(cookie))
+    if (domain && !equal(*domain, domainForCookie(cookie)))
         return false;
-    if (path && *path != cookie.path)
+    if (path && !equal(*path, cookie.path))
         return false;
     if (size && *size != sizeForCookie(cookie))
         return false;
@@ -277,7 +277,7 @@ Ref<API::HTTPCookieStore> BidiStoragePartition::cookieStore() const
 // Takes the stored cookie, where a domain cookie's domain has a leading dot.
 bool BidiStoragePartition::containsCookie(const WebCore::Cookie& cookie) const
 {
-    if (sourceOriginHost.isNull())
+    if (!sourceOriginHost)
         return true;
 
     auto cookieDomain = domainForCookie(cookie);
@@ -285,9 +285,9 @@ bool BidiStoragePartition::containsCookie(const WebCore::Cookie& cookie) const
         return true;
     if (!isDomainCookie(cookie))
         return false;
-    return sourceOriginHost.length() > cookieDomain.length()
-        && sourceOriginHost.endsWithIgnoringASCIICase(cookieDomain)
-        && sourceOriginHost[sourceOriginHost.length() - cookieDomain.length() - 1] == '.';
+    return length(sourceOriginHost) > length(cookieDomain)
+        && endsWithIgnoringASCIICase(sourceOriginHost, cookieDomain)
+        && codeUnitAt(sourceOriginHost, length(sourceOriginHost) - length(cookieDomain) - 1) == '.';
 }
 
 Inspector::Protocol::ErrorStringOr<BidiStoragePartition> BidiStorageAgent::resolveStoragePartition(const RefPtr<JSON::Object>& partitionSpec)
@@ -299,18 +299,18 @@ Inspector::Protocol::ErrorStringOr<BidiStoragePartition> BidiStorageAgent::resol
     auto partitionKey = PartitionKey::create().release();
 
     if (partitionSpec) {
-        auto type = Inspector::Protocol::WebDriverBidiHelpers::parseEnumValueFromString<Inspector::Protocol::BidiStorage::PartitionDescriptorType>(partitionSpec->getString("type"_s));
+        auto type = Inspector::Protocol::WebDriverBidiHelpers::parseEnumValueFromString<Inspector::Protocol::BidiStorage::PartitionDescriptorType>(partitionSpec->getString("type"_si));
         SYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!type, InvalidParameter);
 
         if (*type == Inspector::Protocol::BidiStorage::PartitionDescriptorType::Context) {
-            RefPtr contextValue = partitionSpec->getValue("context"_s);
+            RefPtr contextValue = partitionSpec->getValue("context"_si);
             SYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!contextValue, InvalidParameter);
             auto context = contextValue->asString();
-            SYNC_FAIL_WITH_PREDEFINED_ERROR_IF(context.isNull(), InvalidParameter);
+            SYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!context, InvalidParameter);
 
             // https://w3c.github.io/webdriver-bidi/#get-a-navigable. The context may be a child frame in another
             // web process with site isolation; the frame's page, and so its data store, is known in the UI process.
-            SYNC_FAIL_WITH_PREDEFINED_ERROR_IF(context.isEmpty(), FrameNotFound);
+            SYNC_FAIL_WITH_PREDEFINED_ERROR_IF(isEmpty(context), FrameNotFound);
             auto handles = session->extractBrowsingContextHandles(context);
             SYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!handles, FrameNotFound);
             // extractBrowsingContextHandles() has already checked that a child frame exists and belongs to the page.
@@ -326,16 +326,16 @@ Inspector::Protocol::ErrorStringOr<BidiStoragePartition> BidiStorageAgent::resol
     // The default values for storage partition key attributes are { userContext: "default" }. There are no
     // required partition key attributes. sourceOrigin has no default: when given, it is kept in the key and
     // limits the partition to that origin's cookies.
-    String userContext = "default"_s;
-    String sourceOrigin;
+    RefPtr<StringImpl> userContext = "default"_si;
+    RefPtr<StringImpl> sourceOrigin;
     if (partitionSpec) {
-        if (RefPtr userContextValue = partitionSpec->getValue("userContext"_s)) {
+        if (RefPtr userContextValue = partitionSpec->getValue("userContext"_si)) {
             userContext = userContextValue->asString();
-            SYNC_FAIL_WITH_PREDEFINED_ERROR_IF(userContext.isNull(), InvalidParameter);
+            SYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!userContext, InvalidParameter);
         }
-        if (RefPtr sourceOriginValue = partitionSpec->getValue("sourceOrigin"_s)) {
+        if (RefPtr sourceOriginValue = partitionSpec->getValue("sourceOrigin"_si)) {
             sourceOrigin = sourceOriginValue->asString();
-            SYNC_FAIL_WITH_PREDEFINED_ERROR_IF(sourceOrigin.isNull(), InvalidParameter);
+            SYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!sourceOrigin, InvalidParameter);
         }
     }
 
@@ -343,8 +343,8 @@ Inspector::Protocol::ErrorStringOr<BidiStoragePartition> BidiStorageAgent::resol
     RefPtr dataStore = browserAgent.dataStoreForUserContext(userContext);
     SYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!dataStore, NoSuchStoragePartition);
 
-    String sourceOriginHost;
-    if (!sourceOrigin.isNull()) {
+    RefPtr<StringImpl> sourceOriginHost;
+    if (sourceOrigin) {
         URL sourceOriginURL { sourceOrigin };
         SYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!sourceOriginURL.isValid() || sourceOriginURL.host().isEmpty(), InvalidParameter, "sourceOrigin is not a valid origin"_s);
         sourceOriginHost = sourceOriginURL.host().toString();
@@ -386,12 +386,12 @@ void BidiStorageAgent::getCookies(RefPtr<JSON::Object>&& optionalFilter, RefPtr<
 }
 
 // WebCore::Cookie keeps the value as a String, which can't round-trip bytes that are not valid UTF-8.
-static std::optional<String> cookieValueFromBytes(std::span<const uint8_t> bytes)
+static std::optional<RefPtr<StringImpl>> cookieValueFromBytes(std::span<const uint8_t> bytes)
 {
     if (bytes.empty())
         return emptyString();
-    auto value = String::fromUTF8(bytes);
-    if (value.isNull())
+    auto value = StringImpl::fromUTF8(bytes);
+    if (!value)
         return std::nullopt;
     return value;
 }
@@ -424,10 +424,10 @@ static WebCore::Cookie::SameSitePolicy webCoreSameSitePolicy(CookieSameSitePolic
 // (https://httpwg.org/specs/rfc6265.html#storage-model, step 6). WebKit stores those with a leading dot.
 // A domain cookie for an IP address only matches that address, so it's stored without the dot.
 // The domain is lowercased, as the Domain attribute is (https://httpwg.org/specs/rfc6265.html#sane-domain).
-static String storedDomainForCookieDomain(const String& domain)
+static RefPtr<StringImpl> storedDomainForCookieDomain(StringImpl* domain)
 {
-    auto lowercaseDomain = domain.convertToASCIILowercase();
-    if (lowercaseDomain.startsWith('.') || URL::hostIsIPAddress(lowercaseDomain))
+    auto lowercaseDomain = convertToASCIILowercase(domain);
+    if (startsWith(lowercaseDomain, '.') || URL::hostIsIPAddress(lowercaseDomain))
         return lowercaseDomain;
     return makeString('.', lowercaseDomain);
 }
@@ -439,18 +439,18 @@ static constexpr Seconds maximumCookieLifetime = 400 * 24_h;
 static Inspector::Protocol::ErrorStringOr<WebCore::Cookie> cookieFromPartialCookie(const JSON::Object& partialCookie)
 {
     bool isInvalid = false;
-    auto name = stringMember(partialCookie, "name"_s, isInvalid);
-    auto domain = stringMember(partialCookie, "domain"_s, isInvalid);
-    auto path = stringMember(partialCookie, "path"_s, isInvalid);
-    auto httpOnly = booleanMember(partialCookie, "httpOnly"_s, isInvalid);
-    auto secure = booleanMember(partialCookie, "secure"_s, isInvalid);
-    auto expiry = unsignedIntegerMember(partialCookie, "expiry"_s, isInvalid);
-    auto sameSite = stringMember(partialCookie, "sameSite"_s, isInvalid);
+    auto name = stringMember(partialCookie, "name"_si, isInvalid);
+    auto domain = stringMember(partialCookie, "domain"_si, isInvalid);
+    auto path = stringMember(partialCookie, "path"_si, isInvalid);
+    auto httpOnly = booleanMember(partialCookie, "httpOnly"_si, isInvalid);
+    auto secure = booleanMember(partialCookie, "secure"_si, isInvalid);
+    auto expiry = unsignedIntegerMember(partialCookie, "expiry"_si, isInvalid);
+    auto sameSite = stringMember(partialCookie, "sameSite"_si, isInvalid);
     SYNC_FAIL_WITH_PREDEFINED_ERROR_IF(isInvalid, InvalidParameter);
     SYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!name, InvalidParameter, "cookie.name is required"_s);
-    SYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!domain || domain->isEmpty(), InvalidParameter, "cookie.domain is required"_s);
+    SYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!domain || isEmpty(*domain), InvalidParameter, "cookie.domain is required"_s);
 
-    RefPtr protocolValue = partialCookie.getValue("value"_s);
+    RefPtr protocolValue = partialCookie.getValue("value"_si);
     SYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!protocolValue, InvalidParameter, "cookie.value is required"_s);
     auto valueBytes = deserializeProtocolBytes(*protocolValue);
     if (!valueBytes)
@@ -464,7 +464,7 @@ static Inspector::Protocol::ErrorStringOr<WebCore::Cookie> cookieFromPartialCook
     cookie.name = WTF::move(*name);
     cookie.value = WTF::move(*value);
     cookie.domain = storedDomainForCookieDomain(*domain);
-    cookie.path = path ? WTF::move(*path) : String("/"_s);
+    cookie.path = path ? WTF::move(*path) : "/"_si;
     cookie.httpOnly = httpOnly.value_or(false);
     cookie.secure = secure.value_or(false);
 

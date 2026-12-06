@@ -1769,8 +1769,8 @@ bool BytecodeGenerator::tryEmitTypeofIsUndefinedForStringComparison(RegisterID* 
         || !m_codeBlock->constantRegister(src2->virtualRegister()).get().isString())
         return false;
 
-    String value = asString(m_codeBlock->constantRegister(src2->virtualRegister()).get())->tryGetValue();
-    if (value != "u"_s)
+    RefPtr<StringImpl> value = asString(m_codeBlock->constantRegister(src2->virtualRegister()).get())->tryGetValue();
+    if (!equal(value, "u"_s))
         return false;
 
     rewind();
@@ -1852,8 +1852,8 @@ RegisterID* BytecodeGenerator::emitBinaryOp(OpcodeID opcodeID, RegisterID* dst, 
                 return false;
             if (!m_codeBlock->constantRegister(src->virtualRegister()).get().isString())
                 return false;
-            String value = asString(m_codeBlock->constantRegister(src->virtualRegister()).get())->tryGetValue();
-            return value.isEmpty();
+            RefPtr<StringImpl> value = asString(m_codeBlock->constantRegister(src->virtualRegister()).get())->tryGetValue();
+            return isEmpty(value);
         };
 
         if (isConstantEmptyString(src1)) {
@@ -1937,43 +1937,43 @@ bool BytecodeGenerator::emitEqualityOpImpl(RegisterID* dst, RegisterID* src1, Re
             && src1->isTemporary()
             && src2->virtualRegister().isConstant()
             && m_codeBlock->constantRegister(src2->virtualRegister()).get().isString()) {
-            String value = asString(m_codeBlock->constantRegister(src2->virtualRegister()).get())->tryGetValue();
-            if (value == "undefined"_s) {
+            RefPtr<StringImpl> value = asString(m_codeBlock->constantRegister(src2->virtualRegister()).get())->tryGetValue();
+            if (equal(value, "undefined"_s)) {
                 rewind();
                 OpTypeofIsUndefined::emit(this, dst, op.m_value);
                 return true;
             }
-            if (value == "boolean"_s) {
+            if (equal(value, "boolean"_s)) {
                 rewind();
                 OpIsBoolean::emit(this, dst, op.m_value);
                 return true;
             }
-            if (value == "number"_s) {
+            if (equal(value, "number"_s)) {
                 rewind();
                 OpIsNumber::emit(this, dst, op.m_value);
                 return true;
             }
-            if (value == "string"_s) {
+            if (equal(value, "string"_s)) {
                 rewind();
                 OpIsCellWithType::emit(this, dst, op.m_value, StringType);
                 return true;
             }
-            if (value == "symbol"_s) {
+            if (equal(value, "symbol"_s)) {
                 rewind();
                 OpIsCellWithType::emit(this, dst, op.m_value, SymbolType);
                 return true;
             }
-            if (value == "bigint"_s) {
+            if (equal(value, "bigint"_s)) {
                 rewind();
                 OpIsCellWithType::emit(this, dst, op.m_value, HeapBigIntType);
                 return true;
             }
-            if (value == "object"_s) {
+            if (equal(value, "object"_s)) {
                 rewind();
                 OpTypeofIsObject::emit(this, dst, op.m_value);
                 return true;
             }
-            if (value == "function"_s) {
+            if (equal(value, "function"_s)) {
                 rewind();
                 OpTypeofIsFunction::emit(this, dst, op.m_value);
                 return true;
@@ -4495,7 +4495,7 @@ void BytecodeGenerator::emitThrowStaticError(ErrorTypeWithExtension errorType, U
     OpThrowStaticError::emit(this, addConstantValue(addStringConstant(message)), errorType);
 }
 
-void BytecodeGenerator::emitThrowStaticError(ErrorTypeWithExtension errorType, const String& message)
+void BytecodeGenerator::emitThrowStaticError(ErrorTypeWithExtension errorType, StringImpl* message)
 {
     emitThrowStaticError(errorType, Identifier::fromString(m_vm, message).impl());
 }
@@ -4515,7 +4515,7 @@ void BytecodeGenerator::emitThrowTypeError(UniquedStringImpl* message)
     emitThrowStaticError(ErrorTypeWithExtension::TypeError, message);
 }
 
-void BytecodeGenerator::emitThrowTypeError(const String& message)
+void BytecodeGenerator::emitThrowTypeError(StringImpl* message)
 {
     emitThrowStaticError(ErrorTypeWithExtension::TypeError, message);
 }
@@ -5207,11 +5207,11 @@ RegisterID* BytecodeGenerator::emitGetTemplateObject(RegisterID* dst, TaggedTemp
     for (; templateString; templateString = templateString->next()) {
         auto* string = templateString->value();
         ASSERT(string->raw());
-        rawStrings.append(String(string->raw()));
+        rawStrings.append(RefPtr<StringImpl> { string->raw() });
         if (!string->cooked())
             cookedStrings.append(std::nullopt);
         else
-            cookedStrings.append(String(string->cooked()));
+            cookedStrings.append(RefPtr<StringImpl> { string->cooked() });
     }
     RegisterID* constant = addTemplateObjectConstant(TemplateObjectDescriptor::create(WTF::move(rawStrings), WTF::move(cookedStrings)), taggedTemplate->endOffset());
     if (!dst)

@@ -107,7 +107,7 @@ WebKitCredential* webkit_credential_new(const gchar* username, const gchar* pass
     g_return_val_if_fail(username, 0);
     g_return_val_if_fail(password, 0);
 
-    return webkitCredentialCreate(WebCore::Credential(String::fromUTF8(username), String::fromUTF8(password), toWebCoreCredentialPersistence(persistence)));
+    return webkitCredentialCreate(WebCore::Credential(StringImpl::fromUTF8(username), StringImpl::fromUTF8(password), toWebCoreCredentialPersistence(persistence)));
 }
 
 /**
@@ -132,7 +132,7 @@ WebKitCredential* webkit_credential_new_for_certificate_pin(const gchar* pin, We
         persistence = WEBKIT_CREDENTIAL_PERSISTENCE_FOR_SESSION;
     }
 
-    return webkitCredentialCreate(WebCore::Credential(emptyString(), String::fromUTF8(pin), toWebCoreCredentialPersistence(persistence)));
+    return webkitCredentialCreate(WebCore::Credential(emptyString(), StringImpl::fromUTF8(pin), toWebCoreCredentialPersistence(persistence)));
 }
 
 /**

@@ -306,13 +306,13 @@ public:
     ~BidiBrowsingContextFrontendDispatcher();
     WTF_MAKE_NONCOPYABLE(BidiBrowsingContextFrontendDispatcher);
     WTF_MAKE_NONMOVABLE(BidiBrowsingContextFrontendDispatcher);
-    void navigationStarted(const String& context, Nullable<String>&& navigation, double timestamp, const String& url);
-    void navigationFailed(const String& context, Nullable<String>&& navigation, double timestamp, const String& url);
-    void fragmentNavigated(const String& context, Nullable<String>&& navigation, double timestamp, const String& url);
-    void domContentLoaded(const String& context, Nullable<String>&& navigation, double timestamp, const String& url);
-    void load(const String& context, Nullable<String>&& navigation, double timestamp, const String& url);
-    void contextCreated(const String& context, const String& url, Nullable<String>&& originalOpener, std::optional<Nullable<String>>&& opt_parent, Nullable<Ref<JSON::ArrayOf<Protocol::BidiBrowsingContext::Info>>>&& children, const String& clientWindow, const String& userContext);
-    void contextDestroyed(const String& context, const String& url, Nullable<String>&& originalOpener, std::optional<Nullable<String>>&& opt_parent, Nullable<Ref<JSON::ArrayOf<Protocol::BidiBrowsingContext::Info>>>&& children, const String& clientWindow, const String& userContext);
+    void navigationStarted(StringImpl* context, Nullable<RefPtr<StringImpl>>&& navigation, double timestamp, StringImpl* url);
+    void navigationFailed(StringImpl* context, Nullable<RefPtr<StringImpl>>&& navigation, double timestamp, StringImpl* url);
+    void fragmentNavigated(StringImpl* context, Nullable<RefPtr<StringImpl>>&& navigation, double timestamp, StringImpl* url);
+    void domContentLoaded(StringImpl* context, Nullable<RefPtr<StringImpl>>&& navigation, double timestamp, StringImpl* url);
+    void load(StringImpl* context, Nullable<RefPtr<StringImpl>>&& navigation, double timestamp, StringImpl* url);
+    void contextCreated(StringImpl* context, StringImpl* url, Nullable<RefPtr<StringImpl>>&& originalOpener, std::optional<Nullable<RefPtr<StringImpl>>>&& opt_parent, Nullable<Ref<JSON::ArrayOf<Protocol::BidiBrowsingContext::Info>>>&& children, StringImpl* clientWindow, StringImpl* userContext);
+    void contextDestroyed(StringImpl* context, StringImpl* url, Nullable<RefPtr<StringImpl>>&& originalOpener, std::optional<Nullable<RefPtr<StringImpl>>>&& opt_parent, Nullable<Ref<JSON::ArrayOf<Protocol::BidiBrowsingContext::Info>>>&& children, StringImpl* clientWindow, StringImpl* userContext);
 private:
     const CheckedRef<FrontendRouter> m_frontendRouter;
 };
@@ -324,8 +324,8 @@ public:
     ~DatabaseFrontendDispatcher();
     WTF_MAKE_NONCOPYABLE(DatabaseFrontendDispatcher);
     WTF_MAKE_NONMOVABLE(DatabaseFrontendDispatcher);
-    void didExecuteNullableParameters(Nullable<Ref<JSON::ArrayOf<String>>>&& columnNames, Nullable<String>&& notes, Nullable<double>&& timestamp, Nullable<Ref<JSON::Object>>&& values, Nullable<Ref<JSON::Value>>&& payload, Nullable<Ref<Protocol::Database::Error>>&& sqlError, Nullable<String>&& screenColor, Nullable<Ref<Protocol::Database::ColorList>>&& alternateColors, Nullable<String>&& printColor);
-    void didExecuteOptionalNullableParameters(std::optional<Nullable<Ref<JSON::ArrayOf<String>>>>&& opt_columnNames, std::optional<Nullable<String>>&& opt_notes, std::optional<Nullable<double>>&& opt_timestamp, std::optional<Nullable<Ref<JSON::Object>>>&& opt_values, std::optional<Nullable<Ref<JSON::Value>>>&& opt_payload, std::optional<Nullable<Ref<Protocol::Database::Error>>>&& opt_sqlError, std::optional<Nullable<String>>&& opt_screenColor, std::optional<Nullable<Ref<Protocol::Database::ColorList>>>&& opt_alternateColors, std::optional<Nullable<String>>&& opt_printColor);
+    void didExecuteNullableParameters(Nullable<Ref<JSON::ArrayOf<RefPtr<StringImpl>>>>&& columnNames, Nullable<RefPtr<StringImpl>>&& notes, Nullable<double>&& timestamp, Nullable<Ref<JSON::Object>>&& values, Nullable<Ref<JSON::Value>>&& payload, Nullable<Ref<Protocol::Database::Error>>&& sqlError, Nullable<RefPtr<StringImpl>>&& screenColor, Nullable<Ref<Protocol::Database::ColorList>>&& alternateColors, Nullable<RefPtr<StringImpl>>&& printColor);
+    void didExecuteOptionalNullableParameters(std::optional<Nullable<Ref<JSON::ArrayOf<RefPtr<StringImpl>>>>>&& opt_columnNames, std::optional<Nullable<RefPtr<StringImpl>>>&& opt_notes, std::optional<Nullable<double>>&& opt_timestamp, std::optional<Nullable<Ref<JSON::Object>>>&& opt_values, std::optional<Nullable<Ref<JSON::Value>>>&& opt_payload, std::optional<Nullable<Ref<Protocol::Database::Error>>>&& opt_sqlError, std::optional<Nullable<RefPtr<StringImpl>>>&& opt_screenColor, std::optional<Nullable<Ref<Protocol::Database::ColorList>>>&& opt_alternateColors, std::optional<Nullable<RefPtr<StringImpl>>>&& opt_printColor);
 private:
     const CheckedRef<FrontendRouter> m_frontendRouter;
 };
@@ -374,143 +374,143 @@ BidiBrowsingContextFrontendDispatcher::BidiBrowsingContextFrontendDispatcher(Fro
 
 BidiBrowsingContextFrontendDispatcher::~BidiBrowsingContextFrontendDispatcher() = default;
 
-void BidiBrowsingContextFrontendDispatcher::navigationStarted(const String& context, Nullable<String>&& navigation, double timestamp, const String& url)
+void BidiBrowsingContextFrontendDispatcher::navigationStarted(StringImpl* context, Nullable<RefPtr<StringImpl>>&& navigation, double timestamp, StringImpl* url)
 {
     auto protocol_jsonMessage = JSON::Object::create();
-    protocol_jsonMessage->setString("method"_s, "BidiBrowsingContext.navigationStarted"_s);
+    protocol_jsonMessage->setString("method"_si, "BidiBrowsingContext.navigationStarted"_si);
     auto protocol_paramsObject = JSON::Object::create();
-    protocol_paramsObject->setString("context"_s, context);
+    protocol_paramsObject->setString("context"_si, context);
     if (std::holds_alternative<NullTag>(navigation))
-        protocol_paramsObject->setValue("navigation"_s, JSON::Value::null());
+        protocol_paramsObject->setValue("navigation"_si, JSON::Value::null());
     else
-        protocol_paramsObject->setString("navigation"_s, std::get<String>(WTF::move(navigation)));
-    protocol_paramsObject->setDouble("timestamp"_s, timestamp);
-    protocol_paramsObject->setString("url"_s, url);
-    protocol_jsonMessage->setObject("params"_s, WTF::move(protocol_paramsObject));
+        protocol_paramsObject->setString("navigation"_si, std::get<RefPtr<StringImpl>>(WTF::move(navigation)));
+    protocol_paramsObject->setDouble("timestamp"_si, timestamp);
+    protocol_paramsObject->setString("url"_si, url);
+    protocol_jsonMessage->setObject("params"_si, WTF::move(protocol_paramsObject));
 
     m_frontendRouter->sendEvent(protocol_jsonMessage->toJSONString());
 }
 
-void BidiBrowsingContextFrontendDispatcher::navigationFailed(const String& context, Nullable<String>&& navigation, double timestamp, const String& url)
+void BidiBrowsingContextFrontendDispatcher::navigationFailed(StringImpl* context, Nullable<RefPtr<StringImpl>>&& navigation, double timestamp, StringImpl* url)
 {
     auto protocol_jsonMessage = JSON::Object::create();
-    protocol_jsonMessage->setString("method"_s, "BidiBrowsingContext.navigationFailed"_s);
+    protocol_jsonMessage->setString("method"_si, "BidiBrowsingContext.navigationFailed"_si);
     auto protocol_paramsObject = JSON::Object::create();
-    protocol_paramsObject->setString("context"_s, context);
+    protocol_paramsObject->setString("context"_si, context);
     if (std::holds_alternative<NullTag>(navigation))
-        protocol_paramsObject->setValue("navigation"_s, JSON::Value::null());
+        protocol_paramsObject->setValue("navigation"_si, JSON::Value::null());
     else
-        protocol_paramsObject->setString("navigation"_s, std::get<String>(WTF::move(navigation)));
-    protocol_paramsObject->setDouble("timestamp"_s, timestamp);
-    protocol_paramsObject->setString("url"_s, url);
-    protocol_jsonMessage->setObject("params"_s, WTF::move(protocol_paramsObject));
+        protocol_paramsObject->setString("navigation"_si, std::get<RefPtr<StringImpl>>(WTF::move(navigation)));
+    protocol_paramsObject->setDouble("timestamp"_si, timestamp);
+    protocol_paramsObject->setString("url"_si, url);
+    protocol_jsonMessage->setObject("params"_si, WTF::move(protocol_paramsObject));
 
     m_frontendRouter->sendEvent(protocol_jsonMessage->toJSONString());
 }
 
-void BidiBrowsingContextFrontendDispatcher::fragmentNavigated(const String& context, Nullable<String>&& navigation, double timestamp, const String& url)
+void BidiBrowsingContextFrontendDispatcher::fragmentNavigated(StringImpl* context, Nullable<RefPtr<StringImpl>>&& navigation, double timestamp, StringImpl* url)
 {
     auto protocol_jsonMessage = JSON::Object::create();
-    protocol_jsonMessage->setString("method"_s, "BidiBrowsingContext.fragmentNavigated"_s);
+    protocol_jsonMessage->setString("method"_si, "BidiBrowsingContext.fragmentNavigated"_si);
     auto protocol_paramsObject = JSON::Object::create();
-    protocol_paramsObject->setString("context"_s, context);
+    protocol_paramsObject->setString("context"_si, context);
     if (std::holds_alternative<NullTag>(navigation))
-        protocol_paramsObject->setValue("navigation"_s, JSON::Value::null());
+        protocol_paramsObject->setValue("navigation"_si, JSON::Value::null());
     else
-        protocol_paramsObject->setString("navigation"_s, std::get<String>(WTF::move(navigation)));
-    protocol_paramsObject->setDouble("timestamp"_s, timestamp);
-    protocol_paramsObject->setString("url"_s, url);
-    protocol_jsonMessage->setObject("params"_s, WTF::move(protocol_paramsObject));
+        protocol_paramsObject->setString("navigation"_si, std::get<RefPtr<StringImpl>>(WTF::move(navigation)));
+    protocol_paramsObject->setDouble("timestamp"_si, timestamp);
+    protocol_paramsObject->setString("url"_si, url);
+    protocol_jsonMessage->setObject("params"_si, WTF::move(protocol_paramsObject));
 
     m_frontendRouter->sendEvent(protocol_jsonMessage->toJSONString());
 }
 
-void BidiBrowsingContextFrontendDispatcher::domContentLoaded(const String& context, Nullable<String>&& navigation, double timestamp, const String& url)
+void BidiBrowsingContextFrontendDispatcher::domContentLoaded(StringImpl* context, Nullable<RefPtr<StringImpl>>&& navigation, double timestamp, StringImpl* url)
 {
     auto protocol_jsonMessage = JSON::Object::create();
-    protocol_jsonMessage->setString("method"_s, "BidiBrowsingContext.domContentLoaded"_s);
+    protocol_jsonMessage->setString("method"_si, "BidiBrowsingContext.domContentLoaded"_si);
     auto protocol_paramsObject = JSON::Object::create();
-    protocol_paramsObject->setString("context"_s, context);
+    protocol_paramsObject->setString("context"_si, context);
     if (std::holds_alternative<NullTag>(navigation))
-        protocol_paramsObject->setValue("navigation"_s, JSON::Value::null());
+        protocol_paramsObject->setValue("navigation"_si, JSON::Value::null());
     else
-        protocol_paramsObject->setString("navigation"_s, std::get<String>(WTF::move(navigation)));
-    protocol_paramsObject->setDouble("timestamp"_s, timestamp);
-    protocol_paramsObject->setString("url"_s, url);
-    protocol_jsonMessage->setObject("params"_s, WTF::move(protocol_paramsObject));
+        protocol_paramsObject->setString("navigation"_si, std::get<RefPtr<StringImpl>>(WTF::move(navigation)));
+    protocol_paramsObject->setDouble("timestamp"_si, timestamp);
+    protocol_paramsObject->setString("url"_si, url);
+    protocol_jsonMessage->setObject("params"_si, WTF::move(protocol_paramsObject));
 
     m_frontendRouter->sendEvent(protocol_jsonMessage->toJSONString());
 }
 
-void BidiBrowsingContextFrontendDispatcher::load(const String& context, Nullable<String>&& navigation, double timestamp, const String& url)
+void BidiBrowsingContextFrontendDispatcher::load(StringImpl* context, Nullable<RefPtr<StringImpl>>&& navigation, double timestamp, StringImpl* url)
 {
     auto protocol_jsonMessage = JSON::Object::create();
-    protocol_jsonMessage->setString("method"_s, "BidiBrowsingContext.load"_s);
+    protocol_jsonMessage->setString("method"_si, "BidiBrowsingContext.load"_si);
     auto protocol_paramsObject = JSON::Object::create();
-    protocol_paramsObject->setString("context"_s, context);
+    protocol_paramsObject->setString("context"_si, context);
     if (std::holds_alternative<NullTag>(navigation))
-        protocol_paramsObject->setValue("navigation"_s, JSON::Value::null());
+        protocol_paramsObject->setValue("navigation"_si, JSON::Value::null());
     else
-        protocol_paramsObject->setString("navigation"_s, std::get<String>(WTF::move(navigation)));
-    protocol_paramsObject->setDouble("timestamp"_s, timestamp);
-    protocol_paramsObject->setString("url"_s, url);
-    protocol_jsonMessage->setObject("params"_s, WTF::move(protocol_paramsObject));
+        protocol_paramsObject->setString("navigation"_si, std::get<RefPtr<StringImpl>>(WTF::move(navigation)));
+    protocol_paramsObject->setDouble("timestamp"_si, timestamp);
+    protocol_paramsObject->setString("url"_si, url);
+    protocol_jsonMessage->setObject("params"_si, WTF::move(protocol_paramsObject));
 
     m_frontendRouter->sendEvent(protocol_jsonMessage->toJSONString());
 }
 
-void BidiBrowsingContextFrontendDispatcher::contextCreated(const String& context, const String& url, Nullable<String>&& originalOpener, std::optional<Nullable<String>>&& opt_parent, Nullable<Ref<JSON::ArrayOf<Protocol::BidiBrowsingContext::Info>>>&& children, const String& clientWindow, const String& userContext)
+void BidiBrowsingContextFrontendDispatcher::contextCreated(StringImpl* context, StringImpl* url, Nullable<RefPtr<StringImpl>>&& originalOpener, std::optional<Nullable<RefPtr<StringImpl>>>&& opt_parent, Nullable<Ref<JSON::ArrayOf<Protocol::BidiBrowsingContext::Info>>>&& children, StringImpl* clientWindow, StringImpl* userContext)
 {
     auto protocol_jsonMessage = JSON::Object::create();
-    protocol_jsonMessage->setString("method"_s, "BidiBrowsingContext.contextCreated"_s);
+    protocol_jsonMessage->setString("method"_si, "BidiBrowsingContext.contextCreated"_si);
     auto protocol_paramsObject = JSON::Object::create();
-    protocol_paramsObject->setString("context"_s, context);
-    protocol_paramsObject->setString("url"_s, url);
+    protocol_paramsObject->setString("context"_si, context);
+    protocol_paramsObject->setString("url"_si, url);
     if (std::holds_alternative<NullTag>(originalOpener))
-        protocol_paramsObject->setValue("originalOpener"_s, JSON::Value::null());
+        protocol_paramsObject->setValue("originalOpener"_si, JSON::Value::null());
     else
-        protocol_paramsObject->setString("originalOpener"_s, std::get<String>(WTF::move(originalOpener)));
+        protocol_paramsObject->setString("originalOpener"_si, std::get<RefPtr<StringImpl>>(WTF::move(originalOpener)));
     if (!!opt_parent) {
         if (std::holds_alternative<NullTag>(*opt_parent))
-            protocol_paramsObject->setValue("parent"_s, JSON::Value::null());
+            protocol_paramsObject->setValue("parent"_si, JSON::Value::null());
         else
-            protocol_paramsObject->setString("parent"_s, std::get<String>(WTF::move(*opt_parent)));
+            protocol_paramsObject->setString("parent"_si, std::get<RefPtr<StringImpl>>(WTF::move(*opt_parent)));
     }
     if (std::holds_alternative<NullTag>(children))
-        protocol_paramsObject->setValue("children"_s, JSON::Value::null());
+        protocol_paramsObject->setValue("children"_si, JSON::Value::null());
     else
-        protocol_paramsObject->setArray("children"_s, std::get<Ref<JSON::ArrayOf<Protocol::BidiBrowsingContext::Info>>>(WTF::move(children)));
-    protocol_paramsObject->setString("clientWindow"_s, clientWindow);
-    protocol_paramsObject->setString("userContext"_s, userContext);
-    protocol_jsonMessage->setObject("params"_s, WTF::move(protocol_paramsObject));
+        protocol_paramsObject->setArray("children"_si, std::get<Ref<JSON::ArrayOf<Protocol::BidiBrowsingContext::Info>>>(WTF::move(children)));
+    protocol_paramsObject->setString("clientWindow"_si, clientWindow);
+    protocol_paramsObject->setString("userContext"_si, userContext);
+    protocol_jsonMessage->setObject("params"_si, WTF::move(protocol_paramsObject));
 
     m_frontendRouter->sendEvent(protocol_jsonMessage->toJSONString());
 }
 
-void BidiBrowsingContextFrontendDispatcher::contextDestroyed(const String& context, const String& url, Nullable<String>&& originalOpener, std::optional<Nullable<String>>&& opt_parent, Nullable<Ref<JSON::ArrayOf<Protocol::BidiBrowsingContext::Info>>>&& children, const String& clientWindow, const String& userContext)
+void BidiBrowsingContextFrontendDispatcher::contextDestroyed(StringImpl* context, StringImpl* url, Nullable<RefPtr<StringImpl>>&& originalOpener, std::optional<Nullable<RefPtr<StringImpl>>>&& opt_parent, Nullable<Ref<JSON::ArrayOf<Protocol::BidiBrowsingContext::Info>>>&& children, StringImpl* clientWindow, StringImpl* userContext)
 {
     auto protocol_jsonMessage = JSON::Object::create();
-    protocol_jsonMessage->setString("method"_s, "BidiBrowsingContext.contextDestroyed"_s);
+    protocol_jsonMessage->setString("method"_si, "BidiBrowsingContext.contextDestroyed"_si);
     auto protocol_paramsObject = JSON::Object::create();
-    protocol_paramsObject->setString("context"_s, context);
-    protocol_paramsObject->setString("url"_s, url);
+    protocol_paramsObject->setString("context"_si, context);
+    protocol_paramsObject->setString("url"_si, url);
     if (std::holds_alternative<NullTag>(originalOpener))
-        protocol_paramsObject->setValue("originalOpener"_s, JSON::Value::null());
+        protocol_paramsObject->setValue("originalOpener"_si, JSON::Value::null());
     else
-        protocol_paramsObject->setString("originalOpener"_s, std::get<String>(WTF::move(originalOpener)));
+        protocol_paramsObject->setString("originalOpener"_si, std::get<RefPtr<StringImpl>>(WTF::move(originalOpener)));
     if (!!opt_parent) {
         if (std::holds_alternative<NullTag>(*opt_parent))
-            protocol_paramsObject->setValue("parent"_s, JSON::Value::null());
+            protocol_paramsObject->setValue("parent"_si, JSON::Value::null());
         else
-            protocol_paramsObject->setString("parent"_s, std::get<String>(WTF::move(*opt_parent)));
+            protocol_paramsObject->setString("parent"_si, std::get<RefPtr<StringImpl>>(WTF::move(*opt_parent)));
     }
     if (std::holds_alternative<NullTag>(children))
-        protocol_paramsObject->setValue("children"_s, JSON::Value::null());
+        protocol_paramsObject->setValue("children"_si, JSON::Value::null());
     else
-        protocol_paramsObject->setArray("children"_s, std::get<Ref<JSON::ArrayOf<Protocol::BidiBrowsingContext::Info>>>(WTF::move(children)));
-    protocol_paramsObject->setString("clientWindow"_s, clientWindow);
-    protocol_paramsObject->setString("userContext"_s, userContext);
-    protocol_jsonMessage->setObject("params"_s, WTF::move(protocol_paramsObject));
+        protocol_paramsObject->setArray("children"_si, std::get<Ref<JSON::ArrayOf<Protocol::BidiBrowsingContext::Info>>>(WTF::move(children)));
+    protocol_paramsObject->setString("clientWindow"_si, clientWindow);
+    protocol_paramsObject->setString("userContext"_si, userContext);
+    protocol_jsonMessage->setObject("params"_si, WTF::move(protocol_paramsObject));
 
     m_frontendRouter->sendEvent(protocol_jsonMessage->toJSONString());
 }
@@ -519,112 +519,112 @@ DatabaseFrontendDispatcher::DatabaseFrontendDispatcher(FrontendRouter& frontendR
 
 DatabaseFrontendDispatcher::~DatabaseFrontendDispatcher() = default;
 
-void DatabaseFrontendDispatcher::didExecuteNullableParameters(Nullable<Ref<JSON::ArrayOf<String>>>&& columnNames, Nullable<String>&& notes, Nullable<double>&& timestamp, Nullable<Ref<JSON::Object>>&& values, Nullable<Ref<JSON::Value>>&& payload, Nullable<Ref<Protocol::Database::Error>>&& sqlError, Nullable<String>&& screenColor, Nullable<Ref<Protocol::Database::ColorList>>&& alternateColors, Nullable<String>&& printColor)
+void DatabaseFrontendDispatcher::didExecuteNullableParameters(Nullable<Ref<JSON::ArrayOf<RefPtr<StringImpl>>>>&& columnNames, Nullable<RefPtr<StringImpl>>&& notes, Nullable<double>&& timestamp, Nullable<Ref<JSON::Object>>&& values, Nullable<Ref<JSON::Value>>&& payload, Nullable<Ref<Protocol::Database::Error>>&& sqlError, Nullable<RefPtr<StringImpl>>&& screenColor, Nullable<Ref<Protocol::Database::ColorList>>&& alternateColors, Nullable<RefPtr<StringImpl>>&& printColor)
 {
     auto protocol_jsonMessage = JSON::Object::create();
-    protocol_jsonMessage->setString("method"_s, "Database.didExecuteNullableParameters"_s);
+    protocol_jsonMessage->setString("method"_si, "Database.didExecuteNullableParameters"_si);
     auto protocol_paramsObject = JSON::Object::create();
     if (std::holds_alternative<NullTag>(columnNames))
-        protocol_paramsObject->setValue("columnNames"_s, JSON::Value::null());
+        protocol_paramsObject->setValue("columnNames"_si, JSON::Value::null());
     else
-        protocol_paramsObject->setArray("columnNames"_s, std::get<Ref<JSON::ArrayOf<String>>>(WTF::move(columnNames)));
+        protocol_paramsObject->setArray("columnNames"_si, std::get<Ref<JSON::ArrayOf<RefPtr<StringImpl>>>>(WTF::move(columnNames)));
     if (std::holds_alternative<NullTag>(notes))
-        protocol_paramsObject->setValue("notes"_s, JSON::Value::null());
+        protocol_paramsObject->setValue("notes"_si, JSON::Value::null());
     else
-        protocol_paramsObject->setString("notes"_s, std::get<String>(WTF::move(notes)));
+        protocol_paramsObject->setString("notes"_si, std::get<RefPtr<StringImpl>>(WTF::move(notes)));
     if (std::holds_alternative<NullTag>(timestamp))
-        protocol_paramsObject->setValue("timestamp"_s, JSON::Value::null());
+        protocol_paramsObject->setValue("timestamp"_si, JSON::Value::null());
     else
-        protocol_paramsObject->setDouble("timestamp"_s, std::get<double>(WTF::move(timestamp)));
+        protocol_paramsObject->setDouble("timestamp"_si, std::get<double>(WTF::move(timestamp)));
     if (std::holds_alternative<NullTag>(values))
-        protocol_paramsObject->setValue("values"_s, JSON::Value::null());
+        protocol_paramsObject->setValue("values"_si, JSON::Value::null());
     else
-        protocol_paramsObject->setObject("values"_s, std::get<Ref<JSON::Object>>(WTF::move(values)));
+        protocol_paramsObject->setObject("values"_si, std::get<Ref<JSON::Object>>(WTF::move(values)));
     if (std::holds_alternative<NullTag>(payload))
-        protocol_paramsObject->setValue("payload"_s, JSON::Value::null());
+        protocol_paramsObject->setValue("payload"_si, JSON::Value::null());
     else
-        protocol_paramsObject->setValue("payload"_s, std::get<Ref<JSON::Value>>(WTF::move(payload)));
+        protocol_paramsObject->setValue("payload"_si, std::get<Ref<JSON::Value>>(WTF::move(payload)));
     if (std::holds_alternative<NullTag>(sqlError))
-        protocol_paramsObject->setValue("sqlError"_s, JSON::Value::null());
+        protocol_paramsObject->setValue("sqlError"_si, JSON::Value::null());
     else
-        protocol_paramsObject->setObject("sqlError"_s, std::get<Ref<Protocol::Database::Error>>(WTF::move(sqlError)));
+        protocol_paramsObject->setObject("sqlError"_si, std::get<Ref<Protocol::Database::Error>>(WTF::move(sqlError)));
     if (std::holds_alternative<NullTag>(screenColor))
-        protocol_paramsObject->setValue("screenColor"_s, JSON::Value::null());
+        protocol_paramsObject->setValue("screenColor"_si, JSON::Value::null());
     else
-        protocol_paramsObject->setString("screenColor"_s, std::get<String>(WTF::move(screenColor)));
+        protocol_paramsObject->setString("screenColor"_si, std::get<RefPtr<StringImpl>>(WTF::move(screenColor)));
     if (std::holds_alternative<NullTag>(alternateColors))
-        protocol_paramsObject->setValue("alternateColors"_s, JSON::Value::null());
+        protocol_paramsObject->setValue("alternateColors"_si, JSON::Value::null());
     else
-        protocol_paramsObject->setArray("alternateColors"_s, std::get<Ref<Protocol::Database::ColorList>>(WTF::move(alternateColors)));
+        protocol_paramsObject->setArray("alternateColors"_si, std::get<Ref<Protocol::Database::ColorList>>(WTF::move(alternateColors)));
     if (std::holds_alternative<NullTag>(printColor))
-        protocol_paramsObject->setValue("printColor"_s, JSON::Value::null());
+        protocol_paramsObject->setValue("printColor"_si, JSON::Value::null());
     else
-        protocol_paramsObject->setString("printColor"_s, std::get<String>(WTF::move(printColor)));
-    protocol_jsonMessage->setObject("params"_s, WTF::move(protocol_paramsObject));
+        protocol_paramsObject->setString("printColor"_si, std::get<RefPtr<StringImpl>>(WTF::move(printColor)));
+    protocol_jsonMessage->setObject("params"_si, WTF::move(protocol_paramsObject));
 
     m_frontendRouter->sendEvent(protocol_jsonMessage->toJSONString());
 }
 
-void DatabaseFrontendDispatcher::didExecuteOptionalNullableParameters(std::optional<Nullable<Ref<JSON::ArrayOf<String>>>>&& opt_columnNames, std::optional<Nullable<String>>&& opt_notes, std::optional<Nullable<double>>&& opt_timestamp, std::optional<Nullable<Ref<JSON::Object>>>&& opt_values, std::optional<Nullable<Ref<JSON::Value>>>&& opt_payload, std::optional<Nullable<Ref<Protocol::Database::Error>>>&& opt_sqlError, std::optional<Nullable<String>>&& opt_screenColor, std::optional<Nullable<Ref<Protocol::Database::ColorList>>>&& opt_alternateColors, std::optional<Nullable<String>>&& opt_printColor)
+void DatabaseFrontendDispatcher::didExecuteOptionalNullableParameters(std::optional<Nullable<Ref<JSON::ArrayOf<RefPtr<StringImpl>>>>>&& opt_columnNames, std::optional<Nullable<RefPtr<StringImpl>>>&& opt_notes, std::optional<Nullable<double>>&& opt_timestamp, std::optional<Nullable<Ref<JSON::Object>>>&& opt_values, std::optional<Nullable<Ref<JSON::Value>>>&& opt_payload, std::optional<Nullable<Ref<Protocol::Database::Error>>>&& opt_sqlError, std::optional<Nullable<RefPtr<StringImpl>>>&& opt_screenColor, std::optional<Nullable<Ref<Protocol::Database::ColorList>>>&& opt_alternateColors, std::optional<Nullable<RefPtr<StringImpl>>>&& opt_printColor)
 {
     auto protocol_jsonMessage = JSON::Object::create();
-    protocol_jsonMessage->setString("method"_s, "Database.didExecuteOptionalNullableParameters"_s);
+    protocol_jsonMessage->setString("method"_si, "Database.didExecuteOptionalNullableParameters"_si);
     auto protocol_paramsObject = JSON::Object::create();
     if (!!opt_columnNames) {
         if (std::holds_alternative<NullTag>(*opt_columnNames))
-            protocol_paramsObject->setValue("columnNames"_s, JSON::Value::null());
+            protocol_paramsObject->setValue("columnNames"_si, JSON::Value::null());
         else
-            protocol_paramsObject->setArray("columnNames"_s, std::get<Ref<JSON::ArrayOf<String>>>(WTF::move(*opt_columnNames)));
+            protocol_paramsObject->setArray("columnNames"_si, std::get<Ref<JSON::ArrayOf<RefPtr<StringImpl>>>>(WTF::move(*opt_columnNames)));
     }
     if (!!opt_notes) {
         if (std::holds_alternative<NullTag>(*opt_notes))
-            protocol_paramsObject->setValue("notes"_s, JSON::Value::null());
+            protocol_paramsObject->setValue("notes"_si, JSON::Value::null());
         else
-            protocol_paramsObject->setString("notes"_s, std::get<String>(WTF::move(*opt_notes)));
+            protocol_paramsObject->setString("notes"_si, std::get<RefPtr<StringImpl>>(WTF::move(*opt_notes)));
     }
     if (!!opt_timestamp) {
         if (std::holds_alternative<NullTag>(*opt_timestamp))
-            protocol_paramsObject->setValue("timestamp"_s, JSON::Value::null());
+            protocol_paramsObject->setValue("timestamp"_si, JSON::Value::null());
         else
-            protocol_paramsObject->setDouble("timestamp"_s, std::get<double>(WTF::move(*opt_timestamp)));
+            protocol_paramsObject->setDouble("timestamp"_si, std::get<double>(WTF::move(*opt_timestamp)));
     }
     if (!!opt_values) {
         if (std::holds_alternative<NullTag>(*opt_values))
-            protocol_paramsObject->setValue("values"_s, JSON::Value::null());
+            protocol_paramsObject->setValue("values"_si, JSON::Value::null());
         else
-            protocol_paramsObject->setObject("values"_s, std::get<Ref<JSON::Object>>(WTF::move(*opt_values)));
+            protocol_paramsObject->setObject("values"_si, std::get<Ref<JSON::Object>>(WTF::move(*opt_values)));
     }
     if (!!opt_payload) {
         if (std::holds_alternative<NullTag>(*opt_payload))
-            protocol_paramsObject->setValue("payload"_s, JSON::Value::null());
+            protocol_paramsObject->setValue("payload"_si, JSON::Value::null());
         else
-            protocol_paramsObject->setValue("payload"_s, std::get<Ref<JSON::Value>>(WTF::move(*opt_payload)));
+            protocol_paramsObject->setValue("payload"_si, std::get<Ref<JSON::Value>>(WTF::move(*opt_payload)));
     }
     if (!!opt_sqlError) {
         if (std::holds_alternative<NullTag>(*opt_sqlError))
-            protocol_paramsObject->setValue("sqlError"_s, JSON::Value::null());
+            protocol_paramsObject->setValue("sqlError"_si, JSON::Value::null());
         else
-            protocol_paramsObject->setObject("sqlError"_s, std::get<Ref<Protocol::Database::Error>>(WTF::move(*opt_sqlError)));
+            protocol_paramsObject->setObject("sqlError"_si, std::get<Ref<Protocol::Database::Error>>(WTF::move(*opt_sqlError)));
     }
     if (!!opt_screenColor) {
         if (std::holds_alternative<NullTag>(*opt_screenColor))
-            protocol_paramsObject->setValue("screenColor"_s, JSON::Value::null());
+            protocol_paramsObject->setValue("screenColor"_si, JSON::Value::null());
         else
-            protocol_paramsObject->setString("screenColor"_s, std::get<String>(WTF::move(*opt_screenColor)));
+            protocol_paramsObject->setString("screenColor"_si, std::get<RefPtr<StringImpl>>(WTF::move(*opt_screenColor)));
     }
     if (!!opt_alternateColors) {
         if (std::holds_alternative<NullTag>(*opt_alternateColors))
-            protocol_paramsObject->setValue("alternateColors"_s, JSON::Value::null());
+            protocol_paramsObject->setValue("alternateColors"_si, JSON::Value::null());
         else
-            protocol_paramsObject->setArray("alternateColors"_s, std::get<Ref<Protocol::Database::ColorList>>(WTF::move(*opt_alternateColors)));
+            protocol_paramsObject->setArray("alternateColors"_si, std::get<Ref<Protocol::Database::ColorList>>(WTF::move(*opt_alternateColors)));
     }
     if (!!opt_printColor) {
         if (std::holds_alternative<NullTag>(*opt_printColor))
-            protocol_paramsObject->setValue("printColor"_s, JSON::Value::null());
+            protocol_paramsObject->setValue("printColor"_si, JSON::Value::null());
         else
-            protocol_paramsObject->setString("printColor"_s, std::get<String>(WTF::move(*opt_printColor)));
+            protocol_paramsObject->setString("printColor"_si, std::get<RefPtr<StringImpl>>(WTF::move(*opt_printColor)));
     }
-    protocol_jsonMessage->setObject("params"_s, WTF::move(protocol_paramsObject));
+    protocol_jsonMessage->setObject("params"_si, WTF::move(protocol_paramsObject));
 
     m_frontendRouter->sendEvent(protocol_jsonMessage->toJSONString());
 }
@@ -691,18 +691,18 @@ class Error;
 
 // Typedefs.
 namespace BidiBrowser {
-using ClientWindow = String;
-using UserContext = String;
+using ClientWindow = RefPtr<StringImpl>;
+using UserContext = RefPtr<StringImpl>;
 } // BidiBrowser
 
 namespace BidiBrowsingContext {
-using BrowsingContext = String;
-using NavigationID = String;
+using BrowsingContext = RefPtr<StringImpl>;
+using NavigationID = RefPtr<StringImpl>;
 } // BidiBrowsingContext
 
 namespace Database {
-using PrimaryColors = String;
-using ColorList = JSON::ArrayOf<String>;
+using PrimaryColors = RefPtr<StringImpl>;
+using ColorList = JSON::ArrayOf<RefPtr<StringImpl>>;
 } // Database
 // End of typedefs.
 
@@ -747,59 +747,59 @@ public:
         friend class Info;
     public:
 
-        Builder<STATE | ContextSet>& setContext(const String& in_context)
+        Builder<STATE | ContextSet>& setContext(StringImpl* in_context)
         {
             static_assert(!(STATE & ContextSet), "property context already set");
-            Ref { *m_result }->setString("context"_s, in_context);
+            Ref { *m_result }->setString("context"_si, in_context);
             return castState<ContextSet>();
         }
 
-        Builder<STATE | UrlSet>& setUrl(const String& in_url)
+        Builder<STATE | UrlSet>& setUrl(StringImpl* in_url)
         {
             static_assert(!(STATE & UrlSet), "property url already set");
-            Ref { *m_result }->setString("url"_s, in_url);
+            Ref { *m_result }->setString("url"_si, in_url);
             return castState<UrlSet>();
         }
 
-        Builder<STATE | OriginalOpenerSet>& setOriginalOpener(const String& in_originalOpener)
+        Builder<STATE | OriginalOpenerSet>& setOriginalOpener(StringImpl* in_originalOpener)
         {
             static_assert(!(STATE & OriginalOpenerSet), "property originalOpener already set");
-            Ref { *m_result }->setString("originalOpener"_s, in_originalOpener);
+            Ref { *m_result }->setString("originalOpener"_si, in_originalOpener);
             return castState<OriginalOpenerSet>();
         }
 
         Builder<STATE | OriginalOpenerSet>& setOriginalOpenerIsNull()
         {
             static_assert(!(STATE & OriginalOpenerSet), "property originalOpener already set");
-            Ref { *m_result }->setValue("originalOpener"_s, JSON::Value::null());
+            Ref { *m_result }->setValue("originalOpener"_si, JSON::Value::null());
             return castState<OriginalOpenerSet>();
         }
 
         Builder<STATE | ChildrenSet>& setChildren(Ref<JSON::ArrayOf<Protocol::BidiBrowsingContext::Info>>&& in_children)
         {
             static_assert(!(STATE & ChildrenSet), "property children already set");
-            Ref { *m_result }->setArray("children"_s, WTF::move(in_children));
+            Ref { *m_result }->setArray("children"_si, WTF::move(in_children));
             return castState<ChildrenSet>();
         }
 
         Builder<STATE | ChildrenSet>& setChildrenIsNull()
         {
             static_assert(!(STATE & ChildrenSet), "property children already set");
-            Ref { *m_result }->setValue("children"_s, JSON::Value::null());
+            Ref { *m_result }->setValue("children"_si, JSON::Value::null());
             return castState<ChildrenSet>();
         }
 
-        Builder<STATE | ClientWindowSet>& setClientWindow(const String& in_clientWindow)
+        Builder<STATE | ClientWindowSet>& setClientWindow(StringImpl* in_clientWindow)
         {
             static_assert(!(STATE & ClientWindowSet), "property clientWindow already set");
-            Ref { *m_result }->setString("clientWindow"_s, in_clientWindow);
+            Ref { *m_result }->setString("clientWindow"_si, in_clientWindow);
             return castState<ClientWindowSet>();
         }
 
-        Builder<STATE | UserContextSet>& setUserContext(const String& in_userContext)
+        Builder<STATE | UserContextSet>& setUserContext(StringImpl* in_userContext)
         {
             static_assert(!(STATE & UserContextSet), "property userContext already set");
-            Ref { *m_result }->setString("userContext"_s, in_userContext);
+            Ref { *m_result }->setString("userContext"_si, in_userContext);
             return castState<UserContextSet>();
         }
 
@@ -832,34 +832,34 @@ public:
         return Builder<NoFieldsSet>(adoptRef(*new Info));
     }
 
-    void setOriginalOpener(const String& in_opt_originalOpener)
+    void setOriginalOpener(StringImpl* in_opt_originalOpener)
     {
-        JSON::ObjectBase::setString("originalOpener"_s, in_opt_originalOpener);
+        JSON::ObjectBase::setString("originalOpener"_si, in_opt_originalOpener);
     }
 
     void setOriginalOpenerIsNull()
     {
-        JSON::ObjectBase::setValue("originalOpener"_s, JSON::Value::null());
+        JSON::ObjectBase::setValue("originalOpener"_si, JSON::Value::null());
     }
 
     void setChildren(Ref<JSON::ArrayOf<Protocol::BidiBrowsingContext::Info>>&& in_opt_children)
     {
-        JSON::ObjectBase::setArray("children"_s, WTF::move(in_opt_children));
+        JSON::ObjectBase::setArray("children"_si, WTF::move(in_opt_children));
     }
 
     void setChildrenIsNull()
     {
-        JSON::ObjectBase::setValue("children"_s, JSON::Value::null());
+        JSON::ObjectBase::setValue("children"_si, JSON::Value::null());
     }
 
-    void setParent(const String& in_opt_parent)
+    void setParent(StringImpl* in_opt_parent)
     {
-        JSON::ObjectBase::setString("parent"_s, in_opt_parent);
+        JSON::ObjectBase::setString("parent"_si, in_opt_parent);
     }
 
     void setParentIsNull()
     {
-        JSON::ObjectBase::setValue("parent"_s, JSON::Value::null());
+        JSON::ObjectBase::setValue("parent"_si, JSON::Value::null());
     }
 };
 
@@ -902,17 +902,17 @@ public:
         friend class Error;
     public:
 
-        Builder<STATE | MessageSet>& setMessage(const String& in_message)
+        Builder<STATE | MessageSet>& setMessage(StringImpl* in_message)
         {
             static_assert(!(STATE & MessageSet), "property message already set");
-            Ref { *m_result }->setString("message"_s, in_message);
+            Ref { *m_result }->setString("message"_si, in_message);
             return castState<MessageSet>();
         }
 
         Builder<STATE | CodeSet>& setCode(int in_code)
         {
             static_assert(!(STATE & CodeSet), "property code already set");
-            Ref { *m_result }->setInteger("code"_s, in_code);
+            Ref { *m_result }->setInteger("code"_si, in_code);
             return castState<CodeSet>();
         }
 
@@ -1260,13 +1260,13 @@ using namespace Inspector;
     THROW_EXCEPTION_FOR_REQUIRED_PARAMETER(url, @"url");
 
     auto protocol_jsonMessage = JSON::Object::create();
-    protocol_jsonMessage->setString("method"_s, "BidiBrowsingContext.navigationStarted"_s);
+    protocol_jsonMessage->setString("method"_si, "BidiBrowsingContext.navigationStarted"_si);
     auto protocol_paramsObject = JSON::Object::create();
-    protocol_paramsObject->setString("context"_s, context);
-    protocol_paramsObject->setString("navigation"_s, navigation);
-    protocol_paramsObject->setDouble("timestamp"_s, timestamp);
-    protocol_paramsObject->setString("url"_s, url);
-    protocol_jsonMessage->setObject("params"_s, WTF::move(protocol_paramsObject));
+    protocol_paramsObject->setString("context"_si, StringImpl::create(context).get());
+    protocol_paramsObject->setString("navigation"_si, StringImpl::create(navigation).get());
+    protocol_paramsObject->setDouble("timestamp"_si, timestamp);
+    protocol_paramsObject->setString("url"_si, StringImpl::create(url).get());
+    protocol_jsonMessage->setObject("params"_si, WTF::move(protocol_paramsObject));
     router.sendEvent(protocol_jsonMessage->toJSONString());
 }
 
@@ -1279,13 +1279,13 @@ using namespace Inspector;
     THROW_EXCEPTION_FOR_REQUIRED_PARAMETER(url, @"url");
 
     auto protocol_jsonMessage = JSON::Object::create();
-    protocol_jsonMessage->setString("method"_s, "BidiBrowsingContext.navigationFailed"_s);
+    protocol_jsonMessage->setString("method"_si, "BidiBrowsingContext.navigationFailed"_si);
     auto protocol_paramsObject = JSON::Object::create();
-    protocol_paramsObject->setString("context"_s, context);
-    protocol_paramsObject->setString("navigation"_s, navigation);
-    protocol_paramsObject->setDouble("timestamp"_s, timestamp);
-    protocol_paramsObject->setString("url"_s, url);
-    protocol_jsonMessage->setObject("params"_s, WTF::move(protocol_paramsObject));
+    protocol_paramsObject->setString("context"_si, StringImpl::create(context).get());
+    protocol_paramsObject->setString("navigation"_si, StringImpl::create(navigation).get());
+    protocol_paramsObject->setDouble("timestamp"_si, timestamp);
+    protocol_paramsObject->setString("url"_si, StringImpl::create(url).get());
+    protocol_jsonMessage->setObject("params"_si, WTF::move(protocol_paramsObject));
     router.sendEvent(protocol_jsonMessage->toJSONString());
 }
 
@@ -1298,13 +1298,13 @@ using namespace Inspector;
     THROW_EXCEPTION_FOR_REQUIRED_PARAMETER(url, @"url");
 
     auto protocol_jsonMessage = JSON::Object::create();
-    protocol_jsonMessage->setString("method"_s, "BidiBrowsingContext.fragmentNavigated"_s);
+    protocol_jsonMessage->setString("method"_si, "BidiBrowsingContext.fragmentNavigated"_si);
     auto protocol_paramsObject = JSON::Object::create();
-    protocol_paramsObject->setString("context"_s, context);
-    protocol_paramsObject->setString("navigation"_s, navigation);
-    protocol_paramsObject->setDouble("timestamp"_s, timestamp);
-    protocol_paramsObject->setString("url"_s, url);
-    protocol_jsonMessage->setObject("params"_s, WTF::move(protocol_paramsObject));
+    protocol_paramsObject->setString("context"_si, StringImpl::create(context).get());
+    protocol_paramsObject->setString("navigation"_si, StringImpl::create(navigation).get());
+    protocol_paramsObject->setDouble("timestamp"_si, timestamp);
+    protocol_paramsObject->setString("url"_si, StringImpl::create(url).get());
+    protocol_jsonMessage->setObject("params"_si, WTF::move(protocol_paramsObject));
     router.sendEvent(protocol_jsonMessage->toJSONString());
 }
 
@@ -1317,13 +1317,13 @@ using namespace Inspector;
     THROW_EXCEPTION_FOR_REQUIRED_PARAMETER(url, @"url");
 
     auto protocol_jsonMessage = JSON::Object::create();
-    protocol_jsonMessage->setString("method"_s, "BidiBrowsingContext.domContentLoaded"_s);
+    protocol_jsonMessage->setString("method"_si, "BidiBrowsingContext.domContentLoaded"_si);
     auto protocol_paramsObject = JSON::Object::create();
-    protocol_paramsObject->setString("context"_s, context);
-    protocol_paramsObject->setString("navigation"_s, navigation);
-    protocol_paramsObject->setDouble("timestamp"_s, timestamp);
-    protocol_paramsObject->setString("url"_s, url);
-    protocol_jsonMessage->setObject("params"_s, WTF::move(protocol_paramsObject));
+    protocol_paramsObject->setString("context"_si, StringImpl::create(context).get());
+    protocol_paramsObject->setString("navigation"_si, StringImpl::create(navigation).get());
+    protocol_paramsObject->setDouble("timestamp"_si, timestamp);
+    protocol_paramsObject->setString("url"_si, StringImpl::create(url).get());
+    protocol_jsonMessage->setObject("params"_si, WTF::move(protocol_paramsObject));
     router.sendEvent(protocol_jsonMessage->toJSONString());
 }
 
@@ -1336,13 +1336,13 @@ using namespace Inspector;
     THROW_EXCEPTION_FOR_REQUIRED_PARAMETER(url, @"url");
 
     auto protocol_jsonMessage = JSON::Object::create();
-    protocol_jsonMessage->setString("method"_s, "BidiBrowsingContext.load"_s);
+    protocol_jsonMessage->setString("method"_si, "BidiBrowsingContext.load"_si);
     auto protocol_paramsObject = JSON::Object::create();
-    protocol_paramsObject->setString("context"_s, context);
-    protocol_paramsObject->setString("navigation"_s, navigation);
-    protocol_paramsObject->setDouble("timestamp"_s, timestamp);
-    protocol_paramsObject->setString("url"_s, url);
-    protocol_jsonMessage->setObject("params"_s, WTF::move(protocol_paramsObject));
+    protocol_paramsObject->setString("context"_si, StringImpl::create(context).get());
+    protocol_paramsObject->setString("navigation"_si, StringImpl::create(navigation).get());
+    protocol_paramsObject->setDouble("timestamp"_si, timestamp);
+    protocol_paramsObject->setString("url"_si, StringImpl::create(url).get());
+    protocol_jsonMessage->setObject("params"_si, WTF::move(protocol_paramsObject));
     router.sendEvent(protocol_jsonMessage->toJSONString());
 }
 
@@ -1360,17 +1360,17 @@ using namespace Inspector;
     THROW_EXCEPTION_FOR_BAD_OPTIONAL_PARAMETER(parent, @"parent");
 
     auto protocol_jsonMessage = JSON::Object::create();
-    protocol_jsonMessage->setString("method"_s, "BidiBrowsingContext.contextCreated"_s);
+    protocol_jsonMessage->setString("method"_si, "BidiBrowsingContext.contextCreated"_si);
     auto protocol_paramsObject = JSON::Object::create();
-    protocol_paramsObject->setString("context"_s, context);
-    protocol_paramsObject->setString("url"_s, url);
-    protocol_paramsObject->setString("originalOpener"_s, originalOpener);
+    protocol_paramsObject->setString("context"_si, StringImpl::create(context).get());
+    protocol_paramsObject->setString("url"_si, StringImpl::create(url).get());
+    protocol_paramsObject->setString("originalOpener"_si, StringImpl::create(originalOpener).get());
     if (parent)
-        protocol_paramsObject->setString("parent"_s, (*parent));
-    protocol_paramsObject->setArray("children"_s, toJSONObjectArray(children));
-    protocol_paramsObject->setString("clientWindow"_s, clientWindow);
-    protocol_paramsObject->setString("userContext"_s, userContext);
-    protocol_jsonMessage->setObject("params"_s, WTF::move(protocol_paramsObject));
+        protocol_paramsObject->setString("parent"_si, StringImpl::create((*parent)).get());
+    protocol_paramsObject->setArray("children"_si, toJSONObjectArray(children));
+    protocol_paramsObject->setString("clientWindow"_si, StringImpl::create(clientWindow).get());
+    protocol_paramsObject->setString("userContext"_si, StringImpl::create(userContext).get());
+    protocol_jsonMessage->setObject("params"_si, WTF::move(protocol_paramsObject));
     router.sendEvent(protocol_jsonMessage->toJSONString());
 }
 
@@ -1388,17 +1388,17 @@ using namespace Inspector;
     THROW_EXCEPTION_FOR_BAD_OPTIONAL_PARAMETER(parent, @"parent");
 
     auto protocol_jsonMessage = JSON::Object::create();
-    protocol_jsonMessage->setString("method"_s, "BidiBrowsingContext.contextDestroyed"_s);
+    protocol_jsonMessage->setString("method"_si, "BidiBrowsingContext.contextDestroyed"_si);
     auto protocol_paramsObject = JSON::Object::create();
-    protocol_paramsObject->setString("context"_s, context);
-    protocol_paramsObject->setString("url"_s, url);
-    protocol_paramsObject->setString("originalOpener"_s, originalOpener);
+    protocol_paramsObject->setString("context"_si, StringImpl::create(context).get());
+    protocol_paramsObject->setString("url"_si, StringImpl::create(url).get());
+    protocol_paramsObject->setString("originalOpener"_si, StringImpl::create(originalOpener).get());
     if (parent)
-        protocol_paramsObject->setString("parent"_s, (*parent));
-    protocol_paramsObject->setArray("children"_s, toJSONObjectArray(children));
-    protocol_paramsObject->setString("clientWindow"_s, clientWindow);
-    protocol_paramsObject->setString("userContext"_s, userContext);
-    protocol_jsonMessage->setObject("params"_s, WTF::move(protocol_paramsObject));
+        protocol_paramsObject->setString("parent"_si, StringImpl::create((*parent)).get());
+    protocol_paramsObject->setArray("children"_si, toJSONObjectArray(children));
+    protocol_paramsObject->setString("clientWindow"_si, StringImpl::create(clientWindow).get());
+    protocol_paramsObject->setString("userContext"_si, StringImpl::create(userContext).get());
+    protocol_jsonMessage->setObject("params"_si, WTF::move(protocol_paramsObject));
     router.sendEvent(protocol_jsonMessage->toJSONString());
 }
 
@@ -1433,18 +1433,18 @@ using namespace Inspector;
     THROW_EXCEPTION_FOR_REQUIRED_PARAMETER(printColor, @"printColor");
 
     auto protocol_jsonMessage = JSON::Object::create();
-    protocol_jsonMessage->setString("method"_s, "Database.didExecuteNullableParameters"_s);
+    protocol_jsonMessage->setString("method"_si, "Database.didExecuteNullableParameters"_si);
     auto protocol_paramsObject = JSON::Object::create();
-    protocol_paramsObject->setArray("columnNames"_s, toJSONStringArray(columnNames));
-    protocol_paramsObject->setString("notes"_s, notes);
-    protocol_paramsObject->setDouble("timestamp"_s, timestamp);
-    protocol_paramsObject->setObject("values"_s, [values toJSONObject]);
-    protocol_paramsObject->setValue("payload"_s, [payload toJSONObject]);
-    protocol_paramsObject->setObject("sqlError"_s, [sqlError toJSONObject]);
-    protocol_paramsObject->setString("screenColor"_s, screenColor);
-    protocol_paramsObject->setArray("alternateColors"_s, toJSONStringArray(alternateColors));
-    protocol_paramsObject->setString("printColor"_s, printColor);
-    protocol_jsonMessage->setObject("params"_s, WTF::move(protocol_paramsObject));
+    protocol_paramsObject->setArray("columnNames"_si, toJSONStringArray(columnNames));
+    protocol_paramsObject->setString("notes"_si, StringImpl::create(notes).get());
+    protocol_paramsObject->setDouble("timestamp"_si, timestamp);
+    protocol_paramsObject->setObject("values"_si, [values toJSONObject]);
+    protocol_paramsObject->setValue("payload"_si, [payload toJSONObject]);
+    protocol_paramsObject->setObject("sqlError"_si, [sqlError toJSONObject]);
+    protocol_paramsObject->setString("screenColor"_si, StringImpl::create(screenColor).get());
+    protocol_paramsObject->setArray("alternateColors"_si, toJSONStringArray(alternateColors));
+    protocol_paramsObject->setString("printColor"_si, StringImpl::create(printColor).get());
+    protocol_jsonMessage->setObject("params"_si, WTF::move(protocol_paramsObject));
     router.sendEvent(protocol_jsonMessage->toJSONString());
 }
 
@@ -1462,27 +1462,27 @@ using namespace Inspector;
     THROW_EXCEPTION_FOR_BAD_OPTIONAL_PARAMETER(printColor, @"printColor");
 
     auto protocol_jsonMessage = JSON::Object::create();
-    protocol_jsonMessage->setString("method"_s, "Database.didExecuteOptionalNullableParameters"_s);
+    protocol_jsonMessage->setString("method"_si, "Database.didExecuteOptionalNullableParameters"_si);
     auto protocol_paramsObject = JSON::Object::create();
     if (columnNames)
-        protocol_paramsObject->setArray("columnNames"_s, toJSONStringArray((*columnNames)));
+        protocol_paramsObject->setArray("columnNames"_si, toJSONStringArray((*columnNames)));
     if (notes)
-        protocol_paramsObject->setString("notes"_s, (*notes));
+        protocol_paramsObject->setString("notes"_si, StringImpl::create((*notes)).get());
     if (timestamp)
-        protocol_paramsObject->setDouble("timestamp"_s, (*timestamp));
+        protocol_paramsObject->setDouble("timestamp"_si, (*timestamp));
     if (values)
-        protocol_paramsObject->setObject("values"_s, [(*values) toJSONObject]);
+        protocol_paramsObject->setObject("values"_si, [(*values) toJSONObject]);
     if (payload)
-        protocol_paramsObject->setValue("payload"_s, [(*payload) toJSONObject]);
+        protocol_paramsObject->setValue("payload"_si, [(*payload) toJSONObject]);
     if (sqlError)
-        protocol_paramsObject->setObject("sqlError"_s, [(*sqlError) toJSONObject]);
+        protocol_paramsObject->setObject("sqlError"_si, [(*sqlError) toJSONObject]);
     if (screenColor)
-        protocol_paramsObject->setString("screenColor"_s, (*screenColor));
+        protocol_paramsObject->setString("screenColor"_si, StringImpl::create((*screenColor)).get());
     if (alternateColors)
-        protocol_paramsObject->setArray("alternateColors"_s, toJSONStringArray((*alternateColors)));
+        protocol_paramsObject->setArray("alternateColors"_si, toJSONStringArray((*alternateColors)));
     if (printColor)
-        protocol_paramsObject->setString("printColor"_s, (*printColor));
-    protocol_jsonMessage->setObject("params"_s, WTF::move(protocol_paramsObject));
+        protocol_paramsObject->setString("printColor"_si, StringImpl::create((*printColor)).get());
+    protocol_jsonMessage->setObject("params"_si, WTF::move(protocol_paramsObject));
     router.sendEvent(protocol_jsonMessage->toJSONString());
 }
 
@@ -1660,7 +1660,7 @@ __attribute__((visibility ("default")))
 namespace Inspector {
 
 template<typename ObjCEnumType>
-std::optional<ObjCEnumType> fromProtocolString(const String& value);
+std::optional<ObjCEnumType> fromProtocolString(StringImpl* value);
 
 
 

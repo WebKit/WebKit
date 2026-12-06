@@ -62,10 +62,10 @@ public:
     void setCanMakePayments(bool canMakePayments) { m_canMakePayments = canMakePayments; }
     void setCanMakePaymentsWithActiveCard(bool canMakePaymentsWithActiveCard) { m_canMakePaymentsWithActiveCard = canMakePaymentsWithActiveCard; }
     void setShippingAddress(MockPaymentAddress&& shippingAddress) { m_shippingAddress = WTF::move(shippingAddress); }
-    void changeShippingOption(String&& shippingOption);
+    void changeShippingOption(RefPtr<StringImpl>&& shippingOption);
     void changePaymentMethod(ApplePayPaymentMethod&&);
 #if ENABLE(APPLE_PAY_COUPON_CODE)
-    void changeCouponCode(String&& couponCode);
+    void changeCouponCode(RefPtr<StringImpl>&& couponCode);
 #endif
     void acceptPayment();
     void cancelPayment();
@@ -73,7 +73,7 @@ public:
     void addSetupFeature(ApplePaySetupFeatureState, ApplePaySetupFeatureType, bool supportsInstallments);
 
 #if ENABLE(APPLE_PAY_REFERENCE_SESSION)
-    void setReferenceSessionToken(String&& token) { m_referenceSessionToken = WTF::move(token); }
+    void setReferenceSessionToken(RefPtr<StringImpl>&& token) { m_referenceSessionToken = WTF::move(token); }
     const ApplePayReferenceRequest& referenceSessionRequest() const LIFETIME_BOUND { return m_referenceSessionRequest; }
     bool referenceSessionShouldDiscloseCapability() const { return m_referenceSessionShouldDiscloseCapability; }
 #endif
@@ -84,7 +84,7 @@ public:
     const Vector<ApplePayLineItem>& lineItems() const LIFETIME_BOUND { return m_lineItems; }
     const Vector<MockPaymentError>& errors() const LIFETIME_BOUND { return m_errors; }
     const Vector<ApplePayShippingMethod>& shippingMethods() const LIFETIME_BOUND { return m_shippingMethods; }
-    const Vector<String>& supportedCountries() const LIFETIME_BOUND { return m_supportedCountries; }
+    const Vector<RefPtr<StringImpl>>& supportedCountries() const LIFETIME_BOUND { return m_supportedCountries; }
     const MockPaymentContactFields& requiredBillingContactFields() const LIFETIME_BOUND { return m_requiredBillingContactFields; }
     const MockPaymentContactFields& requiredShippingContactFields() const LIFETIME_BOUND { return m_requiredShippingContactFields; }
 
@@ -94,7 +94,7 @@ public:
 
 #if ENABLE(APPLE_PAY_COUPON_CODE)
     std::optional<bool> supportsCouponCode() const { return m_supportsCouponCode; }
-    const String& couponCode() const LIFETIME_BOUND { return m_couponCode; }
+    const RefPtr<StringImpl>& couponCode() const LIFETIME_BOUND { return m_couponCode; }
 #endif
 
 #if ENABLE(APPLE_PAY_SHIPPING_CONTACT_EDITING_MODE)
@@ -126,7 +126,7 @@ public:
 #endif
 
 #if ENABLE(APPLE_PAY_MERCHANT_CATEGORY_CODE)
-    const String& merchantCategoryCode() const LIFETIME_BOUND { return m_merchantCategoryCode; }
+    const RefPtr<StringImpl>& merchantCategoryCode() const LIFETIME_BOUND { return m_merchantCategoryCode; }
 #endif
 
 #if ENABLE(APPLE_PAY_DELEGATED_REQUEST)
@@ -138,10 +138,10 @@ public:
 private:
     explicit MockPaymentCoordinator(Page&);
 
-    std::optional<String> validatedPaymentNetwork(const String&) const final;
+    std::optional<RefPtr<StringImpl>> validatedPaymentNetwork(StringImpl*) const final;
     bool canMakePayments() final;
-    void canMakePaymentsWithActiveCard(const String&, const String&, CompletionHandler<void(bool)>&&) final;
-    void openPaymentSetup(const String&, const String&, CompletionHandler<void(bool)>&&) final;
+    void canMakePaymentsWithActiveCard(StringImpl*, StringImpl*, CompletionHandler<void(bool)>&&) final;
+    void openPaymentSetup(StringImpl*, StringImpl*, CompletionHandler<void(bool)>&&) final;
     bool showPaymentUI(const URL&, const Vector<URL>&, const ApplePaySessionPaymentRequest&) final;
     void completeMerchantValidation(const PaymentMerchantSession&) final;
     void completeShippingMethodSelection(std::optional<ApplePayShippingMethodUpdate>&&) final;
@@ -159,7 +159,7 @@ private:
     void getSetupFeatures(const ApplePaySetupConfiguration&, const URL&, CompletionHandler<void(Vector<Ref<ApplePaySetupFeature>>&&)>&&) final;
     void beginApplePaySetup(const ApplePaySetupConfiguration&, const URL&, Vector<Ref<ApplePaySetupFeature>>&&, CompletionHandler<void(bool)>&&) final;
 #if ENABLE(APPLE_PAY_REFERENCE_SESSION)
-    void prepareReferenceSession(const ApplePayReferenceRequest&, bool shouldDiscloseCapability, CompletionHandler<void(std::optional<String>&&)>&&) final;
+    void prepareReferenceSession(const ApplePayReferenceRequest&, bool shouldDiscloseCapability, CompletionHandler<void(std::optional<RefPtr<StringImpl>>&&)>&&) final;
 #endif
 
     void dispatchIfShowing(Function<void()>&&);
@@ -171,7 +171,7 @@ private:
     bool m_canMakePayments { true };
     bool m_canMakePaymentsWithActiveCard { true };
 #if ENABLE(APPLE_PAY_REFERENCE_SESSION)
-    String m_referenceSessionToken;
+    RefPtr<StringImpl> m_referenceSessionToken;
     ApplePayReferenceRequest m_referenceSessionRequest;
     bool m_referenceSessionShouldDiscloseCapability { false };
 #endif
@@ -180,8 +180,8 @@ private:
     Vector<ApplePayLineItem> m_lineItems;
     Vector<MockPaymentError> m_errors;
     Vector<ApplePayShippingMethod> m_shippingMethods;
-    Vector<String> m_supportedCountries;
-    HashSet<String, ASCIICaseInsensitiveHash> m_availablePaymentNetworks;
+    Vector<RefPtr<StringImpl>> m_supportedCountries;
+    HashSet<RefPtr<StringImpl>, ASCIICaseInsensitiveHash> m_availablePaymentNetworks;
     MockPaymentContactFields m_requiredBillingContactFields;
     MockPaymentContactFields m_requiredShippingContactFields;
 #if ENABLE(APPLE_PAY_INSTALLMENTS)
@@ -189,7 +189,7 @@ private:
 #endif
 #if ENABLE(APPLE_PAY_COUPON_CODE)
     std::optional<bool> m_supportsCouponCode;
-    String m_couponCode;
+    RefPtr<StringImpl> m_couponCode;
 #endif
 #if ENABLE(APPLE_PAY_SHIPPING_CONTACT_EDITING_MODE)
     std::optional<ApplePayShippingContactEditingMode> m_shippingContactEditingMode;
@@ -222,7 +222,7 @@ private:
 #endif
 
 #if ENABLE(APPLE_PAY_MERCHANT_CATEGORY_CODE)
-    String m_merchantCategoryCode;
+    RefPtr<StringImpl> m_merchantCategoryCode;
 #endif
 
 #if ENABLE(APPLE_PAY_DELEGATED_REQUEST)

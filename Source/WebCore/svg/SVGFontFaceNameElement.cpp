@@ -43,7 +43,7 @@ Ref<SVGFontFaceNameElement> SVGFontFaceNameElement::create(const QualifiedName& 
 
 Ref<CSSFontFaceSrcLocalValue> SVGFontFaceNameElement::createSrcValue() const
 {
-    return CSSFontFaceSrcLocalValue::create(AtomString { attributeWithoutSynchronization(SVGNames::nameAttr) });
+    return CSSFontFaceSrcLocalValue::create(RefPtr { attributeWithoutSynchronization(SVGNames::nameAttr) });
 }
 
 }

@@ -48,7 +48,7 @@ struct BidiStoragePartition {
     Ref<Inspector::Protocol::BidiStorage::PartitionKey> partitionKey;
     // The host of a storageKey descriptor's sourceOrigin, or null. WebKit keeps one cookie store
     // per user context, so a sourceOrigin limits the partition to the cookies that domain-match it.
-    String sourceOriginHost;
+    RefPtr<StringImpl> sourceOriginHost;
 
     Ref<API::HTTPCookieStore> cookieStore() const;
     bool containsCookie(const WebCore::Cookie&) const;
@@ -62,10 +62,10 @@ struct BidiCookieFilter {
     // https://w3c.github.io/webdriver-bidi/#match-cookie
     bool matches(const WebCore::Cookie&) const;
 
-    std::optional<String> name;
+    std::optional<RefPtr<StringImpl>> name;
     std::optional<Vector<uint8_t>> value;
-    std::optional<String> domain;
-    std::optional<String> path;
+    std::optional<RefPtr<StringImpl>> domain;
+    std::optional<RefPtr<StringImpl>> path;
     std::optional<uint64_t> size;
     std::optional<bool> httpOnly;
     std::optional<bool> secure;

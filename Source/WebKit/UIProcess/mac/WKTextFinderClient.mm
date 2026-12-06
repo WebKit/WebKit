@@ -71,7 +71,7 @@ public:
     }
 
 private:
-    void didFindStringMatches(WebPageProxy* page, const String&, const Vector<Vector<WebCore::IntRect>>& matchRects, int32_t) override
+    void didFindStringMatches(WebPageProxy* page, StringImpl*, const Vector<Vector<WebCore::IntRect>>& matchRects, int32_t) override
     {
         [m_textFinderClient didFindStringMatchesWithRects:matchRects didWrapAround:NO];
     }
@@ -81,14 +81,14 @@ private:
         [m_textFinderClient didGetImageForMatchResult:image];
     }
 
-    void didFindString(WebPageProxy*, const String&, const Vector<WebCore::IntRect>& matchRects, uint32_t, int32_t, bool didWrapAround) override
+    void didFindString(WebPageProxy*, StringImpl*, const Vector<WebCore::IntRect>& matchRects, uint32_t, int32_t, bool didWrapAround) override
     {
         // NSTextFinder asked for one match and only looks at the first one, so return just the match
         // that was found, however many there are.
         [m_textFinderClient didFindSelectedMatchWithRects:matchRects didWrapAround:didWrapAround];
     }
 
-    void didFailToFindString(WebPageProxy*, const String& string) override
+    void didFailToFindString(WebPageProxy*, StringImpl* string) override
     {
         [m_textFinderClient didFindStringMatchesWithRects:{ } didWrapAround:NO];
     }
@@ -208,7 +208,7 @@ private:
         if ([match isKindOfClass:WKTextFinderMatch.class] && ![(WKTextFinderMatch *)match representsSelection])
             matchIndices.append([(WKTextFinderMatch *)match index]);
     }
-    protect(_page)->replaceMatches(WTF::move(matchIndices), replacementText, selectionOnly, [collector = makeBlockPtr(resultCollector)] (uint64_t numberOfReplacements) {
+    protect(_page)->replaceMatches(WTF::move(matchIndices), StringImpl::create(replacementText).get(), selectionOnly, [collector = makeBlockPtr(resultCollector)] (uint64_t numberOfReplacements) {
         collector(numberOfReplacements);
     });
 }
@@ -245,15 +245,15 @@ private:
 
     // NSTextFinder asks for one match when stepping, but WebKit's find UI still counts and highlights the others.
     if (maxResults == 1)
-        protect(_page)->findString(targetString, kitFindOptions, _usePlatformFindUI ? maxResults : maximumFindMatches);
+        protect(_page)->findString(StringImpl::create(targetString).get(), kitFindOptions, _usePlatformFindUI ? maxResults : maximumFindMatches);
     else
-        protect(_page)->findStringMatches(targetString, kitFindOptions, maxResults);
+        protect(_page)->findStringMatches(StringImpl::create(targetString).get(), kitFindOptions, maxResults);
 }
 
 - (void)getSelectedText:(void (^)(NSString *selectedTextString))completionHandler
 {
-    protect(_page)->getSelectionOrContentsAsString([completionHandler = makeBlockPtr(completionHandler)](const String& string) {
-        completionHandler(string.createNSString().get());
+    protect(_page)->getSelectionOrContentsAsString([completionHandler = makeBlockPtr(completionHandler)](StringImpl* string) {
+        completionHandler(createNSString(string).get());
     });
 }
 

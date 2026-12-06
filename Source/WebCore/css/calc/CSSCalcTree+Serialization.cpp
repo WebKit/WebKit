@@ -404,8 +404,8 @@ static void serializeEarlyRandomUAIdent(StringBuilder& builder, const RandomScop
             ASSERT(property != CSSPropertyID::Invalid && property != CSSPropertyID::Custom);
             return nameLiteral(property);
         },
-        [](const AtomString& customPropertyName) -> StringView {
-            ASSERT(!customPropertyName.isEmpty());
+        [](const RefPtr<AtomStringImpl>& customPropertyName) -> StringView {
+            ASSERT(!isEmpty(customPropertyName));
             return customPropertyName;
         }
     );
@@ -570,7 +570,7 @@ template<typename Op> void serializeMathFunctionArguments(StringBuilder& builder
             }
         },
         [&](const CSS::CustomIdent& root) {
-            if (!root.value.isNull()) {
+            if (root.value) {
                 builder.append(std::exchange(separator, ", "_s));
                 CSS::serializationForCSS(builder, state.serializationContext, root);
             }
@@ -807,7 +807,7 @@ void serializationForCSS(StringBuilder& builder, const Tree& tree, const Seriali
     serializeMathFunction(builder, tree.root, state);
 }
 
-String serializationForCSS(const Tree& tree, const SerializationOptions& options)
+RefPtr<StringImpl> serializationForCSS(const Tree& tree, const SerializationOptions& options)
 {
     StringBuilder builder;
     serializationForCSS(builder, tree, options);
@@ -823,7 +823,7 @@ void serializationForCSS(StringBuilder& builder, const Child& child, const Seria
     serializeCalculationTree(builder, child, state);
 }
 
-String serializationForCSS(const Child& child, const SerializationOptions& options)
+RefPtr<StringImpl> serializationForCSS(const Child& child, const SerializationOptions& options)
 {
     StringBuilder builder;
     serializationForCSS(builder, child, options);

@@ -36,16 +36,16 @@
 
 namespace WebCore {
 
-static bool hasEssence(const String& contentType, ASCIILiteral essence)
+static bool hasEssence(StringImpl* contentType, ASCIILiteral essence)
 {
     auto mimeType = MIMEType::parse(contentType);
-    return mimeType && mimeType->essence() == essence;
+    return mimeType && equal(mimeType->essence(), essence);
 }
 
-static bool hasCodecs(const String& contentType, ASCIILiteral codecs)
+static bool hasCodecs(StringImpl* contentType, ASCIILiteral codecs)
 {
     auto mimeType = MIMEType::parse(contentType);
-    return mimeType && mimeType->parameter("codecs"_s) == codecs;
+    return mimeType && equal(mimeType->parameter("codecs"_s), codecs);
 }
 
 static bool canDecodeMedia(const PlatformMediaDecodingConfiguration& configuration)
@@ -78,7 +78,7 @@ static bool canDecodeMedia(const PlatformMediaDecodingConfiguration& configurati
             return false;
 
         // Can only support spatial rendering of tracks with multichannel audio:
-        if (audioConfig->spatialRendering.value_or(false) && audioConfig->channels.toDouble() <= 2)
+        if (audioConfig->spatialRendering.value_or(false) && toDouble(audioConfig->channels) <= 2)
             return false;
     }
 
@@ -92,8 +92,8 @@ static bool canSmoothlyDecodeMedia(const PlatformMediaDecodingConfiguration& con
         return false;
 
     auto audioConfig = configuration.audio;
-    if (audioConfig && !audioConfig->channels.isNull())
-        return audioConfig->channels == "2"_s;
+    if (audioConfig && audioConfig->channels)
+        return equal(audioConfig->channels, "2"_s);
 
     return true;
 }
@@ -143,7 +143,7 @@ static bool canSmoothlyEncodeMedia(const PlatformMediaEncodingConfiguration& con
         return false;
 
     auto audioConfig = configuration.audio;
-    if (audioConfig && !audioConfig->channels.isNull() && audioConfig->channels != "2"_s)
+    if (audioConfig && !!audioConfig->channels && !equal(audioConfig->channels, "2"_s))
         return false;
 
     return true;

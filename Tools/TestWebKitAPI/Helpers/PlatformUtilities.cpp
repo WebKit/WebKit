@@ -92,7 +92,7 @@ WKRetainPtr<WKStringRef> toWK(const UTF8CString& string)
     return adoptWK(WKStringCreateWithUTF8CStringWithLength(characters.data(), characters.size()));
 }
 
-WKRetainPtr<WKStringRef> toWK(const String& string)
+WKRetainPtr<WKStringRef> toWK(StringImpl* string)
 {
     return toWK(makeUTF8CString(string));
 }

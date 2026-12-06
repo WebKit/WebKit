@@ -1779,7 +1779,7 @@ bool LineLayout::updateTextContent(RenderText& textRenderer, std::optional<size_
         return invalidation.textInserted(inlineTextBox);
     }
 
-    if (inlineTextBox->content().length() >= oldLength)
+    if (length(inlineTextBox->content()) >= oldLength)
         return invalidation.textInserted(inlineTextBox, offset);
     return invalidation.textWillBeRemoved(inlineTextBox, offset);
 }

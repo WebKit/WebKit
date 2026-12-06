@@ -119,7 +119,7 @@ bool InjectedBundle::initialize(const WebProcessCreationParameters& parameters, 
         }
     }
 
-    m_platformBundle = adoptNS([[NSBundle alloc] initWithPath:m_path.createNSString().get()]);
+    m_platformBundle = adoptNS([[NSBundle alloc] initWithPath:createNSString(m_path).get()]);
     if (!m_platformBundle) {
         RELEASE_LOG_ERROR(Process, "InjectedBundle::initialize failed - Could not create the bundle for [%{public}s]", makeUTF8CString(m_path));
         return false;
@@ -253,7 +253,7 @@ RetainPtr<NSSet> InjectedBundle::classesForCoder()
     return m_classesForCoder;
 }
 
-void InjectedBundle::setBundleParameter(const String& key, std::span<const uint8_t> value)
+void InjectedBundle::setBundleParameter(StringImpl* key, std::span<const uint8_t> value)
 {
     RetainPtr<id> parameter;
     auto unarchiver = createUnarchiver(value);
@@ -267,7 +267,7 @@ void InjectedBundle::setBundleParameter(const String& key, std::span<const uint8
     if (!m_bundleParameters && parameter)
         m_bundleParameters = adoptNS([[WKWebProcessBundleParameters alloc] initWithDictionary:@{ }]);
 
-    [m_bundleParameters setParameter:parameter.get() forKey:key.createNSString().get()];
+    [m_bundleParameters setParameter:parameter.get() forKey:createNSString(key).get()];
 }
 
 void InjectedBundle::setBundleParameters(std::span<const uint8_t> value)

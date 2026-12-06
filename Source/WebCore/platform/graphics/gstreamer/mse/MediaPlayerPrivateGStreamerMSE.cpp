@@ -81,7 +81,7 @@ private:
         return adoptRef(*new MediaPlayerPrivateGStreamerMSE(player));
     }
 
-    void getSupportedTypes(HashSet<String>& types) const final
+    void getSupportedTypes(HashSet<RefPtr<StringImpl>>& types) const final
     {
         return MediaPlayerPrivateGStreamerMSE::getSupportedTypes(types);
     }
@@ -91,7 +91,7 @@ private:
         return MediaPlayerPrivateGStreamerMSE::supportsType(parameters);
     }
 
-    bool supportsKeySystem(const String& keySystem, const String& mimeType) const final
+    bool supportsKeySystem(StringImpl* keySystem, StringImpl* mimeType) const final
     {
         return MediaPlayerPrivateGStreamerMSE::supportsKeySystem(keySystem, mimeType);
     }
@@ -134,7 +134,7 @@ void MediaPlayerPrivateGStreamerMSE::willSetPipelineToNull()
     }
 }
 
-void MediaPlayerPrivateGStreamerMSE::load(const String&)
+void MediaPlayerPrivateGStreamerMSE::load(StringImpl*)
 {
     // This media engine only supports MediaSource URLs.
     m_networkState = MediaPlayer::NetworkState::FormatError;
@@ -144,7 +144,7 @@ void MediaPlayerPrivateGStreamerMSE::load(const String&)
 
 void MediaPlayerPrivateGStreamerMSE::load(const URL& url, const LoadOptions&, MediaSourcePrivateClient& mediaSource)
 {
-    auto urlString = makeString("mediasource"_s, url.string().isEmpty() ? "blob://"_s : url.string());
+    auto urlString = makeString("mediasource"_s, isEmpty(url.string()) ? "blob://"_s : url.string());
     GST_DEBUG("Loading %s", makeLossyASCIICString(urlString).data());
     if (RefPtr mediaSourcePrivate = downcast<MediaSourcePrivateGStreamer>(mediaSource.mediaSourcePrivate())) {
         mediaSourcePrivate->setPlayer(this);
@@ -634,7 +634,7 @@ void MediaPlayerPrivateGStreamerMSE::rebuildPipeline()
     changePipelineState(GST_STATE_PAUSED);
 }
 
-void MediaPlayerPrivateGStreamerMSE::getSupportedTypes(HashSet<String>& types)
+void MediaPlayerPrivateGStreamerMSE::getSupportedTypes(HashSet<RefPtr<StringImpl>>& types)
 {
     GStreamerRegistryScannerMSE::getSupportedDecodingTypes(types);
 }

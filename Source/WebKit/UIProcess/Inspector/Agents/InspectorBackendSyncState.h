@@ -46,9 +46,9 @@ class InspectorBackendSyncState {
 public:
     // Update the emulated media type. An empty string clears the override, matching
     // Page.setEmulatedMedia("").
-    void setEmulatedMedia(const String& media)
+    void setEmulatedMedia(StringImpl* media)
     {
-        if (media.isEmpty())
+        if (isEmpty(media))
             m_overrides.emulatedMedia = std::nullopt;
         else
             m_overrides.emulatedMedia = media;

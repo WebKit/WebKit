@@ -68,7 +68,7 @@ WK_OBJECT_DEALLOC_ON_MAIN_THREAD(WKContentRuleList);
 - (NSString *)identifier
 {
 #if ENABLE(CONTENT_EXTENSIONS)
-    return _contentRuleList->name().createNSString().autorelease();
+    return createNSString(_contentRuleList->name()).autorelease();
 #else
     return nil;
 #endif
@@ -81,7 +81,7 @@ WK_OBJECT_DEALLOC_ON_MAIN_THREAD(WKContentRuleList);
 + (BOOL)_supportsRegularExpression:(NSString *)regex
 {
 #if ENABLE(CONTENT_EXTENSIONS)
-    return API::ContentRuleList::supportsRegularExpression(regex);
+    return API::ContentRuleList::supportsRegularExpression(StringImpl::create(regex).get());
 #else
     return NO;
 #endif
@@ -90,7 +90,7 @@ WK_OBJECT_DEALLOC_ON_MAIN_THREAD(WKContentRuleList);
 + (NSError *)_parseRuleList:(NSString *)ruleList
 {
 #if ENABLE(CONTENT_EXTENSIONS)
-    std::error_code error = API::ContentRuleList::parseRuleList(ruleList, WebCore::ContentExtensions::CSSSelectorsAllowed::Yes);
+    std::error_code error = API::ContentRuleList::parseRuleList(StringImpl::create(ruleList).get(), WebCore::ContentExtensions::CSSSelectorsAllowed::Yes);
     if (!error)
         return nil;
 

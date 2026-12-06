@@ -43,7 +43,7 @@ class WebAssemblyCachedScriptSourceProvider final : public JSC::BaseWebAssemblyS
 public:
     static Ref<WebAssemblyCachedScriptSourceProvider> create(CachedScript* cachedScript, Ref<CachedScriptFetcher>&& scriptFetcher)
     {
-        return adoptRef(*new WebAssemblyCachedScriptSourceProvider(cachedScript, JSC::SourceOrigin { cachedScript->response().url(), WTF::move(scriptFetcher) }, String { cachedScript->response().url().string() }));
+        return adoptRef(*new WebAssemblyCachedScriptSourceProvider(cachedScript, JSC::SourceOrigin { cachedScript->response().url(), WTF::move(scriptFetcher) }, RefPtr<StringImpl> { cachedScript->response().url().string() }));
     }
 
     virtual ~WebAssemblyCachedScriptSourceProvider()
@@ -83,7 +83,7 @@ public:
     }
 
 private:
-    WebAssemblyCachedScriptSourceProvider(CachedScript* cachedScript, const JSC::SourceOrigin& sourceOrigin, String&& sourceURL)
+    WebAssemblyCachedScriptSourceProvider(CachedScript* cachedScript, const JSC::SourceOrigin& sourceOrigin, RefPtr<StringImpl>&& sourceURL)
         : BaseWebAssemblySourceProvider(sourceOrigin, WTF::move(sourceURL))
         , m_cachedScript(cachedScript)
     {

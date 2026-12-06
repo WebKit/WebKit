@@ -77,7 +77,7 @@ WK_OBJECT_DEALLOC_ON_MAIN_THREAD(WKWebProcessPlugInScriptWorld);
 
 - (NSString *)name
 {
-    return _world->name().createNSString().autorelease();
+    return createNSString(_world->name()).autorelease();
 }
 
 - (WebKit::InjectedBundleScriptWorld&)_scriptWorld

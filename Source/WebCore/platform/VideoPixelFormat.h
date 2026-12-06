@@ -209,6 +209,6 @@ inline std::optional<PlanarYUVFormatLayout> planarYUVFormatLayout(VideoPixelForm
 
 std::optional<VideoPixelFormat> planarYUVVideoPixelFormat(PlanarImageConverter::ChromaSubsampling, uint8_t bitDepth, bool hasAlpha);
 
-WEBCORE_EXPORT String convertVideoPixelFormatToString(VideoPixelFormat);
+WEBCORE_EXPORT RefPtr<StringImpl> convertVideoPixelFormatToString(VideoPixelFormat);
 
 } // namespace WebCore

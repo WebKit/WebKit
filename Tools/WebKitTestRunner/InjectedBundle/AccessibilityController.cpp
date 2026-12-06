@@ -67,7 +67,7 @@ void AccessibilityController::setRetainedElement(AccessibilityUIElement* uiEleme
 void AccessibilityController::printToStderr(JSStringRef jsMessage) const
 {
     auto message = toWTFString(jsMessage);
-    if (!message.isEmpty())
+    if (!isEmpty(message))
         SAFE_FPRINTF(stderr, "%s\n", makeUTF8CString(message));
     else
         SAFE_FPRINTF(stderr, ">>> AccessibilityController::printToStderr <<<\n");

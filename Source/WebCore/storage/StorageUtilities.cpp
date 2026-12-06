@@ -42,11 +42,11 @@
 
 namespace WebCore::StorageUtilities {
 
-std::optional<ClientOrigin> readOriginFromFile(const String& filePath)
+std::optional<ClientOrigin> readOriginFromFile(StringImpl* filePath)
 {
     ASSERT(!RunLoop::isMain());
 
-    if (filePath.isEmpty() || !FileSystem::fileExists(filePath))
+    if (isEmpty(filePath) || !FileSystem::fileExists(filePath))
         return std::nullopt;
 
     auto originContent = FileSystem::readEntireFile(filePath);
@@ -60,9 +60,9 @@ std::optional<ClientOrigin> readOriginFromFile(const String& filePath)
     return origin;
 }
 
-bool writeOriginToFile(const String& filePath, const ClientOrigin& origin)
+bool writeOriginToFile(StringImpl* filePath, const ClientOrigin& origin)
 {
-    if (filePath.isEmpty() || FileSystem::fileExists(filePath))
+    if (isEmpty(filePath) || FileSystem::fileExists(filePath))
         return false;
 
     FileSystem::makeAllDirectories(FileSystem::parentPath(filePath));
@@ -79,7 +79,7 @@ bool writeOriginToFile(const String& filePath, const ClientOrigin& origin)
     return true;
 }
 
-String encodeSecurityOriginForFileName(FileSystem::Salt salt, const SecurityOriginData& origin)
+RefPtr<StringImpl> encodeSecurityOriginForFileName(FileSystem::Salt salt, const SecurityOriginData& origin)
 {
     auto crypto = PAL::Crypto::CryptoDigest::create(PAL::Crypto::CryptoDigest::Algorithm::SHA_256);
     auto originString = makeUTF8CString(origin.toString());

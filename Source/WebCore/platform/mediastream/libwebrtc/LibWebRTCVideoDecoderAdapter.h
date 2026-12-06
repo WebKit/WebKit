@@ -46,14 +46,14 @@ class LibWebRTCVideoDecoderAdapter final : public webrtc::VideoDecoder {
     WTF_MAKE_TZONE_ALLOCATED(LibWebRTCVideoDecoderAdapter);
 public:
     struct Description {
-        String codec;
+        RefPtr<StringImpl> codec;
         WebCore::VideoDecoder::HardwareAcceleration hardwareAcceleration { WebCore::VideoDecoder::HardwareAcceleration::No };
         bool isVP9 { false };
 
         Description isolatedCopy() &&
         {
             return {
-                .codec = WTF::move(codec).isolatedCopy(),
+                .codec = WTF::isolatedCopy(WTF::move(codec)),
                 .hardwareAcceleration = hardwareAcceleration,
                 .isVP9 = isVP9
             };

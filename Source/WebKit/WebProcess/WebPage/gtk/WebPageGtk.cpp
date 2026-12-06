@@ -79,8 +79,8 @@ void WebPage::collapseSelectionInFrame(FrameIdentifier frameID)
 
 void WebPage::showEmojiPicker(LocalFrame& frame)
 {
-    CompletionHandler<void(const String&)> completionHandler = [frame = protect(frame)](const String& result) {
-        if (!result.isEmpty())
+    CompletionHandler<void(StringImpl*)> completionHandler = [frame = protect(frame)](StringImpl* result) {
+        if (!isEmpty(result))
             frame->editor().insertText(result, nullptr);
     };
     sendWithAsyncReply(Messages::WebPageProxy::ShowEmojiPicker(frame.view()->contentsToMainFrameView(frame.selection().absoluteCaretBounds())), WTF::move(completionHandler));

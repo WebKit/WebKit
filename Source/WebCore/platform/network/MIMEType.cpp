@@ -79,7 +79,7 @@ NODELETE static bool isNotQuoteOrBackslash(char16_t ch)
     return ch != '"' && ch != '\\';
 }
 
-static String collectHTTPQuotedString(StringView input, unsigned& startIndex)
+static RefPtr<StringImpl> collectHTTPQuotedString(StringView input, unsigned& startIndex)
 {
     ASSERT(input[startIndex] == '"');
     unsigned inputLength = input.length();
@@ -127,7 +127,7 @@ static constexpr size_t maximumParametersForLinearSearch = 8;
 
 bool MIMEType::parseInput(StringView input)
 {
-    HashSet<String> parameterNames;
+    HashSet<RefPtr<StringImpl>> parameterNames;
     unsigned index = 0;
     unsigned inputLength = input.length();
     skipSpaces(input, index);
@@ -181,7 +181,7 @@ bool MIMEType::parseInput(StringView input)
             continue;
 
         // Should we tolerate spaces here?
-        String parameterValue;
+        RefPtr<StringImpl> parameterValue;
         StringView valueRange;
         if (index < inputLength && input[index] == '"') {
             parameterValue = collectHTTPQuotedString(input, index);
@@ -189,7 +189,7 @@ bool MIMEType::parseInput(StringView input)
         } else
             valueRange = parseToken(input, index, isNotSemicolon, true);
 
-        if (parameterValue.isNull()) {
+        if (!parameterValue) {
             if (valueRange.isEmpty())
                 continue;
             parameterValue = valueRange.toString();
@@ -214,41 +214,41 @@ std::optional<MIMEType> MIMEType::parse(StringView input)
     return { WTF::move(mimeType) };
 }
 
-MIMEType::MIMEType(String&& essence, Parameters&& parameters)
+MIMEType::MIMEType(RefPtr<StringImpl>&& essence, Parameters&& parameters)
     : m_essence(WTF::move(essence))
     , m_parameters(WTF::move(parameters))
 {
 }
 
-String MIMEType::charset() const
+RefPtr<StringImpl> MIMEType::charset() const
 {
     return parameter("charset"_s);
 }
 
-void MIMEType::setCharset(String&& charset)
+void MIMEType::setCharset(RefPtr<StringImpl>&& charset)
 {
     for (auto& [key, value] : m_parameters) {
-        if (key == "charset"_s) {
+        if (equal(key, "charset"_s)) {
             value = WTF::move(charset);
             return;
         }
     }
-    m_parameters.append({ "charset"_s, WTF::move(charset) });
+    m_parameters.append({ "charset"_si, WTF::move(charset) });
 }
 
-Vector<String> MIMEType::codecs() const
+Vector<RefPtr<StringImpl>> MIMEType::codecs() const
 {
-    Vector<String> result;
+    Vector<RefPtr<StringImpl>> result;
     auto codecsParameter = parameter("codecs"_s);
     for (auto codec : StringView { codecsParameter }.split(','))
         result.append(codec.trim(isASCIIWhitespace<char16_t>).toString());
     return result;
 }
 
-String MIMEType::parameter(StringView name) const
+RefPtr<StringImpl> MIMEType::parameter(StringView name) const
 {
     for (auto& [key, value] : m_parameters) {
-        if (key == name)
+        if (equal(key, name))
             return value;
     }
     return { };
@@ -259,23 +259,23 @@ void MIMEType::setEssence(StringView essence)
     m_essence = essence.trim(isASCIIWhitespaceWithoutFF<char16_t>).convertToASCIILowercase();
 }
 
-NODELETE static bool containsNonQuoteStringTokenCharacters(const String& input)
+NODELETE static bool containsNonQuoteStringTokenCharacters(StringImpl* input)
 {
-    for (unsigned index = 0; index < input.length(); ++index) {
-        if (!isQuotedStringTokenCharacter(input[index]))
+    for (unsigned index = 0; index < length(input); ++index) {
+        if (!isQuotedStringTokenCharacter(codeUnitAt(input, index)))
             return true;
     }
     return false;
 }
 
-void MIMEType::setParameter(StringView name, String&& value, size_t parameterCapacity, HashSet<String>& parameterNames)
+void MIMEType::setParameter(StringView name, RefPtr<StringImpl>&& value, size_t parameterCapacity, HashSet<RefPtr<StringImpl>>& parameterNames)
 {
-    if (!isValidHTTPToken(name) || containsNonQuoteStringTokenCharacters(value))
+    if (!isValidHTTPToken(name) || containsNonQuoteStringTokenCharacters(value.get()))
         return;
     auto lowercaseName = name.convertToASCIILowercase();
     // Past a few parameters, look for duplicates with a hash set rather than linearly.
     if (m_parameters.size() < maximumParametersForLinearSearch) {
-        if (std::ranges::any_of(m_parameters, [&](auto& existing) { return existing.key == lowercaseName; }))
+        if (std::ranges::any_of(m_parameters, [&](auto& existing) { return equal(existing.key, lowercaseName); }))
             return;
     } else {
         if (parameterNames.isEmpty()) {
@@ -290,7 +290,7 @@ void MIMEType::setParameter(StringView name, String&& value, size_t parameterCap
     m_parameters.append({ WTF::move(lowercaseName), WTF::move(value) });
 }
 
-String MIMEType::serialize() const
+RefPtr<StringImpl> MIMEType::serialize() const
 {
     StringBuilder builder;
     builder.append(m_essence);
@@ -298,10 +298,10 @@ String MIMEType::serialize() const
         builder.append(';');
         builder.append(name);
         builder.append('=');
-        if (value.isEmpty() || !isValidHTTPToken(value)) {
+        if (isEmpty(value) || !isValidHTTPToken(value.get())) {
             builder.append('"');
-            for (unsigned index = 0; index < value.length(); ++index) {
-                auto ch = value[index];
+            for (unsigned index = 0; index < length(value); ++index) {
+                auto ch = codeUnitAt(value, index);
                 if (ch == '\\' || ch =='"')
                     builder.append('\\');
                 builder.append(ch);
@@ -318,17 +318,17 @@ MIMEType MIMEType::isolatedCopy() const &
     Parameters parameters;
     parameters.reserveInitialCapacity(m_parameters.size());
     for (auto& [name, value] : m_parameters)
-        parameters.append({ name.isolatedCopy(), value.isolatedCopy() });
-    return { m_essence.isolatedCopy(), WTF::move(parameters) };
+        parameters.append({ WTF::isolatedCopy(name), WTF::isolatedCopy(value) });
+    return { WTF::isolatedCopy(m_essence), WTF::move(parameters) };
 }
 
 MIMEType MIMEType::isolatedCopy() &&
 {
     for (auto& [name, value] : m_parameters) {
-        name = WTF::move(name).isolatedCopy();
-        value = WTF::move(value).isolatedCopy();
+        name = WTF::isolatedCopy(WTF::move(name));
+        value = WTF::isolatedCopy(WTF::move(value));
     }
-    return { WTF::move(m_essence).isolatedCopy(), WTF::move(m_parameters) };
+    return { WTF::isolatedCopy(WTF::move(m_essence)), WTF::move(m_parameters) };
 }
 
 } // namespace WebCore

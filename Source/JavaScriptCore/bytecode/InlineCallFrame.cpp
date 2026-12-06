@@ -56,7 +56,7 @@ UTF8CString InlineCallFrame::inferredName() const
     return makeUTF8CString(uncheckedDowncast<FunctionExecutable>(baselineCodeBlock->ownerExecutable())->ecmaName().string());
 }
 
-String InlineCallFrame::inferredNameWithHash() const
+RefPtr<StringImpl> InlineCallFrame::inferredNameWithHash() const
 {
     return makeString(inferredName(), "#"_s, hash());
 }

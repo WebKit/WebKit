@@ -74,7 +74,7 @@ namespace JSC::B3::Air {
 
 class AirAllocateRegistersStats {
 public:
-    AirAllocateRegistersStats(Bank bank, const String& label = { })
+    AirAllocateRegistersStats(Bank bank, StringImpl* label = nullptr)
         : m_bank(bank) { setLabel(label); }
 
     ASCIILiteral name() const

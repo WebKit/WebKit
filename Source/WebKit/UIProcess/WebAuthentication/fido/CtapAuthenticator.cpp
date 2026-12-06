@@ -243,7 +243,7 @@ void CtapAuthenticator::continueMakeCredentialAfterCheckExcludedCredentials(bool
         performAuthenticatorSelectionForSetupPin();
         return;
     }
-    Vector<String> authenticatorSupportedExtensions;
+    Vector<RefPtr<StringImpl>> authenticatorSupportedExtensions;
     if (m_info.extensions())
         authenticatorSupportedExtensions = *m_info.extensions();
     if (m_isKeyStoreFull) {
@@ -256,11 +256,15 @@ void CtapAuthenticator::continueMakeCredentialAfterCheckExcludedCredentials(bool
 
     bool needsPRF = options.extensions && options.extensions->prf;
     CTAP_RELEASE_LOG("continueMakeCredentialAfterCheckExcludedCredentials: PRF check - extensions=%d, prf=%d", !!options.extensions, needsPRF);
-    bool supportsHmacSecret = authenticatorSupportedExtensions.contains(kExtensionHmacSecret);
+    bool supportsHmacSecret = authenticatorSupportedExtensions.containsIf([&](auto& item) {
+        return equal(item, kExtensionHmacSecret);
+    });
     std::optional<HmacSecretParameters> hmacSecretParams;
     if (needsPRF && supportsHmacSecret && options.extensions->prf->eval) {
         CTAP_RELEASE_LOG("continueMakeCredentialAfterCheckExcludedCredentials: PRF extension found with eval, preparing hmac-secret");
-        bool supportsHmacSecretMc = authenticatorSupportedExtensions.contains(kExtensionHmacSecretMc);
+        bool supportsHmacSecretMc = authenticatorSupportedExtensions.containsIf([&](auto& item) {
+            return equal(item, kExtensionHmacSecretMc);
+        });
         if (supportsHmacSecretMc) {
             hmacSecretParams = prepareHmacSecretParameters(*options.extensions->prf, std::nullopt);
             if (hmacSecretParams)
@@ -415,7 +419,7 @@ void CtapAuthenticator::continueGetAssertionAfterCheckAllowCredentials()
     auto& options = std::get<PublicKeyCredentialRequestOptions>(requestData().options);
 
     auto internalUVAvailability = m_info.options().userVerificationAvailability();
-    Vector<String> authenticatorSupportedExtensions;
+    Vector<RefPtr<StringImpl>> authenticatorSupportedExtensions;
     if (m_info.extensions())
         authenticatorSupportedExtensions = *m_info.extensions();
     std::optional<Vector<PublicKeyCredentialDescriptor>> overrideAllowCredentials;
@@ -424,7 +428,9 @@ void CtapAuthenticator::continueGetAssertionAfterCheckAllowCredentials()
 
     bool needsPRF = options.extensions && options.extensions->prf;
     CTAP_RELEASE_LOG("continueGetAssertionAfterCheckAllowCredentials: PRF check - extensions=%d, prf=%d", !!options.extensions, needsPRF);
-    bool supportsHmacSecret = authenticatorSupportedExtensions.contains(kExtensionHmacSecret);
+    bool supportsHmacSecret = authenticatorSupportedExtensions.containsIf([&](auto& item) {
+        return equal(item, kExtensionHmacSecret);
+    });
 
     std::optional<HmacSecretParameters> hmacSecretParams;
     if (needsPRF && supportsHmacSecret) {
@@ -618,7 +624,7 @@ void CtapAuthenticator::continueRequestPinAfterGetKeyAgreement(Vector<uint8_t>&&
     if (RefPtr observer = this->observer()) {
         CTAP_RELEASE_LOG("continueRequestPinAfterGetKeyAgreement: Requesting pin from observer.");
         m_cachedPeerKey = keyAgreement->peerKey.ptr();
-        observer->requestPin(retries, [weakThis = WeakPtr { *this }, keyAgreement = WTF::move(*keyAgreement)] (const String& pin) {
+        observer->requestPin(retries, [weakThis = WeakPtr { *this }, keyAgreement = WTF::move(*keyAgreement)] (StringImpl* pin) {
             RELEASE_ASSERT(RunLoop::isMain());
             RefPtr protectedThis = weakThis.get();
             if (!protectedThis)
@@ -629,10 +635,10 @@ void CtapAuthenticator::continueRequestPinAfterGetKeyAgreement(Vector<uint8_t>&&
     }
 }
 
-void CtapAuthenticator::continueGetPinTokenAfterRequestPin(const String& pin, const CryptoKeyEC& peerKey)
+void CtapAuthenticator::continueGetPinTokenAfterRequestPin(StringImpl* pin, const CryptoKeyEC& peerKey)
 {
     CTAP_RELEASE_LOG("continueGetNextAssertionAfterResponseReceived");
-    if (pin.isNull()) {
+    if (!pin) {
         receiveRespond(ExceptionData { ExceptionCode::UnknownError, "Pin is null."_s });
         return;
     }
@@ -753,7 +759,7 @@ Vector<AuthenticatorTransport> CtapAuthenticator::transports() const
 
 // An AAGUID is 16 arbitrary vendor bytes, commonly all-zero, so it is not a UUID and cannot be held
 // in one. It is only formatted like one, by WTF::UUIDCanonicalForm.
-static String aaguidToString(std::span<const std::byte, aaguidLength> aaguid)
+static RefPtr<StringImpl> aaguidToString(std::span<const std::byte, aaguidLength> aaguid)
 {
     auto readBigEndian = [](std::span<const std::byte, 8> bytes) {
         uint64_t value = 0;
@@ -765,7 +771,7 @@ static String aaguidToString(std::span<const std::byte, aaguidLength> aaguid)
     return makeString(WTF::UUIDCanonicalForm { readBigEndian(aaguid.first<8>()), readBigEndian(aaguid.last<8>()) });
 }
 
-String CtapAuthenticator::aaguidForDebugging() const
+RefPtr<StringImpl> CtapAuthenticator::aaguidForDebugging() const
 {
     auto aaguid = m_info.aaguid().span();
     if (aaguid.size() != aaguidLength)
@@ -794,7 +800,7 @@ fido::PINUVAuthProtocol CtapAuthenticator::selectPinProtocol() const
     return fido::PINUVAuthProtocol::kPinProtocol1;
 }
 
-void CtapAuthenticator::continueSetupPinAfterCommand(Vector<uint8_t>&& data, const String& pin, Ref<WebCore::CryptoKeyEC> peerKey)
+void CtapAuthenticator::continueSetupPinAfterCommand(Vector<uint8_t>&& data, StringImpl* pin, Ref<WebCore::CryptoKeyEC> peerKey)
 {
     auto error = getResponseCode(data);
     if (error != fido::CtapDeviceResponseCode::kSuccess) {
@@ -829,7 +835,7 @@ void CtapAuthenticator::continueSetupPinAfterCommand(Vector<uint8_t>&& data, con
 }
 
 
-void CtapAuthenticator::continueSetupPinAfterGetKeyAgreement(Vector<uint8_t>&& data, const String& pin)
+void CtapAuthenticator::continueSetupPinAfterGetKeyAgreement(Vector<uint8_t>&& data, StringImpl* pin)
 {
     auto keyAgreement = pin::KeyAgreementResponse::parse(data);
     if (!keyAgreement) {
@@ -844,7 +850,7 @@ void CtapAuthenticator::continueSetupPinAfterGetKeyAgreement(Vector<uint8_t>&& d
     }
     m_pinAuth = setPinRequest->pinAuth();
     auto cborCmd = encodeAsCBOR(*setPinRequest);
-    protect(driver())->transact(WTF::move(cborCmd), [weakThis = WeakPtr { *this }, pin, peerKey = WTF::move( keyAgreement->peerKey)](Vector<uint8_t>&& response) mutable {
+    protect(driver())->transact(WTF::move(cborCmd), [weakThis = WeakPtr { *this }, pin = RefPtr { pin }, peerKey = WTF::move( keyAgreement->peerKey)](Vector<uint8_t>&& response) mutable {
         RefPtr protectedThis = weakThis.get();
         if (!protectedThis)
             return;
@@ -859,24 +865,24 @@ void CtapAuthenticator::setupPin()
         return;
     CTAP_RELEASE_LOG("setupPin: Requesting new pin from delegate");
     uint64_t minLength = m_info.minPINLength().value_or(4);
-    observer->requestNewPin(minLength, [weakThis = WeakPtr { *this }] (const String& pin) mutable {
+    observer->requestNewPin(minLength, [weakThis = WeakPtr { *this }] (StringImpl* pin) mutable {
         RELEASE_ASSERT(RunLoop::isMain());
         RefPtr protectedThis = weakThis.get();
         if (!protectedThis)
             return;
-        if (auto minPINLength = protectedThis->m_info.minPINLength(); pin.length() < (minPINLength ? *minPINLength : 4)) {
+        if (auto minPINLength = protectedThis->m_info.minPINLength(); length(pin) < (minPINLength ? *minPINLength : 4)) {
             protect(protectedThis->observer())->authenticatorStatusUpdated(WebAuthenticationStatus::PINTooShort); // PINTooShort
             protectedThis->performAuthenticatorSelectionForSetupPin();
             return;
         }
-        if (pin.sizeInBytes() > kPINMaxSizeInBytes) {
+        if (sizeInBytes(pin) > kPINMaxSizeInBytes) {
             protect(protectedThis->observer())->authenticatorStatusUpdated(WebAuthenticationStatus::PINTooLong); // PINTooLong
             protectedThis->performAuthenticatorSelectionForSetupPin();
             return;
         }
         auto cborCmd = encodeAsCBOR(pin::KeyAgreementRequest { protectedThis->selectPinProtocol() });
         CTAP_RELEASE_LOG_WITH_THIS(protectedThis, "setupPin: Sending %s", makeUTF8CString(base64EncodeToString(cborCmd)));
-        protect(protectedThis->driver())->transact(WTF::move(cborCmd), [weakThis = WTF::move(weakThis), pin] (Vector<uint8_t>&& data) {
+        protect(protectedThis->driver())->transact(WTF::move(cborCmd), [weakThis = WTF::move(weakThis), pin = RefPtr { pin }] (Vector<uint8_t>&& data) {
             RELEASE_ASSERT(RunLoop::isMain());
             RefPtr protectedThis = weakThis.get();
             if (!protectedThis)
@@ -920,7 +926,7 @@ std::optional<HmacSecretParameters> CtapAuthenticator::prepareHmacSecretParamete
     if (prfInputs.evalByCredential && credentialId) {
         auto credentialIdString = base64URLEncodeToString(borrow(*credentialId)->span());
         for (const auto& entry : borrow(*prfInputs.evalByCredential)) {
-            if (entry.key == credentialIdString) {
+            if (equal(entry.key, credentialIdString)) {
                 selectedValues = entry.value;
                 CTAP_RELEASE_LOG("prepareHmacSecretParameters: Using evalByCredential for credential");
                 break;

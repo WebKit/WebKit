@@ -27,12 +27,12 @@ struct _WebKitOptionMenuItem {
     _WebKitOptionMenuItem() = default;
 
     _WebKitOptionMenuItem(const WebKit::WebPopupItem& item)
-        : label(makeUTF8CString(item.m_text.trim(deprecatedIsSpaceOrNewline)))
+        : label(makeUTF8CString(trim(item.m_text, deprecatedIsSpaceOrNewline)))
         , isGroupLabel(item.m_isLabel)
-        , isGroupChild(item.m_text.startsWith("    "_s))
+        , isGroupChild(startsWith(item.m_text, "    "_s))
         , isEnabled(item.m_isEnabled)
     {
-        if (!item.m_toolTip.isEmpty())
+        if (!isEmpty(item.m_toolTip))
             tooltip = makeUTF8CString(item.m_toolTip);
     }
 

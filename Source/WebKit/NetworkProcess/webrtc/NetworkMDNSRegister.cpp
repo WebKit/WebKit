@@ -42,7 +42,7 @@ namespace WebKit {
 #define MDNS_RELEASE_LOG(fmt, ...) RELEASE_LOG(Network, "%p - NetworkMDNSRegister::" fmt, this, ##__VA_ARGS__)
 #define MDNS_RELEASE_LOG_IN_CALLBACK(sessionID, fmt, ...) RELEASE_LOG(Network, "NetworkMDNSRegister callback - " fmt, ##__VA_ARGS__)
 
-NetworkMDNSRegister::PendingRegistrationRequest::PendingRegistrationRequest(Ref<NetworkConnectionToWebProcess>&& connection, String&& name, String&& address, PAL::SessionID sessionID, CompletionHandler<void(const String&, std::optional<WebCore::MDNSRegisterError>)>&& completionHandler)
+NetworkMDNSRegister::PendingRegistrationRequest::PendingRegistrationRequest(Ref<NetworkConnectionToWebProcess>&& connection, RefPtr<StringImpl>&& name, RefPtr<StringImpl>&& address, PAL::SessionID sessionID, CompletionHandler<void(StringImpl*, std::optional<WebCore::MDNSRegisterError>)>&& completionHandler)
     : connection(WTF::move(connection))
     , name(WTF::move(name))
     , address(WTF::move(address))
@@ -72,7 +72,7 @@ void NetworkMDNSRegister::deref() const
     m_connection->deref();
 }
 
-String NetworkMDNSRegister::registeredAddress(const String& name) const
+RefPtr<StringImpl> NetworkMDNSRegister::registeredAddress(StringImpl* name) const
 {
     return m_registeredNames.get(name);
 }
@@ -118,13 +118,13 @@ static void registerMDNSNameCallback(DNSServiceRef service, DNSRecordRef record,
     request->completionHandler(request->name, { });
 }
 
-void NetworkMDNSRegister::registerMDNSName(WebCore::ScriptExecutionContextIdentifier documentIdentifier, const String& ipAddress, CompletionHandler<void(const String&, std::optional<WebCore::MDNSRegisterError>)>&& completionHandler)
+void NetworkMDNSRegister::registerMDNSName(WebCore::ScriptExecutionContextIdentifier documentIdentifier, StringImpl* ipAddress, CompletionHandler<void(StringImpl*, std::optional<WebCore::MDNSRegisterError>)>&& completionHandler)
 {
     auto name = makeString(WTF::UUID::createVersion4(), ".local"_s);
 
     m_registeredNames.add(name, ipAddress);
     m_perDocumentRegisteredNames.ensure(documentIdentifier, [] {
-        return Vector<String>();
+        return Vector<RefPtr<StringImpl>>();
     }).iterator->value.append(name);
 
     DNSServiceRef service;
@@ -155,7 +155,7 @@ void NetworkMDNSRegister::registerMDNSName(WebCore::ScriptExecutionContextIdenti
 
     auto identifier = PendingRegistrationRequestIdentifier::generate();
     Ref connection = m_connection.get();
-    auto pendingRequest = makeUnique<PendingRegistrationRequest>(connection.get(), WTF::move(name), String { ipAddress }, sessionID(), WTF::move(completionHandler));
+    auto pendingRequest = makeUnique<PendingRegistrationRequest>(connection.get(), WTF::move(name), RefPtr<StringImpl> { ipAddress }, sessionID(), WTF::move(completionHandler));
     auto addResult = pendingRegistrationRequestMap().add(identifier, WTF::move(pendingRequest));
     DNSRecordRef record { nullptr };
     auto error = DNSServiceRegisterRecord(service,
@@ -192,7 +192,7 @@ void NetworkMDNSRegister::unregisterMDNSNames(WebCore::ScriptExecutionContextIde
 }
 
 #if !USE(GLIB)
-void NetworkMDNSRegister::registerMDNSName(WebCore::ScriptExecutionContextIdentifier documentIdentifier, const String& ipAddress, CompletionHandler<void(const String&, std::optional<WebCore::MDNSRegisterError>)>&& completionHandler)
+void NetworkMDNSRegister::registerMDNSName(WebCore::ScriptExecutionContextIdentifier documentIdentifier, StringImpl* ipAddress, CompletionHandler<void(StringImpl*, std::optional<WebCore::MDNSRegisterError>)>&& completionHandler)
 {
     auto name = makeString(WTF::UUID::createVersion4(), ".local"_s);
 

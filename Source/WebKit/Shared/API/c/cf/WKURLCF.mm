@@ -47,7 +47,7 @@ WKURLRef WKURLCreateWithCFURL(CFURLRef cfURL)
 CFURLRef WKURLCopyCFURL(CFAllocatorRef allocatorRef, WKURLRef URLRef)
 {
     auto& string = WebKit::toImpl(URLRef)->string();
-    if (string.isNull())
+    if (!string)
         return nullptr;
 
     // We first create a CString and then create the CFURL from it. This will ensure that the CFURL is stored in 

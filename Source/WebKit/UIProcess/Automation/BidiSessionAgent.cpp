@@ -74,17 +74,17 @@ static_assert(hasValidEventNames<BidiEventNames::Network::Module>(), "Every netw
 static_assert(hasValidEventNames<BidiEventNames::Script::Module>(), "Every script event name must belong to its module");
 
 template<typename Module>
-static bool addExpandedEventNamesForModule(const String& requestedName, HashSet<AtomString>& eventNames)
+static bool addExpandedEventNamesForModule(StringImpl* requestedName, HashSet<RefPtr<AtomStringImpl>>& eventNames)
 {
-    if (requestedName == Module::s_name) {
+    if (equal(requestedName, Module::s_name)) {
         for (auto eventName : Module::s_eventNames)
-            eventNames.add(AtomString { eventName });
+            eventNames.add(AtomStringImpl::add(eventName));
         return true;
     }
 
     for (auto eventName : Module::s_eventNames) {
-        if (requestedName == eventName) {
-            eventNames.add(AtomString { eventName });
+        if (equal(requestedName, eventName)) {
+            eventNames.add(AtomStringImpl::add(eventName));
             return true;
         }
     }
@@ -92,7 +92,7 @@ static bool addExpandedEventNamesForModule(const String& requestedName, HashSet<
     return false;
 }
 
-static bool addExpandedEventNames(const String& requestedName, HashSet<AtomString>& eventNames)
+static bool addExpandedEventNames(StringImpl* requestedName, HashSet<RefPtr<AtomStringImpl>>& eventNames)
 {
     return addExpandedEventNamesForModule<BidiEventNames::BrowsingContext::Module>(requestedName, eventNames)
         || addExpandedEventNamesForModule<BidiEventNames::Input::Module>(requestedName, eventNames)
@@ -101,12 +101,12 @@ static bool addExpandedEventNames(const String& requestedName, HashSet<AtomStrin
         || addExpandedEventNamesForModule<BidiEventNames::Script::Module>(requestedName, eventNames);
 }
 
-static bool shouldReplayRealmCreatedEvents(const HashSet<AtomString>& events)
+static bool shouldReplayRealmCreatedEvents(const HashSet<RefPtr<AtomStringImpl>>& events)
 {
-    return events.contains(AtomString { BidiEventNames::Script::RealmCreated });
+    return events.contains(AtomStringImpl::add(BidiEventNames::Script::RealmCreated).ptr());
 }
 
-static bool subscriptionMatchesScope(const BidiEventSubscription& subscription, const HashSet<String>& browsingContexts)
+static bool subscriptionMatchesScope(const BidiEventSubscription& subscription, const HashSet<RefPtr<StringImpl>>& browsingContexts)
 {
     if (subscription.isGlobal())
         return true;
@@ -135,11 +135,11 @@ void BidiSessionAgent::subscribe(Ref<JSON::Array>&& events, RefPtr<JSON::Array>&
 
     auto subscriptionID = WTF::createVersion4UUIDString();
 
-    HashSet<AtomString> atomEventNames;
+    HashSet<RefPtr<AtomStringImpl>> atomEventNames;
     for (const auto& event : events.get()) {
         auto eventName = event->asString();
 
-        ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(eventName.isEmpty(), InvalidParameter, "Event name must be a valid string."_s);
+        ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(isEmpty(eventName), InvalidParameter, "Event name must be a valid string."_s);
         ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!addExpandedEventNames(eventName, atomEventNames), InvalidParameter, "Unknown event or module name."_s);
     }
 
@@ -152,7 +152,7 @@ void BidiSessionAgent::subscribe(Ref<JSON::Array>&& events, RefPtr<JSON::Array>&
         ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!session, InternalError);
 
         for (const auto& userContextValue : *userContexts) {
-            String userContext;
+            RefPtr<StringImpl> userContext;
             ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!userContextValue->asString(userContext), InvalidParameter, "User context must be a valid string."_s);
             ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!session->isValidUserContext(userContext), NoSuchUserContext);
         }
@@ -171,7 +171,7 @@ void BidiSessionAgent::subscribe(Ref<JSON::Array>&& events, RefPtr<JSON::Array>&
 
         for (const auto& context : *contexts) {
             auto browsingContext = context->asString();
-            ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(browsingContext.isEmpty(), InvalidParameter, "Browsing context must be a valid non-empty string."_s);
+            ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(isEmpty(browsingContext), InvalidParameter, "Browsing context must be a valid non-empty string."_s);
 
             auto pageAndFrameHandles = session->extractBrowsingContextHandles(browsingContext);
             ASYNC_FAIL_IF_UNEXPECTED_RESULT(pageAndFrameHandles);
@@ -197,17 +197,17 @@ void BidiSessionAgent::subscribe(Ref<JSON::Array>&& events, RefPtr<JSON::Array>&
 void BidiSessionAgent::unsubscribeByEventName(RefPtr<JSON::Array>&& events, Inspector::CommandCallback<void>&& callback)
 {
 IGNORE_GCC_WARNINGS_BEGIN("format-overflow")
-    LOG_WITH_STREAM(Automation, stream << "BidiSessionAgent::unsubscribeByEventName: events="_s << (events ? events->toJSONString() : "null"_s));
+    LOG_WITH_STREAM(Automation, stream << "BidiSessionAgent::unsubscribeByEventName: events="_s << (events ? events->toJSONString() : "null"_si));
 IGNORE_GCC_WARNINGS_END
 
     ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!events || !events->length(), InvalidParameter, "At least one event name must be provided."_s);
 
-    HashMap<String, BidiEventSubscription> subscriptionsToKeep;
-    HashSet<String> matchedEvents;
-    HashSet<AtomString> eventNames;
+    HashMap<RefPtr<StringImpl>, BidiEventSubscription> subscriptionsToKeep;
+    HashSet<RefPtr<StringImpl>> matchedEvents;
+    HashSet<RefPtr<AtomStringImpl>> eventNames;
     for (const auto& event : *events) {
         auto eventName = event->asString();
-        ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(eventName.isEmpty(), InvalidParameter, "Event name must be a valid non-empty string."_s);
+        ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(isEmpty(eventName), InvalidParameter, "Event name must be a valid non-empty string."_s);
         ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!addExpandedEventNames(eventName, eventNames), InvalidParameter, "Unknown event or module name."_s);
     }
 
@@ -246,7 +246,7 @@ IGNORE_GCC_WARNINGS_END
 void BidiSessionAgent::unsubscribe(RefPtr<JSON::Array>&& subscriptions, RefPtr<JSON::Array>&& events, Inspector::CommandCallback<void>&& callback)
 {
 IGNORE_GCC_WARNINGS_BEGIN("format-overflow")
-    LOG_WITH_STREAM(Automation, stream << "BidiSessionAgent::unsubscribe: subscriptions="_s << (subscriptions ? subscriptions->toJSONString() : "null"_s) << ", events="_s << (events ? events->toJSONString() : "null"_s));
+    LOG_WITH_STREAM(Automation, stream << "BidiSessionAgent::unsubscribe: subscriptions="_s << (subscriptions ? subscriptions->toJSONString() : "null"_si) << ", events="_s << (events ? events->toJSONString() : "null"_si));
 IGNORE_GCC_WARNINGS_END
 
     if (!subscriptions) {
@@ -256,7 +256,7 @@ IGNORE_GCC_WARNINGS_END
 
     ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!subscriptions->length(), InvalidParameter, "At least one subscription ID must be provided."_s);
 
-    Vector<String> subscriptionIDs;
+    Vector<RefPtr<StringImpl>> subscriptionIDs;
     for (auto& subscription : *subscriptions) {
         auto subscriptionID = subscription->asString();
         ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!subscriptionID, InvalidParameter, "Subscription ID must be a valid string."_s);
@@ -283,10 +283,10 @@ void BidiSessionAgent::subscriptionsDidChange()
         session->bidiSubscriptionsDidChange();
 }
 
-bool BidiSessionAgent::eventIsEnabled(const String& eventName, const HashSet<String>& browsingContexts)
+bool BidiSessionAgent::eventIsEnabled(StringImpl* eventName, const HashSet<RefPtr<StringImpl>>& browsingContexts)
 {
     // https://w3c.github.io/webdriver-bidi/#event-is-enabled
-    AtomString atomEventName { eventName };
+    RefPtr<AtomStringImpl> atomEventName { AtomStringImpl::add(eventName) };
 
     if (!m_subscribedEventNames.contains(atomEventName))
         return false;

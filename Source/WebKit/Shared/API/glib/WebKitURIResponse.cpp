@@ -254,7 +254,7 @@ const gchar* webkit_uri_response_get_suggested_filename(WebKitURIResponse* respo
 {
     g_return_val_if_fail(WEBKIT_IS_URI_RESPONSE(response), 0);
 
-    if (response->priv->resourceResponse.suggestedFilename().isEmpty())
+    if (isEmpty(response->priv->resourceResponse.suggestedFilename()))
         return 0;
 
     response->priv->suggestedFilename = makeUTF8CString(response->priv->resourceResponse.suggestedFilename());

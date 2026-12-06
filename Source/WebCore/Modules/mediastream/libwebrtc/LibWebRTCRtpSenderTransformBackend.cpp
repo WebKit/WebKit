@@ -64,10 +64,10 @@ void LibWebRTCRtpSenderTransformBackend::setTransformableFrameCallback(Callback&
     m_rtcSender->SetFrameTransformer(webrtc::scoped_refptr<webrtc::FrameTransformerInterface>(this));
 }
 
-bool LibWebRTCRtpSenderTransformBackend::requestKeyFrame(const String& rid)
+bool LibWebRTCRtpSenderTransformBackend::requestKeyFrame(StringImpl* rid)
 {
     std::vector<std::string> rtcRids;
-    if (!rid.isEmpty())
+    if (!isEmpty(rid))
         rtcRids.push_back(makeUTF8CString(rid).toStdString());
     ASSERT(mediaType() == MediaType::Video);
     return m_rtcSender->GenerateKeyFrame(rtcRids).ok();

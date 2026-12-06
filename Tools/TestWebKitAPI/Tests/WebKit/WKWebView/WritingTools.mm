@@ -272,9 +272,9 @@ ClassMethodSwizzler enhancedSiriAvailabilitySwizzler(PAL::getWTWritingToolsViewC
 
 - (NSString *)contentsAsStringWithoutNBSP
 {
-    auto string = String { [self contentsAsString] };
+    auto string = StringImpl::create([self contentsAsString]);
     auto updatedString = makeStringByReplacingAll(string, noBreakSpace, space);
-    return updatedString.createNSString().autorelease();
+    return createNSString(updatedString).autorelease();
 }
 
 - (NSUInteger)transparentContentMarkerCount:(NSString *)evaluateNodeExpression

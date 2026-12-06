@@ -106,8 +106,8 @@ private:
     AST::Function* m_currentFunction { nullptr };
     Vector<AST::Function*> m_functions;
     Vector<BufferPointerCallEdge> m_bufferPointerCallEdges;
-    HashMap<String, AST::Variable*> m_globalVarsByName;
-    HashMap<String, AST::Function*> m_functionsByName;
+    HashMap<RefPtr<StringImpl>, AST::Variable*> m_globalVarsByName;
+    HashMap<RefPtr<StringImpl>, AST::Function*> m_functionsByName;
     ShaderModule& m_shaderModule;
     bool m_hasSizeOrAlignmentAttributes { false };
 };
@@ -428,7 +428,7 @@ void AttributeValidator::validateAlignment(const SourceSpan& span, const Type* t
 {
     if (auto* arrayType = std::get_if<Types::Array>(type)) {
         if (arrayType->stride() % arrayType->element->alignment()) [[unlikely]] {
-            error(span, "array must have a stride multiple of "_s, String::number(arrayType->element->alignment()), " bytes, but has a stride of "_s, String::number(arrayType->stride()), " bytes"_s);
+            error(span, "array must have a stride multiple of "_s, makeString(arrayType->element->alignment()), " bytes, but has a stride of "_s, makeString(arrayType->stride()), " bytes"_s);
             return;
         }
 
@@ -449,7 +449,7 @@ void AttributeValidator::validateAlignment(const SourceSpan& span, const Type* t
                 return;
 
             if (member.offset() % type->alignment()) [[unlikely]] {
-                error(member.span(), "offset of struct member "_s, structure.name(), "::"_s, member.name(), " must be a multiple of "_s, String::number(type->alignment()), " bytes, but its offset is "_s, String::number(member.offset()), " bytes"_s);
+                error(member.span(), "offset of struct member "_s, structure.name(), "::"_s, member.name(), " must be a multiple of "_s, makeString(type->alignment()), " bytes, but its offset is "_s, makeString(member.offset()), " bytes"_s);
                 return;
             }
         }

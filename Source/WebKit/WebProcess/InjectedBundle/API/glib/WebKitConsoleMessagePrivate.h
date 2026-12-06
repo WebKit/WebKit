@@ -25,7 +25,7 @@
 #include <wtf/text/WTFString.h>
 
 struct _WebKitConsoleMessage {
-    _WebKitConsoleMessage(JSC::MessageSource source, JSC::MessageLevel level, const String& message, unsigned lineNumber, const String& sourceID)
+    _WebKitConsoleMessage(JSC::MessageSource source, JSC::MessageLevel level, StringImpl* message, unsigned lineNumber, StringImpl* sourceID)
         : source(source)
         , level(level)
         , message(makeUTF8CString(message))

@@ -50,7 +50,7 @@ public:
     ~EmulationManager();
 
     // An empty string clears the override, matching Page.setEmulatedMedia("").
-    void setEmulatedMedia(const String&);
+    void setEmulatedMedia(StringImpl*);
 
     const EmulationOverrides& overrides() const { return m_overrides; }
 

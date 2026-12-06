@@ -67,7 +67,7 @@ GST_DEBUG_CATEGORY_STATIC(webkitMediaStreamSrcDebug);
 {
     GRefPtr tagList = adoptGRef(gst_tag_list_new_empty());
 
-    if (!track->label().isEmpty())
+    if (!isEmpty(track->label()))
         gst_tag_list_add(tagList.get(), GST_TAG_MERGE_APPEND, GST_TAG_TITLE, makeUTF8CString(track->label()).legacyCStringPointer(), nullptr);
 
     GST_DEBUG("Track tags: %" GST_PTR_FORMAT, tagList.get());
@@ -155,7 +155,7 @@ class InternalSource final : public MediaStreamTrackPrivateObserver,
     WTF_MAKE_TZONE_ALLOCATED_INLINE(InternalSource);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(InternalSource);
 public:
-    static Ref<InternalSource> create(GstElement* parent, MediaStreamTrackPrivate& track, const String& padName, bool consumerIsVideoPlayer)
+    static Ref<InternalSource> create(GstElement* parent, MediaStreamTrackPrivate& track, StringImpl* padName, bool consumerIsVideoPlayer)
     {
         return adoptRef(*new InternalSource(parent, track, padName, consumerIsVideoPlayer));
     }
@@ -187,7 +187,7 @@ public:
     }
 
     const RefPtr<MediaStreamTrackPrivate>& track() const { return m_track; }
-    const String& padName() const { return m_padName; }
+    const RefPtr<StringImpl>& padName() const { return m_padName; }
     GstElement* get() const { return m_src.get(); }
 
     void startObserving()
@@ -450,7 +450,7 @@ public:
     bool receivedAudioSampleBeforeVideo();
 
 private:
-    InternalSource(GstElement* parent, MediaStreamTrackPrivate& track, const String& padName, bool consumerIsVideoPlayer)
+    InternalSource(GstElement* parent, MediaStreamTrackPrivate& track, StringImpl* padName, bool consumerIsVideoPlayer)
         : m_parent(parent)
         , m_padName(padName)
         , m_consumerIsVideoPlayer(consumerIsVideoPlayer)
@@ -469,7 +469,7 @@ private:
 
         static uint64_t audioCounter = 0;
         static uint64_t videoCounter = 0;
-        String elementName;
+        RefPtr<StringImpl> elementName;
         if (track.isAudio()) {
             lazyInitialize(m_audioTrack, AudioTrackPrivateMediaStream::create(track));
             elementName = makeString(namePrefix, "audiosrc"_s, audioCounter);
@@ -653,7 +653,7 @@ private:
     bool m_hasPushedInitialSample { false };
     bool m_enoughData { false };
     bool m_needsDiscont { false };
-    String m_padName;
+    RefPtr<StringImpl> m_padName;
     bool m_isObserving { false };
     const RefPtr<AudioTrackPrivateMediaStream> m_audioTrack;
     const RefPtr<VideoTrackPrivateMediaStream> m_videoTrack;
@@ -710,7 +710,7 @@ private:
 
 struct _WebKitMediaStreamSrcPrivate {
     UTF8CString uri;
-    HashMap<String, RefPtr<InternalSource>> sources;
+    HashMap<RefPtr<StringImpl>, RefPtr<InternalSource>> sources;
     RefPtr<WebKitMediaStreamObserver> mediaStreamObserver;
     RefPtr<MediaStreamPrivate> stream;
     Vector<RefPtr<MediaStreamTrackPrivate>> tracks;
@@ -812,12 +812,12 @@ void WebKitMediaStreamObserver::didRemoveTrack(MediaStreamTrackPrivate& track)
 
     GST_DEBUG_OBJECT(self, "Track with ID %s was removed", makeUTF8CString(track.id()));
 
-    String sourceId;
+    RefPtr<StringImpl> sourceId;
     for (auto& [padName, currentSource] : priv->sources) {
         auto sourceTrack = currentSource->track();
         if (!sourceTrack) [[unlikely]]
             continue;
-        if (sourceTrack->id() != track.id())
+        if (!equal(sourceTrack->id(), track.id()))
             continue;
         sourceId = padName;
         break;
@@ -825,10 +825,10 @@ void WebKitMediaStreamObserver::didRemoveTrack(MediaStreamTrackPrivate& track)
 
     // Remove track from internal storage, so that the new stream collection will not reference it.
     priv->tracks.removeFirstMatching([&](auto& item) -> bool {
-        return item->id() == track.id();
+        return equal(item->id(), track.id());
     });
 
-    if (sourceId.isNull())
+    if (!sourceId)
         return;
 
     auto source = priv->sources.take(sourceId);

@@ -51,14 +51,14 @@ public:
         // Here, like in GStreamerVideoCaptureSource, we could rely on the DesktopPortal and
         // PipeWireCaptureDeviceManager, but there is no audio desktop portal yet. See
         // https://github.com/flatpak/xdg-desktop-portal/discussions/1142.
-        return GStreamerAudioCaptureSource::create(String { device.persistentId() }, WTF::move(hashSalts), constraints);
+        return GStreamerAudioCaptureSource::create(RefPtr<StringImpl> { device.persistentId() }, WTF::move(hashSalts), constraints);
     }
 private:
     CaptureDeviceManager& audioCaptureDeviceManager() final { return GStreamerAudioCaptureDeviceManager::singleton(); }
     const Vector<CaptureDevice>& speakerDevices() const final { return GStreamerAudioCaptureDeviceManager::singleton().speakerDevices(); }
 };
 
-CaptureSourceOrError GStreamerAudioCaptureSource::create(String&& deviceID, MediaDeviceHashSalts&& hashSalts, const MediaConstraints* constraints)
+CaptureSourceOrError GStreamerAudioCaptureSource::create(RefPtr<StringImpl>&& deviceID, MediaDeviceHashSalts&& hashSalts, const MediaConstraints* constraints)
 {
     auto device = GStreamerAudioCaptureDeviceManager::singleton().gstreamerDeviceWithUID(deviceID);
     if (!device) {
@@ -112,7 +112,7 @@ void GStreamerAudioCaptureSource::captureEnded()
 
 void GStreamerAudioCaptureSource::captureDeviceUpdated(const GStreamerCaptureDevice& device)
 {
-    setName(AtomString { device.label() });
+    setName(AtomStringImpl::add(device.label()));
     setPersistentId(device.persistentId());
     configurationChanged();
 }

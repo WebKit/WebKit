@@ -759,10 +759,10 @@ void VisibleSelection::debugPosition() const
     fprintf(stderr, "================================\n");
 }
 
-String VisibleSelection::debugDescription() const
+RefPtr<StringImpl> VisibleSelection::debugDescription() const
 {
     if (isNone())
-        return "<none>"_s;
+        return "<none>"_si;
     return makeString("from "_s, start().debugDescription(), " to "_s, end().debugDescription());
 }
 

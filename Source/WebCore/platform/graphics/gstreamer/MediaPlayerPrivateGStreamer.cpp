@@ -315,7 +315,7 @@ private:
         return adoptRef(*new MediaPlayerPrivateGStreamer(player));
     }
 
-    void getSupportedTypes(HashSet<String>& types) const final
+    void getSupportedTypes(HashSet<RefPtr<StringImpl>>& types) const final
     {
         return MediaPlayerPrivateGStreamer::getSupportedTypes(types);
     }
@@ -325,7 +325,7 @@ private:
         return MediaPlayerPrivateGStreamer::supportsType(parameters);
     }
 
-    bool supportsKeySystem(const String& keySystem, const String& mimeType) const final
+    bool supportsKeySystem(StringImpl* keySystem, StringImpl* mimeType) const final
     {
         return MediaPlayerPrivateGStreamer::supportsKeySystem(keySystem, mimeType);
     }
@@ -351,7 +351,7 @@ void MediaPlayerPrivateGStreamer::mediaPlayerWillBeDestroyed()
 #endif
 }
 
-void MediaPlayerPrivateGStreamer::load(const String& urlString)
+void MediaPlayerPrivateGStreamer::load(StringImpl* urlString)
 {
     URL url { urlString };
     if (url.protocolIsAbout()) {
@@ -1248,9 +1248,9 @@ MediaPlayerPrivateGStreamer::ChangePipelineStateResult MediaPlayerPrivateGStream
 void MediaPlayerPrivateGStreamer::setPlaybinURL(const URL& url)
 {
     // Clean out everything after file:// url path.
-    String cleanURLString(url.string());
+    RefPtr<StringImpl> cleanURLString(url.string());
     if (url.protocolIsFile())
-        cleanURLString = cleanURLString.left(url.pathEnd());
+        cleanURLString = left(cleanURLString, url.pathEnd());
 
     m_url = URL { cleanURLString };
     GST_INFO_OBJECT(pipeline(), "Load %s", makeUTF8CString(m_url.string()));
@@ -1450,14 +1450,14 @@ void MediaPlayerPrivateGStreamer::videoSinkCapsChanged(GstPad* videoSinkPad)
     });
 }
 
-void MediaPlayerPrivateGStreamer::elementIdChanged(const String& elementId) const
+void MediaPlayerPrivateGStreamer::elementIdChanged(StringImpl* elementId) const
 {
     if (!m_pipeline) [[unlikely]]
         return;
 
     auto objectName = GMallocString::unsafeAdoptFromUTF8(gst_object_get_name(GST_OBJECT_CAST(m_pipeline.get())));
-    auto currentName = String(objectName.span());
-    auto tokens = currentName.split('-');
+    auto currentName = StringImpl::create(objectName.span());
+    auto tokens = split(currentName, '-');
     auto newName = makeString(tokens[0], '-', elementId, '-', tokens.last());
     auto nameCString = makeUTF8CString(newName);
     GST_DEBUG_OBJECT(m_pipeline.get(), "Renaming to %s", nameCString);
@@ -1654,12 +1654,12 @@ GstElement* MediaPlayerPrivateGStreamer::createAudioSink()
     if (!player)
         return nullptr;
 
-    auto role = player->isVideoPlayer() ? "video"_s : "music"_s;
+    auto role = player->isVideoPlayer() ? "video"_si : "music"_si;
     GstElement* audioSink = nullptr;
 
 #if ENABLE(MEDIA_STREAM)
     auto deviceId = player->audioOutputDeviceId();
-    if (!deviceId.isEmpty()) {
+    if (!isEmpty(deviceId)) {
         auto [resolvedId, device] = gstResolveAudioOutputDevice(deviceId);
         if (device)
             audioSink = createPlatformAudioSink(role, resolvedId, device);
@@ -2050,7 +2050,7 @@ bool MediaPlayerPrivateGStreamer::handleNeedContextMessage(GstMessage* message)
     if (contextType == "drm-preferred-decryption-system-id"_s) {
         initializationDataEncountered(parseInitDataFromProtectionMessage(message));
         bool isCDMAttached = waitForCDMAttachment();
-        if (isCDMAttached && !isPlayerShuttingDown() && !m_cdmInstance->keySystem().isEmpty()) {
+        if (isCDMAttached && !isPlayerShuttingDown() && !isEmpty(m_cdmInstance->keySystem())) {
             ASCIILiteral preferredKeySystemUuid = GStreamerEMEUtilities::keySystemToUuid(m_cdmInstance->keySystem());
             GST_INFO_OBJECT(pipeline(), "working with key system %s, continuing with key system %s on %s",
                 makeLossyASCIICString(m_cdmInstance->keySystem()).data(), preferredKeySystemUuid.characters(), GST_MESSAGE_SRC_NAME(message));
@@ -2260,7 +2260,7 @@ void MediaPlayerPrivateGStreamer::handleMessage(GstMessage* message)
 
         GST_ERROR_OBJECT(pipeline(), "%s (url=%s) (code=%d)", err->message, makeUTF8CString(m_url.string()), err->code);
 
-        m_errorMessage = String(byteCast<char8_t>(unsafeSpan(err->message)));
+        m_errorMessage = StringImpl::create(byteCast<char8_t>(unsafeSpan(err->message)));
 #if ENABLE(MEDIA_TELEMETRY)
         MediaTelemetryReport::singleton().reportPlaybackState(MediaTelemetryReport::AVPipelineState::PlaybackError, m_errorMessage);
 #endif
@@ -2437,7 +2437,7 @@ void MediaPlayerPrivateGStreamer::handleMessage(GstMessage* message)
         if (gst_structure_has_name(structure, "http-headers")) {
             GST_DEBUG_OBJECT(pipeline(), "Processing HTTP headers: %" GST_PTR_FORMAT, structure);
             if (auto uri = gstStructureGetString(structure, "uri"_s)) {
-                URL url { uri.span() };
+                URL url { StringImpl::create(uri.span()) };
 
                 if (url != m_url) {
                     GST_DEBUG_OBJECT(pipeline(), "Ignoring HTTP response headers for non-main URI.");
@@ -2665,7 +2665,7 @@ void MediaPlayerPrivateGStreamer::processMpegTsSection(GstMpegtsSection* section
             if (stream->stream_type == 0x05 || stream->stream_type >= 0x80) {
                 TrackID pid = stream->pid;
                 RefPtr<InbandMetadataTextTrackPrivateGStreamer> track = InbandMetadataTextTrackPrivateGStreamer::create(
-                    InbandTextTrackPrivate::Kind::Metadata, InbandTextTrackPrivate::CueFormat::Data, String::number(pid));
+                    InbandTextTrackPrivate::Kind::Metadata, InbandTextTrackPrivate::CueFormat::Data, makeString(pid));
 
                 // 4.7.10.12.2 Sourcing in-band text tracks
                 // If the new text track's kind is metadata, then set the text track in-band metadata track dispatch
@@ -2743,7 +2743,7 @@ void MediaPlayerPrivateGStreamer::processTableOfContentsEntry(GstTocEntry* entry
         gchar* title = nullptr;
         gst_tag_list_get_string(tags, GST_TAG_TITLE, &title);
         if (title) {
-            cue->setContent(String::fromUTF8(title));
+            cue->setContent(StringImpl::fromUTF8(title));
             g_free(title);
         }
     }
@@ -2781,7 +2781,7 @@ void MediaPlayerPrivateGStreamer::configureParsebin(GstElement* parsebin)
             static auto exposeAutoPlug = *gstGetAutoplugSelectResult("expose"_s);
             auto& scanner = GStreamerRegistryScanner::singleton();
             auto codecName = GMallocString::unsafeAdoptFromUTF8(gst_codec_utils_caps_get_mime_codec(caps));
-            auto result = scanner.isCodecSupported(GStreamerRegistryScanner::Configuration::Decoding, codecName.span());
+            auto result = scanner.isCodecSupported(GStreamerRegistryScanner::Configuration::Decoding, StringImpl::create(codecName.span()).get());
             if (!result.isSupported)
                 return tryAutoPlug;
 
@@ -2836,8 +2836,8 @@ void MediaPlayerPrivateGStreamer::configureElement(GstElement* element)
     configureElementPlatformQuirks(element);
 
     auto name = GMallocString::unsafeAdoptFromUTF8(gst_element_get_name(element));
-    String elementClass = String::fromLatin1(unsafeSpan(gst_element_get_metadata(element, GST_ELEMENT_METADATA_KLASS)));
-    auto classifiers = elementClass.split('/');
+    RefPtr<StringImpl> elementClass = StringImpl::fromLatin1(unsafeSpan(gst_element_get_metadata(element, GST_ELEMENT_METADATA_KLASS)));
+    auto classifiers = split(elementClass, '/');
 
     // In GStreamer 1.20 and older urisourcebin mishandles source elements with dynamic pads. This
     // is not an issue in 1.22. Streams parsing is needed, otherwise decodebin3 might not auto-plug
@@ -2956,7 +2956,7 @@ void MediaPlayerPrivateGStreamer::configureDownloadBuffer(GstElement* element)
     g_object_set(element, "temp-template", newDownloadTemplate.utf8(), nullptr);
     GST_DEBUG_OBJECT(pipeline(), "Reconfigured file download template from '%s' to '%s'", oldDownloadTemplate.get(), newDownloadTemplate.utf8());
 
-    auto newDownloadPrefixPath = makeStringByReplacingAll(newDownloadTemplate.span(), "XXXXXX"_s, ""_s);
+    auto newDownloadPrefixPath = makeStringByReplacingAll(StringImpl::create(newDownloadTemplate.span()), "XXXXXX"_s, ""_s);
     purgeOldDownloadFiles(newDownloadPrefixPath);
 }
 
@@ -2970,7 +2970,7 @@ void MediaPlayerPrivateGStreamer::downloadBufferFileCreatedCallback(MediaPlayerP
     g_object_get(player->m_downloadBuffer.get(), "temp-location", &downloadFileChars.outPtr(), nullptr);
     auto downloadFile = GMallocString::unsafeAdoptFromUTF8(WTF::move(downloadFileChars));
 
-    if (!FileSystem::deleteFile(String(downloadFile.span()))) [[unlikely]] {
+    if (!FileSystem::deleteFile(StringImpl::create(downloadFile.span()).get())) [[unlikely]] {
         GST_WARNING("Couldn't unlink media temporary file %s after creation", downloadFile.utf8());
         return;
     }
@@ -2978,15 +2978,15 @@ void MediaPlayerPrivateGStreamer::downloadBufferFileCreatedCallback(MediaPlayerP
     GST_DEBUG_OBJECT(player->pipeline(), "Unlinked media temporary file %s after creation", downloadFile.utf8());
 }
 
-void MediaPlayerPrivateGStreamer::purgeOldDownloadFiles(const String& downloadFilePrefixPath)
+void MediaPlayerPrivateGStreamer::purgeOldDownloadFiles(StringImpl* downloadFilePrefixPath)
 {
-    if (downloadFilePrefixPath.isEmpty())
+    if (isEmpty(downloadFilePrefixPath))
         return;
 
     auto templateDirectory = FileSystem::parentPath(downloadFilePrefixPath);
     auto templatePrefix = FileSystem::pathFileName(downloadFilePrefixPath);
     for (auto& fileName : FileSystem::listDirectory(templateDirectory)) {
-        if (!fileName.startsWith(templatePrefix))
+        if (!startsWith(fileName, templatePrefix))
             continue;
 
         auto filePath = FileSystem::pathByAppendingComponent(templateDirectory, fileName);
@@ -3325,11 +3325,11 @@ bool MediaPlayerPrivateGStreamer::loadNextLocation()
         // though. We need to take the base of the current url and
         // append the value of new-location to it.
         URL baseURL = gst_uri_is_valid(newLocation.utf8()) ? URL() : m_url;
-        URL newURL = URL(baseURL, newLocation.span());
+        URL newURL = URL(baseURL, StringImpl::create(newLocation.span()).get());
 
         GUniqueOutPtr<gchar> playbinURLStr;
         g_object_get(m_pipeline.get(), "current-uri", &playbinURLStr.outPtr(), nullptr);
-        URL playbinURL { String(byteCast<char8_t>(unsafeSpan(playbinURLStr.get()))) };
+        URL playbinURL { StringImpl::create(byteCast<char8_t>(unsafeSpan(playbinURLStr.get()))) };
 
         if (playbinURL == newURL) {
             GST_DEBUG_OBJECT(pipeline(), "Playbin already handled redirection.");
@@ -3484,7 +3484,7 @@ void MediaPlayerPrivateGStreamer::maybeNotifyClientOfReadyAndNetworkChanges(Medi
     }
 }
 
-void MediaPlayerPrivateGStreamer::getSupportedTypes(HashSet<String>& types)
+void MediaPlayerPrivateGStreamer::getSupportedTypes(HashSet<RefPtr<StringImpl>>& types)
 {
     GStreamerRegistryScanner::getSupportedDecodingTypes(types);
 }
@@ -3510,11 +3510,11 @@ MediaPlayer::SupportsType MediaPlayerPrivateGStreamer::supportsType(const MediaE
         return result;
 
     // This player doesn't support pictures rendering.
-    if (parameters.type->essence().startsWith("image"_s))
+    if (startsWith(parameters.type->essence(), "image"_s))
         return result;
 
 #if USE(EXTERNAL_HOLEPUNCH)
-    HashSet<String> externalHolePunchTypes;
+    HashSet<RefPtr<StringImpl>> externalHolePunchTypes;
     MediaPlayerPrivateHolePunch::getSupportedTypes(externalHolePunchTypes);
     if (externalHolePunchTypes.contains(parameters.type->essence()))
         return result;
@@ -3674,7 +3674,7 @@ void MediaPlayerPrivateGStreamer::createGSTPlayBin(const URL& url)
     ASSERT(!m_pipeline);
 
     auto elementId = player->elementId();
-    if (elementId.isEmpty())
+    if (isEmpty(elementId))
         elementId = "media-player"_s;
 
     ASCIILiteral type = isMediaSource() ? "mse"_s : isMediaStream ? "mediastream"_s : isBlob ? "blob"_s : "regular"_s;
@@ -3694,7 +3694,7 @@ void MediaPlayerPrivateGStreamer::createGSTPlayBin(const URL& url)
 
 #if !RELEASE_LOG_DISABLED && !defined(GST_DISABLE_GST_DEBUG)
     auto identifier = makeString(LOGIDENTIFIER.objectIdentifier);
-    GST_INFO_OBJECT(m_pipeline.get(), "WebCore logs identifier for this pipeline is: %s", makeLossyASCIICString(identifier.convertToASCIIUppercase()).data());
+    GST_INFO_OBJECT(m_pipeline.get(), "WebCore logs identifier for this pipeline is: %s", makeLossyASCIICString(convertToASCIIUppercase(identifier)).data());
 #endif
     registerActivePipeline(m_pipeline, m_originalPipelineName);
 
@@ -3820,7 +3820,7 @@ void MediaPlayerPrivateGStreamer::setupCodecProbe(GstElement* element)
         GST_INFO_OBJECT(player->pipeline(), "Setting codec for stream %" PRIu64 " to %s", streamId.value(), codec.utf8());
         {
             Locker locker { player->m_codecsLock };
-            player->m_codecs.add(streamId.value(), String(codec.span()));
+            player->m_codecs.add(streamId.value(), StringImpl::create(codec.span()));
         }
         return GST_PAD_PROBE_REMOVE;
     });
@@ -4823,7 +4823,7 @@ InitData MediaPlayerPrivateGStreamer::parseInitDataFromProtectionMessage(GstMess
     ProtectionSystemEvents protectionSystemEvents(message);
     GST_TRACE_OBJECT(pipeline(), "found %zu protection events, %zu decryptors available", protectionSystemEvents.events().size(), protectionSystemEvents.availableSystems().size());
 
-    String systemId;
+    RefPtr<StringImpl> systemId;
     SharedBufferBuilder payloadBuilder;
     for (auto& event : protectionSystemEvents.events()) {
         const char* eventKeySystemId = nullptr;
@@ -4965,7 +4965,7 @@ void MediaPlayerPrivateGStreamer::handleProtectionEvent(GstEvent* event)
     const char* eventKeySystemUUID = nullptr;
     GstBuffer* initData = nullptr;
     gst_event_parse_protection(event, &eventKeySystemUUID, &initData, nullptr);
-    initializationDataEncountered({ GStreamerEMEUtilities::uuidToKeySystem(UTF8CStringView::unsafeFromUTF8(eventKeySystemUUID)), initData });
+    initializationDataEncountered({ StringImpl::createOrNull(GStreamerEMEUtilities::uuidToKeySystem(UTF8CStringView::unsafeFromUTF8(eventKeySystemUUID))).get(), initData });
 }
 
 bool MediaPlayerPrivateGStreamer::waitingForKey() const
@@ -4977,7 +4977,7 @@ bool MediaPlayerPrivateGStreamer::waitingForKey() const
 }
 #endif
 
-bool MediaPlayerPrivateGStreamer::supportsKeySystem(const String& keySystem, [[maybe_unused]] const String& mimeType)
+bool MediaPlayerPrivateGStreamer::supportsKeySystem(StringImpl* keySystem, [[maybe_unused]] StringImpl* mimeType)
 {
     bool result = false;
 
@@ -5100,9 +5100,9 @@ void MediaPlayerPrivateGStreamer::audioOutputDeviceChanged()
     auto deviceId = player->audioOutputDeviceId();
     bool changed = false;
 
-    if (deviceId.isEmpty()) {
+    if (isEmpty(deviceId)) {
         // No device set, route back to the default output device.
-        changed = gstApplyAudioSinkDevice(sink, { }, { });
+        changed = gstApplyAudioSinkDevice(sink, { }, nullptr);
     } else {
         auto [resolvedId, device] = gstResolveAudioOutputDevice(deviceId);
         if (device) {
@@ -5117,7 +5117,7 @@ void MediaPlayerPrivateGStreamer::audioOutputDeviceChanged()
 #endif
 }
 
-String MediaPlayerPrivateGStreamer::codecForStreamId(TrackID streamId)
+RefPtr<StringImpl> MediaPlayerPrivateGStreamer::codecForStreamId(TrackID streamId)
 {
     Locker locker { m_codecsLock };
     if (!m_codecs.contains(streamId)) [[unlikely]]
@@ -5149,7 +5149,7 @@ MediaTelemetryReport::DrmType MediaPlayerPrivateGStreamer::getDrm() const
     if (!drmCdmInstance)
         return MediaTelemetryReport::DrmType::None;
 
-    String keySystem = drmCdmInstance->keySystem();
+    RefPtr<StringImpl> keySystem = drmCdmInstance->keySystem();
     if (GStreamerEMEUtilities::isPlayReadyKeySystem(keySystem))
         return MediaTelemetryReport::DrmType::PlayReady;
     if (GStreamerEMEUtilities::isWidevineKeySystem(keySystem))

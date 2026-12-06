@@ -386,7 +386,7 @@ static ASCIILiteral runningBoardDomainForAssertionType(ProcessAssertionType asse
 
 #if !USE(EXTENSIONKIT)
 
-ProcessAssertion::ProcessAssertion(pid_t pid, const String& reason, ProcessAssertionType assertionType, const String& environmentIdentifier)
+ProcessAssertion::ProcessAssertion(pid_t pid, StringImpl* reason, ProcessAssertionType assertionType, StringImpl* environmentIdentifier)
     : m_assertionType(assertionType)
     , m_pid(pid)
     , m_reason(reason)
@@ -398,7 +398,7 @@ ProcessAssertion::ProcessAssertion(pid_t pid, const String& reason, ProcessAsser
 
 Lock ProcessAssertion::s_capabilityLock;
 
-ProcessAssertion::ProcessAssertion(pid_t pid, const String& reason, ProcessAssertionType assertionType, const String& environmentIdentifier, std::optional<ExtensionProcess>&& extensionProcess)
+ProcessAssertion::ProcessAssertion(pid_t pid, StringImpl* reason, ProcessAssertionType assertionType, StringImpl* environmentIdentifier, std::optional<ExtensionProcess>&& extensionProcess)
     : m_assertionType(assertionType)
     , m_pid(pid)
     , m_reason(reason)
@@ -422,7 +422,7 @@ ProcessAssertion::ProcessAssertion(pid_t pid, const String& reason, ProcessAsser
                     strongThis->processAssertionWillBeInvalidated();
             });
         };
-        m_capability = AssertionCapability { String { environmentIdentifier }, runningBoardDomain, runningBoardAssertionName, WTF::move(willInvalidateBlock), WTF::move(didInvalidateBlock) };
+        m_capability = AssertionCapability { RefPtr<StringImpl> { environmentIdentifier }, runningBoardDomain, runningBoardAssertionName, WTF::move(willInvalidateBlock), WTF::move(didInvalidateBlock) };
         m_process = WTF::move(extensionProcess);
         if (m_capability && m_capability->hasPlatformCapability())
             return;
@@ -433,7 +433,7 @@ ProcessAssertion::ProcessAssertion(pid_t pid, const String& reason, ProcessAsser
 
 #endif // !USE(EXTENSIONKIT)
 
-void ProcessAssertion::init(const String& environmentIdentifier)
+void ProcessAssertion::init(StringImpl* environmentIdentifier)
 {
     ASCIILiteral runningBoardAssertionName = runningBoardNameForAssertionType(m_assertionType);
     ASSERT(!runningBoardAssertionName.isEmpty());
@@ -444,13 +444,13 @@ void ProcessAssertion::init(const String& environmentIdentifier)
     }
 
     RBSTarget *target = nil;
-    if (environmentIdentifier.isEmpty())
+    if (isEmpty(environmentIdentifier))
         target = [RBSTarget targetWithPid:m_pid];
     else
-        target = [RBSTarget targetWithPid:m_pid environmentIdentifier:environmentIdentifier.createNSString().get()];
+        target = [RBSTarget targetWithPid:m_pid environmentIdentifier:createNSString(environmentIdentifier).get()];
 
     RetainPtr domainAttribute = [RBSDomainAttribute attributeWithDomain:runningBoardDomainForAssertionType(m_assertionType).createNSString().get() name:runningBoardAssertionName.createNSString().get()];
-    lazyInitialize(m_rbsAssertion, adoptNS([[RBSAssertion alloc] initWithExplanation:m_reason.createNSString().get() target:target attributes:@[domainAttribute.get()]]));
+    lazyInitialize(m_rbsAssertion, adoptNS([[RBSAssertion alloc] initWithExplanation:createNSString(m_reason).get() target:target attributes:@[domainAttribute.get()]]));
 
     m_delegate = adoptNS([[WKRBSAssertionDelegate alloc] init]);
     [m_rbsAssertion addObserver:m_delegate.get()];
@@ -559,7 +559,7 @@ void ProcessAssertion::processAssertionWasInvalidated()
 
 #if !USE(EXTENSIONKIT)
 
-ProcessAndUIAssertion::ProcessAndUIAssertion(pid_t pid, const String& reason, ProcessAssertionType assertionType, const String& environmentIdentifier)
+ProcessAndUIAssertion::ProcessAndUIAssertion(pid_t pid, StringImpl* reason, ProcessAssertionType assertionType, StringImpl* environmentIdentifier)
     : ProcessAssertion(pid, reason, assertionType, environmentIdentifier)
 {
 #if PLATFORM(IOS_FAMILY)
@@ -569,7 +569,7 @@ ProcessAndUIAssertion::ProcessAndUIAssertion(pid_t pid, const String& reason, Pr
 
 #else
 
-ProcessAndUIAssertion::ProcessAndUIAssertion(pid_t pid, const String& reason, ProcessAssertionType assertionType, const String& environmentIdentifier, std::optional<ExtensionProcess>&& extensionProcess)
+ProcessAndUIAssertion::ProcessAndUIAssertion(pid_t pid, StringImpl* reason, ProcessAssertionType assertionType, StringImpl* environmentIdentifier, std::optional<ExtensionProcess>&& extensionProcess)
     : ProcessAssertion(pid, reason, assertionType, environmentIdentifier, WTF::move(extensionProcess))
 {
 #if PLATFORM(IOS_FAMILY)

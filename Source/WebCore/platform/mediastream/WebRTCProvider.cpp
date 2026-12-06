@@ -131,12 +131,12 @@ void WebRTCProvider::clearFactory()
 
 #if ENABLE(WEB_RTC)
 
-std::optional<RTCRtpCapabilities> WebRTCProvider::receiverCapabilities(const String&)
+std::optional<RTCRtpCapabilities> WebRTCProvider::receiverCapabilities(StringImpl*)
 {
     return { };
 }
 
-std::optional<RTCRtpCapabilities> WebRTCProvider::senderCapabilities(const String&)
+std::optional<RTCRtpCapabilities> WebRTCProvider::senderCapabilities(StringImpl*)
 {
     return { };
 }
@@ -204,62 +204,62 @@ bool WebRTCProvider::isH264EncoderSmooth(const PlatformMediaCapabilitiesVideoCon
     return true;
 }
 
-static String contentTypeFromRTPVideoMIMEType(const String& rtpMIMEType)
+static RefPtr<StringImpl> contentTypeFromRTPVideoMIMEType(StringImpl* rtpMIMEType)
 {
     auto mimeType = MIMEType::parse(rtpMIMEType);
     if (!mimeType)
-        return { };
+        return nullptr;
     auto& containerType = mimeType->essence();
-    if (containerType == "video/h264"_s) {
+    if (equal(containerType, "video/h264"_s)) {
         // https://datatracker.ietf.org/doc/html/rfc6184#section-8.1
         auto profileLevelId = mimeType->parameter("profile-level-id"_s);
-        if (profileLevelId.isEmpty())
-            profileLevelId = "42001f"_s;
+        if (isEmpty(profileLevelId))
+            profileLevelId = "42001f"_si;
         return makeString("video/mp4;codecs=avc1."_s, profileLevelId);
     }
 
-    if (containerType == "video/h265"_s) {
+    if (equal(containerType, "video/h265"_s)) {
         // https://datatracker.ietf.org/doc/html/rfc7798#section-7.1
         HEVCParameters parameters;
         auto profileSpace = mimeType->parameter("profile-space"_s);
-        if (!profileSpace.isEmpty()) {
+        if (!isEmpty(profileSpace)) {
             auto result = parseInteger<uint16_t>(profileSpace);
             if (!result || result > 3)
-                return { };
+                return nullptr;
             parameters.generalProfileSpace = *result;
         }
 
         auto profileId = mimeType->parameter("profile-id"_s);
-        if (!profileId.isEmpty()) {
+        if (!isEmpty(profileId)) {
             auto result = parseInteger<uint16_t>(profileId);
             if (!result)
-                return { };
+                return nullptr;
             parameters.generalProfileIDC = *result;
         } else
             parameters.generalProfileIDC = 1;
 
         auto profileCompatibilityIndicator = mimeType->parameter("profile-compatibility-indicator"_s);
-        if (!profileCompatibilityIndicator.isEmpty()) {
+        if (!isEmpty(profileCompatibilityIndicator)) {
             auto compatibilityFlags = parseInteger<uint32_t>(profileCompatibilityIndicator, 16);
             if (!compatibilityFlags)
-                return { };
+                return nullptr;
             parameters.generalProfileCompatibilityFlags = reverseBits32(*compatibilityFlags);
         } else
             parameters.generalProfileCompatibilityFlags = 1 << parameters.generalProfileIDC;
 
         auto tierFlag = mimeType->parameter("tier-flag"_s);
-        if (tierFlag.isEmpty() || tierFlag == "0"_s)
+        if (isEmpty(tierFlag) || equal(tierFlag, "0"_s))
             parameters.generalTierFlag = 0;
-        else if (tierFlag == "1"_s)
+        else if (equal(tierFlag, "1"_s))
             parameters.generalTierFlag = 1;
         else
-            return { };
+            return nullptr;
 
         auto levelId = mimeType->parameter("level-id"_s);
-        if (!levelId.isEmpty()) {
+        if (!isEmpty(levelId)) {
             auto result = parseInteger<uint16_t>(levelId);
             if (!result)
-                return { };
+                return nullptr;
             parameters.generalLevelIDC = *result;
         } else
             parameters.generalLevelIDC = 93;
@@ -267,16 +267,16 @@ static String contentTypeFromRTPVideoMIMEType(const String& rtpMIMEType)
         return makeString("video/mp4;codecs="_s, createHEVCCodecParametersString(parameters));
     }
 
-    if (containerType == "video/vp9"_s) {
+    if (equal(containerType, "video/vp9"_s)) {
         // https://www.rfc-editor.org/rfc/rfc9628.html#payloadFormatParameters
         VPCodecConfigurationRecord parameters;
-        parameters.codecName = "vp09"_s;
+        parameters.codecName = "vp09"_si;
 
         auto profileId = mimeType->parameter("profile-id"_s);
-        if (!profileId.isEmpty()) {
+        if (!isEmpty(profileId)) {
             auto result = parseInteger<uint8_t>(profileId);
             if (!result || *result > 3)
-                return { };
+                return nullptr;
             parameters.profile = *result;
         }
 
@@ -288,36 +288,36 @@ static String contentTypeFromRTPVideoMIMEType(const String& rtpMIMEType)
         return makeString("video/mp4;codecs="_s, createVPCodecParametersString(parameters));
     }
 
-    if (containerType == "video/av1"_s) {
+    if (equal(containerType, "video/av1"_s)) {
         // https://www.iana.org/assignments/media-types/video/AV1
         AV1CodecConfigurationRecord parameters;
-        parameters.codecName = "av01"_s;
+        parameters.codecName = "av01"_si;
 
         auto profile = mimeType->parameter("profile"_s);
-        if (!profile.isEmpty()) {
+        if (!isEmpty(profile)) {
             auto result = parseEnumFromStringView<AV1ConfigurationProfile>(profile);
             if (!result)
-                return { };
+                return nullptr;
             parameters.profile = *result;
         }
 
         auto levelIdx = mimeType->parameter("level-idx"_s);
-        if (!levelIdx.isEmpty()) {
+        if (!isEmpty(levelIdx)) {
             auto result = parseEnumFromStringView<AV1ConfigurationLevel>(levelIdx);
             if (!result)
-                return { };
+                return nullptr;
             parameters.level = *result;
         } else
             parameters.level = AV1ConfigurationLevel::Level_3_1;
 
         auto tier = mimeType->parameter("tier"_s);
-        if (!tier.isEmpty()) {
-            if (tier == "M"_s)
+        if (!isEmpty(tier)) {
+            if (equal(tier, "M"_s))
                 parameters.tier = AV1ConfigurationTier::Main;
-            else if (tier == "H"_s)
+            else if (equal(tier, "H"_s))
                 parameters.tier = AV1ConfigurationTier::High;
             else
-                return { };
+                return nullptr;
         }
 
         parameters.bitDepth = parameters.profile < AV1ConfigurationProfile::Professional ? 8 : 10;
@@ -325,10 +325,10 @@ static String contentTypeFromRTPVideoMIMEType(const String& rtpMIMEType)
         return makeString("video/mp4;codecs="_s, createAV1CodecParametersString(parameters));
     }
 
-    if (containerType == "video/vp8"_s)
-        return "video/webm;codecs=vp08.00.50.08"_s;
+    if (equal(containerType, "video/vp8"_s))
+        return "video/webm;codecs=vp08.00.50.08"_si;
 
-    return { };
+    return nullptr;
 }
 
 void WebRTCProvider::createDecodingConfiguration(PlatformMediaDecodingConfiguration&& configuration, DecodingConfigurationCallback&& callback)
@@ -461,7 +461,7 @@ void WebRTCProvider::setPortAllocatorRange(StringView range)
     if (range == "0:0"_s)
         return;
 
-    auto components = range.toStringWithoutCopying().split(':');
+    auto components = split(range.toStringWithoutCopying(), ':');
     if (components.size() != 2) [[unlikely]] {
         RELEASE_LOG_ERROR(WebRTC, "Invalid format for UDP port range. Should be \"min-port:max-port\"");
         ASSERT_NOT_REACHED();

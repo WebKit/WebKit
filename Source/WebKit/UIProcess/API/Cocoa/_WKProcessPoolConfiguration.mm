@@ -59,7 +59,7 @@ WK_OBJECT_DEALLOC_ON_MAIN_THREAD(_WKProcessPoolConfiguration);
 
 - (NSURL *)injectedBundleURL
 {
-    return [NSURL fileURLWithPath:_processPoolConfiguration->injectedBundlePath().createNSString().get()];
+    return [NSURL fileURLWithPath:createNSString(_processPoolConfiguration->injectedBundlePath()).get()];
 }
 
 - (void)setInjectedBundleURL:(NSURL *)injectedBundleURL
@@ -67,7 +67,7 @@ WK_OBJECT_DEALLOC_ON_MAIN_THREAD(_WKProcessPoolConfiguration);
     if (injectedBundleURL && !injectedBundleURL.isFileURL)
         [NSException raise:NSInvalidArgumentException format:@"Injected Bundle URL must be a file URL"];
 
-    protect(*_processPoolConfiguration)->setInjectedBundlePath(injectedBundleURL.path);
+    protect(*_processPoolConfiguration)->setInjectedBundlePath(StringImpl::create(injectedBundleURL.path).get());
 }
 
 - (NSSet<Class> *)customClassesForParameterCoder
@@ -151,12 +151,12 @@ WK_OBJECT_DEALLOC_ON_MAIN_THREAD(_WKProcessPoolConfiguration);
 
 - (void)setAdditionalReadAccessAllowedURLs:(NSArray<NSURL *> *)additionalReadAccessAllowedURLs
 {
-    Vector<String> paths(ReserveCapacityTag { }, additionalReadAccessAllowedURLs.count);
+    Vector<RefPtr<StringImpl>> paths(ReserveCapacityTag { }, additionalReadAccessAllowedURLs.count);
     for (NSURL *url in additionalReadAccessAllowedURLs) {
         if (!url.isFileURL)
             [NSException raise:NSInvalidArgumentException format:@"%@ is not a file URL", url];
 
-        paths.append(String::fromUTF8(url.fileSystemRepresentation));
+        paths.append(StringImpl::fromUTF8(url.fileSystemRepresentation));
     }
 
     protect(*_processPoolConfiguration)->setAdditionalReadAccessAllowedPaths(WTF::move(paths));
@@ -180,7 +180,7 @@ WK_OBJECT_DEALLOC_ON_MAIN_THREAD(_WKProcessPoolConfiguration);
 
 - (void)setCachePartitionedURLSchemes:(NSArray *)cachePartitionedURLSchemes
 {
-    protect(*_processPoolConfiguration)->setCachePartitionedURLSchemes(makeVector<String>(cachePartitionedURLSchemes));
+    protect(*_processPoolConfiguration)->setCachePartitionedURLSchemes(makeVector<RefPtr<StringImpl>>(cachePartitionedURLSchemes));
 }
 
 - (NSArray *)alwaysRevalidatedURLSchemes
@@ -190,7 +190,7 @@ WK_OBJECT_DEALLOC_ON_MAIN_THREAD(_WKProcessPoolConfiguration);
 
 - (void)setAlwaysRevalidatedURLSchemes:(NSArray *)alwaysRevalidatedURLSchemes
 {
-    protect(*_processPoolConfiguration)->setAlwaysRevalidatedURLSchemes(makeVector<String>(alwaysRevalidatedURLSchemes));
+    protect(*_processPoolConfiguration)->setAlwaysRevalidatedURLSchemes(makeVector<RefPtr<StringImpl>>(alwaysRevalidatedURLSchemes));
 }
 
 - (NSString *)sourceApplicationBundleIdentifier
@@ -339,7 +339,7 @@ WK_OBJECT_DEALLOC_ON_MAIN_THREAD(_WKProcessPoolConfiguration);
 {
     RetainPtr description = adoptNS([[NSString alloc] initWithFormat:@"<%@: %p", NSStringFromClass(self.class), self]);
 
-    if (!_processPoolConfiguration->injectedBundlePath().isEmpty())
+    if (!isEmpty(_processPoolConfiguration->injectedBundlePath()))
         return [description stringByAppendingFormat:@"; injectedBundleURL: \"%@\">", retainPtr([self injectedBundleURL]).get()];
 
     return [description stringByAppendingString:@">"];
@@ -371,12 +371,12 @@ WK_OBJECT_DEALLOC_ON_MAIN_THREAD(_WKProcessPoolConfiguration);
 
 - (NSString *)timeZoneOverride
 {
-    return _processPoolConfiguration->timeZoneOverride().createNSString().autorelease();
+    return createNSString(_processPoolConfiguration->timeZoneOverride()).autorelease();
 }
 
 - (void)setTimeZoneOverride:(NSString *)timeZone
 {
-    protect(*_processPoolConfiguration)->setTimeZoneOverride(timeZone);
+    protect(*_processPoolConfiguration)->setTimeZoneOverride(StringImpl::create(timeZone).get());
 }
 
 - (void)setMemoryFootprintPollIntervalForTesting:(NSTimeInterval)pollInterval

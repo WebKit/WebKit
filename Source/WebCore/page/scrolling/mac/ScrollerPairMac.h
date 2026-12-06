@@ -98,7 +98,7 @@ public:
     ScrollerMac& verticalScroller() LIFETIME_BOUND { return m_verticalScroller.get(); }
     ScrollerMac& horizontalScroller() LIFETIME_BOUND { return m_horizontalScroller.get(); }
 
-    String scrollbarStateForOrientation(ScrollbarOrientation) const;
+    RefPtr<StringImpl> scrollbarStateForOrientation(ScrollbarOrientation) const;
 
     ScrollbarStyle scrollbarStyle() const { return m_scrollbarStyle; }
     void setScrollbarStyle(ScrollbarStyle);

@@ -125,7 +125,7 @@ static WKMediaCaptureState microphoneCaptureState;
 
 namespace TestWebKitAPI {
 
-static String wkMediaCaptureStateString(_WKMediaCaptureStateDeprecated flags)
+static RefPtr<StringImpl> wkMediaCaptureStateString(_WKMediaCaptureStateDeprecated flags)
 {
     StringBuilder string;
     if (flags & _WKMediaCaptureStateDeprecatedActiveMicrophone)

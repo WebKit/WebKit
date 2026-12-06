@@ -50,7 +50,7 @@ static void fileReplaceContentsCallback(GObject* sourceObject, GAsyncResult* res
         LOG_ERROR("Error replacing contents to file %s: %s", g_file_get_path(file), error->message);
 }
 
-void platformSaveDataToFile(GRefPtr<GFile>&& file, const String& content, bool base64Encoded)
+void platformSaveDataToFile(GRefPtr<GFile>&& file, StringImpl* content, bool base64Encoded)
 {
     PlatformSaveDataPtr platformSaveData(createPlatformSaveData(), destroyPlatformSaveData);
 

@@ -753,7 +753,7 @@ TextStream& operator<<(TextStream& ts, const ViewportConfiguration& config)
     return ts << config.description();
 }
 
-String ViewportConfiguration::description() const
+RefPtr<StringImpl> ViewportConfiguration::description() const
 {
     TextStream ts;
 

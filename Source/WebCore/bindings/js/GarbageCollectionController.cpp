@@ -128,7 +128,7 @@ void GarbageCollectionController::dumpHeapForVM(VM& vm)
     JSLockHolder lock(vm);
     sanitizeStackForVM(vm);
 
-    String jsonData;
+    RefPtr<StringImpl> jsonData;
     {
         DeferGCForAWhile deferGC(vm); // Prevent concurrent GC from interfering with the full GC that the snapshot does.
 

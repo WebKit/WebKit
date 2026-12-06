@@ -173,7 +173,7 @@ WebKitScriptWorld* webkit_script_world_new_with_name(const char* name)
 {
     g_return_val_if_fail(name, nullptr);
 
-    return webkitScriptWorldCreate(InjectedBundleScriptWorld::create(WebKit::ContentWorldIdentifier::generate(), String::fromUTF8(name), InjectedBundleScriptWorld::Type::User));
+    return webkitScriptWorldCreate(InjectedBundleScriptWorld::create(WebKit::ContentWorldIdentifier::generate(), StringImpl::fromUTF8(name), InjectedBundleScriptWorld::Type::User));
 }
 
 /**

@@ -46,7 +46,7 @@ public:
     enum class State : uint8_t { Unmuted, Muted, Ended };
     using StateChangeHandler = Function<void(State)>;
 
-    static std::unique_ptr<ScreenCaptureKitSelection> create(RetainPtr<SCContentFilter>&& filter, String&& deviceID, CaptureDevice::DeviceType deviceType, StateChangeHandler&& stateChangeHandler)
+    static std::unique_ptr<ScreenCaptureKitSelection> create(RetainPtr<SCContentFilter>&& filter, RefPtr<StringImpl>&& deviceID, CaptureDevice::DeviceType deviceType, StateChangeHandler&& stateChangeHandler)
     {
         return std::unique_ptr<ScreenCaptureKitSelection>(new ScreenCaptureKitSelection(WTF::move(filter), WTF::move(deviceID), deviceType, WTF::move(stateChangeHandler)));
     }
@@ -70,13 +70,13 @@ public:
     }
 
     SCContentFilter* contentFilter() const { return m_filter.get(); }
-    const String& deviceID() const { return m_deviceID; }
+    const RefPtr<StringImpl>& deviceID() const { return m_deviceID; }
     CaptureDevice::DeviceType deviceType() const { return m_deviceType; }
 
     void setFilter(RetainPtr<SCContentFilter>&& filter) { m_filter = WTF::move(filter); }
 
 private:
-    ScreenCaptureKitSelection(RetainPtr<SCContentFilter>&& filter, String&& deviceID, CaptureDevice::DeviceType deviceType, StateChangeHandler&& stateChangeHandler)
+    ScreenCaptureKitSelection(RetainPtr<SCContentFilter>&& filter, RefPtr<StringImpl>&& deviceID, CaptureDevice::DeviceType deviceType, StateChangeHandler&& stateChangeHandler)
         : m_filter(WTF::move(filter))
         , m_deviceID(WTF::move(deviceID))
         , m_deviceType(deviceType)
@@ -85,7 +85,7 @@ private:
     }
 
     RetainPtr<SCContentFilter> m_filter;
-    const String m_deviceID;
+    const RefPtr<StringImpl> m_deviceID;
     const CaptureDevice::DeviceType m_deviceType { CaptureDevice::DeviceType::Unknown };
     StateChangeHandler m_stateChangeHandler;
     bool m_isMuted { false };

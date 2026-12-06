@@ -123,7 +123,7 @@ TextStream& operator<<(TextStream& stream, const BoundaryPoint& boundaryPoint)
     return stream;
 }
 
-String BoundaryPoint::debugDescription() const
+RefPtr<StringImpl> BoundaryPoint::debugDescription() const
 {
     return makeString('{', makeUTF8CString(protect(container)->debugDescription()), ", offset: "_s, offset, '}');
 }

@@ -49,7 +49,7 @@ bool InjectedBundle::initialize(const WebProcessCreationParameters& parameters, 
     return true;
 }
 
-void InjectedBundle::setBundleParameter(WTF::String const&, std::span<const uint8_t>)
+void InjectedBundle::setBundleParameter(StringImpl*, std::span<const uint8_t>)
 {
 
 }

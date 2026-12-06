@@ -41,10 +41,10 @@ namespace TestWebKitAPI {
 static WebCore::MultiRepresentationHEICAttachmentData representativeAttachmentData(size_t imageCount = 1)
 {
     WebCore::MultiRepresentationHEICAttachmentData data;
-    data.identifier = "com.apple.emoji.test"_s;
-    data.description = "Test Emoji"_s;
-    data.credit = "Apple Image Playground"_s;
-    data.digitalSourceType = "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia"_s;
+    data.identifier = "com.apple.emoji.test"_si;
+    data.description = "Test Emoji"_si;
+    data.credit = "Apple Image Playground"_si;
+    data.digitalSourceType = "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia"_si;
 
     for (size_t i = 0; i < imageCount; ++i)
         data.images.append(WebCore::MultiRepresentationHEICAttachmentSingleImage { nullptr, WebCore::FloatSize { 160, 160 } });
@@ -52,7 +52,7 @@ static WebCore::MultiRepresentationHEICAttachmentData representativeAttachmentDa
     return data;
 }
 
-static String stringOfLength(unsigned length)
+static RefPtr<StringImpl> stringOfLength(unsigned length)
 {
     StringBuilder builder;
     for (unsigned i = 0; i < length; ++i)

@@ -63,7 +63,7 @@ static webrtc::scoped_refptr<webrtc::VideoFrameBuffer> createWebRTCVideoFrameBuf
         size.width(), size.height());
 }
 
-static Ref<VideoDecoder::CreatePromise> createVideoDecoder(const String& codec, const VideoDecoder::Config& config, VideoDecoder::OutputCallback&& outputCallback)
+static Ref<VideoDecoder::CreatePromise> createVideoDecoder(StringImpl* codec, const VideoDecoder::Config& config, VideoDecoder::OutputCallback&& outputCallback)
 {
     if (config.decoding == VideoDecoder::HardwareAcceleration::Yes)
         return VideoDecoder::create(codec, config, WTF::move(outputCallback));
@@ -78,7 +78,7 @@ static Ref<VideoDecoder::CreatePromise> createVideoDecoder(const String& codec, 
 
 class LibWebRTCVideoDecoderAdapterBackend final : public ThreadSafeRefCountedAndCanMakeThreadSafeWeakPtr<LibWebRTCVideoDecoderAdapterBackend> {
 public:
-    static Ref<LibWebRTCVideoDecoderAdapterBackend> create(String&& codec) { return adoptRef(*new LibWebRTCVideoDecoderAdapterBackend(WTF::move(codec))); }
+    static Ref<LibWebRTCVideoDecoderAdapterBackend> create(RefPtr<StringImpl>&& codec) { return adoptRef(*new LibWebRTCVideoDecoderAdapterBackend(WTF::move(codec))); }
 
     struct DecoderSettings {
         std::optional<PlatformVideoColorSpace> colorSpace;
@@ -94,7 +94,7 @@ public:
     void reset();
 
 private:
-    LibWebRTCVideoDecoderAdapterBackend(String&&);
+    LibWebRTCVideoDecoderAdapterBackend(RefPtr<StringImpl>&&);
 
     void decodeOnQueue(VideoEncodedData&&, DecoderSettings&&);
     void createDecoder(DecoderSettings&&);
@@ -106,10 +106,10 @@ private:
     void closeDecoder();
 
     // Called on any thread.
-    void decoderOutput(std::expected<VideoDecoder::DecodedFrame, String>&&, uint64_t decoderGeneration);
+    void decoderOutput(std::expected<VideoDecoder::DecodedFrame, RefPtr<StringImpl>>&&, uint64_t decoderGeneration);
 
     const Ref<WorkQueue> m_queue;
-    const String m_codec;
+    const RefPtr<StringImpl> m_codec;
 
     enum class State : uint8_t {
         None,
@@ -132,9 +132,9 @@ private:
     webrtc::DecodedImageCallback* m_callback WTF_GUARDED_BY_LOCK(m_callbackLock) { nullptr };
 };
 
-LibWebRTCVideoDecoderAdapterBackend::LibWebRTCVideoDecoderAdapterBackend(String&& codec)
+LibWebRTCVideoDecoderAdapterBackend::LibWebRTCVideoDecoderAdapterBackend(RefPtr<StringImpl>&& codec)
     : m_queue(WorkQueue::create("LibWebRTCVideoDecoderAdapter queue"_s, WorkQueue::QOS::UserInitiated))
-    , m_codec(WTF::move(codec).isolatedCopy())
+    , m_codec(isolatedCopy(WTF::move(codec)))
 {
 }
 
@@ -339,7 +339,7 @@ void LibWebRTCVideoDecoderAdapterBackend::closeDecoder()
         decoder->close();
 }
 
-void LibWebRTCVideoDecoderAdapterBackend::decoderOutput(std::expected<VideoDecoder::DecodedFrame, String>&& result, uint64_t decoderGeneration)
+void LibWebRTCVideoDecoderAdapterBackend::decoderOutput(std::expected<VideoDecoder::DecodedFrame, RefPtr<StringImpl>>&& result, uint64_t decoderGeneration)
 {
     if (!result) {
         m_queue->dispatch([protectedThis = Ref { *this }, decoderGeneration] {
@@ -370,7 +370,7 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(LibWebRTCVideoDecoderAdapter);
 LibWebRTCVideoDecoderAdapter::LibWebRTCVideoDecoderAdapter(Description&& description)
     : m_description(WTF::move(description).isolatedCopy())
     , m_hardwareAcceleration(m_description.hardwareAcceleration)
-    , m_backend(LibWebRTCVideoDecoderAdapterBackend::create(String { m_description.codec }))
+    , m_backend(LibWebRTCVideoDecoderAdapterBackend::create(RefPtr<StringImpl> { m_description.codec }))
 {
 }
 
@@ -382,7 +382,7 @@ LibWebRTCVideoDecoderAdapter::~LibWebRTCVideoDecoderAdapter()
 bool LibWebRTCVideoDecoderAdapter::Configure(const Settings&)
 {
     if (m_shouldCreateBackend) {
-        m_backend = LibWebRTCVideoDecoderAdapterBackend::create(String { m_description.codec });
+        m_backend = LibWebRTCVideoDecoderAdapterBackend::create(RefPtr<StringImpl> { m_description.codec });
         m_hardwareAcceleration = m_description.hardwareAcceleration;
         m_shouldCreateBackend = false;
     }

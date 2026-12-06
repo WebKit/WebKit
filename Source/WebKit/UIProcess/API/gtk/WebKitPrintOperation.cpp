@@ -577,8 +577,8 @@ static void webkitPrintOperationPreparePrint(WebKitPrintOperation* printOperatio
     RELEASE_ASSERT(priv->portalProxy);
 
     auto* connection = g_dbus_proxy_get_connection(priv->portalProxy.get());
-    auto uniqueName = String::fromUTF8(g_dbus_connection_get_unique_name(connection));
-    auto senderName = makeStringByReplacingAll(uniqueName.substring(1), '.', '_');
+    auto uniqueName = StringImpl::fromUTF8(g_dbus_connection_get_unique_name(connection));
+    auto senderName = makeStringByReplacingAll(substring(uniqueName, 1), '.', '_');
     auto token = makeString("WebKitGTK"_s, weakRandomNumber<uint32_t>());
     auto requestPath = makeString("/org/freedesktop/portal/desktop/request/"_s, senderName, '/', token);
 

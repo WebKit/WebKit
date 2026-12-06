@@ -84,7 +84,7 @@ struct FontFamilies {
     {
     }
 
-    FontFamilies(const AtomString& family, FontFamilyKind firstFontKind)
+    FontFamilies(AtomStringImpl* family, FontFamilyKind firstFontKind)
         : FontFamilies { RefCountedFixedVector<WebCore::FontFamily>::create({ WebCore::FontFamily { family, firstFontKind } }), firstFontKind }
     {
     }

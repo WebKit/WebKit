@@ -96,7 +96,7 @@ private:
     bool canDrawAtSize(const RenderElement&, const FloatSize&) const final;
     bool drawsSVGImage() const final;
     bool hasHDRContent() const override final;
-    WTF::String accessibilityDescription() const final;
+    RefPtr<StringImpl> accessibilityDescription() const final;
     bool isAnimated() const final;
     void startAnimation() final;
     void stopAnimation() final;

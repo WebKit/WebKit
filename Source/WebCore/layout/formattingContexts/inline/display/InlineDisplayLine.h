@@ -90,7 +90,7 @@ public:
         enum class Type : uint8_t { Inline, Block };
         Type type { Type::Inline };
         FloatRect blockStartRelativePhysicalRect;
-        AtomString text;
+        RefPtr<AtomStringImpl> text;
     };
     bool hasEllipsis() const { return m_hasEllipsis; }
 

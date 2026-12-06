@@ -145,7 +145,7 @@ void webkit_uri_request_set_uri(WebKitURIRequest* request, const char* uri)
     g_return_if_fail(WEBKIT_IS_URI_REQUEST(request));
     g_return_if_fail(uri);
 
-    URL url { String::fromLatin1(uri) };
+    URL url { StringImpl::fromLatin1(uri) };
     if (url == request->priv->resourceRequest.url())
         return;
 
@@ -196,7 +196,7 @@ const gchar* webkit_uri_request_get_http_method(WebKitURIRequest* request)
     if (!request->priv->resourceRequest.url().protocolIsInHTTPFamily())
         return nullptr;
 
-    if (request->priv->resourceRequest.httpMethod().isEmpty())
+    if (isEmpty(request->priv->resourceRequest.httpMethod()))
         return nullptr;
 
     if (!request->priv->httpMethod)

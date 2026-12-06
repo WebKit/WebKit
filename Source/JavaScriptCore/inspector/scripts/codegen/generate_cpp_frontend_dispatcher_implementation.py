@@ -77,13 +77,13 @@ class CppFrontendDispatcherImplementationGenerator(CppGenerator):
         value_type = CppGenerator.cpp_type_for_event_parameter(_type, False, False, True)
         lines = []
         lines.append('%sif (std::holds_alternative<%s>(%s))' % (indent, null_type, parameter_name))
-        lines.append('%s    protocol_paramsObject->setValue("%s"_s, JSON::Value::null());' % (indent, parameter.parameter_name))
+        lines.append('%s    protocol_paramsObject->setValue("%s"_si, JSON::Value::null());' % (indent, parameter.parameter_name))
 
         parameter_value = 'std::get<%s>(WTF::move(%s))' % (value_type, parameter_name)
         if _type.is_enum():
             parameter_value = 'Protocol::%s::getEnumConstantValue(%s)' % (self.helpers_namespace(), parameter_value)
         lines.append('%selse' % indent)
-        lines.append('%s    protocol_paramsObject->%s("%s"_s, %s);' % (indent, CppGenerator.cpp_setter_method_for_type(_type), parameter.parameter_name, parameter_value))
+        lines.append('%s    protocol_paramsObject->%s("%s"_si, %s);' % (indent, CppGenerator.cpp_setter_method_for_type(_type), parameter.parameter_name, parameter_value))
         return lines
 
     def _generate_dispatcher_implementations_for_domain(self, domain):
@@ -126,9 +126,9 @@ class CppFrontendDispatcherImplementationGenerator(CppGenerator):
                 parameter_args['parameterValue'] = self.cpp_serialized_event_parameter_value(_type, parameter_name, parameter.is_optional)
                 if parameter.is_optional:
                     parameter_assignments.append('    if (!!%(parameterName)s)' % parameter_args)
-                    parameter_assignments.append('        protocol_paramsObject->%(keyedSetMethod)s("%(parameterKey)s"_s, %(parameterValue)s);' % parameter_args)
+                    parameter_assignments.append('        protocol_paramsObject->%(keyedSetMethod)s("%(parameterKey)s"_si, %(parameterValue)s);' % parameter_args)
                 else:
-                    parameter_assignments.append('    protocol_paramsObject->%(keyedSetMethod)s("%(parameterKey)s"_s, %(parameterValue)s);' % parameter_args)
+                    parameter_assignments.append('    protocol_paramsObject->%(keyedSetMethod)s("%(parameterKey)s"_si, %(parameterValue)s);' % parameter_args)
 
             formal_parameters.append('%s %s' % (CppGenerator.cpp_type_for_event_parameter(parameter.type, parameter.is_optional, parameter.is_nullable), parameter_name))
 
@@ -142,12 +142,12 @@ class CppFrontendDispatcherImplementationGenerator(CppGenerator):
         lines.append('void %(domainName)sFrontendDispatcher::%(eventName)s(%(formalParameters)s)' % event_args)
         lines.append('{')
         lines.append('    auto protocol_jsonMessage = JSON::Object::create();')
-        lines.append('    protocol_jsonMessage->setString("method"_s, "%(domainExposedAs)s.%(eventName)s"_s);' % event_args)
+        lines.append('    protocol_jsonMessage->setString("method"_si, "%(domainExposedAs)s.%(eventName)s"_si);' % event_args)
 
         if len(parameter_assignments) > 0:
             lines.append('    auto protocol_paramsObject = JSON::Object::create();')
             lines.extend(parameter_assignments)
-            lines.append('    protocol_jsonMessage->setObject("params"_s, WTF::move(protocol_paramsObject));')
+            lines.append('    protocol_jsonMessage->setObject("params"_si, WTF::move(protocol_paramsObject));')
 
         lines.append('')
         lines.append('    m_frontendRouter->sendEvent(protocol_jsonMessage->toJSONString());')

@@ -195,7 +195,7 @@ Ref<LaunchGrant> LaunchGrant::create(ExtensionProcess& process)
 
 LaunchGrant::LaunchGrant(ExtensionProcess& process)
 {
-    AssertionCapability capability(String { emptyString() }, "com.apple.webkit"_s, "Foreground"_s);
+    AssertionCapability capability(RefPtr<StringImpl> { emptyString() }, "com.apple.webkit"_si, "Foreground"_si);
     auto grant = process.grantCapability(capability.platformCapability());
     m_grant.setPlatformGrant(WTF::move(grant));
 }
@@ -347,12 +347,12 @@ void ProcessLauncher::tryFinishLaunchingProcess(ASCIILiteral name, Function<void
         LOG_ERROR("mach_port_request_notification failed: (%x) %s", mc, mach_error_string(mc));
     }
 
-    String clientIdentifier;
+    RefPtr<StringImpl> clientIdentifier;
 #if PLATFORM(MAC)
     clientIdentifier = codeSigningIdentifierForCurrentProcess();
 #endif
-    if (clientIdentifier.isNull())
-        clientIdentifier = [[NSBundle mainBundle] bundleIdentifier];
+    if (!clientIdentifier)
+        clientIdentifier = StringImpl::create([[NSBundle mainBundle] bundleIdentifier]);
 
     // FIXME: Switch to xpc_connection_set_bootstrap once it's available everywhere we need.
     SUPPRESS_RETAINPTR_CTOR_ADOPT OSObjectPtr bootstrapMessage = adoptOSObject(xpc_dictionary_create(nullptr, nullptr, 0));
@@ -401,9 +401,9 @@ void ProcessLauncher::tryFinishLaunchingProcess(ASCIILiteral name, Function<void
     xpc_dictionary_set_mach_send(bootstrapMessage.get(), "server-port", listeningPort);
 
     auto clientIdentifierUTF8 = makeUTF8CString(clientIdentifier);
-    xpcDictionarySetString(bootstrapMessage.get(), "client-identifier"_s, !clientIdentifier.isEmpty() ? UTF8CStringView { clientIdentifierUTF8 } : UTF8CStringView::unsafeFromUTF8(*_NSGetProgname()));
+    xpcDictionarySetString(bootstrapMessage.get(), "client-identifier"_s, !isEmpty(clientIdentifier) ? UTF8CStringView { clientIdentifierUTF8 } : UTF8CStringView::unsafeFromUTF8(*_NSGetProgname()));
     xpcDictionarySetString(bootstrapMessage.get(), "client-bundle-identifier"_s, makeUTF8CString(applicationBundleIdentifier()));
-    xpcDictionarySetString(bootstrapMessage.get(), "process-identifier"_s, makeUTF8CString(String::number(m_launchOptions.processIdentifier.toUInt64())));
+    xpcDictionarySetString(bootstrapMessage.get(), "process-identifier"_s, makeUTF8CString(makeString(m_launchOptions.processIdentifier.toUInt64())));
     RetainPtr processName = [&]() -> RetainPtr<NSString> {
 #if PLATFORM(MAC)
         if (RetainPtr<NSString> name = NSRunningApplication.currentApplication.localizedName; name.get().length)
@@ -524,7 +524,7 @@ void ProcessLauncher::tryFinishLaunchingProcess(ASCIILiteral name, Function<void
         // launching and we already took care of cleaning things up.
         if (isLaunching() && xpc_get_type(reply) != XPC_TYPE_ERROR) {
             ASSERT(xpc_get_type(reply) == XPC_TYPE_DICTIONARY);
-            ASSERT(xpcDictionaryGetString(reply, "message-name"_s) == "process-finished-launching"_s);
+            ASSERT(equal(xpcDictionaryGetString(reply, "message-name"_s), "process-finished-launching"_s));
 
 #if ASSERT_ENABLED
             mach_port_urefs_t sendRightCount = 0;
@@ -551,11 +551,11 @@ void ProcessLauncher::tryFinishLaunchingProcess(ASCIILiteral name, Function<void
     });
 }
 
-void ProcessLauncher::terminateProcess([[maybe_unused]] const String& reason)
+void ProcessLauncher::terminateProcess([[maybe_unused]] StringImpl* reason)
 {
 #if USE(EXTENSIONKIT)
     if (m_process) {
-        if (reason.isEmpty())
+        if (isEmpty(reason))
             m_process->invalidate();
         else
             m_process->invalidate(reason);

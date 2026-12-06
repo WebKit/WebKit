@@ -78,7 +78,7 @@
 
     // The limit matches the limit set on existing WKWebView find API.
     constexpr auto maxMatches = 1000;
-    protect(_page)->findTextRangesForStringMatches(string, findOptions, maxMatches, [string = retainPtr(string), aggregator = retainPtr(aggregator)](const Vector<WebKit::WebFoundTextRange> ranges) {
+    protect(_page)->findTextRangesForStringMatches(StringImpl::create(string).get(), findOptions, maxMatches, [string = retainPtr(string), aggregator = retainPtr(aggregator)](const Vector<WebKit::WebFoundTextRange> ranges) {
         for (auto& range : ranges) {
             RetainPtr textRange = [WKFoundTextRange foundTextRangeWithWebFoundTextRange:range];
             [aggregator foundRange:textRange.get() forSearchString:string.get() inDocument:nil];
@@ -97,7 +97,7 @@
     if (!foundTextRange)
         return;
 
-    protect(_page)->replaceFoundTextRangeWithString([foundTextRange webFoundTextRange], replacementText);
+    protect(_page)->replaceFoundTextRangeWithString([foundTextRange webFoundTextRange], StringImpl::create(replacementText).get());
 }
 
 - (void)decorateFoundTextRange:(UITextRange *)range inDocument:(UITextSearchDocumentIdentifier)document usingStyle:(UITextSearchFoundTextStyle)style

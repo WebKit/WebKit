@@ -159,7 +159,7 @@ static void createBwrapInfo(GSubprocessLauncher* launcher, Vector<UTF8CString>& 
     }
 
     g_subprocess_launcher_take_fd(launcher, bwrapInfoFD, bwrapInfoFD);
-    args.appendList<UTF8CString>({ "--info-fd"_s, makeUTF8CString(String::number(bwrapInfoFD)) });
+    args.appendList<UTF8CString>({ "--info-fd"_s, makeUTF8CString(makeString(bwrapInfoFD)) });
 }
 
 static int createFlatpakInfo(const char* instanceID)
@@ -187,10 +187,10 @@ enum class BindFlags {
     Device,
 };
 
-static void bindSymlinksRealPath(Vector<UTF8CString>& args, const String& path, const ASCIILiteral bindOption = "--ro-bind"_s)
+static void bindSymlinksRealPath(Vector<UTF8CString>& args, StringImpl* path, const ASCIILiteral bindOption = "--ro-bind"_s)
 {
     auto realPath = FileSystem::realPath(path);
-    if (path != realPath) {
+    if (!equal(path, realPath)) {
         auto rpath = makeUTF8CString(realPath);
         args.appendList<UTF8CString>({ bindOption, rpath, rpath });
     }
@@ -214,7 +214,7 @@ static void bindIfExists(Vector<UTF8CString>& args, const UTF8CStringView& path,
 
     // Canonicalize the source path, otherwise a symbolic link could
     // point to a location outside of the namespace.
-    bindSymlinksRealPath(args, path.span(), bindType);
+    bindSymlinksRealPath(args, StringImpl::create(path.span()).get(), bindType);
 
     // As /etc is exposed wholesale, do not layer extraneous bind
     // directives on top, which could fail in the presence of symbolic
@@ -236,7 +236,7 @@ static void bindDBusSession(Vector<UTF8CString>& args, XDGDBusProxy& dbusProxy, 
     if (!dbusSessionProxyPath)
         return;
 
-    auto sandboxedSessionBusPath = FileSystem::pathByAppendingComponent(String { sandboxedUserRuntimeDirectory() }, "bus"_s);
+    auto sandboxedSessionBusPath = FileSystem::pathByAppendingComponent(StringImpl::fromUTF8(sandboxedUserRuntimeDirectory().span()), "bus"_s);
     args.appendList<UTF8CString>({
         "--ro-bind"_s, *dbusSessionProxyPath, makeUTF8CString(sandboxedSessionBusPath),
         "--setenv"_s, "DBUS_SESSION_BUS_ADDRESS"_s, makeUTF8CString(makeString("unix:path="_s, sandboxedSessionBusPath))
@@ -246,12 +246,12 @@ static void bindDBusSession(Vector<UTF8CString>& args, XDGDBusProxy& dbusProxy, 
 #if PLATFORM(X11)
 static void bindX11(Vector<UTF8CString>& args)
 {
-    auto display = String::fromUTF8(g_getenv("DISPLAY"));
-    if (!display.isNull() && display[0] == ':' && isASCIIDigit(display[1])) {
-        auto displayNumberEnd = display.find([](char16_t c) {
+    auto display = StringImpl::fromUTF8(g_getenv("DISPLAY"));
+    if (display && codeUnitAt(display, 0) == ':' && isASCIIDigit(codeUnitAt(display, 1))) {
+        auto displayNumberEnd = StringView(display).find([](char16_t c) {
             return !isASCIIDigit(c);
         }, 1);
-        auto displayString = display.substring(1, displayNumberEnd - 1);
+        auto displayString = substring(display, 1, displayNumberEnd - 1);
         auto x11File = makeString("/tmp/.X11-unix/X"_s, displayString);
         bindIfExists(args, makeUTF8CString(x11File), BindFlags::ReadWrite);
     }
@@ -377,14 +377,14 @@ static void bindGtkData(Vector<UTF8CString>& args)
 #endif
 
 #if USE(ATSPI)
-static void bindA11y(Vector<UTF8CString>& args, XDGDBusProxy& dbusProxy, const String& accessibilityBusAddress, const String& accessibilityBusName, const String& sandboxedAccessibilityBusAddress)
+static void bindA11y(Vector<UTF8CString>& args, XDGDBusProxy& dbusProxy, StringImpl* accessibilityBusAddress, StringImpl* accessibilityBusName, StringImpl* sandboxedAccessibilityBusAddress)
 {
     auto accessibilityProxyPath = dbusProxy.accessibilityProxy(BASE_DIRECTORY, accessibilityBusAddress, accessibilityBusName);
     if (!accessibilityProxyPath)
         return;
 
-    ASSERT(sandboxedAccessibilityBusAddress.startsWith("unix:path="_s));
-    auto sandboxedAccessibilityBusPath = makeUTF8CString(sandboxedAccessibilityBusAddress.substring(strlen("unix:path=")));
+    ASSERT(startsWith(sandboxedAccessibilityBusAddress, "unix:path="_s));
+    auto sandboxedAccessibilityBusPath = makeUTF8CString(substring(sandboxedAccessibilityBusAddress, strlen("unix:path=")));
     args.appendList<UTF8CString>({
         "--ro-bind"_s, *accessibilityProxyPath, sandboxedAccessibilityBusPath,
         "--setenv"_s, "AT_SPI_BUS_ADDRESS"_s, makeUTF8CString(sandboxedAccessibilityBusAddress),
@@ -491,7 +491,7 @@ static void bindV4l(Vector<UTF8CString>& args)
         "--dev-bind-try"_s, "/dev/v4l"_s, "/dev/v4l"_s,
     });
 
-    for (StringView fileName : FileSystem::listDirectory("/dev"_s)) {
+    for (StringView fileName : FileSystem::listDirectory("/dev"_si)) {
         bool isV4LNode = [&] () {
             static constexpr std::array<ASCIILiteral, 3> nodeNames = { "video"_s, "media"_s, "v4l-subdev"_s };
             for (const auto& nodeName : nodeNames) {
@@ -860,7 +860,7 @@ GRefPtr<GSubprocess> bubblewrapSpawn(GSubprocessLauncher* launcher, const Proces
         // bus and a11y bus sockets wherever they may be. xdg-dbus-proxy is sandboxed only because
         // we have to mount .flatpak-info in its mount namespace so that portals may use it as a
         // trusted way to get the app ID of the process that is using it.
-        if (auto sessionBusDirectory = directoryContainingDBusSocket(String::fromUTF8(g_getenv("DBUS_SESSION_BUS_ADDRESS")))) {
+        if (auto sessionBusDirectory = directoryContainingDBusSocket(StringImpl::fromUTF8(g_getenv("DBUS_SESSION_BUS_ADDRESS")))) {
             sandboxArgs.appendList<UTF8CString>({
                 "--bind"_s, *sessionBusDirectory, *sessionBusDirectory,
             });
@@ -890,8 +890,8 @@ GRefPtr<GSubprocess> bubblewrapSpawn(GSubprocessLauncher* launcher, const Proces
         });
     }
 
-    bindSymlinksRealPath(sandboxArgs, "/etc/resolv.conf"_s);
-    bindSymlinksRealPath(sandboxArgs, "/etc/localtime"_s);
+    bindSymlinksRealPath(sandboxArgs, "/etc/resolv.conf"_si);
+    bindSymlinksRealPath(sandboxArgs, "/etc/localtime"_si);
 
     // xdg-desktop-portal defaults to assuming you are host application with
     // full permissions unless it can identify you as a snap or flatpak.
@@ -902,7 +902,7 @@ GRefPtr<GSubprocess> bubblewrapSpawn(GSubprocessLauncher* launcher, const Proces
     if (flatpakInfoFd != -1) {
         g_subprocess_launcher_take_fd(launcher, flatpakInfoFd, flatpakInfoFd);
         sandboxArgs.appendList<UTF8CString>({
-            "--ro-bind-data"_s, makeUTF8CString(String::number(flatpakInfoFd)), "/.flatpak-info"_s
+            "--ro-bind-data"_s, makeUTF8CString(makeString(flatpakInfoFd)), "/.flatpak-info"_s
         });
     }
 
@@ -925,7 +925,7 @@ GRefPtr<GSubprocess> bubblewrapSpawn(GSubprocessLauncher* launcher, const Proces
 #endif
 #endif
 
-        Vector<String> extraPaths = { "mediaKeysDirectory"_s, "waylandSocket"_s };
+        Vector<RefPtr<StringImpl>> extraPaths = { "mediaKeysDirectory"_s, "waylandSocket"_s };
         for (const auto& path : extraPaths) {
             auto extraPath = makeUTF8CString(launchOptions.extraInitializationData.get(path));
             if (!extraPath.isEmpty())
@@ -946,7 +946,7 @@ GRefPtr<GSubprocess> bubblewrapSpawn(GSubprocessLauncher* launcher, const Proces
 #if USE(ATSPI)
         auto accessibilityBusAddress = launchOptions.extraInitializationData.get("accessibilityBusAddress"_s);
         auto sandboxedAccessibilityBusAddress = launchOptions.extraInitializationData.get("sandboxedAccessibilityBusAddress"_s);
-        if (!accessibilityBusAddress.isEmpty() && !sandboxedAccessibilityBusAddress.isEmpty()) {
+        if (!isEmpty(accessibilityBusAddress) && !isEmpty(sandboxedAccessibilityBusAddress)) {
             auto a11yBusName = launchOptions.extraInitializationData.get<HashTranslatorASCIILiteral>("accessibilityBusName"_s);
             bindA11y(sandboxArgs, dbusProxy, accessibilityBusAddress, a11yBusName, sandboxedAccessibilityBusAddress);
         }
@@ -977,7 +977,7 @@ GRefPtr<GSubprocess> bubblewrapSpawn(GSubprocessLauncher* launcher, const Proces
 
     int seccompFd = setupSeccomp();
     g_subprocess_launcher_take_fd(launcher, seccompFd, seccompFd);
-    sandboxArgs.appendList<UTF8CString>({ "--seccomp"_s, makeUTF8CString(String::number(seccompFd)) });
+    sandboxArgs.appendList<UTF8CString>({ "--seccomp"_s, makeUTF8CString(makeString(seccompFd)) });
 
     int bwrapFd = argumentsToFileDescriptor(sandboxArgs, "bwrap");
     g_subprocess_launcher_take_fd(launcher, bwrapFd, bwrapFd);
@@ -985,7 +985,7 @@ GRefPtr<GSubprocess> bubblewrapSpawn(GSubprocessLauncher* launcher, const Proces
     Vector<UTF8CString> bwrapArgs = {
         ASCIILiteral { BWRAP_EXECUTABLE },
         "--args"_s,
-        makeUTF8CString(String::number(bwrapFd)),
+        makeUTF8CString(makeString(bwrapFd)),
         "--"_s,
     };
 

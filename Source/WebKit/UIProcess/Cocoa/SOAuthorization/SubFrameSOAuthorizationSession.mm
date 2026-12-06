@@ -79,7 +79,7 @@ void SubFrameSOAuthorizationSession::fallBackToWebPathInternal()
     AUTHORIZATIONSESSION_RELEASE_LOG("fallBackToWebPathInternal: navigationAction=%p", navigationAction());
     ASSERT(navigationAction());
     appendRequestToLoad(URL(navigationAction()->request().url()), Vector<uint8_t>(soAuthorizationPostDidCancelMessageToParent.span8()));
-    appendRequestToLoad(URL(navigationAction()->request().url()), String(navigationAction()->request().httpReferrer()));
+    appendRequestToLoad(URL(navigationAction()->request().url()), RefPtr { navigationAction()->request().httpReferrer() });
 }
 
 void SubFrameSOAuthorizationSession::userCancel()
@@ -87,7 +87,7 @@ void SubFrameSOAuthorizationSession::userCancel()
     AUTHORIZATIONSESSION_RELEASE_LOG("userCancel: navigationAction=%p", navigationAction());
     ASSERT(navigationAction());
     appendRequestToLoad(URL(navigationAction()->request().url()), Vector<uint8_t>(soAuthorizationPostDidUserCancelMessageToParent.span8()));
-    appendRequestToLoad(URL(navigationAction()->request().url()), String(navigationAction()->request().httpReferrer()));
+    appendRequestToLoad(URL(navigationAction()->request().url()), RefPtr { navigationAction()->request().httpReferrer() });
 }
 
 void SubFrameSOAuthorizationSession::abortInternal()
@@ -145,14 +145,14 @@ void SubFrameSOAuthorizationSession::loadRequestToFrame()
         page->setShouldSuppressSOAuthorizationInNextNavigationPolicyDecision();
         auto& url = m_requestsToLoad.first().first;
         WTF::switchOn(m_requestsToLoad.first().second, [&](const Vector<uint8_t>& data) {
-            frame->loadData(borrow(data), "text/html"_s, "UTF-8"_s, url);
-        }, [&](const String& referrer) {
+            frame->loadData(borrow(data), "text/html"_si, "UTF-8"_si, url);
+        }, [&](StringImpl* referrer) {
             frame->loadURL(url, referrer);
         });
     }
 }
 
-bool SubFrameSOAuthorizationSession::shouldInterruptLoadForXFrameOptions(Vector<Ref<SecurityOrigin>>&& frameAncestorOriginsMoveIn, const String& xFrameOptions, const URL& url)
+bool SubFrameSOAuthorizationSession::shouldInterruptLoadForXFrameOptions(Vector<Ref<SecurityOrigin>>&& frameAncestorOriginsMoveIn, StringImpl* xFrameOptions, const URL& url)
 {
     const auto frameAncestorOrigins = WTF::move(frameAncestorOriginsMoveIn);
     switch (parseXFrameOptionsHeader(xFrameOptions)) {
@@ -206,9 +206,9 @@ bool SubFrameSOAuthorizationSession::shouldInterruptLoadForCSPFrameAncestorsOrXF
         return true;
 
     if (!contentSecurityPolicy->overridesXFrameOptions()) {
-        String xFrameOptions = response.httpHeaderField(HTTPHeaderName::XFrameOptions);
-        if (!xFrameOptions.isNull() && shouldInterruptLoadForXFrameOptions(WTF::move(frameAncestorOrigins), xFrameOptions, response.url())) {
-            String errorMessage = makeString("Refused to display '"_s, response.url().stringCenterEllipsizedToLength(), "' in a frame because it set 'X-Frame-Options' to '"_s, xFrameOptions, "'."_s);
+        RefPtr<StringImpl> xFrameOptions = response.httpHeaderField(HTTPHeaderName::XFrameOptions);
+        if (xFrameOptions && shouldInterruptLoadForXFrameOptions(WTF::move(frameAncestorOrigins), xFrameOptions, response.url())) {
+            RefPtr<StringImpl> errorMessage = makeString("Refused to display '"_s, response.url().stringCenterEllipsizedToLength(), "' in a frame because it set 'X-Frame-Options' to '"_s, xFrameOptions, "'."_s);
             AUTHORIZATIONSESSION_RELEASE_LOG("shouldInterruptLoadForCSPFrameAncestorsOrXFrameOptions: %s", makeUTF8CString(errorMessage));
 
             return true;

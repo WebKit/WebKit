@@ -82,15 +82,15 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(CDMFactoryThunder);
 WTF_MAKE_TZONE_ALLOCATED_IMPL(CDMPrivateThunder);
 WTF_MAKE_TZONE_ALLOCATED_IMPL(CDMInstanceThunder);
 
-static CDMInstanceSession::SessionLoadFailure sessionLoadFailureFromThunder(const String& loadStatus)
+static CDMInstanceSession::SessionLoadFailure sessionLoadFailureFromThunder(StringImpl* loadStatus)
 {
-    if (loadStatus == "None"_s)
+    if (equal(loadStatus, "None"_s))
         return CDMInstanceSession::SessionLoadFailure::None;
-    if (loadStatus == "SessionNotFound"_s)
+    if (equal(loadStatus, "SessionNotFound"_s))
         return CDMInstanceSession::SessionLoadFailure::NoSessionData;
-    if (loadStatus == "MismatchedSessionType"_s)
+    if (equal(loadStatus, "MismatchedSessionType"_s))
         return CDMInstanceSession::SessionLoadFailure::MismatchedSessionType;
-    if (loadStatus == "QuotaExceeded"_s)
+    if (equal(loadStatus, "QuotaExceeded"_s))
         return CDMInstanceSession::SessionLoadFailure::QuotaExceeded;
     return CDMInstanceSession::SessionLoadFailure::Other;
 }
@@ -107,14 +107,14 @@ CDMFactoryThunder& CDMFactoryThunder::singleton()
     return s_factory;
 }
 
-std::unique_ptr<CDMPrivate> CDMFactoryThunder::createCDM(const String& keySystem, const String& mediaKeysHashSalt, const CDMPrivateClient&)
+std::unique_ptr<CDMPrivate> CDMFactoryThunder::createCDM(StringImpl* keySystem, StringImpl* mediaKeysHashSalt, const CDMPrivateClient&)
 {
     UNUSED_PARAM(mediaKeysHashSalt);
     ASSERT(supportsKeySystem(keySystem));
     return makeUnique<CDMPrivateThunder>(keySystem);
 }
 
-RefPtr<CDMProxy> CDMFactoryThunder::createCDMProxy(const String& keySystem)
+RefPtr<CDMProxy> CDMFactoryThunder::createCDMProxy(StringImpl* keySystem)
 {
     ASSERT(supportsKeySystem(keySystem));
     return adoptRef(new CDMProxyThunder(keySystem));
@@ -126,36 +126,36 @@ CDMFactoryThunder::CDMFactoryThunder()
 
     std::string emptyString;
     if (opencdm_is_type_supported(GStreamerEMEUtilities::s_WidevineKeySystem, emptyString.c_str()) == ERROR_NONE)
-        m_supportedKeySystems.append(String::fromLatin1(GStreamerEMEUtilities::s_WidevineKeySystem));
+        m_supportedKeySystems.append(StringImpl::fromLatin1(GStreamerEMEUtilities::s_WidevineKeySystem));
     if (opencdm_is_type_supported(GStreamerEMEUtilities::s_ClearKeyKeySystem, emptyString.c_str()) == ERROR_NONE)
-        m_supportedKeySystems.append(String::fromLatin1(GStreamerEMEUtilities::s_ClearKeyKeySystem));
+        m_supportedKeySystems.append(StringImpl::fromLatin1(GStreamerEMEUtilities::s_ClearKeyKeySystem));
     if (opencdm_is_type_supported(GStreamerEMEUtilities::s_PlayReadyKeySystems[0], emptyString.c_str()) == ERROR_NONE) {
-        m_supportedKeySystems.append(String::fromLatin1(GStreamerEMEUtilities::s_PlayReadyKeySystems[0]));
-        m_supportedKeySystems.append(String::fromLatin1(GStreamerEMEUtilities::s_PlayReadyKeySystems[1]));
+        m_supportedKeySystems.append(StringImpl::fromLatin1(GStreamerEMEUtilities::s_PlayReadyKeySystems[0]));
+        m_supportedKeySystems.append(StringImpl::fromLatin1(GStreamerEMEUtilities::s_PlayReadyKeySystems[1]));
     }
     GST_DEBUG("%zu supported key systems", m_supportedKeySystems.size());
 }
 
-const Vector<String>& CDMFactoryThunder::supportedKeySystems() const
+const Vector<RefPtr<StringImpl>>& CDMFactoryThunder::supportedKeySystems() const
 {
     return m_supportedKeySystems;
 }
 
-bool CDMFactoryThunder::supportsKeySystem(const String& keySystem)
+bool CDMFactoryThunder::supportsKeySystem(StringImpl* keySystem)
 {
     return CDMFactoryThunder::singleton().supportedKeySystems().contains(keySystem);
 }
 
-CDMPrivateThunder::CDMPrivateThunder(const String& keySystem)
+CDMPrivateThunder::CDMPrivateThunder(StringImpl* keySystem)
     : m_keySystem(keySystem)
     , m_thunderSystem(opencdm_create_system(makeUTF8CString(keySystem).legacyCStringPointer()))
 {
 };
 
-Vector<String> CDMPrivateThunder::supportedInitDataTypes() const
+Vector<RefPtr<StringImpl>> CDMPrivateThunder::supportedInitDataTypes() const
 {
     static std::once_flag onceFlag;
-    static Vector<String> supportedInitDataTypes;
+    static Vector<RefPtr<StringImpl>> supportedInitDataTypes;
     std::call_once(onceFlag, [] {
         supportedInitDataTypes.appendList({ "keyids"_s, "cenc"_s, "webm"_s, "cbcs"_s });
     });
@@ -175,9 +175,9 @@ bool CDMPrivateThunder::supportsConfiguration(const CDMKeySystemConfiguration& c
     return true;
 }
 
-Vector<String> CDMPrivateThunder::supportedRobustnesses() const
+Vector<RefPtr<StringImpl>> CDMPrivateThunder::supportedRobustnesses() const
 {
-    static const Vector<String> defaultRobustnesses { emptyAtom(), "SW_SECURE_DECODE"_s, "SW_SECURE_CRYPTO"_s };
+    static const Vector<RefPtr<StringImpl>> defaultRobustnesses { emptyAtom(), "SW_SECURE_DECODE"_s, "SW_SECURE_CRYPTO"_s };
 
 #if THUNDER_HAS_OCDM_SUPPORTED_ROBUSTNESS
     if (!m_thunderSystem) {
@@ -185,7 +185,7 @@ Vector<String> CDMPrivateThunder::supportedRobustnesses() const
         return defaultRobustnesses;
     }
 
-    Vector<String> robustnesses { emptyAtom() };
+    Vector<RefPtr<StringImpl>> robustnesses { emptyAtom() };
     char** buffers = nullptr;
     uint16_t count = 0;
 
@@ -201,7 +201,7 @@ Vector<String> CDMPrivateThunder::supportedRobustnesses() const
             for (char* buffer : unsafeMakeSpan(buffers, count)) {
                 if (buffer) {
                     if (error == ERROR_NONE)
-                        robustnesses.append(String::fromLatin1(buffer));
+                        robustnesses.append(StringImpl::fromLatin1(buffer));
                     free(buffer);
                 }
             }
@@ -256,7 +256,7 @@ bool CDMPrivateThunder::supportsSessions() const
     return true;
 }
 
-bool CDMPrivateThunder::supportsInitData(const String& initDataType, const SharedBuffer& initData) const
+bool CDMPrivateThunder::supportsInitData(StringImpl* initDataType, const SharedBuffer& initData) const
 {
     // Validate the initData buffer as an JSON object in keyids case.
     if (equalLettersIgnoringASCIICase(initDataType, "keyids"_s) && CDMUtilities::parseJSONObject(initData))
@@ -278,12 +278,12 @@ RefPtr<SharedBuffer> CDMPrivateThunder::sanitizeResponse(const SharedBuffer& res
     return response.makeContiguous();
 }
 
-std::optional<String> CDMPrivateThunder::sanitizeSessionId(const String& sessionId) const
+std::optional<RefPtr<StringImpl>> CDMPrivateThunder::sanitizeSessionId(StringImpl* sessionId) const
 {
     return sessionId;
 }
 
-CDMInstanceThunder::CDMInstanceThunder(const String& keySystem)
+CDMInstanceThunder::CDMInstanceThunder(StringImpl* keySystem)
     : CDMInstanceProxy(keySystem)
     , m_thunderSystem(opencdm_create_system(makeUTF8CString(keySystem).legacyCStringPointer()))
     , m_keySystem(keySystem)
@@ -303,7 +303,7 @@ void CDMInstanceThunder::setServerCertificate(Ref<SharedBuffer>&& certificate,  
     callback(!error ? CDMInstanceSuccessValue::Succeeded : CDMInstanceSuccessValue::Failed);
 }
 
-void CDMInstanceThunder::setStorageDirectory(const String& storageDirectory)
+void CDMInstanceThunder::setStorageDirectory(StringImpl* storageDirectory)
 {
     FileSystem::makeAllDirectories(storageDirectory);
 }
@@ -457,7 +457,7 @@ static ASCIILiteral toString(CDMInstanceSession::KeyStatus status)
 
 CDMInstanceSession::KeyStatus CDMInstanceSessionThunder::status(const KeyIDType& keyID) const
 {
-    ThunderKeyStatus status = m_session && !m_sessionID.isEmpty() ? opencdm_session_status(m_session->get(), keyID.span().data(), keyID.size()) : StatusPending;
+    ThunderKeyStatus status = m_session && !isEmpty(m_sessionID) ? opencdm_session_status(m_session->get(), keyID.span().data(), keyID.size()) : StatusPending;
 
     switch (status) {
     case Usable:
@@ -538,7 +538,7 @@ void CDMInstanceSessionThunder::errorCallback(RefPtr<SharedBuffer>&& message)
     m_sessionChangedCallbacks.clear();
 }
 
-void CDMInstanceSessionThunder::requestLicense(LicenseType licenseType, KeyGroupingStrategy, const String& initDataType, Ref<SharedBuffer>&& initDataSharedBuffer,
+void CDMInstanceSessionThunder::requestLicense(LicenseType licenseType, KeyGroupingStrategy, StringImpl* initDataType, Ref<SharedBuffer>&& initDataSharedBuffer,
     LicenseCallback&& callback)
 {
     ASSERT(isMainThread());
@@ -566,12 +566,12 @@ void CDMInstanceSessionThunder::requestLicense(LicenseType licenseType, KeyGroup
         return;
     }
     m_session = adoptInBoxPtr(session);
-    m_sessionID = String::fromUTF8(opencdm_session_id(m_session->get()));
+    m_sessionID = StringImpl::fromUTF8(opencdm_session_id(m_session->get()));
 
     auto generateChallenge = [this, callback = WTF::move(callback)]() mutable {
         ASSERT(isMainThread());
         RefPtr<SharedBuffer> initData = m_initData.payload();
-        if (m_sessionID.isEmpty()) {
+        if (isEmpty(m_sessionID)) {
             GST_ERROR("could not create session id");
             callback(initData.releaseNonNull(), { }, false, Failed);
             return;
@@ -587,7 +587,7 @@ void CDMInstanceSessionThunder::requestLicense(LicenseType licenseType, KeyGroup
         callback(m_message.copyRef().releaseNonNull(), m_sessionID, m_needsIndividualization, Succeeded);
     };
 
-    if (m_sessionID.isEmpty() || isValid())
+    if (isEmpty(m_sessionID) || isValid())
         generateChallenge();
     else
         m_challengeCallbacks.append(WTF::move(generateChallenge));
@@ -600,9 +600,9 @@ void CDMInstanceSessionThunder::sessionChanged(SessionChangedResult result)
     m_sessionChangedCallbacks.clear();
 }
 
-void CDMInstanceSessionThunder::updateLicense(const String& sessionID, LicenseType, Ref<SharedBuffer>&& response, LicenseUpdateCallback&& callback)
+void CDMInstanceSessionThunder::updateLicense(StringImpl* sessionID, LicenseType, Ref<SharedBuffer>&& response, LicenseUpdateCallback&& callback)
 {
-    ASSERT_UNUSED(sessionID, sessionID == m_sessionID);
+    ASSERT_UNUSED(sessionID, equal(sessionID, m_sessionID));
 
     GST_TRACE("Updating session %s", makeUTF8CString(sessionID));
 
@@ -643,11 +643,11 @@ void CDMInstanceSessionThunder::updateLicense(const String& sessionID, LicenseTy
         }
     });
     auto responseData = response->extractData();
-    if (!m_session || m_sessionID.isEmpty() || opencdm_session_update(m_session->get(), responseData.span().data(), responseData.size()))
+    if (!m_session || isEmpty(m_sessionID) || opencdm_session_update(m_session->get(), responseData.span().data(), responseData.size()))
         sessionChanged(SessionChangedResult::Failure);
 }
 
-void CDMInstanceSessionThunder::loadSession(LicenseType licenseType, const String& sessionID, const String& /* origin */, LoadSessionCallback&& callback)
+void CDMInstanceSessionThunder::loadSession(LicenseType licenseType, StringImpl* sessionID, StringImpl* /* origin */, LoadSessionCallback&& callback)
 {
     ASSERT(isMainThread());
 
@@ -696,11 +696,11 @@ void CDMInstanceSessionThunder::loadSession(LicenseType licenseType, const Strin
     }
 
     m_session = adoptInBoxPtr(session);
-    m_sessionID = String::fromUTF8(opencdm_session_id(m_session->get()));
+    m_sessionID = StringImpl::fromUTF8(opencdm_session_id(m_session->get()));
 
     GST_TRACE("Session created with id %s", makeUTF8CString(m_sessionID));
 
-    ASSERT(sessionID == m_sessionID);
+    ASSERT(equal(sessionID, m_sessionID));
 
     // FIXME: Is this callback for the response actually needed, since we're not doing generateRequest()?
     m_sessionChangedCallbacks.append([this, callback = WTF::move(callback)](bool success, RefPtr<SharedBuffer>&& responseMessage) mutable {
@@ -733,7 +733,7 @@ void CDMInstanceSessionThunder::loadSession(LicenseType licenseType, const Strin
                 callback(std::nullopt, std::nullopt, std::nullopt, SuccessValue::Failed, sessionLoadFailureFromThunder({ }));
             else {
                 auto responseData = responseMessage->extractData();
-                auto response = String(byteCast<char8_t>(responseData.span()));
+                auto response = StringImpl::create(byteCast<char8_t>(responseData.span()));
                 GST_DEBUG("Error message: %s", makeUTF8CString(response));
                 callback(std::nullopt, std::nullopt, std::nullopt, SuccessValue::Failed, sessionLoadFailureFromThunder(response));
             }
@@ -741,7 +741,7 @@ void CDMInstanceSessionThunder::loadSession(LicenseType licenseType, const Strin
     });
 
     result = OpenCDMError::ERROR_NONE;
-    if (!m_session || m_sessionID.isEmpty() || (result = opencdm_session_load(m_session->get()))) {
+    if (!m_session || isEmpty(m_sessionID) || (result = opencdm_session_load(m_session->get()))) {
         GST_DEBUG("loading failed for session %s (%p). OpenCDMError: %" PRIu32,
             makeUTF8CString(m_sessionID), m_session.get(), static_cast<uint32_t>(result));
         sessionChanged(SessionChangedResult::Failure);
@@ -751,11 +751,11 @@ void CDMInstanceSessionThunder::loadSession(LicenseType licenseType, const Strin
     GST_TRACE("session %s loaded. OpenCDMError: %" PRIu32, makeUTF8CString(m_sessionID), static_cast<uint32_t>(result));
 }
 
-void CDMInstanceSessionThunder::closeSession(const String& sessionID, CloseSessionCallback&& callback)
+void CDMInstanceSessionThunder::closeSession(StringImpl* sessionID, CloseSessionCallback&& callback)
 {
-    ASSERT_UNUSED(sessionID, m_sessionID == sessionID);
+    ASSERT_UNUSED(sessionID, equal(m_sessionID, sessionID));
 
-    if (m_session && !m_sessionID.isEmpty()) {
+    if (m_session && !isEmpty(m_sessionID)) {
         opencdm_session_close(m_session->get());
         m_session = BoxPtr<OpenCDMSession>();
         auto instance = cdmInstanceThunder();
@@ -767,9 +767,9 @@ void CDMInstanceSessionThunder::closeSession(const String& sessionID, CloseSessi
     callback();
 }
 
-void CDMInstanceSessionThunder::removeSessionData(const String& sessionID, LicenseType, RemoveSessionDataCallback&& callback)
+void CDMInstanceSessionThunder::removeSessionData(StringImpl* sessionID, LicenseType, RemoveSessionDataCallback&& callback)
 {
-    ASSERT_UNUSED(sessionID, m_sessionID == sessionID);
+    ASSERT_UNUSED(sessionID, equal(m_sessionID, sessionID));
 
     m_sessionChangedCallbacks.append([this, callback = WTF::move(callback)](bool success, RefPtr<SharedBuffer>&& buffer) mutable {
         ASSERT(isMainThread());
@@ -794,7 +794,7 @@ void CDMInstanceSessionThunder::removeSessionData(const String& sessionID, Licen
             callback(m_keyStore.allKeysAs(MediaKeyStatus::InternalError), nullptr, SuccessValue::Failed);
         }
     });
-    if (!m_session || m_sessionID.isEmpty() || opencdm_session_remove(m_session->get()))
+    if (!m_session || isEmpty(m_sessionID) || opencdm_session_remove(m_session->get()))
         sessionChanged(SessionChangedResult::Failure);
     else
         sessionChanged(SessionChangedResult::Success);
@@ -805,7 +805,7 @@ void CDMInstanceSessionThunder::removeSessionData(const String& sessionID, Licen
     m_keyStore.clear();
 }
 
-void CDMInstanceSessionThunder::storeRecordOfKeyUsage(const String&)
+void CDMInstanceSessionThunder::storeRecordOfKeyUsage(StringImpl*)
 {
     notImplemented();
 }

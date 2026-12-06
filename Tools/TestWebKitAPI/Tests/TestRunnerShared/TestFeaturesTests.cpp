@@ -71,7 +71,7 @@ class TestHeaderForTest : public testing::Test {
 protected:
     void TearDown() override
     {
-        if (!m_testFilePath.isNull())
+        if (m_testFilePath)
             FileSystem::deleteFile(m_testFilePath);
     }
 
@@ -90,7 +90,7 @@ protected:
     }
 
 private:
-    String m_testFilePath;
+    RefPtr<StringImpl> m_testFilePath;
 };
 
 TEST_F(TestHeaderForTest, CommaSeparatedSkipIfDisabledKeys)

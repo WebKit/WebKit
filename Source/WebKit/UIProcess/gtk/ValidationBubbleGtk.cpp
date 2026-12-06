@@ -33,7 +33,7 @@
 
 namespace WebKit {
 
-ValidationBubbleGtk::ValidationBubbleGtk(GtkWidget* webView, String&& message, const WebCore::ValidationBubble::Settings& settings)
+ValidationBubbleGtk::ValidationBubbleGtk(GtkWidget* webView, RefPtr<StringImpl>&& message, const WebCore::ValidationBubble::Settings& settings)
     : m_webView(webView)
 {
     m_message = WTF::move(message);
@@ -44,7 +44,7 @@ ValidationBubbleGtk::ValidationBubbleGtk(GtkWidget* webView, String&& message, c
 
     // https://docs.gtk.org/Pango/pango_markup.html
     auto escapedMessage = gMarkupEscapeText(makeUTF8CString(m_message));
-    String markup = makeString("<span font='"_s, m_fontSize, "'>"_s, escapedMessage.span(), "</span>"_s);
+    RefPtr<StringImpl> markup = makeString("<span font='"_s, m_fontSize, "'>"_s, escapedMessage.span(), "</span>"_s);
     gtk_label_set_markup(GTK_LABEL(label), makeUTF8CString(markup).legacyCStringPointer());
 
     gtk_widget_set_halign(label, GTK_ALIGN_START);

@@ -142,7 +142,7 @@ static void convertWithTable(std::span<const uint8_t> source, std::span<char16_t
         consume(destination) = latin1ConversionTable[byte];
 }
 
-String TextCodecLatin1::decode(std::span<const uint8_t> bytes, bool, bool, bool& sawException)
+RefPtr<StringImpl> TextCodecLatin1::decode(std::span<const uint8_t> bytes, bool, bool, bool& sawException)
 {
     if (bytes.empty())
         return emptyString();
@@ -155,13 +155,13 @@ String TextCodecLatin1::decode(std::span<const uint8_t> bytes, bool, bool, bool&
     size_t latin1Length = lengthBeforeNonLatin1Character(bytes);
     if (latin1Length == bytes.size()) {
         std::span<Latin1Character> characters;
-        auto result = String::createUninitialized(bytes.size(), characters);
+        auto result = StringImpl::createUninitialized(bytes.size(), characters);
         memcpySpan(characters, bytes);
         return result;
     }
 
     std::span<char16_t> characters;
-    auto result = String::createUninitialized(bytes.size(), characters);
+    auto result = StringImpl::createUninitialized(bytes.size(), characters);
     StringImpl::copyCharacters(characters, byteCast<Latin1Character>(bytes.first(latin1Length)));
     convertWithTable(bytes.subspan(latin1Length), characters.subspan(latin1Length));
     return result;

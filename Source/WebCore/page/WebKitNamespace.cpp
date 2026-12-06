@@ -84,7 +84,7 @@ WebKitBufferNamespace& WebKitNamespace::buffers()
     return m_buffers;
 }
 
-JSC::JSValue WebKitNamespace::evaluateScript(JSC::JSGlobalObject& globalObject, const String& source, const String& url)
+JSC::JSValue WebKitNamespace::evaluateScript(JSC::JSGlobalObject& globalObject, StringImpl* source, StringImpl* url)
 {
     if (!globalObject.inherits<JSDOMGlobalObject>())
         return JSC::jsNull();

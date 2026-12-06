@@ -101,7 +101,7 @@ static JSC_DECLARE_HOST_FUNCTION(functionWorkerTerminate);
 JSFunction* createWorkerConstructor(VM& vm, JSGlobalObject* globalObject)
 {
     constexpr unsigned dontEnum = static_cast<unsigned>(PropertyAttribute::DontEnum);
-    JSFunction* constructor = JSFunction::create(vm, globalObject, 1, "Worker"_s, functionCallWorker, ImplementationVisibility::Public, NoIntrinsic, functionConstructWorker);
+    JSFunction* constructor = JSFunction::create(vm, globalObject, 1, "Worker"_si, functionCallWorker, ImplementationVisibility::Public, NoIntrinsic, functionConstructWorker);
     JSObject* prototype = constructEmptyObject(globalObject);
     prototype->putDirectNativeFunction(vm, globalObject, Identifier::fromString(vm, "postMessage"_s), 1, functionWorkerPostMessage, ImplementationVisibility::Public, NoIntrinsic, dontEnum);
     prototype->putDirectNativeFunction(vm, globalObject, Identifier::fromString(vm, "terminate"_s), 0, functionWorkerTerminate, ImplementationVisibility::Public, NoIntrinsic, dontEnum);
@@ -123,7 +123,7 @@ JSC_DEFINE_HOST_FUNCTION(functionConstructWorker, (JSGlobalObject* globalObject,
     auto scope = DECLARE_THROW_SCOPE(vm);
 
     WorkerScript script;
-    String scriptArgument = callFrame->argument(0).toWTFString(globalObject);
+    RefPtr<StringImpl> scriptArgument = callFrame->argument(0).toWTFString(globalObject);
     RETURN_IF_EXCEPTION(scope, { });
     script.callerURL = callFrame->callerSourceOrigin(vm).url();
 
@@ -133,7 +133,7 @@ JSC_DEFINE_HOST_FUNCTION(functionConstructWorker, (JSGlobalObject* globalObject,
         if (!options.isObject())
             return throwVMTypeError(globalObject, scope, "Worker options must be an object."_s);
 
-        auto getStringOption = [&](ASCIILiteral name) -> String {
+        auto getStringOption = [&](ASCIILiteral name) -> RefPtr<StringImpl> {
             JSValue value = asObject(options)->get(globalObject, Identifier::fromString(vm, name));
             RETURN_IF_EXCEPTION(scope, { });
             if (value.isUndefined())
@@ -141,18 +141,18 @@ JSC_DEFINE_HOST_FUNCTION(functionConstructWorker, (JSGlobalObject* globalObject,
             RELEASE_AND_RETURN(scope, value.toWTFString(globalObject));
         };
 
-        String type = getStringOption("type"_s);
+        RefPtr<StringImpl> type = getStringOption("type"_s);
         RETURN_IF_EXCEPTION(scope, { });
-        if (type == "module"_s)
+        if (equal(type, "module"_s))
             script.isModule = true;
-        else if (!type.isNull() && type != "classic"_s)
+        else if (type && !equal(type, "classic"_s))
             return throwVMTypeError(globalObject, scope, "Worker type must be 'classic' or 'module'."_s);
 
-        String sourceKind = getStringOption("source"_s);
+        RefPtr<StringImpl> sourceKind = getStringOption("source"_s);
         RETURN_IF_EXCEPTION(scope, { });
-        if (sourceKind == "string"_s)
+        if (equal(sourceKind, "string"_s))
             isInlineSource = true;
-        else if (!sourceKind.isNull() && sourceKind != "file"_s)
+        else if (sourceKind && !equal(sourceKind, "file"_s))
             return throwVMTypeError(globalObject, scope, "Worker source must be 'file' or 'string'."_s);
     }
 

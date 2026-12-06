@@ -51,7 +51,7 @@
 
 namespace WebCore {
 
-static inline Ref<Blob> blobFromData(ScriptExecutionContext* context, Vector<uint8_t>&& data, const String& contentType)
+static inline Ref<Blob> blobFromData(ScriptExecutionContext* context, Vector<uint8_t>&& data, StringImpl* contentType)
 {
     return Blob::create(context, WTF::move(data), Blob::normalizedContentType(contentType));
 }
@@ -64,9 +64,9 @@ NODELETE static bool isHTTPQuotedStringTokenCodePoint(char16_t c)
         || (c >= 0x80 && c <= 0xFF);
 }
 
-static HashMap<String, String> parseParameters(StringView input, size_t position)
+static HashMap<RefPtr<StringImpl>, RefPtr<StringImpl>> parseParameters(StringView input, size_t position)
 {
-    HashMap<String, String> parameters;
+    HashMap<RefPtr<StringImpl>, RefPtr<StringImpl>> parameters;
     while (position < input.length()) {
         while (position < input.length() && isTabOrSpace(input[position]))
             position++;
@@ -118,7 +118,7 @@ FetchBodyConsumer::~FetchBodyConsumer() = default;
 FetchBodyConsumer& FetchBodyConsumer::operator=(FetchBodyConsumer&&) = default;
 
 // https://fetch.spec.whatwg.org/#concept-body-package-data
-RefPtr<DOMFormData> FetchBodyConsumer::packageFormData(ScriptExecutionContext* context, const String& contentType, std::span<const uint8_t> data)
+RefPtr<DOMFormData> FetchBodyConsumer::packageFormData(ScriptExecutionContext* context, StringImpl* contentType, std::span<const uint8_t> data)
 {
     static constexpr auto oneNewLine = "\r\n"_s;
     auto parseMultipartPart = [context] (std::span<const uint8_t> part, DOMFormData& form) -> bool {
@@ -130,33 +130,33 @@ RefPtr<DOMFormData> FetchBodyConsumer::packageFormData(ScriptExecutionContext* c
 
         auto body = part.subspan(headerBytes.size() + twoNewLines.size());
 
-        auto header = String::fromUTF8(headerBytes);
+        auto header = StringImpl::fromUTF8(headerBytes);
 
         constexpr auto contentDispositionCharacters = "content-disposition:"_s;
-        size_t contentDispositionBegin = header.findIgnoringASCIICase(contentDispositionCharacters);
+        size_t contentDispositionBegin = findIgnoringASCIICase(header, contentDispositionCharacters);
         if (contentDispositionBegin == notFound)
             return false;
 
-        size_t contentDispositionEnd = header.find(oneNewLine, contentDispositionBegin);
-        size_t contentDispositionParametersBegin = header.find(';', contentDispositionBegin + contentDispositionCharacters.length());
+        size_t contentDispositionEnd = find(header, oneNewLine, contentDispositionBegin);
+        size_t contentDispositionParametersBegin = find(header, ';', contentDispositionBegin + contentDispositionCharacters.length());
         if (contentDispositionParametersBegin != notFound)
             contentDispositionParametersBegin++;
 
         auto parameters = parseParameters(StringView(header).substring(contentDispositionParametersBegin, contentDispositionEnd - contentDispositionParametersBegin), 0);
-        String name = parameters.get<HashTranslatorASCIILiteral>("name"_s);
+        RefPtr<StringImpl> name = parameters.get<HashTranslatorASCIILiteral>("name"_s);
         if (!name)
             return false;
-        String filename = parameters.get<HashTranslatorASCIILiteral>("filename"_s);
+        RefPtr<StringImpl> filename = parameters.get<HashTranslatorASCIILiteral>("filename"_s);
         if (!filename)
-            form.append(name, String::fromUTF8(body));
+            form.append(name, StringImpl::fromUTF8(body));
         else {
-            String contentType = "text/plain"_s;
+            RefPtr<StringImpl> contentType = "text/plain"_si;
 
             constexpr auto contentTypeCharacters = "content-type:"_s;
             size_t contentTypePrefixLength = contentTypeCharacters.length();
-            size_t contentTypeBegin = header.findIgnoringASCIICase(contentTypeCharacters);
+            size_t contentTypeBegin = findIgnoringASCIICase(header, contentTypeCharacters);
             if (contentTypeBegin != notFound) {
-                size_t contentTypeEnd = header.find(oneNewLine, contentTypeBegin);
+                size_t contentTypeEnd = find(header, oneNewLine, contentTypeBegin);
                 contentType = StringView(header).substring(contentTypeBegin + contentTypePrefixLength, contentTypeEnd - contentTypeBegin - contentTypePrefixLength).trim(isASCIIWhitespaceWithoutFF<char16_t>).toString();
             }
 
@@ -165,11 +165,11 @@ RefPtr<DOMFormData> FetchBodyConsumer::packageFormData(ScriptExecutionContext* c
         return true;
     };
     
-    auto parseMultipartBoundary = [](const std::optional<MIMEType>& mimeType) -> std::optional<String> {
+    auto parseMultipartBoundary = [](const std::optional<MIMEType>& mimeType) -> std::optional<RefPtr<StringImpl>> {
         if (!mimeType)
             return std::nullopt;
-        if (mimeType->essence() == "multipart/form-data"_s) {
-            if (auto boundary = mimeType->parameter("boundary"_s); !boundary.isNull())
+        if (equal(mimeType->essence(), "multipart/form-data"_s)) {
+            if (auto boundary = mimeType->parameter("boundary"_s))
                 return boundary;
         }
         return std::nullopt;
@@ -206,8 +206,8 @@ RefPtr<DOMFormData> FetchBodyConsumer::packageFormData(ScriptExecutionContext* c
             if (!spanHasPrefix(data, "\r\n"_span))
                 return nullptr;
         }
-    } else if (mimeType && mimeType->essence() == "application/x-www-form-urlencoded"_s) {
-        auto dataString = String::fromUTF8(data);
+    } else if (mimeType && equal(mimeType->essence(), "application/x-www-form-urlencoded"_s)) {
+        auto dataString = StringImpl::fromUTF8(data);
         for (auto& pair : WTF::URLParser::parseURLEncodedForm(dataString))
             form->append(pair.key, pair.value);
     } else
@@ -216,7 +216,7 @@ RefPtr<DOMFormData> FetchBodyConsumer::packageFormData(ScriptExecutionContext* c
     return form;
 }
 
-static void resolveWithTypeAndData(Ref<DeferredPromise>&& promise, FetchBodyConsumer::Type type, const String& contentType, std::span<const uint8_t> data)
+static void resolveWithTypeAndData(Ref<DeferredPromise>&& promise, FetchBodyConsumer::Type type, StringImpl* contentType, std::span<const uint8_t> data)
 {
     RefPtr context = promise->scriptExecutionContext();
 
@@ -268,12 +268,12 @@ void FetchBodyConsumer::cancelReadableStream()
         formDataConsumer->cancel();
 }
 
-void FetchBodyConsumer::resolveWithData(Ref<DeferredPromise>&& promise, const String& contentType, std::span<const uint8_t> data)
+void FetchBodyConsumer::resolveWithData(Ref<DeferredPromise>&& promise, StringImpl* contentType, std::span<const uint8_t> data)
 {
     resolveWithTypeAndData(WTF::move(promise), m_type, contentType, data);
 }
 
-void FetchBodyConsumer::resolveWithFormData(Ref<DeferredPromise>&& promise, const String& contentType, const FormData& formData, ScriptExecutionContext* context)
+void FetchBodyConsumer::resolveWithFormData(Ref<DeferredPromise>&& promise, StringImpl* contentType, const FormData& formData, ScriptExecutionContext* context)
 {
     if (auto sharedBuffer = formData.asSharedBuffer()) {
         resolveWithData(WTF::move(promise), contentType, sharedBuffer->makeContiguous()->span());
@@ -283,7 +283,7 @@ void FetchBodyConsumer::resolveWithFormData(Ref<DeferredPromise>&& promise, cons
     if (!context)
         return;
 
-    m_formDataConsumer = FormDataConsumer::create(formData, *context, [promise = WTF::move(promise), type = m_type, contentType, builder = SharedBufferBuilder { }](auto&& result) mutable {
+    m_formDataConsumer = FormDataConsumer::create(formData, *context, [promise = WTF::move(promise), type = m_type, contentType = RefPtr { contentType }, builder = SharedBufferBuilder { }](auto&& result) mutable {
         if (result.hasException()) {
             auto protectedPromise = WTF::move(promise);
             protectedPromise->reject(result.releaseException());
@@ -346,11 +346,11 @@ void FetchBodyConsumer::extract(ReadableStream& stream, ReadableStreamToSharedBu
     protect(m_sink)->pipeFrom(stream);
 }
 
-void FetchBodyConsumer::resolve(Ref<DeferredPromise>&& promise, const String& contentType, FetchBodyOwner* owner, ReadableStream* stream)
+void FetchBodyConsumer::resolve(Ref<DeferredPromise>&& promise, StringImpl* contentType, FetchBodyOwner* owner, ReadableStream* stream)
 {
     if (stream) {
         ASSERT(!m_sink);
-        m_sink = ReadableStreamToSharedBufferSink::create([promise = WTF::move(promise), data = SharedBufferBuilder(), type = m_type, contentType](auto&& result) mutable {
+        m_sink = ReadableStreamToSharedBufferSink::create([promise = WTF::move(promise), data = SharedBufferBuilder(), type = m_type, contentType = RefPtr { contentType }](auto&& result) mutable {
             WTF::switchOn(WTF::move(result), [&](std::nullptr_t) {
                 auto protectedPromise = WTF::move(promise);
                 Ref buffer = data.takeBufferAsContiguous();
@@ -446,9 +446,9 @@ RefPtr<JSC::ArrayBuffer> FetchBodyConsumer::asArrayBuffer()
     return m_buffer.tryCreateArrayBuffer();
 }
 
-Ref<Blob> FetchBodyConsumer::takeAsBlob(ScriptExecutionContext* context, const String& contentType)
+Ref<Blob> FetchBodyConsumer::takeAsBlob(ScriptExecutionContext* context, StringImpl* contentType)
 {
-    String normalizedContentType = Blob::normalizedContentType(extractMIMETypeFromMediaType(contentType));
+    RefPtr<StringImpl> normalizedContentType = Blob::normalizedContentType(extractMIMETypeFromMediaType(contentType));
 
     if (!m_buffer)
         return Blob::create(context, Vector<uint8_t>(), normalizedContentType);
@@ -498,11 +498,11 @@ Ref<Blob> FetchBodyConsumer::takeAsBlob(ScriptExecutionContext* context, const S
     return Blob::create(context, bufferBuilder.takeBuffer(), normalizedContentType);
 }
 
-String FetchBodyConsumer::takeAsText()
+RefPtr<StringImpl> FetchBodyConsumer::takeAsText()
 {
     // FIXME: We could probably text decode on the fly as soon as m_type is set to JSON or Text.
     if (!m_buffer)
-        return String();
+        return nullptr;
 
     auto buffer = m_buffer.takeBufferAsContiguous();
     auto text = TextResourceDecoder::textFromUTF8(buffer->span());
@@ -542,7 +542,7 @@ void FetchBodyConsumer::loadingFailed(const Exception& exception)
     }
 }
 
-void FetchBodyConsumer::loadingSucceeded(const String& contentType)
+void FetchBodyConsumer::loadingSucceeded(StringImpl* contentType)
 {
     m_isLoading = false;
 

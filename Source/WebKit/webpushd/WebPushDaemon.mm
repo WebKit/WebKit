@@ -90,16 +90,16 @@
 #if PLATFORM(IOS)
 
 // FIXME: This is only here temporarily for staging purposes.
-static UNUSED_FUNCTION Vector<String> getAllowedBundleIdentifiers()
+static UNUSED_FUNCTION Vector<RefPtr<StringImpl>> getAllowedBundleIdentifiers()
 {
-    Vector<String> result = { "com.apple.SafariViewService"_s };
+    Vector<RefPtr<StringImpl>> result = { "com.apple.SafariViewService"_si };
     GET_ALLOWED_BUNDLE_IDENTIFIER_ADDITIONS;
     return result;
 }
 
-static String getAllowedBundleIdentifier()
+static RefPtr<StringImpl> getAllowedBundleIdentifier()
 {
-    String result = "com.apple.SafariViewService"_s;
+    RefPtr<StringImpl> result = "com.apple.SafariViewService"_si;
     GET_ALLOWED_BUNDLE_IDENTIFIER_ADDITIONS_1;
     return result;
 }
@@ -137,28 +137,28 @@ NODELETE static bool platformShouldPlaySound(const WebCore::NotificationData& da
 static RetainPtr<NSString> platformDefaultActionBundleIdentifier(const WebCore::PushSubscriptionSetIdentifier& identifier)
 {
 #if PLATFORM(IOS)
-    if (identifier.bundleIdentifier == "com.apple.SafariViewService"_s)
+    if (equal(identifier.bundleIdentifier, "com.apple.SafariViewService"_s))
         return @"com.apple.webapp";
-    return identifier.bundleIdentifier.createNSString();
+    return createNSString(identifier.bundleIdentifier);
 #else
     // FIXME: Calculate appropriate value on macOS
     return nil;
 #endif
 }
 
-static RetainPtr<NSString> platformNotificationCenterBundleIdentifier(const String& pushPartition)
+static RetainPtr<NSString> platformNotificationCenterBundleIdentifier(StringImpl* pushPartition)
 {
-    return adoptNS([[NSString alloc] initWithFormat:@"com.apple.WebKit.PushBundle.%@", pushPartition.createNSString().get()]);
+    return adoptNS([[NSString alloc] initWithFormat:@"com.apple.WebKit.PushBundle.%@", createNSString(pushPartition).get()]);
 }
 
 #if PLATFORM(MAC)
 
-static String webCenterDisplayHost(const SecurityOriginData& origin)
+static RefPtr<StringImpl> webCenterDisplayHost(const SecurityOriginData& origin)
 {
-    if (origin.protocol() != "https"_s && origin.protocol() != "http"_s)
+    if (!equal(origin.protocol(), "https"_s) && !equal(origin.protocol(), "http"_s))
         return { };
 
-    return WTF::decodeHostName(origin.host().createNSString().get());
+    return StringImpl::create(retainPtr(WTF::decodeHostName(createNSString(origin.host()).get())).get());
 }
 
 // Bundler identifiers are in the format web.<bundle identifier>@<host>
@@ -166,16 +166,16 @@ static String webCenterDisplayHost(const SecurityOriginData& origin)
 // Identifiers are also used as file names, so we also reject '/' and '\'.
 // Safari is special cased for backwards compatibility.
 
-static String webCenterIdentifier(const String& hostAppBundleIdentifier, const SecurityOriginData& origin)
+static RefPtr<StringImpl> webCenterIdentifier(StringImpl* hostAppBundleIdentifier, const SecurityOriginData& origin)
 {
     auto host = webCenterDisplayHost(origin);
-    if (host.isEmpty())
+    if (isEmpty(host))
         return { };
 
-    if (hostAppBundleIdentifier == "com.apple.Safari"_s)
+    if (equal(hostAppBundleIdentifier, "com.apple.Safari"_s))
         return makeString("web."_s, host);
 
-    if (hostAppBundleIdentifier.isEmpty() || hostAppBundleIdentifier.contains([](char16_t character) { return character == '@' || character == '/' || character == '\\'; }))
+    if (isEmpty(hostAppBundleIdentifier) || contains(hostAppBundleIdentifier, [](char16_t character) { return character == '@' || character == '/' || character == '\\'; }))
         return { };
 
     return makeString("web."_s, hostAppBundleIdentifier, '@', host);
@@ -242,7 +242,7 @@ void WebPushDaemon::startMockPushService()
     });
 }
 
-void WebPushDaemon::startPushService(const String& incomingPushServiceName, const String& databasePath, const String& webClipCachePath)
+void WebPushDaemon::startPushService(StringImpl* incomingPushServiceName, StringImpl* databasePath, StringImpl* webClipCachePath)
 {
 #if PLATFORM(IOS)
     m_webClipCachePath = webClipCachePath;
@@ -251,7 +251,7 @@ void WebPushDaemon::startPushService(const String& incomingPushServiceName, cons
     auto messageHandler = [](const PushSubscriptionSetIdentifier& identifier, WebKit::WebPushMessage&& message) {
         WebPushDaemon::singleton().handleIncomingPush(identifier, WTF::move(message));
     };
-    PushService::create(incomingPushServiceName, databasePath, WTF::move(messageHandler), [webClipCachePath](auto&& pushService) mutable {
+    PushService::create(incomingPushServiceName, databasePath, WTF::move(messageHandler), [webClipCachePath = RefPtr { webClipCachePath }](auto&& pushService) mutable {
 #if PLATFORM(IOS)
         auto& daemon = WebPushDaemon::singleton();
         if (!pushService) {
@@ -411,7 +411,7 @@ void WebPushDaemon::connectionEventHandler(xpc_object_t request)
 #if PLATFORM(IOS)
     auto bundleIdentifier = pushConnection->hostAppCodeSigningIdentifier();
     auto pushPartition = pushConnection->pushPartitionIfExists();
-    if (getAllowedBundleIdentifier() != bundleIdentifier || (!pushPartition.isEmpty() && !ensureWebClipCache().isWebClipVisible(bundleIdentifier, pushPartition))) {
+    if (!equal(getAllowedBundleIdentifier(), bundleIdentifier) || (!isEmpty(pushPartition) && !ensureWebClipCache().isWebClipVisible(bundleIdentifier, pushPartition))) {
         RELEASE_LOG_ERROR(Push, "WebPushDaemon::connectionEventHandler - Got message from unexpected bundleIdentifier = %{public}s and pushPartition = %{public}s", makeUTF8CString(bundleIdentifier), makeUTF8CString(pushPartition));
         updateSubscriptionSetState();
         tryCloseRequestConnection(request);
@@ -473,7 +473,7 @@ void WebPushDaemon::updateSubscriptionSetState()
         for (auto& [xpcConnection, pushClientConnection] : daemon.m_connectionMap) {
             auto bundleIdentifier = pushClientConnection->hostAppCodeSigningIdentifier();
             auto pushPartition = pushClientConnection->pushPartitionIfExists();
-            if (bundleIdentifier != allowedBundleIdentifier || (!pushPartition.isEmpty() && !visibleWebClipIdentifiers.contains(pushPartition))) {
+            if (!equal(bundleIdentifier, allowedBundleIdentifier) || (!isEmpty(pushPartition) && !visibleWebClipIdentifiers.contains(pushPartition))) {
                 RELEASE_LOG(Push, "WebPushDaemon::updateSubscriptionSetState: killing obsolete connection %p associated with bundleIdentifier = %{public}s and pushPartition = %{public}s", xpcConnection.get(), makeUTF8CString(bundleIdentifier), makeUTF8CString(pushPartition));
                 xpc_connection_cancel(xpcConnection.get());
             }
@@ -483,7 +483,7 @@ void WebPushDaemon::updateSubscriptionSetState()
 
 #endif
 
-void WebPushDaemon::setPushAndNotificationsEnabledForOrigin(PushClientConnection& connection, const String& originString, bool enabled, CompletionHandler<void()>&& replySender)
+void WebPushDaemon::setPushAndNotificationsEnabledForOrigin(PushClientConnection& connection, StringImpl* originString, bool enabled, CompletionHandler<void()>&& replySender)
 {
     auto maybeIdentifier = connection.subscriptionSetIdentifierForOrigin(SecurityOriginData::fromURL(URL { originString }));
     if (!maybeIdentifier) {
@@ -491,7 +491,7 @@ void WebPushDaemon::setPushAndNotificationsEnabledForOrigin(PushClientConnection
         return replySender();
     }
 
-    runAfterStartingPushService([identifier = WTF::move(*maybeIdentifier), originString, enabled, replySender = WTF::move(replySender)]() mutable {
+    runAfterStartingPushService([identifier = WTF::move(*maybeIdentifier), originString = RefPtr { originString }, enabled, replySender = WTF::move(replySender)]() mutable {
         auto& daemon = WebPushDaemon::singleton();
         if (!daemon.m_pushService)
             return replySender();
@@ -500,18 +500,18 @@ void WebPushDaemon::setPushAndNotificationsEnabledForOrigin(PushClientConnection
     });
 }
 
-void WebPushDaemon::injectPushMessageForTesting(PushClientConnection& connection, PushMessageForTesting&& message, CompletionHandler<void(const String&)>&& replySender)
+void WebPushDaemon::injectPushMessageForTesting(PushClientConnection& connection, PushMessageForTesting&& message, CompletionHandler<void(StringImpl*)>&& replySender)
 {
     auto checkConnectionAndInjectedMessage = [&]() -> ASCIILiteral {
         if (!connection.hostAppHasPushInjectEntitlement())
             return "Attempting to inject a push message from an unentitled process"_s;
-        if (message.targetAppCodeSigningIdentifier.isEmpty() || !message.registrationURL.isValid())
+        if (isEmpty(message.targetAppCodeSigningIdentifier) || !message.registrationURL.isValid())
             return "Attempting to inject an invalid push message"_s;
         return nullptr;
     };
     if (auto errorMessage = checkConnectionAndInjectedMessage()) {
         WEBPUSHDAEMON_RELEASE_LOG_ERROR(Push, "%{public}s", errorMessage.characters());
-        return replySender(errorMessage);
+        return replySender(StringImpl::create(errorMessage).ptr());
     }
 
 #if ENABLE(DECLARATIVE_WEB_PUSH)
@@ -544,17 +544,17 @@ void WebPushDaemon::injectPushMessageForTesting(PushClientConnection& connection
 
     handleIncomingPushImpl(identifier, WTF::move(pushMessage));
 
-    replySender({ });
+    replySender(nullptr);
 }
 
-void WebPushDaemon::injectEncryptedPushMessageForTesting(PushClientConnection& connection, const String& message, CompletionHandler<void(bool)>&& replySender)
+void WebPushDaemon::injectEncryptedPushMessageForTesting(PushClientConnection& connection, StringImpl* message, CompletionHandler<void(bool)>&& replySender)
 {
     if (!connection.hostAppHasPushInjectEntitlement()) {
         WEBPUSHDAEMON_RELEASE_LOG_ERROR(Push, "Attempting to inject a push message from an unentitled process");
         return replySender(false);
     }
 
-    runAfterStartingPushService([message = message, replySender = WTF::move(replySender)]() mutable {
+    runAfterStartingPushService([message = RefPtr { message }, replySender = WTF::move(replySender)]() mutable {
         auto& daemon = WebPushDaemon::singleton();
         if (!daemon.m_pushService)
             return replySender(false);
@@ -574,7 +574,7 @@ void WebPushDaemon::injectEncryptedPushMessageForTesting(PushClientConnection& c
 void WebPushDaemon::handleIncomingPush(const PushSubscriptionSetIdentifier& identifier, WebKit::WebPushMessage&& message)
 {
 #if PLATFORM(IOS)
-    if (getAllowedBundleIdentifier() != identifier.bundleIdentifier || !ensureWebClipCache().isWebClipVisible(identifier.bundleIdentifier, identifier.pushPartition)) {
+    if (!equal(getAllowedBundleIdentifier(), identifier.bundleIdentifier) || !ensureWebClipCache().isWebClipVisible(identifier.bundleIdentifier, identifier.pushPartition)) {
         RELEASE_LOG(Push, "Got incoming push from unexpected app: %{public}s", makeUTF8CString(identifier.debugDescription()));
         updateSubscriptionSetState();
         return;
@@ -604,13 +604,13 @@ void WebPushDaemon::handleIncomingPush(const PushSubscriptionSetIdentifier& iden
 #if HAVE(FULL_FEATURED_USER_NOTIFICATIONS)
 static bool supportsBuiltinNotifications(const PushSubscriptionSetIdentifier& identifier)
 {
-    bool hasPushPartition = !identifier.pushPartition.isEmpty();
+    bool hasPushPartition = !isEmpty(identifier.pushPartition);
 
 #if PLATFORM(IOS)
     return hasPushPartition;
 #endif
 #if PLATFORM(MAC)
-    return identifier.bundleIdentifier == "com.apple.WebKit.TestWebKitAPI"_s && hasPushPartition;
+    return equal(identifier.bundleIdentifier, "com.apple.WebKit.TestWebKitAPI"_s) && hasPushPartition;
 #endif // PLATFORM(MAC)
 }
 #endif // HAVE(FULL_FEATURED_USER_NOTIFICATIONS)
@@ -620,11 +620,11 @@ void WebPushDaemon::handleIncomingPushImpl(const PushSubscriptionSetIdentifier& 
     ensureIncomingPushTransaction();
 
 #if ENABLE(DECLARATIVE_WEB_PUSH)
-    String payloadString;
+    RefPtr<StringImpl> payloadString;
     if (message.pushData)
-        payloadString = String::fromUTF8(borrow(*message.pushData)->span());
+        payloadString = StringImpl::fromUTF8(borrow(*message.pushData)->span());
 
-    if (!payloadString.isNull()) {
+    if (payloadString) {
         auto exceptionOrPayload = WebCore::NotificationPayload::parseJSON(payloadString);
         if (!exceptionOrPayload.hasException())
             message.notificationPayload = exceptionOrPayload.returnValue();
@@ -657,7 +657,7 @@ void WebPushDaemon::launchClientToProcessPendingWork(const WebCore::PushSubscrip
     // The URL only wakes the client; clients must not parse anything out of it. On launch, the client
     // pulls everything pending for each of its data stores (push messages and web push events).
     CFArrayRef urls = (__bridge CFArrayRef)@[ [NSURL URLWithString:@"x-webkit-app-launch://1"] ];
-    RetainPtr identifier = subscriptionSetIdentifier.bundleIdentifier.createCFString();
+    RetainPtr identifier = createCFString(subscriptionSetIdentifier.bundleIdentifier);
 
     bool activate = shouldActivate == ShouldActivateClient::Yes;
     CFDictionaryRef options = (__bridge CFDictionaryRef)@{
@@ -682,14 +682,14 @@ void WebPushDaemon::notifyClientPushMessageIsAvailable(const WebCore::PushSubscr
 #if PLATFORM(MAC)
     launchClientToProcessPendingWork(subscriptionSetIdentifier, ShouldActivateClient::No);
 #elif PLATFORM(IOS) || PLATFORM(VISION)
-    if (subscriptionSetIdentifier.pushPartition.isEmpty()) {
+    if (isEmpty(subscriptionSetIdentifier.pushPartition)) {
         RELEASE_LOG_ERROR(Push, "Cannot notify client app about web push action with empty pushPartition string");
         return;
     }
 
-    if (bundleIdentifier == "com.apple.SafariViewService"_s) {
+    if (equal(bundleIdentifier, "com.apple.SafariViewService"_s)) {
         const NSString *URLPrefix = @"webapp://web-push/";
-        RetainPtr launchURL = adoptNS([[NSURL alloc] initWithString:[URLPrefix stringByAppendingFormat:@"%@", subscriptionSetIdentifier.pushPartition.createNSString().get()]]);
+        RetainPtr launchURL = adoptNS([[NSURL alloc] initWithString:[URLPrefix stringByAppendingFormat:@"%@", createNSString(subscriptionSetIdentifier.pushPartition).get()]]);
 
 ALLOW_DEPRECATED_DECLARATIONS_BEGIN
         NSDictionary *options = @{
@@ -714,7 +714,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
 
     RetainPtr settingsInfo = @{
         pushActionVersionKeySingleton(): currentPushActionVersionSingleton(),
-        pushActionPartitionKeySingleton(): subscriptionSetIdentifier.pushPartition.createNSString().get(),
+        pushActionPartitionKeySingleton(): createNSString(subscriptionSetIdentifier.pushPartition).get(),
         pushActionTypeKeySingleton(): _WKWebPushActionTypePushEvent
     };
     RetainPtr<BSMutableSettings> bsSettings = adoptNS([[BSMutableSettings alloc] init]);
@@ -740,7 +740,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
     if (!m_openService)
         lazyInitialize(m_openService, retainPtr(SBSCreateOpenApplicationService()));
 
-    [m_openService openApplication:bundleIdentifier.createNSString().get() withOptions:options completion:^(BSProcessHandle *process, NSError *error) {
+    [m_openService openApplication:createNSString(bundleIdentifier).get() withOptions:options completion:^(BSProcessHandle *process, NSError *error) {
         if (error)
             RELEASE_LOG_ERROR(Push, "Failed to open app to handle push: %{public}@", error);
     }];
@@ -792,13 +792,13 @@ void WebPushDaemon::silentPushTimerFired()
     rescheduleSilentPushTimer();
 }
 
-void WebPushDaemon::didShowNotification(const WebCore::PushSubscriptionSetIdentifier& identifier, const String& scope)
+void WebPushDaemon::didShowNotification(const WebCore::PushSubscriptionSetIdentifier& identifier, StringImpl* scope)
 {
     auto now = MonotonicTime::now();
     bool removedFirst = false;
 
     for (auto it = m_potentialSilentPushes.begin(); it != m_potentialSilentPushes.end();) {
-        if (it->identifier == identifier && it->scope == scope && it->expirationTime > now) {
+        if (it->identifier == identifier && equal(it->scope, scope) && it->expirationTime > now) {
             RELEASE_LOG(Push, "showNotification called in time for %{public}s (origin = %{sensitive}s)", makeUTF8CString(it->identifier.debugDescription()), makeUTF8CString(it->scope));
             removedFirst = (it == m_potentialSilentPushes.begin());
             it = m_potentialSilentPushes.erase(it);
@@ -813,7 +813,7 @@ void WebPushDaemon::didShowNotification(const WebCore::PushSubscriptionSetIdenti
 
 static bool connectionMatchesPendingPushMessage(const PushClientConnection& connection, const PushSubscriptionSetIdentifier& identifierForPendingPushMessage)
 {
-    if (connection.hostAppCodeSigningIdentifier() != identifierForPendingPushMessage.bundleIdentifier)
+    if (!equal(connection.hostAppCodeSigningIdentifier(), identifierForPendingPushMessage.bundleIdentifier))
         return false;
 
     if (connection.dataStoreIdentifier() != identifierForPendingPushMessage.dataStoreIdentifier.asOptional())
@@ -824,7 +824,7 @@ static bool connectionMatchesPendingPushMessage(const PushClientConnection& conn
     // then we'll return any pending message for that app. Otherwise, it has to match the partition
     // specified in the message.
     auto pushPartition = connection.pushPartitionIfExists();
-    return pushPartition.isEmpty() || pushPartition == identifierForPendingPushMessage.pushPartition;
+    return isEmpty(pushPartition) || equal(pushPartition, identifierForPendingPushMessage.pushPartition);
 #else
     return equalIgnoringNullity(connection.pushPartitionIfExists(), identifierForPendingPushMessage.pushPartition);
 #endif
@@ -836,7 +836,7 @@ void WebPushDaemon::getPendingPushMessage(PushClientConnection& connection, Comp
         return connectionMatchesPendingPushMessage(connection, candidate.identifier);
     });
 
-    if (pendingPushMessage.identifier.bundleIdentifier.isEmpty()) {
+    if (isEmpty(pendingPushMessage.identifier.bundleIdentifier)) {
         WEBPUSHDAEMON_RELEASE_LOG(Push, "No pending push message");
         return replySender(std::nullopt);
     }
@@ -876,7 +876,7 @@ void WebPushDaemon::getPendingPushMessages(PushClientConnection& connection, Com
     releaseIncomingPushTransactionIfIdle();
 }
 
-void WebPushDaemon::getPushTopicsForTesting(PushClientConnection& connection, CompletionHandler<void(Vector<String>&&, Vector<String>&&)>&& completionHandler)
+void WebPushDaemon::getPushTopicsForTesting(PushClientConnection& connection, CompletionHandler<void(Vector<RefPtr<StringImpl>>&&, Vector<RefPtr<StringImpl>>&&)>&& completionHandler)
 {
     if (!connection.hostAppHasPushInjectEntitlement()) {
         WEBPUSHDAEMON_RELEASE_LOG_ERROR(Push, "Need entitlement to get push topics");
@@ -905,7 +905,7 @@ void WebPushDaemon::subscribeToPushService(PushClientConnection& connection, con
 
 #if PLATFORM(IOS)
     const auto& webClipIdentifier = identifier.pushPartition;
-    RetainPtr webClip = [UIWebClip webClipWithIdentifier:webClipIdentifier.createNSString().get()];
+    RetainPtr webClip = [UIWebClip webClipWithIdentifier:createNSString(webClipIdentifier).get()];
     auto webClipOrigin = SecurityOriginData::fromURL(URL { [webClip pageURL] });
 
     if (origin.isNull() || origin.isOpaque() || origin != webClipOrigin) {
@@ -1006,7 +1006,7 @@ void WebPushDaemon::removeAllPushSubscriptions(PushClientConnection& connection,
 
 #if PLATFORM(IOS)
         // When implicit web clip mode is used, remove all push subscriptions irrespective of webClipIdentifier/pushPartition.
-        if (identifier.pushPartition.isEmpty()) {
+        if (isEmpty(identifier.pushPartition)) {
             daemon.m_pushService->removeRecordsForBundleIdentifierAndDataStore(identifier.bundleIdentifier, identifier.dataStoreIdentifier, WTF::move(replySender));
             return;
         }
@@ -1047,14 +1047,14 @@ void WebPushDaemon::getAllPushSubscriptionOrigins(PushClientConnection&, Complet
     });
 }
 
-void WebPushDaemon::setPublicTokenForTesting(PushClientConnection& connection, const String& publicToken, CompletionHandler<void()>&& replySender)
+void WebPushDaemon::setPublicTokenForTesting(PushClientConnection& connection, StringImpl* publicToken, CompletionHandler<void()>&& replySender)
 {
     if (!connection.hostAppHasPushInjectEntitlement()) {
         WEBPUSHDAEMON_RELEASE_LOG_ERROR(Push, "Need entitlement to set public token");
         return replySender();
     }
 
-    runAfterStartingPushService([publicToken, replySender = WTF::move(replySender)]() mutable {
+    runAfterStartingPushService([publicToken = RefPtr { publicToken }, replySender = WTF::move(replySender)]() mutable {
         auto& daemon = WebPushDaemon::singleton();
         if (!daemon.m_pushService) {
             replySender();
@@ -1091,8 +1091,8 @@ void WebPushDaemon::showNotificationOnWebCenter(PushClientConnection& connection
 {
     auto origin = SecurityOriginData::fromURL(URL { notificationData.originString });
     auto host = webCenterDisplayHost(origin);
-    auto centerIdentifier = webCenterIdentifier(connection.hostAppCodeSigningIdentifier(), origin);
-    if (centerIdentifier.isEmpty()) {
+    auto centerIdentifier = webCenterIdentifier(protect(connection.hostAppCodeSigningIdentifier()).get(), origin);
+    if (isEmpty(centerIdentifier)) {
         WEBPUSHDAEMON_RELEASE_LOG_ERROR(Push, "No web center for origin %{sensitive}s", makeUTF8CString(origin.toString()));
         return completionHandler();
     }
@@ -1100,9 +1100,9 @@ void WebPushDaemon::showNotificationOnWebCenter(PushClientConnection& connection
 ALLOW_DEPRECATED_DECLARATIONS_BEGIN
     RetainPtr<id> center;
     if (m_usingMockPushService)
-        center = [_WKMockWebNotificationCenter _centerForIdentifier:centerIdentifier.createNSString().get() type:_NSUserNotificationCenterTypeWeb];
+        center = [_WKMockWebNotificationCenter _centerForIdentifier:createNSString(centerIdentifier).get() type:_NSUserNotificationCenterTypeWeb];
     else
-        center = [NSUserNotificationCenter _centerForIdentifier:centerIdentifier.createNSString().get() type:_NSUserNotificationCenterTypeWeb];
+        center = [NSUserNotificationCenter _centerForIdentifier:createNSString(centerIdentifier).get() type:_NSUserNotificationCenterTypeWeb];
 
     if ([center _notificationsDisabled]) {
         WEBPUSHDAEMON_RELEASE_LOG(Push, "Not showing notification because web center %{sensitive}s is turned off", makeUTF8CString(centerIdentifier));
@@ -1113,10 +1113,10 @@ ALLOW_DEPRECATED_DECLARATIONS_BEGIN
     }
 
     RetainPtr notification = adoptNS([[NSUserNotification alloc] init]);
-    notification.get().identifier = notificationData.notificationID.toString().createNSString().get();
-    notification.get().title = notificationData.title.createNSString().get();
-    notification.get().subtitle = host.createNSString().get();
-    notification.get().informativeText = notificationData.body.createNSString().get();
+    notification.get().identifier = createNSString(notificationData.notificationID.toString()).get();
+    notification.get().title = createNSString(notificationData.title).get();
+    notification.get().subtitle = createNSString(host).get();
+    notification.get().informativeText = createNSString(notificationData.body).get();
     notification.get().hasActionButton = NO;
     if (platformShouldPlaySound(notificationData))
         notification.get().soundName = NSUserNotificationDefaultSoundName;
@@ -1129,21 +1129,21 @@ ALLOW_DEPRECATED_DECLARATIONS_END
     completionHandler();
 }
 
-void WebPushDaemon::getWebCenterNotificationsForTesting(PushClientConnection&, CompletionHandler<void(Vector<String>&&)>&& completionHandler)
+void WebPushDaemon::getWebCenterNotificationsForTesting(PushClientConnection&, CompletionHandler<void(Vector<RefPtr<StringImpl>>&&)>&& completionHandler)
 {
     if (!m_usingMockPushService)
         return completionHandler({ });
 
-    completionHandler(makeVector<String>(retainPtr([_WKMockWebNotificationCenter deliveredNotificationDescriptionsForTesting]).get()));
+    completionHandler(makeVector<RefPtr<StringImpl>>(retainPtr([_WKMockWebNotificationCenter deliveredNotificationDescriptionsForTesting]).get()));
 }
 
-void WebPushDaemon::setWebCenterNotificationsDisabledForTesting(PushClientConnection&, const String& centerIdentifier, bool disabled, CompletionHandler<void()>&& completionHandler)
+void WebPushDaemon::setWebCenterNotificationsDisabledForTesting(PushClientConnection&, StringImpl* centerIdentifier, bool disabled, CompletionHandler<void()>&& completionHandler)
 {
     if (!m_usingMockPushService)
         return completionHandler();
 
 ALLOW_DEPRECATED_DECLARATIONS_BEGIN
-    RetainPtr<_WKMockWebNotificationCenter> center = [_WKMockWebNotificationCenter _centerForIdentifier:centerIdentifier.createNSString().get() type:_NSUserNotificationCenterTypeWeb];
+    RetainPtr<_WKMockWebNotificationCenter> center = [_WKMockWebNotificationCenter _centerForIdentifier:createNSString(centerIdentifier).get() type:_NSUserNotificationCenterTypeWeb];
 ALLOW_DEPRECATED_DECLARATIONS_END
     center.get()._notificationsDisabled = disabled;
     completionHandler();
@@ -1157,9 +1157,9 @@ void WebPushDaemon::showNotification(const WebCore::PushSubscriptionSetIdentifie
 
     [content setDefaultActionBundleIdentifier:platformDefaultActionBundleIdentifier(identifier).get()];
 
-    content.get().targetContentIdentifier = identifier.pushPartition.createNSString().get();
-    content.get().title = notificationData.title.createNSString().get();
-    content.get().body = notificationData.body.createNSString().get();
+    content.get().targetContentIdentifier = createNSString(identifier.pushPartition).get();
+    content.get().title = createNSString(notificationData.title).get();
+    content.get().body = createNSString(notificationData.body).get();
     content.get().categoryIdentifier = @"webpushdCategory";
     content.get().badge = appBadge ? [NSNumber numberWithLongLong:*appBadge] : nil;
 
@@ -1173,17 +1173,17 @@ void WebPushDaemon::showNotification(const WebCore::PushSubscriptionSetIdentifie
 
 #if PLATFORM(IOS)
     const auto& webClipIdentifier = identifier.pushPartition;
-    RetainPtr webClip = [UIWebClip webClipWithIdentifier:webClipIdentifier.createNSString().get()];
+    RetainPtr webClip = [UIWebClip webClipWithIdentifier:createNSString(webClipIdentifier).get()];
     notificationSourceForDisplay = [webClip title];
 #endif
 
 ALLOW_NONLITERAL_FORMAT_BEGIN
-    content.get().subtitle = adoptNS([[NSString alloc] initWithFormat:WEB_UI_STRING("from %@", "Web Push Notification string to indicate the name of the Web App/Web Site a notification was sent from, such as 'from Wikipedia'").createNSString().get(), notificationSourceForDisplay]).get();
+    content.get().subtitle = adoptNS([[NSString alloc] initWithFormat:createNSString(WEB_UI_STRING("from %@", "Web Push Notification string to indicate the name of the Web App/Web Site a notification was sent from, such as 'from Wikipedia'")).get(), notificationSourceForDisplay]).get();
 ALLOW_NONLITERAL_FORMAT_END
 
     content.get().userInfo = retainPtr(notificationData.dictionaryRepresentation()).get();
 
-    RetainPtr request = [UNNotificationRequest requestWithIdentifier:notificationData.notificationID.toString().createNSString().get() content:content.get() trigger:nil];
+    RetainPtr request = [UNNotificationRequest requestWithIdentifier:createNSString(notificationData.notificationID.toString()).get() content:content.get() trigger:nil];
     RetainPtr<UNUserNotificationCenter> center = adoptNS([[m_userNotificationCenterClass.get() alloc] initWithBundleIdentifier:notificationCenterBundleIdentifier.get()]);
     if (!center)
         RELEASE_LOG_ERROR(Push, "Failed to instantiate UNUserNotificationCenter center");
@@ -1204,7 +1204,7 @@ ALLOW_NONLITERAL_FORMAT_END
     [center addNotificationRequest:request.get() withCompletionHandler:blockPtr.get()];
 }
 
-void WebPushDaemon::getNotifications(PushClientConnection& connection, const URL& registrationURL, const String& tag, CompletionHandler<void(std::expected<Vector<WebCore::NotificationData>, WebCore::ExceptionData>&&)>&& completionHandler)
+void WebPushDaemon::getNotifications(PushClientConnection& connection, const URL& registrationURL, StringImpl* tag, CompletionHandler<void(std::expected<Vector<WebCore::NotificationData>, WebCore::ExceptionData>&&)>&& completionHandler)
 {
     auto origin = SecurityOriginData::fromURL(registrationURL);
     auto maybeIdentifier = connection.subscriptionSetIdentifierForOrigin(origin);
@@ -1217,7 +1217,7 @@ void WebPushDaemon::getNotifications(PushClientConnection& connection, const URL
     auto placeholderBundleIdentifier = platformNotificationCenterBundleIdentifier(identifier.pushPartition);
     RetainPtr center = adoptNS([[m_userNotificationCenterClass.get() alloc] initWithBundleIdentifier:placeholderBundleIdentifier.get()]);
 
-    auto blockPtr = makeBlockPtr([identifier = crossThreadCopy(identifier), registrationURL = crossThreadCopy(registrationURL), tag = crossThreadCopy(tag), completionHandler = WTF::move(completionHandler)](NSArray<UNNotification *> *notifications) mutable {
+    auto blockPtr = makeBlockPtr([identifier = crossThreadCopy(identifier), registrationURL = crossThreadCopy(registrationURL), tag = isolatedCopy(tag), completionHandler = WTF::move(completionHandler)](NSArray<UNNotification *> *notifications) mutable {
         ensureOnMainRunLoop([identifier = crossThreadCopy(identifier), notifications = RetainPtr { notifications }, registrationURL = crossThreadCopy(WTF::move(registrationURL)), tag = crossThreadCopy(WTF::move(tag)), completionHandler = WTF::move(completionHandler)] mutable {
             Vector<WebCore::NotificationData> notificationDatas;
             for (UNNotification *notification in notifications.get()) {
@@ -1227,7 +1227,7 @@ void WebPushDaemon::getNotifications(PushClientConnection& connection, const URL
                     continue;
                 }
 
-                if ((!tag.isEmpty() && notificationData->tag != tag) || notificationData->serviceWorkerRegistrationURL != registrationURL)
+                if ((!isEmpty(tag) && !equal(notificationData->tag, tag)) || notificationData->serviceWorkerRegistrationURL != registrationURL)
                     continue;
 
                 notificationDatas.append(*notificationData);
@@ -1252,7 +1252,7 @@ void WebPushDaemon::cancelNotification(PushClientConnection& connection, WebCore
     auto placeholderBundleIdentifier = platformNotificationCenterBundleIdentifier(identifier.pushPartition);
     RetainPtr center = adoptNS([[m_userNotificationCenterClass.get() alloc] initWithBundleIdentifier:placeholderBundleIdentifier.get()]);
 
-    RetainPtr identifiers = @[ notificationID.toString().createNSString().get() ];
+    RetainPtr identifiers = @[ createNSString(notificationID.toString()).get() ];
     [center removePendingNotificationRequestsWithIdentifiers:identifiers.get()];
     [center removeDeliveredNotificationsWithIdentifiers:identifiers.get()];
 }
@@ -1267,13 +1267,13 @@ void WebPushDaemon::getPushPermissionState(PushClientConnection& connection, con
     auto identifier = WTF::move(*maybeIdentifier);
 
 #if PLATFORM(IOS)
-    if (identifier.pushPartition.isEmpty()) {
+    if (isEmpty(identifier.pushPartition)) {
         WEBPUSHDAEMON_RELEASE_LOG_ERROR(Push, "Denied push permission since no pushPartition specified");
         return replySender(WebCore::PushPermissionState::Denied);
     }
 
     const auto& webClipIdentifier = identifier.pushPartition;
-    RetainPtr webClip = [UIWebClip webClipWithIdentifier:webClipIdentifier.createNSString().get()];
+    RetainPtr webClip = [UIWebClip webClipWithIdentifier:createNSString(webClipIdentifier).get()];
     auto webClipOrigin = WebCore::SecurityOriginData::fromURL(URL { [webClip pageURL] });
 
     if (origin.isNull() || origin.isOpaque() || origin != webClipOrigin) {
@@ -1314,13 +1314,13 @@ void WebPushDaemon::requestPushPermission(PushClientConnection& connection, cons
     auto identifier = WTF::move(*maybeIdentifier);
 
 #if PLATFORM(IOS)
-    if (identifier.pushPartition.isEmpty()) {
+    if (isEmpty(identifier.pushPartition)) {
         WEBPUSHDAEMON_RELEASE_LOG_ERROR(Push, "Denied push permission since no pushPartition specified");
         return replySender(false);
     }
 
     const auto& webClipIdentifier = identifier.pushPartition;
-    RetainPtr webClip = [UIWebClip webClipWithIdentifier:webClipIdentifier.createNSString().get()];
+    RetainPtr webClip = [UIWebClip webClipWithIdentifier:createNSString(webClipIdentifier).get()];
     auto webClipOrigin = WebCore::SecurityOriginData::fromURL(URL { [webClip pageURL] });
 
     if (origin.isNull() || origin.isOpaque() || origin != webClipOrigin) {
@@ -1360,7 +1360,7 @@ void WebPushDaemon::setAppBadge(PushClientConnection& connection, WebCore::Secur
 
 #if PLATFORM(IOS)
     auto webClipIdentifier = identifier.pushPartition;
-    RetainPtr webClip = [UIWebClip webClipWithIdentifier:webClipIdentifier.createNSString().get()];
+    RetainPtr webClip = [UIWebClip webClipWithIdentifier:createNSString(webClipIdentifier).get()];
     appPageURL = [webClip pageURL];
 #elif PLATFORM(MAC)
     // FIXME: Establish the app page URL for Mac apps here
@@ -1377,15 +1377,15 @@ void WebPushDaemon::setAppBadge(PushClientConnection& connection, WebCore::Secur
     RetainPtr state = adoptNS([[UISApplicationState alloc] initWithBundleIdentifier:platformNotificationCenterBundleIdentifier(identifier.pushPartition).get()]);
     state.get().badgeValue = appBadge ? [NSNumber numberWithUnsignedLongLong:*appBadge] : nil;
 #elif PLATFORM(MAC)
-    String bundleIdentifier = identifier.pushPartition.isEmpty() ? connection.hostAppCodeSigningIdentifier() : identifier.pushPartition;
-    RetainPtr center = adoptNS([[m_userNotificationCenterClass.get() alloc]  initWithBundleIdentifier:bundleIdentifier.createNSString().get()]);
+    RefPtr<StringImpl> bundleIdentifier = isEmpty(identifier.pushPartition) ? connection.hostAppCodeSigningIdentifier() : identifier.pushPartition;
+    RetainPtr center = adoptNS([[m_userNotificationCenterClass.get() alloc]  initWithBundleIdentifier:createNSString(bundleIdentifier).get()]);
     if (!center)
         return;
 
     RetainPtr content = adoptNS([UNMutableNotificationContent new]);
     content.get().badge = appBadge ? [NSNumber numberWithLongLong:*appBadge] : nil;
     RetainPtr request = [UNNotificationRequest requestWithIdentifier:retainPtr(NSUUID.UUID.UUIDString).get() content:content.get() trigger:nil];
-    RetainPtr debugDescription = identifier.debugDescription().createNSString().get();
+    RetainPtr debugDescription = createNSString(identifier.debugDescription()).get();
     [center addNotificationRequest:request.get() withCompletionHandler:^(NSError *error) {
         if (error) {
             RELEASE_LOG_ERROR(Push, "Error attempting to set badge count for web app %{public}@", debugDescription.get());
@@ -1405,8 +1405,8 @@ void WebPushDaemon::getAppBadgeForTesting(PushClientConnection& connection, Comp
 #else
     RELEASE_ASSERT(m_userNotificationCenterClass.get() == _WKMockUserNotificationCenter.class);
 
-    String bundleIdentifier = connection.pushPartitionIfExists().isEmpty() ? connection.hostAppCodeSigningIdentifier() : connection.pushPartitionIfExists();
-    RetainPtr center = adoptNS([[_WKMockUserNotificationCenter alloc] initWithBundleIdentifier:bundleIdentifier.createNSString().get()]);
+    RefPtr<StringImpl> bundleIdentifier = isEmpty(connection.pushPartitionIfExists()) ? connection.hostAppCodeSigningIdentifier() : connection.pushPartitionIfExists();
+    RetainPtr center = adoptNS([[_WKMockUserNotificationCenter alloc] initWithBundleIdentifier:createNSString(bundleIdentifier).get()]);
     RetainPtr<NSNumber> centerBadge = [center getAppBadgeForTesting];
 
     if (centerBadge)
@@ -1472,7 +1472,7 @@ void WebPushDaemon::injectNotificationClickForTesting(PushClientConnection& conn
         return replySender(false);
     }
 
-    if (connection.hostAppCodeSigningIdentifier().isEmpty()) {
+    if (isEmpty(connection.hostAppCodeSigningIdentifier())) {
         WEBPUSHDAEMON_RELEASE_LOG_ERROR(Push, "Cannot inject a notification click without a target app bundle identifier");
         return replySender(false);
     }

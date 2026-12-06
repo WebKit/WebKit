@@ -51,7 +51,7 @@ StringView CSSTokenizer::preprocessString(StringView string)
 
     if (hasUnpairedSurrogate(string)) {
         std::span<char16_t> buffer;
-        auto result = String::createUninitialized(string.length(), buffer);
+        auto result = StringImpl::createUninitialized(string.length(), buffer);
         WTF::toWellFormedUTF16(string.span16(), buffer);
         std::ranges::replace(buffer, u'\0', replacementCharacter);
         return registerString(WTF::move(result));
@@ -62,7 +62,7 @@ StringView CSSTokenizer::preprocessString(StringView string)
         if (indexOfNullCharacter == notFound)
             return string;
 
-        return registerString(String { StringImpl::createByReplacingInCharacters(characters, '\0', replacementCharacter, indexOfNullCharacter) });
+        return registerString(RefPtr<StringImpl> { StringImpl::createByReplacingInCharacters(characters, '\0', replacementCharacter, indexOfNullCharacter) });
     };
 
     if (string.is8Bit())
@@ -1036,13 +1036,13 @@ bool CSSTokenizer::nextCharsAreIdentifier()
     return areIdentifier;
 }
 
-StringView CSSTokenizer::registerString(String&& string)
+StringView CSSTokenizer::registerString(RefPtr<StringImpl>&& string)
 {
     m_stringPool.append(WTF::move(string));
     return m_stringPool.last();
 }
 
-StringView CSSTokenizer::registerString(const String& string)
+StringView CSSTokenizer::registerString(StringImpl* string)
 {
     m_stringPool.append(string);
     return string;

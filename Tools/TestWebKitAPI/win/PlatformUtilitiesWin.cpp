@@ -34,13 +34,13 @@
 namespace TestWebKitAPI {
 namespace Util {
 
-static String moduleDirectory()
+static RefPtr<StringImpl> moduleDirectory()
 {
     constexpr size_t bufferLength = _MAX_PATH + 1;
     wchar_t filename[bufferLength];
     auto len = GetModuleFileName(nullptr, filename, bufferLength);
     ASSERT(len > 0);
-    return FileSystem::parentPath(String(filename, len));
+    return FileSystem::parentPath(StringImpl::create(filename, len).get());
 }
 
 WKStringRef createInjectedBundlePath()
@@ -51,7 +51,7 @@ WKStringRef createInjectedBundlePath()
 
 WKURLRef createURLForResource(const char* resource, const char* extension)
 {
-    String filename = makeString("..\\..\\..\\Tools\\TestWebKitAPI\\Tests\\WebKit\\"_s, unsafeSpan(resource), '.', unsafeSpan(extension));
+    RefPtr<StringImpl> filename = makeString("..\\..\\..\\Tools\\TestWebKitAPI\\Tests\\WebKit\\"_s, unsafeSpan(resource), '.', unsafeSpan(extension));
     auto url = URL::fileURLWithFileSystemPath(FileSystem::pathByAppendingComponent(moduleDirectory(), filename));
     return WKURLCreateWithUTF8CString(makeUTF8CString(url.string()).legacyCStringPointer());
 }

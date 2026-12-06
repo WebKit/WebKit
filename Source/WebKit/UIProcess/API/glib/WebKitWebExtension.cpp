@@ -487,7 +487,7 @@ static void gInitableInterfaceInit(GInitableIface* iface)
 
 #if ENABLE(WK_WEB_EXTENSIONS)
 
-WebKitWebExtension* webkitWebExtensionCreate(HashMap<String, GRefPtr<GBytes>>&& resources, GError** error)
+WebKitWebExtension* webkitWebExtensionCreate(HashMap<RefPtr<StringImpl>, GRefPtr<GBytes>>&& resources, GError** error)
 {
     WebExtension::Resources newResources;
     for (auto& it : resources)
@@ -613,7 +613,7 @@ const gchar* webkit_web_extension_get_default_locale(WebKitWebExtension* extensi
         return priv->defaultLocale.legacyCStringPointer();
 
     auto defaultLocale = priv->extension->defaultLocale();
-    if (defaultLocale.isEmpty())
+    if (isEmpty(defaultLocale))
         return nullptr;
 
     priv->defaultLocale = makeUTF8CString(defaultLocale);
@@ -640,7 +640,7 @@ const gchar* webkit_web_extension_get_display_name(WebKitWebExtension* extension
         return priv->displayName.legacyCStringPointer();
 
     auto displayName = priv->extension->displayName();
-    if (displayName.isEmpty())
+    if (isEmpty(displayName))
         return nullptr;
 
     priv->displayName = makeUTF8CString(displayName);
@@ -667,7 +667,7 @@ const gchar* webkit_web_extension_get_display_short_name(WebKitWebExtension* ext
         return priv->displayShortName.legacyCStringPointer();
 
     auto displayShortName = priv->extension->displayShortName();
-    if (displayShortName.isEmpty())
+    if (isEmpty(displayShortName))
         return nullptr;
 
     priv->displayShortName = makeUTF8CString(displayShortName);
@@ -694,7 +694,7 @@ const gchar* webkit_web_extension_get_display_version(WebKitWebExtension* extens
         return priv->displayVersion.legacyCStringPointer();
 
     auto displayVersion = priv->extension->displayVersion();
-    if (displayVersion.isEmpty())
+    if (isEmpty(displayVersion))
         return nullptr;
 
     priv->displayVersion = makeUTF8CString(displayVersion);
@@ -721,7 +721,7 @@ const gchar* webkit_web_extension_get_display_description(WebKitWebExtension* ex
         return priv->displayDescription.legacyCStringPointer();
 
     auto displayDescription = priv->extension->displayDescription();
-    if (displayDescription.isEmpty())
+    if (isEmpty(displayDescription))
         return nullptr;
 
     priv->displayDescription = makeUTF8CString(displayDescription);
@@ -752,7 +752,7 @@ const gchar* webkit_web_extension_get_display_action_label(WebKitWebExtension* e
         return priv->displayActionLabel.legacyCStringPointer();
 
     auto displayActionLabel = priv->extension->displayActionLabel();
-    if (displayActionLabel.isEmpty())
+    if (isEmpty(displayActionLabel))
         return nullptr;
 
     priv->displayActionLabel = makeUTF8CString(displayActionLabel);
@@ -833,7 +833,7 @@ const gchar* webkit_web_extension_get_version(WebKitWebExtension* extension)
         return priv->version.legacyCStringPointer();
 
     auto version = priv->extension->version();
-    if (version.isEmpty())
+    if (isEmpty(version))
         return nullptr;
 
     priv->version = makeUTF8CString(version);

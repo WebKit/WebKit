@@ -241,7 +241,7 @@ void ElementRuleCollector::collectMatchingRules(const RuleSet& ruleSet, const Ma
     // We need to collect the rules for id, class, tag, and everything else into a buffer and
     // then sort the buffer.
     auto& id = element.idForStyleResolution();
-    if (!id.isNull())
+    if (id)
         collectMatchingRulesForList(ruleSet.idRules(id), ruleSet, matchRequest);
     if (element.hasClass()) {
         for (auto& className : element.classNames())
@@ -260,7 +260,7 @@ void ElementRuleCollector::collectMatchingRules(const RuleSet& ruleSet, const Ma
     if (m_pseudoElementRequest) {
         if (m_pseudoElementRequest->type() == PseudoElementType::UserAgentPartFallback)
             collectMatchingRulesForList(ruleSet.userAgentPartRules(m_pseudoElementRequest->nameOrPart()), ruleSet, matchRequest);
-        else if (!m_pseudoElementRequest->nameOrPart().isNull())
+        else if (m_pseudoElementRequest->nameOrPart())
             collectMatchingRulesForList(ruleSet.namedPseudoElementRules(m_pseudoElementRequest->nameOrPart()), ruleSet, matchRequest);
     }
 
@@ -462,7 +462,7 @@ void ElementRuleCollector::matchPartPseudoElementRules(DeclarationOrigin origin)
     if (!element().containingShadowRoot())
         return;
 
-    bool isUserAgentPart = element().containingShadowRoot()->mode() == ShadowRootMode::UserAgent && !element().userAgentPart().isNull();
+    bool isUserAgentPart = element().containingShadowRoot()->mode() == ShadowRootMode::UserAgent && !!element().userAgentPart();
 
     Ref partMatchingElement = isUserAgentPart ? *element().shadowHost() : element();
     if (partMatchingElement->partNames().isEmpty() || !partMatchingElement->isInShadowTree())
@@ -530,7 +530,7 @@ void ElementRuleCollector::collectMatchingUserAgentPartRules(const RuleSet& rule
     if (element().isWebVTTElement() || element().userAgentPart() == UserAgentParts::cue())
         collectMatchingRulesForList(&rules.cuePseudoRules(), rules, matchRequest);
 #endif
-    if (auto& part = element().userAgentPart(); !part.isEmpty())
+    if (auto& part = element().userAgentPart(); !isEmpty(part))
         collectMatchingRulesForList(rules.userAgentPartRules(part), rules, matchRequest);
 }
 
@@ -581,13 +581,13 @@ void ElementRuleCollector::matchUARules(const RuleSet& rules)
     sortAndTransferMatchedRules(DeclarationOrigin::UserAgent);
 }
 
-static Vector<AtomString> classListForNamedViewTransitionPseudoElement(const Document& document, const AtomString& name)
+static Vector<RefPtr<AtomStringImpl>> classListForNamedViewTransitionPseudoElement(const Document& document, AtomStringImpl* name)
 {
     RefPtr activeViewTransition = document.activeViewTransition();
     if (!activeViewTransition)
         return { };
 
-    ASSERT(!name.isNull());
+    ASSERT(name);
 
     auto* capturedElement = activeViewTransition->namedElements().find(name);
     if (!capturedElement)

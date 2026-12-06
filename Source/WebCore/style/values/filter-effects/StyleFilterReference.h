@@ -40,7 +40,7 @@ namespace Style {
 struct FilterReference {
     URL url;
 
-    AtomString cachedFragment;
+    RefPtr<AtomStringImpl> cachedFragment;
 
     // `FilterReference` is never interpolated. This only exists to allow the generic blending code to compile.
     static FilterReference passthroughForInterpolation() { RELEASE_ASSERT_NOT_REACHED(); }

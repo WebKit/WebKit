@@ -28,9 +28,9 @@
 
 #include <glib.h>
 
-gchar* convertToUTF8String(WTF::String const& s)
+gchar* convertToUTF8String(StringImpl* s)
 {
-    if (s.isNull())
+    if (!s)
         return nullptr;
 
     return gStrdup(makeUTF8CString(s));

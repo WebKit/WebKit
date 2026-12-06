@@ -150,9 +150,9 @@ GstElement* GStreamerCapturer::createSource() WTF_IGNORES_THREAD_SAFETY_ANALYSIS
     if (m_pipewireDevice) {
         m_src = makeElement("pipewiresrc");
         ASSERT(m_src);
-        auto path = AtomString::number(m_pipewireDevice->objectId());
+        auto path = AtomStringImpl::number(m_pipewireDevice->objectId());
         // FIXME: The path property is deprecated in favor of target-object but the portal doesn't expose this object.
-        g_object_set(m_src.get(), "path", makeLossyASCIICString(path.string()).data(), "fd", m_pipewireDevice->fd(), nullptr);
+        g_object_set(m_src.get(), "path", makeLossyASCIICString(path).data(), "fd", m_pipewireDevice->fd(), nullptr);
     } else {
         ASSERT(m_device);
         ASSERT(gst_device_has_classes(m_device->device(), GST_ELEMENT_FACTORY_KLASS_SRC));

@@ -85,7 +85,7 @@ void ProcessLauncher::launchProcess()
 #else
     PlayStation::LaunchParam param { socketPair.client.value(), m_launchOptions.userId };
     int32_t appLocalPid = PlayStation::launchProcess(
-        !m_launchOptions.processPath.isEmpty() ? makeUTF8CString(m_launchOptions.processPath).legacyCStringPointer() : defaultProcessPath(m_launchOptions.processType),
+        !isEmpty(m_launchOptions.processPath) ? makeUTF8CString(m_launchOptions.processPath).legacyCStringPointer() : defaultProcessPath(m_launchOptions.processType),
         argv, param);
 #endif
 
@@ -102,7 +102,7 @@ void ProcessLauncher::launchProcess()
     });
 }
 
-void ProcessLauncher::terminateProcess(const String&)
+void ProcessLauncher::terminateProcess(StringImpl*)
 {
     if (!m_processID)
         return;

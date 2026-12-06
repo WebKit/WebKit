@@ -79,7 +79,7 @@ GRefPtr<SoupMessage> ResourceRequest::createSoupMessage(BlobRegistryImpl& blobRe
     if (!uri)
         return nullptr;
 
-    auto method = httpMethod().isEmpty() ? "GET"_s : httpMethod();
+    RefPtr<StringImpl> method = WTF::isEmpty(httpMethod()) ? "GET"_si : httpMethod();
     if (!isValidHTTPToken(method))
         return nullptr;
 
@@ -174,7 +174,7 @@ void ResourceRequest::updateFromSoupMessageHeaders(SoupMessageHeaders* soupHeade
     const char* headerName;
     const char* headerValue;
     while (soup_message_headers_iter_next(&headersIter, &headerName, &headerValue))
-        m_requestData.m_httpHeaderFields.set(String::fromLatin1(headerName), String::fromLatin1(headerValue));
+        m_requestData.m_httpHeaderFields.set(StringImpl::fromLatin1(headerName), StringImpl::fromLatin1(headerValue));
 }
 
 unsigned initializeMaximumHTTPConnectionCountPerHost()

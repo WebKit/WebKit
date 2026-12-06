@@ -55,7 +55,7 @@ WK_OBJECT_DEALLOC_ON_MAIN_THREAD(WKBackForwardListItem);
     if (!item->title())
         return nil;
 
-    return item->title().createNSString().autorelease();
+    return createNSString(item->title()).autorelease();
 }
 
 - (NSURL *)initialURL
@@ -77,7 +77,7 @@ WK_OBJECT_DEALLOC_ON_MAIN_THREAD(WKBackForwardListItem);
 
 - (NSString *)_loggingStringForTesting
 {
-    return protect(*_item)->loggingString().createNSString().autorelease();
+    return createNSString(protect(*_item)->loggingString()).autorelease();
 }
 
 - (CGPoint)_scrollPosition

@@ -142,27 +142,11 @@ void printInternal(PrintStream& out, const ASCIICString& string)
     printCStringSpan(out, string.span());
 }
 
-void printInternal(PrintStream& out, const String& string)
-{
-    printExpectedCStringHelper(out, "String", tryMakeUTF8CString(string));
-}
-
-void printInternal(PrintStream& out, String& string)
-{
-    printInternal(out, static_cast<const String&>(string));
-}
-
-void printInternal(PrintStream& out, const AtomString& string)
-{
-    printExpectedCStringHelper(out, "String", tryMakeUTF8CString(string.string()));
-}
-
 void printInternal(PrintStream& out, const StringImpl* string)
 {
-    if (!string) {
-        printInternal(out, "(null StringImpl*)");
+    // A null string prints nothing.
+    if (!string)
         return;
-    }
     printExpectedCStringHelper(out, "StringImpl*", tryMakeUTF8CString(*string));
 }
 

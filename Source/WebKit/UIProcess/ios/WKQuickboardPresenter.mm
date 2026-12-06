@@ -134,7 +134,7 @@
     RetainPtr contentView = _contentView.get();
     RetainPtr context = adoptNS([[PUICTextInputContext alloc] init]);
     [contentView _updateTextInputTraits:context.get()];
-    [context setInitialText:[contentView focusedElementInformation].value.createNSString().get()];
+    [context setInitialText:createNSString([contentView focusedElementInformation].value).get()];
 #if HAVE(QUICKBOARD_CONTROLLER)
     [context setAcceptsEmoji:YES];
     [context setShouldPresentModernTextInputUI:YES];
@@ -367,7 +367,7 @@ static bool canUseQuickboardControllerFor(UITextContentType type)
 - (NSString *)actionNameForFocusedFormControlView:(WKFocusedFormControlView *)view
 {
     RetainPtr contentView = _contentView.get();
-    if ([contentView focusedElementInformation].formAction.isEmpty())
+    if (isEmpty([contentView focusedElementInformation].formAction))
         return nil;
 
     switch ([contentView focusedElementInformation].elementType) {
@@ -377,9 +377,9 @@ static bool canUseQuickboardControllerFor(UITextContentType type)
     case WebKit::InputType::Color:
         return nil;
     case WebKit::InputType::Search:
-        return WebCore::formControlSearchButtonTitle().createNSString().autorelease();
+        return createNSString(WebCore::formControlSearchButtonTitle()).autorelease();
     default:
-        return WebCore::formControlGoButtonTitle().createNSString().autorelease();
+        return createNSString(WebCore::formControlGoButtonTitle()).autorelease();
     }
 }
 
@@ -438,7 +438,7 @@ static bool canUseQuickboardControllerFor(UITextContentType type)
         return @"";
     }
 
-    return options[index].text.createNSString().autorelease();
+    return createNSString(options[index].text).autorelease();
 }
 
 - (void)selectMenu:(WKSelectMenuListViewController *)selectMenu didCheckItemAtIndex:(NSUInteger)index checked:(BOOL)checked
@@ -482,7 +482,7 @@ static bool canUseQuickboardControllerFor(UITextContentType type)
 
 - (void)quickboardController:(PUICQuickboardController *)controller textInputValueDidChange:(NSAttributedString *)attributedText
 {
-    protect([_contentView.get() page])->setTextAsync(attributedText.string);
+    protect([_contentView.get() page])->setTextAsync(StringImpl::create(attributedText.string).get());
     [self dismissQuickboardViewControllerAndRevealFocusedFormOverlayIfNecessary:controller];
 }
 
@@ -533,7 +533,7 @@ static bool canUseQuickboardControllerFor(UITextContentType type)
 - (void)quickboard:(PUICQuickboardViewController *)quickboard textEntered:(NSAttributedString *)attributedText
 {
     if (attributedText)
-        protect([_contentView.get() page])->setTextAsync(attributedText.string);
+        protect([_contentView.get() page])->setTextAsync(StringImpl::create(attributedText.string).get());
 
     [self dismissQuickboardViewControllerAndRevealFocusedFormOverlayIfNecessary:quickboard];
 }
@@ -577,7 +577,7 @@ static bool canUseQuickboardControllerFor(UITextContentType type)
 
 - (NSString *)initialValueForViewController:(PUICQuickboardViewController *)controller
 {
-    return [_contentView.get() focusedElementInformation].value.createNSString().autorelease();
+    return createNSString([_contentView.get() focusedElementInformation].value).autorelease();
 }
 
 - (BOOL)shouldDisplayInputContextViewForListViewController:(PUICQuickboardViewController *)controller

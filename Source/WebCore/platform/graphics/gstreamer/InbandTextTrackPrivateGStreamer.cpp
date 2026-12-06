@@ -130,12 +130,12 @@ TrackID InbandTextTrackPrivateGStreamer::id() const
     return m_data->m_trackID.value_or(m_data->m_id);
 }
 
-String InbandTextTrackPrivateGStreamer::label() const
+RefPtr<StringImpl> InbandTextTrackPrivateGStreamer::label() const
 {
     return m_data->m_label;
 }
 
-String InbandTextTrackPrivateGStreamer::language() const
+RefPtr<StringImpl> InbandTextTrackPrivateGStreamer::language() const
 {
     return m_data->m_language;
 }

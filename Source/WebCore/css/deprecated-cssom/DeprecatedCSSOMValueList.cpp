@@ -49,7 +49,7 @@ DeprecatedCSSOMValueList::DeprecatedCSSOMValueList(DeprecatedCSSOMValueListBuild
 {
 }
 
-String DeprecatedCSSOMValueList::cssText() const
+RefPtr<StringImpl> DeprecatedCSSOMValueList::cssText() const
 {
     return makeString(interleave(borrow(m_values), [](auto& value) { return value.get().cssText(); }, CSSValueList::separatorCSSText(m_valueSeparator)));
 }

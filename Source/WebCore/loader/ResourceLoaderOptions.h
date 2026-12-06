@@ -267,7 +267,7 @@ struct ResourceLoaderOptions : public FetchOptions {
     Markable<FetchIdentifier> navigationPreloadIdentifier;
 
     // https://fetch.spec.whatwg.org/#concept-request-nonce-metadata
-    String nonce;
+    RefPtr<StringImpl> nonce;
 
     FetchingWorkerIdentifier workerIdentifier;
     URL workerURL;

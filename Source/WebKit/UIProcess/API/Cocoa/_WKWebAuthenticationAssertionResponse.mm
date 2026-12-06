@@ -49,12 +49,12 @@ WK_OBJECT_DEALLOC_ON_MAIN_THREAD(_WKWebAuthenticationAssertionResponse);
 
 - (NSString *)name
 {
-    return _response->name().createNSString().autorelease();
+    return createNSString(_response->name()).autorelease();
 }
 
 - (NSString *)displayName
 {
-    return _response->displayName().createNSString().autorelease();
+    return createNSString(_response->displayName()).autorelease();
 }
 
 - (NSData *)userHandle
@@ -69,7 +69,7 @@ WK_OBJECT_DEALLOC_ON_MAIN_THREAD(_WKWebAuthenticationAssertionResponse);
 
 - (NSString *)group
 {
-    return _response->group().createNSString().autorelease();
+    return createNSString(_response->group()).autorelease();
 }
 
 - (NSData *)credentialID
@@ -79,7 +79,7 @@ WK_OBJECT_DEALLOC_ON_MAIN_THREAD(_WKWebAuthenticationAssertionResponse);
 
 - (NSString *)accessGroup
 {
-    return _response->accessGroup().createNSString().autorelease();
+    return createNSString(_response->accessGroup()).autorelease();
 }
 
 #endif // ENABLE(WEB_AUTHN)

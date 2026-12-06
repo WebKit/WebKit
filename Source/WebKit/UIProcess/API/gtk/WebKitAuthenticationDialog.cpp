@@ -71,7 +71,7 @@ static void okButtonClicked(GtkButton*, WebKitAuthenticationDialog* authDialog)
         WebCore::CredentialPersistence::Permanent : WebCore::CredentialPersistence::ForSession;
 
     // FIXME: Use a stack allocated WebKitCredential.
-    WebKitCredential* credential = webkitCredentialCreate(WebCore::Credential(String::fromUTF8(username), String::fromUTF8(password), persistence));
+    WebKitCredential* credential = webkitCredentialCreate(WebCore::Credential(StringImpl::fromUTF8(username), StringImpl::fromUTF8(password), persistence));
     webkit_authentication_request_authenticate(priv->request.get(), credential);
     webkit_credential_free(credential);
     webkitAuthenticationDialogDestroy(authDialog);
@@ -168,8 +168,8 @@ static void webkitAuthenticationDialogInitialize(WebKitAuthenticationDialog* aut
     gtk_box_pack_start(GTK_BOX(authBox), label, FALSE, FALSE, 0);
 #endif
 
-    String realm = challenge.protectionSpace().realm();
-    if (!realm.isEmpty()) {
+    RefPtr<StringImpl> realm = challenge.protectionSpace().realm();
+    if (!isEmpty(realm)) {
         // Label on the HTTP authentication dialog. %s is a (probably English) message from the website.
         GUniquePtr<char> message(SAFE_G_STRDUP_PRINTF(_("The site says: “%s”"), makeUTF8CString(realm)));
         label = createLabelWithLineWrap(message.get());
@@ -228,7 +228,7 @@ static void webkitAuthenticationDialogInitialize(WebKitAuthenticationDialog* aut
 #endif
 
     gtk_entry_set_visibility(GTK_ENTRY(priv->passwordEntry), FALSE);
-    gtk_widget_set_visible(priv->rememberCheckButton, priv->credentialStorageMode != DisallowPersistentStorage && !realm.isEmpty());
+    gtk_widget_set_visible(priv->rememberCheckButton, priv->credentialStorageMode != DisallowPersistentStorage && !isEmpty(realm));
 
     const auto& credentialFromPersistentStorage = webkitAuthenticationRequestGetProposedCredential(priv->request.get());
     if (!credentialFromPersistentStorage.isEmpty()) {

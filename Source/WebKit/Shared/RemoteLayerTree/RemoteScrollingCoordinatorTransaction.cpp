@@ -296,7 +296,7 @@ static void dump(TextStream& ts, const ScrollingStateTree& stateTree, bool chang
         recursiveDumpNodes(ts, Ref { *stateTree.rootStateNode() }, changedPropertiesOnly);
 }
 
-String RemoteScrollingCoordinatorTransaction::description() const
+RefPtr<StringImpl> RemoteScrollingCoordinatorTransaction::description() const
 {
     TextStream ts;
 

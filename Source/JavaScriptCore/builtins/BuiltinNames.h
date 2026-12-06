@@ -299,20 +299,20 @@ class BuiltinNames {
     WTF_MAKE_TZONE_ALLOCATED(BuiltinNames);
     
 public:
-    using PrivateNameSet = MemoryCompactLookupOnlyRobinHoodHashSet<String>;
-    using WellKnownSymbolMap = MemoryCompactLookupOnlyRobinHoodHashMap<String, SymbolImpl*>;
+    using PrivateNameSet = MemoryCompactLookupOnlyRobinHoodHashSet<RefPtr<StringImpl>>;
+    using WellKnownSymbolMap = MemoryCompactLookupOnlyRobinHoodHashMap<RefPtr<StringImpl>, SymbolImpl*>;
 
     BuiltinNames();
     JS_EXPORT_PRIVATE static const BuiltinNames& singleton();
 
     // FIXME: Move WebCore's builtin private names into JSC so they live in m_privateNameSet.
     const PrivateNameSet& privateNameSet() const LIFETIME_BOUND { return m_privateNameSet; }
-    JS_EXPORT_PRIVATE static PrivateSymbolImpl* lookUpPrivateName(const PrivateNameSet&, const String&);
+    JS_EXPORT_PRIVATE static PrivateSymbolImpl* lookUpPrivateName(const PrivateNameSet&, StringImpl*);
     static PrivateSymbolImpl* lookUpPrivateName(const PrivateNameSet&, std::span<const Latin1Character>);
     static PrivateSymbolImpl* lookUpPrivateName(const PrivateNameSet&, std::span<const char16_t>);
 
     SymbolImpl* lookUpWellKnownSymbol(const Identifier&) const;
-    JS_EXPORT_PRIVATE SymbolImpl* lookUpWellKnownSymbol(const String&) const;
+    JS_EXPORT_PRIVATE SymbolImpl* lookUpWellKnownSymbol(StringImpl*) const;
     SymbolImpl* lookUpWellKnownSymbol(std::span<const Latin1Character>) const;
     SymbolImpl* lookUpWellKnownSymbol(std::span<const char16_t>) const;
 
@@ -343,7 +343,7 @@ inline void BuiltinNames::checkPublicToPrivateMapConsistency(const PrivateNameSe
 {
 #if ASSERT_ENABLED
     for (const auto& key : set)
-        ASSERT(String(privateName) != key);
+        ASSERT(!equal(RefPtr<StringImpl>(privateName), key));
     ASSERT(privateName->isSymbol());
     ASSERT(static_cast<SymbolImpl*>(privateName)->isPrivate());
 #else
@@ -354,7 +354,7 @@ inline void BuiltinNames::checkPublicToPrivateMapConsistency(const PrivateNameSe
 
 inline void BuiltinNames::appendExternalName(PrivateNameSet& externalSet, const Identifier& publicName, const Identifier& privateName) const
 {
-    ASSERT_UNUSED(publicName, String(publicName.impl()) == String(privateName.impl()));
+    ASSERT_UNUSED(publicName, equal(RefPtr<StringImpl>(publicName.impl()), RefPtr<StringImpl>(privateName.impl())));
     checkPublicToPrivateMapConsistency(m_privateNameSet, privateName.impl());
     checkPublicToPrivateMapConsistency(externalSet, privateName.impl());
     externalSet.add(privateName.impl());

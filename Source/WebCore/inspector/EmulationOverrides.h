@@ -35,7 +35,7 @@ namespace Inspector {
 // timezone, geolocation, userAgent, screenOrientation, touch, scriptingEnabled) is added per
 // implementation. network_conditions is excluded (it belongs to the Network domain).
 struct EmulationOverrides {
-    std::optional<String> emulatedMedia;
+    std::optional<RefPtr<StringImpl>> emulatedMedia;
 };
 
 } // namespace Inspector

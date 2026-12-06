@@ -94,7 +94,7 @@ public:
     static CSSPropertyID resolveDirectionAwareProperty(CSSPropertyID, WritingMode);
     static CSSPropertyID unresolvePhysicalProperty(CSSPropertyID, WritingMode);
     static bool isInheritedProperty(CSSPropertyID);
-    static Vector<String> aliasesForProperty(CSSPropertyID);
+    static Vector<RefPtr<StringImpl>> aliasesForProperty(CSSPropertyID);
     static bool isDirectionAwareProperty(CSSPropertyID propertyID) { return isLogicalPropertyGroupLogicalProperty(propertyID); }
     static bool isInLogicalPropertyGroup(CSSPropertyID);
     static bool areInSameLogicalPropertyGroupWithDifferentMappingLogic(CSSPropertyID, CSSPropertyID);
@@ -166,7 +166,7 @@ public:
     // Returns the builtin value types referenced by a property's grammar (e.g. <color>, <image>, etc.).
     // This is used by the Inspector to derive color/timing/etc. function existence and completions.
     static OptionSet<CSSPropertyValueType> valueTypesForProperty(CSSPropertyID);
-    static Vector<String> functionsForProperty(CSSPropertyID, const CSSParserContext&);
+    static Vector<RefPtr<StringImpl>> functionsForProperty(CSSPropertyID, const CSSParserContext&);
 
     const StylePropertyMetadata& metadata() const LIFETIME_BOUND { return m_metadata; }
     static bool isColorProperty(CSSPropertyID propertyId)

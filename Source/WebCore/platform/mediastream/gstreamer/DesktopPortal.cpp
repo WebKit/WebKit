@@ -233,12 +233,12 @@ std::optional<DesktopPortalScreenCast::ScreencastSession> DesktopPortalScreenCas
     auto objectPath = GMallocString::unsafeAdoptFromUTF8(WTF::move(objectPathChars));
     waitResponseSignal(toUTF8CStringView(objectPath));
 
-    auto sessionPath = makeStringByReplacingAll(objectPath.span(), "/request/"_s, "/session/"_s);
+    auto sessionPath = makeStringByReplacingAll(StringImpl::create(objectPath.span()), "/request/"_s, "/session/"_s);
     sessionPath = makeStringByReplacingAll(sessionPath, token, sessionToken);
     return { ScreencastSession { WTF::move(sessionPath), m_proxy } };
 }
 
-void DesktopPortalScreenCast::closeSession(const String& path)
+void DesktopPortalScreenCast::closeSession(StringImpl* path)
 {
     GUniqueOutPtr<GError> error;
     GRefPtr proxy = adoptGRef(g_dbus_proxy_new_for_bus_sync(G_BUS_TYPE_SESSION,

@@ -757,7 +757,7 @@ void Adjuster::adjust(Style::ComputedStyle& style) const
 
         // Disallow -webkit-user-modify on ::pseudo elements, except if that pseudo-element targets a slot,
         // in which case we want the editability to be passed onto the slotted contents.
-        if (element->isInUserAgentShadowTree() && !element->userAgentPart().isNull() && !is<HTMLSlotElement>(element))
+        if (element->isInUserAgentShadowTree() && element->userAgentPart() && !is<HTMLSlotElement>(element))
             style.setUserModify(UserModify::ReadOnly);
 
         if (is<HTMLMarqueeElement>(*element)) {
@@ -1223,13 +1223,13 @@ void Adjuster::adjustForSiteSpecificQuirks(Style::ComputedStyle& style) const
 
     if (documentQuirks.needsGMailOverflowScrollQuirk()) {
         // This turns sidebar scrollable without mouse move event.
-        static MainThreadNeverDestroyed<const AtomString> roleValue("navigation"_s);
+        static MainThreadNeverDestroyed<const RefPtr<AtomStringImpl>> roleValue("navigation"_s);
         if (style.overflowY() == Overflow::Hidden && m_element->attributeWithoutSynchronization(roleAttr) == roleValue)
             style.setOverflowY(Overflow::Auto);
     }
 
     if (documentQuirks.needsGoogleDocsNavigationWidgetScrollQuirk()) {
-        static MainThreadNeverDestroyed<const AtomString> className("navigation-widget-content"_s);
+        static MainThreadNeverDestroyed<const RefPtr<AtomStringImpl>> className("navigation-widget-content"_s);
         if (style.visibility() == Visibility::Hidden && m_parentStyle.visibility() == Visibility::Visible && m_element->hasClassName(className))
             style.setVisibility(Visibility::Visible);
     }
@@ -1264,11 +1264,11 @@ void Adjuster::adjustForSiteSpecificQuirks(Style::ComputedStyle& style) const
 #if ENABLE(VIDEO)
     if (documentQuirks.needsFullscreenDisplayNoneQuirk()) {
         if (is<HTMLDivElement>(*m_element) && style.display() == DisplayType::None) {
-            static MainThreadNeverDestroyed<const AtomString> instreamNativeVideoDivClass("instream-native-video--mobile"_s);
-            static MainThreadNeverDestroyed<const AtomString> videoElementID("vjs_video_3_html5_api"_s);
+            static MainThreadNeverDestroyed<const RefPtr<AtomStringImpl>> instreamNativeVideoDivClass("instream-native-video--mobile"_s);
+            static MainThreadNeverDestroyed<const RefPtr<AtomStringImpl>> videoElementID("vjs_video_3_html5_api"_s);
 
             if (m_element->hasClassName(instreamNativeVideoDivClass)) {
-                RefPtr video = dynamicDowncast<HTMLVideoElement>(protect(m_element->treeScope())->getElementById(videoElementID));
+                RefPtr video = dynamicDowncast<HTMLVideoElement>(protect(m_element->treeScope())->getElementById(videoElementID.get()));
                 if (video && video->isFullscreen())
                     style.setDisplayMaintainingOriginalDisplay(DisplayType::BlockFlow);
             }

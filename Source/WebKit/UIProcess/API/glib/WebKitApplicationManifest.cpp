@@ -97,7 +97,7 @@ using ApplicationManifestColor = WebKitColor;
 #endif
 
 struct _WebKitApplicationManifestPrivate {
-    String rawJSON;
+    RefPtr<StringImpl> rawJSON;
     GRefPtr<GVariant> fullManifest;
     UTF8CString name;
     UTF8CString shortName;
@@ -405,7 +405,7 @@ static void webkitApplicationManifestIconLoadAsync(GLoadableIcon* icon, int size
     std::optional<WebCore::FloatSize> sizeConstraint;
     if (size > 0)
         sizeConstraint = WebCore::FloatSize { static_cast<float>(size), static_cast<float>(size) };
-    WebCore::ResourceRequest request { URL { String::fromUTF8(manifestIcon->priv->uri.span()) } };
+    WebCore::ResourceRequest request { URL { StringImpl::fromUTF8(manifestIcon->priv->uri.span()) } };
     webkitWebViewGetPage(webView.get()).loadAndDecodeImage(WTF::move(request), sizeConstraint, maximumBytesFromNetwork, [task = WTF::move(task), webView = WTF::move(webView)](std::expected<Ref<WebCore::ShareableBitmap>, WebCore::ResourceError>&& result) mutable {
         if (g_task_return_error_if_cancelled(task.get()))
             return;

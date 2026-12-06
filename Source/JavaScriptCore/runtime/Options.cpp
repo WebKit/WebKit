@@ -1327,17 +1327,17 @@ bool Options::setAliasedOption(const char* arg, bool verify)
 #define FOR_EACH_OPTION(aliasedName_, unaliasedName_, equivalence) \
     if (strlen(#aliasedName_) == static_cast<size_t>(equalStr - arg)    \
         && !strncasecmp(arg, #aliasedName_, equalStr - arg)) {          \
-        auto unaliasedOption = String::fromLatin1(#unaliasedName_);     \
+        RefPtr<StringImpl> unaliasedOption = StringImpl::fromLatin1(#unaliasedName_); \
         if (equivalence == SameOption)                                  \
             unaliasedOption = makeString(unaliasedOption, unsafeSpan(equalStr)); \
         else {                                                          \
             ASSERT(equivalence == InvertedOption);                      \
             auto invertedValueStr = invertBoolOptionValue(equalStr + 1); \
-            if (invertedValueStr.isNull())                                      \
+            if (invertedValueStr.isNull())                              \
                 return false;                                           \
             unaliasedOption = makeString(unaliasedOption, '=', invertedValueStr); \
         }                                                               \
-        return setOptionWithoutAlias(makeUTF8CString(unaliasedOption).legacyCStringPointer(), verify);    \
+        return setOptionWithoutAlias(makeUTF8CString(unaliasedOption).legacyCStringPointer(), verify); \
     }
 
     FOR_EACH_JSC_ALIASED_OPTION(FOR_EACH_OPTION)

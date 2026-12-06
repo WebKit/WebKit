@@ -33,11 +33,11 @@
 
 namespace WebCore {
 
-FileMonitor::FileMonitor(const String& path, Ref<WorkQueue>&& handlerQueue, Function<void(FileChangeType)>&& modificationHandler)
+FileMonitor::FileMonitor(StringImpl* path, Ref<WorkQueue>&& handlerQueue, Function<void(FileChangeType)>&& modificationHandler)
     : m_handlerQueue(WTF::move(handlerQueue))
     , m_modificationHandler(WTF::move(modificationHandler))
 {
-    if (path.isEmpty() || !m_modificationHandler)
+    if (isEmpty(path) || !m_modificationHandler)
         return;
 
     Function<void ()> createPlatformMonitor = [&] {

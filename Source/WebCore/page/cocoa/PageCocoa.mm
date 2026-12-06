@@ -137,12 +137,12 @@ void Page::removeSchedulePair(Ref<SchedulePair>&& pair)
     }
 }
 
-NODELETE const String& Page::presentingApplicationBundleIdentifier() const
+NODELETE const RefPtr<StringImpl>& Page::presentingApplicationBundleIdentifier() const
 {
     return m_presentingApplicationBundleIdentifier;
 }
 
-void Page::setPresentingApplicationBundleIdentifier(String&& bundleIdentifier)
+void Page::setPresentingApplicationBundleIdentifier(RefPtr<StringImpl>&& bundleIdentifier)
 {
     m_presentingApplicationBundleIdentifier = WTF::move(bundleIdentifier);
     if (RefPtr manager = mediaSessionManagerIfExists())

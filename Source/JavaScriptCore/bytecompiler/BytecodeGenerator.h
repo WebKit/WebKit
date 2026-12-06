@@ -1045,11 +1045,11 @@ namespace JSC {
 
         void emitThrowStaticError(ErrorTypeWithExtension, RegisterID*);
         void emitThrowStaticError(ErrorTypeWithExtension, UniquedStringImpl* message);
-        void emitThrowStaticError(ErrorTypeWithExtension, const String& message);
+        void emitThrowStaticError(ErrorTypeWithExtension, StringImpl* message);
         void emitThrowReferenceError(ASCIILiteral message);
         void emitThrowTypeError(ASCIILiteral message);
         void emitThrowTypeError(UniquedStringImpl* message);
-        void emitThrowTypeError(const String& message);
+        void emitThrowTypeError(StringImpl* message);
         void emitThrowRangeError(UniquedStringImpl* message);
         void emitThrowOutOfMemoryError();
 

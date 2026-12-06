@@ -36,7 +36,7 @@ class CameraMovedEvent final : public Event {
 public:
     virtual ~CameraMovedEvent();
 
-    static Ref<CameraMovedEvent> create(const AtomString& type, double yaw, double pitch, double fieldOfView)
+    static Ref<CameraMovedEvent> create(AtomStringImpl* type, double yaw, double pitch, double fieldOfView)
     {
         return adoptRef(*new CameraMovedEvent(type, yaw, pitch, fieldOfView));
     }
@@ -47,7 +47,7 @@ public:
         double fieldOfView { 0 };
     };
 
-    static Ref<CameraMovedEvent> create(const AtomString& type, Init&& initializer, IsTrusted isTrusted = IsTrusted::No)
+    static Ref<CameraMovedEvent> create(AtomStringImpl* type, Init&& initializer, IsTrusted isTrusted = IsTrusted::No)
     {
         return adoptRef(*new CameraMovedEvent(type, WTF::move(initializer), isTrusted));
     }
@@ -57,8 +57,8 @@ public:
     double fieldOfView() const { return m_fieldOfView; }
 
 private:
-    CameraMovedEvent(const AtomString& type, double yaw, double pitch, double fieldOfView);
-    CameraMovedEvent(const AtomString& type, Init&& initializer, IsTrusted);
+    CameraMovedEvent(AtomStringImpl* type, double yaw, double pitch, double fieldOfView);
+    CameraMovedEvent(AtomStringImpl* type, Init&& initializer, IsTrusted);
 
     double m_yaw { 0 };
     double m_pitch { 0 };

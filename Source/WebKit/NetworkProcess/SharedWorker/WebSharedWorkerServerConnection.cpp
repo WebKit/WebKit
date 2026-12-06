@@ -100,13 +100,13 @@ void WebSharedWorkerServerConnection::requestSharedWorker(WebCore::SharedWorkerK
     // is nothing to compare against. Ordinary content reaches this, since a top-level document sandboxed by
     // CSP has an opaque origin and may name a data: worker script.
     WebCore::Site topSite { sharedWorkerKey.origin.topOrigin };
-    if (!topSite.protocol().isEmpty())
+    if (!isEmpty(topSite.protocol()))
         MESSAGE_CHECK(NetworkProcess::singleton().allowsFirstPartySite(m_webProcessIdentifier, topSite));
 
     MESSAGE_CHECK(sharedWorkerObjectIdentifier.processIdentifier() == m_webProcessIdentifier);
     MESSAGE_CHECK(port.first.processIdentifier == m_webProcessIdentifier);
     MESSAGE_CHECK(port.second.processIdentifier == m_webProcessIdentifier);
-    MESSAGE_CHECK(sharedWorkerKey.name == workerOptions.name);
+    MESSAGE_CHECK(equal(sharedWorkerKey.name, workerOptions.name));
     CONNECTION_RELEASE_LOG("requestSharedWorker: sharedWorkerObjectIdentifier=%" PUBLIC_LOG_STRING, makeUTF8CString(sharedWorkerObjectIdentifier.toString()));
     if (CheckedPtr session = this->session())
         session->ensureSharedWorkerServer().requestSharedWorker(WTF::move(sharedWorkerKey), sharedWorkerObjectIdentifier, WTF::move(port), WTF::move(workerOptions));
@@ -148,7 +148,7 @@ void WebSharedWorkerServerConnection::notifyWorkerObjectOfLoadCompletion(WebCore
     send(Messages::WebSharedWorkerObjectConnection::NotifyWorkerObjectOfLoadCompletion { sharedWorkerObjectIdentifier, error });
 }
 
-void WebSharedWorkerServerConnection::postErrorToWorkerObject(WebCore::SharedWorkerObjectIdentifier sharedWorkerObjectIdentifier, const String& errorMessage, int lineNumber, int columnNumber, const String& sourceURL, bool isErrorEvent)
+void WebSharedWorkerServerConnection::postErrorToWorkerObject(WebCore::SharedWorkerObjectIdentifier sharedWorkerObjectIdentifier, StringImpl* errorMessage, int lineNumber, int columnNumber, StringImpl* sourceURL, bool isErrorEvent)
 {
     CONNECTION_RELEASE_LOG_ERROR("postErrorToWorkerObject: sharedWorkerObjectIdentifier=%" PUBLIC_LOG_STRING, makeUTF8CString(sharedWorkerObjectIdentifier.toString()));
     send(Messages::WebSharedWorkerObjectConnection::PostErrorToWorkerObject { sharedWorkerObjectIdentifier, errorMessage, lineNumber, columnNumber, sourceURL, isErrorEvent });

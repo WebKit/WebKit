@@ -48,11 +48,11 @@ namespace WebCore {
 
 using namespace Inspector;
 
-static String blockedTrackerErrorMessage(const ResourceError& error)
+static RefPtr<StringImpl> blockedTrackerErrorMessage(const ResourceError& error)
 {
 #if ENABLE(ADVANCED_PRIVACY_PROTECTIONS)
     if (error.blockedKnownTracker())
-        return "Blocked connection to known tracker"_s;
+        return "Blocked connection to known tracker"_si;
 #else
     UNUSED_PARAM(error);
 #endif
@@ -75,7 +75,7 @@ void WebConsoleAgent::frameWindowDiscarded(LocalDOMWindow& window)
     downcast<WebInjectedScriptManager>(m_injectedScriptManager).discardInjectedScriptsFor(window);
 }
 
-void WebConsoleAgent::didReceiveResponse(const String& networkRequestId, const ResourceResponse& response)
+void WebConsoleAgent::didReceiveResponse(StringImpl* networkRequestId, const ResourceResponse& response)
 {
     if (response.httpStatusCode() >= httpStatus400BadRequest) {
         auto message = makeString("Failed to load resource: the server responded with a status of "_s, response.httpStatusCode(), " ("_s, ScriptArguments::truncateStringForConsoleMessage(response.httpStatusText()), ')');
@@ -85,9 +85,9 @@ void WebConsoleAgent::didReceiveResponse(const String& networkRequestId, const R
     }
 }
 
-void WebConsoleAgent::didFailLoading(const String& networkRequestId, const ResourceError& error)
+void WebConsoleAgent::didFailLoading(StringImpl* networkRequestId, const ResourceError& error)
 {
-    if (error.domain() == InspectorNetworkAgent::errorDomain())
+    if (equal(error.domain(), InspectorNetworkAgent::errorDomain()))
         return;
 
     // Report failures only.
@@ -96,8 +96,8 @@ void WebConsoleAgent::didFailLoading(const String& networkRequestId, const Resou
 
     auto level = MessageLevel::Error;
     auto message = blockedTrackerErrorMessage(error);
-    if (message.isEmpty())
-        message = makeString("Failed to load resource"_s, error.localizedDescription().isEmpty() ? ""_s : ": "_s, error.localizedDescription());
+    if (isEmpty(message))
+        message = makeString("Failed to load resource"_s, isEmpty(error.localizedDescription()) ? ""_s : ": "_s, error.localizedDescription());
     else
         level = MessageLevel::Info;
 

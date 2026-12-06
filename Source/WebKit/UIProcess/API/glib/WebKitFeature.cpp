@@ -128,10 +128,10 @@ struct _WebKitFeature {
     UTF8CString details { makeUTF8CString(feature->details()) };
     int referenceCount { 1 };
 
-    static UTF8CString toIdentifier(const String& key)
+    static UTF8CString toIdentifier(StringImpl* key)
     {
-        if (key.endsWith("Enabled"_s))
-            return makeUTF8CString(StringView(key).left(key.length() - (sizeof("Enabled") - 1)));
+        if (endsWith(key, "Enabled"_s))
+            return makeUTF8CString(StringView(key).left(length(key) - (sizeof("Enabled") - 1)));
         return makeUTF8CString(key);
     }
 };

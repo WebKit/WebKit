@@ -54,7 +54,7 @@ static std::string_view toStdStringView(const UTF8CString& string LIFETIME_BOUND
     return std::string_view { byteCast<char>(string.span()) };
 }
 
-RTCNetwork::RTCNetwork(String&& name, String&& description, IPAddress prefix, int prefixLength, int type, uint16_t id, int preference, bool active, bool ignored, int scopeID, Vector<InterfaceAddress>&& ips)
+RTCNetwork::RTCNetwork(RefPtr<StringImpl>&& name, RefPtr<StringImpl>&& description, IPAddress prefix, int prefixLength, int type, uint16_t id, int preference, bool active, bool ignored, int scopeID, Vector<InterfaceAddress>&& ips)
     : name(WTF::move(name))
     , description(WTF::move(description))
     , prefix(prefix)
@@ -121,7 +121,7 @@ webrtc::SocketAddress SocketAddress::rtcAddress() const
 SocketAddress::SocketAddress(const webrtc::SocketAddress& value)
     : port(value.port())
     , scopeID(value.scope_id())
-    , hostname(String::fromUTF8(value.hostname()))
+    , hostname(StringImpl::fromUTF8(value.hostname()))
     , ipAddress(value.IsUnresolvedIP() ? std::nullopt : std::optional(IPAddress(value.ipaddr())))
 {
 }

@@ -32,9 +32,9 @@ namespace Inspector {
 
 class IdentifiersFactory {
 public:
-    JS_EXPORT_PRIVATE static void setIdentifierPrefix(const String&);
-    JS_EXPORT_PRIVATE static String createIdentifier();
-    JS_EXPORT_PRIVATE static String requestId(unsigned long identifier);
+    JS_EXPORT_PRIVATE static void setIdentifierPrefix(StringImpl*);
+    JS_EXPORT_PRIVATE static RefPtr<StringImpl> createIdentifier();
+    JS_EXPORT_PRIVATE static RefPtr<StringImpl> requestId(unsigned long identifier);
 };
 
 } // namespace Inspector

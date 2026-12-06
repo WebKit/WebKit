@@ -113,7 +113,7 @@ Token Lexer<CharacterType>::makeIntegerToken(TokenType type, int64_t integerValu
 }
 
 template<typename CharacterType>
-Token Lexer<CharacterType>::makeIdentifierToken(String&& identifier)
+Token Lexer<CharacterType>::makeIdentifierToken(RefPtr<StringImpl>&& identifier)
 {
     return { WGSL::TokenType::Identifier, m_tokenStartingPosition, currentTokenLength(), WTF::move(identifier) };
 }

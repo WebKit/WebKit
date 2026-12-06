@@ -279,7 +279,7 @@ void RemoteLayerTreeTransaction::dump() const
     SAFE_WTFLOGALWAYS("%s", makeUTF8CString(description()));
 }
 
-String RemoteLayerTreeTransaction::description() const
+RefPtr<StringImpl> RemoteLayerTreeTransaction::description() const
 {
     TextStream ts;
 

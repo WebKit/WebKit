@@ -261,7 +261,7 @@ void IDBOpenDBRequest::setIsContextSuspended(bool isContextSuspended)
     if (m_isBlocked) {
         IDBOpenRequestData requestData(connectionProxy(), *this);
         connectionProxy().openDBRequestCancelled(requestData);
-        auto result = IDBResultData::error(requestData.requestIdentifier(), IDBError { ExceptionCode::UnknownError, "Blocked open request on cached page is aborted to unblock other requests"_s });
+        auto result = IDBResultData::error(requestData.requestIdentifier(), IDBError { ExceptionCode::UnknownError, "Blocked open request on cached page is aborted to unblock other requests"_si });
         requestCompleted(result);
     }
 }

@@ -132,13 +132,13 @@ CaptureSourceOrError PipeWireCaptureDeviceManager::createCaptureSource(const Cap
 {
     GST_DEBUG("Creating capture source for device %s", makeLossyASCIICString(device.persistentId()).data());
     if (MockRealtimeMediaSourceCenter::mockRealtimeMediaSourceCenterEnabled())
-        return GStreamerVideoCaptureSource::create(String { device.persistentId() }, WTF::move(hashSalts), constraints);
+        return GStreamerVideoCaptureSource::create(RefPtr<StringImpl> { device.persistentId() }, WTF::move(hashSalts), constraints);
 
     // We don't support audio capture yet.
     if (!m_deviceTypes.contains(CaptureDevice::DeviceType::Camera))
         return CaptureSourceOrError({ { }, MediaAccessDenialReason::PermissionDenied });
 
-    return GStreamerVideoCaptureSource::create(String { device.persistentId() }, WTF::move(hashSalts), constraints);
+    return GStreamerVideoCaptureSource::create(RefPtr<StringImpl> { device.persistentId() }, WTF::move(hashSalts), constraints);
 }
 
 #undef GST_CAT_DEFAULT

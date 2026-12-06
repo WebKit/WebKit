@@ -374,7 +374,7 @@ void webkitScriptDialogImplConfirm(WebKitScriptDialogImpl* dialog)
     webkitScriptDialogImplClose(dialog);
 }
 
-void webkitScriptDialogImplSetEntryText(WebKitScriptDialogImpl* dialog, const String& text)
+void webkitScriptDialogImplSetEntryText(WebKitScriptDialogImpl* dialog, StringImpl* text)
 {
     if (dialog->priv->dialog->type != WEBKIT_SCRIPT_DIALOG_PROMPT)
         return;

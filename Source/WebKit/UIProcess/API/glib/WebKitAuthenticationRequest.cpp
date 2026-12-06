@@ -355,7 +355,7 @@ WebKitSecurityOrigin* webkit_authentication_request_get_security_origin(WebKitAu
     g_return_val_if_fail(WEBKIT_IS_AUTHENTICATION_REQUEST(request), nullptr);
 
     const auto& protectionSpace = request->priv->authenticationChallenge->core().protectionSpace();
-    String protocol;
+    RefPtr<StringImpl> protocol;
     switch (protectionSpace.serverType()) {
     case ProtectionSpace::ServerType::HTTP:
     case ProtectionSpace::ServerType::ProxyHTTP:

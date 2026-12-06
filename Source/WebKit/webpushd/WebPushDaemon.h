@@ -87,7 +87,7 @@ public:
     void connectionRemoved(xpc_connection_t);
 
     void startMockPushService();
-    void startPushService(const String& incomingPushServiceName, const String& pushDatabasePath, const String& webClipCachePath);
+    void startPushService(StringImpl* incomingPushServiceName, StringImpl* pushDatabasePath, StringImpl* webClipCachePath);
     void handleIncomingPush(const WebCore::PushSubscriptionSetIdentifier&, WebKit::WebPushMessage&&);
 
 #if PLATFORM(IOS)
@@ -95,12 +95,12 @@ public:
 #endif
 
     // Message handlers
-    void setPushAndNotificationsEnabledForOrigin(PushClientConnection&, const String& originString, bool, CompletionHandler<void()>&& replySender);
-    void injectPushMessageForTesting(PushClientConnection&, PushMessageForTesting&&, CompletionHandler<void(const String&)>&&);
-    void injectEncryptedPushMessageForTesting(PushClientConnection&, const String&, CompletionHandler<void(bool)>&&);
+    void setPushAndNotificationsEnabledForOrigin(PushClientConnection&, StringImpl* originString, bool, CompletionHandler<void()>&& replySender);
+    void injectPushMessageForTesting(PushClientConnection&, PushMessageForTesting&&, CompletionHandler<void(StringImpl*)>&&);
+    void injectEncryptedPushMessageForTesting(PushClientConnection&, StringImpl*, CompletionHandler<void(bool)>&&);
     void getPendingPushMessage(PushClientConnection&, CompletionHandler<void(const std::optional<WebKit::WebPushMessage>&)>&& replySender);
     void getPendingPushMessages(PushClientConnection&, CompletionHandler<void(const Vector<WebKit::WebPushMessage>&)>&& replySender);
-    void getPushTopicsForTesting(PushClientConnection&, CompletionHandler<void(Vector<String>&&, Vector<String>&&)>&&);
+    void getPushTopicsForTesting(PushClientConnection&, CompletionHandler<void(Vector<RefPtr<StringImpl>>&&, Vector<RefPtr<StringImpl>>&&)>&&);
     void subscribeToPushService(PushClientConnection&, const URL& scopeURL, const Vector<uint8_t>& applicationServerKey, CompletionHandler<void(const std::expected<WebCore::PushSubscriptionData, WebCore::ExceptionData>&)>&& replySender);
     void unsubscribeFromPushService(PushClientConnection&, const URL& scopeURL, std::optional<WebCore::PushSubscriptionIdentifier>, CompletionHandler<void(const std::expected<bool, WebCore::ExceptionData>&)>&& replySender);
     void getPushSubscription(PushClientConnection&, const URL& scopeURL, CompletionHandler<void(const std::expected<std::optional<WebCore::PushSubscriptionData>, WebCore::ExceptionData>&)>&& replySender);
@@ -108,12 +108,12 @@ public:
     void removeAllPushSubscriptions(PushClientConnection&, CompletionHandler<void(unsigned)>&&);
     void removePushSubscriptionsForOrigin(PushClientConnection&, const WebCore::SecurityOriginData&, CompletionHandler<void(unsigned)>&&);
     void getAllPushSubscriptionOrigins(PushClientConnection&, CompletionHandler<void(Vector<WebCore::SecurityOriginData>&&)>&&);
-    void setPublicTokenForTesting(PushClientConnection&, const String& publicToken, CompletionHandler<void()>&&);
+    void setPublicTokenForTesting(PushClientConnection&, StringImpl* publicToken, CompletionHandler<void()>&&);
 
 #if HAVE(FULL_FEATURED_USER_NOTIFICATIONS)
     void showNotification(PushClientConnection&, const WebCore::NotificationData&, RefPtr<WebCore::NotificationResources>, CompletionHandler<void()>&&);
     void showNotification(const WebCore::PushSubscriptionSetIdentifier&, const WebCore::NotificationData&, RefPtr<WebCore::NotificationResources>, std::optional<unsigned long long> appBadge, CompletionHandler<void()>&&);
-    void getNotifications(PushClientConnection&, const URL& registrationURL, const String& tag, CompletionHandler<void(std::expected<Vector<WebCore::NotificationData>, WebCore::ExceptionData>&&)>&&);
+    void getNotifications(PushClientConnection&, const URL& registrationURL, StringImpl* tag, CompletionHandler<void(std::expected<Vector<WebCore::NotificationData>, WebCore::ExceptionData>&&)>&&);
     void cancelNotification(PushClientConnection&, WebCore::SecurityOriginData&&, const WTF::UUID& notificationID);
 
     void getPushPermissionState(PushClientConnection&, const WebCore::SecurityOriginData&, CompletionHandler<void(WebCore::PushPermissionState)>&&);
@@ -124,8 +124,8 @@ public:
     void getAppBadgeForTesting(PushClientConnection&, CompletionHandler<void(std::optional<uint64_t>)>&&);
 
 #if PLATFORM(MAC) && HAVE(FULL_FEATURED_USER_NOTIFICATIONS)
-    void getWebCenterNotificationsForTesting(PushClientConnection&, CompletionHandler<void(Vector<String>&&)>&&);
-    void setWebCenterNotificationsDisabledForTesting(PushClientConnection&, const String& centerIdentifier, bool disabled, CompletionHandler<void()>&&);
+    void getWebCenterNotificationsForTesting(PushClientConnection&, CompletionHandler<void(Vector<RefPtr<StringImpl>>&&)>&&);
+    void setWebCenterNotificationsDisabledForTesting(PushClientConnection&, StringImpl* centerIdentifier, bool disabled, CompletionHandler<void()>&&);
 #endif
 
     void setProtocolVersionForTesting(PushClientConnection&, unsigned, CompletionHandler<void()>&&);
@@ -159,7 +159,7 @@ private:
     NODELETE Seconds silentPushTimeout() const;
     void rescheduleSilentPushTimer();
     void silentPushTimerFired();
-    void didShowNotification(const WebCore::PushSubscriptionSetIdentifier&, const String& scope);
+    void didShowNotification(const WebCore::PushSubscriptionSetIdentifier&, StringImpl* scope);
 
 #if PLATFORM(MAC) && HAVE(FULL_FEATURED_USER_NOTIFICATIONS)
     void showNotificationOnWebCenter(PushClientConnection&, const WebCore::PushSubscriptionSetIdentifier&, const WebCore::NotificationData&, CompletionHandler<void()>&&);
@@ -194,7 +194,7 @@ private:
 
     struct PotentialSilentPush {
         WebCore::PushSubscriptionSetIdentifier identifier;
-        String scope;
+        RefPtr<StringImpl> scope;
         MonotonicTime expirationTime;
     };
 
@@ -209,7 +209,7 @@ private:
 #if PLATFORM(IOS)
     const RetainPtr<FBSOpenApplicationService> m_openService;
     const std::unique_ptr<WebClipCache> m_webClipCache;
-    String m_webClipCachePath;
+    RefPtr<StringImpl> m_webClipCachePath;
 #endif
 
     HashMap<WebCore::SecurityOriginData, int> m_inspectedServiceWorkerOrigins;

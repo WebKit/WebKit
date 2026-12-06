@@ -52,53 +52,53 @@ KeyedEncoderGlib::~KeyedEncoderGlib()
     ASSERT(m_objectStack.isEmpty());
 }
 
-void KeyedEncoderGlib::encodeBytes(const String& key, std::span<const uint8_t> bytes)
+void KeyedEncoderGlib::encodeBytes(StringImpl* key, std::span<const uint8_t> bytes)
 {
     GRefPtr gBytes = gBytesNewStatic(bytes);
     gVariantBuilderAdd(m_variantBuilderStack.last(), "{sv}", makeUTF8CString(key), g_variant_new_from_bytes(G_VARIANT_TYPE("ay"), gBytes.get(), TRUE));
 }
 
-void KeyedEncoderGlib::encodeBool(const String& key, bool value)
+void KeyedEncoderGlib::encodeBool(StringImpl* key, bool value)
 {
     gVariantBuilderAdd(m_variantBuilderStack.last(), "{sv}", makeUTF8CString(key), g_variant_new_boolean(value));
 }
 
-void KeyedEncoderGlib::encodeUInt32(const String& key, uint32_t value)
+void KeyedEncoderGlib::encodeUInt32(StringImpl* key, uint32_t value)
 {
     gVariantBuilderAdd(m_variantBuilderStack.last(), "{sv}", makeUTF8CString(key), g_variant_new_uint32(value));
 }
     
-void KeyedEncoderGlib::encodeUInt64(const String& key, uint64_t value)
+void KeyedEncoderGlib::encodeUInt64(StringImpl* key, uint64_t value)
 {
     gVariantBuilderAdd(m_variantBuilderStack.last(), "{sv}", makeUTF8CString(key), g_variant_new_uint64(value));
 }
 
-void KeyedEncoderGlib::encodeInt32(const String& key, int32_t value)
+void KeyedEncoderGlib::encodeInt32(StringImpl* key, int32_t value)
 {
     gVariantBuilderAdd(m_variantBuilderStack.last(), "{sv}", makeUTF8CString(key), g_variant_new_int32(value));
 }
 
-void KeyedEncoderGlib::encodeInt64(const String& key, int64_t value)
+void KeyedEncoderGlib::encodeInt64(StringImpl* key, int64_t value)
 {
     gVariantBuilderAdd(m_variantBuilderStack.last(), "{sv}", makeUTF8CString(key), g_variant_new_int64(value));
 }
 
-void KeyedEncoderGlib::encodeFloat(const String& key, float value)
+void KeyedEncoderGlib::encodeFloat(StringImpl* key, float value)
 {
     encodeDouble(key, value);
 }
 
-void KeyedEncoderGlib::encodeDouble(const String& key, double value)
+void KeyedEncoderGlib::encodeDouble(StringImpl* key, double value)
 {
     gVariantBuilderAdd(m_variantBuilderStack.last(), "{sv}", makeUTF8CString(key), g_variant_new_double(value));
 }
 
-void KeyedEncoderGlib::encodeString(const String& key, const String& value)
+void KeyedEncoderGlib::encodeString(StringImpl* key, StringImpl* value)
 {
     gVariantBuilderAdd(m_variantBuilderStack.last(), "{sv}", makeUTF8CString(key), gVariantNewString(makeUTF8CString(value)));
 }
 
-void KeyedEncoderGlib::beginObject(const String& key)
+void KeyedEncoderGlib::beginObject(StringImpl* key)
 {
     GRefPtr<GVariantBuilder> builder = adoptGRef(g_variant_builder_new(G_VARIANT_TYPE("a{sv}")));
     m_objectStack.append(std::make_pair(key, builder));
@@ -112,7 +112,7 @@ void KeyedEncoderGlib::endObject()
     m_objectStack.removeLast();
 }
 
-void KeyedEncoderGlib::beginArray(const String& key)
+void KeyedEncoderGlib::beginArray(StringImpl* key)
 {
     m_arrayStack.append(std::make_pair(key, adoptGRef(g_variant_builder_new(G_VARIANT_TYPE("aa{sv}")))));
 }

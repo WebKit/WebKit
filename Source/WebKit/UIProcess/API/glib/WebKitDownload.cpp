@@ -86,7 +86,7 @@ struct _WebKitDownloadPrivate {
 
     RefPtr<DownloadProxy> download;
 
-    CompletionHandler<void(AllowOverwrite, String&&)> decideDestinationCallback;
+    CompletionHandler<void(AllowOverwrite, RefPtr<StringImpl>&&)> decideDestinationCallback;
     GRefPtr<WebKitURIRequest> request;
     GRefPtr<WebKitURIResponse> response;
     GWeakPtr<WebKitWebView> webView;
@@ -144,7 +144,7 @@ static void webkitDownloadGetProperty(GObject* object, guint propId, GValue* val
 static void maybeFinishDecideDestination(WebKitDownload* download)
 {
     if (auto completionHandler = std::exchange(download->priv->decideDestinationCallback, nullptr))
-        completionHandler(download->priv->allowOverwrite ? AllowOverwrite::Yes : AllowOverwrite::No, String::fromUTF8(download->priv->destination.span()));
+        completionHandler(download->priv->allowOverwrite ? AllowOverwrite::Yes : AllowOverwrite::No, StringImpl::fromUTF8(download->priv->destination.span()));
 }
 
 static gboolean webkitDownloadDecideDestination(WebKitDownload* download, const gchar* suggestedFilename)
@@ -436,7 +436,7 @@ void webkitDownloadFinished(WebKitDownload* download)
     g_signal_emit(download, signals[FINISHED], 0, nullptr);
 }
 
-void webkitDownloadDecideDestinationWithSuggestedFilename(WebKitDownload* download, UTF8CString&& suggestedFilename, CompletionHandler<void(AllowOverwrite, String&&)>&& completionHandler)
+void webkitDownloadDecideDestinationWithSuggestedFilename(WebKitDownload* download, UTF8CString&& suggestedFilename, CompletionHandler<void(AllowOverwrite, RefPtr<StringImpl>&&)>&& completionHandler)
 {
     if (download->priv->isCancelled) {
         completionHandler(AllowOverwrite::No, { });
@@ -450,7 +450,7 @@ void webkitDownloadDecideDestinationWithSuggestedFilename(WebKitDownload* downlo
         maybeFinishDecideDestination(download);
 }
 
-void webkitDownloadDestinationCreated(WebKitDownload* download, const String& destinationPath)
+void webkitDownloadDestinationCreated(WebKitDownload* download, StringImpl* destinationPath)
 {
     if (download->priv->isCancelled)
         return;

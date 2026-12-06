@@ -52,10 +52,14 @@ enum class QuirkConditionsSupported : uint8_t {
 };
 
 struct QuirkStyleDeclaration {
-    String longhandProperty;
-    String value;
+    RefPtr<StringImpl> longhandProperty;
+    RefPtr<StringImpl> value;
 
-    friend bool operator==(const QuirkStyleDeclaration&, const QuirkStyleDeclaration&) = default;
+    friend bool operator==(const QuirkStyleDeclaration& a, const QuirkStyleDeclaration& b)
+    {
+        return equal(a.longhandProperty, b.longhandProperty)
+            && equal(a.value, b.value);
+    }
 };
 
 WEBCORE_EXPORT TextStream& operator<<(TextStream&, const QuirkStyleDeclaration&);
@@ -74,19 +78,32 @@ struct QuirkBehavior {
         return secondaryURL.isEmpty() || anyPatternMatches(borrow(secondaryURL)->span(), context);
     }
 
-    friend bool operator==(const QuirkBehavior&, const QuirkBehavior&) = default;
+    friend bool operator==(const QuirkBehavior& a, const QuirkBehavior& b)
+    {
+        return a.id == b.id
+            && contentEquals(a.script, b.script)
+            && contentEquals(a.userAgent, b.userAgent)
+            && contentEquals(a.chromeCompatibilityVersion, b.chromeCompatibilityVersion)
+            && contentEquals(a.cookieNames, b.cookieNames)
+            && contentEquals(a.styleSheet, b.styleSheet)
+            && a.styleOverride == b.styleOverride
+            && contentEquals(a.elementSelector, b.elementSelector)
+            && contentEquals(a.documentSelector, b.documentSelector)
+            && a.computedStyle == b.computedStyle
+            && a.secondaryURL == b.secondaryURL;
+    }
 
     QuirkBehaviorID id;
 
-    String script { };
-    String userAgent { };
-    String chromeCompatibilityVersion { };
-    Vector<String> cookieNames { };
-    String styleSheet { };
+    RefPtr<StringImpl> script { };
+    RefPtr<StringImpl> userAgent { };
+    RefPtr<StringImpl> chromeCompatibilityVersion { };
+    Vector<RefPtr<StringImpl>> cookieNames { };
+    RefPtr<StringImpl> styleSheet { };
     Vector<QuirkStyleDeclaration> styleOverride { };
 
-    String elementSelector { };
-    String documentSelector { };
+    RefPtr<StringImpl> elementSelector { };
+    RefPtr<StringImpl> documentSelector { };
     Vector<QuirkStyleDeclaration> computedStyle { };
     Vector<QuirkMatchPattern> secondaryURL { };
 };

@@ -80,7 +80,7 @@ public:
 
     void addDecoderIfSupported(std::vector<webrtc::SdpVideoFormat>& codecList)
     {
-        if (!GStreamerRegistryScanner::singleton().isCodecSupported(GStreamerRegistryScanner::Configuration::Decoding, mediaType()))
+        if (!GStreamerRegistryScanner::singleton().isCodecSupported(GStreamerRegistryScanner::Configuration::Decoding, StringImpl::create(mediaType()).ptr()))
             return;
 
         auto formats = configureSupportedDecoder();
@@ -182,7 +182,7 @@ class VP8Decoder : public PassthroughVideoDecoder {
 public:
     static std::unique_ptr<webrtc::VideoDecoder> Create(const webrtc::Environment& environment)
     {
-        auto factory = GStreamerRegistryScanner::singleton().isCodecSupported(GStreamerRegistryScanner::Configuration::Decoding, "video/x-vp8"_s, false).factory;
+        auto factory = GStreamerRegistryScanner::singleton().isCodecSupported(GStreamerRegistryScanner::Configuration::Decoding, "video/x-vp8"_si, false).factory;
         if (!factory) {
             GST_INFO("No GStreamer VP8 decoder found, falling back to LibWebRTC for VP8 decoding.");
             return std::unique_ptr<webrtc::VideoDecoder>(new webrtc::LibvpxVp8Decoder(environment));

@@ -151,7 +151,7 @@ void RemoteRenderPassEncoder::setImmediates(uint32_t rangeOffset, Vector<uint32_
     protect(m_backing)->setImmediates(rangeOffset, asByteSpan(borrow(data)->span()));
 }
 
-void RemoteRenderPassEncoder::pushDebugGroup(String&& groupLabel)
+void RemoteRenderPassEncoder::pushDebugGroup(RefPtr<StringImpl>&& groupLabel)
 {
     protect(m_backing)->pushDebugGroup(WTF::move(groupLabel));
 }
@@ -161,7 +161,7 @@ void RemoteRenderPassEncoder::popDebugGroup()
     protect(m_backing)->popDebugGroup();
 }
 
-void RemoteRenderPassEncoder::insertDebugMarker(String&& markerLabel)
+void RemoteRenderPassEncoder::insertDebugMarker(RefPtr<StringImpl>&& markerLabel)
 {
     protect(m_backing)->insertDebugMarker(WTF::move(markerLabel));
 }
@@ -218,12 +218,12 @@ void RemoteRenderPassEncoder::end()
     protect(m_backing)->end();
 }
 
-void RemoteRenderPassEncoder::makeInvalid(String&& error)
+void RemoteRenderPassEncoder::makeInvalid(RefPtr<StringImpl>&& error)
 {
     protect(m_backing)->makeInvalid(WTF::move(error));
 }
 
-void RemoteRenderPassEncoder::setLabel(String&& label)
+void RemoteRenderPassEncoder::setLabel(RefPtr<StringImpl>&& label)
 {
     protect(m_backing)->setLabel(WTF::move(label));
 }

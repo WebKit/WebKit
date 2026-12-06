@@ -44,14 +44,14 @@ struct PropertyParserState {
     StyleRuleType currentRule { StyleRuleType::Style };
     CSSPropertyID currentProperty { CSSPropertyID::Invalid };
     // Set when currentProperty is CSSPropertyID::Custom, which every custom property shares.
-    AtomString currentCustomPropertyName { };
+    RefPtr<AtomStringImpl> currentCustomPropertyName { };
     IsImportant important { IsImportant::No };
 
     // Count of CSS random() functions seen so far for the current property.
     unsigned cssRandomFunctionCount { 0 };
 
     // Set during substitution, where random() gets an early random cache name for this property.
-    std::optional<Variant<CSSPropertyID, AtomString>> earlyRandomProperty { };
+    std::optional<Variant<CSSPropertyID, RefPtr<AtomStringImpl>>> earlyRandomProperty { };
 
     // Set where there is no element to key a random draw to: a @container style() query value or an @property initial value.
     // FIXME: Which of the functions needing an element context are allowed in which context is still
