@@ -681,11 +681,18 @@ void BackgroundPainter::clipRoundedInnerRect(GraphicsContext& context, const Flo
     context.clipRoundedRect(clipRect);
 }
 
-NODELETE static inline std::optional<LayoutUnit> getSpace(LayoutUnit areaSize, LayoutUnit tileSize)
+NODELETE static inline std::optional<LayoutUnit> getSpace(LayoutUnit areaSize, LayoutUnit tileSize, LayoutUnit unsnappedAreaSize, float scaleFactor)
 {
-    if (int numberOfTiles = areaSize / tileSize; numberOfTiles > 1)
-        return (areaSize - numberOfTiles * tileSize) / (numberOfTiles - 1);
-    return std::nullopt;
+    // Per css-backgrounds-3 the image is "repeated as often as will fit within the
+    // background positioning area without being clipped", so tiles are counted against
+    // the unsnapped area, with half a device pixel of slack because LayoutUnit cannot
+    // represent a fractionally zoomed tile size exactly (e.g. 35.2px at 110% zoom).
+    int numberOfTiles = std::floor((unsnappedAreaSize + 0.5f / scaleFactor) / tileSize.toFloat());
+    if (numberOfTiles <= 1)
+        return std::nullopt;
+    // The gaps distribute the snapped area; the remainder can be a hair negative when
+    // the last counted tile only fits in the unsnapped area.
+    return std::max<LayoutUnit>(0_lu, (areaSize - numberOfTiles * tileSize) / (numberOfTiles - 1));
 }
 
 static void pixelSnapBackgroundImageGeometryForPainting(LayoutRect& destinationRect, LayoutSize& tileSize, LayoutSize& phase, LayoutSize& space, float scaleFactor)
@@ -713,6 +720,7 @@ template<typename Layer> BackgroundImageGeometry BackgroundPainter::calculateFil
     LayoutUnit left;
     LayoutUnit top;
     LayoutSize positioningAreaSize;
+    LayoutSize unsnappedPositioningAreaSize;
     // Determine the background positioning area and set destination rect to the background painting area.
     // Destination rect will be adjusted later if the background is non-repeating.
     CheckedPtr enclosingLayer = renderer.enclosingLayer();
@@ -743,8 +751,8 @@ template<typename Layer> BackgroundImageGeometry BackgroundPainter::calculateFil
         // its margins. Since those were added in already, we have to factor them out when computing
         // the background positioning area.
         if (renderer.isDocumentElementRenderer()) {
-            positioningAreaSize = downcast<RenderBox>(renderer).borderBoxSize() - LayoutSize(left + right, top + bottom);
-            positioningAreaSize = LayoutSize(snapSizeToDevicePixel(positioningAreaSize, LayoutPoint(), snappingScaleFactor));
+            unsnappedPositioningAreaSize = downcast<RenderBox>(renderer).borderBoxSize() - LayoutSize(left + right, top + bottom);
+            positioningAreaSize = LayoutSize(snapSizeToDevicePixel(unsnappedPositioningAreaSize, LayoutPoint(), snappingScaleFactor));
             if (renderer.writingMode().isBlockFlipped()) {
                 LayoutRect physicalRootBorderBox = downcast<RenderBox>(renderer).borderBoxRectInContainer();
                 view.blockStartRelativeToPhysical(physicalRootBorderBox);
@@ -757,8 +765,8 @@ template<typename Layer> BackgroundImageGeometry BackgroundPainter::calculateFil
                 top += (renderer.marginTop() - extendedBackgroundRect.y());
             }
         } else {
-            positioningAreaSize = borderBoxRect.size() - LayoutSize(left + right, top + bottom);
-            positioningAreaSize = LayoutSize(snapRectToDevicePixels(LayoutRect(paintOffset, positioningAreaSize), snappingScaleFactor).size());
+            unsnappedPositioningAreaSize = borderBoxRect.size() - LayoutSize(left + right, top + bottom);
+            positioningAreaSize = LayoutSize(snapRectToDevicePixels(LayoutRect(paintOffset, unsnappedPositioningAreaSize), snappingScaleFactor).size());
         }
     } else {
         LayoutRect viewportRect;
@@ -802,10 +810,10 @@ template<typename Layer> BackgroundImageGeometry BackgroundPainter::calculateFil
             viewportRect.moveBy(LayoutPoint(-paintContainer->localToAbsolute(FloatPoint())));
 
         destinationRect = viewportRect;
-        positioningAreaSize = destinationRect.size();
-        positioningAreaSize.setWidth(positioningAreaSize.width() - obscuredContentInsets.left());
-        positioningAreaSize.setHeight(positioningAreaSize.height() - obscuredContentInsets.top());
-        positioningAreaSize = LayoutSize(snapRectToDevicePixels(LayoutRect(destinationRect.location(), positioningAreaSize), snappingScaleFactor).size());
+        unsnappedPositioningAreaSize = destinationRect.size();
+        unsnappedPositioningAreaSize.setWidth(unsnappedPositioningAreaSize.width() - obscuredContentInsets.left());
+        unsnappedPositioningAreaSize.setHeight(unsnappedPositioningAreaSize.height() - obscuredContentInsets.top());
+        positioningAreaSize = LayoutSize(snapRectToDevicePixels(LayoutRect(destinationRect.location(), unsnappedPositioningAreaSize), snappingScaleFactor).size());
     }
 
     LayoutSize tileSize = calculateFillTileSize(renderer, fillLayer, zoom, positioningAreaSize);
@@ -841,7 +849,7 @@ template<typename Layer> BackgroundImageGeometry BackgroundPainter::calculateFil
         phase.setWidth(tileSize.width() ? tileSize.width() - fmodf(computedXPosition + left, tileSize.width()) : 0);
         spaceSize.setWidth(0);
     } else if (backgroundRepeatX == FillRepeat::Space && tileSize.width() > 0) {
-        if (auto space = getSpace(positioningAreaSize.width(), tileSize.width())) {
+        if (auto space = getSpace(positioningAreaSize.width(), tileSize.width(), unsnappedPositioningAreaSize.width(), snappingScaleFactor)) {
             LayoutUnit actualWidth = tileSize.width() + *space;
             computedXPosition = 0;
             spaceSize.setWidth(*space);
@@ -865,7 +873,7 @@ template<typename Layer> BackgroundImageGeometry BackgroundPainter::calculateFil
         phase.setHeight(tileSize.height() ? tileSize.height() - fmodf(computedYPosition + top, tileSize.height()) : 0);
         spaceSize.setHeight(0);
     } else if (backgroundRepeatY == FillRepeat::Space && tileSize.height() > 0) {
-        if (auto space = getSpace(positioningAreaSize.height(), tileSize.height())) {
+        if (auto space = getSpace(positioningAreaSize.height(), tileSize.height(), unsnappedPositioningAreaSize.height(), snappingScaleFactor)) {
             LayoutUnit actualHeight = tileSize.height() + *space;
             computedYPosition = 0;
             spaceSize.setHeight(*space);
