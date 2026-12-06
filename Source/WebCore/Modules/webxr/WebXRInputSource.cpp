@@ -42,12 +42,12 @@ namespace WebCore {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(WebXRInputSource);
 
-Ref<WebXRInputSource> WebXRInputSource::create(Document& document, WebXRSession& session, double timestamp, const PlatformXR::FrameData::InputSource& source)
+Ref<WebXRInputSource> WebXRInputSource::create(Document& document, WebXRSession& session, MonotonicTime timestamp, const PlatformXR::FrameData::InputSource& source)
 {
     return adoptRef(*new WebXRInputSource(document, session, timestamp, source));
 }
 
-WebXRInputSource::WebXRInputSource(Document& document, WebXRSession& session, double timestamp, const PlatformXR::FrameData::InputSource& source)
+WebXRInputSource::WebXRInputSource(Document& document, WebXRSession& session, MonotonicTime timestamp, const PlatformXR::FrameData::InputSource& source)
     : m_session(session)
     , m_targetRaySpace(WebXRInputSpace::create(document, session, source.pointerOrigin, source.handle))
     , m_connectTime(timestamp)
@@ -65,7 +65,7 @@ WebXRSession* WebXRInputSource::session()
     return m_session.get();
 }
 
-void WebXRInputSource::update(double timestamp, const PlatformXR::FrameData::InputSource& source)
+void WebXRInputSource::update(MonotonicTime timestamp, const PlatformXR::FrameData::InputSource& source)
 {
     RefPtr session { m_session };
     if (!session)
