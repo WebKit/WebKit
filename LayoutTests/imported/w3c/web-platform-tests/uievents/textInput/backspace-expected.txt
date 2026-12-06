@@ -1,11 +1,9 @@
 Press Backspace in each text field below.
 
 
-abc
+ac
 
-Harness Error (TIMEOUT), message = null
-
-TIMEOUT textInput: backspace, <input> Test timed out
-NOTRUN textInput: backspace, <textarea>
-NOTRUN textInput: backspace, <div contenteditable="true">
+PASS textInput: backspace, <input>
+PASS textInput: backspace, <textarea>
+PASS textInput: backspace, <div contenteditable="true">
 

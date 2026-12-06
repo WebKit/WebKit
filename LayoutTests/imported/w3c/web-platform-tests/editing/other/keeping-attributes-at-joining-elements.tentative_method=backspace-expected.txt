@@ -1,39 +1,37 @@
-abc
-ef
+abcdef
 
-
-FAIL Joining <div id="left"> and <div id="right"> assert_equals: One should stay in the document and the other should be disconnected (<div id="left">abc</div><div id="right">ef</div>, Joining <div id="left"> and <div id="right">) expected 1 but got 0
-FAIL Joining <div class="left"> and <div class="right"> assert_equals: One should stay in the document and the other should be disconnected (<div class="left">abc</div><div class="right">ef</div>, Joining <div class="left"> and <div class="right">) expected 1 but got 0
-FAIL Joining <div style="font-size:0.8rem"> and <div style="font-weight:bold"> assert_equals: One should stay in the document and the other should be disconnected (<div style="font-size:0.8rem">abc</div><div style="font-weight:bold">ef</div>, Joining <div style="font-size:0.8rem"> and <div style="font-weight:bold">) expected 1 but got 0
-FAIL Joining <div data-foo="left"> and <div data-bar="right"> assert_equals: One should stay in the document and the other should be disconnected (<div data-foo="left">abc</div><div data-bar="right">ef</div>, Joining <div data-foo="left"> and <div data-bar="right">) expected 1 but got 0
-FAIL Joining <li id="left"> and <li id="right"> assert_equals: One should stay in the document and the other should be disconnected (<ul><li id="left">abc</li><li id="right">ef</li></ul>, Joining <li id="left"> and <li id="right">) expected 1 but got 0
-FAIL Joining <li class="left"> and <li class="right"> assert_equals: One should stay in the document and the other should be disconnected (<ul><li class="left">abc</li><li class="right">ef</li></ul>, Joining <li class="left"> and <li class="right">) expected 1 but got 0
-FAIL Joining <li style="font-size:0.8rem"> and <li style="font-weight:bold"> assert_equals: One should stay in the document and the other should be disconnected (<ul><li style="font-size:0.8rem">abc</li><li style="font-weight:bold">ef</li></ul>, Joining <li style="font-size:0.8rem"> and <li style="font-weight:bold">) expected 1 but got 0
-FAIL Joining <li data-foo="left"> and <li data-bar="right"> assert_equals: One should stay in the document and the other should be disconnected (<ul><li data-foo="left">abc</li><li data-bar="right">ef</li></ul>, Joining <li data-foo="left"> and <li data-bar="right">) expected 1 but got 0
-FAIL Joining <dt id="left"> and <dt id="right"> assert_equals: One should stay in the document and the other should be disconnected (<dl><dt id="left">abc</dt><dt id="right">ef</dt></dl>, Joining <dt id="left"> and <dt id="right">) expected 1 but got 0
-FAIL Joining <dt class="left"> and <dt class="right"> assert_equals: One should stay in the document and the other should be disconnected (<dl><dt class="left">abc</dt><dt class="right">ef</dt></dl>, Joining <dt class="left"> and <dt class="right">) expected 1 but got 0
-FAIL Joining <dt style="font-size:0.8rem"> and <dt style="font-weight:bold"> assert_equals: One should stay in the document and the other should be disconnected (<dl><dt style="font-size:0.8rem">abc</dt><dt style="font-weight:bold">ef</dt></dl>, Joining <dt style="font-size:0.8rem"> and <dt style="font-weight:bold">) expected 1 but got 0
-FAIL Joining <dt data-foo="left"> and <dt data-bar="right"> assert_equals: One should stay in the document and the other should be disconnected (<dl><dt data-foo="left">abc</dt><dt data-bar="right">ef</dt></dl>, Joining <dt data-foo="left"> and <dt data-bar="right">) expected 1 but got 0
-FAIL Joining <dd id="left"> and <dd id="right"> assert_equals: One should stay in the document and the other should be disconnected (<dl><dd id="left">abc</dd><dd id="right">ef</dd></dl>, Joining <dd id="left"> and <dd id="right">) expected 1 but got 0
-FAIL Joining <dd class="left"> and <dd class="right"> assert_equals: One should stay in the document and the other should be disconnected (<dl><dd class="left">abc</dd><dd class="right">ef</dd></dl>, Joining <dd class="left"> and <dd class="right">) expected 1 but got 0
-FAIL Joining <dd style="font-size:0.8rem"> and <dd style="font-weight:bold"> assert_equals: One should stay in the document and the other should be disconnected (<dl><dd style="font-size:0.8rem">abc</dd><dd style="font-weight:bold">ef</dd></dl>, Joining <dd style="font-size:0.8rem"> and <dd style="font-weight:bold">) expected 1 but got 0
-FAIL Joining <dd data-foo="left"> and <dd data-bar="right"> assert_equals: One should stay in the document and the other should be disconnected (<dl><dd data-foo="left">abc</dd><dd data-bar="right">ef</dd></dl>, Joining <dd data-foo="left"> and <dd data-bar="right">) expected 1 but got 0
-FAIL Joining <dt id="left"> and <dd id="right"> assert_equals: One should stay in the document and the other should be disconnected (<dl><dt id="left">abc</dt><dd id="right">ef</dd></dl>, Joining <dt id="left"> and <dd id="right">) expected 1 but got 0
-FAIL Joining <dt class="left"> and <dd class="right"> assert_equals: One should stay in the document and the other should be disconnected (<dl><dt class="left">abc</dt><dd class="right">ef</dd></dl>, Joining <dt class="left"> and <dd class="right">) expected 1 but got 0
-FAIL Joining <dt style="font-size:0.8rem"> and <dd style="font-weight:bold"> assert_equals: One should stay in the document and the other should be disconnected (<dl><dt style="font-size:0.8rem">abc</dt><dd style="font-weight:bold">ef</dd></dl>, Joining <dt style="font-size:0.8rem"> and <dd style="font-weight:bold">) expected 1 but got 0
-FAIL Joining <dt data-foo="left"> and <dd data-bar="right"> assert_equals: One should stay in the document and the other should be disconnected (<dl><dt data-foo="left">abc</dt><dd data-bar="right">ef</dd></dl>, Joining <dt data-foo="left"> and <dd data-bar="right">) expected 1 but got 0
-FAIL Joining <dd id="left"> and <dt id="right"> assert_equals: One should stay in the document and the other should be disconnected (<dl><dd id="left">abc</dd><dt id="right">ef</dt></dl>, Joining <dd id="left"> and <dt id="right">) expected 1 but got 0
-FAIL Joining <dd class="left"> and <dt class="right"> assert_equals: One should stay in the document and the other should be disconnected (<dl><dd class="left">abc</dd><dt class="right">ef</dt></dl>, Joining <dd class="left"> and <dt class="right">) expected 1 but got 0
-FAIL Joining <dd style="font-size:0.8rem"> and <dt style="font-weight:bold"> assert_equals: One should stay in the document and the other should be disconnected (<dl><dd style="font-size:0.8rem">abc</dd><dt style="font-weight:bold">ef</dt></dl>, Joining <dd style="font-size:0.8rem"> and <dt style="font-weight:bold">) expected 1 but got 0
-FAIL Joining <dd data-foo="left"> and <dt data-bar="right"> assert_equals: One should stay in the document and the other should be disconnected (<dl><dd data-foo="left">abc</dd><dt data-bar="right">ef</dt></dl>, Joining <dd data-foo="left"> and <dt data-bar="right">) expected 1 but got 0
-FAIL Joining <h3 id="left"> and <div id="right"> assert_equals: One should stay in the document and the other should be disconnected (<h3 id="left">abc</h3><div id="right">ef</div>, Joining <h3 id="left"> and <div id="right">) expected 1 but got 0
-FAIL Joining <h3 class="left"> and <div class="right"> assert_equals: One should stay in the document and the other should be disconnected (<h3 class="left">abc</h3><div class="right">ef</div>, Joining <h3 class="left"> and <div class="right">) expected 1 but got 0
-FAIL Joining <h3 style="font-size:0.8rem"> and <div style="font-weight:bold"> assert_equals: One should stay in the document and the other should be disconnected (<h3 style="font-size:0.8rem">abc</h3><div style="font-weight:bold">ef</div>, Joining <h3 style="font-size:0.8rem"> and <div style="font-weight:bold">) expected 1 but got 0
-FAIL Joining <h3 data-foo="left"> and <div data-bar="right"> assert_equals: One should stay in the document and the other should be disconnected (<h3 data-foo="left">abc</h3><div data-bar="right">ef</div>, Joining <h3 data-foo="left"> and <div data-bar="right">) expected 1 but got 0
-FAIL Joining <div id="left"> and <h3 id="right"> assert_equals: One should stay in the document and the other should be disconnected (<div id="left">abc</div><h3 id="right">ef</h3>, Joining <div id="left"> and <h3 id="right">) expected 1 but got 0
-FAIL Joining <div class="left"> and <h3 class="right"> assert_equals: One should stay in the document and the other should be disconnected (<div class="left">abc</div><h3 class="right">ef</h3>, Joining <div class="left"> and <h3 class="right">) expected 1 but got 0
-FAIL Joining <div style="font-size:0.8rem"> and <h3 style="font-weight:bold"> assert_equals: One should stay in the document and the other should be disconnected (<div style="font-size:0.8rem">abc</div><h3 style="font-weight:bold">ef</h3>, Joining <div style="font-size:0.8rem"> and <h3 style="font-weight:bold">) expected 1 but got 0
-FAIL Joining <div data-foo="left"> and <h3 data-bar="right"> assert_equals: One should stay in the document and the other should be disconnected (<div data-foo="left">abc</div><h3 data-bar="right">ef</h3>, Joining <div data-foo="left"> and <h3 data-bar="right">) expected 1 but got 0
+PASS Joining <div id="left"> and <div id="right">
+PASS Joining <div class="left"> and <div class="right">
+PASS Joining <div style="font-size:0.8rem"> and <div style="font-weight:bold">
+PASS Joining <div data-foo="left"> and <div data-bar="right">
+PASS Joining <li id="left"> and <li id="right">
+PASS Joining <li class="left"> and <li class="right">
+PASS Joining <li style="font-size:0.8rem"> and <li style="font-weight:bold">
+PASS Joining <li data-foo="left"> and <li data-bar="right">
+PASS Joining <dt id="left"> and <dt id="right">
+PASS Joining <dt class="left"> and <dt class="right">
+PASS Joining <dt style="font-size:0.8rem"> and <dt style="font-weight:bold">
+PASS Joining <dt data-foo="left"> and <dt data-bar="right">
+PASS Joining <dd id="left"> and <dd id="right">
+PASS Joining <dd class="left"> and <dd class="right">
+PASS Joining <dd style="font-size:0.8rem"> and <dd style="font-weight:bold">
+PASS Joining <dd data-foo="left"> and <dd data-bar="right">
+PASS Joining <dt id="left"> and <dd id="right">
+PASS Joining <dt class="left"> and <dd class="right">
+PASS Joining <dt style="font-size:0.8rem"> and <dd style="font-weight:bold">
+PASS Joining <dt data-foo="left"> and <dd data-bar="right">
+PASS Joining <dd id="left"> and <dt id="right">
+PASS Joining <dd class="left"> and <dt class="right">
+PASS Joining <dd style="font-size:0.8rem"> and <dt style="font-weight:bold">
+PASS Joining <dd data-foo="left"> and <dt data-bar="right">
+PASS Joining <h3 id="left"> and <div id="right">
+PASS Joining <h3 class="left"> and <div class="right">
+PASS Joining <h3 style="font-size:0.8rem"> and <div style="font-weight:bold">
+PASS Joining <h3 data-foo="left"> and <div data-bar="right">
+PASS Joining <div id="left"> and <h3 id="right">
+PASS Joining <div class="left"> and <h3 class="right">
+PASS Joining <div style="font-size:0.8rem"> and <h3 style="font-weight:bold">
+PASS Joining <div data-foo="left"> and <h3 data-bar="right">
 PASS Not merging attributes at joining elements in contenteditable
 PASS Not merging attributes at joining elements in contenteditable 1
 PASS Not merging attributes at joining elements in contenteditable 2

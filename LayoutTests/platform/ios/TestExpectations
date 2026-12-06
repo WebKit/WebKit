@@ -6124,6 +6124,7 @@ imported/w3c/web-platform-tests/uievents/order-of-events/mouse-events/click-orde
 imported/w3c/web-platform-tests/uievents/order-of-events/mouse-events/mousemove-across.html [ Skip ]
 imported/w3c/web-platform-tests/uievents/order-of-events/mouse-events/mousemove-between.html [ Skip ]
 imported/w3c/web-platform-tests/uievents/order-of-events/mouse-events/mouseover-out.html [ Skip ]
+imported/w3c/web-platform-tests/uievents/textInput/backspace.html [ Skip ]
 imported/w3c/web-platform-tests/uievents/textInput/basic.html [ Skip ]
 imported/w3c/web-platform-tests/uievents/textInput/delete-selection.html [ Skip ]
 imported/w3c/web-platform-tests/uievents/textInput/delete.html [ Skip ]

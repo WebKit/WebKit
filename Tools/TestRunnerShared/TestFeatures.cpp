@@ -172,6 +172,11 @@ static bool shouldEnableLocalNetworkAccess(const std::string& pathOrURL)
     return pathContains(pathOrURL, "/local-network-access/");
 }
 
+static bool shouldDisableBackspaceKeyNavigation(const std::string& pathOrURL)
+{
+    return isWebPlatformTestURL(URL { { }, String::fromUTF8(pathOrURL.c_str()) });
+}
+
 static bool shouldDumpCSSPageBoxes(const std::string& pathOrURL)
 {
     if (!isWebPlatformTestURL(URL { { }, String::fromUTF8(pathOrURL.c_str()) }))
@@ -218,6 +223,8 @@ TestFeatures hardcodedFeaturesBasedOnPathForTest(const TestCommand& command)
         features.boolWebPreferenceFeatures.insert({ "LocalNetworkAccessEnabled", true });
     if (shouldDumpCSSPageBoxes(command.pathOrURL))
         features.boolTestRunnerFeatures.insert({ "dumpCSSPageBoxes", true });
+    if (shouldDisableBackspaceKeyNavigation(command.pathOrURL))
+        features.boolWebPreferenceFeatures.insert({ "BackspaceKeyNavigationEnabled", false });
 
     return features;
 }
