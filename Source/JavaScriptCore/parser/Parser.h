@@ -1588,14 +1588,21 @@ private:
     {
         m_lastTokenLocation = m_token.location();
         m_lastTokenType = m_token.m_type;
-        m_token.m_type = m_lexer->lex(&m_token, lexerFlags, strictMode());
+        m_lexer->setHasLineTerminatorBeforeToken(false);
+        if (auto token = m_lexer->tryLexSingleCharacterToken(&m_token))
+            m_token.m_type = *token;
+        else
+            m_token.m_type = m_lexer->lexSlow(&m_token, lexerFlags, strictMode());
     }
 
     ALWAYS_INLINE void nextWithoutClearingLineTerminator(OptionSet<LexerFlags> lexerFlags = { })
     {
         m_lastTokenLocation = m_token.location();
         m_lastTokenType = m_token.m_type;
-        m_token.m_type = m_lexer->lexWithoutClearingLineTerminator(&m_token, lexerFlags, strictMode());
+        if (auto token = m_lexer->tryLexSingleCharacterToken(&m_token))
+            m_token.m_type = *token;
+        else
+            m_token.m_type = m_lexer->lexSlow(&m_token, lexerFlags, strictMode());
     }
 
     template <class TreeBuilder>
