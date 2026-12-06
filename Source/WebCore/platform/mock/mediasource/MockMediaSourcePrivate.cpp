@@ -28,8 +28,8 @@
 
 #if ENABLE(MEDIA_SOURCE)
 
-#include "ContentType.h"
 #include "Logging.h"
+#include "MIMEType.h"
 #include "MediaSourcePrivateClient.h"
 #include "MockMediaPlayerMediaSource.h"
 #include "MockSourceBufferPrivate.h"
@@ -58,11 +58,11 @@ MockMediaSourcePrivate::MockMediaSourcePrivate(MockMediaPlayerMediaSource& paren
 
 MockMediaSourcePrivate::~MockMediaSourcePrivate() = default;
 
-MediaSourcePrivate::AddStatus MockMediaSourcePrivate::addSourceBuffer(const ContentType& contentType, const MediaSourceConfiguration&, RefPtr<SourceBufferPrivate>& outPrivate)
+MediaSourcePrivate::AddStatus MockMediaSourcePrivate::addSourceBuffer(const MIMEType& mimeType, const MediaSourceConfiguration&, RefPtr<SourceBufferPrivate>& outPrivate)
 {
     MediaEngineSupportParameters parameters {
         .platformType = PlatformMediaDecodingType::MediaSource,
-        .type = contentType
+        .type = mimeType
     };
     if (MockMediaPlayerMediaSource::supportsType(parameters) == MediaPlayer::SupportsType::IsNotSupported)
         return AddStatus::NotSupported;

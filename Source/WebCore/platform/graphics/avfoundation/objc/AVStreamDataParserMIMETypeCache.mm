@@ -29,7 +29,7 @@
 #if ENABLE(MEDIA_SOURCE) && USE(AVFOUNDATION)
 
 #import "AVAssetMIMETypeCache.h"
-#import "ContentType.h"
+#import "MIMEType.h"
 #import <WebCore/MediaStrategy.h>
 #import <WebCore/PlatformStrategies.h>
 #import <pal/spi/cocoa/AVFoundationSPI.h>
@@ -88,15 +88,15 @@ HashSet<String> AVStreamDataParserMIMETypeCache::supportedTypes()
     return MIMETypeCache::supportedTypes();
 }
 
-bool AVStreamDataParserMIMETypeCache::canDecodeExtendedType(const ContentType& type)
+bool AVStreamDataParserMIMETypeCache::canDecodeExtendedType(const MIMEType& mimeType)
 {
 #if ENABLE(VIDEO) && USE(AVFOUNDATION)
     ASSERT(isAvailable());
 
     if ([PAL::getAVStreamDataParserClassSingleton() respondsToSelector:@selector(canParseExtendedMIMEType:)]) {
-        if ([PAL::getAVStreamDataParserClassSingleton() canParseExtendedMIMEType:type.raw().createNSString().get()])
+        if ([PAL::getAVStreamDataParserClassSingleton() canParseExtendedMIMEType:mimeType.serialize().createNSString().get()])
             return true;
-        return hasPlatformStrategies() && platformStrategies()->mediaStrategy()->canDecodeExtendedType(PlatformMediaDecodingType::MediaSource, type);
+        return hasPlatformStrategies() && platformStrategies()->mediaStrategy()->canDecodeExtendedType(PlatformMediaDecodingType::MediaSource, mimeType);
     }
 
     // FIXME(rdar://50502771) AVStreamDataParser does not have an -canParseExtendedMIMEType: method on this system,
@@ -110,7 +110,7 @@ bool AVStreamDataParserMIMETypeCache::canDecodeExtendedType(const ContentType& t
     if (supportedTypes.isEmpty())
         return false;
 
-    String replacementType = makeStringByReplacingAll(type.raw(), type.containerType(), *supportedTypes.begin());
+    auto replacementType = makeStringByReplacingAll(mimeType.serialize(), mimeType.essence(), *supportedTypes.begin());
     return assetCache.canDecodeType(replacementType) == MediaPlayerEnums::SupportsType::IsSupported;
 #endif
 

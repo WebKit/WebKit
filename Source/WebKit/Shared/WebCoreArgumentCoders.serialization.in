@@ -1569,9 +1569,8 @@ header: <WebCore/NetworkLoadInformation.h>
 
 [Nested] enum class WebCore::NetworkTransactionInformation::Type : bool
 
-class WebCore::ContentType {
-    String raw();
-    bool typeWasInferredFromExtension();
+[CreateUsing=parse] class WebCore::MIMEType {
+    String serialize();
 }
 
 struct WebCore::DateTimeChooserParameters {

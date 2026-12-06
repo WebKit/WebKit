@@ -31,6 +31,8 @@
 
 namespace WebCore {
 
+class MIMEType;
+
 struct TypeExtensionPair {
     ASCIILiteral type;
     ASCIILiteral extension;
@@ -58,6 +60,7 @@ public:
     WEBCORE_EXPORT static Vector<String> extensionsForMIMEType(const String& type);
     WEBCORE_EXPORT static String preferredExtensionForMIMEType(const String& type);
     WEBCORE_EXPORT static String mediaMIMETypeForExtension(StringView extension);
+    static std::optional<MIMEType> mediaMIMETypeForURL(const URL&);
 
     WEBCORE_EXPORT static String mimeTypeForPath(StringView);
 

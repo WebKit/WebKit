@@ -103,11 +103,12 @@ void MediaPlayerPrivateHolePunch::getSupportedTypes(HashSet<String>& types)
 
 MediaPlayer::SupportsType MediaPlayerPrivateHolePunch::supportsType(const MediaEngineSupportParameters& parameters)
 {
-    auto containerType = parameters.type.containerType();
+    if (!parameters.type)
+        return MediaPlayer::SupportsType::IsNotSupported;
 
     // Spec says we should not return "probably" if the codecs string is empty.
-    if (!containerType.isEmpty() && mimeTypeCache().contains(containerType)) {
-        if (parameters.type.codecs().isEmpty())
+    if (mimeTypeCache().contains(parameters.type->essence())) {
+        if (parameters.type->codecs().isEmpty())
             return MediaPlayer::SupportsType::MayBeSupported;
 
         return MediaPlayer::SupportsType::IsSupported;

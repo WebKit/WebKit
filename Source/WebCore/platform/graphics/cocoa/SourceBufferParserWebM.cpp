@@ -34,12 +34,12 @@
 #endif
 #include "AudioTrackPrivateWebM.h"
 #include "CMUtilities.h"
-#include "ContentType.h"
 #include "ExceptionOr.h"
 #include "H264UtilitiesCocoa.h"
 #include "InbandTextTrackPrivate.h"
 #include "LibWebRTCMacros.h"
 #include "Logging.h"
+#include "MIMEType.h"
 #include "MediaDescription.h"
 #include "MediaSampleAVFObjC.h"
 #include "NotImplemented.h"
@@ -1478,15 +1478,15 @@ SourceBufferParserWebM::~SourceBufferParserWebM()
     ALWAYS_LOG_IF_POSSIBLE(LOGIDENTIFIER);
 }
 
-MediaPlayerEnums::SupportsType SourceBufferParserWebM::isContentTypeSupported(const ContentType& type, bool supportsLimitedMatroska)
+MediaPlayerEnums::SupportsType SourceBufferParserWebM::isMIMETypeSupported(const MIMEType& mimeType, bool supportsLimitedMatroska)
 {
 #if ENABLE(VP9) || ENABLE(VORBIS) || ENABLE(OPUS)
     if (!isWebmParserAvailable())
         return MediaPlayerEnums::SupportsType::IsNotSupported;
 
-    auto containerType = type.containerType();
-    bool isAudioContainerType = equalLettersIgnoringASCIICase(containerType, "audio/webm"_s);
-    bool isVideoContainerType = equalLettersIgnoringASCIICase(containerType, "video/webm"_s);
+    auto& containerType = mimeType.essence();
+    bool isAudioContainerType = containerType == "audio/webm"_s;
+    bool isVideoContainerType = containerType == "video/webm"_s;
     if (!isAudioContainerType && !isVideoContainerType)
         return MediaPlayerEnums::SupportsType::IsNotSupported;
 
@@ -1510,7 +1510,7 @@ MediaPlayerEnums::SupportsType SourceBufferParserWebM::isContentTypeSupported(co
     if (!isAnyCodecAvailable)
         return MediaPlayerEnums::SupportsType::IsNotSupported;
 
-    auto codecs = type.codecs();
+    auto codecs = mimeType.codecs();
     if (codecs.isEmpty())
         return MediaPlayerEnums::SupportsType::MayBeSupported;
 
@@ -1568,7 +1568,7 @@ MediaPlayerEnums::SupportsType SourceBufferParserWebM::isContentTypeSupported(co
     return MediaPlayerEnums::SupportsType::IsSupported;
 
 #else
-    UNUSED_PARAM(type);
+    UNUSED_PARAM(mimeType);
 
     return MediaPlayerEnums::SupportsType::IsNotSupported;
 #endif // ENABLE(VP9) || ENABLE(VORBIS) || ENABLE(OPUS)

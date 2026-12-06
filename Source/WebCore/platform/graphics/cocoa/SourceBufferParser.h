@@ -40,7 +40,7 @@ class Logger;
 
 namespace WebCore {
 
-class ContentType;
+class MIMEType;
 class MediaSampleAVFObjC;
 class SharedBuffer;
 struct MediaSourceConfiguration;
@@ -48,9 +48,9 @@ class TrackInfo;
 
 class WEBCORE_EXPORT SourceBufferParser : public ThreadSafeRefCountedAndCanMakeThreadSafeWeakPtr<SourceBufferParser, WTF::DestructionThread::Main> {
 public:
-    static MediaPlayerEnums::SupportsType isContentTypeSupported(const ContentType&);
+    static MediaPlayerEnums::SupportsType isMIMETypeSupported(const MIMEType&);
 
-    static RefPtr<SourceBufferParser> create(const ContentType&, const MediaSourceConfiguration&);
+    static RefPtr<SourceBufferParser> create(const MIMEType&, const MediaSourceConfiguration&);
     virtual ~SourceBufferParser() = default;
 
     enum class Type : uint8_t {

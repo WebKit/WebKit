@@ -32,7 +32,7 @@
 #import "Helpers/Utilities.h"
 #import "Helpers/cocoa/TestNSBundleExtras.h"
 #import <WebCore/CMUtilities.h>
-#import <WebCore/ContentType.h>
+#import <WebCore/MIMEType.h>
 #import <WebCore/MediaPlayerEnums.h>
 #import <WebCore/MediaSampleAVFObjC.h>
 #import <WebCore/MediaSamplesDecoder.h>
@@ -45,7 +45,7 @@
 
 #import <pal/cf/CoreMediaSoftLink.h>
 
-using WebCore::ContentType;
+using WebCore::MIMEType;
 using WebCore::MediaSampleAVFObjC;
 using WebCore::MediaSamplesDecoder;
 using WebCore::MediaSourceConfiguration;
@@ -65,7 +65,7 @@ static Vector<Ref<MediaSampleAVFObjC>> parseWebMVideoSamples(NSString *resourceN
     if (!fileData)
         return samples;
 
-    RefPtr parser = SourceBufferParser::create(ContentType { contentType }, MediaSourceConfiguration { });
+    RefPtr parser = SourceBufferParser::create(*MIMEType::parse(contentType), MediaSourceConfiguration { });
     if (!parser)
         return samples;
 

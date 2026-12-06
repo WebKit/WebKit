@@ -217,7 +217,7 @@ bool SourceBufferPrivateAVFObjC::precheckInitializationSegment(const Initializat
     assertIsCurrent(m_dispatcher.get());
     ALWAYS_LOG(LOGIDENTIFIER);
 
-    Vector<WebCore::ContentType> mediaContentTypesRequiringHardwareSupport;
+    Vector<WebCore::MIMEType> mediaContentTypesRequiringHardwareSupport;
     // FIXME: shouldCheckHardwareSupport to be called on main thread. Make precheckInitialisationSegment async?
     callOnMainThreadAndWait([&] {
         RefPtr player = this->player();
@@ -738,18 +738,18 @@ void SourceBufferPrivateAVFObjC::setMinimumUpcomingPresentationTime(TrackID trac
         protect(renderer())->expectMinimumUpcomingPresentationTime(presentationTime);
 }
 
-bool SourceBufferPrivateAVFObjC::canSwitchToType(const ContentType& contentType)
+bool SourceBufferPrivateAVFObjC::canSwitchToType(const MIMEType& mimeType)
 {
     ASSERT(isOnCreationThread());
-    ALWAYS_LOG(LOGIDENTIFIER, contentType);
+    ALWAYS_LOG(LOGIDENTIFIER, mimeType);
 
     MediaEngineSupportParameters parameters {
         .platformType = PlatformMediaDecodingType::MediaSource,
-        .type = contentType
+        .type = mimeType
     };
     if (MediaPlayerPrivateMediaSourceAVFObjC::supportsTypeAndCodecs(parameters) == MediaPlayer::SupportsType::IsNotSupported)
         return false;
-    RefPtr parser = SourceBufferParser::create(contentType, m_configuration);
+    RefPtr parser = SourceBufferParser::create(mimeType, m_configuration);
     if (!parser)
         return false;
     ensureWeakOnDispatcher([parser = parser.releaseNonNull()](auto& buffer) mutable {

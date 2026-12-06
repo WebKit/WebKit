@@ -226,11 +226,11 @@ enum class WebCore::CDMSessionType : uint8_t {
 header: <WebCore/MediaPlayer.h>
 [CustomHeader] struct WebCore::MediaEngineSupportParameters {
     WebCore::PlatformMediaDecodingType platformType;
-    WebCore::ContentType type;
+    std::optional<WebCore::MIMEType> type;
     URL url;
     bool requiresRemotePlayback;
     bool supportsLimitedMatroska;
-    Vector<WebCore::ContentType> contentTypesRequiringHardwareSupport;
+    Vector<WebCore::MIMEType> contentTypesRequiringHardwareSupport;
     std::optional<Vector<String>> allowedMediaContainerTypes;
     std::optional<Vector<String>> allowedMediaCodecTypes;
     std::optional<Vector<WebCore::FourCC>> allowedMediaVideoCodecIDs;
@@ -260,8 +260,12 @@ header: <WebCore/MediaPlayer.h>
 };
 
 header: <WebCore/MediaPlayer.h>
+enum class WebCore::MIMETypeWasInferredFromExtension : bool;
+
+header: <WebCore/MediaPlayer.h>
 [CustomHeader] struct WebCore::MediaPlayerLoadOptions {
-    WebCore::ContentType contentType;
+    std::optional<WebCore::MIMEType> mimeType;
+    WebCore::MIMETypeWasInferredFromExtension mimeTypeWasInferredFromExtension;
     bool requiresRemotePlayback;
     bool supportsLimitedMatroska;
     bool disableTeardownOnVisibilityChange;

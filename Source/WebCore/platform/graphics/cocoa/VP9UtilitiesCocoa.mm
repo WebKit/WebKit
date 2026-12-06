@@ -236,7 +236,7 @@ bool vp9HardwareDecoderAvailable()
     // If the GPUP hasn't delivered VP9 hardware decoder capability yet,
     // ensure it's initialized and re-check.
     if (!isVP9HardwareDecoderAvailabilityKnown() && hasPlatformStrategies()) {
-        RELEASE_LOG_ERROR(Media, "SourceBufferParserWebM::isContentTypeSupported: VP9 availability unknown, ensuring codecs support is initialized");
+        RELEASE_LOG_ERROR(Media, "SourceBufferParserWebM::isMIMETypeSupported: VP9 availability unknown, ensuring codecs support is initialized");
         platformStrategies()->mediaStrategy()->ensureCodecsSupportChecksInitialized();
     }
 

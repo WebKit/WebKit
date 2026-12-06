@@ -119,7 +119,7 @@ void AppendPipeline::setupDemuxing()
         return static_cast<AppendPipeline*>(userData)->appsrcEndOfAppendCheckerProbe(padProbeInfo);
     }, this, nullptr);
 
-    const String& type = m_sourceBufferPrivate.type().containerType();
+    auto& type = m_sourceBufferPrivate.mimeType().essence();
     GST_DEBUG_OBJECT(pipeline(), "SourceBuffer containerType: %s", makeUTF8CString(type));
 
     if (type.endsWith("mp4"_s) || type.endsWith("aac"_s)) {
@@ -276,7 +276,7 @@ AppendPipeline::AppendPipeline(SourceBufferPrivateGStreamer& sourceBufferPrivate
     // The track name is still unknown at this time, though.
     static size_t appendPipelineCount = 0;
     String pipelineName = makeString("append-pipeline-"_s,
-        makeStringByReplacingAll(m_sourceBufferPrivate.type().containerType(), '/', '-'), '-', appendPipelineCount++);
+        makeStringByReplacingAll(m_sourceBufferPrivate.mimeType().essence(), '/', '-'), '-', appendPipelineCount++);
     m_pipeline = gst_pipeline_new(makeUTF8CString(pipelineName).legacyCStringPointer());
     registerActivePipeline(m_pipeline);
     connectSimpleBusMessageCallback(m_pipeline.get());
@@ -851,16 +851,16 @@ void AppendPipeline::startChangingType()
     ASSERT(isMainThread());
     m_pendingInitializationSegmentForChangeType = true;
 
-    auto type = sourceBufferPrivate().m_type;
-    GST_INFO_OBJECT(pipeline(), "Pending type change -> %s", makeUTF8CString(type.raw()));
+    auto& mimeType = sourceBufferPrivate().m_mimeType;
+    GST_INFO_OBJECT(pipeline(), "Pending type change -> %s", makeUTF8CString(mimeType.serialize()));
 }
 
 void AppendPipeline::resetElementsForChangeType()
 {
     ASSERT(isMainThread());
 
-    auto type = sourceBufferPrivate().m_type;
-    GST_INFO_OBJECT(pipeline(), "Replacing appsrc, typefind and demuxer for type change -> %s", makeUTF8CString(type.raw()));
+    auto& mimeType = sourceBufferPrivate().m_mimeType;
+    GST_INFO_OBJECT(pipeline(), "Replacing appsrc, typefind and demuxer for type change -> %s", makeUTF8CString(mimeType.serialize()));
 
     gst_element_unlink_many(m_appsrc.get(), m_typefind.get(), m_demux.get(), nullptr);
     for (const auto& track : m_tracks) {
@@ -1155,7 +1155,7 @@ std::pair<AppendPipeline::CreateTrackResult, AppendPipeline::Track*> AppendPipel
     ASSERT(!m_hasReceivedFirstInitializationSegment);
     GST_DEBUG_OBJECT(pipeline(), "Creating Track object for pad %" GST_PTR_FORMAT, demuxerSrcPad);
 
-    const String& type = m_sourceBufferPrivate.type().containerType();
+    auto& type = m_sourceBufferPrivate.mimeType().essence();
     if (type.endsWith("webm"_s))
         gst_pad_add_probe(demuxerSrcPad, GST_PAD_PROBE_TYPE_EVENT_DOWNSTREAM, matroskademuxForceSegmentStartToEqualZero, nullptr, nullptr);
 
@@ -1253,7 +1253,7 @@ void AppendPipeline::recycleTrackForPad(GstPad* demuxerSrcPad)
                 gst_pad_unlink(peer.get(), matchingTrack->entryPad.get());
             }
 
-            const String& type = m_sourceBufferPrivate.type().containerType();
+            auto& type = m_sourceBufferPrivate.mimeType().essence();
             if (type.endsWith("webm"_s))
                 gst_pad_add_probe(demuxerSrcPad, GST_PAD_PROBE_TYPE_EVENT_DOWNSTREAM, matroskademuxForceSegmentStartToEqualZero, nullptr, nullptr);
 

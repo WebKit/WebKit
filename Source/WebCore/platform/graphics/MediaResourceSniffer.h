@@ -27,7 +27,7 @@
 
 #if ENABLE(VIDEO)
 
-#include <WebCore/ContentType.h>
+#include <WebCore/MIMEType.h>
 #include <WebCore/MediaPromiseTypes.h>
 #include <WebCore/PlatformMediaResourceLoader.h>
 #include <wtf/NativePromise.h>
@@ -41,7 +41,7 @@ public:
     static Ref<MediaResourceSniffer> create(PlatformMediaResourceLoader&, ResourceRequest&&, std::optional<size_t> maxSize);
     ~MediaResourceSniffer();
 
-    using Promise = NativePromise<ContentType, PlatformMediaError>;
+    using Promise = NativePromise<std::optional<MIMEType>, PlatformMediaError>;
     Ref<Promise> promise() const;
     void cancel();
 

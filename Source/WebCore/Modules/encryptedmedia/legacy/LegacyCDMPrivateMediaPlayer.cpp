@@ -30,7 +30,6 @@
 
 #include "LegacyCDM.h"
 #include "LegacyCDMSession.h"
-#include "ContentType.h"
 #include "MediaPlayer.h"
 #include <wtf/TZoneMallocInlines.h>
 

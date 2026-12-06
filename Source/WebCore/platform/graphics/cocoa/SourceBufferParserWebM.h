@@ -347,7 +347,7 @@ class SourceBufferParserWebM
     , private LoggerHelper {
     WTF_MAKE_TZONE_ALLOCATED(SourceBufferParserWebM);
 public:
-    static MediaPlayerEnums::SupportsType isContentTypeSupported(const ContentType&, bool supportsLimitedMatroska = false);
+    static MediaPlayerEnums::SupportsType isMIMETypeSupported(const MIMEType&, bool supportsLimitedMatroska = false);
     static std::span<const ASCIILiteral> supportedMIMETypes();
     WEBCORE_EXPORT static RefPtr<SourceBufferParserWebM> create();
 

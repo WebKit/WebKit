@@ -39,7 +39,6 @@
 
 #include "AppendPipeline.h"
 #include "AudioTrackPrivateGStreamer.h"
-#include "ContentType.h"
 #include "GStreamerCommon.h"
 #include "InbandTextTrackPrivate.h"
 #include "InbandTextTrackPrivateGStreamer.h"
@@ -58,20 +57,20 @@ GST_DEBUG_CATEGORY_STATIC(webkit_mse_sourcebuffer_debug);
 
 namespace WebCore {
 
-bool SourceBufferPrivateGStreamer::isContentTypeSupported(const ContentType& type)
+bool SourceBufferPrivateGStreamer::isMIMETypeSupported(const MIMEType& mimeType)
 {
-    const auto& containerType = type.containerType();
+    const auto& containerType = mimeType.essence();
     return containerType == "audio/mpeg"_s || containerType.endsWith("mp4"_s) || containerType.endsWith("aac"_s) || containerType.endsWith("webm"_s);
 }
 
-Ref<SourceBufferPrivateGStreamer> SourceBufferPrivateGStreamer::create(MediaSourcePrivateGStreamer& mediaSource, const ContentType& contentType, bool textTracksEnabled)
+Ref<SourceBufferPrivateGStreamer> SourceBufferPrivateGStreamer::create(MediaSourcePrivateGStreamer& mediaSource, const MIMEType& mimeType, bool textTracksEnabled)
 {
-    return adoptRef(*new SourceBufferPrivateGStreamer(mediaSource, contentType, textTracksEnabled));
+    return adoptRef(*new SourceBufferPrivateGStreamer(mediaSource, mimeType, textTracksEnabled));
 }
 
-SourceBufferPrivateGStreamer::SourceBufferPrivateGStreamer(MediaSourcePrivateGStreamer& mediaSource, const ContentType& contentType, bool textTracksEnabled)
+SourceBufferPrivateGStreamer::SourceBufferPrivateGStreamer(MediaSourcePrivateGStreamer& mediaSource, const MIMEType& mimeType, bool textTracksEnabled)
     : SourceBufferPrivate(mediaSource)
-    , m_type(contentType)
+    , m_mimeType(mimeType)
     , m_textTracksEnabled(textTracksEnabled)
     , m_appendPipeline(makeUnique<AppendPipeline>(*this))
 #if !RELEASE_LOG_DISABLED
@@ -147,14 +146,14 @@ void SourceBufferPrivateGStreamer::removedFromMediaSource()
     SourceBufferPrivate::removedFromMediaSource();
 }
 
-bool SourceBufferPrivateGStreamer::canSwitchToType(const ContentType& type)
+bool SourceBufferPrivateGStreamer::canSwitchToType(const MIMEType& mimeType)
 {
     RefPtr player = this->player();
 
-    if (isContentTypeSupported(type)) {
+    if (isMIMETypeSupported(mimeType)) {
         if (player)
-            GST_INFO_OBJECT(player->pipeline(), "type change %s -> %s", makeUTF8CString(m_type.raw()), makeUTF8CString(type.raw()));
-        m_type = type;
+            GST_INFO_OBJECT(player->pipeline(), "type change %s -> %s", makeUTF8CString(m_mimeType.serialize()), makeUTF8CString(mimeType.serialize()));
+        m_mimeType = mimeType;
 
         return true;
     }

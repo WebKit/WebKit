@@ -31,7 +31,6 @@
 #if ENABLE(VIDEO)
 
 #include "CommonAtomStrings.h"
-#include "ContentType.h"
 #include "DeprecatedGlobalSettings.h"
 #include "FourCC.h"
 #include "GraphicsContext.h"
@@ -59,6 +58,7 @@
 #include "VideoFrame.h"
 #include "VideoFrameMetadata.h"
 #include <JavaScriptCore/ArrayBuffer.h>
+#include <wtf/CrossThreadCopier.h>
 #include <wtf/Identified.h>
 #include <wtf/Lock.h>
 #include <wtf/NativePromise.h>
@@ -191,9 +191,9 @@ private:
     explicit NullMediaPlayerPrivate(MediaPlayer&) { }
 };
 
-NODELETE static const Vector<WebCore::ContentType>& nullContentTypeVector()
+NODELETE static const Vector<WebCore::MIMEType>& nullMIMETypeVector()
 {
-    static NeverDestroyed<Vector<WebCore::ContentType>> vector;
+    static NeverDestroyed<Vector<WebCore::MIMEType>> vector;
     return vector;
 }
 
@@ -209,9 +209,9 @@ NODELETE static const std::optional<Vector<FourCC>>& nullOptionalFourCCVector()
     return vector;
 }
 
-const Vector<ContentType>& MediaPlayerClient::mediaContentTypesRequiringHardwareSupport() const
+const Vector<MIMEType>& MediaPlayerClient::mediaContentTypesRequiringHardwareSupport() const
 {
-    return nullContentTypeVector();
+    return nullMIMETypeVector();
 }
 
 const std::optional<Vector<String>>& MediaPlayerClient::allowedMediaContainerTypes() const
@@ -434,16 +434,36 @@ const MediaPlayerFactory* MediaPlayer::mediaEngine(const MediaPlayerEngineSelect
     return engines[currentIndex].get();
 }
 
+MediaEngineSupportParameters MediaEngineSupportParameters::isolatedCopy() const
+{
+    return {
+        .platformType = platformType,
+        .type = crossThreadCopy(type),
+        .url = url.isolatedCopy(),
+        .requiresRemotePlayback = requiresRemotePlayback,
+        .supportsLimitedMatroska = supportsLimitedMatroska,
+        .contentTypesRequiringHardwareSupport = crossThreadCopy(contentTypesRequiringHardwareSupport),
+        .allowedMediaContainerTypes = crossThreadCopy(allowedMediaContainerTypes),
+        .allowedMediaCodecTypes = crossThreadCopy(allowedMediaCodecTypes),
+        .allowedMediaVideoCodecIDs = allowedMediaVideoCodecIDs,
+        .allowedMediaAudioCodecIDs = allowedMediaAudioCodecIDs,
+        .allowedMediaCaptionFormatTypes = allowedMediaCaptionFormatTypes,
+#if ENABLE(WIRELESS_PLAYBACK_TARGET)
+        .playbackTargetType = playbackTargetType,
+#endif
+    };
+}
+
 static const MediaPlayerFactory* bestMediaEngineForSupportParameters(const MediaEngineSupportParameters& parameters, const MediaPlayerEngineSelection& selection, const WeakHashSet<const MediaPlayerFactory>& attemptedEngines = { }, const MediaPlayerFactory* current = nullptr)
 {
-    if (parameters.type.isEmpty() && parameters.platformType == PlatformMediaDecodingType::FileOrHLS)
+    if (!parameters.type && parameters.platformType == PlatformMediaDecodingType::FileOrHLS)
         return nullptr;
 
     // 4.8.10.3 MIME types - In the absence of a specification to the contrary, the MIME type "application/octet-stream"
     // when used with parameters, e.g. "application/octet-stream;codecs=theora", is a type that the user agent knows
     // it cannot render.
-    if (parameters.type.containerType() == applicationOctetStream()) {
-        if (!parameters.type.codecs().isEmpty())
+    if (parameters.type && parameters.type->essence() == applicationOctetStream()) {
+        if (!parameters.type->codecs().isEmpty())
             return nullptr;
     }
 
@@ -609,7 +629,7 @@ CheckedPtr<const MediaPlayerFactory> MediaPlayer::nextBestMediaEngine(const Medi
 #endif
             return PlatformMediaDecodingType::FileOrHLS;
         }(),
-        .type = m_loadOptions.contentType,
+        .type = m_loadOptions.mimeType,
         .url = m_url,
         .supportsLimitedMatroska = m_loadOptions.supportsLimitedMatroska,
         .allowedMediaContainerTypes = allowedMediaContainerTypes(),
@@ -673,7 +693,7 @@ void MediaPlayer::loadWithNextMediaEngine(const MediaPlayerFactory* current)
 
     CheckedPtr<const MediaPlayerFactory> engine;
 
-    if (!contentType().isEmpty() || MEDIASTREAM || MEDIASOURCE)
+    if (mimeType() || MEDIASTREAM || MEDIASOURCE)
         engine = nextBestMediaEngine(current);
 
     // Exhaust all remaining engines
@@ -682,7 +702,7 @@ void MediaPlayer::loadWithNextMediaEngine(const MediaPlayerFactory* current)
 
     // Don't delete and recreate the player unless it comes from a different engine.
     if (!engine) {
-        LOG_WITH_STREAM(Media, stream << "MediaPlayer::loadWithNextMediaEngine - no media engine found for type \""_s << contentType().raw() << "\""_s);
+        LOG_WITH_STREAM(Media, stream << "MediaPlayer::loadWithNextMediaEngine - no media engine found for type \""_s << (mimeType() ? mimeType()->serialize() : emptyString()) << "\""_s);
         m_currentMediaEngine = engine.get();
         setPlayerPrivate(nullptr);
     } else if (m_currentMediaEngine.get() != engine.get()) {
@@ -1272,7 +1292,10 @@ MediaPlayer::SupportsType MediaPlayer::supportsType(const MediaEngineSupportPara
 {
     // 4.8.10.3 MIME types - The canPlayType(type) method must return the empty string if type is a type that the
     // user agent knows it cannot render or is the type "application/octet-stream"
-    AtomString containerType { parameters.type.containerType() };
+    if (!parameters.type)
+        return SupportsType::IsNotSupported;
+
+    AtomString containerType { parameters.type->essence() };
     if (containerType == applicationOctetStream())
         return SupportsType::IsNotSupported;
 
@@ -1482,7 +1505,7 @@ bool MediaPlayer::attemptSniffAndReload()
     // https://mimesniff.spec.whatwg.org/#reading-the-resource-header defines a maximum size of 1445 bytes fetch.
     m_sniffer = MediaResourceSniffer::create(protect(client())->mediaPlayerCreateResourceLoader(), WTF::move(request), 1445);
     Ref sniffer = *m_sniffer;
-    sniffer->promise()->whenSettled(RunLoop::mainSingleton(), [weakThis = ThreadSafeWeakPtr { *this }, originalType = m_loadOptions.contentType](auto&& result) mutable {
+    sniffer->promise()->whenSettled(RunLoop::mainSingleton(), [weakThis = ThreadSafeWeakPtr { *this }, originalType = m_loadOptions.mimeType](auto&& result) mutable {
         RefPtr protectedThis = weakThis.get();
         if (!protectedThis)
             return;
@@ -1504,7 +1527,7 @@ bool MediaPlayer::attemptSniffAndReload()
             return;
         }
         auto& sniffed = *result;
-        if (sniffed.isEmpty() || sniffed == originalType) {
+        if (!sniffed || sniffed == originalType) {
             // No new information; nothing to retry.
             reportOriginalFailure();
             return;
@@ -1512,7 +1535,8 @@ bool MediaPlayer::attemptSniffAndReload()
 
         // Reset engine state so a fresh selection runs with the sniffed type. Do not clear
         // m_sniffAttempted — this is a one-shot so we don't loop on a persistent FormatError.
-        protectedThis->m_loadOptions.contentType = sniffed;
+        protectedThis->m_loadOptions.mimeType = WTF::move(sniffed);
+        protectedThis->m_loadOptions.mimeTypeWasInferredFromExtension = MIMETypeWasInferredFromExtension::No;
         protectedThis->m_attemptedEngines.clear();
         protectedThis->m_currentMediaEngine = nullptr;
         // Clearing m_private here would free the engine while the audio render thread reads it in
@@ -1944,20 +1968,20 @@ bool MediaPlayer::shouldDisableSleep() const
 
 String MediaPlayer::contentMIMEType() const
 {
-    return contentType().containerType();
+    return mimeType() ? mimeType()->essence() : String { };
 }
 
 String MediaPlayer::contentTypeCodecs() const
 {
-    return contentType().parameter(ContentType::codecsParameter());
+    return mimeType() ? mimeType()->parameter("codecs"_s) : String { };
 }
 
 bool MediaPlayer::contentMIMETypeWasInferredFromExtension() const
 {
-    return contentType().typeWasInferredFromExtension();
+    return m_loadOptions.mimeTypeWasInferredFromExtension == MIMETypeWasInferredFromExtension::Yes;
 }
 
-const Vector<ContentType>& MediaPlayer::mediaContentTypesRequiringHardwareSupport() const
+const Vector<MIMEType>& MediaPlayer::mediaContentTypesRequiringHardwareSupport() const
 {
     return protect(client())->mediaContentTypesRequiringHardwareSupport();
 }

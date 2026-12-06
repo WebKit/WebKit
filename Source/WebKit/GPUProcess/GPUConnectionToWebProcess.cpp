@@ -643,11 +643,11 @@ RemoteAudioVideoRendererProxyManager& GPUConnectionToWebProcess::remoteAudioVide
     return *m_remoteAudioVideoRendererProxyManager;
 }
 
-void GPUConnectionToWebProcess::canDecodeExtendedType(PlatformMediaDecodingType platformType, ContentType contentType, CompletionHandler<void(bool)>&& completionHandler) const
+void GPUConnectionToWebProcess::canDecodeExtendedType(PlatformMediaDecodingType platformType, MIMEType mimeType, CompletionHandler<void(bool)>&& completionHandler) const
 {
     MediaEngineSupportParameters parameters {
         .platformType = platformType,
-        .type = contentType,
+        .type = WTF::move(mimeType),
     };
     MediaPlayerEngineSelection selection {
         .scope = MediaPlayerScope::Supports,

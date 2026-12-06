@@ -31,9 +31,9 @@
 #include "AudioStreamDescription.h"
 #include "CAAudioStreamDescription.h"
 #include "CVUtilities.h"
-#include "ContentType.h"
 #include "DocumentQuirks.h"
 #include "Logging.h"
+#include "MIMEType.h"
 #include "MediaRecorderPrivateEncoder.h"
 #include "MediaStreamPrivate.h"
 #include "RealtimeIncomingVideoSourceCocoa.h"
@@ -50,13 +50,10 @@ namespace WebCore {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(MediaRecorderPrivateAVFImpl);
 
-bool MediaRecorderPrivateAVFImpl::isTypeSupported(Document& document, ContentType& mimeType)
+bool MediaRecorderPrivateAVFImpl::isTypeSupported(Document& document, const MIMEType& mimeType)
 {
-    auto containerType = mimeType.containerType();
-    if (containerType.isEmpty())
-        return true;
-
-    if (equalLettersIgnoringASCIICase(containerType, "audio/mp4"_s) || equalLettersIgnoringASCIICase(containerType, "video/mp4"_s)) {
+    auto& containerType = mimeType.essence();
+    if (containerType == "audio/mp4"_s || containerType == "video/mp4"_s) {
         for (auto& codec : mimeType.codecs()) {
             // FIXME: We should further validate parameters.
             if (!startsWithLettersIgnoringASCIICase(codec, "avc1"_s)
@@ -78,7 +75,7 @@ bool MediaRecorderPrivateAVFImpl::isTypeSupported(Document& document, ContentTyp
 #if ENABLE(MEDIA_RECORDER_WEBM)
     if (!document.settings().mediaRecorderEnabledWebM())
         return false;
-    if (!equalLettersIgnoringASCIICase(containerType, "audio/webm"_s) && !equalLettersIgnoringASCIICase(containerType, "video/webm"_s))
+    if (containerType != "audio/webm"_s && containerType != "video/webm"_s)
         return false;
 
     for (auto& codec : mimeType.codecs()) {

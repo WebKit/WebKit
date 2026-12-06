@@ -7,20 +7,24 @@ PASS audio/mp4 (optional)
 PASS audio/mp4; codecs="mp4a.40.2" (optional)
 PASS audio/mp4 with bogus codec
 PASS audio/mp4 with and without codecs
+PASS audio/mp4 ASCII case-insensitive
 NOTRUN audio/ogg (optional) audio/ogg
 NOTRUN audio/ogg; codecs="opus" (optional) audio/ogg
 NOTRUN audio/ogg; codecs="vorbis" (optional) audio/ogg
 PASS audio/ogg with bogus codec
 PASS audio/ogg with and without codecs
+NOTRUN audio/ogg ASCII case-insensitive audio/ogg
 PASS audio/wav (optional)
 NOTRUN audio/wav; codecs="1" (optional) audio/wav
 PASS audio/wav with bogus codec
 FAIL audio/wav with and without codecs assert_equals: expected false but got true
+PASS audio/wav ASCII case-insensitive
 PASS audio/webm (optional)
 PASS audio/webm; codecs="opus" (optional)
 PASS audio/webm; codecs="vorbis" (optional)
 PASS audio/webm with bogus codec
 PASS audio/webm with and without codecs
+PASS audio/webm ASCII case-insensitive
 PASS video/3gpp (optional)
 PASS video/3gpp; codecs="samr" (optional)
 PASS video/3gpp; codecs="mp4v.20.8" (optional)
@@ -28,6 +32,7 @@ PASS video/3gpp codecs subset
 PASS video/3gpp codecs order
 PASS video/3gpp with bogus codec
 PASS video/3gpp with and without codecs
+PASS video/3gpp ASCII case-insensitive
 PASS video/mp4 (optional)
 PASS video/mp4; codecs="mp4a.40.2" (optional)
 PASS video/mp4; codecs="avc1.42E01E" (optional)
@@ -40,6 +45,7 @@ PASS video/mp4 codecs subset
 PASS video/mp4 codecs order
 PASS video/mp4 with bogus codec
 PASS video/mp4 with and without codecs
+PASS video/mp4 ASCII case-insensitive
 NOTRUN video/ogg (optional) video/ogg
 NOTRUN video/ogg; codecs="opus" (optional) video/ogg
 NOTRUN video/ogg; codecs="vorbis" (optional) video/ogg
@@ -48,6 +54,7 @@ NOTRUN video/ogg codecs subset video/ogg
 NOTRUN video/ogg codecs order video/ogg
 PASS video/ogg with bogus codec
 PASS video/ogg with and without codecs
+NOTRUN video/ogg ASCII case-insensitive video/ogg
 PASS video/webm (optional)
 PASS video/webm; codecs="opus" (optional)
 PASS video/webm; codecs="vorbis" (optional)
@@ -59,4 +66,5 @@ PASS video/webm codecs subset
 PASS video/webm codecs order
 PASS video/webm with bogus codec
 PASS video/webm with and without codecs
+PASS video/webm ASCII case-insensitive
 

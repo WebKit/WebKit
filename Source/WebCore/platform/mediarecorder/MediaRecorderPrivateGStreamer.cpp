@@ -22,12 +22,12 @@
 
 #if USE(GSTREAMER) && ENABLE(MEDIA_RECORDER)
 
-#include "ContentType.h"
 #include "GStreamerCodecUtilities.h"
 #include "GStreamerCommon.h"
 #include "GStreamerMediaStreamSource.h"
 #include "GStreamerRegistryScanner.h"
 #include "IntSize.h"
+#include "MIMEType.h"
 #include "MediaRecorderPrivateOptions.h"
 #include "MediaStreamPrivate.h"
 #include "VideoEncoderPrivateGStreamer.h"
@@ -104,13 +104,13 @@ String MediaRecorderPrivateGStreamer::mimeType() const
     return m_recorder->mimeType();
 }
 
-bool MediaRecorderPrivateGStreamer::isTypeSupported(const ContentType& contentType)
+bool MediaRecorderPrivateGStreamer::isTypeSupported(const MIMEType& mimeType)
 {
     auto& scanner = GStreamerRegistryScanner::singleton();
-    bool isSupported = scanner.isContentTypeSupported(GStreamerRegistryScanner::Configuration::Encoding, contentType, { }, GStreamerRegistryScanner::CaseSensitiveCodecName::No) > MediaPlayerEnums::SupportsType::IsNotSupported;
+    bool isSupported = scanner.isMIMETypeSupported(GStreamerRegistryScanner::Configuration::Encoding, mimeType, { }, GStreamerRegistryScanner::CaseSensitiveCodecName::No) > MediaPlayerEnums::SupportsType::IsNotSupported;
 
     // https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/7670
-    if (isSupported && !contentType.containerType().endsWith("mp4"_s) && !gst_check_version(1, 24, 9))
+    if (isSupported && !mimeType.essence().endsWith("mp4"_s) && !gst_check_version(1, 24, 9))
         isSupported = false;
     return isSupported;
 }
@@ -127,9 +127,9 @@ MediaRecorderPrivateBackend::MediaRecorderPrivateBackend(MediaStreamPrivate& str
     auto selectedTracks = MediaRecorderPrivate::selectTracks(stream);
     GST_DEBUG("Stream topology: hasVideo: %d, hasAudio: %d", selectedTracks.videoTrack.get() != nullptr, selectedTracks.audioTrack.get() != nullptr);
     GST_DEBUG("Original mimeType: \"%s\"", makeLossyASCIICString(options.mimeType).data());
-    auto contentType = ContentType(options.mimeType);
-    auto containerType = contentType.containerType();
-    auto codecs = contentType.codecs();
+    auto mimeType = MIMEType::parse(options.mimeType);
+    auto containerType = mimeType ? mimeType->essence() : String { };
+    auto codecs = mimeType ? mimeType->codecs() : Vector<String> { };
     if (containerType.endsWith("webm"_s)) {
         containerType = selectedTracks.videoTrack ? "video/webm"_s : "audio/webm"_s;
         if (codecs.isEmpty()) {
@@ -318,9 +318,9 @@ GRefPtr<GstEncodingContainerProfile> MediaRecorderPrivateBackend::containerProfi
         mimeType = selectedTracks.videoTrack ? "video/mp4"_s : "audio/mp4"_s;
 
     GST_DEBUG("Creating container profile for mime-type %s", makeLossyASCIICString(mimeType).data());
-    auto contentType = ContentType(mimeType);
+    auto parsedMIMEType = MIMEType::parse(mimeType);
     auto& scanner = GStreamerRegistryScanner::singleton();
-    if (scanner.isContentTypeSupported(GStreamerRegistryScanner::Configuration::Encoding, contentType, { }) == MediaPlayerEnums::SupportsType::IsNotSupported)
+    if (!parsedMIMEType || scanner.isMIMETypeSupported(GStreamerRegistryScanner::Configuration::Encoding, *parsedMIMEType, { }) == MediaPlayerEnums::SupportsType::IsNotSupported)
         return nullptr;
 
     static bool isobmffPluginFound = false;
@@ -334,7 +334,7 @@ GRefPtr<GstEncodingContainerProfile> MediaRecorderPrivateBackend::containerProfi
 
     auto mp4Variant = isobmffPluginFound ? "iso-fragmented"_s : "iso"_s;
     StringBuilder containerCapsDescriptionBuilder;
-    auto containerType = contentType.containerType();
+    auto& containerType = parsedMIMEType->essence();
     if (containerType.endsWith("mp4"_s))
         containerCapsDescriptionBuilder.append("video/quicktime, variant="_s, mp4Variant);
     else if (containerType.endsWith("webm"_s))
@@ -361,7 +361,7 @@ GRefPtr<GstEncodingContainerProfile> MediaRecorderPrivateBackend::containerProfi
         gst_encoding_profile_set_element_properties(GST_ENCODING_PROFILE(profile.get()), gst_structure_from_string(makeLossyASCIICString(properties).data(), nullptr));
     }
 
-    auto codecs = contentType.codecs();
+    auto codecs = parsedMIMEType->codecs();
     if (selectedTracks.videoTrack) {
         if (codecs.isEmpty()) {
             if (containerType.endsWith("mp4"_s))
@@ -392,7 +392,7 @@ GRefPtr<GstEncodingContainerProfile> MediaRecorderPrivateBackend::containerProfi
         else if (containerType.endsWith("mp4"_s))
             audioCapsName = "audio/mpeg, mpegversion=4"_s;
         else {
-            GST_WARNING("Audio codec for %s not supported", makeUTF8CString(contentType.raw()));
+            GST_WARNING("Audio codec for %s not supported", makeUTF8CString(parsedMIMEType->serialize()));
             return nullptr;
         }
 

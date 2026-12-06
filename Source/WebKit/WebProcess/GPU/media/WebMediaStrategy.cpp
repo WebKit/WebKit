@@ -91,7 +91,7 @@ void WebMediaStrategy::ensureCodecsSupportChecksInitialized()
     });
 }
 
-bool WebMediaStrategy::canDecodeExtendedType(PlatformMediaDecodingType platformType, const ContentType& contentType)
+bool WebMediaStrategy::canDecodeExtendedType(PlatformMediaDecodingType platformType, const MIMEType& mimeType)
 {
     Ref connection = [&] {
         RefPtr connection = WebProcess::singleton().existingGPUProcessConnectionOffMainThread();
@@ -106,7 +106,7 @@ bool WebMediaStrategy::canDecodeExtendedType(PlatformMediaDecodingType platformT
     std::atomic<bool> isSupported = false;
     BinarySemaphore semaphore;
     webMediaStrategyQueueSingleton().dispatch([&, connection = WTF::move(connection)] {
-        connection->connection().sendWithAsyncReplyOnDispatcher(Messages::GPUConnectionToWebProcess::CanDecodeExtendedType(platformType, contentType), webMediaStrategyQueueSingleton(), [&semaphore, &isSupported](bool supported) {
+        connection->connection().sendWithAsyncReplyOnDispatcher(Messages::GPUConnectionToWebProcess::CanDecodeExtendedType(platformType, mimeType), webMediaStrategyQueueSingleton(), [&semaphore, &isSupported](bool supported) {
             isSupported = supported;
             semaphore.signal();
         });

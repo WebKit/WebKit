@@ -148,7 +148,7 @@ public:
     void initializationDataEncountered(const String&, RefPtr<ArrayBuffer>&&);
 #endif
 
-    const Vector<ContentType>& mediaContentTypesRequiringHardwareSupport() const;
+    const Vector<MIMEType>& mediaContentTypesRequiringHardwareSupport() const;
 
     void needsVideoLayerChanged();
 

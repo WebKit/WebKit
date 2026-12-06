@@ -231,11 +231,11 @@ bool MockSourceBufferPrivate::canSetMinimumUpcomingPresentationTime(TrackID) con
     return true;
 }
 
-bool MockSourceBufferPrivate::canSwitchToType(const ContentType& contentType)
+bool MockSourceBufferPrivate::canSwitchToType(const MIMEType& mimeType)
 {
     MediaEngineSupportParameters parameters {
         .platformType = PlatformMediaDecodingType::MediaSource,
-        .type = contentType
+        .type = mimeType
     };
     return MockMediaPlayerMediaSource::supportsType(parameters) != MediaPlayer::SupportsType::IsNotSupported;
 }

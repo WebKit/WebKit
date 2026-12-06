@@ -37,8 +37,6 @@
 #include "AudioTrack.h"
 #include "AudioTrackList.h"
 #include "AudioTrackPrivate.h"
-#include "ContentType.h"
-#include "ContentTypeUtilities.h"
 #include "MediaSourceTypeSupportedCache.h"
 #include "ContextDestructionObserverInlines.h"
 #include "DocumentQuirks.h"
@@ -49,6 +47,7 @@
 #include "InbandTextTrack.h"
 #include "InbandTextTrackPrivate.h"
 #include "Logging.h"
+#include "MIMETypeUtilities.h"
 #include "ManagedMediaSource.h"
 #include "ManagedSourceBuffer.h"
 #include "MediaSourceConfiguration.h"
@@ -70,6 +69,7 @@
 #include "VideoTrackList.h"
 #include "VideoTrackPrivate.h"
 #include <JavaScriptCore/ConsoleTypes.h>
+#include <wtf/CrossThreadCopier.h>
 #include <wtf/NativePromise.h>
 #include <wtf/RunLoop.h>
 #include <wtf/Scope.h>
@@ -416,9 +416,9 @@ ExceptionOr<void> MediaSource::clearLiveSeekableRange()
     return { };
 }
 
-bool MediaSource::contentTypeShouldGenerateTimestamps(const ContentType& contentType)
+bool MediaSource::mimeTypeShouldGenerateTimestamps(const MIMEType& mimeType)
 {
-    return contentType.containerType() == "audio/aac"_s || contentType.containerType() == "audio/mpeg"_s;
+    return mimeType.essence() == "audio/aac"_s || mimeType.essence() == "audio/mpeg"_s;
 }
 
 void MediaSource::monitorSourceBuffers()
@@ -710,7 +710,7 @@ ExceptionOr<Ref<SourceBuffer>> MediaSource::addSourceBuffer(const String& type)
 
     // 2. If type contains a MIME type that is not supported ..., then throw a
     // NotSupportedError exception and abort these steps.
-    Vector<ContentType> mediaContentTypesRequiringHardwareSupport;
+    Vector<MIMEType> mediaContentTypesRequiringHardwareSupport;
     RefPtr document = dynamicDowncast<Document>(*context);
     if (document)
         mediaContentTypesRequiringHardwareSupport.appendVector(document->settings().mediaContentTypesRequiringHardwareSupport());
@@ -724,8 +724,10 @@ ExceptionOr<Ref<SourceBuffer>> MediaSource::addSourceBuffer(const String& type)
         return Exception { ExceptionCode::InvalidStateError };
 
     // 5. Create a new SourceBuffer object and associated resources.
-    ContentType contentType(type);
-    auto sourceBufferPrivate = createSourceBufferPrivate(contentType);
+    auto mimeType = MIMEType::parse(type);
+    if (!mimeType)
+        return Exception { ExceptionCode::NotSupportedError };
+    auto sourceBufferPrivate = createSourceBufferPrivate(*mimeType);
 
     if (sourceBufferPrivate.hasException()) {
         // 2. If type contains a MIME type that is not supported ..., then throw a NotSupportedError exception and abort these steps.
@@ -742,7 +744,7 @@ ExceptionOr<Ref<SourceBuffer>> MediaSource::addSourceBuffer(const String& type)
     // column of the byte stream format registry [MSE-REGISTRY] entry that is associated with type.
     // NOTE: In the current byte stream format registry <http://www.w3.org/2013/12/byte-stream-format-registry/>
     // only the "MPEG Audio Byte Stream Format" has the "Generate Timestamps Flag" value set.
-    bool shouldGenerateTimestamps = contentTypeShouldGenerateTimestamps(contentType);
+    bool shouldGenerateTimestamps = mimeTypeShouldGenerateTimestamps(*mimeType);
     buffer->setShouldGenerateTimestamps(shouldGenerateTimestamps);
 
     // 7. If the generate timestamps flag equals true:
@@ -962,14 +964,14 @@ void MediaSource::removeSourceBufferWithOptionalDestruction(SourceBuffer& buffer
 
 bool MediaSource::isTypeSupported(ScriptExecutionContext& context, const String& type)
 {
-    Vector<ContentType> mediaContentTypesRequiringHardwareSupport;
+    Vector<MIMEType> mediaContentTypesRequiringHardwareSupport;
     if (RefPtr document = dynamicDowncast<Document>(context))
         mediaContentTypesRequiringHardwareSupport.appendVector(document->settings().mediaContentTypesRequiringHardwareSupport());
 
     return isTypeSupported(context, type, WTF::move(mediaContentTypesRequiringHardwareSupport));
 }
 
-bool MediaSource::isTypeSupported(ScriptExecutionContext& context, const String& type, Vector<ContentType>&& contentTypesRequiringHardwareSupport)
+bool MediaSource::isTypeSupported(ScriptExecutionContext& context, const String& type, Vector<MIMEType>&& contentTypesRequiringHardwareSupport)
 {
     // Section 2.2 isTypeSupported() method steps.
     // https://dvcs.w3.org/hg/html-media/raw-file/tip/media-source/media-source.html#widl-MediaSource-isTypeSupported-boolean-DOMString-type
@@ -977,27 +979,30 @@ bool MediaSource::isTypeSupported(ScriptExecutionContext& context, const String&
     if (type.isNull() || type.isEmpty())
         return false;
 
-    ContentType contentType(type);
+    auto mimeType = MIMEType::parse(type);
     RefPtr document = dynamicDowncast<Document>(context);
 
-    String codecs = contentType.parameter("codecs"_s);
-
     // 2. If type does not contain a valid MIME type string, then return false.
-    if (contentType.containerType().isEmpty())
+    if (!mimeType)
         return false;
+
+    auto codecs = mimeType->parameter("codecs"_s);
 
     // 3. If type contains a media type or media subtype that the MediaSource does not support, then return false.
     // 4. If type contains at a codec that the MediaSource does not support, then return false.
     // 5. If the MediaSource does not support the specified combination of media type, media subtype, and codecs then return false.
     // 6. Return true.
+    if (!codecs.isNull() && codecs.isEmpty())
+        return false;
+
     MediaEngineSupportParameters parameters {
         .platformType = PlatformMediaDecodingType::MediaSource,
-        .type = contentType,
+        .type = mimeType,
         .contentTypesRequiringHardwareSupport = WTF::move(contentTypesRequiringHardwareSupport)
     };
 
     if (document) {
-        if (!contentTypeMeetsContainerAndCodecTypeRequirements(contentType, document->settings().allowedMediaContainerTypes(), document->settings().allowedMediaCodecTypes()))
+        if (!mimeTypeMeetsContainerAndCodecTypeRequirements(*mimeType, document->settings().allowedMediaContainerTypes(), document->settings().allowedMediaCodecTypes()))
             return false;
 
         parameters.allowedMediaContainerTypes = document->settings().allowedMediaContainerTypes();
@@ -1007,11 +1012,11 @@ bool MediaSource::isTypeSupported(ScriptExecutionContext& context, const String&
     }
 
     auto& cache = MediaSourceTypeSupportedCache::singleton();
-    if (auto cached = cache.lookup(contentType.raw()))
+    if (auto cached = cache.lookup(type))
         return *cached;
 
     MediaPlayer::SupportsType supported;
-    callOnMainThreadAndWait([&] {
+    callOnMainThreadAndWait([&supported, parameters = crossThreadCopy(parameters)] {
         supported = MediaPlayer::supportsType(parameters);
     });
 
@@ -1021,7 +1026,7 @@ bool MediaSource::isTypeSupported(ScriptExecutionContext& context, const String&
     else
         isSupported = supported == MediaPlayer::SupportsType::IsSupported;
 
-    cache.store(contentType.raw(), isSupported);
+    cache.store(type, isSupported);
 
     return isSupported;
 }
@@ -1254,7 +1259,7 @@ Vector<PlatformTimeRanges> MediaSource::activeRanges() const
     });
 }
 
-ExceptionOr<Ref<SourceBufferPrivate>> MediaSource::createSourceBufferPrivate(const ContentType& type)
+ExceptionOr<Ref<SourceBufferPrivate>> MediaSource::createSourceBufferPrivate(const MIMEType& mimeType)
 {
     ASSERT(isOpen());
     Ref msp = *m_private;
@@ -1270,7 +1275,7 @@ ExceptionOr<Ref<SourceBufferPrivate>> MediaSource::createSourceBufferPrivate(con
         .supportsLimitedMatroska = (document && document->quirks().needsLimitedMatroskaSupport()) || protect(scriptExecutionContext())->settingsValues().limitedMatroskaSupportEnabled
 #endif
     };
-    switch (msp->addSourceBuffer(type, configuration, sourceBufferPrivate)) {
+    switch (msp->addSourceBuffer(mimeType, configuration, sourceBufferPrivate)) {
     case MediaSourcePrivate::AddStatus::Ok:
         return sourceBufferPrivate.releaseNonNull();
     case MediaSourcePrivate::AddStatus::NotSupported:

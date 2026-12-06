@@ -28,11 +28,11 @@
 
 #if USE(LIBWEBRTC)
 
-#include "ContentType.h"
 #include "LibWebRTCAudioModule.h"
 #include "LibWebRTCLogSink.h"
 #include "LibWebRTCUtils.h"
 #include "Logging.h"
+#include "MIMEType.h"
 #include "PlatformMediaCapabilitiesDecodingInfo.h"
 #include "PlatformMediaCapabilitiesEncodingInfo.h"
 #include "PlatformMediaDecodingConfiguration.h"
@@ -579,12 +579,12 @@ void LibWebRTCProvider::initializeVideoEncodingCapabilities()
 std::optional<PlatformMediaCapabilitiesDecodingInfo> LibWebRTCProvider::videoDecodingCapabilitiesOverride(const PlatformMediaCapabilitiesVideoConfiguration& configuration)
 {
     PlatformMediaCapabilitiesDecodingInfo info;
-    ContentType contentType { configuration.contentType };
-    auto containerType = contentType.containerType();
-    if (equalLettersIgnoringASCIICase(containerType, "video/vp8"_s)) {
+    auto mimeType = MIMEType::parse(configuration.contentType);
+    auto& containerType = mimeType ? mimeType->essence() : emptyString();
+    if (containerType == "video/vp8"_s) {
         info.powerEfficient = false;
         info.smooth = isVPSoftwareDecoderSmooth(configuration);
-    } else if (equalLettersIgnoringASCIICase(containerType, "video/vp9"_s)) {
+    } else if (containerType == "video/vp9"_s) {
         auto decodingInfo = computeVPParameters(configuration);
         if (decodingInfo && !decodingInfo->supported && isSupportingVP9HardwareDecoder()) {
             info.supported = false;
@@ -592,9 +592,9 @@ std::optional<PlatformMediaCapabilitiesDecodingInfo> LibWebRTCProvider::videoDec
         }
         info.powerEfficient = decodingInfo ? decodingInfo->powerEfficient : isSupportingVP9HardwareDecoder();
         info.smooth = decodingInfo ? decodingInfo->smooth : isVPSoftwareDecoderSmooth(configuration);
-    } else if (equalLettersIgnoringASCIICase(containerType, "video/h264"_s) || equalLettersIgnoringASCIICase(containerType, "video/h265"_s))
+    } else if (containerType == "video/h264"_s || containerType == "video/h265"_s)
         info.powerEfficient = info.smooth = true;
-    else if (equalLettersIgnoringASCIICase(containerType, "video/av1"_s))
+    else if (containerType == "video/av1"_s)
         info.powerEfficient = info.smooth = isSupportingAV1HardwareDecoder();
 
     info.supported = true;
@@ -604,15 +604,15 @@ std::optional<PlatformMediaCapabilitiesDecodingInfo> LibWebRTCProvider::videoDec
 std::optional<PlatformMediaCapabilitiesEncodingInfo> LibWebRTCProvider::videoEncodingCapabilitiesOverride(const PlatformMediaCapabilitiesVideoConfiguration& configuration)
 {
     PlatformMediaCapabilitiesEncodingInfo info;
-    ContentType contentType { configuration.contentType };
-    auto containerType = contentType.containerType();
-    if (equalLettersIgnoringASCIICase(containerType, "video/vp8"_s) || equalLettersIgnoringASCIICase(containerType, "video/vp9"_s))
+    auto mimeType = MIMEType::parse(configuration.contentType);
+    auto& containerType = mimeType ? mimeType->essence() : emptyString();
+    if (containerType == "video/vp8"_s || containerType == "video/vp9"_s)
         info.powerEfficient = info.smooth = isVPXEncoderSmooth(configuration);
-    else if (equalLettersIgnoringASCIICase(containerType, "video/h264"_s))
+    else if (containerType == "video/h264"_s)
         info.powerEfficient = info.smooth = isH264EncoderSmooth(configuration);
-    else if (equalLettersIgnoringASCIICase(containerType, "video/h265"_s))
+    else if (containerType == "video/h265"_s)
         info.powerEfficient = info.smooth = true;
-    else if (equalLettersIgnoringASCIICase(containerType, "video/av1"_s))
+    else if (containerType == "video/av1"_s)
         info.powerEfficient = info.smooth = false;
 
     info.supported = true;

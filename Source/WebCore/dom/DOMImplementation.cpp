@@ -25,7 +25,6 @@
 #include "config.h"
 #include "DOMImplementation.h"
 
-#include "ContentType.h"
 #include "DeprecatedGlobalSettings.h"
 #include "DocumentPage.h"
 #include "DocumentType.h"

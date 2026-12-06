@@ -30,11 +30,11 @@
 
 #include "Blob.h"
 #include "BlobEvent.h"
-#include "ContentType.h"
 #include "ContextDestructionObserverInlines.h"
 #include "Document.h"
 #include "DocumentPage.h"
 #include "EventNames.h"
+#include "MIMEType.h"
 #include "MediaRecorderErrorEvent.h"
 #include "MediaRecorderPrivate.h"
 #include "Page.h"
@@ -63,12 +63,14 @@ bool MediaRecorder::isTypeSupported(Document& document, const String& value)
     if (value.isEmpty())
         return true;
 
-    ContentType mimeType(value);
+    auto mimeType = MIMEType::parse(value);
+    if (!mimeType)
+        return false;
 #if PLATFORM(COCOA)
-    return MediaRecorderPrivateAVFImpl::isTypeSupported(document, mimeType);
+    return MediaRecorderPrivateAVFImpl::isTypeSupported(document, *mimeType);
 #elif USE(GSTREAMER)
     UNUSED_PARAM(document);
-    return MediaRecorderPrivateGStreamer::isTypeSupported(mimeType);
+    return MediaRecorderPrivateGStreamer::isTypeSupported(*mimeType);
 #endif
 #else
     UNUSED_PARAM(document);

@@ -29,8 +29,8 @@
 #if ENABLE(LEGACY_ENCRYPTED_MEDIA) && HAVE(AVCONTENTKEYSESSION)
 
 #import "CDMSessionAVContentKeySession.h"
-#import "ContentType.h"
 #import "LegacyCDM.h"
+#import "MIMEType.h"
 #import "MediaPlayer.h"
 #import "MediaPlayerPrivateMediaSourceAVFObjC.h"
 #import <JavaScriptCore/RegularExpression.h>
@@ -109,7 +109,7 @@ bool LegacyCDMPrivateAVFObjC::supportsKeySystemAndMimeType(const String& keySyst
 
     MediaEngineSupportParameters parameters {
         .platformType = PlatformMediaDecodingType::MediaSource,
-        .type = ContentType(mimeType)
+        .type = MIMEType::parse(mimeType)
     };
 
     return MediaPlayerPrivateMediaSourceAVFObjC::supportsTypeAndCodecs(parameters) != MediaPlayer::SupportsType::IsNotSupported;
@@ -127,7 +127,7 @@ bool LegacyCDMPrivateAVFObjC::supportsMIMEType(const String& mimeType) const
 
     MediaEngineSupportParameters parameters {
         .platformType = PlatformMediaDecodingType::MediaSource,
-        .type = ContentType(mimeType)
+        .type = MIMEType::parse(mimeType)
     };
 
     return MediaPlayerPrivateMediaSourceAVFObjC::supportsTypeAndCodecs(parameters) != MediaPlayer::SupportsType::IsNotSupported;

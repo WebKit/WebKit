@@ -47,6 +47,7 @@ public:
     const String& essence() const LIFETIME_BOUND { return m_essence; }
     WEBCORE_EXPORT String charset() const;
     WEBCORE_EXPORT void setCharset(String&&);
+    WEBCORE_EXPORT Vector<String> codecs() const;
 
     WEBCORE_EXPORT String parameter(StringView) const;
     size_t parameterCount() const { return m_parameters.size(); }
@@ -56,6 +57,8 @@ public:
 
     WEBCORE_EXPORT MIMEType isolatedCopy() const &;
     WEBCORE_EXPORT MIMEType isolatedCopy() &&;
+
+    bool operator==(const MIMEType&) const = default;
 
 private:
     MIMEType() = default;
@@ -68,4 +71,14 @@ private:
     Parameters m_parameters;
 };
 
-}
+} // namespace WebCore
+
+namespace WTF {
+
+template<typename> struct LogArgument;
+
+template<> struct LogArgument<WebCore::MIMEType> {
+    static String toString(const WebCore::MIMEType& mimeType) { return mimeType.serialize(); }
+};
+
+} // namespace WTF

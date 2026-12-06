@@ -24,22 +24,22 @@
  */
 
 #include "config.h"
-#include "ContentTypeUtilities.h"
+#include "MIMETypeUtilities.h"
 
 #include "FourCC.h"
 #include <algorithm>
 
 namespace WebCore {
 
-bool contentTypeMeetsContainerAndCodecTypeRequirements(const ContentType& type, const std::optional<Vector<String>>& allowedMediaContainerTypes, const std::optional<Vector<String>>& allowedMediaCodecTypes)
+bool mimeTypeMeetsContainerAndCodecTypeRequirements(const MIMEType& mimeType, const std::optional<Vector<String>>& allowedMediaContainerTypes, const std::optional<Vector<String>>& allowedMediaCodecTypes)
 {
-    if (allowedMediaContainerTypes && !allowedMediaContainerTypes->contains(type.containerType()))
+    if (allowedMediaContainerTypes && !allowedMediaContainerTypes->contains(mimeType.essence()))
         return false;
 
     if (!allowedMediaCodecTypes)
         return true;
 
-    return std::ranges::all_of(type.codecs(), [&](auto& codec) {
+    return std::ranges::all_of(mimeType.codecs(), [&](auto& codec) {
         return std::ranges::any_of(*allowedMediaCodecTypes, [&](auto& allowedCodec) {
             return codec.startsWith(allowedCodec);
         });

@@ -37,8 +37,8 @@
 
 #if ENABLE(MEDIA_SOURCE) && USE(GSTREAMER)
 
-#include "ContentType.h"
 #include "Logging.h"
+#include "MIMEType.h"
 #include "MediaPlayerPrivateGStreamer.h"
 #include "MediaPlayerPrivateGStreamerMSE.h"
 #include "MediaSourceConfiguration.h"
@@ -149,20 +149,20 @@ void MediaSourcePrivateGStreamer::handleLogMessage(const WTFLogChannel& channel,
 }
 #endif // !RELEASE_LOG_DISABLED && !defined(GST_DISABLE_GST_DEBUG)
 
-MediaSourcePrivateGStreamer::AddStatus MediaSourcePrivateGStreamer::addSourceBuffer(const ContentType& contentType, const MediaSourceConfiguration& configuration, RefPtr<SourceBufferPrivate>& sourceBufferPrivate)
+MediaSourcePrivateGStreamer::AddStatus MediaSourcePrivateGStreamer::addSourceBuffer(const MIMEType& mimeType, const MediaSourceConfiguration& configuration, RefPtr<SourceBufferPrivate>& sourceBufferPrivate)
 {
-    DEBUG_LOG(LOGIDENTIFIER, contentType);
+    DEBUG_LOG(LOGIDENTIFIER, mimeType);
 
     // Once every SourceBuffer has had an initialization segment appended playback starts and it's too late to add new SourceBuffers.
     if (m_hasAllTracks)
         return MediaSourcePrivateGStreamer::AddStatus::ReachedIdLimit;
 
-    if (!SourceBufferPrivateGStreamer::isContentTypeSupported(contentType))
+    if (!SourceBufferPrivateGStreamer::isMIMETypeSupported(mimeType))
         return MediaSourcePrivateGStreamer::AddStatus::NotSupported;
 
     {
         Locker locker { m_lock };
-        m_sourceBuffers.append(SourceBufferPrivateGStreamer::create(*this, contentType, configuration.textTracksEnabled));
+        m_sourceBuffers.append(SourceBufferPrivateGStreamer::create(*this, mimeType, configuration.textTracksEnabled));
         sourceBufferPrivate = m_sourceBuffers.last();
     }
     sourceBufferPrivate->setMediaSourceDuration(duration());

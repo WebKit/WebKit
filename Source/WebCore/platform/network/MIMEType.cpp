@@ -236,6 +236,15 @@ void MIMEType::setCharset(String&& charset)
     m_parameters.append({ "charset"_s, WTF::move(charset) });
 }
 
+Vector<String> MIMEType::codecs() const
+{
+    Vector<String> result;
+    auto codecsParameter = parameter("codecs"_s);
+    for (auto codec : StringView { codecsParameter }.split(','))
+        result.append(codec.trim(isASCIIWhitespace<char16_t>).toString());
+    return result;
+}
+
 String MIMEType::parameter(StringView name) const
 {
     for (auto& [key, value] : m_parameters) {

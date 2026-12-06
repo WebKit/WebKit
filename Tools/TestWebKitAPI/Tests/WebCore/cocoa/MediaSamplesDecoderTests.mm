@@ -34,7 +34,7 @@
 #import <AVFoundation/AVFoundation.h>
 #import <WebCore/AudioSampleFormat.h>
 #import <WebCore/CMUtilities.h>
-#import <WebCore/ContentType.h>
+#import <WebCore/MIMEType.h>
 #import <WebCore/MediaSampleAVFObjC.h>
 #import <WebCore/MediaSamplesBlock.h>
 #import <WebCore/MediaSamplesDecoder.h>
@@ -78,7 +78,7 @@ static Vector<UniqueRef<MediaSamplesBlock>> parseWebMFile(NSString *resourceName
     if (!fileData)
         return blocks;
 
-    RefPtr parser = SourceBufferParser::create(ContentType { contentType }, MediaSourceConfiguration { });
+    RefPtr parser = SourceBufferParser::create(*MIMEType::parse(contentType), MediaSourceConfiguration { });
     if (!parser)
         return blocks;
 

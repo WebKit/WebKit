@@ -28,7 +28,6 @@
 
 #include <JavaScriptCore/RuntimeFlags.h>
 #include <WebCore/ClipboardAccessPolicy.h>
-#include <WebCore/ContentType.h>
 #include <WebCore/EditableLinkBehavior.h>
 #include <WebCore/EditingBehaviorType.h>
 #include <WebCore/FontGenericFamilies.h>
@@ -36,6 +35,7 @@
 #include <WebCore/ForcedAccessibilityValue.h>
 #include <WebCore/FourCC.h>
 #include <WebCore/HTMLParserScriptingFlagPolicy.h>
+#include <WebCore/MIMEType.h>
 #include <WebCore/MediaPlayerEnums.h>
 #include <WebCore/NavigatorWebDriverActivePolicy.h>
 #include <WebCore/StorageBlockingPolicy.h>
@@ -113,9 +113,9 @@ public:
     float multiLineTextMultiplierCoefficient() const { return m_multiLineTextMultiplierCoefficient; }
     float maxTextAutosizingScaleIncrease() const { return m_maxTextAutosizingScaleIncrease; }
 
-    WEBCORE_EXPORT void setMediaContentTypesRequiringHardwareSupport(const Vector<ContentType>&);
+    WEBCORE_EXPORT void setMediaContentTypesRequiringHardwareSupport(const Vector<MIMEType>&);
     WEBCORE_EXPORT void setMediaContentTypesRequiringHardwareSupport(const String&);
-    const Vector<ContentType>& mediaContentTypesRequiringHardwareSupport() const LIFETIME_BOUND { return m_mediaContentTypesRequiringHardwareSupport; }
+    const Vector<MIMEType>& mediaContentTypesRequiringHardwareSupport() const LIFETIME_BOUND { return m_mediaContentTypesRequiringHardwareSupport; }
 
     void setAllowedMediaContainerTypes(std::optional<Vector<String>>&& types) { m_allowedMediaContainerTypes = WTF::move(types); }
     WEBCORE_EXPORT void setAllowedMediaContainerTypes(const String&);
@@ -185,7 +185,7 @@ protected:
 
     Timer m_setImageLoadingSettingsTimer;
 
-    Vector<ContentType> m_mediaContentTypesRequiringHardwareSupport;
+    Vector<MIMEType> m_mediaContentTypesRequiringHardwareSupport;
     std::optional<Vector<String>> m_allowedMediaContainerTypes;
     std::optional<Vector<String>> m_allowedMediaCodecTypes;
     std::optional<Vector<FourCC>> m_allowedMediaVideoCodecIDs;

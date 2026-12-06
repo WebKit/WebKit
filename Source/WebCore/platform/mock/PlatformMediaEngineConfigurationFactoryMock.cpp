@@ -28,13 +28,25 @@
 #include "config.h"
 #include "PlatformMediaEngineConfigurationFactoryMock.h"
 
-#include "ContentType.h"
+#include "MIMEType.h"
 #include "PlatformMediaCapabilitiesDecodingInfo.h"
 #include "PlatformMediaCapabilitiesEncodingInfo.h"
 #include "PlatformMediaDecodingConfiguration.h"
 #include "PlatformMediaEncodingConfiguration.h"
 
 namespace WebCore {
+
+static bool hasEssence(const String& contentType, ASCIILiteral essence)
+{
+    auto mimeType = MIMEType::parse(contentType);
+    return mimeType && mimeType->essence() == essence;
+}
+
+static bool hasCodecs(const String& contentType, ASCIILiteral codecs)
+{
+    auto mimeType = MIMEType::parse(contentType);
+    return mimeType && mimeType->parameter("codecs"_s) == codecs;
+}
 
 static bool canDecodeMedia(const PlatformMediaDecodingConfiguration& configuration)
 {
@@ -49,20 +61,20 @@ static bool canDecodeMedia(const PlatformMediaDecodingConfiguration& configurati
 
     // Only the "mock-with-alpha" codec supports alphaChannel
     if (videoConfig && videoConfig->alphaChannel && videoConfig->alphaChannel.value()) {
-        if (ContentType(videoConfig->contentType).parameter(ContentType::codecsParameter()) != "mock-with-alpha"_s)
+        if (!hasCodecs(videoConfig->contentType, "mock-with-alpha"_s))
             return false;
     }
 
     // Only the "mock-with-hdr" codec supports HDR)
     if (videoConfig && (videoConfig->colorGamut || videoConfig->hdrMetadataType || videoConfig->transferFunction)) {
-        if (ContentType(videoConfig->contentType).parameter(ContentType::codecsParameter()) != "mock-with-hdr"_s)
+        if (!hasCodecs(videoConfig->contentType, "mock-with-hdr"_s))
             return false;
     }
 
     // Audio decoding support limited to audio/mp4.
     auto audioConfig = configuration.audio;
     if (audioConfig) {
-        if (ContentType(audioConfig->contentType).containerType() != "audio/mp4"_s)
+        if (!hasEssence(audioConfig->contentType, "audio/mp4"_s))
             return false;
 
         // Can only support spatial rendering of tracks with multichannel audio:
@@ -89,7 +101,7 @@ static bool canSmoothlyDecodeMedia(const PlatformMediaDecodingConfiguration& con
 static bool canPowerEfficientlyDecodeMedia(const PlatformMediaDecodingConfiguration& configuration)
 {
     auto videoConfig = configuration.video;
-    if (videoConfig && ContentType(videoConfig->contentType).containerType() != "video/mp4"_s)
+    if (videoConfig && !hasEssence(videoConfig->contentType, "video/mp4"_s))
         return false;
 
     auto audioConfig = configuration.audio;
@@ -112,13 +124,13 @@ static bool canEncodeMedia(const PlatformMediaEncodingConfiguration& configurati
 
     // Only the "mock-with-alpha" codec supports alphaChannel
     if (videoConfig && videoConfig->alphaChannel && videoConfig->alphaChannel.value()) {
-        if (ContentType(videoConfig->contentType).parameter(ContentType::codecsParameter()) != "mock-with-alpha"_s)
+        if (!hasCodecs(videoConfig->contentType, "mock-with-alpha"_s))
             return false;
     }
 
     // Audio encoding support limited to audio/mp4.
     auto audioConfig = configuration.audio;
-    if (audioConfig && ContentType(audioConfig->contentType).containerType() != "audio/mp4"_s)
+    if (audioConfig && !hasEssence(audioConfig->contentType, "audio/mp4"_s))
         return false;
 
     return true;
@@ -140,7 +152,7 @@ static bool canSmoothlyEncodeMedia(const PlatformMediaEncodingConfiguration& con
 static bool canPowerEfficientlyEncodeMedia(const PlatformMediaEncodingConfiguration& configuration)
 {
     auto videoConfig = configuration.video;
-    if (videoConfig && ContentType(videoConfig->contentType).containerType() != "video/mp4"_s)
+    if (videoConfig && !hasEssence(videoConfig->contentType, "video/mp4"_s))
         return false;
 
     auto audioConfig = configuration.audio;

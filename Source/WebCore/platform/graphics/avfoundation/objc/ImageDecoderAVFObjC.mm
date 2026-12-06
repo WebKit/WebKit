@@ -31,7 +31,6 @@
 #import "AVAssetMIMETypeCache.h"
 #import "AffineTransform.h"
 #import "CVUtilities.h"
-#import "ContentType.h"
 #import "FloatQuad.h"
 #import "FloatRect.h"
 #import "FloatSize.h"
