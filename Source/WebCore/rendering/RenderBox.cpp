@@ -663,12 +663,16 @@ bool RenderBox::computeHasTransformRelatedProperty(const RenderBox& box, const S
     if (styleToUse.hasTransformRelatedProperty())
         return true;
 
-
-    if (!box.settings().css3DTransformBackfaceVisibilityInteroperabilityEnabled())
-        return false;
-
     if (box.hasCanvasTransform())
         return true;
+
+    return needsTransformForHiddenBackface(box, styleToUse);
+}
+
+bool RenderBox::needsTransformForHiddenBackface(const RenderBox& box, const Style::ComputedStyle& styleToUse)
+{
+    if (!box.settings().css3DTransformBackfaceVisibilityInteroperabilityEnabled())
+        return false;
 
     if (styleToUse.backfaceVisibility() != BackfaceVisibility::Hidden)
         return false;
