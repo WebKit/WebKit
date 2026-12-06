@@ -993,18 +993,18 @@ void RenderBlock::markForPaginationRelayoutIfNeeded()
         setChildNeedsLayout(MarkingBehavior::OnlyThis);
 }
 
-bool RenderBlock::establishesIndependentFormattingContextIgnoringDisplayType(const Style::ComputedStyle& style) const
+bool RenderBlock::establishesIndependentFormattingContextIgnoringDisplayType(const RenderBlock& block, const Style::ComputedStyle& style)
 {
-    RefPtr element = this->element();
+    RefPtr element = block.element();
     if (!element) {
-        ASSERT(isAnonymous());
+        ASSERT(block.isAnonymous());
         return false;
     }
 
     auto isBlockBoxWithPotentiallyScrollableOverflow = [&] {
         return style.display().isBlockType()
             && style.display().doesGenerateBlockContainer()
-            && hasNonVisibleOverflow()
+            && computeHasNonVisibleOverflow(block, style)
             && (isScrollableOverflow(style.overflowX()) || isScrollableOverflow(style.overflowY()));
     };
 
@@ -1020,8 +1020,12 @@ bool RenderBlock::establishesIndependentFormattingContextIgnoringDisplayType(con
 
 bool RenderBlock::establishesIndependentFormattingContext() const
 {
-    auto& style = this->style();
-    if (establishesIndependentFormattingContextIgnoringDisplayType(style))
+    return establishesIndependentFormattingContext(*this, style());
+}
+
+bool RenderBlock::establishesIndependentFormattingContext(const RenderBlock& block, const Style::ComputedStyle& style)
+{
+    if (establishesIndependentFormattingContextIgnoringDisplayType(block, style))
         return true;
 
     // flow-root "always establishes a new block formatting context for its contents", and "unless otherwise specified,
@@ -1030,13 +1034,13 @@ bool RenderBlock::establishesIndependentFormattingContext() const
     if (style.display() == Style::DisplayType::BlockFlowRoot)
         return true;
 
-    if (isGridItem()) {
+    if (block.isGridItem()) {
         // Grid items establish a new independent formatting context, unless they're a subgrid
         // https://drafts.csswg.org/css-grid-2/#grid-item-display
         if (!style.gridTemplateColumns().subgrid && !style.gridTemplateRows().subgrid)
             return true;
         // Grid lanes layout makes grid items not subgrids.
-        if (auto* parentGridBox = dynamicDowncast<RenderGrid>(parent()))
+        if (CheckedPtr parentGridBox = dynamicDowncast<RenderGrid>(block.parent()))
             return parentGridBox->isGridLanes();
     }
 
@@ -1045,27 +1049,37 @@ bool RenderBlock::establishesIndependentFormattingContext() const
 
 bool RenderBlock::createsNewFormattingContext() const
 {
+    return createsNewFormattingContext(*this, style());
+}
+
+bool RenderBlock::createsNewFormattingContext(const RenderBlock& block, const Style::ComputedStyle& style)
+{
+    CheckedPtr parent = block.parent();
+    auto display = style.display();
+    auto isBlockContainer = display.doesGenerateBlockContainer() && !block.isRenderReplaced();
     // Writing-mode changes establish an independent block formatting context
     // if the box is a block-container.
     // https://drafts.csswg.org/css-writing-modes/#block-flow
-    if (isWritingModeRoot() && isBlockContainer())
+    auto isWritingModeRoot = !parent || parent->style().writingMode().computedWritingMode() != style.writingMode().computedWritingMode();
+    if (isWritingModeRoot && isBlockContainer)
         return true;
-    auto& style = this->style();
-    if (isBlockContainer() && !style.alignContent().isNormal())
+    if (isBlockContainer && !style.alignContent().isNormal())
         return true;
-    return isNonReplacedAtomicInlineLevelBox()
-        || style.display().isFlexibleBoxIncludingDeprecatedOrGridFormattingContextBox()
-        || isFlexItemIncludingDeprecated()
-        || isRenderTable()
-        || isRenderTableCell()
-        || isRenderTableCaption()
-        || isFieldset()
-        || isDocumentElementRenderer()
-        || isRenderFragmentedFlow()
-        || isRenderOrLegacyRenderSVGForeignObject()
+    auto isNonReplacedAtomicInlineLevelBox = display.isInlineType();
+    auto isFlexItemIncludingDeprecated = !display.isInlineType() && style.floating() == Float::None && !style.hasOutOfFlowPosition() && parent && parent->isFlexibleBoxIncludingDeprecated();
+    return isNonReplacedAtomicInlineLevelBox
+        || display.isFlexibleBoxIncludingDeprecatedOrGridFormattingContextBox()
+        || isFlexItemIncludingDeprecated
+        || block.isRenderTable()
+        || block.isRenderTableCell()
+        || block.isRenderTableCaption()
+        || block.isFieldset()
+        || block.isDocumentElementRenderer()
+        || block.isRenderFragmentedFlow()
+        || block.isRenderOrLegacyRenderSVGForeignObject()
         || style.specifiesColumns()
         || style.columnSpan() == ColumnSpan::All
-        || establishesIndependentFormattingContext();
+        || establishesIndependentFormattingContext(block, style);
 }
 
 bool RenderBlock::shouldPaintSelectionGaps() const
