@@ -3970,21 +3970,29 @@ void WebPage::drawPrintingToSnapshotiOS(RemoteSnapshotIdentifier snapshotIdentif
 void WebPage::drawToPDFiOS(FrameIdentifier frameID, const PrintInfo& printInfo, uint64_t pageCount, CompletionHandler<void(RefPtr<SharedBuffer>&&)>&& reply)
 {
     if (printInfo.snapshotFirstPage) {
-        RefPtr localMainFrame = protect(m_page)->localMainFrame();
-        if (!localMainFrame)
+        RefPtr snapshotFrame = protect(m_page)->localMainFrame();
+        if (!snapshotFrame) {
+            if (RefPtr frame = WebProcess::singleton().webFrame(frameID); frame && frame->coreLocalFrame())
+                snapshotFrame = &frame->coreLocalFrame()->rootFrame();
+        }
+        RefPtr frameView = snapshotFrame ? snapshotFrame->view() : nullptr;
+        if (!frameView) {
+            reply({ });
             return;
+        }
 
         auto snapshotRect = IntRect { FloatRect { { }, FloatSize { printInfo.availablePaperWidth, printInfo.availablePaperHeight } } };
 
         auto buffer = PDFDocumentBuffer::create(snapshotRect.size());
-        if (!buffer)
+        if (!buffer) {
+            reply({ });
             return;
+        }
 
-        Ref frameView = *localMainFrame->view();
         auto originalLayoutViewportOverrideRect = frameView->layoutViewportOverrideRect();
         frameView->setLayoutViewportOverrideRect(LayoutRect(snapshotRect));
 
-        pdfSnapshotAtSize(*localMainFrame, buffer->context(), snapshotRect, { });
+        pdfSnapshotAtSize(*snapshotFrame, buffer->context(), snapshotRect, { });
 
         frameView->setLayoutViewportOverrideRect(originalLayoutViewportOverrideRect);
         reply(buffer->takeData());

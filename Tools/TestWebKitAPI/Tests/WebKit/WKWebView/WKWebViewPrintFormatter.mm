@@ -707,6 +707,44 @@ TEST(WKWebView, PrintFormatterDrawsInPrintProcess)
     EXPECT_GT(counts.first, drawnInPrintProcess);
     EXPECT_EQ(counts.second, drawnAfterPrintProcessFailed);
 }
+
+TEST(WKWebView, PrintFormatterSnapshotsFirstPageOfCrossSiteIframe)
+{
+    using namespace TestWebKitAPI;
+    HTTPServer server({
+        { "/mainframe"_s, { "<body>Mainframe<iframe src='https://b.com/subframe'></iframe></body>"_s } },
+        { "/subframe"_s, { "<body>Subframe</body>"_s } },
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(server.httpsProxyConfiguration(), CGRectMake(0, 0, 400, 600));
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://a.com/mainframe"]]];
+    [navigationDelegate waitForDidFinishNavigationAndLoadInSubframe];
+    [webView waitForNextPresentationUpdate];
+
+    RetainPtr printFormatter = [webView _webViewPrintFormatter];
+    [printFormatter setSnapshotFirstPage:YES];
+    [printFormatter setFrameToPrint:[webView firstChildFrame]._handle];
+
+    CGRect pageRect = CGRectMake(0, 0, 400, 600);
+    RetainPtr printPageRenderer = adoptNS([[UIPrintPageRenderer alloc] init]);
+    [printPageRenderer addPrintFormatter:printFormatter.get() startingAtPageAtIndex:0];
+    [printPageRenderer setPaperRect:pageRect];
+    [printPageRenderer setPrintableRect:pageRect];
+    NSInteger numberOfPages = [printPageRenderer numberOfPages];
+    EXPECT_EQ(numberOfPages, 1);
+
+    RetainPtr data = adoptNS([[NSMutableData alloc] init]);
+    UIGraphicsBeginPDFContextToData(data.get(), pageRect, nil);
+    for (NSInteger i = 0; i < numberOfPages; ++i) {
+        UIGraphicsBeginPDFPage();
+        [printPageRenderer drawPageAtIndex:i inRect:UIGraphicsGetPDFContextBounds()];
+    }
+    UIGraphicsEndPDFContext();
+
+    RetainPtr document = adoptNS([[TestPDFDocument alloc] initFromData:data.get()]);
+    EXPECT_EQ([document pageCount], 1);
+    EXPECT_TRUE([[[document pageAtIndex:0] text] containsString:@"Subframe"]);
+}
 #endif // HAVE(PDFKIT)
 
 #endif
