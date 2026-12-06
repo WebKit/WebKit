@@ -22,22 +22,16 @@
 
 #include "FloatPoint.h"
 #include "SVGPathSegType.h"
-#include <wtf/WeakPtr.h>
-
-namespace WebCore {
-class SVGPathSource;
-}
-
-namespace WTF {
-template<typename T> struct IsDeprecatedWeakRefSmartPointerException;
-template<> struct IsDeprecatedWeakRefSmartPointerException<WebCore::SVGPathSource> : std::true_type { };
-}
+#include <wtf/CheckedRef.h>
+#include <wtf/Noncopyable.h>
+#include <wtf/TZoneMalloc.h>
 
 namespace WebCore {
 
-class SVGPathSource : public CanMakeSingleThreadWeakPtr<SVGPathSource> {
+class SVGPathSource : public CanMakeCheckedPtr<SVGPathSource> {
     WTF_MAKE_TZONE_ALLOCATED(SVGPathSource);
     WTF_MAKE_NONCOPYABLE(SVGPathSource);
+    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGPathSource);
 public:
     SVGPathSource() = default;
     virtual ~SVGPathSource() = default;

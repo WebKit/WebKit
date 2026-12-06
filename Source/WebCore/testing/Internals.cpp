@@ -330,6 +330,7 @@
 #include <wtf/RunLoop.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/URLHelpers.h>
+#include <wtf/UniqueRef.h>
 #include <wtf/WeakPtr.h>
 #include <wtf/text/MakeString.h>
 #include <wtf/text/StringBuilder.h>
@@ -6895,28 +6896,28 @@ ExceptionOr<String> Internals::pathStringWithShrinkWrappedRects(const Vector<dou
     for (unsigned i = 0; i < rectComponents.size(); i += 4)
         rects.append(FloatRect(rectComponents[i], rectComponents[i + 1], rectComponents[i + 2], rectComponents[i + 3]));
 
-    SVGPathStringBuilder builder;
+    auto builder = makeUniqueRef<SVGPathStringBuilder>();
     PathUtilities::pathWithShrinkWrappedRects(rects, radius).applyElements([&builder](const PathElement& element) {
         switch (element.type) {
         case PathElement::Type::MoveToPoint:
-            builder.moveTo(element.points[0], false, AbsoluteCoordinates);
+            builder->moveTo(element.points[0], false, AbsoluteCoordinates);
             return;
         case PathElement::Type::AddLineToPoint:
-            builder.lineTo(element.points[0], AbsoluteCoordinates);
+            builder->lineTo(element.points[0], AbsoluteCoordinates);
             return;
         case PathElement::Type::AddQuadCurveToPoint:
-            builder.curveToQuadratic(element.points[0], element.points[1], AbsoluteCoordinates);
+            builder->curveToQuadratic(element.points[0], element.points[1], AbsoluteCoordinates);
             return;
         case PathElement::Type::AddCurveToPoint:
-            builder.curveToCubic(element.points[0], element.points[1], element.points[2], AbsoluteCoordinates);
+            builder->curveToCubic(element.points[0], element.points[1], element.points[2], AbsoluteCoordinates);
             return;
         case PathElement::Type::CloseSubpath:
-            builder.closePath();
+            builder->closePath();
             return;
         }
         ASSERT_NOT_REACHED();
     });
-    return builder.result();
+    return builder->result();
 }
 
 void Internals::systemBeep()

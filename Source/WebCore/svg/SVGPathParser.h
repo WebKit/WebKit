@@ -25,6 +25,7 @@
 
 #include "SVGPathConsumer.h"
 #include "SVGPathSegType.h"
+#include <wtf/CheckedRef.h>
 #include <wtf/text/WTFString.h>
 
 namespace WebCore {
@@ -55,8 +56,8 @@ private:
     bool parseCurveToQuadraticSmoothSegment();
     bool parseArcToSegment();
 
-    SingleThreadWeakRef<SVGPathSource> m_source;
-    SingleThreadWeakRef<SVGPathConsumer> m_consumer;
+    const CheckedRef<SVGPathSource> m_source;
+    const CheckedRef<SVGPathConsumer> m_consumer;
     FloatPoint m_controlPoint;
     FloatPoint m_currentPoint;
     FloatPoint m_subPathPoint;

@@ -38,6 +38,8 @@
 #include "StylePrimitiveNumericOrKeyword+Blending.h"
 #include "StylePrimitiveNumericTypes+Blending.h"
 #include "StylePrimitiveNumericTypes+Evaluation.h"
+#include <wtf/TZoneMallocInlines.h>
+#include <wtf/UniqueRef.h>
 
 namespace WebCore::Style {
 
@@ -114,6 +116,8 @@ template<typename ControlPoint> static FloatPoint resolveControlPoint(CommandAff
 // MARK: - ShapeSVGPathSource
 
 class ShapeSVGPathSource final : public SVGPathSource {
+    WTF_MAKE_TZONE_ALLOCATED_INLINE(ShapeSVGPathSource);
+    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(ShapeSVGPathSource);
 public:
     explicit ShapeSVGPathSource(const Position& startPoint, const Shape& shape, const FloatSize& boxSize, ZoomFactor zoom)
         : m_start(startPoint)
@@ -316,6 +320,8 @@ private:
 // MARK: - ShapeConversionPathConsumer
 
 class ShapeConversionPathConsumer final : public SVGPathConsumer {
+    WTF_MAKE_TZONE_ALLOCATED_INLINE(ShapeConversionPathConsumer);
+    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(ShapeConversionPathConsumer);
 public:
     ShapeConversionPathConsumer(Vector<ShapeCommand>& commands)
         : m_commands(commands)
@@ -629,10 +635,10 @@ auto Blending<ArcCommand>::blend(const ArcCommand& a, const ArcCommand& b, const
 WebCore::Path PathComputation<Shape>::operator()(const Shape& value, const FloatRect& boundingBox, ZoomFactor zoom)
 {
     // FIXME: We should do some caching here.
-    auto pathSource = ShapeSVGPathSource(value.startingPoint, value, boundingBox.size(), zoom);
+    auto pathSource = makeUniqueRef<ShapeSVGPathSource>(value.startingPoint, value, boundingBox.size(), zoom);
 
     WebCore::Path path;
-    SVGPathBuilder builder(path);
+    auto builder = makeUniqueRef<SVGPathBuilder>(path);
     SVGPathParser::parse(pathSource, builder);
 
     path.translate(toFloatSize(boundingBox.location()));
@@ -688,15 +694,15 @@ std::optional<Shape> makeShapeFromPath(const Path& path)
     // https://github.com/w3c/csswg-drafts/issues/10740
 
     CommaSeparatedVector<ShapeCommand>::Container shapeCommands;
-    ShapeConversionPathConsumer converter(shapeCommands);
-    SVGPathByteStreamSource source(path.data.byteStream);
+    auto converter = makeUniqueRef<ShapeConversionPathConsumer>(shapeCommands);
+    auto source = makeUniqueRef<SVGPathByteStreamSource>(path.data.byteStream);
 
     if (!SVGPathParser::parse(source, converter, UnalteredParsing))
         return { };
 
     return Shape {
         path.fillRule,
-        converter.initialMove().value_or(Position { 0_css_px, 0_css_px }),
+        converter->initialMove().value_or(Position { 0_css_px, 0_css_px }),
         Shape::Commands { WTF::move(shapeCommands) }
     };
 }

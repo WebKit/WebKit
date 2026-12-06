@@ -31,9 +31,16 @@
 #include "SVGDecoratedProperty.h"
 #include "SVGElementRareData.h"
 #include "SVGImageClients.h"
+#include "SVGPathAbsoluteConverter.h"
+#include "SVGPathBuilder.h"
 #include "SVGPathByteStream.h"
+#include "SVGPathByteStreamBuilder.h"
+#include "SVGPathByteStreamSource.h"
 #include "SVGPathConsumer.h"
 #include "SVGPathSource.h"
+#include "SVGPathStringBuilder.h"
+#include "SVGPathStringViewSource.h"
+#include "SVGPathTraversalStateBuilder.h"
 #include "SVGPropertyAnimatorFactory.h"
 #include "SVGStringList.h"
 #include "SVGValuePropertyAnimatorImpl.h"
@@ -63,9 +70,16 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGAnimatedTransformListAnimator);
 WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGElementRareData);
 WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGImageChromeClient);
 WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGLengthAnimator);
+WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGPathAbsoluteConverter);
+WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGPathBuilder);
 WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGPathByteStream);
+WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGPathByteStreamBuilder);
+WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGPathByteStreamSource);
 WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGPathConsumer);
 WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGPathSource);
+WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGPathStringBuilder);
+WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGPathStringViewSource);
+WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGPathTraversalStateBuilder);
 WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGPropertyAnimatorFactory);
 
 } // namespace WebCore

@@ -27,6 +27,8 @@
 namespace WebCore {
 
 class SVGPathStringViewSource final : public SVGPathSource {
+    WTF_MAKE_TZONE_ALLOCATED(SVGPathStringViewSource);
+    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGPathStringViewSource);
 public:
     explicit SVGPathStringViewSource(StringView);
 
