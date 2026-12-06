@@ -709,6 +709,48 @@ void Heap::reconcileWeakReferencesInMarkedCells(CellSet& cellSet, CollectionScop
         });
 }
 
+void Heap::reconcileCodeBlockOwnDataInParallel()
+{
+    forEachCodeBlockSpace(
+        [&](auto& space) {
+            m_collector->runTaskInParallel(space.set.template forEachMarkedCellInParallel<SlotVisitor>(
+                [](SlotVisitor&, HeapCell* cell, HeapCell::Kind) {
+                    static_cast<CodeBlock*>(cell)->reconcileOwnDataAtGCEnd();
+                }));
+        });
+}
+
+// Nearly every live FunctionExecutable and SymbolTable has only live referents, so let the marking
+// helpers find the few that do not; reconcileWeakReferencesAtGCEnd() then visits only those serially.
+// An UnlinkedFunctionExecutable touches only itself and its bit in a cell set, so it is reconciled here entirely.
+void Heap::reconcileWeakReferencesInParallel()
+{
+    // FunctionExecutable requires all live instances to be processed, so iterate the whole space rather than a tracking set.
+    m_collector->runTaskInParallel(functionExecutableSpaceAndSet.space.forEachMarkedCellInParallel<SlotVisitor>(
+        [this](SlotVisitor&, HeapCell* cell, HeapCell::Kind) {
+            auto* executable = static_cast<FunctionExecutable*>(cell);
+            if (!executable->hasDeadWeakReferenceAtGCEnd(vm())) {
+                functionExecutableSpaceAndSet.outputConstraintsSet.remove(executable);
+                return;
+            }
+            Locker locker { m_cellsWithDeadWeakReferencesLock };
+            m_functionExecutablesWithDeadWeakReferences.append(executable);
+        }));
+    m_collector->runTaskInParallel(symbolTableSpace.forEachMarkedCellInParallel<SlotVisitor>(
+        [this](SlotVisitor&, HeapCell* cell, HeapCell::Kind) {
+            auto* symbolTable = static_cast<SymbolTable*>(cell);
+            if (!symbolTable->hasDeadWeakReferenceAtGCEnd(vm()))
+                return;
+            Locker locker { m_cellsWithDeadWeakReferencesLock };
+            m_symbolTablesWithDeadWeakReferences.append(symbolTable);
+        }));
+    CollectionScope collectionScope = this->collectionScope().value_or(CollectionScope::Full);
+    m_collector->runTaskInParallel(unlinkedFunctionExecutableSpaceAndSet.set.forEachMarkedCellInParallel<SlotVisitor>(
+        [this, collectionScope](SlotVisitor&, HeapCell* cell, HeapCell::Kind) {
+            static_cast<UnlinkedFunctionExecutable*>(cell)->reconcileWeakReferencesAtGCEnd(vm(), collectionScope);
+        }));
+}
+
 // Weak reference reconciliation: settle every untraced pointer against the liveness that
 // marking just established. Must run after marking, because isMarked() only means "dead"
 // once the closure is complete, and before sweeping, because a dying referent may still
@@ -717,11 +759,18 @@ void Heap::reconcileWeakReferencesAtGCEnd()
 {
     CollectionScope collectionScope = this->collectionScope().value_or(CollectionScope::Full);
 
+    Vector<FunctionExecutable*> functionExecutables;
+    Vector<SymbolTable*> symbolTables;
+    {
+        Locker locker { m_cellsWithDeadWeakReferencesLock };
+        functionExecutables = std::exchange(m_functionExecutablesWithDeadWeakReferences, { });
+        symbolTables = std::exchange(m_symbolTablesWithDeadWeakReferences, { });
+    }
+
     {
         // Executables go before CodeBlock, since CodeBlock::reconcileWeakReferencesAtGCEnd looks at the owner executable's installed CodeBlock.
-
-        // FunctionExecutable requires all live instances to be processed, so iterate the whole space rather than a tracking set.
-        reconcileWeakReferencesInMarkedCells<FunctionExecutable>(functionExecutableSpaceAndSet.space, collectionScope);
+        for (auto* executable : functionExecutables)
+            executable->reconcileWeakReferencesAtGCEnd(vm(), collectionScope);
 
         reconcileWeakReferencesInMarkedCells<ProgramExecutable>(programExecutableSpaceAndSet.weakReconciliationSet, collectionScope);
         if (m_evalExecutableSpace)
@@ -730,10 +779,11 @@ void Heap::reconcileWeakReferencesAtGCEnd()
             reconcileWeakReferencesInMarkedCells<ModuleProgramExecutable>(m_moduleProgramExecutableSpace->weakReconciliationSet, collectionScope);
     }
 
-    reconcileWeakReferencesInMarkedCells<SymbolTable>(symbolTableSpace, collectionScope);
+    for (auto* symbolTable : symbolTables)
+        symbolTable->reconcileWeakReferencesAtGCEnd(vm(), collectionScope);
 
     forEachCodeBlockSpace(
-        [&] (auto& space) {
+        [&](auto& space) {
             this->reconcileWeakReferencesInMarkedCells<CodeBlock>(space.set, collectionScope);
         });
     if (collectionScope == CollectionScope::Full) {
@@ -744,7 +794,6 @@ void Heap::reconcileWeakReferencesAtGCEnd()
 #endif
     }
     reconcileWeakReferencesInMarkedCells<StructureRareData>(structureRareDataSpace, collectionScope);
-    reconcileWeakReferencesInMarkedCells<UnlinkedFunctionExecutable>(unlinkedFunctionExecutableSpaceAndSet.set, collectionScope);
     if (m_weakSetSpace)
         reconcileWeakReferencesInMarkedCells<JSWeakSet>(*m_weakSetSpace, collectionScope);
     if (m_weakMapSpace)

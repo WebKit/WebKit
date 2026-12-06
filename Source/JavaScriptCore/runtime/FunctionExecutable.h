@@ -276,6 +276,7 @@ public:
     TemplateObjectMap& ensureTemplateObjectMap(VM&);
 
     void reconcileWeakReferencesAtGCEnd(VM&, CollectionScope);
+    bool hasDeadWeakReferenceAtGCEnd(VM&);
 
     JSString* toString(JSGlobalObject*);
     JSString* asStringConcurrently() const

@@ -248,6 +248,10 @@ public:
     static size_t estimatedSize(JSCell*, VM&);
     static void destroy(JSCell*);
     void reconcileWeakReferencesAtGCEnd(VM&, CollectionScope);
+    // Runs on GC helper threads once marking has finished, with the world stopped and compiler threads suspended. Other
+    // CodeBlocks run it at the same time, so it must not write state they share except atomically. Must be followed by
+    // reconcileWeakReferencesAtGCEnd() in the same collection, which consumes its results.
+    void reconcileOwnDataAtGCEnd();
 
     void notifyLexicalBindingUpdate();
 
@@ -826,7 +830,24 @@ public:
     bool m_hasBeenCompiledWithFTL : 1;
     bool m_isJettisoned : 1;
 
-    bool m_visitChildrenSkippedDueToOldAge { false };
+    // A separate memory location from the bits above, which the mutator and compiler threads write while marking runs.
+    bool : 0;
+    bool m_visitChildrenSkippedDueToOldAge : 1 { false };
+private:
+    // Written and read only in the GC end phase.
+#if ASSERT_ENABLED
+    bool m_ownDataReconciledAtGCEnd : 1 { false };
+#endif
+    // True unless reconcileOwnDataAtGCEnd() proved there is no work, so a CodeBlock it skips still gets the full serial reconciliation.
+    bool m_callLinkInfosNeedReconciliationAtGCEnd : 1 { true };
+    bool m_llintGetByIdWatchpointsNeedReconciliationAtGCEnd : 1 { true };
+#if ENABLE(JIT)
+    bool m_jitInlineCachesNeedReconciliationAtGCEnd : 1 { true };
+#endif
+#if ENABLE(DFG_JIT)
+    bool m_recordedStatusesNeedReconciliationAtGCEnd : 1 { true };
+#endif
+public:
 
     // Internal methods for use by validation code. It would be private if it wasn't
     // for the fact that we use it from anonymous namespaces.
@@ -889,11 +910,16 @@ public:
     double optimizationThresholdScalingFactor() const;
 
 protected:
-    void reconcileLLIntInlineCachesAtGCEnd();
+    void reconcileLLIntMetadataAtGCEnd();
+    void reconcileLLIntGetByIdWatchpointsAtGCEnd();
+    bool llintGetByIdWatchpointsHaveDeadWeakReferenceAtGCEnd();
+    bool llintOrBaselineCallLinkInfosHaveDeadWeakReferenceAtGCEnd();
 #if ENABLE(JIT)
     void reconcileJITInlineCachesAtGCEnd();
+    bool jitInlineCachesHaveDeadWeakReferenceAtGCEnd();
 #endif
 #if ENABLE(DFG_JIT)
+    bool recordedStatusesHaveStatusToRemoveAtGCEnd();
     void tallyFrequentExitSites();
     enum class OnlyCoverageExits : bool { No, Yes };
     bool hasOnlyExitedInOwnCode(OnlyCoverageExits);

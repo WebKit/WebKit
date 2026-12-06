@@ -1125,8 +1125,15 @@ inline PropertyOffset Structure::maxOffset() const
     uint16_t maxOffset = m_maxOffset;
     if (maxOffset == shortInvalidOffset)
         return invalidOffset;
-    if (maxOffset == useRareDataFlag)
-        return rareData()->m_maxOffset;
+    if (maxOffset == useRareDataFlag) {
+        // setMaxOffset() publishes the rare data before the flag, and concurrent markers and compiler
+        // threads read this. Re-load the flag so that the rare data load can depend on it.
+        Dependency dependency = Dependency::loadAndFence(&m_maxOffset, maxOffset);
+        if (maxOffset == useRareDataFlag)
+            return dependency.consume(this)->rareData()->m_maxOffset;
+        if (maxOffset == shortInvalidOffset)
+            return invalidOffset;
+    }
     return maxOffset;
 }
 
@@ -1150,8 +1157,14 @@ inline PropertyOffset Structure::transitionOffset() const
     uint16_t transitionOffset = m_transitionOffset;
     if (transitionOffset == shortInvalidOffset)
         return invalidOffset;
-    if (transitionOffset == useRareDataFlag)
-        return rareData()->m_transitionOffset;
+    if (transitionOffset == useRareDataFlag) {
+        // Same as maxOffset(): setTransitionOffset() publishes the rare data before the flag.
+        Dependency dependency = Dependency::loadAndFence(&m_transitionOffset, transitionOffset);
+        if (transitionOffset == useRareDataFlag)
+            return dependency.consume(this)->rareData()->m_transitionOffset;
+        if (transitionOffset == shortInvalidOffset)
+            return invalidOffset;
+    }
     return transitionOffset;
 }
 

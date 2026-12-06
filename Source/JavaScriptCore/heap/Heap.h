@@ -72,6 +72,7 @@ class GCDeferralContext;
 class EdenGCActivityCallback;
 class FastMallocAlignedMemoryAllocator;
 class FullGCActivityCallback;
+class FunctionExecutable;
 class GCActivityCallback;
 class GCAwareJITStubRoutine;
 class GigacageAlignedMemoryAllocator;
@@ -98,6 +99,7 @@ class SpaceTimeMutatorScheduler;
 class StopIfNecessaryTimer;
 class StructureAlignedMemoryAllocator;
 class SweepingScope;
+class SymbolTable;
 class VM;
 class WeakGCHashTable;
 struct CurrentThreadState;
@@ -617,7 +619,7 @@ public:
     
     uint64_t mutatorExecutionVersion() const { return m_mutatorExecutionVersion; }
 
-    
+
     JS_EXPORT_PRIVATE void addMarkingConstraint(std::unique_ptr<MarkingConstraint>);
     
     HeapVerifier* verifier() const LIFETIME_BOUND { return m_verifier.get(); }
@@ -740,6 +742,8 @@ private:
     void updateOldGenerationCellBytes(size_t bytesMarked) WTF_REQUIRES_CAPABILITY(conductorWithWorldStoppedRole);
     void endMarking() WTF_REQUIRES_CAPABILITY(conductorWithWorldStoppedRole);
     void verifyHeapAfterMarking() WTF_REQUIRES_CAPABILITY(conductorWithWorldStoppedRole);
+    void reconcileCodeBlockOwnDataInParallel() WTF_REQUIRES_CAPABILITY(conductorWithWorldStoppedRole);
+    void reconcileWeakReferencesInParallel() WTF_REQUIRES_CAPABILITY(conductorWithWorldStoppedRole);
     void pruneDeadReferences() WTF_REQUIRES_CAPABILITY(conductorWithWorldStoppedRole);
     void prepareForAllocation() WTF_REQUIRES_CAPABILITY(conductorWithWorldStoppedRole);
 
@@ -985,6 +989,10 @@ private:
     bool m_didDeferGCWork { false };
 
     uint64_t m_mutatorExecutionVersion { 0 };
+
+    Lock m_cellsWithDeadWeakReferencesLock;
+    Vector<FunctionExecutable*> m_functionExecutablesWithDeadWeakReferences WTF_GUARDED_BY_LOCK(m_cellsWithDeadWeakReferencesLock);
+    Vector<SymbolTable*> m_symbolTablesWithDeadWeakReferences WTF_GUARDED_BY_LOCK(m_cellsWithDeadWeakReferencesLock);
 
     MonotonicTime m_lastGCEndTime;
     MonotonicTime m_currentGCStartTime;

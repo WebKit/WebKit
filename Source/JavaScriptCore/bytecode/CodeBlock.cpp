@@ -1243,12 +1243,12 @@ void CodeBlock::visitChildren(Visitor& visitor)
         stronglyVisitWeakReferences(locker, visitor);
     }
 
-    // Update profiles from concurrent markers to reduce the cost of update at the GC end phase as its execution is serialized.
+    // Update profiles during concurrent marking so less is left for the end phase, which runs with the world stopped.
     if constexpr (std::is_same_v<Visitor, SlotVisitor>) {
         if (visitor.isFirstVisit() && JITCode::isBaselineCode(jitType()))
             updatePredictionsConcurrently();
     }
-    
+
     Heap::CodeBlockSpaceAndSet::setFor(*subspace()).add(this);
 }
 
@@ -1519,7 +1519,7 @@ void CodeBlock::determineLiveness(const ConcurrentJSLocker&, Visitor& visitor)
 template void CodeBlock::determineLiveness(const ConcurrentJSLocker&, AbstractSlotVisitor&);
 template void CodeBlock::determineLiveness(const ConcurrentJSLocker&, SlotVisitor&);
 
-void CodeBlock::reconcileLLIntInlineCachesAtGCEnd()
+void CodeBlock::reconcileLLIntMetadataAtGCEnd()
 {
     VM& vm = *m_vm;
 
@@ -1710,6 +1710,28 @@ void CodeBlock::reconcileLLIntInlineCachesAtGCEnd()
         m_metadata->forEach<OpGetFromScope>(handleGetPutFromScope);
         m_metadata->forEach<OpPutToScope>(handleGetPutFromScope);
     }
+}
+
+static bool isDeadLLIntGetByIdWatchpointEntry(VM& vm, const CodeBlock::StructureWatchpointMap::KeyValuePairType& pair)
+{
+    if (!vm.heap.isMarked(std::get<0>(pair.key).decode()))
+        return true;
+    return std::ranges::any_of(pair.value, [&](const LLIntPrototypeLoadAdaptiveStructureWatchpoint& watchpoint) {
+        return !watchpoint.key().isStillLive(vm);
+    });
+}
+
+bool CodeBlock::llintGetByIdWatchpointsHaveDeadWeakReferenceAtGCEnd()
+{
+    VM& vm = *m_vm;
+    return std::ranges::any_of(m_llintGetByIdWatchpointMap, [&](const auto& pair) {
+        return isDeadLLIntGetByIdWatchpointEntry(vm, pair);
+    });
+}
+
+void CodeBlock::reconcileLLIntGetByIdWatchpointsAtGCEnd()
+{
+    VM& vm = *m_vm;
 
     // We can't just remove all the sets when we clear the caches since we might have created a watchpoint set
     // then cleared the cache without GCing in between.
@@ -1761,14 +1783,8 @@ void CodeBlock::reconcileLLIntInlineCachesAtGCEnd()
             return true;
         };
 
-        if (!vm.heap.isMarked(std::get<0>(pair.key).decode()))
+        if (isDeadLLIntGetByIdWatchpointEntry(vm, pair))
             return clear();
-
-        for (const LLIntPrototypeLoadAdaptiveStructureWatchpoint& watchpoint : pair.value) {
-            if (!watchpoint.key().isStillLive(vm))
-                return clear();
-        }
-
         return false;
     });
 }
@@ -1795,35 +1811,114 @@ void CodeBlock::reconcileJITInlineCachesAtGCEnd()
         return IterationStatus::Continue;
     });
 }
+
+bool CodeBlock::jitInlineCachesHaveDeadWeakReferenceAtGCEnd()
+{
+    VM& vm = this->vm();
+#if ENABLE(DFG_JIT)
+    if (JSC::JITCode::isOptimizingJIT(jitType())) {
+        for (auto* callLinkInfo : m_jitCode->dfgCommon()->m_callLinkInfos) {
+            if (callLinkInfo->hasDeadWeakReferenceAtGCEnd(vm))
+                return true;
+        }
+        for (auto* callLinkInfo : m_jitCode->dfgCommon()->m_directCallLinkInfos) {
+            if (callLinkInfo->hasDeadWeakReferenceAtGCEnd(vm))
+                return true;
+        }
+        if (auto* jitData = dfgJITData()) {
+            for (auto& callLinkInfo : jitData->callLinkInfos()) {
+                if (callLinkInfo.hasDeadWeakReferenceAtGCEnd(vm))
+                    return true;
+            }
+        }
+    }
 #endif
+    bool result = false;
+    forEachPropertyInlineCache([&](PropertyInlineCache& propertyCache) {
+        if (propertyCache.hasDeadWeakReferenceAtGCEnd(vm)) {
+            result = true;
+            return IterationStatus::Done;
+        }
+        return IterationStatus::Continue;
+    });
+    return result;
+}
+#endif
+
+bool CodeBlock::llintOrBaselineCallLinkInfosHaveDeadWeakReferenceAtGCEnd()
+{
+    bool result = false;
+    forEachLLIntOrBaselineCallLinkInfo([&](DataOnlyCallLinkInfo& callLinkInfo) {
+        if (!result)
+            result = callLinkInfo.hasDeadWeakReferenceAtGCEnd(vm());
+    });
+    return result;
+}
+
+#if ENABLE(DFG_JIT)
+bool CodeBlock::recordedStatusesHaveStatusToRemoveAtGCEnd()
+{
+    auto* statuses = m_jitCode->dfgCommon()->recordedStatuses.get();
+    return statuses && statuses->hasStatusToRemove(vm());
+}
+#endif
+
+void CodeBlock::reconcileOwnDataAtGCEnd()
+{
+    ASSERT(vm().heap.isInPhase(CollectorPhase::End));
+    ASSERT(!m_ownDataReconciledAtGCEnd);
+    JITType type = jitType();
+    bool couldBeInterpreted = JITCode::couldBeInterpreted(type);
+    if (JITCode::isBaselineCode(type))
+        updateAllPredictions();
+    if (couldBeInterpreted)
+        reconcileLLIntMetadataAtGCEnd();
+    m_callLinkInfosNeedReconciliationAtGCEnd = couldBeInterpreted && llintOrBaselineCallLinkInfosHaveDeadWeakReferenceAtGCEnd();
+    m_llintGetByIdWatchpointsNeedReconciliationAtGCEnd = couldBeInterpreted && llintGetByIdWatchpointsHaveDeadWeakReferenceAtGCEnd();
+#if ENABLE(JIT)
+    m_jitInlineCachesNeedReconciliationAtGCEnd = JITCode::isJIT(type) && jitInlineCachesHaveDeadWeakReferenceAtGCEnd();
+#endif
+#if ENABLE(DFG_JIT)
+    m_recordedStatusesNeedReconciliationAtGCEnd = JITCode::isOptimizingJIT(type) && recordedStatusesHaveStatusToRemoveAtGCEnd();
+#endif
+#if ASSERT_ENABLED
+    m_ownDataReconciledAtGCEnd = true;
+#endif
+}
 
 void CodeBlock::reconcileWeakReferencesAtGCEnd(VM& vm, CollectionScope)
 {
-    UNUSED_PARAM(vm);
-
-    // Called for all live CodeBlocks.
-    // We do not need to call updateAllPredictions for DFG / FTL since the same thing happens in LLInt / Baseline CodeBlock for them.
-    if (JITCode::isBaselineCode(jitType()))
-        updateAllPredictions();
+#if ASSERT_ENABLED
+    ASSERT(m_ownDataReconciledAtGCEnd);
+    m_ownDataReconciledAtGCEnd = false;
+#endif
 
     if (JITCode::couldBeInterpreted(jitType())) {
-        reconcileLLIntInlineCachesAtGCEnd();
-        // If the CodeBlock is DFG or FTL, CallLinkInfo in metadata is not related.
-        forEachLLIntOrBaselineCallLinkInfo([&](DataOnlyCallLinkInfo& callLinkInfo) {
-            callLinkInfo.reconcileWeakReferencesAtGCEnd(vm);
-        });
+        if (m_llintGetByIdWatchpointsNeedReconciliationAtGCEnd)
+            reconcileLLIntGetByIdWatchpointsAtGCEnd();
+        else
+            ASSERT(!llintGetByIdWatchpointsHaveDeadWeakReferenceAtGCEnd());
+        if (m_callLinkInfosNeedReconciliationAtGCEnd) {
+            forEachLLIntOrBaselineCallLinkInfo([&](DataOnlyCallLinkInfo& callLinkInfo) {
+                callLinkInfo.reconcileWeakReferencesAtGCEnd(vm);
+            });
+        } else
+            ASSERT(!llintOrBaselineCallLinkInfosHaveDeadWeakReferenceAtGCEnd());
     }
 
 #if ENABLE(JIT)
-    if (!!jitCode())
+    if (m_jitInlineCachesNeedReconciliationAtGCEnd)
         reconcileJITInlineCachesAtGCEnd();
+    else
+        ASSERT(!JITCode::isJIT(jitType()) || !jitInlineCachesHaveDeadWeakReferenceAtGCEnd());
 #endif
 
 #if ENABLE(DFG_JIT)
     if (JSC::JITCode::isOptimizingJIT(jitType())) {
-        DFG::CommonData* dfgCommon = m_jitCode->dfgCommon();
-        if (auto* statuses = dfgCommon->recordedStatuses.get())
-            statuses->reconcileWeakReferences(vm);
+        if (m_recordedStatusesNeedReconciliationAtGCEnd)
+            m_jitCode->dfgCommon()->recordedStatuses->reconcileWeakReferences(vm);
+        else
+            ASSERT(!recordedStatusesHaveStatusToRemoveAtGCEnd());
 
         if (auto* jitData = dfgJITData())
             jitData->reconcileWeakReferencesAtGCEnd();
@@ -1870,6 +1965,15 @@ void CodeBlock::reconcileWeakReferencesAtGCEnd(VM& vm, CollectionScope)
     updateActivity();
 
     Heap::CodeBlockSpaceAndSet::setFor(*subspace()).remove(this);
+
+    m_callLinkInfosNeedReconciliationAtGCEnd = true;
+    m_llintGetByIdWatchpointsNeedReconciliationAtGCEnd = true;
+#if ENABLE(JIT)
+    m_jitInlineCachesNeedReconciliationAtGCEnd = true;
+#endif
+#if ENABLE(DFG_JIT)
+    m_recordedStatusesNeedReconciliationAtGCEnd = true;
+#endif
 
     // In CodeBlock::shouldVisitStrongly() we may have decided to skip visiting this
     // codeBlock. By the time we get here, we're done with the verifier GC. So, let's
@@ -3061,7 +3165,7 @@ void CodeBlock::updateAllArrayAllocationProfilePredictions()
 void CodeBlock::updateAllPredictions()
 {
     updatePredictionsConcurrently();
-    // This reads Butterfly from JSObject to obtain vectorLength, which can be safe only from the main thread.
+    // This reads a butterfly's vector length, which is safe only from the mutator or while the world is stopped.
     updateAllArrayAllocationProfilePredictions();
 }
 

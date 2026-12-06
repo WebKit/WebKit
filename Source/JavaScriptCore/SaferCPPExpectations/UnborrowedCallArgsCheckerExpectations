@@ -61,7 +61,6 @@ dfg/DFGValidate.cpp
 ftl/FTLLink.cpp
 ftl/FTLLowerDFGToB3.cpp
 ftl/FTLOSRExit.cpp
-heap/GCIncomingRefCountedInlines.h
 heap/GCIncomingRefCountedSetInlines.h
 heap/HeapSnapshotBuilder.cpp
 heap/MarkingConstraintSolver.cpp

@@ -407,19 +407,38 @@ void RepatchingPropertyInlineCache::visitBufferedStructures(Visitor& visitor)
         });
 }
 
+static bool isDeadBufferedStructure(VM& vm, StructureID structureID)
+{
+    return !vm.heap.isMarked(structureID.decode());
+}
+
+static bool isDeadBufferedStructure(VM& vm, const std::tuple<StructureID, CacheableIdentifier>& entry)
+{
+    return isDeadBufferedStructure(vm, std::get<0>(entry));
+}
+
+bool RepatchingPropertyInlineCache::hasDeadBufferedStructure(VM& vm) const
+{
+    Locker locker { m_bufferedStructuresLock };
+    return WTF::switchOn(m_bufferedStructures,
+        [&](std::monostate) {
+            return false;
+        },
+        [&](const auto& structures) {
+            return std::ranges::any_of(structures, [&](const auto& entry) {
+                return isDeadBufferedStructure(vm, entry);
+            });
+        });
+}
+
 void RepatchingPropertyInlineCache::pruneDeadBufferedStructures(VM& vm)
 {
     Locker locker { m_bufferedStructuresLock };
     WTF::switchOn(m_bufferedStructures,
         [&](std::monostate) { },
-        [&](Vector<StructureID>& structures) {
-            structures.removeAllMatching([&](StructureID structureID) {
-                return !vm.heap.isMarked(structureID.decode());
-            });
-        },
-        [&](Vector<std::tuple<StructureID, CacheableIdentifier>>& structures) {
-            structures.removeAllMatching([&](auto& tuple) {
-                return !vm.heap.isMarked(std::get<0>(tuple).decode());
+        [&](auto& structures) {
+            structures.removeAllMatching([&](const auto& entry) {
+                return isDeadBufferedStructure(vm, entry);
             });
         });
 }
@@ -478,6 +497,29 @@ void PropertyInlineCache::reconcileWeakReferencesAtGCEnd(const ConcurrentJSLocke
 
     reset(locker, codeBlock);
     resetByGC = true;
+}
+
+bool PropertyInlineCache::hasDeadWeakReferenceAtGCEnd(VM& vm) const
+{
+    if (Structure* structure = inlineAccessBaseStructure(); structure && !vm.heap.isMarked(structure))
+        return true;
+
+    if (auto* handlerIC = dynamicDowncast<HandlerPropertyInlineCache>(*this)) {
+        if (handlerIC->m_inlinedHandler && handlerIC->m_inlinedHandler->hasDeadWeakReferenceAtGCEnd(vm))
+            return true;
+    }
+    for (auto* cursor = m_handler.get(); cursor; cursor = cursor->next()) {
+        if (cursor->hasDeadWeakReferenceAtGCEnd(vm))
+            return true;
+    }
+
+    if (auto* repatchingIC = dynamicDowncast<RepatchingPropertyInlineCache>(*this)) {
+        if (repatchingIC->hasDeadBufferedStructure(vm))
+            return true;
+        if (repatchingIC->m_stub && !repatchingIC->m_stub->isStillLive(vm))
+            return true;
+    }
+    return false;
 }
 
 template<typename Visitor>
