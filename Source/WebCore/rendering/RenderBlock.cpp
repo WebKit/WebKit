@@ -256,9 +256,6 @@ void RenderBlock::styleDidChange(Style::Difference diff, const Style::ComputedSt
 {
     RenderBox::styleDidChange(diff, oldStyle);
 
-    if (oldStyle)
-        adjustFragmentedFlowStateOnContainingBlockChangeIfNeeded(*oldStyle, protect(style()));
-
     propagateStyleToAnonymousChildren(StylePropagationType::BlockAndRubyChildren);
 }
 

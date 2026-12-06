@@ -563,6 +563,7 @@ void RenderElement::initializeStyle()
     StyleChangeInvalidation styleChangeInvalidation { *this, Style::DifferenceResult::NewStyle };
     styleChangeInvalidation.invalidateBeforeChange(protect(style()));
     m_hasInitializedStyle = true;
+    updateFromStyle();
     LayoutIntegration::BoxTreeUpdater::updateFirstLineStyleState(*this);
     styleDidChange(Style::DifferenceResult::NewStyle, nullptr);
     styleChangeInvalidation.invalidateAfterChange(nullptr);
@@ -616,6 +617,7 @@ UniqueRef<Style::ComputedStyle> RenderElement::setStyle(UniqueRef<Style::Compute
     StyleChangeInvalidation styleChangeInvalidation { *this, diff };
     styleChangeInvalidation.invalidateBeforeChange(style);
     auto oldStyle = mutableStyle().replace(WTF::move(style));
+    updateFromStyle();
     bool detachedFromParent = !parent();
     // Also on equal style changes, since the first-line style of an inline box can change with them. Text reads it below.
     LayoutIntegration::BoxTreeUpdater::updateFirstLineStyleState(*this);
