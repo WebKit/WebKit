@@ -1,0 +1,24 @@
+<!DOCTYPE html><!-- webkit-test-runner [ HTMLEnhancedSelectAlwaysCloneOptionsIntoSelectedContent=true HTMLEnhancedSelectMultipleAndListBoxEnabled=false ]-->
+
+<title>Check that HTMLEnhancedSelectAlwaysCloneOptionsIntoSelectedContent doesn't do anything if HTMLEnhancedSelectMultipleAndListBoxEnabled is disabled</title>
+
+<script src="../../../../resources/testharness.js"></script>
+<script src="../../../../resources/testharnessreport.js"></script>
+
+<select id="select">
+  <button id="button">
+    <selectedcontent id="selectedcontent"></selectedcontent>
+  </button>
+  <option>one</option>
+  <option>two</option>
+  <option>three</option>
+</select>
+
+<script>
+  test(() => {
+    assert_equals(selectedcontent.textContent, 'one', 'selectedcontent should initially be one.');
+
+    select.value = 'two';
+    assert_equals(selectedcontent.textContent, 'two', 'selectedcontent should be kept up to date.');
+  }, "<option>s in a singular <select> are not cloned to <selectedcontent> when HTMLEnhancedSelectAlwaysCloneOptionsIntoSelectedContent is enabled but HTMLEnhancedSelectMultipleAndListBoxEnabled is disabled")
+</script>

@@ -63,7 +63,7 @@ auto HTMLSelectedContentElement::insertionSteps(InsertionType insertionType, Con
     RefPtr select = recalculateDisabledness();
 
     if (insertionType.connectedToDocument) {
-        if (!m_isDisabled && select && !select->multiple())
+        if (!m_isDisabled && select && !select->shouldCloneOptionsToSelectedContent())
             select->queueSelectedContentUpdate();
         return NeedsPostConnectionSteps::Yes;
     }
@@ -76,7 +76,7 @@ void HTMLSelectedContentElement::postConnectionSteps()
     if (!select || !select->updatesSelectedContent())
         return;
 
-    if (select->multiple()) {
+    if (select->shouldCloneOptionsToSelectedContent()) {
         if (!m_isDisabled)
             select->cloneOptionsIntoSelectedContent(*this);
         return;
