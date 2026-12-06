@@ -551,6 +551,13 @@ void RenderBox::styleDidChange(Style::Difference diff, const Style::ComputedStyl
         updateShapeOutsideInfoAfterStyleChange(newStyle, oldStyle, diff);
     updateGridPositionAfterStyleChange(newStyle, oldStyle);
 
+    if (isOutOfFlowPositioned() && oldStyle && oldStyle->originalDisplay().isBlockType() != style().originalDisplay().isBlockType()) {
+        if (CheckedPtr ancestor = RenderObject::containingBlockForPositionType(PositionType::Static, *this)) {
+            ancestor->setNeedsLayout();
+            ancestor->setOutOfFlowChildNeedsStaticPositionLayout();
+        }
+    }
+
     if (oldStyle && oldStyle->hasOutOfFlowPosition() != style().hasOutOfFlowPosition()) {
         clearGridAreaContentSize();
         // Absolutely positioned children of a flex/grid box are out-of-flow, and thus, not flex/grid items. This means that we need to clear

@@ -1264,13 +1264,6 @@ void RenderElement::styleDidChange(Style::Difference diff, const Style::Computed
             descendant->setNeedsLayout(MarkingBehavior::OnlyThis);
     }
 
-    if (isOutOfFlowPositioned() && oldStyle && oldStyle->originalDisplay().isBlockType() != style().originalDisplay().isBlockType()) {
-        if (CheckedPtr ancestor = RenderObject::containingBlockForPositionType(PositionType::Static, *this)) {
-            ancestor->setNeedsLayout();
-            ancestor->setOutOfFlowChildNeedsStaticPositionLayout();
-        }
-    }
-
     // Don't check for repaint here; we need to wait until the layer has been
     // updated by subclasses before we know if we have to repaint (in setStyle()).
 
