@@ -2004,7 +2004,7 @@ void WebProcessProxy::processDidTerminateOrFailedToLaunch(ProcessTerminationReas
     shutDown();
 
     // FIXME: Perhaps this should consider ProcessTerminationReasons ExceededMemoryLimit, ExceededCPULimit, Unresponsive as well.
-    if (pages.size() == 1 && reason == ProcessTerminationReason::Crash) {
+    if (pages.size() == 1 && (reason == ProcessTerminationReason::Crash || reason == ProcessTerminationReason::InvalidMessageToUIProcess)) {
         auto& page = pages[0];
         auto domain = PublicSuffixStore::singleton().topPrivatelyControlledDomain(URL({ }, page->currentURL()).host());
         if (!domain.isEmpty())
@@ -2060,12 +2060,7 @@ void WebProcessProxy::didReceiveInvalidMessage(IPC::Connection& connection, IPC:
 
     WebProcessPool::didReceiveInvalidMessage(messageName);
 
-    // Terminate the WebContent process.
-    terminate(messageName);
-
-    // Since we've invalidated the connection we'll never get a IPC::Connection::Client::didClose
-    // callback so we'll explicitly call it here instead.
-    didClose(connection);
+    requestTermination(ProcessTerminationReason::InvalidMessageToUIProcess, messageName);
 }
 
 void WebProcessProxy::didBecomeUnresponsive()

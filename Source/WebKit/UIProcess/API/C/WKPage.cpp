@@ -2340,6 +2340,30 @@ void WKPageSetPageUIClient(WKPageRef pageRef, const WKPageUIClientBase* wkClient
     protect(toImpl(pageRef))->setUIClient(makeUnique<UIClient>(wkClient));
 }
 
+static bool isInvalidMessageTermination(WebKit::ProcessTerminationReason reason)
+{
+    switch (reason) {
+    case WebKit::ProcessTerminationReason::RequestedByNetworkProcess:
+    case WebKit::ProcessTerminationReason::RequestedByGPUProcess:
+    case WebKit::ProcessTerminationReason::RequestedByModelProcess:
+    case WebKit::ProcessTerminationReason::InvalidMessageToUIProcess:
+        return true;
+    case WebKit::ProcessTerminationReason::ExceededMemoryLimit:
+    case WebKit::ProcessTerminationReason::ExceededCPULimit:
+    case WebKit::ProcessTerminationReason::RequestedByClient:
+    case WebKit::ProcessTerminationReason::IdleExit:
+    case WebKit::ProcessTerminationReason::Unresponsive:
+    case WebKit::ProcessTerminationReason::Crash:
+    case WebKit::ProcessTerminationReason::ExceededProcessCountLimit:
+    case WebKit::ProcessTerminationReason::NavigationSwap:
+    case WebKit::ProcessTerminationReason::GPUProcessCrashedTooManyTimes:
+    case WebKit::ProcessTerminationReason::ModelProcessCrashedTooManyTimes:
+    case WebKit::ProcessTerminationReason::NonMainFrameWebContentProcessCrash:
+        break;
+    }
+    return false;
+}
+
 void WKPageSetPageNavigationClient(WKPageRef pageRef, const WKPageNavigationClientBase* wkClient)
 {
     CRASH_IF_SUSPENDED;
@@ -2445,7 +2469,7 @@ void WKPageSetPageNavigationClient(WKPageRef pageRef, const WKPageNavigationClie
         bool processDidTerminate(WebPageProxy& page, ProcessID processID, WebKit::ProcessTerminationReason reason) override
         {
             if (m_client.webProcessDidTerminateWithProcessID) {
-                m_client.webProcessDidTerminateWithProcessID(toAPI(&page), processID, toAPI(reason), m_client.base.clientInfo);
+                m_client.webProcessDidTerminateWithProcessID(toAPI(&page), processID, isInvalidMessageTermination(reason) ? kWKProcessTerminationReasonInvalidMessage : toAPI(reason), m_client.base.clientInfo);
                 return true;
             }
 
