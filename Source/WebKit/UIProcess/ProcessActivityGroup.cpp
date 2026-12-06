@@ -27,6 +27,7 @@
 #include "ProcessActivityGroup.h"
 
 #include "WebProcessProxy.h"
+#include <algorithm>
 
 namespace WebKit {
 
@@ -53,6 +54,7 @@ ProcessActivityGroup::ProcessActivityGroup(ProcessActivityGroupContext& context,
 
     context.addProcessActivityGroup(*this);
 
+    m_startTime = MonotonicTime::now();
     if (m_timeout)
         m_timer.startOneShot(*m_timeout);
 }
@@ -81,6 +83,33 @@ void ProcessActivityGroup::addActivityForTarget(WebProcessProxy& target)
     if (auto it = m_activities.find(identifier); it != m_activities.end() && it->value->isValid())
         return;
     m_activities.set(identifier, createActivity(target));
+}
+
+bool ProcessActivityGroup::isValid() const
+{
+    if (m_activities.isEmpty())
+        return false;
+    return std::ranges::all_of(m_activities.values(), [](auto& activity) {
+        return activity->isValid();
+    });
+}
+
+void ProcessActivityGroup::setTimeout(Seconds timeout)
+{
+    if (!m_timeout || *m_timeout == timeout)
+        return;
+
+    m_timeout = timeout;
+    if (!m_timer.isActive())
+        return;
+
+    Seconds elapsed = MonotonicTime::now() - m_startTime;
+    if (elapsed >= timeout) {
+        m_timer.stop();
+        activityTimedOut();
+        return;
+    }
+    m_timer.startOneShot(timeout - elapsed);
 }
 
 void ProcessActivityGroup::updateTargets(const Vector<Ref<WebProcessProxy>>& targets)

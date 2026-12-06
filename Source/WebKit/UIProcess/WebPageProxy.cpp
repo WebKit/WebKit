@@ -207,7 +207,6 @@
 #include "WebPreferences.h"
 #include "WebPreferencesKeys.h"
 #include "WebProcess.h"
-#include "WebProcessActivityState.h"
 #include "WebProcessMessages.h"
 #include "WebProcessPool.h"
 #include "WebProcessProxy.h"
@@ -678,222 +677,175 @@ Ref<WebPageProxy> WebPageProxy::create(PageClient& pageClient, WebProcessProxy& 
     return adoptRef(*new WebPageProxy(pageClient, process, WTF::move(configuration)));
 }
 
+static bool isValidActivityGroup(const RefPtr<ProcessActivityGroup>& activityGroup)
+{
+    return activityGroup && activityGroup->isValid();
+}
+
 void WebPageProxy::takeVisibleActivity()
 {
-    m_mainFrameProcessActivityState->takeVisibleActivity();
-    protect(browsingContextGroup())->forEachRemotePage(*this, [](auto& remotePageProxy) {
-        remotePageProxy.processActivityState().takeVisibleActivity();
-    });
+    internals().visibleActivity = internals().foregroundProcessActivityGroup("View is visible"_s);
+#if ENABLE(WEB_PROCESS_SUSPENSION_DELAY)
+    internals().wasRecentlyVisibleActivity = nullptr;
+#endif
 }
 
 void WebPageProxy::takeAudibleActivity()
 {
-    m_mainFrameProcessActivityState->takeAudibleActivity();
-    protect(browsingContextGroup())->forEachRemotePage(*this, [](auto& remotePageProxy) {
-        remotePageProxy.processActivityState().takeAudibleActivity();
-    });
+    internals().audibleActivity = internals().foregroundProcessActivityGroup("View is playing audio"_s);
 }
 
 void WebPageProxy::takeCapturingActivity()
 {
-    m_mainFrameProcessActivityState->takeCapturingActivity();
-    protect(browsingContextGroup())->forEachRemotePage(*this, [](auto& remotePageProxy) {
-        remotePageProxy.processActivityState().takeCapturingActivity();
-    });
+    internals().capturingActivity = internals().foregroundProcessActivityGroup("View is capturing media"_s);
 }
 
-void WebPageProxy::takeMutedCaptureAssertion()
+void WebPageProxy::takeMutedCaptureActivity()
 {
-    m_mainFrameProcessActivityState->takeMutedCaptureAssertion();
-    protect(browsingContextGroup())->forEachRemotePage(*this, [](auto& remotePageProxy) {
-        remotePageProxy.processActivityState().takeMutedCaptureAssertion();
-    });
+    internals().mutedCaptureActivity = internals().backgroundProcessActivityGroup("Muted media capture"_s);
 }
 
 void WebPageProxy::takeNetworkActivity()
 {
-    m_mainFrameProcessActivityState->takeNetworkActivity();
-    protect(browsingContextGroup())->forEachRemotePage(*this, [](auto& remotePageProxy) {
-        remotePageProxy.processActivityState().takeNetworkActivity();
-    });
+    WEBPAGEPROXY_RELEASE_LOG(ProcessSuspension, "takeNetworkActivity:");
+    internals().networkActivity = internals().backgroundProcessActivityGroup("Page Load"_s);
 }
 
 #if ENABLE(WEB_PROCESS_SUSPENSION_DELAY)
 void WebPageProxy::takeAccessibilityActivityWhenInWindow()
 {
-    m_mainFrameProcessActivityState->takeAccessibilityActivityWhenInWindow();
-    protect(browsingContextGroup())->forEachRemotePage(*this, [](auto& remotePageProxy) {
-        remotePageProxy.processActivityState().takeAccessibilityActivityWhenInWindow();
-    });
+    internals().takeAccessibilityActivityWhenInWindow = true;
+    if (isInWindow() && !isValidActivityGroup(internals().accessibilityActivity))
+        internals().accessibilityActivity = internals().backgroundProcessActivityGroup("Remote AX element"_s);
 }
 
 bool WebPageProxy::hasAccessibilityActivityForTesting()
 {
-    if (!m_mainFrameProcessActivityState->hasAccessibilityActivityForTesting())
-        return false;
-
-    bool result = true;
-    protect(browsingContextGroup())->forEachRemotePage(*this, [&result](auto& remotePageProxy) {
-        result = result || remotePageProxy.processActivityState().hasAccessibilityActivityForTesting();
-    });
-
-    return result;
+    return isValidActivityGroup(internals().accessibilityActivity);
 }
 #endif
 
 void WebPageProxy::resetActivityState()
 {
-    m_mainFrameProcessActivityState->reset();
-    protect(browsingContextGroup())->forEachRemotePage(*this, [](auto& remotePageProxy) {
-        remotePageProxy.processActivityState().reset();
-    });
+    internals().visibleActivity = nullptr;
+#if ENABLE(WEB_PROCESS_SUSPENSION_DELAY)
+    internals().wasRecentlyVisibleActivity = nullptr;
+#endif
+    internals().audibleActivity = nullptr;
+    internals().capturingActivity = nullptr;
+    internals().mutedCaptureActivity = nullptr;
+#if PLATFORM(IOS_FAMILY)
+    internals().openingAppLinkActivity = nullptr;
+#endif
 }
 
 void WebPageProxy::dropVisibleActivity()
 {
-    m_mainFrameProcessActivityState->dropVisibleActivity();
-    protect(browsingContextGroup())->forEachRemotePage(*this, [](auto& remotePageProxy) {
-        remotePageProxy.processActivityState().dropVisibleActivity();
-    });
+    RefPtr visibleActivity = std::exchange(internals().visibleActivity, nullptr);
+#if ENABLE(WEB_PROCESS_SUSPENSION_DELAY)
+    // Do not wake processes if the visible activity was already invalidated (e.g. by the CPU limit).
+    if (!isValidActivityGroup(visibleActivity))
+        return;
+    if (WTF::numberOfProcessorCores() > 4)
+        internals().wasRecentlyVisibleActivity = internals().backgroundProcessActivityGroup("View was recently visible"_s, webProcessSuspensionDelay());
+    else
+        internals().wasRecentlyVisibleActivity = internals().foregroundProcessActivityGroup("View was recently visible"_s, webProcessSuspensionDelay());
+#else
+    UNUSED_VARIABLE(visibleActivity);
+#endif
 }
 
 void WebPageProxy::dropAudibleActivity()
 {
-    m_mainFrameProcessActivityState->dropAudibleActivity();
-    protect(browsingContextGroup())->forEachRemotePage(*this, [](auto& remotePageProxy) {
-        remotePageProxy.processActivityState().dropAudibleActivity();
-    });
+    internals().audibleActivity = nullptr;
 }
 
 void WebPageProxy::dropCapturingActivity()
 {
-    m_mainFrameProcessActivityState->dropCapturingActivity();
-    protect(browsingContextGroup())->forEachRemotePage(*this, [](auto& remotePageProxy) {
-        remotePageProxy.processActivityState().dropCapturingActivity();
-    });
+    internals().capturingActivity = nullptr;
 }
 
-void WebPageProxy::dropMutedCaptureAssertion()
+void WebPageProxy::dropMutedCaptureActivity()
 {
-    m_mainFrameProcessActivityState->dropMutedCaptureAssertion();
-    protect(browsingContextGroup())->forEachRemotePage(*this, [](auto& remotePageProxy) {
-        remotePageProxy.processActivityState().dropMutedCaptureAssertion();
-    });
+    internals().mutedCaptureActivity = nullptr;
 }
 
 void WebPageProxy::dropNetworkActivity()
 {
-    m_mainFrameProcessActivityState->dropNetworkActivity();
-    protect(browsingContextGroup())->forEachRemotePage(*this, [](auto& remotePageProxy) {
-        remotePageProxy.processActivityState().dropNetworkActivity();
-    });
+    internals().networkActivity = nullptr;
+}
+
+bool WebPageProxy::isActivityTarget(const WebProcessProxy& process) const
+{
+    return &process == &siteIsolatedProcess() || protect(browsingContextGroup())->remotePageInProcess(*this, process);
 }
 
 bool WebPageProxy::hasValidVisibleActivity() const
 {
-    bool hasValidVisibleActivity = hasValidMainFrameVisibleActivity();
-    protect(browsingContextGroup())->forEachRemotePage(*this, [&](auto& remotePageProxy) {
-        hasValidVisibleActivity &= remotePageProxy.processActivityState().hasValidVisibleActivity();
-    });
-    return hasValidVisibleActivity;
+    return isValidActivityGroup(internals().visibleActivity);
 }
 
 bool WebPageProxy::hasValidAudibleActivity() const
 {
-    bool hasValidAudibleActivity = hasValidMainFrameAudibleActivity();
-    protect(browsingContextGroup())->forEachRemotePage(*this, [&](auto& remotePageProxy) {
-        hasValidAudibleActivity &= remotePageProxy.processActivityState().hasValidAudibleActivity();
-    });
-    return hasValidAudibleActivity;
+    return isValidActivityGroup(internals().audibleActivity);
 }
 
 bool WebPageProxy::hasValidCapturingActivity() const
 {
-    bool hasValidCapturingActivity = hasValidMainFrameCapturingActivity();
-    protect(browsingContextGroup())->forEachRemotePage(*this, [&](auto& remotePageProxy) {
-        hasValidCapturingActivity &= remotePageProxy.processActivityState().hasValidCapturingActivity();
-    });
-    return hasValidCapturingActivity;
+    return isValidActivityGroup(internals().capturingActivity);
 }
 
-bool WebPageProxy::hasValidMutedCaptureAssertion() const
+bool WebPageProxy::hasValidMutedCaptureActivity() const
 {
-    bool hasValidMutedCaptureAssertion = hasValidMainFrameMutedCaptureAssertion();
-    protect(browsingContextGroup())->forEachRemotePage(*this, [&](auto& remotePageProxy) {
-        hasValidMutedCaptureAssertion &= remotePageProxy.processActivityState().hasValidMutedCaptureAssertion();
-    });
-    return hasValidMutedCaptureAssertion;
+    return isValidActivityGroup(internals().mutedCaptureActivity);
 }
 
 bool WebPageProxy::hasValidNetworkActivity() const
 {
-    bool hasValidNetworkActivity = m_mainFrameProcessActivityState->hasValidNetworkActivity();
-    protect(browsingContextGroup())->forEachRemotePage(*this, [&](auto& remotePageProxy) {
-        hasValidNetworkActivity &= remotePageProxy.processActivityState().hasValidNetworkActivity();
-    });
-    return hasValidNetworkActivity;
+    return isValidActivityGroup(internals().networkActivity);
 }
 
-bool WebPageProxy::hasValidMainFrameVisibleActivity() const
+bool WebPageProxy::hasNetworkActivityInProcessForTesting(const WebProcessProxy& process) const
 {
-    return m_mainFrameProcessActivityState->hasValidVisibleActivity();
-}
-
-bool WebPageProxy::hasValidMainFrameAudibleActivity() const
-{
-    return m_mainFrameProcessActivityState->hasValidAudibleActivity();
-}
-
-bool WebPageProxy::hasValidMainFrameCapturingActivity() const
-{
-    return m_mainFrameProcessActivityState->hasValidCapturingActivity();
-}
-
-bool WebPageProxy::hasValidMainFrameMutedCaptureAssertion() const
-{
-    return m_mainFrameProcessActivityState->hasValidMutedCaptureAssertion();
-}
-
-bool WebPageProxy::hasValidMainFrameNetworkActivity() const
-{
-    return m_mainFrameProcessActivityState->hasValidNetworkActivity();
+    RefPtr networkActivity = internals().networkActivity;
+    return networkActivity && networkActivity->hasActivityForProcess(process.coreProcessIdentifier());
 }
 
 #if PLATFORM(IOS_FAMILY)
 void WebPageProxy::takeOpeningAppLinkActivity()
 {
-    m_mainFrameProcessActivityState->takeOpeningAppLinkActivity();
-    protect(browsingContextGroup())->forEachRemotePage(*this, [](auto& remotePageProxy) {
-        remotePageProxy.processActivityState().takeOpeningAppLinkActivity();
-    });
+    internals().openingAppLinkActivity = internals().backgroundProcessActivityGroup("Opening AppLink"_s);
 }
 
 void WebPageProxy::dropOpeningAppLinkActivity()
 {
-    m_mainFrameProcessActivityState->dropOpeningAppLinkActivity();
-    protect(browsingContextGroup())->forEachRemotePage(*this, [](auto& remotePageProxy) {
-        remotePageProxy.processActivityState().dropOpeningAppLinkActivity();
-    });
+    internals().openingAppLinkActivity = nullptr;
 }
 
 bool WebPageProxy::hasValidOpeningAppLinkActivity() const
 {
-    bool hasValidOpeningAppLinkActivity = m_mainFrameProcessActivityState->hasValidOpeningAppLinkActivity();
-    protect(browsingContextGroup())->forEachRemotePage(*this, [&](auto& remotePageProxy) {
-        hasValidOpeningAppLinkActivity &= remotePageProxy.processActivityState().hasValidOpeningAppLinkActivity();
-    });
-    return hasValidOpeningAppLinkActivity;
+    return isValidActivityGroup(internals().openingAppLinkActivity);
 }
 #endif
 
 #if ENABLE(WEB_PROCESS_SUSPENSION_DELAY)
 
+Seconds WebPageProxy::webProcessSuspensionDelay() const
+{
+    if (RefPtr processPool = protect(legacyMainFrameProcess())->processPoolIfExists())
+        return processPool->webProcessSuspensionDelay();
+    return WebProcessPool::defaultWebProcessSuspensionDelay();
+}
+
+bool WebPageProxy::hasRecentlyVisibleActivity() const
+{
+    return isValidActivityGroup(internals().wasRecentlyVisibleActivity);
+}
+
 void WebPageProxy::updateWebProcessSuspensionDelay()
 {
-    m_mainFrameProcessActivityState->updateWebProcessSuspensionDelay();
-    protect(browsingContextGroup())->forEachRemotePage(*this, [](auto& remotePageProxy) {
-        remotePageProxy.processActivityState().updateWebProcessSuspensionDelay();
-    });
+    if (RefPtr wasRecentlyVisibleActivity = internals().wasRecentlyVisibleActivity)
+        wasRecentlyVisibleActivity->setTimeout(webProcessSuspensionDelay());
 }
 
 #endif
@@ -1004,7 +956,6 @@ WebPageProxy::WebPageProxy(PageClient& pageClient, WebProcessProxy& process, Ref
 #if ENABLE(FULLSCREEN_API)
     , m_fullscreenClient(makeUnique<API::FullscreenClient>())
 #endif
-    , m_mainFrameProcessActivityState(makeUniqueRef<WebProcessActivityState>(*this))
     , m_initialCapitalizationEnabled(configuration->initialCapitalizationEnabled())
     , m_cpuLimit(configuration->cpuLimit())
     , m_backForwardList(WebBackForwardListWrapper::create(*this))
@@ -2267,6 +2218,11 @@ void WebPageProxy::close()
     resetActivityState();
     internals().audibleActivityTimer.stop();
     internals().remotePageWasRemovedTimer.stop();
+#if ENABLE(WEB_PROCESS_SUSPENSION_DELAY)
+    internals().accessibilityActivity = nullptr;
+#endif
+    internals().networkActivity = nullptr;
+    internals().textExtractionActivity = nullptr;
     internals().pageAllowedToRunInTheBackgroundActivityDueToTitleChanges = nullptr;
     internals().pageAllowedToRunInTheBackgroundActivityDueToNotifications = nullptr;
 
@@ -4045,10 +4001,7 @@ void WebPageProxy::viewDidLeaveWindow()
 #endif
 
 #if ENABLE(WEB_PROCESS_SUSPENSION_DELAY)
-    m_mainFrameProcessActivityState->viewDidLeaveWindow();
-    protect(browsingContextGroup())->forEachRemotePage(*this, [](auto& remotePageProxy) {
-        remotePageProxy.processActivityState().viewDidLeaveWindow();
-    });
+    internals().accessibilityActivity = nullptr;
 #endif
 }
 
@@ -4059,10 +4012,8 @@ void WebPageProxy::viewDidEnterWindow()
 #endif
 
 #if ENABLE(WEB_PROCESS_SUSPENSION_DELAY)
-    m_mainFrameProcessActivityState->viewDidEnterWindow();
-    protect(browsingContextGroup())->forEachRemotePage(*this, [](auto& remotePageProxy) {
-        remotePageProxy.processActivityState().viewDidEnterWindow();
-    });
+    if (internals().takeAccessibilityActivityWhenInWindow && !isValidActivityGroup(internals().accessibilityActivity))
+        internals().accessibilityActivity = internals().backgroundProcessActivityGroup("Remote AX element"_s);
 #endif
 }
 
@@ -4249,11 +4200,13 @@ void WebPageProxy::updateThrottleState()
     bool hasMutedCapture = internals().mediaState.containsAny(MediaProducer::MutedCaptureMask);
 
     if (!isCapturingMedia && hasMutedCapture) {
-        WEBPAGEPROXY_RELEASE_LOG(ProcessSuspension, "updateThrottleState: taking a web process background assertion for muted media capture");
-        takeMutedCaptureAssertion();
-    } else if (hasValidMutedCaptureAssertion()) {
-        WEBPAGEPROXY_RELEASE_LOG(ProcessSuspension, "updateThrottleState: releasing a web process background assertion for muted media capture");
-        dropMutedCaptureAssertion();
+        if (!hasValidMutedCaptureActivity()) {
+            WEBPAGEPROXY_RELEASE_LOG(ProcessSuspension, "updateThrottleState: taking a background activity for muted media capture");
+            takeMutedCaptureActivity();
+        }
+    } else if (hasValidMutedCaptureActivity()) {
+        WEBPAGEPROXY_RELEASE_LOG(ProcessSuspension, "updateThrottleState: releasing the background activity for muted media capture");
+        dropMutedCaptureActivity();
     }
 
     if (isCapturingMedia) {
@@ -24004,24 +23957,6 @@ void WebPageProxy::updateCanShortCircuitHorizontalWheelEvents()
     m_canShortCircuitHorizontalWheelEvents = canShortCircuit;
 }
 
-void WebPageProxy::takeActivitiesOnRemotePage(RemotePageProxy& remotePage)
-{
-    if (hasValidMainFrameVisibleActivity())
-        remotePage.processActivityState().takeVisibleActivity();
-
-    if (hasValidMainFrameAudibleActivity())
-        remotePage.processActivityState().takeAudibleActivity();
-
-    if (hasValidMainFrameCapturingActivity())
-        remotePage.processActivityState().takeCapturingActivity();
-
-    if (hasValidMainFrameMutedCaptureAssertion())
-        remotePage.processActivityState().takeMutedCaptureAssertion();
-
-    if (hasValidMainFrameNetworkActivity())
-        remotePage.processActivityState().takeNetworkActivity();
-}
-
 void WebPageProxy::didCreateRemotePage(RemotePageProxy& remotePage)
 {
     internals().didAddActivityTarget(remotePage.process());
@@ -24063,18 +23998,12 @@ UniqueRef<TextExtractionAssertionScope> WebPageProxy::createTextExtractionAssert
 
 void WebPageProxy::takeTextExtractionAssertion()
 {
-    m_mainFrameProcessActivityState->takeTextExtractionAssertion();
-    protect(browsingContextGroup())->forEachRemotePage(*this, [](auto& remotePage) {
-        remotePage.processActivityState().takeTextExtractionAssertion();
-    });
+    internals().textExtractionActivity = internals().backgroundProcessActivityGroup("Text extraction"_s);
 }
 
 void WebPageProxy::dropTextExtractionAssertion()
 {
-    m_mainFrameProcessActivityState->dropTextExtractionAssertion();
-    protect(browsingContextGroup())->forEachRemotePage(*this, [](auto& remotePage) {
-        remotePage.processActivityState().dropTextExtractionAssertion();
-    });
+    internals().textExtractionActivity = nullptr;
 }
 
 #if PLATFORM(IOS_FAMILY) && ENABLE(DEVICE_ORIENTATION)

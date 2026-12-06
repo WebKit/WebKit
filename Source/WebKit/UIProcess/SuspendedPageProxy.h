@@ -113,7 +113,6 @@ private:
     void didProcessRequestToSuspend(SuspensionState);
     void suspensionTimedOut();
     void suspendSubframeProcesses(WebCore::BackForwardFrameItemIdentifier);
-    void dropNetworkActivityOnRemotePages();
     void maybeCompleteSuspension();
 
     void close();

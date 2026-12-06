@@ -2011,10 +2011,7 @@ void WebProcessProxy::processDidTerminateOrFailedToLaunch(ProcessTerminationReas
         page->nonMainFrameProcessDidTerminate(*this);
         // Clear termination.remotePages now so disconnected RemotePageProxy objects are destroyed
         // before client callbacks run.
-        for (Ref remotePage : std::exchange(termination.remotePages, { })) {
-            if (!remotePage->isDisconnected())
-                remotePage->processDidTerminate();
-        }
+        termination.remotePages.clear();
     }
 
     // Notify clients only after updating every affected page, because a callback can reload or
@@ -2851,8 +2848,11 @@ void WebProcessProxy::memoryPressureStatusChanged(SystemMemoryPressureStatus sta
 
 void WebProcessProxy::updateWebProcessSuspensionDelay()
 {
-    for (Ref page : pages())
-        page->updateWebProcessSuspensionDelay();
+    for (Ref page : pages()) {
+        // Ignore pages that only reference this process from the back/forward cache.
+        if (page->isActivityTarget(*this))
+            page->updateWebProcessSuspensionDelay();
+    }
 }
 
 #endif

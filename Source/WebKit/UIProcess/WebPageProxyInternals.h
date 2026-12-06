@@ -355,6 +355,20 @@ public:
     VisibleWebPageToken visiblePageToken;
     WebCore::IntRect visibleScrollerThumbRect;
     WindowKind windowKind { WindowKind::Unparented };
+    RefPtr<ProcessActivityGroup> visibleActivity;
+    RefPtr<ProcessActivityGroup> audibleActivity;
+    RefPtr<ProcessActivityGroup> capturingActivity;
+    RefPtr<ProcessActivityGroup> mutedCaptureActivity;
+    RefPtr<ProcessActivityGroup> networkActivity;
+    RefPtr<ProcessActivityGroup> textExtractionActivity;
+#if PLATFORM(IOS_FAMILY)
+    RefPtr<ProcessActivityGroup> openingAppLinkActivity;
+#endif
+#if ENABLE(WEB_PROCESS_SUSPENSION_DELAY)
+    RefPtr<ProcessActivityGroup> wasRecentlyVisibleActivity;
+    RefPtr<ProcessActivityGroup> accessibilityActivity;
+    bool takeAccessibilityActivityWhenInWindow { false };
+#endif
     RefPtr<ProcessActivityGroup> pageAllowedToRunInTheBackgroundActivityDueToTitleChanges;
     RefPtr<ProcessActivityGroup> pageAllowedToRunInTheBackgroundActivityDueToNotifications;
 

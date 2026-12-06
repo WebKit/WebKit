@@ -3413,36 +3413,32 @@ void WebProcessPool::memoryPressureStatusChangedForProcess(WebProcessProxy& proc
 
 void WebProcessPool::updateWebProcessSuspensionDelay()
 {
-    WeakHashSet<WebProcessProxy> remainingProcesses;
+    WeakHashSet<WebPageProxy> pages;
     for (Ref process : borrow(processes()).get()) {
-        if (process->throttler().isSuspended()) {
-            process->updateWebProcessSuspensionDelay();
-            continue;
+        for (Ref page : process->mainPages()) {
+            if (page->hasRecentlyVisibleActivity())
+                pages.add(page);
         }
-
-        // This process is currently running, so updating its suspension delay might cause it to
-        // suspend. We pace these state changes to reduce the likelihood of CPU or swap storms.
-        remainingProcesses.add(process);
     }
 
-    updateWebProcessSuspensionDelayWithPacing(WTF::move(remainingProcesses));
+    updateWebProcessSuspensionDelayWithPacing(WTF::move(pages));
 }
 
-void WebProcessPool::updateWebProcessSuspensionDelayWithPacing(WeakHashSet<WebProcessProxy>&& processes)
+void WebProcessPool::updateWebProcessSuspensionDelayWithPacing(WeakHashSet<WebPageProxy>&& pages)
 {
-    RefPtr process = processes.takeAny();
-    if (!process)
+    RefPtr page = pages.takeAny();
+    if (!page)
         return;
 
-    process->updateWebProcessSuspensionDelay();
+    page->updateWebProcessSuspensionDelay();
 
-    // Updating the activity timeout of a running process can cause it to suspend, which then
-    // triggers other operations (like full GC and cache clearing) that can be expensive. We pace
-    // these state changes to reduce the likelihood of CPU or swap storms.
+    // Updating the timeout can make all processes of the page suspend, which then triggers other
+    // operations (like full GC and cache clearing) that can be expensive. We pace these state
+    // changes to reduce the likelihood of CPU or swap storms.
     static constexpr Seconds intervalBetweenUpdates { 500_ms };
-    WorkQueue::mainSingleton().dispatchAfter(intervalBetweenUpdates, [weakThis = WeakPtr { *this }, processes = WTF::move(processes)]() mutable {
-        if (RefPtr protectedThis = weakThis.get())
-            protectedThis->updateWebProcessSuspensionDelayWithPacing(WTF::move(processes));
+    WorkQueue::mainSingleton().dispatchAfter(intervalBetweenUpdates, [weakThis = WeakPtr { *this }, pages = WTF::move(pages)] mutable {
+        if (RefPtr protectedThis = weakThis)
+            protectedThis->updateWebProcessSuspensionDelayWithPacing(WTF::move(pages));
     });
 }
 

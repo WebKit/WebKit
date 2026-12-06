@@ -29,7 +29,6 @@
 #include "EditorState.h"
 #include "MessageReceiver.h"
 #include "NavigationActionData.h"
-#include "ProcessActivityGroup.h"
 #include "WebPageProxyMessageReceiverRegistration.h"
 #include "WebProcessProxy.h"
 #include <WebCore/FrameGeometrySyncData.h>
@@ -76,7 +75,6 @@ class RemotePageWebAuthenticatorCoordinatorProxy;
 class UserData;
 class WebFrameProxy;
 class WebPageProxy;
-class WebProcessActivityState;
 class WebProcessProxy;
 class WebScreenOrientationManagerProxy;
 
@@ -104,7 +102,6 @@ public:
     NODELETE WebPageProxy* page() const;
 
     void injectPageIntoNewProcess();
-    void processDidTerminate();
 
     WebPageProxyMessageReceiverRegistration& messageReceiverRegistration() LIFETIME_BOUND { return m_messageReceiverRegistration; }
 
@@ -113,8 +110,6 @@ public:
     WebCore::PageIdentifier pageID() const { return m_webPageID; } // FIXME: Remove this in favor of identifierInSiteIsolatedProcess.
     WebCore::PageIdentifier identifierInSiteIsolatedProcess() const { return m_webPageID; }
     const WebCore::Site& site() const LIFETIME_BOUND { return m_site; }
-
-    NODELETE WebProcessActivityState& processActivityState() LIFETIME_BOUND;
 
     WebCore::MediaProducerMediaStateFlags mediaState() const { return m_mediaState; }
     void setDrawingArea(DrawingAreaProxy*);
@@ -163,7 +158,6 @@ private:
     const Ref<WebProcessProxy> m_process;
     const WeakPtr<WebPageProxy> m_page;
     const WebCore::Site m_site;
-    const UniqueRef<WebProcessActivityState> m_processActivityState;
     RefPtr<RemotePageDrawingAreaProxy> m_drawingArea;
     std::optional<WebCore::FrameViewportInfo> m_lastSentMainFrameViewportInfo;
 #if ENABLE(FULLSCREEN_API)

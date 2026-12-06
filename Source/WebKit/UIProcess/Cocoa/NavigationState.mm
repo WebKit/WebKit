@@ -1790,12 +1790,6 @@ void NavigationState::didChangeQualifiedServerTrust()
 
 void NavigationState::didSwapWebProcesses()
 {
-#if USE(RUNNINGBOARD)
-    // Transfer our background assertion from the old process to the new one.
-    auto webView = this->webView();
-    if (webView && protect(protect(*webView->_page)->pageLoadState())->isLoading())
-        webView->_page->takeNetworkActivity();
-#endif
 }
 
 void NavigationState::didGeneratePageLoadTiming(const WebPageLoadTiming& timing)

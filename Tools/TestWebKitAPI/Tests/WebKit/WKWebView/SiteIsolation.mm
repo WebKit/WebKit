@@ -25791,6 +25791,94 @@ TEST(SiteIsolation, ActivityGroupLeavesProcessesOfBackForwardCachedPage)
     EXPECT_GT(cachedURLs.get().count, 0u);
 }
 
+#if PLATFORM(MAC) && USE(RUNNINGBOARD)
+TEST(SiteIsolation, NewIFrameProcessOfRecentlyVisiblePageKeepsRunning)
+{
+    HTTPServer server({
+        { "/example"_s, { "example"_s } },
+        { "/iframe"_s, { "hi"_s } }
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(server, CGRectMake(0, 0, 800, 600));
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/example"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+    EXPECT_TRUE(Util::waitFor([&] {
+        return [[webView _processAssertionTypeForTesting] isEqualToString:@"foreground"];
+    }));
+
+    [webView setHidden:YES];
+    EXPECT_TRUE(Util::waitFor([&] {
+        return ![[webView _processAssertionTypeForTesting] isEqualToString:@"foreground"] || NSProcessInfo.processInfo.processorCount <= 4;
+    }));
+    RetainPtr recentlyVisibleAssertionType = [webView _processAssertionTypeForTesting];
+
+    // Wait for a hidden control view to suspend so the 3s "Page Load" activity has expired.
+    auto [controlWebView, controlNavigationDelegate] = siteIsolatedViewAndDelegate(server, CGRectMake(0, 0, 800, 600));
+    [controlWebView setHidden:YES];
+    [controlWebView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/example"]]];
+    [controlNavigationDelegate waitForDidFinishNavigation];
+    EXPECT_TRUE(Util::waitFor([&] {
+        return ![controlWebView _processAssertionTypeForTesting];
+    }));
+
+    [webView evaluateJavaScript:@"let iframe = document.createElement('iframe'); iframe.src = 'https://webkit.org/iframe'; document.body.appendChild(iframe);" completionHandler:nil];
+    pid_t iframeProcess = 0;
+    EXPECT_TRUE(Util::waitFor([&] {
+        iframeProcess = [webView firstChildFrame]._processIdentifier;
+        return iframeProcess && iframeProcess != [webView _webProcessIdentifier];
+    }));
+    EXPECT_TRUE(Util::waitFor([&] {
+        return [[webView _processAssertionTypeForTestingInProcess:iframeProcess] isEqualToString:recentlyVisibleAssertionType.get()];
+    }));
+
+    [controlWebView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://webkit.org/iframe"]]];
+    [controlNavigationDelegate waitForDidFinishNavigation];
+    EXPECT_TRUE(Util::waitFor([&] {
+        return ![controlWebView _processAssertionTypeForTesting];
+    }));
+    EXPECT_WK_STREQ(recentlyVisibleAssertionType.get(), [webView _processAssertionTypeForTestingInProcess:iframeProcess]);
+}
+
+TEST(SiteIsolation, PageLoadActivityMovesToNewProcessOnSwap)
+{
+    HTTPServer server({
+        { "/example"_s, { "example"_s } },
+        { "/webkit"_s, { { { "Content-Type"_s, "text/html"_s } }, "<img src='/never-responds'>"_s } },
+        { "/never-responds"_s, { HTTPResponse::Behavior::NeverSendResponse } }
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(server, CGRectMake(0, 0, 800, 600));
+    [webView setHidden:YES];
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/example"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+    pid_t firstProcess = [webView _webProcessIdentifier];
+
+    bool didCommit { false };
+    navigationDelegate.get().didCommitNavigation = makeBlockPtr([&](WKWebView *, WKNavigation *) {
+        didCommit = true;
+    }).get();
+    [webView evaluateJavaScript:@"location.href = 'https://webkit.org/webkit'" completionHandler:nil];
+    Util::run(&didCommit);
+    EXPECT_NE([webView _webProcessIdentifier], firstProcess);
+
+    EXPECT_TRUE(Util::waitFor([&] {
+        return [[webView _processAssertionTypeForTesting] isEqualToString:@"background"];
+    }));
+
+    // Wait for a separate hidden view to suspend so transient load activities have expired.
+    auto [controlWebView, controlNavigationDelegate] = siteIsolatedViewAndDelegate(server, CGRectMake(0, 0, 800, 600));
+    [controlWebView setHidden:YES];
+    [controlWebView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/example"]]];
+    [controlNavigationDelegate waitForDidFinishNavigation];
+    EXPECT_TRUE(Util::waitFor([&] {
+        return ![controlWebView _processAssertionTypeForTesting];
+    }));
+    EXPECT_TRUE([webView isLoading]);
+    EXPECT_WK_STREQ("background", [webView _processAssertionTypeForTesting]);
+    [webView stopLoading];
+}
+#endif
+
 } // namespace TestWebKitAPI
 
 #endif // PLATFORM(MAC)
