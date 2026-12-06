@@ -590,7 +590,7 @@ public:
 #endif
 
 #if PLATFORM(COCOA) && !USE(EXTENSIONKIT_PROCESS_TERMINATION)
-    bool kill(std::optional<MessageName> invalidMessageName = std::nullopt);
+    bool kill();
 #endif
 
     bool isValid() const { return m_isValid; }

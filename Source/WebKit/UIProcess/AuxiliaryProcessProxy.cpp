@@ -227,7 +227,7 @@ void AuxiliaryProcessProxy::terminate(std::optional<IPC::MessageName> invalidMes
 
 #if PLATFORM(COCOA) && !USE(EXTENSIONKIT_PROCESS_TERMINATION)
     if (RefPtr connection = m_connection) {
-        if (connection->kill(invalidMessageName))
+        if (connection->kill())
             return;
     }
 #endif
