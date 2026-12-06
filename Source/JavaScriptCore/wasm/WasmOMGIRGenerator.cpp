@@ -6441,6 +6441,11 @@ InliningNode* OMGIRGenerator::canInline(FunctionSpaceIndex functionIndexSpace, u
     if (result->depth() > 1 && !StackCheck(Thread::currentSingleton().stack(), StackBounds::DefaultReservedZone * 2).isSafeToRecurse())
         return nullptr;
 
+    // An unparsed inlinee reports no exception handlers, which would leave its calls without the
+    // stackmaps unwinding needs.
+    if (!ensureNotLazy(m_module, result->callee()))
+        return nullptr;
+
     return result;
 }
 
