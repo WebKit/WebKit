@@ -348,6 +348,10 @@ struct StructNewDefaultMetadata {
 
 struct StructGetSetMetadata {
     uint32_t fieldIndex;
+    // Byte offset of the field from the start of the JSWebAssemblyStruct, and the width (4 or 8) of a
+    // field the interpreter accesses inline. A width of 0 takes the C++ slow path.
+    uint32_t fieldOffset;
+    uint8_t inlineAccessSize;
     uint8_t length;
 };
 
@@ -376,6 +380,8 @@ struct ArrayNewElemMetadata {
 
 struct ArrayGetSetMetadata {
     uint32_t type;
+    // Element width (4 or 8) of an array the interpreter accesses inline. A width of 0 takes the C++ slow path.
+    uint8_t inlineAccessSize;
     uint8_t length;
 };
 

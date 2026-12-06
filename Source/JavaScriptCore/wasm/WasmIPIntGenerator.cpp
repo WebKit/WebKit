@@ -33,6 +33,7 @@
 #include "BytecodeStructs.h"
 #include "InstructionStream.h"
 #include "JSCJSValueInlines.h"
+#include "JSWebAssemblyStruct.h"
 #include "StackAlignment.h"
 #include "WasmCallingConvention.h"
 #include "WasmContext.h"
@@ -1213,22 +1214,43 @@ IPIntGenerator::ExpressionType IPIntGenerator::addSIMDConstant(v128_t)
     return { };
 }
 
+enum class GCFieldAccess : bool { Get, Set };
+
+static uint8_t inlineAccessSizeFor(const StorageType& storageType, GCFieldAccess access)
+{
+    if (!storageType.is<Type>() || storageType.as<Type>().isV128())
+        return 0;
+    // Storing a reference needs a write barrier, which only the slow path does.
+    if (access == GCFieldAccess::Set && isRefType(storageType))
+        return 0;
+    return static_cast<uint8_t>(storageType.elementSize());
+}
+
+static IPInt::ArrayGetSetMetadata arrayGetSetMetadata(const ModuleInformation& info, TypeSignatureIndex index, GCFieldAccess access, uint8_t length)
+{
+    SUPPRESS_UNCOUNTED_ARG return { index.rawIndex(), inlineAccessSizeFor(info.rtt(index).elementType().type, access), length };
+}
+
+static IPInt::StructGetSetMetadata structGetSetMetadata(const RTT& structRTT, uint32_t fieldIndex, GCFieldAccess access, uint8_t length)
+{
+    return {
+        fieldIndex,
+        static_cast<uint32_t>(JSWebAssemblyStruct::offsetOfData() + structRTT.offsetOfFieldInPayload(fieldIndex)),
+        inlineAccessSizeFor(structRTT.field(fieldIndex).type, access),
+        length
+    };
+}
+
 [[nodiscard]] PartialResult IPIntGenerator::addArrayGet(ExtGCOpType, TypeSignatureIndex index, ExpressionType, ExpressionType, ExpressionType&)
 {
-    m_metadata->appendMetadata<IPInt::ArrayGetSetMetadata>({
-        index.rawIndex(),
-        static_cast<uint8_t>(getCurrentInstructionLength())
-    });
+    SUPPRESS_UNCOUNTED_ARG m_metadata->appendMetadata<IPInt::ArrayGetSetMetadata>(arrayGetSetMetadata(m_info, index, GCFieldAccess::Get, static_cast<uint8_t>(getCurrentInstructionLength())));
     changeStackSize(-1);
     return { };
 }
 
 [[nodiscard]] PartialResult IPIntGenerator::addArraySet(TypeSignatureIndex index, ExpressionType, ExpressionType, ExpressionType)
 {
-    m_metadata->appendMetadata<IPInt::ArrayGetSetMetadata>({
-        index.rawIndex(),
-        static_cast<uint8_t>(getCurrentInstructionLength())
-    });
+    SUPPRESS_UNCOUNTED_ARG m_metadata->appendMetadata<IPInt::ArrayGetSetMetadata>(arrayGetSetMetadata(m_info, index, GCFieldAccess::Set, static_cast<uint8_t>(getCurrentInstructionLength())));
     changeStackSize(-3);
     return { };
 }
@@ -1296,21 +1318,15 @@ IPIntGenerator::ExpressionType IPIntGenerator::addSIMDConstant(v128_t)
     return { };
 }
 
-[[nodiscard]] PartialResult IPIntGenerator::addStructGet(ExtGCOpType, ExpressionType, const RTT&, uint32_t fieldIndex, ExpressionType&)
+[[nodiscard]] PartialResult IPIntGenerator::addStructGet(ExtGCOpType, ExpressionType, const RTT& structRTT, uint32_t fieldIndex, ExpressionType&)
 {
-    m_metadata->appendMetadata<IPInt::StructGetSetMetadata>({
-        fieldIndex,
-        static_cast<uint8_t>(getCurrentInstructionLength())
-    });
+    m_metadata->appendMetadata<IPInt::StructGetSetMetadata>(structGetSetMetadata(structRTT, fieldIndex, GCFieldAccess::Get, static_cast<uint8_t>(getCurrentInstructionLength())));
     return { };
 }
 
-[[nodiscard]] PartialResult IPIntGenerator::addStructSet(ExpressionType, const RTT&, uint32_t fieldIndex, ExpressionType)
+[[nodiscard]] PartialResult IPIntGenerator::addStructSet(ExpressionType, const RTT& structRTT, uint32_t fieldIndex, ExpressionType)
 {
-    m_metadata->appendMetadata<IPInt::StructGetSetMetadata>({
-        fieldIndex,
-        static_cast<uint8_t>(getCurrentInstructionLength())
-    });
+    m_metadata->appendMetadata<IPInt::StructGetSetMetadata>(structGetSetMetadata(structRTT, fieldIndex, GCFieldAccess::Set, static_cast<uint8_t>(getCurrentInstructionLength())));
     changeStackSize(-2);
     return { };
 }
