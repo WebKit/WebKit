@@ -50,9 +50,17 @@ void WebSocketServer::addStaticConnection(WebSocketMessageHandler::Connection&& 
     m_staticConnections.push_back(WTF::move(connection));
 }
 
-void WebSocketServer::addConnection(WebSocketMessageHandler::Connection&& connection, const String& sessionId)
+bool WebSocketServer::addConnection(WebSocketMessageHandler::Connection&& connection, const String& sessionId)
 {
+    if (!m_listener || sessionId.isNull() || m_connectionToSession.contains(connection))
+        return false;
+
+    // The session may end after its handshake is accepted but before the connection callback runs.
+    if (!m_messageHandler.acceptHandshake({ "GET"_s, getResourceName(sessionId), nullptr, 0 }))
+        return false;
+
     m_connectionToSession.add(WTF::move(connection), sessionId);
+    return true;
 }
 
 bool WebSocketServer::isStaticConnection(const WebSocketMessageHandler::Connection& connection)
@@ -63,6 +71,18 @@ bool WebSocketServer::isStaticConnection(const WebSocketMessageHandler::Connecti
 void WebSocketServer::removeStaticConnection(const WebSocketMessageHandler::Connection& connection)
 {
     m_staticConnections.erase(std::ranges::find(m_staticConnections, connection));
+}
+
+bool WebSocketServer::associateConnectionWithSession(const WebSocketMessageHandler::Connection& connection, const String& sessionId)
+{
+    auto staticConnection = std::ranges::find(m_staticConnections, connection);
+    if (staticConnection == m_staticConnections.end() || m_connectionToSession.contains(connection))
+        return false;
+
+    auto protectedConnection = *staticConnection;
+    m_staticConnections.erase(staticConnection);
+    m_connectionToSession.add(WTF::move(protectedConnection), sessionId);
+    return true;
 }
 
 void WebSocketServer::removeConnection(const WebSocketMessageHandler::Connection& connection)
@@ -113,7 +133,8 @@ RefPtr<WebSocketListener> WebSocketServer::startListening(const String& sessionI
     // https://w3c.github.io/webdriver-bidi/#start-listening-for-a-websocket-connection
     // FIXME Add more listeners when start supporting multiple sessions
     auto resourceName = getResourceName(sessionId);
-    m_listener->resources.push_back(resourceName);
+    if (std::ranges::find(m_listener->resources, resourceName) == m_listener->resources.end())
+        m_listener->resources.push_back(resourceName);
     return m_listener;
 }
 
@@ -150,6 +171,8 @@ void WebSocketServer::removeResourceForSession(const String& sessionId)
 void WebSocketServer::disconnectSession(const String& sessionId)
 {
     // https://w3c.github.io/webdriver-bidi/#close-the-websocket-connections
+    removeResourceForSession(sessionId);
+
     // Connections that this side closes aren't reported as closed, so forget them now, as handling a
     // connection closing would.
     Vector<WebSocketMessageHandler::Connection> connections;
@@ -161,8 +184,6 @@ void WebSocketServer::disconnectSession(const String& sessionId)
         m_connectionToSession.remove(connection);
         closeSessionConnection(connection);
     }
-
-    removeResourceForSession(sessionId);
 }
 
 WebSocketMessageHandler::Message WebSocketMessageHandler::Message::fail(CommandResult::ErrorCode errorCode, std::optional<Connection> connection, std::optional<String> errorMessage, std::optional<int> commandId)
