@@ -291,8 +291,8 @@ protected:
 
     std::optional<ScrollbarUpdateScope> updateScrollInfoAfterLayout();
 
-    void styleWillChange(Style::Difference, const Style::ComputedStyle& newStyle) override;
     void styleDidChange(Style::Difference, const Style::ComputedStyle* oldStyle) override;
+    void updateFromStyle() override;
 
     bool simplifiedLayout();
     virtual void simplifiedNormalFlowLayout();

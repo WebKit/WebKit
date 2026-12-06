@@ -469,15 +469,12 @@ std::unique_ptr<Path> RenderSVGShape::createPath() const
     return makeUnique<Path>(pathFromGraphicsElement(protect(graphicsElement())));
 }
 
-void RenderSVGShape::styleWillChange(Style::Difference diff, const Style::ComputedStyle& newStyle)
+void RenderSVGShape::styleDidChange(Style::Difference diff, const Style::ComputedStyle* oldStyle)
 {
-    CheckedPtr oldStyle = hasInitializedStyle() ? &style() : nullptr;
-    if (oldStyle) {
-        if (diff == Style::DifferenceResult::Layout)
-            setNeedsShapeUpdate();
-    }
+    if (oldStyle && diff == Style::DifferenceResult::Layout)
+        setNeedsShapeUpdate();
 
-    RenderSVGModelObject::styleWillChange(diff, newStyle);
+    RenderSVGModelObject::styleDidChange(diff, oldStyle);
 }
 
 bool RenderSVGShape::needsHasSVGTransformFlags() const

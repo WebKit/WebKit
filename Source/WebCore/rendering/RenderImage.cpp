@@ -276,15 +276,10 @@ ImageSizeChangeType RenderImage::setImageSizeForAltText(CachedImage* newImage /*
     return ImageSizeChangeForAltText;
 }
 
-void RenderImage::styleWillChange(Style::Difference diff, const Style::ComputedStyle& newStyle)
-{
-    if (!hasInitializedStyle())
-        imageResource().initialize(*this);
-    RenderReplaced::styleWillChange(diff, newStyle);
-}
-
 void RenderImage::styleDidChange(Style::Difference diff, const Style::ComputedStyle* oldStyle)
 {
+    if (!oldStyle)
+        imageResource().initialize(*this);
     RenderReplaced::styleDidChange(diff, oldStyle);
     if (m_needsToSetSizeForAltText) {
         if (!altText().isEmpty() && setImageSizeForAltText(protect(cachedImage())))
