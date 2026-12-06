@@ -214,6 +214,7 @@ public:
 
     void terminateWebContentProcess();
     void reattachPageToWebProcess();
+    void clearPerTestAppState();
 
     static ASCIILiteral webProcessName();
     static ASCIILiteral networkProcessName();

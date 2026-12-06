@@ -238,6 +238,7 @@ end:
     TestController::singleton().terminateWebContentProcess();
     // Make sure that we have a process, as invoke() will need one to send bundle messages for the next test.
     TestController::singleton().reattachPageToWebProcess();
+    TestController::singleton().clearPerTestAppState();
 }
 
 void TestInvocation::dumpWebProcessUnresponsiveness(ASCIILiteral errorMessage)

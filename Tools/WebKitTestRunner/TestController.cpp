@@ -1776,11 +1776,7 @@ bool TestController::resetStateToConsistentValues(const TestOptions& options, Re
 
     if (resetStage == ResetStage::AfterTest) {
         updateLiveDocumentsAfterTest();
-#if PLATFORM(COCOA)
-        clearApplicationBundleIdentifierTestingOverride();
-        clearAppPrivacyReportTestingData();
-#endif
-        clearBundleIdentifierInNetworkProcess();
+        clearPerTestAppState();
     }
 
     m_downloadTotalBytesWritten = { };
@@ -2105,6 +2101,15 @@ void TestController::reattachPageToWebProcess()
     m_doneResetting = false;
     WKPageLoadURL(m_mainWebView->page(), blankURL());
     runUntil(m_doneResetting, noTimeout);
+}
+
+void TestController::clearPerTestAppState()
+{
+#if PLATFORM(COCOA)
+    clearApplicationBundleIdentifierTestingOverride();
+    clearAppPrivacyReportTestingData();
+#endif
+    clearBundleIdentifierInNetworkProcess();
 }
 
 ASCIILiteral TestController::webProcessName()
