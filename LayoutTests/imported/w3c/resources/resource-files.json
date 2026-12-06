@@ -16320,8 +16320,11 @@
         "web-platform-tests/xml/xslt/encoding-single-chunk-ref.html",
         "web-platform-tests/xml/xslt/large-cdata-ref.html",
         "web-platform-tests/xml/xslt/sort-ref.html",
+        "web-platform-tests/xml/xslt/xslt-embedded-entity.xml",
         "web-platform-tests/xml/xslt/xslt-mutation-crash-import.xsl",
         "web-platform-tests/xml/xslt/xslt-mutation-crash-slow.xsl",
+        "web-platform-tests/xml/xslt/xslt-reparent-custom-element-crash.xsl",
+        "web-platform-tests/xml/xslt/xslt-reparent-root-crash.xsl",
         "web-platform-tests/xml/xslt/xslt-type-confusion.xml",
         "web-platform-tests/xml/xslt/xslt-type-confusion.xsl"
     ]

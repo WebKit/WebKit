@@ -1,0 +1,4 @@
+
+PASS XSLTProcessor child <xsl:import> loading with xml-stylesheet PI
+PASS XSLTProcessor child <xsl:include> loading with xml-stylesheet PI
+
