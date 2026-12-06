@@ -1337,6 +1337,7 @@ webkit.org/b/330280 fast/events/touch/tap-with-prevented-touchmove-within-thresh
 webkit.org/b/332352 fast/events/touch/touch-action-pan-directions.html [ Failure ]
 webkit.org/b/332352 fast/events/touch/touch-action-added-after-load.html [ Failure ]
 webkit.org/b/332352 fast/events/touch/touch-action-in-scrolled-overflow.html [ Failure ]
+webkit.org/b/334285 fast/events/touch/touch-pan-does-not-wait-for-pointer-listeners.html [ Failure ]
 
 webkit.org/b/330505 [ Debug ] imported/w3c/web-platform-tests/hr-time/idlharness.any.serviceworker.html [ Failure Pass ]
 
