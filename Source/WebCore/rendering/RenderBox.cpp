@@ -697,6 +697,21 @@ bool RenderBox::computeHasNonVisibleOverflow(const RenderBox& box, const Style::
     if (box.isDocumentElementRenderer() || !box.isRenderBlock())
         return false;
 
+    if (box.isRenderTextControlSingleLine() || box.isRenderScrollbarPart())
+        return false;
+
+    // In the legacy SVG engine, Render(SVGText|ForeignObject) don't clip their overflow. RenderBlock assumes a layer to be
+    // present when the overflow clip functionality is requested, and both return 'false' on 'requiresLayer'.
+    //
+    // If we want to support overflow rules for <foreignObject> we can choose between two solutions:
+    // a) make LegacyRenderSVGForeignObject require layers and SVG layer aware
+    // b) refactor overflow logic out of RenderLayer (as suggested by dhyatt), which is a large task
+    //
+    // Note: This does NOT affect overflow handling on outer/inner <svg> elements - this is handled
+    // manually by LegacyRenderSVGRoot - which owns the documents enclosing root layer and thus works fine.
+    if (box.isRenderSVGBlock() && !box.settings().layerBasedSVGEngineEnabled())
+        return false;
+
     auto paintContainmentApplies = box.element() && Style::ContainmentChecker { styleToUse, *box.element() }.shouldApplyPaintContainment();
     auto effectiveOverflow = [&](Overflow overflow) {
         return paintContainmentApplies && overflow == Overflow::Visible ? Overflow::Clip : overflow;
