@@ -192,8 +192,6 @@ protected:
     virtual std::optional<AffineTransform> cachedNominalTransform() const { return std::nullopt; }
     virtual void updateSupplementalTransform() { }
 
-    virtual void updateFromStyle() { }
-
 private:
     bool createLayerIfAllowed();
     void removeOnlyThisLayerWithRepaint();
