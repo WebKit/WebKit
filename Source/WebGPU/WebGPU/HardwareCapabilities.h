@@ -54,6 +54,7 @@ struct HardwareCapabilities {
 };
 
 std::optional<HardwareCapabilities> hardwareCapabilities(id<MTLDevice>);
+bool supportsFamily(id<MTLDevice>, MTLGPUFamily);
 NODELETE bool isValid(const Limits&);
 NODELETE Limits defaultLimits();
 NODELETE bool anyLimitIsBetterThan(const Limits& target, const Limits& reference);

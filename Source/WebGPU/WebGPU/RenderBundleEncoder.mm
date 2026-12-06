@@ -1560,6 +1560,15 @@ void RenderBundleEncoder::recordCommand(WTF::Function<bool(void)>&& function)
 
 void RenderBundleEncoder::splitICB(bool needsPipelineReset)
 {
+    // Command replay (on Tier 1 devices or Tier 2 fallbacks such as non-default sample masks)
+    // does not allocate or encode into an MTLIndirectCommandBuffer.
+    if (m_requiresCommandReplay || m_renderPassEncoder.get()) {
+        ASSERT(!m_indirectCommandBuffer);
+        m_currentCommandIndex = 0;
+        cleanup(needsPipelineReset);
+        return;
+    }
+
     Ref device = m_device;
     if (m_indirectCommandBuffer.size > m_currentCommandIndex) {
         if (m_currentCommandIndex) {

@@ -257,11 +257,11 @@ Ref<Device> Device::create(id<MTLDevice> device, String&& deviceLabel, HardwareC
 static uint32_t computeMaxCountForDevice(id<MTLDevice> device)
 {
 #if HAVE(METAL_FAMILY_9)
-    if ([device supportsFamily:MTLGPUFamilyApple9])
+    if (supportsFamily(device, MTLGPUFamilyApple9))
         return 3 * GB;
 #endif
 ALLOW_DEPRECATED_DECLARATIONS_BEGIN
-    if ([device supportsFamily:MTLGPUFamilyMac2])
+    if (supportsFamily(device, MTLGPUFamilyMac2))
         return 3 * GB;
 ALLOW_DEPRECATED_DECLARATIONS_END
     return 2 * GB;
@@ -270,20 +270,20 @@ ALLOW_DEPRECATED_DECLARATIONS_END
 static uint32_t computeAppleGPUFamily(id<MTLDevice> device)
 {
 #if HAVE(METAL_FAMILY_9)
-    if ([device supportsFamily:MTLGPUFamilyApple9])
+    if (supportsFamily(device, MTLGPUFamilyApple9))
         return 9;
 #endif
 #if HAVE(METAL_FAMILY_8)
-    if ([device supportsFamily:MTLGPUFamilyApple8])
+    if (supportsFamily(device, MTLGPUFamilyApple8))
         return 8;
 #endif
-    if ([device supportsFamily:MTLGPUFamilyApple7])
+    if (supportsFamily(device, MTLGPUFamilyApple7))
         return 7;
-    if ([device supportsFamily:MTLGPUFamilyApple6])
+    if (supportsFamily(device, MTLGPUFamilyApple6))
         return 6;
-    if ([device supportsFamily:MTLGPUFamilyApple5])
+    if (supportsFamily(device, MTLGPUFamilyApple5))
         return 5;
-    if ([device supportsFamily:MTLGPUFamilyApple4])
+    if (supportsFamily(device, MTLGPUFamilyApple4))
         return 4;
     return 0xFF;
 }
@@ -781,10 +781,15 @@ id<MTLBuffer> Device::newBufferWithBytes(const void* pointer, size_t length, MTL
 
 id<MTLBuffer> Device::newBufferWithBytesNoCopy(void* pointer, size_t length, MTLResourceOptions options, bool skipAttribution) const
 {
+#if PLATFORM(IOS_FAMILY_SIMULATOR) && CPU(ARM64)
+    // MTLSimDevice requires page-aligned Mach VM memory for newBufferWithBytesNoCopy.
+    return newBufferWithBytes(pointer, length, options, skipAttribution);
+#else
     id<MTLBuffer> buffer = [m_device newBufferWithBytesNoCopy:pointer length:length options:options deallocator:nil];
     if (!skipAttribution)
         setOwnerWithIdentity(buffer);
     return buffer;
+#endif
 }
 
 id<MTLTexture> Device::newTextureWithDescriptor(MTLTextureDescriptor *textureDescriptor, IOSurfaceRef ioSurface, NSUInteger plane) const
@@ -913,6 +918,22 @@ id<MTLComputePipelineState> Device::dispatchCallPipelineState(id<MTLFunction> fu
     return m_dispatchCallPipelineState;
 }
 
+static MTLRenderPipelineDescriptor* vertexOnlyRenderPipelineDescriptor(id<MTLFunction> vertexFunction, NSUInteger rasterSampleCount)
+{
+    MTLRenderPipelineDescriptor* mtlRenderPipelineDescriptor = [MTLRenderPipelineDescriptor new];
+    mtlRenderPipelineDescriptor.vertexFunction = vertexFunction;
+    mtlRenderPipelineDescriptor.rasterizationEnabled = false;
+    mtlRenderPipelineDescriptor.rasterSampleCount = rasterSampleCount;
+    mtlRenderPipelineDescriptor.fragmentFunction = nil;
+    mtlRenderPipelineDescriptor.inputPrimitiveTopology = MTLPrimitiveTopologyClassPoint;
+#if PLATFORM(IOS_FAMILY_SIMULATOR) && CPU(ARM64)
+    // MTLSimDevice advertises Apple2 (supportsRenderPassWithoutRenderTarget = NO), so Metal
+    // validation requires at least one attachment pixelFormat even with rasterizationEnabled = NO.
+    mtlRenderPipelineDescriptor.colorAttachments[0].pixelFormat = MTLPixelFormatBGRA8Unorm;
+#endif
+    return mtlRenderPipelineDescriptor;
+}
+
 id<MTLRenderPipelineState> Device::indexBufferClampPipeline(MTLIndexType indexType, NSUInteger rasterSampleCount)
 {
     if (!m_device)
@@ -976,12 +997,7 @@ id<MTLRenderPipelineState> Device::indexBufferClampPipeline(MTLIndexType indexTy
     });
 
     RELEASE_ASSERT(function && functionUshort);
-    MTLRenderPipelineDescriptor* mtlRenderPipelineDescriptor = [MTLRenderPipelineDescriptor new];
-    mtlRenderPipelineDescriptor.vertexFunction = isUint16 ? functionUshort : function;
-    mtlRenderPipelineDescriptor.rasterizationEnabled = false;
-    mtlRenderPipelineDescriptor.rasterSampleCount = rasterSampleCount;
-    mtlRenderPipelineDescriptor.fragmentFunction = nil;
-    mtlRenderPipelineDescriptor.inputPrimitiveTopology = MTLPrimitiveTopologyClassPoint;
+    MTLRenderPipelineDescriptor* mtlRenderPipelineDescriptor = vertexOnlyRenderPipelineDescriptor(isUint16 ? functionUshort : function, rasterSampleCount);
 
     if (isUint16) {
         if (rasterSampleCount > 1)
@@ -1052,12 +1068,7 @@ id<MTLRenderPipelineState> Device::indexedIndirectBufferClampPipeline(NSUInteger
     }();
 
     RELEASE_ASSERT(function);
-    MTLRenderPipelineDescriptor* mtlRenderPipelineDescriptor = [MTLRenderPipelineDescriptor new];
-    mtlRenderPipelineDescriptor.vertexFunction = function;
-    mtlRenderPipelineDescriptor.rasterizationEnabled = false;
-    mtlRenderPipelineDescriptor.rasterSampleCount = rasterSampleCount;
-    mtlRenderPipelineDescriptor.fragmentFunction = nil;
-    mtlRenderPipelineDescriptor.inputPrimitiveTopology = MTLPrimitiveTopologyClassPoint;
+    MTLRenderPipelineDescriptor* mtlRenderPipelineDescriptor = vertexOnlyRenderPipelineDescriptor(function, rasterSampleCount);
 
     NSError *error = nil;
     if (rasterSampleCount > 1)
@@ -1116,12 +1127,7 @@ id<MTLRenderPipelineState> Device::indirectBufferClampPipeline(NSUInteger raster
     });
 
     RELEASE_ASSERT(function);
-    MTLRenderPipelineDescriptor* mtlRenderPipelineDescriptor = [MTLRenderPipelineDescriptor new];
-    mtlRenderPipelineDescriptor.vertexFunction = function;
-    mtlRenderPipelineDescriptor.rasterizationEnabled = false;
-    mtlRenderPipelineDescriptor.rasterSampleCount = rasterSampleCount;
-    mtlRenderPipelineDescriptor.fragmentFunction = nil;
-    mtlRenderPipelineDescriptor.inputPrimitiveTopology = MTLPrimitiveTopologyClassPoint;
+    MTLRenderPipelineDescriptor* mtlRenderPipelineDescriptor = vertexOnlyRenderPipelineDescriptor(function, rasterSampleCount);
 
     if (rasterSampleCount > 1)
         result = m_indirectBufferClampPSOMS = [m_device newRenderPipelineStateWithDescriptor:mtlRenderPipelineDescriptor error:&error];
@@ -1150,12 +1156,7 @@ id<MTLRenderPipelineState> Device::icbIndirectEncodePipeline(bool isIndexed, MTL
         return result;
 
     NSError *error = nil;
-    MTLRenderPipelineDescriptor* mtlRenderPipelineDescriptor = [MTLRenderPipelineDescriptor new];
-    mtlRenderPipelineDescriptor.vertexFunction = icbIndirectEncodeFunction(isIndexed, indexType);
-    mtlRenderPipelineDescriptor.rasterizationEnabled = false;
-    mtlRenderPipelineDescriptor.rasterSampleCount = rasterSampleCount;
-    mtlRenderPipelineDescriptor.fragmentFunction = nil;
-    mtlRenderPipelineDescriptor.inputPrimitiveTopology = MTLPrimitiveTopologyClassPoint;
+    MTLRenderPipelineDescriptor* mtlRenderPipelineDescriptor = vertexOnlyRenderPipelineDescriptor(icbIndirectEncodeFunction(isIndexed, indexType), rasterSampleCount);
 
     if (!isIndexed) {
         if (rasterSampleCount > 1)
@@ -1274,12 +1275,7 @@ id<MTLRenderPipelineState> Device::icbCommandClampPipeline(MTLIndexType indexTyp
         return result;
 
     NSError *error = nil;
-    MTLRenderPipelineDescriptor* mtlRenderPipelineDescriptor = [MTLRenderPipelineDescriptor new];
-    mtlRenderPipelineDescriptor.vertexFunction = icbCommandClampFunction(indexType);
-    mtlRenderPipelineDescriptor.rasterizationEnabled = false;
-    mtlRenderPipelineDescriptor.rasterSampleCount = rasterSampleCount;
-    mtlRenderPipelineDescriptor.fragmentFunction = nil;
-    mtlRenderPipelineDescriptor.inputPrimitiveTopology = MTLPrimitiveTopologyClassPoint;
+    MTLRenderPipelineDescriptor* mtlRenderPipelineDescriptor = vertexOnlyRenderPipelineDescriptor(icbCommandClampFunction(indexType), rasterSampleCount);
 
     if (isUint16) {
         if (rasterSampleCount > 1)
