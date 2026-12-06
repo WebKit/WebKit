@@ -606,6 +606,7 @@ public:
 
     void applyTransform(TransformationMatrix&, const Style::ComputedStyle&, const FloatRect& boundingBox, OptionSet<Style::TransformResolverOption>) const override;
     NODELETE static bool computeHasTransformRelatedProperty(const RenderBox&, const Style::ComputedStyle&);
+    NODELETE static bool needsTransformForHiddenBackface(const RenderBox&, const Style::ComputedStyle&);
     static bool computeHasNonVisibleOverflow(const RenderBox&, const Style::ComputedStyle&);
 
     ShapeOutsideInfo* shapeOutsideInfo() const LIFETIME_BOUND;
