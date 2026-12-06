@@ -688,6 +688,7 @@ public:
 #endif
 
     void reconcileWeakReferencesAtGCEnd(VM&, CollectionScope);
+    bool hasDeadWeakReferenceAtGCEnd(VM&);
     void dump(PrintStream&) const;
 
     struct SymbolTableRareData {
