@@ -100,8 +100,6 @@ namespace WebCore {
 WTF_MAKE_TZONE_ALLOCATED_IMPL(RenderBlockFlow);
 WTF_MAKE_TZONE_ALLOCATED_IMPL(RenderBlockFlowRareData);
 
-bool RenderBlock::s_canPropagateFloatIntoSibling = false;
-
 struct SameSizeAsMarginInfo {
     uint32_t bitfields : 16;
     LayoutUnit margins[2];
@@ -2744,8 +2742,9 @@ void RenderBlockFlow::styleDidChange(Style::Difference diff, const Style::Comput
     // blocks, then we need to find the top most parent containing that overhanging float and
     // then mark its descendants with floats for layout and clear all floats from its next
     // sibling blocks that exist in our float list. See bug 56299 and 62875.
+    bool couldPropagateFloatIntoSibling = oldStyle && oldStyle->floating() == Float::None && !oldStyle->hasOutOfFlowPosition() && !avoidsFloats(*this, *oldStyle);
     bool canPropagateFloatIntoSibling = !isFloatingOrOutOfFlowPositioned() && !avoidsFloats();
-    if (diff == Style::DifferenceResult::Layout && s_canPropagateFloatIntoSibling && !canPropagateFloatIntoSibling && hasOverhangingFloats()) {
+    if (diff == Style::DifferenceResult::Layout && couldPropagateFloatIntoSibling && !canPropagateFloatIntoSibling && hasOverhangingFloats()) {
         RenderBlockFlow* parentBlock = this;
         for (CheckedRef ancestor : ancestorsOfType<RenderBlockFlow>(*this)) {
             if (ancestor->isRenderView())
@@ -2786,7 +2785,6 @@ void RenderBlockFlow::updateStylesForColumnChildren(const Style::ComputedStyle* 
 void RenderBlockFlow::styleWillChange(Style::Difference diff, const Style::ComputedStyle& newStyle)
 {
     CheckedPtr oldStyle = hasInitializedStyle() ? &style() : nullptr;
-    s_canPropagateFloatIntoSibling = oldStyle && !isFloatingOrOutOfFlowPositioned() && !avoidsFloats();
 
     if (oldStyle) {
         // FIXME: It is highly unlikely that a style mutation has effect on both the formatting context the box lives in
