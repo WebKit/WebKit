@@ -59,7 +59,6 @@
 #import "WKClickHighlightView.h"
 #import "WKContextMenuElementInfoInternal.h"
 #import "WKContextMenuElementInfoPrivate.h"
-#import "WKDatePickerViewController.h"
 #import "WKDateTimeInputControl.h"
 #import "WKError.h"
 #import "WKExtendedTextInputTraits.h"
@@ -79,7 +78,6 @@
 #import "WKPreviewActionItemIdentifiers.h"
 #import "WKPreviewActionItemInternal.h"
 #import "WKPreviewElementInfoInternal.h"
-#import "WKQuickboardViewControllerDelegate.h"
 #import "WKScrollView.h"
 #import "WKSelectMenuListViewController.h"
 #import "WKSyntheticFlagsChangedWebEvent.h"
@@ -236,16 +234,6 @@ static NSString * const WKUITextContentTypeCellularIMEI1 = @"esim-imei1";
 static NSString * const WKUITextContentTypeCellularIMEI2 = @"esim-imei2";
 static NSString * const WKUITextContentTypeCellularNAL = @"esim-nal";
 #endif
-
-#if HAVE(PEPPER_UI_CORE)
-#if HAVE(QUICKBOARD_CONTROLLER)
-@interface WKContentView (QuickboardControllerSupport) <PUICQuickboardControllerDelegate>
-@end
-#endif // HAVE(QUICKBOARD_CONTROLLER)
-
-@interface WKContentView (WatchSupport) <WKFocusedFormControlViewDelegate, WKSelectMenuListViewControllerDelegate, WKTextInputListViewControllerDelegate>
-@end
-#endif // HAVE(PEPPER_UI_CORE)
 
 static void *WKContentViewKVOTransformContext = &WKContentViewKVOTransformContext;
 
@@ -3602,7 +3590,7 @@ static void cancelPotentialTapIfNecessary(WKContentView* contentView)
     protect(_page)->setIsScrollingOrZooming(true);
 
 #if HAVE(PEPPER_UI_CORE)
-    [protect(_focusedFormControlView) disengageFocusedFormControlNavigation];
+    [protect([_quickboardPresenter focusedFormControlView]) disengageFocusedFormControlNavigation];
 #endif
 }
 
@@ -3626,7 +3614,7 @@ static void cancelPotentialTapIfNecessary(WKContentView* contentView)
     [self _resetPanningPreventionFlags];
 
 #if HAVE(PEPPER_UI_CORE)
-    [protect(_focusedFormControlView) engageFocusedFormControlNavigation];
+    [protect([_quickboardPresenter focusedFormControlView]) engageFocusedFormControlNavigation];
 #endif
 }
 
@@ -7954,7 +7942,7 @@ static RetainPtr<NSObject <WKFormPeripheral>> createInputPeripheralWithView(WebK
                     return YES;
 
 #if HAVE(PEPPER_UI_CORE)
-                if (_isChangingFocus && ![protect(_focusedFormControlView) isHidden])
+                if (_isChangingFocus && ![protect([_quickboardPresenter focusedFormControlView]) isHidden])
                     return YES;
 #else
                 if (_isChangingFocus)
@@ -8147,9 +8135,9 @@ static RetainPtr<NSObject <WKFormPeripheral>> createInputPeripheralWithView(WebK
     _waitingForKeyboardAppearanceAnimationToStart = requiresKeyboard && !_isChangingFocus;
 
 #if HAVE(PEPPER_UI_CORE)
-    [self addFocusedFormControlOverlay];
+    [_quickboardPresenter addFocusedFormControlOverlay];
     if (!_isChangingFocus)
-        [self presentViewControllerForCurrentFocusedElement];
+        [_quickboardPresenter presentViewControllerForCurrentFocusedElement];
 #else
     if (requiresKeyboard) {
         [self _showKeyboard];
@@ -8179,7 +8167,7 @@ static RetainPtr<NSObject <WKFormPeripheral>> createInputPeripheralWithView(WebK
 
 #if HAVE(PEPPER_UI_CORE)
     if (_isChangingFocus)
-        [protect(_focusedFormControlView) reloadData:YES];
+        [protect([_quickboardPresenter focusedFormControlView]) reloadData:YES];
 #endif
 
     // _inputPeripheral has been initialized in inputView called by reloadInputViews.
@@ -8237,9 +8225,9 @@ static RetainPtr<NSObject <WKFormPeripheral>> createInputPeripheralWithView(WebK
     [self _hideKeyboard:editableChanged];
 
 #if HAVE(PEPPER_UI_CORE)
-    [self dismissAllInputViewControllers:YES];
+    [_quickboardPresenter dismissAllInputViewControllers:YES];
     if (!_isChangingFocus)
-        [self removeFocusedFormControlOverlay];
+        [_quickboardPresenter removeFocusedFormControlOverlay];
 #endif
 
     if (editableChanged) {
@@ -8471,394 +8459,14 @@ ALLOW_DEPRECATED_DECLARATIONS_END
 - (void)reloadContextViewForPresentedListViewController
 {
 #if HAVE(PEPPER_UI_CORE)
-    if ([_presentedFullScreenInputViewController isKindOfClass:[WKTextInputListViewController class]])
-        [(WKTextInputListViewController *)_presentedFullScreenInputViewController.get() reloadContextView];
+    [_quickboardPresenter reloadContextViewForPresentedListViewController];
 #endif
 }
-
-#if HAVE(PEPPER_UI_CORE)
-
-- (void)addFocusedFormControlOverlay
-{
-    if (_focusedFormControlView)
-        return;
-
-    _activeFocusedStateRetainBlock = makeBlockPtr(self.webView._retainActiveFocusedState);
-
-    _focusedFormControlView = adoptNS([[WKFocusedFormControlView alloc] initWithFrame:self.webView.bounds delegate:self]);
-    [protect(_focusedFormControlView) hide:NO];
-    [_webView.get() addSubview:_focusedFormControlView.get()];
-    [self setInputDelegate:static_cast<id<UITextInputDelegate>>(_focusedFormControlView.get())];
-}
-
-- (void)removeFocusedFormControlOverlay
-{
-    if (!_focusedFormControlView)
-        return;
-
-    if (auto releaseActiveFocusState = WTF::move(_activeFocusedStateRetainBlock))
-        releaseActiveFocusState();
-
-    [protect(_focusedFormControlView) removeFromSuperview];
-    _focusedFormControlView = nil;
-    [self setInputDelegate:nil];
-}
-
-- (RetainPtr<PUICTextInputContext>)createQuickboardTextInputContext
-{
-    auto context = adoptNS([[PUICTextInputContext alloc] init]);
-    [self _updateTextInputTraits:context.get()];
-    [context setInitialText:_focusedElementInformation.value.createNSString().get()];
-#if HAVE(QUICKBOARD_CONTROLLER)
-    [context setAcceptsEmoji:YES];
-    [context setShouldPresentModernTextInputUI:YES];
-    [context setPlaceholder:self.inputLabelText];
-#endif
-    return context;
-}
-
-#if HAVE(QUICKBOARD_CONTROLLER)
-
-- (RetainPtr<PUICQuickboardController>)_createQuickboardController:(UIViewController *)presentingViewController
-{
-    auto quickboardController = adoptNS([[PUICQuickboardController alloc] init]);
-    auto context = self.createQuickboardTextInputContext;
-    [quickboardController setQuickboardPresentingViewController:presentingViewController];
-    [quickboardController setExcludedFromScreenCapture:[context isSecureTextEntry]];
-    [quickboardController setTextInputContext:context.get()];
-    [quickboardController setDelegate:self];
-
-    return quickboardController;
-}
-
-static bool canUseQuickboardControllerFor(UITextContentType type)
-{
-    return [type isEqualToString:UITextContentTypePassword];
-}
-
-#endif // HAVE(QUICKBOARD_CONTROLLER)
-
-- (void)presentViewControllerForCurrentFocusedElement
-{
-    [self dismissAllInputViewControllers:NO];
-
-    _shouldRestoreFirstResponderStatusAfterLosingFocus = self.isFirstResponder;
-    auto presentingViewController = self._wk_viewControllerForFullScreenPresentation;
-
-    ASSERT(!_presentedFullScreenInputViewController);
-
-    BOOL prefersModalPresentation = NO;
-
-    switch (_focusedElementInformation.elementType) {
-    case WebKit::InputType::Select:
-        _presentedFullScreenInputViewController = adoptNS([[WKSelectMenuListViewController alloc] initWithDelegate:self]);
-        break;
-    case WebKit::InputType::Time:
-        // Time inputs are special, in that the only UI affordances for dismissal are push buttons rather than status bar chevrons.
-        // As such, modal presentation and dismissal is preferred even if a navigation stack exists.
-        prefersModalPresentation = YES;
-        _presentedFullScreenInputViewController = adoptNS([[WKTimePickerViewController alloc] initWithDelegate:self]);
-        break;
-    case WebKit::InputType::Date:
-        _presentedFullScreenInputViewController = adoptNS([[WKDatePickerViewController alloc] initWithDelegate:self]);
-        break;
-    case WebKit::InputType::None:
-        break;
-    default: {
-#if HAVE(QUICKBOARD_CONTROLLER)
-        if (canUseQuickboardControllerFor(self.textContentTypeForQuickboard)) {
-            _presentedQuickboardController = [self _createQuickboardController:presentingViewController];
-            break;
-        }
-#endif
-        _presentedFullScreenInputViewController = adoptNS([[WKTextInputListViewController alloc] initWithDelegate:self]);
-        break;
-    }
-    }
-
-#if HAVE(QUICKBOARD_CONTROLLER)
-    ASSERT_IMPLIES(_presentedQuickboardController, !_presentedFullScreenInputViewController);
-    ASSERT_IMPLIES(_presentedFullScreenInputViewController, !_presentedQuickboardController);
-#endif // HAVE(QUICKBOARD_CONTROLLER)
-    ASSERT(self._isPresentingFullScreenInputView);
-    ASSERT(presentingViewController);
-
-    if (!prefersModalPresentation && [presentingViewController isKindOfClass:[UINavigationController class]])
-        _inputNavigationViewControllerForFullScreenInputs = (UINavigationController *)presentingViewController;
-    else
-        _inputNavigationViewControllerForFullScreenInputs = nil;
-
-    RetainPtr<UIViewController> controller;
-    if (_presentedFullScreenInputViewController) {
-        // Present the input view controller on an existing navigation stack, if possible. If there is no navigation stack we can use, fall back to presenting modally.
-        // This is because the HI specification (for certain scenarios) calls for navigation-style view controller presentation, but WKWebView can't make any guarantees
-        // about clients' view controller hierarchies, so we can only try our best to avoid presenting modally. Clients can implicitly opt in to specced behavior by using
-        // UINavigationController to present the web view.
-        if (_inputNavigationViewControllerForFullScreenInputs)
-            [_inputNavigationViewControllerForFullScreenInputs pushViewController:_presentedFullScreenInputViewController.get() animated:YES];
-        else
-            [presentingViewController presentViewController:_presentedFullScreenInputViewController.get() animated:YES completion:nil];
-        controller = _presentedFullScreenInputViewController.get();
-    }
-
-#if HAVE(QUICKBOARD_CONTROLLER)
-    if (_presentedQuickboardController) {
-        [_presentedQuickboardController present];
-        controller = [presentingViewController presentedViewController];
-    }
-#endif // HAVE(QUICKBOARD_CONTROLLER)
-
-    // Presenting a fullscreen input view controller fully obscures the web view. Without taking this token, the web content process will get backgrounded.
-    _page->legacyMainFrameProcess().startBackgroundActivityForFullscreenInput();
-
-    // FIXME: PUICQuickboardController does not present its view controller immediately, since it asynchronously
-    // establishes a connection to QuickboardViewService before presenting the remote view controller.
-    // Fixing this requires a version of `-[PUICQuickboardController present]` that takes a completion handler.
-    [presentingViewController.transitionCoordinator animateAlongsideTransition:nil completion:[weakWebView = WeakObjCPtr<WKWebView>(_webView), controller] (id <UIViewControllerTransitionCoordinatorContext>) {
-        auto strongWebView = weakWebView.get();
-        id <WKUIDelegatePrivate> uiDelegate = static_cast<id <WKUIDelegatePrivate>>([strongWebView UIDelegate]);
-        if ([uiDelegate respondsToSelector:@selector(_webView:didPresentFocusedElementViewController:)])
-            [uiDelegate _webView:strongWebView.get() didPresentFocusedElementViewController:controller.get()];
-    }];
-}
-
-- (BOOL)_isPresentingFullScreenInputView
-{
-#if HAVE(QUICKBOARD_CONTROLLER)
-    if (_presentedQuickboardController)
-        return YES;
-#endif // HAVE(QUICKBOARD_CONTROLLER)
-    return !!_presentedFullScreenInputViewController;
-}
-
-- (void)dismissAllInputViewControllers:(BOOL)animated
-{
-    auto navigationController = std::exchange(_inputNavigationViewControllerForFullScreenInputs, nil);
-
-    if (!self._isPresentingFullScreenInputView) {
-        ASSERT(!navigationController);
-        return;
-    }
-
-    if (auto controller = std::exchange(_presentedFullScreenInputViewController, nil)) {
-        auto dispatchDidDismiss = makeBlockPtr([weakWebView = WeakObjCPtr<WKWebView>(_webView), controller] {
-            auto strongWebView = weakWebView.get();
-            id <WKUIDelegatePrivate> uiDelegate = static_cast<id <WKUIDelegatePrivate>>([strongWebView UIDelegate]);
-            if ([uiDelegate respondsToSelector:@selector(_webView:didDismissFocusedElementViewController:)])
-                [uiDelegate _webView:strongWebView.get() didDismissFocusedElementViewController:controller.get()];
-        });
-
-        if ([navigationController viewControllers].lastObject == controller.get()) {
-            [navigationController popViewControllerAnimated:animated];
-            [[controller transitionCoordinator] animateAlongsideTransition:nil completion:[dispatchDidDismiss = WTF::move(dispatchDidDismiss)] (id <UIViewControllerTransitionCoordinatorContext>) {
-                dispatchDidDismiss();
-            }];
-        } else if (auto presentedViewController = retainPtr([controller presentedViewController])) {
-            [presentedViewController dismissViewControllerAnimated:animated completion:[controller, animated, dispatchDidDismiss = WTF::move(dispatchDidDismiss)] {
-                [controller dismissViewControllerAnimated:animated completion:dispatchDidDismiss.get()];
-            }];
-        } else
-            [controller dismissViewControllerAnimated:animated completion:dispatchDidDismiss.get()];
-    }
-
-#if HAVE(QUICKBOARD_CONTROLLER)
-    if (auto controller = std::exchange(_presentedQuickboardController, nil)) {
-        auto presentedViewController = retainPtr([controller quickboardPresentingViewController].presentedViewController);
-        [controller dismissWithCompletion:[weakWebView = WeakObjCPtr<WKWebView>(_webView), presentedViewController] {
-            auto strongWebView = weakWebView.get();
-            id <WKUIDelegatePrivate> uiDelegate = static_cast<id <WKUIDelegatePrivate>>([strongWebView UIDelegate]);
-            if ([uiDelegate respondsToSelector:@selector(_webView:didDismissFocusedElementViewController:)])
-                [uiDelegate _webView:strongWebView.get() didDismissFocusedElementViewController:presentedViewController.get()];
-        }];
-    }
-#endif // HAVE(QUICKBOARD_CONTROLLER)
-
-    if (_shouldRestoreFirstResponderStatusAfterLosingFocus) {
-        _shouldRestoreFirstResponderStatusAfterLosingFocus = NO;
-        if (!self.isFirstResponder)
-            [self becomeFirstResponder];
-    }
-
-    _page->legacyMainFrameProcess().endBackgroundActivityForFullscreenInput();
-}
-
-- (void)focusedFormControlViewDidSubmit:(WKFocusedFormControlView *)view
-{
-    [self insertText:@"\n"];
-    _page->blurFocusedElement(_focusedElementInformation.frameID());
-}
-
-- (void)focusedFormControlViewDidCancel:(WKFocusedFormControlView *)view
-{
-    _page->blurFocusedElement(_focusedElementInformation.frameID());
-}
-
-- (void)focusedFormControlViewDidBeginEditing:(WKFocusedFormControlView *)view
-{
-    [self updateCurrentFocusedElementInformation:[weakSelf = WeakObjCPtr<WKContentView>(self)] (bool didUpdate) {
-        if (!didUpdate)
-            return;
-
-        auto strongSelf = weakSelf.get();
-        [strongSelf presentViewControllerForCurrentFocusedElement];
-        [strongSelf->_focusedFormControlView hide:YES];
-    }];
-}
-
-- (CGRect)rectForFocusedFormControlView:(WKFocusedFormControlView *)view
-{
-    return [self convertRect:_focusedElementInformation.interactionRect toView:view];
-}
-
-- (CGRect)nextRectForFocusedFormControlView:(WKFocusedFormControlView *)view
-{
-    if (!_focusedElementInformation.hasNextNode)
-        return CGRectNull;
-
-    return [self convertRect:_focusedElementInformation.nextNodeRect toView:view];
-}
-
-- (CGRect)previousRectForFocusedFormControlView:(WKFocusedFormControlView *)view
-{
-    if (!_focusedElementInformation.hasPreviousNode)
-        return CGRectNull;
-
-    return [self convertRect:_focusedElementInformation.previousNodeRect toView:view];
-}
-
-- (UIScrollView *)scrollViewForFocusedFormControlView:(WKFocusedFormControlView *)view
-{
-    return self._scroller;
-}
-
-- (NSString *)actionNameForFocusedFormControlView:(WKFocusedFormControlView *)view
-{
-    if (_focusedElementInformation.formAction.isEmpty())
-        return nil;
-
-    switch (_focusedElementInformation.elementType) {
-    case WebKit::InputType::Select:
-    case WebKit::InputType::Time:
-    case WebKit::InputType::Date:
-    case WebKit::InputType::Color:
-        return nil;
-    case WebKit::InputType::Search:
-        return WebCore::formControlSearchButtonTitle().createNSString().autorelease();
-    default:
-        return WebCore::formControlGoButtonTitle().createNSString().autorelease();
-    }
-}
-
-- (void)focusedFormControlViewDidRequestNextNode:(WKFocusedFormControlView *)view
-{
-    if (_focusedElementInformation.hasNextNode)
-        _page->focusNextFocusedElement(_focusedElementInformation.frameID(), true, [] { });
-}
-
-- (void)focusedFormControlViewDidRequestPreviousNode:(WKFocusedFormControlView *)view
-{
-    if (_focusedElementInformation.hasPreviousNode)
-        _page->focusNextFocusedElement(_focusedElementInformation.frameID(), false, [] { });
-}
-
-- (BOOL)hasNextNodeForFocusedFormControlView:(WKFocusedFormControlView *)view
-{
-    return _focusedElementInformation.hasNextNode;
-}
-
-- (BOOL)hasPreviousNodeForFocusedFormControlView:(WKFocusedFormControlView *)view
-{
-    return _focusedElementInformation.hasPreviousNode;
-}
-
-- (void)focusedFormControllerDidUpdateSuggestions:(WKFocusedFormControlView *)view
-{
-    if (_isBlurringFocusedElement || ![_presentedFullScreenInputViewController isKindOfClass:[WKTextInputListViewController class]])
-        return;
-
-    [(WKTextInputListViewController *)_presentedFullScreenInputViewController updateTextSuggestions:[protect(_focusedFormControlView) suggestions]];
-}
-
-#pragma mark - WKSelectMenuListViewControllerDelegate
-
-- (void)selectMenu:(WKSelectMenuListViewController *)selectMenu didSelectItemAtIndex:(NSUInteger)index
-{
-    ASSERT(!_focusedElementInformation.isMultiSelect);
-    [self updateFocusedElementSelectedIndex:index allowsMultipleSelection:false];
-}
-
-- (NSUInteger)numberOfItemsInSelectMenu:(WKSelectMenuListViewController *)selectMenu
-{
-    return self.focusedSelectElementOptions.size();
-}
-
-- (NSString *)selectMenu:(WKSelectMenuListViewController *)selectMenu displayTextForItemAtIndex:(NSUInteger)index
-{
-    auto& options = self.focusedSelectElementOptions;
-    if (index >= options.size()) {
-        ASSERT_NOT_REACHED();
-        return @"";
-    }
-
-    return options[index].text.createNSString().autorelease();
-}
-
-- (void)selectMenu:(WKSelectMenuListViewController *)selectMenu didCheckItemAtIndex:(NSUInteger)index checked:(BOOL)checked
-{
-    ASSERT(_focusedElementInformation.isMultiSelect);
-    if (index >= self.focusedSelectElementOptions.size()) {
-        ASSERT_NOT_REACHED();
-        return;
-    }
-
-    auto& option = self.focusedSelectElementOptions[index];
-    if (option.isSelected == checked) {
-        ASSERT_NOT_REACHED();
-        return;
-    }
-
-    [self updateFocusedElementSelectedIndex:index allowsMultipleSelection:true];
-    option.isSelected = checked;
-}
-
-- (BOOL)selectMenuUsesMultipleSelection:(WKSelectMenuListViewController *)selectMenu
-{
-    return _focusedElementInformation.isMultiSelect;
-}
-
-- (BOOL)selectMenu:(WKSelectMenuListViewController *)selectMenu hasSelectedOptionAtIndex:(NSUInteger)index
-{
-    if (index >= self.focusedSelectElementOptions.size()) {
-        ASSERT_NOT_REACHED();
-        return NO;
-    }
-
-    return self.focusedSelectElementOptions[index].isSelected;
-}
-
-#if HAVE(QUICKBOARD_CONTROLLER)
-
-#pragma mark - PUICQuickboardControllerDelegate
-
-- (void)quickboardController:(PUICQuickboardController *)controller textInputValueDidChange:(NSAttributedString *)attributedText
-{
-    _page->setTextAsync(attributedText.string);
-    [self dismissQuickboardViewControllerAndRevealFocusedFormOverlayIfNecessary:controller];
-}
-
-- (void)quickboardControllerTextInputValueCancelled:(PUICQuickboardController *)controller
-{
-    [self dismissQuickboardViewControllerAndRevealFocusedFormOverlayIfNecessary:controller];
-}
-
-#endif // HAVE(QUICKBOARD_CONTROLLER)
-
-#endif // HAVE(PEPPER_UI_CORE)
 
 - (void)_wheelChangedWithEvent:(UIEvent *)event
 {
 #if HAVE(PEPPER_UI_CORE)
-    if ([protect(_focusedFormControlView) handleWheelEvent:event])
+    if ([protect([_quickboardPresenter focusedFormControlView]) handleWheelEvent:event])
         return;
 #endif
     [super _wheelChangedWithEvent:event];
@@ -10723,38 +10331,9 @@ static WebKit::DocumentEditingContextRequest toWebRequest(id request)
 
 #if HAVE(PEPPER_UI_CORE)
 
-- (void)dismissQuickboardViewControllerAndRevealFocusedFormOverlayIfNecessary:(id)controller
+- (BOOL)isBlurringFocusedElement
 {
-    BOOL shouldRevealFocusOverlay = NO;
-    // In the case where there's nothing the user could potentially do besides dismiss the overlay, we can just automatically without asking the delegate.
-    if ([self.webView._inputDelegate respondsToSelector:@selector(_webView:shouldRevealFocusOverlayForInputSession:)]
-        && ([self actionNameForFocusedFormControlView:_focusedFormControlView.get()] || _focusedElementInformation.hasNextNode || _focusedElementInformation.hasPreviousNode))
-        shouldRevealFocusOverlay = [self.webView._inputDelegate _webView:self.webView shouldRevealFocusOverlayForInputSession:_formInputSession.get()];
-
-    if (shouldRevealFocusOverlay) {
-        [protect(_focusedFormControlView) show:NO];
-        [self updateCurrentFocusedElementInformation:[weakSelf = WeakObjCPtr<WKContentView>(self)] (bool didUpdate) {
-            if (!didUpdate)
-                return;
-
-            auto focusedFormController = weakSelf.get()->_focusedFormControlView;
-            [focusedFormController reloadData:YES];
-            [focusedFormController engageFocusedFormControlNavigation];
-        }];
-    } else
-        _page->blurFocusedElement(_focusedElementInformation.frameID());
-
-    bool shouldDismissViewController = [controller isKindOfClass:UIViewController.class]
-#if HAVE(QUICKBOARD_CONTROLLER)
-        && !_presentedQuickboardController
-#endif
-        && controller != _presentedFullScreenInputViewController;
-    // The Quickboard view controller passed into this delegate method is not necessarily the view controller we originally presented;
-    // this happens in the case when the user chooses an input method (e.g. scribble) and a new Quickboard view controller is presented.
-    if (shouldDismissViewController)
-        [(UIViewController *)controller dismissViewControllerAnimated:YES completion:nil];
-
-    [self dismissAllInputViewControllers:controller == _presentedFullScreenInputViewController];
+    return _isBlurringFocusedElement;
 }
 
 - (UITextContentType)textContentTypeForQuickboard
@@ -10778,100 +10357,6 @@ static WebKit::DocumentEditingContextRequest toWebRequest(id request)
 
         return nil;
     }
-}
-
-#pragma mark - PUICQuickboardViewControllerDelegate
-
-- (void)quickboard:(PUICQuickboardViewController *)quickboard textEntered:(NSAttributedString *)attributedText
-{
-    if (attributedText)
-        _page->setTextAsync(attributedText.string);
-
-    [self dismissQuickboardViewControllerAndRevealFocusedFormOverlayIfNecessary:quickboard];
-}
-
-- (void)quickboardInputCancelled:(PUICQuickboardViewController *)quickboard
-{
-    [self dismissQuickboardViewControllerAndRevealFocusedFormOverlayIfNecessary:quickboard];
-}
-
-#pragma mark - WKQuickboardViewControllerDelegate
-
-- (BOOL)allowsLanguageSelectionForListViewController:(PUICQuickboardViewController *)controller
-{
-    switch (_focusedElementInformation.elementType) {
-    case WebKit::InputType::ContentEditable:
-    case WebKit::InputType::Text:
-    case WebKit::InputType::TextArea:
-    case WebKit::InputType::Search:
-    case WebKit::InputType::Email:
-    case WebKit::InputType::URL:
-        return YES;
-    default:
-        return NO;
-    }
-}
-
-- (UIView *)inputContextViewForViewController:(PUICQuickboardViewController *)controller
-{
-    id <_WKInputDelegate> delegate = self.webView._inputDelegate;
-    if (![delegate respondsToSelector:@selector(_webView:focusedElementContextViewForInputSession:)])
-        return nil;
-
-    return [delegate _webView:self.webView focusedElementContextViewForInputSession:_formInputSession.get()];
-}
-
-- (NSString *)inputLabelTextForViewController:(PUICQuickboardViewController *)controller
-{
-    return [self inputLabelText];
-}
-
-- (NSString *)initialValueForViewController:(PUICQuickboardViewController *)controller
-{
-    return _focusedElementInformation.value.createNSString().autorelease();
-}
-
-- (BOOL)shouldDisplayInputContextViewForListViewController:(PUICQuickboardViewController *)controller
-{
-    switch (_focusedElementInformation.elementType) {
-    case WebKit::InputType::ContentEditable:
-    case WebKit::InputType::Text:
-    case WebKit::InputType::Password:
-    case WebKit::InputType::TextArea:
-    case WebKit::InputType::Search:
-    case WebKit::InputType::Email:
-    case WebKit::InputType::URL:
-    case WebKit::InputType::Phone:
-        return YES;
-    default:
-        return NO;
-    }
-}
-
-#pragma mark - WKTextInputListViewControllerDelegate
-
-- (WKNumberPadInputMode)numericInputModeForListViewController:(WKTextInputListViewController *)controller
-{
-    switch (_focusedElementInformation.elementType) {
-    case WebKit::InputType::Phone:
-        return WKNumberPadInputModeTelephone;
-    case WebKit::InputType::Number:
-        return WKNumberPadInputModeNumbersAndSymbols;
-    case WebKit::InputType::NumberPad:
-        return WKNumberPadInputModeNumbersOnly;
-    default:
-        return WKNumberPadInputModeNone;
-    }
-}
-
-- (PUICTextInputContext *)textInputContextForListViewController:(WKTextInputListViewController *)controller
-{
-    return self.createQuickboardTextInputContext.autorelease();
-}
-
-- (BOOL)allowsDictationInputForListViewController:(PUICQuickboardViewController *)controller
-{
-    return _focusedElementInformation.elementType != WebKit::InputType::Password;
 }
 
 #endif // HAVE(PEPPER_UI_CORE)
@@ -12856,17 +12341,18 @@ static inline WKTextAnimationType toWKTextAnimationType(WebCore::TextAnimationTy
 - (void)_simulateTextEntered:(NSString *)text
 {
 #if HAVE(PEPPER_UI_CORE)
-    if ([_presentedFullScreenInputViewController isKindOfClass:[WKTextInputListViewController class]]) {
-        [(WKTextInputListViewController *)_presentedFullScreenInputViewController.get() enterText:text];
+    RetainPtr presentedFullScreenInputViewController = [_quickboardPresenter presentedFullScreenInputViewController];
+    if ([presentedFullScreenInputViewController isKindOfClass:[WKTextInputListViewController class]]) {
+        [(WKTextInputListViewController *)presentedFullScreenInputViewController.get() enterText:text];
         return;
     }
 
 #if HAVE(QUICKBOARD_CONTROLLER)
-    if (_presentedQuickboardController) {
-        id <PUICQuickboardControllerDelegate> delegate = [_presentedQuickboardController delegate];
-        ASSERT(delegate == self);
+    if (RetainPtr presentedQuickboardController = [_quickboardPresenter presentedQuickboardController]) {
+        id<PUICQuickboardControllerDelegate> delegate = [presentedQuickboardController delegate];
+        ASSERT(delegate == static_cast<id>(_quickboardPresenter.get()));
         auto string = adoptNS([[NSAttributedString alloc] initWithString:text]);
-        [delegate quickboardController:_presentedQuickboardController.get() textInputValueDidChange:string.get()];
+        [delegate quickboardController:presentedQuickboardController.get() textInputValueDidChange:string.get()];
         return;
     }
 #endif // HAVE(QUICKBOARD_CONTROLLER)
@@ -12903,8 +12389,9 @@ static inline WKTextAnimationType toWKTextAnimationType(WebCore::TextAnimationTy
 - (void)selectFormAccessoryPickerRow:(NSInteger)rowIndex
 {
 #if HAVE(PEPPER_UI_CORE)
-    if ([_presentedFullScreenInputViewController isKindOfClass:[WKSelectMenuListViewController class]])
-        [(WKSelectMenuListViewController *)_presentedFullScreenInputViewController.get() selectItemAtIndex:rowIndex];
+    RetainPtr presentedFullScreenInputViewController = [_quickboardPresenter presentedFullScreenInputViewController];
+    if ([presentedFullScreenInputViewController isKindOfClass:[WKSelectMenuListViewController class]])
+        [(WKSelectMenuListViewController *)presentedFullScreenInputViewController.get() selectItemAtIndex:rowIndex];
 #else
     if ([_inputPeripheral isKindOfClass:[WKFormSelectControl class]])
         [(WKFormSelectControl *)_inputPeripheral selectRow:rowIndex inComponent:0 extendingSelection:NO];
@@ -12929,11 +12416,12 @@ static inline WKTextAnimationType toWKTextAnimationType(WebCore::TextAnimationTy
 - (NSString *)textContentTypeForTesting
 {
 #if HAVE(PEPPER_UI_CORE)
-    if ([_presentedFullScreenInputViewController isKindOfClass:[WKTextInputListViewController class]])
-        return [(WKTextInputListViewController *)_presentedFullScreenInputViewController textInputContext].textContentType;
+    RetainPtr presentedFullScreenInputViewController = [_quickboardPresenter presentedFullScreenInputViewController];
+    if ([presentedFullScreenInputViewController isKindOfClass:[WKTextInputListViewController class]])
+        return [(WKTextInputListViewController *)presentedFullScreenInputViewController.get() textInputContext].textContentType;
 #if HAVE(QUICKBOARD_CONTROLLER)
-    if (_presentedQuickboardController)
-        return [_presentedQuickboardController textInputContext].textContentType;
+    if (RetainPtr presentedQuickboardController = [_quickboardPresenter presentedQuickboardController])
+        return [presentedQuickboardController textInputContext].textContentType;
 #endif // HAVE(QUICKBOARD_CONTROLLER)
 #endif // HAVE(PEPPER_UI_CORE)
 #if USE(BROWSERENGINEKIT)
@@ -12954,7 +12442,7 @@ static inline WKTextAnimationType toWKTextAnimationType(WebCore::TextAnimationTy
 - (NSString *)formInputLabel
 {
 #if HAVE(PEPPER_UI_CORE)
-    return [self inputLabelTextForViewController:_presentedFullScreenInputViewController.get()];
+    return [_quickboardPresenter inputLabelTextForViewController:[_quickboardPresenter presentedFullScreenInputViewController]];
 #else
     return nil;
 #endif
@@ -12963,8 +12451,9 @@ static inline WKTextAnimationType toWKTextAnimationType(WebCore::TextAnimationTy
 - (void)setTimePickerValueToHour:(NSInteger)hour minute:(NSInteger)minute
 {
 #if HAVE(PEPPER_UI_CORE)
-    if ([_presentedFullScreenInputViewController isKindOfClass:[WKTimePickerViewController class]])
-        [(WKTimePickerViewController *)_presentedFullScreenInputViewController.get() setHour:hour minute:minute];
+    RetainPtr presentedFullScreenInputViewController = [_quickboardPresenter presentedFullScreenInputViewController];
+    if ([presentedFullScreenInputViewController isKindOfClass:[WKTimePickerViewController class]])
+        [(WKTimePickerViewController *)presentedFullScreenInputViewController.get() setHour:hour minute:minute];
 #else
     if ([_inputPeripheral isKindOfClass:[WKDateTimeInputControl class]])
         [(WKDateTimeInputControl *)_inputPeripheral.get() setTimePickerHour:hour minute:minute];

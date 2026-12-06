@@ -638,6 +638,7 @@ UIProcess/ios/WKPasswordView.mm @nonARC
 UIProcess/ios/WKPickerPresenter.mm @nonARC
 UIProcess/ios/WKPointerInteractionController.mm @nonARC
 UIProcess/ios/WKPortalVolumetricSceneController.mm @nonARC
+UIProcess/ios/WKQuickboardPresenter.mm @nonARC
 UIProcess/ios/WKScribbleController.mm @nonARC
 UIProcess/ios/WKScrollView.mm @nonARC
 UIProcess/ios/WKScrollViewTrackingTapGestureRecognizer.mm @nonARC

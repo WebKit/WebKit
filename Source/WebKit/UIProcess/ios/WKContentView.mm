@@ -299,6 +299,9 @@ typedef NS_ENUM(NSInteger, _WKPrintRenderingCallbackType) {
     [_fixedClippingView addSubview:_rootContentView.get()];
 
     _pickerPresenter = adoptNS([[WKPickerPresenter alloc] initWithContentView:self]);
+#if HAVE(PEPPER_UI_CORE)
+    _quickboardPresenter = adoptNS([[WKQuickboardPresenter alloc] initWithContentView:self]);
+#endif
 
     if (!linkedOnOrAfterSDKWithBehavior(SDKAlignedBehavior::LazyGestureRecognizerInstallation))
         [self setUpInteraction];
