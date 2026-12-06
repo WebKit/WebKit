@@ -1,0 +1,4 @@
+
+PASS A cached redirect to another origin
+PASS A cached redirect to another origin that redirects again
+
