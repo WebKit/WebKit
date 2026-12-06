@@ -56,6 +56,7 @@
 #include "StyleMaskImageSizing.h"
 #include "StylePrimitiveNumericTypes+Evaluation.h"
 #include "TextBoxPainter.h"
+#include <cmath>
 
 #if ENABLE(ADAPTIVE_DARK_MODE)
 #include <WebKitAdditions/AXCustomColorModeController.h>
@@ -1009,7 +1010,7 @@ template<typename Layer> LayoutSize BackgroundPainter::calculateFillTileSize(con
     );
 }
 
-void BackgroundPainter::paintBoxShadow(const LayoutRect& paintRect, const UsedStyle& usedStyle, Style::ShadowStyle shadowStyle, RectEdges<bool> closedEdges) const
+void BackgroundPainter::paintBoxShadow(const LayoutRect& paintRect, const UsedStyle& usedStyle, Style::ShadowStyle shadowStyle, RectEdges<bool> closedEdges, OuterShadowPainting outerShadowPainting) const
 {
     auto& style = usedStyle.computedStyle();
     // FIXME: Deal with border-image. Would be great to use border-image as a mask.
@@ -1045,6 +1046,9 @@ void BackgroundPainter::paintBoxShadow(const LayoutRect& paintRect, const UsedSt
 
         auto shouldInflateBorderRect = [&] {
             if (!hasOpaqueBackground)
+                return false;
+
+            if (outerShadowPainting == OuterShadowPainting::GroupedWithShape)
                 return false;
 
             // FIXME: The function to decide on the policy based on the transform should be a named function.
@@ -1097,6 +1101,16 @@ void BackgroundPainter::paintBoxShadow(const LayoutRect& paintRect, const UsedSt
             if (!closedEdges.bottom())
                 shadowRect.shiftMaxYEdgeTo(paintRect.maxY());
 
+            // A border-shape can extend outside of the shape's rect, and so can its shadow, so the clip has to cover the path.
+            std::optional<FloatRect> shadowShapePathBounds;
+            if (shadowShape.requiresPathBasedRendering()) {
+                shadowShapePathBounds = shadowShape.pathForOuterShape(snappingScaleFactor).fastBoundingRect();
+                auto shadowBounds = LayoutRect { *shadowShapePathBounds };
+                shadowBounds.inflate(shadowPaintingExtent);
+                shadowBounds.move(shadowOffset);
+                shadowRect.unite(shadowBounds);
+            }
+
             auto pixelSnappedShadowRect = snapRectToDevicePixels(shadowRect, snappingScaleFactor);
 
             GraphicsContextStateSaver stateSaver(context);
@@ -1105,6 +1119,10 @@ void BackgroundPainter::paintBoxShadow(const LayoutRect& paintRect, const UsedSt
             // Move the fill just outside the clip, adding at least 1 pixel of separation so that the fill does not
             // bleed in (due to antialiasing) if the context is transformed.
             LayoutUnit xOffset = paintRect.width() + std::max<LayoutUnit>(0, shadowOffset.width()) + shadowPaintingExtent + 2 * shadowSpread + LayoutUnit(1);
+            if (shadowShapePathBounds) {
+                // Move the shape by enough to put the start of its path outside the clip.
+                xOffset = std::max(xOffset, LayoutUnit(std::ceil(shadowRect.maxX().toFloat() - shadowShapePathBounds->x())) + LayoutUnit(1));
+            }
             LayoutSize extraOffset(xOffset.ceil(), 0);
             shadowOffset -= extraOffset;
             shadowShape.move(extraOffset);
@@ -1147,9 +1165,17 @@ void BackgroundPainter::paintBoxShadow(const LayoutRect& paintRect, const UsedSt
             if (!closedEdges.bottom())
                 outerRectExpandedToObscureOpenEdges.setHeight(outerRectExpandedToObscureOpenEdges.height() - std::min<LayoutUnit>(shadowOffset.height(), 0) + shadowInfluence);
 
-            auto shapeForInnerHole = BorderShapePainter(outerRectExpandedToObscureOpenEdges, borderWidthsWithSpread, borderShape.radii(), borderShape.cornerCurvatures());
-            // The shadow is cast by everything outside the inner border-shape path.
-            shapeForInnerHole.copyBorderShapeFrom(borderShape);
+            // For a border-shape, the shadow is cast by everything outside the inner edge of the shape moved inwards by the spread;
+            // we need to compute that path by insetting.
+            auto shapeForInnerHole = [&] {
+                if (!borderShape.requiresPathBasedRendering())
+                    return BorderShapePainter(outerRectExpandedToObscureOpenEdges, borderWidthsWithSpread, borderShape.radii(), borderShape.cornerCurvatures());
+
+                auto shape = BorderShapePainter(outerRectExpandedToObscureOpenEdges, borderShape.borderWidths(), borderShape.radii(), borderShape.cornerCurvatures());
+                shape.copyBorderShapeFrom(borderShape);
+                shape.setInnerEdgeOffset(-shadowSpread.toFloat());
+                return shape;
+            }();
             if (shapeForInnerHole.snappedInnerRect(snappingScaleFactor).isEmpty()) {
                 borderShape.fillInnerShape(context, shadowColor, snappingScaleFactor);
                 continue;
@@ -1169,6 +1195,11 @@ void BackgroundPainter::paintBoxShadow(const LayoutRect& paintRect, const UsedSt
 
             auto fillColor = shadowColor.opaqueColor();
             auto shadowCastingRect = areaCastingShadowInHole(borderShape.innerEdgeRect(), shadowPaintingExtent, shadowSpread, shadowOffset);
+            if (shapeForInnerHole.requiresPathBasedRendering()) {
+                // The hole is cut out of the rect with the even-odd rule, so the rect has to cover all of the hole, which can extend outside of the inner edge rect.
+                auto holeBounds = LayoutRect { shapeForInnerHole.pathForInnerShape(snappingScaleFactor).fastBoundingRect() };
+                shadowCastingRect.unite(areaCastingShadowInHole(holeBounds, shadowPaintingExtent, shadowSpread, shadowOffset));
+            }
 
             GraphicsContextStateSaver stateSaver(context);
 
@@ -1192,6 +1223,15 @@ bool BackgroundPainter::hasInsetBoxShadow(const Style::ComputedStyle& style)
 {
     for (const auto& shadow : style.boxShadow()) {
         if (Style::isInset(shadow))
+            return true;
+    }
+    return false;
+}
+
+bool BackgroundPainter::hasOuterBoxShadow(const Style::ComputedStyle& style)
+{
+    for (const auto& shadow : style.boxShadow()) {
+        if (!Style::isInset(shadow))
             return true;
     }
     return false;

@@ -95,10 +95,22 @@ void BoxDecorationPainter::paintBoxDecorations()
 
     BackgroundPainter backgroundPainter { m_renderer, m_paintInfo };
 
+    CheckedRef style = m_renderer->style();
+
     // FIXME: Should eventually give the theme control over whether the box shadow should paint, since controls could have
     // custom shadows of their own.
-    if (!BackgroundPainter::boxShadowShouldBeAppliedToBackground(m_renderer, paintRect.location(), bleedAvoidance, { }))
-        backgroundPainter.paintBoxShadow(paintRect, m_renderer->usedStyle(), Style::ShadowStyle::Normal);
+    bool shadowIsAppliedToBackground = BackgroundPainter::boxShadowShouldBeAppliedToBackground(m_renderer, paintRect.location(), bleedAvoidance, { });
+
+    // An outer shadow is clipped out of the shape of a border-shape, so it abuts the shape along its outer edge. Composited separately,
+    // their antialiased coverage along that edge doesn't add up to full coverage, so what is behind them shows through as a seam,
+    // and we can't hide that by overlapping them if the box is translucent. Instead, composite the shadow and the shape (which is
+    // rendered into a transparency layer below) as a group, adding the shape to the shadow so that the coverage sums.
+    bool compositeOuterShadowAndShapeAsGroup = style->hasBorderShape() && bleedAvoidance == BleedAvoidance::UseTransparencyLayer && !shadowIsAppliedToBackground && BackgroundPainter::hasOuterBoxShadow(style.get());
+    if (compositeOuterShadowAndShapeAsGroup)
+        m_paintInfo.context().beginTransparencyLayer(1);
+
+    if (!shadowIsAppliedToBackground)
+        backgroundPainter.paintBoxShadow(paintRect, m_renderer->usedStyle(), Style::ShadowStyle::Normal, { true, true, true, true }, compositeOuterShadowAndShapeAsGroup ? BackgroundPainter::OuterShadowPainting::GroupedWithShape : BackgroundPainter::OuterShadowPainting::Independent);
 
     GraphicsContextStateSaver stateSaver(m_paintInfo.context(), false);
     if (bleedAvoidance == BleedAvoidance::UseTransparencyLayer) {
@@ -106,12 +118,12 @@ void BoxDecorationPainter::paintBoxDecorations()
         // into a transparency layer, and then clip that in one go (which requires setting up the clip before
         // beginning the layer).
         stateSaver.save();
+        if (compositeOuterShadowAndShapeAsGroup)
+            m_paintInfo.context().setCompositeOperation(CompositeOperator::PlusLighter);
         auto borderShape = BorderShapePainter::shapeForBorderRect(m_renderer->usedStyle(), paintRect);
         borderShape.clipToOuterShape(m_paintInfo.context(), m_renderer->document().pixelSnappingScaleFactor());
         m_paintInfo.context().beginTransparencyLayer(1);
     }
-
-    CheckedRef style = m_renderer->style();
 
     // If we have a native theme appearance, paint that before painting our background.
     // The theme will tell us whether or not we should also paint the CSS background.
@@ -185,7 +197,13 @@ void BoxDecorationPainter::paintBoxDecorations()
     if (compositeInsetShadowAndBorderAsGroup)
         m_paintInfo.context().endTransparencyLayer();
 
-    if (bleedAvoidance == BleedAvoidance::UseTransparencyLayer)
+
+    if (bleedAvoidance == BleedAvoidance::UseTransparencyLayer) {
+        m_paintInfo.context().endTransparencyLayer();
+        stateSaver.restore();
+    }
+
+    if (compositeOuterShadowAndShapeAsGroup)
         m_paintInfo.context().endTransparencyLayer();
 }
 

@@ -362,19 +362,22 @@ void BorderPainter::paintBorderShape(const BorderShapePainter& borderShape, cons
     // of the clip is the only thing that produces a partially covered edge.
     bool extendsBeyondOuterEdge = sides.bleedAvoidance == BleedAvoidance::UseTransparencyLayer;
 
-    if (borderShape.hasSingleBorderShape()) {
-        // Stroke mode: stroke the path using the relevant side's width and color.
-        if (!edge.width())
-            return;
+    // An offset shape is the area between its two edges, whichever form of border-shape it came from.
+    bool isStrokeMode = borderShape.hasSingleBorderShape() && !borderShape.isOffsetBorderShape();
+    if (isStrokeMode && !edge.width())
+        return;
 
-        if (!extendsBeyondOuterEdge) {
-            GraphicsContextStateSaver stateSaver(graphicsContext);
-            graphicsContext.setStrokeStyle(StrokeStyle::SolidStroke);
-            graphicsContext.setStrokeThickness(edge.width().toFloat());
-            graphicsContext.setStrokeColor(edge.color());
-            graphicsContext.strokePath(borderShape.pathForStrokeCenterline(deviceScaleFactor));
-            return;
-        }
+    if (isStrokeMode && !extendsBeyondOuterEdge) {
+        // Stroke mode: stroke the path using the relevant side's width and color.
+        GraphicsContextStateSaver stateSaver(graphicsContext);
+        graphicsContext.setStrokeStyle(StrokeStyle::SolidStroke);
+        graphicsContext.setStrokeThickness(edge.width().toFloat());
+        graphicsContext.setStrokeColor(edge.color());
+        graphicsContext.setLineJoin(LineJoin::Miter);
+        auto centerline = borderShape.pathForStrokeCenterline(deviceScaleFactor);
+        graphicsContext.setMiterLimit(BorderShapePainter::miterLimitForPath(centerline));
+        graphicsContext.strokePath(centerline);
+        return;
     }
 
     // Fill mode: fill the area between the outer and inner shapes with the relevant side's color.

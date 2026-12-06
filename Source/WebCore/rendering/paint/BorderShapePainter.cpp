@@ -139,6 +139,27 @@ BorderShapePainter BorderShapePainter::shapeForOffsetRect(const UsedStyle& usedS
 {
     auto usedEdgeWidths = applyClosedEdges(edgeWidths, closedEdges);
 
+    if (usedStyle.computedStyle().hasBorderShape()) {
+        // The edges are derived by offsetting the outer edge of the border-shape, rather than resolving the shape against the offset rect,
+        // so that the offset is the same all around the shape.
+        auto shape = BorderShapePainter { offsetRect, usedEdgeWidths };
+        shape.applyBorderShapeStyle(usedStyle.computedStyle());
+
+        auto referenceBorderWidths = applyClosedEdges(usedStyle.borderWidths(), closedEdges);
+        BorderShapeReference reference { borderRect, computeInnerEdgeRoundedRect(LayoutRoundedRect { borderRect }, referenceBorderWidths).rect(), referenceBorderWidths };
+
+        auto offsetDistance = [&] {
+            auto leftDelta = borderRect.x() - offsetRect.x();
+            auto topDelta = borderRect.y() - offsetRect.y();
+            auto rightDelta = offsetRect.maxX() - borderRect.maxX();
+            auto bottomDelta = offsetRect.maxY() - borderRect.maxY();
+            return (leftDelta + topDelta + rightDelta + bottomDelta).toFloat() / 4;
+        }();
+        float edgeWidth = std::max({ usedEdgeWidths.top(), usedEdgeWidths.right(), usedEdgeWidths.bottom(), usedEdgeWidths.left() }).toFloat();
+        shape.m_offsetFromBorderShape = OffsetFromBorderShape { WTF::move(reference), offsetDistance, offsetDistance - edgeWidth };
+        return shape;
+    }
+
     if (usedStyle.hasBorderRadius()) {
         auto radii = usedStyle.borderRadii(borderRect.size());
         // Copy the unmodified border-box radii for the offset reference, before we expand them for the offset rect.
@@ -240,6 +261,8 @@ BorderShapePainter BorderShapePainter::shapeWithBorderWidths(const RectEdges<Lay
     auto shape = BorderShapePainter(m_borderRect.rect(), borderWidths, m_borderRect.radii(), m_cornerCurvatures);
     shape.m_offsetReferenceRect = m_offsetReferenceRect;
     shape.copyBorderShapeFrom(*this);
+    shape.m_offsetFromBorderShape = m_offsetFromBorderShape;
+    shape.m_innerEdgeOffset = m_innerEdgeOffset;
     return shape;
 }
 
@@ -355,6 +378,10 @@ void BorderShapePainter::move(LayoutSize offset)
     m_strokeAreaCache = std::nullopt;
     if (m_offsetReferenceRect)
         m_offsetReferenceRect->move(offset);
+    if (m_offsetFromBorderShape) {
+        m_offsetFromBorderShape->reference.borderRect.move(offset);
+        m_offsetFromBorderShape->reference.paddingRect.move(offset);
+    }
 }
 
 void BorderShapePainter::inflate(LayoutUnit amount)
@@ -620,14 +647,26 @@ Path BorderShapePainter::pathForInnerCornerShape(const FloatRoundedRect& outerSn
 }
 
 // https://drafts.csswg.org/css-borders-4/#border-shape-geometry-box
+BorderShapePainter::BorderShapeReference BorderShapePainter::borderShapeReference() const
+{
+    if (m_offsetFromBorderShape)
+        return m_offsetFromBorderShape->reference;
+
+    return { borderRect(), innerEdgeRect(), m_borderWidths };
+}
+
 FloatRect BorderShapePainter::borderShapeReferenceRect(const PathOperation& operation, bool isInnerShape, float deviceScaleFactor) const
 {
+    auto reference = borderShapeReference();
+    auto snappedBorderBox = snapRectToDevicePixels(reference.borderRect, deviceScaleFactor);
+    auto snappedPaddingBox = snapRectToDevicePixels(reference.paddingRect, deviceScaleFactor);
+
     auto snappedHalfBorderBox = [&] {
-        auto halfBorderBox = borderRect();
-        halfBorderBox.shiftXEdgeTo(halfBorderBox.x() + m_borderWidths.left() / 2);
-        halfBorderBox.shiftMaxXEdgeTo(halfBorderBox.maxX() - m_borderWidths.right() / 2);
-        halfBorderBox.shiftYEdgeTo(halfBorderBox.y() + m_borderWidths.top() / 2);
-        halfBorderBox.shiftMaxYEdgeTo(halfBorderBox.maxY() - m_borderWidths.bottom() / 2);
+        auto halfBorderBox = reference.borderRect;
+        halfBorderBox.shiftXEdgeTo(halfBorderBox.x() + reference.borderWidths.left() / 2);
+        halfBorderBox.shiftMaxXEdgeTo(halfBorderBox.maxX() - reference.borderWidths.right() / 2);
+        halfBorderBox.shiftYEdgeTo(halfBorderBox.y() + reference.borderWidths.top() / 2);
+        halfBorderBox.shiftMaxYEdgeTo(halfBorderBox.maxY() - reference.borderWidths.bottom() / 2);
         return snapRectToDevicePixels(halfBorderBox, deviceScaleFactor);
     };
 
@@ -637,24 +676,24 @@ FloatRect BorderShapePainter::borderShapeReferenceRect(const PathOperation& oper
         if (hasSingleBorderShape() && !isInnerShape)
             return snappedHalfBorderBox();
         // Two shapes default to the border box (outer) and the padding box (inner).
-        return isInnerShape ? snappedInnerRect(deviceScaleFactor) : snappedOuterRect(deviceScaleFactor);
+        return isInnerShape ? snappedPaddingBox : snappedBorderBox;
     case CSSBoxType::HalfBorderBox:
         return snappedHalfBorderBox();
     case CSSBoxType::PaddingBox:
-        return snappedInnerRect(deviceScaleFactor);
+        return snappedPaddingBox;
     case CSSBoxType::BorderBox:
-        return snappedOuterRect(deviceScaleFactor);
+        return snappedBorderBox;
     case CSSBoxType::MarginBox:
     case CSSBoxType::ContentBox:
     case CSSBoxType::FillBox:
     case CSSBoxType::StrokeBox:
     case CSSBoxType::ViewBox:
         // FIXME: BorderShapePainter doesn't know about the margin or content boxes yet.
-        return snappedOuterRect(deviceScaleFactor);
+        return snappedBorderBox;
     }
 
     ASSERT_NOT_REACHED();
-    return snappedOuterRect(deviceScaleFactor);
+    return snappedBorderBox;
 }
 
 Path BorderShapePainter::pathForBorderShape(const PathOperation& operation, bool isInnerShape, float deviceScaleFactor) const
@@ -681,14 +720,40 @@ std::optional<Path> BorderShapePainter::strokeAreaPath(float deviceScaleFactor) 
     return m_strokeAreaCache->path;
 }
 
+// The spec doesn't say how to join the segments of a border-shape (https://github.com/w3c/csswg-drafts/issues/14952).
+// For now, match Chromium, which uses the default miter limit (4) for paths containing curves, to avoid huge miter spikes at sharp cusps,
+// but a large finite limit for purely linear paths so that acute polygon corners remain sharp miters rather than being cut off into bevels.
+float BorderShapePainter::miterLimitForPath(const Path& path)
+{
+    constexpr float polygonMiterLimit = 1e10f;
+
+    bool hasCurves = false;
+    path.applyElements([&](const PathElement& element) {
+        switch (element.type) {
+        case PathElement::Type::AddQuadCurveToPoint:
+        case PathElement::Type::AddCurveToPoint:
+            hasCurves = true;
+            break;
+        case PathElement::Type::MoveToPoint:
+        case PathElement::Type::AddLineToPoint:
+        case PathElement::Type::CloseSubpath:
+            break;
+        }
+    });
+    return hasCurves ? defaultMiterLimit : polygonMiterLimit;
+}
+
 std::optional<Path> BorderShapePainter::computeStrokeAreaPath(float deviceScaleFactor) const
 {
-    float strokeWidth = m_borderWidths[m_relevantSideForBorderShape].toFloat();
+    float strokeWidth = borderShapeReference().borderWidths[m_relevantSideForBorderShape].toFloat();
     if (strokeWidth <= 0)
         return Path { };
 
-    auto outline = pathForStrokeCenterline(deviceScaleFactor).strokeOutline([&](GraphicsContext& context) {
+    auto centerline = pathForStrokeCenterline(deviceScaleFactor);
+    auto outline = centerline.strokeOutline([&](GraphicsContext& context) {
         context.setStrokeThickness(strokeWidth);
+        context.setLineJoin(LineJoin::Miter);
+        context.setMiterLimit(miterLimitForPath(centerline));
     });
     if (!outline)
         return std::nullopt;
@@ -697,18 +762,60 @@ std::optional<Path> BorderShapePainter::computeStrokeAreaPath(float deviceScaleF
     return outline->combinedWith({ }, PathBooleanOperation::Union);
 }
 
+static std::optional<Path> offsetPath(const Path& path, float distance)
+{
+    if (!distance)
+        return path;
+
+    auto outline = path.strokeOutline([&](GraphicsContext& context) {
+        context.setStrokeThickness(2 * std::abs(distance));
+        context.setLineJoin(LineJoin::Miter);
+        context.setMiterLimit(BorderShapePainter::miterLimitForPath(path));
+    });
+    if (!outline)
+        return std::nullopt;
+
+    return path.combinedWith(*outline, distance > 0 ? PathBooleanOperation::Union : PathBooleanOperation::Difference);
+}
+
+Path BorderShapePainter::pathForBorderShapeOuterEdge(float deviceScaleFactor) const
+{
+    auto outerPath = pathForBorderShape(protect(*m_outerPathOperation), false, deviceScaleFactor);
+
+    // With a single shape, the outer edge is the outer edge of the stroke.
+    if (hasSingleBorderShape()) {
+        if (auto strokeArea = strokeAreaPath(deviceScaleFactor)) {
+            if (auto combinedPath = outerPath.combinedWith(*strokeArea, PathBooleanOperation::Union))
+                return *combinedPath;
+        }
+        // FIXME: This is the center of the stroke on platforms which can't combine paths.
+    }
+    return outerPath;
+}
+
+Path BorderShapePainter::pathForBorderShapeInnerEdge(float deviceScaleFactor) const
+{
+    if (m_innerPathOperation)
+        return pathForBorderShape(protect(*m_innerPathOperation), true, deviceScaleFactor);
+
+    // With a single shape, the inner edge is the inner edge of the stroke.
+    if (auto strokeArea = strokeAreaPath(deviceScaleFactor)) {
+        if (auto innerPath = pathForStrokeCenterline(deviceScaleFactor).combinedWith(*strokeArea, PathBooleanOperation::Difference))
+            return *innerPath;
+    }
+
+    // On platforms which can't combine paths, approximate the inner edge by evaluating the shape against the padding box.
+    return pathForBorderShape(protect(*m_outerPathOperation), true, deviceScaleFactor);
+}
+
 Path BorderShapePainter::pathForOuterShape(float deviceScaleFactor) const
 {
     if (m_outerPathOperation) {
-        auto outerPath = pathForBorderShape(protect(*m_outerPathOperation), false, deviceScaleFactor);
-
-        // With a single shape, the outer edge is the outer edge of the stroke.
-        if (hasSingleBorderShape()) {
-            if (auto strokeArea = strokeAreaPath(deviceScaleFactor)) {
-                if (auto combinedPath = outerPath.combinedWith(*strokeArea, PathBooleanOperation::Union))
-                    return *combinedPath;
-            }
-            // FIXME: This is the center of the stroke on platforms which can't combine paths.
+        auto outerPath = pathForBorderShapeOuterEdge(deviceScaleFactor);
+        if (m_offsetFromBorderShape) {
+            // FIXME: On platforms which can't offset paths, this is the unoffset edge.
+            if (auto offset = offsetPath(outerPath, m_offsetFromBorderShape->outerEdgeOffset))
+                return *offset;
         }
         return outerPath;
     }
@@ -722,17 +829,8 @@ Path BorderShapePainter::pathForOuterShape(float deviceScaleFactor) const
 Path BorderShapePainter::pathForOuterShapeExpandedForBleed(float bleed, float deviceScaleFactor) const
 {
     auto outerPath = pathForOuterShape(deviceScaleFactor);
-
-    // The stroke of width 2 * bleed centered on the path covers the path expanded by bleed, so the union is the expanded path.
-    auto outline = outerPath.strokeOutline([&](GraphicsContext& context) {
-        context.setStrokeThickness(2 * bleed);
-        context.setLineJoin(LineJoin::Miter);
-        context.setMiterLimit(miterLimit);
-    });
-    if (outline) {
-        if (auto expandedPath = outerPath.combinedWith(*outline, PathBooleanOperation::Union))
-            return *expandedPath;
-    }
+    if (auto expandedPath = offsetPath(outerPath, bleed))
+        return *expandedPath;
 
     // FIXME: On platforms which can't offset paths, this doesn't extend beyond the outer edge.
     return outerPath;
@@ -741,17 +839,20 @@ Path BorderShapePainter::pathForOuterShapeExpandedForBleed(float bleed, float de
 Path BorderShapePainter::pathForInnerShape(float deviceScaleFactor) const
 {
     if (m_outerPathOperation) {
-        if (m_innerPathOperation)
-            return pathForBorderShape(protect(*m_innerPathOperation), true, deviceScaleFactor);
-
-        // With a single shape, the inner edge is the inner edge of the stroke.
-        if (auto strokeArea = strokeAreaPath(deviceScaleFactor)) {
-            if (auto innerPath = pathForStrokeCenterline(deviceScaleFactor).combinedWith(*strokeArea, PathBooleanOperation::Difference))
-                return *innerPath;
+        // The inner edge of an offset shape is also derived from the outer edge of the border-shape.
+        if (m_offsetFromBorderShape) {
+            auto outerPath = pathForBorderShapeOuterEdge(deviceScaleFactor);
+            if (auto offset = offsetPath(outerPath, m_offsetFromBorderShape->innerEdgeOffset))
+                return *offset;
+            return outerPath;
         }
 
-        // On platforms which can't combine paths, approximate the inner edge by evaluating the shape against the padding box.
-        return pathForBorderShape(protect(*m_outerPathOperation), true, deviceScaleFactor);
+        auto innerPath = pathForBorderShapeInnerEdge(deviceScaleFactor);
+        if (m_innerEdgeOffset) {
+            if (auto offset = offsetPath(innerPath, m_innerEdgeOffset))
+                return *offset;
+        }
+        return innerPath;
     }
 
     auto outerSnapped = m_borderRect.pixelSnappedRoundedRectForPainting(deviceScaleFactor);
