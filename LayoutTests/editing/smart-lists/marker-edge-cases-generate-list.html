@@ -1,0 +1,25 @@
+<!DOCTYPE html><!-- webkit-test-runner [ SmartListsAvailable=true ] -->
+<html>
+<head>
+<meta charset="utf-8">
+<script src="../editing.js"></script>
+<script src="../../resources/dump-as-markup.js"></script>
+</head>
+<body>
+<div id="three-digits" contenteditable></div>
+<div id="mixed-disc-markers" contenteditable></div>
+<script>
+Markup.description('Markers at the edges of what smart lists accept should trigger conversion: a three-digit number, "*" and "•" on consecutive lines.');
+
+function typeLines(id, text, label)
+{
+    document.getElementById(id).focus();
+    [...text].forEach(typeCharacterCommand);
+    Markup.dump(id, label);
+}
+
+typeLines('three-digits', '999. A\n1. B', 'Three digits');
+typeLines('mixed-disc-markers', '* A\n• B', 'Asterisk then bullet');
+</script>
+</body>
+</html>

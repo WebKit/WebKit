@@ -1,0 +1,42 @@
+<!DOCTYPE html><!-- webkit-test-runner [ SmartListsAvailable=true ] -->
+<html>
+<head>
+<script src="../editing.js"></script>
+<script src="../../resources/dump-as-markup.js"></script>
+</head>
+<body>
+<div id="zero" contenteditable></div>
+<div id="leading-zero" contenteditable></div>
+<div id="four-digits" contenteditable></div>
+<div id="plus-sign" contenteditable></div>
+<div id="minus-sign" contenteditable></div>
+<div id="fullwidth-digits" contenteditable></div>
+<div id="arabic-indic-digits" contenteditable></div>
+<div id="missing-delimiter" contenteditable></div>
+<div id="double-delimiter" contenteditable></div>
+<div id="double-dash" contenteditable></div>
+<div id="combining-mark-on-bullet" contenteditable></div>
+<script>
+Markup.description('Text that is not exactly a list marker should not trigger smart-list conversion, even when it starts two consecutive lines.');
+
+function typeLines(id, text, label)
+{
+    document.getElementById(id).focus();
+    [...text].forEach(typeCharacterCommand);
+    Markup.dump(id, label);
+}
+
+typeLines('zero', '0. A\n0. B', 'Zero');
+typeLines('leading-zero', '01. A\n02. B', 'Leading zero');
+typeLines('four-digits', '1000. A\n1001. B', 'Four digits');
+typeLines('plus-sign', '+1. A\n+2. B', 'Plus sign');
+typeLines('minus-sign', '-1. A\n-2. B', 'Minus sign');
+typeLines('fullwidth-digits', '\uFF11. A\n\uFF12. B', 'Fullwidth digits');
+typeLines('arabic-indic-digits', '\u0661. A\n\u0662. B', 'Arabic-Indic digits');
+typeLines('missing-delimiter', '1 A\n2 B', 'Number without a delimiter');
+typeLines('double-delimiter', '1.. A\n2.. B', 'Number followed by two delimiters');
+typeLines('double-dash', '-- A\n-- B', 'Two dashes');
+typeLines('combining-mark-on-bullet', '*\u0301 A\n*\u0301 B', 'Bullet with a combining mark');
+</script>
+</body>
+</html>
