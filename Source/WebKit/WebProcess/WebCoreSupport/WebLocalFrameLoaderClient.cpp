@@ -375,6 +375,17 @@ void WebLocalFrameLoaderClient::dispatchDidDispatchOnloadEvents()
 
     // Notify the bundle client.
     webPage->injectedBundleLoaderClient().didHandleOnloadEventsForFrame(*webPage, m_frame);
+
+    // A frame load reports its end with DidFinishLoadForFrame, which follows the load event. document.open() and
+    // document.close() fire the load event again in a document whose frame load has already ended, and nothing
+    // else tells the UI process about that one. WebDriver BiDi reports it as browsingContext.load, with a
+    // navigation id of its own, as the document's load has used up the id it had.
+    bool documentWasExplicitlyOpened = std::exchange(m_documentWasExplicitlyOpened, false);
+    if (!documentWasExplicitlyOpened || !webPage->isControlledByAutomation())
+        return;
+    if (m_localFrame->loader().state() != WebCore::FrameState::Complete)
+        return;
+    webPage->send(Messages::WebPageProxy::DidDispatchLoadEventAfterExplicitOpenForFrame(m_frame->frameID(), NavigationIdentifier::generate(), WallTime::now()));
 }
 
 void WebLocalFrameLoaderClient::dispatchDidReceiveServerRedirectForProvisionalLoad()
@@ -580,6 +591,8 @@ void WebLocalFrameLoaderClient::dispatchDidExplicitOpen(const URL& url, const St
     if (!webPage)
         return;
 
+    m_documentWasExplicitlyOpened = true;
+
     // Notify the UIProcess.
     webPage->send(Messages::WebPageProxy::DidExplicitOpenForFrame(m_frame->frameID(), url, mimeType));
 }
@@ -650,6 +663,8 @@ void WebLocalFrameLoaderClient::dispatchDidReceiveTitle(const StringWithDirectio
 
 void WebLocalFrameLoaderClient::dispatchDidCommitLoad(const std::optional<BackForwardCacheCommitData>& backForwardCacheData)
 {
+    m_documentWasExplicitlyOpened = false;
+
     Ref frame = m_frame.get();
     RefPtr webPage = frame->page();
     if (!webPage)
