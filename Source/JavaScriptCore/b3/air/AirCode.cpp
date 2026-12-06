@@ -240,13 +240,10 @@ RegisterAtOffsetList Code::calleeSaveRegisterAtOffsetList() const
 
 void Code::resetReachability()
 {
-    clearPredecessors(m_blocks);
     if (m_entrypoints.isEmpty())
-        updatePredecessorsAfter(m_blocks[0].get());
-    else {
-        for (const FrequentedBlock& entrypoint : m_entrypoints)
-            updatePredecessorsAfter(entrypoint.block());
-    }
+        recomputePredecessors(m_blocks);
+    else
+        recomputePredecessors(m_blocks, SuccessorCollection<BasicBlock, Vector<FrequentedBlock>>(m_entrypoints));
     
     for (auto& block : m_blocks) {
         if (isBlockDead(block.get()) && !isEntrypoint(block.get()))
