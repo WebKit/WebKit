@@ -247,8 +247,10 @@ void RemoteLayerTreeDrawingAreaProxy::didUpdateGeometry()
     m_isWaitingForDidUpdateGeometry = false;
 
     RefPtr page = this->page();
-    if (!page)
+    if (!page) {
+        didUpdateSize();
         return;
+    }
 
     IntSize minimumSizeForAutoLayout = page->minimumSizeForAutoLayout();
     IntSize sizeToContentAutoSizeMaximumSize = page->sizeToContentAutoSizeMaximumSize();
@@ -257,6 +259,8 @@ void RemoteLayerTreeDrawingAreaProxy::didUpdateGeometry()
     // we need to resend the new size here.
     if (m_lastSentSize != size() || m_lastSentMinimumSizeForAutoLayout != minimumSizeForAutoLayout || m_lastSentSizeToContentAutoSizeMaximumSize != sizeToContentAutoSizeMaximumSize)
         sendUpdateGeometry();
+    else
+        didUpdateSize();
 }
 
 void RemoteLayerTreeDrawingAreaProxy::sendUpdateGeometry()

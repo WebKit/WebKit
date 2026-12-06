@@ -276,8 +276,8 @@
             "wpt": "https://github.com/web-platform-tests/wpt/tree/master/webdriver/tests/bidi/browsing_context/set_viewport",
             "parameters": [
                 { "name": "context", "$ref": "BidiBrowsingContext.BrowsingContext", "optional": true, "description": "The identifier of the browsing context to set viewport for." },
-                { "name": "viewport", "$ref": "BidiBrowsingContext.Viewport", "optional": true, "nullable": true, "description": "The viewport dimensions to set. If null, resets to default." },
-                { "name": "devicePixelRatio", "type": "number", "optional": true, "nullable": true, "description": "The device pixel ratio to set. If null, resets to default." },
+                { "name": "viewport", "type": "any", "optional": true, "description": "A BidiBrowsingContext.Viewport with the viewport dimensions to set, or null to go back to the default ones. Declared as any value because null is not the same as leaving the parameter out, which keeps the current dimensions." },
+                { "name": "devicePixelRatio", "type": "any", "optional": true, "description": "The device pixel ratio to set, a number greater than zero, or null to go back to the default one. Declared as any value because null is not the same as leaving the parameter out, which keeps the current ratio." },
                 { "name": "userContexts", "type": "array", "items": { "$ref": "BidiBrowser.UserContext" }, "optional": true, "description": "User context IDs to apply the viewport to." }
             ],
             "async": true

@@ -305,6 +305,8 @@ void DrawingAreaProxyCoordinatedGraphics::didUpdateGeometry()
     // we need to resend the new size here.
     if (m_lastSentSize != size())
         sendUpdateGeometry();
+    else
+        didUpdateSize();
 }
 
 #if !USE(ACCELERATED_SURFACE)
