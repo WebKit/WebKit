@@ -302,3 +302,9 @@
 ;; Per-site web notification centers, through the legacy NSUserNotificationCenter API.
 (allow mach-lookup
     (global-name "com.apple.usernoted.multi_client"))
+
+;; Per-site web notification center bundles, which usernoted only looks for in this directory.
+(allow file-write-create
+    (require-all (vnode-type DIRECTORY) (home-literal "/Library/Caches/com.apple.Safari")))
+(allow file-read* file-write*
+    (home-subpath "/Library/Caches/com.apple.Safari/RemoteNotifications"))

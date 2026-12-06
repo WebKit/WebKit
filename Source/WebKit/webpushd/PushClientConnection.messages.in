@@ -52,6 +52,7 @@ messages -> WebPushD::PushClientConnection NotUsingIPCConnection {
     GetAppBadgeForTesting() -> (std::optional<uint64_t> badge)
     GetWebCenterNotificationsForTesting() -> (Vector<String> notifications)
     SetWebCenterNotificationsDisabledForTesting(String centerIdentifier, bool disabled) -> ()
+    GetWebCenterBundlesDirectoryForTesting() -> (String path)
     SetServiceWorkerIsBeingInspected(URL scopeURL, bool isInspected) -> ()
     SetProtocolVersionForTesting(unsigned version) -> ()
     GetPendingNotificationClicks() -> (Vector<WebCore::NotificationData> notifications)

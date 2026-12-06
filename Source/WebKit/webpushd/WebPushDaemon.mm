@@ -53,6 +53,7 @@
 #import <wtf/BlockPtr.h>
 #import <wtf/Borrow.h>
 #import <wtf/CompletionHandler.h>
+#import <wtf/FileSystem.h>
 #import <wtf/HexNumber.h>
 #import <wtf/NeverDestroyed.h>
 #import <wtf/RunLoop.h>
@@ -195,6 +196,42 @@ static RetainPtr<NSDictionary> webCenterNotificationUserInfo(const WebCore::Noti
 
     userInfo.get()[@"headTruncateSubtitle"] = @YES;
     return userInfo;
+}
+
+static String webCenterBundlesDirectoryForTesting()
+{
+    RetainPtr<NSString> temporaryDirectory = NSTemporaryDirectory();
+    return FileSystem::pathByAppendingComponent(String(temporaryDirectory.get()), "WebCenterBundlesForTesting"_s);
+}
+
+static String webCenterBundleInfoPlistPath(const String& bundlesDirectory, const String& centerIdentifier)
+{
+    return FileSystem::pathByAppendingComponents(bundlesDirectory, std::initializer_list<StringView>({ centerIdentifier, "Contents"_s, "Info.plist"_s }));
+}
+
+// usernoted reads a site's name for Notification Center and System Settings from a bundle named after its web center.
+static void ensureWebCenterBundle(const String& bundlesDirectory, const String& centerIdentifier, const String& displayName)
+{
+    auto infoPlistPath = webCenterBundleInfoPlistPath(bundlesDirectory, centerIdentifier);
+    if (FileSystem::fileExists(infoPlistPath))
+        return;
+
+    if (!FileSystem::makeAllDirectories(FileSystem::parentPath(infoPlistPath))) {
+        RELEASE_LOG_ERROR(Push, "Failed to create web center bundle directory for %{sensitive}s", makeUTF8CString(centerIdentifier));
+        return;
+    }
+
+    RetainPtr<NSString> nsDisplayName = displayName.createNSString();
+    RetainPtr<NSDictionary> infoDictionary = @{
+        bridge_cast(kCFBundleIdentifierKey): nsDisplayName.get(),
+        bridge_cast(kCFBundleNameKey): nsDisplayName.get(),
+        @"CFBundleDisplayName": nsDisplayName.get(),
+        bridge_cast(kCFBundleInfoDictionaryVersionKey): @"6.0",
+        @"CFBundlePackageType": @"BNDL",
+    };
+    RetainPtr data = [NSPropertyListSerialization dataWithPropertyList:infoDictionary.get() format:NSPropertyListBinaryFormat_v1_0 options:0 error:nil];
+    if (![data writeToFile:infoPlistPath.createNSString().get() atomically:YES])
+        RELEASE_LOG_ERROR(Push, "Failed to write web center bundle for %{sensitive}s", makeUTF8CString(centerIdentifier));
 }
 
 #endif // PLATFORM(MAC)
@@ -1097,6 +1134,8 @@ void WebPushDaemon::showNotificationOnWebCenter(PushClientConnection& connection
         return completionHandler();
     }
 
+    ensureWebCenterBundle(webCenterBundlesDirectory(), centerIdentifier, host);
+
 ALLOW_DEPRECATED_DECLARATIONS_BEGIN
     RetainPtr<id> center;
     if (m_usingMockPushService)
@@ -1135,6 +1174,25 @@ void WebPushDaemon::getWebCenterNotificationsForTesting(PushClientConnection&, C
         return completionHandler({ });
 
     completionHandler(makeVector<String>(retainPtr([_WKMockWebNotificationCenter deliveredNotificationDescriptionsForTesting]).get()));
+}
+
+String WebPushDaemon::webCenterBundlesDirectory() const
+{
+    if (m_usingMockPushService)
+        return webCenterBundlesDirectoryForTesting();
+
+ALLOW_DEPRECATED_DECLARATIONS_BEGIN
+    RetainPtr<NSString> searchPath = [NSUserNotificationCenter _searchPathForCenterType:_NSUserNotificationCenterTypeWeb];
+ALLOW_DEPRECATED_DECLARATIONS_END
+    return searchPath.get();
+}
+
+void WebPushDaemon::getWebCenterBundlesDirectoryForTesting(PushClientConnection&, CompletionHandler<void(String&&)>&& completionHandler)
+{
+    if (!m_usingMockPushService)
+        return completionHandler({ });
+
+    completionHandler(webCenterBundlesDirectory());
 }
 
 void WebPushDaemon::setWebCenterNotificationsDisabledForTesting(PushClientConnection&, const String& centerIdentifier, bool disabled, CompletionHandler<void()>&& completionHandler)
