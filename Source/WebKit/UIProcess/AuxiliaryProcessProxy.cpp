@@ -49,7 +49,6 @@
 #if PLATFORM(COCOA)
 #include "SandboxUtilities.h"
 #include <sys/sysctl.h>
-#include <wtf/cf/TypeCastsCF.h>
 #include <wtf/spi/darwin/SandboxSPI.h>
 #endif
 
@@ -429,23 +428,16 @@ void AuxiliaryProcessProxy::didFinishLaunching(ProcessLauncher* launcher, IPC::C
         return;
 
 #if PLATFORM(MAC) && USE(RUNNINGBOARD)
-    enum class LifetimeActivityState { None, Background, Foreground };
-    static LifetimeActivityState lifetimeActivityState = []() {
-        if (auto value = dynamic_cf_cast<CFStringRef>(adoptCF(CFPreferencesCopyAppValue(CFSTR("LifetimeActivityState"), kCFPreferencesCurrentApplication)))) {
-            if (CFEqual(value, CFSTR("None")))
-                return LifetimeActivityState::None;
-            if (CFEqual(value, CFSTR("BG")))
-                return LifetimeActivityState::Background;
-            if (CFEqual(value, CFSTR("FG")))
-                return LifetimeActivityState::Foreground;
-        }
-        return LifetimeActivityState::Background;
-    }();
-
-    if (lifetimeActivityState == LifetimeActivityState::Foreground)
-        m_lifetimeActivity = protect(throttler())->foregroundActivity("FG Lifetime Activity"_s);
-    else if (lifetimeActivityState == LifetimeActivityState::Background)
+    // WebContent uses a background activity so that prewarmed processes can use the idle jetsam band.
+    //
+    // Other processes use a foreground activity on purpose. We've tried making this a background
+    // activity (so that GPUProcess and NetworkProcess can run at background pri when no views are
+    // visible), but this led ResponsivenessTimer to kill those processes in scenarios like dark wake
+    // when no views were visible and the system was severely throttled.
+    if (type() == Type::WebContent)
         m_lifetimeActivity = protect(throttler())->backgroundActivity("BG Lifetime Activity"_s);
+    else
+        m_lifetimeActivity = protect(throttler())->foregroundActivity("FG Lifetime Activity"_s);
 #endif
 
     RefPtr connection = IPC::Connection::createServerConnection(WTF::move(connectionIdentifier), Thread::QOS::UserInteractive);
