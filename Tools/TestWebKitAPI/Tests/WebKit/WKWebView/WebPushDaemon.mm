@@ -1405,10 +1405,11 @@ public:
 
     void injectNotificationClick()
     {
-        injectNotificationClick(persistentNotificationData());
+        EXPECT_TRUE(injectNotificationClick(persistentNotificationData()));
     }
 
-    void injectNotificationClick(const WebCore::NotificationData& notificationData)
+    // Returns whether webpushd queued the click.
+    bool injectNotificationClick(const WebCore::NotificationData& notificationData)
     {
         // This process connects directly and has the inject entitlement, so webpushd identifies it by
         // bundleIdentifierOverride rather than by the host app audit token.
@@ -1426,7 +1427,7 @@ public:
             webPushDaemonDone = true;
         });
         TestWebKitAPI::Util::run(&webPushDaemonDone);
-        EXPECT_TRUE(injected);
+        return injected;
     }
 
     NSUInteger receivedMessageCount(NSString *message)
@@ -3521,8 +3522,35 @@ TEST_F(WebPushDTest, NotificationClicksRoundTrippedThroughUserInfoKeepPersistenc
     // A click on a persistent notification still reaches the service worker.
     auto roundTrippedPersistentNotification = roundTripThroughDictionary(view->persistentNotificationData());
     EXPECT_TRUE(roundTrippedPersistentNotification.isPersistent());
-    view->injectNotificationClick(roundTrippedPersistentNotification);
+    EXPECT_TRUE(view->injectNotificationClick(roundTrippedPersistentNotification));
     EXPECT_TRUE(view->processPendingWebPushWorkExpectingMessages(@[ @"Received: notificationclick" ]));
+}
+
+TEST_F(WebPushDTest, InjectedClickOnNonPersistentNotificationIsRejected)
+{
+    auto& view = webViews().first();
+    view->subscribe();
+
+    // Only clicks on persistent notifications are queued, and webpushd reports when it drops one.
+    auto pageNotification = view->persistentNotificationData();
+    pageNotification.serviceWorkerRegistrationURL = { };
+    EXPECT_FALSE(view->injectNotificationClick(pageNotification));
+}
+
+TEST_F(WebPushDTest, MultipleQueuedNotificationClicksAreAllProcessed)
+{
+    auto& view = webViews().first();
+    view->subscribe();
+
+    static constexpr unsigned clickCount = 3;
+    for (unsigned i = 0; i < clickCount; ++i)
+        view->injectNotificationClick();
+
+    view->processPendingWebPushWork();
+    bool gotAllClicks = TestWebKitAPI::Util::waitFor([&] {
+        return view->receivedMessageCount(@"Received: notificationclick") == clickCount;
+    });
+    EXPECT_TRUE(gotAllClicks) << "Received " << view->receivedMessageCount(@"Received: notificationclick") << " clicks";
 }
 
 } // namespace TestWebKitAPI
