@@ -62,6 +62,7 @@ class RenderLayer;
 class RenderBlockFlow;
 class RenderBox;
 class RenderLayerModelObject;
+class ShadowRoot;
 class RenderViewTransitionCapture;
 class ViewTransitionTypeSet;
 template<typename> class ExceptionOr;
@@ -111,6 +112,9 @@ public:
 
     Vector<AtomString> classList;
     RefPtr<MutableStyleProperties> groupStyleProperties;
+    // A generated name derived from a shadow tree element must not leak its id;
+    // script-facing serialization uses "match-element" instead.
+    bool generatedNameFromShadowTree { false };
 };
 
 using OrderedNamedElementsMap = OrderedHashMap<AtomString, UniqueRef<CapturedElement>>;
@@ -129,7 +133,7 @@ public:
 class ViewTransition : public RefCounted<ViewTransition>, public VisibilityChangeClient, public ActiveDOMObject {
     WTF_MAKE_TZONE_ALLOCATED(ViewTransition);
 public:
-    static Ref<ViewTransition> createSamePage(Document&, Element* scopeElement, RefPtr<ViewTransitionUpdateCallback>&&, Vector<AtomString>&&);
+    static Ref<ViewTransition> createSamePage(Document&, Element* scopeElement, RefPtr<ViewTransitionUpdateCallback>&&, Vector<AtomString>&&, Vector<Ref<ShadowRoot>>&& = { });
     static RefPtr<ViewTransition> resolveInboundCrossDocumentViewTransition(Document&, std::unique_ptr<ViewTransitionParams>);
     // Given the old document's params once its state has been captured, or null if the transition was
     // skipped. Proceeds with the navigation, which must not happen before then.
@@ -196,7 +200,7 @@ public:
     static constexpr Seconds defaultTimeout = 4_s;
 
 private:
-    ViewTransition(Document&, Element* scopeElement, RefPtr<ViewTransitionUpdateCallback>&&, Vector<AtomString>&&);
+    ViewTransition(Document&, Element* scopeElement, RefPtr<ViewTransitionUpdateCallback>&&, Vector<AtomString>&&, Vector<Ref<ShadowRoot>>&&);
     ViewTransition(Document&, Vector<AtomString>&&);
 
     void copyElementBaseProperties(RenderLayerModelObject&, CapturedElement::State&);
@@ -246,6 +250,7 @@ private:
     const RefPtr<ViewTransitionUpdateCallback> m_updateCallback;
     // Null for a document-scoped transition.
     const RefPtr<Element> m_scopeElement;
+    const Vector<Ref<ShadowRoot>> m_includedShadowRoots;
     bool m_isCrossDocument { false };
     bool m_hasPseudoElementTree { false };
 

@@ -12836,7 +12836,8 @@ RefPtr<ViewTransition> Document::startViewTransition(StartViewTransitionCallback
             return ViewTransition::createSamePage(*this, scopeElement, WTF::move(callback), { });
         },
         [&](StartViewTransitionOptions&& options) {
-            return ViewTransition::createSamePage(*this, scopeElement, WTF::move(options.update), WTF::move(options.types).value_or(Vector<AtomString> { }));
+            auto shadowRoots = settings().scopedViewTransitionsEnabled() ? WTF::move(options.shadowRoots) : Vector<Ref<ShadowRoot>> { };
+            return ViewTransition::createSamePage(*this, scopeElement, WTF::move(options.update), WTF::move(options.types).value_or(Vector<AtomString> { }), WTF::move(shadowRoots));
         }
     );
 

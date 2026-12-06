@@ -85,10 +85,21 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(CapturedElement);
 WTF_MAKE_TZONE_ALLOCATED_IMPL(ViewTransitionParams);
 WTF_MAKE_TZONE_ALLOCATED_IMPL(ViewTransition);
 
-ViewTransition::ViewTransition(Document& document, Element* scopeElement, RefPtr<ViewTransitionUpdateCallback>&& updateCallback, Vector<AtomString>&& initialActiveTypes)
+static Vector<Ref<ShadowRoot>> deduplicatedShadowRoots(Vector<Ref<ShadowRoot>>&& shadowRoots)
+{
+    Vector<Ref<ShadowRoot>> result;
+    for (auto& shadowRoot : shadowRoots) {
+        if (!result.containsIf([&](auto& entry) { return entry.ptr() == shadowRoot.ptr(); }))
+            result.append(WTF::move(shadowRoot));
+    }
+    return result;
+}
+
+ViewTransition::ViewTransition(Document& document, Element* scopeElement, RefPtr<ViewTransitionUpdateCallback>&& updateCallback, Vector<AtomString>&& initialActiveTypes, Vector<Ref<ShadowRoot>>&& includedShadowRoots)
     : ActiveDOMObject(document)
     , m_updateCallback(WTF::move(updateCallback))
     , m_scopeElement(scopeElement)
+    , m_includedShadowRoots(deduplicatedShadowRoots(WTF::move(includedShadowRoots)))
     , m_ready(createPromiseAndWrapper(document))
     , m_updateCallbackDone(createPromiseAndWrapper(document))
     , m_finished(createPromiseAndWrapper(document))
@@ -110,9 +121,9 @@ ViewTransition::ViewTransition(Document& document, Vector<AtomString>&& initialA
 
 ViewTransition::~ViewTransition() = default;
 
-Ref<ViewTransition> ViewTransition::createSamePage(Document& document, Element* scopeElement, RefPtr<ViewTransitionUpdateCallback>&& updateCallback, Vector<AtomString>&& initialActiveTypes)
+Ref<ViewTransition> ViewTransition::createSamePage(Document& document, Element* scopeElement, RefPtr<ViewTransitionUpdateCallback>&& updateCallback, Vector<AtomString>&& initialActiveTypes, Vector<Ref<ShadowRoot>>&& includedShadowRoots)
 {
-    Ref viewTransition = adoptRef(*new ViewTransition(document, scopeElement, WTF::move(updateCallback), WTF::move(initialActiveTypes)));
+    Ref viewTransition = adoptRef(*new ViewTransition(document, scopeElement, WTF::move(updateCallback), WTF::move(initialActiveTypes), WTF::move(includedShadowRoots)));
 
     LOG_WITH_STREAM(ViewTransitions, stream << "ViewTransition::createSamePage created transition " << viewTransition.ptr());
 
@@ -430,7 +441,22 @@ void ViewTransition::setupViewTransition()
     });
 }
 
-static AtomString effectiveViewTransitionName(RenderLayerModelObject& renderer, Element& originatingElement, Style::Scope& documentScope, bool isCrossDocument)
+// Styles from the document scope always participate; styles from a shadow tree
+// participate only when that tree was passed in the shadowRoots option.
+static bool scopeParticipatesInTransition(const Style::Scope* scope, const Style::Scope& documentScope, const Vector<Ref<ShadowRoot>>& includedShadowRoots)
+{
+    if (!scope)
+        return false;
+    if (scope == &documentScope)
+        return true;
+    for (auto& shadowRoot : includedShadowRoots) {
+        if (scope == &shadowRoot->styleScope())
+            return true;
+    }
+    return false;
+}
+
+static AtomString effectiveViewTransitionName(RenderLayerModelObject& renderer, Element& originatingElement, Style::Scope& documentScope, bool isCrossDocument, const Vector<Ref<ShadowRoot>>& includedShadowRoots)
 {
     if (renderer.isSkippedContent())
         return nullAtom();
@@ -439,7 +465,7 @@ static AtomString effectiveViewTransitionName(RenderLayerModelObject& renderer, 
 
     auto computeScope = [&] -> Style::Scope* {
         SUPPRESS_UNCHECKED_LOCAL auto scope = Style::Scope::forOrdinal(originatingElement, transitionName.scopeOrdinal());
-        if (!scope || scope != &documentScope)
+        if (!scopeParticipatesInTransition(scope, documentScope, includedShadowRoots))
             return nullptr;
         return scope;
     };
@@ -487,7 +513,7 @@ static ExceptionOr<void> checkDuplicateViewTransitionName(const AtomString& name
     return { };
 }
 
-static Vector<AtomString> effectiveViewTransitionClassList(RenderLayerModelObject& renderer, Element& originatingElement, Style::Scope& documentScope)
+static Vector<AtomString> effectiveViewTransitionClassList(RenderLayerModelObject& renderer, Element& originatingElement, Style::Scope& documentScope, const Vector<Ref<ShadowRoot>>& includedShadowRoots)
 {
     return WTF::switchOn(renderer.style().viewTransitionClasses(),
         [](const CSS::Keyword::None&) -> Vector<AtomString> {
@@ -495,7 +521,7 @@ static Vector<AtomString> effectiveViewTransitionClassList(RenderLayerModelObjec
         },
         [&](const auto& list) -> Vector<AtomString> {
             CheckedPtr scope = Style::Scope::forOrdinal(originatingElement, list[0].scopeOrdinal);
-            if (!scope || scope != &documentScope)
+            if (!scopeParticipatesInTransition(scope.get(), documentScope, includedShadowRoots))
                 return { };
 
             return WTF::map(list, [&](auto& item) {
@@ -723,7 +749,7 @@ ExceptionOr<void> ViewTransition::captureOldState()
             if (!isInTransitionScope(styleable->element))
                 return { };
 
-            if (auto name = effectiveViewTransitionName(renderer, styleable->element, styleScope, isCrossDocument()); !name.isNull()) {
+            if (auto name = effectiveViewTransitionName(renderer, styleable->element, styleScope, isCrossDocument(), m_includedShadowRoots); !name.isNull()) {
                 if (auto check = checkDuplicateViewTransitionName(name, usedTransitionNames); check.hasException())
                     return check.releaseException();
 
@@ -758,9 +784,10 @@ ExceptionOr<void> ViewTransition::captureOldState()
         auto styleable = Styleable::fromRenderer(renderer);
         ASSERT(styleable);
         Ref element = styleable->element;
-        capture.classList = effectiveViewTransitionClassList(renderer, element, styleScope);
+        capture.classList = effectiveViewTransitionClassList(renderer, element, styleScope, m_includedShadowRoots);
 
-        auto transitionName = effectiveViewTransitionName(renderer, element, styleScope, isCrossDocument());
+        auto transitionName = effectiveViewTransitionName(renderer, element, styleScope, isCrossDocument(), m_includedShadowRoots);
+        capture.generatedNameFromShadowTree = transitionName.startsWith("-ua-"_s) && element->isInShadowTree();
         m_namedElements.add(transitionName, makeUniqueRef<CapturedElement>(WTF::move(capture)));
     }
 
@@ -813,14 +840,16 @@ ExceptionOr<void> ViewTransition::captureNewState()
             if (!isInTransitionScope(element))
                 return { };
 
-            if (auto name = effectiveViewTransitionName(renderer, element, styleScope, isCrossDocument()); !name.isNull()) {
+            if (auto name = effectiveViewTransitionName(renderer, element, styleScope, isCrossDocument(), m_includedShadowRoots); !name.isNull()) {
                 if (auto check = checkDuplicateViewTransitionName(name, usedTransitionNames); check.hasException())
                     return check.releaseException();
 
                 auto& namedElement = m_namedElements.ensure(name, [] {
                     return makeUniqueRef<CapturedElement>();
                 }).iterator->value;
-                namedElement->classList = effectiveViewTransitionClassList(renderer, element, styleScope);
+                namedElement->classList = effectiveViewTransitionClassList(renderer, element, styleScope, m_includedShadowRoots);
+                if (name.startsWith("-ua-"_s) && element->isInShadowTree())
+                    namedElement->generatedNameFromShadowTree = true;
                 namedElement->newElement = *styleable;
 
                 // Do the work on updatePseudoElementStylesRead now
