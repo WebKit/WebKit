@@ -1,0 +1,58 @@
+<!-- webkit-test-runner [ SpatialVideoRenderingEnabled=true ] -->
+<!DOCTYPE html>
+<script src="../../../resources/js-test.js"></script>
+<script src="../resources/media-controls-loader.js" type="text/javascript"></script>
+<body>
+<video src="../../content/test.mp4" style="width: 320px; height: 240px;"></video>
+<div id="shadow"></div>
+<script type="text/javascript">
+
+description("Testing when an auto-detected projection stops being known. The player reports no projection kind while it has no format description, which happens mid-seek as well as for media that is not projected, and the two have to be told apart: tearing the renderer down destroys its texture, so a seek would go black until it buffers, while leaving it up over a resource that is not projected would hold the previous video's last frame.");
+
+window.jsTestIsAsync = true;
+
+const media = document.querySelector("video");
+const shadowRoot = document.querySelector("div#shadow").attachShadow({ mode: "open" });
+const container = shadowRoot.appendChild(document.createElement("div"));
+
+media.addEventListener("loadedmetadata", () => {
+    window.host = { spatialVideoRenderingEnabled: true, spatialVideoProjectionKind: "Equirectangular" };
+    window.support = new SpatialVideoSupport({ media, host, shadowRoot, container });
+
+    debug("A reported projection kind starts the renderer:");
+    shouldBeTrue("support._active");
+    shouldBeTrue("!!support._canvas");
+
+    debug("");
+    debug("The kind going empty for the same resource is the seek case, so the renderer stays up:");
+    host.spatialVideoProjectionKind = "";
+    support.handleEvent();
+    shouldBeUndefined("support._resolveProjection(media, host)");
+    shouldBeTrue("support._active");
+
+    debug("");
+    debug("It resolves again once the format description is back:");
+    host.spatialVideoProjectionKind = "Equirectangular";
+    support.handleEvent();
+    shouldBeTrue("support._active");
+
+    debug("");
+    debug("A different resource reporting no kind is not projected, so the renderer goes away:");
+    media.addEventListener("loadedmetadata", () => {
+        shouldBeNull("support._resolveProjection(media, host)");
+        shouldBeFalse("support._active");
+        shouldBeNull("support._canvas");
+
+        media.remove();
+        shadowRoot.host.remove();
+        finishJSTest();
+    }, { once: true });
+
+    // Before the load: the renderer's own loadedmetadata listener runs first, and has to see the new
+    // resource and the absent kind together.
+    host.spatialVideoProjectionKind = "";
+    media.src = "../../content/audio-tracks.mp4";
+}, { once: true });
+
+</script>
+</body>

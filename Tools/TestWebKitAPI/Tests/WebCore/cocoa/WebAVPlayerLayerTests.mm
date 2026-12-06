@@ -156,6 +156,32 @@ TEST(WebAVPlayerLayer, DefersResolvingBoundsWhileSublayerAnimates)
     EXPECT_TRUE(Util::runFor(&resolved, 2_s));
 }
 
+TEST(WebAVPlayerLayer, ResolvesBoundsSynchronouslyWhenSublayerOptsOut)
+{
+    auto model = TestVideoPresentationModel::create({ 2560, 1440 });
+
+    RetainPtr videoSublayer = adoptNS([[CALayer alloc] init]);
+    RetainPtr playerLayer = createPlayerLayerShrinkingToInline(model.copyRef(), videoSublayer.get());
+    [playerLayer setResolvesVideoSublayerBoundsSynchronously:YES];
+
+    bool resolved = false;
+    model->setResolvedFlag(&resolved);
+
+    [videoSublayer setBounds:fullscreenVideoFrame];
+    [videoSublayer setAffineTransform:CGAffineTransformIdentity];
+
+    RetainPtr animation = [CABasicAnimation animationWithKeyPath:@"opacity"];
+    [animation setDuration:10];
+    [videoSublayer addAnimation:animation.get() forKey:@"testAnimation"];
+
+    [playerLayer setBounds:inlineVideoFrame];
+    [playerLayer layoutSublayers];
+
+    EXPECT_TRUE(resolved);
+    EXPECT_EQ(model->lastVideoLayerFrame().width(), inlineVideoFrame.size.width);
+    EXPECT_EQ(model->lastVideoLayerFrame().height(), inlineVideoFrame.size.height);
+}
+
 } // namespace TestWebKitAPI
 
 #endif // HAVE(AVKIT)

@@ -174,6 +174,8 @@ WK_CLASS_AVAILABLE(macos(WK_MAC_TBA))
 
 @property (nonatomic, readonly) CGRect _lastVideoPresentationSetupRectForTesting;
 
+@property (nonatomic, readonly, nullable) NSDictionary<NSString *, id> *_videoProjectionStateForTesting;
+
 @property (nonatomic, readonly) NSUInteger _textExtractionTextRecognitionCountForTesting;
 
 - (void)_setIndexOfGetDisplayMediaDeviceSelectedForTesting:(nullable NSNumber *)index;

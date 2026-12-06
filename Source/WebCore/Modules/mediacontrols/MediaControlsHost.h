@@ -43,6 +43,7 @@ class ContextMenuItem;
 class DOMPromise;
 class DOMRect;
 class Element;
+class HTMLCanvasElement;
 class WeakPtrImplWithEventTargetData;
 class HTMLElement;
 class HTMLMediaElement;
@@ -115,6 +116,10 @@ public:
     std::optional<int32_t> spatialVideoHorizontalFieldOfView() const;
     void spatialCameraDidMove(double yaw, double pitch, double fieldOfView);
     void setSpatialVideoRendererActive(bool);
+    void projectionFrameDidRender(HTMLCanvasElement&);
+    void projectionRendererDidStop();
+    int projectionViewportWidth() const;
+    int projectionViewportHeight() const;
     NODELETE bool isAVExperienceControllerFullscreenEnabled() const;
 
     void captionPreferencesChanged();

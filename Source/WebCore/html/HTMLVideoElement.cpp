@@ -32,6 +32,7 @@
 #include "CameraMovedEvent.h"
 #include "Chrome.h"
 #include "ChromeClient.h"
+#include "ContainerNodeInlines.h"
 #include "Document.h"
 #include "DocumentPage.h"
 #include "DocumentQuirks.h"
@@ -39,6 +40,7 @@
 #include "ElementInlines.h"
 #include "EventNames.h"
 #include "FrameDestructionObserverInlines.h"
+#include "HTMLCanvasElement.h"
 #include "HTMLImageLoader.h"
 #include "HTMLNames.h"
 #include "HTMLParserIdioms.h"
@@ -55,6 +57,8 @@
 #include "Performance.h"
 #include "PictureInPictureSupport.h"
 #include "RenderImage.h"
+#include "RenderLayer.h"
+#include "RenderLayerBacking.h"
 #include "RenderLayerCompositor.h"
 #include "RenderObjectDocument.h"
 #include "RenderVideoInlines.h"
@@ -331,6 +335,45 @@ static bool isRenderedProjectionKind(VideoProjectionMetadataKind kind)
     }
     ASSERT_NOT_REACHED();
     return false;
+}
+
+void HTMLVideoElement::projectionFrameDidRender(HTMLCanvasElement& canvas)
+{
+    std::optional<PlatformLayerIdentifier> layerID;
+    if (CheckedPtr box = dynamicDowncast<RenderBoxModelObject>(canvas.renderer()); box && box->hasLayer()) {
+        if (auto* backing = box->layer()->backing()) {
+            if (RefPtr graphicsLayer = backing->graphicsLayer())
+                layerID = graphicsLayer->contentsLayerIDForCanvas();
+        }
+    }
+
+    if (layerID == m_projectionLayerID)
+        return;
+
+    m_projectionLayerID = layerID;
+    ALWAYS_LOG(LOGIDENTIFIER, "projection layer: ", layerID ? layerID->object().toUInt64() : 0);
+
+    if (RefPtr page = document().page())
+        page->chrome().client().videoProjectionLayerChanged(*this, layerID, false);
+}
+
+void HTMLVideoElement::projectionRendererDidStop()
+{
+    if (!m_projectionLayerID)
+        return;
+
+    m_projectionLayerID = std::nullopt;
+    if (RefPtr page = document().page())
+        page->chrome().client().videoProjectionLayerChanged(*this, std::nullopt, true);
+}
+
+void HTMLVideoElement::setProjectionViewportSize(const FloatSize& size)
+{
+    if (m_projectionViewportSize == size)
+        return;
+
+    ALWAYS_LOG(LOGIDENTIFIER, size);
+    m_projectionViewportSize = size;
 }
 
 bool HTMLVideoElement::hasSpatialVideoProjection() const

@@ -3981,6 +3981,10 @@ ExceptionOr<uint64_t> Internals::layerIDForElement(Element& element, LayerType l
         return graphicsLayer->primaryLayerID() ? graphicsLayer->primaryLayerID()->object().toUInt64() : 0;
     case LayerType::Backdrop:
         return graphicsLayer->backdropLayerID() ? graphicsLayer->backdropLayerID()->object().toUInt64() : 0;
+    case LayerType::CanvasContents: {
+        auto layerID = graphicsLayer->contentsLayerIDForCanvas();
+        return layerID ? layerID->object().toUInt64() : 0;
+    }
     default:
         ASSERT_NOT_REACHED();
         return 0;
@@ -5739,6 +5743,11 @@ MockCaptionDisplaySettingsClientCallback* Internals::mockCaptionDisplaySettingsC
 RefPtr<MediaControlsHost> Internals::controlsHostForMediaElement(HTMLMediaElement& mediaElement)
 {
     return mediaElement.mediaControlsHost();
+}
+
+void Internals::setProjectionViewportSizeForVideoElement(HTMLVideoElement& videoElement, double width, double height)
+{
+    videoElement.setProjectionViewportSize({ static_cast<float>(width), static_cast<float>(height) });
 }
 #endif
 
