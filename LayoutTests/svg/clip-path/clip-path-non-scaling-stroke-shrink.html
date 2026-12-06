@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<body>
+<!-- A non-scaling-stroke client under a scale comes before its clipPath, and the clip shrinks.
+     No part of the old clip area may stay painted. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="250" height="150">
+  <g transform="scale(2)">
+    <line x1="12.5" y1="37.5" x2="112.5" y2="37.5" stroke="#3333ff" stroke-width="100" vector-effect="non-scaling-stroke" clip-path="url(#clip)"/>
+  </g>
+  <clipPath id="clip"><rect id="clipSource" x="0" y="0" width="125" height="75"/></clipPath>
+</svg>
+<script>
+function mutate()
+{
+    const source = document.getElementById("clipSource");
+    source.setAttribute("x", "50");
+    source.setAttribute("y", "12.5");
+    source.setAttribute("width", "25");
+    source.setAttribute("height", "50");
+}
+</script>
+<script>
+// Mutate only after the initial layout & paint, so the resources have cached their
+// state and must be invalidated by the change.
+requestAnimationFrame(() => requestAnimationFrame(() => {
+    mutate();
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+        document.documentElement.classList.remove("reftest-wait");
+    }));
+}));
+</script>
+</body>
+</html>

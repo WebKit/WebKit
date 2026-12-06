@@ -66,6 +66,7 @@ void LegacyRenderSVGResourceClipper::removeAllClientsFromCache()
 {
     m_clipBoundaries.fill(FloatRect { });
     m_clipperMap.clear();
+    m_hasClientsWithProvisionalBounds = false;
 }
 
 void LegacyRenderSVGResourceClipper::removeClientFromCache(RenderElement& client)
@@ -376,11 +377,9 @@ bool LegacyRenderSVGResourceClipper::hitTestClipContent(const FloatRect& objectB
 
 FloatRect LegacyRenderSVGResourceClipper::resourceBoundingBox(const RenderObject& object, RepaintRectCalculation repaintRectCalculation)
 {
-    // Resource was not layouted yet. Give back the boundingBox of the object.
-    if (selfNeedsLayout()) {
-        m_clipperMap.ensure(object, [&]() { // For selfNeedsClientInvalidation().
-            return makeUnique<ClipperData>();
-        });
+    // Clip content was not laid out yet. Give back the boundingBox of the object.
+    if (needsLayout()) {
+        m_hasClientsWithProvisionalBounds = true;
         return object.objectBoundingBox();
     }
 
