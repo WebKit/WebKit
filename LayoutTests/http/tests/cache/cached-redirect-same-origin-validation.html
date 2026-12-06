@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<title>A cached same-origin redirect's target is revalidated against the target</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script>
+promise_test(async () => {
+    const token = String(Math.random()).substring(2);
+    const url = "resources/cached-redirect-same-origin-validation.py?token=" + token;
+
+    // Store the redirect and the target, which needs revalidation, in the disk cache.
+    assert_equals(await (await fetch(url)).text(), "target");
+
+    // The disk cache stores its entries asynchronously, so retry until the target is revalidated.
+    let state;
+    for (let attempt = 0; attempt < 10; ++attempt) {
+        await new Promise(resolve => setTimeout(resolve, 100));
+        internals.clearMemoryCache();
+        assert_equals(await (await fetch(url)).text(), "target");
+        state = await (await fetch(url + "&report")).json();
+        if (state.source || state.target)
+            break;
+    }
+    assert_false(state.source, "the redirect source was asked to revalidate");
+    assert_true(state.target, "the redirect target was asked to revalidate");
+}, "A cached same-origin redirect's target is revalidated against the target");
+</script>
