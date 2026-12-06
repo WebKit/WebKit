@@ -229,11 +229,8 @@ String serializationForRenderTreeAsText(const AlwaysSerializesUsingColorFunction
 
 String serializationForCSS(const HSLA<float>& color, bool useColorFunctionSerialization)
 {
-    if (color.unresolved().anyComponentIsNone())
+    if (useColorFunctionSerialization || color.unresolved().anyComponentIsNone())
         return serializationUsingNamedFunction(color);
-
-    if (useColorFunctionSerialization)
-        return serializationForCSS(convertColorCarryingForwardMissing<ExtendedSRGBA<float>>(color), true);
 
     return serializationForCSS(convertColor<SRGBA<uint8_t>>(color), false);
 }
@@ -252,11 +249,8 @@ String serializationForRenderTreeAsText(const HSLA<float>& color, bool useColorF
 
 String serializationForCSS(const HWBA<float>& color, bool useColorFunctionSerialization)
 {
-    if (color.unresolved().anyComponentIsNone())
+    if (useColorFunctionSerialization || color.unresolved().anyComponentIsNone())
         return serializationUsingNamedFunction(color);
-
-    if (useColorFunctionSerialization)
-        return serializationForCSS(convertColorCarryingForwardMissing<ExtendedSRGBA<float>>(color), true);
 
     return serializationForCSS(convertColor<SRGBA<uint8_t>>(color), false);
 }
