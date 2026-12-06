@@ -1,0 +1,3 @@
+
+PASS A frozen lower-priority animation contributes its end value after the timeline jumps past its interval end
+
