@@ -212,7 +212,7 @@ static inline FloatRect legacyCalculatePatternBoundaries(const PatternAttributes
                                                    const FloatRect& objectBoundingBox,
                                                    const SVGPatternElement& patternElement)
 {
-    return SVGLengthContext::resolveRectangle(&patternElement, attributes.patternUnits(), objectBoundingBox, attributes.x(), attributes.y(), attributes.width(), attributes.height());
+    return SVGLengthContext::resolveRectangle(&patternElement, patternElement, attributes.patternUnits(), objectBoundingBox, attributes.x(), attributes.y(), attributes.width(), attributes.height());
 }
 
 bool LegacyRenderSVGResourcePattern::buildTileImageTransform(RenderElement& renderer,

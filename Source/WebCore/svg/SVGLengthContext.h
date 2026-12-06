@@ -46,13 +46,18 @@ struct ZoomFactor;
 
 class SVGLengthContext {
 public:
-    explicit SVGLengthContext(const SVGElement*, const std::optional<FloatSize>& viewportSize = std::nullopt);
+    // Resolves lengths against the SVG viewport of the context element. A null context
+    // resolves without any viewport (e.g. a detached SVGLength).
+    explicit SVGLengthContext(const SVGElement*);
+    // For SVG resources referenced from non-SVG content: the element only provides style and the
+    // RenderView for font- and viewport-relative units; percentages resolve against viewportSize.
+    static SVGLengthContext withExplicitViewport(const SVGElement&, FloatSize viewportSize);
     ~SVGLengthContext();
 
     template<typename T>
     static FloatRect resolveRectangle(const SVGElement* context, T& element, SVGUnitTypes::SVGUnitType type, const FloatRect& viewport)
     {
-        return resolveRectangle(context, type, viewport, element.x(), element.y(), element.width(), element.height());
+        return resolveRectangle(context, element, type, viewport, element.x(), element.y(), element.width(), element.height());
     }
 
     template<typename T>
@@ -61,7 +66,7 @@ public:
         return resolveRectangle(&element, element, type, viewport);
     }
 
-    static FloatRect resolveRectangle(const SVGElement*, SVGUnitTypes::SVGUnitType, const FloatRect& viewport, const SVGLengthValue& x, const SVGLengthValue& y, const SVGLengthValue& width, const SVGLengthValue& height);
+    static FloatRect resolveRectangle(const SVGElement* context, const SVGElement& lengthElement, SVGUnitTypes::SVGUnitType, const FloatRect& viewport, const SVGLengthValue& x, const SVGLengthValue& y, const SVGLengthValue& width, const SVGLengthValue& height);
     static FloatPoint resolvePoint(const SVGElement*, SVGUnitTypes::SVGUnitType, const SVGLengthValue& x, const SVGLengthValue& y);
     static float resolveLength(const SVGElement*, SVGUnitTypes::SVGUnitType, const SVGLengthValue&);
 
@@ -80,6 +85,8 @@ public:
     std::optional<FloatSize> viewportSize() const;
 
 private:
+    SVGLengthContext(const SVGElement*, std::optional<FloatSize> viewportOverride);
+
     ExceptionOr<float> convertValueFromUserUnitsToPercentage(float value, SVGLengthMode) const;
     ExceptionOr<double> convertValueFromPercentageToUserUnits(double value, SVGLengthMode) const;
     NODELETE static double convertValueFromPercentageToUserUnits(double value, SVGLengthMode, FloatSize);
@@ -95,7 +102,8 @@ private:
     template<typename SizeType> float valueForSizeType(const SizeType&, Style::ZoomFactor, SVGLengthMode = SVGLengthMode::Other);
 
     WeakPtr<const SVGElement, WeakPtrImplWithEventTargetData> m_context;
-    mutable std::optional<FloatSize> m_viewportSize;
+    std::optional<FloatSize> m_viewportOverride;
+    mutable std::optional<FloatSize> m_cachedViewportSize;
 };
 
 } // namespace WebCore
