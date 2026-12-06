@@ -653,13 +653,14 @@ void RenderBlockFlow::layoutBlock(RelayoutChildren relayoutChildren, LayoutUnit 
     auto undoBottomMarginCollapsingIfMinHeightApplied = [&] {
         // When min-height increases the block's height beyond the auto height, the last
         // child's bottom margin can no longer collapse through the parent (CSS2 8.3.1).
-        // Reset the propagated after-margin to just the parent's own margin.
+        // Reset the propagated after-margin, and whether it is quirky, to just the parent's own margin.
         if (newHeight <= oldHeight || !style().logicalHeight().isAuto())
             return;
         auto& logicalMinHeight = style().logicalMinHeight();
         if (logicalMinHeight.isAuto() || logicalMinHeight.isPossiblyZero())
             return;
         setMaxMarginAfterValues(std::max(0_lu, marginAfter(writingMode())), std::max(0_lu, -marginAfter(writingMode())));
+        setHasMarginAfterQuirk(style().marginAfter().hasQuirk());
     };
     undoBottomMarginCollapsingIfMinHeightApplied();
 
