@@ -38,7 +38,9 @@
 #include "JSWebXRHitTestSource.h"
 #include "JSWebXRReferenceSpace.h"
 #include "JSWebXRTransientInputHitTestSource.h"
+#include "LocalDOMWindow.h"
 #include "Page.h"
+#include "Performance.h"
 #include "PlatformXR.h"
 #include "SecurityOrigin.h"
 #include "WebCoreOpaqueRoot.h"
@@ -83,7 +85,6 @@ WebXRSession::WebXRSession(Document& document, XRSessionMode mode, PlatformXR::D
     , m_requestedFeatures(WTF::move(requestedFeatures))
     , m_activeRenderState(WebXRRenderState::create(mode))
     , m_viewerReferenceSpace(WebXRReferenceSpace::create(document, *this, XRReferenceSpaceType::Viewer))
-    , m_timeOrigin(MonotonicTime::now())
     , m_views(device.views(mode).map([](auto& viewData) {
         return View { viewData, UnderlyingView::create() };
     }))
@@ -542,7 +543,7 @@ void WebXRSession::sessionDidInitializeInputSources(Vector<PlatformXR::FrameData
         //  2. Let sources be any existing input sources attached to session.
         //  3. If sources is non-empty, perform the following steps:
         if (!inputSources.isEmpty()) {
-            auto timestamp = (MonotonicTime::now() - session.m_timeOrigin).milliseconds();
+            auto timestamp = MonotonicTime::now();
             //  3.1. Set session's list of active XR input sources to sources.
             //  3.2. Fire an XRInputSourcesChangeEvent named inputsourceschange on session with added set to sources.
             //  Note: 3.1 and 3.2 steps are handled inside the update() call.
@@ -675,6 +676,13 @@ void WebXRSession::minimalUpdateRendering()
             document.serviceRequestVideoFrameCallbacks();
         });
     }
+}
+
+DOMHighResTimeStamp WebXRSession::relativeTimeFromTimeOrigin(MonotonicTime time) const
+{
+    RefPtr document = downcast<Document>(scriptExecutionContext());
+    RefPtr window = document ? document->window() : nullptr;
+    return window ? protect(window->performance())->relativeTimeFromTimeOriginInReducedResolution(time) : 0;
 }
 
 // https://immersive-web.github.io/webxr/#should-be-rendered
@@ -824,7 +832,8 @@ void WebXRSession::onFrame(PlatformXR::FrameData&& frameData)
 
         session.m_frameData = WTF::move(frameData);
         //  1.Let now be the current high resolution time.
-        auto now = (MonotonicTime::now() - session.m_timeOrigin).milliseconds();
+        auto now = MonotonicTime::now();
+        auto nowTimestamp = session.relativeTimeFromTimeOrigin(now);
 
         Ref frame = WebXRFrame::create(session, WebXRFrame::IsAnimationFrame::Yes);
         //  2.Let frame be session’s animation frame.
@@ -846,7 +855,7 @@ void WebXRSession::onFrame(PlatformXR::FrameData&& frameData)
 #endif
 
 #if ENABLE(WEBXR_PLANE_DETECTION)
-        session.updateDetectedPlanes(now);
+        session.updateDetectedPlanes(nowTimestamp);
 #endif
 
         // 6. If the frame should be rendered for session:
@@ -885,7 +894,7 @@ void WebXRSession::onFrame(PlatformXR::FrameData&& frameData)
                     continue;
                 callback->setFiredOrCancelled();
                 //  6.7.Invoke the Web IDL callback function for entry, passing now and frame as the arguments
-                callback->invoke(now, frame.get());
+                callback->invoke(nowTimestamp, frame.get());
 
                 //  6.8.If an exception is thrown, report the exception.
             }

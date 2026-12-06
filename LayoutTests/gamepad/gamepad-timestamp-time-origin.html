@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<script src="../resources/testharness.js"></script>
+<script src="../resources/testharnessreport.js"></script>
+<script>
+async function gamepadWithButtonValue(value)
+{
+    for (;;) {
+        await new Promise(requestAnimationFrame);
+        const gamepad = navigator.getGamepads()[0];
+        if (gamepad && gamepad.buttons[1].value == value)
+            return gamepad;
+    }
+}
+
+promise_test(async () => {
+    const connected = new Promise(resolve => addEventListener("gamepadconnected", resolve, { once: true }));
+    testRunner.setMockGamepadDetails(0, "Test Joystick", "", 2, 2, false);
+    testRunner.setMockGamepadButtonValue(0, 0, 1.0);
+    testRunner.connectMockGamepad(0);
+    await connected;
+
+    testRunner.setMockGamepadButtonValue(0, 1, 1.0);
+    const gamepad = await gamepadWithButtonValue(1.0);
+    const now = performance.now();
+    assert_greater_than_equal(gamepad.timestamp, 0);
+    assert_less_than_equal(gamepad.timestamp, now);
+    assert_equals(gamepad.timestamp, Math.round(gamepad.timestamp), "coarsened to whole milliseconds");
+}, "A gamepad's timestamp is relative to the time origin and coarsened");
+</script>

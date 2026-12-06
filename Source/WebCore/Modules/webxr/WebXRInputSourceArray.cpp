@@ -83,7 +83,7 @@ void WebXRInputSourceArray::clear()
 }
 
 // https://immersive-web.github.io/webxr/#list-of-active-xr-input-sources
-void WebXRInputSourceArray::update(double timestamp, const InputSourceList& inputSources)
+void WebXRInputSourceArray::update(MonotonicTime timestamp, const InputSourceList& inputSources)
 {
     Vector<Ref<WebXRInputSource>> added;
     Vector<Ref<WebXRInputSource>> removed;
@@ -163,7 +163,7 @@ void WebXRInputSourceArray::handleRemovedInputSources(const InputSourceList& inp
 }
 
 // https://immersive-web.github.io/webxr/#list-of-active-xr-input-sources
-void WebXRInputSourceArray::handleAddedOrUpdatedInputSources(double timestamp, const InputSourceList& inputSources, Vector<Ref<WebXRInputSource>>& added, Vector<Ref<WebXRInputSource>>& removed, Vector<Ref<WebXRInputSource>>& removedWithInputEvents, Vector<Ref<XRInputSourceEvent>>& inputEvents)
+void WebXRInputSourceArray::handleAddedOrUpdatedInputSources(MonotonicTime timestamp, const InputSourceList& inputSources, Vector<Ref<WebXRInputSource>>& added, Vector<Ref<WebXRInputSource>>& removed, Vector<Ref<WebXRInputSource>>& removedWithInputEvents, Vector<Ref<XRInputSourceEvent>>& inputEvents)
 {
     RefPtr document = downcast<Document>(protect(m_session)->scriptExecutionContext());
     if (!document)

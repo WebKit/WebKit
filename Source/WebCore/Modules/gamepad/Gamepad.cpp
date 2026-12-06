@@ -28,8 +28,11 @@
 
 #if ENABLE(GAMEPAD)
 
+#include "Document.h"
 #include "GamepadButton.h"
 #include "GamepadHapticActuator.h"
+#include "LocalDOMWindow.h"
+#include "Performance.h"
 #include "PlatformGamepad.h"
 #include "ScriptExecutionContext.h"
 #include "SharedGamepadValue.h"
@@ -42,6 +45,7 @@ Gamepad::Gamepad(Document* document, const PlatformGamepad& platformGamepad)
     , m_index(platformGamepad.index())
     , m_connected(true)
     , m_timestamp(platformGamepad.lastUpdateTime())
+    , m_document(document)
     , m_mapping(platformGamepad.mapping())
     , m_supportedEffectTypes(platformGamepad.supportedEffectTypes())
     , m_axes(FillWith { }, platformGamepad.axisValues().size(), 0.0)
@@ -54,6 +58,16 @@ Gamepad::Gamepad(Document* document, const PlatformGamepad& platformGamepad)
 }
 
 Gamepad::~Gamepad() = default;
+
+// https://w3c.github.io/gamepad/#dom-gamepad-timestamp
+double Gamepad::timestamp() const
+{
+    RefPtr document = m_document;
+    RefPtr window = document ? document->window() : nullptr;
+    if (!window)
+        return 0;
+    return std::max(protect(window->performance())->relativeTimeFromTimeOriginInReducedResolution(m_timestamp), 0.);
+}
 
 const Vector<double>& Gamepad::axes() const
 {

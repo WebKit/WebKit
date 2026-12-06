@@ -79,6 +79,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/webxr/xrSession_requestAnimationFrame_callback_calls.https.html
 /LayoutTests/imported/w3c/web-platform-tests/webxr/xrSession_requestAnimationFrame_data_valid.https.html
 /LayoutTests/imported/w3c/web-platform-tests/webxr/xrSession_requestAnimationFrame_getViewerPose.https.html
+/LayoutTests/imported/w3c/web-platform-tests/webxr/xrSession_requestAnimationFrame_time_origin.https.html
 /LayoutTests/imported/w3c/web-platform-tests/webxr/xrSession_requestAnimationFrame_timestamp.https.html
 /LayoutTests/imported/w3c/web-platform-tests/webxr/xrSession_requestReferenceSpace.https.html
 /LayoutTests/imported/w3c/web-platform-tests/webxr/xrSession_requestReferenceSpace_features.https.html
