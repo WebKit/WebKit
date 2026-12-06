@@ -522,7 +522,7 @@ void RenderListItem::updateValueAndMarkerContent()
 // An outside marker shows its list item's list-style-image (it can't have one of its own), so the list item is the image's
 // client and updates the marker in imageChanged(): a failed load turns it into a text marker. An inside marker's RenderImage
 // is a client of the image itself.
-static RefPtr<Style::Image> outsideMarkerImage(const Style::ComputedStyle& style)
+RefPtr<Style::Image> RenderListItem::outsideMarkerImage(const Style::ComputedStyle& style)
 {
     if (style.listStylePosition() != ListStylePosition::Outside)
         return nullptr;
@@ -545,18 +545,6 @@ void RenderListItem::styleDidChange(Style::Difference diff, const Style::Compute
             usedCounterDirectivesChanged();
         if (m_outsideMarkerPosition)
             invalidateOutsideMarkerContainer();
-    }
-
-    RefPtr oldImage = oldStyle ? outsideMarkerImage(*oldStyle) : nullptr;
-    RefPtr newImage = outsideMarkerImage(style());
-    if (oldImage != newImage) {
-        if (oldImage)
-            oldImage->removeClient(protect(styleImageClient()));
-        if (newImage) {
-            newImage->addClient(protect(styleImageClient()));
-            if (!oldImage || !(*oldImage == *newImage))
-                didStartShowingImage(*newImage);
-        }
     }
 }
 
