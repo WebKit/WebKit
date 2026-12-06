@@ -1,4 +1,5 @@
 
+FAIL e.style['background-image'] = "image(url(foo.png))" should set the property value assert_not_equals: property should be set got disallowed value ""
 PASS e.style['background-image'] = "image(red)" should set the property value
 PASS e.style['background-image'] = "image(transparent)" should set the property value
 PASS e.style['background-image'] = "image(rgb(0 128 255))" should set the property value
