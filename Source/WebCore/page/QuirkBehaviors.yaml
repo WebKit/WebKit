@@ -298,6 +298,12 @@ NeedsScrollbarWidthThinDisabledQuirk:
 NeedsSeekingSupportDisabledQuirk:
   accessor: needsSeekingSupportDisabled
 
+# youtube.com, google.com: rdar://188121408
+NeedsSingleOwnerIPAddressCookieCapQuirk:
+  conditions: [SecondaryURL]
+  conditionsRequired: true
+  implementation: custom
+
 # youtube.com, google.com: rdar://191425637
 NeedsSingleOwnerMainFrameCNAMECloakingCookieCapQuirk:
   conditions: [SecondaryURL]

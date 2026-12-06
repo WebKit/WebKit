@@ -912,6 +912,11 @@ Vector<String> Quirks::cnameCloakingCookieCapExemptTargetPatterns(const URL& fir
     return patterns;
 }
 
+bool Quirks::requestAndFirstPartyShareSingleOwner(const URL& requestURL, const URL& firstPartyURL)
+{
+    return resolveTopURLQuirks(firstPartyURL).behaviorAppliesToURL(QuirkBehaviorID::NeedsSingleOwnerIPAddressCookieCapQuirk, requestURL);
+}
+
 bool Quirks::anyPatternMatchesCNAMETarget(const Vector<String>& patterns, const String& cnameHostName)
 {
     auto hostName = cnameHostName.endsWith('.') ? cnameHostName.left(cnameHostName.length() - 1) : cnameHostName;
