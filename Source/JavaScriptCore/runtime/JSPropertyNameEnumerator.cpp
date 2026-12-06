@@ -34,7 +34,7 @@ namespace JSC {
 
 const ClassInfo JSPropertyNameEnumerator::s_info = { "JSPropertyNameEnumerator"_s, nullptr, nullptr, nullptr, CREATE_METHOD_TABLE(JSPropertyNameEnumerator) };
 
-JSPropertyNameEnumerator* JSPropertyNameEnumerator::tryCreate(VM& vm, Structure* structure, uint32_t indexedLength, uint32_t numberStructureProperties, PropertyNameArrayBuilder&& propertyNames)
+JSPropertyNameEnumerator* JSPropertyNameEnumerator::tryCreate(VM& vm, Structure* structure, uint32_t indexedLength, uint32_t numberStructureProperties, PropertyNameArrayBuilder&& propertyNames, bool structurePropertiesAreAtSequentialOffsets)
 {
     unsigned propertyNamesSize = propertyNames.size();
     auto propertyNamesBufferSizeInBytes = CheckedUint32(propertyNamesSize) * sizeof(WriteBarrier<JSString>);
@@ -51,21 +51,22 @@ JSPropertyNameEnumerator* JSPropertyNameEnumerator::tryCreate(VM& vm, Structure*
             propertyNamesBuffer[i].clear();
     }
 
-    JSPropertyNameEnumerator* enumerator = new (NotNull, allocateCell<JSPropertyNameEnumerator>(vm)) JSPropertyNameEnumerator(vm, structure, indexedLength, numberStructureProperties, propertyNamesBuffer, propertyNamesSize);
+    JSPropertyNameEnumerator* enumerator = new (NotNull, allocateCell<JSPropertyNameEnumerator>(vm)) JSPropertyNameEnumerator(vm, structure, indexedLength, numberStructureProperties, structurePropertiesAreAtSequentialOffsets, propertyNamesBuffer, propertyNamesSize);
     enumerator->finishCreation(vm, propertyNames.releaseData());
     return enumerator;
 }
 
-JSPropertyNameEnumerator::JSPropertyNameEnumerator(VM& vm, Structure* structure, uint32_t indexedLength, uint32_t numberStructureProperties, WriteBarrier<JSString>* propertyNamesBuffer, unsigned propertyNamesSize)
+JSPropertyNameEnumerator::JSPropertyNameEnumerator(VM& vm, Structure* structure, uint32_t indexedLength, uint32_t numberStructureProperties, bool structurePropertiesAreAtSequentialOffsets, WriteBarrier<JSString>* propertyNamesBuffer, unsigned propertyNamesSize)
     : JSCell(vm, vm.propertyNameEnumeratorStructure.get())
     , m_propertyNames(propertyNamesBuffer, WriteBarrierEarlyInit)
     , m_cachedStructureIDForNames(structure, WriteBarrierEarlyInit)
-    , m_cachedStructureIDForNamesAndOffsets(structure && structure->canAccessPropertiesQuicklyForEnumeration() ? structure : nullptr, WriteBarrierEarlyInit)
+    , m_cachedStructureIDForNamesAndOffsets(structure && numberStructureProperties && structurePropertiesAreAtSequentialOffsets ? structure : nullptr, WriteBarrierEarlyInit)
     , m_indexedLength(indexedLength)
     , m_endStructurePropertyIndex(numberStructureProperties)
     , m_endGenericPropertyIndex(propertyNamesSize)
     , m_cachedInlineCapacity(structure ? structure->inlineCapacity() : 0)
 {
+    ASSERT(!structurePropertiesAreAtSequentialOffsets || (structure && numberStructureProperties));
     if (m_indexedLength)
         m_flags |= JSPropertyNameEnumerator::IndexedMode;
     if (m_endStructurePropertyIndex)
@@ -104,7 +105,7 @@ DEFINE_VISIT_CHILDREN(JSPropertyNameEnumerator);
 
 // FIXME: Assert that properties returned by getOwnPropertyNames() are reported enumerable by getOwnPropertySlot().
 // https://bugs.webkit.org/show_bug.cgi?id=219926
-void getEnumerablePropertyNames(JSGlobalObject* globalObject, JSObject* base, PropertyNameArrayBuilder& propertyNames, uint32_t& indexedLength, uint32_t& structurePropertyCount)
+void getEnumerablePropertyNames(JSGlobalObject* globalObject, JSObject* base, PropertyNameArrayBuilder& propertyNames, uint32_t& indexedLength, uint32_t& structurePropertyCount, bool& structurePropertiesAreAtSequentialOffsets)
 {
     VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
@@ -119,28 +120,41 @@ void getEnumerablePropertyNames(JSGlobalObject* globalObject, JSObject* base, Pr
         object->methodTable()->getOwnPropertyNames(object, globalObject, propertyNames, mode);
     };
 
+    // A non-dictionary structure is immutable, so its enumerable names stay valid while the base keeps it,
+    // even if non-enumerable, symbol, or deleted properties make their offsets non-sequential.
+    // JSArray only intercepts "length" (non-enumerable) and indices.
+    auto canEnumerateNamesFromStructure = [](Structure* structure) {
+        return structure->canAccessPropertiesQuicklyForEnumeration()
+            || (!structure->isDictionary()
+                && !structure->typeInfo().overridesGetOwnPropertyNames()
+                && (!structure->typeInfo().overridesGetOwnPropertySlot() || structure->typeInfo().type() == ArrayType));
+    };
+
+    structurePropertiesAreAtSequentialOffsets = false;
     Structure* structure = base->structure();
-    if (structure->canAccessPropertiesQuicklyForEnumeration() && indexedLength == base->getArrayLength()) {
+    if (canEnumerateNamesFromStructure(structure) && indexedLength == base->getArrayLength()) {
         // Inlined JSObject::getOwnNonIndexPropertyNames()
         base->methodTable()->getOwnSpecialPropertyNames(base, globalObject, propertyNames, DontEnumPropertiesMode::Exclude);
         RETURN_IF_EXCEPTION(scope, void());
 
+        structure = base->structure();
         base->getNonReifiedStaticPropertyNames(vm, propertyNames, DontEnumPropertiesMode::Exclude);
         unsigned nonStructurePropertyCount = propertyNames.size();
-        structure->getPropertyNamesFromStructure(vm, propertyNames, DontEnumPropertiesMode::Exclude);
+        bool structurePropertiesHaveSequentialOffsets = false;
+        structure->getPropertyNamesFromStructure(vm, propertyNames, DontEnumPropertiesMode::Exclude, &structurePropertiesHaveSequentialOffsets);
         scope.assertNoException();
 
         // |propertyNames| contains properties exclusively from the structure.
-        if (!nonStructurePropertyCount)
+        if (!nonStructurePropertyCount && canEnumerateNamesFromStructure(structure)) {
             structurePropertyCount = propertyNames.size();
+            ASSERT(!structure->canAccessPropertiesQuicklyForEnumeration() || !structurePropertyCount || structurePropertiesHaveSequentialOffsets);
+            structurePropertiesAreAtSequentialOffsets = structurePropertiesHaveSequentialOffsets;
+        }
     } else {
         getOwnPropertyNames(base);
         RETURN_IF_EXCEPTION(scope, void());
         // |propertyNames| contains all indexed properties, so disable enumeration based on getEnumerableLength().
         indexedLength = 0;
-
-        if (structure->canCacheOwnPropertyNames() && !structure->typeInfo().overridesGetOwnPropertySlot())
-            structurePropertyCount = propertyNames.size();
     }
 
     JSObject* object = base;
