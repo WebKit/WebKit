@@ -995,7 +995,7 @@ void RenderElement::propagateStyleToAnonymousChildren(StylePropagationType propa
         if (propagationType == StylePropagationType::BlockAndRubyChildren && !isBlockOrRuby)
             continue;
 
-        // RenderFragmentedFlows are updated through the RenderView::styleDidChange function.
+        // RenderFragmentedFlows are updated through RenderBlockFlow::updateStylesForColumnChildren().
         if (is<RenderFragmentedFlow>(elementChild.get()))
             continue;
 
