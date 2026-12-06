@@ -101,12 +101,12 @@ struct MatchRequest {
 };
 
 // The generated view transition rules are selected by pseudo-element and name only;
-// restricting them to the hosting transition keeps concurrent transitions with
-// equal participant names independent.
+// restricting them to the hosting transition keeps concurrent scoped transitions
+// with equal participant names independent.
 static const RuleSet* dynamicViewTransitionStylesForElement(const Element& element)
 {
     Ref document = element.document();
-    RefPtr viewTransition = &element == document->documentElement() ? document->activeViewTransition() : nullptr;
+    RefPtr viewTransition = &element == document->documentElement() ? document->activeViewTransition() : document->activeViewTransitionForScope(element);
     return viewTransition ? viewTransition->dynamicStyleRules() : nullptr;
 }
 
