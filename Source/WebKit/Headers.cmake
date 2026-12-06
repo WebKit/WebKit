@@ -740,16 +740,19 @@ set(_webkit_ios_headers
     UIProcess/ios/forms/WKSelectMenuListViewController.h
     UIProcess/ios/forms/WKTextInputListViewController.h
     UIProcess/ios/forms/WKTimePickerViewController.h
-
+)
+set(_webkit_ios_private_headers
     ${CMAKE_SOURCE_DIR}/Source/WebKitLegacy/ios/WebCoreSupport/WebSelectionRect.h
     ${CMAKE_SOURCE_DIR}/Source/WebKitLegacy/mac/Misc/WebNSURLExtras.h
     ${CMAKE_SOURCE_DIR}/Source/WebKitLegacy/mac/WebView/WebFeature.h
 )
 # Mac Catalyst's WebKit.framework ships the macOS headers, so the iOS ones are only the project's there.
 if (WEBKIT_SDK_IS_MACCATALYST)
-    list(APPEND WebKit_PROJECT_HEADERS ${_webkit_ios_headers} Platform/spi/ios/UIKitSPI.h)
+    list(APPEND WebKit_PROJECT_HEADERS ${_webkit_ios_headers} ${_webkit_ios_private_headers} Platform/spi/ios/UIKitSPI.h)
 else ()
-    list(APPEND WebKit_PRIVATE_FRAMEWORK_HEADERS ${_webkit_ios_headers})
+    list(APPEND WebKit_PRIVATE_HEADERS ${_webkit_ios_headers})
+    list(APPEND WebKit_PRIVATE_FRAMEWORK_HEADERS ${_webkit_ios_private_headers})
 endif ()
 unset(_webkit_ios_headers)
+unset(_webkit_ios_private_headers)
 endif ()

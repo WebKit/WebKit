@@ -1273,7 +1273,6 @@ list(APPEND WebCore_PRIVATE_FRAMEWORK_HEADERS
     platform/cocoa/PlaybackSessionModelMediaElement.h
     platform/cocoa/PowerSourceNotifier.h
     platform/cocoa/SearchPopupMenuCocoa.h
-    platform/cocoa/SerializedPlatformDataCueCocoa.h
     platform/cocoa/SharedVideoFrameInfo.h
     platform/cocoa/StringUtilities.h
     platform/cocoa/SystemBattery.h
@@ -1656,7 +1655,6 @@ list(APPEND WebCore_PRIVATE_FRAMEWORK_HEADERS
     platform/graphics/avfoundation/FormatDescriptionUtilities.h
 
     platform/graphics/mac/AppKitControlSystemImage.h
-    platform/graphics/mac/GraphicsChecksMac.h
     platform/graphics/mac/ScrollbarTrackCornerSystemImageMac.h
 
     platform/mac/DataDetectorHighlight.h
@@ -1880,15 +1878,17 @@ set(WebCore_BUNDLE_RESOURCES
 )
 
 # The controls load their images from images/, which Xcode populates with this platform's set.
-WEBKIT_COPY_DIRECTORY(WebCore_CopyModernMediaControls
-    SOURCE "${WEBCORE_DIR}/Modules/modern-media-controls"
-    DESTINATION "${_wc_fw}/modern-media-controls"
-    EXCLUDE images)
-add_dependencies(WebCore WebCore_CopyModernMediaControls)
 WEBKIT_COPY_DIRECTORY(WebCore_CopyModernMediaControlsImages
     SOURCE "${WEBCORE_DIR}/Modules/modern-media-controls/images/${_wc_media_controls_images}"
     DESTINATION "${_wc_fw}/modern-media-controls/images")
 add_dependencies(WebCore WebCore_CopyModernMediaControlsImages)
+# Remove the scripts and styles that earlier builds copied beside the images, and copy the images again to re-sign WebCore.
+file(GLOB _wc_stale_media_controls LIST_DIRECTORIES true "${_wc_fw}/modern-media-controls/*") # NOLINT(command/glob)
+list(REMOVE_ITEM _wc_stale_media_controls "${_wc_fw}/modern-media-controls/images")
+if (_wc_stale_media_controls)
+    file(REMOVE_RECURSE ${_wc_stale_media_controls} "${CMAKE_CURRENT_BINARY_DIR}/WebCore_CopyModernMediaControlsImages.stamp")
+endif ()
+unset(_wc_stale_media_controls)
 
 add_custom_command(TARGET WebCore POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E rm -rf "${_wc_fw}/Resources"
@@ -1935,8 +1935,6 @@ set_source_files_properties(
 )
 
 list(APPEND WebCore_PRIVATE_FRAMEWORK_HEADERS
-    dom/TouchEvent.h
-
     platform/audio/ios/MediaDeviceRouteController.h
     platform/audio/ios/MediaDeviceRouteLoadURLResult.h
 
@@ -1965,3 +1963,40 @@ elseif (WEBKIT_SDK_IS_MACCATALYST)
 else ()
     set(CSS_VALUE_PLATFORM_DEFINES "WTF_PLATFORM_IOS WTF_PLATFORM_IOS_FAMILY WTF_PLATFORM_COCOA ENABLE_APPLE_PAY_NEW_BUTTON_TYPES HAVE_CORE_MATERIAL HAVE_MATERIAL_HOSTING")
 endif ()
+
+
+# Headers that Xcode builds leave out of WebCore.framework, which the header map still resolves.
+set(WebCore_PRIVATE_HEADERS
+    ${WebCore_DERIVED_SOURCES_DIR}/MathMLNames.h
+
+    Modules/device-posture/DevicePosture.h
+    Modules/device-posture/NavigatorDevicePosture.h
+
+    Modules/mediasession/MediaSessionArtworkSizing.h
+
+    Modules/url-pattern/URLPatternResult.h
+
+    dom/TouchEvent.h
+
+    platform/cocoa/SerializedPlatformDataCueCocoa.h
+
+    platform/graphics/FloatPlane3D.h
+    platform/graphics/FloatPolygon3D.h
+    platform/graphics/ImageBackingStore.h
+    platform/graphics/Polygon4D.h
+
+    platform/graphics/egl/GraphicsContextGLEGL.h
+
+    platform/graphics/mac/GraphicsChecksMac.h
+
+    platform/mediastream/libwebrtc/LibWebRTCAudioModule.h
+
+    platform/xr/XRAnchorIdentifier.h
+
+    rendering/shapes/PathLayoutShape.h
+
+    style/values/color/StyleKeywordColor.h
+
+    testing/js/WebCoreTestSupport.h
+)
+list(REMOVE_ITEM WebCore_PRIVATE_FRAMEWORK_HEADERS ${WebCore_PRIVATE_HEADERS})

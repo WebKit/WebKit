@@ -1565,7 +1565,6 @@ add_custom_command(
     VERBATIM
 )
 
-list(APPEND WebKit_PRIVATE_FRAMEWORK_HEADERS ${WebKit_PUBLIC_FRAMEWORK_HEADERS})
 set(WebKit_PUBLIC_FRAMEWORK_HEADERS "")
 
 list(APPEND WebKit_PUBLIC_FRAMEWORK_HEADERS
@@ -1621,15 +1620,9 @@ list(APPEND WebKit_PUBLIC_FRAMEWORK_HEADERS
 )
 
 list(APPEND WebKit_PRIVATE_FRAMEWORK_HEADERS
-    Platform/spi/ios/UIKitSPI.h
-
-    Shared/API/Cocoa/RemoteObjectInvocation.h
-    Shared/API/Cocoa/RemoteObjectRegistry.h
     Shared/API/Cocoa/WKBrowsingContextHandle.h
     Shared/API/Cocoa/WKDragDestinationAction.h
     Shared/API/Cocoa/WKMain.h
-    Shared/API/Cocoa/WKRemoteObject.h
-    Shared/API/Cocoa/WKRemoteObjectCoder.h
     Shared/API/Cocoa/WebKitPrivate.h
     Shared/API/Cocoa/_WKFrameHandle.h
     Shared/API/Cocoa/_WKHitTestResult.h
@@ -1654,9 +1647,6 @@ list(APPEND WebKit_PRIVATE_FRAMEWORK_HEADERS
     Shared/API/c/cocoa/WKWebArchiveRef.h
     Shared/API/c/cocoa/WKWebArchiveResource.h
 
-    Shared/Cocoa/SecItemRequestData.h
-    Shared/Cocoa/SecItemResponseData.h
-
     UIProcess/API/C/cocoa/WKContextPrivateMac.h
     UIProcess/API/C/cocoa/WKNotificationPrivateMac.h
     UIProcess/API/C/cocoa/WKPagePrivateMac.h
@@ -1666,7 +1656,6 @@ list(APPEND WebKit_PRIVATE_FRAMEWORK_HEADERS
     UIProcess/API/C/mac/WKInspectorPrivateMac.h
 
     UIProcess/API/Cocoa/NSAttributedStringPrivate.h
-    UIProcess/API/Cocoa/PageLoadStateObserver.h
     UIProcess/API/Cocoa/WKBackForwardListItemPrivate.h
     UIProcess/API/Cocoa/WKBackForwardListPrivate.h
     UIProcess/API/Cocoa/WKBrowsingContextController.h
@@ -1686,7 +1675,6 @@ list(APPEND WebKit_PRIVATE_FRAMEWORK_HEADERS
     UIProcess/API/Cocoa/WKHTTPCookieStorePrivate.h
     UIProcess/API/Cocoa/WKHistoryDelegatePrivate.h
     UIProcess/API/Cocoa/WKMenuItemIdentifiersPrivate.h
-    UIProcess/API/Cocoa/WKNSURLAuthenticationChallenge.h
     UIProcess/API/Cocoa/WKNavigationActionPrivate.h
     UIProcess/API/Cocoa/WKNavigationData.h
     UIProcess/API/Cocoa/WKNavigationDelegatePrivate.h
@@ -1797,28 +1785,22 @@ list(APPEND WebKit_PRIVATE_FRAMEWORK_HEADERS
     UIProcess/API/Cocoa/_WKWebsiteDataStoreConfiguration.h
     UIProcess/API/Cocoa/_WKWebsiteDataStoreDelegate.h
 
-    UIProcess/Cocoa/WKContactPicker.h
-    UIProcess/Cocoa/WKShareSheet.h
     UIProcess/Cocoa/_WKCaptionStyleMenuController.h
 
     UIProcess/Extensions/Cocoa/_WKWebExtensionDeclarativeNetRequestRule.h
     UIProcess/Extensions/Cocoa/_WKWebExtensionDeclarativeNetRequestTranslator.h
-
-    WebKitSwift/Preview/WKPreviewWindowController.h
 
     WebProcess/Extensions/Cocoa/_WKWebExtensionWebNavigationURLFilter.h
     WebProcess/Extensions/Cocoa/_WKWebExtensionWebRequestFilter.h
 
     WebProcess/InjectedBundle/API/Cocoa/WKDOMDocument.h
     WebProcess/InjectedBundle/API/Cocoa/WKDOMElement.h
-    WebProcess/InjectedBundle/API/Cocoa/WKDOMInternals.h
     WebProcess/InjectedBundle/API/Cocoa/WKDOMNode.h
     WebProcess/InjectedBundle/API/Cocoa/WKDOMNodePrivate.h
     WebProcess/InjectedBundle/API/Cocoa/WKDOMRange.h
     WebProcess/InjectedBundle/API/Cocoa/WKDOMRangePrivate.h
     WebProcess/InjectedBundle/API/Cocoa/WKDOMText.h
     WebProcess/InjectedBundle/API/Cocoa/WKDOMTextIterator.h
-    WebProcess/InjectedBundle/API/Cocoa/WKWebProcessBundleParameters.h
     WebProcess/InjectedBundle/API/Cocoa/WKWebProcessPlugIn.h
     WebProcess/InjectedBundle/API/Cocoa/WKWebProcessPlugInBrowserContextController.h
     WebProcess/InjectedBundle/API/Cocoa/WKWebProcessPlugInBrowserContextControllerPrivate.h
@@ -1875,13 +1857,8 @@ list(APPEND WebKit_PRIVATE_FRAMEWORK_HEADERS
     WebProcess/InjectedBundle/API/c/mac/WKBundlePageBannerMac.h
 )
 
-# UIProcess/API/Cocoa/WebKitLegacy.h is deliberately absent. It is not in pbxproj;
-# Xcode stages WebKit.framework/Headers/WebKitLegacy.h via the migrate phase by
-# renaming WebKitLegacy/PrivateHeaders/WebKit.h. Listing it here would stage the
-# full Mac-style WebKitLegacy umbrella into WebKit.framework/PrivateHeaders/,
-# auto-discovering a `WebKit_Private.WebKitLegacy` submodule that conflicts
-# with the WebKitLegacy framework module's `WebFrame` definition.
-list(APPEND WebKit_PRIVATE_FRAMEWORK_HEADERS
+# Headers that Xcode builds leave out of WebKit.framework, which the header map still resolves.
+list(APPEND WebKit_PRIVATE_HEADERS
     GPUProcess/graphics/Model/Float3.h
     GPUProcess/graphics/Model/Float4x4.h
     GPUProcess/graphics/Model/MeshImpl.h
@@ -1890,8 +1867,14 @@ list(APPEND WebKit_PRIVATE_FRAMEWORK_HEADERS
     GPUProcess/graphics/Model/RemoteMesh.h
     GPUProcess/graphics/Model/WebKitMesh.h
 
+    Platform/spi/ios/UIKitSPI.h
+
+    Shared/API/Cocoa/RemoteObjectInvocation.h
+    Shared/API/Cocoa/RemoteObjectRegistry.h
     Shared/API/Cocoa/WKBrowsingContextHandleInternal.h
     Shared/API/Cocoa/WKDataDetectorTypesInternal.h
+    Shared/API/Cocoa/WKRemoteObject.h
+    Shared/API/Cocoa/WKRemoteObjectCoder.h
     Shared/API/Cocoa/_WKDragActionsInternal.h
     Shared/API/Cocoa/_WKFrameHandleInternal.h
     Shared/API/Cocoa/_WKHitTestResultInternal.h
@@ -1900,6 +1883,10 @@ list(APPEND WebKit_PRIVATE_FRAMEWORK_HEADERS
     Shared/API/Cocoa/_WKRenderingProgressEventsInternal.h
     Shared/API/Cocoa/_WKSameDocumentNavigationTypeInternal.h
 
+    Shared/Cocoa/SecItemRequestData.h
+    Shared/Cocoa/SecItemResponseData.h
+
+    UIProcess/API/Cocoa/PageLoadStateObserver.h
     UIProcess/API/Cocoa/WKBackForwardListInternal.h
     UIProcess/API/Cocoa/WKBackForwardListItemInternal.h
     UIProcess/API/Cocoa/WKContentRuleListInternal.h
@@ -1917,6 +1904,7 @@ list(APPEND WebKit_PRIVATE_FRAMEWORK_HEADERS
     UIProcess/API/Cocoa/WKHitTestResultInternal.h
     UIProcess/API/Cocoa/WKImmersiveEnvironmentInternal.h
     UIProcess/API/Cocoa/WKJSHandleInternal.h
+    UIProcess/API/Cocoa/WKNSURLAuthenticationChallenge.h
     UIProcess/API/Cocoa/WKNavigationActionInternal.h
     UIProcess/API/Cocoa/WKNavigationDataInternal.h
     UIProcess/API/Cocoa/WKNavigationInternal.h
@@ -2014,6 +2002,9 @@ list(APPEND WebKit_PRIVATE_FRAMEWORK_HEADERS
 
     UIProcess/API/ios/WKWebViewIOS.h
 
+    UIProcess/Cocoa/WKContactPicker.h
+    UIProcess/Cocoa/WKShareSheet.h
+
     UIProcess/DigitalCredentials/WKDigitalCredentialsPicker.h
 
     UIProcess/ios/fullscreen/WKFullScreenViewController.h
@@ -2030,6 +2021,11 @@ list(APPEND WebKit_PRIVATE_FRAMEWORK_HEADERS
     WebKitSwift/IdentityDocumentServices/WKIdentityDocumentPresentmentRequest.h
     WebKitSwift/IdentityDocumentServices/WKIdentityDocumentPresentmentResponse.h
     WebKitSwift/IdentityDocumentServices/WKIdentityDocumentRawRequestValidator.h
+
+    WebKitSwift/Preview/WKPreviewWindowController.h
+
+    WebProcess/InjectedBundle/API/Cocoa/WKDOMInternals.h
+    WebProcess/InjectedBundle/API/Cocoa/WKWebProcessBundleParameters.h
 )
 
 list(APPEND WebKit_PUBLIC_FRAMEWORK_HEADERS
@@ -2224,7 +2220,7 @@ function(WEBKIT_DEFINE_IOS_RESOURCES)
     # runtime.
 
     set(_sb_profiles_dir "${WEBKIT_DIR}/Resources/SandboxProfiles/ios")
-    set(_sb_output_dir "${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/WebKit.framework")
+    set(_sb_output_dir "${WebKit_DERIVED_SOURCES_DIR}")
 
     set(_sb_include_flags
         -I ${WEBKIT_DIR}
@@ -2258,7 +2254,6 @@ function(WEBKIT_DEFINE_IOS_RESOURCES)
     endforeach ()
     add_custom_target(WebKitIOSSandboxProfiles ALL DEPENDS ${WebKit_SB_FILES})
     add_dependencies(WebKit WebKitIOSSandboxProfiles)
-    WEBKIT_ADD_CODE_SIGN_INPUTS(WebKit ${WebKit_SB_FILES})
 endfunction()
 
 function(WEBKIT_DEFINE_PROCESS_EXTENSIONS)
