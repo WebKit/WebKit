@@ -1,0 +1,11 @@
+
+PASS <svg class="box" overflow="visible">
+    <rect x="100" y="-100" width="20" height="200"></rect>
+  </svg>
+PASS <svg class="box" overflow="visible">
+    <rect width="10" height="10" style="translate: 100px -100px"></rect>
+  </svg>
+PASS <span class="box" style="outline: 50px solid"></span>
+PASS <span class="box" style="box-shadow: 100px 100px 0 50px"></span>
+PASS <span class="box" style="background: green; box-shadow: 100px 100px 0 50px"></span>
+

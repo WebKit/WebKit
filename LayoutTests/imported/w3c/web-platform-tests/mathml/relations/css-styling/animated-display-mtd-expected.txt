@@ -1,0 +1,8 @@
+
+PASS Animated display: block on <mtd> does not blockify children
+PASS Animated display: inline on <mtd> does not blockify children
+FAIL Animated display: none on <mtd> does not blockify children assert_equals: expected "none" but got "table-cell"
+FAIL Animated display: contents on <mtd> does not blockify children assert_equals: expected "none" but got "table-cell"
+PASS Animated position: absolute on <mtd> does not blockify children
+PASS Animated float: left on <mtd> does not blockify children
+

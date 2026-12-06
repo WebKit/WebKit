@@ -12,6 +12,9 @@ Properties requiring vendor prefixes:
 None
 ------------------------------------------------------------------------
 List of files:
+/LayoutTests/imported/w3c/web-platform-tests/mathml/presentation-markup/radicals/dynamic-radical-abspos-child-move-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/mathml/presentation-markup/radicals/dynamic-radical-abspos-child-move-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/mathml/presentation-markup/radicals/dynamic-radical-abspos-child-move.html
 /LayoutTests/imported/w3c/web-platform-tests/mathml/presentation-markup/radicals/dynamic-radical-paint-invalidation-001-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/mathml/presentation-markup/radicals/dynamic-radical-paint-invalidation-001-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/mathml/presentation-markup/radicals/dynamic-radical-paint-invalidation-001.html
