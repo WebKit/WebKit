@@ -162,10 +162,8 @@ CoordinatedSceneState::ChangedPreRenderedTiles CoordinatedSceneState::flushCompo
         return ChangedPreRenderedTiles::No;
 
     if (renderingUpdate) {
-        for (auto& layer : renderingUpdate->layersRemoved) {
-            layer->invalidateTarget();
+        for (auto& layer : renderingUpdate->layersRemoved)
             m_committedLayers.remove(layer);
-        }
 
         for (auto& layer : renderingUpdate->layersAdded)
             m_committedLayers.add(layer);
@@ -176,6 +174,12 @@ CoordinatedSceneState::ChangedPreRenderedTiles CoordinatedSceneState::flushCompo
         layer->flushCompositingState(reasons);
         if (layer->hasPendingBackingStoreTileUpdates())
             layersWithPendingTileUpdates.append(Ref { layer });
+    }
+
+    // Flushing a parent can recreate the target of a layer removed in this update.
+    if (renderingUpdate) {
+        for (auto& layer : renderingUpdate->layersRemoved)
+            layer->invalidateTarget();
     }
 
     {

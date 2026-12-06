@@ -60,7 +60,11 @@ CoordinatedPlatformLayer::CoordinatedPlatformLayer(Client* client)
     ASSERT(isMainThread());
 }
 
-CoordinatedPlatformLayer::~CoordinatedPlatformLayer() = default;
+CoordinatedPlatformLayer::~CoordinatedPlatformLayer()
+{
+    // The compositor invalidates the target of every removed layer before it dies.
+    ASSERT(!m_target);
+}
 
 void CoordinatedPlatformLayer::setOwner(GraphicsLayerCoordinated* owner)
 {
