@@ -63,6 +63,7 @@
 #include <wtf/UniqueRef.h>
 #include <wtf/WeakHashMap.h>
 #include <wtf/WeakHashSet.h>
+#include <wtf/WeakListHashSet.h>
 #include <wtf/text/WTFString.h>
 
 #if ENABLE(APPLICATION_MANIFEST)
@@ -127,6 +128,7 @@ class CookieJar;
 class CryptoClient;
 class Document;
 class DOMRectList;
+class DOMTimer;
 class DOMWrapperWorld;
 class DatabaseProvider;
 class DeviceOrientationAndMotionAccessController;
@@ -140,6 +142,8 @@ class EditorClient;
 class EditCommandComposition;
 class ElementTargetingController;
 class Element;
+class EventLoop;
+class EventLoopTask;
 class FocusController;
 class FormData;
 class Frame;
@@ -911,6 +915,11 @@ public:
     // Schedule a rendering update that coordinates with display refresh.
     WEBCORE_EXPORT void scheduleRenderingUpdate(OptionSet<RenderingUpdateStep> requestedSteps);
     void didScheduleRenderingUpdate();
+    NODELETE uint64_t nonEventTimingRenderingUpdateRequestGeneration() const { return m_nonEventTimingRenderingUpdateRequestGeneration; }
+    void deferTasksForInteractionRendering(Document&, uint64_t initialNonEventTimingRenderingUpdateRequestGeneration);
+    bool deferDOMTimerIfNeeded(Document&, DOMTimer&);
+    bool shouldDeferEventLoopTaskForInteractionRendering(Document&, EventLoop&, EventLoopTask&);
+    void stopDeferringTasksForInteractionRendering();
     // Trigger a rendering update in the current runloop. Only used for testing.
     void triggerRenderingUpdateForTesting();
 
@@ -1557,6 +1566,9 @@ private:
     void updateTimerThrottlingState();
     void updateDOMTimerAlignmentInterval();
     void domTimerAlignmentIntervalIncreaseTimerFired();
+    void interactionTaskDeferralTimerFired();
+    void wakeDeferredEventLoops();
+    bool hasPendingStyleOrLayout() const;
 
     void doAfterUpdateRendering();
     void renderingUpdateCompleted();
@@ -1723,6 +1735,14 @@ private:
     Seconds m_domTimerAlignmentInterval;
     Timer m_domTimerAlignmentIntervalIncreaseTimer;
     Seconds m_domTimerAlignmentIntervalIncreaseLimit;
+    Timer m_interactionTaskDeferralTimer;
+    WeakListHashSet<DOMTimer> m_deferredDOMTimers;
+    WeakHashSet<EventLoop> m_deferredEventLoops;
+    uint64_t m_nonEventTimingRenderingUpdateRequestGeneration { 0 };
+    uint64_t m_interactionDeferralStartRequestGeneration { 0 };
+    uint32_t m_interactionTaskDeferralGeneration { 0 };
+    bool m_isDeferringTasksForInteractionRendering { false };
+    bool m_renderingUpdateStalled { false };
 
     bool m_isEditable { false };
     bool m_isPrerender { false };

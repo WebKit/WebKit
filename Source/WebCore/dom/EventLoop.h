@@ -60,7 +60,9 @@ class EventLoopTask {
 public:
     virtual ~EventLoopTask() = default;
 
-    TaskSource taskSource() { return m_taskSource; }
+    TaskSource taskSource() const { return m_taskSource; }
+    uint32_t deferredForInteractionGeneration() const { return m_deferredForInteractionGeneration; }
+    void setDeferredForInteractionGeneration(uint32_t generation) { m_deferredForInteractionGeneration = generation; }
     virtual void execute() = 0;
 
     EventLoopTaskGroup* group() const { return m_group.get(); }
@@ -70,6 +72,7 @@ protected:
 
 private:
     const TaskSource m_taskSource;
+    uint32_t m_deferredForInteractionGeneration { 0 };
     WeakPtr<EventLoopTaskGroup> m_group;
 };
 
@@ -150,6 +153,7 @@ protected:
 private:
     virtual void scheduleToRun() = 0;
     virtual bool isContextThread() const = 0;
+    virtual bool shouldDeferTask(EventLoopTask&) { return false; }
 
     // Use a global queue instead of multiple task queues since HTML5 spec allows UA to pick arbitrary queue.
     TaskVector m_tasks;
@@ -227,6 +231,7 @@ public:
     void didRemoveTimer(EventLoopTimer&);
 
     NODELETE void setScriptExecutionContext(ScriptExecutionContext&);
+    NODELETE ScriptExecutionContext* scriptExecutionContext() const;
 
 private:
     enum class State : uint8_t { Running, Suspended, ReadyToStop, Stopped };

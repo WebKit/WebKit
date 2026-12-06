@@ -1,0 +1,10 @@
+Tests repeating timers, timer cancellation during deferral, and negative setInterval delays.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS order.join(',') is "raf,negative interval,interval-1,interval-2"
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Click

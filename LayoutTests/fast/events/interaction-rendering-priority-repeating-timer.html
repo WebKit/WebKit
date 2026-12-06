@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../resources/js-test.js"></script>
+<script src="../../resources/ui-helper.js"></script>
+</head>
+<body>
+<button id="target">Click</button>
+<script>
+
+'use strict';
+
+description('Tests repeating timers, timer cancellation during deferral, and negative setInterval delays.');
+window.jsTestIsAsync = true;
+let order;
+let intervalCount;
+
+function busyWait(milliseconds)
+{
+    const endTime = performance.now() + milliseconds;
+    while (performance.now() < endTime) { }
+}
+
+async function nextFrameSettled()
+{
+    if (UIHelper.isMac() || UIHelper.isIOSFamily())
+        await UIHelper.ensurePresentationUpdate();
+    await new Promise((resolve) => {
+        requestAnimationFrame(() => setTimeout(resolve, 0));
+    });
+}
+
+async function runTest()
+{
+    if (!window.testRunner || !window.internals) {
+        testFailed('This test requires testRunner and internals.');
+        finishJSTest();
+        return;
+    }
+
+    await testRunner.displayAndTrackRepaints();
+    internals.setPageVisibility(true);
+    internals.setPageIsFocusedAndActive(true);
+    await nextFrameSettled();
+
+    order = [];
+    intervalCount = 0;
+
+    const done = new Promise((resolve) => {
+        target.addEventListener('click', () => {
+            target.style.backgroundColor = 'green';
+            const cancelledTimerId = setTimeout(() => order.push('cancelled'), 0);
+            const negativeId = setInterval(() => {
+                clearInterval(negativeId);
+                order.push('negative interval');
+            }, -2147483648);
+            const intervalId = setInterval(() => {
+                ++intervalCount;
+                order.push(`interval-${intervalCount}`);
+                if (intervalCount === 2) {
+                    clearInterval(intervalId);
+                    shouldBeEqualToString('order.join(\',\')', 'raf,negative interval,interval-1,interval-2');
+                    resolve();
+                }
+            }, 5);
+            requestAnimationFrame(() => {
+                clearTimeout(cancelledTimerId);
+                order.push('raf');
+            });
+
+            busyWait((internals.timeToNextRenderingUpdate() || 16) + internals.preferredRenderingUpdateInterval() + 2);
+        }, { once: true });
+    });
+
+    await UIHelper.activateElement(target);
+    await done;
+
+    finishJSTest();
+}
+
+runTest();
+
+</script>
+</body>
+</html>

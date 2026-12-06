@@ -37,6 +37,7 @@
 #include "MutationObserver.h"
 #include "NodeDocument.h"
 #include "OpportunisticTaskScheduler.h"
+#include "Page.h"
 #include "ThreadGlobalData.h"
 #include "ThreadTimers.h"
 #include <wtf/RobinHoodHashMap.h>
@@ -97,6 +98,30 @@ void WindowEventLoop::scheduleToRun()
 bool WindowEventLoop::isContextThread() const
 {
     return isMainThread();
+}
+
+static bool isDeferrableTaskSourceForInteractionRendering(TaskSource source)
+{
+    switch (source) {
+    case TaskSource::PostedMessageQueue:
+        return true;
+    default:
+        return false;
+    }
+}
+
+bool WindowEventLoop::shouldDeferTask(EventLoopTask& task)
+{
+    if (!isDeferrableTaskSourceForInteractionRendering(task.taskSource()))
+        return false;
+
+    CheckedPtr group = task.group();
+    RefPtr document = group ? dynamicDowncast<Document>(group->scriptExecutionContext()) : nullptr;
+    if (!document)
+        return false;
+
+    RefPtr page = document->page();
+    return page && page->shouldDeferEventLoopTaskForInteractionRendering(*document, *this, task);
 }
 
 MicrotaskQueue& WindowEventLoop::microtaskQueue()

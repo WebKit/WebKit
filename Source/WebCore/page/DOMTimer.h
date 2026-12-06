@@ -65,6 +65,9 @@ public:
     EventLoopTimerHandle timer() const { return m_timer; }
     bool hasReachedMaxNestingLevel() const { return m_hasReachedMaxNestingLevel; }
 
+    void willDeferForInteractionRendering();
+    void runDeferredForInteractionRendering();
+
 private:
     DOMTimer(ScriptExecutionContext&, Function<void(ScriptExecutionContext&)>&&, Seconds interval, Type);
     friend class Internals;
@@ -72,6 +75,7 @@ private:
     WEBCORE_EXPORT Seconds intervalClampedToMinimum() const;
 
     void fired();
+    void execute();
 
     // ActiveDOMObject.
     void stop() final;

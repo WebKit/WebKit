@@ -163,6 +163,49 @@ void DOMTimer::fired()
     }
 #endif
 
+    if (RefPtr document = dynamicDowncast<Document>(context)) {
+        if (RefPtr page = document->page(); page && page->deferDOMTimerIfNeeded(*document, *this))
+            return;
+    }
+
+    execute();
+}
+
+void DOMTimer::willDeferForInteractionRendering()
+{
+    if (m_oneShot)
+        m_timer = nullptr;
+}
+
+void DOMTimer::runDeferredForInteractionRendering()
+{
+    Ref protectedThis { *this };
+    RefPtr context = scriptExecutionContext();
+    if (!m_action || !context)
+        return;
+
+    if (context->activeDOMObjectsAreSuspended()) {
+        if (m_oneShot) {
+            if (RefPtr document = dynamicDowncast<Document>(*context)) {
+                m_timer = protect(document->eventLoop())->scheduleTask(0_s, TaskSource::Timer, [weakThis = WeakPtr { *this }] {
+                    if (RefPtr protectedThis = weakThis)
+                        protectedThis->fired();
+                });
+            }
+        }
+        return;
+    }
+
+    // Deliberately bypass deferDOMTimerIfNeeded() so an already-released timer cannot be
+    // re-deferred indefinitely by rapid follow-up interactions.
+    execute();
+}
+
+void DOMTimer::execute()
+{
+    ASSERT(scriptExecutionContext());
+    Ref context = *scriptExecutionContext();
+
     context->setTimerNestingLevel(std::min(m_nestingLevel + 1, maxTimerNestingLevel));
     auto resetTimerNestingLevel = makeScopeExit([&] {
         context->setTimerNestingLevel(0);

@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../resources/js-test.js"></script>
+<script src="../../resources/ui-helper.js"></script>
+</head>
+<body>
+<input id="target">
+<script>
+
+'use strict';
+
+description('Tests that an isolated trusted keydown rendering update runs before a DOM timer.');
+window.jsTestIsAsync = true;
+let order;
+
+function busyWait(milliseconds)
+{
+    const endTime = performance.now() + milliseconds;
+    while (performance.now() < endTime) { }
+}
+
+async function nextFrameSettled()
+{
+    if (UIHelper.isMac() || UIHelper.isIOSFamily())
+        await UIHelper.ensurePresentationUpdate();
+    await new Promise((resolve) => {
+        requestAnimationFrame(() => setTimeout(resolve, 0));
+    });
+}
+
+async function runTest()
+{
+    if (!window.testRunner || !window.internals) {
+        testFailed('This test requires testRunner and internals.');
+        finishJSTest();
+        return;
+    }
+
+    await testRunner.displayAndTrackRepaints();
+    internals.setPageVisibility(true);
+    internals.setPageIsFocusedAndActive(true);
+    await UIHelper.callFunctionAndWaitForEvent(() => UIHelper.activateElement(target), target, 'focus');
+    await nextFrameSettled();
+
+    order = [];
+    target.addEventListener('keydown', (event) => {
+        event.preventDefault();
+        target.style.backgroundColor = 'green';
+        setTimeout(() => {
+            order.push('timer');
+            shouldBeEqualToString('order.join(\',\')', 'raf,timer');
+            finishJSTest();
+        }, 0);
+        requestAnimationFrame(() => order.push('raf'));
+
+        busyWait((internals.timeToNextRenderingUpdate() || 16) + internals.preferredRenderingUpdateInterval() + 2);
+    }, { once: true });
+
+    if (!UIHelper.isIOSFamily() && window.eventSender && eventSender.asyncKeyDown)
+        await eventSender.asyncKeyDown('a');
+    else
+        await UIHelper.keyDown('a');
+}
+
+runTest();
+
+</script>
+</body>
+</html>

@@ -75,6 +75,7 @@ private:
 
     void scheduleToRun() final;
     bool isContextThread() const final;
+    bool shouldDeferTask(EventLoopTask&) final;
     MicrotaskQueue& microtaskQueue() final;
 
     void startIdlePeriod(MonotonicTime);

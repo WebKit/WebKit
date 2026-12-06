@@ -29,20 +29,24 @@
 #include "AXObjectCache.h"
 #include "CompositionEvent.h"
 #include "DocumentInlines.h"
+#include "DocumentPage.h"
 #include "DocumentView.h"
 #include "EventContext.h"
+#include "EventLoop.h"
 #include "EventNames.h"
 #include "EventPath.h"
 #include "FrameDestructionObserverInlines.h"
 #include "FrameLoader.h"
 #include "HTMLInputElement.h"
 #include "InputEvent.h"
+#include "JSExecState.h"
 #include "KeyboardEvent.h"
 #include "LocalFrame.h"
 #include "LocalFrameView.h"
 #include "Logging.h"
 #include "MouseEvent.h"
 #include "NodeDocument.h"
+#include "Page.h"
 #include "ScopedEventQueue.h"
 #include "ScriptDisallowedScope.h"
 #include "Settings.h"
@@ -190,6 +194,28 @@ static void resetAfterDispatchInShadowTree(Event& event)
 
 static void dispatchEventWithoutDebuggerDeferral(Node&, Event&);
 
+static bool isDiscreteUserInteractionEventType(EventType type)
+{
+    switch (type) {
+    case EventType::auxclick:
+    case EventType::click:
+    case EventType::contextmenu:
+    case EventType::dblclick:
+    case EventType::keydown:
+    case EventType::keypress:
+    case EventType::keyup:
+    case EventType::mousedown:
+    case EventType::mouseup:
+    case EventType::pointerdown:
+    case EventType::pointerup:
+    case EventType::touchend:
+    case EventType::touchstart:
+        return true;
+    default:
+        return false;
+    }
+}
+
 void EventDispatcher::dispatchEvent(Node& node, Event& event)
 {
     ASSERT_WITH_SECURITY_IMPLICATION(ScriptDisallowedScope::InMainThread::isEventDispatchAllowedInSubtree(node));
@@ -270,6 +296,23 @@ static void dispatchEventWithoutDebuggerDeferral(Node& node, Event& event)
     event.setTarget(RefPtr { EventPath::eventTargetRespectingTargetRules(node) });
     if (!event.target())
         return;
+
+    RefPtr pageForInteractionDeferral = event.isTrusted() && isDiscreteUserInteractionEventType(typeInfo.type()) ? document->page() : nullptr;
+    auto initialNonEventTimingRenderingUpdateRequestGeneration = pageForInteractionDeferral ? pageForInteractionDeferral->nonEventTimingRenderingUpdateRequestGeneration() : 0;
+    auto deferTasksAfterInteraction = makeScopeExit([&] {
+        if (!pageForInteractionDeferral)
+            return;
+        auto triggerDeferral = [weakDocument = WeakPtr<Document, WeakPtrImplWithEventTargetData> { document }, initialNonEventTimingRenderingUpdateRequestGeneration] {
+            if (RefPtr document = weakDocument) {
+                if (RefPtr page = document->page())
+                    page->deferTasksForInteractionRendering(*document, initialNonEventTimingRenderingUpdateRequestGeneration);
+            }
+        };
+        if (JSExecState::currentState())
+            protect(document->eventLoop())->runAtEndOfMicrotaskCheckpoint(WTF::move(triggerDeferral));
+        else
+            triggerDeferral();
+    });
 
     InputElementClickState clickHandlingState;
     clickHandlingState.trusted = event.isTrusted();

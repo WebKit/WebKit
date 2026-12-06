@@ -334,6 +334,7 @@ void EventLoop::run(JSC::VM& vm, std::optional<ApproximateTime> deadline)
         m_groupsWithSuspendedTasks.clear();
         TaskVector remainingTasks;
         bool hasReachedDeadline = false;
+        bool didDeferPostedMessageTask = false;
         for (auto& task : tasks) {
             {
                 CheckedPtr group = task->group();
@@ -343,6 +344,15 @@ void EventLoop::run(JSC::VM& vm, std::optional<ApproximateTime> deadline)
                 hasReachedDeadline = hasReachedDeadline || (deadline && ApproximateTime::now() > *deadline);
                 if (group->isSuspended() || hasReachedDeadline) {
                     m_groupsWithSuspendedTasks.add(*group);
+                    remainingTasks.append(WTF::move(task));
+                    continue;
+                }
+                bool shouldDefer = shouldDeferTask(*task);
+                if (shouldDefer || (didDeferPostedMessageTask && task->taskSource() == TaskSource::PostedMessageQueue)) {
+                    if (!shouldDefer && !task->deferredForInteractionGeneration())
+                        task->setDeferredForInteractionGeneration(std::numeric_limits<uint32_t>::max());
+                    if (task->taskSource() == TaskSource::PostedMessageQueue)
+                        didDeferPostedMessageTask = true;
                     remainingTasks.append(WTF::move(task));
                     continue;
                 }
@@ -356,7 +366,24 @@ void EventLoop::run(JSC::VM& vm, std::optional<ApproximateTime> deadline)
             remainingTasks.append(WTF::move(task));
         m_tasks = WTF::move(remainingTasks);
 
-        if (!m_tasks.isEmpty() && hasReachedDeadline)
+        bool needsWakeForRemainingTasks = hasReachedDeadline;
+        if (!needsWakeForRemainingTasks && didDeferPostedMessageTask && !m_tasks.isEmpty()) {
+            bool stillDeferringPostedMessages = false;
+            for (auto& remainingTask : m_tasks) {
+                CheckedPtr group = remainingTask->group();
+                if (!group || group->isStoppedPermanently() || group->isSuspended())
+                    continue;
+                if (remainingTask->taskSource() == TaskSource::PostedMessageQueue) {
+                    if (stillDeferringPostedMessages || shouldDeferTask(*remainingTask)) {
+                        stillDeferringPostedMessages = true;
+                        continue;
+                    }
+                }
+                needsWakeForRemainingTasks = true;
+                break;
+            }
+        }
+        if (!m_tasks.isEmpty() && needsWakeForRemainingTasks)
             scheduleToRunIfNeeded();
     }
 
@@ -441,6 +468,11 @@ EventLoopTaskGroup::~EventLoopTaskGroup()
 void EventLoopTaskGroup::setScriptExecutionContext(ScriptExecutionContext& context)
 {
     m_context = context;
+}
+
+ScriptExecutionContext* EventLoopTaskGroup::scriptExecutionContext() const
+{
+    return m_context.get();
 }
 
 void EventLoopTaskGroup::stopAndDiscardAllTasks()

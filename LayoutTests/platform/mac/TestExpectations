@@ -107,6 +107,8 @@ webkit.org/b/330945 imported/w3c/web-platform-tests/document-picture-in-picture/
 webkit.org/b/330943 imported/w3c/web-platform-tests/document-picture-in-picture/propagate-user-activation-to-opener.https.html [ Skip ]
 # Needs scheduler.postTask(), which WebKit does not implement.
 webkit.org/b/330806 imported/w3c/web-platform-tests/document-picture-in-picture/clears-session-on-close.https.html [ Skip ]
+# Races test_driver.bless() button removal against testharness completion on focus.
+webkit.org/b/319911 imported/w3c/web-platform-tests/document-picture-in-picture/focus-opener.https.html [ Pass Failure ]
 
 #//////////////////////////////////////////////////////////////////////////////////////////
 # End platform-specific directories.
