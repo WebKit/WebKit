@@ -181,8 +181,13 @@ bool BidiBrowserAgent::isValidUserContext(const String& userContextID) const
 
 String BidiBrowserAgent::userContextForPage(const WebPageProxy& page) const
 {
-    String userContextID = toUserContextIDProtocolString(page.sessionID());
-    // A user context that browser.removeUserContext is closing is still the page's user context, not the default one.
+    return userContextForSessionID(page.sessionID());
+}
+
+String BidiBrowserAgent::userContextForSessionID(PAL::SessionID sessionID) const
+{
+    String userContextID = toUserContextIDProtocolString(sessionID);
+    // A user context keeps its identity while browser.removeUserContext closes its pages.
     if (m_userContexts.contains(userContextID) || m_userContextsPendingDeletion.contains(userContextID))
         return userContextID;
     return defaultUserContextID();

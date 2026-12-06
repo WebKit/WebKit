@@ -706,6 +706,7 @@ SERIALIZATION_DESCRIPTION_FILES = \
 	Platform/cocoa/MediaPlaybackTargetContextSerialized.serialization.in \
 	Shared/Automation/BidiScriptResultOwnership.serialization.in \
 	Shared/AuxiliaryProcessCreationParameters.serialization.in \
+	Shared/Automation/BidiPreloadScript.serialization.in \
 	Shared/JavaScriptEvaluationResult.serialization.in \
 	Shared/API/APIArray.serialization.in \
 	Shared/API/APIData.serialization.in \
