@@ -349,7 +349,7 @@ TEST_P(FindMatchRects, ClearedWhenPageEntersBackForwardCache)
 {
     // A navigation to another site moves the main frame to another process, and the page is suspended for that swap.
     for (NSString *navigationURL : @[ @"/next", @"https://c.com/next" ]) {
-        SCOPED_TRACE(String { navigationURL });
+        SCOPED_TRACE(StringImpl::create(navigationURL));
         bool isSameSite { static_cast<bool>([navigationURL hasPrefix:@"/"]) };
         HTTPServer::ResponseMap resources;
         resources.add("/next"_s, HTTPResponse { "<p>next</p>"_s });

@@ -258,11 +258,11 @@
         _type = WKInputTypeNone;
         break;
     }
-    _value = information.value.createNSString().get();
+    _value = createNSString(information.value).get();
     _isUserInitiated = isUserInitiated;
     _userObject = userObject;
-    _placeholder = information.placeholder.createNSString().get();
-    _label = information.label.createNSString().get();
+    _placeholder = createNSString(information.placeholder).get();
+    _label = createNSString(information.label).get();
     if (information.frame)
         _frame = wrapper(API::FrameInfo::create(WebKit::FrameInfoData { *information.frame }));
     return self;

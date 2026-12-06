@@ -496,7 +496,7 @@ void ScrollingStateTree::reconcileViewportConstrainedLayerPositions(std::optiona
         reconcileLayerPositionsRecursive(*scrollingNode, layoutViewport, action);
 }
 
-String ScrollingStateTree::scrollingStateTreeAsText(OptionSet<ScrollingStateTreeAsTextBehavior> behavior) const
+RefPtr<StringImpl> ScrollingStateTree::scrollingStateTreeAsText(OptionSet<ScrollingStateTreeAsTextBehavior> behavior) const
 {
     if (!rootStateNode())
         return emptyString();
@@ -519,7 +519,7 @@ void showScrollingStateTree(const WebCore::ScrollingStateTree& tree)
         return;
     }
 
-    String output = rootNode->scrollingStateTreeAsText(WebCore::debugScrollingStateTreeAsTextBehaviors);
+    RefPtr<StringImpl> output = rootNode->scrollingStateTreeAsText(WebCore::debugScrollingStateTreeAsTextBehaviors);
     SAFE_WTFLOGALWAYS("%s\n", makeUTF8CString(output));
 }
 

@@ -272,7 +272,7 @@ void logMemoryStatistics(LogMemoryStatisticsReason reason)
         size_t dirty = pages[i].dirty * pageSize;
         if (!dirty)
             continue;
-        String tagName = displayNameForVMTag(i);
+        RefPtr<StringImpl> tagName = displayNameForVMTag(i);
         if (!tagName)
             tagName = makeString("Tag "_s, i);
         RELEASE_LOG(MemoryPressure, "  %" PUBLIC_LOG_STRING ": %lu MB in %zu regions", makeUTF8CString(tagName), dirty / MB, pages[i].regionCount);

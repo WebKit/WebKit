@@ -236,7 +236,7 @@ template<> JSValue JSTestPromiseRejectionEventDOMConstructor::prototypeForStruct
 template<> void JSTestPromiseRejectionEventDOMConstructor::initializeProperties(VM& vm, JSDOMGlobalObject& globalObject)
 {
     putDirect(vm, JSC::Identifiers::lengthAtom(), jsNumber(2), JSC::PropertyAttribute::ReadOnly | JSC::PropertyAttribute::DontEnum);
-    JSString* nameString = jsNontrivialString(vm, "TestPromiseRejectionEvent"_s);
+    JSString* nameString = jsNontrivialString(vm, "TestPromiseRejectionEvent"_si);
     m_originalName.set(vm, this, nameString);
     putDirect(vm, JSC::Identifiers::nameAtom(), nameString, JSC::PropertyAttribute::ReadOnly | JSC::PropertyAttribute::DontEnum);
     putDirect(vm, JSC::Identifiers::prototypeAtom(), JSTestPromiseRejectionEvent::prototype(vm, globalObject), JSC::PropertyAttribute::ReadOnly | JSC::PropertyAttribute::DontEnum | JSC::PropertyAttribute::DontDelete);

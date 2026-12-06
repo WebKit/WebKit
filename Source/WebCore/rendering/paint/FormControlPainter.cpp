@@ -136,7 +136,7 @@ void FormControlPainter::paintListBoxItemForeground(RenderListBox& listBox, Pain
     if ((itemStyle->visibility() == Visibility::Hidden || itemStyle->isForceHidden()))
         return;
 
-    String itemText;
+    RefPtr<StringImpl> itemText;
     RefPtr optionElement = dynamicDowncast<HTMLOptionElement>(*listItemElement);
     RefPtr optGroupElement = dynamicDowncast<HTMLOptGroupElement>(*listItemElement);
     if (optionElement)
@@ -146,7 +146,7 @@ void FormControlPainter::paintListBoxItemForeground(RenderListBox& listBox, Pain
     CheckedRef style = listBox.style();
     itemText = applyTextTransform(style, itemText);
 
-    if (itemText.isNull())
+    if (!itemText)
         return;
 
     Color textColor = itemStyle->visitedDependentColorApplyingColorFilter();
@@ -274,7 +274,7 @@ void FormControlPainter::paintFileUploadControl(RenderFileUploadControl& control
     auto logicalPaintOffset = isHorizontalWritingMode ? paintOffset : paintOffset.transposedPoint();
 
     if (paintInfo.phase == PaintPhase::Foreground) {
-        const String& displayedFilename = control.fileTextValue();
+        const RefPtr<StringImpl>& displayedFilename = control.fileTextValue();
         CheckedRef style = control.style();
         auto& font = style->fontCascade();
         TextRun textRun = RenderBlock::constructTextRun(displayedFilename, style, ExpansionBehavior::allowRightOnly(), RespectDirection | RespectDirectionOverride);

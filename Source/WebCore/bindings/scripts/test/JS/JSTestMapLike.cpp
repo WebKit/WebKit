@@ -111,7 +111,7 @@ template<> JSValue JSTestMapLikeDOMConstructor::prototypeForStructure(JSC::VM& v
 template<> void JSTestMapLikeDOMConstructor::initializeProperties(VM& vm, JSDOMGlobalObject& globalObject)
 {
     putDirect(vm, JSC::Identifiers::lengthAtom(), jsNumber(0), JSC::PropertyAttribute::ReadOnly | JSC::PropertyAttribute::DontEnum);
-    JSString* nameString = jsNontrivialString(vm, "TestMapLike"_s);
+    JSString* nameString = jsNontrivialString(vm, "TestMapLike"_si);
     m_originalName.set(vm, this, nameString);
     putDirect(vm, JSC::Identifiers::nameAtom(), nameString, JSC::PropertyAttribute::ReadOnly | JSC::PropertyAttribute::DontEnum);
     putDirect(vm, JSC::Identifiers::prototypeAtom(), JSTestMapLike::prototype(vm, globalObject), JSC::PropertyAttribute::ReadOnly | JSC::PropertyAttribute::DontEnum | JSC::PropertyAttribute::DontDelete);

@@ -177,14 +177,14 @@ def write_header(path, entries, count)
     out << "    std::array<StaticAtomString, count> atoms;"
     out << "};"
     out << ""
-    out << "inline const AtomString& singleCharacterAtom(Latin1Character character)"
+    out << "inline const RefPtr<AtomStringImpl>& singleCharacterAtom(Latin1Character character)"
     out << "{"
-    out << "    SUPPRESS_MEMORY_UNSAFE_CAST return *reinterpret_cast<const AtomString*>(&data.atoms[character]);"
+    out << "    SUPPRESS_MEMORY_UNSAFE_CAST return *reinterpret_cast<const RefPtr<AtomStringImpl>*>(&data.atoms[character]);"
     out << "}"
     out << ""
     entries.each do |entry|
         ([entry.name] + entry.aliases).each do |name|
-            out << "inline const AtomString& #{name}Atom() { SUPPRESS_MEMORY_UNSAFE_CAST return *reinterpret_cast<const AtomString*>(&std::get<#{entry.index}>(data.atoms)); }"
+            out << "inline const RefPtr<AtomStringImpl>& #{name}Atom() { SUPPRESS_MEMORY_UNSAFE_CAST return *reinterpret_cast<const RefPtr<AtomStringImpl>*>(&std::get<#{entry.index}>(data.atoms)); }"
         end
     end
     out << ""

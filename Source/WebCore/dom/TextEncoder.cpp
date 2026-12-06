@@ -33,7 +33,7 @@
 
 namespace WebCore {
 
-RefPtr<Uint8Array> TextEncoder::encode(String&& input) const
+RefPtr<Uint8Array> TextEncoder::encode(RefPtr<StringImpl>&& input) const
 {
     auto result = tryGetUTF8([&](std::span<const char8_t> span) -> RefPtr<Uint8Array> {
         return Uint8Array::tryCreate(byteCast<uint8_t>(span));
@@ -43,12 +43,12 @@ RefPtr<Uint8Array> TextEncoder::encode(String&& input) const
     return Uint8Array::tryCreate(nullptr, 0);
 }
 
-auto TextEncoder::encodeInto(String&& input, Ref<Uint8Array>&& array) -> EncodeIntoResult
+auto TextEncoder::encodeInto(RefPtr<StringImpl>&& input, Ref<Uint8Array>&& array) -> EncodeIntoResult
 {
     auto destination = byteCast<char8_t>(array->mutableSpan());
-    auto result = input.is8Bit()
-        ? WTF::Unicode::convert(input.span8(), destination)
-        : WTF::Unicode::convertReplacingUnpairedSurrogates(input.span16(), destination);
+    auto result = is8Bit(input)
+        ? WTF::Unicode::convert(span8(input), destination)
+        : WTF::Unicode::convertReplacingUnpairedSurrogates(span16(input), destination);
     return { result.sourceLength, result.buffer.size() };
 }
 

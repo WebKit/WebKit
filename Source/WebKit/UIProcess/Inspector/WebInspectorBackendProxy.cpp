@@ -68,7 +68,7 @@ void WebInspectorBackendProxy::showPaintRectsChanged(bool show)
     protect(m_proxy)->showPaintRectsChanged(show);
 }
 
-void WebInspectorBackendProxy::pageTargetEmulatedMediaChanged(IPC::Connection& connection, const String& media)
+void WebInspectorBackendProxy::pageTargetEmulatedMediaChanged(IPC::Connection& connection, StringImpl* media)
 {
     protect(m_proxy)->pageTargetEmulatedMediaChanged(connection, media);
 }

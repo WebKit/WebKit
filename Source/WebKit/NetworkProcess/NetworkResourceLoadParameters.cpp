@@ -40,7 +40,7 @@ void NetworkResourceLoadParameters::createSandboxExtensionHandlesIfNecessary()
     if (!request.url().protocolIsFile())
         return;
 
-    String path = request.url().fileSystemPath();
+    RefPtr<StringImpl> path = request.url().fileSystemPath();
     // Log the file-load sandbox extension mint outcome at release level for diagnosis when it fails.
 #if HAVE(AUDIT_TOKEN)
     if (auto networkProcessAuditToken = WebProcess::singleton().ensureNetworkProcessConnection().networkProcessAuditToken()) {

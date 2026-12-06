@@ -58,7 +58,7 @@ public:
 private:
     bool appendWithoutSideEffects(JSGlobalObject*, JSValue);
     void append(JSString*, StringViewWithUnderlyingString&&);
-    void append8Bit(const String&);
+    void append8Bit(StringImpl*);
     unsigned joinedLength(JSGlobalObject*) const;
     JSString* joinImpl(JSGlobalObject*);
 
@@ -115,11 +115,11 @@ ALWAYS_INLINE void JSStringJoiner::append(JSString* jsString, StringViewWithUnde
     m_lastString = jsString;
 }
 
-ALWAYS_INLINE void JSStringJoiner::append8Bit(const String& string)
+ALWAYS_INLINE void JSStringJoiner::append8Bit(StringImpl* string)
 {
-    ASSERT(string.is8Bit());
+    ASSERT(is8Bit(string));
     ++m_stringsCount;
-    m_accumulatedStringsLength += string.length();
+    m_accumulatedStringsLength += length(string);
     m_hasOverflowed |= !m_strings.tryAppend({ { string, string }, 0 });
     m_lastString = nullptr;
 }
@@ -153,7 +153,7 @@ ALWAYS_INLINE bool JSStringJoiner::appendWithoutSideEffects(JSGlobalObject* glob
             // Since getting the view didn't OOM, we know that the underlying String exists and isn't
             // a rope. Thus, `tryGetValue` on the owner JSString will succeed. Since jsString could be
             // a substring we make sure to get the owner's String not jsString's.
-            append(jsString, StringViewWithUnderlyingString(view, uncheckedDowncast<JSString>(view.owner)->tryGetValue()));
+            append(jsString, StringViewWithUnderlyingString(view, uncheckedDowncast<JSString>(view.owner)->tryGetValue()->get()));
             return true;
         }
         return false;
@@ -196,7 +196,7 @@ ALWAYS_INLINE bool JSStringJoiner::append(JSGlobalObject* globalObject, JSValue 
         auto view = jsString->view(globalObject);
         RETURN_IF_EXCEPTION(scope, false);
         scope.release();
-        append(jsString, StringViewWithUnderlyingString(view, uncheckedDowncast<JSString>(view.owner)->tryGetValue()));
+        append(jsString, StringViewWithUnderlyingString(view, uncheckedDowncast<JSString>(view.owner)->tryGetValue()->get()));
         return false;
     }
     return true;

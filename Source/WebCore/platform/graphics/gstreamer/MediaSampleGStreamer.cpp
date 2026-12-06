@@ -107,7 +107,7 @@ Ref<MediaSampleGStreamer> MediaSampleGStreamer::createFakeSample(GstCaps*, const
     return adoptRef(*gstreamerMediaSample);
 }
 
-void MediaSampleGStreamer::updateSampleTimestamps([[maybe_unused]] const String& debugMessage)
+void MediaSampleGStreamer::updateSampleTimestamps([[maybe_unused]] StringImpl* debugMessage)
 {
     RELEASE_ASSERT(m_sample);
     GRefPtr buffer = gst_sample_get_buffer(m_sample.get());
@@ -148,7 +148,7 @@ void MediaSampleGStreamer::setTimestamps(const MediaTime& presentationTime, cons
     if (!m_sample)
         return;
 
-    updateSampleTimestamps("Setting timestamps"_s);
+    updateSampleTimestamps("Setting timestamps"_si);
 }
 
 void MediaSampleGStreamer::offsetTimestampsBy(const MediaTime& timestampOffset)

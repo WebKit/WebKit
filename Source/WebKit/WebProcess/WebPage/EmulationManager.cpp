@@ -50,9 +50,9 @@ EmulationManager::EmulationManager(WebKit::WebInspectorBackend& backend)
 
 EmulationManager::~EmulationManager() = default;
 
-void EmulationManager::setEmulatedMedia(const String& media)
+void EmulationManager::setEmulatedMedia(StringImpl* media)
 {
-    if (media.isEmpty())
+    if (isEmpty(media))
         m_overrides.emulatedMedia = std::nullopt;
     else {
         m_overrides.emulatedMedia = media;

@@ -99,7 +99,7 @@ void MediaRecorderPrivateGStreamer::resumeRecording(CompletionHandler<void()>&& 
     m_recorder->resumeRecording(WTF::move(completionHandler));
 }
 
-String MediaRecorderPrivateGStreamer::mimeType() const
+RefPtr<StringImpl> MediaRecorderPrivateGStreamer::mimeType() const
 {
     return m_recorder->mimeType();
 }
@@ -110,7 +110,7 @@ bool MediaRecorderPrivateGStreamer::isTypeSupported(const MIMEType& mimeType)
     bool isSupported = scanner.isMIMETypeSupported(GStreamerRegistryScanner::Configuration::Encoding, mimeType, { }, GStreamerRegistryScanner::CaseSensitiveCodecName::No) > MediaPlayerEnums::SupportsType::IsNotSupported;
 
     // https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/7670
-    if (isSupported && !mimeType.essence().endsWith("mp4"_s) && !gst_check_version(1, 24, 9))
+    if (isSupported && !endsWith(mimeType.essence(), "mp4"_s) && !gst_check_version(1, 24, 9))
         isSupported = false;
     return isSupported;
 }
@@ -128,9 +128,9 @@ MediaRecorderPrivateBackend::MediaRecorderPrivateBackend(MediaStreamPrivate& str
     GST_DEBUG("Stream topology: hasVideo: %d, hasAudio: %d", selectedTracks.videoTrack.get() != nullptr, selectedTracks.audioTrack.get() != nullptr);
     GST_DEBUG("Original mimeType: \"%s\"", makeLossyASCIICString(options.mimeType).data());
     auto mimeType = MIMEType::parse(options.mimeType);
-    auto containerType = mimeType ? mimeType->essence() : String { };
-    auto codecs = mimeType ? mimeType->codecs() : Vector<String> { };
-    if (containerType.endsWith("webm"_s)) {
+    RefPtr<StringImpl> containerType = mimeType ? mimeType->essence() : nullptr;
+    auto codecs = mimeType ? mimeType->codecs() : Vector<RefPtr<StringImpl>> { };
+    if (endsWith(containerType, "webm"_s)) {
         containerType = selectedTracks.videoTrack ? "video/webm"_s : "audio/webm"_s;
         if (codecs.isEmpty()) {
             if (selectedTracks.videoTrack)
@@ -191,7 +191,7 @@ void MediaRecorderPrivateBackend::startRecording(MediaRecorderPrivate::StartReco
     if (!m_pipeline)
         preparePipeline();
     GST_DEBUG_OBJECT(m_pipeline.get(), "Starting");
-    callback(String(mimeType()), 0, 0);
+    callback(RefPtr { mimeType() }, 0, 0);
     gst_element_set_state(m_pipeline.get(), GST_STATE_PLAYING);
     m_positionTimer.startRepeating(100_ms);
 }
@@ -335,9 +335,9 @@ GRefPtr<GstEncodingContainerProfile> MediaRecorderPrivateBackend::containerProfi
     auto mp4Variant = isobmffPluginFound ? "iso-fragmented"_s : "iso"_s;
     StringBuilder containerCapsDescriptionBuilder;
     auto& containerType = parsedMIMEType->essence();
-    if (containerType.endsWith("mp4"_s))
+    if (endsWith(containerType, "mp4"_s))
         containerCapsDescriptionBuilder.append("video/quicktime, variant="_s, mp4Variant);
-    else if (containerType.endsWith("webm"_s))
+    else if (endsWith(containerType, "webm"_s))
         containerCapsDescriptionBuilder.append(selectedTracks.videoTrack ? "video/webm"_s : "audio/webm"_s);
     else
         containerCapsDescriptionBuilder.append(containerType);
@@ -347,7 +347,7 @@ GRefPtr<GstEncodingContainerProfile> MediaRecorderPrivateBackend::containerProfi
     GST_DEBUG("Creating container profile for caps %" GST_PTR_FORMAT, containerCaps.get());
     GRefPtr profile = adoptGRef(gst_encoding_container_profile_new(nullptr, nullptr, containerCaps.get(), nullptr));
 
-    if (containerType.endsWith("mp4"_s)) {
+    if (endsWith(containerType, "mp4"_s)) {
         StringBuilder propertiesBuilder;
         propertiesBuilder.append("element-properties-map, map={["_s);
         if (mp4Variant == "iso-fragmented"_s)
@@ -364,9 +364,9 @@ GRefPtr<GstEncodingContainerProfile> MediaRecorderPrivateBackend::containerProfi
     auto codecs = parsedMIMEType->codecs();
     if (selectedTracks.videoTrack) {
         if (codecs.isEmpty()) {
-            if (containerType.endsWith("mp4"_s))
+            if (endsWith(containerType, "mp4"_s))
                 m_videoCodec = "avc1.4d002a"_s;
-            else if (containerType.endsWith("webm"_s))
+            else if (endsWith(containerType, "webm"_s))
                 m_videoCodec = "vp8"_s;
             else {
                 GST_ERROR("Unsupported container: %s", makeLossyASCIICString(containerType).data());
@@ -380,23 +380,23 @@ GRefPtr<GstEncodingContainerProfile> MediaRecorderPrivateBackend::containerProfi
     }
 
     if (RefPtr audioTrack = selectedTracks.audioTrack.get()) {
-        String audioCapsName;
+        RefPtr<StringImpl> audioCapsName;
         if (codecs.contains("vorbis"_s))
             audioCapsName = "audio/x-vorbis"_s;
         else if (codecs.contains("opus"_s))
             audioCapsName = "audio/x-opus"_s;
-        else if (codecs.findIf([](auto& codec) { return codec.startsWith("mp4a"_s); }) != notFound)
+        else if (codecs.findIf([](auto& codec) { return startsWith(codec, "mp4a"_s); }) != notFound)
             audioCapsName = "audio/mpeg, mpegversion=4"_s;
-        else if (containerType.endsWith("webm"_s))
+        else if (endsWith(containerType, "webm"_s))
             audioCapsName = "audio/x-vorbis"_s;
-        else if (containerType.endsWith("mp4"_s))
+        else if (endsWith(containerType, "mp4"_s))
             audioCapsName = "audio/mpeg, mpegversion=4"_s;
         else {
             GST_WARNING("Audio codec for %s not supported", makeUTF8CString(parsedMIMEType->serialize()));
             return nullptr;
         }
 
-        RELEASE_ASSERT(!audioCapsName.isEmpty());
+        RELEASE_ASSERT(!isEmpty(audioCapsName));
         GRefPtr audioCaps = adoptGRef(gst_caps_from_string(makeUTF8CString(audioCapsName).legacyCStringPointer()));
         GST_DEBUG("Creating audio encoding profile for caps %" GST_PTR_FORMAT, audioCaps.get());
         m_audioEncodingProfile = adoptGRef(GST_ENCODING_PROFILE(gst_encoding_audio_profile_new(audioCaps.get(), nullptr, nullptr, 1)));
@@ -406,7 +406,7 @@ GRefPtr<GstEncodingContainerProfile> MediaRecorderPrivateBackend::containerProfi
             // opusenc doesn't support the default 44.1 kHz sample rate, so fallback to 48 kHz. This
             // appears to be an unexpected behaviour from the encoding profile "restriction" API.
             // https://gitlab.freedesktop.org/gstreamer/gstreamer/-/issues/4054
-            auto sampleRate = audioCapsName == "audio/x-opus"_s ? 48000 : settings.sampleRate();
+            auto sampleRate = equal(audioCapsName, "audio/x-opus"_s) ? 48000 : settings.sampleRate();
 
             GRefPtr restrictionCaps = adoptGRef(gst_caps_new_simple("audio/x-raw", "rate", G_TYPE_INT, sampleRate, nullptr));
             GST_DEBUG("Setting audio restriction caps to %" GST_PTR_FORMAT, restrictionCaps.get());
@@ -550,8 +550,8 @@ bool MediaRecorderPrivateBackend::preparePipeline()
             return;
         }
 
-        String elementClass = String::fromLatin1(unsafeSpan(gst_element_get_metadata(element, GST_ELEMENT_METADATA_KLASS)));
-        auto classifiers = elementClass.split('/');
+        RefPtr<StringImpl> elementClass = StringImpl::fromLatin1(unsafeSpan(gst_element_get_metadata(element, GST_ELEMENT_METADATA_KLASS)));
+        auto classifiers = split(elementClass, '/');
         if (classifiers.contains("Audio"_s) && classifiers.contains("Codec"_s) && classifiers.contains("Encoder"_s))
             recorder->configureAudioEncoder(element);
     }), this);

@@ -98,20 +98,20 @@ public:
 
     const OptionSet<ShaderStage>& visibility() const LIFETIME_BOUND { return m_visibility; }
 
-    const String& resolvedTarget() const LIFETIME_BOUND { return m_resolvedTarget; }
+    const RefPtr<StringImpl>& resolvedTarget() const LIFETIME_BOUND { return m_resolvedTarget; }
 
     bool isBufferArrayViewCall() const
     {
-        if (!m_resolvedTarget.isNull())
-            return m_resolvedTarget == "bufferArrayView"_s;
+        if (m_resolvedTarget)
+            return equal(m_resolvedTarget, "bufferArrayView"_s);
         auto* expr = dynamicDowncast<ElaboratedTypeExpression>(target());
         return expr && expr->base() == "bufferArrayView"_s;
     }
 
     bool isBufferViewCall() const
     {
-        if (!m_resolvedTarget.isNull())
-            return m_resolvedTarget == "bufferView"_s || m_resolvedTarget == "bufferArrayView"_s;
+        if (m_resolvedTarget)
+            return equal(m_resolvedTarget, "bufferView"_s) || equal(m_resolvedTarget, "bufferArrayView"_s);
         auto* expr = dynamicDowncast<ElaboratedTypeExpression>(target());
         return expr && (expr->base() == "bufferView"_s || expr->base() == "bufferArrayView"_s);
     }
@@ -131,7 +131,7 @@ private:
     //   * Identifier that refers to a function.
     Expression::Ref m_target;
     Expression::List m_arguments;
-    String m_resolvedTarget;
+    RefPtr<StringImpl> m_resolvedTarget;
 
     bool m_isConstructor { false };
     OptionSet<ShaderStage> m_visibility { ShaderStage::Compute, ShaderStage::Vertex, ShaderStage::Fragment };

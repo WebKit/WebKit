@@ -95,7 +95,7 @@ const SocketConnection::MessageHandlers& SessionHost::messageHandlers()
     return messageHandlers;
 }
 
-void SessionHost::connectToBrowser(Function<void (std::optional<String> error)>&& completionHandler)
+void SessionHost::connectToBrowser(Function<void (std::optional<RefPtr<StringImpl>> error)>&& completionHandler)
 {
     launchBrowser(WTF::move(completionHandler));
 }
@@ -108,7 +108,7 @@ bool SessionHost::isConnected() const
 
 struct ConnectToBrowserAsyncData {
     WTF_DEPRECATED_MAKE_STRUCT_FAST_ALLOCATED(ConnectToBrowserAsyncData);
-    ConnectToBrowserAsyncData(SessionHost* sessionHost, UTF8CString&& inspectorAddress, GCancellable* cancellable, Function<void(std::optional<String>)>&& completionHandler)
+    ConnectToBrowserAsyncData(SessionHost* sessionHost, UTF8CString&& inspectorAddress, GCancellable* cancellable, Function<void(std::optional<RefPtr<StringImpl>>)>&& completionHandler)
         : sessionHost(sessionHost)
         , inspectorAddress(WTF::move(inspectorAddress))
         , cancellable(cancellable)
@@ -119,7 +119,7 @@ struct ConnectToBrowserAsyncData {
     SessionHost* sessionHost;
     UTF8CString inspectorAddress;
     GRefPtr<GCancellable> cancellable;
-    Function<void (std::optional<String> error)> completionHandler;
+    Function<void (std::optional<RefPtr<StringImpl>> error)> completionHandler;
     unsigned connectionAttemptCount { 0 };
 };
 
@@ -135,12 +135,12 @@ static guint16 freePort()
     return g_inet_socket_address_get_port(G_INET_SOCKET_ADDRESS(address.get()));
 }
 
-void SessionHost::launchBrowser(Function<void (std::optional<String> error)>&& completionHandler)
+void SessionHost::launchBrowser(Function<void (std::optional<RefPtr<StringImpl>> error)>&& completionHandler)
 {
-    String targetIp;
+    RefPtr<StringImpl> targetIp;
     uint16_t targetPort = 0;
 
-    if (!m_targetIp.isEmpty() && m_targetPort) {
+    if (!isEmpty(m_targetIp) && m_targetPort) {
         targetIp = m_targetIp;
         targetPort = m_targetPort;
     } else if (m_capabilities.targetAddr && m_capabilities.targetPort) {
@@ -149,8 +149,8 @@ void SessionHost::launchBrowser(Function<void (std::optional<String> error)>&& c
     }
 
     m_cancellable = adoptGRef(g_cancellable_new());
-    auto inspectorAddress = makeUTF8CString(makeString(targetIp.isEmpty() ? "127.0.0.1"_s : StringView(targetIp), ':', targetPort > 0 ? targetPort : freePort()));
-    if (!targetIp.isEmpty()) {
+    auto inspectorAddress = makeUTF8CString(makeString(isEmpty(targetIp) ? "127.0.0.1"_s : StringView(targetIp), ':', targetPort > 0 ? targetPort : freePort()));
+    if (!isEmpty(targetIp)) {
         m_isRemoteBrowser = true;
         RELEASE_LOG_INFO(SessionHost, "Attaching to already running RemoteInspector at %s", inspectorAddress);
         connectToBrowser(makeUnique<ConnectToBrowserAsyncData>(this, WTF::move(inspectorAddress), m_cancellable.get(), WTF::move(completionHandler)));
@@ -175,7 +175,7 @@ void SessionHost::launchBrowser(Function<void (std::optional<String> error)>&& c
     m_browser = adoptGRef(g_subprocess_launcher_spawnv(launcher.get(), args.get(), &error.outPtr()));
     if (error) {
         RELEASE_LOG_ERROR(SessionHost, "Failed to spawn browser %s: %s", args.get()[0], error->message);
-        completionHandler(String::fromUTF8(error->message));
+        completionHandler(StringImpl::fromUTF8(error->message));
         return;
     }
 
@@ -228,7 +228,7 @@ void SessionHost::connectToBrowser(std::unique_ptr<ConnectToBrowserAsyncData>&& 
                         return;
                     }
                     RELEASE_LOG_ERROR(SessionHost, "Failed to connect to %s: %s", data->inspectorAddress, error->message);
-                    data->completionHandler(String::fromUTF8(error->message));
+                    data->completionHandler(StringImpl::fromUTF8(error->message));
                     return;
                 }
 
@@ -243,7 +243,7 @@ void SessionHost::disconnect(DisconnectReason reason)
 {
     Ref<SessionHost> protectedThis(*this);
 
-    if (!m_targetIp.isEmpty())
+    if (!isEmpty(m_targetIp))
         RELEASE_LOG_INFO(SessionHost, "RemoteInspector at %s:%u disconnected", makeUTF8CString(m_targetIp), m_targetPort);
     else
         RELEASE_LOG_INFO(SessionHost, "Inspector disconnected (local browser)");
@@ -274,12 +274,12 @@ void SessionHost::setupConnection(Ref<SocketConnection>&& connection)
     m_socketConnection = WTF::move(connection);
 }
 
-static bool matchBrowserOptions(const String& browserName, const String& browserVersion, const Capabilities& capabilities)
+static bool matchBrowserOptions(StringImpl* browserName, StringImpl* browserVersion, const Capabilities& capabilities)
 {
-    if (capabilities.browserName && capabilities.browserName.value() != browserName)
+    if (capabilities.browserName && !equal(capabilities.browserName.value(), browserName))
         return false;
 
-    if (capabilities.browserVersion && !WebDriverService::platformCompareBrowserVersions(capabilities.browserVersion.value(), browserVersion))
+    if (capabilities.browserVersion && !WebDriverService::platformCompareBrowserVersions(capabilities.browserVersion.value().get(), browserVersion))
         return false;
 
     return true;
@@ -291,9 +291,9 @@ bool SessionHost::matchCapabilities(GVariant* capabilities)
     const char* version;
     g_variant_get(capabilities, "(&s&s)", &name, &version);
 
-    auto browserName = String::fromUTF8(name);
-    auto browserVersion = String::fromUTF8(version);
-    bool didMatch = matchBrowserOptions(browserName, browserVersion, m_capabilities);
+    auto browserName = StringImpl::fromUTF8(name);
+    auto browserVersion = StringImpl::fromUTF8(version);
+    bool didMatch = matchBrowserOptions(browserName.get(), browserVersion.get(), m_capabilities);
     m_capabilities.browserName = browserName;
     m_capabilities.browserVersion = browserVersion;
 
@@ -362,7 +362,7 @@ bool SessionHost::buildSessionCapabilities(GVariantBuilder* builder) const
     return true;
 }
 
-void SessionHost::startAutomationSession(Function<void (bool, std::optional<String>)>&& completionHandler)
+void SessionHost::startAutomationSession(Function<void (bool, std::optional<RefPtr<StringImpl>>)>&& completionHandler)
 {
     ASSERT(m_socketConnection);
     ASSERT(!m_startSessionCompletionHandler);
@@ -418,10 +418,10 @@ void SessionHost::sendMessageToFrontend(uint64_t connectionID, uint64_t targetID
 {
     if (connectionID != m_connectionID || targetID != m_target.id)
         return;
-    dispatchMessage(String::fromUTF8(message));
+    dispatchMessage(StringImpl::fromUTF8(message).get());
 }
 
-void SessionHost::sendMessageToBackend(const String& message)
+void SessionHost::sendMessageToBackend(StringImpl* message)
 {
     ASSERT(m_socketConnection);
     ASSERT(m_connectionID);

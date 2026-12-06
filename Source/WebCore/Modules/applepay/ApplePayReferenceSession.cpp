@@ -44,15 +44,15 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(ApplePayReferenceSession);
 
 ExceptionOr<Ref<ApplePayReferenceSession>> ApplePayReferenceSession::create(Document& document, ApplePayReferenceRequest&& request)
 {
-    if (request.clientIdentifier.isEmpty())
-        return Exception { ExceptionCode::TypeError, "clientIdentifier must not be empty."_s };
+    if (isEmpty(request.clientIdentifier))
+        return Exception { ExceptionCode::TypeError, "clientIdentifier must not be empty."_si };
 
     auto canCall = PaymentSession::canCreateSession(document);
     if (canCall.hasException())
         return canCall.releaseException();
 
     if (!document.page())
-        return Exception { ExceptionCode::InvalidAccessError, "Frame is detached"_s };
+        return Exception { ExceptionCode::InvalidAccessError, "Frame is detached"_si };
 
     Ref session = adoptRef(*new ApplePayReferenceSession(document, WTF::move(request)));
     session->suspendIfNeeded();
@@ -70,26 +70,26 @@ ApplePayReferenceSession::~ApplePayReferenceSession() = default;
 void ApplePayReferenceSession::prepare(Document& document, PreparePromise&& promise)
 {
     if (m_didCallPrepare) {
-        promise.reject(Exception { ExceptionCode::InvalidStateError, "prepare() has already been called on this session."_s });
+        promise.reject(Exception { ExceptionCode::InvalidStateError, "prepare() has already been called on this session."_si });
         return;
     }
 
     RefPtr page = document.page();
     if (!page || isContextStopped()) {
-        promise.reject(Exception { ExceptionCode::InvalidStateError, "Frame is detached"_s });
+        promise.reject(Exception { ExceptionCode::InvalidStateError, "Frame is detached"_si });
         return;
     }
 
     m_didCallPrepare = true;
     m_preparePromise = makeUnique<PreparePromise>(WTF::move(promise));
 
-    protect(page->paymentCoordinator())->prepareReferenceSession(m_request, PaymentSession::shouldDiscloseApplePayCapability(document), [pendingActivity = makePendingActivity(*this)](std::optional<String>&& token) {
+    protect(page->paymentCoordinator())->prepareReferenceSession(m_request, PaymentSession::shouldDiscloseApplePayCapability(document), [pendingActivity = makePendingActivity(*this)](std::optional<RefPtr<StringImpl>>&& token) {
         auto promise = std::exchange(pendingActivity->object().m_preparePromise, nullptr);
         if (!promise)
             return;
 
         if (!token)
-            promise->reject(Exception { ExceptionCode::NotSupportedError, "Reference sessions are not supported."_s });
+            promise->reject(Exception { ExceptionCode::NotSupportedError, "Reference sessions are not supported."_si });
         else
             promise->resolve(WTF::move(*token));
     });

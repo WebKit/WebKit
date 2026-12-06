@@ -147,7 +147,7 @@ extension WKSharingServicePickerDelegate {
 
         var pasteboardTypes = WebKit.WebPageProxy.PasteboardTypeNames()
         for type in types {
-            pasteboardTypes.append(consuming: WTF.String(type))
+            pasteboardTypes.append(consuming: .init(WTF.StringImpl.create(from: type)))
         }
 
         // FIXME: Pass `data.span` directly once rdar://193716908 is fixed. Swift rejects a span of a `let` that's
@@ -188,7 +188,7 @@ extension WKSharingServicePickerDelegate {
             }
 
             guard let data, let page = page.get(), let attachmentID,
-                let attachment = page.attachmentForIdentifier(WTF.String(attachmentID)).get()
+                let attachment = page.attachmentForIdentifier(WTF.StringImpl.create(from: attachmentID)).get()
             else {
                 return
             }

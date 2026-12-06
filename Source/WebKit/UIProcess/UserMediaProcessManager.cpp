@@ -118,7 +118,7 @@ bool UserMediaProcessManager::willCreateMediaStream(UserMediaPermissionRequestMa
 
     if (extensionCount) {
         Vector<SandboxExtension::Handle> handles;
-        Vector<String> ids;
+        Vector<RefPtr<StringImpl>> ids;
         SandboxExtension::Handle machBootstrapExtension;
 
         if (!proxyPage->preferences().mockCaptureDevicesEnabled()) {
@@ -226,7 +226,7 @@ void UserMediaProcessManager::revokeSandboxExtensionsIfNeeded(WebProcessProxy& p
     if (hasAudioCapture && hasVideoCapture)
         return;
 
-    Vector<String> params;
+    Vector<RefPtr<StringImpl>> params;
     if (!hasAudioCapture && process.hasAudioCaptureExtension()) {
         params.append(audioExtensionPath);
         process.revokeAudioCaptureExtension();

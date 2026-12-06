@@ -40,19 +40,19 @@
 
 namespace TestWebKitAPI {
 
-static String toString(JSGlobalContextRef context, JSValueRef value)
+static RefPtr<StringImpl> toString(JSGlobalContextRef context, JSValueRef value)
 {
     JSStringRef string = JSValueToStringCopy(context, value, nullptr);
     if (!string)
-        return { };
+        return nullptr;
     size_t bufferSize = JSStringGetMaximumUTF8CStringSize(string);
     Vector<char> buffer(bufferSize);
     JSStringGetUTF8CString(string, buffer.mutableSpan().data(), bufferSize);
     JSStringRelease(string);
-    return String::fromUTF8(buffer.span().data());
+    return StringImpl::fromUTF8(buffer.span().data());
 }
 
-static String evaluate(JSGlobalContextRef context, const char* script)
+static RefPtr<StringImpl> evaluate(JSGlobalContextRef context, const char* script)
 {
     JSStringRef scriptString = JSStringCreateWithUTF8CString(script);
     JSValueRef exception = nullptr;
@@ -70,14 +70,14 @@ static constexpr auto builtinsScriptResult = "2,4,62Promise"_s;
 static bool isStaticAtomInTable()
 {
     RefPtr atom = AtomStringImpl::lookUp("__dumpAndClearSamplingProfilerSamples"_span8);
-    return atom && atom.get() == WTF::AtomStrings::__dumpAndClearSamplingProfilerSamplesAtom().impl() && atom->isStatic();
+    return atom && atom.get() == WTF::AtomStrings::__dumpAndClearSamplingProfilerSamplesAtom().get() && atom->isStatic();
 }
 
 TEST(JavaScriptCore_StaticIdentifiers, ExistWithoutAnyVM)
 {
     EXPECT_TRUE(isStaticAtomInTable());
-    EXPECT_EQ(&JSC::Identifiers::lengthAtom().string(), &WTF::AtomStrings::lengthAtom());
-    EXPECT_EQ(JSC::BuiltinNames::singleton().lookUpWellKnownSymbol(String("iterator"_s)), JSC::Identifiers::iteratorSymbol().impl());
+    EXPECT_EQ(static_cast<const void*>(&JSC::Identifiers::lengthAtom().string()), static_cast<const void*>(&WTF::AtomStrings::lengthAtom()));
+    EXPECT_EQ(JSC::BuiltinNames::singleton().lookUpWellKnownSymbol("iterator"_si), JSC::Identifiers::iteratorSymbol().impl());
 }
 
 TEST(JavaScriptCore_StaticIdentifiers, SharedByAllVMs)
@@ -86,7 +86,7 @@ TEST(JavaScriptCore_StaticIdentifiers, SharedByAllVMs)
     JSGlobalContextRef second = JSGlobalContextCreate(nullptr);
     EXPECT_NE(&toJS(first)->vm(), &toJS(second)->vm());
     JSGlobalContextRelease(first);
-    EXPECT_EQ(evaluate(second, builtinsScript), builtinsScriptResult);
+    EXPECT_TRUE(equal(evaluate(second, builtinsScript), builtinsScriptResult));
     JSGlobalContextRelease(second);
 }
 
@@ -94,7 +94,7 @@ TEST(JavaScriptCore_StaticIdentifiers, SurviveVMTeardown)
 {
     for (unsigned i = 0; i < 3; ++i) {
         JSGlobalContextRef context = JSGlobalContextCreate(nullptr);
-        EXPECT_EQ(evaluate(context, builtinsScript), builtinsScriptResult);
+        EXPECT_TRUE(equal(evaluate(context, builtinsScript), builtinsScriptResult));
         JSGlobalContextRelease(context);
         EXPECT_TRUE(isStaticAtomInTable());
     }
@@ -107,7 +107,7 @@ TEST(JavaScriptCore_StaticIdentifiers, VMsCreatedAndDestroyedConcurrently)
         threads.append(Thread::create("StaticIdentifiers test"_s, [] {
             for (unsigned j = 0; j < 10; ++j) {
                 JSGlobalContextRef context = JSGlobalContextCreate(nullptr);
-                EXPECT_EQ(evaluate(context, builtinsScript), builtinsScriptResult);
+                EXPECT_TRUE(equal(evaluate(context, builtinsScript), builtinsScriptResult));
                 JSGlobalContextRelease(context);
             }
         }));

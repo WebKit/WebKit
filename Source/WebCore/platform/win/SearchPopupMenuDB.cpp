@@ -71,7 +71,7 @@ SearchPopupMenuDB::~SearchPopupMenuDB()
     closeDatabase();
 }
 
-void SearchPopupMenuDB::saveRecentSearches(const String& name, const Vector<RecentSearch>& searches)
+void SearchPopupMenuDB::saveRecentSearches(StringImpl* name, const Vector<RecentSearch>& searches)
 {
     if (!m_database.isOpen()) {
         if (!openDatabase())
@@ -105,7 +105,7 @@ void SearchPopupMenuDB::saveRecentSearches(const String& name, const Vector<Rece
     checkSQLiteReturnCode(stepRet);
 }
 
-void SearchPopupMenuDB::loadRecentSearches(const String& name, Vector<RecentSearch>& searches)
+void SearchPopupMenuDB::loadRecentSearches(StringImpl* name, Vector<RecentSearch>& searches)
 {
     if (!m_database.isOpen()) {
         if (!openDatabase())
@@ -148,9 +148,9 @@ bool SearchPopupMenuDB::checkDatabaseValidity()
         return false;
     }
 
-    String resultText = integrity->columnText(0);
+    RefPtr<StringImpl> resultText = integrity->columnText(0);
 
-    if (resultText != "ok"_s) {
+    if (!equal(resultText, "ok"_s)) {
         LOG_ERROR("Search autosave database integrity check failed - %s", makeUTF8CString(resultText));
         return false;
     }

@@ -36,8 +36,8 @@ namespace WebCore {
 
 GstElement* GStreamerHolePunchQuirkRialto::createHolePunchVideoSink(bool isLegacyPlaybin, const MediaPlayer* player)
 {
-    AtomString value;
-    bool isPIPRequested = player && player->doesHaveAttribute("pip"_s, &value) && equalLettersIgnoringASCIICase(value, "true"_s);
+    RefPtr<AtomStringImpl> value;
+    bool isPIPRequested = player && player->doesHaveAttribute("pip"_atom, &value) && equalLettersIgnoringASCIICase(value, "true"_s);
     if (isLegacyPlaybin && !isPIPRequested)
         return nullptr;
 

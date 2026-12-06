@@ -47,7 +47,7 @@ WK_OBJECT_DEALLOC_ON_MAIN_THREAD(WKNavigationData);
 
 - (NSString *)title
 {
-    return _data->title().createNSString().autorelease();
+    return createNSString(_data->title()).autorelease();
 }
 
 - (NSURLRequest *)originalRequest

@@ -40,7 +40,7 @@ namespace WebKit {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(WebExtensionSQLiteStatement);
 
-WebExtensionSQLiteStatement::WebExtensionSQLiteStatement(Ref<WebExtensionSQLiteDatabase> database, const String& query, RefPtr<API::Error>& outError)
+WebExtensionSQLiteStatement::WebExtensionSQLiteStatement(Ref<WebExtensionSQLiteDatabase> database, StringImpl* query, RefPtr<API::Error>& outError)
     : m_db(database)
 {
     Ref db = m_db;
@@ -169,7 +169,7 @@ void WebExtensionSQLiteStatement::invalidate()
     m_handle = nullptr;
 }
 
-void WebExtensionSQLiteStatement::bind(const String& string, int parameterIndex)
+void WebExtensionSQLiteStatement::bind(StringImpl* string, int parameterIndex)
 {
     Ref db = m_db;
 
@@ -247,7 +247,7 @@ void WebExtensionSQLiteStatement::bind(int parameterIndex)
         RELEASE_LOG_DEBUG(Extensions, "Could not bind null: %s (%d)", m_db->m_lastErrorMessage, (int)result);
 }
 
-HashMap<String, int> WebExtensionSQLiteStatement::columnNamesToIndicies()
+HashMap<RefPtr<StringImpl>, int> WebExtensionSQLiteStatement::columnNamesToIndicies()
 {
     Ref db = m_db;
 
@@ -266,7 +266,7 @@ HashMap<String, int> WebExtensionSQLiteStatement::columnNamesToIndicies()
     return m_columnNamesToIndicies;
 }
 
-Vector<String> WebExtensionSQLiteStatement::columnNames()
+Vector<RefPtr<StringImpl>> WebExtensionSQLiteStatement::columnNames()
 {
     Ref db = m_db;
 

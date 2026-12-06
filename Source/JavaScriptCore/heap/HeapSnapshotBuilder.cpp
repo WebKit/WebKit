@@ -330,12 +330,12 @@ static ASCIILiteral snapshotTypeToString(HeapSnapshotBuilder::SnapshotType type)
     return "Inspector"_s;
 }
 
-void HeapSnapshotBuilder::setLabelForCell(JSCell* cell, const String& label)
+void HeapSnapshotBuilder::setLabelForCell(JSCell* cell, StringImpl* label)
 {
     m_cellLabels.set(cell, label);
 }
 
-String HeapSnapshotBuilder::descriptionForNode(const HeapSnapshotNode& node)
+RefPtr<StringImpl> HeapSnapshotBuilder::descriptionForNode(const HeapSnapshotNode& node)
 {
     JSCell* cell = node.cell;
 
@@ -346,7 +346,7 @@ String HeapSnapshotBuilder::descriptionForNode(const HeapSnapshotNode& node)
 
     if (structure->classInfoForCells()->isSubClassOf(Structure::info())) {
         Structure* cellAsStructure = uncheckedDowncast<Structure>(cell);
-        String className = cellAsStructure->classInfoForCells()->className;
+        RefPtr<StringImpl> className = cellAsStructure->classInfoForCells()->className;
         if (m_client)
             className = m_client->heapSnapshotBuilderOverrideClassName(*this, cell, className);
         return className;
@@ -355,13 +355,13 @@ String HeapSnapshotBuilder::descriptionForNode(const HeapSnapshotNode& node)
     return emptyString();
 }
 
-String HeapSnapshotBuilder::json(KeepEdges keepEdges)
+RefPtr<StringImpl> HeapSnapshotBuilder::json(KeepEdges keepEdges)
 {
     StringPrintStream string;
     dumpToStream(string, keepEdges);
     if (m_hasOverflowed)
         return { };
-    return string.tryToString().value_or(String());
+    return string.tryToString().value_or(nullString());
 }
 
 void HeapSnapshotBuilder::dumpToStream(PrintStream& out, KeepEdges keepEdges)
@@ -377,12 +377,12 @@ void HeapSnapshotBuilder::dumpToStream(PrintStream& out, KeepEdges keepEdges)
     HashMap<JSCell*, NodeIdentifier> allowedNodeIdentifiers;
 
     // Build a list of used class names.
-    HashMap<String, unsigned> classNameIndexes;
-    classNameIndexes.set("<root>"_s, 0);
+    HashMap<RefPtr<StringImpl>, unsigned> classNameIndexes;
+    classNameIndexes.set("<root>"_si, 0);
     unsigned nextClassNameIndex = 1;
 
     // Build a list of labels (this is just a string table).
-    HashMap<String, unsigned> labelIndexes;
+    HashMap<RefPtr<StringImpl>, unsigned> labelIndexes;
     labelIndexes.set(emptyString(), 0);
     unsigned nextLabelIndex = 1;
 
@@ -408,8 +408,8 @@ void HeapSnapshotBuilder::dumpToStream(PrintStream& out, KeepEdges keepEdges)
 
         allowedNodeIdentifiers.set(node.cell, node.identifier);
 
-        String className = node.cell->classInfo()->className;
-        if (node.cell->isObject() && className == JSObject::info()->className) {
+        RefPtr<StringImpl> className = node.cell->classInfo()->className;
+        if (node.cell->isObject() && equal(className, JSObject::info()->className)) {
             flags |= static_cast<unsigned>(NodeFlags::ObjectSubtype);
 
             // Skip calculating a class name if this object has a `constructor` own property.
@@ -451,8 +451,8 @@ void HeapSnapshotBuilder::dumpToStream(PrintStream& out, KeepEdges keepEdges)
                     }
                 }
 
-                String description = descriptionForNode(node);
-                if (description.length()) {
+                RefPtr<StringImpl> description = descriptionForNode(node);
+                if (length(description)) {
                     if (nodeLabel.length())
                         nodeLabel.append(' ');
                     nodeLabel.append(description);
@@ -534,7 +534,7 @@ void HeapSnapshotBuilder::dumpToStream(PrintStream& out, KeepEdges keepEdges)
 
     // node class names
     out.print(",\"nodeClassNames\":["_s);
-    Vector<String> orderedClassNames(classNameIndexes.size());
+    Vector<RefPtr<StringImpl>> orderedClassNames(classNameIndexes.size());
     for (auto& entry : classNameIndexes)
         orderedClassNames[entry.value] = entry.key;
     classNameIndexes.clear();
@@ -684,7 +684,7 @@ void HeapSnapshotBuilder::dumpToStream(PrintStream& out, KeepEdges keepEdges)
         // internal node descriptions
         out.print(",\"labels\":["_s);
 
-        Vector<String> orderedLabels(labelIndexes.size());
+        Vector<RefPtr<StringImpl>> orderedLabels(labelIndexes.size());
         for (auto& entry : labelIndexes)
             orderedLabels[entry.value] = entry.key;
         labelIndexes.clear();

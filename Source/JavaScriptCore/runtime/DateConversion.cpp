@@ -57,7 +57,7 @@ static ALWAYS_INLINE void writeYear(std::span<Latin1Character>& destination, int
         skip(destination, writeIntegerToBuffer(year, destination));
 }
 
-String formatDateTime(PlainGregorianDateTime t, DateTimeFormat format, bool asUTCVariant, DateCache& dateCache)
+RefPtr<StringImpl> formatDateTime(PlainGregorianDateTime t, DateTimeFormat format, bool asUTCVariant, DateCache& dateCache)
 {
     bool appendDate = static_cast<int>(format) & static_cast<int>(DateTimeFormat::Date);
     bool appendTime = static_cast<int>(format) & static_cast<int>(DateTimeFormat::Time);
@@ -89,7 +89,7 @@ String formatDateTime(PlainGregorianDateTime t, DateTimeFormat format, bool asUT
     if (appendDate && appendTime)
         consume(destination) = ' ';
 
-    String timeZoneName;
+    RefPtr<StringImpl> timeZoneName;
     if (appendTime) {
         writeTwoDigits(destination, t.hour());
         consume(destination) = ':';
@@ -108,8 +108,8 @@ String formatDateTime(PlainGregorianDateTime t, DateTimeFormat format, bool asUT
     }
 
     auto result = std::span<const Latin1Character> { buffer }.first(buffer.size() - destination.size());
-    if (timeZoneName.isEmpty())
-        return result;
+    if (isEmpty(timeZoneName))
+        return StringImpl::create(result);
     return makeString(result, " ("_s, timeZoneName, ')');
 }
 

@@ -107,7 +107,7 @@ ImageDecoderGStreamerSample* toSample(Iterator iter)
     return (ImageDecoderGStreamerSample*)iter->second.ptr();
 }
 
-RefPtr<ImageDecoderGStreamer> ImageDecoderGStreamer::create(FragmentedSharedBuffer& data, const String& mimeType, AlphaOption alphaOption, GammaAndColorProfileOption gammaAndColorProfileOption)
+RefPtr<ImageDecoderGStreamer> ImageDecoderGStreamer::create(FragmentedSharedBuffer& data, StringImpl* mimeType, AlphaOption alphaOption, GammaAndColorProfileOption gammaAndColorProfileOption)
 {
     RefPtr decoder = adoptRef(*new ImageDecoderGStreamer(data, mimeType, alphaOption, gammaAndColorProfileOption));
     {
@@ -117,7 +117,7 @@ RefPtr<ImageDecoderGStreamer> ImageDecoderGStreamer::create(FragmentedSharedBuff
     return decoder;
 }
 
-ImageDecoderGStreamer::ImageDecoderGStreamer(FragmentedSharedBuffer& data, const String& mimeType, AlphaOption, GammaAndColorProfileOption)
+ImageDecoderGStreamer::ImageDecoderGStreamer(FragmentedSharedBuffer& data, StringImpl* mimeType, AlphaOption, GammaAndColorProfileOption)
     : m_mimeType(mimeType)
 {
     ensureDebugCategoryIsInitialized();
@@ -167,25 +167,25 @@ void ImageDecoderGStreamer::tearDown()
     m_parserHarness = nullptr;
 }
 
-bool ImageDecoderGStreamer::supportsContainerType(const String& type)
+bool ImageDecoderGStreamer::supportsContainerType(StringImpl* type)
 {
     // Ideally this decoder should operate only from the WebProcess (or from the GPUProcess) which
     // should be the only process where GStreamer has been runtime initialized.
     if (!isInWebProcess())
         return false;
 
-    if (!type.startsWith("video/"_s))
+    if (!startsWith(type, "video/"_s))
         return false;
 
     return GStreamerRegistryScanner::singleton().isContainerTypeSupported(GStreamerRegistryScanner::Configuration::Decoding, type);
 }
 
-bool ImageDecoderGStreamer::canDecodeType(const String& mimeType)
+bool ImageDecoderGStreamer::canDecodeType(StringImpl* mimeType)
 {
-    if (mimeType.isEmpty())
+    if (isEmpty(mimeType))
         return false;
 
-    if (!mimeType.startsWith("video/"_s))
+    if (!startsWith(mimeType, "video/"_s))
         return false;
 
     // Ideally this decoder should operate only from the WebProcess (or from the GPUProcess) which

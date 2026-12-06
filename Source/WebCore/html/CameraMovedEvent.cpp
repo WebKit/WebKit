@@ -34,7 +34,7 @@ namespace WebCore {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(CameraMovedEvent);
 
-CameraMovedEvent::CameraMovedEvent(const AtomString& type, double yaw, double pitch, double fieldOfView)
+CameraMovedEvent::CameraMovedEvent(AtomStringImpl* type, double yaw, double pitch, double fieldOfView)
     : Event(EventInterfaceType::CameraMovedEvent, type, CanBubble::No, IsCancelable::No)
     , m_yaw(yaw)
     , m_pitch(pitch)
@@ -42,7 +42,7 @@ CameraMovedEvent::CameraMovedEvent(const AtomString& type, double yaw, double pi
 {
 }
 
-CameraMovedEvent::CameraMovedEvent(const AtomString& type, Init&& initializer, IsTrusted isTrusted)
+CameraMovedEvent::CameraMovedEvent(AtomStringImpl* type, Init&& initializer, IsTrusted isTrusted)
     : Event(EventInterfaceType::CameraMovedEvent, type, initializer, isTrusted)
     , m_yaw(initializer.yaw)
     , m_pitch(initializer.pitch)

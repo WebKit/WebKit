@@ -86,7 +86,7 @@ static unsigned decodebinAutoplugSelectCallback(GstElement*, GstPad*, GstCaps*, 
 {
     static auto tryAutoPlug = *gstGetAutoplugSelectResult("try"_s);
     static auto skipAutoPlug = *gstGetAutoplugSelectResult("skip"_s);
-    static Vector<String> pluginsToSkip;
+    static Vector<RefPtr<StringImpl>> pluginsToSkip;
     static std::once_flag onceFlag;
     std::call_once(onceFlag, [] {
         pluginsToSkip = GStreamerQuirksManager::singleton().disallowedWebAudioDecoders();
@@ -100,7 +100,7 @@ static unsigned decodebinAutoplugSelectCallback(GstElement*, GstPad*, GstCaps*, 
 #endif
 
     for (const auto& pluginToSkip : pluginsToSkip) {
-        if (pluginToSkip == factoryName)
+        if (equal(pluginToSkip, factoryName))
             return skipAutoPlug;
     }
     return tryAutoPlug;
@@ -349,7 +349,7 @@ void AudioFileReader::plugDeinterleave(GstPad* pad)
     GstElement* audioConvert  = makeGStreamerElement("audioconvert"_s);
     GstElement* audioResample = makeGStreamerElement("audioresample"_s);
     GstElement* capsFilter = gst_element_factory_make("capsfilter", nullptr);
-    m_deInterleave = makeGStreamerElement("deinterleave"_s, "deinterleave"_s);
+    m_deInterleave = makeGStreamerElement("deinterleave"_s, "deinterleave"_si);
 
     g_object_set(m_deInterleave.get(), "keep-positions", TRUE, nullptr);
     g_signal_connect_swapped(m_deInterleave.get(), "pad-added", G_CALLBACK(deinterleavePadAddedCallback), this);
@@ -408,7 +408,7 @@ void AudioFileReader::decodeAudioForBusCreation()
     GRefPtr memoryStream = gMemoryInputStreamNewFromStaticData(m_data);
     g_object_set(source, "stream", memoryStream.get(), nullptr);
 
-    m_decodebin = makeGStreamerElement("decodebin"_s, "decodebin"_s);
+    m_decodebin = makeGStreamerElement("decodebin"_s, "decodebin"_si);
     g_signal_connect(m_decodebin.get(), "autoplug-select", G_CALLBACK(decodebinAutoplugSelectCallback), nullptr);
     g_signal_connect_swapped(m_decodebin.get(), "pad-added", G_CALLBACK(decodebinPadAddedCallback), this);
 

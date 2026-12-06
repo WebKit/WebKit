@@ -102,7 +102,7 @@ template<> JSValue JSTestNamedSetterWithIdentifierDOMConstructor::prototypeForSt
 template<> void JSTestNamedSetterWithIdentifierDOMConstructor::initializeProperties(VM& vm, JSDOMGlobalObject& globalObject)
 {
     putDirect(vm, JSC::Identifiers::lengthAtom(), jsNumber(0), JSC::PropertyAttribute::ReadOnly | JSC::PropertyAttribute::DontEnum);
-    JSString* nameString = jsNontrivialString(vm, "TestNamedSetterWithIdentifier"_s);
+    JSString* nameString = jsNontrivialString(vm, "TestNamedSetterWithIdentifier"_si);
     m_originalName.set(vm, this, nameString);
     putDirect(vm, JSC::Identifiers::nameAtom(), nameString, JSC::PropertyAttribute::ReadOnly | JSC::PropertyAttribute::DontEnum);
     putDirect(vm, JSC::Identifiers::prototypeAtom(), JSTestNamedSetterWithIdentifier::prototype(vm, globalObject), JSC::PropertyAttribute::ReadOnly | JSC::PropertyAttribute::DontEnum | JSC::PropertyAttribute::DontDelete);

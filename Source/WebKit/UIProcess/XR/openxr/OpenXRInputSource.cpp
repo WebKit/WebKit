@@ -79,7 +79,7 @@ OpenXRInputSource::~OpenXRInputSource()
 IGNORE_CLANG_WARNINGS_BEGIN("unsafe-buffer-usage-in-libc-call")
 XrResult OpenXRInputSource::initialize(OpenXRSystemProperties&& systemProperties)
 {
-    String handednessName = handednessToString(m_handedness);
+    RefPtr<StringImpl> handednessName = handednessToString(m_handedness);
     m_subactionPathName = makeString(s_userHandPath, handednessName);
     RETURN_RESULT_IF_FAILED(xrStringToPath(m_instance, makeUTF8CString(m_subactionPathName).legacyCStringPointer(), &m_subactionPath));
 
@@ -331,7 +331,7 @@ XrResult OpenXRInputSource::updateInteractionProfile()
             m_usingHandInteractionProfile = equalSpans(profile.path.span(), handInteractionProfilePath.span());
             LOG_WITH_STREAM(XR, stream << "Input source "_s << m_subactionPathName << " using interaction profile "_s << profile.path.span().data());
             for (const auto& id : profile.profileIds)
-                m_profiles.append(String::fromUTF8(id));
+                m_profiles.append(StringImpl::fromUTF8(id));
             break;
         }
     }
@@ -351,7 +351,7 @@ XrResult OpenXRInputSource::createActionSpace(XrAction action, XrSpace& space) c
     return xrCreateActionSpace(m_session, &createInfo, &space);
 }
 
-XrResult OpenXRInputSource::createAction(XrActionType actionType, const String& name, XrAction& action) const
+XrResult OpenXRInputSource::createAction(XrActionType actionType, StringImpl* name, XrAction& action) const
 {
     auto createInfo =  createOpenXRStruct<XrActionCreateInfo, XR_TYPE_ACTION_CREATE_INFO>();
     createInfo.actionType = actionType;
@@ -364,7 +364,7 @@ XrResult OpenXRInputSource::createAction(XrActionType actionType, const String& 
 }
 IGNORE_CLANG_WARNINGS_END
 
-XrResult OpenXRInputSource::createButtonActions(OpenXRButtonType type, const String& prefix, OpenXRButtonActions& actions) const
+XrResult OpenXRInputSource::createButtonActions(OpenXRButtonType type, StringImpl* prefix, OpenXRButtonActions& actions) const
 {
     auto name = makeString(prefix, "_button_"_s, buttonTypeToString(type));
 
@@ -375,11 +375,11 @@ XrResult OpenXRInputSource::createButtonActions(OpenXRButtonType type, const Str
     return XR_SUCCESS;
 }
 
-XrResult OpenXRInputSource::createBinding(const char* profilePath, XrAction action, const String& bindingPath, SuggestedBindings& bindings) const
+XrResult OpenXRInputSource::createBinding(const char* profilePath, XrAction action, StringImpl* bindingPath, SuggestedBindings& bindings) const
 {
     ASSERT(profilePath != XR_NULL_PATH);
     ASSERT(action != XR_NULL_HANDLE);
-    ASSERT(!bindingPath.isEmpty());
+    ASSERT(!isEmpty(bindingPath));
 
     XrPath path = XR_NULL_PATH;
     RETURN_RESULT_IF_FAILED(xrStringToPath(m_instance, makeUTF8CString(bindingPath).legacyCStringPointer(), &path));

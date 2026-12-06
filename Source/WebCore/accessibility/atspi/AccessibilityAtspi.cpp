@@ -52,9 +52,9 @@ AccessibilityAtspi::AccessibilityAtspi()
     m_cacheClearTimer.setPriority(RunLoopSourcePriority::ReleaseUnusedResourcesTimer);
 }
 
-void AccessibilityAtspi::connect(const String& busAddress, const String& busName)
+void AccessibilityAtspi::connect(StringImpl* busAddress, StringImpl* busName)
 {
-    if (busAddress.isEmpty())
+    if (isEmpty(busAddress))
         return;
 
     RELEASE_ASSERT(g_dbus_is_name(makeUTF8CString(busName).legacyCStringPointer()));
@@ -329,14 +329,14 @@ GVariant* AccessibilityAtspi::applicationReference() const
 {
     // The application is the same for all root objects, so just use the first root object that is already embedded.
     for (auto* rootObject : m_rootObjects.keys()) {
-        if (!rootObject->path().isNull())
+        if (rootObject->path())
             return rootObject->applicationReference();
     }
 
     return nullReference();
 }
 
-void AccessibilityAtspi::registerRoot(AccessibilityRootAtspi& rootObject, Vector<std::pair<GDBusInterfaceInfo*, GDBusInterfaceVTable*>>&& interfaces, CompletionHandler<void(const String&)>&& completionHandler)
+void AccessibilityAtspi::registerRoot(AccessibilityRootAtspi& rootObject, Vector<std::pair<GDBusInterfaceInfo*, GDBusInterfaceVTable*>>&& interfaces, CompletionHandler<void(StringImpl*)>&& completionHandler)
 {
     if (m_isConnecting) {
         m_pendingRootRegistrations.append({ rootObject, WTF::move(interfaces), WTF::move(completionHandler) });
@@ -349,12 +349,12 @@ void AccessibilityAtspi::registerRoot(AccessibilityRootAtspi& rootObject, Vector
     }
 
     ensureCache();
-    String path = makeString("/org/a11y/webkit/accessible/"_s, makeStringByReplacingAll(createVersion4UUIDString(), '-', '_'));
+    RefPtr<StringImpl> path = makeString("/org/a11y/webkit/accessible/"_s, makeStringByReplacingAll(createVersion4UUIDString(), '-', '_'));
     auto registeredObjects = WTF::map<3>(interfaces, [&](auto& interface) -> unsigned {
         return g_dbus_connection_register_object(m_connection.get(), makeUTF8CString(path).legacyCStringPointer(), interface.first, interface.second, &rootObject, nullptr, nullptr);
     });
     m_rootObjects.add(&rootObject, WTF::move(registeredObjects));
-    String reference = makeString(m_busName, ':', path);
+    RefPtr<StringImpl> reference = makeString(m_busName, ':', path);
     rootObject.setPath(WTF::move(path));
     completionHandler(reference);
 }
@@ -383,14 +383,14 @@ void AccessibilityAtspi::unregisterRoot(AccessibilityRootAtspi& rootObject)
         g_dbus_connection_unregister_object(m_connection.get(), id);
 }
 
-String AccessibilityAtspi::registerObject(AccessibilityObjectAtspi& atspiObject, Vector<std::pair<GDBusInterfaceInfo*, GDBusInterfaceVTable*>>&& interfaces)
+RefPtr<StringImpl> AccessibilityAtspi::registerObject(AccessibilityObjectAtspi& atspiObject, Vector<std::pair<GDBusInterfaceInfo*, GDBusInterfaceVTable*>>&& interfaces)
 {
     RELEASE_ASSERT(!m_isConnecting);
     if (!m_connection)
         return { };
 
     ensureCache();
-    String path = makeString("/org/a11y/atspi/accessible/"_s, makeStringByReplacingAll(createVersion4UUIDString(), '-', '_'));
+    RefPtr<StringImpl> path = makeString("/org/a11y/atspi/accessible/"_s, makeStringByReplacingAll(createVersion4UUIDString(), '-', '_'));
     auto registeredObjects = WTF::map<7>(interfaces, [&](auto& interface) -> unsigned {
         return g_dbus_connection_register_object(m_connection.get(), makeUTF8CString(path).legacyCStringPointer(), interface.first, interface.second, &atspiObject, nullptr, nullptr);
     });
@@ -432,12 +432,12 @@ void AccessibilityAtspi::unregisterObject(AccessibilityObjectAtspi& atspiObject)
         g_dbus_connection_unregister_object(m_connection.get(), id);
 }
 
-String AccessibilityAtspi::registerHyperlink(AccessibilityObjectAtspi& atspiObject, Vector<std::pair<GDBusInterfaceInfo*, GDBusInterfaceVTable*>>&& interfaces)
+RefPtr<StringImpl> AccessibilityAtspi::registerHyperlink(AccessibilityObjectAtspi& atspiObject, Vector<std::pair<GDBusInterfaceInfo*, GDBusInterfaceVTable*>>&& interfaces)
 {
     if (!isConnected())
         return { };
 
-    String path = makeString("/org/a11y/atspi/accessible/"_s, makeStringByReplacingAll(createVersion4UUIDString(), '-', '_'));
+    RefPtr<StringImpl> path = makeString("/org/a11y/atspi/accessible/"_s, makeStringByReplacingAll(createVersion4UUIDString(), '-', '_'));
     auto registeredObjects = WTF::map<1>(interfaces, [&](auto& interface) -> unsigned {
         return g_dbus_connection_register_object(m_connection.get(), makeUTF8CString(path).legacyCStringPointer(), interface.first, interface.second, &atspiObject, nullptr, nullptr);
     });
@@ -879,7 +879,7 @@ PlatformRoleMap createPlatformRoleMap()
 {
     PlatformRoleMap roleMap;
     for (const auto& entry : roleNamesMap.array())
-        roleMap.add(static_cast<unsigned>(entry.first), String::fromUTF8(entry.second.name));
+        roleMap.add(static_cast<unsigned>(entry.first), StringImpl::fromUTF8(entry.second.name));
     return roleMap;
 }
 

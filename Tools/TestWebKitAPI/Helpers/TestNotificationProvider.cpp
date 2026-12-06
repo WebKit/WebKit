@@ -96,7 +96,7 @@ WKDictionaryRef TestNotificationProvider::notificationPermissions() const
     return permissions;
 }
 
-void TestNotificationProvider::setPermission(const String& origin, bool allowed)
+void TestNotificationProvider::setPermission(StringImpl* origin, bool allowed)
 {
     m_permissions.set(origin, allowed);
 
@@ -107,7 +107,7 @@ void TestNotificationProvider::setPermission(const String& origin, bool allowed)
         WKNotificationManagerProviderDidUpdateNotificationPolicy(manager, wkOrigin.get(), allowed);
 }
 
-void TestNotificationProvider::resetPermission(const String& origin)
+void TestNotificationProvider::resetPermission(StringImpl* origin)
 {
     m_permissions.remove(origin);
 
@@ -141,7 +141,7 @@ void TestNotificationProvider::showWebNotification(WKPageRef page, WKNotificatio
 
     m_lastNotificationDataStoreIdentifier = adoptWK(WKNotificationCopyDataStoreIdentifier(notification));
     auto origin = adoptWK(WKSecurityOriginCopyToString(WKNotificationGetSecurityOrigin(notification)));
-    m_lastNotificationOrigin = adoptCF(WKStringCopyCFString(kCFAllocatorDefault, origin.get())).get();
+    m_lastNotificationOrigin = StringImpl::create(adoptCF(WKStringCopyCFString(kCFAllocatorDefault, origin.get())).get());
 }
 
 void TestNotificationProvider::closeWebNotification(WKNotificationRef notification)

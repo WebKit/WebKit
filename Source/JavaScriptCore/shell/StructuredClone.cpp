@@ -51,7 +51,7 @@ EncodedJSValue throwSerializationError(JSGlobalObject* globalObject, ThrowScope&
     case SerializationReturnCode::UnspecifiedError:
         break;
     }
-    return throwVMException(globalObject, scope, createError(globalObject, "Value could not be cloned."_s));
+    return throwVMException(globalObject, scope, createError(globalObject, "Value could not be cloned."_si));
 }
 
 RefPtr<Message> serializeMessage(JSGlobalObject* globalObject, JSValue value, JSValue transfer, ASCIILiteral apiName)

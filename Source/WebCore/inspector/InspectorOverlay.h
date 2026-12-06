@@ -51,7 +51,7 @@
 #include <wtf/text/WTFString.h>
 
 namespace Inspector {
-using ErrorString = String;
+using ErrorString = RefPtr<StringImpl>;
 
 template <typename T>
 using ErrorStringOr = std::expected<T, ErrorString>;
@@ -97,7 +97,7 @@ struct InspectorOverlayHighlight {
 
         struct Area {
             WTF_DEPRECATED_MAKE_STRUCT_FAST_ALLOCATED(Area);
-            String name;
+            RefPtr<StringImpl> name;
             FloatQuad quad;
         };
 
@@ -129,7 +129,7 @@ struct InspectorOverlayHighlight {
         FloatRect bounds;
         Vector<FloatRect> boundsForGuides;
         float pageZoomFactor { 1 };
-        String fontFamily;
+        RefPtr<StringImpl> fontFamily;
     };
 
     void setDataFromConfig(const Config& config)

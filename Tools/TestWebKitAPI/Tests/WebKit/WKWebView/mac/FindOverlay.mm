@@ -114,7 +114,7 @@ TEST_P(FindOverlay, SingleFrameDimsPageAndRingsMatches)
         "<p style='left: 40px; top: 200px'>hello</p>"
         "<p style='left: 200px; top: 300px; line-height: 21px'>hellohellohello<br>hello<br>hellohello</p>"
         "<p style='left: 40px; top: 2000px; width: 720px'>hello hello hello hello hello hello hello hello hello hello hello hello "
-        "hello hello hello hello hello hello hello hello hello hello hello hello</p>"_s), GetParam() };
+        "hello hello hello hello hello hello hello hello hello hello hello hello</p>"_si), GetParam() };
     TestWKWebView *webView { page.webView() };
     PrivateFindSPITester find { webView };
 

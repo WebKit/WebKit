@@ -88,16 +88,16 @@ TextRecognitionResult makeTextRecognitionResult(VKCImageAnalysis *analysis)
         RetainPtr<NSArray<VKWKTextInfo *>> vkChildren = line.children;
         Vector<TextRecognitionWordData> children(ReserveCapacityTag { }, vkChildren.get().count);
 
-        String lineText = line.string;
+        RefPtr<StringImpl> lineText = StringImpl::create(line.string);
         unsigned searchLocation = 0;
         for (VKWKTextInfo *child in vkChildren.get()) {
-            if (searchLocation >= lineText.length()) {
+            if (searchLocation >= length(lineText)) {
                 ASSERT_NOT_REACHED();
                 continue;
             }
 
-            String childText = child.string;
-            auto matchLocation = lineText.find(childText, searchLocation);
+            RefPtr<StringImpl> childText = StringImpl::create(child.string);
+            auto matchLocation = find(lineText, childText, searchLocation);
             if (matchLocation == notFound) {
                 ASSERT_NOT_REACHED();
                 continue;
@@ -111,7 +111,7 @@ TextRecognitionResult makeTextRecognitionResult(VKCImageAnalysis *analysis)
                 return !textBeforeMatch.isEmpty() && deprecatedIsSpaceOrNewline(textBeforeMatch[0]);
             })();
 
-            searchLocation = matchLocation + childText.length();
+            searchLocation = matchLocation + length(childText);
             children.append({ WTF::move(childText), floatQuad(retainPtr(child.quad).get()), hasLeadingWhitespace });
         }
         RetainPtr<VKWKLineInfo> nextLine = nextLineIndex < allLines.get().count ? allLines.get()[nextLineIndex] : nil;
@@ -138,21 +138,21 @@ TextRecognitionResult makeTextRecognitionResult(VKCImageAnalysis *analysis)
     return result;
 }
 
-static String languageCodeForLocale(NSString *localeIdentifier)
+static RefPtr<StringImpl> languageCodeForLocale(NSString *localeIdentifier)
 {
-    return [NSLocale localeWithLocaleIdentifier:localeIdentifier].languageCode;
+    return StringImpl::create([NSLocale localeWithLocaleIdentifier:localeIdentifier].languageCode);
 }
 
 bool languageIdentifierSupportsLiveText(NSString *languageIdentifier)
 {
     auto languageCode = languageCodeForLocale(languageIdentifier);
-    if (languageCode.isEmpty())
+    if (isEmpty(languageCode))
         return true;
 
-    static NeverDestroyed<MemoryCompactRobinHoodHashSet<String>> supportedLanguages = [] {
-        MemoryCompactRobinHoodHashSet<String> set;
+    static NeverDestroyed<MemoryCompactRobinHoodHashSet<RefPtr<StringImpl>>> supportedLanguages = [] {
+        MemoryCompactRobinHoodHashSet<RefPtr<StringImpl>> set;
         for (NSString *identifier in [PAL::getVKCImageAnalyzerClassSingleton() supportedRecognitionLanguages]) {
-            if (auto code = languageCodeForLocale(identifier); !code.isEmpty())
+            if (auto code = languageCodeForLocale(identifier); !isEmpty(code))
                 set.add(WTF::move(code));
         }
         return set;
@@ -186,7 +186,7 @@ static TextRecognitionResult makeTextRecognitionResult(VKCImageAnalysisTranslati
             quad.setP3({ quad.p3().x(), 1 - quad.p3().y() });
             quad.setP4({ quad.p4().x(), 1 - quad.p4().y() });
         }
-        result.blocks.append({ paragraph.text, WTF::move(quad) });
+        result.blocks.append({ StringImpl::create(paragraph.text).get(), WTF::move(quad) });
     }
 
     return result;
@@ -198,7 +198,7 @@ static bool shouldLogFullImageTranslationResults()
     return shouldLog;
 }
 
-void requestVisualTranslation(VKCImageAnalyzer *analyzer, NSURL *imageURL, const String& sourceLocale, const String& targetLocale, CGImageRef image, CompletionHandler<void(TextRecognitionResult&&)>&& completion)
+void requestVisualTranslation(VKCImageAnalyzer *analyzer, NSURL *imageURL, StringImpl* sourceLocale, StringImpl* targetLocale, CGImageRef image, CompletionHandler<void(TextRecognitionResult&&)>&& completion)
 {
     auto startTime = MonotonicTime::now();
     static auto imageAnalysisRequestID = TransactionID::generateMonotonic();
@@ -208,8 +208,8 @@ void requestVisualTranslation(VKCImageAnalyzer *analyzer, NSURL *imageURL, const
     else
         RELEASE_LOG(Translation, "[#%{public}s] Image translation started", makeUTF8CString(currentRequestID.loggingString()));
     auto request = createImageAnalyzerRequest(image, VKAnalysisTypeText);
-    [analyzer processRequest:request.get() progressHandler:nil completionHandler:makeBlockPtr([completion = WTF::move(completion), sourceLocale, targetLocale, currentRequestID, startTime] (VKCImageAnalysis *analysis, NSError *analysisError) mutable {
-        callOnMainRunLoop([completion = WTF::move(completion), analysis = RetainPtr { analysis }, analysisError = RetainPtr { analysisError }, sourceLocale, targetLocale, currentRequestID, startTime] () mutable {
+    [analyzer processRequest:request.get() progressHandler:nil completionHandler:makeBlockPtr([completion = WTF::move(completion), sourceLocale = RefPtr { sourceLocale }, targetLocale = RefPtr { targetLocale }, currentRequestID, startTime] (VKCImageAnalysis *analysis, NSError *analysisError) mutable {
+        callOnMainRunLoop([completion = WTF::move(completion), analysis = RetainPtr { analysis }, analysisError = RetainPtr { analysisError }, sourceLocale = RefPtr { sourceLocale }, targetLocale = RefPtr { targetLocale }, currentRequestID, startTime] () mutable {
             auto imageAnalysisDelay = MonotonicTime::now() - startTime;
             if (!analysis) {
                 RELEASE_LOG(Translation, "[#%{public}s] Image translation failed in %.3f sec. (error: %{public}@)", makeUTF8CString(currentRequestID.loggingString()), imageAnalysisDelay.seconds(), analysisError.get());
@@ -228,7 +228,7 @@ void requestVisualTranslation(VKCImageAnalyzer *analyzer, NSURL *imageURL, const
                 for (VKWKLineInfo *info in allLines.get()) {
                     if (!firstLine)
                         stringToLog.append("\\n"_s);
-                    stringToLog.append(String { info.string });
+                    stringToLog.append(StringImpl::create(info.string).get());
                     firstLine = false;
                 }
                 RELEASE_LOG(Translation, "[#%{public}s] Image translation recognized text in %.3f sec. (line count: %zu): \"%{private}s\"", makeUTF8CString(currentRequestID.loggingString()), imageAnalysisDelay.seconds(), allLines.get().count, makeUTF8CString(stringToLog.toString()));
@@ -249,7 +249,7 @@ void requestVisualTranslation(VKCImageAnalyzer *analyzer, NSURL *imageURL, const
                     for (VKCTranslatedParagraph *paragraph in translation.paragraphs) {
                         if (!firstLine)
                             stringToLog.append("\\n"_s);
-                        stringToLog.append(String { paragraph.text });
+                        stringToLog.append(StringImpl::create(paragraph.text).get());
                         firstLine = false;
                     }
                     RELEASE_LOG(Translation, "[#%{public}s] Image translation completed in %.3f sec. (paragraph count: %zu): \"%{private}s\"", makeUTF8CString(currentRequestID.loggingString()), translationDelay.seconds(), translation.paragraphs.count, makeUTF8CString(stringToLog.toString()));
@@ -260,9 +260,9 @@ void requestVisualTranslation(VKCImageAnalyzer *analyzer, NSURL *imageURL, const
             });
 
             if ([analysis respondsToSelector:@selector(translateFrom:to:withCompletion:)])
-                [analysis translateFrom:sourceLocale.createNSString().get() to:targetLocale.createNSString().get() withCompletion:completionBlock.get()];
+                [analysis translateFrom:createNSString(sourceLocale).get() to:createNSString(targetLocale).get() withCompletion:completionBlock.get()];
             else
-                [analysis translateTo:targetLocale.createNSString().get() withCompletion:completionBlock.get()];
+                [analysis translateTo:createNSString(targetLocale).get() withCompletion:completionBlock.get()];
         });
     }).get()];
 }
@@ -329,19 +329,19 @@ bool isLiveTextAvailableAndEnabled()
     return PAL::isVisionKitCoreFrameworkAvailable();
 }
 
-std::pair<RetainPtr<NSData>, RetainPtr<CFStringRef>> imageDataForRemoveBackground(CGImageRef image, const String& sourceMIMEType)
+std::pair<RetainPtr<NSData>, RetainPtr<CFStringRef>> imageDataForRemoveBackground(CGImageRef image, StringImpl* sourceMIMEType)
 {
     static NeverDestroyed allowedMIMETypesForTranscoding = [] {
         static constexpr std::array types { "image/png"_s, "image/tiff"_s, "image/gif"_s, "image/bmp"_s };
-        MemoryCompactLookupOnlyRobinHoodHashSet<String> set;
+        MemoryCompactLookupOnlyRobinHoodHashSet<RefPtr<StringImpl>> set;
         set.reserveInitialCapacity(std::size(types));
         for (auto type : types)
             set.add(type);
         return set;
     }();
 
-    if (!sourceMIMEType.isEmpty() && allowedMIMETypesForTranscoding->contains(sourceMIMEType))
-        return transcodeWithPreferredMIMEType(image, sourceMIMEType.createCFString().get());
+    if (!isEmpty(sourceMIMEType) && allowedMIMETypesForTranscoding->contains(sourceMIMEType))
+        return transcodeWithPreferredMIMEType(image, createCFString(sourceMIMEType).get());
 
     return transcodeWithPreferredMIMEType(image, CFSTR("image/png"));
 }
@@ -441,7 +441,7 @@ void recognizeTextLines(CGImageRef image, std::optional<TextRecognitionLevel> le
 
                 WebCore::FloatRect rect { observation.boundingBox };
                 rect.setY(1 - rect.maxY());
-                lines.append({ String { retainPtr([best string]).get() }, rect });
+                lines.append({ StringImpl::create(retainPtr([best string]).get()), rect });
             }
         }]);
 
@@ -486,7 +486,7 @@ void recognizeText(CGImageRef image, std::optional<TextRecognitionLevel> level, 
         for (auto& line : borrow(lines)) {
             if ([text length])
                 [text appendString:@" "];
-            [text appendString:line.text.createNSString().get()];
+            [text appendString:createNSString(line.text).get()];
         }
         completion(text.get(), nil);
     });

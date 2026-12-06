@@ -254,7 +254,7 @@ AccessibilityObjectAtspi* AccessibilityObjectAtspi::columnHeader(unsigned column
     return nullptr;
 }
 
-String AccessibilityObjectAtspi::rowDescription(unsigned row) const
+RefPtr<StringImpl> AccessibilityObjectAtspi::rowDescription(unsigned row) const
 {
     if (!m_coreObject)
         return { };
@@ -271,7 +271,7 @@ String AccessibilityObjectAtspi::rowDescription(unsigned row) const
         if (range.first <= row && row < range.first + range.second) {
             wrapper->updateBackingStore();
             auto text = wrapper->text();
-            if (text.isEmpty())
+            if (isEmpty(text))
                 continue;
 
             if (!isFirst)
@@ -284,7 +284,7 @@ String AccessibilityObjectAtspi::rowDescription(unsigned row) const
     return builder.toString();
 }
 
-String AccessibilityObjectAtspi::columnDescription(unsigned column) const
+RefPtr<StringImpl> AccessibilityObjectAtspi::columnDescription(unsigned column) const
 {
     if (!m_coreObject)
         return { };
@@ -301,7 +301,7 @@ String AccessibilityObjectAtspi::columnDescription(unsigned column) const
         if (range.first <= column && column < range.first + range.second) {
             wrapper->updateBackingStore();
             auto text = wrapper->text();
-            if (text.isEmpty())
+            if (isEmpty(text))
                 continue;
 
             if (!isFirst)

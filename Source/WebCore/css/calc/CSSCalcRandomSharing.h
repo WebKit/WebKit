@@ -47,7 +47,7 @@ enum class RandomFunction : bool { Random, RandomItem };
 // The property a random key is scoped to, or the name of a custom property.
 // FIXME: Same concept as AssociatedProperty and AnimatableCSSProperty.
 struct RandomScopedProperty {
-    Variant<CSSPropertyID, AtomString> property { CSSPropertyID::Invalid };
+    Variant<CSSPropertyID, RefPtr<AtomStringImpl>> property { CSSPropertyID::Invalid };
     RandomFunction function { RandomFunction::Random };
     // For a random() evaluated during substitution: ua-early-PROPERTY[-INDEX].
     bool early { false };
@@ -60,7 +60,7 @@ inline void add(Hasher& hasher, const RandomScopedProperty& scopedProperty)
     add(hasher, scopedProperty.property, scopedProperty.function, scopedProperty.early);
 }
 
-inline Variant<CSSPropertyID, AtomString> propertyOrCustomPropertyName(CSSPropertyID property, const AtomString& customPropertyName)
+inline Variant<CSSPropertyID, RefPtr<AtomStringImpl>> propertyOrCustomPropertyName(CSSPropertyID property, AtomStringImpl* customPropertyName)
 {
     if (property == CSSPropertyID::Custom)
         return customPropertyName;

@@ -46,7 +46,7 @@ WK_OBJECT_DEALLOC_ON_MAIN_THREAD(_WKTextRun);
 
 - (NSString *)text
 {
-    return _textRun->string().createNSString().autorelease();
+    return createNSString(_textRun->string()).autorelease();
 }
 
 - (CGRect)rectInWebView

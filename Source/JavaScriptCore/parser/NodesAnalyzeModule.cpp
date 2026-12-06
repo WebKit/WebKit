@@ -35,7 +35,7 @@
 
 namespace JSC {
 
-static std::expected<RefPtr<ScriptFetchParameters>, std::tuple<ErrorType, String>> tryCreateAttributes(ImportAttributesListNode* attributesList)
+static std::expected<RefPtr<ScriptFetchParameters>, std::tuple<ErrorType, RefPtr<StringImpl>>> tryCreateAttributes(ImportAttributesListNode* attributesList)
 {
     if (!attributesList)
         return RefPtr<ScriptFetchParameters> { };

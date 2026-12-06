@@ -151,7 +151,7 @@ ContentFilter::ContentFilterCallbackAggregator::~ContentFilterCallbackAggregator
     m_callback(WTF::move(m_request));
 }
 
-void ContentFilter::ContentFilterCallbackAggregator::didReceivePlatformContentFilterDecision(PlatformContentFilter& platformContentFilter, String&& urlString)
+void ContentFilter::ContentFilterCallbackAggregator::didReceivePlatformContentFilterDecision(PlatformContentFilter& platformContentFilter, RefPtr<StringImpl>&& urlString)
 {
     RELEASE_ASSERT(RunLoop::isMain());
 
@@ -188,7 +188,7 @@ void ContentFilter::continueAfterWillSendRequest(ResourceRequest&& request, cons
     Ref contentFilterCallbackAggregator = ContentFilterCallbackAggregator::create(*this, request, WTF::move(completionHandler));
 
     for (Ref platformContentFilter : m_contentFilters) {
-        CompletionHandler<void(String&&)> completion = [contentFilterCallbackAggregator, platformContentFilter] (String&& urlString) mutable {
+        CompletionHandler<void(RefPtr<StringImpl>&&)> completion = [contentFilterCallbackAggregator, platformContentFilter] (RefPtr<StringImpl>&& urlString) mutable {
             RELEASE_ASSERT(RunLoop::isMain());
             contentFilterCallbackAggregator->didReceivePlatformContentFilterDecision(platformContentFilter, WTF::move(urlString));
         };
@@ -425,7 +425,7 @@ bool ContentFilter::willHandleProvisionalLoadFailure(const ResourceError& error)
     if (m_state != State::Blocked)
         return false;
 
-    if (m_blockedError.errorCode() != error.errorCode() || m_blockedError.domain() != error.domain())
+    if (m_blockedError.errorCode() != error.errorCode() || !equal(m_blockedError.domain(), error.domain()))
         return false;
 
     ASSERT(m_blockedError.failingURL() == error.failingURL());
@@ -440,7 +440,7 @@ void ContentFilter::handleProvisionalLoadFailure(const ResourceError& error)
     ASSERT(blockingContentFilter);
     RefPtr replacementData { blockingContentFilter->replacementData() };
     // The page replaces the blocked document's contents, so it gets an opaque origin.
-    ResourceResponse response { URL { blockedPageURL() }, "text/html"_s, static_cast<long long>(replacementData->size()), "UTF-8"_s };
+    ResourceResponse response { URL { blockedPageURL() }, "text/html"_si, static_cast<long long>(replacementData->size()), "UTF-8"_si };
     response.setTainting(ResourceResponse::Tainting::Opaque);
     SubstituteData substituteData { WTF::move(replacementData), URL { error.failingURL() }, WTF::move(response), SubstituteData::SessionHistoryVisibility::Hidden };
     SetForScope loadingBlockedPage { m_isLoadingBlockedPage, true };

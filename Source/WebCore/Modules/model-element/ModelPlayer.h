@@ -166,7 +166,7 @@ public:
     virtual void setEnvironmentMap(Ref<SharedBuffer>&& data, const URL& sourceURL);
     virtual void disableEnvironmentMap();
     virtual void enableSystemEnvironmentMap();
-    virtual String environmentMapForTesting() const;
+    virtual RefPtr<StringImpl> environmentMapForTesting() const;
 #endif
 
 #if ENABLE(MODEL_ELEMENT_PORTAL)
@@ -178,14 +178,14 @@ public:
     virtual void setSelectedPortalPromotedChild(std::optional<NodeIdentifier>);
     virtual void setPortalTransform(const UsedPortalTransform&);
     virtual void setPortalAction(PortalActionKind);
-    virtual void setAnchor(NodeIdentifier, std::optional<NodeIdentifier> anchorNode, const String& placement);
+    virtual void setAnchor(NodeIdentifier, std::optional<NodeIdentifier> anchorNode, StringImpl* placement);
     virtual void setPortalPromotedChildren(const Vector<PortalPromotedChild>&);
     virtual void portalPromotedChildDidPaint();
 #if ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
     virtual void portalPromotedChildEventRegionDidChange();
 #endif
     virtual bool hostsPortalPromotedChild(NodeIdentifier) const;
-    virtual void setPromotedChildAnchor(NodeIdentifier rootNodeID, std::optional<NodeIdentifier> anchorNode, const String& placement);
+    virtual void setPromotedChildAnchor(NodeIdentifier rootNodeID, std::optional<NodeIdentifier> anchorNode, StringImpl* placement);
     virtual std::optional<TransformationMatrix> anchoredPromotedChildTransform(NodeIdentifier rootNodeID) const;
 #endif
 
@@ -210,7 +210,7 @@ public:
 #endif
 
 #if ENABLE(MODEL_PROCESS)
-    virtual void sceneGraphAsTextForTesting(std::optional<NodeIdentifier> rootNode, Vector<std::pair<NodeIdentifier, String>>&& modelLabels, const ModelSceneGraphAsTextOptions&, CompletionHandler<void(String&&)>&&);
+    virtual void sceneGraphAsTextForTesting(std::optional<NodeIdentifier> rootNode, Vector<std::pair<NodeIdentifier, RefPtr<StringImpl>>>&& modelLabels, const ModelSceneGraphAsTextOptions&, CompletionHandler<void(RefPtr<StringImpl>&&)>&&);
 #endif
 };
 

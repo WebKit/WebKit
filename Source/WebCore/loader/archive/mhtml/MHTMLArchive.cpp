@@ -61,7 +61,7 @@ namespace WebCore {
 constexpr auto quotedPrintable = "quoted-printable"_s;
 constexpr auto base64 = "base64"_s;
 
-static String generateRandomBoundary()
+static RefPtr<StringImpl> generateRandomBoundary()
 {
     // Trying to generate random boundaries similar to IE/UnMHT (ex: ----=_NextPart_000_001B_01CC157B.96F808A0).
     constexpr size_t randomValuesLength = 10;
@@ -80,12 +80,12 @@ static String generateRandomBoundary()
     return stringBuilder.toString();
 }
 
-static String replaceNonPrintableCharacters(const String& text)
+static RefPtr<StringImpl> replaceNonPrintableCharacters(StringImpl* text)
 {
     StringBuilder stringBuilder;
-    for (size_t i = 0; i < text.length(); ++i) {
-        if (isASCIIPrintable(text[i]))
-            stringBuilder.append(text[i]);
+    for (size_t i = 0; i < length(text); ++i) {
+        if (isASCIIPrintable(codeUnitAt(text, i)))
+            stringBuilder.append(codeUnitAt(text, i));
         else
             stringBuilder.append('?');
     }
@@ -135,11 +135,11 @@ Ref<FragmentedSharedBuffer> MHTMLArchive::generateMHTMLData(Page* page)
     PageSerializer pageSerializer(resources);
     pageSerializer.serialize(*page);
 
-    String boundary = generateRandomBoundary();
-    String endOfResourceBoundary = makeString("--"_s, boundary, "\r\n"_s);
+    RefPtr<StringImpl> boundary = generateRandomBoundary();
+    RefPtr<StringImpl> endOfResourceBoundary = makeString("--"_s, boundary, "\r\n"_s);
 
     auto now = PlainGregorianDateTime::currentLocalTime();
-    String dateString = makeRFC2822DateString(now.weekDay(), now.monthDay(), now.month(), now.year(), now.hour(), now.minute(), now.second(), now.utcOffsetInMinute());
+    RefPtr<StringImpl> dateString = makeRFC2822DateString(now.weekDay(), now.monthDay(), now.month(), now.year(), now.hour(), now.minute(), now.second(), now.utcOffsetInMinute());
 
     StringBuilder stringBuilder;
     stringBuilder.append("From: <Saved by WebKit>\r\n"_s);
@@ -155,7 +155,7 @@ Ref<FragmentedSharedBuffer> MHTMLArchive::generateMHTMLData(Page* page)
         stringBuilder.append("\ttype=\""_s, localMainFrame->document()->suggestedMIMEType());
     stringBuilder.append("\";\r\n\tboundary=\""_s, boundary, "\"\r\n\r\n"_s);
 
-    ASSERT(stringBuilder.toString().containsOnlyASCII());
+    ASSERT(containsOnlyASCII(stringBuilder.toString()));
     auto asciiString = makeUTF8CString(stringBuilder.toString());
     SharedBufferBuilder mhtmlData;
     mhtmlData.append(asciiString.span());

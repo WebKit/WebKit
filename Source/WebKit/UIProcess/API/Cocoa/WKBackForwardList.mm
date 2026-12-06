@@ -103,7 +103,7 @@ WK_OBJECT_DEALLOC_ON_MAIN_THREAD(WKBackForwardList);
 
 - (NSString *)_loggingStringForTesting
 {
-    return protect(*_list)->loggingString().createNSString().autorelease();
+    return createNSString(protect(*_list)->loggingString()).autorelease();
 }
 
 @end

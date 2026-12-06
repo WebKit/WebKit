@@ -40,7 +40,7 @@ static bool isLineReaderSpecialCharacter(Latin1Character character)
     return character == newlineCharacter || character == carriageReturn || !character;
 }
 
-std::optional<String> BufferedLineReader::nextLine()
+std::optional<RefPtr<StringImpl>> BufferedLineReader::nextLine()
 {
     if (m_maybeSkipLF) {
         // We ran out of data after a CR (U+000D), which means that we may be

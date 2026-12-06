@@ -63,7 +63,7 @@ WK_OBJECT_DEALLOC_ON_MAIN_THREAD(WKNSDictionary);
         return nil;
 
     bool exists;
-    RefPtr value = protect(*_dictionary)->get(str.get(), exists);
+    RefPtr value = protect(*_dictionary)->get(StringImpl::create(str.get()).get(), exists);
     if (!exists)
         return nil;
 

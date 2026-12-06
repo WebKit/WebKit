@@ -151,7 +151,7 @@ GDBusInterfaceVTable AccessibilityRootAtspi::s_socketFunctions = {
     { nullptr }
 };
 
-void AccessibilityRootAtspi::registerObject(CompletionHandler<void(const String&)>&& completionHandler)
+void AccessibilityRootAtspi::registerObject(CompletionHandler<void(StringImpl*)>&& completionHandler)
 {
     if (m_page)
         m_page->setAccessibilityRootObject(this);
@@ -171,21 +171,21 @@ void AccessibilityRootAtspi::unregisterObject()
         m_page->setAccessibilityRootObject(nullptr);
 }
 
-void AccessibilityRootAtspi::setPath(String&& path)
+void AccessibilityRootAtspi::setPath(RefPtr<StringImpl>&& path)
 {
     m_path = WTF::move(path);
 }
 
 void AccessibilityRootAtspi::embedded(const char* parentUniqueName, const char* parentPath)
 {
-    m_parentUniqueName = String::fromUTF8(parentUniqueName);
-    m_parentPath = String::fromUTF8(parentPath);
+    m_parentUniqueName = StringImpl::fromUTF8(parentUniqueName);
+    m_parentPath = StringImpl::fromUTF8(parentPath);
     AccessibilityAtspi::singleton().parentChanged(*this);
 }
 
 GVariant* AccessibilityRootAtspi::applicationReference() const
 {
-    if (m_parentUniqueName.isNull())
+    if (!m_parentUniqueName)
         return AccessibilityAtspi::singleton().nullReference();
     return gVariantNew("(so)", makeUTF8CString(m_parentUniqueName), "/org/a11y/atspi/accessible/root");
 }
@@ -197,7 +197,7 @@ GVariant* AccessibilityRootAtspi::reference() const
 
 GVariant* AccessibilityRootAtspi::parentReference() const
 {
-    if (m_parentUniqueName.isNull())
+    if (!m_parentUniqueName)
         return AccessibilityAtspi::singleton().nullReference();
     return gVariantNew("(so)", makeUTF8CString(m_parentUniqueName), makeUTF8CString(m_parentPath));
 }

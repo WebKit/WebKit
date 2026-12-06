@@ -38,400 +38,6 @@
 
 namespace WTF {
 
-// Construct a string with UTF-16 data.
-String::String(std::span<const char16_t> characters)
-    : m_impl(characters.data() ? RefPtr { StringImpl::create(characters) } : nullptr)
-{
-}
-
-// Construct a string with latin1 data.
-String::String(std::span<const Latin1Character> characters)
-    : m_impl(characters.data() ? RefPtr { StringImpl::create(characters) } : nullptr)
-{
-}
-
-// Construct a string with UTF-8 data.
-String::String(std::span<const char8_t> characters)
-    : m_impl(StringImpl::create(characters))
-{
-}
-
-// Construct a string with Latin-1 data. Intentionally private; `char` carries no encoding.
-String::String(std::span<const char> characters)
-    : m_impl(characters.data() ? RefPtr { StringImpl::create(byteCast<Latin1Character>(characters)) } : nullptr)
-{
-}
-
-// Construct a string with Latin-1 data, from a null-terminated source.
-String::String(const char* nullTerminatedString)
-    : m_impl(nullTerminatedString ? RefPtr { StringImpl::create(byteCast<Latin1Character>(unsafeSpan(nullTerminatedString))) } : nullptr)
-{
-}
-
-char32_t String::codePointAt(unsigned i) const
-{
-    if (!m_impl || i >= m_impl->length())
-        return 0;
-    SUPPRESS_UNCOUNTED_ARG return m_impl->codePointAt(i);
-}
-
-String makeStringByJoining(std::span<const String> strings, const String& separator)
-{
-    return makeString(interleave(strings, separator));
-}
-
-String makeStringByRemoving(const String& string, unsigned position, unsigned lengthToRemove)
-{
-    if (!lengthToRemove)
-        return string;
-    auto length = string.length();
-    if (position >= length)
-        return string;
-    lengthToRemove = std::min(lengthToRemove, length - position);
-    StringView view { string };
-    return makeString(view.left(position), view.substring(position + lengthToRemove));
-}
-
-String String::substringSharingImpl(unsigned offset, unsigned length) const
-{
-    // FIXME: We used to check against a limit of Heap::minExtraCost / sizeof(char16_t).
-
-    unsigned stringLength = this->length();
-    offset = std::min(offset, stringLength);
-    length = std::min(length, stringLength - offset);
-
-    if (!offset && length == stringLength)
-        return *this;
-    SUPPRESS_UNCOUNTED_ARG return StringImpl::createSubstringSharingImpl(*m_impl, offset, length);
-}
-
-String String::convertToASCIILowercase() const
-{
-    // FIXME: Should this function, and the many others like it, be inlined?
-    SUPPRESS_UNCOUNTED_ARG return m_impl ? m_impl->convertToASCIILowercase() : String { };
-}
-
-String String::convertToASCIIUppercase() const
-{
-    // FIXME: Should this function, and the many others like it, be inlined?
-    SUPPRESS_UNCOUNTED_ARG return m_impl ? m_impl->convertToASCIIUppercase() : String { };
-}
-
-String String::convertToLowercaseWithoutLocale() const
-{
-    // FIXME: Should this function, and the many others like it, be inlined?
-    SUPPRESS_UNCOUNTED_ARG return m_impl ? m_impl->convertToLowercaseWithoutLocale() : String { };
-}
-
-String String::convertToLowercaseWithoutLocaleStartingAtFailingIndex8Bit(unsigned failingIndex) const
-{
-    // FIXME: Should this function, and the many others like it, be inlined?
-    SUPPRESS_UNCOUNTED_ARG return m_impl ? m_impl->convertToLowercaseWithoutLocaleStartingAtFailingIndex8Bit(failingIndex) : String { };
-}
-
-String String::convertToLowercaseWithoutLocaleStartingAtFailingIndex16Bit(unsigned failingIndex) const
-{
-    SUPPRESS_UNCOUNTED_ARG return m_impl ? m_impl->convertToLowercaseWithoutLocaleStartingAtFailingIndex16Bit(failingIndex) : String { };
-}
-
-String String::convertToUppercaseWithoutLocale() const
-{
-    // FIXME: Should this function, and the many others like it, be inlined?
-    SUPPRESS_UNCOUNTED_ARG return m_impl ? m_impl->convertToUppercaseWithoutLocale() : String { };
-}
-
-String String::convertToLowercaseWithLocale(const AtomString& localeIdentifier) const
-{
-    // FIXME: Should this function, and the many others like it, be inlined?
-    SUPPRESS_UNCOUNTED_ARG return m_impl ? m_impl->convertToLowercaseWithLocale(localeIdentifier) : String { };
-}
-
-String String::convertToUppercaseWithLocale(const AtomString& localeIdentifier) const
-{
-    // FIXME: Should this function, and the many others like it, be inlined?
-    SUPPRESS_UNCOUNTED_ARG return m_impl ? m_impl->convertToUppercaseWithLocale(localeIdentifier) : String { };
-}
-
-String String::convertToUppercaseWithoutLocaleStartingAtFailingIndex8Bit(unsigned failingIndex) const
-{
-    SUPPRESS_UNCOUNTED_ARG return m_impl ? m_impl->convertToUppercaseWithoutLocaleStartingAtFailingIndex8Bit(failingIndex) : String { };
-}
-
-String String::convertToUppercaseWithoutLocaleStartingAtFailingIndex16Bit(unsigned failingIndex) const
-{
-    SUPPRESS_UNCOUNTED_ARG return m_impl ? m_impl->convertToUppercaseWithoutLocaleStartingAtFailingIndex16Bit(failingIndex) : String { };
-}
-
-String String::trim(CodeUnitMatchFunction predicate) const
-{
-    // FIXME: Should this function, and the many others like it, be inlined?
-    SUPPRESS_UNCOUNTED_ARG return m_impl ? m_impl->trim(predicate) : String { };
-}
-
-String String::simplifyWhiteSpace(CodeUnitMatchFunction isWhiteSpace) const
-{
-    // FIXME: Should this function, and the many others like it, be inlined?
-    SUPPRESS_UNCOUNTED_ARG return m_impl ? m_impl->simplifyWhiteSpace(isWhiteSpace) : String { };
-}
-
-String String::foldCase() const
-{
-    // FIXME: Should this function, and the many others like it, be inlined?
-    SUPPRESS_UNCOUNTED_ARG return m_impl ? m_impl->foldCase() : String { };
-}
-
-std::expected<Vector<char16_t>, UTF8ConversionError> String::charactersWithoutNullTermination() const
-{
-    Vector<char16_t> result;
-    if (!m_impl)
-        return result;
-
-    if (!result.tryReserveInitialCapacity(length() + 1))
-        return makeUnexpected(UTF8ConversionError::OutOfMemory);
-
-    if (is8Bit())
-        result.append(span8());
-    else
-        result.append(span16());
-
-    return result;
-}
-
-std::expected<Vector<char16_t>, UTF8ConversionError> String::charactersWithNullTermination() const
-{
-    auto result = charactersWithoutNullTermination();
-    if (result)
-        result.value().append(0);
-    return result;
-}
-
-String String::number(int number)
-{
-    return numberToStringSigned<String>(number);
-}
-
-String String::number(unsigned number)
-{
-    return numberToStringUnsigned<String>(number);
-}
-
-String String::number(long number)
-{
-    return numberToStringSigned<String>(number);
-}
-
-String String::number(unsigned long number)
-{
-    return numberToStringUnsigned<String>(number);
-}
-
-String String::number(long long number)
-{
-    return numberToStringSigned<String>(number);
-}
-
-String String::number(unsigned long long number)
-{
-    return numberToStringUnsigned<String>(number);
-}
-
-String String::numberToStringFixedPrecision(float number, unsigned precision, TrailingZerosPolicy trailingZerosTruncatingPolicy)
-{
-    NumberToStringBuffer buffer;
-    return String { numberToFixedPrecisionString(number, precision, buffer, trailingZerosTruncatingPolicy == TrailingZerosPolicy::Truncate) };
-}
-
-String String::numberToStringFixedPrecision(double number, unsigned precision, TrailingZerosPolicy trailingZerosTruncatingPolicy)
-{
-    NumberToStringBuffer buffer;
-    return String { numberToFixedPrecisionString(number, precision, buffer, trailingZerosTruncatingPolicy == TrailingZerosPolicy::Truncate) };
-}
-
-String String::number(float number)
-{
-    NumberToStringBuffer buffer;
-    return String { numberToStringAndSize(number, buffer) };
-}
-
-String String::number(double number)
-{
-    NumberToStringBuffer buffer;
-    return String { numberToStringAndSize(number, buffer) };
-}
-
-String String::numberToStringFixedWidth(double number, unsigned decimalPlaces)
-{
-    NumberToStringBuffer buffer;
-    return String { numberToFixedWidthString(number, decimalPlaces, buffer) };
-}
-
-double String::toDouble(bool* ok) const
-{
-    if (!m_impl) {
-        if (ok)
-            *ok = false;
-        return 0.0;
-    }
-    SUPPRESS_UNCOUNTED_ARG return m_impl->toDouble(ok);
-}
-
-float String::toFloat(bool* ok) const
-{
-    if (!m_impl) {
-        if (ok)
-            *ok = false;
-        return 0.0f;
-    }
-    SUPPRESS_UNCOUNTED_ARG return m_impl->toFloat(ok);
-}
-
-String String::isolatedCopy() const &
-{
-    // FIXME: Should this function, and the many others like it, be inlined?
-    SUPPRESS_UNCOUNTED_ARG return m_impl ? m_impl->isolatedCopy() : String { };
-}
-
-String String::isolatedCopy() &&
-{
-    if (isSafeToSendToAnotherThread()) {
-        // Since we know that our string is a temporary that will be destroyed
-        // we can just steal the m_impl from it, thus avoiding a copy.
-        return { WTF::move(*this) };
-    }
-
-    SUPPRESS_UNCOUNTED_ARG return m_impl ? m_impl->isolatedCopy() : String { };
-}
-
-bool String::isSafeToSendToAnotherThread() const
-{
-    // An atom is not exclusively owned even when it has a single reference: any thread can get a new reference to it
-    // by atomizing the same characters through the shared atom string table.
-    return isEmpty() || (m_impl->hasOneRef() && !m_impl->isAtom());
-}
-
-template<bool allowEmptyEntries>
-inline Vector<String> String::splitInternal(StringView separator) const
-{
-    Vector<String> result;
-
-    unsigned startPos = 0;
-    size_t endPos;
-    while ((endPos = find(separator, startPos)) != notFound) {
-        if (allowEmptyEntries || startPos != endPos)
-            result.append(substring(startPos, endPos - startPos));
-        startPos = endPos + separator.length();
-    }
-    if (allowEmptyEntries || startPos != length())
-        result.append(substring(startPos));
-
-    return result;
-}
-
-template<bool allowEmptyEntries>
-inline void String::splitInternal(char16_t separator, NOESCAPE const SplitFunctor& functor) const
-{
-    StringView view(*this);
-
-    unsigned startPos = 0;
-    size_t endPos;
-    while ((endPos = find(separator, startPos)) != notFound) {
-        if (allowEmptyEntries || startPos != endPos)
-            functor(view.substring(startPos, endPos - startPos));
-        startPos = endPos + 1;
-    }
-    if (allowEmptyEntries || startPos != length())
-        functor(view.substring(startPos));
-}
-
-template<bool allowEmptyEntries>
-inline Vector<String> String::splitInternal(char16_t separator) const
-{
-    Vector<String> result;
-    splitInternal<allowEmptyEntries>(separator, [&result](StringView item) {
-        result.append(item.toString());
-    });
-
-    return result;
-}
-
-void String::split(char16_t separator, NOESCAPE const SplitFunctor& functor) const
-{
-    splitInternal<false>(separator, functor);
-}
-
-Vector<String> String::split(char16_t separator) const
-{
-    return splitInternal<false>(separator);
-}
-
-Vector<String> String::split(StringView separator) const
-{
-    return splitInternal<false>(separator);
-}
-
-void String::splitAllowingEmptyEntries(char16_t separator, NOESCAPE const SplitFunctor& functor) const
-{
-    splitInternal<true>(separator, functor);
-}
-
-Vector<String> String::splitAllowingEmptyEntries(char16_t separator) const
-{
-    return splitInternal<true>(separator);
-}
-
-Vector<String> String::splitAllowingEmptyEntries(StringView separator) const
-{
-    return splitInternal<true>(separator);
-}
-
-String String::make8Bit(std::span<const char16_t> source)
-{
-    std::span<Latin1Character> destination;
-    String result = String::createUninitialized(source.size(), destination);
-    StringImpl::copyCharacters(destination, source);
-    return result;
-}
-
-void String::convertTo16Bit()
-{
-    if (isNull() || !is8Bit())
-        return;
-    std::span<char16_t> destination;
-    auto convertedString = String::createUninitialized(length(), destination);
-    StringImpl::copyCharacters(destination, span8());
-    *this = WTF::move(convertedString);
-}
-
-String String::fromUTF8(std::span<const char8_t> codeUnits)
-{
-    return codeUnits;
-}
-
-String String::fromUTF8ReplacingInvalidSequences(std::span<const char8_t> string)
-{
-    return StringImpl::createReplacingInvalidSequences(string);
-}
-
-String String::fromUTF8WithLatin1Fallback(std::span<const char8_t> string)
-{
-    String utf8 { string };
-    if (!utf8) {
-        // Do this assertion before chopping the size_t down to unsigned.
-        RELEASE_ASSERT(string.size() <= String::MaxLength);
-        return byteCast<Latin1Character>(string);
-    }
-    return utf8;
-}
-
-String String::fromCodePoint(char32_t codePoint)
-{
-    std::array<char16_t, 2> buffer;
-    uint8_t length = 0;
-    UBool error = false;
-    U16_APPEND(buffer, length, 2, codePoint, error);
-    return error ? String() : String(std::span { buffer }.first(length));
-}
-
 // String Operations
 
 enum class WhitespacePolicy : bool { Skip, Preserve };
@@ -522,6 +128,48 @@ float charactersToFloat(std::span<const char16_t> data, size_t& parsedLength)
     return static_cast<float>(number);
 }
 
+RefPtr<StringImpl> makeString(int number)
+{
+    return numberToStringSigned<RefPtr<StringImpl>>(number);
+}
+
+RefPtr<StringImpl> makeString(unsigned number)
+{
+    return numberToStringUnsigned<RefPtr<StringImpl>>(number);
+}
+
+RefPtr<StringImpl> makeString(long number)
+{
+    return numberToStringSigned<RefPtr<StringImpl>>(number);
+}
+
+RefPtr<StringImpl> makeString(unsigned long number)
+{
+    return numberToStringUnsigned<RefPtr<StringImpl>>(number);
+}
+
+RefPtr<StringImpl> makeString(long long number)
+{
+    return numberToStringSigned<RefPtr<StringImpl>>(number);
+}
+
+RefPtr<StringImpl> makeString(unsigned long long number)
+{
+    return numberToStringUnsigned<RefPtr<StringImpl>>(number);
+}
+
+RefPtr<StringImpl> makeString(float number)
+{
+    NumberToStringBuffer buffer;
+    return StringImpl::create(numberToStringAndSize(number, buffer));
+}
+
+RefPtr<StringImpl> makeString(double number)
+{
+    NumberToStringBuffer buffer;
+    return StringImpl::create(numberToStringAndSize(number, buffer));
+}
+
 const StaticString nullStringData { nullptr };
 const StaticString emptyStringData { &StringImpl::s_emptyAtomString };
 
@@ -530,27 +178,22 @@ const StaticString emptyStringData { &StringImpl::s_emptyAtomString };
 #ifndef NDEBUG
 
 // For use in the debugger.
-String* string(const char*);
-Vector<char> asciiDebug(StringImpl* impl);
-Vector<char> asciiDebug(String& string);
+StringImpl* string(const char*);
+Vector<char> asciiDebug(StringImpl*);
+Vector<char> asciiDebug(RefPtr<StringImpl>&);
 
-void String::show() const
-{
-    auto ascii = asciiDebug(impl());
-    auto span = ascii.span();
-    dataLogF("%.*s\n", static_cast<int>(span.size()), span.data());
-}
-
-String* string(const char* s)
+StringImpl* string(const char* s)
 {
     // Intentionally leaks memory!
-    return new String(String::fromLatin1(s));
+    if (RefPtr string = StringImpl::fromLatin1(s))
+        return &string.releaseNonNull().leakRef();
+    return nullptr;
 }
 
 Vector<char> asciiDebug(StringImpl* impl)
 {
     if (!impl)
-        return asciiDebug(String("[null]"_s).impl());
+        return asciiDebug("[null]"_si.get());
 
     StringBuilder buffer;
     for (unsigned i = 0; i < impl->length(); ++i) {
@@ -566,9 +209,9 @@ Vector<char> asciiDebug(StringImpl* impl)
     return { makeLossyASCIICString(buffer.toString()).spanIncludingNullTerminator() };
 }
 
-Vector<char> asciiDebug(String& string)
+Vector<char> asciiDebug(RefPtr<StringImpl>& string)
 {
-    return asciiDebug(string.impl());
+    return asciiDebug(string.get());
 }
 
 #endif

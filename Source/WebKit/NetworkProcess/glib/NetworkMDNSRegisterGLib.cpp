@@ -70,11 +70,11 @@ NetworkMDNSRegister::~NetworkMDNSRegister()
     g_cancellable_cancel(m_cancellable.get());
 }
 
-void NetworkMDNSRegister::registerMDNSName(WebCore::ScriptExecutionContextIdentifier documentIdentifier, const String& ipAddress, CompletionHandler<void(const String&, std::optional<WebCore::MDNSRegisterError>)>&& completionHandler)
+void NetworkMDNSRegister::registerMDNSName(WebCore::ScriptExecutionContextIdentifier documentIdentifier, StringImpl* ipAddress, CompletionHandler<void(StringImpl*, std::optional<WebCore::MDNSRegisterError>)>&& completionHandler)
 {
     auto name = makeString(WTF::UUID::createVersion4(), ".local"_s);
 
-    if (ipAddress == "0.0.0.0"_s || ipAddress == "::"_s) {
+    if (equal(ipAddress, "0.0.0.0"_s) || equal(ipAddress, "::"_s)) {
         completionHandler(name, WebCore::MDNSRegisterError::BadParameter);
         return;
     }
@@ -86,11 +86,11 @@ void NetworkMDNSRegister::registerMDNSName(WebCore::ScriptExecutionContextIdenti
 
     m_registeredNames.add(name, ipAddress);
     m_perDocumentRegisteredNames.ensure(documentIdentifier, [] {
-        return Vector<String>();
+        return Vector<RefPtr<StringImpl>>();
     }).iterator->value.append(name);
 
     Ref connection = m_connection.get();
-    auto request = makeUnique<PendingRegistrationRequest>(connection.get(), WTF::move(name), String { ipAddress }, sessionID(), WTF::move(completionHandler));
+    auto request = makeUnique<PendingRegistrationRequest>(connection.get(), WTF::move(name), RefPtr<StringImpl> { ipAddress }, sessionID(), WTF::move(completionHandler));
 
     request->cancellable = m_cancellable;
 

@@ -376,7 +376,7 @@ struct _WebKitWebViewBasePrivate {
 
 #if GTK_CHECK_VERSION(3, 24, 0)
     GtkWidget* emojiChooser;
-    CompletionHandler<void(String&&)> emojiChooserCompletionHandler;
+    CompletionHandler<void(RefPtr<StringImpl>&&)> emojiChooserCompletionHandler;
     RunLoop::Timer releaseEmojiChooserTimer;
 #endif
 
@@ -855,7 +855,7 @@ void webkitWebViewBaseRemoveWebInspector(WebKitWebViewBase* webViewBase, GtkWidg
 }
 
 #if GTK_CHECK_VERSION(3, 24, 0)
-static void webkitWebViewBaseCompleteEmojiChooserRequest(WebKitWebViewBase* webView, String&& text)
+static void webkitWebViewBaseCompleteEmojiChooserRequest(WebKitWebViewBase* webView, RefPtr<StringImpl>&& text)
 {
     if (auto completionHandler = std::exchange(webView->priv->emojiChooserCompletionHandler, nullptr))
         completionHandler(WTF::move(text));
@@ -890,7 +890,7 @@ static void webkitWebViewBaseDispose(GObject* gobject)
     SystemSettings::singleton().removeObserver(webView);
     webkitWebViewBaseSetToplevelOnScreenWindow(webView, nullptr);
 #if GTK_CHECK_VERSION(3, 24, 0)
-    webkitWebViewBaseCompleteEmojiChooserRequest(webView, String { emptyString() });
+    webkitWebViewBaseCompleteEmojiChooserRequest(webView, RefPtr<StringImpl> { emptyString() });
 #endif
     if (webView->priv->pointerLockManager) {
         webView->priv->pointerLockManager->unlock();
@@ -2028,7 +2028,7 @@ GVariant* webkitWebViewBaseContentsOfUserInterfaceItem(WebKitWebViewBase* webVie
 
     WebPageProxy* page = webViewBase->priv->pageProxy.get();
     auto* validationBubble = page->validationBubble();
-    String message = validationBubble ? validationBubble->message() : emptyString();
+    RefPtr<StringImpl> message = validationBubble ? validationBubble->message() : emptyString();
     double fontSize = validationBubble ? validationBubble->fontSize() : 0;
 
     GVariantBuilder subBuilder;
@@ -2643,10 +2643,10 @@ void webkitWebViewBaseCreateWebPage(WebKitWebViewBase* webkitWebViewBase, Ref<AP
     }, webkitWebViewBase);
 }
 
-void webkitWebViewBaseSetTooltipText(WebKitWebViewBase* webViewBase, const String& tooltip)
+void webkitWebViewBaseSetTooltipText(WebKitWebViewBase* webViewBase, StringImpl* tooltip)
 {
     WebKitWebViewBasePrivate* priv = webViewBase->priv;
-    if (!tooltip.isEmpty()) {
+    if (!isEmpty(tooltip)) {
         priv->tooltipText = makeUTF8CString(tooltip);
         gtk_widget_set_has_tooltip(GTK_WIDGET(webViewBase), TRUE);
     } else {
@@ -2751,7 +2751,7 @@ static void webkitWebViewBaseDidEnterFullScreen(WebKitWebViewBase* webkitWebView
     ASSERT(priv->fullScreenState == WebFullScreenManagerProxy::FullscreenState::EnteringFullscreen);
     // FIXME: Call CompletionHandler from PageClientImpl::beganEnterFullScreen here.
     priv->fullScreenState = WebFullScreenManagerProxy::FullscreenState::InFullscreen;
-    priv->sleepDisabler = PAL::SleepDisabler::create(String::fromUTF8(_("Website running in fullscreen mode")), PAL::SleepDisabler::Type::Display);
+    priv->sleepDisabler = PAL::SleepDisabler::create(StringImpl::fromUTF8(_("Website running in fullscreen mode")), PAL::SleepDisabler::Type::Display);
 }
 
 void webkitWebViewBaseWillExitFullScreen(WebKitWebViewBase* webkitWebViewBase, CompletionHandler<void()>&& completionHandler)
@@ -3129,7 +3129,7 @@ void webkitWebViewBaseDidRestoreScrollPosition(WebKitWebViewBase* webkitWebViewB
 #if GTK_CHECK_VERSION(3, 24, 0)
 static void emojiChooserEmojiPicked(WebKitWebViewBase* webkitWebViewBase, const char* text)
 {
-    webkitWebViewBaseCompleteEmojiChooserRequest(webkitWebViewBase, String::fromUTF8(text));
+    webkitWebViewBaseCompleteEmojiChooserRequest(webkitWebViewBase, StringImpl::fromUTF8(text));
 }
 
 static void emojiChooserClosed(WebKitWebViewBase* webkitWebViewBase)
@@ -3137,13 +3137,13 @@ static void emojiChooserClosed(WebKitWebViewBase* webkitWebViewBase)
     // The emoji chooser first closes the popover and then emits emoji-picked signal, so complete
     // the request if the emoji isn't picked before the next run loop iteration.
     RunLoop::mainSingleton().dispatch([webViewBase = GRefPtr<WebKitWebViewBase>(webkitWebViewBase)] {
-        webkitWebViewBaseCompleteEmojiChooserRequest(webViewBase.get(), String { emptyString() });
+        webkitWebViewBaseCompleteEmojiChooserRequest(webViewBase.get(), RefPtr<StringImpl> { emptyString() });
     });
     webkitWebViewBase->priv->releaseEmojiChooserTimer.startOneShot(2_min);
 }
 #endif
 
-void webkitWebViewBaseShowEmojiChooser(WebKitWebViewBase* webkitWebViewBase, const IntRect& caretRect, CompletionHandler<void(String&&)>&& completionHandler)
+void webkitWebViewBaseShowEmojiChooser(WebKitWebViewBase* webkitWebViewBase, const IntRect& caretRect, CompletionHandler<void(RefPtr<StringImpl>&&)>&& completionHandler)
 {
 #if GTK_CHECK_VERSION(3, 24, 0)
     WebKitWebViewBasePrivate* priv = webkitWebViewBase->priv;
@@ -3169,7 +3169,7 @@ void webkitWebViewBaseShowEmojiChooser(WebKitWebViewBase* webkitWebViewBase, con
 #else
     UNUSED_PARAM(webkitWebViewBase);
     UNUSED_PARAM(caretRect);
-    completionHandler(String { emptyString() });
+    completionHandler(RefPtr<StringImpl> { emptyString() });
 #endif
 }
 
@@ -3210,7 +3210,7 @@ WebKitInputMethodContext* webkitWebViewBaseGetInputMethodContext(WebKitWebViewBa
     return webViewBase->priv->inputMethodFilter.context();
 }
 
-void webkitWebViewBaseSynthesizeCompositionKeyPress(WebKitWebViewBase* webViewBase, const String& text, std::optional<Vector<CompositionUnderline>>&& underlines, std::optional<EditingRange>&& selectionRange)
+void webkitWebViewBaseSynthesizeCompositionKeyPress(WebKitWebViewBase* webViewBase, StringImpl* text, std::optional<Vector<CompositionUnderline>>&& underlines, std::optional<EditingRange>&& selectionRange)
 {
     webViewBase->priv->pageProxy->handleKeyboardEvent(NativeWebKeyboardEvent::create(text, WTF::move(underlines), WTF::move(selectionRange)));
 }
@@ -3231,18 +3231,18 @@ static inline OptionSet<WebEventModifier> toWebKitModifiers(unsigned modifiers)
     return webEventModifiers;
 }
 
-static inline PointerID primaryPointerForType(const String& pointerType)
+static inline PointerID primaryPointerForType(StringImpl* pointerType)
 {
-    if (pointerType == mousePointerEventType())
+    if (equal(pointerType, mousePointerEventType()))
         return mousePointerID;
 
-    if (pointerType == penPointerEventType())
+    if (equal(pointerType, penPointerEventType()))
         return 2;
 
     return mousePointerID;
 }
 
-void webkitWebViewBaseSynthesizeMouseEvent(WebKitWebViewBase* webViewBase, MouseEventType type, unsigned button, unsigned short buttons, int x, int y, unsigned modifiers, int clickCount, const String& pointerType, PlatformMouseEvent::IsTouch isTouchEvent, SyntheticClickType syntheticClickType)
+void webkitWebViewBaseSynthesizeMouseEvent(WebKitWebViewBase* webViewBase, MouseEventType type, unsigned button, unsigned short buttons, int x, int y, unsigned modifiers, int clickCount, StringImpl* pointerType, PlatformMouseEvent::IsTouch isTouchEvent, SyntheticClickType syntheticClickType)
 {
     WebKitWebViewBasePrivate* priv = webViewBase->priv;
     if (priv->dialog)
@@ -3341,7 +3341,7 @@ void webkitWebViewBaseSynthesizeMouseEvent(WebKitWebViewBase* webViewBase, Mouse
 
     priv->pageProxy->handleMouseEvent(NativeWebMouseEvent::create(webEventType, webEventButton, webEventButtons, DoublePoint(x, y),
         widgetRootCoords(GTK_WIDGET(webViewBase), x, y), clickCount, toWebKitModifiers(modifiers), movementDelta,
-        primaryPointerForType(pointerType), pointerType.isNull() ? mousePointerEventType() : pointerType, isTouchEvent, static_cast<WebMouseEventSyntheticClickType>(syntheticClickType)));
+        primaryPointerForType(pointerType), !pointerType ? mousePointerEventType().get() : pointerType, isTouchEvent, static_cast<WebMouseEventSyntheticClickType>(syntheticClickType)));
 }
 
 void webkitWebViewBaseSynthesizeKeyEvent(WebKitWebViewBase* webViewBase, KeyEventType type, unsigned keyval, unsigned modifiers, ShouldTranslateKeyboardState shouldTranslate)
@@ -3439,7 +3439,7 @@ void webkitWebViewBaseSynthesizeKeyEvent(WebKitWebViewBase* webViewBase, KeyEven
         if (!filterResult.handled) {
             priv->pageProxy->handleKeyboardEvent(NativeWebKeyboardEvent::create(
                 WebEventType::KeyDown,
-                filterResult.keyText.isNull() ? WebKeyboardEvent::singleCharacterStringForGdkKeyval(keyval) : filterResult.keyText,
+                !filterResult.keyText ? WebKeyboardEvent::singleCharacterStringForGdkKeyval(keyval) : filterResult.keyText,
                 WebKeyboardEvent::keyValueStringForGdkKeyval(keyval),
                 WebKeyboardEvent::keyCodeStringForGdkKeycode(keycode),
                 WebKeyboardEvent::keyIdentifierForGdkKeyval(keyval),
@@ -3611,7 +3611,7 @@ void webkitWebViewBaseCallAfterNextPresentationUpdate(WebKitWebViewBase* webView
 }
 
 #if USE(GTK4)
-void webkitWebViewBaseSetPlugID(WebKitWebViewBase* webViewBase, const String& plugID)
+void webkitWebViewBaseSetPlugID(WebKitWebViewBase* webViewBase, StringImpl* plugID)
 {
 #ifdef GTK_ACCESSIBILITY_ATSPI
     WebKitWebViewBasePrivate* priv = webViewBase->priv;
@@ -3621,7 +3621,7 @@ void webkitWebViewBaseSetPlugID(WebKitWebViewBase* webViewBase, const String& pl
         priv->socketAccessible = nullptr;
     }
 
-    Vector<String> tokens = plugID.split(':');
+    Vector<RefPtr<StringImpl>> tokens = split(plugID, ':');
     RELEASE_ASSERT(tokens.size() == 2);
 
     GUniqueOutPtr<GError> error;

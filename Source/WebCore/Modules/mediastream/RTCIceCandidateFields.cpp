@@ -40,7 +40,7 @@ WTF_IGNORE_WARNINGS_IN_THIRD_PARTY_CODE_END
 
 namespace WebCore {
 
-std::optional<RTCIceCandidateFields> parseIceCandidateSDP(const String& sdp)
+std::optional<RTCIceCandidateFields> parseIceCandidateSDP(StringImpl* sdp)
 {
     auto candidate = webrtc::Candidate::ParseCandidateString(std::string_view { byteCast<char>(makeUTF8CString(sdp).span()) });
     if (!candidate.ok())

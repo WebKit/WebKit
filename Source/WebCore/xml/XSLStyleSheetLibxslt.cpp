@@ -45,7 +45,7 @@
 
 namespace WebCore {
 
-XSLStyleSheet::XSLStyleSheet(XSLStyleSheet* parentSheet, const String& originalURL, const URL& finalURL)
+XSLStyleSheet::XSLStyleSheet(XSLStyleSheet* parentSheet, StringImpl* originalURL, const URL& finalURL)
     : m_originalURL(originalURL)
     , m_finalURL(finalURL)
     , m_embedded(false)
@@ -54,7 +54,7 @@ XSLStyleSheet::XSLStyleSheet(XSLStyleSheet* parentSheet, const String& originalU
 {
 }
 
-XSLStyleSheet::XSLStyleSheet(Node* parentNode, const String& originalURL, const URL& finalURL,  bool embedded)
+XSLStyleSheet::XSLStyleSheet(Node* parentNode, StringImpl* originalURL, const URL& finalURL,  bool embedded)
     : m_ownerNode(parentNode)
     , m_originalURL(originalURL)
     , m_finalURL(finalURL)
@@ -141,7 +141,7 @@ CachedResourceLoader* XSLStyleSheet::cachedResourceLoader()
     return &document->cachedResourceLoader();
 }
 
-bool XSLStyleSheet::parseString(const String& string)
+bool XSLStyleSheet::parseString(StringImpl* string)
 {
     // Parse in a single chunk into an xmlDocPtr
     const unsigned char BOMHighByte = *reinterpret_cast<const unsigned char*>(&byteOrderMark);
@@ -155,7 +155,7 @@ bool XSLStyleSheet::parseString(const String& string)
 
     auto upconvertedCharacters = StringView(string).upconvertedCharacters();
     const char* buffer = reinterpret_cast<const char*>(upconvertedCharacters.get());
-    CheckedUint32 unsignedSize = string.length();
+    CheckedUint32 unsignedSize = length(string);
     unsignedSize *= sizeof(char16_t);
     if (unsignedSize.hasOverflowed() || unsignedSize > static_cast<unsigned>(std::numeric_limits<int>::max()))
         return false;
@@ -225,7 +225,7 @@ void XSLStyleSheet::loadChildSheets()
             }
             if (IS_XSLT_ELEM(curr) && IS_XSLT_NAME(curr, "import")) {
                 xmlChar* uriRef = xsltGetNsProp(curr, (const xmlChar*)"href", XSLT_NAMESPACE);
-                loadChildSheet(String::fromUTF8((const char*)uriRef));
+                loadChildSheet(StringImpl::fromUTF8((const char*)uriRef));
                 xmlFree(uriRef);
             } else
                 break;
@@ -236,7 +236,7 @@ void XSLStyleSheet::loadChildSheets()
         while (curr) {
             if (curr->type == XML_ELEMENT_NODE && IS_XSLT_ELEM(curr) && IS_XSLT_NAME(curr, "include")) {
                 xmlChar* uriRef = xsltGetNsProp(curr, (const xmlChar*)"href", XSLT_NAMESPACE);
-                loadChildSheet(String::fromUTF8((const char*)uriRef));
+                loadChildSheet(StringImpl::fromUTF8((const char*)uriRef));
                 xmlFree(uriRef);
             }
             curr = curr->next;
@@ -244,7 +244,7 @@ void XSLStyleSheet::loadChildSheets()
     }
 }
 
-void XSLStyleSheet::loadChildSheet(const String& href)
+void XSLStyleSheet::loadChildSheet(StringImpl* href)
 {
     Ref rule = XSLImportRule::create(*this, href);
     m_children.append(rule.copyRef());
@@ -331,7 +331,7 @@ void XSLStyleSheet::markAsProcessed()
     m_stylesheetDocTaken = true;
 }
 
-String XSLStyleSheet::debugDescription() const
+RefPtr<StringImpl> XSLStyleSheet::debugDescription() const
 {
     return makeString("XSLStyleSheet "_s, "0x"_s, hex(reinterpret_cast<uintptr_t>(this), Lowercase), ' ', href());
 }

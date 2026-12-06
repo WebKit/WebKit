@@ -45,19 +45,19 @@
 
 namespace WebCore {
 
-void prefetchDNS(const String& hostname)
+void prefetchDNS(StringImpl* hostname)
 {
     RELEASE_ASSERT(isMainThread());
-    if (hostname.isEmpty())
+    if (isEmpty(hostname))
         return;
 
     DNSResolveQueue::singleton().add(hostname);
 }
 
-void resolveDNS(const String& hostname, uint64_t identifier, DNSCompletionHandler&& completionHandler)
+void resolveDNS(StringImpl* hostname, uint64_t identifier, DNSCompletionHandler&& completionHandler)
 {
     RELEASE_ASSERT(isMainThread());
-    if (hostname.isEmpty())
+    if (isEmpty(hostname))
         return completionHandler(makeUnexpected(DNSError::CannotResolve));
 
     WebCore::DNSResolveQueue::singleton().resolve(hostname, identifier, WTF::move(completionHandler));
@@ -118,7 +118,7 @@ bool IPAddress::isLoopback() const
     });
 }
 
-std::optional<IPAddress> IPAddress::fromString(const String& string)
+std::optional<IPAddress> IPAddress::fromString(StringImpl* string)
 {
 #if OS(UNIX)
     struct in6_addr addressV6;

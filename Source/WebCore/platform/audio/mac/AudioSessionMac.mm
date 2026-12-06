@@ -397,7 +397,7 @@ size_t AudioSessionMac::maximumNumberOfOutputChannels() const
     return channels;
 }
 
-String AudioSessionMac::routingContextUID() const
+RefPtr<StringImpl> AudioSessionMac::routingContextUID() const
 {
     return emptyString();
 }

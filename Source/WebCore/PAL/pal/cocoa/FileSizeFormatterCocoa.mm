@@ -30,9 +30,9 @@
 
 namespace PAL {
 
-AtomString fileSizeDescription(uint64_t size)
+RefPtr<AtomStringImpl> fileSizeDescription(uint64_t size)
 {
-    return [NSByteCountFormatter stringFromByteCount:static_cast<long long>(size) countStyle:NSByteCountFormatterCountStyleFile];
+    return AtomStringImpl::add(protect((__bridge CFStringRef)[NSByteCountFormatter stringFromByteCount:static_cast<long long>(size) countStyle:NSByteCountFormatterCountStyleFile]).get());
 }
 
 } // namespace PAL

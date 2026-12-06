@@ -40,34 +40,38 @@ namespace WebCore {
 
 class MIMEType {
 public:
-    using Parameters = Vector<KeyValuePair<String, String>>;
+    using Parameters = Vector<KeyValuePair<RefPtr<StringImpl>, RefPtr<StringImpl>>>;
 
     WEBCORE_EXPORT static std::optional<MIMEType> parse(StringView);
 
-    const String& essence() const LIFETIME_BOUND { return m_essence; }
-    WEBCORE_EXPORT String charset() const;
-    WEBCORE_EXPORT void setCharset(String&&);
-    WEBCORE_EXPORT Vector<String> codecs() const;
+    const RefPtr<StringImpl>& essence() const LIFETIME_BOUND { return m_essence; }
+    WEBCORE_EXPORT RefPtr<StringImpl> charset() const;
+    WEBCORE_EXPORT void setCharset(RefPtr<StringImpl>&&);
+    WEBCORE_EXPORT Vector<RefPtr<StringImpl>> codecs() const;
 
-    WEBCORE_EXPORT String parameter(StringView) const;
+    WEBCORE_EXPORT RefPtr<StringImpl> parameter(StringView) const;
     size_t parameterCount() const { return m_parameters.size(); }
-    std::span<const KeyValuePair<String, String>> parameters() const LIFETIME_BOUND { return m_parameters.span(); }
+    std::span<const KeyValuePair<RefPtr<StringImpl>, RefPtr<StringImpl>>> parameters() const LIFETIME_BOUND { return m_parameters.span(); }
 
-    WEBCORE_EXPORT String serialize() const;
+    WEBCORE_EXPORT RefPtr<StringImpl> serialize() const;
 
     WEBCORE_EXPORT MIMEType isolatedCopy() const &;
     WEBCORE_EXPORT MIMEType isolatedCopy() &&;
 
-    bool operator==(const MIMEType&) const = default;
+    bool operator==(const MIMEType& other) const
+    {
+        return contentEquals(m_essence, other.m_essence)
+            && contentEquals(m_parameters, other.m_parameters);
+    }
 
 private:
     MIMEType() = default;
-    MIMEType(String&& essence, Parameters&&);
+    MIMEType(RefPtr<StringImpl>&& essence, Parameters&&);
     bool parseInput(StringView);
     void setEssence(StringView);
-    void setParameter(StringView name, String&& value, size_t parameterCapacity, HashSet<String>& parameterNames);
+    void setParameter(StringView name, RefPtr<StringImpl>&& value, size_t parameterCapacity, HashSet<RefPtr<StringImpl>>& parameterNames);
 
-    String m_essence;
+    RefPtr<StringImpl> m_essence;
     Parameters m_parameters;
 };
 
@@ -78,7 +82,7 @@ namespace WTF {
 template<typename> struct LogArgument;
 
 template<> struct LogArgument<WebCore::MIMEType> {
-    static String toString(const WebCore::MIMEType& mimeType) { return mimeType.serialize(); }
+    static RefPtr<StringImpl> toString(const WebCore::MIMEType& mimeType) { return mimeType.serialize(); }
 };
 
 } // namespace WTF

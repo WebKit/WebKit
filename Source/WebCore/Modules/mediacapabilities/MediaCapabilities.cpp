@@ -107,7 +107,7 @@ static bool isValidVideoMIMEType(const std::optional<MIMEType>& mimeType)
         return false;
 
     auto& containerType = mimeType->essence();
-    if (!containerType.startsWith("video/"_s) && !containerType.startsWith("application/"_s))
+    if (!startsWith(containerType, "video/"_s) && !startsWith(containerType, "application/"_s))
         return false;
 
     return true;
@@ -123,7 +123,7 @@ static bool isValidAudioMIMEType(const std::optional<MIMEType>& mimeType)
         return false;
 
     auto& containerType = mimeType->essence();
-    if (!containerType.startsWith("audio/"_s) && !containerType.startsWith("application/"_s))
+    if (!startsWith(containerType, "audio/"_s) && !startsWith(containerType, "application/"_s))
         return false;
 
     return true;

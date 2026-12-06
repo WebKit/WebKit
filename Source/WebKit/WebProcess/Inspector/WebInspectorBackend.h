@@ -97,7 +97,7 @@ public:
 
     void setAttached(bool attached) { m_attached = attached; }
 
-    void evaluateScriptForTest(const String& script);
+    void evaluateScriptForTest(StringImpl* script);
 
     void startPageProfiling();
     void stopPageProfiling();
@@ -108,7 +108,7 @@ public:
     void timelineRecordingChanged(bool);
     void takeTimelineScreenshot(const WebCore::IntRect&, double timestamp, CompletionHandler<void()>&&);
     void showPaintRectsChanged(bool);
-    void pageTargetEmulatedMediaChanged(const String&);
+    void pageTargetEmulatedMediaChanged(StringImpl*);
 
     void setDeveloperPreferenceOverride(WebCore::InspectorBackendClient::DeveloperPreference, std::optional<bool>);
 #if ENABLE(INSPECTOR_NETWORK_THROTTLING)
@@ -117,10 +117,10 @@ public:
 
     void enableNetworkInstrumentation();
     void disableNetworkInstrumentation();
-    void getResponseBody(WebCore::ResourceLoaderIdentifier, CompletionHandler<void(std::expected<std::pair<String, bool>, String>&&)>&&);
-    void getSerializedCertificate(WebCore::ResourceLoaderIdentifier, CompletionHandler<void(std::expected<String, String>&&)>&&);
-    void loadResource(WebCore::FrameIdentifier, const String& url, CompletionHandler<void(std::expected<std::tuple<String, String, int>, String>&&)>&&);
-    void resolveWebSocket(uint64_t channelID, const String& objectGroup, CompletionHandler<void(std::expected<String, String>&&)>&&);
+    void getResponseBody(WebCore::ResourceLoaderIdentifier, CompletionHandler<void(std::expected<std::pair<RefPtr<StringImpl>, bool>, RefPtr<StringImpl>>&&)>&&);
+    void getSerializedCertificate(WebCore::ResourceLoaderIdentifier, CompletionHandler<void(std::expected<RefPtr<StringImpl>, RefPtr<StringImpl>>&&)>&&);
+    void loadResource(WebCore::FrameIdentifier, StringImpl* url, CompletionHandler<void(std::expected<std::tuple<RefPtr<StringImpl>, RefPtr<StringImpl>, int>, RefPtr<StringImpl>>&&)>&&);
+    void resolveWebSocket(uint64_t channelID, StringImpl* objectGroup, CompletionHandler<void(std::expected<RefPtr<StringImpl>, RefPtr<StringImpl>>&&)>&&);
 
     void setExtraHTTPHeaders(WebCore::HTTPHeaderMap&&);
     void setResourceCachingDisabled(bool);
@@ -132,20 +132,20 @@ public:
     void resumeFromDebugger(WebCore::DebuggerPauseSessionIdentifier);
     void getFrameResourceData(Vector<WebCore::FrameIdentifier>&& frameIDs, CompletionHandler<void(Vector<std::pair<WebCore::FrameIdentifier, Inspector::FrameResourceData>>&&)>&&);
     void getFrameCookies(Vector<WebCore::FrameIdentifier>&& frameIDs, CompletionHandler<void(Vector<WebCore::Cookie>&&)>&&);
-    void getFrameResourceContent(WebCore::FrameIdentifier, const String& url, CompletionHandler<void(String&& content, bool base64Encoded, String&& errorString)>&&);
+    void getFrameResourceContent(WebCore::FrameIdentifier, StringImpl* url, CompletionHandler<void(RefPtr<StringImpl>&& content, bool base64Encoded, RefPtr<StringImpl>&& errorString)>&&);
 
-    void searchInRequest(WebCore::ResourceLoaderIdentifier, const String& query, bool caseSensitive, bool isRegex, CompletionHandler<void(Vector<Inspector::SearchMatch>&&, String&& errorString)>&&);
-    void searchInFrameResource(WebCore::FrameIdentifier, const String& url, const String& query, bool caseSensitive, bool isRegex, CompletionHandler<void(Vector<Inspector::SearchMatch>&&, String&& errorString)>&&);
-    void searchInFramesAndRequests(Vector<WebCore::FrameIdentifier>&& frameIDs, const String& query, bool caseSensitive, bool isRegex, CompletionHandler<void(Vector<Inspector::SearchResult>&&)>&&);
+    void searchInRequest(WebCore::ResourceLoaderIdentifier, StringImpl* query, bool caseSensitive, bool isRegex, CompletionHandler<void(Vector<Inspector::SearchMatch>&&, RefPtr<StringImpl>&& errorString)>&&);
+    void searchInFrameResource(WebCore::FrameIdentifier, StringImpl* url, StringImpl* query, bool caseSensitive, bool isRegex, CompletionHandler<void(Vector<Inspector::SearchMatch>&&, RefPtr<StringImpl>&& errorString)>&&);
+    void searchInFramesAndRequests(Vector<WebCore::FrameIdentifier>&& frameIDs, StringImpl* query, bool caseSensitive, bool isRegex, CompletionHandler<void(Vector<Inspector::SearchResult>&&)>&&);
 
-    void snapshotNode(std::optional<WebCore::FrameIdentifier>, int nodeId, CompletionHandler<void(std::expected<String, String>&&)>&&);
-    void snapshotNodeToRemoteSnapshot(std::optional<WebCore::FrameIdentifier>, int nodeId, RemoteSnapshotIdentifier, CompletionHandler<void(std::expected<void, String>&&)>&&);
+    void snapshotNode(std::optional<WebCore::FrameIdentifier>, int nodeId, CompletionHandler<void(std::expected<RefPtr<StringImpl>, RefPtr<StringImpl>>&&)>&&);
+    void snapshotNodeToRemoteSnapshot(std::optional<WebCore::FrameIdentifier>, int nodeId, RemoteSnapshotIdentifier, CompletionHandler<void(std::expected<void, RefPtr<StringImpl>>&&)>&&);
 
     // Fan the paint-rects toggle and the bootstrap script out to every per-frame PageAgentProxy this process hosts.
     void setShowPaintRects(bool);
-    void setBootstrapScript(const String&);
+    void setBootstrapScript(StringImpl*);
 
-    void setSettingOverride(const String& setting, std::optional<bool>);
+    void setSettingOverride(StringImpl* setting, std::optional<bool>);
 
     // Apply the typed emulation overrides forwarded from the UIProcess InspectorBackendSyncState.
     // Only emulatedMedia is materialized today; it is applied through the EmulationManager so a
@@ -211,8 +211,8 @@ private:
     // ensurePageInstrumentationForFrame starts in the correct state (the UIProcess replays state
     // only on the first (process, page) registration).
     bool m_showPaintRects { false };
-    String m_bootstrapScript;
-    HashSet<String> m_overriddenSettings;
+    RefPtr<StringImpl> m_bootstrapScript;
+    HashSet<RefPtr<StringImpl>> m_overriddenSettings;
 };
 
 } // namespace WebKit

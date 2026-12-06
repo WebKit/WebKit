@@ -52,17 +52,17 @@ class IndexAccessExpression;
 class ShaderModule : public AST::DiagnosticContainer {
     WTF_MAKE_TZONE_ALLOCATED(ShaderModule);
 public:
-    explicit ShaderModule(const String& source)
+    explicit ShaderModule(StringImpl* source)
         : ShaderModule(source, { })
     { }
     
-    ShaderModule(const String& source, const Configuration& configuration)
+    ShaderModule(StringImpl* source, const Configuration& configuration)
         : m_source(source)
         , m_configuration(configuration)
     {
     }
 
-    const String& source() const LIFETIME_BOUND { return m_source; }
+    const RefPtr<StringImpl>& source() const LIFETIME_BOUND { return m_source; }
     const Configuration& configuration() const LIFETIME_BOUND { return m_configuration; }
     AST::Declaration::List& declarations() LIFETIME_BOUND { return m_declarations; }
     const AST::Declaration::List& declarations() const LIFETIME_BOUND { return m_declarations; }
@@ -436,9 +436,9 @@ public:
     {
         m_pipelineOverrideIds.add(idValue);
     }
-    bool hasFeature(const String& featureName) const { return m_configuration.supportedFeatures.contains(featureName); }
+    bool hasFeature(StringImpl* featureName) const { return m_configuration.supportedFeatures.contains(featureName); }
 
-    using OverrideValidator = Function<std::optional<Error>(const HashMap<String, ConstantValue>&)>;
+    using OverrideValidator = Function<std::optional<Error>(const HashMap<RefPtr<StringImpl>, ConstantValue>&)>;
 
     template<typename Validator>
     void addOverrideValidation(Validator&& validator)
@@ -456,19 +456,19 @@ public:
         m_overrideValidations.shrink(size);
     }
 
-    std::optional<Error> validateOverrides(const PrepareResult&, HashMap<String, ConstantValue>&);
+    std::optional<Error> validateOverrides(const PrepareResult&, HashMap<RefPtr<StringImpl>, ConstantValue>&);
 
-    const OverloadedDeclaration* lookupOverload(const String&) const;
+    const OverloadedDeclaration* lookupOverload(StringImpl*) const;
     const Vector<OverloadCandidate>& overloadCandidates(const OverloadedDeclaration&) const;
 
     void addOverride(AST::Variable& variable) { m_overrides.append(&variable); }
-    bool containsOverride(const String& key) const;
+    bool containsOverride(StringImpl* key) const;
 
-    Result<ConstantValue> ensureOverrideValue(const AST::Expression&, const HashMap<String, ConstantValue>&) const;
+    Result<ConstantValue> ensureOverrideValue(const AST::Expression&, const HashMap<RefPtr<StringImpl>, ConstantValue>&) const;
     size_t memoryFootprint() const;
 
 private:
-    String m_source;
+    RefPtr<StringImpl> m_source;
     bool m_usesExternalTextures { false };
     bool m_usesPackArray { false };
     bool m_usesUnpackArray { false };

@@ -535,7 +535,7 @@ WebKit::WebsiteDataStore& webkitWebsiteDataManagerGetDataStore(WebKitWebsiteData
 {
     WebKitWebsiteDataManagerPrivate* priv = manager->priv;
     if (!priv->websiteDataStore) {
-        auto configuration = WebsiteDataStoreConfiguration::createWithBaseDirectories(String { priv->baseCacheDirectory }, String { priv->baseDataDirectory });
+        auto configuration = WebsiteDataStoreConfiguration::createWithBaseDirectories(StringImpl::create(priv->baseCacheDirectory.span()).get(), StringImpl::create(priv->baseDataDirectory.span()).get());
 #if !ENABLE(2022_GLIB_API)
         if (!priv->localStorageDirectory.isNull())
             configuration->setLocalStorageDirectory(FileSystem::stringFromFileSystemRepresentation(priv->localStorageDirectory.utf8()));
@@ -1079,7 +1079,7 @@ void webkit_website_data_manager_set_network_proxy_settings(WebKitWebsiteDataMan
 #endif
 
 #if PLATFORM(GTK) || ENABLE(2022_GLIB_API)
-static String webkitWebsiteDataManagerGetFaviconDatabasePath(WebKitWebsiteDataManager* manager)
+static RefPtr<StringImpl> webkitWebsiteDataManagerGetFaviconDatabasePath(WebKitWebsiteDataManager* manager)
 {
     if (webkit_website_data_manager_is_ephemeral(manager))
         return { };
@@ -1111,7 +1111,7 @@ void webkit_website_data_manager_set_favicons_enabled(WebKitWebsiteDataManager* 
         if (!manager->priv->faviconDatabase)
             manager->priv->faviconDatabase = adoptGRef(webkitFaviconDatabaseCreate());
         auto path = webkitWebsiteDataManagerGetFaviconDatabasePath(manager);
-        webkitFaviconDatabaseOpen(manager->priv->faviconDatabase.get(), path, path.isNull());
+        webkitFaviconDatabaseOpen(manager->priv->faviconDatabase.get(), path, !path);
     } else if (manager->priv->faviconDatabase) {
         webkitFaviconDatabaseClose(manager->priv->faviconDatabase.get());
         manager->priv->faviconDatabase = nullptr;

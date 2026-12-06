@@ -92,7 +92,7 @@ std::optional<UTF8CString> XDGDBusProxy::dbusSessionProxy(const char* baseDirect
 }
 
 #if USE(ATSPI)
-std::optional<UTF8CString> XDGDBusProxy::accessibilityProxy(const char* baseDirectory, const String& accessibilityBusAddress, const String& accessibilityBusName)
+std::optional<UTF8CString> XDGDBusProxy::accessibilityProxy(const char* baseDirectory, StringImpl* accessibilityBusAddress, StringImpl* accessibilityBusName)
 {
     if (!m_accessibilityProxyPath.isNull())
         return m_accessibilityProxyPath;

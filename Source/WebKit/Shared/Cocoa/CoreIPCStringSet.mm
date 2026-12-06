@@ -42,11 +42,11 @@ CoreIPCStringSet::CoreIPCStringSet(NSSet *stringSet)
         return;
     for (id value in stringSet) {
         if (RetainPtr string = dynamic_objc_cast<NSString>(value))
-            m_stringSet.append(string.get());
+            m_stringSet.append(StringImpl::create(string.get()));
     }
 }
 
-CoreIPCStringSet::CoreIPCStringSet(Vector<String>&& strings)
+CoreIPCStringSet::CoreIPCStringSet(Vector<RefPtr<StringImpl>>&& strings)
     : m_stringSet(WTF::move(strings)) { }
 
 CoreIPCStringSet::~CoreIPCStringSet() = default;
@@ -55,7 +55,7 @@ RetainPtr<id> CoreIPCStringSet::toID() const
 {
     RetainPtr result = adoptNS([[NSMutableArray alloc] init]);
     for (auto& s : borrow(m_stringSet))
-        [result addObject:s.createNSString().get()];
+        [result addObject:createNSString(s).get()];
 
     RetainPtr<NSSet> set = [NSSet setWithArray:result.get()];
     return set;

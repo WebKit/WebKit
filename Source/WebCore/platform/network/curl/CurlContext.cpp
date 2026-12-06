@@ -171,7 +171,7 @@ CurlStreamScheduler& CurlContext::streamScheduler()
 
 void CurlContext::clearAlternativeServicesStorageFile()
 {
-    if (!m_alternativeServicesStorageFile.isEmpty())
+    if (!isEmpty(m_alternativeServicesStorageFile))
         FileSystem::deleteFile(m_alternativeServicesStorageFile);
 }
 
@@ -320,9 +320,9 @@ CurlHandle::~CurlHandle()
         curl_easy_cleanup(m_handle);
 }
 
-const String CurlHandle::errorDescription(CURLcode errorCode)
+const RefPtr<StringImpl> CurlHandle::errorDescription(CURLcode errorCode)
 {
-    return String::fromLatin1(curl_easy_strerror(errorCode));
+    return StringImpl::fromLatin1(curl_easy_strerror(errorCode));
 }
 
 void CurlHandle::enableSSL()
@@ -346,7 +346,7 @@ void CurlHandle::enableSSL()
 #if OS(WINDOWS)
     curl_easy_setopt(m_handle, CURLOPT_SSL_OPTIONS, CURLSSLOPT_NATIVE_CA);
 #else
-    if (auto* path = std::get_if<String>(&sslHandle.getCACertInfo()))
+    if (auto* path = std::get_if<RefPtr<StringImpl>>(&sslHandle.getCACertInfo()))
         setCACertPath(makeUTF8CString(*path));
     else if (auto data = std::get_if<CertificateInfo::Certificate>(&sslHandle.getCACertInfo()))
         setCACertBlob(const_cast<uint8_t*>(data->span().data()), data->size());
@@ -403,7 +403,7 @@ void CurlHandle::setURL(const URL& url, LocalhostAlias localhostAlias)
     if (curlUrl.protocolIsFile()) {
         // By setting the query to a null string it'll be removed.
         if (!curlUrl.query().isEmpty())
-            curlUrl.setQuery(String());
+            curlUrl.setQuery(nullptr);
     }
 
     curl_easy_setopt(m_handle, CURLOPT_URL, makeUTF8CString(curlUrl.string()).legacyCStringPointer());
@@ -436,11 +436,11 @@ void CurlHandle::appendRequestHeaders(const HTTPHeaderMap& headers)
     }
 }
 
-void CurlHandle::appendRequestHeader(const String& name, const String& value)
+void CurlHandle::appendRequestHeader(StringImpl* name, StringImpl* value)
 {
-    String header;
+    RefPtr<StringImpl> header;
 
-    if (value.isEmpty()) {
+    if (isEmpty(value)) {
         // Insert the ; to tell curl that this header has an empty value.
         header = makeString(name, ';');
     } else {
@@ -450,14 +450,14 @@ void CurlHandle::appendRequestHeader(const String& name, const String& value)
     appendRequestHeader(WTF::move(header));
 }
 
-void CurlHandle::removeRequestHeader(const String& name)
+void CurlHandle::removeRequestHeader(StringImpl* name)
 {
     // Add a header with no content, the internally used header will get disabled.
     auto header = makeString(name, ':');
     appendRequestHeader(WTF::move(header));
 }
 
-void CurlHandle::appendRequestHeader(const String& header)
+void CurlHandle::appendRequestHeader(StringImpl* header)
 {
     if (startsWithLettersIgnoringASCIICase(header, "proxy-"_s)) {
         bool needToEnable = m_proxyRequestHeaders.isEmpty();
@@ -538,7 +538,7 @@ void CurlHandle::enableHttpPutRequest(curl_off_t size)
     curl_easy_setopt(m_handle, CURLOPT_INFILESIZE_LARGE, size);
 }
 
-void CurlHandle::setHttpCustomRequest(const String& method)
+void CurlHandle::setHttpCustomRequest(StringImpl* method)
 {
     enableHttp();
     curl_easy_setopt(m_handle, CURLOPT_CUSTOMREQUEST, makeLossyASCIICString(method).data());
@@ -560,7 +560,7 @@ void CurlHandle::enableAltSvc()
     if (!CurlContext::singleton().isAltSvcEnabled())
         return;
 
-    if (CurlContext::singleton().alternativeServicesStorageFile().isEmpty())
+    if (isEmpty(CurlContext::singleton().alternativeServicesStorageFile()))
         return;
 
     long altSvcCtrl = CURLALTSVC_H1;
@@ -571,7 +571,7 @@ void CurlHandle::enableAltSvc()
     curl_easy_setopt(m_handle, CURLOPT_ALTSVC_CTRL, altSvcCtrl);
 }
 
-void CurlHandle::setHttpAuthUserPass(const String& user, const String& password, long authType)
+void CurlHandle::setHttpAuthUserPass(StringImpl* user, StringImpl* password, long authType)
 {
     curl_easy_setopt(m_handle, CURLOPT_USERNAME, makeUTF8CString(user).legacyCStringPointer());
     curl_easy_setopt(m_handle, CURLOPT_PASSWORD, makeUTF8CString(password).legacyCStringPointer());
@@ -624,9 +624,9 @@ void CurlHandle::enableProxyIfExists()
     switch (proxy.mode()) {
     case CurlProxySettings::Mode::Default :
         // For the proxy set by environment variable
-        if (!proxy.user().isEmpty())
+        if (!isEmpty(proxy.user()))
             curl_easy_setopt(m_handle, CURLOPT_PROXYUSERNAME, makeUTF8CString(proxy.user()).legacyCStringPointer());
-        if (!proxy.password().isEmpty())
+        if (!isEmpty(proxy.password()))
             curl_easy_setopt(m_handle, CURLOPT_PROXYPASSWORD, makeUTF8CString(proxy.password()).legacyCStringPointer());
         curl_easy_setopt(m_handle, CURLOPT_PROXYAUTH, proxy.authMethod());
         break;
@@ -707,7 +707,7 @@ void CurlHandle::enableConnectionOnly()
     curl_easy_setopt(m_handle, CURLOPT_HTTP_VERSION, CURL_HTTP_VERSION_1_1);
 }
 
-std::optional<String> CurlHandle::getProxyUrl()
+std::optional<RefPtr<StringImpl>> CurlHandle::getProxyUrl()
 {
     auto& proxy = CurlContext::singleton().proxySettings();
     if (proxy.mode() == CurlProxySettings::Mode::Default)
@@ -914,7 +914,7 @@ void CurlHandle::addExtraNetworkLoadMetrics(NetworkLoadMetrics& networkLoadMetri
     additionalMetrics->responseHeaderBytesReceived = responseHeaderSize;
 
     if (ip)
-        additionalMetrics->remoteAddress = port ? makeString(unsafeSpan(ip), ':', port) : String::fromLatin1(ip);
+        additionalMetrics->remoteAddress = port ? makeString(unsafeSpan(ip), ':', port) : StringImpl::fromLatin1(ip);
 
     if (m_tlsConnectionInfo) {
         additionalMetrics->tlsProtocol = m_tlsConnectionInfo->protocol;

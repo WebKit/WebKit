@@ -77,7 +77,7 @@ public:
     virtual bool isPresentationContextCoreAnimation() const { return false; }
     bool copyRenderBuffer(uint32_t, IOSurfaceRef, WebGPU::RenderBufferCopyColorSpace) override { return false; }
 
-    void setLabel(String&&) override { }
+    void setLabel(RefPtr<StringImpl>&&) override { }
     bool isValid() const override { return false; }
 protected:
     explicit PresentationContext();

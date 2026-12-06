@@ -168,7 +168,7 @@ void ScreenCaptureKitSharingSessionManager::selectWindowForCapture(uint32_t wind
     if (MockRealtimeMediaSourceCenter::mockRealtimeMediaSourceCenterEnabled()) {
         auto device = MockRealtimeMediaSourceCenter::tabForCapture();
         if (device)
-            m_pendingContentSelection = ScreenCaptureKitSelection::create(nullptr, String { device->persistentId() }, device->type(), WTF::move(stateChangeHandler));
+            m_pendingContentSelection = ScreenCaptureKitSelection::create(nullptr, RefPtr<StringImpl> { device->persistentId() }, device->type(), WTF::move(stateChangeHandler));
 
         completionHandler(WTF::move(device));
         return;
@@ -281,7 +281,7 @@ void ScreenCaptureKitSharingSessionManager::completeDeviceSelection(SCContentFil
 
         RetainPtr window = retainPtr(windows.get()[0]);
         auto deviceType = isTab == IsTab::Yes ? CaptureDevice::DeviceType::BrowserTab : CaptureDevice::DeviceType::Window;
-        device = CaptureDevice(String::number([window windowID]), deviceType, [window title], emptyString(), true);
+        device = CaptureDevice(makeString([window windowID]), deviceType, StringImpl::create([window title]).get(), emptyString(), true);
         break;
     }
     case SCShareableContentStyleDisplay: {
@@ -290,7 +290,7 @@ void ScreenCaptureKitSharingSessionManager::completeDeviceSelection(SCContentFil
         if (![displays count])
             return;
 
-        device = CaptureDevice(String::number(displays.get()[0].displayID), CaptureDevice::DeviceType::Screen, "Screen "_str, emptyString(), true);
+        device = CaptureDevice(makeString(displays.get()[0].displayID), CaptureDevice::DeviceType::Screen, "Screen "_str, emptyString(), true);
         break;
     }
     case SCShareableContentStyleNone:
@@ -304,7 +304,7 @@ void ScreenCaptureKitSharingSessionManager::completeDeviceSelection(SCContentFil
     device = CaptureDevice("1"_str, CaptureDevice::DeviceType::Screen, "Screen "_str, emptyString(), true);
 #endif
 
-    m_pendingContentSelection = ScreenCaptureKitSelection::create(contentFilter, String { device->persistentId() }, device->type(), WTF::move(stateChangeHandler));
+    m_pendingContentSelection = ScreenCaptureKitSelection::create(contentFilter, RefPtr<StringImpl> { device->persistentId() }, device->type(), WTF::move(stateChangeHandler));
 
     auto completionHandler = std::exchange(m_completionHandler, nullptr);
     completionHandler(device);
@@ -453,7 +453,7 @@ std::unique_ptr<ScreenCaptureKitSelection> ScreenCaptureKitSharingSessionManager
 {
     RELEASE_ASSERT(isMainThread());
 
-    if (!m_pendingContentSelection || m_pendingContentSelection->deviceID() != device.persistentId() || m_pendingContentSelection->deviceType() != device.type()) {
+    if (!m_pendingContentSelection || !equal(m_pendingContentSelection->deviceID(), device.persistentId()) || m_pendingContentSelection->deviceType() != device.type()) {
         RELEASE_LOG_ERROR(WebRTC, "ScreenCaptureKitSharingSessionManager::takeContentSelection - unknown capture device.");
         return { };
     }

@@ -76,7 +76,7 @@ WPEView* WebPageProxy::wpeView() const
 }
 #endif
 
-void WebPageProxy::bindAccessibilityTree(const String& plugID)
+void WebPageProxy::bindAccessibilityTree(StringImpl* plugID)
 {
     RefPtr pageClient = this->pageClient();
     if (!pageClient)

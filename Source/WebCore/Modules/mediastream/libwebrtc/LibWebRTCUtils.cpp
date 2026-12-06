@@ -120,7 +120,7 @@ NODELETE static inline RTCPriorityType fromWebRTCBitRatePriority(double priority
     return RTCPriorityType::High;
 }
 
-static String toFMTPLine(const webrtc::RtpCodec rtcCodec)
+static RefPtr<StringImpl> toFMTPLine(const webrtc::RtpCodec rtcCodec)
 {
     if (rtcCodec.parameters.empty())
         return { };
@@ -182,7 +182,7 @@ static inline RTCRtpEncodingParameters toRTCEncodingParameters(const webrtc::Rtp
 static inline webrtc::RtpCodec fromRTCRtpCodec(const RTCRtpCodec& codec, webrtc::MediaType type)
 {
     // FIXME: We should throw an OperationError exception.
-    if (codec.mimeType.length() < 7)
+    if (length(codec.mimeType) < 7)
         return { };
 
     webrtc::RtpCodec rtcCodec;
@@ -221,7 +221,7 @@ static inline webrtc::RtpEncodingParameters fromRTCEncodingParameters(const RTCR
     rtcParameters.rid = makeUTF8CString(parameters.rid).toStdString();
     if (parameters.scaleResolutionDownBy)
         rtcParameters.scale_resolution_down_by = parameters.scaleResolutionDownBy;
-    if (!parameters.scalabilityMode.isNull())
+    if (parameters.scalabilityMode)
         rtcParameters.scalability_mode = makeUTF8CString(parameters.scalabilityMode).toStdString();
 
     rtcParameters.bitrate_priority = toWebRTCBitRatePriority(parameters.priority);
@@ -358,7 +358,7 @@ void updateRTCRtpSendParameters(const RTCRtpSendParameters& parameters, webrtc::
 
     if (parameters.rtcp.reducedSize)
         rtcParameters.rtcp.reduced_size = *parameters.rtcp.reducedSize;
-    if (!parameters.rtcp.cname.isNull())
+    if (parameters.rtcp.cname)
         rtcParameters.rtcp.cname = makeUTF8CString(parameters.rtcp.cname).toStdString();
 }
 
@@ -439,7 +439,7 @@ Exception toException(const webrtc::RTCError& error)
 {
     ASSERT(!error.ok());
 
-    return Exception { toExceptionCode(error.type()), String::fromLatin1(error.message()) };
+    return Exception { toExceptionCode(error.type()), StringImpl::fromLatin1(error.message()) };
 }
 
 NODELETE static inline RTCIceComponent toRTCIceComponent(int component)
@@ -534,7 +534,7 @@ RefPtr<RTCError> toRTCError(const webrtc::RTCError& rtcError)
     auto detail = toRTCErrorDetailType(rtcError.error_detail());
     if (!detail)
         return nullptr;
-    return RTCError::create(*detail, String::fromLatin1(rtcError.message()));
+    return RTCError::create(*detail, StringImpl::fromLatin1(rtcError.message()));
 }
 
 webrtc::VideoTrackInterface::ContentHint toWebRTCContentHint(MediaStreamTrackHintValue value)

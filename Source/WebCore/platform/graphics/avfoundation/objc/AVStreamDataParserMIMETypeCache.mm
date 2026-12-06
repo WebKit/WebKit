@@ -64,7 +64,7 @@ bool AVStreamDataParserMIMETypeCache::isAvailable() const
 #endif
 }
 
-MediaPlayerEnums::SupportsType AVStreamDataParserMIMETypeCache::canDecodeType(const String& type)
+MediaPlayerEnums::SupportsType AVStreamDataParserMIMETypeCache::canDecodeType(StringImpl* _Nullable type)
 {
     if (isAvailable())
         return MIMETypeCache::canDecodeType(type);
@@ -76,7 +76,7 @@ MediaPlayerEnums::SupportsType AVStreamDataParserMIMETypeCache::canDecodeType(co
     return MediaPlayerEnums::SupportsType::IsNotSupported;
 }
 
-HashSet<String> AVStreamDataParserMIMETypeCache::supportedTypes()
+HashSet<RefPtr<StringImpl>> AVStreamDataParserMIMETypeCache::supportedTypes()
 {
     if (isAvailable())
         return MIMETypeCache::supportedTypes();
@@ -94,7 +94,7 @@ bool AVStreamDataParserMIMETypeCache::canDecodeExtendedType(const MIMEType& mime
     ASSERT(isAvailable());
 
     if ([PAL::getAVStreamDataParserClassSingleton() respondsToSelector:@selector(canParseExtendedMIMEType:)]) {
-        if ([PAL::getAVStreamDataParserClassSingleton() canParseExtendedMIMEType:mimeType.serialize().createNSString().get()])
+        if ([PAL::getAVStreamDataParserClassSingleton() canParseExtendedMIMEType:createNSString(mimeType.serialize()).get()])
             return true;
         return hasPlatformStrategies() && platformStrategies()->mediaStrategy()->canDecodeExtendedType(PlatformMediaDecodingType::MediaSource, mimeType);
     }
@@ -117,14 +117,14 @@ bool AVStreamDataParserMIMETypeCache::canDecodeExtendedType(const MIMEType& mime
     return false;
 }
 
-void AVStreamDataParserMIMETypeCache::initializeCache(HashSet<String>& cache)
+void AVStreamDataParserMIMETypeCache::initializeCache(HashSet<RefPtr<StringImpl>>& cache)
 {
 #if ENABLE(VIDEO) && USE(AVFOUNDATION)
     if (!isAvailable())
         return;
 
     for (NSString* type in [PAL::getAVStreamDataParserClassSingleton() audiovisualMIMETypes])
-        cache.add(type);
+        cache.add(StringImpl::create(type));
 #endif
 }
 

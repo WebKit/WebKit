@@ -100,25 +100,25 @@ bool AVAssetMIMETypeCache::canDecodeExtendedType(const MIMEType& mimeType)
 #if ENABLE(VIDEO) && USE(AVFOUNDATION)
 #if ENABLE(OPUS)
     // Disclaim support for 'opus' if multi-channel decode is not available.
-    if ((mimeType.essence() == "video/mp4"_s || mimeType.essence() == "audio/mp4"_s)
-        && mimeType.codecs().contains("opus"_s) && !isMultichannelOpusAvailable())
+    if ((equal(mimeType.essence(), "video/mp4"_s) || equal(mimeType.essence(), "audio/mp4"_s))
+        && mimeType.codecs().containsIf([&](auto& item) { return equal(item, "opus"_s); }) && !isMultichannelOpusAvailable())
         return false;
 #endif
 
     // Some platforms will disclaim support for 'flac', and only support the MP4RA registered `fLaC`
     // codec string for flac, so convert the former to the latter before querying.
-    if ((mimeType.essence() == "video/mp4"_s || mimeType.essence() == "audio/mp4"_s)
-        && mimeType.codecs().contains("flac"_s))
+    if ((equal(mimeType.essence(), "video/mp4"_s) || equal(mimeType.essence(), "audio/mp4"_s))
+        && mimeType.codecs().containsIf([&](auto& item) { return equal(item, "flac"_s); }))
         serializedMIMEType = makeStringByReplacingAll(serializedMIMEType, "flac"_s, "fLaC"_s);
 
     ASSERT(isAvailable());
 
     if (PAL::canLoad_AVFoundation_AVURLAssetExtendedMIMETypePlayabilityTreatPlaylistMIMETypesAsISOBMFFMediaDataContainersKey()) {
-        if ([PAL::getAVURLAssetClassSingleton() isPlayableExtendedMIMEType:serializedMIMEType.createNSString().get() options:@{ AVURLAssetExtendedMIMETypePlayabilityTreatPlaylistMIMETypesAsISOBMFFMediaDataContainersKey: @YES }])
+        if ([PAL::getAVURLAssetClassSingleton() isPlayableExtendedMIMEType:createNSString(serializedMIMEType).get() options:@{ AVURLAssetExtendedMIMETypePlayabilityTreatPlaylistMIMETypesAsISOBMFFMediaDataContainersKey: @YES }])
             return true;
     } else
 
-    if ([PAL::getAVURLAssetClassSingleton() isPlayableExtendedMIMEType:serializedMIMEType.createNSString().get()])
+    if ([PAL::getAVURLAssetClassSingleton() isPlayableExtendedMIMEType:createNSString(serializedMIMEType).get()])
         return true;
 
 #endif // ENABLE(VIDEO) && USE(AVFOUNDATION)
@@ -126,9 +126,9 @@ bool AVAssetMIMETypeCache::canDecodeExtendedType(const MIMEType& mimeType)
     return false;
 }
 
-bool AVAssetMIMETypeCache::isUnsupportedContainerType(const String& type)
+bool AVAssetMIMETypeCache::isUnsupportedContainerType(StringImpl* type)
 {
-    if (type.isEmpty())
+    if (WTF::isEmpty(type))
         return false;
 
     // AVFoundation will return non-video MIME types which it claims to support, but which we
@@ -178,21 +178,21 @@ bool AVAssetMIMETypeCache::isStaticContainerType(StringView type)
     return staticContainerTypesSet.contains(type);
 }
 
-void AVAssetMIMETypeCache::addSupportedTypes(const Vector<String>& types)
+void AVAssetMIMETypeCache::addSupportedTypes(const Vector<RefPtr<StringImpl>>& types)
 {
     MIMETypeCache::addSupportedTypes(types);
     if (m_cacheTypeCallback)
         m_cacheTypeCallback(types);
 }
 
-void AVAssetMIMETypeCache::initializeCache(HashSet<String>& cache)
+void AVAssetMIMETypeCache::initializeCache(HashSet<RefPtr<StringImpl>>& cache)
 {
 #if ENABLE(VIDEO) && USE(AVFOUNDATION)
     if (!isAvailable())
         return;
 
     for (NSString *type in [PAL::getAVURLAssetClassSingleton() audiovisualMIMETypes])
-        cache.add(type);
+        cache.add(StringImpl::create(type));
 
     if (m_cacheTypeCallback)
         m_cacheTypeCallback(copyToVector(cache));

@@ -31,9 +31,9 @@
 
 namespace WebCore {
 
-bool mimeTypeMeetsContainerAndCodecTypeRequirements(const MIMEType& mimeType, const std::optional<Vector<String>>& allowedMediaContainerTypes, const std::optional<Vector<String>>& allowedMediaCodecTypes)
+bool mimeTypeMeetsContainerAndCodecTypeRequirements(const MIMEType& mimeType, const std::optional<Vector<RefPtr<StringImpl>>>& allowedMediaContainerTypes, const std::optional<Vector<RefPtr<StringImpl>>>& allowedMediaCodecTypes)
 {
-    if (allowedMediaContainerTypes && !allowedMediaContainerTypes->contains(mimeType.essence()))
+    if (allowedMediaContainerTypes && !allowedMediaContainerTypes->containsIf([&](auto& item) { return equal(item, mimeType.essence()); }))
         return false;
 
     if (!allowedMediaCodecTypes)
@@ -41,7 +41,7 @@ bool mimeTypeMeetsContainerAndCodecTypeRequirements(const MIMEType& mimeType, co
 
     return std::ranges::all_of(mimeType.codecs(), [&](auto& codec) {
         return std::ranges::any_of(*allowedMediaCodecTypes, [&](auto& allowedCodec) {
-            return codec.startsWith(allowedCodec);
+            return startsWith(codec, allowedCodec);
         });
     });
 }

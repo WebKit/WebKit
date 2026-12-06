@@ -43,7 +43,7 @@ URL::URL(GUri* uri)
     }
 
     GUniquePtr<char> uriString(g_uri_to_string(uri));
-    URLParser parser(String::fromUTF8(uriString.get()));
+    URLParser parser(StringImpl::fromUTF8(uriString.get()));
     *this = parser.result();
 }
 

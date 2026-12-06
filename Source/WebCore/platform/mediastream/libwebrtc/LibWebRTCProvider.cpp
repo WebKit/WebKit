@@ -276,7 +276,7 @@ void LibWebRTCProvider::disableNonLocalhostConnections()
     m_disableNonLocalhostConnections = true;
 }
 
-std::unique_ptr<LibWebRTCProvider::SuspendableSocketFactory> LibWebRTCProvider::createSocketFactory(String&& /* userAgent */, ScriptExecutionContextIdentifier, bool /* isFirstParty */, RegistrableDomain&&, bool)
+std::unique_ptr<LibWebRTCProvider::SuspendableSocketFactory> LibWebRTCProvider::createSocketFactory(RefPtr<StringImpl>&& /* userAgent */, ScriptExecutionContextIdentifier, bool /* isFirstParty */, RegistrableDomain&&, bool)
 {
     return nullptr;
 }
@@ -467,11 +467,11 @@ void LibWebRTCProvider::prepareCertificateGenerator(Function<void(webrtc::RTCCer
     });
 }
 
-static inline std::optional<webrtc::MediaType> typeFromKind(const String& kind)
+static inline std::optional<webrtc::MediaType> typeFromKind(StringImpl* kind)
 {
-    if (kind == "audio"_s)
+    if (equal(kind, "audio"_s))
         return webrtc::MediaType::AUDIO;
-    if (kind == "video"_s)
+    if (equal(kind, "video"_s))
         return webrtc::MediaType::VIDEO;
     return { };
 }
@@ -487,7 +487,7 @@ static inline RTCRtpCapabilities toRTCRtpCapabilities(const webrtc::RtpCapabilit
             sdpFmtpLineBuilder.append(hasParameter ? ";"_s : ""_s, std::span(parameter.first), '=', std::span(parameter.second));
             hasParameter = true;
         }
-        String sdpFmtpLine;
+        RefPtr<StringImpl> sdpFmtpLine;
         if (sdpFmtpLineBuilder.length())
             sdpFmtpLine = sdpFmtpLineBuilder.toString();
         return RTCRtpCodec { fromStdString(codec.mime_type()), static_cast<uint32_t>(codec.clock_rate ? *codec.clock_rate : 0), codec.num_channels, WTF::move(sdpFmtpLine) };
@@ -501,7 +501,7 @@ static inline RTCRtpCapabilities toRTCRtpCapabilities(const webrtc::RtpCapabilit
     return capabilities;
 }
 
-std::optional<RTCRtpCapabilities> LibWebRTCProvider::receiverCapabilities(const String& kind)
+std::optional<RTCRtpCapabilities> LibWebRTCProvider::receiverCapabilities(StringImpl* kind)
 {
     auto mediaType = typeFromKind(kind);
     if (!mediaType)
@@ -539,7 +539,7 @@ void LibWebRTCProvider::initializeVideoDecodingCapabilities()
         m_videoDecodingCapabilities = toRTCRtpCapabilities(factory->GetRtpReceiverCapabilities(webrtc::MediaType::VIDEO));
 }
 
-std::optional<RTCRtpCapabilities> LibWebRTCProvider::senderCapabilities(const String& kind)
+std::optional<RTCRtpCapabilities> LibWebRTCProvider::senderCapabilities(StringImpl* kind)
 {
     auto mediaType = typeFromKind(kind);
     if (!mediaType)
@@ -581,10 +581,10 @@ std::optional<PlatformMediaCapabilitiesDecodingInfo> LibWebRTCProvider::videoDec
     PlatformMediaCapabilitiesDecodingInfo info;
     auto mimeType = MIMEType::parse(configuration.contentType);
     auto& containerType = mimeType ? mimeType->essence() : emptyString();
-    if (containerType == "video/vp8"_s) {
+    if (equal(containerType, "video/vp8"_s)) {
         info.powerEfficient = false;
         info.smooth = isVPSoftwareDecoderSmooth(configuration);
-    } else if (containerType == "video/vp9"_s) {
+    } else if (equal(containerType, "video/vp9"_s)) {
         auto decodingInfo = computeVPParameters(configuration);
         if (decodingInfo && !decodingInfo->supported && isSupportingVP9HardwareDecoder()) {
             info.supported = false;
@@ -592,9 +592,9 @@ std::optional<PlatformMediaCapabilitiesDecodingInfo> LibWebRTCProvider::videoDec
         }
         info.powerEfficient = decodingInfo ? decodingInfo->powerEfficient : isSupportingVP9HardwareDecoder();
         info.smooth = decodingInfo ? decodingInfo->smooth : isVPSoftwareDecoderSmooth(configuration);
-    } else if (containerType == "video/h264"_s || containerType == "video/h265"_s)
+    } else if (equal(containerType, "video/h264"_s) || equal(containerType, "video/h265"_s))
         info.powerEfficient = info.smooth = true;
-    else if (containerType == "video/av1"_s)
+    else if (equal(containerType, "video/av1"_s))
         info.powerEfficient = info.smooth = isSupportingAV1HardwareDecoder();
 
     info.supported = true;
@@ -606,13 +606,13 @@ std::optional<PlatformMediaCapabilitiesEncodingInfo> LibWebRTCProvider::videoEnc
     PlatformMediaCapabilitiesEncodingInfo info;
     auto mimeType = MIMEType::parse(configuration.contentType);
     auto& containerType = mimeType ? mimeType->essence() : emptyString();
-    if (containerType == "video/vp8"_s || containerType == "video/vp9"_s)
+    if (equal(containerType, "video/vp8"_s) || equal(containerType, "video/vp9"_s))
         info.powerEfficient = info.smooth = isVPXEncoderSmooth(configuration);
-    else if (containerType == "video/h264"_s)
+    else if (equal(containerType, "video/h264"_s))
         info.powerEfficient = info.smooth = isH264EncoderSmooth(configuration);
-    else if (containerType == "video/h265"_s)
+    else if (equal(containerType, "video/h265"_s))
         info.powerEfficient = info.smooth = true;
-    else if (containerType == "video/av1"_s)
+    else if (equal(containerType, "video/av1"_s))
         info.powerEfficient = info.smooth = false;
 
     info.supported = true;

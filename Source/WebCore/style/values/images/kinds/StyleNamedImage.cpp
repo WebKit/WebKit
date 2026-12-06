@@ -79,7 +79,7 @@ void NamedImage::load(CachedResourceLoader&, const ResourceLoaderOptions&)
 {
 }
 
-NODELETE static WTF::String adjustNamedImage(const RenderElement& renderer, const AtomString& name)
+NODELETE static RefPtr<StringImpl> adjustNamedImage(const RenderElement& renderer, AtomStringImpl* name)
 {
 #if ENABLE(ADAPTIVE_DARK_MODE)
     return AXCustomColorModeController::adjustNamedImage(renderer, name);

@@ -36,14 +36,14 @@ namespace WebKit {
 
 void installBreakpadExceptionHandler()
 {
-    static String breakpadMinidumpDir = String::fromUTF8(getenv("BREAKPAD_MINIDUMP_DIR"));
+    static RefPtr<StringImpl> breakpadMinidumpDir = StringImpl::fromUTF8(getenv("BREAKPAD_MINIDUMP_DIR"));
 
 #ifdef BREAKPAD_MINIDUMP_DIR
-    if (breakpadMinidumpDir.isEmpty())
-        breakpadMinidumpDir = String::fromUTF8(BREAKPAD_MINIDUMP_DIR);
+    if (isEmpty(breakpadMinidumpDir))
+        breakpadMinidumpDir = StringImpl::fromUTF8(BREAKPAD_MINIDUMP_DIR);
 #endif
 
-    if (breakpadMinidumpDir.isEmpty())
+    if (isEmpty(breakpadMinidumpDir))
         return;
 
     if (FileSystem::fileType(breakpadMinidumpDir) != FileSystem::FileType::Directory) {

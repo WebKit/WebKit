@@ -230,7 +230,7 @@ void RemoteInspector::sendAutomaticInspectionCandidateMessage(TargetID)
     // FIXME: Implement automatic inspection.
 }
 
-void RemoteInspector::sendMessageToRemote(TargetID targetIdentifier, const String& message)
+void RemoteInspector::sendMessageToRemote(TargetID targetIdentifier, StringImpl* message)
 {
     Locker locker { m_mutex };
     if (!m_socketConnection)
@@ -259,7 +259,7 @@ void RemoteInspector::receivedDataMessage(TargetID targetIdentifier, const char*
         if (!connectionToTarget)
             return;
     }
-    connectionToTarget->sendMessageToTarget(String::fromUTF8(message));
+    connectionToTarget->sendMessageToTarget(StringImpl::fromUTF8(message));
 }
 
 void RemoteInspector::receivedCloseMessage(TargetID targetIdentifier)
@@ -308,7 +308,7 @@ void RemoteInspector::setup(TargetID targetIdentifier)
 void RemoteInspector::sendMessageToTarget(TargetID targetIdentifier, const char* message)
 {
     if (RefPtr connectionToTarget = m_targetConnectionMap.get(targetIdentifier))
-        connectionToTarget->sendMessageToTarget(String::fromUTF8(message));
+        connectionToTarget->sendMessageToTarget(StringImpl::fromUTF8(message));
 }
 
 void RemoteInspector::requestAutomationSession(const char* sessionID, const Client::SessionCapabilities& capabilities)
@@ -322,7 +322,7 @@ void RemoteInspector::requestAutomationSession(const char* sessionID, const Clie
     if (!sessionID || !sessionID[0])
         return;
 
-    m_client->requestAutomationSession(String::fromUTF8(sessionID), capabilities);
+    m_client->requestAutomationSession(StringImpl::fromUTF8(sessionID), capabilities);
     updateClientCapabilities();
 }
 

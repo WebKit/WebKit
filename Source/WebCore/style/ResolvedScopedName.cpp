@@ -30,9 +30,15 @@
 
 namespace WebCore::Style {
 
-ResolvedScopedName::ResolvedScopedName(const AtomString& name, ScopeIdentifier scopeIdentifier)
+ResolvedScopedName::ResolvedScopedName(AtomStringImpl* name, ScopeIdentifier scopeIdentifier)
     : m_name(name)
     , m_scopeIdentifier(scopeIdentifier)
+{
+}
+
+ResolvedScopedName::ResolvedScopedName(WTF::HashTableDeletedValueType nameDeleted, WTF::HashTableDeletedValueType scopeIdentifierDeleted)
+    : m_name(nameDeleted)
+    , m_scopeIdentifier(scopeIdentifierDeleted)
 {
 }
 

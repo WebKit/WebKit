@@ -60,7 +60,7 @@ private:
     bool containsCurrentColor() const final { return false; }
     bool canDrawAtSize(const RenderElement&, const FloatSize&) const final;
 
-    Vector<WTF::String> paintArguments() const;
+    Vector<RefPtr<StringImpl>> paintArguments() const;
     ImageDrawResult paint(GraphicsContext&, const RenderElement&, FloatSize) const;
 
     CustomIdent m_name;

@@ -88,9 +88,9 @@ public:
     }
 
 private:
-    String sessionIdentifier() const override
+    RefPtr<StringImpl> sessionIdentifier() const override
     {
-        return String { m_session->priv->id };
+        return StringImpl::fromUTF8(m_session->priv->id.span());
     }
 
     void didDisconnectFromRemote(WebAutomationSession&) override
@@ -159,7 +159,7 @@ private:
         webkitWebViewAcceptCurrentScriptDialog(webView);
     }
 
-    std::optional<String> messageOfCurrentJavaScriptDialogOnPage(WebAutomationSession&, WebPageProxy& page) override
+    std::optional<RefPtr<StringImpl>> messageOfCurrentJavaScriptDialogOnPage(WebAutomationSession&, WebPageProxy& page) override
     {
         auto* webView = webkitWebContextGetWebViewForPage(m_session->priv->webContext, &page);
         if (!webView)
@@ -167,7 +167,7 @@ private:
         return webkitWebViewGetCurrentScriptDialogMessage(webView);
     }
 
-    void setUserInputForCurrentJavaScriptPromptOnPage(WebAutomationSession&, WebPageProxy& page, const String& userInput) override
+    void setUserInputForCurrentJavaScriptPromptOnPage(WebAutomationSession&, WebPageProxy& page, StringImpl* userInput) override
     {
         auto* webView = webkitWebContextGetWebViewForPage(m_session->priv->webContext, &page);
         if (!webView)
@@ -250,7 +250,7 @@ static void webkitAutomationSessionConstructed(GObject* object)
     G_OBJECT_CLASS(webkit_automation_session_parent_class)->constructed(object);
 
     session->priv->session = adoptRef(new WebAutomationSession());
-    session->priv->session->setSessionIdentifier(String { session->priv->id });
+    session->priv->session->setSessionIdentifier(StringImpl::fromUTF8(session->priv->id.span()).get());
     session->priv->session->setClient(makeUnique<AutomationSessionClient>(session));
 }
 
@@ -347,14 +347,14 @@ static void webkit_automation_session_class_init(WebKitAutomationSessionClass* s
 #if ENABLE(REMOTE_INSPECTOR)
 static WebKitNetworkProxyMode parseProxyCapabilities(const Inspector::RemoteInspector::Client::SessionCapabilities::Proxy& proxy, WebKitNetworkProxySettings** settings)
 {
-    if (proxy.type == "system"_s || proxy.type == "autodetect"_s)
+    if (equal(proxy.type, "system"_s) || equal(proxy.type, "autodetect"_s))
         return WEBKIT_NETWORK_PROXY_MODE_DEFAULT;
 
-    if (proxy.type == "direct"_s)
+    if (equal(proxy.type, "direct"_s))
         return WEBKIT_NETWORK_PROXY_MODE_NO_PROXY;
 
     if (!proxy.ignoreAddressList.isEmpty()) {
-        auto ignoreAddressListUTF8 = WTF::map(proxy.ignoreAddressList, [](const String& ignoreAddress) {
+        auto ignoreAddressListUTF8 = WTF::map(proxy.ignoreAddressList, [](StringImpl* ignoreAddress) {
             return makeUTF8CString(ignoreAddress);
         });
         Vector<const char*> ignoreAddressList(ReserveCapacityTag { }, ignoreAddressListUTF8.size() + 1);
@@ -377,7 +377,7 @@ static WebKitNetworkProxyMode parseProxyCapabilities(const Inspector::RemoteInsp
     return WEBKIT_NETWORK_PROXY_MODE_CUSTOM;
 }
 
-WebKitAutomationSession* webkitAutomationSessionCreate(WebKitWebContext* webContext, const String& sessionID, const Inspector::RemoteInspector::Client::SessionCapabilities& capabilities)
+WebKitAutomationSession* webkitAutomationSessionCreate(WebKitWebContext* webContext, StringImpl* sessionID, const Inspector::RemoteInspector::Client::SessionCapabilities& capabilities)
 {
     auto* session = WEBKIT_AUTOMATION_SESSION(gObjectNew(WEBKIT_TYPE_AUTOMATION_SESSION, "id", makeUTF8CString(sessionID)));
     session->priv->webContext = webContext;
@@ -404,7 +404,7 @@ WebKitAutomationSession* webkitAutomationSessionCreate(WebKitWebContext* webCont
         }
     }
     if (capabilities.proxy) {
-        if (capabilities.proxy->type == "pac"_s) {
+        if (equal(capabilities.proxy->type, "pac"_s)) {
             // FIXME: expose pac proxy in public API.
             auto settings = WebCore::SoupNetworkProxySettings(WebCore::SoupNetworkProxySettings::Mode::Auto);
             if (capabilities.proxy->autoconfigURL)
@@ -438,15 +438,15 @@ WebAutomationSession& webkitAutomationSessionGetSession(WebKitAutomationSession*
     return *session->priv->session;
 }
 
-String webkitAutomationSessionGetBrowserName(WebKitAutomationSession* session)
+RefPtr<StringImpl> webkitAutomationSessionGetBrowserName(WebKitAutomationSession* session)
 {
     if (session->priv->applicationInfo)
-        return String::fromUTF8(webkit_application_info_get_name(session->priv->applicationInfo));
+        return StringImpl::fromUTF8(webkit_application_info_get_name(session->priv->applicationInfo));
 
-    return String::fromUTF8(g_get_prgname());
+    return StringImpl::fromUTF8(g_get_prgname());
 }
 
-String webkitAutomationSessionGetBrowserVersion(WebKitAutomationSession* session)
+RefPtr<StringImpl> webkitAutomationSessionGetBrowserVersion(WebKitAutomationSession* session)
 {
     if (!session->priv->applicationInfo)
         return { };
@@ -455,7 +455,7 @@ String webkitAutomationSessionGetBrowserVersion(WebKitAutomationSession* session
     webkit_application_info_get_version(session->priv->applicationInfo, &major, &minor, &micro);
 
     if (!micro && !minor)
-        return String::number(major);
+        return makeString(major);
 
     if (!micro)
         return makeString(major, '.', minor);

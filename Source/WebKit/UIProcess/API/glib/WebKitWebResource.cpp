@@ -381,7 +381,7 @@ void webkit_web_resource_get_data(WebKitWebResource* resource, GCancellable* can
             resourceDataCallback(data, task.get());
         });
     else {
-        String url { resource->priv->uri };
+        RefPtr<StringImpl> url = StringImpl::create(resource->priv->uri.span());
         resource->priv->frame->getResourceData(API::URL::create(url).ptr(), [task = WTF::move(task)](API::Data* data) {
             resourceDataCallback(data, task.get());
         });

@@ -397,7 +397,7 @@ SUPPRESS_ASAN void VMInspector::dumpRegisters(CallFrame* callFrame)
         
         while (it < startOfVars) {
             JSValue v = it->jsValue();
-            String name = codeBlock->nameForRegister(VirtualRegister(registerNumber));
+            RefPtr<StringImpl> name = codeBlock->nameForRegister(VirtualRegister(registerNumber));
             SAFE_DATALOGF("% 4d  %-16s : %10p  0x%llx %s\n", registerNumber++, makeLossyASCIICString(name), it++, (long long)JSValue::encode(v), valueAsString(v));
         }
         
@@ -409,7 +409,7 @@ SUPPRESS_ASAN void VMInspector::dumpRegisters(CallFrame* callFrame)
         
         while (it < endOfCalleeSaves) {
             JSValue v = it->jsValue();
-            String name = codeBlock->nameForRegister(VirtualRegister(registerNumber));
+            RefPtr<StringImpl> name = codeBlock->nameForRegister(VirtualRegister(registerNumber));
             SAFE_DATALOGF("% 4d  %-16s : %10p  0x%llx %s\n", registerNumber++, makeLossyASCIICString(name), it++, (long long)JSValue::encode(v), valueAsString(v));
         }
         
@@ -449,7 +449,7 @@ SUPPRESS_ASAN void VMInspector::dumpRegisters(CallFrame* callFrame)
     const Register* bottom = callFrame->registers() + (CallFrameSlot::thisArgument + callFrame->argumentCount());
     while (it <= bottom) {
         JSValue v = it->jsValue();
-        String name = codeBlock ? codeBlock->nameForRegister(VirtualRegister(registerNumber)) : emptyString();
+        RefPtr<StringImpl> name = codeBlock ? codeBlock->nameForRegister(VirtualRegister(registerNumber)) : emptyString();
         SAFE_DATALOGF("% 4d  %-16s : %10p  0x%llx %s\n", registerNumber++, makeLossyASCIICString(name), it++, (long long)JSValue::encode(v), valueAsString(v));
     }
     

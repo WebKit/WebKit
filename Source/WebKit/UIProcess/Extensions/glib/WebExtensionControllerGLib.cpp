@@ -31,37 +31,37 @@ void WebExtensionController::initializePlatform()
     notImplemented();
 }
 
-void WebExtensionController::testResult(bool, String&&, const String&, unsigned)
+void WebExtensionController::testResult(bool, RefPtr<StringImpl>&&, StringImpl*, unsigned)
 {
     notImplemented();
 }
 
-void WebExtensionController::testEqual(bool, const String&, const String&, String&&, const String&, unsigned)
+void WebExtensionController::testEqual(bool, StringImpl*, StringImpl*, RefPtr<StringImpl>&&, StringImpl*, unsigned)
 {
     notImplemented();
 }
 
-void WebExtensionController::testLogMessage(String&&, const String&, unsigned)
+void WebExtensionController::testLogMessage(RefPtr<StringImpl>&&, StringImpl*, unsigned)
 {
     notImplemented();
 }
 
-void WebExtensionController::testSentMessage(const String&, const String&, const String&, unsigned)
+void WebExtensionController::testSentMessage(StringImpl*, StringImpl*, StringImpl*, unsigned)
 {
     notImplemented();
 }
 
-void WebExtensionController::testAdded(const String&, const String&, unsigned)
+void WebExtensionController::testAdded(StringImpl*, StringImpl*, unsigned)
 {
     notImplemented();
 }
 
-void WebExtensionController::testStarted(const String&, const String&, unsigned)
+void WebExtensionController::testStarted(StringImpl*, StringImpl*, unsigned)
 {
     notImplemented();
 }
 
-void WebExtensionController::testFinished(String&&, bool, String&&, const String&, unsigned)
+void WebExtensionController::testFinished(RefPtr<StringImpl>&&, bool, RefPtr<StringImpl>&&, StringImpl*, unsigned)
 {
     notImplemented();
 }

@@ -54,12 +54,6 @@ struct RegExpKey {
     {
     }
 
-    RegExpKey(OptionSet<Yarr::Flags> flags, const String& pattern)
-        : flagsValue(flags)
-        , pattern(pattern.impl())
-    {
-    }
-
     RegExpKey(OptionSet<Yarr::Flags> flags, RefPtr<StringImpl>&& pattern)
         : flagsValue(flags)
         , pattern(WTF::move(pattern))

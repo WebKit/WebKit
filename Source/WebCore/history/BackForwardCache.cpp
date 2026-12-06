@@ -72,12 +72,12 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(BackForwardCache);
 
 #define PCLOG(...) LOG(BackForwardCache, "%*s%s", indentLevel*4, "", makeUTF8CString(makeString(__VA_ARGS__)))
 
-static inline void logBackForwardCacheFailureDiagnosticMessage(DiagnosticLoggingClient& client, const String& reason)
+static inline void logBackForwardCacheFailureDiagnosticMessage(DiagnosticLoggingClient& client, StringImpl* reason)
 {
     client.logDiagnosticMessage(DiagnosticLoggingKeys::backForwardCacheFailureKey(), reason, ShouldSample::No);
 }
 
-static inline void logBackForwardCacheFailureDiagnosticMessage(Page* page, const String& reason)
+static inline void logBackForwardCacheFailureDiagnosticMessage(Page* page, StringImpl* reason)
 {
     if (!page)
         return;
@@ -466,7 +466,7 @@ void BackForwardCache::markPagesForCaptionPreferencesChanged()
 }
 #endif
 
-static String pruningReasonToDiagnosticLoggingKey(PruningReason pruningReason)
+static RefPtr<StringImpl> pruningReasonToDiagnosticLoggingKey(PruningReason pruningReason)
 {
     switch (pruningReason) {
     case PruningReason::MemoryPressure:

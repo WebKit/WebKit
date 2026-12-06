@@ -80,8 +80,8 @@ public:
     // processes. An empty string clears it.
     enum class EmulatedMediaRelay : bool { No, Yes };
     virtual bool ownsEmulatedMedia() const { return false; }
-    virtual String emulatedMedia() const { return { }; }
-    virtual void setEmulatedMedia(const String&, EmulatedMediaRelay) { }
+    virtual RefPtr<StringImpl> emulatedMedia() const { return { }; }
+    virtual void setEmulatedMedia(StringImpl*, EmulatedMediaRelay) { }
     virtual void showPaintRect(const FloatRect&) { }
     // Frame-aware variant: draw the paint rect scoped to a specific local root frame (Site Isolation
     // per-frame overlays). Defaults to the frame-less version for clients that don't distinguish frames.

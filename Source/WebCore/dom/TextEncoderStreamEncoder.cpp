@@ -32,9 +32,9 @@
 
 namespace WebCore {
 
-RefPtr<Uint8Array> TextEncoderStreamEncoder::encode(const String& input)
+RefPtr<Uint8Array> TextEncoderStreamEncoder::encode(StringImpl* input)
 {
-    if (input.isEmpty())
+    if (isEmpty(input))
         return nullptr;
 
     // https://encoding.spec.whatwg.org/#convert-code-unit-to-scalar-value

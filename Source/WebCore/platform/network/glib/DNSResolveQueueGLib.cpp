@@ -87,7 +87,7 @@ void DNSResolveQueueGLib::updateIsUsingProxy()
     g_proxy_resolver_lookup_async(resolver, "https://example.com/", nullptr, proxyResolvedForHttpsUriCallback, &m_isUsingProxy);
 }
 
-void DNSResolveQueueGLib::platformResolve(const String& hostname)
+void DNSResolveQueueGLib::platformResolve(StringImpl* hostname)
 {
     ASSERT(isMainThread());
 
@@ -100,7 +100,7 @@ void DNSResolveQueueGLib::platformResolve(const String& hostname)
 }
 
 IGNORE_CLANG_WARNINGS_BEGIN("unsafe-buffer-usage-in-libc-call")
-void DNSResolveQueueGLib::resolve(const String& hostname, uint64_t identifier, DNSCompletionHandler&& completionHandler)
+void DNSResolveQueueGLib::resolve(StringImpl* hostname, uint64_t identifier, DNSCompletionHandler&& completionHandler)
 {
     ASSERT(isMainThread());
 

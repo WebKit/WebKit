@@ -50,7 +50,7 @@ bool SVGPathParser::parseToByteStream(SVGPathSource& source, SVGPathByteStream& 
     return result;
 }
 
-bool SVGPathParser::parseToString(SVGPathSource& source, String& result, PathParsingMode mode, bool checkForInitialMoveTo)
+bool SVGPathParser::parseToString(SVGPathSource& source, RefPtr<StringImpl>& result, PathParsingMode mode, bool checkForInitialMoveTo)
 {
     auto builder = makeUniqueRef<SVGPathStringBuilder>();
     SVGPathParser parser(builder, source, mode);

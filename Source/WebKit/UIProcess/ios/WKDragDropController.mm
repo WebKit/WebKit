@@ -537,10 +537,10 @@ static NSArray<NSItemProvider *> *extractItemProvidersFromDropSession(id<UIDropS
     RetainPtr<NSString> utiType;
     RetainPtr<NSString> fileName;
     RefPtr attachment = protect(_page)->attachmentForIdentifier(info.attachmentIdentifier);
-    RetainPtr attachmentIdentifier = info.attachmentIdentifier.createNSString();
+    RetainPtr attachmentIdentifier = createNSString(info.attachmentIdentifier);
     if (attachment) {
-        utiType = attachment->utiType().createNSString();
-        fileName = attachment->fileName().createNSString();
+        utiType = createNSString(attachment->utiType());
+        fileName = createNSString(attachment->fileName());
     }
 
     RetainPtr registrationList = adoptNS([[WebItemProviderRegistrationInfoList alloc] init]);
@@ -549,7 +549,7 @@ static NSArray<NSItemProvider *> *extractItemProvidersFromDropSession(id<UIDropS
         [registrationList setSuggestedName:fileName.get()];
     for (size_t index = 0; index < info.additionalTypesAndData.size(); ++index) {
         auto nsData = protect(info.additionalTypesAndData[index].second)->createNSData();
-        [registrationList addData:nsData.get() forType:info.additionalTypesAndData[index].first.createNSString().get()];
+        [registrationList addData:nsData.get() forType:createNSString(info.additionalTypesAndData[index].first).get()];
     }
 
     [registrationList addPromisedType:utiType fileCallback:[session = WTF::move(session), attachment = WTF::move(attachment), attachmentIdentifier = WTF::move(attachmentIdentifier)](WebItemProviderFileCallback callback) {
@@ -664,7 +664,7 @@ static Vector<WebCore::IntSize> sizesOfPlaceholderElementsToInsertWhenDroppingIt
 {
     Vector<WebCore::IntSize> sizes;
     for (NSItemProvider *item in itemProviders) {
-        if (!WebCore::MIMETypeRegistry::isSupportedImageMIMEType(WebCore::MIMETypeFromUTI(item.web_fileUploadContentTypes.firstObject)))
+        if (!WebCore::MIMETypeRegistry::isSupportedImageMIMEType(WebCore::MIMETypeFromUTI(StringImpl::create(item.web_fileUploadContentTypes.firstObject).get())))
             return { };
 
         WebCore::IntSize presentationSize(item.preferredPresentationSize);
@@ -1051,9 +1051,9 @@ static Vector<WebCore::IntSize> sizesOfPlaceholderElementsToInsertWhenDroppingIt
     RetainPtr<WKDragDropController> retainedSelf(self);
     [[WebItemProviderPasteboard sharedInstance] doAfterLoadingProvidedContentIntoFileURLs:[retainedSelf, contentView, capturedDragData = WTF::move(dragData), shouldSnapshotView](NSArray *fileURLs) mutable {
         RELEASE_LOG(DragAndDrop, "Loaded data into %tu files", fileURLs.count);
-        Vector<String> filenames;
+        Vector<RefPtr<StringImpl>> filenames;
         for (NSURL *fileURL in fileURLs)
-            filenames.append([fileURL path]);
+            filenames.append(StringImpl::create([fileURL path]));
         capturedDragData.setFileNames(filenames);
 
         Ref page = *retainedSelf->_page;

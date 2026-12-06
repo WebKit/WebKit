@@ -48,7 +48,7 @@ using UserContext = Inspector::Protocol::BidiBrowser::UserContext;
 
 struct BidiEventSubscription {
     SubscriptionID id;
-    HashSet<AtomString> events;
+    HashSet<RefPtr<AtomStringImpl>> events;
     HashSet<BrowsingContext> browsingContextIDs;
     HashSet<UserContext> userContextIDs;
 
@@ -67,8 +67,8 @@ public:
     void subscribe(Ref<JSON::Array>&& events, RefPtr<JSON::Array>&& contexts, RefPtr<JSON::Array>&& userContexts, Inspector::CommandCallback<Inspector::Protocol::BidiSession::SubscriptionID>&&) override;
     void unsubscribe(RefPtr<JSON::Array>&& subscriptions, RefPtr<JSON::Array>&& events, Inspector::CommandCallback<void>&&) override;
 
-    bool eventIsEnabled(const String& eventName, const HashSet<String>& browsingContexts);
-    bool hasSubscriptionToEvent(const String& eventName) const { return m_subscribedEventNames.contains(AtomString { eventName }); }
+    bool eventIsEnabled(StringImpl* eventName, const HashSet<RefPtr<StringImpl>>& browsingContexts);
+    bool hasSubscriptionToEvent(StringImpl* eventName) const { return m_subscribedEventNames.contains(AtomStringImpl::add(eventName)); }
 
 private:
     void unsubscribeByEventName(RefPtr<JSON::Array>&& events, Inspector::CommandCallback<void>&&);
@@ -78,7 +78,7 @@ private:
     const Ref<Inspector::BidiSessionBackendDispatcher> m_sessionDomainDispatcher;
 
     // https://w3c.github.io/webdriver-bidi/#events
-    HashSet<AtomString> m_subscribedEventNames;
+    HashSet<RefPtr<AtomStringImpl>> m_subscribedEventNames;
     HashMap<SubscriptionID, BidiEventSubscription> m_eventSubscriptions;
     // https://w3c.github.io/webdriver-bidi/#event-known-subscription-ids
     HashSet<SubscriptionID> m_knownSubscriptionIDs;

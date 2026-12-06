@@ -48,18 +48,18 @@ static std::optional<Latin1CString> extractBoundary(const CurlResponse& response
     static const auto contentTypeLength = strlen("content-type:");
 
     for (auto header : response.headers) {
-        if (!header.startsWithIgnoringASCIICase("content-type:"_s))
+        if (!startsWithIgnoringASCIICase(header, "content-type:"_s))
             continue;
 
-        auto mimeType = MIMEType::parse(header.substring(contentTypeLength));
+        auto mimeType = MIMEType::parse(substring(header, contentTypeLength));
         if (!mimeType)
             return std::nullopt;
 
-        if (mimeType->essence() != "multipart/x-mixed-replace"_s)
+        if (!equal(mimeType->essence(), "multipart/x-mixed-replace"_s))
             return std::nullopt;
 
         auto boundary = mimeType->parameter("boundary"_s);
-        if (boundary.isEmpty())
+        if (isEmpty(boundary))
             return std::nullopt;
 
         return makeLatin1CString(makeString("--"_s, boundary));
@@ -304,9 +304,9 @@ CurlMultipartHandle::ParseHeadersResult CurlMultipartHandle::parseHeadersIfPossi
         return ParseHeadersResult::HeaderSizeTooLarge;
 
     // Parse the HTTP headers.
-    String failureReason;
+    RefPtr<StringImpl> failureReason;
     StringView name;
-    String value;
+    RefPtr<StringImpl> value;
 
     for (auto p = contentStartPtr; p < end; ++p) {
         size_t consumedLength = parseHTTPHeader(std::span { p, static_cast<size_t>(end - p) }, failureReason, name, value, false);

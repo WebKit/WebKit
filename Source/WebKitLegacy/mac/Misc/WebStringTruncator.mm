@@ -64,7 +64,7 @@ static WebCore::FontCascade& fontFromNSFont(NSFont *font)
     if (!menuFont.get())
         return nil;
 
-    return WebCore::StringTruncator::centerTruncate(string, maxWidth, fontFromNSFont(menuFont.get().get())).createNSString().autorelease();
+    return createNSString(WebCore::StringTruncator::centerTruncate(StringImpl::create(string).get(), maxWidth, fontFromNSFont(menuFont.get().get()))).autorelease();
 }
 
 + (NSString *)centerTruncateString:(NSString *)string toWidth:(float)maxWidth withFont:(NSFont *)font
@@ -72,7 +72,7 @@ static WebCore::FontCascade& fontFromNSFont(NSFont *font)
     if (!font)
         return nil;
 
-    return WebCore::StringTruncator::centerTruncate(string, maxWidth, fontFromNSFont(font)).createNSString().autorelease();
+    return createNSString(WebCore::StringTruncator::centerTruncate(StringImpl::create(string).get(), maxWidth, fontFromNSFont(font))).autorelease();
 }
 
 + (NSString *)rightTruncateString:(NSString *)string toWidth:(float)maxWidth withFont:(NSFont *)font
@@ -80,7 +80,7 @@ static WebCore::FontCascade& fontFromNSFont(NSFont *font)
     if (!font)
         return nil;
 
-    return WebCore::StringTruncator::rightTruncate(string, maxWidth, fontFromNSFont(font)).createNSString().autorelease();
+    return createNSString(WebCore::StringTruncator::rightTruncate(StringImpl::create(string).get(), maxWidth, fontFromNSFont(font))).autorelease();
 }
 
 + (float)widthOfString:(NSString *)string font:(NSFont *)font
@@ -88,7 +88,7 @@ static WebCore::FontCascade& fontFromNSFont(NSFont *font)
     if (!font)
         return 0;
 
-    return WebCore::StringTruncator::width(string, fontFromNSFont(font));
+    return WebCore::StringTruncator::width(StringImpl::create(string).get(), fontFromNSFont(font));
 }
 
 @end

@@ -84,8 +84,8 @@ static std::optional<std::pair<Vector<uint8_t>, bool>> cookieDataForHandshake(co
     if (!networkStorageSession)
         return std::nullopt;
     
-    auto [cookieDataString, secureCookiesAccessed] = networkStorageSession->cookieRequestHeaderFieldValue(headerFieldProxy, ThirdPartyCookieBlockingDecision::None, String { });
-    if (cookieDataString.isEmpty())
+    auto [cookieDataString, secureCookiesAccessed] = networkStorageSession->cookieRequestHeaderFieldValue(headerFieldProxy, ThirdPartyCookieBlockingDecision::None, nullString());
+    if (isEmpty(cookieDataString))
         return std::pair<Vector<uint8_t>, bool> { { }, secureCookiesAccessed };
 
     Vector<uint8_t> data = { 'C', 'o', 'o', 'k', 'i', 'e', ':', ' ' };

@@ -34,12 +34,12 @@
 
 namespace PAL {
 
-std::unique_ptr<SleepDisabler> SleepDisabler::create(const String& reason, Type type)
+std::unique_ptr<SleepDisabler> SleepDisabler::create(StringImpl* reason, Type type)
 {
     return std::unique_ptr<SleepDisabler>(new SleepDisablerGLib(reason, type));
 }
 
-SleepDisablerGLib::SleepDisablerGLib(const String& reason, Type type)
+SleepDisablerGLib::SleepDisablerGLib(StringImpl* reason, Type type)
     : SleepDisabler(reason, type)
     , m_cancellable(adoptGRef(g_cancellable_new()))
     , m_reason(reason)

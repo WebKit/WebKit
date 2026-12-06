@@ -134,10 +134,10 @@ void JSWebExtensionAPITestCPP::getPropertyNames(JSContextRef context, JSObjectRe
 
     RefPtr page = toWebPage(context);
     if (impl->isPropertyAllowed("setAccessLevel"_s, page.get()))
-        SUPPRESS_UNCOUNTED_ARG JSPropertyNameAccumulatorAddName(propertyNames, toJSString("setAccessLevel"_s).get());
+        SUPPRESS_UNCOUNTED_ARG JSPropertyNameAccumulatorAddName(propertyNames, toJSString("setAccessLevel"_si).get());
 
     if (impl->isPropertyAllowed("MAX_ITEMS"_s, page.get()))
-        SUPPRESS_UNCOUNTED_ARG JSPropertyNameAccumulatorAddName(propertyNames, toJSString("MAX_ITEMS"_s).get());
+        SUPPRESS_UNCOUNTED_ARG JSPropertyNameAccumulatorAddName(propertyNames, toJSString("MAX_ITEMS"_si).get());
 
 }
 
@@ -185,11 +185,11 @@ JSValueRef JSWebExtensionAPITestCPP::notifyFail(JSContextRef context, JSObjectRe
 
     auto arguments = unsafeMakeSpan(unsafeArguments, argumentCount);
 
-    String message = nullString();
+    RefPtr<StringImpl> message;
 
     if (argumentCount == 1) {
         if (!(JSValueIsString(context, arguments[0]) || JSValueIsNull(context, arguments[0]) || JSValueIsUndefined(context, arguments[0]))) [[unlikely]] {
-            *exception = toJSError(context, "testCPP.notifyFail()"_s, "message"_s, "a string is expected"_s);
+            *exception = toJSError(context, "testCPP.notifyFail()"_si, "message"_si, "a string is expected"_si);
             return JSValueMakeUndefined(context);
         }
 
@@ -213,16 +213,16 @@ JSValueRef JSWebExtensionAPITestCPP::sendMessage(JSContextRef context, JSObjectR
 
     constexpr size_t requiredArgumentCount = 1;
     if (argumentCount < requiredArgumentCount) [[unlikely]] {
-        *exception = toJSError(context, "testCPP.sendMessage()"_s, nullString(), "a required argument is missing"_s);
+        *exception = toJSError(context, "testCPP.sendMessage()"_si, nullptr, "a required argument is missing"_si);
         return JSValueMakeUndefined(context);
     }
 
-    String message = nullString();
+    RefPtr<StringImpl> message;
     JSValueRef argument = JSValueMakeUndefined(context);
 
     if (argumentCount == 2) {
         if (!(JSValueIsString(context, arguments[0]))) [[unlikely]] {
-            *exception = toJSError(context, "testCPP.sendMessage()"_s, "message"_s, "a string is expected"_s);
+            *exception = toJSError(context, "testCPP.sendMessage()"_si, "message"_si, "a string is expected"_si);
             return JSValueMakeUndefined(context);
         }
 
@@ -230,7 +230,7 @@ JSValueRef JSWebExtensionAPITestCPP::sendMessage(JSContextRef context, JSObjectR
         argument = arguments[1];
     } else if (argumentCount == 1) {
         if (!(JSValueIsString(context, arguments[0]))) [[unlikely]] {
-            *exception = toJSError(context, "testCPP.sendMessage()"_s, "message"_s, "a string is expected"_s);
+            *exception = toJSError(context, "testCPP.sendMessage()"_si, "message"_si, "a string is expected"_si);
             return JSValueMakeUndefined(context);
         }
 
@@ -254,7 +254,7 @@ JSValueRef JSWebExtensionAPITestCPP::runWithUserGesture(JSContextRef context, JS
 
     constexpr size_t requiredArgumentCount = 1;
     if (argumentCount < requiredArgumentCount) [[unlikely]] {
-        *exception = toJSError(context, "testCPP.runWithUserGesture()"_s, nullString(), "a required argument is missing"_s);
+        *exception = toJSError(context, "testCPP.runWithUserGesture()"_si, nullptr, "a required argument is missing"_si);
         return JSValueMakeUndefined(context);
     }
 
@@ -292,17 +292,17 @@ JSValueRef JSWebExtensionAPITestCPP::assertEq(JSContextRef context, JSObjectRef,
 
     constexpr size_t requiredArgumentCount = 2;
     if (argumentCount < requiredArgumentCount) [[unlikely]] {
-        *exception = toJSError(context, "testCPP.assertEq()"_s, nullString(), "a required argument is missing"_s);
+        *exception = toJSError(context, "testCPP.assertEq()"_si, nullptr, "a required argument is missing"_si);
         return JSValueMakeUndefined(context);
     }
 
     JSValueRef actualValue = JSValueMakeUndefined(context);
     JSValueRef expectedValue = JSValueMakeUndefined(context);
-    String message = nullString();
+    RefPtr<StringImpl> message;
 
     if (argumentCount == 3) {
         if (!(JSValueIsString(context, arguments[2]) || JSValueIsNull(context, arguments[2]) || JSValueIsUndefined(context, arguments[2]))) [[unlikely]] {
-            *exception = toJSError(context, "testCPP.assertEq()"_s, "message"_s, "a string is expected"_s);
+            *exception = toJSError(context, "testCPP.assertEq()"_si, "message"_si, "a string is expected"_si);
             return JSValueMakeUndefined(context);
         }
 
@@ -318,7 +318,7 @@ JSValueRef JSWebExtensionAPITestCPP::assertEq(JSContextRef context, JSObjectRef,
     impl->assertEq(context, actualValue, expectedValue, message, &exceptionString);
 
     if (exceptionString) [[unlikely]] {
-        *exception = toJSError(context, "testCPP.assertEq()"_s, nullString(), String(exceptionString));
+        *exception = toJSError(context, "testCPP.assertEq()"_si, nullptr, StringImpl::create(exceptionString).get());
         return JSValueMakeUndefined(context);
     }
 
@@ -338,22 +338,22 @@ JSValueRef JSWebExtensionAPITestCPP::assertRejects(JSContextRef context, JSObjec
     size_t argumentIndex = argumentCount;
     constexpr size_t requiredArgumentCount = 1;
     if (argumentCount < requiredArgumentCount) [[unlikely]] {
-        *exception = toJSError(context, "testCPP.assertRejects()"_s, nullString(), "a required argument is missing"_s);
+        *exception = toJSError(context, "testCPP.assertRejects()"_si, nullptr, "a required argument is missing"_si);
         return JSValueMakeUndefined(context);
     }
 
     JSValueRef promise = JSValueMakeUndefined(context);
     JSValueRef expectedError = JSValueMakeUndefined(context);
-    String message = nullString();
+    RefPtr<StringImpl> message;
 
     if (argumentCount == 3) {
         if (!(JSValueIsObject(context, arguments[0]))) [[unlikely]] {
-            *exception = toJSError(context, "testCPP.assertRejects()"_s, "promise"_s, "an object is expected"_s);
+            *exception = toJSError(context, "testCPP.assertRejects()"_si, "promise"_si, "an object is expected"_si);
             return JSValueMakeUndefined(context);
         }
 
         if (!(JSValueIsString(context, arguments[2]) || JSValueIsNull(context, arguments[2]) || JSValueIsUndefined(context, arguments[2]))) [[unlikely]] {
-            *exception = toJSError(context, "testCPP.assertRejects()"_s, "message"_s, "a string is expected"_s);
+            *exception = toJSError(context, "testCPP.assertRejects()"_si, "message"_si, "a string is expected"_si);
             return JSValueMakeUndefined(context);
         }
 
@@ -368,7 +368,7 @@ JSValueRef JSWebExtensionAPITestCPP::assertRejects(JSContextRef context, JSObjec
 
         if (argumentIndex < argumentCount && (currentArgument = arguments[argumentIndex])) {
             if (!(JSValueIsObject(context, currentArgument))) [[unlikely]] {
-                *exception = toJSError(context, "testCPP.assertRejects()"_s, "promise"_s, "an object is expected"_s);
+                *exception = toJSError(context, "testCPP.assertRejects()"_si, "promise"_si, "an object is expected"_si);
                 return JSValueMakeUndefined(context);
             }
 
@@ -394,12 +394,12 @@ JSValueRef JSWebExtensionAPITestCPP::assertRejects(JSContextRef context, JSObjec
     }
 
     if (promise && !JSValueIsObject(context, promise)) [[unlikely]] {
-        *exception = toJSError(context, "testCPP.assertRejects()"_s, "promise"_s, "an object is expected"_s);
+        *exception = toJSError(context, "testCPP.assertRejects()"_si, "promise"_si, "an object is expected"_si);
         return JSValueMakeUndefined(context);
     }
 
     if (argumentIndex < argumentCount) [[unlikely]] {
-        *exception = toJSError(context, "testCPP.assertRejects()"_s, nullString(), "an unknown argument was provided"_s);
+        *exception = toJSError(context, "testCPP.assertRejects()"_si, nullptr, "an unknown argument was provided"_si);
         return JSValueMakeUndefined(context);
     }
 
@@ -419,27 +419,27 @@ JSValueRef JSWebExtensionAPITestCPP::create(JSContextRef context, JSObjectRef, J
     ssize_t argumentIndex = -1;
     constexpr size_t requiredArgumentCount = 1;
     if (argumentCount < requiredArgumentCount) [[unlikely]] {
-        *exception = toJSError(context, "testCPP.create()"_s, nullString(), "a required argument is missing"_s);
+        *exception = toJSError(context, "testCPP.create()"_si, nullptr, "a required argument is missing"_si);
         return JSValueMakeUndefined(context);
     }
 
-    String name = nullString();
+    RefPtr<StringImpl> name;
     RefPtr<JSON::Value> info;
     RefPtr<WebExtensionCallbackHandler> callback;
 
     if (argumentCount == 3) {
         if (!(JSValueIsString(context, arguments[0]) || JSValueIsNull(context, arguments[0]) || JSValueIsUndefined(context, arguments[0]))) [[unlikely]] {
-            *exception = toJSError(context, "testCPP.create()"_s, "name"_s, "a string is expected"_s);
+            *exception = toJSError(context, "testCPP.create()"_si, "name"_si, "a string is expected"_si);
             return JSValueMakeUndefined(context);
         }
 
         if (!(isDictionary(context, arguments[1]))) [[unlikely]] {
-            *exception = toJSError(context, "testCPP.create()"_s, "info"_s, "an object is expected"_s);
+            *exception = toJSError(context, "testCPP.create()"_si, "info"_si, "an object is expected"_si);
             return JSValueMakeUndefined(context);
         }
 
         if (!((JSValueIsObject(context, arguments[2]) && JSObjectIsFunction(context, JSValueToObject(context, arguments[2], nullptr))) || JSValueIsNull(context, arguments[2]) || JSValueIsUndefined(context, arguments[2]))) [[unlikely]] {
-            *exception = toJSError(context, "testCPP.create()"_s, "callback"_s, "a function is expected"_s);
+            *exception = toJSError(context, "testCPP.create()"_si, "callback"_si, "a function is expected"_si);
             return JSValueMakeUndefined(context);
         }
 
@@ -462,7 +462,7 @@ JSValueRef JSWebExtensionAPITestCPP::create(JSContextRef context, JSObjectRef, J
 
         if (argumentIndex >= 0 && (currentArgument = arguments[argumentIndex])) {
             if (!(isDictionary(context, currentArgument))) [[unlikely]] {
-                *exception = toJSError(context, "testCPP.create()"_s, "info"_s, "an object is expected"_s);
+                *exception = toJSError(context, "testCPP.create()"_si, "info"_si, "an object is expected"_si);
                 return JSValueMakeUndefined(context);
             }
 
@@ -480,12 +480,12 @@ JSValueRef JSWebExtensionAPITestCPP::create(JSContextRef context, JSObjectRef, J
     }
 
     if (!info) [[unlikely]] {
-        *exception = toJSError(context, "testCPP.create()"_s, "info"_s, "an object is expected"_s);
+        *exception = toJSError(context, "testCPP.create()"_si, "info"_si, "an object is expected"_si);
         return JSValueMakeUndefined(context);
     }
 
     if (argumentIndex >= 0) [[unlikely]] {
-        *exception = toJSError(context, "testCPP.create()"_s, nullString(), "an unknown argument was provided"_s);
+        *exception = toJSError(context, "testCPP.create()"_si, nullptr, "an unknown argument was provided"_si);
         return JSValueMakeUndefined(context);
     }
 
@@ -500,15 +500,15 @@ JSValueRef JSWebExtensionAPITestCPP::create(JSContextRef context, JSObjectRef, J
     if (!page) [[unlikely]] {
         RELEASE_LOG_ERROR(Extensions, "Page could not be found for JSContextRef");
         if (promiseResult)
-            promiseResult = toJSRejectedPromise(context, "testCPP.create()"_s, nullString(), "an unknown error occurred"_s);
+            promiseResult = toJSRejectedPromise(context, "testCPP.create()"_si, nullptr, "an unknown error occurred"_si);
         return promiseResult ?: JSValueMakeUndefined(context);
     }
 
-    String exceptionString;
+    RefPtr<StringImpl> exceptionString;
     impl->createAlarm(page->webPageProxyIdentifier(), name, info, callback.releaseNonNull(), exceptionString);
 
-    if (!exceptionString.isEmpty()) [[unlikely]] {
-        *exception = toJSError(context, "testCPP.create()"_s, nullString(), exceptionString);
+    if (!isEmpty(exceptionString)) [[unlikely]] {
+        *exception = toJSError(context, "testCPP.create()"_si, nullptr, exceptionString);
         return JSValueMakeUndefined(context);
     }
 
@@ -525,17 +525,17 @@ JSValueRef JSWebExtensionAPITestCPP::get(JSContextRef context, JSObjectRef, JSOb
 
     auto arguments = unsafeMakeSpan(unsafeArguments, argumentCount);
 
-    String name = nullString();
+    RefPtr<StringImpl> name;
     RefPtr<WebExtensionCallbackHandler> callback;
 
     if (argumentCount == 2) {
         if (!(JSValueIsString(context, arguments[0]) || JSValueIsNull(context, arguments[0]) || JSValueIsUndefined(context, arguments[0]))) [[unlikely]] {
-            *exception = toJSError(context, "testCPP.get()"_s, "name"_s, "a string is expected"_s);
+            *exception = toJSError(context, "testCPP.get()"_si, "name"_si, "a string is expected"_si);
             return JSValueMakeUndefined(context);
         }
 
         if (!((JSValueIsObject(context, arguments[1]) && JSObjectIsFunction(context, JSValueToObject(context, arguments[1], nullptr))) || JSValueIsNull(context, arguments[1]) || JSValueIsUndefined(context, arguments[1]))) [[unlikely]] {
-            *exception = toJSError(context, "testCPP.get()"_s, "callback"_s, "a function is expected"_s);
+            *exception = toJSError(context, "testCPP.get()"_si, "callback"_si, "a function is expected"_si);
             return JSValueMakeUndefined(context);
         }
 
@@ -543,14 +543,14 @@ JSValueRef JSWebExtensionAPITestCPP::get(JSContextRef context, JSObjectRef, JSOb
         callback = toJSCallbackHandler(context, arguments[1], protect(impl->runtime()));
     } else if (argumentCount == 1 && !((JSValueIsObject(context, arguments[0]) && JSObjectIsFunction(context, JSValueToObject(context, arguments[0], nullptr))) || JSValueIsNull(context, arguments[0]) || JSValueIsUndefined(context, arguments[0]))) {
         if (!(JSValueIsString(context, arguments[0]) || JSValueIsNull(context, arguments[0]) || JSValueIsUndefined(context, arguments[0]))) [[unlikely]] {
-            *exception = toJSError(context, "testCPP.get()"_s, "name"_s, "a string is expected"_s);
+            *exception = toJSError(context, "testCPP.get()"_si, "name"_si, "a string is expected"_si);
             return JSValueMakeUndefined(context);
         }
 
         name = toString(context, arguments[0], NullStringPolicy::NullAndUndefinedAsNullString);
     } else if (argumentCount == 1) {
         if (!((JSValueIsObject(context, arguments[0]) && JSObjectIsFunction(context, JSValueToObject(context, arguments[0], nullptr))) || JSValueIsNull(context, arguments[0]) || JSValueIsUndefined(context, arguments[0]))) [[unlikely]] {
-            *exception = toJSError(context, "testCPP.get()"_s, "callback"_s, "a function is expected"_s);
+            *exception = toJSError(context, "testCPP.get()"_si, "callback"_si, "a function is expected"_si);
             return JSValueMakeUndefined(context);
         }
 
@@ -568,7 +568,7 @@ JSValueRef JSWebExtensionAPITestCPP::get(JSContextRef context, JSObjectRef, JSOb
     if (!page) [[unlikely]] {
         RELEASE_LOG_ERROR(Extensions, "Page could not be found for JSContextRef");
         if (promiseResult)
-            promiseResult = toJSRejectedPromise(context, "testCPP.get()"_s, nullString(), "an unknown error occurred"_s);
+            promiseResult = toJSRejectedPromise(context, "testCPP.get()"_si, nullptr, "an unknown error occurred"_si);
         return promiseResult ?: JSValueMakeUndefined(context);
     }
 
@@ -591,7 +591,7 @@ JSValueRef JSWebExtensionAPITestCPP::getAll(JSContextRef context, JSObjectRef, J
 
     if (argumentCount == 1) {
         if (!((JSValueIsObject(context, arguments[0]) && JSObjectIsFunction(context, JSValueToObject(context, arguments[0], nullptr))) || JSValueIsNull(context, arguments[0]) || JSValueIsUndefined(context, arguments[0]))) [[unlikely]] {
-            *exception = toJSError(context, "testCPP.getAll()"_s, "callback"_s, "a function is expected"_s);
+            *exception = toJSError(context, "testCPP.getAll()"_si, "callback"_si, "a function is expected"_si);
             return JSValueMakeUndefined(context);
         }
 
@@ -609,7 +609,7 @@ JSValueRef JSWebExtensionAPITestCPP::getAll(JSContextRef context, JSObjectRef, J
     if (!page) [[unlikely]] {
         RELEASE_LOG_ERROR(Extensions, "Page could not be found for JSContextRef");
         if (promiseResult)
-            promiseResult = toJSRejectedPromise(context, "testCPP.getAll()"_s, nullString(), "an unknown error occurred"_s);
+            promiseResult = toJSRejectedPromise(context, "testCPP.getAll()"_si, nullptr, "an unknown error occurred"_si);
         return promiseResult ?: JSValueMakeUndefined(context);
     }
 
@@ -628,17 +628,17 @@ JSValueRef JSWebExtensionAPITestCPP::clear(JSContextRef context, JSObjectRef, JS
 
     auto arguments = unsafeMakeSpan(unsafeArguments, argumentCount);
 
-    String name = nullString();
+    RefPtr<StringImpl> name;
     RefPtr<WebExtensionCallbackHandler> callback;
 
     if (argumentCount == 2) {
         if (!(JSValueIsString(context, arguments[0]) || JSValueIsNull(context, arguments[0]) || JSValueIsUndefined(context, arguments[0]))) [[unlikely]] {
-            *exception = toJSError(context, "testCPP.clear()"_s, "name"_s, "a string is expected"_s);
+            *exception = toJSError(context, "testCPP.clear()"_si, "name"_si, "a string is expected"_si);
             return JSValueMakeUndefined(context);
         }
 
         if (!((JSValueIsObject(context, arguments[1]) && JSObjectIsFunction(context, JSValueToObject(context, arguments[1], nullptr))) || JSValueIsNull(context, arguments[1]) || JSValueIsUndefined(context, arguments[1]))) [[unlikely]] {
-            *exception = toJSError(context, "testCPP.clear()"_s, "callback"_s, "a function is expected"_s);
+            *exception = toJSError(context, "testCPP.clear()"_si, "callback"_si, "a function is expected"_si);
             return JSValueMakeUndefined(context);
         }
 
@@ -646,14 +646,14 @@ JSValueRef JSWebExtensionAPITestCPP::clear(JSContextRef context, JSObjectRef, JS
         callback = toJSCallbackHandler(context, arguments[1], protect(impl->runtime()));
     } else if (argumentCount == 1 && !((JSValueIsObject(context, arguments[0]) && JSObjectIsFunction(context, JSValueToObject(context, arguments[0], nullptr))) || JSValueIsNull(context, arguments[0]) || JSValueIsUndefined(context, arguments[0]))) {
         if (!(JSValueIsString(context, arguments[0]) || JSValueIsNull(context, arguments[0]) || JSValueIsUndefined(context, arguments[0]))) [[unlikely]] {
-            *exception = toJSError(context, "testCPP.clear()"_s, "name"_s, "a string is expected"_s);
+            *exception = toJSError(context, "testCPP.clear()"_si, "name"_si, "a string is expected"_si);
             return JSValueMakeUndefined(context);
         }
 
         name = toString(context, arguments[0], NullStringPolicy::NullAndUndefinedAsNullString);
     } else if (argumentCount == 1) {
         if (!((JSValueIsObject(context, arguments[0]) && JSObjectIsFunction(context, JSValueToObject(context, arguments[0], nullptr))) || JSValueIsNull(context, arguments[0]) || JSValueIsUndefined(context, arguments[0]))) [[unlikely]] {
-            *exception = toJSError(context, "testCPP.clear()"_s, "callback"_s, "a function is expected"_s);
+            *exception = toJSError(context, "testCPP.clear()"_si, "callback"_si, "a function is expected"_si);
             return JSValueMakeUndefined(context);
         }
 
@@ -671,7 +671,7 @@ JSValueRef JSWebExtensionAPITestCPP::clear(JSContextRef context, JSObjectRef, JS
     if (!page) [[unlikely]] {
         RELEASE_LOG_ERROR(Extensions, "Page could not be found for JSContextRef");
         if (promiseResult)
-            promiseResult = toJSRejectedPromise(context, "testCPP.clear()"_s, nullString(), "an unknown error occurred"_s);
+            promiseResult = toJSRejectedPromise(context, "testCPP.clear()"_si, nullptr, "an unknown error occurred"_si);
         return promiseResult ?: JSValueMakeUndefined(context);
     }
 
@@ -695,7 +695,7 @@ JSValueRef JSWebExtensionAPITestCPP::getItems(JSContextRef context, JSObjectRef,
 
     if (argumentCount == 2) {
         if (!((JSValueIsObject(context, arguments[1]) && JSObjectIsFunction(context, JSValueToObject(context, arguments[1], nullptr))) || JSValueIsNull(context, arguments[1]) || JSValueIsUndefined(context, arguments[1]))) [[unlikely]] {
-            *exception = toJSError(context, "testCPP.getItems()"_s, "callback"_s, "a function is expected"_s);
+            *exception = toJSError(context, "testCPP.getItems()"_si, "callback"_si, "a function is expected"_si);
             return JSValueMakeUndefined(context);
         }
 
@@ -705,7 +705,7 @@ JSValueRef JSWebExtensionAPITestCPP::getItems(JSContextRef context, JSObjectRef,
         items = fromJSValue(context, arguments[0], NullValuePolicy::Allowed, ValuePolicy::StopAtTopLevel);
     } else if (argumentCount == 1) {
         if (!((JSValueIsObject(context, arguments[0]) && JSObjectIsFunction(context, JSValueToObject(context, arguments[0], nullptr))) || JSValueIsNull(context, arguments[0]) || JSValueIsUndefined(context, arguments[0]))) [[unlikely]] {
-            *exception = toJSError(context, "testCPP.getItems()"_s, "callback"_s, "a function is expected"_s);
+            *exception = toJSError(context, "testCPP.getItems()"_si, "callback"_si, "a function is expected"_si);
             return JSValueMakeUndefined(context);
         }
 
@@ -723,15 +723,15 @@ JSValueRef JSWebExtensionAPITestCPP::getItems(JSContextRef context, JSObjectRef,
     if (!page) [[unlikely]] {
         RELEASE_LOG_ERROR(Extensions, "Page could not be found for JSContextRef");
         if (promiseResult)
-            promiseResult = toJSRejectedPromise(context, "testCPP.getItems()"_s, nullString(), "an unknown error occurred"_s);
+            promiseResult = toJSRejectedPromise(context, "testCPP.getItems()"_si, nullptr, "an unknown error occurred"_si);
         return promiseResult ?: JSValueMakeUndefined(context);
     }
 
-    String exceptionString;
+    RefPtr<StringImpl> exceptionString;
     impl->getItems(page->webPageProxyIdentifier(), items, callback.releaseNonNull(), exceptionString);
 
-    if (!exceptionString.isEmpty()) [[unlikely]] {
-        *exception = toJSError(context, "testCPP.getItems()"_s, nullString(), exceptionString);
+    if (!isEmpty(exceptionString)) [[unlikely]] {
+        *exception = toJSError(context, "testCPP.getItems()"_si, nullptr, exceptionString);
         return JSValueMakeUndefined(context);
     }
 
@@ -753,7 +753,7 @@ JSValueRef JSWebExtensionAPITestCPP::getBytesInUse(JSContextRef context, JSObjec
 
     if (argumentCount == 2) {
         if (!((JSValueIsObject(context, arguments[1]) && JSObjectIsFunction(context, JSValueToObject(context, arguments[1], nullptr))) || JSValueIsNull(context, arguments[1]) || JSValueIsUndefined(context, arguments[1]))) [[unlikely]] {
-            *exception = toJSError(context, "testCPP.getBytesInUse()"_s, "callback"_s, "a function is expected"_s);
+            *exception = toJSError(context, "testCPP.getBytesInUse()"_si, "callback"_si, "a function is expected"_si);
             return JSValueMakeUndefined(context);
         }
 
@@ -763,7 +763,7 @@ JSValueRef JSWebExtensionAPITestCPP::getBytesInUse(JSContextRef context, JSObjec
         keys = fromJSValue(context, arguments[0], NullValuePolicy::NotAllowed);
     } else if (argumentCount == 1) {
         if (!((JSValueIsObject(context, arguments[0]) && JSObjectIsFunction(context, JSValueToObject(context, arguments[0], nullptr))) || JSValueIsNull(context, arguments[0]) || JSValueIsUndefined(context, arguments[0]))) [[unlikely]] {
-            *exception = toJSError(context, "testCPP.getBytesInUse()"_s, "callback"_s, "a function is expected"_s);
+            *exception = toJSError(context, "testCPP.getBytesInUse()"_si, "callback"_si, "a function is expected"_si);
             return JSValueMakeUndefined(context);
         }
 
@@ -781,15 +781,15 @@ JSValueRef JSWebExtensionAPITestCPP::getBytesInUse(JSContextRef context, JSObjec
     if (!page) [[unlikely]] {
         RELEASE_LOG_ERROR(Extensions, "Page could not be found for JSContextRef");
         if (promiseResult)
-            promiseResult = toJSRejectedPromise(context, "testCPP.getBytesInUse()"_s, nullString(), "an unknown error occurred"_s);
+            promiseResult = toJSRejectedPromise(context, "testCPP.getBytesInUse()"_si, nullptr, "an unknown error occurred"_si);
         return promiseResult ?: JSValueMakeUndefined(context);
     }
 
-    String exceptionString;
+    RefPtr<StringImpl> exceptionString;
     impl->getBytesInUse(page->webPageProxyIdentifier(), keys, callback.releaseNonNull(), exceptionString);
 
-    if (!exceptionString.isEmpty()) [[unlikely]] {
-        *exception = toJSError(context, "testCPP.getBytesInUse()"_s, nullString(), exceptionString);
+    if (!isEmpty(exceptionString)) [[unlikely]] {
+        *exception = toJSError(context, "testCPP.getBytesInUse()"_si, nullptr, exceptionString);
         return JSValueMakeUndefined(context);
     }
 
@@ -808,7 +808,7 @@ JSValueRef JSWebExtensionAPITestCPP::set(JSContextRef context, JSObjectRef, JSOb
 
     constexpr size_t requiredArgumentCount = 1;
     if (argumentCount < requiredArgumentCount) [[unlikely]] {
-        *exception = toJSError(context, "testCPP.set()"_s, nullString(), "a required argument is missing"_s);
+        *exception = toJSError(context, "testCPP.set()"_si, nullptr, "a required argument is missing"_si);
         return JSValueMakeUndefined(context);
     }
 
@@ -817,12 +817,12 @@ JSValueRef JSWebExtensionAPITestCPP::set(JSContextRef context, JSObjectRef, JSOb
 
     if (argumentCount == 2) {
         if (!(JSValueIsObject(context, arguments[0]))) [[unlikely]] {
-            *exception = toJSError(context, "testCPP.set()"_s, "items"_s, "an object is expected"_s);
+            *exception = toJSError(context, "testCPP.set()"_si, "items"_si, "an object is expected"_si);
             return JSValueMakeUndefined(context);
         }
 
         if (!((JSValueIsObject(context, arguments[1]) && JSObjectIsFunction(context, JSValueToObject(context, arguments[1], nullptr))) || JSValueIsNull(context, arguments[1]) || JSValueIsUndefined(context, arguments[1]))) [[unlikely]] {
-            *exception = toJSError(context, "testCPP.set()"_s, "callback"_s, "a function is expected"_s);
+            *exception = toJSError(context, "testCPP.set()"_si, "callback"_si, "a function is expected"_si);
             return JSValueMakeUndefined(context);
         }
 
@@ -830,7 +830,7 @@ JSValueRef JSWebExtensionAPITestCPP::set(JSContextRef context, JSObjectRef, JSOb
         callback = toJSCallbackHandler(context, arguments[1], protect(impl->runtime()));
     } else if (argumentCount == 1) {
         if (!(JSValueIsObject(context, arguments[0]))) [[unlikely]] {
-            *exception = toJSError(context, "testCPP.set()"_s, "items"_s, "an object is expected"_s);
+            *exception = toJSError(context, "testCPP.set()"_si, "items"_si, "an object is expected"_si);
             return JSValueMakeUndefined(context);
         }
 
@@ -838,7 +838,7 @@ JSValueRef JSWebExtensionAPITestCPP::set(JSContextRef context, JSObjectRef, JSOb
     }
 
     if (items && !JSValueIsObject(context, items)) [[unlikely]] {
-        *exception = toJSError(context, "testCPP.set()"_s, "items"_s, "an object is expected"_s);
+        *exception = toJSError(context, "testCPP.set()"_si, "items"_si, "an object is expected"_si);
         return JSValueMakeUndefined(context);
     }
 
@@ -853,15 +853,15 @@ JSValueRef JSWebExtensionAPITestCPP::set(JSContextRef context, JSObjectRef, JSOb
     if (!page) [[unlikely]] {
         RELEASE_LOG_ERROR(Extensions, "Page could not be found for JSContextRef");
         if (promiseResult)
-            promiseResult = toJSRejectedPromise(context, "testCPP.set()"_s, nullString(), "an unknown error occurred"_s);
+            promiseResult = toJSRejectedPromise(context, "testCPP.set()"_si, nullptr, "an unknown error occurred"_si);
         return promiseResult ?: JSValueMakeUndefined(context);
     }
 
-    String exceptionString;
+    RefPtr<StringImpl> exceptionString;
     impl->set(page->webPageProxyIdentifier(), context, items, callback.releaseNonNull(), exceptionString);
 
-    if (!exceptionString.isEmpty()) [[unlikely]] {
-        *exception = toJSError(context, "testCPP.set()"_s, nullString(), exceptionString);
+    if (!isEmpty(exceptionString)) [[unlikely]] {
+        *exception = toJSError(context, "testCPP.set()"_si, nullptr, exceptionString);
         return JSValueMakeUndefined(context);
     }
 
@@ -880,7 +880,7 @@ JSValueRef JSWebExtensionAPITestCPP::setAccessLevel(JSContextRef context, JSObje
 
     constexpr size_t requiredArgumentCount = 1;
     if (argumentCount < requiredArgumentCount) [[unlikely]] {
-        *exception = toJSError(context, "testCPP.setAccessLevel()"_s, nullString(), "a required argument is missing"_s);
+        *exception = toJSError(context, "testCPP.setAccessLevel()"_si, nullptr, "a required argument is missing"_si);
         return JSValueMakeUndefined(context);
     }
 
@@ -889,12 +889,12 @@ JSValueRef JSWebExtensionAPITestCPP::setAccessLevel(JSContextRef context, JSObje
 
     if (argumentCount == 2) {
         if (!(isDictionary(context, arguments[0]))) [[unlikely]] {
-            *exception = toJSError(context, "testCPP.setAccessLevel()"_s, "accessOptions"_s, "an object is expected"_s);
+            *exception = toJSError(context, "testCPP.setAccessLevel()"_si, "accessOptions"_si, "an object is expected"_si);
             return JSValueMakeUndefined(context);
         }
 
         if (!((JSValueIsObject(context, arguments[1]) && JSObjectIsFunction(context, JSValueToObject(context, arguments[1], nullptr))) || JSValueIsNull(context, arguments[1]) || JSValueIsUndefined(context, arguments[1]))) [[unlikely]] {
-            *exception = toJSError(context, "testCPP.setAccessLevel()"_s, "callback"_s, "a function is expected"_s);
+            *exception = toJSError(context, "testCPP.setAccessLevel()"_si, "callback"_si, "a function is expected"_si);
             return JSValueMakeUndefined(context);
         }
 
@@ -902,7 +902,7 @@ JSValueRef JSWebExtensionAPITestCPP::setAccessLevel(JSContextRef context, JSObje
         callback = toJSCallbackHandler(context, arguments[1], protect(impl->runtime()));
     } else if (argumentCount == 1) {
         if (!(isDictionary(context, arguments[0]))) [[unlikely]] {
-            *exception = toJSError(context, "testCPP.setAccessLevel()"_s, "accessOptions"_s, "an object is expected"_s);
+            *exception = toJSError(context, "testCPP.setAccessLevel()"_si, "accessOptions"_si, "an object is expected"_si);
             return JSValueMakeUndefined(context);
         }
 
@@ -910,7 +910,7 @@ JSValueRef JSWebExtensionAPITestCPP::setAccessLevel(JSContextRef context, JSObje
     }
 
     if (!accessOptions) [[unlikely]] {
-        *exception = toJSError(context, "testCPP.setAccessLevel()"_s, "accessOptions"_s, "an object is expected"_s);
+        *exception = toJSError(context, "testCPP.setAccessLevel()"_si, "accessOptions"_si, "an object is expected"_si);
         return JSValueMakeUndefined(context);
     }
 
@@ -925,15 +925,15 @@ JSValueRef JSWebExtensionAPITestCPP::setAccessLevel(JSContextRef context, JSObje
     if (!page) [[unlikely]] {
         RELEASE_LOG_ERROR(Extensions, "Page could not be found for JSContextRef");
         if (promiseResult)
-            promiseResult = toJSRejectedPromise(context, "testCPP.setAccessLevel()"_s, nullString(), "an unknown error occurred"_s);
+            promiseResult = toJSRejectedPromise(context, "testCPP.setAccessLevel()"_si, nullptr, "an unknown error occurred"_si);
         return promiseResult ?: JSValueMakeUndefined(context);
     }
 
-    String exceptionString;
+    RefPtr<StringImpl> exceptionString;
     impl->setAccessLevel(page->webPageProxyIdentifier(), accessOptions, callback.releaseNonNull(), exceptionString);
 
-    if (!exceptionString.isEmpty()) [[unlikely]] {
-        *exception = toJSError(context, "testCPP.setAccessLevel()"_s, nullString(), exceptionString);
+    if (!isEmpty(exceptionString)) [[unlikely]] {
+        *exception = toJSError(context, "testCPP.setAccessLevel()"_si, nullptr, exceptionString);
         return JSValueMakeUndefined(context);
     }
 
@@ -952,22 +952,22 @@ JSValueRef JSWebExtensionAPITestCPP::getURL(JSContextRef context, JSObjectRef, J
 
     constexpr size_t requiredArgumentCount = 1;
     if (argumentCount < requiredArgumentCount) [[unlikely]] {
-        *exception = toJSError(context, "testCPP.getURL()"_s, nullString(), "a required argument is missing"_s);
+        *exception = toJSError(context, "testCPP.getURL()"_si, nullptr, "a required argument is missing"_si);
         return JSValueMakeUndefined(context);
     }
 
     if (!(JSValueIsString(context, arguments[0]))) [[unlikely]] {
-        *exception = toJSError(context, "testCPP.getURL()"_s, "resourcePath"_s, "a string is expected"_s);
+        *exception = toJSError(context, "testCPP.getURL()"_si, "resourcePath"_si, "a string is expected"_si);
         return JSValueMakeUndefined(context);
     }
 
-    String resourcePath = toString(context, arguments[0], NullStringPolicy::NullAndUndefinedAsNullString);
+    RefPtr<StringImpl> resourcePath = toString(context, arguments[0], NullStringPolicy::NullAndUndefinedAsNullString);
 
-    String exceptionString;
+    RefPtr<StringImpl> exceptionString;
     JSValueRef result = toJSValueRef(context, impl->getURL(resourcePath, exceptionString), NullOrEmptyString::NullStringAsNull);
 
-    if (!exceptionString.isEmpty()) [[unlikely]] {
-        *exception = toJSError(context, "testCPP.getURL()"_s, nullString(), String(exceptionString));
+    if (!isEmpty(exceptionString)) [[unlikely]] {
+        *exception = toJSError(context, "testCPP.getURL()"_si, nullptr, exceptionString);
         return JSValueMakeUndefined(context);
     }
 
@@ -998,33 +998,33 @@ JSValueRef JSWebExtensionAPITestCPP::sendRuntimeMessage(JSContextRef context, JS
     size_t argumentIndex = argumentCount;
     constexpr size_t requiredArgumentCount = 1;
     if (argumentCount < requiredArgumentCount) [[unlikely]] {
-        *exception = toJSError(context, "testCPP.sendRuntimeMessage()"_s, nullString(), "a required argument is missing"_s);
+        *exception = toJSError(context, "testCPP.sendRuntimeMessage()"_si, nullptr, "a required argument is missing"_si);
         return JSValueMakeUndefined(context);
     }
 
-    String extensionID = nullString();
+    RefPtr<StringImpl> extensionID;
     std::optional<WebExtensionMessage> message = std::nullopt;
     RefPtr<JSON::Value> options;
     RefPtr<WebExtensionCallbackHandler> callback;
 
     if (argumentCount == 4) {
         if (!(JSValueIsString(context, arguments[0]) || JSValueIsNull(context, arguments[0]) || JSValueIsUndefined(context, arguments[0]))) [[unlikely]] {
-            *exception = toJSError(context, "testCPP.sendRuntimeMessage()"_s, "extensionID"_s, "a string is expected"_s);
+            *exception = toJSError(context, "testCPP.sendRuntimeMessage()"_si, "extensionID"_si, "a string is expected"_si);
             return JSValueMakeUndefined(context);
         }
 
         if (!((!JSValueIsNull(context, arguments[1]) && !JSValueIsUndefined(context, arguments[1]) && !JSObjectIsFunction(context, JSValueToObject(context, arguments[1], nullptr))))) [[unlikely]] {
-            *exception = toJSError(context, "testCPP.sendRuntimeMessage()"_s, "message"_s, "an object is expected"_s);
+            *exception = toJSError(context, "testCPP.sendRuntimeMessage()"_si, "message"_si, "an object is expected"_si);
             return JSValueMakeUndefined(context);
         }
 
         if (!(isDictionary(context, arguments[2]) || JSValueIsNull(context, arguments[2]) || JSValueIsUndefined(context, arguments[2]))) [[unlikely]] {
-            *exception = toJSError(context, "testCPP.sendRuntimeMessage()"_s, "options"_s, "an object is expected"_s);
+            *exception = toJSError(context, "testCPP.sendRuntimeMessage()"_si, "options"_si, "an object is expected"_si);
             return JSValueMakeUndefined(context);
         }
 
         if (!((JSValueIsObject(context, arguments[3]) && JSObjectIsFunction(context, JSValueToObject(context, arguments[3], nullptr))) || JSValueIsNull(context, arguments[3]) || JSValueIsUndefined(context, arguments[3]))) [[unlikely]] {
-            *exception = toJSError(context, "testCPP.sendRuntimeMessage()"_s, "callback"_s, "a function is expected"_s);
+            *exception = toJSError(context, "testCPP.sendRuntimeMessage()"_si, "callback"_si, "a function is expected"_si);
             return JSValueMakeUndefined(context);
         }
 
@@ -1055,7 +1055,7 @@ JSValueRef JSWebExtensionAPITestCPP::sendRuntimeMessage(JSContextRef context, JS
 
         if (argumentIndex < argumentCount && (currentArgument = arguments[argumentIndex])) {
             if (!((!JSValueIsNull(context, currentArgument) && !JSValueIsUndefined(context, currentArgument) && !JSObjectIsFunction(context, JSValueToObject(context, currentArgument, nullptr))))) [[unlikely]] {
-                *exception = toJSError(context, "testCPP.sendRuntimeMessage()"_s, "message"_s, "an object is expected"_s);
+                *exception = toJSError(context, "testCPP.sendRuntimeMessage()"_si, "message"_si, "an object is expected"_si);
                 return JSValueMakeUndefined(context);
             }
 
@@ -1076,12 +1076,12 @@ JSValueRef JSWebExtensionAPITestCPP::sendRuntimeMessage(JSContextRef context, JS
         return JSValueMakeUndefined(context);
 
     if (!message) [[unlikely]] {
-        *exception = toJSError(context, "testCPP.sendRuntimeMessage()"_s, "message"_s, impl->usesStructuredCloneMessageSerialization() ? "a serializable value is expected"_s : "a JSON serializable value is expected"_s);
+        *exception = toJSError(context, "testCPP.sendRuntimeMessage()"_si, "message"_si, impl->usesStructuredCloneMessageSerialization() ? "a serializable value is expected"_si : "a JSON serializable value is expected"_si);
         return JSValueMakeUndefined(context);
     }
 
     if (argumentIndex < argumentCount) [[unlikely]] {
-        *exception = toJSError(context, "testCPP.sendRuntimeMessage()"_s, nullString(), "an unknown argument was provided"_s);
+        *exception = toJSError(context, "testCPP.sendRuntimeMessage()"_si, nullptr, "an unknown argument was provided"_si);
         return JSValueMakeUndefined(context);
     }
 
@@ -1096,7 +1096,7 @@ JSValueRef JSWebExtensionAPITestCPP::sendRuntimeMessage(JSContextRef context, JS
     if (!page) [[unlikely]] {
         RELEASE_LOG_ERROR(Extensions, "Page could not be found for JSContextRef");
         if (promiseResult)
-            promiseResult = toJSRejectedPromise(context, "testCPP.sendRuntimeMessage()"_s, nullString(), "an unknown error occurred"_s);
+            promiseResult = toJSRejectedPromise(context, "testCPP.sendRuntimeMessage()"_si, nullptr, "an unknown error occurred"_si);
         return promiseResult ?: JSValueMakeUndefined(context);
     }
 
@@ -1104,15 +1104,15 @@ JSValueRef JSWebExtensionAPITestCPP::sendRuntimeMessage(JSContextRef context, JS
     if (!frame) [[unlikely]] {
         RELEASE_LOG_ERROR(Extensions, "Frame could not be found for JSContextRef");
         if (promiseResult)
-            promiseResult = toJSRejectedPromise(context, "testCPP.sendRuntimeMessage()"_s, nullString(), "an unknown error occurred"_s);
+            promiseResult = toJSRejectedPromise(context, "testCPP.sendRuntimeMessage()"_si, nullptr, "an unknown error occurred"_si);
         return promiseResult ?: JSValueMakeUndefined(context);
     }
 
-    String exceptionString;
+    RefPtr<StringImpl> exceptionString;
     impl->sendRuntimeMessage(page->webPageProxyIdentifier(), *frame, extensionID, *message, options, callback.releaseNonNull(), exceptionString);
 
-    if (!exceptionString.isEmpty()) [[unlikely]] {
-        *exception = toJSError(context, "testCPP.sendRuntimeMessage()"_s, nullString(), exceptionString);
+    if (!isEmpty(exceptionString)) [[unlikely]] {
+        *exception = toJSError(context, "testCPP.sendRuntimeMessage()"_si, nullptr, exceptionString);
         return JSValueMakeUndefined(context);
     }
 

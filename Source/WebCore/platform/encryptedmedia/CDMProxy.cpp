@@ -65,7 +65,7 @@ void CDMProxyFactory::unregisterFactory(CDMProxyFactory& factory)
     registeredFactories().removeAll(&factory);
 }
 
-RefPtr<CDMProxy> CDMProxyFactory::createCDMProxyForKeySystem(const String& keySystem)
+RefPtr<CDMProxy> CDMProxyFactory::createCDMProxyForKeySystem(StringImpl* keySystem)
 {
     RefPtr<CDMProxy> cdmProxy;
     for (auto* factory : CDMProxyFactory::registeredFactories()) {
@@ -99,7 +99,7 @@ bool KeyHandle::takeValueIfDifferent(KeyHandleValueVariant&& value)
 
 namespace {
 
-static String vectorToHexString(const Vector<uint8_t>& vec)
+static RefPtr<StringImpl> vectorToHexString(const Vector<uint8_t>& vec)
 {
     StringBuilder stringBuilder;
     for (auto byte : vec)
@@ -109,7 +109,7 @@ static String vectorToHexString(const Vector<uint8_t>& vec)
 
 } // namespace {}
 
-String KeyHandle::idAsString() const
+RefPtr<StringImpl> KeyHandle::idAsString() const
 {
     return makeString('[', vectorToHexString(m_id), ']');
 }

@@ -251,7 +251,7 @@ public:
     struct ClientData {
         JS_EXPORT_PRIVATE virtual ~ClientData() { };
 
-        JS_EXPORT_PRIVATE virtual String overrideSourceURL(const StackFrame&, const String& originalSourceURL) const = 0;
+        JS_EXPORT_PRIVATE virtual RefPtr<StringImpl> overrideSourceURL(const StackFrame&, StringImpl* originalSourceURL) const = 0;
 
         // Called after marking and before sweeping, alongside the cell types the Heap reconciles
         // itself. The client owns the subspaces for its own cell types, so it has to visit the
@@ -632,12 +632,12 @@ public:
     const UniqueRef<WTF::SymbolRegistry> m_symbolRegistry;
     const UniqueRef<WTF::SymbolRegistry> m_privateSymbolRegistry;
     // The set must outlive this VM.
-    void setExternalPrivateNameSet(const MemoryCompactLookupOnlyRobinHoodHashSet<String>& set)
+    void setExternalPrivateNameSet(const MemoryCompactLookupOnlyRobinHoodHashSet<RefPtr<StringImpl>>& set)
     {
         ASSERT(!m_externalPrivateNameSet);
         m_externalPrivateNameSet = &set;
     }
-    PrivateSymbolImpl* lookUpPrivateName(const String&) const;
+    PrivateSymbolImpl* lookUpPrivateName(StringImpl*) const;
     PrivateSymbolImpl* lookUpPrivateName(std::span<const Latin1Character>) const;
     PrivateSymbolImpl* lookUpPrivateName(std::span<const char16_t>) const;
     const ArgList* emptyList;
@@ -781,8 +781,8 @@ public:
     std::unique_ptr<FTL::Thunks> ftlThunks;
 #endif
 
-    NativeExecutable* getHostFunction(NativeFunction, ImplementationVisibility, NativeFunction constructor, unsigned length, const String& name);
-    NativeExecutable* getHostFunction(NativeFunction, ImplementationVisibility, Intrinsic, NativeFunction constructor, const DOMJIT::Signature*, unsigned length, const String& name);
+    NativeExecutable* getHostFunction(NativeFunction, ImplementationVisibility, NativeFunction constructor, unsigned length, StringImpl* name);
+    NativeExecutable* getHostFunction(NativeFunction, ImplementationVisibility, Intrinsic, NativeFunction constructor, const DOMJIT::Signature*, unsigned length, StringImpl* name);
 
     NativeExecutable* getBoundFunction(bool isJSFunction, SourceTaintedOrigin taintedness);
 
@@ -1334,7 +1334,7 @@ private:
 #endif
 
     DoublyLinkedList<Debugger> m_debuggers;
-    const MemoryCompactLookupOnlyRobinHoodHashSet<String>* m_externalPrivateNameSet { nullptr };
+    const MemoryCompactLookupOnlyRobinHoodHashSet<RefPtr<StringImpl>>* m_externalPrivateNameSet { nullptr };
 
     friend class Heap;
     friend class ExceptionScope; // Friend for exception checking purpose only.

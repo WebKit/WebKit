@@ -73,13 +73,13 @@ void WebMemorySampler::start(const double interval)
     initializeTimers(interval);
 }
 
-void WebMemorySampler::start(SandboxExtension::Handle&& sampleLogFileHandle, const String& sampleLogFilePath, const double interval)
+void WebMemorySampler::start(SandboxExtension::Handle&& sampleLogFileHandle, StringImpl* sampleLogFilePath, const double interval)
 {
     if (m_isRunning) 
         return;
     
     // If we are on a system without SandboxExtension the handle and filename will be empty
-    if (sampleLogFilePath.isEmpty()) {
+    if (isEmpty(sampleLogFilePath)) {
         start(interval);
         return;
     }
@@ -129,7 +129,7 @@ void WebMemorySampler::initializeTempLogFile()
     writeHeaders();
 }
 
-void WebMemorySampler::initializeSandboxedLogFile(SandboxExtension::Handle&& sampleLogSandboxHandle, const String& sampleLogFilePath)
+void WebMemorySampler::initializeSandboxedLogFile(SandboxExtension::Handle&& sampleLogSandboxHandle, StringImpl* sampleLogFilePath)
 {
     m_sampleLogSandboxExtension = SandboxExtension::create(WTF::move(sampleLogSandboxHandle));
     if (RefPtr extension = m_sampleLogSandboxExtension)
@@ -171,7 +171,7 @@ void WebMemorySampler::appendCurrentMemoryUsageToFile()
         statString.append(separator);
         for (size_t i = 0; i < borrowedValues->size(); ++i) {
             statString.append('\n', separator, borrowedKeys[i]);
-            appendSpaces(statString, 35 - borrowedKeys[i].length());
+            appendSpaces(statString, 35 - length(borrowedKeys[i]));
             statString.append(borrowedValues[i]);
         }
     }

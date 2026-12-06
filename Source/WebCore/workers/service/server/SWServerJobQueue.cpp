@@ -160,7 +160,7 @@ void SWServerJobQueue::scriptAndImportedScriptsFetchFinished(const ServiceWorker
 }
 
 // https://w3c.github.io/ServiceWorker/#update-algorithm
-void SWServerJobQueue::scriptContextFailedToStart(const ServiceWorkerJobDataIdentifier& jobDataIdentifier, ServiceWorkerIdentifier, const String& message)
+void SWServerJobQueue::scriptContextFailedToStart(const ServiceWorkerJobDataIdentifier& jobDataIdentifier, ServiceWorkerIdentifier, StringImpl* message)
 {
     if (!isCurrentlyProcessingJob(jobDataIdentifier))
         return;

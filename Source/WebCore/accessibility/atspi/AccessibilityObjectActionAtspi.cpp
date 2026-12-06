@@ -72,19 +72,19 @@ GDBusInterfaceVTable AccessibilityObjectAtspi::s_actionFunctions = {
     { nullptr }
 };
 
-String AccessibilityObjectAtspi::actionName() const
+RefPtr<StringImpl> AccessibilityObjectAtspi::actionName() const
 {
-    return m_coreObject ? m_coreObject->actionVerb() : String();
+    return m_coreObject ? m_coreObject->actionVerb() : nullptr;
 }
 
-String AccessibilityObjectAtspi::localizedActionName() const
+RefPtr<StringImpl> AccessibilityObjectAtspi::localizedActionName() const
 {
-    return m_coreObject ? m_coreObject->localizedActionVerb() : String();
+    return m_coreObject ? m_coreObject->localizedActionVerb() : nullptr;
 }
 
-String AccessibilityObjectAtspi::actionKeyBinding() const
+RefPtr<StringImpl> AccessibilityObjectAtspi::actionKeyBinding() const
 {
-    return m_coreObject ? m_coreObject->accessKey() : String();
+    return m_coreObject ? m_coreObject->accessKey() : nullptr;
 }
 
 bool AccessibilityObjectAtspi::doAction() const

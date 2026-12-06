@@ -38,18 +38,18 @@ namespace WGSL {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(ShaderModule);
 
-Result<ConstantValue> ShaderModule::ensureOverrideValue(const AST::Expression& expression, const HashMap<String, ConstantValue>& overrideValues) const
+Result<ConstantValue> ShaderModule::ensureOverrideValue(const AST::Expression& expression, const HashMap<RefPtr<StringImpl>, ConstantValue>& overrideValues) const
 {
     auto maybeValue = evaluate(*this, expression, overrideValues);
     if (!maybeValue)
-        return makeUnexpected(Error("Failed to evaluate override value"_s, expression.span()));
+        return makeUnexpected(Error("Failed to evaluate override value"_si, expression.span()));
     return { *maybeValue };
 }
 
-std::optional<Error> ShaderModule::validateOverrides(const PrepareResult& prepareResult, HashMap<String, ConstantValue>& overrideValues)
+std::optional<Error> ShaderModule::validateOverrides(const PrepareResult& prepareResult, HashMap<RefPtr<StringImpl>, ConstantValue>& overrideValues)
 {
     for (auto* variable : borrow(m_overrides)) {
-        String name = variable->id().has_value() ? String::number(*variable->id()) : variable->originalName();
+        RefPtr<StringImpl> name = variable->id().has_value() ? makeString(*variable->id()) : variable->originalName();
         auto userDefinedValue = overrideValues.find(name);
         if (userDefinedValue != overrideValues.end()) {
             auto value = userDefinedValue->value;
@@ -91,27 +91,27 @@ std::optional<Error> ShaderModule::validateOverrides(const PrepareResult& prepar
     return std::nullopt;
 }
 
-bool ShaderModule::containsOverride(const String& key) const
+bool ShaderModule::containsOverride(StringImpl* key) const
 {
     for (auto* variable : borrow(m_overrides)) {
-        String name = variable->id().has_value() ? String::number(*variable->id()) : variable->originalName();
-        if (name == key)
+        RefPtr<StringImpl> name = variable->id().has_value() ? makeString(*variable->id()) : variable->originalName();
+        if (equal(name, key))
             return true;
     }
     return false;
 }
 
-static const HashMap<String, OverloadedDeclaration>& sharedOverloadedOperations()
+static const HashMap<RefPtr<StringImpl>, OverloadedDeclaration>& sharedOverloadedOperations()
 {
-    static LazyNeverDestroyed<HashMap<String, OverloadedDeclaration>> s_overloadedOperations;
+    static LazyNeverDestroyed<HashMap<RefPtr<StringImpl>, OverloadedDeclaration>> s_overloadedOperations;
     static std::once_flag onceFlag;
     std::call_once(onceFlag, [] {
-        HashMap<String, OverloadedDeclaration> m_overloadedOperations;
+        HashMap<RefPtr<StringImpl>, OverloadedDeclaration> m_overloadedOperations;
         // This file contains the overloads generated from `TypeDeclarations.rb`
         #include "TypeOverloads.h" // NOLINT
         auto& builtinTypes = TypeStore::sharedBuiltinTypes();
         for (auto& entry : m_overloadedOperations) {
-            (void)entry.key.hash();
+            (void)hash(entry.key);
             entry.value.overloads = entry.value.buildOverloads(builtinTypes);
         }
         s_overloadedOperations.construct(WTF::move(m_overloadedOperations));
@@ -119,7 +119,7 @@ static const HashMap<String, OverloadedDeclaration>& sharedOverloadedOperations(
     return s_overloadedOperations.get();
 }
 
-const OverloadedDeclaration* ShaderModule::lookupOverload(const String& name) const
+const OverloadedDeclaration* ShaderModule::lookupOverload(StringImpl* name) const
 {
     const auto& operations = sharedOverloadedOperations();
     auto it = operations.find(name);

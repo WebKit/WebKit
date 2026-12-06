@@ -70,7 +70,7 @@ GDBusInterfaceVTable AccessibilityObjectAtspi::s_imageFunctions = {
     { nullptr }
 };
 
-String AccessibilityObjectAtspi::imageDescription() const
+RefPtr<StringImpl> AccessibilityObjectAtspi::imageDescription() const
 {
     if (!m_coreObject)
         return { };

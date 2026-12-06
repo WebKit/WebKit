@@ -59,7 +59,7 @@ GtkWidget* WebPageProxy::viewWidget()
     return pageClient ? static_cast<PageClientImpl&>(*pageClient).viewWidget() : nullptr;
 }
 
-void WebPageProxy::bindAccessibilityTree(const String& plugID)
+void WebPageProxy::bindAccessibilityTree(StringImpl* plugID)
 {
 #if USE(GTK4)
     if (!isInsideFlatpak() || checkFlatpakPortalVersion(7))
@@ -86,7 +86,7 @@ void WebPageProxy::setInputMethodState(std::optional<InputMethodState>&& state)
     webkitWebViewBaseSetInputMethodState(WEBKIT_WEB_VIEW_BASE(viewWidget()), WTF::move(state));
 }
 
-void WebPageProxy::showEmojiPicker(const WebCore::IntRect& caretRect, CompletionHandler<void(String&&)>&& completionHandler)
+void WebPageProxy::showEmojiPicker(const WebCore::IntRect& caretRect, CompletionHandler<void(RefPtr<StringImpl>&&)>&& completionHandler)
 {
     webkitWebViewBaseShowEmojiChooser(WEBKIT_WEB_VIEW_BASE(viewWidget()), caretRect, WTF::move(completionHandler));
 }

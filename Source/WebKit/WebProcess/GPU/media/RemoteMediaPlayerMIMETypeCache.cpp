@@ -45,7 +45,7 @@ RemoteMediaPlayerMIMETypeCache::RemoteMediaPlayerMIMETypeCache(RemoteMediaPlayer
 {
 }
 
-void RemoteMediaPlayerMIMETypeCache::addSupportedTypes(const Vector<String>& newTypes)
+void RemoteMediaPlayerMIMETypeCache::addSupportedTypes(const Vector<RefPtr<StringImpl>>& newTypes)
 {
     m_supportedTypesCache.addAll(newTypes);
 }
@@ -55,7 +55,7 @@ bool RemoteMediaPlayerMIMETypeCache::isEmpty() const
     return m_hasPopulatedSupportedTypesCacheFromGPUProcess && m_supportedTypesCache.isEmpty();
 }
 
-HashSet<String>& RemoteMediaPlayerMIMETypeCache::supportedTypes() LIFETIME_BOUND
+HashSet<RefPtr<StringImpl>>& RemoteMediaPlayerMIMETypeCache::supportedTypes() LIFETIME_BOUND
 {
     ASSERT(isMainRunLoop());
     if (!m_hasPopulatedSupportedTypesCacheFromGPUProcess) {

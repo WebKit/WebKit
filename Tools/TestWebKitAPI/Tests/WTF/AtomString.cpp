@@ -37,72 +37,72 @@ namespace TestWebKitAPI {
 
 TEST(WTF, AtomStringCreationFromLiteral)
 {
-    AtomString stringWithTemplate("Template Literal"_s);
-    ASSERT_EQ(strlen("Template Literal"), stringWithTemplate.length());
-    ASSERT_TRUE(stringWithTemplate == "Template Literal"_s);
-    ASSERT_TRUE(stringWithTemplate.string().is8Bit());
+    RefPtr<AtomStringImpl> stringWithTemplate("Template Literal"_atom);
+    ASSERT_EQ(strlen("Template Literal"), length(stringWithTemplate));
+    ASSERT_TRUE(equal(stringWithTemplate, "Template Literal"_s));
+    ASSERT_TRUE(is8Bit(stringWithTemplate));
 
     ASCIILiteral literal("Source literal");
-    AtomString stringFromLiteral(literal);
-    ASSERT_EQ(strlen("Source literal"), stringFromLiteral.length());
-    ASSERT_TRUE(stringFromLiteral == "Source literal"_s);
-    ASSERT_TRUE(stringFromLiteral.string().is8Bit());
-    ASSERT_TRUE(std::bit_cast<uintptr_t>(stringFromLiteral.impl()->span8().data()) == std::bit_cast<uintptr_t>(literal.span().data()));
+    RefPtr<AtomStringImpl> stringFromLiteral(AtomStringImpl::add(literal));
+    ASSERT_EQ(strlen("Source literal"), length(stringFromLiteral));
+    ASSERT_TRUE(equal(stringFromLiteral, "Source literal"_s));
+    ASSERT_TRUE(is8Bit(stringFromLiteral));
+    ASSERT_TRUE(std::bit_cast<uintptr_t>(stringFromLiteral.get()->span8().data()) == std::bit_cast<uintptr_t>(literal.span().data()));
 }
 
 TEST(WTF, AtomStringCreationFromLiteralUniqueness)
 {
-    AtomString string1("Template Literal"_s);
-    AtomString string2("Template Literal"_s);
-    ASSERT_EQ(string1.impl(), string2.impl());
+    RefPtr<AtomStringImpl> string1("Template Literal"_atom);
+    RefPtr<AtomStringImpl> string2("Template Literal"_atom);
+    ASSERT_EQ(string1.get(), string2.get());
 
-    AtomString string3("Template Literal"_s);
-    ASSERT_EQ(string1.impl(), string3.impl());
+    RefPtr<AtomStringImpl> string3("Template Literal"_atom);
+    ASSERT_EQ(string1.get(), string3.get());
 }
 
 TEST(WTF, AtomStringExistingHash)
 {
-    AtomString string1("Template Literal"_s);
-    ASSERT_EQ(string1.existingHash(), string1.impl()->existingHash());
-    AtomString string2;
-    ASSERT_EQ(string2.existingHash(), 0u);
+    RefPtr<AtomStringImpl> string1("Template Literal"_atom);
+    ASSERT_EQ(existingHash(string1), string1.get()->existingHash());
+    RefPtr<AtomStringImpl> string2;
+    ASSERT_EQ(existingHash(string2), 0u);
 }
 
 static inline UTF8CString testAtomStringNumber(double number)
 {
-    return makeUTF8CString(AtomString::number(number).string());
+    return makeUTF8CString(AtomStringImpl::number(number));
 }
 
 TEST(WTF, AtomStringCreationFromNullASCIILiteral)
 {
-    AtomString stringFromNull { ASCIILiteral() };
-    ASSERT_TRUE(stringFromNull.isNull());
-    ASSERT_TRUE(stringFromNull.isEmpty());
+    RefPtr<AtomStringImpl> stringFromNull { ASCIILiteral() };
+    ASSERT_TRUE(!stringFromNull);
+    ASSERT_TRUE(isEmpty(stringFromNull));
 
-    AtomString stringFromEmpty(""_s);
-    ASSERT_FALSE(stringFromEmpty.isNull());
-    ASSERT_TRUE(stringFromEmpty.isEmpty());
+    RefPtr<AtomStringImpl> stringFromEmpty(""_atom);
+    ASSERT_FALSE(!stringFromEmpty);
+    ASSERT_TRUE(isEmpty(stringFromEmpty));
 }
 
 TEST(WTF, AtomStringCreationFromUTF8)
 {
-    EXPECT_TRUE(AtomString { std::span<const char8_t> { } }.isNull());
-    EXPECT_TRUE(AtomString::fromUTF8(static_cast<const char*>(nullptr)).isNull());
+    EXPECT_TRUE(!AtomStringImpl::add(std::span<const char8_t> { }));
+    EXPECT_TRUE(!AtomStringImpl::fromUTF8(static_cast<const char*>(nullptr)));
 
-    AtomString empty { u8""_span };
-    EXPECT_FALSE(empty.isNull());
-    EXPECT_EQ(emptyAtom().impl(), empty.impl());
+    RefPtr empty = AtomStringImpl::add(u8""_span);
+    EXPECT_FALSE(!empty);
+    EXPECT_EQ(emptyAtom().get(), empty.get());
 
-    AtomString ascii { u8"abc"_span };
-    EXPECT_EQ(AtomString { "abc"_s }.impl(), ascii.impl());
-    EXPECT_TRUE(ascii.is8Bit());
+    RefPtr ascii = AtomStringImpl::add(u8"abc"_span);
+    EXPECT_EQ("abc"_atom.get(), ascii.get());
+    EXPECT_TRUE(is8Bit(ascii));
 
-    AtomString nonASCII { u8"é一\U0001F600"_span };
-    EXPECT_EQ(AtomString { String { u8"é一\U0001F600"_span } }.impl(), nonASCII.impl());
-    EXPECT_EQ(AtomString::fromUTF8("\xC3\xA9\xE4\xB8\x80\xF0\x9F\x98\x80"), nonASCII);
+    RefPtr nonASCII = AtomStringImpl::add(u8"é一\U0001F600"_span);
+    EXPECT_EQ(AtomStringImpl::add(StringImpl::create(u8"é一\U0001F600"_span).get()).get(), nonASCII.get());
+    EXPECT_EQ(AtomStringImpl::fromUTF8("\xC3\xA9\xE4\xB8\x80\xF0\x9F\x98\x80"), nonASCII);
 
-    EXPECT_TRUE(AtomString { u8"a\xFF"_span }.isNull());
-    EXPECT_TRUE(AtomString::fromUTF8("\xED\xA0\x80").isNull());
+    EXPECT_TRUE(!AtomStringImpl::add(u8"a\xFF"_span));
+    EXPECT_TRUE(!AtomStringImpl::fromUTF8("\xED\xA0\x80"));
 }
 
 TEST(WTF, AtomStringNumberDouble)
@@ -147,47 +147,47 @@ TEST(WTF, AtomStringNumberDouble)
     EXPECT_EQ("1.1e+30"_s, testAtomStringNumber(1.1e30));
 }
 
-static String string16(std::initializer_list<char16_t> characters)
+static RefPtr<StringImpl> string16(std::initializer_list<char16_t> characters)
 {
-    return String { std::span { characters.begin(), characters.size() } };
+    return StringImpl::createOrNull(std::span { characters.begin(), characters.size() });
 }
 
-static String replace(const String& string)
+static RefPtr<StringImpl> replace(StringImpl* string)
 {
-    return replaceUnpairedSurrogatesWithReplacementCharacter(String { string });
+    return replaceUnpairedSurrogatesWithReplacementCharacter(RefPtr { string });
 }
 
 TEST(WTF, ReplaceUnpairedSurrogatesWithReplacementCharacter)
 {
-    EXPECT_TRUE(replace(String { }).isNull());
+    EXPECT_TRUE(!replace(nullptr));
 
-    String latin1 = "abc"_s;
-    EXPECT_EQ(latin1.impl(), replace(latin1).impl());
+    RefPtr<StringImpl> latin1 = "abc"_si;
+    EXPECT_EQ(latin1.get(), replace(latin1.get()).get());
 
-    String wellFormed = string16({ 'a', 0x4E00, 0xD83D, 0xDE00, 'b' });
-    EXPECT_EQ(wellFormed.impl(), replace(wellFormed).impl());
+    RefPtr<StringImpl> wellFormed = string16({ 'a', 0x4E00, 0xD83D, 0xDE00, 'b' });
+    EXPECT_EQ(wellFormed.get(), replace(wellFormed.get()).get());
 
-    EXPECT_EQ(string16({ 'a', 0xFFFD }), replace(string16({ 'a', 0xD800 })));
-    EXPECT_EQ(string16({ 0xFFFD, 'a' }), replace(string16({ 0xDC00, 'a' })));
-    EXPECT_EQ(string16({ 0xFFFD, 0xFFFD }), replace(string16({ 0xDC00, 0xD800 })));
-    EXPECT_EQ(string16({ 0xFFFD, 0xD800, 0xDC00 }), replace(string16({ 0xD800, 0xD800, 0xDC00 })));
+    EXPECT_TRUE(equal(string16({ 'a', 0xFFFD }), replace(string16({ 'a', 0xD800 }).get())));
+    EXPECT_TRUE(equal(string16({ 0xFFFD, 'a' }), replace(string16({ 0xDC00, 'a' }).get())));
+    EXPECT_TRUE(equal(string16({ 0xFFFD, 0xFFFD }), replace(string16({ 0xDC00, 0xD800 }).get())));
+    EXPECT_TRUE(equal(string16({ 0xFFFD, 0xD800, 0xDC00 }), replace(string16({ 0xD800, 0xD800, 0xDC00 }).get())));
 
     Vector<char16_t> longString(FillWith { }, 100, char16_t('a'));
     longString[0] = 0x4E00;
     longString[70] = 0xDBFF;
     auto expected = longString;
     expected[70] = 0xFFFD;
-    EXPECT_EQ(String { expected.span() }, replace(String { longString.span() }));
+    EXPECT_TRUE(equal(StringImpl::createOrNull(expected.span()), replace(StringImpl::createOrNull(longString.span()).get())));
 }
 
 TEST(WTF, ReplaceUnpairedSurrogatesWithReplacementCharacterAtomString)
 {
-    AtomString wellFormed { string16({ 'a', 0xD83D, 0xDE00 }) };
-    EXPECT_EQ(wellFormed.impl(), replaceUnpairedSurrogatesWithReplacementCharacter(AtomString { wellFormed }).impl());
+    RefPtr<AtomStringImpl> wellFormed = AtomStringImpl::add(string16({ 'a', 0xD83D, 0xDE00 }).get());
+    EXPECT_EQ(wellFormed.get(), replaceUnpairedSurrogatesWithReplacementCharacter(RefPtr { wellFormed }).get());
 
-    auto replaced = replaceUnpairedSurrogatesWithReplacementCharacter(AtomString { string16({ 'a', 0xD800 }) });
-    EXPECT_TRUE(replaced.impl()->isAtom());
-    EXPECT_EQ(AtomString { string16({ 'a', 0xFFFD }) }, replaced);
+    auto replaced = replaceUnpairedSurrogatesWithReplacementCharacter(AtomStringImpl::add(string16({ 'a', 0xD800 }).get()));
+    EXPECT_TRUE(replaced->isAtom());
+    EXPECT_EQ(AtomStringImpl::add(string16({ 'a', 0xFFFD }).get()), replaced);
 }
 
 static Vector<char16_t> utf16Characters(ASCIILiteral literal)
@@ -201,24 +201,24 @@ static Vector<char16_t> utf16Characters(ASCIILiteral literal)
 TEST(WTF, AtomStringIsSameObjectOnAllThreads)
 {
     constexpr auto characters = "AtomStringIsSameObjectOnAllThreads"_s;
-    AtomString mainThreadAtom { characters.span8() };
+    RefPtr mainThreadAtom = AtomStringImpl::add(characters.span8());
 
     RefPtr<AtomStringImpl> otherThreadAtom;
     RefPtr<AtomStringImpl> otherThreadLookUp;
     Thread::create("AtomStringIsSameObjectOnAllThreads"_s, [&] {
-        otherThreadAtom = AtomString { String { characters.span8() } }.releaseImpl();
+        otherThreadAtom = AtomStringImpl::add(RefPtr<StringImpl> { StringImpl::create(characters.span8()) });
         otherThreadLookUp = AtomStringImpl::lookUp(characters.span8());
     })->waitForCompletion();
 
-    EXPECT_EQ(otherThreadAtom.get(), mainThreadAtom.impl());
-    EXPECT_EQ(otherThreadLookUp.get(), mainThreadAtom.impl());
+    EXPECT_EQ(otherThreadAtom.get(), mainThreadAtom.get());
+    EXPECT_EQ(otherThreadLookUp.get(), mainThreadAtom.get());
 }
 
 TEST(WTF, AtomStringDestroyedOnAnotherThread)
 {
     constexpr auto characters = "AtomStringDestroyedOnAnotherThread"_s;
-    AtomString atom { characters.span8() };
-    EXPECT_EQ(AtomStringImpl::lookUp(characters.span8()).get(), atom.impl());
+    RefPtr atom = AtomStringImpl::add(characters.span8());
+    EXPECT_EQ(AtomStringImpl::lookUp(characters.span8()).get(), atom.get());
 
     // Dropping the only reference on another thread removes the atom from the table there.
     Thread::create("AtomStringDestroyedOnAnotherThread"_s, [atom = WTF::move(atom)] mutable {
@@ -226,8 +226,8 @@ TEST(WTF, AtomStringDestroyedOnAnotherThread)
     })->waitForCompletion();
     EXPECT_FALSE(AtomStringImpl::lookUp(characters.span8()));
 
-    AtomString newAtom { characters.span8() };
-    EXPECT_EQ(AtomStringImpl::lookUp(characters.span8()).get(), newAtom.impl());
+    RefPtr newAtom = AtomStringImpl::add(characters.span8());
+    EXPECT_EQ(AtomStringImpl::lookUp(characters.span8()).get(), newAtom.get());
 }
 
 TEST(WTF, AtomStringConcurrentAddAndRemove)
@@ -247,34 +247,34 @@ TEST(WTF, AtomStringConcurrentAddAndRemove)
                 auto characters16 = utf16Characters(literal);
 
                 // Vary which way into the table comes first, so that each of them sometimes adds the atom.
-                AtomString atom;
+                RefPtr<AtomStringImpl> atom;
                 switch (j % 3) {
                 case 0:
-                    atom = AtomString { literal.span8() };
+                    atom = AtomStringImpl::add(literal.span8());
                     break;
                 case 1:
-                    atom = AtomString { String { literal.span8() } };
+                    atom = AtomStringImpl::add(RefPtr<StringImpl> { StringImpl::create(literal.span8()) });
                     break;
                 default: {
-                    String string { literal.span8() };
-                    atom = AtomString { string };
+                    RefPtr<StringImpl> string = StringImpl::create(literal.span8());
+                    atom = AtomStringImpl::add(string.get());
                     break;
                 }
                 }
 
                 // While a reference is held, every way into the table finds the same atom.
-                String string { literal.span8() };
-                AtomString fromString { string };
-                AtomString fromMovedString { String { literal.span8() } };
-                AtomString from8BitCharacters { literal.span8() };
-                AtomString from16BitCharacters { characters16.span() };
-                if (fromString.impl() != atom.impl() || fromMovedString.impl() != atom.impl() || from8BitCharacters.impl() != atom.impl() || from16BitCharacters.impl() != atom.impl())
+                RefPtr<StringImpl> string = StringImpl::create(literal.span8());
+                RefPtr fromString = AtomStringImpl::add(string.get());
+                RefPtr fromMovedString = AtomStringImpl::add(RefPtr<StringImpl> { StringImpl::create(literal.span8()) });
+                RefPtr from8BitCharacters = AtomStringImpl::add(literal.span8());
+                RefPtr from16BitCharacters = AtomStringImpl::add(characters16.span());
+                if (fromString.get() != atom.get() || fromMovedString.get() != atom.get() || from8BitCharacters.get() != atom.get() || from16BitCharacters.get() != atom.get())
                     ++failureCount;
 
                 RefPtr lookedUp8Bit = AtomStringImpl::lookUp(literal.span8());
                 RefPtr lookedUp16Bit = AtomStringImpl::lookUp(characters16.span());
-                RefPtr lookedUpString = AtomStringImpl::lookUp(String { literal.span8() }.impl());
-                if (lookedUp8Bit != atom.impl() || lookedUp16Bit != atom.impl() || lookedUpString != atom.impl())
+                RefPtr lookedUpString = AtomStringImpl::lookUp(StringImpl::create(literal.span8()).ptr());
+                if (lookedUp8Bit.get() != atom.get() || lookedUp16Bit.get() != atom.get() || lookedUpString.get() != atom.get())
                     ++failureCount;
             }
         }));
@@ -298,10 +298,10 @@ TEST(WTF, StaticAtomStringsAreTableAtoms)
         EXPECT_TRUE(staticImpl.is8Bit());
 
         Vector<Latin1Character> characters(staticImpl.span8());
-        String copy { characters.span() };
-        EXPECT_FALSE(copy.impl()->isStatic());
-        AtomString atom { copy };
-        EXPECT_EQ(atom.impl(), &staticImpl);
+        RefPtr<StringImpl> copy = StringImpl::create(characters.span());
+        EXPECT_FALSE(copy->isStatic());
+        RefPtr<AtomStringImpl> atom = AtomStringImpl::add(copy.get());
+        EXPECT_EQ(atom.get(), &staticImpl);
         EXPECT_EQ(AtomStringImpl::lookUp(characters.span()).get(), &staticImpl);
     }
 }
@@ -309,26 +309,26 @@ TEST(WTF, StaticAtomStringsAreTableAtoms)
 TEST(WTF, OtherStaticAtomResolvesToRegisteredStaticAtom)
 {
     static constexpr StringImpl::StaticStringImpl otherLengthData("length", StringImpl::StringAtom);
-    EXPECT_EQ(AtomString(otherLengthData).impl(), WTF::AtomStrings::lengthAtom().impl());
-    EXPECT_NE(static_cast<const StringImpl*>(WTF::AtomStrings::lengthAtom().impl()), &static_cast<const StringImpl&>(otherLengthData));
+    EXPECT_EQ(AtomStringImpl::add(otherLengthData).get(), WTF::AtomStrings::lengthAtom().get());
+    EXPECT_NE(static_cast<const StringImpl*>(WTF::AtomStrings::lengthAtom().get()), &static_cast<const StringImpl&>(otherLengthData));
 }
 
 TEST(WTF, StaticAtomStringAccessors)
 {
-    EXPECT_EQ(WTF::AtomStrings::lengthAtom(), "length"_s);
-    EXPECT_EQ(WTF::AtomStrings::thisAtom(), "this"_s);
-    EXPECT_EQ(WTF::AtomStrings::nullKeywordAtom(), "null"_s);
-    EXPECT_FALSE(WTF::AtomStrings::nullKeywordAtom().isNull());
-    EXPECT_EQ(WTF::AtomStrings::underscoreProtoAtom(), "__proto__"_s);
-    EXPECT_EQ(WTF::AtomStrings::dollarAtom().impl(), WTF::AtomStrings::singleCharacterAtom('$').impl());
-    EXPECT_EQ(AtomString("length"_s).impl(), WTF::AtomStrings::lengthAtom().impl());
+    EXPECT_TRUE(equal(WTF::AtomStrings::lengthAtom(), "length"_s));
+    EXPECT_TRUE(equal(WTF::AtomStrings::thisAtom(), "this"_s));
+    EXPECT_TRUE(equal(WTF::AtomStrings::nullKeywordAtom(), "null"_s));
+    EXPECT_FALSE(!WTF::AtomStrings::nullKeywordAtom());
+    EXPECT_TRUE(equal(WTF::AtomStrings::underscoreProtoAtom(), "__proto__"_s));
+    EXPECT_EQ(WTF::AtomStrings::dollarAtom().get(), WTF::AtomStrings::singleCharacterAtom('$').get());
+    EXPECT_EQ("length"_atom.get(), WTF::AtomStrings::lengthAtom().get());
 
     for (unsigned character = 0; character < WTF::AtomStrings::singleCharacterCount; ++character) {
         auto& atom = WTF::AtomStrings::singleCharacterAtom(character);
-        EXPECT_EQ(atom.length(), 1u);
-        EXPECT_EQ(atom[0], character);
+        EXPECT_EQ(length(atom), 1u);
+        EXPECT_EQ(codeUnitAt(atom, 0), character);
         std::array<Latin1Character, 1> buffer { static_cast<Latin1Character>(character) };
-        EXPECT_EQ(atom.existingHash(), StringHasher::computeHashAndMaskTop8Bits(std::span<const Latin1Character> { buffer }));
+        EXPECT_EQ(existingHash(atom), StringHasher::computeHashAndMaskTop8Bits(std::span<const Latin1Character> { buffer }));
     }
 }
 

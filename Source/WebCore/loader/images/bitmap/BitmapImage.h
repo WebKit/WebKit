@@ -80,7 +80,7 @@ public:
     RefPtr<NativeImage> currentNativeImage(const ImageDrawDescriptor&) final { return currentNativeImage(); }
 
     // Image Metadata
-    String uti() const final { return m_source->uti(); }
+    RefPtr<StringImpl> uti() const final { return m_source->uti(); }
     FloatSize size(ImageOrientation orientation = ImageOrientation::Orientation::FromImage) const { return m_source->size(orientation); }
     bool hasSomethingToDraw() const final { return !size().isEmpty(); }
     FloatSize density() const { return m_source->density(); }
@@ -141,8 +141,8 @@ private:
 
     // Image Metadata
     bool hasDensityCorrectedSize() const final { return m_source->hasDensityCorrectedSize(); }
-    String filenameExtension() const final { return m_source->filenameExtension(); }
-    String accessibilityDescription() const final { return m_source->accessibilityDescription(); }
+    RefPtr<StringImpl> filenameExtension() const final { return m_source->filenameExtension(); }
+    RefPtr<StringImpl> accessibilityDescription() const final { return m_source->accessibilityDescription(); }
     std::optional<Color> singlePixelSolidColor() const final { return m_source->singlePixelSolidColor(); }
 
 #if ENABLE(QUICKLOOK_FULLSCREEN)

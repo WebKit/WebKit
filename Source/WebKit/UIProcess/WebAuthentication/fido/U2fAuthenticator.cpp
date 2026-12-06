@@ -253,7 +253,7 @@ void U2fAuthenticator::continueSignCommandAfterResponseReceived(ApduResponse&& a
         U2F_RELEASE_LOG("continueSignCommandAfterResponseReceived: m_isAppId=%d", m_isAppId);
         RefPtr<AuthenticatorAssertionResponse> response;
         if (m_isAppId) {
-            if (!(requestOptions.extensions && !requestOptions.extensions->appid.isNull())) {
+            if (!(requestOptions.extensions && !!requestOptions.extensions->appid)) {
                 U2F_RELEASE_LOG("continueSignCommandAfterResponseReceived: appid and m_isAppId mismatch");
                 ASSERT(false);
             }
@@ -278,7 +278,7 @@ void U2fAuthenticator::continueSignCommandAfterResponseReceived(ApduResponse&& a
         return;
     case ApduResponse::Status::SW_WRONG_DATA:
         U2F_RELEASE_LOG("continueSignCommandAfterResponseReceived: SW_WRONG_DATA");
-        if (requestOptions.extensions && !requestOptions.extensions->appid.isNull()) {
+        if (requestOptions.extensions && requestOptions.extensions->appid) {
             if (!m_isAppId) {
                 U2F_RELEASE_LOG("continueSignCommandAfterResponseReceived: trying appID extension.");
                 m_isAppId = true;

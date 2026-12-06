@@ -79,7 +79,7 @@ WK_OBJECT_DEALLOC_ON_MAIN_THREAD(WKContentRuleListStore);
 + (instancetype)storeWithURL:(NSURL *)url
 {
 #if ENABLE(CONTENT_EXTENSIONS)
-    return wrapper(API::ContentRuleListStore::storeWithPath(url.absoluteURL.path)).autorelease();
+    return wrapper(API::ContentRuleListStore::storeWithPath(StringImpl::create(url.absoluteURL.path).get())).autorelease();
 #else
     return nil;
 #endif
@@ -88,7 +88,7 @@ WK_OBJECT_DEALLOC_ON_MAIN_THREAD(WKContentRuleListStore);
 - (void)compileContentRuleListForIdentifier:(NSString *)identifier encodedContentRuleList:(NSString *)encodedContentRuleList completionHandler:(void (^)(WKContentRuleList *, NSError *))completionHandler
 {
 #if ENABLE(CONTENT_EXTENSIONS)
-    protect(*_contentRuleListStore)->compileContentRuleList(identifier, encodedContentRuleList, [completionHandler = makeBlockPtr(completionHandler)](RefPtr<API::ContentRuleList> contentRuleList, std::error_code error) {
+    protect(*_contentRuleListStore)->compileContentRuleList(StringImpl::create(identifier), StringImpl::create(encodedContentRuleList), [completionHandler = makeBlockPtr(completionHandler)](RefPtr<API::ContentRuleList> contentRuleList, std::error_code error) {
         if (error) {
             RetainPtr userInfo = @{ NSHelpAnchorErrorKey: adoptNS([[NSString alloc] initWithFormat:@"Rule list compilation failed: %s", error.message().c_str()]).get() };
 
@@ -104,7 +104,7 @@ WK_OBJECT_DEALLOC_ON_MAIN_THREAD(WKContentRuleListStore);
 - (void)lookUpContentRuleListForIdentifier:(NSString *)identifier completionHandler:(void (^)(WKContentRuleList *, NSError *))completionHandler
 {
 #if ENABLE(CONTENT_EXTENSIONS)
-    protect(*_contentRuleListStore)->lookupContentRuleList(identifier, [completionHandler = makeBlockPtr(completionHandler)](RefPtr<API::ContentRuleList> contentRuleList, std::error_code error) {
+    protect(*_contentRuleListStore)->lookupContentRuleList(StringImpl::create(identifier), [completionHandler = makeBlockPtr(completionHandler)](RefPtr<API::ContentRuleList> contentRuleList, std::error_code error) {
         if (error) {
             RetainPtr userInfo = @{ NSHelpAnchorErrorKey: adoptNS([[NSString alloc] initWithFormat:@"Rule list lookup failed: %s", error.message().c_str()]).get() };
             auto wkError = toWKErrorCode(error);
@@ -120,7 +120,7 @@ WK_OBJECT_DEALLOC_ON_MAIN_THREAD(WKContentRuleListStore);
 - (void)getAvailableContentRuleListIdentifiers:(void (^)(NSArray<NSString *>*))completionHandler
 {
 #if ENABLE(CONTENT_EXTENSIONS)
-    protect(*_contentRuleListStore)->getAvailableContentRuleListIdentifiers([completionHandler = makeBlockPtr(completionHandler)](const Vector<String>& identifiers) {
+    protect(*_contentRuleListStore)->getAvailableContentRuleListIdentifiers([completionHandler = makeBlockPtr(completionHandler)](const Vector<RefPtr<StringImpl>>& identifiers) {
         completionHandler(createNSArray(identifiers).get());
     });
 #endif
@@ -129,7 +129,7 @@ WK_OBJECT_DEALLOC_ON_MAIN_THREAD(WKContentRuleListStore);
 - (void)removeContentRuleListForIdentifier:(NSString *)identifier completionHandler:(void (^)(NSError *))completionHandler
 {
 #if ENABLE(CONTENT_EXTENSIONS)
-    protect(*_contentRuleListStore)->removeContentRuleList(identifier, [completionHandler = makeBlockPtr(completionHandler)](std::error_code error) {
+    protect(*_contentRuleListStore)->removeContentRuleList(StringImpl::create(identifier), [completionHandler = makeBlockPtr(completionHandler)](std::error_code error) {
         if (error) {
             RetainPtr userInfo = @{ NSHelpAnchorErrorKey: adoptNS([[NSString alloc] initWithFormat:@"Rule list removal failed: %s", error.message().c_str()]).get() };
             ASSERT(toWKErrorCode(error) == WKErrorContentRuleListStoreRemoveFailed);
@@ -164,28 +164,28 @@ WK_OBJECT_DEALLOC_ON_MAIN_THREAD(WKContentRuleListStore);
 - (void)_invalidateContentRuleListVersionForIdentifier:(NSString *)identifier
 {
 #if ENABLE(CONTENT_EXTENSIONS)
-    protect(*_contentRuleListStore)->invalidateContentRuleListVersion(identifier);
+    protect(*_contentRuleListStore)->invalidateContentRuleListVersion(StringImpl::create(identifier).get());
 #endif
 }
 
 - (void)_corruptContentRuleListHeaderForIdentifier:(NSString *)identifier usingCurrentVersion:(BOOL)usingCurrentVersion
 {
 #if ENABLE(CONTENT_EXTENSIONS)
-    protect(*_contentRuleListStore)->corruptContentRuleListHeader(identifier, usingCurrentVersion);
+    protect(*_contentRuleListStore)->corruptContentRuleListHeader(StringImpl::create(identifier).get(), usingCurrentVersion);
 #endif
 }
 
 - (void)_corruptContentRuleListActionsMatchingEverythingForIdentifier:(NSString *)identifier
 {
 #if ENABLE(CONTENT_EXTENSIONS)
-    protect(*_contentRuleListStore)->corruptContentRuleListActionsMatchingEverything(identifier);
+    protect(*_contentRuleListStore)->corruptContentRuleListActionsMatchingEverything(StringImpl::create(identifier).get());
 #endif
 }
 
 - (void)_invalidateContentRuleListHeaderForIdentifier:(NSString *)identifier
 {
 #if ENABLE(CONTENT_EXTENSIONS)
-    protect(*_contentRuleListStore)->invalidateContentRuleListHeader(identifier);
+    protect(*_contentRuleListStore)->invalidateContentRuleListHeader(StringImpl::create(identifier).get());
 #endif
 }
 
@@ -193,9 +193,9 @@ WK_OBJECT_DEALLOC_ON_MAIN_THREAD(WKContentRuleListStore);
 {
 #if ENABLE(CONTENT_EXTENSIONS)
     auto handler = adoptNS([completionHandler copy]);
-    protect(*_contentRuleListStore)->getContentRuleListSource(identifier, [handler](const String& source) {
+    protect(*_contentRuleListStore)->getContentRuleListSource(StringImpl::create(identifier), [handler](StringImpl* source) {
         auto rawHandler = (void (^)(NSString *))handler.get();
-        if (source.isNull()) {
+        if (!source) {
             // This should not be necessary since there are no nullability annotations
             // in this file or any other unified source combined herein.
 #pragma clang diagnostic push
@@ -203,7 +203,7 @@ WK_OBJECT_DEALLOC_ON_MAIN_THREAD(WKContentRuleListStore);
             rawHandler(nil);
 #pragma clang diagnostic pop
         } else
-            rawHandler(source.createNSString().get());
+            rawHandler(createNSString(source).get());
     });
 #endif
 }
@@ -231,7 +231,7 @@ WK_OBJECT_DEALLOC_ON_MAIN_THREAD(WKContentRuleListStore);
 + (instancetype)storeWithURLAndLegacyFilename:(NSURL *)url
 {
 #if ENABLE(CONTENT_EXTENSIONS)
-    return wrapper(API::ContentRuleListStore::storeWithPath(url.absoluteURL.path)).autorelease();
+    return wrapper(API::ContentRuleListStore::storeWithPath(StringImpl::create(url.absoluteURL.path).get())).autorelease();
 #else
     return nil;
 #endif

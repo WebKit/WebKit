@@ -41,13 +41,13 @@ class GPUDevice;
 
 class GPUExternalTexture : public RefCountedAndCanMakeWeakPtr<GPUExternalTexture> {
 public:
-    static Ref<GPUExternalTexture> create(Ref<::WebGPU::ExternalTexture>&& backing, String&& label, PredefinedColorSpace colorSpace, float linearHeadroom, GPUDevice& device)
+    static Ref<GPUExternalTexture> create(Ref<::WebGPU::ExternalTexture>&& backing, RefPtr<StringImpl>&& label, PredefinedColorSpace colorSpace, float linearHeadroom, GPUDevice& device)
     {
         return adoptRef(*new GPUExternalTexture(WTF::move(backing), WTF::move(label), colorSpace, linearHeadroom, device));
     }
 
-    NODELETE String label() const;
-    void setLabel(String&&);
+    NODELETE RefPtr<StringImpl> label() const;
+    void setLabel(RefPtr<StringImpl>&&);
 
     ::WebGPU::ExternalTexture& backing() LIFETIME_BOUND { return m_backing; }
     const ::WebGPU::ExternalTexture& backing() const LIFETIME_BOUND { return m_backing; }
@@ -69,10 +69,10 @@ public:
     bool hasActiveInspectorCanvasCallTracer() const;
 
 private:
-    GPUExternalTexture(Ref<::WebGPU::ExternalTexture>&&, String&& label, PredefinedColorSpace, float linearHeadroom, GPUDevice&);
+    GPUExternalTexture(Ref<::WebGPU::ExternalTexture>&&, RefPtr<StringImpl>&& label, PredefinedColorSpace, float linearHeadroom, GPUDevice&);
 
     const Ref<::WebGPU::ExternalTexture> m_backing;
-    String m_label;
+    RefPtr<StringImpl> m_label;
     PredefinedColorSpace m_colorSpace { PredefinedColorSpace::SRGB };
     float m_linearHeadroom { ::WebGPU::unspecifiedLinearHeadroom };
     WeakPtr<GPUDevice, WeakPtrImplWithEventTargetData> m_device;

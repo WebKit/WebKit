@@ -55,15 +55,15 @@ class WebDriverBidiProcessor final : public Inspector::FrontendChannel {
     WTF_MAKE_TZONE_ALLOCATED(WebDriverBidiProcessor);
 public:
     struct RemoteReference {
-        String sharedId;
-        String handle;
+        RefPtr<StringImpl> sharedId;
+        RefPtr<StringImpl> handle;
     };
 
     explicit WebDriverBidiProcessor(WebAutomationSession&);
     ~WebDriverBidiProcessor() override;
 
-    void processBidiMessage(const String&);
-    void sendBidiMessage(const String&);
+    void processBidiMessage(StringImpl*);
+    void sendBidiMessage(StringImpl*);
 
     void sessionWillEnd();
 
@@ -77,7 +77,7 @@ public:
     // Inspector::FrontendChannel methods. Domain events sent via WebDriverBidi domain notifiers are packaged up
     // by FrontendRouter and are then sent back out-of-process via WebAutomationSession::sendBidiMessage().
     Inspector::FrontendChannel::ConnectionType connectionType() const override { return Inspector::FrontendChannel::ConnectionType::Local; };
-    void sendMessageToFrontend(const String&) override;
+    void sendMessageToFrontend(StringImpl*) override;
 
     // Event entry points called from the owning WebAutomationSession.
     Inspector::BidiBrowsingContextFrontendDispatcher& browsingContextDomainNotifier() const LIFETIME_BOUND { return m_browsingContextDomainNotifier; }
@@ -85,10 +85,10 @@ public:
     Inspector::BidiLogFrontendDispatcher& logDomainNotifier() const LIFETIME_BOUND { return m_logDomainNotifier; }
     Inspector::BidiScriptFrontendDispatcher& scriptDomainNotifier() const LIFETIME_BOUND { return m_scriptDomainNotifier; }
 
-    bool eventIsEnabled(const String& eventName, const HashSet<String>& contexts);
+    bool eventIsEnabled(StringImpl* eventName, const HashSet<RefPtr<StringImpl>>& contexts);
     // Whether a subscription includes the event, in any browsing context.
-    bool hasSubscriptionToEvent(const String& eventName) const;
-    void emitEventIfEnabled(const String& eventName, const HashSet<String>& browsingContexts, NOESCAPE const Function<void()>&);
+    bool hasSubscriptionToEvent(StringImpl* eventName) const;
+    void emitEventIfEnabled(StringImpl* eventName, const HashSet<RefPtr<StringImpl>>& browsingContexts, NOESCAPE const Function<void()>&);
 
     // Shared parsing and validation helpers for the BiDi protocol.
     static std::optional<double> integerValue(const JSON::Value&, double minimum, double maximum);

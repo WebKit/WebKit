@@ -126,9 +126,10 @@ void PointerRewriter::visit(AST::VariableStatement& statement)
     Base::visit(statement);
 
     auto& variable = statement.variable();
+    RefPtr name = variable.name().id();
     auto* initializer = variable.maybeInitializer();
     if (!initializer) {
-        introduceVariable(variable.name(), nullptr);
+        introduceVariable(name, nullptr);
         return;
     }
 
@@ -136,11 +137,11 @@ void PointerRewriter::visit(AST::VariableStatement& statement)
     bool isPointer = std::holds_alternative<Types::Pointer>(*initType);
     bool isHandle = initType->isTexture() || initType->isSampler();
     if (!isPointer && !isHandle) {
-        introduceVariable(variable.name(), nullptr);
+        introduceVariable(name, nullptr);
         return;
     }
 
-    introduceVariable(variable.name(), initializer);
+    introduceVariable(name, initializer);
     if (isHandle || involvesBuffer(*initializer)) {
         auto& phony = m_shaderModule.astBuilder().construct<AST::PhonyAssignmentStatement>(statement.span(), *initializer);
         m_shaderModule.replace(statement, phony);
@@ -171,7 +172,8 @@ void PointerRewriter::visit(AST::LoopStatement& statement)
 
 void PointerRewriter::visit(AST::IdentifierExpression& identifier)
 {
-    auto* variable = readVariable(identifier.identifier());
+    RefPtr name = identifier.identifier().id();
+    auto* variable = readVariable(name);
     if (!variable || !*variable)
         return;
 

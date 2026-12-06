@@ -247,7 +247,7 @@ void InjectedBundle::didReceiveMessageToPage(WKBundlePageRef page, WKStringRef m
 
         bool beforeTest = false;
         if (auto options = stringValue(messageBodyDictionary, "ResetStage"))
-            beforeTest = toWTFString(options) == "BeforeTest"_s;
+            beforeTest = equal(toWTFString(options), "BeforeTest"_s);
 
         if (auto options = stringValue(messageBodyDictionary, "JSCOptions"))
             JSC::Options::setOptions(makeUTF8CString(toWTFString(options)).legacyCStringPointer());
@@ -312,9 +312,9 @@ void InjectedBundle::didReceiveMessageToPage(WKBundlePageRef page, WKStringRef m
     if (WKStringIsEqualToUTF8CString(messageName, "WheelEventMarker")) {
         auto bodyString = toWTFString(dynamic_wk_cast<WKStringRef>(messageBody));
         // These match the strings in EventSenderProxy::sendWheelEvent().
-        if (bodyString == "SentWheelPhaseEndOrCancel"_s)
+        if (equal(bodyString, "SentWheelPhaseEndOrCancel"_s))
             m_eventSendingController->sentWheelPhaseEndOrCancel();
-        else if (bodyString == "SentWheelMomentumPhaseEnd"_s)
+        else if (equal(bodyString, "SentWheelMomentumPhaseEnd"_s))
             m_eventSendingController->sentWheelMomentumPhaseEnd();
         return;
     }
@@ -677,7 +677,9 @@ bool InjectedBundle::isAllowedHost(WKStringRef host)
 {
     if (m_allowedHosts.isEmpty())
         return false;
-    return m_allowedHosts.contains(toWTFString(host));
+    return m_allowedHosts.containsIf([&](auto& item) {
+        return equal(item, toWTFString(host));
+    });
 }
 
 void InjectedBundle::setAllowsAnySSLCertificate(bool allowsAnySSLCertificate)

@@ -135,7 +135,7 @@ void GStreamerCaptureDeviceManager::devicesChanged()
     m_devices.clear();
 }
 
-void GStreamerCaptureDeviceManager::deviceWillBeRemoved(const String& persistentId)
+void GStreamerCaptureDeviceManager::deviceWillBeRemoved(StringImpl* persistentId)
 {
     stopCapturing(persistentId);
 }
@@ -154,26 +154,26 @@ void GStreamerCaptureDeviceManager::unregisterCapturer(const GStreamerCapturer& 
     });
 }
 
-void GStreamerCaptureDeviceManager::stopCapturing(const String& persistentId)
+void GStreamerCaptureDeviceManager::stopCapturing(StringImpl* persistentId)
 {
     GST_DEBUG("Stopping capturer for device with persistent ID: %s", makeLossyASCIICString(persistentId).data());
     for (auto& capturer : m_capturers) {
         GST_DEBUG("Checking capturer with device persistent ID: %s", makeLossyASCIICString(capturer->devicePersistentId()).data());
-        if (capturer->devicePersistentId() != persistentId)
+        if (!equal(capturer->devicePersistentId(), persistentId))
             continue;
         capturer->stopDevice(false);
         break;
     }
 }
 
-std::optional<GStreamerCaptureDevice> GStreamerCaptureDeviceManager::gstreamerDeviceWithUID(const String& deviceID)
+std::optional<GStreamerCaptureDevice> GStreamerCaptureDeviceManager::gstreamerDeviceWithUID(StringImpl* deviceID)
 {
     captureDevices();
 
     GST_DEBUG("Looking for device with UID %s", makeLossyASCIICString(deviceID).data());
     for (auto& device : m_gstreamerDevices) {
         GST_LOG("Checking device with persistent ID: %s", makeLossyASCIICString(device.persistentId()).data());
-        if (device.persistentId() == deviceID)
+        if (equal(device.persistentId(), deviceID))
             return device;
     }
     GST_WARNING("Device not found");
@@ -225,7 +225,7 @@ std::optional<GStreamerCaptureDevice> GStreamerCaptureDeviceManager::captureDevi
     auto label = makeString(isDefault ? "default: "_s : ""_s, deviceName.span());
 
     auto nodeName = gstStructureGetString(properties.get(), "node.name"_s);
-    String identifier;
+    RefPtr<StringImpl> identifier;
     if (nodeName.isEmpty())
         identifier = makeString(deviceName.span(), ", "_s, deviceClass.span(), ", "_s, deviceClass.span());
     else
@@ -233,11 +233,11 @@ std::optional<GStreamerCaptureDevice> GStreamerCaptureDeviceManager::captureDevi
 
     bool isMock = false;
     if (auto persistentId = gstStructureGetString(properties.get(), "persistent-id"_s)) {
-        identifier = persistentId.span();
+        identifier = StringImpl::fromUTF8(persistentId.span());
         isMock = true;
     }
 
-    auto gstCaptureDevice = GStreamerCaptureDevice(WTF::move(device), identifier, type, deviceName.span());
+    auto gstCaptureDevice = GStreamerCaptureDevice(WTF::move(device), identifier, type, StringImpl::create(deviceName.span()).get());
     gstCaptureDevice.setEnabled(true);
     gstCaptureDevice.setIsDefault(isDefault);
     gstCaptureDevice.setIsMockDevice(isMock);
@@ -266,10 +266,10 @@ void GStreamerCaptureDeviceManager::removeDevice(GRefPtr<GstDevice>&& gstDevice)
             return false;
 
         m_devices.removeFirstMatching([&](auto& device) -> bool {
-            return device.persistentId() == captureDevice.persistentId();
+            return equal(device.persistentId(), captureDevice.persistentId());
         });
         m_speakerDevices.removeFirstMatching([&](auto& device) -> bool {
-            return device.persistentId() == captureDevice.persistentId();
+            return equal(device.persistentId(), captureDevice.persistentId());
         });
         return true;
     });
@@ -286,7 +286,7 @@ void GStreamerCaptureDeviceManager::updateDevice(GRefPtr<GstDevice>&& gstDevice,
             return;
 
         for (auto& capturer : m_capturers) {
-            if (capturer->devicePersistentId() == oldGstCaptureDevice->persistentId()) {
+            if (equal(capturer->devicePersistentId(), oldGstCaptureDevice->persistentId())) {
                 m_defaultCapturer = capturer;
                 break;
             }

@@ -131,7 +131,7 @@ WK_OBJECT_DEALLOC_ON_MAIN_THREAD(WKFrameInfo);
 
 - (NSString *)_title
 {
-    return protect(*_frameInfo)->title().createNSString().autorelease();
+    return createNSString(protect(*_frameInfo)->title()).autorelease();
 }
 
 - (BOOL)_isScrollable

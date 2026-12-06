@@ -496,7 +496,7 @@ void Connection::dispatchMessageReceiverMessage(MessageReceiverType& messageRece
 
 #if ENABLE(IPC_TESTING_API)
     if (decoder->hasErrorString())
-        setErrorString(decoder->takeErrorString());
+        setErrorString(StringImpl::create(decoder->takeErrorString()).ptr());
 
     if (m_ignoreInvalidMessageForTesting)
         return;
@@ -1687,7 +1687,7 @@ void Connection::dispatchMessage(Decoder& decoder)
     // when decoding. It's possible we failed before we reached the message
     // receiver.
     if (!hasErrorString() && decoder.hasErrorString())
-        setErrorString(decoder.takeErrorString());
+        setErrorString(StringImpl::create(decoder.takeErrorString()).ptr());
 #endif
 }
 
@@ -2001,7 +2001,7 @@ void Connection::setShouldCrashOnMessageCheckFailure(bool shouldCrash)
     s_shouldCrashOnMessageCheckFailure = shouldCrash;
 }
 
-void Connection::logFailedMessageCheck(const String& reason, const String& function, const String& file, unsigned line)
+void Connection::logFailedMessageCheck(StringImpl* reason, StringImpl* function, StringImpl* file, unsigned line)
 {
     RELEASE_LOG_FAULT_WITH_PAYLOAD(IPC, "%s %u: Invalid message dispatched %s: %s", makeUTF8CString(file), line, makeUTF8CString(function), makeUTF8CString(reason));
     CRASH_IF_TESTING

@@ -68,30 +68,30 @@ static std::optional<LibWebRTCVideoDecoderAdapter::Description> videoDecoderDesc
         return iterator == format.parameters.end() ? std::string { } : iterator->second;
     };
 
-    auto name = String::fromUTF8(format.name);
+    auto name = StringImpl::fromUTF8(format.name);
 
     // RTP H.264 and H.265 payloads are depacketized as Annex B, which means no codec description is needed.
     if (equalLettersIgnoringASCIICase(name, "h264"_s)) {
         auto profileLevelId = parameter("profile-level-id");
         if (profileLevelId.size() != 6 || !std::ranges::all_of(profileLevelId, [](char character) { return isASCIIHexDigit(character); }))
             profileLevelId = "42e01f";
-        return LibWebRTCVideoDecoderAdapter::Description { makeString("avc1."_s, String::fromLatin1(profileLevelId.c_str())), VideoDecoder::HardwareAcceleration::Yes, false };
+        return LibWebRTCVideoDecoderAdapter::Description { makeString("avc1."_s, StringImpl::fromLatin1(profileLevelId.c_str())), VideoDecoder::HardwareAcceleration::Yes, false };
     }
 
     if (equalLettersIgnoringASCIICase(name, "h265"_s))
-        return LibWebRTCVideoDecoderAdapter::Description { "hev1.1.6.L93"_s, VideoDecoder::HardwareAcceleration::Yes, false };
+        return LibWebRTCVideoDecoderAdapter::Description { "hev1.1.6.L93"_si, VideoDecoder::HardwareAcceleration::Yes, false };
 
     if (equalLettersIgnoringASCIICase(name, "vp8"_s))
-        return LibWebRTCVideoDecoderAdapter::Description { "vp8"_s, VideoDecoder::HardwareAcceleration::No, false };
+        return LibWebRTCVideoDecoderAdapter::Description { "vp8"_si, VideoDecoder::HardwareAcceleration::No, false };
 
     if (equalLettersIgnoringASCIICase(name, "vp9"_s)) {
         bool isProfile2 = parameter("profile-id") == "2";
-        return LibWebRTCVideoDecoderAdapter::Description { isProfile2 ? "vp09.02.10.10"_s : "vp09.00.10.08"_s, configuration.supportsHWVP9 ? VideoDecoder::HardwareAcceleration::Yes : VideoDecoder::HardwareAcceleration::No, true };
+        return LibWebRTCVideoDecoderAdapter::Description { isProfile2 ? "vp09.02.10.10"_si : "vp09.00.10.08"_si, configuration.supportsHWVP9 ? VideoDecoder::HardwareAcceleration::Yes : VideoDecoder::HardwareAcceleration::No, true };
     }
 
 #if ENABLE(AV1)
     if (equalLettersIgnoringASCIICase(name, "av1"_s))
-        return LibWebRTCVideoDecoderAdapter::Description { "av01.0.04M.08"_s, configuration.supportsHWAV1 ? VideoDecoder::HardwareAcceleration::Yes : VideoDecoder::HardwareAcceleration::No, false };
+        return LibWebRTCVideoDecoderAdapter::Description { "av01.0.04M.08"_si, configuration.supportsHWAV1 ? VideoDecoder::HardwareAcceleration::Yes : VideoDecoder::HardwareAcceleration::No, false };
 #endif
 
     return { };

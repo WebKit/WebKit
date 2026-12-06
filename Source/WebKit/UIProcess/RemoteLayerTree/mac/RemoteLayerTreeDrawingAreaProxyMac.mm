@@ -755,10 +755,10 @@ FloatPoint RemoteLayerTreeDrawingAreaProxyMac::scrolledContentsLayerPositionForS
     return LocalFrameView::scrolledContentsLayerPositionForDelegatedPageScale(scrollPosition, scale, rootContentsLayerPosition);
 }
 
-String RemoteLayerTreeDrawingAreaProxyMac::delegatedZoomOverrideAsTextForTesting() const
+RefPtr<StringImpl> RemoteLayerTreeDrawingAreaProxyMac::delegatedZoomOverrideAsTextForTesting() const
 {
     if (!m_delegatedZoomAppliedScale)
-        return m_layoutViewportUpdateAwaitingLayout ? "holding viewport-constrained layers until the web process lays out"_s : String { };
+        return m_layoutViewportUpdateAwaitingLayout ? "holding viewport-constrained layers until the web process lays out"_si : nullptr;
 
     auto scale = *m_delegatedZoomAppliedScale;
     auto originInVisibleRect = m_transientZoomOriginInVisibleRect.value_or(m_delegatedZoomOriginInVisibleRect.value_or(FloatPoint { }));

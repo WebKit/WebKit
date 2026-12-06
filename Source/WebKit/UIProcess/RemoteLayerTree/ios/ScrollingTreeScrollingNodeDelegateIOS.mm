@@ -580,7 +580,7 @@ bool ScrollingTreeScrollingNodeDelegateIOS::isScrollingPerformanceTestingEnabled
     return scrollingTree()->scrollingPerformanceTestingEnabled();
 }
 
-String ScrollingTreeScrollingNodeDelegateIOS::currentURL() const
+RefPtr<StringImpl> ScrollingTreeScrollingNodeDelegateIOS::currentURL() const
 {
     RefPtr scrollingCoordinatorProxy = downcast<RemoteScrollingTree>(scrollingTree())->scrollingCoordinatorProxy();
     if (!scrollingCoordinatorProxy)

@@ -310,7 +310,7 @@ private:
         return returnValue;
     }
 
-    void inspectedURLChanged(WebInspectorUIProxy&, const String& url) override
+    void inspectedURLChanged(WebInspectorUIProxy&, StringImpl* url) override
     {
         auto uri = makeUTF8CString(url);
         if (uri == m_inspector->priv->inspectedURI)

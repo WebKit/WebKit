@@ -59,7 +59,7 @@ static constexpr auto predefinedMessageValueTextEdgeRight = "right"_s;
 WebExtensionLocalization::WebExtensionLocalization(WebExtension& webExtension)
 {
     auto defaultLocaleString = webExtension.defaultLocale();
-    if (defaultLocaleString.isEmpty()) {
+    if (isEmpty(defaultLocaleString)) {
         RELEASE_LOG_DEBUG(Extensions, "No default locale provided");
         loadRegionalLocalization(nullptr, nullptr, nullptr, emptyString(), emptyString());
         return;
@@ -82,14 +82,14 @@ WebExtensionLocalization::WebExtensionLocalization(WebExtension& webExtension)
     RELEASE_LOG_DEBUG(Extensions, "Best locale is %s", makeUTF8CString(bestLocaleString));
 
     RefPtr<JSON::Object> languageJSON;
-    if (!bestLocaleLanguageOnlyString.isEmpty() && bestLocaleLanguageOnlyString != defaultLocaleString) {
+    if (!isEmpty(bestLocaleLanguageOnlyString) && !equal(bestLocaleLanguageOnlyString, defaultLocaleString)) {
         languageJSON = localizationJSONForWebExtension(webExtension, bestLocaleLanguageOnlyString);
         if (languageJSON)
             RELEASE_LOG_DEBUG(Extensions, "Loaded language-only locale %s", makeUTF8CString(bestLocaleLanguageOnlyString));
     }
 
     RefPtr<JSON::Object> regionalJSON;
-    if (bestLocaleString != bestLocaleLanguageOnlyString && bestLocaleString != defaultLocaleString) {
+    if (!equal(bestLocaleString, bestLocaleLanguageOnlyString) && !equal(bestLocaleString, defaultLocaleString)) {
         regionalJSON = localizationJSONForWebExtension(webExtension, bestLocaleString);
         if (regionalJSON)
             RELEASE_LOG_DEBUG(Extensions, "Loaded regional locale %s", makeUTF8CString(bestLocaleString));
@@ -98,26 +98,26 @@ WebExtensionLocalization::WebExtensionLocalization(WebExtension& webExtension)
     loadRegionalLocalization(regionalJSON, languageJSON, defaultLocaleJSON, bestLocaleString);
 }
 
-WebExtensionLocalization::WebExtensionLocalization(RefPtr<JSON::Object> localizedJSON, const String& uniqueIdentifier)
+WebExtensionLocalization::WebExtensionLocalization(RefPtr<JSON::Object> localizedJSON, StringImpl* uniqueIdentifier)
 {
-    ASSERT(!uniqueIdentifier.isEmpty());
+    ASSERT(!isEmpty(uniqueIdentifier));
     ASSERT(localizedJSON);
 
     auto localeString = emptyString();
-    if (RefPtr predefinedMessages = localizedJSON->getObject(predefinedMessageUILocale))
-        localeString = predefinedMessages->getString(messageKey);
+    if (RefPtr predefinedMessages = localizedJSON->getObject(StringImpl::create(predefinedMessageUILocale).ptr()))
+        localeString = predefinedMessages->getString(StringImpl::create(messageKey).ptr());
 
     loadRegionalLocalization(localizedJSON, nullptr, nullptr, localeString, uniqueIdentifier);
 }
 
-WebExtensionLocalization::WebExtensionLocalization(RefPtr<JSON::Object> regionalLocalization, RefPtr<JSON::Object> languageLocalization, RefPtr<JSON::Object> defaultLocalization, const String& bestLocale, const String& uniqueIdentifier)
+WebExtensionLocalization::WebExtensionLocalization(RefPtr<JSON::Object> regionalLocalization, RefPtr<JSON::Object> languageLocalization, RefPtr<JSON::Object> defaultLocalization, StringImpl* bestLocale, StringImpl* uniqueIdentifier)
 {
     loadRegionalLocalization(regionalLocalization, languageLocalization, defaultLocalization, bestLocale, uniqueIdentifier);
 }
 
-void WebExtensionLocalization::loadRegionalLocalization(RefPtr<JSON::Object> regionalLocalization, RefPtr<JSON::Object> languageLocalization, RefPtr<JSON::Object> defaultLocalization, const String& bestLocale, const String& uniqueIdentifier)
+void WebExtensionLocalization::loadRegionalLocalization(RefPtr<JSON::Object> regionalLocalization, RefPtr<JSON::Object> languageLocalization, RefPtr<JSON::Object> defaultLocalization, StringImpl* bestLocale, StringImpl* uniqueIdentifier)
 {
-    m_locale = WebCore::Locale::create(AtomString { bestLocale });
+    m_locale = WebCore::Locale::create(AtomStringImpl::add(bestLocale).get());
     m_localeString = bestLocale;
     m_uniqueIdentifier = uniqueIdentifier;
 
@@ -156,7 +156,7 @@ RefPtr<JSON::Object> WebExtensionLocalization::localizedJSONforJSON(RefPtr<JSON:
     return newObject;
 }
 
-String WebExtensionLocalization::localizedStringForKey(const String& keyString, const Vector<String>& placeholders)
+RefPtr<StringImpl> WebExtensionLocalization::localizedStringForKey(StringImpl* keyString, const Vector<RefPtr<StringImpl>>& placeholders)
 {
     if (placeholders.size() > 9)
         return emptyString();
@@ -178,16 +178,16 @@ String WebExtensionLocalization::localizedStringForKey(const String& keyString, 
     if (!stringJSON)
         return emptyString();
 
-    auto localizedString = stringJSON->getString(messageKey);
-    if (!localizedString.length())
+    auto localizedString = stringJSON->getString(StringImpl::create(messageKey).ptr());
+    if (!length(localizedString))
         return emptyString();
 
-    RefPtr namedPlaceholders = jsonWithLowercaseKeys(stringJSON->getObject(placeholdersKey));
+    RefPtr namedPlaceholders = jsonWithLowercaseKeys(stringJSON->getObject(StringImpl::create(placeholdersKey).ptr()));
 
     localizedString = stringByReplacingNamedPlaceholdersInString(WTF::move(localizedString), namedPlaceholders);
     localizedString = stringByReplacingPositionalPlaceholdersInString(WTF::move(localizedString), placeholders);
 
-    localizedString = localizedString.impl()->replace("$$"_s, "$"_s);
+    localizedString = localizedString.get()->replace("$$"_s, "$"_s);
 
     return localizedString;
 }
@@ -215,31 +215,31 @@ RefPtr<JSON::Array> WebExtensionLocalization::localizedArrayForArray(RefPtr<JSON
     return newArray;
 }
 
-String WebExtensionLocalization::localizedStringForString(const String& sourceString)
+RefPtr<StringImpl> WebExtensionLocalization::localizedStringForString(StringImpl* sourceString)
 {
-    String localizedString = sourceString;
+    RefPtr<StringImpl> localizedString = sourceString;
 
     auto localizableStringRegularExpression = JSC::Yarr::RegularExpression("__MSG_([A-Za-z0-9_@]+)__"_s, { });
 
     int index = 0;
-    while (index < static_cast<int>(localizedString.length())) {
+    while (index < static_cast<int>(length(localizedString))) {
         int matchLength;
         index = localizableStringRegularExpression.match(localizedString, index, &matchLength);
         if (index < 0)
             break;
 
-        auto key = localizedString.substring(index, matchLength);
+        auto key = substring(localizedString, index, matchLength);
         auto localizedReplacement = localizedStringForKey(key);
 
         localizedString = makeStringByReplacingAll(localizedString, key, localizedReplacement);
 
-        index += localizedReplacement.length();
+        index += length(localizedReplacement);
     }
 
     return localizedString;
 }
 
-RefPtr<JSON::Object> WebExtensionLocalization::localizationJSONForWebExtension(WebExtension& webExtension, const String& locale)
+RefPtr<JSON::Object> WebExtensionLocalization::localizationJSONForWebExtension(WebExtension& webExtension, StringImpl* locale)
 {
     StringBuilder pathBuilder;
     pathBuilder.append("_locales/"_s);
@@ -262,86 +262,86 @@ Ref<JSON::Object> WebExtensionLocalization::predefinedMessages()
 {
     Ref predefinedMessages = JSON::Object::create();
 
-    auto createMessageKey = [](const String& messageValue) {
+    auto createMessageKey = [](StringImpl* messageValue) {
         Ref object = JSON::Object::create();
-        object->setString(messageKey, messageValue);
+        object->setString(StringImpl::create(messageKey).ptr(), messageValue);
         return object;
     };
 
-    if (CheckedPtr locale = m_locale.get(); locale && !m_localeString.isEmpty()) {
+    if (CheckedPtr locale = m_locale.get(); locale && !isEmpty(m_localeString)) {
         if (locale->defaultWritingDirection() == WebCore::Locale::WritingDirection::LeftToRight) {
-            predefinedMessages->setObject(predefinedMessageLanguageDirection, createMessageKey(predefinedMessageValueLeftToRight));
-            predefinedMessages->setObject(predefinedMessageLanguageDirectionReversed, createMessageKey(predefinedMessageValueRightToLeft));
-            predefinedMessages->setObject(predefinedMessageTextLeadingEdge, createMessageKey(predefinedMessageValueTextEdgeLeft));
-            predefinedMessages->setObject(predefinedMessageTextTrailingEdge, createMessageKey(predefinedMessageValueTextEdgeRight));
+            predefinedMessages->setObject(StringImpl::create(predefinedMessageLanguageDirection).ptr(), createMessageKey(StringImpl::create(predefinedMessageValueLeftToRight).ptr()));
+            predefinedMessages->setObject(StringImpl::create(predefinedMessageLanguageDirectionReversed).ptr(), createMessageKey(StringImpl::create(predefinedMessageValueRightToLeft).ptr()));
+            predefinedMessages->setObject(StringImpl::create(predefinedMessageTextLeadingEdge).ptr(), createMessageKey(StringImpl::create(predefinedMessageValueTextEdgeLeft).ptr()));
+            predefinedMessages->setObject(StringImpl::create(predefinedMessageTextTrailingEdge).ptr(), createMessageKey(StringImpl::create(predefinedMessageValueTextEdgeRight).ptr()));
         } else {
-            predefinedMessages->setObject(predefinedMessageLanguageDirection, createMessageKey(predefinedMessageValueRightToLeft));
-            predefinedMessages->setObject(predefinedMessageLanguageDirectionReversed, createMessageKey(predefinedMessageValueLeftToRight));
-            predefinedMessages->setObject(predefinedMessageTextLeadingEdge, createMessageKey(predefinedMessageValueTextEdgeRight));
-            predefinedMessages->setObject(predefinedMessageTextTrailingEdge, createMessageKey(predefinedMessageValueTextEdgeLeft));
+            predefinedMessages->setObject(StringImpl::create(predefinedMessageLanguageDirection).ptr(), createMessageKey(StringImpl::create(predefinedMessageValueRightToLeft).ptr()));
+            predefinedMessages->setObject(StringImpl::create(predefinedMessageLanguageDirectionReversed).ptr(), createMessageKey(StringImpl::create(predefinedMessageValueLeftToRight).ptr()));
+            predefinedMessages->setObject(StringImpl::create(predefinedMessageTextLeadingEdge).ptr(), createMessageKey(StringImpl::create(predefinedMessageValueTextEdgeRight).ptr()));
+            predefinedMessages->setObject(StringImpl::create(predefinedMessageTextTrailingEdge).ptr(), createMessageKey(StringImpl::create(predefinedMessageValueTextEdgeLeft).ptr()));
         }
     }
 
-    if (!m_localeString.isNull())
-        predefinedMessages->setObject(predefinedMessageUILocale, createMessageKey(m_localeString));
+    if (m_localeString)
+        predefinedMessages->setObject(StringImpl::create(predefinedMessageUILocale).ptr(), createMessageKey(protect(m_localeString).get()));
 
-    if (!m_uniqueIdentifier.isNull())
-        predefinedMessages->setObject(predefinedMessageExtensionID, createMessageKey(m_uniqueIdentifier));
+    if (m_uniqueIdentifier)
+        predefinedMessages->setObject(StringImpl::create(predefinedMessageExtensionID).ptr(), createMessageKey(protect(m_uniqueIdentifier).get()));
 
     return predefinedMessages;
 }
 
-String WebExtensionLocalization::stringByReplacingNamedPlaceholdersInString(String&& sourceString, RefPtr<JSON::Object> placeholders)
+RefPtr<StringImpl> WebExtensionLocalization::stringByReplacingNamedPlaceholdersInString(RefPtr<StringImpl>&& sourceString, RefPtr<JSON::Object> placeholders)
 {
-    String localizedString = WTF::move(sourceString);
+    RefPtr<StringImpl> localizedString = WTF::move(sourceString);
 
     auto localizableStringRegularExpression = JSC::Yarr::RegularExpression("(?:[^$]|^)(\\$([A-Za-z0-9_@]+)\\$)"_s, { });
 
     int index = 0;
-    while (index < static_cast<int>(localizedString.length())) {
+    while (index < static_cast<int>(length(localizedString))) {
         int matchLength;
         index = localizableStringRegularExpression.match(localizedString, index, &matchLength);
         if (index < 0)
             break;
 
-        auto originalKey = localizedString.substring(index, matchLength);
+        auto originalKey = substring(localizedString, index, matchLength);
 
-        if (!originalKey.startsWith('$'))
-            originalKey = localizedString.substring(index + 1, matchLength - 1);
+        if (!startsWith(originalKey, '$'))
+            originalKey = substring(localizedString, index + 1, matchLength - 1);
 
-        auto key = originalKey.substring(1, originalKey.length() - 2).convertToASCIILowercase();
+        auto key = convertToASCIILowercase(substring(originalKey, 1, length(originalKey) - 2));
 
-        auto localizedReplacement = (placeholders && placeholders->getObject(key)) ? placeholders->getObject(key)->getString(placeholderDictionaryContentKey) : emptyString();
+        auto localizedReplacement = (placeholders && placeholders->getObject(key)) ? placeholders->getObject(key)->getString(StringImpl::create(placeholderDictionaryContentKey).ptr()) : emptyString();
 
         localizedString = makeStringByReplacingAll(localizedString, originalKey, localizedReplacement);
 
-        index += std::max(0, static_cast<int>(localizedReplacement.length()) - 1);
+        index += std::max(0, static_cast<int>(length(localizedReplacement)) - 1);
     }
 
     return localizedString;
 }
 
-String WebExtensionLocalization::stringByReplacingPositionalPlaceholdersInString(String&& sourceString, const Vector<String>& placeholders)
+RefPtr<StringImpl> WebExtensionLocalization::stringByReplacingPositionalPlaceholdersInString(RefPtr<StringImpl>&& sourceString, const Vector<RefPtr<StringImpl>>& placeholders)
 {
     auto localizedString = WTF::move(sourceString);
 
     auto localizableStringRegularExpression = JSC::Yarr::RegularExpression("(?:[^$]|^)(\\$([0-9]))"_s, { });
 
     int index = 0;
-    while (index < static_cast<int>(localizedString.length())) {
+    while (index < static_cast<int>(length(localizedString))) {
         int matchLength;
         index = localizableStringRegularExpression.match(localizedString, index, &matchLength);
         if (index < 0)
             break;
 
-        auto originalKey = localizedString.substring(index, matchLength);
+        auto originalKey = substring(localizedString, index, matchLength);
 
-        if (!originalKey.startsWith('$'))
-            originalKey = localizedString.substring(index + 1, matchLength - 1);
+        if (!startsWith(originalKey, '$'))
+            originalKey = substring(localizedString, index + 1, matchLength - 1);
 
-        auto keyInteger = parseInteger<size_t>(originalKey.substring(1, originalKey.length() - 1));
+        auto keyInteger = parseInteger<size_t>(substring(originalKey, 1, length(originalKey) - 1));
 
-        String replacement;
+        RefPtr<StringImpl> replacement;
         if (keyInteger && placeholders.size() && *keyInteger <= placeholders.size() && keyInteger > 0)
             replacement = borrow(placeholders)[*keyInteger - 1];
         else
@@ -352,7 +352,7 @@ String WebExtensionLocalization::stringByReplacingPositionalPlaceholdersInString
         if (!matchLength)
             break;
 
-        index += std::max(0, static_cast<int>(replacement.length()) - 1);
+        index += std::max(0, static_cast<int>(length(replacement)) - 1);
     }
 
     return localizedString;

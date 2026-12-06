@@ -495,23 +495,23 @@ TEST(WTF_UTF8Conversion, UTF8ToUTF16ReplacingInvalidSequences)
     EXPECT_STREQ("FFFD FFFD target exhausted", serialize(convertReplacingInvalidSequences(char8Array(0xED, 0xA0, 0x80, 0), buffer2)));
 }
 
-static std::string serializeCodeUnits(const String& string)
+static std::string serializeCodeUnits(StringImpl* string)
 {
     std::ostringstream stream;
     stream << std::hex << std::uppercase;
     auto separator = "";
-    for (unsigned i = 0; i < string.length(); ++i)
-        stream << std::exchange(separator, " ") << std::setfill('0') << std::setw(4) << static_cast<unsigned>(string[i]);
+    for (unsigned i = 0; i < length(string); ++i)
+        stream << std::exchange(separator, " ") << std::setfill('0') << std::setw(4) << static_cast<unsigned>(codeUnitAt(string, i));
     return stream.str();
 }
 
 TEST(WTF_UTF8Conversion, StringFromUTF8ReplacingInvalidSequences)
 {
     auto convert = [](std::span<const char8_t> source) {
-        return serializeCodeUnits(String::fromUTF8ReplacingInvalidSequences(source));
+        return serializeCodeUnits(StringImpl::fromUTF8ReplacingInvalidSequences(source).get());
     };
 
-    EXPECT_TRUE(String::fromUTF8ReplacingInvalidSequences(std::span<const char8_t> { }).isNull());
+    EXPECT_TRUE(!StringImpl::fromUTF8ReplacingInvalidSequences(std::span<const char8_t> { }));
     EXPECT_EQ("", convert(char8Array()));
     EXPECT_EQ("0000", convert(char8Array(0)));
     EXPECT_EQ("0061", convert(char8Array('a')));
@@ -607,12 +607,12 @@ TEST(WTF_UTF8Conversion, StringFromUTF8ReplacingInvalidSequencesMatchesReference
                 source.append(validPieces[random() % validPieces.size()]);
         }
         auto expected = referenceUTF8DecodeReplacingInvalidSequences(source.span());
-        auto replacing = String::fromUTF8ReplacingInvalidSequences(source.span());
-        EXPECT_EQ(String { expected.span() }, replacing);
-        String strict { source.span() };
-        EXPECT_EQ(hasInvalidSequence, strict.isNull());
+        auto replacing = StringImpl::fromUTF8ReplacingInvalidSequences(source.span());
+        EXPECT_TRUE(equal(StringImpl::createOrNull(expected.span()), replacing));
+        RefPtr strict = StringImpl::create(source.span());
+        EXPECT_EQ(hasInvalidSequence, !strict);
         if (!hasInvalidSequence)
-            EXPECT_EQ(replacing, strict);
+            EXPECT_TRUE(equal(replacing, strict));
     }
 
     // simdutf records the positions of the first 16 invalid sequences, and finds the others as it converts.
@@ -626,7 +626,7 @@ TEST(WTF_UTF8Conversion, StringFromUTF8ReplacingInvalidSequencesMatchesReference
                 source.append(u8"\u00E9"_span);
             }
             auto expected = referenceUTF8DecodeReplacingInvalidSequences(source.span());
-            EXPECT_EQ(String { expected.span() }, String::fromUTF8ReplacingInvalidSequences(source.span()));
+            EXPECT_TRUE(equal(StringImpl::createOrNull(expected.span()), StringImpl::fromUTF8ReplacingInvalidSequences(source.span())));
         }
     }
 }

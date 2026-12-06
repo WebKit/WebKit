@@ -183,11 +183,11 @@ void GeoclueGeolocationProvider::setupPortalProxy(GRefPtr<GDBusProxy>&& proxy)
     m_portal.locationPortal = WTF::move(proxy);
 
     auto* connection = g_dbus_proxy_get_connection(m_portal.locationPortal.get());
-    auto uniqueName = String::fromUTF8(g_dbus_connection_get_unique_name(connection));
+    auto uniqueName = StringImpl::fromUTF8(g_dbus_connection_get_unique_name(connection));
 
     // The portal sender name is the D-Bus unique name, without the initial ':',
     // and with all '.' replaced by '_'
-    m_portal.senderName = makeStringByReplacingAll(uniqueName.substring(1), '.', '_');
+    m_portal.senderName = makeStringByReplacingAll(substring(uniqueName, 1), '.', '_');
 
     if (!m_isRunning) {
         destroyStateLater();

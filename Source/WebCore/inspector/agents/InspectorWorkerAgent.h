@@ -60,16 +60,16 @@ public:
     // WorkerBackendDispatcherHandler
     Inspector::Protocol::ErrorStringOr<void> enable();
     Inspector::Protocol::ErrorStringOr<void> disable();
-    Inspector::Protocol::ErrorStringOr<void> setBootstrapScript(const String& source);
-    Inspector::Protocol::ErrorStringOr<void> initialized(const String& workerId);
-    Inspector::Protocol::ErrorStringOr<void> sendMessageToWorker(const String& workerId, const String& message);
+    Inspector::Protocol::ErrorStringOr<void> setBootstrapScript(StringImpl* source);
+    Inspector::Protocol::ErrorStringOr<void> initialized(StringImpl* workerId);
+    Inspector::Protocol::ErrorStringOr<void> sendMessageToWorker(StringImpl* workerId, StringImpl* message);
 
     // InspectorInstrumentation
     bool shouldWaitForDebuggerOnStart() const { return m_enabled; }
     void workerStarted(WorkerInspectorProxy&);
     void workerTerminated(WorkerInspectorProxy&);
 
-    const String& bootstrapScript() const LIFETIME_BOUND { return m_bootstrapScript; }
+    const RefPtr<StringImpl>& bootstrapScript() const LIFETIME_BOUND { return m_bootstrapScript; }
 
 protected:
     InspectorWorkerAgent(WebAgentContext&);
@@ -90,7 +90,7 @@ private:
         void deref() const final { ThreadSafeRefCounted::deref(); }
 
         void detachFromParentAgent();
-        void sendMessageFromWorkerToFrontend(WorkerInspectorProxy&, String&&);
+        void sendMessageFromWorkerToFrontend(WorkerInspectorProxy&, RefPtr<StringImpl>&&);
 
     private:
         explicit PageChannel(InspectorWorkerAgent&);
@@ -107,8 +107,8 @@ private:
     const UniqueRef<Inspector::WorkerFrontendDispatcher> m_frontendDispatcher;
     const Ref<Inspector::WorkerBackendDispatcher> m_backendDispatcher;
 
-    MemoryCompactRobinHoodHashMap<String, WeakPtr<WorkerInspectorProxy>> m_connectedProxies;
-    String m_bootstrapScript;
+    MemoryCompactRobinHoodHashMap<RefPtr<StringImpl>, WeakPtr<WorkerInspectorProxy>> m_connectedProxies;
+    RefPtr<StringImpl> m_bootstrapScript;
     bool m_enabled { false };
 };
 

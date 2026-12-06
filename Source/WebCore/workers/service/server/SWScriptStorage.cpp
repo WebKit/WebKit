@@ -45,14 +45,14 @@ static bool shouldUseFileMapping(uint64_t fileSize)
     return fileSize >= pageSize();
 }
 
-SWScriptStorage::SWScriptStorage(const String& directory)
+SWScriptStorage::SWScriptStorage(StringImpl* directory)
     : m_directory(directory)
     , m_salt(valueOrDefault(FileSystem::readOrMakeSalt(saltPath())))
 {
     ASSERT(!isMainThread());
 }
 
-String SWScriptStorage::sha2Hash(const String& input) const
+RefPtr<StringImpl> SWScriptStorage::sha2Hash(StringImpl* input) const
 {
     auto crypto = PAL::Crypto::CryptoDigest::create(PAL::Crypto::CryptoDigest::Algorithm::SHA_256);
     crypto->addBytes(m_salt);
@@ -61,22 +61,22 @@ String SWScriptStorage::sha2Hash(const String& input) const
     return base64URLEncodeToString(crypto->computeHash());
 }
 
-String SWScriptStorage::sha2Hash(const URL& input) const
+RefPtr<StringImpl> SWScriptStorage::sha2Hash(const URL& input) const
 {
     return sha2Hash(input.string());
 }
 
-String SWScriptStorage::saltPath() const
+RefPtr<StringImpl> SWScriptStorage::saltPath() const
 {
     return FileSystem::pathByAppendingComponent(m_directory, "salt"_s);
 }
 
-String SWScriptStorage::registrationDirectory(const ServiceWorkerRegistrationKey& registrationKey) const
+RefPtr<StringImpl> SWScriptStorage::registrationDirectory(const ServiceWorkerRegistrationKey& registrationKey) const
 {
     return FileSystem::pathByAppendingComponents(m_directory, std::initializer_list<StringView>({ sha2Hash(registrationKey.topOrigin().toString()), sha2Hash(registrationKey.scope()) }));
 }
 
-String SWScriptStorage::scriptPath(const ServiceWorkerRegistrationKey& registrationKey, const URL& scriptURL) const
+RefPtr<StringImpl> SWScriptStorage::scriptPath(const ServiceWorkerRegistrationKey& registrationKey, const URL& scriptURL) const
 {
     return FileSystem::pathByAppendingComponent(registrationDirectory(registrationKey), sha2Hash(scriptURL));
 }

@@ -62,7 +62,7 @@ public:
     }
     virtual ~RepaintIndicatorLayerClient() = default;
 private:
-    void notifyAnimationEnded(const GraphicsLayer* layer, const String&) override
+    void notifyAnimationEnded(const GraphicsLayer* layer, StringImpl*) override
     {
         RefPtr frame = m_frame.get();
         m_inspectorBackendClient.animationEndedForLayer(frame.get(), layer);
@@ -364,7 +364,7 @@ void WebInspectorBackendClient::showPaintRect(LocalFrame& frame, const FloatRect
 
     Ref paintLayer = GraphicsLayer::create(protect(page->drawingArea())->graphicsLayerFactory(), *bucket.layerClient);
 
-    paintLayer->setName(MAKE_STATIC_STRING_IMPL("paint rect"));
+    paintLayer->setName("paint rect"_si);
     paintLayer->setAnchorPoint(FloatPoint3D());
     paintLayer->setPosition(rect.location());
     paintLayer->setSize(rect.size());
@@ -378,7 +378,7 @@ void WebInspectorBackendClient::showPaintRect(LocalFrame& frame, const FloatRect
     Ref opacityAnimation = GraphicsLayerAnimation::create();
     opacityAnimation->setDuration(0.25);
 
-    paintLayer->addAnimation(fadeKeyframes, opacityAnimation.ptr(), "opacity"_s, 0);
+    paintLayer->addAnimation(fadeKeyframes, opacityAnimation.ptr(), "opacity"_si, 0);
 
     Ref rawLayer = paintLayer.get();
     bucket.layers.add(WTF::move(paintLayer));
@@ -564,7 +564,7 @@ bool WebInspectorBackendClient::ownsEmulatedMedia() const
     return corePage && corePage->settings().siteIsolationEnabled();
 }
 
-String WebInspectorBackendClient::emulatedMedia() const
+RefPtr<StringImpl> WebInspectorBackendClient::emulatedMedia() const
 {
     // Under Site Isolation the WebInspectorBackend's EmulationManager owns the override. With no
     // backend nothing has set an override in this process.
@@ -576,10 +576,10 @@ String WebInspectorBackendClient::emulatedMedia() const
     if (!inspector)
         return { };
 
-    return inspector->emulationManager().overrides().emulatedMedia.value_or(String { });
+    return inspector->emulationManager().overrides().emulatedMedia.value_or(nullptr);
 }
 
-void WebInspectorBackendClient::setEmulatedMedia(const String& media, EmulatedMediaRelay relay)
+void WebInspectorBackendClient::setEmulatedMedia(StringImpl* media, EmulatedMediaRelay relay)
 {
     RefPtr page = m_page;
     if (!page)
