@@ -214,11 +214,13 @@ RenderPtr<RenderElement> RenderElement::createFor(Element& element, UniqueRef<St
     case Style::DisplayType::Contents:
         return nullptr;
     case Style::DisplayType::InlineFlow:
+    case Style::DisplayType::InlineMath:
         if (rendererTypeOverride.contains(ConstructBlockLevelRendererFor::Inline))
             return createRenderer<RenderBlockFlow>(RenderObject::Type::BlockFlow, element, WTF::move(style));
         return createRenderer<RenderBoxModelObject>(RenderObject::Type::Inline, element, WTF::move(style));
     case Style::DisplayType::BlockFlow:
     case Style::DisplayType::BlockFlowRoot:
+    case Style::DisplayType::BlockMath:
     case Style::DisplayType::InlineFlowRoot:
         return createRenderer<RenderBlockFlow>(RenderObject::Type::BlockFlow, element, WTF::move(style));
     case Style::DisplayType::BlockFlowListItem:

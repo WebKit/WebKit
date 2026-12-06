@@ -40,6 +40,7 @@ enum class DisplayType : uint8_t {
     BlockGrid,            // Shortens to `grid`
     BlockGridLanes,       // Shortens to `grid-lanes`
     BlockRuby,
+    BlockMath,
     BlockDeprecatedFlex,  // Shortens to `-webkit-box`
 
     InlineFlow,           // Shortens to `inline`
@@ -49,6 +50,7 @@ enum class DisplayType : uint8_t {
     InlineGrid,
     InlineGridLanes,
     InlineRuby,           // Shortens to `ruby`
+    InlineMath,
     InlineDeprecatedFlex, // Shortens to `-webkit-inline-box`
 
     // <display-listitem>
@@ -91,6 +93,7 @@ struct Display {
     constexpr bool isTableOrTablePart() const;
     constexpr bool isInternalTableBox() const;
     constexpr bool isRubyContainerOrInternalRubyBox() const;
+    constexpr bool isMathBox() const;
     constexpr bool isGridBox() const;
     constexpr bool isGridLanesBox() const;
     constexpr bool isListItemType() const;
@@ -118,6 +121,7 @@ constexpr Display Display::blockified() const
     case DisplayType::BlockGrid:
     case DisplayType::BlockGridLanes:
     case DisplayType::BlockRuby:
+    case DisplayType::BlockMath:
     case DisplayType::BlockDeprecatedFlex:
     case DisplayType::BlockFlowListItem:
         return value;
@@ -132,6 +136,8 @@ constexpr Display Display::blockified() const
         return DisplayType::BlockGridLanes;
     case DisplayType::InlineRuby:
         return DisplayType::BlockRuby;
+    case DisplayType::InlineMath:
+        return DisplayType::BlockMath;
     case DisplayType::InlineDeprecatedFlex:
         return DisplayType::BlockDeprecatedFlex;
 
@@ -176,6 +182,8 @@ constexpr Display Display::inlinified() const
         return DisplayType::InlineGridLanes;
     case DisplayType::BlockRuby:
         return DisplayType::InlineRuby;
+    case DisplayType::BlockMath:
+        return DisplayType::InlineMath;
     case DisplayType::BlockDeprecatedFlex:
         return DisplayType::InlineDeprecatedFlex;
 
@@ -186,6 +194,7 @@ constexpr Display Display::inlinified() const
     case DisplayType::InlineGrid:
     case DisplayType::InlineGridLanes:
     case DisplayType::InlineRuby:
+    case DisplayType::InlineMath:
     case DisplayType::InlineDeprecatedFlex:
     case DisplayType::RubyBase:
     case DisplayType::RubyText:
@@ -223,6 +232,7 @@ constexpr bool Display::isBlockType() const
         || value == DisplayType::BlockGrid
         || value == DisplayType::BlockGridLanes
         || value == DisplayType::BlockRuby
+        || value == DisplayType::BlockMath
         || value == DisplayType::BlockDeprecatedFlex
         || value == DisplayType::BlockFlowListItem;
 }
@@ -236,6 +246,7 @@ constexpr bool Display::isInlineType() const
         || value == DisplayType::InlineGrid
         || value == DisplayType::InlineGridLanes
         || value == DisplayType::InlineRuby
+        || value == DisplayType::InlineMath
         || value == DisplayType::InlineDeprecatedFlex
         || value == DisplayType::RubyBase
         || value == DisplayType::RubyText;
@@ -279,6 +290,13 @@ constexpr bool Display::isRubyContainerOrInternalRubyBox() const
     return value == DisplayType::InlineRuby
         || value == DisplayType::RubyText
         || value == DisplayType::RubyBase;
+}
+
+// https://w3c.github.io/mathml-core/#new-display-math-value
+constexpr bool Display::isMathBox() const
+{
+    return value == DisplayType::BlockMath
+        || value == DisplayType::InlineMath;
 }
 
 constexpr bool Display::isGridBox() const
@@ -368,6 +386,8 @@ template<> struct ValueRepresentation<DisplayType> {
             return visitor(CSS::Keyword::GridLanes { });
         case DisplayType::BlockRuby:
             return visitor(SpaceSeparatedTuple { CSS::Keyword::Block { }, CSS::Keyword::Ruby { } });
+        case DisplayType::BlockMath:
+            return visitor(SpaceSeparatedTuple { CSS::Keyword::Block { }, CSS::Keyword::Math { } });
         case DisplayType::BlockDeprecatedFlex:
             return visitor(CSS::Keyword::WebkitBox { });
 
@@ -385,6 +405,8 @@ template<> struct ValueRepresentation<DisplayType> {
             return visitor(CSS::Keyword::InlineGridLanes { });
         case DisplayType::InlineRuby:
             return visitor(CSS::Keyword::Ruby { });
+        case DisplayType::InlineMath:
+            return visitor(CSS::Keyword::Math { });
         case DisplayType::InlineDeprecatedFlex:
             return visitor(CSS::Keyword::WebkitInlineBox { });
 

@@ -57,6 +57,7 @@ NODELETE consteval DisplayOutsideInsideMap makeDisplayOutsideInsideMap()
     //   - `block` on its own is aliased to `block flow`, thus stays `block`.
     //   - `block flow` is aliased to `block`, not `flow`.
     //   - `block ruby` is not aliased to anything.
+    //   - `block math` is not aliased to anything.
 
     result[Block][NoInside]      = { CSSValueID::Block,     CSSValueID::Invalid };
     result[Block][Flow]          = { CSSValueID::Block,     CSSValueID::Invalid };
@@ -66,6 +67,7 @@ NODELETE consteval DisplayOutsideInsideMap makeDisplayOutsideInsideMap()
     result[Block][Grid]          = { CSSValueID::Grid,      CSSValueID::Invalid };
     result[Block][GridLanes]     = { CSSValueID::GridLanes, CSSValueID::Invalid };
     result[Block][Ruby]          = { CSSValueID::Block,     CSSValueID::Ruby };
+    result[Block][Math]          = { CSSValueID::Block,     CSSValueID::Math };
 
     // Aliasing `inline <display-inside>`.
     //
@@ -74,6 +76,7 @@ NODELETE consteval DisplayOutsideInsideMap makeDisplayOutsideInsideMap()
     //   - `inline flow` is aliased to `inline`. not `inline-flow`.
     //   - `inline flow-root` is aliased to `inline-block`. not `inline-flow-root`.
     //   - `inline ruby` is aliased to `ruby`, not `inline-ruby`.
+    //   - `inline math` is aliased to `math`, not `inline-math`.
 
     result[Inline][NoInside]     = { CSSValueID::Inline,          CSSValueID::Invalid };
     result[Inline][Flow]         = { CSSValueID::Inline,          CSSValueID::Invalid };
@@ -83,11 +86,13 @@ NODELETE consteval DisplayOutsideInsideMap makeDisplayOutsideInsideMap()
     result[Inline][Grid]         = { CSSValueID::InlineGrid,      CSSValueID::Invalid };
     result[Inline][GridLanes]    = { CSSValueID::InlineGridLanes, CSSValueID::Invalid };
     result[Inline][Ruby]         = { CSSValueID::Ruby,            CSSValueID::Invalid };
+    result[Inline][Math]         = { CSSValueID::Math,            CSSValueID::Invalid };
 
     // Aliasing `<display-inside>` on its own.
     //
     // Everything aliases to `block <display-inside>` (and then recursively to what that aliases to) except:
     //   - `ruby` on its own is aliased to `inline ruby`, not `block ruby`, which ultimately aliases back to `ruby`.
+    //   - `math` on its own is aliased to `inline math`, not `block math`, which ultimately aliases back to `math`.
 
     result[NoOutside][Flow]      = result[Block][Flow];
     result[NoOutside][FlowRoot]  = result[Block][FlowRoot];
@@ -96,6 +101,7 @@ NODELETE consteval DisplayOutsideInsideMap makeDisplayOutsideInsideMap()
     result[NoOutside][Grid]      = result[Block][Grid];
     result[NoOutside][GridLanes] = result[Block][GridLanes];
     result[NoOutside][Ruby]      = result[Inline][Ruby];
+    result[NoOutside][Math]      = result[Inline][Math];
 
     return result;
 }
@@ -165,6 +171,14 @@ static RefPtr<CSSValue> consumeAfterInitialDisplayOutside(CSSParserTokenRange& r
         guard.commit();
         return mappedDisplayValue<outside, Ruby>();
 
+    case CSSValueID::Math:
+        if (!state.context.cssDisplayMathEnabled)
+            return nullptr;
+
+        range.consumeIncludingWhitespace();
+        guard.commit();
+        return mappedDisplayValue<outside, Math>();
+
     case CSSValueID::Invalid:
         guard.commit();
         return mappedDisplayValue<outside, NoInside>();
@@ -207,7 +221,7 @@ RefPtr<CSSValue> consumeDisplay(CSSParserTokenRange& range, CSS::PropertyParserS
 {
     // <'display'>        = [ <display-outside> || <display-inside> ] | <display-listitem> | <display-internal> | <display-box> | <display-legacy> | <display-non-standard>
     // <display-outside>  = block | inline | run-in
-    // <display-inside>   = flow | flow-root | table | flex | grid | grid-lanes | ruby
+    // <display-inside>   = flow | flow-root | table | flex | grid | grid-lanes | ruby | math
     // <display-listitem> = <display-outside>? && [ flow | flow-root ]? && list-item
     // <display-internal> = table-row-group | table-header-group |
     //                      table-footer-group | table-row | table-cell |
@@ -220,6 +234,8 @@ RefPtr<CSSValue> consumeDisplay(CSSParserTokenRange& range, CSS::PropertyParserS
     // https://drafts.csswg.org/css-display/#propdef-display
     //  and
     // https://drafts.csswg.org/css-grid-3/#grid-lanes-containers (for additions of grid-lanes and inline-grid-lanes)
+    //  and
+    // https://w3c.github.io/mathml-core/#new-display-math-value (for addition of math)
 
     switch (range.peek().id()) {
     // <display-outside>
@@ -248,6 +264,10 @@ RefPtr<CSSValue> consumeDisplay(CSSParserTokenRange& range, CSS::PropertyParserS
         if (!state.context.cssRubyDisplayTypesEnabled)
             return nullptr;
         return consumeAfterInitialDisplayInside<DisplayInside::Ruby>(range, state);
+    case CSSValueID::Math:
+        if (!state.context.cssDisplayMathEnabled)
+            return nullptr;
+        return consumeAfterInitialDisplayInside<DisplayInside::Math>(range, state);
 
     // <display-listitem>
     // FIXME: Add support for the full <display-listitem> syntax, not just the single value version.

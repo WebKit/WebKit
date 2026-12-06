@@ -90,6 +90,7 @@ struct CSSParserContext {
     bool cssRandomFunctionEnabled : 1 { false };
     bool cssRandomItemFunctionEnabled : 1 { false };
     bool cssRubyDisplayTypesEnabled : 1 { false };
+    bool cssDisplayMathEnabled : 1 { false };
     bool cssTreeCountingFunctionsEnabled : 1 { false };
     bool cssCalcSizeFunctionEnabled : 1 { false };
     bool cssFitContentFunctionEnabled : 1 { false };

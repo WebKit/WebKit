@@ -91,6 +91,7 @@
  - "inline-grid"
  - "grid-lanes"
  - "inline-grid-lanes"
+ - "math"
  - "contents"
  - "none"
  - "-webkit-box"
