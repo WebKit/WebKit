@@ -315,6 +315,24 @@ class Setup(Command):
         ).returncode
         log.info('Set better Objective-C diffing behavior for this repository!')
 
+        if args.daemon:
+            if not local_config.get('core.fsmonitor') and 'feature: fsmonitor--daemon' in run(
+                [local.Git.executable(), 'version', '--build-options'], capture_output=True, encoding='utf-8',
+            ).stdout.splitlines() and run(
+                [local.Git.executable(), 'fsmonitor--daemon', 'status'], capture_output=True, cwd=repository.root_path,
+            ).returncode != 128:
+                log.info('Enabling the built-in file system monitor for this repository...')
+                result += run(
+                    [local.Git.executable(), 'config', 'core.fsmonitor', 'true'],
+                    capture_output=True, cwd=repository.root_path,
+                ).returncode
+            if not local_config.get('core.untrackedcache'):
+                log.info('Enabling the untracked cache for this repository...')
+                result += run(
+                    [local.Git.executable(), 'config', 'core.untrackedcache', 'true'],
+                    capture_output=True, cwd=repository.root_path,
+                ).returncode
+
         commands_to_color = ('color.status', 'color.diff', 'color.branch')
         need_prompt_color = args.all or any([not local_config.get(command) for command in commands_to_color])
         if args.defaults or (need_prompt_color and Terminal.choose(
@@ -569,6 +587,10 @@ Automation may create pull requests and forks in unexpected locations
         parser.add_argument(
             '--all', '-a', action='store_true', default=False,
             help='Prompt the user for all options, do not assume responses from the current configuration',
+        )
+        parser.add_argument(
+            '--daemon', action='store_true', default=False,
+            help='Speed up git commands with a file system monitor daemon (core.fsmonitor) and the untracked cache (core.untrackedCache)',
         )
 
     @classmethod
