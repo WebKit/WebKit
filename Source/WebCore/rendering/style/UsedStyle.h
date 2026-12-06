@@ -61,6 +61,10 @@ public:
     UsedFloat floating() const;
     UsedClear clear() const;
 
+    // Evaluates a length, or a length-percentage against the reference, with the box's zoom.
+    template<typename T = LayoutUnit, typename Value> T evaluateLength(const Value& value) const { return Style::evaluate<T>(value, computedStyle().usedZoomForLength()); }
+    template<typename T = LayoutUnit, typename Value, typename Reference> T evaluateLength(const Value& value, const Reference& reference) const { return Style::evaluate<T>(value, reference, computedStyle().usedZoomForLength()); }
+
     inline UsedVisibility visibility() const;
     // The visibility seen by script. The user's visibility adjustment is not observable to the page.
     inline UsedVisibility scriptObservableVisibility() const;

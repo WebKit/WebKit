@@ -797,7 +797,7 @@ std::pair<LayoutUnit, LayoutUnit> RenderReplaced::computeIntrinsicKeywordLogical
 {
     if (hasIntrinsicAspectRatio() && !style().logicalHeight().isAuto()) {
         if (auto fixedHeight = style().logicalHeight().tryFixed()) {
-            auto heightDerivedWidth = LayoutUnit { fixedHeight->resolveZoom(style().usedZoomForLength()) * preferredAspectRatioAsSize().aspectRatioDouble() };
+            auto heightDerivedWidth = LayoutUnit { usedStyle().evaluateLength<float>(*fixedHeight) * preferredAspectRatioAsSize().aspectRatioDouble() };
             return { heightDerivedWidth, heightDerivedWidth };
         }
     }
@@ -822,12 +822,12 @@ std::pair<LayoutUnit, LayoutUnit> RenderReplaced::computeAspectRatioAdjustedIntr
     // content-box too - computeIntrinsicLogicalWidthContributions() adds the border and padding at the end.
     // A stretch() takes its margins off, resolved against zero as the contributions resolve them.
     if (auto fixedLogicalMaxHeight = style->logicalMaxHeight().tryFixed()) {
-        auto maxHeight = adjustContentBoxLogicalHeightForBoxSizing(style->logicalMaxHeight(), LayoutUnit { fixedLogicalMaxHeight->resolveZoom(style->usedZoomForLength()) }, 0_lu);
+        auto maxHeight = adjustContentBoxLogicalHeightForBoxSizing(style->logicalMaxHeight(), usedStyle().evaluateLength(*fixedLogicalMaxHeight), 0_lu);
         computedIntrinsicLogicalWidth = std::min(computedIntrinsicLogicalWidth, LayoutUnit { maxHeight * computedAspectRatio });
     }
 
     if (auto fixedLogicalMinHeight = style->logicalMinHeight().tryFixed()) {
-        auto minHeight = adjustContentBoxLogicalHeightForBoxSizing(style->logicalMinHeight(), LayoutUnit { fixedLogicalMinHeight->resolveZoom(style->usedZoomForLength()) }, 0_lu);
+        auto minHeight = adjustContentBoxLogicalHeightForBoxSizing(style->logicalMinHeight(), usedStyle().evaluateLength(*fixedLogicalMinHeight), 0_lu);
         computedIntrinsicLogicalWidth = std::max(computedIntrinsicLogicalWidth, LayoutUnit { minHeight * computedAspectRatio });
     }
 
@@ -1173,7 +1173,7 @@ LayoutUnit RenderReplaced::computeReplacedLogicalWidthUsing(const SizeType& logi
             if constexpr (Style::IsPercentage<std::decay_t<decltype(percentageOrCalcLogicalWidth)>>)
                 return adjustContentBoxLogicalWidthForBoxSizing(logicalWidth, Style::evaluate<LayoutUnit>(percentageOrCalcLogicalWidth, containerWidth), containingBlockLogicalWidth);
             else
-                return adjustContentBoxLogicalWidthForBoxSizing(logicalWidth, Style::evaluate<LayoutUnit>(percentageOrCalcLogicalWidth, containerWidth, style().usedZoomForLength()), containingBlockLogicalWidth);
+                return adjustContentBoxLogicalWidthForBoxSizing(logicalWidth, usedStyle().evaluateLength(percentageOrCalcLogicalWidth, containerWidth), containingBlockLogicalWidth);
         }
         return 0_lu;
     };
@@ -1189,7 +1189,7 @@ LayoutUnit RenderReplaced::computeReplacedLogicalWidthUsing(const SizeType& logi
 
     return WTF::switchOn(logicalWidth,
         [&](const typename SizeType::Fixed& fixedLogicalWidth) -> LayoutUnit {
-            return adjustContentBoxLogicalWidthForBoxSizing(logicalWidth, LayoutUnit { fixedLogicalWidth.resolveZoom(style().usedZoomForLength()) }, containingBlockLogicalWidth);
+            return adjustContentBoxLogicalWidthForBoxSizing(logicalWidth, usedStyle().evaluateLength(fixedLogicalWidth), containingBlockLogicalWidth);
         },
         [&](const typename SizeType::Percentage& percentageLogicalWidth) -> LayoutUnit {
             return percentageOrCalc(percentageLogicalWidth);
@@ -1358,7 +1358,7 @@ LayoutUnit RenderReplaced::computeReplacedLogicalHeightUsingGeneric(const SizeTy
             if constexpr (Style::IsPercentage<std::decay_t<decltype(percentageOrCalcLogicalHeight)>>)
                 return adjustContentBoxLogicalHeightForBoxSizing(logicalHeight, Style::evaluate<LayoutUnit>(percentageOrCalcLogicalHeight, newContentHeight), containingBlockLogicalWidth);
             else
-                return adjustContentBoxLogicalHeightForBoxSizing(logicalHeight, Style::evaluate<LayoutUnit>(percentageOrCalcLogicalHeight, newContentHeight, style().usedZoomForLength()), containingBlockLogicalWidth);
+                return adjustContentBoxLogicalHeightForBoxSizing(logicalHeight, usedStyle().evaluateLength(percentageOrCalcLogicalHeight, newContentHeight), containingBlockLogicalWidth);
         }
 
         LayoutUnit availableHeight;
@@ -1385,7 +1385,7 @@ LayoutUnit RenderReplaced::computeReplacedLogicalHeightUsingGeneric(const SizeTy
                     if constexpr (Style::IsPercentage<std::decay_t<decltype(percentageOrCalcLogicalHeight)>>)
                         return Style::evaluate<LayoutUnit>(percentageOrCalcLogicalHeight, availableHeight - borderAndPaddingLogicalHeight());
                     else
-                        return Style::evaluate<LayoutUnit>(percentageOrCalcLogicalHeight, availableHeight - borderAndPaddingLogicalHeight(), style().usedZoomForLength());
+                        return usedStyle().evaluateLength(percentageOrCalcLogicalHeight, availableHeight - borderAndPaddingLogicalHeight());
                 }
                 SUPPRESS_MEMORY_UNSAFE_CAST downcast<RenderBlock>(*container).addPercentHeightDescendant(const_cast<RenderReplaced&>(*this));
                 container = container->containingBlock();
@@ -1395,7 +1395,7 @@ LayoutUnit RenderReplaced::computeReplacedLogicalHeightUsingGeneric(const SizeTy
         if constexpr (Style::IsPercentage<std::decay_t<decltype(percentageOrCalcLogicalHeight)>>)
             return adjustContentBoxLogicalHeightForBoxSizing(logicalHeight, Style::evaluate<LayoutUnit>(percentageOrCalcLogicalHeight, availableHeight), containingBlockLogicalWidth);
         else
-            return adjustContentBoxLogicalHeightForBoxSizing(logicalHeight, Style::evaluate<LayoutUnit>(percentageOrCalcLogicalHeight, availableHeight, style().usedZoomForLength()), containingBlockLogicalWidth);
+            return adjustContentBoxLogicalHeightForBoxSizing(logicalHeight, usedStyle().evaluateLength(percentageOrCalcLogicalHeight, availableHeight), containingBlockLogicalWidth);
     };
 
     auto content = [&] {
@@ -1404,7 +1404,7 @@ LayoutUnit RenderReplaced::computeReplacedLogicalHeightUsingGeneric(const SizeTy
 
     return WTF::switchOn(logicalHeight,
         [&](const typename SizeType::Fixed& fixedLogicalHeight) -> LayoutUnit {
-            return adjustContentBoxLogicalHeightForBoxSizing(logicalHeight, LayoutUnit { fixedLogicalHeight.resolveZoom(style().usedZoomForLength()) }, containingBlockLogicalWidth);
+            return adjustContentBoxLogicalHeightForBoxSizing(logicalHeight, usedStyle().evaluateLength(fixedLogicalHeight), containingBlockLogicalWidth);
         },
         [&](const typename SizeType::Percentage& percentageLogicalHeight) -> LayoutUnit {
             return percentageOrCalculated(percentageLogicalHeight);
