@@ -10,11 +10,11 @@ Do NOT modify or remove this file.
 ------------------------------------------------------------------------
 Properties requiring vendor prefixes:
 None
-Property values requiring vendor prefixes:
-None
 ------------------------------------------------------------------------
 List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/navigation/WEB_FEATURES.yml
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/navigation/aborted-navigation-no-stale-state-cross-origin.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/navigation/aborted-navigation-no-stale-state.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/navigation/at-rule-cssom.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/navigation/at-rule-in-layer-cascade-external-stylesheet.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/navigation/at-rule-in-layer-cascade.html
@@ -35,9 +35,11 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/navigation/mismatched-snapshot-containing-block-size-skips.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/navigation/navigation-auto-excludes-reload.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/navigation/no-view-transition-with-cross-origin-redirect.sub.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/navigation/no-view-transition-with-csp-sandbox.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/navigation/old_vt_promises_bfcache.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/navigation/opt-in-removed-during-transition.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/navigation/opt-in-without-frame-crash.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/navigation/outbound-transition-ready-after-pagehide.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/navigation/pagereveal-ctor.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/navigation/pagereveal-finished-promise.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/navigation/pagereveal-microtask-sequence.html
@@ -47,16 +49,23 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/navigation/pagereveal-setup-transition.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/navigation/pagereveal-updatecallbackdone-promise.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/navigation/pagereveal-with-view-transition.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/navigation/pageswap-after-media-change.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/navigation/pageswap-ctor.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/navigation/pageswap-fired-before-old-state-capture.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/navigation/pageswap-history-change-during-traverse.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/navigation/pageswap-long-delay.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/navigation/pageswap-opt-in-added-before-navigation.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/navigation/pageswap-push-from-click.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/navigation/pageswap-push-navigation.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/navigation/pageswap-push-with-redirect.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/navigation/pageswap-replace-navigation.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/navigation/pageswap-skip-transition.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/navigation/pageswap-traverse-navigation-no-bfcache.https.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/navigation/prerender-coop.https.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/navigation/prerender-removed-during-navigation.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/navigation/raf-before-outbound-capture-subframe.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/navigation/raf-before-outbound-capture.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/navigation/reveal-after-aborted-navigation.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/navigation/root-element-transition-iframe-cross-origin.sub-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/navigation/root-element-transition-iframe-cross-origin.sub.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/navigation/root-element-transition-iframe-expected.html

@@ -1,3 +1,4 @@
 
 FAIL A view transition in a removed iframe should return a skipped transition object and not return null assert_not_equals: startViewTransition should not return null got disallowed value null
+FAIL A view transition with types in a removed iframe should preserve those types assert_not_equals: startViewTransition should not return null got disallowed value null
 

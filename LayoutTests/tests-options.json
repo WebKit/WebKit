@@ -1733,6 +1733,24 @@
     "imported/w3c/web-platform-tests/css/css-view-transitions/navigation/hide-before-reveal.html": [
         "slow"
     ],
+    "imported/w3c/web-platform-tests/css/css-view-transitions/navigation/old_vt_promises_bfcache.html": [
+        "slow"
+    ],
+    "imported/w3c/web-platform-tests/css/css-view-transitions/navigation/pageswap-history-change-during-traverse.html": [
+        "slow"
+    ],
+    "imported/w3c/web-platform-tests/css/css-view-transitions/navigation/prerender-coop.https.html": [
+        "slow"
+    ],
+    "imported/w3c/web-platform-tests/css/css-view-transitions/navigation/raf-before-outbound-capture-subframe.html": [
+        "slow"
+    ],
+    "imported/w3c/web-platform-tests/css/css-view-transitions/navigation/raf-before-outbound-capture.html": [
+        "slow"
+    ],
+    "imported/w3c/web-platform-tests/css/css-view-transitions/navigation/reveal-after-aborted-navigation.html": [
+        "slow"
+    ],
     "imported/w3c/web-platform-tests/css/css-view-transitions/navigation/skip-outbound-vt-before-reveal.html": [
         "slow"
     ],

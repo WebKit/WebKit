@@ -104,6 +104,9 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/scoped/rotation-on-scoped-element-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/scoped/rotation-on-scoped-element.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/scoped/run_in_parallel.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/scoped/scope-background-stable-under-ancestor-clip-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/scoped/scope-background-stable-under-ancestor-clip-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/scoped/scope-background-stable-under-ancestor-clip.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/scoped/scope-becomes-document-element.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/scoped/scope-containment-during-capture.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/scoped/scope-containment-keeps-author-remembered-size.html

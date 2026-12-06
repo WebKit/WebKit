@@ -10,17 +10,32 @@ Do NOT modify or remove this file.
 ------------------------------------------------------------------------
 Properties requiring vendor prefixes:
 None
-Property values requiring vendor prefixes:
-None
 ------------------------------------------------------------------------
 List of files:
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/navigation/resources/abort-before-render.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/navigation/resources/aborted-navigation-new.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/navigation/resources/aborted-navigation-old.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/navigation/resources/aborted-navigation-slow.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/navigation/resources/at-rule-opt-in-auto.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/navigation/resources/at-rule-opt-in-none.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/navigation/resources/chromium-paint-holding-timeout.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/navigation/resources/common.js
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/navigation/resources/csp-sandbox-new.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/navigation/resources/csp-sandbox-new.html.headers
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/navigation/resources/csp-sandbox-old.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/navigation/resources/hide-before-reveal-popup.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/navigation/resources/opt-in-style.css
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/navigation/resources/opt-out-style.css
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/navigation/resources/outbound-before-render.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/navigation/resources/pageswap-history-change-during-traverse.js
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/navigation/resources/pageswap-media-change.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/navigation/resources/pageswap-no-opt-in.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/navigation/resources/prerender-coop.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/navigation/resources/prerender-coop.html.headers
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/navigation/resources/raf-before-outbound-capture-new.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/navigation/resources/raf-before-outbound-capture-old.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/navigation/resources/raf-before-outbound-capture-subframe-new.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/navigation/resources/raf-before-outbound-capture-subframe-old.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/navigation/resources/render-blocking-stylesheet.py
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/navigation/resources/root-element-transition-iframe-inner-result.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/navigation/resources/root-element-transition-iframe.html
