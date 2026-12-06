@@ -147,28 +147,13 @@ NODELETE static bool consumeAlphaDelimiter(CSSParserTokenRange& args)
         return consumeSlashIncludingWhitespace(args);
 }
 
-template<typename Descriptor> static CSS::AbsoluteColor<typename Descriptor::Canonical> normalizeNonCalcComponents(const CSS::AbsoluteColor<Descriptor>& unresolved, ColorParserState& state)
+template<typename Descriptor> static CSS::AbsoluteColor<typename Descriptor::Canonical> normalizeNonCalcComponents(const CSS::AbsoluteColor<Descriptor>& unresolved)
 {
     ASSERT(componentsContainsUnevaluatedCalc<Descriptor>(unresolved.components));
 
     // The canonical descriptor is normally the descriptor itself, except for legacy rgb and hsl, which use the modern counterparts.
     using CanonicalDescriptor = typename Descriptor::Canonical;
 
-    if (state.nestingLevel > 1) {
-        // If this is a nested color, we want to only normalize the numeric color channel components, leaving them unclamped. The alpha channel can be both normalized and clamped.
-        //
-        // This behavior is described in section on the processing of relative colors: https://drafts.csswg.org/css-color-5/#rcs-intro.
-        return CSS::AbsoluteColor<CanonicalDescriptor> {
-            CSSColorParseTypeWithCalc<CanonicalDescriptor> {
-                normalizeNumericComponentsIntoCanonicalRepresentation<Descriptor, 0>(std::get<0>(unresolved.components)),
-                normalizeNumericComponentsIntoCanonicalRepresentation<Descriptor, 1>(std::get<1>(unresolved.components)),
-                normalizeNumericComponentsIntoCanonicalRepresentation<Descriptor, 2>(std::get<2>(unresolved.components)),
-                normalizeAndClampNumericComponentsIntoCanonicalRepresentation<Descriptor, 3>(std::get<3>(unresolved.components))
-            }
-        };
-    }
-
-    // For non-nested colors, we want to normalize and clamp the numeric color and alpha channel components.
     return CSS::AbsoluteColor<CanonicalDescriptor> {
         CSSColorParseTypeWithCalc<CanonicalDescriptor> {
             normalizeAndClampNumericComponentsIntoCanonicalRepresentation<Descriptor, 0>(std::get<0>(unresolved.components)),
@@ -179,7 +164,7 @@ template<typename Descriptor> static CSS::AbsoluteColor<typename Descriptor::Can
     };
 }
 
-template<typename Descriptor> static CSS::AbsoluteColor<typename Descriptor::Canonical> normalizeNonCalcRequiringConversionDataComponents(const CSS::AbsoluteColor<Descriptor>& unresolved, ColorParserState& state)
+template<typename Descriptor> static CSS::AbsoluteColor<typename Descriptor::Canonical> normalizeNonCalcRequiringConversionDataComponents(const CSS::AbsoluteColor<Descriptor>& unresolved)
 {
     ASSERT(componentsContainsUnevaluatedCalc<Descriptor>(unresolved.components));
 
@@ -193,7 +178,7 @@ template<typename Descriptor> static CSS::AbsoluteColor<typename Descriptor::Can
         }
     };
 
-    return normalizeNonCalcComponents(WTF::move(partiallyResolved), state);
+    return normalizeNonCalcComponents(WTF::move(partiallyResolved));
 }
 
 // Overload of `consumeAbsoluteFunctionParameters` for callers that already have the initial component consumed.
@@ -227,6 +212,11 @@ static std::optional<CSS::Color> consumeAbsoluteFunctionParameters(CSSParserToke
         .components = { WTF::move(c1), WTF::move(*c2), WTF::move(*c3), WTF::move(alpha) },
     };
 
+    // Ensure that any nested color keeps their components as specified so they can serialize exactly as declared.
+    // https://drafts.csswg.org/css-color-5/#serial-origin-color
+    if (state.nestingLevel > 1)
+        return makeCSSColor(WTF::move(unresolved));
+
     if constexpr (Descriptor::allowEagerEvaluationOfResolvableCalc) {
         // From CSS Color 4:
         //    "For historical reasons, when calc() in sRGB colors resolves to a single
@@ -237,11 +227,11 @@ static std::optional<CSS::Color> consumeAbsoluteFunctionParameters(CSSParserToke
 
         // For this legacy / eager evaluating case, we want to preserve any calc() components that require conversion data.
         if (componentsRequireConversionData<Descriptor>(unresolved.components))
-            return makeCSSColor(normalizeNonCalcRequiringConversionDataComponents(unresolved, state));
+            return makeCSSColor(normalizeNonCalcRequiringConversionDataComponents(unresolved));
     } else {
         // For the non-legacy / non-eager evaluating cases, we want preserve any calc(), not just calc() requiring conversion data, so the check is a bit more permissive.
         if (componentsContainsUnevaluatedCalc<Descriptor>(unresolved.components))
-            return makeCSSColor(normalizeNonCalcComponents(unresolved, state));
+            return makeCSSColor(normalizeNonCalcComponents(unresolved));
     }
 
     ASSERT(!componentsRequireConversionData<Descriptor>(unresolved.components));

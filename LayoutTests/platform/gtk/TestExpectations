@@ -973,9 +973,6 @@ media/media-source/media-detachablemse-append.html [ Skip ]
 
 imported/w3c/web-platform-tests/css/CSS2/tables/table-cell-dynamic-color.html [ ImageOnlyFailure ]
 
-
-webkit.org/b/234726 imported/w3c/web-platform-tests/css/css-color/parsing/color-valid-relative-color.html [ ImageOnlyFailure ]
-
 imported/w3c/web-platform-tests/css/css-color/parsing/color-computed-rgb.html [ Pass ]
 imported/w3c/web-platform-tests/css/css-color/parsing/color-valid-rgb.html [ Pass ]
 
