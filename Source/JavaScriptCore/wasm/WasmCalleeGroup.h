@@ -238,6 +238,17 @@ public:
     void releaseBBQCallee(const AbstractLocker&, FunctionCodeIndex) WTF_REQUIRES_LOCK(m_lock);
 #endif
 
+    // False when the group runs only in the interpreter, either because no JIT tier is enabled or because
+    // there was not enough executable memory for its entry gates.
+    bool canTierUp() const
+    {
+#if ENABLE(WEBASSEMBLY_OMGJIT) || ENABLE(WEBASSEMBLY_BBQJIT)
+        return !m_entryGates.isEmpty();
+#else
+        return false;
+#endif
+    }
+
     // Entering a function here reaches whichever tier is current, so callers may cache it, or call it directly,
     // for as long as this group is alive.
     CodePtr<WasmEntryPtrTag> entrypointFromFunctionIndexSpace(FunctionSpaceIndex functionIndexSpace) const

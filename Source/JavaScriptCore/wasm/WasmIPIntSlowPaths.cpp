@@ -173,6 +173,12 @@ static inline RefPtr<Wasm::JITCallee> jitCompileAndSetHeuristics(Wasm::IPIntCall
     ASSERT(instance->memory0Mode() == memoryMode);
     ASSERT(memoryMode == calleeGroup.mode());
 
+    if (!calleeGroup.canTierUp()) [[unlikely]] {
+        // Not deferIndefinitely(): the counter is shared with the group for the other memory mode, which may tier up.
+        tierUpCounter.optimizeAfterWarmUp();
+        return nullptr;
+    }
+
     Wasm::FunctionCodeIndex functionIndex = callee.functionIndex();
     const Wasm::ModuleInformation& moduleInformation = instance->module().moduleInformation();
     bool needsSIMDReplacement = !Options::useWasmIPIntSIMD() && moduleInformation.usesSIMD(functionIndex);
