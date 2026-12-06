@@ -4281,7 +4281,6 @@ imported/w3c/web-platform-tests/css/css-overflow/line-clamp/webkit-line-clamp-05
 imported/w3c/web-platform-tests/css/css-overflow/line-clamp/webkit-line-clamp-053.html [ ImageOnlyFailure ]
 
 # Tests that failed on the 2026-10-15 import of css-overflow/line-clamp
-imported/w3c/web-platform-tests/css/css-overflow/line-clamp/line-clamp-auto-063.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/css-overflow/line-clamp/webkit-line-clamp-035.html [ ImageOnlyFailure ]
 
 # Tests that failed on the 2026-11-23 import of css-overflow/line-clamp
@@ -7480,8 +7479,6 @@ webkit.org/b/299857 imported/w3c/web-platform-tests/css/css-break/overflow-clip-
 imported/w3c/web-platform-tests/css/css-break/overflow-clip-017.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/css-break/overflowed-block-with-no-room-after-000.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/css-break/overflowed-block-with-no-room-after-001.html [ ImageOnlyFailure ]
-imported/w3c/web-platform-tests/css/css-break/parallel-flow-trailing-margin-001.html [ ImageOnlyFailure ]
-imported/w3c/web-platform-tests/css/css-break/parallel-flow-trailing-margin-002.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/css-break/relpos-inline.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/css-break/rounded-clipped-border.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/css-break/ruby-002.html [ ImageOnlyFailure ]
@@ -8367,7 +8364,6 @@ imported/w3c/web-platform-tests/css/CSS2/box-display/root-box-003.xht [ ImageOnl
 imported/w3c/web-platform-tests/css/CSS2/normal-flow/block-in-inline-float-between-001.xht [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/CSS2/normal-flow/block-in-inline-float-in-layer-001.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/CSS2/normal-flow/cross-domain-iframe-paint-order.sub.html [ ImageOnlyFailure ]
-imported/w3c/web-platform-tests/css/CSS2/normal-flow/max-height-separates-margin.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/CSS2/normal-flow/max-width-applies-to-005.xht [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/CSS2/normal-flow/max-width-applies-to-006.xht [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/CSS2/normal-flow/max-width-applies-to-013.xht [ ImageOnlyFailure ]
