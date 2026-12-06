@@ -37,6 +37,7 @@
 #import <algorithm>
 #import <mach/task.h>
 #import <objc/runtime.h>
+#import <pal/cocoa/SPIConstants.h>
 #import <pal/spi/cg/CoreGraphicsSPI.h>
 #import <pal/spi/cocoa/NSKeyedUnarchiverSPI.h>
 #import <pal/spi/cocoa/NotifySPI.h>
@@ -409,7 +410,7 @@ void AuxiliaryProcess::handleAXPreferenceChange(const String& domain, const Stri
         return;
 #endif
 
-    if (domain == String(kAXSAccessibilityPreferenceDomain)) {
+    if (domain == String(PAL::kAXSAccessibilityPreferenceDomain)) {
 #if HAVE(UPDATE_WEB_ACCESSIBILITY_SETTINGS) && ENABLE(CFPREFS_DIRECT_MODE)
         if (WebKit::canLoad_libAccessibility__AXSUpdateWebAccessibilitySettings())
             WebKit::softLink_libAccessibility__AXSUpdateWebAccessibilitySettings();

@@ -36,6 +36,7 @@
 #import "PlatformMediaCapabilitiesInfo.h"
 #import "TrackInfo.h"
 #import <algorithm>
+#import <pal/cocoa/SPIConstants.h>
 #import <wtf/cf/TypeCastsCF.h>
 #import <wtf/cocoa/TypeCastsCocoa.h>
 #import <wtf/cocoa/VectorCocoa.h>
@@ -73,19 +74,14 @@ std::optional<PlatformMediaCapabilitiesInfo> validateHEVCParameters(const HEVCPa
     if (status != noErr)
         return std::nullopt;
 
-    if (!canLoad_VideoToolbox_VTCopyHEVCDecoderCapabilitiesDictionary()
-        || !canLoad_VideoToolbox_kVTHEVCDecoderCapability_SupportedProfiles()
-        || !canLoad_VideoToolbox_kVTHEVCDecoderCapability_PerProfileSupport()
-        || !canLoad_VideoToolbox_kVTHEVCDecoderProfileCapability_IsHardwareAccelerated()
-        || !canLoad_VideoToolbox_kVTHEVCDecoderProfileCapability_MaxDecodeLevel()
-        || !canLoad_VideoToolbox_kVTHEVCDecoderProfileCapability_MaxPlaybackLevel())
+    if (!canLoad_VideoToolbox_VTCopyHEVCDecoderCapabilitiesDictionary())
         return std::nullopt;
 
     auto capabilities = adoptCF(VTCopyHEVCDecoderCapabilitiesDictionary());
     if (!capabilities)
         return std::nullopt;
 
-    RetainPtr supportedProfiles = dynamic_cf_cast<CFArrayRef>(CFDictionaryGetValue(capabilities.get(), kVTHEVCDecoderCapability_SupportedProfiles));
+    RetainPtr supportedProfiles = dynamic_cf_cast<CFArrayRef>(CFDictionaryGetValue(capabilities.get(), PAL::kVTHEVCDecoderCapability_SupportedProfiles));
     if (!supportedProfiles)
         return std::nullopt;
 
@@ -95,7 +91,7 @@ std::optional<PlatformMediaCapabilitiesInfo> validateHEVCParameters(const HEVCPa
     if (!CFArrayContainsValue(supportedProfiles.get(), searchRange, cfGeneralProfileIDC.get()))
         return std::nullopt;
 
-    RetainPtr perProfileSupport = dynamic_cf_cast<CFDictionaryRef>(CFDictionaryGetValue(capabilities.get(), kVTHEVCDecoderCapability_PerProfileSupport));
+    RetainPtr perProfileSupport = dynamic_cf_cast<CFDictionaryRef>(CFDictionaryGetValue(capabilities.get(), PAL::kVTHEVCDecoderCapability_PerProfileSupport));
     if (!perProfileSupport)
         return std::nullopt;
 
@@ -108,9 +104,9 @@ std::optional<PlatformMediaCapabilitiesInfo> validateHEVCParameters(const HEVCPa
 
     info.supported = true;
 
-    info.powerEfficient = CFDictionaryGetValue(profileSupport.get(), kVTHEVCDecoderProfileCapability_IsHardwareAccelerated) == kCFBooleanTrue;
+    info.powerEfficient = CFDictionaryGetValue(profileSupport.get(), PAL::kVTHEVCDecoderProfileCapability_IsHardwareAccelerated) == kCFBooleanTrue;
 
-    if (RetainPtr cfMaxDecodeLevel = dynamic_cf_cast<CFNumberRef>(CFDictionaryGetValue(profileSupport.get(), kVTHEVCDecoderProfileCapability_MaxDecodeLevel))) {
+    if (RetainPtr cfMaxDecodeLevel = dynamic_cf_cast<CFNumberRef>(CFDictionaryGetValue(profileSupport.get(), PAL::kVTHEVCDecoderProfileCapability_MaxDecodeLevel))) {
         int16_t maxDecodeLevel = 0;
         if (!CFNumberGetValue(cfMaxDecodeLevel.get(), kCFNumberSInt16Type, &maxDecodeLevel))
             return std::nullopt;
@@ -119,7 +115,7 @@ std::optional<PlatformMediaCapabilitiesInfo> validateHEVCParameters(const HEVCPa
             return std::nullopt;
     }
 
-    if (RetainPtr cfMaxPlaybackLevel = dynamic_cf_cast<CFNumberRef>(CFDictionaryGetValue(profileSupport.get(), kVTHEVCDecoderProfileCapability_MaxPlaybackLevel))) {
+    if (RetainPtr cfMaxPlaybackLevel = dynamic_cf_cast<CFNumberRef>(CFDictionaryGetValue(profileSupport.get(), PAL::kVTHEVCDecoderProfileCapability_MaxPlaybackLevel))) {
         int16_t maxPlaybackLevel = 0;
         if (!CFNumberGetValue(cfMaxPlaybackLevel.get(), kCFNumberSInt16Type, &maxPlaybackLevel))
             return std::nullopt;
@@ -180,25 +176,22 @@ std::optional<PlatformMediaCapabilitiesInfo> validateDoViParameters(const DoViPa
     if (status != noErr)
         return std::nullopt;
 
-    if (!canLoad_VideoToolbox_VTCopyHEVCDecoderCapabilitiesDictionary()
-        || !canLoad_VideoToolbox_kVTDolbyVisionDecoderCapability_SupportedProfiles()
-        || !canLoad_VideoToolbox_kVTDolbyVisionDecoderCapability_SupportedLevels()
-        || !canLoad_VideoToolbox_kVTDolbyVisionDecoderCapability_IsHardwareAccelerated())
+    if (!canLoad_VideoToolbox_VTCopyHEVCDecoderCapabilitiesDictionary())
         return std::nullopt;
 
     auto capabilities = adoptCF(VTCopyHEVCDecoderCapabilitiesDictionary());
     if (!capabilities)
         return std::nullopt;
 
-    auto supportedProfiles = parseStringArrayFromDictionaryToUInt16Vector(capabilities.get(), kVTDolbyVisionDecoderCapability_SupportedProfiles);
+    auto supportedProfiles = parseStringArrayFromDictionaryToUInt16Vector(capabilities.get(), PAL::kVTDolbyVisionDecoderCapability_SupportedProfiles);
     if (!supportedProfiles)
         return std::nullopt;
 
-    auto supportedLevels = parseStringArrayFromDictionaryToUInt16Vector(capabilities.get(), kVTDolbyVisionDecoderCapability_SupportedLevels);
+    auto supportedLevels = parseStringArrayFromDictionaryToUInt16Vector(capabilities.get(), PAL::kVTDolbyVisionDecoderCapability_SupportedLevels);
     if (!supportedLevels)
         return std::nullopt;
 
-    bool isHardwareAccelerated = CFDictionaryGetValue(capabilities.get(), kVTDolbyVisionDecoderCapability_IsHardwareAccelerated) == kCFBooleanTrue;
+    bool isHardwareAccelerated = CFDictionaryGetValue(capabilities.get(), PAL::kVTDolbyVisionDecoderCapability_IsHardwareAccelerated) == kCFBooleanTrue;
 
     if (!supportedProfiles.value().contains(parameters.bitstreamProfileID) || !supportedLevels.value().contains(parameters.bitstreamLevelID))
         return std::nullopt;

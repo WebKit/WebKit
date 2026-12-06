@@ -35,6 +35,7 @@
 #import <WebKit/WKWebViewConfigurationPrivate.h>
 #import <WebKit/WKWebViewPrivate.h>
 #import <WebKit/WebViewPrivate.h>
+#import <pal/cocoa/SPIConstants.h>
 #import <pal/spi/mac/MediaRemoteSPI.h>
 #import <ranges>
 #import <wtf/Function.h>
@@ -170,7 +171,7 @@ public:
 
     bool sendMediaRemoteSeekCommand(MRMediaRemoteCommand command, double interval)
     {
-        CFStringRef seekInterval = (command == MRMediaRemoteCommandSeekToPlaybackPosition) ? kMRMediaRemoteOptionPlaybackPosition : kMRMediaRemoteOptionSkipInterval;
+        CFStringRef seekInterval = (command == MRMediaRemoteCommandSeekToPlaybackPosition) ? PAL::kMRMediaRemoteOptionPlaybackPosition : PAL::kMRMediaRemoteOptionSkipInterval;
         NSDictionary *options = @{(__bridge NSString *)seekInterval : @(interval)};
         return sendMediaRemoteCommand(command, (__bridge CFDictionaryRef)options);
     }

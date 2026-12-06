@@ -43,6 +43,7 @@
 #import <WebCore/DataURLDecoder.h>
 #import <WebCore/LocalizedStrings.h>
 #import <WebCore/MIMETypeRegistry.h>
+#import <pal/cocoa/SPIConstants.h>
 #import <wtf/FileSystem.h>
 #import <wtf/cf/TypeCastsCF.h>
 #import <wtf/cocoa/TypeCastsCocoa.h>
@@ -178,7 +179,7 @@ NSData *WebExtension::bundleHash() const
         return nil;
     }
 
-    auto *result = bridge_cast(checked_cf_cast<CFDataRef>(CFDictionaryGetValue(codeSigningDictionary, kSecCodeInfoUnique)));
+    auto *result = bridge_cast(checked_cf_cast<CFDataRef>(CFDictionaryGetValue(codeSigningDictionary, PAL::kSecCodeInfoUnique)));
     CFRelease(codeSigningDictionary);
 
     return result;

@@ -34,7 +34,6 @@ SOFT_LINK_FRAMEWORK_FOR_HEADER(PAL, QuickLook)
 SOFT_LINK_CLASS_FOR_HEADER(PAL, QLItem)
 SOFT_LINK_CLASS_FOR_HEADER(PAL, QLPreviewController)
 SOFT_LINK_CLASS_FOR_HEADER(PAL, QLPreviewConverter)
-SOFT_LINK_CONSTANT_FOR_HEADER(PAL, QuickLook, kQLPreviewOptionPasswordKey, CFStringRef);
 SOFT_LINK_FUNCTION_FOR_HEADER(PAL, QuickLook, QLPreviewGetSupportedMIMETypes, NSSet *, (), ())
 #define QLPreviewGetSupportedMIMETypes softLink_QuickLook_QLPreviewGetSupportedMIMETypes
 SOFT_LINK_FUNCTION_FOR_HEADER(PAL, QuickLook, QLTypeCopyBestMimeTypeForFileNameAndMimeType, NSString *, (NSString *fileName, NSString *mimeType), (fileName, mimeType))

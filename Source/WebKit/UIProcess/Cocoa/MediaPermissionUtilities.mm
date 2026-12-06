@@ -45,6 +45,7 @@
 #import <WebCore/ProcessIdentifier.h>
 #import <WebCore/SecurityOriginData.h>
 #import <mutex>
+#import <pal/cocoa/SPIConstants.h>
 #import <wtf/BlockPtr.h>
 #import <wtf/Borrow.h>
 #import <wtf/Function.h>
@@ -223,13 +224,13 @@ bool checkUsageDescriptionStringForType(MediaPermissionType type)
 {
     switch (type) {
     case MediaPermissionType::Audio:
-        static TCCAccessPreflightResult audioAccess = TCCAccessPreflight(get_TCC_kTCCServiceMicrophoneSingleton(), NULL);
+        static TCCAccessPreflightResult audioAccess = TCCAccessPreflight(PAL::kTCCServiceMicrophone, NULL);
         if (audioAccess == kTCCAccessPreflightGranted)
             return true;
         static bool hasMicrophoneDescriptionString= dynamic_objc_cast<NSString>(NSBundle.mainBundle.infoDictionary[@"NSMicrophoneUsageDescription"]).length > 0;
         return hasMicrophoneDescriptionString;
     case MediaPermissionType::Video:
-        static TCCAccessPreflightResult videoAccess = TCCAccessPreflight(get_TCC_kTCCServiceCameraSingleton(), NULL);
+        static TCCAccessPreflightResult videoAccess = TCCAccessPreflight(PAL::kTCCServiceCamera, NULL);
         if (videoAccess == kTCCAccessPreflightGranted)
             return true;
         static bool hasCameraDescriptionString = dynamic_objc_cast<NSString>(NSBundle.mainBundle.infoDictionary[@"NSCameraUsageDescription"]).length > 0;

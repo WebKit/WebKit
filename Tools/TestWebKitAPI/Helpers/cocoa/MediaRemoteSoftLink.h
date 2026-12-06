@@ -39,12 +39,6 @@ SOFT_LINK_CONSTANT_FOR_HEADER(TestWebKitAPI, MediaRemote, kMRMediaRemoteNowPlayi
 SOFT_LINK_CONSTANT_FOR_HEADER(TestWebKitAPI, MediaRemote, kMRMediaRemoteNowPlayingApplicationPIDUserInfoKey, CFStringRef)
 #define kMRMediaRemoteNowPlayingApplicationPIDUserInfoKey get_MediaRemote_kMRMediaRemoteNowPlayingApplicationPIDUserInfoKeySingleton()
 
-SOFT_LINK_CONSTANT_FOR_HEADER(TestWebKitAPI, MediaRemote, kMRMediaRemoteOptionPlaybackPosition, CFStringRef)
-#define kMRMediaRemoteOptionPlaybackPosition get_MediaRemote_kMRMediaRemoteOptionPlaybackPositionSingleton()
-
-SOFT_LINK_CONSTANT_FOR_HEADER(TestWebKitAPI, MediaRemote, kMRMediaRemoteOptionSkipInterval, CFStringRef)
-#define kMRMediaRemoteOptionSkipInterval get_MediaRemote_kMRMediaRemoteOptionSkipIntervalSingleton()
-
 SOFT_LINK_FUNCTION_FOR_HEADER(TestWebKitAPI, MediaRemote, MRMediaRemoteGetLocalOrigin, MROriginRef, (), ());
 #define MRMediaRemoteGetLocalOrigin softLink_MediaRemote_MRMediaRemoteGetLocalOrigin
 

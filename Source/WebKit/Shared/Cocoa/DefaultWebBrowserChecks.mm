@@ -31,6 +31,7 @@
 #import "Connection.h"
 #import "Logging.h"
 #import <WebCore/RegistrableDomain.h>
+#import <pal/cocoa/SPIConstants.h>
 #import <wtf/HashMap.h>
 #import <wtf/NeverDestroyed.h>
 #import <wtf/RunLoop.h>
@@ -126,7 +127,7 @@ static bool determineTrackingPreventionStateInternal(bool appWasLinkedOnOrAfter,
         return true;
 
 #if USE(ITP_TCC_CHECK)
-    TCCAccessPreflightResult result = TCCAccessPreflight(get_TCC_kTCCServiceWebKitIntelligentTrackingPreventionSingleton(), nullptr);
+    TCCAccessPreflightResult result = TCCAccessPreflight(PAL::kTCCServiceWebKitIntelligentTrackingPrevention, nullptr);
     return result != kTCCAccessPreflightDenied;
 #else
     // FIXME(rdar://72817121): We should use the normal TCC Check once this bug is fixed.
@@ -193,7 +194,7 @@ bool doesParentProcessHaveTrackingPreventionEnabled(AuxiliaryProcess& auxiliaryP
             RELEASE_LOG_ERROR(IPC, "Unable to get parent process audit token");
             return true;
         }
-        result = TCCAccessPreflightWithAuditToken(get_TCC_kTCCServiceWebKitIntelligentTrackingPreventionSingleton(), auditToken.value(), nullptr);
+        result = TCCAccessPreflightWithAuditToken(PAL::kTCCServiceWebKitIntelligentTrackingPrevention, auditToken.value(), nullptr);
         return result != kTCCAccessPreflightDenied;
 #else
         // FIXME(rdar://72817121): We should use the normal TCC Check once this bug is fixed.

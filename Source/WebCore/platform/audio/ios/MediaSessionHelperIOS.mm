@@ -37,6 +37,7 @@
 #import "WebCoreThreadRun.h"
 #import <AVFoundation/AVAudioSession.h>
 #import <AVFoundation/AVRouteDetector.h>
+#import <pal/cocoa/SPIConstants.h>
 #import <pal/spi/cocoa/AVFoundationSPI.h>
 #import <pal/spi/ios/CelestialSPI.h>
 #import <wtf/BlockObjCExceptions.h>
@@ -56,8 +57,6 @@ WEBCORE_EXPORT NSString *WebUIApplicationDidEnterBackgroundNotification = @"WebU
 #if HAVE(MEDIAEXPERIENCE_AVSYSTEMCONTROLLER)
 SOFT_LINK_PRIVATE_FRAMEWORK_OPTIONAL(MediaExperience)
 SOFT_LINK_CLASS_OPTIONAL(MediaExperience, AVSystemController)
-SOFT_LINK_CONSTANT(MediaExperience, AVSystemController_PIDToInheritApplicationStateFrom, NSString *)
-SOFT_LINK_CONSTANT(MediaExperience, AVSystemController_ServerConnectionDiedNotification, NSString *)
 #endif
 
 using namespace WebCore;
@@ -326,7 +325,7 @@ void MediaSessionHelperIOS::providePresentingApplicationPID(ProcessID pid)
     m_presentedApplicationPID = pid;
 
     NSError *error = nil;
-    [[getAVSystemControllerClassSingleton() sharedAVSystemController] setAttribute:@(pid) forKey:getAVSystemController_PIDToInheritApplicationStateFromSingleton() error:&error];
+    [[getAVSystemControllerClassSingleton() sharedAVSystemController] setAttribute:@(pid) forKey:PAL::AVSystemController_PIDToInheritApplicationStateFrom error:&error];
     if (error)
         RELEASE_LOG_ERROR(Media, "Failed to set AVSystemController_PIDToInheritApplicationStateFrom: %@", error.localizedDescription);
 #else
@@ -426,7 +425,7 @@ void MediaSessionHelperIOS::externalOutputDeviceAvailableDidChange()
     [center addObserver:self selector:@selector(activeOutputDeviceDidChange:) name:PAL::get_AVFoundation_AVAudioSessionRouteChangeNotificationSingleton() object:nil];
 
 #if HAVE(MEDIAEXPERIENCE_AVSYSTEMCONTROLLER)
-    [center addObserver:self selector:@selector(mediaServerConnectionDied:) name:getAVSystemController_ServerConnectionDiedNotificationSingleton() object:nil];
+    [center addObserver:self selector:@selector(mediaServerConnectionDied:) name:PAL::AVSystemController_ServerConnectionDiedNotification object:nil];
 #endif
 
     // Now playing won't work unless we turn on the delivery of remote control events.

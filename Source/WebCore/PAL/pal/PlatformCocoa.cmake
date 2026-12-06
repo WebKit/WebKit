@@ -37,6 +37,7 @@ list(APPEND PAL_PUBLIC_HEADERS
     cocoa/PassKitSoftLink.h
     cocoa/QuartzCoreSoftLink.h
     cocoa/RevealSoftLink.h
+    cocoa/SPIConstants.h
     cocoa/ScreenTimeSoftLink.h
     cocoa/SpeechSoftLink.h
     cocoa/TranslationUIServicesSoftLink.h

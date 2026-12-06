@@ -28,6 +28,7 @@
 
 #include "FontCacheCoreText.h"
 #include "FontCascadeDescription.h"
+#include <pal/cocoa/SPIConstants.h>
 #include <pal/spi/cf/CoreTextSPI.h>
 
 namespace WebCore {
@@ -86,7 +87,7 @@ const FontDatabase::InstalledFont& FontDatabase::fontForPostScriptName(const Ato
     const auto& folded = FontCascadeDescription::foldedFamilyName(postScriptName);
     return m_postScriptNameToFontDescriptors.ensure(folded, [&] {
         auto postScriptNameString = folded.createCFString();
-        CFStringRef nameAttribute = kCTFontPostScriptNameAttribute;
+        CFStringRef nameAttribute = PAL::kCTFontPostScriptNameAttribute;
         auto attributes = adoptCF(CFDictionaryCreateMutable(kCFAllocatorDefault, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks));
         CFDictionaryAddValue(attributes.get(), kCTFontEnabledAttribute, kCFBooleanTrue);
         CFDictionaryAddValue(attributes.get(), nameAttribute, postScriptNameString.get());

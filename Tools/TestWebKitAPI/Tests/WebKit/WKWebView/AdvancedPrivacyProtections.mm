@@ -48,6 +48,7 @@
 #import <WebKit/WKWebsiteDataStorePrivate.h>
 #import <WebKit/_WKFeature.h>
 #import <WebKit/_WKWebsiteDataStoreConfiguration.h>
+#import <pal/cocoa/SPIConstants.h>
 #import <pal/spi/cf/CFNetworkSPI.h>
 #import <wtf/BlockPtr.h>
 #import <wtf/HashSet.h>
@@ -166,7 +167,7 @@ public:
         // Ensure that the previous swizzler is destroyed before creating the new one.
         m_swizzler = nullptr;
         m_swizzler = makeUnique<InstanceMethodSwizzler>(PAL::getWPResourcesClassSingleton(), @selector(requestLinkFilteringData:completionHandler:), makeQueryParameterRequestHandler(parameters, domains, paths, m_didHandleRequest));
-        [[NSNotificationCenter defaultCenter] postNotificationName:PAL::get_WebPrivacy_WPResourceDataChangedNotificationNameSingleton() object:nil userInfo:@{ PAL::get_WebPrivacy_WPNotificationUserInfoResourceTypeKeySingleton() : @(WPResourceTypeLinkFilteringData) }];
+        [[NSNotificationCenter defaultCenter] postNotificationName:PAL::WPResourceDataChangedNotificationName object:nil userInfo:@{ PAL::WPNotificationUserInfoResourceTypeKey : @(WPResourceTypeLinkFilteringData) }];
     }
 
     void waitUntilDidHandleRequest()

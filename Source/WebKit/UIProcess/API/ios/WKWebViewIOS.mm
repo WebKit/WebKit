@@ -88,6 +88,7 @@
 #import <WebCore/UserInterfaceLayoutDirection.h>
 #import <WebCore/VelocityData.h>
 #import <notify.h>
+#import <pal/cocoa/SPIConstants.h>
 #import <pal/spi/cocoa/QuartzCoreSPI.h>
 #import <pal/spi/ios/GraphicsServicesSPI.h>
 #import <ranges>
@@ -321,7 +322,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
     [center addObserver:self selector:@selector(_keyboardWillShow:) name:UIKeyboardWillShowNotification object:nil];
     [center addObserver:self selector:@selector(_keyboardDidShow:) name:UIKeyboardDidShowNotification object:nil];
     [center addObserver:self selector:@selector(_keyboardWillHide:) name:UIKeyboardWillHideNotification object:nil];
-    [center addObserver:self selector:@selector(_windowDidRotate:) name:UIWindowDidRotateNotification object:nil];
+    [center addObserver:self selector:@selector(_windowDidRotate:) name:PAL::UIWindowDidRotateNotification object:nil];
     [center addObserver:self selector:@selector(_contentSizeCategoryDidChange:) name:UIContentSizeCategoryDidChangeNotification object:nil];
 
     [center addObserver:self selector:@selector(_accessibilitySettingsDidChange:) name:UIAccessibilityGrayscaleStatusDidChangeNotification object:nil];
@@ -329,7 +330,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
     [center addObserver:self selector:@selector(_accessibilitySettingsDidChange:) name:UIAccessibilityReduceMotionStatusDidChangeNotification object:nil];
 
 #if HAVE(UIKIT_RESIZABLE_WINDOWS)
-    [center addObserver:self selector:@selector(_enhancedWindowingToggled:) name:_UIWindowSceneEnhancedWindowingModeChanged object:nil];
+    [center addObserver:self selector:@selector(_enhancedWindowingToggled:) name:PAL::_UIWindowSceneEnhancedWindowingModeChanged object:nil];
 #endif
 
 #if HAVE(SUPPORT_HDR_DISPLAY_APIS)

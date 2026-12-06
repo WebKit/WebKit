@@ -30,6 +30,7 @@
 
 #import "UIKitSPI.h"
 #import "UIKitUtilities.h"
+#import <pal/cocoa/SPIConstants.h>
 #import <wtf/RetainPtr.h>
 
 @implementation WKActionSheet {
@@ -56,8 +57,8 @@ ALLOW_DEPRECATED_DECLARATIONS_BEGIN
     if (UI_USER_INTERFACE_IDIOM() != UIUserInterfaceIdiomPhone) {
         // Only iPads support popovers that rotate. UIActionSheets actually block rotation on iPhone/iPod Touch
         NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
-        [center addObserver:self selector:@selector(willRotate) name:UIWindowWillRotateNotification object:nil];
-        [center addObserver:self selector:@selector(didRotate) name:UIWindowDidRotateNotification object:nil];
+        [center addObserver:self selector:@selector(willRotate) name:PAL::UIWindowWillRotateNotification object:nil];
+        [center addObserver:self selector:@selector(didRotate) name:PAL::UIWindowDidRotateNotification object:nil];
     }
 ALLOW_DEPRECATED_DECLARATIONS_END
 

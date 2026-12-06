@@ -47,6 +47,7 @@
 #import <CoreMedia/CMFormatDescription.h>
 #import <map>
 #import <pal/avfoundation/MediaTimeAVFoundation.h>
+#import <pal/cocoa/SPIConstants.h>
 #import <wtf/BlockPtr.h>
 #import <wtf/Borrow.h>
 #import <wtf/MainThread.h>
@@ -220,7 +221,7 @@ static NSDictionary *pixelBufferAttributesWithFormats(NSArray *formats)
     return @{
         (__bridge NSString *)kCVPixelBufferPixelFormatTypeKey: formats,
         (__bridge NSString *)kCVPixelBufferIOSurfaceCoreAnimationCompatibilityKey: (id)kCFBooleanTrue,
-        (__bridge NSString *)kCVPixelBufferPreferRealTimeCacheModeIfEveryoneDoesKey: (id)kCFBooleanTrue,
+        (__bridge NSString *)PAL::kCVPixelBufferPreferRealTimeCacheModeIfEveryoneDoesKey: (id)kCFBooleanTrue,
         (__bridge NSString *)kCVPixelBufferIOSurfacePropertiesKey: @{ /* empty dictionary */ }
     };
 }

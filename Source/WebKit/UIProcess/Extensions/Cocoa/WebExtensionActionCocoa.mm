@@ -51,6 +51,7 @@
 #import "WebPageProxy.h"
 #import "WebProcessProxy.h"
 #import <WebCore/LocalizedStrings.h>
+#import <pal/cocoa/SPIConstants.h>
 #import <wtf/BlockPtr.h>
 #import <wtf/Borrow.h>
 #import <wtf/darwin/DispatchExtras.h>
@@ -409,7 +410,7 @@ static void* kvoContext = &kvoContext;
     navigationItem.title = protect(extensionContext->extension())->displayName().createNSString().get();
     navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemDone target:self action:@selector(_dismissPopup)];
 
-    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(_viewControllerDismissalTransitionDidEnd:) name:UIPresentationControllerDismissalTransitionDidEndNotification object:nil];
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(_viewControllerDismissalTransitionDidEnd:) name:PAL::UIPresentationControllerDismissalTransitionDidEndNotification object:nil];
 
     return self;
 }
@@ -446,7 +447,7 @@ static void* kvoContext = &kvoContext;
 - (void)_viewControllerDismissalTransitionDidEnd:(NSNotification *)notification
 {
     RefPtr webExtensionAction = _webExtensionAction.get();
-    if (!webExtensionAction || !objectForKey<NSNumber>(notification.userInfo, UIPresentationControllerDismissalTransitionDidEndCompletedKey).boolValue)
+    if (!webExtensionAction || !objectForKey<NSNumber>(notification.userInfo, PAL::UIPresentationControllerDismissalTransitionDidEndCompletedKey).boolValue)
         return;
 
     auto *dismissedViewController = dynamic_objc_cast<UIViewController>(notification.object);

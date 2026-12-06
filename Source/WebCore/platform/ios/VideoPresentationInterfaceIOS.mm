@@ -42,6 +42,7 @@
 #import <UIKit/UIWindow.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
+#import <pal/cocoa/SPIConstants.h>
 #import <pal/spi/ios/UIKitSPI.h>
 #import <pal/system/ios/UserInterfaceIdiom.h>
 #import <wtf/BlockPtr.h>
@@ -335,7 +336,7 @@ void VideoPresentationInterfaceIOS::doSetup()
         [m_window setRootViewController:m_viewController.get()];
         auto textEffectsWindowLevel = [&] {
             auto *textEffectsWindow = [PAL::getUITextEffectsWindowClassSingleton() sharedTextEffectsWindowForWindowScene:[m_window windowScene]];
-            return textEffectsWindow ? textEffectsWindow.windowLevel : PAL::get_UIKit_UITextEffectsBeneathStatusBarWindowLevelSingleton();
+            return textEffectsWindow ? textEffectsWindow.windowLevel : PAL::UITextEffectsBeneathStatusBarWindowLevel;
         }();
         [m_window setWindowLevel:textEffectsWindowLevel - 1];
         [m_window makeKeyAndVisible];

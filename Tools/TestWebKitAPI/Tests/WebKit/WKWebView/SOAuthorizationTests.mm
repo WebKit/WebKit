@@ -40,6 +40,7 @@
 #import <WebKit/WKPreferencesPrivate.h>
 #import <WebKit/WKWebViewPrivate.h>
 #import <WebKit/_WKFeature.h>
+#import <pal/cocoa/SPIConstants.h>
 #import <pal/spi/cocoa/AuthKitSPI.h>
 #import <wtf/BlockPtr.h>
 #import <wtf/RetainPtr.h>
@@ -498,9 +499,9 @@ ALLOW_NONLITERAL_FORMAT_END
 static void checkAuthorizationOptions(bool userActionInitiated, String initiatorOrigin, int initiatingAction, String path = { })
 {
     EXPECT_TRUE(gAuthorization);
-    EXPECT_EQ(((NSNumber *)[gAuthorization authorizationOptions][SOAuthorizationOptionUserActionInitiated]).boolValue, userActionInitiated);
-    EXPECT_WK_STREQ([gAuthorization authorizationOptions][SOAuthorizationOptionInitiatorOrigin], initiatorOrigin);
-    EXPECT_EQ(((NSNumber *)[gAuthorization authorizationOptions][SOAuthorizationOptionInitiatingAction]).intValue, initiatingAction);
+    EXPECT_EQ(((NSNumber *)[gAuthorization authorizationOptions][PAL::SOAuthorizationOptionUserActionInitiated]).boolValue, userActionInitiated);
+    EXPECT_WK_STREQ([gAuthorization authorizationOptions][PAL::SOAuthorizationOptionInitiatorOrigin], initiatorOrigin);
+    EXPECT_EQ(((NSNumber *)[gAuthorization authorizationOptions][PAL::SOAuthorizationOptionInitiatingAction]).intValue, initiatingAction);
     if (!path.isNull())
         EXPECT_WK_STREQ([gAuthorization authorizationOptions][kSOAuthorizationOptionInitiatingPath], path);
 }
@@ -1669,7 +1670,7 @@ static unsigned gExpectedAuthorizationCount = 0;
 
 static void overrideBeginAuthorizationWithURLAndRecordInitiatorOrigin(id, SEL, NSURL *, NSDictionary *, NSData *)
 {
-    gObservedInitiatorOrigins.append([gAuthorization authorizationOptions][SOAuthorizationOptionInitiatorOrigin]);
+    gObservedInitiatorOrigins.append([gAuthorization authorizationOptions][PAL::SOAuthorizationOptionInitiatorOrigin]);
     if (gObservedInitiatorOrigins.size() >= gExpectedAuthorizationCount)
         authorizationPerformed = true;
     dispatch_async(mainDispatchQueueSingleton(), ^{

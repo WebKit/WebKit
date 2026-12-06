@@ -34,6 +34,7 @@
 #import <CoreMedia/CMFormatDescription.h>
 #import <CoreMedia/CMSampleBuffer.h>
 #import <pal/avfoundation/MediaTimeAVFoundation.h>
+#import <pal/cocoa/SPIConstants.h>
 #import <wtf/Scope.h>
 #import <wtf/cocoa/TypeCastsCocoa.h>
 
@@ -59,11 +60,11 @@ static RetainPtr<VTPixelTransferSessionRef> createTransferSession(bool shouldUse
         RELEASE_LOG_ERROR_IF(status != kCVReturnSuccess, Media, "VTSessionSetProperty(%{public}@) error: %d", key, static_cast<int>(status));
     };
     setProperty(kVTPixelTransferPropertyKey_ScalingMode, kVTScalingMode_Trim);
-    setProperty(kVTPixelTransferPropertyKey_EnableHighSpeedTransfer, @YES);
+    setProperty(PAL::kVTPixelTransferPropertyKey_EnableHighSpeedTransfer, @YES);
     setProperty(kVTPixelTransferPropertyKey_RealTime, @YES);
 #if PLATFORM(IOS_FAMILY) && !PLATFORM(MACCATALYST)
     if (shouldUseHWAcceleratedTransfer)
-        setProperty(kVTPixelTransferPropertyKey_EnableHardwareAcceleratedTransfer, @YES);
+        setProperty(PAL::kVTPixelTransferPropertyKey_EnableHardwareAcceleratedTransfer, @YES);
 #else
     UNUSED_PARAM(shouldUseHWAcceleratedTransfer);
 #endif

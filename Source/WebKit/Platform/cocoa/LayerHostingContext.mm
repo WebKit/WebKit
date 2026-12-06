@@ -29,6 +29,7 @@
 #import "LayerTreeContext.h"
 #import "Logging.h"
 #import <WebCore/WebCoreCALayerExtras.h>
+#import <pal/cocoa/SPIConstants.h>
 #import <pal/spi/cg/CoreGraphicsSPI.h>
 #import <pal/spi/cocoa/QuartzCoreSPI.h>
 #import <wtf/FixedVector.h>
@@ -55,10 +56,10 @@ std::unique_ptr<LayerHostingContext> LayerHostingContext::create(const LayerHost
     // Use a very large display ID to ensure that the context is never put on-screen
     // without being explicitly parented. See <rdar://problem/16089267> for details.
     auto contextOptions = @{
-        kCAContextSecure: @(options.canShowWhileLocked),
+        PAL::kCAContextSecure: @(options.canShowWhileLocked),
 #if HAVE(CORE_ANIMATION_RENDER_SERVER)
-        kCAContextIgnoresHitTest : @YES,
-        kCAContextDisplayId : @10000
+        PAL::kCAContextIgnoresHitTest : @YES,
+        PAL::kCAContextDisplayId : @10000
 #endif
     };
 #if USE(EXTENSIONKIT)

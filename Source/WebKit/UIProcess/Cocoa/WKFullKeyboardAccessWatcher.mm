@@ -29,6 +29,7 @@
 #if ENABLE(FULL_KEYBOARD_ACCESS)
 
 #import "WebProcessPool.h"
+#import <pal/cocoa/SPIConstants.h>
 #import <wtf/cocoa/TypeCastsCocoa.h>
 
 #if PLATFORM(IOS_FAMILY)
@@ -95,7 +96,7 @@ static inline BOOL platformIsFullKeyboardAccessEnabled()
     notitificationName = KeyboardUIModeDidChangeNotification;
 #elif PLATFORM(IOS_FAMILY)
     notificationCenter = [NSNotificationCenter defaultCenter];
-    notitificationName = bridge_cast(kAXSFullKeyboardAccessEnabledNotification);
+    notitificationName = bridge_cast(PAL::kAXSFullKeyboardAccessEnabledNotification);
 #endif
     
     if (notitificationName)

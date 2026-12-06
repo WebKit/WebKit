@@ -32,6 +32,7 @@
 #import "WKContentView.h"
 #import "WKContentViewInteraction.h"
 #import "WebPageProxy.h"
+#import <pal/cocoa/SPIConstants.h>
 #import <wtf/RetainPtr.h>
 #import <wtf/WeakObjCPtr.h>
 
@@ -96,8 +97,8 @@ ALLOW_DEPRECATED_DECLARATIONS_BEGIN
     self.presentationPoint = CGPointZero;
 
     NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
-    [center addObserver:self selector:@selector(willRotate:) name:UIWindowWillRotateNotification object:nil];
-    [center addObserver:self selector:@selector(didRotate:) name:UIWindowDidRotateNotification object:nil];
+    [center addObserver:self selector:@selector(willRotate:) name:PAL::UIWindowWillRotateNotification object:nil];
+    [center addObserver:self selector:@selector(didRotate:) name:PAL::UIWindowDidRotateNotification object:nil];
 
     return self;
 }
@@ -109,8 +110,8 @@ ALLOW_DEPRECATED_DECLARATIONS_BEGIN
     self.popoverController = nil;
 
     NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
-    [center removeObserver:self name:UIWindowWillRotateNotification object:nil];
-    [center removeObserver:self name:UIWindowDidRotateNotification object:nil];
+    [center removeObserver:self name:PAL::UIWindowWillRotateNotification object:nil];
+    [center removeObserver:self name:PAL::UIWindowDidRotateNotification object:nil];
 
     [super dealloc];
 }

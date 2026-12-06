@@ -31,6 +31,7 @@
 #import "CVUtilities.h"
 #import "Logging.h"
 #import "VideoFrameCV.h"
+#import <pal/cocoa/SPIConstants.h>
 
 #import "CoreVideoSoftLink.h"
 #import "VideoToolboxSoftLink.h"
@@ -121,7 +122,7 @@ void ImageRotationSessionVT::initialize(const RotationProperties& rotation, Floa
     VTSessionSetProperty(m_rotationSession.get(), kVTPixelRotationPropertyKey_Rotation, protect(pixelRotationForAngle(m_rotationProperties.angle)));
     // There is no public high-speed transfer property for VTPixelRotationSession. Its private one has the
     // same value as kVTImageRotationPropertyKey_EnableHighSpeedTransfer.
-    VTSessionSetProperty(m_rotationSession.get(), kVTImageRotationPropertyKey_EnableHighSpeedTransfer, kCFBooleanTrue);
+    VTSessionSetProperty(m_rotationSession.get(), PAL::kVTImageRotationPropertyKey_EnableHighSpeedTransfer, kCFBooleanTrue);
 
     if (m_rotationProperties.flipY)
         VTSessionSetProperty(m_rotationSession.get(), kVTPixelRotationPropertyKey_FlipVerticalOrientation, kCFBooleanTrue);
@@ -131,7 +132,7 @@ void ImageRotationSessionVT::initialize(const RotationProperties& rotation, Floa
     VTImageRotationSessionRef rawRotationSession = nullptr;
     VTImageRotationSessionCreate(kCFAllocatorDefault, m_rotationProperties.angle, &rawRotationSession);
     m_rotationSession = adoptCF(rawRotationSession);
-    VTImageRotationSessionSetProperty(m_rotationSession.get(), kVTImageRotationPropertyKey_EnableHighSpeedTransfer, kCFBooleanTrue);
+    VTImageRotationSessionSetProperty(m_rotationSession.get(), PAL::kVTImageRotationPropertyKey_EnableHighSpeedTransfer, kCFBooleanTrue);
 
     if (m_rotationProperties.flipY)
         VTImageRotationSessionSetProperty(m_rotationSession.get(), kVTImageRotationPropertyKey_FlipVerticalOrientation, kCFBooleanTrue);

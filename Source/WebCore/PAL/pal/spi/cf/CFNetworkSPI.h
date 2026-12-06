@@ -491,13 +491,7 @@ CFCachedURLResponseRef CFURLCacheCopyResponseForRequest(CFURLCacheRef, CFURLRequ
 void CFHTTPCookieStorageDeleteAllCookies(CFHTTPCookieStorageRef);
 CFDataRef _CFCachedURLResponseGetMemMappedData(CFCachedURLResponseRef);
 
-extern CFStringRef const kCFHTTPCookieLocalFileDomain;
 extern const CFStringRef kCFHTTPVersion1_1;
-extern const CFStringRef kCFURLRequestAllowAllPOSTCaching;
-extern const CFStringRef _kCFURLCachePartitionKey;
-extern const CFStringRef _kCFURLConnectionPropertyShouldSniff;
-extern const CFStringRef _kCFURLStorageSessionIsPrivate;
-extern const CFStringRef kCFStreamSocketSecurityLevelTLSv1_2;
 extern const CFStringRef kCFURLRequestContentDecoderSkipURLCheck;
 
 CFHTTPCookieStorageRef _CFHTTPCookieStorageGetDefault(CFAllocatorRef);
@@ -543,12 +537,6 @@ Boolean _CFHostIsDomainTopLevel(CFStringRef domain);
 void _CFURLRequestCreateArchiveList(CFAllocatorRef, CFURLRequestRef, CFIndex* version, CFTypeRef** objects, CFIndex* objectCount, CFDictionaryRef* protocolProperties);
 CFMutableURLRequestRef _CFURLRequestCreateFromArchiveList(CFAllocatorRef, CFIndex version, CFTypeRef* objects, CFIndex objectCount, CFDictionaryRef protocolProperties);
 void CFURLRequestSetProxySettings(CFMutableURLRequestRef, CFDictionaryRef);
-
-CFN_EXPORT const CFStringRef kCFStreamPropertyCONNECTProxy;
-CFN_EXPORT const CFStringRef kCFStreamPropertyCONNECTProxyHost;
-CFN_EXPORT const CFStringRef kCFStreamPropertyCONNECTProxyPort;
-CFN_EXPORT const CFStringRef kCFStreamPropertyCONNECTAdditionalHeaders;
-CFN_EXPORT const CFStringRef kCFStreamPropertyCONNECTResponse;
 
 CFN_EXPORT void _CFHTTPMessageSetResponseURL(CFHTTPMessageRef, CFURLRef);
 CFN_EXPORT void _CFHTTPMessageSetResponseProxyURL(CFHTTPMessageRef, CFURLRef);

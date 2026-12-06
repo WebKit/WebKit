@@ -35,6 +35,7 @@
 #import "UIKitSPI.h"
 #import <WebCore/UIViewControllerUtilities.h>
 #import <algorithm>
+#import <pal/cocoa/SPIConstants.h>
 #import <wtf/BlockObjCExceptions.h>
 #import <wtf/ObjCRuntimeExtras.h>
 #import <wtf/TZoneMallocInlines.h>
@@ -335,14 +336,14 @@ void ApplicationStateTracker::setScene(UIScene *scene)
         protectedThis->updateIsInBackground(SceneState::Foreground);
     }];
 
-    m_willBeginSnapshotSequenceObserver = [notificationCenter addObserverForName:_UISceneWillBeginSystemSnapshotSequence object:scene queue:nil usingBlock:[weakThis = WeakPtr { *this }](NSNotification *notification) {
+    m_willBeginSnapshotSequenceObserver = [notificationCenter addObserverForName:PAL::_UISceneWillBeginSystemSnapshotSequence object:scene queue:nil usingBlock:[weakThis = WeakPtr { *this }](NSNotification *notification) {
         RefPtr protectedThis = weakThis.get();
         if (!protectedThis)
             return;
         protectedThis->willBeginSnapshotSequence();
     }];
 
-    m_didCompleteSnapshotSequenceObserver = [notificationCenter addObserverForName:_UISceneDidCompleteSystemSnapshotSequence object:scene queue:nil usingBlock:[weakThis = WeakPtr { *this }](NSNotification *notification) {
+    m_didCompleteSnapshotSequenceObserver = [notificationCenter addObserverForName:PAL::_UISceneDidCompleteSystemSnapshotSequence object:scene queue:nil usingBlock:[weakThis = WeakPtr { *this }](NSNotification *notification) {
         RefPtr protectedThis = weakThis.get();
         if (!protectedThis)
             return;

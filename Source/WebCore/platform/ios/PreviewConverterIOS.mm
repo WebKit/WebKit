@@ -36,6 +36,7 @@
 #import "ResourceRequest.h"
 #import "ResourceResponse.h"
 #import "SharedBuffer.h"
+#import <pal/cocoa/SPIConstants.h>
 #import <wtf/cocoa/TypeCastsCocoa.h>
 
 #import <pal/ios/QuickLookSoftLink.h>
@@ -169,7 +170,7 @@ static NSDictionary *optionsWithPassword(const String& password)
     if (password.isNull())
         return nil;
     
-    return @{ bridge_cast(PAL::get_QuickLook_kQLPreviewOptionPasswordKeySingleton()) : password.createNSString().get() };
+    return @{ bridge_cast(PAL::kQLPreviewOptionPasswordKey) : password.createNSString().get() };
 }
 
 void PreviewConverter::platformUnlockWithPassword(const String& password)

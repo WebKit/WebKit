@@ -38,7 +38,6 @@ DECLARE_SYSTEM_HEADER
 NS_ASSUME_NONNULL_BEGIN
 
 WTF_EXTERN_C_BEGIN
-extern NSString *const APSEnvironmentProduction;
 
 typedef NS_ENUM(NSInteger, APSURLTokenErrorCode) {
     APSURLTokenErrorCodeInvalidArguments = 100,

@@ -51,12 +51,6 @@ WTF_EXTERN_C_END
 
 #else
 
-WTF_EXTERN_C_BEGIN
-
-extern NSString * const MCFeatureDefinitionLookupAllowed;
-
-WTF_EXTERN_C_END
-
 typedef enum MCRestrictedBoolType {
     MCRestrictedBoolExplicitYes = 1,
     MCRestrictedBoolExplicitNo = 2,

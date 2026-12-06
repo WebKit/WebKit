@@ -41,6 +41,7 @@
 #import "StyleTextDecorationLine.h"
 #import "WAKView.h"
 #import "WebAccessibilityObjectWrapperIOS.h"
+#import <pal/cocoa/SPIConstants.h>
 #import <pal/spi/ios/AXRuntimeSPI.h>
 #import <wtf/RunLoop.h>
 #import <wtf/SoftLinking.h>
@@ -53,19 +54,9 @@
 #import <pal/ios/UIKitSoftLink.h>
 
 #if !PLATFORM(MACCATALYST)
+SOFT_LINK_PRIVATE_FRAMEWORK(AXRuntime);
 SOFT_LINK_CLASS_OPTIONAL(AXRuntime, AXRemoteElement);
 #endif
-
-SOFT_LINK_CONSTANT(AXRuntime, UIAccessibilityTokenBlockquoteLevel, NSString *);
-#define AccessibilityTokenBlockquoteLevel getUIAccessibilityTokenBlockquoteLevelSingleton()
-SOFT_LINK_CONSTANT(AXRuntime, UIAccessibilityTokenUnderline, NSString *);
-#define AccessibilityTokenUnderline getUIAccessibilityTokenUnderlineSingleton()
-SOFT_LINK_CONSTANT(AXRuntime, UIAccessibilityTokenLanguage, NSString *);
-#define AccessibilityTokenLanguage getUIAccessibilityTokenLanguageSingleton()
-SOFT_LINK_CONSTANT(AXRuntime, UIAccessibilityInlineTextCompletion, NSString *);
-#define AccessibilityInlineTextCompletion getUIAccessibilityInlineTextCompletionSingleton()
-SOFT_LINK_CONSTANT(AXRuntime, UIAccessibilityAcceptedInlineTextCompletion, NSString *);
-#define AccessibilityAcceptedInlineTextCompletion getUIAccessibilityAcceptedInlineTextCompletionSingleton()
 
 namespace WebCore {
 
@@ -227,9 +218,9 @@ static void attributeStringSetLanguage(NSMutableAttributedString *attrString, Re
     RefPtr object = protect(protect(renderer->document())->axObjectCache())->getOrCreate(*renderer);
     RetainPtr language = object->languageIncludingAncestors().createNSString();
     if (language.get().length)
-        [attrString addAttribute:AccessibilityTokenLanguage value:language.get() range:range];
+        [attrString addAttribute:PAL::UIAccessibilityTokenLanguage value:language.get() range:range];
     else
-        [attrString removeAttribute:AccessibilityTokenLanguage range:range];
+        [attrString removeAttribute:PAL::UIAccessibilityTokenLanguage range:range];
 }
 
 static unsigned blockquoteLevel(RenderObject* renderer)
@@ -251,9 +242,9 @@ static void attributeStringSetBlockquoteLevel(NSMutableAttributedString *attrStr
     unsigned quoteLevel = blockquoteLevel(renderer);
 
     if (quoteLevel)
-        [attrString addAttribute:AccessibilityTokenBlockquoteLevel value:@(quoteLevel) range:range];
+        [attrString addAttribute:PAL::UIAccessibilityTokenBlockquoteLevel value:@(quoteLevel) range:range];
     else
-        [attrString removeAttribute:AccessibilityTokenBlockquoteLevel range:range];
+        [attrString removeAttribute:PAL::UIAccessibilityTokenBlockquoteLevel range:range];
 }
 
 static void attributeStringSetStyle(NSMutableAttributedString *attrString, RenderObject* renderer, const NSRange& range)
@@ -267,7 +258,7 @@ static void attributeStringSetStyle(NSMutableAttributedString *attrString, Rende
     attributedStringSetFont(attrString, protect(style->primaryFont().ctFont()), range);
 
     if (style->textDecorationLineInEffectOutOfLine().hasUnderline())
-        attributedStringSetNumber(attrString, AccessibilityTokenUnderline, @YES, range);
+        attributedStringSetNumber(attrString, PAL::UIAccessibilityTokenUnderline, @YES, range);
 
     // Add code context if this node is within a <code> block.
     RefPtr object = protect(protect(renderer->document())->axObjectCache())->getOrCreate(*renderer);
@@ -298,7 +289,7 @@ static void attributedStringSetCompositionAttributes(NSMutableAttributedString *
         NSRange completeWordRange = NSMakeRange(lastPresentedCompleteWordPosition, lastPresentedCompleteWordLength);
         RetainPtr lastPresentedCompleteWordText = lastPresentedCompleteWord.text.createNSString();
         if ([[attributedString.string substringWithRange:completeWordRange] isEqualToString:lastPresentedCompleteWordText.get()])
-            [attributedString addAttribute:AccessibilityAcceptedInlineTextCompletion value:lastPresentedCompleteWordText.get() range:completeWordRange];
+            [attributedString addAttribute:PAL::UIAccessibilityAcceptedInlineTextCompletion value:lastPresentedCompleteWordText.get() range:completeWordRange];
     }
 
     auto& lastPresentedTextPrediction = object->lastPresentedTextPrediction();
@@ -310,7 +301,7 @@ static void attributedStringSetCompositionAttributes(NSMutableAttributedString *
         if (![[attributedString.string substringWithRange:presentedRange] isEqualToString:lastPresentedTextPrediction.text.createNSString().get()])
             return;
 
-        [attributedString addAttribute:AccessibilityInlineTextCompletion value:[attributedString.string substringWithRange:presentedRange] range:presentedRange];
+        [attributedString addAttribute:PAL::UIAccessibilityInlineTextCompletion value:[attributedString.string substringWithRange:presentedRange] range:presentedRange];
     }
 #else
     UNUSED_PARAM(attributedString);

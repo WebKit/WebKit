@@ -29,8 +29,8 @@
 #if PLATFORM(COCOA)
 
 #import "Logging.h"
+#import <pal/cocoa/SPIConstants.h>
 #import <wtf/MainThread.h>
-
 #import <wtf/SortedArrayMap.h>
 
 #import "MediaRemoteSoftLink.h"
@@ -122,7 +122,7 @@ void RemoteCommandListenerCocoa::updateSupportedCommands()
         MRMediaRemoteCommandInfoSetCommand(commandInfo.get(), command.value());
         MRMediaRemoteCommandInfoSetEnabled(commandInfo.get(), true);
         if (platformCommand == PlatformMediaSession::RemoteControlCommandType::SkipForwardCommand || platformCommand == PlatformMediaSession::RemoteControlCommandType::SkipBackwardCommand)
-            MRMediaRemoteCommandInfoSetOptions(commandInfo.get(), (__bridge CFDictionaryRef)(@{ (__bridge NSString *)kMRMediaRemoteOptionSkipInterval : @[@(15.0)] }));
+            MRMediaRemoteCommandInfoSetOptions(commandInfo.get(), (__bridge CFDictionaryRef)(@{ (__bridge NSString *)PAL::kMRMediaRemoteOptionSkipInterval : @[@(15.0)] }));
         CFArrayAppendValue(commandInfoArray.get(), commandInfo.get());
     }
 
@@ -184,7 +184,7 @@ RemoteCommandListenerCocoa::RemoteCommandListenerCocoa(RemoteCommandListenerClie
                 break;
             }
 
-            RetainPtr positionRef = static_cast<CFNumberRef>(CFDictionaryGetValue(options, kMRMediaRemoteOptionPlaybackPosition));
+            RetainPtr positionRef = static_cast<CFNumberRef>(CFDictionaryGetValue(options, PAL::kMRMediaRemoteOptionPlaybackPosition));
             if (!positionRef) {
                 status = MRMediaRemoteCommandHandlerStatusCommandFailed;
                 break;
@@ -203,7 +203,7 @@ RemoteCommandListenerCocoa::RemoteCommandListenerCocoa(RemoteCommandListenerClie
                 break;
             }
 
-            if (RetainPtr positionRef = static_cast<CFNumberRef>(CFDictionaryGetValue(options, kMRMediaRemoteOptionSkipInterval))) {
+            if (RetainPtr positionRef = static_cast<CFNumberRef>(CFDictionaryGetValue(options, PAL::kMRMediaRemoteOptionSkipInterval))) {
                 double position = 0;
                 CFNumberGetValue(positionRef, kCFNumberDoubleType, &position);
                 argument.time = position;

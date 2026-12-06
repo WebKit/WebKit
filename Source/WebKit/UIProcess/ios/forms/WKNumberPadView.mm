@@ -32,6 +32,7 @@
 #import "WKNumberPadViewController.h"
 
 #import <WebCore/LocalizedStrings.h>
+#import <pal/cocoa/SPIConstants.h>
 #import <pal/spi/cf/CoreTextSPI.h>
 #import <wtf/NeverDestroyed.h>
 #import <wtf/RetainPtr.h>
@@ -435,7 +436,7 @@ static WKNumberPadKey alternateKeyAtPosition(WKNumberPadButtonPosition position)
     [button setDefaultKey:defaultKeyAtPosition(position, [_controller inputMode])];
     [button setAlternateKey:alternateKeyAtPosition(position)];
     [button setButtonPosition:position];
-    [button titleLabel].font = [UIFont systemFontOfSize:numberPadLabelFontSize() weight:UIFontWeightSemibold design:bridge_cast(kCTFontUIFontDesignRounded)];
+    [button titleLabel].font = [UIFont systemFontOfSize:numberPadLabelFontSize() weight:UIFontWeightSemibold design:bridge_cast(PAL::kCTFontUIFontDesignRounded)];
     [button setUserInteractionEnabled:NO];
     return button.autorelease();
 }

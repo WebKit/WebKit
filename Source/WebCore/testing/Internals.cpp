@@ -451,6 +451,7 @@
 #include "FontCacheCoreText.h"
 #include "SystemBattery.h"
 #include "VP9UtilitiesCocoa.h"
+#include <pal/cocoa/SPIConstants.h>
 #include <pal/spi/cf/CoreTextSPI.h>
 #include <wtf/darwin/DarwinExtras.h>
 #endif
@@ -838,7 +839,7 @@ void Internals::resetToConsistentState(Page& page)
     LocalDOMWindow::overrideTransientActivationDurationForTesting(std::nullopt);
 
 #if PLATFORM(IOS) || PLATFORM(VISION)
-    WebCore::setContentSizeCategory(kCTFontContentSizeCategoryL);
+    WebCore::setContentSizeCategory(PAL::kCTFontContentSizeCategoryL);
 #endif
 #if HAVE(TEXT_SCALE_FACTOR)
     WebCore::setTextScaleFactor(std::nullopt);
@@ -8894,7 +8895,7 @@ void Internals::setContentSizeCategory(Internals::ContentSizeCategory category)
     CFStringRef ctCategory = nil;
     switch (category) {
     case Internals::ContentSizeCategory::L:
-        ctCategory = kCTFontContentSizeCategoryL;
+        ctCategory = PAL::kCTFontContentSizeCategoryL;
         break;
     case Internals::ContentSizeCategory::XXXL:
         ctCategory = kCTFontContentSizeCategoryXXXL;
