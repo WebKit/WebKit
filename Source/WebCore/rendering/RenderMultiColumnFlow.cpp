@@ -127,8 +127,34 @@ void RenderMultiColumnFlow::layout()
             lastSet->endFlow(this, logicalHeight());
         lastSet->expandToEncompassFragmentedFlowContentsIfNeeded();
     }
+    discardOverflowColumnsIfNeeded();
     m_inLayout = false;
     m_lastSetWorkedOn = nullptr;
+}
+
+void RenderMultiColumnFlow::discardOverflowColumnsIfNeeded()
+{
+    // "Additionally, if the box is a multi-column container, any overflow columns are also not rendered, nor is any subsequent content"
+    // https://drafts.csswg.org/css-overflow-4/#discarding-content
+    // FIXME: The content of the flow in and after the overflow columns is only clipped out, so it is still exposed (e.g. to innerText and
+    // accessibility), and out-of-flow boxes whose static position is there are still rendered.
+    if (multiColumnBlockFlow()->style().overflowContinue() != OverflowContinue::Discard)
+        return;
+    for (CheckedPtr columnSet = firstMultiColumnSet(); columnSet; columnSet = columnSet->nextSiblingMultiColumnSet()) {
+        if (columnSet->discardOverflowColumns())
+            return;
+    }
+}
+
+bool RenderMultiColumnFlow::isAfterDiscardedOverflowColumns(const RenderBox& columnSetOrSpanner) const
+{
+    if (multiColumnBlockFlow()->style().overflowContinue() != OverflowContinue::Discard)
+        return false;
+    for (CheckedPtr previous = previousColumnSetOrSpannerSiblingOf(&columnSetOrSpanner); previous; previous = previousColumnSetOrSpannerSiblingOf(previous.get())) {
+        if (CheckedPtr columnSet = dynamicDowncast<RenderMultiColumnSet>(*previous); columnSet && columnSet->hasDiscardedOverflowColumns())
+            return true;
+    }
+    return false;
 }
 
 void RenderMultiColumnFlow::addFragmentToThread(RenderFragmentContainer* fragmentContainer)
