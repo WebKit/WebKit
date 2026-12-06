@@ -28,7 +28,6 @@
 #include <JavaScriptCore/InstructionStream.h>
 #include <JavaScriptCore/Opcode.h>
 #include <limits.h>
-#include <wtf/FastBitVector.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/Vector.h>
 
@@ -58,17 +57,17 @@ public:
     BytecodeBasicBlock(BytecodeBasicBlock<OpcodeTraits>&&) = default;
 
 
-    bool isEntryBlock() { return !m_leaderOffset && !m_totalLength; }
-    bool isExitBlock() { return m_leaderOffset == UINT_MAX && m_totalLength == UINT_MAX; }
+    static constexpr size_t deltaInlineCapacity = 16;
+    static constexpr size_t successorsInlineCapacity = 2;
+
+    bool isEntryBlock() const { return !m_leaderOffset && !m_totalLength; }
+    bool isExitBlock() const { return m_leaderOffset == UINT_MAX && m_totalLength == UINT_MAX; }
 
     unsigned leaderOffset() const { return m_leaderOffset; }
     unsigned totalLength() const { return m_totalLength; }
 
-    const Vector<uint8_t>& delta() const LIFETIME_BOUND { return m_delta; }
-    const Vector<unsigned>& successors() const LIFETIME_BOUND { return m_successors; }
-
-    FastBitVector& in() LIFETIME_BOUND { return m_in; }
-    FastBitVector& out() LIFETIME_BOUND { return m_out; }
+    const Vector<uint8_t, deltaInlineCapacity>& delta() const LIFETIME_BOUND { return m_delta; }
+    const Vector<unsigned, successorsInlineCapacity>& successors() const LIFETIME_BOUND { return m_successors; }
 
     unsigned index() const { return m_index; }
 
@@ -92,11 +91,8 @@ private:
     unsigned m_totalLength;
     unsigned m_index;
 
-    Vector<uint8_t> m_delta;
-    Vector<unsigned> m_successors;
-
-    FastBitVector m_in;
-    FastBitVector m_out;
+    Vector<uint8_t, deltaInlineCapacity> m_delta;
+    Vector<unsigned, successorsInlineCapacity> m_successors;
 };
 
 WTF_MAKE_TZONE_ALLOCATED_TEMPLATE_IMPL(template<typename OpcodeTraits>, BytecodeBasicBlock<OpcodeTraits>);

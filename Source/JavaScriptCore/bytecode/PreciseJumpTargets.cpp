@@ -48,6 +48,8 @@ void computePreciseJumpTargetsInternal(Block* codeBlock, const JSInstructionStre
 {
     ASSERT(out.isEmpty());
 
+    // Handler start/end/target must be jump targets so every instruction in a basic block shares
+    // one innermost handler; BytecodeLivenessAnalysis and BytecodeGeneratorification rely on this.
     for (unsigned i = codeBlock->numberOfExceptionHandlers(); i--;) {
         out.append(codeBlock->exceptionHandler(i).target);
         out.append(codeBlock->exceptionHandler(i).start);

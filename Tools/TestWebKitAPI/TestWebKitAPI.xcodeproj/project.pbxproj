@@ -1464,6 +1464,7 @@
 				WTF/LineEnding.cpp,
 				WTF/ListFormatter.cpp,
 				WTF/ListHashSet.cpp,
+				WTF/Liveness.cpp,
 				WTF/Lock.cpp,
 				WTF/Logger.cpp,
 				WTF/LoggingHashMap.cpp,

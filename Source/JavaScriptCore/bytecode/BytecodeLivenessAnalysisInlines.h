@@ -58,157 +58,220 @@ inline bool isValidRegisterForLiveness(VirtualRegister operand)
     return operand.isLocal();
 }
 
+template<typename CodeBlockType>
+inline void BytecodeLivenessCFG::initialize(CodeBlockType* codeBlock, BytecodeGraph& graph)
+{
+    m_graph = &graph;
+    unsigned numBlocks = graph.size();
+    bool hasExceptionHandlers = codeBlock->numberOfExceptionHandlers() > 0;
+    m_nodes.reserveInitialCapacity(hasExceptionHandlers ? numBlocks * 2 : numBlocks);
+    for (unsigned b = 0; b < numBlocks; ++b)
+        m_nodes.append(NodeData { b, 0, 0, { UINT_MAX, UINT_MAX } });
+
+    if (hasExceptionHandlers) {
+        m_tailNodeIndex.resize(numBlocks);
+        for (unsigned b = 0; b < numBlocks; ++b) {
+            m_tailNodeIndex[b] = b;
+            if (graph[b].isEntryBlock() || graph[b].isExitBlock())
+                continue;
+            auto handlerBlockIndex = BytecodeLivenessPropagation::handlerBlockIndexForBlock(codeBlock, graph, graph[b]);
+            if (!handlerBlockIndex)
+                continue;
+            unsigned nextNodeIndex = m_nodes.size();
+            m_nodes[b].splitSuccessors = { nextNodeIndex, *handlerBlockIndex };
+            m_nodes.append(NodeData { b, 0, 0, { UINT_MAX, UINT_MAX } });
+            m_tailNodeIndex[b] = nextNodeIndex;
+        }
+        if (m_nodes.size() == numBlocks)
+            m_tailNodeIndex.clear();
+    }
+
+    unsigned numNodes = m_nodes.size();
+    Vector<unsigned, 64> predCounts;
+    predCounts.fill(0, numNodes);
+    unsigned totalEdges = 0;
+    for (unsigned u = 0; u < numNodes; ++u) {
+        for (unsigned succ : successors(Node { u })) {
+            ++predCounts[succ];
+            ++totalEdges;
+        }
+    }
+    m_predStorage.resize(totalEdges);
+    unsigned offset = 0;
+    for (unsigned u = 0; u < numNodes; ++u) {
+        unsigned count = predCounts[u];
+        m_nodes[u].predBegin = offset;
+        m_nodes[u].predEnd = offset + count;
+        predCounts[u] = offset;
+        offset += count;
+    }
+    for (unsigned u = 0; u < numNodes; ++u) {
+        for (unsigned succ : successors(Node { u }))
+            m_predStorage[predCounts[succ]++] = Node { u };
+    }
+}
+
+template<typename CodeBlockType>
+template<typename Func>
+inline void BytecodeLivenessAdapter<CodeBlockType>::forEachActionGroupDescending(CFG::Node block, NOESCAPE const Func& func)
+{
+    BytecodeLivenessCFG::NodeData info = m_bytecodeCFG.data(block);
+    if (info.splitSuccessors[0] != UINT_MAX)
+        return;
+    const auto& graph = m_bytecodeCFG.graph();
+    if (graph.at(info.blockIndex).isEntryBlock() || graph.at(info.blockIndex).isExitBlock())
+        return;
+    unsigned cursor = graph.at(info.blockIndex).leaderOffset() + graph.at(info.blockIndex).totalLength();
+    unsigned instCount = graph.at(info.blockIndex).delta().size();
+    for (unsigned i = instCount; i--;) {
+        cursor -= graph.at(info.blockIndex).delta()[i];
+        BytecodeIndex bytecodeIndex(cursor);
+        auto numberOfCheckpoints = m_instructions->at(bytecodeIndex)->numberOfCheckpoints();
+        for (Checkpoint checkpoint = numberOfCheckpoints; checkpoint--;) {
+            BytecodeIndex step = bytecodeIndex.withCheckpoint(checkpoint);
+            func(0, ActionGroup { step, true });
+            func(0, ActionGroup { step, false });
+        }
+    }
+}
+
+template<typename CodeBlockType>
+template<typename Func>
+inline void BytecodeLivenessAdapter<CodeBlockType>::forEachUseInGroup(ActionGroup group, NOESCAPE const Func& func)
+{
+    if (!group.isDef) {
+        BytecodeLivenessPropagation::stepOverBytecodeIndexUse(m_codeBlock, *m_instructions, group.step, [&](unsigned bitIndex) {
+            ASSERT(bitIndex < m_numVariables);
+            func(bitIndex);
+        });
+    }
+}
+
+template<typename CodeBlockType>
+template<typename Func>
+inline void BytecodeLivenessAdapter<CodeBlockType>::forEachDefInGroup(ActionGroup group, NOESCAPE const Func& func)
+{
+    if (group.isDef) {
+        BytecodeLivenessPropagation::stepOverBytecodeIndexDef(m_codeBlock, *m_instructions, group.step, [&](unsigned bitIndex) {
+            ASSERT(bitIndex < m_numVariables);
+            func(bitIndex);
+        });
+    }
+}
+
+template<typename CodeBlockType>
+inline void BytecodeLiveness<CodeBlockType>::compute(CodeBlockType* codeBlock, const JSInstructionStream& instructions, BytecodeGraph& graph)
+{
+    m_bytecodeCFG.initialize(codeBlock, graph);
+    this->m_codeBlock = codeBlock;
+    this->m_instructions = &instructions;
+    this->m_numVariables = codeBlock->numCalleeLocals();
+    Base::compute();
+    this->m_codeBlock = nullptr;
+    this->m_instructions = nullptr;
+    if (m_bytecodeCFG.hasSplitBlocks())
+        Base::compact(m_bytecodeCFG.tailNodeIndices());
+    Base::releaseWorkset();
+    m_bytecodeCFG.releaseTemporaryData();
+}
+
+template<typename CodeBlockType>
+inline std::optional<unsigned> BytecodeLivenessPropagation::handlerBlockIndexForBlock(CodeBlockType* codeBlock, BytecodeGraph& graph, const JSBytecodeBasicBlock& block)
+{
+    ASSERT(!block.isEntryBlock() && !block.isExitBlock());
+    if (!codeBlock->numberOfExceptionHandlers())
+        return std::nullopt;
+    unsigned leaderOffset = block.leaderOffset();
+    auto* handler = codeBlock->handlerForBytecodeIndex(BytecodeIndex(leaderOffset));
+#if ASSERT_ENABLED
+    unsigned cursor = leaderOffset;
+    for (uint8_t delta : block.delta()) {
+        ASSERT(codeBlock->handlerForBytecodeIndex(BytecodeIndex(cursor)) == handler);
+        cursor += delta;
+    }
+    ASSERT(cursor == leaderOffset + block.totalLength());
+#endif
+    if (!handler)
+        return std::nullopt;
+    auto* handlerBlock = graph.findBasicBlockWithLeaderOffset(handler->target);
+    ASSERT(handlerBlock);
+    return handlerBlock->index();
+}
+
 template<typename CodeBlockType, typename DefFunctor>
-inline void BytecodeLivenessPropagation::stepOverBytecodeIndexDef(CodeBlockType* codeBlock, const JSInstructionStream& instructions, BytecodeGraph&, BytecodeIndex bytecodeIndex, NOESCAPE const DefFunctor& def)
+inline void BytecodeLivenessPropagation::stepOverBytecodeIndexDef(CodeBlockType* codeBlock, const JSInstructionStream& instructions, BytecodeIndex bytecodeIndex, NOESCAPE const DefFunctor& def)
 {
     auto* instruction = instructions.at(bytecodeIndex).ptr();
     computeDefsForBytecodeIndex(
         codeBlock, instruction, bytecodeIndex.checkpoint(),
-        [&] (VirtualRegister operand) {
+        [&](VirtualRegister operand) {
             if (isValidRegisterForLiveness(operand))
                 def(operand.toLocal());
         });
 }
 
 template<typename CodeBlockType, typename UseFunctor>
-inline void BytecodeLivenessPropagation::stepOverBytecodeIndexUse(CodeBlockType* codeBlock, const JSInstructionStream& instructions, BytecodeGraph&, BytecodeIndex bytecodeIndex, NOESCAPE const UseFunctor& use)
+inline void BytecodeLivenessPropagation::stepOverBytecodeIndexUse(CodeBlockType* codeBlock, const JSInstructionStream& instructions, BytecodeIndex bytecodeIndex, NOESCAPE const UseFunctor& use)
 {
     auto* instruction = instructions.at(bytecodeIndex).ptr();
     computeUsesForBytecodeIndex(
         codeBlock, instruction, bytecodeIndex.checkpoint(),
-        [&] (VirtualRegister operand) {
+        [&](VirtualRegister operand) {
             if (isValidRegisterForLiveness(operand))
                 use(operand.toLocal());
         });
 }
 
-template<typename CodeBlockType, typename UseFunctor>
-inline void BytecodeLivenessPropagation::stepOverBytecodeIndexUseInExceptionHandler(CodeBlockType* codeBlock, const JSInstructionStream&, BytecodeGraph& graph, BytecodeIndex bytecodeIndex, NOESCAPE const UseFunctor& use)
-{
-    // If we have an exception handler, we want the live-in variables of the
-    // exception handler block to be included in the live-in of this particular BytecodeIndex.
-    if (auto* handler = codeBlock->handlerForBytecodeIndex(bytecodeIndex)) {
-        auto* handlerBlock = graph.findBasicBlockWithLeaderOffset(handler->target);
-        ASSERT(handlerBlock);
-        handlerBlock->in().forEachSetBit(use);
-    }
-}
-
-// Simplified interface to bytecode use/def, which determines defs first and then uses, and includes
-// exception handlers in the uses.
-template<typename CodeBlockType, typename UseFunctor, typename DefFunctor>
-inline void BytecodeLivenessPropagation::stepOverBytecodeIndex(CodeBlockType* codeBlock, const JSInstructionStream& instructions, BytecodeGraph& graph, BytecodeIndex bytecodeIndex, NOESCAPE const UseFunctor& use, NOESCAPE const DefFunctor& def)
-{
-    // This abstractly executes the BytecodeIndex in reverse. Instructions logically first use operands and
-    // then define operands. This logical ordering is necessary for operations that use and def the same
-    // operand, like:
-    //
-    //     op_add loc1, loc1, loc2
-    //
-    // The use of loc1 happens before the def of loc1. That's a semantic requirement since the add
-    // operation cannot travel forward in time to read the value that it will produce after reading that
-    // value. Since we are executing in reverse, this means that we must do defs before uses (reverse of
-    // uses before defs).
-    //
-    // Since this is a liveness analysis, this ordering ends up being particularly important: if we did
-    // uses before defs, then the add operation above would appear to not have loc1 live, since we'd
-    // first add it to the out set (the use), and then we'd remove it (the def).
-
-    stepOverBytecodeIndexDef(codeBlock, instructions, graph, bytecodeIndex, def);
-    stepOverBytecodeIndexUseInExceptionHandler(codeBlock, instructions, graph, bytecodeIndex, use);
-    stepOverBytecodeIndexUse(codeBlock, instructions, graph, bytecodeIndex, use);
-}
-
 template<typename CodeBlockType>
-inline void BytecodeLivenessPropagation::stepOverInstruction(CodeBlockType* codeBlock, const JSInstructionStream& instructions, BytecodeGraph& graph, BytecodeIndex bytecodeIndex, FastBitVector& out)
+inline void BytecodeLivenessPropagation::stepOverInstruction(CodeBlockType* codeBlock, const JSInstructionStream& instructions, const BytecodeLiveness<CodeBlockType>& liveness, std::optional<unsigned> handlerBlockIndex, BytecodeIndex bytecodeIndex, FastBitVector& out)
 {
+    auto use = [&](unsigned bitIndex) {
+        out[bitIndex] = true;
+    };
+    auto def = [&](unsigned bitIndex) {
+        out[bitIndex] = false;
+    };
     auto numberOfCheckpoints = instructions.at(bytecodeIndex)->numberOfCheckpoints();
     for (Checkpoint checkpoint = numberOfCheckpoints; checkpoint--;) {
-        stepOverBytecodeIndex(
-            codeBlock, instructions, graph, bytecodeIndex.withCheckpoint(checkpoint),
-            [&] (unsigned bitIndex) {
-                // This is the use functor, so we set the bit.
-                out[bitIndex] = true;
-            },
-            [&] (unsigned bitIndex) {
-                // This is the def functor, so we clear the bit.
-                out[bitIndex] = false;
-            });
+        BytecodeIndex step = bytecodeIndex.withCheckpoint(checkpoint);
+        stepOverBytecodeIndexDef(codeBlock, instructions, step, def);
+        if (handlerBlockIndex)
+            liveness.mergeLiveAtHeadOfBlock(*handlerBlockIndex, out);
+        stepOverBytecodeIndexUse(codeBlock, instructions, step, use);
     }
 }
 
 template<typename CodeBlockType, typename Instructions>
-inline bool BytecodeLivenessPropagation::computeLocalLivenessForInstruction(CodeBlockType* codeBlock, const Instructions& instructions, BytecodeGraph& graph, JSBytecodeBasicBlock& block, BytecodeIndex targetIndex, FastBitVector& result)
-{
-    ASSERT(!block.isExitBlock());
-    ASSERT(!block.isEntryBlock());
-    ASSERT_WITH_MESSAGE(!targetIndex.checkpoint(), "computeLocalLivenessForInstruction can't be used to ask questions about checkpoints");
-
-    FastBitVector out = block.out();
-
-    unsigned cursor = block.totalLength();
-    for (unsigned i = block.delta().size(); i--;) {
-        cursor -= block.delta()[i];
-        BytecodeIndex bytecodeIndex = BytecodeIndex(block.leaderOffset() + cursor);
-        if (targetIndex.offset() > bytecodeIndex.offset())
-            break;
-        stepOverInstruction(codeBlock, instructions, graph, bytecodeIndex, out);
-    }
-
-    return result.setAndCheck(out);
-}
-
-template<typename CodeBlockType, typename Instructions>
-inline bool BytecodeLivenessPropagation::computeLocalLivenessForBlock(CodeBlockType* codeBlock, const Instructions& instructions, BytecodeGraph& graph, JSBytecodeBasicBlock& block)
-{
-    if (block.isExitBlock() || block.isEntryBlock())
-        return false;
-    return computeLocalLivenessForInstruction(codeBlock, instructions, graph, block, BytecodeIndex(block.leaderOffset()), block.in());
-}
-
-template<typename CodeBlockType, typename Instructions>
-inline FastBitVector BytecodeLivenessPropagation::getLivenessInfoAtInstruction(CodeBlockType* codeBlock, const Instructions& instructions, BytecodeGraph& graph, BytecodeIndex bytecodeIndex)
+inline FastBitVector BytecodeLivenessPropagation::getLivenessInfoAtInstruction(CodeBlockType* codeBlock, const Instructions& instructions, BytecodeGraph& graph, const BytecodeLiveness<CodeBlockType>& liveness, BytecodeIndex bytecodeIndex)
 {
     ASSERT_WITH_MESSAGE(!bytecodeIndex.checkpoint(), "getLivenessInfoAtInstruction can't be used to ask questions about checkpoints");
     auto* block = graph.findBasicBlockForBytecodeOffset(bytecodeIndex.offset());
     ASSERT(block);
     ASSERT(!block->isEntryBlock());
     ASSERT(!block->isExitBlock());
-    FastBitVector out;
-    out.resize(block->out().numBits());
-    computeLocalLivenessForInstruction(codeBlock, instructions, graph, *block, bytecodeIndex, out);
-    return out;
-}
 
-template<typename CodeBlockType, typename Instructions>
-inline void BytecodeLivenessPropagation::runLivenessFixpoint(CodeBlockType* codeBlock, const Instructions& instructions, BytecodeGraph& graph)
-{
-    unsigned numberOfVariables = codeBlock->numCalleeLocals();
-    for (auto& block : graph) {
-        block.in().resize(numberOfVariables);
-        block.out().resize(numberOfVariables);
-        block.in().clearAll();
-        block.out().clearAll();
+    unsigned blockIndex = block->index();
+    unsigned leaderOffset = block->leaderOffset();
+    FastBitVector out(codeBlock->numCalleeLocals());
+    if (bytecodeIndex.offset() == leaderOffset) {
+        liveness.copyLiveAtHeadOfBlock(blockIndex, out);
+        return out;
     }
 
-    bool changed;
-    auto& lastBlock = graph.last();
-    lastBlock.in().clearAll();
-    lastBlock.out().clearAll();
-    FastBitVector newOut;
-    newOut.resize(lastBlock.out().numBits());
-    do {
-        changed = false;
-        for (auto& block : graph.basicBlocksInReverseOrder()) {
-            newOut.clearAll();
-            for (unsigned blockIndex : block.successors()) {
-                auto& successor = graph[blockIndex];
-                newOut |= successor.in();
-            }
-            block.out() = newOut;
-            changed |= computeLocalLivenessForBlock(codeBlock, instructions, graph, block);
-        }
-    } while (changed);
+    liveness.copyLiveAtTailOfBlock(blockIndex, out);
+    auto handlerBlockIndex = handlerBlockIndexForBlock(codeBlock, graph, *block);
+
+    unsigned cursor = graph.at(blockIndex).totalLength();
+    unsigned instCount = graph.at(blockIndex).delta().size();
+    for (unsigned i = instCount; i--;) {
+        cursor -= graph.at(blockIndex).delta()[i];
+        BytecodeIndex currentIndex(leaderOffset + cursor);
+        if (bytecodeIndex.offset() > currentIndex.offset())
+            break;
+        stepOverInstruction(codeBlock, instructions, liveness, handlerBlockIndex, currentIndex, out);
+    }
+
+    return out;
 }
 
 } // namespace JSC
