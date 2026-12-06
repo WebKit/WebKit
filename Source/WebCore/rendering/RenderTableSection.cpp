@@ -110,12 +110,6 @@ ASCIILiteral RenderTableSection::renderName() const
     return (isAnonymous() || isPseudoElement()) ? "RenderTableSection (anonymous)"_s : "RenderTableSection"_s;
 }
 
-void RenderTableSection::styleDidChange(Style::Difference diff, const Style::ComputedStyle* oldStyle)
-{
-    RenderBox::styleDidChange(diff, oldStyle);
-    propagateStyleToAnonymousChildren(StylePropagationType::AllChildren);
-}
-
 void RenderTableSection::willBeRemovedFromTree()
 {
     RenderBox::willBeRemovedFromTree();

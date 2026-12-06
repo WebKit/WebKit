@@ -83,6 +83,7 @@
 #include "RenderTableRow.h"
 #include "RenderTableSection.h"
 #include "RenderTextControl.h"
+#include "RenderTreeBuilderRuby.h"
 #include "RenderVideo.h"
 #include "RenderView.h"
 #include "RenderWidget.h"
@@ -101,6 +102,7 @@
 #include "StyleColorResolver.h"
 #include "StyleComputedStyle+GettersInlines.h"
 #include "StyleComputedStyle+InitialInlines.h"
+#include "StyleComputedStyle+SettersInlines.h"
 #include "StyleContainmentChecker.h"
 #include "StyleFillLayers.h"
 #include "StyleImage.h"
@@ -291,6 +293,7 @@ void StyleChangeInvalidation::invalidateBeforeChange(const Style::ComputedStyle&
 
 void StyleChangeInvalidation::invalidateAfterChange(const Style::ComputedStyle* oldStyle)
 {
+    restyleAnonymousChildren(oldStyle);
     invalidateLayout(oldStyle);
     updateRegistrations(oldStyle);
     invalidateSVGResources(oldStyle);
@@ -308,6 +311,55 @@ void StyleChangeInvalidation::invalidateAfterChange(const Style::ComputedStyle* 
     scheduleCursorUpdate(oldStyle);
 #endif
     updateImageClients(oldStyle);
+}
+
+void StyleChangeInvalidation::restyleAnonymousChildren(const Style::ComputedStyle* oldStyle)
+{
+    CheckedRef renderer = m_renderer;
+
+    enum class AnonymousChildren : bool { All, BlockAndRuby };
+    auto restyle = [&](AnonymousChildren anonymousChildren) {
+        // FIXME: We could save this call when the change only affected non-inherited properties.
+        CheckedRef parentStyle = renderer->style();
+        for (CheckedRef elementChild : childrenOfType<RenderElement>(renderer.get())) {
+            if (!elementChild->isAnonymous() || elementChild->style().pseudoElementType() || elementChild->isViewTransitionContainingBlock())
+                continue;
+
+            auto display = elementChild->style().display();
+            bool isBlockOrRuby = is<RenderBlock>(elementChild) || display == Style::DisplayType::InlineRuby || display == Style::DisplayType::RubyBase;
+            if (anonymousChildren == AnonymousChildren::BlockAndRuby && !isBlockOrRuby)
+                continue;
+
+            // RenderFragmentedFlows are updated through RenderBlockFlow::updateStylesForColumnChildren().
+            if (is<RenderFragmentedFlow>(elementChild))
+                continue;
+
+            auto newStyle = [&] {
+                if (display == Style::DisplayType::RubyBase || display == Style::DisplayType::InlineRuby)
+                    return createAnonymousStyleForRuby(parentStyle, display);
+                return Style::ComputedStyle::createAnonymousStyleWithDisplay(parentStyle, display);
+            }();
+
+            if (parentStyle->specifiesColumns()) {
+                if (elementChild->style().specifiesColumns())
+                    newStyle->inheritColumnPropertiesFrom(parentStyle);
+                if (elementChild->style().columnSpan() == ColumnSpan::All)
+                    newStyle->setColumnSpan(ColumnSpan::All);
+            }
+
+            renderer->updateAnonymousChildStyle(newStyle);
+
+            elementChild->setStyle(WTF::move(newStyle));
+        }
+    };
+
+    if (renderer->isRenderTable() || renderer->isRenderTableSection() || renderer->isRenderTableRow())
+        restyle(AnonymousChildren::All);
+    else if (is<RenderBlock>(renderer) || renderer->isInlineBox())
+        restyle(AnonymousChildren::BlockAndRuby);
+
+    if (CheckedPtr blockFlow = dynamicDowncast<RenderBlockFlow>(renderer); blockFlow && blockFlow->multiColumnFlow())
+        blockFlow->updateStylesForColumnChildren(oldStyle);
 }
 
 void StyleChangeInvalidation::invalidateLayout(const Style::ComputedStyle* oldStyle)

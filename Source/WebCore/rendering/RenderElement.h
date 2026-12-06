@@ -410,12 +410,6 @@ protected:
 
     NODELETE bool layerCreationAllowedForSubtree() const;
 
-    enum class StylePropagationType {
-        AllChildren,
-        BlockAndRubyChildren
-    };
-    void propagateStyleToAnonymousChildren(StylePropagationType);
-
     bool repaintBeforeStyleChange(Style::Difference, const Style::ComputedStyle& oldStyle, const Style::ComputedStyle& newStyle);
 
     virtual void styleDidChange(Style::Difference, const Style::ComputedStyle* oldStyle);
