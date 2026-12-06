@@ -1365,6 +1365,7 @@ void Heap::collect(Synchronousness synchronousness, GCRequest request)
     ASSERT(vm().currentThreadIsHoldingAPILock());
     assertIsAccessHolder();
 
+    didRequestCollection(request);
     // A synchronous request needs a collection that starts after it; an asynchronous one doesn't.
     if (synchronousness == Async && m_collector->isSubsumedByQueuedRequest(request))
         return;
@@ -2141,21 +2142,42 @@ WeakHandleOwner::FinalizeResult Heap::LambdaFinalizerOwner::finalize(Handle<Unkn
     return FinalizeResult::DeallocateImpl;
 }
 
+bool Heap::didFullCollectionRecently() const
+{
+#if USE(GLIB)
+    static constexpr Seconds minTimeBetweenFullGCs = 1_s;
+    return MonotonicTime::now() - m_lastFullGCEndTime >= minTimeBetweenFullGCs;
+#else
+    return m_fullActivityCallback && m_fullActivityCallback->didGCRecently();
+#endif
+}
+
 void Heap::collectNowFullIfNotDoneRecently(Synchronousness synchronousness)
 {
-    if (!m_fullActivityCallback) {
-        collectNow(synchronousness, CollectionScope::Full);
-        return;
-    }
-
-    if (m_fullActivityCallback->didGCRecently()) {
+    if (didFullCollectionRecently()) {
         // A synchronous GC was already requested recently so we merely accelerate next collection.
         reportAbandonedObjectGraph();
         return;
     }
 
-    m_fullActivityCallback->setDidGCRecently(true);
+    if (m_fullActivityCallback)
+        m_fullActivityCallback->setDidGCRecently(true);
     collectNow(synchronousness, CollectionScope::Full);
+}
+
+void Heap::didRequestCollection(GCRequest& request)
+{
+#if USE(GLIB)
+    if (request.scope == CollectionScope::Full)
+        m_criticalMemoryPressureEventPending.store(false);
+#else
+    UNUSED_PARAM(request);
+#endif
+}
+
+void Heap::notifyCriticalMemoryPressureEventPending()
+{
+    m_criticalMemoryPressureEventPending.store(true);
 }
 
 void Heap::setFullActivityCallback(RefPtr<GCActivityCallback>&& callback)
@@ -2343,7 +2365,28 @@ void Heap::collectIfNecessaryOrDefer(GCDeferralContext* deferralContext)
     }
     if (!Options::useGC()) [[unlikely]]
         return;
-    
+
+    // Note: if we need to defer, we'll end up right back in this function, so
+    // don't consume the flag.
+    if (m_criticalMemoryPressureEventPending.loadRelaxed()) [[unlikely]] {
+        if (deferralContext)
+            deferralContext->m_shouldGC = true;
+        else if (isDeferred())
+            m_didDeferGCWork = true;
+        else {
+            // Consume the notification here, regardless of whether we're in a
+            // hold-off period. If the situation remains critical, we'll receive
+            // another notification at some point.
+            m_criticalMemoryPressureEventPending.store(false);
+            // Don't start full collections too often.
+            if (MonotonicTime::now() - m_lastFullGCEndTime >= 1_s) {
+                collectAsync(CollectionScope::Full);
+                stopIfNecessary();
+                return;
+            }
+        }
+    }
+
     if (mayNeedToStop()) {
         if (deferralContext)
             deferralContext->m_shouldGC = true;
@@ -2352,18 +2395,28 @@ void Heap::collectIfNecessaryOrDefer(GCDeferralContext* deferralContext)
         else
             stopIfNecessary();
     }
-    
-    auto shouldRequestGC = [&] () -> bool {
+
+    auto shouldRequestGC = [&]() -> std::optional<GCRequest> {
         bool logRequestGC = false;
         // Don't log if we already have a request pending or if we have to come back later so we don't flood dataFile.
         if (Options::logGC()) [[unlikely]]
             logRequestGC = !m_collector->hasPendingGCRequest() && !deferralContext && !isDeferred();
+
+        if (m_criticalMemoryPressureEventPending.loadRelaxed()) [[unlikely]] {
+            if (!didFullCollectionRecently())
+                return GCRequest { CollectionScope::Full };
+            // We're in a hold-off period, so pretend this never arrived. If
+            // we're still under critical pressure at the end of the hold-off
+            // period, there'll be a new event.
+            m_criticalMemoryPressureEventPending.store(false);
+        }
+
         if (Options::gcMaxHeapSize()) [[unlikely]] {
             size_t bytesAllocatedThisCycle = totalBytesAllocatedThisCycle();
             if (bytesAllocatedThisCycle <= Options::gcMaxHeapSize())
-                return false;
+                return std::nullopt;
             dataLogLnIf(logRequestGC, "Requesting GC because bytes allocated this cycle: ", bytesAllocatedThisCycle, " exceed Options::gcMaxHeapSize(): ", Options::gcMaxHeapSize());
-            return true;
+            return GCRequest {};
         }
 
         ASSERT(m_maxHeapSize > m_sizeAfterLastCollect);
@@ -2375,10 +2428,10 @@ void Heap::collectIfNecessaryOrDefer(GCDeferralContext* deferralContext)
 
         size_t bytesAllocatedThisCycle = totalBytesAllocatedThisCycle();
         if (bytesAllocatedThisCycle <= bytesAllowedThisCycle)
-            return false;
+            return std::nullopt;
         if (bytesAllocatedThisCycle < m_maxEdenSizeForRateLimiting) {
             if (projectedGCRateLimitingValue(MonotonicTime::now()) > 1.0)
-                return false;
+                return std::nullopt;
         }
 
         // We don't want to GC if the last oversized allocation makes up too much of the memory allocated this cycle since it's likely
@@ -2387,13 +2440,14 @@ void Heap::collectIfNecessaryOrDefer(GCDeferralContext* deferralContext)
         // pressure on the system.
         if (!isCritical && m_heapType == HeapType::Large) {
             if (static_cast<double>(m_lastOversizedAllocationThisCycle) / bytesAllocatedThisCycle > 1.0 / 3.0)
-                return false;
+                return std::nullopt;
         }
 
         dataLogLnIf(logRequestGC, "Requesting GC because bytes allocated this cycle: ", bytesAllocatedThisCycle, " exceed bytes allowed: ", bytesAllowedThisCycle, ConditionalDump(isCritical, " (critical)"), " normal bytes: ", m_nonOversizedBytesAllocatedThisCycle, " oversized bytes: ", m_oversizedBytesAllocatedThisCycle, " last oversized: ", m_lastOversizedAllocationThisCycle);
-        return true;
+        return GCRequest {};
     };
-    if (!shouldRequestGC())
+    auto request = shouldRequestGC();
+    if (!request)
         return;
 
     if (deferralContext)
@@ -2401,7 +2455,7 @@ void Heap::collectIfNecessaryOrDefer(GCDeferralContext* deferralContext)
     else if (isDeferred())
         m_didDeferGCWork = true;
     else {
-        collectAsync();
+        collectAsync(*request);
         stopIfNecessary(); // This will immediately start the collection if we have the conn.
     }
 }

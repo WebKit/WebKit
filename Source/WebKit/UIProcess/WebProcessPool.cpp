@@ -147,6 +147,10 @@
 #include "MemoryPressureMonitor.h"
 #endif
 
+#if PLATFORM(WPE) || PLATFORM(GTK)
+#include "MemoryPressureDispatcherMessages.h"
+#endif
+
 #if PLATFORM(COCOA)
 #include "DefaultWebBrowserChecks.h"
 #include "WebPrivacyHelpers.h"
@@ -480,7 +484,7 @@ void WebProcessPool::fullKeyboardAccessModeChanged(bool fullKeyboardAccessEnable
 #if OS(LINUX) && !OS(ANDROID)
 void WebProcessPool::sendMemoryPressureEvent(bool isCritical)
 {
-    sendToAllProcesses(Messages::AuxiliaryProcess::DidReceiveMemoryPressureEvent(isCritical));
+    sendToAllProcesses(Messages::MemoryPressureDispatcher::DidReceiveMemoryPressureEvent(isCritical));
     for (Ref networkProcess : NetworkProcessProxy::allNetworkProcesses())
         networkProcess->send(Messages::AuxiliaryProcess::DidReceiveMemoryPressureEvent(isCritical), 0);
 }

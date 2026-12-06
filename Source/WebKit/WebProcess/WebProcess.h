@@ -29,6 +29,9 @@
 #include "CacheModel.h"
 #include "EventDispatcher.h"
 #include "IdentifierTypes.h"
+#if PLATFORM(GTK) || PLATFORM(WPE)
+#include "MemoryPressureDispatcher.h"
+#endif
 #include "NetworkProcessConnection.h"
 #include "RemoteSnapshotIdentifier.h"
 #include "ScriptTrackingPrivacyFilter.h"
@@ -846,6 +849,9 @@ private:
     ViewUpdateDispatcher m_viewUpdateDispatcher;
 #endif
     WebInspectorInterruptDispatcher m_webInspectorInterruptDispatcher;
+#if PLATFORM(GTK) || PLATFORM(WPE)
+    MemoryPressureDispatcher m_memoryPressureDispatcher;
+#endif
 #if ENABLE(WEBASSEMBLY_DEBUGGER) && ENABLE(REMOTE_INSPECTOR)
     WasmDebuggerDispatcher m_wasmDebuggerDispatcher;
 #endif
