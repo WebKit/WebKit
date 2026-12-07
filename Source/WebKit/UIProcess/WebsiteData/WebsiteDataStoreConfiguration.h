@@ -291,8 +291,8 @@ public:
     bool isolatedSiteStoreUserSignalsEnabled() const { return m_isolatedSiteStoreUserSignalsEnabled; }
     void setIsolatedSiteStoreUserSignalsEnabled(bool enabled) { m_isolatedSiteStoreUserSignalsEnabled = enabled; }
 
-    std::optional<unsigned> overridePersistentNotificationMinimumLifetimeForTesting() const { return m_overrideServiceWorkerRegistrationCountTestingValue; }
-    void setOverridePersistentNotificationMinimumLifetimeForTesting(unsigned count) { m_overrideServiceWorkerRegistrationCountTestingValue = count; }
+    std::optional<unsigned> overridePersistentNotificationMinimumLifetimeForTesting() const { return m_overridePersistentNotificationMinimumLifetimeForTesting; }
+    void setOverridePersistentNotificationMinimumLifetimeForTesting(unsigned lifetime) { m_overridePersistentNotificationMinimumLifetimeForTesting = lifetime; }
 
     struct Directories {
         String alternativeServicesDirectory;
@@ -376,6 +376,7 @@ private:
     bool m_requiresSecureHTTPSProxyConnection { false };
     bool m_shouldRunServiceWorkersOnMainThreadForTesting { false };
     std::optional<unsigned> m_overrideServiceWorkerRegistrationCountTestingValue;
+    std::optional<unsigned> m_overridePersistentNotificationMinimumLifetimeForTesting;
     unsigned m_testSpeedMultiplier { 1 };
     URL m_standaloneApplicationURL;
     bool m_enableInAppBrowserPrivacyForTesting { false };

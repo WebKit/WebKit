@@ -1317,6 +1317,27 @@ TEST(WKWebsiteDataStoreConfiguration, QuotaRatioDefaultValue)
     EXPECT_EQ([[websiteDataStoreConfiguration.get() totalQuotaRatio] doubleValue], 0.8);
 }
 
+TEST(WKWebsiteDataStoreConfiguration, PersistentNotificationLifetimeAndServiceWorkerRegistrationCountOverridesAreIndependent)
+{
+    RetainPtr configuration = adoptNS([[_WKWebsiteDataStoreConfiguration alloc] initNonPersistentConfiguration]);
+    EXPECT_EQ([configuration overridePersistentNotificationMinimumLifetimeForTesting], 0u);
+    EXPECT_EQ([configuration overrideServiceWorkerRegistrationCountTestingValue], 0u);
+
+    [configuration setOverridePersistentNotificationMinimumLifetimeForTesting:5];
+    EXPECT_EQ([configuration overridePersistentNotificationMinimumLifetimeForTesting], 5u);
+    EXPECT_EQ([configuration overrideServiceWorkerRegistrationCountTestingValue], 0u);
+
+    [configuration setOverrideServiceWorkerRegistrationCountTestingValue:3];
+    EXPECT_EQ([configuration overridePersistentNotificationMinimumLifetimeForTesting], 5u);
+    EXPECT_EQ([configuration overrideServiceWorkerRegistrationCountTestingValue], 3u);
+
+    // The data store copies its configuration; both values must survive the copy.
+    RetainPtr dataStore = adoptNS([[WKWebsiteDataStore alloc] _initWithConfiguration:configuration.get()]);
+    RetainPtr<_WKWebsiteDataStoreConfiguration> copiedConfiguration = [dataStore _configuration];
+    EXPECT_EQ([copiedConfiguration overridePersistentNotificationMinimumLifetimeForTesting], 5u);
+    EXPECT_EQ([copiedConfiguration overrideServiceWorkerRegistrationCountTestingValue], 3u);
+}
+
 TEST(WKWebsiteDataStoreConfiguration, StandardVolumeCapacity)
 {
     RetainPtr uuid = adoptNS([[NSUUID alloc] initWithUUIDString:@"68753a44-4d6f-1226-9c60-0050e4c00067"]);
@@ -2232,7 +2253,7 @@ TEST(TimeBasedEviction, ServiceWorkerRegistrationsOnlyMode)
 
 TEST(TimeBasedEviction, PushSubscriptionOriginNotEvicted)
 {
-    RetainPtr uuid = adoptNS([[NSUUID alloc] initWithUUIDString:@"68753a44-4d6f-1226-9c60-0050e4c0006f"]);
+    RetainPtr uuid = adoptNS([[NSUUID alloc] initWithUUIDString:@"68753a44-4d6f-1226-9c60-0050e4c00070"]);
     done = false;
     [WKWebsiteDataStore _removeDataStoreWithIdentifier:uuid.get() completionHandler:^(NSError *error) {
         done = true;
