@@ -58,6 +58,8 @@
 #include "RenderMathMLBlock.h"
 #include "RenderMenuList.h"
 #include "RenderModel.h"
+#include "RenderMultiColumnFlow.h"
+#include "RenderMultiColumnSet.h"
 #include "RenderObjectInlines.h"
 #include "RenderSVGRoot.h"
 #include "RenderSlider.h"
@@ -278,6 +280,12 @@ static std::optional<LayoutUnit> lastInflowBoxBaseline(const RenderBlock& blockC
             if (inflowChildBox.isWritingModeRoot() || inflowChildBox.shouldApplyLayoutContainment() || is<RenderTable>(inflowChildBox))
                 return false;
 
+            // The baselines of a multi-column container come from its column sets and spanners, not from its multi-column flow.
+            if (is<RenderMultiColumnFlow>(inflowChildBox))
+                return false;
+            if (is<RenderMultiColumnSet>(inflowChildBox))
+                return true;
+
             if (CheckedPtr scrollableArea = inflowChildBox.layer() ? inflowChildBox.layer()->scrollableArea() : nullptr) {
                 if (scrollableArea->marquee())
                     return false;
@@ -407,6 +415,9 @@ static std::optional<LayoutUnit> baselineForBox(const RenderBox& renderBox)
 
     if (is<RenderTable>(renderBox))
         return renderBox.firstLineBaseline();
+
+    if (is<RenderMultiColumnSet>(renderBox))
+        return renderBox.lastLineBaseline();
 
     if (isAnyOf<RenderMenuList, RenderTextControlInnerContainer>(renderBox)) {
         // Both menu list and inner container are types of flex box but they behave slightly differently so always check them before checking for flex.
