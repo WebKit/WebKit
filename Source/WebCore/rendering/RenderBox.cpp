@@ -435,17 +435,6 @@ void RenderBox::styleDidChange(Style::Difference diff, const Style::ComputedStyl
             containingBlock->setNeedsLayoutAndInvalidateContentLogicalWidths();
         }
     }
-    if (oldStyle && Style::AnchorPositionEvaluator::isAnchorPositioned(*oldStyle)
-        && !Style::AnchorPositionEvaluator::isAnchorPositioned(style())) {
-        // Only out-of-flow code manages these, so if we're changing we need to clear them.
-        // Keep this in sync with willBeDestroyed().
-        protect(layoutContext())->unregisterAnchorScrollAdjusterFor(*this);
-    }
-
-    if ((layer() && diff == Style::DifferenceResult::Layout && hasNonVisibleOverflow())
-        || (oldStyle && oldStyle->isOverflowVisible() != style().isOverflowVisible()))
-        protect(layoutContext())->invalidateAnchorDependenciesForScroller(*this);
-
 #if ENABLE(SPATIAL_PORTAL)
     if (RefPtr element = this->element()) {
         auto oldSpatial = oldStyle ? oldStyle->spatial() : SpatialType::None;
