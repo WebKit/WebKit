@@ -453,32 +453,6 @@ void RenderVideo::layout()
     updatePlayer();
 }
 
-void RenderVideo::styleDidChange(Style::Difference difference, const Style::ComputedStyle* oldStyle)
-{
-    RenderMedia::styleDidChange(difference, oldStyle);
-    if (!oldStyle)
-        return;
-
-    if (style().objectFit() != oldStyle->objectFit())
-        setNeedsLayout();
-
-    // RenderReplaced::styleDidChange() already schedules a layout for an object-view-box change
-    // when a dimension is auto, since the view box can affect the natural size in that case. With
-    // explicit sizing that layout is skipped, but the compositing layer's cached crop rect and
-    // video gravity still need to be refreshed, which a plain repaint won't do on its own.
-    if (style().objectViewBox() != oldStyle->objectViewBox()) {
-        if (!needsLayout())
-            contentChanged(ContentChangeType::Video);
-#if ENABLE(VIDEO_PRESENTATION_MODE)
-        // Propagate the change to VideoPresentationInterfaceMac's cached hasObjectViewBox(),
-        // which drives PiP video gravity, so a style change made while already in an active
-        // fullscreen/PiP session doesn't leave it stale; see HTMLMediaElement::hasObjectViewBoxChanged().
-        Ref videoElement = this->videoElement();
-        videoElement->hasObjectViewBoxChanged(!style().objectViewBox().isNone());
-#endif
-    }
-}
-
 NODELETE HTMLVideoElement& RenderVideo::videoElement() const
 {
     return downcast<HTMLVideoElement>(RenderMedia::mediaElement());

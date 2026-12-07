@@ -60,7 +60,6 @@ public:
     virtual CheckedPtr<RenderMathMLOperator> unembellishedOperator() const;
 
 protected:
-    void styleDidChange(Style::Difference, const Style::ComputedStyle* oldStyle) override;
 
     inline LayoutUnit ruleThicknessFallback() const;
 
