@@ -25,7 +25,6 @@
 
 #import "config.h"
 #import "FrameTreeChecks.h"
-#import "Helpers/DeprecatedGlobalValues.h"
 #import "Helpers/PlatformUtilities.h"
 #import "Helpers/TestNotificationProvider.h"
 #import "Helpers/Utilities.h"
@@ -96,6 +95,7 @@
 #import <WebKit/_WKWebsiteDataStoreConfiguration.h>
 #import <wtf/BlockPtr.h>
 #import <wtf/HashSet.h>
+#import <wtf/RetainPtr.h>
 #import <wtf/RunLoop.h>
 #import <wtf/StdLibExtras.h>
 #import <wtf/cocoa/TypeCastsCocoa.h>
@@ -198,8 +198,6 @@
 
 #if ENABLE(IMAGE_ANALYSIS)
 #import "Helpers/cocoa/ImageAnalysisTestingUtilities.h"
-#import <pal/spi/cocoa/VisionKitCoreSPI.h>
-#import <pal/cocoa/VisionKitCoreSoftLink.h>
 #endif
 
 @interface WKWebView ()
@@ -353,50 +351,6 @@
 }
 
 @end
-
-#if ENABLE(IMAGE_ANALYSIS)
-
-static unsigned gDidProcessRequestCount = 0;
-
-static void processRequestWithResults(id, SEL, VKImageAnalyzerRequest *, void (^)(double progress), void (^completion)(VKImageAnalysis *, NSError *))
-{
-    gDidProcessRequestCount++;
-    completion(TestWebKitAPI::createImageAnalysisWithSimpleFixedResults().get(), nil);
-}
-
-static VKImageAnalyzerRequest *makeFakeRequest(id, SEL, CGImageRef image, VKImageOrientation orientation, VKAnalysisTypes requestTypes)
-{
-    return TestWebKitAPI::createRequest(image, orientation, requestTypes).leakRef();
-}
-
-template <typename FunctionType>
-std::pair<std::unique_ptr<InstanceMethodSwizzler>, std::unique_ptr<InstanceMethodSwizzler>> makeImageAnalysisRequestSwizzler(FunctionType function)
-{
-    return std::pair {
-        makeUnique<InstanceMethodSwizzler>(PAL::getVKImageAnalyzerClassSingleton(), @selector(processRequest:progressHandler:completionHandler:), reinterpret_cast<IMP>(function)),
-        makeUnique<InstanceMethodSwizzler>(PAL::getVKImageAnalyzerRequestClassSingleton(), @selector(initWithCGImage:orientation:requestType:), reinterpret_cast<IMP>(makeFakeRequest))
-    };
-}
-
-@interface TestWKWebViewImageAnalysisTests : TestWKWebView
-- (void)waitForImageAnalysisRequests:(unsigned)numberOfRequests;
-@end
-
-@implementation TestWKWebViewImageAnalysisTests
-
-- (void)waitForImageAnalysisRequests:(unsigned)numberOfRequests
-{
-    TestWebKitAPI::Util::waitForConditionWithLogging([&] {
-        return gDidProcessRequestCount == numberOfRequests;
-    }, 3, @"Timed out waiting for %u image analysis requests to complete, got %u", numberOfRequests, gDidProcessRequestCount);
-
-    [self waitForNextPresentationUpdate];
-    EXPECT_EQ(gDidProcessRequestCount, numberOfRequests);
-}
-
-@end
-
-#endif // ENABLE(IMAGE_ANALYSIS)
 
 @interface TrackingURLSchemeHandler : NSObject <WKURLSchemeHandler>
 @property (nonatomic, copy) void (^startURLSchemeTaskHandler)(TrackingURLSchemeHandler *, id<WKURLSchemeTask>);
@@ -5835,12 +5789,11 @@ static void checkFindStringMatchCount(TestWKWebView *webView, TestNavigationDele
     // Without a counting option this only reports that the string was found.
     EXPECT_EQ(1ul, [findDelegate matchesCount]);
 
-    isDone = false;
     // The main frame's only match is the one the find above selected, and StartInSelection searches
     // past it, so WrapAround is what finds it again. Without it that process reports no match and
     // the total is 2.
     [webView _findString:@"Hello World" options:_WKFindOptionsCaseInsensitive | _WKFindOptionsWrapAround | _WKFindOptionsDetermineMatchIndex maxCount:100];
-    Util::run(&isDone);
+    [findDelegate waitForFindResult];
     EXPECT_EQ(3ul, [findDelegate matchesCount]);
 }
 
@@ -5937,9 +5890,8 @@ TEST(SiteIsolation, FindStringMatchIndexAcrossFrames)
     [navigationDelegate waitForDidFinishNavigation];
 
     auto findNextWord = [&] {
-        isDone = false;
         [webView _findString:@"word" options:_WKFindOptionsWrapAround | _WKFindOptionsDetermineMatchIndex maxCount:100];
-        Util::run(&isDone);
+        [findDelegate waitForFindResult];
     };
 
     findNextWord();
@@ -5971,15 +5923,13 @@ TEST(SiteIsolation, CountStringMatchesOverflowSaturates)
     [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://domain1.com/mainframe"]]];
     [navigationDelegate waitForDidFinishNavigation];
 
-    isDone = false;
     [webView _countStringMatches:@"word" options:0 maxCount:2];
-    Util::run(&isDone);
+    [findDelegate waitForFindResult];
 
     EXPECT_EQ(static_cast<uint32_t>(kWKMoreThanMaximumMatchCount), [findDelegate matchesCount]);
 
-    isDone = false;
     [webView _countStringMatches:@"word" options:0 maxCount:3];
-    Util::run(&isDone);
+    [findDelegate waitForFindResult];
 
     EXPECT_EQ(static_cast<uint32_t>(kWKMoreThanMaximumMatchCount), [findDelegate matchesCount]);
 }
@@ -18894,7 +18844,7 @@ static RetainPtr<WKWebViewConfiguration> createWebViewConfigurationWithTextRecog
 
 TEST(SiteIsolation, IframeImageTranslation)
 {
-    auto requestSwizzler = makeImageAnalysisRequestSwizzler(processRequestWithResults);
+    ImageAnalysisRequestSwizzler requestSwizzler;
 
     HTTPServer server({
         { "/example"_s, { "<iframe src='https://apple.com/multiple-images.html'></iframe>"_s } },
@@ -18916,20 +18866,19 @@ TEST(SiteIsolation, IframeImageTranslation)
     [navigationDelegate allowAnyTLSCertificate];
     enableSiteIsolation(configuration.get());
 
-    RetainPtr webView = adoptNS([[TestWKWebViewImageAnalysisTests alloc] initWithFrame:CGRectMake(0, 0, 600, 600) configuration:configuration.get()]);
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 600, 600) configuration:configuration.get()]);
     webView.get().navigationDelegate = navigationDelegate.get();
 
     [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/example"]]];
     [navigationDelegate waitForDidFinishNavigation];
 
     [webView _startImageAnalysis:nil target:nil];
-    [webView waitForImageAnalysisRequests:5];
-    gDidProcessRequestCount = 0;
+    waitForImageAnalysisRequests(webView, requestSwizzler, 5);
 }
 
 TEST(SiteIsolation, IframeImageTranslationIfIframeIsAddedAfterTranslationCall)
 {
-    auto requestSwizzler = makeImageAnalysisRequestSwizzler(processRequestWithResults);
+    ImageAnalysisRequestSwizzler requestSwizzler;
 
     HTTPServer server({
         { "/example"_s, {
@@ -18962,7 +18911,7 @@ TEST(SiteIsolation, IframeImageTranslationIfIframeIsAddedAfterTranslationCall)
     [navigationDelegate allowAnyTLSCertificate];
     enableSiteIsolation(configuration.get());
 
-    RetainPtr webView = adoptNS([[TestWKWebViewImageAnalysisTests alloc] initWithFrame:CGRectMake(0, 0, 600, 600) configuration:configuration.get()]);
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 600, 600) configuration:configuration.get()]);
     webView.get().navigationDelegate = navigationDelegate.get();
 
     [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/example"]]];
@@ -18971,14 +18920,12 @@ TEST(SiteIsolation, IframeImageTranslationIfIframeIsAddedAfterTranslationCall)
     [webView _startImageAnalysis:nil target:nil];
 
     [webView evaluateJavaScript: @"addCrossDomainIframe();" completionHandler:nil];
-    [webView waitForImageAnalysisRequests:5];
+    waitForImageAnalysisRequests(webView, requestSwizzler, 5);
 
     NSArray<NSString *> *overlaysAsText = [webView objectByEvaluatingJavaScript:@"imageOverlaysAsText();" inFrame:[webView firstChildFrame]];
     EXPECT_EQ(overlaysAsText.count, 5U);
     for (NSString *overlayText in overlaysAsText)
         EXPECT_WK_STREQ(overlayText, @"Foo bar");
-
-    gDidProcessRequestCount = 0;
 }
 
 #if ENABLE(SERVICE_CONTROLS)

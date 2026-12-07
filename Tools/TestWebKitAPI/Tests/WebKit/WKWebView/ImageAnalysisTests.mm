@@ -57,10 +57,6 @@
 #import "Helpers/mac/DataDetectorHighlightTestUtilities.h"
 #endif
 
-#import <pal/cocoa/VisionKitCoreSoftLink.h>
-
-static unsigned gImageAnalysisDidProcessRequestCount = 0;
-
 #if PLATFORM(IOS_FAMILY)
 
 static CGPoint gSwizzledLocationInView = CGPointZero;
@@ -79,50 +75,23 @@ static CGPoint swizzledLocationInView(id, SEL, UIView *)
 @property (nonatomic, readonly) CGImageRef image;
 @end
 
-@interface TestWKWebView (ImageAnalysisTests)
-- (void)waitForImageAnalysisRequests:(unsigned)numberOfRequests;
-#if PLATFORM(IOS_FAMILY)
-- (unsigned)simulateImageAnalysisGesture:(CGPoint)location;
-#endif
-@end
-
-@implementation TestWKWebView (ImageAnalysisTests)
-
-- (void)waitForImageAnalysisRequests:(unsigned)numberOfRequests
-{
-    TestWebKitAPI::Util::waitForConditionWithLogging([&] {
-        return gImageAnalysisDidProcessRequestCount == numberOfRequests;
-    }, 3, @"Timed out waiting for %u image analysis requests to complete.", numberOfRequests);
-
-    [self waitForNextPresentationUpdate];
-    EXPECT_EQ(gImageAnalysisDidProcessRequestCount, numberOfRequests);
-}
-
 #if PLATFORM(IOS_FAMILY)
 
-- (unsigned)simulateImageAnalysisGesture:(CGPoint)location
+static size_t simulateImageAnalysisGesture(TestWKWebView *webView, const TestWebKitAPI::ImageAnalysisRequestSwizzler& requestSwizzler, CGPoint location)
 {
-    auto numberOfRequestsAtStart = gImageAnalysisDidProcessRequestCount;
+    auto numberOfRequestsAtStart = requestSwizzler.processedRequestCount();
     gSwizzledLocationInView = location;
     InstanceMethodSwizzler gestureLocationSwizzler { UILongPressGestureRecognizer.class, @selector(locationInView:), reinterpret_cast<IMP>(swizzledLocationInView) };
-    [self.textInputContentView imageAnalysisGestureDidBegin:self._imageAnalysisGestureRecognizer];
+    [webView.textInputContentView imageAnalysisGestureDidBegin:webView._imageAnalysisGestureRecognizer];
     // The process of image analysis involves at most 2 round trips to the web process.
-    [self waitForNextPresentationUpdate];
-    [self waitForNextPresentationUpdate];
-    return gImageAnalysisDidProcessRequestCount - numberOfRequestsAtStart;
+    [webView waitForNextPresentationUpdate];
+    [webView waitForNextPresentationUpdate];
+    return requestSwizzler.processedRequestCount() - numberOfRequestsAtStart;
 }
 
 #endif // PLATFORM(IOS_FAMILY)
 
-@end
-
 namespace TestWebKitAPI {
-
-static Vector<RetainPtr<VKImageAnalyzerRequest>>& processedRequests()
-{
-    static NeverDestroyed requests = Vector<RetainPtr<VKImageAnalyzerRequest>> { };
-    return requests.get();
-}
 
 static RetainPtr<TestWKWebView> createWebViewWithTextRecognitionEnhancements()
 {
@@ -139,83 +108,55 @@ static RetainPtr<TestWKWebView> createWebViewWithTextRecognitionEnhancements()
     return adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 300, 300) configuration:configuration.get()]);
 }
 
-static void processRequestWithError(id, SEL, VKImageAnalyzerRequest *request, void (^)(double progress), void (^completion)(VKImageAnalysis *analysis, NSError *error))
-{
-    gImageAnalysisDidProcessRequestCount++;
-    processedRequests().append({ request });
-    completion(nil, [NSError errorWithDomain:NSCocoaErrorDomain code:1 userInfo:nil]);
-}
-
-static void processRequestWithResults(id, SEL, VKImageAnalyzerRequest *request, void (^)(double progress), void (^completion)(VKImageAnalysis *, NSError *))
-{
-    gImageAnalysisDidProcessRequestCount++;
-    processedRequests().append({ request });
-    completion(createImageAnalysisWithSimpleFixedResults().get(), nil);
-}
-
-static VKImageAnalyzerRequest *makeFakeRequest(id, SEL, CGImageRef image, VKImageOrientation orientation, VKAnalysisTypes requestTypes)
-{
-    return createRequest(image, orientation, requestTypes).leakRef();
-}
-
-template <typename FunctionType>
-std::pair<std::unique_ptr<InstanceMethodSwizzler>, std::unique_ptr<InstanceMethodSwizzler>> imageAnalysisMakeRequestSwizzler(FunctionType function)
-{
-    return std::pair {
-        makeUnique<InstanceMethodSwizzler>(PAL::getVKImageAnalyzerClassSingleton(), @selector(processRequest:progressHandler:completionHandler:), reinterpret_cast<IMP>(function)),
-        makeUnique<InstanceMethodSwizzler>(PAL::getVKImageAnalyzerRequestClassSingleton(), @selector(initWithCGImage:orientation:requestType:), reinterpret_cast<IMP>(makeFakeRequest))
-    };
-}
-
 #if PLATFORM(IOS_FAMILY)
 
 TEST(ImageAnalysisTests, DoNotAnalyzeImagesInEditableContent)
 {
-    auto requestSwizzler = imageAnalysisMakeRequestSwizzler(processRequestWithError);
+    ImageAnalysisRequestSwizzler requestSwizzler { ImageAnalysisRequestSwizzler::Result::Error };
 
     RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 400, 400)]);
     [webView _setEditable:YES];
     [webView synchronouslyLoadTestPageNamed:@"image"];
-    EXPECT_EQ([webView simulateImageAnalysisGesture:CGPointMake(100, 100)], 0U);
+    EXPECT_EQ(simulateImageAnalysisGesture(webView, requestSwizzler, CGPointMake(100, 100)), 0U);
 }
 
 TEST(ImageAnalysisTests, HandleImageAnalyzerErrors)
 {
-    auto requestSwizzler = imageAnalysisMakeRequestSwizzler(processRequestWithError);
+    ImageAnalysisRequestSwizzler requestSwizzler { ImageAnalysisRequestSwizzler::Result::Error };
 
     RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 400, 400)]);
     [webView synchronouslyLoadTestPageNamed:@"image"];
 
-    EXPECT_EQ([webView simulateImageAnalysisGesture:CGPointMake(100, 100)], 2U);
+    EXPECT_EQ(simulateImageAnalysisGesture(webView, requestSwizzler, CGPointMake(100, 100)), 2U);
 }
 
 TEST(ImageAnalysisTests, DoNotCrashWhenHitTestingOutsideOfWebView)
 {
-    auto requestSwizzler = imageAnalysisMakeRequestSwizzler(processRequestWithError);
+    ImageAnalysisRequestSwizzler requestSwizzler { ImageAnalysisRequestSwizzler::Result::Error };
 
     RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 400, 400)]);
     [webView synchronouslyLoadTestPageNamed:@"image"];
 
-    EXPECT_EQ([webView simulateImageAnalysisGesture:CGPointMake(500, 500)], 0U);
+    EXPECT_EQ(simulateImageAnalysisGesture(webView, requestSwizzler, CGPointMake(500, 500)), 0U);
     [webView expectElementCount:1 querySelector:@"img"];
 }
 
 TEST(ImageAnalysisTests, AvoidRedundantTextRecognitionRequests)
 {
-    auto requestSwizzler = imageAnalysisMakeRequestSwizzler(processRequestWithResults);
+    ImageAnalysisRequestSwizzler requestSwizzler;
 
     auto webView = createWebViewWithTextRecognitionEnhancements();
     [webView synchronouslyLoadTestPageNamed:@"image"];
 
-    EXPECT_EQ([webView simulateImageAnalysisGesture:CGPointMake(150, 100)], 1U);
+    EXPECT_EQ(simulateImageAnalysisGesture(webView, requestSwizzler, CGPointMake(150, 100)), 1U);
 
     // FIXME: If we cache visual look up results as well in the future, we can bring this down to 0 (that is, no new requests).
-    EXPECT_LT([webView simulateImageAnalysisGesture:CGPointMake(150, 250)], 2U);
+    EXPECT_LT(simulateImageAnalysisGesture(webView, requestSwizzler, CGPointMake(150, 250)), 2U);
 }
 
 TEST(ImageAnalysisTests, TextRecognitionInCrossOriginIframe)
 {
-    auto requestSwizzler = imageAnalysisMakeRequestSwizzler(processRequestWithResults);
+    ImageAnalysisRequestSwizzler requestSwizzler;
 
     HTTPServer server({
         { "/mainframe"_s, { "<body style='margin: 0'><iframe style='display: block; margin: 100px; width: 200px; height: 200px; border: none;' src='https://webkit.org/iframe'></iframe></body>"_s } },
@@ -230,7 +171,7 @@ TEST(ImageAnalysisTests, TextRecognitionInCrossOriginIframe)
     [navigationDelegate waitForDidFinishNavigation];
     [webView waitForNextPresentationUpdate];
 
-    [webView simulateImageAnalysisGesture:CGPointMake(200, 200)];
+    simulateImageAnalysisGesture(webView, requestSwizzler, CGPointMake(200, 200));
 
     RetainPtr childFrame = [webView firstChildFrame];
     EXPECT_TRUE(Util::waitFor([&] {
@@ -242,12 +183,12 @@ TEST(ImageAnalysisTests, TextRecognitionInCrossOriginIframe)
 
 TEST(ImageAnalysisTests, StartImageAnalysisWithoutIdentifier)
 {
-    auto requestSwizzler = imageAnalysisMakeRequestSwizzler(processRequestWithResults);
+    ImageAnalysisRequestSwizzler requestSwizzler;
 
     auto webView = createWebViewWithTextRecognitionEnhancements();
     [webView synchronouslyLoadTestPageNamed:@"multiple-images"];
     [webView _startImageAnalysis:nil target:nil];
-    [webView waitForImageAnalysisRequests:5];
+    waitForImageAnalysisRequests(webView, requestSwizzler, 5);
 
     NSArray<NSString *> *overlaysAsText = [webView objectByEvaluatingJavaScript:@"imageOverlaysAsText()"];
     EXPECT_EQ(overlaysAsText.count, 5U);
@@ -257,7 +198,7 @@ TEST(ImageAnalysisTests, StartImageAnalysisWithoutIdentifier)
 
 TEST(ImageAnalysisTests, AnalyzeImagesInSubframes)
 {
-    auto requestSwizzler = imageAnalysisMakeRequestSwizzler(processRequestWithResults);
+    ImageAnalysisRequestSwizzler requestSwizzler;
 
     auto webView = createWebViewWithTextRecognitionEnhancements();
     [webView synchronouslyLoadTestPageNamed:@"multiple-images"];
@@ -269,71 +210,71 @@ TEST(ImageAnalysisTests, AnalyzeImagesInSubframes)
     Util::run(&doneInsertingFrame);
 
     [webView _startImageAnalysis:nil target:nil];
-    [webView waitForImageAnalysisRequests:10];
+    waitForImageAnalysisRequests(webView, requestSwizzler, 10);
 }
 
 TEST(ImageAnalysisTests, AnalyzeImageAfterChangingSource)
 {
-    auto requestSwizzler = imageAnalysisMakeRequestSwizzler(processRequestWithResults);
+    ImageAnalysisRequestSwizzler requestSwizzler;
 
     auto webView = createWebViewWithTextRecognitionEnhancements();
     [webView synchronouslyLoadTestPageNamed:@"image"];
     [webView _startImageAnalysis:nil target:nil];
-    [webView waitForImageAnalysisRequests:1];
+    waitForImageAnalysisRequests(webView, requestSwizzler, 1);
 
     [webView objectByEvaluatingJavaScript:@"document.querySelector('img').src = 'icon.png'"];
-    [webView waitForImageAnalysisRequests:2];
+    waitForImageAnalysisRequests(webView, requestSwizzler, 2);
 }
 
 TEST(ImageAnalysisTests, AnalyzeDynamicallyLoadedImages)
 {
-    auto requestSwizzler = imageAnalysisMakeRequestSwizzler(processRequestWithResults);
+    ImageAnalysisRequestSwizzler requestSwizzler;
 
     auto webView = createWebViewWithTextRecognitionEnhancements();
     [webView synchronouslyLoadTestPageNamed:@"multiple-images"];
     [webView _startImageAnalysis:nil target:nil];
-    [webView waitForImageAnalysisRequests:5];
+    waitForImageAnalysisRequests(webView, requestSwizzler, 5);
 
     [webView objectByEvaluatingJavaScript:@"appendImage('apple.gif')"];
-    [webView waitForImageAnalysisRequests:6];
+    waitForImageAnalysisRequests(webView, requestSwizzler, 6);
 
     [webView objectByEvaluatingJavaScript:@"appendImage('icon.png')"];
-    [webView waitForImageAnalysisRequests:7];
+    waitForImageAnalysisRequests(webView, requestSwizzler, 7);
 
     [webView objectByEvaluatingJavaScript:@"hideAllImages()"];
     [webView waitForNextPresentationUpdate];
     [webView objectByEvaluatingJavaScript:@"showAllImages()"];
     [webView waitForNextPresentationUpdate];
-    EXPECT_EQ(gImageAnalysisDidProcessRequestCount, 7U);
+    EXPECT_EQ(requestSwizzler.processedRequestCount(), 7U);
 }
 
 TEST(ImageAnalysisTests, ResetImageAnalysisAfterNavigation)
 {
-    auto requestSwizzler = imageAnalysisMakeRequestSwizzler(processRequestWithResults);
+    ImageAnalysisRequestSwizzler requestSwizzler;
 
     auto webView = createWebViewWithTextRecognitionEnhancements();
     [webView synchronouslyLoadTestPageNamed:@"multiple-images"];
     [webView _startImageAnalysis:nil target:nil];
-    [webView waitForImageAnalysisRequests:5];
+    waitForImageAnalysisRequests(webView, requestSwizzler, 5);
 
     [webView synchronouslyLoadTestPageNamed:@"simple"];
     [webView waitForNextPresentationUpdate];
 
     [webView synchronouslyLoadTestPageNamed:@"multiple-images"];
     [webView waitForNextPresentationUpdate];
-    EXPECT_EQ(gImageAnalysisDidProcessRequestCount, 5U);
+    EXPECT_EQ(requestSwizzler.processedRequestCount(), 5U);
 }
 
 TEST(ImageAnalysisTests, ImageAnalysisPrioritizesVisibleImages)
 {
-    auto requestSwizzler = imageAnalysisMakeRequestSwizzler(processRequestWithResults);
+    ImageAnalysisRequestSwizzler requestSwizzler;
     auto webView = createWebViewWithTextRecognitionEnhancements();
     [webView synchronouslyLoadTestPageNamed:@"offscreen-image"];
     [webView _startImageAnalysis:nil target:nil];
-    [webView waitForImageAnalysisRequests:2];
+    waitForImageAnalysisRequests(webView, requestSwizzler, 2);
 
-    auto firstRequestedImage = [processedRequests().first() image];
-    auto lastRequestedImage = [processedRequests().last() image];
+    auto firstRequestedImage = [requestSwizzler.processedRequests().first() image];
+    auto lastRequestedImage = [requestSwizzler.processedRequests().last() image];
     EXPECT_EQ(200U, CGImageGetWidth(firstRequestedImage));
     EXPECT_EQ(150U, CGImageGetHeight(firstRequestedImage));
     EXPECT_EQ(600U, CGImageGetWidth(lastRequestedImage));
@@ -342,13 +283,13 @@ TEST(ImageAnalysisTests, ImageAnalysisPrioritizesVisibleImages)
 
 TEST(ImageAnalysisTests, ImageAnalysisWithTransparentImages)
 {
-    auto requestSwizzler = imageAnalysisMakeRequestSwizzler(processRequestWithError);
+    ImageAnalysisRequestSwizzler requestSwizzler { ImageAnalysisRequestSwizzler::Result::Error };
     auto webView = createWebViewWithTextRecognitionEnhancements();
     [webView synchronouslyLoadTestPageNamed:@"fade-in-image"];
     [webView _startImageAnalysis:@"en_US" target:@"zh_TW"];
-    [webView waitForImageAnalysisRequests:1];
+    waitForImageAnalysisRequests(webView, requestSwizzler, 1);
 
-    CGImagePixelReader reader { [processedRequests().first() image] };
+    CGImagePixelReader reader { [requestSwizzler.processedRequests().first() image] };
     EXPECT_TRUE(reader.isTransparentBlack(1, 1));
     EXPECT_TRUE(reader.isTransparentBlack(reader.width() - 1, 1));
     EXPECT_TRUE(reader.isTransparentBlack(reader.width() - 1, reader.height() - 1));
