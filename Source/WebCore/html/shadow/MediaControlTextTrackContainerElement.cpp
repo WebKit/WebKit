@@ -39,7 +39,6 @@
 #include "DocumentView.h"
 #include "ElementChildIteratorInlines.h"
 #include "EventHandler.h"
-#include "EventLoop.h"
 #include "EventNames.h"
 #include "GraphicsContext.h"
 #include "HTMLVideoElement.h"
@@ -60,6 +59,7 @@
 #include "ShadowRoot.h"
 #include "StyleProperties.h"
 #include "StylePropertiesInlines.h"
+#include "TaskSource.h"
 #include "TextTrackCueGeneric.h"
 #include "TextTrackList.h"
 #include "UserAgentParts.h"
@@ -498,7 +498,7 @@ void MediaControlTextTrackContainerElement::updateSizes(ForceUpdate force)
     for (auto& activeCue : currentlyActiveCues())
         protect(activeCue.data())->recalculateStyles();
 
-    protect(document->eventLoop())->queueTask(TaskSource::MediaElement, [weakThis = WeakPtr { *this }] () {
+    document->queueTask(TaskSource::MediaElement, [weakThis = WeakPtr { *this }] {
         if (RefPtr protectedThis = weakThis)
             protectedThis->updateDisplay();
     });

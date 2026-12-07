@@ -27,7 +27,6 @@
 #include "ServiceWorkerGlobalScope.h"
 
 #include "Document.h"
-#include "EventLoop.h"
 #include "EventNames.h"
 #include "EventTargetInterfaces.h"
 #include "ExtendableEvent.h"
@@ -47,6 +46,7 @@
 #include "ServiceWorkerContainer.h"
 #include "ServiceWorkerThread.h"
 #include "ServiceWorkerWindowClient.h"
+#include "TaskSource.h"
 #include "WebCoreJSClientData.h"
 #include "WorkerNavigator.h"
 #include <wtf/TZoneMallocInlines.h>
@@ -153,7 +153,7 @@ void ServiceWorkerGlobalScope::skipWaiting(Ref<DeferredPromise>&& promise)
             connection->skipWaiting(identifier, [workerThread = WTF::move(workerThread), requestIdentifier] {
                 workerThread->runLoop().postTask([requestIdentifier](auto& context) {
                     auto& scope = downcast<ServiceWorkerGlobalScope>(context);
-                    protect(scope.eventLoop())->queueTask(TaskSource::DOMManipulation, [scope = Ref { scope }, requestIdentifier]() mutable {
+                    scope.queueTask(TaskSource::DOMManipulation, [scope = Ref { scope }, requestIdentifier] mutable {
                         if (RefPtr promise = scope->m_pendingSkipWaitingPromises.take(requestIdentifier))
                             promise->resolve();
                     });

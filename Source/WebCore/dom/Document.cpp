@@ -2389,7 +2389,7 @@ void Document::updateTitle(const StringWithDirection& title)
     m_title.direction = title.direction;
 
     if (!m_updateTitleTaskScheduled) {
-        eventLoop().queueTask(TaskSource::DOMManipulation, [protectedThis = Ref { *this }, this]() mutable {
+        queueTask(TaskSource::DOMManipulation, [protectedThis = Ref { *this }, this] mutable {
             m_updateTitleTaskScheduled = false;
             if (RefPtr documentLoader = loader())
                 documentLoader->setTitle(m_title);
@@ -4070,7 +4070,7 @@ void Document::restoreUnrestoredAppHighlights(MonotonicTime renderingUpdateTime)
         return;
 
     if (appHighlightStorage->shouldRestoreHighlights(renderingUpdateTime)) {
-        eventLoop().queueTask(TaskSource::InternalAsyncTask, [weakDocument = WeakPtr { *this }] {
+        queueTask(TaskSource::InternalAsyncTask, [weakDocument = WeakPtr { *this }] {
             RefPtr document { weakDocument.get() };
             if (!document)
                 return;
@@ -5403,7 +5403,7 @@ void Document::didRemoveAllPendingStylesheet()
 
     if (m_gotoAnchorNeededAfterStylesheetsLoad && view()) {
         // https://html.spec.whatwg.org/multipage/browsing-the-web.html#try-to-scroll-to-the-fragment
-        eventLoop().queueTask(TaskSource::Networking, [protectedThis = Ref { *this }, this] {
+        queueTask(TaskSource::Networking, [protectedThis = Ref { *this }, this] {
             RefPtr frameView = view();
             if (!frameView)
                 return;
@@ -6482,7 +6482,7 @@ void Document::processCaptureStateDidChange(Function<bool(const Page&)>&& isPage
         return;
 
     bool isPageMuted = isPageMutedCallback(*page);
-    eventLoop().queueTask(TaskSource::MediaElement, [weakDocument = WeakPtr { *this }, weakSession = WeakPtr { *mediaSession }, isPageMuted, filterSource = WTF::move(filterSource), isPageMutedCallback = WTF::move(isPageMutedCallback), action] {
+    queueTask(TaskSource::MediaElement, [weakDocument = WeakPtr { *this }, weakSession = WeakPtr { *mediaSession }, isPageMuted, filterSource = WTF::move(filterSource), isPageMutedCallback = WTF::move(isPageMutedCallback), action] {
         RefPtr protecteDocument = weakDocument.get();
         if (!protecteDocument)
             return;
@@ -6553,7 +6553,7 @@ void Document::voiceActivityDetected()
     if (!mediaSession)
         return;
 
-    eventLoop().queueTask(TaskSource::MediaElement, [weakDocument = WeakPtr { *this }, weakSession = WeakPtr { *mediaSession }] {
+    queueTask(TaskSource::MediaElement, [weakDocument = WeakPtr { *this }, weakSession = WeakPtr { *mediaSession }] {
         RefPtr protecteDocument = weakDocument.get();
         if (!protecteDocument || !protecteDocument->hasMutedAudioCaptureDevice())
             return;
@@ -6805,7 +6805,7 @@ void Document::scheduleDeferredAXObjectCacheUpdate()
         return;
 
     m_scheduledDeferredAXObjectCacheUpdate = true;
-    eventLoop().queueTask(TaskSource::InternalAsyncTask, [weakThis = WeakPtr { *this }] {
+    queueTask(TaskSource::InternalAsyncTask, [weakThis = WeakPtr { *this }] {
         if (RefPtr protectedThis = weakThis.get())
             protectedThis->flushDeferredAXObjectCacheUpdate();
     });
@@ -7494,7 +7494,7 @@ void Document::whenWindowLoadEventOrDestroyed(CompletionHandler<void()>&& comple
 void Document::queueTaskToDispatchEventOnWindow(LocalDOMWindow& window, TaskSource source, Ref<Event>&& event)
 {
     // GCReachableRef is not needed here as JSDOMWindow is kept alive as long as the environment exists.
-    eventLoop().queueTask(source, [protectedWindow = Ref { window }, event = WTF::move(event)] {
+    queueTask(source, [protectedWindow = Ref { window }, event = WTF::move(event)] {
         protectedWindow->dispatchEvent(event);
     });
 }
@@ -8650,7 +8650,7 @@ void Document::queueCompressionDictionaryLoad(Function<void()>&& load)
         m_pendingCompressionDictionaryLoads.append(WTF::move(load));
         return;
     }
-    eventLoop().queueTask(TaskSource::Networking, WTF::move(load));
+    queueTask(TaskSource::Networking, WTF::move(load));
 }
 
 // Dictionary fetches must not compete with the page's critical-path loads, so they are held back
@@ -8673,7 +8673,7 @@ void Document::flushPendingCompressionDictionaryLoads()
     }
 
     for (auto& load : std::exchange(m_pendingCompressionDictionaryLoads, { }))
-        eventLoop().queueTask(TaskSource::Networking, WTF::move(load));
+        queueTask(TaskSource::Networking, WTF::move(load));
 }
 
 void Document::finishedParsing()
@@ -12084,7 +12084,7 @@ void Document::didLogMessage(const WTFLogChannel& channel, WTFLogLevel level, st
     if (messageSource == MessageSource::Other)
         return;
 
-    eventLoop().queueTask(TaskSource::InternalAsyncTask, [weakThis = WeakPtr<Document, WeakPtrImplWithEventTargetData> { *this }, level, messageSource, logMessages = WTF::move(logMessages)]() mutable {
+    queueTask(TaskSource::InternalAsyncTask, [weakThis = WeakPtr<Document, WeakPtrImplWithEventTargetData> { *this }, level, messageSource, logMessages = WTF::move(logMessages)] mutable {
         RefPtr document = weakThis.get();
         if (!document || !document->page())
             return;
@@ -12128,7 +12128,7 @@ void Document::navigateFromServiceWorker(const URL& url, CompletionHandler<void(
         callback(ScheduleLocationChangeResult::Stopped);
         return;
     }
-    eventLoop().queueTask(TaskSource::DOMManipulation, [weakThis = WeakPtr<Document, WeakPtrImplWithEventTargetData> { *this }, url, callback = WTF::move(callback)]() mutable {
+    queueTask(TaskSource::DOMManipulation, [weakThis = WeakPtr<Document, WeakPtrImplWithEventTargetData> { *this }, url, callback = WTF::move(callback)] mutable {
         RefPtr document = weakThis;
         RefPtr frame = document ? document->frame() : nullptr;
         if (!frame) {
@@ -12990,7 +12990,7 @@ void Document::processSpeculationRulesHeader(const String& headerValue, const UR
             continue;
 
         // 3.4.2. Queue a global task on the speculation rules task source given document's relevant global object to perform the following steps
-        eventLoop().queueTask(TaskSource::SpeculationRules, [protectedThis = Ref { *this }, speculationRulesURL] {
+        queueTask(TaskSource::SpeculationRules, [protectedThis = Ref { *this }, speculationRulesURL] {
             auto loadableSpeculationRules = LoadableSpeculationRules::create(protectedThis.get(), speculationRulesURL);
             if (loadableSpeculationRules->load(protectedThis.get(), speculationRulesURL))
                 protectedThis->m_loadableSpeculationRules.append(WTF::move(loadableSpeculationRules));

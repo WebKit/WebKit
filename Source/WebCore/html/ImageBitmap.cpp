@@ -34,7 +34,6 @@
 #include "CanvasImageSource+Usability.h"
 #include "ContainerNodeInlines.h"
 #include "ContextDestructionObserverInlines.h"
-#include "EventLoop.h"
 #include "ExceptionCode.h"
 #include "ExceptionOr.h"
 #include "FileReaderLoader.h"
@@ -61,6 +60,7 @@
 #include "ScriptExecutionContextInlines.h"
 #include "ScriptWrappableInlines.h"
 #include "SharedBuffer.h"
+#include "TaskSource.h"
 #include "TypedArrayPixelBuffer.h"
 #include "WebCodecsVideoFrame.h"
 #include "WorkerClient.h"
@@ -1072,7 +1072,7 @@ private:
     void createImageBitmapAndCallCompletionHandlerSoon(RefPtr<ArrayBuffer>&& arrayBuffer)
     {
         m_arrayBufferToProcess = WTF::move(arrayBuffer);
-        protect(protect(scriptExecutionContext())->eventLoop())->queueTask(TaskSource::InternalAsyncTask, [weakThis = WeakPtr { *this }] {
+        protect(scriptExecutionContext())->queueTask(TaskSource::InternalAsyncTask, [weakThis = WeakPtr { *this }] {
             if (RefPtr protectedThis = weakThis.get())
                 protectedThis->createImageBitmapAndCallCompletionHandler();
         });

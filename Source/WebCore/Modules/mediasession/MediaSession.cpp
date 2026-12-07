@@ -32,7 +32,6 @@
 #include "DocumentLoader.h"
 #include "DocumentPage.h"
 #include "DocumentQuirks.h"
-#include "EventLoop.h"
 #include "EventNames.h"
 #include "HTMLMediaElement.h"
 #include "JSDOMPromiseDeferred.h"
@@ -49,6 +48,7 @@
 #include "PageGroup.h"
 #include "PlatformMediaSessionManager.h"
 #include "Settings.h"
+#include "TaskSource.h"
 #include "UserMediaController.h"
 #include <wtf/Borrow.h>
 #include <wtf/CryptographicallyRandomNumber.h>
@@ -675,7 +675,7 @@ void MediaSession::updateCaptureState(bool isActive, DOMPromiseDeferred<void>&& 
         RefPtr document = weakDocument;
         if (!document)
             return;
-        protect(document->eventLoop())->queueTask(TaskSource::MediaElement, [promise = WTF::move(promise), exception = WTF::move(exception)] () mutable {
+        document->queueTask(TaskSource::MediaElement, [promise = WTF::move(promise), exception = WTF::move(exception)] mutable {
             if (exception) {
                 promise.reject(WTF::move(*exception));
                 return;

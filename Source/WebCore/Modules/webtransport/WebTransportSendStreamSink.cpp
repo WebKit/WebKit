@@ -27,7 +27,6 @@
 #include "WebTransportSendStreamSink.h"
 
 #include "AbortSignal.h"
-#include "EventLoop.h"
 #include "Exception.h"
 #include "IDLTypes.h"
 #include "JSDOMConvertBufferSource.h"
@@ -36,6 +35,7 @@
 #include "JSDOMPromiseDeferred.h"
 #include "JSWebTransportError.h"
 #include "ScriptExecutionContextInlines.h"
+#include "TaskSource.h"
 #include "WebTransport.h"
 #include "WebTransportError.h"
 #include "WebTransportSession.h"
@@ -140,7 +140,7 @@ void WebTransportSendStreamSink::close(JSDOMGlobalObject& globalObject, DOMPromi
 
     // Defer the FIN so a racing abort() can suppress it and reset the stream instead.
     // FIXME: Validate this abort-after-close behavior. https://bugs.webkit.org/show_bug.cgi?id=320232
-    protect(context->eventLoop())->queueTask(TaskSource::Networking, [protectedThis = Ref { *this }, context = Ref { *context }] {
+    context->queueTask(TaskSource::Networking, [protectedThis = Ref { *this }, context = Ref { *context }] {
         protectedThis->sendFin(context.get());
     });
 }

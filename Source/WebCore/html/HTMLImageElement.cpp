@@ -36,7 +36,6 @@
 #include "ElementChildIteratorInlines.h"
 #include "ElementInlinesLight.h"
 #include "ElementRareData.h"
-#include "EventLoop.h"
 #include "EventNames.h"
 #include "HTMLAnchorElement.h"
 #include "HTMLAttachmentElement.h"
@@ -80,6 +79,7 @@
 #include "StyleComputedStyle.h"
 #include "StyleImageOrientation.h"
 #include "StyleZoomPrimitivesInlines.h"
+#include "TaskSource.h"
 #include <wtf/TZoneMallocInlines.h>
 #include "DocumentPage.h"
 #include "FrameDestructionObserverInlines.h"
@@ -438,7 +438,7 @@ void HTMLImageElement::scheduleAutoSizesResolution()
 {
     ASSERT(hasAutoSizes());
     // Defer source selection to avoid mutating the render tree during layout.
-    protect(protect(document())->eventLoop())->queueTask(TaskSource::DOMManipulation, [weakThis = WeakPtr { *this }] {
+    protect(document())->queueTask(TaskSource::DOMManipulation, [weakThis = WeakPtr { *this }] {
         RefPtr protectedThis = weakThis.get();
         if (!protectedThis)
             return;
