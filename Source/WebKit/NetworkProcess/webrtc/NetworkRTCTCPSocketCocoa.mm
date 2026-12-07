@@ -267,8 +267,7 @@ auto NetworkRTCTCPSocketCocoa::getInterfaceName(NetworkRTCProvider& rtcProvider,
             nw_connection_cancel(std::exchange(nwConnection, { }).get());
             return;
         case nw_connection_state_cancelled:
-            if (!promiseProducer.isSettled())
-                promiseProducer.reject();
+            promiseProducer.rejectIfNeeded();
             nwConnection = { };
             return;
         }

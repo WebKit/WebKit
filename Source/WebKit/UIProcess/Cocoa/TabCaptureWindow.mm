@@ -131,8 +131,7 @@ void TabCaptureWindow::attachLayer(WebPageProxy& page)
     if (!drawingArea) {
         RELEASE_LOG_ERROR(WebRTC, "TabCaptureWindow::attachLayer - drawing area is not a RemoteLayerTreeDrawingAreaProxy; mirror unavailable.");
         invalidate();
-        if (!m_readyPromiseProducer.isSettled())
-            m_readyPromiseProducer.reject();
+        m_readyPromiseProducer.rejectIfNeeded();
         return;
     }
 
@@ -146,8 +145,7 @@ void TabCaptureWindow::attachLayer(WebPageProxy& page)
         if (!result) {
             RELEASE_LOG_ERROR(WebRTC, "TabCaptureWindow::attachLayer - could not mirror the layer tree; aborting.");
             protectedThis->invalidate();
-            if (!protectedThis->m_readyPromiseProducer.isSettled())
-                protectedThis->m_readyPromiseProducer.reject();
+            protectedThis->m_readyPromiseProducer.rejectIfNeeded();
             return;
         }
 
@@ -157,8 +155,7 @@ void TabCaptureWindow::attachLayer(WebPageProxy& page)
         if (!contentViewLayer) {
             RELEASE_LOG_ERROR(WebRTC, "TabCaptureWindow::attachLayer - no content view layer; aborting.");
             protectedThis->invalidate();
-            if (!protectedThis->m_readyPromiseProducer.isSettled())
-                protectedThis->m_readyPromiseProducer.reject();
+            protectedThis->m_readyPromiseProducer.rejectIfNeeded();
             return;
         }
 
@@ -166,8 +163,7 @@ void TabCaptureWindow::attachLayer(WebPageProxy& page)
         if (RefPtr drawingArea = weakDrawingArea)
             drawingArea->mirrorLayerWasParented();
         protectedThis->updateSize();
-        if (!protectedThis->m_readyPromiseProducer.isSettled())
-            protectedThis->m_readyPromiseProducer.resolve();
+        protectedThis->m_readyPromiseProducer.resolveIfNeeded();
 
         result->invalidationPromise->whenSettled(RunLoop::mainSingleton(), [weakThis] {
             RefPtr protectedThis = weakThis;

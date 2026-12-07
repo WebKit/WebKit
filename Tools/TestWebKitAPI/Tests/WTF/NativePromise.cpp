@@ -1719,6 +1719,31 @@ TEST(NativePromise, AutoRejectProducer)
     });
 }
 
+TEST(NativePromise, ResolveOrRejectIfNeeded)
+{
+    runInCurrentRunLoopUntilDone([](auto& runLoop, bool& done) {
+        GenericPromise::Producer producer1;
+        producer1.resolveIfNeeded();
+        producer1.rejectIfNeeded();
+        producer1.resolveIfNeeded();
+        EXPECT_TRUE(producer1.isSettled());
+        producer1->whenSettled(runLoop, [](auto&& result) {
+            EXPECT_TRUE(!!result);
+        });
+
+        NativePromise<int, int>::Producer producer2;
+        producer2.rejectIfNeeded(1);
+        producer2.resolveIfNeeded(2);
+        producer2.rejectIfNeeded(3);
+        EXPECT_TRUE(producer2.isSettled());
+        producer2->whenSettled(runLoop, [&](auto&& result) {
+            EXPECT_TRUE(!result);
+            EXPECT_EQ(result.error(), 1);
+            done = true;
+        });
+    });
+}
+
 TEST(NativePromise, ResolveWithFunction)
 {
     AutoWorkQueue awq;

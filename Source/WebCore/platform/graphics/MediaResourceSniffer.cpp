@@ -71,8 +71,7 @@ void MediaResourceSniffer::cancel()
 {
     if (auto resource = std::exchange(m_resource, { }))
         resource->shutdown();
-    if (!m_producer.isSettled())
-        m_producer.reject(PlatformMediaError::Cancelled);
+    m_producer.rejectIfNeeded(PlatformMediaError::Cancelled);
     m_content.reset();
 }
 
@@ -89,15 +88,13 @@ void MediaResourceSniffer::dataReceived(PlatformMediaResource&, const SharedBuff
     auto mimeType = MIMESniffer::getMIMETypeFromContent(contiguousBuffer->span());
     if (mimeType.isEmpty() && m_received < m_maxSize)
         return;
-    if (!m_producer.isSettled())
-        m_producer.resolve(MIMEType::parse(mimeType));
+    m_producer.resolveIfNeeded(MIMEType::parse(mimeType));
     cancel();
 }
 
 void MediaResourceSniffer::loadFailed(PlatformMediaResource&, const ResourceError&)
 {
-    if (!m_producer.isSettled())
-        m_producer.reject(PlatformMediaError::NetworkError);
+    m_producer.rejectIfNeeded(PlatformMediaError::NetworkError);
     cancel();
 }
 

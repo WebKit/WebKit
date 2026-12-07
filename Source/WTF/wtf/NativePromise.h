@@ -1363,7 +1363,6 @@ public:
         ASSERT(m_promise, "used after moved");
         return m_promise && protect(m_promise)->isSettled();
     }
-    explicit operator bool() const { return isSettled(); }
     bool isNothing() const
     {
         ASSERT(m_promise, "used after moved");
@@ -1412,6 +1411,34 @@ public:
             return;
         }
         protect(m_promise)->reject(rejectSite);
+    }
+
+    template<typename ResolveValueType_, typename = std::enable_if<!std::is_void_v<ResolveValueT>>>
+    void resolveIfNeeded(ResolveValueType_&& resolveValue, const Logger::LogSiteIdentifier& resolveSite = DEFAULT_LOGSITEIDENTIFIER) const
+    {
+        if (isNothing())
+            protect(m_promise)->resolve(std::forward<ResolveValueType_>(resolveValue), resolveSite);
+    }
+
+    template<typename = std::enable_if<std::is_void_v<ResolveValueT>>>
+    void resolveIfNeeded(const Logger::LogSiteIdentifier& resolveSite = DEFAULT_LOGSITEIDENTIFIER) const
+    {
+        if (isNothing())
+            protect(m_promise)->resolve(resolveSite);
+    }
+
+    template<typename RejectValueType_, typename = std::enable_if<!std::is_void_v<RejectValueT>>>
+    void rejectIfNeeded(RejectValueType_&& rejectValue, const Logger::LogSiteIdentifier& rejectSite = DEFAULT_LOGSITEIDENTIFIER) const
+    {
+        if (isNothing())
+            protect(m_promise)->reject(std::forward<RejectValueType_>(rejectValue), rejectSite);
+    }
+
+    template<typename = std::enable_if<std::is_void_v<RejectValueT>>>
+    void rejectIfNeeded(const Logger::LogSiteIdentifier& rejectSite = DEFAULT_LOGSITEIDENTIFIER) const
+    {
+        if (isNothing())
+            protect(m_promise)->reject(rejectSite);
     }
 
     template<typename SettleValue>
