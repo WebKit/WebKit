@@ -105,6 +105,11 @@
 
 namespace WebCore {
 
+static bool effectiveVisibilityOrZIndexChanged(const Style::ComputedStyle& oldStyle, const Style::ComputedStyle& newStyle)
+{
+    return Style::effectiveVisibility(oldStyle) != Style::effectiveVisibility(newStyle) || oldStyle.usedZIndex() != newStyle.usedZIndex();
+}
+
 static void markCellDirtyWhenCollapsedBorderChanges(RenderTableCell* cell)
 {
     if (!cell)
@@ -756,26 +761,28 @@ void StyleChangeInvalidation::updateRegistrations(const Style::ComputedStyle* ol
             renderView->registerPositionTryBox(*box);
         else if (oldStyle && !oldStyle->positionTryFallbacks().isNone() && oldStyle->hasOutOfFlowPosition())
             renderView->unregisterPositionTryBox(*box);
-
-        if (oldStyle && Style::AnchorPositionEvaluator::isAnchorPositioned(newStyle) != Style::AnchorPositionEvaluator::isAnchorPositioned(*oldStyle))
-            renderView->frameView().clearCachedHasAnchorPositionedViewportConstrainedObjects();
     };
     updateBoxRegistrations();
 
-    auto updateAnchorScrollRegistrations = [&] {
+    auto updateAnchorPositionedRegistrations = [&] {
         CheckedPtr box = dynamicDowncast<RenderBox>(renderer);
-        if (!box)
+        if (!box || !oldStyle)
             return;
+        bool wasAnchorPositioned = Style::AnchorPositionEvaluator::isAnchorPositioned(*oldStyle);
+        bool isAnchorPositioned = Style::AnchorPositionEvaluator::isAnchorPositioned(newStyle);
+        if (wasAnchorPositioned != isAnchorPositioned)
+            renderView->frameView().clearCachedHasAnchorPositionedViewportConstrainedObjects();
+
         CheckedRef layoutContext = box->layoutContext();
-        if (oldStyle && Style::AnchorPositionEvaluator::isAnchorPositioned(*oldStyle) && !Style::AnchorPositionEvaluator::isAnchorPositioned(newStyle)) {
+        if (wasAnchorPositioned && !isAnchorPositioned) {
             // Only out-of-flow code manages these, so if we're changing we need to clear them.
             // Keep this in sync with RenderBox::willBeDestroyed().
             layoutContext->unregisterAnchorScrollAdjusterFor(*box);
         }
-        if ((box->layer() && m_diff == Style::DifferenceResult::Layout && box->hasNonVisibleOverflow()) || (oldStyle && oldStyle->isOverflowVisible() != newStyle->isOverflowVisible()))
+        if ((box->layer() && m_diff == Style::DifferenceResult::Layout && box->hasNonVisibleOverflow()) || oldStyle->isOverflowVisible() != newStyle->isOverflowVisible())
             layoutContext->invalidateAnchorDependenciesForScroller(*box);
     };
-    updateAnchorScrollRegistrations();
+    updateAnchorPositionedRegistrations();
 }
 
 void StyleChangeInvalidation::invalidateSVGResources(const Style::ComputedStyle* oldStyle)
@@ -1118,7 +1125,7 @@ void StyleChangeInvalidation::notifyAccessibilityOfInertOrVisibilityChange(const
         return;
     CheckedRef renderer = m_renderer;
     CheckedRef newStyle = renderer->style();
-    bool visibilityChanged = Style::effectiveVisibility(*oldStyle) != Style::effectiveVisibility(newStyle) || oldStyle->usedZIndex() != newStyle->usedZIndex();
+    bool visibilityChanged = effectiveVisibilityOrZIndexChanged(*oldStyle, newStyle);
     bool inertChanged = oldStyle->effectiveInert() != newStyle->effectiveInert();
     if (!visibilityChanged && !inertChanged)
         return;
@@ -1143,7 +1150,7 @@ void StyleChangeInvalidation::invalidateRenderingDependentRegions(const Style::C
         return;
     CheckedRef renderer = m_renderer;
     CheckedRef newStyle = renderer->style();
-    if (Style::effectiveVisibility(*oldStyle) == Style::effectiveVisibility(newStyle) && oldStyle->usedZIndex() == newStyle->usedZIndex())
+    if (!effectiveVisibilityOrZIndexChanged(*oldStyle, newStyle))
         return;
     protect(renderer->document())->invalidateRenderingDependentRegions();
 }
