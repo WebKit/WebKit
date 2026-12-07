@@ -50,6 +50,7 @@ public:
     NODELETE static RenderBox* previousColumnSetOrSpannerSiblingOf(const RenderBox*);
 
     NODELETE RenderMultiColumnSpannerPlaceholder* findColumnSpannerPlaceholder(const RenderBox& spanner) const;
+    NODELETE bool isAfterDiscardedOverflowColumns(const RenderBox& columnSetOrSpanner) const;
 
     void layout() override;
 
@@ -102,6 +103,7 @@ private:
     ASCIILiteral renderName() const override;
     void addFragmentToThread(RenderFragmentContainer*) override;
     void willBeRemovedFromTree() override;
+    void discardOverflowColumnsIfNeeded();
     void fragmentedFlowDescendantBoxLaidOut(RenderBox*) override;
     LogicalExtentComputedValues computeLogicalHeight(LayoutUnit logicalHeight, LayoutUnit logicalTop) const override;
     LayoutUnit initialLogicalWidth() const override;

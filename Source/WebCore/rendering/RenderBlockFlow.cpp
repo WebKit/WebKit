@@ -1311,7 +1311,7 @@ void RenderBlockFlow::performBlockStepSizing(RenderBox& child, LayoutUnit blockS
 void RenderBlockFlow::layoutBlockChild(RenderBox& child, MarginInfo& marginInfo, LayoutUnit& previousFloatLogicalBottom, LayoutUnit& maxFloatLogicalBottom)
 {
     // This happens before the child's own layout, so its descendants are already up to date by the time it lays them out.
-    LineClampUpdater::setIsForcedHidden(child, LineClampUpdater::isAfterClampPoint(child));
+    LineClampUpdater::setIsForcedHidden(child, LineClampUpdater::isAfterClampPoint(child) || (multiColumnFlow() && multiColumnFlow()->isAfterDiscardedOverflowColumns(child)));
     if (child.isForceHiddenByLineClamp())
         return LineClampUpdater::skipLayoutForForcedHidden(child);
 
@@ -2782,7 +2782,7 @@ void RenderBlockFlow::styleDidChange(Style::Difference diff, const Style::Comput
 
 void RenderBlockFlow::updateStylesForColumnChildren(const Style::ComputedStyle* oldStyle)
 {
-    auto columnsNeedLayout = oldStyle && (oldStyle->columnCount() != style().columnCount() || oldStyle->columnWidth() != style().columnWidth()); 
+    auto columnsNeedLayout = oldStyle && (oldStyle->columnCount() != style().columnCount() || oldStyle->columnWidth() != style().columnWidth() || oldStyle->overflowContinue() != style().overflowContinue());
     for (CheckedPtr child = firstChildBox(); child && (child->isRenderFragmentedFlow() || child->isRenderMultiColumnSet()); child = child->nextSiblingBox()) {
         child->setStyle(Style::ComputedStyle::createAnonymousStyleWithDisplay(protect(style()), Style::DisplayType::BlockFlow));
         if (columnsNeedLayout)

@@ -80,6 +80,54 @@ void RenderMultiColumnSet::expandToEncompassFragmentedFlowContentsIfNeeded()
     setFragmentedFlowPortionRect({ rect.x(), rect.y(), isHorizontal ? rect.width() : logicalHeightWithOverflow, isHorizontal ? logicalHeightWithOverflow : rect.height() });
 }
 
+// Where the content of this column set ends, before the placeholder of the spanner after it or at the end of the flow. The margins
+// adjoining that end are truncated, so they don't take the content into another column. Floats keep their margins.
+LayoutUnit RenderMultiColumnSet::contentLogicalBottomInFragmentedFlow() const
+{
+    CheckedPtr multiColumnFlow = this->multiColumnFlow();
+    CheckedPtr spanner = RenderMultiColumnFlow::nextColumnSetOrSpannerSiblingOf(this);
+    CheckedPtr<const RenderBox> box = spanner ? multiColumnFlow->findColumnSpannerPlaceholder(*spanner) : nullptr;
+    if (!box) {
+        // Only a flow with block children ends with a margin, and only when no content overflows it.
+        if (multiColumnFlow->childrenInline() || logicalBottomInFragmentedFlow() > multiColumnFlow->logicalHeight())
+            return logicalBottomInFragmentedFlow();
+        CheckedPtr lastInFlowChild = multiColumnFlow->lastInFlowChildBox();
+        return std::max(lastInFlowChild ? lastInFlowChild->logicalBottom() : 0_lu, multiColumnFlow->lowestFloatLogicalBottom());
+    }
+    // The placeholder clears the floats before it.
+    auto floatsLogicalBottom = 0_lu;
+    for (CheckedPtr parent = box->containingBlock(); parent; box = parent, parent = parent->containingBlock()) {
+        auto parentLogicalTop = multiColumnFlow->offsetFromLogicalTopOfFirstFragment(parent.get());
+        if (parent->childrenInline())
+            return std::max(parentLogicalTop + box->logicalTop(), floatsLogicalBottom);
+        for (CheckedPtr previous = box->previousSiblingBox(); previous; previous = previous->previousSiblingBox()) {
+            if (previous->isFloating()) {
+                floatsLogicalBottom = std::max(floatsLogicalBottom, parentLogicalTop + previous->logicalBottom() + parent->marginAfterForChild(*previous));
+                continue;
+            }
+            if (previous->isOutOfFlowPositioned())
+                continue;
+            CheckedPtr previousBlockFlow = dynamicDowncast<RenderBlockFlow>(*previous);
+            auto previousFloatsLogicalBottom = previousBlockFlow ? previous->logicalTop() + previousBlockFlow->lowestFloatLogicalBottom() : 0_lu;
+            return std::max(parentLogicalTop + std::max(previous->logicalBottom(), previousFloatsLogicalBottom), floatsLogicalBottom);
+        }
+        if (parent == multiColumnFlow || parent->borderAndPaddingBefore() || parent->createsNewFormattingContext())
+            return std::max(parentLogicalTop + parent->borderAndPaddingBefore(), floatsLogicalBottom);
+    }
+    ASSERT_NOT_REACHED();
+    return logicalBottomInFragmentedFlow();
+}
+
+bool RenderMultiColumnSet::discardOverflowColumns()
+{
+    auto columnsLogicalBottom = logicalTopInFragmentedFlow() + computedColumnCount() * computedColumnHeight();
+    if (computedColumnHeight() <= 0 || logicalBottomInFragmentedFlow() <= columnsLogicalBottom || contentLogicalBottomInFragmentedFlow() <= columnsLogicalBottom)
+        return false;
+    setLogicalBottomInFragmentedFlow(columnsLogicalBottom);
+    m_hasDiscardedOverflowColumns = true;
+    return true;
+}
+
 RenderMultiColumnSet* RenderMultiColumnSet::nextSiblingMultiColumnSet() const
 {
     for (RenderObject* sibling = nextSibling(); sibling; sibling = sibling->nextSibling()) {
@@ -263,7 +311,7 @@ LayoutUnit RenderMultiColumnSet::calculateBalancedHeight(bool initial) const
     }
 
     LayoutUnit sizeContainmentShortage = std::max<LayoutUnit>(LayoutUnit(), m_spaceShortageForSizeContainment);
-    if (columnCount() <= computedColumnCount()) {
+    if (!m_hasDiscardedOverflowColumns && columnCount() <= computedColumnCount()) {
         // With the current column height, the content fits without creating overflowing columns. We're done.
         return m_computedColumnHeight + sizeContainmentShortage;
     }
@@ -398,6 +446,8 @@ void RenderMultiColumnSet::prepareForLayout(bool initial)
     // Any breaks will be re-inserted during layout, so get rid of what we already have.
     clearForcedBreaks();
 
+    m_hasDiscardedOverflowColumns = false;
+
     // Nuke previously stored minimum column height. Contents may have changed for all we know.
     m_minimumColumnHeight = 0;
 
@@ -440,8 +490,8 @@ void RenderMultiColumnSet::layout()
     // height (multicol height may be constrained).
     m_maxColumnHeight = calculateMaxColumnHeight();
 
-    if (!nextSiblingMultiColumnSet()) {
-        // This is the last set, i.e. the last fragment. Seize the opportunity to validate them.
+    if (!nextSiblingMultiColumnSet() || m_hasDiscardedOverflowColumns) {
+        // This is the last set, i.e. the last fragment, or the last one that is rendered. Seize the opportunity to validate them.
         protect(multiColumnFlow())->validateFragments();
     }
 }
@@ -758,7 +808,8 @@ LayoutRect RenderMultiColumnSet::fragmentedFlowPortionOverflowRect(const LayoutR
 
     // Calculate the overflow rectangle, based on the flow thread's, clipped at column logical
     // top/bottom unless it's the first/last column.
-    LayoutRect overflowRect = overflowRectForFragmentedFlowPortion(portionRect, isFirstColumn && isFirstFragment(), isLastColumn && isLastFragment());
+    // The content after the last column of a set that discards its overflow columns is not rendered.
+    LayoutRect overflowRect = overflowRectForFragmentedFlowPortion(portionRect, isFirstColumn && isFirstFragment(), isLastColumn && isLastFragment() && !m_hasDiscardedOverflowColumns);
 
     // For RenderViews only (i.e., Apple Books), avoid overflowing into neighboring columns, by clipping in the middle of adjacent column gaps. Also make sure that we avoid rounding errors.
     if (&view() == parent()) {
@@ -959,6 +1010,8 @@ LayoutUnit RenderMultiColumnSet::initialBlockOffsetForPainting() const
 void RenderMultiColumnSet::collectLayerFragments(LayerFragments& fragments, const LayoutRect& layerBoundingBox, const LayoutRect& dirtyRect) const
 {
     static constexpr size_t maximumNumberOfFragments = 2500000;
+    if (multiColumnFlow()->isAfterDiscardedOverflowColumns(*this))
+        return;
     // Let's start by introducing the different coordinate systems involved here. They are different
     // in how they deal with writing modes and columns. RenderLayer rectangles tend to be more
     // physical than the rectangles used in RenderObject & co.
