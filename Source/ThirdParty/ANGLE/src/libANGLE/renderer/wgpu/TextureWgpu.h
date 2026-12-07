@@ -178,6 +178,11 @@ class TextureWgpu : public TextureImpl, public angle::ObserverInterface
     angle::Result ensureImageInitialized(const gl::Context *context);
 
     void releaseOwnershipOfImage(const gl::Context *context);
+    // When the texture is an EGLImage target and stops using the image, such as when it is bound
+    // to another image, respecified or deleted, records the updates staged for the image. They
+    // then come before the work that is submitted next, for the readers of the image outside of
+    // GL, such as of a WebGPU texture.
+    angle::Result recordSharedImageUpdates(const gl::Context *context);
     webgpu::ImageHelper *getImage() const { return mImage; }
 
     // We monitor the ImageHelper and set dirty bits if the ImageHelper changes. This can

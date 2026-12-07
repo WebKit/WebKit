@@ -160,6 +160,7 @@ TextureWgpu::~TextureWgpu() {}
 
 void TextureWgpu::onDestroy(const gl::Context *context)
 {
+    (void)recordSharedImageUpdates(context);
     setImageHelper(nullptr, true);
 }
 
@@ -598,6 +599,7 @@ angle::Result TextureWgpu::setStorage(const gl::Context *context,
     // updates staged for it.
     if (mImage == nullptr || !mOwnsImage)
     {
+        ANGLE_TRY(recordSharedImageUpdates(context));
         setImageHelper(new webgpu::ImageHelper(), true);
     }
     else
@@ -647,6 +649,7 @@ angle::Result TextureWgpu::setEGLImageTarget(const gl::Context *context,
                                              egl::Image *image)
 {
     ImageWgpu *imageWgpu = webgpu::GetImpl(image);
+    ANGLE_TRY(recordSharedImageUpdates(context));
     // The render targets hold views of the previous image, and that image may be destroyed after
     // this. The image belongs to the EGLImage, so only the views are released.
     releaseRenderTargets();
@@ -814,8 +817,22 @@ angle::Result TextureWgpu::ensureImageInitialized(const gl::Context *context)
 
 void TextureWgpu::releaseOwnershipOfImage(const gl::Context *context)
 {
+    // The texture is the source of an EGLImage and stops using the image, which the EGLImage keeps.
+    if (mImage->isInitialized())
+    {
+        (void)mImage->flushStagedUpdates(webgpu::GetImpl(context));
+    }
     mOwnsImage = false;
     setImageHelper(nullptr, true);
+}
+
+angle::Result TextureWgpu::recordSharedImageUpdates(const gl::Context *context)
+{
+    if (mOwnsImage || mImage == nullptr || !mImage->isInitialized() || context == nullptr)
+    {
+        return angle::Result::Continue;
+    }
+    return mImage->flushStagedUpdates(webgpu::GetImpl(context));
 }
 
 angle::Result TextureWgpu::setImageImpl(const gl::Context *context,
@@ -973,6 +990,7 @@ angle::Result TextureWgpu::redefineLevel(const gl::Context *context,
     }
     else
     {
+        ANGLE_TRY(recordSharedImageUpdates(context));
         setImageHelper(new webgpu::ImageHelper, true);
     }
 
