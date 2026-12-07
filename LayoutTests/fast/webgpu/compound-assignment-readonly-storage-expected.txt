@@ -1,0 +1,14 @@
+WGSL compound assignment to a read-only reference must be rejected (https://bugs.webkit.org/show_bug.cgi?id=334513).
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS var<storage, read> += 1: was rejected
+PASS var<storage> (default read) -= 1: was rejected
+PASS var<uniform> *= 2: was rejected
+PASS var<storage, read> array element += 1: was rejected
+PASS var<storage, read_write> += 1: compiled
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

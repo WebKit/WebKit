@@ -1,0 +1,87 @@
+<script src="../../resources/js-test.js"></script>
+<script>
+
+jsTestIsAsync = true;
+
+description("WGSL compound assignment to a read-only reference must be rejected (https://bugs.webkit.org/show_bug.cgi?id=334513).");
+
+const cases = [
+    {
+        name: "var<storage, read> += 1",
+        code: `
+@group(0) @binding(0) var<storage, read> buf: i32;
+@compute @workgroup_size(1) fn main() {
+    buf += 1;
+}
+`,
+        shouldCompile: false,
+    },
+    {
+        name: "var<storage> (default read) -= 1",
+        code: `
+@group(0) @binding(0) var<storage> buf: i32;
+@compute @workgroup_size(1) fn main() {
+    buf -= 1;
+}
+`,
+        shouldCompile: false,
+    },
+    {
+        name: "var<uniform> *= 2",
+        code: `
+@group(0) @binding(0) var<uniform> buf: i32;
+@compute @workgroup_size(1) fn main() {
+    buf *= 2;
+}
+`,
+        shouldCompile: false,
+    },
+    {
+        name: "var<storage, read> array element += 1",
+        code: `
+@group(0) @binding(0) var<storage, read> buf: array<i32>;
+@compute @workgroup_size(1) fn main() {
+    buf[0] += 1;
+}
+`,
+        shouldCompile: false,
+    },
+    {
+        name: "var<storage, read_write> += 1",
+        code: `
+@group(0) @binding(0) var<storage, read_write> buf: i32;
+@compute @workgroup_size(1) fn main() {
+    buf += 1;
+}
+`,
+        shouldCompile: true,
+    },
+];
+
+async function main() {
+    const adapter = await navigator.gpu.requestAdapter();
+    const device = await adapter.requestDevice();
+
+    for (const testCase of cases) {
+        device.pushErrorScope("validation");
+        const module = device.createShaderModule({ code: testCase.code });
+        const info = await module.getCompilationInfo();
+        const scopeError = await device.popErrorScope();
+        const errors = info.messages.filter(message => message.type === "error");
+        const compiled = errors.length === 0 && !scopeError;
+
+        if (compiled === testCase.shouldCompile)
+            testPassed(`${testCase.name}: ${testCase.shouldCompile ? "compiled" : "was rejected"}`);
+        else if (testCase.shouldCompile)
+            testFailed(`${testCase.name}: was rejected: ${errors.map(m => m.message).join(", ")}`);
+        else
+            testFailed(`${testCase.name}: compiled, but should have been rejected`);
+    }
+}
+
+main().catch(e => {
+    testFailed("Exception: " + e);
+}).finally(() => {
+    finishJSTest();
+});
+</script>

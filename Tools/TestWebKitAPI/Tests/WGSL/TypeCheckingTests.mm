@@ -222,6 +222,33 @@ TEST(WGSLTypeCheckingTests, CompoundAssignment)
 {
     expectTypeError(fn("var x = 1; x += 1f;"_s), "no matching overload for operator +(ref<function, i32, read_write>, f32)"_s);
     expectTypeError(fn("let x = 1; x += 1;"_s), "cannot assign to a value of type 'i32'"_s);
+
+    expectTypeError(
+        "@group(0) @binding(0) var<storage, read> buf: i32;"
+        "@compute @workgroup_size(1) fn main() {"
+        "    buf += 1;"
+        "}"_s,
+        "cannot store into a read-only type 'ref<storage, i32, read>'"_s);
+
+    expectTypeError(
+        "@group(0) @binding(0) var<storage> buf: i32;"
+        "@compute @workgroup_size(1) fn main() {"
+        "    buf -= 1;"
+        "}"_s,
+        "cannot store into a read-only type 'ref<storage, i32, read>'"_s);
+
+    expectTypeError(
+        "@group(0) @binding(0) var<uniform> buf: i32;"
+        "@compute @workgroup_size(1) fn main() {"
+        "    buf *= 2;"
+        "}"_s,
+        "cannot store into a read-only type 'ref<uniform, i32, read>'"_s);
+
+    expectNoError(
+        "@group(0) @binding(0) var<storage, read_write> buf: i32;"
+        "@compute @workgroup_size(1) fn main() {"
+        "    buf += 1;"
+        "}"_s);
 }
 
 TEST(WGSLTypeCheckingTests, ConstAssert)

@@ -1184,6 +1184,9 @@ Result<void> TypeChecker::visit(AST::CompoundAssignmentStatement& statement)
     if (!referenceType) [[unlikely]]
         TYPE_ERROR(statement.span(), "cannot assign to a value of type '"_s, *left, '\'');
 
+    if (referenceType->accessMode != AccessMode::ReadWrite) [[unlikely]]
+        TYPE_ERROR(statement.span(), "cannot store into a read-only type '"_s, *left, '\'');
+
     if (hasDuplicateSwizzleComponents(statement.leftExpression())) [[unlikely]]
         TYPE_ERROR(statement.span(), "cannot assign to swizzle with duplicate components"_s);
 
