@@ -40,6 +40,7 @@ class GraphicsContext;
 class IntRect;
 class LocalFrame;
 class Node;
+class RenderView;
 
 enum class PageOrientation : uint8_t;
 
@@ -87,6 +88,8 @@ public:
     WEBCORE_EXPORT static int pageNumberForElement(Element*, const FloatSize& pageSizeInPixels); // Returns -1 if page isn't found.
     WEBCORE_EXPORT static String pageProperty(LocalFrame*, const String& propertyName, int pageNumber);
     WEBCORE_EXPORT static bool isPageBoxVisible(LocalFrame*, int pageNumber);
+    // Assumes untiled pages. Pages after the first need up-to-date layout.
+    static AtomString pageName(const RenderView&, int pageIndex);
     WEBCORE_EXPORT static String pageSizeAndMarginsInPixels(LocalFrame*, int pageNumber, int width, int height, int marginTop, int marginRight, int marginBottom, int marginLeft);
     WEBCORE_EXPORT static int numberOfPages(LocalFrame&, const FloatSize& pageSizeInPixels);
     // Used by print reftests.

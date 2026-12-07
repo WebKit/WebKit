@@ -3380,7 +3380,7 @@ static RectEdges<std::optional<float>> pageMarginForStyle(const Style::ComputedS
 void Document::pageSizeAndMarginsInPixels(int pageIndex, IntSize& pageSize, int& marginTop, int& marginRight, int& marginBottom, int& marginLeft)
 {
     updateStyleIfNeeded();
-    auto style = protect(styleScope().resolver())->styleForPage(pageIndex);
+    auto style = protect(styleScope().resolver())->styleForPage(pageIndex, Style::MatchNamedPageRules::No);
 
     pageSize = WTF::switchOn(style->pageSize(),
         [&](const CSS::Keyword::Auto&) {
@@ -3419,7 +3419,7 @@ void Document::pageSizeAndMarginsInPixels(int pageIndex, IntSize& pageSize, int&
 RectEdges<std::optional<float>> Document::pageMarginInPixels(int pageIndex, FloatSize pageBoxSizeInPixels)
 {
     updateStyleIfNeeded();
-    auto style = protect(styleScope().resolver())->styleForPage(pageIndex);
+    auto style = protect(styleScope().resolver())->styleForPage(pageIndex, Style::MatchNamedPageRules::No);
     return pageMarginForStyle(*style, pageBoxSizeInPixels);
 }
 
