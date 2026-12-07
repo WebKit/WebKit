@@ -513,7 +513,6 @@ symbols = [
     "OTSVGTableCreateFromData",
     "OTSVGTableGetDocumentIndexForGlyph",
     "OTSVGTableRelease",
-    "PKCanMakePaymentsWithMerchantIdentifierAndDomain",
     "PKCanMakePaymentsWithMerchantIdentifierDomainAndSourceApplication",
     "PKDrawApplePayButtonWithCornerRadius",
     "QLPreviewGetSupportedMIMETypes",

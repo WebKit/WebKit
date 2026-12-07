@@ -232,7 +232,7 @@
 
     [self _getPaymentServicesMerchantURL:^(NSURL *merchantURL, NSError *error) {
         if (error)
-            LOG_ERROR("PKCanMakePaymentsWithMerchantIdentifierAndDomain error %@", error);
+            LOG_ERROR("_getPaymentServicesMerchantURL error %@", error);
 
         RunLoop::mainSingleton().dispatch([self, protectedSelf = retainPtr(self), merchantURL = retainPtr(merchantURL)] {
             ASSERT(_didRequestMerchantSessionCompletion);
