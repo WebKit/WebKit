@@ -228,14 +228,6 @@ void RenderLayerModelObject::styleDidChange(Style::Difference diff, const Style:
     if (previousSVGTransform)
         markSVGTextForRelayoutIfScaleChanged(*previousSVGTransform, nominalTransform());
 
-    if (oldStyle && !oldStyle->scrollPaddingEqual(protect(style()))) {
-        if (isDocumentElementRenderer()) {
-            CheckedRef frameView = view().frameView();
-            frameView->updateScrollbarSteps();
-        } else if (CheckedPtr renderLayer = layer())
-            renderLayer->updateScrollbarSteps();
-    }
-
     if (oldStyle && !oldStyle->scrollSnapDataEquivalent(style())) {
         if (CheckedPtr scrollSnapBox = enclosingScrollableContainer())
             scrollSnapBox->setNeedsLayout();

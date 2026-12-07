@@ -56,9 +56,13 @@
 #include "RenderObjectInlines.h"
 #include "RenderObjectNode.h"
 #include "RenderView.h"
+#include "RenderWidget.h"
 #include "SVGRenderSupport.h"
 #include "ScrollAnchoringController.h"
+#include "ScrollableArea.h"
+#include "ScrollbarsController.h"
 #include "Settings.h"
+#include "StyleColorResolver.h"
 #include "StyleComputedStyle+GettersInlines.h"
 #include "StyleContainmentChecker.h"
 #include "StyleFillLayers.h"
@@ -231,6 +235,9 @@ void StyleChangeInvalidation::invalidateAfterChange(const Style::ComputedStyle* 
 {
     updateRegistrations(oldStyle);
     invalidateSVGResources(oldStyle);
+    updateScrollbars(oldStyle);
+    notifyViewOfRootOrBodyStyleChange(oldStyle);
+    updateWidget(oldStyle);
     invalidateQuotesAndCounters(oldStyle);
     invalidateScrollAnchoring(oldStyle);
     invalidateAncestorBackgroundObscuration();
@@ -407,6 +414,156 @@ void StyleChangeInvalidation::invalidateSVGResources(const Style::ComputedStyle*
         layerModelObject->invalidateSVGPaintServerCache();
     };
     invalidatePaintServerCache();
+}
+
+void StyleChangeInvalidation::updateScrollbars(const Style::ComputedStyle* oldStyle)
+{
+    CheckedPtr layerModelObject = dynamicDowncast<RenderLayerModelObject>(m_renderer);
+    if (!layerModelObject || !oldStyle)
+        return;
+    CheckedRef newStyle = layerModelObject->style();
+    bool isDocumentElementRenderer = layerModelObject->isDocumentElementRenderer();
+
+    auto updateScrollbarSteps = [&] {
+        if (oldStyle->scrollPaddingEqual(newStyle))
+            return;
+        if (isDocumentElementRenderer)
+            protect(layerModelObject->view().frameView())->updateScrollbarSteps();
+        else if (CheckedPtr layer = layerModelObject->layer())
+            layer->updateScrollbarSteps();
+    };
+    updateScrollbarSteps();
+
+    CheckedPtr box = dynamicDowncast<RenderBox>(*layerModelObject);
+    CheckedPtr layer = layerModelObject->layer();
+    if (!box || !layer)
+        return;
+
+    auto adjustScrollPositionForZoomChange = [&] {
+        // If our zoom factor changes and we have a defined scrollLeft/Top, we need to adjust that value into the
+        // new zoomed coordinate space.
+        if (!box->hasNonVisibleOverflow() || oldStyle->usedZoom() == newStyle->usedZoom())
+            return;
+        if (CheckedPtr scrollableArea = layer->scrollableArea()) {
+            ScrollPosition scrollPosition = scrollableArea->scrollPosition();
+            float zoomScaleFactor = newStyle->usedZoom() / oldStyle->usedZoom();
+            scrollPosition.scale(zoomScaleFactor);
+            scrollableArea->setPostLayoutScrollPosition(scrollPosition);
+        }
+    };
+    adjustScrollPositionForZoomChange();
+
+    auto updateScrollbarSide = [&] {
+        if (oldStyle->shouldPlaceVerticalScrollbarOnLeft() == newStyle->shouldPlaceVerticalScrollbarOnLeft())
+            return;
+        if (CheckedPtr scrollableArea = layer->scrollableArea())
+            scrollableArea->scrollbarsController().scrollbarLayoutDirectionChanged(box->shouldPlaceVerticalScrollbarOnLeft() ? UserInterfaceLayoutDirection::RTL : UserInterfaceLayoutDirection::LTR);
+    };
+    updateScrollbarSide();
+
+    auto updateScrollbarWidth = [&] {
+        if (oldStyle->scrollbarWidth() == newStyle->scrollbarWidth())
+            return;
+        if (isDocumentElementRenderer)
+            protect(box->view().frameView())->scrollbarWidthChanged(Style::toPlatform(newStyle->scrollbarWidth()));
+        else if (CheckedPtr scrollableArea = layer->scrollableArea())
+            scrollableArea->scrollbarWidthChanged(Style::toPlatform(newStyle->scrollbarWidth()));
+    };
+    updateScrollbarWidth();
+
+    auto updateScrollbarColor = [&] {
+        if (oldStyle->scrollbarColor() == newStyle->scrollbarColor())
+            return;
+        std::optional<ScrollbarColor> scrollbarColor;
+        if (auto value = newStyle->scrollbarColor().tryValue()) {
+            Style::ColorResolver colorResolver { newStyle.get() };
+            scrollbarColor = ScrollbarColor {
+                .thumbColor = colorResolver.colorResolvingCurrentColorApplyingColorFilter(value->thumb),
+                .trackColor = colorResolver.colorResolvingCurrentColorApplyingColorFilter(value->track)
+            };
+        }
+        if (isDocumentElementRenderer)
+            protect(box->view().frameView())->scrollbarColorDidChange(scrollbarColor);
+        else if (CheckedPtr scrollableArea = layer->scrollableArea())
+            scrollableArea->scrollbarColorDidChange(scrollbarColor);
+    };
+    updateScrollbarColor();
+
+#if ENABLE(DARK_MODE_CSS)
+    auto invalidateScrollbarsForColorSchemeChange = [&] {
+        if (oldStyle->colorScheme() == newStyle->colorScheme())
+            return;
+        if (CheckedPtr scrollableArea = layer->scrollableArea())
+            scrollableArea->invalidateScrollbars();
+    };
+    invalidateScrollbarsForColorSchemeChange();
+#endif
+}
+
+void StyleChangeInvalidation::notifyViewOfRootOrBodyStyleChange(const Style::ComputedStyle* oldStyle)
+{
+    CheckedRef renderer = m_renderer;
+    if (!renderer->isDocumentElementRenderer() && !renderer->isBody())
+        return;
+    CheckedRef view = renderer->view();
+    Ref frameView = view->frameView();
+    frameView->updateExtendBackgroundIfNecessary();
+
+    if (!is<RenderBox>(renderer))
+        return;
+    frameView->recalculateScrollbarOverlayStyle();
+    if (m_diff != Style::DifferenceResult::Equal)
+        protect(view->compositor())->rootOrBodyStyleChanged(downcast<RenderBox>(renderer), oldStyle);
+}
+
+void StyleChangeInvalidation::updateWidget(const Style::ComputedStyle* oldStyle)
+{
+    CheckedPtr widgetRenderer = dynamicDowncast<RenderWidget>(m_renderer);
+    if (!widgetRenderer)
+        return;
+    CheckedRef newStyle = widgetRenderer->style();
+    RefPtr widget = widgetRenderer->widget();
+
+    auto updateWidgetVisibility = [&] {
+        if (!widget)
+            return;
+        if (widgetRenderer->usedStyle().visibility() != UsedVisibility::Visible)
+            widget->hide();
+        else
+            widget->show();
+
+        if (CheckedPtr cache = widgetRenderer->document().existingAXObjectCache())
+            cache->onWidgetVisibilityChanged(*widgetRenderer);
+    };
+    updateWidgetVisibility();
+
+    if (!oldStyle)
+        return;
+    RefPtr frameView = dynamicDowncast<LocalFrameView>(widget);
+    if (!frameView)
+        return;
+
+    // If this is an iframe and its zoom or an ancestor's changed, the content's root zoom changes.
+    if (oldStyle->usedZoom() != newStyle->usedZoom())
+        protect(frameView->frame())->frameOwnerZoomDidChange();
+
+    // This is a subset of RenderElement::visibleToHitTesting(), only considering styles. Keep in sync.
+    auto isStyleVisibleToHitTesting = [](const Style::ComputedStyle& style) {
+        return style.visibility() == Visibility::Visible && !style.isForceHidden() && style.usedPointerEvents() != PointerEvents::None;
+    };
+
+    // If this is a frame and its own or an ancestor's visibility to hit testing changes, the
+    // iframe needs to check if it becomes scrollable.
+    if (isStyleVisibleToHitTesting(*oldStyle) != isStyleVisibleToHitTesting(newStyle))
+        frameView->frameOwnerVisibleToHitTestingDidChange();
+
+    if ((!widgetRenderer->isRenderFrame() && !widgetRenderer->isRenderIFrame()) || m_diff < Style::DifferenceResult::Repaint)
+        return;
+    RefPtr document = widgetRenderer->document();
+    if (document->useDarkAppearance(oldStyle) != document->useDarkAppearance(newStyle.ptr())) {
+        frameView->invalidateForFrameOwnerColorSchemeChange();
+        protect(frameView->layoutContext())->scheduleLayout();
+    }
 }
 
 void StyleChangeInvalidation::invalidateQuotesAndCounters(const Style::ComputedStyle* oldStyle)

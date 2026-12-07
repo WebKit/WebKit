@@ -40,8 +40,6 @@ class RenderFrameBase : public RenderWidget {
 protected:
     RenderFrameBase(Type, HTMLFrameElementBase&, UniqueRef<Style::ComputedStyle>&&);
     virtual ~RenderFrameBase();
-
-    void styleDidChange(Style::Difference, const Style::ComputedStyle* oldStyle) final;
 };
 
 } // namespace WebCore

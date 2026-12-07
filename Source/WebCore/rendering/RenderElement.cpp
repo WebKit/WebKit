@@ -959,9 +959,6 @@ void RenderElement::styleDidChange(Style::Difference diff, const Style::Computed
 {
     CheckedRef newStyle = style();
 
-    if (isDocumentElementRenderer() || isBody())
-        protect(view().frameView())->updateExtendBackgroundIfNecessary();
-
     if (!parent())
         return;
 

@@ -49,6 +49,9 @@ public:
 private:
     void updateRegistrations(const Style::ComputedStyle* oldStyle);
     void invalidateSVGResources(const Style::ComputedStyle* oldStyle);
+    void updateScrollbars(const Style::ComputedStyle* oldStyle);
+    void notifyViewOfRootOrBodyStyleChange(const Style::ComputedStyle* oldStyle);
+    void updateWidget(const Style::ComputedStyle* oldStyle);
     void invalidateQuotesAndCounters(const Style::ComputedStyle* oldStyle);
     void invalidateScrollAnchoring(const Style::ComputedStyle* oldStyle);
     void invalidateAncestorBackgroundObscuration();

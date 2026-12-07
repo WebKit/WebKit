@@ -255,36 +255,9 @@ void RenderWidget::layout()
 void RenderWidget::styleDidChange(Style::Difference diff, const Style::ComputedStyle* oldStyle)
 {
     RenderReplaced::styleDidChange(diff, oldStyle);
-    if (m_widget) {
-        if (usedStyle().visibility() != UsedVisibility::Visible)
-            protect(m_widget)->hide();
-        else
-            protect(m_widget)->show();
-
-        if (CheckedPtr cache = document().existingAXObjectCache())
-            cache->onWidgetVisibilityChanged(*this);
-    }
 
     if (oldStyle && embeddedSVGRoot() && (oldStyle->objectFit() != style().objectFit() || oldStyle->objectPosition() != style().objectPosition() || oldStyle->objectViewBox() != style().objectViewBox()))
         setNeedsLayout();
-
-    // If this is an iframe and its zoom or an ancestor's changed, the content's root zoom changes.
-    if (oldStyle && oldStyle->usedZoom() != style().usedZoom()) {
-        if (RefPtr frameView = dynamicDowncast<LocalFrameView>(m_widget))
-            protect(frameView->frame())->frameOwnerZoomDidChange();
-    }
-
-    // This is a subset of RenderElement::visibleToHitTesting(), only considering styles. Keep in sync.
-    auto isStyleVisibleToHitTesting = [](const Style::ComputedStyle& style) {
-        return style.visibility() == Visibility::Visible && !style.isForceHidden() && style.usedPointerEvents() != PointerEvents::None;
-    };
-
-    // If this is a frame and its own or an ancestor's visibility to hit testing changes, the
-    // iframe needs to check if it becomes scrollable.
-    if (oldStyle && isStyleVisibleToHitTesting(*oldStyle) != isStyleVisibleToHitTesting(style())) {
-        if (RefPtr frameView = dynamicDowncast<LocalFrameView>(m_widget))
-            frameView->frameOwnerVisibleToHitTestingDidChange();
-    }
 }
 
 void RenderWidget::paintContents(PaintInfo& paintInfo, const LayoutPoint& paintOffset)
