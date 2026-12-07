@@ -2790,23 +2790,6 @@ void RenderBlockFlow::updateStylesForColumnChildren(const Style::ComputedStyle* 
     }
 }
 
-void RenderBlockFlow::styleWillChange(Style::Difference diff, const Style::ComputedStyle& newStyle)
-{
-    CheckedPtr oldStyle = hasInitializedStyle() ? &style() : nullptr;
-
-    if (oldStyle) {
-        auto oldPosition = oldStyle->position();
-        auto newPosition = newStyle.position();
-
-        if (parent() && diff == Style::DifferenceResult::Layout && oldPosition != newPosition) {
-            if (containsFloats() && !isFloating() && !isOutOfFlowPositioned() && newStyle.hasOutOfFlowPosition())
-                markAllDescendantsWithFloatsForLayout();
-        }
-    }
-
-    RenderBlock::styleWillChange(diff, newStyle);
-}
-
 // A float from another block's list, for the block's list: at its position there minus the offset, whose width is on the horizontal axis in every writing mode.
 static Layout::PlacedFloats::Item copiedFloatItem(const RenderBlockFlow& block, const RenderBlockFlow& fromBlock, const Layout::PlacedFloats::Item& floatItem, LayoutSize offset)
 {

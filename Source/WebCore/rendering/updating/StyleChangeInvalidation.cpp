@@ -28,6 +28,7 @@
 
 #include "AXObjectCache.h"
 #include "Document.h"
+#include "ElementInlines.h"
 #include "EventHandler.h"
 #include "LayoutIntegrationBoxTreeUpdater.h"
 #include "LayoutIntegrationLineLayout.h"
@@ -36,6 +37,7 @@
 #include "RenderBlockFlow.h"
 #include "RenderElement.h"
 #include "RenderElementInlines.h"
+#include "RenderFlexibleBox.h"
 #include "RenderFragmentedFlow.h"
 #include "RenderLayer.h"
 #include "RenderLayerCompositor.h"
@@ -102,6 +104,51 @@ void StyleChangeInvalidation::invalidateBeforeChange(const Style::ComputedStyle&
             lineLayout->styleWillChange(renderer, newStyle, m_diff);
     };
     invalidateLineLayout();
+
+    auto invalidateContainingBlockForPositionChange = [&] {
+        CheckedPtr box = dynamicDowncast<RenderBox>(renderer);
+        if (!box)
+            return;
+
+        // When a layout hint happens and an object's position style changes, we have to do a layout
+        // to dirty the render tree using the old position value now.
+        if (m_diff == Style::DifferenceResult::Layout && box->parent() && oldStyle->position() != newStyle.position()) {
+            if (CheckedPtr blockFlow = dynamicDowncast<RenderBlockFlow>(*box); blockFlow && blockFlow->containsFloats() && !blockFlow->isFloating() && !blockFlow->isOutOfFlowPositioned() && newStyle.hasOutOfFlowPosition())
+                blockFlow->markAllDescendantsWithFloatsForLayout();
+
+            if (!oldStyle->hasOutOfFlowPosition() && newStyle.hasOutOfFlowPosition()) {
+                // We are about to go out of flow. Before that takes place, we need to mark the
+                // current containing block chain for preferred widths recalculation.
+                box->setNeedsLayoutAndInvalidateContentLogicalWidths();
+                if (CheckedPtr flexContainer = dynamicDowncast<RenderFlexibleBox>(box->parent()))
+                    flexContainer->flexItemWillBeRemoved(*box);
+                if (isInTopLayerOrBackdrop(oldStyle, protect(box->element()).get())) {
+                    // Since top layer's containing block is driven by the associated element's state (see Element::isInTopLayerOrBackdrop)
+                    // and this state is set before the style changes, dirtying ancestors starting from the box fails to mark the current ancestor chain properly.
+                    protect(box->parent())->setChildNeedsLayout();
+                }
+            } else
+                box->scheduleLayout(protect(box->markContainingBlocksForLayout()));
+
+            if (oldStyle->position() != PositionType::Static && newStyle.hasOutOfFlowPosition())
+                protect(box->parent())->setChildNeedsLayout();
+        }
+
+        auto shouldRemoveFromBlockLists = [&] {
+            if (box->isFloating())
+                return oldStyle->floating() != newStyle.floating() || newStyle.hasOutOfFlowPosition();
+            return box->isOutOfFlowPositioned() && oldStyle->position() != newStyle.position();
+        };
+        if (shouldRemoveFromBlockLists())
+            box->removeFloatingOrOutOfFlowChildFromBlockLists();
+    };
+    invalidateContainingBlockForPositionChange();
+
+    auto invalidateOutOfFlowDescendants = [&] {
+        if (CheckedPtr boxModelObject = dynamicDowncast<RenderBoxModelObject>(renderer))
+            boxModelObject->removeOutOfFlowBoxesIfNeededOnStyleChange(oldStyle, newStyle);
+    };
+    invalidateOutOfFlowDescendants();
 
     auto clearClipRects = [&] {
         CheckedPtr layerModelObject = dynamicDowncast<RenderLayerModelObject>(renderer);

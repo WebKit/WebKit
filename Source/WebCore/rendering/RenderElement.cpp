@@ -2766,7 +2766,7 @@ void RenderElement::markRendererDirtyAfterTopLayerChange(RenderElement* renderer
     if (containingBlockBeforeStyleResolution == newContainingBlock.get())
         return;
 
-    // Let's carry out the same set of tasks we would normally do when containing block changes for out-of-flow content in RenderBox::styleWillChange.
+    // Let's carry out the same set of tasks we would normally do when containing block changes for out-of-flow content in StyleChangeInvalidation::invalidateBeforeChange().
     if (!renderBox->isOutOfFlowPositioned())
         return;
 
