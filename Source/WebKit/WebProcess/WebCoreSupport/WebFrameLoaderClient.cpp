@@ -138,7 +138,6 @@ std::optional<NavigationActionData> WebFrameLoaderClient::navigationActionData(c
         originatingPageID = webPage->webPageProxyIdentifier();
 
     auto originatingFrameInfoData = originator ? FrameInfoData { WTF::move(*originator) } : FrameInfoData {
-        ResourceRequest { URL { requester.url } },
         { },
         WTF::move(originatingFrameID),
         document ? std::optional { document->identifier() } : std::nullopt,

@@ -28,13 +28,12 @@
 
 namespace WebKit {
 
-FrameInfoData legacyEmptyFrameInfo(WebCore::ResourceRequest&& request)
+FrameInfoData legacyEmptyFrameInfo()
 {
     constexpr bool isFocused { false };
     constexpr bool errorOccurred { false };
 
     return FrameInfoData {
-        WTF::move(request),
         String { },
         WebCore::generateFrameIdentifier(),
         std::nullopt,

@@ -29,6 +29,7 @@
 #include "FrameInfoData.h"
 #include <WebCore/ResourceRequest.h>
 #include <WebCore/SecurityOriginData.h>
+#include <wtf/URL.h>
 #include <wtf/WeakPtr.h>
 
 namespace WebCore {
@@ -52,7 +53,7 @@ public:
     virtual ~FrameInfo();
 
     bool isMainFrame() const { return m_stateSnapshot.isMainFrame; }
-    const WebCore::ResourceRequest& request() const LIFETIME_BOUND { return m_data.request; }
+    const WTF::URL& url() const LIFETIME_BOUND { return m_stateSnapshot.url; }
     const WebCore::SecurityOriginData& securityOrigin() const LIFETIME_BOUND { return m_stateSnapshot.securityOrigin; }
     Ref<FrameHandle> handle() const;
     WebKit::WebPageProxy* page();
@@ -71,13 +72,14 @@ private:
     FrameInfo(WebKit::FrameInfoData&&);
 
     struct StateSnapshot {
-        const WebCore::CertificateInfo certificateInfo;
-        const WebCore::SecurityOriginData securityOrigin;
-        const Markable<WebCore::FrameIdentifier> parentFrameID;
-        const WTF::String title;
+        const WebCore::CertificateInfo certificateInfo { };
+        const WTF::URL url { aboutBlankURL() };
+        const WebCore::SecurityOriginData securityOrigin { };
+        const Markable<WebCore::FrameIdentifier> parentFrameID { };
+        const WTF::String title { };
         const bool isMainFrame { true };
         const ProcessID processID { 0 };
-        const WeakPtr<WebKit::WebPageProxy> page;
+        const WeakPtr<WebKit::WebPageProxy> page { };
     };
     static StateSnapshot stateSnapshot(WebCore::FrameIdentifier);
 

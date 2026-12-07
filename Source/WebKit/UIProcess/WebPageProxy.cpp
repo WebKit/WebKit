@@ -2520,7 +2520,7 @@ void WebPageProxy::loadRequestWithNavigationShared(Ref<WebProcessProxy>&& proces
                 return;
             auto requestURL = request.url();
             auto error = cannotShowURLError(request);
-            auto frameInfo = legacyEmptyFrameInfo(WTF::move(request));
+            auto frameInfo = legacyEmptyFrameInfo();
             if (RefPtr mainFrame = protectedThis->m_mainFrame)
                 frameInfo.frameID = mainFrame->frameID();
             protectedThis->m_navigationClient->didFailProvisionalNavigationWithError(*protectedThis, WTF::move(frameInfo), navigation.ptr(), requestURL, error, nullptr);
@@ -10119,11 +10119,6 @@ void WebPageProxy::didStartProvisionalLoadForFrameShared(Ref<WebProcessProxy>&& 
             // FIXME: We need to actually notify m_navigationClient somehow.
             frame->frameLoadState().didFailProvisionalLoad();
         }
-
-        // A provisional frame does not necessarily know the current frame URL as previous URL is not sent to provisional process.
-        auto currentFrameURL = frame->url();
-        if (frameInfo.request.url() != currentFrameURL)
-            frameInfo.request = ResourceRequest { WTF::move(currentFrameURL) };
     }
 
     // If the page starts a new main frame provisional load, then cancel any pending one in a provisional process.
@@ -10417,13 +10412,6 @@ void WebPageProxy::didFailProvisionalLoadForFrameShared(Ref<WebProcessProxy>&& p
     RefPtr<API::Navigation> navigation;
     if (frame.isMainFrame() && navigationID)
         navigation = m_navigationState->takeNavigation(*navigationID);
-
-    if (protect(preferences())->siteIsolationEnabled()) {
-        // A provisional frame does not necessarily know the current frame URL as previous URL is not sent to provisional process.
-        auto currentFrameURL = frame.url();
-        if (frameInfo.request.url() != currentFrameURL)
-            frameInfo.request = ResourceRequest { WTF::move(currentFrameURL) };
-    }
 
     Ref protectedPageLoadState = pageLoadState();
     auto transaction = protectedPageLoadState->transaction();
@@ -13531,7 +13519,7 @@ void WebPageProxy::createNewPage(IPC::Connection& connection, WindowFeatures&& w
     if (userInitiatedActivity && protect(preferences())->verifyWindowOpenUserGestureFromUIProcess())
         process->consumeIfNotVerifiablyFromUIProcess(webPageIDInProcess(process), *userInitiatedActivity, navigationActionData.userGestureAuthorizationToken);
 
-    bool shouldOpenAppLinks = originatingFrameInfo->request().url().host() != request.url().host();
+    bool shouldOpenAppLinks = originatingFrameInfo->url().host() != request.url().host();
     Ref navigationAction = API::NavigationAction::create(WTF::move(navigationActionData), originatingFrameInfo.ptr(), nullptr, String(), WTF::move(request), URL(), shouldOpenAppLinks, WTF::move(userInitiatedActivity));
 
     Ref configuration = this->configuration().copy();
@@ -13558,7 +13546,7 @@ void WebPageProxy::createNewPage(IPC::Connection& connection, WindowFeatures&& w
         configuration->setOpenerInfo(std::nullopt);
         WebCore::Site openedSite { navigationAction->request().url() };
         configuration->setOpenedSite(openedSite);
-        WebCore::Site originatingSite { originatingFrameInfo->request().url() };
+        WebCore::Site originatingSite { originatingFrameInfo->url() };
         if (openedBlobURL && !protect(preferences())->siteIsolationEnabled())
             configuration->setRelatedPage(*this);
         else if (openedSite == originatingSite)
@@ -19068,8 +19056,8 @@ void WebPageProxy::presentImmersiveElement(ImmersiveElementDetails&& details, Co
 
         RefPtr allowedFrameInfo = std::exchange(protectedThis->m_allowedImmersiveElementFrameInfo, nullptr);
         if (!allowedFrameInfo
-            || allowedFrameInfo->request().url() != frameInfoData->request.url()
             || !protectedThis->m_mainFrame
+            || allowedFrameInfo->url() != protectedThis->m_mainFrame->url()
             || allowedFrameInfo->securityOrigin() != protectedThis->m_mainFrame->documentSecurityOriginData()) {
             RELEASE_LOG_ERROR(ModelElement, "%p - WebPageProxy::presentImmersiveElement: Rejecting request - frame info mismatch with previously allowed frame.", protectedThis.get());
             return completion(false);

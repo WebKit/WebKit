@@ -360,9 +360,10 @@ Ref<Inspector::Protocol::BidiBrowsingContext::Info> BidiBrowsingContextAgent::ge
 
     // FIXME: Properly support different user contexts, which will likely map to different WebAutomationSessions.
     // https://bugs.webkit.org/show_bug.cgi?id=288104
+    RefPtr frame = WebFrameProxy::webFrame(tree.info.frameID);
     auto info = Inspector::Protocol::BidiBrowsingContext::Info::create()
         .setContext(getBrowsingContextID(tree.info.frameID))
-        .setUrl(tree.info.request.url().string())
+        .setUrl(frame ? frame->url().string() : aboutBlankURL().string())
         .setClientWindow(clientWindow)
         .setUserContext("default"_s)
         .setChildrenIsNull()
@@ -373,7 +374,6 @@ Ref<Inspector::Protocol::BidiBrowsingContext::Info> BidiBrowsingContextAgent::ge
     // https://w3c.github.io/webdriver-bidi/#original-opener
 
     if (includeParentID == IncludeParentID::Yes) {
-        RefPtr frame = WebFrameProxy::webFrame(tree.info.frameID);
         if (RefPtr parent = frame ? frame->parentFrame() : nullptr)
             info->setParent(getBrowsingContextID(parent->frameID()));
         else

@@ -2179,7 +2179,7 @@ void WebAutomationSession::recursivelyEmitContextCreatedEvent(const FrameTreeNod
     } else
         contextHandle = handleForWebFrameID(tree.info.frameID);
 
-    String url = tree.info.request.url().string();
+    String url = frame->url().string();
     auto [clientWindow, userContext] = getClientWindowAndUserContext(*page);
     auto children = JSON::ArrayOf<Inspector::Protocol::BidiBrowsingContext::Info>::create();
     // FIXME: Use JSON null instead of string "null" when Inspector::Protocol supports RefPtr<String> or std::optional<String>

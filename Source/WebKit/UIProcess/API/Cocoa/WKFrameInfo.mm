@@ -58,8 +58,8 @@ WK_OBJECT_DEALLOC_ON_MAIN_THREAD(WKFrameInfo);
 
 - (NSURLRequest *)request
 {
-    RetainPtr nsRequest = _frameInfo->request().nsURLRequest(WebCore::HTTPBodyUpdatePolicy::DoNotUpdateHTTPBody);
-    return nsRequest ? nsRequest.autorelease() : [NSURLRequest requestWithURL:adoptNS([[NSURL alloc] initWithString:@""]).get()];
+    RetainPtr nsURL = _frameInfo->url().createNSURL();
+    return [NSURLRequest requestWithURL:nsURL ? nsURL.get() : adoptNS([[NSURL alloc] initWithString:@""]).get()];
 }
 
 - (WKSecurityOrigin *)securityOrigin

@@ -24,6 +24,7 @@
  */
 
 #import "config.h"
+#import "WebFrameProxy.h"
 #import "WebPageProxy.h"
 
 #if PLATFORM(MAC)
@@ -733,7 +734,8 @@ void WebPageProxy::savePDFToTemporaryFolderAndOpenWithNativeApplication(const St
         SAFE_WTFLOGALWAYS("Cannot create PDF file in the temporary directory (%s).", makeUTF8CString(sanitizedFilename));
         return;
     }
-    auto originatingURLString = frameInfo.request.url().string();
+    RefPtr originatingFrame = WebFrameProxy::webFrame(frameInfo.frameID);
+    auto originatingURLString = originatingFrame ? originatingFrame->url().string() : String { };
     FileSystem::setMetadataURL(nsPath.get(), originatingURLString);
 
     auto pdfFileURL = URL::fileURLWithFileSystemPath(String(nsPath.get()));

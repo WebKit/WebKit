@@ -262,7 +262,6 @@ void ProvisionalPageProxy::cancel(ProvisionalLoadIsReplaced isReplaced)
     auto error = WebKit::cancelledError(m_request);
     error.setType(WebCore::ResourceError::Type::Cancellation);
     FrameInfoData frameInfo {
-        m_request,
         { },
         mainFrame->frameID(),
         std::nullopt,
