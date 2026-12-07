@@ -146,11 +146,6 @@ float opacity(const RenderElement& renderer)
 
 static_assert(sizeof(RenderElement) == sizeof(SameSizeAsRenderElement), "RenderElement should stay small");
 
-NODELETE static Visibility visibilityIncludingForceHidden(const Style::ComputedStyle& style)
-{
-    return style.isForceHidden() ? Visibility::Hidden : style.visibility();
-}
-
 inline RenderElement::RenderElement(Type type, ContainerNode& elementOrDocument, UniqueRef<Style::ComputedStyle>&& style, OptionSet<TypeFlag> flags, TypeSpecificFlags typeSpecificFlags)
     : RenderObject(type, elementOrDocument, flags, typeSpecificFlags)
     , Layout::ElementBox(WTF::move(style), LayoutIntegration::BoxTreeUpdater::elementAttributes(*this))
@@ -511,16 +506,16 @@ bool RenderElement::repaintBeforeStyleChange(Style::Difference diff, const Style
                 return RequiredRepaint::RendererOnly;
             }
 
-            auto willBecomeHiddenSkippedContent =  newStyle.usedContentVisibility() == ContentVisibility::Hidden && oldStyle.usedContentVisibility() != ContentVisibility::Hidden && visibilityIncludingForceHidden(oldStyle) == Visibility::Visible;
+            auto willBecomeHiddenSkippedContent =  newStyle.usedContentVisibility() == ContentVisibility::Hidden && oldStyle.usedContentVisibility() != ContentVisibility::Hidden && Style::effectiveVisibility(oldStyle) == Visibility::Visible;
             if (willBecomeHiddenSkippedContent) {
                 ASSERT(diff == Style::DifferenceResult::Layout);
                 return RequiredRepaint::RendererOnly;
             }
         }
 
-        if (diff > Style::DifferenceResult::RepaintLayer && visibilityIncludingForceHidden(oldStyle) != visibilityIncludingForceHidden(newStyle)) {
+        if (diff > Style::DifferenceResult::RepaintLayer && Style::effectiveVisibility(oldStyle) != Style::effectiveVisibility(newStyle)) {
             if (auto* enclosingLayer = this->enclosingLayer()) {
-                bool rendererWillBeHidden = visibilityIncludingForceHidden(newStyle) != Visibility::Visible;
+                bool rendererWillBeHidden = Style::effectiveVisibility(newStyle) != Visibility::Visible;
                 if (rendererWillBeHidden && enclosingLayer->hasVisibleContent() && (this == &enclosingLayer->renderer() || enclosingLayer->renderer().usedStyle().visibility() != UsedVisibility::Visible))
                     return RequiredRepaint::RendererOnly;
             }
@@ -543,7 +538,7 @@ bool RenderElement::repaintBeforeStyleChange(Style::Difference diff, const Style
 
     if (shouldRepaintBeforeStyleChange == RequiredRepaint::RendererOnly) {
         if (isOutOfFlowPositioned() && downcast<RenderLayerModelObject>(*this).layer()->isSelfPaintingLayer()) {
-            if (visibilityIncludingForceHidden(oldStyle) == Visibility::Hidden) {
+            if (Style::effectiveVisibility(oldStyle) == Visibility::Hidden) {
                 // Repaint on hidden renderer is a no-op.
                 return false;
             }
@@ -962,7 +957,7 @@ void RenderElement::styleWillChange(Style::Difference diff, const Style::Compute
         }
         // If our z-index changes value or our visibility changes,
         // we need to dirty our stacking context's z-order list.
-        bool visibilityChanged = visibilityIncludingForceHidden(style()) != visibilityIncludingForceHidden(newStyle)
+        bool visibilityChanged = Style::effectiveVisibility(style()) != Style::effectiveVisibility(newStyle)
             || style().usedZIndex() != newStyle.usedZIndex();
 
         bool inertChanged = style().effectiveInert() != newStyle.effectiveInert();
@@ -974,7 +969,7 @@ void RenderElement::styleWillChange(Style::Difference diff, const Style::Compute
         }
 
         // Keep layer hierarchy visibility bits up to date if visibility or skipped content state changes.
-        if (visibilityIncludingForceHidden(style()) != visibilityIncludingForceHidden(newStyle)) {
+        if (Style::effectiveVisibility(style()) != Style::effectiveVisibility(newStyle)) {
             if (auto* layer = enclosingLayer())
                 layer->dirtyVisibleContentStatusIncludingAncestors();
         }
@@ -1047,13 +1042,6 @@ inline void RenderCounter::rendererStyleChanged(RenderElement& renderer, const S
 
 void RenderElement::styleDidChange(Style::Difference diff, const Style::ComputedStyle* oldStyle)
 {
-    RefPtr protectedElement = element();
-    if (protectedElement && protectedElement->shouldNotifyTextManipulationControllerIfDisplayed() && !isSkippedContent()) {
-        protectedElement->clearShouldNotifyTextManipulationControllerIfDisplayed();
-        if (CheckedPtr textManipulationController = document().textManipulationControllerIfExists())
-            textManipulationController->didAddOrCreateRendererForNode(*protectedElement);
-    }
-
     CheckedRef newStyle = style();
 
     SVGRenderSupport::styleChanged(*this, oldStyle);
@@ -1076,15 +1064,6 @@ void RenderElement::styleDidChange(Style::Difference diff, const Style::Computed
             ContentVisibilityDocumentState::observe(*protect(element()));
     };
     updateContentVisibilityDocumentStateIfNeeded();
-
-    auto invalidateRenderingDependentRegionsIfNeeded = [&] {
-        if (!oldStyle)
-            return;
-        if (visibilityIncludingForceHidden(*oldStyle) == visibilityIncludingForceHidden(newStyle) && oldStyle->usedZIndex() == newStyle->usedZIndex())
-            return;
-        protect(document())->invalidateRenderingDependentRegions();
-    };
-    invalidateRenderingDependentRegionsIfNeeded();
 
     auto updateRenderViewCounts = [&] {
         bool hadOutline = oldStyle && oldStyle->hasOutline();
@@ -1174,11 +1153,6 @@ void RenderElement::styleDidChange(Style::Difference diff, const Style::Computed
 
     // Don't check for repaint here; we need to wait until the layer has been
     // updated by subclasses before we know if we have to repaint (in setStyle()).
-
-#if !PLATFORM(IOS_FAMILY)
-    if (oldStyle && oldStyle->cursor() != style().cursor())
-        protect(frame().eventHandler())->scheduleCursorUpdate();
-#endif
 
     bool hadOutlineAuto = oldStyle && oldStyle->outlineStyle() == OutlineStyle::Auto;
     bool hasOutlineAuto = style().outlineStyle() == OutlineStyle::Auto;

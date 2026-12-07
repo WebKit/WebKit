@@ -539,6 +539,11 @@ Style::LineWidth effectiveColumnRuleWidth(const ComputedStyle& style)
     return style.columnRuleWidth();
 }
 
+Visibility effectiveVisibility(const ComputedStyle& style)
+{
+    return style.isForceHidden() ? Visibility::Hidden : style.visibility();
+}
+
 Style::UsedOutlineOffset effectiveOutlineOffset(const ComputedStyle& style)
 {
     auto& outline = style.outline();

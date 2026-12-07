@@ -247,6 +247,7 @@ LineWidth effectiveOutlineWidth(const ComputedStyle&);
 WEBCORE_EXPORT UsedOutlineOffset effectiveOutlineOffset(const ComputedStyle&);
 // How far the outline reaches outside the border box.
 float effectiveOutlineSize(const ComputedStyle&, ZoomFactor, float deviceScaleFactor);
+NODELETE Visibility effectiveVisibility(const ComputedStyle&);
 
 } // namespace Style
 } // namespace WebCore

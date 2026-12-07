@@ -33,11 +33,6 @@
 
 namespace WebCore::Style {
 
-NODELETE static Visibility visibilityIncludingForceHidden(const ComputedStyle& style)
-{
-    return style.isForceHidden() ? Visibility::Hidden : style.visibility();
-}
-
 class DifferenceFunctions final {
 public:
     // MARK: DifferenceResult::Layout
@@ -546,7 +541,7 @@ public:
             || a.nonInheritedFlags().overflowY != b.nonInheritedFlags().overflowY)
             return true;
 
-        if ((visibilityIncludingForceHidden(a) == Visibility::Collapse) != (visibilityIncludingForceHidden(b) == Visibility::Collapse))
+        if ((effectiveVisibility(a) == Visibility::Collapse) != (effectiveVisibility(b) == Visibility::Collapse))
             return true;
 
         bool aHasFirstLineStyle = a.hasPseudoStyle(PseudoElementType::FirstLine);
@@ -673,7 +668,7 @@ public:
 
     NODELETE static bool requiresPainting(const Style::ComputedStyle& style)
     {
-        if (visibilityIncludingForceHidden(style) == Visibility::Hidden)
+        if (effectiveVisibility(style) == Visibility::Hidden)
             return false;
         if (style.opacity().isTransparent())
             return false;
@@ -876,7 +871,7 @@ public:
         if (!requiresPainting(a) && !requiresPainting(b))
             return false;
 
-        if (visibilityIncludingForceHidden(a) != visibilityIncludingForceHidden(b)
+        if (effectiveVisibility(a) != effectiveVisibility(b)
             || a.inheritedFlags().printColorAdjust != b.inheritedFlags().printColorAdjust
             || a.inheritedFlags().insideLink != b.inheritedFlags().insideLink
             || a.nonInheritedFlags().borderRadiusPercentageBasis != b.nonInheritedFlags().borderRadiusPercentageBasis)
