@@ -1213,6 +1213,7 @@
 		4426E27E1C838EE0008EB042 /* Logging.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = Logging.cpp; path = bmalloc/Logging.cpp; sourceTree = "<group>"; };
 		4426E27F1C838EE0008EB042 /* Logging.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = Logging.h; path = bmalloc/Logging.h; sourceTree = "<group>"; };
 		5CDA07D92E0D894900E6D3DD /* module.modulemap */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.module-map"; path = module.modulemap; sourceTree = "<group>"; };
+		5CDA07DA2FD5000100A1B2C3 /* module.modulemap */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.module-map"; path = module.modulemap; sourceTree = "<group>"; };
 		65072AE52B6195B90065065C /* TZoneHeapManager.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = TZoneHeapManager.cpp; path = bmalloc/TZoneHeapManager.cpp; sourceTree = "<group>"; };
 		65072AE62B6195B90065065C /* TZoneHeapManager.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = TZoneHeapManager.h; path = bmalloc/TZoneHeapManager.h; sourceTree = "<group>"; };
 		652E16952C4869D000C377D7 /* TZoneLog.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = TZoneLog.h; path = bmalloc/TZoneLog.h; sourceTree = "<group>"; };
@@ -1890,8 +1891,17 @@
 				14B650C718F39F4800751968 /* DebugRelease.xcconfig */,
 				14B650C918F3A04200751968 /* mbmalloc.xcconfig */,
 				5CDA07D92E0D894900E6D3DD /* module.modulemap */,
+				5CDA07DB2FD5000100A1B2C3 /* bmalloc_Private */,
 			);
 			path = Configurations;
+			sourceTree = "<group>";
+		};
+		5CDA07DB2FD5000100A1B2C3 /* bmalloc_Private */ = {
+			isa = PBXGroup;
+			children = (
+				5CDA07DA2FD5000100A1B2C3 /* module.modulemap */,
+			);
+			path = bmalloc_Private;
 			sourceTree = "<group>";
 		};
 		14D9DB4E17F2866E00EAAB79 /* heap */ = {
@@ -2419,6 +2429,7 @@
 				AA00FACE00000000AAAAAAAA /* Generate Availability Overlay (used by all targets) */,
 				304B03472B181ED00063B1B5 /* Product Dependencies */,
 				14F271BC18EA3963008C152F /* Headers */,
+				5CDA07DC2FD5000100A1B2C3 /* Install bmalloc_Private Module Map */,
 				DDA35E4829CA6FEB006C1018 /* Generate TAPI filelist */,
 				F4D2D69E2EFE7B0000A0BB8E /* Copy Profiling Data */,
 				14F271BA18EA3963008C152F /* Sources */,
@@ -2493,6 +2504,27 @@
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
 			shellScript = "set -e\n\ndepfile=\"${SCRIPT_OUTPUT_FILE_0/%.timestamp/.d}\"\n\nif [ \"${WK_ENABLE_SLOW_BUILD_VERIFICATION}\" != \"YES\" ] || [ \"${ACTION}\" = \"installhdrs\" ]; then\n    echo \"dependencies: \" > \"${depfile}\"\n    touch \"${SCRIPT_OUTPUT_FILE_0}\"\n    exit 0;\nfi\n\nif [ ${DEPLOYMENT_LOCATION} != YES ]; then\n    \"${SCRIPT_INPUT_FILE_0}\" --depfile \"${depfile}\" --relative-to=\"${BUILT_PRODUCTS_DIR}${BMALLOC_INSTALL_PATH_PREFIX}${WK_LIBRARY_HEADERS_FOLDER_PATH}\" \"${SCRIPT_INPUT_FILE_1}\"\nelse\n    \"${SCRIPT_INPUT_FILE_0}\" --depfile \"${depfile}\" --relative-to=\"<SDKROOT>${WK_LIBRARY_HEADERS_FOLDER_PATH}\" \"${DSTROOT}/${PRIVATE_HEADERS_FOLDER_PATH}/bmalloc.json\"\nfi\n\ntouch \"${SCRIPT_OUTPUT_FILE_0}\"\n";
+		};
+		5CDA07DC2FD5000100A1B2C3 /* Install bmalloc_Private Module Map */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/Configurations/bmalloc_Private/module.modulemap",
+			);
+			name = "Install bmalloc_Private Module Map";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(BUILT_PRODUCTS_DIR)$(BMALLOC_INSTALL_PATH_PREFIX)$(WK_LIBRARY_HEADERS_FOLDER_PATH)/bmalloc_Private/module.modulemap",
+				"$(DSTROOT)$(BMALLOC_INSTALL_PATH_PREFIX)$(WK_LIBRARY_HEADERS_FOLDER_PATH)/bmalloc_Private/module.modulemap",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "set -e\n\nif [ \"${GENERATE_BMALLOC_MODULEMAP}\" != \"YES\" ]; then\n    exit 0\nfi\n\nif [ \"${DEPLOYMENT_LOCATION}\" = \"YES\" ]; then\n    output=\"${SCRIPT_OUTPUT_FILE_1}\"\nelse\n    output=\"${SCRIPT_OUTPUT_FILE_0}\"\nfi\n\nmkdir -p \"$(dirname \"${output}\")\"\ncp \"${SCRIPT_INPUT_FILE_0}\" \"${output}\"\n";
 		};
 		AA00FACE00000000AAAAAAAA /* Generate Availability Overlay (used by all targets) */ = {
 			isa = PBXShellScriptBuildPhase;

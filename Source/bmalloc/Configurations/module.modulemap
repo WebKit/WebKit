@@ -1,8 +1,10 @@
 // Low-level headers that do not depend on libpas. They are the only bmalloc headers WTF needs,
 // so importers of WTF only have to build this small module instead of all of bmalloc and libpas.
-// Headers listed here must only include other headers listed here; everything else belongs to
-// bmalloc_Private below, which picks up new headers automatically. The _Private suffix lets Clang
-// find that module through this directory.
+// Headers listed here must only include other headers listed here, and must also be excluded from
+// bmalloc_Private's umbrella below so that each header has a single owner. Everything else belongs
+// to bmalloc_Private, which picks up new headers automatically. Clang only maps Foo_Private to
+// the Foo directory for frameworks, so bmalloc_Private/module.modulemap is installed next to this
+// directory and forwards lookups by name to the definition below.
 module bmalloc [system] {
     config_macros OS_UNFAIR_LOCK_INLINE
 
@@ -173,6 +175,35 @@ module bmalloc_Private [system] {
 
     explicit module Core {
         umbrella "."
+        exclude header "Algorithm.h"
+        exclude header "AllocationCounts.h"
+        exclude header "BAssert.h"
+        exclude header "BCompiler.h"
+        exclude header "BExport.h"
+        exclude header "BInline.h"
+        exclude header "BPlatform.h"
+        exclude header "BSyscall.h"
+        exclude header "BVMTags.h"
+        exclude header "CompactAllocationMode.h"
+        exclude header "CryptoRandom.h"
+        exclude header "Environment.h"
+        exclude header "FailureAction.h"
+        exclude header "Gigacage.h"
+        exclude header "GigacageConfig.h"
+        exclude header "GigacageKind.h"
+        exclude header "HeapKind.h"
+        exclude header "Logging.h"
+        exclude header "Map.h"
+        exclude header "Mutex.h"
+        exclude header "Sizes.h"
+        exclude header "StaticPerProcess.h"
+        exclude header "SystemHeap.h"
+        exclude header "TZoneHeap.h"
+        exclude header "TZoneHeapInlines.h"
+        exclude header "TZoneLog.h"
+        exclude header "VMAllocate.h"
+        exclude header "Vector.h"
+        exclude header "pas_platform.h"
 
         explicit module * {
             export *
