@@ -223,13 +223,12 @@ angle::Result FramebufferWgpu::clearImpl(const gl::Context *context,
                           allStencilBits) != allStencilBits);
     const bool clearWithDraw = scissoredClear || maskedClearColor || maskedClearStencil;
 
-    // The clear comes after the updates staged for the attachments, such as their robust resource
-    // initialization. Recording them ends the current render pass, so a clear can't change the load
-    // operations of a render pass that comes before them.
-    ANGLE_TRY(flushAttachmentUpdates(context, mState.getColorAttachmentsMask(), true));
-
     if (clearWithDraw)
     {
+        // The draw of the clear comes after the updates staged for the attachments, such as their
+        // robust resource initialization. The sync of the clear doesn't record them.
+        ANGLE_TRY(flushAttachmentUpdates(context, mState.getColorAttachmentsMask(), true));
+
         // If a scissor, need to flip the clearArea if this framebuffer is flipped.
         if (mFlipY)
         {
@@ -260,19 +259,35 @@ angle::Result FramebufferWgpu::clearImpl(const gl::Context *context,
         return contextWgpu->getUtils()->clear(contextWgpu, std::move(clearParams));
     }
 
+    // The clear overwrites the cleared aspects of the attachments entirely, so the updates staged
+    // for them before it are dropped, as a staged update drops those that it overwrites
+    // (ImageHelper::removeStagedUpdatesSupersededBy()).
+    for (size_t colorIndexGL : clearColorBuffers)
+    {
+        mRenderTargetCache.getColorDraw(mState, colorIndexGL)
+            ->removeImageStagedUpdatesSupersededByClear(false, false);
+    }
+    if (clearDepth || clearStencil)
+    {
+        mRenderTargetCache.getDepthStencil()->removeImageStagedUpdatesSupersededByClear(
+            clearDepth, clearStencil);
+    }
+
     // Clear with the load operations of the render pass of the framebuffer, with all its
     // attachments, as for a draw (startNewRenderPass()). The render pass loads the attachments that
-    // are not cleared, and the next draw continues it instead of starting another one. If a clear
-    // started the current render pass and it has no command yet, its load operations are changed
-    // instead (as in FramebufferMtl::clearWithLoadOpRenderPassStarted()).
-    const webgpu::PackedRenderPassDescriptor newRenderPassDesc = createRenderPassDesc();
+    // are not cleared, or does the staged clears that it can do with its load operations, and
+    // records the other updates staged for them before it. The next draw continues it instead of
+    // starting another one. If a clear started the current render pass and it has no command yet,
+    // its load operations are changed instead (as in
+    // FramebufferMtl::clearWithLoadOpRenderPassStarted()), unless updates are staged for the
+    // attachments, which come after that render pass.
     webgpu::PackedRenderPassDescriptor *renderPassDesc =
         contextWgpu->getRenderPassDescForLoadOpClear();
     if (renderPassDesc == nullptr ||
-        !webgpu::HaveSameAttachments(*renderPassDesc, newRenderPassDesc))
+        !webgpu::HaveSameAttachments(*renderPassDesc, createRenderPassDesc()) ||
+        hasAttachmentStagedUpdates())
     {
-        ANGLE_TRY(contextWgpu->endRenderPass(webgpu::RenderPassClosureReason::NewRenderPass));
-        ANGLE_TRY(contextWgpu->startRenderPass(newRenderPassDesc));
+        ANGLE_TRY(startNewRenderPass(contextWgpu));
         contextWgpu->setDrawsContinueRenderPass();
         renderPassDesc = contextWgpu->getRenderPassDescForLoadOpClear();
         ASSERT(renderPassDesc != nullptr);
@@ -449,6 +464,10 @@ angle::Result FramebufferWgpu::readPixels(const gl::Context *context,
     RenderTargetWgpu *readRT = getReadPixelsRenderTarget();
     uint32_t layer           = readRT->getLayer();
 
+    // The read comes after the updates staged for the attachment. The sync of the framebuffer may
+    // have left them staged, as for a draw or a clear that records nothing.
+    ANGLE_TRY(readRT->flushImageStagedUpdates(contextWgpu));
+
     webgpu::ImageHelper *sourceImageHelper = readRT->getImage();
     ANGLE_UNSAFE_TODO(ANGLE_TRY(
         sourceImageHelper->readPixels(contextWgpu, flippedArea, params, readRT->getLevelIndex(),
@@ -536,6 +555,10 @@ angle::Result FramebufferWgpu::blit(const gl::Context *context,
             }
             else
             {
+                // The other blits record the updates staged for both images first
+                // (getBlitImageAndSize()).
+                ANGLE_TRY(readRT->getImage()->flushStagedUpdates(contextWgpu));
+                ANGLE_TRY(drawRT->getImage()->flushStagedUpdates(contextWgpu));
                 UNIMPLEMENTED();
             }
         }
@@ -646,7 +669,19 @@ angle::Result FramebufferWgpu::syncState(const gl::Context *context,
         }
     }
 
-    ANGLE_TRY(flushAttachmentUpdates(context, dirtyColorAttachments, dirtyDepthStencilAttachment));
+    // A draw or a clear records the updates staged for the attachments when it starts the render
+    // pass, which does the clears of whole attachments with its load operations
+    // (startNewRenderPass()). The render pass is ended below, so the draw starts a new one. A clear
+    // with a draw records them before it (clearImpl()). A draw or a clear that records nothing,
+    // such as a clear whose scissor intersects no pixel, leaves them staged, and the dirty bits are
+    // consumed. So every other use of an attachment records the updates staged for it itself,
+    // such as readPixels(), blit() and the copies, and doesn't rely on this sync.
+    if (binding != GL_DRAW_FRAMEBUFFER ||
+        (command != gl::Command::Draw && command != gl::Command::Clear))
+    {
+        ANGLE_TRY(
+            flushAttachmentUpdates(context, dirtyColorAttachments, dirtyDepthStencilAttachment));
+    }
 
     // Notify the ContextWgpu to update the pipeline desc or restart the renderpass
     ANGLE_TRY(contextWgpu->onFramebufferChange(this, command));
@@ -711,10 +746,78 @@ angle::Result FramebufferWgpu::flushAttachmentUpdates(const gl::Context *context
     return angle::Result::Continue;
 }
 
+bool FramebufferWgpu::hasAttachmentStagedUpdates() const
+{
+    for (size_t colorIndexGL : mState.getColorAttachmentsMask())
+    {
+        if (mRenderTargetCache.getColorDraw(mState, colorIndexGL)->hasImageStagedUpdates())
+        {
+            return true;
+        }
+    }
+    RenderTargetWgpu *depthStencil = mRenderTargetCache.getDepthStencil();
+    return depthStencil && depthStencil->hasImageStagedUpdates();
+}
+
 angle::Result FramebufferWgpu::startNewRenderPass(ContextWgpu *contextWgpu)
 {
     ANGLE_TRY(contextWgpu->endRenderPass(webgpu::RenderPassClosureReason::NewRenderPass));
-    ANGLE_TRY(contextWgpu->startRenderPass(createRenderPassDesc()));
+
+    webgpu::PackedRenderPassDescriptor newRenderPass = createRenderPassDesc();
+    ANGLE_TRY(flushAttachmentUpdatesForRenderPass(contextWgpu, &newRenderPass));
+    ANGLE_TRY(contextWgpu->startRenderPass(newRenderPass));
+
+    return angle::Result::Continue;
+}
+
+angle::Result FramebufferWgpu::flushAttachmentUpdatesForRenderPass(
+    ContextWgpu *contextWgpu,
+    webgpu::PackedRenderPassDescriptor *renderPassDesc)
+{
+    // Record the updates staged for the attachments before the render pass. When all the updates of
+    // an attachment are clears of the whole attachment, such as its robust resource initialization,
+    // the render pass does the last one with its load operations instead.
+    size_t colorAttachmentIndex = 0;
+    for (size_t colorIndexGL : mState.getColorAttachmentsMask())
+    {
+        RenderTargetWgpu *renderTarget = mRenderTargetCache.getColorDraw(mState, colorIndexGL);
+        std::optional<webgpu::ClearUpdate> loadOpClear;
+        ANGLE_TRY(renderTarget->flushImageStagedUpdatesForRenderPass(
+            contextWgpu, /*renderPassHasDepth=*/false, /*renderPassHasStencil=*/false,
+            &loadOpClear));
+        if (loadOpClear.has_value())
+        {
+            webgpu::PackedRenderPassColorAttachment &colorAttachment =
+                renderPassDesc->colorAttachments[colorAttachmentIndex];
+            colorAttachment.loadOp     = WGPULoadOp_Clear;
+            colorAttachment.clearValue = loadOpClear->clearValues.clearColor;
+        }
+        ++colorAttachmentIndex;
+    }
+    if (RenderTargetWgpu *renderTarget = mRenderTargetCache.getDepthStencil())
+    {
+        // The depth and stencil aspects load separately. An aspect that the clear doesn't clear
+        // keeps its load operation.
+        std::optional<webgpu::ClearUpdate> loadOpClear;
+        ANGLE_TRY(renderTarget->flushImageStagedUpdatesForRenderPass(
+            contextWgpu, mState.hasDepth(), mState.hasStencil(), &loadOpClear));
+
+        ASSERT(renderPassDesc->depthStencilAttachment.has_value());
+        webgpu::PackedRenderPassDepthStencilAttachment &dsAttachment =
+            renderPassDesc->depthStencilAttachment.value();
+        if (loadOpClear.has_value() && loadOpClear->hasDepth)
+        {
+            ASSERT(mState.hasDepth());
+            dsAttachment.depthLoadOp     = WGPULoadOp_Clear;
+            dsAttachment.depthClearValue = loadOpClear->clearValues.depthValue;
+        }
+        if (loadOpClear.has_value() && loadOpClear->hasStencil)
+        {
+            ASSERT(mState.hasStencil());
+            dsAttachment.stencilLoadOp     = WGPULoadOp_Clear;
+            dsAttachment.stencilClearValue = loadOpClear->clearValues.stencilValue;
+        }
+    }
 
     return angle::Result::Continue;
 }

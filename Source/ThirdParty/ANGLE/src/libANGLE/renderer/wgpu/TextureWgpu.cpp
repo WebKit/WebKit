@@ -314,6 +314,9 @@ angle::Result TextureWgpu::copySubImageImpl(const gl::Context *context,
     ANGLE_TRY(prepareImageForCopy(contextWgpu, index, modifiedDestOffset,
                                   gl::Extents(clippedSourceArea.width, clippedSourceArea.height, 1),
                                   colorReadRT->getImage(), &stageCopy));
+    // The copy reads the source after the updates staged for it. The sync of the framebuffer may
+    // have left them staged, as for a draw or a clear that records nothing.
+    ANGLE_TRY(colorReadRT->flushImageStagedUpdates(contextWgpu));
 
     const webgpu::Format &dstFormat = contextWgpu->getFormat(internalFormat.sizedInternalFormat);
     angle::FormatID dstIntendedFormatID = dstFormat.getIntendedFormatID();
@@ -625,7 +628,8 @@ angle::Result TextureWgpu::setStorage(const gl::Context *context,
         const gl::Extents levelSize = ComputeMipSize(size, static_cast<int>(level), type);
         mImage->stageRobustResourceClear(
             gl::ImageIndex::MakeFromType(type, static_cast<GLint>(level)), levelSize,
-            webgpuFormat.getIntendedFormat(), webgpuFormat.getActualImageFormat());
+            webgpuFormat.getIntendedFormat(), webgpuFormat.getActualImageFormat(),
+            webgpu::ImageHelper::Storage::New);
     }
     return angle::Result::Continue;
 }
@@ -995,11 +999,22 @@ angle::Result TextureWgpu::redefineLevel(const gl::Context *context,
     }
 
     // The new definition of the level has no contents yet. Stage its robust resource
-    // initialization. The data of glTexImage* supersedes it.
+    // initialization. The data of glTexImage* supersedes it. The level is in a texture that is
+    // created after this if there is no image, if the image doesn't have the level, or if the
+    // image is released at the next sync because the level is redefined incompatibly.
     if (webgpuFormat.valid())
     {
+        const gl::OwnerImageIndex ownerIndex = mState.toOwnerIndex(index);
+        const gl::OwnerLevel ownerLevel      = ownerIndex.getLevelIndex();
+        const uint32_t face =
+            index.getType() == gl::TextureType::CubeMap ? ownerIndex.getLayerIndex().get() : 0;
+        const gl::LevelIndex level(index.getLevelIndex());
+        const bool isNewStorage = !mImage->isTextureLevelInAllocatedImage(level) ||
+                                  mRedefinedLevels[face].test(ownerLevel.get());
         mImage->stageRobustResourceClear(index, size, webgpuFormat.getIntendedFormat(),
-                                         webgpuFormat.getActualImageFormat());
+                                         webgpuFormat.getActualImageFormat(),
+                                         isNewStorage ? webgpu::ImageHelper::Storage::New
+                                                      : webgpu::ImageHelper::Storage::Reused);
     }
 
     return angle::Result::Continue;

@@ -10,6 +10,7 @@
 #include <stdint.h>
 #include <webgpu/webgpu.h>
 #include <algorithm>
+#include <optional>
 
 #include "libANGLE/Error.h"
 #include "libANGLE/ImageIndex.h"
@@ -119,6 +120,16 @@ class ImageHelper : public angle::Subject
     // render passes of their own.
     angle::Result flushStagedUpdates(ContextWgpu *contextWgpu);
     angle::Result flushSingleLevelUpdates(ContextWgpu *contextWgpu, gl::LevelIndex levelGL);
+    // Records the updates staged for the level `levelGL` before a render pass that draws into its
+    // layer `layer`, like flushSingleLevelUpdates(). If all the updates of that layer are clears
+    // that the render pass can do with its load operations, removes them instead, and returns the
+    // last one in `loadOpClearOut`.
+    angle::Result flushSingleSubresourceStagedUpdates(ContextWgpu *contextWgpu,
+                                                      gl::LevelIndex levelGL,
+                                                      uint32_t layer,
+                                                      bool renderPassHasDepth,
+                                                      bool renderPassHasStencil,
+                                                      std::optional<ClearUpdate> *loadOpClearOut);
 
     WGPUTextureDescriptor createTextureDescriptor(WGPUTextureUsage usage,
                                                   WGPUTextureDimension dimension,
@@ -150,11 +161,18 @@ class ImageHelper : public angle::Subject
     // Stages the clear of EGL_ANGLE_robust_resource_initialization for the subresource `index` of
     // an image of `actualFormat` that implements `intendedFormat`, whose level has the size
     // `glExtents`: depth 1, stencil 0, and color 0 except alpha 1 when only `actualFormat` has
-    // alpha. Each layer is cleared separately.
+    // alpha. Each layer is cleared separately. `storage` tells whether the subresource will be in
+    // a texture that is created after this, which WebGPU fills with zeros.
+    enum class Storage
+    {
+        New,
+        Reused,
+    };
     void stageRobustResourceClear(const gl::ImageIndex &index,
                                   const gl::Extents &glExtents,
                                   const angle::Format &intendedFormat,
-                                  const angle::Format &actualFormat);
+                                  const angle::Format &actualFormat,
+                                  Storage storage);
     // Stages the clear of EGL_ANGLE_robust_resource_initialization for the layer `layer`, or the
     // slice of a 3D texture, of the level `levelGL` of the image, which must exist. Of the aspects
     // of a depth/stencil image, only those of `clearDepth` and `clearStencil` are cleared.
@@ -162,6 +180,15 @@ class ImageHelper : public angle::Subject
                                          uint32_t layer,
                                          bool clearDepth,
                                          bool clearStencil);
+
+    // Removes the updates staged for the layer `layer`, or the slice of a 3D texture, of the level
+    // `levelGL` that a clear of the whole layer overwrites. Of a depth/stencil image, the clear is
+    // of the aspects in `clearDepth` and `clearStencil`.
+    void removeStagedUpdatesSupersededByClearOfLayer(gl::LevelIndex levelGL,
+                                                     uint32_t layer,
+                                                     bool clearDepth,
+                                                     bool clearStencil);
+    bool hasStagedUpdatesInLevel(gl::LevelIndex levelGL) const;
 
     void removeStagedUpdates(gl::LevelIndex levelToRemove);
     void removeSingleSubresourceStagedUpdates(gl::LevelIndex levelToRemove,
@@ -253,8 +280,22 @@ class ImageHelper : public angle::Subject
     // entirely.
     void appendSubresourceUpdate(gl::LevelIndex level, SubresourceUpdate &&update);
     void removeStagedUpdatesSupersededBy(gl::LevelIndex level, const SubresourceUpdate &update);
+    // The layer index and the region of a clear of the layer `layer`, or the slice of a 3D texture,
+    // of the level `levelGL`, which must be in the image.
+    void getLayerClearRegion(gl::LevelIndex levelGL,
+                             uint32_t layer,
+                             uint32_t *layerIndexOut,
+                             gl::Box *boxOut) const;
     // Whether the update's level, layers and region are in the image.
     bool isUpdateInImage(const SubresourceUpdate &update) const;
+    // If all the updates staged for the layer `layer` of the level `levelGL` are clears that a
+    // render pass into the layer can do with its load operations, returns the last one. These are
+    // clears of exactly that layer, not of a 3D texture, of the same aspects, and of aspects that
+    // the render pass has.
+    std::optional<ClearUpdate> getStagedClearForRenderPass(gl::LevelIndex levelGL,
+                                                           uint32_t layer,
+                                                           bool renderPassHasDepth,
+                                                           bool renderPassHasStencil);
     angle::Result encodeClear(ContextWgpu *contextWgpu, const SubresourceUpdate &update);
     std::vector<SubresourceUpdate> *getLevelUpdates(gl::LevelIndex level);
 
