@@ -3547,6 +3547,76 @@ static WebCore::NotificationData roundTripThroughDictionary(const WebCore::Notif
     return result ? *result : WebCore::NotificationData { };
 }
 
+TEST_F(WebPushDTest, ProcessPendingWebPushWorkHandlesClicksAndPushes)
+{
+    for (auto& view : webViews()) {
+        view->subscribe();
+        EXPECT_TRUE(view->hasPushSubscription());
+    }
+
+    for (auto& view : webViews()) {
+        view->injectNotificationClick();
+        view->injectPushMessage(@{ });
+        EXPECT_TRUE(view->processPendingWebPushWorkExpectingMessages(@[ @"Received: notificationclick", @"Received: null data" ]));
+
+        // Everything was consumed: processing again delivers nothing new.
+        view->processPendingWebPushWork();
+        EXPECT_EQ(view->receivedMessageCount(@"Received: notificationclick"), 1u);
+        EXPECT_EQ([view->fetchPushMessages() count], 0u);
+    }
+}
+
+TEST_F(WebPushDTest, ProcessPendingWebPushWorkDoesNotCountShownNotificationsAsSilentWithoutBuiltInNotifications)
+{
+    for (auto& view : webViews())
+        view->subscribe();
+    ASSERT_EQ(subscribedTopicsCount(), webViews().size());
+
+    // Without built-in notifications the app shows notifications itself, so webpushd never sees them.
+    // webpushd must not treat these pushes as silent.
+    for (auto& view : webViews()) {
+        for (unsigned i = 0; i < WebKit::WebPushD::maxSilentPushCount; i++) {
+            view->injectPushMessage(@{ });
+            EXPECT_TRUE(view->processPendingWebPushWorkExpectingMessages(@[ @"Received: null data" ]));
+        }
+    }
+
+    [NSThread sleepForTimeInterval:(WebCore::silentPushTimeoutForTesting.seconds() + 0.5)];
+
+    for (auto& view : webViews())
+        EXPECT_TRUE(view->hasPushSubscription());
+    EXPECT_EQ(subscribedTopicsCount(), webViews().size());
+}
+
+TEST_F(WebPushDBuiltInTest, ProcessPendingWebPushWorkCountsSilentPushes)
+{
+    for (auto& view : webViews()) {
+        view->subscribe();
+        view->disableShowNotifications();
+    }
+    ASSERT_EQ(subscribedTopicsCount(), webViews().size());
+
+    // With built-in notifications, processPendingWebPushWork must fetch pushes one at a time, so webpushd can track
+    // the ones that don't show a notification and unsubscribe after too many of them.
+    size_t unsubscribedCount = 0;
+    for (auto& view : webViews()) {
+        ASSERT_TRUE(view->hasPushSubscription());
+
+        for (unsigned i = 0; i < WebKit::WebPushD::maxSilentPushCount; i++) {
+            view->injectPushMessage(@{ });
+            view->processPendingWebPushWork();
+        }
+
+        bool unsubscribed = TestWebKitAPI::Util::waitFor([&] {
+            return !view->hasPushSubscription();
+        }, 50);
+        ASSERT_TRUE(unsubscribed) << "Timed out waiting for push subscription to be unsubscribed.";
+
+        unsubscribedCount++;
+        ASSERT_EQ(subscribedTopicsCount(), webViews().size() - unsubscribedCount);
+    }
+}
+
 TEST_F(WebPushDTest, NotificationClicksRoundTrippedThroughUserInfoKeepPersistence)
 {
     auto& view = webViews().first();

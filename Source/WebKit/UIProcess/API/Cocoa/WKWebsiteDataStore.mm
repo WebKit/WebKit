@@ -1335,11 +1335,29 @@ struct WKWebsiteData {
     protect(protect(*_websiteDataStore)->networkProcess())->getPendingNotificationClicks(_websiteDataStore->sessionID(), [protectedSelf = retainPtr(self), completionHandler = makeBlockPtr(completionHandler)](Vector<WebCore::NotificationData>&& notifications) mutable {
         RELEASE_LOG(Push, "Processing %zu pending notification clicks", notifications.size());
 
-        Ref aggregator = CallbackAggregator::create(WTF::move(completionHandler));
+        Ref aggregator = CallbackAggregator::create([protectedSelf, completionHandler = WTF::move(completionHandler)] {
+            [protectedSelf _processPendingPushMessagesWithCompletionHandler:completionHandler.get()];
+        });
 
         for (auto& notificationData : borrow(notifications))
             [protectedSelf _processWebCorePersistentNotificationClick:notificationData completionHandler:makeBlockPtr([aggregator](bool) { }).get()];
     });
+}
+
+- (void)_processPendingPushMessagesWithCompletionHandler:(void(^)(void))completionHandler
+{
+#if ENABLE(WEB_PUSH_NOTIFICATIONS)
+    if (protect(*_websiteDataStore)->builtInNotificationsEnabled()) {
+        [self _handleNextPushMessageWithCompletionHandler:completionHandler];
+        return;
+    }
+#endif
+
+    [self _getPendingPushMessages:makeBlockPtr([protectedSelf = retainPtr(self), completionHandler = makeBlockPtr(completionHandler)](NSArray<NSDictionary *> *messages) mutable {
+        Ref aggregator = CallbackAggregator::create(WTF::move(completionHandler));
+        for (NSDictionary *message in messages)
+            [protectedSelf _processPushMessage:message completionHandler:makeBlockPtr([aggregator](bool) { }).get()];
+    }).get()];
 }
 
 - (void)_processWebCorePersistentNotificationClick:(const WebCore::NotificationData&)constNotificationData completionHandler:(void(^)(bool))completionHandler
