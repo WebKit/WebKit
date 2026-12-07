@@ -45,6 +45,11 @@ public:
     void update();
 
 private:
+    void notifyTextManipulationController();
+    void invalidateRenderingDependentRegions();
+#if !PLATFORM(IOS_FAMILY)
+    void scheduleCursorUpdate();
+#endif
     void updateImageClients();
 
     template<typename FillLayers> void updateFillImages(const FillLayers* oldLayers, const FillLayers* newLayers);
