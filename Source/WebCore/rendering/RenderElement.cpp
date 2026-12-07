@@ -959,16 +959,8 @@ void RenderElement::styleDidChange(Style::Difference diff, const Style::Computed
 {
     CheckedRef newStyle = style();
 
-    SVGRenderSupport::styleChanged(*this, oldStyle);
-
     if (isDocumentElementRenderer() || isBody())
         protect(view().frameView())->updateExtendBackgroundIfNecessary();
-
-    if (diff >= Style::DifferenceResult::Repaint) {
-        updateReferencedSVGResources();
-        if (oldStyle && diff <= Style::DifferenceResult::RepaintLayer)
-            repaintClientsOfReferencedSVGResources();
-    }
 
     if (!parent())
         return;

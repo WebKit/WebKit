@@ -56,6 +56,7 @@
 #include "RenderObjectInlines.h"
 #include "RenderObjectNode.h"
 #include "RenderView.h"
+#include "SVGRenderSupport.h"
 #include "ScrollAnchoringController.h"
 #include "Settings.h"
 #include "StyleComputedStyle+GettersInlines.h"
@@ -229,6 +230,7 @@ void StyleChangeInvalidation::invalidateBeforeChange(const Style::ComputedStyle&
 void StyleChangeInvalidation::invalidateAfterChange(const Style::ComputedStyle* oldStyle)
 {
     updateRegistrations(oldStyle);
+    invalidateSVGResources(oldStyle);
     invalidateQuotesAndCounters(oldStyle);
     invalidateScrollAnchoring(oldStyle);
     invalidateAncestorBackgroundObscuration();
@@ -375,6 +377,36 @@ void StyleChangeInvalidation::updateRegistrations(const Style::ComputedStyle* ol
             renderView->frameView().clearCachedHasAnchorPositionedViewportConstrainedObjects();
     };
     updateBoxRegistrations();
+}
+
+void StyleChangeInvalidation::invalidateSVGResources(const Style::ComputedStyle* oldStyle)
+{
+    CheckedRef renderer = m_renderer;
+    CheckedRef newStyle = renderer->style();
+
+    SVGRenderSupport::styleChanged(renderer, oldStyle);
+
+    auto updateReferencedSVGResources = [&] {
+        if (m_diff < Style::DifferenceResult::Repaint)
+            return;
+        renderer->updateReferencedSVGResources();
+        if (oldStyle && m_diff <= Style::DifferenceResult::RepaintLayer)
+            renderer->repaintClientsOfReferencedSVGResources();
+    };
+    updateReferencedSVGResources();
+
+    auto invalidatePaintServerCache = [&] {
+        CheckedPtr layerModelObject = dynamicDowncast<RenderLayerModelObject>(renderer);
+        if (!layerModelObject)
+            return;
+        // Drop the cached paint-server resolution only when fill/stroke actually changed. SVG animation
+        // restyles the element every frame (e.g. the transform presentation attribute) without touching
+        // fill/stroke, and the cache must survive those to be worthwhile.
+        if (oldStyle && oldStyle->fill() == newStyle->fill() && oldStyle->stroke() == newStyle->stroke())
+            return;
+        layerModelObject->invalidateSVGPaintServerCache();
+    };
+    invalidatePaintServerCache();
 }
 
 void StyleChangeInvalidation::invalidateQuotesAndCounters(const Style::ComputedStyle* oldStyle)
