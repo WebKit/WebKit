@@ -401,6 +401,8 @@ public:
     String effectiveHandleForWebFrameProxy(const WebFrameProxy&);
 #if ENABLE(WEBDRIVER_BIDI)
     HashSet<String> bidiSubscriptionScopeForFrame(const WebFrameProxy&) const;
+    bool isInitialAboutBlankNavigation(const WebFrameProxy&, std::optional<WebCore::NavigationIdentifier>) const;
+    bool takeInitialAboutBlankNavigation(const WebFrameProxy&, std::optional<WebCore::NavigationIdentifier>);
 #endif
     String handleForWebFrameID(std::optional<WebCore::FrameIdentifier>);
     String handleForWebPageProxy(const WebPageProxy&);
@@ -613,6 +615,10 @@ private:
         { }
     };
     Vector<Ref<BidiPendingNavigation>> m_bidiPendingNavigations;
+    HashMap<WebPageProxyIdentifier, WebCore::NavigationIdentifier> m_initialAboutBlankNavigationPerPage;
+    // Loads that a command of this session started, from the call that starts each one until its navigation starts
+    // or is destroyed. A navigation to a fragment does neither, so its id stays here for as long as the session does.
+    HashSet<WebCore::NavigationIdentifier> m_navigationsStartedBySession;
     void recordNavigationIDForPendingBidiNavigation(const WebFrameProxy&, std::optional<WebCore::NavigationIdentifier>);
 
     // The id of the navigation that created each frame's document, which is empty when the commit did not have one.

@@ -212,7 +212,7 @@
                 "expected": {"gtk": {"status": ["FAIL"], "bug": "webkit.org/b/288335"}, "wpe": {"status": ["FAIL"], "bug": "webkit.org/b/303207"}}
             },
             "test_add_event_handler_dom_content_loaded": {
-                "expected": {"gtk": {"status": ["FAIL"], "bug": "webkit.org/b/302058"}, "wpe": {"status": ["PASS", "FAIL"], "bug": "webkit.org/b/302058"}}
+                "expected": {"all": {"status": ["PASS"]}}
             },
             "test_add_event_handler_download_will_begin": {
                 "expected": {"all": {"status": ["FAIL"], "bug": "webkit.org/b/288338"}}
@@ -224,7 +224,7 @@
                 "expected": {"all": {"status": ["PASS"]}}
             },
             "test_add_event_handler_load": {
-                "expected": {"gtk": {"status": ["FAIL"], "bug": "webkit.org/b/302058"}, "wpe": {"status": ["PASS", "FAIL"], "bug": "webkit.org/b/302058"}}
+                "expected": {"all": {"status": ["PASS"]}}
             },
             "test_add_event_handler_navigation_committed": {
                 "expected": {"wpe": {"status": ["FAIL"], "bug": "webkit.org/b/287934"}}
@@ -233,7 +233,7 @@
                 "expected": {"all": {"status": ["FAIL"], "bug": "webkit.org/b/287933"}}
             },
             "test_add_event_handler_navigation_started": {
-                "expected": {"all": {"status": ["FAIL"], "bug": "webkit.org/b/288342"}}
+                "expected": {"all": {"status": ["PASS"]}}
             },
             "test_add_event_handler_user_prompt_closed": {
                 "expected": {"gtk": {"status": ["FAIL"], "bug": "webkit.org/b/288343"}, "wpe": {"status": ["FAIL"], "bug": "webkit.org/b/288343"}}
@@ -2477,6 +2477,16 @@
             }
         }
     },
+    "imported/w3c/webdriver/tests/bidi/browsing_context/create/navigation_events.py": {
+        "subtests": {
+            "test_new_context_navigates_itself_to_about_blank[tab]": {
+                "expected": {"mac": {"status": ["FAIL"], "note": "A navigation to about:blank that the initial empty document starts itself is taken for the load that creates the context"}}
+            },
+            "test_new_context_navigates_itself_to_about_blank[window]": {
+                "expected": {"mac": {"status": ["FAIL"], "note": "A navigation to about:blank that the initial empty document starts itself is taken for the load that creates the context"}}
+            }
+        }
+    },
     "imported/w3c/webdriver/tests/bidi/browsing_context/create/reference_context.py": {
         "subtests": {
             "test_reference_context[tab]": {
@@ -2552,10 +2562,10 @@
                 "expected": { "all": { "status": ["PASS"]}}
             },
             "test_new_context_not_emitted[tab]": {
-                "expected": {"mac": {"status": ["PASS"]},  "all": { "status": ["FAIL"], "bug": "webkit.org/b/302058"}}
+                "expected": {"all": {"status": ["PASS"]}}
             },
             "test_new_context_not_emitted[window]": {
-                "expected": {"mac": {"status": ["PASS"]},  "all": { "status": ["FAIL"], "bug": "webkit.org/b/302058"}}
+                "expected": {"all": {"status": ["PASS"]}}
             },
             "test_document_write[None]": {
                 "expected": {"mac": {"status": ["PASS"]}, "glib": {"status": ["PASS"]}}
@@ -2751,10 +2761,10 @@
                 "expected": {"all": {"status": ["PASS"]}}
             },
             "test_new_context_not_emitted[tab]": {
-                "expected": {"glib": {"status": ["FAIL"], "bug": "webkit.org/b/302058"}}
+                "expected": {"all": {"status": ["PASS"]}}
             },
             "test_new_context_not_emitted[window]": {
-                "expected": {"glib": {"status": ["FAIL"], "bug": "webkit.org/b/302058"}}
+                "expected": {"all": {"status": ["PASS"]}}
             }
         }
     },
@@ -3046,19 +3056,19 @@
                 "expected": { "all": { "status": ["PASS"]}}
             },
             "test_new_context[tab]": {
-                "expected": {"mac": {"status": ["PASS"]},  "all": { "status": ["FAIL"], "bug": "webkit.org/b/302058"}}
+                "expected": {"all": {"status": ["PASS"]}}
             },
             "test_new_context[window]": {
-                "expected": {"mac": {"status": ["PASS"]},  "all": { "status": ["FAIL"], "bug": "webkit.org/b/302058"}}
+                "expected": {"all": {"status": ["PASS"]}}
             },
             "test_window_open_with_about_blank[]": {
                 "expected": { "wpe": { "status": ["PASS"], "bug": "webkit.org/b/287929"}}
             },
             "test_window_open_with_about_blank[about:blank]": {
-                "expected": { "wpe": { "status": ["PASS"], "bug": "webkit.org/b/287929"}}
+                "expected": {"all": {"status": ["PASS"]}}
             },
             "test_window_open_with_about_blank[about:blank?test]": {
-                "expected": { "wpe": { "status": ["PASS"], "bug": "webkit.org/b/287929"}}
+                "expected": {"all": {"status": ["PASS"]}}
             },
             "test_subscribe": {
                 "expected": {"all": {"status": ["PASS"]}}
@@ -3113,19 +3123,19 @@
                 "expected": { "all": { "status": ["PASS"], "bug": "webkit.org/b/287929"}}
             },
             "test_new_context[tab]": {
-                "expected": {"mac": {"status": ["PASS"]},  "all": { "status": ["FAIL"], "bug": "webkit.org/b/302058"}}
+                "expected": {"all": {"status": ["PASS"]}}
             },
             "test_new_context[window]": {
-                "expected": {"mac": {"status": ["PASS"]},  "all": { "status": ["FAIL"], "bug": "webkit.org/b/302058"}}
+                "expected": {"all": {"status": ["PASS"]}}
             },
             "test_window_open_with_about_blank[]": {
                 "expected": { "wpe": { "status": ["PASS"], "bug": "webkit.org/b/287929"}}
             },
             "test_window_open_with_about_blank[about:blank]": {
-                "expected": { "wpe": { "status": ["PASS"], "bug": "webkit.org/b/287929"}}
+                "expected": {"all": {"status": ["PASS"]}}
             },
             "test_window_open_with_about_blank[about:blank?test]": {
-                "expected": { "wpe": { "status": ["PASS"], "bug": "webkit.org/b/287929"}}
+                "expected": {"all": {"status": ["PASS"]}}
             },
             "test_window_open_with_url": {
                 "expected": {"mac": {"status": ["PASS"]}, "glib": { "status": ["TIMEOUT"], "bug": "webkit.org/b/287934"}}
