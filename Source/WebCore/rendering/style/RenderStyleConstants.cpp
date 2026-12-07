@@ -906,6 +906,16 @@ TextStream& operator<<(TextStream& ts, OverflowWrap overflowWrap)
     return ts;
 }
 
+TextStream& operator<<(TextStream& ts, PageOrientation pageOrientation)
+{
+    switch (pageOrientation) {
+    case PageOrientation::Upright: ts << "upright"_s; break;
+    case PageOrientation::RotateLeft: ts << "rotate-left"_s; break;
+    case PageOrientation::RotateRight: ts << "rotate-right"_s; break;
+    }
+    return ts;
+}
+
 TextStream& operator<<(TextStream& ts, PointerEvents pointerEvents)
 {
     switch (pointerEvents) {

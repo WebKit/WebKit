@@ -573,4 +573,9 @@ inline const PageSize& ComputedStyleBase::pageSize() const
     return m_nonInheritedData->rareData->pageSize;
 }
 
+inline PageOrientation ComputedStyleBase::pageOrientation() const
+{
+    return static_cast<PageOrientation>(m_nonInheritedData->rareData->pageOrientation);
+}
+
 } // namespace WebCore::Style

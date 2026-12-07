@@ -445,6 +445,11 @@ inline void ComputedStyleBase::setPageSize(PageSize&& pageSize)
     SET_NESTED(m_nonInheritedData, rareData, pageSize, WTF::move(pageSize));
 }
 
+inline void ComputedStyleBase::setPageOrientation(PageOrientation pageOrientation)
+{
+    SET_NESTED(m_nonInheritedData, rareData, pageOrientation, static_cast<unsigned>(pageOrientation));
+}
+
 } // namespace WebCore::Style
 
 #undef SET
