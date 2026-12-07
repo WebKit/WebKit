@@ -708,6 +708,17 @@ AutomaticallyForceEnableScrollingIfNeededToRevealUI:
   status: embedder
   defaultValue: true
 
+AwaitDictionaryEnabled:
+  type: bool
+  status: testable
+  category: javascript
+  humanReadableName: "Await Dictionary"
+  humanReadableDescription: "Expose the Promise.allKeyed and Promise.allSettledKeyed methods."
+  jscOptionName: useAwaitDictionary
+  sharedPreferenceForWebProcess: true
+  excludeFrom: [ WebKitLegacy, WebCore ]
+  defaultValue: false
+
 AzimuthAngleEnabled:
   type: bool
   status: stable
