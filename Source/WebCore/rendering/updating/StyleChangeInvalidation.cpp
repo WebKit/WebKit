@@ -38,6 +38,7 @@
 #include "LocalFrame.h"
 #include "LocalFrameViewInlines.h"
 #include "LocalFrameViewLayoutContext.h"
+#include "Logging.h"
 #include "Page.h"
 #include "RenderBlockFlow.h"
 #include "RenderBox.h"
@@ -49,13 +50,16 @@
 #include "RenderLayer.h"
 #include "RenderLayerCompositor.h"
 #include "RenderLayerModelObject.h"
+#include "RenderLayerScrollableArea.h"
 #include "RenderListItem.h"
 #include "RenderObjectDocument.h"
 #include "RenderObjectInlines.h"
 #include "RenderObjectNode.h"
 #include "RenderView.h"
+#include "ScrollAnchoringController.h"
 #include "Settings.h"
 #include "StyleComputedStyle+GettersInlines.h"
+#include "StyleContainmentChecker.h"
 #include "StyleFillLayers.h"
 #include "StyleImage.h"
 #include "StyleShapeOutside.h"
@@ -225,6 +229,9 @@ void StyleChangeInvalidation::invalidateBeforeChange(const Style::ComputedStyle&
 void StyleChangeInvalidation::invalidateAfterChange(const Style::ComputedStyle* oldStyle)
 {
     updateRegistrations(oldStyle);
+    invalidateQuotesAndCounters(oldStyle);
+    invalidateScrollAnchoring(oldStyle);
+    invalidateAncestorBackgroundObscuration();
     notifyAccessibilityOfInertOrVisibilityChange(oldStyle);
     notifyTextManipulationController();
     invalidateRenderingDependentRegions(oldStyle);
@@ -368,6 +375,85 @@ void StyleChangeInvalidation::updateRegistrations(const Style::ComputedStyle* ol
             renderView->frameView().clearCachedHasAnchorPositionedViewportConstrainedObjects();
     };
     updateBoxRegistrations();
+}
+
+void StyleChangeInvalidation::invalidateQuotesAndCounters(const Style::ComputedStyle* oldStyle)
+{
+    CheckedRef renderer = m_renderer;
+    RefPtr element = renderer->element();
+    if (!oldStyle || !element || !renderer->parent())
+        return;
+    // When effective style containment changes, quote and counter scoping
+    // boundaries change, so all quotes and the counter tree need to be recalculated.
+    if (Style::ContainmentChecker { *oldStyle, *element }.shouldApplyStyleContainment() == renderer->shouldApplyStyleContainment())
+        return;
+    CheckedRef view = renderer->view();
+    view->setHasQuotesNeedingUpdate(true);
+    view->setHasCounterTreeNeedingUpdate(true);
+}
+
+void StyleChangeInvalidation::invalidateScrollAnchoring(const Style::ComputedStyle* oldStyle)
+{
+    CheckedRef renderer = m_renderer;
+    if (!renderer->parent() || !renderer->settings().cssScrollAnchoringEnabled())
+        return;
+
+    auto isLayoutDiff = [](Style::Difference diff) {
+        switch (diff.result) {
+        case Style::DifferenceResult::Equal:
+        case Style::DifferenceResult::Repaint:
+        case Style::DifferenceResult::RepaintIfText:
+        case Style::DifferenceResult::RepaintLayer:
+        case Style::DifferenceResult::NewStyle:
+            return false;
+        case Style::DifferenceResult::Overflow:
+        case Style::DifferenceResult::RecompositeLayer:
+            return diff.contextSensitiveProperties.contains(Style::DifferenceContextSensitiveProperty::Transform);
+        case Style::DifferenceResult::LayoutOutOfFlowMovementOnly:
+        case Style::DifferenceResult::OverflowAndOutOfFlowMovement:
+        case Style::DifferenceResult::Layout:
+            return true;
+        }
+        return false;
+    };
+    CheckedRef newStyle = renderer->style();
+    if (!isLayoutDiff(m_diff) || !newStyle->scrollAnchoringSuppressionStyleDidChange(oldStyle))
+        return;
+
+    auto findNearestScrollAnchoringController = [](const RenderElement& renderer) -> CheckedPtr<ScrollAnchoringController> {
+        // At this point we can't find the appropriate enclosing ScrollAnchoringController, because we haven't done layout.
+        // We will, however, have created a ScrollAnchoringController for potentially scrollable ancestors, so store
+        // the bit there. It will be propagated later. FIXME: Propagation not implemented yet.
+        // Note that this doesn't do a containing block walk; the spec talks about "element within the scrollable element".
+        for (CheckedPtr ancestor = renderer.parent(); ancestor; ancestor = ancestor->parent()) {
+            if (ancestor->hasLayer()) {
+                if (CheckedPtr scrollableArea = downcast<RenderLayerModelObject>(*ancestor).layer()->scrollableArea()) {
+                    if (CheckedPtr controller = scrollableArea->scrollAnchoringController())
+                        return controller;
+                }
+            }
+        }
+        return protect(renderer.view().frameView())->scrollAnchoringController();
+    };
+
+    // https://drafts.csswg.org/css-scroll-anchoring/#suppression-triggers
+    // Any change to the computed value of the position property...
+    if (newStyle->outOfFlowPositionStyleDidChange(oldStyle)) {
+        if (CheckedPtr controller = findNearestScrollAnchoringController(renderer))
+            controller->notifyChildHadSuppressingStyleChange(renderer);
+    }
+
+    LOG_WITH_STREAM(ScrollAnchoring, stream << "StyleChangeInvalidation::invalidateScrollAnchoring: scroll anchoring suppression style change on " << renderer.get());
+    renderer->setScrollAnchoringSuppressionStyleChanged(true);
+}
+
+void StyleChangeInvalidation::invalidateAncestorBackgroundObscuration()
+{
+    // Our opaqueness might have changed without triggering layout.
+    if (m_diff < Style::DifferenceResult::Repaint || m_diff > Style::DifferenceResult::RepaintLayer)
+        return;
+    if (CheckedPtr box = dynamicDowncast<RenderBox>(m_renderer))
+        box->invalidateAncestorBackgroundObscurationStatus();
 }
 
 void StyleChangeInvalidation::notifyAccessibilityOfInertOrVisibilityChange(const Style::ComputedStyle* oldStyle)

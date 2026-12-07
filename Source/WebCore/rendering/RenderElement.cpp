@@ -973,16 +973,6 @@ void RenderElement::styleDidChange(Style::Difference diff, const Style::Computed
     if (!parent())
         return;
 
-    // When effective style containment changes, quote and counter scoping
-    // boundaries change, so all quotes and the counter tree need to be recalculated.
-    if (oldStyle && element()) {
-        bool oldAppliesStyleContainment = Style::ContainmentChecker { *oldStyle, *element() }.shouldApplyStyleContainment();
-        if (oldAppliesStyleContainment != shouldApplyStyleContainment()) {
-            view().setHasQuotesNeedingUpdate(true);
-            view().setHasCounterTreeNeedingUpdate(true);
-        }
-    }
-
     if (diff == Style::DifferenceResult::Layout || diff == Style::DifferenceResult::Overflow) {
         RenderCounter::rendererStyleChanged(*this, oldStyle, newStyle);
 
@@ -1011,53 +1001,6 @@ void RenderElement::styleDidChange(Style::Difference diff, const Style::Computed
     if (hasOutlineAuto != hadOutlineAuto) {
         updateOutlineAutoAncestor(hasOutlineAuto);
         issueRepaintForOutlineAuto(hasOutlineAuto ? usedStyle().outlineSize() : Style::effectiveOutlineSize(*oldStyle, oldStyle->usedZoomForLength(), document().deviceScaleFactor()));
-    }
-
-    auto isLayoutDiff = [](Style::Difference diff) {
-        switch (diff.result) {
-        case Style::DifferenceResult::Equal:
-        case Style::DifferenceResult::Repaint:
-        case Style::DifferenceResult::RepaintIfText:
-        case Style::DifferenceResult::RepaintLayer:
-        case Style::DifferenceResult::NewStyle:
-            return false;
-        case Style::DifferenceResult::Overflow:
-        case Style::DifferenceResult::RecompositeLayer:
-            return diff.contextSensitiveProperties.contains(Style::DifferenceContextSensitiveProperty::Transform);
-        case Style::DifferenceResult::LayoutOutOfFlowMovementOnly:
-        case Style::DifferenceResult::OverflowAndOutOfFlowMovement:
-        case Style::DifferenceResult::Layout:
-            return true;
-        }
-        return false;
-    };
-
-    if (settings().cssScrollAnchoringEnabled() && isLayoutDiff(diff) && newStyle->scrollAnchoringSuppressionStyleDidChange(oldStyle)) {
-        auto findNearestScrollAnchoringController = [](const RenderElement& renderer) -> CheckedPtr<ScrollAnchoringController> {
-            // At this point we can't find the appropriate enclosing ScrollAnchoringController, because we haven't done layout.
-            // We will, however, have created a ScrollAnchoringController for potentially scrollable ancestors, so store
-            // the bit there. It will be propagated later. FIXME: Propagation not implemented yet.
-            // Note that this doesn't do a containing block walk; the spec talks about "element within the scrollable element".
-            for (CheckedPtr ancestor = renderer.parent(); ancestor; ancestor = ancestor->parent()) {
-                if (ancestor->hasLayer()) {
-                    if (CheckedPtr scrollableArea = downcast<RenderLayerModelObject>(*ancestor).layer()->scrollableArea()) {
-                        if (CheckedPtr controller = scrollableArea->scrollAnchoringController())
-                            return controller;
-                    }
-                }
-            }
-            return protect(renderer.view().frameView())->scrollAnchoringController();
-        };
-
-        // https://drafts.csswg.org/css-scroll-anchoring/#suppression-triggers
-        // Any change to the computed value of the position property...
-        if (style().outOfFlowPositionStyleDidChange(oldStyle)) {
-            if (CheckedPtr controller = findNearestScrollAnchoringController(*this))
-                controller->notifyChildHadSuppressingStyleChange(*this);
-        }
-
-        LOG_WITH_STREAM(ScrollAnchoring, stream << "RenderElement::styleDidChange: scroll anchoring suppression style change on " << *this);
-        setScrollAnchoringSuppressionStyleChanged(true);
     }
 }
 
