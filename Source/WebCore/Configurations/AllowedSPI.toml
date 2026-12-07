@@ -1,6 +1,52 @@
 # SPI used by WebCore on iOS.
 # More info: https://github.com/WebKit/WebKit/wiki/Using-SPI-on-Apple-platforms
 
+# CoreText SPI used for text shaping and glyph lookup, because WebKit uses
+# CoreText for shaping. Other engines shape text with HarfBuzz and read font
+# tables with CTFontCopyTable.
+[[not-web-essential]]
+request = "rdar://194459911"
+symbols = [
+    "CTFontCopyColorGlyphCoverage",
+    "CTFontCopyGlyphCoverageForFeature",
+    "CTFontGetGlyphsForCharacterRange",
+    "CTFontGetSbixImageSizeForGlyphAndContentsScale",
+    "CTFontGetVerticalGlyphsForCharacters",
+    "CTFontShapeGlyphs",
+    "CTLineCreateWithUniCharProvider",
+    "CTParagraphStyleSetCompositionLanguage",
+    "CTRunGetInitialAdvance",
+    "CTTypesetterCreateWithUniCharProviderAndOptions",
+]
+
+# CoreText SPI used for system UI fonts, Dynamic Type text styles and font
+# identification. Public API can replace it: CTFontCreateUIFontForLanguage,
+# UIFontDescriptor / UIFont text style API, font names (system UI fonts begin
+# with "."), CTFontDescriptorCreateWithNameAndSize and CTFontCopyTable.
+[[temporary-usage]]
+request = "rdar://194460435"
+cleanup = "rdar://194460440"
+symbols = [
+    "CTFontDescriptorCreateForUIType",
+    "CTFontDescriptorCreateLastResort",
+    "CTFontDescriptorCreateWithTextStyle",
+    "CTFontDescriptorCreateWithTextStyleAndAttributes",
+    "CTFontDescriptorGetTextStyleSize",
+    "CTFontDescriptorIsSystemUIFont",
+    "CTFontGetPhysicalSymbolicTraits",
+    "CTFontIsAppleColorEmoji",
+    "CTFontIsSystemUIFont",
+]
+
+# Used to load web fonts with CoreText's memory-safe font parsing. Other engines
+# can use the public CTFontManagerCreateFontDescriptorFromData after sanitizing
+# web fonts themselves.
+[[not-web-essential]]
+request = "rdar://194460785"
+symbols = [
+    "CTFontManagerCreateMemorySafeFontDescriptorFromData",
+]
+
 [[temporary-usage]]
 request = "rdar://141698311"
 cleanup = "rdar://157890302"
