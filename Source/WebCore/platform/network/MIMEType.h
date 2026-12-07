@@ -45,11 +45,11 @@ public:
     WEBCORE_EXPORT static std::optional<MIMEType> parse(StringView);
 
     const String& essence() const LIFETIME_BOUND { return m_essence; }
-    WEBCORE_EXPORT String charset() const;
+    WEBCORE_EXPORT const String& charset() const LIFETIME_BOUND;
     WEBCORE_EXPORT void setCharset(String&&);
     WEBCORE_EXPORT Vector<String> codecs() const;
 
-    WEBCORE_EXPORT String parameter(StringView) const;
+    WEBCORE_EXPORT const String& parameter(StringView) const LIFETIME_BOUND;
     size_t parameterCount() const { return m_parameters.size(); }
     std::span<const KeyValuePair<String, String>> parameters() const LIFETIME_BOUND { return m_parameters.span(); }
 

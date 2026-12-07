@@ -220,7 +220,7 @@ MIMEType::MIMEType(String&& essence, Parameters&& parameters)
 {
 }
 
-String MIMEType::charset() const
+const String& MIMEType::charset() const
 {
     return parameter("charset"_s);
 }
@@ -239,19 +239,18 @@ void MIMEType::setCharset(String&& charset)
 Vector<String> MIMEType::codecs() const
 {
     Vector<String> result;
-    auto codecsParameter = parameter("codecs"_s);
-    for (auto codec : StringView { codecsParameter }.split(','))
+    for (auto codec : StringView { parameter("codecs"_s) }.split(','))
         result.append(codec.trim(isASCIIWhitespace<char16_t>).toString());
     return result;
 }
 
-String MIMEType::parameter(StringView name) const
+const String& MIMEType::parameter(StringView name) const
 {
     for (auto& [key, value] : m_parameters) {
         if (key == name)
             return value;
     }
-    return { };
+    return nullString();
 }
 
 void MIMEType::setEssence(StringView essence)
