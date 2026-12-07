@@ -238,6 +238,7 @@ WK_CLASS_AVAILABLE(macos(WK_MAC_TBA))
 @property (nonatomic, readonly, copy) NSString *_processAssertionTypeForTesting;
 - (NSString *)_processAssertionTypeForTestingInProcess:(pid_t)processIdentifier;
 @property (nonatomic, readonly) BOOL _hasDropNearSuspendedAssertionTimerForTesting;
+- (void)_forceWebProcessToTaskSuspendForTesting:(pid_t)processIdentifier;
 - (void)_setJetsamBoostEnabledForTesting:(BOOL)enabled;
 
 - (void)_doAfterProcessingAllPendingMouseEvents:(dispatch_block_t)action;

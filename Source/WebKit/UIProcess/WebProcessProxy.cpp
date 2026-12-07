@@ -2914,6 +2914,33 @@ void WebProcessProxy::didExceedMemoryFootprintThreshold(uint64_t footprint)
     dataStore->client().didExceedMemoryFootprintThreshold(footprint, domain, pageCount(), activeTime, throttler().currentState() == ProcessThrottleState::Foreground, wasPrivateRelayed ? WebCore::WasPrivateRelayed::Yes : WebCore::WasPrivateRelayed::No, hasAllowedToRunInTheBackgroundActivity ? WebsiteDataStoreClient::CanSuspend::No : WebsiteDataStoreClient::CanSuspend::Yes);
 }
 
+void WebProcessProxy::didInvalidateAllActivities()
+{
+    if (m_hasPendingActivityLoss)
+        return;
+    m_hasPendingActivityLoss = true;
+
+    // Defer to the next run loop turn to stay off ProcessThrottler / ProcessAssertion invalidation
+    // stacks.
+    RunLoop::mainSingleton().dispatch([weakThis = WeakPtr { *this }] {
+        RefPtr protectedThis = weakThis;
+        if (!protectedThis)
+            return;
+        protectedThis->m_hasPendingActivityLoss = false;
+
+        // If the process exited, handle termination instead of propagating the loss to the page's
+        // other processes.
+        if (protectedThis->wasTerminated()) {
+            protectedThis->detectAndHandleTermination();
+            return;
+        }
+
+        WEBPROCESSPROXY_RELEASE_LOG_WITH_THIS(ProcessSuspension, protectedThis, "didInvalidateAllActivities: Invalidating the activities of the pages of this process");
+        for (Ref page : protectedThis->pages())
+            page->processDidLoseActivities(*protectedThis);
+    });
+}
+
 void WebProcessProxy::didExceedCPULimit()
 {
     Ref protectedThis { *this };

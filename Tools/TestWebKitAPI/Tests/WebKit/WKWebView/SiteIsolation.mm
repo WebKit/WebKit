@@ -25877,6 +25877,116 @@ TEST(SiteIsolation, PageLoadActivityMovesToNewProcessOnSwap)
     EXPECT_WK_STREQ("background", [webView _processAssertionTypeForTesting]);
     [webView stopLoading];
 }
+
+TEST(SiteIsolation, HidingViewDropsVisibleActivityAfterIFrameProcessActivitiesAreInvalidated)
+{
+    // dropVisibleActivity() takes a foreground activity on machines with 4 or fewer cores.
+    if (NSProcessInfo.processInfo.processorCount <= 4)
+        return;
+
+    HTTPServer server({
+        { "/example"_s, { "<iframe src='https://webkit.org/iframe'></iframe>"_s } },
+        { "/iframe"_s, { "hi"_s } }
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(server, CGRectMake(0, 0, 800, 600));
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/example"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+
+    pid_t iframeProcess = [webView firstChildFrame]._processIdentifier;
+    EXPECT_NE(iframeProcess, [webView _webProcessIdentifier]);
+    EXPECT_TRUE(Util::waitFor([&] {
+        return [[webView _processAssertionTypeForTesting] isEqualToString:@"foreground"]
+            && [[webView _processAssertionTypeForTestingInProcess:iframeProcess] isEqualToString:@"foreground"];
+    }));
+
+    [webView _forceWebProcessToTaskSuspendForTesting:iframeProcess];
+    EXPECT_TRUE(Util::waitFor([&] {
+        return [[webView _processAssertionTypeForTesting] isEqualToString:@"foreground"]
+            && [[webView _processAssertionTypeForTestingInProcess:iframeProcess] isEqualToString:@"foreground"];
+    }));
+
+    [webView removeFromSuperview];
+    EXPECT_TRUE(Util::waitFor([&] {
+        return [[webView _processAssertionTypeForTesting] isEqualToString:@"background"]
+            && [[webView _processAssertionTypeForTestingInProcess:iframeProcess] isEqualToString:@"background"];
+    }));
+}
+
+TEST(SiteIsolation, HiddenPageLosesBackgroundActivityWhenIFrameProcessActivitiesAreInvalidated)
+{
+    HTTPServer server({
+        { "/example"_s, { "<title>first</title><iframe src='https://webkit.org/iframe'></iframe>"_s } },
+        { "/iframe"_s, { "hi"_s } }
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegateWithoutSharedProcess(server, CGRectMake(0, 0, 800, 600));
+    [webView setHidden:YES];
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/example"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+
+    pid_t iframeProcess = [webView firstChildFrame]._processIdentifier;
+    EXPECT_NE(iframeProcess, [webView _webProcessIdentifier]);
+    EXPECT_TRUE(Util::waitFor([&] {
+        return ![webView _processAssertionTypeForTestingInProcess:iframeProcess];
+    }));
+
+    unsigned titleCount = 0;
+    EXPECT_TRUE(Util::waitFor([&] {
+        if ([[webView _processAssertionTypeForTestingInProcess:iframeProcess] isEqualToString:@"background"])
+            return true;
+        [webView _evaluateJavaScriptWithoutUserGesture:[NSString stringWithFormat:@"document.title = 'title-%u'", ++titleCount] completionHandler:nil];
+        return false;
+    }));
+    EXPECT_WK_STREQ("background", [webView _processAssertionTypeForTesting]);
+
+    [webView _forceWebProcessToTaskSuspendForTesting:iframeProcess];
+    EXPECT_TRUE(Util::waitFor([&] {
+        return ![[webView _processAssertionTypeForTesting] isEqualToString:@"background"];
+    }));
+}
+
+TEST(SiteIsolation, IFrameProcessExitDoesNotInvalidatePageActivityGroups)
+{
+    HTTPServer server({
+        { "/example"_s, { "<title>first</title><iframe src='https://webkit.org/iframe'></iframe>"_s } },
+        { "/iframe"_s, { "hi"_s } }
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegateWithoutSharedProcess(server, CGRectMake(0, 0, 800, 600));
+    [webView setHidden:YES];
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/example"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+
+    pid_t iframeProcess = [webView firstChildFrame]._processIdentifier;
+    EXPECT_NE(iframeProcess, [webView _webProcessIdentifier]);
+    EXPECT_TRUE(Util::waitFor([&] {
+        return ![webView _processAssertionTypeForTestingInProcess:iframeProcess];
+    }));
+
+    unsigned titleCount = 0;
+    EXPECT_TRUE(Util::waitFor([&] {
+        if ([[webView _processAssertionTypeForTestingInProcess:iframeProcess] isEqualToString:@"background"])
+            return true;
+        [webView _evaluateJavaScriptWithoutUserGesture:[NSString stringWithFormat:@"document.title = 'title-%u'", ++titleCount] completionHandler:nil];
+        return false;
+    }));
+    EXPECT_WK_STREQ("background", [webView _processAssertionTypeForTesting]);
+
+    __block bool iframeProcessTerminated = false;
+    navigationDelegate.get().webContentProcessDidTerminate = ^(WKWebView *, _WKProcessTerminationReason) {
+        iframeProcessTerminated = true;
+    };
+
+    // Simulate RunningBoard invalidating an exited process's assertion before its connection closes.
+    kill(iframeProcess, SIGKILL);
+    [webView _forceWebProcessToTaskSuspendForTesting:iframeProcess];
+    EXPECT_TRUE(waitForProcessExitWithoutSpinningRunLoop(iframeProcess));
+    Util::run(&iframeProcessTerminated);
+
+    Util::spinRunLoop(5);
+    EXPECT_WK_STREQ("background", [webView _processAssertionTypeForTesting]);
+}
 #endif
 
 } // namespace TestWebKitAPI

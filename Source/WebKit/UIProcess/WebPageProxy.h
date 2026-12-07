@@ -3342,7 +3342,9 @@ public:
     bool hasValidNetworkActivity() const;
     bool hasNetworkActivityInProcessForTesting(const WebProcessProxy&) const;
 
+    void processDidLoseActivities(WebProcessProxy&);
     bool isActivityTarget(const WebProcessProxy&) const;
+    void processesDidAllowActivitiesAgain();
 
     void didCreateRemotePage(RemotePageProxy&);
     void browsingContextGroupDidAddRemotePage();
@@ -3425,7 +3427,8 @@ private:
     void restoreBackForwardListCurrentItemAfterCanceledTraversal(API::Navigation&);
 
     void updateActivityState(OptionSet<WebCore::ActivityState> flagsToUpdate);
-    void updateThrottleState();
+    enum class ShouldTakeBackgroundActivities : bool { No, Yes };
+    void updateThrottleState(ShouldTakeBackgroundActivities = ShouldTakeBackgroundActivities::Yes);
     void updateHiddenPageThrottlingAutoIncreases();
 
     bool suspendCurrentPageIfPossible(API::Navigation&, const ProvisionalPageProxy&, RefPtr<WebFrameProxy>&& mainFrame);

@@ -1375,14 +1375,21 @@ void WebProcessPool::setProcessesShouldSuspend(bool shouldSuspend)
         return;
 
     m_processesShouldSuspend = shouldSuspend;
-    for (auto& process : borrow(m_processes)) {
+    for (auto& process : borrow(m_processes))
         protect(process->throttler())->setAllowsActivities(!m_processesShouldSuspend);
 
+    if (m_processesShouldSuspend)
+        return;
+
+    // Do this in a second loop after we allow activities on all processes, so that acquiring an
+    // activity that spans multiple processes works.
+    for (auto& process : borrow(m_processes)) {
+        for (Ref page : process->mainPages())
+            page->processesDidAllowActivitiesAgain();
+
 #if ENABLE(WEBXR) && !USE(OPENXR)
-        if (!m_processesShouldSuspend) {
-            for (Ref page : process->pages())
-                page->restartXRSessionActivityOnProcessResumeIfNeeded();
-        }
+        for (Ref page : process->pages())
+            page->restartXRSessionActivityOnProcessResumeIfNeeded();
 #endif
     }
 }

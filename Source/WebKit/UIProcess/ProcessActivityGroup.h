@@ -52,6 +52,7 @@ public:
 
     void didAddActivityTarget(WebProcessProxy&);
     void activityTargetsDidChange();
+    Vector<Ref<ProcessActivityGroup>> processDidLoseActivities(WebProcessProxy&);
 
     void addProcessActivityGroup(ProcessActivityGroup&);
     void removeProcessActivityGroup(ProcessActivityGroup&);
@@ -71,7 +72,10 @@ public:
     void addActivityForTarget(WebProcessProxy&);
     void updateTargets(const Vector<Ref<WebProcessProxy>>&);
 
-    bool isValid() const;
+    bool isValid() const { return m_isValid; }
+    void markInvalid();
+    void invalidate();
+    bool hasInvalidActivityForProcess(WebCore::ProcessIdentifier) const;
     bool hasActivityForProcess(WebCore::ProcessIdentifier identifier) const { return m_activities.contains(identifier); }
 
     // Adjusts the timeout relative to when the group was created.
@@ -92,6 +96,7 @@ private:
     RunLoop::Timer m_timer;
     std::optional<Seconds> m_timeout;
     MonotonicTime m_startTime;
+    bool m_isValid { true };
 };
 
 }
