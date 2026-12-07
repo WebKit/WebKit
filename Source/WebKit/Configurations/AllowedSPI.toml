@@ -31,6 +31,22 @@ selectors = [
     { name = "entepriseAttestationIdentityPersistentReferenceForRelyingParty:", class = "ASCWebKitSPISupport" },
 ]
 
+# Used to convert dictation alternatives between UIKit's older text input path
+# (NSTextAlternatives) and BETextAlternatives. Engines built on BrowserEngineKit
+# only use the public BETextInput protocol, where the system provides the
+# BETextAlternatives objects.
+[[not-web-essential]]
+request = "rdar://194458413"
+classes = [
+    "NSTextAlternatives",
+]
+selectors = [
+    { name = "_initWithNSTextAlternatives:", class = "BETextAlternatives" },
+    { name = "_nsTextAlternative", class = "BETextAlternatives" },
+    { name = "initWithPrimaryString:alternativeStrings:isLowConfidence:", class = "NSTextAlternatives" },
+    { name = "isLowConfidence", class = "?" },
+]
+
 # Added in rdar://112101742.
 [[equivalent-api]]
 request = "rdar://157876115"
