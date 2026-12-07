@@ -62,7 +62,7 @@ messages -> WebProcess : AuxiliaryProcess WantsAsyncDispatchMessage {
     FullKeyboardAccessModeChanged(bool fullKeyboardAccessEnabled)
     UpdateStorageAccessUserAgentStringQuirks(HashMap<WebCore::RegistrableDomain, String> userAgentStringQuirks)
 #if ENABLE(OPT_IN_PARTITIONED_COOKIES)
-    SetOptInCookiePartitioningEnabled(bool enabled);
+    [DeferSendingIfSuspended] SetOptInCookiePartitioningEnabled(bool enabled);
 #endif
 
 #if HAVE(MOUSE_DEVICE_OBSERVATION)

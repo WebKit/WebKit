@@ -356,8 +356,12 @@ NetworkProcessProxy& WebsiteDataStore::networkProcess() LIFETIME_BOUND
 void WebsiteDataStore::registerProcess(WebProcessProxy& process)
 {
     ASSERT(process.pageCount() || process.provisionalPageCount() || process.remotePageCount());
-    m_processes.add(process);
+    if (!m_processes.add(process).isNewEntry)
+        return;
+
 #if ENABLE(OPT_IN_PARTITIONED_COOKIES)
+    // A process that was not registered may have missed an update, so have the next propagateSettingUpdates() resend
+    // the value. Doing this for an already registered process would re-broadcast it to every process on each page change.
     m_cachedIsOptInCookiePartitioningEnabled = std::nullopt;
 #endif
 }
