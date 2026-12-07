@@ -67,7 +67,7 @@ template<typename Function>
 void TablePainter::paintCollapsedBorderPasses(RenderTable& table, const PaintInfo& paintInfo, NOESCAPE const Function& paintPass)
 {
     ASSERT(table.collapseBorders());
-    table.recalcCollapsedBorders();
+    table.recalcCollapsedBordersForPainting();
 
     PaintInfo borderPaintInfo(paintInfo);
     borderPaintInfo.phase = PaintPhase::CollapsedTableBorders;

@@ -788,7 +788,7 @@ void RenderTable::invalidateCollapsedBorders(RenderTableCell* cellWithStyleChang
 }
 
 // Collect all the unique border values that we want to paint in a sorted list.
-void RenderTable::recalcCollapsedBorders()
+void RenderTable::recalcCollapsedBordersForPainting() const
 {
     if (m_collapsedBordersValid)
         return;

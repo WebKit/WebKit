@@ -100,7 +100,8 @@ bool TableHitTester::hitTest(RenderTableSection& section, const HitTestRequest& 
         return false;
     }
 
-    section.recalcCellsIfNeeded();
+    // Layout recalculates the cells.
+    ASSERT(!section.needsCellRecalc());
 
     LayoutRect hitTestRect = locationInContainer.boundingBox();
     hitTestRect.moveBy(-adjustedLocation);
