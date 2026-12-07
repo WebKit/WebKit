@@ -851,7 +851,7 @@ std::optional<LayoutUnit> GridTrackSizingAlgorithm::estimatedGridAreaBreadthForG
     return gridAreaSize;
 }
 
-NODELETE static LayoutUnit computeGridSpanSize(const Vector<UniqueRef<GridTrack>>& tracks, const GridSpan& gridSpan, const std::optional<LayoutUnit> gridItemOffset, const LayoutUnit totalGuttersSize)
+static LayoutUnit computeGridSpanSize(const Vector<UniqueRef<GridTrack>>& tracks, const GridSpan& gridSpan, const std::optional<LayoutUnit> gridItemOffset, const LayoutUnit totalGuttersSize)
 {
     auto tracksToSum = tracks.subspan(gridSpan.startLine(), gridSpan.integerSpan());
     auto totalTracksSize = std::accumulate(tracksToSum.begin(), tracksToSum.end(), 0_lu, [](LayoutUnit size, auto& track) {
