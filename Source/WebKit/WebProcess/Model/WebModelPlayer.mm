@@ -281,7 +281,7 @@ bool WebModelPlayer::ensureModelBacking(WebCore::LayoutSize size)
     bool standardDynamicRange = m_dynamicRangeLimit == WebCore::PlatformDynamicRangeLimit::standard();
     m_usingStandardDynamicRange = standardDynamicRange;
 #else
-    bool standardDynamicRange = false;
+    bool standardDynamicRange = true;
 #endif
 
 #if HAVE(SUPPORT_HDR_DISPLAY) && ENABLE(PIXEL_FORMAT_RGBA16F)

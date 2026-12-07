@@ -108,7 +108,7 @@ public:
     }
     static const WebCore::ColorSpace& renderBufferColorSpace(bool standardDynamicRange)
     {
-        return standardDynamicRange ? WebCore::ColorSpace::LinearDisplayP3() : WebCore::ColorSpace::ExtendedLinearDisplayP3();
+        return renderBuffersHaveFloatComponents(standardDynamicRange) ? WebCore::ColorSpace::ExtendedLinearDisplayP3() : WebCore::ColorSpace::LinearDisplayP3();
     }
     // The images of the render buffers with float components are opaque, as that format does not tell
     // whether the contents are.

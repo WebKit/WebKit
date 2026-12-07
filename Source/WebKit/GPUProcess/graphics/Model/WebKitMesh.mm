@@ -919,11 +919,20 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(WebMesh);
 
 static MTLPixelFormat pixelFormatForDynamicRange(bool standardRange)
 {
+#if ENABLE(PIXEL_FORMAT_RGBA16F)
     return standardRange ? MTLPixelFormatBGRA8Unorm : MTLPixelFormatRGBA16Float;
+#else
+    UNUSED_PARAM(standardRange);
+    return MTLPixelFormatBGRA8Unorm;
+#endif
 }
 
 WebMesh::WebMesh(const WebModelCreateMeshDescriptor& descriptor)
+#if ENABLE(PIXEL_FORMAT_RGBA16F)
     : m_standardDynamicRange(descriptor.standardDynamicRange)
+#else
+    : m_standardDynamicRange(true)
+#endif
 {
     id<MTLDevice> device = MTLCreateSystemDefaultDevice();
     m_textures = createMetalTextures(device, descriptor.ioSurfaces, descriptor.width, descriptor.height, pixelFormatForDynamicRange(m_standardDynamicRange));

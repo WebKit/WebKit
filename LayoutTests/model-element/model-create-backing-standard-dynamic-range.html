@@ -1,0 +1,117 @@
+<!DOCTYPE html><!-- webkit-test-runner [ IPCTestingAPIEnabled=true ModelElementEnabled=true WebGPUEnabled=true ] -->
+<html>
+<body>
+<pre id="log"></pre>
+<script>
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+}
+
+const log = (s) => { document.getElementById('log').textContent += s + '\n'; };
+
+window.addEventListener('unhandledrejection', (e) => { e.preventDefault(); });
+
+(async () => {
+    let gpuConnection = null;
+    try {
+        if (!window.IPC || !IPC.messages.RemoteGPU_CreateModelBacking || !IPC.messages.RemoteMesh_UpdateRenderBuffers) {
+            log('PASS');
+            return;
+        }
+
+        const messages = IPC.messages;
+        const timeoutSeconds = 30;
+
+        const u8 = (value) => ({ type: 'uint8_t', value });
+        const u32 = (value) => ({ type: 'uint32_t', value });
+        const u64 = (value) => ({ type: 'uint64_t', value });
+        const i64 = (value) => ({ type: 'int64_t', value });
+        const boolean = (value) => ({ type: 'bool', value: value ? 1 : 0 });
+
+        function enumValue(enumType, name) {
+            const entry = IPC.serializedEnumInfo[enumType]?.valueMap?.find(candidate => candidate.name === name);
+            if (entry === undefined)
+                throw new Error(`no ${enumType} named ${name}`);
+            return entry.value;
+        }
+
+        let nextIdentifier = (Math.floor(Math.random() * 90000) + 10000) * 100000;
+        const newIdentifier = () => ++nextIdentifier;
+
+        // 1. RemoteRenderingBackend: RemoteGPU is created relative to one.
+        const [backendConnection, backendHandle] = IPC.createStreamClientConnection(14, timeoutSeconds);
+        backendConnection.open();
+        const backendIdentifier = newIdentifier();
+        IPC.sendMessage('GPU', 0, messages.GPUConnectionToWebProcess_CreateRenderingBackend.name,
+            [u64(backendIdentifier), { type: 'StreamServerConnectionHandle', value: backendHandle }]);
+        const didInitialize = backendConnection.waitForMessage(backendIdentifier, messages.RemoteRenderingBackendProxy_DidInitialize.name);
+        backendConnection.setSemaphores(didInitialize[0].value, didInitialize[1].value);
+
+        // 2. RemoteGPU.
+        const gpuHandlePair = IPC.createStreamClientConnection(18, timeoutSeconds);
+        gpuConnection = gpuHandlePair[0];
+        gpuConnection.open();
+        const gpuIdentifier = newIdentifier();
+        IPC.sendMessage('GPU', 0, messages.GPUConnectionToWebProcess_CreateGPU.name,
+            [u64(gpuIdentifier), u64(backendIdentifier), { type: 'StreamServerConnectionHandle', value: gpuHandlePair[1] }]);
+        const wasCreated = gpuConnection.waitForMessage(gpuIdentifier, messages.RemoteGPUProxy_WasCreated.name);
+        if (!wasCreated || !wasCreated[0].value) {
+            log('FAIL: could not create a RemoteGPU');
+            return;
+        }
+        gpuConnection.setSemaphores(wasCreated[1].value, wasCreated[2].value);
+
+        const imageAsset = (sharedMemory, widthAndHeight, mipmapLevelCount) => ([
+            boolean(1),
+            { type: 'SharedMemory', value: sharedMemory, protection: 'ReadWrite' },
+            i64(widthAndHeight), i64(widthAndHeight), i64(1),
+            u8(enumValue('WebCore::WebGPU::TextureViewDimension', 'Cube')),
+            u8(enumValue('WebCore::WebGPU::TextureFormat', 'R16float')),
+            i64(mipmapLevelCount), i64(6),
+            u8(4),
+            u8(0), u8(0), u8(0), u8(0)
+        ]);
+
+        function updateRenderBuffers(meshIdentifier, width, height) {
+            return new Promise((resolve, reject) => {
+                const timer = setTimeout(() => reject(new Error(`no UpdateRenderBuffers reply for ${width}x${height}`)), 5000);
+                gpuConnection.sendWithAsyncReply(meshIdentifier, messages.RemoteMesh_UpdateRenderBuffers.name, [u32(width), u32(height)], (reply) => {
+                    clearTimeout(timer);
+                    resolve(reply);
+                });
+            });
+        }
+
+        // Exercise both standardDynamicRange=false and standardDynamicRange=true with width=500,
+        // where BGRA (4 bpp -> 2048 bytesPerRow) is smaller than RGBA16Float (8 bpp -> 4000 bytes).
+        for (const standardDynamicRange of [false, true]) {
+            const meshIdentifier = newIdentifier();
+            const createReply = gpuConnection.sendSyncMessage(gpuIdentifier, messages.RemoteGPU_CreateModelBacking.name, [
+                u32(500), u32(500),
+                imageAsset(IPC.createSharedMemory(49152), 64, 1),
+                imageAsset(IPC.createSharedMemory(1048572), 256, 9),
+                u64(meshIdentifier),
+                boolean(standardDynamicRange ? 1 : 0)
+            ]);
+            if (!createReply)
+                throw new Error(`CreateModelBacking failed for standardDynamicRange=${standardDynamicRange}`);
+
+            const resizeReply = await updateRenderBuffers(meshIdentifier, 500, 300);
+            if (!resizeReply)
+                throw new Error(`UpdateRenderBuffers failed for standardDynamicRange=${standardDynamicRange}`);
+
+            gpuConnection.sendMessage(meshIdentifier, messages.RemoteMesh_Destruct.name, []);
+        }
+
+        log('PASS');
+    } catch (error) {
+        log(`FAIL: ${error}`);
+    } finally {
+        try { gpuConnection?.invalidate(); } catch (error) { }
+        window.testRunner?.notifyDone();
+    }
+})();
+</script>
+</body>
+</html>
