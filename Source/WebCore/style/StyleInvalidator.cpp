@@ -664,14 +664,17 @@ void Invalidator::invalidateAllStyle(Scope& scope)
 
 void Invalidator::invalidateHostAndSlottedStyleIfNeeded(ShadowRoot& shadowRoot)
 {
-    Ref host = *shadowRoot.host();
+    RefPtr host = shadowRoot.host();
+    if (!host)
+        return;
+
     RefPtr resolver = shadowRoot.styleScope().resolverIfExists();
 
     if (!resolver || resolver->ruleSets().hasMatchingUserOrAuthorStyle([](auto& style) { return style.hasRulesMatchingShadowHost(); }))
         host->invalidateStyle();
 
     if (!resolver || resolver->ruleSets().hasMatchingUserOrAuthorStyle([] (auto& style) { return !style.slottedPseudoElementRules().isEmpty(); })) {
-        for (Ref shadowChild : childrenOfType<Element>(host.get()))
+        for (Ref shadowChild : childrenOfType<Element>(*host))
             shadowChild->invalidateStyle();
     }
 }

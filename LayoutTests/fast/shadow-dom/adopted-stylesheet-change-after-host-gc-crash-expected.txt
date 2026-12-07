@@ -1,0 +1,3 @@
+This tests that a change to an adopted style sheet does not crash after the garbage collector frees the hosts of the shadow roots that adopt it. The test passes if it does not crash.
+
+PASS

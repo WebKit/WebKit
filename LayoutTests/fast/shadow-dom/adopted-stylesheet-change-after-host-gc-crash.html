@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html>
+<body>
+<p>This tests that a change to an adopted style sheet does not crash after the garbage collector frees the hosts of the shadow roots that adopt it. The test passes if it does not crash.</p>
+<p id="result">RUNNING</p>
+<script>
+if (window.testRunner)
+    testRunner.dumpAsText();
+
+function adoptInRemovedHosts(sheet)
+{
+    const container = document.createElement("div");
+    for (let i = 0; i < 100; i++)
+        container.appendChild(document.createElement("div")).attachShadow({ mode: "open" }).adoptedStyleSheets = [sheet];
+    document.body.appendChild(container);
+    document.body.offsetTop;
+    container.remove();
+}
+
+const sheet = new CSSStyleSheet();
+sheet.replaceSync("span { color: green; }");
+adoptInRemovedHosts(sheet);
+
+// New div elements make the garbage collector run. It can free the hosts before their shadow roots.
+for (let frame = 0; frame < 30; frame++) {
+    for (let i = 0; i < 20000; i++)
+        document.createElement("div");
+    sheet.insertRule("b { }");
+}
+document.getElementById("result").textContent = "PASS";
+</script>
+</body>
+</html>
