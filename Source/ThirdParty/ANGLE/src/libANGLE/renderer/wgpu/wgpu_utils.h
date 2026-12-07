@@ -380,6 +380,13 @@ struct PackedRenderPassDescriptor
 bool operator==(const PackedRenderPassDescriptor &a, const PackedRenderPassDescriptor &b);
 bool operator!=(const PackedRenderPassDescriptor &a, const PackedRenderPassDescriptor &b);
 
+// Whether the render passes have the same attachments, with the same store operations and read-only
+// aspects. Their load operations and clear values may differ.
+bool HaveSameAttachments(const PackedRenderPassDescriptor &a, const PackedRenderPassDescriptor &b);
+// Whether a render pass loads and stores all its attachments, so that without commands it does
+// nothing.
+bool IsLoadStoreOnlyRenderPass(const PackedRenderPassDescriptor &desc);
+
 // The occlusion query set is optional: the occlusion queries of the render pass write to it.
 RenderPassEncoderHandle CreateRenderPass(const DawnProcTable *wgpu,
                                          webgpu::CommandEncoderHandle commandEncoder,

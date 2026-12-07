@@ -1900,6 +1900,75 @@ TEST_P(OcclusionQueriesTestES3, ConservativeQuerySpansRenderPasses)
     EXPECT_GL_TRUE(result);
 }
 
+// Test queries that begin after a glClear and count a draw call that comes right after it. The
+// draw calls use a vertex buffer, so that nothing but the query may end the render pass of the
+// clear.
+TEST_P(OcclusionQueriesTest, BeginAfterClearThenDraw)
+{
+    ANGLE_SKIP_TEST_IF(getClientMajorVersion() < 3 &&
+                       !IsGLExtensionEnabled("GL_EXT_occlusion_query_boolean"));
+
+    glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+    glEnable(GL_DEPTH_TEST);
+
+    GLQueryEXT queries[4];
+    for (int i = 0; i < 4; ++i)
+    {
+        // OpenGL ES 3.0 section 4.1.6: an occlusion query counts the samples that pass the depth
+        // test. A clear generates no fragments.
+        const bool visible = i % 2 == 0;
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        glBeginQueryEXT(GL_ANY_SAMPLES_PASSED_EXT, queries[i]);
+        glDepthFunc(visible ? GL_ALWAYS : GL_NEVER);
+        drawQuad(mProgram, essl1_shaders::PositionAttrib(), 0.5f, 1.0f, true);
+        glEndQueryEXT(GL_ANY_SAMPLES_PASSED_EXT);
+        EXPECT_PIXEL_COLOR_EQ(0, 0, visible ? GLColor::red : GLColor::black) << "query " << i;
+    }
+    EXPECT_GL_NO_ERROR();
+
+    for (int i = 0; i < 4; ++i)
+    {
+        GLuint result = GL_FALSE;
+        glGetQueryObjectuivEXT(queries[i], GL_QUERY_RESULT_EXT, &result);
+        EXPECT_GL_NO_ERROR();
+        EXPECT_EQ(result, i % 2 == 0 ? static_cast<GLuint>(GL_TRUE) : GL_FALSE) << "query " << i;
+    }
+}
+
+// Test queries that begin before a glClear and count a draw call that comes right after it. The
+// draw calls use a vertex buffer, so that nothing ends the render pass of the clear.
+TEST_P(OcclusionQueriesTest, BeginBeforeClearThenDraw)
+{
+    ANGLE_SKIP_TEST_IF(getClientMajorVersion() < 3 &&
+                       !IsGLExtensionEnabled("GL_EXT_occlusion_query_boolean"));
+
+    glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+    glEnable(GL_DEPTH_TEST);
+
+    GLQueryEXT queries[4];
+    for (int i = 0; i < 4; ++i)
+    {
+        // OpenGL ES 3.0 section 4.1.6: an occlusion query counts the samples that pass the depth
+        // test. A clear generates no fragments.
+        const bool visible = i % 2 == 0;
+        glBeginQueryEXT(GL_ANY_SAMPLES_PASSED_EXT, queries[i]);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        glDepthFunc(visible ? GL_ALWAYS : GL_NEVER);
+        drawQuad(mProgram, essl1_shaders::PositionAttrib(), 0.5f, 1.0f, true);
+        glEndQueryEXT(GL_ANY_SAMPLES_PASSED_EXT);
+    }
+    EXPECT_GL_NO_ERROR();
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::black);
+
+    for (int i = 0; i < 4; ++i)
+    {
+        GLuint result = GL_FALSE;
+        glGetQueryObjectuivEXT(queries[i], GL_QUERY_RESULT_EXT, &result);
+        EXPECT_GL_NO_ERROR();
+        EXPECT_EQ(result, i % 2 == 0 ? static_cast<GLuint>(GL_TRUE) : GL_FALSE) << "query " << i;
+    }
+}
+
 ANGLE_INSTANTIATE_TEST_ES2_AND_ES3_AND(OcclusionQueriesTest, ES3_WEBGPU());
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(OcclusionQueriesTestES3);

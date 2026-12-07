@@ -315,10 +315,29 @@ class ContextWgpu : public ContextImpl
     {
         return mDisplay->getFormat(internalFormat);
     }
+    // The render pass begins in the command encoder when it ends. Until then, its commands are kept
+    // in the command buffer, and its descriptor may still change. Everything that records into the
+    // command encoder ends the render pass first (getCurrentCommandEncoder()), so that it comes
+    // after the render pass.
     angle::Result startRenderPass(const webgpu::PackedRenderPassDescriptor &desc);
     angle::Result endRenderPass(webgpu::RenderPassClosureReason closureReason);
 
-    bool hasActiveRenderPass() { return mCurrentRenderPass != nullptr; }
+    bool hasActiveRenderPass() const { return mRenderPassDesc.has_value(); }
+    // The current render pass is the one of the draw framebuffer, which a clear started, and the
+    // next draw continues it instead of starting a new one. Ending the render pass resets this.
+    void setDrawsContinueRenderPass()
+    {
+        ASSERT(hasActiveRenderPass());
+        mDrawsContinueRenderPass = true;
+    }
+    // The descriptor of the current render pass, if a clear started it and it has no command yet,
+    // so that another clear may change its load operations instead of starting a new render pass.
+    // nullptr otherwise.
+    webgpu::PackedRenderPassDescriptor *getRenderPassDescForLoadOpClear()
+    {
+        return mDrawsContinueRenderPass && !mCommandBuffer.hasCommands() ? &mRenderPassDesc.value()
+                                                                         : nullptr;
+    }
 
     angle::Result onFramebufferChange(FramebufferWgpu *framebufferWgpu, gl::Command command);
 
@@ -452,7 +471,10 @@ class ContextWgpu : public ContextImpl
     DisplayWgpu *mDisplay;
 
     webgpu::CommandEncoderHandle mCurrentCommandEncoder;
-    webgpu::RenderPassEncoderHandle mCurrentRenderPass;
+    // The descriptor of the current render pass, which begins in mCurrentCommandEncoder when it
+    // ends (endRenderPass()).
+    std::optional<webgpu::PackedRenderPassDescriptor> mRenderPassDesc;
+    bool mDrawsContinueRenderPass = false;
     uint64_t mUnsubmittedCommandsSerial;
 
     webgpu::CommandBuffer mCommandBuffer;
