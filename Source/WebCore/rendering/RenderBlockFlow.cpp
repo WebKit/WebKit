@@ -650,21 +650,29 @@ void RenderBlockFlow::layoutBlock(RelayoutChildren relayoutChildren, LayoutUnit 
     updateLogicalHeight();
     LayoutUnit newHeight = logicalHeight();
 
-    auto undoBottomMarginCollapsingIfMinOrMaxHeightApplied = [&] {
+    auto undoBottomMarginCollapsingIfNeeded = [&] {
         auto positiveMarginAfter = std::max(0_lu, marginAfter(writingMode()));
         auto negativeMarginAfter = std::max(0_lu, -marginAfter(writingMode()));
         auto marginAfterHasQuirk = style().marginAfter().hasQuirk();
         // The after-margin of this block is still its own margin: either no child margin was propagated into it, or the propagated one changed nothing.
         if (maxPositiveMarginAfter() == positiveMarginAfter && maxNegativeMarginAfter() == negativeMarginAfter && hasMarginAfterQuirk() == marginAfterHasQuirk)
             return;
-        // The last child's bottom margin does not collapse through the block when min-height or max-height makes
-        // the block's height differ from its auto height. Reset the propagated after-margin to the block's own margin.
-        if (constrainLogicalHeightByMinMax(autoHeight, autoHeight - borderAndPaddingLogicalHeight()) == autoHeight)
+        auto lastChildMarginCollapsesThrough = [&] {
+            // "For the purpose of margin collapsing (CSS 2 § 8.3.1 Collapsing margins), if the block axis is the ratio-dependent axis,
+            // it is not considered to have a computed block-size of auto." https://drafts.csswg.org/css-sizing-4/#aspect-ratio-margin-collapse
+            if (shouldComputeLogicalHeightFromAspectRatio())
+                return false;
+            // The last child's bottom margin does not collapse through the block when min-height or max-height makes
+            // the block's height differ from its auto height.
+            return constrainLogicalHeightByMinMax(autoHeight, autoHeight - borderAndPaddingLogicalHeight()) == autoHeight;
+        };
+        if (lastChildMarginCollapsesThrough())
             return;
+        // Reset the propagated after-margin to the block's own margin.
         setMaxMarginAfterValues(positiveMarginAfter, negativeMarginAfter);
         setHasMarginAfterQuirk(marginAfterHasQuirk);
     };
-    undoBottomMarginCollapsingIfMinOrMaxHeightApplied();
+    undoBottomMarginCollapsingIfNeeded();
 
     LayoutUnit alignContentShift;
     auto shouldApplyAlignContent = [&] {
