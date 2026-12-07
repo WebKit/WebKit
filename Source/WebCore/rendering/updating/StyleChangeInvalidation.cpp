@@ -27,16 +27,23 @@
 #include "StyleChangeInvalidation.h"
 
 #include "AXObjectCache.h"
+#include "AnchorPositionEvaluator.h"
+#include "ContainerNodeInlines.h"
+#include "ContentVisibilityDocumentState.h"
 #include "Document.h"
 #include "ElementInlines.h"
 #include "EventHandler.h"
 #include "LayoutIntegrationBoxTreeUpdater.h"
 #include "LayoutIntegrationLineLayout.h"
 #include "LocalFrame.h"
+#include "LocalFrameViewInlines.h"
+#include "LocalFrameViewLayoutContext.h"
 #include "Page.h"
 #include "RenderBlockFlow.h"
+#include "RenderBox.h"
 #include "RenderElement.h"
 #include "RenderElementInlines.h"
+#include "RenderElementStyleInlines.h"
 #include "RenderFlexibleBox.h"
 #include "RenderFragmentedFlow.h"
 #include "RenderLayer.h"
@@ -47,6 +54,7 @@
 #include "RenderObjectInlines.h"
 #include "RenderObjectNode.h"
 #include "RenderView.h"
+#include "Settings.h"
 #include "StyleComputedStyle+GettersInlines.h"
 #include "StyleFillLayers.h"
 #include "StyleImage.h"
@@ -216,6 +224,7 @@ void StyleChangeInvalidation::invalidateBeforeChange(const Style::ComputedStyle&
 
 void StyleChangeInvalidation::invalidateAfterChange(const Style::ComputedStyle* oldStyle)
 {
+    updateRegistrations(oldStyle);
     notifyAccessibilityOfInertOrVisibilityChange(oldStyle);
     notifyTextManipulationController();
     invalidateRenderingDependentRegions(oldStyle);
@@ -223,6 +232,142 @@ void StyleChangeInvalidation::invalidateAfterChange(const Style::ComputedStyle* 
     scheduleCursorUpdate(oldStyle);
 #endif
     updateImageClients(oldStyle);
+}
+
+void StyleChangeInvalidation::updateRegistrations(const Style::ComputedStyle* oldStyle)
+{
+    CheckedRef renderer = m_renderer;
+    CheckedRef newStyle = renderer->style();
+    CheckedRef renderView = renderer->view();
+
+    auto updateContentVisibilityDocumentState = [&] {
+        RefPtr element = renderer->element();
+        if (!element)
+            return;
+        bool contentVisibilityChanged = oldStyle && oldStyle->contentVisibility() != newStyle->contentVisibility();
+        if (contentVisibilityChanged) {
+            if (oldStyle->contentVisibility() == ContentVisibility::Auto)
+                ContentVisibilityDocumentState::unobserve(*element);
+            auto wasSkippedContent = oldStyle->contentVisibility() == ContentVisibility::Hidden ? IsSkippedContent::Yes : IsSkippedContent::No;
+            auto isSkippedContent = newStyle->contentVisibility() == ContentVisibility::Hidden ? IsSkippedContent::Yes : IsSkippedContent::No;
+            ContentVisibilityDocumentState::updateAnimations(*element, wasSkippedContent, isSkippedContent);
+        }
+        if ((contentVisibilityChanged || !oldStyle) && newStyle->contentVisibility() == ContentVisibility::Auto)
+            ContentVisibilityDocumentState::observe(*element);
+    };
+    updateContentVisibilityDocumentState();
+
+    auto updateRenderViewCounts = [&] {
+        bool hadOutline = oldStyle && oldStyle->hasOutline();
+        bool hasOutline = newStyle->hasOutline();
+        if (hadOutline != hasOutline) {
+            if (hasOutline)
+                renderView->incrementRendersWithOutline();
+            else
+                renderView->decrementRendersWithOutline();
+        }
+
+        bool hadNamedPage = oldStyle && oldStyle->pageName().isCustomIdent();
+        bool hasNamedPage = newStyle->pageName().isCustomIdent();
+        if (hadNamedPage != hasNamedPage) {
+            if (hasNamedPage)
+                renderView->frameView().layoutContext().incrementRenderersWithNamedPage();
+            else
+                renderView->frameView().layoutContext().decrementRenderersWithNamedPage();
+        }
+
+        bool hadPixelMovingFilter = oldStyle && oldStyle->filter().hasFilterThatMovesPixels();
+        bool hasPixelMovingFilter = newStyle->filter().hasFilterThatMovesPixels();
+        if (hadPixelMovingFilter != hasPixelMovingFilter) {
+            if (hasPixelMovingFilter)
+                renderView->incrementRenderersWithPixelMovingFilter();
+            else
+                renderView->decrementRenderersWithPixelMovingFilter();
+        }
+    };
+    updateRenderViewCounts();
+
+    auto updateSlowRepaintObjectRegistration = [&] {
+        bool newStyleSlowScroll = false;
+        if (Style::hasImageWithAttachment(newStyle->backgroundLayers(), FillAttachment::FixedBackground) && !renderer->settings().fixedBackgroundsPaintRelativeToDocument()) {
+            newStyleSlowScroll = true;
+            auto rootElementRendererHasBackground = [&] {
+                CheckedPtr rootElementRenderer = renderer->document().documentElement()->renderer();
+                return rootElementRenderer && rootElementRenderer->hasBackground();
+            };
+            bool drawsRootBackground = renderer->isDocumentElementRenderer() || (renderer->isBody() && !rootElementRendererHasBackground());
+            if (drawsRootBackground && Style::hasEntirelyFixedBackground(newStyle->backgroundLayers()) && renderView->compositor().supportsFixedRootBackgroundCompositing())
+                newStyleSlowScroll = false;
+        }
+
+        Ref frameView = renderView->frameView();
+        if (frameView->hasSlowRepaintObject(renderer)) {
+            if (!newStyleSlowScroll)
+                frameView->removeSlowRepaintObject(renderer);
+        } else if (newStyleSlowScroll)
+            frameView->addSlowRepaintObject(renderer);
+    };
+    updateSlowRepaintObjectRegistration();
+
+    auto updateViewportConstrainedObjectRegistration = [&] {
+        CheckedPtr layerModelObject = dynamicDowncast<RenderLayerModelObject>(renderer);
+        if (!layerModelObject)
+            return;
+        bool newStyleIsViewportConstrained = newStyle->hasViewportConstrainedPosition();
+        bool oldStyleIsViewportConstrained = oldStyle && oldStyle->hasViewportConstrainedPosition();
+        if (newStyleIsViewportConstrained == oldStyleIsViewportConstrained)
+            return;
+        if (newStyleIsViewportConstrained && layerModelObject->layer())
+            protect(renderView->frameView())->addViewportConstrainedObject(*layerModelObject);
+        else
+            protect(renderView->frameView())->removeViewportConstrainedObject(*layerModelObject);
+    };
+    updateViewportConstrainedObjectRegistration();
+
+    auto updateAnchorRegistration = [&] {
+        CheckedPtr boxModelObject = dynamicDowncast<RenderBoxModelObject>(renderer);
+        if (!boxModelObject)
+            return;
+        if (Style::AnchorPositionEvaluator::isAnchor(newStyle))
+            renderView->registerAnchor(*boxModelObject);
+        else if (oldStyle && Style::AnchorPositionEvaluator::isAnchor(*oldStyle))
+            renderView->unregisterAnchor(*boxModelObject);
+    };
+    updateAnchorRegistration();
+
+    auto updateBoxRegistrations = [&] {
+        CheckedPtr box = dynamicDowncast<RenderBox>(renderer);
+        if (!box)
+            return;
+
+        bool boxContributesSnapPositions = !newStyle->scrollSnapAlign().isNone();
+        if (boxContributesSnapPositions || (oldStyle && !oldStyle->scrollSnapAlign().isNone())) {
+            if (boxContributesSnapPositions)
+                renderView->registerBoxWithScrollSnapPositions(*box);
+            else
+                renderView->unregisterBoxWithScrollSnapPositions(*box);
+        }
+
+        if (newStyle->containerType().hasSizeContainment())
+            renderView->registerContainerQueryBox(*box);
+        else if (oldStyle && oldStyle->containerType().hasSizeContainment())
+            renderView->unregisterContainerQueryBox(*box);
+
+        // A pseudo-element is never selected as a query container, so there is nothing to track for it.
+        if (newStyle->containerType().hasScrollState() && box->nonPseudoElement())
+            renderView->registerScrollStateQueryBox(*box);
+        else if (oldStyle && oldStyle->containerType().hasScrollState())
+            renderView->unregisterScrollStateQueryBox(*box);
+
+        if (!newStyle->positionTryFallbacks().isNone() && newStyle->hasOutOfFlowPosition())
+            renderView->registerPositionTryBox(*box);
+        else if (oldStyle && !oldStyle->positionTryFallbacks().isNone() && oldStyle->hasOutOfFlowPosition())
+            renderView->unregisterPositionTryBox(*box);
+
+        if (oldStyle && Style::AnchorPositionEvaluator::isAnchorPositioned(newStyle) != Style::AnchorPositionEvaluator::isAnchorPositioned(*oldStyle))
+            renderView->frameView().clearCachedHasAnchorPositionedViewportConstrainedObjects();
+    };
+    updateBoxRegistrations();
 }
 
 void StyleChangeInvalidation::notifyAccessibilityOfInertOrVisibilityChange(const Style::ComputedStyle* oldStyle)

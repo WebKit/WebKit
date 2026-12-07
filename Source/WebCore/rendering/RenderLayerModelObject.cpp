@@ -234,15 +234,6 @@ void RenderLayerModelObject::styleDidChange(Style::Difference diff, const Style:
     if (previousSVGTransform)
         markSVGTextForRelayoutIfScaleChanged(*previousSVGTransform, nominalTransform());
 
-    bool newStyleIsViewportConstrained = style().hasViewportConstrainedPosition();
-    bool oldStyleIsViewportConstrained = oldStyle && oldStyle->hasViewportConstrainedPosition();
-    if (newStyleIsViewportConstrained != oldStyleIsViewportConstrained) {
-        if (newStyleIsViewportConstrained && layer())
-            protect(view().frameView())->addViewportConstrainedObject(*this);
-        else
-            protect(view().frameView())->removeViewportConstrainedObject(*this);
-    }
-
     if (oldStyle && !oldStyle->scrollPaddingEqual(protect(style()))) {
         if (isDocumentElementRenderer()) {
             CheckedRef frameView = view().frameView();
