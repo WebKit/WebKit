@@ -163,23 +163,6 @@ public:
     WEBCORE_EXPORT void reject(ExceptionCode, const String& = { }, RejectAsHandled = RejectAsHandled::No);
 
     template<typename Callback>
-    void resolveWithCallback(Callback callback)
-    {
-        if (shouldIgnoreRequestToFulfill())
-            return;
-
-        ASSERT(deferred());
-        ASSERT(globalObject());
-        auto* lexicalGlobalObject = globalObject();
-        auto& vm = lexicalGlobalObject->vm();
-        JSC::JSLockHolder locker(vm);
-        auto scope = DECLARE_TOP_EXCEPTION_SCOPE(vm);
-        auto jsValue = callback(*globalObject());
-        DEFERRED_PROMISE_HANDLE_AND_RETURN_IF_EXCEPTION(scope, lexicalGlobalObject);
-        resolve(*lexicalGlobalObject, jsValue);
-    }
-
-    template<typename Callback>
     void fulfillWithCallback(Callback callback)
     {
         if (shouldIgnoreRequestToFulfill())

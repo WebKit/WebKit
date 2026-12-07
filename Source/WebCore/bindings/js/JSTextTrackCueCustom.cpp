@@ -30,7 +30,6 @@
 #include "JSTextTrackCue.h"
 
 #include "JSDataCue.h"
-#include "JSTrackCustom.h"
 #include "JSVTTCue.h"
 #include "TextTrack.h"
 #include "WebCoreOpaqueRootInlines.h"
