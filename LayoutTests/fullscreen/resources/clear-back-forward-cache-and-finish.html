@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html>
+<body>
+<script>
+const wasPersisted = sessionStorage.requestFullscreenBeforeEnteringBackForwardCachePersisted === "true";
+delete sessionStorage.requestFullscreenBeforeEnteringBackForwardCachePersisted;
+if (!window.internals)
+    document.body.textContent = "This test requires window.internals.";
+else {
+    // Destroys the cached page, which discards the queued fullscreen request task.
+    internals.clearBackForwardCache();
+    document.body.textContent = wasPersisted ? "PASS" : "FAIL: the page did not enter the back/forward cache";
+}
+if (window.testRunner)
+    testRunner.notifyDone();
+</script>
+</body>
+</html>
