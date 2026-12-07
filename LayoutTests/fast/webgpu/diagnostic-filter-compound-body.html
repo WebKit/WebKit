@@ -1,0 +1,141 @@
+<script src="../../resources/js-test.js"></script>
+<script>
+
+jsTestIsAsync = true;
+
+description("WGSL @diagnostic range filter on compound statement bodies must be honored (https://bugs.webkit.org/show_bug.cgi?id=334511).");
+
+const cases = [
+    {
+        name: "@diagnostic(off, derivative_uniformity) on if body (spec example)",
+        code: `
+@group(0) @binding(0) var t: texture_2d<f32>;
+@group(0) @binding(1) var s: sampler;
+var<private> d: f32;
+
+@fragment
+fn main() -> @location(0) vec4f {
+    if (d < 0.5) @diagnostic(off, derivative_uniformity) {
+        return textureSample(t, s, vec2f(0.0));
+    }
+    return vec4f(0.0);
+}
+`,
+        shouldCompile: true,
+    },
+    {
+        name: "@diagnostic(off, derivative_uniformity) on else-if and else bodies",
+        code: `
+@group(0) @binding(0) var t: texture_2d<f32>;
+@group(0) @binding(1) var s: sampler;
+var<private> d: f32;
+
+@fragment
+fn main() -> @location(0) vec4f {
+    if (d < 0.5) {
+        return vec4f(0.0);
+    } else if (d < 1.0) @diagnostic(off, derivative_uniformity) {
+        return textureSample(t, s, vec2f(0.0));
+    } else @diagnostic(off, derivative_uniformity) {
+        return textureSample(t, s, vec2f(0.0));
+    }
+}
+`,
+        shouldCompile: true,
+    },
+    {
+        name: "@diagnostic(off, derivative_uniformity) on for/while/loop/switch/case bodies",
+        code: `
+@group(0) @binding(0) var t: texture_2d<f32>;
+@group(0) @binding(1) var s: sampler;
+var<private> d: f32;
+
+@fragment
+fn main() -> @location(0) vec4f {
+    var res = vec4f(0.0);
+    for (var i = 0; f32(i) < d; i++) @diagnostic(off, derivative_uniformity) {
+        res = textureSample(t, s, vec2f(0.0));
+    }
+    while (d < 0.5) @diagnostic(off, derivative_uniformity) {
+        res = textureSample(t, s, vec2f(0.0));
+        break;
+    }
+    loop @diagnostic(off, derivative_uniformity) {
+        if (d < 0.5) { res = textureSample(t, s, vec2f(0.0)); }
+        break;
+    }
+    switch i32(d) @diagnostic(off, derivative_uniformity) {
+        default: { res = textureSample(t, s, vec2f(0.0)); }
+    }
+    switch i32(d) {
+        default: @diagnostic(off, derivative_uniformity) { res = textureSample(t, s, vec2f(0.0)); }
+    }
+    return res;
+}
+`,
+        shouldCompile: true,
+    },
+    {
+        name: "@diagnostic(off, derivative_uniformity) on function body",
+        code: `
+@group(0) @binding(0) var t: texture_2d<f32>;
+@group(0) @binding(1) var s: sampler;
+var<private> d: f32;
+
+@fragment
+fn main() -> @location(0) vec4f @diagnostic(off, derivative_uniformity) {
+    if (d < 0.5) {
+        return textureSample(t, s, vec2f(0.0));
+    }
+    return vec4f(0.0);
+}
+`,
+        shouldCompile: true,
+    },
+    {
+        name: "@diagnostic(off, derivative_uniformity) on if body does not leak to else body",
+        code: `
+@group(0) @binding(0) var t: texture_2d<f32>;
+@group(0) @binding(1) var s: sampler;
+var<private> d: f32;
+
+@fragment
+fn main() -> @location(0) vec4f {
+    if (d < 0.5) @diagnostic(off, derivative_uniformity) {
+        return textureSample(t, s, vec2f(0.0));
+    } else {
+        return textureSample(t, s, vec2f(0.0));
+    }
+}
+`,
+        shouldCompile: false,
+    },
+];
+
+async function main() {
+    const adapter = await navigator.gpu.requestAdapter();
+    const device = await adapter.requestDevice();
+
+    for (const testCase of cases) {
+        device.pushErrorScope("validation");
+        const module = device.createShaderModule({ code: testCase.code });
+        const info = await module.getCompilationInfo();
+        const scopeError = await device.popErrorScope();
+        const errors = info.messages.filter(message => message.type === "error");
+        const compiled = errors.length === 0 && !scopeError;
+
+        if (compiled === testCase.shouldCompile)
+            testPassed(`${testCase.name}: ${testCase.shouldCompile ? "compiled" : "was rejected"}`);
+        else if (testCase.shouldCompile)
+            testFailed(`${testCase.name}: was rejected: ${errors.map(m => m.message).join(", ")}`);
+        else
+            testFailed(`${testCase.name}: compiled, but should have been rejected`);
+    }
+}
+
+main().catch(e => {
+    testFailed("Exception: " + e);
+}).finally(() => {
+    finishJSTest();
+});
+</script>

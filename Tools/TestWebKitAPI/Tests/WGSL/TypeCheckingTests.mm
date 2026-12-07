@@ -487,6 +487,81 @@ TEST(WGSLTypeCheckingTests, Fuzz_133788509)
 TEST(WGSLTypeCheckingTests, If)
 {
     expectTypeError(fn("if array<f32, 9>() { return; }"_s), "expected 'bool', found 'array<f32, 9>'"_s);
+
+    expectNoError(
+        "@group(0) @binding(0) var t: texture_2d<f32>;"
+        "@group(0) @binding(1) var s: sampler;"
+        "var<private> d: f32;"
+        "@fragment fn main() -> @location(0) vec4f {"
+        "    if (d < 0.5) @diagnostic(off, derivative_uniformity) {"
+        "        return textureSample(t, s, vec2f(0.0));"
+        "    }"
+        "    return vec4f(0.0);"
+        "}"_s);
+
+    expectNoError(
+        "@group(0) @binding(0) var t: texture_2d<f32>;"
+        "@group(0) @binding(1) var s: sampler;"
+        "var<private> d: f32;"
+        "@fragment fn main() -> @location(0) vec4f {"
+        "    if (d < 0.5) {"
+        "        return vec4f(0.0);"
+        "    } else if (d < 1.0) @diagnostic(off, derivative_uniformity) {"
+        "        return textureSample(t, s, vec2f(0.0));"
+        "    } else @diagnostic(off, derivative_uniformity) {"
+        "        return textureSample(t, s, vec2f(0.0));"
+        "    }"
+        "}"_s);
+
+    expectNoError(
+        "@group(0) @binding(0) var t: texture_2d<f32>;"
+        "@group(0) @binding(1) var s: sampler;"
+        "var<private> d: f32;"
+        "@fragment fn main() -> @location(0) vec4f {"
+        "    var res = vec4f(0.0);"
+        "    for (var i = 0; f32(i) < d; i++) @diagnostic(off, derivative_uniformity) {"
+        "        res = textureSample(t, s, vec2f(0.0));"
+        "    }"
+        "    while (d < 0.5) @diagnostic(off, derivative_uniformity) {"
+        "        res = textureSample(t, s, vec2f(0.0));"
+        "        break;"
+        "    }"
+        "    loop @diagnostic(off, derivative_uniformity) {"
+        "        if (d < 0.5) { res = textureSample(t, s, vec2f(0.0)); }"
+        "        break;"
+        "    }"
+        "    switch i32(d) @diagnostic(off, derivative_uniformity) {"
+        "        default: { res = textureSample(t, s, vec2f(0.0)); }"
+        "    }"
+        "    switch i32(d) {"
+        "        default: @diagnostic(off, derivative_uniformity) { res = textureSample(t, s, vec2f(0.0)); }"
+        "    }"
+        "    return res;"
+        "}"_s);
+
+    expectNoError(
+        "@group(0) @binding(0) var t: texture_2d<f32>;"
+        "@group(0) @binding(1) var s: sampler;"
+        "var<private> d: f32;"
+        "@fragment fn main() -> @location(0) vec4f @diagnostic(off, derivative_uniformity) {"
+        "    if (d < 0.5) {"
+        "        return textureSample(t, s, vec2f(0.0));"
+        "    }"
+        "    return vec4f(0.0);"
+        "}"_s);
+
+    expectTypeError(
+        "@group(0) @binding(0) var t: texture_2d<f32>;"
+        "@group(0) @binding(1) var s: sampler;"
+        "var<private> d: f32;"
+        "@fragment fn main() -> @location(0) vec4f {"
+        "    if (d < 0.5) @diagnostic(off, derivative_uniformity) {"
+        "        return textureSample(t, s, vec2f(0.0));"
+        "    } else {"
+        "        return textureSample(t, s, vec2f(0.0));"
+        "    }"
+        "}"_s,
+        "call to 'textureSample' requires uniform control flow"_s);
 }
 
 TEST(WGSLTypeCheckingTests, Limits)

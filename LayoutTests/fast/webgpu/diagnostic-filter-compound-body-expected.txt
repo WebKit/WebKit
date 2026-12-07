@@ -1,0 +1,14 @@
+WGSL @diagnostic range filter on compound statement bodies must be honored (https://bugs.webkit.org/show_bug.cgi?id=334511).
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS @diagnostic(off, derivative_uniformity) on if body (spec example): compiled
+PASS @diagnostic(off, derivative_uniformity) on else-if and else bodies: compiled
+PASS @diagnostic(off, derivative_uniformity) on for/while/loop/switch/case bodies: compiled
+PASS @diagnostic(off, derivative_uniformity) on function body: compiled
+PASS @diagnostic(off, derivative_uniformity) on if body does not leak to else body: was rejected
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

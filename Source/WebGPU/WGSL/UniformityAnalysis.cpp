@@ -210,6 +210,7 @@ private:
     std::optional<Error> processFunction(AST::Function&);
     Node* processStatement(Node*, AST::Statement&);
     Node* processStatements(Node*, AST::Statement::List&);
+    Node* processStatements(Node*, AST::CompoundStatement&);
     std::pair<Node*, Node*> processExpression(Node*, AST::Expression&);
     std::pair<Node*, Node*> processAddressOf(Node*, AST::Expression&);
     std::pair<Node*, Node*> processCall(Node*, AST::CallExpression&);
@@ -232,6 +233,26 @@ private:
     NODELETE SeverityControl currentSubgroupSeverity() const
     {
         return m_subgroupSeverityStack.last();
+    }
+
+    auto pushDiagnosticScope(const AST::DiagnosticContainer& container)
+    {
+        bool pushedSeverity = false;
+        if (auto severity = container.severityFor(TriggeringRule::DerivativeUniformity)) {
+            m_severityStack.append(*severity);
+            pushedSeverity = true;
+        }
+        bool pushedSubgroupSeverity = false;
+        if (auto severity = container.severityFor(TriggeringRule::SubgroupUniformity)) {
+            m_subgroupSeverityStack.append(*severity);
+            pushedSubgroupSeverity = true;
+        }
+        return makeScopeExit([this, pushedSeverity, pushedSubgroupSeverity] {
+            if (pushedSeverity)
+                m_severityStack.removeLast();
+            if (pushedSubgroupSeverity)
+                m_subgroupSeverityStack.removeLast();
+        });
     }
 
     ShaderModule& m_shaderModule;
@@ -440,23 +461,10 @@ std::optional<Error> UniformityGraph::processFunction(AST::Function& function)
         }
     }
 
-    bool pushedFunctionSeverity = false;
-    if (auto severity = function.severityFor(TriggeringRule::DerivativeUniformity)) {
-        m_severityStack.append(*severity);
-        pushedFunctionSeverity = true;
+    {
+        auto functionScope = pushDiagnosticScope(function);
+        processStatements(info.cfStart, function.body());
     }
-    bool pushedFunctionSubgroupSeverity = false;
-    if (auto severity = function.severityFor(TriggeringRule::SubgroupUniformity)) {
-        m_subgroupSeverityStack.append(*severity);
-        pushedFunctionSubgroupSeverity = true;
-    }
-
-    processStatements(info.cfStart, function.body().statements());
-
-    if (pushedFunctionSeverity)
-        m_severityStack.removeLast();
-    if (pushedFunctionSubgroupSeverity)
-        m_subgroupSeverityStack.removeLast();
 
     for (auto& paramInfo : borrow(info.parameters)) {
         if (paramInfo.ptrOutputContents) {
@@ -578,26 +586,17 @@ Node* UniformityGraph::processStatements(Node* cf, AST::Statement::List& stateme
     return cf;
 }
 
+Node* UniformityGraph::processStatements(Node* cf, AST::CompoundStatement& statement)
+{
+    auto diagnosticScope = pushDiagnosticScope(statement);
+    return processStatements(cf, statement.statements());
+}
+
 Node* UniformityGraph::processStatement(Node* cf, AST::Statement& statement)
 {
     auto& info = *m_currentFunction;
 
-    bool pushedSeverity = false;
-    if (auto severity = statement.severityFor(TriggeringRule::DerivativeUniformity)) {
-        m_severityStack.append(*severity);
-        pushedSeverity = true;
-    }
-    bool pushedSubgroupSeverity = false;
-    if (auto severity = statement.severityFor(TriggeringRule::SubgroupUniformity)) {
-        m_subgroupSeverityStack.append(*severity);
-        pushedSubgroupSeverity = true;
-    }
-    auto popSeverity = makeScopeExit([&] {
-        if (pushedSeverity)
-            m_severityStack.removeLast();
-        if (pushedSubgroupSeverity)
-            m_subgroupSeverityStack.removeLast();
-    });
+    auto statementDiagnosticScope = pushDiagnosticScope(statement);
 
     switch (statement.kind()) {
     case AST::NodeKind::CompoundStatement: {
@@ -701,7 +700,7 @@ Node* UniformityGraph::processStatement(Node* cf, AST::Statement& statement)
         condNode->addEdge(cfCond);
 
         info.pushScope();
-        auto* cfTrue = processStatements(condNode, ifStmt.trueBody().statements());
+        auto* cfTrue = processStatements(condNode, ifStmt.trueBody());
         auto trueVars = info.popScopeCapture();
 
         // Remove variables from localVarDecls that were declared only in this scope
@@ -779,9 +778,11 @@ Node* UniformityGraph::processStatement(Node* cf, AST::Statement& statement)
         m_loopSwitchInfos.append(WTF::move(loopSwitchInfo));
         m_loopSwitchStack.append(loopSwitchInfoPtr);
 
+        auto switchBodyDiagnosticScope = pushDiagnosticScope(switchStmt.bodyDiagnostics());
+
         auto processCase = [&](AST::CompoundStatement& body) {
             info.pushScope();
-            auto* cfCase = processStatements(condNode, body.statements());
+            auto* cfCase = processStatements(condNode, body);
             if (cfEnd)
                 cfEnd->addEdge(cfCase);
 
@@ -868,7 +869,7 @@ Node* UniformityGraph::processStatement(Node* cf, AST::Statement& statement)
             }
         }
 
-        auto* cf1 = processStatements(cfStart, forStmt.body().statements());
+        auto* cf1 = processStatements(cfStart, forStmt.body());
 
         if (forStmt.maybeUpdate())
             cf1 = processStatement(cf1, *forStmt.maybeUpdate());
@@ -937,7 +938,7 @@ Node* UniformityGraph::processStatement(Node* cf, AST::Statement& statement)
                 exitNode->addEdge(currentVal);
         }
 
-        auto* cf1 = processStatements(condEnd, whileStmt.body().statements());
+        auto* cf1 = processStatements(condEnd, whileStmt.body());
 
         cfx->addEdge(cf1);
         cfx->addEdge(cf);
@@ -980,11 +981,13 @@ Node* UniformityGraph::processStatement(Node* cf, AST::Statement& statement)
         }
 
         info.pushScope();
+        auto loopBodyDiagnosticScope = pushDiagnosticScope(loopStmt.bodyDiagnostics());
         auto* cf1 = processStatements(cfx, loopStmt.body());
 
         if (auto& continuing = loopStmt.continuing()) {
             auto bodyBehaviors = loopStmt.bodyBehaviors();
             if (bodyBehaviors.contains(Behavior::Next) || bodyBehaviors.contains(Behavior::Continue)) {
+                auto continuingDiagnosticScope = pushDiagnosticScope(*continuing);
                 cf1 = processStatements(cf1, continuing->body);
 
                 if (continuing->breakIf) {
