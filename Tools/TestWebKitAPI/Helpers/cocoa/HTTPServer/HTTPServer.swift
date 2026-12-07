@@ -112,7 +112,8 @@ public struct Route: Sendable {
     /// Creates a Route from a group of child Routes.
     ///
     /// - Parameters:
-    ///   - path: The path of this route. If this value is non-empty, it must start with `/`.
+    ///   - path: The path of this route. If this value is non-empty, it must start with `/`, or be a full `http://` URL
+    ///     when used with an `.http` proxy server.
     ///   - route: The children of this route; each child has it's full path prepended by the path of this route.
     public init(_ path: String, @RouteBuilder _ route: () -> Route) {
         self.children = route().children
@@ -130,7 +131,8 @@ public struct Route: Sendable {
     /// Creates a Route whose response data is binary, such as an image or a PDF.
     ///
     /// - Parameters:
-    ///   - path: The path of this route. If this value is non-empty, it must start with `/`.
+    ///   - path: The path of this route. If this value is non-empty, it must start with `/`, or be a full `http://` URL
+    ///     when used with an `.http` proxy server.
     ///   - statusCode: The status code of the response.
     ///   - headerFields: The header fields of the response, such as `["Content-Type": "application/pdf"]`.
     ///   - response: The response to be used.
@@ -141,7 +143,8 @@ public struct Route: Sendable {
     /// Creates a Route whose response data is a String.
     ///
     /// - Parameters:
-    ///   - path: The path of this route. If this value is non-empty, it must start with `/`.
+    ///   - path: The path of this route. If this value is non-empty, it must start with `/`, or be a full `http://` URL
+    ///     when used with an `.http` proxy server.
     ///   - statusCode: The status code of the response.
     ///   - headerFields: The header fields of the response.
     ///   - response: The response to be used. Defaults to an empty body.
@@ -511,6 +514,13 @@ extension HTTPServer {
             for child in route().children {
                 storage.addResponse(child.responseData, for: child.path)
             }
+        }
+
+        /// Closes every connection the server has accepted so far and waits until each is cancelled, while leaving the
+        /// server listening for new connections.
+        @MainActor
+        public func terminateAllConnections() async {
+            await storage.terminateAllConnections()
         }
     }
 }
