@@ -144,7 +144,7 @@ static TransformationMatrix applyTransformAnimation(const TransformOperations& f
 }
 
 TextureMapperAnimation::TextureMapperAnimation(const String& name, const GraphicsLayerKeyframeValueList& keyframes, const GraphicsLayerAnimation& animation, MonotonicTime startTime, Seconds pauseTime, State state)
-    : m_name(name.isSafeToSendToAnotherThread() ? name : name.isolatedCopy())
+    : m_name(name)
     , m_keyframes(keyframes)
     , m_timingFunction(animation.timingFunction()->clone())
     , m_defaultTimingFunctionForKeyframes(animation.defaultTimingFunctionForKeyframes() ? animation.defaultTimingFunctionForKeyframes()->clone() : RefPtr<TimingFunction> { })
@@ -161,7 +161,7 @@ TextureMapperAnimation::TextureMapperAnimation(const String& name, const Graphic
 }
 
 TextureMapperAnimation::TextureMapperAnimation(const TextureMapperAnimation& other)
-    : m_name(other.m_name.isSafeToSendToAnotherThread() ? other.m_name : other.m_name.isolatedCopy())
+    : m_name(other.m_name)
     , m_keyframes(other.m_keyframes)
     , m_timingFunction(other.m_timingFunction->clone())
     , m_defaultTimingFunctionForKeyframes(other.m_defaultTimingFunctionForKeyframes ? other.m_defaultTimingFunctionForKeyframes->clone() : RefPtr<TimingFunction> { })
@@ -179,7 +179,7 @@ TextureMapperAnimation::TextureMapperAnimation(const TextureMapperAnimation& oth
 
 TextureMapperAnimation& TextureMapperAnimation::operator=(const TextureMapperAnimation& other)
 {
-    m_name = other.m_name.isSafeToSendToAnotherThread() ? other.m_name : other.m_name.isolatedCopy();
+    m_name = other.m_name;
     m_keyframes = other.m_keyframes;
     m_timingFunction = other.m_timingFunction->clone();
     m_defaultTimingFunctionForKeyframes = other.m_defaultTimingFunctionForKeyframes ? other.m_defaultTimingFunctionForKeyframes->clone() : RefPtr<TimingFunction> { };

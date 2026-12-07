@@ -65,7 +65,6 @@ private:
         : m_string(WTF::move(string))
     {
         ASSERT(!m_string.isNull());
-        ASSERT(m_string.isSafeToSendToAnotherThread());
     }
 
     const WTF::String m_string;

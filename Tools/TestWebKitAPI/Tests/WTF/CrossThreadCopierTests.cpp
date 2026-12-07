@@ -26,10 +26,13 @@
 #include "config.h"
 
 #include "Helpers/Test.h"
+#include <array>
 #include <wtf/CrossThreadCopier.h>
+#include <wtf/Threading.h>
 #include <wtf/URL.h>
 #include <wtf/Variant.h>
 #include <wtf/text/CString.h>
+#include <wtf/text/MakeString.h>
 #include <wtf/text/WTFString.h>
 
 namespace TestWebKitAPI {
@@ -55,11 +58,12 @@ TEST(WTF_CrossThreadCopier, CopyCString)
 
 TEST(WTF_CrossThreadCopier, CopyLVString)
 {
+    // Strings are shared across threads rather than copied.
     String original { "1234"_s };
     auto copy = crossThreadCopy(original);
-    EXPECT_TRUE(original.impl()->hasOneRef());
-    EXPECT_TRUE(copy.impl()->hasOneRef());
-    EXPECT_FALSE(original.impl() == copy.impl());
+    EXPECT_EQ(original.impl(), copy.impl());
+    EXPECT_EQ(original.impl()->refCount(), 2u);
+    static_assert(!CrossThreadCopier<String>::IsNeeded);
 }
 
 TEST(WTF_CrossThreadCopier, MoveRVString)
@@ -75,18 +79,27 @@ TEST(WTF_CrossThreadCopier, CopyRVStringHavingTwoRef)
     String original { "1234"_s };
     String original2 { original };
     auto copy = crossThreadCopy(WTF::move(original));
-    EXPECT_EQ(original.impl()->refCount(), 2u);
-    EXPECT_FALSE(original.impl() == copy.impl());
-    EXPECT_TRUE(copy.impl()->hasOneRef());
+    EXPECT_NULL(original.impl());
+    EXPECT_EQ(copy.impl(), original2.impl());
+    EXPECT_EQ(copy.impl()->refCount(), 2u);
+}
+
+TEST(WTF_CrossThreadCopier, CopyAtomString)
+{
+    // AtomStrings are shared across threads as is too.
+    AtomString original { "1234"_s };
+    auto copy = crossThreadCopy(original);
+    static_assert(std::is_same_v<decltype(copy), AtomString>);
+    EXPECT_EQ(original.impl(), copy.impl());
+    static_assert(!CrossThreadCopier<AtomString>::IsNeeded);
 }
 
 TEST(WTF_CrossThreadCopier, CopyLVOptionalString)
 {
     std::optional<String> original { "1234"_s };
     auto copy = crossThreadCopy(original);
-    EXPECT_TRUE(original->impl()->hasOneRef());
-    EXPECT_TRUE(copy->impl()->hasOneRef());
-    EXPECT_FALSE(original->impl() == copy->impl());
+    EXPECT_EQ(original->impl(), copy->impl());
+    EXPECT_EQ(original->impl()->refCount(), 2u);
 }
 
 TEST(WTF_CrossThreadCopier, MoveRVOptionalString)
@@ -102,9 +115,8 @@ TEST(WTF_CrossThreadCopier, CopyRVOptionalStringHavingTwoRef)
     String string { "1234"_s };
     std::optional<String> original { string };
     auto copy = crossThreadCopy(original);
-    EXPECT_EQ(original->impl()->refCount(), 2u);
-    EXPECT_FALSE(original->impl() == copy->impl());
-    EXPECT_TRUE(copy->impl()->hasOneRef());
+    EXPECT_EQ(original->impl(), copy->impl());
+    EXPECT_EQ(original->impl()->refCount(), 3u);
 }
 
 TEST(WTF_CrossThreadCopier, Pair)
@@ -114,8 +126,8 @@ TEST(WTF_CrossThreadCopier, Pair)
     auto* secondStringImpl = pair1.second.impl();
     auto copy = crossThreadCopy(pair1);
     EXPECT_EQ(copy, pair1);
-    EXPECT_NE(copy.first.impl(), firstStringImpl);
-    EXPECT_NE(copy.second.impl(), secondStringImpl);
+    EXPECT_EQ(copy.first.impl(), firstStringImpl);
+    EXPECT_EQ(copy.second.impl(), secondStringImpl);
 
     std::pair pair2 { "foo"_str, "bar"_str };
     firstStringImpl = pair2.first.impl();
@@ -135,8 +147,9 @@ TEST(WTF_CrossThreadCopier, Variant)
     auto* impl = std::get<String>(variant).impl();
     auto copy = crossThreadCopy(variant);
     ASSERT_EQ(copy, variant);
-    EXPECT_NE(std::get<String>(copy).impl(), impl);
+    EXPECT_EQ(std::get<String>(copy).impl(), impl);
 
+    // URL::isolatedCopy() still copies its string.
     variant = URL { "bar"_str };
     impl = std::get<URL>(variant).string().impl();
     copy = crossThreadCopy(variant);
@@ -171,8 +184,8 @@ TEST(WTF_CrossThreadCopier, HashMap)
     auto copy = crossThreadCopy(map);
     EXPECT_EQ(copy, map);
     for (auto& [key, value] : copy) {
-        EXPECT_NE(key.impl(), impls.get(makeUTF8CString(key)));
-        EXPECT_NE(value.impl(), impls.get(makeUTF8CString(value)));
+        EXPECT_EQ(key.impl(), impls.get(makeUTF8CString(key)));
+        EXPECT_EQ(value.impl(), impls.get(makeUTF8CString(value)));
     }
 
     auto copy2 = crossThreadCopy(WTF::move(map));
@@ -197,7 +210,7 @@ TEST(WTF_CrossThreadCopier, HashSet)
     auto copy = crossThreadCopy(set);
     EXPECT_EQ(copy, set);
     for (auto& item : copy)
-        EXPECT_NE(item.impl(), impls.get(makeUTF8CString(item)));
+        EXPECT_EQ(item.impl(), impls.get(makeUTF8CString(item)));
 
     auto copy2 = crossThreadCopy(WTF::move(set));
     EXPECT_EQ(copy2, copy);
@@ -214,11 +227,35 @@ TEST(WTF_CrossThreadCopier, Optional)
 
     auto copy = crossThreadCopy(optional);
     EXPECT_EQ(copy, optional);
-    EXPECT_NE(copy->impl(), impl);
+    EXPECT_EQ(copy->impl(), impl);
 
     auto copy2 = crossThreadCopy(WTF::move(optional));
     EXPECT_EQ(copy2, copy);
     EXPECT_EQ(copy2->impl(), impl);
+}
+
+TEST(WTF_CrossThreadCopier, StringsSharedWithAnotherThread)
+{
+    // The receiving thread gets the same StringImpls, and can drop the last references to them.
+    auto makeTestString = [](unsigned i) {
+        return makeString("StringsSharedWithAnotherThread"_s, i);
+    };
+    String string = makeTestString(1);
+    AtomString atom { makeTestString(2) };
+    Vector<String> vector { makeTestString(3), makeTestString(4) };
+    std::array<StringImpl*, 4> sentImpls { string.impl(), atom.impl(), vector[0].impl(), vector[1].impl() };
+    std::array<StringImpl*, 4> receivedImpls { };
+
+    Thread::create("StringsSharedWithAnotherThread"_s, [&receivedImpls, string = crossThreadCopy(WTF::move(string)), atom = crossThreadCopy(WTF::move(atom)), vector = crossThreadCopy(WTF::move(vector))] mutable {
+        receivedImpls = { string.impl(), atom.impl(), vector[0].impl(), vector[1].impl() };
+        string = String();
+        atom = nullAtom();
+        vector.clear();
+    })->waitForCompletion();
+
+    EXPECT_EQ(receivedImpls, sentImpls);
+    // The atom was destroyed on the other thread, which removed it from the atom string table.
+    EXPECT_FALSE(AtomStringImpl::lookUp(makeTestString(2).impl()));
 }
 
 } // namespace TestWebKitAPI

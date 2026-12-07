@@ -10,7 +10,6 @@ wtf/SuspendableWorkQueue.cpp
 wtf/Threading.cpp
 wtf/URLHelpers.cpp
 wtf/URLParser.cpp
-wtf/Vector.h
 wtf/WorkerPool.cpp
 wtf/cf/CFURLExtras.cpp
 wtf/cocoa/NSURLExtras.mm

@@ -79,8 +79,9 @@ static_assert(sizeof(Function<void()>));
  * - values are passed to the resolve/reject callbacks through either const references or pointers.
  * - the resolve or reject object will be deleted on the last SerialFunctionDispatcher that got used.
  *
- * By default, a NativePromise will use crossThreadCopy() on the resolved or rejected object if it contains a type with the `isolatedCopy()` method
- * or an AtomString (be it directly, or in a composited object (e.g. Vector<AtomString>).
+ * By default, a NativePromise will use crossThreadCopy() on the resolved or rejected object if it needs to be copied (CrossThreadCopier<T>::IsNeeded),
+ * for instance because it contains a type with an `isolatedCopy()` method (be it directly, or in a composited object (e.g. Vector<URL>)).
+ * Strings and AtomStrings are shared across threads as is.
  * This behaviour can be overridden with either PromiseOption::WithCrossThreadCopy or PromiseOption::WithoutCrossThreadCopy
  *
  * A typical workflow would be as follow:

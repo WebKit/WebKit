@@ -386,12 +386,14 @@ Ref<AtomStringImpl> AtomStringImpl::addSlowCase(StringImpl& string)
     if (string.isSymbol())
         return addSymbol(string);
 
-    ASSERT_WITH_MESSAGE(!string.isAtom(), "AtomStringImpl should not hit the slow case if the string is already an atom.");
-
+    // The string is not necessarily still a non-atom: another thread sharing it may have atomized it in place since the
+    // caller checked. Adding it to the table then finds it there.
     while (true) {
         AtomStringTableLocker locker;
         auto& atomStringTable = stringTable();
         auto addResult = atomStringTable.add(&string);
+        // If another thread atomized the string in place, the table's entry for its characters is the string itself.
+        ASSERT(!string.isAtom() || addResult.iterator->get() == &string);
 
         if (addResult.isNewEntry) {
             ASSERT(addResult.iterator->get() == &string);
@@ -418,12 +420,12 @@ Ref<AtomStringImpl> AtomStringImpl::addSlowCase(Ref<StringImpl>&& string)
     if (string->isSymbol())
         return addSymbol(WTF::move(string));
 
-    ASSERT_WITH_MESSAGE(!string->isAtom(), "AtomStringImpl should not hit the slow case if the string is already an atom.");
-
+    // See addSlowCase(StringImpl&): another thread may have atomized the string since the caller checked.
     while (true) {
         AtomStringTableLocker locker;
         auto& atomStringTable = stringTable();
         auto addResult = atomStringTable.add(string.ptr());
+        ASSERT(!string->isAtom() || addResult.iterator->get() == string.ptr());
 
         if (addResult.isNewEntry) {
             ASSERT(addResult.iterator->get() == string.ptr());
@@ -457,7 +459,8 @@ void AtomStringImpl::remove(AtomStringImpl* string)
 
 RefPtr<AtomStringImpl> AtomStringImpl::lookUpSlowCase(StringImpl& string)
 {
-    ASSERT_WITH_MESSAGE(!string.isAtom(), "AtomStringImpl objects should return from the fast case.");
+    // Another thread sharing the string may have atomized it in place since the caller checked, in which case the table
+    // contains the string itself.
 
     if (!string.length())
         return uncheckedDowncast<AtomStringImpl>(StringImpl::empty());
@@ -465,6 +468,7 @@ RefPtr<AtomStringImpl> AtomStringImpl::lookUpSlowCase(StringImpl& string)
     AtomStringTableLocker locker;
     auto& atomStringTable = stringTable();
     auto iterator = atomStringTable.find(&string);
+    ASSERT(!string.isAtom() || (iterator != atomStringTable.end() && iterator->get() == &string));
     if (iterator != atomStringTable.end())
         return tryRefAtom(locker, *iterator->get());
     return nullptr;

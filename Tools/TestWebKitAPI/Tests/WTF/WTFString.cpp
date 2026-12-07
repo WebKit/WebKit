@@ -26,11 +26,14 @@
 #include "config.h"
 
 #include "Helpers/Test.h"
+#include <atomic>
 #include <limits>
 #include <numbers>
 #include <sstream>
 #include <wtf/ASCIICType.h>
 #include <wtf/MathExtras.h>
+#include <wtf/Threading.h>
+#include <wtf/Vector.h>
 #include <wtf/text/CString.h>
 #include <wtf/text/MakeString.h>
 #include <wtf/text/WTFString.h>
@@ -639,6 +642,66 @@ TEST(WTF, StringSimplifyWhiteSpace)
     String wideString { std::span { wide, 7 } };
     EXPECT_FALSE(wideString.is8Bit());
     EXPECT_EQ(String(std::span { expected, 3 }), simplify(wideString));
+}
+
+TEST(WTF, StringSharedAcrossThreads)
+{
+    // Several threads use the same strings at the same time: they hash them, look them up as atoms, atomize them in place
+    // and take substrings of them. Each thread then drops its references, so each string is destroyed on whichever thread
+    // drops the last one.
+    constexpr unsigned threadCount = 8;
+    constexpr unsigned stringCount = 2000;
+    auto makeTestString = [](unsigned i) {
+        return makeString("StringSharedAcrossThreads"_s, i);
+    };
+
+    Vector<String> strings;
+    Vector<unsigned> expectedHashes;
+    for (unsigned i = 0; i < stringCount; ++i) {
+        strings.append(makeTestString(i));
+        expectedHashes.append(makeTestString(i).hash());
+    }
+
+    std::atomic<unsigned> startedThreadCount { 0 };
+    std::atomic<unsigned> failureCount { 0 };
+    Vector<Ref<Thread>> threads(ReserveCapacityTag { }, threadCount);
+    for (unsigned i = 0; i < threadCount; ++i) {
+        threads.append(Thread::create("StringSharedAcrossThreads"_s, [&, strings] mutable {
+            // Start together, so that the threads use each string at the same time.
+            ++startedThreadCount;
+            while (startedThreadCount.load() < threadCount) { }
+
+            Vector<String> substrings;
+            for (unsigned j = 0; j < stringCount; ++j) {
+                auto& string = strings[j];
+                if (string.hash() != expectedHashes[j])
+                    ++failureCount;
+                RefPtr existingAtom = AtomStringImpl::lookUp(string.impl());
+                if (existingAtom && existingAtom != string.impl())
+                    ++failureCount;
+                AtomString atom { string };
+                if (atom.impl() != string.impl())
+                    ++failureCount;
+                substrings.append(string.substring(1));
+            }
+            strings.clear();
+
+            for (unsigned j = 0; j < stringCount; ++j) {
+                String expected = makeTestString(j);
+                if (substrings[j] != StringView(expected).substring(1))
+                    ++failureCount;
+            }
+        }));
+    }
+    // The threads now hold the only references.
+    strings.clear();
+    for (auto& thread : threads)
+        thread->waitForCompletion();
+    EXPECT_EQ(failureCount.load(), 0u);
+
+    // Each string was removed from the atom string table when its last reference was dropped.
+    for (unsigned i = 0; i < stringCount; i += 100)
+        EXPECT_FALSE(AtomStringImpl::lookUp(makeTestString(i).impl()));
 }
 
 } // namespace TestWebKitAPI

@@ -138,7 +138,7 @@ static double normalizedAnimationValueForFillsForwards(double iterationCount, Gr
 }
 
 AcceleratedAnimation::AcceleratedAnimation(const String& name, const GraphicsLayerKeyframeValueList& keyframes, const GraphicsLayerAnimation& animation)
-    : m_name(name.isSafeToSendToAnotherThread() ? name : name.isolatedCopy())
+    : m_name(name)
     , m_keyframes(keyframes)
     , m_timingFunction(animation.timingFunction()->clone())
     , m_defaultTimingFunctionForKeyframes(animation.defaultTimingFunctionForKeyframes() ? animation.defaultTimingFunctionForKeyframes()->clone() : RefPtr<TimingFunction> { })
