@@ -165,6 +165,9 @@ private:
     GRefPtr<GstElement> m_typefind;
     GRefPtr<GstElement> m_demux;
 
+    // Used to match samples to appends, for aiding in debugging.
+    unsigned m_appendCount { 0 };
+
     Vector<std::unique_ptr<Track>> m_tracks;
 
     // Used to avoid unnecessary notifications per sample.
