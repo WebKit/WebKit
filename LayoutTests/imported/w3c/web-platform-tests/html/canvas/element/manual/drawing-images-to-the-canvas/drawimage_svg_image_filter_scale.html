@@ -1,0 +1,102 @@
+<!doctype html>
+<meta charset=utf-8>
+<title>drawImage scales the filters of an SVG image with the rest of the image</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/canvas.html#dom-context-2d-drawimage">
+<link rel="help" href="https://drafts.csswg.org/filter-effects-1/#funcdef-filter-drop-shadow">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/html/canvas/resources/canvas-tests.js"></script>
+<div id="log"></div>
+<script>
+// A 100x100 SVG image with a 20x20 black square at (10, 40) and a blue drop
+// shadow. The image is drawn at twice its natural size, so the square covers
+// (20, 80) to (60, 120) and the shadow offset must double with it.
+const square = '<rect x="10" y="40" width="20" height="20" fill="black"/>';
+const BLACK = [0, 0, 0, 255];
+const BLUE = [0, 0, 255, 255];
+const TRANSPARENT = [0, 0, 0, 0];
+
+function loadImage(svg) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = reject;
+    img.src = "data:image/svg+xml," + encodeURIComponent(svg);
+  });
+}
+
+function assertColor(canvas, x, y, color) {
+  // The filter may be applied at the natural size and then scaled up, so
+  // allow for small differences from smoothing.
+  _assertPixelApprox(canvas, x, y, ...color, 2);
+}
+
+function drawScaled(img, draw) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 200;
+  canvas.height = 200;
+  draw(canvas.getContext("2d"), img);
+  return canvas;
+}
+
+// With a horizontal offset of 45, the shadow covers (110, 80) to (150, 120).
+// An unscaled offset would put it at (65, 80) to (105, 120) instead.
+function assertHorizontalShadow(canvas) {
+  assertColor(canvas, 40, 100, BLACK);
+  assertColor(canvas, 85, 100, TRANSPARENT);
+  assertColor(canvas, 130, 100, BLUE);
+}
+
+const cssDropShadowSvg =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" style="filter: drop-shadow(45px 0 0 blue)">' +
+  square + '</svg>';
+
+promise_test(async () => {
+  const img = await loadImage(cssDropShadowSvg);
+  const canvas = drawScaled(img, (ctx, img) => ctx.drawImage(img, 0, 0, 200, 200));
+  assertHorizontalShadow(canvas);
+}, "drawImage to a larger destination rectangle scales a CSS drop-shadow() on the root of an SVG image");
+
+promise_test(async () => {
+  const img = await loadImage(cssDropShadowSvg);
+  const canvas = drawScaled(img, (ctx, img) => {
+    ctx.scale(2, 2);
+    ctx.drawImage(img, 0, 0);
+  });
+  assertHorizontalShadow(canvas);
+}, "drawImage with a scaling transform scales a CSS drop-shadow() on the root of an SVG image");
+
+promise_test(async () => {
+  // With a vertical offset of 30, the shadow covers (20, 140) to (60, 180).
+  // An unscaled offset would put it at (20, 110) to (60, 150), and an
+  // inverted one above the square.
+  const img = await loadImage(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" style="filter: drop-shadow(0 30px 0 blue)">' +
+    square + '</svg>');
+  const canvas = drawScaled(img, (ctx, img) => ctx.drawImage(img, 0, 0, 200, 200));
+  assertColor(canvas, 40, 100, BLACK);
+  assertColor(canvas, 40, 60, TRANSPARENT);
+  assertColor(canvas, 40, 130, TRANSPARENT);
+  assertColor(canvas, 40, 160, BLUE);
+}, "drawImage to a larger destination rectangle scales a vertical CSS drop-shadow() on the root of an SVG image");
+
+promise_test(async () => {
+  const img = await loadImage(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">' +
+    '<filter id="f" filterUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">' +
+    '<feDropShadow dx="45" dy="0" stdDeviation="0" flood-color="blue"/></filter>' +
+    '<g filter="url(#f)">' + square + '</g></svg>');
+  const canvas = drawScaled(img, (ctx, img) => ctx.drawImage(img, 0, 0, 200, 200));
+  assertHorizontalShadow(canvas);
+}, "drawImage to a larger destination rectangle scales an feDropShadow filter inside an SVG image");
+
+promise_test(async () => {
+  const img = await loadImage(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">' +
+    '<filter id="f" filterUnits="userSpaceOnUse" x="0" y="0" width="100" height="100" color-interpolation-filters="sRGB">' +
+    '<feDropShadow dx="45" dy="0" stdDeviation="0" flood-color="blue"/></filter>' +
+    '<g filter="url(#f)">' + square + '</g></svg>');
+  const canvas = drawScaled(img, (ctx, img) => ctx.drawImage(img, 0, 0, 200, 200));
+  assertHorizontalShadow(canvas);
+}, "drawImage to a larger destination rectangle scales an sRGB feDropShadow filter inside an SVG image");
+</script>

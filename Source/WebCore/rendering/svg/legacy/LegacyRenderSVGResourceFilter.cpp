@@ -127,6 +127,9 @@ auto LegacyRenderSVGResourceFilter::applyResource(RenderElement& renderer, const
     ImageBuffer::sizeNeedsClamping(filterData->sourceImageRect.size(), filterScale);
 
     auto preferredFilterModes = protect(renderer.page())->preferredFilterRenderingModes(*context);
+    // Only canvas shadows ignore the transform (https://html.spec.whatwg.org/multipage/canvas.html#shadows).
+    if (context->shadowsIgnoreTransforms())
+        preferredFilterModes.remove(FilterRenderingMode::GraphicsContext);
     auto renderingOptions(renderer.settings().showDebugBorders() ? std::make_optional(FilterRenderingOption::ShowDebugOverlay) : std::nullopt);
 
     // Create the SVGFilterRenderer object.

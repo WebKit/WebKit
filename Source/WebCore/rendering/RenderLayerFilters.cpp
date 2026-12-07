@@ -128,6 +128,9 @@ IntOutsets RenderLayerFilters::calculateOutsets(RenderElement& renderer, const F
 GraphicsContext* RenderLayerFilters::beginFilterEffect(RenderElement& renderer, GraphicsContext& context, OptionSet<PaintBehavior> paintBehavior, const LayoutRect& filterBoxRect, const LayoutRect& dirtyRect, const LayoutRect& layerRepaintRect, const LayoutRect& clipRect, NOESCAPE const Function<void(GraphicsContext&)>& applyAdditionalDestinationClip)
 {
     auto preferredFilterRenderingModes = protect(renderer.page())->preferredFilterRenderingModes(context);
+    // Only canvas shadows ignore the transform (https://html.spec.whatwg.org/multipage/canvas.html#shadows).
+    if (context.shadowsIgnoreTransforms())
+        preferredFilterRenderingModes.remove(FilterRenderingMode::GraphicsContext);
     auto outsets = calculateOutsets(renderer, filterBoxRect);
 
     auto dirtyFilterRegion = dirtyRect;
