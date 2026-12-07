@@ -228,7 +228,8 @@ class GitHubEWS(GitHub):
                           ['unsafe-merge', 'vision-wk2', 'mac-safer-cpp', 'playstation', ''],
                           ['', 'tv', 'mac-site-isolation', '', ''],
                           ['', 'watch', 'mac-webdriver', '', ''],
-                          ['', 'watch-sim', '', '', '']]
+                          ['', 'watch-sim', 'mac-swift', '', ''],
+                          ['', '', 'mac-swift-wk2', '', '']]
     approved_user_list_for_apple_internal_builds = []
 
     @classmethod
@@ -277,13 +278,9 @@ class GitHubEWS(GitHub):
                 status_bubble_rows[i][-1] = queue
 
         for row in status_bubble_rows:
-            comment_for_row = '\n'
-            for queue in row:
-                if queue == '':
-                    comment_for_row += '| '
-                    continue
-                comment_for_row += self.github_status_for_queue(change, queue)
-            comment += comment_for_row
+            cells = ['| ' if queue == '' else self.github_status_for_queue(change, queue) for queue in row]
+            if any(cell != '| ' for cell in cells):
+                comment += '\n' + ''.join(cells)
 
         if change.obsolete:
             comment = u'EWS run on previous version of this PR (hash {})<details>{}</details>'.format(hash_url, comment)
@@ -348,6 +345,9 @@ class GitHubEWS(GitHub):
         if builds:
             build = builds[0]
             builds = builds[:10]  # Limit number of builds to display in status-bubble hover over message
+
+        if build and StatusBubble.is_skipped_for_untested_branch(build):
+            return u'| '
 
         hover_over_text = ''
         icon = GitHubEWS.ICON_BUILD_WAITING

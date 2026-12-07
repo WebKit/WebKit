@@ -24,6 +24,7 @@ from __future__ import unicode_literals
 
 import datetime
 import logging
+import re
 
 from django.http import HttpResponse
 from django.shortcuts import render
@@ -41,8 +42,8 @@ class StatusBubble(View):
     # These queue names are from shortname in https://github.com/webkit/webkit/blob/main/Tools/CISupport/ews-build/config-template.yaml
     # FIXME: Auto-generate this list https://bugs.webkit.org/show_bug.cgi?id=195640
     # Bubbles are displayed in this order.
-    ALL_QUEUES = ['style', 'ios', 'ios-sim-cmake', 'mac', 'mac-cmake-debug', 'vision', 'vision-sim', 'tv', 'watch', 'watch-sim', 'gtk', 'wpe', 'gtk3-gcc', 'playstation', 'win', 'win-tests',
-                  'ios-cmake-wk2', 'ios-cmake-wk2-wpt', 'mac-wk2', 'mac-wk2-stress', 'mac-intel-wk2', 'mac-cmake-debug-wk2', 'mac-safer-cpp', 'mac-site-isolation', 'mac-webdriver', 'ios-safer-cpp', 'vision-wk2', 'gtk-wk2', 'wpe-wk2', 'api-ios-cmake', 'api-mac',
+    ALL_QUEUES = ['style', 'ios', 'ios-sim-cmake', 'mac', 'mac-cmake-debug', 'mac-swift', 'vision', 'vision-sim', 'tv', 'watch', 'watch-sim', 'gtk', 'wpe', 'gtk3-gcc', 'playstation', 'win', 'win-tests',
+                  'ios-cmake-wk2', 'ios-cmake-wk2-wpt', 'mac-wk2', 'mac-wk2-stress', 'mac-intel-wk2', 'mac-cmake-debug-wk2', 'mac-swift-wk2', 'mac-safer-cpp', 'mac-site-isolation', 'mac-webdriver', 'ios-safer-cpp', 'vision-wk2', 'gtk-wk2', 'wpe-wk2', 'api-ios-cmake', 'api-mac',
                   'api-mac-cmake-debug', 'api-gtk', 'api-wpe', 'bindings', 'jsc-x86-64', 'jsc-debug-arm64', 'jsc-wpe', 'webkitperl', 'webkitpy', 'services']
 
     DAYS_TO_HIDE_BUBBLE = 7
@@ -50,10 +51,15 @@ class StatusBubble(View):
     TESTER_ICON = u'\U0001f9ea'
     BUILD_RETRY_MSG = 'retrying build'
     NO_RELEVANT_CHANGES_MESSAGE = "Skipped: this PR doesn't change any files relevant to this queue."
+    UNTESTED_BRANCH_RE = re.compile(r"Changes to '.*' are not tested|Skipping as PR \d+ targets (the )?'.*' (feature )?branch")
 
     @classmethod
     def is_skipped_for_no_relevant_changes(cls, build):
         return build.result == Buildbot.SKIPPED and "doesn't have relevant changes" in (build.state_string or '')
+
+    @classmethod
+    def is_skipped_for_untested_branch(cls, build):
+        return build.result == Buildbot.SKIPPED and bool(cls.UNTESTED_BRANCH_RE.match(build.state_string or ''))
 
     def _build_bubble(self, change, queue, hide_icons=False):
         bubble = {
@@ -73,7 +79,7 @@ class StatusBubble(View):
             build = builds[0]
             builds = builds[:10]  # Limit number of builds to display in status-bubble hover over message
 
-        if not build:
+        if not build or self.is_skipped_for_untested_branch(build):
             return None
 
         bubble['url'] = 'https://{}/#/builders/{}/builds/{}'.format(config.BUILDBOT_SERVER_HOST, build.builder_id, build.number)
