@@ -645,14 +645,12 @@ void LibWebRTCCodecs::settlePendingDecoderTasks(Decoder& decoder, std::optional<
 
 void LibWebRTCCodecs::createSoftwareDecoder(VideoDecoderIdentifier identifier, const String& codec, const WebCore::VideoDecoder::Config& config)
 {
-    WebCore::VideoDecoder::createLocalDecoder(codec, config, [protectedThis = Ref { *this }, identifier](auto&& result) {
-        protectedThis->workQueue().dispatch([protectedThis, identifier, result = WTF::move(result)] mutable {
-            protectedThis->softwareDecoderCreated(identifier, WTF::move(result));
-        });
-    }, [protectedThis = Ref { *this }, identifier](auto&& result) {
+    WebCore::VideoDecoder::createSoftwareDecoder(codec, config, [protectedThis = Ref { *this }, identifier](auto&& result) {
         protectedThis->workQueue().dispatch([protectedThis, identifier, result = WTF::move(result)] mutable {
             protectedThis->softwareDecoderOutput(identifier, WTF::move(result));
         });
+    })->whenSettled(workQueue(), [protectedThis = Ref { *this }, identifier](auto&& result) mutable {
+        protectedThis->softwareDecoderCreated(identifier, WTF::move(result));
     });
 }
 

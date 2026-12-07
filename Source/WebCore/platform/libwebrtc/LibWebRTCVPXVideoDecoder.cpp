@@ -104,10 +104,9 @@ private:
     std::atomic<bool> m_isClosed { false };
 };
 
-void LibWebRTCVPXVideoDecoder::create(Type type, const Config& config, CreateCallback&& callback, OutputCallback&& outputCallback)
+Ref<VideoDecoder> LibWebRTCVPXVideoDecoder::create(Type type, const Config& config, OutputCallback&& outputCallback)
 {
-    Ref<VideoDecoder> decoder = adoptRef(*new LibWebRTCVPXVideoDecoder(type, config, WTF::move(outputCallback)));
-    callback(WTF::move(decoder));
+    return adoptRef(*new LibWebRTCVPXVideoDecoder(type, config, WTF::move(outputCallback)));
 }
 
 LibWebRTCVPXVideoDecoder::LibWebRTCVPXVideoDecoder(Type type, const Config& config, OutputCallback&& outputCallback)

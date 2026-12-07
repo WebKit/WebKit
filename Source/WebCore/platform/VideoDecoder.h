@@ -69,11 +69,13 @@ public:
     using CreatePromise = NativePromise<Ref<VideoDecoder>, String>;
     using CreateCallback = Function<void(CreateResult&&)>;
 
-    using CreatorFunction = void(*)(const String&, const Config&, CreateCallback&&, OutputCallback&&);
+    using CreatorFunction = Ref<CreatePromise>(*)(const String&, const Config&, OutputCallback&&);
     NODELETE WEBCORE_EXPORT static void setCreatorCallback(CreatorFunction&&);
 
     static Ref<CreatePromise> create(const String&, const Config&, OutputCallback&&);
-    WEBCORE_EXPORT static void createLocalDecoder(const String&, const Config&, CreateCallback&&, OutputCallback&&);
+#if PLATFORM(COCOA)
+    WEBCORE_EXPORT static Ref<CreatePromise> createSoftwareDecoder(const String&, const Config&, OutputCallback&&);
+#endif
 
     using DecodePromise = NativePromise<void, String>;
     virtual Ref<DecodePromise> decode(VideoEncodedData&&) = 0;
