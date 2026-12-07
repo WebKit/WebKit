@@ -1,0 +1,6 @@
+
+PASS :nth-child(2 of :checked) after checking an earlier sibling
+PASS :nth-child(2 of :checked) after unchecking an earlier sibling
+PASS :nth-last-child(2 of :checked) after checking a later sibling
+PASS :nth-last-child(2 of :checked) after unchecking a later sibling
+

@@ -59,7 +59,7 @@ Vector<PseudoClassInvalidationKey, 4> makePseudoClassInvalidationKeys(CSSSelecto
     return keys;
 };
 
-void PseudoClassChangeInvalidation::computeInvalidation(CSSSelector::PseudoClass pseudoClass, Value value, InvalidationScope invalidationScope)
+void PseudoClassChangeInvalidation::computeInvalidation(CSSSelector::PseudoClass pseudoClass, Value value, InvalidationScope invalidationScope, std::span<const AtomString> customStates)
 {
     bool shouldInvalidateCurrent = false;
     bool mayAffectStyleInShadowTree = false;
@@ -78,6 +78,12 @@ void PseudoClassChangeInvalidation::computeInvalidation(CSSSelector::PseudoClass
 
     if (shouldInvalidateCurrent)
         m_element->invalidateStyle();
+
+    if (pseudoClass == CSSSelector::PseudoClass::State) {
+        for (auto& customState : customStates)
+            collectRuleSets(makePseudoClassInvalidationKey(pseudoClass, InvalidationKeyType::Argument, customState), value, invalidationScope);
+        return;
+    }
 
     for (auto& key : makePseudoClassInvalidationKeys(pseudoClass, *m_element))
         collectRuleSets(key, value, invalidationScope);
@@ -111,7 +117,7 @@ void PseudoClassChangeInvalidation::collectRuleSets(const PseudoClassInvalidatio
             if (!shouldInvalidate)
                 continue;
 
-            if (value == Value::Any) {
+            if (value == Value::Any || needsInvalidationBeforeAndAfterChange(invalidationRuleSet.matchElement.relation)) {
                 Invalidator::addToMatchElementRuleSets(m_beforeChangeRuleSets, invalidationRuleSet);
                 Invalidator::addToMatchElementRuleSets(m_afterChangeRuleSets, invalidationRuleSet);
                 continue;

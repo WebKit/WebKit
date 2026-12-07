@@ -1,0 +1,15 @@
+A state or class change on a shadow host must not make style invalidation visit the whole document when a :has() argument in its shadow tree has :host(). Each case changes the last host once, with 10 hosts and with 100 hosts, and compares the traversal counts.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS states.add("hover") with :has(:is(:host(:state(hover)) span)): traversal count does not depend on the number of hosts
+PASS states.add("other") with :has(:is(:host(:state(hover)) span)): traversal count does not depend on the number of hosts
+PASS classList.add("hover") with :has(:is(:host(.hover) span)): traversal count does not depend on the number of hosts
+PASS classList.add("other") with :has(:is(:host(.hover) span)): traversal count does not depend on the number of hosts
+PASS states.add("hover") with :has(:host(:state(hover))): traversal count does not depend on the number of hosts
+PASS states.add("hover") with :host(:state(hover)) div: traversal count does not depend on the number of hosts
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

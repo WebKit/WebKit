@@ -43,7 +43,7 @@ bool CustomStateSet::addToSetLike(const AtomString& state)
 
     std::optional<Style::PseudoClassChangeInvalidation> styleInvalidation;
     if (RefPtr element = m_element.get())
-        styleInvalidation.emplace(*element, CSSSelector::PseudoClass::State, Style::PseudoClassChangeInvalidation::AnyValue);
+        styleInvalidation.emplace(*element, singleElementSpan(state), true);
 
     return m_states.add(AtomString(state)).isNewEntry;
 }
@@ -55,16 +55,17 @@ bool CustomStateSet::removeFromSetLike(const AtomString& state)
 
     std::optional<Style::PseudoClassChangeInvalidation> styleInvalidation;
     if (RefPtr element = m_element.get())
-        styleInvalidation.emplace(*element, CSSSelector::PseudoClass::State, Style::PseudoClassChangeInvalidation::AnyValue);
+        styleInvalidation.emplace(*element, singleElementSpan(state), false);
 
     return m_states.remove(AtomString(state));
 }
 
 void CustomStateSet::clearFromSetLike()
 {
+    const auto states = copyToVector(m_states);
     std::optional<Style::PseudoClassChangeInvalidation> styleInvalidation;
     if (RefPtr element = m_element.get())
-        styleInvalidation.emplace(*element, CSSSelector::PseudoClass::State, Style::PseudoClassChangeInvalidation::AnyValue);
+        styleInvalidation.emplace(*element, states.span(), false);
 
     m_states.clear();
 }

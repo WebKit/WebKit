@@ -153,6 +153,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/invalidation/nth-child-of-attr-largedom.html
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/invalidation/nth-child-of-attr-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/invalidation/nth-child-of-attr.html
+/LayoutTests/imported/w3c/web-platform-tests/css/selectors/invalidation/nth-child-of-checked.html
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/invalidation/nth-child-of-class-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/invalidation/nth-child-of-class-prefix-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/invalidation/nth-child-of-class-prefix.html

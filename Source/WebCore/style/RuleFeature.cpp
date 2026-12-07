@@ -63,6 +63,28 @@ NODELETE static bool isSiblingOrSubject(MatchElement::Relation relation)
     return false;
 }
 
+bool needsInvalidationBeforeAndAfterChange(MatchElement::Relation relation)
+{
+    switch (relation) {
+    case MatchElement::Relation::AnySibling:
+    case MatchElement::Relation::ParentAnySibling:
+    case MatchElement::Relation::AncestorAnySibling:
+        return true;
+    case MatchElement::Relation::Subject:
+    case MatchElement::Relation::Parent:
+    case MatchElement::Relation::Ancestor:
+    case MatchElement::Relation::DirectSibling:
+    case MatchElement::Relation::IndirectSibling:
+    case MatchElement::Relation::ParentSibling:
+    case MatchElement::Relation::AncestorSibling:
+    case MatchElement::Relation::Host:
+    case MatchElement::Relation::HostChild:
+        return false;
+    }
+    ASSERT_NOT_REACHED();
+    return false;
+}
+
 RuleAndSelector::RuleAndSelector(const RuleData& ruleData)
     : styleRule(&ruleData.styleRule())
     , selectorIndex(ruleData.selectorIndex())
@@ -258,9 +280,9 @@ static MatchElement computeSubSelectorMatchElement(MatchElement matchElement, co
             return { MatchElement::Relation::AnySibling, matchElement.hasRelation };
         }
 
-        // Similarly for :host().
+        // Similarly for :host(). Inside :has(), the has-bearer is the host or in its shadow tree, so the :has() relation doesn't apply.
         if (type == CSSSelector::PseudoClass::Host)
-            return { MatchElement::Relation::Host, matchElement.hasRelation };
+            return { MatchElement::Relation::Host, { } };
 
         if (type == CSSSelector::PseudoClass::Has) {
             auto hasArgumentRelation = computeHasArgumentRelation(childSelector);
@@ -446,6 +468,10 @@ void RuleFeatureSet::recursivelyCollectFeaturesFromSelector(SelectorFeatures& se
                         subContext.hasInNonSubjectCompoundOfLogical = true;
                 }
 
+                // As in computeSubSelectorMatchElement(), the :has() context doesn't apply inside :host().
+                if (selector->isHostPseudoClass())
+                    subContext.hasPseudoClass = nullptr;
+
                 recursivelyCollectFeaturesFromSelector(selectorFeatures, subSelector, subContext);
             }
         }
@@ -484,6 +510,9 @@ bool unlikelyToHaveSelectorForAttribute(const AtomString& name)
 
 static PseudoClassInvalidationKey makePseudoClassInvalidationKey(CSSSelector::PseudoClass pseudoClass, const CSSSelector& selector)
 {
+    if (pseudoClass == CSSSelector::PseudoClass::State)
+        return makePseudoClassInvalidationKey(pseudoClass, InvalidationKeyType::Argument, selector.argument());
+
     AtomString attributeName;
     AtomString className;
     AtomString tagName;

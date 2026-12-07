@@ -1,0 +1,8 @@
+
+PASS :nth-child(2 of :state(on)) after add() on an earlier sibling
+PASS :nth-child(2 of :state(on)) after delete() on an earlier sibling
+PASS :nth-child(2 of :state(on)) after clear() on an earlier sibling
+PASS :nth-last-child(2 of :state(on)) after add() on a later sibling
+PASS :nth-last-child(2 of :state(on)) after delete() on a later sibling
+PASS :not(:state(on)) after add(), delete(), and clear()
+

@@ -111,35 +111,14 @@ void ClassChangeInvalidation::computeInvalidation(const SpaceSplitString& oldCla
     if (shouldInvalidateCurrent)
         m_element->invalidateStyle();
 
-    auto invalidateBeforeAndAfterChange = [](const InvalidationRuleSet& ruleSet) {
-        switch (ruleSet.matchElement.relation) {
-        case MatchElement::Relation::AnySibling:
-        case MatchElement::Relation::ParentAnySibling:
-        case MatchElement::Relation::AncestorAnySibling:
-            return true;
-        case MatchElement::Relation::Subject:
-        case MatchElement::Relation::Parent:
-        case MatchElement::Relation::Ancestor:
-        case MatchElement::Relation::DirectSibling:
-        case MatchElement::Relation::IndirectSibling:
-        case MatchElement::Relation::ParentSibling:
-        case MatchElement::Relation::AncestorSibling:
-        case MatchElement::Relation::Host:
-        case MatchElement::Relation::HostChild:
-            return false;
-        }
-        ASSERT_NOT_REACHED();
-        return false;
-    };
-
     auto invalidateBeforeChange = [&](ClassChangeType type, IsNegation isNegation, const InvalidationRuleSet& ruleSet) {
-        if (invalidateBeforeAndAfterChange(ruleSet))
+        if (needsInvalidationBeforeAndAfterChange(ruleSet.matchElement.relation))
             return true;
         return type == ClassChangeType::Remove ? isNegation == IsNegation::No : isNegation == IsNegation::Yes;
     };
 
     auto invalidateAfterChange = [&](ClassChangeType type, IsNegation isNegation, const InvalidationRuleSet& ruleSet) {
-        if (invalidateBeforeAndAfterChange(ruleSet))
+        if (needsInvalidationBeforeAndAfterChange(ruleSet.matchElement.relation))
             return true;
         return type == ClassChangeType::Add ? isNegation == IsNegation::No : isNegation == IsNegation::Yes;
     };

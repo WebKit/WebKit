@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<script src="../../resources/js-test.js"></script>
+<body>
+<script>
+description("A state or class change on a shadow host must not make style invalidation visit the whole document when a :has() argument in its shadow tree has :host(). Each case changes the last host once, with 10 hosts and with 100 hosts, and compares the traversal counts.");
+
+const green = "rgb(0, 128, 0)";
+const black = "rgb(0, 0, 0)";
+let nextName = 0;
+
+function run(rule, change, hostCount) {
+    const name = "x-host-" + nextName++;
+    customElements.define(name, class extends HTMLElement {
+        constructor() {
+            super();
+            this.internals = this.attachInternals();
+        }
+    });
+    const container = document.createElement("div");
+    for (let i = 0; i < hostCount; i++) {
+        const host = document.createElement(name);
+        host.attachShadow({ mode: "open" }).innerHTML = `<style>div { color: black; } ${rule} { color: green; }</style><div><span></span></div>`;
+        container.append(host);
+    }
+    document.body.append(container);
+    const host = container.lastElementChild;
+    document.body.offsetHeight;
+    internals.resetStyleInvalidationTraversalCount();
+    change.run(host);
+    document.body.offsetHeight;
+    const count = internals.styleInvalidationTraversalCount;
+    const color = getComputedStyle(host.shadowRoot.querySelector("div")).color;
+    container.remove();
+    return { count, color };
+}
+
+function testCase(rule, change, expectedColor) {
+    const small = run(rule, change, 10);
+    const large = run(rule, change, 100);
+    const name = `${change.name} with ${rule}`;
+    if (small.color !== expectedColor || large.color !== expectedColor)
+        testFailed(`${name}: color ${large.color}, expected ${expectedColor}`);
+    else if (large.count !== small.count)
+        testFailed(`${name}: traversal count ${small.count} with 10 hosts and ${large.count} with 100 hosts`);
+    else
+        testPassed(`${name}: traversal count does not depend on the number of hosts`);
+}
+
+const addHover = { name: 'states.add("hover")', run: (host) => host.internals.states.add("hover") };
+const addOther = { name: 'states.add("other")', run: (host) => host.internals.states.add("other") };
+const addHoverClass = { name: 'classList.add("hover")', run: (host) => host.classList.add("hover") };
+const addOtherClass = { name: 'classList.add("other")', run: (host) => host.classList.add("other") };
+
+if (!window.internals)
+    testFailed("This test needs internals.styleInvalidationTraversalCount, which WebKitTestRunner provides.");
+else {
+    testCase(":has(:is(:host(:state(hover)) span))", addHover, green);
+    testCase(":has(:is(:host(:state(hover)) span))", addOther, black);
+    testCase(":has(:is(:host(.hover) span))", addHoverClass, green);
+    testCase(":has(:is(:host(.hover) span))", addOtherClass, black);
+    testCase(":has(:host(:state(hover)))", addHover, black);
+    testCase(":host(:state(hover)) div", addHover, green);
+}
+</script>

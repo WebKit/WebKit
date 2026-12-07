@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<script src="../../resources/js-test.js"></script>
+<style>
+x-state:state(on) span { color: green; }
+</style>
+<body>
+<script>
+description("A custom state change makes style invalidation visit only what a selector naming that state can affect, and only once.");
+
+customElements.define("x-state", class extends HTMLElement {
+    constructor() {
+        super();
+        this.internals = this.attachInternals();
+    }
+});
+
+const element = document.createElement("x-state");
+for (let i = 0; i < 10; i++)
+    element.append(document.createElement("span"));
+document.body.append(element);
+document.body.offsetHeight;
+
+function traversalCount(change) {
+    internals.resetStyleInvalidationTraversalCount();
+    change();
+    document.body.offsetHeight;
+    return internals.styleInvalidationTraversalCount;
+}
+
+if (!window.internals)
+    testFailed("This test needs internals.styleInvalidationTraversalCount, which WebKitTestRunner provides.");
+else {
+    shouldBe("traversalCount(() => element.internals.states.add('other'))", "0");
+    shouldBe("traversalCount(() => element.internals.states.add('on'))", "10");
+    shouldBeEqualToString("getComputedStyle(element.firstChild).color", "rgb(0, 128, 0)");
+    shouldBe("traversalCount(() => element.internals.states.delete('other'))", "0");
+    shouldBe("traversalCount(() => element.internals.states.delete('on'))", "10");
+    shouldBeEqualToString("getComputedStyle(element.firstChild).color", "rgb(0, 0, 0)");
+}
+</script>

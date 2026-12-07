@@ -1,0 +1,15 @@
+A custom state change makes style invalidation visit only what a selector naming that state can affect, and only once.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS traversalCount(() => element.internals.states.add('other')) is 0
+PASS traversalCount(() => element.internals.states.add('on')) is 10
+PASS getComputedStyle(element.firstChild).color is "rgb(0, 128, 0)"
+PASS traversalCount(() => element.internals.states.delete('other')) is 0
+PASS traversalCount(() => element.internals.states.delete('on')) is 10
+PASS getComputedStyle(element.firstChild).color is "rgb(0, 0, 0)"
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

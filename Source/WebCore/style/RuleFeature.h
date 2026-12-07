@@ -211,10 +211,12 @@ private:
 
 MatchElement::HasRelation computeHasArgumentRelation(const CSSSelector&);
 
-enum class InvalidationKeyType : uint8_t { Universal = 1, Class, Id, Attribute, Tag };
+enum class InvalidationKeyType : uint8_t { Universal = 1, Class, Id, Attribute, Tag, Argument };
 NODELETE PseudoClassInvalidationKey makePseudoClassInvalidationKey(CSSSelector::PseudoClass, InvalidationKeyType, const AtomString& = starAtom());
 
 NODELETE bool unlikelyToHaveSelectorForAttribute(const AtomString&);
+
+NODELETE bool needsInvalidationBeforeAndAfterChange(MatchElement::Relation);
 
 inline bool isUniversalInvalidation(const PseudoClassInvalidationKey& key)
 {
