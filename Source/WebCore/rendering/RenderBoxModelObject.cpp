@@ -156,14 +156,6 @@ void RenderBoxModelObject::styleDidChange(Style::Difference diff, const Style::C
 {
     RenderLayerModelObject::styleDidChange(diff, oldStyle);
 
-    auto updateAnchorRegistration = [&] {
-        if (Style::AnchorPositionEvaluator::isAnchor(protect(style())))
-            protect(view())->registerAnchor(*this);
-        else if (oldStyle && Style::AnchorPositionEvaluator::isAnchor(*oldStyle))
-            protect(view())->unregisterAnchor(*this);
-    };
-    updateAnchorRegistration();
-
     if (isInlineBox())
         propagateStyleToAnonymousChildren(StylePropagationType::BlockAndRubyChildren);
 }
