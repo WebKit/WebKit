@@ -1488,7 +1488,7 @@ bool RenderLayerBacking::updateConfiguration(const RenderLayer* compositingAnces
         CheckedRef renderBox = downcast<RenderBox>(renderer);
         auto borderShape = Paint::BorderShapePainter::shapeForBorderRect(renderBox->usedStyle(), renderBox->borderBoxRect());
         FloatRoundedRect contentsClippingRect = borderShape.deprecatedPixelSnappedInnerRoundedRect(pixelSnappingScaleFactor());
-        needsDescendantsClippingLayer = contentsClippingRect.hasNonZeroRadii();
+        needsDescendantsClippingLayer = contentsClippingRect.hasNonZeroRadii() || renderBox->style().hasBorderShape();
     } else
         needsDescendantsClippingLayer = RenderLayerCompositor::clipsCompositingDescendants(owningLayer);
 
@@ -1820,7 +1820,7 @@ static FloatRoundedRect contentsClippingRectForCornerShape(const FloatRoundedRec
 
 static void setContentsClipShapePath(GraphicsLayer& graphicsLayer, const Style::ComputedStyle& style, const Paint::BorderShapePainter& borderShape, float pixelSnappingScaleFactor, const FloatSize& offset)
 {
-    if (!style.border().hasCornerShapeOutsideRoundedRect()) {
+    if (!style.border().hasCornerShapeOutsideRoundedRect() && !style.hasBorderShape()) {
         if (!graphicsLayer.contentsClipShapePath().isEmpty())
             graphicsLayer.setContentsClipShapePath({ });
         return;
@@ -1983,7 +1983,6 @@ void RenderLayerBacking::updateGeometry(const RenderLayer* compositedAncestor)
         clipLayer->setOffsetFromRenderer(toLayoutSize(clippingBox.location() - snappedClippingGraphicsLayer.m_snapDelta));
 
         auto computeMasksToBoundsRect = [&] {
-            // FIXME: Handle border-shape here (https://webkit.org/b/334260).
             if ((renderer->hasClipPath() || renderer->usedStyle().hasBorderRadius())) {
                 auto borderShape = Paint::BorderShapePainter::shapeForBorderRect(renderer->usedStyle(), owningLayer->rendererBorderBoxRect());
                 auto contentsClippingRect = contentsClippingRectForCornerShape(borderShape.deprecatedPixelSnappedInnerRoundedRect(pixelSnappingScaleFactor), style);
@@ -3034,7 +3033,7 @@ void RenderLayerBacking::ensureOverflowControlsHostLayerAncestorClippingStack(co
 static const RenderBox* boxNeedingShapeMaskForClip(const CompositedClipData& clipData)
 {
     // Rectangular clip entries are an intersection of ancestor clips, and their clippingLayer is the layer being clipped, not the clipper.
-    if (!clipData.clipRect.hasNonZeroRadii())
+    if (!clipData.clipRect.hasNonZeroRadii() && !clipData.clipsToBorderShape)
         return nullptr;
 
     CheckedPtr clippingLayer = clipData.clippingLayer.get();
@@ -3042,7 +3041,7 @@ static const RenderBox* boxNeedingShapeMaskForClip(const CompositedClipData& cli
         return nullptr;
 
     auto* box = dynamicDowncast<RenderBox>(clippingLayer->renderer());
-    if (!box || !box->style().border().hasCornerShapeOutsideRoundedRect())
+    if (!box || (!box->style().border().hasCornerShapeOutsideRoundedRect() && !box->style().hasBorderShape()))
         return nullptr;
     return box;
 }
