@@ -3631,6 +3631,17 @@ void Page::setShouldSuppressHDR(bool shouldSuppressHDR)
 
     m_shouldSuppressHDR = shouldSuppressHDR;
 
+#if HAVE(SUPPORT_HDR_DISPLAY)
+    forEachDocument([](auto& document) {
+        if (document.settings().cssRec2100ColorSpacesEnabled() && document.hasHDRContent()) {
+            if (CheckedPtr renderView = document.renderView()) {
+                renderView->repaintRootContents();
+                renderView->compositor().repaintCompositedLayers();
+            }
+        }
+    });
+#endif
+
 #if ENABLE(VIDEO)
     forEachDocument([](auto& document) {
         document.shouldSuppressHDRDidChange();
@@ -6544,6 +6555,12 @@ void Page::updateDisplayEDRHeadroom()
 
         if (RefPtr view = document.view())
             view->setDescendantsNeedUpdateBackingAndHierarchyTraversal();
+        if (document.settings().cssRec2100ColorSpacesEnabled()) {
+            if (CheckedPtr renderView = document.renderView()) {
+                renderView->repaintRootContents();
+                renderView->compositor().repaintCompositedLayers();
+            }
+        }
     });
 }
 

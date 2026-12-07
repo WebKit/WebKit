@@ -24,6 +24,7 @@
 #include "FontCascade.h"
 
 #include "Color.h"
+#include "ColorSpace.h"
 #include "ComplexTextController.h"
 #include "DashArray.h"
 #include "Font.h"
@@ -343,6 +344,20 @@ void FontCascade::drawGlyphs(GraphicsContext& context, const FontBase& font, std
 
     RetainPtr<CGContextRef> cgContext = context.platformContext();
 
+    // Preserve Rec.2100 components for this glyph draw without changing other paint operations.
+    RetainPtr<CGColorRef> originalFillColor;
+    RetainPtr<CGColorRef> originalStrokeColor;
+    if (context.colorSpace().usesExtendedRange()) {
+        if (context.fillColor().isRec2100Color() && context.fillColor().headroom() > 1) {
+            originalFillColor = CGContextGetFillColorAsColor(cgContext.get());
+            CGContextSetFillColorWithColor(cgContext.get(), cachedCGColor(context.fillColor()).get());
+        }
+        if (context.strokeColor().isRec2100Color() && context.strokeColor().headroom() > 1) {
+            originalStrokeColor = CGContextGetStrokeColorAsColor(cgContext.get());
+            CGContextSetStrokeColorWithColor(cgContext.get(), cachedCGColor(context.strokeColor()).get());
+        }
+    }
+
 #if !PLATFORM(IOS_FAMILY)
     bool shouldSmoothFonts = smoothingMode != FontSmoothingMode::Antialiased && smoothingMode != FontSmoothingMode::None;
     if (shouldSmoothFonts != context.shouldSmoothFonts()) {
@@ -392,6 +407,10 @@ void FontCascade::drawGlyphs(GraphicsContext& context, const FontBase& font, std
     // text matrix.
     CGContextSetTextMatrix(cgContext.get(), CGAffineTransformIdentity);
 
+    if (originalFillColor)
+        CGContextSetFillColorWithColor(cgContext.get(), originalFillColor.get());
+    if (originalStrokeColor)
+        CGContextSetStrokeColorWithColor(cgContext.get(), originalStrokeColor.get());
     context.updatePlatformContextState();
 }
 

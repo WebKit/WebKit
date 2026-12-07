@@ -1,0 +1,8 @@
+H
+
+PASS no-limit: text paint=4, HDR backing retained, image unrestricted
+PASS standard: text paint=1, HDR backing retained, image unrestricted
+PASS no-limit: text paint=4, HDR backing retained, image unrestricted
+PASS suppression=true: text paint=1
+PASS suppression=false: text paint=4
+PASS standard preserves channel ratios and alpha

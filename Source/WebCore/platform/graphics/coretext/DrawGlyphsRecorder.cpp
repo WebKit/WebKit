@@ -27,6 +27,7 @@
 #include "DrawGlyphsRecorder.h"
 
 #include "Color.h"
+#include "ColorSpace.h"
 #include "FloatPoint.h"
 #include "Font.h"
 #include "FontCascade.h"
@@ -186,6 +187,14 @@ void DrawGlyphsRecorder::populateInternalContext(const GraphicsContextState& con
 void DrawGlyphsRecorder::recordInitialColors()
 {
     RetainPtr cgContext = m_internalContext->platformContext();
+    // Match the glyph draw's extended colors so ordinary text remains brush-independent
+    // in cached display lists instead of recording a converted Core Graphics color.
+    if (m_internalContext->colorSpace().usesExtendedRange()) {
+        if (m_internalContext->fillColor().isRec2100Color() && m_internalContext->fillColor().headroom() > 1)
+            CGContextSetFillColorWithColor(cgContext.get(), cachedCGColor(m_internalContext->fillColor()).get());
+        if (m_internalContext->strokeColor().isRec2100Color() && m_internalContext->strokeColor().headroom() > 1)
+            CGContextSetStrokeColorWithColor(cgContext.get(), cachedCGColor(m_internalContext->strokeColor()).get());
+    }
     m_initialFillColor = CGContextGetFillColorAsColor(cgContext.get());
     m_initialStrokeColor = CGContextGetStrokeColorAsColor(cgContext.get());
 }

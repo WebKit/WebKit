@@ -48,6 +48,9 @@ public:
     RenderText(Document&, SynthesizedGlyph);
 
     virtual ~RenderText();
+#if HAVE(SUPPORT_HDR_DISPLAY)
+    bool hasHDRContent() const;
+#endif
 
     // RenderObject functions that the layout box base also has.
     using RenderObject::firstLineUsedStyle;

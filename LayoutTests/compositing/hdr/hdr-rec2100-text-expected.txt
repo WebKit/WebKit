@@ -1,0 +1,16 @@
+HDR text
+PASS 2x text without image: HDR=true
+PASS standard removes HDR requirement: HDR=false
+PASS no-limit restores HDR requirement: HDR=true
+PASS SDR color removes HDR requirement: HDR=false
+PASS 4x color restores HDR requirement: HDR=true
+PASS inactive stroke stays SDR: HDR=false
+PASS visible stroke requests HDR: HDR=true
+PASS inactive emphasis stays SDR: HDR=false
+PASS visible emphasis requests HDR: HDR=true
+PASS scrolling text requests HDR: HDR=true
+PASS scrolling foreground requests HDR: HDR=true
+PASS standard scrolling text stays SDR: HDR=false
+PASS visited stroke is considered for an unvisited link: HDR=true
+PASS first-line color requests HDR: HDR=true
+PASS removing first-line color removes HDR requirement: HDR=false

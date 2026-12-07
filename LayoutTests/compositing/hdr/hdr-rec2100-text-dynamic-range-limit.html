@@ -1,0 +1,57 @@
+<!doctype html> <!-- webkit-test-runner [ CSSRec2100ColorSpacesEnabled=true SupportHDRDisplayEnabled=true ] -->
+<meta charset="utf-8">
+<style>
+    body { background: black; color: white; }
+    #shared { will-change: transform; }
+    #sample { font: 64px sans-serif; color: color(rec2100-linear 4 4 4); dynamic-range-limit: no-limit; }
+</style>
+<div id="shared"><div id="sample">H</div><img id="imageControl" width="600" height="80" style="dynamic-range-limit:no-limit" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNg+M8AAAICAQB7CYF4AAAAAElFTkSuQmCC"></div><pre id="result"></pre>
+<script>
+const shared = document.getElementById('shared');
+const sample = document.getElementById('sample');
+const imageControl = document.getElementById('imageControl');
+const result = document.getElementById('result');
+testRunner.dumpAsText();
+testRunner.waitUntilDone();
+internals.setScreenContentsFormatsForTesting(['RGBA8', 'RGBA16F']);
+const frame = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+(async () => {
+    await imageControl.decode();
+    // Mark the synthetic green pixel HDR to keep the shared backing extended-range.
+    internals.setHasHDRContentForTesting(imageControl);
+    await frame();
+    internals.setElementUsesDisplayListDrawing(shared, true);
+    internals.setElementTracksDisplayListReplay(shared, true);
+    const lines = [];
+    for (const limit of ['no-limit', 'standard', 'no-limit']) {
+        sample.style.dynamicRangeLimit = limit;
+        await frame();
+        const list = internals.displayListForElement(shared, 1);
+        const value = limit === 'standard' ? 1 : 4;
+        const color = `color(rec2100-linear ${value} ${value} ${value})`;
+        const expectedColor = list.includes(color);
+        const staleColor = limit === 'standard' && (list.includes('color(rec2100-linear 4 4 4)') || list.includes('color(xyz-d50'));
+        const hdrBacking = internals.layerTreeAsText(document).includes('(drawsHDRContent 1)');
+        const unrestrictedImage = getComputedStyle(imageControl).getPropertyValue('dynamic-range-limit') === 'no-limit';
+        lines.push((expectedColor && !staleColor && hdrBacking && unrestrictedImage ? 'PASS ' : 'FAIL ') + limit + ': text paint=' + value + ', HDR backing retained, image unrestricted');
+    }
+    for (const suppressed of [true, false]) {
+        internals.setPageShouldSuppressHDR(suppressed);
+        await frame();
+        const value = suppressed ? 1 : 4;
+        const list = internals.displayListForElement(shared, 1);
+        const painted = list.includes(`color(rec2100-linear ${value} ${value} ${value})`);
+        lines.push((painted ? 'PASS ' : 'FAIL ') + 'suppression=' + suppressed + ': text paint=' + value);
+    }
+    sample.style.color = 'color(rec2100-linear 4 2 1 / 0.5)';
+    sample.style.dynamicRangeLimit = 'standard';
+    await frame();
+    const scaledColor = internals.displayListForElement(shared, 1).includes('color(rec2100-linear 1 0.5 0.25 / 0.5)');
+    lines.push((scaledColor ? 'PASS ' : 'FAIL ') + 'standard preserves channel ratios and alpha');
+    result.textContent = lines.join('\n');
+    testRunner.notifyDone();
+})().catch(error => {
+    result.textContent = String(error);
+    testRunner.notifyDone();
+});
+</script>

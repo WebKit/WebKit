@@ -6609,6 +6609,11 @@ static void determineNonLayerDescendantsPaintedContent(const RenderElement& rend
             if (!renderText->hasRenderedText())
                 continue;
 
+#if HAVE(SUPPORT_HDR_DISPLAY)
+            if (!request.isHDRContentSatisfied() && renderText->hasHDRContent())
+                request.setHasHDRContent();
+#endif
+
             if (renderer.style().usedUserSelect() != UserSelect::None)
                 request.setHasPaintedContent();
 

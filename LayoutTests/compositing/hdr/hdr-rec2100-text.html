@@ -1,0 +1,65 @@
+<!doctype html> <!-- webkit-test-runner [ CSSRec2100ColorSpacesEnabled=true SupportHDRDisplayEnabled=true AsyncOverflowScrollingEnabled=true ] -->
+<meta charset="utf-8">
+<style>
+    #sample { will-change: transform; font: 64px sans-serif; color: color(rec2100-linear 2 2 2); dynamic-range-limit: no-limit; }
+    #sample a { color: white; -webkit-text-stroke: 2px white; }
+    #sample a:visited { -webkit-text-stroke-color: color(rec2100-linear 4 4 4); }
+    #sample.first-line::first-line { color: color(rec2100-linear 4 4 4); }
+</style>
+<div id="sample">HDR text</div>
+<pre id="results"></pre>
+<script>
+(async () => {
+    if (!window.testRunner || !window.internals)
+        return;
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+    internals.setScreenContentsFormatsForTesting(['RGBA8', 'RGBA16F']);
+    const sample = document.getElementById('sample');
+    const lines = [];
+    async function check(label, expected, scrolling = false) {
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        const layers = internals.layerTreeAsText(document, internals.LAYER_TREE_INCLUDES_PAINTING_PHASES).split('(GraphicsLayer').filter(layer => !scrolling || (layer.includes('foreground') && layer.includes('overflow-contents')));
+        const hdr = layers.some(layer => layer.includes('(drawsContent 1)') && layer.includes('(drawsHDRContent 1)'));
+        lines.push((layers.length && hdr === expected ? 'PASS ' : 'FAIL ') + label + ': HDR=' + hdr);
+    }
+    await check('2x text without image', true);
+    sample.style.dynamicRangeLimit = 'standard';
+    await check('standard removes HDR requirement', false);
+    sample.style.dynamicRangeLimit = 'no-limit';
+    await check('no-limit restores HDR requirement', true);
+    sample.style.color = 'white';
+    await check('SDR color removes HDR requirement', false);
+    sample.style.color = 'color(rec2100-linear 4 4 4)';
+    await check('4x color restores HDR requirement', true);
+    sample.style.color = 'white';
+    sample.style.webkitTextStrokeColor = 'color(rec2100-linear 4 4 4)';
+    await check('inactive stroke stays SDR', false);
+    sample.style.webkitTextStrokeWidth = '2px';
+    await check('visible stroke requests HDR', true);
+    sample.style.webkitTextStrokeWidth = '0';
+    sample.style.textEmphasisColor = 'color(rec2100-linear 4 4 4)';
+    await check('inactive emphasis stays SDR', false);
+    sample.style.textEmphasisStyle = 'filled dot';
+    await check('visible emphasis requests HDR', true);
+    sample.style.textEmphasisStyle = 'none';
+    sample.style.color = 'color(rec2100-linear 4 4 4)';
+    sample.style.cssText += '; overflow: scroll; width: 200px; height: 60px;';
+    sample.firstChild.textContent = 'HDR text '.repeat(30);
+    await check('scrolling text requests HDR', true, true);
+    sample.insertAdjacentHTML('beforeend', '<div style="position: absolute; top: 0; z-index: -1; transform: translateZ(0); width: 10px; height: 10px; background: green"></div>');
+    await check('scrolling foreground requests HDR', true, true);
+    sample.style.dynamicRangeLimit = 'standard';
+    await check('standard scrolling text stays SDR', false, true);
+    sample.style.cssText = 'will-change: transform; color: white; dynamic-range-limit: no-limit';
+    sample.innerHTML = '<a href="https://webkit.test/hdr-unvisited-link">HDR text</a>';
+    await check('visited stroke is considered for an unvisited link', true);
+    sample.textContent = 'HDR text';
+    sample.className = 'first-line';
+    await check('first-line color requests HDR', true);
+    sample.className = '';
+    await check('removing first-line color removes HDR requirement', false);
+    document.getElementById('results').textContent = lines.join('\n');
+    testRunner.notifyDone();
+})();
+</script>

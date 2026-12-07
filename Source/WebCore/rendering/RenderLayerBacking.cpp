@@ -2706,6 +2706,19 @@ void RenderLayerBacking::updateDrawsContent()
 
 void RenderLayerBacking::updateDrawsContent(PaintedContentsInfo& contentsInfo)
 {
+#if HAVE(SUPPORT_HDR_DISPLAY)
+    if (protect(renderer().document())->drawsHDRContent())
+        contentsInfo.setDetectsHDRContent();
+    auto updateHDRContent = [&](GraphicsLayer& layer) {
+        bool hasHDRContent = contentsInfo.paintsHDRContent() || contentsInfo.rendererHasHDRContent();
+        layer.setDrawsHDRContent(hasHDRContent);
+        if (hasHDRContent) {
+            LOG_WITH_STREAM(HDR, stream << "RenderLayerBacking " << *this << " updateDrawContent headroom " << m_owningLayer.page().displayEDRHeadroom());
+            layer.setNeedsDisplayIfEDRHeadroomExceeds(m_owningLayer.page().displayEDRHeadroom());
+        }
+        layer.setTonemappingEnabled(hasHDRContent && m_owningLayer.page().hdrLayersRequireTonemapping());
+    };
+#endif
     Ref graphicsLayer = *m_graphicsLayer;
     if (m_scrollContainerLayer) {
         // We don't have to consider overflow controls, because we know that the scrollbars are drawn elsewhere.
@@ -2717,13 +2730,14 @@ void RenderLayerBacking::updateDrawsContent(PaintedContentsInfo& contentsInfo)
 
         bool hasScrollingPaintedContent = hasBackingSharingLayers() || (m_owningLayer.hasVisibleContent() && (protect(renderer())->hasBackground() || contentsInfo.paintsContent()));
         protect(m_scrolledContentsLayer)->setDrawsContent(hasScrollingPaintedContent);
+#if HAVE(SUPPORT_HDR_DISPLAY)
+        updateHDRContent(graphicsLayer);
+        updateHDRContent(*protect(m_scrolledContentsLayer));
+        if (RefPtr foregroundLayer = m_foregroundLayer)
+            updateHDRContent(*foregroundLayer);
+#endif
         return;
     }
-
-#if HAVE(SUPPORT_HDR_DISPLAY)
-    if (protect(renderer().document())->drawsHDRContent())
-        contentsInfo.setDetectsHDRContent();
-#endif
 
     bool hasPaintedContent = containsPaintedContent(contentsInfo);
 
@@ -2739,13 +2753,9 @@ void RenderLayerBacking::updateDrawsContent(PaintedContentsInfo& contentsInfo)
         backgroundLayer->setDrawsContent(m_backgroundLayerPaintsFixedRootBackground ? hasPaintedContent : contentsInfo.paintsBoxDecorations());
 
 #if HAVE(SUPPORT_HDR_DISPLAY)
-    graphicsLayer->setDrawsHDRContent(contentsInfo.paintsHDRContent() || contentsInfo.rendererHasHDRContent());
-    if (contentsInfo.paintsHDRContent() || contentsInfo.rendererHasHDRContent()) {
-        LOG_WITH_STREAM(HDR, stream << "RenderLayerBacking " << *this << " updateDrawContent headroom " << m_owningLayer.page().displayEDRHeadroom());
-        graphicsLayer->setNeedsDisplayIfEDRHeadroomExceeds(m_owningLayer.page().displayEDRHeadroom());
-        graphicsLayer->setTonemappingEnabled(m_owningLayer.page().hdrLayersRequireTonemapping());
-    } else
-        graphicsLayer->setTonemappingEnabled(false);
+    updateHDRContent(graphicsLayer);
+    if (RefPtr foregroundLayer = m_foregroundLayer)
+        updateHDRContent(*foregroundLayer);
 #endif
 }
 
