@@ -30,11 +30,14 @@
 #include "FrameDestructionObserverInlines.h"
 #include "GraphicsContext.h"
 #include "ImageOrientation.h"
+#include "InlineIteratorLineBox.h"
 #include "LocalFrame.h"
 #include "LocalFrameInlines.h"
 #include "LocalFrameView.h"
+#include "LocalFrameViewInlines.h"
 #include "Logging.h"
 #include "NodeDocument.h"
+#include "RenderBlockFlow.h"
 #include "RenderView.h"
 #include "Settings.h"
 #include "StyleComputedStyle+GettersInlines.h"
@@ -430,6 +433,63 @@ String PrintContext::pageProperty(LocalFrame* frame, const String& propertyName,
 bool PrintContext::isPageBoxVisible(LocalFrame* frame, int pageNumber)
 {
     return protect(frame->document())->isPageBoxVisible(pageNumber);
+}
+
+// Only in-flow content counts, including overflow the box doesn't clip in the block direction.
+// FIXME: Content running onto a page from an earlier box wins over a box forced onto that page.
+static bool contentReachesPast(const RenderBlockFlow& parent, const RenderBox& child, LayoutUnit logicalOffset)
+{
+    auto childLogicalTop = parent.logicalTopForChild(child);
+    if (childLogicalTop + parent.logicalHeightForChild(child) > logicalOffset)
+        return true;
+    CheckedPtr blockFlow = dynamicDowncast<RenderBlockFlow>(child);
+    if (!blockFlow || blockFlow->multiColumnFlow() || child.writingMode().blockDirection() != parent.writingMode().blockDirection())
+        return false;
+    bool isHorizontal = parent.isHorizontalWritingMode();
+    if ((isHorizontal ? child.style().overflowY() : child.style().overflowX()) != Overflow::Visible)
+        return false;
+    if (blockFlow->childrenInline()) {
+        auto lastLineBox = InlineIterator::lastLineBoxFor(*blockFlow);
+        return lastLineBox && childLogicalTop + LayoutUnit { lastLineBox->logicalBottom() } > logicalOffset;
+    }
+    // Layout overflow also covers positioned boxes, so it can only rule a box out.
+    auto layoutOverflow = child.layoutOverflowRect();
+    if (childLogicalTop + (isHorizontal ? layoutOverflow.maxY() : layoutOverflow.maxX()) <= logicalOffset)
+        return false;
+    for (CheckedPtr grandchild = blockFlow->firstInFlowChildBox(); grandchild; grandchild = grandchild->nextInFlowSiblingBox()) {
+        if (contentReachesPast(*blockFlow, *grandchild, logicalOffset - childLogicalTop))
+            return true;
+    }
+    return false;
+}
+
+// https://drafts.csswg.org/css-page-3/#using-named-pages
+// The spec names page 1 and pages after a forced break. Other pages continue with the box running onto them.
+AtomString PrintContext::pageName(const RenderView& renderView, int pageIndex)
+{
+    if (!renderView.frameView().layoutContext().hasRenderersWithNamedPage())
+        return emptyAtom();
+    auto pageAreaLogicalSize = renderView.printedPageAreaLogicalSize();
+    auto pageLogicalTop = pageAreaLogicalSize ? std::max(pageIndex, 0) * pageAreaLogicalSize->height() : 0_lu;
+    // Layout positions since pages are cut before relative offsets and transforms apply.
+    LayoutUnit boxLogicalTop;
+    for (CheckedPtr<const RenderBox> box = &renderView; box;) {
+        if (boxLogicalTop >= pageLogicalTop) {
+            auto startName = RenderBlockFlow::startPageName(*box);
+            return startName.isNull() ? RenderBlockFlow::usedPageValue(*box) : startName;
+        }
+        CheckedPtr blockFlow = dynamicDowncast<RenderBlockFlow>(*box);
+        if (!blockFlow || blockFlow->childrenInline() || blockFlow->multiColumnFlow() || blockFlow->writingMode().blockDirection() != renderView.writingMode().blockDirection())
+            return RenderBlockFlow::usedPageValue(*box);
+        CheckedPtr child = blockFlow->firstInFlowChildBox();
+        while (child && !contentReachesPast(*blockFlow, *child, pageLogicalTop - boxLogicalTop))
+            child = child->nextInFlowSiblingBox();
+        if (!child)
+            return RenderBlockFlow::usedPageValue(*box);
+        boxLogicalTop += blockFlow->logicalTopForChild(*child);
+        box = child;
+    }
+    return emptyAtom();
 }
 
 String PrintContext::pageSizeAndMarginsInPixels(LocalFrame* frame, int pageNumber, int width, int height, int marginTop, int marginRight, int marginBottom, int marginLeft)

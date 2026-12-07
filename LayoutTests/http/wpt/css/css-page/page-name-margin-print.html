@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<title>A named first page's margins don't change later pages' margins</title>
+<link rel="help" href="https://drafts.csswg.org/css-page-3/#using-named-pages">
+<meta name="assert" content="A page with no page name uses the unnamed @page rules even when the page before it is named.">
+<!-- WPT's page-name-unnamed-trailing-001 checks the same thing but WebKit fails it until named pages can set margins (webkit.org/b/329660).
+     This test can catch page 2 picking up the cover page's margins while that test still fails. -->
+<meta name="reftest-pages" content="2">
+<style>
+@page { size: 3in 2in; margin: 0; }
+@page cover { margin: 0.5in; }
+body { margin: 0; }
+.marker { width: 40px; height: 20px; background: orange; }
+</style>
+<div style="page: cover">cover</div>
+<div class="marker"></div>

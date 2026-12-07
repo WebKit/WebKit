@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<title>Pages that start in content overflowing the root or inside a box from an earlier page get that content's page name</title>
+<link rel="author" title="Andrew Martinez" href="mailto:amartinez55@apple.com">
+<link rel="help" href="https://drafts.csswg.org/css-page-3/#using-named-pages">
+<link rel="match" href="page-name-later-pages-001-print-ref.html">
+<meta name="assert" content="A page that starts in named content continued from an earlier page or in content overflowing the root takes that content's start page value.">
+<meta name="reftest-pages" content="2-3">
+<style>
+@page { size: 3in 2in; margin: 0; }
+@page b { page-orientation: rotate-right; }
+html, body { height: 100%; }
+body { margin: 0; }
+.marker { width: 40px; height: 20px; background: orange; }
+</style>
+<div>a</div>
+<div style="page: b"><div class="marker"></div><div style="height: 172px"></div><div class="marker"></div></div>

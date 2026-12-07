@@ -39,17 +39,16 @@ public:
         , m_result(MatchResult::create())
     { }
 
-    void matchAllPageRules(int pageIndex);
+    void matchAllPageRules(int pageIndex, const AtomString& pageName);
     const MatchResult& matchResult() const LIFETIME_BOUND { return m_result; }
 
 private:
     NODELETE bool isLeftPage(int pageIndex) const;
     bool isRightPage(int pageIndex) const { return !isLeftPage(pageIndex); }
     NODELETE bool isFirstPage(int pageIndex) const;
-    NODELETE WTF::String pageName(int pageIndex) const;
 
-    void matchPageRules(RuleSet* rules, bool isLeftPage, bool isFirstPage, const WTF::String& pageName);
-    void matchPageRulesForList(Vector<Ref<StyleRulePage>>& matchedRules, const Vector<Ref<StyleRulePage>>& rules, bool isLeftPage, bool isFirstPage, const WTF::String& pageName);
+    void matchPageRules(RuleSet* rules, bool isLeftPage, bool isFirstPage, const AtomString& pageName);
+    void matchPageRulesForList(Vector<Ref<StyleRulePage>>& matchedRules, const Vector<Ref<StyleRulePage>>& rules, bool isLeftPage, bool isFirstPage, const AtomString& pageName);
 
     ScopeRuleSets& m_ruleSets;
     WritingMode m_rootWritingMode;
