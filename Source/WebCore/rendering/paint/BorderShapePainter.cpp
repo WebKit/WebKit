@@ -320,6 +320,8 @@ bool BorderShapePainter::shapeIntersectsHitTestLocation(const HitTestLocation& h
     if (!requiresPathBasedRendering() && !hasNonRoundCornerShape())
         return hitTestLocation.intersects(m_borderRect);
 
+    // A border-shape's path can extend outside the border rect, but it's an open question whether those parts are hit-testable
+    // (https://github.com/w3c/csswg-drafts/issues/14924), so for now hit-testing is limited to the border rect.
     if (!hitTestLocation.intersects(snappedOuterRect(deviceScaleFactor)))
         return false;
 

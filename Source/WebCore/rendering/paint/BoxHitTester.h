@@ -51,7 +51,7 @@ public:
     // offset of the box's container, as in hitTest().
     static bool hitTestVisualOverflow(const RenderBox&, const HitTestLocation&, const LayoutPoint& accumulatedOffset);
     static bool hitTestClipPath(const RenderBox&, const HitTestLocation&, const LayoutPoint& accumulatedOffset);
-    static bool hitTestBorderRadius(const RenderBox&, const HitTestLocation&, const LayoutPoint& accumulatedOffset);
+    static bool hitTestBorderContour(const RenderBox&, const HitTestLocation&, const LayoutPoint& accumulatedOffset);
 };
 
 } // namespace Paint
