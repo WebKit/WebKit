@@ -1,0 +1,14 @@
+WGSL assignment to a non-constructible type such as a runtime-sized array must be rejected (https://bugs.webkit.org/show_bug.cgi?id=334516).
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS runtime-sized array self-assignment: was rejected
+PASS struct containing runtime-sized array assignment: was rejected
+PASS atomic self-assignment: was rejected
+PASS override-sized workgroup array self-assignment: was rejected
+PASS element assignment inside runtime-sized array: compiled
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

@@ -674,6 +674,37 @@ TEST(WGSLTypeCheckingTests, References)
     expectTypeError("@group(0) @binding(0) var<storage, read> x: i32; fn f() { x = 0; }"_s, "cannot store into a read-only type 'ref<storage, i32, read>'"_s);
     expectTypeError("@group(0) @binding(1) var<storage, read_write> y: i32; fn f() { y = 0u; }"_s, "cannot assign value of type 'u32' to 'i32'"_s);
     expectTypeError(fn("let z: i32 = 0; z = 0;"_s), "cannot assign to a value of type 'i32'"_s);
+    expectTypeError(
+        "@group(0) @binding(0) var<storage, read_write> buf: array<f32>;"
+        "@compute @workgroup_size(1) fn main() {"
+        "    buf = buf;"
+        "}"_s,
+        "cannot assign to a non-constructible type 'array<f32>'"_s);
+    expectTypeError(
+        "struct S { a: array<f32> }"
+        "@group(0) @binding(0) var<storage, read_write> buf: S;"
+        "@compute @workgroup_size(1) fn main() {"
+        "    buf = buf;"
+        "}"_s,
+        "cannot assign to a non-constructible type 'S'"_s);
+    expectTypeError(
+        "@group(0) @binding(0) var<storage, read_write> a: atomic<u32>;"
+        "@compute @workgroup_size(1) fn main() {"
+        "    a = a;"
+        "}"_s,
+        "cannot assign to a non-constructible type 'atomic<u32>'"_s);
+    expectTypeError(
+        "override n: u32 = 4u;"
+        "var<workgroup> w: array<f32, n>;"
+        "@compute @workgroup_size(1) fn main() {"
+        "    w = w;"
+        "}"_s,
+        "cannot assign to a non-constructible type 'array<f32, n>'"_s);
+    expectNoError(
+        "@group(0) @binding(0) var<storage, read_write> buf: array<f32>;"
+        "@compute @workgroup_size(1) fn main() {"
+        "    buf[0] = buf[1];"
+        "}"_s);
 
     // Test decrement/increment
     expectTypeError(fn("let x = 0i; x++;"_s), "cannot modify a value of type 'i32'"_s);

@@ -1154,6 +1154,9 @@ Result<void> TypeChecker::visit(AST::AssignmentStatement& statement)
     if (reference->accessMode == AccessMode::Read) [[unlikely]]
         TYPE_ERROR(statement.span(), "cannot store into a read-only type '"_s, *lhs, '\'');
 
+    if (!reference->element->isConstructible()) [[unlikely]]
+        TYPE_ERROR(statement.span(), "cannot assign to a non-constructible type '"_s, *reference->element, '\'');
+
     if (hasDuplicateSwizzleComponents(statement.lhs())) [[unlikely]]
         TYPE_ERROR(statement.span(), "cannot assign to swizzle with duplicate components"_s);
 
