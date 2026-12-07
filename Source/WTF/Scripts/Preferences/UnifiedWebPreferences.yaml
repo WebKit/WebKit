@@ -2167,11 +2167,11 @@ DisabledAdaptationsMetaTagEnabled:
 
 DocumentIsolationPolicyEnabled:
   type: bool
-  status: testable
+  status: stable
   category: security
   humanReadableName: "Document-Isolation-Policy header"
   humanReadableDescription: "Support for the Document-Isolation-Policy header"
-  defaultValue: false
+  defaultValue: true
   sharedPreferenceForWebProcess: true
 
 DocumentPictureInPictureAPIEnabled:
