@@ -872,10 +872,7 @@ if (NOT APPLE AND SWIFT_REQUIRED)
     file(WRITE "${WTF_HEADERS_DIR}/ios/WebCoreThread.h" "")
 endif ()
 
-# FIXME: Build WTF's Swift on Windows too. Building the wtf Clang module for it fails there:
-# StdLibExtras.h can't see std::views::transform, which MSVC's non-modular STL declares in
-# whichever submodule includes <__msvc_ranges_to.hpp> first.
-if (SWIFT_REQUIRED AND NOT WIN32)
+if (SWIFT_REQUIRED)
     target_sources(WTF PRIVATE
         ${WTF_DIR}/wtf/WTFCompletionHandler+Extras.swift
         ${WTF_DIR}/wtf/wtf.swift
@@ -910,14 +907,26 @@ if (SWIFT_REQUIRED AND NOT WIN32)
         # Swift still extends its underlying module and needs it explicitly.
         webkit_target_add_swift_options(WTF -import-underlying-module)
     endif ()
-    if (NOT APPLE AND NOT WIN32)
+    if (NOT APPLE)
         string(JSON _wtf_swift_arch GET "${WEBKIT_SWIFT_TARGET_INFO}" "target" "arch")
-        string(JSON _wtf_swift_runtime_dir GET "${WEBKIT_SWIFT_TARGET_INFO}" "paths" "runtimeLibraryPaths" 0)
+        if (WIN32)
+            # The runtime library path has only the runtime's DLLs; the import and static libraries, and
+            # swiftrt.obj, are in the SDK. JavaScriptCore, which WTF's objects are linked into, has no Swift of
+            # its own, so the C++ linker links it and adds neither.
+            cmake_path(CONVERT "$ENV{SDKROOT}" TO_CMAKE_PATH_LIST _wtf_swift_sdkroot)
+            cmake_path(APPEND _wtf_swift_sdkroot usr lib swift windows ${_wtf_swift_arch} OUTPUT_VARIABLE _wtf_swift_library_dir)
+            set(_wtf_swiftrt_dir "${_wtf_swift_library_dir}")
+            set(_wtf_swiftrt swiftrt.obj)
+        else ()
+            string(JSON _wtf_swift_library_dir GET "${WEBKIT_SWIFT_TARGET_INFO}" "paths" "runtimeLibraryPaths" 0)
+            set(_wtf_swiftrt_dir "${_wtf_swift_library_dir}/${_wtf_swift_arch}")
+            set(_wtf_swiftrt swiftrt.o)
+        endif ()
         foreach (_wtf_swift_library IN ITEMS swiftCxxStdlib swiftCxx swift_Concurrency swiftCore)
-            find_library(WTF_${_wtf_swift_library}_LIBRARY ${_wtf_swift_library} PATHS "${_wtf_swift_runtime_dir}" NO_DEFAULT_PATH REQUIRED)
+            find_library(WTF_${_wtf_swift_library}_LIBRARY ${_wtf_swift_library} PATHS "${_wtf_swift_library_dir}" NO_DEFAULT_PATH REQUIRED)
             list(APPEND WTF_LIBRARIES "${WTF_${_wtf_swift_library}_LIBRARY}")
         endforeach ()
-        find_file(WTF_SWIFTRT_OBJECT swiftrt.o PATHS "${_wtf_swift_runtime_dir}/${_wtf_swift_arch}" NO_DEFAULT_PATH REQUIRED)
+        find_file(WTF_SWIFTRT_OBJECT ${_wtf_swiftrt} PATHS "${_wtf_swiftrt_dir}" NO_DEFAULT_PATH REQUIRED)
         list(APPEND WTF_LIBRARIES "$<$<NOT:$<LINK_LANGUAGE:Swift>>:${WTF_SWIFTRT_OBJECT}>")
     endif ()
 endif ()
