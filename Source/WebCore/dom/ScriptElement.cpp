@@ -118,6 +118,10 @@ void ScriptElement::finishParsingChildren()
 {
     if (!m_childrenChangedByAPI)
         m_trustedScriptText = scriptContent();
+    if (m_waitingForEndTag) {
+        m_waitingForEndTag = false;
+        prepareScript();
+    }
 }
 
 void ScriptElement::handleSourceAttribute(const String& sourceURL)
@@ -211,7 +215,7 @@ std::optional<ScriptType> ScriptElement::determineScriptType() const
 // https://html.spec.whatwg.org/multipage/scripting.html#prepare-the-script-element
 bool ScriptElement::prepareScript(const TextPosition& scriptStartPosition)
 {
-    if (m_alreadyStarted)
+    if (m_alreadyStarted || m_waitingForEndTag)
         return false;
 
     bool wasParserInserted;
