@@ -111,7 +111,7 @@ static StyledMarkedText resolveStyleForMarkedText(const MarkedText& markedText, 
         break;
     }
     case MarkedText::Type::Highlight: {
-        CheckedPtr renderStyle = renderer.lazyPseudoElementStyle({ PseudoElementType::Highlight, markedText.highlightName });
+        CheckedPtr renderStyle = renderer.highlightPseudoStyle(markedText.highlightName);
         computeStyleForPseudoElementStyle(style, renderStyle.get(), viewportSize, paintInfo);
         break;
     }
