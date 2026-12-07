@@ -9285,7 +9285,13 @@ void WebPageProxy::requestRectForFoundTextRange(const WebFoundTextRange& range, 
 
 void WebPageProxy::addLayerForFindOverlay(CompletionHandler<void(std::optional<WebCore::PlatformLayerIdentifier>)>&& callbackFunction)
 {
-    sendWithAsyncReply(Messages::WebPage::AddLayerForFindOverlay(), WTF::move(callbackFunction));
+    auto processIdentifier { legacyMainFrameProcess().coreProcessIdentifier() };
+    sendWithAsyncReply(Messages::WebPage::AddLayerForFindOverlay(), [weakThis = WeakPtr { *this }, processIdentifier, callbackFunction = WTF::move(callbackFunction)](std::optional<WebCore::PlatformLayerIdentifier> layerID) mutable {
+        RefPtr protectedThis { weakThis };
+        if (protectedThis && layerID && (layerID->processIdentifier() != processIdentifier || protectedThis->legacyMainFrameProcess().coreProcessIdentifier() != processIdentifier))
+            layerID = std::nullopt;
+        callbackFunction(layerID);
+    });
 }
 
 void WebPageProxy::removeLayerForFindOverlay(CompletionHandler<void()>&& callbackFunction)

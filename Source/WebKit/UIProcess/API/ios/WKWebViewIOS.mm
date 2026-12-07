@@ -40,6 +40,7 @@
 #import "PointerTouchCompatibilitySimulator.h"
 #import "RemoteLayerTreeCommitBundle.h"
 #import "RemoteLayerTreeDrawingAreaProxy.h"
+#import "RemoteLayerTreeDrawingAreaProxyIOS.h"
 #import "RemoteLayerTreeScrollingPerformanceData.h"
 #import "RemoteLayerTreeViews.h"
 #import "RemoteScrollingCoordinatorProxyIOS.h"
@@ -3376,6 +3377,11 @@ static bool scrollViewCanScroll(UIScrollView *scrollView)
     return _perProcessState.liveResizeParameters || _perProcessState.dynamicViewportUpdateMode != WebKit::DynamicViewportUpdateMode::NotResizing || _perProcessState.isAnimatingFullScreenExit;
 }
 
+- (BOOL)_isChangingPageScale
+{
+    return [_scrollView isZooming] || [_scrollView isZoomBouncing] || [_scrollView _wk_isZoomAnimating];
+}
+
 - (std::optional<WebKit::VisibleContentRectUpdateInfo>)_createVisibleContentRectUpdate
 {
     RefPtr drawingArea = _page->drawingArea();
@@ -3518,6 +3524,7 @@ static bool scrollViewCanScroll(UIScrollView *scrollView)
     _perProcessState.didDeferUpdateVisibleContentRectsForAnyReason = NO;
 
     [_contentView didUpdateVisibleRect:*visibleContentRectUpdateInfo sendEvenIfUnchanged:_alwaysSendNextVisibleContentRectUpdate];
+    [self _drawingAreaVisibleRectDidChange];
 
     while (!_visibleContentRectUpdateCallbacks.isEmpty()) {
         auto callback = _visibleContentRectUpdateCallbacks.takeLast();
@@ -3546,6 +3553,7 @@ static bool scrollViewCanScroll(UIScrollView *scrollView)
         auto layoutViewport = _page->unconstrainedLayoutViewportRect();
         _page->adjustLayersForLayoutViewport(_page->unobscuredContentRect().location(), layoutViewport, _page->displayedContentScale());
         [_contentView updateFixedClippingView:layoutViewport];
+        [self _drawingAreaVisibleRectDidChange];
     }
 }
 
@@ -4109,6 +4117,12 @@ static WebCore::UserInterfaceLayoutDirection toUserInterfaceLayoutDirection(UISe
     return [_contentView _shouldAvoidSecurityHeuristicScoreUpdates];
 }
 
+- (void)_drawingAreaVisibleRectDidChange
+{
+    if (RefPtr drawingArea = dynamicDowncast<WebKit::RemoteLayerTreeDrawingAreaProxyIOS>(_page->drawingArea()))
+        drawingArea->visibleRectDidChange();
+}
+
 #if HAVE(UI_WINDOW_SCENE_LIVE_RESIZE)
 
 - (void)_beginLiveResize
@@ -4257,6 +4271,24 @@ static WebCore::UserInterfaceLayoutDirection toUserInterfaceLayoutDirection(UISe
     return animation;
 }
 
+- (void)_fadeInLayerForFindOverlay:(CALayer *)layer
+{
+    if (layer != [self _layerForFindOverlay])
+        return;
+
+    RetainPtr animation { [self _animationForFindOverlay:YES] };
+
+    [layer addAnimation:animation forKey:@"findOverlayFadeIn"];
+
+    [self _updateFindOverlaysOutsideContentView:^(UIView *view) {
+        RetainPtr overlayLayer { [view layer] };
+        [overlayLayer addAnimation:animation forKey:@"findOverlayFadeIn"];
+        [overlayLayer setOpacity:1];
+    }];
+
+    layer.opacity = 1;
+}
+
 - (void)_updateFindOverlayPosition
 {
     if (!_findOverlaysOutsideContentView)
@@ -4311,6 +4343,9 @@ static WebCore::UserInterfaceLayoutDirection toUserInterfaceLayoutDirection(UISe
     [self _updateFindOverlayPosition];
 
     if (CALayer *contentViewFindOverlayLayer = [self _layerForFindOverlay]) {
+        if (RefPtr drawingArea = dynamicDowncast<WebKit::RemoteLayerTreeDrawingAreaProxyIOS>(_page->drawingArea()))
+            drawingArea->layerForFindOverlayWillShow();
+
         [self _updateFindOverlaysOutsideContentView:^(UIView *view) {
             [[view layer] removeAllAnimations];
             [view setAlpha:1];
@@ -4336,6 +4371,9 @@ static WebCore::UserInterfaceLayoutDirection toUserInterfaceLayoutDirection(UISe
 
     if ([findOverlayLayer animationForKey:@"findOverlayFadeOut"])
         return;
+
+    if (RefPtr drawingArea = _page ? dynamicDowncast<WebKit::RemoteLayerTreeDrawingAreaProxyIOS>(_page->drawingArea()) : nullptr)
+        drawingArea->layerForFindOverlayWillHide();
 
     [contentViewFindOverlayLayer removeAllAnimations];
     [self _updateFindOverlaysOutsideContentView:^(UIView *view) {
@@ -4544,17 +4582,17 @@ static bool isLockdownModeWarningNeeded()
     _page->findClient().didAddLayerForFindOverlay(_page.get(), layer);
 
 #if HAVE(UIFINDINTERACTION)
-    CABasicAnimation *animation = [self _animationForFindOverlay:YES];
+    // The find client can remove the layer.
+    if (!_perProcessState.committedFindLayerID)
+        return;
 
-    [layer addAnimation:animation forKey:@"findOverlayFadeIn"];
+    RefPtr drawingArea { dynamicDowncast<WebKit::RemoteLayerTreeDrawingAreaProxyIOS>(_page->drawingArea()) };
+    if (!drawingArea)
+        return;
 
-    [self _updateFindOverlaysOutsideContentView:^(UIView *view) {
-        CALayer *overlayLayer = [view layer];
-        [overlayLayer addAnimation:animation forKey:@"findOverlayFadeIn"];
-        overlayLayer.opacity = 1;
-    }];
-
-    layer.opacity = 1;
+    drawingArea->didAddLayerForFindOverlay(*_perProcessState.committedFindLayerID, [weakSelf = WeakObjCPtr<WKWebView>(self), layer = RetainPtr { layer }] {
+        [weakSelf.get() _fadeInLayerForFindOverlay:layer];
+    });
 #endif
 }
 
@@ -5699,7 +5737,12 @@ ALLOW_DEPRECATED_IMPLEMENTATIONS_END
     _perProcessState.pendingFindLayerID = std::nullopt;
     _perProcessState.committedFindLayerID = std::nullopt;
 
-    _page->removeLayerForFindOverlay([weakSelf = WeakObjCPtr<WKWebView>(self)] {
+    // A reply after a main frame process swap must not detach the find overlay of the new drawing area.
+    WeakPtr drawingArea { dynamicDowncast<WebKit::RemoteLayerTreeDrawingAreaProxyIOS>(_page->drawingArea()) };
+    _page->removeLayerForFindOverlay([weakSelf = WeakObjCPtr<WKWebView>(self), drawingArea = WTF::move(drawingArea)] {
+        if (RefPtr protectedDrawingArea = drawingArea)
+            protectedDrawingArea->didRemoveLayerForFindOverlay();
+
         auto strongSelf = weakSelf.get();
         if (!strongSelf)
             return;

@@ -46,6 +46,7 @@
 #if PLATFORM(IOS_FAMILY) && ENABLE(OVERLAY_REGIONS_IN_EVENT_REGION)
 #import "RemoteScrollingCoordinatorProxyIOS.h"
 #endif
+#import "WebFindOptions.h"
 #import "WebFrameProxy.h"
 #import "WebPageMessages.h"
 #import "WebPageProxy.h"
@@ -101,10 +102,10 @@ static constexpr size_t kSlowFrameIndicatorHeight = 40;
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(RemoteLayerTreeDrawingAreaProxy);
 
-RemoteLayerTreeDrawingAreaProxy::RemoteLayerTreeDrawingAreaProxy(WebPageProxy& pageProxy, WebProcessProxy& webProcessProxy)
+RemoteLayerTreeDrawingAreaProxy::RemoteLayerTreeDrawingAreaProxy(WebPageProxy& pageProxy, WebProcessProxy& webProcessProxy, FindOverlayOwnerType findOverlayOwnerType)
     : DrawingAreaProxy(pageProxy, webProcessProxy)
     , m_remoteLayerTreeHost(makeUnique<RemoteLayerTreeHost>(*this, RemoteLayerTreeHost::Role::Primary))
-    , m_findOverlay { makeUniqueRef<RemoteLayerTreeFindOverlay>(*this) }
+    , m_findOverlay { makeUniqueRef<RemoteLayerTreeFindOverlay>(*this, findOverlayOwnerType) }
     , m_webPageProxyProcessState(webProcessProxy)
 {
     // We don't want to pool surfaces in the UI process.
@@ -603,6 +604,16 @@ void RemoteLayerTreeDrawingAreaProxy::didCommitLayerTreeForFindOverlay(IPC::Conn
     m_findOverlay->setNeedsUpdate();
 }
 
+void RemoteLayerTreeDrawingAreaProxy::viewIsBecomingVisible()
+{
+    m_findOverlay->visibilityDidChange();
+}
+
+void RemoteLayerTreeDrawingAreaProxy::viewIsBecomingInvisible()
+{
+    m_findOverlay->visibilityDidChange();
+}
+
 bool RemoteLayerTreeDrawingAreaProxy::mainFrameUsesUIProcessFindOverlay(const MainFrameData& mainFrameData) const
 {
     RefPtr page { this->page() };
@@ -628,6 +639,11 @@ Vector<WebCore::FloatRect> RemoteLayerTreeDrawingAreaProxy::findOverlayHoleRects
 void RemoteLayerTreeDrawingAreaProxy::setFindOverlayHoldsTilePaintsForTesting(bool holdsTilePaints)
 {
     m_findOverlay->setHoldsTilePaintsForTesting(holdsTilePaints);
+}
+
+void RemoteLayerTreeDrawingAreaProxy::layerTreeDidChangeOutsideCommit()
+{
+    m_findOverlay->setNeedsUpdate();
 }
 
 void RemoteLayerTreeDrawingAreaProxy::commitLayerTreeTransaction(IPC::Connection& connection, const RemoteLayerTreeTransaction& layerTreeTransaction, const RemoteScrollingCoordinatorTransaction& scrollingTreeTransaction, const std::optional<MainFrameData>& mainFrameData, const PageData& pageData, const TransactionID& transactionID)
@@ -1211,6 +1227,11 @@ void RemoteLayerTreeDrawingAreaProxy::hideContentUntilAnyUpdate()
     m_remoteLayerTreeHost->detachRootLayer();
     m_hasDetachedRootLayer = true;
     didHideContentUntilUpdate();
+}
+
+void RemoteLayerTreeDrawingAreaProxy::didHideContentUntilUpdate()
+{
+    m_findOverlay->visibilityDidChange();
 }
 
 bool RemoteLayerTreeDrawingAreaProxy::hasVisibleContent() const

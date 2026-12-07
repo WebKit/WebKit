@@ -28,13 +28,16 @@
 #ifdef __cplusplus
 
 #import <CoreGraphics/CoreGraphics.h>
+#import <Foundation/Foundation.h>
+#import <IOSurface/IOSurfaceRef.h>
+#import <wtf/Function.h>
+#import <wtf/MonotonicTime.h>
 #import <wtf/RetainPtr.h>
 #import <wtf/Vector.h>
 #import <wtf/text/WTFString.h>
 
 @class CALayer;
 @class CAMediaTimingFunction;
-@class NSString;
 @class TestWKWebView;
 @class WKFrameInfo;
 @class WKWebViewConfiguration;
@@ -48,7 +51,6 @@ struct FrameFindState {
     bool hasFocus { false };
 };
 
-#if PLATFORM(MAC)
 struct FindOverlayLayerState {
     struct OpacityAnimation {
         float toValue { 0 };
@@ -66,12 +68,70 @@ struct FindOverlayLayerState {
     // Only tiles that have their own painted surface.
     Vector<CGFloat> tileContentsScales;
     size_t tileContentsByteCount { 0 };
+    bool isInLayerForFindOverlay { false };
+    bool containerViewIsLastSubviewOfLayerForFindOverlay { false };
+    CGRect containerViewFrameInLayerForFindOverlay { CGRectNull };
+    CGRect layerForFindOverlayBounds { CGRectNull };
+    bool containerViewIsUserInteractionEnabled { true };
+    bool containerViewHidesAccessibilityElements { false };
+    Vector<String> animationKeys;
 };
 
 Vector<FindOverlayLayerState> findOverlayLayerStates(TestWKWebView *);
 bool isFindOverlayTileLayer(CALayer *);
+bool waitForFindOverlayLayer(TestWKWebView *, NOESCAPE const Function<bool(const FindOverlayLayerState&)>&);
 std::array<float, 4> timingFunctionControlPoints(CAMediaTimingFunction *);
+
+void pauseFindOverlayFade(CALayer *);
+void resumeFindOverlayFade(CALayer *);
+
+struct FindOverlayStatistics {
+    uint64_t tileLayers { 0 };
+    uint64_t paintedTiles { 0 };
+    uint64_t dimmingLayers { 0 };
+    uint64_t backingBytes { 0 };
+    uint64_t paintCount { 0 };
+    uint64_t mappingPasses { 0 };
+    uint64_t skippedUpdates { 0 };
+    uint64_t layerQueriesUnderLock { 0 };
+    double contentsScale { 0 };
+    uint64_t heldPaintCount { 0 };
+    bool visibleTilesWerePaintedAtFadeIn { false };
+    uint64_t receivedFindOverlayDataCount { 0 };
+
+    uint64_t updatesUnderLock() const { return mappingPasses + skippedUpdates; }
+};
+
+FindOverlayStatistics findOverlayStatistics(TestWKWebView *, std::optional<uint64_t> receivedCountRootFrameID = std::nullopt);
+FindOverlayStatistics waitForFindOverlayStatistics(TestWKWebView *, NOESCAPE const Function<bool(const FindOverlayStatistics&)>&);
+
+CGFloat tileSizeInDocument(CGFloat deviceScale, CGFloat pageScale);
+unsigned tileCount(CGRect, CGFloat tileSize);
+inline constexpr CGFloat holeDecorationOutset { 4 };
+
+// With accelerated drawing, the web process draws ring edges slightly differently from the UI process's CPU drawing.
+inline constexpr int maximumRasterizerDifference { 32 };
+inline constexpr size_t maximumDifferingPixelPercentage { 3 };
+
+RetainPtr<NSHashTable<CALayer *>> findOverlayLayersHeldWeakly(TestWKWebView *);
+NSUInteger liveLayerCount(NSHashTable<CALayer *> *);
+
+#if !PLATFORM(WATCHOS)
+struct FindOverlayTileSurface {
+    RetainPtr<IOSurfaceRef> surface;
+    CGRect frameInWebView { CGRectNull };
+};
+
+Vector<FindOverlayTileSurface> findOverlayTileSurfaces(TestWKWebView *);
+Vector<RetainPtr<IOSurfaceRef>> paintedTileSurfaces(TestWKWebView *);
+uint32_t purgeableState(IOSurfaceRef);
+size_t volatileSurfaceCount(const Vector<RetainPtr<IOSurfaceRef>>&);
+bool purgeSurfacesOnceVolatile(const Vector<RetainPtr<IOSurfaceRef>>&);
+bool waitForSurfacesToBeReleased(const Vector<RetainPtr<IOSurfaceRef>>&);
 #endif
+void sortRectsByOrigin(Vector<CGRect>&);
+
+bool waitUntil(MonotonicTime deadline, NOESCAPE const Function<bool()>& predicate);
 
 struct FindStateSnapshot {
     Vector<FrameFindState> frames;
@@ -91,9 +151,12 @@ struct FindStateSnapshot {
 
 CGRect installedTextIndicatorRect(TestWKWebView *);
 
+int channelValueBlendedWithFindOverlayColor(int channelValue);
+
 // The web view needs the WebProcessPlugInWithInternals bundle.
 unsigned textMatchMarkerCountInFrame(TestWKWebView *, WKFrameInfo *);
 
+RetainPtr<WKWebViewConfiguration> configurationWithInternals();
 void setFindOverlayInUIProcessEnabled(WKWebViewConfiguration *, bool);
 RetainPtr<WKWebViewConfiguration> configurationWithFindOverlayInUIProcess(RetainPtr<WKWebViewConfiguration> = nil);
 uint64_t frameIdentifier(WKFrameInfo *);
@@ -132,9 +195,16 @@ struct LayerTreeComposite {
     MeanColor meanColorInRect(CGRect rectInWebView) const;
 };
 
-LayerTreeComposite compositeLayerTree(TestWKWebView *);
-RetainPtr<WKWebViewConfiguration> configurationForLayerTreeComposite();
+enum class FindOverlayInComposite : bool { Included, Excluded };
+LayerTreeComposite compositeLayerTree(TestWKWebView *, FindOverlayInComposite = FindOverlayInComposite::Included);
+RetainPtr<WKWebViewConfiguration> configurationForLayerTreeComposite(RetainPtr<WKWebViewConfiguration> = nil);
 Vector<CGRect> matchRectsInWebView(TestWKWebView *, const Vector<unsigned>& framePath, NSString *text, unsigned occurrence = 0);
+CGPoint clientPointInWebView(TestWKWebView *, const Vector<unsigned>& framePath, CGPoint pointInFrame);
+
+#if HAVE(UIFINDINTERACTION)
+unsigned webProcessFindOverlayLayerCountWithContents(TestWKWebView *);
+bool webProcessFindOverlayIsTransparent(TestWKWebView *);
+#endif
 
 #endif // PLATFORM(IOS_FAMILY)
 

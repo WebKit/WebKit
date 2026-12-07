@@ -37,6 +37,7 @@
 #import "RemoteScrollingCoordinatorProxyMac.h"
 #import "TransientZoomState.h"
 #import "VisibleContentRectUpdateInfo.h"
+#import "WebFindOptions.h"
 #import "WebPageProxy.h"
 #import "WebPreferences.h"
 #import "WebProcessPool.h"
@@ -133,7 +134,7 @@ Ref<RemoteLayerTreeDrawingAreaProxyMac> RemoteLayerTreeDrawingAreaProxyMac::crea
 }
 
 RemoteLayerTreeDrawingAreaProxyMac::RemoteLayerTreeDrawingAreaProxyMac(WebPageProxy& pageProxy, WebProcessProxy& webProcessProxy)
-    : RemoteLayerTreeDrawingAreaProxy(pageProxy, webProcessProxy)
+    : RemoteLayerTreeDrawingAreaProxy(pageProxy, webProcessProxy, FindOverlayOwnerType::FindController)
     , m_displayLinkClient(RemoteLayerTreeDisplayLinkClient::create(pageProxy.identifier()))
     , m_processPool(pageProxy.configuration().processPool())
 {
@@ -1445,19 +1446,14 @@ void RemoteLayerTreeDrawingAreaProxyMac::viewIsBecomingVisible()
 {
     m_shouldLogNextObserverChange = true;
     m_shouldLogNextDisplayRefresh = true;
-    m_findOverlay->visibilityDidChange();
+    RemoteLayerTreeDrawingAreaProxy::viewIsBecomingVisible();
 }
 
 void RemoteLayerTreeDrawingAreaProxyMac::viewIsBecomingInvisible()
 {
     m_shouldLogNextObserverChange = false;
     m_shouldLogNextDisplayRefresh = false;
-    m_findOverlay->visibilityDidChange();
-}
-
-void RemoteLayerTreeDrawingAreaProxyMac::didHideContentUntilUpdate()
-{
-    m_findOverlay->visibilityDidChange();
+    RemoteLayerTreeDrawingAreaProxy::viewIsBecomingInvisible();
 }
 
 bool RemoteLayerTreeDrawingAreaProxyMac::displayLinkWantsHighFrameRateForTesting() const
@@ -1498,11 +1494,6 @@ void RemoteLayerTreeDrawingAreaProxyMac::didUpdateLayerTreeWithMainFrameData(con
         m_findOverlay->setRootContentsLayerID(mainFrameData.findOverlayRootContentsLayerID.asOptional(), mainFrameData.documentOverlayRootLayerID.asOptional());
     else
         m_findOverlay->reset();
-}
-
-void RemoteLayerTreeDrawingAreaProxyMac::layerTreeDidChangeOutsideCommit()
-{
-    m_findOverlay->setNeedsUpdate();
 }
 
 // Hit testing on the scrolling thread ignores the find overlay's layers because those layers have no RemoteLayerTreeNode.

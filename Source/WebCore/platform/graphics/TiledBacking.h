@@ -163,6 +163,7 @@ public:
     virtual bool isInWindow() const = 0;
 
     virtual void setPaintsTilesOffMainThread(bool) = 0;
+    virtual bool hasVisibleTilesWaitingForPaint() const = 0;
     virtual TilePaintingStatistics tilePaintingStatisticsForTesting() const = 0;
 
     // A tile that has no painted contents shows this color as its background color. An invalid color means no background color.
