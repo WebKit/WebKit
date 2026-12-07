@@ -201,6 +201,19 @@ class TextureWgpu : public TextureImpl, public angle::ObserverInterface
                                   const gl::PixelUnpackState &unpack,
                                   const uint8_t *pixels);
 
+    // Makes the image ready for a copy from `srcImage` into the region of `extents` at `dstOffset`
+    // of the level of `index`, and returns in `stageCopyOut` whether the copy must be staged
+    // instead of written to the image.
+    angle::Result prepareImageForCopy(ContextWgpu *contextWgpu,
+                                      const gl::ImageIndex &index,
+                                      const gl::Offset &dstOffset,
+                                      const gl::Extents &extents,
+                                      const webgpu::ImageHelper *srcImage,
+                                      bool *stageCopyOut);
+    // Whether a level is redefined incompatibly with the image, which is then replaced at the next
+    // sync.
+    bool hasRedefinedLevels() const;
+
     angle::Result copySubImageImpl(const gl::Context *context,
                                    const gl::ImageIndex &index,
                                    const gl::Offset &destOffset,

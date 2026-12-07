@@ -385,6 +385,7 @@ enum class RenderPassClosureReason
     OcclusionQueryBegin,
     OcclusionQueryResult,
     BufferUpdate,
+    StagedClear,
 
     InvalidEnum,
     EnumCount = InvalidEnum,
@@ -393,7 +394,6 @@ enum class RenderPassClosureReason
 struct ClearValues
 {
     gl::ColorF clearColor;
-    uint32_t depthSlice;
     float depthValue;
     uint32_t stencilValue;
 };

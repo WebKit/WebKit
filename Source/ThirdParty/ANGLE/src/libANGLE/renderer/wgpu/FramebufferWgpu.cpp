@@ -38,14 +38,14 @@ angle::Result FramebufferWgpu::discard(const gl::Context *context,
                                        size_t count,
                                        const GLenum *attachments)
 {
-    return angle::Result::Continue;
+    return invalidateImpl(context, count, attachments, nullptr);
 }
 
 angle::Result FramebufferWgpu::invalidate(const gl::Context *context,
                                           size_t count,
                                           const GLenum *attachments)
 {
-    return angle::Result::Continue;
+    return invalidateImpl(context, count, attachments, nullptr);
 }
 
 angle::Result FramebufferWgpu::invalidateSub(const gl::Context *context,
@@ -53,6 +53,93 @@ angle::Result FramebufferWgpu::invalidateSub(const gl::Context *context,
                                              const GLenum *attachments,
                                              const gl::Rectangle &area)
 {
+    // The invalidated region of an attachment may keep its contents (OpenGL ES 3.0 section 4.5),
+    // so a region that doesn't cover an attachment entirely leaves it as is.
+    return invalidateImpl(context, count, attachments, &area);
+}
+
+angle::Result FramebufferWgpu::invalidateImpl(const gl::Context *context,
+                                              size_t count,
+                                              const GLenum *attachments,
+                                              const gl::Rectangle *area)
+{
+    // The contents of the invalidated attachments become undefined (OpenGL ES 3.0 section 4.5).
+    // With robust resource initialization they read the initialization values instead. The clear is
+    // staged, so that the next render pass into the attachment can do it with its load operations,
+    // and every other use of the image records it first. Staging the clear makes the framebuffers
+    // that use the image record it at their next sync, which also ends the current render pass.
+    if (!context->isRobustResourceInitEnabled())
+    {
+        return angle::Result::Continue;
+    }
+
+    gl::DrawBufferMask invalidateColor;
+    bool invalidateDepth   = false;
+    bool invalidateStencil = false;
+    for (size_t i = 0; i < count; ++i)
+    {
+        const GLenum attachment = ANGLE_UNSAFE_TODO(attachments[i]);
+        switch (attachment)
+        {
+            case GL_COLOR:
+                invalidateColor.set(0);
+                break;
+            case GL_DEPTH:
+            case GL_DEPTH_ATTACHMENT:
+                invalidateDepth = true;
+                break;
+            case GL_STENCIL:
+            case GL_STENCIL_ATTACHMENT:
+                invalidateStencil = true;
+                break;
+            case GL_DEPTH_STENCIL_ATTACHMENT:
+                invalidateDepth   = true;
+                invalidateStencil = true;
+                break;
+            default:
+                ASSERT(attachment >= GL_COLOR_ATTACHMENT0 &&
+                       attachment < GL_COLOR_ATTACHMENT0 + gl::IMPLEMENTATION_MAX_DRAW_BUFFERS);
+                invalidateColor.set(attachment - GL_COLOR_ATTACHMENT0);
+                break;
+        }
+    }
+
+    auto stageClear = [area](RenderTargetWgpu *renderTarget, bool clearDepth, bool clearStencil) {
+        webgpu::ImageHelper *image = renderTarget ? renderTarget->getImage() : nullptr;
+        if (image == nullptr || !image->isInitialized())
+        {
+            return;
+        }
+        if (area != nullptr)
+        {
+            const WGPUExtent3D size = image->getLevelSize(renderTarget->getLevelIndex());
+            const bool coversAttachment =
+                area->x <= 0 && area->y <= 0 &&
+                static_cast<int64_t>(area->x) + area->width >= static_cast<int64_t>(size.width) &&
+                static_cast<int64_t>(area->y) + area->height >= static_cast<int64_t>(size.height);
+            if (!coversAttachment)
+            {
+                return;
+            }
+        }
+        image->stageRobustResourceClearOfLayer(renderTarget->getGlLevel(), renderTarget->getLayer(),
+                                               clearDepth, clearStencil);
+    };
+
+    for (size_t colorIndexGL : invalidateColor)
+    {
+        stageClear(mRenderTargetCache.getColors()[colorIndexGL], false, false);
+    }
+
+    // Only the invalidated aspects of a packed depth/stencil image are cleared, and only those
+    // that are attached.
+    invalidateDepth   = invalidateDepth && mState.hasDepth();
+    invalidateStencil = invalidateStencil && mState.hasStencil();
+    if (invalidateDepth || invalidateStencil)
+    {
+        stageClear(mRenderTargetCache.getDepthStencil(), invalidateDepth, invalidateStencil);
+    }
+
     return angle::Result::Continue;
 }
 
@@ -135,6 +222,11 @@ angle::Result FramebufferWgpu::clearImpl(const gl::Context *context,
         clearStencil && ((context->getState().getDepthStencilState().stencilWritemask &
                           allStencilBits) != allStencilBits);
     const bool clearWithDraw = scissoredClear || maskedClearColor || maskedClearStencil;
+
+    // The clear comes after the updates staged for the attachments, such as their robust resource
+    // initialization. Recording them ends the current render pass, so a clear can't change the load
+    // operations of a render pass that comes before them.
+    ANGLE_TRY(flushAttachmentUpdates(context, mState.getColorAttachmentsMask(), true));
 
     if (clearWithDraw)
     {
@@ -574,30 +666,6 @@ RenderTargetWgpu *FramebufferWgpu::getReadPixelsRenderTarget() const
     return mRenderTargetCache.getColorRead(mState);
 }
 
-void FramebufferWgpu::addNewColorAttachments(
-    std::vector<webgpu::PackedRenderPassColorAttachment> newColorAttachments)
-{
-    if (!mNewRenderPassDesc.has_value())
-    {
-        mNewRenderPassDesc = webgpu::PackedRenderPassDescriptor();
-    }
-
-    for (webgpu::PackedRenderPassColorAttachment &colorAttachment : newColorAttachments)
-    {
-        mNewRenderPassDesc->colorAttachments.push_back(colorAttachment);
-    }
-}
-
-void FramebufferWgpu::updateDepthStencilAttachment(
-    webgpu::PackedRenderPassDepthStencilAttachment newRenderPassDepthStencilAttachment)
-{
-    if (!mNewRenderPassDesc.has_value())
-    {
-        mNewRenderPassDesc = webgpu::PackedRenderPassDescriptor();
-    }
-    mNewRenderPassDesc->depthStencilAttachment = std::move(newRenderPassDepthStencilAttachment);
-}
-
 angle::Result FramebufferWgpu::flushOneColorAttachmentUpdate(const gl::Context *context,
                                                              uint32_t colorIndexGL)
 {
@@ -640,24 +708,6 @@ angle::Result FramebufferWgpu::flushAttachmentUpdates(const gl::Context *context
         ANGLE_TRY(depthStencilRt->flushImageStagedUpdates(contextWgpu));
     }
 
-    // If we added any new attachments, we start a render pass to fully flush the updates.
-    if (mNewRenderPassDesc.has_value())
-    {
-        ANGLE_TRY(startRenderPassNewAttachments(contextWgpu));
-    }
-    return angle::Result::Continue;
-}
-
-angle::Result FramebufferWgpu::startRenderPassNewAttachments(ContextWgpu *contextWgpu)
-{
-    // Flush out a render pass if there is an active one.
-    ANGLE_TRY(contextWgpu->endRenderPass(webgpu::RenderPassClosureReason::NewRenderPass));
-
-    ASSERT(mNewRenderPassDesc.has_value());
-    webgpu::PackedRenderPassDescriptor newRenderPassDesc = std::move(mNewRenderPassDesc.value());
-    mNewRenderPassDesc.reset();
-
-    ANGLE_TRY(contextWgpu->startRenderPass(newRenderPassDesc));
     return angle::Result::Continue;
 }
 

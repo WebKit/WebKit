@@ -24,9 +24,32 @@ constexpr WGPUTextureUsage kSurfaceTextureUsage =
     WGPUTextureUsage_TextureBinding | WGPUTextureUsage_RenderAttachment | WGPUTextureUsage_CopySrc |
     WGPUTextureUsage_CopyDst;
 
-SurfaceWgpu::SurfaceWgpu(const egl::SurfaceState &surfaceState) : SurfaceImpl(surfaceState) {}
+namespace
+{
+constexpr angle::SubjectIndex kColorImageSubjectIndex        = 0;
+constexpr angle::SubjectIndex kDepthStencilImageSubjectIndex = 1;
+}  // namespace
+
+SurfaceWgpu::SurfaceWgpu(const egl::SurfaceState &surfaceState)
+    : SurfaceImpl(surfaceState),
+      mColorImageObserverBinding(this, kColorImageSubjectIndex),
+      mDepthStencilImageObserverBinding(this, kDepthStencilImageSubjectIndex)
+{}
 
 SurfaceWgpu::~SurfaceWgpu() {}
+
+void SurfaceWgpu::onSubjectStateChange(angle::SubjectIndex index, angle::SubjectMessage message)
+{
+    ASSERT(message == angle::SubjectMessage::SubjectChanged);
+    onStateChange(message);
+}
+
+void SurfaceWgpu::observeAttachmentImages(AttachmentImage *colorAttachment,
+                                          AttachmentImage *depthStencilAttachment)
+{
+    mColorImageObserverBinding.bind(&colorAttachment->texture);
+    mDepthStencilImageObserverBinding.bind(&depthStencilAttachment->texture);
+}
 
 angle::Result SurfaceWgpu::createDepthStencilAttachment(const egl::Display *display,
                                                         uint32_t width,
@@ -58,6 +81,20 @@ angle::Result SurfaceWgpu::createDepthStencilAttachment(const egl::Display *disp
     return angle::Result::Continue;
 }
 
+// static
+void SurfaceWgpu::StageAttachmentInitialization(AttachmentImage *attachment)
+{
+    webgpu::ImageHelper &image = attachment->texture;
+    ASSERT(image.isInitialized());
+
+    const WGPUExtent3D size = image.getSize();
+    image.removeStagedUpdates(gl::LevelIndex(0));
+    image.stageRobustResourceClear(gl::ImageIndex::Make2D(0),
+                                   gl::Extents(size.width, size.height, 1),
+                                   angle::Format::Get(image.getIntendedFormatID()),
+                                   angle::Format::Get(image.getActualFormatID()));
+}
+
 OffscreenSurfaceWgpu::OffscreenSurfaceWgpu(const egl::SurfaceState &surfaceState,
                                            EGLenum clientBufferType,
                                            EGLClientBuffer clientBuffer)
@@ -66,7 +103,9 @@ OffscreenSurfaceWgpu::OffscreenSurfaceWgpu(const egl::SurfaceState &surfaceState
       mHeight(surfaceState.attributes.getAsInt(EGL_HEIGHT, 0)),
       mClientBufferType(clientBufferType),
       mClientBuffer(clientBuffer)
-{}
+{
+    observeAttachmentImages(&mColorAttachment, &mDepthStencilAttachment);
+}
 
 OffscreenSurfaceWgpu::~OffscreenSurfaceWgpu() {}
 
@@ -113,7 +152,8 @@ angle::Result OffscreenSurfaceWgpu::initializeContents(const gl::Context *contex
                                                        GLenum binding,
                                                        const gl::ImageIndex &imageIndex)
 {
-    UNIMPLEMENTED();
+    // The clear of robust resource initialization is staged when the image is created, or its
+    // contents are destroyed, or it is invalidated (FramebufferWgpu::invalidate()).
     return angle::Result::Continue;
 }
 
@@ -195,6 +235,7 @@ angle::Result OffscreenSurfaceWgpu::initializeImpl(const egl::Display *display)
             mColorAttachment.renderTarget.set(&mColorAttachment.texture, view,
                                               webgpu::LevelIndex(level), layer,
                                               mColorAttachment.texture.toWgpuTextureFormat());
+            StageAttachmentInitialization(&mColorAttachment);
         }
 
         if (config->depthStencilFormat != GL_NONE)
@@ -203,6 +244,7 @@ angle::Result OffscreenSurfaceWgpu::initializeImpl(const egl::Display *display)
             ANGLE_TRY(createDepthStencilAttachment(display, static_cast<uint32_t>(mWidth),
                                                    static_cast<uint32_t>(mHeight), webgpuFormat,
                                                    device, &mDepthStencilAttachment));
+            StageAttachmentInitialization(&mDepthStencilAttachment);
         }
     }
 
@@ -212,7 +254,9 @@ angle::Result OffscreenSurfaceWgpu::initializeImpl(const egl::Display *display)
 WindowSurfaceWgpu::WindowSurfaceWgpu(const egl::SurfaceState &surfaceState,
                                      EGLNativeWindowType window)
     : SurfaceWgpu(surfaceState), mNativeWindow(window)
-{}
+{
+    observeAttachmentImages(&mColorAttachment, &mDepthStencilAttachment);
+}
 
 WindowSurfaceWgpu::~WindowSurfaceWgpu() {}
 
@@ -269,7 +313,8 @@ angle::Result WindowSurfaceWgpu::initializeContents(const gl::Context *context,
                                                     GLenum binding,
                                                     const gl::ImageIndex &imageIndex)
 {
-    UNIMPLEMENTED();
+    // The clear of robust resource initialization is staged when the image is created, or its
+    // contents are destroyed, or it is invalidated (FramebufferWgpu::invalidate()).
     return angle::Result::Continue;
 }
 
@@ -371,18 +416,29 @@ angle::Result WindowSurfaceWgpu::swapImpl(const gl::Context *context)
     ContextWgpu *contextWgpu    = webgpu::GetImpl(context);
     const DawnProcTable *wgpu   = webgpu::GetProcs(contextWgpu);
 
+    // Record the updates staged for the presented image, such as its robust resource
+    // initialization if nothing has drawn into it.
+    ANGLE_TRY(mColorAttachment.texture.flushStagedUpdates(contextWgpu));
     ANGLE_TRY(contextWgpu->flush(webgpu::RenderPassClosureReason::EGLSwapBuffers));
 
     wgpu->surfacePresent(mSurface.get());
 
     gl::Extents size;
     ANGLE_TRY(getCurrentWindowSize(display, &size));
-    if (size != mCurrentSurfaceSize)
+    const bool resized = size != mCurrentSurfaceSize;
+    if (resized)
     {
         ANGLE_TRY(configureSurface(display, size));
     }
 
     ANGLE_TRY(updateCurrentTexture(display));
+
+    // eglSwapBuffers leaves the contents of the depth and stencil buffers undefined, and the color
+    // image is a different texture. Their robust resource initialization is staged again.
+    if (!resized && mDepthStencilFormat)
+    {
+        StageAttachmentInitialization(&mDepthStencilAttachment);
+    }
 
     return angle::Result::Continue;
 }
@@ -411,6 +467,7 @@ angle::Result WindowSurfaceWgpu::configureSurface(const egl::Display *display,
         ANGLE_TRY(createDepthStencilAttachment(
             display, static_cast<uint32_t>(size.width), static_cast<uint32_t>(size.height),
             *mDepthStencilFormat, device, &mDepthStencilAttachment));
+        StageAttachmentInitialization(&mDepthStencilAttachment);
     }
 
     mCurrentSurfaceSize = size;
@@ -444,6 +501,7 @@ angle::Result WindowSurfaceWgpu::updateCurrentTexture(const egl::Display *displa
 
     mColorAttachment.renderTarget.set(&mColorAttachment.texture, view, webgpu::LevelIndex(0), 0,
                                       wgpuFormat);
+    StageAttachmentInitialization(&mColorAttachment);
 
     return angle::Result::Continue;
 }
