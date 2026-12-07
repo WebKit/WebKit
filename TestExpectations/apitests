@@ -444,7 +444,6 @@ webkit.org/b/257332 [ mac ] TestWebKitAPI.WKInspectorExtensionDelegate.Inspected
 webkit.org/b/231847 [ mac ] TestWebKitAPI.WKInspectorExtensionDelegate.ShowAndHideTabCallbacks [ Skip ]
 webkit.org/b/323715 [ ios ] TestWebKitAPI.WKNavigation.PreferredHTTPSPolicyAutomaticHTTPFallbackAfterTerminateProcess [ Pass Timeout ]
 webkit.org/b/293286 TestWebKitAPI.WKNavigation.PreferredHTTPSPolicyAutomaticHTTPFallbackRedirectNo3SecondTimeout [ Skip ]
-webkit.org/b/330994 [ mac debug siteisolation ] TestWebKitAPI.WKNavigation.ReloadRelatedViewsInProcessDidTerminate [ Crash ]
 webkit.org/b/330972 [ iOS27 ] TestWebKitAPI.WKScrollViewTests.FixedLayerPositionDoesNotFreezeDuringInteractiveObscuredInsetsChange [ Failure ]
 webkit.org/b/299810 [ ios ] TestWebKitAPI.WKWebExtensionAPIActionTests/clearTabSpecificActionPropertiesOnNavigation() [ Failure ]
 webkit.org/b/330828 [ ios release ] TestWebKitAPI.WKWebExtensionAPICookiesTests/getAllAfterNetworkProcessTermination() [ Pass Timeout ]
