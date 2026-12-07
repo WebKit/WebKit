@@ -75,6 +75,8 @@ WI.Frame = class Frame extends WI.Object
 
         this._mainResource = mainResource;
         this._mainResource._parentFrame = this;
+        this._documentURL = null;
+        this._documentBaseURL = null;
 
         this._domContentReadyEventTimestamp = NaN;
         this._loadEventTimestamp = NaN;
@@ -143,6 +145,19 @@ WI.Frame = class Frame extends WI.Object
         this.dispatchEventToListeners(WI.Frame.Event.ProvisionalLoadStarted);
     }
 
+    navigatedWithinDocument(url, baseURL)
+    {
+        this._documentBaseURL = baseURL || null;
+
+        let oldDocumentURL = this.documentURL;
+        if (url === oldDocumentURL)
+            return;
+
+        this._documentURL = url;
+
+        this.dispatchEventToListeners(WI.Frame.Event.DocumentURLDidChange, {oldDocumentURL});
+    }
+
     commitProvisionalLoad(name, securityOrigin)
     {
         console.assert(this._provisionalMainResource);
@@ -158,6 +173,8 @@ WI.Frame = class Frame extends WI.Object
         this._securityOrigin = securityOrigin || null;
         this._loaderIdentifier = this._provisionalLoaderIdentifier;
         this._mainResource = this._provisionalMainResource;
+        this._documentURL = null;
+        this._documentBaseURL = null;
 
         this._domContentReadyEventTimestamp = NaN;
         this._loadEventTimestamp = NaN;
@@ -241,6 +258,16 @@ WI.Frame = class Frame extends WI.Object
     get urlComponents()
     {
         return this._mainResource.urlComponents;
+    }
+
+    get documentURL()
+    {
+        return this._documentURL || this._mainResource.url;
+    }
+
+    get documentBaseURL()
+    {
+        return this._documentBaseURL;
     }
 
     get domTree()
@@ -600,6 +627,7 @@ WI.Frame.Event = {
     NameDidChange: "frame-name-did-change",
     SecurityOriginDidChange: "frame-security-origin-did-change",
     MainResourceDidChange: "frame-main-resource-did-change",
+    DocumentURLDidChange: "frame-document-url-did-change",
     ProvisionalLoadStarted: "frame-provisional-load-started",
     ProvisionalLoadCommitted: "frame-provisional-load-committed",
     ProvisionalLoadCleared: "frame-provisional-load-cleared",

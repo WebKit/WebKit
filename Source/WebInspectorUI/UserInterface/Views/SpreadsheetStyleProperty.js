@@ -1188,14 +1188,6 @@ WI.SpreadsheetStyleProperty = class SpreadsheetStyleProperty extends WI.Object
                 if (ownerRule)
                     ownerStyleSheet = ownerRule.ownerStyleSheet;
             }
-            if (ownerStyleSheet) {
-                if (ownerStyleSheet.url)
-                    return absoluteURL(url, ownerStyleSheet.url);
-
-                let parentFrame = ownerStyleSheet.parentFrame;
-                if (parentFrame)
-                    return absoluteURL(url, parentFrame.url);
-            }
 
             let node = ownerStyle.node;
             if (!node) {
@@ -1208,6 +1200,11 @@ WI.SpreadsheetStyleProperty = class SpreadsheetStyleProperty extends WI.Object
                 if (nodeStyles)
                     node = nodeStyles.node;
             }
+
+            let baseURL = ownerStyleSheet?.baseURLForNode(node);
+            if (baseURL)
+                return absoluteURL(url, baseURL);
+
             if (node) {
                 let ownerDocument = node.ownerDocument;
                 if (ownerDocument)

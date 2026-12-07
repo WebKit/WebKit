@@ -1,0 +1,72 @@
+Test that Page.navigatedWithinDocument is reported when a frame changes its URL without loading a new document.
+
+
+
+== Running test suite: Page.navigatedWithinDocument
+-- Running test case: Page.navigatedWithinDocument.PushState
+PASS: Page.navigatedWithinDocument should be reported once.
+PASS: The url should end with "navigated-within-document.html?pushed".
+PASS: The frameId should be the id of the frame that navigated.
+PASS: The baseURL should be the new URL, because the document has no base element.
+PASS: The documentURL of the frame should be the new URL.
+PASS: The URL of the main resource of the frame should not change.
+
+-- Running test case: Page.navigatedWithinDocument.InlineStyleSheetBaseURL
+PASS: Should have the inline style sheet of the main frame.
+PASS: The base URL of the style sheet should be the documentURL of the frame.
+PASS: The base URL of the style sheet should not be the URL of the main resource.
+PASS: Should have the style sheet of the style attribute of the body.
+PASS: The base URL of the style attribute should be the documentURL of the frame.
+
+-- Running test case: Page.navigatedWithinDocument.ReplaceState
+PASS: Page.navigatedWithinDocument should be reported once.
+PASS: The url should end with "navigated-within-document.html?replaced".
+PASS: The frameId should be the id of the frame that navigated.
+PASS: The baseURL should be the new URL, because the document has no base element.
+PASS: The documentURL of the frame should be the new URL.
+PASS: The URL of the main resource of the frame should not change.
+
+-- Running test case: Page.navigatedWithinDocument.Fragment
+PASS: Page.navigatedWithinDocument should be reported once.
+PASS: The url should end with "navigated-within-document.html?replaced#fragment".
+PASS: The frameId should be the id of the frame that navigated.
+PASS: The baseURL should be the new URL, because the document has no base element.
+PASS: The documentURL of the frame should be the new URL.
+PASS: The URL of the main resource of the frame should not change.
+
+-- Running test case: Page.navigatedWithinDocument.Traverse
+PASS: Page.navigatedWithinDocument should be reported once.
+PASS: The url should end with "navigated-within-document.html?replaced".
+PASS: The frameId should be the id of the frame that navigated.
+PASS: The baseURL should be the new URL, because the document has no base element.
+PASS: The documentURL of the frame should be the new URL.
+PASS: The URL of the main resource of the frame should not change.
+
+-- Running test case: Page.navigatedWithinDocument.InterceptedNavigate
+PASS: Page.navigatedWithinDocument should be reported once.
+PASS: The url should end with "navigated-within-document.html?intercepted".
+PASS: The frameId should be the id of the frame that navigated.
+PASS: The baseURL should be the new URL, because the document has no base element.
+PASS: The documentURL of the frame should be the new URL.
+PASS: The URL of the main resource of the frame should not change.
+
+-- Running test case: Page.navigatedWithinDocument.InterceptedTraverse
+PASS: Page.navigatedWithinDocument should be reported once.
+PASS: The url should end with "navigated-within-document.html?replaced".
+PASS: The frameId should be the id of the frame that navigated.
+PASS: The baseURL should be the new URL, because the document has no base element.
+PASS: The documentURL of the frame should be the new URL.
+PASS: The URL of the main resource of the frame should not change.
+
+-- Running test case: Page.navigatedWithinDocument.SubFrame
+PASS: Page.navigatedWithinDocument should be reported once.
+PASS: The url should end with "test-page.html?subframe".
+PASS: The frameId should be the id of the frame that navigated.
+PASS: The baseURL should be the new URL, because the document has no base element.
+PASS: The documentURL of the frame should be the new URL.
+PASS: The URL of the main resource of the frame should not change.
+
+-- Running test case: Page.navigatedWithinDocument.NewDocument
+PASS: The documentURL should differ from the URL of the main resource before the reload.
+PASS: The documentURL should be the URL of the main resource after the reload.
+

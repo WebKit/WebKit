@@ -1,0 +1,11 @@
+Test that an inline style sheet resolves relative URLs against the URL of the base element.
+
+
+== Running test suite: CSSStyleSheet.baseURLForNode
+-- Running test case: CSSStyleSheet.baseURLForNode.BaseElement
+PASS: Should have the inline style sheet of the main frame.
+PASS: The URL of the base element should be the URL of the document.
+PASS: The base URL of the style sheet should be the URL of the base element.
+PASS: The documentURL of the frame should change.
+PASS: The base URL of the style sheet should still be the URL of the base element.
+

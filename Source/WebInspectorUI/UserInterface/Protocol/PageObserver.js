@@ -60,6 +60,11 @@ WI.PageObserver = class PageObserver extends InspectorBackend.Dispatcher
         WI.networkManager.frameDidDetach(frameId);
     }
 
+    navigatedWithinDocument(frameId, url, baseURL)
+    {
+        WI.networkManager.frameDidNavigateWithinDocument(frameId, url, baseURL);
+    }
+
     // COMPATIBILITY (macOS 13, iOS 16.0): `Page.defaultAppearanceDidChange` was removed in favor of `Page.defaultUserPreferencesDidChange`
     defaultAppearanceDidChange(appearance)
     {

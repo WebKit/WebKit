@@ -248,6 +248,7 @@ public:
     static void loadEventFired(LocalFrame*);
     static void frameAttached(LocalFrame&);
     static void frameDetachedFromParent(LocalFrame&);
+    static void didNavigateWithinPage(LocalFrame&);
     static void didCommitLoad(LocalFrame&, DocumentLoader*);
     static void frameOwnerContentFrameChanged(Document&, HTMLFrameOwnerElement&);
     static void frameDocumentUpdated(LocalFrame&);
@@ -487,6 +488,7 @@ private:
     static void loadEventFiredImpl(InstrumentingAgents&, LocalFrame*);
     static void frameAttachedImpl(InstrumentingAgents&, LocalFrame&);
     static void frameDetachedFromParentImpl(InstrumentingAgents&, LocalFrame&);
+    static void didNavigateWithinPageImpl(InstrumentingAgents&, LocalFrame&);
     static void didCommitLoadImpl(InstrumentingAgents&, LocalFrame&, DocumentLoader*);
     static void frameOwnerContentFrameChangedImpl(InstrumentingAgents&, HTMLFrameOwnerElement&);
     static void frameDocumentUpdatedImpl(InstrumentingAgents&, LocalFrame&);
@@ -1302,6 +1304,12 @@ inline void InspectorInstrumentation::frameDetachedFromParent(LocalFrame& frame)
 {
     FAST_RETURN_IF_NO_FRONTENDS(void());
     frameDetachedFromParentImpl(protect(instrumentingAgents(frame)), frame);
+}
+
+inline void InspectorInstrumentation::didNavigateWithinPage(LocalFrame& frame)
+{
+    FAST_RETURN_IF_NO_FRONTENDS(void());
+    didNavigateWithinPageImpl(protect(instrumentingAgents(frame)), frame);
 }
 
 inline void InspectorInstrumentation::didCommitLoad(LocalFrame& frame, DocumentLoader* loader)

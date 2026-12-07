@@ -1,0 +1,24 @@
+Test that Page.navigatedWithinDocument is reported for a navigation within the document of a frame under Site Isolation, including a frame in a different process.
+
+
+== Running test suite: SiteIsolation.Page.navigatedWithinDocument
+-- Running test case: SiteIsolation.Page.navigatedWithinDocument.CrossOriginIFrame
+PASS: Page.navigatedWithinDocument should be reported.
+PASS: Page.navigatedWithinDocument should be reported once.
+PASS: The url should be the new URL of the frame.
+PASS: The baseURL should be the new URL, because the document has no base element.
+PASS: The frameId should be the id of the frame that navigated.
+PASS: The documentURL of the frame should be the new URL.
+PASS: The URL of the main resource of the frame should not change.
+PASS: Page.getResourceTree should report the new URL of the frame.
+
+-- Running test case: SiteIsolation.Page.navigatedWithinDocument.SameOriginIFrame
+PASS: Page.navigatedWithinDocument should be reported.
+PASS: Page.navigatedWithinDocument should be reported once.
+PASS: The url should be the new URL of the frame.
+PASS: The baseURL should be the new URL, because the document has no base element.
+PASS: The frameId should be the id of the frame that navigated.
+PASS: The documentURL of the frame should be the new URL.
+PASS: The URL of the main resource of the frame should not change.
+PASS: Page.getResourceTree should report the new URL of the frame.
+

@@ -191,6 +191,20 @@ void PageAgentProxy::frameDetached(LocalFrame& frame)
         m_page->identifier());
 }
 
+void PageAgentProxy::navigatedWithinDocument(LocalFrame& frame)
+{
+    RefPtr document = frame.document();
+    if (!document)
+        return;
+
+    RefPtr connection = WebProcess::singleton().parentProcessConnection();
+    if (!connection)
+        return;
+    connection->send(
+        Messages::ProxyingPageAgent::NavigatedWithinDocument(frame.frameID(), document->url(), document->baseURL()),
+        m_page->identifier());
+}
+
 void PageAgentProxy::loaderDetachedFromFrame(DocumentLoader&)
 {
 }

@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../resources/inspector-test.js"></script>
+<script>
+function interceptNavigations() {
+    navigation.addEventListener("navigate", (event) => {
+        if (event.canIntercept)
+            event.intercept();
+    });
+}
+
+function pushStateInSubframe() {
+    document.querySelector("iframe").contentWindow.history.pushState({}, "", "test-page.html?subframe");
+}
+
+function test() {
+    let suite = InspectorTest.createAsyncSuite("Page.navigatedWithinDocument");
+
+    // The frontend does not keep the raw payloads, so capture them at the observer.
+    let events = [];
+    let originalNavigatedWithinDocument = WI.PageObserver.prototype.navigatedWithinDocument;
+    WI.PageObserver.prototype.navigatedWithinDocument = function(frameId, url, baseURL) {
+        events.push({frameId, url, baseURL});
+        return originalNavigatedWithinDocument?.apply(this, arguments);
+    };
+
+    async function waitUntil(predicate) {
+        for (let attempt = 0; attempt < 100; ++attempt) {
+            let result = predicate();
+            if (result)
+                return result;
+            await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+        return null;
+    }
+
+    function lastPathComponent(url) {
+        return url.substring(url.lastIndexOf("/") + 1);
+    }
+
+    let mainResourceURLs = new Map;
+
+    async function expectNavigation(expression, expected, frame = WI.networkManager.mainFrame) {
+        if (!mainResourceURLs.has(frame))
+            mainResourceURLs.set(frame, frame.url);
+
+        events = [];
+        InspectorTest.evaluateInPage(expression);
+
+        await waitUntil(() => events.length);
+        // Let a second report for the same navigation arrive before the count is examined.
+        await new Promise((resolve) => setTimeout(resolve, 100));
+
+        InspectorTest.expectEqual(events.length, 1, "Page.navigatedWithinDocument should be reported once.");
+        if (!events.length)
+            return;
+        InspectorTest.expectEqual(lastPathComponent(events[0].url), expected, `The url should end with "${expected}".`);
+        InspectorTest.expectEqual(events[0].frameId, frame.id, "The frameId should be the id of the frame that navigated.");
+        InspectorTest.expectEqual(events[0].baseURL, events[0].url, "The baseURL should be the new URL, because the document has no base element.");
+        InspectorTest.expectEqual(frame.documentURL, events[0].url, "The documentURL of the frame should be the new URL.");
+        InspectorTest.expectEqual(frame.url, mainResourceURLs.get(frame), "The URL of the main resource of the frame should not change.");
+    }
+
+    suite.addTestCase({
+        name: "Page.navigatedWithinDocument.PushState",
+        async test() {
+            await expectNavigation(`history.pushState({}, "", "navigated-within-document.html?pushed")`, "navigated-within-document.html?pushed");
+        }
+    });
+
+    suite.addTestCase({
+        name: "Page.navigatedWithinDocument.InlineStyleSheetBaseURL",
+        description: "Relative URLs in an inline style sheet should resolve against the new URL of the document.",
+        async test() {
+            let mainFrame = WI.networkManager.mainFrame;
+            let styleSheet = await waitUntil(() => WI.cssManager.styleSheets.find((styleSheet) => styleSheet.isInlineStyleTag() && styleSheet.parentFrame === mainFrame));
+            InspectorTest.expectThat(styleSheet, "Should have the inline style sheet of the main frame.");
+            let documentNode = await WI.domManager.requestDocument();
+            let bodyNode = documentNode.body;
+            InspectorTest.expectEqual(styleSheet?.baseURLForNode(bodyNode), mainFrame.documentURL, "The base URL of the style sheet should be the documentURL of the frame.");
+            InspectorTest.expectNotEqual(styleSheet?.baseURLForNode(bodyNode), mainFrame.url, "The base URL of the style sheet should not be the URL of the main resource.");
+
+            let nodeStyles = WI.cssManager.stylesForNode(bodyNode);
+            await nodeStyles.refresh();
+            let styleAttributeStyleSheet = nodeStyles.inlineStyle?.ownerStyleSheet;
+            InspectorTest.expectThat(styleAttributeStyleSheet?.isInlineStyleAttributeStyleSheet(), "Should have the style sheet of the style attribute of the body.");
+            InspectorTest.expectEqual(styleAttributeStyleSheet?.baseURLForNode(bodyNode), mainFrame.documentURL, "The base URL of the style attribute should be the documentURL of the frame.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "Page.navigatedWithinDocument.ReplaceState",
+        async test() {
+            await expectNavigation(`history.replaceState({}, "", "navigated-within-document.html?replaced")`, "navigated-within-document.html?replaced");
+        }
+    });
+
+    suite.addTestCase({
+        name: "Page.navigatedWithinDocument.Fragment",
+        async test() {
+            await expectNavigation(`location.hash = "fragment"`, "navigated-within-document.html?replaced#fragment");
+        }
+    });
+
+    suite.addTestCase({
+        name: "Page.navigatedWithinDocument.Traverse",
+        async test() {
+            await expectNavigation(`history.back()`, "navigated-within-document.html?replaced");
+        }
+    });
+
+    suite.addTestCase({
+        name: "Page.navigatedWithinDocument.InterceptedNavigate",
+        description: "A navigation that a navigate event handler intercepts stays in the document.",
+        async test() {
+            await InspectorTest.evaluateInPage(`interceptNavigations()`);
+            await expectNavigation(`navigation.navigate("navigated-within-document.html?intercepted")`, "navigated-within-document.html?intercepted");
+        }
+    });
+
+    suite.addTestCase({
+        name: "Page.navigatedWithinDocument.InterceptedTraverse",
+        async test() {
+            await expectNavigation(`navigation.back()`, "navigated-within-document.html?replaced");
+        }
+    });
+
+    suite.addTestCase({
+        name: "Page.navigatedWithinDocument.SubFrame",
+        async test() {
+            let child = WI.networkManager.frames.find((frame) => frame.parentFrame);
+            InspectorTest.assert(child, "Should have a subframe.");
+            await expectNavigation(`pushStateInSubframe()`, "test-page.html?subframe", child);
+        }
+    });
+
+    suite.addTestCase({
+        name: "Page.navigatedWithinDocument.NewDocument",
+        description: "A new document should start with the URL of its main resource.",
+        async test() {
+            let mainFrame = WI.networkManager.mainFrame;
+            InspectorTest.expectNotEqual(mainFrame.documentURL, mainFrame.url, "The documentURL should differ from the URL of the main resource before the reload.");
+
+            await Promise.all([
+                mainFrame.awaitEvent(WI.Frame.Event.MainResourceDidChange),
+                InspectorTest.reloadPage(),
+            ]);
+
+            InspectorTest.expectEqual(mainFrame.documentURL, mainFrame.url, "The documentURL should be the URL of the main resource after the reload.");
+        }
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+<style>
+body { color: black; }
+</style>
+</head>
+<body onload="runTest()" style="margin: 8px">
+<p>Test that Page.navigatedWithinDocument is reported when a frame changes its URL without loading a new document.</p>
+<iframe src="resources/test-page.html"></iframe>
+</body>
+</html>

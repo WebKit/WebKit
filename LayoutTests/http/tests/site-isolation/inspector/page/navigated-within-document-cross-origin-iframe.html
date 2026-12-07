@@ -1,0 +1,99 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<!DOCTYPE html>
+<script src="../../../inspector/resources/inspector-test.js"></script>
+<script>
+function addIFrame(crossOrigin) {
+    let host = location.hostname;
+    if (crossOrigin)
+        host = host === "localhost" ? "127.0.0.1" : "localhost";
+    let iframe = document.createElement("iframe");
+    iframe.name = crossOrigin ? "cross-origin-frame" : "same-origin-frame";
+    iframe.src = `http://${host}:8000/site-isolation/inspector/page/resources/push-state-frame.html`;
+    document.body.appendChild(iframe);
+}
+
+function test() {
+    let suite = InspectorTest.createAsyncSuite("SiteIsolation.Page.navigatedWithinDocument");
+
+    // The frontend does not keep the raw payloads, so capture them at the observer.
+    let events = [];
+    let originalNavigatedWithinDocument = WI.PageObserver.prototype.navigatedWithinDocument;
+    WI.PageObserver.prototype.navigatedWithinDocument = function(frameId, url, baseURL) {
+        events.push({frameId, url, baseURL});
+        return originalNavigatedWithinDocument?.apply(this, arguments);
+    };
+
+    async function waitUntil(predicate) {
+        for (let attempt = 0; attempt < 100; ++attempt) {
+            let result = await predicate();
+            if (result)
+                return result;
+            await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+        return null;
+    }
+
+    function findFrameInTree(frameTree, predicate) {
+        if (predicate(frameTree.frame))
+            return frameTree.frame;
+        for (let childFrameTree of frameTree.childFrames || []) {
+            let result = findFrameInTree(childFrameTree, predicate);
+            if (result)
+                return result;
+        }
+        return null;
+    }
+
+    function addIFrameTestCase({name, description, crossOrigin, frameName}) {
+        suite.addTestCase({
+            name,
+            description,
+            async test() {
+                events = [];
+                InspectorTest.evaluateInPage(`addIFrame(${crossOrigin})`);
+
+                InspectorTest.expectThat(await waitUntil(() => events.length), "Page.navigatedWithinDocument should be reported.");
+                // Let a second report for the same navigation arrive before the count is examined.
+                await new Promise((resolve) => setTimeout(resolve, 250));
+                InspectorTest.expectEqual(events.length, 1, "Page.navigatedWithinDocument should be reported once.");
+                if (!events.length)
+                    return;
+
+                InspectorTest.expectThat(events[0].url.endsWith("/push-state-frame.html?pushed"), "The url should be the new URL of the frame.");
+                InspectorTest.expectEqual(events[0].baseURL, events[0].url, "The baseURL should be the new URL, because the document has no base element.");
+
+                let child = WI.networkManager.frames.find((frame) => frame.parentFrame && frame.name === frameName);
+                InspectorTest.expectEqual(events[0].frameId, child?.id, "The frameId should be the id of the frame that navigated.");
+                InspectorTest.expectEqual(child?.documentURL, events[0].url, "The documentURL of the frame should be the new URL.");
+                InspectorTest.expectThat(child?.url.endsWith("/push-state-frame.html"), "The URL of the main resource of the frame should not change.");
+
+                // The frame tree is built in the UI process from what the frames reported.
+                let frameInTree = await waitUntil(async () => {
+                    let {frameTree} = await WI.backendTarget.PageAgent.getResourceTree();
+                    return findFrameInTree(frameTree, (frame) => frame.name === frameName && frame.url.endsWith("/push-state-frame.html?pushed"));
+                });
+                InspectorTest.expectThat(frameInTree, "Page.getResourceTree should report the new URL of the frame.");
+            }
+        });
+    }
+
+    addIFrameTestCase({
+        name: "SiteIsolation.Page.navigatedWithinDocument.CrossOriginIFrame",
+        description: "A frame in a different process should report a navigation within its document.",
+        crossOrigin: true,
+        frameName: "cross-origin-frame",
+    });
+
+    addIFrameTestCase({
+        name: "SiteIsolation.Page.navigatedWithinDocument.SameOriginIFrame",
+        description: "A frame in the process of the main frame should report a navigation within its document once.",
+        crossOrigin: false,
+        frameName: "same-origin-frame",
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+<body onload="runTest()">
+<p>Test that Page.navigatedWithinDocument is reported for a navigation within the document of a frame under Site Isolation, including a frame in a different process.</p>
+</body>

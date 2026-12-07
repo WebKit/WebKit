@@ -1,0 +1,8 @@
+<!DOCTYPE html>
+<title>Frame that calls pushState</title>
+<script>
+window.addEventListener("load", () => {
+    setTimeout(() => history.pushState({}, "", "push-state-frame.html?pushed"));
+});
+</script>
+<p>Frame that calls history.pushState() after it has loaded.</p>

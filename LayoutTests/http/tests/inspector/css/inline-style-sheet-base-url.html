@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../resources/inspector-test.js"></script>
+<script>
+function test() {
+    let suite = InspectorTest.createAsyncSuite("CSSStyleSheet.baseURLForNode");
+
+    suite.addTestCase({
+        name: "CSSStyleSheet.baseURLForNode.BaseElement",
+        description: "Relative URLs in an inline style sheet should resolve against the URL of the base element.",
+        async test() {
+            let mainFrame = WI.networkManager.mainFrame;
+            let documentNode = await WI.domManager.requestDocument();
+            let bodyNode = documentNode.body;
+
+            let styleSheet = null;
+            for (let attempt = 0; attempt < 100 && !styleSheet; ++attempt) {
+                styleSheet = WI.cssManager.styleSheets.find((styleSheet) => styleSheet.isInlineStyleTag() && styleSheet.parentFrame === mainFrame);
+                if (!styleSheet)
+                    await new Promise((resolve) => setTimeout(resolve, 20));
+            }
+            InspectorTest.expectThat(styleSheet, "Should have the inline style sheet of the main frame.");
+
+            const expectedBaseURL = "http://127.0.0.1:8000/inspector/css/inline-style-sheet-base-url.html";
+            InspectorTest.expectEqual(expectedBaseURL, mainFrame.documentURL, "The URL of the base element should be the URL of the document.");
+            InspectorTest.expectEqual(styleSheet?.baseURLForNode(bodyNode), expectedBaseURL, "The base URL of the style sheet should be the URL of the base element.");
+
+            await Promise.all([
+                mainFrame.awaitEvent(WI.Frame.Event.DocumentURLDidChange),
+                InspectorTest.evaluateInPage(`history.pushState({}, "", "/inspector/css/directory/pushed.html")`),
+            ]);
+            InspectorTest.expectThat(mainFrame.documentURL.endsWith("/inspector/css/directory/pushed.html"), "The documentURL of the frame should change.");
+            InspectorTest.expectEqual(styleSheet?.baseURLForNode(bodyNode), expectedBaseURL, "The base URL of the style sheet should still be the URL of the base element.");
+        }
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+<base href="http://127.0.0.1:8000/inspector/css/inline-style-sheet-base-url.html">
+<style>
+body { color: black; }
+</style>
+</head>
+<body onload="runTest()">
+<p>Test that an inline style sheet resolves relative URLs against the URL of the base element.</p>
+</body>
+</html>
