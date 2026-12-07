@@ -655,8 +655,8 @@ static void updateCSSTransitionsForStyleableAndProperty(const Styleable& styleab
         return allowsDiscreteTransitions || Style::Interpolation::canInterpolate(property, a, b, document.get());
     };
 
-    auto createCSSTransition = [&](const Style::ComputedStyle& oldStyle, Seconds delay, Seconds duration, const Style::ComputedStyle& reversingAdjustedStartStyle, double reversingShorteningFactor) {
-        auto cssTransition = CSSTransition::create(styleable, property, generationTime, *matchingTransition, oldStyle, afterChangeStyle, delay, duration, reversingAdjustedStartStyle, reversingShorteningFactor);
+    auto createCSSTransition = [&](const Style::ComputedStyle& oldStyle, const Style::ComputedStyle& reversingAdjustedStartStyle, double reversingShorteningFactor) {
+        auto cssTransition = CSSTransition::create(styleable, property, generationTime, *matchingTransition, oldStyle, afterChangeStyle, reversingAdjustedStartStyle, reversingShorteningFactor);
 #if ENABLE(CONTENT_CHANGE_OBSERVER)
         protect(document->contentChangeObserver())->didAddTransition(cssTransition);
 #endif
@@ -688,10 +688,7 @@ static void updateCSSTransitionsForStyleableAndProperty(const Styleable& styleab
         //   - reversing-adjusted start value is the same as the start value, and
         //   - reversing shortening factor is 1.
         ASSERT(matchingTransition);
-        auto delay = Seconds(matchingTransition->delay().value);
-        auto duration = Seconds(matchingTransition->duration().value);
-        auto reversingShorteningFactor = 1;
-        createCSSTransition(beforeChangeStyle, delay, duration, beforeChangeStyle, reversingShorteningFactor);
+        createCSSTransition(beforeChangeStyle, beforeChangeStyle, 1);
         ASSERT(styleable.hasRunningTransitionForProperty(property));
         hasRunningTransition = true;
     } else if (styleable.hasCompletedTransitionForProperty(property) && !propertyInStyleMatchesValueForTransitionInMap(property, afterChangeStyle, styleable.ensureCompletedTransitionsByProperty(), document)) {
@@ -754,11 +751,9 @@ static void updateCSSTransitionsForStyleableAndProperty(const Styleable& styleab
                     transformedProgress = *computedTimingProgress;
             }
             auto reversingShorteningFactor = std::max(std::min(((transformedProgress * previouslyRunningTransition->reversingShorteningFactor()) + (1 - previouslyRunningTransition->reversingShorteningFactor())), 1.0), 0.0);
-            auto delay = matchingTransition->delay().value < 0 ? Seconds(matchingTransition->delay().value) * reversingShorteningFactor : Seconds(matchingTransition->delay().value);
-            auto duration = Seconds(matchingTransition->duration().value) * reversingShorteningFactor;
 
             previouslyRunningTransition->cancelFromStyle();
-            createCSSTransition(beforeChangeStyle, delay, duration, reversingAdjustedStartStyle, reversingShorteningFactor);
+            createCSSTransition(beforeChangeStyle, reversingAdjustedStartStyle, reversingShorteningFactor);
         } else {
             // 4. Otherwise, implementations must cancel the running transition and start a new transition whose:
             //   - start time is the time of the style change event plus the matching transition delay,
@@ -768,12 +763,8 @@ static void updateCSSTransitionsForStyleableAndProperty(const Styleable& styleab
             //   - reversing-adjusted start value is the same as the start value, and
             //   - reversing shortening factor is 1.
             ASSERT(matchingTransition);
-            auto delay = Seconds(matchingTransition->delay().value);
-            auto duration = Seconds(matchingTransition->duration().value);
-            auto& reversingAdjustedStartStyle = currentStyle;
-            auto reversingShorteningFactor = 1;
             previouslyRunningTransition->cancelFromStyle();
-            createCSSTransition(previouslyRunningTransitionCurrentStyle, delay, duration, reversingAdjustedStartStyle, reversingShorteningFactor);
+            createCSSTransition(previouslyRunningTransitionCurrentStyle, currentStyle, 1);
         }
     }
 }

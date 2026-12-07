@@ -977,9 +977,17 @@ ElementUpdate TreeResolver::createAnimatedElementUpdate(ResolvedStyle&& resolved
             return { WTF::move(resolvedStyle.style), animationImpact };
 
         if (resolvedStyle.matchResult) {
-            auto animatedStyleBeforeCascadeApplication = Style::ComputedStyle::clonePtr(*animatedStyle);
+            HashSet<AnimatableCSSProperty> overriddenAnimatedProperties;
             // The cascade may override animated properties and have dependencies to them.
-            auto overriddenAnimatedProperties = applyCascadeAfterAnimation(*animatedStyle, animatedPropertySources(styleable, animatedProperties), protect(*resolvedStyle.matchResult), element, resolutionContext);
+            if (PropertyCascade::needsAfterAnimationCascade(animatedProperties, styleable.runningTransitionsByProperty()))
+                overriddenAnimatedProperties = applyCascadeAfterAnimation(*animatedStyle, animatedPropertySources(styleable, animatedProperties), protect(*resolvedStyle.matchResult), element, resolutionContext);
+#if ASSERT_ENABLED
+            else {
+                auto styleAfterCascade = Style::ComputedStyle::clonePtr(*animatedStyle);
+                ASSERT(applyCascadeAfterAnimation(*styleAfterCascade, animatedPropertySources(styleable, animatedProperties), protect(*resolvedStyle.matchResult), element, resolutionContext).isEmpty());
+                ASSERT(*styleAfterCascade == *animatedStyle);
+            }
+#endif
             ASSERT(styleable.keyframeEffectStack());
             styleable.keyframeEffectStack()->cascadeDidOverrideProperties(overriddenAnimatedProperties, document);
             styleable.setHasPropertiesOverridenAfterAnimation(!overriddenAnimatedProperties.isEmpty());
