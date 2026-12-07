@@ -39,12 +39,10 @@
 
 OBJC_CLASS NSDictionary;
 OBJC_CLASS NSError;
-OBJC_CLASS SCDisplay;
 OBJC_CLASS SCShareableContent;
 OBJC_CLASS SCStream;
 OBJC_CLASS SCContentFilter;
 OBJC_CLASS SCStreamConfiguration;
-OBJC_CLASS SCWindow;
 OBJC_CLASS WebCoreScreenCaptureKitHelper;
 using CMSampleBufferRef = struct opaqueCMSampleBuffer*;
 
@@ -79,10 +77,6 @@ public:
     void decrementCheckedPtrCount() const final { CanMakeCheckedPtr::decrementCheckedPtrCount(); }
     void setDidBeginCheckedPtrDeletion() final { CanMakeCheckedPtr::setDidBeginCheckedPtrDeletion(); }
 
-#if HAVE(WINDOW_CAPTURE)
-    using Content = Variant<RetainPtr<SCWindow>, RetainPtr<SCDisplay>>;
-#endif
-
 private:
     // DisplayCaptureSourceCocoa::Capturer
     bool start() final;
@@ -115,9 +109,6 @@ private:
 
     void clearSharingSession();
 
-#if HAVE(WINDOW_CAPTURE)
-    std::optional<Content> m_content;
-#endif
     const RetainPtr<WebCoreScreenCaptureKitHelper> m_captureHelper;
     UniqueRef<ScreenCaptureKitSelection> m_contentSelection;
     RetainPtr<CMSampleBufferRef> m_currentFrame;
@@ -125,17 +116,15 @@ private:
     RetainPtr<SCStreamConfiguration> m_streamConfiguration;
     OSObjectPtr<dispatch_queue_t> m_captureQueue;
     CaptureDevice m_captureDevice;
-    mutable std::optional<IntSize> m_intrinsicSize;
     const std::unique_ptr<ImageTransferSessionVT> m_transferSession;
 
     FloatSize m_contentSize;
-    uint32_t m_width { 0 };
-    uint32_t m_height { 0 };
     float m_frameRate { 0 };
     bool m_isRunning { false };
     bool m_isVideoEffectEnabled { false };
     bool m_didReceiveVideoFrame { false };
     bool m_isPrewarming { false };
+    bool m_isContentSizeKnown { false };
     CompletionHandler<void(CaptureSourceError&&)> m_whenReadyCallback;
 };
 

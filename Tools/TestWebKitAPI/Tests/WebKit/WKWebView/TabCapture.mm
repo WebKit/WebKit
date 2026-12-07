@@ -33,6 +33,7 @@
 #import "Helpers/cocoa/TestNavigationDelegate.h"
 #import "Helpers/cocoa/TestWKWebView.h"
 #import "InstanceMethodSwizzler.h"
+#import <WebKit/WKPagePrivate.h>
 #import <WebKit/WKPreferencesPrivate.h>
 #import <WebKit/WKProcessPoolPrivate.h>
 #import <WebKit/WKUIDelegatePrivate.h>
@@ -170,6 +171,7 @@ protected:
             "video.muted = true;"
             "video.srcObject = window.stream;"
             "document.body.appendChild(video);"
+            "window.video = video;"
             "await video.play();"
             "const onFrame = () => { ++window.frameCount; video.requestVideoFrameCallback(onFrame); };"
             "video.requestVideoFrameCallback(onFrame);"
@@ -182,6 +184,27 @@ protected:
         return Util::waitFor([&] {
             return [[webView objectByEvaluatingJavaScript:@"window.frameCount"] intValue] > frameCount + 5;
         });
+    }
+
+    static NSString *videoFrameSize(TestWKWebView *webView)
+    {
+        return [webView stringByEvaluatingJavaScript:@"window.video.videoWidth + 'x' + window.video.videoHeight"];
+    }
+
+    static NSString *videoTrackSettingsSize(TestWKWebView *webView)
+    {
+        return [webView stringByEvaluatingJavaScript:@"(() => { const settings = window.stream.getVideoTracks()[0].getSettings(); return settings.width + 'x' + settings.height; })()"];
+    }
+
+    static NSString *videoTrackCapabilitiesMaximumSize(TestWKWebView *webView)
+    {
+        return [webView stringByEvaluatingJavaScript:@"(() => { const capabilities = window.stream.getVideoTracks()[0].getCapabilities(); return capabilities.width.max + 'x' + capabilities.height.max; })()"];
+    }
+
+    // Resizes the content of the captured tab, as if the window of the captured tab got resized.
+    static void resizeCapturedContent(TestWKWebView *webView)
+    {
+        WKPageTriggerMockCaptureConfigurationChange([webView _pageRefForTransitionToWKWebView], false, false, true);
     }
 
     // The layer the tab capture window shows, or nil if there is none.
@@ -516,6 +539,39 @@ TEST_F(TabCaptureTest, CapturedTabKeepsBeingCapturedAfterProcessSwap)
 
     [webView stringByEvaluatingJavaScript:@"window.stream.getTracks().forEach(track => track.stop())"];
     EXPECT_TRUE(waitForVisibilityState(m_capturedWebView, @"hidden"));
+}
+
+// The mock tab is 1280x600 pixels, see MockRealtimeMediaSourceCenter TAB-1.
+TEST_F(TabCaptureTest, CapturesAtNativeSize)
+{
+    RetainPtr webView = createCapturingWebView();
+    startCapture(webView);
+
+    EXPECT_WK_STREQ(@"1280x600", videoTrackSettingsSize(webView));
+    EXPECT_WK_STREQ(@"1280x600", videoTrackCapabilitiesMaximumSize(webView));
+
+    startCountingFrames(webView);
+    EXPECT_TRUE(waitForNewFrames(webView));
+    EXPECT_WK_STREQ(@"1280x600", videoFrameSize(webView));
+    EXPECT_WK_STREQ(@"1280x600", videoTrackSettingsSize(webView));
+}
+
+TEST_F(TabCaptureTest, CapturesAtNativeSizeAfterResize)
+{
+    RetainPtr webView = createCapturingWebView();
+    startCapture(webView);
+    startCountingFrames(webView);
+    EXPECT_TRUE(waitForNewFrames(webView));
+    EXPECT_WK_STREQ(@"1280x600", videoFrameSize(webView));
+
+    // The mock content gets 1.5 times bigger.
+    resizeCapturedContent(webView);
+    EXPECT_TRUE(Util::waitFor([&] {
+        return [videoFrameSize(webView) isEqualToString:@"1920x900"];
+    }));
+    EXPECT_TRUE(Util::waitFor([&] {
+        return [videoTrackSettingsSize(webView) isEqualToString:@"1920x900"];
+    }));
 }
 
 TEST_F(TabCaptureTest, ShowsCursorWhenCapturedTabWindowIsKey)

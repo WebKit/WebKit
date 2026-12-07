@@ -132,6 +132,20 @@ ALLOW_NEW_API_WITHOUT_GUARDS_BEGIN
 
 constexpr IntSize defaultIntrinsicSize = { 640, 480 };
 
+static float pointPixelScale(SCContentFilter *contentFilter)
+{
+    auto scale = [contentFilter pointPixelScale];
+    return scale ? scale : 1;
+}
+
+static std::optional<FloatSize> contentSizeFromFilter(SCContentFilter *contentFilter)
+{
+    FloatSize contentSize { [contentFilter contentRect].size };
+    if (contentSize.isEmpty())
+        return { };
+    return contentSize.scaled(pointPixelScale(contentFilter));
+}
+
 bool ScreenCaptureKitCaptureSource::isAvailable()
 {
     return PAL::isScreenCaptureKitFrameworkAvailable();
@@ -143,11 +157,9 @@ ScreenCaptureKitCaptureSource::ScreenCaptureKitCaptureSource(CapturerObserver& o
     , m_captureDevice(device)
 {
     RetainPtr contentFilter = m_contentSelection->contentFilter();
-    m_contentSize = FloatSize { [contentFilter contentRect].size };
-    if (m_contentSize.isEmpty())
-        m_contentSize = defaultIntrinsicSize;
-    if (auto pointPixelScale = [contentFilter pointPixelScale])
-        m_contentSize.scale(pointPixelScale);
+    auto contentSize = contentSizeFromFilter(contentFilter);
+    m_isContentSizeKnown = !!contentSize;
+    m_contentSize = contentSize.value_or(FloatSize { defaultIntrinsicSize }.scaled(pointPixelScale(contentFilter)));
 }
 
 ScreenCaptureKitCaptureSource::~ScreenCaptureKitCaptureSource()
@@ -264,7 +276,6 @@ void ScreenCaptureKitCaptureSource::sessionFilterDidChange(SCContentFilter* cont
 
         RetainPtr window = retainPtr(windows.get()[0]);
         device = CaptureDevice(String::number([window windowID]), CaptureDevice::DeviceType::Window, [window title], emptyString(), true);
-        m_content = window;
         break;
     }
     case SCShareableContentStyleDisplay: {
@@ -275,7 +286,6 @@ void ScreenCaptureKitCaptureSource::sessionFilterDidChange(SCContentFilter* cont
 
         RetainPtr display = retainPtr(displays.get()[0]);
         device = CaptureDevice(String::number([display displayID]), CaptureDevice::DeviceType::Screen, "Screen"_str, emptyString(), true);
-        m_content = display;
         break;
     }
     case SCShareableContentStyleNone:
@@ -290,7 +300,15 @@ void ScreenCaptureKitCaptureSource::sessionFilterDidChange(SCContentFilter* cont
     }
 
     m_captureDevice = device.value();
-    m_intrinsicSize = { };
+
+    bool didContentSizeChange = false;
+    if (auto contentSize = contentSizeFromFilter(contentFilter); contentSize && *contentSize != m_contentSize) {
+        m_contentSize = *contentSize;
+        ALWAYS_LOG_IF_POSSIBLE(LOGIDENTIFIER, "resetting m_contentSize to ", m_contentSize);
+        m_streamConfiguration = nullptr;
+        didContentSizeChange = true;
+    }
+
     if (contentStream()) {
         auto completionHandler = makeBlockPtr([weakThis = WeakPtr { *this }] (NSError *error) mutable {
             if (!error)
@@ -303,6 +321,8 @@ void ScreenCaptureKitCaptureSource::sessionFilterDidChange(SCContentFilter* cont
         });
 
         [protect(contentStream()) updateContentFilter:contentFilter completionHandler:completionHandler.get()];
+        if (didContentSizeChange)
+            updateStreamConfiguration();
     }
 
     configurationChanged();
@@ -341,22 +361,9 @@ RetainPtr<SCStreamConfiguration> ScreenCaptureKitCaptureSource::streamConfigurat
     if (m_frameRate)
         [m_streamConfiguration setMinimumFrameInterval:PAL::CMTimeMakeWithSeconds(1 / m_frameRate, 1000)];
 
-    auto width = m_width;
-    auto height = m_height;
-
-    if (!width && !height) {
-        width = std::round(m_contentSize.width());
-        height = std::round(m_contentSize.height());
-    } else if (!m_contentSize.isEmpty()) {
-        if (!width)
-            width = std::round(height * m_contentSize.aspectRatio());
-        else
-            height = std::round(width / m_contentSize.aspectRatio());
-    }
-
-    if (width && height) {
-        [m_streamConfiguration setWidth:width];
-        [m_streamConfiguration setHeight:height];
+    if (auto frameSize = roundedIntSize(m_contentSize); !frameSize.isEmpty()) {
+        [m_streamConfiguration setWidth:frameSize.width()];
+        [m_streamConfiguration setHeight:frameSize.height()];
     }
 
     return m_streamConfiguration;
@@ -369,48 +376,19 @@ void ScreenCaptureKitCaptureSource::startContentStream()
     if (!m_captureHelper)
         lazyInitialize(m_captureHelper, adoptNS([[WebCoreScreenCaptureKitHelper alloc] initWithCallback:this]));
 
-    ALWAYS_LOG_IF_POSSIBLE(LOGIDENTIFIER, "contentFilter.contentRect = ", m_contentSize, ", contentFilter.pointPixelScale = ", [protect(m_contentSelection->contentFilter()) pointPixelScale]);
+    RetainPtr selectionContentFilter = m_contentSelection->contentFilter();
+    ALWAYS_LOG_IF_POSSIBLE(LOGIDENTIFIER, "content size = ", m_contentSize, ", contentFilter.contentRect = ", FloatRect { [selectionContentFilter contentRect] }, ", contentFilter.pointPixelScale = ", [selectionContentFilter pointPixelScale]);
 
-    if (!m_contentSelection->contentFilter()) {
+    if (!selectionContentFilter) {
         sessionFailedWithError(nil, "Unknown display device - no content filter"_s);
         return;
     }
 
-    m_sessionSource = ScreenCaptureKitSharingSessionManager::singleton().createSessionSourceForDevice(*this, protect(m_contentSelection->contentFilter()), streamConfiguration().get(), (SCStreamDelegate*)m_captureHelper.get());
+    m_sessionSource = ScreenCaptureKitSharingSessionManager::singleton().createSessionSourceForDevice(*this, selectionContentFilter, streamConfiguration(), (SCStreamDelegate*)m_captureHelper.get());
     if (!m_sessionSource) {
         sessionFailedWithError(nil, "Failed to allocate stream"_s);
         return;
     }
-
-#if HAVE(WINDOW_CAPTURE)
-    RetainPtr contentFilter = this->contentFilter();
-    switch ([contentFilter style]) {
-    case SCShareableContentStyleWindow: {
-        RetainPtr windows = [contentFilter includedWindows];
-        ASSERT([windows count] == 1);
-        if (![windows count])
-            return;
-
-        m_content = retainPtr(windows.get()[0]);
-        break;
-    }
-    case SCShareableContentStyleDisplay: {
-        RetainPtr displays = [contentFilter includedDisplays];
-        ASSERT([displays count] == 1);
-        if (![displays count])
-            return;
-
-        m_content = retainPtr(displays.get()[0]);
-        break;
-    }
-    case SCShareableContentStyleNone:
-    case SCShareableContentStyleApplication:
-    default:
-        ASSERT_NOT_REACHED();
-        return;
-        break;
-    }
-#endif
 
     RetainPtr contentStream = this->contentStream();
     NSError *error = nil;
@@ -430,8 +408,6 @@ void ScreenCaptureKitCaptureSource::startContentStream()
                 return;
             }
 
-            protectedThis->m_intrinsicSize = { };
-            protectedThis->configurationChanged();
             ALWAYS_LOG_WITH_THIS_IF_POSSIBLE(protectedThis, identifier, "stream started");
         });
     });
@@ -443,33 +419,8 @@ void ScreenCaptureKitCaptureSource::startContentStream()
 
 IntSize ScreenCaptureKitCaptureSource::intrinsicSize() const
 {
-    if (m_intrinsicSize)
-        return m_intrinsicSize.value();
-
-#if HAVE(WINDOW_CAPTURE)
-    if (!m_content)
-        return defaultIntrinsicSize;
-
-    auto frame = switchOn(m_content.value(),
-        [] (const RetainPtr<SCDisplay> display) -> CGRect {
-            return [display frame];
-        },
-        [] (const RetainPtr<SCWindow> window) -> CGRect {
-            return [window frame];
-        }
-    );
-#else
-    if (!m_contentSelection->contentFilter())
-        return defaultIntrinsicSize;
-
-    CGRect frame = [m_contentSelection->contentFilter() contentRect];
-    if (!frame.size.width || !frame.size.height)
-        return defaultIntrinsicSize;
-#endif
-
-    m_intrinsicSize = IntSize(static_cast<int>(frame.size.width), static_cast<int>(frame.size.height));
-
-    return m_intrinsicSize.value();
+    // The content size comes from the content filter until we get the first video frame, whose attachments give the actual content size.
+    return roundedIntSize(m_contentSize);
 }
 
 void ScreenCaptureKitCaptureSource::updateStreamConfiguration()
@@ -493,14 +444,12 @@ void ScreenCaptureKitCaptureSource::updateStreamConfiguration()
 
 void ScreenCaptureKitCaptureSource::commitConfiguration(const RealtimeMediaSourceSettings& settings)
 {
-    if (m_width == settings.width() && m_height == settings.height() && m_frameRate == settings.frameRate())
+    if (m_frameRate == settings.frameRate())
         return;
 
-    m_width = settings.width();
-    m_height = settings.height();
     m_frameRate = settings.frameRate();
 
-    ALWAYS_LOG_IF_POSSIBLE(LOGIDENTIFIER, IntSize(m_width, m_height), ", ", m_frameRate);
+    ALWAYS_LOG_IF_POSSIBLE(LOGIDENTIFIER, m_frameRate);
 
     if (!contentStream())
         return;
@@ -578,8 +527,6 @@ void ScreenCaptureKitCaptureSource::streamDidOutputVideoSampleBuffer(RetainPtr<C
         }
     }
 
-    m_currentFrame = WTF::move(sampleBuffer);
-
     if (scaleFactor != 1)
         contentRect.scale(scaleFactor);
 
@@ -590,35 +537,44 @@ void ScreenCaptureKitCaptureSource::streamDidOutputVideoSampleBuffer(RetainPtr<C
     auto areSizesRoughlyEqual = [] (auto sizeA, auto sizeB) {
         return std::fabs(sizeA.width() - sizeB.width()) < 2 && std::abs(sizeA.height() - sizeB.height()) < 2;
     };
-    // FIXME: for now we will rely on cropping to handle large presenter overlay.
-    // We might further want to reduce calling updateStreamConfiguration once we crop when user is resizing.
-    if (!shouldDisallowReconfiguration && !areSizesRoughlyEqual(m_contentSize, scaledContentRect.size())) {
-        ALWAYS_LOG_IF_POSSIBLE(LOGIDENTIFIER, "resetting m_contentSize to ", m_contentSize);
-        m_contentSize = scaledContentRect.size();
-        m_streamConfiguration = nullptr;
-        updateStreamConfiguration();
-    }
 
-    auto intrinsicSize = FloatSize(PAL::CMVideoFormatDescriptionGetPresentationDimensions(protect(PAL::CMSampleBufferGetFormatDescription(m_currentFrame.get())), true, true));
-
-    if (!contentRect.size().isEmpty() && !intrinsicSize.isEmpty()) {
-        if (!areSizesRoughlyEqual(contentRect.size(), intrinsicSize)) {
-            if (!m_transferSession)
-                lazyInitialize(m_transferSession, ImageTransferSessionVT::create(preferedPixelBufferFormat()));
-
-            m_transferSession->setCroppingRectangle(contentRect, intrinsicSize);
-            if (auto newFrame = m_transferSession->convertCMSampleBuffer(m_currentFrame.get(), IntSize { contentRect.size() })) {
-                m_currentFrame = WTF::move(newFrame);
-                intrinsicSize = FloatSize(PAL::CMVideoFormatDescriptionGetPresentationDimensions(protect(PAL::CMSampleBufferGetFormatDescription(m_currentFrame.get())), true, true));
-            }
+    if (!m_isContentSizeKnown) {
+        m_isContentSizeKnown = true;
+        if (!scaledContentRect.isEmpty() && !areSizesRoughlyEqual(m_contentSize, scaledContentRect.size())) {
+            m_contentSize = scaledContentRect.size();
+            ALWAYS_LOG_IF_POSSIBLE(LOGIDENTIFIER, "Discarding frame and setting m_contentSize to ", m_contentSize);
+            m_streamConfiguration = nullptr;
+            updateStreamConfiguration();
+            return;
         }
     }
 
-    if (!m_intrinsicSize || *m_intrinsicSize != IntSize(intrinsicSize)) {
-        ALWAYS_LOG_IF_POSSIBLE(LOGIDENTIFIER, "resetting m_intrinsicSize to ", m_intrinsicSize);
-        m_intrinsicSize = IntSize(intrinsicSize);
-        configurationChanged();
+    m_currentFrame = WTF::move(sampleBuffer);
+
+    // FIXME: for now we will rely on cropping to handle large presenter overlay.
+    // We might further want to reduce calling updateStreamConfiguration once we crop when user is resizing.
+    bool didContentSizeChange = false;
+    if (!shouldDisallowReconfiguration && !scaledContentRect.isEmpty() && !areSizesRoughlyEqual(m_contentSize, scaledContentRect.size())) {
+        m_contentSize = scaledContentRect.size();
+        ALWAYS_LOG_IF_POSSIBLE(LOGIDENTIFIER, "resetting m_contentSize to ", m_contentSize);
+        m_streamConfiguration = nullptr;
+        updateStreamConfiguration();
+        didContentSizeChange = true;
     }
+
+    auto frameSize = FloatSize(PAL::CMVideoFormatDescriptionGetPresentationDimensions(protect(PAL::CMSampleBufferGetFormatDescription(m_currentFrame)), true, true));
+
+    if (!contentRect.size().isEmpty() && !frameSize.isEmpty() && !areSizesRoughlyEqual(contentRect.size(), frameSize)) {
+        if (!m_transferSession)
+            lazyInitialize(m_transferSession, ImageTransferSessionVT::create(preferedPixelBufferFormat()));
+
+        m_transferSession->setCroppingRectangle(contentRect, frameSize);
+        if (auto newFrame = m_transferSession->convertCMSampleBuffer(m_currentFrame, IntSize { contentRect.size() }))
+            m_currentFrame = WTF::move(newFrame);
+    }
+
+    if (didContentSizeChange || !m_didReceiveVideoFrame)
+        configurationChanged();
 
     if (!m_didReceiveVideoFrame) {
         m_didReceiveVideoFrame = true;
