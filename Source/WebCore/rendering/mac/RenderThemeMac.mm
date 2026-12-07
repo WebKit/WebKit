@@ -1299,7 +1299,7 @@ void RenderThemeMac::adjustImageControlsButtonStyle(Style::ComputedStyle& style,
 
 FloatSize RenderThemeMac::meterSizeForBounds(const RenderMeter& renderMeter, const FloatRect& bounds) const
 {
-    RefPtr control = const_cast<RenderMeter&>(renderMeter).ensureControlPartForRenderer();
+    RefPtr control = renderMeter.controlPartForRenderer();
     if (!control)
         return bounds.size();
 
@@ -1336,7 +1336,7 @@ void RenderThemeMac::setColorWellSwatchBackground(HTMLElement& swatch, Color col
 
 IntRect RenderThemeMac::progressBarRectForBounds(const RenderProgress& renderProgress, const IntRect& bounds) const
 {
-    RefPtr control = const_cast<RenderProgress&>(renderProgress).ensureControlPartForRenderer();
+    RefPtr control = renderProgress.controlPartForRenderer();
     if (!control)
         return bounds;
 

@@ -129,7 +129,7 @@ void BoxDecorationPainter::paintBoxDecorations()
     // The theme will tell us whether or not we should also paint the CSS background.
     bool borderOrBackgroundPaintingIsNeeded = true;
     if (style->hasUsedAppearance()) {
-        if (RefPtr control = m_renderer->ensureControlPartForRenderer())
+        if (RefPtr control = m_renderer->controlPartForRenderer())
             borderOrBackgroundPaintingIsNeeded = theme.paint(m_renderer, *control, m_paintInfo, paintRect);
         else
             borderOrBackgroundPaintingIsNeeded = theme.paint(m_renderer, m_paintInfo, paintRect);
@@ -144,7 +144,7 @@ void BoxDecorationPainter::paintBoxDecorations()
         backgroundPainter.paintBackground(paintRect, bleedAvoidance);
 
         if (style->hasUsedAppearance()) {
-            if (RefPtr control = m_renderer->ensureControlPartForDecorations())
+            if (RefPtr control = m_renderer->controlPartForDecorations())
                 theme.paint(m_renderer, *control, m_paintInfo, paintRect);
             else
                 theme.paintDecorations(m_renderer, m_paintInfo, paintRect);
@@ -180,7 +180,7 @@ void BoxDecorationPainter::paintBoxDecorations()
             paintCSSBorder = true;
         else if (borderOrBackgroundPaintingIsNeeded) {
             // The theme will tell us whether or not we should also paint the CSS border.
-            if (RefPtr control = m_renderer->ensureControlPartForBorderOnly())
+            if (RefPtr control = m_renderer->controlPartForBorderOnly())
                 paintCSSBorder = theme.paint(m_renderer, *control, m_paintInfo, paintRect);
             else
                 paintCSSBorder = theme.paintBorderOnly(m_renderer, m_paintInfo);

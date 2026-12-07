@@ -482,10 +482,9 @@ public:
     virtual LayoutRect controlClipRect(const LayoutPoint&) const { return LayoutRect(); }
     LayoutRect maskClipRect(const LayoutPoint& paintOffset);
 
-    ControlPart* ensureControlPart();
-    ControlPart* ensureControlPartForRenderer();
-    ControlPart* ensureControlPartForBorderOnly();
-    ControlPart* ensureControlPartForDecorations();
+    ControlPart* controlPartForRenderer() const;
+    ControlPart* controlPartForBorderOnly() const;
+    ControlPart* controlPartForDecorations() const;
 
     void imageChanged(const Style::Image&, const IntRect* = nullptr) override;
 
@@ -687,6 +686,8 @@ private:
     void updateShapeOutsideInfoAfterStyleChange(const Style::ComputedStyle&, const Style::ComputedStyle* oldStyle, Style::Difference);
 
     void updateGridPositionAfterStyleChange(const Style::ComputedStyle&, const Style::ComputedStyle* oldStyle);
+    void updateControlPartAfterStyleChange();
+    ControlPart* controlPart() const;
 
     bool scrollLayer(ScrollDirection, ScrollGranularity, unsigned stepCount, Element** stopElement);
 
