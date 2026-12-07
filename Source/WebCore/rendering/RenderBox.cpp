@@ -298,36 +298,6 @@ void RenderBox::styleWillChange(Style::Difference diff, const Style::ComputedSty
 {
     CheckedRef view = this->view();
     CheckedPtr oldStyle = hasInitializedStyle() ? &style() : nullptr;
-    if (oldStyle) {
-        // When a layout hint happens and an object's position style changes, we have to do a layout
-        // to dirty the render tree using the old position value now.
-        if (diff == Style::DifferenceResult::Layout && parent() && oldStyle->position() != newStyle.position()) {
-            if (!oldStyle->hasOutOfFlowPosition() && newStyle.hasOutOfFlowPosition()) {
-                // We are about to go out of flow. Before that takes place, we need to mark the
-                // current containing block chain for preferred widths recalculation.
-                setNeedsLayoutAndInvalidateContentLogicalWidths();
-                if (CheckedPtr flexContainer = dynamicDowncast<RenderFlexibleBox>(parent()))
-                    flexContainer->flexItemWillBeRemoved(*this);
-                if (isInTopLayerOrBackdrop(style(), element())) {
-                    // Since top layer's containing block is driven by the associated element's state (see Element::isInTopLayerOrBackdrop)
-                    // and this state is set before styleWillChange call, dirtying ancestors starting from _this_ fails to mark the current ancestor chain properly.
-                    protect(parent())->setChildNeedsLayout();
-                }
-            } else
-                scheduleLayout(protect(markContainingBlocksForLayout()));
-            
-            if (oldStyle->position() != PositionType::Static && newStyle.hasOutOfFlowPosition())
-                protect(parent())->setChildNeedsLayout();
-        }
-
-        auto shouldRemoveFromBlockLists = [&] {
-            if (isFloating())
-                return oldStyle->floating() != newStyle.floating() || newStyle.hasOutOfFlowPosition();
-            return isOutOfFlowPositioned() && oldStyle->position() != newStyle.position();
-        };
-        if (shouldRemoveFromBlockLists())
-            removeFloatingOrOutOfFlowChildFromBlockLists();
-    }
 
     bool boxContributesSnapPositions = !newStyle.scrollSnapAlign().isNone();
     if (boxContributesSnapPositions || (oldStyle && !oldStyle->scrollSnapAlign().isNone())) {
