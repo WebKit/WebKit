@@ -92,6 +92,12 @@
 #define Modelelement_feature_status Testable
 #endif
 
+#if HAVE(USD_STL)
+#define Modelelementstl_feature_status Stable
+#else
+#define Modelelementstl_feature_status Preview
+#endif
+
 namespace WebKit {
 
 #if HAVE(LIQUID_GLASS)

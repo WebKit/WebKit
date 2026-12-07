@@ -4562,12 +4562,14 @@ ModelElementImmersiveEnabled:
 
 ModelElementSTLEnabled:
   type: bool
-  status: preview
+  status: Modelelementstl_feature_status
   category: html
   humanReadableName: "STL in HTML <model> element"
   humanReadableDescription: "Enable loading STL models in the HTML <model> element"
   condition: ENABLE(MODEL_ELEMENT)
-  defaultValue: false
+  defaultValue:
+    "HAVE(USD_STL)": true
+    default: false
   disableInLockdownMode: true
 
 ModelNoPortalAttributeEnabled:
