@@ -281,22 +281,22 @@ void RenderFrameSet::notifyFrameEdgeInfoChanged()
 
 void RenderFrameSet::fillFromEdgeInfo(const FrameEdgeInfo& edgeInfo, int r, int c)
 {
-    if (edgeInfo.allowBorder(FrameEdge::Left))
+    if (edgeInfo.allowBorder.left())
         m_cols.m_allowBorder[c] = true;
-    if (edgeInfo.allowBorder(FrameEdge::Right))
+    if (edgeInfo.allowBorder.right())
         m_cols.m_allowBorder[c + 1] = true;
-    if (edgeInfo.preventResize(FrameEdge::Left))
+    if (edgeInfo.preventResize.left())
         m_cols.m_preventResize[c] = true;
-    if (edgeInfo.preventResize(FrameEdge::Right))
+    if (edgeInfo.preventResize.right())
         m_cols.m_preventResize[c + 1] = true;
 
-    if (edgeInfo.allowBorder(FrameEdge::Top))
+    if (edgeInfo.allowBorder.top())
         m_rows.m_allowBorder[r] = true;
-    if (edgeInfo.allowBorder(FrameEdge::Bottom))
+    if (edgeInfo.allowBorder.bottom())
         m_rows.m_allowBorder[r + 1] = true;
-    if (edgeInfo.preventResize(FrameEdge::Top))
+    if (edgeInfo.preventResize.top())
         m_rows.m_preventResize[r] = true;
-    if (edgeInfo.preventResize(FrameEdge::Bottom))
+    if (edgeInfo.preventResize.bottom())
         m_rows.m_preventResize[r + 1] = true;
 }
 
@@ -335,14 +335,14 @@ FrameEdgeInfo RenderFrameSet::edgeInfo() const
     size_t rows = m_rows.m_sizes.size();
     size_t cols = m_cols.m_sizes.size();
     if (rows && cols) {
-        result.setPreventResize(FrameEdge::Left, m_cols.m_preventResize[0]);
-        result.setAllowBorder(FrameEdge::Left, m_cols.m_allowBorder[0]);
-        result.setPreventResize(FrameEdge::Right, m_cols.m_preventResize[cols]);
-        result.setAllowBorder(FrameEdge::Right, m_cols.m_allowBorder[cols]);
-        result.setPreventResize(FrameEdge::Top, m_rows.m_preventResize[0]);
-        result.setAllowBorder(FrameEdge::Top, m_rows.m_allowBorder[0]);
-        result.setPreventResize(FrameEdge::Bottom, m_rows.m_preventResize[rows]);
-        result.setAllowBorder(FrameEdge::Bottom, m_rows.m_allowBorder[rows]);
+        result.preventResize.setLeft(m_cols.m_preventResize[0]);
+        result.allowBorder.setLeft(m_cols.m_allowBorder[0]);
+        result.preventResize.setRight(m_cols.m_preventResize[cols]);
+        result.allowBorder.setRight(m_cols.m_allowBorder[cols]);
+        result.preventResize.setTop(m_rows.m_preventResize[0]);
+        result.allowBorder.setTop(m_rows.m_allowBorder[0]);
+        result.preventResize.setBottom(m_rows.m_preventResize[rows]);
+        result.allowBorder.setBottom(m_rows.m_allowBorder[rows]);
     }
     
     return result;
