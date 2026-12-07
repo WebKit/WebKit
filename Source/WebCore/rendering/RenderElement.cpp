@@ -562,7 +562,7 @@ void RenderElement::initializeStyle()
     m_hasInitializedStyle = true;
     LayoutIntegration::BoxTreeUpdater::updateFirstLineStyleState(*this);
     styleDidChange(Style::DifferenceResult::NewStyle, nullptr);
-    StyleChangeInvalidation { *this, nullptr }.update();
+    StyleChangeInvalidation { *this, Style::DifferenceResult::NewStyle }.invalidateAfterChange(nullptr);
 
     // We shouldn't have any text children that would need styleDidChange at this point.
     ASSERT(!childrenOfType<RenderText>(*this).first());
@@ -609,6 +609,8 @@ UniqueRef<Style::ComputedStyle> RenderElement::setStyle(UniqueRef<Style::Compute
     Style::loadPendingResources(style, protect(document()), protect(element()).get());
 
     auto didRepaint = repaintBeforeStyleChange(diff, protect(this->style()), style);
+    StyleChangeInvalidation styleChangeInvalidation { *this, diff };
+    styleChangeInvalidation.invalidateBeforeChange(style);
     styleWillChange(diff, style);
     auto oldStyle = mutableStyle().replace(WTF::move(style));
     bool detachedFromParent = !parent();
@@ -625,7 +627,7 @@ UniqueRef<Style::ComputedStyle> RenderElement::setStyle(UniqueRef<Style::Compute
     adjustFragmentedFlowStateOnContainingBlockChangeIfNeeded(oldStyle, protect(this->style()));
 
     styleDidChange(diff, &oldStyle);
-    StyleChangeInvalidation { *this, oldStyle.ptr() }.update();
+    styleChangeInvalidation.invalidateAfterChange(oldStyle.ptr());
 
     if (hasTextChildren) {
         // The old style has the old inherited values of the text.
@@ -944,67 +946,11 @@ static inline bool rendererHasBackground(const RenderElement* renderer)
 
 void RenderElement::styleWillChange(Style::Difference diff, const Style::ComputedStyle& newStyle)
 {
-    ASSERT(settings().shouldAllowUserInstalledFonts() || newStyle.fontDescription().shouldAllowUserInstalledFonts() == AllowUserInstalledFonts::No);
+    ASSERT_UNUSED(newStyle, settings().shouldAllowUserInstalledFonts() || newStyle.fontDescription().shouldAllowUserInstalledFonts() == AllowUserInstalledFonts::No);
 
     CheckedPtr oldStyle = hasInitializedStyle() ? &style() : nullptr;
 
     if (oldStyle) {
-        if (diff >= Style::DifferenceResult::Repaint) {
-            if (LayoutIntegration::BoxTreeUpdater::isInLiveFormattingContext(*this)) {
-                if (CheckedPtr lineLayout = LayoutIntegration::LineLayout::containing(*this))
-                    lineLayout->styleWillChange(*this, newStyle, diff);
-            }
-        }
-        // Keep layer hierarchy visibility bits up to date if visibility or skipped content state changes.
-        if (Style::effectiveVisibility(style()) != Style::effectiveVisibility(newStyle)) {
-            if (auto* layer = enclosingLayer())
-                layer->dirtyVisibleContentStatusIncludingAncestors();
-        }
-
-        if (style().usedContentVisibility() != newStyle.usedContentVisibility()) {
-            if (auto* layer = enclosingLayer())
-                layer->dirtyVisibleContentStatus();
-        }
-
-        auto needsInvalidateEventRegion = [&] {
-            if (style().usedPointerEvents() != newStyle.usedPointerEvents())
-                return true;
-#if ENABLE(TOUCH_ACTION_REGIONS)
-            if (style().usedTouchAction() != newStyle.usedTouchAction())
-                return true;
-#endif
-            if (style().eventListenerRegionTypes() != newStyle.eventListenerRegionTypes())
-                return true;
-#if ENABLE(EDITABLE_REGION)
-            bool wasEditable = style().usedUserModify() != UserModify::ReadOnly;
-            bool isEditable = newStyle.usedUserModify() != UserModify::ReadOnly;
-            if (wasEditable != isEditable)
-                return protect(page())->shouldBuildEditableRegion();
-#endif
-            return false;
-        };
-
-        if (needsInvalidateEventRegion()) {
-            // Usually the event region gets updated as a result of paint invalidation. Here we need to request an update explicitly.
-            if (CheckedPtr layer = enclosingLayer())
-                layer->invalidateEventRegion(RenderLayer::EventRegionInvalidationReason::Style);
-        }
-
-        auto invalidateEnclosingFragmentedFlowInfoIfNeeded = [&] {
-            if (fragmentedFlowState() == FragmentedFlowState::NotInsideFlow)
-                return;
-            ASSERT(locateEnclosingFragmentedFlow());
-            if (oldStyle->position() == newStyle.position())
-                return;
-            CheckedPtr newContainingBlock = RenderObject::containingBlockForPositionType(newStyle.position(), *this);
-            ASSERT(containingBlock() && newContainingBlock);
-            if (containingBlock() == newContainingBlock || !newContainingBlock)
-                return;
-            if (CheckedPtr enclosingFragmentedFlow = locateEnclosingFragmentedFlow(); enclosingFragmentedFlow && !newContainingBlock->isDescendantOf(enclosingFragmentedFlow.get()))
-                enclosingFragmentedFlow->removeFlowChildInfo(*this);
-        };
-        invalidateEnclosingFragmentedFlowInfoIfNeeded();
-
         // reset style flags
         if (diff == Style::DifferenceResult::Layout || diff == Style::DifferenceResult::LayoutOutOfFlowMovementOnly) {
             setFloating(false);

@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include "StyleDifference.h"
 #include <wtf/CheckedPtr.h>
 #include <wtf/CheckedRef.h>
 
@@ -40,25 +41,26 @@ struct ShapeOutside;
 
 class StyleChangeInvalidation {
 public:
-    StyleChangeInvalidation(RenderElement&, const Style::ComputedStyle* oldStyle);
+    StyleChangeInvalidation(RenderElement&, Style::Difference);
 
-    void update();
+    void invalidateBeforeChange(const Style::ComputedStyle& newStyle);
+    void invalidateAfterChange(const Style::ComputedStyle* oldStyle);
 
 private:
-    void notifyAccessibilityOfInertOrVisibilityChange();
+    void notifyAccessibilityOfInertOrVisibilityChange(const Style::ComputedStyle* oldStyle);
     void notifyTextManipulationController();
-    void invalidateRenderingDependentRegions();
+    void invalidateRenderingDependentRegions(const Style::ComputedStyle* oldStyle);
 #if !PLATFORM(IOS_FAMILY)
-    void scheduleCursorUpdate();
+    void scheduleCursorUpdate(const Style::ComputedStyle* oldStyle);
 #endif
-    void updateImageClients();
+    void updateImageClients(const Style::ComputedStyle* oldStyle);
 
     template<typename FillLayers> void updateFillImages(const FillLayers* oldLayers, const FillLayers* newLayers);
     void updateImage(Style::Image* oldImage, Style::Image* newImage);
     void updateShapeImage(const Style::ShapeOutside* oldShapeValue, const Style::ShapeOutside* newShapeValue);
 
     const CheckedRef<RenderElement> m_renderer;
-    const CheckedPtr<const Style::ComputedStyle> m_oldStyle;
+    const Style::Difference m_diff;
 };
 
 } // namespace WebCore
