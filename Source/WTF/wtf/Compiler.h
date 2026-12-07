@@ -726,7 +726,9 @@
 /* LIFETIME_BOUND for C++ alone. Swift treats a call to a LIFETIME_BOUND accessor of a type it imports as a shared
    reference as unsafe when the accessor returns another shared reference, though Swift retains what it returns. Use it
    only on an accessor that returns a reference-counted object Swift imports as a shared reference and retains. Hiding
-   the bound from Swift on anything else would let a reference dangle. */
+   the bound from Swift on anything else would let a reference dangle. The one other use is on the constructors of
+   an escapable type such as EscapableByteSpan, which Swift rejects a lifetime dependency on, and which enforces its
+   lifetime at runtime instead (rdar://194475231). */
 // FIXME: (rdar://193769594) Use LIFETIME_BOUND instead once Swift accepts it on an accessor of a shared reference.
 
 #if !defined(LIFETIME_BOUND_EXCEPT_FOR_SWIFT)
