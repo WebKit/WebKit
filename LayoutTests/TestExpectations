@@ -8557,6 +8557,7 @@ webkit.org/b/329535 imported/w3c/web-platform-tests/html/canvas/element/manual/d
 webkit.org/b/329535 imported/w3c/web-platform-tests/html/canvas/element/manual/draw-element-image/onpaint-remove-non-drawable-element.tentative.html [ Skip ]
 webkit.org/b/329535 imported/w3c/web-platform-tests/html/canvas/element/manual/draw-element-image/privacy/iframes-ignored.tentative.https.sub.html [ Skip ]
 webkit.org/b/329535 imported/w3c/web-platform-tests/html/canvas/element/manual/draw-element-image/privacy/nested-tainted-html-in-canvas-ignored.tentative.https.sub.html [ Skip ]
+webkit.org/b/329535 imported/w3c/web-platform-tests/html/canvas/element/manual/draw-element-image/privacy/pseudos/before-after-images-moved-ignored.tentative.https.sub.html [ Skip ]
 webkit.org/b/329535 imported/w3c/web-platform-tests/html/canvas/element/manual/draw-element-image/privacy/pseudos/before-background-image-iframe-modified-ignored.tentative.https.sub.html [ Skip ]
 webkit.org/b/329535 imported/w3c/web-platform-tests/html/canvas/element/manual/draw-element-image/privacy/pseudos/details-content-after-image-ignored.tentative.https.sub.html [ Skip ]
 webkit.org/b/329535 imported/w3c/web-platform-tests/html/canvas/element/manual/draw-element-image/privacy/selection-colors-default.tentative.html [ Skip ]

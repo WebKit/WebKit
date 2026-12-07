@@ -3631,6 +3631,7 @@ void RenderLayer::paintLayer(GraphicsContext& context, const LayerPaintingInfo& 
         auto localPaintingInfo = paintingInfo;
         // FIXME: Using an infinite dirty rect works around the DisplayList partial-repaint problem for now.
         localPaintingInfo.paintDirtyRect = LayoutRect::infiniteRect();
+        localPaintingInfo.paintBehavior.add(PaintBehavior::RecordCanvasDrawable);
         paintLayerWithEffects(*recorder, localPaintingInfo, paintFlags);
         return;
     }
@@ -4620,6 +4621,7 @@ void RenderLayer::paintForegroundForFragments(const LayerFragments& layerFragmen
         PaintBehavior::FixedAndStickyLayersOnly,
         PaintBehavior::DontShowVisitedLinks,
         PaintBehavior::DrawsHDRContent,
+        PaintBehavior::RecordCanvasDrawable,
     };
     localPaintBehavior.add(localPaintingInfo.paintBehavior & flagsToCopy);
 
@@ -7269,6 +7271,7 @@ TextStream& operator<<(TextStream& ts, PaintBehavior behavior)
     case PaintBehavior::DraggableSnapshot: ts << "DraggableSnapshot"_s; break;
     case PaintBehavior::IncludeDocumentMarkers: ts << "IncludeDocumentMarkers"_s; break;
     case PaintBehavior::FastAndLowQualityFilters: ts << "FastAndLowQualityFilters"_s; break;
+    case PaintBehavior::RecordCanvasDrawable: ts << "RecordCanvasDrawable"_s; break;
     }
 
     return ts;

@@ -990,6 +990,12 @@ ImageDrawResult RenderImage::paintIntoRect(PaintInfo& paintInfo, const FloatRect
     if (!styleImage || !styleImage->canDrawAtSize(*this, rect.size()))
         return ImageDrawResult::DidNothing;
 
+    RefPtr cachedImage = this->cachedImage();
+    Ref documentOrigin = protect(document())->securityOrigin();
+
+    if (paintInfo.paintBehavior.contains(PaintBehavior::RecordCanvasDrawable) && !cachedImage->isOriginClean(documentOrigin.ptr()))
+        return ImageDrawResult::DidNothing;
+
 #if ENABLE(ADAPTIVE_DARK_MODE)
     auto invertContent = [&] {
         if (styleImage->drawsSVGImage())
@@ -1024,7 +1030,7 @@ ImageDrawResult RenderImage::paintIntoRect(PaintInfo& paintInfo, const FloatRect
 
     auto drawResult = ImageDrawResult::DidNothing;
 #if ENABLE(MULTI_REPRESENTATION_HEIC)
-    if (RefPtr cachedImage = this->cachedImage(); cachedImage && isMultiRepresentationHEIC())
+    if (cachedImage && isMultiRepresentationHEIC())
         drawResult = protect(cachedImage->image())->adapter().drawMultiRepresentationHEIC(paintInfo.context(), style().fontCascade().primaryFont(), rect, descriptor);
 #endif
 

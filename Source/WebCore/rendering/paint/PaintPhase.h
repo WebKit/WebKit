@@ -86,6 +86,7 @@ enum class PaintBehavior : uint32_t {
     DraggableSnapshot                           = 1 << 23,
     IncludeDocumentMarkers                      = 1 << 24,
     FastAndLowQualityFilters                    = 1 << 25,
+    RecordCanvasDrawable                        = 1 << 26,
 };
 
 } // namespace WebCore
