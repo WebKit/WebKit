@@ -28,6 +28,7 @@
 #include "RenderMultiColumnFlow.h"
 
 #include "HitTestResult.h"
+#include "LineClampUpdater.h"
 #include "LocalFrameViewInlines.h"
 #include "RenderBoxInlines.h"
 #include "RenderBoxModelObjectInlines.h"
@@ -155,6 +156,24 @@ bool RenderMultiColumnFlow::isAfterDiscardedOverflowColumns(const RenderBox& col
             return true;
     }
     return false;
+}
+
+bool RenderMultiColumnFlow::updateBlockEllipsisLineCount()
+{
+    // "Ignoring any intervening absolutely positioned elements or element closing boundaries, this property affects a line box
+    // that immediately precedes a region break or a clamp point when both participate in the same independent formatting context."
+    // https://drafts.csswg.org/css-overflow-4/#block-ellipsis
+    auto blockEllipsisLineCount = [&] -> std::optional<size_t> {
+        for (CheckedPtr columnSet = firstMultiColumnSet(); columnSet; columnSet = columnSet->nextSiblingMultiColumnSet()) {
+            if (columnSet->hasDiscardedOverflowColumns())
+                return LineClampUpdater::lineCountBeforeRegionBreak(*this, columnSet->logicalBottomInFragmentedFlow());
+        }
+        return { };
+    }();
+    if (blockEllipsisLineCount == m_blockEllipsisLineCount)
+        return false;
+    m_blockEllipsisLineCount = blockEllipsisLineCount;
+    return true;
 }
 
 void RenderMultiColumnFlow::addFragmentToThread(RenderFragmentContainer* fragmentContainer)

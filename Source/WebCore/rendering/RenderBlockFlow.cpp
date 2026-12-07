@@ -4165,6 +4165,8 @@ bool RenderBlockFlow::relayoutForPagination()
     bool needsRelayout;
     bool neededRelayout = false;
     bool firstPass = true;
+    // Laying out with the block ellipsis may change which line precedes the overflow columns, so it's done once.
+    bool didUpdateBlockEllipsisLineCount = false;
     do {
         // Column heights may change here because of balancing. We may have to do multiple layout
         // passes, depending on how the contents is fitted to the changed column heights. In most
@@ -4182,6 +4184,11 @@ bool RenderBlockFlow::relayoutForPagination()
                 // height is constrained.
                 multicolSet->setChildNeedsLayout(MarkingBehavior::OnlyThis);
             }
+        }
+        // The block ellipsis goes on the line before the overflow columns that the final column heights discard.
+        if (!needsRelayout && !didUpdateBlockEllipsisLineCount) {
+            didUpdateBlockEllipsisLineCount = true;
+            needsRelayout = protect(multiColumnFlow())->updateBlockEllipsisLineCount();
         }
         if (needsRelayout) {
             // Layout again. Column balancing resulted in a new height.

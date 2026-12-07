@@ -51,6 +51,10 @@ public:
 
     NODELETE RenderMultiColumnSpannerPlaceholder* findColumnSpannerPlaceholder(const RenderBox& spanner) const;
     NODELETE bool isAfterDiscardedOverflowColumns(const RenderBox& columnSetOrSpanner) const;
+    // The number of line boxes in the block formatting context through the one that gets the block ellipsis at the discarded overflow columns.
+    std::optional<size_t> blockEllipsisLineCount() const { return m_blockEllipsisLineCount; }
+    // Returns whether it changed, and the content needs to be laid out again.
+    bool updateBlockEllipsisLineCount();
 
     void layout() override;
 
@@ -133,6 +137,7 @@ private:
     bool m_inLayout { false }; // Set while we're laying out the flow thread, during which colum set heights are unknown.
     bool m_inBalancingPass { false }; // Guard to avoid re-entering column balancing.
     bool m_needsHeightsRecalculation { false };
+    std::optional<size_t> m_blockEllipsisLineCount;
     
     bool m_progressionIsInline { false };
     bool m_progressionIsReversed { false };

@@ -34,6 +34,7 @@
 #include "RenderBoxInlines.h"
 #include "RenderButton.h"
 #include "RenderChildIterator.h"
+#include "RenderMultiColumnFlow.h"
 #include "RenderObjectInlines.h"
 #include "RenderView.h"
 #include "StyleDisplay.h"
@@ -93,6 +94,37 @@ static bool isSkippedOverWhileCountingLineBoxes(const RenderBlock& block)
     return block.style().display() == Style::DisplayType::RubyText;
 }
 
+// The line boxes of the block formatting context of formattingContextRoot in the subtree of the box, and the ones of them that end within the
+// block size limit (all of them without one).
+static std::pair<size_t, size_t> lineCountInBlockFormattingContext(const RenderBox& root, const RenderBlock& formattingContextRoot, std::optional<LayoutUnit> blockSizeLimit = { })
+{
+    size_t lineCount = 0;
+    size_t fittingLineCount = 0;
+    for (CheckedPtr<const RenderObject> descendant = &root; descendant;) {
+        CheckedPtr block = dynamicDowncast<RenderBlock>(*descendant);
+        auto isSkippedOver = descendant != &formattingContextRoot && (descendant->isFloatingOrOutOfFlowPositioned() || (block && isSkippedOverWhileCountingLineBoxes(*block)));
+        if (isSkippedOver) {
+            descendant = descendant->nextInPreOrderAfterChildren(&root);
+            continue;
+        }
+        if (CheckedPtr blockFlow = dynamicDowncast<RenderBlockFlow>(*descendant); blockFlow && blockFlow->inlineLayout()) {
+            auto blockLineCount = blockFlow->inlineLayout()->lineCountForHeight(LayoutUnit::max()).first;
+            lineCount += blockLineCount;
+            if (!blockSizeLimit)
+                fittingLineCount += blockLineCount;
+            else {
+                // The block size limit in this block's coordinates, less the border and padding (of the block and its ancestors) still following its lines.
+                auto availableHeightForLines = *blockSizeLimit;
+                for (CheckedPtr<const RenderBlock> ancestor = blockFlow; ancestor && ancestor != &formattingContextRoot; ancestor = ancestor->containingBlock())
+                    availableHeightForLines -= ancestor->logicalTop() + ancestor->borderAndPaddingAfter();
+                fittingLineCount += blockFlow->inlineLayout()->lineCountForHeight(availableHeightForLines).first;
+            }
+        }
+        descendant = descendant->nextInPreOrder(&root);
+    }
+    return { lineCount, fittingLineCount };
+}
+
 LineClampUpdater::LineClampUpdater(const RenderBlock& blockContainer)
     : m_blockContainer(blockContainer)
 {
@@ -101,6 +133,12 @@ LineClampUpdater::LineClampUpdater(const RenderBlock& blockContainer)
         return;
 
     m_previousLineClamp = layoutState->lineClamp();
+    if (CheckedPtr multiColumnFlow = dynamicDowncast<RenderMultiColumnFlow>(blockContainer); multiColumnFlow && multiColumnFlow->blockEllipsisLineCount()) {
+        // The line before the discarded overflow columns gets the block ellipsis like the last line before a clamp point, but the multi-column
+        // container discards the content after it.
+        layoutState->setLineClamp(RenderLayoutState::LineClamp { *multiColumnFlow->blockEllipsisLineCount(), false, { }, false, false, false });
+        return;
+    }
     auto maximumLinesForBlockContainer = m_blockContainer->style().maxLines().tryValue();
     if (!canBeLineClampContainer(blockContainer))
         maximumLinesForBlockContainer = { };
@@ -148,8 +186,10 @@ LineClampUpdater::LineClampUpdater(const RenderBlock& blockContainer)
         // The box to clamp after may be nested in this one (see autoClampPoints). Trim-end on the line-clamp container or on a block
         // between it and this one applies to the last line before the clamp point, which may be in this block, unless block-end padding or
         // border is in between (see shouldTrimEndAtClampPoint). This block's own trim-end only covers its content: the destructor restores
-        // the parent's state.
-        layoutState->setLineClamp(RenderLayoutState::LineClamp { m_previousLineClamp->maximumLines, effectiveShouldDiscard, m_previousLineClamp->clampAfterBox, m_previousLineClamp->isStableTextWrap, false, shouldTrimEndAtClampPoint(m_blockContainer, m_previousLineClamp->shouldTrimEndAtClampPoint) });
+        // the parent's state. Without discarding, the clamp point is the region break before the overflow columns of a multi-column container
+        // (see RenderMultiColumnFlow::updateBlockEllipsisLineCount): the block goes on after it, so the line before it is not trimmed.
+        auto shouldTrimEnd = effectiveShouldDiscard && shouldTrimEndAtClampPoint(m_blockContainer, m_previousLineClamp->shouldTrimEndAtClampPoint);
+        layoutState->setLineClamp(RenderLayoutState::LineClamp { m_previousLineClamp->maximumLines, effectiveShouldDiscard, m_previousLineClamp->clampAfterBox, m_previousLineClamp->isStableTextWrap, false, shouldTrimEnd });
         return;
     }
 }
@@ -244,30 +284,6 @@ Vector<LineClampUpdater::AutoClampPoint> LineClampUpdater::autoClampPoints() con
     // https://drafts.csswg.org/css-overflow-4/#line-clamp-containers
     // These are the possible clamp points up to the last one whose content ends within that block size. Block-end margins are not taken
     // into account here: block layout collapses them once it lays out the content clamped (see RenderBlockFlow::layoutInFlowChildren).
-    // The lines of this block formatting context in the subtree, and the ones of them that end within the block size limit.
-    auto countLines = [&](const RenderBox& root) -> std::pair<size_t, size_t> {
-        size_t lineCount = 0;
-        size_t fittingLineCount = 0;
-        for (CheckedPtr<const RenderObject> descendant = &root; descendant;) {
-            CheckedPtr block = dynamicDowncast<RenderBlock>(*descendant);
-            auto isSkippedOver = descendant != &lineClampContainer && (descendant->isFloatingOrOutOfFlowPositioned() || (block && isSkippedOverWhileCountingLineBoxes(*block)));
-            if (isSkippedOver) {
-                descendant = descendant->nextInPreOrderAfterChildren(&root);
-                continue;
-            }
-            if (CheckedPtr blockFlow = dynamicDowncast<RenderBlockFlow>(*descendant); blockFlow && blockFlow->inlineLayout()) {
-                // The line-clamp container's block size limit in this block's coordinates, less the border and padding (of the block and its ancestors) still following its lines.
-                auto availableHeightForLines = blockSizeLimit;
-                for (CheckedPtr<const RenderBlock> ancestor = blockFlow; ancestor && ancestor != &lineClampContainer; ancestor = ancestor->containingBlock())
-                    availableHeightForLines -= ancestor->logicalTop() + ancestor->borderAndPaddingAfter();
-                lineCount += blockFlow->inlineLayout()->lineCountForHeight(LayoutUnit::max()).first;
-                fittingLineCount += blockFlow->inlineLayout()->lineCountForHeight(availableHeightForLines).first;
-            }
-            descendant = descendant->nextInPreOrder(&root);
-        }
-        return { lineCount, fittingLineCount };
-    };
-
     // "The start of the line-clamp container."
     auto clampPoints = Vector<AutoClampPoint> { AutoClampPoint { size_t { 0 } } };
     auto appendLineClampPoints = [&](size_t lineCountBefore, size_t lineCount) {
@@ -283,7 +299,7 @@ Vector<LineClampUpdater::AutoClampPoint> LineClampUpdater::autoClampPoints() con
     };
 
     if (lineClampContainer.childrenInline()) {
-        auto [lineCount, fittingLineCount] = countLines(lineClampContainer);
+        auto [lineCount, fittingLineCount] = lineCountInBlockFormattingContext(lineClampContainer, lineClampContainer, blockSizeLimit);
         appendFittingLineClampPoints(0, lineCount, fittingLineCount, hasTextBoxTrimEnd(lineClampContainer));
         return clampPoints;
     }
@@ -317,7 +333,7 @@ Vector<LineClampUpdater::AutoClampPoint> LineClampUpdater::autoClampPoints() con
                     return { };
                 endsWithLineBox = *childEndsWithLineBox;
             } else {
-                auto [lineCount, fittingLineCount] = countLines(*child);
+                auto [lineCount, fittingLineCount] = lineCountInBlockFormattingContext(*child, lineClampContainer, blockSizeLimit);
                 if (overflows) {
                     appendFittingLineClampPoints(lineCountBeforeChild, lineCount, fittingLineCount, childBlock && shouldTrimEndAtClampPoint(*childBlock, parentShouldTrimEnd));
                     return { };
@@ -337,6 +353,34 @@ Vector<LineClampUpdater::AutoClampPoint> LineClampUpdater::autoClampPoints() con
     };
     appendClampPointsForChildren(appendClampPointsForChildren, lineClampContainer, { }, false, hasTextBoxTrimEnd(lineClampContainer));
     return clampPoints;
+}
+
+std::optional<size_t> LineClampUpdater::lineCountBeforeRegionBreak(const RenderBlockFlow& blockContainer, LayoutUnit regionBreakLogicalTop)
+{
+    // The line box that immediately precedes the region break is the last line box or block-level box that starts before it, since closing
+    // boundaries are ignored. Its block is found going into the last block-level box that starts before the break, level by level.
+    size_t lineCountBefore = 0;
+    CheckedPtr<const RenderBlockFlow> block = &blockContainer;
+    auto blockLogicalTop = 0_lu;
+    while (!block->childrenInline()) {
+        CheckedPtr<const RenderBox> lastChildBeforeBreak;
+        for (CheckedPtr child = block->firstInFlowChildBox(); child && blockLogicalTop + child->logicalTop() < regionBreakLogicalTop; child = child->nextInFlowSiblingBox()) {
+            if (lastChildBeforeBreak)
+                lineCountBefore += lineCountInBlockFormattingContext(*lastChildBeforeBreak, blockContainer).first;
+            lastChildBeforeBreak = child;
+        }
+        if (!lastChildBeforeBreak)
+            return { };
+        block = dynamicDowncast<RenderBlockFlow>(*lastChildBeforeBreak);
+        if (!block || isSkippedOverWhileCountingLineBoxes(*block))
+            return { };
+        blockLogicalTop += block->logicalTop();
+    }
+    CheckedPtr inlineLayout = block->inlineLayout();
+    auto lineCount = inlineLayout ? inlineLayout->lineCountForHeight(regionBreakLogicalTop - blockLogicalTop).first : 0;
+    if (!lineCount || block->style().blockEllipsis().isNone())
+        return { };
+    return lineCountBefore + lineCount;
 }
 
 bool LineClampUpdater::hasConstrainedTextWrapContent() const
