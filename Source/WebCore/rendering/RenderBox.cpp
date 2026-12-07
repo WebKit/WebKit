@@ -413,65 +413,6 @@ void RenderBox::styleDidChange(Style::Difference diff, const Style::ComputedStyl
     if (RenderBlock::hasPercentHeightContainerMap() && firstChild() && oldStyle && oldStyle->writingMode().isHorizontal() != newStyle->writingMode().isHorizontal())
         RenderBlock::clearPercentHeightDescendantsFrom(*this);
 
-    // If our zoom factor changes and we have a defined scrollLeft/Top, we need to adjust that value into the
-    // new zoomed coordinate space.
-    if (hasNonVisibleOverflow() && layer() && oldStyle && oldStyle->usedZoom() != newStyle->usedZoom()) {
-        if (CheckedPtr scrollableArea = layer()->scrollableArea()) {
-            ScrollPosition scrollPosition = scrollableArea->scrollPosition();
-            float zoomScaleFactor = newStyle->usedZoom() / oldStyle->usedZoom();
-            scrollPosition.scale(zoomScaleFactor);
-            scrollableArea->setPostLayoutScrollPosition(scrollPosition);
-        }
-    }
-
-    if (layer() && oldStyle && oldStyle->shouldPlaceVerticalScrollbarOnLeft() != newStyle->shouldPlaceVerticalScrollbarOnLeft()) {
-        if (CheckedPtr scrollableArea = layer()->scrollableArea())
-            scrollableArea->scrollbarsController().scrollbarLayoutDirectionChanged(shouldPlaceVerticalScrollbarOnLeft() ? UserInterfaceLayoutDirection::RTL : UserInterfaceLayoutDirection::LTR);
-    }
-
-    bool isDocElementRenderer = isDocumentElementRenderer();
-
-    if (layer() && oldStyle && oldStyle->scrollbarWidth() != newStyle->scrollbarWidth()) {
-        if (isDocElementRenderer)
-            protect(view().frameView())->scrollbarWidthChanged(Style::toPlatform(newStyle->scrollbarWidth()));
-        else if (CheckedPtr scrollableArea = layer()->scrollableArea())
-            scrollableArea->scrollbarWidthChanged(Style::toPlatform(newStyle->scrollbarWidth()));
-    }
-
-    if (layer() && oldStyle && oldStyle->scrollbarColor() != newStyle->scrollbarColor()) {
-        std::optional<ScrollbarColor> scrollbarColor;
-
-        if (auto value = newStyle->scrollbarColor().tryValue()) {
-            Style::ColorResolver colorResolver { newStyle.get() };
-            scrollbarColor = ScrollbarColor {
-                .thumbColor = colorResolver.colorResolvingCurrentColorApplyingColorFilter(value->thumb),
-                .trackColor = colorResolver.colorResolvingCurrentColorApplyingColorFilter(value->track)
-            };
-        }
-
-        if (isDocElementRenderer)
-            protect(view().frameView())->scrollbarColorDidChange(scrollbarColor);
-        else if (CheckedPtr scrollableArea = layer()->scrollableArea())
-            scrollableArea->scrollbarColorDidChange(scrollbarColor);
-    }
-
-#if ENABLE(DARK_MODE_CSS)
-    if (layer() && oldStyle && oldStyle->colorScheme() != newStyle->colorScheme()) {
-        if (CheckedPtr scrollableArea = layer()->scrollableArea())
-            scrollableArea->invalidateScrollbars();
-    }
-#endif
-
-    bool isBodyRenderer = isBody();
-
-    if (isDocElementRenderer || isBodyRenderer) {
-        CheckedRef view = this->view();
-        protect(view->frameView())->recalculateScrollbarOverlayStyle();
-
-        if (diff != Style::DifferenceResult::Equal)
-            protect(view->compositor())->rootOrBodyStyleChanged(*this, oldStyle);
-    }
-
     if ((oldStyle && !oldStyle->shapeOutside().isNone()) || !style().shapeOutside().isNone())
         updateShapeOutsideInfoAfterStyleChange(newStyle, oldStyle, diff);
     updateGridPositionAfterStyleChange(newStyle, oldStyle);
