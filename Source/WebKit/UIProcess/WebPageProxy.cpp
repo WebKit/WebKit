@@ -18273,6 +18273,15 @@ void WebPageProxy::queryPermission(const ClientOrigin& clientOrigin, const Permi
         return;
     }
 
+#if ENABLE(MEDIA_STREAM)
+    if (RefPtr automationSession = activeAutomationSession()) {
+        if (descriptor.name == PermissionName::Camera || descriptor.name == PermissionName::Microphone) {
+            callback(automationSession->shouldAllowGetUserMediaForPage(*this) ? PermissionState::Prompt : PermissionState::Denied);
+            return;
+        }
+    }
+#endif
+
     Ref origin = API::SecurityOrigin::create(clientOrigin.topOrigin);
     m_uiClient->queryPermission(name, origin, WTF::move(callback));
 }
