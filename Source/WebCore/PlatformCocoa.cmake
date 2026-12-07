@@ -1964,6 +1964,18 @@ else ()
     set(CSS_VALUE_PLATFORM_DEFINES "WTF_PLATFORM_IOS WTF_PLATFORM_IOS_FAMILY WTF_PLATFORM_COCOA ENABLE_APPLE_PAY_NEW_BUTTON_TYPES HAVE_CORE_MATERIAL HAVE_MATERIAL_HOSTING")
 endif ()
 
+WEBKIT_COPY_FILES(WebCore_CopyScripts
+    DESTINATION ${WebCore_PRIVATE_HEADERS_DIR}/Scripts
+    FILES
+        ${WEBCORE_DIR}/Scripts/DumpEditingHistory.js
+        ${WEBCORE_DIR}/Scripts/EditingHistoryUtil.js
+        ${WEBCORE_DIR}/Scripts/LocalizableStrings.pm
+        ${WEBCORE_DIR}/Scripts/extract-localizable-strings.pl
+    FLATTENED)
+add_dependencies(WebCore WebCore_CopyScripts)
+
+WEBKIT_CREATE_FRAMEWORKS_DIRECTORY(WebCore)
+
 
 # Headers that Xcode builds leave out of WebCore.framework, which the header map still resolves.
 set(WebCore_PRIVATE_HEADERS

@@ -979,7 +979,17 @@ function(_WEBKIT_ADD_CODE_SIGN _target)
         VERBATIM)
     add_custom_target(${_target}_CodeSign ALL DEPENDS ${_codesign_stamp} ${_link_stamp})
     add_dependencies(${_target}_CodeSign ${_target})
-    set_target_properties(${_target} PROPERTIES LINK_STAMP ${_link_stamp})
+
+    # Helpers copied into the framework link before it is signed, since its signature covers them.
+    set(_consumer_link_stamp ${_link_stamp})
+    if (${_target}_HELPERS)
+        foreach (_helper IN LISTS ${_target}_HELPERS)
+            set_property(GLOBAL PROPERTY _WEBKIT_FRAMEWORK_HELPERS_DIR_${_helper}
+                "${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/${_output_name}.framework/${WEBKIT_FRAMEWORK_VERSION_PATH}Helpers")
+        endforeach ()
+        set(_consumer_link_stamp "$<IF:$<IN_LIST:$<TARGET_PROPERTY:NAME>,${${_target}_HELPERS}>,${_uuid_file},${_link_stamp}>")
+    endif ()
+    set_target_properties(${_target} PROPERTIES LINK_STAMP "${_consumer_link_stamp}" UUID_FILE ${_uuid_file})
 endfunction()
 
 # Signing inputs live in WebKitCodeSignInputs properties keyed by target or bundle name, read at generate time.
@@ -1067,7 +1077,7 @@ macro(_WEBKIT_TARGET_INTERFACE _target)
             # add_dependencies() on a utility target would order every consumer's
             # objects behind signing; only linking reads the signed binary.
             set_property(TARGET ${_target}_PostBuild APPEND PROPERTY
-                INTERFACE_LINK_DEPENDS ${_link_stamp})
+                INTERFACE_LINK_DEPENDS "${_link_stamp}")
         else ()
             # Executables sign in POST_BUILD and have no stamp.
             add_dependencies(${_target}_PostBuild ${_target}_CodeSign)
@@ -1148,6 +1158,16 @@ macro(WEBKIT_EXECUTABLE _target)
         _WEBKIT_ADD_DYLD_FRAMEWORK_PATH(${_target})
         _WEBKIT_ADD_DSYM(${_target})
         _WEBKIT_ADD_CODE_SIGN(${_target} DEPENDS ${${_target}_CODE_SIGN_INPUTS})
+        get_property(_helpers_dir GLOBAL PROPERTY _WEBKIT_FRAMEWORK_HELPERS_DIR_${_target})
+        if (_helpers_dir)
+            add_custom_command(TARGET ${_target} POST_BUILD
+                BYPRODUCTS "${_helpers_dir}/${_target}"
+                COMMAND ${CMAKE_COMMAND} -E rm -f "${_helpers_dir}/${_target}"
+                COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:${_target}> "${_helpers_dir}/${_target}"
+                VERBATIM)
+            _WEBKIT_ADD_BUNDLE_CODE_SIGN_INPUTS("${_helpers_dir}" "${_helpers_dir}/${_target}")
+        endif ()
+        unset(_helpers_dir)
     endif ()
 endmacro()
 
@@ -1201,6 +1221,14 @@ function(_WEBKIT_CREATE_FRAMEWORK_HEADER_DIRECTORIES)
             endif ()
         endforeach ()
     endforeach ()
+endfunction()
+
+# Gives a macOS framework that embeds other frameworks its Versions/A/Frameworks folder and top-level Frameworks link.
+function(WEBKIT_CREATE_FRAMEWORKS_DIRECTORY _target)
+    if (WEBKIT_SDK_IS_MACOS)
+        file(MAKE_DIRECTORY "${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/${_target}.framework/Versions/A/Frameworks")
+        file(CREATE_LINK Versions/Current/Frameworks "${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/${_target}.framework/Frameworks" SYMBOLIC)
+    endif ()
 endfunction()
 
 # Symlinks each source to its destination with one ln -sf step per destination directory and batch.
@@ -1276,6 +1304,7 @@ function(WEBKIT_COPY_FILES target_name)
     set(outputs)
 
     foreach (file IN LISTS files)
+        set(remove_stamp FALSE)
         if (IS_ABSOLUTE ${file})
             set(src_file ${file})
         else ()
@@ -1303,10 +1332,18 @@ function(WEBKIT_COPY_FILES target_name)
             set(command ln -sfn)
         else ()
             set(command ${CMAKE_COMMAND} -E copy_if_different)
+            # Delete a symlink here because copy_if_different leaves one in place when its target matches.
+            if (IS_SYMLINK "${dst_file}")
+                file(REMOVE "${dst_file}")
+                set(remove_stamp TRUE)
+            endif ()
         endif ()
         if (opt_STAMP)
             file(RELATIVE_PATH stamp_name "${opt_DESTINATION}" "${dst_file}")
             set(output "${CMAKE_CURRENT_BINARY_DIR}/${target_name}-stamps/${stamp_name}.stamp")
+            if (remove_stamp)
+                file(REMOVE "${output}")
+            endif ()
             add_custom_command(OUTPUT ${output}
                 COMMAND ${CMAKE_COMMAND} -E make_directory ${opt_DESTINATION}
                 COMMAND ${command} ${src_file} ${dst_file}

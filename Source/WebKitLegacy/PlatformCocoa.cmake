@@ -1218,6 +1218,12 @@ add_custom_target(WebKitLegacy_CompileXIBs DEPENDS ${WebKitLegacy_NIBS})
 add_dependencies(WebKitLegacy WebKitLegacy_CompileXIBs)
 WEBKIT_ADD_CODE_SIGN_INPUTS(WebKitLegacy ${WebKitLegacy_NIBS})
 
+WEBKIT_COPY_FILES(WebKitLegacy_CopyResources
+    DESTINATION ${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/WebKitLegacy.framework/Versions/A/Resources
+    FILES ${WEBKITLEGACY_DIR}/mac/Resources/url_icon.tiff
+    FLATTENED NO_SYMLINK)
+add_dependencies(WebKitLegacy WebKitLegacy_CopyResources)
+
 
 # WebKit reexports WebKitLegacy, so the legacy ObjC API is part of WebKit's
 # API.

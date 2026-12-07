@@ -363,3 +363,7 @@ if (SWIFT_REQUIRED)
     # Swift imports the underlying JavaScriptCore Clang module from the build directory.
     add_dependencies(JavaScriptCore JavaScriptCore_CopyHeaders)
 endif ()
+
+if (WEBKIT_SDK_IS_MACOS AND ENABLE_JAVASCRIPT_SHELL)
+    set(JavaScriptCore_HELPERS jsc)
+endif ()
