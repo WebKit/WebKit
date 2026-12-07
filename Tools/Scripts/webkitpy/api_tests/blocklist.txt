@@ -484,7 +484,6 @@ TestWebKitAPI.WritingTools.RevealOffScreenSuggestionWhenActive
 TestWebKitAPI.WritingTools.SmartRepliesTextColor
 TestWebKitAPI._WKDataTask.Basic
 TestWebKitAPI._WKDataTask.Blob
-TestWebKitAPI._WKDownload.DownloadMonitorReturnToForeground
 
 [ ios ] TestIPC.ConnectionTest/ConnectionRunLoopTest.SendAsyncAndInvalidate/ClientIsASendingOnConnectionQueue
 [ ios ] TestIPC.ConnectionTest/ConnectionRunLoopTest.SendAsyncAndInvalidate/ServerIsASendingOnConnectionQueue
@@ -525,15 +524,6 @@ TestWebKitAPI._WKDownload.DownloadMonitorReturnToForeground
 [ mac ] TestWebKitAPI.ContentRuleList.ResourceTypes
 [ mac ] TestWebKitAPI.ContentRuleList.ThirdParty
 [ mac ] TestWebKitAPI.ContentRuleList.TopFrameChildFrame
-[ mac ] TestWebKitAPI.DownloadProgress.BasicSubscriptionAndProgressUpdates
-[ mac ] TestWebKitAPI.DownloadProgress.CancelDownloadWhenProgressIsCanceled
-[ mac ] TestWebKitAPI.DownloadProgress.ExtraData
-[ mac ] TestWebKitAPI.DownloadProgress.IndeterminateDownloadSize
-[ mac ] TestWebKitAPI.DownloadProgress.LoseProgressWhenDownloadFails
-[ mac ] TestWebKitAPI.DownloadProgress.LoseProgressWhenDownloadIsCanceled
-[ mac ] TestWebKitAPI.DownloadProgress.ProgressExtendedAttributeSetAfterPartialDownloadStops
-[ mac ] TestWebKitAPI.DownloadProgress.PublishProgressAfterDownloadFinished
-[ mac ] TestWebKitAPI.DownloadProgress.PublishProgressOnPartialDownload
 [ mac ] TestWebKitAPI.FocusWebView.NoFocusEventsForBackgroundWindow
 [ mac ] TestWebKitAPI.FocusWebView.SingleBlurEventWhenNoLongerActiveAndFocused
 [ mac ] TestWebKitAPI.FullscreenVideoTextRecognition.AddVideoAfterEnteringFullscreen
@@ -971,4 +961,3 @@ TestWebKitAPI._WKDownload.DownloadMonitorReturnToForeground
 [ mac ] TestWebKitAPI.WritingTools.ProofreadingWithAttemptedEditing
 [ mac ] TestWebKitAPI.WritingTools.ProofreadingWithLongReplacement
 [ mac ] TestWebKitAPI.WritingTools.ProofreadingWithStreamingSuggestions
-[ mac ] TestWebKitAPI._WKDownload.RedirectedLoadConvertedToDownload

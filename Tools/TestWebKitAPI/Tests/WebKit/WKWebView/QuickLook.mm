@@ -43,8 +43,6 @@
 #import <WebKit/WebPreferencesPrivate.h>
 #import <WebKit/WebUIKitSupport.h>
 #import <WebKit/WebViewPrivate.h>
-#import <WebKit/_WKDownload.h>
-#import <WebKit/_WKDownloadDelegate.h>
 #import <wtf/NeverDestroyed.h>
 #import <wtf/cocoa/TypeCastsCocoa.h>
 #import <wtf/darwin/DispatchExtras.h>
@@ -61,7 +59,7 @@ static RetainPtr<NSURL> pagesDocumentURL()
     return pagesDocumentURL;
 }
 
-@interface QuickLookDelegate : NSObject <WKNavigationDelegatePrivate, _WKDownloadDelegate>
+@interface QuickLookDelegate : NSObject <WKNavigationDelegatePrivate, WKDownloadDelegate>
 - (instancetype)init NS_UNAVAILABLE;
 - (instancetype)initWithExpectedFileURL:(NSURL *)fileURL responsePolicy:(WKNavigationResponsePolicy)responsePolicy;
 - (instancetype)initWithExpectedFileURL:(NSURL *)fileURL previewMIMEType:(NSString *)mimeType responsePolicy:(WKNavigationResponsePolicy)responsePolicy;
@@ -77,7 +75,6 @@ static RetainPtr<NSURL> pagesDocumentURL()
 
 @implementation QuickLookDelegate {
 @protected
-    NSUInteger _downloadFileSize;
     NSUInteger _expectedFileSize;
     RetainPtr<NSData> _expectedFileData;
     RetainPtr<NSError> _navigationError;
@@ -195,43 +192,30 @@ static void readFile(NSURL *fileURL, NSUInteger& fileSize, RetainPtr<NSString>& 
     RELEASE_ASSERT_NOT_REACHED();
 }
 
-- (void)_downloadDidStart:(_WKDownload *)download
+- (void)webView:(WKWebView *)webView navigationResponse:(WKNavigationResponse *)navigationResponse didBecomeDownload:(WKDownload *)download
 {
-    EXPECT_WK_STREQ(_expectedFileName.get(), download.request.URL.lastPathComponent);
+    EXPECT_WK_STREQ(_expectedFileName.get(), download.originalRequest.URL.lastPathComponent);
+    download.delegate = self;
 }
 
-- (void)_download:(_WKDownload *)download didReceiveResponse:(NSURLResponse *)response
+- (void)download:(WKDownload *)download decideDestinationUsingResponse:(NSURLResponse *)response suggestedFilename:(NSString *)filename completionHandler:(void (^)(NSURL *))completionHandler
 {
     EXPECT_WK_STREQ(_expectedFileName.get(), response.URL.lastPathComponent);
     EXPECT_WK_STREQ(_expectedMIMEType.get(), response.MIMEType);
-}
-
-- (void)_download:(_WKDownload *)download didReceiveData:(uint64_t)length
-{
-    _downloadFileSize += length;
-}
-
-- (void)_download:(_WKDownload *)download decideDestinationWithSuggestedFilename:(NSString *)filename completionHandler:(void (^)(BOOL, NSString *))completionHandler
-{
     EXPECT_WK_STREQ(_expectedFileName.get(), filename);
-    
+
     NSURL *tempDirectoryURL = [NSURL fileURLWithPath:NSTemporaryDirectory() isDirectory:YES];
     _downloadDestinationURL = [NSURL fileURLWithPath:filename relativeToURL:tempDirectoryURL];
-    completionHandler(YES, [_downloadDestinationURL path]);
+    [NSFileManager.defaultManager removeItemAtURL:_downloadDestinationURL.get() error:nil];
+    completionHandler(_downloadDestinationURL.get());
 }
 
-- (void)_downloadDidFinish:(_WKDownload *)download
+- (void)downloadDidFinish:(WKDownload *)download
 {
-    EXPECT_EQ(_expectedFileSize, _downloadFileSize);
     downloadIsDone = true;
 }
 
-- (void)_download:(_WKDownload *)download didFailWithError:(NSError *)error
-{
-    RELEASE_ASSERT_NOT_REACHED();
-}
-
-- (void)_downloadDidCancel:(_WKDownload *)download
+- (void)download:(WKDownload *)download didFailWithError:(NSError *)error resumeData:(NSData *)resumeData
 {
     RELEASE_ASSERT_NOT_REACHED();
 }
@@ -259,7 +243,6 @@ static void readFile(NSURL *fileURL, NSUInteger& fileSize, RetainPtr<NSString>& 
 static RetainPtr<WKWebView> runTest(QuickLookDelegate *delegate, NSURLRequest *request, BOOL shouldDecidePolicyBeforeLoading)
 {
     RetainPtr processPool = adoptNS([[WKProcessPool alloc] init]);
-    [processPool _setDownloadDelegate:delegate];
 
 #if ENABLE(LEGACY_PDFKIT_PLUGIN)
     RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);

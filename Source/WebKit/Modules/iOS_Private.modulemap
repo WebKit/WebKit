@@ -2650,16 +2650,6 @@ framework module WebKit_Private [system] {
     export *
   }
 
-  explicit module _WKDownload {
-    header "_WKDownload.h"
-    export *
-  }
-
-  explicit module _WKDownloadDelegate {
-    header "_WKDownloadDelegate.h"
-    export *
-  }
-
   explicit module _WKErrorRecoveryAttempting {
     header "_WKErrorRecoveryAttempting.h"
     export *

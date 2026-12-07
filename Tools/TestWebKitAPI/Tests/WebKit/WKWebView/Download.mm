@@ -32,7 +32,6 @@
 #import "Helpers/Test.h"
 #import "Helpers/cocoa/SiteIsolationTestUtilities.h"
 #import "Helpers/cocoa/TestDownloadDelegate.h"
-#import "Helpers/cocoa/TestLegacyDownloadDelegate.h"
 #import "Helpers/cocoa/TestNavigationDelegate.h"
 #import "Helpers/cocoa/TestProtocol.h"
 #import "Helpers/cocoa/TestUIDelegate.h"
@@ -54,8 +53,6 @@
 #import <WebKit/WKWebpagePreferences.h>
 #import <WebKit/WKWebpagePreferencesPrivate.h>
 #import <WebKit/WKWebsiteDataStorePrivate.h>
-#import <WebKit/_WKDownload.h>
-#import <WebKit/_WKDownloadDelegate.h>
 #import <WebKit/_WKFrameTreeNode.h>
 #import <WebKit/_WKProcessPoolConfiguration.h>
 #import <WebKit/_WKWebsiteDataStoreConfiguration.h>
@@ -76,773 +73,10 @@
 #include <pal/spi/mac/QuarantineSPI.h>
 #endif
 
-static unsigned redirectCount = 0;
-static bool hasReceivedResponse;
-static NSURL *sourceURL = [NSBundle.test_resourcesBundle URLForResource:@"simple" withExtension:@"html"];
-static WKWebView* expectedOriginatingWebView;
-static bool expectedUserInitiatedState = false;
-
-@interface DownloadDelegate : NSObject <_WKDownloadDelegate>
-@end
-
-@implementation DownloadDelegate {
-    RetainPtr<_WKDownload> _download;
-    String _destinationPath;
-    long long _expectedContentLength;
-    uint64_t _receivedContentLength;
-}
-
-- (void)_downloadDidStart:(_WKDownload *)download
-{
-    EXPECT_NULL(_download);
-    EXPECT_NOT_NULL(download);
-    EXPECT_TRUE([[[[download request] URL] path] isEqualToString:[sourceURL path]]);
-    EXPECT_EQ(expectedUserInitiatedState, download.wasUserInitiated);
-    _download = download;
-}
-
-- (void)_download:(_WKDownload *)download didReceiveResponse:(NSURLResponse *)response
-{
-    hasReceivedResponse = true;
-    EXPECT_EQ(_download, download);
-    EXPECT_TRUE(_expectedContentLength == 0);
-    EXPECT_TRUE(_receivedContentLength == 0);
-    EXPECT_TRUE([[[response URL] path] isEqualToString:[sourceURL path]]);
-    _expectedContentLength = [response expectedContentLength];
-}
-
-- (void)_download:(_WKDownload *)download didReceiveData:(uint64_t)length
-{
-    EXPECT_EQ(_download, download);
-    _receivedContentLength += length;
-}
-
-IGNORE_WARNINGS_BEGIN("deprecated-implementations")
-- (NSString *)_download:(_WKDownload *)download decideDestinationWithSuggestedFilename:(NSString *)filename allowOverwrite:(BOOL *)allowOverwrite
-IGNORE_WARNINGS_END
-{
-    EXPECT_TRUE(hasReceivedResponse);
-    EXPECT_EQ(_download, download);
-
-    _destinationPath = FileSystem::createTemporaryFile("TestWebKitAPI"_s);
-    EXPECT_TRUE(!_destinationPath.isEmpty());
-
-    *allowOverwrite = YES;
-    return _destinationPath.createNSString().autorelease();
-}
-
-- (void)_downloadDidFinish:(_WKDownload *)download
-{
-    EXPECT_EQ(_download, download);
-    EXPECT_EQ(expectedUserInitiatedState, download.wasUserInitiated);
-    EXPECT_TRUE(_expectedContentLength == NSURLResponseUnknownLength || static_cast<uint64_t>(_expectedContentLength) == _receivedContentLength);
-    EXPECT_TRUE([[NSFileManager defaultManager] contentsEqualAtPath:_destinationPath.createNSString().get() andPath:[sourceURL path]]);
-    FileSystem::deleteFile(_destinationPath);
-    isDone = true;
-}
-
-@end
-
-TEST(_WKDownload, DownloadDelegate)
-{
-    RetainPtr<WKProcessPool> processPool = adoptNS([[WKProcessPool alloc] init]);
-    RetainPtr downloadDelegate = adoptNS([[DownloadDelegate alloc] init]);
-    [processPool _setDownloadDelegate:downloadDelegate.get()];
-
-    @autoreleasepool {
-        EXPECT_EQ(downloadDelegate.get(), [processPool _downloadDelegate]);
-    }
-
-    downloadDelegate = nil;
-    EXPECT_NULL([processPool _downloadDelegate]);
-}
-
-static void runTest(id <WKNavigationDelegate> navigationDelegate, id <_WKDownloadDelegate> downloadDelegate, NSURL *url)
-{
-    RetainPtr<WKWebView> webView = adoptNS([[WKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600)]);
-    [webView setNavigationDelegate:navigationDelegate];
-    [[[webView configuration] processPool] _setDownloadDelegate:downloadDelegate];
-
-    isDone = false;
-    hasReceivedResponse = false;
-    expectedUserInitiatedState = false;
-    [webView loadRequest:[NSURLRequest requestWithURL:url]];
-    TestWebKitAPI::Util::run(&isDone);
-}
-
-@interface DownloadNavigationDelegate : NSObject <WKNavigationDelegate>
-@end
-
-@implementation DownloadNavigationDelegate
-- (void)webView:(WKWebView *)webView decidePolicyForNavigationAction:(WKNavigationAction *)navigationAction decisionHandler:(void (^)(WKNavigationActionPolicy))decisionHandler
-{
-    decisionHandler(_WKNavigationActionPolicyDownload);
-}
-@end
-
-TEST(_WKDownload, DownloadRequest)
-{
-    runTest(adoptNS([[DownloadNavigationDelegate alloc] init]).get(), adoptNS([[DownloadDelegate alloc] init]).get(), sourceURL);
-}
-
-@interface ConvertResponseToDownloadNavigationDelegate : NSObject <WKNavigationDelegate>
-@end
-
-@implementation ConvertResponseToDownloadNavigationDelegate
-- (void)webView:(WKWebView *)webView decidePolicyForNavigationResponse:(WKNavigationResponse *)navigationResponse decisionHandler:(void (^)(WKNavigationResponsePolicy))decisionHandler
-{
-    decisionHandler(WKNavigationResponsePolicyDownload);
-}
-@end
-
-TEST(_WKDownload, ConvertResponseToDownload)
-{
-    runTest(adoptNS([[ConvertResponseToDownloadNavigationDelegate alloc] init]).get(), adoptNS([[DownloadDelegate alloc] init]).get(), sourceURL);
-}
-
-@interface FailingDownloadDelegate : NSObject <_WKDownloadDelegate>
-@end
-
-@implementation FailingDownloadDelegate
-
-- (void)_downloadDidFinish:(_WKDownload *)download
-{
-    EXPECT_TRUE(false);
-    isDone = true;
-}
-
-- (void)_download:(_WKDownload *)download didFailWithError:(NSError *)error
-{
-    isDone = true;
-}
-
-- (void)_downloadDidCancel:(_WKDownload *)download
-{
-    EXPECT_TRUE(false);
-    isDone = true;
-}
-
-@end
-
-TEST(_WKDownload, DownloadMissingResource)
-{
-    runTest(adoptNS([[DownloadNavigationDelegate alloc] init]).get(), adoptNS([[FailingDownloadDelegate alloc] init]).get(), [NSURL URLWithString:@"non-existant-scheme://"]);
-}
-
-@interface CancelledDownloadDelegate : NSObject <_WKDownloadDelegate>
-@end
-
-@implementation CancelledDownloadDelegate
-
-- (void)_downloadDidStart:(_WKDownload *)download
-{
-    [download cancel];
-}
-
-- (void)_downloadDidFinish:(_WKDownload *)download
-{
-    EXPECT_TRUE(false);
-    isDone = true;
-}
-
-- (void)_download:(_WKDownload *)download didFailWithError:(NSError *)error
-{
-    EXPECT_TRUE(false);
-    isDone = true;
-}
-
-- (void)_downloadDidCancel:(_WKDownload *)download
-{
-    isDone = true;
-}
-
-@end
-
-TEST(_WKDownload, CancelDownload)
-{
-    runTest(adoptNS([[DownloadNavigationDelegate alloc] init]).get(), adoptNS([[CancelledDownloadDelegate alloc] init]).get(), sourceURL);
-}
-
-@interface OriginatingWebViewDownloadDelegate : NSObject <_WKDownloadDelegate>
-- (instancetype)initWithWebView:(WKWebView *)webView;
-@end
-
-@implementation OriginatingWebViewDownloadDelegate {
-    RetainPtr<WKWebView> _webView;
-}
-
-- (instancetype)initWithWebView:(WKWebView *)webView
-{
-    if (!(self = [super init]))
-        return nil;
-
-    _webView = webView;
-    return self;
-}
-
-- (void)_downloadDidStart:(_WKDownload *)download
-{
-    EXPECT_EQ([download originatingWebView], _webView);
-    [_webView _killWebContentProcessAndResetState];
-    _webView = nullptr;
-
-    WTF::callOnMainThread([download = retainPtr(download)] {
-        EXPECT_NULL([download originatingWebView]);
-        isDone = true;
-    });
-}
-
-@end
-
-TEST(_WKDownload, OriginatingWebView)
-{
-    RetainPtr<DownloadNavigationDelegate> navigationDelegate = adoptNS([[DownloadNavigationDelegate alloc] init]);                 
-    RetainPtr<OriginatingWebViewDownloadDelegate> downloadDelegate;
-    @autoreleasepool {
-        RetainPtr<WKWebView> webView = adoptNS([[WKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600)]);
-        [webView setNavigationDelegate:navigationDelegate.get()];
-        downloadDelegate = adoptNS([[OriginatingWebViewDownloadDelegate alloc] initWithWebView:webView.get()]);
-        [[[webView configuration] processPool] _setDownloadDelegate:downloadDelegate.get()];
-        [webView loadRequest:[NSURLRequest requestWithURL:sourceURL]];
-    }
-
-    isDone = false;
-    TestWebKitAPI::Util::run(&isDone);
-}
-
-@interface DownloadRequestOriginalURLDelegate : NSObject <_WKDownloadDelegate>
-- (instancetype)initWithExpectedOriginalURL:(NSURL *)expectOriginalURL;
-@end
-
-@implementation DownloadRequestOriginalURLDelegate {
-    NSURL *_expectedOriginalURL;
-}
-
-- (instancetype)initWithExpectedOriginalURL:(NSURL *)expectedOriginalURL
-{
-    if (!(self = [super init]))
-        return nil;
-
-    _expectedOriginalURL = expectedOriginalURL;
-    return self;
-}
-
-- (void)_downloadDidStart:(_WKDownload *)download
-{
-    if ([_expectedOriginalURL isEqual:sourceURL])
-        EXPECT_TRUE(!download.request.mainDocumentURL);
-    else
-        EXPECT_TRUE([_expectedOriginalURL isEqual:download.request.mainDocumentURL]);
-    isDone = true;
-}
-
-@end
-
-@interface DownloadRequestOriginalURLNavigationDelegate : NSObject <WKNavigationDelegate>
-@end
-
-@implementation DownloadRequestOriginalURLNavigationDelegate
-- (void)webView:(WKWebView *)webView decidePolicyForNavigationAction:(WKNavigationAction *)navigationAction decisionHandler:(void (^)(WKNavigationActionPolicy))decisionHandler
-{
-    if ([navigationAction.request.URL isEqual:sourceURL])
-        decisionHandler(_WKNavigationActionPolicyDownload);
-    else
-        decisionHandler(WKNavigationActionPolicyAllow);
-}
-@end
-
-TEST(_WKDownload, DownloadRequestOriginalURL)
-{
-    NSURL *originalURL = [NSBundle.test_resourcesBundle URLForResource:@"DownloadRequestOriginalURL" withExtension:@"html"];
-    runTest(adoptNS([[DownloadRequestOriginalURLNavigationDelegate alloc] init]).get(), adoptNS([[DownloadRequestOriginalURLDelegate alloc] initWithExpectedOriginalURL:originalURL]).get(), originalURL);
-}
-
-TEST(_WKDownload, DownloadRequestOriginalURLFrame)
-{
-    NSURL *originalURL = [NSBundle.test_resourcesBundle URLForResource:@"DownloadRequestOriginalURL2" withExtension:@"html"];
-    runTest(adoptNS([[DownloadRequestOriginalURLNavigationDelegate alloc] init]).get(), adoptNS([[DownloadRequestOriginalURLDelegate alloc] initWithExpectedOriginalURL:originalURL]).get(), originalURL);
-}
-
-TEST(_WKDownload, DownloadRequestOriginalURLDirectDownload)
-{
-    runTest(adoptNS([[DownloadRequestOriginalURLNavigationDelegate alloc] init]).get(), adoptNS([[DownloadRequestOriginalURLDelegate alloc] initWithExpectedOriginalURL:sourceURL]).get(), sourceURL);
-}
-
-TEST(_WKDownload, DownloadRequestOriginalURLDirectDownloadWithLoadedContent)
-{
-    RetainPtr webView = adoptNS([[WKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600)]);
-    RetainPtr navigationDelegate = adoptNS([[DownloadRequestOriginalURLNavigationDelegate alloc] init]);
-    [webView setNavigationDelegate:navigationDelegate.get()];
-    RetainPtr downloadDelegate = adoptNS([[DownloadRequestOriginalURLDelegate alloc] initWithExpectedOriginalURL:sourceURL]);
-    [[[webView configuration] processPool] _setDownloadDelegate:downloadDelegate.get()];
-
-    expectedUserInitiatedState = false;
-    NSURL *contentURL = [NSBundle.test_resourcesBundle URLForResource:@"simple2" withExtension:@"html"];
-    // Here is to test if the original URL can be set correctly when the current document
-    // is completely unrelated to the download.
-    [webView loadRequest:[NSURLRequest requestWithURL:contentURL]];
-    [webView loadRequest:[NSURLRequest requestWithURL:sourceURL]];
-    isDone = false;
-    TestWebKitAPI::Util::run(&isDone);
-}
-
-@interface BlobDownloadDelegate : NSObject <_WKDownloadDelegate>
-@end
-
-@implementation BlobDownloadDelegate {
-    RetainPtr<_WKDownload> _download;
-    String _destinationPath;
-    long long _expectedContentLength;
-    uint64_t _receivedContentLength;
-}
-
-- (void)_downloadDidStart:(_WKDownload *)download
-{
-    EXPECT_NULL(_download);
-    EXPECT_NOT_NULL(download);
-    EXPECT_TRUE([[[[download request] URL] scheme] isEqualToString:@"blob"]);
-    EXPECT_EQ(expectedUserInitiatedState, download.wasUserInitiated);
-    _download = download;
-}
-
-- (void)_download:(_WKDownload *)download didReceiveResponse:(NSURLResponse *)response
-{
-    hasReceivedResponse = true;
-    EXPECT_EQ(_download, download);
-    EXPECT_EQ(_expectedContentLength, 0U);
-    EXPECT_EQ(_receivedContentLength, 0U);
-    EXPECT_TRUE([[[response URL] scheme] isEqualToString:@"blob"]);
-    _expectedContentLength = [response expectedContentLength];
-}
-
-- (void)_download:(_WKDownload *)download didReceiveData:(uint64_t)length
-{
-    EXPECT_EQ(_download, download);
-    _receivedContentLength += length;
-}
-
-IGNORE_WARNINGS_BEGIN("deprecated-implementations")
-- (NSString *)_download:(_WKDownload *)download decideDestinationWithSuggestedFilename:(NSString *)filename allowOverwrite:(BOOL *)allowOverwrite
-IGNORE_WARNINGS_END
-{
-    EXPECT_TRUE(hasReceivedResponse);
-    EXPECT_EQ(_download, download);
-
-    _destinationPath = FileSystem::createTemporaryFile("TestWebKitAPI"_s);
-    EXPECT_TRUE(!_destinationPath.isEmpty());
-
-    *allowOverwrite = YES;
-    return _destinationPath.createNSString().autorelease();
-}
-
-- (void)_downloadDidFinish:(_WKDownload *)download
-{
-    EXPECT_EQ(_download, download);
-    EXPECT_EQ(expectedUserInitiatedState, download.wasUserInitiated);
-    EXPECT_TRUE(_expectedContentLength == NSURLResponseUnknownLength || static_cast<uint64_t>(_expectedContentLength) == _receivedContentLength);
-    NSString* expectedContent = @"{\"x\":42,\"s\":\"hello, world\"}";
-    NSData* expectedData = [expectedContent dataUsingEncoding:NSUTF8StringEncoding];
-    EXPECT_TRUE([[[NSFileManager defaultManager] contentsAtPath:_destinationPath.createNSString().get()] isEqualToData:expectedData]);
-    FileSystem::deleteFile(_destinationPath);
-    isDone = true;
-}
-
-@end
-
-@interface DownloadBlobURLNavigationDelegate : NSObject <WKNavigationDelegate>
-@end
-
-@implementation DownloadBlobURLNavigationDelegate
-- (void)webView:(WKWebView *)webView decidePolicyForNavigationAction:(WKNavigationAction *)navigationAction decisionHandler:(void (^)(WKNavigationActionPolicy))decisionHandler
-{
-    if ([navigationAction.request.URL.scheme isEqualToString:@"blob"])
-        decisionHandler(_WKNavigationActionPolicyDownload);
-    else
-        decisionHandler(WKNavigationActionPolicyAllow);
-}
-@end
-
-TEST(_WKDownload, DownloadRequestBlobURL)
-{
-    NSURL *originalURL = [NSBundle.test_resourcesBundle URLForResource:@"DownloadRequestBlobURL" withExtension:@"html"];
-    runTest(adoptNS([[DownloadBlobURLNavigationDelegate alloc] init]).get(), adoptNS([[BlobDownloadDelegate alloc] init]).get(), originalURL);
-}
-
-@interface RedirectedDownloadDelegate : NSObject <_WKDownloadDelegate>
-@end
-
-@implementation RedirectedDownloadDelegate {
-    String _destinationPath;
-}
-
-- (void)_downloadDidStart:(_WKDownload *)download
-{
-    EXPECT_NOT_NULL(download);
-    EXPECT_EQ(expectedOriginatingWebView, download.originatingWebView);
-    EXPECT_EQ(expectedUserInitiatedState, download.wasUserInitiated);
-}
-
-IGNORE_WARNINGS_BEGIN("deprecated-implementations")
-- (NSString *)_download:(_WKDownload *)download decideDestinationWithSuggestedFilename:(NSString *)filename allowOverwrite:(BOOL *)allowOverwrite
-IGNORE_WARNINGS_END
-{
-    _destinationPath = FileSystem::createTemporaryFile("TestWebKitAPI"_s);
-    EXPECT_TRUE(!_destinationPath.isEmpty());
-    *allowOverwrite = YES;
-    return _destinationPath.createNSString().autorelease();
-}
-
-- (void)_download:(_WKDownload *)download didReceiveServerRedirectToURL:(NSURL *)url
-{
-    if (!redirectCount)
-        EXPECT_STREQ("http://redirect/?pass", [url.absoluteString UTF8String]);
-    else
-        EXPECT_STREQ("http://pass/", [url.absoluteString UTF8String]);
-    ++redirectCount = true;
-}
-
-- (void)_downloadDidFinish:(_WKDownload *)download
-{
-    EXPECT_EQ(expectedUserInitiatedState, download.wasUserInitiated);
-
-    NSArray<NSURL *> *redirectChain = download.redirectChain;
-    EXPECT_EQ(3U, redirectChain.count);
-    if (redirectChain.count > 0)
-        EXPECT_STREQ("http://redirect/?redirect/?pass", [redirectChain[0].absoluteString UTF8String]);
-    if (redirectChain.count > 1)
-        EXPECT_STREQ("http://redirect/?pass", [redirectChain[1].absoluteString UTF8String]);
-    if (redirectChain.count > 2)
-        EXPECT_STREQ("http://pass/", [redirectChain[2].absoluteString UTF8String]);
-
-    FileSystem::deleteFile(_destinationPath);
-    isDone = true;
-}
-
-@end
-
-TEST(_WKDownload, RedirectedDownload)
-{
-    [TestProtocol registerWithScheme:@"http"];
-
-    redirectCount = 0;
-    isDone = false;
-
-    RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
-    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 800, 600) configuration:configuration.get()]);
-    RetainPtr downloadDelegate = adoptNS([[RedirectedDownloadDelegate alloc] init]);
-    [[[webView configuration] processPool] _setDownloadDelegate:downloadDelegate.get()];
-
-    // Do 2 loads in the same view to make sure the redirect chain is properly cleared between loads.
-    [webView synchronouslyLoadHTMLString:@"<div>First load</div>"];
-    [webView synchronouslyLoadHTMLString:@"<a id='link' href='http://redirect/?redirect/?pass'>test</a>"];
-
-    expectedOriginatingWebView = webView.get();
-    expectedUserInitiatedState = true;
-
-    RetainPtr navigationDelegate = adoptNS([[DownloadNavigationDelegate alloc] init]);
-    [webView setNavigationDelegate:navigationDelegate.get()];
-    [webView objectByEvaluatingJavaScriptWithUserGesture:@"document.getElementById('link').click();"];
-
-    isDone = false;
-    TestWebKitAPI::Util::run(&isDone);
-    EXPECT_EQ(1U, redirectCount);
-
-    [TestProtocol unregister];
-}
-
-TEST(_WKDownload, RedirectedLoadConvertedToDownload)
-{
-    [TestProtocol registerWithScheme:@"http"];
-
-    RetainPtr navigationDelegate = adoptNS([[ConvertResponseToDownloadNavigationDelegate alloc] init]);
-    RetainPtr downloadDelegate = adoptNS([[RedirectedDownloadDelegate alloc] init]);
-
-    RetainPtr webView = adoptNS([[WKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600)]);
-    [webView setNavigationDelegate:navigationDelegate.get()];
-    [[[webView configuration] processPool] _setDownloadDelegate:downloadDelegate.get()];
-
-    expectedOriginatingWebView = webView.get();
-    expectedUserInitiatedState = false;
-    isDone = false;
-    redirectCount = 0;
-    hasReceivedResponse = false;
-    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"http://redirect/?redirect/?pass"]]];
-    TestWebKitAPI::Util::run(&isDone);
-    EXPECT_EQ(0U, redirectCount);
-
-    [TestProtocol unregister];
-}
-
-TEST(_WKDownload, RedirectedSubframeLoadConvertedToDownload)
-{
-    [TestProtocol registerWithScheme:@"http"];
-
-    RetainPtr navigationDelegate = adoptNS([[ConvertResponseToDownloadNavigationDelegate alloc] init]);
-    RetainPtr downloadDelegate = adoptNS([[RedirectedDownloadDelegate alloc] init]);
-
-    RetainPtr webView = adoptNS([[WKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600)]);
-    [webView setNavigationDelegate:navigationDelegate.get()];
-    [[[webView configuration] processPool] _setDownloadDelegate:downloadDelegate.get()];
-
-    expectedOriginatingWebView = webView.get();
-    expectedUserInitiatedState = false;
-    isDone = false;
-    redirectCount = 0;
-    hasReceivedResponse = false;
-    [webView loadHTMLString:@"<body><iframe src='http://redirect/?redirect/?pass'></iframe></body>" baseURL:nil];
-    TestWebKitAPI::Util::run(&isDone);
-    EXPECT_EQ(0U, redirectCount);
-
-    [TestProtocol unregister];
-}
-
-TEST(_WKDownload, RedirectedSubframeLoadConvertedToDownloadWithSiteIsolation)
-{
-    [TestProtocol registerWithScheme:@"http"];
-
-    RetainPtr navigationDelegate = adoptNS([[ConvertResponseToDownloadNavigationDelegate alloc] init]);
-    RetainPtr downloadDelegate = adoptNS([[RedirectedDownloadDelegate alloc] init]);
-
-    RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
-    TestWebKitAPI::enableSiteIsolation(configuration.get());
-    TestWebKitAPI::setFeatureEnabled(configuration.get(), @"SiteIsolationSharedProcessEnabled", false);
-
-    RetainPtr webView = adoptNS([[WKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:configuration.get()]);
-    [webView setNavigationDelegate:navigationDelegate.get()];
-    [[[webView configuration] processPool] _setDownloadDelegate:downloadDelegate.get()];
-
-    expectedOriginatingWebView = webView.get();
-    expectedUserInitiatedState = false;
-    isDone = false;
-    redirectCount = 0;
-    hasReceivedResponse = false;
-    [webView loadHTMLString:@"<body><iframe src='http://redirect/?redirect/?pass'></iframe></body>" baseURL:[NSURL URLWithString:@"http://pass/"]];
-    TestWebKitAPI::Util::run(&isDone);
-    EXPECT_EQ(0U, redirectCount);
-
-    [TestProtocol unregister];
-}
-
-static bool downloadHasDecidedDestination;
-
-@interface CancelDownloadWhileDecidingDestinationDelegate : NSObject <_WKDownloadDelegate>
-@end
-
-@implementation CancelDownloadWhileDecidingDestinationDelegate
-- (void)_downloadDidFinish:(_WKDownload *)download
-{
-    EXPECT_TRUE(false);
-    isDone = true;
-}
-
-- (void)_download:(_WKDownload *)download didFailWithError:(NSError *)error
-{
-    EXPECT_TRUE(false);
-    isDone = true;
-}
-
-- (void)_downloadDidCancel:(_WKDownload *)download
-{
-    isDone = true;
-}
-
-- (void)_download:(_WKDownload *)download decideDestinationWithSuggestedFilename:(NSString *)filename completionHandler:(void (^)(BOOL allowOverwrite, NSString *destination))completionHandler
-{
-    [download cancel];
-    TestWebKitAPI::Util::run(&isDone);
-    completionHandler(YES, @"/tmp/WebKitAPITest/_WKDownload");
-    downloadHasDecidedDestination = true;
-}
-@end
-
-TEST(_WKDownload, DownloadCanceledWhileDecidingDestination)
-{
-    [TestProtocol registerWithScheme:@"http"];
-
-    RetainPtr navigationDelegate = adoptNS([[DownloadNavigationDelegate alloc] init]);
-    RetainPtr downloadDelegate = adoptNS([[CancelDownloadWhileDecidingDestinationDelegate alloc] init]);
-
-    RetainPtr webView = adoptNS([[WKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600)]);
-    [webView setNavigationDelegate:navigationDelegate.get()];
-    [[[webView configuration] processPool] _setDownloadDelegate:downloadDelegate.get()];
-
-    isDone = false;
-    downloadHasDecidedDestination = false;
-    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"http://pass"]]];
-
-    TestWebKitAPI::Util::run(&downloadHasDecidedDestination);
-
-    [TestProtocol unregister];
-}
-
-@interface BlobWithUSDZExtensionDownloadDelegate : NSObject <_WKDownloadDelegate>
-@end
-
-@implementation BlobWithUSDZExtensionDownloadDelegate {
-    String _destinationPath;
-}
-
-- (void)_download:(_WKDownload *)download decideDestinationWithSuggestedFilename:(NSString *)filename completionHandler:(void (^)(BOOL allowOverwrite, NSString *destination))completionHandler
-{
-    EXPECT_TRUE([filename hasSuffix:@".usdz"]);
-
-    _destinationPath = FileSystem::createTemporaryFile(String { filename });
-    EXPECT_TRUE(!_destinationPath.isEmpty());
-
-    completionHandler(YES, _destinationPath.createNSString().get());
-}
-
-- (void)_downloadDidFinish:(_WKDownload *)download
-{
-    FileSystem::deleteFile(_destinationPath);
-    isDone = true;
-}
-
-@end
-
-TEST(_WKDownload, SystemPreviewUSDZBlobNaming)
-{
-    NSURL *originalURL = [NSBundle.test_resourcesBundle URLForResource:@"SystemPreviewBlobNaming" withExtension:@"html"];
-    runTest(adoptNS([[DownloadBlobURLNavigationDelegate alloc] init]).get(), adoptNS([[BlobWithUSDZExtensionDownloadDelegate alloc] init]).get(), originalURL);
-}
-
-@interface DownloadAttributeTestDelegate : NSObject <WKNavigationDelegate, _WKDownloadDelegate>
-@property (nonatomic, readonly) bool didFinishNavigation;
-@property (nonatomic, readonly) bool didStartProvisionalNavigation;
-@property (nonatomic, readonly) bool downloadDidStart;
-@property (nonatomic) WKNavigationActionPolicy navigationActionPolicy;
-@end
-
-@implementation DownloadAttributeTestDelegate
-
-- (instancetype)init
-{
-    if ((self = [super init]))
-        _navigationActionPolicy = WKNavigationActionPolicyAllow;
-
-    return self;
-}
-
-- (void)waitForDidFinishNavigation
-{
-    TestWebKitAPI::Util::run(&_didFinishNavigation);
-    _didStartProvisionalNavigation = false;
-    _didFinishNavigation = false;
-}
-
-- (void)waitForDownloadDidStart
-{
-    TestWebKitAPI::Util::run(&_downloadDidStart);
-}
-
-- (void)webView:(WKWebView *)webView didFinishNavigation:(WKNavigation *)navigation
-{
-    _didFinishNavigation = true;
-}
-
-- (void)webView:(WKWebView *)webView didStartProvisionalNavigation:(WKNavigation *)navigation
-{
-    _didStartProvisionalNavigation = true;
-}
-
-- (void)webView:(WKWebView *)webView decidePolicyForNavigationAction:(WKNavigationAction *)navigationAction decisionHandler:(void (^)(WKNavigationActionPolicy))decisionHandler
-{
-    decisionHandler(_navigationActionPolicy);
-}
-
-- (void)_downloadDidStart:(_WKDownload *)download
-{
-    _downloadDidStart = true;
-}
-
-@end
-
-TEST(_WKDownload, DownloadAttributeDoesNotStartDownloads)
-{
-    RetainPtr delegate = adoptNS([[DownloadAttributeTestDelegate alloc] init]);
-
-    RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
-    configuration.get()._allowTopNavigationToDataURLs = YES;
-    RetainPtr webView = adoptNS([[WKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:configuration.get()]);
-
-    [webView setNavigationDelegate:delegate.get()];
-    [webView configuration].processPool._downloadDelegate = delegate.get();
-
-    [webView loadHTMLString:@"<a id='link' href='data:,test' download>Click me!</a>" baseURL:nil];
-    [delegate waitForDidFinishNavigation];
-
-    [webView evaluateJavaScript:@"document.getElementById('link').click();" completionHandler:nil];
-    [delegate waitForDidFinishNavigation];
-    EXPECT_FALSE([delegate downloadDidStart]);
-}
-
-TEST(_WKDownload, StartDownloadWithDownloadAttribute)
-{
-    RetainPtr delegate = adoptNS([[DownloadAttributeTestDelegate alloc] init]);
-
-    RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
-    configuration.get()._allowTopNavigationToDataURLs = YES;
-    RetainPtr webView = adoptNS([[WKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:configuration.get()]);
-
-    [webView setNavigationDelegate:delegate.get()];
-    [webView configuration].processPool._downloadDelegate = delegate.get();
-
-    [webView loadHTMLString:@"<a id='link' href='data:,test' download>Click me!</a>" baseURL:nil];
-    [delegate waitForDidFinishNavigation];
-
-    [delegate setNavigationActionPolicy:_WKNavigationActionPolicyDownload];
-    [webView evaluateJavaScript:@"document.getElementById('link').click();" completionHandler:nil];
-    [delegate waitForDownloadDidStart];
-    EXPECT_FALSE([delegate didStartProvisionalNavigation]);
-}
-
-static bool didDownloadStart;
-
-@interface WaitUntilDownloadCanceledDelegate : NSObject <_WKDownloadDelegate>
-@end
-
-@implementation WaitUntilDownloadCanceledDelegate
-
-- (void)_downloadDidStart:(_WKDownload *)download
-{
-    didDownloadStart = true;
-    [download.originatingWebView _killWebContentProcessAndResetState];
-}
-
-- (void)_download:(_WKDownload *)download didFailWithError:(NSError *)error
-{
-    EXPECT_WK_STREQ(error.domain, NSURLErrorDomain);
-    EXPECT_EQ(error.code, NSURLErrorCancelled);
-    isDone = true;
-}
-
-@end
-
-TEST(_WKDownload, CrashAfterDownloadDidFinishWhenDownloadProxyHoldsTheLastRefOnWebProcessPool)
-{
-    RetainPtr navigationDelegate = adoptNS([[DownloadNavigationDelegate alloc] init]);
-    RetainPtr downloadDelegate = adoptNS([[WaitUntilDownloadCanceledDelegate alloc] init]);
-    WeakObjCPtr<WKProcessPool> processPool;
-    @autoreleasepool {
-        RetainPtr<WKWebView> webView = adoptNS([[WKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600)]);
-        [webView setNavigationDelegate:navigationDelegate.get()];
-        processPool = [webView configuration].processPool;
-        [webView configuration].processPool._downloadDelegate = downloadDelegate.get();
-        [webView loadRequest:[NSURLRequest requestWithURL:sourceURL]];
-
-        didDownloadStart = false;
-        TestWebKitAPI::Util::run(&didDownloadStart);
-    }
-
-    isDone = false;
-    TestWebKitAPI::Util::run(&isDone);
-    EXPECT_NULL(processPool.get());
-}
-
 static bool receivedData;
 static RetainPtr<NSString> destination;
 
-@interface DownloadMonitorTestDelegate : NSObject <_WKDownloadDelegate>
+@interface DownloadMonitorTestDelegate : TestDownloadDelegate
 - (void)waitForDidFail;
 - (void)stopWaitingForDidFail;
 @end
@@ -851,16 +85,29 @@ static RetainPtr<NSString> destination;
     bool didFail;
 }
 
-- (void)_downloadDidStart:(_WKDownload *)download
+- (instancetype)init
 {
-    didDownloadStart = true;
-}
+    if (!(self = [super init]))
+        return nil;
 
-- (void)_download:(_WKDownload *)download didFailWithError:(NSError *)error
-{
-    EXPECT_WK_STREQ(error.domain, NSURLErrorDomain);
-    EXPECT_EQ(error.code, NSURLErrorCancelled);
-    didFail = true;
+    self.navigationResponseDidBecomeDownload = ^(WKWebView *, WKNavigationResponse *, WKDownload *download) {
+        download.delegate = self;
+    };
+    self.navigationActionDidBecomeDownload = ^(WKWebView *, WKNavigationAction *, WKDownload *download) {
+        download.delegate = self;
+    };
+    self.decideDestinationUsingResponse = ^(WKDownload *, NSURLResponse *, NSString *filename, void (^completionHandler)(NSURL *)) {
+        EXPECT_WK_STREQ(filename, "filename.dat");
+        destination = [NSTemporaryDirectory() stringByAppendingPathComponent:filename];
+        receivedData = true;
+        completionHandler([NSURL fileURLWithPath:destination.get()]);
+    };
+    self.didFailWithError = ^(WKDownload *, NSError *error, NSData *) {
+        EXPECT_WK_STREQ(error.domain, NSURLErrorDomain);
+        EXPECT_EQ(error.code, NSURLErrorCancelled);
+        didFail = true;
+    };
+    return self;
 }
 
 - (void)waitForDidFail
@@ -874,18 +121,6 @@ static RetainPtr<NSString> destination;
 {
     EXPECT_FALSE(didFail);
     didFail = true;
-}
-
-- (void)_download:(_WKDownload *)download decideDestinationWithSuggestedFilename:(NSString *)filename completionHandler:(void (^)(BOOL allowOverwrite, NSString *destination))completionHandler
-{
-    EXPECT_TRUE([filename isEqualToString:@"filename.dat"]);
-    destination = [NSTemporaryDirectory() stringByAppendingPathComponent:filename];
-    completionHandler(YES, destination.get());
-}
-
-- (void)_download:(_WKDownload *)download didReceiveData:(uint64_t)length
-{
-    receivedData = true;
 }
 
 @end
@@ -916,21 +151,17 @@ static RetainPtr<DownloadMonitorTestDelegate> monitorDelegate()
 
 RetainPtr<WKWebView> webViewWithDownloadMonitorSpeedMultiplier(size_t multiplier)
 {
-    static RetainPtr navigationDelegate = adoptNS([DownloadNavigationDelegate new]);
-    RetainPtr processPoolConfiguration = adoptNS([_WKProcessPoolConfiguration new]);
-    RetainPtr processPool = adoptNS([[WKProcessPool alloc] _initWithConfiguration:processPoolConfiguration.get()]);
     RetainPtr dataStoreConfiguration = adoptNS([_WKWebsiteDataStoreConfiguration new]);
     [dataStoreConfiguration setTestSpeedMultiplier:multiplier];
     RetainPtr webViewConfiguration = adoptNS([WKWebViewConfiguration new]);
     [webViewConfiguration setWebsiteDataStore:adoptNS([[WKWebsiteDataStore alloc] _initWithConfiguration:dataStoreConfiguration.get()]).get()];
     RetainPtr webView = adoptNS([[WKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:webViewConfiguration.get()]);
-    [webView setNavigationDelegate:navigationDelegate.get()];
-    [webView configuration].processPool._downloadDelegate = monitorDelegate().get();
+    [webView setNavigationDelegate:monitorDelegate().get()];
     return webView;
 }
 
 enum class AppReturnsToForeground : bool { No, Yes };
-    
+
 void downloadAtRate(double desiredKbps, unsigned speedMultiplier, AppReturnsToForeground returnToForeground = AppReturnsToForeground::No)
 {
     HTTPServer server([=](const Connection& connection) {
@@ -944,7 +175,7 @@ void downloadAtRate(double desiredKbps, unsigned speedMultiplier, AppReturnsToFo
             });
         });
     });
-    
+
     auto webView = webViewWithDownloadMonitorSpeedMultiplier(speedMultiplier);
     [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:[NSString stringWithFormat:@"http://127.0.0.1:%d/", server.port()]]]];
     receivedData = false;
@@ -957,13 +188,13 @@ void downloadAtRate(double desiredKbps, unsigned speedMultiplier, AppReturnsToFo
     [[NSFileManager defaultManager] removeItemAtURL:[NSURL fileURLWithPath:destination.get() isDirectory:NO] error:nil];
 }
 
-TEST(_WKDownload, DownloadMonitorCancel)
+TEST(WKDownload, DownloadMonitorCancel)
 {
     downloadAtRate(0.5, 120); // Should cancel in ~0.5 seconds
     downloadAtRate(1.5, 120); // Should cancel in ~2.5 seconds
 }
 
-TEST(_WKDownload, DISABLED_DownloadMonitorSurvive)
+TEST(WKDownload, DISABLED_DownloadMonitorSurvive)
 {
     __block BOOL timeoutReached = NO;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 2.5 * NSEC_PER_SEC), mainDispatchQueueSingleton(), ^{
@@ -979,9 +210,9 @@ TEST(_WKDownload, DISABLED_DownloadMonitorSurvive)
 
 // FIXME when rdar://129011312 is resolved.
 #if PLATFORM(IOS)
-TEST(_WKDownload, DISABLED_DownloadMonitorReturnToForeground)
+TEST(WKDownload, DISABLED_DownloadMonitorReturnToForeground)
 #else
-TEST(_WKDownload, DownloadMonitorReturnToForeground)
+TEST(WKDownload, DownloadMonitorReturnToForeground)
 #endif
 {
     __block BOOL timeoutReached = NO;
@@ -995,7 +226,7 @@ TEST(_WKDownload, DownloadMonitorReturnToForeground)
 
 } // namespace TestWebKitAPI
 
-@interface TestDownloadNavigationResponseFromMemoryCacheDelegate : NSObject <WKNavigationDelegate, _WKDownloadDelegate>
+@interface TestDownloadNavigationResponseFromMemoryCacheDelegate : TestDownloadDelegate
 @property (nonatomic) WKNavigationResponsePolicy responsePolicy;
 @property (nonatomic, readonly) BOOL didFailProvisionalNavigation;
 @property (nonatomic, readonly) BOOL didFinishNavigation;
@@ -1003,6 +234,27 @@ TEST(_WKDownload, DownloadMonitorReturnToForeground)
 @end
 
 @implementation TestDownloadNavigationResponseFromMemoryCacheDelegate
+
+- (instancetype)init
+{
+    if (!(self = [super init]))
+        return nil;
+
+    self.navigationResponseDidBecomeDownload = ^(WKWebView *, WKNavigationResponse *, WKDownload *download) {
+        download.delegate = self;
+        _didStartDownload = YES;
+        if (_didFailProvisionalNavigation || _didFinishNavigation)
+            isDone = true;
+    };
+    self.decidePolicyForNavigationResponse = ^(WKNavigationResponse *, void (^decisionHandler)(WKNavigationResponsePolicy)) {
+        decisionHandler(_responsePolicy);
+    };
+    // The test only checks that a download starts, so decline to pick a destination (which cancels it).
+    self.decideDestinationUsingResponse = ^(WKDownload *, NSURLResponse *, NSString *, void (^completionHandler)(NSURL *)) {
+        completionHandler(nil);
+    };
+    return self;
+}
 
 - (void)webView:(WKWebView *)webView didStartProvisionalNavigation:(WKNavigation *)navigation
 {
@@ -1029,18 +281,6 @@ TEST(_WKDownload, DownloadMonitorReturnToForeground)
         isDone = true;
 }
 
-- (void)_downloadDidStart:(_WKDownload *)download
-{
-    _didStartDownload = YES;
-    if (_didFailProvisionalNavigation || _didFinishNavigation)
-        isDone = true;
-}
-
-- (void)webView:(WKWebView *)webView decidePolicyForNavigationResponse:(WKNavigationResponse *)navigationResponse decisionHandler:(void (^)(WKNavigationResponsePolicy))decisionHandler
-{
-    decisionHandler(_responsePolicy);
-}
-
 @end
 
 TEST(WebKit, DownloadNavigationResponseFromMemoryCache)
@@ -1051,7 +291,6 @@ TEST(WebKit, DownloadNavigationResponseFromMemoryCache)
     RetainPtr delegate = adoptNS([[TestDownloadNavigationResponseFromMemoryCacheDelegate alloc] init]);
     RetainPtr webView = adoptNS([[WKWebView alloc] init]);
     [webView setNavigationDelegate:delegate.get()];
-    [webView configuration].processPool._downloadDelegate = delegate.get();
 
     NSURL *firstURL = [NSURL URLWithString:@"http://bundle-file/simple.html"];
     [delegate setResponsePolicy:WKNavigationResponsePolicyAllow];
@@ -1601,73 +840,6 @@ TEST(WKDownload, ResumeDataRecordsPrivacyInfo)
     RetainPtr url = dynamic_objc_cast<NSString>([info objectForKey:@"WKDownloadURL"]);
     EXPECT_NOT_NULL(url.get());
     EXPECT_TRUE([url hasPrefix:@"http://127.0.0.1:"]);
-}
-
-@interface DownloadTestSchemeDelegate : NSObject <WKNavigationDelegate>
-@end
-
-@implementation DownloadTestSchemeDelegate
-- (void)webView:(WKWebView *)webView decidePolicyForNavigationResponse:(WKNavigationResponse *)navigationResponse decisionHandler:(void (^)(WKNavigationResponsePolicy))decisionHandler
-{
-    if ([navigationResponse.response.URL.absoluteString hasSuffix:@"/download"])
-        decisionHandler(WKNavigationResponsePolicyDownload);
-    else
-        decisionHandler(WKNavigationResponsePolicyAllow);
-}
-@end
-
-@interface DownloadSecurityOriginDelegate : NSObject <_WKDownloadDelegate>
-@end
-
-@implementation DownloadSecurityOriginDelegate {
-@public
-    uint16_t _serverPort;
-    WKWebView *_webView;
-}
-
-- (void)_downloadDidStart:(_WKDownload *)download
-{
-    EXPECT_TRUE([download.originatingFrame.securityOrigin.protocol isEqualToString:@"http"]);
-    EXPECT_TRUE([download.originatingFrame.securityOrigin.host isEqualToString:@"127.0.0.1"]);
-    EXPECT_EQ(download.originatingFrame.securityOrigin.port, _serverPort);
-    EXPECT_FALSE(download.originatingFrame.mainFrame);
-    EXPECT_EQ(download.originatingFrame.webView, _webView);
-    isDone = true;
-}
-
-@end
-
-static constexpr auto documentText = R"DOCDOCDOC(
-<script>
-function loaded()
-{
-    document.getElementById("thelink").click();
-}
-</script>
-<body onload="loaded();">
-<a id="thelink" href="download">Click me</a>
-</body>
-)DOCDOCDOC"_s;
-
-TEST(_WKDownload, SubframeSecurityOrigin)
-{
-    RetainPtr navigationDelegate = adoptNS([[DownloadTestSchemeDelegate alloc] init]);
-    RetainPtr downloadDelegate = adoptNS([[DownloadSecurityOriginDelegate alloc] init]);
-
-    RetainPtr webView = adoptNS([[WKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600)]);
-    [webView setNavigationDelegate:navigationDelegate.get()];
-    [[[webView configuration] processPool] _setDownloadDelegate:downloadDelegate.get()];
-
-    TestWebKitAPI::HTTPServer server({
-        { "/page"_s, { documentText } },
-        { "/download"_s, { documentText } },
-    });
-    downloadDelegate->_serverPort = server.port();
-    downloadDelegate->_webView = webView.get();
-
-    isDone = false;
-    [webView loadHTMLString:[NSString stringWithFormat:@"<body><iframe src='http://127.0.0.1:%d/page'></iframe></body>", server.port()] baseURL:nil];
-    TestWebKitAPI::Util::run(&isDone);
 }
 
 @interface DownloadAttributeAllowedSchemeHandler : NSObject <WKURLSchemeHandler>
@@ -3592,46 +2764,6 @@ TEST(WKDownload, DecideAfterRedirect)
     [webView setNavigationDelegate:navigationDelegate.get()];
     [webView loadRequest:request.get()];
     [downloadDelegate waitForDownloadDidFinish];
-    checkFileContents(expectedDownloadFile.get(), "hi"_s);
-    EXPECT_TRUE(receivedInitialNavigationAction);
-}
-
-TEST(WKDownload, DecideAfterRedirectLegacyDownloadSPI)
-{
-    HTTPServer server { {
-        { "/"_s, { 301, { { "Location"_s, "/redirectTarget"_s } } } },
-        { "/redirectTarget"_s, { "hi"_s } },
-    } };
-    RetainPtr request = server.request();
-    RetainPtr redirectedRequest = server.request("/redirectTarget"_s);
-    RetainPtr webView = adoptNS([WKWebView new]);
-    RetainPtr navigationDelegate = adoptNS([TestNavigationDelegate new]);
-    RetainPtr expectedDownloadFile = tempFileThatDoesNotExist();
-
-    RetainPtr downloadDelegate = adoptNS([TestLegacyDownloadDelegate new]);
-    downloadDelegate.get().decideDestinationWithSuggestedFilename = ^(_WKDownload *, NSString *suggestedFilename, void (^completionHandler)(BOOL, NSString *)) {
-        completionHandler(YES, expectedDownloadFile.get().path);
-    };
-    downloadDelegate.get().didReceiveResponse = ^(_WKDownload *, NSURLResponse *response) {
-        EXPECT_WK_STREQ(response.URL.absoluteString, redirectedRequest.get().URL.absoluteString);
-    };
-    __block bool didFinishDownload { false };
-    downloadDelegate.get().downloadDidFinish = ^(_WKDownload *) {
-        didFinishDownload = true;
-    };
-
-    __block bool receivedInitialNavigationAction { false };
-    navigationDelegate.get().decidePolicyForNavigationAction = ^(WKNavigationAction *action, void (^completionHandler)(WKNavigationActionPolicy)) {
-        if ([action.request.URL isEqual:request.get().URL]) {
-            receivedInitialNavigationAction = true;
-            return completionHandler(WKNavigationActionPolicyAllow);
-        }
-        return completionHandler(WKNavigationActionPolicyDownload);
-    };
-    webView.get().configuration.processPool._downloadDelegate = downloadDelegate.get();
-    [webView setNavigationDelegate:navigationDelegate.get()];
-    [webView loadRequest:request.get()];
-    Util::run(&didFinishDownload);
     checkFileContents(expectedDownloadFile.get(), "hi"_s);
     EXPECT_TRUE(receivedInitialNavigationAction);
 }

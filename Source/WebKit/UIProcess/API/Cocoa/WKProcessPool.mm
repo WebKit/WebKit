@@ -31,7 +31,6 @@
 #import "Connection.h"
 #import "DownloadManager.h"
 #import "GPUProcessProxy.h"
-#import "LegacyDownloadClient.h"
 #import "Logging.h"
 #import "NetworkProcessProxy.h"
 #import "ProcessTerminationReason.h"
@@ -50,8 +49,6 @@
 #import "WebProcessPool.h"
 #import "_WKAutomationDelegate.h"
 #import "_WKAutomationSessionInternal.h"
-#import "_WKDownloadDelegate.h"
-#import "_WKDownloadInternal.h"
 #import "_WKProcessPoolConfigurationInternal.h"
 #import <WebCore/CertificateInfo.h>
 #import <WebCore/PluginData.h>
@@ -88,7 +85,6 @@ ALLOW_DEPRECATED_DECLARATIONS_END
 ALLOW_DEPRECATED_IMPLEMENTATIONS_BEGIN
 @implementation WKProcessPool {
     WeakObjCPtr<id <_WKAutomationDelegate>> _automationDelegate;
-    WeakObjCPtr<id <_WKDownloadDelegate>> _downloadDelegate;
 
     RetainPtr<_WKAutomationSession> _automationSession;
 #if PLATFORM(IOS_FAMILY)
@@ -320,17 +316,6 @@ ALLOW_DEPRECATED_IMPLEMENTATIONS_END
 }
 
 #endif
-
-- (id <_WKDownloadDelegate>)_downloadDelegate
-{
-    return _downloadDelegate.getAutoreleased();
-}
-
-- (void)_setDownloadDelegate:(id <_WKDownloadDelegate>)downloadDelegate
-{
-    _downloadDelegate = downloadDelegate;
-    protect(*_processPool)->setLegacyDownloadClient(adoptRef(*new WebKit::LegacyDownloadClient(downloadDelegate)));
-}
 
 - (id <_WKAutomationDelegate>)_automationDelegate
 {

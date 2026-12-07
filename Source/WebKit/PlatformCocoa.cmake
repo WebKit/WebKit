@@ -1728,8 +1728,6 @@ list(APPEND WebKit_PRIVATE_FRAMEWORK_HEADERS
     UIProcess/API/Cocoa/_WKContextMenuElementInfo.h
     UIProcess/API/Cocoa/_WKCustomHeaderFields.h
     UIProcess/API/Cocoa/_WKDiagnosticLoggingDelegate.h
-    UIProcess/API/Cocoa/_WKDownload.h
-    UIProcess/API/Cocoa/_WKDownloadDelegate.h
     UIProcess/API/Cocoa/_WKElementAction.h
     UIProcess/API/Cocoa/_WKErrorRecoveryAttempting.h
     UIProcess/API/Cocoa/_WKExperimentalFeature.h
@@ -1964,7 +1962,6 @@ list(APPEND WebKit_PRIVATE_HEADERS
     UIProcess/API/Cocoa/_WKContextMenuElementInfoInternal.h
     UIProcess/API/Cocoa/_WKCustomHeaderFieldsInternal.h
     UIProcess/API/Cocoa/_WKDataTaskInternal.h
-    UIProcess/API/Cocoa/_WKDownloadInternal.h
     UIProcess/API/Cocoa/_WKElementActionInternal.h
     UIProcess/API/Cocoa/_WKFeatureInternal.h
     UIProcess/API/Cocoa/_WKFrameTreeNodeInternal.h

@@ -374,8 +374,6 @@ list(APPEND WebKit_PRIVATE_FRAMEWORK_HEADERS
     UIProcess/API/Cocoa/_WKDataTask.h
     UIProcess/API/Cocoa/_WKDataTaskDelegate.h
     UIProcess/API/Cocoa/_WKDiagnosticLoggingDelegate.h
-    UIProcess/API/Cocoa/_WKDownload.h
-    UIProcess/API/Cocoa/_WKDownloadDelegate.h
     UIProcess/API/Cocoa/_WKElementAction.h
     UIProcess/API/Cocoa/_WKErrorRecoveryAttempting.h
     UIProcess/API/Cocoa/_WKExperimentalFeature.h
@@ -615,7 +613,6 @@ set(_webkit_ios_headers
     UIProcess/Cocoa/GlobalFindInPageState.h
     UIProcess/Cocoa/IconLoadingDelegate.h
     UIProcess/Cocoa/LegacyCustomProtocolManagerClient.h
-    UIProcess/Cocoa/LegacyDownloadClient.h
     UIProcess/Cocoa/LegacyWebArchiveCallbackAggregator.h
     UIProcess/Cocoa/MediaUtilities.h
     UIProcess/Cocoa/NavigationState.h
