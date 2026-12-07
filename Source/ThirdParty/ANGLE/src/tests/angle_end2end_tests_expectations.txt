@@ -2763,14 +2763,10 @@
 42266907 WGPU : DeviceCapabilitiesTest.LimitsOfKnownDevice/* = SKIP
 42267100 AST WGPU : GLSLTest.MaxVaryingVec4_TwoBuiltins/* = SKIP
 42267100 AST WGPU : GLSLTest.MaxVaryingVec4_ThreeBuiltins/* = SKIP
-42267100 WGPU : GLSLTest.MaxVaryingVec3Array/* = SKIP
-42267100 WGPU : GLSLTest.MaxVaryingVec3ArrayAndOneFloatArray/* = SKIP
-42267100 WGPU : GLSLTest.MaxVaryingVec2Arrays/* = SKIP
 42267100 WGPU : GLSLTest.VerifyMaxVertexUniformVectorsWithSamplers/* = SKIP
 42267100 WGPU : GLSLTest.VerifyMaxFragmentUniformVectorsWithSamplers/* = SKIP
 42267100 WGPU : GLSLTest.ArrayOfStructContainingArrayOfSamplers/* = SKIP
 42267100 AST WGPU : GLSLTest.RenderTrisWithPointCoord/* = SKIP
-42267100 WGPU : GLSLTest.VaryingMatrixArray/* = SKIP
 42267100 AST WGPU : GLSLTest.InactiveVaryingInVertexActiveInFragment/* = SKIP
 42267100 WGPU : GLSLTest.StructsWithSamplersAsFunctionArgWithPrototype/* = SKIP
 42267100 WGPU : GLSLTest.ArrayOfStructsWithSamplersAsFunctionArg/* = SKIP
@@ -2874,8 +2870,6 @@
 // Draws with a disabled vertex attribute array, whose current value is unimplemented.
 42266907 WGPU : ViewportTest.Overflow/* = SKIP
 42266907 AST WGPU : WebGLGLSLTest.MaxVaryingVec4PlusPointCoord/* = SKIP
-42266907 AST WGPU : WebGLGLSLTest.MaxPlusOneVaryingVec3Array/* = SKIP
-42266907 AST WGPU : WebGLGLSLTest.MaxVaryingVec3ArrayAndMaxPlusOneFloatArray/* = SKIP
 42266907 WGPU : WebGLCompatibilityTest.DrawElementsBufferOutOfBoundsInIndexBuffer/* = SKIP
 42266907 WGPU : WebGLCompatibilityTest.DrawElementsBufferOutOfBoundsInVertexBuffer/* = SKIP
 42266907 WGPU : WebGLCompatibilityTest.DrawElementsOffsetRestriction/* = SKIP

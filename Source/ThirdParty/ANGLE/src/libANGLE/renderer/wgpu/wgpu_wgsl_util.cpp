@@ -132,6 +132,12 @@ std::string WgslReplaceMarkers(const std::string &shaderSource,
     return newSource;
 }
 
+int ShaderVarLocationCount(GLenum varType, unsigned int arraySize)
+{
+    const int elementCount = arraySize ? static_cast<int>(arraySize) : 1;
+    return elementCount * (gl::IsMatrixType(varType) ? gl::VariableColumnCount(varType) : 1);
+}
+
 void AddShaderVarLocation(std::map<std::string, int> &varNameToLocation,
                           std::string varName,
                           int &startLoc,
@@ -150,7 +156,11 @@ void AddShaderVarLocation(std::map<std::string, int> &varNameToLocation,
     if (arraySize)
     {
         // TODO(anglebug.com/42267100): need to support arrays (of scalars, vectors, and matrices).
-        UNIMPLEMENTED();
+        for (unsigned int i = 0; i < arraySize; i++)
+        {
+            AddShaderVarLocation(varNameToLocation, varName + "_elem" + std::to_string(i), startLoc,
+                                 varType, 0);
+        }
         return;
     }
 
@@ -223,7 +233,9 @@ std::string WgslAssignLocationsAndSamplerBindings(const gl::ProgramExecutable &e
                 // Increment `currLockMarker` to keep locations in sync with the WGSL source
                 // generated for the other shader stage, which will also have incremented
                 // `currLocMarker` when seeing this variable.
-                currLocMarker++;
+                currLocMarker += ShaderVarLocationCount(
+                    otherShaderVar->type,
+                    otherShaderVar->isArray() ? otherShaderVar->getBasicTypeElementCount() : 0u);
             }
         }
     }
