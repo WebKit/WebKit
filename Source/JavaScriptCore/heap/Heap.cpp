@@ -751,6 +751,37 @@ void Heap::reconcileWeakReferencesInParallel()
         }));
 }
 
+// Drop the old buffers of strings no stack refers to. No GCOwnedDataScope can be reading them, and every compiler
+// thread is suspended at a safepoint, so none holds one. A large batch is a long run of free() calls, so the
+// marking helpers share it.
+void Heap::destroyRetainedStringsInParallel()
+{
+    auto& strings = m_possiblyAccessedStringsFromConcurrentThreadsOrGCOwnedDataScope;
+    if (!strings.isEmpty()) {
+        std::atomic<size_t> nextIndex { 0 };
+        m_collector->runFunctionInParallel(
+            [&](SlotVisitor&) {
+                constexpr size_t chunkSize = 256;
+                size_t size = strings.size();
+                for (;;) {
+                    size_t begin = nextIndex.fetch_add(chunkSize, std::memory_order_relaxed);
+                    if (begin >= size)
+                        return;
+                    size_t end = std::min(begin + chunkSize, size);
+                    for (size_t i = begin; i < end; ++i) {
+                        auto& entry = strings[i];
+                        if (!m_stringsFoundOnStack.contains(entry.first))
+                            entry.second = String();
+                    }
+                }
+            });
+        strings.removeAllMatching([](const auto& entry) {
+            return entry.second.isNull();
+        });
+    }
+    m_stringsFoundOnStack.clear();
+}
+
 // Weak reference reconciliation: settle every untraced pointer against the liveness that
 // marking just established. Must run after marking, because isMarked() only means "dead"
 // once the closure is complete, and before sweeping, because a dying referent may still
@@ -1781,13 +1812,6 @@ void Heap::runCollectionEpilogue()
     if (auto* cache = vm().stringSplitCache())
         cache->clear();
     vm().jsonCache().clearJSStrings();
-
-    // Drop the old buffers of strings no stack refers to. No GCOwnedDataScope can be reading them, and a
-    // compiler thread that read one has since stopped at a safepoint, so it no longer holds it.
-    m_possiblyAccessedStringsFromConcurrentThreadsOrGCOwnedDataScope.removeAllMatching([&](const auto& iter) {
-        return !m_stringsFoundOnStack.contains(iter.first);
-    });
-    m_stringsFoundOnStack.clear();
 
     vm().immutableButterflyToStringCache.clear();
     

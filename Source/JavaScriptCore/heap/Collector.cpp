@@ -783,6 +783,7 @@ void Collector::endCollectionInEachHeap(GCConductor conn)
         assertIsConductorWithWorldStopped(conn);
         heap.reconcileCodeBlockOwnDataInParallel();
         heap.reconcileWeakReferencesInParallel();
+        heap.destroyRetainedStringsInParallel();
     });
 
     // Stop dispatching helpers first, so that one which returns below is not handed this client again.
