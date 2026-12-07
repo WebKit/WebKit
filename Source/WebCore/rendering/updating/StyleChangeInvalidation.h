@@ -45,6 +45,7 @@ public:
     void update();
 
 private:
+    void notifyAccessibilityOfInertOrVisibilityChange();
     void notifyTextManipulationController();
     void invalidateRenderingDependentRegions();
 #if !PLATFORM(IOS_FAMILY)

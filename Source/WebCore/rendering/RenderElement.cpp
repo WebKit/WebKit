@@ -955,19 +955,6 @@ void RenderElement::styleWillChange(Style::Difference diff, const Style::Compute
                     lineLayout->styleWillChange(*this, newStyle, diff);
             }
         }
-        // If our z-index changes value or our visibility changes,
-        // we need to dirty our stacking context's z-order list.
-        bool visibilityChanged = Style::effectiveVisibility(style()) != Style::effectiveVisibility(newStyle)
-            || style().usedZIndex() != newStyle.usedZIndex();
-
-        bool inertChanged = style().effectiveInert() != newStyle.effectiveInert();
-
-        if (visibilityChanged || inertChanged) {
-            Ref document = this->document();
-            if (CheckedPtr cache = document->existingAXObjectCache())
-                cache->onInertOrVisibilityChange(*this);
-        }
-
         // Keep layer hierarchy visibility bits up to date if visibility or skipped content state changes.
         if (Style::effectiveVisibility(style()) != Style::effectiveVisibility(newStyle)) {
             if (auto* layer = enclosingLayer())
