@@ -370,7 +370,9 @@ static FunctionAllowlist& ensureGlobalJITAllowlist()
 
 static inline bool shouldJIT(CodeBlock* codeBlock)
 {
-    if (!Options::bytecodeRangeToJITCompile().isInRange(codeBlock->instructionsSize())
+    unsigned instructionsSize = codeBlock->instructionsSize();
+    if (!WTF::isValidCapacityForVector<MacroAssembler::Label>(instructionsSize)
+        || !Options::bytecodeRangeToJITCompile().isInRange(instructionsSize)
         || !ensureGlobalJITAllowlist().contains(codeBlock))
         return false;
 
