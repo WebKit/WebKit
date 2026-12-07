@@ -26,10 +26,10 @@ EXPECTED (MediaSource.isTypeSupported('video/webm; codecs="vp09.00.41.08.01.01.0
 
 Test valid profiles:
 EXPECTED (MediaSource.isTypeSupported('video/webm; codecs="vp09.00.41.08"') == 'true') OK
+EXPECTED (MediaSource.isTypeSupported('video/webm; codecs="vp09.01.41.08"') == 'true') OK
 EXPECTED (MediaSource.isTypeSupported('video/webm; codecs="vp09.02.41.08"') == 'true') OK
+EXPECTED (MediaSource.isTypeSupported('video/webm; codecs="vp09.03.41.08"') == 'true') OK
 Test invalid profiles:
-EXPECTED (MediaSource.isTypeSupported('video/webm; codecs="vp09.01.41.08"') == 'false') OK
-EXPECTED (MediaSource.isTypeSupported('video/webm; codecs="vp09.03.41.08"') == 'false') OK
 EXPECTED (MediaSource.isTypeSupported('video/webm; codecs="vp09.04.41.08"') == 'false') OK
 
 Test valid levels:
@@ -62,10 +62,10 @@ EXPECTED (MediaSource.isTypeSupported('video/webm; codecs="vp09.00.41.14"') == '
 Test valid chromaSubsampling:
 EXPECTED (MediaSource.isTypeSupported('video/webm; codecs="vp09.02.10.10.00.09.16.09.01"') == 'true') OK
 EXPECTED (MediaSource.isTypeSupported('video/webm; codecs="vp09.02.10.10.01.09.16.09.01"') == 'true') OK
+EXPECTED (MediaSource.isTypeSupported('video/webm; codecs="vp09.02.10.10.02.09.16.09.01"') == 'true') OK
+EXPECTED (MediaSource.isTypeSupported('video/webm; codecs="vp09.02.10.10.03.09.16.09.01"') == 'true') OK
 
 Test invalid chromaSubsampling:
-EXPECTED (MediaSource.isTypeSupported('video/webm; codecs="vp09.02.10.10.02.09.16.09.01"') == 'false') OK
-EXPECTED (MediaSource.isTypeSupported('video/webm; codecs="vp09.02.10.10.03.09.16.09.01"') == 'false') OK
 EXPECTED (MediaSource.isTypeSupported('video/webm; codecs="vp09.02.10.10.04.09.16.09.01"') == 'false') OK
 
 Test valid colorPrimaries:

@@ -57,16 +57,15 @@
         testExpectedMediaCapabilitiesInfo('info', {supported: true, powerEfficient: false, smooth: false});
 
         consoleWrite('');
-        consoleWrite('Test unsupported codec configurations.');
-        consoleWrite('Profiles 1 and 3 should be unsupported.');
+        consoleWrite('Profiles 1 and 3 are supported.');
         run("promise = navigator.mediaCapabilities.decodingInfo({ type: 'media-source', video: { contentType: 'video/mp4; codecs=\"vp09.01.41.08\"', height: 1080, bitrate: 800000, width: 3180, framerate: 30 }});");
         info = await shouldResolve(promise);
-        testExpectedMediaCapabilitiesInfo('info', {supported: false, powerEfficient: false, smooth: false});
+        testExpectedMediaCapabilitiesInfo('info', {supported: true, powerEfficient: false, smooth: true});
 
         consoleWrite('');
         run("promise = navigator.mediaCapabilities.decodingInfo({ type: 'media-source', video: { contentType: 'video/mp4; codecs=\"vp09.03.41.08\"', height: 1080, bitrate: 800000, width: 3180, framerate: 30 }});");
         info = await shouldResolve(promise);
-        testExpectedMediaCapabilitiesInfo('info', {supported: false, powerEfficient: false, smooth: false});
+        testExpectedMediaCapabilitiesInfo('info', {supported: true, powerEfficient: false, smooth: true});
 
         consoleWrite('');
         consoleWrite('Pixel depths above 10 are unsupported.');
@@ -76,16 +75,16 @@
         testExpectedMediaCapabilitiesInfo('info', {supported: false, powerEfficient: false, smooth: false});
 
         consoleWrite('');
-        consoleWrite('Chroma subsampling 422 or 444 are unsupported.');
+        consoleWrite('Chroma subsampling 422 or 444 is supported.');
 
         run("promise = navigator.mediaCapabilities.decodingInfo({ type: 'media-source', video: { contentType: 'video/mp4; codecs=\"vp09.00.41.08.02.01.01.01.01\"', height: 1080, bitrate: 800000, width: 3180, framerate: 60 }});");
         info = await shouldResolve(promise);
-        testExpectedMediaCapabilitiesInfo('info', {supported: false, powerEfficient: false, smooth: false});
+        testExpectedMediaCapabilitiesInfo('info', {supported: true, powerEfficient: false, smooth: false});
 
         consoleWrite('');
         run("promise = navigator.mediaCapabilities.decodingInfo({ type: 'media-source', video: { contentType: 'video/mp4; codecs=\"vp09.00.41.08.03.01.01.01.01\"', height: 1080, bitrate: 800000, width: 3180, framerate: 60 }});");
         info = await shouldResolve(promise);
-        testExpectedMediaCapabilitiesInfo('info', {supported: false, powerEfficient: false, smooth: false});
+        testExpectedMediaCapabilitiesInfo('info', {supported: true, powerEfficient: false, smooth: false});
 
         consoleWrite('');
         consoleWrite('Test that SW VP9 decoder is not supported on battery power when screen is not 4k resolution');

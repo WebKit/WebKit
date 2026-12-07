@@ -262,15 +262,6 @@ static bool isVP9CodecConfigurationRecordSupported(const VPCodecConfigurationRec
     if (!isVP9DecoderAvailable())
         return false;
 
-    // HW & SW VP9 Decoders support Profile 0 & 2:
-    if (codecConfiguration.profile && codecConfiguration.profile != 2)
-        return false;
-
-    // HW & SW VP9 Decoders support only 420 chroma subsampling:
-    if (codecConfiguration.chromaSubsampling > VPConfigurationChromaSubsampling::Subsampling_420_Colocated)
-        return false;
-
-    // HW & SW VP9 Decoders support 8 or 10 bit color:
     if (codecConfiguration.bitDepth > 10)
         return false;
 
@@ -360,7 +351,7 @@ std::optional<PlatformMediaCapabilitiesInfo> validateVPParameters(const VPCodecC
         if (*videoConfiguration.colorGamut == PlatformMediaCapabilitiesColorGamut::Rec2020 && codecConfiguration.colorPrimaries != 9)
             return std::nullopt;
     }
-    return computeVPParameters(videoConfiguration, vp9HardwareDecoderAvailable());
+    return computeVPParameters(videoConfiguration, vp9HardwareDecoderAvailable(), codecConfiguration.chromaSubsampling);
 }
 
 bool isVPSoftwareDecoderSmooth(const PlatformMediaCapabilitiesVideoConfiguration& videoConfiguration)
@@ -374,11 +365,18 @@ bool isVPSoftwareDecoderSmooth(const PlatformMediaCapabilitiesVideoConfiguration
     return true;
 }
 
-std::optional<PlatformMediaCapabilitiesInfo> computeVPParameters(const PlatformMediaCapabilitiesVideoConfiguration& videoConfiguration, bool vp9HardwareDecoderAvailable)
+std::optional<PlatformMediaCapabilitiesInfo> computeVPParameters(const PlatformMediaCapabilitiesVideoConfiguration& videoConfiguration, bool vp9HardwareDecoderAvailable, uint8_t chromaSubsampling)
 {
     PlatformMediaCapabilitiesInfo info;
 
     if (vp9HardwareDecoderAvailable) {
+        // The hardware decoders only decode 4:2:0; other subsamplings are decoded in software.
+        if (chromaSubsampling > VPConfigurationChromaSubsampling::Subsampling_420_Colocated) {
+            info.supported = true;
+            info.smooth = isVPSoftwareDecoderSmooth(videoConfiguration);
+            return info;
+        }
+
         // HW VP9 Decoder does not support alpha channel:
         if (videoConfiguration.alphaChannel && *videoConfiguration.alphaChannel)
             return std::nullopt;

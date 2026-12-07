@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>VP9 profile 1 and 3 webm files are supported</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+</head>
+<body>
+<script>
+// Clips: ffmpeg -f lavfi -i "color=c=red:s=128x128:d=0.2:r=25,drawbox=x=64:y=0:w=64:h=64:color=blue:t=fill,drawbox=x=0:y=64:w=64:h=64:color=lime:t=fill,drawbox=x=64:y=64:w=64:h=64:color=yellow:t=fill,format=FORMAT" -c:v libvpx-vp9 -profile:v PROFILE -lossless 1 -pix_fmt FORMAT -colorspace bt709 -color_primaries bt709 -color_trc bt709 -color_range tv test-vp9-NAME-128x128.webm
+// with FORMAT and PROFILE yuv422p and 1, yuv444p and 1, yuv422p10le and 3, yuv444p10le and 3.
+const clips = [
+    { description: "4:2:2 8-bit", codec: "vp09.01.10.08.02.01.01.01.00", file: "resources/test-vp9-yuv422p-128x128.webm" },
+    { description: "4:4:4 8-bit", codec: "vp09.01.10.08.03.01.01.01.00", file: "resources/test-vp9-yuv444p-128x128.webm" },
+    { description: "4:2:2 10-bit", codec: "vp09.03.10.10.02.01.01.01.00", file: "resources/test-vp9-yuv422p10-128x128.webm" },
+    { description: "4:4:4 10-bit", codec: "vp09.03.10.10.03.01.01.01.00", file: "resources/test-vp9-yuv444p10-128x128.webm" },
+];
+
+const quadrants = [
+    { name: "top-left", x: 0.25, y: 0.25, color: [255, 0, 0] },
+    { name: "top-right", x: 0.75, y: 0.25, color: [0, 0, 255] },
+    { name: "bottom-left", x: 0.25, y: 0.75, color: [0, 255, 0] },
+    { name: "bottom-right", x: 0.75, y: 0.75, color: [255, 255, 0] },
+];
+
+const MediaSourceType = self.MediaSource ?? self.ManagedMediaSource;
+
+for (const { description, codec, file } of clips) {
+    const contentType = `video/webm; codecs="${codec}"`;
+
+    promise_test(async () => {
+        assert_true(MediaSourceType.isTypeSupported(contentType), "isTypeSupported");
+        assert_not_equals(document.createElement("video").canPlayType(contentType), "", "canPlayType");
+        const info = await navigator.mediaCapabilities.decodingInfo({ type: "media-source", video: { contentType, width: 128, height: 128, bitrate: 100000, framerate: 25 } });
+        assert_true(info.supported, "decodingInfo");
+    }, `VP9 ${description} (${codec}) is reported as supported`);
+
+    promise_test(async test => {
+        const video = document.createElement("video");
+        document.body.appendChild(video);
+        test.add_cleanup(() => video.remove());
+
+        const mediaSource = new MediaSourceType();
+        if (MediaSourceType !== self.MediaSource)
+            video.disableRemotePlayback = true;
+        const sourceOpen = new Promise(resolve => mediaSource.addEventListener("sourceopen", resolve, { once: true }));
+        video.src = URL.createObjectURL(mediaSource);
+        await sourceOpen;
+
+        const sourceBuffer = mediaSource.addSourceBuffer(contentType);
+        const data = await (await fetch(file)).arrayBuffer();
+        sourceBuffer.appendBuffer(data);
+        await new Promise(resolve => sourceBuffer.addEventListener("updateend", resolve, { once: true }));
+        mediaSource.endOfStream();
+
+        video.currentTime = 0.04;
+        await new Promise(resolve => video.addEventListener("seeked", resolve, { once: true }));
+
+        const canvas = document.createElement("canvas");
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        const context = canvas.getContext("2d");
+        context.drawImage(video, 0, 0);
+
+        for (const { name, x, y, color } of quadrants) {
+            const pixel = context.getImageData(Math.floor(canvas.width * x), Math.floor(canvas.height * y), 1, 1).data;
+            assert_array_approx_equals(Array.from(pixel.slice(0, 3)), color, 20, name);
+        }
+    }, `VP9 ${description} (${codec}) plays with MSE and renders the correct colors`);
+}
+</script>
+</body>
+</html>

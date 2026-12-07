@@ -585,6 +585,12 @@ std::optional<PlatformMediaCapabilitiesDecodingInfo> LibWebRTCProvider::videoDec
         info.powerEfficient = false;
         info.smooth = isVPSoftwareDecoderSmooth(configuration);
     } else if (containerType == "video/vp9"_s) {
+        // The WebRTC decoder factory only offers VP9 profiles 0 and 2.
+        auto profileId = mimeType->parameter("profile-id"_s);
+        if (!profileId.isEmpty() && profileId != "0"_s && profileId != "2"_s) {
+            info.supported = false;
+            return { info };
+        }
         auto decodingInfo = computeVPParameters(configuration);
         if (decodingInfo && !decodingInfo->supported && isSupportingVP9HardwareDecoder()) {
             info.supported = false;

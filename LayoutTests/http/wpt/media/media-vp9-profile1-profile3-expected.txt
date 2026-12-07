@@ -1,0 +1,10 @@
+
+PASS VP9 4:2:2 8-bit (vp09.01.10.08.02.01.01.01.00) is reported as supported
+PASS VP9 4:2:2 8-bit (vp09.01.10.08.02.01.01.01.00) plays with MSE and renders the correct colors
+PASS VP9 4:4:4 8-bit (vp09.01.10.08.03.01.01.01.00) is reported as supported
+PASS VP9 4:4:4 8-bit (vp09.01.10.08.03.01.01.01.00) plays with MSE and renders the correct colors
+PASS VP9 4:2:2 10-bit (vp09.03.10.10.02.01.01.01.00) is reported as supported
+PASS VP9 4:2:2 10-bit (vp09.03.10.10.02.01.01.01.00) plays with MSE and renders the correct colors
+PASS VP9 4:4:4 10-bit (vp09.03.10.10.03.01.01.01.00) is reported as supported
+PASS VP9 4:4:4 10-bit (vp09.03.10.10.03.01.01.01.00) plays with MSE and renders the correct colors
+

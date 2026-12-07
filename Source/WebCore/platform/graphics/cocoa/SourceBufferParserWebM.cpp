@@ -1098,6 +1098,11 @@ WebMParser::ConsumeFrameDataResult WebMParser::VideoTrackData::consumeFrameData(
             return Skip(&reader, bytesRemaining);
 
         if (m_headerParser.key()) {
+            // FIXME: Support 12-bit, which libvpx decodes but libwebrtc's VP9 decoder doesn't output. 4:4:0 can't be described by vpcC.
+            if (m_headerParser.bit_depth() > 10 || (!m_headerParser.subsampling_x() && m_headerParser.subsampling_y())) {
+                PARSER_LOG_ERROR_IF_POSSIBLE("Unsupported VP9 bitstream: bit depth ", m_headerParser.bit_depth(), ", subsampling ", m_headerParser.subsampling_x(), ", ", m_headerParser.subsampling_y());
+                return Status(Status::Code(ErrorCode::UnsupportedVideoCodec));
+            }
             isKey = true;
             setFormatDescription(createVideoInfoFromVP9HeaderParser(m_headerParser, track().video.value()));
         }

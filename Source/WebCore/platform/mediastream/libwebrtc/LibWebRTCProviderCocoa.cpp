@@ -95,7 +95,7 @@ std::unique_ptr<webrtc::VideoEncoderFactory> LibWebRTCProviderCocoa::createEncod
 
 std::optional<PlatformMediaCapabilitiesInfo> LibWebRTCProviderCocoa::computeVPParameters(const PlatformMediaCapabilitiesVideoConfiguration& configuration)
 {
-    return WebCore::computeVPParameters(configuration, isSupportingVP9HardwareDecoder());
+    return WebCore::computeVPParameters(configuration, isSupportingVP9HardwareDecoder(), VPConfigurationChromaSubsampling::Subsampling_420_Colocated);
 }
 
 bool LibWebRTCProviderCocoa::isVPSoftwareDecoderSmooth(const PlatformMediaCapabilitiesVideoConfiguration& configuration)

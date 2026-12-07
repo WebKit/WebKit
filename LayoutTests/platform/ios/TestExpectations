@@ -5027,6 +5027,7 @@ storage/indexeddb/modern/deleteindex-4-private.html [ Pass Crash ]
 # No VP9 HW decoder on simulator and VP9 only allowed on battery powered device if HW is present.
 media/vp9.html [ Skip ]
 media/media-vp9-yuv422p10.html [ Skip ]
+http/wpt/media/media-vp9-profile1-profile3.html [ Skip ]
 
 # Requires specific encoder behavior.
 http/wpt/webcodecs/encoder-task-failing.html [ Failure ]
