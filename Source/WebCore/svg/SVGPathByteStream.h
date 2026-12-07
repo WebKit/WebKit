@@ -23,21 +23,13 @@
 #include <WebCore/Path.h>
 #include <WebCore/SVGPathUtilities.h>
 #include <WebCore/SVGPropertyTraits.h>
+#include <wtf/NeverDestroyed.h>
+#include <wtf/ThreadSafeRefCounted.h>
 #include <wtf/Vector.h>
-#include <wtf/WeakPtr.h>
-
-namespace WebCore {
-class SVGPathByteStream;
-}
-
-namespace WTF {
-template<typename T> struct IsDeprecatedWeakRefSmartPointerException;
-template<> struct IsDeprecatedWeakRefSmartPointerException<WebCore::SVGPathByteStream> : std::true_type { };
-}
 
 namespace WebCore {
 
-class SVGPathByteStream final : public CanMakeSingleThreadWeakPtr<SVGPathByteStream> {
+class SVGPathByteStream final {
     WTF_MAKE_TZONE_ALLOCATED(SVGPathByteStream);
 public:
     class Data final : public ThreadSafeRefCounted<Data> {
@@ -138,14 +130,12 @@ public:
     }
 
     SVGPathByteStream(const SVGPathByteStream& other)
-        : CanMakeSingleThreadWeakPtr<SVGPathByteStream>()
-        , m_data(other.m_data)
+        : m_data(other.m_data)
     {
     }
 
     SVGPathByteStream(SVGPathByteStream&& other)
-        : CanMakeSingleThreadWeakPtr<SVGPathByteStream>()
-        , m_data(std::exchange(other.m_data, Data::empty()))
+        : m_data(std::exchange(other.m_data, Data::empty()))
     {
     }
 
@@ -200,8 +190,6 @@ public:
     void clear() { m_data = Data::empty(); }
     bool isEmpty() const { return m_data->isEmpty(); }
     unsigned size() const { return m_data->size(); }
-    // Making empty for now instead of sharing Vectors.
-    void shrinkToFit() { }
 
     std::optional<Path> cachedPath() const
     {

@@ -33,7 +33,14 @@ class SVGPathByteStreamBuilder final : public SVGPathConsumer {
     WTF_MAKE_TZONE_ALLOCATED(SVGPathByteStreamBuilder);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGPathByteStreamBuilder);
 public:
-    SVGPathByteStreamBuilder(SVGPathByteStream&);
+    SVGPathByteStreamBuilder() = default;
+
+    SVGPathByteStream takeByteStream()
+    {
+        if (m_bytes.isEmpty())
+            return { };
+        return SVGPathByteStream { std::exchange(m_bytes, { }) };
+    }
 
 private:
     void incrementPathSegmentCount() final { }
@@ -56,16 +63,16 @@ private:
     template<typename DataType>
     void writeType(const DataType& data)
     {
-        m_byteStream->append(asByteSpan(data));
+        m_bytes.append(asByteSpan(data));
     }
 
     void writeSegmentType(SVGPathSegType type)
     {
         static_assert(std::is_same_v<std::underlying_type_t<SVGPathSegType>, uint8_t>);
-        m_byteStream->append(std::to_underlying(type));
+        m_bytes.append(std::to_underlying(type));
     }
 
-    SingleThreadWeakRef<SVGPathByteStream> m_byteStream;
+    SVGPathByteStream::Data::Bytes m_bytes;
 };
 
 } // namespace WebCore

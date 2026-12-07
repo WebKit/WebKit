@@ -44,9 +44,9 @@ bool SVGPathParser::parse(SVGPathSource& source, SVGPathConsumer& consumer, Path
 
 bool SVGPathParser::parseToByteStream(SVGPathSource& source, SVGPathByteStream& byteStream, PathParsingMode mode, bool checkForInitialMoveTo)
 {
-    auto builder = makeUniqueRef<SVGPathByteStreamBuilder>(byteStream);
+    auto builder = makeUniqueRef<SVGPathByteStreamBuilder>();
     auto result = parse(source, builder, mode, checkForInitialMoveTo);
-    byteStream.shrinkToFit();
+    byteStream = builder->takeByteStream();
     return result;
 }
 

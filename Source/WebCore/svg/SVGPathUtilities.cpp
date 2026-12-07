@@ -130,11 +130,13 @@ bool buildAnimatedSVGPathByteStream(const SVGPathByteStream& fromStream, const S
     if (toStream.isEmpty())
         return true;
 
-    auto builder = makeUniqueRef<SVGPathByteStreamBuilder>(result);
+    auto builder = makeUniqueRef<SVGPathByteStreamBuilder>();
 
     auto fromSource = makeUniqueRef<SVGPathByteStreamSource>(fromStream);
     auto toSource = makeUniqueRef<SVGPathByteStreamSource>(toStream);
-    return SVGPathBlender::blendAnimatedPath(fromSource, toSource, builder, progress);
+    bool success = SVGPathBlender::blendAnimatedPath(fromSource, toSource, builder, progress);
+    result = builder->takeByteStream();
+    return success;
 }
 
 bool addToSVGPathByteStream(SVGPathByteStream& streamToAppendTo, const SVGPathByteStream& byStream, unsigned repeatCount)
@@ -143,15 +145,15 @@ bool addToSVGPathByteStream(SVGPathByteStream& streamToAppendTo, const SVGPathBy
     if (streamToAppendTo.isEmpty() || byStream.isEmpty())
         return true;
 
-    // builder is the destination of blending fromSource and bySource. The stream of builder
-    // (i.e. streamToAppendTo) has to be cleared before calling addAnimatedPath.
-    auto builder = makeUniqueRef<SVGPathByteStreamBuilder>(streamToAppendTo);
+    auto builder = makeUniqueRef<SVGPathByteStreamBuilder>();
 
     SVGPathByteStream fromStreamCopy = WTF::move(streamToAppendTo);
 
     auto fromSource = makeUniqueRef<SVGPathByteStreamSource>(fromStreamCopy);
     auto bySource = makeUniqueRef<SVGPathByteStreamSource>(byStream);
-    return SVGPathBlender::addAnimatedPath(fromSource, bySource, builder, repeatCount);
+    bool success = SVGPathBlender::addAnimatedPath(fromSource, bySource, builder, repeatCount);
+    streamToAppendTo = builder->takeByteStream();
+    return success;
 }
 
 unsigned getSVGPathSegAtLengthFromSVGPathByteStream(const SVGPathByteStream& stream, float length)
@@ -197,11 +199,10 @@ FloatPoint getPointAtLengthOfSVGPathByteStream(const SVGPathByteStream& stream, 
 
 std::optional<SVGPathByteStream> convertSVGPathByteStreamToAbsoluteCoordinates(const SVGPathByteStream& stream)
 {
-    SVGPathByteStream result;
     if (stream.isEmpty())
-        return result;
+        return SVGPathByteStream { };
 
-    auto builder = makeUniqueRef<SVGPathByteStreamBuilder>(result);
+    auto builder = makeUniqueRef<SVGPathByteStreamBuilder>();
     auto converter = makeUniqueRef<SVGPathAbsoluteConverter>(builder);
 
     auto source = makeUniqueRef<SVGPathByteStreamSource>(stream);
@@ -209,7 +210,7 @@ std::optional<SVGPathByteStream> convertSVGPathByteStreamToAbsoluteCoordinates(c
     if (!SVGPathParser::parse(source, converter, UnalteredParsing, false))
         return std::nullopt;
 
-    return result;
+    return builder->takeByteStream();
 }
 
 }
