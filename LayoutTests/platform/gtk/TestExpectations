@@ -519,6 +519,16 @@ webkit.org/b/252878 [ Debug ] inspector/debugger/breakpoints/resolved-dump-each-
 webkit.org/b/252878 webaudio/audioworket-out-of-memory.html [ Pass Failure ]
 webkit.org/b/309202 webaudio/audiomix-bufferingpolicy.html [ Pass Timeout Crash ]
 
+# More encoding flakes
+webkit.org/b/334003 imported/w3c/web-platform-tests/encoding/legacy-mb-korean/euc-kr/euckr-decode-cseuckr.html?1001-2000 [ Pass Timeout Failure ]
+webkit.org/b/334003 imported/w3c/web-platform-tests/encoding/legacy-mb-korean/euc-kr/euckr-decode-csksc56011987.html?5001-6000 [ Pass Timeout Failure ]
+webkit.org/b/334003 imported/w3c/web-platform-tests/encoding/legacy-mb-korean/euc-kr/euckr-decode-iso-ir-149.html?2001-3000 [ Pass Timeout Failure ]
+webkit.org/b/334003 imported/w3c/web-platform-tests/encoding/legacy-mb-korean/euc-kr/euckr-decode.html?11001-12000 [ Pass Timeout Failure ]
+webkit.org/b/334003 imported/w3c/web-platform-tests/encoding/legacy-mb-tchinese/big5/big5-decode-csbig5.html?1001-2000 [ Pass Timeout Failure ]
+webkit.org/b/334003 imported/w3c/web-platform-tests/encoding/legacy-mb-korean/euc-kr/euckr-decode-windows-949.html?10001-11000 [ Pass Timeout Failure ]
+webkit.org/b/334003 imported/w3c/web-platform-tests/encoding/legacy-mb-tchinese/big5/big5-decode-big5-hkscs.html?13001-14000 [ Pass Timeout Failure ]
+webkit.org/b/334003 imported/w3c/web-platform-tests/encoding/legacy-mb-tchinese/big5/big5-decode-big5-hkscs.html?7001-8000 [ Pass Timeout Failure ]
+
 webkit.org/b/318781 media/media-fragments [ Failure Pass ]
 
 # Uncomment when webkit.org/b/267992 is fixed
@@ -1192,7 +1202,7 @@ webkit.org/b/320354 compositing/backgrounds/fixed-background-on-descendant.html 
 imported/w3c/web-platform-tests/svg/painting/reftests/marker-path-001.svg [ ImageOnlyFailure ]
 
 webkit.org/b/321278 imported/w3c/web-platform-tests/css/CSS2/tables/table-anonymous-objects-214.html [ ImageOnlyFailure Pass ]
-webkit.org/b/321451 [ Debug ] inspector/unit-tests/debouncer.html [ Failure Pass ]
+webkit.org/b/321451 inspector/unit-tests/debouncer.html [ Failure Pass ]
 
 webkit.org/b/321789 animations/no-style-recalc-during-accelerated-animation.html [ Failure Pass ]
 

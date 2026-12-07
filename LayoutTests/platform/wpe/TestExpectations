@@ -1105,7 +1105,7 @@ webkit.org/b/317975 [ x86_64 ] fast/dom/HTMLImageElement/sizes/image-sizes-js-in
 webkit.org/b/320351 [ x86_64 ] fast/forms/range/range-set-value-repaint.html [ ImageOnlyFailure Pass ]
 
 webkit.org/b/320650 [ Debug ] editing/execCommand/insert-unordered-list-after-DOMNodeRemoved.html [ Timeout Pass ]
-webkit.org/b/320651 [ Debug ] svg/animations/animate-to-low-prio-frozen.html [ Failure Pass ]
+webkit.org/b/320651 svg/animations/animate-to-low-prio-frozen.html [ Failure Pass ]
 webkit.org/b/320652 [ Debug ] imported/w3c/web-platform-tests/css/selectors/invalidation/is-pseudo-containing-sibling-relationship-in-has.html [ Failure Pass ]
 
 webkit.org/b/321279 accessibility/text-alternative-calculation-from-unrendered-table.html [ Crash Pass ]
@@ -1156,8 +1156,6 @@ webkit.org/b/323783 [ x86_64 ] webrtc/vp8-then-h264-gpu-process-crash.html [ Fai
 
 webkit.org/b/324337 [ arm64 ] http/tests/navigation/javascriptlink-frames.html [ Failure Pass ]
 
-webkit.org/b/322642 imported/w3c/web-platform-tests/webaudio/the-audio-api/the-audioworklet-interface/audioworkletprocessor-unconnected-outputs.https.window.html [ Failure Pass ]
-
 webkit.org/b/324979 imported/w3c/web-platform-tests/web-locks/held.https.any.sharedworker.html [ Failure Pass ]
 webkit.org/b/324979 imported/w3c/web-platform-tests/web-locks/idlharness.https.any.sharedworker.html [ Failure Pass ]
 webkit.org/b/324979 imported/w3c/web-platform-tests/web-locks/ifAvailable.https.any.sharedworker.html [ Failure Pass ]
@@ -1198,8 +1196,8 @@ webkit.org/b/322632 [ Release ] inspector/dom-debugger/dom-breakpoint-attribute-
 webkit.org/b/322632 [ Release ] inspector/dom-debugger/dom-breakpoint-node-removed-ancestor.html [ Pass Crash ]
 webkit.org/b/322632 [ Release ] inspector/dom-debugger/dom-breakpoint-node-removed-direct.html [ Pass Crash ]
 webkit.org/b/326559 [ Release ] inspector/dom-debugger/dom-breakpoint-subtree-modified-add.html [ Pass Crash ]
-webkit.org/b/328195 [ Debug ] inspector/unit-tests/debouncer.html [ Failure Pass ]
-webkit.org/b/328195 [ Debug ] inspector/unit-tests/throttler.html [ Failure Pass ]
+webkit.org/b/328195 inspector/unit-tests/debouncer.html [ Failure Pass ]
+webkit.org/b/328195 inspector/unit-tests/throttler.html [ Failure Pass ]
 webkit.org/b/328195 inspector/worker/debugger-pause.html [ Failure Pass ]
 webkit.org/b/309202 webaudio/audiomix-bufferingpolicy.html [ Pass Timeout ]
 
@@ -1215,7 +1213,6 @@ webkit.org/b/328381 imported/w3c/web-platform-tests/svg/text/scripted/range-getb
 
 imported/w3c/web-platform-tests/svg/coordinate-systems/viewBox-fractional-valid.html [ ImageOnlyFailure ]
 
-webkit.org/b/329966 imported/w3c/web-platform-tests/webaudio/the-audio-api/the-mediaelementaudiosourcenode-interface/cors-check.https.html [ Crash Failure Pass Timeout ]
 webkit.org/b/329966 [ x86_64 ] imported/w3c/web-platform-tests/webaudio/the-audio-api/the-mediaelementaudiosourcenode-interface/no-cors.https.html [ Pass Timeout ]
 
 webkit.org/b/329968 [ arm64 ] media/track/texttrackcue/texttrackcue-adopt-node-display-tree-crash.html [ Pass Timeout ]
