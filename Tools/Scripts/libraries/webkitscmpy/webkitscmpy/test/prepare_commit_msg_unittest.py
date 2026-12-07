@@ -154,3 +154,18 @@ class TestGetBugsString(testing.PathTestCase):
                 bugspy_mocks.Radar():
             result = hook.get_bugs_string()
         self.assertEqual(result, 'Need the bug URL (OOPS!).\nInclude a Radar link (OOPS!).')
+
+    def test_bug_links_keep_branch_order(self):
+        hook = self._load_hook_module()
+        config = {
+            'bug': 'https://bugs.webkit.org/show_bug.cgi?id=1\nhttps://bugs.webkit.org/show_bug.cgi?id=2\nrdar://3\n',
+        }
+
+        def run(command, **kwargs):
+            if command[:2] == ['git', 'config']:
+                return MagicMock(stdout=config.get(command[-1].split('.')[-1], ''))
+            return MagicMock(stdout='eng/branch\n')
+
+        with patch.dict(os.environ, {}, clear=True), patch('subprocess.run', side_effect=run):
+            hook.set_env_variables_from_branch_config()
+            self.assertEqual(os.environ['COMMIT_MESSAGE_BUG'], 'https://bugs.webkit.org/show_bug.cgi?id=2\nrdar://3')
