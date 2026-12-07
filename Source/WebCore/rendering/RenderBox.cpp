@@ -462,10 +462,6 @@ void RenderBox::styleDidChange(Style::Difference diff, const Style::ComputedStyl
     }
 #endif
 
-    // Our opaqueness might have changed without triggering layout.
-    if (diff >= Style::DifferenceResult::Repaint && diff <= Style::DifferenceResult::RepaintLayer)
-        invalidateAncestorBackgroundObscurationStatus();
-
     bool isBodyRenderer = isBody();
 
     if (isDocElementRenderer || isBodyRenderer) {
