@@ -23,13 +23,17 @@
 
 from __future__ import annotations
 
+import base64
+import binascii
+import hashlib
+import json
 import re
 import sys
 from dataclasses import dataclass, field
 from decimal import Decimal
 from pathlib import Path
 from enum import Enum
-from typing import Any, Mapping, NamedTuple, Optional, Union
+from typing import Any, Iterator, Mapping, NamedTuple, Optional, Union
 
 if sys.version_info < (3, 11):
     from webkitapipy._vendor import tomli as tomllib
@@ -122,6 +126,98 @@ def _transform_wildcard_version(op: str, version: str) -> tuple[str, str]:
     # Major and minor components must be no more than two digits.
     new_version = min(new_version, Decimal('99.99'))
     return '<', f'{new_version:.2f}'
+
+
+def _encode_declaration(item: list[Any]) -> bytes:
+    return json.dumps(item, sort_keys=True, separators=(',', ':')).encode()
+
+
+def _canonical_declarations(spi: AllowedSPI
+                            ) -> Iterator[tuple[str, tuple[bytes, ...]]]:
+    '''
+    For each declaration in an allowlist entry, yield a human-readable label
+    and the canonical byte encodings that a guard may contain for it. The
+    first encoding is the declaration's own; any others are less specific
+    declarations that cover it. Conditions (`requires`, `requires-os`,
+    `requires-sdk`) are deliberately not part of the encoding.
+    '''
+    for sym in spi.symbols:
+        # Symbols are stored with their implicit leading underscore.
+        yield f'symbol "{sym[1:]}"', (_encode_declaration(['symbol', sym]),)
+    for cls in spi.classes:
+        yield f'class "{cls}"', (_encode_declaration(['class', cls]),)
+    for sel in spi.selectors:
+        encodings: tuple[bytes, ...] = (
+            _encode_declaration(['selector', sel.name, sel.class_]),)
+        if sel.class_ is not None:
+            # Narrowing a guarded selector from any class ("?") to a specific
+            # one is allowed, since it is sometimes needed to resolve
+            # ambiguities. Widening or changing the class is not.
+            encodings += (_encode_declaration(['selector', sel.name, None]),)
+        yield (f'selector "{sel.name}" (class "{sel.class_ or "?"}")',
+               encodings)
+    for decl in spi.swift_decls:
+        label = f'swift-decl "{decl.name}"'
+        if decl.extension:
+            label += f' (extension "{decl.extension}")'
+        yield label, (_encode_declaration([
+            'swift-decl', decl.name,
+            dict(decl.type_kinds) if decl.type_kinds else None,
+            decl.extension, decl.extension_base_depth]),)
+
+
+class _NoNewAdditionsGuard:
+    '''
+    A bloom filter over the declarations in an allowlist, stored in its
+    optional top-level `no-new-additions-guard` key. When present, every
+    declaration in the allowlist must be in the filter, so entries can be
+    removed but not added. This protects allowlists like the legacy ones, which
+    should only ever shrink.
+
+    This module intentionally provides no way to build a filter. New SPI usage
+    belongs in an allowlist without a guard, in a non-legacy entry with a
+    request bug. Changes to a guard are made out of band by the SPI audit
+    owners. See https://github.com/WebKit/WebKit/wiki/Using-SPI-on-Apple-platforms.
+
+    Format: base64 (whitespace ignored) of `[version][k][bit array]`. For
+    each of `k` hash functions `i`, a declaration's bit index is the first 8
+    bytes (big-endian) of SHA-256(DOMAIN + bytes([i]) + canonical declaration),
+    modulo the number of bits. Bit `n` is `1 << (n % 8)` of byte `n // 8`.
+    A guard is built from each declaration's own (first) canonical encoding.
+    '''
+    VERSION = 1
+    DOMAIN = b'webkitapipy-no-new-additions\0'
+
+    def __init__(self, k: int, bits: bytes):
+        self.k = k
+        self.bits = bits
+
+    @classmethod
+    def from_string(cls, value: str) -> _NoNewAdditionsGuard:
+        try:
+            raw = base64.b64decode(''.join(value.split()), validate=True)
+        except binascii.Error as error:
+            raise ValueError('no-new-additions-guard is not valid base64: '
+                             f'{error}') from error
+        if len(raw) < 3:
+            raise ValueError('no-new-additions-guard is too short')
+        version, k, bits = raw[0], raw[1], raw[2:]
+        if version != cls.VERSION:
+            raise ValueError('no-new-additions-guard has unsupported version '
+                             f'{version}')
+        if k == 0:
+            raise ValueError('no-new-additions-guard has no hash functions')
+        return cls(k, bits)
+
+    def __contains__(self, canonical: bytes) -> bool:
+        m = len(self.bits) * 8
+        for i in range(self.k):
+            digest = hashlib.sha256(self.DOMAIN + bytes([i]) + canonical).digest()
+            n = int.from_bytes(digest[:8], 'big') % m
+            if not self.bits[n // 8] & (1 << (n % 8)):
+                return False
+        return True
+
 
 @dataclass
 class AllowList:
@@ -235,9 +331,30 @@ class AllowList:
                                              f'at "{prev.bugs.request}".')
                         prevs[item] = allow
                 entries.append(allow)
+        guard_value = doc.pop('no-new-additions-guard', None)
         if doc:
             raise ValueError(f'Unrecognized items in allowlist: {doc.keys()}')
+        cls._check_no_new_additions(entries, guard_value)
         return cls(entries)
+
+    @staticmethod
+    def _check_no_new_additions(entries: list[AllowedSPI],
+                                guard_value: Any) -> None:
+        if guard_value is None:
+            return
+        if not isinstance(guard_value, str):
+            raise ValueError('no-new-additions-guard must be a string')
+        guard = _NoNewAdditionsGuard.from_string(guard_value)
+        missing = [label for entry in entries
+                   for label, encodings in _canonical_declarations(entry)
+                   if not any(encoding in guard for encoding in encodings)]
+        if missing:
+            raise ValueError(
+                'This allowlist has a no-new-additions-guard, but these '
+                'declarations are not in the guard:\n'
+                + ''.join(f'    {label}\n' for label in missing)
+                + 'Put new SPI usage in an allowlist without a guard, '
+                'using a non-legacy entry that has a "request" bug.')
 
     @classmethod
     def from_file(cls, config_file: Path) -> AllowList:
@@ -249,4 +366,7 @@ class AllowList:
             else:
                 error.add_note(f'{config_file}: error: decode failed"')
                 raise
-        return cls.from_dict(doc)
+        try:
+            return cls.from_dict(doc)
+        except ValueError as error:
+            raise ValueError(f'{config_file}: error: {error}') from error

@@ -1,5 +1,11 @@
 # Longstanding SPI used by WebGPU before we started auditing SPI use.
 # NEVER add to this list, only remove!
+#
+# Declarations cannot be added to this file without regenerating this guard
+# filter, which you should never do.
+no-new-additions-guard = '''
+AQ0KAAEJIAighA==
+'''
 
 [[legacy]]
 selectors = [
