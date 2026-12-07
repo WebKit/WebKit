@@ -299,14 +299,6 @@ void RenderBox::styleWillChange(Style::Difference diff, const Style::ComputedSty
     CheckedRef view = this->view();
     CheckedPtr oldStyle = hasInitializedStyle() ? &style() : nullptr;
     if (oldStyle) {
-        // The background of the root element or the body element could propagate up to
-        // the canvas. Issue full repaint, when our style changes substantially.
-        if (diff >= Style::DifferenceResult::Repaint && (isDocumentElementRenderer() || isBody())) {
-            view->repaintRootContents();
-            if (Style::hasEntirelyFixedBackground(oldStyle->backgroundLayers()) != Style::hasEntirelyFixedBackground(newStyle.backgroundLayers()))
-                protect(view->compositor())->rootLayerConfigurationChanged();
-        }
-        
         // When a layout hint happens and an object's position style changes, we have to do a layout
         // to dirty the render tree using the old position value now.
         if (diff == Style::DifferenceResult::Layout && parent() && oldStyle->position() != newStyle.position()) {
@@ -335,8 +327,7 @@ void RenderBox::styleWillChange(Style::Difference diff, const Style::ComputedSty
         };
         if (shouldRemoveFromBlockLists())
             removeFloatingOrOutOfFlowChildFromBlockLists();
-    } else if (isBody())
-        view->repaintRootContents();
+    }
 
     bool boxContributesSnapPositions = !newStyle.scrollSnapAlign().isNone();
     if (boxContributesSnapPositions || (oldStyle && !oldStyle->scrollSnapAlign().isNone())) {
