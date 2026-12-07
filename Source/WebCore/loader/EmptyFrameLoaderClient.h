@@ -78,7 +78,7 @@ private:
     NODELETE void dispatchDidFailLoading(DocumentLoader*, ResourceLoaderIdentifier, const ResourceError&) final;
     NODELETE bool dispatchDidLoadResourceFromMemoryCache(DocumentLoader*, const ResourceRequest&, const ResourceResponse&, int) final;
 
-    NODELETE void dispatchDidDispatchOnloadEvents() final;
+    NODELETE void dispatchDidDispatchOnloadEvents(DocumentWasOpenedByScript) final;
     NODELETE void dispatchDidReceiveServerRedirectForProvisionalLoad() final;
     NODELETE void dispatchDidCancelClientRedirect() final;
     void dispatchWillPerformClientRedirect(const URL&, double, WallTime, LockBackForwardList) final;

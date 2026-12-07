@@ -3623,9 +3623,9 @@ String FrameLoader::navigatorPlatform() const
     return String();
 }
 
-void FrameLoader::dispatchOnloadEvents()
+void FrameLoader::dispatchOnloadEvents(DocumentWasOpenedByScript documentWasOpenedByScript)
 {
-    m_client->dispatchDidDispatchOnloadEvents();
+    m_client->dispatchDidDispatchOnloadEvents(documentWasOpenedByScript);
 
     if (auto* documentLoader = this->documentLoader())
         documentLoader->dispatchOnloadEvents();

@@ -113,7 +113,7 @@ private:
     void dispatchWillChangeDocument(const URL& currentUrl, const URL& newUrl) final;
     void dispatchDidChangeCSPOriginsThatUpgradeInsecureNavigations(const HashSet<WebCore::SecurityOriginData>&) final;
 
-    void dispatchDidDispatchOnloadEvents() final;
+    void dispatchDidDispatchOnloadEvents(WebCore::DocumentWasOpenedByScript) final;
     void dispatchDidReceiveServerRedirectForProvisionalLoad() final;
     void dispatchDidChangeProvisionalURL() final;
     void dispatchDidCancelClientRedirect() final;

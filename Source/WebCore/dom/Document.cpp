@@ -4386,6 +4386,7 @@ void Document::implicitClose()
 
     RefPtr parser = scriptableDocumentParser();
     m_wellFormed = parser && parser->wellFormed();
+    auto wasOpenedByScript = parser && parser->wasCreatedByScript() ? DocumentWasOpenedByScript::Yes : DocumentWasOpenedByScript::No;
 
     // We have to clear the parser, in case someone document.write()s from the
     // onLoad event handler, as in Radar 3206524.
@@ -4426,7 +4427,7 @@ void Document::implicitClose()
         m_whenWindowLoadEventOrDestroyed();
 
     if (frame)
-        frame->loader().dispatchOnloadEvents();
+        frame->loader().dispatchOnloadEvents(wasOpenedByScript);
 
     // An event handler may have removed the frame
     frame = this->frame();

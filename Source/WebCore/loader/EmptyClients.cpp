@@ -824,7 +824,7 @@ bool EmptyFrameLoaderClient::dispatchDidLoadResourceFromMemoryCache(DocumentLoad
     return false;
 }
 
-void EmptyFrameLoaderClient::dispatchDidDispatchOnloadEvents()
+void EmptyFrameLoaderClient::dispatchDidDispatchOnloadEvents(DocumentWasOpenedByScript)
 {
 }
 

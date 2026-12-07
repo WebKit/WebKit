@@ -224,7 +224,7 @@
                 "expected": {"all": {"status": ["PASS"]}}
             },
             "test_add_event_handler_load": {
-                "expected": {"gtk": {"status": ["FAIL"], "bug": "webkit.org/b/288340"}, "wpe": {"status": ["PASS", "FAIL"], "bug": "webkit.org/b/288340"}}
+                "expected": {"gtk": {"status": ["FAIL"], "bug": "webkit.org/b/302058"}, "wpe": {"status": ["PASS", "FAIL"], "bug": "webkit.org/b/302058"}}
             },
             "test_add_event_handler_navigation_committed": {
                 "expected": {"wpe": {"status": ["FAIL"], "bug": "webkit.org/b/287934"}}
@@ -2745,22 +2745,18 @@
                 "expected": { "all": { "status": ["PASS"]}}
             },
             "test_document_write[None]": {
-                "expected": {"mac": {"status": ["TIMEOUT"], "note": "Fails on Mac, not investigated yet"}, "glib": {"status": ["FAIL"], "bug": "webkit.org/b/331469"}}
+                "expected": {"all": {"status": ["PASS"]}}
             },
             "test_document_write[sandbox_1]": {
-                "expected": {"mac": {"status": ["TIMEOUT"], "note": "Fails on Mac, not investigated yet"}, "glib": {"status": ["FAIL"], "bug": "webkit.org/b/331469"}}
+                "expected": {"all": {"status": ["PASS"]}}
             },
             "test_new_context_not_emitted[tab]": {
-                "expected": {"mac": {"status": ["PASS"]}}
+                "expected": {"glib": {"status": ["FAIL"], "bug": "webkit.org/b/302058"}}
             },
             "test_new_context_not_emitted[window]": {
-                "expected": {"mac": {"status": ["PASS"]}}
-            },
-            "test_subscribe": {
-                "expected": {"mac": {"status": ["PASS"]}}
+                "expected": {"glib": {"status": ["FAIL"], "bug": "webkit.org/b/302058"}}
             }
-        },
-        "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288340"}}
+        }
     },
     "imported/w3c/webdriver/tests/bidi/browsing_context/locate_nodes/context.py": {
         "subtests": {

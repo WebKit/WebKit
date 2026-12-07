@@ -3471,6 +3471,9 @@ private:
     void didSameDocumentNavigationForFrameViaJS(IPC::Connection&, SameDocumentNavigationType, IPC::Untrusted<URL>&&, NavigationActionData&&, const UserData&);
     void didChangeMainDocument(IPC::Connection&, WebCore::FrameIdentifier, std::optional<WebCore::NavigationIdentifier>);
     void didExplicitOpenForFrame(IPC::Connection&, WebCore::FrameIdentifier, IPC::Untrusted<URL>&&, String&& mimeType);
+#if ENABLE(WEBDRIVER_BIDI)
+    void didDispatchLoadEventAfterExplicitOpenForFrame(IPC::Connection&, WebCore::FrameIdentifier);
+#endif
 
     void didReceiveTitleForFrame(IPC::Connection&, WebCore::FrameIdentifier, String&&, const UserData&);
     NODELETE void didFirstLayoutForFrame(WebCore::FrameIdentifier, const UserData&);

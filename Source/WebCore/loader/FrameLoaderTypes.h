@@ -166,6 +166,7 @@ enum ShouldReplaceDocumentIfJavaScriptURL {
 };
 
 enum class IsMainResourceLoad : bool { No, Yes };
+enum class DocumentWasOpenedByScript : bool { No, Yes };
 enum class LockHistory : bool { No, Yes };
 enum class AbortOngoingNavigation : bool { No, Yes };
 enum class DeferCheckLoadComplete : bool { No, Yes };

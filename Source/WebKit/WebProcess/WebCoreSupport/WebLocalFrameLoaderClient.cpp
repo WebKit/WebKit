@@ -367,7 +367,7 @@ bool WebLocalFrameLoaderClient::dispatchDidLoadResourceFromMemoryCache(DocumentL
     return false;
 }
 
-void WebLocalFrameLoaderClient::dispatchDidDispatchOnloadEvents()
+void WebLocalFrameLoaderClient::dispatchDidDispatchOnloadEvents(DocumentWasOpenedByScript documentWasOpenedByScript)
 {
     RefPtr webPage = m_frame->page();
     if (!webPage)
@@ -375,6 +375,14 @@ void WebLocalFrameLoaderClient::dispatchDidDispatchOnloadEvents()
 
     // Notify the bundle client.
     webPage->injectedBundleLoaderClient().didHandleOnloadEventsForFrame(*webPage, m_frame);
+
+#if ENABLE(WEBDRIVER_BIDI)
+    // While the committed load is in progress, DidFinishLoadForFrame follows the load event and reports it.
+    if (documentWasOpenedByScript == DocumentWasOpenedByScript::Yes && m_localFrame->loader().state() != WebCore::FrameState::CommittedPage && webPage->isControlledByAutomation())
+        webPage->send(Messages::WebPageProxy::DidDispatchLoadEventAfterExplicitOpenForFrame(m_frame->frameID()));
+#else
+    UNUSED_PARAM(documentWasOpenedByScript);
+#endif
 }
 
 void WebLocalFrameLoaderClient::dispatchDidReceiveServerRedirectForProvisionalLoad()

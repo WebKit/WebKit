@@ -166,7 +166,7 @@ public:
     virtual void dispatchDidFailLoading(DocumentLoader*, ResourceLoaderIdentifier, const ResourceError&) = 0;
     virtual bool dispatchDidLoadResourceFromMemoryCache(DocumentLoader*, const ResourceRequest&, const ResourceResponse&, int length) = 0;
 
-    virtual void dispatchDidDispatchOnloadEvents() = 0;
+    virtual void dispatchDidDispatchOnloadEvents(DocumentWasOpenedByScript) = 0;
     virtual void dispatchDidReceiveServerRedirectForProvisionalLoad() = 0;
     virtual void dispatchDidChangeProvisionalURL() { }
     virtual void dispatchDidCancelClientRedirect() = 0;

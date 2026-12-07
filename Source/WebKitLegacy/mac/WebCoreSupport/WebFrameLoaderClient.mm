@@ -567,7 +567,7 @@ void WebFrameLoaderClient::dispatchDidFailLoading(WebCore::DocumentLoader* loade
     downcast<WebDocumentLoaderMac>(*loader).decreaseLoadCount(identifier);
 }
 
-void WebFrameLoaderClient::dispatchDidDispatchOnloadEvents()
+void WebFrameLoaderClient::dispatchDidDispatchOnloadEvents(WebCore::DocumentWasOpenedByScript)
 {
     RetainPtr webView = getWebView(m_webFrame.get());
     WebFrameLoadDelegateImplementationCache* implementations = WebViewGetFrameLoadDelegateImplementations(webView.get());

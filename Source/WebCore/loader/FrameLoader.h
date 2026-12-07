@@ -269,7 +269,7 @@ public:
 
     void receivedFirstData();
 
-    void dispatchOnloadEvents();
+    void dispatchOnloadEvents(DocumentWasOpenedByScript);
     String userAgent(const URL&) const;
     String navigatorPlatform() const;
 

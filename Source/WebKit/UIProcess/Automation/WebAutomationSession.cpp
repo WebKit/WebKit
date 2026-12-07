@@ -451,6 +451,7 @@ void WebAutomationSession::didDestroyFrame(FrameIdentifier frameID)
     // is still reachable.
     m_knownNodeReferences.remove(frameID);
 #if ENABLE(WEBDRIVER_BIDI)
+    m_documentNavigationPerFrame.remove(frameID);
     // A main frame's command outlives the frame when a cross-site navigation replaces it.
     auto isForDestroyedFrame = [&](const BidiPendingNavigation& pending) {
         return !pending.pageID && pending.frameID == frameID;
@@ -1836,7 +1837,8 @@ void WebAutomationSession::documentLoadedForFrame(const WebFrameProxy& frame, st
 {
 #if ENABLE(WEBDRIVER_BIDI)
     m_bidiProcessor->emitEventIfEnabled(BidiEventNames::BrowsingContext::DomContentLoaded, bidiSubscriptionScopeForFrame(frame), [&] {
-        m_bidiProcessor->browsingContextDomainNotifier().domContentLoaded(effectiveHandleForWebFrameProxy(frame), navigationIDToProtocolString(navigationID), std::trunc(timestamp.secondsSinceEpoch().milliseconds()), frame.url().string());
+        auto documentNavigationID = navigationID ? navigationID : navigationIDForDocumentInFrame(frame);
+        m_bidiProcessor->browsingContextDomainNotifier().domContentLoaded(effectiveHandleForWebFrameProxy(frame), navigationIDToProtocolString(documentNavigationID), std::trunc(timestamp.secondsSinceEpoch().milliseconds()), frame.url().string());
     });
 #endif
 
@@ -1918,6 +1920,8 @@ void WebAutomationSession::navigationStartedForFrame(const WebFrameProxy& frame,
 
 void WebAutomationSession::navigationCommittedForFrame(const WebFrameProxy& frame, std::optional<WebCore::NavigationIdentifier> navigationID)
 {
+    m_documentNavigationPerFrame.set(frame.frameID(), navigationID);
+
     auto frameHandle = effectiveHandleForWebFrameProxy(frame);
     m_bidiProcessor->emitEventIfEnabled(BidiEventNames::BrowsingContext::NavigationCommitted, bidiSubscriptionScopeForFrame(frame), [&] {
         m_bidiProcessor->browsingContextDomainNotifier().navigationCommitted(frameHandle, navigationIDToProtocolString(navigationID), bidiTimestampNow(), frame.url().string());
@@ -1944,6 +1948,18 @@ void WebAutomationSession::navigationCommittedForFrame(const WebFrameProxy& fram
             return shouldComplete;
         }, { });
     }
+}
+
+std::optional<WebCore::NavigationIdentifier> WebAutomationSession::navigationIDForDocumentInFrame(const WebFrameProxy& frame)
+{
+    return m_documentNavigationPerFrame.ensure(frame.frameID(), [] {
+        return WebCore::NavigationIdentifier::generate();
+    }).iterator->value.asOptional();
+}
+
+void WebAutomationSession::loadEventDispatchedAfterDocumentOpenForFrame(const WebFrameProxy& frame)
+{
+    loadCompletedForFrame(frame, navigationIDForDocumentInFrame(frame), WallTime::now());
 }
 
 void WebAutomationSession::navigationFailedForFrame(const WebFrameProxy& frame, std::optional<WebCore::NavigationIdentifier> navigationID)

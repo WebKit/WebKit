@@ -47,6 +47,7 @@
 #include <wtf/Forward.h>
 #include <wtf/HashSet.h>
 #include <wtf/ListHashSet.h>
+#include <wtf/Markable.h>
 #include <wtf/RefCounted.h>
 #include <wtf/RunLoop.h>
 #include <wtf/ThreadSafeRefCounted.h>
@@ -213,6 +214,8 @@ public:
     void reloadBrowsingContextForBidi(const Inspector::Protocol::Automation::BrowsingContextHandle&, const Inspector::Protocol::Automation::FrameHandle&, IgnoreCache, Inspector::Protocol::Automation::PageLoadStrategy, Seconds pageLoadTimeout, Inspector::CommandCallbackOf<String, String>&&);
     void navigationStartedForFrame(const WebFrameProxy&, std::optional<WebCore::NavigationIdentifier>);
     void navigationCommittedForFrame(const WebFrameProxy&, std::optional<WebCore::NavigationIdentifier>);
+    // The load event of a document that script reopened with document.open(), after its frame's load had ended.
+    void loadEventDispatchedAfterDocumentOpenForFrame(const WebFrameProxy&);
     void navigationFailedForFrame(const WebFrameProxy&, std::optional<WebCore::NavigationIdentifier>);
     void navigationAbortedForFrame(const WebFrameProxy&, std::optional<WebCore::NavigationIdentifier>);
     void fragmentNavigatedForFrame(const WebFrameProxy&, std::optional<WebCore::NavigationIdentifier>);
@@ -611,6 +614,12 @@ private:
     };
     Vector<Ref<BidiPendingNavigation>> m_bidiPendingNavigations;
     void recordNavigationIDForPendingBidiNavigation(const WebFrameProxy&, std::optional<WebCore::NavigationIdentifier>);
+
+    // The id of the navigation that created each frame's document, which is empty when the commit did not have one.
+    // A frame without an entry has its initial empty document, which no navigation created. It is given an id
+    // the first time one of its events needs one, so that domContentLoaded and load report the same id.
+    HashMap<WebCore::FrameIdentifier, Markable<WebCore::NavigationIdentifier>> m_documentNavigationPerFrame;
+    std::optional<WebCore::NavigationIdentifier> navigationIDForDocumentInFrame(const WebFrameProxy&);
 
     // https://w3c.github.io/webdriver-bidi/#await-a-navigation with wait condition "committed": the command completes
     // when its navigation commits, navigates to a fragment, fails, or is aborted, or when the page load timeout fires.

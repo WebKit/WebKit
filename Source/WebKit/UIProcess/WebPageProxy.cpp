@@ -10248,6 +10248,25 @@ void WebPageProxy::didExplicitOpenForFrame(IPC::Connection& connection, FrameIde
 #endif
 }
 
+#if ENABLE(WEBDRIVER_BIDI)
+void WebPageProxy::didDispatchLoadEventAfterExplicitOpenForFrame(IPC::Connection& connection, FrameIdentifier frameID)
+{
+    RefPtr frame = WebFrameProxy::webFrame(frameID);
+    if (!frame)
+        return;
+
+    Ref process = WebProcessProxy::fromConnection(connection);
+    MESSAGE_CHECK(process, frame->page() == this);
+    if (process->coreProcessIdentifier() != frame->process().coreProcessIdentifier()) {
+        ASSERT(preferences().siteIsolationEnabled());
+        return;
+    }
+
+    if (RefPtr automationSession = activeAutomationSession())
+        automationSession->loadEventDispatchedAfterDocumentOpenForFrame(*frame);
+}
+#endif
+
 void WebPageProxy::didReceiveServerRedirectForProvisionalLoadForFrame(IPC::Connection& connection, FrameIdentifier frameID, std::optional<WebCore::NavigationIdentifier> navigationID, ResourceRequest&& request, const UserData& userData)
 {
     didReceiveServerRedirectForProvisionalLoadForFrameShared(WebProcessProxy::fromConnection(connection), frameID, navigationID, WTF::move(request), userData);
