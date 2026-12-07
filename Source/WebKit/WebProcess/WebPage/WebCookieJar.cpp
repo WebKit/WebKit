@@ -209,6 +209,11 @@ void WebCookieJar::allCookiesDeleted()
     m_cache->allCookiesDeleted();
 }
 
+void WebCookieJar::httpOnlyCookiesAdded(const String& host)
+{
+    m_cache->clearForHost(host);
+}
+
 void WebCookieJar::clearCache()
 {
     for (auto& document : Document::allDocuments())

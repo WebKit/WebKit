@@ -96,6 +96,7 @@ public:
     void cookiesAdded(const String& host, Vector<WebCore::Cookie>&&);
     void cookiesDeleted(const String& host, Vector<WebCore::Cookie>&&);
     void allCookiesDeleted();
+    void httpOnlyCookiesAdded(const String& host);
 #endif
     void updateCachedCookiesEnabled();
     void loadCancelledDownloadRedirectRequestInFrame(WebCore::ResourceRequest&&, WebCore::FrameIdentifier, WebCore::PageIdentifier);
