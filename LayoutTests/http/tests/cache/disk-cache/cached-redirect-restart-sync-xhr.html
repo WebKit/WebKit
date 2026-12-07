@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<title>A synchronous XMLHttpRequest whose cached redirect restarts the load</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script>
+function generateResponseURL(origin, parameters)
+{
+    return origin + "/cache/disk-cache/resources/generate-response.cgi?" + new URLSearchParams(parameters);
+}
+
+const allowCredentials = { "Access-Control-Allow-Origin": "http://127.0.0.1:8000", "Access-Control-Allow-Credentials": "true" };
+
+async function loadTwice(url)
+{
+    for (let i = 0; i < 2; ++i) {
+        internals.clearMemoryCache();
+        const xhr = new XMLHttpRequest();
+        xhr.open("GET", url, false);
+        xhr.send();
+        assert_equals(xhr.responseText, "PASS", "load " + i);
+        // Give the disk cache time to store the redirect.
+        await new Promise(resolve => setTimeout(resolve, 100));
+    }
+}
+
+promise_test(async () => {
+    const uniqueId = Math.random();
+    const finalURL = generateResponseURL("http://localhost:8000", { ...allowCredentials, "Cache-Control": "no-store", "Content-Type": "text/plain", body: "PASS", uniqueId });
+    await loadTwice(generateResponseURL("http://127.0.0.1:8000", { Status: "301", Location: finalURL, "Cache-Control": "max-age=100", uniqueId }));
+}, "A cached redirect to another origin");
+
+promise_test(async () => {
+    const uniqueId = Math.random();
+    const finalURL = generateResponseURL("http://localhost:8000", { ...allowCredentials, "Cache-Control": "max-age=100", "Content-Type": "text/plain", body: "PASS", uniqueId });
+    const crossOriginURL = generateResponseURL("http://localhost:8000", { ...allowCredentials, Status: "302", Location: finalURL, "Cache-Control": "no-store", uniqueId });
+    await loadTwice(generateResponseURL("http://127.0.0.1:8000", { Status: "301", Location: crossOriginURL, "Cache-Control": "max-age=100", uniqueId }));
+}, "A cached redirect to another origin that redirects again");
+</script>
