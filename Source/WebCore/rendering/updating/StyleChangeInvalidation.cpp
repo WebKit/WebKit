@@ -26,6 +26,7 @@
 #include "config.h"
 #include "StyleChangeInvalidation.h"
 
+#include "AXObjectCache.h"
 #include "Document.h"
 #include "EventHandler.h"
 #include "LocalFrame.h"
@@ -50,12 +51,28 @@ StyleChangeInvalidation::StyleChangeInvalidation(RenderElement& renderer, const 
 
 void StyleChangeInvalidation::update()
 {
+    notifyAccessibilityOfInertOrVisibilityChange();
     notifyTextManipulationController();
     invalidateRenderingDependentRegions();
 #if !PLATFORM(IOS_FAMILY)
     scheduleCursorUpdate();
 #endif
     updateImageClients();
+}
+
+void StyleChangeInvalidation::notifyAccessibilityOfInertOrVisibilityChange()
+{
+    CheckedPtr oldStyle = m_oldStyle;
+    if (!oldStyle)
+        return;
+    CheckedRef renderer = m_renderer;
+    CheckedRef newStyle = renderer->style();
+    bool visibilityChanged = Style::effectiveVisibility(*oldStyle) != Style::effectiveVisibility(newStyle) || oldStyle->usedZIndex() != newStyle->usedZIndex();
+    bool inertChanged = oldStyle->effectiveInert() != newStyle->effectiveInert();
+    if (!visibilityChanged && !inertChanged)
+        return;
+    if (CheckedPtr cache = renderer->document().existingAXObjectCache())
+        cache->onInertOrVisibilityChange(renderer);
 }
 
 void StyleChangeInvalidation::notifyTextManipulationController()
