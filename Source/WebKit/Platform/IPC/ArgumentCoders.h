@@ -726,6 +726,94 @@ template<typename KeyArg, typename HashArg, typename KeyTraitsArg> struct Argume
     }
 };
 
+template<typename KeyArg, typename MappedArg, typename HashArg, typename KeyTraitsArg, typename MappedTraitsArg, typename Malloc> struct ArgumentCoder<OrderedHashMap<KeyArg, MappedArg, HashArg, KeyTraitsArg, MappedTraitsArg, Malloc>> {
+    using OrderedHashMapType = OrderedHashMap<KeyArg, MappedArg, HashArg, KeyTraitsArg, MappedTraitsArg, Malloc>;
+
+    template<typename Encoder, typename T>
+    static void encode(Encoder& encoder, T&& orderedHashMap)
+    {
+        static_assert(std::is_same_v<std::remove_cvref_t<T>, OrderedHashMapType>);
+
+        encoder << static_cast<unsigned>(orderedHashMap.size());
+        for (auto&& entry : orderedHashMap)
+            encoder << WTF::forward_like<T>(entry);
+    }
+
+    template<typename Decoder>
+    static std::optional<OrderedHashMapType> decode(Decoder& decoder)
+    {
+        auto hashMapSize = decoder.template decode<unsigned>();
+        if (!hashMapSize)
+            return std::nullopt;
+
+        OrderedHashMapType hashMap;
+        // Calls to reserveInitialCapacity with untrusted large sizes can cause allocator crashes.
+        // Limit allocations from untrusted sources to 1MB.
+        if (*hashMapSize < 1024 * 1024 / (sizeof(KeyArg) + sizeof(MappedArg))) [[likely]]
+            hashMap.reserveInitialCapacity(*hashMapSize);
+        for (unsigned i = 0; i < *hashMapSize; ++i) {
+            auto key = decoder.template decode<KeyArg>();
+            if (!key) [[unlikely]]
+                return std::nullopt;
+
+            auto value = decoder.template decode<MappedArg>();
+            if (!value) [[unlikely]]
+                return std::nullopt;
+
+            if (!OrderedHashMapType::isValidKey(*key)) [[unlikely]]
+                return std::nullopt;
+
+            if (!hashMap.add(WTF::move(*key), WTF::move(*value)).isNewEntry) [[unlikely]] {
+                // The hash map already has the specified key, bail.
+                return std::nullopt;
+            }
+        }
+
+        return hashMap;
+    }
+};
+
+template<typename KeyArg, typename HashArg, typename KeyTraitsArg, typename Malloc> struct ArgumentCoder<OrderedHashSet<KeyArg, HashArg, KeyTraitsArg, Malloc>> {
+    using OrderedHashSetType = OrderedHashSet<KeyArg, HashArg, KeyTraitsArg, Malloc>;
+
+    template<typename Encoder>
+    static void encode(Encoder& encoder, const OrderedHashSetType& orderedHashSet)
+    {
+        encoder << static_cast<unsigned>(orderedHashSet.size());
+        for (auto& entry : orderedHashSet)
+            encoder << entry;
+    }
+
+    template<typename Decoder>
+    static std::optional<OrderedHashSetType> decode(Decoder& decoder)
+    {
+        auto hashSetSize = decoder.template decode<unsigned>();
+        if (!hashSetSize)
+            return std::nullopt;
+
+        OrderedHashSetType hashSet;
+        // Calls to reserveInitialCapacity with untrusted large sizes can cause allocator crashes.
+        // Limit allocations from untrusted sources to 1MB.
+        if (*hashSetSize < 1024 * 1024 / sizeof(KeyArg)) [[likely]]
+            hashSet.reserveInitialCapacity(*hashSetSize);
+        for (unsigned i = 0; i < *hashSetSize; ++i) {
+            auto key = decoder.template decode<KeyArg>();
+            if (!key)
+                return std::nullopt;
+
+            if (!OrderedHashSetType::isValidValue(*key)) [[unlikely]]
+                return std::nullopt;
+
+            if (!hashSet.add(WTF::move(*key)).isNewEntry) [[unlikely]] {
+                // The hash set already has the specified key, bail.
+                return std::nullopt;
+            }
+        }
+
+        return hashSet;
+    }
+};
+
 template<typename ValueType, typename ErrorType> struct ArgumentCoder<std::expected<ValueType, ErrorType>> {
     template<typename Encoder, typename T>
     static void encode(Encoder& encoder, T&& expected)

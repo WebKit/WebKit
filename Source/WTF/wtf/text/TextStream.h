@@ -300,6 +300,12 @@ TextStream& operator<<(TextStream& ts, const ListHashSet<T, U>& set)
     return streamSizedContainer(ts, set);
 }
 
+template<typename ValueArg, typename HashArg, typename TraitsArg, typename Malloc>
+TextStream& operator<<(TextStream& ts, const OrderedHashSet<ValueArg, HashArg, TraitsArg, Malloc>& set)
+{
+    return streamSizedContainer(ts, set);
+}
+
 template<typename T, size_t size>
 TextStream& operator<<(TextStream& ts, const std::array<T, size>& array)
 {
@@ -356,6 +362,26 @@ TextStream& operator<<(TextStream& ts, const CheckedPtr<T>& item)
 
 template<typename KeyArg, typename MappedArg, typename HashArg, typename KeyTraitsArg, typename MappedTraitsArg, typename TableTraitsArg, typename Malloc>
 TextStream& operator<<(TextStream& ts, const HashMap<KeyArg, MappedArg, HashArg, KeyTraitsArg, MappedTraitsArg, TableTraitsArg, Malloc>& map)
+{
+    ts << '{';
+
+    unsigned count = 0;
+    for (const auto& keyValuePair : map) {
+        if (count)
+            ts << ", "_s;
+        ts << keyValuePair.key << ": "_s << keyValuePair.value;
+        if (++count == ts.containerSizeLimit())
+            break;
+    }
+
+    if (count != map.size())
+        ts << ", ..."_s;
+
+    return ts << '}';
+}
+
+template<typename KeyArg, typename MappedArg, typename HashArg, typename KeyTraitsArg, typename MappedTraitsArg, typename Malloc>
+TextStream& operator<<(TextStream& ts, const OrderedHashMap<KeyArg, MappedArg, HashArg, KeyTraitsArg, MappedTraitsArg, Malloc>& map)
 {
     ts << '{';
 
@@ -437,8 +463,14 @@ struct supports_text_stream_insertion<FixedVector<ItemType>> : supports_text_str
 template<typename ValueArg, typename HashArg, typename TraitsArg>
 struct supports_text_stream_insertion<HashSet<ValueArg, HashArg, TraitsArg>> : supports_text_stream_insertion<ValueArg> { };
 
+template<typename ValueArg, typename HashArg, typename TraitsArg, typename Malloc>
+struct supports_text_stream_insertion<OrderedHashSet<ValueArg, HashArg, TraitsArg, Malloc>> : supports_text_stream_insertion<ValueArg> { };
+
 template<typename KeyArg, typename MappedArg, typename HashArg, typename KeyTraitsArg, typename MappedTraitsArg, typename TableTraitsArg, typename Malloc>
 struct supports_text_stream_insertion<HashMap<KeyArg, MappedArg, HashArg, KeyTraitsArg, MappedTraitsArg, TableTraitsArg, Malloc>> : std::conjunction<supports_text_stream_insertion<KeyArg>, supports_text_stream_insertion<MappedArg>> { };
+
+template<typename KeyArg, typename MappedArg, typename HashArg, typename KeyTraitsArg, typename MappedTraitsArg, typename Malloc>
+struct supports_text_stream_insertion<OrderedHashMap<KeyArg, MappedArg, HashArg, KeyTraitsArg, MappedTraitsArg, Malloc>> : std::conjunction<supports_text_stream_insertion<KeyArg>, supports_text_stream_insertion<MappedArg>> { };
 
 template<typename T, typename Traits>
 struct supports_text_stream_insertion<Markable<T, Traits>> : supports_text_stream_insertion<T> { };
