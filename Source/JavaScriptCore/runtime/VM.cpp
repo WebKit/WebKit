@@ -580,8 +580,35 @@ void VM::setCrossTaskToken(RefPtr<CrossTaskToken>&& token)
     m_crossTaskToken = WTF::move(token);
 }
 
+// Exponential moving average of the lifetimes of destroyed worker VMs; zero until one is destroyed.
+// A lost update between threads destroying VMs at once only perturbs a heuristic.
+static std::atomic<double> s_averageWorkerVMLifetimeSeconds { 0 };
+
+static bool isWorkerVM(const VM& vm)
+{
+    return vm.heap.heapType() == HeapType::Medium;
+}
+
+bool VM::isExpectedToDieBeforeFTLPaysOff() const
+{
+    auto minimumLifetime = Seconds::fromMilliseconds(Options::ftlMinimumExpectedVMLifetimeMS());
+    if (!minimumLifetime || !isWorkerVM(*this))
+        return false;
+    Seconds observed { s_averageWorkerVMLifetimeSeconds.load(std::memory_order_relaxed) };
+    if (!observed || observed >= minimumLifetime)
+        return false;
+    // A worker that has already lived past the minimum lifetime is not one of the brief ones.
+    return MonotonicTime::now() - m_creationTime < minimumLifetime;
+}
+
 VM::~VM()
 {
+    if (isWorkerVM(*this)) {
+        double lifetime = (MonotonicTime::now() - m_creationTime).seconds();
+        double previous = s_averageWorkerVMLifetimeSeconds.load(std::memory_order_relaxed);
+        s_averageWorkerVMLifetimeSeconds.store(previous ? previous + (lifetime - previous) / 8 : lifetime, std::memory_order_relaxed);
+    }
+
     // Remove from VMManager before marking as no longer in service or cancelling traps,
     // so requestStopAllInternal() never iterates a VM with m_isShuttingDown set.
     VMManager::singleton().notifyVMDestruction(*this);

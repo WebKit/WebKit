@@ -1163,6 +1163,8 @@ public:
 
     int64_t numberOfActiveJITPlans() const { return m_numberOfActiveJITPlans.load(std::memory_order_relaxed); }
 
+    bool isExpectedToDieBeforeFTLPaysOff() const;
+
     NODELETE Ref<Waiter> syncWaiter();
 
     void notifyDebuggerHookInjected() { m_isDebuggerHookInjected = true; }
@@ -1324,6 +1326,7 @@ private:
     const Ref<Waiter> m_syncWaiter;
 
     std::atomic<int64_t> m_numberOfActiveJITPlans { 0 };
+    MonotonicTime m_creationTime { MonotonicTime::now() };
 
     Vector<Function<void()>> m_didPopListeners;
 
