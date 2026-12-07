@@ -45,9 +45,9 @@ namespace WebCore {
     
 void HighlightRegistry::initializeMapLike(DOMMapAdapter& map)
 {
-    for (auto& name : borrow(m_highlightNames)) {
-        if (RefPtr highlight = m_map.get(name))
-            map.set<IDLDOMString, IDLInterface<Highlight>>(name, *highlight);
+    for (auto& [name, highlight] : m_map) {
+        Ref protectedHighlight = highlight;
+        map.set<IDLDOMString, IDLInterface<Highlight>>(name, protectedHighlight.get());
     }
 }
 
@@ -75,11 +75,9 @@ Vector<HighlightHitResult> HighlightRegistry::highlightsFromPoint(Document& docu
     };
     Vector<HitCandidate> candidates;
 
-    for (size_t index = 0; index < m_highlightNames.size(); ++index) {
-        RefPtr highlight = m_map.get(m_highlightNames[index]);
-        if (!highlight)
-            continue;
-
+    size_t index = 0;
+    for (auto& entry : m_map) {
+        Ref highlight = entry.value;
         Vector<Ref<AbstractRange>> matchingRanges;
         auto highlightRanges = highlight->highlightRanges();
         for (auto& highlightRange : borrow(highlightRanges)) {
@@ -107,6 +105,7 @@ Vector<HighlightHitResult> HighlightRegistry::highlightsFromPoint(Document& docu
 
         if (!matchingRanges.isEmpty())
             candidates.append({ highlight->priority(), index, WTF::move(matchingRanges), WTF::move(highlight) });
+        ++index;
     }
 
     std::ranges::sort(candidates, [](auto& a, auto& b) {
@@ -125,11 +124,7 @@ void HighlightRegistry::setFromMapLike(AtomString&& key, Ref<Highlight>&& value)
     if (RefPtr previousHighlight = m_map.get(key))
         previousHighlight->repaint();
 
-    auto addResult = m_map.set(key, WTF::move(value));
-    if (addResult.isNewEntry) {
-        ASSERT(!m_highlightNames.contains(key));
-        m_highlightNames.append(WTF::move(key));
-    }
+    auto addResult = m_map.set(WTF::move(key), WTF::move(value));
     Ref<Highlight> highlight = addResult.iterator->value;
     highlight->setAllRangesNeedPositionUpdate();
     highlight->repaint();
@@ -137,7 +132,6 @@ void HighlightRegistry::setFromMapLike(AtomString&& key, Ref<Highlight>&& value)
 
 void HighlightRegistry::clear()
 {
-    m_highlightNames.clear();
     auto map = std::exchange(m_map, { });
     for (auto& highlight : map.values())
         highlight->clearFromSetLike();
@@ -149,7 +143,6 @@ bool HighlightRegistry::remove(const AtomString& key)
     if (!highlight)
         return false;
 
-    m_highlightNames.removeFirst(key);
     highlight->repaint();
     return true;
 }

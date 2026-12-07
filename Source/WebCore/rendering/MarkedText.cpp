@@ -117,14 +117,14 @@ Vector<MarkedText> MarkedText::collectForHighlights(const RenderText& renderer, 
     Vector<MarkedText> markedTexts;
     RenderHighlight renderHighlight;
     if (auto highlightRegistry = renderer.document().highlightRegistryIfExists()) {
-        for (auto& highlightName : highlightRegistry->highlightNames()) {
+        for (auto& [highlightName, highlight] : highlightRegistry->map()) {
             CheckedPtr renderStyle = renderer.lazyPseudoElementStyle({ PseudoElementType::Highlight, highlightName });
             if (!renderStyle)
                 continue;
             if (renderStyle->textDecorationLineInEffect().isNone() && phase == PaintPhase::Decoration)
                 continue;
-            RefPtr highlight = highlightRegistry->map().get(highlightName);
-            for (auto& highlightRange : highlight->highlightRangesFor(renderer)) {
+            Ref protectedHighlight = highlight;
+            for (auto& highlightRange : protectedHighlight->highlightRangesFor(renderer)) {
                 if (!renderHighlight.setRenderRange(highlightRange))
                     continue;
                 if (auto* staticRange = dynamicDowncast<StaticRange>(highlightRange->range()); staticRange

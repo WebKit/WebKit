@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html>
+<body>
+<script src="../resources/js-test.js"></script>
+<script>
+
+description("CSS.highlights must keep registration order across overwrites, deletions and re-insertions, including after its backing map has been garbage collected and rebuilt.");
+
+const replacement = new Highlight();
+
+(function populateRegistry() {
+    for (const name of ["a", "b", "c", "d", "e", "f", "g", "h"])
+        CSS.highlights.set(name, new Highlight());
+
+    // Overwriting an existing name must not move it.
+    CSS.highlights.set("c", replacement);
+
+    // Deleting and re-inserting a name must move it to the end.
+    CSS.highlights.delete("b");
+    CSS.highlights.delete("e");
+    CSS.highlights.set("b", new Highlight());
+
+    // Churn through many short-lived names so the registry has to reclaim removed entries.
+    for (let i = 0; i < 64; ++i)
+        CSS.highlights.set(`temporary-${i}`, new Highlight());
+    for (let i = 0; i < 64; ++i)
+        CSS.highlights.delete(`temporary-${i}`);
+
+    CSS.highlights.wrapperMarker = "original wrapper";
+})();
+
+shouldBeEqualToString("Array.from(CSS.highlights.keys()).join(',')", "a,c,d,f,g,h,b");
+
+if (window.GCController)
+    GCController.collect();
+
+debug("The marker below must be gone, otherwise the backing map was never rebuilt and this test proves nothing:");
+shouldBeUndefined("CSS.highlights.wrapperMarker");
+
+shouldBe("CSS.highlights.size", "7");
+shouldBeEqualToString("Array.from(CSS.highlights.keys()).join(',')", "a,c,d,f,g,h,b");
+shouldBeTrue("CSS.highlights.get('c') === replacement");
+
+</script>
+</body>
+</html>
