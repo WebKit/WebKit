@@ -558,11 +558,13 @@ void RenderElement::initializeStyle()
 {
     Style::loadPendingResources(protect(style()), protect(document()), protect(element()).get());
 
+    StyleChangeInvalidation styleChangeInvalidation { *this, Style::DifferenceResult::NewStyle };
+    styleChangeInvalidation.invalidateBeforeChange(protect(style()));
     styleWillChange(Style::DifferenceResult::NewStyle, protect(style()));
     m_hasInitializedStyle = true;
     LayoutIntegration::BoxTreeUpdater::updateFirstLineStyleState(*this);
     styleDidChange(Style::DifferenceResult::NewStyle, nullptr);
-    StyleChangeInvalidation { *this, Style::DifferenceResult::NewStyle }.invalidateAfterChange(nullptr);
+    styleChangeInvalidation.invalidateAfterChange(nullptr);
 
     // We shouldn't have any text children that would need styleDidChange at this point.
     ASSERT(!childrenOfType<RenderText>(*this).first());

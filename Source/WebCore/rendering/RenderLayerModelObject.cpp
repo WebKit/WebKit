@@ -179,14 +179,6 @@ bool RenderLayerModelObject::hasSVGGroupingWillChangeProperty() const
         || willChange.containsProperty(CSSPropertyID::MixBlendMode);
 }
 
-void RenderLayerModelObject::styleWillChange(Style::Difference diff, const Style::ComputedStyle& newStyle)
-{
-    CheckedPtr oldStyle = hasInitializedStyle() ? &style() : nullptr;
-    if (diff == Style::DifferenceResult::RepaintLayer && parent() && oldStyle && oldStyle->clip() != newStyle.clip())
-        protect(layer())->clearClipRectsIncludingDescendants();
-    RenderElement::styleWillChange(diff, newStyle);
-}
-
 void RenderLayerModelObject::styleDidChange(Style::Difference diff, const Style::ComputedStyle* oldStyle)
 {
     auto hadLayer = hasLayer();

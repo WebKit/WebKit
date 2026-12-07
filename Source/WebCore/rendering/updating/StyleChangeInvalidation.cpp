@@ -33,14 +33,18 @@
 #include "LayoutIntegrationLineLayout.h"
 #include "LocalFrame.h"
 #include "Page.h"
-#include "RenderBlock.h"
+#include "RenderBlockFlow.h"
 #include "RenderElement.h"
 #include "RenderElementInlines.h"
 #include "RenderFragmentedFlow.h"
 #include "RenderLayer.h"
+#include "RenderLayerCompositor.h"
+#include "RenderLayerModelObject.h"
 #include "RenderListItem.h"
 #include "RenderObjectDocument.h"
 #include "RenderObjectInlines.h"
+#include "RenderObjectNode.h"
+#include "RenderView.h"
 #include "StyleComputedStyle+GettersInlines.h"
 #include "StyleFillLayers.h"
 #include "StyleImage.h"
@@ -59,17 +63,53 @@ StyleChangeInvalidation::StyleChangeInvalidation(RenderElement& renderer, Style:
 void StyleChangeInvalidation::invalidateBeforeChange(const Style::ComputedStyle& newStyle)
 {
     CheckedRef renderer = m_renderer;
+
+    auto invalidateCanvasBackground = [&] {
+        if (!is<RenderBox>(renderer))
+            return;
+        CheckedRef view = renderer->view();
+        if (!renderer->hasInitializedStyle()) {
+            if (renderer->isBody())
+                view->repaintRootContents();
+            return;
+        }
+        // The background of the root element or the body element could propagate up to
+        // the canvas. Issue full repaint, when our style changes substantially.
+        if (m_diff < Style::DifferenceResult::Repaint || (!renderer->isDocumentElementRenderer() && !renderer->isBody()))
+            return;
+        view->repaintRootContents();
+        if (Style::hasEntirelyFixedBackground(protect(renderer->style())->backgroundLayers()) != Style::hasEntirelyFixedBackground(newStyle.backgroundLayers()))
+            protect(view->compositor())->rootLayerConfigurationChanged();
+    };
+    invalidateCanvasBackground();
+
     if (!renderer->hasInitializedStyle())
         return;
     CheckedRef oldStyle = renderer->style();
 
     auto invalidateLineLayout = [&] {
-        if (m_diff < Style::DifferenceResult::Repaint || !LayoutIntegration::BoxTreeUpdater::isInLiveFormattingContext(renderer))
+        if (m_diff < Style::DifferenceResult::Repaint)
+            return;
+        if (CheckedPtr blockFlow = dynamicDowncast<RenderBlockFlow>(renderer)) {
+            // FIXME: It is highly unlikely that a style mutation has effect on both the formatting context the box lives in
+            // and the one it establishes but calling only one would require to come up with a list of properties that only affects one or the other.
+            if (CheckedPtr inlineLayout = blockFlow->inlineLayout())
+                inlineLayout->rootStyleWillChange(*blockFlow, newStyle);
+        }
+        if (!LayoutIntegration::BoxTreeUpdater::isInLiveFormattingContext(renderer))
             return;
         if (CheckedPtr lineLayout = LayoutIntegration::LineLayout::containing(renderer))
             lineLayout->styleWillChange(renderer, newStyle, m_diff);
     };
     invalidateLineLayout();
+
+    auto clearClipRects = [&] {
+        CheckedPtr layerModelObject = dynamicDowncast<RenderLayerModelObject>(renderer);
+        if (!layerModelObject || m_diff != Style::DifferenceResult::RepaintLayer || !renderer->parent() || oldStyle->clip() == newStyle.clip())
+            return;
+        protect(layerModelObject->layer())->clearClipRectsIncludingDescendants();
+    };
+    clearClipRects();
 
     auto dirtyVisibleContentStatus = [&] {
         // Keep layer hierarchy visibility bits up to date if visibility or skipped content state changes.
