@@ -47,6 +47,7 @@ public:
     void invalidateAfterChange(const Style::ComputedStyle* oldStyle);
 
 private:
+    void invalidateLayout(const Style::ComputedStyle* oldStyle);
     void updateRegistrations(const Style::ComputedStyle* oldStyle);
     void invalidateSVGResources(const Style::ComputedStyle* oldStyle);
     void updateScrollbars(const Style::ComputedStyle* oldStyle);

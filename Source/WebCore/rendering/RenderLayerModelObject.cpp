@@ -228,11 +228,6 @@ void RenderLayerModelObject::styleDidChange(Style::Difference diff, const Style:
     if (previousSVGTransform)
         markSVGTextForRelayoutIfScaleChanged(*previousSVGTransform, nominalTransform());
 
-    if (oldStyle && !oldStyle->scrollSnapDataEquivalent(style())) {
-        if (CheckedPtr scrollSnapBox = enclosingScrollableContainer())
-            scrollSnapBox->setNeedsLayout();
-    }
-
 #if ENABLE(SPATIAL_PORTAL)
     if (oldStyle && (oldStyle->positionAnchor() != style().positionAnchor() || oldStyle->positionContext() != style().positionContext())) {
         RefPtr parentElement = element() ? element()->parentElement() : nullptr;

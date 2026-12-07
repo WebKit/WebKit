@@ -2745,36 +2745,6 @@ bool RenderBlockFlow::subtreeContainsFloats() const
 void RenderBlockFlow::styleDidChange(Style::Difference diff, const Style::ComputedStyle* oldStyle)
 {
     RenderBlock::styleDidChange(diff, oldStyle);
-    
-    // After our style changed, if we lose our ability to propagate floats into next sibling
-    // blocks, then we need to find the top most parent containing that overhanging float and
-    // then mark its descendants with floats for layout and clear all floats from its next
-    // sibling blocks that exist in our float list. See bug 56299 and 62875.
-    bool couldPropagateFloatIntoSibling = oldStyle && oldStyle->floating() == Float::None && !oldStyle->hasOutOfFlowPosition() && !avoidsFloats(*this, *oldStyle);
-    bool canPropagateFloatIntoSibling = !isFloatingOrOutOfFlowPositioned() && !avoidsFloats();
-    if (diff == Style::DifferenceResult::Layout && couldPropagateFloatIntoSibling && !canPropagateFloatIntoSibling && hasOverhangingFloats()) {
-        RenderBlockFlow* parentBlock = this;
-        for (CheckedRef ancestor : ancestorsOfType<RenderBlockFlow>(*this)) {
-            if (ancestor->isRenderView())
-                break;
-            if (ancestor->hasOverhangingFloats()) {
-                for (auto& floatItem : m_placedFloats->list()) {
-                    if (ancestor->hasOverhangingFloat(downcast<RenderBox>(*protect(floatItem.layoutBox())->rendererForIntegration()))) {
-                        parentBlock = ancestor.ptr();
-                        break;
-                    }
-                }
-            }
-        }
-
-        parentBlock->markAllDescendantsWithFloatsForLayout();
-        parentBlock->markSiblingsWithFloatsForLayout();
-    }
-
-    if (diff == Style::DifferenceResult::Layout && selfNeedsLayout() && childrenInline()) {
-        for (auto walker = InlineWalker(*this); !walker.atEnd(); walker.advance())
-            protect(walker.current())->invalidateContentLogicalWidths();
-    }
 
     if (multiColumnFlow())
         updateStylesForColumnChildren(oldStyle);
