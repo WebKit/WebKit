@@ -260,7 +260,7 @@ extension WKAppKitGestureController {
         if page.delegatesScalingToUIProcess() {
             if let gestureController = impl.gestureController(), gestureController.hasActiveMagnificationGesture() {
                 gestureDelta = WebCore.FloatSize()
-                gestureController.moveMagnificationOrigin(locationInView)
+                gestureController.moveMagnificationOrigin(WebCore.FloatPoint(webView.convert(takeMagnificationOriginInWindow(), from: nil)))
             } else if magnificationGestureRecognizer?.state == .ended {
                 gestureDelta = WebCore.FloatSize()
             }

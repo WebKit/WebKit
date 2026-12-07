@@ -4733,6 +4733,17 @@ extension MacTouchSupportTests.Basic {
             #expect(textAreaSizeBefore == textAreaSizeAfter)
         }
     }
+
+    @Test(
+        .bug("https://webkit.org/b/334676", "Magnification gesture origin jumps when one of its two fingers lifts before the other")
+    )
+    func liftingOneFingerBeforeTheOtherDoesNotMoveTheMagnifiedPage() async throws {
+        let liftedTogether = try await magnificationAnchorAfterPinchOut(staggeredLift: false)
+        let liftedOneAfterTheOther = try await magnificationAnchorAfterPinchOut(staggeredLift: true)
+
+        #expect(abs(liftedOneAfterTheOther.x - liftedTogether.x) < 5)
+        #expect(abs(liftedOneAfterTheOther.y - liftedTogether.y) < 5)
+    }
 }
 
 private let coalescedFlickEventFrequency = 20
@@ -5339,6 +5350,42 @@ extension MacTouchSupportTests.Basic {
         let fieldBounds = try await screenBounds(ofElementWithID: "input")
 
         return CGRect(x: rulerBounds.minX, y: fieldBounds.minY, width: rulerBounds.width, height: fieldBounds.height)
+    }
+
+    private func magnificationAnchorAfterPinchOut(staggeredLift: Bool) async throws -> CGPoint {
+        try await loadScrollableGrid()
+        page.magnification = 1
+        try await page.callJavaScript { "window.scrollTo(0, 0);" }
+        await page.waitForNextPresentationUpdate()
+
+        let center = screenBounds(ofPointInWindowCoordinates: window.frame.center)
+        await recap.play { composer in
+            composer.pinchOpen(
+                withStart: CGPoint(x: center.x - 50, y: center.y),
+                end: CGPoint(x: center.x + 50, y: center.y),
+                spreadBy: 60,
+                duration: .seconds(0.5)
+            )
+            if staggeredLift {
+                composer.advanceTime(0.05)
+                composer.liftUpActivePoints(byIndex: [1])
+                composer.advanceTime(0.1)
+            }
+            composer.liftUpAtAllActivePoints()
+        }
+        try await waitForCondition("the magnification to be committed") {
+            try await page.callJavaScript(returning: Bool.self) { "return visualViewport.scale > 1;" }
+        }
+
+        let anchor = try await page.callJavaScript(returning: [Double].self) {
+            """
+            const scale = visualViewport.scale;
+            return [scale, visualViewport.pageLeft * scale / (scale - 1), visualViewport.pageTop * scale / (scale - 1)];
+            """
+        }
+        try #require(anchor.count == 3)
+        try #require(anchor[0] > 1.2)
+        return CGPoint(x: anchor[1], y: anchor[2])
     }
 
     private func loadScrollableGrid() async throws {

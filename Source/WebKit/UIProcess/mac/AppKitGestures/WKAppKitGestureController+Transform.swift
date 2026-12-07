@@ -37,8 +37,31 @@ extension WKAppKitGestureController {
         private var lastCumulativeMagnification: Double = 0
         private var lastCumulativeRotation: Double = 0
 
+        // Keeps the magnification origin from jumping when a finger lifts or lands mid-gesture (see takeMagnificationOriginInWindow()).
+        private var lastMagnificationOrigin: CGPoint?
+        private var magnificationOriginOffset: CGSize = .zero
+        private var magnificationOriginTouchCount = 0
+
         var contentDeclinedGesture = false
         private var lastDriveTime: TimeInterval?
+
+        mutating func takeMagnificationOrigin(centroid: CGPoint, touchCount: Int) -> CGPoint {
+            if let lastMagnificationOrigin, touchCount != magnificationOriginTouchCount {
+                magnificationOriginOffset = CGSize(
+                    width: lastMagnificationOrigin.x - centroid.x,
+                    height: lastMagnificationOrigin.y - centroid.y
+                )
+            }
+            magnificationOriginTouchCount = touchCount
+            let origin = CGPoint(x: centroid.x + magnificationOriginOffset.width, y: centroid.y + magnificationOriginOffset.height)
+            lastMagnificationOrigin = origin
+            return origin
+        }
+
+        mutating func resetMagnificationOrigin() {
+            lastMagnificationOrigin = nil
+            magnificationOriginOffset = .zero
+        }
 
         mutating func takeMagnificationDelta(cumulative magnification: Double, phase: WebKit.WebEventPhase) -> Double {
             if phase == .Began {
@@ -104,14 +127,26 @@ extension WKAppKitGestureController {
         let magnification = transformGestureTracker.takeMagnificationDelta(cumulative: gesture.magnification, phase: phase)
         transformGestureDidUpdate(phase)
 
+        if phase == .Began {
+            transformGestureTracker.resetMagnificationOrigin()
+        }
+
         let event = makeTransformGestureEvent(
             .Magnification,
             for: gesture,
             phase: phase,
             in: webView,
+            locationInWindow: WebCore.FloatPoint(takeMagnificationOriginInWindow()),
             scale: Float(magnification),
             allowsNativeZoom: magnificationGestureRecognizerCanZoom
         )
+
+        // Start the next gesture afresh even if a pan reads the origin before that gesture begins.
+        defer {
+            if phase == .Ended || phase == .Cancelled {
+                transformGestureTracker.resetMagnificationOrigin()
+            }
+        }
 
         guard let impl = webView._impl() else {
             return
@@ -167,6 +202,7 @@ extension WKAppKitGestureController {
         for gesture: NSGestureRecognizer,
         phase: WebKit.WebEventPhase,
         in webView: WKWebView,
+        locationInWindow: WebCore.FloatPoint? = nil,
         scale: Float = 0,
         rotation: Float = 0,
         allowsNativeZoom: Bool = true
@@ -174,7 +210,7 @@ extension WKAppKitGestureController {
         let eventInit = WebKit.NativeWebGestureEvent.Init(
             kind: kind,
             phase: phase,
-            locationInWindow: gestureCentroidInWindow(for: gesture),
+            locationInWindow: locationInWindow ?? gestureCentroidInWindow(for: gesture),
             gestureScale: scale,
             gestureRotation: rotation,
             timestamp: WTF.MonotonicTime.fromRawSeconds(GetCurrentEventTime()),
@@ -219,6 +255,18 @@ extension WKAppKitGestureController {
             centroidY = Float(Double(centroidY) + locationInWindow.y)
         }
         return WebCore.FloatPoint(centroidX, centroidY).scaled(Float(1.0 / Double(count)))
+    }
+
+    func takeMagnificationOriginInWindow() -> CGPoint {
+        guard let magnificationGestureRecognizer else {
+            return .zero
+        }
+
+        let centroid = gestureCentroidInWindow(for: magnificationGestureRecognizer)
+        return transformGestureTracker.takeMagnificationOrigin(
+            centroid: CGPoint(x: CGFloat(centroid.x()), y: CGFloat(centroid.y())),
+            touchCount: magnificationGestureRecognizer.touches.count
+        )
     }
 
     private var magnificationGestureRecognizerCanZoom: Bool {
