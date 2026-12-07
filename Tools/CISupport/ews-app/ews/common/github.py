@@ -20,7 +20,7 @@
 # OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-import copy
+import itertools
 import json
 import logging
 import re
@@ -217,19 +217,11 @@ class GitHubEWS(GitHub):
     ICON_EMPTY_SPACE = u'\U00002003'
     STATUS_BUBBLE_START = u'<!--EWS-Status-Bubble-Start-->'
     STATUS_BUBBLE_END = u'<!--EWS-Status-Bubble-End-->'
-    STATUS_BUBBLE_ROWS = [['style', 'ios', 'mac', 'wpe', 'win'],  # FIXME: generate this list dynamically to have merge queue show up on top
-                          ['bindings', 'ios-sim-cmake', 'mac-cmake-debug', 'wpe-wk2', 'win-tests'],
-                          ['webkitperl', 'ios-cmake-wk2', 'api-mac', 'api-wpe', ''],
-                          ['webkitpy', 'ios-cmake-wk2-wpt', 'api-mac-cmake-debug', 'jsc-wpe', ''],
-                          ['jsc-x86-64', 'api-ios-cmake', 'mac-wk2', 'gtk3-gcc', ''],
-                          ['jsc-debug-arm64', 'ios-safer-cpp', 'mac-cmake-debug-wk2', 'gtk', ''],
-                          ['services', 'vision', 'mac-wk2-stress', 'gtk-wk2', ''],
-                          ['merge', 'vision-sim', 'mac-intel-wk2', 'api-gtk', ''],
-                          ['unsafe-merge', 'vision-wk2', 'mac-safer-cpp', 'playstation', ''],
-                          ['', 'tv', 'mac-site-isolation', '', ''],
-                          ['', 'watch', 'mac-webdriver', '', ''],
-                          ['', 'watch-sim', 'mac-swift', '', ''],
-                          ['', '', 'mac-swift-wk2', '', '']]
+    STATUS_BUBBLE_COLUMNS = [['style', 'bindings', 'webkitperl', 'webkitpy', 'jsc-x86-64', 'jsc-debug-arm64', 'services', 'merge', 'unsafe-merge'],
+                             ['ios', 'ios-sim-cmake', 'ios-cmake-wk2', 'ios-cmake-wk2-wpt', 'api-ios-cmake', 'ios-safer-cpp', 'vision', 'vision-sim', 'vision-wk2', 'tv', 'watch', 'watch-sim'],
+                             ['mac', 'mac-cmake-debug', 'api-mac', 'api-mac-cmake-debug', 'mac-wk2', 'mac-cmake-debug-wk2', 'mac-wk2-stress', 'mac-intel-wk2', 'mac-safer-cpp', 'mac-site-isolation', 'mac-webdriver', 'mac-swift', 'mac-swift-wk2'],
+                             ['wpe', 'wpe-wk2', 'api-wpe', 'jsc-wpe', 'gtk3-gcc', 'gtk', 'gtk-wk2', 'api-gtk', 'playstation'],
+                             ['win', 'win-tests']]
     approved_user_list_for_apple_internal_builds = []
 
     @classmethod
@@ -268,19 +260,18 @@ class GitHubEWS(GitHub):
         comment = '\n\n| Misc | iOS, visionOS, tvOS & watchOS  | macOS  | Linux |  Windows |'
         comment += '\n| ----- | ---------------------- | ------- |  ----- |  --------- |'
 
-        status_bubble_rows = copy.deepcopy(self.STATUS_BUBBLE_ROWS)
+        columns = self.STATUS_BUBBLE_COLUMNS
         if include_apple_internal_builds:
             comment = comment.replace('Windows', f'Windows | {self.APPLE_INTERNAL_BUILDS_TITLE}')
             comment += ' ------ |'
-            for row in status_bubble_rows:
-                row.append('')
-            for i, queue in enumerate(self.APPLE_INTERNAL_QUEUES):
-                status_bubble_rows[i][-1] = queue
+            columns = columns + [self.APPLE_INTERNAL_QUEUES]
 
-        for row in status_bubble_rows:
-            cells = ['| ' if queue == '' else self.github_status_for_queue(change, queue) for queue in row]
-            if any(cell != '| ' for cell in cells):
-                comment += '\n' + ''.join(cells)
+        cells_by_column = []
+        for column in columns:
+            cells = [self.github_status_for_queue(change, queue) for queue in column]
+            cells_by_column.append([cell for cell in cells if cell != '| '])
+        for row in itertools.zip_longest(*cells_by_column, fillvalue='| '):
+            comment += '\n' + ''.join(row)
 
         if change.obsolete:
             comment = u'EWS run on previous version of this PR (hash {})<details>{}</details>'.format(hash_url, comment)

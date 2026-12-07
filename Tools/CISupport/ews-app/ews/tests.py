@@ -23,6 +23,7 @@
 from __future__ import unicode_literals
 
 import json
+import re
 from unittest import mock
 
 from django.test import RequestFactory, TestCase
@@ -180,8 +181,66 @@ class SkippedBuildBubbleTest(TestCase):
     def test_comment_omits_rows_with_only_hidden_queues(self):
         save_queue_build('mac', 1, Buildbot.SUCCESS)
         save_queue_build('mac-swift', 2, Buildbot.SKIPPED, state_string=self.UNTESTED_BRANCH)
-        with mock.patch.object(GitHubEWS, 'STATUS_BUBBLE_ROWS', [['', '', 'mac', '', ''], ['', '', 'mac-swift', '', ''], ['', '', 'mac-swift-wk2', '', '']]):
+        with mock.patch.object(GitHubEWS, 'STATUS_BUBBLE_COLUMNS', [[], [], ['mac', 'mac-swift', 'mac-swift-wk2'], [], []]):
             comment, _ = GitHubEWS().generate_comment_text_for_change(self.change())
         rows = comment.split('\n')[4:]
         self.assertEqual(len(rows), 1)
         self.assertIn(f'{StatusBubble.BUILDER_ICON} mac]', rows[0])
+
+    def test_comment_moves_bubbles_up_into_hidden_cells(self):
+        save_queue_build('mac-swift', 1, Buildbot.SKIPPED, state_string=self.UNTESTED_BRANCH)
+        save_queue_build('mac', 2, Buildbot.SUCCESS)
+        save_queue_build('webkitpy', 3, Buildbot.SUCCESS)
+        with mock.patch.object(GitHubEWS, 'STATUS_BUBBLE_COLUMNS', [['webkitpy'], [], ['mac-swift', 'mac'], [], []]):
+            comment, _ = GitHubEWS().generate_comment_text_for_change(self.change())
+        rows = comment.split('\n')[4:]
+        self.assertEqual(len(rows), 1)
+        cells = rows[0].split('| ')
+        self.assertIn('webkitpy]', cells[1])
+        self.assertIn(f'{StatusBubble.BUILDER_ICON} mac]', cells[3])
+
+    def test_comment_moves_unsafe_merge_up_when_merge_has_no_build(self):
+        save_queue_build('services', 1, Buildbot.SUCCESS)
+        save_queue_build('unsafe-merge', 2, Buildbot.SUCCESS)
+        with mock.patch.object(GitHubEWS, 'STATUS_BUBBLE_COLUMNS', [['services', 'merge', 'unsafe-merge'], [], [], [], []]):
+            comment, _ = GitHubEWS().generate_comment_text_for_change(self.change())
+        rows = comment.split('\n')[4:]
+        self.assertEqual(len(rows), 2)
+        self.assertIn('services]', rows[0])
+        self.assertIn('unsafe-merge]', rows[1])
+        self.assertNotIn(' merge]', comment)
+
+    def test_comment_shows_merge_and_unsafe_merge_when_both_have_builds(self):
+        save_queue_build('merge', 1, Buildbot.SUCCESS)
+        save_queue_build('unsafe-merge', 2, Buildbot.SUCCESS)
+        with mock.patch.object(GitHubEWS, 'STATUS_BUBBLE_COLUMNS', [['services', 'merge', 'unsafe-merge'], [], [], [], []]):
+            comment, _ = GitHubEWS().generate_comment_text_for_change(self.change())
+        rows = comment.split('\n')[4:]
+        self.assertEqual(len(rows), 3)
+        self.assertIn(' merge]', rows[1])
+        self.assertIn('unsafe-merge]', rows[2])
+
+    def test_comment_puts_apple_internal_queues_in_their_own_column(self):
+        save_queue_build('style', 1, Buildbot.SUCCESS)
+        columns = [['style'], [], [], [], []]
+        with mock.patch.object(GitHubEWS, 'STATUS_BUBBLE_COLUMNS', columns), \
+                mock.patch.object(GitHubEWS, 'github_status_for_cibuild', lambda self, change, queue: f'| {queue} '):
+            comment, _ = GitHubEWS().generate_comment_text_for_change(self.change(), include_apple_internal_builds=True)
+        lines = comment.split('\n')
+        self.assertTrue(lines[2].endswith(f'Windows | {GitHubEWS.APPLE_INTERNAL_BUILDS_TITLE} |'))
+        self.assertEqual(lines[3].count('|'), 7)
+        rows = lines[4:]
+        self.assertEqual(len(rows), len(GitHubEWS.APPLE_INTERNAL_QUEUES))
+        self.assertIn('style]', rows[0])
+        for row, queue in zip(rows, GitHubEWS.APPLE_INTERNAL_QUEUES):
+            self.assertTrue(row.endswith(f'| {queue} '))
+        self.assertEqual(columns, [['style'], [], [], [], []])
+
+    def test_comment_without_builds_lists_every_queue_except_merge_queues(self):
+        with mock.patch.dict(Buildbot.queue_name_by_shortname_mapping, {}, clear=True):
+            comment, _ = GitHubEWS().generate_comment_text_for_change(self.change())
+        rows = comment.split('\n')[4:]
+        self.assertEqual(len(rows), max(len(column) - ('merge' in column) - ('unsafe-merge' in column) for column in GitHubEWS.STATUS_BUBBLE_COLUMNS))
+        shown = set(re.findall(r' ([\w-]+) (?=\||$)', '\n'.join(rows), re.M))
+        expected = {queue for column in GitHubEWS.STATUS_BUBBLE_COLUMNS for queue in column} - {'merge', 'unsafe-merge'}
+        self.assertEqual(shown, expected)
