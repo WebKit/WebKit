@@ -52,6 +52,7 @@ private:
     void updateScrollbars(const Style::ComputedStyle* oldStyle);
     void notifyViewOfRootOrBodyStyleChange(const Style::ComputedStyle* oldStyle);
     void updateWidget(const Style::ComputedStyle* oldStyle);
+    void notifyElement(const Style::ComputedStyle* oldStyle);
     void invalidateQuotesAndCounters(const Style::ComputedStyle* oldStyle);
     void invalidateScrollAnchoring(const Style::ComputedStyle* oldStyle);
     void invalidateAncestorBackgroundObscuration();

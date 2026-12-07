@@ -40,8 +40,6 @@ public:
     LegacyRenderSVGResourceFilterPrimitive(SVGFilterPrimitiveStandardAttributes&, UniqueRef<Style::ComputedStyle>&&);
     NODELETE SVGFilterPrimitiveStandardAttributes& filterPrimitiveElement() const;
 
-    void styleDidChange(Style::Difference, const Style::ComputedStyle*) override;
-
     ASCIILiteral renderName() const override { return "RenderSVGResourceFilterPrimitive"_s; }
 
     void markFilterEffectForRepaint(FilterEffect*);

@@ -43,8 +43,6 @@ public:
     void markFilterEffectForRepaint(FilterEffect*);
     void markFilterEffectForRebuild();
 
-    void styleDidChange(Style::Difference, const Style::ComputedStyle*) override;
-
 protected:
     RenderSVGResourceFilterPrimitive(Type, SVGFilterPrimitiveStandardAttributes&, UniqueRef<Style::ComputedStyle>&&);
 };

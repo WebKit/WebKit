@@ -33,8 +33,13 @@
 #include "Document.h"
 #include "ElementInlines.h"
 #include "EventHandler.h"
+#include "HTMLMediaElement.h"
+#include "HTMLModelElement.h"
+#include "HTMLTextFormControlElement.h"
 #include "LayoutIntegrationBoxTreeUpdater.h"
 #include "LayoutIntegrationLineLayout.h"
+#include "LegacyRenderSVGPath.h"
+#include "LegacyRenderSVGResourceFilterPrimitive.h"
 #include "LocalFrame.h"
 #include "LocalFrameViewInlines.h"
 #include "LocalFrameViewLayoutContext.h"
@@ -52,11 +57,24 @@
 #include "RenderLayerModelObject.h"
 #include "RenderLayerScrollableArea.h"
 #include "RenderListItem.h"
+#include "RenderMedia.h"
+#include "RenderMediaInlines.h"
+#include "RenderModel.h"
 #include "RenderObjectDocument.h"
 #include "RenderObjectInlines.h"
 #include "RenderObjectNode.h"
+#include "RenderSVGPath.h"
+#include "RenderSVGResourceFilterPrimitive.h"
+#include "RenderTextControl.h"
 #include "RenderView.h"
 #include "RenderWidget.h"
+#include "SVGElementTypeHelpers.h"
+#include "SVGFEDiffuseLightingElement.h"
+#include "SVGFEDropShadowElement.h"
+#include "SVGFEFloodElement.h"
+#include "SVGFESpecularLightingElement.h"
+#include "SVGNames.h"
+#include "SVGPathElement.h"
 #include "SVGRenderSupport.h"
 #include "ScrollAnchoringController.h"
 #include "ScrollableArea.h"
@@ -68,6 +86,7 @@
 #include "StyleFillLayers.h"
 #include "StyleImage.h"
 #include "StyleShapeOutside.h"
+#include "TextControlInnerElements.h"
 #include "TextManipulationController.h"
 #include <wtf/ZippedRange.h>
 
@@ -238,6 +257,7 @@ void StyleChangeInvalidation::invalidateAfterChange(const Style::ComputedStyle* 
     updateScrollbars(oldStyle);
     notifyViewOfRootOrBodyStyleChange(oldStyle);
     updateWidget(oldStyle);
+    notifyElement(oldStyle);
     invalidateQuotesAndCounters(oldStyle);
     invalidateScrollAnchoring(oldStyle);
     invalidateAncestorBackgroundObscuration();
@@ -384,6 +404,21 @@ void StyleChangeInvalidation::updateRegistrations(const Style::ComputedStyle* ol
             renderView->frameView().clearCachedHasAnchorPositionedViewportConstrainedObjects();
     };
     updateBoxRegistrations();
+
+    auto updateAnchorScrollRegistrations = [&] {
+        CheckedPtr box = dynamicDowncast<RenderBox>(renderer);
+        if (!box)
+            return;
+        CheckedRef layoutContext = box->layoutContext();
+        if (oldStyle && Style::AnchorPositionEvaluator::isAnchorPositioned(*oldStyle) && !Style::AnchorPositionEvaluator::isAnchorPositioned(newStyle)) {
+            // Only out-of-flow code manages these, so if we're changing we need to clear them.
+            // Keep this in sync with RenderBox::willBeDestroyed().
+            layoutContext->unregisterAnchorScrollAdjusterFor(*box);
+        }
+        if ((box->layer() && m_diff == Style::DifferenceResult::Layout && box->hasNonVisibleOverflow()) || (oldStyle && oldStyle->isOverflowVisible() != newStyle->isOverflowVisible()))
+            layoutContext->invalidateAnchorDependenciesForScroller(*box);
+    };
+    updateAnchorScrollRegistrations();
 }
 
 void StyleChangeInvalidation::invalidateSVGResources(const Style::ComputedStyle* oldStyle)
@@ -564,6 +599,81 @@ void StyleChangeInvalidation::updateWidget(const Style::ComputedStyle* oldStyle)
         frameView->invalidateForFrameOwnerColorSchemeChange();
         protect(frameView->layoutContext())->scheduleLayout();
     }
+}
+
+void StyleChangeInvalidation::notifyElement(const Style::ComputedStyle* oldStyle)
+{
+    CheckedRef renderer = m_renderer;
+    CheckedRef newStyle = renderer->style();
+
+#if ENABLE(VIDEO)
+    auto notifyMediaElement = [&] {
+        CheckedPtr media = dynamicDowncast<RenderMedia>(renderer);
+        if (!media)
+            return;
+        Ref mediaElement = media->mediaElement();
+        if (!oldStyle || newStyle->visibility() != oldStyle->visibility() || newStyle->isForceHidden() != oldStyle->isForceHidden())
+            mediaElement->visibilityDidChange();
+        if (!oldStyle || newStyle->dynamicRangeLimit() != oldStyle->dynamicRangeLimit())
+            mediaElement->dynamicRangeLimitDidChange(newStyle->dynamicRangeLimit().toPlatformDynamicRangeLimit());
+        if (oldStyle && newStyle->transform() != oldStyle->transform())
+            mediaElement->layoutSizeChanged();
+    };
+    notifyMediaElement();
+#endif
+
+#if ENABLE(MODEL_ELEMENT) && HAVE(SUPPORT_HDR_DISPLAY) && ENABLE(PIXEL_FORMAT_RGBA16F)
+    auto notifyModelElement = [&] {
+        CheckedPtr model = dynamicDowncast<RenderModel>(renderer);
+        if (!model || (oldStyle && newStyle->dynamicRangeLimit() == oldStyle->dynamicRangeLimit()))
+            return;
+        protect(model->modelElement())->dynamicRangeLimitDidChange(newStyle->dynamicRangeLimit().toPlatformDynamicRangeLimit());
+    };
+    notifyModelElement();
+#endif
+
+    auto notifySVGPathElement = [&] {
+        if (!is<RenderSVGPath>(renderer) && !is<LegacyRenderSVGPath>(renderer))
+            return;
+        if (oldStyle && newStyle->d() == oldStyle->d())
+            return;
+        if (RefPtr pathElement = dynamicDowncast<SVGPathElement>(renderer->element()))
+            pathElement->pathDidChange();
+    };
+    notifySVGPathElement();
+
+    auto notifyFilterPrimitiveElement = [&] {
+        if (m_diff == Style::DifferenceResult::Equal || !oldStyle)
+            return;
+        RefPtr<SVGFilterPrimitiveStandardAttributes> filterPrimitiveElement;
+        if (CheckedPtr filterPrimitive = dynamicDowncast<RenderSVGResourceFilterPrimitive>(renderer))
+            filterPrimitiveElement = &filterPrimitive->filterPrimitiveElement();
+        else if (CheckedPtr legacyFilterPrimitive = dynamicDowncast<LegacyRenderSVGResourceFilterPrimitive>(renderer))
+            filterPrimitiveElement = &legacyFilterPrimitive->filterPrimitiveElement();
+        if (!filterPrimitiveElement)
+            return;
+        if (isAnyOf<SVGFEFloodElement, SVGFEDropShadowElement>(*filterPrimitiveElement)) {
+            if (newStyle->floodColor() != oldStyle->floodColor())
+                filterPrimitiveElement->primitiveAttributeChanged(SVGNames::flood_colorAttr);
+            if (newStyle->floodOpacity() != oldStyle->floodOpacity())
+                filterPrimitiveElement->primitiveAttributeChanged(SVGNames::flood_opacityAttr);
+        } else if (isAnyOf<SVGFEDiffuseLightingElement, SVGFESpecularLightingElement>(*filterPrimitiveElement)) {
+            if (newStyle->lightingColor() != oldStyle->lightingColor())
+                filterPrimitiveElement->primitiveAttributeChanged(SVGNames::lighting_colorAttr);
+        }
+    };
+    notifyFilterPrimitiveElement();
+
+    auto updatePlaceholderVisibility = [&] {
+        CheckedPtr textControl = dynamicDowncast<RenderTextControl>(renderer);
+        if (!textControl)
+            return;
+        Ref formControlElement = textControl->textFormControlElement();
+        if (!formControlElement->innerTextElement())
+            return;
+        formControlElement->updatePlaceholderVisibility();
+    };
+    updatePlaceholderVisibility();
 }
 
 void StyleChangeInvalidation::invalidateQuotesAndCounters(const Style::ComputedStyle* oldStyle)

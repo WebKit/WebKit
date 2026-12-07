@@ -46,7 +46,6 @@ public:
 
 protected:
     void layout() override;
-    void styleDidChange(Style::Difference, const Style::ComputedStyle* oldStyle) override;
 
     void visibleInViewportStateChanged() override { }
 
