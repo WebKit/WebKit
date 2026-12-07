@@ -82,8 +82,7 @@ void RenderSVGResourceMarker::updateFromStyle()
 {
     RenderSVGContainer::updateFromStyle();
 
-    if (SVGRenderSupport::isOverflowHidden(*this))
-        setHasNonVisibleOverflow();
+    setHasNonVisibleOverflow(SVGRenderSupport::isOverflowHidden(*this));
 }
 
 void RenderSVGResourceMarker::updateSupplementalTransform()
