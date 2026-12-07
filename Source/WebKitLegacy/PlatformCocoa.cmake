@@ -1174,7 +1174,7 @@ foreach (_file ${WebKitLegacy_LEGACY_FORWARDING_HEADERS_FILES})
 endforeach ()
 list(JOIN _wkl_vfs_modules_entries "," _wkl_vfs_modules_str)
 list(JOIN _wkl_vfs_headers_entries "," _wkl_vfs_headers_str)
-file(WRITE "${_wkl_vfs}"
+file(CONFIGURE OUTPUT "${_wkl_vfs}" @ONLY CONTENT
 "{\"case-sensitive\":\"false\",\"version\":0,\"roots\":[\
 {\"type\":\"directory\",\"name\":\"${_wkl_fw}/Modules\",\"contents\":[${_wkl_vfs_modules_str}]},\
 {\"type\":\"directory\",\"name\":\"${_wkl_fw}/PrivateHeaders\",\"contents\":[${_wkl_vfs_headers_str}]},\

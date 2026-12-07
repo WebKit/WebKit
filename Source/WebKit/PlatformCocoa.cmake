@@ -1368,11 +1368,11 @@ endfunction()
 # FIXME: Continue merging forked iOS/Mac code here.
 if (WEBKIT_SDK_IS_IOS_FAMILY AND NOT WEBKIT_SDK_IS_MACCATALYST)
 
-file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/WebKitLegacy.h
-    "#if defined(__has_include) && __has_include(<WebKitLegacy/WebKit.h>)\n"
-    "#import <WebKitLegacy/WebKit.h>\n"
-    "#endif\n"
-)
+file(CONFIGURE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/WebKitLegacy.h @ONLY CONTENT
+"#if defined(__has_include) && __has_include(<WebKitLegacy/WebKit.h>)
+#import <WebKitLegacy/WebKit.h>
+#endif
+")
 set_source_files_properties(${CMAKE_CURRENT_BINARY_DIR}/WebKitLegacy.h PROPERTIES
     MACOSX_PACKAGE_LOCATION Headers
     GENERATED TRUE
@@ -1407,6 +1407,10 @@ set(_migrated_excluded_for_ios
 # own `WebFrame` -- conflicting with the real WebKitLegacy module.
 set(_migrate_pairs_file "${CMAKE_BINARY_DIR}/WebKit_MigrateHeaders.pairs")
 set(_migrate_pairs_content "")
+set(_migrate_outputs "")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+    "${WEBKIT_DIR}/MigratedHeaders-input.xcfilelist"
+    "${WEBKIT_DIR}/MigratedHeaders-output.xcfilelist")
 file(STRINGS "${WEBKIT_DIR}/MigratedHeaders-input.xcfilelist" _migrate_in_lines)
 file(STRINGS "${WEBKIT_DIR}/MigratedHeaders-output.xcfilelist" _migrate_out_lines)
 # Drop comment / blank lines from both, preserving order, so the indices line up.
@@ -1455,21 +1459,29 @@ foreach (_i RANGE ${_migrate_last})
         message(FATAL_ERROR "Unrecognized destination in MigratedHeaders-output.xcfilelist: ${_out}")
     endif ()
     string(APPEND _migrate_pairs_content "${_src}|${_dst}\n")
+    list(APPEND _migrate_outputs "${_dst}")
 endforeach ()
-file(WRITE "${_migrate_pairs_file}" "${_migrate_pairs_content}")
+file(CONFIGURE OUTPUT "${_migrate_pairs_file}" CONTENT "@_migrate_pairs_content@" @ONLY)
 
 set(_migrate_stamp "${CMAKE_BINARY_DIR}/WebKit_MigrateHeaders.stamp")
-add_custom_target(WebKit_MigrateHeaders
-    COMMAND ${CMAKE_COMMAND} -P ${CMAKE_SOURCE_DIR}/Source/cmake/MigrateHeaders.cmake "${_migrate_pairs_file}" "${_migrate_stamp}"
+# Defined before WebKit_CopyHeaders so this rule owns overlapping outputs
+# (Headers/WebKitLegacy.h); WEBKIT_COPY_FILES skips outputs that already have one.
+add_custom_command(
+    OUTPUT ${_migrate_outputs}
     BYPRODUCTS ${_migrate_stamp}
+    COMMAND ${CMAKE_COMMAND} -P ${CMAKE_SOURCE_DIR}/Source/cmake/MigrateHeaders.cmake "${_migrate_pairs_file}" "${_migrate_stamp}"
+    DEPENDS "${_migrate_pairs_file}" ${CMAKE_SOURCE_DIR}/Source/cmake/MigrateHeaders.cmake
     COMMENT "Migrating WebCore/WebKitLegacy headers into WebKit.framework/{Headers,PrivateHeaders}/"
+    VERBATIM
 )
+add_custom_target(WebKit_MigrateHeaders DEPENDS ${_migrate_outputs})
 add_dependencies(WebKit_MigrateHeaders WebCore_CopyPrivateHeaders WebKitLegacy_CopyHeaders)
 add_dependencies(WebKit WebKit_MigrateHeaders)
 WEBKIT_ADD_CODE_SIGN_INPUTS(WebKit ${_migrate_stamp})
 unset(_migrate_stamp)
 unset(_migrate_pairs_file)
 unset(_migrate_pairs_content)
+unset(_migrate_outputs)
 unset(_migrate_in_lines)
 unset(_migrate_out_lines)
 unset(_migrate_in)
@@ -2766,18 +2778,18 @@ set(_private_modulemap_intermediates_dir "${CMAKE_BINARY_DIR}/WebKit/Modules")
 set(_private_modulemap_preprocessed "${_private_modulemap_intermediates_dir}/module.private.modulemap.preprocessed")
 set(_private_modulemap_addendum "${_private_modulemap_intermediates_dir}/module.private.addendum.modulemap")
 if (WEBKIT_SDK_IS_IOS_FAMILY)
-    file(WRITE "${_private_modulemap_addendum}"
+    file(CONFIGURE OUTPUT "${_private_modulemap_addendum}" @ONLY CONTENT
 "  explicit module WKWebViewPrivate {
     header \"WKWebViewPrivate.h\"
     export *
   }
 ")
 else ()
-    file(WRITE "${_private_modulemap_addendum}" "")
+    file(CONFIGURE OUTPUT "${_private_modulemap_addendum}" CONTENT "")
 endif ()
 
 set(_private_modulemap_inject_script "${_private_modulemap_intermediates_dir}/inject-addendum.cmake")
-file(WRITE "${_private_modulemap_inject_script}"
+file(CONFIGURE OUTPUT "${_private_modulemap_inject_script}" @ONLY CONTENT
 "file(READ \"\${INPUT}\" _content)
 file(READ \"\${ADDENDUM}\" _addendum)
 # Strip trailing whitespace, then replace the final `}` (closing
