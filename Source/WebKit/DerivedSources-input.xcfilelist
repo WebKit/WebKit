@@ -225,6 +225,7 @@ $(PROJECT_DIR)/Scripts/webkit/messages.py
 $(PROJECT_DIR)/Scripts/webkit/model.py
 $(PROJECT_DIR)/Scripts/webkit/opaque_ipc_types.py
 $(PROJECT_DIR)/Scripts/webkit/opaque_ipc_types.tracking.in
+$(PROJECT_DIR)/Scripts/webkit/output.py
 $(PROJECT_DIR)/Scripts/webkit/parser.py
 $(PROJECT_DIR)/Scripts/webkit/swift_types.py
 $(PROJECT_DIR)/Scripts/webkit/untrusted_origins.py

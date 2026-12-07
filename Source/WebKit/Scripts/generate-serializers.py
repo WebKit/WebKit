@@ -31,6 +31,7 @@ import sys
 
 from webkit import swift_types
 from webkit.opaque_ipc_types import OPAQUE_TYPES, is_opaque_type, opaque_ipc_types
+from webkit.output import write_output
 
 # Generated serializers are split into per-bundle translation units to keep
 # any single .{mm,cpp} from dominating the critical path. Each
@@ -2822,6 +2823,8 @@ def main(argv):
                         help='Additional opaque_ipc_types tracking file, for example one supplied by WebKitAdditions.')
     parser.add_argument('--split-by-directory', action='store_true',
                         help='Emit per-domain GeneratedSerializers<Domain>.{ext} files instead of a single GeneratedSerializers.{ext}.')
+    parser.add_argument('--write-if-changed', action='store_true',
+                        help='Do not rewrite output files whose contents did not change, so that build systems that check whether outputs changed (like ninja\'s restat) do not rebuild their dependents.')
 
     args = parser.parse_args(argv[1:])
 
@@ -2878,8 +2881,7 @@ def main(argv):
             return os.path.join(output_dir, filename)
         return filename
 
-    with open(output_path('GeneratedSerializers.h'), "w+") as output:
-        output.write(generate_header(serialized_types, serialized_enums, additional_forward_declarations_list))
+    write_output(output_path('GeneratedSerializers.h'), generate_header(serialized_types, serialized_enums, additional_forward_declarations_list), args.write_if_changed)
     if split_by_directory:
         # Emit one .{ext} per bundle. Each bundle file is always emitted
         # (even if empty) so CMake/Xcode output lists stay deterministic. The
@@ -2888,21 +2890,14 @@ def main(argv):
         for bundle in ALL_BUNDLES:
             # Only include this bundle's own headers, so other bundles' headers don't slow it down or rebuild it.
             bundle_headers = sorted(bundle_header_sets.get(bundle, set()))
-            with open(output_path(f'GeneratedSerializers{bundle}.{file_extension}'), "w+") as output:
-                output.write(generate_impl(serialized_types, serialized_enums, bundle_headers, False, [], bundle_filter=bundle))
+            write_output(output_path(f'GeneratedSerializers{bundle}.{file_extension}'), generate_impl(serialized_types, serialized_enums, bundle_headers, False, [], bundle_filter=bundle), args.write_if_changed)
     else:
-        with open(output_path('GeneratedSerializers.%s' % file_extension), "w+") as output:
-            output.write(generate_impl(serialized_types, serialized_enums, headers, False, []))
-    with open(output_path('WebKitPlatformGeneratedSerializers.%s' % file_extension), "w+") as output:
-        output.write(generate_impl(serialized_types, serialized_enums, headers, True, objc_wrapped_types))
-    with open(output_path('SerializedTypeInfo.%s' % file_extension), "w+") as output:
-        output.write(generate_serialized_type_info(serialized_types, serialized_enums, headers, using_statements, objc_wrapped_types))
-    with open(output_path('GeneratedWebKitSecureCoding.h'), "w+") as output:
-        output.write(generate_webkit_secure_coding_header(serialized_types))
-    with open(output_path('GeneratedWebKitSecureCoding.%s' % file_extension), "w+") as output:
-        output.write(generate_webkit_secure_coding_impl(serialized_types, headers))
-    with open(output_path('GeneratedSerializers.swift'), "w+") as output:
-        output.write(swift_source)
+        write_output(output_path('GeneratedSerializers.%s' % file_extension), generate_impl(serialized_types, serialized_enums, headers, False, []), args.write_if_changed)
+    write_output(output_path('WebKitPlatformGeneratedSerializers.%s' % file_extension), generate_impl(serialized_types, serialized_enums, headers, True, objc_wrapped_types), args.write_if_changed)
+    write_output(output_path('SerializedTypeInfo.%s' % file_extension), generate_serialized_type_info(serialized_types, serialized_enums, headers, using_statements, objc_wrapped_types), args.write_if_changed)
+    write_output(output_path('GeneratedWebKitSecureCoding.h'), generate_webkit_secure_coding_header(serialized_types), args.write_if_changed)
+    write_output(output_path('GeneratedWebKitSecureCoding.%s' % file_extension), generate_webkit_secure_coding_impl(serialized_types, headers), args.write_if_changed)
+    write_output(output_path('GeneratedSerializers.swift'), swift_source, args.write_if_changed)
     return 0
 
 

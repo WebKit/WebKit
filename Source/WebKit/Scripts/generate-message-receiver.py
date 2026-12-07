@@ -33,6 +33,7 @@ import sys
 import webkit.messages
 import webkit.parser
 import webkit.model
+from webkit.output import write_output
 
 
 def find_additions_fragment(receiver_name, additions_dirs):
@@ -77,6 +78,9 @@ def main(argv):
     parser.add_argument('--additions-dir', action='append', default=[], metavar='DIR',
                         help='Directory to search for <Receiver>Additions.messages.in fragments. May be repeated; '
                              'the first directory containing a given fragment wins.')
+    parser.add_argument('--write-if-changed', action='store_true',
+                        help='Do not rewrite output files whose contents did not change, so that build systems that check '
+                             'whether outputs changed (like ninja\'s restat) do not rebuild their dependents.')
 
     args = parser.parse_args(argv[1:])
 
@@ -144,25 +148,17 @@ def main(argv):
         receiver_dir = receiver_dirs.get(receiver.name, '')
         if receiver_dir and not os.path.isdir(output_path(receiver_dir)):
             os.makedirs(output_path(receiver_dir))
-        with open(output_path(os.path.join(receiver_dir, '%sMessageReceiver.cpp' % receiver.name)), "w+") as implementation_output:
-            implementation_output.write(webkit.messages.generate_message_handler(receiver))
+        write_output(output_path(os.path.join(receiver_dir, '%sMessageReceiver.cpp' % receiver.name)), webkit.messages.generate_message_handler(receiver), args.write_if_changed)
         if receiver.swift_receiver or receiver.swift_receiver_build_enabled_by:
-            with open(output_path('%sMessageReceiver.swift' % receiver.name), "w+") as swift_implementation_output:
-                swift_implementation_output.write(webkit.messages.generate_swift_message_handler(receiver))
+            write_output(output_path('%sMessageReceiver.swift' % receiver.name), webkit.messages.generate_swift_message_handler(receiver), args.write_if_changed)
 
         receiver_message_header = '%sMessages.h' % receiver.name
         receiver_header_files.append(receiver_message_header)
-        with open(output_path(receiver_message_header), "w+") as header_output:
-            header_output.write(webkit.messages.generate_messages_header(receiver))
+        write_output(output_path(receiver_message_header), webkit.messages.generate_messages_header(receiver), args.write_if_changed)
 
-    with open(output_path('MessageNames.h'), "w+") as message_names_header_output:
-        message_names_header_output.write(webkit.messages.generate_message_names_header(receivers))
-
-    with open(output_path('MessageNames.cpp'), "w+") as message_names_implementation_output:
-        message_names_implementation_output.write(webkit.messages.generate_message_names_implementation(receivers))
-
-    with open(output_path('MessageArgumentDescriptions.cpp'), "w+") as message_descriptions_implementation_output:
-        message_descriptions_implementation_output.write(webkit.messages.generate_message_argument_description_implementation(receivers, receiver_header_files))
+    write_output(output_path('MessageNames.h'), webkit.messages.generate_message_names_header(receivers), args.write_if_changed)
+    write_output(output_path('MessageNames.cpp'), webkit.messages.generate_message_names_implementation(receivers), args.write_if_changed)
+    write_output(output_path('MessageArgumentDescriptions.cpp'), webkit.messages.generate_message_argument_description_implementation(receivers, receiver_header_files), args.write_if_changed)
 
     return 0
 
