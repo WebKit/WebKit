@@ -73,6 +73,8 @@ NonInheritedRareData::NonInheritedRareData()
 #if ENABLE(SPATIAL_PORTAL)
     , portalTransform(ComputedStyle::initialPortalTransform())
     , environmentMap(ComputedStyle::initialEnvironmentMap())
+    , insetFront(ComputedStyle::initialInsetFront())
+    , insetBack(ComputedStyle::initialInsetBack())
 #else
     , portalTransform(CSS::Keyword::Auto { })
 #endif
@@ -197,6 +199,8 @@ inline NonInheritedRareData::NonInheritedRareData(const NonInheritedRareData& o)
     , portalTransform(o.portalTransform)
 #if ENABLE(SPATIAL_PORTAL)
     , environmentMap(o.environmentMap)
+    , insetFront(o.insetFront)
+    , insetBack(o.insetBack)
 #endif
     , containerType(o.containerType)
     , containerNames(o.containerNames)
@@ -326,6 +330,8 @@ bool NonInheritedRareData::operator==(const NonInheritedRareData& o) const
         && portalTransform == o.portalTransform
 #if ENABLE(SPATIAL_PORTAL)
         && environmentMap == o.environmentMap
+        && insetFront == o.insetFront
+        && insetBack == o.insetBack
 #endif
         && containerType == o.containerType
         && containerNames == o.containerNames
@@ -472,6 +478,8 @@ void NonInheritedRareData::dumpDifferences(TextStream& ts, const NonInheritedRar
     LOG_IF_DIFFERENT(portalTransform);
 #if ENABLE(SPATIAL_PORTAL)
     LOG_IF_DIFFERENT(environmentMap);
+    LOG_IF_DIFFERENT(insetFront);
+    LOG_IF_DIFFERENT(insetBack);
 #endif
 
     LOG_IF_DIFFERENT(containerType);

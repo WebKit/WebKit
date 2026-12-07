@@ -1,0 +1,25 @@
+<!DOCTYPE html><!-- webkit-test-runner [ SpatialPortalEnabled=false ] -->
+<html>
+<body>
+<div id="positioned">Hello!</div>
+<pre id="results"></pre>
+<script>
+    window.testRunner?.dumpAsText();
+
+    const positioned = document.getElementById("positioned");
+    const lines = [];
+
+    for (const [name, attribute] of [["inset-front", "insetFront"], ["inset-back", "insetBack"]]) {
+        lines.push(`${name} is supported: ${CSS.supports(name, "10px")}`);
+        lines.push(`${name} computed style is exposed: ${getComputedStyle(positioned)[attribute] !== undefined}`);
+
+        positioned.style.setProperty(name, "10px");
+        lines.push(`${name} survives in cssText: ${positioned.style.cssText.includes(name)}`);
+    }
+
+    results.textContent = lines.join("\n");
+
+    positioned.remove();
+</script>
+</body>
+</html>

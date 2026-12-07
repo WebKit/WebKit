@@ -94,6 +94,7 @@
 
 #if ENABLE(SPATIAL_PORTAL)
 #include <WebCore/StyleEnvironmentMap.h>
+#include <WebCore/StyleInset.h>
 #endif
 
 namespace WebCore::Style {
@@ -177,6 +178,8 @@ public:
     PortalTransform portalTransform;
 #if ENABLE(SPATIAL_PORTAL)
     EnvironmentMap environmentMap;
+    InsetEdge insetFront;
+    InsetEdge insetBack;
 #endif
 
     Style::ContainerType containerType;

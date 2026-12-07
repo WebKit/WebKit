@@ -1,0 +1,6 @@
+inset-front is supported: false
+inset-front computed style is exposed: false
+inset-front survives in cssText: false
+inset-back is supported: false
+inset-back computed style is exposed: false
+inset-back survives in cssText: false
