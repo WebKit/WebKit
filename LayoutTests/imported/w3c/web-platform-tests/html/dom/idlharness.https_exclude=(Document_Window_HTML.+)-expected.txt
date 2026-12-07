@@ -1198,48 +1198,48 @@ PASS XMLSerializer must be primary interface of new XMLSerializer()
 PASS Stringification of new XMLSerializer()
 PASS XMLSerializer interface: new XMLSerializer() must inherit property "serializeToString(Node)" with the proper type
 PASS XMLSerializer interface: calling serializeToString(Node) on new XMLSerializer() with too few arguments must throw TypeError
-FAIL Sanitizer interface: existence and properties of interface object assert_own_property: self does not have own property "Sanitizer" expected property "Sanitizer" missing
-FAIL Sanitizer interface object length assert_own_property: self does not have own property "Sanitizer" expected property "Sanitizer" missing
-FAIL Sanitizer interface object name assert_own_property: self does not have own property "Sanitizer" expected property "Sanitizer" missing
-FAIL Sanitizer interface: existence and properties of interface prototype object assert_own_property: self does not have own property "Sanitizer" expected property "Sanitizer" missing
-FAIL Sanitizer interface: existence and properties of interface prototype object's "constructor" property assert_own_property: self does not have own property "Sanitizer" expected property "Sanitizer" missing
-FAIL Sanitizer interface: existence and properties of interface prototype object's @@unscopables property assert_own_property: self does not have own property "Sanitizer" expected property "Sanitizer" missing
-FAIL Sanitizer interface: operation get() assert_own_property: self does not have own property "Sanitizer" expected property "Sanitizer" missing
-FAIL Sanitizer interface: operation allowElement(SanitizerElementWithAttributes) assert_own_property: self does not have own property "Sanitizer" expected property "Sanitizer" missing
-FAIL Sanitizer interface: operation removeElement(SanitizerElement) assert_own_property: self does not have own property "Sanitizer" expected property "Sanitizer" missing
-FAIL Sanitizer interface: operation replaceElementWithChildren(SanitizerElement) assert_own_property: self does not have own property "Sanitizer" expected property "Sanitizer" missing
-FAIL Sanitizer interface: operation allowProcessingInstruction(SanitizerPI) assert_own_property: self does not have own property "Sanitizer" expected property "Sanitizer" missing
-FAIL Sanitizer interface: operation removeProcessingInstruction(SanitizerPI) assert_own_property: self does not have own property "Sanitizer" expected property "Sanitizer" missing
-FAIL Sanitizer interface: operation allowAttribute(SanitizerAttribute) assert_own_property: self does not have own property "Sanitizer" expected property "Sanitizer" missing
-FAIL Sanitizer interface: operation removeAttribute(SanitizerAttribute) assert_own_property: self does not have own property "Sanitizer" expected property "Sanitizer" missing
-FAIL Sanitizer interface: operation setComments(boolean) assert_own_property: self does not have own property "Sanitizer" expected property "Sanitizer" missing
-FAIL Sanitizer interface: operation setDataAttributes(boolean) assert_own_property: self does not have own property "Sanitizer" expected property "Sanitizer" missing
-FAIL Sanitizer interface: operation setJavascriptURLs(boolean) assert_own_property: self does not have own property "Sanitizer" expected property "Sanitizer" missing
-FAIL Sanitizer interface: operation removeUnsafe() assert_own_property: self does not have own property "Sanitizer" expected property "Sanitizer" missing
-FAIL Sanitizer must be primary interface of new Sanitizer({}) assert_equals: Unexpected exception when evaluating object expected null but got object "ReferenceError: Can't find variable: Sanitizer"
-FAIL Stringification of new Sanitizer({}) assert_equals: Unexpected exception when evaluating object expected null but got object "ReferenceError: Can't find variable: Sanitizer"
-FAIL Sanitizer interface: new Sanitizer({}) must inherit property "get()" with the proper type assert_equals: Unexpected exception when evaluating object expected null but got object "ReferenceError: Can't find variable: Sanitizer"
-FAIL Sanitizer interface: new Sanitizer({}) must inherit property "allowElement(SanitizerElementWithAttributes)" with the proper type assert_equals: Unexpected exception when evaluating object expected null but got object "ReferenceError: Can't find variable: Sanitizer"
-FAIL Sanitizer interface: calling allowElement(SanitizerElementWithAttributes) on new Sanitizer({}) with too few arguments must throw TypeError assert_equals: Unexpected exception when evaluating object expected null but got object "ReferenceError: Can't find variable: Sanitizer"
-FAIL Sanitizer interface: new Sanitizer({}) must inherit property "removeElement(SanitizerElement)" with the proper type assert_equals: Unexpected exception when evaluating object expected null but got object "ReferenceError: Can't find variable: Sanitizer"
-FAIL Sanitizer interface: calling removeElement(SanitizerElement) on new Sanitizer({}) with too few arguments must throw TypeError assert_equals: Unexpected exception when evaluating object expected null but got object "ReferenceError: Can't find variable: Sanitizer"
-FAIL Sanitizer interface: new Sanitizer({}) must inherit property "replaceElementWithChildren(SanitizerElement)" with the proper type assert_equals: Unexpected exception when evaluating object expected null but got object "ReferenceError: Can't find variable: Sanitizer"
-FAIL Sanitizer interface: calling replaceElementWithChildren(SanitizerElement) on new Sanitizer({}) with too few arguments must throw TypeError assert_equals: Unexpected exception when evaluating object expected null but got object "ReferenceError: Can't find variable: Sanitizer"
-FAIL Sanitizer interface: new Sanitizer({}) must inherit property "allowProcessingInstruction(SanitizerPI)" with the proper type assert_equals: Unexpected exception when evaluating object expected null but got object "ReferenceError: Can't find variable: Sanitizer"
-FAIL Sanitizer interface: calling allowProcessingInstruction(SanitizerPI) on new Sanitizer({}) with too few arguments must throw TypeError assert_equals: Unexpected exception when evaluating object expected null but got object "ReferenceError: Can't find variable: Sanitizer"
-FAIL Sanitizer interface: new Sanitizer({}) must inherit property "removeProcessingInstruction(SanitizerPI)" with the proper type assert_equals: Unexpected exception when evaluating object expected null but got object "ReferenceError: Can't find variable: Sanitizer"
-FAIL Sanitizer interface: calling removeProcessingInstruction(SanitizerPI) on new Sanitizer({}) with too few arguments must throw TypeError assert_equals: Unexpected exception when evaluating object expected null but got object "ReferenceError: Can't find variable: Sanitizer"
-FAIL Sanitizer interface: new Sanitizer({}) must inherit property "allowAttribute(SanitizerAttribute)" with the proper type assert_equals: Unexpected exception when evaluating object expected null but got object "ReferenceError: Can't find variable: Sanitizer"
-FAIL Sanitizer interface: calling allowAttribute(SanitizerAttribute) on new Sanitizer({}) with too few arguments must throw TypeError assert_equals: Unexpected exception when evaluating object expected null but got object "ReferenceError: Can't find variable: Sanitizer"
-FAIL Sanitizer interface: new Sanitizer({}) must inherit property "removeAttribute(SanitizerAttribute)" with the proper type assert_equals: Unexpected exception when evaluating object expected null but got object "ReferenceError: Can't find variable: Sanitizer"
-FAIL Sanitizer interface: calling removeAttribute(SanitizerAttribute) on new Sanitizer({}) with too few arguments must throw TypeError assert_equals: Unexpected exception when evaluating object expected null but got object "ReferenceError: Can't find variable: Sanitizer"
-FAIL Sanitizer interface: new Sanitizer({}) must inherit property "setComments(boolean)" with the proper type assert_equals: Unexpected exception when evaluating object expected null but got object "ReferenceError: Can't find variable: Sanitizer"
-FAIL Sanitizer interface: calling setComments(boolean) on new Sanitizer({}) with too few arguments must throw TypeError assert_equals: Unexpected exception when evaluating object expected null but got object "ReferenceError: Can't find variable: Sanitizer"
-FAIL Sanitizer interface: new Sanitizer({}) must inherit property "setDataAttributes(boolean)" with the proper type assert_equals: Unexpected exception when evaluating object expected null but got object "ReferenceError: Can't find variable: Sanitizer"
-FAIL Sanitizer interface: calling setDataAttributes(boolean) on new Sanitizer({}) with too few arguments must throw TypeError assert_equals: Unexpected exception when evaluating object expected null but got object "ReferenceError: Can't find variable: Sanitizer"
-FAIL Sanitizer interface: new Sanitizer({}) must inherit property "setJavascriptURLs(boolean)" with the proper type assert_equals: Unexpected exception when evaluating object expected null but got object "ReferenceError: Can't find variable: Sanitizer"
-FAIL Sanitizer interface: calling setJavascriptURLs(boolean) on new Sanitizer({}) with too few arguments must throw TypeError assert_equals: Unexpected exception when evaluating object expected null but got object "ReferenceError: Can't find variable: Sanitizer"
-FAIL Sanitizer interface: new Sanitizer({}) must inherit property "removeUnsafe()" with the proper type assert_equals: Unexpected exception when evaluating object expected null but got object "ReferenceError: Can't find variable: Sanitizer"
+PASS Sanitizer interface: existence and properties of interface object
+PASS Sanitizer interface object length
+PASS Sanitizer interface object name
+PASS Sanitizer interface: existence and properties of interface prototype object
+PASS Sanitizer interface: existence and properties of interface prototype object's "constructor" property
+PASS Sanitizer interface: existence and properties of interface prototype object's @@unscopables property
+PASS Sanitizer interface: operation get()
+PASS Sanitizer interface: operation allowElement(SanitizerElementWithAttributes)
+PASS Sanitizer interface: operation removeElement(SanitizerElement)
+PASS Sanitizer interface: operation replaceElementWithChildren(SanitizerElement)
+PASS Sanitizer interface: operation allowProcessingInstruction(SanitizerPI)
+PASS Sanitizer interface: operation removeProcessingInstruction(SanitizerPI)
+PASS Sanitizer interface: operation allowAttribute(SanitizerAttribute)
+PASS Sanitizer interface: operation removeAttribute(SanitizerAttribute)
+PASS Sanitizer interface: operation setComments(boolean)
+PASS Sanitizer interface: operation setDataAttributes(boolean)
+PASS Sanitizer interface: operation setJavascriptURLs(boolean)
+PASS Sanitizer interface: operation removeUnsafe()
+PASS Sanitizer must be primary interface of new Sanitizer({})
+PASS Stringification of new Sanitizer({})
+PASS Sanitizer interface: new Sanitizer({}) must inherit property "get()" with the proper type
+PASS Sanitizer interface: new Sanitizer({}) must inherit property "allowElement(SanitizerElementWithAttributes)" with the proper type
+PASS Sanitizer interface: calling allowElement(SanitizerElementWithAttributes) on new Sanitizer({}) with too few arguments must throw TypeError
+PASS Sanitizer interface: new Sanitizer({}) must inherit property "removeElement(SanitizerElement)" with the proper type
+PASS Sanitizer interface: calling removeElement(SanitizerElement) on new Sanitizer({}) with too few arguments must throw TypeError
+PASS Sanitizer interface: new Sanitizer({}) must inherit property "replaceElementWithChildren(SanitizerElement)" with the proper type
+PASS Sanitizer interface: calling replaceElementWithChildren(SanitizerElement) on new Sanitizer({}) with too few arguments must throw TypeError
+PASS Sanitizer interface: new Sanitizer({}) must inherit property "allowProcessingInstruction(SanitizerPI)" with the proper type
+PASS Sanitizer interface: calling allowProcessingInstruction(SanitizerPI) on new Sanitizer({}) with too few arguments must throw TypeError
+PASS Sanitizer interface: new Sanitizer({}) must inherit property "removeProcessingInstruction(SanitizerPI)" with the proper type
+PASS Sanitizer interface: calling removeProcessingInstruction(SanitizerPI) on new Sanitizer({}) with too few arguments must throw TypeError
+PASS Sanitizer interface: new Sanitizer({}) must inherit property "allowAttribute(SanitizerAttribute)" with the proper type
+PASS Sanitizer interface: calling allowAttribute(SanitizerAttribute) on new Sanitizer({}) with too few arguments must throw TypeError
+PASS Sanitizer interface: new Sanitizer({}) must inherit property "removeAttribute(SanitizerAttribute)" with the proper type
+PASS Sanitizer interface: calling removeAttribute(SanitizerAttribute) on new Sanitizer({}) with too few arguments must throw TypeError
+PASS Sanitizer interface: new Sanitizer({}) must inherit property "setComments(boolean)" with the proper type
+PASS Sanitizer interface: calling setComments(boolean) on new Sanitizer({}) with too few arguments must throw TypeError
+PASS Sanitizer interface: new Sanitizer({}) must inherit property "setDataAttributes(boolean)" with the proper type
+PASS Sanitizer interface: calling setDataAttributes(boolean) on new Sanitizer({}) with too few arguments must throw TypeError
+PASS Sanitizer interface: new Sanitizer({}) must inherit property "setJavascriptURLs(boolean)" with the proper type
+PASS Sanitizer interface: calling setJavascriptURLs(boolean) on new Sanitizer({}) with too few arguments must throw TypeError
+PASS Sanitizer interface: new Sanitizer({}) must inherit property "removeUnsafe()" with the proper type
 PASS Navigator interface: existence and properties of interface object
 PASS Navigator interface object length
 PASS Navigator interface object name
