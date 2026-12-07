@@ -623,6 +623,7 @@
 				WebKit/WKWebView/HTTP3Server.swift,
 				WebKit/WKWebView/IDBDeleteRecovery.swift,
 				WebKit/WKWebView/ImageServicesMenuTests.swift,
+				WebKit/WKWebView/IndexedDBFileName.swift,
 				WebKit/WKWebView/IndexedDBTempFileSize.swift,
 				WebKit/WKWebView/LayoutModeTests.swift,
 				WebKit/WKWebView/NavigationResponseProcessSwapTests.swift,
