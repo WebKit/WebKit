@@ -135,6 +135,7 @@ class VertexArrayWgpu : public VertexArrayImpl
                                        gl::PrimitiveMode mode,
                                        GLsizei count,
                                        const void *indices,
+                                       bool primitiveRestartEnabled,
                                        uint8_t *stagingData,
                                        size_t destIndexBufferSize,
                                        const webgpu::BufferSlice &stagingBuffer,
