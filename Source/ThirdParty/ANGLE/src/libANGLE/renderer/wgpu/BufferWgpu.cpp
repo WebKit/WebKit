@@ -61,6 +61,12 @@ WGPUBufferUsage GetDefaultWGPUBufferUsageForBinding(gl::BufferBinding binding)
     }
 }
 
+// A buffer that commands that are not submitted yet use is updated with a copy recorded after them,
+// which ends the render pass. A buffer of at most this size, or a write of at least half of the
+// buffer, replaces the buffer with a new one made from the copy of its contents instead. The
+// commands keep using the previous buffer.
+constexpr size_t kMaxBufferSizeToReplaceOnWrite = 64 * 1024;
+
 }  // namespace
 
 BufferWgpu::BufferWgpu(const gl::BufferState &state) : BufferImpl(state) {}
@@ -81,10 +87,16 @@ angle::Result BufferWgpu::setData(const gl::Context *context,
 
     const bool zeroFill = zeroFillRequired == gl::ZeroFillRequired::Yes;
     const bool hasData  = data || zeroFill;
+    // SAFETY: glBufferData passes size bytes at data.
+    angle::Span<const uint8_t> source = data ? ANGLE_UNSAFE_BUFFERS(angle::Span<const uint8_t>(
+                                                   static_cast<const uint8_t *>(data), size))
+                                             : angle::Span<const uint8_t>();
 
+    bool newBuffer = false;
     if (!mBuffer.valid() || mBuffer.requestedSize() != size ||
         (hasData && !mBuffer.canMapForWrite()))
     {
+        newBuffer           = true;
         bool replacesBuffer = mBuffer.valid();
 
         ANGLE_TRY(mBuffer.initBuffer(wgpu, device, size,
@@ -95,11 +107,21 @@ angle::Result BufferWgpu::setData(const gl::Context *context,
         {
             feedback->internalMemoryAllocationChanged = true;
         }
+    }
 
-        if (!data)
-        {
-            return angle::Result::Continue;
-        }
+    mShadowData.destroy();
+    if (data)
+    {
+        mContentsAreZero = false;
+    }
+    else if (newBuffer || zeroFill)
+    {
+        mContentsAreZero = true;
+    }
+
+    if (!data && newBuffer)
+    {
+        return angle::Result::Continue;
     }
 
     if (!hasData || size == 0)
@@ -117,9 +139,7 @@ angle::Result BufferWgpu::setData(const gl::Context *context,
     angle::Span<uint8_t> mappedData = mBuffer.getMapWritePointer(0, size);
     if (data)
     {
-        // SAFETY: glBufferData passes size bytes at data.
-        mappedData.copy_from(ANGLE_UNSAFE_BUFFERS(
-            angle::Span<const uint8_t>(static_cast<const uint8_t *>(data), size)));
+        mappedData.copy_from(source);
     }
     else
     {
@@ -143,6 +163,18 @@ angle::Result BufferWgpu::setSubData(const gl::Context *context,
         ANGLE_UNSAFE_BUFFERS(angle::Span<const uint8_t>(static_cast<const uint8_t *>(data), size));
 
     ASSERT(mBuffer.valid());
+    const bool aligned = offset % webgpu::kBufferCopyToBufferAlignment == 0 &&
+                         size % webgpu::kBufferCopyToBufferAlignment == 0;
+    if (!aligned && !mBuffer.canMapForWrite() && mShadowData.empty())
+    {
+        ANGLE_TRY(initShadowData(contextWgpu));
+    }
+    mContentsAreZero = false;
+    if (!mShadowData.empty())
+    {
+        mShadowData.subspan(offset, size).copy_from(source);
+    }
+
     if (mBuffer.canMapForWrite())
     {
         if (!mBuffer.getMappedState().has_value())
@@ -151,25 +183,89 @@ angle::Result BufferWgpu::setSubData(const gl::Context *context,
         }
 
         mBuffer.getMapWritePointer(offset, size).copy_from(source);
+        return angle::Result::Continue;
     }
-    else if (mBuffer.isUsedByUnsubmittedCommands(contextWgpu) &&
-             offset % webgpu::kBufferCopyToBufferAlignment == 0 &&
-             size % webgpu::kBufferCopyToBufferAlignment == 0)
+
+    const bool usedByUnsubmittedCommands = mBuffer.isUsedByUnsubmittedCommands(contextWgpu);
+    if (usedByUnsubmittedCommands && !mShadowData.empty() &&
+        (mShadowData.size() <= kMaxBufferSizeToReplaceOnWrite || size >= mShadowData.size() / 2))
+    {
+        return replaceWithShadowData(contextWgpu, feedback);
+    }
+
+    // Widen a write that is not aligned to the aligned range around it, which fits in the buffer as
+    // its size is rounded up to kBufferSizeAlignment.
+    size_t writeOffset                   = offset;
+    angle::Span<const uint8_t> writeData = source;
+    if (!aligned && !mShadowData.empty())
+    {
+        writeOffset     = rx::roundDownPow2(offset, webgpu::kBufferCopyToBufferAlignment);
+        size_t writeEnd = rx::roundUpPow2(offset + size, webgpu::kBufferCopyToBufferAlignment);
+        writeData       = mShadowData.subspan(writeOffset, writeEnd - writeOffset);
+    }
+
+    if (usedByUnsubmittedCommands && writeOffset % webgpu::kBufferCopyToBufferAlignment == 0 &&
+        writeData.size() % webgpu::kBufferCopyToBufferAlignment == 0)
     {
         // A queue write would happen before the commands that are not submitted yet, and these
         // commands use the buffer. Record the write after them.
-        ANGLE_TRY(mBuffer.recordWriteData(contextWgpu, offset, source));
+        ANGLE_TRY(mBuffer.recordWriteData(contextWgpu, writeOffset, writeData));
     }
     else
     {
         // No unsubmitted command uses the buffer, so a queue write is in order.
         // TODO: WebGPU drops writes with an offset or a size that is not a multiple of 4. These
-        // take this path even when the buffer is in use.
+        // still take this path for buffers that cannot be copied from, which have no copy of their
+        // contents.
         const DawnProcTable *wgpu = webgpu::GetProcs(context);
         webgpu::QueueHandle queue = contextWgpu->getQueue();
-        wgpu->queueWriteBuffer(queue.get(), mBuffer.getBuffer().get(), offset, data, size);
+        wgpu->queueWriteBuffer(queue.get(), mBuffer.getBuffer().get(), writeOffset,
+                               writeData.data(), writeData.size());
     }
 
+    return angle::Result::Continue;
+}
+
+angle::Result BufferWgpu::initShadowData(ContextWgpu *contextWgpu)
+{
+    size_t size = static_cast<size_t>(mBuffer.actualSize());
+    if (mContentsAreZero)
+    {
+        ANGLE_TRY(contextWgpu->resizeMemoryBuffer(&mShadowData, size));
+        mShadowData.fill(0);
+        return angle::Result::Continue;
+    }
+
+    const DawnProcTable *wgpu = webgpu::GetProcs(contextWgpu);
+    if (!(wgpu->bufferGetUsage(mBuffer.getBuffer().get()) & WGPUBufferUsage_CopySrc))
+    {
+        return angle::Result::Continue;
+    }
+
+    webgpu::BufferReadback readback;
+    ANGLE_TRY(mBuffer.readDataImmediate(contextWgpu, 0, size,
+                                        webgpu::RenderPassClosureReason::BufferUpdate, &readback));
+    // SAFETY: readDataImmediate() reads size bytes to readback.data.
+    angle::Span<const uint8_t> contents =
+        ANGLE_UNSAFE_BUFFERS(angle::Span<const uint8_t>(readback.data, size));
+    // The contents replace all of the copy, so it is not filled.
+    ANGLE_TRY(contextWgpu->resizeMemoryBuffer(&mShadowData, size));
+    mShadowData.span().copy_from(contents);
+
+    return angle::Result::Continue;
+}
+
+angle::Result BufferWgpu::replaceWithShadowData(ContextWgpu *contextWgpu, BufferFeedback *feedback)
+{
+    const DawnProcTable *wgpu = webgpu::GetProcs(contextWgpu);
+    WGPUBufferUsage usage     = wgpu->bufferGetUsage(mBuffer.getBuffer().get());
+    ANGLE_TRY(mBuffer.initBuffer(wgpu, contextWgpu->getDevice(),
+                                 static_cast<size_t>(mBuffer.requestedSize()), usage,
+                                 webgpu::MapAtCreation::Yes));
+    mBuffer.getMapWritePointer(0, mShadowData.size()).copy_from(mShadowData.span());
+
+    // The vertex arrays bind the new WGPUBuffer.
+    feedback->internalMemoryAllocationChanged = true;
     return angle::Result::Continue;
 }
 

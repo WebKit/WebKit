@@ -310,6 +310,17 @@ void ContextWgpu::ensureCommandEncoderCreated()
     }
 }
 
+angle::Result ContextWgpu::resizeMemoryBuffer(angle::MemoryBuffer *buffer, size_t size)
+{
+    // FIXME: this will add attribution later.
+    if (buffer->size() == size)
+    {
+        return angle::Result::Continue;
+    }
+    ANGLE_CHECK_GL_ALLOC(this, buffer->resize(size));
+    return angle::Result::Continue;
+}
+
 angle::Result ContextWgpu::getCurrentCommandEncoder(webgpu::RenderPassClosureReason closureReason,
                                                     webgpu::CommandEncoderHandle *outHandle)
 {

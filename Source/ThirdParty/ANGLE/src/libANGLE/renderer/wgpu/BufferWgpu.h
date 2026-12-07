@@ -10,6 +10,7 @@
 #ifndef LIBANGLE_RENDERER_WGPU_BUFFERWGPU_H_
 #define LIBANGLE_RENDERER_WGPU_BUFFERWGPU_H_
 
+#include "common/MemoryBuffer.h"
 #include "libANGLE/renderer/BufferImpl.h"
 
 #include "libANGLE/renderer/wgpu/wgpu_helpers.h"
@@ -68,7 +69,23 @@ class BufferWgpu : public BufferImpl
     webgpu::BufferHelper &getBuffer() { return mBuffer; }
 
   private:
+    // Makes mShadowData the contents of the buffer: zeros when mContentsAreZero, otherwise read
+    // back from the buffer. Leaves mShadowData empty when the buffer cannot be copied from.
+    angle::Result initShadowData(ContextWgpu *contextWgpu);
+    // Replaces mBuffer with a new buffer that has the contents of mShadowData.
+    angle::Result replaceWithShadowData(ContextWgpu *contextWgpu, BufferFeedback *feedback);
+
     webgpu::BufferHelper mBuffer;
+
+    // A copy of the mBuffer.actualSize() bytes of mBuffer, or empty. Copies and queue writes need
+    // offsets and sizes that are multiples of kBufferCopyToBufferAlignment, so a write of other
+    // bytes is widened to the aligned range around it, which takes the other bytes of that range
+    // from this copy. The copy is made at the first such write that cannot write to a mapping, is
+    // kept up to date by every write after it, and is dropped by glBufferData.
+    angle::MemoryBuffer mShadowData;
+    // Whether all bytes of mBuffer are zero: after glBufferData made a new buffer without data or
+    // filled it with zeros, until the next write.
+    bool mContentsAreZero = false;
 };
 
 }  // namespace rx
