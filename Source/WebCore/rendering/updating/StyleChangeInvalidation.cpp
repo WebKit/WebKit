@@ -52,11 +52,13 @@
 #include "RenderBlockFlowInlines.h"
 #include "RenderBox.h"
 #include "RenderChildIterator.h"
+#include "RenderDeprecatedFlexibleBox.h"
 #include "RenderElement.h"
 #include "RenderElementInlines.h"
 #include "RenderElementStyleInlines.h"
 #include "RenderFlexibleBox.h"
 #include "RenderFragmentedFlow.h"
+#include "RenderGrid.h"
 #include "RenderLayer.h"
 #include "RenderLayerCompositor.h"
 #include "RenderLayerModelObject.h"
@@ -64,12 +66,18 @@
 #include "RenderListItem.h"
 #include "RenderMedia.h"
 #include "RenderMediaInlines.h"
+#include "RenderMenuList.h"
 #include "RenderModel.h"
 #include "RenderObjectDocument.h"
 #include "RenderObjectInlines.h"
 #include "RenderObjectNode.h"
 #include "RenderSVGPath.h"
 #include "RenderSVGResourceFilterPrimitive.h"
+#include "RenderTable.h"
+#include "RenderTableCell.h"
+#include "RenderTableCol.h"
+#include "RenderTableRow.h"
+#include "RenderTableSection.h"
 #include "RenderTextControl.h"
 #include "RenderView.h"
 #include "RenderWidget.h"
@@ -96,6 +104,21 @@
 #include <wtf/ZippedRange.h>
 
 namespace WebCore {
+
+static void markCellDirtyWhenCollapsedBorderChanges(RenderTableCell* cell)
+{
+    if (!cell)
+        return;
+    cell->setNeedsLayoutAndInvalidateContentLogicalWidths();
+}
+
+NODELETE static bool borderWidthChanged(const Style::ComputedStyle* oldStyle, const Style::ComputedStyle* newStyle)
+{
+    return Style::effectiveBorderWidths(*oldStyle).left() != Style::effectiveBorderWidths(*newStyle).left()
+        || Style::effectiveBorderWidths(*oldStyle).top() != Style::effectiveBorderWidths(*newStyle).top()
+        || Style::effectiveBorderWidths(*oldStyle).right() != Style::effectiveBorderWidths(*newStyle).right()
+        || Style::effectiveBorderWidths(*oldStyle).bottom() != Style::effectiveBorderWidths(*newStyle).bottom();
+}
 
 StyleChangeInvalidation::StyleChangeInvalidation(RenderElement& renderer, Style::Difference diff)
     : m_renderer(renderer)
@@ -294,6 +317,11 @@ void StyleChangeInvalidation::invalidateLayout(const Style::ComputedStyle* oldSt
     CheckedPtr box = dynamicDowncast<RenderBox>(renderer);
     if (!box)
         return;
+    CheckedPtr block = dynamicDowncast<RenderBlock>(*box);
+    CheckedPtr blockFlow = dynamicDowncast<RenderBlockFlow>(*box);
+
+    if (block && block->isLegend() && oldStyle->floating() == Float::None && newStyle->floating() != Float::None)
+        block->setIsExcludedFromNormalLayout(false);
 
     auto invalidatePercentHeightDescendantsAndStaticPosition = [&] {
         if (!box->needsLayout())
@@ -311,6 +339,8 @@ void StyleChangeInvalidation::invalidateLayout(const Style::ComputedStyle* oldSt
 
     if (RenderBlock::hasPercentHeightContainerMap() && box->firstChild() && oldStyle->writingMode().isHorizontal() != newStyle->writingMode().isHorizontal())
         RenderBlock::clearPercentHeightDescendantsFrom(*box);
+
+    box->updateGridPositionAfterStyleChange(newStyle, oldStyle);
 
     auto invalidateStaticPositionForDisplayChange = [&] {
         if (!box->isOutOfFlowPositioned() || oldStyle->originalDisplay().isBlockType() == newStyle->originalDisplay().isBlockType())
@@ -337,14 +367,10 @@ void StyleChangeInvalidation::invalidateLayout(const Style::ComputedStyle* oldSt
     };
     invalidateForFlowChange();
 
-    CheckedPtr block = dynamicDowncast<RenderBlock>(*box);
-    if (!block)
-        return;
-
     auto forceRelayoutChildrenIfNeeded = [&] {
         // It's possible for our border/padding to change, but for the overall logical width of the block to
         // end up being the same. We keep track of this change so in layoutBlock, we can know to set relayoutChildren=true.
-        if (m_diff != Style::DifferenceResult::Layout || !block->needsLayout())
+        if (!block || m_diff != Style::DifferenceResult::Layout || !block->needsLayout())
             return;
         // Out-of-flow boxes anchored to the padding box.
         if (block->contentBoxLogicalWidthChanged(*oldStyle, newStyle) || (block->outOfFlowBoxes() && block->paddingBoxLogicalHeightChanged(*oldStyle, newStyle)))
@@ -352,11 +378,9 @@ void StyleChangeInvalidation::invalidateLayout(const Style::ComputedStyle* oldSt
     };
     forceRelayoutChildrenIfNeeded();
 
-    CheckedPtr blockFlow = dynamicDowncast<RenderBlockFlow>(*block);
-    if (!blockFlow || m_diff != Style::DifferenceResult::Layout)
-        return;
-
     auto invalidateFloatsIfFloatPropagationWasLost = [&] {
+        if (!blockFlow || m_diff != Style::DifferenceResult::Layout)
+            return;
         // After our style changed, if we lose our ability to propagate floats into next sibling
         // blocks, then we need to find the top most parent containing that overhanging float and
         // then mark its descendants with floats for layout and clear all floats from its next
@@ -385,12 +409,222 @@ void StyleChangeInvalidation::invalidateLayout(const Style::ComputedStyle* oldSt
     invalidateFloatsIfFloatPropagationWasLost();
 
     auto invalidateInlineChildrenContentWidths = [&] {
-        if (!blockFlow->selfNeedsLayout() || !blockFlow->childrenInline())
+        if (!blockFlow || m_diff != Style::DifferenceResult::Layout || !blockFlow->selfNeedsLayout() || !blockFlow->childrenInline())
             return;
         for (auto walker = InlineWalker(*blockFlow); !walker.atEnd(); walker.advance())
             protect(walker.current())->invalidateContentLogicalWidths();
     };
     invalidateInlineChildrenContentWidths();
+
+    auto invalidateFlexItems = [&] {
+        CheckedPtr flexContainer = dynamicDowncast<RenderFlexibleBox>(*box);
+        if (!flexContainer || is<RenderMenuList>(*flexContainer) || m_diff != Style::DifferenceResult::Layout)
+            return;
+        auto oldAlignItems = oldStyle->alignItems().resolve().position();
+        auto newAlignItems = newStyle->alignItems().resolve().position();
+        auto alignItemsStretchChanged = (oldAlignItems == ItemPosition::Normal || oldAlignItems == ItemPosition::Stretch) != (newAlignItems == ItemPosition::Normal || newAlignItems == ItemPosition::Stretch);
+        for (CheckedRef flexItem : childrenOfType<RenderBox>(*flexContainer)) {
+            // Flex items that were previously stretching need to be relayed out so we
+            // can compute new available cross axis space. This is only necessary for
+            // stretching since other alignment values don't change the size of the
+            // box.
+            if (alignItemsStretchChanged && flexItem->style().alignSelf().isAuto())
+                flexItem->setChildNeedsLayout(MarkingBehavior::OnlyThis);
+        }
+    };
+    invalidateFlexItems();
+
+    auto clearLegacyLineClamp = [&] {
+        CheckedPtr deprecatedFlexibleBox = dynamicDowncast<RenderDeprecatedFlexibleBox>(*box);
+        if (!deprecatedFlexibleBox || !oldStyle->hasLegacyLineClamp())
+            return;
+        if (newStyle->hasLegacyLineClamp() && newStyle->boxOrient() != BoxOrient::Horizontal)
+            return;
+        deprecatedFlexibleBox->clearLineClamp();
+    };
+    clearLegacyLineClamp();
+
+    auto invalidateGridItems = [&] {
+        CheckedPtr grid = dynamicDowncast<RenderGrid>(*box);
+        if (!grid || m_diff != Style::DifferenceResult::Layout)
+            return;
+
+        auto hasDifferentTrackSizes = [&newStyle, &oldStyle](Style::GridTrackSizingDirection direction) {
+            return newStyle->gridTemplateList(direction).sizes != oldStyle->gridTemplateList(direction).sizes;
+        };
+
+        if (oldStyle->writingMode().isOrthogonal(newStyle->writingMode())) {
+            for (CheckedRef gridItem : childrenOfType<RenderGrid>(*grid)) {
+                if (gridItem->isSubgrid())
+                    gridItem->setNeedsItemPlacement();
+            }
+        }
+
+        if (hasDifferentTrackSizes(Style::GridTrackSizingDirection::Columns) || hasDifferentTrackSizes(Style::GridTrackSizingDirection::Rows)) {
+            for (CheckedRef gridItem : childrenOfType<RenderBox>(*grid))
+                gridItem->setChildNeedsLayout();
+        }
+
+        bool alignItemsStretchChanged = [&] {
+            auto oldAlignItems = oldStyle->alignItems().resolve().position();
+            auto newAlignItems = newStyle->alignItems().resolve().position();
+            return oldAlignItems != newAlignItems && (oldAlignItems == ItemPosition::Normal || newAlignItems == ItemPosition::Normal || oldAlignItems == ItemPosition::Stretch || newAlignItems == ItemPosition::Stretch);
+        }();
+        bool justifyItemsStretchChanged = [&] {
+            auto oldJustifyItems = oldStyle->justifyItems().resolve().position();
+            auto newJustifyItems = newStyle->justifyItems().resolve().position();
+            return oldJustifyItems != newJustifyItems && (oldJustifyItems == ItemPosition::Normal || newJustifyItems == ItemPosition::Normal || oldJustifyItems == ItemPosition::Stretch || newJustifyItems == ItemPosition::Stretch);
+        }();
+        if (alignItemsStretchChanged || justifyItemsStretchChanged) {
+            // Style changes on the grid container implying stretching (to-stretch) or
+            // shrinking (from-stretch) require the affected items to be laid out again.
+            // These logic only applies to 'stretch' since the rest of the alignment
+            // values don't change the size of the box.
+            // In any case, the items' overrideSize will be cleared and recomputed (if
+            // necessary)  as part of the Grid layout logic, triggered by this style
+            // change.
+            for (CheckedRef gridItem : childrenOfType<RenderBox>(*grid)) {
+                if (gridItem->isOutOfFlowPositioned())
+                    continue;
+
+                if (grid->selfAlignmentChangedToStretch(LogicalBoxAxis::Block, *oldStyle, newStyle, gridItem)
+                    || grid->selfAlignmentChangedFromStretch(LogicalBoxAxis::Block, *oldStyle, newStyle, gridItem)
+                    || grid->selfAlignmentChangedToStretch(LogicalBoxAxis::Inline, *oldStyle, newStyle, gridItem)
+                    || grid->selfAlignmentChangedFromStretch(LogicalBoxAxis::Inline, *oldStyle, newStyle, gridItem)) {
+                    gridItem->setNeedsLayout();
+                }
+            }
+        }
+
+        auto subgridDidChange = grid->subgridDidChange(*oldStyle);
+        auto isSubgridWithIndependentFormattingContextChange = [&] {
+            if (newStyle->gridTemplateRows().subgrid || newStyle->gridTemplateColumns().subgrid)
+                return RenderBlock::establishesIndependentFormattingContextIgnoringDisplayType(*grid, *oldStyle) != RenderBlock::establishesIndependentFormattingContextIgnoringDisplayType(*grid, newStyle);
+            return false;
+        };
+        if (grid->explicitGridDidResize(*oldStyle)
+            || grid->namedGridLinesDefinitionDidChange(*oldStyle)
+            || grid->implicitGridLinesDefinitionDidChange(*oldStyle)
+            || oldStyle->gridAutoFlow() != newStyle->gridAutoFlow()
+            || newStyle->gridTemplateColumns().autoRepeatSizes.size()
+            || newStyle->gridTemplateRows().autoRepeatSizes.size()
+            || subgridDidChange == SubgridDidChange::Yes
+            || isSubgridWithIndependentFormattingContextChange())
+            grid->setNeedsItemPlacement(subgridDidChange);
+    };
+    invalidateGridItems();
+
+    auto invalidateTableCollapsedBorders = [&] {
+        CheckedPtr cell = dynamicDowncast<RenderTableCell>(*box);
+        CheckedPtr<RenderTable> table;
+        if (CheckedPtr tableBox = dynamicDowncast<RenderTable>(*box))
+            table = tableBox;
+        else if (CheckedPtr section = dynamicDowncast<RenderTableSection>(*box))
+            table = section->table();
+        else if (CheckedPtr row = dynamicDowncast<RenderTableRow>(*box))
+            table = row->table();
+        else if (CheckedPtr column = dynamicDowncast<RenderTableCol>(*box))
+            table = column->table();
+        else if (cell)
+            table = cell->table();
+        if (table)
+            table->invalidateCollapsedBordersAfterStyleChangeIfNeeded(*oldStyle, newStyle, cell.get());
+    };
+    invalidateTableCollapsedBorders();
+
+    auto invalidateTableRow = [&] {
+        CheckedPtr row = dynamicDowncast<RenderTableRow>(*box);
+        if (!row)
+            return;
+        ASSERT(newStyle->display() == Style::DisplayType::TableRow);
+        if (newStyle->logicalHeight() != oldStyle->logicalHeight()) {
+            if (CheckedPtr section = row->section())
+                section->rowLogicalHeightChanged(row->rowIndex());
+        }
+
+        // If border was changed, notify table.
+        if (CheckedPtr table = row->table()) {
+            if (m_diff == Style::DifferenceResult::Layout && row->needsLayout() && table->collapseBorders() && borderWidthChanged(oldStyle, newStyle.ptr())) {
+                // If the border width changes on a row, we need to make sure the cells in the row know to lay out again.
+                // This only happens when borders are collapsed, since they end up affecting the border sides of the cell
+                // itself.
+                auto propagateNeedsLayoutOnBorderSizeChange = [&](RenderTableRow& tableRow) {
+                    for (CheckedPtr cell = tableRow.firstCell(); cell; cell = cell->nextCell())
+                        cell->setNeedsLayoutAndInvalidateContentLogicalWidths();
+                };
+                propagateNeedsLayoutOnBorderSizeChange(*row);
+                if (CheckedPtr previousRow = row->previousRow())
+                    propagateNeedsLayoutOnBorderSizeChange(*previousRow);
+                if (CheckedPtr nextRow = row->nextRow())
+                    propagateNeedsLayoutOnBorderSizeChange(*nextRow);
+            }
+        }
+    };
+    invalidateTableRow();
+
+    auto invalidateTableColumn = [&] {
+        CheckedPtr column = dynamicDowncast<RenderTableCol>(*box);
+        if (!column)
+            return;
+        CheckedPtr table = column->table();
+        if (!table || oldStyle->width() == newStyle->width())
+            return;
+        table->recalcSectionsIfNeeded();
+        for (CheckedRef section : childrenOfType<RenderTableSection>(*table)) {
+            unsigned nEffCols = table->numEffCols();
+            for (unsigned j = 0; j < nEffCols; j++) {
+                unsigned rowCount = section->numRows();
+                for (unsigned i = 0; i < rowCount; i++) {
+                    CheckedPtr cell = section->primaryCellAt(i, j);
+                    if (!cell)
+                        continue;
+                    cell->invalidateContentLogicalWidths();
+                }
+            }
+        }
+    };
+    invalidateTableColumn();
+
+    auto invalidateTableCell = [&] {
+        CheckedPtr cell = dynamicDowncast<RenderTableCell>(*box);
+        if (!cell)
+            return;
+        ASSERT(newStyle->display() == Style::DisplayType::TableCell);
+        ASSERT(!cell->row() || cell->row()->rowIndexWasSet());
+        if (cell->parent() && cell->section()) {
+            auto rowWritingMode = cell->row()->writingMode();
+            if (newStyle->logicalHeight(rowWritingMode) != oldStyle->logicalHeight(rowWritingMode))
+                protect(cell->section())->rowLogicalHeightChanged(cell->rowIndex());
+        }
+
+        // Our intrinsic padding pushes us down to align with the baseline of other cells on the row. If our vertical-align
+        // has changed then so will the padding needed to align with other cells - clear it so we can recalculate it from scratch.
+        if (newStyle->verticalAlign() != oldStyle->verticalAlign() || newStyle->alignContent() != oldStyle->alignContent())
+            cell->clearIntrinsicPadding();
+
+        CheckedPtr table = cell->table();
+        if (!table || !table->collapseBorders() || m_diff != Style::DifferenceResult::Layout)
+            return;
+        markCellDirtyWhenCollapsedBorderChanges(protect(table->cellBelow(cell.get())));
+        markCellDirtyWhenCollapsedBorderChanges(protect(table->cellAbove(cell.get())));
+        markCellDirtyWhenCollapsedBorderChanges(protect(table->cellBefore(cell.get())));
+        markCellDirtyWhenCollapsedBorderChanges(protect(table->cellAfter(cell.get())));
+    };
+    invalidateTableCell();
+
+    auto invalidateListItem = [&] {
+        CheckedPtr listItem = dynamicDowncast<RenderListItem>(*box);
+        if (!listItem || m_diff != Style::DifferenceResult::Layout)
+            return;
+        if (oldStyle->usedCounterDirectives().map.get("list-item"_s) != newStyle->usedCounterDirectives().map.get("list-item"_s))
+            listItem->usedCounterDirectivesChanged();
+        if (listItem->outsideMarkerPosition())
+            listItem->invalidateOutsideMarkerContainer();
+    };
+    invalidateListItem();
+
+    if (CheckedPtr fragmentedFlow = dynamicDowncast<RenderFragmentedFlow>(*box); fragmentedFlow && oldStyle->writingMode().computedWritingMode() != fragmentedFlow->writingMode().computedWritingMode())
+        fragmentedFlow->invalidateFragments();
 }
 
 void StyleChangeInvalidation::updateRegistrations(const Style::ComputedStyle* oldStyle)

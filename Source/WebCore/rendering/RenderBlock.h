@@ -97,6 +97,7 @@ public:
     void setShouldForceRelayoutChildren(bool b) { setRenderBlockShouldForceRelayoutChildren(b); }
     bool contentBoxLogicalWidthChanged(const Style::ComputedStyle&, const Style::ComputedStyle&);
     bool paddingBoxLogicalHeightChanged(const Style::ComputedStyle& oldStyle, const Style::ComputedStyle& newStyle);
+    static bool establishesIndependentFormattingContextIgnoringDisplayType(const RenderBlock&, const Style::ComputedStyle&);
 
     bool hasMarginBeforeQuirk() const { return renderBlockHasMarginBeforeQuirk(); }
     bool hasMarginAfterQuirk() const { return renderBlockHasMarginAfterQuirk(); }
@@ -267,7 +268,6 @@ public:
 
 protected:
     RenderFragmentedFlow* locateEnclosingFragmentedFlow() const override;
-    static bool establishesIndependentFormattingContextIgnoringDisplayType(const RenderBlock&, const Style::ComputedStyle&);
 
     void layout() override;
 

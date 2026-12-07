@@ -401,8 +401,6 @@ void RenderBox::styleDidChange(Style::Difference diff, const Style::ComputedStyl
 
     if ((oldStyle && !oldStyle->shapeOutside().isNone()) || !style().shapeOutside().isNone())
         updateShapeOutsideInfoAfterStyleChange(newStyle, oldStyle, diff);
-    updateGridPositionAfterStyleChange(newStyle, oldStyle);
-
 #if ENABLE(SPATIAL_PORTAL)
     if (RefPtr element = this->element()) {
         auto oldSpatial = oldStyle ? oldStyle->spatial() : SpatialType::None;

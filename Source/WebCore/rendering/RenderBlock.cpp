@@ -254,9 +254,6 @@ bool RenderBlock::paddingBoxLogicalHeightChanged(const Style::ComputedStyle& old
 
 void RenderBlock::styleDidChange(Style::Difference diff, const Style::ComputedStyle* oldStyle)
 {
-    if (oldStyle && isLegend() && oldStyle->floating() == Float::None && style().floating() != Float::None)
-        setIsExcludedFromNormalLayout(false);
-
     RenderBox::styleDidChange(diff, oldStyle);
 
     if (oldStyle)

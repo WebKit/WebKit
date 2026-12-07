@@ -89,7 +89,6 @@ private:
 
     bool requiresLayer() const final;
     void imageChanged(const Style::Image&, const IntRect* = nullptr) override;
-    void styleDidChange(Style::Difference, const Style::ComputedStyle* oldStyle) override;
 
     void firstChild() const = delete;
     void lastChild() const = delete;

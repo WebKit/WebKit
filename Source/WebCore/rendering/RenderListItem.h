@@ -54,6 +54,8 @@ public:
 
     int value() const;
     void updateValue();
+    void invalidateOutsideMarkerContainer();
+    void usedCounterDirectivesChanged();
 
     WEBCORE_EXPORT String markerText(ListMarkerIncludeSuffix = ListMarkerIncludeSuffix::Yes) const;
     static String markerText(const RenderObject& marker, ListMarkerIncludeSuffix = ListMarkerIncludeSuffix::Yes);
@@ -111,11 +113,9 @@ private:
     void layoutExcludedChildren(RelayoutChildren) final;
 
     void placeOutsideMarker(RenderBlockFlow&);
-    void invalidateOutsideMarkerContainer();
     LayoutSize markerImageSize(const Style::Image&) const;
 
     void willBeDestroyed() final;
-    void styleDidChange(Style::Difference, const Style::ComputedStyle* oldStyle) final;
     void imageChanged(const Style::Image&, const IntRect* = nullptr) override final;
     void forEachStyleImage(NOESCAPE const ScopedLambda<void(Style::Image&)>&) final;
 
@@ -123,7 +123,6 @@ private:
 
     void updateValueAndMarkerContent();
     void updateValueNow() const;
-    void usedCounterDirectivesChanged();
 
     SingleThreadWeakPtr<RenderBoxModelObject> m_marker;
     std::optional<OutsideMarkerPosition> m_outsideMarkerPosition;

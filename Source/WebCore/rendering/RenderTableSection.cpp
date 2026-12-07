@@ -114,9 +114,6 @@ void RenderTableSection::styleDidChange(Style::Difference diff, const Style::Com
 {
     RenderBox::styleDidChange(diff, oldStyle);
     propagateStyleToAnonymousChildren(StylePropagationType::AllChildren);
-
-    if (CheckedPtr table = this->table(); table && oldStyle)
-        table->invalidateCollapsedBordersAfterStyleChangeIfNeeded(*oldStyle, protect(style()));
 }
 
 void RenderTableSection::willBeRemovedFromTree()
