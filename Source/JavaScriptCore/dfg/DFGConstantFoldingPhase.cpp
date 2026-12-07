@@ -433,6 +433,10 @@ private:
             case Arrayify: {
                 if (!node->arrayMode().alreadyChecked(m_graph, node, m_state.forNode(node->child1())))
                     break;
+                // The type check can be redundant while the view can still be resizable. Out-of-bounds needs that check.
+                if (node->op() == CheckArray && node->arrayMode().isSomeTypedArrayView() && !node->arrayMode().mayBeResizableOrGrowableSharedTypedArray()
+                    && !m_graph.isNeverResizableOrGrowableSharedTypedArrayIncludingDataView(m_state.forNode(node->child1())))
+                    break;
                 node->remove(m_graph);
                 eliminated = true;
                 break;

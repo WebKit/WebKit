@@ -1041,68 +1041,73 @@ void SpeculativeJIT::checkArray(Node* node)
     SpeculateCellOperand base(this, node->child1());
     GPRReg baseReg = base.gpr();
     
-    if (arrayMode.alreadyChecked(m_graph, node, m_state.forNode(node->child1()))) {
+    bool alreadyChecked = arrayMode.alreadyChecked(m_graph, node, m_state.forNode(node->child1()));
+    Jump isEmpty;
+    if (alreadyChecked) {
         // We can purge Empty check completely in this case of CheckArrayOrEmpty since CellUse only accepts SpecCell | SpecEmpty.
         ASSERT(typeFilterFor(node->child1().useKind()) & SpecEmpty);
-        noResult(m_currentNode);
-        return;
+    } else {
+        std::optional<GPRTemporary> temp;
+        std::optional<GPRReg> tempGPR;
+        switch (arrayMode.type()) {
+        case Array::Int32:
+        case Array::Double:
+        case Array::Contiguous:
+        case Array::Undecided:
+        case Array::ArrayStorage:
+        case Array::SlowPutArrayStorage: {
+            temp.emplace(this);
+            tempGPR = temp->gpr();
+            break;
+        }
+        default:
+            break;
+        }
+
+        if (node->op() == CheckArrayOrEmpty) {
+            if (m_interpreter.forNode(node->child1()).m_type & SpecEmpty)
+                isEmpty = branchIfEmpty(baseReg);
+        }
+
+        switch (arrayMode.type()) {
+        case Array::String:
+            RELEASE_ASSERT_NOT_REACHED(); // Should have been a Phantom(String:)
+            return;
+        case Array::Int32:
+        case Array::Double:
+        case Array::Contiguous:
+        case Array::Undecided:
+        case Array::ArrayStorage:
+        case Array::SlowPutArrayStorage: {
+            load8(Address(baseReg, JSCell::indexingTypeAndMiscOffset()), tempGPR.value());
+            speculationCheck(
+                BadIndexingType, JSValueSource(baseReg), nullptr,
+                jumpSlowForUnwantedArrayMode(tempGPR.value(), arrayMode));
+            break;
+        }
+        case Array::DirectArguments:
+            speculateCellTypeWithoutTypeFiltering(node->child1(), baseReg, DirectArgumentsType);
+            break;
+        case Array::ScopedArguments:
+            speculateCellTypeWithoutTypeFiltering(node->child1(), baseReg, ScopedArgumentsType);
+            break;
+        default: {
+            DFG_ASSERT(m_graph, node, arrayMode.isSomeTypedArrayView());
+
+            if (arrayMode.type() == Array::AnyTypedArray)
+                speculationCheck(BadType, JSValueSource(baseReg), nullptr, branchIfNotType(baseReg, JSTypeRange { JSType(FirstTypedArrayType), JSType(LastTypedArrayTypeExcludingDataView) }));
+            else
+                speculateCellTypeWithoutTypeFiltering(node->child1(), baseReg, typeForTypedArrayType(arrayMode.typedArrayType()));
+            break;
+        }
+        }
     }
 
-    std::optional<GPRTemporary> temp;
-    std::optional<GPRReg> tempGPR;
-    switch (arrayMode.type()) {
-    case Array::Int32:
-    case Array::Double:
-    case Array::Contiguous:
-    case Array::Undecided:
-    case Array::ArrayStorage:
-    case Array::SlowPutArrayStorage: {
-        temp.emplace(this);
-        tempGPR = temp->gpr();
-        break;
-    }
-    default:
-        break;
-    }
-
-    Jump isEmpty;
-
-    if (node->op() == CheckArrayOrEmpty) {
-        if (m_interpreter.forNode(node->child1()).m_type & SpecEmpty)
-            isEmpty = branchIfEmpty(baseReg);
-    }
-
-    switch (arrayMode.type()) {
-    case Array::String:
-        RELEASE_ASSERT_NOT_REACHED(); // Should have been a Phantom(String:)
-        return;
-    case Array::Int32:
-    case Array::Double:
-    case Array::Contiguous:
-    case Array::Undecided:
-    case Array::ArrayStorage:
-    case Array::SlowPutArrayStorage: {
-        load8(Address(baseReg, JSCell::indexingTypeAndMiscOffset()), tempGPR.value());
-        speculationCheck(
-            BadIndexingType, JSValueSource(baseReg), nullptr,
-            jumpSlowForUnwantedArrayMode(tempGPR.value(), arrayMode));
-        break;
-    }
-    case Array::DirectArguments:
-        speculateCellTypeWithoutTypeFiltering(node->child1(), baseReg, DirectArgumentsType);
-        break;
-    case Array::ScopedArguments:
-        speculateCellTypeWithoutTypeFiltering(node->child1(), baseReg, ScopedArgumentsType);
-        break;
-    default: {
-        DFG_ASSERT(m_graph, node, arrayMode.isSomeTypedArrayView());
-
-        if (arrayMode.type() == Array::AnyTypedArray)
-            speculationCheck(BadType, JSValueSource(baseReg), nullptr, branchIfNotType(baseReg, JSTypeRange { JSType(FirstTypedArrayType), JSType(LastTypedArrayTypeExcludingDataView) }));
-        else
-            speculateCellTypeWithoutTypeFiltering(node->child1(), baseReg, typeForTypedArrayType(arrayMode.typedArrayType()));
-        break;
-    }
+    // A fixed view cannot be out of bounds. The array mode records that assumption, but CheckArray's type check does not.
+    if (arrayMode.isSomeTypedArrayView() && !arrayMode.mayBeResizableOrGrowableSharedTypedArray()
+        && !m_graph.isNeverResizableOrGrowableSharedTypedArrayIncludingDataView(m_state.forNode(node->child1()))) {
+        speculationCheck(UnexpectedResizableArrayBufferView, JSValueSource(baseReg), node->child1(),
+            branchTest8(NonZero, Address(baseReg, JSArrayBufferView::offsetOfMode()), TrustedImm32(isResizableOrGrowableSharedMode)));
     }
 
     if (isEmpty.isSet())
