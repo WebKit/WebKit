@@ -610,6 +610,7 @@ private:
     static InstrumentingAgents* instrumentingAgents(Document*);
     static InstrumentingAgents* instrumentingAgents(WorkerOrWorkletGlobalScope*);
     static InstrumentingAgents* instrumentingAgentsForWebSocket(Document*);
+    static InstrumentingAgents* instrumentingAgentsForAnimationOf(KeyframeEffect&);
 };
 
 inline void InspectorInstrumentation::didClearWindowObjectInWorld(LocalFrame& frame, DOMWrapperWorld& world)
@@ -1684,7 +1685,7 @@ inline RefPtr<::WebGPU::RenderPipeline> InspectorInstrumentation::renderPipeline
 inline void InspectorInstrumentation::willApplyKeyframeEffect(const Styleable& target, KeyframeEffect& effect, const ComputedEffectTiming& computedTiming)
 {
     FAST_RETURN_IF_NO_FRONTENDS(void());
-    if (RefPtr agents = instrumentingAgents(target.element->document()))
+    if (RefPtr agents = instrumentingAgentsForAnimationOf(effect))
         willApplyKeyframeEffectImpl(*agents, target, effect, computedTiming);
 }
 
