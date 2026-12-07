@@ -54,7 +54,7 @@ class Svn(mocks.Subprocess):
         try:
             self.executable = local.Svn.executable()
         except (OSError, AssertionError):
-            self.executable = '/usr/bin/svn'
+            self.executable = os.path.realpath('/usr/bin/svn')
 
         with open(datafile or os.path.join(os.path.dirname(os.path.dirname(__file__)), 'svn-repo.json')) as file:
             self.commits = json.load(file)
