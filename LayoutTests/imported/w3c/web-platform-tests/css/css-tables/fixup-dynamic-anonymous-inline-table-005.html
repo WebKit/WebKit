@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<title>CSS Test: CSS Tables fixup with preserved white space between anonymous inline tables after removal</title>
+<link rel="author" title="Ahmad Saleem" href="mailto:ahmad.saleem792@gmail.com">
+<link rel="match" href="fixup-dynamic-anonymous-inline-table-005-ref.html">
+<link rel="help" href="https://drafts.csswg.org/css-tables-3/#fixup-algorithm">
+<meta name="assert" content="Removing the element between two anonymous inline tables renders the same as the content without that element, when the white space around it is preserved.">
+<style>
+  body {
+    font: 20px/1 monospace;
+  }
+  .cell {
+    display: table-cell;
+  }
+  .box {
+    display: inline-block;
+    vertical-align: top;
+    width: 50px;
+    height: 50px;
+    background-color: green;
+  }
+</style>
+<p>Test passes if it renders the same as the reference.</p>
+<span style="white-space: pre"><span class="cell"><span class="box"></span></span>
+<span id="rm">Remove me</span>
+<span class="cell"><span class="box"></span></span></span>
+<script>
+  rm.offsetTop;
+  rm.remove();
+</script>

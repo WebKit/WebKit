@@ -1010,6 +1010,32 @@ void RenderTreeBuilder::destroyAndCleanUpAnonymousWrappers(RenderObject& rendere
     };
     collapseAndDestroyAnonymousSiblings();
 
+    // Anonymous tables that only got separated by the renderer we are about to destroy have to be merged back into one.
+    // Collapsible white space between them would not have generated a renderer had they been adjacent, so it does not keep them apart.
+    auto isCollapsibleWhitespaceText = [](const RenderObject& renderer) {
+        auto* text = dynamicDowncast<RenderText>(renderer);
+        return text && !text->style().preserveNewline() && text->text().containsOnly<isASCIIWhitespace>();
+    };
+    enum class SearchDirection : bool { Backward, Forward };
+    auto adjacentAnonymousTable = [&](const RenderObject& renderer, SearchDirection direction) -> SingleThreadWeakPtr<RenderTable> {
+        auto siblingInDirection = [&](const RenderObject& renderer) {
+            return direction == SearchDirection::Backward ? renderer.previousSibling() : renderer.nextSibling();
+        };
+        CheckedPtr sibling = siblingInDirection(renderer);
+        while (sibling && isCollapsibleWhitespaceText(*sibling))
+            sibling = siblingInDirection(*sibling);
+        CheckedPtr table = dynamicDowncast<RenderTable>(sibling);
+        if (!table || !table->isAnonymous() || table->isBeforeOrAfterContent())
+            return nullptr;
+        return table.get();
+    };
+    auto areMergeableAnonymousTables = [](const RenderTable* before, const RenderTable* after) {
+        return before && after && before->style().display() == after->style().display();
+    };
+    SingleThreadWeakPtr tableBeforeDestroyRoot = adjacentAnonymousTable(*protect(destroyRoot), SearchDirection::Backward);
+    SingleThreadWeakPtr tableAfterDestroyRoot = adjacentAnonymousTable(*protect(destroyRoot), SearchDirection::Forward);
+    bool shouldMergeAdjacentTables = areMergeableAnonymousTables(tableBeforeDestroyRoot.get(), tableAfterDestroyRoot.get());
+
     // FIXME: Do not try to collapse/cleanup the anonymous wrappers inside destroy (see webkit.org/b/186746).
     WeakPtr destroyRootParent = destroyRoot->parent();
     if (&rendererToDestroy != destroyRoot.get()) {
@@ -1027,13 +1053,42 @@ void RenderTreeBuilder::destroyAndCleanUpAnonymousWrappers(RenderObject& rendere
     if (!destroyRootParent)
         return;
 
+    auto onlyCollapsibleWhitespaceBetweenAdjacentTables = [&] {
+        for (CheckedPtr sibling = tableBeforeDestroyRoot->nextSibling(); sibling.get() != tableAfterDestroyRoot.get(); sibling = sibling->nextSibling()) {
+            if (!sibling || !isCollapsibleWhitespaceText(*sibling))
+                return false;
+        }
+        return true;
+    };
+    if (shouldMergeAdjacentTables && tableBeforeDestroyRoot && tableAfterDestroyRoot && tableBeforeDestroyRoot->parent() == tableAfterDestroyRoot->parent() && onlyCollapsibleWhitespaceBetweenAdjacentTables()) {
+        while (tableBeforeDestroyRoot->nextSibling() != tableAfterDestroyRoot.get()) {
+            // destroy() deletes the renderer, so it cannot be protected.
+            SUPPRESS_UNCHECKED_ARG destroy(*tableBeforeDestroyRoot->nextSibling());
+        }
+        // mergeAdjacentAnonymousTables() destroys the next table, so it cannot be protected.
+        SUPPRESS_UNCHECKED_ARG tableBuilder().mergeAdjacentAnonymousTables(*protect(tableBeforeDestroyRoot), *tableAfterDestroyRoot);
+    }
+
     auto anonymousDestroyRoot = SetForScope { m_anonymousDestroyRoot, destroyRootParent };
     removeAnonymousWrappersForInlineChildrenIfNeeded(*protect(destroyRootParent.get()));
 
+    // An anonymous block left with only collapsible white space between two anonymous tables would not exist in a fresh build.
+    // Destroying it merges the tables.
+    auto hasOnlyCollapsibleWhitespaceBetweenAnonymousTables = [&](const RenderElement& renderer) {
+        if (!renderer.isAnonymousBlock() || !renderer.firstChild())
+            return false;
+        for (CheckedPtr child = renderer.firstChild(); child; child = child->nextSibling()) {
+            if (!isCollapsibleWhitespaceText(*child))
+                return false;
+        }
+        return areMergeableAnonymousTables(adjacentAnonymousTable(renderer, SearchDirection::Backward).get(), adjacentAnonymousTable(renderer, SearchDirection::Forward).get());
+    };
+
     // Anonymous parent might have become empty, try to delete it too.
-    if (isAnonymousAndSafeToDelete(*destroyRootParent) && !destroyRootParent->firstChild())
+    if (isAnonymousAndSafeToDelete(*destroyRootParent) && (!destroyRootParent->firstChild() || hasOnlyCollapsibleWhitespaceBetweenAnonymousTables(*protect(destroyRootParent)))) {
         // Both arguments refer to the renderer this call destroys, so it cannot be protected.
         SUPPRESS_UNCHECKED_ARG destroyAndCleanUpAnonymousWrappers(*destroyRootParent, destroyRootParent.get());
+    }
     // WARNING: rendererToDestroy is deleted here.
 }
 
