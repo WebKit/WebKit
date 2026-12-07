@@ -1766,6 +1766,8 @@ enumerationLoop:
         next();
     }
 
+    failIfTrueIfStrict(decls && context.isResolve(decls) && isEvalOrArguments(m_parserState.lastIdentifier), "Cannot modify '", m_parserState.lastIdentifier, "' in strict mode");
+
     // While for-in uses Expression, for-of / for-await-of use AssignmentExpression.
     // https://tc39.es/ecma262/#sec-for-in-and-for-of-statements
     TreeExpression expr = 0;
