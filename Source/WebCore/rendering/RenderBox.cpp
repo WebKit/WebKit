@@ -976,7 +976,9 @@ LayoutUnit RenderBox::constrainLogicalHeightByMinMax(LayoutUnit logicalHeight, s
         if (effectiveOverflowBlockDirection() != Overflow::Visible)
             return false;
         // Stretch only overrides the automatic minimum when the container has a definite cross size.
-        if (hasStretchedLogicalHeight() && containingBlock()->hasDefiniteLogicalHeight())
+        // For grid items, align-self: normal: "If the grid item has no preferred aspect ratio, [...] the grid item is sized as for align-self: stretch. Otherwise, the grid item is sized consistent with the size calculation rules for block-level elements for the corresponding axis." https://drafts.csswg.org/css-grid-1/#grid-item-sizing
+        auto stretchingMode = isGridItem() ? StretchingMode::Explicit : StretchingMode::Normal;
+        if (hasStretchedLogicalHeight(stretchingMode) && containingBlock()->hasDefiniteLogicalHeight())
             return false;
         return true;
     };
