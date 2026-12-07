@@ -37,11 +37,11 @@ use webkitdirs;
 
 plan(tests => 2);
 
-# isCMakeBuild() short-circuits to true on non-Cocoa ports, so force
-# isAppleCocoaWebKit() on to keep the assertions platform-independent
-# (webkitperl runs on non-Cocoa bots too).
+# isCMakeBuild() short-circuits to true on non-Cocoa ports, and productDir()
+# depends on the port, so force the Cocoa port to keep the assertions
+# platform-independent (webkitperl runs on non-Cocoa bots too).
 no warnings qw(redefine prototype);
-*webkitdirs::isAppleCocoaWebKit = sub () { 1 };
+*webkitdirs::portName = sub { webkitdirs::Cocoa() };
 use warnings qw(redefine prototype);
 
 my $configuration = "Debug";
