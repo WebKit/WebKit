@@ -337,8 +337,6 @@ void BoxDecorationPainter::paintViewBackground(RenderView& view)
         shouldPropagateBackgroundPaintingToInitialContainingBlock = !!view.rendererForRootBackground();
     }
 
-    protect(view.compositor())->rootBackgroundColorOrTransparencyChanged();
-
     RefPtr page = document->page();
     float pageScaleFactor = page ? page->pageScaleFactor() : 1;
 

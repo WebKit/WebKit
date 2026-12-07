@@ -456,6 +456,7 @@ private:
     bool updateCompositingPolicy();
     bool canUpdateCompositingPolicy() const;
     void beginWillChangeAreaEstimate();
+    void updateRootBackgroundColorOrTransparency();
     void addToWillChangeAreaEstimate(const LayerOverlapMap&, const RenderLayer&);
     bool willChangeAreaEstimateExceedsBudget();
 

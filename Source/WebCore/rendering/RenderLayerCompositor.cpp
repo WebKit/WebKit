@@ -608,6 +608,7 @@ void RenderLayerCompositor::enableCompositingMode(bool enable /* = true */)
         if (m_compositing) {
             ensureRootLayer();
             notifyIFramesOfCompositingChange();
+            updateRootBackgroundColorOrTransparency();
         } else
             destroyRootLayer();
         
@@ -1099,6 +1100,8 @@ bool RenderLayerCompositor::updateCompositingLayers(CompositingUpdateType update
 
     if (!m_compositing && (m_forceCompositingMode || (isRootFrameCompositor() && page().pageOverlayController().overlayCount())))
         enableCompositingMode(true);
+
+    updateRootBackgroundColorOrTransparency();
 
     bool isPageScroll = !updateRootArg || updateRootArg == &rootRenderLayer();
     CheckedPtr updateRoot = &rootRenderLayer();
@@ -5296,6 +5299,16 @@ void RenderLayerCompositor::updateRootContentsLayerBackgroundColor()
         rootContentsLayer->setBackgroundColor(m_viewBackgroundColor);
     else
         rootContentsLayer->setBackgroundColor(Color());
+}
+
+void RenderLayerCompositor::updateRootBackgroundColorOrTransparency()
+{
+    // Root and body style changes report themselves, but the root background also depends on the frame view
+    // and on which renderer provides it. A view that doesn't paint a base background, like most iframes,
+    // keeps its initial state.
+    if (!m_renderView->shouldPaintBaseBackground())
+        return;
+    rootBackgroundColorOrTransparencyChanged();
 }
 
 void RenderLayerCompositor::rootBackgroundColorOrTransparencyChanged()
