@@ -62,21 +62,21 @@ static constexpr int32_t errorCodePoint = -1;
 
 static MacroAssemblerCodeRef<JITThunkPtrTag> tryReadUnicodeCharSlowThunkGenerator(VM&);
 
-JSC_DECLARE_NOEXCEPT_JIT_OPERATION(operationAreCanonicallyEquivalent, bool, (unsigned, unsigned, CanonicalMode));
+JSC_DECLARE_NOEXCEPT_JIT_OPERATION(operationAreUCS2CanonicallyEquivalent, bool, (char16_t, char16_t));
+JSC_DECLARE_NOEXCEPT_JIT_OPERATION(operationAreUnicodeCanonicallyEquivalent, bool, (char32_t, char32_t));
 
-static MacroAssemblerCodeRef<JITThunkPtrTag> areCanonicallyEquivalentThunkGenerator(VM&);
+static MacroAssemblerCodeRef<JITThunkPtrTag> areUCS2CanonicallyEquivalentThunkGenerator(VM&);
+static MacroAssemblerCodeRef<JITThunkPtrTag> areUnicodeCanonicallyEquivalentThunkGenerator(VM&);
 
-// Since the generator areCanonicallyEquivalentThunkGenerator() needs to be static,
-// we set the incoming argument registers to the thunk here and ASSERT at runtime
+// Since the canonical equivalence thunk generators need to be static,
+// we set the incoming argument registers to the thunks here and ASSERT at runtime
 // that they match.
 #if CPU(ARM64)
 static constexpr GPRReg areCanonicallyEquivalentCharArgReg = ARM64Registers::x6;
 static constexpr GPRReg areCanonicallyEquivalentPattCharArgReg = ARM64Registers::x7;
-static constexpr GPRReg areCanonicallyEquivalentCanonicalModeArgReg = ARM64Registers::x10;
 #elif CPU(X86_64)
 static constexpr GPRReg areCanonicallyEquivalentCharArgReg = X86Registers::eax;
 static constexpr GPRReg areCanonicallyEquivalentPattCharArgReg = X86Registers::r9;
-static constexpr GPRReg areCanonicallyEquivalentCanonicalModeArgReg = X86Registers::r13;
 
 // The thunk code assumes that we return the result to areCanonicallyEquivalentCharArgReg.
 static_assert(areCanonicallyEquivalentCharArgReg == GPRInfo::returnValueGPR);
@@ -1774,6 +1774,15 @@ class YarrGenerator final : public YarrJITInfo {
             m_jit.load16Unaligned(address, resultReg);
     }
 
+#if ASSERT_ENABLED
+    bool isCanonicallyUniqueCharacter(char32_t ch) const
+    {
+        if (m_pattern.eitherUnicode())
+            return isUnicodeCanonicallyUnique(ch);
+        return U_IS_BMP(ch) && isUCS2CanonicallyUnique(static_cast<char16_t>(ch));
+    }
+#endif
+
     template<MacroAssembler::RelationalCondition cond>
     MacroAssembler::Jump jumpIfCharCond(char32_t ch, Checked<unsigned> negativeCharacterOffset, MacroAssembler::RegisterID character, bool ignoreCase)
     {
@@ -1781,7 +1790,7 @@ class YarrGenerator final : public YarrJITInfo {
 
         // For case-insesitive compares, non-ascii characters that have different
         // upper & lower case representations are converted to a character class.
-        ASSERT(!ignoreCase || isASCIIAlpha(ch) || isCanonicallyUnique(ch, m_canonicalMode));
+        ASSERT(!ignoreCase || isASCIIAlpha(ch) || isCanonicallyUniqueCharacter(ch));
         if (ignoreCase && isASCIIAlpha(ch)) {
             m_jit.or32(MacroAssembler::TrustedImm32(0x20), character);
             ch |= 0x20;
@@ -2661,7 +2670,6 @@ class YarrGenerator final : public YarrJITInfo {
             // 16 Bit ignore case matching.
             RELEASE_ASSERT(character == areCanonicallyEquivalentCharArgReg);
             RELEASE_ASSERT(patternCharacter == areCanonicallyEquivalentPattCharArgReg);
-            RELEASE_ASSERT(m_regs.regUnicodeInputAndTrail == areCanonicallyEquivalentCanonicalModeArgReg);
             ASSERT(m_decode16BitForBackreferencesWithCalls);
 
             // When !m_decodeSurrogatePairs, readCharacter() emits load8/load16
@@ -2689,12 +2697,8 @@ class YarrGenerator final : public YarrJITInfo {
 
             characterNotASCII.link(&m_jit);
             patternCharNotASCII.link(&m_jit);
-            // We are safe to use the regUnicodeInputAndTrail register as an argument since it
-            // is only used when reading unicode characters.
-            int32_t canonicalMode = static_cast<int32_t>(m_decodeSurrogatePairs ? CanonicalMode::Unicode : CanonicalMode::UCS2);
-            m_jit.move(MacroAssembler::TrustedImm32(canonicalMode), areCanonicallyEquivalentCanonicalModeArgReg);
-
-            m_jit.nearCallThunk(CodeLocationLabel { m_vm->getCTIStub(areCanonicallyEquivalentThunkGenerator).retaggedCode<NoPtrTag>() });
+            ThunkGenerator thunkGenerator = m_decodeSurrogatePairs ? areUnicodeCanonicallyEquivalentThunkGenerator : areUCS2CanonicallyEquivalentThunkGenerator;
+            m_jit.nearCallThunk(CodeLocationLabel { m_vm->getCTIStub(thunkGenerator).retaggedCode<NoPtrTag>() });
 
             // Match return as a bool in character reg.
             characterMatchFails.append(m_jit.branch32(MacroAssembler::Equal, character, MacroAssembler::Imm32(0)));
@@ -3008,7 +3012,7 @@ class YarrGenerator final : public YarrJITInfo {
 
         // For case-insesitive compares, non-ascii characters that have different
         // upper & lower case representations are converted to a character class.
-        ASSERT(!op.m_term->ignoreCase() || isASCIIAlpha(firstChar) || isCanonicallyUnique(firstChar, m_canonicalMode));
+        ASSERT(!op.m_term->ignoreCase() || isASCIIAlpha(firstChar) || isCanonicallyUniqueCharacter(firstChar));
 
         if (m_direction == Backward || (m_decodeSurrogatePairs && (!U_IS_BMP(firstChar) || U16_IS_SURROGATE(firstChar)))) {
             // The first term we are considering is Backward, or a non-BMP or dangling surrogate char in unicode pattern. Just try matching it and be done.
@@ -3089,7 +3093,7 @@ class YarrGenerator final : public YarrJITInfo {
             if (currOp->m_term->type == PatternTerm::Type::PatternCharacter) {
                 // For case-insesitive compares, non-ascii characters that have different
                 // upper & lower case representations are converted to a character class.
-                ASSERT(!currOp->m_term->ignoreCase() || isASCIIAlpha(currOp->m_term->patternCharacter) || isCanonicallyUnique(currOp->m_term->patternCharacter, m_canonicalMode));
+                ASSERT(!currOp->m_term->ignoreCase() || isASCIIAlpha(currOp->m_term->patternCharacter) || isCanonicallyUniqueCharacter(currOp->m_term->patternCharacter));
                 if (foundFirstCharTerm)
                     currOp->m_isDeadCode = true;
                 else {
@@ -3383,7 +3387,7 @@ class YarrGenerator final : public YarrJITInfo {
         readCharacter(op.m_checkedOffset - term->inputPosition - scaledMaxCount, character, countRegister);
         // For case-insesitive compares, non-ascii characters that have different
         // upper & lower case representations are converted to a character class.
-        ASSERT(!term->ignoreCase() || isASCIIAlpha(ch) || isCanonicallyUnique(ch, m_canonicalMode));
+        ASSERT(!term->ignoreCase() || isASCIIAlpha(ch) || isCanonicallyUniqueCharacter(ch));
         if (term->ignoreCase() && isASCIIAlpha(ch)) {
             m_jit.or32(MacroAssembler::TrustedImm32(0x20), character);
             ch |= 0x20;
@@ -6624,7 +6628,7 @@ class YarrGenerator final : public YarrJITInfo {
                 return std::nullopt;
             // For case-insesitive compares, non-ascii characters that have different
             // upper & lower case representations are already converted to a character class.
-            ASSERT(!term.ignoreCase() || isASCIIAlpha(term.patternCharacter) || isCanonicallyUnique(term.patternCharacter, m_canonicalMode));
+            ASSERT(!term.ignoreCase() || isASCIIAlpha(term.patternCharacter) || isCanonicallyUniqueCharacter(term.patternCharacter));
             auto addCharacter = [&](unsigned index) {
                 if (term.ignoreCase() && isASCIIAlpha(term.patternCharacter)) {
                     bmInfo.set(index, toASCIIUpper(term.patternCharacter));
@@ -7410,7 +7414,6 @@ public:
         , m_unicodeIgnoreCase(m_pattern.eitherUnicode() && m_pattern.ignoreCase())
         , m_decode16BitForBackreferencesWithCalls(m_charSize == CharSize::Char16 && m_pattern.m_containsBackreferences && (m_pattern.ignoreCase() || m_pattern.m_containsModifiers))
         , m_callFrameSizeInBytes(alignCallFrameSizeInBytes(m_pattern.m_body->m_callFrameSize))
-        , m_canonicalMode(m_pattern.eitherUnicode() ? CanonicalMode::Unicode : CanonicalMode::UCS2)
         , m_parenContextSizes(needsSubpatternRecording(executionMode, m_pattern) ? m_pattern.m_numSubpatterns : 0, needsSubpatternRecording(executionMode, m_pattern) ? m_pattern.m_numDuplicateNamedCaptureGroups : 0, m_pattern.m_maxParenContextFrameSize)
         , m_sampleString(sampleString)
         , m_sampler(charSize)
@@ -7432,7 +7435,6 @@ public:
         , m_unicodeIgnoreCase(m_pattern.eitherUnicode() && m_pattern.ignoreCase())
         , m_decode16BitForBackreferencesWithCalls(m_charSize == CharSize::Char16 && m_pattern.m_containsBackreferences && (m_pattern.ignoreCase() || m_pattern.m_containsModifiers))
         , m_callFrameSizeInBytes(alignCallFrameSizeInBytes(m_pattern.m_body->m_callFrameSize))
-        , m_canonicalMode(m_pattern.eitherUnicode() ? CanonicalMode::Unicode : CanonicalMode::UCS2)
         , m_parenContextSizes(needsSubpatternRecording(executionMode, m_pattern) ? m_pattern.m_numSubpatterns : 0, needsSubpatternRecording(executionMode, m_pattern) ? m_pattern.m_numDuplicateNamedCaptureGroups : 0, m_pattern.m_maxParenContextFrameSize)
         , m_sampler(charSize)
     {
@@ -8085,7 +8087,6 @@ private:
     unsigned m_callFrameSizeInBytes;
     // Frame offset (in slots) for internal subpattern output storage
     unsigned m_internalSubpatternOutputOffsetInFrame { 0 };
-    const CanonicalMode m_canonicalMode;
     bool m_containsNestedSubpatterns { false };
     ParenContextSizes m_parenContextSizes;
 #if ENABLE(YARR_JIT_UNICODE_CAN_INCREMENT_INDEX_FOR_NON_BMP)
@@ -8131,7 +8132,8 @@ static MacroAssemblerCodeRef<JITThunkPtrTag> tryReadUnicodeCharSlowThunkGenerato
     return FINALIZE_THUNK(patchBuffer, JITThunkPtrTag, "Yarr tryReadUnicodeChar"_s, "YARR tryReadUnicodeChar thunk");
 }
 
-static MacroAssemblerCodeRef<JITThunkPtrTag> areCanonicallyEquivalentThunkGenerator(VM&)
+template<auto operation>
+static MacroAssemblerCodeRef<JITThunkPtrTag> generateAreCanonicallyEquivalentThunk(ASCIILiteral name, const char* description)
 {
     CCallHelpers jit(nullptr);
 
@@ -8184,8 +8186,8 @@ static MacroAssemblerCodeRef<JITThunkPtrTag> areCanonicallyEquivalentThunkGenera
         pushCallerSave();
 #endif
 
-    jit.setupArguments<decltype(operationAreCanonicallyEquivalent)>(areCanonicallyEquivalentCharArgReg, areCanonicallyEquivalentPattCharArgReg, areCanonicallyEquivalentCanonicalModeArgReg);
-    jit.callOperation<OperationPtrTag>(operationAreCanonicallyEquivalent);
+    jit.setupArguments<std::remove_pointer_t<decltype(operation)>>(areCanonicallyEquivalentCharArgReg, areCanonicallyEquivalentPattCharArgReg);
+    jit.callOperation<OperationPtrTag>(operation);
 
 #if CPU(ARM64)
     // Convert 8-bit bool result into 32 bit value and save in IP0 while restoring callee saves.
@@ -8210,12 +8212,27 @@ static MacroAssemblerCodeRef<JITThunkPtrTag> areCanonicallyEquivalentThunkGenera
 
     LinkBuffer patchBuffer(jit, GLOBAL_THUNK_ID, LinkBuffer::Profile::Thunk);
 
-    return FINALIZE_THUNK(patchBuffer, JITThunkPtrTag, "Yarr areCanonicallyEquivalent", "YARR areCanonicallyEquivalent call");
+    return FINALIZE_THUNK(patchBuffer, JITThunkPtrTag, name, "%s", description);
 }
 
-JSC_DEFINE_NOEXCEPT_JIT_OPERATION(operationAreCanonicallyEquivalent, bool, (unsigned a, unsigned b, CanonicalMode canonicalMode))
+static MacroAssemblerCodeRef<JITThunkPtrTag> areUCS2CanonicallyEquivalentThunkGenerator(VM&)
 {
-    return areCanonicallyEquivalent(static_cast<char32_t>(a), static_cast<char32_t>(b), canonicalMode);
+    return generateAreCanonicallyEquivalentThunk<operationAreUCS2CanonicallyEquivalent>("Yarr areUCS2CanonicallyEquivalent"_s, "YARR areUCS2CanonicallyEquivalent call");
+}
+
+static MacroAssemblerCodeRef<JITThunkPtrTag> areUnicodeCanonicallyEquivalentThunkGenerator(VM&)
+{
+    return generateAreCanonicallyEquivalentThunk<operationAreUnicodeCanonicallyEquivalent>("Yarr areUnicodeCanonicallyEquivalent"_s, "YARR areUnicodeCanonicallyEquivalent call");
+}
+
+JSC_DEFINE_NOEXCEPT_JIT_OPERATION(operationAreUCS2CanonicallyEquivalent, bool, (char16_t a, char16_t b))
+{
+    return areUCS2CanonicallyEquivalent(a, b);
+}
+
+JSC_DEFINE_NOEXCEPT_JIT_OPERATION(operationAreUnicodeCanonicallyEquivalent, bool, (char32_t a, char32_t b))
+{
+    return areUnicodeCanonicallyEquivalent(a, b);
 }
 
 static void dumpCompileFailure(JITFailureReason failure)
