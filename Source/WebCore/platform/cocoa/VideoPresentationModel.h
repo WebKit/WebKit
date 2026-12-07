@@ -83,6 +83,7 @@ public:
     virtual void returnVideoContentLayer() { };
     virtual void returnVideoView() { };
     virtual void didSetupFullscreen() { };
+    virtual void didCreateFullscreenPlayerLayer() { };
     virtual void didEnterFullscreen(const FloatSize&) { };
     virtual void failedToEnterFullscreen() { };
     virtual void willExitFullscreen() { };

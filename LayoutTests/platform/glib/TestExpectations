@@ -5382,3 +5382,7 @@ imported/w3c/web-platform-tests/css/css-overscroll-behavior/overscroll-behavior-
 imported/w3c/web-platform-tests/css/css-overscroll-behavior/overscroll-behavior-root.html [ Skip ]
 imported/w3c/web-platform-tests/css/css-overscroll-behavior/overscroll-behavior-single-axis-keyboard.html [ Skip ]
 imported/w3c/web-platform-tests/css/css-overscroll-behavior/overscroll-behavior-without-overflow.html [ Skip ]
+
+# GraphicsLayer::contentsLayerIDForCanvas() is only overridden by GraphicsLayerCA, so a canvas has
+# no separate contents layer to identify here.
+compositing/canvas/canvas-contents-layer-id.html [ Skip ]

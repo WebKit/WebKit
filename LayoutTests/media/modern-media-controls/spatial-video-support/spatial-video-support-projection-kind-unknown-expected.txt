@@ -1,0 +1,24 @@
+Testing when an auto-detected projection stops being known. The player reports no projection kind while it has no format description, which happens mid-seek as well as for media that is not projected, and the two have to be told apart: tearing the renderer down destroys its texture, so a seek would go black until it buffers, while leaving it up over a resource that is not projected would hold the previous video's last frame.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+A reported projection kind starts the renderer:
+PASS support._active is true
+PASS !!support._canvas is true
+
+The kind going empty for the same resource is the seek case, so the renderer stays up:
+PASS support._resolveProjection(media, host) is undefined.
+PASS support._active is true
+
+It resolves again once the format description is back:
+PASS support._active is true
+
+A different resource reporting no kind is not projected, so the renderer goes away:
+PASS support._resolveProjection(media, host) is null
+PASS support._active is false
+PASS support._canvas is null
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

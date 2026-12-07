@@ -279,6 +279,7 @@ Tests/WebKit/WKWebView/ProcessPreWarming.mm @nonARC
 Tests/WebKit/WKWebView/ProcessSuspendMediaBuffering.mm @nonARC
 Tests/WebKit/WKWebView/ProcessSuspension.mm @nonARC
 Tests/WebKit/WKWebView/ProcessSwapOnNavigation.mm @nonARC
+Tests/WebKit/WKWebView/ProjectedVideoSubstitution.mm @nonARC
 Tests/WebKit/WKWebView/ProvisionalURLNotChange.mm @nonARC
 Tests/WebKit/WKWebView/Proxy.mm @nonARC
 Tests/WebKit/WKWebView/PushAPI.mm @nonARC

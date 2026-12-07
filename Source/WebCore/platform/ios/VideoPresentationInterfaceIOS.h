@@ -151,6 +151,8 @@ public:
     bool inPictureInPicture() const { return m_enteringPictureInPicture || m_currentMode.hasPictureInPicture(); }
     bool returningToStandby() const override { return m_returningToStandby; }
 
+    WEBCORE_EXPORT FloatSize stablePresentationSize() const final;
+
     WEBCORE_EXPORT virtual void willStartPictureInPicture();
     WEBCORE_EXPORT virtual void didStartPictureInPicture();
     WEBCORE_EXPORT virtual void failedToStartPictureInPicture();

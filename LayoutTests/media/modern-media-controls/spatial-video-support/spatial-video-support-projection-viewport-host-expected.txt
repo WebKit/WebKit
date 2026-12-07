@@ -1,0 +1,29 @@
+
+RUN(video.src = findMediaFile("video", "../../content/test"))
+EVENT(canplay)
+RUN(host = internals.controlsHostForMediaElement(video))
+
+No presentation has reported a viewport yet:
+EXPECTED (host.projectionViewportWidth == '0') OK
+EXPECTED (host.projectionViewportHeight == '0') OK
+
+A reported viewport reaches the controls through the host:
+RUN(internals.setProjectionViewportSizeForVideoElement(video, 402, 772))
+EXPECTED (host.projectionViewportWidth == '402') OK
+EXPECTED (host.projectionViewportHeight == '772') OK
+
+The attributes are readonly, so the controls cannot drive the presentation:
+RUN(host.projectionViewportWidth = 1)
+EXPECTED (host.projectionViewportWidth == '402') OK
+
+Fractional sizes are reported to the controls as integers:
+RUN(internals.setProjectionViewportSizeForVideoElement(video, 402.6, 772.4))
+EXPECTED (host.projectionViewportWidth == '402') OK
+EXPECTED (host.projectionViewportHeight == '772') OK
+
+Clearing it reports no viewport rather than a degenerate one:
+RUN(internals.setProjectionViewportSizeForVideoElement(video, 0, 0))
+EXPECTED (host.projectionViewportWidth == '0') OK
+EXPECTED (host.projectionViewportHeight == '0') OK
+END OF TEST
+

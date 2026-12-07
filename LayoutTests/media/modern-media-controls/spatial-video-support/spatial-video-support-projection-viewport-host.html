@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>spatial-video-support-projection-viewport-host</title>
+<script src="../../video-test.js"></script>
+<script src="../../media-file.js"></script>
+<script>
+window.addEventListener('load', event => {
+    runTest().then(endTest).catch(failTest);
+});
+
+async function runTest() {
+    findMediaElement();
+
+    run('video.src = findMediaFile("video", "../../content/test")');
+    await waitFor(video, 'canplay');
+
+    run('host = internals.controlsHostForMediaElement(video)');
+
+    consoleWrite('');
+    consoleWrite('No presentation has reported a viewport yet:');
+    testExpected('host.projectionViewportWidth', 0);
+    testExpected('host.projectionViewportHeight', 0);
+
+    consoleWrite('');
+    consoleWrite('A reported viewport reaches the controls through the host:');
+    run('internals.setProjectionViewportSizeForVideoElement(video, 402, 772)');
+    testExpected('host.projectionViewportWidth', 402);
+    testExpected('host.projectionViewportHeight', 772);
+
+    consoleWrite('');
+    consoleWrite('The attributes are readonly, so the controls cannot drive the presentation:');
+    run('host.projectionViewportWidth = 1');
+    testExpected('host.projectionViewportWidth', 402);
+
+    consoleWrite('');
+    consoleWrite('Fractional sizes are reported to the controls as integers:');
+    run('internals.setProjectionViewportSizeForVideoElement(video, 402.6, 772.4)');
+    testExpected('host.projectionViewportWidth', 402);
+    testExpected('host.projectionViewportHeight', 772);
+
+    consoleWrite('');
+    consoleWrite('Clearing it reports no viewport rather than a degenerate one:');
+    run('internals.setProjectionViewportSizeForVideoElement(video, 0, 0)');
+    testExpected('host.projectionViewportWidth', 0);
+    testExpected('host.projectionViewportHeight', 0);
+}
+</script>
+</head>
+<body>
+<video controls></video>
+</body>
+</html>

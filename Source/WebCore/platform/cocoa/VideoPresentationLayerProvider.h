@@ -29,6 +29,7 @@
 #if ENABLE(VIDEO)
 
 #include <WebCore/CocoaView.h>
+#include <WebCore/FloatSize.h>
 
 OBJC_CLASS WebAVPlayerLayer;
 OBJC_CLASS WebAVPlayerLayerView;
@@ -44,6 +45,12 @@ public:
 
     WebAVPlayerLayer *playerLayer() const LIFETIME_BOUND { return m_playerLayer.get(); }
     virtual void setPlayerLayer(RetainPtr<WebAVPlayerLayer>&& layer) { m_playerLayer = WTF::move(layer); }
+
+    virtual WebAVPlayerLayer *fullscreenPlayerLayer() const { return nullptr; }
+
+    virtual bool supportsProjectionSubstitution() const { return false; }
+
+    virtual FloatSize stablePresentationSize() const { return { }; }
 
 #if PLATFORM(IOS_FAMILY)
     WebAVPlayerLayerView *playerLayerView() const LIFETIME_BOUND { return m_playerLayerView.get(); }

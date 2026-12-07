@@ -349,6 +349,9 @@ void VideoPresentationInterfaceIOS::doSetup()
 
     setupPlayerViewController();
 
+    if (RefPtr model = videoPresentationModel())
+        model->didCreateFullscreenPlayerLayer();
+
     if (RetainPtr playerViewController = this->playerViewController()) {
         if (m_viewController) {
             [m_viewController addChildViewController:playerViewController];
@@ -438,6 +441,17 @@ WebAVPlayerController *VideoPresentationInterfaceIOS::playerController() const
 void VideoPresentationInterfaceIOS::applicationDidBecomeActive()
 {
     LOG(Fullscreen, "VideoPresentationInterfaceIOS::applicationDidBecomeActive(%p)", this);
+}
+
+FloatSize VideoPresentationInterfaceIOS::stablePresentationSize() const
+{
+    if (m_window)
+        return FloatSize([m_window bounds].size);
+
+    if (m_parentView)
+        return FloatSize([m_parentView bounds].size);
+
+    return { };
 }
 
 void VideoPresentationInterfaceIOS::enterFullscreen()

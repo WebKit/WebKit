@@ -5039,3 +5039,7 @@ imported/w3c/web-platform-tests/css/CSS2/linebox/inline-formatting-context-023.x
 imported/w3c/web-platform-tests/css/CSS2/linebox/vertical-align-baseline-003.xht [ Pass ]
 imported/w3c/web-platform-tests/css/CSS2/linebox/vertical-align-baseline-009.xht [ Pass ]
 imported/w3c/web-platform-tests/css/CSS2/normal-flow/overflow-scroll-paint-order.html [ Pass ]
+
+# GraphicsLayer::contentsLayerIDForCanvas() is only overridden by GraphicsLayerCA, so a canvas has
+# no separate contents layer to identify here.
+compositing/canvas/canvas-contents-layer-id.html [ Skip ]
