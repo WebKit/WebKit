@@ -42,4 +42,4 @@ GCC_WARN_64_TO_32_BIT_CONVERSION = NO;
 // adds the platform-specific UIKit/Cocoa/IOKit (and, for the .app, the
 // -Wl,-e,_ios_main entry point), which is why ANGLE_OTHER_LDFLAGS itself can't
 // be fully shared here.
-DEQP_LINK_FRAMEWORKS = -framework QuartzCore -framework CoreGraphics -framework Foundation -framework IOSurface -framework Metal -framework ImageIO -framework CoreFoundation;
+DEQP_LINK_FRAMEWORKS = -framework QuartzCore -framework CoreGraphics -framework Foundation -framework IOSurface -framework Metal -framework ImageIO -framework CoreFoundation $(ANGLE_WGPU_LDFLAGS);

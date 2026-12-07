@@ -42,7 +42,7 @@ GCC_PREPROCESSOR_DEFINITIONS = EGL_EGLEXT_PROTOTYPES=1 GL_GLES_PROTOTYPES=1 GL_G
 // Use ios_main (in util/ios/ios_main.mm, already linked via libutils.a) as the
 // binary entry point so UIKit is initialized before the gtest main runs.
 // Mirrors angle_root/util/ios/ios_main.mm wiring in upstream gni/angle.gni.
-ANGLE_OTHER_LDFLAGS = -framework UIKit -framework QuartzCore -framework CoreGraphics -framework Foundation -framework IOSurface -framework Metal $(ANGLE_OTHER_LDFLAGS_$(WK_PLATFORM_NAME)) -lz -Wl,-e,_ios_main;
+ANGLE_OTHER_LDFLAGS = -framework UIKit -framework QuartzCore -framework CoreGraphics -framework Foundation -framework IOSurface -framework Metal $(ANGLE_OTHER_LDFLAGS_$(WK_PLATFORM_NAME)) $(ANGLE_WGPU_LDFLAGS) -lz -Wl,-e,_ios_main;
 ANGLE_OTHER_LDFLAGS_maccatalyst = -framework IOKit;
 
 // Disable the Xcode 16+ debug-dylib stub-executor pattern. The stub's entry is
