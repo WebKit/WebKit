@@ -3770,6 +3770,8 @@
 		07EF07592745A8160066EA04 /* DisplayCaptureSessionManager.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = DisplayCaptureSessionManager.h; sourceTree = "<group>"; };
 		5E7A1C3F2EA1B0C000D1A001 /* TabCapturePicker.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TabCapturePicker.h; sourceTree = "<group>"; };
 		5E7A1C402EA1B0C000D1A001 /* TabCapturePicker.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = TabCapturePicker.mm; sourceTree = "<group>"; };
+		5E7A1D012EA1B0C000D1A001 /* TabCapturePickerBanner.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TabCapturePickerBanner.h; sourceTree = "<group>"; };
+		5E7A1D022EA1B0C000D1A001 /* TabCapturePickerBanner.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = TabCapturePickerBanner.mm; sourceTree = "<group>"; };
 		5E7A1CF12EA1B0C000D1A001 /* TabCaptureWindowConsumerIdentifier.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TabCaptureWindowConsumerIdentifier.h; sourceTree = "<group>"; };
 		5E7A1CF02EA1B0C000D1A001 /* TabCaptureWindowIdentifier.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TabCaptureWindowIdentifier.h; sourceTree = "<group>"; };
 		5E7A1CAB2EA1B0C000D1A001 /* TabCaptureWindow.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TabCaptureWindow.h; sourceTree = "<group>"; };
@@ -11226,6 +11228,8 @@
 				3157135C2040A9B20084F9CF /* SystemPreviewControllerCocoa.mm */,
 				5E7A1C3F2EA1B0C000D1A001 /* TabCapturePicker.h */,
 				5E7A1C402EA1B0C000D1A001 /* TabCapturePicker.mm */,
+				5E7A1D012EA1B0C000D1A001 /* TabCapturePickerBanner.h */,
+				5E7A1D022EA1B0C000D1A001 /* TabCapturePickerBanner.mm */,
 				5E7A1CAB2EA1B0C000D1A001 /* TabCaptureWindow.h */,
 				5E7A1CE82EA1B0C000D1A001 /* TabCaptureWindow.mm */,
 				2D0CF64C21F2A80300787566 /* TextCheckingController.h */,
