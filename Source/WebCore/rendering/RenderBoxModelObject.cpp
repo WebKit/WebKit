@@ -152,21 +152,17 @@ RenderObject* firstContentfulChild(RenderBoxModelObject& renderer)
     return firstContentfulChild(const_cast<const RenderBoxModelObject&>(renderer));
 }
 
-void RenderBoxModelObject::styleWillChange(Style::Difference diff, const Style::ComputedStyle& newStyle)
-{
-    CheckedPtr oldStyle = hasInitializedStyle() ? &style() : nullptr;
-
-    if (Style::AnchorPositionEvaluator::isAnchor(newStyle))
-        protect(view())->registerAnchor(*this);
-    else if (oldStyle && Style::AnchorPositionEvaluator::isAnchor(*oldStyle))
-        protect(view())->unregisterAnchor(*this);
-
-    RenderLayerModelObject::styleWillChange(diff, newStyle);
-}
-
 void RenderBoxModelObject::styleDidChange(Style::Difference diff, const Style::ComputedStyle* oldStyle)
 {
     RenderLayerModelObject::styleDidChange(diff, oldStyle);
+
+    auto updateAnchorRegistration = [&] {
+        if (Style::AnchorPositionEvaluator::isAnchor(protect(style())))
+            protect(view())->registerAnchor(*this);
+        else if (oldStyle && Style::AnchorPositionEvaluator::isAnchor(*oldStyle))
+            protect(view())->unregisterAnchor(*this);
+    };
+    updateAnchorRegistration();
 
     if (isInlineBox())
         propagateStyleToAnonymousChildren(StylePropagationType::BlockAndRubyChildren);
