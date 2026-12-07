@@ -10,15 +10,17 @@
 
 #include "include/core/SkRefCnt.h"
 #include "include/core/SkSamplingOptions.h"
+#include "include/gpu/ganesh/GrDirectContext.h"
 #include "include/gpu/ganesh/GrRecordingContext.h"
 #include "include/private/chromium/SkImageChromium.h"
 #include "include/private/gpu/ganesh/GrImageContext.h"
 #include "src/image/SkImage_Base.h"
 
-#include <memory>
-#include <tuple>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
+#include <tuple>
+#include <utility>
 
 class GrBackendFormat;
 class GrBackendTexture;
@@ -74,7 +76,7 @@ public:
                       int srcY,
                       CachingHint) const override;
 
-    virtual GrSemaphoresSubmitted flush(GrDirectContext*, const GrFlushInfo&) const = 0;
+    virtual GrDirectContext::FlushResult flush(GrDirectContext*, const GrFlushInfo&) const = 0;
 
     static bool ValidateBackendTexture(const GrCaps*,
                                        const GrBackendTexture& tex,
@@ -104,7 +106,7 @@ public:
     virtual std::unique_ptr<GrFragmentProcessor> asFragmentProcessor(
             skgpu::ganesh::SurfaceDrawContext*,
             SkSamplingOptions,
-            const SkTileMode[2],
+            std::pair<SkTileMode, SkTileMode>,
             const SkMatrix&,
             const SkRect*,
             const SkRect*) const = 0;

@@ -91,15 +91,15 @@ public:
 
     ParagraphImpl(const SkString& text,
                   ParagraphStyle style,
-                  skia_private::TArray<Block, true> blocks,
-                  skia_private::TArray<Placeholder, true> placeholders,
+                  skia_private::TArray<Block> blocks,
+                  skia_private::TArray<Placeholder> placeholders,
                   sk_sp<FontCollection> fonts,
                   sk_sp<SkUnicode> unicode);
 
     ParagraphImpl(const std::u16string& utf16text,
                   ParagraphStyle style,
-                  skia_private::TArray<Block, true> blocks,
-                  skia_private::TArray<Placeholder, true> placeholders,
+                  skia_private::TArray<Block> blocks,
+                  skia_private::TArray<Placeholder> placeholders,
                   sk_sp<FontCollection> fonts,
                   sk_sp<SkUnicode> unicode);
 
@@ -129,6 +129,7 @@ public:
     SkSpan<const char> text() const { return SkSpan<const char>(fText.c_str(), fText.size()); }
     InternalState state() const { return fState; }
     SkSpan<Run> runs() { return SkSpan<Run>(fRuns.data(), fRuns.size()); }
+    int shapedEllipsisCount() const { return fShapedEllipses.size(); }
     SkSpan<Block> styles() {
         return SkSpan<Block>(fTextStyles.data(), fTextStyles.size());
     }
@@ -254,6 +255,7 @@ private:
 
     friend class TextWrapper;
     friend class OneLineShaper;
+    friend class TextLine;
 
     void computeEmptyMetrics();
 
@@ -264,13 +266,13 @@ private:
     skia_private::TArray<StyleBlock<SkPaint>> fForegroundStyles;
     skia_private::TArray<StyleBlock<std::vector<TextShadow>>> fShadowStyles;
     skia_private::TArray<StyleBlock<Decoration>> fDecorationStyles;
-    skia_private::TArray<Block, true> fTextStyles; // TODO: take out only the font stuff
-    skia_private::TArray<Placeholder, true> fPlaceholders;
+    skia_private::TArray<Block> fTextStyles; // TODO: take out only the font stuff
+    skia_private::TArray<Placeholder> fPlaceholders;
     SkString fText;
 
     // Internal structures
     InternalState fState;
-    skia_private::TArray<Run, false> fRuns;         // kShaped
+    skia_private::TArray<Run> fRuns;                // kShaped
     skia_private::TArray<Cluster, true> fClusters;  // kClusterized (cached: text, word spacing, letter spacing, resolved fonts)
     skia_private::TArray<SkUnicode::CodeUnitFlags, true> fCodeUnitProperties;
     skia_private::TArray<size_t, true> fClustersIndexFromCodeUnit;
@@ -282,9 +284,20 @@ private:
     skia_private::TArray<size_t, true> fUTF16IndexForUTF8Index;
     SkOnce fillUTF16MappingOnce;
     size_t fUnresolvedGlyphs;
-    std::unordered_set<SkUnichar> fUnresolvedCodepoints;
+    // Null if all codepoints resolved. ParagraphCache shares the set, so it does not change once
+    // shaping is done; the next shaping makes a new set
+    std::shared_ptr<std::unordered_set<SkUnichar>> fUnresolvedCodepoints;
 
     skia_private::TArray<TextLine, false> fLines;   // kFormatted   (cached: width, max lines, ellipsis, text align)
+
+    // The shaped ellipsis for each run and style block where an ellipsis was placed. It depends
+    // only on fRuns and the blocks, so layouts at other widths reuse it.
+    struct ShapedEllipsis {
+        RunIndex fRun;
+        BlockIndex fBlock;
+        Run fShaped;
+    };
+    skia_private::TArray<ShapedEllipsis> fShapedEllipses;  // kShaped
     sk_sp<SkPicture> fPicture;          // kRecorded    (cached: text styles)
 
     skia_private::TArray<ResolvedFontDescriptor> fFontSwitches;
@@ -299,6 +312,7 @@ private:
     sk_sp<SkUnicode> fUnicode;
     bool fHasLineBreaks;
     bool fHasWhitespacesInside;
+    bool fHasDefaultIgnorables;
     TextIndex fTrailingSpaces;
 };
 }  // namespace textlayout

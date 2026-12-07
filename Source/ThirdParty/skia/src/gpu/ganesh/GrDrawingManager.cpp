@@ -46,6 +46,7 @@
 #include "src/gpu/ganesh/GrTextureProxy.h"
 #include "src/gpu/ganesh/GrTextureResolveManager.h"
 #include "src/gpu/ganesh/GrTextureResolveRenderTask.h"
+#include "src/gpu/ganesh/GrThreadSafeCache.h"
 #include "src/gpu/ganesh/GrTracing.h"
 #include "src/gpu/ganesh/GrTransferFromRenderTask.h"
 #include "src/gpu/ganesh/GrWaitRenderTask.h"
@@ -95,26 +96,22 @@ void GrDrawingManager::freeGpuResources() {
 }
 
 // MDB TODO: make use of the 'proxies' parameter.
-bool GrDrawingManager::flush(SkSpan<GrSurfaceProxy*> proxies,
-                             SkSurfaces::BackendSurfaceAccess access,
-                             const GrFlushInfo& info,
-                             const skgpu::MutableTextureState* newState) {
+GrDirectContext::FlushResult GrDrawingManager::flush(SkSpan<GrSurfaceProxy*> proxies,
+                                                     SkSurfaces::BackendSurfaceAccess access,
+                                                     const GrFlushInfo& info,
+                                                     const skgpu::MutableTextureState* newState) {
     GR_CREATE_TRACE_MARKER_CONTEXT("GrDrawingManager", "flush", fContext);
 
     if (fFlushing || this->wasAbandoned()) {
-        if (info.fSubmittedProc) {
-            info.fSubmittedProc(info.fSubmittedContext, false);
-        }
-        if (info.fFinishedProc) {
-            info.fFinishedProc(info.fFinishedContext);
-        }
-        return false;
+        GrDirectContextPriv::CallFlushInfoFailureProcs(info);
+        return {false, GrSemaphoresSubmitted::kNo};
     }
 
     SkDEBUGCODE(this->validate());
 
     // As of now we only short-circuit if we got an explicit list of surfaces to flush.
     if (!proxies.empty() && !info.fNumSemaphores && !info.fFinishedProc &&
+        !info.fFinishedWithStatsProc &&
         access == SkSurfaces::BackendSurfaceAccess::kNoAccess && !newState) {
         bool allUnused = std::all_of(proxies.begin(), proxies.end(), [&](GrSurfaceProxy* proxy) {
             bool used = std::any_of(fDAG.begin(), fDAG.end(), [&](auto& task) {
@@ -128,7 +125,7 @@ bool GrDrawingManager::flush(SkSpan<GrSurfaceProxy*> proxies,
             }
             // Nothing to flush is a success (fSubmittedProc is already called with `true`
             // above).
-            return true;
+            return {true, GrSemaphoresSubmitted::kNo};
         }
     }
 
@@ -176,8 +173,10 @@ bool GrDrawingManager::flush(SkSpan<GrSurfaceProxy*> proxies,
         preFlushSuccessful &= onFlushCBObject->preFlush(&onFlushProvider);
     }
 
-    bool cachePurgeNeeded = false;
-    bool flushSuccessful = false;
+    GrRenderTask::ExecutionResult executionResult { /* fAnyTaskExecuted= */false,
+                                                    /* fAllTasksSuccessful= */false };
+    // Set if the flush failed only because one or more promise images could not be fulfilled.
+    [[maybe_unused]] bool onlyPromiseInstantiationFailed = false;
 
     if (preFlushSuccessful) {
         bool usingReorderedDAG = false;
@@ -209,14 +208,72 @@ bool GrDrawingManager::flush(SkSpan<GrSurfaceProxy*> proxies,
         }
 
         if (!resourceAllocator.failedInstantiation()) {
-            cachePurgeNeeded = this->executeRenderTasks(&flushState);
-            flushSuccessful = true;
+            executionResult = this->executeRenderTasks(&flushState);
+        } else {
+            onlyPromiseInstantiationFailed = resourceAllocator.failedOnlyPromiseInstantiation();
         }
     }
     this->removeRenderTasks();
 
-    gpu->executeFlushInfo(proxies, access, info, std::move(timerQuery), newState);
+    // If any render task failed to execute (or instantiation/preFlush failed), GrThreadSafeCache
+    // entries that were published ahead of rendering during this flush (e.g. a blur mask) may now
+    // point at textures that will never be initialized. Without clearing the cache here, subsequent
+    // draws using the same key will see the unitialized texture and assume it's valid. This only
+    // runs on failing flushes, which are already catastrophic for rendering, so re-creating a few
+    // cached resources afterwards is an acceptable cost.
+    if (!executionResult.fAllTasksSuccessful) {
+        // NOTE: passing a null resource cache means to drop all unique refs, not just enough to
+        // get under a cache's budget.
+        fContext->priv().threadSafeCache()->dropUniqueRefs(/*resourceCache=*/nullptr);
+        for (GrOnFlushCallbackObject* onFlushCBObject : fOnFlushCBObjects) {
+            onFlushCBObject->onFlushFailed();
+        }
+    }
 
+#if !defined(SK_LEGACY_FLUSH_FAILURE)
+    // A promise image whose fulfill proc fails is an expected condition for clients (e.g., Chrome's
+    // compositor can race with the deletion of the promise image's backing texture). In that case
+    // instantiation failed before any render task was executed, so no surface has been partially
+    // rendered. We drop the flush's work but, rather than abandoning the context, we fall through
+    // to the normal (non-fatal) path below so that the flush info's requests are still honored.
+    SkASSERT(!onlyPromiseInstantiationFailed || !executionResult.fAnyTaskExecuted);
+    if (!executionResult.fAllTasksSuccessful && !onlyPromiseInstantiationFailed) {
+        for (GrOnFlushCallbackObject* onFlushCBObject : fOnFlushCBObjects) {
+            onFlushCBObject->postFlush(fTokenTracker.nextFlushToken());
+        }
+        fFlushing = false;
+
+        if (timerQuery) {
+            gpu->endTimerQuery(*timerQuery);
+        }
+
+        // An error during the flush is treated as fatal: rendering has already stopped at the
+        // first failure (see executeRenderTasks) and we now abandon the context rather than
+        // continue with a partially rendered (and potentially inconsistent) set of surfaces.
+        // None of the flush info's requests (semaphores, surface state changes, timer query) are
+        // honored, so the gpu's executeFlushInfo is skipped entirely.
+        //
+        // NOTE: abandoning the context destroys this GrDrawingManager. 'this' (including any
+        // member variable) must not be accessed after this call.
+        flushState.abandon();
+        if (gpu->isDeviceLost()) {
+            dContext->abandonContext();
+        } else {
+            dContext->releaseResourcesAndAbandonContext();
+        }
+
+        // Notify the client last, after the context has been abandoned, so that the callbacks
+        // observe the abandoned state. 'info' is owned by the caller and is still valid here.
+        GrDirectContextPriv::CallFlushInfoFailureProcs(info);
+        return {false, GrSemaphoresSubmitted::kNo};
+    }
+#endif  // !defined(SK_LEGACY_FLUSH_FAILURE)
+
+    GrDirectContext::FlushResult flushResult = gpu->executeFlushInfo(proxies, access, info,
+                                                                     std::move(timerQuery),
+                                                                     newState);
+
+    bool cachePurgeNeeded = executionResult.fAnyTaskExecuted;
     // Give the cache a chance to purge resources that become purgeable due to flushing.
     if (cachePurgeNeeded) {
         resourceCache->purgeAsNeeded();
@@ -230,8 +287,11 @@ bool GrDrawingManager::flush(SkSpan<GrSurfaceProxy*> proxies,
         resourceCache->purgeAsNeeded();
     }
     fFlushing = false;
-
-    return flushSuccessful;
+#if !defined(SK_LEGACY_FLUSH_FAILURE)
+    // Any rendering failure other than an unfulfilled promise image has already returned above.
+    SkASSERT(executionResult.fAllTasksSuccessful || onlyPromiseInstantiationFailed);
+#endif
+    return {executionResult.fAllTasksSuccessful && flushResult.fSuccess, flushResult.fSubmitted};
 }
 
 bool GrDrawingManager::submitToGpu() {
@@ -247,7 +307,7 @@ bool GrDrawingManager::submitToGpu() {
     return gpu->submitToGpu();
 }
 
-bool GrDrawingManager::executeRenderTasks(GrOpFlushState* flushState) {
+GrRenderTask::ExecutionResult GrDrawingManager::executeRenderTasks(GrOpFlushState* flushState) {
 #if GR_FLUSH_TIME_OP_SPEW
     SkDebugf("Flushing %d opsTasks\n", fDAG.size());
     for (int i = 0; i < fDAG.size(); ++i) {
@@ -259,8 +319,6 @@ bool GrDrawingManager::executeRenderTasks(GrOpFlushState* flushState) {
     }
 #endif
 
-    bool anyRenderTasksExecuted = false;
-
     for (const auto& renderTask : fDAG) {
         if (!renderTask || !renderTask->isInstantiated()) {
              continue;
@@ -268,11 +326,17 @@ bool GrDrawingManager::executeRenderTasks(GrOpFlushState* flushState) {
 
         SkASSERT(renderTask->deferredProxiesAreInstantiated());
 
-        renderTask->prepare(flushState);
+        if (!renderTask->prepare(flushState)) {
+            flushState->reset();
+            return { /* fAnyTaskExecuted= */false, /* fAllTasksSuccessful= */false };
+        }
     }
 
     // Upload all data to the GPU
-    flushState->preExecuteDraws();
+    if (!flushState->preExecuteDraws()) {
+        flushState->reset();
+        return { /* fAnyTaskExecuted= */false, /* fAllTasksSuccessful= */false };
+    }
 
     // For Vulkan, if we have too many oplists to be flushed we end up allocating a lot of resources
     // for each command buffer associated with the oplists. If this gets too large we can cause the
@@ -285,6 +349,7 @@ bool GrDrawingManager::executeRenderTasks(GrOpFlushState* flushState) {
     // Unlike kMaxRenderTasksBeforeFlush, this is a global limit.
     static constexpr int kMaxRenderPassesBeforeFlush = 100;
 
+    GrRenderTask::ExecutionResult result;
     // Execute the normal op lists.
     for (const auto& renderTask : fDAG) {
         SkASSERT(renderTask);
@@ -292,13 +357,27 @@ bool GrDrawingManager::executeRenderTasks(GrOpFlushState* flushState) {
             continue;
         }
 
-        if (renderTask->execute(flushState)) {
-            anyRenderTasksExecuted = true;
+        GrRenderTask::ExecutionResult taskResult = renderTask->execute(flushState);
+        result.accum(taskResult);
+#if !defined(SK_LEGACY_FLUSH_FAILURE)
+        if (!taskResult.fAllTasksSuccessful) {
+            // Stop rendering at the first failure. The remaining tasks may depend on this task's
+            // output so executing them would only produce incorrect results. The caller (flush)
+            // will abandon the context.
+            flushState->abort();
+            break;
         }
+#endif
+
         if (++numRenderTasksExecuted >= kMaxRenderTasksBeforeFlush ||
             flushState->gpu()->getCurrentSubmitRenderPassCount() >= kMaxRenderPassesBeforeFlush) {
-            flushState->gpu()->submitToGpu();
+            bool success = flushState->gpu()->submitToGpu();
+            result.fAllTasksSuccessful &= success;
             numRenderTasksExecuted = 0;
+            if (!success) {
+                flushState->abort();
+                break;
+            }
         }
     }
 
@@ -310,7 +389,7 @@ bool GrDrawingManager::executeRenderTasks(GrOpFlushState* flushState) {
     // resources are the last to be purged by the resource cache.
     flushState->reset();
 
-    return anyRenderTasksExecuted;
+    return result;
 }
 
 void GrDrawingManager::removeRenderTasks() {
@@ -519,18 +598,14 @@ static void resolve_and_mipmap(GrGpu* gpu, GrSurfaceProxy* proxy) {
     }
 }
 
-GrSemaphoresSubmitted GrDrawingManager::flushSurfaces(SkSpan<GrSurfaceProxy*> proxies,
-                                                      SkSurfaces::BackendSurfaceAccess access,
-                                                      const GrFlushInfo& info,
-                                                      const skgpu::MutableTextureState* newState) {
+GrDirectContext::FlushResult GrDrawingManager::flushSurfaces(
+        SkSpan<GrSurfaceProxy*> proxies,
+        SkSurfaces::BackendSurfaceAccess access,
+        const GrFlushInfo& info,
+        const skgpu::MutableTextureState* newState) {
     if (this->wasAbandoned()) {
-        if (info.fSubmittedProc) {
-            info.fSubmittedProc(info.fSubmittedContext, false);
-        }
-        if (info.fFinishedProc) {
-            info.fFinishedProc(info.fFinishedContext);
-        }
-        return GrSemaphoresSubmitted::kNo;
+        GrDirectContextPriv::CallFlushInfoFailureProcs(info);
+        return {false, GrSemaphoresSubmitted::kNo};
     }
     SkDEBUGCODE(this->validate());
 
@@ -543,8 +618,13 @@ GrSemaphoresSubmitted GrDrawingManager::flushSurfaces(SkSpan<GrSurfaceProxy*> pr
     // TODO: It is important to upgrade the drawingmanager to just flushing the
     // portion of the DAG required by 'proxies' in order to restore some of the
     // semantics of this method.
-    bool didFlush = this->flush(proxies, access, info, newState);
-    if (didFlush) {
+    GrDirectContext::FlushResult result = this->flush(proxies, access, info, newState);
+    if (direct->abandoned()) {
+        // A failed flush abandons the context, which destroys this GrDrawingManager. 'this' must
+        // not be accessed in that case.
+        return result;
+    }
+    if (result.fSuccess) {
         // Only resolve/regen mips if the flush actually executed the render tasks.
         for (GrSurfaceProxy* proxy : proxies) {
             resolve_and_mipmap(gpu, proxy);
@@ -553,10 +633,7 @@ GrSemaphoresSubmitted GrDrawingManager::flushSurfaces(SkSpan<GrSurfaceProxy*> pr
 
     SkDEBUGCODE(this->validate());
 
-    if (!didFlush || (!direct->priv().caps()->backendSemaphoreSupport() && info.fNumSemaphores)) {
-        return GrSemaphoresSubmitted::kNo;
-    }
-    return GrSemaphoresSubmitted::kYes;
+    return result;
 }
 
 void GrDrawingManager::addOnFlushCallbackObject(GrOnFlushCallbackObject* onFlushCBObject) {

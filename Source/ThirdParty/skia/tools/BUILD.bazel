@@ -1,11 +1,25 @@
 load("//bazel:macros.bzl", "py_binary")
-load("//bazel:skia_rules.bzl", "skia_cc_library", "skia_objc_library")
+load("//bazel:skia_rules.bzl", "skia_cc_binary", "skia_cc_library", "skia_objc_library")
 
 package(
     default_applicable_licenses = ["//:license"],
 )
 
 licenses(["notice"])
+
+skia_cc_binary(
+    name = "dump_capture",
+    testonly = True,
+    srcs = [
+        "dump_base.h",
+        "dump_capture.cpp",
+    ],
+    deps = [
+        "//:core",
+        "//src/core:core_priv",
+        "//tools/flags:cmd_flags",
+    ],
+)
 
 exports_files([
     "ToolUtils.h",
@@ -17,6 +31,21 @@ exports_files([
     "Resources.cpp",
     "ResourceFactory.h",
 ])
+
+skia_cc_library(
+    name = "crash_handler",
+    srcs = ["CrashHandler.cpp"],
+    hdrs = ["CrashHandler.h"],
+    visibility = [
+        "//bench:__pkg__",
+        "//dm:__pkg__",
+        "//tools:__subpackages__",
+    ],
+    deps = [
+        "//:core",
+        "//src/core:core_priv",
+    ],
+)
 
 skia_cc_library(
     name = "registry",
@@ -115,7 +144,10 @@ skia_cc_library(
     testonly = True,
     srcs = ["MSKPPlayer.cpp"],
     hdrs = ["MSKPPlayer.h"],
-    visibility = ["//tools/viewer:__pkg__"],
+    visibility = [
+        "//bench:__pkg__",
+        "//tools/viewer:__pkg__",
+    ],
     deps = [
         ":sk_sharing_proc",
         "//src/gpu/ganesh:ganesh_TEST_UTIL",
@@ -184,6 +216,7 @@ skia_cc_library(
         "EncodeUtils.h",
     ],
     visibility = [
+        "//bench:__pkg__",
         "//dm:__pkg__",
         "//gm:__subpackages__",
         "//tools/viewer:__pkg__",
@@ -194,6 +227,22 @@ skia_cc_library(
         "//:png_encode_codec",
         "//src/core:core_priv",
         "//tools:resources",
+    ],
+)
+
+skia_cc_library(
+    name = "text_blob_trace",
+    testonly = True,
+    srcs = ["text/SkTextBlobTrace.cpp"],
+    hdrs = ["text/SkTextBlobTrace.h"],
+    visibility = [
+        "//bench:__pkg__",
+        "//dm:__pkg__",
+        "//tools:__subpackages__",
+    ],
+    deps = [
+        "//:core",
+        "//src/core:core_priv",
     ],
 )
 

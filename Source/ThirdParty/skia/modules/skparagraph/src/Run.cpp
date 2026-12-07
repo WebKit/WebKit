@@ -9,10 +9,27 @@
 #include "modules/skparagraph/src/ParagraphImpl.h"
 #include "modules/skparagraph/src/Run.h"
 #include "modules/skshaper/include/SkShaper.h"
+#include "src/core/SkFloatBits.h"
 #include "src/core/SkUTF.h"
+
+#include <cstring>
+#include <new>
 
 namespace skia {
 namespace textlayout {
+
+sk_sp<Run::GlyphData> Run::GlyphData::Make(size_t n, bool hasOffsets) {
+    // Positions, cluster indexes, glyphs, then offsets. The arrays never grow after this.
+    static_assert(alignof(GlyphData) >= alignof(SkPoint));
+    static_assert(alignof(SkPoint) == alignof(uint32_t) && alignof(uint32_t) >= alignof(SkGlyphID));
+    void* mem = sk_malloc_throw(sizeof(GlyphData) + (n + 1) * (sizeof(SkPoint) + sizeof(uint32_t)) +
+                                (hasOffsets ? SkAlign2(n) : n) * sizeof(SkGlyphID) +
+                                (hasOffsets ? n * sizeof(SkPoint) : 0));
+    GlyphData* data = new (mem) GlyphData;
+    data->fSize = n;
+    data->fHasOffsets = hasOffsets;
+    return sk_sp<GlyphData>(data);
+}
 
 Run::Run(ParagraphImpl* owner,
          const SkShaper::RunHandler::RunInfo& info,
@@ -27,11 +44,6 @@ Run::Run(ParagraphImpl* owner,
     , fClusterRange(EMPTY_CLUSTERS)
     , fFont(info.fFont)
     , fClusterStart(firstChar)
-    , fGlyphData(std::make_shared<GlyphData>())
-    , fGlyphs(fGlyphData->glyphs)
-    , fPositions(fGlyphData->positions)
-    , fOffsets(fGlyphData->offsets)
-    , fClusterIndexes(fGlyphData->clusterIndexes)
     , fHeightMultiplier(heightMultiplier)
     , fUseHalfLeading(useHalfLeading)
     , fBaselineShift(baselineShift)
@@ -44,21 +56,58 @@ Run::Run(ParagraphImpl* owner,
     fUtf8Range = info.utf8Range;
     fOffset = SkVector::Make(offsetX, 0);
 
-    fGlyphs.push_back_n(info.glyphCount);
-    fPositions.push_back_n(info.glyphCount + 1);
-    fOffsets.push_back_n(info.glyphCount + 1);
-    fClusterIndexes.push_back_n(info.glyphCount + 1);
     info.fFont.getMetrics(&fFontMetrics);
 
     this->calculateMetrics();
 
-    // To make edge cases easier:
-    fPositions[info.glyphCount] = fOffset + fAdvance;
-    fOffsets[info.glyphCount] = {0, 0};
-    fClusterIndexes[info.glyphCount] = this->leftToRight() ? info.utf8Range.end() : info.utf8Range.begin();
     fEllipsis = false;
-    fHyphen = false;
     fPlaceholderIndex = std::numeric_limits<size_t>::max();
+}
+
+void Run::setEndOfRun() {
+    // To make edge cases easier:
+    fGlyphData->positions()[this->size()] = fOffset + fAdvance;
+    fGlyphData->clusterIndexes()[this->size()] =
+            this->leftToRight() ? fUtf8Range.end() : fUtf8Range.begin();
+}
+
+void Run::allocateGlyphData(size_t glyphCount, bool hasOffsets) {
+    fGlyphData = GlyphData::Make(glyphCount, hasOffsets);
+    this->setEndOfRun();
+}
+
+SkShaper::RunHandler::Buffer Run::newRunBuffer(ShapingBuffer* buffer, size_t glyphCount) {
+    // Most runs have no offsets, so first make the glyph data without them.
+    this->allocateGlyphData(glyphCount, /*hasOffsets=*/false);
+    if (buffer->fOffsets.size() < SkToInt(glyphCount)) {
+        buffer->fOffsets.resize_back(SkToInt(glyphCount));
+    }
+    return {fGlyphData->glyphs(),
+            fGlyphData->positions(),
+            buffer->fOffsets.data(),
+            fGlyphData->clusterIndexes(),
+            fOffset};
+}
+
+void Run::commit(const ShapingBuffer& buffer) {
+    const size_t n = this->size();
+    const SkPoint* offsets = buffer.fOffsets.data();
+    // The bits of all offsets; -0.0 counts as zero. No branches, so it vectorizes.
+    uint32_t bits = 0;
+    for (size_t i = 0; i < n; ++i) {
+        bits |= SkFloat2Bits(offsets[i].fX) | SkFloat2Bits(offsets[i].fY);
+    }
+    if ((bits & 0x7fffffff) == 0) {
+        return;
+    }
+    // Most runs do not get here: only marks and some kerning have offsets.
+    sk_sp<GlyphData> data = GlyphData::Make(n, /*hasOffsets=*/true);
+    // The positions, cluster indexes and glyphs are in the same place in both blocks.
+    memcpy(data->positions(),
+           fGlyphData->positions(),
+           (n + 1) * (sizeof(SkPoint) + sizeof(uint32_t)) + n * sizeof(SkGlyphID));
+    memcpy(data->offsets(), offsets, n * sizeof(SkPoint));
+    fGlyphData = std::move(data);
 }
 
 void Run::calculateMetrics() {
@@ -79,26 +128,24 @@ void Run::calculateMetrics() {
         fCorrectAscent *= multiplier;
         fCorrectDescent *= multiplier;
     }
-    // If we shift the baseline we need to make sure the shifted text fits the line
-    fCorrectAscent += fBaselineShift;
-    fCorrectDescent += fBaselineShift;
-}
-
-SkShaper::RunHandler::Buffer Run::newRunBuffer() {
-    return {fGlyphs.data(), fPositions.data(), fOffsets.data(), fClusterIndexes.data(), fOffset};
+    // fCorrectAscent and fCorrectDescent stay unshifted; correctAscent() and correctDescent()
+    // apply fBaselineShift on read
 }
 
 void Run::copyTo(SkTextBlobBuilder& builder, size_t pos, size_t size) const {
     SkASSERT(pos + size <= this->size());
     const auto& blobBuffer = builder.allocRunPos(fFont, SkToInt(size));
-    sk_careful_memcpy(blobBuffer.glyphs, fGlyphs.data() + pos, size * sizeof(SkGlyphID));
+    sk_careful_memcpy(blobBuffer.glyphs, fGlyphData->glyphs() + pos, size * sizeof(SkGlyphID));
 
+    const SkPoint* offsets = fGlyphData->offsets();
     for (size_t i = 0; i < size; ++i) {
-        auto point = fPositions[i + pos];
+        SkPoint point = fGlyphData->positions()[i + pos];
         if (!fJustificationShifts.empty()) {
             point.fX += fJustificationShifts[i + pos].fX;
         }
-        point += fOffsets[i + pos];
+        if (offsets) {
+            point += offsets[i + pos];
+        }
         blobBuffer.points()[i] = point;
     }
 }
@@ -174,10 +221,10 @@ void Run::addSpacesAtTheEnd(SkScalar space, Cluster* cluster) {
 SkScalar Run::addLetterSpacesEvenly(SkScalar space) {
     SkScalar shift = 0;
     for (size_t i = 0; i < this->size(); ++i) {
-        fPositions[i].fX += shift;
+        this->addX(i, shift);
         shift += space;
     }
-    fPositions[this->size()].fX += shift;
+    this->addX(this->size(), shift);
     fAdvance.fX += shift;
     return shift;
 }
@@ -186,12 +233,12 @@ SkScalar Run::addLetterSpacesEvenly(SkScalar space, Cluster* cluster) {
     // Offset all the glyphs in the cluster
     SkScalar shift = 0;
     for (size_t i = cluster->startPos(); i < cluster->endPos(); ++i) {
-        fPositions[i].fX += shift;
+        this->addX(i, shift);
         shift += space;
     }
     if (this->size() == cluster->endPos()) {
         // To make calculations easier
-        fPositions[cluster->endPos()].fX += shift;
+        this->addX(cluster->endPos(), shift);
     }
     // Increment the run width
     fAdvance.fX += shift;
@@ -222,17 +269,18 @@ void Run::shift(const Cluster* cluster, SkScalar offset) {
         return;
     }
     for (size_t i = cluster->startPos(); i < cluster->endPos(); ++i) {
-        fPositions[i].fX += offset;
+        this->addX(i, offset);
     }
-    if (this->size() == cluster->endPos()) {
-        // To make calculations easier
-        fPositions[cluster->endPos()].fX += offset;
+    // fPositions[size()] is the end of the run, and it already moved with the last glyph, so a
+    // cluster without glyphs at the end must not move it again; only an empty run moves it here
+    if (this->size() == cluster->endPos() && (cluster->size() > 0 || this->size() == 0)) {
+        this->addX(cluster->endPos(), offset);
     }
 }
 
 void Run::extend(const Cluster* cluster, SkScalar offset) {
     // Extend the cluster at the end
-    fPositions[cluster->endPos()].fX += offset;
+    this->addX(cluster->endPos(), offset);
 }
 
 void Run::updateMetrics(InternalLineMetrics* endlineMetrics) {
@@ -291,24 +339,57 @@ void Run::updateMetrics(InternalLineMetrics* endlineMetrics) {
     endlineMetrics->add(this);
 }
 
-SkScalar Cluster::sizeToChar(TextIndex ch) const {
-    if (ch < fTextRange.start || ch >= fTextRange.end) {
+SkScalar Cluster::sizeToChar(ParagraphImpl* owner, TextIndex ch) const {
+    if (ch <= fTextRange.start || ch >= fTextRange.end) {
         return 0;
     }
+    if (fRunIndex != EMPTY_RUN && fWidth > 0) {
+        // Scale cluster width by standalone glyph advances so multi-character
+        // ligatures (such as "ffi") split proportionally to their component characters.
+        // Combining marks lack kGraphemeStart and contribute zero horizontal advance
+        const Run& run = owner->run(fRunIndex);
+        const SkFont& font = run.font();
+        const char* text = owner->text().data();
+        const char* ptr = text + fTextRange.start;
+        const char* end = text + fTextRange.end;
+        const char* split = text + ch;
+
+        SkScalar prefixWidth = 0;
+        SkScalar totalWidth = 0;
+        while (ptr < end) {
+            const char* charStart = ptr;
+            SkUnichar u = SkUTF::NextUTF8(&ptr, end);
+            if (u < 0) {
+                break;
+            }
+            if (!owner->codeUnitHasProperty(charStart - text,
+                                            SkUnicode::CodeUnitFlags::kGraphemeStart)) {
+                continue;
+            }
+            SkScalar w = font.measureText(charStart, ptr - charStart, SkTextEncoding::kUTF8);
+            if (charStart < split) {
+                prefixWidth += w;
+            }
+            totalWidth += w;
+        }
+
+        if (totalWidth > 0) {
+            return SkDoubleToScalar(fWidth * (prefixWidth / totalWidth));
+        }
+        return 0;
+    }
+
     auto shift = ch - fTextRange.start;
     auto ratio = shift * 1.0 / fTextRange.width();
 
     return SkDoubleToScalar(fWidth * ratio);
 }
 
-SkScalar Cluster::sizeFromChar(TextIndex ch) const {
-    if (ch < fTextRange.start || ch >= fTextRange.end) {
+SkScalar Cluster::sizeFromChar(ParagraphImpl* owner, TextIndex ch) const {
+    if (ch < fTextRange.start || ch + 1 >= fTextRange.end) {
         return 0;
     }
-    auto shift = fTextRange.end - ch - 1;
-    auto ratio = shift * 1.0 / fTextRange.width();
-
-    return SkDoubleToScalar(fWidth * ratio);
+    return fWidth - sizeToChar(owner, ch + 1);
 }
 
 size_t Cluster::roundPos(SkScalar s) const {
@@ -316,10 +397,10 @@ size_t Cluster::roundPos(SkScalar s) const {
     return sk_double_floor2int(ratio * size());
 }
 
-SkScalar Cluster::trimmedWidth(size_t pos) const {
+SkScalar Cluster::trimmedWidth(ParagraphImpl* owner, size_t pos) const {
     // Find the width until the pos and return the min between trimmedWidth and the width(pos)
     // We don't have to take in account cluster shift since it's the same for 0 and for pos
-    auto& run = fOwner->run(fRunIndex);
+    auto& run = owner->run(fRunIndex);
     return std::min(run.positionX(pos) - run.positionX(fStart), fWidth);
 }
 
@@ -336,7 +417,7 @@ PlaceholderStyle* Run::placeholderStyle() const {
 }
 
 bool Run::isResolved() const {
-    for (auto& glyph :fGlyphs) {
+    for (auto glyph : this->glyphs()) {
         if (glyph == 0) {
             return false;
         }
@@ -344,41 +425,22 @@ bool Run::isResolved() const {
     return true;
 }
 
-Run* Cluster::runOrNull() const {
-    if (fRunIndex >= fOwner->runs().size()) {
+Run* Cluster::runOrNull(ParagraphImpl* owner) const {
+    if (fRunIndex >= owner->runs().size()) {
         return nullptr;
     }
-    return &fOwner->run(fRunIndex);
+    return &owner->run(fRunIndex);
 }
 
-Run& Cluster::run() const {
-    SkASSERT(fRunIndex < fOwner->runs().size());
-    return fOwner->run(fRunIndex);
+Run& Cluster::run(ParagraphImpl* owner) const {
+    SkASSERT(fRunIndex < owner->runs().size());
+    return owner->run(fRunIndex);
 }
 
-SkFont Cluster::font() const {
-    SkASSERT(fRunIndex < fOwner->runs().size());
-    return fOwner->run(fRunIndex).font();
+bool Cluster::isSoftBreak(const ParagraphImpl* owner) const {
+    return owner->codeUnitHasProperty(fTextRange.end,
+                                      SkUnicode::CodeUnitFlags::kSoftLineBreakBefore);
 }
 
-bool Cluster::isSoftBreak() const {
-    return fOwner->codeUnitHasProperty(fTextRange.end,
-                                       SkUnicode::CodeUnitFlags::kSoftLineBreakBefore);
-}
-
-bool Cluster::isSoftHyphen() const {
-    auto text = fOwner->text();
-    const char* p = text.begin() + fTextRange.start;
-    const char* end = text.begin() + fTextRange.end;
-    if (p >= end) {
-        return false;
-    }
-    SkUnichar cp = SkUTF::NextUTF8(&p, end);
-    return cp == 0x00AD && p == end;
-}
-
-bool Cluster::isGraphemeBreak() const {
-    return fOwner->codeUnitHasProperty(fTextRange.end, SkUnicode::CodeUnitFlags::kGraphemeStart);
-}
 }  // namespace textlayout
 }  // namespace skia

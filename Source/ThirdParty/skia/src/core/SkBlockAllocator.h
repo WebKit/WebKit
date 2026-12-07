@@ -15,6 +15,8 @@
 #include "include/private/SkMacros.h"
 #include "include/private/SkMath.h"
 #include "include/private/SkNoncopyable.h"
+#include "include/private/SkOnlyStackAllocatable.h"
+#include "src/partition_alloc/raw_ptr_exclusion.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -148,8 +150,9 @@ public:
 
         SkDEBUGCODE(uint32_t fSentinel;)  // known value to check for bad back pointers to blocks
 
-        Block*          fNext;      // doubly-linked list of blocks
-        Block*          fPrev;
+        // RAW_PTR_EXCLUSION: Performance: +590% on BoundsManager_rand_10000_brute.
+        RAW_PTR_EXCLUSION Block* fNext;  // doubly-linked list of blocks
+        RAW_PTR_EXCLUSION Block* fPrev;
 
         // Each block tracks its own cursor because as later blocks are released, an older block
         // may become the active tail again.
@@ -167,6 +170,8 @@ public:
     // Tuple representing a range of bytes, marking the unaligned start, the first aligned point
     // after any padding, and the upper limit depending on requested size.
     struct ByteRange {
+        SK_ONLY_STACK_ALLOCATABLE;
+
         Block* fBlock;         // Owning block
         int    fStart;         // Inclusive byte lower limit of byte range
         int    fAlignedOffset; // >= start, matching alignment requirement (i.e. first real byte)
@@ -446,7 +451,9 @@ private:
 
     int scratchBlockSize() const { return fHead.fPrev ? fHead.fPrev->fSize : 0; }
 
-    Block* fTail; // All non-head blocks are heap allocated; tail will never be null.
+    // All non-head blocks are heap allocated; tail will never be null.
+    // RAW_PTR_EXCLUSION: Performance: +590% on BoundsManager_rand_10000_brute.
+    RAW_PTR_EXCLUSION Block* fTail;
 
     // All remaining state is packed into 64 bits to keep SkBlockAllocator at 16 bytes + head block
     // (on a 64-bit system).
@@ -692,6 +699,8 @@ bool SkBlockAllocator::Block::release(int start, int end) {
 template <bool Forward, bool Const>
 class SkBlockAllocator::BlockIter {
 private:
+    SK_ONLY_STACK_ALLOCATABLE;
+
     using BlockT = typename std::conditional<Const, const Block, Block>::type;
     using AllocatorT =
             typename std::conditional<Const, const SkBlockAllocator, SkBlockAllocator>::type;
@@ -701,6 +710,8 @@ public:
 
     class Item {
     public:
+        SK_ONLY_STACK_ALLOCATABLE;
+
         bool operator!=(const Item& other) const { return fBlock != other.fBlock; }
 
         BlockT* operator*() const { return fBlock; }

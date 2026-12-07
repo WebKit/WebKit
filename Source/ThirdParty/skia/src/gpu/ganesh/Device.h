@@ -83,8 +83,8 @@ namespace gpu {
 namespace skgpu::ganesh {
 
 class SurfaceContext;
-class SurfaceFillContext;
 class SurfaceDrawContext;
+class SurfaceFillContext;
 
 /**
  *  Subclass of SkDevice, which directs all drawing to the GrGpu owned by the canvas.
@@ -105,9 +105,7 @@ public:
         return fContext->asRecorder();
     }
 
-    bool wait(int numSemaphores,
-              const GrBackendSemaphore* waitSemaphores,
-              bool deleteSemaphoresAfterWait);
+    bool wait(SkSpan<const GrBackendSemaphore> waitSemaphores, bool deleteSemaphoresAfterWait);
 
     void discard();
     void resolveMSAA();
@@ -222,7 +220,8 @@ public:
 
     void drawCoverageMask(const SkSpecialImage* mask, const SkMatrix& maskToDevice,
                           const SkSamplingOptions& localToDevice, const SkPaint& paint) override;
-    bool drawBlurredRRect(const SkRRect&, const SkPaint&, float deviceSigma) override;
+    bool drawBlurredRRect(const SkRRect&, const SkPaint&,
+                          SkV2 localSigma, float deviceSigma) override;
 
     void drawEdgeAAQuad(const SkRect& rect, const SkPoint clip[4], SkCanvas::QuadAAFlags aaFlags,
                         const SkColor4f& color, SkBlendMode mode) override;

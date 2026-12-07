@@ -10,13 +10,16 @@
 
 #include "include/core/SkData.h"
 #include "include/core/SkRefCnt.h"
+#include "include/core/SkSpan.h"
 #include "include/core/SkTypes.h"
 #include "include/private/SkAlign.h"
 #include "include/private/SkAlignedStorage.h"
 #include "include/private/SkDebug.h"
+#include "include/private/SkOnlyStackAllocatable.h"
 #include "include/private/SkTemplates.h"
 #include "include/private/SkTo.h"
 
+#include <array>
 #include <cstdint>
 #include <cstring>
 #include <limits>
@@ -58,6 +61,8 @@ public:
     /** Used to initialize a key. */
     class Builder {
     public:
+        SK_ONLY_STACK_ALLOCATABLE;
+
         ~Builder() { this->finish(); }
 
         void finish() {
@@ -405,17 +410,19 @@ public:
     uint32_t hash() const { return fHash; }
 
     bool operator==(const FixedSizeKey& that) const {
-        return fHash == that.fHash &&
-               0 == memcmp(fPackedData, that.fPackedData, sizeof(fPackedData));
+        return fHash == that.fHash && fPackedData == that.fPackedData;
     }
 
     class Builder {
     public:
+        SK_ONLY_STACK_ALLOCATABLE;
+
         Builder(FixedSizeKey* key) : fKey(key) {}
 
         void finish() {
             SkASSERT(fKey);
-            fKey->fHash = ResourceKeyHash(fKey->fPackedData, sizeof(fKey->fPackedData));
+            fKey->fHash = ResourceKeyHash(fKey->fPackedData.data(),
+                                          SkSpan(fKey->fPackedData).size_bytes());
             fKey = nullptr;
         }
 
@@ -435,7 +442,7 @@ public:
 
 private:
     uint32_t fHash = 0;
-    uint32_t fPackedData[SizeInUInt32] = {};
+    std::array<uint32_t, SizeInUInt32> fPackedData = {};
 };
 
 } // namespace skgpu

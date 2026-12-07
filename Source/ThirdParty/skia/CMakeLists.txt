@@ -19,6 +19,8 @@ endif ()
 # The rest may be added later as-needed with target_sources().
 #
 add_library(Skia STATIC
+    src/capture/SkCaptureManager.cpp
+
     src/codec/SkCodec.cpp
     src/codec/SkCodecColorProfile.cpp
     src/codec/SkCodecImageGenerator.cpp
@@ -45,6 +47,7 @@ add_library(Skia STATIC
     src/codec/SkSwizzler.cpp
     src/codec/SkTiffUtility.cpp
 
+    src/core/RasterContext.cpp
     src/core/SkAAClip.cpp
     src/core/SkATrace.cpp
     src/core/SkAlphaRuns.cpp
@@ -79,8 +82,6 @@ add_library(Skia STATIC
     src/core/SkBlurMask.cpp
     src/core/SkBlurMaskFilterImpl.cpp
     src/core/SkBuffer.cpp
-    src/core/SkCPUContext.cpp
-    src/core/SkCPURecorder.cpp
     src/core/SkCachedData.cpp
     src/core/SkCanvas.cpp
     src/core/SkCanvasPriv.cpp
@@ -96,6 +97,7 @@ add_library(Skia STATIC
     src/core/SkColorTable.cpp
     src/core/SkCompressedDataUtils.cpp
     src/core/SkContainers.cpp
+    src/core/SkContext.cpp
     src/core/SkContourMeasure.cpp
     src/core/SkConvertPixels.cpp
     src/core/SkCpu.cpp
@@ -120,6 +122,7 @@ add_library(Skia STATIC
     src/core/SkEdgeBuilder.cpp
     src/core/SkEdgeClipper.cpp
     src/core/SkExecutor.cpp
+    src/core/SkExecutors.cpp
     src/core/SkFlattenable.cpp
     src/core/SkFloatingPoint.cpp
     src/core/SkFont.cpp
@@ -212,6 +215,7 @@ add_library(Skia STATIC
     src/core/SkRecord.cpp
     src/core/SkRecordCanvas.cpp
     src/core/SkRecordDraw.cpp
+    src/core/SkRecorder.cpp
     src/core/SkRecordOpts.cpp
     src/core/SkRecordedDrawable.cpp
     src/core/SkRecords.cpp
@@ -233,6 +237,7 @@ add_library(Skia STATIC
     src/core/SkScan_Path.cpp
     src/core/SkSemaphore.cpp
     src/core/SkSharedMutex.cpp
+    src/core/SkSharedState.cpp
     src/core/SkSpecialImage.cpp
     src/core/SkSpinlock.cpp
     src/core/SkSpriteBlitter_ARGB32.cpp
@@ -273,6 +278,8 @@ add_library(Skia STATIC
     src/core/SkYUVAPixmaps.cpp
     src/core/SkYUVMath.cpp
     src/core/SkYUVPlanesCache.cpp
+
+    src/cpu/Recorder.cpp
 
     src/gpu/Blend.cpp
     src/gpu/BlendFormula.cpp
@@ -1003,6 +1010,7 @@ target_include_directories(Skia
         "${CMAKE_CURRENT_SOURCE_DIR}"
     INTERFACE
         "${Skia_FRAMEWORK_HEADERS_DIR}/top"
+        "${Skia_FRAMEWORK_HEADERS_DIR}/src"
         "${Skia_FRAMEWORK_HEADERS_DIR}/mod"
 )
 
@@ -1010,6 +1018,13 @@ file(MAKE_DIRECTORY "${Skia_FRAMEWORK_HEADERS_DIR}/top")
 file(CREATE_LINK
     "${CMAKE_CURRENT_SOURCE_DIR}/include"
     "${Skia_FRAMEWORK_HEADERS_DIR}/top/skia"
+    SYMBOLIC
+)
+
+file(MAKE_DIRECTORY "${Skia_FRAMEWORK_HEADERS_DIR}/src")
+file(CREATE_LINK
+    "${CMAKE_CURRENT_SOURCE_DIR}/src"
+    "${Skia_FRAMEWORK_HEADERS_DIR}/src/skia"
     SYMBOLIC
 )
 

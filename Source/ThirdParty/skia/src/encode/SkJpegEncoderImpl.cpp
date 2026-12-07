@@ -118,6 +118,9 @@ bool SkJpegEncoderMgr::initializeRGB(const SkImageInfo& srcInfo,
     } else if (!applyPremul && srcCT == kRGBA_8888_SkColorType){
         jpegColorType = JCS_EXT_RGBA;
         numComponents = 4;
+    } else if (srcCT == kBGR_888x_SkColorType) {
+        jpegColorType = JCS_EXT_BGRX;
+        numComponents = 4;
     } else if (!applyPremul && srcCT == kBGRA_8888_SkColorType) {
         jpegColorType = JCS_EXT_BGRA;
         numComponents = 4;
@@ -460,7 +463,7 @@ namespace SkJpegMetadataEncoder {
 void AppendICC(SegmentList& segmentList,
                const SkJpegEncoder::Options& options,
                const SkColorSpace* colorSpace) {
-    sk_sp<SkData> icc = icc_from_color_space(colorSpace);
+    sk_sp<SkData> icc = SkWriteICCProfile(colorSpace, options.fHdrMetadata);
     if (!icc) {
         return;
     }

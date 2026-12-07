@@ -7,14 +7,21 @@
 
 #include "src/gpu/graphite/ShaderInfo.h"
 
+#include "include/core/SkMesh.h"
+#include "include/private/SkAttributes.h"
+#include "include/private/SkOnlyStackAllocatable.h"
+#include "src/core/SkMeshPriv.h"
 #include "src/gpu/BlendFormula.h"
 #include "src/gpu/graphite/ContextUtils.h"
 #include "src/gpu/graphite/PaintParamsKey.h"
 #include "src/gpu/graphite/RenderPassDesc.h"
 #include "src/gpu/graphite/Renderer.h"
+#include "src/gpu/graphite/RuntimeEffectDictionary.h"
 #include "src/gpu/graphite/ShaderCodeDictionary.h"
 #include "src/gpu/graphite/TextureFormat.h"
-#include "src/gpu/graphite/UniformManager.h"
+#include "src/gpu/graphite/layout/UniformManager.h"
+#include "src/gpu/graphite/render/MeshRenderStep.h"
+#include "src/partition_alloc/raw_ptr.h"
 #include "src/sksl/SkSLString.h"
 #include "src/sksl/SkSLUtil.h"
 
@@ -26,7 +33,7 @@ namespace {
 
 struct LiftedExpression {
     // The node who's expression should be lifted.
-    const ShaderNode* fNode;
+    raw_ptr<const ShaderNode> fNode;
     // The arguments to use as input to the lifted expression.
     ShaderSnippet::Args fArgs;
     // If true, capture the expression's resolved value in a varying.
@@ -199,9 +206,9 @@ std::string emit_intrinsic_constants(const ResourceBindingRequirements& bindingR
     if (bindingReqs.fUsePushConstantsForIntrinsicConstants) {
         SkASSERT(bindingReqs.fBackendApi == BackendApi::kVulkan ||
                  bindingReqs.fBackendApi == BackendApi::kDawn);
-        result = SkSL::String::printf(
+        result = SK_UNSAFE_TODO(SkSL::String::printf(
                 "layout (%s, push_constant) uniform IntrinsicUniforms {\n",
-                bindingReqs.fBackendApi == BackendApi::kVulkan ? "vulkan" : "webgpu");
+                bindingReqs.fBackendApi == BackendApi::kVulkan ? "vulkan" : "webgpu"));
     } else {
         std::string header;
         SkSL::String::appendf(&header,
@@ -322,10 +329,141 @@ std::string emit_step_storage_buffer(const ResourceBindingRequirements& bindingR
             "struct StepStorageData {\n%s};\n"
             "layout (set=%d, binding=%d) readonly buffer StepStorageBuffer {\n"
             "    StepStorageData stepStorageData[];\n"
-            "};\n",
+            "};\n"
+            "inline StepStorageData readStepStorageData(int idx) {\n"
+            "    return stepStorageData[idx];\n"
+            "}\n"
+            "inline StepStorageData readStepStorageData(uint idx) {\n"
+            "    return stepStorageData[idx];\n"
+            "}\n",
             fields.c_str(),
             bindingReqs.fUniformsSetIdx,
             bindingReqs.fStorageBufferBinding);
+}
+
+std::string emit_storage_fallback_texture(const ResourceBindingRequirements& bindingReqs,
+                                          const RenderStep* step) {
+    if (!step || step->storageUniforms().empty()) {
+        return "";
+    }
+
+    std::string fields;
+    for (auto a : step->storageUniforms()) {
+        // Array storage uniforms are not supported by the texture fallback.
+        SkASSERT(a.count() == 0);
+        SkSL::String::appendf(&fields, "    %s %s;\n", SkSLTypeString(a.type()), a.name());
+    }
+
+    static const char* kSwizzles[] = {"x", "y", "z", "w"};
+    std::string fieldAssignments;
+
+    // Force Std430 rules to match the struct layout defined by RenderStep.
+    UniformOffsetCalculator calculator = UniformOffsetCalculator::ForStruct(Layout::kStd430);
+
+    for (auto a : step->storageUniforms()) {
+        const int byteOffset = calculator.advanceOffset(a.type(), a.count());
+        const int floatOffset = byteOffset / 4;
+        const int startTexel = floatOffset / 4;
+        const int startComp = floatOffset % 4;
+
+        const int mat = SkSLTypeMatrixSize(a.type());
+        const int vec = SkSLTypeVecLength(a.type());
+
+        std::string expr;
+        if (mat == 2) {
+            if (startComp == 0) {
+                expr = SkSL::String::printf("float2x2(t%d.xy, t%d.zw)", startTexel, startTexel);
+            } else {
+                expr = SkSL::String::printf(
+                        "float2x2(t%d.zw, t%d.xy)", startTexel, startTexel + 1);
+            }
+        } else if (mat == 3) {
+            // std140/std430 dictates 16-byte alignment for 3-component column vectors.
+            SkASSERT(startComp == 0);
+            expr = SkSL::String::printf("float3x3(t%d.xyz, t%d.xyz, t%d.xyz)",
+                                        startTexel,
+                                        startTexel + 1,
+                                        startTexel + 2);
+        } else if (mat == 4) {
+            // std140/std430 dictates 16-byte alignment for 4-component column vectors.
+            SkASSERT(startComp == 0);
+            expr = SkSL::String::printf("float4x4(t%d, t%d, t%d, t%d)",
+                                        startTexel,
+                                        startTexel + 1,
+                                        startTexel + 2,
+                                        startTexel + 3);
+        } else if (vec == 4) {
+            // std140/std430 dictates 16-byte alignment for 4-component vectors.
+            SkASSERT(startComp == 0);
+            expr = SkSL::String::printf("t%d", startTexel);
+        } else if (vec == 3) {
+            // std140/std430 dictates 16-byte alignment for vec3; startComp must be 0 to avoid OOB
+            // swizzles.
+            SkASSERT(startComp == 0);
+            expr = SK_UNSAFE_TODO(SkSL::String::printf("t%d.%s%s%s",
+                                                       startTexel,
+                                                       kSwizzles[startComp],
+                                                       kSwizzles[startComp + 1],
+                                                       kSwizzles[startComp + 2]));
+        } else if (vec == 2) {
+            expr = SK_UNSAFE_TODO(SkSL::String::printf("t%d.%s%s",
+                                                       startTexel,
+                                                       kSwizzles[startComp],
+                                                       kSwizzles[startComp + 1]));
+        } else {
+            expr = SK_UNSAFE_TODO(
+                    SkSL::String::printf("t%d.%s", startTexel, kSwizzles[startComp]));
+        }
+
+        switch (a.type()) {
+            case SkSLType::kInt:
+            case SkSLType::kInt2:
+            case SkSLType::kInt3:
+            case SkSLType::kInt4:
+                expr = "floatBitsToInt(" + expr + ")";
+                break;
+            case SkSLType::kUInt:
+            case SkSLType::kUInt2:
+            case SkSLType::kUInt3:
+            case SkSLType::kUInt4:
+                expr = "floatBitsToUint(" + expr + ")";
+                break;
+            default:
+                break;
+        }
+
+        SkSL::String::appendf(&fieldAssignments, "    data.%s = %s;\n", a.name(), expr.c_str());
+    }
+
+    int nTexels = (calculator.size() + 15) / 16;
+    std::string texelLoads = SkSL::String::printf("    const int texWidth = %d;\n",
+                                                  bindingReqs.fMaxFallbackTextureSize);
+    for (int i = 0; i < nTexels; ++i) {
+        SkSL::String::appendf(
+                &texelLoads,
+                "    int linearIdx%d = index * %d + %d;\n"
+                "    int2 coords%d = int2(linearIdx%d %% texWidth, linearIdx%d / texWidth);\n"
+                "    float4 t%d = float4(textureRead(storageFallbackTexture, uint2(coords%d)));\n",
+                i, nTexels, i, i, i, i, i, i);
+    }
+
+    return SkSL::String::printf(
+            "layout(set=%d, binding=%d) readonly texture2D storageFallbackTexture;\n"
+            "struct StepStorageData {\n%s};\n"
+            "StepStorageData readStepStorageData(int index) {\n"
+            "%s"
+            "    StepStorageData data;\n"
+            "%s"
+            "    return data;\n"
+            "}\n"
+            "inline StepStorageData readStepStorageData(uint index) {\n"
+            "    return readStepStorageData(int(index));\n"
+            "}\n",
+            bindingReqs.fUniformsSetIdx,
+            bindingReqs.fStorageBufferBinding,
+            fields.c_str(),
+            texelLoads.c_str(),
+            fieldAssignments.c_str());
 }
 
 void append_sampler_descs(const SkSpan<const uint32_t> samplerData,
@@ -350,7 +488,8 @@ void append_sampler_descs(const SkSpan<const uint32_t> samplerData,
             samplerDescLength = usesExternalFormat ? SamplerDesc::kInt32sNeededExternalFormat
                                                    : SamplerDesc::kInt32sNeededKnownFormat;
             // Populate a SamplerDesc with samplerDescLength quantity of immutable sampler data
-            memcpy(&desc, samplerData.data() + i, samplerDescLength * sizeof(uint32_t));
+            SK_UNSAFE_TODO(
+                    memcpy(&desc, samplerData.data() + i, samplerDescLength * sizeof(uint32_t)));
         }
         outDescs.push_back(desc);
         i += samplerDescLength;
@@ -375,17 +514,9 @@ std::string get_node_texture_samplers(const ResourceBindingRequirements& binding
         // 1) A backend passes in a non-nullptr outImmutableSamplers param (may be nullptr in
         //    backends or circumstances where we know immutable sampler data is never stored)
         // 2) Any data is stored on the ShaderNode
-        // 3) Whether the ShaderNode snippet's ID matches that of any snippet ID that could store
-        //    immutable sampler data.
-        int32_t snippetId = node->codeSnippetId();
+        // 3) Whether the ShaderNode snippet stores sampler description data
         if (outDescs) {
-            // TODO(b/369846881): Refactor checking snippet ID to instead having a named
-            // snippet requirement flag that we can check here to decrease fragility.
-            if (!node->data().empty() &&
-                (snippetId == static_cast<int32_t>(BuiltInCodeSnippetID::kImageShader) ||
-                 snippetId == static_cast<int32_t>(BuiltInCodeSnippetID::kImageShaderClamp) ||
-                 snippetId == static_cast<int32_t>(BuiltInCodeSnippetID::kCubicImageShader) ||
-                 snippetId == static_cast<int32_t>(BuiltInCodeSnippetID::kHWImageShader))) {
+            if (!node->data().empty() && node->entry()->storesSamplerDescData()) {
                 append_sampler_descs(node->data(), *outDescs);
             } else {
                 // Add default SamplerDescs for any dynamic samplers to outDescs.
@@ -431,25 +562,27 @@ SkSLType sksl_type_for_lifted_expression(
 
 std::string emit_varyings(const RenderStep* step,
                           const char* direction,
+                          const RootNodesInfo& roots,
                           SkSpan<const LiftedExpression> liftedExpressions,
                           bool emitSsboIndexVarying,
                           bool emitLocalCoordsVarying) {
     std::string result;
     int location = 0;
 
-    auto appendVarying = [&](const Varying& v) {
+    auto appendVarying = [&](const Varying& v, const char* mangleSuffix = "") {
         const char* interpolation;
         switch (v.interpolation()) {
             case Interpolation::kPerspective: interpolation = ""; break;
             case Interpolation::kLinear:      interpolation = "noperspective "; break;
             case Interpolation::kFlat:        interpolation = "flat "; break;
         }
-        SkSL::String::appendf(&result, "layout(location=%d) %s %s%s %s;\n",
+        SkSL::String::appendf(&result, "layout(location=%d) %s %s%s %s%s;\n",
                               location++,
                               direction,
                               interpolation,
                               SkSLTypeString(v.gpuType()),
-                              v.name());
+                              v.name(),
+                              mangleSuffix);
     };
 
     if (emitSsboIndexVarying) {
@@ -457,7 +590,8 @@ std::string emit_varyings(const RenderStep* step,
     }
 
     if (emitLocalCoordsVarying) {
-        appendVarying({"localCoordsVar", SkSLType::kFloat2});
+        const auto type = step->usesFloat3LocalCoords() ? SkSLType::kFloat3 : SkSLType::kFloat2;
+        appendVarying({"localCoordsVar", type});
     }
 
     for (const LiftedExpression& expr : liftedExpressions) {
@@ -470,8 +604,16 @@ std::string emit_varyings(const RenderStep* step,
         }
     }
 
-    for (auto v : step->varyings()) {
+    for (const Varying& v : step->varyings()) {
         appendVarying(v);
+    }
+
+    if (roots.fMeshSpec) {
+        for (const SkMeshSpecification::Varying& v
+                : SkMeshSpecificationPriv::Varyings(*roots.fMeshSpec)) {
+            SkSLType type = SkMeshSpecificationPriv::VaryingTypeAsSLType(v.type);
+            appendVarying({v.name.c_str(), type}, MeshRenderStep::kMeshVaryingMangleSuffix);
+        }
     }
 
     return result;
@@ -512,23 +654,26 @@ std::string emit_color_output(BlendFormula::OutputType outputType,
                               const char* inColor) {
     switch (outputType) {
         case BlendFormula::kNone_OutputType:
-            return SkSL::String::printf("%s = half4(0.0);", outColor);
+            return SK_UNSAFE_TODO(SkSL::String::printf("%s = half4(0.0);", outColor));
 
         case BlendFormula::kCoverage_OutputType:
-            return SkSL::String::printf("%s = outputCoverage;", outColor);
+            return SK_UNSAFE_TODO(SkSL::String::printf("%s = outputCoverage;", outColor));
 
         case BlendFormula::kModulate_OutputType:
-            return SkSL::String::printf("%s = %s * outputCoverage;", outColor, inColor);
+            return SK_UNSAFE_TODO(
+                    SkSL::String::printf("%s = %s * outputCoverage;", outColor, inColor));
 
         case BlendFormula::kSAModulate_OutputType:
-            return SkSL::String::printf("%s = %s.a * outputCoverage;", outColor, inColor);
+            return SK_UNSAFE_TODO(
+                    SkSL::String::printf("%s = %s.a * outputCoverage;", outColor, inColor));
 
         case BlendFormula::kISAModulate_OutputType:
-            return SkSL::String::printf("%s = (1.0 - %s.a) * outputCoverage;", outColor, inColor);
+            return SK_UNSAFE_TODO(
+                    SkSL::String::printf("%s = (1.0 - %s.a) * outputCoverage;", outColor, inColor));
 
         case BlendFormula::kISCModulate_OutputType:
-            return SkSL::String::printf(
-                    "%s = (half4(1.0) - %s) * outputCoverage;", outColor, inColor);
+            return SK_UNSAFE_TODO(SkSL::String::printf(
+                    "%s = (half4(1.0) - %s) * outputCoverage;", outColor, inColor));
 
         default:
             SkUNREACHABLE;
@@ -782,6 +927,8 @@ static constexpr skgpu::BlendInfo gBlendTable[kSkBlendModeCount] = {
 }  // anonymous namespace
 
 struct ShaderInfo::SharedGeneratorData {
+    SK_ONLY_STACK_ALLOCATABLE;
+
     SharedGeneratorData(const Caps* caps,
                         const ShaderCodeDictionary* dict,
                         const RuntimeEffectDictionary* rteDict,
@@ -800,13 +947,34 @@ struct ShaderInfo::SharedGeneratorData {
             const int availableVaryings =
                     caps->maxVaryings() - kFixedVaryings - step->varyings().size();
 
-            fRootsInfo = key.getRootNodes(caps, dict, rteDict, alloc, availableVaryings);
+            bool canLiftCoords = !step->fragmentColorSkSLLocalCoordsVariable() &&
+                                 !step->usesFloat3LocalCoords();
+            fRootsInfo =
+                    key.getRootNodes(caps, dict, rteDict, alloc, availableVaryings, canLiftCoords);
 
             fNeedsLocalCoords = fRootsInfo.fSrcColor &&
                                 SkToBool(fRootsInfo.fSrcColor->requiredFlags() &
                                 SnippetRequirementFlags::kLocalCoords);
         } else {
             fNeedsLocalCoords = false;
+        }
+
+        skia_private::TArray<Uniform> allStepUniforms;
+        for (const Uniform& u : step->uniforms()) {
+            allStepUniforms.push_back(u);
+        }
+
+        // Declare SkMesh uniforms after the render step uniforms are declared so the
+        // MeshRenderStep can write the uniforms and have them an the expected location.
+        if (fRootsInfo.fMeshSpec) {
+            SkASSERT(fHasStepUniforms);
+            SkASSERT(fRootsInfo.fMeshShader);
+            SkASSERT(step->renderStepID() == RenderStep::RenderStepID::kMesh);
+            SkSpan<const Uniform> converted = ShaderCodeDictionary::ConvertRuntimeEffectUniforms(
+                                                    fRootsInfo.fMeshSpec->uniforms(), alloc);
+            for (const Uniform& u : converted) {
+                allStepUniforms.push_back(u);
+            }
         }
 
         // Lift Expressions & Check Uniforms
@@ -828,7 +996,6 @@ struct ShaderInfo::SharedGeneratorData {
         int numPaintUniforms = 0;
         int numUnliftedPaintUniforms = 0;
         bool wrotePaintColor = false;
-        SkSpan<const Uniform> allStepUniforms = step->uniforms();
         const ResourceBindingRequirements& bindingReqs = caps->resourceBindingRequirements();
 
         if (useUniformStorageBuffer) {
@@ -908,12 +1075,26 @@ std::unique_ptr<ShaderInfo> ShaderInfo::Make(const Caps* caps,
                                               hasFragShader ? rpDesc.fDstReadStrategy
                                                             : DstReadStrategy::kNoneRequired));
 
-    // This arena holds all the ShaderNodes. It must live for the duration of 'Make' so the
-    // rootNodes span is valid when passed to helpers.
-    SkArenaAlloc shaderNodeAlloc{256};
+    // This arena holds all the ShaderNodes and mesh uniform names. It must live for the
+    // duration of 'Make' so the rootNodes span is valid when passed to helpers.
+    SkArenaAlloc alloc{256};
     SharedGeneratorData sharedData(
-            caps, dict, rteDict, &shaderNodeAlloc, step, paintID, result->uniformSsboIndex());
+            caps, dict, rteDict, &alloc, step, paintID, result->uniformSsboIndex());
     result->fHasCombinedUniforms = sharedData.fHasStepUniforms || sharedData.fHasPaintUniforms;
+
+    result->fAppendAttrs.reserve_exact(
+            step->appendAttributes().size() + (sharedData.fRootsInfo.fMeshSpec
+                    ? sharedData.fRootsInfo.fMeshSpec->attributes().size()
+                    : 0));
+    for (const Attribute& renderStepAttr: step->appendAttributes()) {
+        result->fAppendAttrs.push_back(renderStepAttr);
+    }
+    if (sharedData.fRootsInfo.fMeshSpec) {
+        for (const SkMeshSpecification::Attribute& specAttr
+                : sharedData.fRootsInfo.fMeshSpec->attributes()) {
+            result->fAppendAttrs.push_back(Attribute::MakeFromSkMeshAttribute(specAttr));
+        }
+    }
 
     SkString paintLabel = dict->idToString(caps, paintID);
     if (hasFragShader) {
@@ -931,6 +1112,40 @@ std::unique_ptr<ShaderInfo> ShaderInfo::Make(const Caps* caps,
     }
 
     result->fStorageBufferStages |= step->storageBufferStages();
+
+    // Calculate the depth settings based on the RenderStep's flags and whether or not the
+    // renderpass has a depth attachment. Presence of a depth attachment is assumed to mean that
+    // there is something recorded in the renderpass that will make use of the depth test.
+    DepthSettings depthSettings;
+    if (TextureFormatHasDepth(rpDesc.fDepthStencilAttachment.fFormat)) {
+        if (step->requiresDepth()) {
+            // This step requires the depth buffer to prevent double blending, so writes need to be
+            // enabled and the test needs to be LESS to fail subsequent pixel touches.
+            depthSettings = {CompareOp::kLess, /*write=*/true};
+        } else {
+            // Inner fill draws use Z+1 relative to the main draw's Z, so LEQUAL is sufficient.
+            // Opting into a non-aa inner fill does not require depth writes, since this step
+            // is being rendered after the inner fill (which will trigger renderpass level depth
+            // writes).
+            //
+            // If not using the inner fill in this branch, LEQUAL is used because we either want
+            // double-blending or there shouldn't be any self-intersections to trigger double
+            // blending (at which point LEQUAL will expose any violation of kNoSelfIntersection).
+            // They do not mandate depth writes being enabled.
+            //
+            // TODO(michaelludwig): But for now set depthWrite=true when we perform shading since
+            // there is no render pass detection logic yet. This can be relaxed to only write depth
+            // when this is a depth-only draw or an occluder (no blending).
+            depthSettings = {CompareOp::kLEqual, /*write=*/step->performsShading()};
+        }
+    } else {
+        // With no depth aspect (or no depth/stencil attachment at all), the RenderStep should not
+        // require depth for its internal rendering correctness.
+        SkASSERT(!step->requiresDepth());
+        SkASSERT(!depthSettings.enabled());
+    }
+
+    result->fDepthStencilSettings = {depthSettings, step->stencilSettings()};
 
     result->generateVertexSkSL(caps, step, sharedData);
     result->fVSLabel = step->name();
@@ -999,9 +1214,7 @@ void ShaderInfo::generateFragmentSkSL(const Caps* caps,
     SkASSERT(sharedData.fRootsInfo.fSrcColor && sharedData.fRootsInfo.fFinalBlend);
     const ShaderSnippet* srcSnippet
             = dict->getEntry(sharedData.fRootsInfo.fSrcColor->codeSnippetId());
-    // TODO(b/349997190): Once SkEmptyShader doesn't use the passthrough snippet, we can assert
-    // that srcSnippet->needsPriorStageOutput() is false.
-    SkASSERT(!srcSnippet->needsBlenderDstColor());
+    SkASSERT(!srcSnippet->needsPriorStageOutput() && !srcSnippet->needsBlenderDstColor());
     // Final blender node must take both the src color and dst color, and not any local coordinate.
     const ShaderSnippet* blendSnippet
             = dict->getEntry(sharedData.fRootsInfo.fFinalBlend->codeSnippetId());
@@ -1062,6 +1275,7 @@ void ShaderInfo::generateFragmentSkSL(const Caps* caps,
     const ResourceBindingRequirements& bindingReqs = caps->resourceBindingRequirements();
     fsPreamble += emit_intrinsic_constants(bindingReqs);
     fsPreamble += emit_varyings(step, "in",
+                                sharedData.fRootsInfo,
                                 sharedData.fLiftedExpr,
                                 sharedData.fHasSsboIndexVarying,
                                 sharedData.fNeedsLocalCoords);
@@ -1097,8 +1311,12 @@ void ShaderInfo::generateFragmentSkSL(const Caps* caps,
         fStorageBufferStages |= PipelineStageFlags::kFragmentShader;
     }
 
-    if (caps->storageBufferSupport() && step->fsUsesStorage() && step->numStorageUniforms() > 0) {
-        fsPreamble += emit_step_storage_buffer(bindingReqs, step);
+    if (step->fsUsesStorage() && step->numStorageUniforms() > 0) {
+        if (caps->storageBufferSupport()) {
+            fsPreamble += emit_step_storage_buffer(bindingReqs, step);
+        } else {
+            fsPreamble += emit_storage_fallback_texture(bindingReqs, step);
+        }
         fStorageBufferStages |= PipelineStageFlags::kFragmentShader;
     }
 
@@ -1141,6 +1359,10 @@ void ShaderInfo::generateFragmentSkSL(const Caps* caps,
     // this adds functions that bind a node's specific mangled uniforms to the snippet's
     // implementation in the SkSL modules.
     emit_preambles(*this, sharedData.fRootsInfo.fRoots, /*treeLabel=*/"", &fsPreamble);
+    if (sharedData.fRootsInfo.fMeshShader) {
+        fsPreamble += ShaderCodeDictionary::GenerateMeshFSPreamble(
+                            *this, sharedData.fRootsInfo.fMeshShader);
+    }
 
     std::string mainBody = "void main() {";
 
@@ -1155,6 +1377,8 @@ void ShaderInfo::generateFragmentSkSL(const Caps* caps,
         SkASSERT(step->emitsPrimitiveColor());
         mainBody += "half4 primitiveColor;";
         mainBody += step->fragmentColorSkSL(sharedData.fRootsInfo);
+    } else if (step->fragmentColorSkSLLocalCoordsVariable()) {
+        mainBody += step->fragmentColorSkSL(sharedData.fRootsInfo);
     }
     // else the RenderStep may be producing a primitive color but the paint is not consuming it
     // so just skip injecting that SkSL entirely.
@@ -1163,12 +1387,14 @@ void ShaderInfo::generateFragmentSkSL(const Caps* caps,
     // root nodes should--at most--be depending on the coordinate when "needsLocalCoords" is true.
     // If the PaintParamsKey violates that structure, this will produce SkSL compile errors.
     ShaderSnippet::Args args = ShaderSnippet::kDefaultArgs;
-    args.fFragCoord = "localCoordsVar";  // the varying added in emit_varyings()
-    // TODO(b/349997190): The paint root node should not depend on any prior stage's output, but
-    // it can happen with how SkEmptyShader is currently mapped to `sk_passthrough`. In this case
-    // it requires that prior stage color to be transparent black. When SkEmptyShader can instead
-    // cause the draw to be skipped, this can go away.
-    args.fPriorStageOutput = "half4(0)";
+    if (step->fragmentColorSkSLLocalCoordsVariable()) {
+        args.fFragCoord = step->fragmentColorSkSLLocalCoordsVariable();
+    } else if (sharedData.fNeedsLocalCoords && step->usesFloat3LocalCoords()) {
+        mainBody += "float2 perspLocalCoords = localCoordsVar.xy / localCoordsVar.z;";
+        args.fFragCoord = "perspLocalCoords";
+    } else {
+        args.fFragCoord = "localCoordsVar";  // the varying added in emit_varyings()
+    }
 
     // Calculate the src color and stash its output variable in `args`
     args.fPriorStageOutput = srcColorRoot->invokeAndAssign(*this, args, &mainBody);
@@ -1210,7 +1436,7 @@ void ShaderInfo::generateFragmentSkSL(const Caps* caps,
         // Either direct HW blending or a dst-read w/o any extra coverage. In both cases we just
         // need to assign directly to sk_FragCoord and update the HW blend info to finalBlendMode.
         SkASSERT(finalBlendMode.has_value());
-        fBlendInfo = gBlendTable[static_cast<int>(*finalBlendMode)];
+        fBlendInfo = SK_UNSAFE_TODO(gBlendTable[static_cast<int>(*finalBlendMode)]);
         SkSL::String::appendf(&mainBody, "sk_FragColor = %s;", args.fPriorStageOutput.c_str());
     } else {
         // Accumulate the output coverage. This will either modify the src color and secondary
@@ -1258,7 +1484,7 @@ void ShaderInfo::generateFragmentSkSL(const Caps* caps,
 
             // Use kSrc HW BlendInfo and do the coverage blend with dst in the shader.
             SkASSERT(finalBlendMode.has_value() && finalBlendMode.value() == SkBlendMode::kSrc);
-            fBlendInfo = gBlendTable[static_cast<int>(*finalBlendMode)];
+            fBlendInfo = SK_UNSAFE_TODO(gBlendTable[static_cast<int>(*finalBlendMode)]);
             SkSL::String::appendf(
                     &mainBody,
                     "sk_FragColor = %s * outputCoverage + dstColor * (1.0 - outputCoverage);",
@@ -1275,11 +1501,13 @@ void ShaderInfo::generateFragmentSkSL(const Caps* caps,
             // the correct output.
             if (finalBlendMode > SkBlendMode::kLastCoeffMode) {
                 SkASSERT(finalCoverage == Coverage::kSingleChannel);
-                fBlendInfo = gBlendTable[static_cast<int>(*finalBlendMode)];
+                fBlendInfo = SK_UNSAFE_TODO(gBlendTable[static_cast<int>(*finalBlendMode)]);
                 mainBody += emit_advanced_blend_color_output("sk_FragColor", outColor);
             } else {
-                // Porter-Duff blend modes can utilize BlendFormula.
-                // TODO: Determine whether draw is opaque and pass that to GetBlendFormula.
+                // Porter-Duff blend modes can utilize BlendFormula. Notice that `isOpaque` is false
+                // so that blend formulas default to unknown opacity without optimization.
+                // Opacity-based blend mode reductions in Graphite are performed when constructing
+                // the key in ShadingParams::toKey().
                 BlendFormula coverageBlendFormula =
                         finalCoverage == Coverage::kLCD
                                 ? skgpu::GetLCDBlendFormula(*finalBlendMode)
@@ -1330,18 +1558,27 @@ void ShaderInfo::generateVertexSkSL(const Caps* caps,
     vsPreamble = emit_intrinsic_constants(bindingReqs);
     // Varyings needed by RenderStep and potentially lifted expressions
     vsPreamble += emit_varyings(step, "out",
+                                sharedData.fRootsInfo,
                                 sharedData.fLiftedExpr,
                                 sharedData.fHasSsboIndexVarying,
                                 sharedData.fNeedsLocalCoords);
 
-    // Declare vertex storage buffer if the RenderStep has storage uniforms and uses storage in VS
-    if (caps->storageBufferSupport() && step->vsUsesStorage() && step->numStorageUniforms() > 0) {
-        vsPreamble += emit_step_storage_buffer(bindingReqs, step);
+    // Declare vertex storage buffer (or fallback texture) if the RenderStep has storage uniforms
+    if (step->vsUsesStorage() && step->numStorageUniforms() > 0) {
+        if (caps->storageBufferSupport()) {
+            vsPreamble += emit_step_storage_buffer(bindingReqs, step);
+        } else {
+            vsPreamble += emit_storage_fallback_texture(bindingReqs, step);
+        }
         fStorageBufferStages |= PipelineStageFlags::kVertexShader;
     }
 
     // Add vertex attributes
-    if (step->numStaticAttributes() > 0 || step->numAppendAttributes() > 0) {
+    SkSpan<const Attribute> staticAttrs = step->staticAttributes();
+    SkSpan<const Attribute> appendAttrs = this->appendAttributes().empty()
+                                                ? step->appendAttributes()
+                                                : this->appendAttributes();
+    if (!staticAttrs.empty() || !appendAttrs.empty()) {
         int attr = 0;
         auto add_attrs = [&vsPreamble, &attr](SkSpan<const Attribute> attrs) {
             for (auto a : attrs) {
@@ -1350,29 +1587,35 @@ void ShaderInfo::generateVertexSkSL(const Caps* caps,
                 SkSL::String::appendf(&vsPreamble, " %s;\n", a.name());
             }
         };
-        if (step->numStaticAttributes() > 0) {
+        if (!staticAttrs.empty()) {
 #if defined(SK_DEBUG)
             vsPreamble.append("// static attrs\n");
 #endif
-            add_attrs(step->staticAttributes());
+            add_attrs(staticAttrs);
         }
-        if (step->numAppendAttributes() > 0) {
+        if (!appendAttrs.empty()) {
 #if defined(SK_DEBUG)
             vsPreamble.append("// append attrs\n");
 #endif
-            add_attrs(step->appendAttributes());
+            add_attrs(appendAttrs);
         }
+    }
+
+    if (sharedData.fRootsInfo.fMeshShader) {
+        vsPreamble += ShaderCodeDictionary::GenerateMeshVSPreamble(
+                            *this, sharedData.fRootsInfo.fMeshShader);
     }
 
     // Vertex shader function declaration
     std::string mainBody = "void main() {";
     // Create stepLocalCoords which render steps can write to.
-    mainBody += "float2 stepLocalCoords = float2(0);";
+    const char* type = step->usesFloat3LocalCoords() ? "float3" : "float2";
+    SkSL::String::appendf(&mainBody, "%s stepLocalCoords = %s(0);", type, type);
 
     // We define the SSBO index variable immediately if the VS is using storage buffers. This covers
     // both the "Step Uniforms" case and the "Lifted Uniforms Only" case.
     if (sharedData.fUseUniformStorageBufferVS) {
-        SkSL::String::appendf(&mainBody, "uint %s = %s;\n", this->uniformSsboIndex(),
+        SkSL::String::appendf(&mainBody, "%s = %s;\n", this->uniformSsboIndex(),
                                   RenderStep::ssboIndexAttribute());
         if (sharedData.fHasStepUniforms) {
             mainBody +=
@@ -1442,5 +1685,13 @@ void ShaderInfo::generateVertexSkSL(const Caps* caps,
     fVertexSkSL += "\n";
     fVertexSkSL += mainBody;
 }
+
+
+#if defined(GPU_TEST_UTILS)
+std::string ShaderInfo::EmitStorageFallbackTexture(const ResourceBindingRequirements& bindingReqs,
+                                                   const RenderStep* step) {
+    return emit_storage_fallback_texture(bindingReqs, step);
+}
+#endif
 
 }  // namespace skgpu::graphite

@@ -24,6 +24,8 @@
 #include "src/gpu/graphite/dawn/DawnSampler.h"
 #include "src/gpu/graphite/dawn/DawnSharedContext.h"
 #include "src/gpu/graphite/dawn/DawnTexture.h"
+#include "src/gpu/graphite/layout/StorageContext.h"
+#include "src/partition_alloc/raw_ptr.h"
 #include "src/sksl/SkSLCompiler.h"
 
 namespace skgpu::graphite {
@@ -211,9 +213,9 @@ private:
     // them are purged OR until `pred` returns false.
     template<typename T> void purgeBuffersUntilDoneOrFalse(T pred);
 
-    DawnResourceProvider* const fResourceProvider;
+    const raw_ptr<DawnResourceProvider> fResourceProvider;
     // The current buffer being filled up, as well as the how much of it has been written to.
-    IntrinsicBuffer* fCurrentBuffer = nullptr;
+    raw_ptr<IntrinsicBuffer> fCurrentBuffer = nullptr;
 
     // All cached intrinsic buffers, in LRU order.
     SkTInternalLList<IntrinsicBuffer> fIntrinsicBuffersLRU;
@@ -622,6 +624,29 @@ const wgpu::Buffer& DawnResourceProvider::getOrCreateNullBuffer() {
     return fNullBuffer;
 }
 
+const wgpu::TextureView& DawnResourceProvider::getOrCreateNullTextureView() {
+    if (!fNullTextureView) {
+        wgpu::TextureDescriptor desc;
+        if (fSharedContext->caps()->setBackendLabels()) {
+            desc.label = "UnusedTextureSlot";
+        }
+        desc.usage = wgpu::TextureUsage::TextureBinding;
+        desc.dimension = wgpu::TextureDimension::e2D;
+        desc.size = {1, 1, 1};
+        desc.format = TextureFormatToDawnFormat(StorageContext::kTextureFormat);
+        desc.mipLevelCount = 1;
+        desc.sampleCount = 1;
+
+        wgpu::Texture nullTexture = this->dawnSharedContext()->device().CreateTexture(&desc);
+        if (nullTexture) {
+            fNullTextureView = nullTexture.CreateView();
+        }
+        SkASSERT(fNullTextureView);
+    }
+
+    return fNullTextureView;
+}
+
 wgpu::BindGroup DawnResourceProvider::createBindGroup(SkSpan<wgpu::BindGroupEntry> entries,
                                                       const wgpu::BindGroupLayout layout) {
     const auto& device = this->dawnSharedContext()->device();
@@ -663,7 +688,11 @@ wgpu::BindGroup DawnResourceProvider::findOrCreateSingleUniformBindGroup(
 
     wgpu::BindGroupEntry storageBufferNullEntry;
     storageBufferNullEntry.binding = DawnGraphicsPipeline::kStorageBufferIndex;
-    storageBufferNullEntry.buffer  = this->getOrCreateNullBuffer();
+    if (this->dawnSharedContext()->caps()->storageBufferSupport()) {
+        storageBufferNullEntry.buffer = this->getOrCreateNullBuffer();
+    } else {
+        storageBufferNullEntry.textureView = this->getOrCreateNullTextureView();
+    }
 
     std::array<wgpu::BindGroupEntry, kNumUniformEntries> entries = {
         intrinsicConstantNullEntry,

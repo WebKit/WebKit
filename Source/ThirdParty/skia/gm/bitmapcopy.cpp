@@ -24,6 +24,7 @@
 #include "tools/fonts/FontToolUtils.h"
 
 #include <string.h>
+#include <array>
 
 namespace {
 
@@ -36,6 +37,7 @@ static const char* color_type_name(SkColorType colorType) {
         case kRGBA_8888_SkColorType:          return "8888";
         case kRGB_888x_SkColorType:           return "888x";
         case kBGRA_8888_SkColorType:          return "8888";
+        case kBGR_888x_SkColorType:           return "bgr888x";
         case kRGBA_1010102_SkColorType:       return "1010102";
         case kRGB_101010x_SkColorType:        return "101010x";
         case kBGRA_1010102_SkColorType:       return "bgra1010102";
@@ -62,11 +64,11 @@ static const char* color_type_name(SkColorType colorType) {
     return "";
 }
 
-constexpr SkColorType gColorTypes[] = {
-    kRGB_565_SkColorType,
-    kARGB_4444_SkColorType,
-    kN32_SkColorType,
-};
+constexpr auto gColorTypes = std::to_array<SkColorType>({
+        kRGB_565_SkColorType,
+        kARGB_4444_SkColorType,
+        kN32_SkColorType,
+});
 
 #define NUM_CONFIGS std::size(gColorTypes)
 
@@ -86,7 +88,7 @@ static void draw_checks(SkCanvas* canvas, int width, int height) {
 }
 
 class BitmapCopyGM : public skiagm::GM {
-    SkBitmap    fDst[NUM_CONFIGS];
+    std::array<SkBitmap, NUM_CONFIGS> fDst;
 
     void onOnceBeforeDraw() override { this->setBGColor(0xFFDDDDDD); }
 
