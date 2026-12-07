@@ -2193,6 +2193,7 @@ void FrameLoader::loadWithDocumentLoader(DocumentLoader* loader, FrameLoadType t
         return;
 
     RELEASE_ASSERT(!isBackForwardLoadType(policyChecker().loadType()) || history().provisionalItem());
+    InspectorInstrumentation::willCheckNavigationPolicy(frame, *loader);
     policyChecker().checkNavigationPolicy(ResourceRequest(loader->request()), ResourceResponse { } /* redirectResponse */, loader, WTF::move(formSubmission), [
         this,
         protectedThis = Ref { *this },
@@ -2201,6 +2202,7 @@ void FrameLoader::loadWithDocumentLoader(DocumentLoader* loader, FrameLoadType t
         expectedPolicyDocumentLoader = RefPtr { loader },
         completionHandler = completionHandlerCaller.release()
     ] (const ResourceRequest& request, WeakPtr<const FormSubmission>&& weakFormSubmission, NavigationPolicyDecision navigationPolicyDecision) mutable {
+        InspectorInstrumentation::didCheckNavigationPolicy(protect(m_frame), *expectedPolicyDocumentLoader, m_policyDocumentLoader != expectedPolicyDocumentLoader || navigationPolicyDecision != NavigationPolicyDecision::ContinueLoad);
         // A download attribute check is not cancelled by the navigation that follows it, so it can be
         // answered once a newer navigation owns m_policyDocumentLoader. Continuing would tear that
         // newer navigation down; the download, if any, has already started.

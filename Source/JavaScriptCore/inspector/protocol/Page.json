@@ -382,6 +382,23 @@
             ]
         },
         {
+            "name": "willCheckNavigationPolicy",
+            "description": "Fired when a frame is about to ask for the navigation policy of a navigation to a new document. It is fired before the request of the document is sent.",
+            "parameters": [
+                { "name": "frameId", "$ref": "Network.FrameId", "description": "Id of the frame." },
+                { "name": "policyCheckId", "type": "string", "description": "Identifier of the policy check. <code>didCheckNavigationPolicy</code> has the same identifier for this check." }
+            ]
+        },
+        {
+            "name": "didCheckNavigationPolicy",
+            "description": "Fired when a frame has received the navigation policy decision.",
+            "parameters": [
+                { "name": "frameId", "$ref": "Network.FrameId", "description": "Id of the frame." },
+                { "name": "policyCheckId", "type": "string", "description": "Identifier of the policy check, as in <code>willCheckNavigationPolicy</code>." },
+                { "name": "cancel", "type": "boolean", "optional": true, "description": "True if the navigation will not continue in this frame, because it was ignored, because a newer navigation replaced it or because it continues in another process." }
+            ]
+        },
+        {
             "name": "defaultUserPreferencesDidChange",
             "description": "Fired when the default value of a user preference changes at the system level.",
             "targetTypes": ["page"],
