@@ -218,7 +218,7 @@ bool BlockHitTester::hitTestChild(RenderBlock& block, RenderBox& child, const Hi
         return false;
     // A stacking container is hit tested all actions at once, in the foreground action of its container.
     if (hitTestType == HitTestBlockType::StackingContainer)
-        return action == HitTestAction::Foreground && child.hitTest(request, result, location, childPoint);
+        return action == HitTestAction::Foreground && hitTestAllActions(child, request, result, location, childPoint);
     if (child.isFloating()) {
         // Only a RenderBlockFlow places floats.
         return action == HitTestAction::Float && is<RenderBlockFlow>(block) && hitTestFloat(block, child, request, result, location, childPoint);
@@ -239,7 +239,7 @@ bool BlockHitTester::hitTestFloat(RenderBlock& block, RenderBox& floatBox, const
         adjustedFloatBoxLocation += toLayoutSize(protect(renderView->frameView())->scrollPosition());
 
     // A float is hit tested all actions at once.
-    if (!floatBox.hitTest(request, result, location, adjustedFloatBoxLocation))
+    if (!hitTestAllActions(floatBox, request, result, location, adjustedFloatBoxLocation))
         return false;
     block.updateHitTestResult(result, location.point() - toLayoutSize(adjustedFloatBoxLocation));
     return true;
@@ -272,7 +272,7 @@ bool BlockHitTester::hitTestLegendAfterItems(RenderBlock& container, HitTestActi
     if (!legend || !legend->isExcludedFromNormalLayout() || legend->hasSelfPaintingLayer())
         return false;
     auto scrolledOffset = container.hasNonVisibleOverflow() ? adjustedLocation - toLayoutSize(container.scrollPosition()) : adjustedLocation;
-    if (!legend->hitTest(m_request, m_result, m_location, container.blockStartRelativeToPhysicalForChild(*legend, scrolledOffset)))
+    if (!hitTestAllActions(*legend, m_request, m_result, m_location, container.blockStartRelativeToPhysicalForChild(*legend, scrolledOffset)))
         return false;
     container.updateHitTestResult(m_result, container.physicalToBlockStartRelative(toLayoutPoint(m_location.point() - adjustedLocation)));
     return true;

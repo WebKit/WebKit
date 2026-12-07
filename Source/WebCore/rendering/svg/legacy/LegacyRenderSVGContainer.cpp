@@ -162,7 +162,7 @@ void LegacyRenderSVGContainer::paint(PaintInfo& paintInfo, const LayoutPoint&)
         if (continueRendering) {
             childPaintInfo.updateSubtreePaintRootForChildren(this);
             for (CheckedRef child : childrenOfType<RenderElement>(*this))
-                Paint::paint(child.get(), childPaintInfo, IntPoint());
+                Paint::paintSVG(child.get(), childPaintInfo, IntPoint());
         }
 
         if (paintInfo.phase == PaintPhase::EventRegion && childPaintInfo.eventRegionContext())

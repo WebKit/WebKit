@@ -288,7 +288,7 @@ bool RenderSVGResourceClipper::hitTestClipContent(const FloatRect& objectBoundin
         HitTestLocation testHitTestLocation(testPoint, FloatRect { testPoint, FloatSize { 1, 1 } }, HitTestLocation::RectBased::No);
         HitTestResult result(testHitTestLocation);
         auto accumulatedOffset = toLayoutPoint(toLayoutSize(svgChild->nominalSVGLayoutLocation()) - toLayoutSize(svgChild->currentSVGLayoutLocation()));
-        if (Paint::hitTest(*child, hitType, result, testHitTestLocation, accumulatedOffset, HitTestAction::Foreground))
+        if (Paint::hitTestSVG(*svgChild, hitType, result, testHitTestLocation, accumulatedOffset, HitTestAction::Foreground))
             return true;
     }
     return false;

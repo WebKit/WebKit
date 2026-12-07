@@ -599,7 +599,7 @@ void RenderLayer::paintNonLayerChildForFragmentsForSVG(RenderElement& childRende
             childPaintOffset.moveBy(svgRootScrollAdjustment);
 
         auto finalOffset = childPaintOffset + accumulatedAncestorOffset;
-        Paint::paint(childRenderer, paintInfo, finalOffset);
+        Paint::paintSVG(childRenderer, paintInfo, finalOffset);
     }
 }
 
@@ -865,7 +865,7 @@ void RenderLayer::paintRendererByApplyingTransformForSVG(GraphicsContext& contex
                 nullptr, nullptr, &transformedPaintingInfo.rootLayer->renderer(), this,
                 transformedPaintingInfo.requireSecurityOriginAccessForWidgets);
             paintInfo.stateSavedByCaller = rendererStateSavedByCaller;
-            Paint::paint(rendererToPaint.get(), paintInfo, offset);
+            Paint::paintSVG(rendererToPaint.get(), paintInfo, offset);
         };
 
         // A renderer's own paint() positions content at paintOffset + currentSVGLayoutLocation() - at a
@@ -977,17 +977,17 @@ void RenderLayer::paintSubtreeWithinTransformScopeForSVG(GraphicsContext& contex
                 PaintInfo outlinePaintInfo(context, paintingInfo.paintDirtyRect, PaintPhase::SelfOutline, paintBehavior, subtreePaintRoot,
                     nullptr, nullptr, &paintingInfo.rootLayer->renderer(), this,
                     paintingInfo.requireSecurityOriginAccessForWidgets);
-                Paint::paint(child.get(), outlinePaintInfo, paintOffset);
+                Paint::paintSVG(child.get(), outlinePaintInfo, paintOffset);
             } else {
                 LayoutRect dirtyRect = paintingInfo.paintDirtyRect;
                 PaintInfo paintInfo(context, dirtyRect, PaintPhase::Foreground, paintBehavior, subtreePaintRoot,
                     nullptr, nullptr, &paintingInfo.rootLayer->renderer(), this,
                     paintingInfo.requireSecurityOriginAccessForWidgets);
-                Paint::paint(child.get(), paintInfo, paintOffset);
+                Paint::paintSVG(child.get(), paintInfo, paintOffset);
 
                 PaintInfo outlinePaintInfo(paintInfo);
                 outlinePaintInfo.phase = PaintPhase::Outline;
-                Paint::paint(child.get(), outlinePaintInfo, paintOffset);
+                Paint::paintSVG(child.get(), outlinePaintInfo, paintOffset);
             }
         }
     }
@@ -1040,7 +1040,7 @@ RenderLayer::HitLayer RenderLayer::hitTestChildrenInDOMOrderForSVG(RenderLayer* 
         LayoutPoint accumulatedOffset(svgOffset);
         accumulatedOffset += childToPaint.accumulatedAncestorOffset;
 
-        if (Paint::hitTest(childRenderer.get(), request, result, userSpaceLocation, accumulatedOffset, HitTestAction::Foreground))
+        if (Paint::hitTestSVG(childRenderer.get(), request, result, userSpaceLocation, accumulatedOffset, HitTestAction::Foreground))
             return { this, 0 };
     }
 
@@ -1078,7 +1078,7 @@ RenderLayer::HitLayer RenderLayer::hitTestRendererByInversingTransformForSVG(Ren
         if (CheckedPtr parentSvgModel = dynamicDowncast<RenderSVGModelObject>(*parentRenderer))
             accumulatedOffset = parentSvgModel->nominalSVGLayoutLocation();
     }
-    if (Paint::hitTest(rendererToTest, request, result, localLocation, accumulatedOffset, HitTestAction::Foreground))
+    if (Paint::hitTestSVG(rendererToTest, request, result, localLocation, accumulatedOffset, HitTestAction::Foreground))
         return { this, 0 };
     return { };
 }
@@ -1102,7 +1102,7 @@ RenderLayer::HitLayer RenderLayer::hitTestSubtreeWithinTransformScopeForSVG(Rend
         }
 
         if (childElement->hasSelfPaintingLayer()) {
-            if (Paint::hitTest(*childElement, request, result, hitTestLocation, accumulatedOffset, HitTestAction::Foreground))
+            if (Paint::hitTestSVG(*childElement, request, result, hitTestLocation, accumulatedOffset, HitTestAction::Foreground))
                 return { this, 0 };
             continue;
         }
@@ -1119,7 +1119,7 @@ RenderLayer::HitLayer RenderLayer::hitTestSubtreeWithinTransformScopeForSVG(Rend
             if (auto hitLayer = hitTestSubtreeWithinTransformScopeForSVG(*childElement, adjustedOffset, request, result, hitTestRect, hitTestLocation); hitLayer.layer)
                 return hitLayer;
         } else {
-            if (Paint::hitTest(*childElement, request, result, hitTestLocation, accumulatedOffset, HitTestAction::Foreground))
+            if (Paint::hitTestSVG(*childElement, request, result, hitTestLocation, accumulatedOffset, HitTestAction::Foreground))
                 return { this, 0 };
         }
     }

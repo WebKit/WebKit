@@ -194,13 +194,13 @@ void RenderSVGContainer::paint(PaintInfo& paintInfo, const LayoutPoint& paintOff
         if (child->hasSelfPaintingLayer())
             continue;
 
-        Paint::paint(child.get(), childPaintInfo, adjustedPaintOffset);
+        Paint::paintSVG(child.get(), childPaintInfo, adjustedPaintOffset);
 
         if (paintInfo.phase == PaintPhase::Foreground && child->hasOutline()) {
             // Paint each child's outline immediately so later DOM siblings paint on top of it.
             PaintInfo outlinePaintInfo(childPaintInfo);
             outlinePaintInfo.phase = PaintPhase::Outline;
-            Paint::paint(child.get(), outlinePaintInfo, adjustedPaintOffset);
+            Paint::paintSVG(child.get(), outlinePaintInfo, adjustedPaintOffset);
         }
     }
 }
@@ -237,7 +237,7 @@ bool RenderSVGContainer::nodeAtPoint(const HitTestRequest& request, HitTestResul
     for (CheckedPtr child = lastChild(); child; child = child->previousSibling()) {
         if (child->hasLayer() || (hasLayer() && child->isTransformed()))
             continue;
-        if (Paint::hitTest(*child, request, result, locationInContainer, adjustedLocation, hitTestAction)) {
+        if (Paint::hitTestSVG(downcast<RenderElement>(*child), request, result, locationInContainer, adjustedLocation, hitTestAction)) {
             updateHitTestResult(result, locationInContainer.point() - toLayoutSize(adjustedLocation));
             if (result.addNodeToListBasedTestResult(protect(child->node()).get(), request, locationInContainer, visualOverflowRect) == HitTestProgress::Stop)
                 return true;

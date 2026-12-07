@@ -28,6 +28,7 @@
 
 #include "FlexFormattingUtils.h"
 #include "HitTestResult.h"
+#include "PaintDispatcher.h"
 #include "RenderBlockInlines.h"
 #include "RenderBoxInlines.h"
 #include "RenderBoxModelObjectInlines.h"
@@ -201,7 +202,7 @@ bool FlexLayout::hitTest(const HitTestRequest& request, HitTestResult& result, c
         if (child.hasSelfPaintingLayer())
             return false;
         auto location = flexBox().blockStartRelativeToPhysicalForChild(child, scrolledOffset);
-        if (!child.hitTest(request, result, locationInContainer, location))
+        if (!Paint::hitTestAllActions(child, request, result, locationInContainer, location))
             return false;
         flexBox().updateHitTestResult(result, flexBox().physicalToBlockStartRelative(toLayoutPoint(locationInContainer.point() - adjustedLocation)));
         return true;

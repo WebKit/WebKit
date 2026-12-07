@@ -35,18 +35,43 @@ class HitTestResult;
 class LayoutPoint;
 class RenderBox;
 class RenderElement;
+class RenderLayerModelObject;
 class RenderObject;
 struct PaintInfo;
 
 namespace Paint {
 
 // Entry points for painting and hit testing a renderer. They pick the painter or hit tester by renderer type.
-// SVG renderers still paint and hit test themselves.
-void paint(RenderElement&, PaintInfo&, const LayoutPoint& paintOffset);
+// The box versions cover the CSS box tree, including the SVG roots. The SVG versions cover the SVG renderers below
+// an SVG root, which paint and hit test themselves. The RenderLayerModelObject version is for layers, which can hold
+// either.
+// SVG blocks (text and foreignObject) use the SVG versions. The SVG roots themselves are replaced boxes.
+bool isBoxTreeBox(const RenderObject&);
+
+void paint(RenderBox&, PaintInfo&, const LayoutPoint& paintOffset);
+void paint(RenderLayerModelObject&, PaintInfo&, const LayoutPoint& paintOffset);
+void paintSVG(RenderElement&, PaintInfo&, const LayoutPoint& paintOffset);
 // Paints all of the box's phases at once during the foreground phase, as inline-blocks, floats and grid and flex
 // items do. Call it in every phase.
 void paintAsStackingContainer(RenderBox&, PaintInfo&, const LayoutPoint& paintOffset);
-bool hitTest(RenderObject&, const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction);
+
+bool hitTest(RenderBox&, const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction);
+bool hitTestSVG(RenderElement&, const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction);
+// Hit tests the foreground, floats, child block backgrounds and the block background, in that order.
+template<typename HitTestForAction> bool hitTestInActionOrder(HitTestFilter, NOESCAPE const HitTestForAction&);
+bool hitTestAllActions(RenderBox&, const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestFilter = HitTestFilter::All);
+
+template<typename HitTestForAction>
+bool hitTestInActionOrder(HitTestFilter hitTestFilter, NOESCAPE const HitTestForAction& hitTestForAction)
+{
+    if (hitTestFilter != HitTestFilter::Self) {
+        if (hitTestForAction(HitTestAction::Foreground) || hitTestForAction(HitTestAction::Float) || hitTestForAction(HitTestAction::ChildBlockBackgrounds))
+            return true;
+    }
+    if (hitTestFilter != HitTestFilter::Descendants)
+        return hitTestForAction(HitTestAction::BlockBackground);
+    return false;
+}
 
 } // namespace Paint
 } // namespace WebCore

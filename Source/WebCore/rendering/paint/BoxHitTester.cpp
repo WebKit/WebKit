@@ -58,7 +58,8 @@ bool BoxHitTester::hitTest(RenderBox& box, const HitTestRequest& request, HitTes
 
     // Check kids first.
     for (CheckedPtr child = box.lastChild(); child; child = child->previousSibling()) {
-        if (!child->hasLayer() && Paint::hitTest(*child, request, result, locationInContainer, adjustedLocation, action)) {
+        CheckedPtr childBox = dynamicDowncast<RenderBox>(*child);
+        if (childBox && !childBox->hasLayer() && Paint::hitTest(*childBox, request, result, locationInContainer, adjustedLocation, action)) {
             box.updateHitTestResult(result, locationInContainer.point() - toLayoutSize(adjustedLocation));
             return true;
         }

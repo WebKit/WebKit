@@ -1571,7 +1571,7 @@ bool LineLayout::hitTest(const HitTestRequest& request, HitTestResult& result, c
         CheckedRef renderer = *box.layoutBox().rendererForIntegration();
 
         if (box.isBlockLevelBox()) {
-            CheckedRef renderBox = downcast<RenderBox>(renderer.get());
+            CheckedRef renderBox = downcast<RenderBox>(renderer);
             auto childHitTest = hitTestAction == HitTestAction::ChildBlockBackgrounds ? HitTestAction::ChildBlockBackground : hitTestAction;
             LayoutPoint childPoint = contentOffsetForChild(flow(), renderBox, accumulatedOffset);
             if (!renderBox->hasSelfPaintingLayer() && Paint::hitTest(renderBox.get(), request, result, locationInContainer, childPoint, childHitTest))
@@ -1580,7 +1580,8 @@ bool LineLayout::hitTest(const HitTestRequest& request, HitTestResult& result, c
         }
 
         if (box.isAtomicInlineBox()) {
-            if (renderer->hitTest(request, result, locationInContainer, contentOffsetForChild(flow(), downcast<RenderBox>(renderer), accumulatedOffset)))
+            CheckedRef renderBox = downcast<RenderBox>(renderer);
+            if (Paint::hitTestAllActions(renderBox.get(), request, result, locationInContainer, contentOffsetForChild(flow(), renderBox, accumulatedOffset)))
                 return true;
             continue;
         }

@@ -2078,29 +2078,6 @@ bool RenderObject::isComposited() const
     return hasLayer() && downcast<RenderLayerModelObject>(*this).layer()->isComposited();
 }
 
-bool RenderObject::hitTest(const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestFilter hitTestFilter)
-{
-    bool inside = false;
-    if (hitTestFilter != HitTestFilter::Self) {
-        // First test the foreground layer (lines and inlines).
-        inside = Paint::hitTest(*this, request, result, locationInContainer, accumulatedOffset, HitTestAction::Foreground);
-
-        // Test floats next.
-        if (!inside)
-            inside = Paint::hitTest(*this, request, result, locationInContainer, accumulatedOffset, HitTestAction::Float);
-
-        // Finally test to see if the mouse is in the background (within a child block's background).
-        if (!inside)
-            inside = Paint::hitTest(*this, request, result, locationInContainer, accumulatedOffset, HitTestAction::ChildBlockBackgrounds);
-    }
-
-    // See if the mouse is inside us but not any of our descendants
-    if (hitTestFilter != HitTestFilter::Descendants && !inside)
-        inside = Paint::hitTest(*this, request, result, locationInContainer, accumulatedOffset, HitTestAction::BlockBackground);
-
-    return inside;
-}
-
 Node* RenderObject::nodeForHitTest() const
 {
     auto* node = this->node();

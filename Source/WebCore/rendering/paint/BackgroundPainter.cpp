@@ -84,7 +84,7 @@ static void paintMaskForTextFillBox(RenderBoxModelObject& renderer, GraphicsCont
 
     auto* renderBox = dynamicDowncast<RenderBox>(renderer);
     auto localOffset = renderBox ? renderBox->locationOffset() : LayoutSize();
-    paint(renderer, maskInfo, scrolledPaintRect.location() - localOffset);
+    paint(downcast<RenderBox>(renderer), maskInfo, scrolledPaintRect.location() - localOffset);
 }
 
 template<typename> struct FillLayerSizingKind;

@@ -5431,29 +5431,25 @@ RenderLayer::HitLayer RenderLayer::hitTestLayerByApplyingTransform(RenderLayer* 
 
 bool RenderLayer::hitTestContentForRenderer(const HitTestRequest& request, HitTestResult& result, const HitTestLocation& hitTestLocation, const LayoutPoint& accumulatedOffset, HitTestFilter hitTestFilter) const
 {
-    if (!renderer().isInlineBox())
-        return renderer().hitTest(request, result, hitTestLocation, accumulatedOffset, hitTestFilter);
+    if (Paint::isBoxTreeBox(renderer()))
+        return Paint::hitTestAllActions(downcast<RenderBox>(renderer()), request, result, hitTestLocation, accumulatedOffset, hitTestFilter);
+
+    if (renderer().isSVGRenderer()) {
+        return Paint::hitTestInActionOrder(hitTestFilter, [&](HitTestAction hitTestAction) {
+            return Paint::hitTestSVG(renderer(), request, result, hitTestLocation, accumulatedOffset, hitTestAction);
+        });
+    }
 
     // An inline box has no box of its own to hit test. Its fragments are part of the containing block's inline content.
+    ASSERT(renderer().isInlineBox());
     CheckedRef inlineBox = downcast<RenderBoxModelObject>(renderer());
     CheckedPtr lineLayout = LayoutIntegration::LineLayout::containing(inlineBox.get());
     if (!lineLayout)
         return false;
 
-    auto hitTestForAction = [&](HitTestAction hitTestAction) {
+    return Paint::hitTestInActionOrder(hitTestFilter, [&](HitTestAction hitTestAction) {
         return lineLayout->hitTest(request, result, hitTestLocation, accumulatedOffset, hitTestAction, inlineBox.ptr());
-    };
-
-    // See RenderObject::hitTest for the phase order.
-    if (hitTestFilter != HitTestFilter::Self) {
-        if (hitTestForAction(HitTestAction::Foreground) || hitTestForAction(HitTestAction::Float) || hitTestForAction(HitTestAction::ChildBlockBackgrounds))
-            return true;
-    }
-
-    if (hitTestFilter != HitTestFilter::Descendants)
-        return hitTestForAction(HitTestAction::BlockBackground);
-
-    return false;
+    });
 }
 
 bool RenderLayer::hitTestContents(const HitTestRequest& request, HitTestResult& result, const LayoutRect& layerBounds, const HitTestLocation& hitTestLocation, HitTestFilter hitTestFilter) const

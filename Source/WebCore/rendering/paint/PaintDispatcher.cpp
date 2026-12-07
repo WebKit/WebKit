@@ -62,7 +62,7 @@
 namespace WebCore {
 namespace Paint {
 
-void paint(RenderElement& renderer, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
+void paint(RenderBox& renderer, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
 {
     switch (renderer.type()) {
     case RenderObject::Type::BlockFlow:
@@ -136,17 +136,9 @@ void paint(RenderElement& renderer, PaintInfo& paintInfo, const LayoutPoint& pai
     case RenderObject::Type::FrameSet:
         FrameSetPainter::paint(downcast<RenderFrameSet>(renderer), paintInfo, paintOffset);
         return;
-    case RenderObject::Type::LineBreak:
     case RenderObject::Type::MultiColumnSet:
     case RenderObject::Type::MultiColumnSpannerPlaceholder:
     case RenderObject::Type::TableCol:
-        return;
-    case RenderObject::Type::Inline:
-    case RenderObject::Type::Counter:
-    case RenderObject::Type::Text:
-    case RenderObject::Type::TextFragment:
-    case RenderObject::Type::SVGInlineText:
-        ASSERT_NOT_REACHED();
         return;
 #if ENABLE(MATHML)
     case RenderObject::Type::MathMLFencedOperator:
@@ -169,9 +161,26 @@ void paint(RenderElement& renderer, PaintInfo& paintInfo, const LayoutPoint& pai
     case RenderObject::Type::Replica:
         ReplicaPainter::paint(downcast<RenderReplica>(renderer), paintInfo, paintOffset);
         return;
+    case RenderObject::Type::SVGRoot:
+        downcast<RenderSVGRoot>(renderer).paint(paintInfo, paintOffset);
+        return;
+    case RenderObject::Type::SVGText:
+        // SVG text is normally below an SVG root but an SVG text document element gets a renderer.
+        paintSVG(renderer, paintInfo, paintOffset);
+        return;
+    // Not boxes, or below an SVG root, see paintSVG().
+    case RenderObject::Type::Counter:
+    case RenderObject::Type::Inline:
+    case RenderObject::Type::LineBreak:
+    case RenderObject::Type::Text:
+    case RenderObject::Type::TextFragment:
     case RenderObject::Type::SVGEllipse:
+    case RenderObject::Type::SVGForeignObject:
+    case RenderObject::Type::SVGGradientStop:
     case RenderObject::Type::SVGHiddenContainer:
     case RenderObject::Type::SVGImage:
+    case RenderObject::Type::SVGInline:
+    case RenderObject::Type::SVGInlineText:
     case RenderObject::Type::SVGPath:
     case RenderObject::Type::SVGRect:
     case RenderObject::Type::SVGResourceClipper:
@@ -183,11 +192,11 @@ void paint(RenderElement& renderer, PaintInfo& paintInfo, const LayoutPoint& pai
     case RenderObject::Type::SVGResourceMasker:
     case RenderObject::Type::SVGResourcePattern:
     case RenderObject::Type::SVGResourceRadialGradient:
+    case RenderObject::Type::SVGTextPath:
     case RenderObject::Type::SVGTransformableContainer:
     case RenderObject::Type::SVGViewportContainer:
-        downcast<RenderSVGModelObject>(renderer).paint(paintInfo, paintOffset);
-        return;
     case RenderObject::Type::LegacySVGEllipse:
+    case RenderObject::Type::LegacySVGForeignObject:
     case RenderObject::Type::LegacySVGHiddenContainer:
     case RenderObject::Type::LegacySVGImage:
     case RenderObject::Type::LegacySVGPath:
@@ -203,26 +212,52 @@ void paint(RenderElement& renderer, PaintInfo& paintInfo, const LayoutPoint& pai
     case RenderObject::Type::LegacySVGResourceRadialGradient:
     case RenderObject::Type::LegacySVGTransformableContainer:
     case RenderObject::Type::LegacySVGViewportContainer:
-        downcast<LegacyRenderSVGModelObject>(renderer).paint(paintInfo, paintOffset);
-        return;
-    case RenderObject::Type::SVGRoot:
-        downcast<RenderSVGRoot>(renderer).paint(paintInfo, paintOffset);
-        return;
-    case RenderObject::Type::SVGText:
-        downcast<RenderSVGText>(renderer).paint(paintInfo, paintOffset);
-        return;
-    case RenderObject::Type::SVGForeignObject:
-        downcast<RenderSVGForeignObject>(renderer).paint(paintInfo, paintOffset);
-        return;
-    case RenderObject::Type::LegacySVGForeignObject:
-        downcast<LegacyRenderSVGForeignObject>(renderer).paint(paintInfo, paintOffset);
-        return;
-    case RenderObject::Type::SVGGradientStop:
-    case RenderObject::Type::SVGInline:
-    case RenderObject::Type::SVGTextPath:
+        ASSERT_NOT_REACHED();
         return;
     }
     ASSERT_NOT_REACHED();
+}
+
+bool isBoxTreeBox(const RenderObject& renderer)
+{
+    return is<RenderBox>(renderer) && !renderer.isRenderSVGBlock();
+}
+
+void paint(RenderLayerModelObject& renderer, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
+{
+    if (isBoxTreeBox(renderer)) {
+        paint(downcast<RenderBox>(renderer), paintInfo, paintOffset);
+        return;
+    }
+    paintSVG(renderer, paintInfo, paintOffset);
+}
+
+void paintSVG(RenderElement& renderer, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
+{
+    ASSERT(renderer.isSVGRenderer() || renderer.isRenderSVGGradientStop());
+    ASSERT(!renderer.isRenderOrLegacyRenderSVGRoot());
+
+    if (CheckedPtr modelObject = dynamicDowncast<RenderSVGModelObject>(renderer)) {
+        modelObject->paint(paintInfo, paintOffset);
+        return;
+    }
+    if (CheckedPtr modelObject = dynamicDowncast<LegacyRenderSVGModelObject>(renderer)) {
+        modelObject->paint(paintInfo, paintOffset);
+        return;
+    }
+    if (CheckedPtr text = dynamicDowncast<RenderSVGText>(renderer)) {
+        text->paint(paintInfo, paintOffset);
+        return;
+    }
+    if (CheckedPtr foreignObject = dynamicDowncast<RenderSVGForeignObject>(renderer)) {
+        foreignObject->paint(paintInfo, paintOffset);
+        return;
+    }
+    if (CheckedPtr foreignObject = dynamicDowncast<LegacyRenderSVGForeignObject>(renderer)) {
+        foreignObject->paint(paintInfo, paintOffset);
+        return;
+    }
+    // Gradient stops, SVG inlines and text paths paint nothing here.
 }
 
 static inline void paintPhase(RenderBox& box, PaintPhase phase, PaintInfo& paintInfo, const LayoutPoint& childPoint)
@@ -260,7 +295,7 @@ void paintAsStackingContainer(RenderBox& box, PaintInfo& paintInfo, const Layout
     }
 }
 
-bool hitTest(RenderObject& renderer, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction action)
+bool hitTest(RenderBox& renderer, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction action)
 {
     switch (renderer.type()) {
     case RenderObject::Type::BlockFlow:
@@ -325,12 +360,6 @@ bool hitTest(RenderObject& renderer, const HitTestRequest& request, HitTestResul
     case RenderObject::Type::Video:
     case RenderObject::Type::ViewTransitionCapture:
         return ReplacedHitTester::hitTest(downcast<RenderReplaced>(renderer), request, result, locationInContainer, accumulatedOffset, action);
-    case RenderObject::Type::Counter:
-    case RenderObject::Type::Text:
-    case RenderObject::Type::TextFragment:
-    case RenderObject::Type::SVGInlineText:
-        ASSERT_NOT_REACHED();
-        return false;
     case RenderObject::Type::ListBox:
         return FormControlHitTester::hitTestListBox(downcast<RenderListBox>(renderer), request, result, locationInContainer, accumulatedOffset, action);
     case RenderObject::Type::TextControlMultiLine:
@@ -342,13 +371,27 @@ bool hitTest(RenderObject& renderer, const HitTestRequest& request, HitTestResul
     case RenderObject::Type::MultiColumnSpannerPlaceholder:
     case RenderObject::Type::Replica:
     case RenderObject::Type::TableCol:
-        return BoxHitTester::hitTest(downcast<RenderBox>(renderer), request, result, locationInContainer, accumulatedOffset, action);
+        return BoxHitTester::hitTest(renderer, request, result, locationInContainer, accumulatedOffset, action);
+    case RenderObject::Type::SVGRoot:
+        return downcast<RenderSVGRoot>(renderer).nodeAtPoint(request, result, locationInContainer, accumulatedOffset, action);
+    case RenderObject::Type::LegacySVGRoot:
+        return downcast<LegacyRenderSVGRoot>(renderer).nodeAtPoint(request, result, locationInContainer, accumulatedOffset, action);
+    case RenderObject::Type::SVGText:
+        // SVG text is normally below an SVG root but an SVG text document element gets a renderer.
+        return hitTestSVG(renderer, request, result, locationInContainer, accumulatedOffset, action);
+    // Not boxes, or below an SVG root, see hitTestSVG().
+    case RenderObject::Type::Counter:
     case RenderObject::Type::Inline:
     case RenderObject::Type::LineBreak:
-        return false;
+    case RenderObject::Type::Text:
+    case RenderObject::Type::TextFragment:
     case RenderObject::Type::SVGEllipse:
+    case RenderObject::Type::SVGForeignObject:
+    case RenderObject::Type::SVGGradientStop:
     case RenderObject::Type::SVGHiddenContainer:
     case RenderObject::Type::SVGImage:
+    case RenderObject::Type::SVGInline:
+    case RenderObject::Type::SVGInlineText:
     case RenderObject::Type::SVGPath:
     case RenderObject::Type::SVGRect:
     case RenderObject::Type::SVGResourceClipper:
@@ -360,24 +403,11 @@ bool hitTest(RenderObject& renderer, const HitTestRequest& request, HitTestResul
     case RenderObject::Type::SVGResourceMasker:
     case RenderObject::Type::SVGResourcePattern:
     case RenderObject::Type::SVGResourceRadialGradient:
+    case RenderObject::Type::SVGTextPath:
     case RenderObject::Type::SVGTransformableContainer:
     case RenderObject::Type::SVGViewportContainer:
-        return downcast<RenderSVGModelObject>(renderer).nodeAtPoint(request, result, locationInContainer, accumulatedOffset, action);
-    case RenderObject::Type::SVGRoot:
-        return downcast<RenderSVGRoot>(renderer).nodeAtPoint(request, result, locationInContainer, accumulatedOffset, action);
-    case RenderObject::Type::SVGText:
-        return downcast<RenderSVGText>(renderer).nodeAtPoint(request, result, locationInContainer, accumulatedOffset, action);
-    case RenderObject::Type::LegacySVGRoot:
-        return downcast<LegacyRenderSVGRoot>(renderer).nodeAtPoint(request, result, locationInContainer, accumulatedOffset, action);
-    case RenderObject::Type::SVGForeignObject:
-    case RenderObject::Type::LegacySVGForeignObject:
-        return BlockHitTester::hitTest(downcast<RenderBlock>(renderer), request, result, locationInContainer, accumulatedOffset, action);
-    case RenderObject::Type::SVGGradientStop:
-    case RenderObject::Type::SVGInline:
-    case RenderObject::Type::SVGTextPath:
-        return false;
-    // Legacy SVG hit tests its content through nodeAtFloatPoint().
     case RenderObject::Type::LegacySVGEllipse:
+    case RenderObject::Type::LegacySVGForeignObject:
     case RenderObject::Type::LegacySVGHiddenContainer:
     case RenderObject::Type::LegacySVGImage:
     case RenderObject::Type::LegacySVGPath:
@@ -398,6 +428,32 @@ bool hitTest(RenderObject& renderer, const HitTestRequest& request, HitTestResul
     }
     ASSERT_NOT_REACHED();
     return false;
+}
+
+
+bool hitTestSVG(RenderElement& renderer, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction action)
+{
+    ASSERT(renderer.isSVGRenderer() || renderer.isRenderSVGGradientStop());
+    ASSERT(!renderer.isRenderOrLegacyRenderSVGRoot());
+
+    if (CheckedPtr modelObject = dynamicDowncast<RenderSVGModelObject>(renderer))
+        return modelObject->nodeAtPoint(request, result, locationInContainer, accumulatedOffset, action);
+    if (CheckedPtr text = dynamicDowncast<RenderSVGText>(renderer))
+        return text->nodeAtPoint(request, result, locationInContainer, accumulatedOffset, action);
+    // Both engines' foreignObject.
+    if (CheckedPtr block = dynamicDowncast<RenderBlock>(renderer))
+        return BlockHitTester::hitTest(*block, request, result, locationInContainer, accumulatedOffset, action);
+    // Legacy SVG hit tests its content through nodeAtFloatPoint(). Gradient stops, SVG inlines and text paths
+    // aren't hit here.
+    ASSERT(!is<LegacyRenderSVGModelObject>(renderer));
+    return false;
+}
+
+bool hitTestAllActions(RenderBox& box, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestFilter hitTestFilter)
+{
+    return hitTestInActionOrder(hitTestFilter, [&](HitTestAction action) {
+        return hitTest(box, request, result, locationInContainer, accumulatedOffset, action);
+    });
 }
 
 } // namespace Paint

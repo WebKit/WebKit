@@ -454,7 +454,7 @@ void RenderSVGRoot::paintContents(PaintInfo& paintInfo, const LayoutPoint& paint
     paintInfoForChild.updateSubtreePaintRootForChildren(this);
     for (CheckedRef child : childrenOfType<RenderElement>(*this)) {
         if (!child->hasSelfPaintingLayer())
-            Paint::paint(child.get(), paintInfoForChild, paintOffset);
+            Paint::paintSVG(child.get(), paintInfoForChild, paintOffset);
     }
 }
 

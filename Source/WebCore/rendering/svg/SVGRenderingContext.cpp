@@ -259,7 +259,7 @@ void SVGRenderingContext::renderSubtreeToContext(GraphicsContext& context, Rende
     contentTransformation = subtreeContentTransformation * contentTransformation;
 
     ASSERT(!item.needsLayout());
-    Paint::paint(item, info, { });
+    Paint::paintSVG(item, info, { });
 
     contentTransformation = savedContentTransformation;
 }

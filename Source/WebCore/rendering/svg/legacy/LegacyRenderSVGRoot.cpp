@@ -357,7 +357,7 @@ void LegacyRenderSVGRoot::paintReplaced(PaintInfo& paintInfo, const LayoutPoint&
         if (continueRendering) {
             childPaintInfo.updateSubtreePaintRootForChildren(this);
             for (CheckedRef child : childrenOfType<RenderElement>(*this))
-                Paint::paint(child.get(), childPaintInfo, location());
+                Paint::paintSVG(child.get(), childPaintInfo, location());
         }
     }
 

@@ -98,7 +98,7 @@ bool ReplacedHitTester::hitTestCanvas(RenderHTMLCanvas& canvas, const HitTestReq
     if (CheckedPtr innerRenderer = canvas.innerRenderer()) {
         ASSERT(canvas.canHaveChildren());
 
-        for (CheckedRef child : childrenOfType<RenderElement>(*innerRenderer)) {
+        for (CheckedRef child : childrenOfType<RenderBox>(*innerRenderer)) {
             if (Paint::hitTest(child.get(), request, result, locationInContainer, accumulatedOffset, hitTestAction))
                 return true;
         }
