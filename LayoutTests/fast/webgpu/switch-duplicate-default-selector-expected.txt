@@ -1,0 +1,14 @@
+WGSL switch case selector list must not contain more than one default selector (https://bugs.webkit.org/show_bug.cgi?id=334515).
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS case 0, default, default: was rejected
+PASS case default, default: was rejected
+PASS case default, 0, default: was rejected
+PASS case default, default without colon: was rejected
+PASS single default in case selector list: compiled
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

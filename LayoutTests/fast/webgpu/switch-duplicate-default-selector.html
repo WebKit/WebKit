@@ -1,0 +1,102 @@
+<script src="../../resources/js-test.js"></script>
+<script>
+
+jsTestIsAsync = true;
+
+description("WGSL switch case selector list must not contain more than one default selector (https://bugs.webkit.org/show_bug.cgi?id=334515).");
+
+const cases = [
+    {
+        name: "case 0, default, default",
+        code: `
+@compute @workgroup_size(1)
+fn main() {
+    let x: i32 = 1;
+    switch x {
+        case 0, default, default: {}
+    }
+}
+`,
+        shouldCompile: false,
+    },
+    {
+        name: "case default, default",
+        code: `
+@compute @workgroup_size(1)
+fn main() {
+    let x: i32 = 1;
+    switch x {
+        case default, default: {}
+    }
+}
+`,
+        shouldCompile: false,
+    },
+    {
+        name: "case default, 0, default",
+        code: `
+@compute @workgroup_size(1)
+fn main() {
+    let x: i32 = 1;
+    switch x {
+        case default, 0, default: {}
+    }
+}
+`,
+        shouldCompile: false,
+    },
+    {
+        name: "case default, default without colon",
+        code: `
+@compute @workgroup_size(1)
+fn main() {
+    let x: i32 = 1;
+    switch x {
+        case default, default {}
+    }
+}
+`,
+        shouldCompile: false,
+    },
+    {
+        name: "single default in case selector list",
+        code: `
+@compute @workgroup_size(1)
+fn main() {
+    let x: i32 = 1;
+    switch x {
+        case 0, default: {}
+    }
+}
+`,
+        shouldCompile: true,
+    },
+];
+
+async function main() {
+    const adapter = await navigator.gpu.requestAdapter();
+    const device = await adapter.requestDevice();
+
+    for (const testCase of cases) {
+        device.pushErrorScope("validation");
+        const module = device.createShaderModule({ code: testCase.code });
+        const info = await module.getCompilationInfo();
+        const scopeError = await device.popErrorScope();
+        const errors = info.messages.filter(message => message.type === "error");
+        const compiled = errors.length === 0 && !scopeError;
+
+        if (compiled === testCase.shouldCompile)
+            testPassed(`${testCase.name}: ${testCase.shouldCompile ? "compiled" : "was rejected"}`);
+        else if (testCase.shouldCompile)
+            testFailed(`${testCase.name}: was rejected: ${errors.map(m => m.message).join(", ")}`);
+        else
+            testFailed(`${testCase.name}: compiled, but should have been rejected`);
+    }
+}
+
+main().catch(e => {
+    testFailed("Exception: " + e);
+}).finally(() => {
+    finishJSTest();
+});
+</script>

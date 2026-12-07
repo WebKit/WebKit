@@ -1561,6 +1561,8 @@ Result<AST::Statement::Ref> Parser<Lexer>::parseSwitchStatement(AST::Attribute::
             consume();
             do {
                 if (current().type == TokenType::KeywordDefault) {
+                    if (hasDefault)
+                        FAIL("Case selector list contains more than one default selector"_s);
                     consume();
                     hasDefault = true;
                 } else {

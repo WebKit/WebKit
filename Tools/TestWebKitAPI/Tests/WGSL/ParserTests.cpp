@@ -1185,4 +1185,52 @@ TEST(WGSLParserTests, LocalConstWithoutInitializer)
     EXPECT_EQ(shader.error().errors.first().message(), "Expected a =, but got a ;"_s);
 }
 
+TEST(WGSLParserTests, SwitchDuplicateDefaultSelector)
+{
+    {
+        auto shader = parse(
+            "@compute @workgroup_size(1)\n"
+            "fn main() {\n"
+            "    let x: i32 = 1;\n"
+            "    switch x {\n"
+            "        case 0, default, default: {}\n"
+            "    }\n"
+            "}"_s);
+        EXPECT_FALSE(shader.has_value());
+        EXPECT_EQ(shader.error().errors.first().message(), "Case selector list contains more than one default selector"_s);
+    }
+
+    {
+        auto shader = parse(
+            "fn main() {\n"
+            "    switch 1 {\n"
+            "        case default, default: {}\n"
+            "    }\n"
+            "}"_s);
+        EXPECT_FALSE(shader.has_value());
+        EXPECT_EQ(shader.error().errors.first().message(), "Case selector list contains more than one default selector"_s);
+    }
+
+    {
+        auto shader = parse(
+            "fn main() {\n"
+            "    switch 1 {\n"
+            "        case default, 0, default: {}\n"
+            "    }\n"
+            "}"_s);
+        EXPECT_FALSE(shader.has_value());
+        EXPECT_EQ(shader.error().errors.first().message(), "Case selector list contains more than one default selector"_s);
+    }
+
+    {
+        auto shader = parse(
+            "fn main() {\n"
+            "    switch 1 {\n"
+            "        case 0, default: {}\n"
+            "    }\n"
+            "}"_s);
+        EXPECT_SHADER(shader);
+    }
+}
+
 }
