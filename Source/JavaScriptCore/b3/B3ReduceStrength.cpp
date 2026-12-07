@@ -323,6 +323,8 @@ public:
     NODELETE int64_t min() const { return m_min; }
     NODELETE int64_t max() const { return m_max; }
 
+    NODELETE bool contains(int64_t value) const { return m_min <= value && value <= m_max; }
+
     void dump(PrintStream& out) const
     {
         out.print("[", m_min, ",", m_max, "]");
@@ -2750,6 +2752,26 @@ private:
             if (m_value->child(1) == m_value->child(2)) {
                 replaceWithIdentity(m_value->child(1));
                 break;
+            }
+
+            // Turn this: Select(x, x, b) where x = Select(predicate, a, 0) and a is never zero
+            // Into this: Select(predicate, a, b)
+            // Turn this: Select(x, x, b) where x = Select(predicate, 0, a) and a is never zero
+            // Into this: Select(predicate, b, a)
+            if (Value* inner = m_value->child(0); inner == m_value->child(1)
+                && inner->opcode() == Select
+                && (inner->child(1)->isInt(0) || inner->child(2)->isInt(0))) {
+                bool zeroWhenTrue = inner->child(1)->isInt(0);
+                Value* nonZero = zeroWhenTrue ? inner->child(2) : inner->child(1);
+                IntRange range = rangeFor(nonZero);
+                if (!range.contains(0)) {
+                    Value* fallback = m_value->child(2);
+                    m_value->child(0) = inner->child(0);
+                    m_value->child(1) = zeroWhenTrue ? fallback : nonZero;
+                    m_value->child(2) = zeroWhenTrue ? nonZero : fallback;
+                    m_changed = true;
+                    break;
+                }
             }
             break;
 
