@@ -108,10 +108,9 @@ class WPTPaths:
             repository_directory = WPTPaths.default_wpt_checkout_path(finder)
 
         repository_directory = finder._filesystem.abspath(repository_directory)
-        d = PurePath(repository_directory)
 
         if finder._filesystem.isdir(repository_directory):
-            if finder._filesystem.isfile(str(d / "resources" / "testharness.js")) and finder._filesystem.isfile(str(d / "wpt")):
+            if finder._filesystem.isfile(finder._filesystem.join(repository_directory, "resources", "testharness.js")) and finder._filesystem.isfile(finder._filesystem.join(repository_directory, "wpt")):
                 _log.info(f'Using the WPT repository found at `{repository_directory}`')
                 return repository_directory
         else:

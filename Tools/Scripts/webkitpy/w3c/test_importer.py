@@ -285,13 +285,12 @@ class TestImporter(object):
 
         fs = self.filesystem
         directory_abs = fs.abspath(directory)
-        d = PurePath(directory)
 
         if not fs.isdir(directory):
             _log.error(f"{directory_abs} is not a directory")
             return None
 
-        if fs.isfile(str(d / "resources" / "testharness.js")) and fs.isfile(str(d / "wpt")):
+        if fs.isfile(fs.join(directory, "resources", "testharness.js")) and fs.isfile(fs.join(directory, "wpt")):
             # For historic reasons, we require the directory be called
             # web-platform-tests. (We should ultimately remove this restriction, but
             # this is future work.)
@@ -301,10 +300,10 @@ class TestImporter(object):
             # workaround this will do.
             temp_parent = str(fs.mkdtemp())
 
-            fs.symlink(str(d), fs.join(temp_parent, "web-platform-tests"))
+            fs.symlink(directory, fs.join(temp_parent, "web-platform-tests"))
             return temp_parent
 
-        if fs.isdir(str(d / "web-platform-tests")):
+        if fs.isdir(fs.join(directory, "web-platform-tests")):
             # This is historically what we required, and we should keep supporting this.
             return directory
 
@@ -341,13 +340,13 @@ class TestImporter(object):
             if parent in paths_to_skip_new_directories:
                 if parent != rel_path:
                     to_skip = parent / rel_path.relative_to(parent).parts[0]
-                    full_to_skip = str(self.source_directory / to_skip)
+                    full_to_skip = self.filesystem.join(self.source_directory, *to_skip.parts)
                     assert self.filesystem.exists(full_to_skip)
                     if not self.filesystem.isdir(full_to_skip):
                         # Files directly under skip-new-directories _are_ imported.
                         assert rel_path == to_skip
                         return False
-                    self._to_skip_new_directories.add(str(to_skip))
+                    self._to_skip_new_directories.add(to_skip.as_posix())
                 return True
 
             if parent in paths_to_skip:
