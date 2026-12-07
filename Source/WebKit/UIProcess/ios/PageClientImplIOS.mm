@@ -75,7 +75,6 @@
 #import "WebPageProxy.h"
 #import "WebPreferences.h"
 #import "WebProcessProxy.h"
-#import "_WKDownloadInternal.h"
 #import <ImageIO/ImageIO.h>
 #import <WebCore/AXObjectCache.h>
 #import <WebCore/Color.h>
