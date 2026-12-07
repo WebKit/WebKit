@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<link rel="match" href="rtl-text-path-arabic-ref.html">
+<title>SVG text: Arabic text on a textPath is laid out in visual order with contextual forms</title>
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/text.html#TextpathLayoutRules">
+<meta name="assert" content="Arabic text on a straight horizontal textPath renders the same as the same text laid out without a path: glyphs in visual order, joined with their contextual forms.">
+
+<body style="margin:20px">
+
+<svg width="600" height="200">
+  <path id="first" d="M 50 60 L 550 60" fill="none"/>
+  <path id="second" d="M 50 140 L 550 140" fill="none"/>
+  <text font-size="40px">
+    <textPath href="#first">سلام</textPath>
+  </text>
+  <text font-size="40px">
+    <textPath href="#second">abc سلام def</textPath>
+  </text>
+</svg>
+
+</body>
+</html>

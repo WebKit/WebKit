@@ -57,7 +57,7 @@ private:
 
     void paintDecoration(Style::TextDecorationLine, const SVGTextFragment&);
     void paintDecorationWithStyle(Style::TextDecorationLine, const SVGTextFragment&, const RenderBoxModelObject&);
-    void paintTextWithShadows(const Style::ComputedStyle&, TextRun&, const SVGTextFragment&, unsigned startPosition, unsigned endPosition);
+    void paintTextWithShadows(const Style::ComputedStyle&, TextRun&, const SVGTextFragment&, const FloatSize& runOffset, unsigned startPosition, unsigned endPosition);
     void paintText(const Style::ComputedStyle&, const Style::ComputedStyle& selectionStyle, const SVGTextFragment&, bool hasSelection, bool paintSelectedTextOnly);
 
     void adjustPaintServerForTextScale(GraphicsContext&, float scalingFactor);
