@@ -443,3 +443,20 @@ classes = [
     "VKImageAnalyzer",
     "VKImageAnalyzerRequest",
 ]
+
+# Only needed in debug builds: the selector is in cross-platform Cocoa code that
+# is dead-stripped in release builds unless ENABLE_WEBXR is active.
+[[not-web-essential]]
+request = "rdar://194260191"
+selectors = [
+    { name = "newSharedEventWithMachPort:", class = "?" },
+]
+requires = ["!NDEBUG"]
+
+# Only used in debug builds, inside ASSERT()s.
+[[not-web-essential]]
+request = "rdar://194260191"
+symbols = [
+    "CGIOSurfaceContextGetSurface",
+]
+requires = ["ASSERT_ENABLED"]
