@@ -1696,25 +1696,24 @@ Result<void> TypeChecker::visit(AST::CallExpression& call)
     bool isNamedType = is<AST::IdentifierExpression>(target);
     bool isParameterizedType = is<AST::ElaboratedTypeExpression>(target);
     bool isArrayType = is<AST::ArrayTypeExpression>(target);
+    bool hasTemplateArguments = isParameterizedType || (isArrayType && downcast<AST::ArrayTypeExpression>(target).maybeElementType());
 
     Vector<const Type*> typeArguments;
-    UNWRAP(targetName, [&]() -> Result<String> {
+    String targetName = [&] -> String {
         if (isNamedType)
-            return { downcast<AST::IdentifierExpression>(target).identifier() };
+            return downcast<AST::IdentifierExpression>(target).identifier();
         if (isArrayType)
-            return { "array"_s };
-        auto& elaborated = downcast<AST::ElaboratedTypeExpression>(target);
-        for (auto& argument : elaborated.arguments()) {
-            UNWRAP(argumentType, resolve(argument));
-            typeArguments.append(argumentType);
-        }
-        return { elaborated.base() };
-    }());
+            return "array"_s;
+        return downcast<AST::ElaboratedTypeExpression>(target).base();
+    }();
 
     auto* targetBinding = readVariable(targetName);
     if (targetBinding) {
         target.m_inferredType = targetBinding->type;
         if (targetBinding->kind == Binding::Type) {
+            if (hasTemplateArguments && !std::holds_alternative<Types::TypeConstructor>(*targetBinding->type)) [[unlikely]]
+                TYPE_ERROR(target.span(), "type '"_s, *targetBinding->type, "' does not take template arguments"_s);
+
             CHECK(validateF16Usage(call.span(), targetBinding->type));
 
             call.m_isConstructor = true;
@@ -1795,6 +1794,9 @@ Result<void> TypeChecker::visit(AST::CallExpression& call)
                 isArrayType = true;
             }
         } else if (targetBinding->kind == Binding::Function) {
+            if (hasTemplateArguments) [[unlikely]]
+                TYPE_ERROR(target.span(), "function '"_s, targetName, "' does not take template arguments"_s);
+
             auto& functionType = std::get<Types::Function>(*targetBinding->type);
             auto numberOfArguments = call.arguments().size();
             auto numberOfParameters = functionType.parameters.size();
@@ -1849,6 +1851,14 @@ Result<void> TypeChecker::visit(AST::CallExpression& call)
             return { };
         } else [[unlikely]]
             TYPE_ERROR(target.span(), "cannot call value of type '"_s, *targetBinding->type, '\'');
+    }
+
+    if (isParameterizedType) {
+        auto& elaborated = downcast<AST::ElaboratedTypeExpression>(target);
+        for (auto& argument : elaborated.arguments()) {
+            UNWRAP(argumentType, resolve(argument));
+            typeArguments.append(argumentType);
+        }
     }
 
     if (isNamedType || isParameterizedType) {

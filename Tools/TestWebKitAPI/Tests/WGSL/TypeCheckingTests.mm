@@ -971,6 +971,47 @@ TEST(WGSLTypeCheckingTests, TypesVsValues)
 
     expectTypeError(fn("var x : undefined;"_s), "unresolved type 'undefined'"_s);
     expectTypeError(fn("_ = undefined;"_s), "unresolved identifier 'undefined'"_s);
+
+    expectTypeError(
+        "fn mat4x4() -> f32 { return 0.0; }"
+        "@compute @workgroup_size(1) fn main() {"
+        "    _ = mat4x4<f32>();"
+        "}"_s,
+        "function 'mat4x4' does not take template arguments"_s);
+
+    expectTypeError(
+        "@compute @workgroup_size(1) fn main() {"
+        "    _ = mat4x4<f32>();"
+        "}"
+        "fn mat4x4() -> f32 { return 0.0; }"_s,
+        "function 'mat4x4' does not take template arguments"_s);
+
+    expectTypeError(
+        "fn array() -> f32 { return 0.0; }"
+        "@compute @workgroup_size(1) fn main() {"
+        "    _ = array<f32, 2>();"
+        "}"_s,
+        "function 'array' does not take template arguments"_s);
+
+    expectTypeError(
+        "struct mat4x4 { x: f32 }"
+        "@compute @workgroup_size(1) fn main() {"
+        "    _ = mat4x4<f32>();"
+        "}"_s,
+        "type 'mat4x4' does not take template arguments"_s);
+
+    expectTypeError(
+        "alias vec3 = f32;"
+        "@compute @workgroup_size(1) fn main() {"
+        "    _ = vec3<f32>();"
+        "}"_s,
+        "type 'f32' does not take template arguments"_s);
+
+    expectNoError(
+        "fn mat4x4() -> f32 { return 0.0; }"
+        "@compute @workgroup_size(1) fn main() {"
+        "    _ = mat4x4();"
+        "}"_s);
 }
 
 TEST(WGSLTypeCheckingTests, Unicode)

@@ -26,6 +26,8 @@
 #include "config.h"
 #include "GlobalSorting.h"
 
+#include "ASTArrayTypeExpression.h"
+#include "ASTElaboratedTypeExpression.h"
 #include "ASTIdentifierExpression.h"
 #include "ASTScopedVisitorInlines.h"
 #include "ASTVariableStatement.h"
@@ -197,6 +199,8 @@ public:
     void visit(AST::VariableStatement&) override;
     void visit(AST::Expression&) override;
     void visit(AST::IdentifierExpression&) override;
+    void visit(AST::ElaboratedTypeExpression&) override;
+    void visit(AST::ArrayTypeExpression&) override;
 
 private:
     GraphBuilder(Graph&, Graph::Node&);
@@ -248,6 +252,19 @@ void GraphBuilder::visit(AST::Expression& expression)
 void GraphBuilder::visit(AST::IdentifierExpression& identifier)
 {
     readVariable(identifier.identifier());
+}
+
+void GraphBuilder::visit(AST::ElaboratedTypeExpression& elaborated)
+{
+    readVariable(elaborated.base());
+    Base::visit(elaborated);
+}
+
+void GraphBuilder::visit(AST::ArrayTypeExpression& array)
+{
+    auto arrayIdentifier = AST::Identifier::make("array"_s);
+    readVariable(arrayIdentifier);
+    Base::visit(array);
 }
 
 void GraphBuilder::introduceVariable(AST::Identifier& name)

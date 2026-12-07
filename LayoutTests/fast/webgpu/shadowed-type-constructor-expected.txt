@@ -1,0 +1,15 @@
+WGSL value constructor must be rejected when a user declaration shadows the predeclared type generator (https://bugs.webkit.org/show_bug.cgi?id=334510).
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS mat4x4<f32>() shadowed by earlier fn mat4x4: was rejected
+PASS mat4x4<f32>() shadowed by later fn mat4x4: was rejected
+PASS array<f32, 2>() shadowed by fn array: was rejected
+PASS mat4x4<f32>() shadowed by struct mat4x4: was rejected
+PASS vec3<f32>() shadowed by alias vec3: was rejected
+PASS calling shadowing fn mat4x4() without template args: compiled
+PASS successfullyParsed is true
+
+TEST COMPLETE
+
