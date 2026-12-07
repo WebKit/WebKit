@@ -394,47 +394,15 @@ void RenderBox::styleDidChange(Style::Difference diff, const Style::ComputedStyl
 
     CheckedRef newStyle = style();
 
-    if (needsLayout() && oldStyle) {
-        RenderBlock::removePercentHeightDescendant(*this);
-
-        // Normally we can do optimized positioning layout for absolute/fixed positioned objects. There is one special case, however, which is
-        // when the positioned object's margin-before is changed. In this case the parent has to get a layout in order to run margin collapsing
-        // to determine the new static position.
-        if (isOutOfFlowPositioned() && newStyle->hasStaticBlockPosition(isHorizontalWritingMode()) && oldStyle->marginBefore() != newStyle->marginBefore()
-            && parent() && !parent()->normalChildNeedsLayout())
-            protect(parent())->setChildNeedsLayout();
-    }
-
 #if ENABLE(SMART_IMAGE_RESIZER)
     if (imageResizerNeedsUpdateDueToStyleChange(oldStyle, newStyle))
         view().setSmartImageResizerNeedsUpdate();
 #endif
 
-    if (RenderBlock::hasPercentHeightContainerMap() && firstChild() && oldStyle && oldStyle->writingMode().isHorizontal() != newStyle->writingMode().isHorizontal())
-        RenderBlock::clearPercentHeightDescendantsFrom(*this);
-
     if ((oldStyle && !oldStyle->shapeOutside().isNone()) || !style().shapeOutside().isNone())
         updateShapeOutsideInfoAfterStyleChange(newStyle, oldStyle, diff);
     updateGridPositionAfterStyleChange(newStyle, oldStyle);
 
-    if (isOutOfFlowPositioned() && oldStyle && oldStyle->originalDisplay().isBlockType() != style().originalDisplay().isBlockType()) {
-        if (CheckedPtr ancestor = RenderObject::containingBlockForPositionType(PositionType::Static, *this)) {
-            ancestor->setNeedsLayout();
-            ancestor->setOutOfFlowChildNeedsStaticPositionLayout();
-        }
-    }
-
-    if (oldStyle && oldStyle->hasOutOfFlowPosition() != style().hasOutOfFlowPosition()) {
-        clearGridAreaContentSize();
-        // Absolutely positioned children of a flex/grid box are out-of-flow, and thus, not flex/grid items. This means that we need to clear
-        // any override content size set by our container, because it would likely be incorrect after the style change.
-        if (isOutOfFlowPositioned() && parent() && parent()->style().display().isFlexibleBoxIncludingDeprecatedOrGridFormattingContextBox())
-            clearOverridingSize();
-        if (CheckedPtr containingBlock = this->containingBlock(); containingBlock && oldStyle->hasOutOfFlowPosition()) {
-            // When going from out-of-flow to inflow, the containing block gains new descendant content and its preferred width becomes invalid.
-            containingBlock->setNeedsLayoutAndInvalidateContentLogicalWidths();
-        }
-    }
 #if ENABLE(SPATIAL_PORTAL)
     if (RefPtr element = this->element()) {
         auto oldSpatial = oldStyle ? oldStyle->spatial() : SpatialType::None;

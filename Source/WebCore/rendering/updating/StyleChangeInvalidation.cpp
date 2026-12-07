@@ -36,6 +36,7 @@
 #include "HTMLMediaElement.h"
 #include "HTMLModelElement.h"
 #include "HTMLTextFormControlElement.h"
+#include "InlineWalker.h"
 #include "LayoutIntegrationBoxTreeUpdater.h"
 #include "LayoutIntegrationLineLayout.h"
 #include "LegacyRenderSVGPath.h"
@@ -45,8 +46,12 @@
 #include "LocalFrameViewLayoutContext.h"
 #include "Logging.h"
 #include "Page.h"
+#include "PlacedFloats.h"
+#include "RenderAncestorIterator.h"
 #include "RenderBlockFlow.h"
+#include "RenderBlockFlowInlines.h"
 #include "RenderBox.h"
+#include "RenderChildIterator.h"
 #include "RenderElement.h"
 #include "RenderElementInlines.h"
 #include "RenderElementStyleInlines.h"
@@ -252,6 +257,7 @@ void StyleChangeInvalidation::invalidateBeforeChange(const Style::ComputedStyle&
 
 void StyleChangeInvalidation::invalidateAfterChange(const Style::ComputedStyle* oldStyle)
 {
+    invalidateLayout(oldStyle);
     updateRegistrations(oldStyle);
     invalidateSVGResources(oldStyle);
     updateScrollbars(oldStyle);
@@ -268,6 +274,123 @@ void StyleChangeInvalidation::invalidateAfterChange(const Style::ComputedStyle* 
     scheduleCursorUpdate(oldStyle);
 #endif
     updateImageClients(oldStyle);
+}
+
+void StyleChangeInvalidation::invalidateLayout(const Style::ComputedStyle* oldStyle)
+{
+    CheckedRef renderer = m_renderer;
+    CheckedRef newStyle = renderer->style();
+    if (!oldStyle)
+        return;
+
+    auto invalidateEnclosingScrollSnapContainer = [&] {
+        if (!is<RenderLayerModelObject>(renderer) || oldStyle->scrollSnapDataEquivalent(newStyle))
+            return;
+        if (CheckedPtr scrollSnapBox = renderer->enclosingScrollableContainer())
+            scrollSnapBox->setNeedsLayout();
+    };
+    invalidateEnclosingScrollSnapContainer();
+
+    CheckedPtr box = dynamicDowncast<RenderBox>(renderer);
+    if (!box)
+        return;
+
+    auto invalidatePercentHeightDescendantsAndStaticPosition = [&] {
+        if (!box->needsLayout())
+            return;
+        RenderBlock::removePercentHeightDescendant(*box);
+
+        // Normally we can do optimized positioning layout for absolute/fixed positioned objects. There is one special case, however, which is
+        // when the positioned object's margin-before is changed. In this case the parent has to get a layout in order to run margin collapsing
+        // to determine the new static position.
+        if (box->isOutOfFlowPositioned() && newStyle->hasStaticBlockPosition(box->isHorizontalWritingMode()) && oldStyle->marginBefore() != newStyle->marginBefore()
+            && box->parent() && !box->parent()->normalChildNeedsLayout())
+            protect(box->parent())->setChildNeedsLayout();
+    };
+    invalidatePercentHeightDescendantsAndStaticPosition();
+
+    if (RenderBlock::hasPercentHeightContainerMap() && box->firstChild() && oldStyle->writingMode().isHorizontal() != newStyle->writingMode().isHorizontal())
+        RenderBlock::clearPercentHeightDescendantsFrom(*box);
+
+    auto invalidateStaticPositionForDisplayChange = [&] {
+        if (!box->isOutOfFlowPositioned() || oldStyle->originalDisplay().isBlockType() == newStyle->originalDisplay().isBlockType())
+            return;
+        if (CheckedPtr ancestor = RenderObject::containingBlockForPositionType(PositionType::Static, *box)) {
+            ancestor->setNeedsLayout();
+            ancestor->setOutOfFlowChildNeedsStaticPositionLayout();
+        }
+    };
+    invalidateStaticPositionForDisplayChange();
+
+    auto invalidateForFlowChange = [&] {
+        if (oldStyle->hasOutOfFlowPosition() == newStyle->hasOutOfFlowPosition())
+            return;
+        box->clearGridAreaContentSize();
+        // Absolutely positioned children of a flex/grid box are out-of-flow, and thus, not flex/grid items. This means that we need to clear
+        // any override content size set by our container, because it would likely be incorrect after the style change.
+        if (box->isOutOfFlowPositioned() && box->parent() && box->parent()->style().display().isFlexibleBoxIncludingDeprecatedOrGridFormattingContextBox())
+            box->clearOverridingSize();
+        if (CheckedPtr containingBlock = box->containingBlock(); containingBlock && oldStyle->hasOutOfFlowPosition()) {
+            // When going from out-of-flow to inflow, the containing block gains new descendant content and its preferred width becomes invalid.
+            containingBlock->setNeedsLayoutAndInvalidateContentLogicalWidths();
+        }
+    };
+    invalidateForFlowChange();
+
+    CheckedPtr block = dynamicDowncast<RenderBlock>(*box);
+    if (!block)
+        return;
+
+    auto forceRelayoutChildrenIfNeeded = [&] {
+        // It's possible for our border/padding to change, but for the overall logical width of the block to
+        // end up being the same. We keep track of this change so in layoutBlock, we can know to set relayoutChildren=true.
+        if (m_diff != Style::DifferenceResult::Layout || !block->needsLayout())
+            return;
+        // Out-of-flow boxes anchored to the padding box.
+        if (block->contentBoxLogicalWidthChanged(*oldStyle, newStyle) || (block->outOfFlowBoxes() && block->paddingBoxLogicalHeightChanged(*oldStyle, newStyle)))
+            block->setShouldForceRelayoutChildren(true);
+    };
+    forceRelayoutChildrenIfNeeded();
+
+    CheckedPtr blockFlow = dynamicDowncast<RenderBlockFlow>(*block);
+    if (!blockFlow || m_diff != Style::DifferenceResult::Layout)
+        return;
+
+    auto invalidateFloatsIfFloatPropagationWasLost = [&] {
+        // After our style changed, if we lose our ability to propagate floats into next sibling
+        // blocks, then we need to find the top most parent containing that overhanging float and
+        // then mark its descendants with floats for layout and clear all floats from its next
+        // sibling blocks that exist in our float list. See bug 56299 and 62875.
+        bool couldPropagateFloatIntoSibling = oldStyle->floating() == Float::None && !oldStyle->hasOutOfFlowPosition() && !RenderBox::avoidsFloats(*blockFlow, *oldStyle);
+        bool canPropagateFloatIntoSibling = !blockFlow->isFloatingOrOutOfFlowPositioned() && !blockFlow->avoidsFloats();
+        if (!couldPropagateFloatIntoSibling || canPropagateFloatIntoSibling || !blockFlow->hasOverhangingFloats())
+            return;
+        CheckedPtr<RenderBlockFlow> parentBlock = blockFlow;
+        for (CheckedRef ancestor : ancestorsOfType<RenderBlockFlow>(*blockFlow)) {
+            if (ancestor->isRenderView())
+                break;
+            if (ancestor->hasOverhangingFloats()) {
+                for (auto& floatItem : blockFlow->placedFloats().list()) {
+                    if (ancestor->hasOverhangingFloat(downcast<RenderBox>(*protect(floatItem.layoutBox())->rendererForIntegration()))) {
+                        parentBlock = ancestor.ptr();
+                        break;
+                    }
+                }
+            }
+        }
+
+        parentBlock->markAllDescendantsWithFloatsForLayout();
+        parentBlock->markSiblingsWithFloatsForLayout();
+    };
+    invalidateFloatsIfFloatPropagationWasLost();
+
+    auto invalidateInlineChildrenContentWidths = [&] {
+        if (!blockFlow->selfNeedsLayout() || !blockFlow->childrenInline())
+            return;
+        for (auto walker = InlineWalker(*blockFlow); !walker.atEnd(); walker.advance())
+            protect(walker.current())->invalidateContentLogicalWidths();
+    };
+    invalidateInlineChildrenContentWidths();
 }
 
 void StyleChangeInvalidation::updateRegistrations(const Style::ComputedStyle* oldStyle)

@@ -263,15 +263,6 @@ void RenderBlock::styleDidChange(Style::Difference diff, const Style::ComputedSt
         adjustFragmentedFlowStateOnContainingBlockChangeIfNeeded(*oldStyle, protect(style()));
 
     propagateStyleToAnonymousChildren(StylePropagationType::BlockAndRubyChildren);
-
-    // It's possible for our border/padding to change, but for the overall logical width of the block to
-    // end up being the same. We keep track of this change so in layoutBlock, we can know to set relayoutChildren=true.
-    if (oldStyle && diff == Style::DifferenceResult::Layout && needsLayout()) {
-        // Out-of-flow boxes anchored to the padding box.
-        CheckedRef newStyle = style();
-        if (contentBoxLogicalWidthChanged(*oldStyle, newStyle) || (outOfFlowBoxes() && paddingBoxLogicalHeightChanged(*oldStyle, newStyle)))
-            setShouldForceRelayoutChildren(true);
-    }
 }
 
 bool RenderBlock::childrenPreventSelfCollapsing() const
