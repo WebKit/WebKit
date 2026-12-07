@@ -2696,10 +2696,12 @@ void NetworkResourceLoader::validateCacheEntry(WebCore::ResourceRequest&& reques
     LOADER_RELEASE_LOG("validateCacheEntry:");
     ASSERT(!m_networkLoad);
 
+    // After a cached redirect, revalidate the redirect target.
+    ResourceRequest revalidationRequest = originalRequest().url() == request.url() ? originalRequest() : WTF::move(request);
+    m_requestForCacheEntryValidation = revalidationRequest;
+
     // If the request is already conditional then the revalidation was not triggered by the disk cache
     // and we should not overwrite the existing conditional headers.
-    ResourceRequest revalidationRequest = protocolHostAndPortAreEqual(originalRequest().url(), request.url()) ? originalRequest() : WTF::move(request);
-    m_requestForCacheEntryValidation = revalidationRequest;
     if (!revalidationRequest.isConditional()) {
         String eTag = entry->response().httpHeaderField(HTTPHeaderName::ETag);
         String lastModified = entry->response().httpHeaderField(HTTPHeaderName::LastModified);
@@ -2723,7 +2725,10 @@ void NetworkResourceLoader::dispatchWillSendRequestForCacheEntry(ResourceRequest
     LOG(NetworkCache, "(NetworkProcess) Executing cached redirect");
 
     m_isWaitingContinueWillSendRequestForCachedRedirect = true;
-    willSendRedirectedRequest(WTF::move(request), ResourceRequest { *entry->redirectRequest() }, ResourceResponse { entry->response() }, [](auto) { });
+    // Like a redirect from the network, this carries the request's conditional headers, not those of the load that stored it.
+    ResourceRequest redirectRequest { *entry->redirectRequest() };
+    redirectRequest.setConditionalHeadersFrom(request);
+    willSendRedirectedRequest(WTF::move(request), WTF::move(redirectRequest), ResourceResponse { entry->response() }, [](auto) { });
 }
 
 IPC::Connection* NetworkResourceLoader::messageSenderConnection() const

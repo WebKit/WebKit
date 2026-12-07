@@ -250,6 +250,7 @@ public:
 
     WEBCORE_EXPORT bool isConditional() const;
     WEBCORE_EXPORT void makeUnconditional();
+    WEBCORE_EXPORT void setConditionalHeadersFrom(const ResourceRequestBase&);
 
     // Whether this request should be hidden from the Inspector.
     bool hiddenFromInspector() const { return m_hiddenFromInspector; }

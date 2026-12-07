@@ -1,0 +1,3 @@
+
+PASS A cached same-origin redirect's target is revalidated against the target
+

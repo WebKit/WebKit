@@ -820,6 +820,21 @@ void ResourceRequestBase::makeUnconditional()
         m_requestData.m_httpHeaderFields.remove(headerName);
 }
 
+void ResourceRequestBase::setConditionalHeadersFrom(const ResourceRequestBase& request)
+{
+    updateResourceRequest();
+
+    for (auto headerName : conditionalHeaderNames) {
+        auto value = request.httpHeaderField(headerName);
+        if (value.isNull())
+            m_requestData.m_httpHeaderFields.remove(headerName);
+        else
+            m_requestData.m_httpHeaderFields.set(headerName, value);
+    }
+
+    m_platformRequestUpdated = false;
+}
+
 double ResourceRequestBase::defaultTimeoutInterval()
 {
     return s_defaultTimeoutInterval;
