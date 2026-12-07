@@ -428,6 +428,7 @@ public:
     NODELETE void clearOverridingBorderBoxLogicalHeight();
     NODELETE void clearOverridingBorderBoxLogicalWidth();
     NODELETE void clearOverridingSize();
+    void updateGridPositionAfterStyleChange(const Style::ComputedStyle&, const Style::ComputedStyle* oldStyle);
 
     // Grid item's containing block is not the grid container, but the grid area, for which we don't have a renderer.
     using GridAreaSize = std::optional<LayoutUnit>;
@@ -684,7 +685,6 @@ private:
 
     void updateShapeOutsideInfoAfterStyleChange(const Style::ComputedStyle&, const Style::ComputedStyle* oldStyle, Style::Difference);
 
-    void updateGridPositionAfterStyleChange(const Style::ComputedStyle&, const Style::ComputedStyle* oldStyle);
     void updateControlPartAfterStyleChange();
     ControlPart* controlPart() const;
 

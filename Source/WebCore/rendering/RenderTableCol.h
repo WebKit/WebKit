@@ -42,6 +42,7 @@ public:
     RenderTableCol(Element&, UniqueRef<Style::ComputedStyle>&&);
     RenderTableCol(Document&, UniqueRef<Style::ComputedStyle>&&);
     virtual ~RenderTableCol();
+    NODELETE RenderTable* table() const;
 
     NODELETE void clearContentLogicalWidthsInvalidation();
 
@@ -87,9 +88,7 @@ private:
 
     void imageChanged(const Style::Image&, const IntRect* = nullptr) override;
 
-    void styleDidChange(Style::Difference, const Style::ComputedStyle* oldStyle) override;
 
-    NODELETE RenderTable* table() const;
 
     unsigned m_span { 1 };
 };

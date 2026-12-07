@@ -148,7 +148,6 @@ private:
     void setSpans(unsigned colSpan, unsigned rowSpan);
     void setHasNowrapAttribute(bool);
 
-    void styleDidChange(Style::Difference, const Style::ComputedStyle* oldStyle) override;
     std::pair<LayoutUnit, LayoutUnit> computeIntrinsicLogicalWidthContributions() override;
     void constrainIntrinsicLogicalWidthContributionsByMinMax(LayoutUnit& minContentLogicalWidthContribution, LayoutUnit& maxContentLogicalWidthContribution) const final;
 
