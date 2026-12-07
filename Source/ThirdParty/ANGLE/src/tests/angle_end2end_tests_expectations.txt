@@ -2758,6 +2758,8 @@
 42266907 WGPU : DebugMarkerTest.Rendering/* = SKIP
 42266907 WGPU : DepthStencilFormatsTest.DepthBuffer16/* = SKIP
 42266907 WGPU : DepthStencilTest.StencilOnlyEmulatedWithPacked/* = SKIP
+42266907 WGPU : DeviceCapabilitiesTest.ExtensionsOfKnownDevice/* = SKIP
+42266907 WGPU : DeviceCapabilitiesTest.LimitsOfKnownDevice/* = SKIP
 42267100 AST WGPU : GLSLTest.MaxVaryingVec4_TwoBuiltins/* = SKIP
 42267100 AST WGPU : GLSLTest.MaxVaryingVec4_ThreeBuiltins/* = SKIP
 42267100 WGPU : GLSLTest.MaxVaryingVec3Array/* = SKIP
@@ -2857,6 +2859,7 @@
 42266907 WGPU : UnpackAlignmentTest.Alignment8LUByte/* = SKIP
 42266907 WGPU : VertexAttributeCachingTest.BufferMulticaching/* = SKIP
 42266907 WGPU : VertexAttributeCachingTest.BufferMulticachingWithOneUnchangedAttrib/* = SKIP
+42266907 WGPU : VertexAttributeTest.AliasingVectorAttribLocations/* = SKIP
 42266907 WGPU : VertexAttributeTest.AliasingVectorAttribLocationsDifferingPrecisions/* = SKIP
 42266907 WGPU : VertexAttributeTest.DisabledAttribArrays/* = SKIP
 42266907 WGPU : VertexAttributeTest.DisabledAttribUpdates/* = SKIP

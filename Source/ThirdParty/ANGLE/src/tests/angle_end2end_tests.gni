@@ -77,6 +77,7 @@ angle_end2end_tests_sources = [
   "gl_tests/DepthStencilFormatsTest.cpp",
   "gl_tests/DepthStencilTest.cpp",
   "gl_tests/DepthWriteTest.cpp",
+  "gl_tests/DeviceCapabilitiesTest.cpp",
   "gl_tests/DifferentStencilMasksTest.cpp",
   "gl_tests/DiscardFramebufferEXTTest.cpp",
   "gl_tests/DrawBaseVertexBaseInstanceTest.cpp",

@@ -164,6 +164,7 @@ set(angle_end2end_tests_sources
     "src/tests/gl_tests/DepthStencilFormatsTest.cpp"
     "src/tests/gl_tests/DepthStencilTest.cpp"
     "src/tests/gl_tests/DepthWriteTest.cpp"
+    "src/tests/gl_tests/DeviceCapabilitiesTest.cpp"
     "src/tests/gl_tests/DifferentStencilMasksTest.cpp"
     "src/tests/gl_tests/DiscardFramebufferEXTTest.cpp"
     "src/tests/gl_tests/DrawBaseVertexBaseInstanceTest.cpp"
