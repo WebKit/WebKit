@@ -2487,9 +2487,6 @@ imported/w3c/web-platform-tests/css/filter-effects/backdrop-filter-plus-filter-2
 # rdar://177432726 ([macOS 27] fast/mediastream/stream-switch.html is a flaky text failure)
 [ Tahoe+ ] fast/mediastream/stream-switch.html [ Pass Failure Crash ]
 
-# rdar://179279626 ([macOS 26.x and later] http/tests/inspector/target/pause-on-inline-debugger-statement.html is a flaky Crash Timeout)
-[ Tahoe+ ] http/tests/inspector/target/pause-on-inline-debugger-statement.html [ Pass Crash Timeout ]
-
 # rdar://184139090 ([macOS 27] fast/mediastream/mediastreamtrack-video-frameRate-clone-increasing.html is a flaky test failure)
 [ Tahoe+ ] fast/mediastream/mediastreamtrack-video-frameRate-clone-increasing.html [ Pass Failure ]
 
