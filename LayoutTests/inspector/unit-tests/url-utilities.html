@@ -364,6 +364,7 @@ function test()
             testInvalid("data:");
             testInvalid("data:text/plain;test");
             testInvalid("data:text/plain;base64;test");
+            testInvalid("data:,%");
 
             testValid("data:,", {
                 mimeType: "text/plain",

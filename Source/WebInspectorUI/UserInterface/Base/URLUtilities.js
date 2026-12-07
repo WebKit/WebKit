@@ -93,7 +93,13 @@ function parseDataURL(url)
     let mimeType = match.groups.mime || "text/plain";
     let charset = match.groups.charset || "US-ASCII";
     let base64 = !!match.groups.base64;
-    let data = decodeURIComponent(match.groups.data);
+
+    let data;
+    try {
+        data = decodeURIComponent(match.groups.data);
+    } catch {
+        return null;
+    }
 
     return {scheme, mimeType, charset, base64, data};
 }

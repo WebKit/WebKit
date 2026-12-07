@@ -287,6 +287,9 @@ PASS: Should not be a data URL
 Test Invalid: data:text/plain;base64;test
 PASS: Should not be a data URL
 
+Test Invalid: data:,%
+PASS: Should not be a data URL
+
 Test Valid: data:,
 PASS: scheme should always be 'data'
 PASS: mimeType should be: 'text/plain'

@@ -96,6 +96,7 @@ export default [
                 "setTimeout": "readonly",
                 "SQLError": "writable",
                 "Text": "readonly",
+                "TextDecoder": "readonly",
                 "URL": "readonly",
                 "WebGL2RenderingContext": "readonly",
                 "WebGLRenderingContext": "readonly",
