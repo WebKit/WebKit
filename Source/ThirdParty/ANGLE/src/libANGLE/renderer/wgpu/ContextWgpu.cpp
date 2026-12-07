@@ -1880,8 +1880,8 @@ angle::Result ContextWgpu::handleDirtyDriverUniforms(DirtyBits::Iterator *dirtyB
 
     ASSERT(driverUniformBuffer.valid());
 
-    uint8_t *bufferData = driverUniformBuffer.getMapWritePointer(0, sizeof(DriverUniforms));
-    ANGLE_UNSAFE_TODO(memcpy(bufferData, &mDriverUniforms, sizeof(DriverUniforms)));
+    driverUniformBuffer.getMapWritePointer(0, sizeof(DriverUniforms))
+        .copy_from(angle::byte_span_from_ref(mDriverUniforms));
 
     ANGLE_TRY(driverUniformBuffer.unmap());
 

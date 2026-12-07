@@ -75,12 +75,12 @@ angle::Result ProgramExecutableWgpu::updateUniformsAndGetBindGroup(
 
         // Copy all of the CPU-side data into this buffer which will be visible to the GPU after it
         // is unmapped here on the CPU.
-        uint8_t *bufferData = defaultUniformBuffer.getMapWritePointer(0, requiredSpace);
+        angle::Span<uint8_t> bufferData = defaultUniformBuffer.getMapWritePointer(0, requiredSpace);
         for (gl::ShaderType shaderType : mExecutable->getLinkedShaderStages())
         {
             const angle::MemoryBuffer &uniformData = mDefaultUniformBlocks[shaderType]->uniformData;
-            ANGLE_UNSAFE_TODO(
-                memcpy(&bufferData[offsets[shaderType]], uniformData.data(), uniformData.size()));
+            bufferData.subspan(static_cast<size_t>(offsets[shaderType]), uniformData.size())
+                .copy_from(uniformData);
             mDefaultUniformBlocksDirty.reset(shaderType);
         }
         ANGLE_TRY(defaultUniformBuffer.unmap());
