@@ -77,6 +77,7 @@ void PrintContext::computePageRects(const FloatRect& printRect, float headerHeig
 
     Ref frame = *this->frame();
     m_pageRects.clear();
+    m_pageOrientations.clear();
     outPageHeight = 0;
 
     if (!frame->document() || !frame->view() || !frame->document()->renderView())
@@ -101,7 +102,7 @@ void PrintContext::computePageRects(const FloatRect& printRect, float headerHeig
         return;
     }
 
-    computePageRectsWithPageSizeInternal(FloatSize(pageWidth / userScaleFactor, pageHeight / userScaleFactor), allowHorizontalTiling);
+    computePageRectsWithPageSizeInternal(FloatSize(pageWidth / userScaleFactor, pageHeight / userScaleFactor), allowHorizontalTiling, ReadPageOrientations::Yes);
 }
 
 FloatBoxExtent PrintContext::computedPageMargin(FloatSize pageBoxSize, const FloatBoxExtent& printMargin)
@@ -127,10 +128,11 @@ void PrintContext::computePageRectsWithPageSize(const FloatSize& pageSizeInPixel
 {
     RELEASE_LOG(Printing, "Computing page rects with page size and clearing existing page rects. Existing page rects size = %zu", m_pageRects.size());
     m_pageRects.clear();
+    m_pageOrientations.clear();
     computePageRectsWithPageSizeInternal(pageSizeInPixels, allowHorizontalTiling);
 }
 
-void PrintContext::computePageRectsWithPageSizeInternal(const FloatSize& pageSizeInPixels, bool allowInlineDirectionTiling)
+void PrintContext::computePageRectsWithPageSizeInternal(const FloatSize& pageSizeInPixels, bool allowInlineDirectionTiling, ReadPageOrientations readPageOrientations)
 {
     if (!frame())
         return;
@@ -178,8 +180,14 @@ void PrintContext::computePageRectsWithPageSizeInternal(const FloatSize& pageSiz
         inlineDirectionEnd = view->writingMode().isInlineTopToBottom() ? docRect.maxY() : docRect.y();
     }
 
+    // Read now so drawing does no style or layout work.
+    auto pageAreaLogicalSize = view->printedPageAreaLogicalSize();
+    bool pageRectsAreCSSPages = pageAreaLogicalSize && std::abs(pageAreaLogicalSize->height().toInt() - pageLogicalHeight) <= 1;
+    bool readsPageOrientations = readPageOrientations == ReadPageOrientations::Yes && pageRectsAreCSSPages && frame->settings().cssPageOrientationEnabled();
+
     unsigned pageCount = ceilf((float)docLogicalHeight / pageLogicalHeight);
     for (unsigned i = 0; i < pageCount; ++i) {
+        auto pageOrientation = readsPageOrientations ? protect(frame->document())->pageOrientation(i) : PageOrientation::Upright;
         int pageLogicalTop = blockDirectionEnd > blockDirectionStart ?
                                 blockDirectionStart + i * pageLogicalHeight : 
                                 blockDirectionStart - (i + 1) * pageLogicalHeight;
@@ -192,6 +200,8 @@ void PrintContext::computePageRectsWithPageSizeInternal(const FloatSize& pageSiz
                 if (!isHorizontal)
                     pageRect = pageRect.transposedRect();
                 m_pageRects.append(pageRect);
+                if (readsPageOrientations)
+                    m_pageOrientations.append(pageOrientation);
             }
         } else {
             int pageLogicalLeft = inlineDirectionEnd > inlineDirectionStart ? inlineDirectionStart : inlineDirectionStart - pageLogicalWidth;
@@ -199,6 +209,8 @@ void PrintContext::computePageRectsWithPageSizeInternal(const FloatSize& pageSiz
             if (!isHorizontal)
                 pageRect = pageRect.transposedRect();
             m_pageRects.append(pageRect);
+            if (readsPageOrientations)
+                m_pageOrientations.append(pageOrientation);
         }
     }
 
@@ -596,6 +608,13 @@ static ImageOrientation imageOrientation(PageOrientation pageOrientation)
     }
     ASSERT_NOT_REACHED();
     return ImageOrientation::Orientation::None;
+}
+
+ImageOrientation PrintContext::orientationForPage(size_t pageNumber) const
+{
+    if (pageNumber >= m_pageOrientations.size())
+        return ImageOrientation::Orientation::None;
+    return imageOrientation(m_pageOrientations[pageNumber]);
 }
 
 IntSize PrintContext::PrintBox::orientedPageSize(unsigned position) const

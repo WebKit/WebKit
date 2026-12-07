@@ -40,6 +40,7 @@ struct WebKit::PrintInfo {
 #if PLATFORM(COCOA)
     float minimumTopMargin;
     float minimumBottomMargin;
+    bool rotatesPagesForPageOrientation;
 #endif
 
 #if PLATFORM(GTK)

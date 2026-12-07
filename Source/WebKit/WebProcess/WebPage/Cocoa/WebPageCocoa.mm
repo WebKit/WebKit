@@ -116,6 +116,7 @@
 #import <WebCore/HandleUserInputEventResult.h>
 #import <WebCore/HitTestResult.h>
 #import <WebCore/Image.h>
+#import <WebCore/ImageOrientation.h>
 #import <WebCore/ImageOverlay.h>
 #import <WebCore/ImageUtilities.h>
 #import <WebCore/JSNode.h>
@@ -2045,7 +2046,7 @@ void WebPage::drawPagesToPDFImpl(FrameIdentifier frameID, const PrintInfo& print
             if (!m_printContext)
                 return;
 
-            drawPrintContextPagesToGraphicsContext(context, mediaBox, first, count);
+            drawPrintContextPagesToGraphicsContext(context, printInfo, mediaBox, first, count);
         }
         pdfPageData = buffer->takeData();
     }
@@ -2065,17 +2066,24 @@ FloatRect WebPage::printedPageMediaBox(const PrintInfo& printInfo)
     return mediaBox;
 }
 
-void WebPage::drawPrintContextPagesToGraphicsContext(GraphicsContext& context, const FloatRect& mediaBox, uint32_t first, uint32_t count)
+void WebPage::drawPrintContextPagesToGraphicsContext(GraphicsContext& context, const PrintInfo& printInfo, const FloatRect& mediaBox, uint32_t first, uint32_t count)
 {
     RefPtr printContext = m_printContext;
     for (uint32_t page = first; page < first + count; ++page) {
         if (page >= printContext->pageCount())
             break;
 
-        context.beginPage(mediaBox);
+        auto orientation = printInfo.rotatesPagesForPageOrientation ? printContext->orientationForPage(page) : ImageOrientation { };
+        auto pageMediaBox = mediaBox;
+        if (orientation.usesWidthAsHeight())
+            pageMediaBox.setSize(mediaBox.size().transposedSize());
+
+        context.beginPage(pageMediaBox);
 
         context.scale(FloatSize(1, -1));
-        context.translate(0, -mediaBox.height());
+        context.translate(0, -pageMediaBox.height());
+        if (orientation.usesWidthAsHeight())
+            context.concatCTM(orientation.transformFromDefault(pageMediaBox.size()));
         printContext->spoolPage(context, page, mediaBox.width());
 
         context.endPage();
@@ -2146,9 +2154,12 @@ void WebPage::drawPrintingPagesToSnapshot(RemoteSnapshotIdentifier snapshotIdent
     ASSERT(coreFrame->document()->printing());
 
     FloatRect mediaBox = printedPageMediaBox(printInfo);
+    auto initialClip = mediaBox;
+    if (printInfo.rotatesPagesForPageOrientation)
+        initialClip.unite({ { }, mediaBox.size().transposedSize() });
 
-    recordRemoteSnapshot(snapshotIdentifier, frameID, RemoteSnapshotRole::Root, RenderingMode::PDFDocument, mediaBox, { 1, 1 }, mediaBox.size(), MainRunLoopSuccessCallbackAggregator::create(WTF::move(completionHandler)), [&](GraphicsContext& context) {
-        drawPrintContextPagesToGraphicsContext(context, mediaBox, first, count);
+    recordRemoteSnapshot(snapshotIdentifier, frameID, RemoteSnapshotRole::Root, RenderingMode::PDFDocument, initialClip, { 1, 1 }, mediaBox.size(), MainRunLoopSuccessCallbackAggregator::create(WTF::move(completionHandler)), [&](GraphicsContext& context) {
+        drawPrintContextPagesToGraphicsContext(context, printInfo, mediaBox, first, count);
     });
 }
 

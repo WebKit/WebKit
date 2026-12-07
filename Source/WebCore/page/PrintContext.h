@@ -41,6 +41,7 @@ class IntRect;
 class LocalFrame;
 class Node;
 class RenderView;
+struct ImageOrientation;
 
 enum class PageOrientation : uint8_t;
 
@@ -71,6 +72,9 @@ public:
     WEBCORE_EXPORT FloatBoxExtent computedPageMargin(FloatSize pageBoxSize, const FloatBoxExtent& printMargin);
 
     WEBCORE_EXPORT float computeAutomaticScaleFactor(const FloatSize& availablePaperSize);
+
+    // How page-orientation turns the page at this index in pageRects().
+    WEBCORE_EXPORT ImageOrientation orientationForPage(size_t pageNumber) const;
 
     // Enter print mode, updating layout for new page size.
     // This function can be called multiple times to apply new print options without going back to screen mode.
@@ -113,7 +117,8 @@ public:
 private:
     explicit PrintContext(LocalFrame*);
 
-    void computePageRectsWithPageSizeInternal(const FloatSize& pageSizeInPixels, bool allowHorizontalTiling);
+    enum class ReadPageOrientations : bool { No, Yes };
+    void computePageRectsWithPageSizeInternal(const FloatSize& pageSizeInPixels, bool allowHorizontalTiling, ReadPageOrientations = ReadPageOrientations::No);
     bool beginAndComputePageRectsWithPageSize(LocalFrame&, const FloatSize& pageSizeInPixels);
     struct PrintBox {
         IntSize pageAreaSize;
@@ -131,6 +136,7 @@ private:
     void outputLinkedDestinations(GraphicsContext&, Document&, const IntRect& pageRect);
 
     Vector<IntRect> m_pageRects;
+    Vector<PageOrientation> m_pageOrientations;
     std::optional<PrintBox> m_cssPrintBox;
     std::unique_ptr<HashMap<String, Ref<Element>>> m_linkedDestinations;
     // Used to prevent misuses of begin() and end() (e.g., call end without begin).
