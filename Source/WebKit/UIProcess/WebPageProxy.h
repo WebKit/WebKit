@@ -1956,6 +1956,8 @@ public:
 #if HAVE(WINDOW_CAPTURE)
     RefPtr<TabCaptureWindow> tabCaptureWindow();
     void updateTabCaptureWindowSize();
+    void updateTabCaptureWindowCursor();
+    std::optional<WebCore::FloatPoint> tabCaptureWindowCursorLocationForTesting() const;
     void tabCaptureWindowStateDidChange();
 #endif
 
