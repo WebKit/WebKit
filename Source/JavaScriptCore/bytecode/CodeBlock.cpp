@@ -3176,7 +3176,7 @@ void CodeBlock::updatePredictionsConcurrently()
     updateAllArrayProfilePredictions();
 }
 
-bool CodeBlock::shouldOptimizeNowFromBaseline()
+bool CodeBlock::shouldOptimizeNowFromBaseline(BytecodeIndex bytecodeIndex)
 {
     dataLogLnIf(Options::verboseOSR(), "Considering optimizing ", *this, "...");
 
@@ -3219,25 +3219,31 @@ bool CodeBlock::shouldOptimizeNowFromBaseline()
 
 #if ENABLE(DFG_JIT)
     if (auto* jitCode = m_jitCode.get(); jitCode && JITCode::isBaselineCode(jitCode->jitType())) {
-        // If this CodeBlock is large enough, then there is a chance that some part of code is just a dead code.
-        // This can happen in a framework code since it is crafted as a generic function.
-        // In this case, we track whether the liveness / fullness rate changes from the previous sampling time,
-        // and if it is not changed, we say that we are reaching to the plateau and we do not expect that we will
-        // get more information with retrying. Thus we will start compiling it in DFG.
+        // Large functions are optimized once profile coverage stops growing, since the rest may not run
+        // soon. One that dispatches over many kinds of input can see one kind for a while, so larger ones
+        // must go longer without growth, except at a loop, where waiting only keeps the loop in Baseline.
         auto* baselineJITCode = static_cast<BaselineJITCode*>(jitCode);
         double previousLivenessRate = baselineJITCode->livenessRate();
         double previousFullnessRate = baselineJITCode->fullnessRate();
-        if (static_cast<unsigned>(m_optimizationDelayCounter) + 1 >= Options::minimumOptimizationDelay()) {
-            if (static_cast<int32_t>(this->bytecodeCost()) >= Options::valueProfileFillingRateMonitoringBytecodeCost()) {
-                if (previousLivenessRate && previousFullnessRate) {
-                    if (previousLivenessRate == livenessRate && previousFullnessRate == fullnessRate)
-                        return true;
-                }
-            }
+        if (previousLivenessRate && previousFullnessRate && previousLivenessRate == livenessRate && previousFullnessRate == fullnessRate)
+            baselineJITCode->noteCheckWithoutProfileGrowth();
+        else
+            baselineJITCode->resetChecksWithoutProfileGrowth();
+
+        int32_t bytecodeCost = static_cast<int32_t>(this->bytecodeCost());
+        if (static_cast<unsigned>(m_optimizationDelayCounter) + 1 >= Options::minimumOptimizationDelay()
+            && bytecodeCost >= Options::valueProfileFillingRateMonitoringBytecodeCost()) {
+            unsigned requiredChecks = 1;
+            if (int32_t highCost = Options::highCostBaselineProfilingFunctionBytecodeCost(); !bytecodeIndex.offset() && highCost > 0)
+                requiredChecks += bytecodeCost / highCost;
+            if (baselineJITCode->checksWithoutProfileGrowth() >= requiredChecks)
+                return true;
         }
         baselineJITCode->setLivenessRate(livenessRate);
         baselineJITCode->setFullnessRate(fullnessRate);
     }
+#else
+    UNUSED_PARAM(bytecodeIndex);
 #endif
 
     auto* codeBlock = this;
