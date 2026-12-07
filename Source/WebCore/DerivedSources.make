@@ -2024,6 +2024,7 @@ all : \
     HTMLEntityTable.cpp \
     HTMLNames.cpp \
     HTMLNames.h \
+    HTMLNames.swift \
     JSHTMLElementWrapperFactory.cpp \
     JSHTMLElementWrapperFactory.h \
     JSMathMLElementWrapperFactory.cpp \
@@ -2444,13 +2445,14 @@ HTML_TAG_FILES = \
     HTMLElementTypeHelpers.h \
     HTMLNames.cpp \
     HTMLNames.h \
+    HTMLNames.swift \
 #
 HTML_TAG_FILES_PATTERNS = $(call to-pattern, $(HTML_TAG_FILES))
 
 all : $(HTML_TAG_FILES)
 
 $(HTML_TAG_FILES_PATTERNS) : $(WebCore)/dom/make_names.pl $(WebCore)/bindings/scripts/Hasher.pm $(WebCore)/bindings/scripts/StaticString.pm $(WebCore)/html/HTMLTagNames.in $(WebCore)/html/HTMLAttributeNames.in $(FEATURE_AND_PLATFORM_FLAGS_RESPONSE_FILE)
-	$(PERL) $< --elements $(WebCore)/html/HTMLTagNames.in --attrs $(WebCore)/html/HTMLAttributeNames.in --factory --wrapperFactory
+	$(PERL) $< --elements $(WebCore)/html/HTMLTagNames.in --attrs $(WebCore)/html/HTMLAttributeNames.in --factory --wrapperFactory --swift
 
 XML_NS_NAMES_FILES = XMLNSNames.cpp XMLNSNames.h
 XML_NS_NAMES_FILES_PATTERNS = $(call to-pattern, $(XML_NS_NAMES_FILES))

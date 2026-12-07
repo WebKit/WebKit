@@ -48,6 +48,7 @@ sub readAttrs($$);
 my $printFactory = 0;
 my $printEnum = "";
 my $printWrapperFactory = 0;
+my $printSwift = 0;
 my $fontNamesIn = "";
 my @elementsFiles = ();
 my @attrsFiles = ();
@@ -79,6 +80,7 @@ GetOptions(
     'factory' => \$printFactory,
     'outputDir=s' => \$outputDir,
     'wrapperFactory' => \$printWrapperFactory,
+    'swift' => \$printSwift,
     'fonts=s' => \$fontNamesIn,
     'enum=s' => \$printEnum
 );
@@ -197,6 +199,7 @@ if ($printEnum eq "") {
 
     printNamesHeaderFile("$namesBasePath.h");
     printNamesCppFile("$namesBasePath.cpp");
+    printNamesSwiftFile("$namesBasePath.swift") if $printSwift;
     printTypeHelpersHeaderFile("$typeHelpersBasePath.h");
 }
 
@@ -1570,6 +1573,63 @@ END
     }
 
     print F "}\n\n} }\n\n";
+    close F;
+}
+
+sub printNamesSwiftFile
+{
+    my $swiftPath = shift;
+    my $F;
+    open F, ">$swiftPath";
+
+    printLicenseHeader($F);
+
+    my $namespace = $parameters{namespace};
+    my $tagsNamespaceURI = $parameters{elementsNullNamespace} ? "" : $parameters{namespaceURI};
+    my $attrsNamespaceURI = $parameters{attrsNullNamespace} ? "" : $parameters{namespaceURI};
+
+    print F <<END;
+import WebCore_Private
+import wtf
+
+/// The names in `${namespace}Names`, for Swift.
+///
+/// Swift can't import the C++ names, which are `LazyNeverDestroyed`, so this adds Swift ones to the C++ namespace.
+/// `QualifiedName` looks names up in a cache, so each is the same name as its C++ counterpart. A `QualifiedName` isn't
+/// `Sendable`, so these are `nonisolated(unsafe)`, and reading one is unsafe: copying a `QualifiedName` changes a
+/// reference count that isn't atomic, so only the main thread may use these.
+extension WebCore.${namespace}Names {
+END
+
+    if (keys %allElements) {
+        print F "    // Tags\n";
+        for my $elementKey (sort keys %allElements) {
+            my $localName = $allElements{$elementKey}{localName};
+            die "Can't write \"$localName\" as a Swift string literal" if $localName =~ /["\\]/;
+            print F "    nonisolated(unsafe) static let $allElements{$elementKey}{identifier}Tag = qualifiedName(\"$localName\", namespaceURI: \"$tagsNamespaceURI\")\n";
+        }
+    }
+
+    if (keys %allAttrs) {
+        print F "\n" if keys %allElements;
+        print F "    // Attributes\n";
+        for my $attrKey (sort keys %allAttrs) {
+            my $localName = $allAttrs{$attrKey}{localName};
+            die "Can't write \"$localName\" as a Swift string literal" if $localName =~ /["\\]/;
+            print F "    nonisolated(unsafe) static let $allAttrs{$attrKey}{identifier}Attr = qualifiedName(\"$localName\", namespaceURI: \"$attrsNamespaceURI\")\n";
+        }
+    }
+
+    print F <<END;
+}
+
+/// Makes a name the way `${namespace}Names::init()` does: with no prefix, and a null namespace for an empty `namespaceURI`.
+private func qualifiedName(_ localName: Swift.String, namespaceURI: Swift.String) -> WebCore.QualifiedName {
+    let namespaceAtom = namespaceURI.isEmpty ? WTF.AtomString() : WTF.AtomString(WTF.String(namespaceURI))
+    return WebCore.QualifiedName(WTF.AtomString(), WTF.AtomString(WTF.String(localName)), namespaceAtom)
+}
+END
+
     close F;
 }
 

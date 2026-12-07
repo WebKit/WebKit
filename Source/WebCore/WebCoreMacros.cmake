@@ -292,6 +292,11 @@ function(GENERATE_DOM_NAMES _namespace _attrs)
         set(_outputfiles "${_outputfiles}" ${WebCore_DERIVED_SOURCES_DIR}/${_namespace}ElementFactory.cpp ${WebCore_DERIVED_SOURCES_DIR}/${_namespace}ElementFactory.h ${WebCore_DERIVED_SOURCES_DIR}/${_namespace}ElementTypeHelpers.h ${WebCore_DERIVED_SOURCES_DIR}/JS${_namespace}ElementWrapperFactory.cpp ${WebCore_DERIVED_SOURCES_DIR}/JS${_namespace}ElementWrapperFactory.h)
     endif ()
 
+    if (_namespace IN_LIST WebCore_SWIFT_DOM_NAMES)
+        list(APPEND _arguments --swift)
+        list(APPEND _outputfiles ${WebCore_DERIVED_SOURCES_DIR}/${_namespace}Names.swift)
+    endif ()
+
     add_custom_command(
         OUTPUT  ${_outputfiles}
         DEPENDS ${NAMES_GENERATOR} ${SCRIPTS_BINDINGS} ${_attrs} ${_elements}
