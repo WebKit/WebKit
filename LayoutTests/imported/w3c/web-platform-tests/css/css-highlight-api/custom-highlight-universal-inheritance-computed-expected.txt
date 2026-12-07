@@ -1,0 +1,4 @@
+
+PASS Registered highlight inherits from the universal parent highlight
+PASS Registered highlight inherits from the named parent highlight
+

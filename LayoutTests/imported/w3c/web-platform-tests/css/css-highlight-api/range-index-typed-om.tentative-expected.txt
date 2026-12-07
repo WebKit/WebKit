@@ -1,0 +1,6 @@
+
+PASS CSSNumericValue.parse(calc(100ms * range-index())) rejects an unsupported index function
+FAIL CSSStyleValue.parse(animation-delay, calc(100ms * range-index())) preserves an unsupported value calc(100ms * range-index()) cannot be parsed.
+PASS CSSNumericValue.parse(calc(100ms * (-1 + range-index()))) rejects an unsupported index function
+FAIL CSSStyleValue.parse(animation-delay, calc(100ms * (-1 + range-index()))) preserves an unsupported value calc(100ms * (-1 + range-index())) cannot be parsed.
+

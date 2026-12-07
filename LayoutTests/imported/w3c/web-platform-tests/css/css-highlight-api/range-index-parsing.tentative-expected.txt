@@ -1,0 +1,12 @@
+
+FAIL e.style['animation-delay'] = "calc(100ms * range-index())" should set the property value assert_not_equals: property should be set got disallowed value ""
+FAIL e.style['animation-delay'] = "calc(100ms * RANGE-INDEX( /**/ ))" should set the property value assert_not_equals: property should be set got disallowed value ""
+FAIL e.style['animation-delay'] = "calc(100ms * (-1 + range-index()))" should set the property value assert_not_equals: property should be set got disallowed value ""
+PASS e.style['animation-delay'] = "calc(100ms * range-index(1))" should not set the property value
+PASS e.style['animation-delay'] = "calc(100ms * range-index(foo))" should not set the property value
+PASS e.style['animation-delay'] = "calc(100ms * range-index(,))" should not set the property value
+PASS e.style['animation-delay'] = "calc(100ms * range-index(range-index()))" should not set the property value
+PASS e.style['animation-delay'] = "calc(100ms * range-index(1, 2))" should not set the property value
+PASS e.style['animation-delay'] = "range-index()" should not set the property value
+PASS e.style['animation-delay'] = "calc(range-index() + 100ms)" should not set the property value
+

@@ -1,0 +1,10 @@
+Explicit opacity
+Omitted opacity
+Explicit opacity 1
+
+PASS Explicit auto opacity on an element computes to 1
+PASS Omitted opacity on an element computes to 1
+FAIL Explicit auto opacity on a highlight computes to auto assert_equals: expected "auto" but got "1"
+FAIL Omitted author opacity on a highlight computes to auto assert_equals: expected "auto" but got "1"
+PASS Explicit opacity 1 on a highlight computes to 1
+
