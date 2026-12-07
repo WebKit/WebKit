@@ -92,26 +92,32 @@ void WebParentalControlsURLFilter::isURLAllowedImpl(WebCore::IsMainFrameLoad isM
         }
 
         RetainPtr filter = ensureWebContentFilter();
+
+        auto evaluationCompletionBlock = makeBlockPtr([completionHandler = WTF::move(completionHandler)](BOOL shouldBlock, NSData *replacementData) mutable {
+            // Make sure we don't crash even if [BEWebContentFilter evaluateURL:completionHandler:] calls its
+            // completion handler more than once (which seems to happen in practice).
+            if (!completionHandler)
+                return;
+
+            // BEWebContentFilter calls its completion handler on an intermediary queue, but callers of
+            // isURLAllowedImpl() expect the result on workQueueSingleton().
+            workQueueSingleton().dispatch([completionHandler = WTF::move(completionHandler), isAllowed = !shouldBlock, replacementData = RetainPtr { replacementData }] mutable {
+                completionHandler(isAllowed, replacementData.get());
+            });
+        });
+
 #if HAVE(WEBCONTENTRESTRICTIONS_TRANSITIVE_TRUST)
 #if __has_include(<WebKitAdditions/BEKAdditions.h>)
         if (WebCore::DeprecatedGlobalSettings::webContentRestrictionsTransitiveTrustEnabled()) {
             BOOL isMainFrameForEvaluation = (isMainFrame == WebCore::IsMainFrameLoad::Yes);
             if ([filter respondsToSelector:@selector(evaluateURL:mainFrameURL:isMainFrame:completionHandler:)]) {
-                [filter evaluateURL:url.createNSURL() mainFrameURL:mainDocumentURL.createNSURL() isMainFrame:isMainFrameForEvaluation completionHandler:makeBlockPtr([completionHandler = WTF::move(completionHandler)](BOOL shouldBlock, NSData *replacementData) mutable {
-                    if (completionHandler)
-                        completionHandler(!shouldBlock, replacementData);
-                }).get()];
+                [filter evaluateURL:url.createNSURL() mainFrameURL:mainDocumentURL.createNSURL() isMainFrame:isMainFrameForEvaluation completionHandler:evaluationCompletionBlock.get()];
                 return;
             }
         }
 #endif
 #endif
-        [filter evaluateURL:url.createNSURL() completionHandler:makeBlockPtr([completionHandler = WTF::move(completionHandler)](BOOL shouldBlock, NSData *replacementData) mutable {
-            // Make sure we don't crash even if [BEWebContentFilter evaluateURL:completionHandler:] calls its
-            // completion handler more than once (which seems to happen in practice).
-            if (completionHandler)
-                completionHandler(!shouldBlock, replacementData);
-        }).get()];
+        [filter evaluateURL:url.createNSURL() completionHandler:evaluationCompletionBlock.get()];
     });
 }
 
