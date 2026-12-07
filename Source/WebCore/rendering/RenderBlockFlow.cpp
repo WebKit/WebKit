@@ -2782,12 +2782,15 @@ void RenderBlockFlow::styleDidChange(Style::Difference diff, const Style::Comput
 
 void RenderBlockFlow::updateStylesForColumnChildren(const Style::ComputedStyle* oldStyle)
 {
-    auto columnsNeedLayout = oldStyle && (oldStyle->columnCount() != style().columnCount() || oldStyle->columnWidth() != style().columnWidth()); 
-    for (CheckedPtr child = firstChildBox(); child && (child->isRenderFragmentedFlow() || child->isRenderMultiColumnSet()); child = child->nextSiblingBox()) {
-        child->setStyle(Style::ComputedStyle::createAnonymousStyleWithDisplay(protect(style()), Style::DisplayType::BlockFlow));
-        if (columnsNeedLayout)
-            child->setNeedsLayoutAndInvalidateContentLogicalWidths();
-    }
+    CheckedPtr fragmentedFlow = multiColumnFlow();
+    if (!fragmentedFlow)
+        return;
+    fragmentedFlow->setStyle(Style::ComputedStyle::createAnonymousStyleWithDisplay(protect(style()), Style::DisplayType::BlockFlow));
+    if (!oldStyle || (oldStyle->columnCount() == style().columnCount() && oldStyle->columnWidth() == style().columnWidth()))
+        return;
+    fragmentedFlow->setNeedsLayoutAndInvalidateContentLogicalWidths();
+    for (CheckedPtr columnSet = fragmentedFlow->firstMultiColumnSet(); columnSet; columnSet = columnSet->nextSiblingMultiColumnSet())
+        columnSet->setNeedsLayoutAndInvalidateContentLogicalWidths();
 }
 
 void RenderBlockFlow::styleWillChange(Style::Difference diff, const Style::ComputedStyle& newStyle)
