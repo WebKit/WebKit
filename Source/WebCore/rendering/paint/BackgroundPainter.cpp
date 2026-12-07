@@ -77,7 +77,7 @@ static void paintMaskForTextFillBox(RenderBoxModelObject& renderer, GraphicsCont
         for (auto& box : inlineBox->leafDescendants()) {
             if (!box.isText())
                 continue;
-            TextBoxPainter { box.inlineContent(), box.displayBox(), protect(box.displayBox().style()), maskInfo, paintOffset }.paint();
+            TextBoxPainter { protect(box.inlineContent()), box.displayBox(), protect(box.displayBox().style()), maskInfo, paintOffset }.paint();
         }
         return;
     }

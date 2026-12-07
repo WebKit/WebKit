@@ -39,6 +39,8 @@ InlineContent::InlineContent(const RenderBlockFlow& formattingContextRoot)
 {
 }
 
+InlineContent::~InlineContent() = default;
+
 bool InlineContent::hasContentfulInFlowBox() const
 {
     ASSERT(m_displayContent.boxes.isEmpty() || m_displayContent.boxes[0].isRootInlineBox());

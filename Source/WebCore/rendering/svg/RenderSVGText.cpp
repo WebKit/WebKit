@@ -550,7 +550,7 @@ void RenderSVGText::paintInlineChildren(PaintInfo& paintInfo, const LayoutPoint&
     if (hasSelection && shouldPaintSelectionHighlight) {
         for (auto& box : boxes) {
             if (auto* textBox = dynamicDowncast<InlineIterator::SVGTextBox>(box)) {
-                SVGTextBoxPainter painter(textBox->inlineContent(), textBox->boxIndex(), paintInfo, paintOffset);
+                SVGTextBoxPainter painter(protect(textBox->inlineContent()), textBox->boxIndex(), paintInfo, paintOffset);
                 painter.paintSelectionBackground();
             }
         }
@@ -563,7 +563,7 @@ void RenderSVGText::paintInlineChildren(PaintInfo& paintInfo, const LayoutPoint&
             contextStack.removeLast();
 
         if (box->isSVGText()) {
-            SVGTextBoxPainter painter(box->inlineContent(), box->boxIndex(), paintInfo, paintOffset);
+            SVGTextBoxPainter painter(protect(box->inlineContent()), box->boxIndex(), paintInfo, paintOffset);
             painter.paint();
         } else {
             CheckedPtr renderer = dynamicDowncast<RenderElement>(box->renderer());
