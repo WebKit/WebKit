@@ -1358,32 +1358,34 @@ Result<void> TypeChecker::visit(AST::SwitchStatement& statement)
         TYPE_ERROR(statement.value().span(), "switch selector must be of type i32 or u32"_s);
 
     // https://www.w3.org/TR/WGSL/#switch-statement
-    // No two case selectors in a switch may have the same value. A switch has few enough clauses
+    // The expressions in the case_selectors must be const-expressions, and no two case
+    // selectors in a switch may have the same value. A switch has few enough clauses
     // that a linear scan is cheaper than building a hash table.
     Vector<int64_t> selectorValues;
     const auto& visitClause = [&](AST::SwitchClause& clause) -> Result<void> {
         for (auto& selector : clause.selectors) {
-            UNWRAP(selectorType, infer(selector, Evaluation::Runtime));
-            if (auto& constantValue = selector.constantValue(); constantValue.has_value()) {
-                auto value = constantValue->integerValue();
-                if (selectorValues.contains(value)) [[unlikely]]
-                    TYPE_ERROR(selector.span(), "the case selector value '"_s, String::number(value), "' appears more than once in the switch statement"_s);
-                selectorValues.append(value);
-            }
+            UNWRAP(selectorType, infer(selector, Evaluation::Constant));
+            if (!satisfies(selectorType, Constraints::ConcreteInteger)) [[unlikely]]
+                TYPE_ERROR(selector.span(), "case selector must be of type i32 or u32"_s);
             if (unify(valueType, selectorType)) {
                 // If the selectorType can satisfy the value type, we're good to go.
                 // e.g. valueType is i32 or u32 and the selector is a literal of type AbstractInt
-                continue;
-            }
-            if (unify(selectorType, valueType)) {
+            } else if (unify(selectorType, valueType)) {
                 // If the opposite is true, we have to promote valueType
                 // e.g. valueType is a constant of type AbstractInt and the selector has type i32 or u32
                 valueType = selectorType;
-                continue;
+            } else {
+                // Otherwise, the types are incompatible, and we have an error
+                // e.g. valueType has type u32 the selector has type i32
+                TYPE_ERROR(selector.span(), "the case selector values must have the same type as the selector expression: the selector expression has type '"_s, *valueType, "' and case selector has type '"_s, *selectorType, '\'');
             }
-            // Otherwise, the types are incompatible, and we have an error
-            // e.g. valueType has type u32 the selector has type i32
-            TYPE_ERROR(selector.span(), "the case selector values must have the same type as the selector expression: the selector expression has type '"_s, *valueType, "' and case selector has type '"_s, *selectorType, '\'');
+            auto& constantValue = selector.constantValue();
+            if (!constantValue.has_value()) [[unlikely]]
+                TYPE_ERROR(selector.span(), "case selector must be a const-expression"_s);
+            auto value = constantValue->integerValue();
+            if (selectorValues.contains(value)) [[unlikely]]
+                TYPE_ERROR(selector.span(), "the case selector value '"_s, String::number(value), "' appears more than once in the switch statement"_s);
+            selectorValues.append(value);
         }
         CHECK(visit(clause.body));
 

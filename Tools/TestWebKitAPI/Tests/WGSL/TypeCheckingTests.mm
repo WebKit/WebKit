@@ -904,6 +904,86 @@ TEST(WGSLTypeCheckingTests, Switch)
         "    case default,: { }"
         "}"_s),
         "switch selector must be of type i32 or u32"_s);
+
+    expectTypeError(
+        "var<private> c: i32 = 2;"
+        "@compute @workgroup_size(1) fn main() {"
+        "    let x: i32 = 1;"
+        "    switch x {"
+        "        case c: { }"
+        "        default: { }"
+        "    }"
+        "}"_s,
+        "cannot use runtime value in constant expression"_s);
+
+    expectTypeError(fn(
+        "var c: i32 = 2;"
+        "switch 1i {"
+        "    case c: { }"
+        "    default: { }"
+        "}"_s),
+        "cannot use runtime value in constant expression"_s);
+
+    expectTypeError(fn(
+        "let c: i32 = 2;"
+        "switch 1i {"
+        "    case c: { }"
+        "    default: { }"
+        "}"_s),
+        "cannot use runtime value in constant expression"_s);
+
+    expectTypeError(
+        "override c: i32 = 2;"
+        "@compute @workgroup_size(1) fn main() {"
+        "    switch 1i {"
+        "        case c: { }"
+        "        default: { }"
+        "    }"
+        "}"_s,
+        "cannot use override value in constant expression"_s);
+
+    expectTypeError(
+        "fn helper() -> i32 { return 2; }"
+        "@compute @workgroup_size(1) fn main() {"
+        "    switch 1i {"
+        "        case helper(): { }"
+        "        default: { }"
+        "    }"
+        "}"_s,
+        "cannot call function from constant context"_s);
+
+    expectTypeError(
+        "var<private> c: i32 = 2;"
+        "@compute @workgroup_size(1) fn main() {"
+        "    switch 1i {"
+        "        case c, default: { }"
+        "    }"
+        "}"_s,
+        "cannot use runtime value in constant expression"_s);
+
+    expectTypeError(fn(
+        "switch 1 {"
+        "    case 1.0: { }"
+        "    default: { }"
+        "}"_s),
+        "case selector must be of type i32 or u32"_s);
+
+    expectTypeError(fn(
+        "switch 1 {"
+        "    case true: { }"
+        "    default: { }"
+        "}"_s),
+        "case selector must be of type i32 or u32"_s);
+
+    expectNoError(
+        "const c: i32 = 2;"
+        "@compute @workgroup_size(1) fn main() {"
+        "    let x: i32 = 1;"
+        "    switch x {"
+        "        case c, 1 + 2, max(4, 5): { }"
+        "        default: { }"
+        "    }"
+        "}"_s);
 }
 
 TEST(WGSLTypeCheckingTests, TextureGather)

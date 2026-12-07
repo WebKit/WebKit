@@ -1,0 +1,159 @@
+<script src="../../resources/js-test.js"></script>
+<script>
+
+jsTestIsAsync = true;
+
+description("WGSL switch case selectors must be integer const-expressions (https://bugs.webkit.org/show_bug.cgi?id=334514).");
+
+const cases = [
+    {
+        name: "var<private> case selector",
+        code: `
+var<private> c: i32 = 2;
+
+@compute @workgroup_size(1)
+fn main() {
+    let x: i32 = 1;
+    switch x {
+        case c: {}
+        default: {}
+    }
+}
+`,
+        shouldCompile: false,
+    },
+    {
+        name: "var<function> case selector",
+        code: `
+@compute @workgroup_size(1)
+fn main() {
+    var c: i32 = 2;
+    let x: i32 = 1;
+    switch x {
+        case c: {}
+        default: {}
+    }
+}
+`,
+        shouldCompile: false,
+    },
+    {
+        name: "let case selector",
+        code: `
+@compute @workgroup_size(1)
+fn main() {
+    let c: i32 = 2;
+    let x: i32 = 1;
+    switch x {
+        case c: {}
+        default: {}
+    }
+}
+`,
+        shouldCompile: false,
+    },
+    {
+        name: "override case selector",
+        code: `
+override c: i32 = 2;
+
+@compute @workgroup_size(1)
+fn main() {
+    let x: i32 = 1;
+    switch x {
+        case c: {}
+        default: {}
+    }
+}
+`,
+        shouldCompile: false,
+    },
+    {
+        name: "function call case selector",
+        code: `
+fn helper() -> i32 { return 2; }
+
+@compute @workgroup_size(1)
+fn main() {
+    let x: i32 = 1;
+    switch x {
+        case helper(): {}
+        default: {}
+    }
+}
+`,
+        shouldCompile: false,
+    },
+    {
+        name: "var<private> case selector combined with default",
+        code: `
+var<private> c: i32 = 2;
+
+@compute @workgroup_size(1)
+fn main() {
+    let x: i32 = 1;
+    switch x {
+        case c, default: {}
+    }
+}
+`,
+        shouldCompile: false,
+    },
+    {
+        name: "float const-expression case selector",
+        code: `
+@compute @workgroup_size(1)
+fn main() {
+    switch 1 {
+        case 1.0: {}
+        default: {}
+    }
+}
+`,
+        shouldCompile: false,
+    },
+    {
+        name: "const-expression case selectors",
+        code: `
+const c: i32 = 2;
+
+@compute @workgroup_size(1)
+fn main() {
+    let x: i32 = 1;
+    switch x {
+        case c, 1 + 2, max(4, 5): {}
+        default: {}
+    }
+}
+`,
+        shouldCompile: true,
+    },
+];
+
+async function main() {
+    const adapter = await navigator.gpu.requestAdapter();
+    const device = await adapter.requestDevice();
+
+    for (const testCase of cases) {
+        device.pushErrorScope("validation");
+        const module = device.createShaderModule({ code: testCase.code });
+        const info = await module.getCompilationInfo();
+        const scopeError = await device.popErrorScope();
+        const errors = info.messages.filter(message => message.type === "error");
+        const compiled = errors.length === 0 && !scopeError;
+
+        if (compiled === testCase.shouldCompile)
+            testPassed(`${testCase.name}: ${testCase.shouldCompile ? "compiled" : "was rejected"}`);
+        else if (testCase.shouldCompile)
+            testFailed(`${testCase.name}: was rejected: ${errors.map(m => m.message).join(", ")}`);
+        else
+            testFailed(`${testCase.name}: compiled, but should have been rejected`);
+    }
+}
+
+main().catch(e => {
+    testFailed("Exception: " + e);
+}).finally(() => {
+    finishJSTest();
+});
+</script>
