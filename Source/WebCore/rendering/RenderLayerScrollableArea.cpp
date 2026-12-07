@@ -331,7 +331,9 @@ ScrollOffset RenderLayerScrollableArea::scrollToOffset(const ScrollOffset& scrol
         if (options.animated == ScrollIsAnimated::Yes && scrollAnimator().retargetRunningAnimation(snappedPosition, options.animationCurve))
             return snappedOffset;
         scrollAnimator().cancelAnimations();
-        stopAsyncAnimatedScroll();
+        // The scrolling tree retargets an animation running there when the new animated scroll reaches it.
+        if (options.animated == ScrollIsAnimated::No || clampedScrollOffset == this->scrollOffset())
+            stopAsyncAnimatedScroll();
     }
 
     if (clampedScrollOffset == this->scrollOffset())

@@ -1645,9 +1645,12 @@ static WebCore::FloatPoint constrainContentOffset(WebCore::FloatPoint contentOff
     CGPoint scrollViewContentOffset = [_scrollView contentOffset];
 
     if (!CGPointEqualToPoint(contentOffsetInScrollViewCoordinates, scrollViewContentOffset)) {
-        if (didInterruptAnimation || animated)
+        if (didInterruptAnimation || animated) {
+            // A running animation is replaced, not stopped, so that scrollend fires only once the new one has finished.
+            _isReplacingScrollAnimation = animated && [_scrollView _wk_isScrollAnimating];
             [_scrollView setContentOffset:contentOffsetInScrollViewCoordinates animated:animated];
-        else
+            _isReplacingScrollAnimation = NO;
+        } else
             [_scrollView setContentOffset:contentOffsetInScrollViewCoordinates];
 
         if (!animated)
@@ -2613,6 +2616,10 @@ static WebCore::FloatPoint constrainContentOffset(WebCore::FloatPoint contentOff
 
 - (void)scrollViewDidEndScrollingAnimation:(UIScrollView *)scrollView
 {
+    // Replacing a running scroll animation ends it, but scrolling goes on with the new animation.
+    if (_isReplacingScrollAnimation)
+        return;
+
     [self _didFinishScrolling:scrollView];
 }
 
