@@ -26,6 +26,7 @@
 #pragma once
 
 #include <WebCore/FrameIdentifier.h>
+#include <WebCore/IPAddressSpace.h>
 #include <WebCore/PageIdentifier.h>
 #include <WebCore/ProcessQualified.h>
 #include <WebCore/ScriptExecutionContextIdentifier.h>
@@ -58,6 +59,7 @@ struct ServiceWorkerClientData {
     uint64_t focusOrder { 0 };
     Vector<String> ancestorOrigins;
     std::optional<bool> globalPrivacyControlEnabled;
+    IPAddressSpace ipAddressSpace { IPAddressSpace::Public };
 
     WEBCORE_EXPORT ServiceWorkerClientData isolatedCopy() const &;
     WEBCORE_EXPORT ServiceWorkerClientData isolatedCopy() &&;
