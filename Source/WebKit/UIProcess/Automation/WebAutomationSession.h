@@ -40,6 +40,7 @@
 #include <JavaScriptCore/InspectorFrontendChannel.h>
 #include <WebCore/FrameIdentifier.h>
 #include <WebCore/NavigationIdentifier.h>
+#include <WebCore/ResourceLoaderIdentifier.h>
 #include <WebCore/SecurityOriginData.h>
 #include <WebCore/ShareableBitmap.h>
 #include <wtf/CheckedPtr.h>
@@ -77,6 +78,11 @@ struct InitiatorCallFrame;
 namespace WebCore {
 class IntPoint;
 class IntRect;
+class NetworkLoadMetrics;
+class ResourceError;
+class ResourceRequest;
+class ResourceResponse;
+enum class FetchOptionsDestination : uint8_t;
 
 struct Cookie;
 }
@@ -497,6 +503,10 @@ private:
 #if ENABLE(WEBDRIVER_BIDI)
     void logEntryAdded(IPC::Connection&, WebCore::FrameIdentifier, RealmIdentifier, JSC::MessageSource, JSC::MessageLevel, JSC::MessageType, const String& messageText, WallTime, std::optional<String>&& serializedConsoleArguments, Vector<Inspector::InitiatorCallFrame>&& stackFrames);
     void scriptRealmCreated(IPC::Connection&, WebCore::FrameIdentifier, RealmIdentifier, IPC::Untrusted<WebCore::SecurityOriginData>&&);
+    void networkRequestWillBeSent(IPC::Connection&, WebCore::FrameIdentifier, WebCore::ResourceLoaderIdentifier, WebCore::ResourceRequest&&, WebCore::ResourceResponse&& redirectResponse, std::optional<uint64_t> bodySize, WebCore::FetchOptionsDestination, String&& initiatorType, WallTime);
+    void networkResponseReceived(IPC::Connection&, WebCore::FrameIdentifier, WebCore::ResourceLoaderIdentifier, WebCore::ResourceResponse&&, WallTime);
+    void networkLoadFinished(IPC::Connection&, WebCore::FrameIdentifier, WebCore::ResourceLoaderIdentifier, WebCore::NetworkLoadMetrics&&, WallTime);
+    void networkLoadFailed(IPC::Connection&, WebCore::FrameIdentifier, WebCore::ResourceLoaderIdentifier, WebCore::ResourceError&&, WallTime);
     void scriptRealmDestroyed(IPC::Connection&, WebCore::FrameIdentifier, RealmIdentifier);
     void scriptDedicatedWorkerRealmCreated(IPC::Connection&, const String& workerIdentifier, WebCore::FrameIdentifier ownerFrameIdentifier, RealmIdentifier, RealmIdentifier ownerRealmIdentifier, IPC::Untrusted<WebCore::SecurityOriginData>&&);
     void scriptDedicatedWorkerRealmDestroyed(IPC::Connection&, const String& workerIdentifier, WebCore::FrameIdentifier ownerFrameIdentifier, RealmIdentifier, RealmIdentifier ownerRealmIdentifier);
@@ -580,6 +590,9 @@ private:
     // FIXME: <https://webkit.org/b/282980> The spec buffers log entries until a session subscribes, so that needs them
     // reported while any BiDi session is active.
     bool m_logEntriesEnabled { false };
+    // Whether WebProcesses report the loads of pages controlled by automation, which they do while a subscription
+    // includes a network event.
+    bool m_networkEventsEnabled { false };
 
     // A browsingContext.navigate or reload in flight: the id to report, filled in from the API::Navigation for a main frame or
     // from WebCore's first navigationStarted/fragmentNavigated report for a child frame, and whether WebCore reported

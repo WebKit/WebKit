@@ -28,9 +28,16 @@
 
 #if ENABLE(WEBDRIVER_BIDI)
 
+#include "BidiBrowserAgent.h"
+#include "BidiEventNames.h"
 #include "WebAutomationSession.h"
 #include "WebAutomationSessionMacros.h"
+#include "WebDriverBidiProcessor.h"
+#include "WebFrameProxy.h"
 #include "WebPageProxy.h"
+#include <WebCore/NetworkLoadMetrics.h>
+#include <WebCore/ResourceError.h>
+#include <WebCore/ResourceResponse.h>
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebKit {
@@ -39,6 +46,7 @@ using namespace Inspector;
 using CacheBehavior = Inspector::Protocol::BidiNetwork::CacheBehavior;
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(BidiNetworkAgent);
+WTF_MAKE_STRUCT_TZONE_ALLOCATED_IMPL(BidiNetworkAgent::RequestState);
 
 BidiNetworkAgent::BidiNetworkAgent(WebAutomationSession& session, BackendDispatcher& backendDispatcher)
     : m_session(session)
@@ -58,6 +66,7 @@ void BidiNetworkAgent::sessionWillEnd()
     // https://w3c.github.io/webdriver-bidi/#cleanup-remote-end-state
     m_defaultCacheBehavior = CacheBehavior::Default;
     m_cacheBehaviorsForBrowsingContexts.clear();
+    m_requests.clear();
 
     if (RefPtr session = m_session) {
         for (Ref page : session->pagesControlledByAutomation())
@@ -104,6 +113,253 @@ CommandResult<void> BidiNetworkAgent::setCacheBehavior(CacheBehavior cacheBehavi
         updateCacheBehavior(page);
     }
     return { };
+}
+
+// MARK: Network events.
+
+// https://fetch.spec.whatwg.org/#concept-request-destination
+static String destinationString(WebCore::FetchOptionsDestination destination)
+{
+    using Destination = WebCore::FetchOptionsDestination;
+    switch (destination) {
+    case Destination::EmptyString:
+    case Destination::CompressionDictionary:
+        return emptyString();
+    case Destination::Audio:
+        return "audio"_s;
+    case Destination::Audioworklet:
+        return "audioworklet"_s;
+    case Destination::Document:
+        return "document"_s;
+    case Destination::Embed:
+        return "embed"_s;
+    case Destination::Environmentmap:
+        return "environmentmap"_s;
+    case Destination::Font:
+        return "font"_s;
+    case Destination::Iframe:
+        return "iframe"_s;
+    case Destination::Image:
+        return "image"_s;
+    case Destination::Json:
+        return "json"_s;
+    case Destination::Manifest:
+        return "manifest"_s;
+    case Destination::Model:
+        return "model"_s;
+    case Destination::Object:
+        return "object"_s;
+    case Destination::Paintworklet:
+        return "paintworklet"_s;
+    case Destination::Report:
+        return "report"_s;
+    case Destination::Script:
+        return "script"_s;
+    case Destination::Serviceworker:
+        return "serviceworker"_s;
+    case Destination::Sharedworker:
+        return "sharedworker"_s;
+    case Destination::Speculationrules:
+        return "speculationrules"_s;
+    case Destination::Style:
+        return "style"_s;
+    case Destination::Text:
+        return "text"_s;
+    case Destination::Track:
+        return "track"_s;
+    case Destination::Video:
+        return "video"_s;
+    case Destination::Worker:
+        return "worker"_s;
+    case Destination::Xslt:
+        return "xslt"_s;
+    }
+    ASSERT_NOT_REACHED();
+    return emptyString();
+}
+
+// https://w3c.github.io/resource-timing/#dom-performanceresourcetiming-initiatortype
+// WebCore's initiator type of the load's cached resource, when it has one. Navigations of top-level browsing contexts
+// have no initiator type, and those of child browsing contexts have "iframe".
+static String initiatorTypeString(WebCore::FetchOptionsDestination destination, const String& initiatorType)
+{
+    using Destination = WebCore::FetchOptionsDestination;
+    if (destination == Destination::Document)
+        return nullString();
+    if (destination == Destination::Iframe)
+        return "iframe"_s;
+    if (initiatorType.isEmpty())
+        return "other"_s;
+    return initiatorType;
+}
+
+static double millisecondsSinceEpoch(WallTime time)
+{
+    // Protocol timestamps are integral milliseconds since the epoch (js-uint in the spec).
+    return std::trunc(time.secondsSinceEpoch().milliseconds());
+}
+
+BidiNetworkAgent::EventTarget BidiNetworkAgent::eventTargetForRequest(const RequestState& state) const
+{
+    EventTarget target { Inspector::NullTag { }, { }, { } };
+
+    RefPtr session = m_session;
+    RefPtr page = state.page;
+    if (!session || !page)
+        return target;
+
+    target.userContext = session->bidiProcessor().browserAgent().userContextForPage(*page);
+
+    RefPtr frame = WebFrameProxy::webFrame(state.frameID);
+    if (frame && frame->page() == page.get()) {
+        target.context = session->effectiveHandleForWebFrameProxy(*frame);
+        target.subscriptionScope = session->bidiSubscriptionScopeForFrame(*frame);
+        return target;
+    }
+
+    // The frame is gone, but its loads still belong to the page's top-level browsing context for subscriptions.
+    if (RefPtr mainFrame = page->mainFrame())
+        target.subscriptionScope = session->bidiSubscriptionScopeForFrame(*mainFrame);
+    return target;
+}
+
+Ref<Inspector::Protocol::BidiNetwork::RequestData> BidiNetworkAgent::buildRequestData(const RequestState& state) const
+{
+    // https://w3c.github.io/webdriver-bidi/#get-the-request-data
+    namespace NetworkProtocol = Inspector::Protocol::BidiNetwork;
+
+    auto headers = JSON::ArrayOf<NetworkProtocol::Header>::create();
+    // The request line, then each header line, then the blank line that ends the headers.
+    size_t headersSize = state.request.httpMethod().length() + 1 + state.request.url().string().length() + " HTTP/1.1\r\n"_s.length() + 2;
+    for (auto& header : state.request.httpHeaderFields()) {
+        headersSize += header.key.length() + 2 + header.value.length() + 2;
+        headers->addItem(NetworkProtocol::Header::create()
+            .setName(header.key)
+            .setValue(NetworkProtocol::BytesValue::create()
+                .setType(NetworkProtocol::BytesValueType::String)
+                .setValue(header.value)
+                .release())
+            .release());
+    }
+
+    // FIXME: Report the cookies sent with the request (webkit.org/b/288097). The Cookie header is added below the
+    // network process's view of the request.
+    auto cookies = JSON::ArrayOf<NetworkProtocol::Cookie>::create();
+
+    // https://w3c.github.io/webdriver-bidi/#type-network-FetchTimingInfo
+    // Times are reported in milliseconds since the epoch, with a time origin of 0, because the network process
+    // doesn't know the time origin of the global that made the request. A time of 0 is unknown.
+    auto requestTime = millisecondsSinceEpoch(state.requestTime);
+    auto timings = NetworkProtocol::FetchTimingInfo::create()
+        .setTimeOrigin(0)
+        .setRequestTime(requestTime)
+        .setRedirectStart(0)
+        .setRedirectEnd(0)
+        .setFetchStart(requestTime)
+        .setDnsStart(0)
+        .setDnsEnd(0)
+        .setConnectStart(0)
+        .setConnectEnd(0)
+        .setTlsStart(0)
+        .setRequestStart(0)
+        .setResponseStart(0)
+        .setResponseEnd(0)
+        .release();
+
+    auto requestData = NetworkProtocol::RequestData::create()
+        .setRequest(state.requestID)
+        .setUrl(state.request.url().string())
+        .setMethod(state.request.httpMethod())
+        .setHeaders(WTF::move(headers))
+        .setCookies(WTF::move(cookies))
+        .setHeadersSize(static_cast<int>(headersSize))
+        .setBodySizeIsNull()
+        .setDestination(destinationString(state.destination))
+        .setInitiatorTypeIsNull()
+        .setTimings(WTF::move(timings))
+        .release();
+
+    if (state.bodySize)
+        requestData->setBodySize(static_cast<int>(std::min<uint64_t>(*state.bodySize, std::numeric_limits<int>::max())));
+
+    if (auto initiatorType = initiatorTypeString(state.destination, state.initiatorType); !initiatorType.isNull())
+        requestData->setInitiatorType(initiatorType);
+
+    return requestData;
+}
+
+void BidiNetworkAgent::emitBeforeRequestSent(const RequestState& state)
+{
+    // https://w3c.github.io/webdriver-bidi/#event-network-beforeRequestSent
+    RefPtr session = m_session;
+    if (!session)
+        return;
+
+    auto target = eventTargetForRequest(state);
+    auto& processor = session->bidiProcessor();
+    processor.emitEventIfEnabled(BidiEventNames::Network::BeforeRequestSent, target.subscriptionScope, [&] {
+        // FIXME: Report the navigation that a navigation request belongs to (webkit.org/b/288097).
+        processor.networkDomainNotifier().beforeRequestSent(WTF::move(target.context), false, Inspector::NullTag { }, state.redirectCount, buildRequestData(state), millisecondsSinceEpoch(state.requestTime), target.userContext, nullptr);
+    });
+}
+
+void BidiNetworkAgent::requestWillBeSent(WebFrameProxy& frame, WebCore::ScopedResourceLoaderIdentifier loaderIdentifier, const WebCore::ResourceRequest& request, const WebCore::ResourceResponse& redirectResponse, std::optional<uint64_t> bodySize, WebCore::FetchOptionsDestination destination, const String& initiatorType, WallTime timestamp)
+{
+    RefPtr page = frame.page();
+    if (!page)
+        return;
+
+    auto iterator = m_requests.find(loaderIdentifier);
+    if (iterator != m_requests.end()) {
+        // A load asks again before it is sent when it is redirected. The redirected request keeps the request id.
+        // https://w3c.github.io/webdriver-bidi/#update-the-request-data
+        if (redirectResponse.isNull())
+            return;
+
+        auto& state = iterator->value.get();
+        didRedirect(state, redirectResponse, timestamp);
+        ++state.redirectCount;
+        state.request = request;
+        state.requestTime = timestamp;
+        state.bodySize = bodySize;
+        emitBeforeRequestSent(state);
+        return;
+    }
+
+    auto& state = m_requests.add(loaderIdentifier, makeUniqueRef<RequestState>(RequestState {
+        loaderIdentifier.toString(),
+        0,
+        request,
+        timestamp,
+        bodySize,
+        destination,
+        initiatorType,
+        frame.frameID(),
+        page.get(),
+    })).iterator->value.get();
+    emitBeforeRequestSent(state);
+}
+
+void BidiNetworkAgent::didRedirect(RequestState&, const WebCore::ResourceResponse&, WallTime)
+{
+    // FIXME: Emit network.responseStarted and network.responseCompleted for the redirect response (webkit.org/b/288100).
+}
+
+void BidiNetworkAgent::responseReceived(WebFrameProxy&, WebCore::ScopedResourceLoaderIdentifier, const WebCore::ResourceResponse&, WallTime)
+{
+    // FIXME: Emit network.responseStarted (webkit.org/b/288100).
+}
+
+void BidiNetworkAgent::loadFinished(WebFrameProxy&, WebCore::ScopedResourceLoaderIdentifier loaderIdentifier, const WebCore::NetworkLoadMetrics&, WallTime)
+{
+    // FIXME: Emit network.responseCompleted (webkit.org/b/288099).
+    m_requests.remove(loaderIdentifier);
+}
+
+void BidiNetworkAgent::loadFailed(WebFrameProxy&, WebCore::ScopedResourceLoaderIdentifier loaderIdentifier, const WebCore::ResourceError&, WallTime)
+{
+    // FIXME: Emit network.fetchError (webkit.org/b/288098).
+    m_requests.remove(loaderIdentifier);
 }
 
 } // namespace WebKit

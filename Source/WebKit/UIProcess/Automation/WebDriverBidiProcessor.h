@@ -83,6 +83,7 @@ public:
     Inspector::BidiBrowsingContextFrontendDispatcher& browsingContextDomainNotifier() const LIFETIME_BOUND { return m_browsingContextDomainNotifier; }
     Inspector::BidiInputFrontendDispatcher& inputDomainNotifier() const LIFETIME_BOUND { return m_inputDomainNotifier; }
     Inspector::BidiLogFrontendDispatcher& logDomainNotifier() const LIFETIME_BOUND { return m_logDomainNotifier; }
+    Inspector::BidiNetworkFrontendDispatcher& networkDomainNotifier() const LIFETIME_BOUND { return m_networkDomainNotifier; }
     Inspector::BidiScriptFrontendDispatcher& scriptDomainNotifier() const LIFETIME_BOUND { return m_scriptDomainNotifier; }
 
     bool eventIsEnabled(const String& eventName, const HashSet<String>& contexts);
@@ -114,6 +115,7 @@ private:
     const UniqueRef<Inspector::BidiBrowsingContextFrontendDispatcher> m_browsingContextDomainNotifier;
     const UniqueRef<Inspector::BidiInputFrontendDispatcher> m_inputDomainNotifier;
     const UniqueRef<Inspector::BidiLogFrontendDispatcher> m_logDomainNotifier;
+    const UniqueRef<Inspector::BidiNetworkFrontendDispatcher> m_networkDomainNotifier;
     const UniqueRef<Inspector::BidiScriptFrontendDispatcher> m_scriptDomainNotifier;
 };
 
