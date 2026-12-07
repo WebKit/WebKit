@@ -172,7 +172,7 @@ function test()
 
             WI.timelineManager.animationTrackingStarted = () => {};
             WI.timelineManager.animationTrackingCompleted = () => {};
-            WI.timelineManager.animationTrackingUpdated = (timestamp, event) => {
+            WI.timelineManager.animationTrackingUpdated = (target, timestamp, event) => {
                 let record = recordForTrackingAnimationId.get(event.trackingAnimationId);
                 if (!record) {
                     record = {
