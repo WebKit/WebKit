@@ -887,8 +887,9 @@ RefPtr<GPUProcessConnection> AudioVideoRendererRemote::activeConnection()
     return m_gpuProcessConnection.get();
 }
 
-void AudioVideoRendererRemote::processSample(TrackIdentifier trackIdentifier, Ref<MediaSample>&& mediaSample, std::optional<MediaTime> expectedMinimum)
+void AudioVideoRendererRemote::processSample(TrackIdentifier trackIdentifier, Ref<MediaSample>&& mediaSampleMoveIn, std::optional<MediaTime> expectedMinimum)
 {
+    const Ref mediaSample = WTF::move(mediaSampleMoveIn);
     assertIsCurrent(queueSingleton());
 
     if (isVideoTrack(trackIdentifier)) {

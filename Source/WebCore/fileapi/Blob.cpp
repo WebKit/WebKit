@@ -396,8 +396,9 @@ ExceptionOr<Ref<ReadableStream>> Blob::stream()
         void ref() const final { RefCounted::ref(); }
         void deref() const final { RefCounted::deref(); }
 
-        void pull(JSDOMGlobalObject& globalObject, ReadableByteStreamController& controller, Ref<DeferredPromise>&& promise)
+        void pull(JSDOMGlobalObject& globalObject, ReadableByteStreamController& controller, Ref<DeferredPromise>&& promiseMoveIn)
         {
+            Ref promise = WTF::move(promiseMoveIn);
             if (closeStreamIfNeeded(globalObject, controller, promise.get()))
                 return;
 
@@ -410,8 +411,9 @@ ExceptionOr<Ref<ReadableStream>> Blob::stream()
             tryEnqueuing(m_queue.takeFirst().get(), controller, WTF::move(promise), &globalObject);
         }
 
-        void cancel(Ref<DeferredPromise>&& promise)
+        void cancel(Ref<DeferredPromise>&& promiseMoveIn)
         {
+            const Ref promise = WTF::move(promiseMoveIn);
             m_loaderState = LoaderState::Cancelled;
             m_loader->cancel();
             m_queue.clear();

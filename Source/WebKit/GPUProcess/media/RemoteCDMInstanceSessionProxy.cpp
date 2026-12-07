@@ -63,8 +63,9 @@ void RemoteCDMInstanceSessionProxy::setLogIdentifier(uint64_t logIdentifier)
 #endif
 }
 
-void RemoteCDMInstanceSessionProxy::requestLicense(LicenseType type, KeyGroupingStrategy keyGroupingStrategy, const String& initDataType, RefPtr<WebCore::SharedBuffer>&& initData, LicenseCallback&& completion)
+void RemoteCDMInstanceSessionProxy::requestLicense(LicenseType type, KeyGroupingStrategy keyGroupingStrategy, const String& initDataType, RefPtr<WebCore::SharedBuffer>&& initDataMoveIn, LicenseCallback&& completion)
 {
+    RefPtr initData = WTF::move(initDataMoveIn);
     if (!initData) {
         completion({ }, emptyString(), false, false);
         return;
@@ -81,8 +82,9 @@ void RemoteCDMInstanceSessionProxy::requestLicense(LicenseType type, KeyGrouping
     });
 }
 
-void RemoteCDMInstanceSessionProxy::updateLicense(const String& sessionId, LicenseType type, RefPtr<SharedBuffer>&& response, LicenseUpdateCallback&& completion)
+void RemoteCDMInstanceSessionProxy::updateLicense(const String& sessionId, LicenseType type, RefPtr<SharedBuffer>&& responseMoveIn, LicenseUpdateCallback&& completion)
 {
+    const RefPtr response = WTF::move(responseMoveIn);
     if (!response) {
         completion(true, { }, std::nullopt, std::nullopt, false);
         return;

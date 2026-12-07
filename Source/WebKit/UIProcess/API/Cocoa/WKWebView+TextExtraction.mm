@@ -786,8 +786,9 @@ static bool shouldRecognizeOnlyTextWithUncertainVisibility(_WKTextExtractionConf
 #endif // ENABLE(TEXT_EXTRACTION_FILTER)
 }
 
-static Vector<WebCore::JSHandleIdentifier> extractHandleIdentifiersOfNodesToSkip(Ref<WebKit::WebFrameProxy>&& frame, _WKTextExtractionConfiguration *configuration)
+static Vector<WebCore::JSHandleIdentifier> extractHandleIdentifiersOfNodesToSkip(Ref<WebKit::WebFrameProxy>&& frameMoveIn, _WKTextExtractionConfiguration *configuration)
 {
+    const Ref frame = WTF::move(frameMoveIn);
     RetainPtr nodesToSkip = [configuration nodesToSkip];
     Vector<WebCore::JSHandleIdentifier> nodes(ReserveCapacityTag { }, [nodesToSkip count]);
     for (_WKJSHandle *handle in nodesToSkip.get()) {
@@ -987,7 +988,8 @@ static size_t countTextItemsWithUncertainVisibility(const WebCore::TextExtractio
         return WebKit::jsHandleIdentifierInFrame(frame, configuration.targetNode);
     };
 
-    auto makeRequest = [&](Ref<WebKit::WebFrameProxy>&& frame) {
+    auto makeRequest = [&](Ref<WebKit::WebFrameProxy>&& frameMoveIn) {
+        const Ref frame = WTF::move(frameMoveIn);
         return WebCore::TextExtraction::Request {
             .clientNodeAttributes = extractClientNodeAttributes(frame.copyRef(), configuration),
             .collectionRectInRootView = rectInRootView,

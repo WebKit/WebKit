@@ -48,8 +48,9 @@ namespace WebCore {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(LibWebRTCRtpReceiverBackend);
 
-LibWebRTCRtpReceiverBackendAndSource LibWebRTCRtpReceiverBackend::create(Document& document, Ref<webrtc::RtpReceiverInterface>&& rtcReceiver)
+LibWebRTCRtpReceiverBackendAndSource LibWebRTCRtpReceiverBackend::create(Document& document, Ref<webrtc::RtpReceiverInterface>&& rtcReceiverMoveIn)
 {
+    Ref rtcReceiver = WTF::move(rtcReceiverMoveIn);
     RefPtr source = [&] -> RefPtr<RealtimeMediaSource> {
         auto rtcTrack = rtcReceiver->track();
         switch (rtcReceiver->media_type()) {

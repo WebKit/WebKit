@@ -369,8 +369,9 @@ void DOMCache::addAll(Vector<RequestInfo>&& infos, DOMPromiseDeferred<void>&& pr
     }
 }
 
-void DOMCache::putWithResponseData(DOMPromiseDeferred<void>&& promise, Ref<FetchRequest>&& request, Ref<FetchResponse>&& response, ExceptionOr<RefPtr<SharedBuffer>>&& responseBody)
+void DOMCache::putWithResponseData(DOMPromiseDeferred<void>&& promise, Ref<FetchRequest>&& requestMoveIn, Ref<FetchResponse>&& response, ExceptionOr<RefPtr<SharedBuffer>>&& responseBody)
 {
+    const Ref request = WTF::move(requestMoveIn);
     if (responseBody.hasException()) {
         queueTaskKeepingObjectAlive(*this, TaskSource::DOMManipulation, [promise = WTF::move(promise), exception = responseBody.releaseException()](auto&) mutable {
             promise.reject(WTF::move(exception));
@@ -388,8 +389,9 @@ void DOMCache::putWithResponseData(DOMPromiseDeferred<void>&& promise, Ref<Fetch
     });
 }
 
-void DOMCache::put(RequestInfo&& info, Ref<FetchResponse>&& response, DOMPromiseDeferred<void>&& promise)
+void DOMCache::put(RequestInfo&& info, Ref<FetchResponse>&& responseMoveIn, DOMPromiseDeferred<void>&& promise)
 {
+    Ref response = WTF::move(responseMoveIn);
     if (isContextStopped())
         return;
 

@@ -45,8 +45,9 @@ CSSSegmentedFontFace::~CSSSegmentedFontFace()
         face->removeClient(*this);
 }
 
-void CSSSegmentedFontFace::appendFontFace(Ref<CSSFontFace>&& fontFace)
+void CSSSegmentedFontFace::appendFontFace(Ref<CSSFontFace>&& fontFaceMoveIn)
 {
+    Ref fontFace = WTF::move(fontFaceMoveIn);
     m_cache.clear();
     fontFace->addClient(*this);
     m_fontFaces.append(WTF::move(fontFace));

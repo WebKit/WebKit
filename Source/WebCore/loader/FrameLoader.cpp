@@ -573,8 +573,9 @@ void FrameLoader::changeLocation(FrameLoadRequest&& frameRequest, Event* trigger
     loadFrameRequest(WTF::move(frameRequest), triggeringEvent, { }, WTF::move(privateClickMeasurement));
 }
 
-void FrameLoader::submitForm(Ref<FormSubmission>&& submission)
+void FrameLoader::submitForm(Ref<FormSubmission>&& submissionMoveIn)
 {
+    Ref submission = WTF::move(submissionMoveIn);
     ASSERT(submission->method() == FormSubmission::Method::Post || submission->method() == FormSubmission::Method::Get);
 
     // FIXME: Find a good spot for these.
@@ -1639,7 +1640,8 @@ void FrameLoader::loadFrameRequest(FrameLoadRequest&& request, Event* event, Ref
         }
     };
 
-    auto finishLoadFrameRequest = [referrer, event = RefPtr { event }, loadType] (Ref<LocalFrame>&& frame, FrameLoadRequest&& request, RefPtr<const FormSubmission>&& formSubmission, std::optional<PrivateClickMeasurement>&& privateClickMeasurement, CompletionHandler<void()>&& completionHandler) mutable {
+    auto finishLoadFrameRequest = [referrer, event = RefPtr { event }, loadType](Ref<LocalFrame>&& frameMoveIn, FrameLoadRequest&& request, RefPtr<const FormSubmission>&& formSubmission, std::optional<PrivateClickMeasurement>&& privateClickMeasurement, CompletionHandler<void()>&& completionHandler) mutable {
+        const Ref frame = WTF::move(frameMoveIn);
         if (request.resourceRequest().httpMethod() == "POST"_s)
             frame->loader().loadPostRequest(WTF::move(request), referrer, loadType, event.get(), WTF::move(formSubmission), WTF::move(completionHandler));
         else
@@ -2107,8 +2109,9 @@ void FrameLoader::updateShouldReportResourceTimingToParentFrame(const DocumentLo
     m_shouldReportResourceTimingToParentFrame = parent && requester && requester->frameID == parent->frameID();
 }
 
-void FrameLoader::loadWithDocumentLoader(DocumentLoader* loader, FrameLoadType type, RefPtr<const FormSubmission>&& formSubmission, AllowNavigationToInvalidURL allowNavigationToInvalidURL, ShouldRestoreFromBackForwardCache shouldRestoreFromBackForwardCache, CompletionHandler<void()>&& completionHandler)
+void FrameLoader::loadWithDocumentLoader(DocumentLoader* loader, FrameLoadType type, RefPtr<const FormSubmission>&& formSubmissionMoveIn, AllowNavigationToInvalidURL allowNavigationToInvalidURL, ShouldRestoreFromBackForwardCache shouldRestoreFromBackForwardCache, CompletionHandler<void()>&& completionHandler)
 {
+    RefPtr formSubmission = WTF::move(formSubmissionMoveIn);
     FRAMELOADER_RELEASE_LOG_FORWARDABLE(FrameLoaderLoadWithDocumentLoaderFrameLoadStarted);
 
     m_errorOccurredInLoading = false;
@@ -2606,8 +2609,9 @@ void FrameLoader::setDocumentLoader(RefPtr<DocumentLoader>&& loader)
     m_documentLoader = WTF::move(loader);
 }
 
-void FrameLoader::setPolicyDocumentLoader(RefPtr<DocumentLoader>&& loader, LoadWillContinueInAnotherProcess loadWillContinueInAnotherProcess)
+void FrameLoader::setPolicyDocumentLoader(RefPtr<DocumentLoader>&& loaderMoveIn, LoadWillContinueInAnotherProcess loadWillContinueInAnotherProcess)
 {
+    RefPtr loader = WTF::move(loaderMoveIn);
     if (m_policyDocumentLoader == loader)
         return;
 

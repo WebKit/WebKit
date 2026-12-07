@@ -688,8 +688,9 @@ void ReadableByteStreamController::clearAlgorithms()
 }
 
 // https://streams.spec.whatwg.org/#readable-byte-stream-controller-pull-into
-void ReadableByteStreamController::pullInto(JSDOMGlobalObject& globalObject, JSC::ArrayBufferView& view, uint64_t min, Ref<ReadableStreamReadIntoRequest>&& readIntoRequest)
+void ReadableByteStreamController::pullInto(JSDOMGlobalObject& globalObject, JSC::ArrayBufferView& view, uint64_t min, Ref<ReadableStreamReadIntoRequest>&& readIntoRequestMoveIn)
 {
+    Ref readIntoRequest = WTF::move(readIntoRequestMoveIn);
     Ref stream = m_stream.get();
     size_t elementSize = 1;
     auto viewType = view.getType();
@@ -798,8 +799,9 @@ void ReadableByteStreamController::runReleaseSteps()
 }
 
 // https://streams.spec.whatwg.org/#abstract-opdef-readablebytestreamcontrollerfillreadrequestfromqueue
-void ReadableByteStreamController::fillReadRequestFromQueue(JSDOMGlobalObject& globalObject, Ref<ReadableStreamReadRequest>&& readRequest)
+void ReadableByteStreamController::fillReadRequestFromQueue(JSDOMGlobalObject& globalObject, Ref<ReadableStreamReadRequest>&& readRequestMoveIn)
 {
+    const Ref readRequest = WTF::move(readRequestMoveIn);
     ASSERT(m_queueTotalSize);
     auto entry = m_queue.takeFirst();
     m_queueTotalSize -= entry.byteLength;

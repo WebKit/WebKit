@@ -96,8 +96,9 @@ ExceptionOr<RefPtr<DataTransferItem>> DataTransferItemList::add(Document& docume
     return m_items->last().ptr();
 }
 
-RefPtr<DataTransferItem> DataTransferItemList::add(Ref<File>&& file)
+RefPtr<DataTransferItem> DataTransferItemList::add(Ref<File>&& fileMoveIn)
 {
+    const Ref file = WTF::move(fileMoveIn);
     Ref dataTransfer = m_dataTransfer.get();
     if (!dataTransfer->canWriteData())
         return nullptr;

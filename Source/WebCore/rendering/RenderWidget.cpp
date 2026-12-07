@@ -196,8 +196,9 @@ bool RenderWidget::updateWidgetGeometry()
     return setWidgetGeometry(absoluteContentRect);
 }
 
-void RenderWidget::setWidget(RefPtr<Widget>&& widget)
+void RenderWidget::setWidget(RefPtr<Widget>&& widgetMoveIn)
 {
+    const RefPtr widget = WTF::move(widgetMoveIn);
     if (widget == m_widget)
         return;
 

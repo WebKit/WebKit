@@ -151,8 +151,9 @@ void MediaStreamPrivate::updateActiveState()
     });
 }
 
-void MediaStreamPrivate::addTrack(Ref<MediaStreamTrackPrivate>&& track)
+void MediaStreamPrivate::addTrack(Ref<MediaStreamTrackPrivate>&& trackMoveIn)
 {
+    Ref track = WTF::move(trackMoveIn);
     bool isAlreadyAdded = std::ranges::any_of(m_tracks, [&](auto& current) { return current->id() == track->id(); });
     if (isAlreadyAdded)
         return;

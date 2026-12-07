@@ -83,8 +83,9 @@ void WebExtensionAPIPermissions::contains(NSDictionary *details, Ref<WebExtensio
     }, extensionContext().identifier());
 }
 
-void WebExtensionAPIPermissions::request(NSDictionary *details, Ref<WebExtensionCallbackHandler>&& callback, NSString **outExceptionString)
+void WebExtensionAPIPermissions::request(NSDictionary *details, Ref<WebExtensionCallbackHandler>&& callbackMoveIn, NSString **outExceptionString)
 {
+    Ref callback = WTF::move(callbackMoveIn);
     // Documentation: https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/permissions/request
 
     static NSString * const apiName = @"permissions.request()";
@@ -120,8 +121,9 @@ void WebExtensionAPIPermissions::request(NSDictionary *details, Ref<WebExtension
     }, extensionContext().identifier());
 }
 
-void WebExtensionAPIPermissions::remove(NSDictionary *details, Ref<WebExtensionCallbackHandler>&& callback, NSString **outExceptionString)
+void WebExtensionAPIPermissions::remove(NSDictionary *details, Ref<WebExtensionCallbackHandler>&& callbackMoveIn, NSString **outExceptionString)
 {
+    Ref callback = WTF::move(callbackMoveIn);
     // Documentation: https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/permissions/remove
 
     static NSString * const apiName = @"permissions.remove()";

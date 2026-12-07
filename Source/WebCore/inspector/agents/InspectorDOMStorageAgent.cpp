@@ -199,8 +199,9 @@ void InspectorDOMStorageAgent::didDispatchDOMStorageEvent(const String& key, con
         m_frontendDispatcher->domStorageItemUpdated(WTF::move(id), key, oldValue, newValue);
 }
 
-RefPtr<StorageArea> InspectorDOMStorageAgent::findStorageArea(Inspector::Protocol::ErrorString& errorString, Ref<JSON::Object>&& storageId, RefPtr<LocalFrame>& targetFrame)
+RefPtr<StorageArea> InspectorDOMStorageAgent::findStorageArea(Inspector::Protocol::ErrorString& errorString, Ref<JSON::Object>&& storageIdMoveIn, RefPtr<LocalFrame>& targetFrame)
 {
+    const Ref storageId = WTF::move(storageIdMoveIn);
     auto securityOrigin = storageId->getString("securityOrigin"_s);
     if (!securityOrigin) {
         errorString = "Missing securityOrigin in given storageId"_s;

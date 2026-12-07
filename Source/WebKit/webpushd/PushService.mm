@@ -560,8 +560,9 @@ void UnsubscribeRequest::startInternal()
 // Only allow one request per (bundleIdentifier, dataStoreIdentifier, scope) to proceed at once. For
 // instance, if a given page calls PushManager.subscribe() twice in a row, the second subscribe call
 // won't start until the first one completes.
-void PushService::enqueuePushServiceRequest(PushServiceRequestMap& map, Ref<PushServiceRequest>&& request)
+void PushService::enqueuePushServiceRequest(PushServiceRequestMap& map, Ref<PushServiceRequest>&& requestMoveIn)
 {
+    const Ref request = WTF::move(requestMoveIn);
     auto addResult = map.ensure(request->key(), []() {
         return Deque<Ref<PushServiceRequest>> { };
     });

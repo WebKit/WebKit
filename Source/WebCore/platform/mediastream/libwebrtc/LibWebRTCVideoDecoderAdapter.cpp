@@ -51,8 +51,9 @@ namespace WebCore {
 
 static constexpr size_t maxPendingFramesWhileCreatingDecoder = 30;
 
-static webrtc::scoped_refptr<webrtc::VideoFrameBuffer> createWebRTCVideoFrameBuffer(Ref<VideoFrame>&& videoFrame)
+static webrtc::scoped_refptr<webrtc::VideoFrameBuffer> createWebRTCVideoFrameBuffer(Ref<VideoFrame>&& videoFrameMoveIn)
 {
+    Ref videoFrame = WTF::move(videoFrameMoveIn);
     if (RefPtr webrtcFrame = dynamicDowncast<VideoFrameLibWebRTC>(videoFrame))
         return webrtcFrame->buffer();
 

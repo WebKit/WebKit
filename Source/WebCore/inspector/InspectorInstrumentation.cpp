@@ -1443,7 +1443,7 @@ void InspectorInstrumentation::consoleTimeStampImpl(InstrumentingAgents& instrum
 {
     if (CheckedPtr timelineAgent = instrumentingAgents.trackingTimelineAgent()) {
         String message;
-        arguments->getFirstArgumentAsString(message);
+        Ref { WTF::move(arguments) }->getFirstArgumentAsString(message);
         timelineAgent->didTimeStamp(message);
      }
 }

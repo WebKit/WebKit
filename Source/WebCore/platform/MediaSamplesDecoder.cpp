@@ -686,8 +686,9 @@ void MediaSamplesDecoder::didFailDecoding()
         m_error = decodingError();
 }
 
-void MediaSamplesDecoder::didDecodeAudio(Ref<PlatformRawAudioData>&& data)
+void MediaSamplesDecoder::didDecodeAudio(Ref<PlatformRawAudioData>&& dataMoveIn)
 {
+    const Ref data = WTF::move(dataMoveIn);
     assertIsCurrent(m_queue.get());
 
     size_t frames = data->numberOfFrames();

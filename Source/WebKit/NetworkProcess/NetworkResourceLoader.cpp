@@ -2361,7 +2361,8 @@ void NetworkResourceLoader::deliverDeferredMessages()
         WTF::switchOn(m_deferredMessages.takeFirst(),
             [&](DeferredResponse&& deferredResponse) {
                 didReceiveResponse(WTF::move(deferredResponse.response), deferredResponse.privateRelayed, WTF::move(deferredResponse.completionHandler));
-            }, [&](Ref<const WebCore::FragmentedSharedBuffer>&& buffer) {
+            }, [&](Ref<const WebCore::FragmentedSharedBuffer>&& bufferMoveIn) {
+                const Ref buffer = WTF::move(bufferMoveIn);
                 m_deferredMessagesSize -= buffer->size();
                 didReceiveBuffer(buffer.get());
             }, [&](WebCore::NetworkLoadMetrics&& metrics) {

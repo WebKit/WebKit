@@ -1150,8 +1150,9 @@ Inspector::Protocol::ErrorStringOr<Ref<Inspector::Protocol::DOM::AccessibilityPr
     return buildObjectForAccessibilityProperties(*node);
 }
 
-Inspector::Protocol::ErrorStringOr<std::tuple<String /* searchId */, int /* resultCount */>> InspectorDOMAgent::performSearch(const String& query, RefPtr<JSON::Array>&& nodeIds, std::optional<bool>&& caseSensitive)
+Inspector::Protocol::ErrorStringOr<std::tuple<String /* searchId */, int /* resultCount */>> InspectorDOMAgent::performSearch(const String& query, RefPtr<JSON::Array>&& nodeIdsMoveIn, std::optional<bool>&& caseSensitive)
 {
+    const RefPtr nodeIds = WTF::move(nodeIdsMoveIn);
     Inspector::Protocol::ErrorString errorString;
 
     // FIXME: <https://webkit.org/b/316549> Search works with node granularity - number of matches within node is not calculated.
@@ -1545,8 +1546,9 @@ Inspector::Protocol::ErrorStringOr<void> InspectorDOMAgent::highlightNode(std::o
     return { };
 }
 
-Inspector::Protocol::ErrorStringOr<void> InspectorDOMAgent::highlightNodeList(Ref<JSON::Array>&& nodeIds, Ref<JSON::Object>&& highlightInspectorObject, RefPtr<JSON::Object>&& gridOverlayInspectorObject, RefPtr<JSON::Object>&& flexOverlayInspectorObject, std::optional<bool>&& showRulers)
+Inspector::Protocol::ErrorStringOr<void> InspectorDOMAgent::highlightNodeList(Ref<JSON::Array>&& nodeIdsMoveIn, Ref<JSON::Object>&& highlightInspectorObject, RefPtr<JSON::Object>&& gridOverlayInspectorObject, RefPtr<JSON::Object>&& flexOverlayInspectorObject, std::optional<bool>&& showRulers)
 {
+    const Ref nodeIds = WTF::move(nodeIdsMoveIn);
     Inspector::Protocol::ErrorString errorString;
 
     Vector<Ref<Node>> nodes;

@@ -248,7 +248,8 @@ std::optional<DynamicMediaQueryEvaluationChanges> ScopeRuleSets::evaluateDynamic
 {
     std::optional<DynamicMediaQueryEvaluationChanges> evaluationChanges;
 
-    auto evaluate = [&](RefPtr<RuleSet>&& ruleSet) {
+    auto evaluate = [&](RefPtr<RuleSet>&& ruleSetMoveIn) {
+        const RefPtr ruleSet = WTF::move(ruleSetMoveIn);
         if (!ruleSet)
             return;
         if (auto changes = ruleSet->evaluateDynamicMediaQueryRules(evaluator)) {
@@ -480,7 +481,8 @@ const HashSet<AtomString>& ScopeRuleSets::customPropertyNamesInStyleContainerQue
     if (!m_customPropertyNamesInStyleContainerQueries) {
         HashSet<AtomString> propertyNames;
 
-        auto collectPropertyNames = [&](RefPtr<RuleSet>&& ruleSet) {
+        auto collectPropertyNames = [&](RefPtr<RuleSet>&& ruleSetMoveIn) {
+            const RefPtr ruleSet = WTF::move(ruleSetMoveIn);
             if (!ruleSet)
                 return;
             for (auto rule : ruleSet->containerQueryRules()) {

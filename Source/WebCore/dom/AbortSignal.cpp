@@ -221,8 +221,9 @@ void AbortSignal::eventListenersDidChange()
     m_hasAbortEventListener = hasEventListeners(eventNames().abortEvent);
 }
 
-uint32_t AbortSignal::addAbortAlgorithmToSignal(AbortSignal& signal, Ref<AbortAlgorithm>&& algorithm)
+uint32_t AbortSignal::addAbortAlgorithmToSignal(AbortSignal& signal, Ref<AbortAlgorithm>&& algorithmMoveIn)
 {
+    Ref algorithm = WTF::move(algorithmMoveIn);
     if (signal.aborted()) {
         algorithm->invoke(signal.m_reason.getValue());
         return 0;

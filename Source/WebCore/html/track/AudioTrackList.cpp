@@ -41,8 +41,9 @@ AudioTrackList::AudioTrackList(ScriptExecutionContext* context)
 
 AudioTrackList::~AudioTrackList() = default;
 
-void AudioTrackList::append(Ref<AudioTrack>&& track)
+void AudioTrackList::append(Ref<AudioTrack>&& trackMoveIn)
 {
+    Ref track = WTF::move(trackMoveIn);
     // Insert tracks in the media file order.
     size_t index = track->inbandTrackIndex();
     size_t insertionIndex;

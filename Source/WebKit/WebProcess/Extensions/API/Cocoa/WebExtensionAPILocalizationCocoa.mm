@@ -81,8 +81,9 @@ NSString *WebExtensionAPILocalization::getUILanguage()
     return toWebAPI(NSLocale.currentLocale);
 }
 
-void WebExtensionAPILocalization::getAcceptLanguages(Ref<WebExtensionCallbackHandler>&& callback)
+void WebExtensionAPILocalization::getAcceptLanguages(Ref<WebExtensionCallbackHandler>&& callbackMoveIn)
 {
+    const Ref callback = WTF::move(callbackMoveIn);
     // Documentation: https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/i18n/getAcceptLanguages
 
     NSArray<NSString *> *preferredLocaleIdentifiers = NSLocale.preferredLanguages;
@@ -95,13 +96,15 @@ void WebExtensionAPILocalization::getAcceptLanguages(Ref<WebExtensionCallbackHan
     callback->call(toJSValueRef(callback->globalContext(), acceptLanguages.array));
 }
 
-void WebExtensionAPILocalization::getPreferredSystemLanguages(Ref<WebExtensionCallbackHandler>&& callback)
+void WebExtensionAPILocalization::getPreferredSystemLanguages(Ref<WebExtensionCallbackHandler>&& callbackMoveIn)
 {
+    const Ref callback = WTF::move(callbackMoveIn);
     callback->call(toJSValueRef(callback->globalContext(), NSLocale.preferredLanguages));
 }
 
-void WebExtensionAPILocalization::getSystemUILanguage(Ref<WebExtensionCallbackHandler>&& callback)
+void WebExtensionAPILocalization::getSystemUILanguage(Ref<WebExtensionCallbackHandler>&& callbackMoveIn)
 {
+    const Ref callback = WTF::move(callbackMoveIn);
     callback->call(toJSValueRef(callback->globalContext(), NSLocale._deviceLanguage));
 }
 

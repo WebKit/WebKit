@@ -801,8 +801,9 @@ void RemoteMediaPlayerProxy::mediaPlayerKeyNeeded(const SharedBuffer& message)
 #endif
 
 #if ENABLE(ENCRYPTED_MEDIA)
-void RemoteMediaPlayerProxy::mediaPlayerInitializationDataEncountered(const String& initDataType, RefPtr<ArrayBuffer>&& initData)
+void RemoteMediaPlayerProxy::mediaPlayerInitializationDataEncountered(const String& initDataType, RefPtr<ArrayBuffer>&& initDataMoveIn)
 {
+    const RefPtr initData = WTF::move(initDataMoveIn);
     protect(m_webProcessConnection)->send(Messages::MediaPlayerPrivateRemote::InitializationDataEncountered(initDataType, initData->mutableSpan()), m_id);
 }
 

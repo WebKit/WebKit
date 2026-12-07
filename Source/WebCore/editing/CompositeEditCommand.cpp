@@ -511,8 +511,9 @@ bool CompositeEditCommand::isInputMethodComposing() const
 //
 // sugary-sweet convenience functions to help create and apply edit commands in composite commands
 //
-void CompositeEditCommand::applyCommandToComposite(Ref<EditCommand>&& command)
+void CompositeEditCommand::applyCommandToComposite(Ref<EditCommand>&& commandMoveIn)
 {
+    Ref command = WTF::move(commandMoveIn);
     command->setParent(this);
     command->doApply();
     if (RefPtr simpleCommand = dynamicDowncast<SimpleEditCommand>(command)) {
@@ -522,8 +523,9 @@ void CompositeEditCommand::applyCommandToComposite(Ref<EditCommand>&& command)
     m_commands.append(WTF::move(command));
 }
 
-void CompositeEditCommand::applyCommandToComposite(Ref<CompositeEditCommand>&& command, const VisibleSelection& selection)
+void CompositeEditCommand::applyCommandToComposite(Ref<CompositeEditCommand>&& commandMoveIn, const VisibleSelection& selection)
 {
+    Ref command = WTF::move(commandMoveIn);
     command->setParent(this);
     if (selection != command->endingSelection()) {
         command->setStartingSelection(selection);

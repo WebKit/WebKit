@@ -74,7 +74,7 @@ public:
     {
         auto blobPartVariant = std::exchange(m_dataOrURL, Vector<uint8_t> { });
         return switchOn(WTF::move(blobPartVariant), [](Ref<SharedBuffer>&& buffer) {
-            return buffer->extractData();
+            return Ref { WTF::move(buffer) }->extractData();
         }, [](Vector<uint8_t>&& vector) {
             return WTF::move(vector);
         }, [](URL&&) {

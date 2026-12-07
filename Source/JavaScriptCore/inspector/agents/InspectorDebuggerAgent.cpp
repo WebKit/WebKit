@@ -137,8 +137,9 @@ static std::optional<JSC::Breakpoint::Action::Type> breakpointActionTypeForStrin
 }
 
 template <typename T>
-static T parseBreakpointOptions(Protocol::ErrorString& errorString, RefPtr<JSON::Object>&& options, Function<T(const String&, JSC::Breakpoint::ActionsVector&&, bool, size_t)> callback)
+static T parseBreakpointOptions(Protocol::ErrorString& errorString, RefPtr<JSON::Object>&& optionsMoveIn, Function<T(const String&, JSC::Breakpoint::ActionsVector&&, bool, size_t)> callback)
 {
+    const RefPtr options = WTF::move(optionsMoveIn);
     String condition;
     JSC::Breakpoint::ActionsVector actions;
     bool autoContinue = false;
@@ -608,8 +609,9 @@ Protocol::ErrorStringOr<std::tuple<Protocol::Debugger::BreakpointId, Ref<JSON::A
     return { { protocolBreakpoint->id(), WTF::move(locations) } };
 }
 
-Protocol::ErrorStringOr<std::tuple<Protocol::Debugger::BreakpointId, Ref<Protocol::Debugger::Location>>> InspectorDebuggerAgent::setBreakpoint(Ref<JSON::Object>&& location, RefPtr<JSON::Object>&& options)
+Protocol::ErrorStringOr<std::tuple<Protocol::Debugger::BreakpointId, Ref<Protocol::Debugger::Location>>> InspectorDebuggerAgent::setBreakpoint(Ref<JSON::Object>&& locationMoveIn, RefPtr<JSON::Object>&& options)
 {
+    const Ref location = WTF::move(locationMoveIn);
     Protocol::ErrorString errorString;
 
     JSC::SourceID sourceID;
@@ -1039,8 +1041,9 @@ Protocol::ErrorStringOr<void> InspectorDebuggerAgent::continueUntilNextRunLoop()
     return { };
 }
 
-Protocol::ErrorStringOr<void> InspectorDebuggerAgent::continueToLocation(Ref<JSON::Object>&& location)
+Protocol::ErrorStringOr<void> InspectorDebuggerAgent::continueToLocation(Ref<JSON::Object>&& locationMoveIn)
 {
+    const Ref location = WTF::move(locationMoveIn);
     Protocol::ErrorString errorString;
 
     if (!assertPaused(errorString))
@@ -1449,8 +1452,9 @@ Protocol::ErrorStringOr<std::tuple<Ref<Protocol::Runtime::RemoteObject>, std::op
     return { { result.releaseNonNull(), WTF::move(wasThrown), WTF::move(savedResultIndex) } };
 }
 
-Protocol::ErrorStringOr<void> InspectorDebuggerAgent::setShouldBlackboxURL(const String& url, bool shouldBlackbox, std::optional<bool>&& optionalCaseSensitive, std::optional<bool>&& optionalIsRegex, RefPtr<JSON::Array>&& protocolSourceRanges)
+Protocol::ErrorStringOr<void> InspectorDebuggerAgent::setShouldBlackboxURL(const String& url, bool shouldBlackbox, std::optional<bool>&& optionalCaseSensitive, std::optional<bool>&& optionalIsRegex, RefPtr<JSON::Array>&& protocolSourceRangesMoveIn)
 {
+    const RefPtr protocolSourceRanges = WTF::move(protocolSourceRangesMoveIn);
     if (url.isEmpty())
         return makeUnexpected("URL must not be empty"_s);
 

@@ -150,8 +150,9 @@ Ref<MediaKeyStatusMap> MediaKeySession::keyStatuses() const
     return m_keyStatuses.copyRef();
 }
 
-void MediaKeySession::generateRequest(const AtomString& initDataType, const BufferSource& initData, Ref<DeferredPromise>&& promise)
+void MediaKeySession::generateRequest(const AtomString& initDataType, const BufferSource& initData, Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     // https://w3c.github.io/encrypted-media/#dom-mediakeysession-generaterequest
     // W3C Editor's Draft 09 November 2016
 
@@ -289,8 +290,9 @@ void MediaKeySession::generateRequest(const AtomString& initDataType, const Buff
     // 11. Return promise.
 }
 
-void MediaKeySession::load(const String& sessionId, Ref<DeferredPromise>&& promise)
+void MediaKeySession::load(const String& sessionId, Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     // https://w3c.github.io/encrypted-media/#dom-mediakeysession-load
     // W3C Editor's Draft 09 November 2016
 
@@ -436,8 +438,9 @@ void MediaKeySession::load(const String& sessionId, Ref<DeferredPromise>&& promi
     // 9. Return promise.
 }
 
-void MediaKeySession::update(const BufferSource& response, Ref<DeferredPromise>&& promise)
+void MediaKeySession::update(const BufferSource& response, Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     // https://w3c.github.io/encrypted-media/#dom-mediakeysession-update
     // W3C Editor's Draft 09 November 2016
 
@@ -571,8 +574,9 @@ void MediaKeySession::update(const BufferSource& response, Ref<DeferredPromise>&
     // 7. Return promise.
 }
 
-void MediaKeySession::close(Ref<DeferredPromise>&& promise)
+void MediaKeySession::close(Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     // https://w3c.github.io/encrypted-media/#dom-mediakeysession-close
     // W3C Editor's Draft 09 November 2016
 
@@ -620,8 +624,9 @@ void MediaKeySession::close(Ref<DeferredPromise>&& promise)
     // 6. Return promise.
 }
 
-void MediaKeySession::remove(Ref<DeferredPromise>&& promise)
+void MediaKeySession::remove(Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     // https://w3c.github.io/encrypted-media/#dom-mediakeysession-remove
     // W3C Editor's Draft 09 November 2016
 
@@ -784,7 +789,7 @@ void MediaKeySession::updateKeyStatuses(CDMInstanceSession::KeyStatusVector&& in
 
 void MediaKeySession::sendMessage(CDMMessageType messageType, Ref<SharedBuffer>&& message)
 {
-    enqueueMessage(messageType, message);
+    enqueueMessage(messageType, Ref { WTF::move(message) });
 }
 
 void MediaKeySession::sessionIdChanged(const String& sessionId)

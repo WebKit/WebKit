@@ -187,8 +187,9 @@ TypingCommand::TypingCommand(Ref<Document>&& document, Type commandType, const S
     updatePreservesTypingStyle(m_commandType);
 }
 
-void TypingCommand::deleteSelection(Ref<Document>&& document, OptionSet<Option> options, TextCompositionType compositionType)
+void TypingCommand::deleteSelection(Ref<Document>&& documentMoveIn, OptionSet<Option> options, TextCompositionType compositionType)
 {
+    Ref document = WTF::move(documentMoveIn);
     if (!document->selection().isRange())
         return;
 
@@ -249,8 +250,9 @@ void TypingCommand::updateSelectionIfDifferentFromCurrentSelection(TypingCommand
     typingCommand->setEndingSelection(currentSelection);
 }
 
-void TypingCommand::insertText(Ref<Document>&& document, const String& text, Event* triggeringEvent, OptionSet<Option> options, TextCompositionType composition)
+void TypingCommand::insertText(Ref<Document>&& documentMoveIn, const String& text, Event* triggeringEvent, OptionSet<Option> options, TextCompositionType composition)
 {
+    Ref document = WTF::move(documentMoveIn);
     if (!text.isEmpty())
         protect(document->editor())->updateMarkersForWordsAffectedByEditing(deprecatedIsSpaceOrNewline(text[0]));
     
@@ -259,8 +261,9 @@ void TypingCommand::insertText(Ref<Document>&& document, const String& text, Eve
 }
 
 // FIXME: We shouldn't need to take selectionForInsertion. It should be identical to FrameSelection's current selection.
-void TypingCommand::insertText(Ref<Document>&& document, const String& text, Event* triggeringEvent, const VisibleSelection& selectionForInsertion, OptionSet<Option> options, TextCompositionType compositionType)
+void TypingCommand::insertText(Ref<Document>&& documentMoveIn, const String& text, Event* triggeringEvent, const VisibleSelection& selectionForInsertion, OptionSet<Option> options, TextCompositionType compositionType)
 {
+    Ref document = WTF::move(documentMoveIn);
     LOG_WITH_STREAM(Editing, stream << "TypingCommand::insertText (text "_s << text << ")"_s);
 
     VisibleSelection currentSelection = document->selection().selection();
@@ -314,8 +317,9 @@ void TypingCommand::insertLineBreak(Ref<Document>&& document, OptionSet<Option> 
     TypingCommand::create(WTF::move(document), Type::InsertLineBreak, emptyString(), options)->apply();
 }
 
-void TypingCommand::insertParagraphSeparatorInQuotedContent(Ref<Document>&& document)
+void TypingCommand::insertParagraphSeparatorInQuotedContent(Ref<Document>&& documentMoveIn)
 {
+    Ref document = WTF::move(documentMoveIn);
     ScrollAnchoringSuppressionForTyping scrollAnchoringSuppression { document->selection().selection() };
     if (RefPtr lastTypingCommand = lastTypingCommandIfStillOpenForTyping(document)) {
         lastTypingCommand->setIsAutocompletion(false);

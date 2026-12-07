@@ -74,8 +74,9 @@ DocumentStorageAccess* DocumentStorageAccess::from(Document& document)
     return downcast<DocumentStorageAccess>(Supplement<Document>::from(&document, supplementName()));
 }
 
-void DocumentStorageAccess::hasStorageAccess(Document& document, Ref<DeferredPromise>&& promise)
+void DocumentStorageAccess::hasStorageAccess(Document& document, Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     RefPtr storageAccess = DocumentStorageAccess::from(document);
     if (!storageAccess) {
         promise->reject(ExceptionCode::InvalidStateError);
@@ -121,8 +122,9 @@ std::optional<bool> DocumentStorageAccess::hasStorageAccessQuickCheck()
     return std::nullopt;
 }
 
-void DocumentStorageAccess::hasStorageAccess(Ref<DeferredPromise>&& promise)
+void DocumentStorageAccess::hasStorageAccess(Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     Ref document = m_document.get();
     if (!document->isFullyActive()) {
         promise->reject(ExceptionCode::InvalidStateError);
@@ -169,8 +171,9 @@ bool DocumentStorageAccess::hasStorageAccessForDocumentQuirk(Document& document)
     return false;
 }
 
-void DocumentStorageAccess::requestStorageAccess(Document& document, Ref<DeferredPromise>&& promise)
+void DocumentStorageAccess::requestStorageAccess(Document& document, Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     RefPtr storageAccess = DocumentStorageAccess::from(document);
     if (!storageAccess) {
         promise->reject(ExceptionCode::InvalidStateError);
@@ -206,8 +209,9 @@ std::optional<StorageAccessQuickResult> DocumentStorageAccess::requestStorageAcc
     return std::nullopt;
 }
 
-void DocumentStorageAccess::requestStorageAccess(Ref<DeferredPromise>&& promise)
+void DocumentStorageAccess::requestStorageAccess(Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     Ref document = m_document.get();
     if (!document->isFullyActive()) {
         promise->reject(ExceptionCode::InvalidStateError);

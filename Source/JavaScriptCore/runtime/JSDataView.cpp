@@ -42,9 +42,10 @@ JSDataView::JSDataView(VM& vm, ConstructionContext& context, ArrayBuffer* buffer
 }
 
 JSDataView* JSDataView::create(
-    JSGlobalObject* globalObject, Structure* structure, RefPtr<ArrayBuffer>&& buffer,
+    JSGlobalObject* globalObject, Structure* structure, RefPtr<ArrayBuffer>&& bufferMoveIn,
     size_t byteOffset, std::optional<size_t> byteLength)
 {
+    const RefPtr buffer = WTF::move(bufferMoveIn);
     VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
 

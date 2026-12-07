@@ -67,8 +67,9 @@ void WebBroadcastChannelRegistry::unregisterChannel(const WebCore::PartitionedSe
     channelsForNameIterator->value.removeFirst(identifier);
 }
 
-void WebBroadcastChannelRegistry::postMessage(const WebCore::PartitionedSecurityOrigin& origin, const String& name, WebCore::BroadcastChannelIdentifier source, Ref<WebCore::SerializedScriptValue>&& message, CompletionHandler<void()>&& completionHandler)
+void WebBroadcastChannelRegistry::postMessage(const WebCore::PartitionedSecurityOrigin& origin, const String& name, WebCore::BroadcastChannelIdentifier source, Ref<WebCore::SerializedScriptValue>&& messageMoveIn, CompletionHandler<void()>&& completionHandler)
 {
+    Ref message = WTF::move(messageMoveIn);
     ASSERT(isMainThread());
     auto callbackAggregator = CallbackAggregator::create(WTF::move(completionHandler));
 

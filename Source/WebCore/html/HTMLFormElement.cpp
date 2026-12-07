@@ -452,8 +452,9 @@ void HTMLFormElement::submit(Event* event, bool processingUserGesture, FormSubmi
 }
 
 // https://html.spec.whatwg.org/#submit-dialog
-void HTMLFormElement::submitDialog(Ref<FormSubmission>&& formSubmission)
+void HTMLFormElement::submitDialog(Ref<FormSubmission>&& formSubmissionMoveIn)
 {
+    const Ref formSubmission = WTF::move(formSubmissionMoveIn);
     // Let subject be the nearest ancestor dialog element of form, if any.
     RefPtr dialog = ancestorsOfType<HTMLDialogElement>(*this).first();
 
@@ -984,8 +985,10 @@ const AtomString& HTMLFormElement::autocomplete() const
     return equalLettersIgnoringASCIICase(attributeWithoutSynchronization(autocompleteAttr), "off"_s) ? offAtom() : onAtom();
 }
 
-RefPtr<DOMFormData> HTMLFormElement::constructEntryList(RefPtr<HTMLFormControlElement>&& submitter, Ref<DOMFormData>&& domFormData, StringPairVector* formValues)
+RefPtr<DOMFormData> HTMLFormElement::constructEntryList(RefPtr<HTMLFormControlElement>&& submitterMoveIn, Ref<DOMFormData>&& domFormDataMoveIn, StringPairVector* formValues)
 {
+    const RefPtr submitter = WTF::move(submitterMoveIn);
+    const Ref domFormData = WTF::move(domFormDataMoveIn);
     // https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#constructing-form-data-set
     RELEASE_ASSERT(isMainThread());
     

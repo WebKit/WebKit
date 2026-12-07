@@ -705,8 +705,9 @@ void NetworkConnectionToWebProcess::scheduleResourceLoad(NetworkResourceLoadPara
     loader->startWithServiceWorker();
 }
 
-void NetworkConnectionToWebProcess::completeQueuedExistingLoaderResume(Ref<NetworkResourceLoader>&& loader, NetworkResourceLoadParameters&& loadParameters)
+void NetworkConnectionToWebProcess::completeQueuedExistingLoaderResume(Ref<NetworkResourceLoader>&& loaderMoveIn, NetworkResourceLoadParameters&& loadParameters)
 {
+    const Ref loader = WTF::move(loaderMoveIn);
     auto identifier = loadParameters.identifier;
     ASSERT(identifier);
     m_networkResourceLoaders.add(*identifier, loader.copyRef());

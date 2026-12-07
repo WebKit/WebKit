@@ -102,8 +102,9 @@ void MemoryBackingStoreTransaction::addExistingIndex(MemoryIndex& index)
     m_indexes.add(index);
 }
 
-void MemoryBackingStoreTransaction::indexDeleted(Ref<MemoryIndex>&& index)
+void MemoryBackingStoreTransaction::indexDeleted(Ref<MemoryIndex>&& indexMoveIn)
 {
+    Ref index = WTF::move(indexMoveIn);
     m_indexes.remove(&index.get());
     m_deletedIndexes.add(WTF::move(index));
 }
@@ -120,8 +121,9 @@ void MemoryBackingStoreTransaction::addExistingObjectStore(MemoryObjectStore& ob
     objectStore.writeTransactionStarted(*this);
 }
 
-void MemoryBackingStoreTransaction::objectStoreDeleted(Ref<MemoryObjectStore>&& objectStore)
+void MemoryBackingStoreTransaction::objectStoreDeleted(Ref<MemoryObjectStore>&& objectStoreMoveIn)
 {
+    Ref objectStore = WTF::move(objectStoreMoveIn);
     ASSERT(m_objectStores.contains(&objectStore.get()));
     m_objectStores.remove(&objectStore.get());
     if (m_originalObjectStoreNames.contains(objectStore.get()))

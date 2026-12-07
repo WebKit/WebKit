@@ -59,8 +59,9 @@ WebBackForwardListProxy::WebBackForwardListProxy(WebPage& page)
 {
 }
 
-void WebBackForwardListProxy::addItem(Ref<HistoryItem>&& item)
+void WebBackForwardListProxy::addItem(Ref<HistoryItem>&& itemMoveIn)
 {
+    const Ref item = WTF::move(itemMoveIn);
     RefPtr page = m_page.get();
     if (!page)
         return;
@@ -73,7 +74,7 @@ void WebBackForwardListProxy::addItem(Ref<HistoryItem>&& item)
 void WebBackForwardListProxy::setChildItem(BackForwardFrameItemIdentifier frameItemID, Ref<HistoryItem>&& item)
 {
     if (RefPtr page = m_page.get())
-        page->send(Messages::WebBackForwardList::BackForwardSetChildItem(frameItemID, toFrameState(item)));
+        page->send(Messages::WebBackForwardList::BackForwardSetChildItem(frameItemID, toFrameState(Ref { WTF::move(item) })));
 }
 
 void WebBackForwardListProxy::goToItem(HistoryItem& item)

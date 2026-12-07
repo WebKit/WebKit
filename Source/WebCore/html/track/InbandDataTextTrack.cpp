@@ -63,8 +63,9 @@ void InbandDataTextTrack::addDataCue(const MediaTime& start, const MediaTime& en
 
 #if ENABLE(DATACUE_VALUE)
 
-void InbandDataTextTrack::addDataCue(const MediaTime& start, const MediaTime& end, Ref<SerializedPlatformDataCue>&& platformValue, const String& type)
+void InbandDataTextTrack::addDataCue(const MediaTime& start, const MediaTime& end, Ref<SerializedPlatformDataCue>&& platformValueMoveIn, const String& type)
 {
+    const Ref platformValue = WTF::move(platformValueMoveIn);
     // FIXME: handle datacue creation on worker.
     RefPtr document = dynamicDowncast<Document>(scriptExecutionContext());
     if (!document)

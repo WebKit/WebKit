@@ -216,8 +216,9 @@ RefPtr<DOMFormData> FetchBodyConsumer::packageFormData(ScriptExecutionContext* c
     return form;
 }
 
-static void resolveWithTypeAndData(Ref<DeferredPromise>&& promise, FetchBodyConsumer::Type type, const String& contentType, std::span<const uint8_t> data)
+static void resolveWithTypeAndData(Ref<DeferredPromise>&& promiseMoveIn, FetchBodyConsumer::Type type, const String& contentType, std::span<const uint8_t> data)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     RefPtr context = promise->scriptExecutionContext();
 
     switch (type) {
@@ -346,8 +347,9 @@ void FetchBodyConsumer::extract(ReadableStream& stream, ReadableStreamToSharedBu
     protect(m_sink)->pipeFrom(stream);
 }
 
-void FetchBodyConsumer::resolve(Ref<DeferredPromise>&& promise, const String& contentType, FetchBodyOwner* owner, ReadableStream* stream)
+void FetchBodyConsumer::resolve(Ref<DeferredPromise>&& promiseMoveIn, const String& contentType, FetchBodyOwner* owner, ReadableStream* stream)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     if (stream) {
         ASSERT(!m_sink);
         m_sink = ReadableStreamToSharedBufferSink::create([promise = WTF::move(promise), data = SharedBufferBuilder(), type = m_type, contentType](auto&& result) mutable {
@@ -522,8 +524,9 @@ void FetchBodyConsumer::resetConsumePromise()
     m_userGestureToken = nullptr;
 }
 
-void FetchBodyConsumer::setSource(Ref<FetchBodySource>&& source)
+void FetchBodyConsumer::setSource(Ref<FetchBodySource>&& sourceMoveIn)
 {
+    const Ref source = WTF::move(sourceMoveIn);
     m_source = source.copyRef();
     if (m_buffer)
         source->enqueue(m_buffer.takeBufferAsArrayBuffer());

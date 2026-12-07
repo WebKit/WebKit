@@ -178,8 +178,9 @@ void HTMLTextFormControlElement::setHovered(bool over, Style::InvalidationScope 
     updatePlaceholderVisibility();
 }
 
-void HTMLTextFormControlElement::dispatchFocusEvent(RefPtr<Element>&& oldFocusedElement, const FocusOptions& options)
+void HTMLTextFormControlElement::dispatchFocusEvent(RefPtr<Element>&& oldFocusedElementMoveIn, const FocusOptions& options)
 {
+    RefPtr oldFocusedElement = WTF::move(oldFocusedElementMoveIn);
     if (supportsPlaceholder())
         updatePlaceholderVisibility();
     handleFocusEvent(oldFocusedElement.get(), options.direction);

@@ -47,8 +47,9 @@ UndoManager::UndoManager(Document& document)
 
 UndoManager::~UndoManager() = default;
 
-ExceptionOr<void> UndoManager::addItem(Ref<UndoItem>&& item)
+ExceptionOr<void> UndoManager::addItem(Ref<UndoItem>&& itemMoveIn)
 {
+    Ref item = WTF::move(itemMoveIn);
     if (item->undoManager())
         return Exception { ExceptionCode::InvalidModificationError, "This item has already been added to an UndoManager"_s };
 

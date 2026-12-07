@@ -182,8 +182,9 @@ void CryptoAlgorithmECDH::importKey(CryptoKeyFormat format, KeyData&& data, cons
     callback(*result);
 }
 
-void CryptoAlgorithmECDH::exportKey(CryptoKeyFormat format, Ref<CryptoKey>&& key, KeyDataCallback&& callback, ExceptionCallback&& exceptionCallback)
+void CryptoAlgorithmECDH::exportKey(CryptoKeyFormat format, Ref<CryptoKey>&& keyMoveIn, KeyDataCallback&& callback, ExceptionCallback&& exceptionCallback)
 {
+    const Ref key = WTF::move(keyMoveIn);
     const auto& ecKey = downcast<CryptoKeyEC>(key.get());
     if (!ecKey.keySizeInBits()) {
         exceptionCallback(ExceptionCode::OperationError);

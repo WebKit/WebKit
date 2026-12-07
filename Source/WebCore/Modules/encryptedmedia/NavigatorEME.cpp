@@ -80,8 +80,9 @@ inline void infoLog(Logger&, const Arguments&...)
 
 static void tryNextSupportedConfiguration(Document&, RefPtr<CDM>&&, Vector<MediaKeySystemConfiguration>&&, RefPtr<DeferredPromise>&&, Ref<Logger>&&, Logger::LogSiteIdentifier&&);
 
-void NavigatorEME::requestMediaKeySystemAccess(Navigator& navigator, Document& document, const String& keySystem, Vector<MediaKeySystemConfiguration>&& supportedConfigurations, Ref<DeferredPromise>&& promise)
+void NavigatorEME::requestMediaKeySystemAccess(Navigator& navigator, Document& document, const String& keySystem, Vector<MediaKeySystemConfiguration>&& supportedConfigurations, Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     // https://w3c.github.io/encrypted-media/#dom-navigator-requestmediakeysystemaccess
     // W3C Editor's Draft 09 November 2016
     auto identifier = Logger::LogSiteIdentifier("NavigatorEME"_s, __func__, reinterpret_cast<uint64_t>(&navigator));
@@ -111,7 +112,8 @@ void NavigatorEME::requestMediaKeySystemAccess(Navigator& navigator, Document& d
     }
 
     auto request = MediaKeySystemRequest::create(document, keySystem, WTF::move(promise));
-    request->setAllowCallback([keySystem, supportedConfigurations = WTF::move(supportedConfigurations), weakDocument = WeakPtr { document }, logger = WTF::move(logger), identifier = WTF::move(identifier)](String&& mediaKeysHashSalt, RefPtr<DeferredPromise>&& promise) mutable {
+    request->setAllowCallback([keySystem, supportedConfigurations = WTF::move(supportedConfigurations), weakDocument = WeakPtr { document }, logger = WTF::move(logger), identifier = WTF::move(identifier)](String&& mediaKeysHashSalt, RefPtr<DeferredPromise>&& promiseMoveIn) mutable {
+        RefPtr promise = WTF::move(promiseMoveIn);
         RefPtr document = weakDocument.get();
         if (!document) {
             if (promise)
@@ -129,8 +131,11 @@ void NavigatorEME::requestMediaKeySystemAccess(Navigator& navigator, Document& d
     request->start();
 }
 
-static void tryNextSupportedConfiguration(Document& document, RefPtr<CDM>&& implementation, Vector<MediaKeySystemConfiguration>&& supportedConfigurations, RefPtr<DeferredPromise>&& promise, Ref<Logger>&& logger, Logger::LogSiteIdentifier&& identifier)
+static void tryNextSupportedConfiguration(Document& document, RefPtr<CDM>&& implementationMoveIn, Vector<MediaKeySystemConfiguration>&& supportedConfigurations, RefPtr<DeferredPromise>&& promiseMoveIn, Ref<Logger>&& loggerMoveIn, Logger::LogSiteIdentifier&& identifier)
 {
+    const RefPtr implementation = WTF::move(implementationMoveIn);
+    RefPtr promise = WTF::move(promiseMoveIn);
+    Ref logger = WTF::move(loggerMoveIn);
     // 6.3. For each value in supportedConfigurations:
     if (!supportedConfigurations.isEmpty()) {
         // 6.3.1. Let candidate configuration be the value.

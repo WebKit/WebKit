@@ -114,8 +114,9 @@ void WebServiceWorkerFetchTaskClient::didReceiveFormDataAndFinish(Ref<FormData>&
     didReceiveFormDataAndFinishInternal(WTF::move(formData));
 }
 
-void WebServiceWorkerFetchTaskClient::didReceiveFormDataAndFinishInternal(Ref<FormData>&& formData)
+void WebServiceWorkerFetchTaskClient::didReceiveFormDataAndFinishInternal(Ref<FormData>&& formDataMoveIn)
 {
+    Ref formData = WTF::move(formDataMoveIn);
     if (auto sharedBuffer = formData->asSharedBuffer()) {
         didReceiveDataInternal(sharedBuffer.releaseNonNull());
         didFinishInternal({ });

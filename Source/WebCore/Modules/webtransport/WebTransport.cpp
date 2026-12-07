@@ -377,8 +377,9 @@ void WebTransport::streamSendError(WebTransportStreamIdentifier identifier, uint
     }
 }
 
-void WebTransport::getStats(ScriptExecutionContext& context, Ref<DeferredPromise>&& promise)
+void WebTransport::getStats(ScriptExecutionContext& context, Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     if (m_state == State::Failed)
         return promise->reject(ExceptionCode::InvalidStateError);
 
@@ -389,8 +390,9 @@ void WebTransport::getStats(ScriptExecutionContext& context, Ref<DeferredPromise
     });
 }
 
-void WebTransport::exportKeyingMaterial(ScriptExecutionContext& scriptExecutionContext, BufferSource&& label, BufferSource&& context, uint32_t outputLength, Ref<DeferredPromise>&& promise)
+void WebTransport::exportKeyingMaterial(ScriptExecutionContext& scriptExecutionContext, BufferSource&& label, BufferSource&& context, uint32_t outputLength, Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     // https://www.w3.org/TR/webtransport/#dom-webtransport-exportkeyingmaterial
     size_t labelLength = label.byteLength();
     if (labelLength > 255)
@@ -527,8 +529,9 @@ void WebTransport::close(WebTransportCloseInfo&& closeInfo)
     cleanup(DOMException::create(ExceptionCode::AbortError), WTF::move(closeInfo));
 }
 
-void WebTransport::cleanup(Ref<DOMException>&& exception, std::optional<WebTransportCloseInfo>&& closeInfo)
+void WebTransport::cleanup(Ref<DOMException>&& exceptionMoveIn, std::optional<WebTransportCloseInfo>&& closeInfo)
 {
+    const Ref exception = WTF::move(exceptionMoveIn);
     RefPtr context = scriptExecutionContext();
     if (!context)
         return;
@@ -593,8 +596,9 @@ WebTransportDatagramDuplexStream& WebTransport::datagrams()
     return m_datagrams.get();
 }
 
-void WebTransport::createBidirectionalStream(ScriptExecutionContext& context, WebTransportSendStreamOptions&& options, Ref<DeferredPromise>&& promise)
+void WebTransport::createBidirectionalStream(ScriptExecutionContext& context, WebTransportSendStreamOptions&& options, Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     // https://www.w3.org/TR/webtransport/#dom-webtransport-createbidirectionalstream
     if (m_state == State::Closed || m_state == State::Failed)
         return promise->reject(ExceptionCode::InvalidStateError);
@@ -637,8 +641,9 @@ ReadableStream& WebTransport::incomingBidirectionalStreams()
     return m_incomingBidirectionalStreams.get();
 }
 
-void WebTransport::createUnidirectionalStream(ScriptExecutionContext& context, WebTransportSendStreamOptions&& options, Ref<DeferredPromise>&& promise)
+void WebTransport::createUnidirectionalStream(ScriptExecutionContext& context, WebTransportSendStreamOptions&& options, Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     // https://www.w3.org/TR/webtransport/#dom-webtransport-createunidirectionalstream
     if (m_state == State::Closed || m_state == State::Failed)
         return promise->reject(ExceptionCode::InvalidStateError);

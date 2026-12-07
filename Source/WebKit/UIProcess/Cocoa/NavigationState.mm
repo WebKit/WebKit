@@ -431,9 +431,10 @@ void NavigationState::NavigationClient::shouldGoToBackForwardListItem(WebPagePro
     completionHandler(true);
 }
 
-static void trySOAuthorization(Ref<API::NavigationAction>&& navigationAction, WebPageProxy& page, Function<void(bool)>&& completionHandler)
+static void trySOAuthorization(Ref<API::NavigationAction>&& navigationActionMoveIn, WebPageProxy& page, Function<void(bool)>&& completionHandler)
 {
 #if HAVE(APP_SSO)
+    Ref navigationAction = WTF::move(navigationActionMoveIn);
     if (!navigationAction->shouldPerformSOAuthorization() || !protect(page.preferences())->isExtensibleSSOEnabled()) {
         callOnMainRunLoop([completionHandler = WTF::move(completionHandler)] mutable {
             completionHandler(false);
@@ -509,8 +510,9 @@ static void interceptMarketplaceKitNavigation(Ref<API::NavigationAction>&& actio
 
 #endif // HAVE(MARKETPLACE_KIT)
 
-static void tryInterceptNavigation(Ref<API::NavigationAction>&& navigationAction, WebPageProxy& page, WTF::Function<void(bool)>&& completionHandler)
+static void tryInterceptNavigation(Ref<API::NavigationAction>&& navigationActionMoveIn, WebPageProxy& page, WTF::Function<void(bool)>&& completionHandler)
 {
+    Ref navigationAction = WTF::move(navigationActionMoveIn);
     // URLs with a registered WKURLSchemeHandler are handled locally and should not be intercepted by app links or SSO.
     if (page.urlSchemeHandlerForScheme(navigationAction->request().url().protocol())) {
         callOnMainRunLoop([completionHandler = WTF::move(completionHandler)] mutable {
@@ -593,8 +595,9 @@ static bool isUnsupportedWebExtensionNavigation(API::NavigationAction& navigatio
 }
 #endif // ENABLE(WK_WEB_EXTENSIONS)
 
-void NavigationState::NavigationClient::decidePolicyForNavigationAction(WebPageProxy& webPageProxy, Ref<API::NavigationAction>&& navigationAction, Ref<WebFramePolicyListenerProxy>&& listener)
+void NavigationState::NavigationClient::decidePolicyForNavigationAction(WebPageProxy& webPageProxy, Ref<API::NavigationAction>&& navigationActionMoveIn, Ref<WebFramePolicyListenerProxy>&& listener)
 {
+    Ref navigationAction = WTF::move(navigationActionMoveIn);
     bool subframeNavigation = navigationAction->targetFrame() && !navigationAction->targetFrame()->isMainFrame();
 
     RefPtr<API::WebsitePolicies> defaultWebsitePolicies = protect(webPageProxy.configuration().defaultWebsitePolicies())->copy();
@@ -806,8 +809,10 @@ void NavigationState::NavigationClient::contentRuleListMatchedRule(WebPageProxy&
 }
 #endif
     
-void NavigationState::NavigationClient::decidePolicyForNavigationResponse(WebPageProxy& page, Ref<API::NavigationResponse>&& navigationResponse, Ref<WebFramePolicyListenerProxy>&& listener)
+void NavigationState::NavigationClient::decidePolicyForNavigationResponse(WebPageProxy& page, Ref<API::NavigationResponse>&& navigationResponseMoveIn, Ref<WebFramePolicyListenerProxy>&& listenerMoveIn)
 {
+    const Ref navigationResponse = WTF::move(navigationResponseMoveIn);
+    Ref listener = WTF::move(listenerMoveIn);
     RefPtr navigationState = m_navigationState.get();
     if (!navigationState || !navigationState->m_navigationDelegateMethods.webViewDecidePolicyForNavigationResponseDecisionHandler) {
         RELEASE_LOG(Loading, "NavigationState::decidePolicyForNavigationResponse: Client does not implement decidePolicyForNavigationResponse");

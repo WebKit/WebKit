@@ -42,8 +42,9 @@ ServiceWorkerWindowClient::ServiceWorkerWindowClient(ServiceWorkerGlobalScope& c
 {
 }
 
-void ServiceWorkerWindowClient::focus(ScriptExecutionContext& context, Ref<DeferredPromise>&& promise)
+void ServiceWorkerWindowClient::focus(ScriptExecutionContext& context, Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     Ref serviceWorkerContext = downcast<ServiceWorkerGlobalScope>(context);
 
     if (context.settingsValues().serviceWorkersUserGestureEnabled && !serviceWorkerContext->isProcessingUserGesture()) {
@@ -71,8 +72,9 @@ void ServiceWorkerWindowClient::focus(ScriptExecutionContext& context, Ref<Defer
     });
 }
 
-void ServiceWorkerWindowClient::navigate(ScriptExecutionContext& context, const String& urlString, Ref<DeferredPromise>&& promise)
+void ServiceWorkerWindowClient::navigate(ScriptExecutionContext& context, const String& urlString, Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     auto url = context.encodingParseURL(urlString);
 
     if (!url.isValid()) {

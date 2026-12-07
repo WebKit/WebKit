@@ -128,8 +128,9 @@ RefPtr<NativeImage> NativeImage::rotatedImage(ImageOrientation orientation)
 
 #endif
 
-std::optional<Ref<NativeImage>> NativeImage::create(RefPtr<ShareableBitmap>&& bitmap)
+std::optional<Ref<NativeImage>> NativeImage::create(RefPtr<ShareableBitmap>&& bitmapMoveIn)
 {
+    const RefPtr bitmap = WTF::move(bitmapMoveIn);
     if (!bitmap)
         return std::nullopt;
     RefPtr image = bitmap->createNativeImage();

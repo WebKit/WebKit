@@ -189,8 +189,9 @@ void WebLockManager::request(const String& name, Ref<WebLockGrantedCallback>&& g
     request(name, { }, WTF::move(grantedCallback), WTF::move(promise));
 }
 
-void WebLockManager::request(const String& name, Options&& options, Ref<WebLockGrantedCallback>&& grantedCallback, Ref<DeferredPromise>&& releasePromise)
+void WebLockManager::request(const String& name, Options&& options, Ref<WebLockGrantedCallback>&& grantedCallback, Ref<DeferredPromise>&& releasePromiseMoveIn)
 {
+    Ref releasePromise = WTF::move(releasePromiseMoveIn);
     RefPtr context = scriptExecutionContext();
     if (!context) {
         releasePromise->reject(ExceptionCode::InvalidStateError, "Context is invalid"_s);
@@ -303,8 +304,9 @@ void WebLockManager::didCompleteLockRequest(WebLockIdentifier lockIdentifier, bo
     });
 }
 
-void WebLockManager::query(Ref<DeferredPromise>&& promise)
+void WebLockManager::query(Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     RefPtr context = scriptExecutionContext();
     if (!context) {
         promise->reject(ExceptionCode::InvalidStateError, "Context is invalid"_s);

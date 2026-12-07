@@ -253,8 +253,9 @@ void MediaStream::didRemoveTrack(MediaStreamTrackPrivate& trackPrivate)
     }
 }
 
-void MediaStream::addTrackFromPlatform(Ref<MediaStreamTrack>&& track)
+void MediaStream::addTrackFromPlatform(Ref<MediaStreamTrack>&& trackMoveIn)
 {
+    Ref track = WTF::move(trackMoveIn);
     ALWAYS_LOG(LOGIDENTIFIER, track->logIdentifier());
     ASSERT(m_allowEventTracks == AllowEventTracks::Yes);
 

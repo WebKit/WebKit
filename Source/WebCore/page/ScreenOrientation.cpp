@@ -97,8 +97,9 @@ NODELETE static bool isSupportedLockType(ScreenOrientationLockType lockType)
     }
 }
 
-void ScreenOrientation::lock(LockType lockType, Ref<DeferredPromise>&& promise)
+void ScreenOrientation::lock(LockType lockType, Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     RefPtr document = this->document();
     if (!document || !document->isFullyActive()) {
         promise->reject(Exception { ExceptionCode::InvalidStateError, "Document is not fully active."_s });

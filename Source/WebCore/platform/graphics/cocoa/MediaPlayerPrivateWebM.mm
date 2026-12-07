@@ -1236,8 +1236,9 @@ bool MediaPlayerPrivateWebM::isCurrentPlaybackTargetWireless() const
 }
 #endif
 
-void MediaPlayerPrivateWebM::enqueueSample(Ref<MediaSample>&& sample, TrackID trackId)
+void MediaPlayerPrivateWebM::enqueueSample(Ref<MediaSample>&& sampleMoveIn, TrackID trackId)
 {
+    Ref sample = WTF::move(sampleMoveIn);
     assertIsCurrent(runningQueue());
     auto logSiteIdentifier = LOGIDENTIFIER;
     DEBUG_LOG(logSiteIdentifier, "track ID = ", trackId, ", sample = ", sample.get());
@@ -1604,8 +1605,9 @@ void MediaPlayerPrivateWebM::didParseInitializationData(InitializationSegment&& 
     });
 }
 
-void MediaPlayerPrivateWebM::didProvideMediaDataForTrackId(Ref<MediaSampleAVFObjC>&& sample, TrackID trackId, const String& mediaType)
+void MediaPlayerPrivateWebM::didProvideMediaDataForTrackId(Ref<MediaSampleAVFObjC>&& sampleMoveIn, TrackID trackId, const String& mediaType)
 {
+    const Ref sample = WTF::move(sampleMoveIn);
     assertIsCurrent(runningQueue());
     UNUSED_PARAM(mediaType);
 
@@ -1675,8 +1677,9 @@ void MediaPlayerPrivateWebM::flushVideoIfNeeded()
         reenqueSamples(*m_enabledVideoTrackID, NeedsFlush::Yes);
 }
 
-void MediaPlayerPrivateWebM::addTrackBuffer(TrackID trackId, RefPtr<MediaDescription>&& description)
+void MediaPlayerPrivateWebM::addTrackBuffer(TrackID trackId, RefPtr<MediaDescription>&& descriptionMoveIn)
 {
+    RefPtr description = WTF::move(descriptionMoveIn);
     assertIsCurrent(runningQueue());
     ASSERT(!m_trackBufferMap.contains(trackId));
 

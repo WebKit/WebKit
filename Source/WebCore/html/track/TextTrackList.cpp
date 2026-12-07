@@ -195,8 +195,9 @@ void TextTrackList::invalidateTrackIndexesAfterTrack(TextTrack& track)
         downcast<TextTrack>(trackToInvalidate.get()).invalidateTrackIndex();
 }
 
-void TextTrackList::append(Ref<TextTrack>&& track)
+void TextTrackList::append(Ref<TextTrack>&& trackMoveIn)
 {
+    Ref track = WTF::move(trackMoveIn);
     if (track->trackType() == TextTrack::AddTrack)
         m_addTrackTracks.append(track.copyRef());
     else if (RefPtr textTrack = dynamicDowncast<LoadableTextTrack>(track)) {

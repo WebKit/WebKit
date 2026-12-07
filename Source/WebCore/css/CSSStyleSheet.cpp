@@ -563,8 +563,9 @@ String CSSStyleSheet::cssText(const CSS::SerializationContext& context)
 }
 
 // https://w3c.github.io/csswg-drafts/cssom-1/#dom-cssstylesheet-replace
-void CSSStyleSheet::replace(String&& text, Ref<DeferredPromise>&& promise)
+void CSSStyleSheet::replace(String&& text, Ref<DeferredPromise>&& promiseMoveIn)
 {
+    const Ref promise = WTF::move(promiseMoveIn);
     auto result = replaceSync(WTF::move(text));
     if (result.hasException())
         promise->reject(result.releaseException());

@@ -128,8 +128,9 @@ void RemoteLegacyCDMFactoryProxy::didReceiveSyncCDMSessionMessage(IPC::Connectio
     }
 }
 
-void RemoteLegacyCDMFactoryProxy::addProxy(RemoteLegacyCDMIdentifier identifier, Ref<RemoteLegacyCDMProxy>&& proxy)
+void RemoteLegacyCDMFactoryProxy::addProxy(RemoteLegacyCDMIdentifier identifier, Ref<RemoteLegacyCDMProxy>&& proxyMoveIn)
 {
+    Ref proxy = WTF::move(proxyMoveIn);
     RefPtr connection = m_gpuConnectionToWebProcess.get();
     if (!connection)
         return;
@@ -152,8 +153,9 @@ void RemoteLegacyCDMFactoryProxy::removeProxy(RemoteLegacyCDMIdentifier identifi
     m_proxies.remove(identifier);
 }
 
-void RemoteLegacyCDMFactoryProxy::addSession(RemoteLegacyCDMSessionIdentifier identifier, Ref<RemoteLegacyCDMSessionProxy>&& session)
+void RemoteLegacyCDMFactoryProxy::addSession(RemoteLegacyCDMSessionIdentifier identifier, Ref<RemoteLegacyCDMSessionProxy>&& sessionMoveIn)
 {
+    Ref session = WTF::move(sessionMoveIn);
     RefPtr connection = m_gpuConnectionToWebProcess.get();
     if (!connection)
         return;

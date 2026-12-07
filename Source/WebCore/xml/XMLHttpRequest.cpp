@@ -449,8 +449,9 @@ ExceptionOr<void> XMLHttpRequest::send(std::optional<SendTypes>&& sendType)
     );
 }
 
-ExceptionOr<void> XMLHttpRequest::send(Ref<Document>&& document)
+ExceptionOr<void> XMLHttpRequest::send(Ref<Document>&& documentMoveIn)
 {
+    const Ref document = WTF::move(documentMoveIn);
     if (auto result = prepareToSend())
         return WTF::move(result.value());
 
@@ -489,8 +490,9 @@ ExceptionOr<void> XMLHttpRequest::send(String&& body)
     return sendStringData(WTF::move(body), HTTPHeaderValues::textPlainContentType());
 }
 
-ExceptionOr<void> XMLHttpRequest::send(Ref<Blob>&& body)
+ExceptionOr<void> XMLHttpRequest::send(Ref<Blob>&& bodyMoveIn)
 {
+    const Ref body = WTF::move(bodyMoveIn);
     if (auto result = prepareToSend())
         return WTF::move(result.value());
 
@@ -523,7 +525,7 @@ ExceptionOr<void> XMLHttpRequest::send(Ref<URLSearchParams>&& params)
     if (auto result = prepareToSend())
         return WTF::move(result.value());
 
-    return sendStringData(params->toString(), HTTPHeaderValues::formURLEncodedContentType());
+    return sendStringData(Ref { WTF::move(params) }->toString(), HTTPHeaderValues::formURLEncodedContentType());
 }
 
 // https://xhr.spec.whatwg.org/#dom-xmlhttprequest-send steps 3 and 4, for bodies that are serialized to a UTF-8 string.
@@ -547,8 +549,9 @@ ExceptionOr<void> XMLHttpRequest::sendStringData(String&& body, const String& de
     return createRequest();
 }
 
-ExceptionOr<void> XMLHttpRequest::send(Ref<DOMFormData>&& body)
+ExceptionOr<void> XMLHttpRequest::send(Ref<DOMFormData>&& bodyMoveIn)
 {
+    const Ref body = WTF::move(bodyMoveIn);
     if (auto result = prepareToSend())
         return WTF::move(result.value());
 
@@ -561,8 +564,9 @@ ExceptionOr<void> XMLHttpRequest::send(Ref<DOMFormData>&& body)
     return createRequest();
 }
 
-ExceptionOr<void> XMLHttpRequest::send(Ref<ArrayBuffer>&& body)
+ExceptionOr<void> XMLHttpRequest::send(Ref<ArrayBuffer>&& bodyMoveIn)
 {
+    const Ref body = WTF::move(bodyMoveIn);
     ASCIILiteral consoleMessage { "ArrayBuffer is deprecated in XMLHttpRequest.send(). Use ArrayBufferView instead."_s };
     protect(scriptExecutionContext())->addConsoleMessage(MessageSource::JS, MessageLevel::Warning, consoleMessage);
     return sendBytesData(body->span());

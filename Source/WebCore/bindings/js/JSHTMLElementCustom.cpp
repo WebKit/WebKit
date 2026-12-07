@@ -150,8 +150,9 @@ JSValue toJS(JSGlobalObject*, JSDOMGlobalObject* globalObject, HTMLElement& elem
     return createJSHTMLWrapper(globalObjectForNode(element, globalObject), element);
 }
 
-JSValue toJSNewlyCreated(JSGlobalObject*, JSDOMGlobalObject* globalObject, Ref<HTMLElement>&& element)
+JSValue toJSNewlyCreated(JSGlobalObject*, JSDOMGlobalObject* globalObject, Ref<HTMLElement>&& elementMoveIn)
 {
+    Ref element = WTF::move(elementMoveIn);
     if (element->isDefinedCustomElement()) {
         JSValue result = getCachedWrapper(globalObject->world(), element);
         if (result)

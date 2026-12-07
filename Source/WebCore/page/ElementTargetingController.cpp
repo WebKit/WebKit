@@ -1318,8 +1318,9 @@ static IntRect absoluteBoundsForTargetAreaRatio(const Element& element, WeakHash
     return bounds;
 }
 
-Vector<TargetedElementInfo> ElementTargetingController::extractTargets(Vector<Ref<Node>>&& nodesMoveIn, RefPtr<Element>&& innerElement, CheckViewportAreaRatio checkViewportAreaRatio, IncludeNearbyElements includeNearbyElements)
+Vector<TargetedElementInfo> ElementTargetingController::extractTargets(Vector<Ref<Node>>&& nodesMoveIn, RefPtr<Element>&& innerElementMoveIn, CheckViewportAreaRatio checkViewportAreaRatio, IncludeNearbyElements includeNearbyElements)
 {
+    const RefPtr innerElement = WTF::move(innerElementMoveIn);
     const auto nodes = WTF::move(nodesMoveIn);
     RefPtr page = m_page.get();
     if (!page) {

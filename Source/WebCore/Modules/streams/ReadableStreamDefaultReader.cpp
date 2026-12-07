@@ -98,8 +98,9 @@ void ReadableStreamDefaultReader::readForBindings(JSDOMGlobalObject& globalObjec
     read(globalObject, ReadableStreamReadRequest::create(WTF::move(promise)));
 }
 
-void ReadableStreamDefaultReader::read(JSDOMGlobalObject& globalObject, Ref<ReadableStreamReadRequest>&& readRequest)
+void ReadableStreamDefaultReader::read(JSDOMGlobalObject& globalObject, Ref<ReadableStreamReadRequest>&& readRequestMoveIn)
 {
+    Ref readRequest = WTF::move(readRequestMoveIn);
     if (RefPtr internalReader = this->internalDefaultReader()) {
         auto value = internalReader->readForBindings(globalObject);
         if (!value)

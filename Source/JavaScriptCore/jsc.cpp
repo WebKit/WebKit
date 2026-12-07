@@ -2784,8 +2784,9 @@ JSC_DEFINE_HOST_FUNCTION(functionDollarAgentStart, (JSGlobalObject* globalObject
 }
 
 // A null source means we should load from sourceURL.
-static void runWorker(const String& source, const URL& sourceURL, bool isModule, Ref<WorkerChannel>&& channel)
+static void runWorker(const String& source, const URL& sourceURL, bool isModule, Ref<WorkerChannel>&& channelMoveIn)
 {
+    const Ref channel = WTF::move(channelMoveIn);
     CommandLine commandLine(CommandLine::CommandLineForWorkers);
     commandLine.m_interactive = false;
     RefPtr<VM> protectedVM;

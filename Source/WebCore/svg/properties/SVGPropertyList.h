@@ -74,8 +74,9 @@ protected:
         return m_items.at(index).copyRef();
     }
 
-    Ref<PropertyType> insertAt(unsigned index, Ref<PropertyType>&& newItem) override
+    Ref<PropertyType> insertAt(unsigned index, Ref<PropertyType>&& newItemMoveIn) override
     {
+        Ref newItem = WTF::move(newItemMoveIn);
         ASSERT(index <= size());
 
         // Spec: if newItem is not a detached object, then set newItem to be
@@ -89,8 +90,9 @@ protected:
         return at(index);
     }
 
-    Ref<PropertyType> replaceAt(unsigned index, Ref<PropertyType>&& newItem) override
+    Ref<PropertyType> replaceAt(unsigned index, Ref<PropertyType>&& newItemMoveIn) override
     {
+        Ref newItem = WTF::move(newItemMoveIn);
         ASSERT(index < size());
         Ref<PropertyType>& item = m_items[index];
 
@@ -120,8 +122,9 @@ protected:
         return item;
     }
 
-    Ref<PropertyType> append(Ref<PropertyType>&& newItem) override
+    Ref<PropertyType> append(Ref<PropertyType>&& newItemMoveIn) override
     {
+        Ref newItem = WTF::move(newItemMoveIn);
         // Spec: if newItem is not a detached object, then set newItem to be
         // a clone object of newItem.
         if (newItem->isAttached())

@@ -555,8 +555,9 @@ IDBError MemoryIDBBackingStore::iterateCursor(const IDBResourceIdentifier& trans
     return IDBError { };
 }
 
-void MemoryIDBBackingStore::registerObjectStore(Ref<MemoryObjectStore>&& objectStore)
+void MemoryIDBBackingStore::registerObjectStore(Ref<MemoryObjectStore>&& objectStoreMoveIn)
 {
+    Ref objectStore = WTF::move(objectStoreMoveIn);
     RELEASE_ASSERT(!m_objectStoresByIdentifier.contains(objectStore->info().identifier()));
     RELEASE_ASSERT(!m_objectStoresByName.contains(objectStore->info().name()));
 

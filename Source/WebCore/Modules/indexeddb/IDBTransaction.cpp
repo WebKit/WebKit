@@ -857,8 +857,9 @@ Ref<IDBRequest> IDBTransaction::requestOpenCursor(IDBIndex& index, const IDBCurs
     return doRequestOpenCursor(IDBCursorWithValue::create(index, info));
 }
 
-Ref<IDBRequest> IDBTransaction::doRequestOpenCursor(Ref<IDBCursor>&& cursor)
+Ref<IDBRequest> IDBTransaction::doRequestOpenCursor(Ref<IDBCursor>&& cursorMoveIn)
 {
+    const Ref cursor = WTF::move(cursorMoveIn);
     ASSERT(isActive());
     RELEASE_ASSERT(canCurrentThreadAccessThreadLocalData(m_database->originThread()));
 
@@ -1274,8 +1275,10 @@ Ref<IDBRequest> IDBTransaction::requestPutOrAdd(IDBObjectStore& objectStore, Ref
     return request;
 }
 
-void IDBTransaction::putOrAddOnServer(IDBClient::TransactionOperation& operation, const IDBObjectStoreInfo& objectStoreInfo, RefPtr<IDBKey>&& key, Ref<SerializedScriptValue>&& value, const IndexedDB::ObjectStoreOverwriteMode& overwriteMode)
+void IDBTransaction::putOrAddOnServer(IDBClient::TransactionOperation& operation, const IDBObjectStoreInfo& objectStoreInfo, RefPtr<IDBKey>&& keyMoveIn, Ref<SerializedScriptValue>&& valueMoveIn, const IndexedDB::ObjectStoreOverwriteMode& overwriteMode)
 {
+    const RefPtr key = WTF::move(keyMoveIn);
+    const Ref value = WTF::move(valueMoveIn);
     LOG(IndexedDB, "IDBTransaction::putOrAddOnServer");
     RELEASE_ASSERT(canCurrentThreadAccessThreadLocalData(originThread()));
     ASSERT(!isReadOnly());

@@ -49,7 +49,7 @@ static std::optional<Style::ViewTimelineInsetItem::Offset> convertToInsetOffset(
 
 static std::optional<Style::ViewTimelineInsetItem::Offset> convertToInsetOffset(Ref<CSSOMKeywordValue>&& keywordValue)
 {
-    if (keywordValue->value() == "auto"_s)
+    if (Ref { WTF::move(keywordValue) }->value() == "auto"_s)
         return Style::ViewTimelineInsetItem::Offset { CSS::Keyword::Auto { } };
     return std::nullopt;
 }

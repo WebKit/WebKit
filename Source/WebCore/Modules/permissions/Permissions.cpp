@@ -197,8 +197,9 @@ static std::expected<PermissionState, Exception> processPermissionQueryResult(st
     return *permissionState;
 }
 
-void Permissions::query(JSC::Strong<JSC::JSObject> permissionDescriptorValue, Ref<DeferredPromise>&& promise)
+void Permissions::query(JSC::Strong<JSC::JSObject> permissionDescriptorValue, Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     RefPtr context = m_navigator ? m_navigator->scriptExecutionContext() : nullptr;
     if (!context || !context->globalObject()) {
         promise->reject(Exception { ExceptionCode::InvalidStateError, "The context is invalid"_s });

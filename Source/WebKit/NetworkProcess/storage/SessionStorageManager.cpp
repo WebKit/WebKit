@@ -76,8 +76,9 @@ void SessionStorageManager::removeNamespace(StorageNamespaceIdentifier namespace
     m_registry->unregisterStorageArea(*identifier);
 }
 
-StorageAreaIdentifier SessionStorageManager::addStorageArea(Ref<MemoryStorageArea>&& storageArea, StorageNamespaceIdentifier namespaceIdentifier)
+StorageAreaIdentifier SessionStorageManager::addStorageArea(Ref<MemoryStorageArea>&& storageAreaMoveIn, StorageNamespaceIdentifier namespaceIdentifier)
 {
+    Ref storageArea = WTF::move(storageAreaMoveIn);
     auto identifier = storageArea->identifier();
     m_registry->registerStorageArea(identifier, storageArea);
     m_storageAreasByNamespace.add(namespaceIdentifier, identifier);

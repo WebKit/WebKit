@@ -1958,8 +1958,9 @@ Ref<JSON::ArrayOf<Inspector::Protocol::CSS::CSSRule>> InspectorStyleSheet::build
     return result;
 }
 
-void InspectorStyleSheet::collectFlatRules(RefPtr<CSSRuleList>&& ruleList, Vector<RefPtr<CSSRule>>* result)
+void InspectorStyleSheet::collectFlatRules(RefPtr<CSSRuleList>&& ruleListMoveIn, Vector<RefPtr<CSSRule>>* result)
 {
+    const RefPtr ruleList = WTF::move(ruleListMoveIn);
     if (!ruleList)
         return;
 

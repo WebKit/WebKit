@@ -181,8 +181,9 @@ WebSocketMessageHandler::Message WebSocketMessageHandler::Message::fail(CommandR
     return { (connection ? (*connection) : nullptr), makeUTF8CString(reply->toJSONString()) };
 }
 
-WebSocketMessageHandler::Message WebSocketMessageHandler::Message::reply(const String& type, unsigned id, Ref<JSON::Value>&& result)
+WebSocketMessageHandler::Message WebSocketMessageHandler::Message::reply(const String& type, unsigned id, Ref<JSON::Value>&& resultMoveIn)
 {
+    const Ref result = WTF::move(resultMoveIn);
     auto reply = JSON::Object::create();
     reply->setString("type"_s, type);
     reply->setInteger("id"_s, id);

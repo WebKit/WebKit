@@ -471,8 +471,9 @@ void PDFIncrementalLoader::getResourceBytesAtPosition(size_t count, off_t positi
     plugin->startByteRangeRequest(m_streamLoaderClient.get(), identifier, position, count);
 }
 
-void PDFIncrementalLoader::streamLoaderDidStart(ByteRangeRequestIdentifier requestIdentifier, RefPtr<NetscapePlugInStreamLoader>&& streamLoader)
+void PDFIncrementalLoader::streamLoaderDidStart(ByteRangeRequestIdentifier requestIdentifier, RefPtr<NetscapePlugInStreamLoader>&& streamLoaderMoveIn)
 {
+    RefPtr streamLoader = WTF::move(streamLoaderMoveIn);
     if (!streamLoader)
         return;
 

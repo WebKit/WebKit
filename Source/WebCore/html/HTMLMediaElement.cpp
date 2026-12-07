@@ -1441,8 +1441,9 @@ void HTMLMediaElement::scheduleRejectPendingPlayPromises(Ref<DOMException>&& err
     });
 }
 
-void HTMLMediaElement::rejectPendingPlayPromises(PlayPromiseVector&& pendingPlayPromises, Ref<DOMException>&& error)
+void HTMLMediaElement::rejectPendingPlayPromises(PlayPromiseVector&& pendingPlayPromises, Ref<DOMException>&& errorMoveIn)
 {
+    const Ref error = WTF::move(errorMoveIn);
     for (auto& promise : pendingPlayPromises)
         promise.rejectType<IDLInterface<DOMException>>(error);
 }
@@ -3731,8 +3732,9 @@ MediaKeys* HTMLMediaElement::mediaKeys() const
     return m_mediaKeys.get();
 }
 
-void HTMLMediaElement::setMediaKeys(MediaKeys* mediaKeys, Ref<DeferredPromise>&& promise)
+void HTMLMediaElement::setMediaKeys(MediaKeys* mediaKeys, Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     // https://w3c.github.io/encrypted-media/#dom-htmlmediaelement-setmediakeys
     // W3C Editor's Draft 23 June 2017
 
@@ -3974,7 +3976,7 @@ void HTMLMediaElement::cdmClientAttemptToResumePlaybackIfNecessary()
 
 void HTMLMediaElement::cdmClientUnrequestedInitializationDataReceived(const String& initDataType, Ref<SharedBuffer>&& initData)
 {
-    mediaPlayerInitializationDataEncountered(initDataType, initData->tryCreateArrayBuffer());
+    mediaPlayerInitializationDataEncountered(initDataType, Ref { WTF::move(initData) }->tryCreateArrayBuffer());
 }
 
 #endif // ENABLE(ENCRYPTED_MEDIA)
@@ -5524,8 +5526,9 @@ void HTMLMediaElement::mediaPlayerDidReportGPUMemoryFootprint(size_t footPrint)
         protect(protect(document())->frameMemoryMonitor())->setUsage(footPrint);
 }
 
-void HTMLMediaElement::addAudioTrack(Ref<AudioTrack>&& track)
+void HTMLMediaElement::addAudioTrack(Ref<AudioTrack>&& trackMoveIn)
 {
+    Ref track = WTF::move(trackMoveIn);
 #if !RELEASE_LOG_DISABLED
     track->setLogger(protect(logger()), logIdentifier());
 #endif
@@ -5534,8 +5537,9 @@ void HTMLMediaElement::addAudioTrack(Ref<AudioTrack>&& track)
     ensureAudioTracks().append(WTF::move(track));
 }
 
-void HTMLMediaElement::addTextTrack(Ref<TextTrack>&& track)
+void HTMLMediaElement::addTextTrack(Ref<TextTrack>&& trackMoveIn)
 {
+    Ref track = WTF::move(trackMoveIn);
 #if !RELEASE_LOG_DISABLED
     track->setLogger(protect(logger()), logIdentifier());
 #endif
@@ -5556,8 +5560,9 @@ void HTMLMediaElement::addTextTrack(Ref<TextTrack>&& track)
     ensureTextTracks().append(WTF::move(track));
 }
 
-void HTMLMediaElement::addVideoTrack(Ref<VideoTrack>&& track)
+void HTMLMediaElement::addVideoTrack(Ref<VideoTrack>&& trackMoveIn)
 {
+    Ref track = WTF::move(trackMoveIn);
 #if !RELEASE_LOG_DISABLED
     track->setLogger(protect(logger()), logIdentifier());
 #endif
@@ -7729,8 +7734,9 @@ void HTMLMediaElement::enqueuePlaybackTargetAvailabilityChangedEvent(EnqueueBeha
     scheduleUpdateMediaState();
 }
 
-void HTMLMediaElement::setWirelessPlaybackTarget(Ref<MediaPlaybackTarget>&& device)
+void HTMLMediaElement::setWirelessPlaybackTarget(Ref<MediaPlaybackTarget>&& deviceMoveIn)
 {
+    Ref device = WTF::move(deviceMoveIn);
     bool hasActiveRoute = device->hasActiveRoute();
     ALWAYS_LOG(LOGIDENTIFIER, hasActiveRoute);
 

@@ -129,7 +129,7 @@ Ref<GPUProcessConnection> GPUProcessConnection::create(Ref<IPC::Connection>&& co
 GPUProcessConnection::GPUProcessConnection(Ref<IPC::Connection>&& connection)
     : m_connection(connection)
 {
-    connection->open(*this);
+    Ref { WTF::move(connection) }->open(*this);
 
     if (WebProcess::singleton().shouldUseRemoteRenderingFor(RenderingPurpose::MediaPainting)) {
     }

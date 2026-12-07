@@ -78,8 +78,9 @@ inline MessageEvent::MessageEvent(const AtomString& type, DataType&& data, RefPt
 {
 }
 
-auto MessageEvent::create(JSC::JSGlobalObject& globalObject, Ref<SerializedScriptValue>&& data, RefPtr<SecurityOrigin>&& origin, const String& lastEventId, std::optional<MessageEventSource>&& source, Vector<Ref<MessagePort>>&& ports) -> MessageEventWithStrongData
+auto MessageEvent::create(JSC::JSGlobalObject& globalObject, Ref<SerializedScriptValue>&& dataMoveIn, RefPtr<SecurityOrigin>&& origin, const String& lastEventId, std::optional<MessageEventSource>&& source, Vector<Ref<MessagePort>>&& ports) -> MessageEventWithStrongData
 {
+    const Ref data = WTF::move(dataMoveIn);
     auto& vm = globalObject.vm();
     JSC::JSLockHolder locker(vm);
     auto catchScope = DECLARE_TOP_EXCEPTION_SCOPE(vm);

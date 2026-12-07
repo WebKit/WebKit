@@ -86,7 +86,7 @@ ALWAYS_INLINE static CustomElementFormValue cloneIfIsFormData(CustomElementFormV
 {
     return WTF::switchOn(WTF::move(value),
         [](Ref<DOMFormData>&& value) -> CustomElementFormValue {
-            return value->clone();
+            return Ref { WTF::move(value) }->clone();
         },
         [](const auto& value) -> CustomElementFormValue {
             return value;

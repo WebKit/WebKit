@@ -791,8 +791,9 @@ void ServiceWorkerFetchTask::finishLoadingWithCacheResponse(DOMCacheEngine::Reco
     sendToClient(Messages::WebResourceLoader::DidFinishResourceLoad { { } });
 }
 
-void ServiceWorkerFetchTask::sendData(Ref<SharedBuffer>&& data)
+void ServiceWorkerFetchTask::sendData(Ref<SharedBuffer>&& dataMoveIn)
 {
+    Ref data = WTF::move(dataMoveIn);
     ASSERT(!m_isDone);
     ASSERT(!m_timeoutTimer || !m_timeoutTimer->isActive());
 

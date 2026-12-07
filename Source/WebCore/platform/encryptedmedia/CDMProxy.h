@@ -126,8 +126,9 @@ public:
     {
     }
 
-    bool add(Ref<T>&& key)
+    bool add(Ref<T>&& keyMoveIn)
     {
+        Ref key = WTF::move(keyMoveIn);
         auto findingResult = m_keys.find(key->id());
         if (findingResult != m_keys.end() && findingResult->value.ptr() == key.ptr())
             return false;
@@ -200,8 +201,9 @@ public:
         return adoptRef(*new ReferenceAwareKeyHandle(other->status(), other->id(), other->value(), keyStoreID));
     }
 
-    void updateKeyFrom(Ref<ReferenceAwareKeyHandle>&& other)
+    void updateKeyFrom(Ref<ReferenceAwareKeyHandle>&& otherMoveIn)
     {
+        const Ref other = WTF::move(otherMoveIn);
         ASSERT(isMainThread());
         ASSERT(m_id == other->id());
         m_status = other->status();

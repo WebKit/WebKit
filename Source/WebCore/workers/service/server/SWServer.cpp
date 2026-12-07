@@ -356,8 +356,9 @@ void SWServer::didSaveWorkerScriptsToDisk(ServiceWorkerIdentifier serviceWorkerI
         worker->didSaveScriptsToDisk(WTF::move(mainScript), WTF::move(importedScripts));
 }
 
-void SWServer::addRegistration(Ref<SWServerRegistration>&& registration)
+void SWServer::addRegistration(Ref<SWServerRegistration>&& registrationMoveIn)
 {
+    Ref registration = WTF::move(registrationMoveIn);
     LOG_WITH_STREAM(ServiceWorker, stream << "Adding registration live for "_s << registration->key().loggingString());
 
     if (!m_scopeToRegistrationMap.contains(registration->key()) && !allowLoopbackIPAddress(registration->key().topOrigin().host()))

@@ -220,7 +220,7 @@ static std::unique_ptr<ISOBMFFPreParser> makePreParserIfNeeded(const MIMEType& m
         return nullptr;
     return makeUnique<ISOBMFFPreParser>(
         [parser = RetainPtr { parser }](Ref<const SharedBuffer>&& buffer, SourceBufferParser::AppendFlags flags) {
-            RetainPtr nsData = buffer->createNSData();
+            RetainPtr nsData = Ref { WTF::move(buffer) }->createNSData();
             if (flags == SourceBufferParser::AppendFlags::Discontinuity)
                 [parser appendStreamData:nsData.get() withFlags:AVStreamDataParserStreamDataDiscontinuity];
             else
@@ -252,8 +252,9 @@ SourceBufferParserAVFObjC::~SourceBufferParserAVFObjC()
     [m_delegate invalidate];
 }
 
-std::expected<void, PlatformMediaError> SourceBufferParserAVFObjC::appendData(Ref<const SharedBuffer>&& segment, AppendFlags)
+std::expected<void, PlatformMediaError> SourceBufferParserAVFObjC::appendData(Ref<const SharedBuffer>&& segmentMoveIn, AppendFlags)
 {
+    Ref segment = WTF::move(segmentMoveIn);
     INFO_LOG_IF_POSSIBLE(LOGIDENTIFIER);
 
     AppendFlags flags = AppendFlags::None;

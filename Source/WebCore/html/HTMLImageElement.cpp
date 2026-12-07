@@ -142,8 +142,9 @@ void HTMLImageElement::resetFormOwner()
     setForm(HTMLFormElement::findClosestFormAncestor(*this));
 }
 
-void HTMLImageElement::setFormInternal(RefPtr<HTMLFormElement>&& newForm)
+void HTMLImageElement::setFormInternal(RefPtr<HTMLFormElement>&& newFormMoveIn)
 {
+    const RefPtr newForm = WTF::move(newFormMoveIn);
     if (RefPtr form = FormAssociatedElement::form())
         form->unregisterImgElement(*this);
     FormAssociatedElement::setFormInternal(newForm.copyRef());

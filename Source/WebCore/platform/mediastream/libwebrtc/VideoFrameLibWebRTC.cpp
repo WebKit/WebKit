@@ -42,8 +42,9 @@ NODELETE static PlatformVideoColorSpace defaultVPXColorSpace()
     return { .primaries = PlatformVideoColorPrimaries::Bt709, .transfer = PlatformVideoTransferCharacteristics::Bt709, .matrix = PlatformVideoMatrixCoefficients::Bt709, .fullRange = false };
 }
 
-RefPtr<VideoFrameLibWebRTC> VideoFrameLibWebRTC::create(MediaTime presentationTime, bool isMirrored, Rotation rotation, std::optional<PlatformVideoColorSpace>&& colorSpace, Ref<webrtc::VideoFrameBuffer>&& buffer, ConversionCallback&& conversionCallback)
+RefPtr<VideoFrameLibWebRTC> VideoFrameLibWebRTC::create(MediaTime presentationTime, bool isMirrored, Rotation rotation, std::optional<PlatformVideoColorSpace>&& colorSpace, Ref<webrtc::VideoFrameBuffer>&& bufferMoveIn, ConversionCallback&& conversionCallback)
 {
+    Ref buffer = WTF::move(bufferMoveIn);
     auto bufferType = buffer->type();
     if (bufferType != webrtc::VideoFrameBuffer::Type::kI420
         && bufferType != webrtc::VideoFrameBuffer::Type::kI010

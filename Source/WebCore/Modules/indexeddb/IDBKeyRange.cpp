@@ -79,8 +79,9 @@ ExceptionOr<Ref<IDBKeyRange>> IDBKeyRange::fromValue(JSC::JSGlobalObject& execSt
     return IDBKeyRange::only(execState, value);
 }
 
-ExceptionOr<Ref<IDBKeyRange>> IDBKeyRange::only(RefPtr<IDBKey>&& key)
+ExceptionOr<Ref<IDBKeyRange>> IDBKeyRange::only(RefPtr<IDBKey>&& keyMoveIn)
 {
+    RefPtr key = WTF::move(keyMoveIn);
     if (!key || !key->isValid())
         return Exception { ExceptionCode::DataError };
 

@@ -924,8 +924,9 @@ void WebFullScreenManager::endTextRecognitionForMainVideoIfNeeded()
 }
 #endif // ENABLE(IMAGE_ANALYSIS)
 
-void WebFullScreenManager::setMainVideoElement(RefPtr<WebCore::HTMLVideoElement>&& element)
+void WebFullScreenManager::setMainVideoElement(RefPtr<WebCore::HTMLVideoElement>&& elementMoveIn)
 {
+    const RefPtr element = WTF::move(elementMoveIn);
     if (element == m_mainVideoElement.get())
         return;
 

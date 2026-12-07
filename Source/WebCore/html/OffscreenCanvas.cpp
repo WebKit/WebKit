@@ -418,8 +418,9 @@ NODELETE static std::optional<double> qualityFromDouble(double qualityNumber)
     return qualityNumber;
 }
 
-void OffscreenCanvas::convertToBlob(ImageEncodeOptions&& options, Ref<DeferredPromise>&& promise)
+void OffscreenCanvas::convertToBlob(ImageEncodeOptions&& options, Ref<DeferredPromise>&& promiseMoveIn)
 {
+    const Ref promise = WTF::move(promiseMoveIn);
     if (!originClean()) {
         promise->reject(ExceptionCode::SecurityError);
         return;

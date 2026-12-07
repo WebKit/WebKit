@@ -93,8 +93,9 @@ void HTMLVideoElementPictureInPicture::providePictureInPictureTo(HTMLVideoElemen
     provideTo(&videoElement, supplementName(), WTF::move(newSupplement));
 }
 
-void HTMLVideoElementPictureInPicture::requestPictureInPicture(HTMLVideoElement& videoElement, Ref<DeferredPromise>&& promise)
+void HTMLVideoElementPictureInPicture::requestPictureInPicture(HTMLVideoElement& videoElement, Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     if (!supportsPictureInPicture()) {
         promise->reject(ExceptionCode::NotSupportedError, "The Picture-in-Picture mode is not supported."_s);
         return;
@@ -147,8 +148,9 @@ void HTMLVideoElementPictureInPicture::requestPictureInPicture(HTMLVideoElement&
         promise->reject(ExceptionCode::NotSupportedError, "The video element does not support the Picture-in-Picture mode."_s);
 }
 
-void HTMLVideoElementPictureInPicture::exitPictureInPicture(Ref<DeferredPromise>&& promise)
+void HTMLVideoElementPictureInPicture::exitPictureInPicture(Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     INFO_LOG(LOGIDENTIFIER);
     RefPtr videoElement = m_videoElement.ptr();
     if (m_enterPictureInPicturePromise || m_exitPictureInPicturePromise || !videoElement) {

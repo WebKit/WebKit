@@ -53,8 +53,9 @@ BidiPermissionsAgent::BidiPermissionsAgent(WebAutomationSession& session, Backen
 
 BidiPermissionsAgent::~BidiPermissionsAgent() = default;
 
-void BidiPermissionsAgent::setPermission(Ref<JSON::Object>&& descriptor, const String& origin, Inspector::Protocol::BidiPermissions::PermissionState state, const String& optionalUserContext, CommandCallback<void>&& callback)
+void BidiPermissionsAgent::setPermission(Ref<JSON::Object>&& descriptorMoveIn, const String& origin, Inspector::Protocol::BidiPermissions::PermissionState state, const String& optionalUserContext, CommandCallback<void>&& callback)
 {
+    const Ref descriptor = WTF::move(descriptorMoveIn);
     RefPtr session = m_session.get();
     ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!session, InternalError);
 

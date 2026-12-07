@@ -597,8 +597,9 @@ void PaymentRequest::paymentMethodChanged(const String& methodName, PaymentMetho
     });
 }
 
-ExceptionOr<void> PaymentRequest::updateWith(UpdateReason reason, Ref<DOMPromise>&& promise)
+ExceptionOr<void> PaymentRequest::updateWith(UpdateReason reason, Ref<DOMPromise>&& promiseMoveIn)
 {
+    const Ref promise = WTF::move(promiseMoveIn);
     if (m_state != State::Interactive)
         return Exception { ExceptionCode::InvalidStateError };
 
@@ -616,8 +617,9 @@ ExceptionOr<void> PaymentRequest::updateWith(UpdateReason reason, Ref<DOMPromise
     return { };
 }
 
-ExceptionOr<void> PaymentRequest::completeMerchantValidation(Event& event, Ref<DOMPromise>&& merchantSessionPromise)
+ExceptionOr<void> PaymentRequest::completeMerchantValidation(Event& event, Ref<DOMPromise>&& merchantSessionPromiseMoveIn)
 {
+    const Ref merchantSessionPromise = WTF::move(merchantSessionPromiseMoveIn);
     if (m_state != State::Interactive)
         return Exception { ExceptionCode::InvalidStateError };
 
@@ -646,8 +648,9 @@ ExceptionOr<void> PaymentRequest::completeMerchantValidation(Event& event, Ref<D
     return { };
 }
 
-void PaymentRequest::dispatchAndCheckUpdateEvent(Ref<PaymentRequestUpdateEvent>&& event)
+void PaymentRequest::dispatchAndCheckUpdateEvent(Ref<PaymentRequestUpdateEvent>&& eventMoveIn)
 {
+    const Ref event = WTF::move(eventMoveIn);
     dispatchEvent(event);
 
     if (event->didCallUpdateWith())
@@ -773,8 +776,9 @@ void PaymentRequest::accept(const String& methodName, PaymentResponse::DetailsFu
     m_state = State::Closed;
 }
 
-void PaymentRequest::accept(const String& methodName, PaymentResponse::DetailsFunction&& detailsFunction, Ref<PaymentAddress>&& shippingAddress, const String& payerName, const String& payerEmail, const String& payerPhone)
+void PaymentRequest::accept(const String& methodName, PaymentResponse::DetailsFunction&& detailsFunction, Ref<PaymentAddress>&& shippingAddressMoveIn, const String& payerName, const String& payerEmail, const String& payerPhone)
 {
+    const Ref shippingAddress = WTF::move(shippingAddressMoveIn);
     ASSERT(!m_isUpdating);
     ASSERT(m_state == State::Interactive);
 

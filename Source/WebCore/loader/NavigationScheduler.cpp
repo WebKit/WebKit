@@ -790,8 +790,9 @@ void NavigationScheduler::scheduleLocationChange(Document& initiatingDocument, S
     }));
 }
 
-void NavigationScheduler::scheduleFormSubmission(Ref<FormSubmission>&& submission)
+void NavigationScheduler::scheduleFormSubmission(Ref<FormSubmission>&& submissionMoveIn)
 {
+    Ref submission = WTF::move(submissionMoveIn);
     ASSERT(m_frame->page());
 
     // FIXME: Do we need special handling for form submissions where the URL is the same

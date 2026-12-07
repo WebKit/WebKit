@@ -181,8 +181,9 @@ WaiterListManager::WaitSyncResult WaiterListManager::waitSync(VM& vm, int64_t* p
     return waitSyncImpl(vm, ptr, expected, timeout);
 }
 
-void WaiterListManager::timeoutAsyncWaiter(void* ptr, Ref<Waiter>&& waiter)
+void WaiterListManager::timeoutAsyncWaiter(void* ptr, Ref<Waiter>&& waiterMoveIn)
 {
+    Ref waiter = WTF::move(waiterMoveIn);
     dataLogLnIf(WaiterListsManagerInternal::verbose, "<WaiterListManager> <Thread:", Thread::currentSingleton(), "> timeoutAsyncWaiter ", waiter.get(), ") for ptr ", RawPointer(ptr));
     if (RefPtr<WaiterList> list = findList(ptr)) {
         Locker listLocker { list->lock };
@@ -215,8 +216,9 @@ unsigned WaiterListManager::notifyWaiter(void* ptr, unsigned count)
     return notified;
 }
 
-void WaiterListManager::notifyWaiterImpl(const AbstractLocker& listLocker, Ref<Waiter>&& waiter, const ResolveResult resolveResult)
+void WaiterListManager::notifyWaiterImpl(const AbstractLocker& listLocker, Ref<Waiter>&& waiterMoveIn, const ResolveResult resolveResult)
 {
+    const Ref waiter = WTF::move(waiterMoveIn);
     ASSERT(!waiter->isOnList());
 
     if (waiter->isAsync()) {

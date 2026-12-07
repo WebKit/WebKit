@@ -157,9 +157,12 @@ void BidiBrowsingContextAgent::activate(const BrowsingContext& browsingContext, 
     });
 }
 
-void BidiBrowsingContextAgent::captureScreenshot(const BrowsingContext& browsingContext, const String& optionalOrigin, RefPtr<JSON::Object>&& optionalFormat, RefPtr<JSON::Object>&& optionalClip, RefPtr<JSON::Object>&& optionalImageSize, CommandCallback<String>&& callback)
+void BidiBrowsingContextAgent::captureScreenshot(const BrowsingContext& browsingContext, const String& optionalOrigin, RefPtr<JSON::Object>&& optionalFormatMoveIn, RefPtr<JSON::Object>&& optionalClipMoveIn, RefPtr<JSON::Object>&& optionalImageSizeMoveIn, CommandCallback<String>&& callback)
 {
     // https://w3c.github.io/webdriver-bidi/#command-browsingContext-captureScreenshot
+    const RefPtr optionalFormat = WTF::move(optionalFormatMoveIn);
+    const RefPtr optionalClip = WTF::move(optionalClipMoveIn);
+    const RefPtr optionalImageSize = WTF::move(optionalImageSizeMoveIn);
     RefPtr session = m_session.get();
     ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!session, InternalError);
 
@@ -529,9 +532,11 @@ void BidiBrowsingContextAgent::handleUserPrompt(const BrowsingContext& browsingC
     callback(session->acceptCurrentJavaScriptDialog(pageHandle));
 }
 
-void BidiBrowsingContextAgent::locateNodes(const BrowsingContext& browsingContext, Ref<JSON::Object>&& locator, std::optional<double>&& optionalMaxNodeCount, RefPtr<JSON::Object>&& optionalSerializationOptions, RefPtr<JSON::Array>&& optionalStartNodes, CommandCallback<Ref<JSON::ArrayOf<Inspector::Protocol::BidiScript::RemoteValue>>>&& callback)
+void BidiBrowsingContextAgent::locateNodes(const BrowsingContext& browsingContext, Ref<JSON::Object>&& locatorMoveIn, std::optional<double>&& optionalMaxNodeCount, RefPtr<JSON::Object>&& optionalSerializationOptionsMoveIn, RefPtr<JSON::Array>&& optionalStartNodes, CommandCallback<Ref<JSON::ArrayOf<Inspector::Protocol::BidiScript::RemoteValue>>>&& callback)
 {
     // https://w3c.github.io/webdriver-bidi/#command-browsingContext-locateNodes
+    const Ref locator = WTF::move(locatorMoveIn);
+    const RefPtr optionalSerializationOptions = WTF::move(optionalSerializationOptionsMoveIn);
     RefPtr session = m_session.get();
     ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!session, InternalError);
 
@@ -823,8 +828,10 @@ static std::optional<int> parseNonNegativeInteger(const JSON::Object& object, co
     return static_cast<int>(*value);
 }
 
-void BidiBrowsingContextAgent::setViewport(const BrowsingContext& optionalContext, RefPtr<JSON::Object>&& optionalViewport, std::optional<double>&& optionalDevicePixelRatio, RefPtr<JSON::Array>&& optionalUserContexts, CommandCallback<void>&& callback)
+void BidiBrowsingContextAgent::setViewport(const BrowsingContext& optionalContext, RefPtr<JSON::Object>&& optionalViewportMoveIn, std::optional<double>&& optionalDevicePixelRatio, RefPtr<JSON::Array>&& optionalUserContextsMoveIn, CommandCallback<void>&& callback)
 {
+    const RefPtr optionalViewport = WTF::move(optionalViewportMoveIn);
+    const RefPtr optionalUserContexts = WTF::move(optionalUserContextsMoveIn);
     RefPtr session = m_session.get();
     ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!session, InternalError);
 

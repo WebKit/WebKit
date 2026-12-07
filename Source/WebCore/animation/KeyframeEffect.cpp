@@ -855,8 +855,9 @@ KeyframeEffect::KeyframeEffect(Element* target, const std::optional<Style::Pseud
         m_document = m_target->document();
 }
 
-void KeyframeEffect::copyPropertiesFromSource(Ref<KeyframeEffect>&& source)
+void KeyframeEffect::copyPropertiesFromSource(Ref<KeyframeEffect>&& sourceMoveIn)
 {
+    const Ref source = WTF::move(sourceMoveIn);
     m_target = source->m_target;
     m_pseudoElementIdentifier = source->m_pseudoElementIdentifier;
     m_document = source->m_document;

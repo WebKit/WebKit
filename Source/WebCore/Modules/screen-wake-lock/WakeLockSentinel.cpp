@@ -57,7 +57,7 @@ void WakeLockSentinel::release(Ref<DeferredPromise>&& promise)
             Ref { *this }->release(wakeLockManagerRef.get());
         }
     }
-    promise->resolve();
+    Ref { WTF::move(promise) }->resolve();
 }
 
 // https://www.w3.org/TR/screen-wake-lock/#dfn-release-a-wake-lock

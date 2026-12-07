@@ -179,8 +179,9 @@ Ref<FrameState> FrameState::copyIdentifiersOnly() const
     return frameState;
 }
 
-void FrameState::replacePayloadFrom(Ref<FrameState>&& other)
+void FrameState::replacePayloadFrom(Ref<FrameState>&& otherMoveIn)
 {
+    const Ref other = WTF::move(otherMoveIn);
     // frameItemID and itemID are the position of this FrameState in the BF list tree
     // owned by the surrounding WebBackForwardListFrameItem and are fixed at construction.
     // children is the parallel data path of WebBackForwardListFrameItem::m_children and

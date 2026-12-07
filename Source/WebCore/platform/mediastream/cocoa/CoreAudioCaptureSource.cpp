@@ -69,8 +69,9 @@ CoreAudioCaptureSourceFactory& CoreAudioCaptureSourceFactory::singleton()
 }
 #endif
 
-static CaptureSourceOrError initializeCoreAudioCaptureSource(Ref<CoreAudioCaptureSource>&& source, const MediaConstraints* constraints)
+static CaptureSourceOrError initializeCoreAudioCaptureSource(Ref<CoreAudioCaptureSource>&& sourceMoveIn, const MediaConstraints* constraints)
 {
+    Ref source = WTF::move(sourceMoveIn);
     if (constraints) {
         if (auto result = source->applyConstraints(*constraints))
             return CaptureSourceOrError(CaptureSourceError { result->invalidConstraint });
