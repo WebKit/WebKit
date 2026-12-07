@@ -769,7 +769,7 @@ angle::Result ImageHelper::copyImageCpuReadback(const gl::Context *context,
                                                 ImageHelper *srcImage,
                                                 gl::LevelIndex srcLevel,
                                                 uint32_t srcLayer,
-                                                const gl::Extents &srcExtents)
+                                                bool srcFlipY)
 {
     if (sourceArea.width == 0 || sourceArea.height == 0 || dstExtent.empty())
     {
@@ -801,6 +801,17 @@ angle::Result ImageHelper::copyImageCpuReadback(const gl::Context *context,
     PackPixelsParams packPixelsParams(sourceArea, copyFormat, static_cast<GLuint>(outputRowPitch),
                                       false, nullptr, 0);
 
+    // A flipped source has the rows of the GL window coordinates in reverse order, from the last
+    // row of its level, as for FramebufferWgpu::readPixels().
+    gl::Rectangle readArea = sourceArea;
+    if (srcFlipY)
+    {
+        readArea.y =
+            static_cast<int>(srcImage->getLevelSize(srcImage->toWgpuLevel(srcLevel)).height) -
+            sourceArea.y - sourceArea.height;
+        packPixelsParams.reverseRowOrder = true;
+    }
+
     if (loadFunctionInfo.requiresConversion)
     {
         // When a conversion is required, we need to use the loadFunction to read from a temporary
@@ -812,7 +823,7 @@ angle::Result ImageHelper::copyImageCpuReadback(const gl::Context *context,
         }
 
         // Read into the scratch buffer
-        ANGLE_TRY(srcImage->readPixels(contextWgpu, sourceArea, packPixelsParams,
+        ANGLE_TRY(srcImage->readPixels(contextWgpu, readArea, packPixelsParams,
                                        srcImage->toWgpuLevel(srcLevel), srcLayer,
                                        memoryBuffer.data()));
 
@@ -825,7 +836,7 @@ angle::Result ImageHelper::copyImageCpuReadback(const gl::Context *context,
     else
     {
         // We read directly from the framebuffer into our pixel buffer.
-        ANGLE_TRY(srcImage->readPixels(contextWgpu, sourceArea, packPixelsParams,
+        ANGLE_TRY(srcImage->readPixels(contextWgpu, readArea, packPixelsParams,
                                        srcImage->toWgpuLevel(srcLevel), srcLayer, stagingPointer));
     }
 

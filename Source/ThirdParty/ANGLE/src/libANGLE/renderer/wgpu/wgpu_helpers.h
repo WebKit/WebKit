@@ -224,7 +224,7 @@ class ImageHelper : public angle::Subject
                                        ImageHelper *srcImage,
                                        gl::LevelIndex srcLevel,
                                        uint32_t srcLayer,
-                                       const gl::Extents &srcExtents);
+                                       bool srcFlipY);
 
     static angle::Result getReadPixelsParams(rx::ContextWgpu *contextWgpu,
                                              const gl::PixelPackState &packState,

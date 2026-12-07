@@ -889,6 +889,84 @@ TEST_P(BlitFramebufferANGLETest, BlitColorWithMesaYFlipInteger)
     EXPECT_PIXEL_8I(3 * getWindowWidth() / 4, 3 * getWindowHeight() / 4, 0, 0, 127, 127);
 }
 
+// Blit color between a user framebuffer with GL_FRAMEBUFFER_FLIP_Y_MESA and one without, both ways.
+// The blit rectangles are in window coordinates (OpenGL ES 3.0 section 4.3.3), which are
+// y-inverted in the attachment of the flipped framebuffer.
+TEST_P(BlitFramebufferANGLETest, BlitColorBetweenMesaYFlippedAndUnflippedUserFramebuffers)
+{
+    // OpenGL ES 3.0 or GL_NV_framebuffer_blit required for glBlitFramebuffer.
+    ANGLE_SKIP_TEST_IF(getClientMajorVersion() < 3 &&
+                       !IsGLExtensionEnabled("GL_NV_framebuffer_blit"));
+    ANGLE_SKIP_TEST_IF(!IsGLExtensionEnabled("GL_MESA_framebuffer_flip_y"));
+
+    constexpr GLsizei kSize = 8;
+    // The rows of the source texture image from the first, two rows each.
+    const GLColor kRowColors[4] = {GLColor::red, GLColor::green, GLColor::blue, GLColor::yellow};
+    std::vector<GLColor> sourceData;
+    for (GLsizei y = 0; y < kSize; ++y)
+    {
+        sourceData.insert(sourceData.end(), kSize, kRowColors[y / 2]);
+    }
+
+    for (bool flipSource : {false, true})
+    {
+        GLTexture sourceTexture;
+        glBindTexture(GL_TEXTURE_2D, sourceTexture);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, kSize, kSize, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                     sourceData.data());
+        GLFramebuffer sourceFramebuffer;
+        glBindFramebuffer(GL_FRAMEBUFFER, sourceFramebuffer);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, sourceTexture,
+                               0);
+        ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+        glFramebufferParameteriMESA(GL_FRAMEBUFFER, GL_FRAMEBUFFER_FLIP_Y_MESA, flipSource);
+
+        GLTexture destTexture;
+        glBindTexture(GL_TEXTURE_2D, destTexture);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, kSize, kSize, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                     nullptr);
+        GLFramebuffer destFramebuffer;
+        glBindFramebuffer(GL_FRAMEBUFFER, destFramebuffer);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, destTexture, 0);
+        ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+        glFramebufferParameteriMESA(GL_FRAMEBUFFER, GL_FRAMEBUFFER_FLIP_Y_MESA, !flipSource);
+        glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+        glClear(GL_COLOR_BUFFER_BIT);
+        ASSERT_GL_NO_ERROR();
+
+        // The bottom half of the source to the top half of the destination.
+        glBindFramebuffer(GL_READ_FRAMEBUFFER_ANGLE, sourceFramebuffer);
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER_ANGLE, destFramebuffer);
+        if (getClientMajorVersion() < 3)
+        {
+            glBlitFramebufferNV(0, 0, kSize, kSize / 2, 0, kSize / 2, kSize, kSize,
+                                GL_COLOR_BUFFER_BIT, GL_NEAREST);
+        }
+        else
+        {
+            glBlitFramebuffer(0, 0, kSize, kSize / 2, 0, kSize / 2, kSize, kSize,
+                              GL_COLOR_BUFFER_BIT, GL_NEAREST);
+        }
+        ASSERT_GL_NO_ERROR();
+
+        // The bottom rows of a flipped source are the last rows of its texture image.
+        const GLColor &bottomColor = flipSource ? kRowColors[3] : kRowColors[0];
+        const GLColor &nextColor   = flipSource ? kRowColors[2] : kRowColors[1];
+
+        glBindFramebuffer(GL_FRAMEBUFFER, destFramebuffer);
+        EXPECT_PIXEL_RECT_EQ(0, 0, kSize, kSize / 2, GLColor::black);
+        EXPECT_PIXEL_RECT_EQ(0, kSize / 2, kSize, 2, bottomColor);
+        EXPECT_PIXEL_RECT_EQ(0, 3 * kSize / 4, kSize, 2, nextColor);
+
+        // With the opposite flip, the destination has the rows in the reverse order.
+        glFramebufferParameteriMESA(GL_FRAMEBUFFER, GL_FRAMEBUFFER_FLIP_Y_MESA, flipSource);
+        EXPECT_PIXEL_RECT_EQ(0, 0, kSize, 2, nextColor);
+        EXPECT_PIXEL_RECT_EQ(0, 2, kSize, 2, bottomColor);
+        EXPECT_PIXEL_RECT_EQ(0, kSize / 2, kSize, kSize / 2, GLColor::black);
+        ASSERT_GL_NO_ERROR();
+    }
+}
+
 // Draw to system framebuffer, blit whole-buffer color to user-created framebuffer.
 TEST_P(BlitFramebufferANGLETest, ReverseColorBlit)
 {

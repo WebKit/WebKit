@@ -2737,6 +2737,7 @@
 42266907 WGPU : BlitFramebufferANGLETest.BlitWithDepthUserToDefault/* = SKIP
 42266907 WGPU : BlitFramebufferANGLETest.BlitWithDepthDefaultToUser/* = SKIP
 42266907 WGPU : BlitFramebufferANGLETest.BlitStencil/* = SKIP
+42266907 WGPU : BlitFramebufferANGLETest.BlitStencilWithMesaYFlip/* = SKIP
 42266907 WGPU : BlitFramebufferTest.*Multisample* = SKIP
 42266907 WGPU : BlitFramebufferTest.*Multisampled* = SKIP
 42266907 WGPU : BlitFramebufferTest.BlitStencilToDefault/* = SKIP

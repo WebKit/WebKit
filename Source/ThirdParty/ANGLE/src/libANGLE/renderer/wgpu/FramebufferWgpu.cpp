@@ -230,7 +230,7 @@ angle::Result FramebufferWgpu::clearImpl(const gl::Context *context,
         ANGLE_TRY(flushAttachmentUpdates(context, mState.getColorAttachmentsMask(), true));
 
         // If a scissor, need to flip the clearArea if this framebuffer is flipped.
-        if (mFlipY)
+        if (flipY())
         {
             scissoredRenderArea.y =
                 mState.getDimensions().height - scissoredRenderArea.y - scissoredRenderArea.height;
@@ -453,7 +453,7 @@ angle::Result FramebufferWgpu::readPixels(const gl::Context *context,
                                                        origArea, clippedArea, &params,
                                                        &outputSkipBytes));
 
-    if (mFlipY)
+    if (flipY())
     {
         params.reverseRowOrder = !params.reverseRowOrder;
     }
@@ -614,6 +614,16 @@ angle::Result FramebufferWgpu::syncState(const gl::Context *context,
                 // The context needs to set the render pipeline to mask out the disabled draw
                 // buffers, or reset the color masks of the now-enabled draw buffers.
                 contextWgpu->updatePipelineColorMasks();
+                break;
+            case gl::Framebuffer::DIRTY_BIT_FLIP_Y:
+                // The flip changes how the GL window coordinates map to the framebuffer
+                // coordinates of WebGPU (flipY()). The context needs to update the state of the
+                // draw framebuffer that depends on it. This framebuffer may be synced for a read
+                // while it is also the draw framebuffer, which consumes the dirty bit.
+                if (GetImplAs<FramebufferWgpu>(context->getState().getDrawFramebuffer()) == this)
+                {
+                    contextWgpu->onDrawFramebufferFlipYChange();
+                }
                 break;
             case gl::Framebuffer::DIRTY_BIT_DEFAULT_WIDTH:
             case gl::Framebuffer::DIRTY_BIT_DEFAULT_HEIGHT:
@@ -859,7 +869,7 @@ gl::Rectangle FramebufferWgpu::getReadArea(const gl::Context *context,
     }
     ASSERT(readRT);
     gl::Rectangle flippedArea = glArea;
-    if (mFlipY)
+    if (flipY())
     {
         flippedArea.y = readRT->getImage()->getLevelSize(readRT->getLevelIndex()).height -
                         flippedArea.y - flippedArea.height;

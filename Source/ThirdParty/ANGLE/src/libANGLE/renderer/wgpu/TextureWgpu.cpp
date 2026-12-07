@@ -345,7 +345,9 @@ angle::Result TextureWgpu::copySubImageImpl(const gl::Context *context,
             gl::LevelIndex(index.getLevelIndex()), index.hasLayer() ? index.getLayerIndex() : 0,
             dstView, WGPUTextureAspect_All, WGPUTextureFormat_Undefined));
 
-        WGPUExtent3D srcSize = colorReadRT->getImage()->getTextureDescriptor().size;
+        // A flipped framebuffer is flipped by the height of the level of the read attachment, as
+        // for readPixels() (FramebufferWgpu::getReadArea()).
+        WGPUExtent3D srcSize = colorReadRT->getImage()->getLevelSize(colorReadRT->getLevelIndex());
         WGPUExtent3D dstSize = mImage->getTextureDescriptor().size;
         const angle::Format &srcFormat =
             angle::Format::Get(colorReadRT->getImage()->getIntendedFormatID());
@@ -362,7 +364,7 @@ angle::Result TextureWgpu::copySubImageImpl(const gl::Context *context,
         context, index, clippedSourceArea, modifiedDestOffset,
         gl::Extents(clippedSourceArea.width, clippedSourceArea.height, 1), internalFormat,
         colorReadRT->getImage(), colorReadRT->getGlLevel(), colorReadRT->getLayer(),
-        source->getExtents());
+        isViewportFlipY);
 }
 
 angle::Result TextureWgpu::prepareImageForCopy(ContextWgpu *contextWgpu,
@@ -543,14 +545,11 @@ angle::Result TextureWgpu::copySubTextureImpl(const gl::Context *context,
             nullptr);
     }
 
-    const gl::ImageDesc &srcImageDesc = sourceTextureWgpu->mState.getImageDesc(
-        NonCubeTextureTypeToTarget(sourceTextureWgpu->mState.getType()),
-        gl::LevelIndex(sourceLevel).get());
     return mImage->copyImageCpuReadback(
         context, index, gl::Rectangle(sourceBox.x, sourceBox.y, sourceBox.width, sourceBox.height),
         destOffset, gl::Extents(sourceBox.width, sourceBox.height, sourceBox.depth), internalFormat,
         sourceTextureWgpu->getImage(), gl::LevelIndex(sourceLevel),
-        static_cast<uint32_t>(sourceBox.z), srcImageDesc.size);
+        static_cast<uint32_t>(sourceBox.z), /*srcFlipY=*/false);
 }
 
 angle::Result TextureWgpu::copyRenderbufferSubData(const gl::Context *context,

@@ -106,8 +106,12 @@ class FramebufferWgpu : public FramebufferImpl
         return mCurrentDepthStencilFormat;
     }
 
-    void setFlipY(bool flipY) { mFlipY = flipY; }
-    bool flipY() const { return mFlipY; }
+    // Whether the framebuffer is rendered to with a negated y coordinate, so that the bottom row
+    // in GL window coordinates is the last row of its images in the y-down WebGPU coordinates. A
+    // window surface is flipped, and GL_FRAMEBUFFER_FLIP_Y_MESA (GL_MESA_framebuffer_flip_y)
+    // inverts the flip of a framebuffer, as in FramebufferMtl::getFlipY().
+    void setBackbufferFlipY(bool flipY) { mBackbufferFlipY = flipY; }
+    bool flipY() const { return mBackbufferFlipY != mState.getFlipY(); }
 
   private:
     // The descriptor of a render pass of the framebuffer with all its attachments, which loads and
@@ -176,8 +180,9 @@ class FramebufferWgpu : public FramebufferImpl
     gl::DrawBuffersArray<WGPUTextureFormat> mCurrentColorAttachmentFormats;
     WGPUTextureFormat mCurrentDepthStencilFormat = WGPUTextureFormat_Undefined;
 
-    // Whether this framebuffer should be rendered to with a negated y coordinate.
-    bool mFlipY = false;
+    // Whether this framebuffer is a window surface, which is rendered to with a negated y
+    // coordinate.
+    bool mBackbufferFlipY = false;
 };
 
 }  // namespace rx

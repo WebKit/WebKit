@@ -199,6 +199,17 @@ angle::Result ContextWgpu::onFramebufferChange(FramebufferWgpu *framebufferWgpu,
     return angle::Result::Continue;
 }
 
+void ContextWgpu::onDrawFramebufferFlipYChange()
+{
+    // The viewport and the scissor are flipped to the framebuffer coordinates of WebGPU, the driver
+    // uniforms negate gl_Position.y and flip gl_FragCoord, and the front face is inverted with
+    // gl_Position.y.
+    updateFrontFace(mState);
+    mDirtyBits.set(DIRTY_BIT_VIEWPORT);
+    mDirtyBits.set(DIRTY_BIT_SCISSOR);
+    invalidateDriverUniforms();
+}
+
 angle::Result ContextWgpu::flush(const gl::Context *context)
 {
     return flush(webgpu::RenderPassClosureReason::GLFlush);

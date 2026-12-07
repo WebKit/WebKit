@@ -324,13 +324,13 @@ void WindowSurfaceWgpu::attachToFramebuffer(const gl::Context *context,
                                             gl::Framebuffer *framebuffer)
 {
     FramebufferWgpu *framebufferWgpu = GetImplAs<FramebufferWgpu>(framebuffer);
-    framebufferWgpu->setFlipY(true);
+    framebufferWgpu->setBackbufferFlipY(true);
 }
 
 void WindowSurfaceWgpu::detachFromFramebuffer(gl::Framebuffer *framebuffer)
 {
     FramebufferWgpu *framebufferWgpu = GetImplAs<FramebufferWgpu>(framebuffer);
-    framebufferWgpu->setFlipY(false);
+    framebufferWgpu->setBackbufferFlipY(false);
 }
 
 angle::Result WindowSurfaceWgpu::getAttachmentRenderTarget(

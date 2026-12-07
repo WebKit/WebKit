@@ -304,6 +304,10 @@ void GenerateCaps(const WGPULimits &limitsWgpu,
     glExtensions->framebufferBlitANGLE = true;
     glExtensions->framebufferBlitNV    = true;
 
+    // Framebuffers are flipped with the viewport, the scissor and the driver uniforms, as window
+    // surfaces are (FramebufferWgpu::flipY()).
+    glExtensions->framebufferFlipYMESA = true;
+
     // Occlusion queries use WebGPU occlusion query sets.
     glExtensions->occlusionQueryBooleanEXT = true;
 

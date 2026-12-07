@@ -7709,6 +7709,159 @@ TEST_P(FramebufferTest, BindAndDrawDifferentSizedFBOs)
     EXPECT_PIXEL_RECT_EQ(0, 0, kLargeWidth, kLargeHeight, GLColor::blue);
 }
 
+// Test that GL_FRAMEBUFFER_FLIP_Y_MESA makes glReadPixels read the rows of the attachment from the
+// top: the bottom row of the window coordinates is the last row of the texture image.
+TEST_P(FramebufferTest, ReadPixelsFromYFlippedFramebuffer)
+{
+    ANGLE_SKIP_TEST_IF(!IsGLExtensionEnabled("GL_MESA_framebuffer_flip_y"));
+
+    constexpr GLsizei kWidth          = 4;
+    constexpr GLsizei kHeight         = 4;
+    const GLColor kRowColors[kHeight] = {GLColor::red, GLColor::green, GLColor::blue,
+                                         GLColor::yellow};
+    std::vector<GLColor> textureData;
+    for (GLsizei y = 0; y < kHeight; ++y)
+    {
+        textureData.insert(textureData.end(), kWidth, kRowColors[y]);
+    }
+
+    GLTexture texture;
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, kWidth, kHeight, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                 textureData.data());
+
+    GLFramebuffer framebuffer;
+    glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    glFramebufferParameteriMESA(GL_FRAMEBUFFER, GL_FRAMEBUFFER_FLIP_Y_MESA, 1);
+    ASSERT_GL_NO_ERROR();
+    for (GLsizei y = 0; y < kHeight; ++y)
+    {
+        EXPECT_PIXEL_RECT_EQ(0, y, kWidth, 1, kRowColors[kHeight - 1 - y]);
+    }
+
+    // A read of several rows returns them from the bottom row of the read area up.
+    std::vector<GLColor> pixels(kWidth * 2);
+    glReadPixels(0, 1, kWidth, 2, GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
+    ASSERT_GL_NO_ERROR();
+    EXPECT_EQ(pixels[0], kRowColors[2]);
+    EXPECT_EQ(pixels[kWidth], kRowColors[1]);
+
+    glFramebufferParameteriMESA(GL_FRAMEBUFFER, GL_FRAMEBUFFER_FLIP_Y_MESA, 0);
+    ASSERT_GL_NO_ERROR();
+    for (GLsizei y = 0; y < kHeight; ++y)
+    {
+        EXPECT_PIXEL_RECT_EQ(0, y, kWidth, 1, kRowColors[y]);
+    }
+}
+
+// Test that draws to a framebuffer with GL_FRAMEBUFFER_FLIP_Y_MESA map the window coordinates to
+// the attachment with the y-axis inverted: the viewport, gl_FragCoord and the facing of the
+// triangles follow the flip, also when it changes while the framebuffer is bound.
+TEST_P(FramebufferTest, DrawToYFlippedFramebuffer)
+{
+    ANGLE_SKIP_TEST_IF(!IsGLExtensionEnabled("GL_MESA_framebuffer_flip_y"));
+
+    constexpr GLsizei kSize = 16;
+
+    constexpr char kFragCoordFS[] = R"(precision mediump float;
+void main()
+{
+    gl_FragColor = gl_FragCoord.y < 8.0 ? vec4(1, 0, 0, 1) : vec4(0, 1, 0, 1);
+})";
+    ANGLE_GL_PROGRAM(fragCoordProgram, essl1_shaders::vs::Simple(), kFragCoordFS);
+    ANGLE_GL_PROGRAM(blueProgram, essl1_shaders::vs::Simple(), essl1_shaders::fs::Blue());
+
+    GLTexture texture;
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, kSize, kSize, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+
+    GLFramebuffer framebuffer;
+    glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    glViewport(0, 0, kSize, kSize);
+
+    // A draw before the flip, so that the flip changes the state of the bound draw framebuffer.
+    glEnable(GL_CULL_FACE);
+    glCullFace(GL_BACK);
+    drawQuad(fragCoordProgram, essl1_shaders::PositionAttrib(), 0.0f);
+    EXPECT_PIXEL_RECT_EQ(0, 0, kSize, kSize / 2, GLColor::red);
+    EXPECT_PIXEL_RECT_EQ(0, kSize / 2, kSize, kSize / 2, GLColor::green);
+
+    glFramebufferParameteriMESA(GL_FRAMEBUFFER, GL_FRAMEBUFFER_FLIP_Y_MESA, 1);
+    ASSERT_GL_NO_ERROR();
+
+    // gl_FragCoord is in window coordinates, and the quad faces the same way with the flip.
+    glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+    drawQuad(fragCoordProgram, essl1_shaders::PositionAttrib(), 0.0f);
+    EXPECT_PIXEL_RECT_EQ(0, 0, kSize, kSize / 2, GLColor::red);
+    EXPECT_PIXEL_RECT_EQ(0, kSize / 2, kSize, kSize / 2, GLColor::green);
+
+    // The viewport is in window coordinates: the bottom quarter.
+    glViewport(0, 0, kSize, kSize / 4);
+    drawQuad(blueProgram, essl1_shaders::PositionAttrib(), 0.0f);
+    EXPECT_PIXEL_RECT_EQ(0, 0, kSize, kSize / 4, GLColor::blue);
+    EXPECT_PIXEL_RECT_EQ(0, kSize / 4, kSize, kSize / 4, GLColor::red);
+    EXPECT_PIXEL_RECT_EQ(0, kSize / 2, kSize, kSize / 2, GLColor::green);
+
+    // Without the flip, the attachment has the rows in the reverse order.
+    glFramebufferParameteriMESA(GL_FRAMEBUFFER, GL_FRAMEBUFFER_FLIP_Y_MESA, 0);
+    ASSERT_GL_NO_ERROR();
+    EXPECT_PIXEL_RECT_EQ(0, 0, kSize, kSize / 2, GLColor::green);
+    EXPECT_PIXEL_RECT_EQ(0, kSize / 2, kSize, kSize / 4, GLColor::red);
+    EXPECT_PIXEL_RECT_EQ(0, 3 * kSize / 4, kSize, kSize / 4, GLColor::blue);
+}
+
+// Test that the scissor of a clear of a framebuffer with GL_FRAMEBUFFER_FLIP_Y_MESA is in window
+// coordinates (OpenGL ES 3.0 section 4.1.2), which are y-inverted in the attachment.
+TEST_P(FramebufferTest, ScissoredClearOfYFlippedFramebuffer)
+{
+    ANGLE_SKIP_TEST_IF(!IsGLExtensionEnabled("GL_MESA_framebuffer_flip_y"));
+
+    constexpr GLsizei kWidth  = 16;
+    constexpr GLsizei kHeight = 16;
+
+    GLTexture texture;
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, kWidth, kHeight, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+
+    GLFramebuffer framebuffer;
+    glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    glFramebufferParameteriMESA(GL_FRAMEBUFFER, GL_FRAMEBUFFER_FLIP_Y_MESA, 1);
+    ASSERT_GL_NO_ERROR();
+
+    glClearColor(0.0f, 0.0f, 1.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+
+    // The bottom quarter and the left half of the window coordinates.
+    glEnable(GL_SCISSOR_TEST);
+    glScissor(0, 0, kWidth, kHeight / 4);
+    glClearColor(1.0f, 0.0f, 0.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glScissor(0, kHeight / 4, kWidth / 2, 3 * kHeight / 4);
+    glClearColor(0.0f, 1.0f, 0.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glDisable(GL_SCISSOR_TEST);
+    ASSERT_GL_NO_ERROR();
+
+    EXPECT_PIXEL_RECT_EQ(0, 0, kWidth, kHeight / 4, GLColor::red);
+    EXPECT_PIXEL_RECT_EQ(0, kHeight / 4, kWidth / 2, 3 * kHeight / 4, GLColor::green);
+    EXPECT_PIXEL_RECT_EQ(kWidth / 2, kHeight / 4, kWidth / 2, 3 * kHeight / 4, GLColor::blue);
+
+    // Without the flip, the attachment has the rows in the reverse order.
+    glFramebufferParameteriMESA(GL_FRAMEBUFFER, GL_FRAMEBUFFER_FLIP_Y_MESA, 0);
+    ASSERT_GL_NO_ERROR();
+    EXPECT_PIXEL_RECT_EQ(0, 3 * kHeight / 4, kWidth, kHeight / 4, GLColor::red);
+    EXPECT_PIXEL_RECT_EQ(0, 0, kWidth / 2, 3 * kHeight / 4, GLColor::green);
+    EXPECT_PIXEL_RECT_EQ(kWidth / 2, 0, kWidth / 2, 3 * kHeight / 4, GLColor::blue);
+}
+
 // Test FBOs with same attachments. Destroy one framebuffer should not affect the other framebuffer
 // (chromium:1351170).
 TEST_P(FramebufferTest_ES3, TwoFramebuffersWithSameAttachments)
