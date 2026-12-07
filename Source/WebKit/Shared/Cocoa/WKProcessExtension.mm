@@ -26,7 +26,8 @@
 #import "config.h"
 
 #import "Logging.h"
-#if USE(EXTENSIONKIT)
+// FIXME: Remove "|| PLATFORM(MAC)" once EXTENSIONKIT is enabled on MacOS.
+#if USE(EXTENSIONKIT) || PLATFORM(MAC)
 #import "WKProcessExtension.h"
 
 #import <wtf/RetainPtr.h>
@@ -65,4 +66,5 @@ static RetainPtr<WKProcessExtension>& sharedInstance()
 }
 @end
 
-#endif // USE(EXTENSIONKIT)
+// FIXME: Remove "|| PLATFORM(MAC)" once EXTENSIONKIT is enabled on MacOS.
+#endif // USE(EXTENSIONKIT) || PLATFORM(MAC)

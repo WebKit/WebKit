@@ -50,7 +50,8 @@ void ModelServiceInitializer();
 
 void ExtensionEventHandler(xpc_connection_t);
 
-#if USE(EXTENSIONKIT)
+// FIXME: Remove "|| PLATFORM(MAC)" once EXTENSIONKIT is enabled on MacOS.
+#if USE(EXTENSIONKIT) || PLATFORM(MAC)
 // Declared in WKProcessExtension.h for use in extension targets. Must be declared in project
 //  headers because the extension targets cannot import the entire WebKit module (rdar://119162443).
 @interface WKGrant : NSObject
