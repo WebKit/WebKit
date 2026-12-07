@@ -202,12 +202,30 @@ WI.DOMNodeStyles = class DOMNodeStyles extends WI.Object
         }
 
         let parseRuleMatchArrayPayload = (matchArray, node, inherited, pseudoId) => {
-            var result = [];
+            let ruleKeyForPayload = (rulePayload) => WI.CSSStyleDeclaration.stringIdForStyleId(rulePayload?.ruleId || rulePayload?.style?.styleId);
+
+            // The backend reports one RuleMatch per matching selector in cascade order, with only that
+            // selector's index in `matchingSelectors`. Aggregate indices per rule so the deduplicated
+            // Styles sidebar section highlights every matching selector.
+            let matchingSelectorsForRuleKey = new Map;
+            for (let match of matchArray) {
+                let ruleKey = ruleKeyForPayload(match.rule);
+                if (!ruleKey || !match.matchingSelectors)
+                    continue;
+
+                matchingSelectorsForRuleKey.getOrInsert(ruleKey, new Set).addAll(match.matchingSelectors);
+            }
+
+            let result = [];
 
             // Iterate in reverse order to match the cascade order.
-            var ruleOccurrences = {};
-            for (var i = matchArray.length - 1; i >= 0; --i) {
-                var rule = this._parseRulePayload(matchArray[i].rule, node, matchArray[i].matchingSelectors, inherited, pseudoId, ruleOccurrences);
+            let ruleOccurrences = {};
+            for (let i = matchArray.length - 1; i >= 0; --i) {
+                let match = matchArray[i];
+                let ruleKey = ruleKeyForPayload(match.rule);
+                let indices = ruleKey ? matchingSelectorsForRuleKey.get(ruleKey) : null;
+                let matchingSelectors = indices ? Array.from(indices).sort((a, b) => a - b) : match.matchingSelectors;
+                let rule = this._parseRulePayload(match.rule, node, matchingSelectors, inherited, pseudoId, ruleOccurrences);
                 if (!rule)
                     continue;
                 result.push(rule);

@@ -42,6 +42,33 @@ function test()
         }
     });
 
+    suite.addTestCase({
+        name: "CSS.ShadowPartStyle.PartSelectorMatchedIndices",
+        description: "A matching ::part() selector should be reported as matching.",
+        test(resolve, reject) {
+            documentNode.querySelector("#shadow-host", (hostNodeId) => {
+                let hostNode = WI.domManager.nodeForId(hostNodeId);
+                hostNode.shadowRoots()[0].querySelector("#part-node", (nodeId) => {
+                    if (!nodeId) {
+                        InspectorTest.fail("Part node not found.");
+                        reject();
+                        return;
+                    }
+
+                    let node = WI.domManager.nodeForId(nodeId);
+                    let nodeStyles = WI.cssManager.stylesForNode(node);
+                    nodeStyles.refresh().then(() => {
+                        let partRule = nodeStyles.matchedRules.find((rule) => rule.selectorText && rule.selectorText.includes("::part"));
+                        InspectorTest.expectNotNull(partRule, "Should find the ::part() rule.");
+                        InspectorTest.expectEqual(partRule?.matchedSelectorIndices.length, 1, "The ::part() selector should have one matched selector index.");
+                        InspectorTest.expectEqual(partRule?.matchedSelectorIndices[0], 0, "The ::part() selector should be marked as matching.");
+                        resolve();
+                    }).catch(reject);
+                });
+            });
+        }
+    });
+
     WI.domManager.requestDocument((node) => {
         documentNode = node;
         suite.runTestCasesAndFinish();

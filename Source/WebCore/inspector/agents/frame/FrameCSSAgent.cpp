@@ -68,7 +68,6 @@
 #include "PseudoElement.h"
 #include "PseudoElementIdentifier.h"
 #include "RenderStyleConstants.h"
-#include "SelectorChecker.h"
 #include "StyleDisplay.h"
 #include "StyleComputedStyleBase+GettersInlines.h"
 #include "StyleDocumentScope.h"
@@ -82,6 +81,7 @@
 #include "TypedElementDescendantIteratorInlines.h"
 #include <JavaScriptCore/InspectorFrontendDispatchers.h>
 #include <JavaScriptCore/InspectorProtocolObjects.h>
+#include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
@@ -277,7 +277,7 @@ Inspector::CommandResultOf<RefPtr<JSON::ArrayOf<Inspector::Protocol::CSS::RuleMa
 
     Ref styleResolver = element->styleResolver();
     auto matchedRules = styleResolver->pseudoStyleRulesForElement(element, elementPseudoId, Style::Resolver::AllCSSRules);
-    auto matchedCSSRules = buildArrayForMatchedRuleList(matchedRules, styleResolver, *element, elementPseudoId);
+    auto matchedCSSRules = buildArrayForMatchedRuleList(matchedRules, styleResolver, *element);
     RefPtr<JSON::ArrayOf<Inspector::Protocol::CSS::PseudoIdMatches>> pseudoElements;
     RefPtr<JSON::ArrayOf<Inspector::Protocol::CSS::InheritedStyleEntry>> inherited;
 
@@ -301,7 +301,7 @@ Inspector::CommandResultOf<RefPtr<JSON::ArrayOf<Inspector::Protocol::CSS::RuleMa
                     if (!pseudoRules.isEmpty()) {
                         auto matches = Inspector::Protocol::CSS::PseudoIdMatches::create()
                             .setPseudoId(protocolPseudoId.value())
-                            .setMatches(buildArrayForMatchedRuleList(pseudoRules, styleResolver, *element, pseudoElementIdentifier))
+                            .setMatches(buildArrayForMatchedRuleList(pseudoRules, styleResolver, *element))
                             .release();
                         if (!includeKeyframes || *includeKeyframes) {
                             if (CheckedPtr pseudoComputedStyle = element->computedStyle(pseudoElementIdentifier))
@@ -333,7 +333,7 @@ Inspector::CommandResultOf<RefPtr<JSON::ArrayOf<Inspector::Protocol::CSS::RuleMa
 
                     auto matches = Inspector::Protocol::CSS::PseudoIdMatches::create()
                         .setPseudoId(*protocolPseudoId)
-                        .setMatches(buildArrayForMatchedRuleList(partMatchedRules, descendantStyleResolver, descendant.get(), { }))
+                        .setMatches(buildArrayForMatchedRuleList(partMatchedRules, descendantStyleResolver, descendant.get()))
                         .release();
                     pseudoElements->addItem(WTF::move(matches));
                 }
@@ -346,7 +346,7 @@ Inspector::CommandResultOf<RefPtr<JSON::ArrayOf<Inspector::Protocol::CSS::RuleMa
                 Ref parentStyleResolver = ancestor->styleResolver();
                 auto parentMatchedRules = parentStyleResolver->styleRulesForElement(ancestor.ptr(), Style::Resolver::AllCSSRules);
                 auto entry = Inspector::Protocol::CSS::InheritedStyleEntry::create()
-                    .setMatchedCSSRules(buildArrayForMatchedRuleList(parentMatchedRules, styleResolver, ancestor, { }))
+                    .setMatchedCSSRules(buildArrayForMatchedRuleList(parentMatchedRules, styleResolver, ancestor))
                     .release();
                 if (RefPtr styledElement = dynamicDowncast<StyledElement>(ancestor); styledElement && protect(styledElement->cssomStyle())->length()) {
                     Ref inlineStyleSheet = asInspectorStyleSheet(*styledElement);
@@ -948,29 +948,17 @@ RefPtr<Inspector::Protocol::CSS::CSSRule> FrameCSSAgent::buildObjectForRule(CSSR
     return protect(bindStyleSheet(protect(rule->parentStyleSheet())))->buildObjectForRule(protect(rule));
 }
 
-Ref<JSON::ArrayOf<Inspector::Protocol::CSS::RuleMatch>> FrameCSSAgent::buildArrayForMatchedRuleList(const Vector<Ref<const StyleRule>>& matchedRules, Style::Resolver& styleResolver, Element& element, std::optional<Style::PseudoElementIdentifier> pseudoElementIdentifier)
+Ref<JSON::ArrayOf<Inspector::Protocol::CSS::RuleMatch>> FrameCSSAgent::buildArrayForMatchedRuleList(const Vector<Style::MatchedStyleRule>& matchedRules, Style::Resolver& styleResolver, Element& element)
 {
     auto result = JSON::ArrayOf<Inspector::Protocol::CSS::RuleMatch>::create();
 
-    SelectorChecker::CheckingContext context(SelectorChecker::Mode::CollectingRules);
-    if (pseudoElementIdentifier)
-        context.setRequestedPseudoElement(*pseudoElementIdentifier);
-    SelectorChecker selectorChecker(protect(element.document()));
-
-    for (auto& matchedRule : matchedRules) {
-        RefPtr ruleObject = buildObjectForRule(matchedRule.ptr(), styleResolver, element);
+    for (auto& matchedRule : borrow(matchedRules)) {
+        RefPtr ruleObject = buildObjectForRule(protect(matchedRule.rule).ptr(), styleResolver, element);
         if (!ruleObject)
             continue;
 
         auto matchingSelectors = JSON::ArrayOf<int>::create();
-        const CSSSelectorList& selectorList = matchedRule->selectorList();
-        int index = 0;
-        for (auto& selector : selectorList) {
-            bool matched = selectorChecker.match(selector, element, context);
-            if (matched)
-                matchingSelectors->addItem(index);
-            ++index;
-        }
+        matchingSelectors->addItem(static_cast<int>(matchedRule.selectorListIndex));
 
         auto match = Inspector::Protocol::CSS::RuleMatch::create()
             .setRule(ruleObject.releaseNonNull())

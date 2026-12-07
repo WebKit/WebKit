@@ -1593,7 +1593,7 @@ static Vector<String> authoredGridTrackSizes(Node* node, Style::GridTrackSizingD
         auto styleRules = protect(element->styleResolver())->styleRulesForElement(element);
         styleRules.reverse();
         for (auto& styleRule : styleRules) {
-            cssValue = protect(styleRule->properties())->getPropertyCSSValue(directionCSSPropertyID);
+            cssValue = protect(styleRule.rule->properties())->getPropertyCSSValue(directionCSSPropertyID);
             if (cssValue)
                 break;
         }
