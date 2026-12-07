@@ -513,6 +513,16 @@ bool IsStripPrimitiveTopology(WGPUPrimitiveTopology topology)
     }
 }
 
+void CopyBufferToBuffer(const DawnProcTable *wgpu,
+                        const CommandEncoderHandle &encoder,
+                        const BufferSlice &src,
+                        const BufferSlice &dst)
+{
+    RELEASE_ASSERT(src.size() == dst.size());
+    wgpu->commandEncoderCopyBufferToBuffer(encoder.get(), src.buffer().get(), src.offset(),
+                                           dst.buffer().get(), dst.offset(), src.size());
+}
+
 ErrorScope::ErrorScope(const DawnProcTable *procTable,
                        webgpu::InstanceHandle instance,
                        webgpu::DeviceHandle device,

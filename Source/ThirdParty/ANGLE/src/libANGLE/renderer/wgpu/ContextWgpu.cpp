@@ -1767,8 +1767,12 @@ angle::Result ContextWgpu::handleDirtyVertexBuffers(const gl::AttributesMask &sl
             ANGLE_TRY(buffer.buffer->unmap());
         }
         buffer.buffer->markUsedByUnsubmittedCommands(this);
-        mCommandBuffer.setVertexBuffer(static_cast<uint32_t>(slot), buffer.buffer->getBuffer(),
-                                       buffer.offset, WGPU_WHOLE_SIZE);
+        // The attribute offset is not validated against the buffer size in non-robust contexts.
+        // Clamp to bind an empty range instead.
+        webgpu::BufferSlice bufferSlice = buffer.buffer->slice();
+        mCommandBuffer.setVertexBuffer(
+            static_cast<uint32_t>(slot),
+            bufferSlice.subslice(std::min<uint64_t>(buffer.offset, bufferSlice.size())));
     }
     return angle::Result::Continue;
 }
@@ -1784,9 +1788,8 @@ angle::Result ContextWgpu::handleDirtyIndexBuffer(gl::DrawElementsType indexType
         ANGLE_TRY(buffer->unmap());
     }
     buffer->markUsedByUnsubmittedCommands(this);
-    mCommandBuffer.setIndexBuffer(buffer->getBuffer(),
-                                  static_cast<WGPUIndexFormat>(gl_wgpu::GetIndexFormat(indexType)),
-                                  0, -1);
+    mCommandBuffer.setIndexBuffer(buffer->slice(),
+                                  static_cast<WGPUIndexFormat>(gl_wgpu::GetIndexFormat(indexType)));
     mCurrentIndexBufferType = indexType;
     return angle::Result::Continue;
 }
@@ -1872,9 +1875,11 @@ angle::Result ContextWgpu::handleDirtyDriverUniforms(DirtyBits::Iterator *dirtyB
     // Now create the bind group containing the driver uniform buffer.
     WGPUBindGroupEntry bindGroupEntry = WGPU_BIND_GROUP_ENTRY_INIT;
     bindGroupEntry.binding = sh::kDriverUniformBlockBinding;
-    bindGroupEntry.buffer             = driverUniformBuffer.getBuffer().get();
-    bindGroupEntry.offset  = 0;
-    bindGroupEntry.size    = sizeof(DriverUniforms);
+    webgpu::BufferSlice driverUniformSlice =
+        driverUniformBuffer.slice().subslice(0, sizeof(DriverUniforms));
+    bindGroupEntry.buffer = driverUniformSlice.buffer().get();
+    bindGroupEntry.offset = driverUniformSlice.offset();
+    bindGroupEntry.size   = driverUniformSlice.size();
 
     WGPUBindGroupDescriptor bindGroupDesc = WGPU_BIND_GROUP_DESCRIPTOR_INIT;
     bindGroupDesc.layout                  = mDriverUniformsBindGroupLayout.get();
