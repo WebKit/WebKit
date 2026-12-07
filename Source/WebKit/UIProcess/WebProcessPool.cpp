@@ -1807,7 +1807,7 @@ void WebProcessPool::didReachGoodTimeToPrewarm(WebsiteDataStore* websiteDataStor
     if (!configuration().isAutomaticProcessWarmingEnabled() || !configuration().processSwapsOnNavigation() || usesSingleWebProcess())
         return;
 
-    if (MemoryPressureHandler::singleton().isUnderMemoryPressure()) {
+    if (shouldAvoidIdleProcessesDueToMemoryPressure()) {
         WEBPROCESSPOOL_RELEASE_LOG(PerformanceLogging, "didReachGoodTimeToPrewarm: Not prewarming a WebProcess due to memory pressure");
         return;
     }
@@ -3443,6 +3443,22 @@ void WebProcessPool::updateWebProcessSuspensionDelayWithPacing(WeakHashSet<WebPa
 }
 
 #endif // ENABLE(WEB_PROCESS_SUSPENSION_DELAY)
+
+bool WebProcessPool::shouldAvoidIdleProcessesDueToMemoryPressure()
+{
+    auto& memoryPressureHandler = MemoryPressureHandler::singleton();
+    if (memoryPressureHandler.isUnderMemoryPressure())
+        return true;
+
+#if ENABLE(WEB_PROCESS_SUSPENSION_DELAY)
+    // Memory warnings kill idle processes, so don't launch or keep them while the system is at the warning level.
+    // Ask the kernel for the level, since MemoryPressureHandler stops listening for a while after each event and can
+    // miss the system going back to normal.
+    return memoryPressureHandler.isSimulatingMemoryWarning() || systemMemoryPressureStatus() != SystemMemoryPressureStatus::Normal;
+#else
+    return false;
+#endif
+}
 
 #if ENABLE(CONTENT_EXTENSIONS)
 
