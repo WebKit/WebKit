@@ -26,7 +26,9 @@
 #include "config.h"
 #include "WritingToolsCompositionCommand.h"
 
+#include "Editing.h"
 #include "FrameSelection.h"
+#include "Range.h"
 #include "ReplaceSelectionCommand.h"
 #include "TextIterator.h"
 #include "VisibleUnits.h"
@@ -38,6 +40,47 @@ WritingToolsCompositionCommand::WritingToolsCompositionCommand(Ref<Document>&& d
     , m_endingContextRange(endingContextRange)
     , m_currentContextRange(endingContextRange)
 {
+}
+
+static bool isNonEditablePosition(const VisiblePosition& position)
+{
+    return position.isNotNull() && !isEditablePosition(position.deepEquivalent());
+}
+
+struct RangeToReplaceBesideNonEditableContent {
+    SimpleRange innerRange;
+    String leadingText;
+    String trailingText;
+};
+
+static std::optional<RangeToReplaceBesideNonEditableContent> rangeToReplaceBesideNonEditableContent(const SimpleRange& range)
+{
+    if (range.collapsed())
+        return std::nullopt;
+
+    auto [start, end] = makeVisiblePositionRange(range);
+    if (start.isNull() || end.isNull())
+        return std::nullopt;
+
+    if (!isEditablePosition(start.deepEquivalent()) || !isEditablePosition(end.deepEquivalent()))
+        return std::nullopt;
+
+    // ReplaceSelectionCommand may merge the new contents to these positions.
+    bool keepsFirstCharacter = isNonEditablePosition(start.previous(EditingBoundaryCrossingRule::CanCross));
+    bool keepsLastCharacter = isNonEditablePosition(end.next(EditingBoundaryCrossingRule::CanCross));
+    if (!keepsFirstCharacter && !keepsLastCharacter)
+        return std::nullopt;
+
+    auto innerStart = keepsFirstCharacter ? start.next(EditingBoundaryCrossingRule::CannotCross) : start;
+    auto innerEnd = keepsLastCharacter ? end.previous(EditingBoundaryCrossingRule::CannotCross) : end;
+    if (innerStart.isNull() || innerEnd.isNull() || innerStart > innerEnd)
+        return std::nullopt;
+
+    auto innerRange = makeSimpleRange(innerStart, innerEnd);
+    if (!innerRange)
+        return std::nullopt;
+
+    return { { *innerRange, plainText({ range.start, innerRange->start }), plainText({ innerRange->end, range.end }) } };
 }
 
 void WritingToolsCompositionCommand::replaceContentsOfRangeWithFragment(RefPtr<DocumentFragment>&& fragment, const SimpleRange& range, MatchStyle matchStyle, State state)
@@ -54,7 +97,30 @@ void WritingToolsCompositionCommand::replaceContentsOfRangeWithFragment(RefPtr<D
     bool isFirstReplacement = m_commands.isEmpty();
     auto startingSelection = this->startingSelection();
 
-    applyCommandToComposite(ReplaceSelectionCommand::create(document(), WTF::move(fragment), options, EditAction::InsertReplacement), range);
+    if (auto rangeToReplace = rangeToReplaceBesideNonEditableContent(range)) {
+        VisibleSelection selectionToReplace { range };
+
+        applyCommandToComposite(ReplaceSelectionCommand::create(document(), WTF::move(fragment), options, EditAction::InsertReplacement), rangeToReplace->innerRange);
+
+        if (RefPtr insertedRange = createLiveRange(endingSelection().firstRange())) {
+            if (!rangeToReplace->trailingText.isEmpty()) {
+                VisiblePosition insertedEnd { makeContainerOffsetPosition(makeSimpleRange(*insertedRange).end) };
+                if (auto keptRange = makeSimpleRange(insertedEnd, insertedEnd.next(EditingBoundaryCrossingRule::CannotCross)); keptRange && plainText(*keptRange) == rangeToReplace->trailingText)
+                    deleteSelection(VisibleSelection { *keptRange }, false, true, false, false);
+            }
+
+            if (!rangeToReplace->leadingText.isEmpty()) {
+                VisiblePosition insertedStart { makeContainerOffsetPosition(makeSimpleRange(*insertedRange).start) };
+                if (auto keptRange = makeSimpleRange(insertedStart.previous(EditingBoundaryCrossingRule::CannotCross), insertedStart); keptRange && plainText(*keptRange) == rangeToReplace->leadingText)
+                    deleteSelection(VisibleSelection { *keptRange }, false, true, false, false);
+            }
+
+            setEndingSelection(VisibleSelection { makeSimpleRange(*insertedRange) });
+        }
+
+        setStartingSelection(selectionToReplace);
+    } else
+        applyCommandToComposite(ReplaceSelectionCommand::create(document(), WTF::move(fragment), options, EditAction::InsertReplacement), range);
 
     if (!isFirstReplacement)
         setStartingSelection(startingSelection);
