@@ -190,12 +190,6 @@ void RenderLayerModelObject::styleDidChange(Style::Difference diff, const Style:
     updateFromStyle();
     RenderElement::styleDidChange(diff, oldStyle);
 
-    // Drop the cached paint-server resolution only when fill/stroke actually changed. SVG animation
-    // restyles the element every frame (e.g. the transform presentation attribute) without touching
-    // fill/stroke, and the cache must survive those to be worthwhile.
-    if (!oldStyle || oldStyle->fill() != style().fill() || oldStyle->stroke() != style().stroke())
-        invalidateSVGPaintServerCache();
-
     bool gainedOrLostLayer = false;
     if (requiresLayer()) {
         if (createLayerIfAllowed())
