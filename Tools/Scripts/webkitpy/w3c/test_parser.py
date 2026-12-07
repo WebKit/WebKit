@@ -88,7 +88,7 @@ class TestParser(object):
 
             for (href_match_file, reference_type) in refs_to_import:
                 if href_match_file.startswith('/'):
-                    ref_file = self.filesystem.join(source_root_directory, href_match_file.lstrip('/'))
+                    ref_file = self.filesystem.join(source_root_directory, *href_match_file.lstrip('/').split('/'))
                 else:
                     ref_file = self.filesystem.join(self.filesystem.dirname(self.filename), href_match_file)
 
