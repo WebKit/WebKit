@@ -10,15 +10,18 @@ Do NOT modify or remove this file.
 ------------------------------------------------------------------------
 Properties requiring vendor prefixes:
 None
-Property values requiring vendor prefixes:
-None
 ------------------------------------------------------------------------
 List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-scrollbars/META.yml
+/LayoutTests/imported/w3c/web-platform-tests/css/css-scrollbars/WEB_FEATURES.yml
 /LayoutTests/imported/w3c/web-platform-tests/css/css-scrollbars/inheritance.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-scrollbars/input-scrollbar-color-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-scrollbars/input-scrollbar-color-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-scrollbars/input-scrollbar-color.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-scrollbars/invalid-needs-layout-crash.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-scrollbars/scrollbar-after-remove-resize-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-scrollbars/scrollbar-after-remove-resize-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-scrollbars/scrollbar-after-remove-resize.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-scrollbars/scrollbar-color-001.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-scrollbars/scrollbar-color-002.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-scrollbars/scrollbar-color-003.html
@@ -168,3 +171,4 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-scrollbars/viewport-scrollbar-mis-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-scrollbars/viewport-scrollbar-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-scrollbars/viewport-scrollbar.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-scrollbars/webkit-scrollbar-svg-image-in-container-query-crash.html
