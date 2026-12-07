@@ -556,11 +556,12 @@ bool RenderElement::repaintBeforeStyleChange(Style::Difference diff, const Style
 
 void RenderElement::initializeStyle()
 {
+    ASSERT(settings().shouldAllowUserInstalledFonts() || style().fontDescription().shouldAllowUserInstalledFonts() == AllowUserInstalledFonts::No);
+
     Style::loadPendingResources(protect(style()), protect(document()), protect(element()).get());
 
     StyleChangeInvalidation styleChangeInvalidation { *this, Style::DifferenceResult::NewStyle };
     styleChangeInvalidation.invalidateBeforeChange(protect(style()));
-    styleWillChange(Style::DifferenceResult::NewStyle, protect(style()));
     m_hasInitializedStyle = true;
     LayoutIntegration::BoxTreeUpdater::updateFirstLineStyleState(*this);
     styleDidChange(Style::DifferenceResult::NewStyle, nullptr);
@@ -596,6 +597,7 @@ UniqueRef<Style::ComputedStyle> RenderElement::setStyle(UniqueRef<Style::Compute
     // If we do that, we can assert m_hasInitializedStyle unconditionally,
     // and remove the check of m_hasInitializedStyle below too.
     ASSERT(m_hasInitializedStyle || isRenderView());
+    ASSERT(settings().shouldAllowUserInstalledFonts() || style->fontDescription().shouldAllowUserInstalledFonts() == AllowUserInstalledFonts::No);
 
     auto diff = Style::Difference { };
     if (m_hasInitializedStyle) {
@@ -613,7 +615,6 @@ UniqueRef<Style::ComputedStyle> RenderElement::setStyle(UniqueRef<Style::Compute
     auto didRepaint = repaintBeforeStyleChange(diff, protect(this->style()), style);
     StyleChangeInvalidation styleChangeInvalidation { *this, diff };
     styleChangeInvalidation.invalidateBeforeChange(style);
-    styleWillChange(diff, style);
     auto oldStyle = mutableStyle().replace(WTF::move(style));
     bool detachedFromParent = !parent();
     // Also on equal style changes, since the first-line style of an inline box can change with them. Text reads it below.
@@ -944,11 +945,6 @@ void RenderElement::propagateStyleToAnonymousChildren(StylePropagationType propa
 static inline bool rendererHasBackground(const RenderElement* renderer)
 {
     return renderer && renderer->hasBackground();
-}
-
-void RenderElement::styleWillChange(Style::Difference, const Style::ComputedStyle& newStyle)
-{
-    ASSERT_UNUSED(newStyle, settings().shouldAllowUserInstalledFonts() || newStyle.fontDescription().shouldAllowUserInstalledFonts() == AllowUserInstalledFonts::No);
 }
 
 inline void RenderCounter::rendererStyleChanged(RenderElement& renderer, const Style::ComputedStyle* oldStyle, const Style::ComputedStyle& newStyle)
