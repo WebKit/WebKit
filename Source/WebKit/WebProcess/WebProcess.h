@@ -934,7 +934,7 @@ private:
     bool m_suppressMemoryPressureHandler { false };
     bool m_loggedProcessLimitWarningMemoryStatistics { false };
     bool m_loggedProcessLimitCriticalMemoryStatistics { false };
-    bool m_wasVisibleSinceLastProcessSuspensionEvent { false };
+    bool m_shouldReleaseMemoryBeforeNextSuspension { false };
 #if PLATFORM(MAC)
     const std::unique_ptr<WebCore::CPUMonitor> m_cpuMonitor;
     std::optional<double> m_cpuLimit;

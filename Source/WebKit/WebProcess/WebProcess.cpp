@@ -1123,6 +1123,9 @@ void WebProcess::createWebPage(PageIdentifier pageID, WebPageCreationParameters&
         // User style sheets delivered in the creation parameters could not be injected while the WebPage was being constructed.
         page->injectUserStyleSheetsScopedToThisPage();
 
+        // Also slim down at the next suspension for pages that load without ever entering a window, such as tabs opened in the background.
+        m_shouldReleaseMemoryBeforeNextSuspension = true;
+
 #if ENABLE(GPU_PROCESS)
         assertIsMainRunLoop();
         if (RefPtr gpuProcessConnection = m_gpuProcessConnection)
@@ -1982,13 +1985,13 @@ void WebProcess::prepareToSuspend(bool isSuspensionImminent, MonotonicTime estim
 #endif
 
     // Ask the process to slim down before it suspends, in case it suspends for a very long time.
-    // We only allow this once for every time the process contains a visible page, to prevent
+    // We only allow this once for every time the process gets a new or visible page, to prevent
     // ourselves from constantly running releaseMemory if the process suspends and resumes a lot
     // while in the background. If the process is being cached for perf reasons, we don't dump
     // caches since we want those memory caches to contain useful state once the process is reused.
-    if (!m_suppressMemoryPressureHandler && m_wasVisibleSinceLastProcessSuspensionEvent && !m_pageMap.isEmpty() && !isProcessBeingCachedForPerformance())
+    if (!m_suppressMemoryPressureHandler && m_shouldReleaseMemoryBeforeNextSuspension && !m_pageMap.isEmpty() && !isProcessBeingCachedForPerformance())
         releaseMemory([] { });
-    m_wasVisibleSinceLastProcessSuspensionEvent = false;
+    m_shouldReleaseMemoryBeforeNextSuspension = false;
 
     freezeAllLayerTrees();
 
@@ -2103,7 +2106,7 @@ void WebProcess::pageDidEnterWindow(PageIdentifier pageID)
     m_nonVisibleProcessMemoryCleanupTimer.stop();
 #endif
 
-    m_wasVisibleSinceLastProcessSuspensionEvent = true;
+    m_shouldReleaseMemoryBeforeNextSuspension = true;
 }
 
 void WebProcess::pageWillLeaveWindow(PageIdentifier pageID)
