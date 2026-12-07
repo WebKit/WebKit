@@ -455,7 +455,7 @@ Result<void> Parser<Lexer>::parseRequireDirective()
     do {
         CONSUME_TYPE_NAMED(identifier, Identifier);
         auto* languageFeature = parseLanguageFeature(identifier.ident);
-        if (!languageFeature)
+        if (!languageFeature || (*languageFeature == LanguageFeature::UnrestrictedAliasing && !m_shaderModule.configuration().enableUnrestrictedAliasing))
             FAIL("Expected 'clip_distances', 'readonly_and_readwrite_storage_textures', 'packed_4x8_integer_dot_product', 'unrestricted_pointer_parameters', 'texture_formats_tier1', 'subgroup_id', 'subgroup_uniformity', or 'pointer_composite_access'"_s);
         m_shaderModule.requiredFeatures().add(*languageFeature);
 

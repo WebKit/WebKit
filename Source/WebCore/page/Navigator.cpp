@@ -396,7 +396,7 @@ GPU* Navigator::gpu()
         if (!gpu)
             return nullptr;
 
-        lazyInitialize(m_gpuForWebGPU, GPU::create(*gpu, [weakFrame = WeakPtr { *frame }] -> RefPtr<WebGPUIntegration> {
+        lazyInitialize(m_gpuForWebGPU, GPU::create(*gpu, frame->settings().webGPUUnrestrictedAliasingEnabled(), [weakFrame = WeakPtr { *frame }] -> RefPtr<WebGPUIntegration> {
             RefPtr frame = weakFrame;
             if (!frame)
                 return nullptr;

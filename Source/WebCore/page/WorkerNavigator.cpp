@@ -35,6 +35,7 @@
 #include "Page.h"
 #include "PushEvent.h"
 #include "ServiceWorkerGlobalScope.h"
+#include "Settings.h"
 #include "UserAgentStringData.h"
 #include "UserAgentStringParser.h"
 #include "WorkerBadgeProxy.h"
@@ -93,7 +94,7 @@ GPU* WorkerNavigator::gpu()
         if (!gpu)
             return nullptr;
 
-        lazyInitialize(m_gpuForWebGPU, GPU::create(*gpu, [weakContext = WeakPtr<ScriptExecutionContext> { context.get() }] -> RefPtr<WebGPUIntegration> {
+        lazyInitialize(m_gpuForWebGPU, GPU::create(*gpu, context->settingsValues().webGPUUnrestrictedAliasingEnabled, [weakContext = WeakPtr<ScriptExecutionContext> { context.get() }] -> RefPtr<WebGPUIntegration> {
             RefPtr context = downcast<WorkerGlobalScope>(weakContext);
             if (!context)
                 return nullptr;

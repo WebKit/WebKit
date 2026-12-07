@@ -133,6 +133,8 @@ GPUDevice::GPUDevice(ScriptExecutionContext* scriptExecutionContext, Ref<WebGPU:
     , m_adapterInfo(adapterInfo)
     , m_owningThreadUID(currentThreadID())
 {
+    if (scriptExecutionContext && scriptExecutionContext->settingsValues().webGPUUnrestrictedAliasingEnabled)
+        protect(m_backing)->setEnableUnrestrictedAliasing(true);
     // The stand-ins for the encoders are in the state of the ones they replace: the command encoder
     // is finished and its passes are ended, so that using them generates a validation error.
     // Finishing an invalid encoder and ending a pass of a finished one generate errors too, which are

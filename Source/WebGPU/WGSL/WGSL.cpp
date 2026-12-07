@@ -111,7 +111,8 @@ Variant<SuccessfulCheck, FailedCheck> staticCheck(const String& wgsl, const std:
     // uses and would carry any side effect in that initializer along with it.
     RUN_PASS(rewriteEvaluationOrder, shaderModule);
     RUN_PASS(rewritePointers, shaderModule);
-    CHECK_PASS(aliasAnalysis, shaderModule);
+    if (!configuration.enableUnrestrictedAliasing)
+        CHECK_PASS(aliasAnalysis, shaderModule);
     CHECK_PASS(uniformityAnalysis, shaderModule);
 
     // Validate that all enabled extensions are supported by the device
