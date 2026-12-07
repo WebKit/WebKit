@@ -286,16 +286,6 @@ void RenderImage::styleDidChange(Style::Difference diff, const Style::ComputedSt
             repaintOrMarkForLayout(ImageSizeChangeForAltText);
         m_needsToSetSizeForAltText = false;
     }
-
-    if (oldStyle && diff == Style::DifferenceResult::Layout) {
-        if (oldStyle->imageOrientation() != style().imageOrientation())
-            return repaintOrMarkForLayout(ImageSizeChangeNone);
-
-#if ENABLE(MULTI_REPRESENTATION_HEIC)
-        if (isMultiRepresentationHEIC() && oldStyle->fontCascade() != style().fontCascade())
-            return repaintOrMarkForLayout(ImageSizeChangeNone);
-#endif
-    }
 }
 
 bool RenderImage::imageRepresentsNothing() const

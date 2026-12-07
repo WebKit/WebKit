@@ -234,15 +234,6 @@ void RenderMathMLBlock::computeAndSetBlockDirectionMarginsOfChildren()
         child->computeAndSetBlockDirectionMargins(*this);
 }
 
-void RenderMathMLBlock::styleDidChange(Style::Difference diff, const Style::ComputedStyle* oldStyle)
-{
-    RenderBlock::styleDidChange(diff, oldStyle);
-
-    // MathML displaystyle changes can affect layout.
-    if (oldStyle && style().mathStyle() != oldStyle->mathStyle())
-        setNeedsLayoutAndInvalidateContentLogicalWidths();
-}
-
 void RenderMathMLBlock::insertPositionedChildrenIntoContainingBlock()
 {
     for (CheckedRef child : childrenOfType<RenderBox>(*this)) {

@@ -36,6 +36,7 @@
 #include "HTMLMediaElement.h"
 #include "HTMLModelElement.h"
 #include "HTMLTextFormControlElement.h"
+#include "HTMLVideoElement.h"
 #include "InlineWalker.h"
 #include "LayoutIntegrationBoxTreeUpdater.h"
 #include "LayoutIntegrationLineLayout.h"
@@ -59,11 +60,13 @@
 #include "RenderFlexibleBox.h"
 #include "RenderFragmentedFlow.h"
 #include "RenderGrid.h"
+#include "RenderImage.h"
 #include "RenderLayer.h"
 #include "RenderLayerCompositor.h"
 #include "RenderLayerModelObject.h"
 #include "RenderLayerScrollableArea.h"
 #include "RenderListItem.h"
+#include "RenderMathMLBlock.h"
 #include "RenderMedia.h"
 #include "RenderMediaInlines.h"
 #include "RenderMenuList.h"
@@ -71,6 +74,7 @@
 #include "RenderObjectDocument.h"
 #include "RenderObjectInlines.h"
 #include "RenderObjectNode.h"
+#include "RenderReplaced.h"
 #include "RenderSVGPath.h"
 #include "RenderSVGResourceFilterPrimitive.h"
 #include "RenderTable.h"
@@ -79,6 +83,7 @@
 #include "RenderTableRow.h"
 #include "RenderTableSection.h"
 #include "RenderTextControl.h"
+#include "RenderVideo.h"
 #include "RenderView.h"
 #include "RenderWidget.h"
 #include "SVGElementTypeHelpers.h"
@@ -95,6 +100,7 @@
 #include "Settings.h"
 #include "StyleColorResolver.h"
 #include "StyleComputedStyle+GettersInlines.h"
+#include "StyleComputedStyle+InitialInlines.h"
 #include "StyleContainmentChecker.h"
 #include "StyleFillLayers.h"
 #include "StyleImage.h"
@@ -308,8 +314,20 @@ void StyleChangeInvalidation::invalidateLayout(const Style::ComputedStyle* oldSt
 {
     CheckedRef renderer = m_renderer;
     CheckedRef newStyle = renderer->style();
-    if (!oldStyle)
+
+    auto invalidateIntrinsicSizeForZoomChange = [&] {
+        CheckedPtr replaced = dynamicDowncast<RenderReplaced>(renderer);
+        if (!replaced)
+            return;
+        auto previousUsedZoom = oldStyle ? oldStyle->usedZoom() : Style::evaluate<float>(Style::ComputedStyle::initialZoom());
+        if (previousUsedZoom != newStyle->usedZoom())
+            replaced->intrinsicSizeChanged();
+    };
+
+    if (!oldStyle) {
+        invalidateIntrinsicSizeForZoomChange();
         return;
+    }
 
     auto invalidateEnclosingScrollSnapContainer = [&] {
         if (!is<RenderLayerModelObject>(renderer) || oldStyle->scrollSnapDataEquivalent(newStyle))
@@ -371,6 +389,51 @@ void StyleChangeInvalidation::invalidateLayout(const Style::ComputedStyle* oldSt
         }
     };
     invalidateForFlowChange();
+
+    invalidateIntrinsicSizeForZoomChange();
+
+    auto invalidateReplacedContent = [&] {
+        CheckedPtr replaced = dynamicDowncast<RenderReplaced>(*box);
+        if (!replaced)
+            return;
+        // object-view-box affects the element's natural size, so layout is needed when
+        // dimensions are auto. With explicit sizing, a repaint suffices (see StyleDifference.cpp).
+        bool objectViewBoxChanged = newStyle->objectViewBox() != oldStyle->objectViewBox();
+        if (objectViewBoxChanged && (newStyle->logicalWidth().isAuto() || newStyle->logicalHeight().isAuto() || newStyle->logicalMinWidth().isAuto() || newStyle->logicalMinHeight().isAuto()))
+            replaced->setNeedsLayout();
+
+        if (CheckedPtr image = dynamicDowncast<RenderImage>(*replaced); image && m_diff == Style::DifferenceResult::Layout) {
+            if (oldStyle->imageOrientation() != newStyle->imageOrientation())
+                image->repaintOrMarkForLayout(ImageSizeChangeNone);
+#if ENABLE(MULTI_REPRESENTATION_HEIC)
+            else if (image->isMultiRepresentationHEIC() && oldStyle->fontCascade() != newStyle->fontCascade())
+                image->repaintOrMarkForLayout(ImageSizeChangeNone);
+#endif
+        }
+
+#if ENABLE(VIDEO)
+        if (CheckedPtr video = dynamicDowncast<RenderVideo>(*replaced)) {
+            if (newStyle->objectFit() != oldStyle->objectFit())
+                video->setNeedsLayout();
+            // The layout above only covers an object-view-box change when a dimension is auto, since the view box can affect the natural size in that case.
+            // With explicit sizing the compositing layer's cached crop rect and video gravity still need to be refreshed, which a plain repaint won't do on its own.
+            if (objectViewBoxChanged) {
+                if (!video->needsLayout())
+                    video->contentChanged(ContentChangeType::Video);
+#if ENABLE(VIDEO_PRESENTATION_MODE)
+                // Propagate the change to VideoPresentationInterfaceMac's cached hasObjectViewBox(),
+                // which drives PiP video gravity, so a style change made while already in an active
+                // fullscreen/PiP session doesn't leave it stale; see HTMLMediaElement::hasObjectViewBoxChanged().
+                protect(video->videoElement())->hasObjectViewBoxChanged(!newStyle->objectViewBox().isNone());
+#endif
+            }
+        }
+#endif
+
+        if (is<RenderWidget>(*replaced) && replaced->embeddedSVGRoot() && (oldStyle->objectFit() != newStyle->objectFit() || oldStyle->objectPosition() != newStyle->objectPosition() || objectViewBoxChanged))
+            replaced->setNeedsLayout();
+    };
+    invalidateReplacedContent();
 
     auto forceRelayoutChildrenIfNeeded = [&] {
         // It's possible for our border/padding to change, but for the overall logical width of the block to
@@ -630,6 +693,12 @@ void StyleChangeInvalidation::invalidateLayout(const Style::ComputedStyle* oldSt
 
     if (CheckedPtr fragmentedFlow = dynamicDowncast<RenderFragmentedFlow>(*box); fragmentedFlow && oldStyle->writingMode().computedWritingMode() != fragmentedFlow->writingMode().computedWritingMode())
         fragmentedFlow->invalidateFragments();
+
+#if ENABLE(MATHML)
+    // MathML displaystyle changes can affect layout.
+    if (is<RenderMathMLBlock>(*box) && newStyle->mathStyle() != oldStyle->mathStyle())
+        box->setNeedsLayoutAndInvalidateContentLogicalWidths();
+#endif
 }
 
 void StyleChangeInvalidation::updateRegistrations(const Style::ComputedStyle* oldStyle)

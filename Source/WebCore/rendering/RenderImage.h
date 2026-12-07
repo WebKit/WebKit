@@ -106,6 +106,8 @@ public:
     bool isMultiRepresentationHEIC() const;
 #endif
 
+    void repaintOrMarkForLayout(ImageSizeChangeType, const IntRect* = nullptr);
+
     WEBCORE_EXPORT std::optional<FloatSize> usedImageSize() const final;
 
     // FIXME: Condense these into fewer concrete categories of sizing algorithms once we know all the different sizing rules needed.
@@ -187,7 +189,6 @@ private:
     void imageFinishedLoading(const Style::Image&) override final;
 
     IntSize imageSizeForError(CachedImage*) const;
-    void repaintOrMarkForLayout(ImageSizeChangeType, const IntRect* = nullptr);
     void updateIntrinsicSizeIfNeeded(const LayoutSize&);
     // Update the size of the image to be rendered. Object-fit may cause this to be different from the CSS box's content rect.
     IntSize imageContainerSize() const;

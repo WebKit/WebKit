@@ -84,6 +84,7 @@ public:
     bool replacedMaxLogicalHeightComputesAsNone() const;
 
     virtual RenderReplaced* embeddedSVGRoot() const { return nullptr; }
+    virtual void intrinsicSizeChanged();
 
     std::optional<double> preferredAspectRatio() const override;
     FloatSize preferredAspectRatioAsSize() const override;
@@ -107,10 +108,8 @@ protected:
 
     NODELETE bool isSelected() const;
 
-    void styleDidChange(Style::Difference, const Style::ComputedStyle* oldStyle) override;
 
     void setIntrinsicSize(const LayoutSize& intrinsicSize) { m_intrinsicSize = intrinsicSize; }
-    virtual void intrinsicSizeChanged();
     virtual bool hasRelativeIntrinsicLogicalWidth() const { return false; }
 
     NODELETE LayoutRect localSelectionRect(bool checkWhetherSelected = true) const; // This is in local coordinates, but it's a physical rect (so the top left corner is physical top left).

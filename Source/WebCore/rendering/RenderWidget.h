@@ -89,7 +89,6 @@ protected:
     RenderWidget(Type, HTMLFrameOwnerElement&, UniqueRef<Style::ComputedStyle>&&);
 
     void willBeDestroyed() override;
-    void styleDidChange(Style::Difference, const Style::ComputedStyle* oldStyle) override;
     void layout() override;
     bool requiresLayer() const override;
 
