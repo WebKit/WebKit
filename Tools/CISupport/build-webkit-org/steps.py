@@ -437,6 +437,8 @@ class CompileWebKit(shell.Compile, CustomFlagsMixin, ShellMixin, AddToLogMixin):
                     build_command += ['CLANG_DEBUG_INFORMATION_LEVEL=\\$\\(WK_OVERRIDE_DEBUG_INFORMATION_LEVEL:default=line-tables-only\\)']
                 if deployment_target and platform == 'mac':
                     build_command += [f'MACOSX_DEPLOYMENT_TARGET={deployment_target}']
+        elif platform == 'win' and buildOnly:
+            build_command += ['--cmakeargs=-DDEBUG_LINE_TABLES_ONLY=ON']
 
         build_command += self.customBuildFlag(platform, self.getProperty('fullPlatform'))
 

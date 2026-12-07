@@ -76,7 +76,11 @@ endfunction()
 MSVC_ADD_COMPILE_OPTIONS(/clang:-masm=att)
 
 # Create pdb files for debugging purposes, also for Release builds
-MSVC_ADD_COMPILE_OPTIONS(/Zi /GS)
+if (DEBUG_LINE_TABLES_ONLY)
+    MSVC_ADD_COMPILE_OPTIONS(-gline-tables-only /GS)
+else ()
+    MSVC_ADD_COMPILE_OPTIONS(/Zi /GS)
+endif ()
 
 # Disable ICF (identical code folding) optimization,
 # as it makes it unsafe to pointer-compare functions with identical definitions.

@@ -3368,6 +3368,11 @@ class CompileWebKit(shell.Compile, AddToLogMixin, ShellMixin):
                     build_command += ['DEBUG_INFORMATION_FORMAT=dwarf-with-dsym', 'CLANG_DEBUG_INFORMATION_LEVEL=$(WK_OVERRIDE_DEBUG_INFORMATION_LEVEL:default=line-tables-only)']
                 if deployment_target and platform == 'mac':
                     build_command += [f'MACOSX_DEPLOYMENT_TARGET={deployment_target}']
+        elif platform == 'win' and self.getProperty('triggers'):
+            # EWS build factories always set buildOnly to False, so use 'triggers' to find
+            # Windows builders whose product is tested on separate machines. Only generating
+            # line tables makes the build faster, and crash logs still have line numbers.
+            build_command += ['--cmakeargs=-DDEBUG_LINE_TABLES_ONLY=ON']
 
         build_command += customBuildFlag(platform, self.getProperty('fullPlatform'))
 
