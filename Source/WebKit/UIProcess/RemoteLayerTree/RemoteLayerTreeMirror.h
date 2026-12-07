@@ -63,6 +63,8 @@ public:
     void didSetLayerContentsInPrimaryTree(WebCore::PlatformLayerIdentifier, const RemoteLayerTreeHost& primaryHost);
     void copyAnimationsFromPrimaryTree(const RemoteLayerTreeHost&);
 
+    void updateGeometry(const RemoteLayerTreeHost& primaryHost);
+
     void processDidTerminate(WebCore::ProcessIdentifier);
     void processDidLeavePage(WebCore::ProcessIdentifier);
 
