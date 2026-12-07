@@ -962,6 +962,29 @@ class TestReview(testing.PathTestCase):
         self.assertEqual(captured.stderr.getvalue(), '')
         self.assertEqual(captured.root.log.getvalue().splitlines(), ['Posting review on pull-request...'])
 
+    def test_bitbucket_position_converters_added_file(self):
+        # Added files have no source path, but comments on them are anchored by their destination path.
+        json_diff = dict(diffs=[
+            dict(
+                source=None,
+                destination=dict(toString='Tools/new_file.py'),
+                hunks=[dict(segments=[dict(type='ADDED', lines=[
+                    dict(source=0, destination=1),
+                    dict(source=0, destination=2),
+                ])])],
+            ),
+            dict(
+                source=dict(toString='old_name.py'),
+                destination=dict(toString='new_name.py'),
+                hunks=[dict(segments=[dict(type='ADDED', lines=[dict(source=0, destination=5)])])],
+            ),
+        ])
+        absolute_to_relative, _ = BitBucket.PRGenerator._position_converters(json_diff)
+        self.assertEqual(1, absolute_to_relative['destination']['Tools/new_file.py'][1])
+        self.assertEqual(2, absolute_to_relative['destination']['Tools/new_file.py'][2])
+        self.assertEqual(1, absolute_to_relative['destination']['new_name.py'][5])
+        self.assertNotIn(None, absolute_to_relative['destination'])
+
     def test_github_edit_comment_inline_diff(self):
         with OutputCapture(level=logging.INFO) as captured, self.TestNetworkPullRequestGitHub.webserver() as rmt, mocks.local.Git(
             self.path, remote='https://{}'.format(rmt.remote),

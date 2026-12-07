@@ -386,7 +386,9 @@ class BitBucket(Scm):
                                 source_pos = None
 
                             if dest_pos:
-                                absolute_to_relative['destination'][source][dest_pos] = count
+                                # Comments anchored to added lines carry the destination path; for added files and
+                                # renames, the source path is None or stale.
+                                absolute_to_relative['destination'][destination][dest_pos] = count
                             if source_pos:
                                 absolute_to_relative['source'][source][source_pos] = count
 
