@@ -537,6 +537,7 @@ bool hasCapacityToUseLargeGigacage();
     v(Bool, coalesceSpillSlots, true, Normal, nullptr) \
     v(Bool, logAirRegisterPressure, false, Normal, nullptr) \
     v(Bool, useB3TailDup, true, Normal, nullptr) \
+    v(Bool, useB3JumpThreading, true, Normal, nullptr) \
     v(Unsigned, maxB3TailDupBlockSize, 3, Normal, nullptr) \
     v(Unsigned, maxB3TailDupBlockSuccessors, 3, Normal, nullptr) \
     v(Bool, useB3HoistLoopInvariantValues, true, Normal, nullptr) \
