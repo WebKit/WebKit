@@ -111,6 +111,7 @@ public:
 
     WebCore::PageIdentifier webPageID() const { return m_webPageID; }
     WebFrameProxy* mainFrame() const LIFETIME_BOUND { return m_mainFrame.get(); }
+    RemotePageProxy* takenRemotePage() const LIFETIME_BOUND { return m_takenRemotePage.get(); }
     BrowsingContextGroup& browsingContextGroup() const LIFETIME_BOUND { return m_browsingContextGroup.get(); }
     NODELETE WebProcessProxy& process() const LIFETIME_BOUND;
     ProcessSwapRequestedByClient processSwapRequestedByClient() const { return m_processSwapRequestedByClient; }
