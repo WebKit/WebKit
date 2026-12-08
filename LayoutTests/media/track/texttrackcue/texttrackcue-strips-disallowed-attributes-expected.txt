@@ -1,0 +1,4 @@
+
+PASS TextTrackCue keeps only cue, cuebackground, class, style, id, lang and dir attributes
+PASS TextTrackCue does not modify the source fragment
+

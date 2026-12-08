@@ -1,0 +1,38 @@
+<!doctype html>
+<title>TextTrackCue only keeps allowed attributes</title>
+<script src="../../../resources/testharness.js"></script>
+<script src="../../../resources/testharnessreport.js"></script>
+<script>
+if (window.internals)
+    internals.settings.setGenericCueAPIEnabled(true);
+
+function createCueFragment()
+{
+    let template = document.createElement('template');
+    template.innerHTML = `<div cuebackground data-foo="bar" is="x-foo" title="t">
+        <span cue class="styled" style="color: red" id="the-cue" lang="fr" dir="rtl" hidden>Hello</span>
+    </div>`;
+    return template.content;
+}
+
+function attributeNames(element)
+{
+    return element.getAttributeNames().sort().join(' ');
+}
+
+test(() => {
+    let cue = new TextTrackCue(0, 10, createCueFragment());
+    let background = cue.getCueAsHTML().firstChild;
+    let span = background.querySelector('span');
+
+    assert_equals(attributeNames(background), 'cuebackground');
+    assert_equals(attributeNames(span), 'class cue dir id lang style');
+}, 'TextTrackCue keeps only cue, cuebackground, class, style, id, lang and dir attributes');
+
+test(() => {
+    let fragment = createCueFragment();
+    let cue = new TextTrackCue(0, 10, fragment);
+    assert_equals(attributeNames(fragment.firstElementChild), 'cuebackground data-foo is title', 'the source fragment should not be modified');
+    assert_equals(attributeNames(cue.getCueAsHTML().firstChild), 'cuebackground');
+}, 'TextTrackCue does not modify the source fragment');
+</script>
