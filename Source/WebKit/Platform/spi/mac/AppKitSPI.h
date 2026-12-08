@@ -62,9 +62,11 @@ DECLARE_SYSTEM_HEADER
 #endif
 
 #if HAVE(APPKIT_GESTURES_SUPPORT)
+#import <AppKit/NSClickGestureRecognizer_Private.h>
 #import <AppKit/NSHitTestContext_Private.h>
 #import <AppKit/NSMouseEmulationGestureConfig_Private.h>
 #import <AppKit/NSTextSelectionManager.h>
+#import <AppKit/NSTouch_Private.h>
 #import <AppKit/NSViewMenuContext_Private.h>
 #endif
 
@@ -246,6 +248,73 @@ typedef NS_ENUM(NSInteger, _NSGlassEffectViewAdaptiveAppearance) {
 @end
 
 #endif
+
+#if HAVE(APPKIT_GESTURES_SUPPORT)
+
+@interface NSGestureRecognizer ()
+- (void)addTarget:(id)target action:(SEL)action;
+- (void)removeTarget:(id)target action:(SEL)action;
+- (BOOL)acceptsFirstTouch:(NSTouch *)touch event:(NSEvent *)event NS_SWIFT_NAME(acceptsFirst(touch:event:));
+- (NSPoint)_startLocationInView:(NSView *)view;
+@end
+
+@interface NSClickGestureRecognizer ()
+@property (readonly) NSTimeInterval _timestamp;
+@end
+
+typedef NS_ENUM(NSInteger, NSPanShouldRecognizeResponse) {
+    NSPanShouldRecognizeResponseFail,
+    NSPanShouldRecognizeResponseRecognize,
+};
+
+@interface NSPanGestureRecognizer ()
+@property (readonly, retain) NSArray<NSTouch *> *touches;
+@property (readwrite, setter=_setCanPanHorizontally:, getter=_canPanHorizontally) BOOL canPanHorizontally;
+@property (readwrite, setter=_setCanPanVertically:, getter=_canPanVertically) BOOL canPanVertically;
+- (NSPanShouldRecognizeResponse)_shouldRecognizeForDelta:(NSPoint)delta;
+@end
+
+@interface NSMagnificationGestureRecognizer ()
+@property (readonly, retain) NSArray<NSTouch *> *touches;
+@end
+
+@interface NSRotationGestureRecognizer ()
+@property (readonly, retain) NSArray<NSTouch *> *touches;
+@end
+
+@interface NSTouch ()
+@property (readonly) NSInteger _uid;
+@end
+
+typedef enum _NSMouseEmulationGestureConfig : NSUInteger _NSMouseEmulationGestureConfig;
+
+@interface NSResponder (GestureRecognizers_For_Emulation_Private)
+- (_NSMouseEmulationGestureConfig)_gestureRecognizersViewConfigForMouseEmulation;
+@end
+
+typedef enum NSWindowFrameResizePosition : NSInteger NSWindowFrameResizePosition;
+
+typedef NS_ENUM(NSInteger, NSHitTestContextSource) {
+    NSHitTestContextSourceTouch = 2,
+};
+
+@interface NSHitTestContext : NSObject
+@property (readonly) CGPoint point;
+@property (readonly) CGFloat radius;
+@property (readonly) NSHitTestContextSource source;
+@end
+
+typedef NS_ENUM(NSInteger, _NSViewMenuRequestSource) {
+    _NSViewMenuRequestSourceTouch = 2,
+};
+
+@interface _NSViewMenuContext : NSObject
+@property (readonly) NSPoint location;
+@property (readonly) _NSViewMenuRequestSource source;
++ (instancetype)menuContextWithLocation:(NSPoint)location source:(_NSViewMenuRequestSource)source;
+@end
+
+#endif // HAVE(APPKIT_GESTURES_SUPPORT)
 
 #endif
 

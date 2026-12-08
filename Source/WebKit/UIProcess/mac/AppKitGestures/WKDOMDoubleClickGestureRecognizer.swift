@@ -24,7 +24,8 @@
 #if HAVE_APPKIT_GESTURES_SUPPORT
 
 import AppKit
-private import AppKit_Private.NSClickGestureRecognizer_Private
+import WebKit_Internal
+import WebKit_Internal.AppKitSPI
 
 final class WKDOMDoubleClickGestureRecognizer: NSClickGestureRecognizer {
     private struct ClickEvent {

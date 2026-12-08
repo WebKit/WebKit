@@ -87,7 +87,7 @@ https://www.digitaltrends.com/
 https://discord.com/
     (none)
 https://store.steampowered.com/
-    (none)
+    ShouldTreatAddingMouseOutEventListenerAsContentChange
 https://www.crunchyroll.com/
     NeedsSuppressPostLayoutBoundaryEventsQuirk
 https://digits.t-mobile.com/
@@ -175,6 +175,8 @@ https://www.google.co.jp/search
     ShouldBypassBackForwardCacheWhenElementMatchesQuirk
         documentSelector: body > div.docs-homescreen-freeze-el-full:first-child
 https://www.google.com/maps
+    MayNeedToIgnoreContentObservation
+        elementSelector: [aria-label=Suggestions], [aria-label=Suggestions] *
     NeedsGoogleMapsMagnificationWheelDeltaScalingQuirk
     NeedsSingleOwnerMainFrameCNAMECloakingCookieCapQuirk
         secondaryURL: [*://*.youtube.com/*, *://*.google.com/*]
@@ -184,6 +186,8 @@ https://www.google.com/maps
     ShouldBypassBackForwardCacheWhenElementMatchesQuirk
         documentSelector: body > div.docs-homescreen-freeze-el-full:first-child
 https://www.google.com/maps/
+    MayNeedToIgnoreContentObservation
+        elementSelector: [aria-label=Suggestions], [aria-label=Suggestions] *
     NeedsGoogleMapsMagnificationWheelDeltaScalingQuirk
     NeedsSingleOwnerMainFrameCNAMECloakingCookieCapQuirk
         secondaryURL: [*://*.youtube.com/*, *://*.google.com/*]
@@ -193,6 +197,8 @@ https://www.google.com/maps/
     ShouldBypassBackForwardCacheWhenElementMatchesQuirk
         documentSelector: body > div.docs-homescreen-freeze-el-full:first-child
 https://www.google.com/maps/@37.33,-122.01,15z
+    MayNeedToIgnoreContentObservation
+        elementSelector: [aria-label=Suggestions], [aria-label=Suggestions] *
     NeedsGoogleMapsMagnificationWheelDeltaScalingQuirk
     NeedsSingleOwnerMainFrameCNAMECloakingCookieCapQuirk
         secondaryURL: [*://*.youtube.com/*, *://*.google.com/*]
@@ -209,6 +215,8 @@ https://www.google.com/mapsearch
     ShouldBypassBackForwardCacheWhenElementMatchesQuirk
         documentSelector: body > div.docs-homescreen-freeze-el-full:first-child
 https://maps.google.com/maps/
+    MayNeedToIgnoreContentObservation
+        elementSelector: [aria-label=Suggestions], [aria-label=Suggestions] *
     NeedsGoogleMapsMagnificationWheelDeltaScalingQuirk
     NeedsSingleOwnerMainFrameCNAMECloakingCookieCapQuirk
         secondaryURL: [*://*.youtube.com/*, *://*.google.com/*]
@@ -221,6 +229,8 @@ https://docs.google.com/
     InputMethodMustUseCompositionEvents
     InputMethodUsesCorrectKeyEventOrder
     IsTouchBarUpdateSuppressedForHiddenContentEditableQuirk
+    MayNeedToIgnoreContentObservation
+        elementSelector: .navigation-item-list, .navigation-item-list *
     NeedsGoogleDocsNavigationWidgetScrollQuirk
     NeedsSingleOwnerMainFrameCNAMECloakingCookieCapQuirk
         secondaryURL: [*://*.youtube.com/*, *://*.google.com/*]
@@ -315,7 +325,10 @@ https://www.hulu.com/
     NeedsCanPlayAfterSeekedQuirk
     NeedsVideoShouldMaintainAspectRatioQuirk
 https://www.icloud.com/
-    (none)
+    MayNeedToIgnoreContentObservation
+        elementSelector: [role=treeitem i], [role=treeitem i] *
+    ShouldTreatLongClickAsSecondaryClickQuirk
+        elementSelector: .thread-list-item[role=treeitem i], .thread-list-item[role=treeitem i] *
 https://www.iheart.com/
     NeedsScriptToEvaluateBeforeRunningScriptFromURLQuirk
         script: document.cookie = 'app=listen:60; path=/; domain=.iheart.com';
@@ -352,16 +365,23 @@ https://invideo.io/
 https://www.linkedin.com/
     (none)
 https://outlook.live.com/
+    MayNeedToIgnoreContentObservation
+        elementSelector: [id^=swatchColorPicker]
     NeedsMozillaFileTypeForDataTransferQuirk
     NeedsUserAgentStringOverrideQuirk
         userAgent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36
     ShouldAvoidResizingWhenInputViewBoundsChangeQuirk
+    ShouldTreatLongClickAsSecondaryClickQuirk
+        elementSelector: [data-focusable-row], [data-focusable-row] *
 https://outlook.office.com/
-    (none)
+    ShouldTreatLongClickAsSecondaryClickQuirk
+        elementSelector: [data-focusable-row], [data-focusable-row] *
 https://outlook.office365.com/
-    (none)
+    ShouldTreatLongClickAsSecondaryClickQuirk
+        elementSelector: [data-focusable-row], [data-focusable-row] *
 https://outlook.cloud.microsoft/
-    (none)
+    ShouldTreatLongClickAsSecondaryClickQuirk
+        elementSelector: [data-focusable-row], [data-focusable-row] *
 https://live.com/
     ShouldAvoidResizingWhenInputViewBoundsChangeQuirk
 https://onedrive.live.com/
@@ -545,7 +565,8 @@ https://vimeo.com/
     ShouldBypassBackForwardCacheForNoStoreQuirk
     ShouldDisableEndFullscreenEventWhenEnteringPictureInPictureFromFullscreenQuirk
 https://www.walmart.com/
-    (none)
+    MayNeedToIgnoreContentObservation
+        elementSelector: [role=listitem i] > [role=button i]
 https://en.wikipedia.org/
     ShouldLayOutAtMinimumWindowWidthWhenIgnoringScalingConstraintsQuirk
 https://weather.com/
@@ -600,6 +621,7 @@ https://www.youtube.com/
     NeedsStorageAccessOnLoginButtonClickQuirk
         elementSelector: a[href^="https://accounts.google.com/ServiceLogin"], a[href^="https://accounts.google.com/ServiceLogin"] *
     NeedsYouTubeCaptionQuirk
+    NeedsYouTubeMouseOutQuirk
 https://www.youtube-nocookie.com/
     (none)
 https://www.zillow.com/

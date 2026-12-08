@@ -25,7 +25,7 @@
 
 import AppKit
 import WebKit_Internal
-private import AppKit_Private.NSPressGestureRecognizer_Private
+import WebKit_Internal.AppKitSPI
 
 @objc
 @implementation

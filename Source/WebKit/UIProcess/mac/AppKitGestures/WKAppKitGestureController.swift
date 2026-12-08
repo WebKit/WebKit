@@ -24,13 +24,14 @@
 #if HAVE_APPKIT_GESTURES_SUPPORT
 
 import AppKit
+import Carbon.HIToolbox
 import WebKit_Internal
 import os
 private import CxxStdlib
 private import WebCore_Private
 
-#if !ENABLE_MAC_GESTURE_EVENTS || !ENABLE_IMAGE_ANALYSIS || !ENABLE_TWO_PHASE_CLICKS
-#error("WKAppKitGestureController assumes MAC_GESTURE_EVENTS, IMAGE_ANALYSIS and TWO_PHASE_CLICKS")
+#if !ENABLE_IMAGE_ANALYSIS || !ENABLE_TWO_PHASE_CLICKS
+#error("WKAppKitGestureController assumes IMAGE_ANALYSIS and TWO_PHASE_CLICKS")
 #endif
 
 @objc
@@ -246,7 +247,9 @@ extension WKAppKitGestureController {
             makeImageAnalysisDeferringGestureRecognizers()
 
         magnificationGestureRecognizer = makeMagnificationGestureRecognizer()
+        #if ENABLE_MAC_GESTURE_EVENTS
         rotationGestureRecognizer = makeRotationGestureRecognizer()
+        #endif
     }
 
     func makeGestureRecognizer<Recognizer: NSGestureRecognizer>(

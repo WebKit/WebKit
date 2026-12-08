@@ -25,7 +25,7 @@
 
 import AppKit
 import WebKit_Internal
-import AppKit_Private.NSPanGestureRecognizer_Private
+import WebKit_Internal.AppKitSPI
 private import WebCore_Private
 
 final class WKPanGestureRecognizer: NSPanGestureRecognizer {

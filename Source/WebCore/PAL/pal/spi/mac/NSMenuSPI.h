@@ -72,6 +72,14 @@ enum {
 #endif
 @end
 
+#if HAVE(APPKIT_GESTURES_SUPPORT)
+@class _NSViewMenuContext;
+
+@interface NSMenu ()
++ (void)_popUpContextMenu:(NSMenu *)menu withContext:(_NSViewMenuContext *)context forView:(NSView *)view completionBlock:(void (^)(void))completionBlock;
+@end
+#endif
+
 #endif
 
 @interface NSMenu (Staging_81123724)

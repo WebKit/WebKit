@@ -31,6 +31,7 @@
 
 #import "APIUIClient.h"
 #import "APIWebsitePolicies.h"
+#import "AppKitSPI.h"
 #import "CocoaImage.h"
 #import "Connection.h"
 #import "FrameInfoData.h"

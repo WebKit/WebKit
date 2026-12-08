@@ -44,6 +44,8 @@ CGFloat _NSElasticDeltaForReboundDelta(CGFloat delta);
 CGFloat _NSElasticDeltaForTimeDelta(CGFloat initialPosition, CGFloat initialVelocity, CGFloat elapsedTime);
 CGFloat _NSReboundDeltaForElasticDelta(CGFloat delta);
 #if HAVE(APPKIT_GESTURES_SUPPORT)
+extern const CGFloat NSScrollingBehaviorHyperbolicCoefficientTouch;
+extern const CGFloat NSScrollingBehaviorHyperbolicCoefficientTrackpad;
 CGFloat _NSHyperbolicElasticDeltaForReboundDelta(CGFloat delta, CGFloat c, CGFloat d);
 CGFloat _NSHyperbolicReboundDeltaForElasticDelta(CGFloat delta, CGFloat c, CGFloat d);
 #endif

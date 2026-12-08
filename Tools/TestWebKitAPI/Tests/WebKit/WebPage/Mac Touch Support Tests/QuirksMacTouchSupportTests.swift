@@ -21,7 +21,7 @@
 // ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
 // THE POSSIBILITY OF SUCH DAMAGE.
 
-#if HAVE_APPKIT_GESTURES_SUPPORT
+#if HAVE_APPKIT_GESTURES_SUPPORT && canImport(Recap)
 
 import Foundation
 import struct Foundation.URL
@@ -390,4 +390,4 @@ extension MacTouchSupportTests.Quirks {
     }
 }
 
-#endif // HAVE_APPKIT_GESTURES_SUPPORT
+#endif // HAVE_APPKIT_GESTURES_SUPPORT && canImport(Recap)

@@ -108,12 +108,14 @@ extension WKAppKitGestureController {
         )
     }
 
+    #if ENABLE_MAC_GESTURE_EVENTS
     func makeRotationGestureRecognizer() -> NSRotationGestureRecognizer {
         makeGestureRecognizer(
             NSRotationGestureRecognizer(target: self, action: #selector(rotationGestureRecognized)),
             name: "WKRotationGesture"
         )
     }
+    #endif
 
     // MARK: Magnification and Rotation
 
@@ -131,6 +133,7 @@ extension WKAppKitGestureController {
             transformGestureTracker.resetMagnificationOrigin()
         }
 
+        #if ENABLE_MAC_GESTURE_EVENTS
         let event = makeTransformGestureEvent(
             .Magnification,
             for: gesture,
@@ -140,6 +143,7 @@ extension WKAppKitGestureController {
             scale: Float(magnification),
             allowsNativeZoom: magnificationGestureRecognizerCanZoom
         )
+        #endif
 
         // Start the next gesture afresh even if a pan reads the origin before that gesture begins.
         defer {
@@ -153,7 +157,9 @@ extension WKAppKitGestureController {
         }
 
         guard impl.allowsMagnification() else {
+            #if ENABLE_MAC_GESTURE_EVENTS
             send(event, from: webView)
+            #endif
             return
         }
 
@@ -162,6 +168,7 @@ extension WKAppKitGestureController {
         }
 
         let gestureController = impl.ensureGestureController()
+        #if ENABLE_MAC_GESTURE_EVENTS
         if gestureController.hasActiveMagnificationGesture() {
             gestureController.handleMagnificationGesture(
                 magnification,
@@ -173,8 +180,14 @@ extension WKAppKitGestureController {
         }
 
         send(event, from: webView)
+        #else
+        // Without gesture events, the page never sees the pinch, so it always zooms the view.
+        let origin = webView.convert(takeMagnificationOriginInWindow(), from: nil)
+        gestureController.handleMagnificationGesture(magnification, phase, WebCore.FloatPoint(origin), .Touch)
+        #endif
     }
 
+    #if ENABLE_MAC_GESTURE_EVENTS
     @objc
     private func rotationGestureRecognized(_ gesture: NSRotationGestureRecognizer) {
         guard let webView = view else {
@@ -187,6 +200,7 @@ extension WKAppKitGestureController {
         let rotation = Float(transformGestureTracker.takeRotationDelta(cumulative: gesture.rotationInDegrees, phase: phase))
         send(makeTransformGestureEvent(.Rotation, for: gesture, phase: phase, in: webView, rotation: rotation), from: webView)
     }
+    #endif
 
     private func transformGestureDidUpdate(_ phase: WebKit.WebEventPhase) {
         if phase == .Began || phase == .Changed {
@@ -196,6 +210,7 @@ extension WKAppKitGestureController {
         }
     }
 
+    #if ENABLE_MAC_GESTURE_EVENTS
     // Nil when the phase maps to no web event.
     private func makeTransformGestureEvent(
         _ kind: WebKit.NativeWebGestureEvent.Kind,
@@ -225,6 +240,7 @@ extension WKAppKitGestureController {
             webView._protectedPage().get()?.handleGestureEvent(consuming: .init(event))
         }
     }
+    #endif
 
     // FIXME: rdar://185815023 (-[NSRotationGestureRecognizer locationInView:] should reflect live centroid of the gesture)
     // The rotation GR's location(in:) does not reflect its live centroid over

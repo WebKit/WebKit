@@ -26,6 +26,7 @@
 import Foundation
 import WebKit_Internal
 import AppKit
+import Carbon.HIToolbox
 import WebCore_Private
 private import CxxStdlib
 

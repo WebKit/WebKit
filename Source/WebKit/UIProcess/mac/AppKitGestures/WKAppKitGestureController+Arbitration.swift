@@ -26,7 +26,7 @@
 import AppKit
 import WebKit_Internal
 import os
-private import AppKit_Private.NSPanGestureRecognizer_Private
+import WebKit_Internal.AppKitSPI
 private import WebCore_Private
 
 // The two recognizers a delegate call is about, for rules that hold whichever of the two is which.

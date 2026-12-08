@@ -24,6 +24,7 @@
 #if HAVE_APPKIT_GESTURES_SUPPORT
 
 import AppKit
+import Carbon.HIToolbox
 import WebKit_Internal
 import os
 private import WebCore_Private

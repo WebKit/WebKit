@@ -24,9 +24,10 @@
 #if HAVE_APPKIT_GESTURES_SUPPORT
 
 import AppKit
+import Carbon.HIToolbox
 import WebKit_Internal
 import os
-private import AppKit_Private.NSPressGestureRecognizer_Private
+import WebKit_Internal.AppKitSPI
 private import WebCore_Private
 
 extension WKAppKitGestureController {

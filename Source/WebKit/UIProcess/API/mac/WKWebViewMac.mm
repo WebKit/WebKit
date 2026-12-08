@@ -263,7 +263,7 @@ ALLOW_DEPRECATED_IMPLEMENTATIONS_END
 #if HAVE(APPKIT_GESTURES_SUPPORT)
 - (_NSMouseEmulationGestureConfig)_gestureRecognizersViewConfigForMouseEmulation
 {
-    return 0;
+    return (_NSMouseEmulationGestureConfig)0;
 }
 
 - (NSView *)_hitTestToBlockWindowResizingForResizeDirection:(NSWindowFrameResizePosition)direction context:(NSHitTestContext *)context

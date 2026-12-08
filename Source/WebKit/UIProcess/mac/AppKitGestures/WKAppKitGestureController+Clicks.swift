@@ -26,8 +26,7 @@
 import AppKit
 import WebKit_Internal
 import os
-private import AppKit_Private.NSClickGestureRecognizer_Private
-private import AppKit_Private.NSPressGestureRecognizer_Private
+import WebKit_Internal.AppKitSPI
 private import WebCore_Private
 
 extension WKAppKitGestureController {

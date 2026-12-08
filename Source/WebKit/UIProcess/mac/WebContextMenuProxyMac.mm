@@ -30,6 +30,7 @@
 
 #import "APIAttachment.h"
 #import "APIContextMenuClient.h"
+#import "AppKitSPI.h"
 #import "CocoaImage.h"
 #import "EditorState.h"
 #import "ImageAnalysisUtilities.h"

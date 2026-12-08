@@ -26,8 +26,7 @@
 import AppKit
 import WebKit_Internal
 import os
-private import AppKit_Private.NSPanGestureRecognizer_Private
-private import AppKit_Private.NSTouch_Private
+import WebKit_Internal.AppKitSPI
 private import WebCore_Private
 
 extension NSPanGestureRecognizer {
