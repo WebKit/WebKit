@@ -8703,7 +8703,7 @@ void Internals::setSystemHasBatteryForTesting(bool hasBattery)
 
 void Internals::setSystemHasACForTesting(bool hasAC)
 {
-#if PLATFORM(COCOA)
+#if PLATFORM(MAC)
     SystemBatteryStatusTestingOverrides::singleton().setHasAC(hasAC);
 #else
     UNUSED_PARAM(hasAC);

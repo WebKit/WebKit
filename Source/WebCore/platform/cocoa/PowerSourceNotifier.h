@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if PLATFORM(MAC)
+
 #include <wtf/CheckedPtr.h>
 #include <wtf/Function.h>
 #include <wtf/TZoneMalloc.h>
@@ -48,3 +50,5 @@ private:
 };
 
 }
+
+#endif // PLATFORM(MAC)

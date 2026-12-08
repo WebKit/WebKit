@@ -277,6 +277,7 @@ static bool isVP9CodecConfigurationRecordSupported(const VPCodecConfigurationRec
     if (!systemHasBattery())
         return true;
 
+#if PLATFORM(MAC)
     // For battery-powered devices, always report VP9 as supported when running on AC power,
     // but only on battery when there is an attached screen whose resolution is large enough
     // to support 4K video.
@@ -298,6 +299,10 @@ static bool isVP9CodecConfigurationRecordSupported(const VPCodecConfigurationRec
     }
 
     return has4kScreen;
+#else
+    // Only reached when software VP9 decoders are forced on.
+    return true;
+#endif
 }
 
 static bool isVP8CodecConfigurationRecordSupported(const VPCodecConfigurationRecord& codecConfiguration)
@@ -415,6 +420,7 @@ std::optional<PlatformMediaCapabilitiesInfo> computeVPParameters(const PlatformM
         return info;
     }
 
+#if PLATFORM(MAC)
     // For battery-powered devices, always report VP9 as supported when running on AC power,
     // but only on battery when there is an attached screen whose resolution is large enough
     // to support 4K video.
@@ -440,6 +446,7 @@ std::optional<PlatformMediaCapabilitiesInfo> computeVPParameters(const PlatformM
 
     if (!has4kScreen)
         return std::nullopt;
+#endif
 
     info.supported = true;
     return info;

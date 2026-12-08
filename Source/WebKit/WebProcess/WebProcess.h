@@ -447,7 +447,9 @@ public:
 #if PLATFORM(MAC) || PLATFORM(MACCATALYST)
     static void setAllowAXAuthenticationForTesting(bool);
 #endif
+#if PLATFORM(MAC)
     NODELETE void powerSourceDidChange(bool);
+#endif
 #endif
 
 #if PLATFORM(MAC)

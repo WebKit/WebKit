@@ -653,7 +653,9 @@ void WebProcess::platformInitializeWebProcess(WebProcessCreationParameters& para
 #endif
 
     setSystemHasBattery(parameters.systemHasBattery);
+#if PLATFORM(MAC)
     setSystemHasAC(parameters.systemHasAC);
+#endif
 
 #if PLATFORM(IOS_FAMILY)
     RenderThemeIOS::setCSSValueToSystemColorMap(WTF::move(parameters.cssValueToSystemColorMap));
@@ -1582,10 +1584,12 @@ void WebProcess::unblockServicesRequiredByAccessibility(Vector<SandboxExtension:
         extension->revoke();
 }
 
+#if PLATFORM(MAC)
 void WebProcess::powerSourceDidChange(bool hasAC)
 {
     setSystemHasAC(hasAC);
 }
+#endif
 
 void WebProcess::simulateMemoryPressureForTesting(bool isCritical)
 {

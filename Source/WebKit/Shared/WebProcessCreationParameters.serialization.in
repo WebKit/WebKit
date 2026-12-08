@@ -166,7 +166,9 @@ using WebCore::SystemSettings::State = WebCore::SystemSettingsState;
 
 #if PLATFORM(COCOA)
     bool systemHasBattery;
+#if PLATFORM(MAC)
     bool systemHasAC;
+#endif
 #endif
 
 #if PLATFORM(IOS_FAMILY)

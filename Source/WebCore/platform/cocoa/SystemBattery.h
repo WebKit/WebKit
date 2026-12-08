@@ -33,17 +33,21 @@ namespace WebCore {
 NODELETE WEBCORE_EXPORT void setSystemHasBattery(bool);
 WEBCORE_EXPORT bool systemHasBattery();
 
+#if PLATFORM(MAC)
 NODELETE WEBCORE_EXPORT void resetSystemHasAC();
 NODELETE WEBCORE_EXPORT void setSystemHasAC(bool);
 WEBCORE_EXPORT bool systemHasAC();
 NODELETE WEBCORE_EXPORT std::optional<bool> cachedSystemHasAC();
+#endif
 
 class WEBCORE_EXPORT SystemBatteryStatusTestingOverrides {
 public:
     NODELETE static SystemBatteryStatusTestingOverrides& singleton();
 
+#if PLATFORM(MAC)
     void setHasAC(std::optional<bool>&&);
     std::optional<bool> hasAC() { return m_hasAC; }
+#endif
 
     void setHasBattery(std::optional<bool>&&);
     std::optional<bool> hasBattery() { return  m_hasBattery; }
@@ -53,7 +57,9 @@ public:
 
 private:
     std::optional<bool> m_hasBattery;
+#if PLATFORM(MAC)
     std::optional<bool> m_hasAC;
+#endif
     Function<void(bool)> m_configurationChangedCallback;
 };
 

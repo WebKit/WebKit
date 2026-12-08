@@ -26,6 +26,8 @@
 #include "config.h"
 #include "PowerSourceNotifier.h"
 
+#if PLATFORM(MAC)
+
 #import "SystemBattery.h"
 #import <notify.h>
 #import <pal/spi/cocoa/IOPSLibSPI.h>
@@ -71,3 +73,5 @@ void PowerSourceNotifier::notifyPowerSourceChanged()
 }
 
 }
+
+#endif // PLATFORM(MAC)

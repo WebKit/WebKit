@@ -108,7 +108,7 @@ enum class GamepadHapticEffectType : uint8_t;
 struct GamepadEffectParameters;
 struct MockMediaDevice;
 struct ScreenProperties;
-#if PLATFORM(COCOA)
+#if PLATFORM(MAC)
 class PowerSourceNotifier;
 #endif
 }
@@ -926,7 +926,9 @@ private:
 #endif
 
 #if PLATFORM(COCOA)
+#if PLATFORM(MAC)
     std::unique_ptr<WebCore::PowerSourceNotifier> m_powerSourceNotifier;
+#endif
     const RetainPtr<NSObject> m_activationObserver;
     const RetainPtr<NSObject> m_accessibilityEnabledObserver;
 #if PLATFORM(IOS) || PLATFORM(VISION)

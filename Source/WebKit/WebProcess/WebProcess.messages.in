@@ -210,6 +210,8 @@ messages -> WebProcess : AuxiliaryProcess WantsAsyncDispatchMessage {
 #if PLATFORM(COCOA)
     DisableURLSchemeCheckInDataDetectors()
     UnblockServicesRequiredByAccessibility(Vector<WebKit::SandboxExtensionHandle> handleArray)
+#endif
+#if PLATFORM(MAC)
     PowerSourceDidChange(bool hasAC)
 #endif
 

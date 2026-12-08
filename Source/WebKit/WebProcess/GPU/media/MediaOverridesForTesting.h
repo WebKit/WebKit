@@ -32,7 +32,9 @@
 namespace WebKit {
 
 struct MediaOverridesForTesting {
+#if PLATFORM(MAC)
     std::optional<bool> systemHasAC;
+#endif
     std::optional<bool> systemHasBattery;
 
     std::optional<bool> vp9HardwareDecoderDisabled;

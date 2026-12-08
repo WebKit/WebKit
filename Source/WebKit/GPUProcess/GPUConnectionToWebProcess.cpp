@@ -1045,7 +1045,10 @@ void GPUConnectionToWebProcess::releaseRemoteCommandListener(RemoteRemoteCommand
 void GPUConnectionToWebProcess::setMediaOverridesForTesting(MediaOverridesForTesting overrides)
 {
     if (!m_sharedPreferencesForWebProcess.allowTestOnlyIPC) {
-        MESSAGE_CHECK(!overrides.systemHasAC && !overrides.systemHasBattery && !overrides.vp9HardwareDecoderDisabled && !overrides.vp9DecoderDisabled && !overrides.vp9ScreenSizeAndScale);
+#if PLATFORM(MAC)
+        MESSAGE_CHECK(!overrides.systemHasAC);
+#endif
+        MESSAGE_CHECK(!overrides.systemHasBattery && !overrides.vp9HardwareDecoderDisabled && !overrides.vp9DecoderDisabled && !overrides.vp9ScreenSizeAndScale);
 #if PLATFORM(COCOA)
 #if ENABLE(VP9)
         VP9TestingOverrides::singleton().resetOverridesToDefaultValues();
@@ -1060,8 +1063,10 @@ void GPUConnectionToWebProcess::setMediaOverridesForTesting(MediaOverridesForTes
     VP9TestingOverrides::singleton().setVP9ScreenSizeAndScale(WTF::move(overrides.vp9ScreenSizeAndScale));
 #endif
 
-#if PLATFORM(COCOA)
+#if PLATFORM(MAC)
     SystemBatteryStatusTestingOverrides::singleton().setHasAC(WTF::move(overrides.systemHasAC));
+#endif
+#if PLATFORM(COCOA)
     SystemBatteryStatusTestingOverrides::singleton().setHasBattery(WTF::move(overrides.systemHasBattery));
 #endif
 }

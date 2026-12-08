@@ -528,7 +528,9 @@ ALLOW_DEPRECATED_DECLARATIONS_END
 #endif
 
     parameters.systemHasBattery = systemHasBattery();
+#if PLATFORM(MAC)
     parameters.systemHasAC = cachedSystemHasAC().value_or(true);
+#endif
 
 #if PLATFORM(IOS_FAMILY)
     parameters.currentUserInterfaceIdiom = PAL::currentUserInterfaceIdiom();
@@ -1082,10 +1084,12 @@ ALLOW_DEPRECATED_DECLARATIONS_END
         }
     }] });
 
+#if PLATFORM(MAC)
     m_powerSourceNotifier = WTF::makeUnique<WebCore::PowerSourceNotifier>([weakThis = WeakPtr { this }] (bool hasAC) {
         if (RefPtr webProcessPool = weakThis.get())
             webProcessPool->sendToAllProcesses(Messages::WebProcess::PowerSourceDidChange(hasAC));
     });
+#endif
 
 #if PLATFORM(COCOA)
     addCFNotificationObserver(lockdownModeConfigurationUpdateCallback, (__bridge CFStringRef)WKLockdownModeContainerConfigurationChangedNotification);
@@ -1175,7 +1179,9 @@ ALLOW_DEPRECATED_DECLARATIONS_END
 
     [[NSNotificationCenter defaultCenter] removeObserver:m_activationObserver.get()];
 
+#if PLATFORM(MAC)
     m_powerSourceNotifier = nullptr;
+#endif
 
     [[NSNotificationCenter defaultCenter] removeObserver:m_finishedMobileAssetFontDownloadObserver.get()];
 

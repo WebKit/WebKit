@@ -438,8 +438,13 @@ void GPUProcessConnection::updateMediaConfiguration(bool forceUpdate)
 #if PLATFORM(COCOA)
     bool settingsChanged = forceUpdate;
 
-    if (m_mediaOverridesForTesting.systemHasAC != SystemBatteryStatusTestingOverrides::singleton().hasAC() || m_mediaOverridesForTesting.systemHasBattery != SystemBatteryStatusTestingOverrides::singleton().hasBattery())
+    if (m_mediaOverridesForTesting.systemHasBattery != SystemBatteryStatusTestingOverrides::singleton().hasBattery())
         settingsChanged = true;
+
+#if PLATFORM(MAC)
+    if (m_mediaOverridesForTesting.systemHasAC != SystemBatteryStatusTestingOverrides::singleton().hasAC())
+        settingsChanged = true;
+#endif
 
 #if ENABLE(VP9)
     if (m_mediaOverridesForTesting.vp9HardwareDecoderDisabled != VP9TestingOverrides::singleton().hardwareDecoderDisabled()
@@ -452,7 +457,9 @@ void GPUProcessConnection::updateMediaConfiguration(bool forceUpdate)
         return;
 
     m_mediaOverridesForTesting = {
+#if PLATFORM(MAC)
         .systemHasAC = SystemBatteryStatusTestingOverrides::singleton().hasAC(),
+#endif
         .systemHasBattery = SystemBatteryStatusTestingOverrides::singleton().hasBattery(),
 
 #if ENABLE(VP9)

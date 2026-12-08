@@ -231,7 +231,9 @@ struct WebProcessCreationParameters {
 
 #if PLATFORM(COCOA)
     bool systemHasBattery { false };
+#if PLATFORM(MAC)
     bool systemHasAC { false };
+#endif
 #endif
 
 #if PLATFORM(IOS_FAMILY)

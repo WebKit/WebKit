@@ -33,7 +33,9 @@
 namespace WebCore {
 
 static std::optional<bool> hasBattery;
+#if PLATFORM(MAC)
 static std::optional<bool> hasAC;
+#endif
 
 void setSystemHasBattery(bool battery)
 {
@@ -76,6 +78,7 @@ bool systemHasBattery()
     return *hasBattery;
 }
 
+#if PLATFORM(MAC)
 void resetSystemHasAC()
 {
     hasAC.reset();
@@ -93,9 +96,6 @@ bool systemHasAC()
 
     if (!hasAC.has_value()) {
         hasAC = [] {
-#if PLATFORM(APPLETV)
-            return true;
-#else
             RetainPtr<CFTypeRef> powerSourcesInfo = adoptCF(IOPSCopyPowerSourcesInfo());
             if (!powerSourcesInfo)
                 return false;
@@ -112,7 +112,6 @@ bool systemHasAC()
                     return true;
             }
             return false;
-#endif
         }();
     }
 
@@ -123,6 +122,7 @@ std::optional<bool> cachedSystemHasAC()
 {
     return hasAC;
 }
+#endif
 
 SystemBatteryStatusTestingOverrides& SystemBatteryStatusTestingOverrides::singleton()
 {
@@ -137,12 +137,14 @@ void SystemBatteryStatusTestingOverrides::setHasBattery(std::optional<bool>&& ha
         m_configurationChangedCallback(false);
 }
 
+#if PLATFORM(MAC)
 void SystemBatteryStatusTestingOverrides::setHasAC(std::optional<bool>&& hasAC)
 {
     m_hasAC = WTF::move(hasAC);
     if (m_configurationChangedCallback)
         m_configurationChangedCallback(false);
 }
+#endif
 
 void SystemBatteryStatusTestingOverrides::setConfigurationChangedCallback(std::function<void(bool)>&& callback)
 {
@@ -152,7 +154,9 @@ void SystemBatteryStatusTestingOverrides::setConfigurationChangedCallback(std::f
 void SystemBatteryStatusTestingOverrides::resetOverridesToDefaultValues()
 {
     setHasBattery(std::nullopt);
+#if PLATFORM(MAC)
     setHasAC(std::nullopt);
+#endif
     if (m_configurationChangedCallback)
         m_configurationChangedCallback(true);
 }
