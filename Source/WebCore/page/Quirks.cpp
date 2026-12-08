@@ -1248,7 +1248,7 @@ Vector<std::pair<CSSPropertyID, Ref<CSSValue>>> Quirks::computedStyleOverrides(E
     for (auto& behavior : m_quirksData.behaviors()) {
         if (behavior.id != id || !elementMatchesSelectorCondition(behavior.elementSelector, &element) || !conditionsMatch(behavior))
             continue;
-        for (auto& declaration : behavior.styleOverride) {
+        for (auto& declaration : borrow(behavior.styleOverride)) {
             if (RefPtr parsedValue = parsedQuirkStyleValue(declaration))
                 overrides.append({ cssPropertyID(declaration.longhandProperty), parsedValue.releaseNonNull() });
         }

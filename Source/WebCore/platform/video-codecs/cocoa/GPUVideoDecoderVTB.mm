@@ -90,7 +90,8 @@ static bool containsAlphaChannel(CMVideoFormatDescriptionRef format)
 
 static bool hasPQTransferFunction(CMVideoFormatDescriptionRef format)
 {
-    return safeCFEqual(PAL::CMFormatDescriptionGetExtension(format, kCVImageBufferTransferFunctionKey), PAL::kCMFormatDescriptionTransferFunction_SMPTE_ST_2084_PQ);
+    RetainPtr transferFunction = PAL::CMFormatDescriptionGetExtension(format, kCVImageBufferTransferFunctionKey);
+    return safeCFEqual(transferFunction.get(), PAL::kCMFormatDescriptionTransferFunction_SMPTE_ST_2084_PQ);
 }
 
 static RetainPtr<CMVideoFormatDescriptionRef> createFormatDescriptionWithoutExtensions(CMVideoFormatDescriptionRef format, std::initializer_list<RetainPtr<CFStringRef>> keys)

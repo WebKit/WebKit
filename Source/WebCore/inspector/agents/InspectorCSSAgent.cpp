@@ -739,7 +739,7 @@ Inspector::Protocol::ErrorStringOr<Ref<Inspector::Protocol::CSS::CSSRule>> Inspe
 
 Inspector::Protocol::ErrorStringOr<std::tuple<Ref<JSON::ArrayOf<Inspector::Protocol::CSS::CSSPropertyInfo>>, Ref<JSON::ArrayOf<String> /* colors */>>> InspectorCSSAgent::getSupportedCSSProperties()
 {
-    return buildSupportedCSSProperties(m_inspectedPage->settings());
+    return buildSupportedCSSProperties(protect(m_inspectedPage->settings()));
 }
 
 std::tuple<Ref<JSON::ArrayOf<Inspector::Protocol::CSS::CSSPropertyInfo>>, Ref<JSON::ArrayOf<String> /* colors */>> InspectorCSSAgent::buildSupportedCSSProperties(const Settings& settings)
@@ -754,9 +754,9 @@ std::tuple<Ref<JSON::ArrayOf<Inspector::Protocol::CSS::CSSPropertyInfo>>, Ref<JS
             values.addItem(makeString(nameString(functionID), "()"_s));
     };
 
-    auto enabledImageFunctions = CSSPropertyParserHelpers::enabledImageFunctions(parserContext);
-    auto enabledEasingFunctions = CSSPropertyParserHelpers::enabledEasingFunctions(parserContext);
-    auto enabledBasicShapeFunctions = CSSPropertyParserHelpers::enabledBasicShapeFunctions(parserContext);
+    const auto enabledImageFunctions = CSSPropertyParserHelpers::enabledImageFunctions(parserContext);
+    const auto enabledEasingFunctions = CSSPropertyParserHelpers::enabledEasingFunctions(parserContext);
+    const auto enabledBasicShapeFunctions = CSSPropertyParserHelpers::enabledBasicShapeFunctions(parserContext);
 
     for (auto propertyID : allCSSProperties()) {
         if (!isExposed(propertyID, &settings))
