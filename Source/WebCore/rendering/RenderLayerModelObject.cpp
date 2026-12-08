@@ -228,14 +228,6 @@ void RenderLayerModelObject::styleDidChange(Style::Difference diff, const Style:
 
     if (previousSVGTransform)
         markSVGTextForRelayoutIfScaleChanged(*previousSVGTransform, nominalTransform());
-
-#if ENABLE(SPATIAL_PORTAL)
-    if (oldStyle && (oldStyle->positionAnchor() != style().positionAnchor() || oldStyle->positionContext() != style().positionContext())) {
-        RefPtr parentElement = element() ? element()->parentElement() : nullptr;
-        if (CheckedPtr controller = parentElement ? parentElement->spatialPortalController() : nullptr)
-            controller->scheduleAnchorUpdate();
-    }
-#endif
 }
 
 bool RenderLayerModelObject::applyCachedClipAndScrollPosition(RepaintRects&, const RenderLayerModelObject*, const VisibleRectContext&) const

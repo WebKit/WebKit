@@ -47,6 +47,14 @@ public:
     void invalidateAfterChange(const Style::ComputedStyle* oldStyle);
 
 private:
+    void initializeLoadedImage(const Style::ComputedStyle* oldStyle);
+#if ENABLE(SMART_IMAGE_RESIZER)
+    void invalidateSmartImageResizer(const Style::ComputedStyle* oldStyle);
+#endif
+#if ENABLE(SPATIAL_PORTAL)
+    void updateSpatialPortal(const Style::ComputedStyle* oldStyle);
+#endif
+    void updateImageAltTextSize();
     void updateControlPart();
     void updateShapeOutside(const Style::ComputedStyle* oldStyle);
     void updateTableLayout(const Style::ComputedStyle* oldStyle);
