@@ -31,7 +31,6 @@
 #include "ElementInlines.h"
 #include "FloatQuad.h"
 #include "HTMLNames.h"
-#include "HTMLTableCellElement.h"
 #include "HTMLTableRowElement.h"
 #include "LayoutScope.h"
 #include "PaintInfo.h"
@@ -54,11 +53,6 @@
 #include <wtf/StackStats.h>
 #include <wtf/TZoneMallocInlines.h>
 
-#if ENABLE(MATHML)
-#include "MathMLElement.h"
-#include "MathMLNames.h"
-#endif
-
 namespace WebCore {
 
 using namespace HTMLNames;
@@ -67,8 +61,9 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(RenderTableCell);
 
 struct SameSizeAsRenderTableCell : public RenderBlockFlow {
     unsigned bitfields;
-    LayoutUnit padding[2];
     bool isComputingPreferredSize;
+    uint16_t spans[2];
+    LayoutUnit padding[2];
     std::optional<LayoutUnit> orthogonalCellContentIntrinsicHeight;
 };
 
@@ -78,9 +73,6 @@ static_assert(sizeof(CollapsedBorderValue) <= 24, "CollapsedBorderValue should s
 RenderTableCell::RenderTableCell(Element& element, UniqueRef<Style::ComputedStyle>&& style)
     : RenderBlockFlow(Type::TableCell, element, WTF::move(style))
 {
-    // We only update the flags when notified of DOM changes in colSpanOrRowSpanChanged()
-    // so we need to set their initial values here in case something asks for colSpan()/rowSpan() before then.
-    updateColAndRowSpanFlags();
     ASSERT(isRenderTableCell());
 }
 
@@ -108,32 +100,6 @@ void RenderTableCell::willBeRemovedFromTree()
     section->setNeedsCellRecalc();
 }
 
-unsigned RenderTableCell::parseColSpanFromDOM() const
-{
-    ASSERT(element());
-    if (RefPtr cell = dynamicDowncast<HTMLTableCellElement>(*element()))
-        return std::min<unsigned>(cell->colSpan(), maxColumnIndex);
-#if ENABLE(MATHML)
-    RefPtr mathMLElement = dynamicDowncast<MathMLElement>(*element());
-    if (mathMLElement && mathMLElement->hasTagName(MathMLNames::mtdTag))
-        return std::min<unsigned>(mathMLElement->colSpan(), maxColumnIndex);
-#endif
-    return 1;
-}
-
-unsigned RenderTableCell::parseRowSpanFromDOM() const
-{
-    ASSERT(element());
-    if (RefPtr cell = dynamicDowncast<HTMLTableCellElement>(*element()))
-        return std::min<unsigned>(cell->rowSpan(), maxRowIndex);
-#if ENABLE(MATHML)
-    RefPtr mathMLElement = dynamicDowncast<MathMLElement>(*element());
-    if (mathMLElement && mathMLElement->hasTagName(MathMLNames::mtdTag))
-        return std::min<unsigned>(mathMLElement->rowSpan(), maxRowIndex);
-#endif
-    return 1;
-}
-
 unsigned RenderTableCell::calculateRowSpanForRowSpanZero() const
 {
     // Handle rowspan="0" which means "span all remaining rows in the row group"
@@ -148,30 +114,24 @@ unsigned RenderTableCell::calculateRowSpanForRowSpanZero() const
     return 1;
 }
 
-void RenderTableCell::updateColAndRowSpanFlags()
+void RenderTableCell::setSpans(unsigned colSpan, unsigned rowSpan)
 {
-    // The vast majority of table cells do not have a colspan or rowspan,
-    // so we keep a bool to know if we need to bother reading from the DOM.
-    m_hasColSpan = element() && parseColSpanFromDOM() != 1;
-    m_hasRowSpan = element() && parseRowSpanFromDOM() != 1;
-}
+    auto clampSpan = [](unsigned span) -> uint16_t {
+        return std::min<unsigned>(span, std::numeric_limits<uint16_t>::max());
+    };
+    auto newColSpan = clampSpan(colSpan);
+    auto newRowSpan = clampSpan(rowSpan);
+    if (newColSpan == m_colSpan && newRowSpan == m_rowSpan)
+        return;
 
-void RenderTableCell::colSpanOrRowSpanChanged()
-{
-    ASSERT(element());
-#if ENABLE(MATHML)
-    ASSERT(element()->hasTagName(tdTag) || element()->hasTagName(thTag) || element()->hasTagName(MathMLNames::mtdTag));
-#else
-    ASSERT(element()->hasTagName(tdTag) || element()->hasTagName(thTag));
-#endif
+    m_colSpan = newColSpan;
+    m_rowSpan = newRowSpan;
 
-    updateColAndRowSpanFlags();
-
-    // FIXME: I suspect that we could return early here if !m_hasColSpan && !m_hasRowSpan.
-
+    if (!parent())
+        return;
     setNeedsLayoutAndInvalidateContentLogicalWidths();
-    if (parent() && section())
-        protect(section())->setNeedsCellRecalc();
+    if (CheckedPtr section = this->section())
+        section->setNeedsCellRecalc();
 }
 
 Style::PreferredSize RenderTableCell::logicalWidthFromColumns(RenderTableCol* firstColForThisCell, const Style::PreferredSize& widthFromStyle) const

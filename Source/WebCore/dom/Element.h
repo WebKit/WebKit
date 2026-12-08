@@ -464,6 +464,9 @@ public:
     virtual bool rendererIsNeeded(const Style::ComputedStyle&);
     virtual bool isReplaced(const Style::ComputedStyle* = nullptr) const { return false; }
 
+    // Call when state that the renderer depends on changes. RenderTreeUpdater transfers it in the next render tree update.
+    void invalidateRendererState();
+
     inline ShadowRoot* shadowRoot() const;
     RefPtr<ShadowRoot> shadowRootForBindings(JSC::JSGlobalObject&) const;
     RefPtr<ShadowRoot> openOrClosedShadowRoot() const;

@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<style>
+table { border-collapse: collapse; }
+td { width: 50px; height: 20px; padding: 0; }
+</style>
+<table id="table">
+    <tr><td id="a"></td><td id="b"></td><td></td></tr>
+    <tr><td id="c"></td><td></td><td></td></tr>
+    <tr><td></td><td></td><td></td></tr>
+</table>
+<div id="divCell" style="display: table-cell; width: 50px" colspan="3"></div>
+<script>
+const a = document.getElementById("a");
+const c = document.getElementById("c");
+
+test(() => {
+    document.body.offsetWidth;
+    a.colSpan = 2;
+    assert_equals(a.offsetWidth, 100);
+    a.colSpan = 1;
+    assert_equals(a.offsetWidth, 50);
+}, "colspan change is visible to synchronous geometry queries");
+
+test(() => {
+    c.rowSpan = 2;
+    assert_equals(c.offsetHeight, 40);
+    c.setAttribute("rowspan", "0");
+    assert_equals(c.offsetHeight, 40);
+    c.rowSpan = 1;
+    assert_equals(c.offsetHeight, 20);
+}, "rowspan change, including rowspan=0, is visible to synchronous geometry queries");
+
+test(() => {
+    a.colSpan = 3;
+    a.setAttribute("colspan", "03");
+    assert_equals(a.offsetWidth, 150);
+    a.colSpan = 1;
+}, "equivalent colspan values");
+
+test(() => {
+    a.style.display = "none";
+    document.body.offsetWidth;
+    a.colSpan = 2;
+    a.style.display = "";
+    assert_equals(a.offsetWidth, 100);
+    a.colSpan = 1;
+}, "colspan set while the cell has no renderer applies when the renderer is created");
+
+test(() => {
+    a.colSpan = 2;
+    a.style.display = "block";
+    document.body.offsetWidth;
+    a.style.display = "";
+    assert_equals(a.offsetWidth, 100);
+    a.colSpan = 1;
+}, "colspan survives renderer recreation");
+
+test(() => {
+    assert_equals(document.getElementById("divCell").offsetWidth, 50);
+}, "colspan attribute on a non-cell element with display: table-cell is ignored");
+</script>

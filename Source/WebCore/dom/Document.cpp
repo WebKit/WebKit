@@ -2914,7 +2914,15 @@ void Document::updateSVGRenderer(SVGElement& element, Style::SVGRendererUpdateTy
         return;
     }
 
-    protect(ensurePendingRenderTreeUpdate())->addSVGRendererUpdate(element);
+    updateRendererState(element);
+}
+
+void Document::updateRendererState(Element& element)
+{
+    if (renderTreeState() != RenderTreeState::Built)
+        return;
+
+    protect(ensurePendingRenderTreeUpdate())->addRendererStateUpdate(element);
 }
 
 Style::Update& Document::ensurePendingRenderTreeUpdate()

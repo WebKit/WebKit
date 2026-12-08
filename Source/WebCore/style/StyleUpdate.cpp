@@ -32,7 +32,6 @@
 #include "Element.h"
 #include "NodeRenderStyle.h"
 #include "RenderElement.h"
-#include "SVGElement.h"
 #include "SlotAssignment.h"
 #include "Text.h"
 #include <wtf/TZoneMallocInlines.h>
@@ -126,12 +125,12 @@ void Update::addText(Text& text, TextUpdate&& textUpdate)
     addText(text, protect(composedTreeAncestors(text).first()), WTF::move(textUpdate));
 }
 
-void Update::addSVGRendererUpdate(SVGElement& element)
+void Update::addRendererStateUpdate(Element& element)
 {
     RefPtr parent = composedTreeAncestors(element).first();
     m_roots.remove(element);
     addPossibleRoot(parent.get());
-    element.setNeedsSVGRendererUpdate(true);
+    element.setNeedsRendererStateUpdate(true);
 }
 
 void Update::addInitialContainingBlockUpdate(std::unique_ptr<Style::ComputedStyle> style)
@@ -145,7 +144,7 @@ void Update::addPossibleRoot(Element* element)
         m_roots.add(m_document);
         return;
     }
-    if (element->needsSVGRendererUpdate() || m_elements.contains(element))
+    if (element->needsRendererStateUpdate() || m_elements.contains(element))
         return;
     m_roots.add(*element);
 }

@@ -6291,6 +6291,13 @@ void Element::willResetComputedStyle()
     ASSERT(hasCustomStyleResolveCallbacks());
 }
 
+void Element::invalidateRendererState()
+{
+    if (!renderer())
+        return;
+    protect(document())->updateRendererState(*this);
+}
+
 void Element::willAttachRenderers()
 {
     ASSERT(hasCustomStyleResolveCallbacks());

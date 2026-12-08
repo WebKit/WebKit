@@ -3319,6 +3319,7 @@ rendering/updating/RenderTreeBuilderSVG.cpp @header:RenderStyleGetters
 rendering/updating/RenderTreeBuilderTable.cpp @header:RenderStyleGetters
 rendering/updating/RenderTreePosition.cpp @header:RenderStyleGetters
 rendering/updating/RenderTreeUpdater.cpp @header:RenderStyleGetters
+rendering/updating/RenderTreeUpdaterElementState.cpp
 rendering/updating/RenderTreeUpdaterGeneratedContent.cpp @header:RenderStyleGetters
 rendering/updating/RenderTreeUpdaterViewTransition.cpp @header:RenderStyleGetters
 storage/Storage.cpp

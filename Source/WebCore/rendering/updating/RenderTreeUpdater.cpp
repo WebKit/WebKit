@@ -52,6 +52,7 @@
 #include "RenderObjectInlines.h"
 #include "RenderStyleConstants.h"
 #include "RenderText.h"
+#include "RenderTreeUpdaterElementState.h"
 #include "RenderTreeUpdaterGeneratedContent.h"
 #include "RenderTreeUpdaterViewTransition.h"
 #include "RenderView.h"
@@ -276,15 +277,15 @@ void RenderTreeUpdater::updateRenderTree(ContainerNode& root)
 
         Ref element = Ref { downcast<Element>(node.get()) };
 
-        bool needsSVGRendererUpdate = element->needsSVGRendererUpdate();
-        if (needsSVGRendererUpdate)
-            updateSVGRenderer(element.get());
+        bool needsRendererStateUpdate = element->needsRendererStateUpdate();
+        if (needsRendererStateUpdate)
+            updateRendererState(element.get());
 
         auto* elementUpdate = m_styleUpdate->elementUpdate(element.get());
 
         // We hop through display: contents elements in findRenderingRoot, so
         // there may be other updates down the tree.
-        if (!elementUpdate && !element->hasDisplayContents() && !needsSVGRendererUpdate) {
+        if (!elementUpdate && !element->hasDisplayContents() && !needsRendererStateUpdate) {
             storePreviousRenderer(element.get());
             it.traverseNextSkippingChildren();
             continue;
@@ -415,14 +416,19 @@ UniqueRef<Style::ComputedStyle> RenderTreeUpdater::cloneIncludingPseudoElements(
     return makeUniqueRefFromNonNullUniquePtr(WTF::move(spareStyle));
 }
 
-void RenderTreeUpdater::updateSVGRenderer(Element& element)
+void RenderTreeUpdater::updateRendererState(Element& element)
 {
-    ASSERT(element.needsSVGRendererUpdate());
-    element.setNeedsSVGRendererUpdate(false);
+    ASSERT(element.needsRendererStateUpdate());
+    element.setNeedsRendererStateUpdate(false);
 
     CheckedPtr renderer = element.renderer();
     if (!renderer)
         return;
+
+    if (!is<SVGElement>(element)) {
+        ElementState::update(element, *renderer);
+        return;
+    }
 
     if (element.document().settings().layerBasedSVGEngineEnabled()) {
         renderer->setNeedsLayout();
@@ -561,6 +567,7 @@ void RenderTreeUpdater::createRenderer(Element& element, UniqueRef<Style::Comput
     element.setRenderer(newRenderer.get());
 
     newRenderer->initializeStyle();
+    ElementState::update(element, *newRenderer);
 
     m_builder.attach(insertionPosition.parent(), WTF::move(newRenderer), protect(insertionPosition.nextSibling()));
 

@@ -37,7 +37,6 @@ class ContainerNode;
 class Document;
 class Element;
 class Node;
-class SVGElement;
 class Text;
 
 namespace Style {
@@ -45,7 +44,7 @@ namespace Style {
 class ComputedStyle;
 
 enum class SVGRendererUpdateType : bool {
-    Default, // Routes through Style::Update -> RenderTreeUpdater::updateSVGRenderer.
+    Default, // Routes through Style::Update -> RenderTreeUpdater::updateRendererState.
     TransformAttributeOnly // LBSE in-place transform refresh, bypasses Style::Update.
 };
 
@@ -90,7 +89,7 @@ public:
     void addElement(Element&, Element* parent, ElementUpdate&&);
     void addText(Text&, Element* parent, TextUpdate&&);
     void addText(Text&, TextUpdate&&);
-    void addSVGRendererUpdate(SVGElement&);
+    void addRendererStateUpdate(Element&);
     void addInitialContainingBlockUpdate(std::unique_ptr<Style::ComputedStyle>);
 
 private:

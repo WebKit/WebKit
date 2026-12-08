@@ -31,6 +31,8 @@
 
 namespace WebCore {
 
+class RenderTreeUpdater;
+
 // These is limited by the size of RenderTableCell::m_column bitfield.
 static const unsigned unsetColumnIndex = 0x1FFFFFF;
 static const unsigned maxColumnIndex = 0x1FFFFFE; // 33554430
@@ -45,6 +47,7 @@ class RenderTableCell final : public RenderBlockFlow {
     WTF_MAKE_TZONE_ALLOCATED(RenderTableCell);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(RenderTableCell);
     friend class Paint::TablePainter;
+    friend class RenderTreeUpdater;
 public:
     RenderTableCell(Element&, UniqueRef<Style::ComputedStyle>&&);
     RenderTableCell(Document&, UniqueRef<Style::ComputedStyle>&&);
@@ -53,9 +56,6 @@ public:
     unsigned colSpan() const;
     unsigned rowSpan() const;
     bool hasRowSpanZero() const;
-
-    // Called from HTMLTableCellElement.
-    void colSpanOrRowSpanChanged();
 
     void setCol(unsigned column);
     unsigned col() const;
@@ -144,6 +144,9 @@ protected:
     LogicalExtentComputedValues computeLogicalHeight(LayoutUnit logicalHeight, LayoutUnit logicalTop) const override;
 
 private:
+    // A rowspan of 0 spans the rest of the section.
+    void setSpans(unsigned colSpan, unsigned rowSpan);
+
     void styleDidChange(Style::Difference, const Style::ComputedStyle* oldStyle) override;
     std::pair<LayoutUnit, LayoutUnit> computeIntrinsicLogicalWidthContributions() override;
     void constrainIntrinsicLogicalWidthContributionsByMinMax(LayoutUnit& minContentLogicalWidthContribution, LayoutUnit& maxContentLogicalWidthContribution) const final;
@@ -198,10 +201,6 @@ private:
 
     CollapsedBorderValue emptyBorder() const;
 
-    void updateColAndRowSpanFlags();
-
-    unsigned parseRowSpanFromDOM() const;
-    unsigned parseColSpanFromDOM() const;
     NODELETE unsigned calculateRowSpanForRowSpanZero() const;
 
     void nextSibling() const = delete;
@@ -211,13 +210,13 @@ private:
 
     unsigned m_column : 25 { unsetColumnIndex };
     bool m_cellWidthChanged : 1 { false };
-    bool m_hasColSpan : 1 { false };
-    bool m_hasRowSpan : 1 { false };
     mutable bool m_hasEmptyCollapsedBeforeBorder : 1 { false };
     mutable bool m_hasEmptyCollapsedAfterBorder : 1 { false };
     mutable bool m_hasEmptyCollapsedStartBorder : 1 { false };
     mutable bool m_hasEmptyCollapsedEndBorder : 1 { false };
     bool m_isComputingPreferredSize { false };
+    uint16_t m_colSpan { 1 };
+    uint16_t m_rowSpan { 1 };
     LayoutUnit m_intrinsicPaddingBefore { 0 };
     LayoutUnit m_intrinsicPaddingAfter { 0 };
     mutable std::optional<LayoutUnit> m_orthogonalCellContentIntrinsicHeight;
@@ -235,17 +234,12 @@ inline RenderTableCell* RenderTableCell::previousCell() const
 
 inline unsigned RenderTableCell::colSpan() const
 {
-    if (!m_hasColSpan)
-        return 1;
-    return parseColSpanFromDOM();
+    return m_colSpan;
 }
 
 inline unsigned RenderTableCell::rowSpan() const
 {
-    if (!m_hasRowSpan)
-        return 1;
-
-    unsigned span = parseRowSpanFromDOM();
+    unsigned span = m_rowSpan;
 
     // Handle rowspan="0" which means "span all remaining rows in the row group"
     // Per HTML spec: https://html.spec.whatwg.org/multipage/tables.html#attr-tdth-rowspan
@@ -257,7 +251,7 @@ inline unsigned RenderTableCell::rowSpan() const
 
 inline bool RenderTableCell::hasRowSpanZero() const
 {
-    return m_hasRowSpan && !parseRowSpanFromDOM();
+    return !m_rowSpan;
 }
 
 inline void RenderTableCell::setCol(unsigned column)

@@ -266,8 +266,8 @@ public:
     bool hasShadowRootContainingSlots() const { return hasEventTargetFlag(EventTargetFlag::HasShadowRootContainingSlots); }
     void setHasShadowRootContainingSlots(bool flag) { setEventTargetFlag(EventTargetFlag::HasShadowRootContainingSlots, flag); }
 
-    bool needsSVGRendererUpdate() const { return hasStateFlag(StateFlag::NeedsSVGRendererUpdate); }
-    void setNeedsSVGRendererUpdate(bool flag) { setStateFlag(StateFlag::NeedsSVGRendererUpdate, flag); }
+    bool needsRendererStateUpdate() const { return hasStateFlag(StateFlag::NeedsRendererStateUpdate); }
+    void setNeedsRendererStateUpdate(bool flag) { setStateFlag(StateFlag::NeedsRendererStateUpdate, flag); }
 
     // If this node is in a shadow tree, returns its shadow host. Otherwise, returns null.
     NODELETE WEBCORE_EXPORT Element* shadowHost() const;
@@ -694,7 +694,7 @@ protected:
         IsInCustomElementReactionQueue = 1 << 13,
         UsesEffectiveTextDirection = 1 << 14,
         EffectiveTextDirectionIsRTL = 1 << 15,
-        NeedsSVGRendererUpdate = 1 << 16,
+        NeedsRendererStateUpdate = 1 << 16,
         NeedsUpdateQueryContainerDependentStyle = 1 << 17,
         EverHadSmoothScroll = 1 << 18,
 #if ENABLE(FULLSCREEN_API)

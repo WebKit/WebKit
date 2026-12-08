@@ -222,7 +222,6 @@ platform/text/PlatformLocale.cpp
 platform/video-codecs/cocoa/GPUVideoEncoderVTBH264.mm
 platform/video-codecs/cocoa/GPUVideoEncoderVTBH265.mm
 rendering/AttachmentLayout.mm
-rendering/AutoTableLayout.cpp
 rendering/CSSFilterRenderer.cpp
 rendering/EventRegion.cpp
 rendering/FixedTableLayout.cpp

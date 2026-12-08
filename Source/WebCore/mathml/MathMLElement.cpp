@@ -46,7 +46,6 @@
 #include "MathMLNames.h"
 #include "MouseEvent.h"
 #include "NodeName.h"
-#include "RenderTableCell.h"
 #include "Settings.h"
 #include "StyleComputedStyle.h"
 #include <wtf/TZoneMallocInlines.h>
@@ -93,8 +92,8 @@ void MathMLElement::attributeChanged(const QualifiedName& name, const AtomString
         break;
     case AttributeNames::columnspanAttr:
     case AttributeNames::rowspanAttr:
-        if (CheckedPtr cell = dynamicDowncast<RenderTableCell>(renderer()); cell && hasTagName(mtdTag))
-            cell->colSpanOrRowSpanChanged();
+        if (hasTagName(mtdTag))
+            invalidateRendererState();
         break;
     case AttributeNames::tabindexAttr:
         if (auto optionalTabIndex = parseHTMLInteger(newValue))

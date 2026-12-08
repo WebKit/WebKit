@@ -1,0 +1,8 @@
+
+PASS colspan change is visible to synchronous geometry queries
+PASS rowspan change, including rowspan=0, is visible to synchronous geometry queries
+PASS equivalent colspan values
+PASS colspan set while the cell has no renderer applies when the renderer is created
+PASS colspan survives renderer recreation
+PASS colspan attribute on a non-cell element with display: table-cell is ignored
+

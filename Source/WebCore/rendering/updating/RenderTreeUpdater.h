@@ -46,6 +46,7 @@ class ComputedStyle;
 
 class RenderTreeUpdater {
 public:
+    class ElementState;
     class GeneratedContent;
 
     RenderTreeUpdater(Document&, Style::PostResolutionCallbackDisabler&);
@@ -66,7 +67,7 @@ private:
     void updateTextRenderer(Text&, const Style::TextUpdate*, const ContainerNode* root = nullptr);
     void createTextRenderer(Text&, const Style::TextUpdate*);
     void updateElementRenderer(Element&, const Style::ElementUpdate&);
-    void updateSVGRenderer(Element&);
+    void updateRendererState(Element&);
     void updateRendererStyle(RenderElement&, UniqueRef<Style::ComputedStyle>&&, Style::DifferenceResult);
     UniqueRef<Style::ComputedStyle> cloneIncludingPseudoElements(const Style::ComputedStyle&);
     void updateRenderViewStyle();
