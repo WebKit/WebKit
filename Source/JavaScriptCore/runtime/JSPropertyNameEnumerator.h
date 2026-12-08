@@ -58,10 +58,10 @@ public:
         return &vm.propertyNameEnumeratorSpace();
     }
 
-    static JSPropertyNameEnumerator* tryCreate(VM&, Structure*, uint32_t, uint32_t, PropertyNameArrayBuilder&&);
-    static JSPropertyNameEnumerator* create(VM& vm, Structure* structure, uint32_t indexedLength, uint32_t numberStructureProperties, PropertyNameArrayBuilder&& propertyNames)
+    static JSPropertyNameEnumerator* tryCreate(VM&, Structure*, uint32_t indexedLength, uint32_t numberStructureProperties, PropertyNameArrayBuilder&&, bool structurePropertiesAreAtSequentialOffsets = false);
+    static JSPropertyNameEnumerator* create(VM& vm, Structure* structure, uint32_t indexedLength, uint32_t numberStructureProperties, PropertyNameArrayBuilder&& propertyNames, bool structurePropertiesAreAtSequentialOffsets = false)
     {
-        auto* result = tryCreate(vm, structure, indexedLength, numberStructureProperties, WTF::move(propertyNames));
+        auto* result = tryCreate(vm, structure, indexedLength, numberStructureProperties, WTF::move(propertyNames), structurePropertiesAreAtSequentialOffsets);
         RELEASE_ASSERT_RESOURCE_AVAILABLE(result, MemoryExhaustion, "Crash intentionally because memory is exhausted.");
         return result;
     }
@@ -104,7 +104,7 @@ public:
 private:
     friend class LLIntOffsetsExtractor;
 
-    JSPropertyNameEnumerator(VM&, Structure*, uint32_t, uint32_t, WriteBarrier<JSString>*, unsigned);
+    JSPropertyNameEnumerator(VM&, Structure*, uint32_t, uint32_t, bool, WriteBarrier<JSString>*, unsigned);
     void finishCreation(VM&, RefPtr<PropertyNameArray>&&);
 
     // JSPropertyNameEnumerator is immutable data structure, which allows VM to cache the empty one.
@@ -113,7 +113,7 @@ private:
     // An object with this structure has m_propertyNames[0, m_endStructurePropertyIndex) as its own enumerable properties.
     WriteBarrierStructureID m_cachedStructureIDForNames;
     // In addition to the above, m_propertyNames[i] is a data property stored in the i-th property slot, so we can load and store it without using the name.
-    // This is the same as m_cachedStructureIDForNames, or null if the structure does not guarantee it (e.g. it has a symbol, non-enumerable, deleted, or accessor property).
+    // This is the same as m_cachedStructureIDForNames, or null if the structure does not guarantee it (e.g. an enumerable property is an accessor, or a symbol, non-enumerable, or deleted property precedes an enumerable one).
     WriteBarrierStructureID m_cachedStructureIDForNamesAndOffsets;
     uint32_t m_indexedLength;
     uint32_t m_endStructurePropertyIndex;
@@ -122,7 +122,7 @@ private:
     uint32_t m_flags { 0 };
 };
 
-void getEnumerablePropertyNames(JSGlobalObject*, JSObject*, PropertyNameArrayBuilder&, uint32_t& indexedLength, uint32_t& structurePropertyCount);
+void getEnumerablePropertyNames(JSGlobalObject*, JSObject*, PropertyNameArrayBuilder&, uint32_t& indexedLength, uint32_t& structurePropertyCount, bool& structurePropertiesAreAtSequentialOffsets);
 
 inline JSPropertyNameEnumerator* propertyNameEnumerator(JSGlobalObject*, JSObject* base);
 

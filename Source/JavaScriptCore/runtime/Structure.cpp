@@ -1343,24 +1343,35 @@ PropertyOffset Structure::attributeChange(VM& vm, PropertyName propertyName, uns
         });
 }
 
-void Structure::getPropertyNamesFromStructure(VM& vm, PropertyNameArrayBuilder& propertyNames, DontEnumPropertiesMode mode)
+void Structure::getPropertyNamesFromStructure(VM& vm, PropertyNameArrayBuilder& propertyNames, DontEnumPropertiesMode mode, bool* propertiesAreAtSequentialOffsets)
 {
     PropertyTable* table = ensurePropertyTableIfNotEmpty(vm);
-    if (!table)
+    if (!table) {
+        if (propertiesAreAtSequentialOffsets)
+            *propertiesAreAtSequentialOffsets = false;
         return;
-    
+    }
+
     bool knownUnique = propertyNames.canAddKnownUniqueForStructure();
     bool foundSymbol = false;
+    bool sequentialOffsets = propertiesAreAtSequentialOffsets && knownUnique && propertyNames.propertyNameMode() == PropertyNameMode::Strings;
+    unsigned inlineCapacity = this->inlineCapacity();
+    unsigned propertyIndex = 0;
 
     auto checkDontEnumAndAdd = [&](const auto& entry) {
         if (mode == DontEnumPropertiesMode::Include || !(entry.attributes() & PropertyAttribute::DontEnum)) {
+            if (sequentialOffsets) {
+                if (entry.offset() != offsetForPropertyNumber(propertyIndex++, inlineCapacity)
+                    || (entry.attributes() & PropertyAttribute::AccessorOrCustomAccessorOrValue))
+                    sequentialOffsets = false;
+            }
             if (knownUnique)
                 propertyNames.addUnchecked(entry.key());
             else
                 propertyNames.add(entry.key());
         }
     };
-    
+
     table->forEachProperty([&](const auto& entry) {
         ASSERT(!isQuickPropertyAccessAllowedForEnumeration() || !(entry.attributes() & PropertyAttribute::DontEnum));
         ASSERT(!isQuickPropertyAccessAllowedForEnumeration() || !entry.key()->isSymbol());
@@ -1382,6 +1393,9 @@ void Structure::getPropertyNamesFromStructure(VM& vm, PropertyNameArrayBuilder& 
             return IterationStatus::Continue;
         });
     }
+
+    if (propertiesAreAtSequentialOffsets)
+        *propertiesAreAtSequentialOffsets = sequentialOffsets && propertyIndex > 0;
 }
 
 StructureFireDetail::StructureFireDetail(ClangVTableWorkaroundTag)

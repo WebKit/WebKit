@@ -58,8 +58,9 @@ inline JSPropertyNameEnumerator* propertyNameEnumerator(JSGlobalObject* globalOb
     }
 
     uint32_t numberStructureProperties = 0;
+    bool structurePropertiesAreAtSequentialOffsets = false;
     PropertyNameArrayBuilder propertyNames(vm, PropertyNameMode::Strings, PrivateSymbolMode::Exclude);
-    getEnumerablePropertyNames(globalObject, base, propertyNames, indexedLength, numberStructureProperties);
+    getEnumerablePropertyNames(globalObject, base, propertyNames, indexedLength, numberStructureProperties, structurePropertiesAreAtSequentialOffsets);
     RETURN_IF_EXCEPTION(scope, nullptr);
 
     ASSERT(propertyNames.size() < UINT32_MAX);
@@ -68,14 +69,16 @@ inline JSPropertyNameEnumerator* propertyNameEnumerator(JSGlobalObject* globalOb
     bool successfullyNormalizedChain = normalizePrototypeChain(globalObject, base, sawPolyProto) != InvalidPrototypeChain;
 
     Structure* structureAfterGettingPropertyNames = base->structure();
-    if (structureAfterGettingPropertyNames != structure)
+    if (structureAfterGettingPropertyNames != structure || (structureAfterGettingPropertyNames->isDictionary() && !structureAfterGettingPropertyNames->canAccessPropertiesQuicklyForEnumeration())) {
         numberStructureProperties = 0;
+        structurePropertiesAreAtSequentialOffsets = false;
+    }
 
     JSPropertyNameEnumerator* enumerator = nullptr;
     if (!indexedLength && !propertyNames.size())
         enumerator = vm.emptyPropertyNameEnumerator();
     else {
-        enumerator = JSPropertyNameEnumerator::tryCreate(vm, structureAfterGettingPropertyNames, indexedLength, numberStructureProperties, WTF::move(propertyNames));
+        enumerator = JSPropertyNameEnumerator::tryCreate(vm, structureAfterGettingPropertyNames, indexedLength, numberStructureProperties, WTF::move(propertyNames), structurePropertiesAreAtSequentialOffsets);
         if (!enumerator) [[unlikely]] {
             throwOutOfMemoryError(globalObject, scope);
             return nullptr;

@@ -1872,8 +1872,8 @@ void JIT::emit_op_enumerator_next(const JSInstruction* currentInstruction)
     GPRReg indexGPR = regT1;
     GPRReg baseGPR = regT2;
 
-    // This is the most common mode set we tend to see, so special case it if we profile it in the LLInt.
-    if (bytecode.metadata(m_profiledCodeBlock).m_enumeratorMetadata == JSPropertyNameEnumerator::OwnStructureMode) {
+    // The fast path checks the enumerator's own flags, so loops that also see indexed or generic enumerators still benefit.
+    if (bytecode.metadata(m_profiledCodeBlock).m_enumeratorMetadata & JSPropertyNameEnumerator::OwnStructureMode) {
         GPRReg enumeratorGPR = regT3;
         GPRReg scratch1GPR = regT4;
         emitGetVirtualRegister(enumerator, enumeratorGPR);
