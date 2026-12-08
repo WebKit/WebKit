@@ -275,7 +275,7 @@ Vector<LineClampUpdater::AutoClampPoint> LineClampUpdater::autoClampPoints() con
 {
     if (!isAutoLineClampRoot() || fitsAutoClampBlockSizeLimit())
         return { };
-    auto& lineClampContainer = m_blockContainer.get();
+    CheckedRef lineClampContainer = m_blockContainer;
     auto blockSizeLimit = *autoClampBlockSizeLimit(lineClampContainer);
 
     // "The auto clamp point will be set to the last possible clamp point such that, for it and all previous possible clamp points,
@@ -298,7 +298,7 @@ Vector<LineClampUpdater::AutoClampPoint> LineClampUpdater::autoClampPoints() con
             clampPoints.append(lineCountBefore + fittingLineCount + 1);
     };
 
-    if (lineClampContainer.childrenInline()) {
+    if (lineClampContainer->childrenInline()) {
         auto [lineCount, fittingLineCount] = lineCountInBlockFormattingContext(lineClampContainer, lineClampContainer, blockSizeLimit);
         appendFittingLineClampPoints(0, lineCount, fittingLineCount, hasTextBoxTrimEnd(lineClampContainer));
         return clampPoints;
