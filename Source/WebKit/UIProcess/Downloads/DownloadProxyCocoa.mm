@@ -40,6 +40,7 @@
 
 namespace WebKit {
 
+// FIXME: Remove this and the PublishDownloadProgress message in a followup. Its only client was the removed _WKDownload.
 void DownloadProxy::publishProgress(const URL& url)
 {
     if (!m_dataStore)

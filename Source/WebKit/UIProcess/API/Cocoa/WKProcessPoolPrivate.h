@@ -31,11 +31,9 @@
 @class WKWebView;
 @class WKWebsiteDataStore;
 @class _WKAutomationSession;
-@class _WKDownload;
 @class _WKProcessPoolConfiguration;
 
 @protocol _WKAutomationDelegate;
-@protocol _WKDownloadDelegate;
 @protocol _WKGeolocationCoreLocationProvider;
 
 #define HAVE_WK_PROCESS_STATE 1
@@ -106,7 +104,6 @@ WK_CLASS_AVAILABLE(macos(14.5), ios(17.5), visionos(1.2))
 @property (nonatomic, readonly, copy) NSDictionary *_pluginLoadClientPolicies WK_API_DEPRECATED("NPAPI plugins are no longer supported", macos(10.13, WK_MAC_TBA));
 #endif
 
-@property (nonatomic, weak, setter=_setDownloadDelegate:) id <_WKDownloadDelegate> _downloadDelegate WK_API_DEPRECATED_WITH_REPLACEMENT("WKDownload.downloadDelegate", macos(10.10, 12.0), ios(8.0, 15.0));
 @property (nonatomic, weak, setter=_setAutomationDelegate:) id <_WKAutomationDelegate> _automationDelegate WK_API_AVAILABLE(macos(10.12), ios(10.0));
 
 #if TARGET_OS_IPHONE

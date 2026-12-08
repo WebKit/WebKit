@@ -100,6 +100,7 @@ public:
     void setDestinationFilename(const String& d) { m_destinationFilename = d; }
 
 #if PLATFORM(COCOA)
+    // FIXME: Remove publishProgress and the PublishDownloadProgress message in a followup. Its only client was the removed _WKDownload.
     void publishProgress(const URL&);
     void setProgress(NSProgress *progress) { m_progress = progress; }
     NSProgress *progress() const LIFETIME_BOUND { return m_progress.get(); }

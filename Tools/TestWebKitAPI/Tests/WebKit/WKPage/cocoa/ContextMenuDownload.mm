@@ -38,7 +38,6 @@
 #import <WebKit/WKPreferencesPrivate.h>
 #import <WebKit/WKRetainPtr.h>
 #import <WebKit/WKWebViewPrivate.h>
-#import <WebKit/_WKDownload.h>
 #import <WebKit/_WKFrameTreeNode.h>
 #import <wtf/StdLibExtras.h>
 

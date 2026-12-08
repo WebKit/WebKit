@@ -45,7 +45,6 @@ Helpers/cocoa/ScreenTimeExtras.mm @nonARC
 Helpers/cocoa/TestCocoa.mm @nonARC
 Helpers/cocoa/TestDownloadDelegate.mm @nonARC
 Helpers/cocoa/TestInspectorURLSchemeHandler.mm @nonARC
-Helpers/cocoa/TestLegacyDownloadDelegate.mm @nonARC
 Helpers/cocoa/TestNavigationDelegate.mm @nonARC
 Helpers/cocoa/TestProtocol.mm @nonARC
 Helpers/cocoa/TestResourceLoadDelegate.mm @nonARC
@@ -140,7 +139,6 @@ Tests/WebKit/WKWebView/DoAfterNextPresentationUpdateAfterCrash.mm @nonARC
 Tests/WebKit/WKWebView/DoAfterNextPresentationUpdateOffscreen.mm @nonARC
 Tests/WebKit/WKWebView/DocumentEditingContext.mm @nonARC
 Tests/WebKit/WKWebView/Download.mm @nonARC
-Tests/WebKit/WKWebView/DownloadProgress.mm @nonARC
 Tests/WebKit/WKWebView/DragAndDropTests.mm @nonARC
 Tests/WebKit/WKWebView/DrawingToPDF.mm @nonARC
 Tests/WebKit/WKWebView/DuplicateCompletionHandlerCalls.mm @nonARC

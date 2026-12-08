@@ -69,7 +69,6 @@
 #import "WebPreferences.h"
 #import "WebViewImpl.h"
 #import "WindowServerConnection.h"
-#import "_WKDownloadInternal.h"
 #import "_WKHitTestResultInternal.h"
 #import "_WKThumbnailView.h"
 #import <WebCore/AlternativeTextUIController.h>

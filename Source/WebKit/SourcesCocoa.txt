@@ -296,7 +296,6 @@ UIProcess/API/Cocoa/_WKContentRuleListAction.mm @nonARC
 UIProcess/API/Cocoa/_WKContextMenuElementInfo.mm @nonARC
 UIProcess/API/Cocoa/_WKCustomHeaderFields.mm @nonARC @no-unify-when(bundle<=8)
 UIProcess/API/Cocoa/_WKDataTask.mm @nonARC
-UIProcess/API/Cocoa/_WKDownload.mm @nonARC
 UIProcess/API/Cocoa/_WKElementAction.mm @nonARC
 UIProcess/API/Cocoa/_WKErrorRecoveryAttempting.mm @nonARC
 UIProcess/API/Cocoa/_WKExperimentalFeature.mm @nonARC
@@ -464,7 +463,6 @@ UIProcess/Cocoa/GPUProcessProxyCocoa.mm @nonARC
 UIProcess/Cocoa/GlobalFindInPageState.mm @nonARC
 UIProcess/Cocoa/IconLoadingDelegate.mm @nonARC
 UIProcess/Cocoa/LegacyCustomProtocolManagerClient.mm @nonARC
-UIProcess/Cocoa/LegacyDownloadClient.mm @nonARC
 UIProcess/Cocoa/LegacySessionStateCoding.cpp
 UIProcess/Cocoa/MediaUtilities.mm @nonARC
 UIProcess/Cocoa/MediaPermissionUtilities.mm @nonARC

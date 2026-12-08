@@ -42,7 +42,6 @@
 #import <WebKit/WKWebsiteDataStorePrivate.h>
 #import <WebKit/WebKit.h>
 #import <WebKit/WebKitErrorsPrivate.h>
-#import <WebKit/_WKDownloadDelegate.h>
 #import <WebKit/_WKFeature.h>
 #import <WebKit/_WKRemoteObjectInterface.h>
 #import <WebKit/_WKRemoteObjectRegistry.h>
@@ -211,6 +210,8 @@ TEST(ContentFiltering, URLAfterServerRedirect)
     }
 }
 
+static bool downloadDidStart;
+
 @interface BecomeDownloadDelegate : NSObject <WKNavigationDelegate>
 @end
 
@@ -219,6 +220,11 @@ TEST(ContentFiltering, URLAfterServerRedirect)
 - (void)webView:(WKWebView *)webView decidePolicyForNavigationResponse:(WKNavigationResponse *)navigationResponse decisionHandler:(void (^)(WKNavigationResponsePolicy))decisionHandler
 {
     decisionHandler(WKNavigationResponsePolicyDownload);
+}
+
+- (void)webView:(WKWebView *)webView navigationResponse:(WKNavigationResponse *)navigationResponse didBecomeDownload:(WKDownload *)download
+{
+    downloadDidStart = true;
 }
 
 - (void)webView:(WKWebView *)webView didFailProvisionalNavigation:(WKNavigation *)navigation withError:(NSError *)error
@@ -233,28 +239,12 @@ TEST(ContentFiltering, URLAfterServerRedirect)
 
 @end
 
-static bool downloadDidStart;
-
-@interface ContentFilteringDownloadDelegate : NSObject <_WKDownloadDelegate>
-@end
-
-@implementation ContentFilteringDownloadDelegate
-
-- (void)_downloadDidStart:(_WKDownload *)download
-{
-    downloadDidStart = true;
-}
-
-@end
-
 static void downloadTest(Decision decision, DecisionPoint decisionPoint)
 {
     @autoreleasepool {
         [TestProtocol registerWithScheme:@"https"];
 
         auto configuration = configurationWithContentFilterSettings(decision, decisionPoint);
-        RetainPtr downloadDelegate = adoptNS([[ContentFilteringDownloadDelegate alloc] init]);
-        [[configuration processPool] _setDownloadDelegate:downloadDelegate.get()];
         RetainPtr webView = adoptNS([[WKWebView alloc] initWithFrame:CGRectZero configuration:configuration.get()]);
         RetainPtr navigationDelegate = adoptNS([[BecomeDownloadDelegate alloc] init]);
         [webView setNavigationDelegate:navigationDelegate.get()];
