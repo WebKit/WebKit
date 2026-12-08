@@ -9837,7 +9837,7 @@ void WebPageProxy::preferencesDidChange()
 #if ENABLE(ADVANCED_PRIVACY_PROTECTIONS)
     if (bool isLinkComponentHidingEnabled = protect(preferences())->hideLinkComponentByDefaultEnabled(); isLinkComponentHidingEnabled != m_isLinkComponentHidingEnabled) {
         setLinkComponentHidingEnabled(isLinkComponentHidingEnabled);
-        sendCachedLinkComponentHidingData();
+        sendCachedDocumentURLMutationData();
     }
 #endif
 
@@ -18343,7 +18343,7 @@ WebPageCreationParameters WebPageProxy::creationParameters(WebProcessProxy& proc
 #if ENABLE(ADVANCED_PRIVACY_PROTECTIONS)
     parameters.linkDecorationFilteringData = LinkDecorationFilteringController::sharedSingleton().cachedListData();
     parameters.allowedQueryParametersForAdvancedPrivacyProtections = AllowedLinkDecorationFilteringController::sharedSingleton().cachedListData();
-    parameters.linkComponentHidingData = linkComponentHidingData();
+    parameters.documentURLMutationData = documentURLMutationData();
 #endif
 
 #if HAVE(MACH_BOOTSTRAP_EXTENSION)
@@ -22968,29 +22968,29 @@ void WebPageProxy::setLinkComponentHidingEnabled(bool enabled)
     m_isLinkComponentHidingEnabled = enabled;
     if (!enabled) {
         // Dropping the observer stops this page from being notified of rule updates.
-        m_linkComponentHidingDataUpdateObserver = nullptr;
+        m_documentURLMutationDataUpdateObserver = nullptr;
         return;
     }
 
-    m_linkComponentHidingDataUpdateObserver = LinkComponentHidingController::sharedSingleton().observeUpdates([weakThis = WeakPtr { *this }] {
+    m_documentURLMutationDataUpdateObserver = DocumentURLMutationController::sharedSingleton().observeUpdates([weakThis = WeakPtr { *this }] {
         if (RefPtr protectedThis = weakThis)
-            protectedThis->sendCachedLinkComponentHidingData();
+            protectedThis->sendCachedDocumentURLMutationData();
     });
-    LinkComponentHidingController::sharedSingleton().initializeIfNeeded();
+    DocumentURLMutationController::sharedSingleton().initializeIfNeeded();
 }
 
-const Vector<WebCore::LinkComponentHidingData>& WebPageProxy::linkComponentHidingData() const
+const Vector<WebCore::DocumentURLMutationData>& WebPageProxy::documentURLMutationData() const
 {
     // The feature is off by default; without the preference, pages never receive any rules.
     if (!m_isLinkComponentHidingEnabled) {
-        static NeverDestroyed<Vector<WebCore::LinkComponentHidingData>> emptyData;
+        static NeverDestroyed<Vector<WebCore::DocumentURLMutationData>> emptyData;
         return emptyData.get();
     }
-    return LinkComponentHidingController::sharedSingleton().cachedListData();
+    return DocumentURLMutationController::sharedSingleton().cachedListData();
 }
 #endif
 
-void WebPageProxy::sendCachedLinkComponentHidingData()
+void WebPageProxy::sendCachedDocumentURLMutationData()
 {
 #if ENABLE(ADVANCED_PRIVACY_PROTECTIONS)
     if (!hasRunningProcess())
@@ -22998,9 +22998,9 @@ void WebPageProxy::sendCachedLinkComponentHidingData()
 
     // Send the list even when empty, so that retracting all rules reaches pages that already have some.
     // With site isolation, subframes may live in other processes, and the rules apply to them too.
-    auto& data = linkComponentHidingData();
+    auto& data = documentURLMutationData();
     forEachWebContentProcess([&](auto& process, auto pageID) {
-        process.send(Messages::WebPage::SetLinkComponentHidingData(data), pageID);
+        process.send(Messages::WebPage::SetDocumentURLMutationData(data), pageID);
     });
 #endif
 }

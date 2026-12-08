@@ -41,7 +41,7 @@
 #include <wtf/RefCountedAndCanMakeWeakPtr.h>
 
 #if ENABLE(ADVANCED_PRIVACY_PROTECTIONS)
-#import <WebCore/LinkComponentHidingData.h>
+#import <WebCore/DocumentURLMutationData.h>
 #import <WebCore/LinkDecorationFilteringData.h>
 #import <WebCore/OrganizationStorageAccessPromptQuirk.h>
 #endif
@@ -63,7 +63,7 @@ namespace WebKit {
 void configureForAdvancedPrivacyProtections(NSURLSession *);
 bool isKnownTrackerAddressOrDomain(StringView host);
 WebCore::IsKnownCrossSiteTracker isRequestToKnownCrossSiteTracker(const WebCore::ResourceRequest&);
-Vector<WebCore::LinkComponentHidingData> parseLinkComponentHidingData(StringView json);
+Vector<WebCore::DocumentURLMutationData> parseDocumentURLMutationData(StringView json);
 
 class ListDataObserver : public RefCountedAndCanMakeWeakPtr<ListDataObserver> {
 public:
@@ -144,7 +144,7 @@ private:
     unsigned resourceTypeValue() const final;
 };
 
-class LinkComponentHidingController : public ListDataController<LinkComponentHidingController, Vector<WebCore::LinkComponentHidingData>> {
+class DocumentURLMutationController : public ListDataController<DocumentURLMutationController, Vector<WebCore::DocumentURLMutationData>> {
 public:
     void updateList(CompletionHandler<void()>&&) final;
 

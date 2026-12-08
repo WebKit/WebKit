@@ -4022,10 +4022,10 @@ private:
 
     void waitForInitialLinkDecorationFilteringData(WebFramePolicyListenerProxy&);
     void sendCachedLinkDecorationFilteringData();
-    void sendCachedLinkComponentHidingData();
+    void sendCachedDocumentURLMutationData();
 #if ENABLE(ADVANCED_PRIVACY_PROTECTIONS)
     void setLinkComponentHidingEnabled(bool);
-    const Vector<WebCore::LinkComponentHidingData>& linkComponentHidingData() const;
+    const Vector<WebCore::DocumentURLMutationData>& documentURLMutationData() const;
     void updateAllowedQueryParametersForAdvancedPrivacyProtectionsIfNeeded();
     void sendCachedAllowedQueryParametersForAdvancedPrivacyProtections();
 #endif
@@ -4794,7 +4794,7 @@ private:
 
 #if ENABLE(ADVANCED_PRIVACY_PROTECTIONS)
     const RefPtr<ListDataObserver> m_linkDecorationFilteringDataUpdateObserver;
-    RefPtr<ListDataObserver> m_linkComponentHidingDataUpdateObserver;
+    RefPtr<ListDataObserver> m_documentURLMutationDataUpdateObserver;
     const RefPtr<ListDataObserver> m_allowedQueryParametersUpdateObserver;
     bool m_needsInitialLinkDecorationFilteringData { true };
     bool m_isLinkComponentHidingEnabled { false };

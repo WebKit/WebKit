@@ -131,7 +131,7 @@
 #endif
 
 #if ENABLE(ADVANCED_PRIVACY_PROTECTIONS)
-#include <WebCore/LinkComponentHidingData.h>
+#include <WebCore/DocumentURLMutationData.h>
 #include <WebCore/LinkDecorationFilteringData.h>
 #endif
 
@@ -2454,7 +2454,7 @@ private:
 #if ENABLE(ADVANCED_PRIVACY_PROTECTIONS)
     void setLinkDecorationFilteringData(Vector<WebCore::LinkDecorationFilteringData>&&);
     void setAllowedQueryParametersForAdvancedPrivacyProtections(Vector<WebCore::LinkDecorationFilteringData>&&);
-    void setLinkComponentHidingData(Vector<WebCore::LinkComponentHidingData>&&);
+    void setDocumentURLMutationData(Vector<WebCore::DocumentURLMutationData>&&);
 #endif
 
 #if ENABLE(META_VIEWPORT)

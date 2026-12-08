@@ -38,17 +38,22 @@ enum class LinkComponent : uint8_t {
     Fragment
 };
 
+// Which URLs a rule applies to. When both a subdomain and a path are given, seeing either one is enough.
+struct DocumentURLMutationURLConstraints {
+    std::optional<RegistrableDomain> domain; // std::nullopt matches any domain.
+    String subdomain; // Empty matches any subdomain.
+    String path; // Empty matches any path.
+};
+
 // A rule describing a tracking identifier that lives in a part of the URL other than the query string.
 // When a rule matches, the whole component is hidden from script: the path becomes "/", all subdomains
 // are dropped, or the fragment is removed. Query rules hide only the matching parameter.
-struct LinkComponentHidingData {
+struct DocumentURLMutationData {
     LinkComponent component { LinkComponent::Query };
     String queryParameter; // Query only.
     unsigned index { 0 }; // 1-based. Path and Subdomain only.
-    std::optional<RegistrableDomain> domain; // std::nullopt matches any domain. Only query rules may omit it.
-    String subdomain; // Empty matches any subdomain.
-    String path; // Empty matches any path.
+    DocumentURLMutationURLConstraints documentURL; // Only query rules may omit the domain.
     String pattern; // Empty matches any value.
 };
 
-}
+} // namespace WebCore
