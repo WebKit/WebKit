@@ -241,6 +241,8 @@ public:
     NODELETE bool requiresRenderingConsolidationForViewTransition() const;
     bool hasOutlineAnnotation() const;
     inline bool hasOutline() const; // Defined in RenderElementStyleInlines.h.
+    void updateOutlineAutoAncestor(bool hasOutlineAuto);
+    void issueRepaintForOutlineAuto(float outlineSize);
     NODELETE bool hasSelfPaintingLayer() const;
 
     NODELETE bool checkForRepaintDuringLayout() const;
@@ -418,7 +420,7 @@ protected:
 
     bool repaintBeforeStyleChange(Style::Difference, const Style::ComputedStyle& oldStyle, const Style::ComputedStyle& newStyle);
 
-    virtual void styleDidChange(Style::Difference, const Style::ComputedStyle* oldStyle);
+    virtual void styleDidChange(Style::Difference, const Style::ComputedStyle*) { }
     virtual void updateFromStyle() { }
 
     void dirtyEnclosingLayerSVGChildrenIfNeeded();
@@ -441,8 +443,6 @@ protected:
 
     void setRenderBlockFlowLineLayoutPath(unsigned u) { m_renderBlockFlowLineLayoutPath = u; }
     unsigned renderBlockFlowLineLayoutPath() const { return m_renderBlockFlowLineLayoutPath; }
-
-    void updateOutlineAutoAncestor(bool hasOutlineAuto);
 
     void removeFromRenderFragmentedFlowIncludingDescendants(bool shouldUpdateState);
     void adjustFragmentedFlowStateOnContainingBlockChangeIfNeeded(const Style::ComputedStyle& oldStyle, const Style::ComputedStyle& newStyle);
@@ -492,7 +492,6 @@ private:
     void clearSubtreeLayoutRootIfNeeded() const;
     
     bool shouldWillChangeCreateStackingContext() const;
-    void issueRepaintForOutlineAuto(float outlineSize);
     
     void clearReferencedSVGResources();
 

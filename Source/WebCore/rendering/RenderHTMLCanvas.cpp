@@ -266,16 +266,6 @@ void RenderHTMLCanvas::canvasSizeChanged()
     setNeedsLayoutIfNeededAfterIntrinsicSizeChange();
 }
 
-void RenderHTMLCanvas::styleDidChange(Style::Difference difference, const Style::ComputedStyle* oldStyle)
-{
-    // Update the context first: whether it is HDR depends on the dynamic range limit, and that decides
-    // whether this canvas needs its own layer, which the base class updates.
-    if (!oldStyle || style().dynamicRangeLimit() != oldStyle->dynamicRangeLimit())
-        protect(canvasElement())->dynamicRangeLimitDidChange(style().dynamicRangeLimit().toPlatformDynamicRangeLimit());
-
-    RenderReplaced::styleDidChange(difference, oldStyle);
-}
-
 NaturalDimensions RenderHTMLCanvas::zoomedNaturalDimensions() const
 {
     return NaturalDimensions::fixed(FloatSize { intrinsicSize() });

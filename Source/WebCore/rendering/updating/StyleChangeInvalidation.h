@@ -44,9 +44,14 @@ public:
     StyleChangeInvalidation(RenderElement&, Style::Difference);
 
     void invalidateBeforeChange(const Style::ComputedStyle& newStyle);
+    void invalidateLayoutAndLayerAfterChange(const Style::ComputedStyle* oldStyle);
     void invalidateAfterChange(const Style::ComputedStyle* oldStyle);
 
 private:
+    void invalidateLayoutForStyleDifference(const Style::ComputedStyle* oldStyle);
+    void updateLayer(const Style::ComputedStyle* oldStyle);
+    void updateOutlineAuto(const Style::ComputedStyle* oldStyle);
+    void invalidateSVGCachedGeometry(const Style::ComputedStyle* oldStyle);
     void invalidateLayout(const Style::ComputedStyle* oldStyle);
     void updateRegistrations(const Style::ComputedStyle* oldStyle);
     void invalidateSVGResources(const Style::ComputedStyle* oldStyle);

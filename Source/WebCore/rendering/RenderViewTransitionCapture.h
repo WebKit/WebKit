@@ -45,8 +45,6 @@ public:
     void paintReplaced(PaintInfo&, const LayoutPoint& paintOffset) override;
     void intrinsicSizeChanged() override;
 
-    void styleDidChange(Style::Difference, const Style::ComputedStyle*) override;
-
     void layout() override;
 
     FloatSize scale() const { return m_scale; }

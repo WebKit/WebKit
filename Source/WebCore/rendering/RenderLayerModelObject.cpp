@@ -179,64 +179,18 @@ bool RenderLayerModelObject::hasSVGGroupingWillChangeProperty() const
         || willChange.containsProperty(CSSPropertyID::MixBlendMode);
 }
 
+#if ENABLE(SPATIAL_PORTAL)
 void RenderLayerModelObject::styleDidChange(Style::Difference diff, const Style::ComputedStyle* oldStyle)
 {
-    auto hadLayer = hasLayer();
-    auto layerWasSelfPainting = hadLayer && layer()->isSelfPaintingLayer();
-
-    // Read before updateCachedNominalTransform() and RenderLayer::styleChanged() refresh the transform.
-    auto previousSVGTransform = oldStyle ? nominalTransformBeforeStyleChange(*oldStyle) : std::nullopt;
-
-    if (CheckedPtr svgModelObject = dynamicDowncast<RenderSVGModelObject>(*this))
-        svgModelObject->updateCachedNominalTransform();
     RenderElement::styleDidChange(diff, oldStyle);
 
-    bool gainedOrLostLayer = false;
-    if (requiresLayer()) {
-        if (createLayerIfAllowed())
-            gainedOrLostLayer = true;
-    } else if (layer() && layer()->parent()) {
-        gainedOrLostLayer = true;
-        if (oldStyle && oldStyle->usedBlendMode() != BlendMode::Normal)
-            layer()->willRemoveChildWithBlendMode();
-        // For CSS renderers every transform-related property forces a layer, so reaching the
-        // layer-removal branch means there is no transform and these flags can be cleared. Under
-        // LBSE a plain 2D SVG transform needs no layer, so an SVG renderer can lose its layer while
-        // still being transformed. updateFromStyle() already set the correct flags for it, so
-        // leave them untouched here.
-        if (!isSVGLayerAwareRenderer()) {
-            setHasTransformRelatedProperty(false);
-            setHasSVGTransform(false);
-        }
-        setHasReflection(false);
-
-        removeOnlyThisLayerWithRepaint();
-        updateCachedNominalTransform();
-        auto wasTransformed = oldStyle && (isRenderBox() || isSVGLayerAwareRenderer()) && (oldStyle->affectsTransform() || hasSVGTransform());
-        if (wasTransformed)
-            setNeedsLayoutAndInvalidateContentLogicalWidths();
-    }
-
-    if (gainedOrLostLayer)
-        InspectorInstrumentation::didAddOrRemoveScrollbars(*this);
-
-    if (layer()) {
-        protect(layer())->styleChanged(diff, oldStyle);
-        if (hadLayer && layer()->isSelfPaintingLayer() != layerWasSelfPainting)
-            setChildNeedsLayout();
-    }
-
-    if (previousSVGTransform)
-        markSVGTextForRelayoutIfScaleChanged(*previousSVGTransform, nominalTransform());
-
-#if ENABLE(SPATIAL_PORTAL)
     if (oldStyle && (oldStyle->positionAnchor() != style().positionAnchor() || oldStyle->positionContext() != style().positionContext())) {
         RefPtr parentElement = element() ? element()->parentElement() : nullptr;
         if (CheckedPtr controller = parentElement ? parentElement->spatialPortalController() : nullptr)
             controller->scheduleAnchorUpdate();
     }
-#endif
 }
+#endif
 
 bool RenderLayerModelObject::applyCachedClipAndScrollPosition(RepaintRects&, const RenderLayerModelObject*, const VisibleRectContext&) const
 {

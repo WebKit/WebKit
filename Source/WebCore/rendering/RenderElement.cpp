@@ -565,6 +565,7 @@ void RenderElement::initializeStyle()
     m_hasInitializedStyle = true;
     updateFromStyle();
     LayoutIntegration::BoxTreeUpdater::updateFirstLineStyleState(*this);
+    styleChangeInvalidation.invalidateLayoutAndLayerAfterChange(nullptr);
     styleDidChange(Style::DifferenceResult::NewStyle, nullptr);
     styleChangeInvalidation.invalidateAfterChange(nullptr);
 
@@ -631,6 +632,7 @@ UniqueRef<Style::ComputedStyle> RenderElement::setStyle(UniqueRef<Style::Compute
 
     adjustFragmentedFlowStateOnContainingBlockChangeIfNeeded(oldStyle, protect(this->style()));
 
+    styleChangeInvalidation.invalidateLayoutAndLayerAfterChange(oldStyle.ptr());
     styleDidChange(diff, &oldStyle);
     styleChangeInvalidation.invalidateAfterChange(oldStyle.ptr());
 
@@ -947,52 +949,6 @@ void RenderElement::propagateStyleToAnonymousChildren(StylePropagationType propa
 static inline bool rendererHasBackground(const RenderElement* renderer)
 {
     return renderer && renderer->hasBackground();
-}
-
-inline void RenderCounter::rendererStyleChanged(RenderElement& renderer, const Style::ComputedStyle* oldStyle, const Style::ComputedStyle& newStyle)
-{
-    if ((!oldStyle || oldStyle->usedCounterDirectives().map.isEmpty()) && newStyle.usedCounterDirectives().map.isEmpty())
-        return;
-
-    rendererStyleChangedSlowCase(renderer, oldStyle, newStyle);
-}
-
-void RenderElement::styleDidChange(Style::Difference diff, const Style::ComputedStyle* oldStyle)
-{
-    CheckedRef newStyle = style();
-
-    if (!parent())
-        return;
-
-    if (diff == Style::DifferenceResult::Layout || diff == Style::DifferenceResult::Overflow) {
-        RenderCounter::rendererStyleChanged(*this, oldStyle, newStyle);
-
-        // If the object already needs layout, then setNeedsLayout won't do
-        // any work. But if the containing block has changed, then we may need
-        // to mark the new containing blocks for layout. The change that can
-        // directly affect the containing block of this object is a change to
-        // the position style.
-        if (needsLayout() && oldStyle && oldStyle->position() != style().position())
-            scheduleLayout(protect(markContainingBlocksForLayout()));
-    }
-
-    setNeedsLayoutForStyleDifference(diff, oldStyle);
-
-    // In paginated layout, descendants with page auto use this page value, and their break points are checked when their parent lays out.
-    if (oldStyle && oldStyle->pageName() != style().pageName() && document().paginated()) {
-        for (CheckedRef descendant : descendantsOfType<RenderBox>(*this))
-            descendant->setNeedsLayout(MarkingBehavior::OnlyThis);
-    }
-
-    // Don't check for repaint here; we need to wait until the layer has been
-    // updated by subclasses before we know if we have to repaint (in setStyle()).
-
-    bool hadOutlineAuto = oldStyle && oldStyle->outlineStyle() == OutlineStyle::Auto;
-    bool hasOutlineAuto = style().outlineStyle() == OutlineStyle::Auto;
-    if (hasOutlineAuto != hadOutlineAuto) {
-        updateOutlineAutoAncestor(hasOutlineAuto);
-        issueRepaintForOutlineAuto(hasOutlineAuto ? usedStyle().outlineSize() : Style::effectiveOutlineSize(*oldStyle, oldStyle->usedZoomForLength(), document().deviceScaleFactor()));
-    }
 }
 
 void RenderElement::dirtyEnclosingLayerSVGChildrenIfNeeded()

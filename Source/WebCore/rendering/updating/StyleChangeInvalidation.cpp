@@ -33,11 +33,13 @@
 #include "Document.h"
 #include "ElementInlines.h"
 #include "EventHandler.h"
+#include "HTMLCanvasElement.h"
 #include "HTMLMediaElement.h"
 #include "HTMLModelElement.h"
 #include "HTMLTextFormControlElement.h"
 #include "HTMLVideoElement.h"
 #include "InlineWalker.h"
+#include "InspectorInstrumentation.h"
 #include "LayoutIntegrationBoxTreeUpdater.h"
 #include "LayoutIntegrationLineLayout.h"
 #include "LegacyRenderSVGPath.h"
@@ -53,13 +55,16 @@
 #include "RenderBlockFlowInlines.h"
 #include "RenderBox.h"
 #include "RenderChildIterator.h"
+#include "RenderCounter.h"
 #include "RenderDeprecatedFlexibleBox.h"
+#include "RenderDescendantIterator.h"
 #include "RenderElement.h"
 #include "RenderElementInlines.h"
 #include "RenderElementStyleInlines.h"
 #include "RenderFlexibleBox.h"
 #include "RenderFragmentedFlow.h"
 #include "RenderGrid.h"
+#include "RenderHTMLCanvas.h"
 #include "RenderImage.h"
 #include "RenderLayer.h"
 #include "RenderLayerCompositor.h"
@@ -75,7 +80,9 @@
 #include "RenderObjectInlines.h"
 #include "RenderObjectNode.h"
 #include "RenderReplaced.h"
+#include "RenderSVGModelObject.h"
 #include "RenderSVGPath.h"
+#include "RenderSVGResourceClipper.h"
 #include "RenderSVGResourceFilterPrimitive.h"
 #include "RenderTable.h"
 #include "RenderTableCell.h"
@@ -85,6 +92,7 @@
 #include "RenderTextControl.h"
 #include "RenderVideo.h"
 #include "RenderView.h"
+#include "RenderViewTransitionCapture.h"
 #include "RenderWidget.h"
 #include "SVGElementTypeHelpers.h"
 #include "SVGFEDiffuseLightingElement.h"
@@ -110,6 +118,14 @@
 #include <wtf/ZippedRange.h>
 
 namespace WebCore {
+
+inline void RenderCounter::rendererStyleChanged(RenderElement& renderer, const Style::ComputedStyle* oldStyle, const Style::ComputedStyle& newStyle)
+{
+    if ((!oldStyle || oldStyle->usedCounterDirectives().map.isEmpty()) && newStyle.usedCounterDirectives().map.isEmpty())
+        return;
+
+    rendererStyleChangedSlowCase(renderer, oldStyle, newStyle);
+}
 
 static bool effectiveVisibilityOrZIndexChanged(const Style::ComputedStyle& oldStyle, const Style::ComputedStyle& newStyle)
 {
@@ -289,6 +305,14 @@ void StyleChangeInvalidation::invalidateBeforeChange(const Style::ComputedStyle&
     invalidateEnclosingFragmentedFlowInfo();
 }
 
+void StyleChangeInvalidation::invalidateLayoutAndLayerAfterChange(const Style::ComputedStyle* oldStyle)
+{
+    invalidateLayoutForStyleDifference(oldStyle);
+    updateLayer(oldStyle);
+    updateOutlineAuto(oldStyle);
+    invalidateSVGCachedGeometry(oldStyle);
+}
+
 void StyleChangeInvalidation::invalidateAfterChange(const Style::ComputedStyle* oldStyle)
 {
     invalidateLayout(oldStyle);
@@ -308,6 +332,181 @@ void StyleChangeInvalidation::invalidateAfterChange(const Style::ComputedStyle* 
     scheduleCursorUpdate(oldStyle);
 #endif
     updateImageClients(oldStyle);
+}
+
+void StyleChangeInvalidation::invalidateLayoutForStyleDifference(const Style::ComputedStyle* oldStyle)
+{
+    CheckedRef renderer = m_renderer;
+    if (!renderer->parent())
+        return;
+
+    CheckedRef newStyle = renderer->style();
+    if (m_diff == Style::DifferenceResult::Layout || m_diff == Style::DifferenceResult::Overflow) {
+        RenderCounter::rendererStyleChanged(renderer, oldStyle, newStyle);
+
+        // If the object already needs layout, then setNeedsLayout won't do
+        // any work. But if the containing block has changed, then we may need
+        // to mark the new containing blocks for layout. The change that can
+        // directly affect the containing block of this object is a change to
+        // the position style.
+        if (renderer->needsLayout() && oldStyle && oldStyle->position() != newStyle->position())
+            renderer->scheduleLayout(protect(renderer->markContainingBlocksForLayout()));
+    }
+
+    renderer->setNeedsLayoutForStyleDifference(m_diff, oldStyle);
+
+    // In paginated layout, descendants with page auto use this page value, and their break points are checked when their parent lays out.
+    if (oldStyle && oldStyle->pageName() != newStyle->pageName() && renderer->document().paginated()) {
+        for (CheckedRef descendant : descendantsOfType<RenderBox>(renderer.get()))
+            descendant->setNeedsLayout(MarkingBehavior::OnlyThis);
+    }
+}
+
+void StyleChangeInvalidation::updateLayer(const Style::ComputedStyle* oldStyle)
+{
+    CheckedPtr layerModelObject = dynamicDowncast<RenderLayerModelObject>(m_renderer);
+    if (!layerModelObject)
+        return;
+    CheckedRef newStyle = layerModelObject->style();
+
+    // Whether the canvas is HDR depends on the dynamic range limit, and that decides whether it needs its own layer.
+    if (CheckedPtr canvas = dynamicDowncast<RenderHTMLCanvas>(*layerModelObject); canvas && (!oldStyle || newStyle->dynamicRangeLimit() != oldStyle->dynamicRangeLimit()))
+        protect(canvas->canvasElement())->dynamicRangeLimitDidChange(newStyle->dynamicRangeLimit().toPlatformDynamicRangeLimit());
+
+    auto hadLayer = layerModelObject->hasLayer();
+    auto layerWasSelfPainting = hadLayer && layerModelObject->layer()->isSelfPaintingLayer();
+
+    // Read before updateCachedNominalTransform() and RenderLayer::styleChanged() refresh the transform.
+    auto previousSVGTransform = oldStyle ? layerModelObject->nominalTransformBeforeStyleChange(*oldStyle) : std::nullopt;
+
+    if (CheckedPtr svgModelObject = dynamicDowncast<RenderSVGModelObject>(*layerModelObject))
+        svgModelObject->updateCachedNominalTransform();
+
+    bool gainedOrLostLayer = false;
+    if (layerModelObject->requiresLayer()) {
+        if (layerModelObject->createLayerIfAllowed())
+            gainedOrLostLayer = true;
+    } else if (layerModelObject->layer() && layerModelObject->layer()->parent()) {
+        gainedOrLostLayer = true;
+        if (oldStyle && oldStyle->usedBlendMode() != BlendMode::Normal)
+            layerModelObject->layer()->willRemoveChildWithBlendMode();
+        // For CSS renderers every transform-related property forces a layer, so reaching the
+        // layer-removal branch means there is no transform and these flags can be cleared. Under
+        // LBSE a plain 2D SVG transform needs no layer, so an SVG renderer can lose its layer while
+        // still being transformed. updateFromStyle() already set the correct flags for it, so
+        // leave them untouched here.
+        if (!layerModelObject->isSVGLayerAwareRenderer()) {
+            layerModelObject->setHasTransformRelatedProperty(false);
+            layerModelObject->setHasSVGTransform(false);
+        }
+        layerModelObject->setHasReflection(false);
+
+        layerModelObject->removeOnlyThisLayerWithRepaint();
+        layerModelObject->updateCachedNominalTransform();
+        auto wasTransformed = oldStyle && (layerModelObject->isRenderBox() || layerModelObject->isSVGLayerAwareRenderer()) && (oldStyle->affectsTransform() || layerModelObject->hasSVGTransform());
+        if (wasTransformed)
+            layerModelObject->setNeedsLayoutAndInvalidateContentLogicalWidths();
+    }
+
+    if (gainedOrLostLayer)
+        InspectorInstrumentation::didAddOrRemoveScrollbars(*layerModelObject);
+
+    if (layerModelObject->layer()) {
+        protect(layerModelObject->layer())->styleChanged(m_diff, oldStyle);
+        if (hadLayer && layerModelObject->layer()->isSelfPaintingLayer() != layerWasSelfPainting)
+            layerModelObject->setChildNeedsLayout();
+    }
+
+    if (previousSVGTransform)
+        layerModelObject->markSVGTextForRelayoutIfScaleChanged(*previousSVGTransform, layerModelObject->nominalTransform());
+
+    if (is<RenderSVGModelObject>(*layerModelObject)) {
+        // A non-layer renderer with a clip-path or a mask is an atomic paint boundary, so rebuild the
+        // enclosing layer's DOM-order paint cache when either is added or removed.
+        if (oldStyle && (oldStyle->clipPath().isNone() != newStyle->clipPath().isNone() || oldStyle->hasMask() != newStyle->hasMask())) {
+            if (CheckedPtr layer = layerModelObject->enclosingLayer(); layer && layer->isSVGLayer())
+                layer->dirtyChildrenInDOMOrderForSVG();
+        }
+    }
+
+    // Ensure that descendants with layers are rooted within the clipper's layer.
+    if (is<RenderSVGResourceClipper>(*layerModelObject) && layerModelObject->hasLayer())
+        protect(layerModelObject->layer())->setIsOpportunisticStackingContext(true);
+
+    if (is<RenderViewTransitionCapture>(*layerModelObject) && oldStyle && (oldStyle->visibility() != newStyle->visibility() || oldStyle->isForceHidden() != newStyle->isForceHidden()) && layerModelObject->hasLayer())
+        layerModelObject->layer()->setNeedsCompositingLayerConnection();
+}
+
+void StyleChangeInvalidation::updateOutlineAuto(const Style::ComputedStyle* oldStyle)
+{
+    CheckedRef renderer = m_renderer;
+    if (!renderer->parent())
+        return;
+
+    bool hadOutlineAuto = oldStyle && oldStyle->outlineStyle() == OutlineStyle::Auto;
+    bool hasOutlineAuto = renderer->style().outlineStyle() == OutlineStyle::Auto;
+    if (hasOutlineAuto == hadOutlineAuto)
+        return;
+    renderer->updateOutlineAutoAncestor(hasOutlineAuto);
+    renderer->issueRepaintForOutlineAuto(hasOutlineAuto ? renderer->usedStyle().outlineSize() : Style::effectiveOutlineSize(*oldStyle, oldStyle->usedZoomForLength(), renderer->document().deviceScaleFactor()));
+}
+
+void StyleChangeInvalidation::invalidateSVGCachedGeometry(const Style::ComputedStyle* oldStyle)
+{
+    CheckedPtr svgModelObject = dynamicDowncast<RenderSVGModelObject>(m_renderer);
+    if (!svgModelObject)
+        return;
+    CheckedRef newStyle = svgModelObject->style();
+
+    if (!oldStyle
+        || oldStyle->transformOrigin() != newStyle->transformOrigin()
+        || oldStyle->usedZoomForLength().value != newStyle->usedZoomForLength().value)
+        svgModelObject->invalidateCachedTransformOrigin();
+
+    if (!oldStyle || m_diff < Style::DifferenceResult::Repaint)
+        return;
+
+    auto visualOverflowStyleChanged = [&] {
+        // Stroke properties affect stroke bounding box
+        if (newStyle->strokeWidth() != oldStyle->strokeWidth()
+            || newStyle->capStyle() != oldStyle->capStyle()
+            || newStyle->joinStyle() != oldStyle->joinStyle()
+            || newStyle->strokeMiterLimit() != oldStyle->strokeMiterLimit())
+            return true;
+
+        // Outline properties
+        if (newStyle->outlineStyle() != oldStyle->outlineStyle()
+            || Style::effectiveOutlineWidth(newStyle) != Style::effectiveOutlineWidth(*oldStyle)
+            || Style::effectiveOutlineOffset(newStyle) != Style::effectiveOutlineOffset(*oldStyle))
+            return true;
+
+        // Resource references (clip-path, mask, filter)
+        if (newStyle->clipPath() != oldStyle->clipPath()
+            || newStyle->maskLayers() != oldStyle->maskLayers()
+            || newStyle->filter() != oldStyle->filter())
+            return true;
+
+        // Marker references
+        if (newStyle->markerStart() != oldStyle->markerStart()
+            || newStyle->markerMid() != oldStyle->markerMid()
+            || newStyle->markerEnd() != oldStyle->markerEnd())
+            return true;
+
+        return false;
+    };
+    if (!visualOverflowStyleChanged())
+        return;
+
+    svgModelObject->invalidateCachedVisualOverflowRect();
+    // The old area was repainted before the change. Unless layout follows, repaint the new one too.
+    CheckedPtr layer = svgModelObject->layer();
+    if (layer) {
+        layer->setSelfAndDescendantsNeedPositionUpdate();
+        layer->setRepaintStatus(RepaintStatus::NeedsFullRepaint);
+    }
+    // A layer position update never repaints an SVG container itself, only its contents.
+    if ((!layer || layer->shouldSkipRepaintAfterLayoutForSVG()) && !svgModelObject->needsLayout())
+        svgModelObject->repaint();
 }
 
 void StyleChangeInvalidation::invalidateLayout(const Style::ComputedStyle* oldStyle)

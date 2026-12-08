@@ -81,7 +81,6 @@ private:
     void paintReplaced(PaintInfo&, const LayoutPoint&) override;
 
     void intrinsicSizeChanged() override { canvasSizeChanged(); }
-    void styleDidChange(Style::Difference, const Style::ComputedStyle* oldStyle) override;
 
     SingleThreadWeakPtr<RenderBlock> m_innerRenderer;
     mutable HashMap<SingleThreadWeakRef<RenderBox>, Ref<DisplayList::RecorderImpl>> m_canvasDrawableRecorderMap;

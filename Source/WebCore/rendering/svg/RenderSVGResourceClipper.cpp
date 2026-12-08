@@ -325,15 +325,6 @@ bool RenderSVGResourceClipper::needsHasSVGTransformFlags() const
     return protect(clipPathElement())->hasTransformRelatedAttributes();
 }
 
-void RenderSVGResourceClipper::styleDidChange(Style::Difference diff, const Style::ComputedStyle* oldStyle)
-{
-    RenderSVGHiddenContainer::styleDidChange(diff, oldStyle);
-
-    // Ensure that descendants with layers are rooted within our layer.
-    if (hasLayer())
-        protect(layer())->setIsOpportunisticStackingContext(true);
-}
-
 void RenderSVGResourceClipper::clearCacheBeforeLayout()
 {
     m_cachedPathClip = std::nullopt;
