@@ -1653,6 +1653,18 @@ void DocumentLoader::setNavigationID(NavigationIdentifier navigationID)
     m_navigationID = navigationID;
 }
 
+void DocumentLoader::setLastNavigationWasAppInitiated(bool lastNavigationWasAppInitiated)
+{
+    m_lastNavigationWasAppInitiated = lastNavigationWasAppInitiated;
+
+    RefPtr frame = m_frame;
+    if (!frame || !frame->isMainFrame() || frame->loader().documentLoader() != this)
+        return;
+
+    if (RefPtr page = frame->page())
+        page->setTopDocumentLastNavigationWasAppInitiated(lastNavigationWasAppInitiated);
+}
+
 void DocumentLoader::clearMainResourceLoader()
 {
     m_loadingMainResource = false;
