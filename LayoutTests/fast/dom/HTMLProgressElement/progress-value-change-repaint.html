@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<script src="../../../resources/testharness.js"></script>
+<script src="../../../resources/testharnessreport.js"></script>
+<progress id="progress" max="100" value="10" style="position: absolute; left: 20px; top: 20px; width: 200px"></progress>
+<script>
+const progress = document.getElementById("progress");
+
+function repaintsDuring(mutate)
+{
+    document.body.offsetTop;
+    internals.startTrackingRepaints();
+    mutate();
+    document.body.offsetTop;
+    const rects = internals.repaintRectsAsText();
+    internals.stopTrackingRepaints();
+    return rects;
+}
+
+test(() => {
+    assert_equals(repaintsDuring(() => { progress.value = 10; }), "");
+}, "Setting the same value doesn't repaint");
+
+test(() => {
+    assert_not_equals(repaintsDuring(() => { progress.value = 60; }), "");
+}, "Changing the value repaints");
+
+test(() => {
+    assert_not_equals(repaintsDuring(() => { progress.removeAttribute("value"); }), "");
+}, "Becoming indeterminate repaints");
+</script>

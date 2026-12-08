@@ -1,0 +1,6 @@
+
+
+PASS Setting the same value doesn't repaint
+PASS Changing the value repaints
+PASS Becoming indeterminate repaints
+

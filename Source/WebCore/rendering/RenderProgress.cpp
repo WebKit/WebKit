@@ -50,16 +50,15 @@ void RenderProgress::willBeDestroyed()
     RenderBlockFlow::willBeDestroyed();
 }
 
-void RenderProgress::updateFromElement()
+void RenderProgress::setPosition(double position)
 {
-    RefPtr element = progressElement();
-    if (m_position == element->position())
+    if (m_position == position)
         return;
-    m_position = element->position();
+    m_position = position;
 
     updateAnimationState();
-    repaint();
-    RenderBlockFlow::updateFromElement();
+    if (parent())
+        repaint();
 }
 
 RenderBox::LogicalExtentComputedValues RenderProgress::computeLogicalHeight(LayoutUnit logicalHeight, LayoutUnit logicalTop) const
@@ -114,18 +113,6 @@ void RenderProgress::updateAnimationState()
     } else
         m_animationTimer.stop();
 }
-
-NODELETE HTMLProgressElement* RenderProgress::progressElement() const
-{
-    if (!element())
-        return nullptr;
-
-    if (auto* progressElement = dynamicDowncast<HTMLProgressElement>(*element()))
-        return progressElement;
-
-    ASSERT(element()->shadowHost());
-    return downcast<HTMLProgressElement>(element()->shadowHost());
-}    
 
 } // namespace WebCore
 

@@ -27,8 +27,10 @@
 #include "RenderTreeUpdaterElementState.h"
 
 #include "HTMLNames.h"
+#include "HTMLProgressElement.h"
 #include "HTMLTableCellElement.h"
 #include "HTMLTableColElement.h"
+#include "RenderProgress.h"
 #include "RenderTableCell.h"
 #include "RenderTableCol.h"
 
@@ -48,6 +50,16 @@ void RenderTreeUpdater::ElementState::update(const Element& element, RenderEleme
         updateTableCol(element, *tableCol);
         return;
     }
+    if (CheckedPtr progress = dynamicDowncast<RenderProgress>(renderer)) {
+        updateProgress(element, *progress);
+        return;
+    }
+}
+
+void RenderTreeUpdater::ElementState::updateProgress(const Element& element, RenderProgress& progress)
+{
+    if (RefPtr progressElement = dynamicDowncast<HTMLProgressElement>(element))
+        progress.setPosition(progressElement->position());
 }
 
 void RenderTreeUpdater::ElementState::updateTableCell(const Element& element, RenderTableCell& tableCell)
