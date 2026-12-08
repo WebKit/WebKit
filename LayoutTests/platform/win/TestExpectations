@@ -701,20 +701,6 @@ webkit.org/b/221445 fast/text/international/system-language/jp-circled.html [ Sk
 # crypto
 #//////////////////////////////////////////////////////////////////////////////////////////
 
-# Flaky tests. Encoded length of generated keys can be shorter than test expectations.
-crypto/subtle/ecdh-generate-export-key-pkcs8-p256.html [ Failure Pass ]
-crypto/subtle/ecdh-generate-export-key-pkcs8-p384.html [ Failure Pass ]
-crypto/subtle/ecdh-generate-export-key-pkcs8-p521.html [ Failure Pass ]
-crypto/subtle/ecdh-generate-export-key-spki-p256.html [ Failure Pass ]
-crypto/subtle/ecdh-generate-export-key-spki-p384.html [ Failure Pass ]
-crypto/subtle/ecdh-generate-export-key-spki-p521.html [ Failure Pass ]
-crypto/subtle/ecdh-generate-export-key-raw-p256.html [ Failure Pass ]
-crypto/subtle/ecdh-generate-export-key-raw-p384.html [ Failure Pass ]
-crypto/subtle/ecdh-generate-export-key-raw-p521.html [ Failure Pass ]
-
-webkit.org/b/264144 crypto/subtle/ecdsa-generate-export-key-pkcs8.html [ Failure Pass ]
-webkit.org/b/264144 crypto/subtle/ecdsa-generate-export-jwk-key.html [ Failure Pass ]
-
 # Tests explicitly enabled.
 imported/w3c/web-platform-tests/WebCryptoAPI/import_export/ec_importKey.https.any.html [ Pass ]
 crypto/subtle/derive-bits-malformed-parameters.html [ Pass ]
@@ -778,8 +764,6 @@ js/dfg-double-vote-fuzz.html [ Skip ] # Slow
 js/dfg-int52-spill-trickier.html [ Skip ] # Slow
 js/dfg-int52-spill.html [ Skip ] # Slow
 js/dom/modules/module-fetch-failure-not-cached.html [ Failure ]
-
-js/date-timeClip-large-values.html [ Failure Pass ]
 
 webkit.org/b/214673 js/weakref-finalizationregistry.html [ Skip ] # Timeout Pass
 
@@ -876,8 +860,6 @@ http/tests/loading/hidpi-preload-picture-sizes.html [ Failure ]
 http/tests/loading/oauth.html [ Failure ]
 http/tests/loading/post-in-iframe-with-back-navigation.html [ Failure ]
 http/tests/loading/promote-img-preload-priority.html [ Failure ]
-
-http/tests/loading/main-resource-delegates-on-back-navigation.html [ Failure Pass ]
 
 http/tests/loading/307-after-303-after-post.html [ Skip ] # Timeout
 
@@ -1069,9 +1051,6 @@ http/tests/websocket/tests/hybi/multiple-connections-limit.html [ Skip ] # Timeo
 
 http/tests/websocket/tests/hybi/frame-lengths.html [ Slow ]
 
-# Failure on Buildbot
-http/tests/websocket/tests/hybi/inspector/binary.html [ Pass Failure ]
-
 http/tests/websocket/tests/hybi/send-object-tostring-check.html [ Pass Failure ]
 
 http/tests/websocket/tests/hybi/websocket-blocked-sending-cookie-as-third-party-after-ws-redirect.html [ Failure ]
@@ -1080,8 +1059,6 @@ http/tests/websocket/tests/hybi/websocket-blocked-sending-cookie-as-third-party.
 http/tests/webxr [ Skip ]
 
 http/tests/workers/service/basic-install-event-waitUntil-reject.html [ Skip ] # Timeout Pass
-
-webkit.org/b/206834 http/tests/workers/service/basic-timeout.https.html [ Pass Failure ]
 
 # Needs curl download support
 http/tests/workers/service/service-worker-download-async-delegates.https.html [ Failure ]
@@ -1116,8 +1093,6 @@ http/tests/xmlhttprequest/redirect-credentials-responseURL.html [ Failure ]
 http/tests/xmlhttprequest/simple-cross-origin-denied-events-post.html [ Failure ]
 
 # Fails on Buildbot
-http/tests/xmlhttprequest/resetting-timeout-to-zero.html [ Failure Pass ]
-http/tests/xmlhttprequest/timeout-greater-than-default-network-timeout.html [ Failure Pass ]
 
 http/tests/xmlviewer [ Skip ]
 
@@ -1126,9 +1101,6 @@ webkit.org/b/191498 http/tests/inspector/network/resource-security-certificate.h
 webkit.org/b/191498 http/tests/inspector/network/getSerializedCertificate.html [ Pass ]
 
 http/wpt/service-workers/mac [ Skip ]
-
-webkit.org/b/209455 http/wpt/misc/last-modified-parsing.html [ Failure Pass ]
-webkit.org/b/209455 http/wpt/misc/no-last-modified.html [ Failure Pass ]
 
 http/tests/cookies/document-cookie-multiple-cookies.html [ Failure ]
 http/tests/misc/form-post-textplain-cross-site.html [ Failure ]
@@ -1168,19 +1140,10 @@ http/wpt/service-workers/fetch-service-worker-preload-download-through-direct-pr
 http/wpt/service-workers/fetch-service-worker-preload-use-download-and-clone.https.html [ Failure ]
 http/wpt/service-workers/fetch-service-worker-preload-use-download.https.html [ Failure ]
 
-http/wpt/service-workers/fetch-service-worker-preload-changing-request.https.html [ Failure Pass ]
-
-webkit.org/b/212532 http/wpt/service-workers/service-worker-crashing-while-fetching.https.html [ Pass Failure ]
-
-http/wpt/service-workers/service-worker-spinning-install.https.html [ Failure Pass ]
-
 http/tests/workers/service/registerServiceWorkerClient-after-network-process-crash.html [ Failure ]
 http/wpt/push-api [ Skip ]
 
 http/tests/misc/slow-loading-animated-image.html [ ImageOnlyFailure ]
-
-http/tests/misc/webtiming-one-redirect.py [ Failure Pass ]
-http/tests/misc/webtiming-two-redirects.py [ Failure Pass ]
 
 http/tests/permissions/permission-state-for-notifications-in-ephemeral-session.html [ Skip ] # Timeout
 http/tests/workers/service/service-worker-resource-timing.https.html [ Skip ] # Timeout
@@ -1207,8 +1170,6 @@ webkit.org/b/68278  http/tests/history/back-with-fragment-change.py [ Failure Pa
 #//////////////////////////////////////////////////////////////////////////////////////////
 
 webkit.org/b/49182 animations/stop-animation-on-suspend.html [ Pass Failure ]
-
-webkit.org/b/173726 animations/play-state-suspend.html [ Pass Failure ]
 
 webkit.org/b/263926 fast/animation/request-animation-frame-throttling-detached-iframe.html [ Skip ] # Makes a subsequent test timeout
 
@@ -1244,8 +1205,6 @@ imported/w3c/web-platform-tests/scroll-animations/scroll-timelines/progress-base
 
 imported/w3c/web-platform-tests/scroll-animations/css/animation-timeline-ignored.tentative.html [ Skip ]
 
-imported/w3c/web-platform-tests/scroll-animations/view-timelines/timeline-offset-in-keyframe.html [ Pass Failure ]
-
 #//////////////////////////////////////////////////////////////////////////////////////////
 # Compositing
 #//////////////////////////////////////////////////////////////////////////////////////////
@@ -1277,8 +1236,6 @@ webkit.org/b/290371 [ Debug ] compositing/repaint/inline-repaint-container.html 
 
 # Needs layer animation support
 animations/no-style-recalc-during-accelerated-animation.html [ Pass Failure ]
-
-fast/css/view-transitions-nested-transparency-layers.html [ ImageOnlyFailure Pass ]
 
 compositing/shared-backing/top-layer/backing-sharing-split-by-fullscreen-variant.html [ Skip ] # Timeout
 compositing/shared-backing/top-layer/backing-sharing-split-by-fullscreen.html [ Skip ] # Timeout
@@ -1443,9 +1400,6 @@ fast/dom/timer-throttling-hidden-page-2.html [ Skip ] # Timeout
 # <rdar://5313536> Times out
 fast/dom/frame-loading-via-document-write.html [ Skip ]
 
-# onfocus is called twice only for Windows port
-fast/dom/Window/child-window-focus.html [ Failure Pass ]
-
 fast/dom/Window/get-set-properties.html [ Failure ]
 fast/dom/Window/open-window-min-size.html [ Skip ]
 webkit.org/b/116564 fast/dom/Window/window-onFocus.html [ Failure ]
@@ -1458,8 +1412,6 @@ fast/dom/HTMLInputElement/change-type-in-input-event-listener.html [ Skip ]
 
 webkit.org/b/227753 fast/dom/Window/post-message-large-array-buffer-should-not-crash.html [ Skip ] # Pass Failure
 
-fast/editing/recursive-reapply-edit-command-crash.html [ Pass Failure ]
-
 fast/dom/HTMLLinkElement/link-stylesheet-load-once.html [ Failure ]
 # Same root cause as link-stylesheet-load-once above: introduced by 313704@main, which
 # replaced testRunner.dumpResourceLoadCallbacks with a UI-process WKPageResourceLoadClient.
@@ -1471,9 +1423,6 @@ fast/dom/Window/window-resize-and-move-arguments.html [ Failure ]
 fast/dom/Window/window-resize.html [ Failure ]
 
 webkit.org/b/290021 fast/dom/move-embedded-during-update.html [ Skip ] # Pass Timeout
-
-webkit.org/b/288006 http/tests/dom/noreferrer-window-not-targetable.html [ Failure Pass ]
-webkit.org/b/288006 http/tests/dom/noopener-window-not-targetable.html [ Failure Pass ]
 
 fast/shadow-dom/css-scoping-host-and-slotted-context-invalidation.html [ Skip ] # ImageOnlyFailure
 fast/shadow-dom/css-scoping-slot-with-id.html [ Skip ] # ImageOnlyFailure
@@ -1537,8 +1486,6 @@ editing/selection/select-bidi-run.html [ Slow ]
 
 ###### Command enabling
 webkit.org/b/101539 editing/execCommand/switch-list-type-with-orphaned-li.html [ Failure ]
-
-webkit.org/b/239345 editing/execCommand/insert-ordered-list-and-delete.html [ Failure Pass ]
 
 ###### Inserting
 # Windows does not implement setAutomaticLinkDetectionEnabled
@@ -1846,8 +1793,6 @@ fast/forms/validation-messages.html [ Skip ] # Timeout
 fast/forms/visual-hebrew-text-field.html [ Skip ] # Failure
 
 # ImageOnlyFailure only on Buildbot
-fast/forms/placeholder-with-positioned-element.html [ ImageOnlyFailure Pass ]
-fast/forms/input-placeholder-text-indent.html [ ImageOnlyFailure Pass ]
 
 fast/forms/form-submission-crash-4.html [ Skip ] # Timeout Failure Pass
 
@@ -1863,10 +1808,6 @@ storage/indexeddb/cursor-request-cycle.html [ Skip ] # Slow
 
 storage/indexeddb/shared-memory-structured-clone.html [ Skip ] # Timeout
 storage/indexeddb/structured-clone-image-data-display-p3.html [ Failure ]
-
-webkit.org/b/210046 storage/indexeddb/value-cursor-cycle.html [ Pass Failure ]
-
-webkit.org/b/210517 storage/indexeddb/result-request-cycle.html [ Pass Failure ]
 
 # WPT diff failures that need more investigation
 imported/w3c/web-platform-tests/cookies/domain/domain-attribute-host-with-leading-period.sub.https.html [ Failure ]
@@ -1900,15 +1841,18 @@ fast/canvas/webgl/texImage2D-video-flipY-true.html [ Skip ]
 webgl/1.0.x/conformance/extensions/oes-texture-float-with-video.html [ Skip ]
 webgl/1.0.x/conformance/extensions/oes-texture-half-float-with-video.html [ Skip ]
 webgl/1.0.x/conformance/textures/image_bitmap_from_video [ Skip ]
-webkit.org/b/292182 webgl/1.0.x/conformance/textures/misc/tex-video-using-tex-unit-non-zero.html [ Failure Pass ]
+webgl/1.0.x/conformance/textures/misc/tex-video-using-tex-unit-non-zero.html [ Skip ] # Timeout
+webgl/1.0.x/conformance/textures/misc/texture-corner-case-videos.html [ Skip ] # Timeout
 webgl/1.0.x/conformance/textures/misc/texture-npot-video.html [ Skip ]
 webgl/1.0.x/conformance/textures/misc/texture-upload-size.html [ Skip ]
+webgl/1.0.x/conformance/textures/misc/texture-video-transparent.html [ Skip ] # Timeout
 webgl/1.0.x/conformance/textures/misc/video-rotation.html [ Skip ]
 webgl/1.0.x/conformance/textures/video [ Skip ]
 webgl/2.0.y/conformance/textures/image_bitmap_from_image_bitmap [ Skip ]
 webgl/2.0.y/conformance/textures/image_bitmap_from_video [ Skip ]
 webgl/2.0.y/conformance/textures/misc/tex-video-using-tex-unit-non-zero.html [ Skip ]
 webgl/2.0.y/conformance/textures/misc/texture-corner-case-videos.html [ Skip ]
+webgl/2.0.y/conformance/textures/misc/texture-video-transparent.html [ Skip ] # Timeout
 webgl/2.0.y/conformance/textures/misc/video-rotation.html [ Skip ]
 webgl/2.0.y/conformance/textures/video [ Skip ]
 webgl/2.0.y/conformance2/textures/image_bitmap_from_video [ Skip ]
@@ -1916,6 +1860,9 @@ webgl/2.0.y/conformance2/textures/video [ Skip ]
 webgl/2.0.y/conformance2/textures/misc/npot-video-sizing.html [ Skip ]
 webgl/pending/conformance/textures/misc/tex-image-video-repeated.html [ Skip ]
 webgl/tex-2d-video-no-change-wrap.html [ Skip ]
+webgl/texImage2D-video-format-and-level.html [ Skip ] # Timeout
+webgl/texImage2D-video-non-renderable-formats.html [ Skip ] # Timeout
+webgl/texImage2D-video-texture-content-invalidation.html [ Skip ] # Timeout
 
 [ Debug ] webgl/2.0.y/conformance/attribs/gl-vertexattribpointer.html [ Skip ] # Slow
 [ Debug ] webgl/2.0.y/conformance/glsl/bugs/compound-assignment-type-combination.html [ Skip ] # Slow
@@ -1931,8 +1878,6 @@ webgl/tex-2d-video-no-change-wrap.html [ Skip ]
 
 [ Debug ] fast/canvas/webgl/webgl2-large-getbuffersubdata.html [ Skip ] # Slow
 
-webgl/2.0.y/conformance2/glsl3/fragment-shader-loop-crash.html [ Failure Pass ] # Flake, passes locally
-webgl/2.0.y/conformance2/extensions/required-extensions.html [ Failure Pass ] # Flake, passes locally
 webgl/2.0.y/conformance2/query/occlusion-query.html [ Skip ] # Slow, timeout on buildbot. Passes locally
 
 # Needs JIT
@@ -1945,25 +1890,22 @@ webkit.org/b/274059 webgl/max-active-contexts-webglcontextlost-prevent-default.h
 
 fast/canvas/webgl/drawingbuffer-test.html [ Skip ] # Failure
 fast/canvas/webgl/lose-context-on-status-failure.html [ Skip ] # Timeout
-fast/canvas/webgl/oes-vertex-array-object.html [ Failure Pass ]
 fast/canvas/webgl/texImage2D-mse-flipY-false.html [ Skip ] # Timeout
 fast/canvas/webgl/texImage2D-mse-flipY-true.html [ Skip ] # Timeout
 fast/canvas/webgl/texImage2D-mse-in-dom-flipY-false.html [ Skip ] # Timeout
 fast/canvas/webgl/texImage2D-mse-in-dom-flipY-true.html [ Skip ] # Timeout
 fast/canvas/webgl/webgl-depth-texture.html [ Failure ]
 
-webgl/2.0.y/conformance/canvas/drawingbuffer-static-canvas-test.html [ Failure Pass ]
 webgl/2.0.y/conformance/glsl/bugs/loop-if-loop-gradient.html [ Skip ] # Flaky timeout if it runs with other tests
 webgl/2.0.y/conformance/glsl/bugs/qualcomm-crash.html [ Skip ] # Flaky timeout if it runs with other tests
 webgl/2.0.y/conformance/glsl/bugs/qualcomm-loop-with-continue-crash.html [ Skip ] # Flaky timeout if it runs with other tests
 webgl/2.0.y/conformance/glsl/bugs/sketchfab-lighting-shader-crash.html [ Skip ] # Flaky timeout if it runs with other tests
-webgl/2.0.y/conformance/textures/misc/texture-mips.html [ Failure Pass ]
+webgl/2.0.y/conformance/textures/misc/texture-mips.html [ Failure Pass Crash ]
 webgl/2.0.y/conformance/textures/misc/texture-upload-size.html [ Skip ] # Timeout
 webgl/2.0.y/conformance/uniforms/out-of-bounds-uniform-array-access.html [ Skip ] # Timeout
 webgl/2.0.y/conformance2/attribs/gl-vertexattribipointer.html [ Skip ] # Timeout
 webgl/2.0.y/conformance2/glsl3/tricky-loop-conditions.html [ Failure ]
 webgl/2.0.y/conformance2/rendering/blitframebuffer-filter-srgb.html [ Pass Failure ]
-webgl/2.0.y/conformance2/rendering/blitframebuffer-stencil-only.html [ Pass Failure ]
 webgl/2.0.y/conformance2/state/gl-object-get-calls.html [ Skip ] # Timeout Failure Pass
 webgl/2.0.y/conformance2/textures/misc/tex-image-with-bad-args-from-dom-elements.html [ Skip ] # Timeout
 webgl/2.0.y/conformance2/transform_feedback/transform_feedback.html [ Skip ] # Timeout and flaky
@@ -1971,8 +1913,6 @@ webgl/2.0.y/conformance2/rendering/framebuffer-render-to-layer-angle-issue.html 
 
 # Not applicable.
 webgl/webgl-backend-type.html [ Skip ]
-
-webgl/max-active-contexts-gc.html [ Failure Pass ]
 
 webgl/2.0.y/conformance/canvas/rapid-resizing.html [ Skip ] # Timeout
 webgl/1.0.x/conformance/extensions/webgl-multi-draw.html [ Skip ] # Timeout
@@ -1991,8 +1931,6 @@ webgl/2.0.y/conformance/context/premultiplyalpha-test.html [ Failure ]
 fast/canvas/webgl/lose-context-on-timeout-async.html [ Slow ]
 fast/canvas/webgl/lose-context-on-timeout.html [ Slow ]
 fast/canvas/webgl/webgl-clear-composited-notshowing.html [ Slow ]
-
-fast/canvas/webgl/debug-messages-to-console.html [ Failure Pass ]
 
 webgl/1.0.x/conformance/context/premultiplyalpha-test.html [ Failure ]
 webgl/1.0.x/conformance/textures/misc/png-image-types.html [ Failure ]
@@ -2029,8 +1967,6 @@ webkit.org/b/238644 fast/events/mouse-event-buttons.html [ Skip ]
 
 # Makes a subsequent test an assertion failure crash
 webkit.org/b/277121 [ Debug ] fast/events/event-handler-detached-document.html [ Skip ]
-
-webkit.org/b/168136 performance-api/performance-observer-periodic.html [ Pass Failure ]
 
 # ReadableByteStreamController is not implemented
 streams/readable-stream-byob-reader.html [ Skip ]
@@ -2111,24 +2047,15 @@ webkit.org/b/271223 fast/events/wheel/wheel-event-listeners-on-window-left-activ
 webkit.org/b/271223 fast/events/wheel/wheel-event-listeners-on-window-made-passive.html [ Skip ] # Timeout
 webkit.org/b/271223 fast/events/wheel/wheel-events-become-non-cancelable.html [ Skip ] # Timeout
 
-webkit.org/b/277612 fast/html/request-video-frame-callback-does-not-leak.html [ Pass Failure ]
-
 webkit.org/b/208022 http/tests/history/back-to-post.py [ Pass Failure Timeout ]
 
 webkit.org/b/177687 http/tests/inspector/network/resource-sizes-memory-cache.html [ Pass Failure ]
 
 webkit.org/b/157592 fast/images/composited-animated-gif-outside-viewport.html [ Pass Timeout ]
-webkit.org/b/230504 css3/masking/reference-clip-path-animate-transform-repaint.html [ Pass Failure ]
 
 webkit.org/b/262687 fast/workers/pending-requestAnimationFrame-upon-destruction.html [ Pass Failure ]
 
-webkit.org/b/102131 fast/workers/worker-exception-during-navigation.html [ Pass Failure ]
-
 webkit.org/b/245080 fast/text/whitespace/nowrap-clear-float.html [ Skip ] # Skip a failing dump render tree test
-
-webkit.org/b/262817 fast/canvas/canvas-pattern-modify.html [ Pass Failure ]
-
-webkit.org/b/261308 imported/w3c/web-platform-tests/cookies/path/default.html [ Pass Failure ]
 
 # Makes a subsequent performance resource timing test flaky with --order=random
 webkit.org/b/226299 http/tests/performance/performance-resource-timing-resourcetimingbufferfull-shrinking-buffer-crash.html [ Skip ]
@@ -2145,9 +2072,6 @@ webkit.org/b/271223 fast/events/wheel/redispatched-wheel-event.html [ Skip ] # T
 
 # Trusted Types tests fail and timeout on Windows
 webkit.org/b/299516 imported/w3c/web-platform-tests/trusted-types/ [ Skip ]
-
-# Failing with non-English keyboard
-webkit.org/b/267251 imported/w3c/web-platform-tests/css/selectors/invalidation/user-valid-user-invalid.html [ Failure Pass ]
 
 
 #//////////////////////////////////////////////////////////////////////////////////////////
@@ -2229,7 +2153,6 @@ fast/images/pdf-as-image-with-annotations.html [ Skip ] # ImageOnlyFailure
 fast/images/pdf-in-canvas.html [ Skip ] # Timeout
 fast/images/pixel-crack-image-background-webkit-transform-scale.html [ Skip ] # Failure
 fast/images/sprite-sheet-image-draw.html [ Skip ] # Timeout
-fast/images/imagebitmap-memory.html [ Failure Pass ]
 fast/images/imagemap-focus-ring-zoom-style.html [ ImageOnlyFailure ]
 
 fast/inline [ Skip ]
@@ -2597,7 +2520,6 @@ fast/events/mouseover-button.html [ Failure ]
 fast/events/mouseup-from-button2.html [ Failure ]
 fast/events/option-tab.html [ Failure ]
 fast/events/popup-blocking-timers3.html [ Skip ] # Crash
-fast/events/popup-blocking-timers5.html [ Pass Failure ]
 fast/events/scroll-in-scaled-page-with-overflow-hidden.html [ Skip ] # Timeout
 fast/events/shadow-event-path-2.html [ Failure ]
 fast/events/shadow-event-path.html [ Failure ]
@@ -2666,7 +2588,6 @@ webkit.org/b/162830 fast/events/tabindex-focus-blur-all.html [ Pass Timeout ]
 fast/events/recorded-keydown-event.html [ Pass Timeout ]
 
 fast/masking/clip-path-selection.html [ Failure ]
-animations/remove-syncing-animation.html [ Pass Failure ]
 
 editing/execCommand/indent-input-in-image-crash.html [ Failure ]
 
@@ -2675,8 +2596,6 @@ fast/box-shadow/hidpi-box-shadow-inset-on-subpixel-position.html [ ImageOnlyFail
 fast/js-promise/js-promise-invalid-context-access.html [ Failure ]
 
 # Fails on Win10, Passes on Win11
-fast/text/flag-codepoint.html [ ImageOnlyFailure Pass ]
-fast/text/fitzpatrick-combination.html [ ImageOnlyFailure Pass ]
 
 fast/css3-text/css3-text-decoration/text-decoration-skip/text-decoration-skip-ink.html [ ImageOnlyFailure ]
 
@@ -2686,7 +2605,6 @@ fast/css3-text/css3-text-decoration/text-underline-position/underline-visual-ove
 
 fast/dynamic/float-from-empty-line.html [ Failure ]
 
-imported/w3c/web-platform-tests/resource-timing/cross-origin-redirects.html [ Pass Failure ]
 imported/w3c/web-platform-tests/resource-timing/cross-origin-start-end-time-with-redirects.html [ Pass ]
 webkit.org/b/197473 imported/w3c/web-platform-tests/resource-timing/resource-timing-level1.sub.html [ Pass Failure ]
 
@@ -4503,8 +4421,6 @@ fast/text/web-font-load-fallback-during-loading-no-multiple.html [ Failure ]
 imported/w3c/web-platform-tests/permissions/all-permissions.html [ Failure ]
 loader/go-back-cached-main-resource.html [ Failure ]
 
-fast/canvas/canvas-composite-text-alpha.html [ Failure Pass ]
-
 fast/css/sticky/sticky-top-zoomed.html [ ImageOnlyFailure ]
 
 fast/events/wheel/wheel-event-destroys-frame.html [ Skip ] # Timeout
@@ -4526,9 +4442,6 @@ storage/indexeddb/abort-while-committing-crash.html [ Skip ]
 editing/style/unbold-in-bold.html [ Failure ]
 
 fast/html/body-color-legacy-parsing-3.html [ Pass ImageOnlyFailure ]
-
-# Fails on Buildbot
-fast/picture/viewport-resize.html [ Pass Failure ]
 
 fast/text/backslash-to-yen-sign.html [ Pass Failure ]
 
@@ -4553,14 +4466,11 @@ fast/text/variations/font-weight-gpu-process.html [ Pass ]
 
 fast/images/image-alt-text-vertical.html [ ImageOnlyFailure ]
 
-fast/css-grid-layout/grid-item-display.html [ Failure Pass ]
-
 fast/canvas/canvas-ellipse-connecting-line.html [ ImageOnlyFailure ]
 
 fast/html/transient-activation.html [ Skip ]
 fast/html/history-action-user-activation.html [ Skip ]
 
-http/tests/inspector/network/resource-timing.html [ Pass Failure ]
 http/tests/inspector/target/pause-on-inline-debugger-statement.html [ Skip ]
 
 fast/canvas/image-buffer-backend-variants.html [ Skip ]
@@ -4577,8 +4487,6 @@ editing/selection/rtl-move-selection-right-left.html [ Slow ]
 fast/text/complex-first-glyph-with-initial-advance.html [ ImageOnlyFailure ]
 fast/text/otsvg-spacing.html [ ImageOnlyFailure ]
 
-http/tests/websocket/tests/hybi/inspector/send-and-receive.html [ Failure Pass ]
-
 # Tests that rely on custom domain names.
 imported/w3c/web-platform-tests/html/browsers/browsing-the-web/overlapping-navigations-and-traversals/nav-cancelation-2.sub.html [ Skip ]
 imported/w3c/web-platform-tests/cookies/attributes/domain.sub.html [ Skip ]
@@ -4591,16 +4499,11 @@ imported/w3c/web-platform-tests/scroll-animations/css/animation-range-visual-tes
 imported/w3c/web-platform-tests/scroll-animations/scroll-timelines/custom-property.html [ Skip ] # Pass Timeout
 [ Debug ] imported/w3c/web-platform-tests/scroll-animations/css/animation-inactive-outside-range-test.html [ Skip ] # Timeout
 
-imported/w3c/web-platform-tests/scroll-animations/view-timelines/animation-events.html [ Failure Pass ]
-
 imported/w3c/web-platform-tests/css/selectors/selectors-4/lang-020.html [ Pass ]
 
 fast/css/bidi-override-in-anonymous-block.html [ Failure ]
 
 fonts/font-cache-memory-pressure-crash.html [ Failure ]
-
-[ Release ] imported/w3c/web-platform-tests/scroll-animations/css/view-timeline-inset-animation.html [ Pass Failure ]
-imported/w3c/web-platform-tests/scroll-animations/css/view-timeline-lookup.html [ Pass Failure ]
 
 fast/text/simple-line-hyphens-with-text-align.html [ ImageOnlyFailure ]
 fast/text/simple-line-layout-hyphen-limit-after.html [ ImageOnlyFailure ]
@@ -4615,8 +4518,6 @@ fast/text/tatechuyoko.html [ Pass Failure ]
 http/tests/workers/service/indexeddb-cryptokey-put-get.https.html [ Skip ] # Timeout
 
 
-storage/indexeddb/connection-leak.html [ Failure Pass ]
-
 fast/text/font-load-data-partitioned-alphabet.html [ Failure ]
 
 imported/w3c/web-platform-tests/navigation-api [ Skip ]
@@ -4627,7 +4528,6 @@ http/tests/navigation/keyboard-events-during-provisional-subframe-navigation.htm
 css3/filters/backdrop-filter-page-scale.html [ ImageOnlyFailure ]
 
 imported/w3c/web-platform-tests/trusted-types/trusted-types-navigation.html [ Failure Pass ]
-js/dom/encode-URI-test.html [ Pass Failure ]
 
 # Windows port doesn't create accelerated ImageBuffer backends.
 fast/canvas/image-buffer-resource-limits.html [ Skip ]
@@ -4660,13 +4560,6 @@ webkit.org/b/273766 fast/canvas/canvas-scale-shadowBlur.html [ Failure ]
 
 webkit.org/b/227053 fast/canvas/canvas-imageSmoothingQuality.html [ Failure ]
 
-fast/canvas/canvas-strokePath-round-lineCap.html [ ImageOnlyFailure Pass ]
-
-
-# Passes on local PC, but fails on Buildbot
-fast/text/ahom.html [ ImageOnlyFailure Pass ]
-compositing/reflections/opacity-in-reflection.html [ ImageOnlyFailure Pass ]
-
 fast/text/combining-character-sequence-vertical.html [ ImageOnlyFailure ]
 fast/text/complex-initial-advance.html [ ImageOnlyFailure ]
 fast/text/font-loading-local.html [ Failure ]
@@ -4675,10 +4568,6 @@ fast/text/midword-break-before-surrogate-pair.html [ Failure ]
 # Failures in new tests introduced by a re-sync of imported wasm tests: https://bugs.webkit.org/show_bug.cgi?id=292629
 # We believe they are benign and caused by one of the two things:
 # 1) the difference in the URLs appearing in the expected and actual output
-imported/w3c/web-platform-tests/wasm/core/data.wast.js.html [ Failure Pass ]
-imported/w3c/web-platform-tests/wasm/core/elem.wast.js.html [ Failure Pass ]
-imported/w3c/web-platform-tests/wasm/core/global.wast.js.html [ Failure Pass ]
-imported/w3c/web-platform-tests/wasm/core/unreached-invalid.wast.js.html [ Failure Pass ]
 imported/w3c/web-platform-tests/wasm/core/float_exprs.wast.js.html [ Skip ] # timeout
 # 2) tests timing out on wimpy Windows test machines
 imported/w3c/web-platform-tests/wasm/core/f32.wast.js.html [ Timeout Pass ]
@@ -4765,8 +4654,6 @@ fast/text/vertical-quotation-marks.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/css-fonts/generic-family-lang-attr-cascade.html [ ImageOnlyFailure ]
 
 http/tests/security/offscreen-canvas-remote-read-remote-image.html [ Skip ]
-
-webkit.org/b/315806 imported/w3c/web-platform-tests/gpc/sec-gpc.https.html [ Pass Failure ] # Flaky harness timeout after serviceworker subtests were added in 314317@main
 
 imported/w3c/web-platform-tests/largest-contentful-paint/broken-image-icon.html [ Skip ] # Flake
 imported/w3c/web-platform-tests/largest-contentful-paint/transparent-text.html [ Skip ] # Flake or perhaps always fails
@@ -4988,15 +4875,63 @@ webkit.org/b/328271 fast/events/suspend-timers.html [ Skip ] # Timeout
 
 # Cookie blocking for an empty firstPartyForCookies domain is only implemented for Cocoa.
 webkit.org/b/331011 http/tests/security/cookies-from-empty-origin-and-detached-opener-fetch.html [ Failure ]
+webkit.org/b/331011 http/tests/security/cookies-from-empty-origin-and-detached-opener-javascript.html [ Failure ]
 webkit.org/b/331011 http/tests/security/cookies-from-empty-origin-and-detached-opener-redirect.html [ Failure ]
 webkit.org/b/331011 http/tests/security/cookies-from-empty-origin-and-detached-opener-syncxhr.html [ Failure ]
 webkit.org/b/331011 http/tests/security/cookies-from-empty-origin-and-detached-opener-websocket-with-blocked-third-party-cookies.html [ Failure ]
 webkit.org/b/331011 http/tests/security/cookies-from-empty-origin-and-detached-opener-websocket.html [ Failure ]
 
+# Gardening: unexpected results on the last 57 Windows-64-bit-Release-Tests runs (3240-3299, 327856@main-328965@main).
+
+# Filter animations do not make overlapping siblings composited: the WC compositor does not run accelerated filter animations.
+compositing/filters/filter-animation-outsets-extend-composited-bounds.html [ Failure ]
+compositing/filters/filter-animation-outsets-overlap-with-transform-animation.html [ Failure ]
+compositing/filters/filter-animation-outsets-overlap.html [ Failure ]
+compositing/filters/filter-animation-outsets-removed-by-set-keyframes.html [ Failure ]
+compositing/filters/filter-animation-outsets-view-transition-capture.html [ Failure ]
+
+# Corner-shape and border-shape reftests, in every run
+imported/w3c/web-platform-tests/css/css-borders/border-shape-absolute-coords-shape.tentative.html [ ImageOnlyFailure ]
+imported/w3c/web-platform-tests/css/css-borders/corner-shape/corner-shape-ancestor-clip-dynamic.html [ ImageOnlyFailure ]
+
+# Other image failures, in every run
+compositing/shared-backing/update-backing-sharing-on-size-change.html [ ImageOnlyFailure ]
+imported/w3c/web-platform-tests/css/css-page/page-background-003-print.html [ ImageOnlyFailure ]
+
+# Video playback and video decoding (Media Foundation), timeouts in every run
+fast/canvas/canvas-drawImage-video-composite.html [ Skip ] # Timeout
+fast/images/animated-image-mp4-destroy-decoded-data-crash.html [ Failure ] # FAIL could not load the image
+imported/w3c/web-platform-tests/css/css-borders/corner-shape/corner-shape-backdrop-filter-video-overflow.html [ Skip ] # Timeout
+
+# WEB_CODECS is disabled; see the other postmessage-encoded* entries above
+http/tests/broadcastchannel/postmessage-encodedvideochunks-to-worker.html [ Skip ] # Timeout
+
+# GPU process crash, in every run
+fast/gpup/gpu-process-terminate-varied-timing.html [ Skip ] # Crash
+
+# Cache and prefetch behaviour of the curl network stack
+http/tests/cache/disk-cache/speculative-validation/credentialless.html [ Failure ]
+imported/w3c/web-platform-tests/speculation-rules/prefetch/prefetch-uses-cache.sub.https.html?cross-site [ Failure ]
+imported/w3c/web-platform-tests/speculation-rules/prefetch/prefetch-uses-cache.sub.https.html?same-site [ Pass Failure ]
+
+# CSSStyleRule.parentRule is still set after the parent rule is garbage collected
+fast/css/nested-style-rule-parent-rule-after-parent-gc.html [ Failure ]
+
+# Flaky (see the other flaky largest-contentful-paint entries above)
+http/tests/performance/paint-timing/performance-paint-timing-fcp-after-visually-non-empty-for-style.html [ Pass Failure ]
+http/tests/permissions/permissions-query-service-worker.html [ Pass Failure ]
+imported/w3c/web-platform-tests/largest-contentful-paint/cross-origin-image.sub.html [ Pass Failure ]
+imported/w3c/web-platform-tests/largest-contentful-paint/observe-after-untrusted-scroll.html [ Pass Failure ]
+imported/w3c/web-platform-tests/largest-contentful-paint/observe-svg-data-uri-background-image.html [ Pass Failure ]
+imported/w3c/web-platform-tests/largest-contentful-paint/progressively-loaded-image.html [ Pass Failure ]
+
 # GPU process crashes in WebGL tests. A webgl directory entry here overrides
 # the webgl entries of LayoutTests/TestExpectations, so these are restated below with Crash.
 webkit.org/b/326176 webgl [ Pass Crash ]
 webgl/2.0.y/deqp [ Skip ]
+webgl/webgpu-backend [ Skip ]
+webgl/context-lost-gpu-reset-long-fragment-shader.html [ Skip ]
+webgl/context-lost-gpu-reset-long-vertex-shader.html [ Skip ]
 webgl/1.0.x/conformance/glsl [ Pass Crash Slow ]
 webgl/1.0.x/conformance/uniforms [ Pass Crash Slow ]
 webgl/1.0.x/conformance/textures/misc [ Pass Crash Slow ]
@@ -5009,17 +4944,25 @@ webgl/2.0.y/conformance2/textures/misc/immutable-tex-render-feedback.html [ Fail
 webkit.org/b/251514 webgl/1.0.x/conformance/extensions/khr-parallel-shader-compile.html [ Skip ]
 webkit.org/b/251514 webgl/2.0.y/conformance/extensions/khr-parallel-shader-compile.html [ Skip ]
 webkit.org/b/313392 webgl/2.0.y/conformance2/textures/misc/tex-image-10bpc.html [ Skip ]
-webgl/1.0.x/conformance/textures/misc/texture-corner-case-videos.html [ Failure Crash ]
 webkit.org/b/292182 webgl/1.0.x/conformance/textures/misc/copytexsubimage2d-large-partial-copy-corruption.html [ Failure Pass Crash ]
-webkit.org/b/292182 webgl/1.0.x/conformance/textures/misc/texture-video-transparent.html [ Failure Pass Crash ]
 webkit.org/b/292182 webgl/2.0.y/conformance/textures/misc/copytexsubimage2d-large-partial-copy-corruption.html [ Failure Pass Crash ]
-webkit.org/b/292182 webgl/2.0.y/conformance/textures/misc/texture-video-transparent.html [ Failure Pass Crash ]
 webkit.org/b/292182 webgl/2.0.y/conformance2/rendering/clipping-wide-points.html [ Failure Pass Crash ]
 webkit.org/b/320901 webgl/1.0.x/conformance/glsl/misc/shader-with-double-underscore.html [ Failure Crash ]
 webkit.org/b/320901 webgl/1.0.x/conformance/textures/misc/tex-image-svg-image-no-natural-width-and-height.html [ Failure Crash ]
 webkit.org/b/320901 webgl/2.0.y/conformance/glsl/misc/shader-with-double-underscore.html [ Failure Crash ]
 webkit.org/b/320901 webgl/2.0.y/conformance/textures/misc/tex-image-svg-image-no-natural-width-and-height.html [ Failure Crash ]
 webkit.org/b/320901 webgl/2.0.y/conformance2/rendering/blitframebuffer-test.html [ Failure Crash ]
+
+# Rendering to a layer of a TEXTURE_3D with a depth renderbuffer attached reports FRAMEBUFFER_UNSUPPORTED on the D3D11 ANGLE backend.
+webgl/2.0.y/conformance2/rendering/framebuffer-render-to-layer.html [ Failure Crash ]
+webgl/webgl-texture-from-canvas-gradient-unpremultiplied.html [ ImageOnlyFailure Crash ]
+
+# Flaky failures and timeouts on Windows-64-bit-Release-Tests, on top of the GPU process crashes above
+webgl/2.0.y/conformance/context/context-attribute-preserve-drawing-buffer.html [ Pass Timeout Crash ]
+webgl/2.0.y/conformance/textures/misc/texture-copying-feedback-loops.html [ Pass Failure Crash Slow ]
+webgl/2.0.y/conformance/textures/misc/texture-hd-dpi.html [ Pass Failure Crash Slow ]
+webgl/2.0.y/conformance/uniforms/uniform-values-per-program.html [ Pass Failure Crash Slow ]
+webgl/2.0.y/conformance2/buffers/get-buffer-sub-data.html [ Pass Failure Crash ]
 
 # Requires the GPU process to host the video layer.
 media/media-source/media-source-real-video-layer-size-after-leaving-viewport.html [ Skip ]
@@ -5031,6 +4974,9 @@ imported/w3c/web-platform-tests/css/css-borders/corner-shape/corner-shape-outlin
 imported/w3c/web-platform-tests/css/css-borders/corner-shape/corner-shape-outline-auto-003.html [ ImageOnlyFailure ]
 
 # Fail on other ports, pass on Windows
+imported/w3c/web-platform-tests/css/css-borders/border-shape/border-shape-outline.html [ Pass ]
+imported/w3c/web-platform-tests/css/css-borders/border-shape/border-shape-overflow-solid-background.html [ Pass ]
+imported/w3c/web-platform-tests/css/css-borders/border-shape/border-shape-two-shapes-shadow.html [ Pass ]
 http/tests/inspector/page/get-cookies.html [ Pass ]
 imported/w3c/web-platform-tests/css/CSS2/css1/c43-rpl-ibx-000.xht [ Pass ]
 imported/w3c/web-platform-tests/css/CSS2/css1/c5507-padn-r-000.xht [ Pass ]
