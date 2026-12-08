@@ -1,0 +1,4 @@
+
+PASS A repeatEvent is dispatched when the timeline jumps from an earlier iteration past the interval end
+PASS A repeatEvent is dispatched when the timeline jumps from an earlier iteration past the interval end and a later interval is resolved
+
