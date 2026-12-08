@@ -190,6 +190,29 @@ TEST_F(QuirksTest, CNAMECloakingCookieCapIsSkippedOnlyBetweenDomainsOfOneOwner)
     EXPECT_FALSE(cnameCloakingCookieCapExempt("https://www.google.de/"_s, "www3.l.google.com"_s));
 }
 
+static bool requestAndFirstPartyShareSingleOwner(ASCIILiteral requestURL, ASCIILiteral firstPartyURL)
+{
+    return WebCore::Quirks::requestAndFirstPartyShareSingleOwner(URL { String { requestURL } }, URL { String { firstPartyURL } });
+}
+
+// The third-party IP address cookie cap compares a same-site subresource's address with the first party's.
+// These pairs are one owner serving its own hosts from unrelated address ranges.
+TEST_F(QuirksTest, RequestAndFirstPartyShareSingleOwner)
+{
+    EXPECT_TRUE(requestAndFirstPartyShareSingleOwner("https://accounts.google.com/"_s, "https://www.google.com/"_s));
+    EXPECT_TRUE(requestAndFirstPartyShareSingleOwner("https://ogs.google.com/"_s, "https://www.google.com/"_s));
+    EXPECT_TRUE(requestAndFirstPartyShareSingleOwner("https://m.youtube.com/"_s, "https://www.youtube.com/"_s));
+    EXPECT_TRUE(requestAndFirstPartyShareSingleOwner("https://www.youtube.com/youtubei/v1/next"_s, "https://m.youtube.com/"_s));
+    EXPECT_TRUE(requestAndFirstPartyShareSingleOwner("https://consent.youtube.com/"_s, "https://www.youtube.com/"_s));
+    EXPECT_TRUE(requestAndFirstPartyShareSingleOwner("https://consent.google.de/"_s, "https://www.google.de/"_s));
+    EXPECT_TRUE(requestAndFirstPartyShareSingleOwner("https://ogs.google.co.uk/"_s, "https://www.google.co.uk/"_s));
+
+    EXPECT_FALSE(requestAndFirstPartyShareSingleOwner("https://sub.example.com/"_s, "https://www.example.com/"_s));
+    EXPECT_FALSE(requestAndFirstPartyShareSingleOwner("https://m.notyoutube.com/"_s, "https://www.notyoutube.com/"_s));
+    EXPECT_FALSE(requestAndFirstPartyShareSingleOwner("https://ogs.notgoogle.com/"_s, "https://www.notgoogle.com/"_s));
+    EXPECT_FALSE(requestAndFirstPartyShareSingleOwner("https://consent.example.com/"_s, "https://www.example.com/"_s));
+}
+
 static bool isSingleOwnerLoginDomainPair(ASCIILiteral topFrameDomain, ASCIILiteral subResourceDomain)
 {
     return WebCore::Quirks::isSingleOwnerLoginDomainPair(WebCore::RegistrableDomain::uncheckedCreateFromRegistrableDomainString(topFrameDomain), WebCore::RegistrableDomain::uncheckedCreateFromRegistrableDomainString(subResourceDomain));

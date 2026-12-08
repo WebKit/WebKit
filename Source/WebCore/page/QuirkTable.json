@@ -653,6 +653,17 @@
             ]
         },
         {
+            "bugs": ["rdar://188121408", "rdar://190832074"],
+            "comment": "YouTube and Google serve their own hosts from address ranges that do not share a prefix, so their same-site subresources look like third-party IP address cloaking.",
+            "matches": ["*://*.youtube.com/*", "*://*.google.*/*"],
+            "behaviors": [
+                {
+                    "id": "NeedsSingleOwnerIPAddressCookieCapQuirk",
+                    "secondaryURL": ["*://*.youtube.com/*", "*://*.google.*/*"]
+                }
+            ]
+        },
+        {
             "bugs": ["rdar://188122325"],
             "comment": "youtube.com checks the Google session from an accounts.google.com/ServiceLogin iframe. Treating the pair as a login pair lets one Sign in click grant that iframe storage access on every youtube.com page.",
             "matches": ["*://*.youtube.com/*"],
