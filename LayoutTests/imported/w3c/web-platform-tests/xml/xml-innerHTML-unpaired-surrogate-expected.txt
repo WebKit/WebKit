@@ -1,0 +1,6 @@
+
+FAIL Lone high surrogate in XML innerHTML throws a SyntaxError assert_throws_dom: function "() => {
+      doc.documentElement.innerHTML = "\uD800";
+    }" did not throw
+PASS Valid surrogate pair in XML innerHTML is preserved
+
