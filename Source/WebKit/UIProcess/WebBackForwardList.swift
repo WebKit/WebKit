@@ -744,7 +744,7 @@ final class WebBackForwardList {
         }
 
         for (i, entry) in entries.enumerated() {
-            #if compiler(>=6.5) && !SWIFT_WEBKIT_TOOLCHAIN
+            #if compiler(>=6.5)
             let hasFilter = Bool(fromCxx: filter.pointee)
             #else
             let hasFilter = filter.pointee.__convertToBool()

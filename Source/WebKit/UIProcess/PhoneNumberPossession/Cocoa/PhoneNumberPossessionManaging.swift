@@ -68,12 +68,13 @@ final class UnavailablePhoneNumberPossessionManager: PhoneNumberPossessionManagi
 }
 
 func phoneNumberPossessionChallenge(_ request: WebKit.RefCountedPhoneNumberPossessionRequest) -> Data {
-    #if compiler(>=6.5)
+    #if compiler(>=6.5) && !SWIFT_WEBKIT_TOOLCHAIN
     let challengeBuffer = request.pointee.challenge
     return Data(copying: challengeBuffer.span().bytes)
     #else
     // FIXME: rdar://191033367 Reading a request's BufferSource copies it, which crashes the compiler, so read
     // the challenge's bytes through a copy that C++ makes. Remove the copy and this #if once that's fixed.
+    // SWIFT_WEBKIT_TOOLCHAIN builds also read the copy, since that toolchain imports BufferSource::span() as std::span.
     let challengeBytes = WebKit.challengeBytes(request)
     return data(challengeBytes.span())
     #endif
@@ -100,7 +101,7 @@ extension WebCore.PhoneNumberPossessionResponse {
     }
 }
 
-#if compiler(<6.5)
+#if compiler(<6.5) || SWIFT_WEBKIT_TOOLCHAIN
 // Data has no initializer that takes a Span.
 private func data(_ bytes: Span<UInt8>) -> Data {
     var data = Data(capacity: bytes.count)
