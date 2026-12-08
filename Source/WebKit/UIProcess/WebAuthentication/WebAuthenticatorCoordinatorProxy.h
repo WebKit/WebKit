@@ -102,6 +102,7 @@ public:
     void pauseConditionalAssertion(CompletionHandler<void()>&&);
     void unpauseConditionalAssertion();
     void makeActiveConditionalAssertion();
+    void cancelModalRequestIfViewLeftWindow();
     void recordAutofill(const String& username, const URL&);
 #endif
 

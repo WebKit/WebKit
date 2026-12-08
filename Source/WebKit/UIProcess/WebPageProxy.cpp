@@ -4227,6 +4227,9 @@ void WebPageProxy::dispatchActivityStateChange()
         if (pageClient && pageClient->isViewWindowActive())
             webAuthnCredentialsMessenger->makeActiveConditionalAssertion();
     }
+
+    if (RefPtr webAuthnCredentialsMessenger = m_webAuthnCredentialsMessenger; (changed & ActivityState::IsInWindow) && !isInWindow() && webAuthnCredentialsMessenger)
+        webAuthnCredentialsMessenger->cancelModalRequestIfViewLeftWindow();
 #endif
 
     if (isNowInWindow)
