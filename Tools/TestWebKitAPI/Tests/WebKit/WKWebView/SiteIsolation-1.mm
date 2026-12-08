@@ -5693,6 +5693,26 @@ TEST(SiteIsolation, ModelElementLoadsInCrossOriginIframe)
 
 #endif // ENABLE(GPU_PROCESS_MODEL)
 
+TEST(SiteIsolation, LoginStatusSetStatusRejectedInCrossOriginIframe)
+{
+    HTTPServer server({
+        { "/mainframe"_s, { "<!DOCTYPE html><iframe src='https://webkit.org/iframe'></iframe>"_s } },
+        { "/iframe"_s, { "<!DOCTYPE html><body>iframe</body>"_s } }
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    RetainPtr configuration = server.httpsProxyConfiguration();
+    setFeatureEnabled(configuration.get(), @"LoginStatusAPIEnabled", true);
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(configuration, CGRectMake(0, 0, 800, 600));
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/mainframe"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+
+    RetainPtr childFrame = [webView firstChildFrame];
+    EXPECT_WK_STREQ([webView objectByEvaluatingJavaScript:@"typeof navigator.setStatus" inFrame:childFrame.get()], "function");
+
+    NSString *setStatus = @"try { await navigator.setStatus('logged-in'); return 'resolved'; } catch (e) { return 'rejected'; }";
+    EXPECT_WK_STREQ([webView objectByCallingAsyncFunction:setStatus withArguments:nil inFrame:childFrame.get() inContentWorld:WKContentWorld.pageWorld], "rejected");
+}
+
 #if PLATFORM(IOS_FAMILY) && ENABLE(IPC_TESTING_API) && ENABLE(DRAG_SUPPORT) && !PLATFORM(MACCATALYST)
 
 // DidConcludeDrop clears the drop snapshot state of the process that took the drop, so that an image finishing its load

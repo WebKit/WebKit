@@ -30,8 +30,11 @@
 #include "ChromeClient.h"
 #include "DocumentPage.h"
 #include "DocumentSecurityOrigin.h"
+#include "FrameDestructionObserverInlines.h"
+#include "FrameTree.h"
 #include "JSDOMConvertBoolean.h"
 #include "JSDOMPromiseDeferred.h"
+#include "LocalFrame.h"
 #include "Navigator.h"
 #include "Page.h"
 #include "RegistrableDomain.h"
@@ -68,15 +71,16 @@ bool NavigatorLoginStatus::hasSameOrigin() const
     RefPtr document = m_navigator->document();
     if (!document)
         return false;
+    RefPtr frame = document->frame();
+    if (!frame)
+        return false;
     Ref origin = document->securityOrigin();
-    bool isSameSite = true;
-    for (RefPtr parentDocument = document->parentDocument(); parentDocument; parentDocument = parentDocument->parentDocument()) {
-        if (!origin->isSameOriginAs(protect(parentDocument->securityOrigin()))) {
-            isSameSite = false;
-            break;
-        }
+    for (RefPtr ancestor = frame->tree().parent(); ancestor; ancestor = ancestor->tree().parent()) {
+        RefPtr ancestorOrigin = ancestor->frameDocumentSecurityOrigin();
+        if (!ancestorOrigin || !origin->isSameOriginAs(*ancestorOrigin))
+            return false;
     }
-    return isSameSite;
+    return true;
 }
 
 void NavigatorLoginStatus::setStatus(IsLoggedIn isLoggedIn, Ref<DeferredPromise>&& promise)
