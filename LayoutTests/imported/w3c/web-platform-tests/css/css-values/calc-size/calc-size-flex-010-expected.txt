@@ -1,0 +1,6 @@
+
+PASS min-width: calc-size(auto, size + 20px) on a scroll container row flex item
+PASS min-height: calc-size(auto, size + 20px) on a scroll container column flex item
+PASS min-width: calc-size(auto, size + 20px) on a non-scroll-container row flex item
+PASS min-height: calc-size(auto, size + 20px) on a non-scroll-container column flex item
+

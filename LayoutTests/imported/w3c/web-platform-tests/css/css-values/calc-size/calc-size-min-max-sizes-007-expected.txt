@@ -1,0 +1,12 @@
+
+PASS min-width: calc-size(auto, size + 20px) on a block
+PASS min-height: calc-size(auto, size + 20px) on a block
+PASS min-width: calc-size(auto, size + 20px) on a scroll container block
+PASS min-width: calc-size(auto, size + 10%) on a block resolves the percentage against the containing block
+PASS min-width: calc-size(auto, size + 20px) on a block with inline padding
+PASS min-width: calc-size(auto, size + 20px) on a zero-width block floors its parent's fit-content width
+PASS min-width: calc-size(auto, size + 30px) on a block floors its parent's fit-content width
+PASS min-width: calc-size(auto, size + 30px) on a block floors its parent's min-content width
+PASS min-width: calc-size(auto, size + 30px) on a block floors its parent's max-content width
+PASS min-width: calc-size(auto, size + 30px) on a block with inline padding floors its parent's fit-content width
+

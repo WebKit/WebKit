@@ -2850,8 +2850,12 @@ LayoutUnit RenderBox::computeSizingKeywordLogicalWidthUsing(const Style::FlexBas
 template<typename SizeType> LayoutUnit RenderBox::computeLogicalWidthUsingGeneric(const SizeType& logicalWidth, LayoutUnit availableLogicalWidth, const RenderBoxModelObject& containingBlock) const
 {
     if constexpr (std::same_as<SizeType, Style::MinimumSize>) {
-        if (logicalWidth.isAuto())
+        if (logicalWidth.isAuto()) {
+            // "For min-width/min-height, specifies an automatic minimum size. Unless otherwise defined by the relevant layout module, however, it resolves to a used value of 0." https://drafts.csswg.org/css-sizing-3/#valdef-width-auto
+            if (logicalWidth.isCalcSize())
+                return resolveCalcSizeLogicalWidth(logicalWidth.calcSize(), { }, availableLogicalWidth) + borderAndPaddingLogicalWidth();
             return borderAndPaddingLogicalWidth();
+        }
     }
 
     if (logicalWidth.isSpecified()) {
@@ -3912,7 +3916,7 @@ void RenderBox::constrainIntrinsicLogicalWidthContributionsByMinMax(LayoutUnit& 
 {
     auto& minLogicalWidth = style().logicalMinWidth();
     auto& maxLogicalWidth = style().logicalMaxWidth();
-    if (minLogicalWidth.isAuto() && maxLogicalWidth.isNone())
+    if (minLogicalWidth.isAuto() && !minLogicalWidth.isCalcSize() && maxLogicalWidth.isNone())
         return;
 
     // min-width and max-width apply to the content box.
@@ -4002,6 +4006,9 @@ void RenderBox::constrainIntrinsicLogicalWidthContributionsByMinMax(LayoutUnit& 
                 keywordLogicalWidth = resolveCalcSizeLogicalWidth(minLogicalWidth.calcSize(), keywordLogicalWidth, 0_lu);
             return keywordLogicalWidth;
         }
+
+        if (minLogicalWidth.isAuto() && minLogicalWidth.isCalcSize())
+            return resolveCalcSizeLogicalWidth(minLogicalWidth.calcSize(), { }, { });
 
         return { };
     }();

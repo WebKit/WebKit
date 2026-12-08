@@ -933,10 +933,10 @@ std::pair<LayoutUnit, LayoutUnit> FlexFormattingContext::minMaxMainSizesForFlexI
         return { contentBasedMinMainSize, resolvedMax };
     }
 
-    if (!minSize.isAuto())
+    // "for main-axis scroll containers the automatic minimum size is zero, as usual."
+    if (!minSize.isAuto() || minSize.isCalcSize())
         return { computeUsedNonAutoMinMainSize(flexLayoutItem, minSize), resolvedMax };
 
-    // min:auto on a scroll container — spec says the automatic minimum size is zero.
     return { 0_lu, resolvedMax };
 }
 
