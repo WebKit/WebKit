@@ -33,10 +33,15 @@
 #import <CoreVideo/CVPixelBuffer.h>
 #import <Metal/Metal.h>
 #import <WebGPU/WebGPUCpp.h>
+#import <atomic>
+#import <memory>
 #import <wtf/CompletionHandler.h>
 #import <wtf/FastMalloc.h>
+#import <wtf/Function.h>
 #import <wtf/HashMap.h>
+#import <wtf/HashSet.h>
 #import <wtf/MonotonicTime.h>
+#import <wtf/OSObjectPtr.h>
 #import <wtf/Ref.h>
 #import <wtf/SwiftBridging.h>
 #import <wtf/TZoneMalloc.h>
@@ -144,11 +149,17 @@ public:
     void retainTimestampsForOneUpdate(NSMutableSet<id<MTLCounterSampleBuffer>> *);
     void waitForAllCommitedWorkToComplete();
     void synchronizeResourceAndWait(id<MTLBuffer>);
+    bool canDeferPass() const;
+    void registerDeferredPassReplay(id<MTLCommandBuffer>, Function<void(id<MTLCommandBuffer>)>&&);
+    void flushDeferredCommits();
     id<MTLIndirectCommandBuffer> trimICB(id<MTLIndirectCommandBuffer> dest, id<MTLIndirectCommandBuffer> src, NSUInteger newSize);
     id<MTLDevice> _Nullable metalDevice() const;
     std::pair<id<MTLBuffer>, uint64_t> newTemporaryBufferWithBytes(std::span<uint8_t> data, bool noCopy);
     void stageBufferWrite(id<MTLBuffer>, uint64_t bufferOffset, std::span<uint8_t> data);
     void encodeStagedCopy(id<MTLBuffer> temporaryBuffer, uint64_t temporaryBufferOffset, id<MTLBuffer>, uint64_t bufferOffset, uint64_t size, bool finalizeAfterCopy);
+    uint64_t submittedCommandBufferCount() const { return m_submittedCommandBufferCount; }
+    uint64_t completedCommandBufferCount() const { return m_completedCommandBufferCount; }
+    bool hasUncommittedQueueWork() const { return m_commandBuffer != nil; }
 
 private:
     Queue(id<MTLCommandQueue>, Adapter&, Device&);
@@ -193,6 +204,8 @@ private:
     uint64_t m_submittedCommandBufferCount { 0 };
     uint64_t m_completedCommandBufferCount { 0 };
     uint64_t m_scheduledCommandBufferCount { 0 };
+    HashSet<uint64_t> m_completedOutOfOrderSerials;
+    HashSet<uint64_t> m_scheduledOutOfOrderSerials;
     using OnSubmittedWorkScheduledCallbacks = Vector<WTF::Function<void()>>;
     HashMap<uint64_t, OnSubmittedWorkScheduledCallbacks> m_onSubmittedWorkScheduledCallbacks;
     using OnSubmittedWorkDoneCallbacks = Vector<WTF::Function<void(bool)>>;
@@ -211,6 +224,9 @@ private:
     id<MTLBuffer> _Nullable m_temporaryBuffer;
     uint64_t m_temporaryBufferOffset { 0 };
     Vector<ProvisionalTextureClear> m_provisionalTextureClears;
+    OSObjectPtr<dispatch_queue_t> m_deferredCommitQueue;
+    std::shared_ptr<std::atomic<uint32_t>> m_inFlightDeferredCommits { std::make_shared<std::atomic<uint32_t>>(0) };
+    HashMap<const void*, Function<void(id<MTLCommandBuffer>)>> m_deferredPassReplays;
 } DERIVED_CLASS_SWIFT_SHARED_REFERENCE(refQueue, derefQueue) SWIFT_PRIVATE_FILEID("WebGPU/Queue.swift");
 
 } // namespace WebGPU::Metal

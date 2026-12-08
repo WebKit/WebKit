@@ -91,7 +91,7 @@ void CommandBuffer::setLabel(String&& label)
 
 void CommandBuffer::makeInvalid(NSString* lastError)
 {
-    if (!m_commandBuffer || m_commandBuffer.status >= MTLCommandBufferStatusCommitted)
+    if (!m_commandBuffer || m_commandBuffer.status >= MTLCommandBufferStatusEnqueued)
         return;
 
     m_lastErrorString = lastError;
@@ -178,9 +178,10 @@ NSString* CommandBuffer::lastError() const
 
 bool CommandBuffer::waitForCompletion()
 {
+    m_device->getQueue()->flushDeferredCommits();
     auto status = [m_cachedCommandBuffer status];
     constexpr auto commandBufferSubmissionTimeout = 500_ms;
-    if (status == MTLCommandBufferStatusCommitted || status == MTLCommandBufferStatusScheduled)
+    if (status == MTLCommandBufferStatusEnqueued || status == MTLCommandBufferStatusCommitted || status == MTLCommandBufferStatusScheduled)
         return m_commandBufferComplete.waitFor(commandBufferSubmissionTimeout);
 
     return true;

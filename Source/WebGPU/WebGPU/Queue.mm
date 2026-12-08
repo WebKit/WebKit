@@ -39,6 +39,7 @@
 #import <simd/simd.h>
 #import <wtf/Borrow.h>
 #import <wtf/CheckedArithmetic.h>
+#import <wtf/NumberOfCores.h>
 #import <wtf/StdLibExtras.h>
 #import <wtf/TZoneMallocInlines.h>
 #import <wtf/darwin/DispatchExtras.h>
@@ -72,6 +73,9 @@ Queue::Queue(id<MTLCommandQueue> commandQueue, Adapter& adapter, Device& device)
     m_createdNotCommittedBuffers = [NSMutableOrderedSet orderedSet];
     m_openCommandEncoders = [NSMapTable strongToStrongObjectsMapTable];
     m_retainedCounterSampleBuffers = [NSMutableDictionary dictionary];
+#if PLATFORM(MAC)
+    m_deferredCommitQueue = dispatch_queue_create("com.apple.WebGPU.DeferredCommitQueue", serialQueueWithAutoreleasePoolAttrSingleton());
+#endif
 }
 
 Queue::Queue(Adapter& adapter, Device& device)
@@ -279,6 +283,8 @@ id<MTLCommandBuffer> Queue::commandBufferWithDescriptor(MTLCommandBufferDescript
 
 void Queue::makeInvalid()
 {
+    flushDeferredCommits();
+    m_deferredPassReplays.clear();
     m_commandQueue = nil;
     for (auto& [_, callbackVector] : m_onSubmittedWorkScheduledCallbacks) {
         for (auto& callback : callbackVector)
@@ -291,6 +297,8 @@ void Queue::makeInvalid()
 
     m_onSubmittedWorkScheduledCallbacks.clear();
     m_onSubmittedWorkDoneCallbacks.clear();
+    m_scheduledOutOfOrderSerials.clear();
+    m_completedOutOfOrderSerials.clear();
 
     for (auto& provisionalClear : std::exchange(m_provisionalTextureClears, { })) {
         if (!provisionalClear.dropped) {
@@ -322,6 +330,8 @@ void Queue::onSubmittedWorkDone(CompletionHandler<void(bool)>&& callback)
 
     ASSERT(m_submittedCommandBufferCount >= m_completedCommandBufferCount);
 
+    devicePtr->drainPendingShaderModules();
+    devicePtr->drainPendingPipelines();
     finalizeBlitCommandEncoder();
 
     if (isIdle()) {
@@ -344,6 +354,8 @@ void Queue::onSubmittedWorkScheduled(Function<void()>&& completionHandler)
         return;
     }
 
+    devicePtr->drainPendingShaderModules();
+    devicePtr->drainPendingPipelines();
     finalizeBlitCommandEncoder();
 
     if (isSchedulingIdle()) {
@@ -384,12 +396,39 @@ void Queue::removeMTLCommandBuffer(id<MTLCommandBuffer> commandBuffer)
 
 void Queue::removeMTLCommandBufferInternal(id<MTLCommandBuffer> commandBuffer)
 {
+    if (commandBuffer)
+        m_deferredPassReplays.remove((__bridge const void*)commandBuffer);
     [m_openCommandEncoders removeObjectForKey:commandBuffer];
     [m_createdNotCommittedBuffers removeObject:commandBuffer];
 }
 
+bool Queue::canDeferPass() const
+{
+#if PLATFORM(MAC)
+    if (!m_deferredCommitQueue || !Device::deferredCompilationEnabled())
+        return false;
+    static const uint32_t maxDeferredBuffers = std::min<uint32_t>(32, std::max<uint32_t>(8, WTF::numberOfProcessorCores() * 2));
+    return (m_deferredPassReplays.size() * 2 + m_inFlightDeferredCommits->load(std::memory_order_relaxed)) < maxDeferredBuffers;
+#else
+    return false;
+#endif
+}
+
+void Queue::registerDeferredPassReplay(id<MTLCommandBuffer> commandBuffer, Function<void(id<MTLCommandBuffer>)>&& replay)
+{
+    if (commandBuffer)
+        m_deferredPassReplays.set((__bridge const void*)commandBuffer, WTF::move(replay));
+}
+
+void Queue::flushDeferredCommits()
+{
+    if (m_deferredCommitQueue && m_inFlightDeferredCommits->load(std::memory_order_acquire))
+        dispatch_sync(m_deferredCommitQueue.get(), ^{ });
+}
+
 void Queue::waitForAllCommitedWorkToComplete()
 {
+    flushDeferredCommits();
     id<MTLCommandBuffer> commandBuffer = nil;
     do {
         {
@@ -452,20 +491,31 @@ void Queue::scheduleCommandBufferWatchdog(Seconds delay)
 
 void Queue::commitMTLCommandBuffer(id<MTLCommandBuffer> commandBuffer)
 {
-    if (!commandBuffer || commandBuffer.status >= MTLCommandBufferStatusCommitted || !isValid()) {
+    if (!commandBuffer || commandBuffer.status >= MTLCommandBufferStatusEnqueued || !isValid()) {
         removeMTLCommandBuffer(commandBuffer);
         return;
     }
 
+    auto deferredReplay = m_deferredPassReplays.take((__bridge const void*)commandBuffer);
+
     ASSERT(commandBuffer.commandQueue == m_commandQueue);
-    [commandBuffer addScheduledHandler:[protectedThis = protect(*this)](id<MTLCommandBuffer>) {
-        protectedThis->scheduleWork([protectedThis = protectedThis.copyRef()]() {
-            ++(protectedThis->m_scheduledCommandBufferCount);
-            for (auto& callback : protectedThis->m_onSubmittedWorkScheduledCallbacks.take(protectedThis->m_scheduledCommandBufferCount))
-                callback();
+    const uint64_t commandBufferSerial = ++m_submittedCommandBufferCount;
+    [commandBuffer addScheduledHandler:[protectedThis = protect(*this), commandBufferSerial](id<MTLCommandBuffer>) {
+        protectedThis->scheduleWork([protectedThis = protectedThis.copyRef(), commandBufferSerial] {
+            if (commandBufferSerial == protectedThis->m_scheduledCommandBufferCount + 1) {
+                ++(protectedThis->m_scheduledCommandBufferCount);
+                for (auto& callback : protectedThis->m_onSubmittedWorkScheduledCallbacks.take(protectedThis->m_scheduledCommandBufferCount))
+                    callback();
+                while (!protectedThis->m_scheduledOutOfOrderSerials.isEmpty() && protectedThis->m_scheduledOutOfOrderSerials.remove(protectedThis->m_scheduledCommandBufferCount + 1)) {
+                    ++(protectedThis->m_scheduledCommandBufferCount);
+                    for (auto& callback : protectedThis->m_onSubmittedWorkScheduledCallbacks.take(protectedThis->m_scheduledCommandBufferCount))
+                        callback();
+                }
+            } else if (commandBufferSerial > protectedThis->m_scheduledCommandBufferCount + 1)
+                protectedThis->m_scheduledOutOfOrderSerials.add(commandBufferSerial);
         });
     }];
-    [commandBuffer addCompletedHandler:[protectedThis = protect(*this)](id<MTLCommandBuffer> mtlCommandBuffer) {
+    [commandBuffer addCompletedHandler:[protectedThis = protect(*this), commandBufferSerial](id<MTLCommandBuffer> mtlCommandBuffer) {
         MTLCommandBufferStatus status = mtlCommandBuffer.status;
         bool loseTheDevice = false;
         if (NSError *error = mtlCommandBuffer.error; status != MTLCommandBufferStatusCompleted) {
@@ -504,10 +554,18 @@ void Queue::commitMTLCommandBuffer(id<MTLCommandBuffer> commandBuffer)
                 protectedThis->m_activeCommandBufferStartTime = MonotonicTime::now();
         }
 
-        protectedThis->scheduleWork([loseTheDevice, protectedThis = protectedThis.copyRef()] {
-            ++(protectedThis->m_completedCommandBufferCount);
-            for (auto& callback : protectedThis->m_onSubmittedWorkDoneCallbacks.take(protectedThis->m_completedCommandBufferCount))
-                callback(true);
+        protectedThis->scheduleWork([loseTheDevice, protectedThis = protectedThis.copyRef(), commandBufferSerial] {
+            if (commandBufferSerial == protectedThis->m_completedCommandBufferCount + 1) {
+                ++(protectedThis->m_completedCommandBufferCount);
+                for (auto& callback : protectedThis->m_onSubmittedWorkDoneCallbacks.take(protectedThis->m_completedCommandBufferCount))
+                    callback(true);
+                while (!protectedThis->m_completedOutOfOrderSerials.isEmpty() && protectedThis->m_completedOutOfOrderSerials.remove(protectedThis->m_completedCommandBufferCount + 1)) {
+                    ++(protectedThis->m_completedCommandBufferCount);
+                    for (auto& callback : protectedThis->m_onSubmittedWorkDoneCallbacks.take(protectedThis->m_completedCommandBufferCount))
+                        callback(true);
+                }
+            } else if (commandBufferSerial > protectedThis->m_completedCommandBufferCount + 1)
+                protectedThis->m_completedOutOfOrderSerials.add(commandBufferSerial);
             if (loseTheDevice) {
                 auto device = protectedThis->m_device.get();
                 if (device)
@@ -515,6 +573,38 @@ void Queue::commitMTLCommandBuffer(id<MTLCommandBuffer> commandBuffer)
             }
         });
     }];
+
+    if ((deferredReplay || m_inFlightDeferredCommits->load(std::memory_order_acquire) > 0) && m_deferredCommitQueue) {
+        [commandBuffer enqueue];
+        removeMTLCommandBufferInternal(commandBuffer);
+        auto inFlightCounter = m_inFlightDeferredCommits;
+        inFlightCounter->fetch_add(1, std::memory_order_acq_rel);
+        RetainPtr<id<MTLCommandBuffer>> retainedCommandBuffer = commandBuffer;
+        ThreadSafeWeakPtr<Queue> weakThis { *this };
+        dispatch_async(m_deferredCommitQueue.get(), makeBlockPtr([weakThis = WTF::move(weakThis), inFlightCounter = WTF::move(inFlightCounter), retainedCommandBuffer = WTF::move(retainedCommandBuffer), deferredReplay = WTF::move(deferredReplay)] mutable {
+            @autoreleasepool {
+                if (deferredReplay)
+                    deferredReplay(retainedCommandBuffer.get());
+                if (RefPtr protectedThis = weakThis) {
+                    Locker locker { protectedThis->m_inFlightCommandBuffersLock };
+                    ASSERT(protectedThis->m_committedNotCompletedBuffers);
+                    ASSERT(![protectedThis->m_committedNotCompletedBuffers containsObject:retainedCommandBuffer.get()]);
+                    bool wasEmpty = !protectedThis->m_committedNotCompletedBuffers.count;
+                    [protectedThis->m_committedNotCompletedBuffers addObject:retainedCommandBuffer.get()];
+                    if (wasEmpty) {
+                        protectedThis->m_activeCommandBufferStartTime = MonotonicTime::now();
+                        if (!protectedThis->m_commandBufferWatchdogActive) {
+                            protectedThis->m_commandBufferWatchdogActive = true;
+                            protectedThis->scheduleCommandBufferWatchdog(commandBufferWatchdogTimeout);
+                        }
+                    }
+                }
+                [retainedCommandBuffer.get() commit];
+                inFlightCounter->fetch_sub(1, std::memory_order_acq_rel);
+            }
+        }).get());
+        return;
+    }
 
     {
         Locker locker { m_inFlightCommandBuffersLock };
@@ -532,7 +622,6 @@ void Queue::commitMTLCommandBuffer(id<MTLCommandBuffer> commandBuffer)
     }
     [commandBuffer commit];
     removeMTLCommandBufferInternal(commandBuffer);
-    ++m_submittedCommandBufferCount;
 }
 
 static void invalidateCommandBuffers(Vector<Ref<WebGPU::Metal::CommandBuffer>>&& commands, auto&& makeInvalidFunc)
@@ -550,27 +639,42 @@ void Queue::submit(Vector<Ref<WebGPU::Metal::CommandBuffer>>&& commands)
     // https://gpuweb.github.io/gpuweb/#dom-gpuqueue-submit
     if (NSString* error = errorValidatingSubmit(commands)) {
         device->generateAValidationError(error ?: @"Validation failure.");
-        return invalidateCommandBuffers(WTF::move(commands), ^(CommandBuffer& command) {
+        return invalidateCommandBuffers(WTF::move(commands), [&](CommandBuffer& command) {
             command.makeInvalid(command.lastError() ?: error);
         });
     }
 
     finalizeBlitCommandEncoder();
 
-    NSMutableOrderedSet<id<MTLCommandBuffer>> *commandBuffersToSubmit = [NSMutableOrderedSet orderedSetWithCapacity:commands.size()];
-    HashMap<void*, Ref<CommandBuffer>> metalCommandBuffersReverseMap;
+    Vector<std::pair<id<MTLCommandBuffer>, Ref<CommandBuffer>>, 4> commandBuffersToSubmit;
+    commandBuffersToSubmit.reserveInitialCapacity(commands.size());
+    HashSet<const void*> seenCommandBuffers;
+    const bool useHashSet = commands.size() > 4;
     NSString* validationError = nil;
-    for (Ref command : commands) {
-        if (id<MTLCommandBuffer> mtlBuffer = command->commandBuffer(); mtlBuffer && ![commandBuffersToSubmit containsObject:mtlBuffer]) {
-            [commandBuffersToSubmit addObject:mtlBuffer];
-            metalCommandBuffersReverseMap.set((__bridge void*)mtlBuffer, WTF::move(command));
-        } else {
+    for (auto& command : commands) {
+        id<MTLCommandBuffer> mtlBuffer = command->commandBuffer();
+        bool isDuplicate = false;
+        if (mtlBuffer) {
+            if (useHashSet)
+                isDuplicate = !seenCommandBuffers.add((__bridge const void*)mtlBuffer).isNewEntry;
+            else {
+                for (const auto& existing : commandBuffersToSubmit) {
+                    if (existing.first == mtlBuffer) {
+                        isDuplicate = true;
+                        break;
+                    }
+                }
+            }
+        }
+        if (mtlBuffer && !isDuplicate)
+            commandBuffersToSubmit.append({ mtlBuffer, command.copyRef() });
+        else {
             validationError = command->lastError() ?: @"Command buffer appears twice.";
             break;
         }
     }
 
-    invalidateCommandBuffers(WTF::move(commands), ^(CommandBuffer& command) {
+    invalidateCommandBuffers(WTF::move(commands), [&](CommandBuffer& command) {
         validationError ? command.makeInvalid(command.lastError() ?: validationError) : command.makeInvalidDueToCommit(@"command buffer was submitted");
     });
     if (validationError) {
@@ -578,12 +682,7 @@ void Queue::submit(Vector<Ref<WebGPU::Metal::CommandBuffer>>&& commands)
         return;
     }
 
-    for (id<MTLCommandBuffer> commandBuffer in commandBuffersToSubmit) {
-        RefPtr apiCommandBuffer = metalCommandBuffersReverseMap.get((__bridge void*)commandBuffer);
-#if ASSERT_ENABLED
-        if (!apiCommandBuffer)
-            ASSERT_NOT_REACHED("Always expect command buffer in the container");
-#endif
+    for (auto& [commandBuffer, apiCommandBuffer] : commandBuffersToSubmit) {
         apiCommandBuffer->preCommitHandler();
         // A command encoder that overflowed one MTLCommandBuffer's render encoder budget spilled the
         // filled buffers here. They hold the commands encoded before this one, so they have to be
@@ -592,11 +691,15 @@ void Queue::submit(Vector<Ref<WebGPU::Metal::CommandBuffer>>&& commands)
         for (auto& priorCommandBuffer : borrow(priorCommandBuffers))
             commitMTLCommandBuffer(priorCommandBuffer.get());
         commitMTLCommandBuffer(commandBuffer);
+        if (apiCommandBuffer->hasPostCommitHandlers())
+            flushDeferredCommits();
         apiCommandBuffer->postCommitHandler();
     }
 
-    if ([MTLCaptureManager sharedCaptureManager].isCapturing && device->shouldStopCaptureAfterSubmit())
+    if ([MTLCaptureManager sharedCaptureManager].isCapturing && device->shouldStopCaptureAfterSubmit()) {
+        flushDeferredCommits();
         [[MTLCaptureManager sharedCaptureManager] stopCapture];
+    }
 }
 
 uint64_t Queue::retainCounterSampleBuffer(CommandEncoder& encoder)
@@ -661,6 +764,7 @@ void Queue::synchronizeResourceAndWait(id<MTLBuffer> buffer)
     ALLOW_DEPRECATED_DECLARATIONS_END
     id<MTLCommandBuffer> commandBuffer = m_commandBuffer;
     finalizeBlitCommandEncoder();
+    flushDeferredCommits();
     [commandBuffer waitUntilCompleted];
 #else
     UNUSED_PARAM(buffer);
@@ -780,6 +884,7 @@ void Queue::writeBuffer(Buffer& buffer, uint64_t bufferOffset, std::span<uint8_t
             return;
         }
     }
+    buffer.markMayBeInUseByGPU();
     writeBuffer(buffer.buffer(), bufferOffset, data);
 }
 
