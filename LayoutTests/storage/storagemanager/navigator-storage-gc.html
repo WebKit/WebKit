@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+<script>
+
+description("Test that the navigator.storage wrapper preserves custom properties and WeakMap membership across garbage collection.");
+jsTestIsAsync = true;
+
+var weakMap = new WeakMap;
+
+shouldBeUndefined("navigator.storage.customProperty");
+evalAndLog("navigator.storage.customProperty = 1");
+evalAndLog("weakMap.set(navigator.storage, 1)");
+gc();
+shouldBe("navigator.storage.customProperty", "1");
+shouldBeTrue("weakMap.has(navigator.storage)");
+
+onload = function() {
+    gc();
+    shouldBe("navigator.storage.customProperty", "1");
+    shouldBeTrue("weakMap.has(navigator.storage)");
+    setTimeout(checkAndFinish, 0);
+}
+
+function checkAndFinish() {
+    gc();
+    shouldBe("navigator.storage.customProperty", "1");
+    shouldBeTrue("weakMap.has(navigator.storage)");
+    finishJSTest();
+}
+
+</script>
+</body>
+</html>
