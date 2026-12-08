@@ -3047,6 +3047,7 @@ void WebPage::stopLoadingDueToProcessSwap(WebCore::NavigationIdentifier navigati
         return;
 
     SetForScope isStoppingLoadingDueToProcessSwap(m_isStoppingLoadingDueToProcessSwap, true);
+    documentLoader->cancelMainResourceLoad({ }, LoadWillContinueInAnotherProcess::Yes);
     stopLoadingInRootFrames(AbortOngoingNavigation::No);
 }
 
