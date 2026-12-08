@@ -28,7 +28,6 @@
 
 #include "BorderData.h"
 #include "HTMLNames.h"
-#include "HTMLTableColElement.h"
 #include "RenderBoxInlines.h"
 #include "RenderBoxModelObjectInlines.h"
 #include "RenderChildIterator.h"
@@ -53,7 +52,6 @@ RenderTableCol::RenderTableCol(Element& element, UniqueRef<Style::ComputedStyle>
 {
     // init RenderObject attributes
     setInline(true); // our object is not Inline
-    updateFromElement();
     ASSERT(isRenderTableCol());
 }
 
@@ -93,21 +91,18 @@ void RenderTableCol::styleDidChange(Style::Difference diff, const Style::Compute
     }
 }
 
-void RenderTableCol::updateFromElement()
+void RenderTableCol::setSpan(unsigned span)
 {
-    ASSERT(element());
-    unsigned oldSpan = m_span;
-    if (element()->hasTagName(colTag) || element()->hasTagName(colgroupTag)) {
-        HTMLTableColElement& tc = downcast<HTMLTableColElement>(*element());
-        m_span = tc.span();
-    } else
-        m_span = 1;
-    if (m_span != oldSpan && parent()) {
-        if (hasInitializedStyle())
-            setNeedsLayoutAndInvalidateContentLogicalWidths();
-        if (CheckedPtr table = this->table())
-            table->invalidateColumns();
-    }
+    if (m_span == span)
+        return;
+    m_span = span;
+
+    if (!parent())
+        return;
+    if (hasInitializedStyle())
+        setNeedsLayoutAndInvalidateContentLogicalWidths();
+    if (CheckedPtr table = this->table())
+        table->invalidateColumns();
 }
 
 void RenderTableCol::insertedIntoTree()

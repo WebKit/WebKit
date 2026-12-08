@@ -32,6 +32,7 @@ namespace WebCore {
 class Element;
 class RenderElement;
 class RenderTableCell;
+class RenderTableCol;
 
 // Transfers element state that renderers depend on from the DOM to the render tree. Renderers don't read the DOM.
 class RenderTreeUpdater::ElementState {
@@ -40,6 +41,7 @@ public:
 
 private:
     static void updateTableCell(const Element&, RenderTableCell&);
+    static void updateTableCol(const Element&, RenderTableCol&);
 };
 
 } // namespace WebCore

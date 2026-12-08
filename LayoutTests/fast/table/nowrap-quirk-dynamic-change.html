@@ -1,0 +1,20 @@
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<style>
+table { border-collapse: collapse; width: 10px; }
+td { padding: 0; }
+</style>
+<table><tr><td id="cell" style="width: 100px"><span style="display: inline-block; width: 10px"></span> <span style="display: inline-block; width: 10px"></span></td><td></td></tr></table>
+<script>
+const cell = document.getElementById("cell");
+
+test(() => {
+    assert_equals(document.compatMode, "BackCompat");
+    document.body.offsetWidth;
+    const widthWithoutNowrap = cell.offsetWidth;
+    cell.noWrap = true;
+    assert_equals(cell.offsetWidth, 100);
+    cell.noWrap = false;
+    assert_equals(cell.offsetWidth, widthWithoutNowrap);
+}, "In quirks mode, a fixed width on a nowrap cell is its minimum width, and toggling nowrap updates layout");
+</script>

@@ -114,7 +114,7 @@ void HTMLTableCellElement::attributeChanged(const QualifiedName& name, const Ato
 {
     HTMLTablePartElement::attributeChanged(name, oldValue, newValue, attributeModificationReason);
 
-    if (name == rowspanAttr || name == colspanAttr)
+    if (name == rowspanAttr || name == colspanAttr || name == nowrapAttr)
         invalidateRendererState();
 }
 

@@ -26,8 +26,11 @@
 #include "config.h"
 #include "RenderTreeUpdaterElementState.h"
 
+#include "HTMLNames.h"
 #include "HTMLTableCellElement.h"
+#include "HTMLTableColElement.h"
 #include "RenderTableCell.h"
+#include "RenderTableCol.h"
 
 #if ENABLE(MATHML)
 #include "MathMLElement.h"
@@ -37,14 +40,21 @@ namespace WebCore {
 
 void RenderTreeUpdater::ElementState::update(const Element& element, RenderElement& renderer)
 {
-    if (CheckedPtr tableCell = dynamicDowncast<RenderTableCell>(renderer))
+    if (CheckedPtr tableCell = dynamicDowncast<RenderTableCell>(renderer)) {
         updateTableCell(element, *tableCell);
+        return;
+    }
+    if (CheckedPtr tableCol = dynamicDowncast<RenderTableCol>(renderer)) {
+        updateTableCol(element, *tableCol);
+        return;
+    }
 }
 
 void RenderTreeUpdater::ElementState::updateTableCell(const Element& element, RenderTableCell& tableCell)
 {
     if (RefPtr cellElement = dynamicDowncast<HTMLTableCellElement>(element)) {
         tableCell.setSpans(cellElement->colSpan(), cellElement->rowSpan());
+        tableCell.setHasNowrapAttribute(cellElement->hasAttributeWithoutSynchronization(HTMLNames::nowrapAttr));
         return;
     }
 #if ENABLE(MATHML)
@@ -53,6 +63,12 @@ void RenderTreeUpdater::ElementState::updateTableCell(const Element& element, Re
         return;
     }
 #endif
+}
+
+void RenderTreeUpdater::ElementState::updateTableCol(const Element& element, RenderTableCol& tableCol)
+{
+    RefPtr colElement = dynamicDowncast<HTMLTableColElement>(element);
+    tableCol.setSpan(colElement ? colElement->span() : 1);
 }
 
 } // namespace WebCore

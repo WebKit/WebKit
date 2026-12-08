@@ -134,6 +134,17 @@ void RenderTableCell::setSpans(unsigned colSpan, unsigned rowSpan)
         section->setNeedsCellRecalc();
 }
 
+void RenderTableCell::setHasNowrapAttribute(bool hasNowrapAttribute)
+{
+    if (m_hasNowrapAttribute == hasNowrapAttribute)
+        return;
+    m_hasNowrapAttribute = hasNowrapAttribute;
+
+    if (!parent())
+        return;
+    setNeedsLayoutAndInvalidateContentLogicalWidths();
+}
+
 Style::PreferredSize RenderTableCell::logicalWidthFromColumns(RenderTableCol* firstColForThisCell, const Style::PreferredSize& widthFromStyle) const
 {
     ASSERT(firstColForThisCell && firstColForThisCell == table()->colElement(col()));
@@ -192,7 +203,7 @@ void RenderTableCell::constrainIntrinsicLogicalWidthContributionsByMinMax(Layout
 {
     RenderBlockFlow::constrainIntrinsicLogicalWidthContributionsByMinMax(minContentLogicalWidthContribution, maxContentLogicalWidthContribution);
 
-    if (!element() || !document().inQuirksMode() || !element()->hasAttributeWithoutSynchronization(nowrapAttr))
+    if (!m_hasNowrapAttribute || !document().inQuirksMode())
         return;
 
     auto [ logicalWidth, usedZoom ] = styleOrColLogicalWidth();

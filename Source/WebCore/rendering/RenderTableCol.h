@@ -32,10 +32,12 @@ namespace WebCore {
 
 class RenderTable;
 class RenderTableCell;
+class RenderTreeUpdater;
 
 class RenderTableCol final : public RenderBox {
     WTF_MAKE_TZONE_ALLOCATED(RenderTableCol);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(RenderTableCol);
+    friend class RenderTreeUpdater;
 public:
     RenderTableCol(Element&, UniqueRef<Style::ComputedStyle>&&);
     RenderTableCol(Document&, UniqueRef<Style::ComputedStyle>&&);
@@ -44,7 +46,6 @@ public:
     NODELETE void clearContentLogicalWidthsInvalidation();
 
     unsigned span() const { return m_span; }
-    void setSpan(unsigned span) { m_span = span; }
 
     bool isTableColumnGroupWithColumnChildren() const { return firstChild(); }
     bool isTableColumn() const { return style().display() == Style::DisplayType::TableColumn; }
@@ -66,9 +67,10 @@ public:
     LayoutUnit offsetTop() const override;
     LayoutUnit offsetWidth() const override;
     LayoutUnit offsetHeight() const override;
-    void updateFromElement() override;
 
 private:
+    void setSpan(unsigned);
+
     ASCIILiteral renderName() const override { return "RenderTableCol"_s; }
     std::pair<LayoutUnit, LayoutUnit> computeIntrinsicLogicalWidthContributions() override { ASSERT_NOT_REACHED(); return { }; }
     std::pair<LayoutUnit, LayoutUnit> computeIntrinsicLogicalWidths() const override { ASSERT_NOT_REACHED(); return { }; }

@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<style>
+table { border-collapse: collapse; table-layout: fixed; width: 300px; }
+td { padding: 0; height: 20px; }
+</style>
+<table>
+    <colgroup><col id="col" style="width: 200px"><col></colgroup>
+    <tr><td id="a"></td><td id="b"></td><td id="c"></td></tr>
+</table>
+<script>
+const col = document.getElementById("col");
+const a = document.getElementById("a");
+const b = document.getElementById("b");
+
+test(() => {
+    document.body.offsetWidth;
+    assert_equals(a.offsetWidth, 200);
+    col.span = 2;
+    assert_equals(a.offsetWidth, 200);
+    assert_equals(b.offsetWidth, 200);
+    col.span = 1;
+    assert_equals(b.offsetWidth, 50);
+}, "col span change is visible to synchronous geometry queries");
+
+test(() => {
+    col.style.display = "none";
+    document.body.offsetWidth;
+    col.span = 2;
+    col.style.display = "";
+    assert_equals(b.offsetWidth, 200);
+    col.span = 1;
+}, "col span set while the col has no renderer applies when the renderer is created");
+
+test(() => {
+    col.setAttribute("width", "100");
+    col.style.width = "";
+    assert_equals(a.offsetWidth, 100);
+    col.setAttribute("width", "150");
+    assert_equals(a.offsetWidth, 150);
+}, "col width attribute change");
+</script>

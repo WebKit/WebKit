@@ -1,0 +1,3 @@
+
+PASS In quirks mode, a fixed width on a nowrap cell is its minimum width, and toggling nowrap updates layout
+

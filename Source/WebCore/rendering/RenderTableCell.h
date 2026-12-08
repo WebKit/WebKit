@@ -146,6 +146,7 @@ protected:
 private:
     // A rowspan of 0 spans the rest of the section.
     void setSpans(unsigned colSpan, unsigned rowSpan);
+    void setHasNowrapAttribute(bool);
 
     void styleDidChange(Style::Difference, const Style::ComputedStyle* oldStyle) override;
     std::pair<LayoutUnit, LayoutUnit> computeIntrinsicLogicalWidthContributions() override;
@@ -210,6 +211,7 @@ private:
 
     unsigned m_column : 25 { unsetColumnIndex };
     bool m_cellWidthChanged : 1 { false };
+    bool m_hasNowrapAttribute : 1 { false };
     mutable bool m_hasEmptyCollapsedBeforeBorder : 1 { false };
     mutable bool m_hasEmptyCollapsedAfterBorder : 1 { false };
     mutable bool m_hasEmptyCollapsedStartBorder : 1 { false };
