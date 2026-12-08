@@ -35,6 +35,7 @@
 #include "TextUtil.h"
 #include <ranges>
 #include <wtf/TZoneMallocInlines.h>
+#include <wtf/unicode/CharacterNames.h>
 
 namespace WebCore::Layout {
 
@@ -116,7 +117,8 @@ InlineLayoutUnit Line::handleTrailingTrimmableContent(TrailingContentAction trai
     if (m_trimmableTrailingContent.isEmpty() || m_runs.isEmpty())
         return { };
 
-    if (trailingTrimmableContentAction == TrailingContentAction::Preserve) {
+    // line-break: after-white-space preserves trailing whitespace, but not trailing U+1680 OGHAM SPACE MARKs.
+    if (trailingTrimmableContentAction == TrailingContentAction::Preserve && m_trimmableTrailingContent.isTrailingRunFullyTrimmable()) {
         m_trimmableTrailingContent.reset();
         return { };
     }
@@ -477,6 +479,10 @@ void Line::appendText(const InlineTextItem& inlineTextItem, const Style::Compute
             m_trimmableTrailingContent.addFullyTrimmableContent(lastRunIndex, trimmableContentOffset, trimmableWidth);
             return true;
         }
+        if (inlineTextItem.hasTrimmableTrailingOghamSpaceMark()) {
+            m_trimmableTrailingContent.addOghamSpaceMarks(inlineTextItem, lastRunIndex, logicalWidth, style.fontCascade());
+            return false;
+        }
         m_trimmableTrailingContent.reset();
         return false;
     };
@@ -563,6 +569,10 @@ void Line::appendTextFast(const InlineTextItem& inlineTextItem, const Style::Com
             auto trimmableContentOffset = (contentLogicalWidth() - oldContentLogicalWidth) - trimmableWidth;
             m_trimmableTrailingContent.addFullyTrimmableContent(m_runs.size() - 1, trimmableContentOffset, trimmableWidth);
             return true;
+        }
+        if (inlineTextItem.hasTrimmableTrailingOghamSpaceMark()) {
+            m_trimmableTrailingContent.addOghamSpaceMarks(inlineTextItem, m_runs.size() - 1, logicalWidth, style.fontCascade());
+            return false;
         }
         m_trimmableTrailingContent.reset();
         return false;
@@ -687,6 +697,18 @@ bool Line::appendTrailingInlineItemAsTrailingRun(RunList& runs, InlineLayoutUnit
 
 bool Line::restoreTrimmedTrailingWhitespace(InlineLayoutUnit trimmedTrailingWhitespaceWidth, RunList& runs, InlineItemRange inlineItemRange, const InlineItemList& inlineItems)
 {
+    auto hasTrimmedOghamSpaceMark = [&] {
+        for (auto index = std::min(inlineItemRange.endIndex(), inlineItems.size()); index-- > inlineItemRange.startIndex();) {
+            auto* inlineTextItem = dynamicDowncast<InlineTextItem>(inlineItems[index]);
+            if (!inlineTextItem || inlineTextItem->isFullyTrimmable())
+                continue;
+            return inlineTextItem->hasTrimmableTrailingOghamSpaceMark();
+        }
+        return false;
+    };
+    if (hasTrimmedOghamSpaceMark())
+        return false;
+
     auto restore = [&](auto& trailingRun) {
         ASSERT(trailingRun.isText());
         CheckedRef layoutBox = downcast<InlineTextBox>(trailingRun.layoutBox());
@@ -756,7 +778,7 @@ void Line::TrimmableTrailingContent::addFullyTrimmableContent(size_t runIndex, I
 {
     // Any subsequent trimmable whitespace should collapse to zero advanced width and ignored at ::appendText()
     ASSERT(!m_hasFullyTrimmableContent);
-    m_fullyTrimmableWidth = trimmableContentOffset + trimmableWidth;
+    m_fullyTrimmableWidth += trimmableContentOffset + trimmableWidth;
     m_trimmableContentOffset = trimmableContentOffset;
     // Note that just because the trimmable width is 0 (font-size: 0px), it does not mean we don't have a trimmable trailing content.
     m_hasFullyTrimmableContent = true;
@@ -774,6 +796,28 @@ void Line::TrimmableTrailingContent::addPartiallyTrimmableContent(size_t runInde
     m_firstTrimmableRunIndex = runIndex;
 }
 
+void Line::TrimmableTrailingContent::addOghamSpaceMarks(const InlineTextItem& inlineTextItem, size_t runIndex, InlineLayoutUnit logicalWidth, const FontCascade& fontCascade)
+{
+    // "A sequence of collapsible spaces at the end of a line is removed, as well as any trailing U+1680 OGHAM SPACE MARK whose white-space property is normal, nowrap, or pre-line."
+    // https://drafts.csswg.org/css-text-3/#white-space-phase-2
+    ASSERT(inlineTextItem.hasTrimmableTrailingOghamSpaceMark());
+    auto& content = inlineTextItem.inlineTextBox().content();
+    size_t length = 1;
+    while (length < inlineTextItem.length() && content[inlineTextItem.end() - length - 1] == oghamSpaceMark)
+        ++length;
+    auto isOghamSpaceMarkOnly = length == inlineTextItem.length();
+    // Only more U+1680s continue the trailing ones (e.g. text&#x1680;<span>&#x1680;</span>).
+    if (!isOghamSpaceMarkOnly || !m_oghamSpaceMarkLengthInFirstRun || m_hasFullyTrimmableContent)
+        reset();
+    auto width = isOghamSpaceMarkOnly ? logicalWidth : TextUtil::width(inlineTextItem, fontCascade, inlineTextItem.end() - length, inlineTextItem.end(), { }, TextUtil::UseTrailingWhitespaceMeasuringOptimization::No);
+    m_firstTrimmableRunIndex = m_firstTrimmableRunIndex.value_or(runIndex);
+    if (runIndex == *m_firstTrimmableRunIndex) {
+        m_oghamSpaceMarkLengthInFirstRun += length;
+        m_oghamSpaceMarkWidthInFirstRun += width;
+    }
+    m_fullyTrimmableWidth += width;
+}
+
 InlineLayoutUnit Line::TrimmableTrailingContent::remove(bool isFirstFormattedLine)
 {
     // Remove trimmable trailing content and move all the subsequent trailing runs.
@@ -781,34 +825,34 @@ InlineLayoutUnit Line::TrimmableTrailingContent::remove(bool isFirstFormattedLin
     // [trailing whitespace][inline box end][inline box start][inline box end]
     // Trim the whitespace run and move the trailing inline box runs to the logical left.
     ASSERT(!isEmpty());
-    auto& trimmableRun = m_runs[*m_firstTrimmableRunIndex];
-    ASSERT(trimmableRun.isText());
-
-    auto trimmedWidth = m_trimmableContentOffset;
-    if (m_hasFullyTrimmableContent) {
-        CheckedRef trimmableRunLayoutBox = trimmableRun.layoutBox();
-        CheckedRef style = isFirstFormattedLine ? trimmableRunLayoutBox->firstLineStyle() : trimmableRunLayoutBox->style();
-        trimmedWidth += trimmableRun.removeTrailingWhitespace(style);
-    }
-    if (m_partiallyTrimmableWidth) {
-        trimmableRun.shrinkHorizontally(m_partiallyTrimmableWidth);
-        trimmedWidth += m_partiallyTrimmableWidth;
-    }
-
-    // When the trimmable run is followed by some non-content runs, we need to adjust their horizontal positions.
-    // e.g. <div>text is followed by trimmable content    <span> </span></div>
-    // When the [text...] run is trimmed (trailing whitespace is removed), both "<span>" and "</span>" runs
-    // need to be moved horizontally to catch up with the [text...] run. Note that the whitespace inside the <span> does
-    // not produce a run since in ::appendText() we see it as a fully trimmable run.
-    for (auto index = *m_firstTrimmableRunIndex + 1; index < m_runs.size(); ++index) {
+    auto trimmedWidth = InlineLayoutUnit { };
+    for (auto index = *m_firstTrimmableRunIndex; index < m_runs.size(); ++index) {
         auto& run = m_runs[index];
-        ASSERT(run.isWordBreakOpportunity() || run.isLineSpanningInlineBoxStart() || run.isInlineBoxStart() || run.isInlineBoxEnd() || run.isLineBreak() || run.isOutOfFlow());
         run.moveHorizontally(-trimmedWidth);
+        if (!run.isText()) {
+            ASSERT(run.isWordBreakOpportunity() || run.isLineSpanningInlineBoxStart() || run.isInlineBoxStart() || run.isInlineBoxEnd() || run.isLineBreak() || run.isOutOfFlow());
+            continue;
+        }
+        if (m_hasFullyTrimmableContent && run.hasTrailingWhitespace()) {
+            CheckedRef layoutBox = run.layoutBox();
+            CheckedRef style = isFirstFormattedLine ? layoutBox->firstLineStyle() : layoutBox->style();
+            trimmedWidth += m_trimmableContentOffset + run.removeTrailingWhitespace(style);
+        }
+        auto isFirstTrimmableRun = index == *m_firstTrimmableRunIndex;
+        if (isFirstTrimmableRun && m_partiallyTrimmableWidth) {
+            run.shrinkHorizontally(m_partiallyTrimmableWidth);
+            trimmedWidth += m_partiallyTrimmableWidth;
+        }
+        auto oghamSpaceMarkLength = isFirstTrimmableRun ? m_oghamSpaceMarkLengthInFirstRun : run.textContent().length;
+        auto oghamSpaceMarkWidth = isFirstTrimmableRun ? m_oghamSpaceMarkWidthInFirstRun : run.logicalWidth();
+        run.m_textContent.length -= oghamSpaceMarkLength;
+        run.shrinkHorizontally(oghamSpaceMarkWidth);
+        trimmedWidth += oghamSpaceMarkWidth;
     }
-    if (!trimmableRun.textContent().length) {
-        // This trimmable run is fully collapsed now (e.g. <div><img>    <span></span></div>).
-        // We don't need to keep it around anymore.
-        m_runs.removeAt(*m_firstTrimmableRunIndex);
+    // Fully trimmed runs are not needed anymore (e.g. <div><img>    <span></span></div>).
+    for (auto index = m_runs.size(); index-- > *m_firstTrimmableRunIndex;) {
+        if (m_runs[index].isText() && !m_runs[index].textContent().length)
+            m_runs.removeAt(index);
     }
     reset();
     return trimmedWidth;

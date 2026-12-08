@@ -49,6 +49,7 @@ public:
     bool isWordSeparator() const { return m_isWordSeparator; }
     NODELETE bool isZeroWidthSpaceSeparator() const;
     NODELETE bool isQuirkNonBreakingSpace() const;
+    NODELETE bool hasTrimmableTrailingOghamSpaceMark() const;
     NODELETE bool isFullyTrimmable() const;
     bool hasTrailingSoftHyphen() const { return m_hasTrailingSoftHyphen; }
     std::optional<InlineLayoutUnit> width() const { return m_hasWidth ? std::make_optional(m_width) : std::optional<InlineLayoutUnit> { }; }

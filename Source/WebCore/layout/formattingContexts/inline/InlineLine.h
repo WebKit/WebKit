@@ -123,6 +123,7 @@ private:
 
         NODELETE void addFullyTrimmableContent(size_t runIndex, InlineLayoutUnit trimmableContentOffset, InlineLayoutUnit trimmableWidth);
         NODELETE void addPartiallyTrimmableContent(size_t runIndex, InlineLayoutUnit trimmableWidth);
+        void addOghamSpaceMarks(const InlineTextItem&, size_t runIndex, InlineLayoutUnit logicalWidth, const FontCascade&);
         InlineLayoutUnit remove(bool isFirstFormattedLine);
         InlineLayoutUnit removePartiallyTrimmableContent(bool isFirstFormattedLine);
 
@@ -140,6 +141,10 @@ private:
         InlineLayoutUnit m_trimmableContentOffset { 0 };
         InlineLayoutUnit m_fullyTrimmableWidth { 0 };
         InlineLayoutUnit m_partiallyTrimmableWidth { 0 };
+        // Trailing U+1680 OGHAM SPACE MARKs come before any trailing whitespace. They may continue into the runs of nested inline boxes,
+        // but only the first trimmable run has content in front of them.
+        size_t m_oghamSpaceMarkLengthInFirstRun { 0 };
+        InlineLayoutUnit m_oghamSpaceMarkWidthInFirstRun { 0 };
     };
 
     struct HangingContent {
@@ -210,6 +215,8 @@ inline void Line::TrimmableTrailingContent::reset()
     m_fullyTrimmableWidth = { };
     m_partiallyTrimmableWidth = { };
     m_trimmableContentOffset = { };
+    m_oghamSpaceMarkLengthInFirstRun = { };
+    m_oghamSpaceMarkWidthInFirstRun = { };
 }
 
 inline void Line::HangingContent::setTrailingPunctuation(InlineLayoutUnit logicalWidth)

@@ -55,7 +55,7 @@ static bool isContentEligibleForNonLineBuilderMaximumWidth(const ElementBox& roo
         return false;
 
     auto* inlineTextItem = dynamicDowncast<InlineTextItem>(inlineItemList[0]);
-    return inlineTextItem && !inlineTextItem->isWhitespace();
+    return inlineTextItem && !inlineTextItem->isWhitespace() && !inlineTextItem->hasTrimmableTrailingOghamSpaceMark();
 }
 
 NODELETE static bool isSubtreeEligibleForNonLineBuilderMinimumWidth(const ElementBox& root)

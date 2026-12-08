@@ -90,6 +90,7 @@
 #include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/MakeString.h>
+#include <wtf/text/StringBuilder.h>
 
 namespace WebCore {
 
@@ -1075,7 +1076,10 @@ void CompositeEditCommand::deleteInsignificantText(Text& textNode, unsigned star
         if (start >= length || end > length)
             return;
 
-        unsigned removed = 0;
+        auto data = StringView { textNode.data() };
+        CheckedRef style = textRenderer->style();
+        StringBuilder significantText;
+        auto significantTextEnd = start;
         InlineIterator::TextBoxIterator previousRun;
 
         // This loop structure works to process all gaps preceding a box,
@@ -1089,19 +1093,24 @@ void CompositeEditCommand::deleteInsignificantText(Text& textNode, unsigned star
             bool indicesIntersect = start <= gapEnd && end >= gapStart;
             int gapLength = gapEnd - gapStart;
             if (indicesIntersect && gapLength > 0) {
-                gapStart = std::max(gapStart, start);
-                gapEnd = std::min(gapEnd, end);
-                if (string.isNull())
-                    string = textNode.data().substring(start, end - start);
-                // Remove text in the gap.
-                string = makeStringByRemoving(string, gapStart - start - removed, gapLength);
-                removed += gapLength;
+                // Remove the collapsed whitespace in the gap. Line layout also trims a trailing U+1680 OGHAM SPACE MARK, which is content.
+                for (auto offset = std::max(gapStart, start); offset < std::min(gapEnd, end); ++offset) {
+                    if (!style->isCollapsibleWhiteSpace(data[offset]))
+                        continue;
+                    significantText.append(data.substring(significantTextEnd, offset - significantTextEnd));
+                    significantTextEnd = offset + 1;
+                }
             }
 
             previousRun = run;
             if (run)
                 run = InlineIterator::nextTextBoxInLogicalOrder(run, orderCache);
         }
+
+        if (significantTextEnd == start)
+            return;
+        significantText.append(data.substring(significantTextEnd, end - significantTextEnd));
+        string = significantText.toString();
     };
     determineRemovalMode();
 
