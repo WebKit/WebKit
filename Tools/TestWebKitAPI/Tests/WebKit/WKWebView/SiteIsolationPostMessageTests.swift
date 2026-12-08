@@ -21,6 +21,7 @@
 // ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
 // THE POSSIBILITY OF SUCH DAMAGE.
 
+import Foundation
 private import TestWebKitAPILibrary
 import Testing
 import WebKit
@@ -28,11 +29,36 @@ import WebKit
 import struct Foundation.URL
 import struct Swift.String
 
+@MainActor
+private final class HostPageSchemeHandler: NSObject, WKURLSchemeHandler {
+    private let pagesByLowercasedHost: [String: String]
+
+    init(pagesByLowercasedHost: [String: String]) {
+        self.pagesByLowercasedHost = pagesByLowercasedHost
+    }
+
+    func webView(_ webView: WKWebView, start urlSchemeTask: any WKURLSchemeTask) {
+        guard let url = urlSchemeTask.request.url,
+            let page = pagesByLowercasedHost[url.host(percentEncoded: false)?.lowercased() ?? ""]
+        else {
+            urlSchemeTask.didFailWithError(URLError(.fileDoesNotExist))
+            return
+        }
+
+        urlSchemeTask.didReceive(URLResponse(url: url, mimeType: "text/html", expectedContentLength: -1, textEncodingName: "utf-8"))
+        urlSchemeTask.didReceive(Data(page.utf8))
+        urlSchemeTask.didFinish()
+    }
+
+    func webView(_ webView: WKWebView, stop urlSchemeTask: any WKURLSchemeTask) {}
+}
+
 // With site isolation, a cross-site iframe is hosted in another process, so window.postMessage() and MessagePort
 // messages between it and its parent go through the UI process. These tests check that such messages, and the ports
 // they transfer, arrive in order and respect the target origin.
 
 @MainActor
+@Suite(.timeLimit(.minutes(1)))
 struct SiteIsolationPostMessageTests {
     private static let pageWithChildFrameTrees: FrameTreesInProcesses = [
         .local("https://example.com", children: [.remote]),
@@ -252,5 +278,33 @@ struct SiteIsolationPostMessageTests {
 
             #expect(await webView.frameTreesInProcesses() == Self.pageWithChildFrameTrees)
         }
+    }
+
+    @Test(arguments: ["MixedCase", "lowercase"])
+    func messageFromCrossSiteIframeIsDelivered(iframeHost: String) async throws {
+        let handler = HostPageSchemeHandler(pagesByLowercasedHost: [
+            "parent": """
+            <script>addEventListener('message', event => alert(event.data + ' ' + event.origin))</script>
+            <iframe src='customscheme://\(iframeHost)/'></iframe>
+            """,
+            iframeHost.lowercased(): "<script>parent.postMessage('hello', '*')</script>",
+        ])
+        let configuration = WKWebViewConfiguration()
+        configuration.setURLSchemeHandler(handler, forURLScheme: "customscheme")
+        let (webView, navigationDelegate) = siteIsolatedWebViewAndDelegate(configuration: configuration)
+        let alerts = AlertRecorder()
+        webView.uiDelegate = alerts
+
+        webView.load(URLRequest(url: try #require(URL(string: "customscheme://parent/"))))
+        try await navigationDelegate.waitForDidFinishNavigation()
+
+        let iframeOrigin = "customscheme://\(iframeHost.lowercased())"
+        #expect(try await alerts.nextAlert() == "hello \(iframeOrigin)")
+        #expect(
+            await webView.frameTreesInProcesses() == [
+                .local("customscheme://parent", children: [.remote]),
+                .remote(children: [.local(iframeOrigin)]),
+            ]
+        )
     }
 }

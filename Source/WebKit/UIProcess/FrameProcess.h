@@ -55,6 +55,8 @@ public:
     const WebCore::Site& sharedProcessMainFrameSite() const LIFETIME_BOUND { ASSERT(!m_site); return m_mainFrameSite; }
     bool isArchiveProcess() const { return m_isArchiveProcess; }
 
+    bool isAllowedToClaimOrigin(const WebCore::SecurityOriginData&) const;
+
     NODELETE BrowsingContextGroup* browsingContextGroup() const;
 
     void incrementFrameCount() { m_frameCount++; }
