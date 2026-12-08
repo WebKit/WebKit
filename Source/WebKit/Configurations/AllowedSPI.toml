@@ -322,6 +322,17 @@ selectors = [
 ]
 requires = ["HAVE_UIKIT_SCROLLBAR_COLOR_SPI"]
 
+# Keyboard-owned scenes that host in-process custom input views don't post
+# lifecycle notifications, so we follow the scene they are presented on behalf of.
+[[temporary-usage]]
+request = "rdar://191437812"
+cleanup = "rdar://194533557"
+classes = ["_UIKeyboardInputScene"]
+selectors = [
+    { name = "_targetScene", class = "_UIKeyboardInputScene" },
+]
+requires = ["HAVE_UIKIT_KEYBOARD_INPUT_SCENE"]
+
 [[temporary-usage]]
 request = "rdar://165789536"
 cleanup = "rdar://165842824"
