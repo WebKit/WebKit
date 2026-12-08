@@ -322,6 +322,8 @@ struct AppHighlight;
 struct ApplePayAMSUIRequest;
 struct ApplicationManifest;
 struct AriaNotifyData;
+struct AttachmentIcon;
+struct AttachmentIconRequest;
 struct AttributedString;
 struct BackForwardItemIdentifierType;
 struct BackForwardFrameItemIdentifierType;
@@ -3017,7 +3019,7 @@ public:
 #endif
 
 #if ENABLE(ATTACHMENT_ELEMENT) && PLATFORM(MAC)
-    std::optional<WebCore::ShareableBitmapHandle> iconForDirectory(NSFileWrapper *, const WebCore::FloatSize&);
+    RefPtr<WebCore::NativeImage> iconForDirectory(NSFileWrapper *, const WebCore::FloatSize&);
 #endif
 
 #if ENABLE(NOTIFICATIONS)
@@ -3960,9 +3962,9 @@ private:
     void writePromisedAttachmentToPasteboard(IPC::Connection&, WebCore::PromisedAttachmentInfo&&, const String& authorizationToken);
 #endif
 
-    void requestAttachmentIcon(IPC::Connection&, const String& identifier, const String& type, const String& fileExtension, const String& title, const WebCore::FloatSize&, CompletionHandler<void(std::optional<WebCore::ShareableBitmapHandle>&&, const WebCore::FloatSize&)>&&);
+    void requestAttachmentIcon(IPC::Connection&, const WebCore::AttachmentIconRequest&, CompletionHandler<void(WebCore::AttachmentIcon&&)>&&);
 
-    void iconForAttachment(const String& fileExtension, const String& contentType, const String& title, const WebCore::FloatSize&, CompletionHandler<void(std::optional<WebCore::ShareableBitmapHandle>&&, const WebCore::FloatSize&)>&&);
+    void iconForAttachment(const WebCore::AttachmentIconRequest&, CompletionHandler<void(WebCore::AttachmentIcon&&)>&&);
 #endif
 
     void continueNavigationInNewProcess(API::Navigation&, WebFrameProxy&, RefPtr<SuspendedPageProxy>&&, BrowsingContextGroup&, Ref<WebProcessProxy>&&, ProcessSwapRequestedByClient, WebCore::ShouldTreatAsContinuingLoad, std::optional<NetworkResourceLoadIdentifier> existingNetworkResourceLoadIdentifierToResume, LoadedWebArchive, WebCore::NavigationUpgradeToHTTPSBehavior, WebsiteDataStore* replacedDataStoreForWebArchiveLoad, MonotonicTime originalNavigationStartTime, const std::optional<InheritedSite>& backForwardInheritedSite);

@@ -7137,6 +7137,7 @@
 		E5F06AF324D4AAE400BBC4F8 /* DateTimeFieldElements.h in Headers */ = {isa = PBXBuildFile; fileRef = E5F06AF124D4AAE400BBC4F8 /* DateTimeFieldElements.h */; };
 		E5F06AF724D4BB5600BBC4F8 /* DateTimeEditElement.h in Headers */ = {isa = PBXBuildFile; fileRef = E5F06AF524D4BB5600BBC4F8 /* DateTimeEditElement.h */; };
 		E5F67D962B65CDBE00CC30DE /* AttachmentAssociatedElement.h in Headers */ = {isa = PBXBuildFile; fileRef = E5F67D932B65CC2400CC30DE /* AttachmentAssociatedElement.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		343B8567CB03E494206FC79A /* AttachmentIcon.h in Headers */ = {isa = PBXBuildFile; fileRef = 3156431C33ACFC9D7F41FE2C /* AttachmentIcon.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		E6F93CF6265A334D32D41777 /* FrameCSSAgent.h in Headers */ = {isa = PBXBuildFile; fileRef = 7C0F6A57EB56935552649019 /* FrameCSSAgent.h */; };
 		E71467B324ABAEF200FB2F50 /* AudioNodeOptions.h in Headers */ = {isa = PBXBuildFile; fileRef = E71467B124ABAEF100FB2F50 /* AudioNodeOptions.h */; };
 		E71467B624ABAF1D00FB2F50 /* PannerOptions.h in Headers */ = {isa = PBXBuildFile; fileRef = E71467B524ABAF1D00FB2F50 /* PannerOptions.h */; };
@@ -23410,6 +23411,7 @@
 		E5F06AF524D4BB5600BBC4F8 /* DateTimeEditElement.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = DateTimeEditElement.h; sourceTree = "<group>"; };
 		E5F06AF624D4BB5600BBC4F8 /* DateTimeEditElement.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = DateTimeEditElement.cpp; sourceTree = "<group>"; };
 		E5F67D932B65CC2400CC30DE /* AttachmentAssociatedElement.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = AttachmentAssociatedElement.h; sourceTree = "<group>"; };
+		3156431C33ACFC9D7F41FE2C /* AttachmentIcon.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = AttachmentIcon.h; sourceTree = "<group>"; };
 		E5F67D942B65CC8F00CC30DE /* AttachmentAssociatedElement.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = AttachmentAssociatedElement.cpp; sourceTree = "<group>"; };
 		E6C0584B3F242E1D1673E792 /* UnifiedSource70-header-RenderStyleGetters.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = "UnifiedSource70-header-RenderStyleGetters.cpp"; sourceTree = "<group>"; };
 		E71467B124ABAEF100FB2F50 /* AudioNodeOptions.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = AudioNodeOptions.h; sourceTree = "<group>"; };
@@ -33583,6 +33585,7 @@
 				A982C9E0C49ACF9F9917C84A /* ApplyImageDevicePixelRatio.h */,
 				E5F67D942B65CC8F00CC30DE /* AttachmentAssociatedElement.cpp */,
 				E5F67D932B65CC2400CC30DE /* AttachmentAssociatedElement.h */,
+				3156431C33ACFC9D7F41FE2C /* AttachmentIcon.h */,
 				A5F6E16C132ED46E008EDAE3 /* Autocapitalize.cpp */,
 				A501920C132EBF2E008BFE55 /* Autocapitalize.h */,
 				A5A7AA42132F0ECC00D3A3C2 /* AutocapitalizeTypes.h */,
@@ -44898,6 +44901,7 @@
 				0FFD4D6118651FA300512F6E /* AsyncScrollingCoordinator.h in Headers */,
 				E5F67D962B65CDBE00CC30DE /* AttachmentAssociatedElement.h in Headers */,
 				E36D701F27B7200C006531B7 /* AttachmentElementClient.h in Headers */,
+				343B8567CB03E494206FC79A /* AttachmentIcon.h in Headers */,
 				57D135252294A33C00827401 /* AttestationConveyancePreference.h in Headers */,
 				A8C4A80D09D563270003AC8D /* Attr.h in Headers */,
 				A8C4A80B09D563270003AC8D /* Attribute.h in Headers */,

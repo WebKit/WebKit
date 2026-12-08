@@ -28,6 +28,9 @@
 #if ENABLE(ATTACHMENT_ELEMENT)
 
 #include "AttachmentElementClient.h"
+#include "AttachmentIcon.h"
+#include <wtf/CompletionHandler.h>
+#include <wtf/MainThread.h>
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
@@ -38,7 +41,12 @@ public:
     EmptyAttachmentElementClient() = default;
 
 private:
-    void requestAttachmentIcon(const String&, const FloatSize&) final { }
+    void requestAttachmentIcon(AttachmentIconRequest&&, CompletionHandler<void(AttachmentIcon&&)>&& completionHandler) final
+    {
+        callOnMainThread([completionHandler = WTF::move(completionHandler)] mutable {
+            completionHandler({ });
+        });
+    }
 };
 
 } // namespace WebCore

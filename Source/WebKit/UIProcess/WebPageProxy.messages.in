@@ -577,7 +577,7 @@ messages -> WebPageProxy {
 #if PLATFORM(IOS_FAMILY)
     [EnabledBy=AttachmentElementEnabled] WritePromisedAttachmentToPasteboard(struct WebCore::PromisedAttachmentInfo info, String authorizationToken)
 #endif
-    [EnabledBy=AttachmentElementEnabled] RequestAttachmentIcon(String identifier, String contentType, String fileExtension, String title, WebCore::FloatSize size) -> (std::optional<WebCore::ShareableBitmapHandle> icon, WebCore::FloatSize size)
+    [EnabledBy=AttachmentElementEnabled] RequestAttachmentIcon(struct WebCore::AttachmentIconRequest request) -> (struct WebCore::AttachmentIcon icon)
 #endif
 
 #if ENABLE(SPEECH_SYNTHESIS)

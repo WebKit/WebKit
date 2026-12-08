@@ -81,10 +81,12 @@
 #import <WebCore/AXObjectCache.h>
 #import <WebCore/AppHighlight.h>
 #import <WebCore/ApplePayAMSUIRequest.h>
+#import <WebCore/AttachmentIcon.h>
 #import <WebCore/DictationAlternative.h>
 #import <WebCore/DragItem.h>
 #import <WebCore/GeometryUtilities.h>
 #import <WebCore/HighlightVisibility.h>
+#import <WebCore/ImageBuffer.h>
 #import <WebCore/LegacyWebArchive.h>
 #import <WebCore/LocalCurrentGraphicsContext.h>
 #import <WebCore/LocalFrameView.h>
@@ -674,7 +676,7 @@ void WebPageProxy::platformCloneAttachment(Ref<API::Attachment>&& fromAttachment
 }
 
 #if PLATFORM(MAC)
-static RefPtr<WebCore::ShareableBitmap> convertPlatformImageToBitmap(CocoaImage *image, const WebCore::FloatSize& fittingSize)
+static RefPtr<WebCore::NativeImage> convertPlatformImageToNativeImage(CocoaImage *image, const WebCore::FloatSize& fittingSize)
 {
     FloatSize originalThumbnailSize([image size]);
     if (originalThumbnailSize.isEmpty())
@@ -683,35 +685,28 @@ static RefPtr<WebCore::ShareableBitmap> convertPlatformImageToBitmap(CocoaImage 
     auto resultRect = roundedIntRect(largestRectWithAspectRatioInsideRect(originalThumbnailSize.aspectRatio(), { { }, fittingSize }));
     resultRect.setLocation({ });
 
-    auto bitmap = WebCore::ShareableBitmap::create({ resultRect.size() });
-    if (!bitmap)
+    RefPtr imageBuffer = ImageBuffer::create(resultRect.size(), RenderingMode::Unaccelerated, RenderingPurpose::Unspecified, 1, ColorSpace::SRGB(), PixelFormat::BGRA8);
+    if (!imageBuffer)
         return nullptr;
 
-    auto graphicsContext = bitmap->createGraphicsContext();
-    if (!graphicsContext)
-        return nullptr;
+    {
+        LocalCurrentGraphicsContext savedContext(imageBuffer->context());
+        [image drawInRect:resultRect];
+    }
 
-    LocalCurrentGraphicsContext savedContext(*graphicsContext);
-    [image drawInRect:resultRect];
-
-    return bitmap;
+    return ImageBuffer::sinkIntoNativeImage(WTF::move(imageBuffer));
 }
 #endif
 
-void WebPageProxy::iconForAttachment(const String& fileExtension, const String& contentType, const String& title, const FloatSize& fittingSize, CompletionHandler<void(std::optional<ShareableBitmap::Handle>&&, const FloatSize&)>&& completionHandler)
+void WebPageProxy::iconForAttachment(const AttachmentIconRequest& request, CompletionHandler<void(AttachmentIcon&&)>&& completionHandler)
 {
-    float scale = deviceScaleFactor();
-    WebKit::iconForAttachment(fileExtension, contentType, title, fittingSize, scale, [fittingSize, scale, completionHandler = WTF::move(completionHandler)](RetainPtr<CGImageRef>&& cgImage) mutable {
+    WebKit::iconForAttachment(request.fileExtension, request.contentType, request.title, request.size, deviceScaleFactor(), [fittingSize = request.size, completionHandler = WTF::move(completionHandler)](RetainPtr<CGImageRef>&& cgImage) mutable {
         RefPtr image = NativeImage::create(WTF::move(cgImage));
         if (!image || image->size().isEmpty())
-            return completionHandler(std::nullopt, fittingSize);
+            return completionHandler({ nullptr, fittingSize });
 
         auto size = largestRectWithAspectRatioInsideRect(FloatSize(image->size()).aspectRatio(), { { }, fittingSize }).size();
-        RefPtr bitmap = ShareableBitmap::createFromImageDraw(*image, ColorSpace::SRGB(), expandedIntSize(size.scaled(scale)), image->size());
-        if (!bitmap)
-            return completionHandler(std::nullopt, size);
-
-        completionHandler(bitmap->createHandle(), size);
+        completionHandler({ WTF::move(image), size });
     });
 }
 
@@ -1037,17 +1032,13 @@ void WebPageProxy::exitExternalPlayback()
 
 #if ENABLE(ATTACHMENT_ELEMENT) && PLATFORM(MAC)
 
-std::optional<ShareableBitmap::Handle> WebPageProxy::iconForDirectory(NSFileWrapper *fileWrapper, const FloatSize& size)
+RefPtr<NativeImage> WebPageProxy::iconForDirectory(NSFileWrapper *fileWrapper, const FloatSize& size)
 {
     RetainPtr image = [fileWrapper icon];
     if (!image)
-        return std::nullopt;
+        return nullptr;
 
-    RefPtr convertedImage = convertPlatformImageToBitmap(image.get(), size.scaled(deviceScaleFactor()));
-    if (!convertedImage)
-        return std::nullopt;
-
-    return convertedImage->createHandle();
+    return convertPlatformImageToNativeImage(image.get(), size.scaled(deviceScaleFactor()));
 }
 
 #endif

@@ -32,13 +32,14 @@
 
 namespace WebCore {
 
-class FloatSize;
+struct AttachmentIcon;
+struct AttachmentIconRequest;
 
 class AttachmentElementClient {
     WTF_MAKE_TZONE_ALLOCATED_INLINE(AttachmentElementClient);
 public:
     virtual ~AttachmentElementClient() { }
-    virtual void requestAttachmentIcon(const String& identifier, const FloatSize&) = 0;
+    virtual void requestAttachmentIcon(AttachmentIconRequest&&, CompletionHandler<void(AttachmentIcon&&)>&&) = 0;
 };
 
 } // namespace WebCore

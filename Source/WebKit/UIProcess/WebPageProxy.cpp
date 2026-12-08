@@ -225,6 +225,7 @@
 #include <WebCore/AlternativeTextClient.h>
 #include <WebCore/AppHighlight.h>
 #include <WebCore/ArchiveError.h>
+#include <WebCore/AttachmentIcon.h>
 #include <WebCore/BitmapImage.h>
 #include <WebCore/BoxExtents.h>
 #include <WebCore/CaptureDeviceManager.h>
@@ -21326,26 +21327,26 @@ static bool isValidAttachmentIconSize(const FloatSize& size)
     return isValid(size.width()) && isValid(size.height());
 }
 
-void WebPageProxy::requestAttachmentIcon(IPC::Connection& connection, const String& identifier, const String& contentType, const String& fileExtension, const String& title, const FloatSize& requestedSize, CompletionHandler<void(std::optional<ShareableBitmap::Handle>&&, const FloatSize&)>&& completionHandler)
+void WebPageProxy::requestAttachmentIcon(IPC::Connection& connection, const AttachmentIconRequest& request, CompletionHandler<void(AttachmentIcon&&)>&& completionHandler)
 {
-    MESSAGE_CHECK_COMPLETION_BASE(protect(preferences())->attachmentElementEnabled(), connection, completionHandler(std::nullopt, { }));
-    MESSAGE_CHECK_COMPLETION_BASE(isValidAttachmentIconSize(requestedSize), connection, completionHandler(std::nullopt, { }));
+    MESSAGE_CHECK_COMPLETION_BASE(protect(preferences())->attachmentElementEnabled(), connection, completionHandler({ }));
+    MESSAGE_CHECK_COMPLETION_BASE(isValidAttachmentIconSize(request.size), connection, completionHandler({ }));
 
 #if PLATFORM(MAC)
-    if (RefPtr attachment = attachmentForIdentifier(identifier); attachment && attachment->shouldUseFileWrapperIconForDirectory()) {
-        std::optional<ShareableBitmap::Handle> handle;
+    if (RefPtr attachment = attachmentForIdentifier(request.identifier); attachment && attachment->shouldUseFileWrapperIconForDirectory()) {
+        RefPtr<NativeImage> icon;
         attachment->doWithFileWrapper([&](NSFileWrapper *fileWrapper) {
-            handle = iconForDirectory(fileWrapper, requestedSize);
+            icon = iconForDirectory(fileWrapper, request.size);
         });
-        if (handle)
-            return completionHandler(WTF::move(handle), requestedSize);
+        if (icon)
+            return completionHandler({ WTF::move(icon), request.size });
     }
 #endif // PLATFORM(MAC)
 
 #if PLATFORM(COCOA)
-    iconForAttachment(fileExtension, contentType, title, requestedSize, WTF::move(completionHandler));
+    iconForAttachment(request, WTF::move(completionHandler));
 #else
-    completionHandler(std::nullopt, requestedSize);
+    completionHandler({ nullptr, request.size });
 #endif
 }
 

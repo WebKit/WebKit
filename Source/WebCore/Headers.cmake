@@ -1459,6 +1459,7 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     html/Allowlist.h
     html/AnchorElementFunctions.h
     html/AttachmentAssociatedElement.h
+    html/AttachmentIcon.h
     html/Autocapitalize.h
     html/AutocapitalizeTypes.h
     html/Autofill.h

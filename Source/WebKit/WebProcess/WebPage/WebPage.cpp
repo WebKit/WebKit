@@ -276,7 +276,6 @@
 #include <WebCore/ImageBuffer.h>
 #include <WebCore/ImageBufferParameters.h>
 #include <WebCore/ImageOverlay.h>
-#include <WebCore/ImageUtilities.h>
 #include <WebCore/InteractiveModelElementHitTestResult.h>
 #include <WebCore/JSDOMExceptionHandling.h>
 #include <WebCore/JSNode.h>
@@ -376,7 +375,6 @@
 #include <ranges>
 #include <wtf/Borrow.h>
 #include <wtf/CoroutineUtilities.h>
-#include <wtf/FileSystem.h>
 #include <wtf/ProcessID.h>
 #include <wtf/RunLoop.h>
 #include <wtf/SaturatingArithmetic.h>
@@ -10106,48 +10104,6 @@ void WebPage::updateAttachmentAttributes(const String& identifier, std::optional
         attachment->updateAssociatedElementWithData(contentType, associatedElementData.isNull() ? WebCore::SharedBuffer::create() : associatedElementData.unsafeBuffer().releaseNonNull());
     }
     callback();
-}
-
-static void updateAttachmentIcon(HTMLAttachmentElement& attachment, std::optional<ShareableBitmap::Handle>&& iconHandle, const WebCore::FloatSize& size)
-{
-    if (auto icon = iconHandle ? ShareableBitmap::create(WTF::move(*iconHandle)) : nullptr) {
-        if (attachment.isWideLayout()) {
-            if (auto imageBuffer = ImageBuffer::create(icon->size(), RenderingMode::Unaccelerated, RenderingPurpose::Unspecified, 1.0, ColorSpace::SRGB(), PixelFormat::BGRA8)) {
-                icon->paint(imageBuffer->context(), IntPoint::zero(), IntRect(IntPoint::zero(), icon->size()));
-                attachment.updateIconForWideLayout(encodeData(WTF::move(imageBuffer), "image/png"_s));
-                return;
-            }
-        } else {
-            attachment.updateIconForNarrowLayout(icon->createNativeImage(), size);
-            return;
-        }
-    }
-
-    if (attachment.isWideLayout())
-        attachment.updateIconForWideLayout({ });
-    else
-        attachment.updateIconForNarrowLayout({ }, size);
-}
-
-void WebPage::requestAttachmentIcon(const String& identifier, const WebCore::FloatSize& size)
-{
-    if (RefPtr attachment = attachmentElementWithIdentifier(identifier)) {
-        String type = attachment->attachmentType();
-        String fileExtension;
-        if (RefPtr file = attachment->file()) {
-            fileExtension = FileSystem::pathExtension(file->name()).toString();
-            if (type.isEmpty() && file->isDirectory())
-                type = "public.folder"_s;
-        }
-
-        auto requestID = attachment->willRequestIcon();
-        sendWithAsyncReply(Messages::WebPageProxy::RequestAttachmentIcon(identifier, type, fileExtension, attachment->attachmentTitle(), size), [weakAttachment = WeakPtr { *attachment }, requestID](std::optional<ShareableBitmap::Handle>&& icon, const FloatSize& size) {
-            RefPtr attachment = weakAttachment;
-            if (!attachment || !attachment->isLatestIconRequest(requestID))
-                return;
-            updateAttachmentIcon(*attachment, WTF::move(icon), size);
-        });
-    }
 }
 
 RefPtr<HTMLAttachmentElement> WebPage::attachmentElementWithIdentifier(const String& identifier) const

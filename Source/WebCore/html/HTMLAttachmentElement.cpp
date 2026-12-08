@@ -47,6 +47,7 @@
 #include "HTMLImageElement.h"
 #include "HTMLNames.h"
 #include "HTMLStyleElement.h"
+#include "ImageUtilities.h"
 #include "LocalFrame.h"
 #include "LocalizedStrings.h"
 #include "Logging.h"
@@ -64,6 +65,7 @@
 #include "UserAgentStyleSheets.h"
 #include <pal/FileSizeFormatter.h>
 #include <unicode/ubidi.h>
+#include <wtf/FileSystem.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/UUID.h>
 #include <wtf/URLParser.h>
@@ -301,7 +303,7 @@ void HTMLAttachmentElement::ensureWideLayoutShadowTree(ShadowRoot& root)
     } else
         lazyInitialize(m_imageElement, createContainedElement<HTMLImageElement>(previewArea, attachmentIconIdentifier()));
     AttachmentImageEventsListener::addToImageForAttachment(*m_imageElement, *this);
-    updateImage();
+    updateImage(m_icon);
 
     lazyInitialize(m_placeholderElement, createContainedElement<HTMLDivElement>(previewArea, attachmentPlaceholderIdentifier()));
 
@@ -977,43 +979,46 @@ void HTMLAttachmentElement::updateAssociatedElementWithData(const String& conten
     protect(associatedElement->asHTMLElement())->setAttributeWithoutSynchronization((associatedElementType == AttachmentAssociatedElementType::Source) ? HTMLNames::srcsetAttr : HTMLNames::srcAttr, AtomString { DOMURL::createObjectURL(document, Blob::create(document.ptr(), buffer->extractData(), mimeType)) });
 }
 
-void HTMLAttachmentElement::updateImage()
+bool HTMLAttachmentElement::updateImage(const AttachmentIcon& icon)
 {
     if (!m_imageElement)
-        return;
+        return true;
 
-    if (!m_iconForWideLayout.isEmpty()) {
-        dispatchEvent(Event::create(eventNames().loadeddataEvent, Event::CanBubble::No, Event::IsCancelable::No));
-        Ref document = this->document();
-        m_imageElement->setAttributeWithoutSynchronization(srcAttr, AtomString { DOMURL::createObjectURL(document, Blob::create(document.ptr(), Vector<uint8_t>(m_iconForWideLayout), "image/png"_s)) });
-        return;
+    if (!icon.icon) {
+        m_imageElement->removeAttribute(srcAttr);
+        return true;
     }
 
-    m_imageElement->removeAttribute(srcAttr);
+    auto iconData = encodeData(icon.icon, "image/png"_s);
+    if (iconData.isEmpty())
+        return false;
+
+    dispatchEvent(Event::create(eventNames().loadeddataEvent, Event::CanBubble::No, Event::IsCancelable::No));
+    Ref document = this->document();
+    m_imageElement->setAttributeWithoutSynchronization(srcAttr, AtomString { DOMURL::createObjectURL(document, Blob::create(document.ptr(), WTF::move(iconData), "image/png"_s)) });
+    return true;
 }
 
-void HTMLAttachmentElement::updateIconForNarrowLayout(const RefPtr<NativeImage>& icon, const WebCore::FloatSize& iconSize)
+void HTMLAttachmentElement::updateIcon(AttachmentIcon&& icon)
 {
-    ASSERT(!isWideLayout());
-    if (!icon) {
+    if (!icon.icon) {
         dispatchEvent(Event::create(eventNames().loadingerrorEvent, Event::CanBubble::No, Event::IsCancelable::No));
         return;
     }
-    m_icon = icon;
-    m_iconSize = iconSize;
+
+    if (isWideLayout()) {
+        if (!updateImage(icon)) {
+            dispatchEvent(Event::create(eventNames().loadingerrorEvent, Event::CanBubble::No, Event::IsCancelable::No));
+            return;
+        }
+
+        m_icon = WTF::move(icon);
+        return;
+    }
+
+    m_icon = WTF::move(icon);
     invalidateRendering();
     dispatchEvent(Event::create(eventNames().loadEvent, Event::CanBubble::No, Event::IsCancelable::No));
-}
-
-void HTMLAttachmentElement::updateIconForWideLayout(Vector<uint8_t>&& iconSrcData)
-{
-    ASSERT(isWideLayout());
-    if (iconSrcData.isEmpty()) {
-        dispatchEvent(Event::create(eventNames().loadingerrorEvent, Event::CanBubble::No, Event::IsCancelable::No));
-        return;
-    }
-    m_iconForWideLayout = WTF::move(iconSrcData);
-    updateImage();
 }
 
 void HTMLAttachmentElement::deviceScaleFactorChanged()
@@ -1046,7 +1051,7 @@ void HTMLAttachmentElement::requestWideLayoutIconIfNeeded()
 #endif
 
     dispatchEvent(Event::create(eventNames().beforeloadEvent, Event::CanBubble::No, Event::IsCancelable::No));
-    document().page()->attachmentElementClient()->requestAttachmentIcon(uniqueIdentifier(), FloatSize(attachmentIconSize, attachmentIconSize));
+    requestIcon(*document().page()->attachmentElementClient(), FloatSize(attachmentIconSize, attachmentIconSize));
 }
 
 void HTMLAttachmentElement::requestIconIfNeededWithSize(const FloatSize& size)
@@ -1061,7 +1066,34 @@ void HTMLAttachmentElement::requestIconIfNeededWithSize(const FloatSize& size)
     m_needsIconRequest = false;
 
     queueTaskToDispatchEvent(TaskSource::InternalAsyncTask, Event::create(eventNames().beforeloadEvent, Event::CanBubble::No, Event::IsCancelable::No));
-    document().page()->attachmentElementClient()->requestAttachmentIcon(uniqueIdentifier(), size);
+    requestIcon(*document().page()->attachmentElementClient(), size);
+}
+
+void HTMLAttachmentElement::requestIcon(AttachmentElementClient& client, const FloatSize& size)
+{
+    String type = attachmentType();
+    String fileExtension;
+    if (RefPtr file = m_file) {
+        fileExtension = FileSystem::pathExtension(file->name()).toString();
+        if (type.isEmpty() && file->isDirectory())
+            type = "public.folder"_s;
+    }
+
+    AttachmentIconRequest request {
+        .identifier = uniqueIdentifier(),
+        .contentType = WTF::move(type),
+        .fileExtension = WTF::move(fileExtension),
+        .title = attachmentTitle(),
+        .size = size,
+    };
+
+    auto requestID = ++m_latestIconRequestID;
+    client.requestAttachmentIcon(WTF::move(request), [weakThis = WeakPtr { *this }, requestID](AttachmentIcon&& icon) {
+        RefPtr protectedThis = weakThis;
+        if (!protectedThis || protectedThis->m_latestIconRequestID != requestID)
+            return;
+        protectedThis->updateIcon(WTF::move(icon));
+    });
 }
 
 #if ENABLE(SERVICE_CONTROLS)

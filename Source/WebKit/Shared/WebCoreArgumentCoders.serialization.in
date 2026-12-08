@@ -1359,6 +1359,20 @@ header: <WebCore/AttachmentAssociatedElement.h>
     Source,
 };
 
+header: <WebCore/AttachmentIcon.h>
+[CustomHeader] struct WebCore::AttachmentIconRequest {
+    String identifier;
+    String contentType;
+    String fileExtension;
+    String title;
+    WebCore::FloatSize size;
+};
+
+struct WebCore::AttachmentIcon {
+    RefPtr<WebCore::NativeImage> icon;
+    WebCore::FloatSize size;
+};
+
 #endif // ENABLE(ATTACHMENT_ELEMENT)
 
 header: <WebCore/FileChooser.h>
