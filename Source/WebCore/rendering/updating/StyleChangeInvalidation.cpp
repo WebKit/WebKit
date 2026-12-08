@@ -93,6 +93,7 @@
 #include "RenderSVGBlock.h"
 #include "RenderSVGGradientStop.h"
 #include "RenderSVGInline.h"
+#include "RenderSVGInlineText.h"
 #include "RenderSVGModelObject.h"
 #include "RenderSVGPath.h"
 #include "RenderSVGResourceClipper.h"
@@ -110,6 +111,7 @@
 #include "RenderTableSection.h"
 #include "RenderTextControl.h"
 #include "RenderTextControlSingleLine.h"
+#include "RenderTextFragment.h"
 #include "RenderTreeBuilderRuby.h"
 #include "RenderVideo.h"
 #include "RenderView.h"
@@ -264,6 +266,96 @@ StyleChangeInvalidation::StyleChangeInvalidation(RenderElement& renderer, Style:
     : m_renderer(renderer)
     , m_diff(diff)
 {
+}
+
+void StyleChangeInvalidation::invalidateTextAfterChange(RenderText& text, Style::Difference diff, const Style::ComputedStyle* oldStyle)
+{
+    CheckedRef newStyle = text.style();
+
+    // There is no need to ever schedule repaints from a style change of a text run, since
+    // we already did this for the parent of the text run.
+    // We do have to schedule layouts, though, since a style change can force us to
+    // need to relayout.
+    if (diff == Style::DifferenceResult::Layout)
+        text.setNeedsLayoutAndInvalidateContentLogicalWidths();
+
+    if (!oldStyle || oldStyle->fontCascade().useBackslashAsYenSymbol() != newStyle->fontCascade().useBackslashAsYenSymbol())
+        text.setUseBackslashAsYenSymbol(text.computeUseBackslashAsYenSymbol());
+
+    auto needsRenderedTextUpdateOnly = [&] {
+        if (!oldStyle)
+            return text.useBackslashAsYenSymbol() || !newStyle->textTransform().isNone() || newStyle->textSecurity() != TextSecurity::None;
+        if (oldStyle->fontCascade().useBackslashAsYenSymbol() != newStyle->fontCascade().useBackslashAsYenSymbol())
+            return true;
+        if (oldStyle->textTransform() != newStyle->textTransform())
+            return true;
+        if (oldStyle->textSecurity() != newStyle->textSecurity())
+            return true;
+        return !newStyle->textTransform().isNone() && oldStyle->usedLocale() != newStyle->usedLocale();
+    };
+    if (needsRenderedTextUpdateOnly())
+        text.updateRenderedText();
+    else if (!oldStyle) {
+        // The box is new, so no inline items refer to its content yet.
+        text.updateLayoutBoxContent();
+    } else {
+        auto fontChanged = !oldStyle->fontCascadeEqual(newStyle);
+        // Measuring depends on the font and white-space collapsing, and on the first-line font, see inheritStyleFromParent(). It
+        // follows them even while live content waits for its inline items to change.
+        if (fontChanged || oldStyle->collapseWhiteSpace() != newStyle->collapseWhiteSpace())
+            LayoutIntegration::BoxTreeUpdater::updateSimplifiedMeasuring(text);
+        // The secure text disc depends on the font.
+        if (fontChanged && newStyle->textSecurity() != TextSecurity::None)
+            text.layoutBoxContentDidChange();
+        auto combinedTextMayHaveChanged = oldStyle->textCombine() != newStyle->textCombine()
+            || (newStyle->textCombine() != TextCombine::None && (fontChanged || oldStyle->writingMode() != newStyle->writingMode()));
+        if (combinedTextMayHaveChanged && LayoutIntegration::BoxTreeUpdater::updateCombinedText(text) && LayoutIntegration::BoxTreeUpdater::isInLiveFormattingContext(text)) {
+            // Combined text is a single inline item.
+            if (CheckedPtr container = LayoutIntegration::LineLayout::blockContainer(text))
+                container->invalidateLineLayout(RenderBlockFlow::InvalidationReason::ContentChange);
+        }
+    }
+
+    // Accessibility reads the non-inherited properties of text from the parent.
+    if (CheckedPtr cache = text.document().existingAXObjectCache())
+        cache->onStyleChange(text, diff, oldStyle, protect(text.parent()->style()));
+
+    text.setHorizontalWritingMode(newStyle->writingMode().isHorizontal());
+
+    if (CheckedPtr fragment = dynamicDowncast<RenderTextFragment>(text)) {
+        // 'quotes' and the content language pick the quote mark.
+        if (fragment->quoteType() && diff >= Style::DifferenceResult::Layout)
+            fragment->view().setHasQuotesNeedingUpdate(true);
+    }
+
+    auto invalidateSVGInlineText = [&] {
+        CheckedPtr svgInlineText = dynamicDowncast<RenderSVGInlineText>(text);
+        if (!svgInlineText)
+            return;
+        svgInlineText->updateScaledFont();
+        if (oldStyle && (oldStyle->writingMode() != newStyle->writingMode() || oldStyle->unicodeBidi() != newStyle->unicodeBidi()))
+            svgInlineText->setHasValidTextMetrics(false);
+
+        bool newPreserves = RenderSVGInlineText::preservesSegmentBreaks(newStyle);
+        bool oldPreserves = oldStyle && RenderSVGInlineText::preservesSegmentBreaks(*oldStyle);
+        if (oldPreserves && !newPreserves) {
+            svgInlineText->setText(RenderSVGInlineText::applySVGWhitespaceRules(svgInlineText->originalText(), false), true);
+            return;
+        }
+
+        if (!oldPreserves && newPreserves) {
+            svgInlineText->setText(RenderSVGInlineText::applySVGWhitespaceRules(svgInlineText->originalText(), true), true);
+            return;
+        }
+
+        if (diff != Style::DifferenceResult::Layout)
+            return;
+
+        // The text metrics may be influenced by style changes.
+        if (CheckedPtr textAncestor = RenderSVGText::locateRenderSVGTextAncestor(*svgInlineText))
+            textAncestor->setNeedsLayout();
+    };
+    invalidateSVGInlineText();
 }
 
 void StyleChangeInvalidation::invalidateBeforeChange(const Style::ComputedStyle& newStyle)

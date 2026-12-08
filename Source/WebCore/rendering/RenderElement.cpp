@@ -566,7 +566,7 @@ void RenderElement::initializeStyle()
     LayoutIntegration::BoxTreeUpdater::updateFirstLineStyleState(*this);
     styleChangeInvalidation.invalidateAfterChange(nullptr);
 
-    // We shouldn't have any text children that would need styleDidChange at this point.
+    // We shouldn't have any text children that would need StyleChangeInvalidation::invalidateTextAfterChange() at this point.
     ASSERT(!childrenOfType<RenderText>(*this).first());
 
     // It would be nice to assert that !parent() here, but some RenderLayer subrenderers
@@ -635,12 +635,12 @@ UniqueRef<Style::ComputedStyle> RenderElement::setStyle(UniqueRef<Style::Compute
         // The old style has the old inherited values of the text.
         for (CheckedRef child : childrenOfType<RenderText>(*this)) {
             if (!child->inheritsStyleFromDisplayContentsParent())
-                child->styleDidChange(diff, &oldStyle);
+                StyleChangeInvalidation::invalidateTextAfterChange(child, diff, &oldStyle);
         }
     }
 
     // FIXME: |this| might be destroyed here. This can currently happen for a RenderTextFragment when
-    // its first-letter block gets an update in RenderTextFragment::styleDidChange. For RenderTextFragment(s),
+    // its first-letter block gets an update in StyleChangeInvalidation::invalidateTextAfterChange(). For RenderTextFragment(s),
     // we will safely bail out with the detachedFromParent flag. We might want to broaden this condition
     // in the future as we move renderer changes out of layout and into style changes.
     if (detachedFromParent)
@@ -665,7 +665,7 @@ UniqueRef<Style::ComputedStyle> RenderElement::setStyle(UniqueRef<Style::Compute
 void RenderElement::didAttachChild(RenderObject& child, RenderObject*)
 {
     if (CheckedPtr textRenderer = dynamicDowncast<RenderText>(child))
-        textRenderer->styleDidChange(Style::DifferenceResult::Equal, nullptr);
+        StyleChangeInvalidation::invalidateTextAfterChange(*textRenderer, Style::DifferenceResult::Equal, nullptr);
 
     // The following only applies to the legacy SVG engine -- LBSE always creates layers
     // independent of the position in the render tree, see comment in layerCreationAllowedForSubtree().

@@ -32,6 +32,7 @@
 namespace WebCore {
 
 class RenderElement;
+class RenderText;
 
 namespace Style {
 class ComputedStyle;
@@ -45,6 +46,8 @@ public:
 
     void invalidateBeforeChange(const Style::ComputedStyle& newStyle);
     void invalidateAfterChange(const Style::ComputedStyle* oldStyle);
+
+    static void invalidateTextAfterChange(RenderText&, Style::Difference, const Style::ComputedStyle* oldStyle);
 
 private:
     void updateRenderer(const Style::ComputedStyle* oldStyle);
