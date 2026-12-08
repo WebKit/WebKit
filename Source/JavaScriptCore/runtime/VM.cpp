@@ -1314,32 +1314,26 @@ static void logSanitizeStack(VM& vm)
 
 void VM::addRegExpToTrace(RegExp* regExp)
 {
-    gcProtect(regExp);
-    m_rtTraceList.add(regExp);
+    if (m_rtTraceList.add(regExp).isNewEntry)
+        gcProtect(regExp);
 }
 
 void VM::dumpRegExpTrace()
 {
-    if (m_rtTraceList.size() <= 1)
-        return;
+    auto rtTraceList = std::exchange(m_rtTraceList, { });
 
     // The first RegExp object is ignored. It is created by the RegExpPrototype ctor and not used.
-    RTTraceList::iterator iter = ++m_rtTraceList.begin();
-    
-    if (iter != m_rtTraceList.end()) {
+    if (rtTraceList.size() > 1) {
         RegExp::printTraceHeader();
 
-        unsigned reCount = 0;
-    
-        for (; iter != m_rtTraceList.end(); ++iter, ++reCount) {
+        for (auto iter = ++rtTraceList.begin(); iter != rtTraceList.end(); ++iter)
             (*iter)->printTraceData();
-            gcUnprotect(*iter);
-        }
 
-        dataLogF("%d Regular Expressions\n", reCount);
+        dataLogLn(rtTraceList.size() - 1, " Regular Expressions");
     }
-    
-    m_rtTraceList.clear();
+
+    for (auto* regExp : rtTraceList)
+        gcUnprotect(regExp);
 }
 
 #endif
