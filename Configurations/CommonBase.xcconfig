@@ -66,8 +66,17 @@ WK_PRESERVE_MOST_DEFINES = $(WK_PRESERVE_MOST_DEFINES_$(LLVM_LTO));
 WK_PRESERVE_MOST_DEFINES_YES = HAVE_PRESERVE_MOST=1;
 WK_PRESERVE_MOST_DEFINES_YES_THIN = HAVE_PRESERVE_MOST=1;
 
-// -fwrapv: Make signed integer overflow two's compliment rather than UB.
-WK_COMMON_OTHER_CFLAGS = -fwrapv $(WK_AVAILABILITY_OVERLAY_FLAGS) $(WK_SANITIZER_OTHER_CFLAGS) $(WK_COMMON_OTHER_CFLAGS_CLANG_PGO_$(WK_OR_$(WK_ENABLE_CLANG_PGO_USE)_$(ENABLE_LLVM_PROFILE_GENERATION)));
+// Define behavior that C and C++ leave undefined: signed overflow wraps, loops without side
+// effects may run forever, a bool byte reads as its low bit, and out-of-range float-to-int
+// conversions saturate.
+WK_COMMON_OTHER_CFLAGS = -fwrapv -fno-finite-loops $(WK_NO_STRICT_BOOL_CFLAGS) -fno-strict-float-cast-overflow $(WK_AVAILABILITY_OVERLAY_FLAGS) $(WK_SANITIZER_OTHER_CFLAGS) $(WK_COMMON_OTHER_CFLAGS_CLANG_PGO_$(WK_OR_$(WK_ENABLE_CLANG_PGO_USE)_$(ENABLE_LLVM_PROFILE_GENERATION)));
+// Clang from SDK 27 and earlier rejects -fno-strict-bool=, but its plain -fno-strict-bool already
+// truncates. In newer clang, plain -fno-strict-bool compares against zero, which is slower.
+WK_NO_STRICT_BOOL_CFLAGS = $(WK_NO_STRICT_BOOL_CFLAGS_$(WK_SDK_HAS_ORIGINAL_STRICT_BOOL_$(SDK_VERSION_MAJOR)));
+WK_SDK_HAS_ORIGINAL_STRICT_BOOL_260000 = YES;
+WK_SDK_HAS_ORIGINAL_STRICT_BOOL_270000 = YES;
+WK_NO_STRICT_BOOL_CFLAGS_YES = -fno-strict-bool;
+WK_NO_STRICT_BOOL_CFLAGS_ = -fno-strict-bool=truncate;
 // Work around rdar://141760829 until the fix is available on all clang-1700
 // based toolchains.
 // Fix from rdar://178983382 to avoid symbol module prefix differences causing performance loss.
