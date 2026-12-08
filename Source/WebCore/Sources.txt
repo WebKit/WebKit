@@ -2100,6 +2100,7 @@ layout/formattingContexts/grid/BaselineAlignmentResolver.cpp
 layout/formattingContexts/grid/BaselineSharingGroups.cpp
 layout/formattingContexts/grid/ExplicitGridResolver.cpp @header:RenderStyleGetters
 layout/formattingContexts/grid/ExtraSpaceDistributor.cpp
+layout/formattingContexts/grid/GridContainerBaselines.cpp
 layout/formattingContexts/grid/GridFormattingContext.cpp @header:RenderStyleGetters
 layout/formattingContexts/grid/GridItemAligner.cpp @header:RenderStyleGetters
 layout/formattingContexts/grid/GridItemPlacer.cpp @header:RenderStyleGetters

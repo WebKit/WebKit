@@ -357,6 +357,19 @@ static LayoutUnit usedGapValue(const Style::GapGutter& gap, const Style::Compute
     return { };
 }
 
+static std::optional<LayoutUnit> blockAxisBaselineForGridItem(const ElementBox& gridItemBox, const WritingMode& gridItemWritingMode, const WritingMode& gridWritingMode,
+    Style::BaselineAlignmentPreferenceKind baselineAlignmentPreference, const IntegrationUtils& integrationUtils)
+{
+    // An item orthogonal to the grid has no baseline set in the grid's block axis.
+    // https://drafts.csswg.org/css-align-3/#baseline-export
+    if (gridItemWritingMode.isOrthogonal(gridWritingMode))
+        return { };
+
+    if (baselineAlignmentPreference == Style::BaselineAlignmentPreferenceKind::First)
+        return integrationUtils.firstLineBaselineForGridItem(gridItemBox);
+    return integrationUtils.lastLineBaselineForGridItem(gridItemBox);
+}
+
 GridLayoutResult GridFormattingContext::layout(GridLayoutConstraints layoutConstraints)
 {
     auto logicalGridItems = constructLogicalGridItems(root());
@@ -471,12 +484,14 @@ GridLayoutResult GridFormattingContext::layout(GridLayoutConstraints layoutConst
     mapGridItemLocationsToGrid();
     setGridItemGeometries(gridItemRects);
 
+    auto baselines = computeGridContainerBaselines(placedGridItems, gridItemRects);
+
     auto autoRepeatColumnsCount = gridDefinition.explicitGridTrackSizes.columnAutoRepeatTracksIndexes.distance();
     auto autoRepeatRowsCount = gridDefinition.explicitGridTrackSizes.rowAutoRepeatTracksIndexes.distance();
     return { WTF::move(usedTrackPositions), WTF::move(gridItemRects), usedBlockContentSize,
         autoRepeatColumnsCount, autoRepeatRowsCount,
         leadingImplicitTracks.columnsCount, leadingImplicitTracks.rowsCount,
-        layoutState.collapsedColumnTracksList, layoutState.collapsedRowTracksList };
+        layoutState.collapsedColumnTracksList, layoutState.collapsedRowTracksList, baselines };
 }
 
 PlacedGridItems GridFormattingContext::constructPlacedGridItems(const GridAreas& gridAreas) const
@@ -519,6 +534,21 @@ void GridFormattingContext::setGridItemGeometries(const GridItemRects& gridItemR
 
         boxGeometry.setContentBoxSize({ contentBoxInlineSize, contentBoxBlockSize });
     }
+}
+
+// https://drafts.csswg.org/css-grid-2/#grid-baselines
+GridContainerBaselines GridFormattingContext::computeGridContainerBaselines(const PlacedGridItems& placedGridItems, const GridItemRects& gridItemRects) const
+{
+    ASSERT(gridItemRects.size() == placedGridItems.size());
+    auto gridItems = gridItemRects.map([](auto& gridItemRect) {
+        auto& borderBoxRect = gridItemRect.borderBoxRect;
+        return GridContainerBaselineItem { gridItemRect.lineNumbersForGridArea, borderBoxRect.y(), borderBoxRect.height() };
+    });
+
+    return GridContainerBaselineResolver::resolve(gridItems.span(), [&](size_t gridItemIndex, Style::BaselineAlignmentPreferenceKind baselineAlignmentPreference) {
+        auto& gridItem = placedGridItems[gridItemIndex];
+        return blockAxisBaselineForGridItem(gridItem.layoutBox(), gridItem.writingMode(), writingMode(), baselineAlignmentPreference, integrationUtils());
+    });
 }
 
 IntrinsicWidthSizingPath GridFormattingContext::classifyIntrinsicWidthSizingPath() const

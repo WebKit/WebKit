@@ -26,6 +26,7 @@
 #pragma once
 
 #include "ExplicitGridTrackSizes.h"
+#include "GridContainerBaselines.h"
 #include "GridTypeAliases.h"
 #include "TrackPositions.h"
 #include <WebCore/LayoutIntegrationUtils.h>
@@ -74,6 +75,8 @@ struct GridLayoutResult {
 
     BitVector collapsedColumnTracks;
     BitVector collapsedRowTracks;
+
+    GridContainerBaselines baselines;
 };
 
 // The number of implicit tracks generated before the start of the explicit grid, per axis, because
@@ -135,6 +138,7 @@ private:
     const LayoutState& layoutState() const LIFETIME_BOUND { return m_globalLayoutState; }
     BoxGeometry& geometryForGridItem(const ElementBox&) LIFETIME_BOUND;
     void setGridItemGeometries(const GridItemRects&);
+    GridContainerBaselines computeGridContainerBaselines(const PlacedGridItems&, const GridItemRects&) const;
 
     const Style::ComputedStyle& gridContainerStyle() const LIFETIME_BOUND { return m_gridBox->style(); }
 
