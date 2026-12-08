@@ -698,16 +698,21 @@ static RefPtr<WebCore::ShareableBitmap> convertPlatformImageToBitmap(CocoaImage 
 }
 #endif
 
-RefPtr<WebCore::ShareableBitmap> WebPageProxy::iconForAttachment(const String& fileExtension, const String& contentType, const String& title, FloatSize& size)
+void WebPageProxy::iconForAttachment(const String& fileExtension, const String& contentType, const String& title, const FloatSize& fittingSize, CompletionHandler<void(std::optional<ShareableBitmap::Handle>&&, const FloatSize&)>&& completionHandler)
 {
-    auto fittingSize = size;
     float scale = deviceScaleFactor();
-    RefPtr image = NativeImage::create(WebKit::iconForAttachment(fileExtension, contentType, title, fittingSize, scale));
-    if (!image || image->size().isEmpty())
-        return nullptr;
+    WebKit::iconForAttachment(fileExtension, contentType, title, fittingSize, scale, [fittingSize, scale, completionHandler = WTF::move(completionHandler)](RetainPtr<CGImageRef>&& cgImage) mutable {
+        RefPtr image = NativeImage::create(WTF::move(cgImage));
+        if (!image || image->size().isEmpty())
+            return completionHandler(std::nullopt, fittingSize);
 
-    size = largestRectWithAspectRatioInsideRect(FloatSize(image->size()).aspectRatio(), { { }, fittingSize }).size();
-    return ShareableBitmap::createFromImageDraw(*image, ColorSpace::SRGB(), expandedIntSize(size.scaled(scale)), image->size());
+        auto size = largestRectWithAspectRatioInsideRect(FloatSize(image->size()).aspectRatio(), { { }, fittingSize }).size();
+        RefPtr bitmap = ShareableBitmap::createFromImageDraw(*image, ColorSpace::SRGB(), expandedIntSize(size.scaled(scale)), image->size());
+        if (!bitmap)
+            return completionHandler(std::nullopt, size);
+
+        completionHandler(bitmap->createHandle(), size);
+    });
 }
 
 #endif // ENABLE(ATTACHMENT_ELEMENT)
@@ -1032,21 +1037,17 @@ void WebPageProxy::exitExternalPlayback()
 
 #if ENABLE(ATTACHMENT_ELEMENT) && PLATFORM(MAC)
 
-bool WebPageProxy::updateIconForDirectory(NSFileWrapper *fileWrapper, const String& identifier, const FloatSize& size, WebProcessProxy& process, WebCore::PageIdentifier pageID)
+std::optional<ShareableBitmap::Handle> WebPageProxy::iconForDirectory(NSFileWrapper *fileWrapper, const FloatSize& size)
 {
     RetainPtr image = [fileWrapper icon];
     if (!image)
-        return false;
+        return std::nullopt;
 
-    auto convertedImage = convertPlatformImageToBitmap(image.get(), size.scaled(deviceScaleFactor()));
+    RefPtr convertedImage = convertPlatformImageToBitmap(image.get(), size.scaled(deviceScaleFactor()));
     if (!convertedImage)
-        return false;
+        return std::nullopt;
 
-    auto handle = convertedImage->createHandle();
-    if (!handle)
-        return false;
-    process.send(Messages::WebPage::UpdateAttachmentIcon(identifier, WTF::move(handle), size), pageID);
-    return true;
+    return convertedImage->createHandle();
 }
 
 #endif

@@ -3016,7 +3016,7 @@ public:
 #endif
 
 #if ENABLE(ATTACHMENT_ELEMENT) && PLATFORM(MAC)
-    bool updateIconForDirectory(NSFileWrapper *, const String&, const WebCore::FloatSize&, WebProcessProxy&, WebCore::PageIdentifier);
+    std::optional<WebCore::ShareableBitmapHandle> iconForDirectory(NSFileWrapper *, const WebCore::FloatSize&);
 #endif
 
 #if ENABLE(NOTIFICATIONS)
@@ -3959,9 +3959,9 @@ private:
     void writePromisedAttachmentToPasteboard(IPC::Connection&, WebCore::PromisedAttachmentInfo&&, const String& authorizationToken);
 #endif
 
-    void requestAttachmentIcon(IPC::Connection&, const String& identifier, const String& type, const String& fileExtension, const String& title, const WebCore::FloatSize&);
+    void requestAttachmentIcon(IPC::Connection&, const String& identifier, const String& type, const String& fileExtension, const String& title, const WebCore::FloatSize&, CompletionHandler<void(std::optional<WebCore::ShareableBitmapHandle>&&, const WebCore::FloatSize&)>&&);
 
-    RefPtr<WebCore::ShareableBitmap> iconForAttachment(const String& fileExtension, const String& contentType, const String& title, WebCore::FloatSize&);
+    void iconForAttachment(const String& fileExtension, const String& contentType, const String& title, const WebCore::FloatSize&, CompletionHandler<void(std::optional<WebCore::ShareableBitmapHandle>&&, const WebCore::FloatSize&)>&&);
 #endif
 
     void reportPageLoadResult(const WebCore::ResourceError&);

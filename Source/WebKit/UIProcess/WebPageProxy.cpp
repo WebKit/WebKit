@@ -21139,42 +21139,27 @@ static bool isValidAttachmentIconSize(const FloatSize& size)
     return isValid(size.width()) && isValid(size.height());
 }
 
-void WebPageProxy::requestAttachmentIcon(IPC::Connection& connection, const String& identifier, const String& contentType, const String& fileExtension, const String& title, const FloatSize& requestedSize)
+void WebPageProxy::requestAttachmentIcon(IPC::Connection& connection, const String& identifier, const String& contentType, const String& fileExtension, const String& title, const FloatSize& requestedSize, CompletionHandler<void(std::optional<ShareableBitmap::Handle>&&, const FloatSize&)>&& completionHandler)
 {
-    MESSAGE_CHECK_BASE(protect(preferences())->attachmentElementEnabled(), connection);
-    MESSAGE_CHECK_BASE(isValidAttachmentIconSize(requestedSize), connection);
-
-    // The icon goes to the process that asked for it, which is the one whose document contains the attachment.
-    Ref process = WebProcessProxy::fromConnection(connection);
-    auto pageID = webPageIDInProcess(process);
-
-    auto updateAttachmentIcon = [&, protectedThis = Ref { *this }] {
-        FloatSize size = requestedSize;
-        std::optional<ShareableBitmap::Handle> handle;
-
-#if PLATFORM(COCOA)
-        if (RefPtr icon = iconForAttachment(fileExtension, contentType, title, size)) {
-            if (auto iconHandle = icon->createHandle())
-                handle = WTF::move(*iconHandle);
-        }
-#endif
-
-        process->send(Messages::WebPage::UpdateAttachmentIcon(identifier, WTF::move(handle), size), pageID);
-    };
+    MESSAGE_CHECK_COMPLETION_BASE(protect(preferences())->attachmentElementEnabled(), connection, completionHandler(std::nullopt, { }));
+    MESSAGE_CHECK_COMPLETION_BASE(isValidAttachmentIconSize(requestedSize), connection, completionHandler(std::nullopt, { }));
 
 #if PLATFORM(MAC)
     if (RefPtr attachment = attachmentForIdentifier(identifier); attachment && attachment->shouldUseFileWrapperIconForDirectory()) {
-        attachment->doWithFileWrapper([&, updateAttachmentIcon = WTF::move(updateAttachmentIcon)] (NSFileWrapper *fileWrapper) {
-            if (updateIconForDirectory(fileWrapper, attachment->identifier(), requestedSize, process, pageID))
-                return;
-
-            updateAttachmentIcon();
+        std::optional<ShareableBitmap::Handle> handle;
+        attachment->doWithFileWrapper([&](NSFileWrapper *fileWrapper) {
+            handle = iconForDirectory(fileWrapper, requestedSize);
         });
-        return;
+        if (handle)
+            return completionHandler(WTF::move(handle), requestedSize);
     }
 #endif // PLATFORM(MAC)
 
-    updateAttachmentIcon();
+#if PLATFORM(COCOA)
+    iconForAttachment(fileExtension, contentType, title, requestedSize, WTF::move(completionHandler));
+#else
+    completionHandler(std::nullopt, requestedSize);
+#endif
 }
 
 RefPtr<API::Attachment> WebPageProxy::attachmentForIdentifier(const String& identifier) const

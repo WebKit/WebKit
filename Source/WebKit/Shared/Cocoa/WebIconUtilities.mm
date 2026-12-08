@@ -45,11 +45,15 @@
 #import <WebCore/FloatSize.h>
 #import <WebCore/PlatformImage.h>
 #import <WebCore/UTIUtilities.h>
+#import <wtf/BlockPtr.h>
 #import <wtf/Borrow.h>
+#import <wtf/CompletionHandler.h>
 #import <wtf/MathExtras.h>
 #import <wtf/RetainPtr.h>
+#import <wtf/RunLoop.h>
 #import <wtf/SoftLinking.h>
 #import <wtf/Vector.h>
+#import <wtf/darwin/DispatchExtras.h>
 #import <wtf/text/WTFString.h>
 
 #import <pal/cf/CoreMediaSoftLink.h>
@@ -257,7 +261,7 @@ static RetainPtr<ISIcon> iconForAttachmentAttributes(const String& fileExtension
     return iconForType(UTTypeData);
 }
 
-RetainPtr<CGImageRef> iconForAttachment(const String& fileExtension, const String& attachmentType, const String& title, const WebCore::FloatSize& size, float scale)
+void iconForAttachment(const String& fileExtension, const String& attachmentType, const String& title, const WebCore::FloatSize& size, float scale, CompletionHandler<void(RetainPtr<CGImageRef>&&)>&& completionHandler)
 {
 #if PLATFORM(MAC)
     // Don't show a generic icon when we know nothing about the attachment.
@@ -265,15 +269,19 @@ RetainPtr<CGImageRef> iconForAttachment(const String& fileExtension, const Strin
     // FIXME: Directory attachments now get their file wrapper's icon and don't get here, so this may
     // be stale, and if not stale, it should probably be platform-agnostic?
     if (fileExtension.isNull() && attachmentType.isNull() && title.isNull())
-        return nullptr;
+        return completionHandler(nullptr);
 #endif
 
-    RetainPtr icon = iconForAttachmentAttributes(fileExtension, attachmentType, title);
-    RetainPtr descriptor = adoptNS([allocISImageDescriptorInstance() initWithSize:size scale:scale]);
+    dispatch_async(globalDispatchQueueSingleton(QOS_CLASS_USER_INITIATED, 0), makeBlockPtr([fileExtension = fileExtension.isolatedCopy(), attachmentType = attachmentType.isolatedCopy(), title = title.isolatedCopy(), size, scale, completionHandler = WTF::move(completionHandler)] mutable {
+        RetainPtr icon = iconForAttachmentAttributes(fileExtension, attachmentType, title);
+        RetainPtr descriptor = adoptNS([allocISImageDescriptorInstance() initWithSize:size scale:scale]);
 
-    // FIXME: This blocks synchronously on I/O; consider adopting -getImageForImageDescriptor:completion:.
-    RetainPtr image = [icon prepareImageForDescriptor:descriptor];
-    return [image CGImage];
+        [icon getImageForImageDescriptor:descriptor completion:makeBlockPtr([completionHandler = WTF::move(completionHandler)](ISImage *image) mutable {
+            RunLoop::mainSingleton().dispatch([completionHandler = WTF::move(completionHandler), cgImage = RetainPtr { [image CGImage] }] mutable {
+                completionHandler(WTF::move(cgImage));
+            });
+        }).get()];
+    }).get());
 }
 
 #endif // ENABLE(ATTACHMENT_ELEMENT)

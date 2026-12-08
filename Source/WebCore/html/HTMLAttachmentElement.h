@@ -85,6 +85,10 @@ public:
     void requestIconIfNeededWithSize(const FloatSize&);
     void requestWideLayoutIconIfNeeded();
     FloatSize iconSize() const { return m_iconSize; }
+
+    uint64_t willRequestIcon() { return ++m_latestIconRequestID; }
+    bool isLatestIconRequest(uint64_t requestID) const { return requestID == m_latestIconRequestID; }
+
     void invalidateRendering();
     void deviceScaleFactorChanged();
     DOMRectReadOnly* saveButtonClientRect() const;
@@ -161,6 +165,7 @@ private:
     RefPtr<HTMLElement> m_saveArea;
     RefPtr<HTMLElement> m_saveButton;
     mutable RefPtr<DOMRectReadOnly> m_saveButtonClientRect;
+    uint64_t m_latestIconRequestID { 0 };
 
     Implementation m_implementation { Implementation::NarrowLayout };
     InlineProgressState m_inlineProgressState { InlineProgressState::Complete };

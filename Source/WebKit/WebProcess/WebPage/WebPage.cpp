@@ -10099,27 +10099,25 @@ void WebPage::updateAttachmentAttributes(const String& identifier, std::optional
     callback();
 }
 
-void WebPage::updateAttachmentIcon(const String& identifier, std::optional<ShareableBitmap::Handle>&& iconHandle, const WebCore::FloatSize& size)
+static void updateAttachmentIcon(HTMLAttachmentElement& attachment, std::optional<ShareableBitmap::Handle>&& iconHandle, const WebCore::FloatSize& size)
 {
-    if (RefPtr attachment = attachmentElementWithIdentifier(identifier)) {
-        if (auto icon = iconHandle ? ShareableBitmap::create(WTF::move(*iconHandle)) : nullptr) {
-            if (attachment->isWideLayout()) {
-                if (auto imageBuffer = ImageBuffer::create(icon->size(), RenderingMode::Unaccelerated, RenderingPurpose::Unspecified, 1.0, ColorSpace::SRGB(), PixelFormat::BGRA8)) {
-                    icon->paint(imageBuffer->context(), IntPoint::zero(), IntRect(IntPoint::zero(), icon->size()));
-                    attachment->updateIconForWideLayout(encodeData(WTF::move(imageBuffer), "image/png"_s));
-                    return;
-                }
-            } else {
-                attachment->updateIconForNarrowLayout(icon->createNativeImage(), size);
+    if (auto icon = iconHandle ? ShareableBitmap::create(WTF::move(*iconHandle)) : nullptr) {
+        if (attachment.isWideLayout()) {
+            if (auto imageBuffer = ImageBuffer::create(icon->size(), RenderingMode::Unaccelerated, RenderingPurpose::Unspecified, 1.0, ColorSpace::SRGB(), PixelFormat::BGRA8)) {
+                icon->paint(imageBuffer->context(), IntPoint::zero(), IntRect(IntPoint::zero(), icon->size()));
+                attachment.updateIconForWideLayout(encodeData(WTF::move(imageBuffer), "image/png"_s));
                 return;
             }
+        } else {
+            attachment.updateIconForNarrowLayout(icon->createNativeImage(), size);
+            return;
         }
-
-        if (attachment->isWideLayout())
-            attachment->updateIconForWideLayout({ });
-        else
-            attachment->updateIconForNarrowLayout({ }, size);
     }
+
+    if (attachment.isWideLayout())
+        attachment.updateIconForWideLayout({ });
+    else
+        attachment.updateIconForNarrowLayout({ }, size);
 }
 
 void WebPage::requestAttachmentIcon(const String& identifier, const WebCore::FloatSize& size)
@@ -10132,7 +10130,14 @@ void WebPage::requestAttachmentIcon(const String& identifier, const WebCore::Flo
             if (type.isEmpty() && file->isDirectory())
                 type = "public.folder"_s;
         }
-        send(Messages::WebPageProxy::RequestAttachmentIcon(identifier, type, fileExtension, attachment->attachmentTitle(), size));
+
+        auto requestID = attachment->willRequestIcon();
+        sendWithAsyncReply(Messages::WebPageProxy::RequestAttachmentIcon(identifier, type, fileExtension, attachment->attachmentTitle(), size), [weakAttachment = WeakPtr { *attachment }, requestID](std::optional<ShareableBitmap::Handle>&& icon, const FloatSize& size) {
+            RefPtr attachment = weakAttachment;
+            if (!attachment || !attachment->isLatestIconRequest(requestID))
+                return;
+            updateAttachmentIcon(*attachment, WTF::move(icon), size);
+        });
     }
 }
 

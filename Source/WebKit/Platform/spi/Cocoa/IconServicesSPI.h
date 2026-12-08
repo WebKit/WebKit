@@ -56,7 +56,7 @@ NS_HEADER_AUDIT_BEGIN(nullability, sendability)
 @interface ISIcon : NSObject
 - (instancetype)init NS_UNAVAILABLE;
 - (instancetype)initWithType:(NSString *)type;
-- (nullable ISImage *)prepareImageForDescriptor:(id<ISImageDescriptor>)descriptor;
+- (void)getImageForImageDescriptor:(ISImageDescriptor *)descriptor completion:(void (^)(ISImage * _Nullable))completion;
 @end
 
 NS_HEADER_AUDIT_END(nullability, sendability)
