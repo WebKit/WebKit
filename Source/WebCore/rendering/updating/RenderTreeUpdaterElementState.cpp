@@ -27,10 +27,13 @@
 #include "RenderTreeUpdaterElementState.h"
 
 #include "ElementInlines.h"
+#include "HTMLImageElement.h"
+#include "HTMLInputElement.h"
 #include "HTMLNames.h"
 #include "HTMLProgressElement.h"
 #include "HTMLTableCellElement.h"
 #include "HTMLTableColElement.h"
+#include "RenderImage.h"
 #include "RenderProgress.h"
 #include "RenderTableCell.h"
 #include "RenderTableCol.h"
@@ -56,6 +59,23 @@ void RenderTreeUpdater::ElementState::update(const Element& element, RenderEleme
         updateProgress(element, *progress);
         return;
     }
+    if (CheckedPtr image = dynamicDowncast<RenderImage>(renderer)) {
+        updateImage(element, *image);
+        return;
+    }
+}
+
+void RenderTreeUpdater::ElementState::updateImage(const Element& element, RenderImage& image)
+{
+    if (RefPtr imageElement = dynamicDowncast<HTMLImageElement>(element)) {
+        image.setAltText(imageElement->altText(), imageElement->hasAttributeWithoutSynchronization(HTMLNames::altAttr));
+        return;
+    }
+    if (RefPtr inputElement = dynamicDowncast<HTMLInputElement>(element)) {
+        image.setAltText(inputElement->altText(), false);
+        return;
+    }
+    image.setAltText({ }, false);
 }
 
 void RenderTreeUpdater::ElementState::updateProgress(const Element& element, RenderProgress& progress)

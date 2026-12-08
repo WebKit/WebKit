@@ -31,6 +31,7 @@ namespace WebCore {
 
 class Element;
 class RenderElement;
+class RenderImage;
 class RenderProgress;
 class RenderTableCell;
 class RenderTableCol;
@@ -41,6 +42,7 @@ public:
     static void update(const Element&, RenderElement&);
 
 private:
+    static void updateImage(const Element&, RenderImage&);
     static void updateProgress(const Element&, RenderProgress&);
     static void updateTableCell(const Element&, RenderTableCell&);
     static void updateTableCol(const Element&, RenderTableCol&);

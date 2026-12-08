@@ -181,7 +181,6 @@ RenderImage::RenderImage(Type type, Element& element, UniqueRef<Style::ComputedS
     }())
     , m_currentPixelDensity(currentPixelDensity)
 {
-    updateAltText();
 #if ENABLE(SERVICE_CONTROLS)
     if (auto* image = dynamicDowncast<HTMLImageElement>(element))
         m_hasShadowControls = image->isImageMenuEnabled();
@@ -303,10 +302,7 @@ bool RenderImage::imageRepresentsNothing() const
     // Only an img can represent nothing. The alt attribute carries no meaning on the arbitrary
     // elements that CSS `content` can replace with an image, and images with no associated
     // element do not fall under the category of unwanted content.
-    RefPtr imageElement = dynamicDowncast<HTMLImageElement>(element());
-    if (!imageElement)
-        return false;
-    if (!imageElement->hasAttribute(HTMLNames::altAttr))
+    if (!m_hasImageElementAltAttribute)
         return false;
     if (!imageResource().errorOccurred() || !altText().isEmpty())
         return false;
@@ -1106,21 +1102,19 @@ RefPtr<HTMLMapElement> RenderImage::imageMap() const
     return imageElement ? imageElement->associatedMapElement() : nullptr;
 }
 
-void RenderImage::updateAltText()
+void RenderImage::setAltText(const String& elementAltText, bool hasImageElementAltAttribute)
 {
-    if (!element())
+    // We check isNull() and not isEmpty() because we don't want to override empty-string
+    // alt text provided by the element.
+    auto altText = elementAltText.isNull() ? style().content().altText() : elementAltText;
+    if (m_altText == altText && m_hasImageElementAltAttribute == hasImageElementAltAttribute)
         return;
+    m_altText = WTF::move(altText);
+    m_hasImageElementAltAttribute = hasImageElementAltAttribute;
 
-    if (RefPtr input = dynamicDowncast<HTMLInputElement>(*element()))
-        m_altText = input->altText();
-    else if (RefPtr image = dynamicDowncast<HTMLImageElement>(*element()))
-        m_altText = image->altText();
-
-    if (m_altText.isNull()) {
-        // We check isNull() and not isEmpty() because we don't want to override empty-string
-        // alt text provided by either of the above branches.
-        m_altText = style().content().altText();
-    }
+    // The alt text affects the size and painting of a broken image.
+    if (parent() && imageResource().errorOccurred())
+        repaintOrMarkForLayout(setImageSizeForAltText(protect(cachedImage())));
 }
 
 String RenderImage::altText() const

@@ -36,6 +36,7 @@ class ConcreteObjectSize;
 class GraphicsContext;
 class ImageBuffer;
 class NativeImage;
+class RenderTreeUpdater;
 class ShareableBitmap;
 
 struct DrawableImage;
@@ -64,6 +65,7 @@ class RenderImage : public RenderReplaced {
     WTF_MAKE_TZONE_ALLOCATED(RenderImage);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(RenderImage);
     friend class Paint::ReplacedPainter;
+    friend class RenderTreeUpdater;
 public:
     RenderImage(Type, Element&, UniqueRef<Style::ComputedStyle>&&, Style::Image* = nullptr, float currentPixelDensity = 1);
     RenderImage(Type, Document&, UniqueRef<Style::ComputedStyle>&&, Style::Image* = nullptr);
@@ -74,8 +76,6 @@ public:
     CachedImage* cachedImage() const { return imageResource().cachedImage(); }
 
     ImageSizeChangeType setImageSizeForAltText(CachedImage* newImage = nullptr);
-
-    void updateAltText();
 
     RefPtr<HTMLMapElement> imageMap() const;
     void areaElementFocusChanged(HTMLAreaElement*);
@@ -170,6 +170,9 @@ protected:
     virtual Ref<NativePromise<Ref<ShareableBitmap>, void>> createShareableBitmapAsync(const CreateShareableBitmapFromImageOptions& = { }) const;
 
 private:
+    // A null element alt text falls back to the alt text in the content property.
+    void setAltText(const String& elementAltText, bool hasImageElementAltAttribute);
+
     ASCIILiteral renderName() const override { return "RenderImage"_s; }
 
     bool canHaveChildren() const override;
@@ -203,6 +206,7 @@ private:
     const std::unique_ptr<RenderImageResource> m_imageResource;
     bool m_needsToSetSizeForAltText { false };
     bool m_isGeneratedContent { false };
+    bool m_hasImageElementAltAttribute { false };
     bool m_hasShadowControls { false };
     bool m_hasImageOverlay { false };
     float m_currentPixelDensity { 1 };

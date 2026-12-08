@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<img id="image" src="resources/does-not-exist.png" alt="">
+<script>
+const image = document.getElementById("image");
+
+promise_test(async () => {
+    await new Promise(resolve => image.onerror = resolve);
+    assert_equals(image.offsetWidth, 0, "img with empty alt represents nothing");
+    image.removeAttribute("alt");
+    assert_not_equals(image.offsetWidth, 0, "img without alt shows the broken image icon");
+    image.alt = "";
+    assert_equals(image.offsetWidth, 0);
+    image.alt = "Some alt text";
+    assert_not_equals(image.offsetWidth, 0, "img with alt text is sized for it");
+}, "Changing the alt attribute of a broken image updates layout");
+</script>

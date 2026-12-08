@@ -452,8 +452,7 @@ void HTMLImageElement::attributeChanged(const QualifiedName& name, const AtomStr
 
     switch (name.nodeName()) {
     case AttributeNames::altAttr:
-        if (CheckedPtr renderImage = dynamicDowncast<RenderImage>(renderer()))
-            renderImage->updateAltText();
+        invalidateRendererState();
         if (isInSelectOrDataListSubtree()) {
             if (RefPtr parent = parentElement())
                 parent->notifyDescendantsChanged();

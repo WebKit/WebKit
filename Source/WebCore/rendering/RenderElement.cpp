@@ -204,7 +204,6 @@ RenderPtr<RenderElement> RenderElement::createFor(Element& element, UniqueRef<St
             Style::loadPendingResources(style, protect(element.document()), &element);
             auto image = createRenderer<RenderImage>(RenderObject::Type::Image, element, WTF::move(style), styleImage.get());
             image->setIsGeneratedContent();
-            image->updateAltText();
             return image;
         }
     }

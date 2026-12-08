@@ -118,10 +118,8 @@ RenderPtr<RenderElement> ImageInputType::createInputRenderer(UniqueRef<Style::Co
 void ImageInputType::attributeChanged(const QualifiedName& name)
 {
     if (name == altAttr) {
-        if (RefPtr element = this->element()) {
-            if (CheckedPtr renderImage = dynamicDowncast<RenderImage>(element->renderer()))
-                renderImage->updateAltText();
-        }
+        if (RefPtr element = this->element())
+            element->invalidateRendererState();
     } else if (name == srcAttr) {
         if (RefPtr element = this->element()) {
             if (element->renderer())

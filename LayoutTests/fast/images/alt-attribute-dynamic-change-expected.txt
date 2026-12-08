@@ -1,0 +1,4 @@
+
+
+PASS Changing the alt attribute of a broken image updates layout
+
