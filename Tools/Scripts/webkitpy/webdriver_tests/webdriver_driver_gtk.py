@@ -41,9 +41,13 @@ class WebDriverGtk(WebDriver):
         return ['--automation', '--javascript-can-open-windows-automatically=true']
 
     def capabilities(self):
-        return {'webkitgtk:browserOptions': {
-            'binary': self.browser_path(),
-            'args': self.browser_args()}}
+        # The browser trusts the test server's CA through WEBKIT_TLS_CAFILE_PEM, but the server certificate lists
+        # the alternate host 127.0.0.1 as a DNS name, which never matches an IP address, so loads from it would fail.
+        return {
+            'acceptInsecureCerts': True,
+            'webkitgtk:browserOptions': {
+                'binary': self.browser_path(),
+                'args': self.browser_args()}}
 
     def selenium_name(self):
         return 'webkitgtk'
