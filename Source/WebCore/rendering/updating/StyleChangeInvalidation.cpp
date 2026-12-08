@@ -33,6 +33,7 @@
 #include "Document.h"
 #include "ElementInlines.h"
 #include "EventHandler.h"
+#include "HTMLInputElement.h"
 #include "HTMLMediaElement.h"
 #include "HTMLModelElement.h"
 #include "HTMLTextFormControlElement.h"
@@ -83,6 +84,7 @@
 #include "RenderTableRow.h"
 #include "RenderTableSection.h"
 #include "RenderTextControl.h"
+#include "RenderTextControlSingleLine.h"
 #include "RenderTreeBuilderRuby.h"
 #include "RenderVideo.h"
 #include "RenderView.h"
@@ -293,6 +295,7 @@ void StyleChangeInvalidation::invalidateBeforeChange(const Style::ComputedStyle&
 
 void StyleChangeInvalidation::invalidateAfterChange(const Style::ComputedStyle* oldStyle)
 {
+    invalidateTextControlInnerRenderers();
     restyleAnonymousChildren(oldStyle);
     invalidateLayout(oldStyle);
     updateRegistrations(oldStyle);
@@ -311,6 +314,50 @@ void StyleChangeInvalidation::invalidateAfterChange(const Style::ComputedStyle* 
     scheduleCursorUpdate(oldStyle);
 #endif
     updateImageClients(oldStyle);
+}
+
+void StyleChangeInvalidation::invalidateTextControlInnerRenderers()
+{
+    CheckedPtr textControl = dynamicDowncast<RenderTextControl>(m_renderer);
+    if (!textControl)
+        return;
+    Ref formControlElement = textControl->textFormControlElement();
+
+    if (m_diff == Style::DifferenceResult::RepaintIfText || m_diff == Style::DifferenceResult::Repaint) {
+        // Repaint is expected to be propagated down to the shadow tree when non-inherited style property changes
+        // (e.g. text-decoration-color) since that's where the value actually takes effect.
+        if (RefPtr innerText = formControlElement->innerTextElement()) {
+            if (CheckedPtr innerTextRenderer = innerText->renderer())
+                innerTextRenderer->repaint();
+        }
+    }
+
+    CheckedPtr singleLine = dynamicDowncast<RenderTextControlSingleLine>(*textControl);
+    if (!singleLine)
+        return;
+    Ref input = downcast<HTMLInputElement>(formControlElement);
+
+    // We may have set the width and the height in the old style in layout().
+    // Reset them now to avoid getting a spurious layout hint.
+    auto resetSizeSetByLayout = [](HTMLElement* element) {
+        CheckedPtr renderer = element ? element->renderer() : nullptr;
+        if (!renderer)
+            return;
+        CheckedRef style = renderer->mutableStyle();
+        style->setHeight(CSS::Keyword::Auto { });
+        style->setWidth(CSS::Keyword::Auto { });
+    };
+    resetSizeSetByLayout(input->innerBlockElement());
+    resetSizeSetByLayout(input->containerElement());
+
+    if (m_diff != Style::DifferenceResult::Layout)
+        return;
+    if (CheckedPtr innerTextRenderer = singleLine->innerTextRenderer())
+        innerTextRenderer->setNeedsLayout(MarkingBehavior::ContainingBlockChain);
+    if (RefPtr placeholder = input->placeholderElement()) {
+        if (CheckedPtr placeholderRenderer = placeholder->renderer())
+            placeholderRenderer->setNeedsLayout(MarkingBehavior::ContainingBlockChain);
+    }
 }
 
 void StyleChangeInvalidation::restyleAnonymousChildren(const Style::ComputedStyle* oldStyle)
