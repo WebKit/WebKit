@@ -216,13 +216,17 @@ WI.MemoryTimelineView = class MemoryTimelineView extends WI.TimelineView
             includeRecordBeforeStart: !discontinuities.length || discontinuities[0].startTime > graphStartTime,
             includeRecordAfterEnd: true,
         });
-        if (!visibleRecords.length || (visibleRecords.length === 1 && visibleRecords[0].endTime < graphStartTime)) {
+
+        // The records before the start and after the end are only used to draw the line graphs to the edges.
+        let isRecordInVisibleRange = (record) => record.endTime >= graphStartTime && record.startTime <= visibleEndTime;
+        let visibleRecordsInRange = visibleRecords.filter(isRecordInVisibleRange);
+        if (!visibleRecordsInRange.length) {
             this.clear();
             return;
         }
 
-        // Update total usage chart with the last record's data.
-        let lastRecord = visibleRecords.lastValue;
+        // Update total usage chart with the last visible record's data.
+        let lastRecord = visibleRecordsInRange.lastValue;
         let values = [];
         for (let {size} of lastRecord.categories)
             values.push(size);
@@ -250,6 +254,7 @@ WI.MemoryTimelineView = class MemoryTimelineView extends WI.TimelineView
                     endDiscontinuity = discontinuities.shift();
             }
 
+            let recordInVisibleRange = isRecordInVisibleRange(record);
             for (let category of record.categories) {
                 let categoryData = categoryDataMap[category.type];
 
@@ -265,8 +270,10 @@ WI.MemoryTimelineView = class MemoryTimelineView extends WI.TimelineView
                 }
 
                 categoryData.dataPoints.push({time, size: category.size});
-                categoryData.max = Math.max(categoryData.max, category.size);
-                categoryData.min = Math.min(categoryData.min, category.size);
+                if (recordInVisibleRange) {
+                    categoryData.max = Math.max(categoryData.max, category.size);
+                    categoryData.min = Math.min(categoryData.min, category.size);
+                }
             }
         }
 
