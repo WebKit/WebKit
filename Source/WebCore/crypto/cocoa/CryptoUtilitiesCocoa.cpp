@@ -108,33 +108,4 @@ ExceptionOr<Vector<uint8_t>> transformAESCTR(CCOperation operation, std::span<co
     return WTF::move(head);
 }
 
-CCStatus keyDerivationHMAC(CCDigestAlgorithm digest, std::span<const uint8_t> keyDerivationKey, std::span<const uint8_t> context, std::span<const uint8_t> salt, Vector<uint8_t>& derivedKey)
-{
-    CCKDFParametersRef params;
-    CCStatus rv = CCKDFParametersCreateHkdf(&params, salt.data(), salt.size(), context.data(), context.size());
-    if (rv != kCCSuccess)
-        return rv;
-
-    rv = CCDeriveKey(params, digest, keyDerivationKey.data(), keyDerivationKey.size(), borrow(derivedKey)->mutableSpan().data(), derivedKey.size());
-    CCKDFParametersDestroy(params);
-
-    return rv;
-}
-
-ExceptionOr<Vector<uint8_t>> deriveHDKFBits(CCDigestAlgorithm digestAlgorithm, std::span<const uint8_t> key, std::span<const uint8_t> salt, std::span<const uint8_t> info, size_t length)
-{
-    Vector<uint8_t> result(length / 8);
-
-    // <rdar://problem/32439455> Currently, when key data is empty, CCKeyDerivationHMac will bail out.
-    if (keyDerivationHMAC(digestAlgorithm, key, info, salt, result) != kCCSuccess)
-        return Exception { ExceptionCode::OperationError };
-
-    return WTF::move(result);
-}
-
-ExceptionOr<Vector<uint8_t>> deriveHDKFSHA256Bits(std::span<const uint8_t> key, std::span<const uint8_t> salt, std::span<const uint8_t> info, size_t length)
-{
-    return deriveHDKFBits(kCCDigestSHA256, key, salt, info, length);
-}
-
 } // namespace WebCore

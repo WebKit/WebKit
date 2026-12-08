@@ -506,3 +506,49 @@ symbols = [
     "CGIOSurfaceContextGetSurface",
 ]
 requires = ["ASSERT_ENABLED"]
+
+# CommonCrypto functions that have public equivalents in CryptoKit.
+[[equivalent-api]]
+request = "rdar://194446104"
+symbols = [
+    "CCCryptorGCM",
+    "CCCryptorGCMOneshotDecrypt",
+    "CCECCryptorComputeSharedSecret",
+    "CCECCryptorExportKey",
+    "CCECCryptorGeneratePair",
+    "CCECCryptorImportKey",
+    "CCECCryptorRelease",
+    "CCRSACryptorCreateFromData",
+    "CCRSACryptorDecrypt",
+    "CCRSACryptorEncrypt",
+    "CCRSACryptorExport",
+    "CCRSACryptorGeneratePair",
+    "CCRSACryptorGetPublicKeyFromPrivateKey",
+    "CCRSACryptorImport",
+    "CCRSACryptorRelease",
+    "CCRSACryptorSign",
+    "CCRSACryptorVerify",
+    "CCRSAGetCRTComponents",
+    "CCRSAGetCRTComponentsSizes",
+    "CCRSAGetKeyComponents",
+    "CCRSAGetKeyType",
+]
+
+# CryptoKitPrivate RSA blind signature (RSABSSA, RFC 9474) SPI, used to generate
+# Private Click Measurement's unlinkable fraud-prevention tokens. There is no
+# public API equivalent, and other browser engines do not need RSA blind
+# signatures from the OS to implement the web platform.
+[[not-web-essential]]
+request = "rdar://194446953"
+classes = [
+    "RSABSSATokenBlinder",
+]
+selectors = [
+    { name = "activateTokenWithServerResponse:error:", class = "?" },
+    { name = "blindedMessage", class = "?" },
+    { name = "initWithPublicKey:error:", class = "?" },
+    { name = "keyId", class = "?" },
+    { name = "signature", class = "RSABSSATokenReady" },
+    { name = "tokenContent", class = "?" },
+    { name = "tokenWaitingActivationWithContent:error:", class = "?" },
+]

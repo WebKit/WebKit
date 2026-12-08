@@ -25,10 +25,8 @@
 
 #pragma once
 
-#include <CommonCrypto/CommonCryptoError.h>
 #include <wtf/Vector.h>
 
-typedef uint32_t CCDigestAlgorithm;
 typedef uint32_t CCOperation;
 
 namespace WebCore {
@@ -36,9 +34,5 @@ namespace WebCore {
 template<typename> class ExceptionOr;
 
 ExceptionOr<Vector<uint8_t>> transformAESCTR(CCOperation, std::span<const uint8_t> counter, size_t counterLength, std::span<const uint8_t> key, std::span<const uint8_t> data);
-CCStatus keyDerivationHMAC(CCDigestAlgorithm, std::span<const uint8_t> keyDerivationKey, std::span<const uint8_t> context, std::span<const uint8_t> salt, Vector<uint8_t>& derivedKey);
-// FIXME: Decide whether to remove these two derive methods.
-WEBCORE_EXPORT ExceptionOr<Vector<uint8_t>> deriveHDKFBits(CCDigestAlgorithm, std::span<const uint8_t> key, std::span<const uint8_t> salt, std::span<const uint8_t> info, size_t length);
-WEBCORE_EXPORT ExceptionOr<Vector<uint8_t>> deriveHDKFSHA256Bits(std::span<const uint8_t> key, std::span<const uint8_t> salt, std::span<const uint8_t> info, size_t length);
 
 } // namespace WebCore
