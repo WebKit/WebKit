@@ -1168,6 +1168,8 @@ namespace JSC {
 
         RegisterID* emitMove(RegisterID* dst, RegisterID* src);
 
+        void growNumCalleeLocals();
+
     public:
         void disablePeepholeOptimization() { m_lastOpcodeID = op_debug; }
     private:
@@ -1366,8 +1368,10 @@ namespace JSC {
         OpcodeID m_lastOpcodeID { op_debug };
         JSInstructionStream::MutableRef m_lastInstruction { m_writer.ref() };
 
-        SegmentedVector<Label, 32> m_labels;
-        SegmentedVector<RegisterID, 32> m_calleeLocals;
+        SegmentedVector<Label, 32, 32> m_labels;
+        SegmentedVector<RegisterID, 32, 32> m_calleeLocals;
+        // The callee local count recorded in m_codeBlock: m_calleeLocals' largest size so far, rounded up to the stack alignment.
+        size_t m_numCalleeLocals { 0 };
 
         OptionSet<CodeGenerationMode> m_codeGenerationMode;
 
@@ -1410,9 +1414,9 @@ namespace JSC {
 
         FinallyContext* m_currentFinallyContext { nullptr };
 
-        SegmentedVector<RegisterID, 32> m_parameters;
-        SegmentedVector<LabelScope, 32> m_labelScopes;
-        SegmentedVector<RegisterID, 32> m_constantPoolRegisters;
+        SegmentedVector<RegisterID, 32, 8> m_parameters;
+        SegmentedVector<LabelScope, 32, 8> m_labelScopes;
+        SegmentedVector<RegisterID, 32, 16> m_constantPoolRegisters;
         unsigned m_finallyDepth { 0 };
         unsigned m_localScopeDepth { 0 };
         unsigned m_localScopeCount { 0 };
@@ -1424,7 +1428,7 @@ namespace JSC {
 
         // FIXME: Restore overflow checking with UnsafeVectorOverflow once SegmentVector supports it.
         // https://bugs.webkit.org/show_bug.cgi?id=165980
-        SegmentedVector<ControlFlowScope, 16> m_controlFlowScopeStack;
+        SegmentedVector<ControlFlowScope, 16, 8> m_controlFlowScopeStack;
         Vector<SwitchInfo> m_switchContextStack;
         Vector<Ref<ForInContext>> m_forInContextStack;
         Vector<TryContext> m_tryContextStack;
@@ -1461,6 +1465,15 @@ namespace JSC {
 
         typedef HashMap<EncodedJSValueWithRepresentation, unsigned, EncodedJSValueWithRepresentationHash, EncodedJSValueWithRepresentationHashTraits> JSValueMap;
         JSValueMap m_jsValueMap;
+
+        // Nearly every function loads these constants, so they get fixed slots instead of going through
+        // m_jsValueMap. A slot holds the constant pool index plus one, or zero if the constant is not added yet.
+        static constexpr int32_t minCommonInt32Constant = -1;
+        static constexpr int32_t maxCommonInt32Constant = 8;
+        static constexpr unsigned numberOfCommonInt32Constants = maxCommonInt32Constant - minCommonInt32Constant + 1;
+        static constexpr unsigned numberOfCommonConstants = 4 + 2 * numberOfCommonInt32Constants;
+        static std::optional<unsigned> commonConstantSlot(JSValue, SourceCodeRepresentation);
+        std::array<unsigned, numberOfCommonConstants> m_commonConstantIndexPlusOne { };
         IdentifierStringMap m_stringMap;
         IdentifierBigIntMap m_bigIntMap;
         TemplateObjectDescriptorSet m_templateObjectDescriptorSet;

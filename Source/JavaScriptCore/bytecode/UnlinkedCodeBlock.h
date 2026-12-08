@@ -459,7 +459,11 @@ public:
         unsigned m_privateBrandRequirement : 1;
     };
 
-    int outOfLineJumpOffset(JSInstructionStream::Offset);
+    ALWAYS_INLINE int outOfLineJumpOffset(JSInstructionStream::Offset bytecodeOffset)
+    {
+        ASSERT(m_outOfLineJumpTargets.contains(bytecodeOffset));
+        return m_outOfLineJumpTargets.get(bytecodeOffset);
+    }
     int outOfLineJumpOffset(const JSInstructionStream::Ref& instruction)
     {
         return outOfLineJumpOffset(instruction.offset());

@@ -190,8 +190,8 @@ bool UnlinkedMetadataTable::finalize()
     if (m_is32Bit) {
         // offset already accounts for s_offset16TableSize
         uint8_t* newBuffer = reinterpret_cast_ptr<uint8_t*>(MetadataTableMalloc::malloc(valueProfileSize + sizeof(LinkingData) + s_offset32TableSize + offset));
-        memset(newBuffer, 0, valueProfileSize + sizeof(LinkingData) + s_offset16TableSize);
-        memset(newBuffer + valueProfileSize + sizeof(LinkingData) + s_offset16TableSize + s_offset32TableSize, 0, offset - s_offset16TableSize);
+        // An all-zero 16-bit offset table is how MetadataTable::is32Bit() recognizes this layout.
+        zeroSpan(unsafeMakeSpan(newBuffer + valueProfileSize + sizeof(LinkingData), s_offset16TableSize));
         Offset32* buffer = std::bit_cast<Offset32*>(newBuffer + valueProfileSize + sizeof(LinkingData) + s_offset16TableSize);
         for (unsigned i = 0; i < s_offsetTableEntries; ++i)
             buffer[i] = preprocessBuffer()[i] + s_offset32TableSize;
@@ -200,8 +200,6 @@ bool UnlinkedMetadataTable::finalize()
     } else {
         // offset already accounts for s_offset16TableSize
         uint8_t* newBuffer = reinterpret_cast_ptr<uint8_t*>(MetadataTableMalloc::malloc(valueProfileSize + sizeof(LinkingData) + offset));
-        memset(newBuffer, 0, valueProfileSize + sizeof(LinkingData));
-        memset(newBuffer + valueProfileSize + sizeof(LinkingData) + s_offset16TableSize, 0, offset - s_offset16TableSize);
         Offset16* buffer = std::bit_cast<Offset16*>(newBuffer + valueProfileSize + sizeof(LinkingData));
         for (unsigned i = 0; i < s_offsetTableEntries; ++i)
             buffer[i] = preprocessBuffer()[i];

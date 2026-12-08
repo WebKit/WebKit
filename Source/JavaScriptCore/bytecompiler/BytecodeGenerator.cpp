@@ -1710,6 +1710,33 @@ RegisterID* BytecodeGenerator::addConstantEmptyValue()
     return m_emptyValueRegister;
 }
 
+std::optional<unsigned> BytecodeGenerator::commonConstantSlot(JSValue value, SourceCodeRepresentation sourceCodeRepresentation)
+{
+    if (sourceCodeRepresentation == SourceCodeRepresentation::Other) {
+        if (value.isUndefined())
+            return 0;
+        if (value.isNull())
+            return 1;
+        if (value.isTrue())
+            return 2;
+        if (value.isFalse())
+            return 3;
+    }
+    if (!value.isInt32())
+        return std::nullopt;
+    int32_t number = value.asInt32();
+    if (number < minCommonInt32Constant || number > maxCommonInt32Constant)
+        return std::nullopt;
+    switch (sourceCodeRepresentation) {
+    case SourceCodeRepresentation::Other:
+        return 4 + (number - minCommonInt32Constant);
+    case SourceCodeRepresentation::Integer:
+        return 4 + numberOfCommonInt32Constants + (number - minCommonInt32Constant);
+    default:
+        return std::nullopt;
+    }
+}
+
 RegisterID* BytecodeGenerator::addConstantValue(JSValue v, SourceCodeRepresentation sourceCodeRepresentation)
 {
     if (!v)
@@ -1719,6 +1746,16 @@ RegisterID* BytecodeGenerator::addConstantValue(JSValue v, SourceCodeRepresentat
 
     if (sourceCodeRepresentation == SourceCodeRepresentation::Double && v.isInt32())
         v = jsDoubleNumber(v.asNumber());
+
+    if (auto slot = commonConstantSlot(v, sourceCodeRepresentation)) {
+        unsigned& indexPlusOne = m_commonConstantIndexPlusOne[*slot];
+        if (!indexPlusOne) {
+            indexPlusOne = addConstantIndex() + 1;
+            m_codeBlock->addConstant(v, sourceCodeRepresentation);
+        }
+        return &m_constantPoolRegisters[indexPlusOne - 1];
+    }
+
     EncodedJSValueWithRepresentation valueMapKey { JSValue::encode(v), sourceCodeRepresentation };
     JSValueMap::AddResult result = m_jsValueMap.add(valueMapKey, m_nextConstantOffset);
     if (result.isNewEntry) {
@@ -2064,6 +2101,14 @@ void BytecodeGenerator::emitProfileControlFlow(int textOffset)
         OpProfileControlFlow::emit(this, textOffset);
         m_codeBlock->addOpProfileControlFlowBytecodeOffset(m_lastInstruction.offset());
     }
+}
+
+void BytecodeGenerator::growNumCalleeLocals()
+{
+    size_t numCalleeLocals = WTF::roundUpToMultipleOf(stackAlignmentRegisters(), m_calleeLocals.size());
+    m_codeBlock->setNumCalleeLocals(static_cast<unsigned>(numCalleeLocals));
+    RELEASE_ASSERT(numCalleeLocals == m_codeBlock->numCalleeLocals());
+    m_numCalleeLocals = numCalleeLocals;
 }
 
 unsigned BytecodeGenerator::addConstantIndex()
