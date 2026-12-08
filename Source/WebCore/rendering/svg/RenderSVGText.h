@@ -97,7 +97,6 @@ private:
     void computePerCharacterLayoutInformation();
 
     void updateFromStyle() final;
-    void styleDidChange(Style::Difference, const Style::ComputedStyle* oldStyle) final;
 
     // FIXME: [LBSE] Begin code only needed for legacy SVG engine.
     bool nodeAtFloatPoint(const HitTestRequest&, HitTestResult&, const FloatPoint& pointInParent, HitTestAction) override;

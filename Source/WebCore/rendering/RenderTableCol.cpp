@@ -64,33 +64,6 @@ RenderTableCol::RenderTableCol(Document& document, UniqueRef<Style::ComputedStyl
 
 RenderTableCol::~RenderTableCol() = default;
 
-void RenderTableCol::styleDidChange(Style::Difference diff, const Style::ComputedStyle* oldStyle)
-{
-    RenderBox::styleDidChange(diff, oldStyle);
-    CheckedPtr table = this->table();
-    if (!table)
-        return;
-    // If border was changed, notify table.
-    if (!oldStyle)
-        return;
-    table->invalidateCollapsedBordersAfterStyleChangeIfNeeded(*oldStyle, protect(style()));
-    if (oldStyle->width() != style().width()) {
-        table->recalcSectionsIfNeeded();
-        for (CheckedRef section : childrenOfType<RenderTableSection>(*table)) {
-            unsigned nEffCols = table->numEffCols();
-            for (unsigned j = 0; j < nEffCols; j++) {
-                unsigned rowCount = section->numRows();
-                for (unsigned i = 0; i < rowCount; i++) {
-                    CheckedPtr cell = section->primaryCellAt(i, j);
-                    if (!cell)
-                        continue;
-                    cell->invalidateContentLogicalWidths();
-                }
-            }
-        }
-    }
-}
-
 void RenderTableCol::setSpan(unsigned span)
 {
     if (m_span == span)

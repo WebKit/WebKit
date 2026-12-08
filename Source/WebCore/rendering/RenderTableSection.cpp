@@ -110,15 +110,6 @@ ASCIILiteral RenderTableSection::renderName() const
     return (isAnonymous() || isPseudoElement()) ? "RenderTableSection (anonymous)"_s : "RenderTableSection"_s;
 }
 
-void RenderTableSection::styleDidChange(Style::Difference diff, const Style::ComputedStyle* oldStyle)
-{
-    RenderBox::styleDidChange(diff, oldStyle);
-    propagateStyleToAnonymousChildren(StylePropagationType::AllChildren);
-
-    if (CheckedPtr table = this->table(); table && oldStyle)
-        table->invalidateCollapsedBordersAfterStyleChangeIfNeeded(*oldStyle, protect(style()));
-}
-
 void RenderTableSection::willBeRemovedFromTree()
 {
     RenderBox::willBeRemovedFromTree();

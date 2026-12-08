@@ -61,8 +61,6 @@ private:
     bool requiresLayer() const final { return true; }
     ASCIILiteral renderName() const final { return "RenderSVGResourceClipper"_s; }
 
-    void styleDidChange(Style::Difference, const Style::ComputedStyle* oldStyle) final;
-
     void repaintAllClients() const final;
     void clearCacheBeforeLayout() final;
 

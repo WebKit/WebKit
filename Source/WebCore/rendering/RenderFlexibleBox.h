@@ -58,7 +58,6 @@ public:
     std::optional<LayoutUnit> firstLineBaseline() const override;
     std::optional<LayoutUnit> lastLineBaseline() const override;
 
-    void styleDidChange(Style::Difference, const Style::ComputedStyle*) override;
     void flexItemWillBeRemoved(const RenderBox& flexItem);
 
     bool willStretchItem(const RenderBox& item, LogicalBoxAxis containingAxis, StretchingMode = StretchingMode::Normal) const override;

@@ -33,6 +33,7 @@ class HTMLSelectElement;
 class RenderMenuList final : public RenderFlexibleBox {
     WTF_MAKE_TZONE_ALLOCATED(RenderMenuList);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(RenderMenuList);
+    friend class StyleChangeInvalidation;
 public:
     RenderMenuList(HTMLSelectElement&, UniqueRef<Style::ComputedStyle>&&);
     virtual ~RenderMenuList();
@@ -69,7 +70,6 @@ private:
     std::pair<LayoutUnit, LayoutUnit> computeIntrinsicLogicalWidths() const override;
     std::pair<LayoutUnit, LayoutUnit> computeIntrinsicLogicalWidthContributions() override;
 
-    void styleDidChange(Style::Difference, const Style::ComputedStyle* oldStyle) override;
 
     bool hasLineIfEmpty() const override { return true; }
 

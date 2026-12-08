@@ -274,28 +274,6 @@ ImageSizeChangeType RenderImage::setImageSizeForAltText(CachedImage* newImage /*
     return ImageSizeChangeForAltText;
 }
 
-void RenderImage::styleDidChange(Style::Difference diff, const Style::ComputedStyle* oldStyle)
-{
-    if (!oldStyle)
-        imageResource().initialize(*this);
-    RenderReplaced::styleDidChange(diff, oldStyle);
-    if (m_needsToSetSizeForAltText) {
-        if (!altText().isEmpty() && setImageSizeForAltText(protect(cachedImage())))
-            repaintOrMarkForLayout(ImageSizeChangeForAltText);
-        m_needsToSetSizeForAltText = false;
-    }
-
-    if (oldStyle && diff == Style::DifferenceResult::Layout) {
-        if (oldStyle->imageOrientation() != style().imageOrientation())
-            return repaintOrMarkForLayout(ImageSizeChangeNone);
-
-#if ENABLE(MULTI_REPRESENTATION_HEIC)
-        if (isMultiRepresentationHEIC() && oldStyle->fontCascade() != style().fontCascade())
-            return repaintOrMarkForLayout(ImageSizeChangeNone);
-#endif
-    }
-}
-
 bool RenderImage::imageRepresentsNothing() const
 {
     // Only an img can represent nothing. The alt attribute carries no meaning on the arbitrary

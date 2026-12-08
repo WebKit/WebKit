@@ -47,30 +47,6 @@ RenderSVGGradientStop::RenderSVGGradientStop(SVGStopElement& element, UniqueRef<
 
 RenderSVGGradientStop::~RenderSVGGradientStop() = default;
 
-void RenderSVGGradientStop::styleDidChange(Style::Difference diff, const Style::ComputedStyle* oldStyle)
-{
-    RenderElement::styleDidChange(diff, oldStyle);
-    if (diff == Style::DifferenceResult::Equal)
-        return;
-
-    // <stop> elements should only be allowed to make renderers under gradient elements
-    // but I can imagine a few cases we might not be catching, so let's not crash if our parent isn't a gradient.
-    RefPtr gradient = gradientElement();
-    if (!gradient)
-        return;
-
-    CheckedPtr renderer = gradient->renderer();
-    if (!renderer)
-        return;
-
-    if (CheckedPtr gradientRenderer = dynamicDowncast<RenderSVGResourceGradient>(renderer.get())) {
-        gradientRenderer->invalidateGradient();
-        return;
-    }
-
-    downcast<LegacyRenderSVGResourceContainer>(*renderer).removeAllClientsFromCacheAndMarkForInvalidation();
-}
-
 void RenderSVGGradientStop::layout()
 {
     StackStats::LayoutCheckPoint layoutCheckPoint;
