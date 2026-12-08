@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="timeout" content="long">
+  <title>CSP frame-ancestors violation reporting for cross-site and nested service worker responses</title>
+  <script src="/resources/testharness.js"></script>
+  <script src="/resources/testharnessreport.js"></script>
+</head>
+<body>
+<script>
+"use strict";
+
+const EMBEDDER_ORIGIN = "https://{{host}}:{{ports[https][0]}}";
+const CROSS_SITE_ORIGIN = "https://{{hosts[alt][]}}:{{ports[https][0]}}";
+const SUPPORT_PATH = "/content-security-policy/reporting/support";
+
+let nextId = 0;
+function uniqueId(prefix) {
+  return `${prefix}-${++nextId}`;
+}
+
+function waitForMessage(id, expectedState) {
+  return new Promise(resolve => {
+    window.addEventListener("message", function onMessage(event) {
+      if (event.data && event.data.id === id && event.data.state === expectedState) {
+        window.removeEventListener("message", onMessage);
+        resolve(event.data);
+      }
+    });
+  });
+}
+
+async function registerServiceWorkerOnOrigin(origin) {
+  const id = uniqueId("register");
+  const iframe = document.createElement("iframe");
+  const registered = waitForMessage(id, "registered");
+  const params = new URLSearchParams({ action: "register", id });
+  iframe.src = `${origin}${SUPPORT_PATH}/service-worker-frame-helper.html?${params}`;
+  document.body.appendChild(iframe);
+  await registered;
+  iframe.remove();
+}
+
+function swFrameURL(origin, id, policy, extraParams = {}) {
+  const params = new URLSearchParams({ id, policy, ...extraParams });
+  return `${origin}${SUPPORT_PATH}/sw-scope/frame.html?${params}`;
+}
+
+async function fetchViolationReport(reportID) {
+  const response = await fetch(`${EMBEDDER_ORIGIN}/reporting/resources/report.py?op=retrieve_report&timeout=3&reportID=${reportID}`);
+  return response.json();
+}
+
+async function expectFrameBlocked(t, iframe, id, startNavigation) {
+  let didLoadDocument = false;
+  function onMessage(event) {
+    if (event.data && event.data.id === id && event.data.state === "loaded")
+      didLoadDocument = true;
+  }
+  window.addEventListener("message", onMessage);
+  t.add_cleanup(() => window.removeEventListener("message", onMessage));
+
+  const loadSettled = new Promise(resolve => {
+    iframe.addEventListener("load", () => t.step_timeout(resolve, 0), { once: true });
+  });
+  startNavigation();
+  await loadSettled;
+  assert_false(didLoadDocument, "Service worker response disallowed by frame-ancestors should be blocked.");
+}
+
+async function expectFrameAllowed(iframe, id, startNavigation) {
+  const loaded = waitForMessage(id, "loaded");
+  const loadEvent = new Promise(resolve => iframe.addEventListener("load", resolve, { once: true }));
+  startNavigation();
+  await Promise.all([loaded, loadEvent]);
+}
+
+async function createCommittedFrame(t, origin) {
+  const bootstrapId = uniqueId("committed-bootstrap");
+  const iframe = document.createElement("iframe");
+  t.add_cleanup(() => iframe.remove());
+
+  const bootstrapDone = Promise.all([
+    waitForMessage(bootstrapId, "ready"),
+    new Promise(resolve => iframe.addEventListener("load", resolve, { once: true }))
+  ]);
+  iframe.src = `${origin}${SUPPORT_PATH}/service-worker-frame-helper.html?action=bootstrap&id=${bootstrapId}`;
+  document.body.appendChild(iframe);
+  await bootstrapDone;
+  return { iframe, bootstrapId };
+}
+
+promise_setup(async () => {
+  await registerServiceWorkerOnOrigin(CROSS_SITE_ORIGIN);
+  await registerServiceWorkerOnOrigin(EMBEDDER_ORIGIN);
+});
+
+promise_test(async t => {
+  const { iframe, bootstrapId } = await createCommittedFrame(t, EMBEDDER_ORIGIN);
+  const navId = uniqueId("committed-cross-site-enforced");
+  const reportID = crypto.randomUUID();
+  const reportURI = `${CROSS_SITE_ORIGIN}/reporting/resources/report.py?op=put&reportID=${reportID}`;
+  const frameURL = swFrameURL(CROSS_SITE_ORIGIN, navId, "'none'", { reportURI });
+
+  await expectFrameBlocked(t, iframe, navId, () => {
+    iframe.contentWindow.postMessage({
+      id: bootstrapId,
+      navigateTo: frameURL
+    }, "*");
+  });
+
+  const reports = await fetchViolationReport(reportID);
+  assert_equals(reports.length, 1, "Expected one CSP violation report.");
+  assert_equals(reports[0]["csp-report"]["effective-directive"], "frame-ancestors");
+  assert_equals(reports[0]["csp-report"]["document-uri"], frameURL);
+  assert_equals(reports[0]["csp-report"]["blocked-uri"], frameURL);
+  assert_equals(reports[0]["csp-report"]["referrer"], `${EMBEDDER_ORIGIN}/`);
+  assert_equals(reports[0]["metadata"]["referer"], `${EMBEDDER_ORIGIN}/`);
+}, "Enforced 'frame-ancestors' violation when a committed iframe navigates cross-site to a service worker response sends a report with the HTTP Referer header.");
+
+promise_test(async t => {
+  const { iframe, bootstrapId } = await createCommittedFrame(t, EMBEDDER_ORIGIN);
+  const navId = uniqueId("committed-cross-site-report-only");
+  const reportID = crypto.randomUUID();
+  const reportURI = `${CROSS_SITE_ORIGIN}/reporting/resources/report.py?op=put&reportID=${reportID}`;
+  const frameURL = swFrameURL(CROSS_SITE_ORIGIN, navId, "'none'", { reportURI, reportOnly: "true" });
+
+  await expectFrameAllowed(iframe, navId, () => {
+    iframe.contentWindow.postMessage({
+      id: bootstrapId,
+      navigateTo: frameURL
+    }, "*");
+  });
+
+  const reports = await fetchViolationReport(reportID);
+  assert_equals(reports.length, 1, "Expected one CSP violation report.");
+  assert_equals(reports[0]["csp-report"]["effective-directive"], "frame-ancestors");
+  assert_equals(reports[0]["csp-report"]["document-uri"], frameURL);
+  assert_equals(reports[0]["csp-report"]["blocked-uri"], frameURL);
+  assert_equals(reports[0]["csp-report"]["referrer"], `${EMBEDDER_ORIGIN}/`);
+  assert_equals(reports[0]["metadata"]["referer"], `${EMBEDDER_ORIGIN}/`);
+}, "Report-Only 'frame-ancestors' violation when a committed iframe navigates cross-site to a service worker response sends a report with the HTTP Referer header.");
+
+promise_test(async t => {
+  const id = uniqueId("provisional-cross-site-enforced");
+  const reportID = crypto.randomUUID();
+  const reportURI = `${CROSS_SITE_ORIGIN}/reporting/resources/report.py?op=put&reportID=${reportID}`;
+  const iframe = document.createElement("iframe");
+  t.add_cleanup(() => iframe.remove());
+
+  const frameURL = swFrameURL(CROSS_SITE_ORIGIN, id, "'none'", { reportURI });
+  await expectFrameBlocked(t, iframe, id, () => {
+    iframe.src = frameURL;
+    document.body.appendChild(iframe);
+  });
+
+  const reports = await fetchViolationReport(reportID);
+  assert_equals(reports.length, 1, "Expected one CSP violation report.");
+  assert_equals(reports[0]["csp-report"]["effective-directive"], "frame-ancestors");
+  assert_equals(reports[0]["csp-report"]["document-uri"], frameURL);
+  assert_equals(reports[0]["csp-report"]["blocked-uri"], frameURL);
+  assert_equals(reports[0]["csp-report"]["referrer"], `${EMBEDDER_ORIGIN}/`);
+  assert_equals(reports[0]["metadata"]["referer"], `${EMBEDDER_ORIGIN}/`);
+}, "Enforced 'frame-ancestors' violation on a new cross-site service worker iframe sends a report with the HTTP Referer header.");
+
+promise_test(async t => {
+  const innerId = uniqueId("aba-inner");
+  const outerId = uniqueId("aba-outer");
+  const reportID = crypto.randomUUID();
+  const reportURI = `${EMBEDDER_ORIGIN}/reporting/resources/report.py?op=put&reportID=${reportID}`;
+
+  const outer = document.createElement("iframe");
+  t.add_cleanup(() => outer.remove());
+
+  let innerLoaded = false;
+  function onMessage(event) {
+    if (event.data && event.data.id === innerId && event.data.state === "loaded")
+      innerLoaded = true;
+  }
+  window.addEventListener("message", onMessage);
+  t.add_cleanup(() => window.removeEventListener("message", onMessage));
+
+  const innerURL = swFrameURL(EMBEDDER_ORIGIN, innerId, "'self'", { reportURI });
+  const outerParams = new URLSearchParams({ action: "nest", id: outerId, src: innerURL });
+  const childOnload = waitForMessage(outerId, "child-onload");
+  outer.src = `${CROSS_SITE_ORIGIN}${SUPPORT_PATH}/service-worker-frame-helper.html?${outerParams}`;
+  document.body.appendChild(outer);
+  await childOnload;
+  await new Promise(resolve => t.step_timeout(resolve, 0));
+  assert_false(innerLoaded, "Nested iframe disallowed by frame-ancestors should be blocked.");
+
+  const reports = await fetchViolationReport(reportID);
+  assert_equals(reports.length, 1, "Expected one CSP violation report.");
+  assert_equals(reports[0]["csp-report"]["effective-directive"], "frame-ancestors");
+  assert_equals(reports[0]["csp-report"]["document-uri"], innerURL);
+  assert_equals(reports[0]["csp-report"]["blocked-uri"], innerURL);
+  assert_equals(reports[0]["csp-report"]["referrer"], `${CROSS_SITE_ORIGIN}/`);
+  assert_equals(reports[0]["metadata"]["referer"], `${CROSS_SITE_ORIGIN}/`);
+}, "Enforced 'frame-ancestors' violation on a nested A -> B -> A service worker iframe sends a report with the cross-site parent HTTP Referer header.");
+</script>
+</body>
+</html>

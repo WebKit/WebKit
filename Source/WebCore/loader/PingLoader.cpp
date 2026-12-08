@@ -244,7 +244,12 @@ void PingLoader::sendViolationReport(LocalFrame& frame, URL&& violationReportURL
     if (reportType == ViolationReportType::ContentSecurityPolicy)
         frame.loader().updateRequestAndAddExtraFields(request, IsMainResource::No);
 
-    String referrer = SecurityPolicy::generateReferrerHeader(document->referrerPolicy(), reportURL, frame.loader().outgoingReferrerURL(), OriginAccessPatternsForWebProcess::singleton());
+    auto outgoingReferrerURL = frame.loader().outgoingReferrerURL();
+    if (outgoingReferrerURL.isEmpty()) {
+        if (RefPtr documentLoader = frame.loader().provisionalDocumentLoader())
+            outgoingReferrerURL = URL { documentLoader->request().httpReferrer() };
+    }
+    auto referrer = SecurityPolicy::generateReferrerHeader(document->referrerPolicy(), reportURL, outgoingReferrerURL, OriginAccessPatternsForWebProcess::singleton());
     if (!referrer.isEmpty())
         request.setHTTPReferrer(referrer);
 

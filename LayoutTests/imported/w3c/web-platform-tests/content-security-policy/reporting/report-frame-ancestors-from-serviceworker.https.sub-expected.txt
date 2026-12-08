@@ -1,0 +1,6 @@
+
+PASS Enforced 'frame-ancestors' violation when a committed iframe navigates cross-site to a service worker response sends a report with the HTTP Referer header.
+PASS Report-Only 'frame-ancestors' violation when a committed iframe navigates cross-site to a service worker response sends a report with the HTTP Referer header.
+PASS Enforced 'frame-ancestors' violation on a new cross-site service worker iframe sends a report with the HTTP Referer header.
+PASS Enforced 'frame-ancestors' violation on a nested A -> B -> A service worker iframe sends a report with the cross-site parent HTTP Referer header.
+

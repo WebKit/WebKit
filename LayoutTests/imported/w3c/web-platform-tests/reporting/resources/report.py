@@ -120,6 +120,7 @@ def main(request, response):
   for report in new_reports:
     report[u"metadata"] = {
       u"content_type": isomorphic_decode(request.headers[b"Content-Type"]),
+      u"referer": isomorphic_decode(request.headers.get(b"Referer", b"")),
     }
 
   with request.server.stash.lock:
