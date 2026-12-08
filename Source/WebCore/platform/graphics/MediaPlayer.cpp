@@ -30,7 +30,6 @@
 
 #if ENABLE(VIDEO)
 
-#include "CommonAtomStrings.h"
 #include "DeprecatedGlobalSettings.h"
 #include "FourCC.h"
 #include "GraphicsContext.h"
@@ -382,13 +381,6 @@ static void addMediaEngine(std::unique_ptr<MediaPlayerFactory>&& factory)
     mutableInstalledMediaEnginesVector().append(WTF::move(factory));
 }
 
-static String applicationOctetStream()
-{
-    if (isMainThread())
-        return applicationOctetStreamAtom();
-    return String { "application/octet-stream"_s };
-}
-
 const MediaPlayerPrivateInterface* MediaPlayer::playerPrivate() const
 {
     return m_private.get();
@@ -462,7 +454,7 @@ static const MediaPlayerFactory* bestMediaEngineForSupportParameters(const Media
     // 4.8.10.3 MIME types - In the absence of a specification to the contrary, the MIME type "application/octet-stream"
     // when used with parameters, e.g. "application/octet-stream;codecs=theora", is a type that the user agent knows
     // it cannot render.
-    if (parameters.type && parameters.type->essence() == applicationOctetStream()) {
+    if (parameters.type && parameters.type->essence() == "application/octet-stream"_s) {
         if (!parameters.type->codecs().isEmpty())
             return nullptr;
     }
@@ -1295,11 +1287,11 @@ MediaPlayer::SupportsType MediaPlayer::supportsType(const MediaEngineSupportPara
     if (!parameters.type)
         return SupportsType::IsNotSupported;
 
-    AtomString containerType { parameters.type->essence() };
-    if (containerType == applicationOctetStream())
+    auto& containerType = parameters.type->essence();
+    if (containerType == "application/octet-stream"_s)
         return SupportsType::IsNotSupported;
 
-    if (!startsWithLettersIgnoringASCIICase(containerType, "video/"_s) && !startsWithLettersIgnoringASCIICase(containerType, "audio/"_s) && !startsWithLettersIgnoringASCIICase(containerType, "application/"_s))
+    if (!containerType.startsWith("video/"_s) && !containerType.startsWith("audio/"_s) && !containerType.startsWith("application/"_s))
         return SupportsType::IsNotSupported;
 
     CheckedPtr engine = bestMediaEngineForSupportParameters(parameters, selection);

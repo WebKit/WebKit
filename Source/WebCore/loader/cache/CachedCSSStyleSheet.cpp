@@ -150,7 +150,7 @@ String CachedCSSStyleSheet::responseMIMEType() const
 
 bool CachedCSSStyleSheet::mimeTypeAllowedByNosniff() const
 {
-    return parseContentTypeOptionsHeader(response().httpHeaderField(HTTPHeaderName::XContentTypeOptions)) != ContentTypeOptionsDisposition::Nosniff || equalLettersIgnoringASCIICase(responseMIMEType(), "text/css"_s);
+    return parseContentTypeOptionsHeader(response().httpHeaderField(HTTPHeaderName::XContentTypeOptions)) != ContentTypeOptionsDisposition::Nosniff || responseMIMEType() == "text/css"_s;
 }
 
 ReferrerPolicy CachedCSSStyleSheet::referrerPolicy() const
@@ -190,7 +190,7 @@ std::optional<CachedCSSStyleSheet::Error> CachedCSSStyleSheet::canUseSheet(MIMET
     // folks can use standards mode for local HTML documents.
     String mimeType = responseMIMEType();
     // FIXME: Compare the essence of the parsed MIME type instead.
-    bool typeOK = mimeType.isEmpty() || equalLettersIgnoringASCIICase(mimeType, "text/css"_s) || equalLettersIgnoringASCIICase(mimeType, "application/x-unknown-content-type"_s) || !MIMEType::parse(mimeType);
+    bool typeOK = mimeType.isEmpty() || mimeType == "text/css"_s || mimeType == "application/x-unknown-content-type"_s || !MIMEType::parse(mimeType);
     if (!typeOK)
         return Error::InvalidMIMEType;
 

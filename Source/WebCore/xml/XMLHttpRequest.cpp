@@ -162,7 +162,7 @@ ExceptionOr<Document*> XMLHttpRequest::responseXML()
         Ref document = downcast<Document>(*scriptExecutionContext());
 
         auto mimeType = responseMIMEType();
-        bool isHTML = equalLettersIgnoringASCIICase(mimeType, "text/html"_s);
+        bool isHTML = mimeType == "text/html"_s;
         bool isXML = MIMETypeRegistry::isXMLMIMEType(mimeType);
 
         // The W3C spec requires the final MIME type to be some valid XML type, or text/html.
@@ -1063,7 +1063,7 @@ Ref<TextResourceDecoder> XMLHttpRequest::createDecoder() const
     case ResponseType::Text:
         return TextResourceDecoder::create(TextResourceDecoder::ContentType::PlainText, PAL::UTF8Encoding());
     case ResponseType::Document: {
-        if (equalLettersIgnoringASCIICase(responseMIMEType(), "text/html"_s))
+        if (responseMIMEType() == "text/html"_s)
             return TextResourceDecoder::create(TextResourceDecoder::ContentType::HTML, PAL::UTF8Encoding());
         Ref decoder = TextResourceDecoder::create(TextResourceDecoder::ContentType::XML);
         // Don't stop on encoding errors, unlike it is done for other kinds of XML resources. This matches the behavior of previous WebKit versions, Firefox and Opera.

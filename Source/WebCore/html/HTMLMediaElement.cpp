@@ -6246,6 +6246,7 @@ URL HTMLMediaElement::selectNextSourceChild(std::optional<MIMEType>* mimeType, I
         auto& srcValue = source->attributeWithoutSynchronization(srcAttr);
         URL mediaURL;
         String type;
+        std::optional<MIMEType> sourceMIMEType;
         if (shouldLog)
             INFO_LOG(LOGIDENTIFIER, "'src' is ", srcValue);
         if (srcValue.isEmpty())
@@ -6278,11 +6279,12 @@ URL HTMLMediaElement::selectNextSourceChild(std::optional<MIMEType>* mimeType, I
         if (!type.isEmpty()) {
             if (shouldLog)
                 INFO_LOG(LOGIDENTIFIER, "'type' is ", type);
+            sourceMIMEType = MIMEType::parse(type);
             MediaEngineSupportParameters parameters {
 #if ENABLE(MEDIA_SOURCE)
                 .platformType = mediaURL.protocolIs(mediaSourceBlobProtocol) && MediaSource::lookup(mediaURL.string()) ? PlatformMediaDecodingType::MediaSource : PlatformMediaDecodingType::FileOrHLS,
 #endif
-                .type = MIMEType::parse(type),
+                .type = sourceMIMEType,
                 .url = mediaURL,
                 .supportsLimitedMatroska = limitedMatroskaSupportEnabled()
             };
@@ -6302,7 +6304,7 @@ URL HTMLMediaElement::selectNextSourceChild(std::optional<MIMEType>* mimeType, I
 
         // Making it this far means the <source> looks reasonable.
         if (mimeType)
-            *mimeType = MIMEType::parse(type);
+            *mimeType = WTF::move(sourceMIMEType);
         m_nextChildNodeToConsider = Traversal<HTMLSourceElement>::nextSkippingChildren(source);
         m_currentSourceNode = WTF::move(source);
 

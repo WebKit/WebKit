@@ -11262,7 +11262,7 @@ bool WebPage::shouldSkipDecidePolicyForResponse(const WebCore::ResourceResponse&
     if (statusCode == httpStatus204NoContent || statusCode >= httpStatus400BadRequest)
         return false;
 
-    if (!equalIgnoringASCIICase(response.mimeType(), "text/html"_s))
+    if (response.mimeType() != "text/html"_s)
         return false;
 
     if (response.url().protocolIsFile())

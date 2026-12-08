@@ -207,7 +207,7 @@ bool EventSource::responseIsValid(const ResourceResponse& response) const
     if (response.httpStatusCode() != httpStatus200OK)
         return false;
 
-    if (!equalLettersIgnoringASCIICase(response.mimeType(), "text/event-stream"_s)) {
+    if (response.mimeType() != "text/event-stream"_s) {
         auto message = makeString("EventSource's response has a MIME type (\""_s, response.mimeType(), "\") that is not \"text/event-stream\". Aborting the connection."_s);
         // FIXME: Console message would be better with a source code location; where would we get that?
         protect(scriptExecutionContext())->addConsoleMessage(MessageSource::Network, MessageLevel::Error, WTF::move(message));
