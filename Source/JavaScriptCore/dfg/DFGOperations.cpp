@@ -6643,6 +6643,15 @@ static bool shouldTriggerFTLCompile(CodeBlock* codeBlock, JITCode* jitCode)
     return true;
 }
 
+static bool shouldDeferFTLCompileInBriefWorkerVM(VM& vm, CodeBlock* codeBlock, JITCode* jitCode)
+{
+    if (!vm.isExpectedToDieBeforeFTLPaysOff())
+        return false;
+    CODEBLOCK_LOG_EVENT(codeBlock, "delayFTLCompile", ("worker VMs in this process are brief"));
+    jitCode->setOptimizationThresholdBasedOnCompilationResult(codeBlock, CompilationResult::CompilationDeferred);
+    return true;
+}
+
 static void triggerFTLReplacementCompile(VM& vm, CodeBlock* codeBlock, JITCode* jitCode)
 {
     if (codeBlock->codeType() == GlobalCode) {
@@ -6678,6 +6687,9 @@ static void triggerFTLReplacementCompile(VM& vm, CodeBlock* codeBlock, JITCode* 
         dataLogLnIf(Options::verboseOSR(), "Code block ", *codeBlock, " was compiled but it doesn't have an optimized replacement.");
         return;
     }
+
+    if (shouldDeferFTLCompileInBriefWorkerVM(vm, codeBlock, jitCode))
+        return;
 
     CODEBLOCK_LOG_EVENT(codeBlock, "triggerFTLReplacement", ());
     // We need to compile the code.
@@ -6829,6 +6841,9 @@ static char* tierUpCommon(VM& vm, CallFrame* callFrame, BytecodeIndex originByte
     // - If we couldn't enter for a while, then trigger OSR entry.
 
     if (!shouldTriggerFTLCompile(codeBlock, jitCode) && !triggeredSlowPathToStartCompilation)
+        return nullptr;
+
+    if (shouldDeferFTLCompileInBriefWorkerVM(vm, codeBlock, jitCode))
         return nullptr;
 
     if (!codeBlock->dfgJITData()->neverExecutedEntry() && !triggeredSlowPathToStartCompilation) {
