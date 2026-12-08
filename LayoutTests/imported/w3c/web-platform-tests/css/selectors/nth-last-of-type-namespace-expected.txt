@@ -1,0 +1,4 @@
+
+PASS HTML element and foreign element with matching tagName do not share :nth-of-type cache
+PASS Foreign elements in different namespaces with same localName do not share :nth-of-type cache
+

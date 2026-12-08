@@ -12,4 +12,5 @@ Properties requiring vendor prefixes:
 None
 ------------------------------------------------------------------------
 List of files:
+/LayoutTests/imported/w3c/web-platform-tests/css/selectors/crashtests/chrome-bug-565742178.html
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/crashtests/empty-pseudo-with-first-line.html

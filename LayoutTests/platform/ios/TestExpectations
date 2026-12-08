@@ -3872,6 +3872,7 @@ fast/forms/select/base/select-multiple-picker-keyboard.html [ Skip ]
 imported/w3c/web-platform-tests/css/selectors/hover-002.html [ Skip ]
 imported/w3c/web-platform-tests/css/selectors/hover-boundary-events.html [ Skip ]
 imported/w3c/web-platform-tests/css/selectors/hover-toplayer-001.html [ Skip ]
+imported/w3c/web-platform-tests/css/selectors/invalidation/hover-active-pseudo-classes-when-ancestor-changes.html [ Skip ]
 imported/w3c/web-platform-tests/css/selectors/old-tests/css3-modsel-18.xml [ Skip ]
 imported/w3c/web-platform-tests/css/selectors/old-tests/css3-modsel-18a.xml [ Skip ]
 imported/w3c/web-platform-tests/css/selectors/old-tests/css3-modsel-18b.xml [ Skip ]
@@ -3888,6 +3889,7 @@ imported/w3c/web-platform-tests/css/selectors/active-after-relayouts.html [ Skip
 imported/w3c/web-platform-tests/css/selectors/active-display-none-001.html [ Skip ]
 imported/w3c/web-platform-tests/css/selectors/active-inside-link.html [ Skip ]
 imported/w3c/web-platform-tests/css/selectors/active-observable.html [ Skip ]
+imported/w3c/web-platform-tests/css/selectors/active-shadow-host.html [ Skip ]
 imported/w3c/web-platform-tests/css/selectors/old-tests/css3-modsel-19.xml [ Skip ]
 imported/w3c/web-platform-tests/css/selectors/old-tests/css3-modsel-19b.xml [ Skip ]
 imported/w3c/web-platform-tests/css/selectors/old-tests/css3-modsel-64.xml [ Skip ]
@@ -10262,8 +10264,7 @@ webkit.org/b/321524 [ Debug ] imported/w3c/web-platform-tests/payment-request/re
 ipc/webgpu-command-encoder-cross-thread-destruction-race.html [ Skip ]
 ipc/webgpu-instance-cross-thread-destruction-race.html [ Skip ]
 
-webkit.org/b/325019 [ Debug ] imported/w3c/web-platform-tests/css/selectors/user-valid.html [ Failure ]
-webkit.org/b/325019 [ Release ] imported/w3c/web-platform-tests/css/selectors/user-valid.html [ Pass Failure ]
+webkit.org/b/325019 imported/w3c/web-platform-tests/css/selectors/user-valid.html [ Pass Failure ]
 
 webkit.org/b/325021 imported/w3c/web-platform-tests/html/semantics/popovers/popover-focus-invoker-inside-popover.html [ Failure ]
 

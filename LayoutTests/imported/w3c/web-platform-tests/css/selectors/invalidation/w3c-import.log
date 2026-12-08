@@ -31,6 +31,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/invalidation/empty-pseudo-in-has.html
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/invalidation/enabled-disabled.html
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/invalidation/first-child-last-child.html
+/LayoutTests/imported/w3c/web-platform-tests/css/selectors/invalidation/focus-pseudo-classes-when-ancestor-changes.html
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/invalidation/fullscreen-pseudo-class-in-has.html
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/invalidation/has-append-first-node-expected.xht
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/invalidation/has-append-first-node.html
@@ -47,11 +48,15 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/invalidation/has-nested-pseudo-001-crash.html
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/invalidation/has-nested-pseudo-002-crash.html
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/invalidation/has-nested-pseudo-003-crash.html
+/LayoutTests/imported/w3c/web-platform-tests/css/selectors/invalidation/has-non-identifying-compound-insertion.html
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/invalidation/has-pseudo-element-expected.xht
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/invalidation/has-pseudo-element-subject-child-mutation.html
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/invalidation/has-pseudo-element.html
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/invalidation/has-pseudoclass-only.html
+/LayoutTests/imported/w3c/web-platform-tests/css/selectors/invalidation/has-shared-argument-multiple-rules.html
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/invalidation/has-sibling-insertion-removal.html
+/LayoutTests/imported/w3c/web-platform-tests/css/selectors/invalidation/has-sibling-propagation-expected.xht
+/LayoutTests/imported/w3c/web-platform-tests/css/selectors/invalidation/has-sibling-propagation.html
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/invalidation/has-sibling.html
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/invalidation/has-side-effect.html
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/invalidation/has-unstyled.html
@@ -70,6 +75,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/invalidation/host-has-shadow-tree-element-at-nonsubject-position.html
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/invalidation/host-has-shadow-tree-element-at-subject-position.html
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/invalidation/host-pseudo-class-in-has.html
+/LayoutTests/imported/w3c/web-platform-tests/css/selectors/invalidation/hover-active-pseudo-classes-when-ancestor-changes.html
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/invalidation/input-in-range-in-has-with-readonly.html
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/invalidation/input-pseudo-classes-in-has.html
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/invalidation/insert-sibling-001.html
