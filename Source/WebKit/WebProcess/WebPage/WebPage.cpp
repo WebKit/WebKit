@@ -1310,6 +1310,7 @@ WebPage::WebPage(PageIdentifier pageID, WebPageCreationParameters&& parameters)
 #if ENABLE(ADVANCED_PRIVACY_PROTECTIONS)
     setLinkDecorationFilteringData(WTF::move(parameters.linkDecorationFilteringData));
     setAllowedQueryParametersForAdvancedPrivacyProtections(WTF::move(parameters.allowedQueryParametersForAdvancedPrivacyProtections));
+    setLinkComponentHidingData(WTF::move(parameters.linkComponentHidingData));
 #endif
     if (parameters.windowFeatures) {
 #if ENABLE(DOCUMENT_PIP)
@@ -11286,6 +11287,12 @@ void WebPage::setAllowedQueryParametersForAdvancedPrivacyProtections(Vector<Link
             return HashSet<String> { };
         }).iterator->value.add(data.linkDecoration);
     }
+}
+
+void WebPage::setLinkComponentHidingData(Vector<WebCore::LinkComponentHidingData>&& rules)
+{
+    m_internals->linkComponentHidingData = WTF::move(rules);
+    WEBPAGE_RELEASE_LOG(ResourceLoadStatistics, "setLinkComponentHidingData: %zu rules", m_internals->linkComponentHidingData.size());
 }
 
 #endif // ENABLE(ADVANCED_PRIVACY_PROTECTIONS)

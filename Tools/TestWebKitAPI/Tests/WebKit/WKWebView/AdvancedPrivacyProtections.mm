@@ -729,7 +729,7 @@ TEST(AdvancedPrivacyProtections, DoNotHideReferrerInPopupWindow)
     EXPECT_TRUE(referrerFromPopup.startsWith(mainURLPrefix));
 }
 
-static RetainPtr<TestWKWebView> setUpWebViewForTestingQueryParameterHiding(NSString *pageSource, NSString *requestURLString, NSString *referrer = @"https://webkit.org")
+static RetainPtr<TestWKWebView> setUpWebViewForTestingQueryParameterHiding(NSString *pageSource, NSString *requestURLString, NSString *referrer = @"https://webkit.org", bool enableLinkComponentHiding = true)
 {
     auto *store = WKWebsiteDataStore.nonPersistentDataStore;
     store._resourceLoadStatisticsEnabled = YES;
@@ -740,6 +740,12 @@ static RetainPtr<TestWKWebView> setUpWebViewForTestingQueryParameterHiding(NSStr
     RetainPtr configuration = adoptNS([WKWebViewConfiguration new]);
     [configuration setWebsiteDataStore:store];
     [configuration setDefaultWebpagePreferences:preferences.get()];
+    for (_WKFeature *feature in [WKPreferences _features]) {
+        if ([feature.key isEqualToString:@"HideLinkComponentByDefaultEnabled"]) {
+            [[configuration preferences] _setEnabled:enableLinkComponentHiding forFeature:feature];
+            break;
+        }
+    }
 
     RetainPtr handler = adoptNS([TestURLSchemeHandler new]);
     [handler setStartURLSchemeTaskHandler:^(WKWebView *, id<WKURLSchemeTask> task) {
@@ -907,6 +913,155 @@ static RetainPtr<TestWKWebView> setUpWebViewForTestingTrackerDomainBlocking(Stri
     [webView callAsyncJavaScriptAndWait:@"return new Promise(resolve => setTimeout(resolve, 0))"];
 
     return webView;
+}
+
+class LinkComponentHidingDataScope {
+    WTF_MAKE_NONCOPYABLE(LinkComponentHidingDataScope);
+    WTF_DEPRECATED_MAKE_FAST_ALLOCATED(LinkComponentHidingDataScope);
+public:
+    explicit LinkComponentHidingDataScope(NSString *json)
+        : m_dataStore { WKWebsiteDataStore.nonPersistentDataStore }
+    {
+        set(json);
+    }
+
+    ~LinkComponentHidingDataScope()
+    {
+        set(@"[]");
+    }
+
+private:
+    void set(NSString *json)
+    {
+        __block bool done = false;
+        [m_dataStore _setLinkComponentHidingDataForTesting:json completionHandler:^{
+            done = true;
+        }];
+        Util::run(&done);
+    }
+
+    RetainPtr<WKWebsiteDataStore> m_dataStore;
+};
+
+// Returns what a first-party inline script and a third-party script see for document.URL, in that order.
+static RetainPtr<NSArray<NSString *>> documentURLsSeenByScripts(NSString *requestURLString, bool enableLinkComponentHiding = true)
+{
+    auto webView = setUpWebViewForTestingQueryParameterHiding(@"<!DOCTYPE html>"
+        "<html>"
+        "    <head>"
+        "        <script src='custom://thirdparty/script-noop.js'></script>"
+        "        <script>"
+        "        window.results = [`firstparty: ${document.URL}`]"
+        "        </script>"
+        "        <script src='custom://thirdparty/script.js'></script>"
+        "    </head>"
+        "    <body>Hello world</body>"
+        "</html>", requestURLString, @"https://webkit.org", enableLinkComponentHiding);
+
+    return [webView objectByEvaluatingJavaScript:@"window.results"];
+}
+
+TEST(AdvancedPrivacyProtections, HidePathMatchingLinkComponentRule)
+{
+    AllowedLinkFilteringDataRequestSwizzler allowListSwizzler { @[ @"preserveMe" ] };
+    QueryParameterRequestSwizzler blockListSwizzler { @[ @"blockMe" ], @[ @"" ], @[ @"" ] };
+    LinkComponentHidingDataScope dataScope { @"[{ \"component\": \"path\", \"key\": \"path[3]\", \"domain\": \"firstparty.com\", \"path\": \"/status/\", \"pattern\": \"[A-Za-z0-9]{19}\" }]" };
+
+    auto results = documentURLsSeenByScripts(@"custom://firstparty.com/status/index.html/AbCdEfGhIjKlMnOpQrS/20");
+
+    EXPECT_EQ(2U, [results count]);
+    EXPECT_WK_STREQ("firstparty: custom://firstparty.com/status/index.html/AbCdEfGhIjKlMnOpQrS/20", [results objectAtIndex:0]);
+    EXPECT_WK_STREQ("thirdparty: custom://firstparty.com/", [results objectAtIndex:1]);
+}
+
+TEST(AdvancedPrivacyProtections, DoNotHideLinkComponentsWhenFeatureIsDisabled)
+{
+    AllowedLinkFilteringDataRequestSwizzler allowListSwizzler { @[ @"preserveMe" ] };
+    QueryParameterRequestSwizzler blockListSwizzler { @[ @"blockMe" ], @[ @"" ], @[ @"" ] };
+    LinkComponentHidingDataScope dataScope { @"["
+        "{ \"component\": \"path\", \"key\": \"path[3]\", \"domain\": \"firstparty.com\", \"path\": \"/status/\", \"pattern\": \"[A-Za-z0-9]{19}\" },"
+        "{ \"component\": \"subdomain\", \"key\": \"subdomain[2]\", \"subdomain\": \"login\", \"domain\": \"firstparty.com\", \"pattern\": \"[A-Za-z0-9]{19}\" }"
+    "]" };
+
+    // Both rules match these URLs, but HideLinkComponentByDefaultEnabled is off, so neither may take effect.
+    auto pathResults = documentURLsSeenByScripts(@"custom://firstparty.com/status/index.html/AbCdEfGhIjKlMnOpQrS/20", false);
+    EXPECT_EQ(2U, [pathResults count]);
+    EXPECT_WK_STREQ("thirdparty: custom://firstparty.com/status/index.html/AbCdEfGhIjKlMnOpQrS/20", [pathResults objectAtIndex:1]);
+
+    auto subdomainResults = documentURLsSeenByScripts(@"custom://login.AbCdEfGhIjKlMnOpQrS.zero.firstparty.com/index.html", false);
+    EXPECT_EQ(2U, [subdomainResults count]);
+    EXPECT_WK_STREQ("thirdparty: custom://login.AbCdEfGhIjKlMnOpQrS.zero.firstparty.com/index.html", [subdomainResults objectAtIndex:1]);
+}
+
+TEST(AdvancedPrivacyProtections, DoNotHidePathWhenLinkComponentRuleDoesNotMatch)
+{
+    AllowedLinkFilteringDataRequestSwizzler allowListSwizzler { @[ @"preserveMe" ] };
+    QueryParameterRequestSwizzler blockListSwizzler { @[ @"blockMe" ], @[ @"" ], @[ @"" ] };
+    LinkComponentHidingDataScope dataScope { @"["
+        // The segment at index 3 is too short for the pattern.
+        "{ \"component\": \"path\", \"key\": \"path[3]\", \"domain\": \"firstparty.com\", \"pattern\": \"[A-Za-z0-9]{24,26}\" },"
+        // The path doesn't contain the required string.
+        "{ \"component\": \"path\", \"key\": \"path[3]\", \"domain\": \"firstparty.com\", \"path\": \"/other/\", \"pattern\": \"[A-Za-z0-9]{19}\" },"
+        // The rule is for a different domain.
+        "{ \"component\": \"path\", \"key\": \"path[3]\", \"domain\": \"example.org\", \"pattern\": \"[A-Za-z0-9]{19}\" }"
+    "]" };
+
+    auto results = documentURLsSeenByScripts(@"custom://firstparty.com/status/index.html/AbCdEfGhIjKlMnOpQrS/20");
+
+    EXPECT_EQ(2U, [results count]);
+    EXPECT_WK_STREQ("thirdparty: custom://firstparty.com/status/index.html/AbCdEfGhIjKlMnOpQrS/20", [results objectAtIndex:1]);
+}
+
+TEST(AdvancedPrivacyProtections, HideSubdomainsMatchingLinkComponentRule)
+{
+    AllowedLinkFilteringDataRequestSwizzler allowListSwizzler { @[ @"preserveMe" ] };
+    QueryParameterRequestSwizzler blockListSwizzler { @[ @"blockMe" ], @[ @"" ], @[ @"" ] };
+    LinkComponentHidingDataScope dataScope { @"[{ \"component\": \"subdomain\", \"key\": \"subdomain[2]\", \"subdomain\": \"login\", \"domain\": \"firstparty.com\", \"pattern\": \"[A-Za-z0-9]{19}\" }]" };
+
+    auto results = documentURLsSeenByScripts(@"custom://login.AbCdEfGhIjKlMnOpQrS.zero.firstparty.com/index.html");
+
+    EXPECT_EQ(2U, [results count]);
+    EXPECT_WK_STREQ("firstparty: custom://login.AbCdEfGhIjKlMnOpQrS.zero.firstparty.com/index.html", [results objectAtIndex:0]);
+    EXPECT_WK_STREQ("thirdparty: custom://firstparty.com/index.html", [results objectAtIndex:1]);
+}
+
+TEST(AdvancedPrivacyProtections, DoNotHideSubdomainsWhenLinkComponentRuleDoesNotMatch)
+{
+    AllowedLinkFilteringDataRequestSwizzler allowListSwizzler { @[ @"preserveMe" ] };
+    QueryParameterRequestSwizzler blockListSwizzler { @[ @"blockMe" ], @[ @"" ], @[ @"" ] };
+    LinkComponentHidingDataScope dataScope { @"["
+        // The URL has no subdomain named "account".
+        "{ \"component\": \"subdomain\", \"key\": \"subdomain[2]\", \"subdomain\": \"account\", \"domain\": \"firstparty.com\", \"pattern\": \"[A-Za-z0-9]{19}\" },"
+        // The label at index 3 is "zero", which doesn't match the pattern.
+        "{ \"component\": \"subdomain\", \"key\": \"subdomain[3]\", \"domain\": \"firstparty.com\", \"pattern\": \"[A-Za-z0-9]{19}\" }"
+    "]" };
+
+    auto results = documentURLsSeenByScripts(@"custom://login.AbCdEfGhIjKlMnOpQrS.zero.firstparty.com/index.html");
+
+    EXPECT_EQ(2U, [results count]);
+    EXPECT_WK_STREQ("thirdparty: custom://login.AbCdEfGhIjKlMnOpQrS.zero.firstparty.com/index.html", [results objectAtIndex:1]);
+}
+
+TEST(AdvancedPrivacyProtections, IgnoreInvalidLinkComponentRules)
+{
+    AllowedLinkFilteringDataRequestSwizzler allowListSwizzler { @[ @"preserveMe" ] };
+    QueryParameterRequestSwizzler blockListSwizzler { @[ @"blockMe" ], @[ @"" ], @[ @"" ] };
+    LinkComponentHidingDataScope dataScope { @"["
+        // Wildcard domains are only allowed for query rules.
+        "{ \"component\": \"path\", \"key\": \"path[3]\", \"domain\": \"*\", \"pattern\": \"[A-Za-z0-9]{19}\" },"
+        // Missing domain.
+        "{ \"component\": \"path\", \"key\": \"path[3]\", \"pattern\": \"[A-Za-z0-9]{19}\" },"
+        // Unknown component.
+        "{ \"component\": \"hostname\", \"key\": \"path[3]\", \"domain\": \"firstparty.com\" },"
+        // Invalid regular expression.
+        "{ \"component\": \"path\", \"key\": \"path[3]\", \"domain\": \"firstparty.com\", \"pattern\": \"[A-Z\" }"
+    "]" };
+
+    // Each rule above would hide the path if it were accepted, so none of them may take effect.
+    auto results = documentURLsSeenByScripts(@"custom://firstparty.com/status/index.html/AbCdEfGhIjKlMnOpQrS/20");
+
+    EXPECT_EQ(2U, [results count]);
+    EXPECT_WK_STREQ("thirdparty: custom://firstparty.com/status/index.html/AbCdEfGhIjKlMnOpQrS/20", [results objectAtIndex:1]);
 }
 
 TEST(AdvancedPrivacyProtections, DoNotBlockFirstPartyPartitionedCookiesFromTrackerDomain)

@@ -2513,10 +2513,10 @@ std::pair<URL, DidFilterLinkDecoration> WebChromeClient::applyLinkDecorationFilt
     return page->applyLinkDecorationFilteringWithResult(url, trigger);
 }
 
-URL WebChromeClient::allowedQueryParametersForAdvancedPrivacyProtections(const URL& url) const
+URL WebChromeClient::adjustedLinkComponentsParametersForAdvancedPrivacyProtections(const URL& url) const
 {
     RefPtr page = m_page.get();
-    return page ? page->allowedQueryParametersForAdvancedPrivacyProtections(url) : URL();
+    return page ? page->adjustedLinkComponentsParametersForAdvancedPrivacyProtections(url) : URL();
 }
 
 void WebChromeClient::didAddOrRemoveViewportConstrainedObjects()

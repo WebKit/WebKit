@@ -1088,6 +1088,9 @@ WebPageProxy::WebPageProxy(PageClient& pageClient, WebProcessProxy& process, Ref
             protectedThis->sendCachedLinkDecorationFilteringData();
     }));
 
+    // The feature is off by default, so pages only observe and fetch the rules while the preference is on.
+    setLinkComponentHidingEnabled(protect(preferences())->hideLinkComponentByDefaultEnabled());
+
     if (protect(preferences())->scriptTrackingPrivacyProtectionsEnabled())
         protect(process.processPool())->observeScriptTrackingPrivacyUpdatesIfNeeded();
     if (protect(preferences())->consistentQueryParameterFilteringQuirkEnabled())
@@ -9767,6 +9770,13 @@ void WebPageProxy::preferencesDidChange()
     updateThrottleState();
     updateHiddenPageThrottlingAutoIncreases();
 
+#if ENABLE(ADVANCED_PRIVACY_PROTECTIONS)
+    if (bool isLinkComponentHidingEnabled = protect(preferences())->hideLinkComponentByDefaultEnabled(); isLinkComponentHidingEnabled != m_isLinkComponentHidingEnabled) {
+        setLinkComponentHidingEnabled(isLinkComponentHidingEnabled);
+        sendCachedLinkComponentHidingData();
+    }
+#endif
+
     if (RefPtr pageClient = this->pageClient())
         pageClient->preferencesDidChange();
 
@@ -18027,6 +18037,7 @@ WebPageCreationParameters WebPageProxy::creationParameters(WebProcessProxy& proc
 #if ENABLE(ADVANCED_PRIVACY_PROTECTIONS)
     parameters.linkDecorationFilteringData = LinkDecorationFilteringController::sharedSingleton().cachedListData();
     parameters.allowedQueryParametersForAdvancedPrivacyProtections = cachedAllowedQueryParametersForAdvancedPrivacyProtections();
+    parameters.linkComponentHidingData = linkComponentHidingData();
 #endif
 
 #if HAVE(MACH_BOOTSTRAP_EXTENSION)
@@ -22599,6 +22610,52 @@ void WebPageProxy::sendCachedLinkDecorationFilteringData()
         process.send(Messages::WebPage::SetLinkDecorationFilteringData(data), pageID);
     });
 #endif // ENABLE(ADVANCED_PRIVACY_PROTECTIONS)
+}
+
+#if ENABLE(ADVANCED_PRIVACY_PROTECTIONS)
+void WebPageProxy::setLinkComponentHidingEnabled(bool enabled)
+{
+    if (m_isLinkComponentHidingEnabled == enabled)
+        return;
+
+    m_isLinkComponentHidingEnabled = enabled;
+    if (!enabled) {
+        // Dropping the observer stops this page from being notified of rule updates.
+        m_linkComponentHidingDataUpdateObserver = nullptr;
+        return;
+    }
+
+    m_linkComponentHidingDataUpdateObserver = LinkComponentHidingController::sharedSingleton().observeUpdates([weakThis = WeakPtr { *this }] {
+        if (RefPtr protectedThis = weakThis)
+            protectedThis->sendCachedLinkComponentHidingData();
+    });
+    LinkComponentHidingController::sharedSingleton().initializeIfNeeded();
+}
+
+const Vector<WebCore::LinkComponentHidingData>& WebPageProxy::linkComponentHidingData() const
+{
+    // The feature is off by default; without the preference, pages never receive any rules.
+    if (!m_isLinkComponentHidingEnabled) {
+        static NeverDestroyed<Vector<WebCore::LinkComponentHidingData>> emptyData;
+        return emptyData.get();
+    }
+    return LinkComponentHidingController::sharedSingleton().cachedListData();
+}
+#endif
+
+void WebPageProxy::sendCachedLinkComponentHidingData()
+{
+#if ENABLE(ADVANCED_PRIVACY_PROTECTIONS)
+    if (!hasRunningProcess())
+        return;
+
+    // Send the list even when empty, so that retracting all rules reaches pages that already have some.
+    // With site isolation, subframes may live in other processes, and the rules apply to them too.
+    auto& data = linkComponentHidingData();
+    forEachWebContentProcess([&](auto& process, auto pageID) {
+        process.send(Messages::WebPage::SetLinkComponentHidingData(data), pageID);
+    });
+#endif
 }
 
 void WebPageProxy::waitForInitialLinkDecorationFilteringData(WebFramePolicyListenerProxy& listener)

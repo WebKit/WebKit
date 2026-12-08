@@ -5743,9 +5743,9 @@ String Page::applyLinkDecorationFiltering(const String& urlString, LinkDecoratio
     return urlString;
 }
 
-URL Page::allowedQueryParametersForAdvancedPrivacyProtections(const URL& url) const
+URL Page::adjustedLinkComponentsParametersForAdvancedPrivacyProtections(const URL& url) const
 {
-    return chrome().client().allowedQueryParametersForAdvancedPrivacyProtections(url);
+    return chrome().client().adjustedLinkComponentsParametersForAdvancedPrivacyProtections(url);
 }
 
 void Page::willBeginScrolling()

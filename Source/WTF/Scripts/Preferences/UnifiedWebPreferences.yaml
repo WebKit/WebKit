@@ -3032,6 +3032,15 @@ HiddenUntilFoundEnabled:
   humanReadableDescription: "Enable support for hidden=until-found"
   defaultValue: true
 
+HideLinkComponentByDefaultEnabled:
+  type: bool
+  status: internal
+  category: networking
+  humanReadableName: "Hide Link Component"
+  humanReadableDescription: "Hide matching path, subdomain, fragment, and query components of the document URL from specific scripts"
+  excludeFrom: [ WebKitLegacy, WebCore ]
+  defaultValue: false
+
 HighlightsFromPointEnabled:
   type: bool
   status: stable

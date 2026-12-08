@@ -1968,6 +1968,7 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     page/IntersectionObserverMarginBox.h
     page/IsLoggedIn.h
     page/LayoutMilestone.h
+    page/LinkComponentHidingData.h
     page/LinkDecorationFilteringData.h
     page/LocalDOMWindow.h
     page/LocalDOMWindowProperty.h

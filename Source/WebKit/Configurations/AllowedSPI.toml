@@ -639,6 +639,13 @@ symbols = [
 ]
 requires = ["!HAVE_SWIFT_STDLIB_6_2"]
 
+# WebPrivacy SPI for the link component hiding rules (WPResources).
+[[staging]]
+request = "rdar://190839065"
+selectors = [
+    { name = "requestLinkComponentHidingRules:completionHandler:", class = "?" },
+]
+
 # CFNetwork SPI used by WebKit's network stack implementation. Other browser engines
 # can, and often do, provide their own network stack implementation, and would
 # not need this SPI.
