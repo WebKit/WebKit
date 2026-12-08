@@ -1,0 +1,39 @@
+<script>
+window.siblingWindow = null;
+
+function connect()
+{
+    siblingWindow = parent.frames[location.search === "?A" ? 1 : 0];
+}
+
+function callSibling()
+{
+    debugger;
+    let result = siblingWindow.work();
+    result += 1;
+    return result;
+}
+
+function work()
+{
+    let value = 1;
+    value += 1;
+    return value;
+}
+
+function workAndPause()
+{
+    debugger;
+    let value = 1;
+    value += 1;
+    return value;
+}
+
+function callSiblingThatPauses()
+{
+    let result = siblingWindow.workAndPause();
+    result += 1;
+    return result;
+}
+</script>
+<p>Same-origin frame whose functions call into its sibling frame, for debugger stepping tests.</p>
