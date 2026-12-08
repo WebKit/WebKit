@@ -133,6 +133,10 @@ extension WTF.EscapableByteSpan {
 /// Vector<uint8_t> emits unparseable synthesized names (`_CUnsignedLong_0`) into
 /// the verified module interface (rdar://181593806). A function that merely
 /// *returns* the type prints the `VectorUInt8` typealias and verifies cleanly.
+// FIXME: (rdar://194511990) Remove this @diagnose and use data() instead of __dataUnsafe() once Swift 6.5 is required.
+#if hasAttribute(diagnose)
+@diagnose(DeprecatedDeclaration, as: ignored, reason: "Uses __dataUnsafe() until Swift 6.5 is required")
+#endif
 public func makeVectorUInt8(copying bytes: some ContiguousBytes) -> WTF.VectorUInt8 {
     // Safe: bytes borrows its own storage for the duration of this call, and source never escapes the closure.
     unsafe bytes.withUnsafeBytes { source in
