@@ -2545,7 +2545,7 @@ llintOpWithJump(op_switch_char, OpSwitchChar, macro (size, get, jump, dispatch)
     bieq t3, (constexpr INT32_MAX), .opSwitchSlow
 
     loadp StringImpl::m_data8[t0], t1
-    btqnz StringImpl::m_state[t0], HashFlags8BitBuffer, .opSwitchChar8Bit
+    btinz StringImpl::m_hashAndFlags[t0], HashFlags8BitBuffer, .opSwitchChar8Bit
     loadh [t1], t0
     jmp .opSwitchCharReady
 .opSwitchChar8Bit:
@@ -3525,7 +3525,7 @@ llintOpWithMetadata(op_iterator_next, OpIteratorNext, macro (size, get, dispatch
     biaeq t3, StringImpl::m_length[t0], .iteratorNextFastStringSlow
     loadp StringImpl::m_data8[t0], t2
     zxi2q t3, t3
-    btqz StringImpl::m_state[t0], HashFlags8BitBuffer, .iteratorNextFastStringIs16Bit
+    btiz StringImpl::m_hashAndFlags[t0], HashFlags8BitBuffer, .iteratorNextFastStringIs16Bit
     loadb [t2, t3], t0
 .iteratorNextFastStringHaveCharacter:
     loadp VM::smallStrings + SmallStrings::m_singleCharacterStrings[t1, t0, 8], t1

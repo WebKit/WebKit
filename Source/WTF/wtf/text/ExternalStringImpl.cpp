@@ -39,17 +39,19 @@ WTF_EXPORT_PRIVATE Ref<ExternalStringImpl> ExternalStringImpl::create(std::span<
 }
 
 ExternalStringImpl::ExternalStringImpl(std::span<const Latin1Character> characters, ExternalStringImplFreeFunction&& free)
-    : StringImpl(characters, ConstructWithoutCopying, BufferExternal)
+    : StringImpl(characters, ConstructWithoutCopying)
     , m_free(WTF::move(free))
 {
     ASSERT(m_free);
+    m_hashAndFlags = (m_hashAndFlags & ~s_hashMaskBufferOwnership) | BufferExternal;
 }
 
 ExternalStringImpl::ExternalStringImpl(std::span<const char16_t> characters, ExternalStringImplFreeFunction&& free)
-    : StringImpl(characters, ConstructWithoutCopying, BufferExternal)
+    : StringImpl(characters, ConstructWithoutCopying)
     , m_free(WTF::move(free))
 {
     ASSERT(m_free);
+    m_hashAndFlags = (m_hashAndFlags & ~s_hashMaskBufferOwnership) | BufferExternal;
 }
 
 } // namespace WTF

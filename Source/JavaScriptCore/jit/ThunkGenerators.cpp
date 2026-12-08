@@ -581,7 +581,7 @@ MacroAssemblerCodeRef<JITThunkPtrTag> stringGetByValGenerator(VM& vm)
     // Load the character
     JSInterfaceJIT::JumpList cont8Bit;
     // Load the string flags
-    jit.load64(JSInterfaceJIT::Address(stringGPR, StringImpl::stateOffset()), scratchGPR);
+    jit.load32(JSInterfaceJIT::Address(stringGPR, StringImpl::flagsOffset()), scratchGPR);
     jit.loadPtr(JSInterfaceJIT::Address(stringGPR, StringImpl::dataOffset()), stringGPR);
     auto is16Bit = jit.branchTest32(JSInterfaceJIT::Zero, scratchGPR, JSInterfaceJIT::TrustedImm32(StringImpl::flagIs8Bit()));
     jit.load8(JSInterfaceJIT::BaseIndex(stringGPR, indexGPR, JSInterfaceJIT::TimesOne, 0), stringGPR);
@@ -647,7 +647,7 @@ MacroAssemblerCodeRef<JITThunkPtrTag> stringEqualThunkGenerator(VM& vm)
 
         // Non-rope: dataGPR holds the StringImpl pointer.
         jit.load32(JIT::Address(dataGPR, StringImpl::lengthMemoryOffset()), lengthGPR);
-        jit.load64(JIT::Address(dataGPR, StringImpl::stateOffset()), flagsGPR);
+        jit.load32(JIT::Address(dataGPR, StringImpl::flagsOffset()), flagsGPR);
         jit.and32(JIT::TrustedImm32(StringImpl::flagIs8Bit()), flagsGPR);
         jit.loadPtr(JIT::Address(dataGPR, StringImpl::dataOffset()), dataGPR);
         auto done = jit.jump();
@@ -665,7 +665,7 @@ MacroAssemblerCodeRef<JITThunkPtrTag> stringEqualThunkGenerator(VM& vm)
 
         // Substring base is non-rope by construction, so its m_value is the StringImpl pointer.
         jit.loadPtr(JIT::Address(dataGPR, JSString::offsetOfValue()), dataGPR);
-        jit.load64(JIT::Address(dataGPR, StringImpl::stateOffset()), flagsGPR);
+        jit.load32(JIT::Address(dataGPR, StringImpl::flagsOffset()), flagsGPR);
         jit.and32(JIT::TrustedImm32(StringImpl::flagIs8Bit()), flagsGPR);
         jit.loadPtr(JIT::Address(dataGPR, StringImpl::dataOffset()), dataGPR);
 
@@ -774,7 +774,7 @@ static void stringCharLoad(SpecializedThunkJIT& jit)
     SpecializedThunkJIT::JumpList is16Bit;
     SpecializedThunkJIT::JumpList cont8Bit;
     // Load the string flags
-    jit.load64(MacroAssembler::Address(SpecializedThunkJIT::regT0, StringImpl::stateOffset()), SpecializedThunkJIT::regT2);
+    jit.load32(MacroAssembler::Address(SpecializedThunkJIT::regT0, StringImpl::flagsOffset()), SpecializedThunkJIT::regT2);
     jit.loadPtr(MacroAssembler::Address(SpecializedThunkJIT::regT0, StringImpl::dataOffset()), SpecializedThunkJIT::regT0);
     is16Bit.append(jit.branchTest32(MacroAssembler::Zero, SpecializedThunkJIT::regT2, MacroAssembler::TrustedImm32(StringImpl::flagIs8Bit())));
     jit.load8(MacroAssembler::BaseIndex(SpecializedThunkJIT::regT0, SpecializedThunkJIT::regT1, MacroAssembler::TimesOne, 0), SpecializedThunkJIT::regT0);
@@ -912,7 +912,7 @@ MacroAssemblerCodeRef<JITThunkPtrTag> stringPrototypeCodePointAtThunkGenerator(V
     CCallHelpers::JumpList done;
     // Load the string flags
     jit.loadPtr(CCallHelpers::Address(GPRInfo::regT0, StringImpl::dataOffset()), GPRInfo::regT2);
-    auto is16Bit = jit.branchTest64(CCallHelpers::Zero, CCallHelpers::Address(GPRInfo::regT0, StringImpl::stateOffset()), CCallHelpers::TrustedImm32(StringImpl::flagIs8Bit()));
+    auto is16Bit = jit.branchTest32(CCallHelpers::Zero, CCallHelpers::Address(GPRInfo::regT0, StringImpl::flagsOffset()), CCallHelpers::TrustedImm32(StringImpl::flagIs8Bit()));
     jit.load8(CCallHelpers::BaseIndex(GPRInfo::regT2, GPRInfo::regT1, CCallHelpers::TimesOne, 0), GPRInfo::regT0);
     done.append(jit.jump());
 

@@ -855,7 +855,8 @@ void JIT::compileOpStrictEqJump(const JSInstruction* currentInstruction)
 
             fallThrough.append(branchIfNotString(stringGPR));
             loadPtr(Address(stringGPR, JSString::offsetOfValue()), regT2);
-            addSlowCase(branchIfNotAtomStringImpl(stringGPR, regT2));
+            addSlowCase(branchIfRopeStringImpl(regT2));
+            addSlowCase(branchTest32(Zero, Address(regT2, StringImpl::flagsOffset()), TrustedImm32(StringImpl::flagIsAtom())));
             addJump(branchPtr(Equal, regT2, TrustedImmPtr(string->tryGetValueImpl())), target);
         } else {
             fallThrough.append(branch64(Equal, stringGPR, knownStringGPR));
@@ -863,7 +864,8 @@ void JIT::compileOpStrictEqJump(const JSInstruction* currentInstruction)
 
             addJump(branchIfNotString(stringGPR), target);
             loadPtr(Address(stringGPR, JSString::offsetOfValue()), regT2);
-            addSlowCase(branchIfNotAtomStringImpl(stringGPR, regT2));
+            addSlowCase(branchIfRopeStringImpl(regT2));
+            addSlowCase(branchTest32(Zero, Address(regT2, StringImpl::flagsOffset()), TrustedImm32(StringImpl::flagIsAtom())));
             addJump(branchPtr(NotEqual, regT2, TrustedImmPtr(string->tryGetValueImpl())), target);
         }
         fallThrough.link(this);
@@ -1175,7 +1177,7 @@ void JIT::emit_op_switch_char(const JSInstruction* currentInstruction)
     auto isRope = branchIfRopeStringImpl(regT4);
     addJump(branch32(NotEqual, Address(regT4, StringImpl::lengthMemoryOffset()), TrustedImm32(1)), defaultOffset);
     loadPtr(Address(regT4, StringImpl::dataOffset()), regT5);
-    auto is8Bit = branchTest64(NonZero, Address(regT4, StringImpl::stateOffset()), TrustedImm32(StringImpl::flagIs8Bit()));
+    auto is8Bit = branchTest32(NonZero, Address(regT4, StringImpl::flagsOffset()), TrustedImm32(StringImpl::flagIs8Bit()));
     load16(Address(regT5), regT5);
     auto loaded = jump();
     is8Bit.link(this);

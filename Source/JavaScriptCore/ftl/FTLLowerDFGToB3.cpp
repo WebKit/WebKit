@@ -4785,7 +4785,9 @@ private:
             slowCases.append(jit.branchIfNotCell(subscriptGPR));
             slowCases.append(jit.branchIfNotString(subscriptGPR));
             jit.loadPtr(CCallHelpers::Address(subscriptGPR, JSString::offsetOfValue()), scratch4GPR);
-            slowCases.append(jit.branchIfNotAtomStringImpl(subscriptGPR, scratch4GPR, needsRopeCase));
+            if (needsRopeCase)
+                slowCases.append(jit.branchIfRopeStringImpl(scratch4GPR));
+            slowCases.append(jit.branchTest32(CCallHelpers::Zero, CCallHelpers::Address(scratch4GPR, StringImpl::flagsOffset()), CCallHelpers::TrustedImm32(StringImpl::flagIsAtom())));
 
             slowCases.append(jit.loadMegamorphicProperty(state->vm(), baseGPR, scratch4GPR, nullptr, resultGPR, scratch1GPR, scratch2GPR, scratch3GPR));
             CCallHelpers::Label doneForSlow = jit.label();
@@ -8720,7 +8722,7 @@ IGNORE_CLANG_WARNINGS_END
             m_out.appendTo(definitelyAtomCheckSearch, definitelyAtomLoopHeader);
             ValueFromBlock definitelyAtomInitialIndex = m_out.anchor(startIndex);
             ValueFromBlock searchNotAtomIndex = m_out.anchor(startIndex);
-            m_out.branch(m_out.testIsZero64(m_out.load64(searchElementImpl, m_heaps.StringImpl_state), m_out.constInt64(StringImpl::flagIsAtom())), unsure(checkSearchElement8Bit), unsure(definitelyAtomLoopHeader));
+            m_out.branch(m_out.testIsZero32(m_out.load32(searchElementImpl, m_heaps.StringImpl_hashAndFlags), m_out.constInt32(StringImpl::flagIsAtom())), unsure(checkSearchElement8Bit), unsure(definitelyAtomLoopHeader));
 
             m_out.appendTo(definitelyAtomLoopHeader, definitelyAtomCheckEmpty);
             LValue definitelyAtomIndex = m_out.phi(pointerType(), definitelyAtomInitialIndex);
@@ -8759,7 +8761,7 @@ IGNORE_CLANG_WARNINGS_END
             LValue resumeIndex = m_out.phi(pointerType(), searchNotAtomIndex, definitelyAtomBailoutIndex);
             ValueFromBlock loopInitialIndex = m_out.anchor(resumeIndex);
             ValueFromBlock slowCaseResumeIndex = m_out.anchor(resumeIndex);
-            m_out.branch(m_out.testIsZero64(m_out.load64(searchElementImpl, m_heaps.StringImpl_state), m_out.constInt64(StringImpl::flagIs8Bit())), unsure(slowCase), unsure(loopHeader));
+            m_out.branch(m_out.testIsZero32(m_out.load32(searchElementImpl, m_heaps.StringImpl_hashAndFlags), m_out.constInt32(StringImpl::flagIs8Bit())), unsure(slowCase), unsure(loopHeader));
 
             m_out.appendTo(loopHeader, fastCheckElementEmpty);
             LValue index = m_out.phi(pointerType(), loopInitialIndex);
@@ -8790,7 +8792,7 @@ IGNORE_CLANG_WARNINGS_END
                 unsure(loopNext), unsure(slowCheckElement8Bit));
 
             m_out.appendTo(slowCheckElement8Bit, checkNonEmpty);
-            m_out.branch(m_out.testIsZero64(m_out.load64(elementImpl, m_heaps.StringImpl_state), m_out.constInt64(StringImpl::flagIs8Bit())), rarely(slowCaseFromLoop), usually(checkNonEmpty));
+            m_out.branch(m_out.testIsZero32(m_out.load32(elementImpl, m_heaps.StringImpl_hashAndFlags), m_out.constInt32(StringImpl::flagIs8Bit())), rarely(slowCaseFromLoop), usually(checkNonEmpty));
 
             m_out.appendTo(checkNonEmpty, loadBytes);
             m_out.branch(m_out.isZero32(elementLength), rarely(continuation), usually(loadBytes));
@@ -8874,7 +8876,7 @@ IGNORE_CLANG_WARNINGS_END
 
             if (isOnlyAtomStrings) {
                 m_out.appendTo(atomCheckSearchIsAtom, atomLoopHeader);
-                m_out.branch(m_out.testIsZero64(m_out.load64(searchElementImpl, m_heaps.StringImpl_state), m_out.constInt64(StringImpl::flagIsAtom())), rarely(slowCase), usually(atomLoopHeader));
+                m_out.branch(m_out.testIsZero32(m_out.load32(searchElementImpl, m_heaps.StringImpl_hashAndFlags), m_out.constInt32(StringImpl::flagIsAtom())), rarely(slowCase), usually(atomLoopHeader));
 
                 m_out.appendTo(atomLoopHeader, atomLoopBody);
                 LValue atomIndex = m_out.phi(pointerType(), initialStartIndexForAtom);
@@ -11871,7 +11873,7 @@ IGNORE_CLANG_WARNINGS_END
 
             m_out.appendTo(notRopeCase, continuation);
             LValue stringImpl = m_out.loadPtr(child, m_heaps.JSString_value);
-            ValueFromBlock flagsForNonRope = m_out.anchor(m_out.castToInt32(m_out.load64(stringImpl, m_heaps.StringImpl_state)));
+            ValueFromBlock flagsForNonRope = m_out.anchor(m_out.load32NonNegative(stringImpl, m_heaps.StringImpl_hashAndFlags));
             ValueFromBlock lengthForNonRope = m_out.anchor(m_out.load32NonNegative(stringImpl, m_heaps.StringImpl_length));
             m_out.jump(continuation);
 
@@ -12119,9 +12121,9 @@ IGNORE_CLANG_WARNINGS_END
         // https://bugs.webkit.org/show_bug.cgi?id=174924
         LValue characters = m_out.loadPtr(stringImpl, m_heaps.StringImpl_data);
         m_out.branch(
-            m_out.testIsZero64(
-                m_out.load64(stringImpl, m_heaps.StringImpl_state),
-                m_out.constInt64(StringImpl::flagIs8Bit())),
+            m_out.testIsZero32(
+                m_out.load32(stringImpl, m_heaps.StringImpl_hashAndFlags),
+                m_out.constInt32(StringImpl::flagIs8Bit())),
             unsure(is16Bit), unsure(is8Bit));
 
         m_out.appendTo(is8Bit, is16Bit);
@@ -12242,9 +12244,9 @@ IGNORE_CLANG_WARNINGS_END
         }
 
         m_out.branch(
-            m_out.testIsZero64(
-                m_out.load64(stringImpl, m_heaps.StringImpl_state),
-                m_out.constInt64(StringImpl::flagIs8Bit())),
+            m_out.testIsZero32(
+                m_out.load32(stringImpl, m_heaps.StringImpl_hashAndFlags),
+                m_out.constInt32(StringImpl::flagIs8Bit())),
             unsure(is16Bit), unsure(is8Bit));
 
         LBasicBlock lastNext = m_out.appendTo(is8Bit, is16Bit);
@@ -12287,9 +12289,9 @@ IGNORE_CLANG_WARNINGS_END
         // https://bugs.webkit.org/show_bug.cgi?id=174924
         LValue characters = m_out.loadPtr(stringImpl, m_heaps.StringImpl_data);
         m_out.branch(
-            m_out.testIsZero64(
-                m_out.load64(stringImpl, m_heaps.StringImpl_state),
-                m_out.constInt64(StringImpl::flagIs8Bit())),
+            m_out.testIsZero32(
+                m_out.load32(stringImpl, m_heaps.StringImpl_hashAndFlags),
+                m_out.constInt32(StringImpl::flagIs8Bit())),
             unsure(is16Bit), unsure(is8Bit));
 
         LBasicBlock lastNext = m_out.appendTo(is8Bit, is16Bit);
@@ -12513,10 +12515,10 @@ IGNORE_CLANG_WARNINGS_END
 
         // Check both are 8-bit
         m_out.appendTo(is8Bit, loopSetup);
-        LValue leftFlag = m_out.load64(leftImpl, m_heaps.StringImpl_state);
-        LValue rightFlag = m_out.load64(rightImpl, m_heaps.StringImpl_state);
+        LValue leftFlag = m_out.load32(leftImpl, m_heaps.StringImpl_hashAndFlags);
+        LValue rightFlag = m_out.load32(rightImpl, m_heaps.StringImpl_hashAndFlags);
         m_out.branch(
-            m_out.testIsZero64(m_out.bitAnd(leftFlag, rightFlag), m_out.constInt64(StringImpl::flagIs8Bit())),
+            m_out.testIsZero32(m_out.bitAnd(leftFlag, rightFlag), m_out.constInt32(StringImpl::flagIs8Bit())),
             rarely(slowCase), usually(loopSetup));
 
         // Load lengths and data pointers
@@ -12786,7 +12788,7 @@ IGNORE_CLANG_WARNINGS_END
         ValueFromBlock resolvedData = m_out.anchor(m_out.loadPtr(impl, m_heaps.StringImpl_data));
         ValueFromBlock resolvedLength = m_out.anchor(length);
         m_out.branch(
-            m_out.testIsZero64(m_out.load64(impl, m_heaps.StringImpl_state), m_out.constInt64(StringImpl::flagIs8Bit())),
+            m_out.testIsZero32(m_out.load32(impl, m_heaps.StringImpl_hashAndFlags), m_out.constInt32(StringImpl::flagIs8Bit())),
             rarely(slowCase), usually(is8BitCase));
 
         m_out.appendTo(ropeCase, ropeLengthOKCase);
@@ -16154,9 +16156,9 @@ IGNORE_CLANG_WARNINGS_END
             m_out.appendTo(lengthIs1, is8Bit);
             LValue characterData = m_out.loadPtr(value, m_heaps.StringImpl_data);
             m_out.branch(
-                m_out.testNonZero64(
-                    m_out.load64(value, m_heaps.StringImpl_state),
-                    m_out.constInt64(StringImpl::flagIs8Bit())),
+                m_out.testNonZero32(
+                    m_out.load32(value, m_heaps.StringImpl_hashAndFlags),
+                    m_out.constInt32(StringImpl::flagIs8Bit())),
                 unsure(is8Bit), unsure(is16Bit));
 
             Vector<ValueFromBlock, 2> characters;
@@ -16730,7 +16732,7 @@ IGNORE_CLANG_WARNINGS_END
 
         LBasicBlock lastNext = m_out.appendTo(nonEmptyStringCase, slowCase);
         LValue stringImpl = m_out.loadPtr(string, m_heaps.JSString_value);
-        LValue hash = m_out.lShr(m_out.castToInt32(m_out.load64(stringImpl, m_heaps.StringImpl_state)), m_out.constInt32(StringImpl::s_flagCount));
+        LValue hash = m_out.lShr(m_out.load32(stringImpl, m_heaps.StringImpl_hashAndFlags), m_out.constInt32(StringImpl::s_flagCount));
         ValueFromBlock nonEmptyStringHashResult = m_out.anchor(hash);
         m_out.branch(m_out.equal(hash, m_out.constInt32(0)),
             rarely(slowCase), usually(continuation));
@@ -16832,7 +16834,7 @@ IGNORE_CLANG_WARNINGS_END
 
         m_out.appendTo(nonEmptyStringCase, straightHash);
         LValue stringImpl = m_out.loadPtr(value, m_heaps.JSString_value);
-        LValue hash = m_out.lShr(m_out.castToInt32(m_out.load64(stringImpl, m_heaps.StringImpl_state)), m_out.constInt32(StringImpl::s_flagCount));
+        LValue hash = m_out.lShr(m_out.load32(stringImpl, m_heaps.StringImpl_hashAndFlags), m_out.constInt32(StringImpl::s_flagCount));
         ValueFromBlock nonEmptyStringHashResult = m_out.anchor(hash);
         m_out.branch(m_out.equal(hash, m_out.constInt32(0)),
             rarely(slowCase), usually(continuation));
@@ -16968,8 +16970,8 @@ IGNORE_CLANG_WARNINGS_END
             m_out.branch(m_out.equal(keyImpl, entryImpl), unsure(presentInTable), unsure(implsDiffer));
 
             m_out.appendTo(implsDiffer);
-            LValue flags = m_out.bitAnd(m_out.load64(keyImpl, m_heaps.StringImpl_state), m_out.load64(entryImpl, m_heaps.StringImpl_state));
-            m_out.branch(m_out.testNonZero64(flags, m_out.constInt64(StringImpl::flagIsAtom())), unsure(loopAround), unsure(slowPath));
+            LValue flags = m_out.bitAnd(m_out.load32(keyImpl, m_heaps.StringImpl_hashAndFlags), m_out.load32(entryImpl, m_heaps.StringImpl_hashAndFlags));
+            m_out.branch(m_out.testNonZero32(flags, m_out.constInt32(StringImpl::flagIsAtom())), unsure(loopAround), unsure(slowPath));
         };
 
         // A deleted entry holds a VM-private symbol, which is never a key and is neither a string
@@ -18029,7 +18031,7 @@ IGNORE_CLANG_WARNINGS_END
 
             lastNext = m_out.appendTo(isNonEmptyString, isAtomString);
             uniquedStringImpl = m_out.loadPtr(keyAsValue, m_heaps.JSString_value);
-            LValue isNotAtomic = m_out.testIsZero64(m_out.load64(uniquedStringImpl, m_heaps.StringImpl_state), m_out.constInt64(StringImpl::flagIsAtom()));
+            LValue isNotAtomic = m_out.testIsZero32(m_out.load32(uniquedStringImpl, m_heaps.StringImpl_hashAndFlags), m_out.constInt32(StringImpl::flagIsAtom()));
             m_out.branch(isNotAtomic, rarely(slowCase), usually(isAtomString));
 
             m_out.appendTo(isAtomString, slowCase);
@@ -18061,7 +18063,7 @@ IGNORE_CLANG_WARNINGS_END
             m_out.appendTo(isNonEmptyString, notStringCase);
             LValue implFromString = m_out.loadPtr(keyAsValue, m_heaps.JSString_value);
             ValueFromBlock stringResult = m_out.anchor(implFromString);
-            LValue isNotAtomic = m_out.testIsZero64(m_out.load64(implFromString, m_heaps.StringImpl_state), m_out.constInt64(StringImpl::flagIsAtom()));
+            LValue isNotAtomic = m_out.testIsZero32(m_out.load32(implFromString, m_heaps.StringImpl_hashAndFlags), m_out.constInt32(StringImpl::flagIsAtom()));
             m_out.branch(isNotAtomic, rarely(slowCase), usually(hasUniquedStringImpl));
 
             m_out.appendTo(notStringCase, isSymbolCase);
@@ -18087,7 +18089,7 @@ IGNORE_CLANG_WARNINGS_END
         // So we either get super lucky and use zero for the hash and somehow collide with the entity
         // we're looking for, or we realize we're comparing against another entity, and go to the
         // slow path anyways.
-        LValue hash = m_out.lShr(m_out.castToInt32(m_out.load64(uniquedStringImpl, m_heaps.StringImpl_state)), m_out.constInt32(StringImpl::s_flagCount));
+        LValue hash = m_out.lShr(m_out.load32(uniquedStringImpl, m_heaps.StringImpl_hashAndFlags), m_out.constInt32(StringImpl::s_flagCount));
 
         LValue structureID = m_out.load32(object, m_heaps.JSCell_structureID);
         LValue index = m_out.add(hash, structureID);
@@ -18763,7 +18765,7 @@ IGNORE_CLANG_WARNINGS_END
         m_out.appendTo(is8BitCheck, is8Bit);
         LValue data = m_out.loadPtr(stringImpl, m_heaps.StringImpl_data);
         m_out.branch(
-            m_out.testIsZero64(m_out.load64(stringImpl, m_heaps.StringImpl_state), m_out.constInt64(StringImpl::flagIs8Bit())),
+            m_out.testIsZero32(m_out.load32(stringImpl, m_heaps.StringImpl_hashAndFlags), m_out.constInt32(StringImpl::flagIs8Bit())),
             rarely(is16Bit), usually(is8Bit));
 
         m_out.appendTo(is8Bit, is16Bit);
@@ -19959,7 +19961,7 @@ IGNORE_CLANG_WARNINGS_END
 
     LValue isNot8BitStringImpl(LValue stringImpl)
     {
-        return m_out.testIsZero64(m_out.load64(stringImpl, m_heaps.StringImpl_state), m_out.constInt64(StringImpl::flagIs8Bit()));
+        return m_out.testIsZero32(m_out.load32(stringImpl, m_heaps.StringImpl_hashAndFlags), m_out.constInt32(StringImpl::flagIs8Bit()));
     }
 
     // Nonzero iff `character` (0..255) might begin a match per the first-character `bitmap`.
@@ -20004,9 +20006,9 @@ IGNORE_CLANG_WARNINGS_END
         m_out.appendTo(check8Bit, checkLength);
         LValue stringImpl = m_out.loadPtr(argument, m_heaps.JSString_value);
         m_out.branch(
-            m_out.testIsZero64(
-                m_out.load64(stringImpl, m_heaps.StringImpl_state),
-                m_out.constInt64(StringImpl::flagIs8Bit())),
+            m_out.testIsZero32(
+                m_out.load32(stringImpl, m_heaps.StringImpl_hashAndFlags),
+                m_out.constInt32(StringImpl::flagIs8Bit())),
             rarely(operationCase), usually(checkLength));
 
         // An anchored pattern that reaches here cannot match empty, so delegate an empty string.
@@ -20106,9 +20108,9 @@ IGNORE_CLANG_WARNINGS_END
         m_out.appendTo(check8Bit, checkWritable);
         LValue stringImpl = m_out.loadPtr(argument, m_heaps.JSString_value);
         m_out.branch(
-            m_out.testIsZero64(
-                m_out.load64(stringImpl, m_heaps.StringImpl_state),
-                m_out.constInt64(StringImpl::flagIs8Bit())),
+            m_out.testIsZero32(
+                m_out.load32(stringImpl, m_heaps.StringImpl_hashAndFlags),
+                m_out.constInt32(StringImpl::flagIs8Bit())),
             rarely(operationCase), usually(checkWritable));
 
         // lastIndex must be writable so the no-match path can reset it to 0.
@@ -20421,9 +20423,9 @@ IGNORE_CLANG_WARNINGS_END
 
         LValue stringImpl = m_out.loadPtr(argument, m_heaps.JSString_value);
         m_out.branch(
-            m_out.testIsZero64(
-                m_out.load64(stringImpl, m_heaps.StringImpl_state),
-                m_out.constInt64(StringImpl::flagIs8Bit())),
+            m_out.testIsZero32(
+                m_out.load32(stringImpl, m_heaps.StringImpl_hashAndFlags),
+                m_out.constInt32(StringImpl::flagIs8Bit())),
             unsure(operationCase), unsure(inlineCase));
 
         m_out.appendTo(inlineCase, operationCase);
@@ -21698,9 +21700,9 @@ IGNORE_CLANG_WARNINGS_END
         m_out.appendTo(oneCharCase, is8Bit);
         LValue storage = m_out.loadPtr(stringImpl, m_heaps.StringImpl_data);
         m_out.branch(
-            m_out.testIsZero64(
-                m_out.load64(stringImpl, m_heaps.StringImpl_state),
-                m_out.constInt64(StringImpl::flagIs8Bit())),
+            m_out.testIsZero32(
+                m_out.load32(stringImpl, m_heaps.StringImpl_hashAndFlags),
+                m_out.constInt32(StringImpl::flagIs8Bit())),
             unsure(is16Bit), unsure(is8Bit));
 
         m_out.appendTo(is8Bit, is16Bit);
@@ -21737,8 +21739,8 @@ IGNORE_CLANG_WARNINGS_END
         m_out.appendTo(substringRopeAllocCase, substringRopeSlowAlloc);
         Allocator allocator = allocatorForConcurrently<JSRopeString>(vm(), sizeof(JSRopeString), AllocatorForMode::AllocatorIfExists);
         LValue rope = allocateCell(m_out.constIntPtr(allocator.localAllocator()), vm().stringStructure.get(), substringRopeSlowAlloc);
-        LValue baseIs8BitFlag = m_out.bitAnd(m_out.load64(stringImpl, m_heaps.StringImpl_state), m_out.constInt64(StringImpl::flagIs8Bit()));
-        m_out.storePtr(m_out.bitOr(m_out.constIntPtr(JSString::isRopeInPointer | JSRopeString::isSubstringInPointer), baseIs8BitFlag), rope, m_heaps.JSRopeString_fiber0);
+        LValue baseIs8BitFlag = m_out.bitAnd(m_out.load32(stringImpl, m_heaps.StringImpl_hashAndFlags), m_out.constInt32(StringImpl::flagIs8Bit()));
+        m_out.storePtr(m_out.bitOr(m_out.constIntPtr(JSString::isRopeInPointer | JSRopeString::isSubstringInPointer), m_out.zeroExtPtr(baseIs8BitFlag)), rope, m_heaps.JSRopeString_fiber0);
         m_out.storePtr(m_out.bitOr(m_out.zeroExtPtr(span), m_out.shl(string, m_out.constInt32(32))), rope, m_heaps.JSRopeString_fiber1);
         m_out.storePtr(m_out.bitOr(m_out.lShr(string, m_out.constInt32(32)), m_out.shl(m_out.zeroExtPtr(from), m_out.constInt32(16))), rope, m_heaps.JSRopeString_fiber2);
         mutatorFence();
@@ -21826,9 +21828,9 @@ IGNORE_CLANG_WARNINGS_END
         m_out.appendTo(oneCharCase, is8Bit);
         LValue storage = m_out.loadPtr(stringImpl, m_heaps.StringImpl_data);
         m_out.branch(
-            m_out.testIsZero64(
-                m_out.load64(stringImpl, m_heaps.StringImpl_state),
-                m_out.constInt64(StringImpl::flagIs8Bit())),
+            m_out.testIsZero32(
+                m_out.load32(stringImpl, m_heaps.StringImpl_hashAndFlags),
+                m_out.constInt32(StringImpl::flagIs8Bit())),
             unsure(is16Bit), unsure(is8Bit));
 
         m_out.appendTo(is8Bit, is16Bit);
@@ -21898,9 +21900,9 @@ IGNORE_CLANG_WARNINGS_END
         LValue buffer = m_out.loadPtr(impl, m_heaps.StringImpl_data);
         ValueFromBlock fastResult = m_out.anchor(string);
         m_out.branch(
-            m_out.testIsZero64(
-                m_out.load64(impl, m_heaps.StringImpl_state),
-                m_out.constInt64(StringImpl::flagIs8Bit())),
+            m_out.testIsZero32(
+                m_out.load32(impl, m_heaps.StringImpl_hashAndFlags),
+                m_out.constInt32(StringImpl::flagIs8Bit())),
             unsure(is16Bit), unsure(is8Bit));
 
         Vector<ValueFromBlock, 3> slowPathIndices;
@@ -21971,9 +21973,9 @@ IGNORE_CLANG_WARNINGS_END
         LValue buffer = m_out.loadPtr(impl, m_heaps.StringImpl_data);
         ValueFromBlock fastResult = m_out.anchor(string);
         m_out.branch(
-            m_out.testIsZero64(
-                m_out.load64(impl, m_heaps.StringImpl_state),
-                m_out.constInt64(StringImpl::flagIs8Bit())),
+            m_out.testIsZero32(
+                m_out.load32(impl, m_heaps.StringImpl_hashAndFlags),
+                m_out.constInt32(StringImpl::flagIs8Bit())),
             unsure(is16Bit), unsure(is8Bit));
 
         Vector<ValueFromBlock, 3> slowPathIndices;
@@ -23379,19 +23381,19 @@ IGNORE_CLANG_WARNINGS_END
         // Mixed-width pairs bail to the slow path; the runtime helper handles cross-width equality.
         m_out.appendTo(notEmptyCase, widthMatchedCase);
         LValue leftFlags = leftAtom
-            ? m_out.constInt64(leftConst.is8Bit() ? StringImpl::flagIs8Bit() : 0)
-            : m_out.load64(left, m_heaps.StringImpl_state);
+            ? m_out.constInt32(leftConst.is8Bit() ? StringImpl::flagIs8Bit() : 0)
+            : m_out.load32(left, m_heaps.StringImpl_hashAndFlags);
         LValue rightFlags = rightAtom
-            ? m_out.constInt64(rightConst.is8Bit() ? StringImpl::flagIs8Bit() : 0)
-            : m_out.load64(right, m_heaps.StringImpl_state);
-        LValue leftIs8Bit = m_out.bitAnd(leftFlags, m_out.constInt64(StringImpl::flagIs8Bit()));
-        m_out.branch(m_out.testNonZero64(m_out.bitXor(leftFlags, rightFlags), m_out.constInt64(StringImpl::flagIs8Bit())), rarely(slowCase), usually(widthMatchedCase));
+            ? m_out.constInt32(rightConst.is8Bit() ? StringImpl::flagIs8Bit() : 0)
+            : m_out.load32(right, m_heaps.StringImpl_hashAndFlags);
+        LValue leftIs8Bit = m_out.bitAnd(leftFlags, m_out.constInt32(StringImpl::flagIs8Bit()));
+        m_out.branch(m_out.testNonZero32(m_out.bitXor(leftFlags, rightFlags), m_out.constInt32(StringImpl::flagIs8Bit())), rarely(slowCase), usually(widthMatchedCase));
 
         // 8-bit is the common case: fall through with byteLength == length. 16-bit converts char-count
         // to byte-count via length << 1 so the byte-addressed loops below work unchanged.
         m_out.appendTo(widthMatchedCase, is16BitCase);
         ValueFromBlock byteLengthIf8Bit = m_out.anchor(length);
-        m_out.branch(m_out.isZero64(leftIs8Bit), rarely(is16BitCase), usually(byteLengthReady));
+        m_out.branch(m_out.isZero32(leftIs8Bit), rarely(is16BitCase), usually(byteLengthReady));
 
         m_out.appendTo(is16BitCase, byteLengthReady);
         ValueFromBlock byteLengthIf16Bit = m_out.anchor(m_out.shl(length, m_out.int32One));
@@ -23567,7 +23569,7 @@ IGNORE_CLANG_WARNINGS_END
         LValue nonRopeData = m_out.loadPtr(value, m_heaps.StringImpl_data);
         ValueFromBlock nonRopeData8Bit = m_out.anchor(nonRopeData);
         ValueFromBlock nonRopeData16Bit = m_out.anchor(nonRopeData);
-        m_out.branch(m_out.testIsZero64(m_out.load64(value, m_heaps.StringImpl_state), m_out.constInt64(StringImpl::flagIs8Bit())), to16BitCase(compare16BitCase), to8BitCase(compare8BitCase));
+        m_out.branch(m_out.testIsZero32(m_out.load32(value, m_heaps.StringImpl_hashAndFlags), m_out.constInt32(StringImpl::flagIs8Bit())), to16BitCase(compare16BitCase), to8BitCase(compare8BitCase));
 
         m_out.appendTo(ropeCase, ropeLengthMatched);
         m_out.branch(m_out.notEqual(m_out.load32NonNegative(jsString, m_heaps.JSRopeString_length), m_out.constInt32(length)), unsure(falseCase), unsure(ropeLengthMatched));
@@ -23585,7 +23587,7 @@ IGNORE_CLANG_WARNINGS_END
         LValue substringOffset = m_out.lShr(packedBaseUpperAndOffset, m_out.constInt32(16));
         LValue baseData = m_out.loadPtr(baseImpl, m_heaps.StringImpl_data);
         // The rope's cached is8Bit bit can go stale: atomizing the base may swap in an equal 16-bit StringImpl.
-        m_out.branch(m_out.testIsZero64(m_out.load64(baseImpl, m_heaps.StringImpl_state), m_out.constInt64(StringImpl::flagIs8Bit())), to16BitCase(substring16BitCase), to8BitCase(substring8BitCase));
+        m_out.branch(m_out.testIsZero32(m_out.load32(baseImpl, m_heaps.StringImpl_hashAndFlags), m_out.constInt32(StringImpl::flagIs8Bit())), to16BitCase(substring16BitCase), to8BitCase(substring8BitCase));
 
         m_out.appendTo(substring8BitCase, substring16BitCase);
         ValueFromBlock substringData8Bit = m_out.anchor(m_out.add(baseData, substringOffset));
@@ -24850,9 +24852,9 @@ IGNORE_CLANG_WARNINGS_END
             length = m_out.load32(stringImpl, m_heaps.StringImpl_length);
 
         m_out.branch(
-            m_out.testIsZero64(
-                m_out.load64(stringImpl, m_heaps.StringImpl_state),
-                m_out.constInt64(StringImpl::flagIs8Bit())),
+            m_out.testIsZero32(
+                m_out.load32(stringImpl, m_heaps.StringImpl_hashAndFlags),
+                m_out.constInt32(StringImpl::flagIs8Bit())),
             rarely(slowBlock), usually(is8BitBlock));
 
         m_out.appendTo(is8BitBlock, isRopeBlock);
@@ -27424,9 +27426,9 @@ IGNORE_CLANG_WARNINGS_END
         speculate(BadStringType, jsValueValue(string), edge.node(), isRopeString(string));
         speculate(
             BadStringType, jsValueValue(string), edge.node(),
-            m_out.testIsZero64(
-                m_out.load64(stringImpl, m_heaps.StringImpl_state),
-                m_out.constInt64(StringImpl::flagIsAtom())));
+            m_out.testIsZero32(
+                m_out.load32(stringImpl, m_heaps.StringImpl_hashAndFlags),
+                m_out.constInt32(StringImpl::flagIsAtom())));
         m_out.jump(continuation);
 
         m_out.appendTo(continuation, lastNext);
