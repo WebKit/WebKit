@@ -46,6 +46,7 @@ struct WebKit::InteractionInformationAtPosition {
     bool isARIASlider;
     bool isCustomSlider;
     bool hasDirectionalResizeCursor;
+    bool hasGrabCursor;
     bool isInResizeControl;
     bool isHoverActivatedByClick;
     bool isOverVideo;

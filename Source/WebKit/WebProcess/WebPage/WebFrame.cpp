@@ -1651,6 +1651,30 @@ bool WebFrame::handleContextMenuEvent(const PlatformMouseEvent& platformMouseEve
 }
 #endif
 
+#if HAVE(APPKIT_GESTURES_SUPPORT)
+static void dispatchMouseMoveBeforeTouchPressIfNeeded(LocalFrame& frame, const PlatformMouseEvent& pressEvent)
+{
+    if (pressEvent.inputSource() != MouseEventInputSource::Touch)
+        return;
+
+    auto position = pressEvent.position();
+    auto lastKnownPosition = frame.eventHandler().lastKnownMousePosition();
+    if (position == lastKnownPosition)
+        return;
+
+    PlatformMouseEvent moveEvent {
+        position, pressEvent.globalPosition(),
+        std::unexpected { MouseButtonState::None }, PlatformEvent::Type::MouseMoved, 0,
+        pressEvent.modifiers(), pressEvent.timestamp(),
+        0, SyntheticClickType::NoTap,
+        MouseEventInputSource::Touch,
+        pressEvent.pointerId(),
+        DoublePoint { position.x() - lastKnownPosition.x(), position.y() - lastKnownPosition.y() }
+    };
+    frame.eventHandler().mouseMoved(moveEvent);
+}
+#endif
+
 WebCore::HandleUserInputEventResult WebFrame::handleMouseEvent(const WebMouseEvent& mouseEvent)
 {
     RefPtr coreLocalFrame = dynamicDowncast<LocalFrame>(coreFrame());
@@ -1667,6 +1691,10 @@ WebCore::HandleUserInputEventResult WebFrame::handleMouseEvent(const WebMouseEve
 #if ENABLE(CONTEXT_MENUS)
         if (isContextClick(platformMouseEvent))
             page()->corePage()->contextMenuController().clearContextMenu();
+#endif
+
+#if HAVE(APPKIT_GESTURES_SUPPORT)
+        dispatchMouseMoveBeforeTouchPressIfNeeded(*coreLocalFrame, platformMouseEvent);
 #endif
 
         auto mousePressEventResult = coreLocalFrame->eventHandler().handleMousePressEvent(platformMouseEvent);

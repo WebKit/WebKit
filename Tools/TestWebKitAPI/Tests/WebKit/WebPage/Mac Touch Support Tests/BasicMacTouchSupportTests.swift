@@ -5693,4 +5693,200 @@ extension MacTouchSupportTests.Basic {
     }
 }
 
+extension MacTouchSupportTests.Basic {
+    @Test(
+        .bug("https://webkit.org/b/334766", "strava.com: Single finger swipe on map zooms instead of pan"),
+        arguments: GrabSurfaceLayout.dragCases
+    )
+    func dragOverGrabbableContent(layout: GrabSurfaceLayout, cursor: String, reachesContent: Bool) async throws {
+        try await page.load(html: layout.html(cursor: cursor)).wait()
+        await page.waitForNextPresentationUpdate()
+
+        let bounds = try await screenBounds(ofElementWithID: "surface")
+        let start = CGPoint(x: bounds.midX, y: bounds.maxY - 60)
+        let end = CGPoint(x: bounds.midX, y: bounds.minY + 60)
+
+        await recap.play { composer in
+            composer.drag(withStart: start, end: end, duration: .seconds(1))
+        }
+
+        await page.waitForPendingMouseEvents()
+        await page.waitForNextPresentationUpdate()
+
+        let values = try await page.callJavaScript(returning: [Double].self) {
+            """
+            const events = window.surfaceEvents;
+            const scroller = document.getElementById("scroller");
+            return [events.down, events.move, events.up, events.wheel, events.dy, window.scrollY + (scroller ? scroller.scrollTop : 0)];
+            """
+        }
+        let (down, move, up, wheel, dy, scrolled) = (values[0], values[1], values[2], values[3], values[4], values[5])
+
+        if reachesContent {
+            #expect(down == 1)
+            #expect(move > 0)
+            #expect(up == 1)
+            #expect(dy < -100)
+            #expect(wheel == 0)
+            #expect(scrolled == 0)
+        } else {
+            #expect(down == 0)
+            #expect(wheel > 0)
+            if layout.canScroll {
+                #expect(scrolled > 0)
+            }
+        }
+    }
+
+    @Test(
+        .bug("https://webkit.org/b/334766", "strava.com: Single finger swipe on map zooms instead of pan")
+    )
+    func dragsFromTheSamePointAccumulateForContentThatPressesAtTheLastMouseMove() async throws {
+        // Certain web content (such as web apps built with SDL and Emscripten) report a press at the
+        // last position it saw in a mousemove. In this case, if a touch press arrives without a mousemove
+        // at that location, new drags will always start from where the earlier drag ended.
+
+        let html = """
+            <body style="margin: 0; height: 100vh;">
+                <div id="surface" style="width: 100%; height: 100%; touch-action: none;"></div>
+                <script>
+                    const surface = document.getElementById("surface");
+                    window.offset = 0;
+                    window.moveBeforeEachPress = [];
+                    let lastMove = null;
+                    let dragStart = null;
+                    let offsetAtDragStart = 0;
+                    document.addEventListener("mousemove", event => {
+                        lastMove = { x: event.clientX, y: event.clientY, buttons: event.buttons };
+                        if (dragStart)
+                            window.offset = offsetAtDragStart + event.clientY - dragStart.y;
+                    });
+                    surface.addEventListener("mousedown", event => {
+                        window.moveBeforeEachPress.push(!!lastMove && !lastMove.buttons && lastMove.x === event.clientX && lastMove.y === event.clientY);
+                        dragStart = lastMove ?? { x: event.clientX, y: event.clientY };
+                        offsetAtDragStart = window.offset;
+                    });
+                    document.addEventListener("mouseup", () => { dragStart = null; });
+                </script>
+            </body>
+            """
+
+        try await page.load(html: html).wait()
+        await page.waitForNextPresentationUpdate()
+
+        let bounds = try await screenBounds(ofElementWithID: "surface")
+        let start = CGPoint(x: bounds.midX, y: bounds.midY + 150)
+        let end = CGPoint(x: bounds.midX, y: bounds.midY - 50)
+
+        for _ in 0..<2 {
+            await recap.play { composer in
+                composer.drag(withStart: start, end: end, duration: .seconds(0.5))
+            }
+            await page.waitForPendingMouseEvents()
+            await page.waitForNextPresentationUpdate()
+        }
+
+        let moveBeforeEachPress = try await page.callJavaScript(returning: [Bool].self) { "return window.moveBeforeEachPress;" }
+        let offset = try await page.callJavaScript(returning: Double.self) { "return window.offset;" }
+
+        #expect(moveBeforeEachPress == [true, true])
+        #expect(offset < -300)
+    }
+
+    enum GrabSurfaceLayout: Sendable, CustomTestStringConvertible {
+        /// The surface covers a page that cannot scroll.
+        case fillsViewport
+
+        /// The surface sits next to a scroller in a page that cannot scroll, so no scroller contains it.
+        case besideScroller
+
+        /// The surface is part of a page that can scroll.
+        case inScrollingPage
+
+        /// The surface is inside a scroller that can scroll, in a page that cannot.
+        case inScroller
+
+        /// The layout, the surface's `cursor`, and whether a drag over the surface reaches it.
+        static let dragCases: [(Self, String, Bool)] = [
+            (.fillsViewport, "grab", true),
+            (.fillsViewport, "grabbing", true),
+            (.fillsViewport, "move", true),
+            (.fillsViewport, "all-scroll", true),
+            (.fillsViewport, "auto", false),
+            (.besideScroller, "grab", true),
+            (.inScrollingPage, "grab", false),
+            (.inScroller, "grab", false),
+        ]
+
+        var canScroll: Bool {
+            switch self {
+            case .fillsViewport, .besideScroller: false
+            case .inScrollingPage, .inScroller: true
+            }
+        }
+
+        var testDescription: String {
+            switch self {
+            case .fillsViewport: "fills viewport"
+            case .besideScroller: "beside scroller"
+            case .inScrollingPage: "in scrolling page"
+            case .inScroller: "in scroller"
+            }
+        }
+
+        func html(cursor: String) -> String {
+            let surface = #"<div id="surface" style="cursor: \#(cursor); background: linear-gradient(red, blue);"#
+            let tallContent = #"<div style="height: 3000px; background: repeating-linear-gradient(white 0 50px, gray 50px 100px);"></div>"#
+
+            let body =
+                switch self {
+                case .fillsViewport:
+                    #"<body style="margin: 0; height: 100vh;">\#(surface) width: 100%; height: 100%;"></div></body>"#
+                case .besideScroller:
+                    #"""
+                    <body style="margin: 0; height: 100vh; display: flex;">
+                        \#(surface) width: 500px; height: 100%;"></div>
+                        <div id="sidebar" style="flex: 1; overflow: auto;">\#(tallContent)</div>
+                    </body>
+                    """#
+                case .inScrollingPage:
+                    #"<body style="margin: 0;">\#(surface) margin: 100px; width: 400px; height: 300px;"></div>\#(tallContent)</body>"#
+                case .inScroller:
+                    #"""
+                    <body style="margin: 0; height: 100vh;">
+                        <div id="scroller" style="width: 600px; height: 500px; overflow: auto;">
+                            \#(surface) width: 400px; height: 300px;"></div>
+                            \#(tallContent)
+                        </div>
+                    </body>
+                    """#
+                }
+
+            return body + """
+                <script>
+                    const surface = document.getElementById("surface");
+                    window.surfaceEvents = { down: 0, move: 0, up: 0, wheel: 0, dy: 0 };
+                    let startY = null;
+                    surface.addEventListener("mousedown", event => {
+                        window.surfaceEvents.down++;
+                        startY = event.clientY;
+                    });
+                    document.addEventListener("mousemove", event => {
+                        if (startY === null || !event.buttons)
+                            return;
+                        window.surfaceEvents.move++;
+                        window.surfaceEvents.dy = event.clientY - startY;
+                    });
+                    document.addEventListener("mouseup", () => {
+                        if (startY !== null)
+                            window.surfaceEvents.up++;
+                        startY = null;
+                    });
+                    surface.addEventListener("wheel", () => window.surfaceEvents.wheel++, { passive: false });
+                </script>
+                """
+        }
+    }
+}
+
 #endif

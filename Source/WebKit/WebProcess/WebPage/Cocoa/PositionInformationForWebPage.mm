@@ -644,6 +644,12 @@ static void selectionPositionInformation(WebPage& page, WebCore::LocalFrame& loc
     case WebCore::CursorType::RowResize:
         info.hasDirectionalResizeCursor = true;
         break;
+    case WebCore::CursorType::Grab:
+    case WebCore::CursorType::Grabbing:
+    case WebCore::CursorType::Move:
+    case WebCore::CursorType::AllScroll:
+        info.hasGrabCursor = true;
+        break;
     default:
         break;
     }

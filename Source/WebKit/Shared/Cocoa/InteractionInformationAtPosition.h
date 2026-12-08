@@ -76,6 +76,7 @@ struct InteractionInformationAtPosition {
         bool isARIASlider,
         bool isCustomSlider,
         bool hasDirectionalResizeCursor,
+        bool hasGrabCursor,
         bool isInResizeControl,
         bool isHoverActivatedByClick,
         bool isOverVideo,
@@ -161,6 +162,10 @@ struct InteractionInformationAtPosition {
     // `cursor` at the hit node is an axis-specific resize cursor (`ew-resize`, `ns-resize`, `col-resize`, `row-resize`).
     // Web content uses this to mark something that is manipulated by dragging along that axis -- a slider, for example.
     bool hasDirectionalResizeCursor { false };
+
+    // `cursor` at the hit node says that it can be dragged in any direction (`grab`, `grabbing`, `move`, `all-scroll`).
+    // Web content uses this to mark something that is moved by dragging it -- a map, for example.
+    bool hasGrabCursor { false };
 
     bool isInResizeControl { false };
 

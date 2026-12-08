@@ -48,6 +48,7 @@ InteractionInformationAtPosition::InteractionInformationAtPosition(
     bool isARIASlider,
     bool isCustomSlider,
     bool hasDirectionalResizeCursor,
+    bool hasGrabCursor,
     bool isInResizeControl,
     bool isHoverActivatedByClick,
     bool isOverVideo,
@@ -126,6 +127,7 @@ InteractionInformationAtPosition::InteractionInformationAtPosition(
     , isARIASlider(isARIASlider)
     , isCustomSlider(isCustomSlider)
     , hasDirectionalResizeCursor(hasDirectionalResizeCursor)
+    , hasGrabCursor(hasGrabCursor)
     , isInResizeControl(isInResizeControl)
     , isHoverActivatedByClick(isHoverActivatedByClick)
     , isOverVideo(isOverVideo)
