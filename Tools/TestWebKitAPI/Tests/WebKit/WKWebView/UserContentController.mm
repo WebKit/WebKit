@@ -58,8 +58,10 @@
 #import <WebKit/_WKUserStyleSheet.h>
 #import <WebKit/_WKWebsiteDataStoreConfiguration.h>
 #import <wtf/RetainPtr.h>
+#import <wtf/Scope.h>
 #import <wtf/Vector.h>
 #import <wtf/WeakObjCPtr.h>
+#import <wtf/cocoa/RuntimeApplicationChecksCocoa.h>
 
 #if PLATFORM(IOS)
 #import <WebKitLegacy/WebEvent.h>
@@ -910,6 +912,67 @@ TEST(WKUserContentController, InjectUserScriptImmediately)
     [webView reload];
     waitForMessages(handler.get(), 6);
     compareMessages({"start all", "start all", "end main", "start all", "end main", "start all"});
+}
+
+TEST(WKUserContentController, UserScriptWithNullSource)
+{
+    // TestWebKitAPI enables user script interning by default, which turns a null source into an empty one.
+    WTF::disableAllSDKAlignedBehaviors();
+    auto restoreBehaviors = makeScopeExit([] {
+        WTF::enableAllSDKAlignedBehaviors();
+    });
+
+    NSString *nullSource = nil;
+    RetainPtr nullSourceScript = adoptNS([[WKUserScript alloc] initWithSource:nullSource injectionTime:WKUserScriptInjectionTimeAtDocumentStart forMainFrameOnly:NO]);
+    RetainPtr emptySourceScript = adoptNS([[WKUserScript alloc] initWithSource:@"" injectionTime:WKUserScriptInjectionTimeAtDocumentStart forMainFrameOnly:NO]);
+    RetainPtr markerScript = adoptNS([[WKUserScript alloc] initWithSource:@"window.userScriptMarker = 'ran'" injectionTime:WKUserScriptInjectionTimeAtDocumentStart forMainFrameOnly:NO]);
+
+    RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
+    [configuration setProcessPool:adoptNS([[WKProcessPool alloc] init]).get()];
+    [[configuration userContentController] addUserScript:nullSourceScript.get()];
+    [[configuration userContentController] addUserScript:emptySourceScript.get()];
+    [[configuration userContentController] addUserScript:markerScript.get()];
+
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:configuration.get()]);
+
+    __block bool finishedOrTerminated = false;
+    __block bool terminated = false;
+    RetainPtr delegate = adoptNS([[TestNavigationDelegate alloc] init]);
+    delegate.get().didFinishNavigation = ^(WKWebView *, WKNavigation *) {
+        finishedOrTerminated = true;
+    };
+    delegate.get().webContentProcessDidTerminate = ^(WKWebView *, _WKProcessTerminationReason) {
+        terminated = true;
+        finishedOrTerminated = true;
+    };
+    [webView setNavigationDelegate:delegate.get()];
+
+    [webView loadHTMLString:@"<body>test</body>" baseURL:nil];
+    TestWebKitAPI::Util::run(&finishedOrTerminated);
+
+    EXPECT_FALSE(terminated);
+    EXPECT_WK_STREQ([webView stringByEvaluatingJavaScript:@"window.userScriptMarker"], "ran");
+}
+
+TEST(WKUserContentController, UserScriptWithSameURLAndSourceInjectedOnce)
+{
+    RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
+    NSURL *scriptURL = [NSURL URLWithString:@"https://example.com/content-script.js"];
+    NSString *source = @"window.injectionCount = (window.injectionCount || 0) + 1;";
+
+    RetainPtr firstScript = adoptNS([[WKUserScript alloc] _initWithSource:source injectionTime:WKUserScriptInjectionTimeAtDocumentStart forMainFrameOnly:NO includeMatchPatternStrings:nil excludeMatchPatternStrings:nil associatedURL:scriptURL contentWorld:[WKContentWorld pageWorld]]);
+    RetainPtr duplicateScript = adoptNS([[WKUserScript alloc] _initWithSource:source injectionTime:WKUserScriptInjectionTimeAtDocumentStart forMainFrameOnly:NO includeMatchPatternStrings:nil excludeMatchPatternStrings:nil associatedURL:scriptURL contentWorld:[WKContentWorld pageWorld]]);
+    RetainPtr differentSourceScript = adoptNS([[WKUserScript alloc] _initWithSource:@"window.differentSourceMarker = 'ran'" injectionTime:WKUserScriptInjectionTimeAtDocumentStart forMainFrameOnly:NO includeMatchPatternStrings:nil excludeMatchPatternStrings:nil associatedURL:scriptURL contentWorld:[WKContentWorld pageWorld]]);
+
+    [[configuration userContentController] addUserScript:firstScript.get()];
+    [[configuration userContentController] addUserScript:duplicateScript.get()];
+    [[configuration userContentController] addUserScript:differentSourceScript.get()];
+
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:configuration.get()]);
+    [webView synchronouslyLoadHTMLString:@"<body>test</body>"];
+
+    EXPECT_EQ(1, [[webView objectByEvaluatingJavaScript:@"window.injectionCount"] intValue]);
+    EXPECT_WK_STREQ([webView stringByEvaluatingJavaScript:@"window.differentSourceMarker"], "ran");
 }
 
 TEST(WKUserContentController, AddUserScriptInWorldWithGlobalObjectAvailableInIframe)

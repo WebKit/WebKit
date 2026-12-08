@@ -1133,9 +1133,12 @@ bool Document::recordInjectedUserScript(const DOMWrapperWorld& world, const User
         m_injectedUserScripts = makeUnique<SingleThreadWeakHashMap<DOMWrapperWorld, HashSet<std::pair<String, String>>>>();
 
     // The URL alone is not enough, since clients can give several scripts the same one (e.g. about:blank).
+    // A client can pass a null source, and a null String can't be hashed.
+    auto source = script.source().isNull() ? emptyString() : script.source();
+
     return m_injectedUserScripts->ensure(world, [] {
         return HashSet<std::pair<String, String>> { };
-    }).iterator->value.add({ script.url().string(), script.source() }).isNewEntry;
+    }).iterator->value.add({ script.url().string(), WTF::move(source) }).isNewEntry;
 }
 
 ExtensionStyleSheets& Document::ensureExtensionStyleSheets()
