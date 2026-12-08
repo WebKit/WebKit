@@ -712,7 +712,7 @@ class AutoInstall(importlib.abc.MetaPathFinder):
     @classmethod
     def userspace_should_own(cls, path: str) -> None:
         # Windows doesn't have sudo
-        if not hasattr(os, "geteuid"):
+        if sys.platform == 'win32':
             return
 
         # If we aren't root, the default behavior is correct
