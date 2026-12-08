@@ -48,6 +48,7 @@ class BidiPermissionsAgent;
 class BidiScriptAgent;
 class BidiSessionAgent;
 class BidiStorageAgent;
+class BidiWebExtensionAgent;
 class WebAutomationSession;
 class WebPageProxy;
 
@@ -111,6 +112,7 @@ private:
     const UniqueRef<BidiScriptAgent> m_scriptAgent;
     const UniqueRef<BidiSessionAgent> m_sessionAgent;
     const UniqueRef<BidiStorageAgent> m_storageAgent;
+    const UniqueRef<BidiWebExtensionAgent> m_webExtensionAgent;
     const UniqueRef<Inspector::BidiBrowsingContextFrontendDispatcher> m_browsingContextDomainNotifier;
     const UniqueRef<Inspector::BidiInputFrontendDispatcher> m_inputDomainNotifier;
     const UniqueRef<Inspector::BidiLogFrontendDispatcher> m_logDomainNotifier;

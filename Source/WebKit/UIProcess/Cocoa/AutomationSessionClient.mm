@@ -143,6 +143,16 @@ void AutomationSessionClient::requestMaximizeWindowOfPage(WebAutomationSession& 
 }
 
 #if ENABLE(WK_WEB_EXTENSIONS_IN_WEBDRIVER)
+bool AutomationSessionClient::canLoadWebExtension() const
+{
+    return m_delegateMethods.loadWebExtensionWithOptions;
+}
+
+bool AutomationSessionClient::canUnloadWebExtension() const
+{
+    return m_delegateMethods.unloadWebExtension;
+}
+
 void AutomationSessionClient::loadWebExtensionWithOptions(WebKit::WebAutomationSession& session, API::AutomationSessionWebExtensionResourceOptions options, const String& resource, CompletionHandler<void(const String&)>&& completionHandler)
 {
     if (!m_delegateMethods.loadWebExtensionWithOptions) {

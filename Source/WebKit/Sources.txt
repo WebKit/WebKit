@@ -537,6 +537,7 @@ UIProcess/Automation/BidiScriptAgent.cpp @no-unify-when(bundle<=8)
 UIProcess/Automation/BidiSessionAgent.cpp @no-unify-when(bundle<=8)
 UIProcess/Automation/BidiStorageAgent.cpp @no-unify-when(bundle<=8)
 UIProcess/Automation/BidiUserContext.cpp @no-unify-when(bundle<=8)
+UIProcess/Automation/BidiWebExtensionAgent.cpp @no-unify-when(bundle<=8)
 UIProcess/Automation/InspectorPassthroughChannel.cpp @no-unify-when(bundle<=8)
 UIProcess/Automation/SimulatedInputDispatcher.cpp @no-unify-when(bundle<=8)
 UIProcess/Automation/WebAutomationSession.cpp @no-unify-when(bundle<=8) @cost:8

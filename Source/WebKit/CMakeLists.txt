@@ -1407,6 +1407,7 @@ set(WebKit_WEBDRIVER_BIDI_PROTOCOL_GENERATOR_INPUTS
     ${WEBKIT_DIR}/UIProcess/Automation/protocol/BidiScript.json
     ${WEBKIT_DIR}/UIProcess/Automation/protocol/BidiSession.json
     ${WEBKIT_DIR}/UIProcess/Automation/protocol/BidiStorage.json
+    ${WEBKIT_DIR}/UIProcess/Automation/protocol/BidiWebExtension.json
 )
 
 set(_platform_defines_file_arg)
