@@ -29,9 +29,11 @@
 #include "BaselineJITRegisters.h"
 #include "CCallHelpers.h"
 #include "CallFrameShuffleData.h"
+#include "CollectorPhase.h"
 #include "DFGJITCode.h"
 #include "DisallowMacroScratchRegisterUsage.h"
 #include "FunctionCodeBlock.h"
+#include "HeapInlines.h"
 #include "JITThunks.h"
 #include "JSCellInlines.h"
 #include "JSWebAssemblyModule.h"
@@ -433,25 +435,30 @@ void DirectCallLinkInfo::reset()
     if (!isDataIC())
         initialize();
 #endif
-    m_target = { };
-    m_codeBlock = nullptr;
+    clearTarget();
 }
 
-void DirectCallLinkInfo::unlinkOrUpgradeImpl(VM&, CodeBlock* oldCodeBlock, CodeBlock* newCodeBlock)
+void DirectCallLinkInfo::unlinkOrUpgradeImpl(VM& vm, CodeBlock* oldCodeBlock, CodeBlock* newCodeBlock)
 {
     if (isOnList())
         remove();
 
     if (!!m_target) {
-        if (m_codeBlock && newCodeBlock && oldCodeBlock == m_codeBlock) {
+        ASSERT(m_owner);
+        // An unmarked owner at stopped GC End is dead and can never run again, so skip repatching its machine code.
+        if (vm.heap.worldIsStopped() && vm.heap.isInPhase(CollectorPhase::End) && !vm.heap.isMarked(m_owner)) {
+            dataLogLnIf(Options::dumpDisassembly(), "Unlinking CallLinkInfo without repatching: ", RawPointer(this));
+            clearTarget();
+        } else if (m_codeBlock && newCodeBlock && oldCodeBlock == m_codeBlock) {
             ArityCheckMode arityCheck = oldCodeBlock->jitCode()->addressForCall(ArityCheckMode::ArityCheckNotRequired) == m_target ? ArityCheckMode::ArityCheckNotRequired : ArityCheckMode::MustCheckArity;
             auto target = newCodeBlock->jitCode()->addressForCall(arityCheck);
             setCallTarget(newCodeBlock, CodeLocationLabel { target });
             newCodeBlock->linkIncomingCall(nullptr, this); // This is just relinking. So owner and caller frame can be nullptr.
             return;
+        } else {
+            dataLogLnIf(Options::dumpDisassembly(), "Unlinking CallLinkInfo: ", RawPointer(this));
+            reset();
         }
-        dataLogLnIf(Options::dumpDisassembly(), "Unlinking CallLinkInfo: ", RawPointer(this));
-        reset();
     }
 
     // Either we were unlinked, in which case we should not have been on any list, or we unlinked

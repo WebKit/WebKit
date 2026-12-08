@@ -926,8 +926,10 @@ CodeBlock::~CodeBlock()
     // to the CodeBlock. However, its lifecycle is tied directly to the CodeBlock, and
     // will be automatically cleared when the CodeBlock destructs.
 
-    if (JSC::JITCode::isOptimizingJIT(jitType()))
+    if (JSC::JITCode::isOptimizingJIT(jitType())) {
         jitCode()->dfgCommon()->clearWatchpoints();
+        jitCode()->dfgCommon()->clearDirectCallLinkInfos();
+    }
 #endif
 
     if (vm.m_perBytecodeProfiler) [[unlikely]]
@@ -953,7 +955,22 @@ CodeBlock::~CodeBlock()
     // So, if we don't remove incoming calls, and get destroyed before the
     // CodeBlock(s) that have calls into us, then the CallLinkInfo vector's
     // destructor will try to remove nodes from our (no longer valid) linked list.
-    unlinkOrUpgradeIncomingCalls(vm, nullptr);
+    // Any remaining incoming DirectCallLinkInfo belongs to dead code, so detach it
+    // without repatching machine code.
+IGNORE_GCC_WARNINGS_BEGIN("dangling-pointer")
+    SentinelLinkedList<CallLinkInfoBase, BasicRawSentinelNode<CallLinkInfoBase>> toBeRemoved;
+    toBeRemoved.takeFrom(m_incomingCalls);
+    while (!toBeRemoved.isEmpty()) {
+        auto& callLinkInfo = *toBeRemoved.begin();
+#if ENABLE(JIT)
+        if (callLinkInfo.callSiteType() == CallLinkInfoBase::CallSiteType::DirectCall) {
+            static_cast<DirectCallLinkInfo&>(callLinkInfo).unlinkWithoutRepatching();
+            continue;
+        }
+#endif
+        callLinkInfo.unlinkOrUpgrade(vm, this, nullptr);
+    }
+IGNORE_GCC_WARNINGS_END
     
     // Note that our outgoing calls will be removed from other CodeBlocks'
     // m_incomingCalls linked lists through the execution of the ~CallLinkInfo

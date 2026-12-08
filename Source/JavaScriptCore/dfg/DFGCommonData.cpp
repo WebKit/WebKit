@@ -178,6 +178,14 @@ void CommonData::clearWatchpoints()
     m_adaptiveInferredPropertyValueWatchpoints = FixedVector<AdaptiveInferredPropertyValueWatchpoint>();
 }
 
+void CommonData::clearDirectCallLinkInfos()
+{
+    for (auto* callLinkInfo : m_directCallLinkInfos) {
+        callLinkInfo->unlinkWithoutRepatching();
+        callLinkInfo->clearOwner();
+    }
+}
+
 } // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)
