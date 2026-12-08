@@ -1335,9 +1335,13 @@ typedef NS_ENUM(NSUInteger, _UIScrollDeviceCategory) {
 @end
 
 #if HAVE(UIKIT_KEYBOARD_INPUT_SCENE)
+#if __has_include(<UIKit/_UIKeyboardInputScene_ForTextInputUIOnly.h>)
+#import <UIKit/_UIKeyboardInputScene_ForTextInputUIOnly.h>
+#else
 @interface _UIKeyboardInputScene : UIWindowScene
 @property (nullable, strong, nonatomic, readonly) UIScene *_targetScene;
 @end
+#endif
 #endif
 
 #if __has_include(<UIKit/UITextInputMultiDocument.h>)
