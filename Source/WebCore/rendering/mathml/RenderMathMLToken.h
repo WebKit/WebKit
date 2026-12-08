@@ -42,6 +42,7 @@ class MathMLPainter;
 class RenderMathMLToken : public RenderMathMLBlock {
     WTF_MAKE_TZONE_ALLOCATED(RenderMathMLToken);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(RenderMathMLToken);
+    friend class StyleChangeInvalidation;
     friend class Paint::MathMLPainter;
 public:
     RenderMathMLToken(Type, MathMLTokenElement&, UniqueRef<Style::ComputedStyle>&&);
@@ -65,7 +66,6 @@ private:
     bool isRenderMathMLToken() const final { return true; }
     ASCIILiteral renderName() const override { return "RenderMathMLToken"_s; }
     bool isChildAllowed(const RenderObject&, const Style::ComputedStyle&) const final { return true; };
-    void styleDidChange(Style::Difference, const Style::ComputedStyle* oldStyle) override;
     void updateMathVariantGlyph();
     void setMathVariantGlyphDirty();
 

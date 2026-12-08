@@ -2742,44 +2742,6 @@ bool RenderBlockFlow::subtreeContainsFloats() const
     return false;
 }
 
-void RenderBlockFlow::styleDidChange(Style::Difference diff, const Style::ComputedStyle* oldStyle)
-{
-    RenderBlock::styleDidChange(diff, oldStyle);
-    
-    // After our style changed, if we lose our ability to propagate floats into next sibling
-    // blocks, then we need to find the top most parent containing that overhanging float and
-    // then mark its descendants with floats for layout and clear all floats from its next
-    // sibling blocks that exist in our float list. See bug 56299 and 62875.
-    bool couldPropagateFloatIntoSibling = oldStyle && oldStyle->floating() == Float::None && !oldStyle->hasOutOfFlowPosition() && !avoidsFloats(*this, *oldStyle);
-    bool canPropagateFloatIntoSibling = !isFloatingOrOutOfFlowPositioned() && !avoidsFloats();
-    if (diff == Style::DifferenceResult::Layout && couldPropagateFloatIntoSibling && !canPropagateFloatIntoSibling && hasOverhangingFloats()) {
-        RenderBlockFlow* parentBlock = this;
-        for (CheckedRef ancestor : ancestorsOfType<RenderBlockFlow>(*this)) {
-            if (ancestor->isRenderView())
-                break;
-            if (ancestor->hasOverhangingFloats()) {
-                for (auto& floatItem : m_placedFloats->list()) {
-                    if (ancestor->hasOverhangingFloat(downcast<RenderBox>(*protect(floatItem.layoutBox())->rendererForIntegration()))) {
-                        parentBlock = ancestor.ptr();
-                        break;
-                    }
-                }
-            }
-        }
-
-        parentBlock->markAllDescendantsWithFloatsForLayout();
-        parentBlock->markSiblingsWithFloatsForLayout();
-    }
-
-    if (diff == Style::DifferenceResult::Layout && selfNeedsLayout() && childrenInline()) {
-        for (auto walker = InlineWalker(*this); !walker.atEnd(); walker.advance())
-            protect(walker.current())->invalidateContentLogicalWidths();
-    }
-
-    if (multiColumnFlow())
-        updateStylesForColumnChildren(oldStyle);
-}
-
 void RenderBlockFlow::updateStylesForColumnChildren(const Style::ComputedStyle* oldStyle)
 {
     auto columnsNeedLayout = oldStyle && (oldStyle->columnCount() != style().columnCount() || oldStyle->columnWidth() != style().columnWidth() || oldStyle->overflowContinue() != style().overflowContinue());
@@ -2788,30 +2750,6 @@ void RenderBlockFlow::updateStylesForColumnChildren(const Style::ComputedStyle* 
         if (columnsNeedLayout)
             child->setNeedsLayoutAndInvalidateContentLogicalWidths();
     }
-}
-
-void RenderBlockFlow::styleWillChange(Style::Difference diff, const Style::ComputedStyle& newStyle)
-{
-    CheckedPtr oldStyle = hasInitializedStyle() ? &style() : nullptr;
-
-    if (oldStyle) {
-        // FIXME: It is highly unlikely that a style mutation has effect on both the formatting context the box lives in
-        // and the one it establishes but calling only one would require to come up with a list of properties that only affects one or the other.
-        if (diff >= Style::DifferenceResult::Repaint) {
-            if (CheckedPtr inlineLayout = this->inlineLayout())
-                inlineLayout->rootStyleWillChange(*this, newStyle);
-        }
-
-        auto oldPosition = oldStyle->position();
-        auto newPosition = newStyle.position();
-
-        if (parent() && diff == Style::DifferenceResult::Layout && oldPosition != newPosition) {
-            if (containsFloats() && !isFloating() && !isOutOfFlowPositioned() && newStyle.hasOutOfFlowPosition())
-                markAllDescendantsWithFloatsForLayout();
-        }
-    }
-
-    RenderBlock::styleWillChange(diff, newStyle);
 }
 
 // A float from another block's list, for the block's list: at its position there minus the offset, whose width is on the horizontal axis in every writing mode.

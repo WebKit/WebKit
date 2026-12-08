@@ -152,29 +152,6 @@ RenderObject* firstContentfulChild(RenderBoxModelObject& renderer)
     return firstContentfulChild(const_cast<const RenderBoxModelObject&>(renderer));
 }
 
-void RenderBoxModelObject::styleWillChange(Style::Difference diff, const Style::ComputedStyle& newStyle)
-{
-    CheckedPtr oldStyle = hasInitializedStyle() ? &style() : nullptr;
-
-    if (oldStyle)
-        removeOutOfFlowBoxesIfNeededOnStyleChange(*oldStyle, newStyle);
-
-    if (Style::AnchorPositionEvaluator::isAnchor(newStyle))
-        protect(view())->registerAnchor(*this);
-    else if (oldStyle && Style::AnchorPositionEvaluator::isAnchor(*oldStyle))
-        protect(view())->unregisterAnchor(*this);
-
-    RenderLayerModelObject::styleWillChange(diff, newStyle);
-}
-
-void RenderBoxModelObject::styleDidChange(Style::Difference diff, const Style::ComputedStyle* oldStyle)
-{
-    RenderLayerModelObject::styleDidChange(diff, oldStyle);
-
-    if (isInlineBox())
-        propagateStyleToAnonymousChildren(StylePropagationType::BlockAndRubyChildren);
-}
-
 void RenderBoxModelObject::setSelectionState(HighlightState state)
 {
     if (state == HighlightState::Inside && selectionState() != HighlightState::None)
@@ -281,8 +258,6 @@ void RenderBoxModelObject::updateFromStyle()
 {
     RenderLayerModelObject::updateFromStyle();
 
-    // Set the appropriate bits for a box model object.  Since all bits are cleared in styleWillChange,
-    // we only check for bits that could possibly be set to true.
     CheckedRef styleToUse = style();
     setHasVisibleBoxDecorations(hasVisibleBoxDecorationStyle());
     setInline(styleToUse->display().isInlineType());

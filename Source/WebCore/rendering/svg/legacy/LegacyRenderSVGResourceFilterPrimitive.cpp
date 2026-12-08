@@ -60,25 +60,6 @@ SVGFilterPrimitiveStandardAttributes& LegacyRenderSVGResourceFilterPrimitive::fi
     return downcast<SVGFilterPrimitiveStandardAttributes>(LegacyRenderSVGHiddenContainer::element());
 }
 
-void LegacyRenderSVGResourceFilterPrimitive::styleDidChange(Style::Difference diff, const Style::ComputedStyle* oldStyle)
-{
-    LegacyRenderSVGHiddenContainer::styleDidChange(diff, oldStyle);
-
-    if (diff == Style::DifferenceResult::Equal || !oldStyle)
-        return;
-
-    CheckedRef newStyle = style();
-    if (isAnyOf<SVGFEFloodElement, SVGFEDropShadowElement>(filterPrimitiveElement())) {
-        if (newStyle->floodColor() != oldStyle->floodColor())
-            protect(filterPrimitiveElement())->primitiveAttributeChanged(SVGNames::flood_colorAttr);
-        if (newStyle->floodOpacity() != oldStyle->floodOpacity())
-            protect(filterPrimitiveElement())->primitiveAttributeChanged(SVGNames::flood_opacityAttr);
-    } else if (isAnyOf<SVGFEDiffuseLightingElement, SVGFESpecularLightingElement>(filterPrimitiveElement())) {
-        if (newStyle->lightingColor() != oldStyle->lightingColor())
-            protect(filterPrimitiveElement())->primitiveAttributeChanged(SVGNames::lighting_colorAttr);
-    }
-}
-
 void LegacyRenderSVGResourceFilterPrimitive::markFilterEffectForRepaint(FilterEffect* effect)
 {
     CheckedPtr parent = dynamicDowncast<LegacyRenderSVGResourceFilter>(this->parent());

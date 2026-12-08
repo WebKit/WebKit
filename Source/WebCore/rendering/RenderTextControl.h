@@ -51,8 +51,6 @@ protected:
 
     int scrollbarThickness() const;
 
-    void styleDidChange(Style::Difference, const Style::ComputedStyle* oldStyle) override;
-
     void hitInnerTextElement(HitTestResult&, const LayoutPoint& pointInContainer, const LayoutPoint& accumulatedOffset) const;
 
     float scaleEmToUnits(int x) const;

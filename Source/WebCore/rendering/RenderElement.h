@@ -116,7 +116,7 @@ public:
     void initializeStyle();
 
     // Calling with minimalStyleDifference > Style::DifferenceResult::Equal indicates that
-    // out-of-band state (e.g. animations) requires that styleDidChange processing
+    // out-of-band state (e.g. animations) requires that style change processing
     // continue even if the style isn't different from the current style.
     // Returns the previous style.
     UniqueRef<Style::ComputedStyle> setStyle(UniqueRef<Style::ComputedStyle>&&, Style::DifferenceResult minimalStyleDifference = Style::DifferenceResult::Equal);
@@ -209,6 +209,7 @@ public:
     // Repaint only if our old bounds and new bounds are different. The caller may pass in newBounds and newOutlineBox if they are known.
     bool repaintAfterLayoutIfNeeded(SingleThreadWeakPtr<const RenderLayerModelObject>&& repaintContainer, RequiresFullRepaint, const RepaintRects& oldRects, const RepaintRects& newRects);
 
+    void updateReferencedSVGResources();
     void repaintClientsOfReferencedSVGResources() const;
     void repaintRendererOrClientsOfReferencedSVGResources() const;
     void repaintOldAndNewPositionsForSVGRenderer() const;
@@ -240,6 +241,8 @@ public:
     NODELETE bool requiresRenderingConsolidationForViewTransition() const;
     bool hasOutlineAnnotation() const;
     inline bool hasOutline() const; // Defined in RenderElementStyleInlines.h.
+    void updateOutlineAutoAncestor(bool hasOutlineAuto);
+    void issueRepaintForOutlineAuto(float outlineSize);
     NODELETE bool hasSelfPaintingLayer() const;
 
     NODELETE bool checkForRepaintDuringLayout() const;
@@ -409,16 +412,9 @@ protected:
 
     NODELETE bool layerCreationAllowedForSubtree() const;
 
-    enum class StylePropagationType {
-        AllChildren,
-        BlockAndRubyChildren
-    };
-    void propagateStyleToAnonymousChildren(StylePropagationType);
-
     bool repaintBeforeStyleChange(Style::Difference, const Style::ComputedStyle& oldStyle, const Style::ComputedStyle& newStyle);
 
-    virtual void styleWillChange(Style::Difference, const Style::ComputedStyle& newStyle);
-    virtual void styleDidChange(Style::Difference, const Style::ComputedStyle* oldStyle);
+    virtual void updateFromStyle() { }
 
     void dirtyEnclosingLayerSVGChildrenIfNeeded();
 
@@ -440,8 +436,6 @@ protected:
 
     void setRenderBlockFlowLineLayoutPath(unsigned u) { m_renderBlockFlowLineLayoutPath = u; }
     unsigned renderBlockFlowLineLayoutPath() const { return m_renderBlockFlowLineLayoutPath; }
-
-    void updateOutlineAutoAncestor(bool hasOutlineAuto);
 
     void removeFromRenderFragmentedFlowIncludingDescendants(bool shouldUpdateState);
     void adjustFragmentedFlowStateOnContainingBlockChangeIfNeeded(const Style::ComputedStyle& oldStyle, const Style::ComputedStyle& newStyle);
@@ -491,9 +485,7 @@ private:
     void clearSubtreeLayoutRootIfNeeded() const;
     
     bool shouldWillChangeCreateStackingContext() const;
-    void issueRepaintForOutlineAuto(float outlineSize);
     
-    void updateReferencedSVGResources();
     void clearReferencedSVGResources();
 
     const Style::ComputedStyle* textSegmentPseudoStyle(PseudoElementType) const LIFETIME_BOUND;

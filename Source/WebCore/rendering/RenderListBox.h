@@ -50,6 +50,7 @@ class RenderListBox final : public RenderBlockFlow, public ScrollableArea {
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(RenderListBox);
     friend class Paint::FormControlHitTester;
     friend class Paint::FormControlPainter;
+    friend class StyleChangeInvalidation;
 public:
     RenderListBox(HTMLSelectElement&, UniqueRef<Style::ComputedStyle>&&);
     virtual ~RenderListBox();
@@ -104,7 +105,6 @@ private:
 
     bool logicalScroll(ScrollLogicalDirection, ScrollGranularity, unsigned stepCount = 1, Element** stopElement = nullptr) override;
 
-    void styleDidChange(Style::Difference, const Style::ComputedStyle* oldStyle) override;
 
     std::pair<LayoutUnit, LayoutUnit> computeIntrinsicLogicalWidths() const override;
     std::pair<LayoutUnit, LayoutUnit> computeIntrinsicLogicalWidthContributions() override;
@@ -201,6 +201,7 @@ private:
     void scrollToRevealSelection();
 
     NODELETE ScrollbarOrientation scrollbarOrientationForWritingMode() const;
+    bool hasScrollbar() const { return !!m_scrollbar; }
 
     bool shouldPlaceVerticalScrollbarOnLeft() const final { return RenderBlockFlow::shouldPlaceVerticalScrollbarOnLeft(); }
 

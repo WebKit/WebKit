@@ -595,42 +595,6 @@ LayoutUnit RenderTableCell::cellBaselinePosition() const
     return { };
 }
 
-static inline void markCellDirtyWhenCollapsedBorderChanges(RenderTableCell* cell)
-{
-    if (!cell)
-        return;
-    cell->setNeedsLayoutAndInvalidateContentLogicalWidths();
-}
-
-void RenderTableCell::styleDidChange(Style::Difference diff, const Style::ComputedStyle* oldStyle)
-{
-    ASSERT(style().display() == Style::DisplayType::TableCell);
-    ASSERT(!row() || row()->rowIndexWasSet());
-
-    RenderBlockFlow::styleDidChange(diff, oldStyle);
-
-    if (parent() && section() && oldStyle) {
-        auto rowWritingMode = row()->writingMode();
-        if (style().logicalHeight(rowWritingMode) != oldStyle->logicalHeight(rowWritingMode))
-            protect(section())->rowLogicalHeightChanged(rowIndex());
-    }
-
-    // Our intrinsic padding pushes us down to align with the baseline of other cells on the row. If our vertical-align
-    // has changed then so will the padding needed to align with other cells - clear it so we can recalculate it from scratch.
-    if (oldStyle && (style().verticalAlign() != oldStyle->verticalAlign() || style().alignContent() != oldStyle->alignContent()))
-        clearIntrinsicPadding();
-
-    if (CheckedPtr table = this->table(); table && oldStyle) {
-        table->invalidateCollapsedBordersAfterStyleChangeIfNeeded(*oldStyle, protect(style()), this);
-        if (table->collapseBorders() && diff == Style::DifferenceResult::Layout) {
-            markCellDirtyWhenCollapsedBorderChanges(protect(table->cellBelow(this)));
-            markCellDirtyWhenCollapsedBorderChanges(protect(table->cellAbove(this)));
-            markCellDirtyWhenCollapsedBorderChanges(protect(table->cellBefore(this)));
-            markCellDirtyWhenCollapsedBorderChanges(protect(table->cellAfter(this)));
-        }
-    }
-}
-
 // The following rules apply for resolving conflicts and figuring out which border
 // to use.
 // (1) Borders with the 'border-style' of 'hidden' take precedence over all other conflicting 

@@ -32,6 +32,7 @@ class SVGStopElement;
 class RenderSVGGradientStop final : public RenderElement {
     WTF_MAKE_TZONE_ALLOCATED(RenderSVGGradientStop);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(RenderSVGGradientStop);
+    friend class StyleChangeInvalidation;
 public:
     RenderSVGGradientStop(SVGStopElement&, UniqueRef<Style::ComputedStyle>&&);
     virtual ~RenderSVGGradientStop();
@@ -39,8 +40,6 @@ public:
     inline SVGStopElement& element() const;
 
 private:
-    void styleDidChange(Style::Difference, const Style::ComputedStyle* oldStyle) override;
-
     void layout() override;
 
     // These overrides are needed to prevent ASSERTs on <svg><stop /></svg>

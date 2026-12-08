@@ -73,21 +73,6 @@ void RenderModel::updateFromElement()
     update();
 }
 
-void RenderModel::styleDidChange(Style::Difference difference, const Style::ComputedStyle* oldStyle)
-{
-    RenderReplaced::styleDidChange(difference, oldStyle);
-
-#if HAVE(SUPPORT_HDR_DISPLAY) && ENABLE(PIXEL_FORMAT_RGBA16F)
-    if (!oldStyle || style().dynamicRangeLimit() != oldStyle->dynamicRangeLimit())
-        protect(modelElement())->dynamicRangeLimitDidChange(style().dynamicRangeLimit().toPlatformDynamicRangeLimit());
-#endif
-
-#if ENABLE(SPATIAL_PORTAL) && ENABLE(MODEL_ELEMENT_ENVIRONMENT_MAP)
-    if (!oldStyle || style().environmentMap() != oldStyle->environmentMap())
-        protect(modelElement())->environmentMapStyleDidChange();
-#endif
-}
-
 void RenderModel::update()
 {
     if (renderTreeBeingDestroyed())

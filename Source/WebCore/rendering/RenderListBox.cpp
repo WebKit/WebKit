@@ -202,16 +202,6 @@ void RenderListBox::layout()
     }
 }
 
-void RenderListBox::styleDidChange(Style::Difference diff, const Style::ComputedStyle* oldStyle)
-{
-    RenderBlockFlow::styleDidChange(diff, oldStyle);
-
-    if (oldStyle && oldStyle->writingMode() != style().writingMode()) {
-        if (m_scrollbar)
-            setHasScrollbar(scrollbarOrientationForWritingMode());
-    }
-}
-
 void RenderListBox::scrollToRevealSelection()
 {    
     m_scrollToRevealSelectionAfterLayout = false;

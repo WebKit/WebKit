@@ -32,6 +32,7 @@ namespace WebCore {
 class LegacyRenderSVGPath final : public LegacyRenderSVGShape {
     WTF_MAKE_TZONE_ALLOCATED(LegacyRenderSVGPath);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(LegacyRenderSVGPath);
+    friend class StyleChangeInvalidation;
 public:
     LegacyRenderSVGPath(SVGGraphicsElement&, UniqueRef<Style::ComputedStyle>&&);
     virtual ~LegacyRenderSVGPath();
@@ -47,8 +48,6 @@ private:
     void strokeShape(GraphicsContext&) const override;
     bool shapeDependentStrokeContains(const FloatPoint&, PointCoordinateSpace = GlobalCoordinateSpace) override;
 
-    void styleDidChange(Style::Difference, const Style::ComputedStyle*) final;
-
     NODELETE bool shouldStrokeZeroLengthSubpath() const;
     NODELETE FloatRect zeroLengthSubpathRect(const FloatPoint&, float) const;
     void updateZeroLengthSubpaths();
@@ -59,6 +58,8 @@ private:
     FloatRect markerRect(RepaintRectCalculation, float strokeWidth) const;
 
     bool isRenderingDisabled() const override;
+
+    void clearMarkerPositions() { m_markerPositions.clear(); }
 
     Vector<FloatPoint> m_zeroLengthLinecapLocations;
     Vector<MarkerPosition> m_markerPositions;

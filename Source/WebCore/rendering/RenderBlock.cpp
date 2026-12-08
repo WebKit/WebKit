@@ -254,28 +254,6 @@ bool RenderBlock::paddingBoxLogicalHeightChanged(const Style::ComputedStyle& old
     return Style::effectiveBorderWidths(oldStyle).left() != Style::effectiveBorderWidths(newStyle).left() || Style::effectiveBorderWidths(oldStyle).right() != Style::effectiveBorderWidths(newStyle).right() || scrollbarHeightDidChange(ScrollbarOrientation::Vertical);
 }
 
-void RenderBlock::styleDidChange(Style::Difference diff, const Style::ComputedStyle* oldStyle)
-{
-    if (oldStyle && isLegend() && oldStyle->floating() == Float::None && style().floating() != Float::None)
-        setIsExcludedFromNormalLayout(false);
-
-    RenderBox::styleDidChange(diff, oldStyle);
-
-    if (oldStyle)
-        adjustFragmentedFlowStateOnContainingBlockChangeIfNeeded(*oldStyle, protect(style()));
-
-    propagateStyleToAnonymousChildren(StylePropagationType::BlockAndRubyChildren);
-
-    // It's possible for our border/padding to change, but for the overall logical width of the block to
-    // end up being the same. We keep track of this change so in layoutBlock, we can know to set relayoutChildren=true.
-    if (oldStyle && diff == Style::DifferenceResult::Layout && needsLayout()) {
-        // Out-of-flow boxes anchored to the padding box.
-        CheckedRef newStyle = style();
-        if (contentBoxLogicalWidthChanged(*oldStyle, newStyle) || (outOfFlowBoxes() && paddingBoxLogicalHeightChanged(*oldStyle, newStyle)))
-            setShouldForceRelayoutChildren(true);
-    }
-}
-
 bool RenderBlock::childrenPreventSelfCollapsing() const
 {
     // Whether or not we collapse is dependent on whether all our normal flow children
