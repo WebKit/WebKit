@@ -26,14 +26,14 @@
 public import Foundation
 
 @available(anyAppleOSAndDownlevels 27.0, *)
-@_spi_available(watchOSAndOpenSourceTBA, *)
-@_spi_available(tvOSAndOpenSourceTBA, *)
+@_spi_available(watchOSAndOpenSource 27.3, *)
+@_spi_available(tvOSAndOpenSource 27.3, *)
 extension WebPage {
     /// A type that contains information about a form submission from a webpage.
     @MainActor
     @available(anyAppleOSAndDownlevels 27.0, *)
-    @_spi_available(watchOSAndOpenSourceTBA, *)
-    @_spi_available(tvOSAndOpenSourceTBA, *)
+    @_spi_available(watchOSAndOpenSource 27.3, *)
+    @_spi_available(tvOSAndOpenSource 27.3, *)
     public struct FormInfo {
         init(_ wrapped: WKFormInfo) {
             self.wrapped = wrapped

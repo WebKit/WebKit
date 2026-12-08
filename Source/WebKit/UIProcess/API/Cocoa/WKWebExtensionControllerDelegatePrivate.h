@@ -38,7 +38,7 @@
 typedef NS_ENUM(NSInteger, _WKWebExtensionSidebarSide) {
     _WKWebExtensionSidebarSideLeft,
     _WKWebExtensionSidebarSideRight,
-} WK_API_AVAILABLE(macos(WK_MAC_TBA), ios(WK_IOS_TBA), visionos(WK_XROS_TBA));
+} WK_API_AVAILABLE(macos(27.3), ios(27.3), visionos(27.3));
 
 
 WK_HEADER_AUDIT_BEGIN(nullability, sendability)

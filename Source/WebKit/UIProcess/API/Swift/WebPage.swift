@@ -92,8 +92,8 @@ import WebKit_Internal
 @MainActor
 @Observable
 @available(anyAppleOSAndDownlevels 26.0, *)
-@_spi_available(watchOSAndOpenSourceTBA, *)
-@_spi_available(tvOSAndOpenSourceTBA, *)
+@_spi_available(watchOSAndOpenSource 27.3, *)
+@_spi_available(tvOSAndOpenSource 27.3, *)
 @_expose(!Cxx) // FIXME: rdar://190371687
 final public class WebPage {
     /// A CSS media type as defined by the [CSS specification](https://www.w3.org/TR/mediaqueries-4/#media-types), or an arbitrary media type value.
@@ -103,8 +103,8 @@ final public class WebPage {
     ///
     /// You can customize the media type of a ``WebPage`` by using the ``WebPage/mediaType`` property.
     @available(anyAppleOSAndDownlevels 26.0, *)
-    @_spi_available(watchOSAndOpenSourceTBA, *)
-    @_spi_available(tvOSAndOpenSourceTBA, *)
+    @_spi_available(watchOSAndOpenSource 27.3, *)
+    @_spi_available(tvOSAndOpenSource 27.3, *)
     public struct CSSMediaType: Hashable, RawRepresentable, Sendable {
         /// Corresponds to the "all" media type.
         public static let all = CSSMediaType(rawValue: "all")
@@ -130,8 +130,8 @@ final public class WebPage {
 
     /// The set of possible fullscreen states a webpage may be in.
     @available(anyAppleOSAndDownlevels 26.0, *)
-    @_spi_available(watchOSAndOpenSourceTBA, *)
-    @_spi_available(tvOSAndOpenSourceTBA, *)
+    @_spi_available(watchOSAndOpenSource 27.3, *)
+    @_spi_available(tvOSAndOpenSource 27.3, *)
     public enum FullscreenState: Hashable, Sendable {
         /// The page is entering fullscreen.
         case enteringFullscreen
@@ -800,8 +800,8 @@ extension WebPage.FullscreenState {
 }
 
 @available(anyAppleOSAndDownlevels 26.0, *)
-@_spi_available(watchOSAndOpenSourceTBA, *)
-@_spi_available(tvOSAndOpenSourceTBA, *)
+@_spi_available(watchOSAndOpenSource 27.3, *)
+@_spi_available(tvOSAndOpenSource 27.3, *)
 extension WebPage: nonisolated Observation.Observable {
 }
 

@@ -113,9 +113,11 @@ anyAppleOSAndDownlevels 27.0: $(macOS 27.0), $(iOS 27.0), $(visionOS 27.0)
 watchOSAndOpenSource 26.0: $(watchOS 26.0)
 watchOSAndOpenSource 26.4: $(watchOS 26.4)
 watchOSAndOpenSource 27.0: $(watchOS 27.0)
+watchOSAndOpenSource 27.3: $(watchOS 27.3)
 tvOSAndOpenSource 26.0: $(tvOS 26.0)
 tvOSAndOpenSource 26.4: $(tvOS 26.4)
 tvOSAndOpenSource 27.0: $(tvOS 27.0)
+tvOSAndOpenSource 27.3: $(tvOS 27.3)
 
 # Upcoming API, release version unspecified.
 TBA: macOS ${OSX_VERSION}, iOS ${IOS_VERSION}, visionOS ${XROS_VERSION}

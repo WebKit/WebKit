@@ -106,13 +106,13 @@ typedef NS_ENUM(NSInteger, _WKEffectivePageAppearance) {
     _WKEffectivePageAppearanceUnknown,
     _WKEffectivePageAppearanceLight,
     _WKEffectivePageAppearanceDark,
-} WK_API_AVAILABLE(ios(WK_IOS_TBA), visionos(WK_XROS_TBA));
+} WK_API_AVAILABLE(ios(27.3), visionos(27.3));
 
 typedef NS_ENUM(NSInteger, _WKContentInversion) {
     _WKContentInversionSystem,
     _WKContentInversionInverted,
     _WKContentInversionNotInverted,
-} WK_API_AVAILABLE(ios(WK_IOS_TBA), visionos(WK_XROS_TBA));
+} WK_API_AVAILABLE(ios(27.3), visionos(27.3));
 
 #else
 #import <WebKit/WKBase.h>
@@ -235,7 +235,7 @@ typedef NS_ENUM(NSInteger, _WKImmediateActionType) {
 @property (copy, setter=_setCustomUserAgent:) NSString *_customUserAgent;
 
 @property (nonatomic, readonly, getter=_isPlayingAudio) BOOL _playingAudio WK_API_AVAILABLE(macos(10.13.4), ios(11.3));
-@property (nonatomic, setter=_setUserContentExtensionsEnabled:) BOOL _userContentExtensionsEnabled WK_API_DEPRECATED("No longer supported", macos(10.11, WK_MAC_TBA), ios(9.0, WK_IOS_TBA));
+@property (nonatomic, setter=_setUserContentExtensionsEnabled:) BOOL _userContentExtensionsEnabled WK_API_DEPRECATED("No longer supported", macos(10.11, 27.3), ios(9.0, 27.3));
 
 @property (nonatomic, readonly) pid_t _webProcessIdentifier;
 @property (nonatomic, readonly) pid_t _provisionalWebProcessIdentifier WK_API_AVAILABLE(macos(10.14.4), ios(12.2));
@@ -277,14 +277,14 @@ for this property.
 - (void)_completeTextManipulation:(_WKTextManipulationItem *)item completion:(void(^)(BOOL success))completionHandler WK_API_AVAILABLE(macos(10.15.4), ios(13.4));
 - (void)_completeTextManipulationForItems:(NSArray<_WKTextManipulationItem *> *)items completion:(void(^)(NSArray<NSError *> *errors))completionHandler WK_API_AVAILABLE(macos(11.0), ios(14.0));
 
-@property (nonatomic, weak, setter=_setTranslationDelegate:) id<_WKTranslationDelegate> _translationDelegate WK_API_AVAILABLE(macos(WK_MAC_TBA), ios(WK_IOS_TBA), visionos(WK_XROS_TBA));
+@property (nonatomic, weak, setter=_setTranslationDelegate:) id<_WKTranslationDelegate> _translationDelegate WK_API_AVAILABLE(macos(27.3), ios(27.3), visionos(27.3));
 
 /*! @abstract Non-nil while this web view is presenting the document as a machine translation.
  @discussion Set this to the target locale when entering a translated rendering, and to nil when
  returning to the original content. WebKit uses it to decide whether accessibility announcements
  need translating, and reports it as the language of announcements it has translated.
  */
-@property (nonatomic, copy, setter=_setDisplayedTranslationLocaleIdentifier:) NSString *_displayedTranslationLocaleIdentifier WK_API_AVAILABLE(macos(WK_MAC_TBA), ios(WK_IOS_TBA), visionos(WK_XROS_TBA));
+@property (nonatomic, copy, setter=_setDisplayedTranslationLocaleIdentifier:) NSString *_displayedTranslationLocaleIdentifier WK_API_AVAILABLE(macos(27.3), ios(27.3), visionos(27.3));
 
 @property (nonatomic, setter=_setAddsVisitedLinks:) BOOL _addsVisitedLinks;
 
@@ -426,7 +426,7 @@ for this property.
 // Set to 0 to have the page length equal the view length.
 @property (nonatomic, setter=_setPageLength:) CGFloat _pageLength;
 @property (nonatomic, setter=_setGapBetweenPages:) CGFloat _gapBetweenPages;
-@property (nonatomic, setter=_setPaginationLineGridEnabled:) BOOL _paginationLineGridEnabled WK_API_DEPRECATED("Line grid pagination is no longer supported", macos(10.10, WK_MAC_TBA), ios(8.0, WK_IOS_TBA));
+@property (nonatomic, setter=_setPaginationLineGridEnabled:) BOOL _paginationLineGridEnabled WK_API_DEPRECATED("Line grid pagination is no longer supported", macos(10.10, 27.3), ios(8.0, 27.3));
 @property (readonly) NSUInteger _pageCount;
 
 @property (nonatomic, readonly) BOOL _supportsTextZoom;
@@ -500,7 +500,7 @@ for this property.
 // so a node from a parent node won't be returned, even if point is outside frame's rect.
 // The result frame info is the frame that contains the hit node.
 - (void)_hitTestAtPoint:(CGPoint)point inFrameCoordinateSpace:(WKFrameInfo *)frame completionHandler:(void (^)(_WKJSHandle *, NSError *))completionHandler WK_API_AVAILABLE(macos(26.4), ios(26.4), visionos(26.4));
-- (void)_hitTestAtPoint:(CGPoint)point inFrameCoordinateSpace:(WKFrameInfo *)frame inContentWorld:(WKContentWorld *)contentWorld completionHandler:(void (^)(_WKJSHandle *, NSError *))completionHandler WK_API_AVAILABLE(macos(WK_MAC_TBA), ios(WK_IOS_TBA), visionos(WK_XROS_TBA)) NS_SWIFT_NAME(_hitTest(at:inFrameCoordinateSpace:inContentWorld:completionHandler:));
+- (void)_hitTestAtPoint:(CGPoint)point inFrameCoordinateSpace:(WKFrameInfo *)frame inContentWorld:(WKContentWorld *)contentWorld completionHandler:(void (^)(_WKJSHandle *, NSError *))completionHandler WK_API_AVAILABLE(macos(27.3), ios(27.3), visionos(27.3)) NS_SWIFT_NAME(_hitTest(at:inFrameCoordinateSpace:inContentWorld:completionHandler:));
 
 - (void)_takePDFSnapshotWithConfiguration:(WKSnapshotConfiguration *)snapshotConfiguration completionHandler:(void (^)(NSData *pdfSnapshotData, NSError *error))completionHandler WK_API_AVAILABLE(macos(10.15.4), ios(13.4));
 - (void)_getPDFFirstPageSizeInFrame:(_WKFrameHandle *)frame completionHandler:(void(^)(CGSize))completionHandler WK_API_AVAILABLE(macos(12.0), ios(15.0));
@@ -802,7 +802,7 @@ typedef NS_OPTIONS(NSUInteger, _WKWebViewDataType) {
 @property (nonatomic, readonly) BOOL _shouldAvoidResizingWhenInputViewBoundsChange WK_API_AVAILABLE(ios(13.0));
 @property (nonatomic, readonly) BOOL _contentViewIsFirstResponder WK_API_AVAILABLE(ios(12.2));
 
-@property (nonatomic, readonly) CGRect _uiTextCaretRect WK_API_DEPRECATED("No longer supported", ios(10.3, WK_IOS_TBA));
+@property (nonatomic, readonly) CGRect _uiTextCaretRect WK_API_DEPRECATED("No longer supported", ios(10.3, 27.3));
 
 @property (nonatomic, readonly) UIView *_safeBrowsingWarning WK_API_AVAILABLE(macos(10.14.4), ios(12.2));
 
@@ -866,11 +866,11 @@ typedef NS_OPTIONS(NSUInteger, _WKWebViewDataType) {
 // WCAG 2 contrast ratio against the page's background color, and Unknown when the page doesn't paint an
 // opaque background color, including when the web view is transparent or its background doesn't extend
 // beyond the page. Key-value observable.
-@property (nonatomic, readonly) _WKEffectivePageAppearance _effectivePageAppearance WK_API_AVAILABLE(ios(WK_IOS_TBA), visionos(WK_XROS_TBA));
+@property (nonatomic, readonly) _WKEffectivePageAppearance _effectivePageAppearance WK_API_AVAILABLE(ios(27.3), visionos(27.3));
 
 // Tells the page whether the client is color-inverting its content, which determines whether the inverted-colors media
 // feature matches. System, the default, defers to UIAccessibilityIsInvertColorsEnabled().
-@property (nonatomic, setter=_setContentInversionForAccessibility:) _WKContentInversion _contentInversionForAccessibility WK_API_AVAILABLE(ios(WK_IOS_TBA), visionos(WK_XROS_TBA));
+@property (nonatomic, setter=_setContentInversionForAccessibility:) _WKContentInversion _contentInversionForAccessibility WK_API_AVAILABLE(ios(27.3), visionos(27.3));
 
 - (UIView *)_fullScreenPlaceholderView WK_API_AVAILABLE(ios(12.0));
 
@@ -973,7 +973,7 @@ typedef NS_OPTIONS(NSUInteger, _WKWebViewDataType) {
 
 - (void)_gestureEventWasNotHandledByWebCore:(NSEvent *)event WK_API_AVAILABLE(macos(10.13.4));
 
-- (void)_magnificationGestureEventWasNotHandledByWebCoreWithPhase:(NSEventPhase)phase magnification:(CGFloat)magnification locationInWindow:(NSPoint)locationInWindow WK_API_AVAILABLE(macos(WK_MAC_TBA));
+- (void)_magnificationGestureEventWasNotHandledByWebCoreWithPhase:(NSEventPhase)phase magnification:(CGFloat)magnification locationInWindow:(NSPoint)locationInWindow WK_API_AVAILABLE(macos(27.3));
 
 - (void)_disableFrameSizeUpdates WK_API_AVAILABLE(macos(10.13.4));
 - (void)_enableFrameSizeUpdates WK_API_AVAILABLE(macos(10.13.4));
