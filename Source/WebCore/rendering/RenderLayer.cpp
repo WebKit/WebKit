@@ -3512,7 +3512,7 @@ void RenderLayer::applyAncestorClippingForBorderRadius(GraphicsContext& context,
         if (paintBehavior.contains(PaintBehavior::CompositedOverflowScrollContent) && layer->usesCompositedScrolling())
             break;
 
-        if (layer->renderer().hasNonVisibleOverflow() && layer->renderer().usedStyle().hasBorderRadiusOrBorderShape() && ancestorLayerIsInContainingBlockChain(*layer)) {
+        if (layer->renderer().hasNonVisibleOverflow() && !layer->renderer().hasSingleAxisOverflowClip() && layer->renderer().usedStyle().hasBorderRadiusOrBorderShape() && ancestorLayerIsInContainingBlockChain(*layer)) {
             auto adjustedClipRect = LayoutRect { LayoutPoint { layer->offsetFromAncestor(paintingInfo.rootLayer, AdjustForColumns) }, layer->rendererBorderBoxRect().size() };
             adjustedClipRect.move(paintingInfo.subpixelOffset);
             auto borderShape = Paint::BorderShapePainter::shapeForBorderRect(layer->renderer().usedStyle(), adjustedClipRect);
@@ -5760,7 +5760,7 @@ void RenderLayer::calculateClipRects(const ClipRectsContext& clipRectsContext, C
                 if (needsTransform)
                     newOverflowClip = LayoutRect(renderer().localToContainerQuad(FloatRect(newOverflowClip.rect()), &clipRectsContext.rootLayer->renderer()).boundingBox());
                 newOverflowClip.moveBy(offset);
-                newOverflowClip.setAffectedByRadius(renderer().usedStyle().hasBorderRadiusOrBorderShape());
+                newOverflowClip.setAffectedByRadius(!renderer().hasSingleAxisOverflowClip() && renderer().usedStyle().hasBorderRadiusOrBorderShape());
                 clipRects.setOverflowClipRect(intersection(newOverflowClip, clipRects.overflowClipRect()));
                 if (renderer().canContainAbsolutelyPositionedObjects())
                     clipRects.setPosClipRect(intersection(newOverflowClip, clipRects.posClipRect()));
@@ -5779,7 +5779,7 @@ void RenderLayer::calculateClipRects(const ClipRectsContext& clipRectsContext, C
                 clipRects.setFixedClipRect(intersection(newPosClip, clipRects.fixedClipRect()));
             }
         }
-    } else if (renderer().hasNonVisibleOverflow() && transform() && renderer().usedStyle().hasBorderRadiusOrBorderShape())
+    } else if (renderer().hasNonVisibleOverflow() && !renderer().hasSingleAxisOverflowClip() && transform() && renderer().usedStyle().hasBorderRadiusOrBorderShape())
         clipRects.setOverflowClipRectAffectedByRadius();
 
     // A float painted as its own root layer (e.g. through its transform) is already clipped as a whole (see backgroundClipRect).
@@ -5930,7 +5930,7 @@ ClipRect RenderLayer::calculateForegroundRect(const ClipRectsContext& clipRectsC
         return foregroundRect;
     }
 
-    if (transform() && renderer().usedStyle().hasBorderRadiusOrBorderShape())
+    if (transform() && !renderer().hasSingleAxisOverflowClip() && renderer().usedStyle().hasBorderRadiusOrBorderShape())
         foregroundRect.setAffectedByRadius(true);
 
     return foregroundRect;

@@ -64,7 +64,7 @@ void pushContentsClip(const RenderBox& box, PaintInfo& paintInfo, const LayoutPo
     float snappingScaleFactor = box.document().pixelSnappingScaleFactor();
     FloatRect clipRect = snapRectToDevicePixels((isControlClip ? box.controlClipRect(accumulatedOffset) : box.overflowClipRect(accumulatedOffset, OverlayScrollbarSizeRelevancy::IgnoreOverlayScrollbarSize, paintInfo.phase)), snappingScaleFactor);
     paintInfo.context().save();
-    if (box.usedStyle().hasBorderRadiusOrBorderShape())
+    if ((isControlClip || !box.hasSingleAxisOverflowClip()) && box.usedStyle().hasBorderRadiusOrBorderShape())
         clipToPaddingBoxShape(box, paintInfo.context(), accumulatedOffset, snappingScaleFactor);
 
     paintInfo.context().clip(clipRect);

@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>border-radius does not round a single-axis overflow: clip, for positioned and composited content</title>
+<link rel="help" href="https://drafts.csswg.org/css-overflow-3/#corner-clipping">
+<link rel="match" href="overflow-clip-single-axis-border-radius-ref.html">
+<meta name="assert" content="When one of overflow-x or overflow-y computes to clip and the other computes to visible, the clipping region is not rounded, whether the content is in flow, positioned, or composited.">
+<style>
+body { margin: 0; }
+.holder { position: absolute; top: 50px; width: 100px; height: 100px; background: red; }
+.clipped { position: relative; width: 100px; height: 100px; background: wheat; border-radius: 50%; }
+.clip-x { overflow-x: clip; }
+.clip-y { overflow-y: clip; }
+.contents { width: 100px; height: 100px; background: green; }
+.abspos { position: absolute; top: 0; left: 0; }
+.composited { will-change: transform; }
+.bevel { corner-shape: bevel; }
+</style>
+<p>Test passes if there are six filled green squares and <strong>no red</strong>.</p>
+<!-- In-flow content, overflow-y: clip (clip-008 covers overflow-x). -->
+<div class="holder" style="left: 0;"><div class="clipped clip-y"><div class="contents"></div></div></div>
+<!-- Positioned content with its own layer. -->
+<div class="holder" style="left: 120px;"><div class="clipped clip-x"><div class="contents abspos"></div></div></div>
+<div class="holder" style="left: 240px;"><div class="clipped clip-y"><div class="contents abspos"></div></div></div>
+<!-- Composited content inside a non-composited clipper. -->
+<div class="holder" style="left: 360px;"><div class="clipped clip-x"><div class="contents abspos composited"></div></div></div>
+<!-- Composited clipper with composited content. -->
+<div class="holder" style="left: 480px;"><div class="clipped clip-x composited"><div class="contents abspos composited"></div></div></div>
+<!-- Same, with corner-shape. -->
+<div class="holder" style="left: 600px;"><div class="clipped clip-x composited bevel"><div class="contents abspos composited"></div></div></div>

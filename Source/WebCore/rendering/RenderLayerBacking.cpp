@@ -1983,7 +1983,7 @@ void RenderLayerBacking::updateGeometry(const RenderLayer* compositedAncestor)
         clipLayer->setOffsetFromRenderer(toLayoutSize(clippingBox.location() - snappedClippingGraphicsLayer.m_snapDelta));
 
         auto computeMasksToBoundsRect = [&] {
-            if ((renderer->hasClipPath() || renderer->usedStyle().hasBorderRadius())) {
+            if (renderer->hasClipPath() || (!renderer->hasSingleAxisOverflowClip() && renderer->usedStyle().hasBorderRadius())) {
                 auto borderShape = Paint::BorderShapePainter::shapeForBorderRect(renderer->usedStyle(), owningLayer->rendererBorderBoxRect());
                 auto contentsClippingRect = contentsClippingRectForCornerShape(borderShape.deprecatedPixelSnappedInnerRoundedRect(pixelSnappingScaleFactor), style);
                 contentsClippingRect.move(LayoutSize(-clipLayer->offsetFromRenderer()));
@@ -1996,8 +1996,13 @@ void RenderLayerBacking::updateGeometry(const RenderLayer* compositedAncestor)
         clipLayer->setContentsClippingRect(computeMasksToBoundsRect());
 
         if (CheckedPtr box = dynamicDowncast<RenderBox>(renderer)) {
-            auto borderShape = Paint::BorderShapePainter::shapeForBorderRect(box->usedStyle(), owningLayer->rendererBorderBoxRect());
-            setContentsClipShapePath(*clipLayer, style, borderShape, pixelSnappingScaleFactor, -clipLayer->offsetFromRenderer());
+            if (box->hasSingleAxisOverflowClip()) {
+                if (!clipLayer->contentsClipShapePath().isEmpty())
+                    clipLayer->setContentsClipShapePath({ });
+            } else {
+                auto borderShape = Paint::BorderShapePainter::shapeForBorderRect(box->usedStyle(), owningLayer->rendererBorderBoxRect());
+                setContentsClipShapePath(*clipLayer, style, borderShape, pixelSnappingScaleFactor, -clipLayer->offsetFromRenderer());
+            }
         }
     }
 
