@@ -406,7 +406,7 @@ div#attachment-container.attachment-indeterminate circle#attachment-progress-tra
 }
 
 div#attachment-container.attachment-was-indeterminate.attachment-downloading circle#attachment-progress-track {
-    animation: attachment-spin 4s cubic-bezier(0.16, 0, 0.84, 1) infinite;
+    animation: attachment-spin calc(4s / 3) linear infinite;
 }
 
 /* MARK: Complete */
@@ -481,7 +481,7 @@ div#attachment-container.attachment-complete div#attachment-icon-scale {
 }
 
 @keyframes attachment-spin {
-    to { transform: rotate(3turn); }
+    to { transform: rotate(1turn); }
 }
 
 /* MARK: Reduced motion: keep the fades, drop other animations. */
