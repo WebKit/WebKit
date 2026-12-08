@@ -553,22 +553,29 @@ handleSpread:
         generator.emitDirectPutByVal(array.get(), index.get(), value);
         generator.emitInc(index.get());
     };
+    bool needsLengthUpdate = false;
     for (; n; n = n->next()) {
-        if (n->elision())
+        if (n->elision()) {
             generator.emitBinaryOp<OpAdd>(index.get(), index.get(), generator.emitLoad(nullptr, jsNumber(n->elision())), OperandTypes(ResultType::numberTypeIsInt32(), ResultType::numberTypeIsInt32()));
+            needsLengthUpdate = true;
+        }
         if (n->value()->isSpreadExpression()) {
             SpreadExpressionNode* spread = static_cast<SpreadExpressionNode*>(n->value());
             generator.emitEnumeration(spread, spread->expression(), spreader);
         } else {
             generator.emitDirectPutByVal(array.get(), index.get(), generator.emitNode(n->value()));
             generator.emitInc(index.get());
+            needsLengthUpdate = false;
         }
     }
-    
+
     if (m_elision) {
         generator.emitBinaryOp<OpAdd>(index.get(), index.get(), generator.emitLoad(nullptr, jsNumber(m_elision)), OperandTypes(ResultType::numberTypeIsInt32(), ResultType::numberTypeIsInt32()));
-        generator.emitPutById(array.get(), Identifiers::lengthAtom().impl(), index.get());
+        needsLengthUpdate = true;
     }
+
+    if (needsLengthUpdate)
+        generator.emitPutById(array.get(), Identifiers::lengthAtom().impl(), index.get());
     return generator.move(dst, array.get());
 }
 
