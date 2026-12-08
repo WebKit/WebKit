@@ -1835,14 +1835,17 @@ void WebProcessPool::reclaimIdleProcesses()
     ASSERT(m_prewarmedProcesses.computeIsEmpty());
 }
 
-void WebProcessPool::handleMemoryPressureWarning(Critical)
+void WebProcessPool::handleMemoryPressureWarning(Critical critical)
 {
     WEBPROCESSPOOL_RELEASE_LOG(PerformanceLogging, "handleMemoryPressureWarning:");
 
     reclaimIdleProcesses();
 
-    for (Ref process : borrow(m_processes))
+    for (Ref process : borrow(m_processes)) {
         process->clearSandboxExtensions();
+        for (Ref page : process->pages())
+            page->handleMemoryPressureWarning(critical);
+    }
 }
 
 HashSet<ProcessID> WebProcessPool::prewarmedProcessIdentifiers()

@@ -539,6 +539,18 @@ void RemoteLayerTreeHost::clearLayers()
 #endif
 }
 
+void RemoteLayerTreeHost::releaseCachedContentsBuffers()
+{
+    bool releasedAny = false;
+    for (auto& node : m_nodes.values())
+        releasedAny |= protect(node)->releaseCachedContentsBuffers();
+
+    if (releasedAny) {
+        [CATransaction begin];
+        [CATransaction commit];
+    }
+}
+
 RetainPtr<CALayer> RemoteLayerTreeHost::layerWithIDForTesting(WebCore::PlatformLayerIdentifier layerID) const
 {
     return layerForID(layerID);

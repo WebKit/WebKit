@@ -143,6 +143,7 @@ public:
     {
         m_cachedContentsBuffers = WTF::move(buffers);
     }
+    bool releaseCachedContentsBuffers();
 
     std::optional<WebCore::PlaceholderFrameIdentifier> asyncContentsIdentifier() const
     {

@@ -1995,6 +1995,16 @@ RefPtr<API::Navigation> WebPageProxy::launchProcessForReload()
     return navigation;
 }
 
+void WebPageProxy::handleMemoryPressureWarning(WTF::Critical critical)
+{
+    if (RefPtr drawingArea = m_drawingArea)
+        drawingArea->handleMemoryPressureWarning(critical);
+#if PLATFORM(COCOA)
+    if (m_frozenRemoteLayerTreeHost)
+        m_frozenRemoteLayerTreeHost->releaseCachedContentsBuffers();
+#endif
+}
+
 void WebPageProxy::setDrawingArea(RefPtr<DrawingAreaProxy>&& newDrawingArea)
 {
     RELEASE_ASSERT(m_drawingArea != newDrawingArea);

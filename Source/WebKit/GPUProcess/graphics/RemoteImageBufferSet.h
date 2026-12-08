@@ -68,6 +68,7 @@ public:
     void prepareBufferForDisplay(const WebCore::Region& dirtyRegion, bool requiresClearedPixels);
 
     bool makeBuffersVolatile(OptionSet<BufferInSetType> requestedBuffers, OptionSet<BufferInSetType>& volatileBuffers, bool forcePurge);
+    bool releaseBackBuffers();
 
     bool isPreparingForDisplay() const { return m_context.get(); }
 

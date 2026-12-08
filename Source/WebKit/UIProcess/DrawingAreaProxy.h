@@ -44,11 +44,12 @@
 #include <wtf/TypeCasts.h>
 #include <wtf/WeakRef.h>
 
-#if PLATFORM(COCOA)
 namespace WTF {
+enum class Critical : bool;
+#if PLATFORM(COCOA)
 class MachSendRight;
-}
 #endif
+}
 
 namespace WebCore {
 enum class DelegatedScrollingMode : uint8_t;
@@ -152,6 +153,8 @@ public:
     virtual void removeRemotePageDrawingAreaProxy(RemotePageDrawingAreaProxy&) { }
 
     virtual void remotePageProcessDidTerminate(WebCore::ProcessIdentifier) { }
+
+    virtual void handleMemoryPressureWarning(WTF::Critical) { }
 
     void addOutstandingPresentationUpdateCallback(IPC::Connection&, AsyncReplyID);
 

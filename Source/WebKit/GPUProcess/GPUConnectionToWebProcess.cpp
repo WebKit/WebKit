@@ -602,6 +602,8 @@ void GPUConnectionToWebProcess::lowMemoryHandler(Critical critical, Synchronous 
 {
     if (m_sharedResourceCache)
         m_sharedResourceCache->lowMemoryHandler();
+    for (auto& renderingBackend : m_remoteRenderingBackendMap.values())
+        Ref { *renderingBackend.get() }->lowMemoryHandler(critical);
 #if ENABLE(VIDEO)
     protect(videoFrameObjectHeap())->lowMemoryHandler();
 #endif

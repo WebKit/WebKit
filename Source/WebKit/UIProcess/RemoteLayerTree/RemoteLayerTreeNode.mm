@@ -162,6 +162,19 @@ void RemoteLayerTreeNode::applyBackingStore(RemoteLayerTreeHost* host, RemoteLay
     setAsyncContentsIdentifier(applied ? properties.contentsFrameIdentifier() : std::nullopt);
 }
 
+bool RemoteLayerTreeNode::releaseCachedContentsBuffers()
+{
+    if (m_cachedContentsBuffers.isEmpty())
+        return false;
+
+    RetainPtr<id> currentContents = [m_layer contents];
+    size_t previousSize = m_cachedContentsBuffers.size();
+    m_cachedContentsBuffers.removeAllMatching([&](const CachedContentsBuffer& cached) {
+        return cached.buffer.get() != currentContents.get();
+    });
+    return m_cachedContentsBuffers.size() != previousSize;
+}
+
 void RemoteLayerTreeNode::copyContentsFrom(const RemoteLayerTreeNode& source)
 {
     RetainPtr sourceLayer = source.layer();

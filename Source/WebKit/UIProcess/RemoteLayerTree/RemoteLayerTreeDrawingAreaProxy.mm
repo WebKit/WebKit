@@ -172,6 +172,14 @@ std::unique_ptr<RemoteLayerTreeHost> RemoteLayerTreeDrawingAreaProxy::detachRemo
     return WTF::move(m_remoteLayerTreeHost);
 }
 
+void RemoteLayerTreeDrawingAreaProxy::handleMemoryPressureWarning(WTF::Critical)
+{
+    if (m_remoteLayerTreeHost)
+        m_remoteLayerTreeHost->releaseCachedContentsBuffers();
+    if (m_debugIndicatorLayerTreeHost)
+        m_debugIndicatorLayerTreeHost->releaseCachedContentsBuffers();
+}
+
 void RemoteLayerTreeDrawingAreaProxy::sizeDidChange()
 {
     RefPtr page = this->page();

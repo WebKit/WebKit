@@ -148,6 +148,7 @@ enum class HysteresisState : bool;
 }
 
 namespace WTF {
+enum class Critical : bool;
 template<DestructionThread> class CallbackAggregatorOnThread;
 using CallbackAggregator = CallbackAggregatorOnThread<DestructionThread::Any>;
 }
@@ -2597,6 +2598,7 @@ public:
     void didEndDateTimePicker();
 
     void updateCurrentModifierState();
+    void handleMemoryPressureWarning(WTF::Critical);
 
     ProvisionalPageProxy* provisionalPageProxy() const LIFETIME_BOUND { return m_provisionalPage.get(); }
     void commitProvisionalPage(IPC::Connection&, WebCore::FrameIdentifier, FrameInfoData&&, IPC::Untrusted<std::optional<WebCore::SecurityOriginData>>&& untrustedReportedOrigin, WebCore::ResourceRequest&&, std::optional<WebCore::NavigationIdentifier>, String&& mimeType, bool frameHasCustomContentProvider, WebCore::FrameLoadType, bool hasCertificateInfo, bool usedLegacyTLS, bool privateRelayed, String&& proxyName, WebCore::ResourceResponseSource, bool containsPluginDocument, WebCore::HasInsecureContent, WebCore::MouseEventPolicy, WebCore::DocumentSecurityPolicy&&, HashSet<WebCore::SecurityOriginData>&& cspOriginsThatUpgradeInsecureNavigations, const UserData&, WebCore::RestoredFromBackForwardCache, RefPtr<FrameState>&& redirectReplaceFrameState);
