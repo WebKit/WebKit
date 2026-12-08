@@ -520,6 +520,13 @@ bool MIMETypeRegistry::isSupportedImageMIMETypeForEncoding(const String& mimeTyp
     return threadGlobalDataSingleton().mimeTypeRegistryThreadGlobalData().supportedImageMIMETypesForEncoding().contains(mimeType);
 }
 
+String MIMETypeRegistry::imageMIMETypeForEncoding(const String& requestedMIMEType)
+{
+    if (!isSupportedImageMIMETypeForEncoding(requestedMIMEType))
+        return "image/png"_s;
+    return requestedMIMEType.convertToASCIILowercase();
+}
+
 bool MIMETypeRegistry::isSupportedJavaScriptMIMEType(StringView mimeType)
 {
     return supportedJavaScriptMIMETypes.contains(mimeType);
