@@ -130,7 +130,6 @@ static NSString *const NSExcludedElementsDocumentAttribute = @"ExcludedElements"
 - (id)initWithRTFD:(NSData *)data documentAttributes:(NSDictionary **)dict;
 - (NSData *)RTFFromRange:(NSRange)range documentAttributes:(NSDictionary *)dict;
 - (NSData *)RTFDFromRange:(NSRange)range documentAttributes:(NSDictionary *)dict;
-- (BOOL)containsAttachments;
 @end
 
 #endif // PLATFORM(IOS_FAMILY)

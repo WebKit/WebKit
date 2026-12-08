@@ -98,10 +98,8 @@ requires = ["!HAVE_LINK_PRESENTATION_CHANGE_FOR_RADAR_115801517"]
 
 [[legacy]]
 selectors = [
-    { name = "borderColorForEdge:", class = "?" },
     { name = "webPlayerLayer", class = "?" },
     { name = "transferVideoViewTo:", class = "?" },
-    { name = "widthForLayer:edge:", class = "?" },
 ]
 symbols = [
     "CAIOSurfaceReloadColorAttributes",
@@ -137,7 +135,6 @@ classes = [
     "LTUITranslationViewController",
     "MCProfileConnection",
     "NEFilterSource",
-    "NSColor",
     "PKDisbursementPaymentRequest",
     "PKPaymentInstallmentConfiguration",
     "PKPaymentInstallmentItem",
@@ -195,8 +192,6 @@ selectors = [
     { name = "borderThickness", class = "?" },
     { name = "bundleProxyWithAuditToken:error:", class = "?" },
     { name = "canParseExtendedMIMEType:", class = "?" },
-    { name = "colorWithCalibratedRed:green:blue:alpha:", class = "?" },
-    { name = "containsAttachments", class = "?" },
     { name = "createFencePort", class = "?" },
     { name = "currentTimeStamp", class = "?" },
     { name = "currentValue", class = "AVValueTiming" },
@@ -217,7 +212,6 @@ selectors = [
     { name = "initWithPlayerLayerView:", class = "?" },
     { name = "initWithStorageDirectoryAtURL:", class = "?" },
     { name = "initWithText:selectedRange:", class = "?" },
-    { name = "initWithType:location:", class = "?" },
     { name = "installmentAuthorizationToken", class = "?" },
     { name = "installmentItemType", class = "?" },
     { name = "installmentItems", class = "?" },
@@ -249,7 +243,6 @@ selectors = [
     { name = "setApr:", class = "?" },
     { name = "setAttribute:forKey:error:", class = "?" },
     { name = "setBindingTotalAmount:", class = "?" },
-    { name = "setBorderColor:forEdge:", class = "?" },
     { name = "setContentsOpaque:", class = "?" },
     { name = "setContextId:", class = "?" },
     { name = "setDetectMultipleUtterances:", class = "?" },
@@ -274,7 +267,6 @@ selectors = [
     { name = "setThumbstickUserIntentHandler:", class = "?" },
     { name = "setUsesWebKitBehavior:", class = "?" },
     { name = "setVideoView:", class = "?" },
-    { name = "setWidth:type:forLayer:edge:", class = "?" },
     { name = "sharedAVSystemController", class = "?" },
     { name = "sharedNetworkObserver", class = "?" },
     { name = "sharedTextEffectsWindowForWindowScene:", class = "?" },

@@ -682,3 +682,15 @@ selectors = [
     { name = "unblockWithCompletion:", class = "?" },
 ]
 requires = ["!HAVE_WEBCONTENTRESTRICTIONS", "HAVE_WEBCONTENTANALYSIS_FRAMEWORK"]
+
+# Public as -setWidth:type:forLayer:rectEdge:, -widthForLayer:rectEdge:,
+# -setBorderColor:rectEdge: and -borderColorForRectEdge: starting with the 27 SDKs.
+[[staging]]
+cleanup = "rdar://194264272"
+selectors = [
+    { name = "borderColorForEdge:", class = "?" },
+    { name = "setBorderColor:forEdge:", class = "?" },
+    { name = "setWidth:type:forLayer:edge:", class = "?" },
+    { name = "widthForLayer:edge:", class = "?" },
+]
+requires-sdk = ["iOS < 27.0"]

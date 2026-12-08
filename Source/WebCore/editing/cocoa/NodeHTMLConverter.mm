@@ -748,7 +748,11 @@ static inline NSShadow *_shadowForShadowStyle(NSString *shadowStyle)
             CGFloat green = [[components objectAtIndex:1] floatValue] / 255;
             CGFloat blue = [[components objectAtIndex:2] floatValue] / 255;
             CGFloat alpha = ([components count] >= 4) ? [[components objectAtIndex:3] floatValue] / 255 : 1;
-            NSColor *shadowColor = [PlatformNSColorClass colorWithCalibratedRed:red green:green blue:blue alpha:alpha];
+#if PLATFORM(MAC)
+            RetainPtr<PlatformColor> shadowColor = [NSColor colorWithCalibratedRed:red green:green blue:blue alpha:alpha];
+#else
+            RetainPtr shadowColor = checked_objc_cast<PlatformColor>([PlatformColorClass colorWithRed:red green:green blue:blue alpha:alpha]);
+#endif
             NSSize shadowOffset;
             CGFloat shadowBlurRadius;
             firstRange = [shadowStyle rangeOfString:@"px"];
@@ -1436,6 +1440,28 @@ void HTMLConverter::_addValue(NSString *value, Element& element)
     }
 }
 
+static void setBlockWidthForRectEdge(NSTextBlock *block, CGFloat width, NSTextBlockLayer layer, CGRectEdge edge)
+{
+#if HAVE(NSTEXTBLOCK_RECT_EDGE_API)
+    [block setWidth:width type:NSTextBlockValueTypeAbsolute forLayer:layer rectEdge:edge];
+#else
+ALLOW_DEPRECATED_DECLARATIONS_BEGIN
+    [block setWidth:width type:NSTextBlockValueTypeAbsolute forLayer:layer edge:static_cast<NSRectEdge>(edge)];
+ALLOW_DEPRECATED_DECLARATIONS_END
+#endif
+}
+
+static void setBlockBorderColorForRectEdge(NSTextBlock *block, PlatformColor *color, CGRectEdge edge)
+{
+#if HAVE(NSTEXTBLOCK_RECT_EDGE_API)
+    [block setBorderColor:color rectEdge:edge];
+#else
+ALLOW_DEPRECATED_DECLARATIONS_BEGIN
+    [block setBorderColor:color forEdge:static_cast<NSRectEdge>(edge)];
+ALLOW_DEPRECATED_DECLARATIONS_END
+#endif
+}
+
 void HTMLConverter::_fillInBlock(NSTextBlock *block, Element& element, PlatformColor *backgroundColor, CGFloat extraMargin, CGFloat extraPadding, BOOL isTable)
 {
     float result = 0;
@@ -1455,52 +1481,51 @@ void HTMLConverter::_fillInBlock(NSTextBlock *block, Element& element, PlatformC
     if (_caches->floatPropertyValueForNode(element, CSSPropertyID::MaxHeight, result))
         [block setValue:result type:NSTextBlockValueTypeAbsolute forDimension:NSTextBlockDimensionMaximumHeight];
 
-ALLOW_DEPRECATED_DECLARATIONS_BEGIN
     if (_caches->floatPropertyValueForNode(element, CSSPropertyID::PaddingLeft, result))
-        [block setWidth:result + extraPadding type:NSTextBlockValueTypeAbsolute forLayer:NSTextBlockLayerPadding edge:NSRectEdgeMinX];
+        setBlockWidthForRectEdge(block, result + extraPadding, NSTextBlockLayerPadding, CGRectMinXEdge);
     else
-        [block setWidth:extraPadding type:NSTextBlockValueTypeAbsolute forLayer:NSTextBlockLayerPadding edge:NSRectEdgeMinX];
+        setBlockWidthForRectEdge(block, extraPadding, NSTextBlockLayerPadding, CGRectMinXEdge);
 
     if (_caches->floatPropertyValueForNode(element, CSSPropertyID::PaddingTop, result))
-        [block setWidth:result + extraPadding type:NSTextBlockValueTypeAbsolute forLayer:NSTextBlockLayerPadding edge:NSRectEdgeMinY];
+        setBlockWidthForRectEdge(block, result + extraPadding, NSTextBlockLayerPadding, CGRectMinYEdge);
     else
-        [block setWidth:extraPadding type:NSTextBlockValueTypeAbsolute forLayer:NSTextBlockLayerPadding edge:NSRectEdgeMinY];
+        setBlockWidthForRectEdge(block, extraPadding, NSTextBlockLayerPadding, CGRectMinYEdge);
 
     if (_caches->floatPropertyValueForNode(element, CSSPropertyID::PaddingRight, result))
-        [block setWidth:result + extraPadding type:NSTextBlockValueTypeAbsolute forLayer:NSTextBlockLayerPadding edge:NSRectEdgeMaxX];
+        setBlockWidthForRectEdge(block, result + extraPadding, NSTextBlockLayerPadding, CGRectMaxXEdge);
     else
-        [block setWidth:extraPadding type:NSTextBlockValueTypeAbsolute forLayer:NSTextBlockLayerPadding edge:NSRectEdgeMaxX];
+        setBlockWidthForRectEdge(block, extraPadding, NSTextBlockLayerPadding, CGRectMaxXEdge);
 
     if (_caches->floatPropertyValueForNode(element, CSSPropertyID::PaddingBottom, result))
-        [block setWidth:result + extraPadding type:NSTextBlockValueTypeAbsolute forLayer:NSTextBlockLayerPadding edge:NSRectEdgeMaxY];
+        setBlockWidthForRectEdge(block, result + extraPadding, NSTextBlockLayerPadding, CGRectMaxYEdge);
     else
-        [block setWidth:extraPadding type:NSTextBlockValueTypeAbsolute forLayer:NSTextBlockLayerPadding edge:NSRectEdgeMaxY];
+        setBlockWidthForRectEdge(block, extraPadding, NSTextBlockLayerPadding, CGRectMaxYEdge);
 
     if (_caches->floatPropertyValueForNode(element, CSSPropertyID::BorderLeftWidth, result))
-        [block setWidth:result type:NSTextBlockValueTypeAbsolute forLayer:NSTextBlockLayerBorder edge:NSRectEdgeMinX];
+        setBlockWidthForRectEdge(block, result, NSTextBlockLayerBorder, CGRectMinXEdge);
     if (_caches->floatPropertyValueForNode(element, CSSPropertyID::BorderTopWidth, result))
-        [block setWidth:result type:NSTextBlockValueTypeAbsolute forLayer:NSTextBlockLayerBorder edge:NSRectEdgeMinY];
+        setBlockWidthForRectEdge(block, result, NSTextBlockLayerBorder, CGRectMinYEdge);
     if (_caches->floatPropertyValueForNode(element, CSSPropertyID::BorderRightWidth, result))
-        [block setWidth:result type:NSTextBlockValueTypeAbsolute forLayer:NSTextBlockLayerBorder edge:NSRectEdgeMaxX];
+        setBlockWidthForRectEdge(block, result, NSTextBlockLayerBorder, CGRectMaxXEdge);
     if (_caches->floatPropertyValueForNode(element, CSSPropertyID::BorderBottomWidth, result))
-        [block setWidth:result type:NSTextBlockValueTypeAbsolute forLayer:NSTextBlockLayerBorder edge:NSRectEdgeMaxY];
+        setBlockWidthForRectEdge(block, result, NSTextBlockLayerBorder, CGRectMaxYEdge);
 
     if (_caches->floatPropertyValueForNode(element, CSSPropertyID::MarginLeft, result))
-        [block setWidth:result + extraMargin type:NSTextBlockValueTypeAbsolute forLayer:NSTextBlockLayerMargin edge:NSRectEdgeMinX];
+        setBlockWidthForRectEdge(block, result + extraMargin, NSTextBlockLayerMargin, CGRectMinXEdge);
     else
-        [block setWidth:extraMargin type:NSTextBlockValueTypeAbsolute forLayer:NSTextBlockLayerMargin edge:NSRectEdgeMinX];
+        setBlockWidthForRectEdge(block, extraMargin, NSTextBlockLayerMargin, CGRectMinXEdge);
     if (_caches->floatPropertyValueForNode(element, CSSPropertyID::MarginTop, result))
-        [block setWidth:result + extraMargin type:NSTextBlockValueTypeAbsolute forLayer:NSTextBlockLayerMargin edge:NSRectEdgeMinY];
+        setBlockWidthForRectEdge(block, result + extraMargin, NSTextBlockLayerMargin, CGRectMinYEdge);
     else
-        [block setWidth:extraMargin type:NSTextBlockValueTypeAbsolute forLayer:NSTextBlockLayerMargin edge:NSRectEdgeMinY];
+        setBlockWidthForRectEdge(block, extraMargin, NSTextBlockLayerMargin, CGRectMinYEdge);
     if (_caches->floatPropertyValueForNode(element, CSSPropertyID::MarginRight, result))
-        [block setWidth:result + extraMargin type:NSTextBlockValueTypeAbsolute forLayer:NSTextBlockLayerMargin edge:NSRectEdgeMaxX];
+        setBlockWidthForRectEdge(block, result + extraMargin, NSTextBlockLayerMargin, CGRectMaxXEdge);
     else
-        [block setWidth:extraMargin type:NSTextBlockValueTypeAbsolute forLayer:NSTextBlockLayerMargin edge:NSRectEdgeMaxX];
+        setBlockWidthForRectEdge(block, extraMargin, NSTextBlockLayerMargin, CGRectMaxXEdge);
     if (_caches->floatPropertyValueForNode(element, CSSPropertyID::MarginBottom, result))
-        [block setWidth:result + extraMargin type:NSTextBlockValueTypeAbsolute forLayer:NSTextBlockLayerMargin edge:NSRectEdgeMaxY];
+        setBlockWidthForRectEdge(block, result + extraMargin, NSTextBlockLayerMargin, CGRectMaxYEdge);
     else
-        [block setWidth:extraMargin type:NSTextBlockValueTypeAbsolute forLayer:NSTextBlockLayerMargin edge:NSRectEdgeMaxY];
+        setBlockWidthForRectEdge(block, extraMargin, NSTextBlockLayerMargin, CGRectMaxYEdge);
 
     RetainPtr<PlatformColor> color;
     if ((color = _colorForElement(element, CSSPropertyID::BackgroundColor)))
@@ -1509,15 +1534,14 @@ ALLOW_DEPRECATED_DECLARATIONS_BEGIN
         [block setBackgroundColor:backgroundColor];
 
     if ((color = _colorForElement(element, CSSPropertyID::BorderLeftColor)))
-        [block setBorderColor:color.get() forEdge:NSRectEdgeMinX];
+        setBlockBorderColorForRectEdge(block, color, CGRectMinXEdge);
 
     if ((color = _colorForElement(element, CSSPropertyID::BorderTopColor)))
-        [block setBorderColor:color.get() forEdge:NSRectEdgeMinY];
+        setBlockBorderColorForRectEdge(block, color, CGRectMinYEdge);
     if ((color = _colorForElement(element, CSSPropertyID::BorderRightColor)))
-        [block setBorderColor:color.get() forEdge:NSRectEdgeMaxX];
+        setBlockBorderColorForRectEdge(block, color, CGRectMaxXEdge);
     if ((color = _colorForElement(element, CSSPropertyID::BorderBottomColor)))
-        [block setBorderColor:color.get() forEdge:NSRectEdgeMaxY];
-ALLOW_DEPRECATED_DECLARATIONS_END
+        setBlockBorderColorForRectEdge(block, color, CGRectMaxYEdge);
 }
 
 static inline BOOL read2DigitNumber(std::span<const char>& p, int8_t& outval)
@@ -2341,7 +2365,7 @@ void HTMLConverter::_addMarkersToList(NSTextList *list, NSRange range, NSPresent
                         else
                             break;
                     }
-                    [newStyle addTabStop:checked_objc_cast<NSTextTab>(adoptNS([[PlatformNSTextTab alloc] initWithType:NSLeftTabStopType location:markerLocation]))];
+                    [newStyle addTabStop:checked_objc_cast<NSTextTab>(adoptNS([[PlatformNSTextTab alloc] initWithTextAlignment:NSTextAlignmentLeft location:markerLocation options:@{ }]))];
                     [newStyle addTabStop:checked_objc_cast<NSTextTab>(adoptNS([[PlatformNSTextTab alloc] initWithTextAlignment:NSTextAlignmentNatural location:listLocation options:@{ }]))];
                     [_attrStr addAttribute:NSParagraphStyleAttributeName value:newStyle.get() range:paragraphRange];
 
