@@ -1067,7 +1067,7 @@ private:
 
     // These "internal" functions do not check user gesture restrictions.
     void playInternal();
-    void pauseInternal(bool dispatchPauseEvent = true);
+    void pauseInternal();
     void completePlayInternal();
 
     void playIfPermitted(MediaElementSession::ForAutoplay);

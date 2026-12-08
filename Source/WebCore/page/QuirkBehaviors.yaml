@@ -262,10 +262,6 @@ NeedsPerDocumentAutoplayBehaviorQuirk:
   available: "!mac"
   implementation: custom
 
-# espn.com rdar://184169028
-NeedsSuppressedPauseEventOnFullscreenExitQuirk:
-  available: iOS
-
 # vimeo.com rdar://55759025
 NeedsPreloadAutoQuirk:
   available: iOSFamily

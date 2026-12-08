@@ -408,7 +408,6 @@
         {
             "matches": ["*://*.espn.com/*"],
             "behaviors": [
-                { "id": "NeedsSuppressedPauseEventOnFullscreenExitQuirk", "bugs": ["rdar://184169028"] },
                 { "id": "AllowLayeredFullscreenVideos", "bugs": ["rdar://95651814"] },
                 {
                     "id": "ShouldDisableEndFullscreenEventWhenEnteringPictureInPictureFromFullscreenQuirk",

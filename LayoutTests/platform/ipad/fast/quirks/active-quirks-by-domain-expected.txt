@@ -140,7 +140,6 @@ https://www.ea.com/
         elementSelector: ea-network-nav
 https://www.espn.com/
     AllowLayeredFullscreenVideos
-    NeedsSuppressedPauseEventOnFullscreenExitQuirk
     ShouldDisableEndFullscreenEventWhenEnteringPictureInPictureFromFullscreenQuirk
 https://www.facebook.com/
     NeedsFacebookStoriesCreationFormQuirk
