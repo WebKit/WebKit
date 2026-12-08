@@ -73,6 +73,10 @@ RetainPtr<PKDisbursementPaymentRequest> platformDisbursementRequest(const AppleP
     if (requiredRecipientContactFields)
         [disbursementRequest setRequiredRecipientContactFields:createNSArray(*requiredRecipientContactFields, platformContactField).get()];
 
+#if HAVE(PASSKIT_DELEGATED_REQUEST)
+    [disbursementRequest setIsDelegatedRequest:request.isDelegatedRequest().value_or(false)];
+#endif
+
     auto disbursementPaymentRequest = adoptNS([PAL::allocPKDisbursementPaymentRequestInstance() initWithDisbursementRequest:disbursementRequest.get()]);
     [disbursementPaymentRequest setOriginatingURL:originatingURL.createNSURL().get()];
     [disbursementPaymentRequest setAPIType:PKPaymentRequestAPITypeWebPaymentRequest];
