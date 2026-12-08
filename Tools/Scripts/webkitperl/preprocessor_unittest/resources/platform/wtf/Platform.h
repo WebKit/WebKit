@@ -27,7 +27,11 @@
 
 #pragma once
 
+#if !defined(ENABLE_FROM_PLATFORM_H)
 #define ENABLE_FROM_PLATFORM_H 1
+#endif
+#define ENABLE_EXPR_TRUE (1 && ENABLE_FROM_PLATFORM_H)
+#define ENABLE_EXPR_FALSE (0 && ENABLE_FROM_PLATFORM_H)
 
 namespace WTF {
 enum class PlatformHeaderOutputTag { };
