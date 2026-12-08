@@ -176,6 +176,8 @@ public:
     static bool consumeContainerShorthand(CSSParserTokenRange&, PropertyParserState&, const StylePropertyShorthand&, PropertyParserResult&);
     static bool consumeContainIntrinsicSizeShorthand(CSSParserTokenRange&, PropertyParserState&, const StylePropertyShorthand&, PropertyParserResult&);
     static bool consumeAnimationRangeShorthand(CSSParserTokenRange&, PropertyParserState&, const StylePropertyShorthand&, PropertyParserResult&);
+    using RangeStartAndEndConsumer = std::optional<std::pair<Ref<CSSValue>, Ref<CSSValue>>> (*)(CSSParserTokenRange&, PropertyParserState&);
+    static bool consumeRangeShorthand(CSSParserTokenRange&, PropertyParserState&, const StylePropertyShorthand&, PropertyParserResult&, RangeStartAndEndConsumer);
     static bool consumeTimelineTriggerActivationRangeShorthand(CSSParserTokenRange&, PropertyParserState&, const StylePropertyShorthand&, PropertyParserResult&);
     static bool consumeTimelineTriggerActiveRangeShorthand(CSSParserTokenRange&, PropertyParserState&, const StylePropertyShorthand&, PropertyParserResult&);
     static bool consumeScrollTimelineShorthand(CSSParserTokenRange&, PropertyParserState&, const StylePropertyShorthand&, PropertyParserResult&);
@@ -2297,40 +2299,19 @@ inline bool PropertyParserCustom::consumeWhiteSpaceShorthand(CSSParserTokenRange
 
 inline bool PropertyParserCustom::consumeAnimationRangeShorthand(CSSParserTokenRange& range, PropertyParserState& state, const StylePropertyShorthand& shorthand, PropertyParserResult& result)
 {
+    return consumeRangeShorthand(range, state, shorthand, result, consumeSingleAnimationRangeStartAndEnd);
+}
+
+inline bool PropertyParserCustom::consumeRangeShorthand(CSSParserTokenRange& range, PropertyParserState& state, const StylePropertyShorthand& shorthand, PropertyParserResult& result, RangeStartAndEndConsumer consumeStartAndEnd)
+{
     CSSValueListBuilder startList;
     CSSValueListBuilder endList;
     do {
-        RefPtr start = consumeSingleAnimationRangeStart(range, state);
-        if (!start)
+        auto startAndEnd = consumeStartAndEnd(range, state);
+        if (!startAndEnd)
             return false;
-
-        RefPtr<CSSValue> end;
-        range.consumeWhitespace();
-        if (range.atEnd() || range.peek().type() == CommaToken) {
-            // From the spec: If <'animation-range-end'> is omitted and <'animation-range-start'> includes a component, then
-            // animation-range-end is set to that same and 100%. Otherwise, any omitted longhand is set to its initial value.
-            auto rangeEndValueForStartValue = [](const CSSValue& value) {
-                auto isRangeOffset = [](const CSSPrimitiveValue& value) {
-                    return value.isLength() || value.isPercentage() || value.isCalculatedPercentageWithLength();
-                };
-
-                if (RefPtr primitiveValue = dynamicDowncast<CSSPrimitiveValue>(value); primitiveValue && isRangeOffset(*primitiveValue))
-                    return CSSKeywordValue::create(CSSValueID::Normal);
-                return CSSKeywordValue::create(valueID(value));
-            };
-
-            if (RefPtr startPair = dynamicDowncast<CSSValuePair>(start))
-                end = rangeEndValueForStartValue(startPair->first());
-            else
-                end = rangeEndValueForStartValue(*start);
-        } else {
-            end = consumeSingleAnimationRangeEnd(range, state);
-            range.consumeWhitespace();
-            if (!end)
-                return false;
-        }
-        startList.append(start.releaseNonNull());
-        endList.append(end.releaseNonNull());
+        startList.append(WTF::move(startAndEnd->first));
+        endList.append(WTF::move(startAndEnd->second));
     } while (consumeCommaIncludingWhitespace(range));
 
     if (!range.atEnd())
@@ -2349,7 +2330,7 @@ inline bool PropertyParserCustom::consumeTimelineTriggerActivationRangeShorthand
 
 inline bool PropertyParserCustom::consumeTimelineTriggerActiveRangeShorthand(CSSParserTokenRange& range, PropertyParserState& state, const StylePropertyShorthand& shorthand, PropertyParserResult& result)
 {
-    return consumeAnimationRangeShorthand(range, state, shorthand, result);
+    return consumeRangeShorthand(range, state, shorthand, result, consumeSingleTimelineTriggerActiveRangeStartAndEnd);
 }
 
 inline bool PropertyParserCustom::consumeScrollTimelineShorthand(CSSParserTokenRange& range, PropertyParserState& state, const StylePropertyShorthand&, PropertyParserResult& result)

@@ -17362,14 +17362,15 @@
         },
         "timeline-trigger-active-range-start": {
             "animation-type": "not animatable",
-            "initial": "normal",
+            "initial": "auto",
             "values": [
+                "auto",
                 "normal"
             ],
             "codegen-properties": {
                 "coordinated-value-list": {
                     "name-for-methods": "ActiveRangeStart",
-                    "item-type": "Style::SingleAnimationRangeStart"
+                    "item-type": "Style::TimelineTriggerActiveRangeStart"
                 },
                 "computed": {
                     "value": {
@@ -17377,7 +17378,7 @@
                         "path": ["m_nonInheritedData", "rareData", "timelineTriggers"]
                     }
                 },
-                "parser": "<single-animation-range-start>#",
+                "parser": "<single-timeline-trigger-active-range-start>#",
                 "settings-flag": "animationTriggersEnabled"
             },
             "specification": {
@@ -17407,14 +17408,15 @@
         },
         "timeline-trigger-active-range-end": {
             "animation-type": "not animatable",
-            "initial": "normal",
+            "initial": "auto",
             "values": [
+                "auto",
                 "normal"
             ],
             "codegen-properties": {
                 "coordinated-value-list": {
                     "name-for-methods": "ActiveRangeEnd",
-                    "item-type": "Style::SingleAnimationRangeEnd"
+                    "item-type": "Style::TimelineTriggerActiveRangeEnd"
                 },
                 "computed": {
                     "value": {
@@ -17422,7 +17424,7 @@
                         "path": ["m_nonInheritedData", "rareData", "timelineTriggers"]
                     }
                 },
-                "parser": "<single-animation-range-end>#",
+                "parser": "<single-timeline-trigger-active-range-end>#",
                 "settings-flag": "animationTriggersEnabled"
             },
             "specification": {
@@ -19918,6 +19920,22 @@
             "specification": {
                 "category": "animation-triggers",
                 "url": "https://drafts.csswg.org/animation-triggers-1/#propdef-animation-trigger"
+            }
+        },
+        "<single-timeline-trigger-active-range-start>": {
+            "grammar": "auto | <single-animation-range-start>",
+            "exported": true,
+            "specification": {
+                "category": "animation-triggers",
+                "url": "https://drafts.csswg.org/animation-triggers-1/#propdef-timeline-trigger-active-range-start"
+            }
+        },
+        "<single-timeline-trigger-active-range-end>": {
+            "grammar": "auto | <single-animation-range-end>",
+            "exported": true,
+            "specification": {
+                "category": "animation-triggers",
+                "url": "https://drafts.csswg.org/animation-triggers-1/#propdef-timeline-trigger-active-range-end"
             }
         },
         "<single-timeline-trigger-name>": {

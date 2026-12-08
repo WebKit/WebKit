@@ -34,6 +34,33 @@
 
 namespace WebCore::Style {
 
+// <single-timeline-trigger-active-range-start> = auto | <single-animation-range-start>
+// https://drafts.csswg.org/animation-triggers-1/#propdef-timeline-trigger-active-range-start
+struct TimelineTriggerActiveRangeStart : ValueOrKeyword<SingleAnimationRangeStart, CSS::Keyword::Auto> {
+    using Base::Base;
+
+    bool isAuto() const { return isKeyword(); }
+
+    SingleAnimationRangeStart resolve(const SingleAnimationRangeStart& activationRangeStart) const { return tryValue().value_or(activationRangeStart); }
+};
+
+// <single-timeline-trigger-active-range-end> = auto | <single-animation-range-end>
+// https://drafts.csswg.org/animation-triggers-1/#propdef-timeline-trigger-active-range-end
+struct TimelineTriggerActiveRangeEnd : ValueOrKeyword<SingleAnimationRangeEnd, CSS::Keyword::Auto> {
+    using Base::Base;
+
+    bool isAuto() const { return isKeyword(); }
+
+    SingleAnimationRangeEnd resolve(const SingleAnimationRangeEnd& activationRangeEnd) const { return tryValue().value_or(activationRangeEnd); }
+};
+
+struct TimelineTriggerActiveRange {
+    TimelineTriggerActiveRangeStart start;
+    TimelineTriggerActiveRangeEnd end;
+
+    bool operator==(const TimelineTriggerActiveRange&) const = default;
+};
+
 // macro(ownerType, property, type, lowercaseName, uppercaseName)
 
 #define FOR_EACH_TIMELINE_TRIGGER_REFERENCE(macro) \
@@ -41,13 +68,13 @@ namespace WebCore::Style {
     macro(TimelineTrigger, TimelineTriggerSource, SingleAnimationTimeline, source, Source) \
     macro(TimelineTrigger, TimelineTriggerActivationRangeStart, SingleAnimationRangeStart, activationRangeStart, ActivationRangeStart) \
     macro(TimelineTrigger, TimelineTriggerActivationRangeEnd, SingleAnimationRangeEnd, activationRangeEnd, ActivationRangeEnd) \
-    macro(TimelineTrigger, TimelineTriggerActiveRangeStart, SingleAnimationRangeStart, activeRangeStart, ActiveRangeStart) \
-    macro(TimelineTrigger, TimelineTriggerActiveRangeEnd, SingleAnimationRangeEnd, activeRangeEnd, ActiveRangeEnd) \
+    macro(TimelineTrigger, TimelineTriggerActiveRangeStart, TimelineTriggerActiveRangeStart, activeRangeStart, ActiveRangeStart) \
+    macro(TimelineTrigger, TimelineTriggerActiveRangeEnd, TimelineTriggerActiveRangeEnd, activeRangeEnd, ActiveRangeEnd) \
 \
 
 #define FOR_EACH_TIMELINE_TRIGGER_SHORTHAND(macro) \
     macro(TimelineTrigger, TimelineTriggerActivationRange, SingleAnimationRange, activationRange, ActivationRange) \
-    macro(TimelineTrigger, TimelineTriggerActiveRange, SingleAnimationRange, activeRange, ActiveRange) \
+    macro(TimelineTrigger, TimelineTriggerActiveRange, TimelineTriggerActiveRange, activeRange, ActiveRange) \
 \
 
 #define FOR_EACH_TIMELINE_TRIGGER_PROPERTY(macro) \
@@ -62,15 +89,15 @@ struct TimelineTrigger {
     const SingleAnimationTimeline& source() const LIFETIME_BOUND { return data().m_source; }
     const SingleAnimationRangeStart& activationRangeStart() const LIFETIME_BOUND { return data().m_activationRangeStart; }
     const SingleAnimationRangeEnd& activationRangeEnd() const LIFETIME_BOUND { return data().m_activationRangeEnd; }
-    const SingleAnimationRangeStart& activeRangeStart() const LIFETIME_BOUND { return data().m_activeRangeStart; }
-    const SingleAnimationRangeEnd& activeRangeEnd() const LIFETIME_BOUND { return data().m_activeRangeEnd; }
+    const TimelineTriggerActiveRangeStart& activeRangeStart() const LIFETIME_BOUND { return data().m_activeRangeStart; }
+    const TimelineTriggerActiveRangeEnd& activeRangeEnd() const LIFETIME_BOUND { return data().m_activeRangeEnd; }
 
     static TimelineTriggerName initialName() { return CSS::Keyword::None { }; }
     static SingleAnimationTimeline initialSource() { return CSS::Keyword::Auto { }; }
     static SingleAnimationRangeStart initialActivationRangeStart() { return CSS::Keyword::Normal { }; }
     static SingleAnimationRangeEnd initialActivationRangeEnd() { return CSS::Keyword::Normal { }; }
-    static SingleAnimationRangeStart initialActiveRangeStart() { return CSS::Keyword::Normal { }; }
-    static SingleAnimationRangeEnd initialActiveRangeEnd() { return CSS::Keyword::Normal { }; }
+    static TimelineTriggerActiveRangeStart initialActiveRangeStart() { return CSS::Keyword::Auto { }; }
+    static TimelineTriggerActiveRangeEnd initialActiveRangeEnd() { return CSS::Keyword::Auto { }; }
 
     FOR_EACH_TIMELINE_TRIGGER_REFERENCE(DECLARE_COORDINATED_VALUE_LIST_GETTER_AND_SETTERS_REFERENCE)
 
@@ -84,11 +111,11 @@ struct TimelineTrigger {
     bool isActivationRangeSet() const { return isActivationRangeStartSet() || isActivationRangeEndSet(); }
     bool isActivationRangeFilled() const { return isActivationRangeStartFilled() || isActivationRangeEndFilled(); }
 
-    // Support for the `timeline-trigger-activation-range` shorthand.
-    static SingleAnimationRange initialActiveRange() { return { initialActiveRangeStart(), initialActiveRangeEnd() }; }
-    SingleAnimationRange activeRange() const { return { activeRangeStart(), activeRangeEnd() }; }
-    void setActiveRange(SingleAnimationRange&& activeRange) { setActiveRangeStart(WTF::move(activeRange.start)); setActiveRangeEnd(WTF::move(activeRange.end)); }
-    void fillActiveRange(SingleAnimationRange&& activeRange) { fillActiveRangeStart(WTF::move(activeRange.start)); fillActiveRangeEnd(WTF::move(activeRange.end)); }
+    // Support for the `timeline-trigger-active-range` shorthand.
+    static TimelineTriggerActiveRange initialActiveRange() { return { initialActiveRangeStart(), initialActiveRangeEnd() }; }
+    TimelineTriggerActiveRange activeRange() const { return { activeRangeStart(), activeRangeEnd() }; }
+    void setActiveRange(TimelineTriggerActiveRange&& activeRange) { setActiveRangeStart(WTF::move(activeRange.start)); setActiveRangeEnd(WTF::move(activeRange.end)); }
+    void fillActiveRange(TimelineTriggerActiveRange&& activeRange) { fillActiveRangeStart(WTF::move(activeRange.start)); fillActiveRangeEnd(WTF::move(activeRange.end)); }
     void clearActiveRange() { clearActiveRangeStart(); clearActiveRangeEnd(); }
     bool isActiveRangeUnset() const { return isActiveRangeStartUnset() && isActiveRangeEndUnset(); }
     bool isActiveRangeSet() const { return isActiveRangeStartSet() || isActiveRangeEndSet(); }
@@ -111,8 +138,8 @@ private:
         SingleAnimationTimeline m_source { TimelineTrigger::initialSource() };
         SingleAnimationRangeStart m_activationRangeStart { TimelineTrigger::initialActivationRangeStart() };
         SingleAnimationRangeEnd m_activationRangeEnd { TimelineTrigger::initialActivationRangeEnd() };
-        SingleAnimationRangeStart m_activeRangeStart { TimelineTrigger::initialActiveRangeStart() };
-        SingleAnimationRangeEnd m_activeRangeEnd { TimelineTrigger::initialActiveRangeEnd() };
+        TimelineTriggerActiveRangeStart m_activeRangeStart { TimelineTrigger::initialActiveRangeStart() };
+        TimelineTriggerActiveRangeEnd m_activeRangeEnd { TimelineTrigger::initialActiveRangeEnd() };
 
         FOR_EACH_TIMELINE_TRIGGER_PROPERTY(DECLARE_COORDINATED_VALUE_LIST_IS_SET_AND_IS_FILLED_MEMBERS)
     };
@@ -141,3 +168,6 @@ TextStream& operator<<(TextStream&, const TimelineTrigger&);
 #undef FOR_EACH_TIMELINE_TRIGGER_SHORTHAND
 
 } // namespace WebCore::Style
+
+DEFINE_VARIANT_LIKE_CONFORMANCE(WebCore::Style::TimelineTriggerActiveRangeStart)
+DEFINE_VARIANT_LIKE_CONFORMANCE(WebCore::Style::TimelineTriggerActiveRangeEnd)

@@ -1,6 +1,6 @@
 
-FAIL Property timeline-trigger-active-range-end value 'initial' assert_equals: expected "auto" but got "normal"
-FAIL Property timeline-trigger-active-range-end value 'auto' assert_true: 'auto' is a supported value for timeline-trigger-active-range-end. expected true got false
+PASS Property timeline-trigger-active-range-end value 'initial'
+PASS Property timeline-trigger-active-range-end value 'auto'
 PASS Property timeline-trigger-active-range-end value 'normal'
 PASS Property timeline-trigger-active-range-end value 'cover 0%'
 PASS Property timeline-trigger-active-range-end value 'cover 100%'

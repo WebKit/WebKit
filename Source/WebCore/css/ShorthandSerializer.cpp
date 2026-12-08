@@ -43,6 +43,7 @@
 #include "CSSPropertyParserConsumer+Font.h"
 #include "CSSPropertyParserConsumer+Grid.h"
 #include "CSSPropertyParserConsumer+Ident.h"
+#include "CSSPropertyParserConsumer+Timeline.h"
 #include "CSSSerializationContext.h"
 #include "CSSShorthandSubstitutionValue.h"
 #include "CSSSubstitutionValue.h"
@@ -157,7 +158,8 @@ private:
     String serializeTextWrap() const;
     String serializeWhiteSpace() const;
     String serializeAnimationRange() const;
-    String serializeSingleAnimationRange(const CSSValue&, Style::SingleAnimationRangeType, CSSValueID = CSSValueID::Invalid) const;
+    String serializeAnimationRangeItem(const CSSValue& start, const CSSValue& end, CSSPropertyID endProperty) const;
+    String serializeSingleAnimationRange(const CSSValue&, Style::SingleAnimationRangeType, CSSValueID startValueID = CSSValueID::Invalid, CSSValueID initialEndValueID = CSSValueID::Normal) const;
 
     const CSS::SerializationContext& m_serializationContext;
     StylePropertyShorthand m_shorthand;
@@ -1729,7 +1731,7 @@ String ShorthandSerializer::serializeTextWrap() const
     return makeString(nameLiteral(mode), ' ', nameLiteral(style));
 }
 
-String ShorthandSerializer::serializeSingleAnimationRange(const CSSValue& value, Style::SingleAnimationRangeType type, CSSValueID startValueID) const
+String ShorthandSerializer::serializeSingleAnimationRange(const CSSValue& value, Style::SingleAnimationRangeType type, CSSValueID startValueID, CSSValueID initialEndValueID) const
 {
     auto isDefault = [](const auto& primitiveValue, auto type) {
         if (!primitiveValue)
@@ -1764,13 +1766,26 @@ String ShorthandSerializer::serializeSingleAnimationRange(const CSSValue& value,
         if (isRangeOffset(*primitiveValue))
             return primitiveValue->cssText(m_serializationContext);
     } else if (RefPtr keywordValue = dynamicDowncast<CSSKeywordValue>(value)) {
-        bool isNormal = keywordValue->valueID() == CSSValueID::Normal;
-        bool isSameNameAsStart = keywordValue->valueID() == startValueID;
+        // An end is only omitted if it is what an omitted end parses to: the <timeline-range-name> of the start
+        // with its default offset if the start has one, the initial value of the end otherwise.
+        auto impliedEndValueID = CSSPropertyParserHelpers::isTimelineRangeName(startValueID) ? startValueID : initialEndValueID;
         bool isStartValue = type == Style::SingleAnimationRangeType::Start;
-        if (isStartValue || (!isNormal && !isSameNameAsStart))
+        if (isStartValue || keywordValue->valueID() != impliedEndValueID)
             return nameLiteral(keywordValue->valueID());
     }
     return emptyString();
+}
+
+String ShorthandSerializer::serializeAnimationRangeItem(const CSSValue& start, const CSSValue& end, CSSPropertyID endProperty) const
+{
+    RefPtr startPair = dynamicDowncast<const CSSValuePair>(start);
+    auto startID = startPair ? valueID(startPair->first()) : valueID(start);
+
+    auto serializedStart = serializeSingleAnimationRange(start, Style::SingleAnimationRangeType::Start);
+    auto serializedEnd = serializeSingleAnimationRange(end, Style::SingleAnimationRangeType::End, startID, initialValueIDForLonghand(endProperty));
+    if (serializedEnd.isEmpty())
+        return serializedStart;
+    return makeString(serializedStart, ' ', serializedEnd);
 }
 
 String ShorthandSerializer::serializeAnimationRange() const
@@ -1785,28 +1800,15 @@ String ShorthandSerializer::serializeAnimationRange() const
             return emptyString();
 
         for (unsigned i = 0; i < startList->size(); i++) {
-            RefPtr start = startList->item(i);
-            RefPtr startPair = dynamicDowncast<const CSSValuePair>(start);
-            auto startID = startPair ? valueID(startPair->first()) : valueID(start);
-
-            auto serializedStart = serializeSingleAnimationRange(*start, Style::SingleAnimationRangeType::Start);
-            auto serializedEnd = serializeSingleAnimationRange(protect(*endList->item(i)), Style::SingleAnimationRangeType::End, startID);
             builder.append(
-                serializedEnd.isEmpty() ? serializedStart : makeString(serializedStart, ' ', serializedEnd),
+                serializeAnimationRangeItem(protect(*startList->item(i)), protect(*endList->item(i)), longhandProperty(1)),
                 (i < startList->size() - 1) ? ", "_s : emptyString()
             );
         }
         return builder.toString();
     }
 
-    RefPtr startPair = dynamicDowncast<CSSValuePair>(startValue.ptr());
-    auto startID = startPair ? valueID(startPair->first()) : valueID(startValue);
-
-    auto serializedStart = serializeSingleAnimationRange(startValue.get(), Style::SingleAnimationRangeType::Start);
-    auto serializedEnd = serializeSingleAnimationRange(endValue.get(), Style::SingleAnimationRangeType::End, startID);
-    if (serializedEnd.isEmpty())
-        return serializedStart;
-    return makeString(serializedStart, ' ', serializedEnd);
+    return serializeAnimationRangeItem(startValue.get(), endValue.get(), longhandProperty(1));
 }
 
 String ShorthandSerializer::serializeWhiteSpace() const

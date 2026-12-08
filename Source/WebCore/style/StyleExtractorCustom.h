@@ -2842,14 +2842,17 @@ static Ref<CSSValueList> convertAnimationRange(ExtractorState& state, const Sing
 
     Ref startValue = createRangeValue(range.start);
     Ref endValue = createRangeValue(range.end);
-    bool endValueEqualsStart = startValue->equals(endValue);
 
     if (startValue->length())
         list.append(WTF::move(startValue));
 
-    bool isNormal = range.end.isNormal();
-    bool isDefaultAndSameNameAsStart = range.start.name() == range.end.name() && range.end.hasDefaultOffset();
-    if (endValue->length() && !endValueEqualsStart && !isNormal && !isDefaultAndSameNameAsStart)
+    // The end is only omitted if it is equivalent to what an omitted end parses to, which is the <timeline-range-name> of
+    // the start with its default offset if the start has one, and `normal` otherwise. An end without a <timeline-range-name>
+    // at its default offset is equivalent to `normal`.
+    bool startHasRangeName = range.start.name() != SingleAnimationRangeName::Normal && range.start.name() != SingleAnimationRangeName::Omitted;
+    bool hasSameNameAsStartAndDefaultOffset = range.end.name() == range.start.name() && range.end.hasDefaultOffset();
+    bool endIsImplied = hasSameNameAsStartAndDefaultOffset || (!startHasRangeName && range.end.isNormal());
+    if (endValue->length() && !endIsImplied)
         list.append(WTF::move(endValue));
 
     return CSSValueList::createSpaceSeparated(WTF::move(list));
@@ -2889,10 +2892,30 @@ inline void ExtractorCustom::extractTimelineTriggerActivationRangeShorthandSeria
     return extractCoordinatedValueListSerialization<CSSPropertyID::TimelineTriggerActivationRange>(state, builder, context, state.style->timelineTriggers(), mapper);
 }
 
+static Ref<CSSValueList> convertTimelineTriggerActiveRange(ExtractorState& state, const TimelineTriggerActiveRange& range)
+{
+    // The end is only omitted if it is what an omitted end parses to: the <timeline-range-name> of the start
+    // with its default offset if the start has one, `auto` otherwise.
+    auto start = range.start.tryValue();
+    bool startHasRangeName = start && start->name() != SingleAnimationRangeName::Normal && start->name() != SingleAnimationRangeName::Omitted;
+    bool omitEnd = [&] {
+        if (!startHasRangeName)
+            return range.end.isAuto();
+        auto end = range.end.tryValue();
+        return end && end->name() == start->name() && end->hasDefaultOffset();
+    }();
+
+    CSSValueListBuilder list;
+    list.append(createCSSValue(state.pool, state.style, range.start));
+    if (!omitEnd)
+        list.append(createCSSValue(state.pool, state.style, range.end));
+    return CSSValueList::createSpaceSeparated(WTF::move(list));
+}
+
 inline RefPtr<CSSValue> ExtractorCustom::extractTimelineTriggerActiveRangeShorthand(ExtractorState& state)
 {
     auto mapper = [](auto& state, const auto& value, const std::optional<TimelineTrigger>&, const auto&) -> Ref<CSSValue> {
-        return convertAnimationRange(state, value);
+        return convertTimelineTriggerActiveRange(state, value);
     };
     return extractCoordinatedValueListValue<CSSPropertyID::TimelineTriggerActiveRange>(state, state.style->timelineTriggers(), mapper);
 }
@@ -2901,7 +2924,7 @@ inline void ExtractorCustom::extractTimelineTriggerActiveRangeShorthandSerializa
 {
     auto mapper = [&](auto& state, auto& builder, const auto& context, const auto& value, const std::optional<TimelineTrigger>&, const auto&) {
         // FIXME: Do this more efficiently without creating and destroying a CSSValue object.
-        builder.append(convertAnimationRange(state, value)->cssText(context));
+        builder.append(convertTimelineTriggerActiveRange(state, value)->cssText(context));
     };
     return extractCoordinatedValueListSerialization<CSSPropertyID::TimelineTriggerActiveRange>(state, builder, context, state.style->timelineTriggers(), mapper);
 }
