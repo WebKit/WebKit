@@ -33,11 +33,15 @@ import tempfile
 import time
 from typing import Any, Callable, Generator, Iterable, Optional
 from unittest import skip as skipTest
-from unittest.mock import call, create_autospec, patch
+from unittest.mock import Mock, call, create_autospec, patch
 
+from buildbot.config.builder import BuilderConfig
+from buildbot.config.master import MasterConfig
+from buildbot.process import factory as buildbot_factory
 from buildbot.process import properties
 from buildbot.process import remotetransfer
 from buildbot.process.results import SUCCESS, FAILURE, WARNINGS, SKIPPED, RETRY, CANCELLED
+from buildbot.scheduler import Triggerable
 from buildbot.test.fake.fakebuild import FakeBuild
 from buildbot.test.reactor import TestReactorMixin
 from buildbot.test.steps import Expect, ExpectShell
@@ -1546,6 +1550,68 @@ class TestCompileWebKit(BuildStepMixinAdditions, unittest.TestCase):
         self.expect_outcome(result=SUCCESS, state_string='Compiled WebKit')
         yield self.run_step()
         self.assertNotIn('errors', self.get_nth_step(0).logs)
+
+    def setup_step_with_triggers(self, changed_files):
+        self.setup_step(CompileWebKit())
+        self.master.config = make_fast_skip_master_config({
+            'wpe-wk2-tests-ews': relevance.LAYOUT_TESTS,
+            'api-tests-wpe-ews': None,
+            'jsc-tests-wpe-ews': relevance.JSC,
+        })
+        self.setProperty('platform', 'wpe')
+        self.setProperty('fullPlatform', 'wpe')
+        self.setProperty('configuration', 'release')
+        self.setProperty('github.number', 1234)
+        self.setProperty('triggers', ['wpe-wk2-tests-ews', 'api-tests-wpe-ews', 'jsc-tests-wpe-ews'])
+        if changed_files is not None:
+            self.build.sources[''] = Mock(changes=[Mock(files=changed_files)])
+        self.steps_added = []
+        self.patch(self.build, 'addStepsAfterCurrentStep', lambda steps: self.steps_added.extend(steps))
+        self.expectRemoteCommands(
+            ExpectShell(workdir='wkdir',
+                        timeout=3600,
+                        log_environ=False,
+                        command=['perl', 'Tools/Scripts/build-webkit', '--release', '--wpe'],
+                        )
+            .exit(0),
+        )
+        self.expect_outcome(result=SUCCESS, state_string='Compiled WebKit')
+
+    def triggered_scheduler_names(self):
+        triggers = [step for step in self.steps_added if isinstance(step, Trigger)]
+        self.assertEqual(len(triggers), 1)
+        return triggers[0].schedulerNames
+
+    @defer.inlineCallbacks
+    def test_triggers_irrelevant_testers_through_fast_skip_schedulers(self):
+        self.setup_step_with_triggers(['+++ Source/WebCore/dom/Node.cpp'])
+        yield self.run_step()
+        self.assertEqual(self.triggered_scheduler_names(), ['wpe-wk2-tests-ews', 'api-tests-wpe-ews', 'jsc-tests-wpe-ews-fast'])
+
+    @defer.inlineCallbacks
+    def test_triggers_every_irrelevant_tester_through_fast_skip_schedulers(self):
+        self.setup_step_with_triggers(['+++ Tools/TestWebKitAPI/Tests/WebKit/Foo.mm'])
+        yield self.run_step()
+        self.assertEqual(self.triggered_scheduler_names(), ['api-tests-wpe-ews', 'wpe-wk2-tests-ews-fast', 'jsc-tests-wpe-ews-fast'])
+
+    @defer.inlineCallbacks
+    def test_triggers_relevant_testers_normally(self):
+        self.setup_step_with_triggers(['+++ Source/JavaScriptCore/runtime/JSObject.cpp'])
+        yield self.run_step()
+        self.assertEqual(self.triggered_scheduler_names(), ['wpe-wk2-tests-ews', 'api-tests-wpe-ews', 'jsc-tests-wpe-ews'])
+
+    @defer.inlineCallbacks
+    def test_triggers_every_tester_normally_without_a_change(self):
+        # Force builds don't have a change.
+        self.setup_step_with_triggers(None)
+        yield self.run_step()
+        self.assertEqual(self.triggered_scheduler_names(), ['wpe-wk2-tests-ews', 'api-tests-wpe-ews', 'jsc-tests-wpe-ews'])
+
+    @defer.inlineCallbacks
+    def test_triggers_every_tester_normally_without_changed_files(self):
+        self.setup_step_with_triggers([])
+        yield self.run_step()
+        self.assertEqual(self.triggered_scheduler_names(), ['wpe-wk2-tests-ews', 'api-tests-wpe-ews', 'jsc-tests-wpe-ews'])
 
 
 class TestCompileWebKitWithoutChange(BuildStepMixinAdditions, unittest.TestCase):
@@ -17218,6 +17284,76 @@ class TestTrigger(BuildStepMixinAdditions, unittest.TestCase):
     def test_scheduler_names_set(self):
         step = Trigger(schedulerNames=['scheduler1', 'scheduler2'])
         self.assertEqual(step.schedulerNames, ['scheduler1', 'scheduler2'])
+
+
+def make_fast_skip_master_config(scheduler_rules, fast_skip_schedulers=None):
+    config = MasterConfig()
+    for scheduler_name, rule in scheduler_rules.items():
+        builder_name = f'builder-{scheduler_name}'
+        factory = buildbot_factory.BuildFactory()
+        if rule is not None:
+            factory.changeRelevance = rule
+        config.builders.append(BuilderConfig(name=builder_name, workernames=['worker'], factory=factory))
+        config.schedulers[scheduler_name] = Triggerable(name=scheduler_name, builderNames=[builder_name])
+        if rule is not None and (fast_skip_schedulers is None or scheduler_name in fast_skip_schedulers):
+            config.schedulers[scheduler_name + FAST_SKIP_SCHEDULER_SUFFIX] = Triggerable(
+                name=scheduler_name + FAST_SKIP_SCHEDULER_SUFFIX,
+                builderNames=[builder_name],
+                priority=1,
+            )
+    return config
+
+
+class TestPartitionTriggersByRelevance(unittest.TestCase):
+    TRIGGERS = [
+        'api-tests-mac-ews',
+        'macos-sequoia-release-wk2-tests-ews',
+        'jsc-tests-x86-64-ews',
+        'jsc-tests-wpe-ews',
+        'macos-golden-gate-debug-webdriver-tests-ews',
+    ]
+
+    def setUp(self):
+        self.master_config = make_fast_skip_master_config({
+            'api-tests-mac-ews': None,
+            'macos-sequoia-release-wk2-tests-ews': relevance.LAYOUT_TESTS,
+            'jsc-tests-x86-64-ews': relevance.JSC,
+            'jsc-tests-wpe-ews': relevance.JSC,
+            'macos-golden-gate-debug-webdriver-tests-ews': relevance.WEBDRIVER_TESTS,
+        })
+
+    def test_irrelevant_testers(self):
+        self.assertEqual(partition_triggers_by_relevance(self.TRIGGERS, b'+++ Source/WebCore/dom/Node.cpp', self.master_config), (
+            ['api-tests-mac-ews', 'macos-sequoia-release-wk2-tests-ews'],
+            ['jsc-tests-x86-64-ews-fast', 'jsc-tests-wpe-ews-fast', 'macos-golden-gate-debug-webdriver-tests-ews-fast'],
+        ))
+
+    def test_relevant_testers(self):
+        self.assertEqual(partition_triggers_by_relevance(self.TRIGGERS, b'+++ Source/WebCore/dom/Node.cpp\n+++ Source/JavaScriptCore/runtime/JSObject.cpp', self.master_config), (
+            ['api-tests-mac-ews', 'macos-sequoia-release-wk2-tests-ews', 'jsc-tests-x86-64-ews', 'jsc-tests-wpe-ews'],
+            ['macos-golden-gate-debug-webdriver-tests-ews-fast'],
+        ))
+        self.assertEqual(partition_triggers_by_relevance(self.TRIGGERS, '+++ Source/WebDriver/Session.cpp', self.master_config), (
+            ['api-tests-mac-ews', 'macos-sequoia-release-wk2-tests-ews', 'macos-golden-gate-debug-webdriver-tests-ews'],
+            ['jsc-tests-x86-64-ews-fast', 'jsc-tests-wpe-ews-fast'],
+        ))
+
+    def test_tester_without_a_rule(self):
+        # Without a relevance rule, a tester never skips a change.
+        self.assertEqual(partition_triggers_by_relevance(['api-tests-mac-ews'], b'+++ docs/porting-webkit.md', self.master_config), (['api-tests-mac-ews'], []))
+
+    def test_tester_without_a_fast_skip_scheduler(self):
+        master_config = make_fast_skip_master_config({'jsc-tests-x86-64-ews': relevance.JSC}, fast_skip_schedulers=set())
+        self.assertEqual(partition_triggers_by_relevance(['jsc-tests-x86-64-ews'], b'+++ Source/WebCore/dom/Node.cpp', master_config), (['jsc-tests-x86-64-ews'], []))
+
+    def test_no_changed_files(self):
+        # Force builds don't have a change, and testers run every test when they can't read the changed files.
+        for changed_files in [None, b'', '']:
+            self.assertEqual(partition_triggers_by_relevance(self.TRIGGERS, changed_files, self.master_config), (self.TRIGGERS, []))
+
+    def test_no_fast_skip_schedulers(self):
+        for master_config in [MasterConfig(), None]:
+            self.assertEqual(partition_triggers_by_relevance(self.TRIGGERS, b'+++ Source/WebCore/dom/Node.cpp', master_config), (self.TRIGGERS, []))
 
 
 class TestResultsDatabaseFailureHandling(unittest.TestCase):

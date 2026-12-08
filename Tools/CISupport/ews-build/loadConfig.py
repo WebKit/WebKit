@@ -42,6 +42,7 @@ from .factories import (APITestsFactory, BindingsFactory, BuildFactory, Factory,
                         StyleFactory, TestFactory, tvOSBuildFactory, WPEBuildFactory, GTK3GCCBuildFactory, WPETestsFactory, WebKitPerlFactory, WebKitPyFactory, PlayStationBuildFactory,
                         WinBuildFactory, WinTestsFactory, iOSBuildFactory, iOSEmbeddedBuildFactory, iOSTestsFactory,  visionOSBuildFactory, visionOSEmbeddedBuildFactory, visionOSTestsFactory, macOSBuildFactory, macOSBuildOnlyFactory,
                         macOSWK1Factory, macOSWK2Factory, macOSSiteIsolationFactory, macOSSwiftExperimentsBuildFactory, macOSSwiftExperimentsWK2Factory, ServicesFactory, SaferCPPStaticAnalyzerFactory, UnsafeMergeQueueFactory, watchOSBuildFactory, WebDriverTestsFactory)
+from .steps import FAST_SKIP_SCHEDULER_SUFFIX
 
 from .utils import get_custom_suffix
 
@@ -50,6 +51,9 @@ custom_suffix = get_custom_suffix()
 
 BUILDER_NAME_LENGTH_LIMIT = 70
 STEP_NAME_LENGTH_LIMIT = 50
+
+# Build requests default to priority 0, and a builder starts its highest priority request first.
+FAST_SKIP_SCHEDULER_PRIORITY = 1
 
 # Where a worker runs, if it is managed: on EC2, or in Air-Cloud.
 WORKER_FLEETS = ('aws', 'air-cloud')
@@ -94,6 +98,8 @@ def loadBuilderConfig(c, is_test_mode_enabled=False, setup_main_schedulers=True,
         builder['name']: list(builder.get('triggers') or [])
         for builder in config['builders']
     }
+    triggered_schedulers = {trigger for triggers in builder_triggers_map.values() for trigger in triggers}
+    builders_with_change_relevance = set()
 
     c['builders'] = []
     for builder in config['builders']:
@@ -109,6 +115,8 @@ def loadBuilderConfig(c, is_test_mode_enabled=False, setup_main_schedulers=True,
                 factorykwargs[key] = value
 
         builder['factory'] = factory(**factorykwargs)
+        if getattr(builder['factory'], 'changeRelevance', None):
+            builders_with_change_relevance.add(builder['name'])
 
         if is_test_mode_enabled:
             builder['workernames'].append('local-worker')
@@ -132,6 +140,10 @@ def loadBuilderConfig(c, is_test_mode_enabled=False, setup_main_schedulers=True,
             scheduler['change_filter'] = ChangeFilter(filter_fn=filter_fn)
         if setup_main_schedulers is True:
             c['schedulers'].append(schedulerClass(**scheduler))
+
+            builderNames = scheduler.get('builderNames') or []
+            if schedulerClassName == 'Triggerable' and schedulerName in triggered_schedulers and len(builderNames) == 1 and builderNames[0] in builders_with_change_relevance:
+                c['schedulers'].append(Triggerable(**dict(scheduler, name=schedulerName + FAST_SKIP_SCHEDULER_SUFFIX, priority=FAST_SKIP_SCHEDULER_PRIORITY)))
 
     forceScheduler = ForceScheduler(
         name='try_build',
@@ -260,6 +272,8 @@ def checkValidBuilder(config, builder):
 
 def checkValidSchedulers(config, schedulers):
     for scheduler in config.get('schedulers') or []:
+        if scheduler['name'].endswith(FAST_SKIP_SCHEDULER_SUFFIX):
+            raise Exception('Scheduler: {} ends with {}, which is reserved for the schedulers of testers that will skip a change.'.format(scheduler['name'], FAST_SKIP_SCHEDULER_SUFFIX))
         if scheduler.get('type') == 'Triggerable':
             if not isTriggerUsedByAnyBuilder(config, scheduler['name']) and 'build' not in scheduler['name'].lower():
                 raise Exception('Trigger: {} is not used by any builder in config.json'.format(scheduler['name']))

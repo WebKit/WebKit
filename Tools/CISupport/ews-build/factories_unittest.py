@@ -21,9 +21,11 @@
 # OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
+from buildbot.config.master import MasterConfig
+
 from . import loadConfig, relevance
 from .factories import BuildFactory, LINUX_PLATFORMS, macOSBuildOnlyFactory
-from .steps import CheckChangeRelevance, CheckStatusOnEWSQueues, CompileWebKit, ConfigureBuild, DetermineChangeRelevance, ResultsDatabase, ResultsDBReportMixin, RunAPITests, RunJavaScriptCoreTests, RunWebKitTests, ValidateChange
+from .steps import CheckChangeRelevance, CheckStatusOnEWSQueues, CompileWebKit, ConfigureBuild, DetermineChangeRelevance, ResultsDatabase, ResultsDBReportMixin, RunAPITests, RunJavaScriptCoreTests, RunWebKitTests, ValidateChange, partition_triggers_by_relevance
 import os
 import unittest
 
@@ -1453,3 +1455,72 @@ class TestMergeQueueRelevance(unittest.TestCase):
         self.assertEqual(self.index_of(CheckChangeRelevance), [])
         self.assertFalse(DetermineChangeRelevance.flunkOnFailure)
         self.assertFalse(DetermineChangeRelevance.haltOnFailure)
+
+
+class TestFastSkipTriggers(unittest.TestCase):
+
+    def setUp(self):
+        cwd = os.path.dirname(os.path.abspath(__file__))
+        config = {'protocols': {'pb': {'port': 17000}}}
+        loadConfig.loadBuilderConfig(config, is_test_mode_enabled=True, master_prefix_path=cwd)
+        self.master_config = MasterConfig.loadFromDict(config, 'master.cfg')
+        self.schedulers = self.master_config.schedulers
+        self.triggers = {builder['name']: builder['triggers'] for builder in loadConfig.render_config()['builders'] if builder.get('triggers')}
+
+    def partition(self, builder_name, *files):
+        changed_files = '\n'.join(f'+++ {path}' for path in files).encode('utf-8')
+        relevant_triggers, fast_skip_triggers = partition_triggers_by_relevance(self.triggers[builder_name], changed_files, self.master_config)
+        for name in relevant_triggers:
+            self.assertIsNone(self.schedulers[name]._config_kwargs.get('priority'), name)
+        for name in fast_skip_triggers:
+            scheduler = self.schedulers[name]
+            self.assertEqual(scheduler._config_kwargs.get('priority'), loadConfig.FAST_SKIP_SCHEDULER_PRIORITY, name)
+            self.assertEqual(scheduler.builderNames, self.schedulers[name[:-len(loadConfig.FAST_SKIP_SCHEDULER_SUFFIX)]].builderNames, name)
+        return relevant_triggers, fast_skip_triggers
+
+    def test_factory_change_relevance_matches_check_change_relevance_step(self):
+        for builder in self.master_config.builders:
+            step_rules = [step.args[0] for step in builder.factory.steps if issubclass(step.step_class, CheckChangeRelevance)]
+            self.assertLessEqual(len(step_rules), 1, builder.name)
+            expected = step_rules[0] if step_rules else None
+            self.assertIs(getattr(builder.factory, 'changeRelevance', None), expected, builder.name)
+
+    def test_webcore_change(self):
+        self.assertEqual(self.partition('macOS-Sequoia-Release-Build-EWS', 'Source/WebCore/dom/Node.cpp'), (
+            ['api-tests-mac-ews', 'macos-sequoia-release-wk2-tests-ews', 'macos-sequoia-release-wk2-intel-tests-ews', 'macos-release-wk2-stress-tests-ews', 'macos-sequoia-release-site-isolation-tests-ews'],
+            ['jsc-tests-x86-64-ews-fast'],
+        ))
+        self.assertEqual(self.partition('WPE-Build-EWS', 'Source/WebCore/dom/Node.cpp'), (
+            ['wpe-wk2-tests-ews', 'api-tests-wpe-ews'],
+            ['jsc-tests-wpe-ews-fast'],
+        ))
+        self.assertEqual(self.partition('macOS-Golden-Gate-Debug-Build-EWS', 'Source/WebCore/dom/Node.cpp'), (
+            ['macos-golden-gate-debug-api-tests-ews', 'macos-golden-gate-debug-wk2-tests-ews'],
+            ['macos-golden-gate-debug-webdriver-tests-ews-fast'],
+        ))
+
+    def test_api_test_change(self):
+        self.assertEqual(self.partition('iOS-27-Simulator-Build-EWS', 'Tools/TestWebKitAPI/Tests/WebKit/Foo.mm'), (
+            ['api-tests-ios-sim-ews'],
+            ['ios-27-sim-wk2-tests-ews-fast', 'ios-27-sim-wpt-wk2-tests-ews-fast'],
+        ))
+
+    def test_layout_test_change(self):
+        self.assertEqual(self.partition('iOS-27-Simulator-Build-EWS', 'LayoutTests/fast/dom/foo.html'), (
+            ['ios-27-sim-wk2-tests-ews'],
+            ['api-tests-ios-sim-ews-fast', 'ios-27-sim-wpt-wk2-tests-ews-fast'],
+        ))
+
+    def test_linux_sdk_change_runs_jsc_wpe_normally(self):
+        self.assertEqual(self.partition('WPE-Build-EWS', '.wkdev-sdk-version'), (
+            ['wpe-wk2-tests-ews', 'api-tests-wpe-ews', 'jsc-tests-wpe-ews'],
+            [],
+        ))
+
+    def test_source_change_relevant_to_every_tester(self):
+        for builder_name, triggers in self.triggers.items():
+            self.assertEqual(self.partition(builder_name, 'Source/WTF/wtf/Vector.h', 'Source/WebDriver/Session.cpp'), (triggers, []), builder_name)
+
+    def test_no_changed_files(self):
+        for builder_name, triggers in self.triggers.items():
+            self.assertEqual(self.partition(builder_name), (triggers, []), builder_name)
