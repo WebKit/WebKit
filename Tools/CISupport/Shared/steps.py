@@ -55,6 +55,8 @@ CMAKE_BIN_DIR = '/Applications/CMake.app/Contents/bin/'
 # Message printed by run-webkit-tests when uploading the results fails, please keep this in sync with run_webkit_tests.py.
 FAILED_RESULTS_UPLOAD_MESSAGE = 'Failed to upload test results to'
 
+buildstep.ShellMixin.logEnviron = False
+
 
 def cmake_tools_path(builddir):
     return f'{DEFAULT_PATH}:{CMAKE_BIN_DIR}:{builddir}'
