@@ -208,6 +208,57 @@ selectors = [
     { name = "isURLFromAppleOwnedDomain:", class = "AKAuthorizationController" },
 ]
 
+# Used by WebKit's own CTAP implementation to talk to USB and NFC security keys
+# for Web Authentication. Other browsers get Web Authentication, including
+# security keys, through public AuthenticationServices API.
+[[not-web-essential]]
+request = "rdar://194457585"
+classes = [
+    "NFHardwareManager",
+]
+selectors = [
+    { name = "areFeaturesSupported:outError:", class = "NFHardwareManager" },
+    { name = "connectTag:", class = "NFReaderSession" },
+    { name = "disconnectTag", class = "NFReaderSession" },
+    { name = "sharedHardwareManager", class = "NFHardwareManager" },
+    { name = "startPollingWithError:", class = "NFReaderSession" },
+    { name = "startReaderSession:", class = "NFHardwareManager" },
+    { name = "stopPolling", class = "NFReaderSession" },
+    { name = "transceive:", class = "NFReaderSession" },
+]
+symbols = [
+    "IOHIDDeviceClose",
+    "IOHIDDeviceOpen",
+    "IOHIDDeviceRegisterInputReportCallback",
+    "IOHIDDeviceScheduleWithRunLoop",
+    "IOHIDDeviceSetReport",
+    "IOHIDDeviceUnscheduleFromRunLoop",
+    "IOHIDManagerClose",
+    "IOHIDManagerCreate",
+    "IOHIDManagerOpen",
+    "IOHIDManagerRegisterDeviceMatchingCallback",
+    "IOHIDManagerRegisterDeviceRemovalCallback",
+    "IOHIDManagerScheduleWithRunLoop",
+    "IOHIDManagerSetDeviceMatching",
+    "IOHIDManagerUnscheduleFromRunLoop",
+]
+
+# Used to synthesize touch events for WebDriver automation and tests. Other
+# browsers can inject input into their own event handling instead.
+[[not-web-essential]]
+request = "rdar://194457590"
+symbols = [
+    "IOHIDEventAppendEvent",
+    "IOHIDEventCreateDigitizerEvent",
+    "IOHIDEventCreateDigitizerFingerEvent",
+    "IOHIDEventCreateVendorDefinedEvent",
+    "IOHIDEventGetIntegerValue",
+    "IOHIDEventGetType",
+    "IOHIDEventSetFloatValue",
+    "IOHIDEventSetIntegerValue",
+    "IOHIDEventSystemClientCreate",
+]
+
 # Added in rdar://112101742.
 [[equivalent-api]]
 request = "rdar://157876115"

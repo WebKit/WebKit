@@ -93,6 +93,26 @@ symbols = [
     "DDURLTapAndHoldSchemes",
 ]
 
+# Used to prevent display or system sleep (Screen Wake Lock, media capture).
+# Other browsers can do this with public API such as
+# UIApplication.idleTimerDisabled.
+[[not-web-essential]]
+request = "rdar://194457783"
+symbols = [
+    "IOPMAssertionCreateWithDescription",
+    "IOPMAssertionRelease",
+]
+
+# Used on iOS to convert back/forward navigation snapshots to a more compact
+# format. Other browsers can use public API such as VTPixelTransferSession.
+[[not-web-essential]]
+request = "rdar://194457788"
+symbols = [
+    "IOSurfaceAcceleratorCreate",
+    "IOSurfaceAcceleratorGetRunLoopSource",
+    "IOSurfaceAcceleratorTransformSurface",
+]
+
 [[temporary-usage]]
 request = "rdar://141698311"
 cleanup = "rdar://157890302"
