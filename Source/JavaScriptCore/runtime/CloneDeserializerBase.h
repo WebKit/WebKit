@@ -320,6 +320,16 @@ protected:
             cachedString = CachedStringRef(&m_constantPool, *index);
             return true;
         }
+        if (length == SharedStringTag) {
+            if (!m_sideChannels.sharedStrings || m_constantPool.size() >= m_sideChannels.sharedStrings->size()) [[unlikely]] {
+                SERIALIZE_TRACE("FAIL deserialize");
+                fail();
+                return false;
+            }
+            m_constantPool.append(String { m_sideChannels.sharedStrings->at(m_constantPool.size()).string() });
+            cachedString = CachedStringRef(&m_constantPool, m_constantPool.size() - 1);
+            return true;
+        }
         bool is8Bit = length & StringDataIs8BitFlag;
         length &= ~StringDataIs8BitFlag;
         String str;

@@ -6288,6 +6288,7 @@ struct WebCore::SerializedScriptValueInternals {
     [NotSerialized] std::unique_ptr<Vector<RefPtr<JSC::SharedArrayBufferContents>>> wasmMemoryHandlesArray;
 #endif
     [NotSerialized] Vector<WebCore::URLKeepingBlobAlive> blobHandles;
+    [NotSerialized] Vector<AtomString> sharedStrings;
     [NotSerialized] uint64_t memoryCost;
 };
 

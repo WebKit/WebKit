@@ -31,6 +31,7 @@
 #include <JavaScriptCore/TypedArrayType.h>
 #include <wtf/PrintStream.h>
 #include <wtf/text/ASCIILiteral.h>
+#include <wtf/text/AtomString.h>
 #include <wtf/text/StringCommon.h>
 
 namespace JSC {
@@ -132,7 +133,8 @@ namespace Wasm { class Module; }
  *
  * StringData :-
  *      StringPoolTag <cpIndex:IndexType>
- *      (not (TerminatorTag | StringPoolTag))<is8Bit:uint32_t:1><length:uint32_t:31><characters:CharType{length}> // Added to constant pool when seen, string length 0xFFFFFFFF is disallowed
+ *      SharedStringTag // Only in-process: the string is the next unread entry of the shared string side channel; added to constant pool when seen
+ *      (not (TerminatorTag | StringPoolTag | SharedStringTag))<is8Bit:uint32_t:1><length:uint32_t:31><characters:CharType{length}> // Added to constant pool when seen, string length 0xFFFFFFFF is disallowed
  *
  * BigInt :-
  *      BigIntTag BigIntData
@@ -381,6 +383,7 @@ struct CloneSerializationSideChannels {
     WasmModuleArray wasmModules;
     WasmMemoryHandleArray wasmMemoryHandles;
 #endif
+    Vector<AtomString> sharedStrings;
 };
 
 // Caller-owned side arrays threaded through the deserializer. Unlike the serializer's, these
@@ -393,6 +396,7 @@ struct CloneDeserializationSideChannels {
     const WasmModuleArray* wasmModules { nullptr };
     const WasmMemoryHandleArray* wasmMemoryHandles { nullptr };
 #endif
+    const Vector<AtomString>* sharedStrings { nullptr };
 };
 
 enum class SerializationReturnCode {
@@ -509,6 +513,7 @@ NODELETE inline constexpr unsigned makeVersion(unsigned major, unsigned minor)
 NODELETE inline constexpr unsigned currentVersion() { return makeVersion(CurrentMajorVersion, CurrentMinorVersion); }
 constexpr unsigned TerminatorTag = 0xFFFFFFFF;
 constexpr unsigned StringPoolTag = 0xFFFFFFFE;
+constexpr unsigned SharedStringTag = 0xFFFFFFFD;
 constexpr unsigned NonIndexPropertiesTag = 0xFFFFFFFD;
 constexpr uint32_t ImageDataPoolTag = 0xFFFFFFFE;
 

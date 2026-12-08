@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<script src="../../resources/js-test.js"></script>
+<script>
+jsTestIsAsync = true;
+
+description('Tests that strings, including duplicated, wide and empty ones, survive postMessage to and from a dedicated worker.');
+
+var items = [];
+for (var i = 0; i < 20; ++i)
+    items.push({ name: "name-" + (i % 4), wide: "\u3042\u3044" + (i % 2), empty: "" });
+var message = { items: items, big: "y".repeat(5000), "\u3042prop": "wide-property" };
+
+var expectedConcatenation = items.map(function(item) { return item.name + item.wide; }).join("|");
+
+var reply;
+var worker = new Worker('resources/postMessage-shared-strings-worker.js');
+worker.onmessage = function(event) {
+    reply = event.data;
+    shouldBeTrue("reply.concatenated === expectedConcatenation");
+    shouldBeTrue("reply.echoed.big === message.big");
+    shouldBeEqualToString("reply.echoed['\\u3042prop']", "wide-property");
+    shouldBe("reply.echoed.items.length", "20");
+    shouldBeTrue("reply.echoed.items.every(function(item, i) { return item.name === items[i].name && item.wide === items[i].wide && item.empty === ''; })");
+    finishJSTest();
+};
+worker.postMessage(message);
+</script>

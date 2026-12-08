@@ -115,6 +115,9 @@ protected:
     {
     }
 
+    // Strings are handed over by reference in the side channels instead of being copied into the buffer.
+    void enableStringSharing() { m_sharesStrings = true; }
+
     // Valid once serialize() has run; the serializer must not be used again afterwards.
     SideChannels takeSideChannels() { return WTF::move(m_sideChannels); }
 
@@ -248,10 +251,17 @@ protected:
             return;
         }
 
+        if (m_sharesStrings) {
+            m_sideChannels.sharedStrings.append(ident);
+            write(SharedStringTag);
+            ASSERT(m_sideChannels.sharedStrings.size() == m_constantPool.size());
+            return;
+        }
+
         unsigned length = str.length();
 
-        // Guard against overflow
-        if (length > (std::numeric_limits<uint32_t>::max() - sizeof(uint32_t)) / sizeof(char16_t)) {
+        // Guard against overflow, and against an 8-bit length word that reads back as SharedStringTag.
+        if (length > (std::numeric_limits<uint32_t>::max() - sizeof(uint32_t)) / sizeof(char16_t) || (length | StringDataIs8BitFlag) >= SharedStringTag) {
             fail();
             return;
         }
@@ -897,6 +907,7 @@ protected:
 
     Vector<uint8_t>& m_buffer;
     StringConstantPool m_constantPool;
+    bool m_sharesStrings { false };
     ObjectPoolMap m_objectPoolMap;
     ObjectPoolMap m_transferredArrayBuffers;
     SideChannels m_sideChannels;

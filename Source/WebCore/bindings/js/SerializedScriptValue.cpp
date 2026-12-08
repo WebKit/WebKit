@@ -481,7 +481,7 @@ Ref<SerializedScriptValue> SerializedScriptValue::createFromWireBytes(Vector<uin
 
 class CloneSerializer;
 #if ASSERT_ENABLED
-static void validateSerializedResult(CloneSerializer&, SerializationReturnCode, Vector<uint8_t>& result, JSGlobalObject*, Vector<Ref<MessagePort>>&, ArrayBufferContentsArray&, ArrayBufferContentsArray& sharedBuffers, Vector<Ref<MessagePort>>&);
+static void validateSerializedResult(CloneSerializer&, SerializationReturnCode, Vector<uint8_t>& result, JSGlobalObject*, Vector<Ref<MessagePort>>&, ArrayBufferContentsArray&, ArrayBufferContentsArray& sharedBuffers, Vector<Ref<MessagePort>>&, const Vector<AtomString>* sharedStrings);
 #endif
 
 class CloneSerializer : public JSC::CloneSerializerBase<CloneSerializer> {
@@ -576,7 +576,7 @@ public:
 #endif
         Vector<URLKeepingBlobAlive>& blobHandles, Vector<uint8_t>& out, SerializationContext context, ArrayBufferContentsArray& sharedBuffers,
         SerializationForStorage forStorage,
-        Vector<FileSystemHandleKeepAlive>& fileSystemHandleKeepAlives)
+        Vector<FileSystemHandleKeepAlive>& fileSystemHandleKeepAlives, Vector<AtomString>* sharedStrings)
     {
 #if ASSERT_ENABLED
         auto& vm = lexicalGlobalObject->vm();
@@ -611,9 +611,13 @@ public:
             detachedMediaStreamTrackHandles,
 #endif
             blobHandles, out, context, forStorage);
+        if (sharedStrings)
+            serializer.enableStringSharing();
         auto code = serializer.serialize(value);
         auto sideChannels = serializer.takeSideChannels();
         sharedBuffers = WTF::move(sideChannels.sharedBuffers);
+        if (sharedStrings)
+            *sharedStrings = WTF::move(sideChannels.sharedStrings);
 #if ENABLE(WEBASSEMBLY)
         wasmModules = WTF::move(sideChannels.wasmModules);
         wasmMemoryHandles = WTF::move(sideChannels.wasmMemoryHandles);
@@ -625,7 +629,7 @@ public:
 #endif
 #if ASSERT_ENABLED
         RETURN_IF_EXCEPTION(scope, code);
-        validateSerializedResult(serializer, code, out, lexicalGlobalObject, messagePorts, sharedBuffers, sharedBuffers, inMemoryMessagePorts);
+        validateSerializedResult(serializer, code, out, lexicalGlobalObject, messagePorts, sharedBuffers, sharedBuffers, inMemoryMessagePorts, sharedStrings);
 #endif
         return code;
     }
@@ -1843,6 +1847,7 @@ public:
         , Vector<std::unique_ptr<MediaStreamTrackHandle::DataHolder>>&& detachedMediaStreamTrackHandles
 #endif
         , uint64_t exposedMessagePortCount
+        , const Vector<AtomString>* sharedStrings
         )
     {
         ASSERT_WITH_SECURITY_IMPLICATION(!isInAuxiliaryProcess() || isInWebProcess()); // NOLINT
@@ -1876,6 +1881,7 @@ public:
             , WTF::move(detachedMediaStreamTracks)
             , WTF::move(detachedMediaStreamTrackHandles)
 #endif
+            , sharedStrings
             );
         if (!deserializer.isValid())
             return { JSValue(), SerializationReturnCode::ValidationError };
@@ -1911,6 +1917,7 @@ public:
             , deserializer.takeDetachedMediaStreamTracks()
             , deserializer.takeDetachedMediaStreamTrackHandles()
 #endif
+            , sharedStrings
             );
             newDeserializer.upgradeVersion();
             result = newDeserializer.deserialize();
@@ -2028,11 +2035,13 @@ private:
         , Vector<std::unique_ptr<MediaStreamTrackDataHolder>>&& detachedMediaStreamTracks = { }
         , Vector<std::unique_ptr<MediaStreamTrackHandle::DataHolder>>&& detachedMediaStreamTrackHandles = { }
 #endif
+        , const Vector<AtomString>* sharedStrings = nullptr
         )
         : JSC::CloneDeserializerBase<CloneDeserializer>(lexicalGlobalObject, globalObject, buffer.span(), { arrayBufferContents, sharedBuffers
 #if ENABLE(WEBASSEMBLY)
             , wasmModules, wasmMemoryHandles
 #endif
+            , sharedStrings
             })
         , m_isDOMGlobalObject(globalObject->inherits<JSDOMGlobalObject>())
         , m_canCreateDOMObject(m_isDOMGlobalObject && !globalObject->inherits<JSIDBSerializationGlobalObject>())
@@ -3623,13 +3632,13 @@ private:
     }
 
 #if ASSERT_ENABLED
-    friend void validateSerializedResult(CloneSerializer&, SerializationReturnCode, Vector<uint8_t>&, JSGlobalObject*, Vector<Ref<MessagePort>>&, ArrayBufferContentsArray&, ArrayBufferContentsArray&, Vector<Ref<MessagePort>>&);
+    friend void validateSerializedResult(CloneSerializer&, SerializationReturnCode, Vector<uint8_t>&, JSGlobalObject*, Vector<Ref<MessagePort>>&, ArrayBufferContentsArray&, ArrayBufferContentsArray&, Vector<Ref<MessagePort>>&, const Vector<AtomString>*);
 #endif
 };
 static_assert(JSC::StructuredCloneDeserializerHandler<CloneDeserializer>);
 
 #if ASSERT_ENABLED
-void validateSerializedResult(CloneSerializer& serializer, SerializationReturnCode code, Vector<uint8_t>& result, JSGlobalObject* lexicalGlobalObject, Vector<Ref<MessagePort>>& messagePorts, ArrayBufferContentsArray& arrayBufferContentsArray, ArrayBufferContentsArray& sharedBuffers, Vector<Ref<MessagePort>>& inMemoryMessagePorts)
+void validateSerializedResult(CloneSerializer& serializer, SerializationReturnCode code, Vector<uint8_t>& result, JSGlobalObject* lexicalGlobalObject, Vector<Ref<MessagePort>>& messagePorts, ArrayBufferContentsArray& arrayBufferContentsArray, ArrayBufferContentsArray& sharedBuffers, Vector<Ref<MessagePort>>& inMemoryMessagePorts, const Vector<AtomString>* sharedStrings)
 {
     if (!JSC::Options::validateSerializedValue())
         return;
@@ -3693,6 +3702,11 @@ void validateSerializedResult(CloneSerializer& serializer, SerializationReturnCo
         , WTF::move(serializedAudioChunks)
         , WTF::move(serializedAudioData)
 #endif
+#if ENABLE(MEDIA_STREAM)
+        , { }
+        , { }
+#endif
+        , sharedStrings
         );
     RELEASE_ASSERT(deserializer.isValid());
     auto deserializationResult = deserializer.deserialize();
@@ -3819,6 +3833,7 @@ SerializedScriptValueInternals SerializedScriptValueInternals::clone() const
         .wasmMemoryHandlesArray = wasmMemoryHandlesArray ? makeUnique<WasmMemoryHandleArray>(*wasmMemoryHandlesArray) : nullptr,
 #endif
         .blobHandles = blobHandles.map([](const auto& handle) { return handle.isolatedCopy(); }),
+        .sharedStrings = sharedStrings,
         .memoryCost = memoryCost
     };
 }
@@ -3841,6 +3856,7 @@ Vector<URLKeepingBlobAlive> SerializedScriptValue::blobHandles() const
 
 const Vector<uint8_t>& SerializedScriptValue::wireBytes() const
 {
+    ASSERT(m_internals->sharedStrings.isEmpty());
     return m_internals->data;
 }
 
@@ -3893,6 +3909,9 @@ RefPtr<SerializedScriptValue> SerializedScriptValue::convert(JSGlobalObject& glo
 size_t SerializedScriptValue::computeMemoryCost() const
 {
     size_t cost = m_internals->data.size();
+
+    for (auto& string : m_internals->sharedStrings)
+        cost += string.string().sizeInBytes();
 
     if (m_internals->arrayBufferContentsArray) {
         for (auto& content : *m_internals->arrayBufferContentsArray)
@@ -4098,21 +4117,21 @@ static bool canDetachMediaSourceHandles(const Vector<Ref<MediaSourceHandle>>& ha
 }
 #endif
 
-RefPtr<SerializedScriptValue> SerializedScriptValue::create(JSC::JSGlobalObject& globalObject, JSC::JSValue value, SerializationForStorage forStorage, SerializationErrorMode throwExceptions, SerializationContext serializationContext)
+RefPtr<SerializedScriptValue> SerializedScriptValue::create(JSC::JSGlobalObject& globalObject, JSC::JSValue value, SerializationForStorage forStorage, SerializationErrorMode throwExceptions, SerializationContext serializationContext, SerializationStringSharing stringSharing)
 {
     Vector<Ref<MessagePort>> dummyPorts;
-    auto result = create(globalObject, value, { }, dummyPorts, forStorage, throwExceptions, serializationContext);
+    auto result = create(globalObject, value, { }, dummyPorts, forStorage, throwExceptions, serializationContext, stringSharing);
     if (result.hasException())
         return nullptr;
     return result.releaseReturnValue();
 }
 
-ExceptionOr<Ref<SerializedScriptValue>> SerializedScriptValue::create(JSGlobalObject& globalObject, JSValue value, Vector<JSC::Strong<JSC::JSObject>>&& transferList, Vector<Ref<MessagePort>>& messagePorts, SerializationForStorage forStorage, SerializationContext serializationContext)
+ExceptionOr<Ref<SerializedScriptValue>> SerializedScriptValue::create(JSGlobalObject& globalObject, JSValue value, Vector<JSC::Strong<JSC::JSObject>>&& transferList, Vector<Ref<MessagePort>>& messagePorts, SerializationForStorage forStorage, SerializationContext serializationContext, SerializationStringSharing stringSharing)
 {
-    return create(globalObject, value, WTF::move(transferList), messagePorts, forStorage, SerializationErrorMode::NonThrowing, serializationContext);
+    return create(globalObject, value, WTF::move(transferList), messagePorts, forStorage, SerializationErrorMode::NonThrowing, serializationContext, stringSharing);
 }
 
-ExceptionOr<Ref<SerializedScriptValue>> SerializedScriptValue::create(JSGlobalObject& lexicalGlobalObject, JSValue value, Vector<JSC::Strong<JSC::JSObject>>&& transferList, Vector<Ref<MessagePort>>& messagePorts, SerializationForStorage forStorage, SerializationErrorMode throwExceptions, SerializationContext context)
+ExceptionOr<Ref<SerializedScriptValue>> SerializedScriptValue::create(JSGlobalObject& lexicalGlobalObject, JSValue value, Vector<JSC::Strong<JSC::JSObject>>&& transferList, Vector<Ref<MessagePort>>& messagePorts, SerializationForStorage forStorage, SerializationErrorMode throwExceptions, SerializationContext context, SerializationStringSharing stringSharing)
 {
     VM& vm = lexicalGlobalObject.vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
@@ -4235,6 +4254,7 @@ ExceptionOr<Ref<SerializedScriptValue>> SerializedScriptValue::create(JSGlobalOb
 #endif
 
     Vector<FileSystemHandleKeepAlive> fileSystemHandleKeepAlives;
+    Vector<AtomString> sharedStrings;
     auto exposedMessagePortsCount = messagePorts.size();
     auto code = CloneSerializer::serialize(&lexicalGlobalObject, value, messagePorts, arrayBuffers, imageBitmaps,
 #if ENABLE(OFFSCREEN_CANVAS_IN_WORKERS)
@@ -4268,7 +4288,8 @@ ExceptionOr<Ref<SerializedScriptValue>> SerializedScriptValue::create(JSGlobalOb
         wasmMemoryHandles,
 #endif
         blobHandles, buffer, context, *sharedBuffers, forStorage,
-        fileSystemHandleKeepAlives);
+        fileSystemHandleKeepAlives,
+        stringSharing == SerializationStringSharing::Yes ? &sharedStrings : nullptr);
 
     // Serialization may throw an exception. If we see one, we should exit early. To satisfy
     // exception checks, we need to check the exception here. When we throw an exception, we
@@ -4460,6 +4481,7 @@ ExceptionOr<Ref<SerializedScriptValue>> SerializedScriptValue::create(JSGlobalOb
         , .wasmMemoryHandlesArray = makeUnique<WasmMemoryHandleArray>(WTF::move(wasmMemoryHandles))
 #endif
         , .blobHandles = crossThreadCopy(WTF::move(blobHandles))
+        , .sharedStrings = WTF::move(sharedStrings)
     }));
 }
 
@@ -4500,6 +4522,7 @@ Vector<uint8_t> SerializedScriptValue::serializeCryptoKey(const WebCore::CryptoK
 
 String SerializedScriptValue::toString() const
 {
+    ASSERT(m_internals->sharedStrings.isEmpty());
     return CloneDeserializer::deserializeString(m_internals->data);
 }
 
@@ -4551,6 +4574,7 @@ JSValue SerializedScriptValue::deserialize(JSGlobalObject& lexicalGlobalObject, 
         , WTF::move(m_internals->detachedMediaStreamTrackHandles)
 #endif
         , m_internals->exposedMessagePortCount
+        , m_internals->sharedStrings.isEmpty() ? nullptr : &m_internals->sharedStrings
         );
     if (didFail)
         *didFail = result.code != SerializationReturnCode::SuccessfullyCompleted;
