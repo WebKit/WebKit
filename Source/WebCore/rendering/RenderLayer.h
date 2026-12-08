@@ -873,6 +873,7 @@ public:
 #if ENABLE(SPATIAL_PORTAL)
     bool isHostedInSpatialPortalScene() const;
     bool ignoresParentPerspectiveInSpatialPortalScene() const;
+    WEBCORE_EXPORT RenderLayer* enclosingHostedSpatialPortalChildLayer() const;
     WEBCORE_EXPORT RenderLayer* enclosingSpatialPortalLayerIfHosted() const;
     std::optional<TransformationMatrix> hostedPortalContentProjection(const RenderLayer& space) const;
 #endif

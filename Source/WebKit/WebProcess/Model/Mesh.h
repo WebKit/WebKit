@@ -139,6 +139,10 @@ public:
     virtual void setPortalChildTransform(WebCore::NodeIdentifier, const WebModel::Float4x4&) { }
 #if PLATFORM(COCOA)
     virtual void setPortalChildQuads(Vector<PortalChildQuad>&&) { }
+    virtual void setSelectedPortalChild(std::optional<WebCore::NodeIdentifier>) { }
+    virtual void setSelectedPortalContentTextures(Vector<WebModel::TypedResourceId>&&) { }
+    virtual void updateSelectionOcclusionMaskBuffers(unsigned, unsigned, CompletionHandler<void(Vector<MachSendRight>&&)>&& callback) { callback({ }); }
+    virtual Vector<MachSendRight> updateSelectionOcclusionMaskBuffers(WebModel::ResizeMeshDescriptor&&) { return { }; }
     virtual bool updatePortalContentTexture(const WebModel::TypedResourceId&, IOSurfaceRef, bool, uint64_t) { return false; }
     virtual void removePortalContentTexture(uint64_t) { }
     virtual void clearPortalContentTextures() { }

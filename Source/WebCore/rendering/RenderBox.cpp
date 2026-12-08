@@ -1052,17 +1052,18 @@ LayoutRoundedRect::Radii RenderBox::borderRadii() const
     return borderShape.deprecatedRoundedRect().radii();
 }
 
+LayoutRect RenderBox::localInteractionBounds() const
+{
+    // FIXME: want borders or not?
+    if (style().isOverflowVisible())
+        return layoutOverflowRect();
+    return LayoutRect(borderLeft(), borderTop(), paddingBoxWidth(), paddingBoxHeight());
+}
+
 IntRect absoluteInteractionBounds(const RenderObject& renderer)
 {
-    if (CheckedPtr box = dynamicDowncast<RenderBox>(renderer)) {
-        FloatRect rect;
-        // FIXME: want borders or not?
-        if (box->style().isOverflowVisible())
-            rect = box->layoutOverflowRect();
-        else
-            rect = LayoutRect(box->borderLeft(), box->borderTop(), box->paddingBoxWidth(), box->paddingBoxHeight());
-        return box->localToAbsoluteQuad(rect).enclosingBoundingBox();
-    }
+    if (CheckedPtr box = dynamicDowncast<RenderBox>(renderer))
+        return box->localToAbsoluteQuad(FloatRect(box->localInteractionBounds())).enclosingBoundingBox();
 
     auto borderWidths = renderer.usedStyle().borderWidths<float>();
 

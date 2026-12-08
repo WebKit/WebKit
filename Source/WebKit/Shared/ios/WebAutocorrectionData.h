@@ -29,6 +29,7 @@
 
 #if PLATFORM(IOS_FAMILY)
 
+#include <WebCore/SelectionGeometry.h>
 #include <wtf/RetainPtr.h>
 #include <wtf/Vector.h>
 #include <wtf/text/WTFString.h>
@@ -38,24 +39,20 @@ class Decoder;
 class Encoder;
 }
 
-namespace WebCore {
-class FloatRect;
-}
-
 OBJC_CLASS UIFont;
 
 namespace WebKit {
 
 struct WebAutocorrectionData {
     WebAutocorrectionData() = default;
-    WebAutocorrectionData(Vector<WebCore::FloatRect>&& textRects, std::optional<String>&& fontName, double pointSize, double weight);
-    WebAutocorrectionData(const Vector<WebCore::FloatRect>& textRects, const RetainPtr<UIFont>&);
+    WebAutocorrectionData(Vector<WebCore::SelectionGeometry>&& textSelectionGeometries, std::optional<String>&& fontName, double pointSize, double weight);
+    WebAutocorrectionData(const Vector<WebCore::SelectionGeometry>& textSelectionGeometries, const RetainPtr<UIFont>&);
 
     std::optional<String> fontName() const;
     double fontPointSize() const;
     double fontWeight() const;
 
-    Vector<WebCore::FloatRect> textRects;
+    Vector<WebCore::SelectionGeometry> textSelectionGeometries;
     RetainPtr<UIFont> font;
 };
 

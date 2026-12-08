@@ -205,6 +205,7 @@ public:
     // respectively are reversed when compared to their physical counterparts. For example minX is on the left in vertical-lr,
     // but it is on the right in vertical-rl.
     WEBCORE_EXPORT LayoutRect blockStartRelativePaddingBoxRect() const;
+    WEBCORE_EXPORT LayoutRect localInteractionBounds() const;
     inline const LayoutRect scrollableContentAreaOverflowRect() const;
     inline const LayoutRect scrollablePaddingAreaOverflowRect() const;
     LayoutRect layoutOverflowRect() const { return m_overflow ? m_overflow->layoutOverflowRect() : blockStartRelativePaddingBoxRect(); }

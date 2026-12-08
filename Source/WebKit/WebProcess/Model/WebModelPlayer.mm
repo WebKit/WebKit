@@ -307,11 +307,19 @@ bool WebModelPlayer::ensureModelBacking(WebCore::LayoutSize size)
     m_currentModel->setViewportSize(cssSize.width().toFloat(), cssSize.height().toFloat());
 
 #if ENABLE(SPATIAL_PORTAL)
+    m_selectionMaskDisplayBuffers.clear();
+    m_selectionMaskBuffersSize = { };
+    m_hasRenderedSelectionMask = false;
+    m_isAllocatingSelectionMaskBuffers = false;
     if (m_portalTransform) {
         Ref currentModel = *m_currentModel;
         currentModel->setPortalTransform(*m_portalTransform);
         if (!m_portalChildQuads.isEmpty())
             currentModel->setPortalChildQuads(Vector<PortalChildQuad> { m_portalChildQuads });
+        if (m_selectedPortalChildRootNodeID) {
+            currentModel->setSelectedPortalChild(m_selectedPortalChildRootNodeID);
+            ensureSelectionOcclusionMaskBuffers();
+        }
     }
 #endif
 
@@ -578,6 +586,19 @@ void WebModelPlayer::sizeDidChange(WebCore::LayoutSize size)
             protect(protectedThis->m_contentsDisplayDelegate)->setDisplayBuffer(*protectedThis->displayBuffer());
         protectedThis->startUpdateLoopIfNeeded();
     });
+
+#if ENABLE(SPATIAL_PORTAL)
+    m_hasRenderedSelectionMask = false;
+    if (RefPtr selectionLayer = m_portalSelectionLayer)
+        selectionLayer->setMaskLayer(nullptr);
+    if (m_selectedPortalChildRootNodeID || !m_selectionMaskDisplayBuffers.isEmpty()) {
+        m_selectionMaskDisplayBuffers.clear();
+        m_selectionMaskBuffersSize = { };
+        m_isAllocatingSelectionMaskBuffers = false;
+        if (m_selectedPortalChildRootNodeID)
+            ensureSelectionOcclusionMaskBuffers();
+    }
+#endif
 
     if (RefPtr model = m_currentModel)
         model->setViewportSize(cssSize.width().toFloat(), cssSize.height().toFloat());
@@ -941,10 +962,21 @@ bool WebModelPlayer::render()
         if (!m_inFlightPortalChildren.contains(quad.rootNodeID))
             m_inFlightPortalChildren.append(quad.rootNodeID);
     }
+    std::optional<WebCore::NodeIdentifier> renderedSelectedChild;
+    if (m_selectedPortalChildRootNodeID && m_selectionMaskBuffersSize == m_currentPixelSize && textureIndex < m_selectionMaskDisplayBuffers.size())
+        renderedSelectedChild = m_selectedPortalChildRootNodeID;
 #endif
 
-    currentModel->render(textureIndex, [protectedThis = protect(*this), textureIndex](bool result) mutable {
-        protectedThis->ensureOnMainThreadWithProtectedThis([result, textureIndex](Ref<WebModelPlayer> protectedThis) {
+    currentModel->render(textureIndex, [protectedThis = protect(*this), textureIndex
+#if ENABLE(SPATIAL_PORTAL)
+        , renderedSelectedChild
+#endif
+    ](bool result) mutable {
+        protectedThis->ensureOnMainThreadWithProtectedThis([result, textureIndex
+#if ENABLE(SPATIAL_PORTAL)
+            , renderedSelectedChild
+#endif
+        ](Ref<WebModelPlayer> protectedThis) {
             protectedThis->m_isUpdating = false;
             if (!result) {
 #if ENABLE(SPATIAL_PORTAL)
@@ -973,6 +1005,25 @@ bool WebModelPlayer::render()
                 protectedThis->updateScreenHeadroomFromPage();
 #endif
             }
+
+#if ENABLE(SPATIAL_PORTAL)
+            if (renderedSelectedChild && renderedSelectedChild == protectedThis->m_selectedPortalChildRootNodeID && textureIndex < protectedThis->m_selectionMaskDisplayBuffers.size()) {
+                if (!protectedThis->m_selectionMaskDisplayDelegate)
+                    protectedThis->m_selectionMaskDisplayDelegate = ModelDisplayBufferDisplayDelegate::create(protectedThis.get());
+                Ref maskDelegate = *protectedThis->m_selectionMaskDisplayDelegate;
+                maskDelegate->setContentsFormat(WebCore::ContentsFormat::RGBA8);
+                maskDelegate->setDisplayBuffer(protectedThis->m_selectionMaskDisplayBuffers[textureIndex]);
+                protectedThis->m_hasRenderedSelectionMask = true;
+                if (RefPtr maskLayer = protectedThis->m_portalSelectionMaskLayer) {
+                    maskLayer->setContentsDisplayDelegate(maskDelegate.ptr(), WebCore::GraphicsLayer::ContentsLayerPurpose::Canvas);
+                    maskLayer->setContentsNeedsDisplay();
+                    if (RefPtr selectionLayer = protectedThis->m_portalSelectionLayer) {
+                        selectionLayer->setMaskLayer(maskLayer.copyRef());
+                        selectionLayer->setContentsNeedsDisplay();
+                    }
+                }
+            }
+#endif
 
             protectedThis->notifyClientDidFinishLoading();
             protectedThis->scheduleDisplayUpdate();
@@ -1238,6 +1289,79 @@ void WebModelPlayer::setDisplayedPortalChildren(Vector<WebCore::NodeIdentifier>&
 
     if (RefPtr client = m_client)
         client->didUpdateHostedPortalChildren(*this);
+}
+
+void WebModelPlayer::configurePortalSelectionLayers(WebCore::GraphicsLayer* selectionLayer, WebCore::GraphicsLayer* selectionMaskLayer)
+{
+    m_portalSelectionLayer = selectionLayer;
+    m_portalSelectionMaskLayer = selectionMaskLayer;
+
+    if (selectionMaskLayer && m_selectionMaskDisplayDelegate)
+        selectionMaskLayer->setContentsDisplayDelegate(m_selectionMaskDisplayDelegate.get(), WebCore::GraphicsLayer::ContentsLayerPurpose::Canvas);
+
+    if (selectionLayer) {
+        if (m_selectedPortalChildRootNodeID && m_hasRenderedSelectionMask && selectionMaskLayer)
+            selectionLayer->setMaskLayer(RefPtr { selectionMaskLayer });
+        else
+            selectionLayer->setMaskLayer(nullptr);
+    }
+}
+
+void WebModelPlayer::setSelectedPortalPromotedChild(std::optional<WebCore::NodeIdentifier> rootNodeID)
+{
+    if (m_selectedPortalChildRootNodeID == rootNodeID)
+        return;
+
+    m_selectedPortalChildRootNodeID = rootNodeID;
+    m_hasRenderedSelectionMask = false;
+    if (RefPtr selectionLayer = m_portalSelectionLayer)
+        selectionLayer->setMaskLayer(nullptr);
+
+    RefPtr model = m_currentModel;
+    if (!model)
+        return;
+
+    model->setSelectedPortalChild(m_selectedPortalChildRootNodeID);
+    if (!m_selectedPortalChildRootNodeID)
+        return;
+
+    ensureSelectionOcclusionMaskBuffers();
+    m_portalContentBufferFrames = std::max(m_portalContentBufferFrames, 1u);
+    startUpdateLoopIfNeeded();
+}
+
+void WebModelPlayer::ensureSelectionOcclusionMaskBuffers()
+{
+    if (m_currentPixelSize.isEmpty())
+        return;
+    if (m_selectionMaskBuffersSize == m_currentPixelSize && !m_selectionMaskDisplayBuffers.isEmpty())
+        return;
+    if (m_isAllocatingSelectionMaskBuffers)
+        return;
+
+    RefPtr model = m_currentModel;
+    if (!model)
+        return;
+
+    m_isAllocatingSelectionMaskBuffers = true;
+    auto requestedSize = m_currentPixelSize;
+    model->updateSelectionOcclusionMaskBuffers(requestedSize.width(), requestedSize.height(), [protectedThis = protect(*this), requestedSize](Vector<MachSendRight>&& buffers) {
+        protectedThis->m_isAllocatingSelectionMaskBuffers = false;
+        if (requestedSize != protectedThis->m_currentPixelSize) {
+            if (protectedThis->m_selectedPortalChildRootNodeID)
+                protectedThis->ensureSelectionOcclusionMaskBuffers();
+            return;
+        }
+        if (buffers.isEmpty())
+            return;
+
+        protectedThis->m_selectionMaskDisplayBuffers = WTF::move(buffers);
+        protectedThis->m_selectionMaskBuffersSize = requestedSize;
+        if (protectedThis->m_selectedPortalChildRootNodeID) {
+            protectedThis->m_portalContentBufferFrames = std::max(protectedThis->m_portalContentBufferFrames, 1u);
+            protectedThis->startUpdateLoopIfNeeded();
+        }
+    });
 }
 
 void WebModelPlayer::setPortalPromotedChildren(const Vector<WebCore::PortalPromotedChild>& children)

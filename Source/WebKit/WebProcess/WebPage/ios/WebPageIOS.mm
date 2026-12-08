@@ -1369,6 +1369,81 @@ static std::optional<SimpleRange> expandForImageOverlay(const SimpleRange& range
     return makeSimpleRange({ expandedStart, expandedEnd });
 }
 
+struct HostedSpatialPortalChild {
+    Ref<Element> element;
+    RefPtr<Element> portalElement;
+};
+
+static std::optional<HostedSpatialPortalChild> enclosingHostedSpatialPortalChild(const VisibleSelection& selection)
+{
+#if ENABLE(SPATIAL_PORTAL)
+    RefPtr anchorNode = selection.start().anchorNode();
+    if (!anchorNode)
+        anchorNode = selection.anchor().anchorNode();
+    if (!anchorNode)
+        return std::nullopt;
+
+    CheckedPtr renderer = anchorNode->renderer();
+    if (!renderer)
+        return std::nullopt;
+
+    CheckedPtr layer = renderer->enclosingLayer();
+    if (!layer)
+        return std::nullopt;
+
+    CheckedPtr promotedChildLayer = layer->enclosingHostedSpatialPortalChildLayer();
+    if (!promotedChildLayer)
+        return std::nullopt;
+
+    RefPtr promotedChildElement = promotedChildLayer->renderer().element();
+    if (!promotedChildElement)
+        return std::nullopt;
+
+    CheckedPtr portalLayer = layer->enclosingSpatialPortalLayerIfHosted();
+    RefPtr portalElement = portalLayer ? portalLayer->renderer().element() : nullptr;
+    return HostedSpatialPortalChild { promotedChildElement.releaseNonNull(), WTF::move(portalElement) };
+#else
+    UNUSED_PARAM(selection);
+    return std::nullopt;
+#endif
+}
+
+static VisiblePosition fallbackVisiblePositionInSelectionContainer(const VisibleSelection& existingSelection, const Element& promotedChild, const IntPoint& pointInDocument)
+{
+    if (RefPtr editableRoot = existingSelection.rootEditableElement()) {
+        if (CheckedPtr editableRenderer = editableRoot->renderer()) {
+            FloatPoint localPoint = editableRenderer->absoluteToLocal(FloatPoint(pointInDocument), MapCoordinatesMode::UseTransforms);
+            return editableRenderer->visiblePositionForPoint(LayoutPoint(localPoint), HitTestSource::User);
+        }
+    }
+
+    if (CheckedPtr promotedRenderer = promotedChild.renderer()) {
+        FloatPoint localPoint = promotedRenderer->absoluteToLocal(FloatPoint(pointInDocument), MapCoordinatesMode::UseTransforms);
+        return promotedRenderer->visiblePositionForPoint(LayoutPoint(localPoint), HitTestSource::User);
+    }
+
+    return VisiblePosition();
+}
+
+static bool shouldProjectPointOntoHostedPortalChild(const Node* targetNode, const HostedSpatialPortalChild& promotedChild, const VisibleSelection& existingSelection)
+{
+    if (!targetNode)
+        return true;
+    for (RefPtr ancestor = promotedChild.element->parentElementInComposedTree(); ancestor; ancestor = ancestor->parentElementInComposedTree()) {
+        if (targetNode == ancestor)
+            return true;
+        if (ancestor == promotedChild.portalElement)
+            break;
+    }
+#if ENABLE(MODEL_ELEMENT)
+    if (is<HTMLModelElement>(*targetNode))
+        return true;
+#endif
+    if (!HTMLElement::shouldExtendSelectionToTargetNode(*targetNode, existingSelection))
+        return true;
+    return false;
+}
+
 static std::pair<std::optional<SimpleRange>, SelectionWasFlipped> rangeForPointInRootViewCoordinates(LocalFrame& frame, const IntPoint& pointInRootViewCoordinates, bool baseIsStart, bool selectionFlippingEnabled)
 {
     VisibleSelection existingSelection = frame.selection().selection();
@@ -1389,8 +1464,13 @@ static std::pair<std::optional<SimpleRange>, SelectionWasFlipped> rangeForPointI
     RefPtr localMainFrame = frame.rootFrame().isMainFrame() ? frame.localMainFrame() : nullptr;
     auto viewportToConstrainWithin = localMainFrame ? protect(localMainFrame->view())->unobscuredContentRect() : frameView->contentsToRootView(frameView->unobscuredContentRect());
     auto pointInDocument = frameView->rootViewToContents(pointInRootViewCoordinates.constrainedWithin(viewportToConstrainWithin));
+    auto promotedChild = enclosingHostedSpatialPortalChild(existingSelection);
 
-    if (!selectionFlippingEnabled) {
+    // A hosted spatial portal child may be rotated in 3D, so its text baseline is not
+    // axis-aligned in document coordinates; clamping pointInDocument against an axis-aligned
+    // startY/endY would push points off rotated lines. Logical-order non-flipping is still
+    // enforced below via `flipSelection && !selectionFlippingEnabled`.
+    if (!selectionFlippingEnabled && !promotedChild) {
         RefPtr node = selectionStart.deepEquivalent().containerNode();
         if (node && node->renderStyle() && node->renderStyle()->writingMode().isVertical()) {
             if (baseIsStart) {
@@ -1422,7 +1502,8 @@ static std::pair<std::optional<SimpleRange>, SelectionWasFlipped> rangeForPointI
     });
 
     RefPtr targetNode = hitTest.targetNode();
-    if (targetNode && !HTMLElement::shouldExtendSelectionToTargetNode(*targetNode, existingSelection))
+    bool projectOntoPromotedChild = promotedChild && shouldProjectPointOntoHostedPortalChild(targetNode.get(), *promotedChild, existingSelection);
+    if (!projectOntoPromotedChild && targetNode && !HTMLElement::shouldExtendSelectionToTargetNode(*targetNode, existingSelection))
         return { std::nullopt, SelectionWasFlipped::No };
 
     VisiblePosition result;
@@ -1434,7 +1515,20 @@ static std::pair<std::optional<SimpleRange>, SelectionWasFlipped> rangeForPointI
             && crossesBidiTextBoundaryInSameLine(result, baseIsStart ? selectionEnd : selectionStart);
     };
 
-    if (targetNode)
+    if (projectOntoPromotedChild) {
+        result = fallbackVisiblePositionInSelectionContainer(existingSelection, promotedChild->element.get(), pointInDocument).deepEquivalent();
+        targetNode = existingSelection.rootEditableElement() ? existingSelection.rootEditableElement() : promotedChild->element.ptr();
+    } else if (promotedChild) {
+        if (RefPtr hitNode = hitTest.innerNonSharedNode() ? hitTest.innerNonSharedNode() : targetNode.get()) {
+            result = frame.eventHandler().selectionExtentRespectingEditingBoundary(existingSelection, hitTest.localPoint(), hitNode.get()).deepEquivalent();
+            if (result.isNull())
+                result = fallbackVisiblePositionInSelectionContainer(existingSelection, promotedChild->element.get(), pointInDocument).deepEquivalent();
+        } else {
+            result = frame.visiblePositionForPoint(pointInDocument).deepEquivalent();
+            if (result.isNull())
+                result = fallbackVisiblePositionInSelectionContainer(existingSelection, promotedChild->element.get(), pointInDocument).deepEquivalent();
+        }
+    } else if (targetNode)
         result = frame.eventHandler().selectionExtentRespectingEditingBoundary(frame.selection().selection(), hitTest.localPoint(), targetNode.get()).deepEquivalent();
     else
         result = frame.visiblePositionForPoint(pointInDocument).deepEquivalent();
@@ -1706,7 +1800,28 @@ void WebPage::updateSelectionWithTouches(const IntPoint& point, SelectionTouch s
         addTextInteractionSources(TextInteractionSource::Touch);
 
     IntPoint pointInDocument = RefPtr(frame->view())->rootViewToContents(localPoint);
-    VisiblePosition position = frame->visiblePositionForPoint(pointInDocument);
+    const auto& existingSelection = frame->selection().selection();
+    VisiblePosition position;
+    if (auto promotedChild = enclosingHostedSpatialPortalChild(existingSelection)) {
+        auto hitTest = frame->eventHandler().hitTestResultAtPoint(pointInDocument, {
+            HitTestRequest::Type::ReadOnly,
+            HitTestRequest::Type::Active,
+            HitTestRequest::Type::AllowVisibleChildFrameContentOnly,
+        });
+        if (RefPtr editableRoot = existingSelection.rootEditableElement()) {
+            if (RefPtr hitNode = hitTest.innerNonSharedNode(); hitNode && editableRoot->isShadowIncludingInclusiveAncestorOf(hitNode.get())) {
+                if (CheckedPtr hitRenderer = hitNode->renderer())
+                    position = hitRenderer->visiblePositionForPoint(hitTest.localPoint(), HitTestSource::User);
+            }
+        } else {
+            RefPtr targetNode = hitTest.targetNode();
+            if (!shouldProjectPointOntoHostedPortalChild(targetNode.get(), *promotedChild, existingSelection))
+                position = frame->visiblePositionForPoint(pointInDocument);
+        }
+        if (position.isNull())
+            position = fallbackVisiblePositionInSelectionContainer(existingSelection, promotedChild->element.get(), pointInDocument);
+    } else
+        position = frame->visiblePositionForPoint(pointInDocument);
     if (position.isNull())
         return completionHandler(point, selectionTouch, { });
 
@@ -2360,19 +2475,18 @@ void WebPage::requestAutocorrectionData(const String& textForAutocorrection, Com
     }
 
     Vector<SelectionGeometry> selectionGeometries;
-    if (textForRange == textForAutocorrection)
+    if (textForRange == textForAutocorrection) {
         selectionGeometries = RenderObject::collectSelectionGeometries(*range).geometries;
-
-    auto rootViewSelectionRects = selectionGeometries.map([&](const auto& selectionGeometry) -> FloatRect {
-        return protect(frame->view())->contentsToMainFrameView(selectionGeometry.rect());
-    });
+        if (RefPtr view = frame->view())
+            convertContentToMainFrameView(*view, selectionGeometries);
+    }
 
     bool multipleFonts = false;
     CTFontRef font = nil;
     if (auto coreFont = protect(frame->editor())->fontForSelection(multipleFonts))
         font = coreFont->ctFont();
 
-    reply({ WTF::move(rootViewSelectionRects) , (__bridge UIFont *)font });
+    reply({ WTF::move(selectionGeometries), (__bridge UIFont *)font });
 }
 
 void WebPage::applyAutocorrection(const String& correction, const String& originalText, bool isCandidate, CompletionHandler<void(const String&)>&& callback)

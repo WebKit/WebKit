@@ -151,6 +151,7 @@
 #import <WebCore/SVGImage.h>
 #import <WebCore/Settings.h>
 #import <WebCore/StylePropertiesInlines.h>
+#import <WebCore/TextControlInnerElements.h>
 #import <WebCore/TextIterator.h>
 #import <WebCore/TextPlaceholderElement.h>
 #import <WebCore/UTIRegistry.h>
@@ -2978,24 +2979,73 @@ IntRect WebPage::absoluteInteractionBounds(const Node& node)
     return WebCore::absoluteInteractionBounds(*renderer);
 }
 
-static IntRect elementBoundsInFrame(const LocalFrame& frame, const Element& focusedElement)
+static RefPtr<const Element> focusedElementConstraintElement(const Element& focusedElement)
 {
-    WTF::protect(frame.document())->updateLayout(LayoutOptions::IgnorePendingStylesheets);
-
     if (focusedElement.hasTagName(HTMLNames::textareaTag) || focusedElement.hasTagName(HTMLNames::inputTag) || focusedElement.hasTagName(HTMLNames::selectTag))
-        return WebPage::absoluteInteractionBounds(focusedElement);
+        return &focusedElement;
 
     if (RefPtr rootEditableElement = focusedElement.rootEditableElement())
-        return WebPage::absoluteInteractionBounds(*rootEditableElement);
+        return rootEditableElement;
 
-    return { };
+    return nullptr;
 }
+
+#if ENABLE(SPATIAL_PORTAL)
+static bool isInHostedSpatialPortalChild(const Node& node)
+{
+    CheckedPtr renderer = node.renderer();
+    if (!renderer)
+        return false;
+
+    CheckedPtr layer = renderer->enclosingLayer();
+    return layer && layer->enclosingSpatialPortalLayerIfHosted();
+}
+
+static FloatPoint constrainLocalPointInBox(const RenderBox& box, const FloatPoint& localPoint, float inset = 2)
+{
+    FloatRect bounds = box.localInteractionBounds();
+    float minX = bounds.x() + inset;
+    float maxX = bounds.maxX() - inset;
+    float minY = bounds.y() + inset;
+    float maxY = bounds.maxY() - inset;
+
+    FloatPoint constrained = localPoint;
+    if (minX > maxX)
+        constrained.setX(bounds.center().x());
+    else if (localPoint.x() < minX)
+        constrained.setX(minX);
+    else if (localPoint.x() > maxX)
+        constrained.setX(maxX);
+
+    if (minY > maxY)
+        constrained.setY(bounds.center().y());
+    else if (localPoint.y() < minY)
+        constrained.setY(minY);
+    else if (localPoint.y() >= maxY)
+        constrained.setY(maxY);
+
+    return constrained;
+}
+#endif
 
 IntPoint WebPage::constrainPoint(const IntPoint& point, const LocalFrame& frame, const Element& focusedElement)
 {
     ASSERT(&focusedElement.document() == frame.document());
+    WTF::protect(frame.document())->updateLayout(LayoutOptions::IgnorePendingStylesheets);
+
+    RefPtr constraintElement = focusedElementConstraintElement(focusedElement);
+#if ENABLE(SPATIAL_PORTAL)
+    if (constraintElement && isInHostedSpatialPortalChild(*constraintElement)) {
+        if (CheckedPtr box = dynamicDowncast<RenderBox>(constraintElement->renderer())) {
+            FloatPoint localPoint = box->absoluteToLocal(FloatPoint(point), MapCoordinatesMode::UseTransforms);
+            FloatPoint constrainedLocal = constrainLocalPointInBox(*box, localPoint);
+            return roundedIntPoint(box->localToAbsolute(constrainedLocal, MapCoordinatesMode::UseTransforms));
+        }
+    }
+#endif
+
     const int DEFAULT_CONSTRAIN_INSET = 2;
-    IntRect innerFrame = elementBoundsInFrame(frame, focusedElement);
+    IntRect innerFrame = constraintElement ? WebPage::absoluteInteractionBounds(*constraintElement) : IntRect { };
     IntPoint constrainedPoint = point;
 
     int minX = innerFrame.x() + DEFAULT_CONSTRAIN_INSET;
@@ -3019,7 +3069,49 @@ IntPoint WebPage::constrainPoint(const IntPoint& point, const LocalFrame& frame,
 VisiblePosition WebPage::visiblePositionInFocusedNodeForPoint(const LocalFrame& frame, const IntPoint& point, bool isInteractingWithFocusedElement)
 {
     IntPoint adjustedPoint(WTF::protect(frame.view())->rootViewToContents(point));
-    IntPoint constrainedPoint = m_focusedElement && isInteractingWithFocusedElement ? WebPage::constrainPoint(adjustedPoint, frame, WTF::protect(*m_focusedElement)) : adjustedPoint;
+    if (!m_focusedElement || !isInteractingWithFocusedElement)
+        return frame.visiblePositionForPoint(adjustedPoint);
+
+    Ref focusedElement = *m_focusedElement;
+    IntPoint constrainedPoint = WebPage::constrainPoint(adjustedPoint, frame, focusedElement);
+
+#if ENABLE(SPATIAL_PORTAL)
+    if (isInHostedSpatialPortalChild(focusedElement)) {
+        constexpr OptionSet hitType { HitTestRequest::Type::ReadOnly, HitTestRequest::Type::Active, HitTestRequest::Type::AllowVisibleChildFrameContentOnly };
+        HitTestResult result = frame.eventHandler().hitTestResultAtPoint(constrainedPoint, hitType);
+        RefPtr rootEditable = focusedElement->rootEditableElement();
+        if (RefPtr node = result.innerNonSharedNode(); node && (focusedElement->isShadowIncludingInclusiveAncestorOf(node.get()) || (rootEditable && rootEditable->isShadowIncludingInclusiveAncestorOf(node.get())))) {
+            if (CheckedPtr renderer = node->renderer()) {
+                if (auto visiblePosition = renderer->visiblePositionForPoint(result.localPoint(), HitTestSource::User); visiblePosition.isNotNull())
+                    return visiblePosition;
+            }
+        }
+
+        RefPtr<Element> editableTarget;
+        if (RefPtr textControl = dynamicDowncast<HTMLTextFormControlElement>(focusedElement))
+            editableTarget = textControl->innerTextElement();
+        if (!editableTarget) {
+            if (rootEditable)
+                editableTarget = WTF::move(rootEditable);
+            else
+                editableTarget = focusedElement.ptr();
+        }
+
+        if (CheckedPtr targetRenderer = editableTarget ? editableTarget->renderer() : nullptr) {
+            FloatPoint constrainedFloatPoint(constrainedPoint);
+            if (RefPtr constraintElement = focusedElementConstraintElement(focusedElement.get())) {
+                if (CheckedPtr constraintBox = dynamicDowncast<RenderBox>(constraintElement->renderer())) {
+                    FloatPoint localPoint = constraintBox->absoluteToLocal(FloatPoint(adjustedPoint), MapCoordinatesMode::UseTransforms);
+                    constrainedFloatPoint = constraintBox->localToAbsolute(constrainLocalPointInBox(*constraintBox, localPoint), MapCoordinatesMode::UseTransforms);
+                }
+            }
+            FloatPoint targetLocalPoint = targetRenderer->absoluteToLocal(constrainedFloatPoint, MapCoordinatesMode::UseTransforms);
+            if (auto visiblePosition = targetRenderer->visiblePositionForPoint(LayoutPoint(targetLocalPoint), HitTestSource::User); visiblePosition.isNotNull())
+                return visiblePosition;
+        }
+    }
+#endif
+
     return frame.visiblePositionForPoint(constrainedPoint);
 }
 

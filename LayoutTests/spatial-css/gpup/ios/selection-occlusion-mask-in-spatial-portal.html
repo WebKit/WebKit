@@ -1,0 +1,95 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ useFlexibleViewport=true SelectionHonorsOverflowScrolling=true SpatialPortalEnabled=true ModelElementEnabled=true ] -->
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta charset="utf-8">
+<script src="../../../resources/ui-helper.js"></script>
+<script src="../../../resources/js-test.js"></script>
+<script src="../../resources/spatial-portal-utils.js"></script>
+<style>
+body {
+    margin: 0;
+    font-family: system-ui;
+}
+
+#portal {
+    spatial: portal;
+    transform-style: preserve-3d;
+    position: relative;
+    width: 320px;
+    height: 240px;
+    background: #22343d;
+}
+
+.card {
+    position: absolute;
+    left: 40px;
+    top: 40px;
+    width: 220px;
+    padding: 16px;
+    background: white;
+    transform-style: preserve-3d;
+}
+
+#back-card {
+    transform: translateZ(-220px);
+}
+
+#front-card {
+    left: 130px;
+    background: #1b4332;
+    color: white;
+    transform: translateZ(-60px);
+}
+
+#target {
+    font-size: 28px;
+}
+</style>
+<script>
+jsTestIsAsync = true;
+
+async function waitForMaskState(expectedMasked) {
+    for (let i = 0; i < 60; ++i) {
+        await UIHelper.renderingUpdate();
+        const tree = internals.layerTreeAsText(document, internals.LAYER_TREE_INCLUDES_CONTENT_LAYERS);
+        const hasMask = tree.includes("(mask layer)");
+        if (hasMask === expectedMasked)
+            return !expectedMasked || !tree.includes("(contents clipping layer");
+    }
+    return false;
+}
+
+addEventListener("load", async () => {
+    description("Verifies that selecting text inside a promoted spatial portal child attaches a 3D occlusion mask to the portal selection layer when foreground portal content is present");
+
+    const portal = document.getElementById("portal");
+    await waitForHostedPromotedChildren(portal, 2);
+
+    hasMaskBeforeSelection = internals.layerTreeAsText(document, internals.LAYER_TREE_INCLUDES_CONTENT_LAYERS).includes("(mask layer)");
+    shouldBeFalse("hasMaskBeforeSelection");
+
+    await UIHelper.longPressElement(document.getElementById("target"));
+    await UIHelper.waitForSelectionToAppear();
+
+    hasMaskDuringSelection = await waitForMaskState(true);
+    shouldBeTrue("hasMaskDuringSelection");
+
+    getSelection().removeAllRanges();
+    maskClearedAfterDeselection = await waitForMaskState(false);
+    shouldBeTrue("maskClearedAfterDeselection");
+
+    portal.remove();
+    finishJSTest();
+});
+</script>
+</head>
+<body>
+    <div id="portal">
+        <div id="back-card" class="card"><span id="target">OccludedText</span></div>
+        <div id="front-card" class="card">Foreground</div>
+    </div>
+    <div id="description"></div>
+    <div id="console"></div>
+</body>
+</html>
