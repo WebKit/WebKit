@@ -524,7 +524,7 @@ DEFINE_BUILTIN_IMPLEMENTATION(jsstring, fromCharCodeArray, JSGlobalObject* globa
 
     auto chars = array->span<char16_t>();
     auto slice = chars.subspan(start, end - start);
-    JSString* result = jsString(vm, String(slice));
+    JSString* result = jsString(vm, StringImpl::create8BitIfPossible(slice));
     RELEASE_AND_RETURN(scope, JSValue::encode(result));
 }
 

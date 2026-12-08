@@ -193,6 +193,9 @@ async function testFromCharCodeArray() {
 
     const helloArray = makeArrayWithChars("Hello");
     const smileyArray = makeArrayWithChars("😀😦"); // length == 4
+    const mixedArray = makeArrayWithChars("a\xffb\u0100c");
+    const longString = String.fromCharCode(...Array.from({ length: 41 }, (_, i) => 0xff - i));
+    const longArray = makeArrayWithChars(longString);
 
     function check(fun) {
         assert.eq("Hello", fun(helloArray, 0, 5));
@@ -208,6 +211,31 @@ async function testFromCharCodeArray() {
         assert.eq("😀😦", fun(smileyArray, 0, 4));
         assert.eq("😀", fun(smileyArray, 0, 2));
         assert.eq("😦", fun(smileyArray, 2, 4));
+
+        // The result should be 8-bit if and only if all the characters in the range are Latin-1.
+        function checkMixed(expected, is8Bit, start, end) {
+            const string = fun(mixedArray, start, end);
+            assert.eq(expected, string);
+            assert.eq(is8Bit, is8BitString(string));
+        }
+        checkMixed("", true, 4, 4);
+        checkMixed("\xff", true, 1, 2);
+        checkMixed("a\xffb", true, 0, 3);
+        checkMixed("\u0100", false, 3, 4);
+        checkMixed("\u0100c", false, 3, 5);
+        checkMixed("a\xffb\u0100c", false, 0, 5);
+
+        // Long enough for the vectorized paths, with the only non-Latin-1 character at each position.
+        for (let position = 0; position < longString.length; ++position) {
+            instance.exports.arraySet(longArray, position, 0x100);
+            const expected = longString.substring(0, position) + "\u0100" + longString.substring(position + 1);
+            for (let start = 0; start < 4; ++start) {
+                const string = fun(longArray, start, longString.length);
+                assert.eq(expected.substring(start), string);
+                assert.eq(position < start, is8BitString(string));
+            }
+            instance.exports.arraySet(longArray, position, longString.charCodeAt(position));
+        }
 
         // Null array argument
         assertThrowsIllegalArgument(fun, null, 0, 5);
