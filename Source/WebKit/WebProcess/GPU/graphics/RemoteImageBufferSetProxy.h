@@ -144,7 +144,7 @@ private:
 
     const RemoteGraphicsContextIdentifier m_contextIdentifier { RemoteGraphicsContextIdentifier::generate() };
     WeakPtr<RemoteRenderingBackendProxy> m_remoteRenderingBackendProxy;
-    std::optional<RemoteGraphicsContextProxy> m_context;
+    std::unique_ptr<RemoteGraphicsContextProxy> m_context;
 
     CheckedPtr<ImageBufferSetClient> m_client;
 
