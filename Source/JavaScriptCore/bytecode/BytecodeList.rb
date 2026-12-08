@@ -327,6 +327,7 @@ op :put_by_id,
         oldStructureID: StructureID,
         offset: unsigned,
         newStructureID: StructureID,
+        sawReplace: bool,
         structureChain: WriteBarrierBase[StructureChain],
     }
 
