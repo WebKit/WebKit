@@ -1,0 +1,7 @@
+OPEN FILE PANEL
+OPEN FILE PANEL
+
+
+PASS Reading a picked File whose file changed on disk fails with NotReadableError
+PASS Reading a picked File whose file was removed fails with NotFoundError
+

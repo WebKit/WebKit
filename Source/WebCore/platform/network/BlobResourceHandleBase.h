@@ -101,7 +101,7 @@ private:
 
     // FileStreamClient methods.
     WEBCORE_EXPORT void didOpen(bool) final;
-    WEBCORE_EXPORT void didGetSize(long long) final;
+    WEBCORE_EXPORT void didGetSize(std::expected<long long, FileSizeError>) final;
 
     const RefPtr<BlobData> m_blobData;
     // For Async or Sync loading.

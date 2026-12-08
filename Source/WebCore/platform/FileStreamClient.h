@@ -30,14 +30,17 @@
 
 #pragma once
 
+#include <expected>
 #include <wtf/AbstractRefCountedAndCanMakeWeakPtr.h>
 
 namespace WebCore {
 
+enum class FileSizeError : bool;
+
 class FileStreamClient : public AbstractRefCountedAndCanMakeWeakPtr<FileStreamClient> {
 public:
     virtual void didOpen(bool) { } // false signals failure.
-    virtual void didGetSize(long long) { } // -1 signals failure.
+    virtual void didGetSize(std::expected<long long, FileSizeError>) { }
     virtual void didWrite(int) { } // -1 signals failure.
     virtual void didTruncate(bool) { } // false signals failure.
 

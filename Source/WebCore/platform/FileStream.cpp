@@ -43,21 +43,21 @@ FileStream::FileStream() = default;
 
 FileStream::~FileStream() = default;
 
-long long FileStream::getSize(const String& path, std::optional<WallTime> expectedModificationTime)
+std::expected<long long, FileSizeError> FileStream::getSize(const String& path, std::optional<WallTime> expectedModificationTime)
 {
     // Check the modification time for the possible file change.
     auto modificationTime = FileSystem::fileModificationTime(path);
     if (!modificationTime)
-        return -1;
+        return makeUnexpected(FileSizeError::NotFound);
     if (expectedModificationTime) {
         if (expectedModificationTime->secondsSinceEpoch().secondsAs<time_t>() != modificationTime->secondsSinceEpoch().secondsAs<time_t>())
-            return -1;
+            return makeUnexpected(FileSizeError::Modified);
     }
 
     // Now get the file size.
     auto length = FileSystem::fileSize(path);
     if (!length)
-        return -1;
+        return makeUnexpected(FileSizeError::NotFound);
 
     return *length;
 }

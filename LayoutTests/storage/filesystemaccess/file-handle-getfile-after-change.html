@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+</head>
+<body>
+<script>
+async function writeContents(handle, contents)
+{
+    const stream = await handle.createWritable();
+    await stream.write(contents);
+    await stream.close();
+}
+
+function readWithFileReader(file)
+{
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader;
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(reader.error);
+        reader.readAsText(file);
+    });
+}
+
+// Modification times are compared in whole seconds.
+function waitUntilModificationTimeChanges(t)
+{
+    return new Promise(resolve => t.step_timeout(resolve, 1100));
+}
+
+promise_test(async t => {
+    const directory = await navigator.storage.getDirectory();
+    const handle = await directory.getFileHandle("unchanged-file", { create: true });
+    await writeContents(handle, "hello");
+    const file = await handle.getFile();
+
+    assert_equals(await file.text(), "hello");
+    assert_equals(await readWithFileReader(file), "hello");
+}, "Reading a File whose underlying file is unchanged succeeds");
+
+promise_test(async t => {
+    const directory = await navigator.storage.getDirectory();
+    const handle = await directory.getFileHandle("changed-file", { create: true });
+    await writeContents(handle, "hello");
+    const file = await handle.getFile();
+    await waitUntilModificationTimeChanges(t);
+    await writeContents(handle, "HELLO");
+
+    await promise_rejects_dom(t, "NotReadableError", file.text());
+    await promise_rejects_dom(t, "NotReadableError", file.arrayBuffer());
+    await promise_rejects_dom(t, "NotReadableError", file.bytes());
+    await promise_rejects_dom(t, "NotReadableError", file.stream().getReader().read());
+    await promise_rejects_dom(t, "NotReadableError", readWithFileReader(file));
+}, "Reading a File whose underlying file changed fails with NotReadableError");
+
+promise_test(async t => {
+    const directory = await navigator.storage.getDirectory();
+    const handle = await directory.getFileHandle("removed-file", { create: true });
+    await writeContents(handle, "hello");
+    const file = await handle.getFile();
+    await directory.removeEntry("removed-file");
+
+    await promise_rejects_dom(t, "NotFoundError", file.text());
+    await promise_rejects_dom(t, "NotFoundError", file.arrayBuffer());
+    await promise_rejects_dom(t, "NotFoundError", readWithFileReader(file));
+}, "Reading a File whose underlying file was removed fails with NotFoundError");
+</script>
+</body>
+</html>
