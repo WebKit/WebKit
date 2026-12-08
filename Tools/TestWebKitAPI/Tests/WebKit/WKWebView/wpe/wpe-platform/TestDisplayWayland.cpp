@@ -803,8 +803,8 @@ static void testDisplayWaylandInputMethodContextV3DeleteSurrounding(WPEWaylandPl
     g_assert_cmpint(deletionInBytes.offset, ==, -2);
     g_assert_cmpuint(deletionInBytes.count, ==, 2);
 
-    // A deletion that only has text after the cursor is dropped too when its done has an old serial. The commit
-    // that follows shows that the done was handled.
+    // A deletion that only has text after the cursor is dropped too when its done is older than the last enable (both
+    // commits of the focus in enable). The commit that follows shows that the done was handled.
     compositor.sendTextInputV3DeleteSurroundingText(0, 1);
     compositor.sendTextInputV3Done(1);
     compositor.sendTextInputV3CommitString("x");
@@ -956,6 +956,171 @@ static void testDisplayWaylandInputMethodContextV3Reset(WPEWaylandPlatformTest* 
     wl_surface_destroy(surface);
 }
 
+struct StaleSerialTest {
+    WPEInputMethodContext* context { nullptr };
+    // Whether applying an edit sends the state at once, as the web view does with the text it predicts.
+    bool sendsStateOnEdit { false };
+    unsigned preeditChangedCount { 0 };
+    GUniquePtr<char> committed;
+    SurroundingDeletion deletion;
+};
+
+static void sendStateOnEdit(StaleSerialTest* test)
+{
+    if (test->sendsStateOnEdit)
+        wpe_input_method_context_set_surrounding(test->context, "edited", 6, 6, 6);
+}
+
+static GUniquePtr<char> currentPreedit(WPEInputMethodContext* context)
+{
+    GUniqueOutPtr<char> preedit;
+    wpe_input_method_context_get_preedit_string(context, &preedit.outPtr(), nullptr, nullptr);
+    return GUniquePtr<char>(preedit.release());
+}
+
+static void testDisplayWaylandInputMethodContextV3StaleSerial(WPEWaylandPlatformTest* test, gconstpointer)
+{
+    TestCompositor compositor;
+    if (!compositor.socketName()) {
+        g_test_skip("Could not create a Wayland socket");
+        return;
+    }
+    compositor.addSeat(0);
+    compositor.addTextInputManagerV3();
+
+    GUniqueOutPtr<GError> error;
+    g_assert_true(wpe_display_wayland_connect(WPE_DISPLAY_WAYLAND(test->display()), compositor.socketName(), &error.outPtr()));
+    g_assert_no_error(error.get());
+
+    auto* settings = wpe_display_get_settings(test->display());
+    wpe_settings_set_boolean(settings, WPE_SETTING_CREATE_VIEWS_WITH_A_TOPLEVEL, FALSE, WPE_SETTINGS_SOURCE_APPLICATION, &error.outPtr());
+    g_assert_no_error(error.get());
+    GRefPtr<WPEView> view = adoptGRef(wpe_view_new(test->display()));
+    GRefPtr<WPEInputMethodContext> context = adoptGRef(wpe_input_method_context_new(view.get()));
+    g_assert_cmpstr(G_OBJECT_TYPE_NAME(context.get()), ==, "WPEIMContextWaylandV3");
+
+    StaleSerialTest state;
+    state.context = context.get();
+    g_signal_connect(context.get(), "preedit-changed", G_CALLBACK(+[](WPEInputMethodContext*, StaleSerialTest* state) {
+        ++state->preeditChangedCount;
+    }), &state);
+    g_signal_connect(context.get(), "committed", G_CALLBACK(+[](WPEInputMethodContext*, const char* text, StaleSerialTest* state) {
+        state->committed.reset(g_strdup(text));
+        sendStateOnEdit(state);
+    }), &state);
+    g_signal_connect(context.get(), "delete-surrounding-bytes", G_CALLBACK(+[](WPEInputMethodContext* context, int offset, unsigned count, StaleSerialTest* state) {
+        surroundingDeleted(context, offset, count, &state->deletion);
+        sendStateOnEdit(state);
+    }), &state);
+
+    auto* surface = wl_compositor_create_surface(wpe_display_wayland_get_wl_compositor(WPE_DISPLAY_WAYLAND(test->display())));
+    wpe_input_method_context_set_surrounding(context.get(), "ab", 2, 2, 2);
+    wpe_input_method_context_focus_in(context.get());
+    compositor.sendTextInputV3Enter(wl_proxy_get_id(reinterpret_cast<struct wl_proxy*>(surface)));
+    waitUntil([&] {
+        return compositor.textInputV3Serial() == 2;
+    });
+
+    // The client sends its state while the input method is sending changes for the state before.
+    wpe_input_method_context_set_surrounding(context.get(), "abc", 3, 3, 3);
+    waitUntil([&] {
+        return compositor.textInputV3Serial() == 3;
+    });
+    compositor.clearTextInputV3Requests();
+
+    // A done with an older serial is applied as the protocol asks: the pre-edit, the deletion and the commit.
+    compositor.sendTextInputV3PreeditString("ka", 2, 2);
+    compositor.sendTextInputV3Done(2);
+    waitUntil([&] {
+        return state.preeditChangedCount == 1;
+    });
+    auto preedit = currentPreedit(context.get());
+    g_assert_cmpstr(preedit.get(), ==, "ka");
+
+    compositor.sendTextInputV3DeleteSurroundingText(1, 0);
+    compositor.sendTextInputV3CommitString("か");
+    compositor.sendTextInputV3Done(2);
+    waitUntil([&] {
+        return !!state.committed;
+    });
+    g_assert_cmpstr(state.committed.get(), ==, "か");
+    g_assert_cmpuint(state.deletion.emissions, ==, 1);
+    g_assert_cmpint(state.deletion.offset, ==, -1);
+    g_assert_cmpuint(state.deletion.count, ==, 1);
+    g_assert_cmpuint(state.preeditChangedCount, ==, 2);
+
+    // Only the state is not sent for an older serial. A done with the current one makes the client send it, once.
+    compositor.sendTextInputV3PreeditString("ki", 2, 2);
+    compositor.sendTextInputV3Done();
+    waitUntil([&] {
+        return compositor.textInputV3Serial() == 4;
+    });
+    g_assert_cmpuint(state.preeditChangedCount, ==, 3);
+    g_assert_cmpuint(std::ranges::count_if(compositor.textInputV3Requests(), [](const UTF8CString& request) {
+        return !g_strcmp0(request.legacyCStringPointer(), "commit");
+    }), ==, 1);
+
+    // The web view sends its state when an edit is applied, so applying one change of a done makes the done's serial
+    // older. The changes after it in the same done are applied too: the pre-edit after a commit...
+    state.sendsStateOnEdit = true;
+    state.committed = nullptr;
+    compositor.sendTextInputV3CommitString("き");
+    compositor.sendTextInputV3PreeditString("ku", 2, 2);
+    compositor.sendTextInputV3Done();
+    waitUntil([&] {
+        return !!state.committed;
+    });
+    g_assert_cmpstr(state.committed.get(), ==, "き");
+    g_assert_cmpuint(state.preeditChangedCount, ==, 4);
+    preedit = currentPreedit(context.get());
+    g_assert_cmpstr(preedit.get(), ==, "ku");
+
+    // ...and the commit after a deletion.
+    waitUntil([&] {
+        return compositor.textInputV3Serial() == 5;
+    });
+    state.committed = nullptr;
+    compositor.sendTextInputV3DeleteSurroundingText(1, 0);
+    compositor.sendTextInputV3CommitString("x");
+    compositor.sendTextInputV3Done();
+    waitUntil([&] {
+        return state.deletion.emissions == 2;
+    });
+    g_assert_cmpstr(state.committed.get(), ==, "x");
+    state.sendsStateOnEdit = false;
+
+    // A done older than the last enable or disable was sent for a previous enablement: a reset disables and enables
+    // the text input while there is a pre-edit, and the pre-edit and the deletion sent before it are dropped.
+    waitUntil([&] {
+        return compositor.textInputV3Serial() == 7;
+    });
+    compositor.sendTextInputV3PreeditString("ka", 2, 2);
+    compositor.sendTextInputV3Done();
+    waitUntil([&] {
+        return compositor.textInputV3Serial() == 8;
+    });
+    wpe_input_method_context_reset(context.get());
+    waitUntil([&] {
+        return compositor.textInputV3Serial() == 10;
+    });
+    unsigned preeditChangedCountAfterReset = state.preeditChangedCount;
+    compositor.sendTextInputV3PreeditString("ke", 2, 2);
+    compositor.sendTextInputV3DeleteSurroundingText(1, 0);
+    compositor.sendTextInputV3Done(9);
+    compositor.sendTextInputV3PreeditString("ko", 2, 2);
+    compositor.sendTextInputV3Done();
+    waitUntil([&] {
+        return state.preeditChangedCount > preeditChangedCountAfterReset;
+    });
+    preedit = currentPreedit(context.get());
+    g_assert_cmpstr(preedit.get(), ==, "ko");
+    g_assert_cmpuint(state.preeditChangedCount, ==, preeditChangedCountAfterReset + 1);
+    g_assert_cmpuint(state.deletion.emissions, ==, 2);
+
+    wpe_input_method_context_focus_out(context.get());
+    wl_surface_destroy(surface);
+}
+
 static void testDisplayWaylandCreateView(WPEWaylandPlatformTest* test, gconstpointer)
 {
     connectOrSkipIfNotUnderWayland();
@@ -995,6 +1160,7 @@ void beforeAll()
     WPEWaylandPlatformTest::add("DisplayWayland", "input-method-context-v3", testDisplayWaylandInputMethodContextV3);
     WPEWaylandPlatformTest::add("DisplayWayland", "input-method-context-v3-delete-surrounding", testDisplayWaylandInputMethodContextV3DeleteSurrounding);
     WPEWaylandPlatformTest::add("DisplayWayland", "input-method-context-v3-reset", testDisplayWaylandInputMethodContextV3Reset);
+    WPEWaylandPlatformTest::add("DisplayWayland", "input-method-context-v3-stale-serial", testDisplayWaylandInputMethodContextV3StaleSerial);
 }
 
 void afterAll()

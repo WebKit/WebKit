@@ -33,6 +33,7 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <utility>
 #include <wayland-client-protocol.h>
 #include <wtf/MonotonicTime.h>
 #include <wtf/glib/GUniquePtr.h>
@@ -52,7 +53,12 @@ struct _TextInputV3Global {
 
     bool focused;
 
+    // The number of commit requests sent, which the input method sends back with done.
     uint32_t serial;
+    // The serial of the commit that applied the last enable or disable. Enabling resets the state of the events the
+    // input method sent before, so a done older than this belongs to a previous enablement.
+    uint32_t enablementSerial;
+    bool enablementChanged;
 };
 
 struct _Preedit {
@@ -290,6 +296,8 @@ static void textInputV3CommitState(WPEIMContextWaylandV3* context)
 
     global->serial++;
     zwp_text_input_v3_commit(global->textInput);
+    if (std::exchange(global->enablementChanged, false))
+        global->enablementSerial = global->serial;
     context->priv->textChangeCause = ZWP_TEXT_INPUT_V3_CHANGE_CAUSE_INPUT_METHOD;
 }
 
@@ -307,43 +315,45 @@ static void textInputV3UpdateState(WPEIMContextWaylandV3* context, enum zwp_text
     textInputV3CommitState(context);
 }
 
-static void textInputV3PreeditApply(TextInputV3Global* global, uint32_t serial)
+static void textInputV3PreeditApply(TextInputV3Global* global)
 {
     auto* priv = WPE_IM_CONTEXT_WAYLAND_V3(global->current)->priv;
 
-    bool valid = global->serial == serial;
+    // There was no preedit and there is still none.
+    if (!priv->pendingPreedit.text && !priv->currentPreedit.text) {
+        priv->pendingPreedit.cursorBegin = priv->pendingPreedit.cursorEnd = 0;
+        return;
+    }
+
     bool stateChanged = (priv->currentPreedit.text != nullptr) != (priv->pendingPreedit.text != nullptr);
-    if (valid && stateChanged && !priv->currentPreedit.text)
+    if (stateChanged && !priv->currentPreedit.text)
         g_signal_emit_by_name(global->current, "preedit-started");
 
     priv->currentPreedit = priv->pendingPreedit;
     priv->pendingPreedit.text.reset(nullptr);
     priv->pendingPreedit.cursorBegin = priv->pendingPreedit.cursorEnd = 0;
 
-    if (valid)
-        g_signal_emit_by_name(global->current, "preedit-changed");
+    g_signal_emit_by_name(global->current, "preedit-changed");
 
-    if (valid && stateChanged && !priv->currentPreedit.text)
+    if (stateChanged && !priv->currentPreedit.text)
         g_signal_emit_by_name(global->current, "preedit-finished");
 }
 
-static void textInputV3CommitApply(TextInputV3Global* global, uint32_t serial)
+static void textInputV3CommitApply(TextInputV3Global* global)
 {
     auto* priv = WPE_IM_CONTEXT_WAYLAND_V3(global->current)->priv;
 
-    bool valid = global->serial == serial;
-    if (valid && priv->pendingCommit && MonotonicTime::now() >= priv->ignoreCommitsUntil)
+    if (priv->pendingCommit && MonotonicTime::now() >= priv->ignoreCommitsUntil)
         g_signal_emit_by_name(global->current, "committed", priv->pendingCommit.get());
     g_clear_pointer(&priv->pendingCommit, g_free);
 }
 
-static void textInputV3DeleteSurroundingTextApply(TextInputV3Global* global, uint32_t serial)
+static void textInputV3DeleteSurroundingTextApply(TextInputV3Global* global)
 {
     auto* priv = WPE_IM_CONTEXT_WAYLAND_V3(global->current)->priv;
 
-    bool valid = global->serial == serial;
     // The protocol counts both lengths in bytes of UTF-8.
-    if (valid && (priv->pendingSurroundingDelete.beforeLength || priv->pendingSurroundingDelete.afterLength)) {
+    if (priv->pendingSurroundingDelete.beforeLength || priv->pendingSurroundingDelete.afterLength) {
         g_signal_emit_by_name(global->current,
             "delete-surrounding-bytes",
             -static_cast<int>(priv->pendingSurroundingDelete.beforeLength),
@@ -354,15 +364,21 @@ static void textInputV3DeleteSurroundingTextApply(TextInputV3Global* global, uin
     priv->pendingSurroundingDelete.afterLength = 0;
 }
 
-static void textInputV3Enable(WPEIMContextWaylandV3* context, TextInputV3Global* global)
+static void textInputV3SendEnable(TextInputV3Global* global)
 {
     zwp_text_input_v3_enable(global->textInput);
+    global->enablementChanged = true;
+}
+
+static void textInputV3Enable(WPEIMContextWaylandV3* context, TextInputV3Global* global)
+{
+    textInputV3SendEnable(global);
     textInputV3UpdateState(context, ZWP_TEXT_INPUT_V3_CHANGE_CAUSE_OTHER);
 
     // Mutter only pops up the OSK on >1 consecutive zwp_text_input_v3_enable() calls
     WPEInputHints hints = wpe_input_method_context_get_input_hints(WPE_INPUT_METHOD_CONTEXT(context));
     if (!(hints & WPE_INPUT_HINT_INHIBIT_OSK)) {
-        zwp_text_input_v3_enable(global->textInput);
+        textInputV3SendEnable(global);
         textInputV3CommitState(context);
     }
 }
@@ -370,6 +386,7 @@ static void textInputV3Enable(WPEIMContextWaylandV3* context, TextInputV3Global*
 static void textInputV3Disable(WPEIMContextWaylandV3* context, TextInputV3Global* global)
 {
     zwp_text_input_v3_disable(global->textInput);
+    global->enablementChanged = true;
     textInputV3CommitState(context);
 }
 
@@ -440,13 +457,28 @@ static const struct zwp_text_input_v3_listener textInputListenerV3 = {
 
         auto* context = WPE_IM_CONTEXT_WAYLAND_V3(global->current);
 
+        // A done older than the last enable or disable was sent for a previous enablement, for example before a
+        // reset or for the field that had the focus before: its changes are dropped.
+        if (static_cast<int32_t>(serial - global->enablementSerial) < 0) {
+            context->priv->pendingPreedit.text.reset(nullptr);
+            context->priv->pendingPreedit.cursorBegin = context->priv->pendingPreedit.cursorEnd = 0;
+            context->priv->pendingCommit.reset(nullptr);
+            context->priv->pendingSurroundingDelete.beforeLength = 0;
+            context->priv->pendingSurroundingDelete.afterLength = 0;
+            return;
+        }
+
         bool hasPendingPreedit = g_strcmp0(context->priv->pendingPreedit.text.get(), context->priv->currentPreedit.text.get());
         bool hasPendingCommit = context->priv->pendingCommit != nullptr;
         bool updateIm = (hasPendingPreedit || hasPendingCommit);
 
-        textInputV3DeleteSurroundingTextApply(global, serial);
-        textInputV3CommitApply(global, serial);
-        textInputV3PreeditApply(global, serial);
+        // Any other done is applied even when its serial is older than the number of commit requests, as the
+        // protocol asks: the input method can send changes before it gets the state committed last, and applying one
+        // of them can commit the state (the web view sends the text it predicts at once). Only the new state is not
+        // committed then.
+        textInputV3DeleteSurroundingTextApply(global);
+        textInputV3CommitApply(global);
+        textInputV3PreeditApply(global);
 
         if (updateIm && global->serial == serial)
             textInputV3UpdateState(context, ZWP_TEXT_INPUT_V3_CHANGE_CAUSE_INPUT_METHOD);
@@ -641,7 +673,7 @@ static void wpeIMContextWaylandV3Reset(WPEInputMethodContext *context)
     if (global->focused && hasPreedit) {
         self->priv->ignoreCommitsUntil = MonotonicTime::now() + 100_ms;
         textInputV3Disable(self, global);
-        zwp_text_input_v3_enable(global->textInput);
+        textInputV3SendEnable(global);
     }
 
     textInputV3UpdateState(self, ZWP_TEXT_INPUT_V3_CHANGE_CAUSE_OTHER);
