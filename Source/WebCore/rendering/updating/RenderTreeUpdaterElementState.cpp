@@ -26,6 +26,7 @@
 #include "config.h"
 #include "RenderTreeUpdaterElementState.h"
 
+#include "ElementInlines.h"
 #include "HTMLNames.h"
 #include "HTMLProgressElement.h"
 #include "HTMLTableCellElement.h"
@@ -33,6 +34,7 @@
 #include "RenderProgress.h"
 #include "RenderTableCell.h"
 #include "RenderTableCol.h"
+#include "StyleComputedStyle+GettersInlines.h"
 
 #if ENABLE(MATHML)
 #include "MathMLElement.h"
