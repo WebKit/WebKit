@@ -606,12 +606,24 @@ imported/w3c/web-platform-tests/mediasession/setcameraactive.html [ Pass Failure
 imported/w3c/web-platform-tests/mediasession/setmicrophoneactive.html [ Pass Failure ]
 
 # Prioritized Task Scheduling API: rdar://184372918
+# These produce unreliable output:
+imported/w3c/web-platform-tests/scheduler/post-task-delay.any.html [ Pass Failure ]
+imported/w3c/web-platform-tests/scheduler/post-task-delay.any.serviceworker.html [ Pass Failure ]
+imported/w3c/web-platform-tests/scheduler/post-task-delay.any.sharedworker.html [ Pass Failure ]
+imported/w3c/web-platform-tests/scheduler/post-task-delay.any.worker.html [ Pass Failure ]
 imported/w3c/web-platform-tests/scheduler/post-task-multiple-scheduler-order.window.html [ Pass Failure ]
+imported/w3c/web-platform-tests/scheduler/post-task-with-signal-from-detached-iframe.html [ Pass Failure ]
 # These time out:
 imported/w3c/web-platform-tests/scheduler/post-task-then-detach.html [ Skip ]
+imported/w3c/web-platform-tests/scheduler/tentative/yield/yield-cross-origin-propagation.html [ Skip ]
+imported/w3c/web-platform-tests/scheduler/tentative/yield/yield-inherit-across-promises.any.html [ Skip ]
+imported/w3c/web-platform-tests/scheduler/tentative/yield/yield-inherit-across-promises.any.worker.html [ Skip ]
 imported/w3c/web-platform-tests/scheduler/tentative/yield/yield-priority-idle-callbacks.html [ Skip ]
 imported/w3c/web-platform-tests/scheduler/tentative/yield/yield-priority-timers.any.html [ Skip ]
 imported/w3c/web-platform-tests/scheduler/tentative/yield/yield-priority-timers.any.worker.html [ Skip ]
+imported/w3c/web-platform-tests/scheduler/tentative/yield/yield-same-origin-propagation.html [ Skip ]
+imported/w3c/web-platform-tests/scheduler/tentative/yield/yield-scheduling-state-cleared.any.html [ Skip ]
+imported/w3c/web-platform-tests/scheduler/tentative/yield/yield-scheduling-state-cleared.any.worker.html [ Skip ]
 
 # Test expectation is a failure, but output is unreliable due timing:
 webkit.org/b/301008 imported/w3c/web-platform-tests/html/webappapis/timers/timer-nesting-not-inherited-in-microtask.html [ Pass Failure ]

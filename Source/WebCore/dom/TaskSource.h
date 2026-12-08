@@ -46,6 +46,7 @@ enum class TaskSource : uint8_t {
     PerformanceTimeline,
     Permission,
     PostedMessageQueue,
+    PostedTask,
     Reporting,
     ScreenWakelock,
     Speech,

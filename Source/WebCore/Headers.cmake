@@ -1342,6 +1342,7 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     dom/StartViewTransitionOptions.h
     dom/StaticRange.h
     dom/StyledElement.h
+    dom/TaskPriority.h
     dom/TaskSource.h
     dom/Text.h
     dom/TextEvent.h
