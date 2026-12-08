@@ -93,8 +93,8 @@ const CompositionUnderline& webkitInputMethodUnderlineGetCompositionUnderline(We
 
 /**
  * webkit_input_method_underline_new:
- * @start_offset: the start offset in preedit string
- * @end_offset: the end offset in preedit string
+ * @start_offset: the start offset in preedit string, in Unicode code points
+ * @end_offset: the end offset in preedit string, in Unicode code points
  *
  * Create a new #WebKitInputMethodUnderline for the given range in preedit string
  *
@@ -598,7 +598,7 @@ void webkit_input_method_context_set_enable_preedit(WebKitInputMethodContext* co
  * @context: a #WebKitInputMethodContext
  * @text: (out) (transfer full) (nullable): location to store the preedit string
  * @underlines: (out) (transfer full) (nullable) (element-type WebKitInputMethodUnderline): location to store the underlines as a #GList of #WebKitInputMethodUnderline
- * @cursor_offset: (out) (nullable): location to store the position of cursor in preedit string
+ * @cursor_offset: (out) (nullable): location to store the position of cursor in preedit string, in Unicode code points
  *
  * Get the pre-edit string and a list of WebKitInputMethodUnderline.
  *

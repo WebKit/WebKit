@@ -54,9 +54,9 @@ typedef struct _WebKitInputMethodContextMock {
     GString* preedit;
     bool commitNextCharacter;
     // Offset of the input method caret inside the preedit, or -1 for the end of the preedit.
-    // Counted in bytes, like GString::len, which matches the ASCII preedits used here.
+    // Counted in code points, as input methods count it.
     int preeditCursorOffset;
-    // End of the underline under the preedit, or -1 for the end of the preedit. Counted in bytes too.
+    // End of the underline under the preedit, or -1 for the end of the preedit. Counted in code points too.
     int preeditUnderlineEnd;
     char* surroundingText;
     unsigned surroundingCursorIndex;
@@ -105,15 +105,16 @@ static void webkitInputMethodContextMockGetPreedit(WebKitInputMethodContext* con
     auto* mock = reinterpret_cast<WebKitInputMethodContextMock*>(context);
     if (text)
         *text = mock->preedit ? g_strdup(mock->preedit->str) : g_strdup("");
+    unsigned length = mock->preedit ? g_utf8_strlen(mock->preedit->str, mock->preedit->len) : 0;
     if (underlines)
-        *underlines = mock->preedit ? g_list_prepend(*underlines, webkit_input_method_underline_new(0, mock->preeditUnderlineEnd < 0 ? mock->preedit->len : std::min<unsigned>(mock->preeditUnderlineEnd, mock->preedit->len))) : nullptr;
+        *underlines = mock->preedit ? g_list_prepend(*underlines, webkit_input_method_underline_new(0, mock->preeditUnderlineEnd < 0 ? length : std::min<unsigned>(mock->preeditUnderlineEnd, length))) : nullptr;
     if (cursorOffset) {
         if (!mock->preedit)
             *cursorOffset = 0;
         else if (mock->preeditCursorOffset < 0)
-            *cursorOffset = mock->preedit->len;
+            *cursorOffset = length;
         else
-            *cursorOffset = std::min<unsigned>(mock->preeditCursorOffset, mock->preedit->len);
+            *cursorOffset = std::min<unsigned>(mock->preeditCursorOffset, length);
     }
 }
 
@@ -1811,6 +1812,24 @@ static void testWebKitInputMethodContextPreeditCursorMove(InputMethodTest* test,
     test->m_events.clear();
 
     test->keyStrokeAndWaitForEvents(KEY(Escape), 3);
+}
+
+static void testWebKitInputMethodContextPreeditCursorAstral(InputMethodTest* test, gconstpointer)
+{
+    test->loadHtml(testHTML, nullptr);
+    test->waitUntilLoadFinished();
+    test->focusEditableAndWaitUntilInputMethodEnabled();
+
+    // The input method puts its caret two code points in, after both emoji. Each emoji is two UTF-16 code units long.
+    test->setPreeditCursorOffset(2);
+    test->m_context->preedit = g_string_new("\xF0\x9F\x98\x80\xF0\x9F\x98\x80" "a");
+    g_signal_emit_by_name(test->m_context.get(), "preedit-started", nullptr);
+    g_signal_emit_by_name(test->m_context.get(), "preedit-changed", nullptr);
+    test->assertJavaScriptBecomesTrue("editable.value === '\\uD83D\\uDE00\\uD83D\\uDE00a'");
+
+    // Counted in UTF-16 code units this would be 2, between the two emoji.
+    g_assert_cmpuint(test->editableSelectionStart(), ==, 4);
+    g_assert_cmpuint(test->editableSelectionEnd(), ==, 4);
 }
 
 static void testWebKitInputMethodContextDeleteSurroundingAfterQueuedCommits(InputMethodTest* test, gconstpointer)
@@ -4272,6 +4291,7 @@ void beforeAll()
     InputMethodTest::add("WebKitInputMethodContext", "cursor-area", testWebKitInputMethodContextCursorArea);
     InputMethodTest::add("WebKitInputMethodContext", "preedit-cursor", testWebKitInputMethodContextPreeditCursor);
     InputMethodTest::add("WebKitInputMethodContext", "preedit-cursor-move", testWebKitInputMethodContextPreeditCursorMove);
+    InputMethodTest::add("WebKitInputMethodContext", "preedit-cursor-astral", testWebKitInputMethodContextPreeditCursorAstral);
     InputMethodTest::add("WebKitInputMethodContext", "delete-surrounding-during-composition", testWebKitInputMethodContextDeleteSurroundingDuringComposition);
     InputMethodTest::add("WebKitInputMethodContext", "delete-surrounding-after-queued-commits", testWebKitInputMethodContextDeleteSurroundingAfterQueuedCommits);
     InputMethodTest::add("WebKitInputMethodContext", "cancel-keeps-queued-commits", testWebKitInputMethodContextCancelKeepsQueuedCommits);

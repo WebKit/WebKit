@@ -760,12 +760,18 @@ void InputMethodFilter::preeditChanged()
 
     auto newPreedit = GMallocString::unsafeAdoptFromUTF8(WTF::move(preeditText));
     auto text = String::fromUTF8(newPreedit.span());
-    auto newCursorOffset = std::min(cursorOffset, text.length());
+    // Input methods count the cursor and the underlines in code points; an offset past the end is the end.
+    auto offsetInUTF16CodeUnits = [&](unsigned offset) -> unsigned {
+        return *inputMethodOffsetInUTF16CodeUnits({ }, text, offset, InputMethodOffsetUnit::CodePoints, InputMethodOffsetRounding::Forward);
+    };
+    auto newCursorOffset = offsetInUTF16CodeUnits(cursorOffset);
     Vector<CompositionUnderline> newUnderlines;
     if (underlines) {
         for (auto* it = underlines; it; it = g_list_next(it)) {
-            auto* underline = static_cast<WebKitInputMethodUnderline*>(it->data);
-            newUnderlines.append(webkitInputMethodUnderlineGetCompositionUnderline(underline));
+            auto underline = webkitInputMethodUnderlineGetCompositionUnderline(static_cast<WebKitInputMethodUnderline*>(it->data));
+            underline.startOffset = offsetInUTF16CodeUnits(underline.startOffset);
+            underline.endOffset = offsetInUTF16CodeUnits(underline.endOffset);
+            newUnderlines.append(WTF::move(underline));
         }
         g_list_free_full(underlines, reinterpret_cast<GDestroyNotify>(webkit_input_method_underline_free));
     } else
