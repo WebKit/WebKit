@@ -251,6 +251,7 @@ enum class WebCore::WebAuthnOperationErrorCode : uint8_t {
     Vector<uint8_t> pinProtocols;
     int64_t maxCredentialCountInList;
     int64_t maxCredentialIdLength;
+    Vector<int64_t> algorithms;
 };
 
 [Nested] enum class WebCore::MockWebAuthenticationConfiguration::NfcError : uint8_t {

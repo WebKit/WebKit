@@ -97,6 +97,7 @@ struct MockWebAuthenticationConfiguration {
         Vector<uint8_t> pinProtocols;
         int64_t maxCredentialCountInList { 1 };
         int64_t maxCredentialIdLength { 64 };
+        Vector<int64_t> algorithms;
     };
 
     struct NfcConfiguration {

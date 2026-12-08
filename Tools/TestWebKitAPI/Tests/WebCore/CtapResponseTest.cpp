@@ -629,6 +629,27 @@ TEST(CTAPResponseTest, TestReadGetInfoResponseDeviceYubikey5c)
     EXPECT_EQ(AuthenticatorTransport::Usb, getInfoResponse->transports()->first());
 }
 
+TEST(CTAPResponseTest, TestReadGetInfoResponseAlgorithms)
+{
+    auto getInfoResponse = readCTAPGetInfoResponse(std::span { TestData::kTestGetInfoResponseAlgorithms });
+    ASSERT_TRUE(getInfoResponse);
+    ASSERT_TRUE(getInfoResponse->algorithms());
+
+    auto& algorithms = *getInfoResponse->algorithms();
+    ASSERT_EQ(algorithms.size(), 2u);
+    EXPECT_EQ(algorithms[0].alg, -48);
+    EXPECT_EQ(algorithms[0].type, PublicKeyCredentialType::PublicKey);
+    EXPECT_EQ(algorithms[1].alg, -7);
+    EXPECT_EQ(algorithms[1].type, PublicKeyCredentialType::PublicKey);
+}
+
+TEST(CTAPResponseTest, TestReadGetInfoResponseWithoutAlgorithms)
+{
+    auto getInfoResponse = readCTAPGetInfoResponse(std::span { TestData::kTestGetInfoResponsePlatformDevice });
+    ASSERT_TRUE(getInfoResponse);
+    EXPECT_FALSE(getInfoResponse->algorithms());
+}
+
 TEST(CTAPResponseTest, TestReadGetInfoResponseWithIncorrectFormat)
 {
     EXPECT_FALSE(readCTAPGetInfoResponse(std::span { kTestAuthenticatorGetInfoResponseWithNoVersion }));
@@ -652,6 +673,28 @@ TEST(CTAPResponseTest, TestSerializeGetInfoResponse)
     auto responseAsCBOR = encodeAsCBOR(response);
     EXPECT_EQ(responseAsCBOR.size(), sizeof(TestData::kTestGetInfoResponsePlatformDevice) - 1);
     EXPECT_TRUE(equalSpans(responseAsCBOR.span(), std::span { TestData::kTestGetInfoResponsePlatformDevice }.subspan(1)));
+}
+
+TEST(CTAPResponseTest, TestSerializeGetInfoResponseAlgorithmsRoundTrip)
+{
+    AuthenticatorGetInfoResponse response({ ProtocolVersion::kCtap2 }, std::span { kTestDeviceAaguid });
+    response.setAlgorithms({
+        { PublicKeyCredentialType::PublicKey, -48 },
+        { PublicKeyCredentialType::PublicKey, -7 },
+    });
+
+    auto encoded = encodeAsCBOR(response);
+    encoded.insert(0, static_cast<uint8_t>(CtapDeviceResponseCode::kSuccess));
+
+    auto decoded = readCTAPGetInfoResponse(encoded.span());
+    ASSERT_TRUE(decoded);
+    ASSERT_TRUE(decoded->algorithms());
+    auto& algorithms = *decoded->algorithms();
+    ASSERT_EQ(algorithms.size(), 2u);
+    EXPECT_EQ(algorithms[0].alg, -48);
+    EXPECT_EQ(algorithms[1].alg, -7);
+    EXPECT_EQ(algorithms[0].type, PublicKeyCredentialType::PublicKey);
+    EXPECT_EQ(algorithms[1].type, PublicKeyCredentialType::PublicKey);
 }
 
 TEST(CTAPResponseTest, TestReadMakeCredentialResponseWithHmacSecret)

@@ -452,6 +452,32 @@ std::optional<AuthenticatorGetInfoResponse> readCTAPGetInfoResponse(const Vector
         response.setTransports(WTF::move(transports));
     }
 
+    it = responseMap.find(CBOR(kCtapAuthenticatorGetInfoAlgorithmsKey));
+    if (it != responseMap.end()) {
+        if (!it->second.isArray())
+            return std::nullopt;
+
+        Vector<PublicKeyCredentialParameters> algorithms;
+        for (const auto& algorithm : borrow(it->second.getArray())) {
+            if (!algorithm.isMap())
+                return std::nullopt;
+            const auto& algorithmMap = algorithm.getMap();
+
+            auto typeIt = algorithmMap.find(CBOR(kCredentialTypeMapKey));
+            if (typeIt == algorithmMap.end() || !typeIt->second.isString())
+                continue;
+            if (typeIt->second.getString() != publicKeyCredentialTypeToString(PublicKeyCredentialType::PublicKey))
+                continue;
+
+            auto algIt = algorithmMap.find(CBOR(kCredentialAlgorithmMapKey));
+            if (algIt == algorithmMap.end() || !algIt->second.isInteger())
+                continue;
+
+            algorithms.append(PublicKeyCredentialParameters { PublicKeyCredentialType::PublicKey, algIt->second.getInteger() });
+        }
+        response.setAlgorithms(WTF::move(algorithms));
+    }
+
     it = responseMap.find(CBOR(kCtapAuthenticatorGetInfoMinPINLengthKey));
     if (it != responseMap.end()) {
         if (!it->second.isUnsigned())

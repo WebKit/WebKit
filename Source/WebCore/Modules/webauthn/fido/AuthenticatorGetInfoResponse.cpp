@@ -36,6 +36,7 @@
 #include "CBORWriter.h"
 #include "WebAuthenticationConstants.h"
 #include "WebAuthenticationUtils.h"
+#include <wtf/Borrow.h>
 
 namespace fido {
 
@@ -81,6 +82,12 @@ AuthenticatorGetInfoResponse& AuthenticatorGetInfoResponse::setOptions(Authentic
 AuthenticatorGetInfoResponse& AuthenticatorGetInfoResponse::setTransports(Vector<WebCore::AuthenticatorTransport>&& transports)
 {
     m_transports = WTF::move(transports);
+    return *this;
+}
+
+AuthenticatorGetInfoResponse& AuthenticatorGetInfoResponse::setAlgorithms(Vector<WebCore::PublicKeyCredentialParameters>&& algorithms)
+{
+    m_algorithms = WTF::move(algorithms);
     return *this;
 }
 
@@ -140,6 +147,17 @@ Vector<uint8_t> encodeAsCBOR(const AuthenticatorGetInfoResponse& response)
         deviceInfoMap.emplace(CBORValue(kCtapAuthenticatorGetInfoTransportsKey), toArrayValue(transports.map([](auto transport) {
             return WebCore::toString(transport);
         })));
+    }
+
+    if (response.algorithms()) {
+        CBORValue::ArrayValue algorithmArray;
+        for (const auto& algorithm : borrow(*response.algorithms())) {
+            CBORValue::MapValue algorithmMap;
+            algorithmMap[CBORValue(kCredentialAlgorithmMapKey)] = CBORValue(algorithm.alg);
+            algorithmMap[CBORValue(kCredentialTypeMapKey)] = CBORValue(publicKeyCredentialTypeToString(algorithm.type));
+            algorithmArray.append(CBORValue(WTF::move(algorithmMap)));
+        }
+        deviceInfoMap.emplace(CBORValue(kCtapAuthenticatorGetInfoAlgorithmsKey), CBORValue(WTF::move(algorithmArray)));
     }
 
     if (response.remainingDiscoverableCredentials())

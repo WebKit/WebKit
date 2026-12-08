@@ -55,6 +55,7 @@ public:
     AuthenticatorGetInfoResponse& setExtensions(Vector<String>&&);
     NODELETE AuthenticatorGetInfoResponse& setOptions(AuthenticatorSupportedOptions&&);
     AuthenticatorGetInfoResponse& setTransports(Vector<WebCore::AuthenticatorTransport>&&);
+    AuthenticatorGetInfoResponse& setAlgorithms(Vector<WebCore::PublicKeyCredentialParameters>&&);
     NODELETE AuthenticatorGetInfoResponse& setRemainingDiscoverableCredentials(uint32_t);
     NODELETE AuthenticatorGetInfoResponse& setMinPINLength(uint32_t);
 

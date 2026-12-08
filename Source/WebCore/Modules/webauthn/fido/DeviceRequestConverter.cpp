@@ -107,9 +107,12 @@ static Vector<PublicKeyCredentialParameters> trimmedParameters(const Vector<Publ
             continue;
         if (authenticatorSupportedAlgorithms.contains(parameter.alg))
             return { parameter };
-        // Support for ES256 required by U2F backwards compatibility.
-        // https://fidoalliance.org/specs/fido-v2.0-id-20180227/fido-client-to-authenticator-protocol-v2.0-id-20180227.html#u2f-authenticatorMakeCredential-interoperability
-        if (parameter.alg == COSE::ES256)
+    }
+
+    // Support for ES256 required by U2F backwards compatibility.
+    // https://fidoalliance.org/specs/fido-v2.0-id-20180227/fido-client-to-authenticator-protocol-v2.0-id-20180227.html#u2f-authenticatorMakeCredential-interoperability
+    for (auto& parameter : borrow(parameters)) {
+        if (parameter.type == PublicKeyCredentialType::PublicKey && parameter.alg == COSE::ES256)
             return { parameter };
     }
 

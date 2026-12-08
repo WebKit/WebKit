@@ -34,11 +34,14 @@
 #include "FidoTestData.h"
 #include <WebCore/AuthenticatorAttachment.h>
 #include <WebCore/AuthenticatorSelectionCriteria.h>
+#include <WebCore/CBORReader.h>
+#include <WebCore/CBORValue.h>
 #include <WebCore/DeviceRequestConverter.h>
 #include <WebCore/FidoConstants.h>
 #include <WebCore/Pin.h>
 #include <WebCore/PublicKeyCredentialCreationOptions.h>
 #include <WebCore/PublicKeyCredentialRequestOptions.h>
+#include <WebCore/WebAuthenticationConstants.h>
 #include <wtf/text/Base64.h>
 
 namespace TestWebKitAPI {
@@ -236,6 +239,129 @@ TEST(CTAPRequestTest, TestConstructMakeCredentialRequestWithUnsupportedLargeBlob
     auto serializedData = encodeMakeCredentialRequestAsCBOR(hash, options, AuthenticatorSupportedOptions::UserVerificationAvailability::kSupportedAndConfigured, options.authenticatorSelection->userVerification, AuthenticatorSupportedOptions::ResidentKeyAvailability::kSupported, extensions);
     EXPECT_EQ(serializedData.size(), sizeof(TestData::kCtapMakeCredentialRequestShort));
     EXPECT_TRUE(equalSpans(serializedData.span(), std::span { TestData::kCtapMakeCredentialRequestShort }));
+}
+
+constexpr int64_t kMLDSA44 = -48;
+constexpr int64_t kES384 = -35;
+constexpr int64_t kEdDSA = -8;
+
+static Vector<int64_t> encodedAlgorithms(const Vector<PublicKeyCredentialParameters>& requested, const std::optional<Vector<PublicKeyCredentialParameters>>& authenticatorSupported)
+{
+    AuthenticatorSelectionCriteria selection { AuthenticatorAttachment::CrossPlatform, std::nullopt, false, UserVerificationRequirement::Discouraged };
+    PublicKeyCredentialCreationOptions options { testRp(), testUser(), testChallenge(), requested, std::nullopt, { }, selection, AttestationConveyancePreference::None, std::nullopt };
+    Vector<uint8_t> hash;
+    hash.append(std::span { TestData::kClientDataHash });
+    Vector<String> extensions;
+
+    auto serializedData = encodeMakeCredentialRequestAsCBOR(hash, options, AuthenticatorSupportedOptions::UserVerificationAvailability::kNotSupported, options.authenticatorSelection->userVerification, AuthenticatorSupportedOptions::ResidentKeyAvailability::kNotSupported, extensions, std::nullopt, authenticatorSupported);
+
+    Vector<int64_t> algorithms;
+    EXPECT_FALSE(serializedData.isEmpty());
+    if (serializedData.isEmpty())
+        return algorithms;
+    EXPECT_EQ(serializedData[0], static_cast<uint8_t>(CtapRequestCommand::kAuthenticatorMakeCredential));
+
+    Vector<uint8_t> buffer;
+    buffer.append(serializedData.subspan(1));
+    auto decoded = cbor::CBORReader::read(buffer);
+    EXPECT_TRUE(decoded && decoded->isMap());
+    if (!decoded || !decoded->isMap())
+        return algorithms;
+
+    const auto& commandMap = decoded->getMap();
+    auto it = commandMap.find(cbor::CBORValue(kCtapMakeCredentialPubKeyCredParamsKey));
+    EXPECT_NE(it, commandMap.end());
+    if (it == commandMap.end())
+        return algorithms;
+    EXPECT_TRUE(it->second.isArray());
+    if (!it->second.isArray())
+        return algorithms;
+
+    for (const auto& parameter : it->second.getArray()) {
+        EXPECT_TRUE(parameter.isMap());
+        if (!parameter.isMap())
+            continue;
+        const auto& parameterMap = parameter.getMap();
+        auto typeIt = parameterMap.find(cbor::CBORValue(kCredentialTypeMapKey));
+        EXPECT_NE(typeIt, parameterMap.end());
+        if (typeIt != parameterMap.end())
+            EXPECT_TRUE(typeIt->second.getString() == "public-key"_s);
+        auto algIt = parameterMap.find(cbor::CBORValue(kCredentialAlgorithmMapKey));
+        EXPECT_NE(algIt, parameterMap.end());
+        if (algIt != parameterMap.end())
+            algorithms.append(algIt->second.getInteger());
+    }
+    return algorithms;
+}
+
+TEST(CTAPRequestTest, TestTrimParametersSupportedAlgorithmBeatsEarlierES256)
+{
+    Vector<PublicKeyCredentialParameters> requested {
+        { PublicKeyCredentialType::PublicKey, COSE::ES256 },
+        { PublicKeyCredentialType::PublicKey, COSE::RS256 },
+        { PublicKeyCredentialType::PublicKey, kMLDSA44 },
+    };
+    Vector<PublicKeyCredentialParameters> supported { { PublicKeyCredentialType::PublicKey, kMLDSA44 } };
+
+    EXPECT_EQ(encodedAlgorithms(requested, supported), Vector<int64_t> { kMLDSA44 });
+}
+
+TEST(CTAPRequestTest, TestTrimParametersReportedES384BeatsEarlierES256)
+{
+    Vector<PublicKeyCredentialParameters> requested {
+        { PublicKeyCredentialType::PublicKey, COSE::ES256 },
+        { PublicKeyCredentialType::PublicKey, kES384 },
+    };
+    Vector<PublicKeyCredentialParameters> supported { { PublicKeyCredentialType::PublicKey, kES384 } };
+
+    EXPECT_EQ(encodedAlgorithms(requested, supported), Vector<int64_t> { kES384 });
+}
+
+TEST(CTAPRequestTest, TestTrimParametersHonoursPreferredES384)
+{
+    Vector<PublicKeyCredentialParameters> requested {
+        { PublicKeyCredentialType::PublicKey, kES384 },
+        { PublicKeyCredentialType::PublicKey, COSE::ES256 },
+    };
+    Vector<PublicKeyCredentialParameters> supported {
+        { PublicKeyCredentialType::PublicKey, COSE::ES256 },
+        { PublicKeyCredentialType::PublicKey, kEdDSA },
+        { PublicKeyCredentialType::PublicKey, kES384 },
+    };
+
+    EXPECT_EQ(encodedAlgorithms(requested, supported), Vector<int64_t> { kES384 });
+}
+
+TEST(CTAPRequestTest, TestTrimParametersDisjointSupportTrimsToFirstRequested)
+{
+    Vector<PublicKeyCredentialParameters> requested {
+        { PublicKeyCredentialType::PublicKey, COSE::RS256 },
+        { PublicKeyCredentialType::PublicKey, kMLDSA44 },
+    };
+    Vector<PublicKeyCredentialParameters> supported { { PublicKeyCredentialType::PublicKey, kES384 } };
+
+    EXPECT_EQ(encodedAlgorithms(requested, supported), Vector<int64_t> { COSE::RS256 });
+}
+
+TEST(CTAPRequestTest, TestTrimParametersUnknownSupportFallsBackToES256)
+{
+    Vector<PublicKeyCredentialParameters> requested {
+        { PublicKeyCredentialType::PublicKey, kMLDSA44 },
+        { PublicKeyCredentialType::PublicKey, COSE::ES256 },
+    };
+
+    EXPECT_EQ(encodedAlgorithms(requested, std::nullopt), Vector<int64_t> { COSE::ES256 });
+}
+
+TEST(CTAPRequestTest, TestTrimParametersUnknownSupportWithoutES256SendsFullList)
+{
+    Vector<PublicKeyCredentialParameters> requested {
+        { PublicKeyCredentialType::PublicKey, kMLDSA44 },
+        { PublicKeyCredentialType::PublicKey, COSE::RS256 },
+    };
+
+    Vector<int64_t> expected { kMLDSA44, COSE::RS256 };
+    EXPECT_EQ(encodedAlgorithms(requested, std::nullopt), expected);
 }
 
 TEST(CTAPRequestTest, TestConstructGetAssertionRequest)

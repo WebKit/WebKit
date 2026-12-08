@@ -155,6 +155,7 @@ void MockHidConnection::parseRequest()
         if (m_requestMessage->cmd() == FidoHidDeviceCommand::kCbor) {
             m_requireResidentKey = false;
             m_requireUserVerification = false;
+            m_requestedUnsupportedAlgorithm = false;
 
             auto payload = m_requestMessage->getMessagePayload();
             ASSERT(payload.size());
@@ -164,6 +165,24 @@ void MockHidConnection::parseRequest()
             ASSERT(requestMap || cmd == CtapRequestCommand::kAuthenticatorGetNextAssertion);
 
             if (cmd == CtapRequestCommand::kAuthenticatorMakeCredential) {
+                if (!m_configuration.hid->algorithms.isEmpty()) {
+                    m_requestedUnsupportedAlgorithm = true;
+                    auto params = requestMap->getMap().find(CBORValue(kCtapMakeCredentialPubKeyCredParamsKey));
+                    if (params != requestMap->getMap().end() && params->second.isArray()) {
+                        for (const auto& parameter : borrow(params->second.getArray())) {
+                            if (!parameter.isMap())
+                                continue;
+                            auto alg = parameter.getMap().find(CBORValue(kCredentialAlgorithmMapKey));
+                            if (alg == parameter.getMap().end() || !alg->second.isInteger())
+                                continue;
+                            if (m_configuration.hid->algorithms.contains(alg->second.getInteger())) {
+                                m_requestedUnsupportedAlgorithm = false;
+                                break;
+                            }
+                        }
+                    }
+                }
+
                 auto it = requestMap->getMap().find(CBORValue(kCtapMakeCredentialRequestOptionsKey)); // Find options.
                 if (it != requestMap->getMap().end()) {
                     auto& optionMap = it->second.getMap();
@@ -259,6 +278,11 @@ void MockHidConnection::feedReports()
             infoResponse.setOptions(WTF::move(options));
             infoResponse.setMaxCredentialCountInList(m_configuration.hid->maxCredentialCountInList);
             infoResponse.setMaxCredentialIDLength(m_configuration.hid->maxCredentialIdLength);
+            if (!m_configuration.hid->algorithms.isEmpty()) {
+                infoResponse.setAlgorithms(WTF::map(m_configuration.hid->algorithms, [](auto algorithm) {
+                    return PublicKeyCredentialParameters { PublicKeyCredentialType::PublicKey, algorithm };
+                }));
+            }
             infoData = encodeAsCBOR(infoResponse);
         }
         infoData.insert(0, static_cast<uint8_t>(CtapDeviceResponseCode::kSuccess)); // Prepend status code.
@@ -282,7 +306,9 @@ void MockHidConnection::feedReports()
             continueFeedReports();
             return;
         }
-        if (stagesMatch() && m_configuration.hid->error == Mock::HidError::UnsupportedOptions && (m_requireResidentKey || m_requireUserVerification))
+        if (m_requestedUnsupportedAlgorithm)
+            message = FidoHidMessage::create(m_currentChannel, FidoHidDeviceCommand::kCbor, { static_cast<uint8_t>(CtapDeviceResponseCode::kCtap2ErrUnsupportedAlgorithms) });
+        else if (stagesMatch() && m_configuration.hid->error == Mock::HidError::UnsupportedOptions && (m_requireResidentKey || m_requireUserVerification))
             message = FidoHidMessage::create(m_currentChannel, FidoHidDeviceCommand::kCbor, { static_cast<uint8_t>(CtapDeviceResponseCode::kCtap2ErrUnsupportedOption) });
         else {
             ASSERT(!m_configuration.hid->payloadBase64.isEmpty());

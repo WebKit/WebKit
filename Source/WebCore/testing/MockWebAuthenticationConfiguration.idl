@@ -111,6 +111,7 @@
     sequence<octet> pinProtocols = [];
     long maxCredentialCountInList = 1;
     long maxCredentialIdLength = 64;
+    sequence<long long> algorithms = [];
 };
 
 [

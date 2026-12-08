@@ -76,6 +76,7 @@ private:
     uint32_t m_currentChannel { fido::kHidBroadcastChannel };
     bool m_requireResidentKey { false };
     bool m_requireUserVerification  { false };
+    bool m_requestedUnsupportedAlgorithm { false };
     Vector<uint8_t> m_nonce;
     Vector<Vector<uint8_t>> m_expectedCommands;
     size_t m_currentExpectedCommandIndex { 0 };
