@@ -38,6 +38,7 @@ class FilterResults;
 struct FilterGeometry {
     FloatRect referenceBox;
     FloatRect filterRegion;
+    FloatPoint userSpaceOffset;
     FloatSize scale;
 };
 
@@ -69,6 +70,7 @@ public:
     void setFilterRegion(const FloatRect& filterRegion) { m_geometry.filterRegion = filterRegion; }
 
     FloatRect referenceBox() const { return m_geometry.referenceBox; }
+    FloatPoint userSpaceOffset() const { return m_geometry.userSpaceOffset; }
 
     virtual FloatSize resolvedSize(const FloatSize& size) const { return size; }
     virtual FloatPoint3D resolvedPoint3D(const FloatPoint3D& point) const { return point; }
