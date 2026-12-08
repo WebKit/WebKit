@@ -131,7 +131,8 @@ class WTFStringImplPrinter(StringPrinter):
         return ustring_to_string(self.val['m_data16'], self.get_length())
 
     def is_8bit(self):
-        return self.val['m_hashAndFlags'] & self.val['s_hashFlag8BitBuffer']
+        state = int(self.val['m_state'].address.cast(gdb.lookup_type('uint64_t').pointer()).dereference())
+        return state & self.val['s_hashFlag8BitBuffer']
 
 
 class WTFStringPrinter(StringPrinter):

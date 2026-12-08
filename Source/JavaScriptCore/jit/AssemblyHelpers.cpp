@@ -509,7 +509,7 @@ AssemblyHelpers::JumpList AssemblyHelpers::findMegamorphicCacheEntry(VM& vm, GPR
         // So we either get super lucky and use zero for the hash and somehow collide with the entity
         // we're looking for, or we realize we're comparing against another entity, and go to the
         // slow path anyways.
-        load32(Address(uidGPR, UniquedStringImpl::flagsOffset()), scratch2GPR);
+        load64(Address(uidGPR, UniquedStringImpl::stateOffset()), scratch2GPR);
         addUnsignedRightShift32(scratch3GPR, scratch2GPR, TrustedImm32(StringImpl::s_flagCount), scratch3GPR);
     }
 
@@ -659,7 +659,7 @@ std::tuple<AssemblyHelpers::JumpList, AssemblyHelpers::JumpList> AssemblyHelpers
         // So we either get super lucky and use zero for the hash and somehow collide with the entity
         // we're looking for, or we realize we're comparing against another entity, and go to the
         // slow path anyways.
-        load32(Address(uidGPR, UniquedStringImpl::flagsOffset()), scratch2GPR);
+        load64(Address(uidGPR, UniquedStringImpl::stateOffset()), scratch2GPR);
         addUnsignedRightShift32(scratch3GPR, scratch2GPR, TrustedImm32(StringImpl::s_flagCount), scratch3GPR);
     }
 
@@ -753,7 +753,7 @@ AssemblyHelpers::JumpList AssemblyHelpers::hasMegamorphicProperty(VM& vm, GPRReg
         // So we either get super lucky and use zero for the hash and somehow collide with the entity
         // we're looking for, or we realize we're comparing against another entity, and go to the
         // slow path anyways.
-        load32(Address(uidGPR, UniquedStringImpl::flagsOffset()), scratch2GPR);
+        load64(Address(uidGPR, UniquedStringImpl::stateOffset()), scratch2GPR);
         addUnsignedRightShift32(scratch3GPR, scratch2GPR, TrustedImm32(StringImpl::s_flagCount), scratch3GPR);
     }
 

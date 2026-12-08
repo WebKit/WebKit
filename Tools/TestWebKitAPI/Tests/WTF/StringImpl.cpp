@@ -25,8 +25,10 @@
 
 #include "config.h"
 
+#include <wtf/Atomics.h>
 #include <wtf/Hasher.h>
 #include <wtf/NeverDestroyed.h>
+#include <wtf/Threading.h>
 #include <wtf/text/ExternalStringImpl.h>
 #include <wtf/text/StringImplMallocWithBackgroundPrefault.h>
 #include <wtf/text/SymbolImpl.h>
@@ -990,6 +992,143 @@ TEST(WTF, StringImplMallocWithBackgroundPrefaultGrowAndShrink)
         if (iteration % 2)
             buffer.shrinkToFit();
         ASSERT_EQ(buffer[0], 'x');
+    }
+}
+
+TEST(WTF, StringImplStateSnapshot)
+{
+    auto string = StringImpl::create("StringImplStateSnapshot"_s);
+    auto initialState = string->state<MemoryOrder::Acquire>();
+    EXPECT_TRUE(initialState.hasOneRef());
+    EXPECT_EQ(initialState.refCountValue(), 1u);
+    EXPECT_FALSE(initialState.isStatic());
+    EXPECT_TRUE(initialState.is8Bit());
+    EXPECT_FALSE(initialState.isAtom());
+    EXPECT_FALSE(initialState.isSymbol());
+    EXPECT_FALSE(initialState.hasHash());
+    EXPECT_FALSE(initialState.didReportCost());
+    EXPECT_EQ(initialState.bufferOwnership(), StringImpl::BufferInternal);
+
+    {
+        Ref secondRef = string;
+        auto sharedState = string->state<MemoryOrder::Relaxed>();
+        EXPECT_FALSE(sharedState.hasOneRef());
+        EXPECT_EQ(sharedState.refCountValue(), 2u);
+    }
+
+    unsigned computedHash = string->hash();
+    size_t reportedCost = string->cost();
+    EXPECT_EQ(reportedCost, string->length());
+    EXPECT_EQ(string->cost(), 0u);
+
+    auto afterState = string->state<MemoryOrder::Acquire>();
+    EXPECT_TRUE(afterState.hasOneRef());
+    EXPECT_TRUE(afterState.hasHash());
+    EXPECT_EQ(afterState.rawHash(), computedHash);
+    EXPECT_TRUE(afterState.didReportCost());
+
+    auto staticString = StringImpl::createStaticStringImpl("StaticStringStateTest"_span);
+    auto staticState = staticString->state<MemoryOrder::Relaxed>();
+    EXPECT_TRUE(staticState.isStatic());
+    EXPECT_TRUE(staticState.hasHash());
+    EXPECT_TRUE(staticState.didReportCost());
+    EXPECT_EQ(staticString->cost(), 0u);
+}
+
+TEST(WTF, StringImplConcurrentStateUpdates)
+{
+    constexpr unsigned threadCount = 4;
+    constexpr unsigned iterationCount = 1000;
+
+    for (unsigned iteration = 0; iteration < iterationCount; ++iteration) {
+        auto string = StringImpl::create("ConcurrentStateUpdateString"_s);
+        unsigned expectedHash = string->concurrentHash();
+        Atomic<unsigned> readyCount { 0 };
+        Atomic<unsigned> go { 0 };
+        Atomic<size_t> totalCost { 0 };
+        Atomic<unsigned> hashMismatch { 0 };
+
+        Vector<Ref<Thread>> threads(ReserveCapacityTag { }, threadCount);
+        for (unsigned i = 0; i < threadCount; ++i) {
+            threads.append(Thread::create("StringImplConcurrentStateUpdates"_s, [&string, &readyCount, &go, &totalCost, &hashMismatch, expectedHash, i] {
+                readyCount.exchangeAdd<MemoryOrder::Release>(1);
+                while (!go.load<MemoryOrder::Acquire>()) { }
+
+                switch (i) {
+                case 0: {
+                    Ref copy = string;
+                    if (copy->hash() != expectedHash)
+                        hashMismatch.exchangeAdd<MemoryOrder::Relaxed>(1);
+                    break;
+                }
+                case 1:
+                    totalCost.exchangeAdd<MemoryOrder::Relaxed>(string->cost());
+                    break;
+                case 2:
+                    if (string->hash() != expectedHash)
+                        hashMismatch.exchangeAdd<MemoryOrder::Relaxed>(1);
+                    totalCost.exchangeAdd<MemoryOrder::Relaxed>(string->cost());
+                    break;
+                default: {
+                    Ref copy1 = string;
+                    Ref copy2 = string;
+                    break;
+                }
+                }
+            }));
+        }
+
+        while (readyCount.load<MemoryOrder::Acquire>() != threadCount) { }
+        go.store<MemoryOrder::Release>(1);
+
+        for (auto& thread : threads)
+            thread->waitForCompletion();
+
+        EXPECT_EQ(hashMismatch.load<MemoryOrder::Relaxed>(), 0u);
+        EXPECT_EQ(totalCost.load<MemoryOrder::Relaxed>(), string->length());
+        EXPECT_TRUE(string->hasOneRef());
+        EXPECT_EQ(string->existingHash(), expectedHash);
+    }
+}
+
+TEST(WTF, StringImplConcurrentSubstringBaseCostAndRef)
+{
+    constexpr unsigned threadCount = 4;
+    constexpr unsigned iterationCount = 500;
+
+    for (unsigned iteration = 0; iteration < iterationCount; ++iteration) {
+        auto base = StringImpl::create("0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"_s);
+        auto sub = StringImpl::createSubstringSharingImpl(base.get(), 4, 40);
+        // Drop direct ref to base so only sub holds the 1 ref to base.
+        base = StringImpl::create("x"_s);
+
+        Atomic<unsigned> readyCount { 0 };
+        Atomic<unsigned> go { 0 };
+        Atomic<size_t> totalCost { 0 };
+
+        Vector<Ref<Thread>> threads(ReserveCapacityTag { }, threadCount);
+        for (unsigned i = 0; i < threadCount; ++i) {
+            threads.append(Thread::create("StringImplConcurrentSubstring"_s, [&sub, &readyCount, &go, &totalCost, i] {
+                readyCount.exchangeAdd<MemoryOrder::Release>(1);
+                while (!go.load<MemoryOrder::Acquire>()) { }
+
+                if (i % 2)
+                    totalCost.exchangeAdd<MemoryOrder::Relaxed>(sub->cost());
+                else {
+                    auto nested = StringImpl::createSubstringSharingImpl(sub.get(), 2, 32);
+                    totalCost.exchangeAdd<MemoryOrder::Relaxed>(nested->cost());
+                }
+            }));
+        }
+
+        while (readyCount.load<MemoryOrder::Acquire>() != threadCount) { }
+        go.store<MemoryOrder::Release>(1);
+
+        for (auto& thread : threads)
+            thread->waitForCompletion();
+
+        EXPECT_EQ(totalCost.load<MemoryOrder::Relaxed>(), 62u);
+        EXPECT_TRUE(sub->hasOneRef());
     }
 }
 

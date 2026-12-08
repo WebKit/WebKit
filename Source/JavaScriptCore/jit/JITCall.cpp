@@ -603,7 +603,7 @@ void JIT::emit_op_iterator_next(const JSInstruction* instruction)
     stringSlowCases.append(branch32(AboveOrEqual, indexGPR, Address(scratch1GPR, StringImpl::lengthMemoryOffset())));
     loadPtr(Address(scratch1GPR, StringImpl::dataOffset()), valueGPR);
     zeroExtend32ToWord(indexGPR, indexGPR);
-    Jump is16Bit = branchTest32(Zero, Address(scratch1GPR, StringImpl::flagsOffset()), TrustedImm32(StringImpl::flagIs8Bit()));
+    Jump is16Bit = branchTest64(Zero, Address(scratch1GPR, StringImpl::stateOffset()), TrustedImm32(StringImpl::flagIs8Bit()));
     load8(BaseIndex(valueGPR, indexGPR, TimesOne), valueGPR);
     Label haveCharacter = label();
     move(TrustedImmPtr(vm().smallStrings.singleCharacterStrings()), scratch1GPR);
