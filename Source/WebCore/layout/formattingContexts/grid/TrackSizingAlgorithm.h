@@ -85,10 +85,14 @@ struct UnsizedTrack {
 
     // https://drafts.csswg.org/css-grid-1/#extra-space
     // The limit at which this track's item-incurred increase freezes.
-    LayoutUnit freezeLimit(ExtraSpaceDistributionTarget spaceDistributionTarget, SpaceDistributionLimit spaceDistributionLimit) const
+    LayoutUnit freezeLimit(ExtraSpaceDistributionTarget spaceDistributionTarget, SpaceDistributionStep spaceDistributionStep) const
     {
-        switch (spaceDistributionLimit) {
-        case SpaceDistributionLimit::UpToGrowthLimit: {
+        switch (spaceDistributionStep) {
+        // 11.5.1.3 Distribute space to non-affected tracks
+        // "...distribute space as for the previous step, but into the non-affected tracks
+        // instead."
+        case SpaceDistributionStep::UpToLimits:
+        case SpaceDistributionStep::ToNonAffectedTracks: {
             // 11.5.1.2 Distribute space up to limits
             // "For base sizes, the limit is its growth limit, capped by its fit-content() argument
             // if any."
@@ -107,7 +111,7 @@ struct UnsizedTrack {
             // function, and infinity otherwise."
             return fitContentLimit.value_or(LayoutUnit::max());
         }
-        case SpaceDistributionLimit::BeyondGrowthLimit: {
+        case SpaceDistributionStep::BeyondLimits: {
             // 11.5.1.4 Distribute space Beyond limits
             // "For this purpose, the max track sizing function of a fit-content() track is treated
             // as max-content until the track reaches the limit specified as the fit-content()
