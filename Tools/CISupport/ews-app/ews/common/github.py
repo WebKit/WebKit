@@ -27,6 +27,7 @@ import re
 import requests
 
 from ews.common.buildbot import Buildbot
+from ews.models.build import Build
 from ews.models.change import Change
 from ews.views.statusbubble import StatusBubble
 import ews.config as config
@@ -289,8 +290,14 @@ class GitHubEWS(GitHub):
     def escape_github_markdown(cls, string):
         return string.replace('\n', ' ').replace('"', ' ').replace('|', '\\|')
 
-    def should_include_apple_internal_builds(self, pr_author, pr_project):
-        return (pr_author in self.approved_user_list_for_apple_internal_builds) and (pr_project in GITHUB_PROJECTS)
+    def should_include_apple_internal_builds(self, pr_author, pr_project, change):
+        if pr_author not in self.approved_user_list_for_apple_internal_builds or pr_project not in GITHUB_PROJECTS:
+            return False
+        return not self.targets_feature_branch(change)
+
+    @classmethod
+    def targets_feature_branch(cls, change):
+        return Build.objects.filter(change=change, result=Buildbot.SKIPPED, state_string__startswith='Skipping as PR ', state_string__endswith="' feature branch").exists()
 
     def github_status_for_queue(self, change, queue):
         if queue in self.APPLE_INTERNAL_QUEUES:
@@ -439,7 +446,7 @@ class GitHubEWS(GitHub):
             _log.error('Change not found for hash: {}. Unable to generate github comment.'.format(sha))
             return -1
         gh = GitHubEWS()
-        include_apple_internal_builds = gh.should_include_apple_internal_builds(pr_author, pr_project)
+        include_apple_internal_builds = gh.should_include_apple_internal_builds(pr_author, pr_project, change)
         comment_text, folded_comment = gh.generate_comment_text_for_change(change, include_apple_internal_builds)
         if not change.obsolete:
             gh.update_pr_description_with_status_bubble(pr_number, comment_text, repository_url)
@@ -453,7 +460,7 @@ class GitHubEWS(GitHub):
             new_comment_id = gh.update_or_leave_comment_on_pr(pr_number, folded_comment, repository_url=repository_url, change=change)
             obsolete_changes = Change.mark_old_changes_as_obsolete(pr_number, sha)
             for obsolete_change in obsolete_changes:
-                obsolete_comment_text, _ = gh.generate_comment_text_for_change(obsolete_change, include_apple_internal_builds)
+                obsolete_comment_text, _ = gh.generate_comment_text_for_change(obsolete_change, gh.should_include_apple_internal_builds(pr_author, pr_project, obsolete_change))
                 gh.update_or_leave_comment_on_pr(pr_number, obsolete_comment_text, repository_url=repository_url, comment_id=obsolete_change.comment_id, change=obsolete_change)
                 _log.info('Updated obsolete status-bubble on pr {} for hash: {}'.format(pr_number, obsolete_change.change_id))
 

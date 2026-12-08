@@ -244,3 +244,38 @@ class SkippedBuildBubbleTest(TestCase):
         shown = set(re.findall(r' ([\w-]+) (?=\||$)', '\n'.join(rows), re.M))
         expected = {queue for column in GitHubEWS.STATUS_BUBBLE_COLUMNS for queue in column} - {'merge', 'unsafe-merge'}
         self.assertEqual(shown, expected)
+
+
+class AppleInternalBuildsTest(TestCase):
+    def setUp(self):
+        Change.save_change(CHANGE_ID, pr_number=PR_NUMBER, pr_project=PR_PROJECT)
+        patcher = mock.patch.object(GitHubEWS, 'approved_user_list_for_apple_internal_builds', ['approved-user'])
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def should_include(self, pr_author='approved-user', pr_project=PR_PROJECT):
+        return GitHubEWS().should_include_apple_internal_builds(pr_author, pr_project, Change.get_change(CHANGE_ID))
+
+    def test_included_for_approved_author(self):
+        save_queue_build('style', 1, Buildbot.SUCCESS)
+        self.assertTrue(self.should_include())
+
+    def test_excluded_for_unapproved_author(self):
+        self.assertFalse(self.should_include(pr_author='someone-else'))
+
+    def test_excluded_for_unknown_project(self):
+        self.assertFalse(self.should_include(pr_project='Someone/WebKit'))
+
+    def test_excluded_for_feature_branch(self):
+        save_queue_build('style', 1, Buildbot.SUCCESS)
+        save_queue_build('mac', 2, Buildbot.SKIPPED, state_string=f"Skipping as PR {PR_NUMBER} targets the 'swift-adoption-experiments' feature branch")
+        self.assertFalse(self.should_include())
+
+    def test_included_for_branch_skipped_by_some_queues(self):
+        save_queue_build('mac-swift', 1, Buildbot.SKIPPED, state_string="Changes to 'main' are not tested")
+        save_queue_build('mac', 2, Buildbot.SKIPPED, state_string=f"Skipping as PR {PR_NUMBER} targets 'webkitglib/2.50' branch")
+        self.assertTrue(self.should_include())
+
+    def test_included_when_feature_branch_message_is_not_a_skip(self):
+        save_queue_build('mac', 1, Buildbot.FAILURE, state_string=f"Skipping as PR {PR_NUMBER} targets the 'swift-adoption-experiments' feature branch")
+        self.assertTrue(self.should_include())
