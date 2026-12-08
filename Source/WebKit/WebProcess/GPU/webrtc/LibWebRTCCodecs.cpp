@@ -819,7 +819,7 @@ RefPtr<LibWebRTCCodecs::FramePromise> LibWebRTCCodecs::decodeFrameInternal(Decod
             return promise;
     }
 
-    FramePromise::AutoRejectProducer producer;
+    FramePromise::AutoRejectProducer producer("Decoding task did not complete"_s);
     auto promise = producer.promise();
 
     decoder.pendingTasks.append(Decoder::EncodedFrame { timeStamp, frameDataBuffer(std::forward<Data>(data)), width, height, WTF::move(producer) });
