@@ -358,7 +358,7 @@ ALWAYS_INLINE EncodedJSValue genericTypedArrayViewProtoFuncCopyWithin(VM& vm, JS
         }
 
         typename ViewClass::ElementType* array = thisObject->typedVector();
-        memmove(array + to, array + from, count * thisObject->elementSize);
+        memoryMove(array + to, array + from, count * thisObject->elementSize);
     }
 
     return JSValue::encode(callFrame->thisValue());
@@ -753,7 +753,7 @@ ALWAYS_INLINE EncodedJSValue genericTypedArrayViewProtoFuncFill(VM& vm, JSGlobal
 
     if constexpr (ViewClass::elementSize == 1) {
         static_assert(sizeof(decltype(nativeValue)) == 1);
-        memset(underlyingVector + start, nativeValue, count * ViewClass::elementSize);
+        memorySet(underlyingVector + start, nativeValue, count * ViewClass::elementSize);
         return JSValue::encode(thisObject);
     }
 

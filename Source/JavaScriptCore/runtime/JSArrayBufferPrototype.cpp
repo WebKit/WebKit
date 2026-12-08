@@ -229,7 +229,7 @@ static EncodedJSValue arrayBufferSlice(JSGlobalObject* globalObject, JSValue arr
                     return JSValue::encode(throwOutOfMemoryError(globalObject, scope));
                 newBuffer->setSharingMode(thisObject->impl()->sharingMode());
                 if (firstIndex < thisObject->impl()->byteLength())
-                    memcpy(newBuffer->data(), static_cast<const char*>(thisObject->impl()->data()) + firstIndex, std::min<size_t>(newLength, thisObject->impl()->byteLength() - firstIndex));
+                    memoryCopy(newBuffer->data(), static_cast<const char*>(thisObject->impl()->data()) + firstIndex, std::min<size_t>(newLength, thisObject->impl()->byteLength() - firstIndex));
             }
         }
 
@@ -253,9 +253,9 @@ static EncodedJSValue arrayBufferSlice(JSGlobalObject* globalObject, JSValue arr
     ASSERT(newObject->impl()->byteLength() >= newLength);
     if (mode == ArrayBufferSharingMode::Default) {
         if (firstIndex < thisObject->impl()->byteLength())
-            memcpy(newObject->impl()->data(), static_cast<const char*>(thisObject->impl()->data()) + firstIndex, std::min<size_t>(newLength, thisObject->impl()->byteLength() - firstIndex));
+            memoryCopy(newObject->impl()->data(), static_cast<const char*>(thisObject->impl()->data()) + firstIndex, std::min<size_t>(newLength, thisObject->impl()->byteLength() - firstIndex));
     } else
-        memcpy(newObject->impl()->data(), static_cast<const char*>(thisObject->impl()->data()) + firstIndex, newLength);
+        memoryCopy(newObject->impl()->data(), static_cast<const char*>(thisObject->impl()->data()) + firstIndex, newLength);
     return JSValue::encode(newObject);
 }
 
@@ -384,7 +384,7 @@ static JSArrayBuffer* arrayBufferCopyAndDetach(JSGlobalObject* globalObject, JSA
         return nullptr;
     }
     size_t copyLength = std::min<size_t>(newByteLength, arrayBuffer->impl()->byteLength());
-    memcpy(newBuffer->data(), arrayBuffer->impl()->data(), copyLength);
+    memoryCopy(newBuffer->data(), arrayBuffer->impl()->data(), copyLength);
 
     ArrayBufferContents dummyContents;
     if (!arrayBuffer->impl()->transferTo(vm, dummyContents)) [[unlikely]] {

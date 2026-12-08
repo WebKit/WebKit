@@ -248,7 +248,7 @@ void ArrayBufferContents::copyTo(ArrayBufferContents& other)
     other.tryAllocate(m_sizeInBytes, sizeof(char), ArrayBufferContents::InitializationPolicy::DontInitialize);
     if (!other.m_data)
         return;
-    memcpy(other.data(), data(), m_sizeInBytes);
+    memoryCopy(other.data(), data(), m_sizeInBytes);
     other.m_sizeInBytes = m_sizeInBytes;
     RELEASE_ASSERT(other.m_sizeInBytes <= MAX_ARRAY_BUFFER_SIZE);
     ASSERT(other.m_maxByteLength <= MAX_ARRAY_BUFFER_SIZE);
@@ -368,7 +368,7 @@ Ref<ArrayBuffer> ArrayBuffer::createInternal(ArrayBufferContents&& contents, con
     auto buffer = adoptRef(*new ArrayBuffer(WTF::move(contents)));
     if (byteLength) {
         ASSERT(source);
-        memcpy(buffer->data(), source, byteLength);
+        memoryCopy(buffer->data(), source, byteLength);
     }
     return buffer;
 }
@@ -779,7 +779,7 @@ std::optional<ArrayBufferContents> ArrayBufferContents::fromSpan(std::span<const
     if (!buffer)
         return std::nullopt;
 
-    memcpy(buffer, data.data(), data.size_bytes());
+    memoryCopy(buffer, data.data(), data.size_bytes());
 
     return ArrayBufferContents { buffer, data.size_bytes(), std::nullopt, ArrayBuffer::primitiveGigacageDestructor() };
 }

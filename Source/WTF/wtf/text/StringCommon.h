@@ -1483,23 +1483,7 @@ ALWAYS_INLINE void copyElements(std::span<ElementType> destinationSpan, std::spa
 {
     ASSERT(!spansOverlap(destinationSpan, sourceSpan));
     RELEASE_ASSERT(destinationSpan.size() >= sourceSpan.size());
-    auto* __restrict destination = destinationSpan.data();
-    auto* __restrict source = sourceSpan.data();
-    if (sourceSpan.size() == 1) {
-        *destination = *source;
-        return;
-    }
-
-    // memcpy cannot inline itself for a count it does not know, and copies short enough to pass
-    // through a few registers are common enough here to be worth keeping out of libc.
-    constexpr size_t maxInlineCopySize = 32;
-    size_t count = sourceSpan.size_bytes();
-    if (isInRange<size_t>(count, 2, maxInlineCopySize)) {
-        copySmallMemory<2, maxInlineCopySize>(reinterpret_cast<uint8_t*>(destination), reinterpret_cast<const uint8_t*>(source), count);
-        return;
-    }
-    if (count)
-        std::memcpy(destination, source, count); // NOLINT
+    memoryCopy(destinationSpan.data(), sourceSpan.data(), sourceSpan.size_bytes());
 }
 
 ALWAYS_INLINE void widen4Elements(uint16_t* destination, const uint8_t* source)

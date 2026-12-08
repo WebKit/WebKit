@@ -594,7 +594,7 @@ private:
 
         WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
         size_t copySize = std::min(toSize, maxSafeCopySize);
-        std::memcpy(to, from, copySize);
+        memoryCopy(to, from, copySize);
         free(from);
         return to;
         WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
