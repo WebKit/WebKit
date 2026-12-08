@@ -32,14 +32,14 @@
 NS_HEADER_AUDIT_BEGIN(nullability, sendability)
 
 /*! @enum _WKViewportFitEdge
- @abstract How the page's content relates to the safe area at one edge of the viewport.
+ @abstract How the page's content relates to the safe area at one edge of the viewport. The page can
+ specify a value for every edge with viewport-fit, and for this edge in particular with its own key,
+ e.g. viewport-fit-top. Of these, the value that comes last applies.
  @constant _WKViewportFitEdgeContain The page lays out within the safe area at this edge. This is
- the case when the page specifies auto or contain for this edge in particular, e.g. with
- viewport-fit-top=contain, or specifies no value for this edge and does not specify
- viewport-fit=cover.
+ the case when the value that applies is auto or contain, or when the page specifies no value.
  @constant _WKViewportFitEdgeImplicitCover The page extends underneath the safe area at this
  edge because it specified viewport-fit=cover, without specifying a value for this edge in
- particular.
+ particular after it.
  @constant _WKViewportFitEdgeExplicitCover The page extends underneath the safe area at this
  edge because it asked for this edge specifically, e.g. with viewport-fit-top=cover.
  */

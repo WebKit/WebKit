@@ -1,0 +1,27 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ useFlexibleViewport=true PerEdgeViewportFitEnabled=true ] -->
+<html>
+<head>
+<meta name="viewport" content="initial-scale=1, width=device-width, viewport-fit-top=contain, viewport-fit=cover">
+<script src="../../../resources/js-test.js"></script>
+<script src="../../../resources/ui-helper.js"></script>
+<script src="resources/viewport-fit-per-edge.js"></script>
+<script>
+jsTestIsAsync = true;
+
+addEventListener("load", async () => {
+    description("Tests that the viewport-fit keys apply in order, so that viewport-fit overrides the keys for individual edges that come before it, but not those that come after it.");
+
+    await setSafeAreaInsets();
+    await shouldBeWithinSafeAreaAt([]);
+    await setViewport("initial-scale=1, width=device-width, viewport-fit-left=contain, viewport-fit=cover, viewport-fit-right=contain");
+    await shouldBeWithinSafeAreaAt(["right"]);
+    await setViewport("initial-scale=1, width=device-width, viewport-fit-bottom=cover, viewport-fit=contain");
+    await shouldBeWithinSafeAreaAt(["top", "right", "bottom", "left"]);
+
+    finishJSTest();
+});
+</script>
+</head>
+<body>
+</body>
+</html>

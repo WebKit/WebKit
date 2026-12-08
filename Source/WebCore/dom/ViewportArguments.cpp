@@ -417,9 +417,14 @@ void setViewportFeature(ViewportArguments& arguments, StringView key, StringView
 #endif
     else if (equalLettersIgnoringASCIICase(key, "shrink-to-fit"_s))
         arguments.shrinkToFit = findBooleanValue(key, value, internalErrorHandler);
-    else if (equalLettersIgnoringASCIICase(key, "viewport-fit"_s))
+    else if (equalLettersIgnoringASCIICase(key, "viewport-fit"_s)) {
         arguments.viewportFit = parseViewportFitValue(key, value, internalErrorHandler).value_or(ViewportFit::Auto);
-    else if (perEdgeViewportFitEnabled && equalLettersIgnoringASCIICase(key, "viewport-fit-top"_s))
+        // Keys apply in order, and viewport-fit sets every edge, so it overrides the value of any edge before it.
+        arguments.viewportFitTop = std::nullopt;
+        arguments.viewportFitLeft = std::nullopt;
+        arguments.viewportFitBottom = std::nullopt;
+        arguments.viewportFitRight = std::nullopt;
+    } else if (perEdgeViewportFitEnabled && equalLettersIgnoringASCIICase(key, "viewport-fit-top"_s))
         setEdgeViewportFit(arguments.viewportFitTop, key, value, internalErrorHandler);
     else if (perEdgeViewportFitEnabled && equalLettersIgnoringASCIICase(key, "viewport-fit-left"_s))
         setEdgeViewportFit(arguments.viewportFitLeft, key, value, internalErrorHandler);

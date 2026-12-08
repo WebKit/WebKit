@@ -163,6 +163,31 @@ struct ViewportFitEdgesTests {
     }
 
     @Test
+    func viewportFitOverridesEarlierPerEdgeViewportFit() async throws {
+        enablePerEdgeViewportFit()
+        try await load(viewport: "width=device-width, viewport-fit-top=contain, viewport-fit=cover")
+
+        #expect(fits(webView._viewportFitEdges) == Array(repeating: .implicitCover, count: 4))
+    }
+
+    @Test(arguments: ["contain", "auto", "invalid"])
+    func viewportFitOverridesEarlierPerEdgeViewportFitCover(value: String) async throws {
+        enablePerEdgeViewportFit()
+        try await load(viewport: "width=device-width, viewport-fit-top=cover, viewport-fit=\(value)")
+
+        #expect(fits(webView._viewportFitEdges) == Array(repeating: .contain, count: 4))
+    }
+
+    @Test
+    func perEdgeViewportFitOverridesOnlyEarlierViewportFit() async throws {
+        enablePerEdgeViewportFit()
+        try await load(viewport: "width=device-width, viewport-fit-top=contain, viewport-fit=cover, viewport-fit-bottom=contain")
+
+        let expected: [_WKViewportFitEdge] = [.implicitCover, .implicitCover, .contain, .implicitCover]
+        #expect(fits(webView._viewportFitEdges) == expected)
+    }
+
+    @Test
     func overriddenViewportArgumentsCanSpecifyPerEdgeViewportFit() async throws {
         enablePerEdgeViewportFit()
         try await load(viewport: "width=device-width")
