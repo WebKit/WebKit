@@ -1,4 +1,158 @@
+// Low-level headers that do not depend on libpas. They are the only bmalloc headers WTF needs,
+// so importers of WTF only have to build this small module instead of all of bmalloc and libpas.
+// Headers listed here must only include other headers listed here; everything else belongs to
+// bmalloc_Private below, which picks up new headers automatically. The _Private suffix lets Clang
+// find that module through this directory.
 module bmalloc [system] {
+    config_macros OS_UNFAIR_LOCK_INLINE
+
+    explicit module Algorithm {
+        header "Algorithm.h"
+        export *
+    }
+
+    explicit module AllocationCounts {
+        header "AllocationCounts.h"
+        export *
+    }
+
+    explicit module BAssert {
+        header "BAssert.h"
+        export *
+    }
+
+    explicit module BCompiler {
+        header "BCompiler.h"
+        export *
+    }
+
+    explicit module BExport {
+        header "BExport.h"
+        export *
+    }
+
+    explicit module BInline {
+        header "BInline.h"
+        export *
+    }
+
+    explicit module BPlatform {
+        header "BPlatform.h"
+        export *
+    }
+
+    explicit module BSyscall {
+        header "BSyscall.h"
+        export *
+    }
+
+    explicit module BVMTags {
+        header "BVMTags.h"
+        export *
+    }
+
+    explicit module CompactAllocationMode {
+        header "CompactAllocationMode.h"
+        export *
+    }
+
+    explicit module CryptoRandom {
+        header "CryptoRandom.h"
+        export *
+    }
+
+    explicit module Environment {
+        header "Environment.h"
+        export *
+    }
+
+    explicit module FailureAction {
+        header "FailureAction.h"
+        export *
+    }
+
+    explicit module Gigacage {
+        header "Gigacage.h"
+        export *
+    }
+
+    explicit module GigacageConfig {
+        header "GigacageConfig.h"
+        export *
+    }
+
+    explicit module GigacageKind {
+        header "GigacageKind.h"
+        export *
+    }
+
+    explicit module HeapKind {
+        header "HeapKind.h"
+        export *
+    }
+
+    explicit module Logging {
+        header "Logging.h"
+        export *
+    }
+
+    explicit module Map {
+        header "Map.h"
+        export *
+    }
+
+    explicit module Mutex {
+        header "Mutex.h"
+        export *
+    }
+
+    explicit module Sizes {
+        header "Sizes.h"
+        export *
+    }
+
+    explicit module StaticPerProcess {
+        header "StaticPerProcess.h"
+        export *
+    }
+
+    explicit module SystemHeap {
+        header "SystemHeap.h"
+        export *
+    }
+
+    explicit module TZoneHeap {
+        header "TZoneHeap.h"
+        export *
+    }
+
+    explicit module TZoneHeapInlines {
+        header "TZoneHeapInlines.h"
+        export *
+    }
+
+    explicit module TZoneLog {
+        header "TZoneLog.h"
+        export *
+    }
+
+    explicit module VMAllocate {
+        header "VMAllocate.h"
+        export *
+    }
+
+    explicit module Vector {
+        header "Vector.h"
+        export *
+    }
+
+    explicit module pas_platform {
+        header "pas_platform.h"
+        export *
+    }
+}
+
+module bmalloc_Private [system] {
     config_macros OS_UNFAIR_LOCK_INLINE
 
     explicit module pas_simple_free_heap_declarations_def {
