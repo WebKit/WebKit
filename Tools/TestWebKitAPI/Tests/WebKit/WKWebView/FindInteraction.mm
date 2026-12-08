@@ -281,6 +281,8 @@ TEST_P(FindInteraction, DecorateShowsOverlay)
 
 TEST_P(FindInteraction, SingleFrameDimsPageAndRingsMatches)
 {
+    RetainPtr configuration { adoptNS([WKWebViewConfiguration new]) };
+    setFindOverlayInUIProcessEnabled(configuration, false);
     // More than 20 matches make drawRect() shrink wrap only the rects near the dirty rect. The cluster crosses a tile edge, and
     // #endsAtTileEdge ends at one.
     FindTestPage page { FindTestFixtures::singleFrame("<meta name='viewport' content='width=device-width, initial-scale=1'>"
@@ -293,7 +295,7 @@ TEST_P(FindInteraction, SingleFrameDimsPageAndRingsMatches)
         "<p id='cluster' style='left: 200px; top: 300px; line-height: 21px'>hellohellohellohellohellohello<br>hello<br>hellohello</p>"
         "<p id='endsAtTileEdge' style='left: 600px; top: 488px'>hello</p>"
         "<p style='left: 40px; top: 2000px; width: 720px'>hello hello hello hello hello hello hello hello hello hello hello hello "
-        "hello hello hello hello hello hello hello hello hello hello hello hello</p>"_s), GetParam() };
+        "hello hello hello hello hello hello hello hello hello hello hello hello</p>"_s), GetParam(), configuration };
     RetainPtr webView { page.webView() };
     FindInteractionTester find { webView };
 
@@ -405,7 +407,9 @@ TEST_P(FindInteraction, SingleFrameDimsPageAndRingsMatches)
 
 TEST_P(FindInteraction, WebProcessOverlayDrawsHighlightedMatch)
 {
-    FindTestPage page { FindTestFixtures::singleFrame(FindTestFixtures::wrappedMatchPage()), GetParam() };
+    RetainPtr configuration { adoptNS([WKWebViewConfiguration new]) };
+    setFindOverlayInUIProcessEnabled(configuration, false);
+    FindTestPage page { FindTestFixtures::singleFrame(FindTestFixtures::wrappedMatchPage()), GetParam(), configuration };
     RetainPtr webView { page.webView() };
     FindInteractionTester find { webView };
 
@@ -1260,7 +1264,8 @@ struct FindOverlayPageOptions {
     CGFloat deviceScale { 0 };
     bool acceleratedDrawing { true };
     bool siteIsolationSharedProcess { true };
-    bool findOverlayInUIProcess { true };
+    // std::nullopt leaves FindOverlayInUIProcessEnabled and AlwaysUseFindOverlayInUIProcess at their defaults.
+    std::optional<bool> findOverlayInUIProcess { true };
     bool editable { false };
     bool withInternals { false };
     bool unifiedPDF { false };
@@ -1829,19 +1834,21 @@ protected:
             RetainPtr<WKWebViewConfiguration> configuration;
             if (options.withInternals)
                 configuration = configurationWithInternals();
-            if (isReference == IsReference::No) {
+            if (isReference == IsReference::No && options.findOverlayInUIProcess) {
                 if (!configuration)
                     configuration = adoptNS([WKWebViewConfiguration new]);
-                setFindOverlayInUIProcessEnabled(configuration, options.findOverlayInUIProcess);
+                setFindOverlayInUIProcessEnabled(configuration, *options.findOverlayInUIProcess);
             }
 #if ENABLE(UNIFIED_PDF)
             if (options.unifiedPDF) {
                 configuration = configurationForWebViewTestingUnifiedPDF();
-                if (isReference == IsReference::No)
-                    setFindOverlayInUIProcessEnabled(configuration, options.findOverlayInUIProcess);
+                if (isReference == IsReference::No && options.findOverlayInUIProcess)
+                    setFindOverlayInUIProcessEnabled(configuration, *options.findOverlayInUIProcess);
             }
 #endif
             configuration = configurationForLayerTreeComposite(WTF::move(configuration));
+            if (isReference == IsReference::Yes)
+                setFeatureEnabled(configuration, @"FindOverlayInUIProcessEnabled", false);
             if (!options.acceleratedDrawing)
                 [[configuration preferences] _setAcceleratedDrawingEnabled:NO];
             if (!options.siteIsolationSharedProcess)
@@ -2285,7 +2292,7 @@ TEST_P(FindInteractionOverlayWithSiteIsolation, UncompositedChildFrameMatchDimsP
         SCOPED_TRACE(iframeAttributes.characters());
         auto root { FindTestFixtures::mainAndChildFrame("nothing"_s, "hello"_s) };
         root.children[0].iframeAttributes = iframeAttributes;
-        PagePair pages { root, GetParam(), { .findOverlayInUIProcess = GetParam() == SiteIsolation::On } };
+        PagePair pages { root, GetParam(), { .findOverlayInUIProcess = std::nullopt } };
         pages.expectFramesHaveOwnProcessWithSiteIsolation(GetParam(), { { 0 } });
         pages.beginFindSessionAndDecorateEveryMatch(@"hello", 2);
 
@@ -3906,6 +3913,25 @@ TEST_P(FindInteractionOverlayWithSiteIsolation, FirstFindFadesInWithHighlightedM
     EXPECT_TRUE(statistics.textIndicatorWasPaintedAtFadeIn) << statistics.receivedTextIndicatorCount << " text indicators received, " << statistics.textIndicatorPaintCount << " painted, " << (statistics.visibleTilesWerePaintedAtFadeIn ? "visible tiles painted" : "visible tiles not painted") << " at the fade in";
 }
 
+TEST_P(FindInteractionOverlay, DefaultConfigurationUsesUIProcessOverlayOnlyWithSiteIsolation)
+{
+    PagePair pages { FindTestFixtures::mainAndChildFrame("hello"_s, "hello"_s), GetParam(), { .findOverlayInUIProcess = std::nullopt } };
+    RetainPtr webView { pages.testedWebView() };
+    pages.expectFramesHaveOwnProcessWithSiteIsolation(GetParam(), { { 0 } });
+    pages.beginFindSessionAndDecorateEveryMatch(@"hello", 4);
+
+    pages.expectMatchesReference({ background("main frame"_s, mainDimPoint) });
+    if (GetParam() == SiteIsolation::On) {
+        EXPECT_TRUE(Util::waitFor([&] {
+            return [[webView _findMatchRectsByFrameForTesting] count] == 2;
+        }));
+    } else {
+        [webView waitForNextPresentationUpdate];
+        EXPECT_EQ([[webView _findMatchRectsByFrameForTesting] count], 0u);
+    }
+    EXPECT_EQ(findOverlayLayerStates(webView).size(), GetParam() == SiteIsolation::On ? 1u : 0u);
+}
+
 class FindControllerOverlay : public FindInteractionOverlay {
 protected:
     class PagePairFindTester {
@@ -4518,6 +4544,27 @@ TEST_P(FindControllerOverlayWithSiteIsolation, FindAfterHideFindUIShowsFindIndic
     EXPECT_TRUE(Util::waitFor([&] {
         return findControllerTextIndicatorLayerCount(webView) == 1;
     })) << "the find indicator did not come back";
+}
+
+TEST_P(FindControllerOverlay, DefaultConfigurationUsesUIProcessOverlayOnlyWithSiteIsolation)
+{
+    PagePair pages { FindTestFixtures::mainAndChildFrame("hello"_s, "hello"_s), GetParam(), { .findOverlayInUIProcess = std::nullopt } };
+    RetainPtr webView { pages.testedWebView() };
+    pages.expectFramesHaveOwnProcessWithSiteIsolation(GetParam(), { { 0 } });
+    pages.captureBeforeFind();
+    PagePairFindTester find { pages };
+    EXPECT_EQ(find.findString(@"hello"), 4u);
+
+    pages.expectMatchesReferenceAfterFind({ background("main frame"_s, mainDimPoint) });
+    if (GetParam() == SiteIsolation::On) {
+        EXPECT_TRUE(Util::waitFor([&] {
+            return [[webView _findMatchRectsByFrameForTesting] count] == 2;
+        }));
+    } else {
+        [webView waitForNextPresentationUpdate];
+        EXPECT_EQ([[webView _findMatchRectsByFrameForTesting] count], 0u);
+    }
+    EXPECT_EQ(findOverlayLayerStates(webView).size(), GetParam() == SiteIsolation::On ? 1u : 0u);
 }
 
 } // namespace TestWebKitAPI

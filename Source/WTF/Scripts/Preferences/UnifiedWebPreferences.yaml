@@ -2710,8 +2710,9 @@ FindOverlayInUIProcessEnabled:
   humanReadableDescription: "Draw the find-in-page overlay in the UI process for views with site isolation"
   condition: PLATFORM(COCOA)
   defaultValue:
-    "PLATFORM(MAC)": true
-    default: false
+    "PLATFORM(WATCHOS)": false
+    "PLATFORM(APPLETV)": false
+    default: true
 
 FixedFontFamily:
   type: String
