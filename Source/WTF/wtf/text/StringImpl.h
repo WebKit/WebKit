@@ -102,34 +102,34 @@ struct StringStats {
     WTF_DEPRECATED_MAKE_STRUCT_FAST_ALLOCATED(StringStats);
     void add8BitString(unsigned length, bool isSubString = false)
     {
-        m_totalNumberStrings.exchangeAdd<MemoryOrder::Relaxed>(1);
-        m_number8BitStrings.exchangeAdd<MemoryOrder::Relaxed>(1);
+        ++m_totalNumberStrings;
+        ++m_number8BitStrings;
         if (!isSubString)
-            m_total8BitData.exchangeAdd<MemoryOrder::Relaxed>(length);
+            m_total8BitData += length;
     }
 
     void add16BitString(unsigned length, bool isSubString = false)
     {
-        m_totalNumberStrings.exchangeAdd<MemoryOrder::Relaxed>(1);
-        m_number16BitStrings.exchangeAdd<MemoryOrder::Relaxed>(1);
+        ++m_totalNumberStrings;
+        ++m_number16BitStrings;
         if (!isSubString)
-            m_total16BitData.exchangeAdd<MemoryOrder::Relaxed>(length);
+            m_total16BitData += length;
     }
 
     void removeString(StringImpl&);
     void printStats();
 
     static constexpr unsigned s_printStringStatsFrequency = 5000;
-    static Atomic<unsigned> s_stringRemovesTillPrintStats;
+    static std::atomic<unsigned> s_stringRemovesTillPrintStats;
 
-    Atomic<unsigned> m_refCalls;
-    Atomic<unsigned> m_derefCalls;
+    std::atomic<unsigned> m_refCalls;
+    std::atomic<unsigned> m_derefCalls;
 
-    Atomic<unsigned> m_totalNumberStrings;
-    Atomic<unsigned> m_number8BitStrings;
-    Atomic<unsigned> m_number16BitStrings;
-    Atomic<unsigned long long> m_total8BitData;
-    Atomic<unsigned long long> m_total16BitData;
+    std::atomic<unsigned> m_totalNumberStrings;
+    std::atomic<unsigned> m_number8BitStrings;
+    std::atomic<unsigned> m_number16BitStrings;
+    std::atomic<unsigned long long> m_total8BitData;
+    std::atomic<unsigned long long> m_total16BitData;
 };
 
 #define STRING_STATS_ADD_8BIT_STRING(length) StringImpl::stringStats().add8BitString(length)
@@ -137,8 +137,8 @@ struct StringStats {
 #define STRING_STATS_ADD_16BIT_STRING(length) StringImpl::stringStats().add16BitString(length)
 #define STRING_STATS_ADD_16BIT_STRING2(length, isSubString) StringImpl::stringStats().add16BitString(length, isSubString)
 #define STRING_STATS_REMOVE_STRING(string) StringImpl::stringStats().removeString(string)
-#define STRING_STATS_REF_STRING(string) StringImpl::stringStats().m_refCalls.exchangeAdd<MemoryOrder::Relaxed>(1);
-#define STRING_STATS_DEREF_STRING(string) StringImpl::stringStats().m_derefCalls.exchangeAdd<MemoryOrder::Relaxed>(1);
+#define STRING_STATS_REF_STRING(string) ++StringImpl::stringStats().m_refCalls;
+#define STRING_STATS_DEREF_STRING(string) ++StringImpl::stringStats().m_derefCalls;
 
 #else
 
@@ -153,80 +153,12 @@ struct StringStats {
 
 #endif
 
-class STRING_IMPL_ALIGNMENT StringImplShape {
+class STRING_IMPL_ALIGNMENT StringImplShape  {
     WTF_MAKE_NONCOPYABLE(StringImplShape);
 public:
     static constexpr unsigned MaxLength = std::numeric_limits<int32_t>::max();
 
 protected:
-    enum BufferOwnership { BufferInternal, BufferOwned, BufferSubstring, BufferExternal };
-
-    // The bottom 6 bits in the hash are flags, but reserve 8 bits since StringHash only has 24 bits anyway.
-    static constexpr const unsigned s_flagCount = 8;
-    static constexpr const unsigned s_flagMask = (1u << s_flagCount) - 1;
-    static_assert(s_flagCount <= StringHasher::flagCount, "StringHasher reserves enough bits for StringImpl flags");
-    static constexpr const unsigned s_flagStringKindCount = 4;
-
-    static constexpr const unsigned s_hashZeroValue = 0;
-    static constexpr const unsigned s_hashFlagStringKindIsAtom = 1u << (s_flagStringKindCount);
-    static constexpr const unsigned s_hashFlagStringKindIsSymbol = 1u << (s_flagStringKindCount + 1);
-    static constexpr const unsigned s_hashMaskStringKind = s_hashFlagStringKindIsAtom | s_hashFlagStringKindIsSymbol;
-    static constexpr const unsigned s_hashFlagDidReportCost = 1u << 3;
-    static constexpr const unsigned s_hashFlag8BitBuffer = 1u << 2;
-    static constexpr const unsigned s_hashMaskBufferOwnership = (1u << 0) | (1u << 1);
-
-    // The bottom bit in the ref count indicates a static (immortal) string.
-    static constexpr uint32_t s_refCountFlagIsStaticString = 0x1;
-    static constexpr uint32_t s_refCountIncrement = 0x2; // This allows us to ref / deref without disturbing the static string flag.
-
-    enum StringKind {
-        StringNormal = 0u, // non-symbol, non-atomic
-        StringAtom = s_hashFlagStringKindIsAtom, // non-symbol, atomic
-        StringSymbol = s_hashFlagStringKindIsSymbol, // symbol, non-atomic
-    };
-
-    struct State {
-        constexpr State() = default;
-        constexpr State(uint32_t refCount, uint32_t hashAndFlags)
-#if CPU(BIG_ENDIAN)
-            : refCount(refCount)
-            , hashAndFlags(hashAndFlags)
-#else
-            : hashAndFlags(hashAndFlags)
-            , refCount(refCount)
-#endif
-        {
-        }
-
-        constexpr uint64_t bits() const { return std::bit_cast<uint64_t>(*this); }
-        static constexpr State fromBits(uint64_t bits) { return std::bit_cast<State>(bits); }
-
-        constexpr bool isStatic() const { return refCount & s_refCountFlagIsStaticString; }
-        constexpr uint32_t refCountValue() const { return refCount / s_refCountIncrement; }
-        constexpr bool hasOneRef() const { return refCount == s_refCountIncrement; }
-        constexpr bool hasAtLeastOneRef() const { return refCount; }
-
-        constexpr bool is8Bit() const { return hashAndFlags & s_hashFlag8BitBuffer; }
-        constexpr bool isSymbol() const { return hashAndFlags & s_hashFlagStringKindIsSymbol; }
-        constexpr bool isAtom() const { return hashAndFlags & s_hashFlagStringKindIsAtom; }
-        constexpr bool didReportCost() const { return hashAndFlags & s_hashFlagDidReportCost; }
-        constexpr BufferOwnership bufferOwnership() const { return static_cast<BufferOwnership>(hashAndFlags & s_hashMaskBufferOwnership); }
-        constexpr unsigned rawHash() const { return hashAndFlags >> s_flagCount; }
-        constexpr bool hasHash() const { return !!rawHash(); }
-
-        friend bool operator==(const State&, const State&) = default;
-
-#if CPU(BIG_ENDIAN)
-        uint32_t refCount { 0 };
-        uint32_t hashAndFlags { 0 };
-#else
-        uint32_t hashAndFlags { 0 };
-        uint32_t refCount { 0 };
-#endif
-    };
-    static_assert(sizeof(State) == sizeof(uint64_t));
-    static_assert(std::is_standard_layout_v<State>);
-
     StringImplShape(uint32_t refCount, std::span<const Latin1Character>, unsigned hashAndFlags);
     StringImplShape(uint32_t refCount, std::span<const char16_t>, unsigned hashAndFlags);
 
@@ -234,7 +166,8 @@ protected:
     constexpr StringImplShape(uint32_t refCount, ASCIILiteral, unsigned hashAndFlags, ConstructWithConstExprTag);
     template<unsigned characterCount> constexpr StringImplShape(uint32_t refCount, unsigned length, const char16_t (&characters)[characterCount], unsigned hashAndFlags, ConstructWithConstExprTag);
 
-    mutable Atomic<uint64_t> m_state;
+    std::atomic<uint32_t> m_refCount;
+    unsigned m_length;
     union {
         const Latin1Character* m_data8;
         const char16_t* m_data16;
@@ -243,7 +176,7 @@ protected:
         const char* m_data8Char;
         const char16_t* m_data16Char;
     };
-    unsigned m_length;
+    mutable unsigned m_hashAndFlags;
 };
 
 // FIXME: Use of StringImpl and const is rather confused.
@@ -288,23 +221,37 @@ class StringImpl : private StringImplShape, public NoVirtualDestructorBase {
     friend WTF_EXPORT_PRIVATE bool equal(const StringImpl&, const StringImpl&);
 
 public:
-    using StringImplShape::BufferOwnership;
-    using enum StringImplShape::BufferOwnership;
+    enum BufferOwnership { BufferInternal, BufferOwned, BufferSubstring, BufferExternal };
 
     // Prefer using isValidLength over MaxLength when the character type is known.
     template<typename> static constexpr bool isValidLength(size_t);
 
-    using StringImplShape::MaxLength;
-    using StringImplShape::s_flagCount;
+    static constexpr unsigned MaxLength = StringImplShape::MaxLength;
 
-    using StringImplShape::StringKind;
-    using enum StringImplShape::StringKind;
-
-    using StringImplShape::State;
+    // The bottom 6 bits in the hash are flags, but reserve 8 bits since StringHash only has 24 bits anyway.
+    static constexpr const unsigned s_flagCount = 8;
 
 private:
-    static constexpr uint64_t s_refCountIncrementBits = State(s_refCountIncrement, 0).bits();
+    static constexpr const unsigned s_flagMask = (1u << s_flagCount) - 1;
+    static_assert(s_flagCount <= StringHasher::flagCount, "StringHasher reserves enough bits for StringImpl flags");
+    static constexpr const unsigned s_flagStringKindCount = 4;
 
+    static constexpr const unsigned s_hashZeroValue = 0;
+    static constexpr const unsigned s_hashFlagStringKindIsAtom = 1u << (s_flagStringKindCount);
+    static constexpr const unsigned s_hashFlagStringKindIsSymbol = 1u << (s_flagStringKindCount + 1);
+    static constexpr const unsigned s_hashMaskStringKind = s_hashFlagStringKindIsAtom | s_hashFlagStringKindIsSymbol;
+    static constexpr const unsigned s_hashFlagDidReportCost = 1u << 3;
+    static constexpr const unsigned s_hashFlag8BitBuffer = 1u << 2;
+    static constexpr const unsigned s_hashMaskBufferOwnership = (1u << 0) | (1u << 1);
+
+public:
+    enum StringKind {
+        StringNormal = 0u, // non-symbol, non-atomic
+        StringAtom = s_hashFlagStringKindIsAtom, // non-symbol, atomic
+        StringSymbol = s_hashFlagStringKindIsSymbol, // symbol, non-atomic
+    };
+
+private:
     // Create a normal 8-bit string with internal storage (BufferInternal).
     enum Force8Bit { Force8BitConstructor };
     StringImpl(unsigned length, Force8Bit);
@@ -316,8 +263,8 @@ private:
     template<typename Malloc> explicit StringImpl(MallocSpan<Latin1Character, Malloc>);
     template<typename Malloc> explicit StringImpl(MallocSpan<char16_t, Malloc>);
     enum ConstructWithoutCopyingTag { ConstructWithoutCopying };
-    StringImpl(std::span<const char16_t>, ConstructWithoutCopyingTag, BufferOwnership = BufferInternal);
-    StringImpl(std::span<const Latin1Character>, ConstructWithoutCopyingTag, BufferOwnership = BufferInternal);
+    StringImpl(std::span<const char16_t>, ConstructWithoutCopyingTag);
+    StringImpl(std::span<const Latin1Character>, ConstructWithoutCopyingTag);
 
     // Used to create new strings that are a substring of an existing StringImpl (BufferSubstring).
     StringImpl(std::span<const Latin1Character>, Ref<StringImpl>&&);
@@ -423,15 +370,12 @@ public:
     static std::expected<Ref<StringImpl>, UTF8ConversionError> tryReallocate(Ref<StringImpl>&& originalString, unsigned length, Latin1Character*& data);
     static std::expected<Ref<StringImpl>, UTF8ConversionError> tryReallocate(Ref<StringImpl>&& originalString, unsigned length, char16_t*& data);
 
-    static constexpr unsigned stateOffset() { return OBJECT_OFFSETOF(StringImpl, m_state); }
+    static constexpr unsigned flagsOffset() { return OBJECT_OFFSETOF(StringImpl, m_hashAndFlags); }
     static constexpr unsigned flagIs8Bit() { return s_hashFlag8BitBuffer; }
     static constexpr unsigned flagIsAtom() { return s_hashFlagStringKindIsAtom; }
     static constexpr unsigned flagIsSymbol() { return s_hashFlagStringKindIsSymbol; }
     static constexpr unsigned maskStringKind() { return s_hashMaskStringKind; }
     static constexpr unsigned dataOffset() { return OBJECT_OFFSETOF(StringImpl, m_data8); }
-
-    template<MemoryOrder order = MemoryOrder::SeqCst>
-    ALWAYS_INLINE State state() const { return State::fromBits(m_state.load<order>()); }
 
     template<IsStringStorageCharacter CharacterType, size_t inlineCapacity, typename OverflowHandler, size_t minCapacity, typename Malloc>
     static Ref<StringImpl> adopt(Vector<CharacterType, inlineCapacity, OverflowHandler, minCapacity, Malloc>&&);
@@ -443,7 +387,7 @@ public:
     static constexpr ptrdiff_t lengthMemoryOffset() { return OBJECT_OFFSETOF(StringImpl, m_length); }
     bool isEmpty() const { return !m_length; }
 
-    bool is8Bit() const { return state<MemoryOrder::Relaxed>().is8Bit(); }
+    bool is8Bit() const { return immutableFlags() & s_hashFlag8BitBuffer; }
     ALWAYS_INLINE std::span<const Latin1Character> span8() const LIFETIME_BOUND { ASSERT_WITH_SECURITY_IMPLICATION(is8Bit()); return unsafeMakeSpan(m_data8, length()); }
     ALWAYS_INLINE std::span<const char16_t> span16() const LIFETIME_BOUND { ASSERT_WITH_SECURITY_IMPLICATION(!is8Bit() || isEmpty()); return unsafeMakeSpan(m_data16, length()); }
 
@@ -454,8 +398,8 @@ public:
 
     NODELETE WTF_EXPORT_PRIVATE size_t sizeInBytes() const;
 
-    bool isSymbol() const { return state<MemoryOrder::Relaxed>().isSymbol(); }
-    bool isAtom() const { return state<MemoryOrder::Relaxed>().isAtom(); }
+    bool isSymbol() const { return immutableFlags() & s_hashFlagStringKindIsSymbol; }
+    bool isAtom() const { return mutableFlags() & s_hashFlagStringKindIsAtom; }
     void setIsAtom(bool);
     
     bool isExternal() const { return bufferOwnership() == BufferExternal; }
@@ -467,12 +411,15 @@ private:
     // in the low bits because it makes them slightly more efficient to access.
     // So, we shift left and right when setting and getting our hash code.
     void setHash(unsigned) const;
-    void initializeHashAndIsAtom(unsigned);
-    void makeStatic();
 
-    unsigned rawHash() const { return state<MemoryOrder::Relaxed>().rawHash(); }
+    unsigned rawHash() const { return mutableFlags() >> s_flagCount; }
 
-    // Sets mutable bits and returns the previous hashAndFlags.
+    // The hash, isAtom and didReportCost bits may be mutated concurrently, so they are accessed atomically.
+    // The other bits never change after construction and are read without synchronization so that the
+    // compiler can still combine and hoist these loads.
+    SUPPRESS_TSAN unsigned immutableFlags() const { return m_hashAndFlags; }
+    unsigned mutableFlags() const { return atomicLoad<MemoryOrder::Relaxed>(&m_hashAndFlags); }
+    // Sets mutable bits and returns the previous flags.
     unsigned setMutableFlags(unsigned) const;
 
 public:
@@ -491,26 +438,26 @@ public:
     unsigned symbolAwareHash() const;
     unsigned existingSymbolAwareHash() const;
 
-    bool isStatic() const { return state<MemoryOrder::Relaxed>().isStatic(); }
+    SUPPRESS_TSAN bool isStatic() const { return m_refCount.load(std::memory_order_relaxed) & s_refCountFlagIsStaticString; }
 
     // Relaxed, so only suitable for heuristics. To decide whether the caller owns the string exclusively, use hasOneRef()
     // (see there about atoms).
-    uint32_t refCount() const { return state<MemoryOrder::Relaxed>().refCountValue(); }
+    uint32_t refCount() const { return m_refCount.load(std::memory_order_relaxed) / s_refCountIncrement; }
 
     // Acquire, pairing with the release decrement in deref(): if other threads accessed the string and then dropped
     // their references, those accesses happen before whatever the caller does next with the string it now owns
-    // exclusively, such as mutating it in place (StringBuilder) or reallocating it.
+    // exclusively, such as writing its flags, mutating it in place (StringBuilder) or reallocating it.
     // An atom is never owned exclusively, even with a single reference: any thread can get a new reference to it by
     // atomizing the same characters through the atom string table. Check isAtom() too before mutating or reallocating.
-    bool hasOneRef() const { return state<MemoryOrder::Acquire>().hasOneRef(); }
-    bool hasAtLeastOneRef() const { return state<MemoryOrder::Relaxed>().hasAtLeastOneRef(); } // For assertions.
+    bool hasOneRef() const { return m_refCount.load(std::memory_order_acquire) == s_refCountIncrement; }
+    bool hasAtLeastOneRef() const { return m_refCount.load(std::memory_order_relaxed); } // For assertions.
 
     void ref();
     void deref();
 
     // For the atom string table, which holds raw pointers to atoms and so can find one whose last reference was just
     // dropped on another thread. Takes a reference unless that happened, in which case the string is being destroyed.
-    NODELETE bool tryRef();
+    bool tryRef();
 
     class StaticStringImpl : private StringImplShape {
         WTF_MAKE_NONCOPYABLE(StaticStringImpl);
@@ -528,7 +475,7 @@ public:
         //    We also know that a StringImpl never changes from 8 bit to 16 bit because there
         //    is no way to set/clear the s_hashFlag8BitBuffer flag other than at construction.
         //
-        // 3. The hash and flags bits of m_state will not be mutated by different threads because:
+        // 3. m_hashAndFlags will not be mutated by different threads because:
         //
         //    a. StaticStringImpl's constructor sets the s_hashFlagDidReportCost flag to ensure
         //       that StringImpl::cost() returns early.
@@ -667,7 +614,7 @@ public:
     ALWAYS_INLINE static StringStats& stringStats() { return m_stringStats; }
 #endif
 
-    BufferOwnership bufferOwnership() const { return state<MemoryOrder::Relaxed>().bufferOwnership(); }
+    BufferOwnership bufferOwnership() const { return static_cast<BufferOwnership>(immutableFlags() & s_hashMaskBufferOwnership); }
 
     template<typename T> static constexpr size_t headerSize() { return tailOffset<T>(); }
     
@@ -714,6 +661,10 @@ private:
     Ref<StringImpl> convertToUppercaseWithoutLocaleUpconvert();
     Ref<StringImpl> convertToUppercaseWithoutLocale16Bit(std::span<const char16_t> source, unsigned failingIndex);
 
+    // The bottom bit in the ref count indicates a static (immortal) string.
+    static constexpr uint32_t s_refCountFlagIsStaticString = 0x1;
+    static constexpr uint32_t s_refCountIncrement = 0x2; // This allows us to ref / deref without disturbing the static string flag.
+
 #if STRING_STATS
     WTF_EXPORT_PRIVATE static StringStats m_stringStats;
 #endif
@@ -727,10 +678,6 @@ using StaticStringImpl = StringImpl::StaticStringImpl;
 static_assert(sizeof(StringImpl) == sizeof(StaticStringImpl));
 // Required for constant-initialized StaticStringImpls without exit-time destructors (e.g. operator""_si).
 static_assert(std::is_trivially_destructible_v<StaticStringImpl>);
-static_assert(std::atomic<uint64_t>::is_always_lock_free);
-static_assert(!(StringImpl::stateOffset() % alignof(uint64_t)));
-static_assert(!(StringImpl::flagIs8Bit() & 0x80000000u) && !(StringImpl::flagIsAtom() & 0x80000000u));
-static_assert(StringImpl::State(0x12345678u, 0x9ABCDEF0u).bits() == ((static_cast<uint64_t>(0x12345678u) << 32) | 0x9ABCDEF0u));
 
 template<> struct MarkableTraits<RefPtr<StringImpl>> {
     static bool isEmptyValue(const RefPtr<StringImpl>& string) { return !string; }
@@ -1016,33 +963,37 @@ SUPPRESS_NODELETE inline bool deprecatedIsNotSpaceOrNewline(char16_t character)
 }
 
 inline StringImplShape::StringImplShape(uint32_t refCount, std::span<const Latin1Character> data, unsigned hashAndFlags)
-    : m_state(State(refCount, hashAndFlags).bits())
-    , m_data8(data.data())
+    : m_refCount(refCount)
     , m_length(data.size())
+    , m_data8(data.data())
+    , m_hashAndFlags(hashAndFlags)
 {
     RELEASE_ASSERT(data.size() <= MaxLength);
 }
 
 inline StringImplShape::StringImplShape(uint32_t refCount, std::span<const char16_t> data, unsigned hashAndFlags)
-    : m_state(State(refCount, hashAndFlags).bits())
-    , m_data16(data.data())
+    : m_refCount(refCount)
     , m_length(data.size())
+    , m_data16(data.data())
+    , m_hashAndFlags(hashAndFlags)
 {
     RELEASE_ASSERT(data.size() <= MaxLength);
 }
 
 constexpr StringImplShape::StringImplShape(uint32_t refCount, ASCIILiteral literal, unsigned hashAndFlags, ConstructWithConstExprTag)
-    : m_state(State(refCount, hashAndFlags).bits())
-    , m_data8Char(literal.characters())
+    : m_refCount(refCount)
     , m_length(literal.length())
+    , m_data8Char(literal.characters())
+    , m_hashAndFlags(hashAndFlags)
 {
     RELEASE_ASSERT(m_length <= MaxLength);
 }
 
 template<unsigned characterCount> constexpr StringImplShape::StringImplShape(uint32_t refCount, unsigned length, const char16_t (&characters)[characterCount], unsigned hashAndFlags, ConstructWithConstExprTag)
-    : m_state(State(refCount, hashAndFlags).bits())
-    , m_data16Char(characters)
+    : m_refCount(refCount)
     , m_length(length)
+    , m_data16Char(characters)
+    , m_hashAndFlags(hashAndFlags)
 {
     RELEASE_ASSERT(length <= MaxLength);
 }
@@ -1132,8 +1083,8 @@ inline StringImpl::StringImpl(MallocSpan<Latin1Character, Malloc> characters)
     STRING_STATS_ADD_8BIT_STRING(m_length);
 }
 
-inline StringImpl::StringImpl(std::span<const char16_t> characters, ConstructWithoutCopyingTag, BufferOwnership ownership)
-    : StringImplShape(s_refCountIncrement, characters, s_hashZeroValue | StringNormal | ownership)
+inline StringImpl::StringImpl(std::span<const char16_t> characters, ConstructWithoutCopyingTag)
+    : StringImplShape(s_refCountIncrement, characters, s_hashZeroValue | StringNormal | BufferInternal)
 {
     ASSERT(m_data16);
     ASSERT(m_length);
@@ -1141,8 +1092,8 @@ inline StringImpl::StringImpl(std::span<const char16_t> characters, ConstructWit
     STRING_STATS_ADD_16BIT_STRING(m_length);
 }
 
-inline StringImpl::StringImpl(std::span<const Latin1Character> characters, ConstructWithoutCopyingTag, BufferOwnership ownership)
-    : StringImplShape(s_refCountIncrement, characters, s_hashFlag8BitBuffer | StringNormal | ownership)
+inline StringImpl::StringImpl(std::span<const Latin1Character> characters, ConstructWithoutCopyingTag)
+    : StringImplShape(s_refCountIncrement, characters, s_hashFlag8BitBuffer | StringNormal | BufferInternal)
 {
     ASSERT(m_data8);
     ASSERT(m_length);
@@ -1250,44 +1201,58 @@ inline Ref<StringImpl> StringImpl::adopt(Vector<CharacterType, inlineCapacity, O
 
 inline size_t StringImpl::cost() const
 {
-    auto currentState = state<MemoryOrder::Relaxed>();
     // For substrings, return the cost of the base string.
-    if (currentState.bufferOwnership() == BufferSubstring)
+    if (bufferOwnership() == BufferSubstring)
         return substringBuffer()->cost();
 
-    // Note: we must not alter the hash and flags in instances of StaticStringImpl.
+    // Note: we must not alter the m_hashAndFlags field in instances of StaticStringImpl.
     // We ensure this by pre-setting the s_hashFlagDidReportCost bit in all instances of
     // StaticStringImpl. As a result, StaticStringImpl instances will always return a cost of
-    // 0 here and avoid modifying m_state.
-    if (currentState.didReportCost())
+    // 0 here and avoid modifying m_hashAndFlags.
+    if (mutableFlags() & s_hashFlagDidReportCost)
         return 0;
 
     if (setMutableFlags(s_hashFlagDidReportCost) & s_hashFlagDidReportCost)
         return 0;
     size_t result = m_length;
-    if (!currentState.is8Bit())
+    if (!is8Bit())
         result <<= 1;
     return result;
 }
 
 inline size_t StringImpl::costDuringGC()
 {
-    auto currentState = state<MemoryOrder::Relaxed>();
-    if (currentState.isStatic())
+    if (isStatic())
         return 0;
 
-    if (currentState.bufferOwnership() == BufferSubstring)
-        return divideRoundedUp<size_t>(substringBuffer()->costDuringGC(), currentState.refCountValue());
+    if (bufferOwnership() == BufferSubstring)
+        return divideRoundedUp<size_t>(substringBuffer()->costDuringGC(), refCount());
 
     size_t result = m_length;
-    if (!currentState.is8Bit())
+    if (!is8Bit())
         result <<= 1;
-    return divideRoundedUp<size_t>(result, currentState.refCountValue());
+    return divideRoundedUp<size_t>(result, refCount());
 }
 
 ALWAYS_INLINE unsigned StringImpl::setMutableFlags(unsigned bits) const
 {
-    return State::fromBits(m_state.exchangeOr<MemoryOrder::Relaxed>(State(0, bits).bits())).hashAndFlags;
+    // An atomic read-modify-write is expensive (a full barrier on x86), and these bits are set on hot paths
+    // (hashing, atomization, JSString creation). If the caller holds the only reference, no other thread
+    // can be mutating m_hashAndFlags, so a plain load and store cannot lose an update. Threads that read
+    // the string without holding a ref (GC marking, concurrent JIT) never write these bits.
+    //
+    // An atom is the exception: another thread can get a new reference to it through the atom string table at
+    // any time. But the only bit that can still change on an atom is didReportCost, so at worst its cost is
+    // reported twice.
+    //
+    // hasOneRef() is an acquire load, so a thread that wrote the flags and then dropped its reference has its
+    // write visible to us before we read the flags. Otherwise our store could erase it.
+    if (hasOneRef()) {
+        unsigned oldFlags = mutableFlags();
+        atomicStore<MemoryOrder::Relaxed>(&m_hashAndFlags, oldFlags | bits);
+        return oldFlags;
+    }
+    return atomicExchangeOr<MemoryOrder::Relaxed>(&m_hashAndFlags, bits);
 }
 
 inline void StringImpl::setIsAtom(bool isAtom)
@@ -1297,7 +1262,7 @@ inline void StringImpl::setIsAtom(bool isAtom)
     if (isAtom)
         setMutableFlags(s_hashFlagStringKindIsAtom);
     else
-        m_state.exchangeAnd<MemoryOrder::Relaxed>(~State(0, s_hashFlagStringKindIsAtom).bits());
+        atomicExchangeAnd<MemoryOrder::Relaxed>(&m_hashAndFlags, ~s_hashFlagStringKindIsAtom);
 }
 
 inline void StringImpl::setHash(unsigned hash) const
@@ -1320,42 +1285,6 @@ inline void StringImpl::setHash(unsigned hash) const
     ASSERT(!oldHash || oldHash == hash);
 }
 
-inline void StringImpl::initializeHashAndIsAtom(unsigned hash)
-{
-    auto currentState = state<MemoryOrder::Relaxed>();
-    ASSERT(!currentState.isStatic());
-    ASSERT(!currentState.isSymbol());
-    ASSERT(currentState.hasOneRef());
-    ASSERT(!currentState.hasHash());
-    ASSERT(!currentState.isAtom());
-    ASSERT(hash == (currentState.is8Bit() ? StringHasher::computeHashAndMaskTop8Bits(span8()) : StringHasher::computeHashAndMaskTop8Bits(span16())));
-    ASSERT(!(hash & (s_flagMask << (8 * sizeof(hash) - s_flagCount))));
-
-    unsigned shiftedHash = hash << s_flagCount;
-    ASSERT(!(shiftedHash & s_flagMask));
-    ASSERT(shiftedHash);
-
-    currentState.hashAndFlags |= shiftedHash | s_hashFlagStringKindIsAtom;
-    m_state.store<MemoryOrder::Relaxed>(currentState.bits());
-}
-
-inline void StringImpl::makeStatic()
-{
-    auto currentState = state<MemoryOrder::Relaxed>();
-    ASSERT(!currentState.isStatic());
-    ASSERT(currentState.hasOneRef());
-    ASSERT(!currentState.hasHash());
-
-    unsigned computedHash = currentState.is8Bit() ? StringHasher::computeHashAndMaskTop8Bits(span8()) : StringHasher::computeHashAndMaskTop8Bits(span16());
-    unsigned shiftedHash = computedHash << s_flagCount;
-    ASSERT(!(shiftedHash & s_flagMask));
-    ASSERT(shiftedHash);
-
-    currentState.hashAndFlags |= shiftedHash | s_hashFlagDidReportCost;
-    currentState.refCount |= s_refCountFlagIsStaticString;
-    m_state.store<MemoryOrder::Relaxed>(currentState.bits());
-}
-
 inline void StringImpl::ref()
 {
     STRING_STATS_REF_STRING(*this);
@@ -1365,26 +1294,21 @@ inline void StringImpl::ref()
         return;
 #endif
 
-    m_state.exchangeAdd<MemoryOrder::Relaxed>(s_refCountIncrementBits);
+    m_refCount.fetch_add(s_refCountIncrement, std::memory_order_relaxed);
 }
 
-NODELETE inline bool StringImpl::tryRef()
+inline bool StringImpl::tryRef()
 {
 #if TSAN_ENABLED
     if (isStatic())
         return true;
 #endif
 
-    // FIXME: support NODELETE predicates (rdar://178355573).
-    SUPPRESS_NODELETE if (!m_state.transaction<MemoryOrder::Relaxed>([](uint64_t& bits) {
-        auto state = State::fromBits(bits);
-        if (!state.hasAtLeastOneRef())
+    auto refCount = m_refCount.load(std::memory_order_relaxed);
+    do {
+        if (!refCount)
             return false;
-        state.refCount += s_refCountIncrement;
-        bits = state.bits();
-        return true;
-    }))
-        return false;
+    } while (!m_refCount.compare_exchange_weak(refCount, refCount + s_refCountIncrement, std::memory_order_relaxed));
 
     STRING_STATS_REF_STRING(*this);
     return true;
@@ -1399,9 +1323,11 @@ inline void StringImpl::deref()
         return;
 #endif
 
-    // Use Release rather than AcquireRelease to keep inlined deref() cheap; ~StringImpl() performs the matching Acquire.
-    auto oldState = State::fromBits(m_state.exchangeSub<MemoryOrder::Release>(s_refCountIncrementBits));
-    if (!oldState.hasOneRef())
+    // Release so that this thread's earlier accesses to the string happen before whatever the thread that
+    // ends up holding the last reference does next (see setMutableFlags() and destroy()). The matching
+    // acquire is in destroy(), which is out of line, to keep this inlined code as small as possible.
+    auto oldRefCount = m_refCount.fetch_sub(s_refCountIncrement, std::memory_order_release);
+    if (oldRefCount != s_refCountIncrement)
         return;
 
     StringImpl::destroy(this);
@@ -1451,7 +1377,7 @@ inline constexpr bool StringImpl::isValidLength(size_t length)
 
 template<typename T> constexpr size_t StringImpl::tailOffset()
 {
-    return roundUpToMultipleOf<alignof(T)>(offsetof(StringImpl, m_length) + sizeof(StringImpl::m_length));
+    return roundUpToMultipleOf<alignof(T)>(offsetof(StringImpl, m_hashAndFlags) + sizeof(StringImpl::m_hashAndFlags));
 }
 
 inline bool StringImpl::requiresCopy() const

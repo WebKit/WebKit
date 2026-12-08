@@ -15,29 +15,29 @@
   
   <Type Name="WTF::StringImplShape">
     <!-- AtomString -->
-    <DisplayString Condition="(m_state.value._Storage._Value &amp; 0x10) &amp;&amp; (m_state.value._Storage._Value &amp; 4)">
+    <DisplayString Condition="(m_hashAndFlags &amp; 0x10) &amp;&amp; (m_hashAndFlags &amp; 4)">
       Atom:{m_data8,[m_length]s}
     </DisplayString>
-    <DisplayString Condition="(m_state.value._Storage._Value &amp; 0x10)">
+    <DisplayString Condition="(m_hashAndFlags &amp; 0x10)">
       Atom:{m_data16,[m_length]su}
     </DisplayString>
 
     <!-- Symbol -->
-    <DisplayString Condition="(m_state.value._Storage._Value &amp; 0x20) &amp;&amp; (m_state.value._Storage._Value &amp; 4)">
+    <DisplayString Condition="(m_hashAndFlags &amp; 0x20) &amp;&amp; (m_hashAndFlags &amp; 4)">
       &lt;{m_data8,[m_length]s}&gt;
     </DisplayString>
-    <DisplayString Condition="(m_state.value._Storage._Value &amp; 0x20)">
+    <DisplayString Condition="(m_hashAndFlags &amp; 0x20)">
       &lt;{m_data16,[m_length]su}&gt;
     </DisplayString>
 
-    <DisplayString Condition="(m_state.value._Storage._Value &amp; 4)">
+    <DisplayString Condition="(m_hashAndFlags &amp; 4)">
       {m_data8,[m_length]s}
     </DisplayString>
-    <DisplayString Condition="!(m_state.value._Storage._Value &amp; 4)">
+    <DisplayString Condition="!(m_hashAndFlags &amp; 4)">
       {m_data16,[m_length]su}
     </DisplayString>
 
-    <DisplayString>not supported ({m_state.value._Storage._Value})</DisplayString>
+    <DisplayString>not supported ({m_hashAndFlags})</DisplayString>
   </Type>
   
   <Type Name="WTF::StringView">

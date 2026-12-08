@@ -935,7 +935,7 @@ void LOLJIT::emitLoadCharacterString(RegisterID src, RegisterID dst, JumpList& f
     failures.append(branch32(NotEqual, MacroAssembler::Address(dst, StringImpl::lengthMemoryOffset()), TrustedImm32(1)));
 
     // FIXME: We could deduplicate the String's data load if we had an extra scratch but we'd have find one for all our callers, which for emitCompareImpl likely entails teaching the allocator about constants.
-    auto is16Bit = branchTest64(Zero, Address(dst, StringImpl::stateOffset()), TrustedImm32(StringImpl::flagIs8Bit()));
+    auto is16Bit = branchTest32(Zero, Address(dst, StringImpl::flagsOffset()), TrustedImm32(StringImpl::flagIs8Bit()));
     loadPtr(MacroAssembler::Address(dst, StringImpl::dataOffset()), dst);
     load8(MacroAssembler::Address(dst, 0), dst);
     auto done = jump();
@@ -2398,7 +2398,7 @@ void LOLJIT::emit_op_switch_char(const JSInstruction* currentInstruction)
     auto isRope = branchIfRopeStringImpl(regT4);
     addJump(branch32(NotEqual, Address(regT4, StringImpl::lengthMemoryOffset()), TrustedImm32(1)), defaultOffset);
     loadPtr(Address(regT4, StringImpl::dataOffset()), regT5);
-    auto is8Bit = branchTest64(NonZero, Address(regT4, StringImpl::stateOffset()), TrustedImm32(StringImpl::flagIs8Bit()));
+    auto is8Bit = branchTest32(NonZero, Address(regT4, StringImpl::flagsOffset()), TrustedImm32(StringImpl::flagIs8Bit()));
     load16(Address(regT5), regT5);
     auto loaded = jump();
     is8Bit.link(this);

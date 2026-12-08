@@ -2497,7 +2497,7 @@ void InlineCacheCompiler::generateWithGuard(unsigned index, AccessCase& accessCa
         if (forInBy(accessCase.m_type))
             jit.moveTrustedValue(jsBoolean(true), valueGPR);
         else {
-            jit.load64(CCallHelpers::Address(scratch2GPR, StringImpl::stateOffset()), scratchGPR);
+            jit.load32(CCallHelpers::Address(scratch2GPR, StringImpl::flagsOffset()), scratchGPR);
             jit.loadPtr(CCallHelpers::Address(scratch2GPR, StringImpl::dataOffset()), scratch2GPR);
             auto is16Bit = jit.branchTest32(CCallHelpers::Zero, scratchGPR, CCallHelpers::TrustedImm32(StringImpl::flagIs8Bit()));
             jit.zeroExtend32ToWord(propertyGPR, scratchGPR);
