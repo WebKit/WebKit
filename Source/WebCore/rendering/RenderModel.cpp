@@ -73,16 +73,6 @@ void RenderModel::updateFromElement()
     update();
 }
 
-void RenderModel::styleDidChange(Style::Difference difference, const Style::ComputedStyle* oldStyle)
-{
-    RenderReplaced::styleDidChange(difference, oldStyle);
-
-#if ENABLE(SPATIAL_PORTAL) && ENABLE(MODEL_ELEMENT_ENVIRONMENT_MAP)
-    if (!oldStyle || style().environmentMap() != oldStyle->environmentMap())
-        protect(modelElement())->environmentMapStyleDidChange();
-#endif
-}
-
 void RenderModel::update()
 {
     if (renderTreeBeingDestroyed())
