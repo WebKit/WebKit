@@ -140,7 +140,8 @@ function reportload() {
         //allow the browser to mistakenly run the .go if it is going to
         //do not put two .go commands in the same thread, in case the browser mistakenly calculates the history position when
         //calling .go instead of when executing the traversal task - that could give a false PASS in the next test otherwise
-        setTimeout(tests7,50);
+        //WebKit runs the .go, and with site isolation its traversal can commit after any fixed delay, so wait for its popstate
+        iframe.contentWindow.addEventListener("popstate", function () { setTimeout(tests7,0); }, {once: true});
     }
     function tests7() {
         iframe.contentWindow.history.go(-1); //must be queued, but should not be removed this time
