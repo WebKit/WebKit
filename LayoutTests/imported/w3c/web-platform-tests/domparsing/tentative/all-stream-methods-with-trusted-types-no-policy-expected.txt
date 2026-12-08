@@ -1,7 +1,7 @@
 
-FAIL streamHTML with trusted types and no default policy returns a WritableStream. d[method] is not a function. (In 'd[method]()', 'd[method]' is undefined)
+PASS streamHTML with trusted types and no default policy returns a WritableStream.
 PASS streamHTMLUnsafe with trusted types and no default policy throws.
-FAIL streamAppendHTML with trusted types and no default policy returns a WritableStream. d[method] is not a function. (In 'd[method]()', 'd[method]' is undefined)
+PASS streamAppendHTML with trusted types and no default policy returns a WritableStream.
 PASS streamAppendHTMLUnsafe with trusted types and no default policy throws.
 FAIL streamPrependHTML with trusted types and no default policy returns a WritableStream. d[method] is not a function. (In 'd[method]()', 'd[method]' is undefined)
 PASS streamPrependHTMLUnsafe with trusted types and no default policy throws.
