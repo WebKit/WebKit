@@ -223,6 +223,8 @@ private:
     // existing m_temporaryBuffer because unsubmitted encoders and completion handlers hold slices.
     id<MTLBuffer> _Nullable m_temporaryBuffer;
     uint64_t m_temporaryBufferOffset { 0 };
+    // Kept in recording order; Queue::resolveProvisionalTextureClears relies on earlier entries
+    // from unsubmitted or dropped encoders appearing before later entries from the committing encoder.
     Vector<ProvisionalTextureClear> m_provisionalTextureClears;
     OSObjectPtr<dispatch_queue_t> m_deferredCommitQueue;
     std::shared_ptr<std::atomic<uint32_t>> m_inFlightDeferredCommits { std::make_shared<std::atomic<uint32_t>>(0) };

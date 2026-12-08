@@ -38,6 +38,7 @@
 #import <wtf/MachSendRight.h>
 #import <wtf/MainThread.h>
 #import <wtf/RetainPtr.h>
+#import <wtf/StdLibExtras.h>
 #import <wtf/Vector.h>
 
 namespace TestWebKitAPI {
@@ -49,6 +50,7 @@ static constexpr ::WebGPU::Color greenColor { 0, 1, 0, 1 };
 static constexpr ::WebGPU::Color blueColor { 0, 0, 1, 1 };
 static constexpr ::WebGPU::Color redColor { 1, 0, 0, 1 };
 static constexpr uint32_t greenPixel = 0xFF00FF00;
+static constexpr uint32_t bluePixel = 0xFF0000FF;
 static constexpr uint32_t redPixel = 0xFFFF0000;
 
 struct PresentedFrame {
@@ -119,7 +121,11 @@ public:
         RefPtr pass = encoder->beginRenderPass({ .colorAttachments = colorAttachments });
         pass->end();
         m_device->queue()->submit({ encoder->finish({ }).releaseNonNull() });
+        return prepareForDisplay(frameIndex);
+    }
 
+    PresentedFrame prepareForDisplay(uint32_t frameIndex)
+    {
         PresentedFrame frame;
         bool done = false;
         m_compositorIntegration->prepareForDisplay(frameIndex, [&](MachSendRight&& displayBuffer, std::optional<uint32_t> replacedRenderBufferIndex) {
@@ -139,7 +145,7 @@ public:
         Util::run(&done);
     }
 
-private:
+protected:
     RefPtr<WebGPUIntegration> m_gpu;
     RefPtr<::WebGPU::Device> m_device;
     RefPtr<WebGPUCompositorIntegration> m_compositorIntegration;
@@ -175,6 +181,134 @@ TEST_F(WebGPUCompositorIntegrationTest, RenderBuffersAreNotReplacedWhileNotInUse
         displayBuffers.appendIfNotContains(IOSurfaceGetID(presentedFrame.displayBuffer.get()));
     }
     EXPECT_EQ(displayBuffers.size(), 3u);
+}
+
+TEST_F(WebGPUCompositorIntegrationTest, UnsubmittedRenderPassLoadDoesNotSuppressLazyClear)
+{
+    for (bool releaseUnsubmittedBeforeSubmit : { false, true }) {
+        // Seed render buffer 0 with non-zero pixels so skipping lazy clear is observable on every architecture.
+        auto seededFrame = present(0, greenColor);
+        waitForSubmittedWork();
+        ASSERT_TRUE(seededFrame.displayBuffer);
+        EXPECT_EQ(firstPixel(seededFrame.displayBuffer.get()), greenPixel);
+
+        RefPtr texture = m_presentationContext->getCurrentTexture(0);
+        ASSERT_TRUE(texture);
+
+        RefPtr unsubmittedEncoder = m_device->createCommandEncoder({ });
+        ASSERT_TRUE(unsubmittedEncoder);
+        std::array<std::optional<::WebGPU::RenderPassColorAttachment>, 1> colorAttachments { ::WebGPU::RenderPassColorAttachment {
+            .view = Ref { *texture },
+            .loadOp = ::WebGPU::LoadOp::Load,
+            .storeOp = ::WebGPU::StoreOp::Store,
+        } };
+        RefPtr unsubmittedPass = unsubmittedEncoder->beginRenderPass({ .colorAttachments = colorAttachments });
+        ASSERT_TRUE(unsubmittedPass);
+        unsubmittedPass->end();
+        RefPtr unsubmittedCommandBuffer = unsubmittedEncoder->finish({ });
+        ASSERT_TRUE(unsubmittedCommandBuffer);
+
+        RefPtr encoder = m_device->createCommandEncoder({ });
+        ASSERT_TRUE(encoder);
+        RefPtr pass = encoder->beginRenderPass({ .colorAttachments = colorAttachments });
+        ASSERT_TRUE(pass);
+        pass->end();
+        RefPtr commandBuffer = encoder->finish({ });
+        ASSERT_TRUE(commandBuffer);
+
+        if (releaseUnsubmittedBeforeSubmit) {
+            unsubmittedPass = nullptr;
+            unsubmittedCommandBuffer = nullptr;
+            unsubmittedEncoder = nullptr;
+        }
+
+        m_device->queue()->submit({ commandBuffer.releaseNonNull() });
+        auto presentedFrame = prepareForDisplay(0);
+        waitForSubmittedWork();
+
+        ASSERT_TRUE(presentedFrame.displayBuffer);
+        EXPECT_EQ(firstPixel(presentedFrame.displayBuffer.get()), 0u);
+    }
+}
+
+TEST_F(WebGPUCompositorIntegrationTest, LaterClearInCommittingEncoderDoesNotSuppressPriorUnsubmittedClear)
+{
+    m_presentationContext->configure({
+        .device = *m_device,
+        .format = ::WebGPU::TextureFormat::Bgra8unorm,
+        .usage = { ::WebGPU::TextureUsage::RenderAttachment, ::WebGPU::TextureUsage::CopySource },
+        .compositingAlphaMode = ::WebGPU::CanvasAlphaMode::Premultiplied,
+        .width = canvasSize,
+        .height = canvasSize,
+    });
+
+    auto seededFrame = present(0, greenColor);
+    waitForSubmittedWork();
+    ASSERT_TRUE(seededFrame.displayBuffer);
+    EXPECT_EQ(firstPixel(seededFrame.displayBuffer.get()), greenPixel);
+
+    RefPtr texture = m_presentationContext->getCurrentTexture(0);
+    ASSERT_TRUE(texture);
+
+    RefPtr unsubmittedEncoder = m_device->createCommandEncoder({ });
+    ASSERT_TRUE(unsubmittedEncoder);
+    std::array<std::optional<::WebGPU::RenderPassColorAttachment>, 1> unsubmittedAttachments { ::WebGPU::RenderPassColorAttachment {
+        .view = Ref { *texture },
+        .clearValue = redColor,
+        .loadOp = ::WebGPU::LoadOp::Clear,
+        .storeOp = ::WebGPU::StoreOp::Store,
+    } };
+    RefPtr unsubmittedPass = unsubmittedEncoder->beginRenderPass({ .colorAttachments = unsubmittedAttachments });
+    ASSERT_TRUE(unsubmittedPass);
+    unsubmittedPass->end();
+    RefPtr unsubmittedCommandBuffer = unsubmittedEncoder->finish({ });
+    ASSERT_TRUE(unsubmittedCommandBuffer);
+
+    constexpr uint32_t bytesPerRow = 256;
+    RefPtr readback = m_device->createBuffer({
+        .usage = { ::WebGPU::BufferUsage::CopyDestination, ::WebGPU::BufferUsage::MapRead },
+        .size = bytesPerRow * canvasSize,
+    });
+    ASSERT_TRUE(readback);
+
+    RefPtr encoder = m_device->createCommandEncoder({ });
+    ASSERT_TRUE(encoder);
+    encoder->copyTextureToBuffer(
+        { .texture = Ref { *texture } },
+        { .layout = { .bytesPerRow = bytesPerRow, .rowsPerImage = canvasSize }, .buffer = Ref { *readback } },
+        { canvasSize, canvasSize, 1 });
+    std::array<std::optional<::WebGPU::RenderPassColorAttachment>, 1> clearAttachments { ::WebGPU::RenderPassColorAttachment {
+        .view = Ref { *texture },
+        .clearValue = blueColor,
+        .loadOp = ::WebGPU::LoadOp::Clear,
+        .storeOp = ::WebGPU::StoreOp::Store,
+    } };
+    RefPtr clearPass = encoder->beginRenderPass({ .colorAttachments = clearAttachments });
+    ASSERT_TRUE(clearPass);
+    clearPass->end();
+
+    m_device->queue()->submit({ encoder->finish({ }).releaseNonNull() });
+    auto presentedFrame = prepareForDisplay(0);
+
+    bool mapped = false;
+    bool mapSucceeded = false;
+    readback->mapAsync(::WebGPU::MapMode::Read, 0, bytesPerRow * canvasSize, [&](bool success) {
+        mapSucceeded = success;
+        mapped = true;
+    });
+    Util::run(&mapped);
+    ASSERT_TRUE(mapSucceeded);
+
+    uint32_t copiedPixel = greenPixel;
+    readback->getMappedRange(0, bytesPerRow * canvasSize, [&](std::span<uint8_t> data) {
+        ASSERT_GE(data.size(), sizeof(copiedPixel));
+        memcpySpan(asMutableByteSpan(copiedPixel), data.first(sizeof(copiedPixel)));
+    });
+    readback->unmap();
+
+    ASSERT_TRUE(presentedFrame.displayBuffer);
+    EXPECT_EQ(copiedPixel, 0u);
+    EXPECT_EQ(firstPixel(presentedFrame.displayBuffer.get()), bluePixel);
 }
 
 } // namespace TestWebKitAPI

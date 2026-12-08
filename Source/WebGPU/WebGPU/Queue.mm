@@ -39,6 +39,7 @@
 #import <simd/simd.h>
 #import <wtf/Borrow.h>
 #import <wtf/CheckedArithmetic.h>
+#import <wtf/HashSet.h>
 #import <wtf/NumberOfCores.h>
 #import <wtf/StdLibExtras.h>
 #import <wtf/TZoneMallocInlines.h>
@@ -2493,15 +2494,25 @@ void Queue::resolveProvisionalTextureClears(std::optional<uint64_t> committingCo
         return;
 
     auto provisionalClears = std::exchange(m_provisionalTextureClears, { });
+    // This relies on m_provisionalTextureClears preserving recording order: an entry from
+    // committingCommandEncoderId that appears after another (or dropped) encoder's entry for the
+    // same subresource was recorded while that earlier provisional clear was pending, so it must
+    // not be promoted and suppress the pre-submit fallback clear. When the committing encoder's
+    // entry comes first, it was recorded while the subresource was uninitialized and can be promoted.
+    HashSet<std::pair<const Texture*, uint64_t>> subresourcesWithPriorUnsubmittedClear;
 
     for (auto& provisionalClear : borrow(provisionalClears)) {
         RefPtr texture = provisionalClear.texture.get();
         if (!texture)
             continue;
+        auto subresourceKey = std::make_pair(texture.get(), Texture::provisionalClearKey(provisionalClear.mipLevel, provisionalClear.slice));
         if (!provisionalClear.dropped && committingCommandEncoderId && provisionalClear.commandEncoderId == *committingCommandEncoderId) {
-            texture->promoteProvisionalClear(provisionalClear.mipLevel, provisionalClear.slice);
-            continue;
-        }
+            if (!subresourcesWithPriorUnsubmittedClear.contains(subresourceKey)) {
+                texture->promoteProvisionalClear(provisionalClear.mipLevel, provisionalClear.slice);
+                continue;
+            }
+        } else
+            subresourcesWithPriorUnsubmittedClear.add(subresourceKey);
 
         if (!provisionalClear.dropped) {
             texture->dropProvisionalClear(provisionalClear.mipLevel, provisionalClear.slice);
@@ -2515,7 +2526,7 @@ void Queue::resolveProvisionalTextureClears(std::optional<uint64_t> committingCo
 
     bool encodedAnyClear = false;
     for (auto& provisionalClear : borrow(provisionalClears)) {
-        if (committingCommandEncoderId && provisionalClear.commandEncoderId == *committingCommandEncoderId)
+        if (!provisionalClear.dropped && committingCommandEncoderId && provisionalClear.commandEncoderId == *committingCommandEncoderId)
             continue;
         RefPtr texture = provisionalClear.texture.get();
         if (!texture || texture->previouslyCleared(provisionalClear.mipLevel, provisionalClear.slice))

@@ -146,6 +146,10 @@ public:
     void setPreviouslyCleared();
     bool previouslyCleared(uint32_t mipLevel, uint32_t slice) const;
     void setPreviouslyCleared(uint32_t mipLevel, uint32_t slice, bool = true);
+    static constexpr uint64_t provisionalClearKey(uint32_t mipLevel, uint32_t slice)
+    {
+        return (static_cast<uint64_t>(mipLevel) << 32) | slice;
+    }
     void setProvisionallyCleared(uint32_t mipLevel, uint32_t slice, const CommandEncoder&);
     void setProvisionallyCleared(const CommandEncoder&);
     void promoteProvisionalClear(uint32_t mipLevel, uint32_t slice);

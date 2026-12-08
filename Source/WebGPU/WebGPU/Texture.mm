@@ -4128,11 +4128,6 @@ NSString* Texture::errorValidatingLinearTextureData(const WebGPU::TexelCopyBuffe
     return nil;
 }
 
-static uint64_t provisionalClearKey(uint32_t mipLevel, uint32_t slice)
-{
-    return (static_cast<uint64_t>(mipLevel) << 32) | slice;
-}
-
 bool Texture::previouslyCleared() const
 {
     for (uint32_t m = 0; m < mipLevelCount(); ++m) {

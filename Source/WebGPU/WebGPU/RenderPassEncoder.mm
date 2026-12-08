@@ -331,7 +331,9 @@ RenderPassEncoder::RenderPassEncoder(id<MTLRenderCommandEncoder> renderCommandEn
         if (texture.isDestroyed())
             m_parentEncoder->makeSubmitInvalid();
 
-        if (renderPassDefinesAttachmentMemory(attachment.loadOp, attachment.storeOp))
+        // Uninitialized loadOp:'load' color attachments are already cleared and marked provisionally
+        // cleared in CommandEncoder::beginRenderPass, so only Clear+Store needs to record a clear here.
+        if (attachment.loadOp == WebGPU::LoadOp::Clear && attachment.storeOp == WebGPU::StoreOp::Store)
             texture.setProvisionallyCleared(m_parentEncoder);
         addResourceToActiveResources(texture, BindGroupEntryUsage::Attachment);
         m_rasterSampleCount = texture.sampleCount();
@@ -365,6 +367,10 @@ RenderPassEncoder::RenderPassEncoder(id<MTLRenderCommandEncoder> renderCommandEn
         auto depthStencilFormat = textureView.format();
         bool hasDepthAspect = Texture::containsDepthAspect(depthStencilFormat);
         bool hasStencilAspect = Texture::containsStencilAspect(depthStencilFormat);
+        // Unlike color attachments, CommandEncoder::beginRenderPass only pre-clears depth/stencil
+        // Load+Discard (storeAction == DontCare), so depth/stencil Load+Store still relies on
+        // renderPassDefinesAttachmentMemory here; Queue::resolveProvisionalTextureClears ensures
+        // a prior unsubmitted encoder's provisional clear still triggers the fallback blit clear.
         bool depthIsDefined = !hasDepthAspect || renderPassDefinesAttachmentMemory(attachment->depthLoadOp, attachment->depthStoreOp);
         bool stencilIsDefined = !hasStencilAspect || renderPassDefinesAttachmentMemory(attachment->stencilLoadOp, attachment->stencilStoreOp);
         // Cleared state is tracked per subresource, not per aspect, so if this pass clears both aspects

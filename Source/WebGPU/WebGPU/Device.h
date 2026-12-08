@@ -487,7 +487,7 @@ private:
     mutable HashMap<uint64_t, RetainPtr<id<MTLArgumentEncoder>>> m_argumentEncoderCache;
     OptionSet<WGSL::Extension> m_wgslSupportedExtensions;
     bool m_hasBuiltWGSLSupportedExtensions { false };
-    uint64_t m_commandEncoderId { 0 };
+    uint64_t m_commandEncoderId { 1 };
     uint64_t m_pipelineLayoutId { 0 };
     uint64_t m_pipelineId { 0 };
     uint32_t m_bindGroupLayoutId { 0 };
