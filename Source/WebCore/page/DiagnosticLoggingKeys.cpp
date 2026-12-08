@@ -38,39 +38,9 @@ String DiagnosticLoggingKeys::mediaLoadingFailedKey()
     return "mediaFailedLoading"_s;
 }
 
-String DiagnosticLoggingKeys::memoryCacheEntryDecisionKey()
-{
-    return "memoryCacheEntryDecision"_s;
-}
-
-String DiagnosticLoggingKeys::memoryCacheUsageKey()
-{
-    return "memoryCacheUsage"_s;
-}
-
 String DiagnosticLoggingKeys::missingValidatorFieldsKey()
 {
     return "missingValidatorFields"_s;
-}
-
-String DiagnosticLoggingKeys::postPageBackgroundingCPUUsageKey()
-{
-    return "postPageBackgroundingCPUUsage"_s;
-}
-
-String DiagnosticLoggingKeys::postPageBackgroundingMemoryUsageKey()
-{
-    return "postPageBackgroundingMemoryUsage"_s;
-}
-
-String DiagnosticLoggingKeys::postPageLoadCPUUsageKey()
-{
-    return "postPageLoadCPUUsage"_s;
-}
-
-String DiagnosticLoggingKeys::postPageLoadMemoryUsageKey()
-{
-    return "postPageLoadMemoryUsage"_s;
 }
 
 String DiagnosticLoggingKeys::provisionalLoadKey()
@@ -86,11 +56,6 @@ String DiagnosticLoggingKeys::pageContainsMediaEngineKey()
 String DiagnosticLoggingKeys::pageContainsAtLeastOneMediaEngineKey()
 {
     return "pageContainsAtLeastOneMediaEngine"_s;
-}
-
-String DiagnosticLoggingKeys::pageLoadedKey()
-{
-    return "pageLoaded"_s;
 }
 
 String DiagnosticLoggingKeys::playedKey()
@@ -161,11 +126,6 @@ String DiagnosticLoggingKeys::neverSeenBeforeKey()
 String DiagnosticLoggingKeys::noKey()
 {
     return "no"_s;
-}
-
-String DiagnosticLoggingKeys::nonVisibleStateKey()
-{
-    return "nonVisibleState"_s;
 }
 
 String DiagnosticLoggingKeys::backForwardCacheKey()
@@ -288,16 +248,6 @@ String DiagnosticLoggingKeys::domainCausingCrashKey()
     return "DomainCausingCrash"_s;
 }
 
-String DiagnosticLoggingKeys::domainCausingEnergyDrainKey()
-{
-    return "DomainCausingEnergyDrain"_s;
-}
-
-String DiagnosticLoggingKeys::domainCausingJetsamKey()
-{
-    return "DomainCausingJetsam"_s;
-}
-
 String DiagnosticLoggingKeys::simulatedPageCrashKey()
 {
     return "SimulatedPageCrash"_s;
@@ -318,19 +268,9 @@ String DiagnosticLoggingKeys::exceededBackgroundCPULimitKey()
     return "ExceededBackgroundCPULimit"_s;
 }
 
-String DiagnosticLoggingKeys::domainVisitedKey()
-{
-    return "DomainVisited"_s;
-}
-
 String DiagnosticLoggingKeys::cannotSuspendActiveDOMObjectsKey()
 {
     return "cannotSuspendActiveDOMObjects"_s;
-}
-
-String DiagnosticLoggingKeys::cpuUsageKey()
-{
-    return "cpuUsage"_s;
 }
 
 String DiagnosticLoggingKeys::createSharedBufferFailedKey()
@@ -500,81 +440,6 @@ String DiagnosticLoggingKeys::synchronousMessageFailedKey()
     return "synchronousMessageFailed"_s;
 }
 
-String DiagnosticLoggingKeys::telemetryPageLoadKey()
-{
-    return "telemetryPageLoad"_s;
-}
-
-String DiagnosticLoggingKeys::timedOutKey()
-{
-    return "timedOut"_s;
-}
-
-String DiagnosticLoggingKeys::canceledLessThan2SecondsKey()
-{
-    return "canceledLessThan2Seconds"_s;
-}
-
-String DiagnosticLoggingKeys::canceledLessThan5SecondsKey()
-{
-    return "canceledLessThan5Seconds"_s;
-}
-
-String DiagnosticLoggingKeys::canceledLessThan20SecondsKey()
-{
-    return "canceledLessThan20Seconds"_s;
-}
-
-String DiagnosticLoggingKeys::canceledMoreThan20SecondsKey()
-{
-    return "canceledMoreThan20Seconds"_s;
-}
-
-String DiagnosticLoggingKeys::failedLessThan2SecondsKey()
-{
-    return "failedLessThan2Seconds"_s;
-}
-
-String DiagnosticLoggingKeys::failedLessThan5SecondsKey()
-{
-    return "failedLessThan5Seconds"_s;
-}
-
-String DiagnosticLoggingKeys::failedLessThan20SecondsKey()
-{
-    return "failedLessThan20Seconds"_s;
-}
-
-String DiagnosticLoggingKeys::failedMoreThan20SecondsKey()
-{
-    return "failedMoreThan20Seconds"_s;
-}
-
-String DiagnosticLoggingKeys::occurredKey()
-{
-    return "occurred"_s;
-}
-
-String DiagnosticLoggingKeys::succeededLessThan2SecondsKey()
-{
-    return "succeededLessThan2Seconds"_s;
-}
-
-String DiagnosticLoggingKeys::succeededLessThan5SecondsKey()
-{
-    return "succeededLessThan5Seconds"_s;
-}
-
-String DiagnosticLoggingKeys::succeededLessThan20SecondsKey()
-{
-    return "succeededLessThan20Seconds"_s;
-}
-
-String DiagnosticLoggingKeys::succeededMoreThan20SecondsKey()
-{
-    return "succeededMoreThan20Seconds"_s;
-}
-
 String DiagnosticLoggingKeys::uncacheableStatusCodeKey()
 {
     return "uncacheableStatusCode"_s;
@@ -628,16 +493,6 @@ String DiagnosticLoggingKeys::varyingHeaderMismatchKey()
 String DiagnosticLoggingKeys::videoKey()
 {
     return "video"_s;
-}
-
-String DiagnosticLoggingKeys::visibleNonActiveStateKey()
-{
-    return "visibleNonActiveState"_s;
-}
-
-String DiagnosticLoggingKeys::visibleAndActiveStateKey()
-{
-    return "visibleAndActiveState"_s;
 }
 
 String DiagnosticLoggingKeys::wastedSpeculativeWarmupWithRevalidationKey()
@@ -695,65 +550,6 @@ String DiagnosticLoggingKeys::prunedDueToProcessSuspended()
 String WebCore::DiagnosticLoggingKeys::notHTTPFamilyKey()
 {
     return "notHTTPFamily"_s;
-}
-
-String DiagnosticLoggingKeys::memoryUsageToDiagnosticLoggingKey(uint64_t memoryUsage)
-{
-    if (memoryUsage < 32 * MB)
-        return "below32"_s;
-    if (memoryUsage < 64 * MB)
-        return "32to64"_s;
-    if (memoryUsage < 128 * MB)
-        return "64to128"_s;
-    if (memoryUsage < 256 * MB)
-        return "128to256"_s;
-    if (memoryUsage < 512 * MB)
-        return "256to512"_s;
-    if (memoryUsage < 1024 * MB)
-        return "512to1024"_s;
-    if (memoryUsage < 2048 * MB)
-        return "1024to2048"_s;
-    if (memoryUsage < 4096llu * MB)
-        return "2048to4096"_s;
-    if (memoryUsage < 8192llu * MB)
-        return "4096to8192"_s;
-    if (memoryUsage < 16384llu * MB)
-        return "8192to16384"_s;
-    if (memoryUsage < 32768llu * MB)
-        return "16384to32768"_s;
-    return "over32768"_s;
-}
-
-String DiagnosticLoggingKeys::foregroundCPUUsageToDiagnosticLoggingKey(double cpuUsage)
-{
-    if (cpuUsage < 10)
-        return "below10"_s;
-    if (cpuUsage < 20)
-        return "10to20"_s;
-    if (cpuUsage < 40)
-        return "20to40"_s;
-    if (cpuUsage < 60)
-        return "40to60"_s;
-    if (cpuUsage < 80)
-        return "60to80"_s;
-    return "over80"_s;
-}
-
-String DiagnosticLoggingKeys::backgroundCPUUsageToDiagnosticLoggingKey(double cpuUsage)
-{
-    if (cpuUsage < 1)
-        return "below1"_s;
-    if (cpuUsage < 5)
-        return "1to5"_s;
-    if (cpuUsage < 10)
-        return "5to10"_s;
-    if (cpuUsage < 30)
-        return "10to30"_s;
-    if (cpuUsage < 50)
-        return "30to50"_s;
-    if (cpuUsage < 70)
-        return "50to70"_s;
-    return "over70"_s;
 }
 
 String DiagnosticLoggingKeys::mediaSourceTypeWatchTimeKey()

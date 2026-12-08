@@ -163,36 +163,6 @@ ImagesEnabled:
   inspectorOverride: true
   defaultValue: true
 
-IsPerActivityStateCPUUsageMeasurementEnabled:
-  type: bool
-  defaultValue:
-    PLATFORM(MAC): true
-    default: false
-
-IsPostBackgroundingCPUUsageMeasurementEnabled:
-  type: bool
-  defaultValue:
-    PLATFORM(MAC): true
-    default: false
-
-IsPostBackgroundingMemoryUsageMeasurementEnabled:
-  type: bool
-  defaultValue:
-    PLATFORM(MAC): true
-    default: false
-
-IsPostLoadCPUUsageMeasurementEnabled:
-  type: bool
-  defaultValue:
-    PLATFORM(COCOA): true
-    default: false
-
-IsPostLoadMemoryUsageMeasurementEnabled:
-  type: bool
-  defaultValue:
-    PLATFORM(COCOA): true
-    default: false
-
 LangAttributeAwareFormControlUIEnabled:
   type: bool
   defaultValue: false

@@ -314,7 +314,6 @@ public:
     WebCore::Color pageExtendedBackgroundColor;
     EffectivePageAppearance effectivePageAppearance { EffectivePageAppearance::Unknown };
     UserObservablePageCounter::Token pageIsUserObservableCount;
-    std::optional<MonotonicTime> pageLoadStart;
     PageLoadState pageLoadState;
 #if PLATFORM(MAC)
     PrintProcessUseCounter::Token printProcessUseToken;

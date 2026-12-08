@@ -2067,9 +2067,6 @@ void Page::updateMediaElementRateChangeRestrictions()
 
 void Page::didStartProvisionalLoad()
 {
-    if (RefPtr performanceMonitor = m_performanceMonitor.get())
-        performanceMonitor->didStartProvisionalLoad();
-
     if (m_settings->resourceLoadSchedulingEnabled())
         setLoadSchedulingMode(LoadSchedulingMode::Prioritized);
 }
@@ -2124,9 +2121,6 @@ void Page::didCommitLoad()
 void Page::didFinishLoad()
 {
     resetRelevantPaintedObjectCounter();
-
-    if (RefPtr performanceMonitor = m_performanceMonitor.get())
-        performanceMonitor->didFinishLoad();
 
     setLoadSchedulingMode(LoadSchedulingMode::Direct);
 
@@ -3840,7 +3834,7 @@ void Page::setActivityState(OptionSet<ActivityState> activityState)
     }
 
     if (RefPtr performanceMonitor = m_performanceMonitor.get())
-        performanceMonitor->activityStateChanged(oldActivityState, activityState);
+        performanceMonitor->activityStateChanged(activityState);
 }
 
 void Page::stopKeyboardScrollAnimation()
@@ -4376,10 +4370,10 @@ bool Page::areSynchronousLoadsAllowed()
     return !m_forbidSynchronousLoadsDepth;
 }
 
-void Page::logNavigation(const Navigation& navigation)
+void Page::logNavigation(FrameLoadType type)
 {
     String navigationDescription;
-    switch (navigation.type) {
+    switch (type) {
     case FrameLoadType::Standard:
         navigationDescription = "standard"_s;
         break;
@@ -4413,23 +4407,18 @@ void Page::logNavigation(const Navigation& navigation)
         return;
     }
     protect(diagnosticLoggingClient())->logDiagnosticMessage(DiagnosticLoggingKeys::navigationKey(), navigationDescription, ShouldSample::No);
-
-    if (!navigation.domain.isEmpty())
-        protect(diagnosticLoggingClient())->logDiagnosticMessageWithEnhancedPrivacy(DiagnosticLoggingKeys::domainVisitedKey(), navigation.domain.string(), ShouldSample::Yes);
 }
 
-void Page::mainFrameLoadStarted(const URL& destinationURL, FrameLoadType type)
+void Page::mainFrameLoadStarted(FrameLoadType type)
 {
-    Navigation navigation = { RegistrableDomain { destinationURL }, type };
-
     // To avoid being too verbose, we only log navigations if the page is or becomes visible. This avoids logging non-user observable loads.
     if (!isVisible()) {
-        m_navigationToLogWhenVisible = navigation;
+        m_navigationToLogWhenVisible = type;
         return;
     }
 
     m_navigationToLogWhenVisible = std::nullopt;
-    logNavigation(navigation);
+    logNavigation(type);
 }
 
 PluginInfoProvider& Page::pluginInfoProvider()

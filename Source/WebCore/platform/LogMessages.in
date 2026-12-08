@@ -166,11 +166,6 @@ PeerConnectionBackendCreateAnswerSucceeded, "PeerConnectionBackend::createAnswer
 PeerConnectionBackendCreateOfferSucceeded, "PeerConnectionBackend::createOfferSucceeded (%" PRIu64 ") to: '%" PUBLIC_LOG_STRING "'", (uint64_t, UTF8CStringView), DEFAULT, WebRTC
 PerformanceLoggingMemoryUsageForKey, "  %" PUBLIC_LOG_STRING ": %" PRIu64, (UTF8CStringView, uint64_t), DEFAULT, PerformanceLogging
 PerformanceLoggingMemoryUsageInfo, "Memory usage info dump at %" PUBLIC_LOG_STRING ":", (UTF8CStringView), DEFAULT, PerformanceLogging
-PerformanceMonitorMeasureCpuUsageInActivityState, "PerformanceMonitor::measureCPUUsageInActivityState: Process is using %.1f%% CPU in state: %" PUBLIC_LOG_STRING "", (double, UTF8CStringView), DEFAULT, PerformanceLogging
-PerformanceMonitorMeasurePostBackgroundCpuUsage, "PerformanceMonitor::measurePostBackgroundingCPUUsage: Process was using %.1f%% CPU after becoming non visible.", (double), DEFAULT, PerformanceLogging
-PerformanceMonitorMeasurePostBackgroundMemoryUsage, "PerformanceMonitor:measurePostBackgroundingMemoryUsage: Process was using %" PRIu64 " bytes of memory after becoming non visible.", (uint64_t), DEFAULT, PerformanceLogging
-PerformanceMonitorMeasurePostLoadCpuUsage, "PerformanceMonitor::measurePostLoadCPUUsage: Process was using %.1f%% CPU after the page load.", (double), DEFAULT, PerformanceLogging
-PerformanceMonitorMeasurePostLoadMemoryUsage, "PerformanceMonitor::measurePostLoadMemoryUsage: Process was using %" PRIu64 " bytes of memory after the page load.", (uint64_t), DEFAULT, PerformanceLogging
 PolicyCheckerCheckNavigationPolicyContinueInitialEmptyDocument, "[pageID=%" PRIu64 ", frameID=%" PRIu64 "] PolicyChecker::checkNavigationPolicy: continuing because this is an initial empty document", (uint64_t, uint64_t), DEFAULT, Loading
 PolicyCheckerCheckNavigationPolicyContinueLoadInAnotherProcess, "[pageID=%" PRIu64 ", frameID=%" PRIu64 "] PolicyChecker::checkNavigationPolicy: stopping because policyAction from dispatchDecidePolicyForNavigationAction is LoadWillContinueInAnotherProcess", (uint64_t, uint64_t), DEFAULT, Loading
 PolicyCheckerCheckNavigationPolicyContinuePolicyActionIsUse, "[pageID=%" PRIu64 ", frameID=%" PRIu64 "] PolicyChecker::checkNavigationPolicy: continuing because this policyAction from dispatchDecidePolicyForNavigationAction is Use", (uint64_t, uint64_t), DEFAULT, Loading

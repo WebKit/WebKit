@@ -103,7 +103,6 @@ class PageConfiguration;
 namespace WebCore {
 class RegistrableDomain;
 class Site;
-enum class ActivityStateForCPUSampling : uint8_t;
 enum class EventMakesGamepadsVisible : bool;
 enum class GamepadHapticEffectType : uint8_t;
 struct GamepadEffectParameters;
@@ -119,7 +118,6 @@ namespace WebKit {
 class BrowsingContextGroup;
 class ExtensionCapabilityGranter;
 class LockdownModeObserver;
-class PerActivityStateCPUUsageSampler;
 class SuspendedPageProxy;
 class UIGamepad;
 class WebAutomationSession;
@@ -339,8 +337,6 @@ public:
 
     void setShouldMakeNextWebProcessLaunchFailForTesting(bool value) { m_shouldMakeNextWebProcessLaunchFailForTesting = value; }
     bool shouldMakeNextWebProcessLaunchFailForTesting() const { return m_shouldMakeNextWebProcessLaunchFailForTesting; }
-
-    void reportWebContentCPUTime(Seconds cpuTime, WebCore::ActivityStateForCPUSampling);
 
     // A process for a browsing context group switch due to Cross-Origin-Opener-Policy is keyed by the origin of the
     // navigation. processForSite() reuses one from the COOP process cache for that origin, and never one found by site,
@@ -919,8 +915,6 @@ private:
     const RetainPtr<NSObject> m_didBeginSuppressingHighDynamicRange;
     const RetainPtr<NSObject> m_didEndSuppressingHighDynamicRange;
 #endif
-
-    const UniqueRef<PerActivityStateCPUUsageSampler> m_perActivityStateCPUUsageSampler;
 #endif
 
 #if PLATFORM(IOS_FAMILY) && HAVE(SUPPORT_HDR_DISPLAY)

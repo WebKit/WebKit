@@ -1590,7 +1590,6 @@ def headers_for_type(type, for_implementation_file=False):
         'WTF::UUID': ['<wtf/UUID.h>'],
         'WallTime': ['<wtf/WallTime.h>'],
         'WebCore::AXDebugInfo': ['<WebCore/AXObjectTypes.h>'],
-        'WebCore::ActivityStateForCPUSampling': ['<WebCore/ActivityState.h>'],
         'WebCore::AccessibilityMode': ['<WebCore/AXObjectTypes.h>'],
         'WebCore::AccessibilityRemoteToken': ['<WebCore/AccessibilityRemoteToken.h>'],
         'WebCore::AccessibilitySearchCriteriaIPC': ['<WebCore/AXSearchManager.h>'],

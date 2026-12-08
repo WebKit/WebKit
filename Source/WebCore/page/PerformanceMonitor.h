@@ -27,7 +27,6 @@
 
 #include "ActivityState.h"
 #include "Timer.h"
-#include <wtf/CPUTime.h>
 #include <wtf/CanMakeWeakPtr.h>
 #include <wtf/TZoneMalloc.h>
 
@@ -43,31 +42,13 @@ public:
     NODELETE void ref() const;
     void deref() const;
 
-    void didStartProvisionalLoad();
-    void didFinishLoad();
-    void activityStateChanged(OptionSet<ActivityState> oldState, OptionSet<ActivityState> newState);
+    void activityStateChanged(OptionSet<ActivityState>);
 
 private:
-    void measurePostLoadCPUUsage();
-    void measurePostBackgroundingCPUUsage();
-    void measurePerActivityStateCPUUsage();
-    void measureCPUUsageInActivityState(ActivityStateForCPUSampling);
-    void measurePostLoadMemoryUsage();
-    void measurePostBackgroundingMemoryUsage();
     void processMayBecomeInactiveTimerFired();
     static void updateProcessStateForMemoryPressure();
 
     WeakRef<Page> m_page;
-
-    Timer m_postPageLoadCPUUsageTimer;
-    std::optional<CPUTime> m_postLoadCPUTime;
-    Timer m_postBackgroundingCPUUsageTimer;
-    std::optional<CPUTime> m_postBackgroundingCPUTime;
-    Timer m_perActivityStateCPUUsageTimer;
-    std::optional<CPUTime> m_perActivityStateCPUTime;
-
-    Timer m_postPageLoadMemoryUsageTimer;
-    Timer m_postBackgroundingMemoryUsageTimer;
 
     Timer m_processMayBecomeInactiveTimer;
     bool m_processMayBecomeInactive { true };

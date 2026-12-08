@@ -2111,8 +2111,6 @@ void WebPageProxy::close()
     internals().printProcessUseToken = nullptr;
 #endif
 
-    reportPageLoadResult(ResourceError { ResourceError::Type::Cancellation });
-
     if (RefPtr activePopupMenu = m_activePopupMenu)
         activePopupMenu->cancelTracking();
 
@@ -10361,8 +10359,6 @@ void WebPageProxy::didStartProvisionalLoadForFrameShared(Ref<WebProcessProxy>&& 
         if (shouldPrewarmWebProcessOnProvisionalLoad())
             notifyProcessPoolToPrewarm();
         process->didStartProvisionalLoadForMainFrame(url);
-        reportPageLoadResult(ResourceError { ResourceError::Type::Cancellation });
-        internals().pageLoadStart = MonotonicTime::now();
         if (shouldUpdatePageLoadState)
             pageLoadState->didStartProvisionalLoad(transaction, url, unreachableURL);
         protectedPageClient->didStartProvisionalLoadForMainFrame();
@@ -10621,7 +10617,6 @@ void WebPageProxy::didFailProvisionalLoadForFrameShared(Ref<WebProcessProxy>&& p
     auto transaction = protectedPageLoadState->transaction();
 
     if (frame.isMainFrame()) {
-        reportPageLoadResult(error);
         protectedPageLoadState->didFailProvisionalLoad(transaction);
         protectedPageClient->didFailProvisionalLoadForMainFrame();
         if (navigation)
@@ -11789,7 +11784,6 @@ void WebPageProxy::didFinishLoadForFrame(IPC::Connection& connection, FrameIdent
     }
 
     if (isMainFrame) {
-        reportPageLoadResult({ });
         protectedPageClient->didFinishNavigation(navigation.get());
 
         if (navigation)
@@ -11870,7 +11864,6 @@ void WebPageProxy::didFailLoadForFrame(IPC::Connection& connection, FrameIdentif
     }
 
     if (isMainFrame) {
-        reportPageLoadResult(error);
         protectedPageClient->didFailNavigation(navigation.get());
         if (navigation)
             navigation->setClientNavigationActivity({ });
@@ -21599,64 +21592,6 @@ void WebPageProxy::removeTextPlaceholder(const ElementContext& placeholder, Comp
     placeholderProcess->sendWithAsyncReply(Messages::WebPage::RemoveTextPlaceholder { placeholder }, WTF::move(completionHandler), *placeholder.webPageIdentifier);
 }
 #endif
-
-namespace {
-enum class CompletionCondition {
-    Cancellation,
-    Error,
-    Success,
-    Timeout,
-};
-struct MessageType {
-    CompletionCondition condition;
-    Seconds seconds;
-    String message;
-};
-}
-
-void WebPageProxy::reportPageLoadResult(const ResourceError& error)
-{
-    static const NeverDestroyed<Vector<MessageType>> messages(std::initializer_list<MessageType> {
-        { CompletionCondition::Cancellation, 2_s, DiagnosticLoggingKeys::canceledLessThan2SecondsKey() },
-        { CompletionCondition::Cancellation, 5_s, DiagnosticLoggingKeys::canceledLessThan5SecondsKey() },
-        { CompletionCondition::Cancellation, 20_s, DiagnosticLoggingKeys::canceledLessThan20SecondsKey() },
-        { CompletionCondition::Cancellation, Seconds::infinity(), DiagnosticLoggingKeys::canceledMoreThan20SecondsKey() },
-
-        { CompletionCondition::Error, 2_s, DiagnosticLoggingKeys::failedLessThan2SecondsKey() },
-        { CompletionCondition::Error, 5_s, DiagnosticLoggingKeys::failedLessThan5SecondsKey() },
-        { CompletionCondition::Error, 20_s, DiagnosticLoggingKeys::failedLessThan20SecondsKey() },
-        { CompletionCondition::Error, Seconds::infinity(), DiagnosticLoggingKeys::failedMoreThan20SecondsKey() },
-
-        { CompletionCondition::Success, 2_s, DiagnosticLoggingKeys::succeededLessThan2SecondsKey() },
-        { CompletionCondition::Success, 5_s, DiagnosticLoggingKeys::succeededLessThan5SecondsKey() },
-        { CompletionCondition::Success, 20_s, DiagnosticLoggingKeys::succeededLessThan20SecondsKey() },
-        { CompletionCondition::Success, Seconds::infinity(), DiagnosticLoggingKeys::succeededMoreThan20SecondsKey() },
-
-        { CompletionCondition::Timeout, Seconds::infinity(), DiagnosticLoggingKeys::timedOutKey() }
-    });
-
-    if (!internals().pageLoadStart)
-        return;
-
-    auto pageLoadTime = MonotonicTime::now() - *internals().pageLoadStart;
-    internals().pageLoadStart = std::nullopt;
-
-    CompletionCondition condition { CompletionCondition::Success };
-    if (error.isCancellation())
-        condition = CompletionCondition::Cancellation;
-    else if (error.isTimeout())
-        condition = CompletionCondition::Timeout;
-    else if (!error.isNull() || error.errorCode())
-        condition = CompletionCondition::Error;
-
-    for (auto& messageItem : borrow(messages.get())) {
-        if (condition == messageItem.condition && pageLoadTime < messageItem.seconds) {
-            logDiagnosticMessage(DiagnosticLoggingKeys::telemetryPageLoadKey(), messageItem.message, ShouldSample::No);
-            logDiagnosticMessage(DiagnosticLoggingKeys::telemetryPageLoadKey(), DiagnosticLoggingKeys::occurredKey(), ShouldSample::No);
-            break;
-        }
-    }
-}
 
 void WebPageProxy::getIsViewVisible(bool& result)
 {

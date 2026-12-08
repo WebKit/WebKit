@@ -100,8 +100,6 @@ private:
     bool canRunModal() const final;
     void runModal() final;
 
-    void reportProcessCPUTime(Seconds, WebCore::ActivityStateForCPUSampling) final;
-
     bool isPopup() const final;
 #if ENABLE(DOCUMENT_PIP)
     bool supportsDocumentPictureInPicture() const final;

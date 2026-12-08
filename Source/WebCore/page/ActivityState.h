@@ -50,12 +50,6 @@ enum class ActivityState : uint16_t {
 
 static constexpr OptionSet<ActivityState> allActivityStates() { return { ActivityState::WindowIsActive, ActivityState::IsFocused, ActivityState::IsVisible, ActivityState::IsVisibleOrOccluded, ActivityState::IsInWindow, ActivityState::IsVisuallyIdle, ActivityState::IsAudible, ActivityState::IsLoading, ActivityState::IsCapturingMedia, ActivityState::IsConnectedToHardwareConsole }; }
 
-enum class ActivityStateForCPUSampling : uint8_t {
-    NonVisible,
-    VisibleNonActive,
-    VisibleAndActive
-};
-
 WEBCORE_EXPORT WTF::TextStream& operator<<(WTF::TextStream&, OptionSet<ActivityState>);
 
 } // namespace WebCore

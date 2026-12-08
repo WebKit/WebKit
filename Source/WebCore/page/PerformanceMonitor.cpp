@@ -26,16 +26,7 @@
 #include "config.h"
 #include "PerformanceMonitor.h"
 
-#include "Chrome.h"
-#include "ChromeClient.h"
-#include "DiagnosticLoggingClient.h"
-#include "DiagnosticLoggingKeys.h"
-#include "LocalFrame.h"
-#include "Logging.h"
 #include "Page.h"
-#include "PerformanceLogging.h"
-#include "RegistrableDomain.h"
-#include "Settings.h"
 #include <wtf/MemoryPressureHandler.h>
 #include <wtf/TZoneMallocInlines.h>
 
@@ -43,46 +34,13 @@ namespace WebCore {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(PerformanceMonitor);
 
-#define PERFMONITOR_RELEASE_LOG(fmt, ...) RELEASE_LOG_FORWARDABLE(PerformanceLogging, fmt, ##__VA_ARGS__)
-
-static constexpr const Seconds cpuUsageMeasurementDelay { 5_s };
-static constexpr const Seconds postLoadCPUUsageMeasurementDuration { 10_s };
-static constexpr const Seconds backgroundCPUUsageMeasurementDuration { 5_min };
-static constexpr const Seconds cpuUsageSamplingInterval { 10_min };
-
-static constexpr const Seconds memoryUsageMeasurementDelay { 10_s };
-
 static constexpr const Seconds delayBeforeProcessMayBecomeInactive { 8_min };
-
-static constexpr const double postPageLoadCPUUsageDomainReportingThreshold { 20.0 }; // Reporting pages using over 20% CPU is roughly equivalent to reporting the 10% worst pages.
-#if !PLATFORM(IOS_FAMILY)
-static constexpr const uint64_t postPageLoadMemoryUsageDomainReportingThreshold { 2048 * MB };
-#endif
-
-NODELETE static inline ActivityStateForCPUSampling activityStateForCPUSampling(OptionSet<ActivityState> state)
-{
-    if (!(state & ActivityState::IsVisible))
-        return ActivityStateForCPUSampling::NonVisible;
-    if (state & ActivityState::WindowIsActive)
-        return ActivityStateForCPUSampling::VisibleAndActive;
-    return ActivityStateForCPUSampling::VisibleNonActive;
-}
 
 PerformanceMonitor::PerformanceMonitor(Page& page)
     : m_page(page)
-    , m_postPageLoadCPUUsageTimer(*this, &PerformanceMonitor::measurePostLoadCPUUsage)
-    , m_postBackgroundingCPUUsageTimer(*this, &PerformanceMonitor::measurePostBackgroundingCPUUsage)
-    , m_perActivityStateCPUUsageTimer(*this, &PerformanceMonitor::measurePerActivityStateCPUUsage)
-    , m_postPageLoadMemoryUsageTimer(*this, &PerformanceMonitor::measurePostLoadMemoryUsage)
-    , m_postBackgroundingMemoryUsageTimer(*this, &PerformanceMonitor::measurePostBackgroundingMemoryUsage)
     , m_processMayBecomeInactiveTimer(*this, &PerformanceMonitor::processMayBecomeInactiveTimerFired)
 {
     ASSERT(!page.isUtilityPage());
-
-    if (page.settings().isPerActivityStateCPUUsageMeasurementEnabled()) {
-        m_perActivityStateCPUTime = CPUTime::get();
-        m_perActivityStateCPUUsageTimer.startRepeating(cpuUsageSamplingInterval);
-    }
 }
 
 void PerformanceMonitor::ref() const
@@ -95,56 +53,8 @@ void PerformanceMonitor::deref() const
     m_page->deref();
 }
 
-void PerformanceMonitor::didStartProvisionalLoad()
+void PerformanceMonitor::activityStateChanged(OptionSet<ActivityState> newState)
 {
-    m_postLoadCPUTime = std::nullopt;
-    m_postPageLoadCPUUsageTimer.stop();
-    m_postPageLoadMemoryUsageTimer.stop();
-}
-
-void PerformanceMonitor::didFinishLoad()
-{
-    // Only do post-load CPU usage measurement if there is a single Page in the process in order to reduce noise.
-    if (m_page->settings().isPostLoadCPUUsageMeasurementEnabled() && m_page->isOnlyNonUtilityPage()) {
-        m_postLoadCPUTime = std::nullopt;
-        m_postPageLoadCPUUsageTimer.startOneShot(cpuUsageMeasurementDelay);
-    }
-
-    // Likewise for post-load memory usage measurement.
-    if (m_page->settings().isPostLoadMemoryUsageMeasurementEnabled() && m_page->isOnlyNonUtilityPage())
-        m_postPageLoadMemoryUsageTimer.startOneShot(memoryUsageMeasurementDelay);
-}
-
-void PerformanceMonitor::activityStateChanged(OptionSet<ActivityState> oldState, OptionSet<ActivityState> newState)
-{
-    auto changed = oldState ^ newState;
-    bool visibilityChanged = changed.contains(ActivityState::IsVisible);
-
-    // Measure CPU usage of pages when they are no longer visible.
-    if (m_page->settings().isPostBackgroundingCPUUsageMeasurementEnabled() && visibilityChanged) {
-        m_postBackgroundingCPUTime = std::nullopt;
-        if (newState & ActivityState::IsVisible)
-            m_postBackgroundingCPUUsageTimer.stop();
-        else if (m_page->isOnlyNonUtilityPage())
-            m_postBackgroundingCPUUsageTimer.startOneShot(cpuUsageMeasurementDelay);
-    }
-
-    if (m_page->settings().isPerActivityStateCPUUsageMeasurementEnabled()) {
-        // If visibility changed then report CPU usage right away because CPU usage is connected to visibility state.
-        auto oldActivityStateForCPUSampling = activityStateForCPUSampling(oldState);
-        if (oldActivityStateForCPUSampling != activityStateForCPUSampling(newState)) {
-            measureCPUUsageInActivityState(oldActivityStateForCPUSampling);
-            m_perActivityStateCPUUsageTimer.startRepeating(cpuUsageSamplingInterval);
-        }
-    }
-
-    if (m_page->settings().isPostBackgroundingMemoryUsageMeasurementEnabled() && visibilityChanged) {
-        if (newState & ActivityState::IsVisible)
-            m_postBackgroundingMemoryUsageTimer.stop();
-        else if (m_page->isOnlyNonUtilityPage())
-            m_postBackgroundingMemoryUsageTimer.startOneShot(memoryUsageMeasurementDelay);
-    }
-
     if (newState.contains(ActivityState::IsVisible)) {
         m_processMayBecomeInactive = false;
         m_processMayBecomeInactiveTimer.stop();
@@ -152,158 +62,6 @@ void PerformanceMonitor::activityStateChanged(OptionSet<ActivityState> oldState,
         m_processMayBecomeInactiveTimer.startOneShot(delayBeforeProcessMayBecomeInactive);
 
     updateProcessStateForMemoryPressure();
-}
-
-enum class ReportingReason { HighCPUUsage, HighMemoryUsage };
-static void reportPageOverPostLoadResourceThreshold(Page& page, ReportingReason reason)
-{
-    RegistrableDomain registrableDomain { page.mainFrameURL() };
-    if (registrableDomain.isEmpty())
-        return;
-
-    CheckedRef diagnosticLoggingClient = page.diagnosticLoggingClient();
-    switch (reason) {
-    case ReportingReason::HighCPUUsage:
-        diagnosticLoggingClient->logDiagnosticMessageWithEnhancedPrivacy(DiagnosticLoggingKeys::domainCausingEnergyDrainKey(), registrableDomain.string(), ShouldSample::No);
-        break;
-    case ReportingReason::HighMemoryUsage:
-        diagnosticLoggingClient->logDiagnosticMessageWithEnhancedPrivacy(DiagnosticLoggingKeys::domainCausingJetsamKey(), registrableDomain.string(), ShouldSample::No);
-        break;
-    }
-}
-
-void PerformanceMonitor::measurePostLoadCPUUsage()
-{
-    Ref page = m_page.get();
-    if (!page->isOnlyNonUtilityPage()) {
-        m_postLoadCPUTime = std::nullopt;
-        return;
-    }
-
-    if (!m_postLoadCPUTime) {
-        m_postLoadCPUTime = CPUTime::get();
-        if (m_postLoadCPUTime)
-            m_postPageLoadCPUUsageTimer.startOneShot(postLoadCPUUsageMeasurementDuration);
-        return;
-    }
-    std::optional<CPUTime> cpuTime = CPUTime::get();
-    if (!cpuTime)
-        return;
-
-    double cpuUsage = cpuTime.value().percentageCPUUsageSince(*m_postLoadCPUTime);
-    PERFMONITOR_RELEASE_LOG(PerformanceMonitorMeasurePostLoadCpuUsage, cpuUsage);
-    protect(page->diagnosticLoggingClient())->logDiagnosticMessage(DiagnosticLoggingKeys::postPageLoadCPUUsageKey(), DiagnosticLoggingKeys::foregroundCPUUsageToDiagnosticLoggingKey(cpuUsage), ShouldSample::No);
-
-    if (cpuUsage > postPageLoadCPUUsageDomainReportingThreshold)
-        reportPageOverPostLoadResourceThreshold(page, ReportingReason::HighCPUUsage);
-}
-
-void PerformanceMonitor::measurePostLoadMemoryUsage()
-{
-    Ref page = m_page.get();
-    if (!page->isOnlyNonUtilityPage())
-        return;
-
-    std::optional<uint64_t> memoryUsage = PerformanceLogging::physicalFootprint();
-    if (!memoryUsage)
-        return;
-
-    PERFMONITOR_RELEASE_LOG(PerformanceMonitorMeasurePostLoadMemoryUsage, memoryUsage.value());
-    protect(page->diagnosticLoggingClient())->logDiagnosticMessage(DiagnosticLoggingKeys::postPageLoadMemoryUsageKey(), DiagnosticLoggingKeys::memoryUsageToDiagnosticLoggingKey(memoryUsage.value()), ShouldSample::No);
-
-    // On iOS, we report actual Jetsams instead.
-#if !PLATFORM(IOS_FAMILY)
-    if (memoryUsage.value() > postPageLoadMemoryUsageDomainReportingThreshold)
-        reportPageOverPostLoadResourceThreshold(page, ReportingReason::HighMemoryUsage);
-#endif
-}
-
-void PerformanceMonitor::measurePostBackgroundingMemoryUsage()
-{
-    Ref page = m_page.get();
-    if (!page->isOnlyNonUtilityPage())
-        return;
-
-    std::optional<uint64_t> memoryUsage = PerformanceLogging::physicalFootprint();
-    if (!memoryUsage)
-        return;
-
-    PERFMONITOR_RELEASE_LOG(PerformanceMonitorMeasurePostBackgroundMemoryUsage, memoryUsage.value());
-    protect(page->diagnosticLoggingClient())->logDiagnosticMessage(DiagnosticLoggingKeys::postPageBackgroundingMemoryUsageKey(), DiagnosticLoggingKeys::memoryUsageToDiagnosticLoggingKey(memoryUsage.value()), ShouldSample::No);
-}
-
-void PerformanceMonitor::measurePostBackgroundingCPUUsage()
-{
-    Ref page = m_page.get();
-    if (!page->isOnlyNonUtilityPage()) {
-        m_postBackgroundingCPUTime = std::nullopt;
-        return;
-    }
-
-    if (!m_postBackgroundingCPUTime) {
-        m_postBackgroundingCPUTime = CPUTime::get();
-        if (m_postBackgroundingCPUTime)
-            m_postBackgroundingCPUUsageTimer.startOneShot(backgroundCPUUsageMeasurementDuration);
-        return;
-    }
-    std::optional<CPUTime> cpuTime = CPUTime::get();
-    if (!cpuTime)
-        return;
-
-    double cpuUsage = cpuTime.value().percentageCPUUsageSince(*m_postBackgroundingCPUTime);
-    PERFMONITOR_RELEASE_LOG(PerformanceMonitorMeasurePostBackgroundCpuUsage, cpuUsage);
-    protect(page->diagnosticLoggingClient())->logDiagnosticMessage(DiagnosticLoggingKeys::postPageBackgroundingCPUUsageKey(), DiagnosticLoggingKeys::backgroundCPUUsageToDiagnosticLoggingKey(cpuUsage), ShouldSample::No);
-}
-
-void PerformanceMonitor::measurePerActivityStateCPUUsage()
-{
-    measureCPUUsageInActivityState(activityStateForCPUSampling(m_page->activityState()));
-}
-
-#if !RELEASE_LOG_DISABLED
-
-static inline ASCIILiteral stringForCPUSamplingActivityState(ActivityStateForCPUSampling activityState)
-{
-    switch (activityState) {
-    case ActivityStateForCPUSampling::NonVisible:
-        return "NonVisible"_s;
-    case ActivityStateForCPUSampling::VisibleNonActive:
-        return "VisibleNonActive"_s;
-    case ActivityStateForCPUSampling::VisibleAndActive:
-        return "VisibleAndActive"_s;
-    }
-    RELEASE_ASSERT_NOT_REACHED();
-    return ""_s;
-}
-
-#endif
-
-void PerformanceMonitor::measureCPUUsageInActivityState(ActivityStateForCPUSampling activityState)
-{
-    Ref page = m_page.get();
-    if (!page->isOnlyNonUtilityPage()) {
-        m_perActivityStateCPUTime = std::nullopt;
-        return;
-    }
-
-    if (!m_perActivityStateCPUTime) {
-        m_perActivityStateCPUTime = CPUTime::get();
-        return;
-    }
-
-    std::optional<CPUTime> cpuTime = CPUTime::get();
-    if (!cpuTime) {
-        m_perActivityStateCPUTime = std::nullopt;
-        return;
-    }
-
-#if !RELEASE_LOG_DISABLED
-    double cpuUsage = cpuTime.value().percentageCPUUsageSince(*m_perActivityStateCPUTime);
-    PERFMONITOR_RELEASE_LOG(PerformanceMonitorMeasureCpuUsageInActivityState, cpuUsage, stringForCPUSamplingActivityState(activityState));
-#endif
-    page->chrome().client().reportProcessCPUTime((cpuTime.value().systemTime + cpuTime.value().userTime) - (m_perActivityStateCPUTime.value().systemTime + m_perActivityStateCPUTime.value().userTime), activityState);
-
-    m_perActivityStateCPUTime = WTF::move(cpuTime);
 }
 
 void PerformanceMonitor::processMayBecomeInactiveTimerFired()
