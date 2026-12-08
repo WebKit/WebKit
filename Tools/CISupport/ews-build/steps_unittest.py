@@ -5028,6 +5028,85 @@ class TestLayoutTestsOnQueuesRunningBothDrivers(BuildStepMixinAdditions, unittes
         # The unexcused WK1 failure keeps the step from being excused.
         self.assertTrue(self.scheduled(ReRunWebKitTests))
 
+    def configure_feature_branch(self, has_commit=True, identifier='328669.12@swift-adoption-experiments'):
+        self.commits_checked = []
+
+        def fake_has_commit(cls, commit=None):
+            self.commits_checked.append(commit)
+            return defer.succeed(has_commit)
+
+        self.patch(ResultsDatabase, 'has_commit', classmethod(fake_has_commit))
+        self.setProperty('github.base.ref', 'swift-adoption-experiments')
+        self.setProperty('identifier', identifier)
+
+    @defer.inlineCallbacks
+    def test_feature_branch_excuses_a_failure_pre_existing_at_the_branch_point(self):
+        self.configureStep(RunWebKitTests(), pre_existing={self.WK2_TEST})
+        self.configure_feature_branch()
+        self.expect_layout_tests(wk2_failures=[self.WK2_TEST])
+        self.expect_outcome(result=WARNINGS, state_string='Ignored 1 pre-existing failure(s)')
+        yield self.run_step()
+
+        self.assertEqual(self.commits_checked, ['328669@main'])
+        self.assertEqual(self.getProperty('first_run_failures_filtered'), [])
+        self.assertFalse(self.scheduled(ReRunWebKitTests))
+
+    @defer.inlineCallbacks
+    def test_feature_branch_does_not_filter_without_the_branch_point_in_results_db(self):
+        self.configureStep(RunWebKitTests(), pre_existing={self.WK2_TEST})
+        self.configure_feature_branch(has_commit=False)
+        self.expect_layout_tests(wk2_failures=[self.WK2_TEST])
+        self.expect_outcome(result=FAILURE, state_string='1 failures')
+        yield self.run_step()
+
+        self.assertEqual(self.commits_checked, ['328669@main'])
+        self.assertEqual(self.queried, [])
+        self.assertEqual(self.getProperty('first_run_failures_filtered'), [self.WK2_TEST])
+        self.assertTrue(self.scheduled(ReRunWebKitTests))
+
+    @defer.inlineCallbacks
+    def test_feature_branch_does_not_filter_without_a_usable_identifier(self):
+        self.configureStep(RunWebKitTests(), pre_existing={self.WK2_TEST})
+        self.configure_feature_branch(identifier=None)
+        self.expect_layout_tests(wk2_failures=[self.WK2_TEST])
+        self.expect_outcome(result=FAILURE, state_string='1 failures')
+        yield self.run_step()
+
+        self.assertEqual(self.commits_checked, [])
+        self.assertEqual(self.queried, [])
+        self.assertTrue(self.scheduled(ReRunWebKitTests))
+
+    @defer.inlineCallbacks
+    def test_production_branch_does_not_filter(self):
+        self.configureStep(RunWebKitTests(), pre_existing={self.WK2_TEST})
+        self.setProperty('github.base.ref', 'safari-7620-branch')
+        self.setProperty('identifier', '7620.1.2@safari-7620-branch')
+        self.expect_layout_tests(wk2_failures=[self.WK2_TEST])
+        self.expect_outcome(result=FAILURE, state_string='1 failures')
+        yield self.run_step()
+
+        self.assertEqual(self.queried, [])
+        self.assertTrue(self.scheduled(ReRunWebKitTests))
+
+    def test_feature_branch_point_identifier(self):
+        self.setup_step(RunWebKitTests())
+        step = self.get_nth_step(0)
+        for base, identifier, expected in (
+            ('swift-adoption-experiments', '328669.12@swift-adoption-experiments', '328669@main'),
+            ('swift-adoption-experiments', '328669@main', '328669@main'),
+            ('feature/foo', '1000.3@feature/foo', '1000@main'),
+            ('swift-adoption-experiments', '328669.12@other-branch', None),
+            ('swift-adoption-experiments', '328669.12@main', None),
+            ('swift-adoption-experiments', 'garbage', None),
+            ('swift-adoption-experiments', None, None),
+            ('main', '328669@main', None),
+            ('safari-7620-branch', '7620.1@safari-7620-branch', None),
+        ):
+            self.setProperty('github.base.ref', base)
+            self.setProperty('identifier', identifier)
+            self.assertEqual(step.feature_branch_point_identifier(), expected, msg=f'{base} {identifier}')
+            self.assertEqual(step.should_check_results_db(), base == 'main' or expected is not None, msg=f'{base} {identifier}')
+
     @defer.inlineCallbacks
     def test_wk1_flakiness_verdicts_are_kept_apart_from_the_wk2_ones(self):
         flaky_queries = []

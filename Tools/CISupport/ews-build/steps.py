@@ -683,15 +683,37 @@ class ResultsDBReportMixin(abc.ABC):
             build_url=f'{self.master.config.buildbotURL}#/builders/{self.build._builderid}/builds/{self.build.number}',
         )
 
-    @defer.inlineCallbacks
-    def resolve_identifier_for_results_db(self, configuration: dict, has_failures: bool) -> Generator[Any, Any, tuple]:
+    def feature_branch_point_identifier(self):
+        """
+        The identifier on the default branch that the feature branch a change targets was branched from,
+        e.g. 1234@main for 1234.56@feature-branch. None if the change doesn't target a feature branch, or
+        the build has no usable identifier.
+        """
+        branch = self.getProperty('github.base.ref', DEFAULT_BRANCH)
         identifier = self.getProperty('identifier', None)
+        if not is_feature_branch(branch) or not isinstance(identifier, str):
+            return None
+        match = re.match(r'^(?P<branch_point>\d+)(\.\d+@(?P<branch>.+)|@(?P<default_branch>.+))$', identifier)
+        if not match:
+            return None
+        if match.group('default_branch') == DEFAULT_BRANCH or match.group('branch') == branch:
+            return f"{match.group('branch_point')}@{DEFAULT_BRANCH}"
+        return None
+
+    def should_check_results_db(self):
+        # Changes to a feature branch are compared against the default branch's history at the branch point.
+        return self.getProperty('github.base.ref', DEFAULT_BRANCH) == DEFAULT_BRANCH or bool(self.feature_branch_point_identifier())
+
+    @defer.inlineCallbacks
+    def resolve_identifier_for_results_db(self, configuration: dict, has_failures: bool, falls_back_to_tip_of_tree=True) -> Generator[Any, Any, tuple]:
+        identifier = self.feature_branch_point_identifier() or self.getProperty('identifier', None)
         yield self._addToLog(self.results_db_log_name, f'Checking Results database for failing tests. Identifier: {identifier}, configuration: {configuration}\n')
         has_commit = False
         if has_failures and identifier:
             has_commit = yield ResultsDatabase.has_commit(commit=identifier)
             if not has_commit:
-                yield self._addToLog(self.results_db_log_name, f"'{identifier}' could not be found on the results database, falling back to tip-of-tree\n")
+                fallback = 'falling back to tip-of-tree' if falls_back_to_tip_of_tree else 'treating every failure as new'
+                yield self._addToLog(self.results_db_log_name, f"'{identifier}' could not be found on the results database, {fallback}\n")
         defer.returnValue((identifier, has_commit))
 
     def merged_results(self, test_filter, runs):
@@ -840,7 +862,17 @@ class ResultsDBReportMixin(abc.ABC):
                 f"Not consulting the results database for {len(tests_modified_by_change)} failing test(s) modified by this change: {', '.join(tests_modified_by_change)}\n",
             )
 
-        identifier, has_commit = yield self.resolve_identifier_for_results_db(configuration, bool(candidates))
+        # Tip-of-tree can fail tests that a feature branch never inherited.
+        is_feature_branch_change = bool(self.feature_branch_point_identifier())
+        identifier, has_commit = yield self.resolve_identifier_for_results_db(configuration, bool(candidates), falls_back_to_tip_of_tree=not is_feature_branch_change)
+        if candidates and not has_commit and is_feature_branch_change:
+            defer.returnValue(LayoutTestResultsDBVerdicts(
+                failing_tests_filtered=list(failing_tests),
+                pre_existing_failures=[],
+                flakiness=FlakinessVerdicts(flaky={}, unsupported=[], unknown=[], excused=set()),
+                tests_modified_by_change=tests_modified_by_change,
+            ))
+            return
 
         tests = candidates[:self.MAX_FAILURES_TO_CHECK_RESULTS_DB]
         unexplained = set()
@@ -4419,7 +4451,7 @@ class RunWebKitTests(shell.Test, ResultsDBReportMixin, AddToLogMixin, ShellMixin
         logTextJson = self.log_observer_json.getStdout().rstrip()
 
         first_results = LayoutTestFailures.results_from_string(logTextJson)
-        is_main = self.getProperty('github.base.ref', DEFAULT_BRANCH) == DEFAULT_BRANCH
+        should_check_results_db = self.should_check_results_db()
 
         if first_results:
             self.setProperty('first_results_exceed_failure_limit', first_results.did_exceed_test_failure_limit)
@@ -4430,7 +4462,7 @@ class RunWebKitTests(shell.Test, ResultsDBReportMixin, AddToLogMixin, ShellMixin
             if first_results.failing_tests:
                 yield self._addToLog(self.test_failures_log_name, '\n'.join(first_results.failing_tests))
 
-            if is_main and first_results.failing_tests and not first_results.did_exceed_test_failure_limit:
+            if should_check_results_db and first_results.failing_tests and not first_results.did_exceed_test_failure_limit:
                 yield self.filter_failures_using_results_db(first_results.failing_tests)
                 self.setProperty('first_run_failures_filtered', sorted(self.failing_tests_filtered))
                 self.setProperty('results-db_' + self.prefix + 'pre_existing', sorted(self.pre_existing_failures_in_results_db))
@@ -4439,7 +4471,7 @@ class RunWebKitTests(shell.Test, ResultsDBReportMixin, AddToLogMixin, ShellMixin
 
             yield self.report_to_results_db(first_results.flaky_results, flaky_type='WithinStepDirtyTree', stage='first-run')
 
-        yield self.process_wk1_results('first_run', 'first_results', stage='first-run', flaky_type='WithinStepDirtyTree', check_results_db=is_main)
+        yield self.process_wk1_results('first_run', 'first_results', stage='first-run', flaky_type='WithinStepDirtyTree', check_results_db=should_check_results_db)
         self._parseRunWebKitTestsOutput(logText)
 
     @defer.inlineCallbacks
@@ -4814,7 +4846,7 @@ class ReRunWebKitTests(RunWebKitTests):
         logTextJson = self.log_observer_json.getStdout().rstrip()
 
         second_results = LayoutTestFailures.results_from_string(logTextJson)
-        is_main = self.getProperty('github.base.ref', DEFAULT_BRANCH) == DEFAULT_BRANCH
+        should_check_results_db = self.should_check_results_db()
 
         if second_results:
             self.setProperty('second_results_exceed_failure_limit', second_results.did_exceed_test_failure_limit)
@@ -4824,7 +4856,7 @@ class ReRunWebKitTests(RunWebKitTests):
             if second_results.failing_tests:
                 yield self._addToLog(self.test_failures_log_name, '\n'.join(second_results.failing_tests))
 
-            if is_main and second_results.failing_tests and not second_results.did_exceed_test_failure_limit:
+            if should_check_results_db and second_results.failing_tests and not second_results.did_exceed_test_failure_limit:
                 yield self.filter_failures_using_results_db(second_results.failing_tests)
                 self.setProperty('second_run_failures_filtered', sorted(self.failing_tests_filtered))
                 self.setProperty('results-db_' + self.prefix + 'pre_existing', sorted(self.pre_existing_failures_in_results_db))
@@ -4842,7 +4874,7 @@ class ReRunWebKitTests(RunWebKitTests):
                     results = self.merged_results(unique_fails, {'first-run': 'first_run_results', 'second-run': 'second_run_results'})
                     yield self.report_to_results_db(results, flaky_type='BetweenStepsDirtyTree')
 
-        second_wk1_results = yield self.process_wk1_results('second_run', 'second_results', stage='second-run', flaky_type='WithinStepDirtyTree', check_results_db=is_main)
+        second_wk1_results = yield self.process_wk1_results('second_run', 'second_results', stage='second-run', flaky_type='WithinStepDirtyTree', check_results_db=should_check_results_db)
         if second_wk1_results and (first_run_wk1_failures := self.getProperty('first_run_wk1_failures', None)) is not None:
             if self.getProperty('first_results_wk1_exceed_failure_limit', False) or second_wk1_results.did_exceed_test_failure_limit:
                 yield self._addToLog(self.results_db_log_name, 'A WK1 run exceeded the failure limit, so the two WK1 runs are not comparable\n')
@@ -5281,8 +5313,7 @@ class AnalyzeLayoutTestsResults(ResultsDBReportMixin, buildstep.BuildStep, AddTo
             failures_introduced_by_change = first_results_failing_tests.intersection(second_results_failing_tests) - clean_tree_results_failing_tests - clean_tree_results_flaky_tests
             # Completed runs already consulted the results database.
             both_runs_exceeded_failure_limit = first_results_did_exceed_test_failure_limit and second_results_did_exceed_test_failure_limit
-            is_main = self.getProperty('github.base.ref', DEFAULT_BRANCH) == DEFAULT_BRANCH
-            if failures_introduced_by_change and both_runs_exceeded_failure_limit and is_main:
+            if failures_introduced_by_change and both_runs_exceeded_failure_limit and self.should_check_results_db():
                 yield self.filter_failures_using_results_db(sorted(failures_introduced_by_change))
                 failures_introduced_by_change = set(self.failing_tests_filtered)
             if failures_introduced_by_change:
