@@ -151,6 +151,177 @@
 
 namespace WebCore {
 
+StyleChangeInvalidation::StyleChangeInvalidation(RenderElement& renderer, Style::Difference diff)
+    : m_renderer(renderer)
+    , m_diff(diff)
+{
+}
+
+void StyleChangeInvalidation::invalidateBeforeChange(const Style::ComputedStyle& newStyle)
+{
+    invalidateCanvasBackground(newStyle);
+
+    if (!m_renderer->hasInitializedStyle())
+        return;
+    CheckedRef oldStyle = m_renderer->style();
+
+    invalidateLineLayout(newStyle);
+    invalidateContainingBlockForPositionChange(oldStyle, newStyle);
+    invalidateOutOfFlowDescendants(oldStyle, newStyle);
+    clearClipRects(oldStyle, newStyle);
+    dirtyVisibleContentStatus(oldStyle, newStyle);
+    invalidateEventRegion(oldStyle, newStyle);
+    invalidateEnclosingFragmentedFlowInfo(oldStyle, newStyle);
+}
+
+void StyleChangeInvalidation::invalidateAfterChange(const Style::ComputedStyle* oldStyle)
+{
+    updateRenderer(oldStyle);
+    updateChildren(oldStyle);
+    invalidateDependents(oldStyle);
+}
+
+void StyleChangeInvalidation::updateRenderer(const Style::ComputedStyle* oldStyle)
+{
+    initializeImageResource(oldStyle);
+    invalidateLayoutForStyleDifference(oldStyle);
+    updateLayer(oldStyle);
+    updateOutlineAuto(oldStyle);
+    invalidateSVGCachedGeometry(oldStyle);
+    updateControlPart();
+#if ENABLE(SMART_IMAGE_RESIZER)
+    invalidateSmartImageResizer(oldStyle);
+#endif
+    updateShapeOutside(oldStyle);
+#if ENABLE(SPATIAL_PORTAL)
+    updateSpatialPortal(oldStyle);
+#endif
+    updateImageAltTextSize();
+    updateTableLayout(oldStyle);
+    updateMenuListOptionsWidth(oldStyle);
+    updateViewForWritingModeChange(oldStyle);
+#if ENABLE(MATHML)
+    invalidateMathMLGlyphs(oldStyle);
+#endif
+}
+
+void StyleChangeInvalidation::updateChildren(const Style::ComputedStyle* oldStyle)
+{
+    invalidateTextControlInnerRenderers();
+    restyleAnonymousChildren(oldStyle);
+}
+
+void StyleChangeInvalidation::invalidateDependents(const Style::ComputedStyle* oldStyle)
+{
+    invalidateLayout(oldStyle);
+    updateRegistrations(oldStyle);
+    invalidateSVGResources(oldStyle);
+    updateScrollbars(oldStyle);
+    notifyViewOfRootOrBodyStyleChange(oldStyle);
+    updateWidget(oldStyle);
+    notifyElement(oldStyle);
+    invalidateQuotesAndCounters(oldStyle);
+    invalidateScrollAnchoring(oldStyle);
+    invalidateAncestorBackgroundObscuration();
+    notifyAccessibilityOfInertOrVisibilityChange(oldStyle);
+    notifyTextManipulationController();
+    invalidateRenderingDependentRegions(oldStyle);
+#if !PLATFORM(IOS_FAMILY)
+    scheduleCursorUpdate(oldStyle);
+#endif
+    updateImageClients(oldStyle);
+}
+
+void StyleChangeInvalidation::invalidateTextAfterChange(RenderText& text, Style::Difference diff, const Style::ComputedStyle* oldStyle)
+{
+    CheckedRef newStyle = text.style();
+
+    // There is no need to ever schedule repaints from a style change of a text run, since
+    // we already did this for the parent of the text run.
+    // We do have to schedule layouts, though, since a style change can force us to
+    // need to relayout.
+    if (diff == Style::DifferenceResult::Layout)
+        text.setNeedsLayoutAndInvalidateContentLogicalWidths();
+
+    if (!oldStyle || oldStyle->fontCascade().useBackslashAsYenSymbol() != newStyle->fontCascade().useBackslashAsYenSymbol())
+        text.setUseBackslashAsYenSymbol(text.computeUseBackslashAsYenSymbol());
+
+    auto needsRenderedTextUpdateOnly = [&] {
+        if (!oldStyle)
+            return text.useBackslashAsYenSymbol() || !newStyle->textTransform().isNone() || newStyle->textSecurity() != TextSecurity::None;
+        if (oldStyle->fontCascade().useBackslashAsYenSymbol() != newStyle->fontCascade().useBackslashAsYenSymbol())
+            return true;
+        if (oldStyle->textTransform() != newStyle->textTransform())
+            return true;
+        if (oldStyle->textSecurity() != newStyle->textSecurity())
+            return true;
+        return !newStyle->textTransform().isNone() && oldStyle->usedLocale() != newStyle->usedLocale();
+    };
+    if (needsRenderedTextUpdateOnly())
+        text.updateRenderedText();
+    else if (!oldStyle) {
+        // The box is new, so no inline items refer to its content yet.
+        text.updateLayoutBoxContent();
+    } else {
+        auto fontChanged = !oldStyle->fontCascadeEqual(newStyle);
+        // Measuring depends on the font and white-space collapsing, and on the first-line font, see inheritStyleFromParent(). It
+        // follows them even while live content waits for its inline items to change.
+        if (fontChanged || oldStyle->collapseWhiteSpace() != newStyle->collapseWhiteSpace())
+            LayoutIntegration::BoxTreeUpdater::updateSimplifiedMeasuring(text);
+        // The secure text disc depends on the font.
+        if (fontChanged && newStyle->textSecurity() != TextSecurity::None)
+            text.layoutBoxContentDidChange();
+        auto combinedTextMayHaveChanged = oldStyle->textCombine() != newStyle->textCombine()
+            || (newStyle->textCombine() != TextCombine::None && (fontChanged || oldStyle->writingMode() != newStyle->writingMode()));
+        if (combinedTextMayHaveChanged && LayoutIntegration::BoxTreeUpdater::updateCombinedText(text) && LayoutIntegration::BoxTreeUpdater::isInLiveFormattingContext(text)) {
+            // Combined text is a single inline item.
+            if (CheckedPtr container = LayoutIntegration::LineLayout::blockContainer(text))
+                container->invalidateLineLayout(RenderBlockFlow::InvalidationReason::ContentChange);
+        }
+    }
+
+    // Accessibility reads the non-inherited properties of text from the parent.
+    if (CheckedPtr cache = text.document().existingAXObjectCache())
+        cache->onStyleChange(text, diff, oldStyle, protect(text.parent()->style()));
+
+    text.setHorizontalWritingMode(newStyle->writingMode().isHorizontal());
+
+    if (CheckedPtr fragment = dynamicDowncast<RenderTextFragment>(text)) {
+        // 'quotes' and the content language pick the quote mark.
+        if (fragment->quoteType() && diff >= Style::DifferenceResult::Layout)
+            fragment->view().setHasQuotesNeedingUpdate(true);
+    }
+
+    auto invalidateSVGInlineText = [&] {
+        CheckedPtr svgInlineText = dynamicDowncast<RenderSVGInlineText>(text);
+        if (!svgInlineText)
+            return;
+        svgInlineText->updateScaledFont();
+        if (oldStyle && (oldStyle->writingMode() != newStyle->writingMode() || oldStyle->unicodeBidi() != newStyle->unicodeBidi()))
+            svgInlineText->setHasValidTextMetrics(false);
+
+        bool newPreserves = RenderSVGInlineText::preservesSegmentBreaks(newStyle);
+        bool oldPreserves = oldStyle && RenderSVGInlineText::preservesSegmentBreaks(*oldStyle);
+        if (oldPreserves && !newPreserves) {
+            svgInlineText->setText(RenderSVGInlineText::applySVGWhitespaceRules(svgInlineText->originalText(), false), true);
+            return;
+        }
+
+        if (!oldPreserves && newPreserves) {
+            svgInlineText->setText(RenderSVGInlineText::applySVGWhitespaceRules(svgInlineText->originalText(), true), true);
+            return;
+        }
+
+        if (diff != Style::DifferenceResult::Layout)
+            return;
+
+        // The text metrics may be influenced by style changes.
+        if (CheckedPtr textAncestor = RenderSVGText::locateRenderSVGTextAncestor(*svgInlineText))
+            textAncestor->setNeedsLayout();
+    };
+    invalidateSVGInlineText();
+}
+
 inline void RenderCounter::rendererStyleChanged(RenderElement& renderer, const Style::ComputedStyle* oldStyle, const Style::ComputedStyle& newStyle)
 {
     if ((!oldStyle || oldStyle->usedCounterDirectives().map.isEmpty()) && newStyle.usedCounterDirectives().map.isEmpty())
@@ -262,310 +433,155 @@ NODELETE static bool borderWidthChanged(const Style::ComputedStyle* oldStyle, co
         || Style::effectiveBorderWidths(*oldStyle).bottom() != Style::effectiveBorderWidths(*newStyle).bottom();
 }
 
-StyleChangeInvalidation::StyleChangeInvalidation(RenderElement& renderer, Style::Difference diff)
-    : m_renderer(renderer)
-    , m_diff(diff)
-{
-}
-
-void StyleChangeInvalidation::invalidateTextAfterChange(RenderText& text, Style::Difference diff, const Style::ComputedStyle* oldStyle)
-{
-    CheckedRef newStyle = text.style();
-
-    // There is no need to ever schedule repaints from a style change of a text run, since
-    // we already did this for the parent of the text run.
-    // We do have to schedule layouts, though, since a style change can force us to
-    // need to relayout.
-    if (diff == Style::DifferenceResult::Layout)
-        text.setNeedsLayoutAndInvalidateContentLogicalWidths();
-
-    if (!oldStyle || oldStyle->fontCascade().useBackslashAsYenSymbol() != newStyle->fontCascade().useBackslashAsYenSymbol())
-        text.setUseBackslashAsYenSymbol(text.computeUseBackslashAsYenSymbol());
-
-    auto needsRenderedTextUpdateOnly = [&] {
-        if (!oldStyle)
-            return text.useBackslashAsYenSymbol() || !newStyle->textTransform().isNone() || newStyle->textSecurity() != TextSecurity::None;
-        if (oldStyle->fontCascade().useBackslashAsYenSymbol() != newStyle->fontCascade().useBackslashAsYenSymbol())
-            return true;
-        if (oldStyle->textTransform() != newStyle->textTransform())
-            return true;
-        if (oldStyle->textSecurity() != newStyle->textSecurity())
-            return true;
-        return !newStyle->textTransform().isNone() && oldStyle->usedLocale() != newStyle->usedLocale();
-    };
-    if (needsRenderedTextUpdateOnly())
-        text.updateRenderedText();
-    else if (!oldStyle) {
-        // The box is new, so no inline items refer to its content yet.
-        text.updateLayoutBoxContent();
-    } else {
-        auto fontChanged = !oldStyle->fontCascadeEqual(newStyle);
-        // Measuring depends on the font and white-space collapsing, and on the first-line font, see inheritStyleFromParent(). It
-        // follows them even while live content waits for its inline items to change.
-        if (fontChanged || oldStyle->collapseWhiteSpace() != newStyle->collapseWhiteSpace())
-            LayoutIntegration::BoxTreeUpdater::updateSimplifiedMeasuring(text);
-        // The secure text disc depends on the font.
-        if (fontChanged && newStyle->textSecurity() != TextSecurity::None)
-            text.layoutBoxContentDidChange();
-        auto combinedTextMayHaveChanged = oldStyle->textCombine() != newStyle->textCombine()
-            || (newStyle->textCombine() != TextCombine::None && (fontChanged || oldStyle->writingMode() != newStyle->writingMode()));
-        if (combinedTextMayHaveChanged && LayoutIntegration::BoxTreeUpdater::updateCombinedText(text) && LayoutIntegration::BoxTreeUpdater::isInLiveFormattingContext(text)) {
-            // Combined text is a single inline item.
-            if (CheckedPtr container = LayoutIntegration::LineLayout::blockContainer(text))
-                container->invalidateLineLayout(RenderBlockFlow::InvalidationReason::ContentChange);
-        }
-    }
-
-    // Accessibility reads the non-inherited properties of text from the parent.
-    if (CheckedPtr cache = text.document().existingAXObjectCache())
-        cache->onStyleChange(text, diff, oldStyle, protect(text.parent()->style()));
-
-    text.setHorizontalWritingMode(newStyle->writingMode().isHorizontal());
-
-    if (CheckedPtr fragment = dynamicDowncast<RenderTextFragment>(text)) {
-        // 'quotes' and the content language pick the quote mark.
-        if (fragment->quoteType() && diff >= Style::DifferenceResult::Layout)
-            fragment->view().setHasQuotesNeedingUpdate(true);
-    }
-
-    auto invalidateSVGInlineText = [&] {
-        CheckedPtr svgInlineText = dynamicDowncast<RenderSVGInlineText>(text);
-        if (!svgInlineText)
-            return;
-        svgInlineText->updateScaledFont();
-        if (oldStyle && (oldStyle->writingMode() != newStyle->writingMode() || oldStyle->unicodeBidi() != newStyle->unicodeBidi()))
-            svgInlineText->setHasValidTextMetrics(false);
-
-        bool newPreserves = RenderSVGInlineText::preservesSegmentBreaks(newStyle);
-        bool oldPreserves = oldStyle && RenderSVGInlineText::preservesSegmentBreaks(*oldStyle);
-        if (oldPreserves && !newPreserves) {
-            svgInlineText->setText(RenderSVGInlineText::applySVGWhitespaceRules(svgInlineText->originalText(), false), true);
-            return;
-        }
-
-        if (!oldPreserves && newPreserves) {
-            svgInlineText->setText(RenderSVGInlineText::applySVGWhitespaceRules(svgInlineText->originalText(), true), true);
-            return;
-        }
-
-        if (diff != Style::DifferenceResult::Layout)
-            return;
-
-        // The text metrics may be influenced by style changes.
-        if (CheckedPtr textAncestor = RenderSVGText::locateRenderSVGTextAncestor(*svgInlineText))
-            textAncestor->setNeedsLayout();
-    };
-    invalidateSVGInlineText();
-}
-
-void StyleChangeInvalidation::invalidateBeforeChange(const Style::ComputedStyle& newStyle)
+void StyleChangeInvalidation::invalidateCanvasBackground(const Style::ComputedStyle& newStyle)
 {
     CheckedRef renderer = m_renderer;
-
-    auto invalidateCanvasBackground = [&] {
-        if (!is<RenderBox>(renderer))
-            return;
-        CheckedRef view = renderer->view();
-        if (!renderer->hasInitializedStyle()) {
-            if (renderer->isBody())
-                view->repaintRootContents();
-            return;
-        }
-        // The background of the root element or the body element could propagate up to
-        // the canvas. Issue full repaint, when our style changes substantially.
-        if (m_diff < Style::DifferenceResult::Repaint || (!renderer->isDocumentElementRenderer() && !renderer->isBody()))
-            return;
-        view->repaintRootContents();
-        if (Style::hasEntirelyFixedBackground(protect(renderer->style())->backgroundLayers()) != Style::hasEntirelyFixedBackground(newStyle.backgroundLayers()))
-            protect(view->compositor())->rootLayerConfigurationChanged();
-    };
-    invalidateCanvasBackground();
-
-    if (!renderer->hasInitializedStyle())
+    if (!is<RenderBox>(renderer))
         return;
-    CheckedRef oldStyle = renderer->style();
+    CheckedRef view = renderer->view();
+    if (!renderer->hasInitializedStyle()) {
+        if (renderer->isBody())
+            view->repaintRootContents();
+        return;
+    }
+    // The background of the root element or the body element could propagate up to
+    // the canvas. Issue full repaint, when our style changes substantially.
+    if (m_diff < Style::DifferenceResult::Repaint || (!renderer->isDocumentElementRenderer() && !renderer->isBody()))
+        return;
+    view->repaintRootContents();
+    if (Style::hasEntirelyFixedBackground(protect(renderer->style())->backgroundLayers()) != Style::hasEntirelyFixedBackground(newStyle.backgroundLayers()))
+        protect(view->compositor())->rootLayerConfigurationChanged();
+}
 
-    auto invalidateLineLayout = [&] {
-        if (m_diff < Style::DifferenceResult::Repaint)
-            return;
-        if (CheckedPtr blockFlow = dynamicDowncast<RenderBlockFlow>(renderer)) {
-            // FIXME: It is highly unlikely that a style mutation has effect on both the formatting context the box lives in
-            // and the one it establishes but calling only one would require to come up with a list of properties that only affects one or the other.
-            if (CheckedPtr inlineLayout = blockFlow->inlineLayout())
-                inlineLayout->rootStyleWillChange(*blockFlow, newStyle);
-        }
-        if (!LayoutIntegration::BoxTreeUpdater::isInLiveFormattingContext(renderer))
-            return;
-        if (CheckedPtr lineLayout = LayoutIntegration::LineLayout::containing(renderer))
-            lineLayout->styleWillChange(renderer, newStyle, m_diff);
-    };
-    invalidateLineLayout();
+void StyleChangeInvalidation::invalidateLineLayout(const Style::ComputedStyle& newStyle)
+{
+    CheckedRef renderer = m_renderer;
+    if (m_diff < Style::DifferenceResult::Repaint)
+        return;
+    if (CheckedPtr blockFlow = dynamicDowncast<RenderBlockFlow>(renderer)) {
+        // FIXME: It is highly unlikely that a style mutation has effect on both the formatting context the box lives in
+        // and the one it establishes but calling only one would require to come up with a list of properties that only affects one or the other.
+        if (CheckedPtr inlineLayout = blockFlow->inlineLayout())
+            inlineLayout->rootStyleWillChange(*blockFlow, newStyle);
+    }
+    if (!LayoutIntegration::BoxTreeUpdater::isInLiveFormattingContext(renderer))
+        return;
+    if (CheckedPtr lineLayout = LayoutIntegration::LineLayout::containing(renderer))
+        lineLayout->styleWillChange(renderer, newStyle, m_diff);
+}
 
-    auto invalidateContainingBlockForPositionChange = [&] {
-        CheckedPtr box = dynamicDowncast<RenderBox>(renderer);
-        if (!box)
-            return;
+void StyleChangeInvalidation::invalidateContainingBlockForPositionChange(const Style::ComputedStyle& oldStyle, const Style::ComputedStyle& newStyle)
+{
+    CheckedRef renderer = m_renderer;
+    CheckedPtr box = dynamicDowncast<RenderBox>(renderer);
+    if (!box)
+        return;
 
-        // When a layout hint happens and an object's position style changes, we have to do a layout
-        // to dirty the render tree using the old position value now.
-        if (m_diff == Style::DifferenceResult::Layout && box->parent() && oldStyle->position() != newStyle.position()) {
-            if (CheckedPtr blockFlow = dynamicDowncast<RenderBlockFlow>(*box); blockFlow && blockFlow->containsFloats() && !blockFlow->isFloating() && !blockFlow->isOutOfFlowPositioned() && newStyle.hasOutOfFlowPosition())
-                blockFlow->markAllDescendantsWithFloatsForLayout();
+    // When a layout hint happens and an object's position style changes, we have to do a layout
+    // to dirty the render tree using the old position value now.
+    if (m_diff == Style::DifferenceResult::Layout && box->parent() && oldStyle.position() != newStyle.position()) {
+        if (CheckedPtr blockFlow = dynamicDowncast<RenderBlockFlow>(*box); blockFlow && blockFlow->containsFloats() && !blockFlow->isFloating() && !blockFlow->isOutOfFlowPositioned() && newStyle.hasOutOfFlowPosition())
+            blockFlow->markAllDescendantsWithFloatsForLayout();
 
-            if (!oldStyle->hasOutOfFlowPosition() && newStyle.hasOutOfFlowPosition()) {
-                // We are about to go out of flow. Before that takes place, we need to mark the
-                // current containing block chain for preferred widths recalculation.
-                box->setNeedsLayoutAndInvalidateContentLogicalWidths();
-                if (CheckedPtr flexContainer = dynamicDowncast<RenderFlexibleBox>(box->parent()))
-                    flexContainer->flexItemWillBeRemoved(*box);
-                if (isInTopLayerOrBackdrop(oldStyle, protect(box->element()).get())) {
-                    // Since top layer's containing block is driven by the associated element's state (see Element::isInTopLayerOrBackdrop)
-                    // and this state is set before the style changes, dirtying ancestors starting from the box fails to mark the current ancestor chain properly.
-                    protect(box->parent())->setChildNeedsLayout();
-                }
-            } else
-                box->scheduleLayout(protect(box->markContainingBlocksForLayout()));
-
-            if (oldStyle->position() != PositionType::Static && newStyle.hasOutOfFlowPosition())
+        if (!oldStyle.hasOutOfFlowPosition() && newStyle.hasOutOfFlowPosition()) {
+            // We are about to go out of flow. Before that takes place, we need to mark the
+            // current containing block chain for preferred widths recalculation.
+            box->setNeedsLayoutAndInvalidateContentLogicalWidths();
+            if (CheckedPtr flexContainer = dynamicDowncast<RenderFlexibleBox>(box->parent()))
+                flexContainer->flexItemWillBeRemoved(*box);
+            if (isInTopLayerOrBackdrop(oldStyle, protect(box->element()).get())) {
+                // Since top layer's containing block is driven by the associated element's state (see Element::isInTopLayerOrBackdrop)
+                // and this state is set before the style changes, dirtying ancestors starting from the box fails to mark the current ancestor chain properly.
                 protect(box->parent())->setChildNeedsLayout();
-        }
+            }
+        } else
+            box->scheduleLayout(protect(box->markContainingBlocksForLayout()));
 
-        auto shouldRemoveFromBlockLists = [&] {
-            if (box->isFloating())
-                return oldStyle->floating() != newStyle.floating() || newStyle.hasOutOfFlowPosition();
-            return box->isOutOfFlowPositioned() && oldStyle->position() != newStyle.position();
-        };
-        if (shouldRemoveFromBlockLists())
-            box->removeFloatingOrOutOfFlowChildFromBlockLists();
+        if (oldStyle.position() != PositionType::Static && newStyle.hasOutOfFlowPosition())
+            protect(box->parent())->setChildNeedsLayout();
+    }
+
+    auto shouldRemoveFromBlockLists = [&] {
+        if (box->isFloating())
+            return oldStyle.floating() != newStyle.floating() || newStyle.hasOutOfFlowPosition();
+        return box->isOutOfFlowPositioned() && oldStyle.position() != newStyle.position();
     };
-    invalidateContainingBlockForPositionChange();
+    if (shouldRemoveFromBlockLists())
+        box->removeFloatingOrOutOfFlowChildFromBlockLists();
+}
 
-    auto invalidateOutOfFlowDescendants = [&] {
-        if (CheckedPtr boxModelObject = dynamicDowncast<RenderBoxModelObject>(renderer))
-            boxModelObject->removeOutOfFlowBoxesIfNeededOnStyleChange(oldStyle, newStyle);
-    };
-    invalidateOutOfFlowDescendants();
+void StyleChangeInvalidation::invalidateOutOfFlowDescendants(const Style::ComputedStyle& oldStyle, const Style::ComputedStyle& newStyle)
+{
+    CheckedRef renderer = m_renderer;
+    if (CheckedPtr boxModelObject = dynamicDowncast<RenderBoxModelObject>(renderer))
+        boxModelObject->removeOutOfFlowBoxesIfNeededOnStyleChange(oldStyle, newStyle);
+}
 
-    auto clearClipRects = [&] {
-        CheckedPtr layerModelObject = dynamicDowncast<RenderLayerModelObject>(renderer);
-        if (!layerModelObject || m_diff != Style::DifferenceResult::RepaintLayer || !renderer->parent() || oldStyle->clip() == newStyle.clip())
-            return;
-        protect(layerModelObject->layer())->clearClipRectsIncludingDescendants();
-    };
-    clearClipRects();
+void StyleChangeInvalidation::clearClipRects(const Style::ComputedStyle& oldStyle, const Style::ComputedStyle& newStyle)
+{
+    CheckedRef renderer = m_renderer;
+    CheckedPtr layerModelObject = dynamicDowncast<RenderLayerModelObject>(renderer);
+    if (!layerModelObject || m_diff != Style::DifferenceResult::RepaintLayer || !renderer->parent() || oldStyle.clip() == newStyle.clip())
+        return;
+    protect(layerModelObject->layer())->clearClipRectsIncludingDescendants();
+}
 
-    auto dirtyVisibleContentStatus = [&] {
-        // Keep layer hierarchy visibility bits up to date if visibility or skipped content state changes.
-        if (Style::effectiveVisibility(oldStyle) != Style::effectiveVisibility(newStyle)) {
-            if (CheckedPtr layer = renderer->enclosingLayer())
-                layer->dirtyVisibleContentStatusIncludingAncestors();
-        }
-
-        if (oldStyle->usedContentVisibility() != newStyle.usedContentVisibility()) {
-            if (CheckedPtr layer = renderer->enclosingLayer())
-                layer->dirtyVisibleContentStatus();
-        }
-    };
-    dirtyVisibleContentStatus();
-
-    auto invalidateEventRegion = [&] {
-        auto needsInvalidateEventRegion = [&] {
-            if (oldStyle->usedPointerEvents() != newStyle.usedPointerEvents())
-                return true;
-#if ENABLE(TOUCH_ACTION_REGIONS)
-            if (oldStyle->usedTouchAction() != newStyle.usedTouchAction())
-                return true;
-#endif
-            if (oldStyle->eventListenerRegionTypes() != newStyle.eventListenerRegionTypes())
-                return true;
-#if ENABLE(EDITABLE_REGION)
-            bool wasEditable = oldStyle->usedUserModify() != UserModify::ReadOnly;
-            bool isEditable = newStyle.usedUserModify() != UserModify::ReadOnly;
-            if (wasEditable != isEditable)
-                return protect(renderer->page())->shouldBuildEditableRegion();
-#endif
-            return false;
-        };
-        if (!needsInvalidateEventRegion())
-            return;
-        // Usually the event region gets updated as a result of paint invalidation. Here we need to request an update explicitly.
+void StyleChangeInvalidation::dirtyVisibleContentStatus(const Style::ComputedStyle& oldStyle, const Style::ComputedStyle& newStyle)
+{
+    CheckedRef renderer = m_renderer;
+    // Keep layer hierarchy visibility bits up to date if visibility or skipped content state changes.
+    if (Style::effectiveVisibility(oldStyle) != Style::effectiveVisibility(newStyle)) {
         if (CheckedPtr layer = renderer->enclosingLayer())
-            layer->invalidateEventRegion(RenderLayer::EventRegionInvalidationReason::Style);
+            layer->dirtyVisibleContentStatusIncludingAncestors();
+    }
+
+    if (oldStyle.usedContentVisibility() != newStyle.usedContentVisibility()) {
+        if (CheckedPtr layer = renderer->enclosingLayer())
+            layer->dirtyVisibleContentStatus();
+    }
+}
+
+void StyleChangeInvalidation::invalidateEventRegion(const Style::ComputedStyle& oldStyle, const Style::ComputedStyle& newStyle)
+{
+    CheckedRef renderer = m_renderer;
+    auto needsInvalidateEventRegion = [&] {
+        if (oldStyle.usedPointerEvents() != newStyle.usedPointerEvents())
+            return true;
+#if ENABLE(TOUCH_ACTION_REGIONS)
+        if (oldStyle.usedTouchAction() != newStyle.usedTouchAction())
+            return true;
+#endif
+        if (oldStyle.eventListenerRegionTypes() != newStyle.eventListenerRegionTypes())
+            return true;
+#if ENABLE(EDITABLE_REGION)
+        bool wasEditable = oldStyle.usedUserModify() != UserModify::ReadOnly;
+        bool isEditable = newStyle.usedUserModify() != UserModify::ReadOnly;
+        if (wasEditable != isEditable)
+            return protect(renderer->page())->shouldBuildEditableRegion();
+#endif
+        return false;
     };
-    invalidateEventRegion();
-
-    auto invalidateEnclosingFragmentedFlowInfo = [&] {
-        if (renderer->fragmentedFlowState() == RenderObject::FragmentedFlowState::NotInsideFlow)
-            return;
-        ASSERT(renderer->enclosingFragmentedFlow());
-        if (oldStyle->position() == newStyle.position())
-            return;
-        CheckedPtr newContainingBlock = RenderObject::containingBlockForPositionType(newStyle.position(), renderer);
-        ASSERT(renderer->containingBlock() && newContainingBlock);
-        if (renderer->containingBlock() == newContainingBlock || !newContainingBlock)
-            return;
-        if (CheckedPtr enclosingFragmentedFlow = renderer->enclosingFragmentedFlow(); enclosingFragmentedFlow && !newContainingBlock->isDescendantOf(enclosingFragmentedFlow.get()))
-            enclosingFragmentedFlow->removeFlowChildInfo(renderer);
-    };
-    invalidateEnclosingFragmentedFlowInfo();
+    if (!needsInvalidateEventRegion())
+        return;
+    // Usually the event region gets updated as a result of paint invalidation. Here we need to request an update explicitly.
+    if (CheckedPtr layer = renderer->enclosingLayer())
+        layer->invalidateEventRegion(RenderLayer::EventRegionInvalidationReason::Style);
 }
 
-void StyleChangeInvalidation::invalidateAfterChange(const Style::ComputedStyle* oldStyle)
+void StyleChangeInvalidation::invalidateEnclosingFragmentedFlowInfo(const Style::ComputedStyle& oldStyle, const Style::ComputedStyle& newStyle)
 {
-    updateRenderer(oldStyle);
-    updateChildren(oldStyle);
-    invalidateDependents(oldStyle);
-}
-
-void StyleChangeInvalidation::updateRenderer(const Style::ComputedStyle* oldStyle)
-{
-    initializeImageResource(oldStyle);
-    invalidateLayoutForStyleDifference(oldStyle);
-    updateLayer(oldStyle);
-    updateOutlineAuto(oldStyle);
-    invalidateSVGCachedGeometry(oldStyle);
-    updateControlPart();
-#if ENABLE(SMART_IMAGE_RESIZER)
-    invalidateSmartImageResizer(oldStyle);
-#endif
-    updateShapeOutside(oldStyle);
-#if ENABLE(SPATIAL_PORTAL)
-    updateSpatialPortal(oldStyle);
-#endif
-    updateImageAltTextSize();
-    updateTableLayout(oldStyle);
-    updateMenuListOptionsWidth(oldStyle);
-    updateViewForWritingModeChange(oldStyle);
-#if ENABLE(MATHML)
-    invalidateMathMLGlyphs(oldStyle);
-#endif
-}
-
-void StyleChangeInvalidation::updateChildren(const Style::ComputedStyle* oldStyle)
-{
-    invalidateTextControlInnerRenderers();
-    restyleAnonymousChildren(oldStyle);
-}
-
-void StyleChangeInvalidation::invalidateDependents(const Style::ComputedStyle* oldStyle)
-{
-    invalidateLayout(oldStyle);
-    updateRegistrations(oldStyle);
-    invalidateSVGResources(oldStyle);
-    updateScrollbars(oldStyle);
-    notifyViewOfRootOrBodyStyleChange(oldStyle);
-    updateWidget(oldStyle);
-    notifyElement(oldStyle);
-    invalidateQuotesAndCounters(oldStyle);
-    invalidateScrollAnchoring(oldStyle);
-    invalidateAncestorBackgroundObscuration();
-    notifyAccessibilityOfInertOrVisibilityChange(oldStyle);
-    notifyTextManipulationController();
-    invalidateRenderingDependentRegions(oldStyle);
-#if !PLATFORM(IOS_FAMILY)
-    scheduleCursorUpdate(oldStyle);
-#endif
-    updateImageClients(oldStyle);
+    CheckedRef renderer = m_renderer;
+    if (renderer->fragmentedFlowState() == RenderObject::FragmentedFlowState::NotInsideFlow)
+        return;
+    ASSERT(renderer->enclosingFragmentedFlow());
+    if (oldStyle.position() == newStyle.position())
+        return;
+    CheckedPtr newContainingBlock = RenderObject::containingBlockForPositionType(newStyle.position(), renderer);
+    ASSERT(renderer->containingBlock() && newContainingBlock);
+    if (renderer->containingBlock() == newContainingBlock || !newContainingBlock)
+        return;
+    if (CheckedPtr enclosingFragmentedFlow = renderer->enclosingFragmentedFlow(); enclosingFragmentedFlow && !newContainingBlock->isDescendantOf(enclosingFragmentedFlow.get()))
+        enclosingFragmentedFlow->removeFlowChildInfo(renderer);
 }
 
 void StyleChangeInvalidation::initializeImageResource(const Style::ComputedStyle* oldStyle)
