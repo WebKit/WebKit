@@ -182,21 +182,38 @@ static String webCenterIdentifier(const String& hostAppBundleIdentifier, const S
     return makeString("web."_s, hostAppBundleIdentifier, '@', host);
 }
 
-static RetainPtr<NSDictionary> webCenterNotificationUserInfo(const WebCore::NotificationData& notificationData)
+static NSString * const webCenterDataStoreIdentifierKey = @"WebKitWebPushDataStoreIdentifier";
+
+static RetainPtr<NSDictionary> webCenterNotificationUserInfo(const WebCore::NotificationData& notificationData, const PushSubscriptionSetIdentifier& identifier)
 {
     // All browsers cap web provided notification data at 1MB
     static constexpr NSUInteger maximumSerializedSize = 1024 * 1024;
 
+    RetainPtr<NSMutableDictionary> webKitUserInfo = adoptNS([[NSMutableDictionary alloc] init]);
+    webKitUserInfo.get()[@"headTruncateSubtitle"] = @YES;
+    if (identifier.dataStoreIdentifier)
+        webKitUserInfo.get()[webCenterDataStoreIdentifierKey] = createNSString(identifier.dataStoreIdentifier->toString()).get();
+
     RetainPtr<NSMutableDictionary> userInfo = adoptNS([retainPtr(notificationData.dictionaryRepresentation()) mutableCopy]);
+    [userInfo addEntriesFromDictionary:webKitUserInfo.get()];
     RetainPtr serializedUserInfo = [NSPropertyListSerialization dataWithPropertyList:userInfo.get() format:NSPropertyListBinaryFormat_v1_0 options:0 error:nil];
     if (!serializedUserInfo || serializedUserInfo.get().length >= maximumSerializedSize) {
         RELEASE_LOG_ERROR(Push, "Not attaching notification data to web center notification because it is too large to serialize");
-        userInfo = adoptNS([[NSMutableDictionary alloc] init]);
+        return webKitUserInfo;
     }
 
-    userInfo.get()[@"headTruncateSubtitle"] = @YES;
     return userInfo;
 }
+
+ALLOW_DEPRECATED_DECLARATIONS_BEGIN
+static bool webCenterNotificationIsFromDataStore(NSUserNotification *notification, const PushSubscriptionSetIdentifier& identifier)
+{
+    RetainPtr notificationDataStoreIdentifier = dynamic_objc_cast<NSString>([retainPtr(notification.userInfo) objectForKey:webCenterDataStoreIdentifierKey]);
+    if (!identifier.dataStoreIdentifier)
+        return !notificationDataStoreIdentifier;
+    return [notificationDataStoreIdentifier isEqualToString:createNSString(identifier.dataStoreIdentifier->toString()).get()];
+}
+ALLOW_DEPRECATED_DECLARATIONS_END
 
 static String webCenterBundlesDirectoryForTesting()
 {
@@ -1151,13 +1168,9 @@ void WebPushDaemon::showNotificationOnWebCenter(PushClientConnection& connection
 
     ensureWebCenterBundle(webCenterBundlesDirectory(), centerIdentifier, host);
 
-ALLOW_DEPRECATED_DECLARATIONS_BEGIN
-    RetainPtr<id> center;
-    if (m_usingMockPushService)
-        center = [_WKMockWebNotificationCenter _centerForIdentifier:centerIdentifier.createNSString().get() type:_NSUserNotificationCenterTypeWeb];
-    else
-        center = [NSUserNotificationCenter _centerForIdentifier:centerIdentifier.createNSString().get() type:_NSUserNotificationCenterTypeWeb];
+    RetainPtr center = webCenter(centerIdentifier);
 
+ALLOW_DEPRECATED_DECLARATIONS_BEGIN
     if ([center _notificationsDisabled]) {
         WEBPUSHDAEMON_RELEASE_LOG(Push, "Not showing notification because web center %{sensitive}s is turned off", makeUTF8CString(centerIdentifier));
 
@@ -1174,13 +1187,64 @@ ALLOW_DEPRECATED_DECLARATIONS_BEGIN
     notification.get().hasActionButton = NO;
     if (platformShouldPlaySound(notificationData))
         notification.get().soundName = NSUserNotificationDefaultSoundName;
-    notification.get().userInfo = webCenterNotificationUserInfo(notificationData).get();
+    notification.get().userInfo = webCenterNotificationUserInfo(notificationData, identifier).get();
 
     [center deliverNotification:notification.get()];
 ALLOW_DEPRECATED_DECLARATIONS_END
 
     didShowNotification(identifier, notificationData.serviceWorkerRegistrationURL.string());
     completionHandler();
+}
+
+RetainPtr<id> WebPushDaemon::webCenter(const String& centerIdentifier) const
+{
+ALLOW_DEPRECATED_DECLARATIONS_BEGIN
+    if (m_usingMockPushService)
+        return [_WKMockWebNotificationCenter _centerForIdentifier:centerIdentifier.createNSString().get() type:_NSUserNotificationCenterTypeWeb];
+    return [NSUserNotificationCenter _centerForIdentifier:centerIdentifier.createNSString().get() type:_NSUserNotificationCenterTypeWeb];
+ALLOW_DEPRECATED_DECLARATIONS_END
+}
+
+Vector<WebCore::NotificationData> WebPushDaemon::notificationsOnWebCenter(PushClientConnection& connection, const PushSubscriptionSetIdentifier& identifier, const URL& registrationURL, const String& tag)
+{
+    auto centerIdentifier = webCenterIdentifier(connection.hostAppCodeSigningIdentifier(), SecurityOriginData::fromURL(registrationURL));
+    if (centerIdentifier.isEmpty())
+        return { };
+
+    Vector<WebCore::NotificationData> result;
+ALLOW_DEPRECATED_DECLARATIONS_BEGIN
+    RetainPtr<NSArray<NSUserNotification *>> deliveredNotifications = [webCenter(centerIdentifier) deliveredNotifications];
+    for (NSUserNotification *notification in deliveredNotifications.get()) {
+        if (!webCenterNotificationIsFromDataStore(notification, identifier))
+            continue;
+
+        auto notificationData = WebCore::NotificationData::fromDictionary(retainPtr(notification.userInfo).get());
+        if (!notificationData || notificationData->serviceWorkerRegistrationURL != registrationURL || (!tag.isEmpty() && notificationData->tag != tag))
+            continue;
+
+        result.append(WTF::move(*notificationData));
+    }
+ALLOW_DEPRECATED_DECLARATIONS_END
+
+    WEBPUSHDAEMON_RELEASE_LOG(Push, "Returning %zu notifications from web center %{sensitive}s", result.size(), makeUTF8CString(centerIdentifier));
+    return result;
+}
+
+void WebPushDaemon::cancelNotificationOnWebCenter(PushClientConnection& connection, const PushSubscriptionSetIdentifier& identifier, const WebCore::SecurityOriginData& origin, const WTF::UUID& notificationID)
+{
+    auto centerIdentifier = webCenterIdentifier(connection.hostAppCodeSigningIdentifier(), origin);
+    if (centerIdentifier.isEmpty())
+        return;
+
+    RetainPtr center = webCenter(centerIdentifier);
+    RetainPtr notificationIdentifier = createNSString(notificationID.toString());
+ALLOW_DEPRECATED_DECLARATIONS_BEGIN
+    RetainPtr<NSArray<NSUserNotification *>> deliveredNotifications = [center deliveredNotifications];
+    for (NSUserNotification *notification in deliveredNotifications.get()) {
+        if ([notification.identifier isEqualToString:notificationIdentifier.get()] && webCenterNotificationIsFromDataStore(notification, identifier))
+            [center removeDeliveredNotification:notification];
+    }
+ALLOW_DEPRECATED_DECLARATIONS_END
 }
 
 void WebPushDaemon::getWebCenterNotificationsForTesting(PushClientConnection&, CompletionHandler<void(Vector<String>&&)>&& completionHandler)
@@ -1287,6 +1351,11 @@ void WebPushDaemon::getNotifications(PushClientConnection& connection, const URL
     }
     auto identifier = WTF::move(*maybeIdentifier);
 
+#if PLATFORM(MAC)
+    if (connection.usesBuiltInWebCenters())
+        return completionHandler(notificationsOnWebCenter(connection, identifier, registrationURL, tag));
+#endif
+
     auto placeholderBundleIdentifier = platformNotificationCenterBundleIdentifier(identifier.pushPartition);
     RetainPtr center = adoptNS([[m_userNotificationCenterClass.get() alloc] initWithBundleIdentifier:placeholderBundleIdentifier.get()]);
 
@@ -1321,6 +1390,11 @@ void WebPushDaemon::cancelNotification(PushClientConnection& connection, WebCore
         return;
     }
     auto identifier = WTF::move(*maybeIdentifier);
+
+#if PLATFORM(MAC)
+    if (connection.usesBuiltInWebCenters())
+        return cancelNotificationOnWebCenter(connection, identifier, origin, notificationID);
+#endif
 
     auto placeholderBundleIdentifier = platformNotificationCenterBundleIdentifier(identifier.pushPartition);
     RetainPtr center = adoptNS([[m_userNotificationCenterClass.get() alloc] initWithBundleIdentifier:placeholderBundleIdentifier.get()]);

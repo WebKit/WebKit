@@ -2439,6 +2439,53 @@ TEST_F(WebPushDBuiltInWebCentersTest, ShowNotificationCreatesSiteWebCenterBundle
     EXPECT_WK_STREQ(webCenterBundle(centerIdentifier), "example.com|example.com|example.com|BNDL");
 }
 
+TEST_F(WebPushDBuiltInWebCentersTest, GetNotificationsAndCloseUseTheSiteWebCenter)
+{
+    auto& webView = webViews().first();
+    webView->subscribe();
+    webView->injectPushMessage(@{ });
+    RetainPtr message = webView->fetchPushMessage();
+    ASSERT_TRUE(message);
+    ASSERT_TRUE(webView->expectDecryptedMessage(@"null data", message.get()));
+    ASSERT_EQ(webCenterNotifications().size(), 1u);
+
+    EXPECT_WK_STREQ([webView->getNotifications() description], @"0 - title: notification body:  tag:  dir: auto silent: null data: null ");
+
+    // WebCore doesn't let a persistent notification be closed before its minimum lifetime.
+    Util::runFor(WebCore::silentPushTimeoutForTesting);
+    webView->closeAllNotifications();
+    EXPECT_TRUE(webCenterNotifications().isEmpty());
+    EXPECT_WK_STREQ([webView->getNotifications() description], @"");
+}
+
+TEST_F(WebPushDBuiltInWebCentersTest, GetNotificationsOnlyReturnsTheDataStoresOwnNotifications)
+{
+    // The first three views are unpartitioned data stores of the same app (one default, two with identifiers),
+    // so they share the site's web center.
+    auto& defaultDataStoreView = webViews()[0];
+    auto& postingView = webViews()[1];
+    auto& otherView = webViews()[2];
+    for (size_t i = 0; i < 3; ++i)
+        webViews()[i]->subscribe();
+
+    postingView->injectPushMessage(@{ });
+    RetainPtr message = postingView->fetchPushMessage();
+    ASSERT_TRUE(message);
+    ASSERT_TRUE(postingView->expectDecryptedMessage(@"null data", message.get()));
+    ASSERT_EQ(webCenterNotifications().size(), 1u);
+
+    EXPECT_WK_STREQ([postingView->getNotifications() description], @"0 - title: notification body:  tag:  dir: auto silent: null data: null ");
+    EXPECT_WK_STREQ([defaultDataStoreView->getNotifications() description], @"");
+    EXPECT_WK_STREQ([otherView->getNotifications() description], @"");
+
+    // Closing everything in another data store leaves this one's notification alone. Wait out the minimum
+    // lifetime first, so a close that reached it wouldn't be refused by WebCore.
+    Util::runFor(WebCore::silentPushTimeoutForTesting);
+    otherView->closeAllNotifications();
+    defaultDataStoreView->closeAllNotifications();
+    EXPECT_EQ(webCenterNotifications().size(), 1u);
+}
+
 TEST_F(WebPushDBuiltInWebCentersTest, ShowNotificationSkipsTurnedOffWebCenter)
 {
     static constexpr auto centerIdentifier = "web.com.apple.WebKit.TestWebKitAPI@example.com"_s;

@@ -51,6 +51,8 @@ ALLOW_DEPRECATED_DECLARATIONS_END
 @property (nonatomic) BOOL _notificationsDisabled;
 ALLOW_DEPRECATED_DECLARATIONS_BEGIN
 - (void)deliverNotification:(NSUserNotification *)notification;
+@property (readonly, copy) NSArray<NSUserNotification *> *deliveredNotifications;
+- (void)removeDeliveredNotification:(NSUserNotification *)notification;
 ALLOW_DEPRECATED_DECLARATIONS_END
 @end
 
