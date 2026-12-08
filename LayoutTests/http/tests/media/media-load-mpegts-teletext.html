@@ -1,0 +1,16 @@
+<html>
+<head>
+<script src=../../media-resources/video-test.js></script>
+<script>
+    function init() {
+        findMediaElement();
+        waitForEventAndFail('error');
+        waitForEventAndEnd('canplaythrough');
+        run("video.src = 'resources/audio-teletext.ts'");
+    }
+</script>
+</head>
+<body onload="init()">
+<video></video>
+</body>
+</html>

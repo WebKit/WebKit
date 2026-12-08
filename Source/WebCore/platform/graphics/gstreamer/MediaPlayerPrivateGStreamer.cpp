@@ -2217,6 +2217,18 @@ void MediaPlayerPrivateGStreamer::muteChangedCallback(MediaPlayerPrivateGStreame
     });
 }
 
+static bool isMissingTeletextDecoder(const GstStructure* structure)
+{
+    if (gstStructureGetString(structure, "type"_s) != "decoder"_s)
+        return false;
+
+    GRefPtr<GstCaps> caps;
+    if (!gst_structure_get(structure, "detail", GST_TYPE_CAPS, &caps.outPtr(), nullptr))
+        return false;
+
+    return doCapsHaveType(caps.get(), "application/x-teletext"_s);
+}
+
 void MediaPlayerPrivateGStreamer::handleMessage(GstMessage* message)
 {
     GUniqueOutPtr<GError> err;
@@ -2497,6 +2509,10 @@ void MediaPlayerPrivateGStreamer::handleMessage(GstMessage* message)
             GST_DEBUG_OBJECT(pipeline(), "WebKitWebSrc has EOS");
             m_hasWebKitWebSrcSentEOS = true;
         } else if (!m_isLegacyPlaybin && gst_is_missing_plugin_message(message)) {
+            if (isMissingTeletextDecoder(structure)) {
+                GST_INFO_OBJECT(pipeline(), "Ignoring missing teletext decoder, WebKit doesn't render teletext: %" GST_PTR_FORMAT, structure);
+                break;
+            }
             GST_DEBUG_OBJECT(pipeline(), "Handling missing-plugin message");
             error = MediaPlayer::NetworkState::FormatError;
             m_didErrorOccur = true;

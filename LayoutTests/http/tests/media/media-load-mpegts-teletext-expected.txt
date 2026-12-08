@@ -1,0 +1,5 @@
+
+RUN(video.src = 'resources/audio-teletext.ts')
+EVENT(canplaythrough)
+END OF TEST
+
