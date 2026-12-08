@@ -947,11 +947,15 @@ bool Quirks::needsPopupFromMicrosoftOfficeToOneDrive(const String& targetURLStri
     return m_quirksData.behaviorAppliesToURL(id, protect(m_document)->encodingParseURL(targetURLString));
 }
 
-static ConsistentQueryParameterFilteringLevel consistentQueryParameterFilteringLevelForTesting(const URL& sourceURL, const URL& destinationURL)
+static ConsistentQueryParameterFilteringLevel consistentQueryParameterFilteringLevelForTesting(const URL& sourceURL, const URL& destinationURL, bool isPrivateBrowsing)
 {
-    auto levelForDomain = [](const RegistrableDomain& domain) {
+    auto levelForDomain = [isPrivateBrowsing](const RegistrableDomain& domain) {
         if (equalLettersIgnoringASCIICase(domain.string(), "consistentqueryparameterfiltering.internal"_s))
             return ConsistentQueryParameterFilteringLevel::High;
+        if (equalLettersIgnoringASCIICase(domain.string(), "consistentqueryparameterfiltering-private.internal"_s))
+            return ConsistentQueryParameterFilteringLevels { ConsistentQueryParameterFilteringLevel::Disabled, ConsistentQueryParameterFilteringLevel::High }.levelForBrowsingMode(isPrivateBrowsing);
+        if (equalLettersIgnoringASCIICase(domain.string(), "consistentqueryparameterfiltering-mixed.internal"_s))
+            return ConsistentQueryParameterFilteringLevels { ConsistentQueryParameterFilteringLevel::Low, ConsistentQueryParameterFilteringLevel::High }.levelForBrowsingMode(isPrivateBrowsing);
         if (equalLettersIgnoringASCIICase(domain.string(), "consistentqueryparameterfiltering-medium.internal"_s))
             return ConsistentQueryParameterFilteringLevel::Medium;
         if (equalLettersIgnoringASCIICase(domain.string(), "consistentqueryparameterfiltering-low.internal"_s))
@@ -986,14 +990,17 @@ ConsistentQueryParameterFilteringLevel Quirks::consistentQueryParameterFiltering
     if (!m_document->settings().consistentQueryParameterFilteringQuirkEnabled())
         return ConsistentQueryParameterFilteringLevel::Disabled;
 
-    if (auto level = consistentQueryParameterFilteringLevelForTesting(sourceURL, destinationURL); level != ConsistentQueryParameterFilteringLevel::Disabled)
+    RefPtr page = m_document->page();
+    bool isPrivateBrowsing = page && page->usesEphemeralSession();
+
+    if (auto level = consistentQueryParameterFilteringLevelForTesting(sourceURL, destinationURL, isPrivateBrowsing); level != ConsistentQueryParameterFilteringLevel::Disabled)
         return level;
 
     auto level = ConsistentQueryParameterFilteringLevel::Disabled;
     if (m_document->settings().consistentQueryParameterFilteringInternalQuirkEnabled())
         level = needsConsistentQueryParameterFilteringInternal(URL { sourceURL.string().foldCase() }, URL { destinationURL.string().foldCase() });
 
-    if (RefPtr page = m_document->page()) {
+    if (page) {
         if (page->requiresConsistentPrivacyQuirkForDomain(sourceURL) || (!destinationURL.isEmpty() && page->requiresConsistentPrivacyQuirkForDomain(destinationURL)))
             level = std::max(level, ConsistentQueryParameterFilteringLevel::Medium);
     }

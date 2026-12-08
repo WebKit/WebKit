@@ -67,6 +67,18 @@ enum class ConsistentQueryParameterFilteringLevel : uint8_t {
     High,
 };
 
+// The levels that apply to one domain (or source and destination pair). The Private Browsing level applies only in
+// Private Browsing, in addition to the all-modes level, so Private Browsing never gets a weaker level than regular browsing.
+struct ConsistentQueryParameterFilteringLevels {
+    ConsistentQueryParameterFilteringLevel allBrowsingModes { ConsistentQueryParameterFilteringLevel::Disabled };
+    ConsistentQueryParameterFilteringLevel privateBrowsing { ConsistentQueryParameterFilteringLevel::Disabled };
+
+    ConsistentQueryParameterFilteringLevel levelForBrowsingMode(bool isPrivateBrowsing) const
+    {
+        return isPrivateBrowsing ? std::max(allBrowsingModes, privateBrowsing) : allBrowsingModes;
+    }
+};
+
 namespace Style {
 class ComputedStyle;
 }
