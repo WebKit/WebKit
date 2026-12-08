@@ -527,7 +527,6 @@ bool ViewGestureController::beginSimulatedSwipeInDirectionForTesting(SwipeDirect
 
     _UINavigationInteractiveTransitionBase *transition = [m_swipeInteractiveTransitionDelegate transitionForDirection:direction];
     beginSwipeGesture(transition, direction);
-    [transition _stopInteractiveTransition];
 
     return true;
 }
@@ -535,7 +534,7 @@ bool ViewGestureController::beginSimulatedSwipeInDirectionForTesting(SwipeDirect
 bool ViewGestureController::completeSimulatedSwipeInDirectionForTesting(SwipeDirection direction)
 {
     _UINavigationInteractiveTransitionBase *transition = [m_swipeInteractiveTransitionDelegate transitionForDirection:direction];
-    [transition _completeStoppedInteractiveTransition];
+    [transition finishInteractiveTransition];
 
     return true;
 }

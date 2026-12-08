@@ -35,6 +35,9 @@ class NfcConnection;
 
 - (instancetype)initWithConnection:(WebKit::NfcConnection&)connection;
 
+// Executed in a different thread.
+- (void)didDetectTags:(NSArray<NFTag *> *)tags;
+
 @end
 
 #endif // ENABLE(WEB_AUTHN) && HAVE(NEAR_FIELD)
