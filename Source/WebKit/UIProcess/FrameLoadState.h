@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include <WebCore/ProcessIdentifier.h>
 #include <wtf/AbstractRefCountedAndCanMakeWeakPtr.h>
 #include <wtf/URL.h>
 #include <wtf/WeakHashSet.h>
@@ -32,6 +33,7 @@
 namespace WebKit {
 
 enum class IsMainFrame : bool;
+enum class ProvisionalURLIsRejected : bool { No, Yes };
 enum class ShouldClearProvisionalURL : bool { No, Yes };
 
 class FrameLoadStateObserver : public AbstractRefCountedAndCanMakeWeakPtr<FrameLoadStateObserver> {
@@ -64,7 +66,7 @@ public:
     void addObserver(FrameLoadStateObserver&);
     void removeObserver(FrameLoadStateObserver&);
 
-    void didStartProvisionalLoad(URL&&);
+    void didStartProvisionalLoad(URL&&, ProvisionalURLIsRejected = ProvisionalURLIsRejected::No);
     void didExplicitOpen(URL&&, ShouldClearProvisionalURL);
     void didReceiveServerRedirectForProvisionalLoad(URL&&);
     void didFailProvisionalLoad();
@@ -80,6 +82,14 @@ public:
     const URL& url() const LIFETIME_BOUND { return m_url; }
     void setURL(URL&&);
     const URL& provisionalURL() const LIFETIME_BOUND { return m_provisionalURL; }
+    ProvisionalURLIsRejected provisionalURLIsRejected() const { return m_provisionalURLIsRejected; }
+    void setProvisionalURLIsRejected() { m_provisionalURLIsRejected = ProvisionalURLIsRejected::Yes; }
+
+    // FIXME: A temporary exemption for loads the UI process sends to the frame's current process without placing
+    // them in a process for their URL's site: WebPageProxy::loadAlternateHTML and WebFrameProxy::loadData. Until they
+    // are placed by site, that process may adopt exactly this URL, even on a site it does not host.
+    void setTemporarilyExemptURL(const URL& url, WebCore::ProcessIdentifier process) { m_temporaryExemption = TemporaryExemption { url, process }; }
+    bool isTemporarilyExemptURL(const URL& url, WebCore::ProcessIdentifier process) const { return m_temporaryExemption && m_temporaryExemption->url == url && m_temporaryExemption->process == process; }
 
     void setUnreachableURL(const URL&);
     const URL& unreachableURL() const LIFETIME_BOUND { return m_unreachableURL; }
@@ -95,6 +105,12 @@ private:
     URL m_provisionalURL;
     URL m_unreachableURL;
     URL m_lastUnreachableURL;
+    ProvisionalURLIsRejected m_provisionalURLIsRejected { ProvisionalURLIsRejected::No };
+    struct TemporaryExemption {
+        URL url;
+        WebCore::ProcessIdentifier process;
+    };
+    std::optional<TemporaryExemption> m_temporaryExemption;
     WeakHashSet<FrameLoadStateObserver> m_observers;
 };
 

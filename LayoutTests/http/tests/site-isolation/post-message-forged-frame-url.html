@@ -1,0 +1,55 @@
+<!DOCTYPE html><!-- webkit-test-runner [ SiteIsolationEnabled=true IPCTestingAPIEnabled=true IgnoreInvalidMessageWhenIPCTestingAPIEnabled=true ] -->
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="resources/ipc-validation-helpers.js"></script>
+<body>
+<script>
+function isFromChild(data)
+{
+    return typeof data == "string" && data.startsWith("committed:");
+}
+
+async function replayChildLoad(t, forgery)
+{
+    const forger = document.createElement("iframe");
+    t.add_cleanup(() => forger.remove());
+    const forgerLoaded = waitForMessage(null, (data) => data == "forger loaded");
+    forger.src = crossSiteOrigin + "/site-isolation/resources/post-message-forged-frame-url-forger.html";
+    document.body.appendChild(forger);
+    await forgerLoaded;
+
+    const childPosted = waitForMessage(null, isFromChild);
+    forger.contentWindow.postMessage("create", "*");
+    await childPosted;
+
+    const origins = [];
+    const recordOrigin = (event) => {
+        if (isFromChild(event.data))
+            origins.push(event.origin);
+    };
+    addEventListener("message", recordOrigin);
+    t.add_cleanup(() => removeEventListener("message", recordOrigin));
+
+    const replayed = waitForMessage(forger.contentWindow, (data) => data?.replayed !== undefined || data?.failed !== undefined);
+    forger.contentWindow.postMessage({ forgery }, "*");
+    const result = await replayed;
+    assert_equals(result.failed, undefined, "captured the child's load and message");
+    return { origins, invalidMessage: result.replayed };
+}
+
+promise_test(async (t) => {
+    if (!window.IPC)
+        return;
+    const { origins } = await replayChildLoad(t, "commit");
+    assert_array_equals(origins, [], "origins of the messages delivered from the child");
+}, "A process cannot commit a load for a site it does not host and then post as that site");
+
+promise_test(async (t) => {
+    if (!window.IPC)
+        return;
+    const { origins, invalidMessage } = await replayChildLoad(t, "provisional URL change");
+    assert_array_equals(origins, [], "origins of the messages delivered from the child");
+    assert_equals(invalidMessage, "", "rejected message");
+}, "A process cannot change a frame's provisional URL to a site it does not host, commit, and then post as that site");
+</script>
+</body>

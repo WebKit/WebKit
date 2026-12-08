@@ -2929,6 +2929,10 @@ void WebPageProxy::loadAlternateHTML(Ref<WebCore::DataSegment>&& htmlData, const
         return;
     }
 
+    // FIXME: This load is not placed in a process for baseURL's site. Until it is, the main frame's process may adopt
+    // baseURL anyway; see FrameLoadState::isTemporarilyExemptURL().
+    if (mainFrame)
+        mainFrame->frameLoadState().setTemporarilyExemptURL(baseURL, legacyMainFrameProcess().coreProcessIdentifier());
     loadAlternateHTMLWithNavigationShared(protect(legacyMainFrameProcess()), m_webPageID, navigation, protect(browsingContextGroup()));
 }
 
@@ -10261,10 +10265,13 @@ void WebPageProxy::didDestroyNavigationShared(Ref<WebProcessProxy>&& process, We
 
 void WebPageProxy::didStartProvisionalLoadForFrame(IPC::Connection& connection, FrameIdentifier frameID, FrameInfoData&& frameInfo, ResourceRequest&& request, std::optional<WebCore::NavigationIdentifier> navigationID, IPC::Untrusted<URL>&& untrustedURL, IPC::Untrusted<URL>&& untrustedUnreachableURL, const UserData& userData, WallTime timestamp)
 {
-    auto url = WTF::move(untrustedURL).unsafeExtractWithoutValidation(IPC::UnvalidatedReason::NeedsReview);
+    Ref process = WebProcessProxy::fromConnection(connection);
+    auto validatedURL = WTF::move(untrustedURL).validate(ProcessMayAdoptFrameURL { process, frameID });
+    auto provisionalURLIsRejected = validatedURL ? ProvisionalURLIsRejected::No : ProvisionalURLIsRejected::Yes;
+    URL url = provisionalURLIsRejected == ProvisionalURLIsRejected::Yes ? aboutBlankURL() : WTF::move(*validatedURL);
     auto unreachableURL = WTF::move(untrustedUnreachableURL).unsafeExtractWithoutValidation(IPC::UnvalidatedReason::NeedsReview);
 
-    didStartProvisionalLoadForFrameShared(WebProcessProxy::fromConnection(connection), frameID, WTF::move(frameInfo), WTF::move(request), navigationID, WTF::move(url), WTF::move(unreachableURL), userData, timestamp);
+    didStartProvisionalLoadForFrameShared(WTF::move(process), frameID, WTF::move(frameInfo), WTF::move(request), navigationID, WTF::move(url), provisionalURLIsRejected, WTF::move(unreachableURL), userData, timestamp);
 }
 
 static bool shouldPrewarmWebProcessOnProvisionalLoad()
@@ -10302,7 +10309,7 @@ static bool navigationWasCreatedBefore(std::optional<WebCore::NavigationIdentifi
     return navigationID && navigationID->processIdentifier() == navigation.navigationID().processIdentifier() && navigationID->lessThanSameProcess(navigation.navigationID());
 }
 
-void WebPageProxy::didStartProvisionalLoadForFrameShared(Ref<WebProcessProxy>&& process, FrameIdentifier frameID, FrameInfoData&& frameInfo, ResourceRequest&& request, std::optional<WebCore::NavigationIdentifier> navigationID, URL&& url, URL&& unreachableURL, const UserData& userData, WallTime timestamp)
+void WebPageProxy::didStartProvisionalLoadForFrameShared(Ref<WebProcessProxy>&& process, FrameIdentifier frameID, FrameInfoData&& frameInfo, ResourceRequest&& request, std::optional<WebCore::NavigationIdentifier> navigationID, URL&& url, ProvisionalURLIsRejected provisionalURLIsRejected, URL&& unreachableURL, const UserData& userData, WallTime timestamp)
 {
     RefPtr protectedPageClient { pageClient() };
 
@@ -10385,7 +10392,9 @@ void WebPageProxy::didStartProvisionalLoadForFrameShared(Ref<WebProcessProxy>&& 
     }
 
     frame->setUnreachableURL(unreachableURL);
-    frame->didStartProvisionalLoad(WTF::move(url));
+    frame->didStartProvisionalLoad(WTF::move(url), provisionalURLIsRejected);
+    if (provisionalURLIsRejected == ProvisionalURLIsRejected::Yes)
+        WEBPAGEPROXY_RELEASE_LOG_ERROR(Loading, "didStartProvisionalLoadForFrame: frameID=%" PRIu64 ", process %i reported a URL it may not adopt, the load will commit about:blank with an opaque origin", frameID.toUInt64(), process->processID());
 
 #if ENABLE(WEBDRIVER_BIDI)
     if (RefPtr automationSession = activeAutomationSession())
@@ -10416,8 +10425,6 @@ void WebPageProxy::didStartProvisionalLoadForFrameShared(Ref<WebProcessProxy>&& 
 
 void WebPageProxy::didExplicitOpenForFrame(IPC::Connection& connection, FrameIdentifier frameID, IPC::Untrusted<URL>&& untrustedURL, String&& mimeType)
 {
-    auto url = WTF::move(untrustedURL).unsafeExtractWithoutValidation(IPC::UnvalidatedReason::NeedsReview);
-
     RefPtr frame = WebFrameProxy::webFrame(frameID);
     if (!frame)
         return;
@@ -10427,6 +10434,13 @@ void WebPageProxy::didExplicitOpenForFrame(IPC::Connection& connection, FrameIde
         ASSERT(preferences().siteIsolationEnabled());
         return;
     }
+
+    auto validatedURL = WTF::move(untrustedURL).validate(ProcessSpeaksForDomain { process });
+    if (!validatedURL) {
+        WEBPAGEPROXY_RELEASE_LOG_ERROR(Loading, "didExplicitOpenForFrame: frameID=%" PRIu64 ", process %i reported a URL it may not adopt, dropping the document.open() URL", frameID.toUInt64(), process->processID());
+        return;
+    }
+    URL url = WTF::move(*validatedURL);
 
     if (!checkURLReceivedFromCurrentOrPreviousWebProcess(process, url)) {
         WEBPAGEPROXY_RELEASE_LOG_ERROR(Process, "Ignoring WebPageProxy::DidExplicitOpenForFrame() IPC from the WebContent process because the file URL is outside the sandbox");
@@ -10480,6 +10494,9 @@ void WebPageProxy::didDispatchLoadEventAfterExplicitOpenForFrame(IPC::Connection
 
 void WebPageProxy::didReceiveServerRedirectForProvisionalLoadForFrame(IPC::Connection& connection, FrameIdentifier frameID, std::optional<WebCore::NavigationIdentifier> navigationID, ResourceRequest&& request, const UserData& userData)
 {
+    if (RefPtr frame = WebFrameProxy::webFrame(frameID); frame && protect(preferences())->siteIsolationEnabled() && !frame->provisionalLoadProcess().hasConnection(connection))
+        return;
+
     didReceiveServerRedirectForProvisionalLoadForFrameShared(WebProcessProxy::fromConnection(connection), frameID, navigationID, WTF::move(request), userData);
 }
 
@@ -10493,6 +10510,11 @@ void WebPageProxy::didReceiveServerRedirectForProvisionalLoadForFrameShared(Ref<
     if (!frame)
         return;
     MESSAGE_CHECK_URL(process, request.url());
+
+    if (ProcessSpeaksForDomain { process }.checkUntrusted(request.url())) {
+        WEBPAGEPROXY_RELEASE_LOG_ERROR(Loading, "didReceiveServerRedirectForProvisionalLoadForFrame: frameID=%" PRIu64 ", process %i reported a URL it may not adopt, the load will commit about:blank with an opaque origin", frameID.toUInt64(), process->processID());
+        frame->frameLoadState().setProvisionalURLIsRejected();
+    }
 
     WEBPAGEPROXY_RELEASE_LOG(Loading, "didReceiveServerRedirectForProvisionalLoadForFrame: frameID=%" PRIu64 ", isMainFrame=%d", frameID.toUInt64(), frame->isMainFrame());
 
@@ -10559,7 +10581,12 @@ void WebPageProxy::didCancelClientRedirectForFrame(IPC::Connection& connection, 
 
 void WebPageProxy::didChangeProvisionalURLForFrame(IPC::Connection& connection, FrameIdentifier frameID, std::optional<WebCore::NavigationIdentifier> navigationID, IPC::Untrusted<URL>&& untrustedURL)
 {
-    auto url = WTF::move(untrustedURL).unsafeExtractWithoutValidation(IPC::UnvalidatedReason::NeedsReview);
+    // A cross-site redirect is reported here before the policy check that moves the load to another
+    // process, so the sender need not host the URL yet. didCommitLoadForFrame checks the committing process.
+    auto url = WTF::move(untrustedURL).unsafeExtractWithoutValidation(IPC::UnvalidatedReason::ValidatedElsewhere);
+
+    if (RefPtr frame = WebFrameProxy::webFrame(frameID); frame && protect(preferences())->siteIsolationEnabled() && !frame->provisionalLoadProcess().hasConnection(connection))
+        return;
 
     didChangeProvisionalURLForFrameShared(WebProcessProxy::fromConnection(connection), frameID, navigationID, WTF::move(url));
 }
@@ -10825,6 +10852,9 @@ void WebPageProxy::didCommitLoadForFrame(IPC::Connection& connection, FrameIdent
     if (!frame)
         return;
 
+    if (protect(preferences())->siteIsolationEnabled() && !frame->provisionalLoadProcess().hasConnection(connection))
+        return;
+
     // BackForwardGoToItem is sent on the same connection ahead of this commit, so the current index has already advanced
     // and the traversal queue can stop waiting for the main-frame load; no-op unless it is waiting.
     if (frame->isMainFrame()) {
@@ -11017,7 +11047,15 @@ void WebPageProxy::didCommitLoadForFrame(IPC::Connection& connection, FrameIdent
     }
     frame->commitCertificateInfo(request.url(), hasCertificateInfo);
     RefPtr committedNavigation = navigationID ? m_navigationState->navigation(*navigationID) : nullptr;
-    frame->didCommitLoad(mimeType, containsPluginDocument, WTF::move(documentSecurityPolicy), WTF::move(cspOriginsThatUpgradeInsecureNavigations), WTF::move(webArchiveMainFrameOrigin), WTF::move(reportedOpaqueOriginIdentifier), committedNavigation ? committedNavigation->responseSandboxFlags(frameID) : SandboxFlags { });
+    auto responseSandboxFlags = committedNavigation ? committedNavigation->responseSandboxFlags(frameID) : SandboxFlags { };
+    // A cross-site redirect can report the provisional URL before the process swap, so the committing process is
+    // checked here. A rejected load commits about:blank with an opaque origin.
+    if (Ref committingProcess = WebProcessProxy::fromConnection(connection); frame->frameLoadState().provisionalURLIsRejected() == ProvisionalURLIsRejected::Yes || ProcessMayAdoptFrameURL { committingProcess, frameID }.checkUntrusted(frame->provisionalURL())) {
+        WEBPAGEPROXY_RELEASE_LOG_ERROR(Loading, "didCommitLoadForFrame: frameID=%" PRIu64 ", process %i reported a URL it may not adopt for this load, committing about:blank with an opaque origin", frameID.toUInt64(), committingProcess->processID());
+        frame->frameLoadState().setProvisionalURLIsRejected();
+        responseSandboxFlags.add(SandboxFlag::Origin);
+    }
+    frame->didCommitLoad(mimeType, containsPluginDocument, WTF::move(documentSecurityPolicy), WTF::move(cspOriginsThatUpgradeInsecureNavigations), WTF::move(webArchiveMainFrameOrigin), WTF::move(reportedOpaqueOriginIdentifier), responseSandboxFlags);
 
     if (frame->isMainFrame()) {
         protectedPageLoadState->didCommitLoad(transaction, frame->certificateInfo(), markPageInsecure, usedLegacyTLS, wasPrivateRelayed, WTF::move(proxyName), source, frame->documentSecurityOriginData());
@@ -11902,8 +11940,6 @@ void WebPageProxy::didFailLoadForFrame(IPC::Connection& connection, FrameIdentif
 
 void WebPageProxy::didSameDocumentNavigationForFrame(IPC::Connection& connection, FrameIdentifier frameID, std::optional<WebCore::NavigationIdentifier> navigationID, SameDocumentNavigationType navigationType, IPC::Untrusted<URL>&& untrustedURL, const UserData& userData)
 {
-    auto url = WTF::move(untrustedURL).unsafeExtractWithoutValidation(IPC::UnvalidatedReason::NeedsReview);
-
     RefPtr protectedPageClient { pageClient() };
 
     RefPtr frame = WebFrameProxy::webFrame(frameID);
@@ -11917,6 +11953,13 @@ void WebPageProxy::didSameDocumentNavigationForFrame(IPC::Connection& connection
         return;
     }
 
+    // A same-document navigation makes this URL the frame's URL directly, without a commit.
+    auto validatedURL = WTF::move(untrustedURL).validate(ProcessSpeaksForDomain { process });
+    if (!validatedURL) {
+        WEBPAGEPROXY_RELEASE_LOG_ERROR(Loading, "didSameDocumentNavigationForFrame: frameID=%" PRIu64 ", process %i reported a URL it may not adopt, dropping the same-document navigation", frameID.toUInt64(), process->processID());
+        return;
+    }
+    URL url = WTF::move(*validatedURL);
     MESSAGE_CHECK_URL(process, url);
 
     WEBPAGEPROXY_RELEASE_LOG(Loading, "didSameDocumentNavigationForFrame: frameID=%" PRIu64 ", isMainFrame=%d, type=%u", frameID.toUInt64(), frame->isMainFrame(), std::to_underlying(navigationType));
@@ -11965,8 +12008,6 @@ void WebPageProxy::didSameDocumentNavigationForFrame(IPC::Connection& connection
 
 void WebPageProxy::didSameDocumentNavigationForFrameViaJS(IPC::Connection& connection, SameDocumentNavigationType navigationType, IPC::Untrusted<URL>&& untrustedURL, NavigationActionData&& navigationActionData, const UserData& userData)
 {
-    auto url = WTF::move(untrustedURL).unsafeExtractWithoutValidation(IPC::UnvalidatedReason::NeedsReview);
-
     RefPtr protectedPageClient { pageClient() };
 
     auto frameID = navigationActionData.frameInfo.frameID;
@@ -11981,6 +12022,14 @@ void WebPageProxy::didSameDocumentNavigationForFrameViaJS(IPC::Connection& conne
         return;
     }
 
+    // A same-document navigation makes this URL the frame's URL directly, without a commit. The host check
+    // below does not cover a frame whose URL is still empty.
+    auto validatedURL = WTF::move(untrustedURL).validate(ProcessSpeaksForDomain { process });
+    if (!validatedURL) {
+        WEBPAGEPROXY_RELEASE_LOG_ERROR(Loading, "didSameDocumentNavigationForFrameViaJS: frameID=%" PRIu64 ", process %i reported a URL it may not adopt, dropping the same-document navigation", frameID.toUInt64(), process->processID());
+        return;
+    }
+    URL url = WTF::move(*validatedURL);
     MESSAGE_CHECK_URL(process, url);
     MESSAGE_CHECK(process, url.protocolIsFile() || frame->url().isEmpty() || process->hasCommittedWebArchive() || protocolHostAndPortAreEqual(url, frame->url()));
 

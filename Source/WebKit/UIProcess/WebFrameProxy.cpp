@@ -336,6 +336,9 @@ void WebFrameProxy::loadData(std::span<const uint8_t> data, const String& type, 
         protect(process())->addPreviouslyApprovedFileURL(baseURL);
     // This load skips both policy decisions, which otherwise assign the agent cluster.
     auto agentClusterAssignment = protect(page->browsingContextGroup())->assignAgentCluster(AgentClusterRequest::forNavigationAction(baseURL, page->topLevelCreationURL(baseURL, isMainFrame()), IsSubstituteData::Yes), AgentClusterKeyingRecording::Now).first;
+    // FIXME: Skipping the policy decisions also means this load is not placed in a process for baseURL's site. Until it
+    // is, the process may adopt baseURL as the frame's URL; see FrameLoadState::isTemporarilyExemptURL().
+    m_frameLoadState.setTemporarilyExemptURL(baseURL, process().coreProcessIdentifier());
     page->sendToProcessContainingFrame(m_frameID, Messages::WebPage::LoadDataInFrame(data, type, encodingName, baseURL, m_frameID, agentClusterAssignment));
 }
     
@@ -366,9 +369,9 @@ bool WebFrameProxy::isDisplayingPDFDocument() const
     return MIMETypeRegistry::isPDFMIMEType(m_MIMEType);
 }
 
-void WebFrameProxy::didStartProvisionalLoad(URL&& url)
+void WebFrameProxy::didStartProvisionalLoad(URL&& url, ProvisionalURLIsRejected isRejected)
 {
-    m_frameLoadState.didStartProvisionalLoad(WTF::move(url));
+    m_frameLoadState.didStartProvisionalLoad(WTF::move(url), isRejected);
 }
 
 void WebFrameProxy::didExplicitOpen(URL&& url, String&& mimeType, ShouldClearProvisionalURL shouldClearProvisionalURL)
