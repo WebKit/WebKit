@@ -342,6 +342,16 @@ WTF_EXPORT_PRIVATE std::expected<void, UTF8ConversionError> tryConvertToUTF8(std
 
 namespace WTF {
 
+namespace Detail {
+WTF_EXPORT_PRIVATE RefPtr<StringImpl> normalizedNFC(StringImpl*);
+}
+
+template<StringImplPointerLike T> inline RefPtr<StringImpl> normalizedNFC(const T& string)
+{
+    auto* impl = toStringImplPointer(string);
+    return Detail::normalizedNFC(impl);
+}
+
 struct StringViewWithUnderlyingString {
     WTF_DEPRECATED_MAKE_STRUCT_FAST_ALLOCATED(StringViewWithUnderlyingString);
     StringViewWithUnderlyingString() = default;
@@ -1696,3 +1706,5 @@ using WTF::emptyStringView;
 using WTF::codePointCompare;
 using WTF::codePointCompareLessThan;
 using WTF::utf8Bytes;
+
+#include <wtf/text/StringImplFunctions.h>

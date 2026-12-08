@@ -415,6 +415,24 @@ NODELETE SUPPRESS_NODELETE ALWAYS_INLINE void lazyInitialize(const RefPtr<T>& pt
     const_cast<RefPtr<T>&>(ptr) = WTF::move(obj);
 }
 
+namespace Detail {
+
+// For wrappers of a RefPtr to a string class (NeverDestroyed, ValueOrReference) that convert directly to the raw
+// pointer, since converting through const RefPtr& would take two user-defined conversions.
+template<typename> struct RefPtrRawPointer {
+    struct NotARefPtr;
+    using Type = NotARefPtr*;
+    static constexpr bool isRefPtr = false;
+};
+
+template<typename T, typename PtrTraits, typename RefDerefTraits> requires StringImplClass<T>
+struct RefPtrRawPointer<RefPtr<T, PtrTraits, RefDerefTraits>> {
+    using Type = T*;
+    static constexpr bool isRefPtr = true;
+};
+
+} // namespace Detail
+
 } // namespace WTF
 
 using WTF::RefPtr;

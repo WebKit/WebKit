@@ -179,8 +179,10 @@ using SaVector = Vector<T, 0, CrashOnOverflow, 16, SequesteredArenaMalloc>;
 
 template<typename> struct DefaultHash;
 template<> struct DefaultHash<AtomString>;
+template<> struct DefaultHash<RefPtr<AtomStringImpl>>;
 template<typename T, ConcurrencyTag C> struct DefaultHash<OptionSet<T, C>>;
 template<> struct DefaultHash<String>;
+template<> struct DefaultHash<RefPtr<StringImpl>>;
 template<> struct DefaultHash<StringImpl*>;
 template<> struct DefaultHash<URL>;
 

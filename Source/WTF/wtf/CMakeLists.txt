@@ -498,6 +498,7 @@ set(WTF_PUBLIC_HEADERS
     text/StringHasherInlines.h
     text/SuperFastHash.h
     text/StringImpl.h
+    text/StringImplFunctions.h
     text/StringImplMallocWithBackgroundPrefault.h
     text/StringParsingBuffer.h
     text/StringSearch.h
@@ -673,6 +674,7 @@ set(WTF_SOURCES
     text/StringBuilderJSON.cpp
     text/StringCommon.cpp
     text/StringImpl.cpp
+    text/StringImplFunctions.cpp
     text/StringView.cpp
     text/SymbolImpl.cpp
     text/SymbolRegistry.cpp

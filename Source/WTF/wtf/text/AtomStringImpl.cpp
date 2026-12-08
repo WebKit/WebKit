@@ -26,8 +26,11 @@
 
 #include <wtf/Lock.h>
 #include <wtf/NeverDestroyed.h>
+#include <wtf/dtoa.h>
 #include <wtf/text/ASCIIFastPath.h>
 #include <wtf/text/AtomStringTable.h>
+#include <wtf/text/IntegerToStringConversion.h>
+#include <wtf/text/StringImplFunctions.h>
 #include <wtf/text/WTFString.h>
 
 namespace WTF {
@@ -482,6 +485,50 @@ RefPtr<AtomStringImpl> AtomStringImpl::add(std::span<const char8_t> characters)
     if (string.isNull())
         return nullptr;
     return add(string.releaseImpl());
+}
+
+RefPtr<AtomStringImpl> AtomStringImpl::fromNumber(int number)
+{
+    return numberToStringSigned<RefPtr<AtomStringImpl>>(number);
+}
+
+RefPtr<AtomStringImpl> AtomStringImpl::fromNumber(unsigned number)
+{
+    return numberToStringUnsigned<RefPtr<AtomStringImpl>>(number);
+}
+
+RefPtr<AtomStringImpl> AtomStringImpl::fromNumber(unsigned long number)
+{
+    return numberToStringUnsigned<RefPtr<AtomStringImpl>>(number);
+}
+
+RefPtr<AtomStringImpl> AtomStringImpl::fromNumber(unsigned long long number)
+{
+    return numberToStringUnsigned<RefPtr<AtomStringImpl>>(number);
+}
+
+RefPtr<AtomStringImpl> AtomStringImpl::fromNumber(float number)
+{
+    NumberToStringBuffer buffer;
+    auto span = numberToStringAndSize(number, buffer);
+    return AtomStringImpl::add(byteCast<Latin1Character>(span));
+}
+
+RefPtr<AtomStringImpl> AtomStringImpl::fromNumber(double number)
+{
+    NumberToStringBuffer buffer;
+    auto span = numberToStringAndSize(number, buffer);
+    return AtomStringImpl::add(byteCast<Latin1Character>(span));
+}
+
+RefPtr<AtomStringImpl> AtomStringImpl::fromUTF8(std::span<const char> characters)
+{
+    return add(byteCast<char8_t>(characters));
+}
+
+RefPtr<AtomStringImpl> AtomStringImpl::fromUTF8(const char* characters)
+{
+    return add(byteCast<char8_t>(unsafeSpan(characters)));
 }
 
 RefPtr<AtomStringImpl> AtomStringImpl::lookUp(std::span<const Latin1Character> characters)

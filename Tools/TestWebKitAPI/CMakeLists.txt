@@ -168,6 +168,8 @@ set(TestWTF_SOURCES
     Tests/WTF/StringHasher.cpp
     Tests/WTF/SuperFastHash.cpp
     Tests/WTF/StringImpl.cpp
+    Tests/WTF/StringImplFunctions.cpp
+    Tests/WTF/StringImplPointerSemantics.cpp
     Tests/WTF/StringParsingBuffer.cpp
     Tests/WTF/StringSearch.cpp
     Tests/WTF/StringToIntegerConversion.cpp

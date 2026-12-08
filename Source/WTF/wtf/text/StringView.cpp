@@ -532,6 +532,14 @@ String normalizedNFC(const String& string)
     return result.underlyingString;
 }
 
+RefPtr<StringImpl> Detail::normalizedNFC(StringImpl* string)
+{
+    auto result = normalizedNFC(StringView { string });
+    if (result.underlyingString.isNull())
+        return string;
+    return result.underlyingString.releaseImpl();
+}
+
 size_t utf8Length(StringView string)
 {
     if (string.is8Bit())

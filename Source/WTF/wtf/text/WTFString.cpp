@@ -34,6 +34,7 @@
 #include <wtf/text/IntegerToStringConversion.h>
 #include <wtf/text/MakeString.h>
 #include <wtf/text/StringBuilder.h>
+#include <wtf/text/StringImplFunctions.h>
 #include <wtf/text/StringToIntegerConversion.h>
 
 namespace WTF {
@@ -182,27 +183,12 @@ String String::foldCase() const
 
 std::expected<Vector<char16_t>, UTF8ConversionError> String::charactersWithoutNullTermination() const
 {
-    Vector<char16_t> result;
-    if (!m_impl)
-        return result;
-
-    if (!result.tryReserveInitialCapacity(length() + 1))
-        return makeUnexpected(UTF8ConversionError::OutOfMemory);
-
-    if (is8Bit())
-        result.append(span8());
-    else
-        result.append(span16());
-
-    return result;
+    return WTF::charactersWithoutNullTermination(m_impl);
 }
 
 std::expected<Vector<char16_t>, UTF8ConversionError> String::charactersWithNullTermination() const
 {
-    auto result = charactersWithoutNullTermination();
-    if (result)
-        result.value().append(0);
-    return result;
+    return WTF::charactersWithNullTermination(m_impl);
 }
 
 String String::number(int number)
@@ -318,17 +304,10 @@ inline Vector<String> String::splitInternal(StringView separator) const
 template<bool allowEmptyEntries>
 inline void String::splitInternal(char16_t separator, NOESCAPE const SplitFunctor& functor) const
 {
-    StringView view(*this);
-
-    unsigned startPos = 0;
-    size_t endPos;
-    while ((endPos = find(separator, startPos)) != notFound) {
-        if (allowEmptyEntries || startPos != endPos)
-            functor(view.substring(startPos, endPos - startPos));
-        startPos = endPos + 1;
-    }
-    if (allowEmptyEntries || startPos != length())
-        functor(view.substring(startPos));
+    if constexpr (allowEmptyEntries)
+        WTF::splitAllowingEmptyEntries(m_impl, separator, functor);
+    else
+        WTF::split(m_impl, separator, functor);
 }
 
 template<bool allowEmptyEntries>

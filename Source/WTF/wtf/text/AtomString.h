@@ -136,9 +136,6 @@ public:
 private:
     explicit AtomString(const char*);
 
-    enum class CaseConvertType { Upper, Lower };
-    template<CaseConvertType> AtomString convertASCIICase() const;
-
     String m_string;
 };
 

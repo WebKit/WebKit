@@ -281,6 +281,7 @@
 		A8A47435151A825B004123FF /* AtomString.cpp in Sources */ = {isa = PBXBuildFile; fileRef = A8A4731D151A825B004123FF /* AtomString.cpp */; };
 		A8A47439151A825B004123FF /* CString.cpp in Sources */ = {isa = PBXBuildFile; fileRef = A8A47321151A825B004123FF /* CString.cpp */; };
 		A8A4743C151A825B004123FF /* StringBuilder.cpp in Sources */ = {isa = PBXBuildFile; fileRef = A8A47324151A825B004123FF /* StringBuilder.cpp */; };
+		8AAC9E2E9F56BC5F5E64C186 /* StringImplFunctions.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 15C1751E1AE2DC2028B30342 /* StringImplFunctions.cpp */; };
 		A8A47440151A825B004123FF /* StringImpl.cpp in Sources */ = {isa = PBXBuildFile; fileRef = A8A47328151A825B004123FF /* StringImpl.cpp */; };
 		A8A47445151A825B004123FF /* WTFString.cpp in Sources */ = {isa = PBXBuildFile; fileRef = A8A4732D151A825B004123FF /* WTFString.cpp */; };
 		A8A4744A151A825B004123FF /* Threading.cpp in Sources */ = {isa = PBXBuildFile; fileRef = A8A47332151A825B004123FF /* Threading.cpp */; };
@@ -723,6 +724,7 @@
 		DDF307E827C086DF006A526F /* UTF8ConversionError.h in Headers */ = {isa = PBXBuildFile; fileRef = FEF295BF20B49DCB00CF283A /* UTF8ConversionError.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		DDF307E927C086DF006A526F /* ASCIIFastPath.h in Headers */ = {isa = PBXBuildFile; fileRef = A8A4731C151A825B004123FF /* ASCIIFastPath.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		DDF307EA27C086DF006A526F /* StringConcatenate.h in Headers */ = {isa = PBXBuildFile; fileRef = A8A47326151A825B004123FF /* StringConcatenate.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		F44F24DAEBAB6548799A9275 /* StringImplFunctions.h in Headers */ = {isa = PBXBuildFile; fileRef = 48766E68F75646DCF86E9E0C /* StringImplFunctions.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		DDF307EB27C086DF006A526F /* ASCIILiteral.h in Headers */ = {isa = PBXBuildFile; fileRef = 382029E246C84B0099FD6764 /* ASCIILiteral.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		DDF307EC27C086DF006A526F /* SymbolRegistry.h in Headers */ = {isa = PBXBuildFile; fileRef = 70A993FD1AD7151300FA615B /* SymbolRegistry.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		DDF307ED27C086DF006A526F /* StringConcatenateCF.h in Headers */ = {isa = PBXBuildFile; fileRef = 93D0017B264DBACF00BCF109 /* StringConcatenateCF.h */; settings = {ATTRIBUTES = (Private, ); }; };
@@ -1748,6 +1750,8 @@
 		A8A47325151A825B004123EE /* StringBuilderInternals.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = StringBuilderInternals.h; sourceTree = "<group>"; };
 		A8A47325151A825B004123FF /* StringBuilder.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = StringBuilder.h; sourceTree = "<group>"; };
 		A8A47326151A825B004123FF /* StringConcatenate.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = StringConcatenate.h; sourceTree = "<group>"; };
+		48766E68F75646DCF86E9E0C /* StringImplFunctions.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = StringImplFunctions.h; sourceTree = "<group>"; };
+		15C1751E1AE2DC2028B30342 /* StringImplFunctions.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = StringImplFunctions.cpp; sourceTree = "<group>"; };
 		A8A47327151A825B004123FF /* StringHash.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = StringHash.h; sourceTree = "<group>"; };
 		A8A47328151A825B004123FF /* StringImpl.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = StringImpl.cpp; sourceTree = "<group>"; };
 		3DE3ADCE64AB44B5A01CCDD5 /* StringImplMallocWithBackgroundPrefault.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = StringImplMallocWithBackgroundPrefault.h; sourceTree = "<group>"; };
@@ -3068,6 +3072,8 @@
 				FF8CB4022A88C125004AF498 /* StringHasherInlines.h */,
 				A8A47328151A825B004123FF /* StringImpl.cpp */,
 				A8A47329151A825B004123FF /* StringImpl.h */,
+				15C1751E1AE2DC2028B30342 /* StringImplFunctions.cpp */,
+				48766E68F75646DCF86E9E0C /* StringImplFunctions.h */,
 				3DE3ADCE64AB44B5A01CCDD5 /* StringImplMallocWithBackgroundPrefault.h */,
 				7C3B06E824A116E600FD26C7 /* StringParsingBuffer.h */,
 				E324FAA228C9ADBA007089DF /* StringSearch.h */,
@@ -4020,6 +4026,7 @@
 				DDF307C927C086DF006A526F /* StringHasher.h in Headers */,
 				FF8CB4032A88C125004AF498 /* StringHasherInlines.h in Headers */,
 				DDF307CB27C086DF006A526F /* StringImpl.h in Headers */,
+				F44F24DAEBAB6548799A9275 /* StringImplFunctions.h in Headers */,
 				4957F69D0A984F2B81516091 /* StringImplMallocWithBackgroundPrefault.h in Headers */,
 				DDF307C727C086DF006A526F /* StringParsingBuffer.h in Headers */,
 				DD3DC90427A4BF8E007E5B61 /* StringPrintStream.h in Headers */,
@@ -4739,6 +4746,7 @@
 				A8A47440151A825B004123FF /* StringImpl.cpp in Sources */,
 				A5BA15FC182435A600A82E69 /* StringImplCF.cpp in Sources */,
 				A5BA15F51824348000A82E69 /* StringImplCocoa.mm in Sources */,
+				8AAC9E2E9F56BC5F5E64C186 /* StringImplFunctions.cpp in Sources */,
 				0FDDBFA71666DFA300C55FEF /* StringPrintStream.cpp in Sources */,
 				93F1993E19D7958D00C2390B /* StringView.cpp in Sources */,
 				93934BD518A1F16900D0D6A1 /* StringViewCF.cpp in Sources */,

@@ -33,6 +33,7 @@
 #include <wtf/CompactPtr.h>
 #include <wtf/DebugHeap.h>
 #include <wtf/FlipBytes.h>
+#include <wtf/HashTraits.h>
 #include <wtf/MathExtras.h>
 #include <wtf/NoVirtualDestructorBase.h>
 #include <wtf/Packed.h>
@@ -49,6 +50,11 @@
 
 #if USE(CF)
 typedef const struct __CFString * CFStringRef;
+#endif
+
+#if OS(WINDOWS)
+#include <wchar.h>
+#include <wtf/text/win/WCharStringExtras.h>
 #endif
 
 #ifdef __OBJC__
@@ -87,6 +93,8 @@ template<typename> struct HashAndCharactersTranslator;
 #define STRING_STATS 0
 
 template<bool isSpecialCharacter(char16_t), typename CharacterType, std::size_t Extent = std::dynamic_extent> NODELETE bool containsOnly(std::span<const CharacterType, Extent>);
+
+enum class TrailingZerosPolicy : bool { Keep, Truncate };
 
 #if STRING_STATS
 
@@ -274,6 +282,61 @@ public:
     // Construct a string with UTF-8 data, null if it contains invalid UTF-8 sequences.
     WTF_EXPORT_PRIVATE static RefPtr<StringImpl> create(std::span<const char8_t>);
     static RefPtr<StringImpl> createReplacingInvalidSequences(std::span<const char8_t>);
+
+#if USE(CF)
+    // Null CFStringRef results in a null RefPtr.
+    WTF_EXPORT_PRIVATE static RefPtr<StringImpl> create(CFStringRef);
+#endif
+#ifdef __OBJC__
+    // Null NSString results in a null RefPtr.
+    static RefPtr<StringImpl> create(NSString *string) { return create((__bridge CFStringRef)string); }
+#endif
+#if OS(WINDOWS)
+    // A null pointer results in null.
+    static RefPtr<StringImpl> create(const wchar_t* characters, size_t length)
+    {
+        static_assert(sizeof(wchar_t) == sizeof(char16_t));
+        if (!characters)
+            return nullptr;
+        return create(unsafeMakeSpan(ucharFrom(characters), length));
+    }
+    static RefPtr<StringImpl> create(const wchar_t* characters) { return create(characters, characters ? wcslen(characters) : 0); }
+#endif
+
+    // Same as create(), except that null data (or a null literal) results in null.
+    static RefPtr<StringImpl> createOrNull(std::span<const Latin1Character>);
+    static RefPtr<StringImpl> createOrNull(std::span<const char16_t>);
+    static RefPtr<StringImpl> createOrNull(std::span<const char> characters) { return createOrNull(byteCast<Latin1Character>(characters)); }
+    static RefPtr<StringImpl> createOrNull(ASCIILiteral);
+
+    // A null pointer results in null.
+    static RefPtr<StringImpl> fromLatin1(const char*);
+    static RefPtr<StringImpl> fromLatin1(std::span<const char>);
+
+    // Returns null if the input data contains invalid UTF-8 sequences.
+    static RefPtr<StringImpl> fromUTF8(std::span<const char8_t> characters) { return create(characters); }
+    static RefPtr<StringImpl> fromUTF8(std::span<const Latin1Character> characters) { return create(byteCast<char8_t>(characters)); }
+    static RefPtr<StringImpl> fromUTF8(std::span<const uint8_t> characters) { return create(byteCast<char8_t>(characters)); }
+    static RefPtr<StringImpl> fromUTF8(std::span<const char> characters) { return create(byteCast<char8_t>(characters)); }
+    static RefPtr<StringImpl> fromUTF8(const char* string) { return create(byteCast<char8_t>(unsafeSpan(string))); }
+
+    WTF_EXPORT_PRIVATE static RefPtr<StringImpl> fromUTF8ReplacingInvalidSequences(std::span<const char8_t>);
+    static RefPtr<StringImpl> fromUTF8ReplacingInvalidSequences(std::span<const Latin1Character> characters) { return fromUTF8ReplacingInvalidSequences(byteCast<char8_t>(characters)); }
+    static RefPtr<StringImpl> fromUTF8ReplacingInvalidSequences(std::span<const uint8_t> characters) { return fromUTF8ReplacingInvalidSequences(byteCast<char8_t>(characters)); }
+
+    WTF_EXPORT_PRIVATE static RefPtr<StringImpl> fromUTF8WithLatin1Fallback(std::span<const char8_t>);
+    static RefPtr<StringImpl> fromUTF8WithLatin1Fallback(std::span<const Latin1Character> characters) { return fromUTF8WithLatin1Fallback(byteCast<char8_t>(characters)); }
+    static RefPtr<StringImpl> fromUTF8WithLatin1Fallback(std::span<const uint8_t> characters) { return fromUTF8WithLatin1Fallback(byteCast<char8_t>(characters)); }
+    static RefPtr<StringImpl> fromUTF8WithLatin1Fallback(std::span<const char> characters) { return fromUTF8WithLatin1Fallback(byteCast<char8_t>(characters)); }
+
+    // Null if the code point is invalid.
+    WTF_EXPORT_PRIVATE static RefPtr<StringImpl> fromCodePoint(char32_t codePoint);
+
+    WTF_EXPORT_PRIVATE static RefPtr<StringImpl> make8Bit(std::span<const char16_t>);
+
+    WTF_EXPORT_PRIVATE static RefPtr<StringImpl> numberToStringFixedPrecision(float, unsigned precision = 6, TrailingZerosPolicy = TrailingZerosPolicy::Truncate);
+    WTF_EXPORT_PRIVATE static RefPtr<StringImpl> numberToStringFixedPrecision(double, unsigned precision = 6, TrailingZerosPolicy = TrailingZerosPolicy::Truncate);
+    WTF_EXPORT_PRIVATE static RefPtr<StringImpl> numberToStringFixedWidth(double, unsigned decimalPlaces);
 
     static Ref<StringImpl> createSubstringSharingImpl(StringImpl&, unsigned offset, unsigned length);
 
@@ -613,6 +676,13 @@ public:
 using StaticStringImpl = StringImpl::StaticStringImpl;
 
 static_assert(sizeof(StringImpl) == sizeof(StaticStringImpl));
+// Required for constant-initialized StaticStringImpls without exit-time destructors (e.g. operator""_si).
+static_assert(std::is_trivially_destructible_v<StaticStringImpl>);
+
+template<> struct MarkableTraits<RefPtr<StringImpl>> {
+    static bool isEmptyValue(const RefPtr<StringImpl>& string) { return !string; }
+    static RefPtr<StringImpl> emptyValue() { return nullptr; }
+};
 
 template<typename CharacterType>
 struct HashTranslatorCharBuffer {
@@ -694,6 +764,7 @@ template<> struct DefaultHash<StringImpl*>;
 template<> struct DefaultHash<RefPtr<StringImpl>>;
 template<> struct DefaultHash<PackedPtr<StringImpl>>;
 template<> struct DefaultHash<CompactPtr<StringImpl>>;
+template<> struct DefaultHash<Ref<StringImpl>>;
 
 #define MAKE_STATIC_STRING_IMPL(characters) ([] { \
         static StaticStringImpl impl(characters); \
@@ -1402,12 +1473,12 @@ inline bool equalIgnoringASCIICase(const StringImpl* a, ASCIILiteral b)
     return a && equalIgnoringASCIICase(*a, b);
 }
 
-inline bool startsWithLettersIgnoringASCIICase(const StringImpl& string, ASCIILiteral literal)
+NODELETE inline bool startsWithLettersIgnoringASCIICase(const StringImpl& string, ASCIILiteral literal)
 {
     return startsWithLettersIgnoringASCIICaseCommon(string, literal);
 }
 
-inline bool startsWithLettersIgnoringASCIICase(const StringImpl* string, ASCIILiteral literal)
+NODELETE inline bool startsWithLettersIgnoringASCIICase(const StringImpl* string, ASCIILiteral literal)
 {
     return string && startsWithLettersIgnoringASCIICase(*string, literal);
 }
@@ -1496,6 +1567,167 @@ inline Ref<StringImpl> StringImpl::createByReplacingInCharacters(std::span<const
     return newImpl;
 }
 
+inline RefPtr<StringImpl> StringImpl::createOrNull(std::span<const Latin1Character> characters)
+{
+    if (!characters.data())
+        return nullptr;
+    return create(characters);
+}
+
+inline RefPtr<StringImpl> StringImpl::createOrNull(std::span<const char16_t> characters)
+{
+    if (!characters.data())
+        return nullptr;
+    return create(characters);
+}
+
+inline RefPtr<StringImpl> StringImpl::createOrNull(ASCIILiteral literal)
+{
+    if (literal.isNull())
+        return nullptr;
+    return create(literal);
+}
+
+inline RefPtr<StringImpl> StringImpl::fromLatin1(const char* characters)
+{
+    if (!characters)
+        return nullptr;
+    return create(byteCast<Latin1Character>(unsafeSpan(characters)));
+}
+
+inline RefPtr<StringImpl> StringImpl::fromLatin1(std::span<const char> characters)
+{
+    if (!characters.data())
+        return nullptr;
+    return create(byteCast<Latin1Character>(characters));
+}
+
+inline RefPtr<StringImpl> HashTraits<RefPtr<StringImpl>>::peek(const RefPtr<StringImpl>& value) { return value; }
+inline RefPtr<StringImpl> HashTraits<RefPtr<StringImpl>>::peek(StringImpl* value) { return value; }
+
+inline ASCIILiteral::operator RefPtr<StringImpl>() const
+{
+    if (isNull())
+        return nullptr;
+    return StringImpl::create(*this);
+}
+
+// X*, const X*, RefPtr<X, ...> or Ref<X, ...>, where X derives from StringImpl. Uses std::is_convertible on pointers
+// so that it is false, not an error, for incomplete types.
+template<typename> struct StringImplPointerLikeTraits {
+    static constexpr bool value = false;
+};
+
+template<typename X> requires std::is_convertible_v<X*, const StringImpl*>
+struct StringImplPointerLikeTraits<X*> {
+    static constexpr bool value = true;
+    using PointeeType = std::remove_const_t<X>;
+    static StringImpl* toImpl(X* pointer) { return const_cast<StringImpl*>(static_cast<const StringImpl*>(pointer)); }
+};
+
+template<typename X, typename PtrTraits, typename RefDerefTraits> requires std::is_convertible_v<X*, const StringImpl*>
+struct StringImplPointerLikeTraits<RefPtr<X, PtrTraits, RefDerefTraits>> {
+    static constexpr bool value = true;
+    using PointeeType = std::remove_const_t<X>;
+    static StringImpl* toImpl(const RefPtr<X, PtrTraits, RefDerefTraits>& pointer) { return const_cast<StringImpl*>(static_cast<const StringImpl*>(pointer.get())); }
+};
+
+template<typename X, typename PtrTraits, typename RefDerefTraits> requires std::is_convertible_v<X*, const StringImpl*>
+struct StringImplPointerLikeTraits<Ref<X, PtrTraits, RefDerefTraits>> {
+    static constexpr bool value = true;
+    using PointeeType = std::remove_const_t<X>;
+    static StringImpl* toImpl(const Ref<X, PtrTraits, RefDerefTraits>& pointer) { return const_cast<StringImpl*>(static_cast<const StringImpl*>(pointer.ptr())); }
+};
+
+template<typename T> concept StringImplPointerLike = StringImplPointerLikeTraits<std::remove_cvref_t<T>>::value;
+
+template<StringImplPointerLike T> using StringImplPointeeType = typename StringImplPointerLikeTraits<std::remove_cvref_t<T>>::PointeeType;
+
+template<typename T> concept AtomStringImplPointerLike = StringImplPointerLike<T> && std::same_as<StringImplPointeeType<T>, AtomStringImpl>;
+
+template<typename T> concept PlainStringImplPointerLike = StringImplPointerLike<T> && std::same_as<StringImplPointeeType<T>, StringImpl>;
+
+template<StringImplPointerLike T> ALWAYS_INLINE StringImpl* CLANG_POINTER_CONVERSION toStringImplPointer(const T& pointer LIFETIME_BOUND)
+{
+    return StringImplPointerLikeTraits<std::remove_cvref_t<T>>::toImpl(pointer);
+}
+
+// find(), contains() and similar Vector functions compare string smart pointers by contents, except that atoms compare
+// with atoms by identity.
+template<typename X> struct StringImplPointerVectorTraits : VectorTraitsBase<false, void> {
+    static constexpr bool canInitializeWithMemset = true;
+    static constexpr bool canMoveWithMemcpy = true;
+    static constexpr bool canCompareWithMemcmp = std::same_as<X, AtomStringImpl>;
+
+    template<StringImplPointerLike Item, StringImplPointerLike Value> requires PlainStringImplPointerLike<Item> || PlainStringImplPointerLike<Value>
+    static bool elementEquals(const Item& item, const Value& value)
+    {
+        return equal(toStringImplPointer(item), toStringImplPointer(value));
+    }
+
+    template<StringImplPointerLike Item, std::same_as<ASCIILiteral> Literal>
+    static bool elementEquals(const Item& item, Literal value)
+    {
+        return equal(toStringImplPointer(item), value);
+    }
+};
+
+template<> struct VectorTraits<RefPtr<StringImpl>> : StringImplPointerVectorTraits<StringImpl> { };
+template<> struct VectorTraits<Ref<StringImpl>> : StringImplPointerVectorTraits<StringImpl> { };
+template<> struct VectorTraits<RefPtr<AtomStringImpl>> : StringImplPointerVectorTraits<AtomStringImpl> { };
+template<> struct VectorTraits<Ref<AtomStringImpl>> : StringImplPointerVectorTraits<AtomStringImpl> { };
+
+// A null string is not equal to ""_s.
+template<typename T, typename U, typename V, std::same_as<ASCIILiteral> Literal> requires StringImplClass<T>
+inline bool operator==(const RefPtr<T, U, V>& a, Literal b)
+{
+    return equal(static_cast<const StringImpl*>(a.get()), b);
+}
+
+template<typename T, typename PtrTraits, typename RefDerefTraits, std::same_as<ASCIILiteral> Literal> requires StringImplClass<T>
+inline bool operator==(const Ref<T, PtrTraits, RefDerefTraits>& a, Literal b)
+{
+    return equal(static_cast<const StringImpl*>(a.ptr()), b);
+}
+
+namespace Detail {
+
+// A string literal as a structural type, so it can be a template argument of operator""_si.
+template<size_t characterCountIncludingNullTerminator>
+struct StaticStringImplLiteral {
+    consteval StaticStringImplLiteral(const char (&literal)[characterCountIncludingNullTerminator])
+    {
+        static_assert(characterCountIncludingNullTerminator >= 1);
+        std::span<const char, characterCountIncludingNullTerminator> source { literal };
+        for (size_t i = 0; i + 1 < characterCountIncludingNullTerminator; ++i) {
+            if (!source[i] || static_cast<unsigned char>(source[i]) >= 0x80)
+                stringImplLiteralMustBeASCIIWithoutNullCharacters();
+            characters[i] = source[i];
+        }
+        if (source[characterCountIncludingNullTerminator - 1])
+            stringImplLiteralMustBeASCIIWithoutNullCharacters();
+    }
+
+    // Intentionally not constexpr: calling it makes the literal operator ill-formed.
+    static void stringImplLiteralMustBeASCIIWithoutNullCharacters();
+
+    std::array<char, characterCountIncludingNullTerminator> characters { };
+};
+
+} // namespace Detail
+
+inline namespace StringLiterals {
+
+// Immortal and shared by all uses of the literal; does not allocate.
+template<Detail::StaticStringImplLiteral literal>
+ALWAYS_INLINE RefPtr<StringImpl> operator""_si()
+{
+    static constinit StaticStringImpl impl { ASCIILiteral::fromLiteralUnsafe(literal.characters.data()) };
+    return static_cast<StringImpl&>(impl);
+}
+
+} // inline StringLiterals
+
 } // namespace WTF
 
 using WTF::StaticStringImpl;
@@ -1504,3 +1736,4 @@ using WTF::equal;
 using WTF::isUnicodeWhitespace;
 using WTF::deprecatedIsSpaceOrNewline;
 using WTF::deprecatedIsNotSpaceOrNewline;
+using WTF::TrailingZerosPolicy;

@@ -205,6 +205,45 @@ template<> struct CrossThreadCopierBase<false, false, AtomString> {
     }
 };
 
+template<typename T> requires std::same_as<T, StringImpl> || std::same_as<T, AtomStringImpl>
+struct CrossThreadCopierBase<false, false, RefPtr<T>> {
+    using Type = RefPtr<T>;
+    static constexpr bool IsNeeded = false;
+    static Type copy(const Type& source)
+    {
+        return source;
+    }
+    static Type copy(Type&& source)
+    {
+        return WTF::move(source);
+    }
+};
+
+template<typename T> requires std::same_as<T, StringImpl> || std::same_as<T, AtomStringImpl>
+struct CrossThreadCopierBase<false, false, Ref<T>> {
+    using Type = Ref<T>;
+    static constexpr bool IsNeeded = false;
+    static Type copy(const Type& source)
+    {
+        return source;
+    }
+    static Type copy(Type&& source)
+    {
+        return WTF::move(source);
+    }
+};
+
+// Raw string pointers become owning pointers, like raw pointers to ThreadSafeRefCounted objects.
+template<typename T> requires std::same_as<T, StringImpl> || std::same_as<T, AtomStringImpl>
+struct CrossThreadCopierBase<false, false, T*> {
+    using Type = RefPtr<T>;
+    static constexpr bool IsNeeded = false;
+    static Type copy(T* source)
+    {
+        return source;
+    }
+};
+
 template<> struct CrossThreadCopierBase<false, false, WTF::ASCIILiteral> {
     using Type = WTF::ASCIILiteral;
     static constexpr bool IsNeeded = false;

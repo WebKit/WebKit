@@ -30,6 +30,7 @@
 #include <wtf/SIMDUTF.h>
 #include <wtf/StdLibExtras.h>
 #include <wtf/ZippedRange.h>
+#include <wtf/dtoa.h>
 #include <wtf/text/AtomString.h>
 #include <wtf/text/CString.h>
 #include <wtf/text/ExternalStringImpl.h>
@@ -325,6 +326,60 @@ RefPtr<StringImpl> StringImpl::create(std::span<const char8_t> codeUnits)
 RefPtr<StringImpl> StringImpl::createReplacingInvalidSequences(std::span<const char8_t> codeUnits)
 {
     return createFromUTF8<ConversionMode::Lenient>(codeUnits);
+}
+
+RefPtr<StringImpl> StringImpl::fromUTF8ReplacingInvalidSequences(std::span<const char8_t> string)
+{
+    return createReplacingInvalidSequences(string);
+}
+
+RefPtr<StringImpl> StringImpl::fromUTF8WithLatin1Fallback(std::span<const char8_t> string)
+{
+    if (RefPtr utf8 = create(string))
+        return utf8;
+    // Do this assertion before chopping the size_t down to unsigned.
+    RELEASE_ASSERT(string.size() <= MaxLength);
+    auto latin1 = byteCast<Latin1Character>(string);
+    if (!latin1.data())
+        return nullptr;
+    return create(latin1);
+}
+
+RefPtr<StringImpl> StringImpl::fromCodePoint(char32_t codePoint)
+{
+    std::array<char16_t, 2> buffer;
+    uint8_t length = 0;
+    UBool error = false;
+    U16_APPEND(buffer, length, 2, codePoint, error);
+    if (error)
+        return nullptr;
+    return create(std::span { buffer }.first(length));
+}
+
+RefPtr<StringImpl> StringImpl::make8Bit(std::span<const char16_t> source)
+{
+    std::span<Latin1Character> destination;
+    auto result = createUninitialized(source.size(), destination);
+    copyCharacters(destination, source);
+    return result;
+}
+
+RefPtr<StringImpl> StringImpl::numberToStringFixedPrecision(float number, unsigned precision, TrailingZerosPolicy trailingZerosTruncatingPolicy)
+{
+    NumberToStringBuffer buffer;
+    return create(numberToFixedPrecisionString(number, precision, buffer, trailingZerosTruncatingPolicy == TrailingZerosPolicy::Truncate));
+}
+
+RefPtr<StringImpl> StringImpl::numberToStringFixedPrecision(double number, unsigned precision, TrailingZerosPolicy trailingZerosTruncatingPolicy)
+{
+    NumberToStringBuffer buffer;
+    return create(numberToFixedPrecisionString(number, precision, buffer, trailingZerosTruncatingPolicy == TrailingZerosPolicy::Truncate));
+}
+
+RefPtr<StringImpl> StringImpl::numberToStringFixedWidth(double number, unsigned decimalPlaces)
+{
+    NumberToStringBuffer buffer;
+    return create(numberToFixedWidthString(number, decimalPlaces, buffer));
 }
 
 Ref<StringImpl> StringImpl::createStaticStringImpl(std::span<const Latin1Character> characters)

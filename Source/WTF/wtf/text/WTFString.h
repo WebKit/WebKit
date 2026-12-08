@@ -55,8 +55,6 @@ WTF_EXPORT_PRIVATE float charactersToFloat(std::span<const char16_t>, size_t& pa
 
 template<bool isSpecialCharacter(char16_t), typename CharacterType, std::size_t Extent> NODELETE bool containsOnly(std::span<const CharacterType, Extent>);
 
-enum class TrailingZerosPolicy : bool { Keep, Truncate };
-
 class String final {
     WTF_DEPRECATED_MAKE_FAST_ALLOCATED(String);
 public:

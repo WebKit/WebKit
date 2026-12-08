@@ -58,6 +58,31 @@ DECLARE_ALLOCATOR_WITH_HEAP_IDENTIFIER_AND_EXPORT(VectorBuffer, WTF_EXPORT_PRIVA
 
 enum class NulloptBehavior : bool { Ignore, Abort };
 
+template<typename T, typename U> concept HasVectorElementEquals = requires(const T& item, const U& value)
+{
+    { VectorTraits<T>::elementEquals(item, value) } -> std::same_as<bool>;
+};
+
+namespace Detail {
+
+template<typename T, typename U> ALWAYS_INLINE bool vectorItemEquals(const T& item, const U& value)
+{
+    if constexpr (HasVectorElementEquals<T, U>)
+        return VectorTraits<T>::elementEquals(item, value);
+    else
+        return item == value;
+}
+
+template<typename T, typename V> ALWAYS_INLINE bool vectorItemEqualsPointer(const T& item, V* pointer)
+{
+    if constexpr (HasVectorElementEquals<T, V*>)
+        return VectorTraits<T>::elementEquals(item, pointer);
+    else
+        return GetPtrHelper<T>::getPtr(item) == pointer;
+}
+
+} // namespace Detail
+
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 
 template<typename T>
@@ -1172,7 +1197,7 @@ template<typename T, size_t inlineCapacity, typename OverflowHandler, size_t min
 size_t Vector<T, inlineCapacity, OverflowHandler, minCapacity, Malloc>::find(const auto& value) const
 {
     return findIf([&](auto& item) {
-        return item == value;
+        return Detail::vectorItemEquals(item, value);
     });
 }
 
@@ -1191,7 +1216,7 @@ template<typename T, size_t inlineCapacity, typename OverflowHandler, size_t min
 size_t Vector<T, inlineCapacity, OverflowHandler, minCapacity, Malloc>::reverseFind(const auto& value) const
 {
     return reverseFindIf([&](auto& item) {
-        return item == value;
+        return Detail::vectorItemEquals(item, value);
     });
 }
 
@@ -1216,7 +1241,7 @@ template<SmartPtr U, typename V> requires std::same_as<U, T> && std::derived_fro
 size_t Vector<T, inlineCapacity, OverflowHandler, minCapacity, Malloc>::find(V* ptr) const
 {
     return findIf([&](auto& item) {
-        return GetPtrHelper<U>::getPtr(item) == ptr;
+        return Detail::vectorItemEqualsPointer(item, ptr);
     });
 }
 
@@ -1225,7 +1250,7 @@ template<SmartPtr U, typename V> requires std::same_as<U, T> && std::derived_fro
 size_t Vector<T, inlineCapacity, OverflowHandler, minCapacity, Malloc>::reverseFind(V* ptr) const
 {
     return reverseFindIf([&](auto& item) {
-        return GetPtrHelper<U>::getPtr(item) == ptr;
+        return Detail::vectorItemEqualsPointer(item, ptr);
     });
 }
 
@@ -1234,7 +1259,7 @@ template<SmartPtr U, typename V> requires std::same_as<U, T> && std::derived_fro
 bool Vector<T, inlineCapacity, OverflowHandler, minCapacity, Malloc>::removeFirst(V* ptr)
 {
     return removeFirstMatching([&](auto& item) {
-        return GetPtrHelper<U>::getPtr(item) == ptr;
+        return Detail::vectorItemEqualsPointer(item, ptr);
     });
 }
 
@@ -1808,7 +1833,7 @@ template<typename T, size_t inlineCapacity, typename OverflowHandler, size_t min
 inline bool Vector<T, inlineCapacity, OverflowHandler, minCapacity, Malloc>::removeFirst(const auto& value)
 {
     return removeFirstMatching([&value] (const T& current) {
-        return current == value;
+        return Detail::vectorItemEquals(current, value);
     });
 }
 
@@ -1828,7 +1853,7 @@ template<typename T, size_t inlineCapacity, typename OverflowHandler, size_t min
 inline bool Vector<T, inlineCapacity, OverflowHandler, minCapacity, Malloc>::removeLast(const auto& value)
 {
     return removeLastMatching([&value] (const T& current) {
-        return current == value;
+        return Detail::vectorItemEquals(current, value);
     });
 }
 
@@ -1854,7 +1879,7 @@ template<typename T, size_t inlineCapacity, typename OverflowHandler, size_t min
 inline unsigned Vector<T, inlineCapacity, OverflowHandler, minCapacity, Malloc>::removeAll(const auto& value)
 {
     return removeAllMatching([&value] (const T& current) {
-        return current == value;
+        return Detail::vectorItemEquals(current, value);
     });
 }
 
