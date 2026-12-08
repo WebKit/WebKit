@@ -764,6 +764,7 @@ enum LayerType {
     unsigned long long lastSpellCheckRequestSequence();
     unsigned long long lastSpellCheckProcessedSequence();
     undefined advanceToNextMisspelling();
+    undefined recheckSpellingAndGrammar();
 
     sequence<DOMString> userPreferredLanguages();
 
