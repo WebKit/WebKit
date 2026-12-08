@@ -90,6 +90,7 @@
 #import <WebCore/ValidationBubble.h>
 #import <pal/spi/ios/MobileGestaltSPI.h>
 #import <pal/system/ios/UserInterfaceIdiom.h>
+#import <wtf/Box.h>
 #import <wtf/RuntimeApplicationChecks.h>
 #import <wtf/cocoa/RuntimeApplicationChecksCocoa.h>
 #import <wtf/cocoa/SpanCocoa.h>
@@ -1176,6 +1177,36 @@ std::optional<IPC::Connection::AsyncReplyID> WebPageProxy::drawToPDFiOS(FrameIde
     if (replyID)
         drawing->setReply<Messages::GPUProcess::SinkCompletedSnapshotToPDF>(gpuProcess.get(), sinkReplyID, *replyID);
     return replyID;
+}
+
+void WebPageProxy::drawToPDFWhenPrintProcessIsReady(FrameIdentifier frameID, const PrintInfo& printInfo, size_t pageCount, CompletionHandler<void(RefPtr<WebCore::SharedBuffer>&&)>&& completionHandler)
+{
+    static constexpr auto printProcessReadyTimeout = 3_s;
+
+    RefPtr frame = WebFrameProxy::webFrame(frameID);
+    if (!hasRunningProcess() || !shouldLaunchPrintProcess(frame.get())) {
+        drawToPDFiOS(frameID, printInfo, pageCount, WTF::move(completionHandler));
+        return;
+    }
+
+    Ref processPool = configuration().processPool();
+    auto lockdownMode = protect(frame->process())->lockdownMode();
+    auto draw = Box<CompletionHandler<void()>>::create([weakThis = WeakPtr { *this }, frameID, printInfo, pageCount, completionHandler = WTF::move(completionHandler), printProcessUseToken = processPool->ensurePrintProcess(lockdownMode)] mutable {
+        RefPtr protectedThis = weakThis;
+        if (!protectedThis) {
+            completionHandler({ });
+            return;
+        }
+        protectedThis->drawToPDFiOS(frameID, printInfo, pageCount, WTF::move(completionHandler));
+    });
+    auto drawOnce = [draw] {
+        if (auto callback = std::exchange(*draw, { }))
+            callback();
+    };
+    processPool->whenPrintProcessReady(lockdownMode, [drawOnce](WebProcessProxy*) {
+        drawOnce();
+    });
+    RunLoop::mainSingleton().dispatchAfter(printProcessReadyTimeout, WTF::move(drawOnce));
 }
 
 std::optional<IPC::Connection::AsyncReplyID> WebPageProxy::drawToImage(FrameIdentifier frameID, const PrintInfo& printInfo, CompletionHandler<void(std::optional<WebCore::ShareableBitmap::Handle>&&)>&& completionHandler)

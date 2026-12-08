@@ -1471,9 +1471,7 @@ static UIEdgeInsets edgeInsetsBetween(CGRect outerRect, CGRect innerRect)
 
     ensureOnMainRunLoop([formatterAttributes = retainPtr(formatterAttributes), isPrintingOnBackgroundThread, printFormatter = retainPtr(printFormatter), retainedSelf = retainPtr(self)] {
         auto explicitPageMargin = explicitPageMarginForPrinting(formatterAttributes.get());
-
-        // Begin generating the PDF in expectation of a (eventual) request for the drawn data.
-        auto callbackID = protect(retainedSelf->_page)->drawToPDFiOS(*[formatterAttributes frameID], [formatterAttributes printInfo], [formatterAttributes pageCount], [isPrintingOnBackgroundThread, printFormatter, retainedSelf, explicitPageMargin](RefPtr<WebCore::SharedBuffer>&& pdfData) mutable {
+        auto completionHandler = [isPrintingOnBackgroundThread, printFormatter, retainedSelf, explicitPageMargin](RefPtr<WebCore::SharedBuffer>&& pdfData) mutable {
             if (!isPrintingOnBackgroundThread)
                 retainedSelf->_printRenderingCallbackID = std::nullopt;
             else {
@@ -1489,12 +1487,16 @@ static UIEdgeInsets edgeInsetsBetween(CGRect outerRect, CGRect innerRect)
                 auto dataProvider = adoptCF(CGDataProviderCreateWithCFData(data.get()));
                 [printFormatter _setPrintedDocument:adoptCF(CGPDFDocumentCreateWithProvider(dataProvider.get())).get()];
             }
-        });
+        };
 
-        if (!isPrintingOnBackgroundThread) {
-            retainedSelf->_printRenderingCallbackID = callbackID;
-            retainedSelf->_printRenderingCallbackType = _WKPrintRenderingCallbackTypePrint;
+        // Begin generating the PDF in expectation of a (eventual) request for the drawn data.
+        if (isPrintingOnBackgroundThread) {
+            protect(retainedSelf->_page)->drawToPDFWhenPrintProcessIsReady(*[formatterAttributes frameID], [formatterAttributes printInfo], [formatterAttributes pageCount], WTF::move(completionHandler));
+            return;
         }
+
+        retainedSelf->_printRenderingCallbackID = protect(retainedSelf->_page)->drawToPDFiOS(*[formatterAttributes frameID], [formatterAttributes printInfo], [formatterAttributes pageCount], WTF::move(completionHandler));
+        retainedSelf->_printRenderingCallbackType = _WKPrintRenderingCallbackTypePrint;
     });
 }
 
