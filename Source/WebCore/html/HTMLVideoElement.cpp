@@ -283,6 +283,9 @@ void HTMLVideoElement::spatialCameraDidMove(double yaw, double pitch, double fie
     m_cameraFieldOfView = fieldOfView;
 
     scheduleEvent(CameraMovedEvent::create(eventNames().cameramovedEvent, yaw, pitch, fieldOfView));
+
+    if (RefPtr page = document().page())
+        page->chrome().client().videoSpatialCameraChanged(*this, yaw, pitch, fieldOfView);
 }
 
 // The renderer adopts a scripted value on its next frame and reports back what it used, so these

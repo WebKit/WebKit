@@ -398,6 +398,18 @@ void VideoPresentationManager::videoProjectionLayerChanged(WebCore::HTMLVideoEle
     page->send(Messages::VideoPresentationManagerProxy::SetProjectionLayerID(videoElement.identifier(), layerID, rendererStopped));
 }
 
+void VideoPresentationManager::videoSpatialCameraChanged(WebCore::HTMLVideoElement& videoElement, double yaw, double pitch, double fieldOfView)
+{
+    RefPtr page = m_page;
+    if (!page)
+        return;
+
+    if (videoElement.fullscreenMode() == WebCore::HTMLMediaElementEnums::VideoFullscreenModeNone)
+        return;
+
+    page->send(Messages::VideoPresentationManagerProxy::SpatialCameraChanged(videoElement.identifier(), yaw, pitch, fieldOfView));
+}
+
 void VideoPresentationManager::swapFullscreenModes(WebCore::HTMLVideoElement& firstElement, WebCore::HTMLVideoElement& secondElement)
 {
     auto firstContextId = m_playbackSessionManager->contextIdForMediaElement(firstElement);
@@ -507,6 +519,13 @@ void VideoPresentationManager::enterVideoFullscreenForVideoElement(HTMLVideoElem
         CheckedPtr videoRenderer = videoElement->renderer();
         bool hasObjectViewBox = videoRenderer && videoRenderer->hasObjectViewBoxSet();
         page->send(Messages::VideoPresentationManagerProxy::SetupFullscreenWithID(contextId, hostingContext, videoRect, initialSize, size, page->deviceScaleFactor(), fullscreenMode, allowsPictureInPicture, standby, protect(videoElement->document())->quirks().blocksReturnToFullscreenFromPictureInPictureQuirk(), hasObjectViewBox, videoElement->projectionLayerID()));
+
+        // Seeds the camera a gesture in the UI process pans from, since the element only reports a
+        // change and the declared view may never produce one.
+        if (videoElement->projectionLayerID()) {
+            Ref seedElement = *videoElement;
+            page->send(Messages::VideoPresentationManagerProxy::SpatialCameraChanged(seedElement->identifier(), seedElement->yaw(), seedElement->pitch(), seedElement->fieldOfView()));
+        }
 
         if (RefPtr player = videoElement->player()) {
             if (auto identifier = player->identifier())
@@ -993,6 +1012,17 @@ void VideoPresentationManager::setProjectionViewportSize(WebCore::MediaPlayerCli
         return;
 
     videoElement->setProjectionViewportSize(size);
+}
+
+void VideoPresentationManager::setSpatialCamera(WebCore::MediaPlayerClientIdentifier contextId, double yaw, double pitch, double fieldOfView)
+{
+    RefPtr videoElement = ensureModel(contextId)->videoElement();
+    if (!videoElement)
+        return;
+
+    videoElement->setYaw(yaw);
+    videoElement->setPitch(pitch);
+    videoElement->setFieldOfView(fieldOfView);
 }
 
 void VideoPresentationManager::updateTextTrackRepresentationForVideoElement(WebCore::HTMLVideoElement& videoElement, ShareableBitmap::Handle&& textTrack)

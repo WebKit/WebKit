@@ -1749,6 +1749,12 @@ void WebChromeClient::videoProjectionLayerChanged(HTMLVideoElement& videoElement
         protect(page->videoPresentationManager())->videoProjectionLayerChanged(videoElement, layerID, rendererStopped);
 }
 
+void WebChromeClient::videoSpatialCameraChanged(HTMLVideoElement& videoElement, double yaw, double pitch, double fieldOfView)
+{
+    if (RefPtr page = m_page)
+        protect(page->videoPresentationManager())->videoSpatialCameraChanged(videoElement, yaw, pitch, fieldOfView);
+}
+
 void WebChromeClient::setPlayerIdentifierForVideoElement(HTMLVideoElement& videoElement)
 {
     if (RefPtr page = m_page.get())

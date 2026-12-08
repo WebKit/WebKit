@@ -39,6 +39,7 @@ messages -> VideoPresentationManagerProxy {
     SetupFullscreenWithID(WebCore::MediaPlayerClientIdentifier identifier, struct WebCore::HostingContext hostingContext, WebCore::FloatRect screenRect, WebCore::FloatSize initialSize, WebCore::FloatSize videoDimensions, float hostingScaleFactor, uint32_t videoFullscreenMode, bool allowsPictureInPicture, bool standby, bool blocksReturnToFullscreenFromPictureInPicture, bool hasObjectViewBox, std::optional<WebCore::PlatformLayerIdentifier> projectionLayerID)
     SetPlayerIdentifier(WebCore::MediaPlayerClientIdentifier identifier, std::optional<WebCore::MediaPlayerIdentifier> playerIdentifier)
     SetProjectionLayerID(WebCore::MediaPlayerClientIdentifier identifier, std::optional<WebCore::PlatformLayerIdentifier> projectionLayerID, bool rendererStopped)
+    SpatialCameraChanged(WebCore::MediaPlayerClientIdentifier identifier, double yaw, double pitch, double fieldOfView)
 #if !PLATFORM(IOS_FAMILY)
     EnterFullscreen(WebCore::MediaPlayerClientIdentifier identifier)
 #endif

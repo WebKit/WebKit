@@ -162,12 +162,12 @@ public:
     double defaultPitch() const;
     double defaultFieldOfView() const;
 
-    double yaw() const;
-    double pitch() const;
-    double fieldOfView() const;
-    void setYaw(double);
-    void setPitch(double);
-    void setFieldOfView(double);
+    WEBCORE_EXPORT double yaw() const;
+    WEBCORE_EXPORT double pitch() const;
+    WEBCORE_EXPORT double fieldOfView() const;
+    WEBCORE_EXPORT void setYaw(double);
+    WEBCORE_EXPORT void setPitch(double);
+    WEBCORE_EXPORT void setFieldOfView(double);
     void spatialCameraDidMove(double yaw, double pitch, double fieldOfView);
     void projectionFrameDidRender(HTMLCanvasElement&);
     void projectionRendererDidStop();
