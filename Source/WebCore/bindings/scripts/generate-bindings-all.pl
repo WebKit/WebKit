@@ -105,6 +105,9 @@ close($fh) or die;
 my $lastSuccessfulRunFile = File::Spec->catfile($outputDirectory, basename($idlFilesList) . ".last-generate-bindings-run");
 my ($runFh, $temporary) = tempfile(".bindings-run-XXXXXXXX", DIR => $outputDirectory, UNLINK => 1);
 my $runStartTime = (stat $runFh)[9] - 1;
+# Close it before forking: on Windows, fork() clones open handles into the pseudo-processes, and a
+# handle left open there makes the rename below fail.
+close($runFh) or die "Cannot close $temporary: $!";
 
 if (@exclude) {
     my %excluded = map { $_ => 1 } @exclude;
@@ -241,6 +244,7 @@ while (waitpid(-1, 0) != -1) {
     spawnGenerateBindingsIfNeeded();
 }
 if (!$abort) {
+    open($runFh, '>', $temporary) or die "Cannot open $temporary: $!";
     print {$runFh} map { "$_\n" } $settings, @idlFiles or die "Cannot write $temporary: $!";
     close($runFh) or die "Cannot close $temporary: $!";
     utime($runStartTime, $runStartTime, $temporary) or die "Cannot set the time of $temporary: $!";
