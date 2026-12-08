@@ -111,7 +111,7 @@ class Clone(Command):
             if isinstance(tracker, radar.Tracker):
                 rdar = tracker
                 break
-        if not rdar or not rdar.radarclient():
+        if not rdar or not rdar.radarclient() or not rdar.client:
             sys.stderr.write("'cloning' is a concept which belongs solely to radar\n")
             if not rdar:
                 sys.stderr.write('This repository does not declare radar as an issue tracker\n')
