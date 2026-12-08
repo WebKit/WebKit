@@ -364,6 +364,9 @@ WK_CLASS_AVAILABLE(macos(WK_MAC_TBA))
 - (void)_clearColorExtensionBehaviorOverridesForHorizontalBannerViewOverlaysForTesting;
 #endif
 
+- (void)_setSiteIsolationPageLoadTelemetryDelayForTesting:(NSTimeInterval)delay;
+@property (nonatomic, readonly) BOOL _isSiteIsolationPageLoadTelemetryScheduledForTesting;
+
 @end
 
 typedef NS_ENUM(NSInteger, _WKMediaSessionReadyState) {

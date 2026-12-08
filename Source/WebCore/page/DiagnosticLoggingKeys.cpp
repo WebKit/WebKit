@@ -405,6 +405,11 @@ String DiagnosticLoggingKeys::serviceWorkerKey()
     return "serviceWorker"_s;
 }
 
+String DiagnosticLoggingKeys::siteIsolationPageLoadKey()
+{
+    return "SiteIsolationPageLoad"_s;
+}
+
 String DiagnosticLoggingKeys::siteSpecificQuirkKey()
 {
     return "siteSpecificQuirk"_s;

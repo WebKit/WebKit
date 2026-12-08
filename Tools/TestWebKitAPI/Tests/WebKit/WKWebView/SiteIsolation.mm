@@ -83,6 +83,7 @@
 #import <WebKit/_WKAutomationSessionDelegate.h>
 #import <WebKit/_WKAutomationSessionPrivateForTesting.h>
 #import <WebKit/_WKContentWorldConfiguration.h>
+#import <WebKit/_WKDiagnosticLoggingDelegate.h>
 #import <WebKit/_WKFeature.h>
 #import <WebKit/_WKFrameTreeNode.h>
 #import <WebKit/_WKJSHandle.h>
@@ -26207,3 +26208,89 @@ TEST(SiteIsolation, IFrameProcessExitDoesNotInvalidatePageActivityGroups)
 } // namespace TestWebKitAPI
 
 #endif // PLATFORM(MAC)
+
+@interface SiteIsolationPageLoadTelemetryDelegate : NSObject <_WKDiagnosticLoggingDelegate>
+@end
+
+@implementation SiteIsolationPageLoadTelemetryDelegate {
+@public
+    Vector<std::pair<RetainPtr<NSString>, RetainPtr<NSDictionary>>> events;
+}
+
+- (void)_webView:(WKWebView *)webView logDiagnosticMessage:(NSString *)message description:(NSString *)description valueDictionary:(NSDictionary *)valueDictionary
+{
+    events.append({ message, valueDictionary });
+}
+
+@end
+
+namespace TestWebKitAPI {
+
+TEST(SiteIsolation, PageLoadTelemetryAcrossModes)
+{
+    HTTPServer server({
+        { "/main"_s, { "<!DOCTYPE html><iframe src='https://webkit.org/iframe'></iframe><iframe src='https://apple.com/iframe'></iframe><iframe srcdoc='<!DOCTYPE html>same-site'></iframe><iframe sandbox src='https://sandboxed.example/iframe'></iframe>"_s } },
+        { "/iframe"_s, { "<!DOCTYPE html>hi"_s } },
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    auto runCase = [&](SiteIsolationParams params, NSArray<NSString *> *highValueDomains, uint64_t expectedMode, uint64_t expectedSharedSites, uint64_t expectedTotalProcesses) {
+        RetainPtr configuration = server.httpsProxyConfiguration();
+        [[configuration websiteDataStore] _setHighValueFraudTargetDomainsForTesting:highValueDomains];
+        // The proxy data store is non-persistent, which otherwise disables diagnostic logging.
+        [configuration preferences]._allowPrivacySensitiveOperationsInNonPersistentDataStores = YES;
+        [configuration preferences]._diagnosticLoggingEnabled = YES;
+        params.applyTo(configuration.get());
+
+        auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(configuration, CGRectZero, params.siteIsolationEnabled);
+        RetainPtr diagnosticDelegate = adoptNS([SiteIsolationPageLoadTelemetryDelegate new]);
+        [webView _setDiagnosticLoggingDelegate:diagnosticDelegate.get()];
+        [webView _setSiteIsolationPageLoadTelemetryDelayForTesting:0];
+        [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/main"]]];
+
+        ASSERT_TRUE(Util::waitFor([&] {
+            return diagnosticDelegate->events.size() == 1;
+        }));
+        EXPECT_WK_STREQ(@"SiteIsolationPageLoad", diagnosticDelegate->events[0].first.get());
+        NSDictionary *payload = diagnosticDelegate->events[0].second.get();
+        EXPECT_EQ(4ull, [payload[@"distinctSiteCount"] unsignedLongLongValue]);
+        EXPECT_EQ(expectedSharedSites, [payload[@"sharedProcessSiteCount"] unsignedLongLongValue]);
+        EXPECT_EQ(expectedTotalProcesses, [payload[@"totalProcessCount"] unsignedLongLongValue]);
+        EXPECT_EQ(expectedMode, [payload[@"siteIsolationMode"] unsignedLongLongValue]);
+    };
+
+    // Off: all 4 sites in 1 process.
+    runCase({ .siteIsolationEnabled = false, .sharedProcessEnabled = true }, @[], 0, 0, 1);
+
+    // Shared process: example.com, plus 1 shared process for the other 3 sites.
+    runCase({ .siteIsolationEnabled = true, .sharedProcessEnabled = true }, @[], 1, 3, 2);
+
+    // Shared process with webkit.org as a high-value domain: example.com, webkit.org, plus 1 shared
+    // process for the other 2 sites.
+    runCase({ .siteIsolationEnabled = true, .sharedProcessEnabled = true }, @[@"webkit.org"], 1, 2, 3);
+
+    // Full: 1 process per site.
+    runCase({ .siteIsolationEnabled = true, .sharedProcessEnabled = false }, @[], 2, 0, 4);
+}
+
+TEST(SiteIsolation, PageLoadTelemetryGating)
+{
+    auto isScheduledAfterLoad = [](WKWebsiteDataStore *dataStore, BOOL diagnosticLoggingEnabled, NSString *baseURL) {
+        RetainPtr configuration = adoptNS([WKWebViewConfiguration new]);
+        [configuration setWebsiteDataStore:dataStore];
+        [configuration preferences]._diagnosticLoggingEnabled = diagnosticLoggingEnabled;
+
+        RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectZero configuration:configuration.get()]);
+        RetainPtr diagnosticDelegate = adoptNS([SiteIsolationPageLoadTelemetryDelegate new]);
+        [webView _setDiagnosticLoggingDelegate:diagnosticDelegate.get()];
+        [webView synchronouslyLoadHTMLString:@"<!DOCTYPE html>hi" baseURL:[NSURL URLWithString:baseURL]];
+        return [webView _isSiteIsolationPageLoadTelemetryScheduledForTesting];
+    };
+
+    WKWebsiteDataStore *persistentDataStore = [WKWebsiteDataStore defaultDataStore];
+    EXPECT_TRUE(isScheduledAfterLoad(persistentDataStore, YES, @"https://example.com/"));
+    EXPECT_FALSE(isScheduledAfterLoad(persistentDataStore, NO, @"https://example.com/"));
+    EXPECT_FALSE(isScheduledAfterLoad([WKWebsiteDataStore nonPersistentDataStore], YES, @"https://example.com/"));
+    EXPECT_FALSE(isScheduledAfterLoad(persistentDataStore, YES, @"file:///index.html"));
+}
+
+} // namespace TestWebKitAPI

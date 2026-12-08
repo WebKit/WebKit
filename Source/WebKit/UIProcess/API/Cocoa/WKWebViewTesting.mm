@@ -2293,6 +2293,16 @@ static void dumpCALayer(TextStream& ts, CALayer *layer, bool traverse, _WKCALaye
 }
 #endif
 
+- (void)_setSiteIsolationPageLoadTelemetryDelayForTesting:(NSTimeInterval)delay
+{
+    _page->setSiteIsolationPageLoadTelemetryDelayForTesting(Seconds { delay });
+}
+
+- (BOOL)_isSiteIsolationPageLoadTelemetryScheduledForTesting
+{
+    return _page->isSiteIsolationPageLoadTelemetryScheduledForTesting();
+}
+
 @end
 
 #if ENABLE(MEDIA_SESSION_COORDINATOR)

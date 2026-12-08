@@ -884,6 +884,7 @@ WebPageProxy::Internals::Internals(WebPageProxy& page, bool processInheritedFrom
     , notificationManagerMessageHandler(page)
     , pageLoadState(page)
     , resetRecentCrashCountTimer(RunLoop::mainSingleton(), "WebPageProxy::Internals::ResetRecentCrashCountTimer"_s, &page, &WebPageProxy::resetRecentCrashCount)
+    , siteIsolationPageLoadTelemetryTimer(RunLoop::mainSingleton(), "WebPageProxy::Internals::SiteIsolationPageLoadTelemetryTimer"_s, &page, &WebPageProxy::logSiteIsolationPageLoadTelemetry)
     , tryCloseTimeoutTimer(RunLoop::mainSingleton(), "WebPageProxy::Internals::TryCloseTimeoutTimer"_s, &page, &WebPageProxy::tryCloseTimedOut)
     , updateReportedMediaCaptureStateTimer(RunLoop::mainSingleton(), "updateReportedMediaCaptureStateTimer"_s, &page, &WebPageProxy::updateReportedMediaCaptureState)
 #if ENABLE(GAMEPAD)
@@ -2114,6 +2115,7 @@ void WebPageProxy::close()
 #if PLATFORM(MAC)
     internals().printProcessUseToken = nullptr;
 #endif
+    internals().siteIsolationPageLoadTelemetryTimer.stop();
 
     if (RefPtr activePopupMenu = m_activePopupMenu)
         activePopupMenu->cancelTracking();
@@ -10373,6 +10375,7 @@ void WebPageProxy::didStartProvisionalLoadForFrameShared(Ref<WebProcessProxy>&& 
         if (shouldPrewarmWebProcessOnProvisionalLoad())
             notifyProcessPoolToPrewarm();
         process->didStartProvisionalLoadForMainFrame(url);
+        internals().siteIsolationPageLoadTelemetryTimer.stop();
         if (shouldUpdatePageLoadState)
             pageLoadState->didStartProvisionalLoad(transaction, url, unreachableURL);
         protectedPageClient->didStartProvisionalLoadForMainFrame();
@@ -10631,6 +10634,7 @@ void WebPageProxy::didFailProvisionalLoadForFrameShared(Ref<WebProcessProxy>&& p
     auto transaction = protectedPageLoadState->transaction();
 
     if (frame.isMainFrame()) {
+        internals().siteIsolationPageLoadTelemetryTimer.stop();
         protectedPageLoadState->didFailProvisionalLoad(transaction);
         protectedPageClient->didFailProvisionalLoadForMainFrame();
         if (navigation)
@@ -11798,6 +11802,7 @@ void WebPageProxy::didFinishLoadForFrame(IPC::Connection& connection, FrameIdent
     }
 
     if (isMainFrame) {
+        scheduleSiteIsolationPageLoadTelemetry(*frame);
         protectedPageClient->didFinishNavigation(navigation.get());
 
         if (navigation)
@@ -11878,6 +11883,7 @@ void WebPageProxy::didFailLoadForFrame(IPC::Connection& connection, FrameIdentif
     }
 
     if (isMainFrame) {
+        internals().siteIsolationPageLoadTelemetryTimer.stop();
         protectedPageClient->didFailNavigation(navigation.get());
         if (navigation)
             navigation->setClientNavigationActivity({ });
@@ -16939,6 +16945,83 @@ void WebPageProxy::logDiagnosticMessageWithDomainFromWebProcess(IPC::Connection&
     logDiagnosticMessageWithDomain(message, domain);
 }
 
+void WebPageProxy::setSiteIsolationPageLoadTelemetryDelayForTesting(Seconds delay)
+{
+    internals().siteIsolationPageLoadTelemetryDelayForTesting = delay;
+}
+
+bool WebPageProxy::isSiteIsolationPageLoadTelemetryScheduledForTesting() const
+{
+    return internals().siteIsolationPageLoadTelemetryTimer.isActive();
+}
+
+void WebPageProxy::scheduleSiteIsolationPageLoadTelemetry(WebFrameProxy& mainFrame)
+{
+    internals().siteIsolationPageLoadTelemetryTimer.stop();
+
+    if (!isAlwaysOnLoggingAllowed() || !diagnosticLoggingClient() || !protect(preferences())->diagnosticLoggingEnabled())
+        return;
+
+    if (!mainFrame.url().protocolIsInHTTPFamily())
+        return;
+
+    static constexpr Seconds defaultSiteIsolationPageLoadTelemetryDelay { 10_s };
+    auto delay = internals().siteIsolationPageLoadTelemetryDelayForTesting.value_or(defaultSiteIsolationPageLoadTelemetryDelay);
+    internals().siteIsolationPageLoadTelemetryTimer.startOneShot(delay);
+}
+
+void WebPageProxy::logSiteIsolationPageLoadTelemetry()
+{
+    if (!hasRunningProcess() || !m_mainFrame || !isAlwaysOnLoggingAllowed() || !diagnosticLoggingClient())
+        return;
+
+    Ref preferences = this->preferences();
+    if (!preferences->diagnosticLoggingEnabled())
+        return;
+
+    if (!m_mainFrame->url().protocolIsInHTTPFamily())
+        return;
+
+    HashSet<WebCore::Site> distinctSites;
+    HashSet<WebCore::Site> sharedProcessSites;
+    HashSet<Ref<WebProcessProxy>> processes;
+
+    for (RefPtr frame = m_mainFrame; frame; frame = frame->traverseNext().frame) {
+        WebCore::Site site { frame->documentSecurityOriginData() };
+        if (site.isEmpty())
+            site = WebCore::Site { frame->url() };
+
+        Ref process = frame->process();
+        bool isProcessRunning = !process->wasTerminated();
+        if (isProcessRunning)
+            processes.add(process);
+
+        if (!site.isEmpty()) {
+            distinctSites.add(site);
+            if (isProcessRunning && frame->frameProcess().isSharedProcess())
+                sharedProcessSites.add(site);
+        }
+    }
+
+    enum class SiteIsolationMode : uint64_t {
+        Off = 0,
+        SharedProcess = 1,
+        Full = 2,
+    };
+
+    SiteIsolationMode mode = SiteIsolationMode::Off;
+    if (preferences->siteIsolationEnabled() && !preferences->usesSingleWebProcess())
+        mode = preferences->siteIsolationSharedProcessEnabled() ? SiteIsolationMode::SharedProcess : SiteIsolationMode::Full;
+
+    WebCore::DiagnosticLoggingDictionary dictionary;
+    dictionary.set("distinctSiteCount"_s, static_cast<uint64_t>(distinctSites.size()));
+    dictionary.set("sharedProcessSiteCount"_s, static_cast<uint64_t>(sharedProcessSites.size()));
+    dictionary.set("totalProcessCount"_s, static_cast<uint64_t>(processes.size()));
+    dictionary.set("siteIsolationMode"_s, static_cast<uint64_t>(mode));
+
+    logDiagnosticMessageWithValueDictionary(DiagnosticLoggingKeys::siteIsolationPageLoadKey(), emptyString(), WTF::move(dictionary), ShouldSample::No);
+}
+
 void WebPageProxy::logScrollingEvent(uint32_t eventType, MonotonicTime timestamp, uint64_t data)
 {
     PerformanceLoggingClient::ScrollingEvent event = static_cast<PerformanceLoggingClient::ScrollingEvent>(eventType);
@@ -17618,6 +17701,7 @@ void WebPageProxy::resetStateAfterProcessExited(ProcessTerminationReason termina
     internals().visiblePageToken = nullptr;
     internals().pageAllowedToRunInTheBackgroundActivityDueToTitleChanges = nullptr;
     internals().pageAllowedToRunInTheBackgroundActivityDueToNotifications = nullptr;
+    internals().siteIsolationPageLoadTelemetryTimer.stop();
 
     m_areActiveDOMObjectsAndAnimationsSuspended = false;
     m_isServiceWorkerPage = false;

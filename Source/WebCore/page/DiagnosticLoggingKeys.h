@@ -116,6 +116,7 @@ public:
     static String sameLoadKey();
     static String scriptKey();
     static String serviceWorkerKey();
+    WEBCORE_EXPORT static String siteIsolationPageLoadKey();
     static String siteSpecificQuirkKey();
     WEBCORE_EXPORT static String streamingMedia();
     static String styleSheetKey();
