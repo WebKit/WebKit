@@ -79,8 +79,36 @@ WPE = 'wpe'
 WIN = 'win'
 PLAYSTATION = 'playstation'
 
-APPLE_PORTS = frozenset({MAC, IOS})
-ALL_PORTS = APPLE_PORTS | {GTK, WPE, WIN, PLAYSTATION}
+# Code stacks, as far as relevance goes: what the code in a directory needs to build.
+APPLE_STACK = 'apple'  # Apple system frameworks.
+UNIX_STACK = 'unix'  # Libraries and platform code of the Unix ports, like GLib, GStreamer, libsoup or libwpe.
+SHARED_STACK = 'shared'  # Libraries that non-Apple ports share with Windows, like Skia, Cairo, curl or OpenSSL.
+WIN_STACK = 'win'
+PLAYSTATION_STACK = 'playstation'
+
+# The stacks each port may build. When a port adopts or drops a library, edit its row here.
+#
+# Apple ports never build non-Apple code, and non-Apple ports never build Apple code, since each side's code
+# depends on libraries the other side doesn't have. Non-Apple ports get every non-Apple stack rather than only
+# the libraries they use today, because they adopt each other's libraries from time to time. For the same
+# reason, the GTK and WPE ports share one stack, so changes for one of them still run the other's queues.
+PORT_STACKS = {
+    MAC: frozenset({APPLE_STACK}),
+    IOS: frozenset({APPLE_STACK}),
+    GTK: frozenset({UNIX_STACK, SHARED_STACK}),
+    WPE: frozenset({UNIX_STACK, SHARED_STACK}),
+    WIN: frozenset({UNIX_STACK, SHARED_STACK, WIN_STACK}),
+    PLAYSTATION: frozenset({UNIX_STACK, SHARED_STACK, PLAYSTATION_STACK}),
+}
+
+ALL_PORTS = frozenset(PORT_STACKS)
+
+
+def ports_with_stack(stack):
+    return frozenset(port for port, stacks in PORT_STACKS.items() if stack in stacks)
+
+
+APPLE_PORTS = ports_with_stack(APPLE_STACK)
 NON_APPLE_PORTS = ALL_PORTS - APPLE_PORTS
 
 # Directory names only say which ports build a file under these roots. Elsewhere, like in
@@ -94,39 +122,38 @@ ALL_PORTS_PATHS = (
     b'Tools/TestWebKitAPI/Resources/',
 )
 
-# Ports that may build or test files in a directory with this name. A file nested in several of
-# these directories affects the ports they have in common.
-#
-# Apple directories never build on other ports, and non-Apple directories never build on Apple ports,
-# since each side's code depends on libraries the other side doesn't have. Library directories like
-# skia/, libwpe/ or adwaita/ map to every non-Apple port, rather than to the ports using them today,
-# because non-Apple ports adopt each other's libraries from time to time. For the same reason, gtk/
-# and wpe/ map to every non-Apple port too, so changes to one of them still run the other's queues.
+# The stack that code in a directory with this name needs. A file nested in several of these
+# directories affects the ports that have all of their stacks.
 #
 # posix/, unix/ and generic/ aren't listed: they hold portable code that Apple, Windows or PlayStation
 # also build.
-DIRECTORY_PORTS = {
-    **{name: APPLE_PORTS for name in (
+DIRECTORY_STACKS = {
+    **dict.fromkeys((
         b'mac', b'ios', b'cocoa', b'Cocoa', b'watchos', b'visionos', b'darwin', b'cf', b'cg', b'ca', b'cv', b'coretext',
         b'coreimage', b'avfoundation', b'commoncrypto',
-    )},
-    **{name: NON_APPLE_PORTS for name in (
-        b'gtk', b'wpe', b'WPEPlatform', b'glib', b'gstreamer', b'soup', b'atspi', b'linux', b'wayland', b'gbm',
-        b'drm', b'manette', b'x11', b'skia', b'texmap', b'coordinated', b'CoordinatedGraphics', b'nicosia', b'cairo',
-        b'adwaita', b'curl', b'libwpe', b'openssl', b'gcrypt', b'tasn1', b'vulkan', b'holepunch', b'hyphen',
-        b'enchant', b'spiel', b'xdg', b'geoclue', b'openxr', b'libsysprof-capture', b'jhbuild',
-    )},
-    b'win': frozenset({WIN}),
-    b'playstation': frozenset({PLAYSTATION}),
+    ), APPLE_STACK),
+    **dict.fromkeys((
+        b'gtk', b'wpe', b'WPEPlatform', b'glib', b'gstreamer', b'soup', b'atspi', b'linux', b'wayland', b'gbm', b'drm',
+        b'manette', b'x11', b'coordinated', b'nicosia', b'libwpe', b'gcrypt', b'tasn1', b'vulkan', b'holepunch',
+        b'hyphen', b'enchant', b'spiel', b'xdg', b'geoclue', b'openxr', b'libsysprof-capture', b'jhbuild',
+    ), UNIX_STACK),
+    **dict.fromkeys((
+        b'skia', b'texmap', b'CoordinatedGraphics', b'cairo', b'adwaita', b'curl', b'openssl',
+    ), SHARED_STACK),
+    b'win': WIN_STACK,
+    b'playstation': PLAYSTATION_STACK,
 }
+
+# Ports that may build or test files in a directory with this name.
+DIRECTORY_PORTS = {name: ports_with_stack(stack) for name, stack in DIRECTORY_STACKS.items()}
 
 # LayoutTests/platform/<name> is only read by the ports whose baseline search path includes it, and the mac and
 # iOS ports don't read each other's. Anything not listed here, like wk2, is read by several port families.
 LAYOUT_TESTS_PLATFORM_PORTS = [
     (re.compile(rb'^mac(-|$)'), frozenset({MAC})),
     (re.compile(rb'^(ios|ipad|iphone|visionos|watchos|tvos)(-|$)'), frozenset({IOS})),
-    (re.compile(rb'^(gtk\d*|wpe|glib)(-|$)'), NON_APPLE_PORTS),
-    (re.compile(rb'^win(-|$)'), frozenset({WIN})),
+    (re.compile(rb'^(gtk\d*|wpe|glib)(-|$)'), ports_with_stack(UNIX_STACK)),
+    (re.compile(rb'^win(-|$)'), ports_with_stack(WIN_STACK)),
 ]
 
 # The port of each EWS queue, from the queue's platform in config-template.yaml.

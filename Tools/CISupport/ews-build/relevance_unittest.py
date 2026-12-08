@@ -946,6 +946,10 @@ class TestPortRelevance(unittest.TestCase):
         with self.assertRaises(ValueError):
             relevance.PortRelevance('android')
 
+    def test_every_directory_stack_is_built_by_some_port(self):
+        for name, stack in relevance.DIRECTORY_STACKS.items():
+            self.assertTrue(relevance.ports_with_stack(stack), name)
+
     def test_apple_directories(self):
         self.assertPorts(
             relevance.APPLE_PORTS,
