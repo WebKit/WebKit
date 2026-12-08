@@ -366,15 +366,15 @@ static bool hasAutomaticSizeInGridArea(const PlacedGridItem& gridItem, LogicalBo
     return axisSizes.preferredSize.isAuto() && !hasDefiniteStretchedSize();
 }
 
-bool inlineContributionMayRequireFullSizingAlgorithmForIntrinsicWidth(const ElementBox& gridItem, WritingMode containerWritingMode)
+bool inlineContributionMayDependOnBlockAxisAvailableSpace(const ElementBox& gridItem, WritingMode containerWritingMode)
 {
     CheckedRef itemStyle = gridItem.style();
 
-    // The inline contribution of an orthogonal grid item is the grid item's block contribution. We should run the full sizing algorithm.
+    // The inline contribution of an orthogonal grid item is the grid item's block contribution.
     if (itemStyle->writingMode().isOrthogonal(containerWritingMode))
         return true;
 
-    // Grid items with an aspect ratio may transfers block size into inline size, so we should run the full sizing algorithm.
+    // Grid items with an aspect ratio may transfer their block size into their inline size.
     // FIXME: This is only the case when inline size is indefinite, so we can tighten this constraint.
     if (preferredAspectRatio(gridItem))
         return true;
@@ -389,7 +389,7 @@ bool inlineContributionMayRequireFullSizingAlgorithmForIntrinsicWidth(const Elem
     if (itemStyle->specifiesColumns())
         return true;
 
-    // If the computed size of an item depends on the size of its containing block, we should run the full sizing algorithm.
+    // The block size of an item may depend on the block size of its containing block.
     if (sizeDependsOnContainingBlockSize(itemStyle->logicalHeight())
         || sizeDependsOnContainingBlockSize(itemStyle->logicalMinHeight())
         || sizeDependsOnContainingBlockSize(itemStyle->logicalMaxHeight()))

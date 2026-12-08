@@ -559,7 +559,7 @@ IntrinsicWidthSizingPath GridFormattingContext::classifyIntrinsicWidthSizingPath
         for (CheckedRef gridItem : childrenOfType<ElementBox>(m_gridBox)) {
             if (gridItem->isOutOfFlowPositioned())
                 continue;
-            if (GridLayoutUtils::inlineContributionMayRequireFullSizingAlgorithmForIntrinsicWidth(gridItem, containerWritingMode))
+            if (GridLayoutUtils::inlineContributionMayDependOnBlockAxisAvailableSpace(gridItem, containerWritingMode))
                 return true;
         }
         return false;
