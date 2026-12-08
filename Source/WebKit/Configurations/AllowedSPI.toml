@@ -83,6 +83,26 @@ selectors = [
     { name = "isLowConfidence", class = "?" },
 ]
 
+# libsvm functions, used to run Intelligent Tracking Prevention's classifier.
+# libsvm is an open-source library that other browsers can ship themselves.
+[[not-web-essential]]
+request = "rdar://194455668"
+symbols = [
+    "svm_load_model",
+    "svm_predict_values",
+]
+
+# Only used to check whether a URL is an Apple-owned domain, which other
+# browsers can do with their own list of domains.
+[[not-web-essential]]
+request = "rdar://194455441"
+classes = [
+    "AKAuthorizationController",
+]
+selectors = [
+    { name = "isURLFromAppleOwnedDomain:", class = "AKAuthorizationController" },
+]
+
 # Added in rdar://112101742.
 [[equivalent-api]]
 request = "rdar://157876115"

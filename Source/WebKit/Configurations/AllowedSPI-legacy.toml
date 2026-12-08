@@ -110,7 +110,6 @@ requires = [ "!HAVE_PASSKIT_PAYMENT_SERVICES_MERCHANT_URL_IS_DELEGATED" ]
 
 [[legacy]]
 classes = [
-    "AKAuthorizationController",
     "AMSEngagementRequest",
     "AMSUIEngagementTask",
     "ARQuickLookWebKitItem",
@@ -400,7 +399,6 @@ selectors = [
     { name = "isRegistrationRequest", class = "?" },
     { name = "isSuspendedUnderLock", class = "?" },
     { name = "isSystemFont", class = "?" },
-    { name = "isURLFromAppleOwnedDomain:", class = "?" },
     { name = "isURLManaged:", class = "?" },
     { name = "isUndocked", class = "?" },
     { name = "isUnwantedSoftware", class = "?" },
@@ -692,8 +690,6 @@ symbols = [
     "_MGCacheValid",
     "_UIDragInteractionDefaultLiftDelay",
     "__NSMakeSpecialForwardingCaptureBlock",
-    "svm_load_model",
-    "svm_predict_values",
     "tcc_identity_create",
     "voucher_replace_default_voucher",
     "xpc_connection_get_audit_token",
