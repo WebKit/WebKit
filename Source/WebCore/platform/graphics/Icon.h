@@ -80,11 +80,6 @@ public:
     CocoaImage* image() const LIFETIME_BOUND { return m_image.get(); };
 #endif
 
-#if PLATFORM(MAC)
-    static RefPtr<Icon> createIconForUTI(const String&);
-    static RefPtr<Icon> createIconForFileExtension(const String&);
-#endif
-
 private:
 #if PLATFORM(COCOA)
     Icon(CocoaImage *);

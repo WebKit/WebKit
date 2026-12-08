@@ -21105,9 +21105,19 @@ void WebPageProxy::writePromisedAttachmentToPasteboard(IPC::Connection& connecti
 }
 #endif
 
+static bool isValidAttachmentIconSize(const FloatSize& size)
+{
+    constexpr float maximumAttachmentIconSize = 1024;
+    auto isValid = [](float dimension) {
+        return std::isfinite(dimension) && dimension > 0 && dimension <= maximumAttachmentIconSize;
+    };
+    return isValid(size.width()) && isValid(size.height());
+}
+
 void WebPageProxy::requestAttachmentIcon(IPC::Connection& connection, const String& identifier, const String& contentType, const String& fileExtension, const String& title, const FloatSize& requestedSize)
 {
     MESSAGE_CHECK_BASE(protect(preferences())->attachmentElementEnabled(), connection);
+    MESSAGE_CHECK_BASE(isValidAttachmentIconSize(requestedSize), connection);
 
     // The icon goes to the process that asked for it, which is the one whose document contains the attachment.
     Ref process = WebProcessProxy::fromConnection(connection);
@@ -21130,7 +21140,7 @@ void WebPageProxy::requestAttachmentIcon(IPC::Connection& connection, const Stri
 #if PLATFORM(MAC)
     if (RefPtr attachment = attachmentForIdentifier(identifier); attachment && attachment->shouldUseFileWrapperIconForDirectory()) {
         attachment->doWithFileWrapper([&, updateAttachmentIcon = WTF::move(updateAttachmentIcon)] (NSFileWrapper *fileWrapper) {
-            if (updateIconForDirectory(fileWrapper, attachment->identifier(), process, pageID))
+            if (updateIconForDirectory(fileWrapper, attachment->identifier(), requestedSize, process, pageID))
                 return;
 
             updateAttachmentIcon();

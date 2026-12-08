@@ -598,3 +598,14 @@ swift-decls = [
     { name = "Foundation.AttributeDynamicLookup.subscript(dynamicMember:)", type_kinds = { "AttributeDynamicLookup" = "enum" }, extension = "UIIntelligenceSupport", extension_base_depth = 1 },
 ]
 allow-unused = true
+
+# The <attachment> element is not a web-facing feature, it's used for Mail.
+[[not-web-essential]]
+request = "rdar://194504626"
+classes = ["ISIcon", "ISImageDescriptor"]
+selectors = [
+    { name = "initWithType:", class = "ISIcon" },
+    { name = "prepareImageForDescriptor:", class = "ISIcon" },
+    { name = "initWithSize:scale:", class = "ISImageDescriptor" },
+]
+requires = ["ENABLE_ATTACHMENT_ELEMENT"]

@@ -86,6 +86,7 @@ public:
     void requestWideLayoutIconIfNeeded();
     FloatSize iconSize() const { return m_iconSize; }
     void invalidateRendering();
+    void deviceScaleFactorChanged();
     DOMRectReadOnly* saveButtonClientRect() const;
 
 #if ENABLE(SERVICE_CONTROLS)

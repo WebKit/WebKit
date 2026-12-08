@@ -1,0 +1,4 @@
+This tests that attachment icons are requested again when the device scale factor changes.
+
+
+PASS: Attachments requested new icons after the device scale factor changed.

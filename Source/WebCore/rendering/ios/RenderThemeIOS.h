@@ -62,8 +62,6 @@ public:
 
     WEBCORE_EXPORT static Color systemFocusRingColor();
 
-    WEBCORE_EXPORT static IconAndSize iconForAttachment(const String& fileExtension, const String& attachmentType, const String& title);
-
     bool canCreateControlPartForRenderer(const RenderElement&) const final;
 
     Style::PaddingBox platformPopupInternalPaddingBox(const Style::ComputedStyle&, float deviceScaleFactor) const final;

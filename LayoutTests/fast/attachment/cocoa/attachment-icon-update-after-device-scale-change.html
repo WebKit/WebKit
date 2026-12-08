@@ -1,0 +1,13 @@
+<!DOCTYPE html><!-- webkit-test-runner [ AttachmentElementEnabled=true ] -->
+<html>
+<body>
+<p>This tests that attachment icons are requested again when the device scale factor changes.</p>
+<attachment title="test-file.txt" type="text/plain"></attachment>
+<attachment title="test-folder" type="public.directory"></attachment>
+<p id="result"></p>
+<script src="../resources/attachment-device-scale-test.js"></script>
+<script>
+runDeviceScaleTest();
+</script>
+</body>
+</html>

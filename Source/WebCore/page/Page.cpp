@@ -105,6 +105,7 @@
 #include "FrameTree.h"
 #include "GeolocationController.h"
 #include "GraphicsLayer.h"
+#include "HTMLAttachmentElement.h"
 #include "HTMLElement.h"
 #include "HTMLImageElement.h"
 #include "HTMLMediaElement.h"
@@ -1952,6 +1953,13 @@ void Page::setDeviceScaleFactor(float scaleFactor)
         }
     });
     BackForwardCache::singleton().markPagesForDeviceOrPageScaleChanged(*this);
+
+#if ENABLE(ATTACHMENT_ELEMENT)
+    forEachDocument([](Document& document) {
+        for (Ref attachment : document.attachmentElementsByIdentifier().values())
+            attachment->deviceScaleFactorChanged();
+    });
+#endif
 
     pageOverlayController().didChangeDeviceScaleFactor();
 }

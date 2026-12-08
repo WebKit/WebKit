@@ -1016,6 +1016,12 @@ void HTMLAttachmentElement::updateIconForWideLayout(Vector<uint8_t>&& iconSrcDat
     updateImage();
 }
 
+void HTMLAttachmentElement::deviceScaleFactorChanged()
+{
+    setNeedsIconRequest();
+    invalidateRendering();
+}
+
 void HTMLAttachmentElement::setNeedsIconRequest()
 {
     m_needsIconRequest = true;

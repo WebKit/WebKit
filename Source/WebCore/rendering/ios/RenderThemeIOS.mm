@@ -87,7 +87,6 @@
 #import "StylePadding.h"
 #import "Theme.h"
 #import "TypedElementDescendantIteratorInlines.h"
-#import "UTIUtilities.h"
 #import "WebCoreThreadRun.h"
 #import <CoreGraphics/CoreGraphics.h>
 #import <CoreImage/CoreImage.h>
@@ -1302,56 +1301,6 @@ Color RenderThemeIOS::pictureFrameColor(const RenderElement& buttonRenderer)
 }
 
 #if ENABLE(ATTACHMENT_ELEMENT)
-
-RenderThemeCocoa::IconAndSize RenderThemeIOS::iconForAttachment(const String& fileExtension, const String& attachmentType, const String& title)
-{
-ALLOW_DEPRECATED_DECLARATIONS_BEGIN
-    auto documentInteractionController = adoptNS([PAL::allocUIDocumentInteractionControllerInstance() init]);
-ALLOW_DEPRECATED_DECLARATIONS_END
-
-    [documentInteractionController setName:fileExtension.isEmpty() ? title.createNSString().get() : makeString("attachment."_s, fileExtension).createNSString().get()];
-
-    if (!attachmentType.isEmpty()) {
-        String UTI;
-        if (isDeclaredUTI(attachmentType))
-            UTI = attachmentType;
-        else
-            UTI = UTIFromMIMEType(attachmentType);
-
-#if PLATFORM(IOS) || PLATFORM(VISION)
-        [documentInteractionController setUTI:UTI.createNSString().get()];
-#endif
-    }
-
-    RetainPtr<UIImage> result;
-#if PLATFORM(IOS) || PLATFORM(VISION)
-    NSArray<UIImage *> *icons = [documentInteractionController icons];
-    if (!icons.count)
-        return IconAndSize { nil, FloatSize() };
-
-    result = icons.lastObject;
-
-    BOOL useHeightForClosestMatch = [result size].height > [result size].width;
-    CGFloat bestMatchRatio = -1;
-
-    for (UIImage *icon in icons) {
-        CGFloat iconSize = useHeightForClosestMatch ? icon.size.height : icon.size.width;
-
-        CGFloat matchRatio = (attachmentIconSize / iconSize) - 1.0f;
-        if (matchRatio < 0.3f) {
-            matchRatio = CGFAbs(matchRatio);
-            if ((bestMatchRatio == -1) || (matchRatio < bestMatchRatio)) {
-                result = icon;
-                bestMatchRatio = matchRatio;
-            }
-        }
-    }
-#endif
-    CGFloat iconAspect = [result size].width / [result size].height;
-    auto size = largestRectWithAspectRatioInsideRect(iconAspect, FloatRect(0, 0, attachmentIconSize, attachmentIconSize)).size();
-
-    return IconAndSize { result, size };
-}
 
 LayoutSize RenderThemeIOS::attachmentIntrinsicSize(const RenderAttachment&) const
 {

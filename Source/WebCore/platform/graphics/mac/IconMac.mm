@@ -62,28 +62,6 @@ RefPtr<Icon> Icon::createIconForFiles(const Vector<String>& filenames)
     return adoptRef(new Icon(image.get()));
 }
 
-RefPtr<Icon> Icon::createIconForFileExtension(const String& fileExtension)
-{
-ALLOW_DEPRECATED_DECLARATIONS_BEGIN
-    RetainPtr image = [[NSWorkspace sharedWorkspace] iconForFileType:retainPtr([@"." stringByAppendingString:fileExtension.createNSString().get()]).get()];
-ALLOW_DEPRECATED_DECLARATIONS_END
-    if (!image)
-        return nullptr;
-
-    return adoptRef(new Icon(image.get()));
-}
-
-RefPtr<Icon> Icon::createIconForUTI(const String& uti)
-{
-ALLOW_DEPRECATED_DECLARATIONS_BEGIN
-    RetainPtr image = [[NSWorkspace sharedWorkspace] iconForFileType:uti.createNSString().get()];
-ALLOW_DEPRECATED_DECLARATIONS_END
-    if (!image)
-        return nullptr;
-
-    return adoptRef(new Icon(image.get()));
-}
-
 }
 
 #endif // PLATFORM(MAC)

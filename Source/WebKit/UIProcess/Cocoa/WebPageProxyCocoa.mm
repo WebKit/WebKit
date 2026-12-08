@@ -65,6 +65,7 @@
 #import "WebContextMenuProxy.h"
 #import "WebEventModifier.h"
 #import "WebFrameProxy.h"
+#import "WebIconUtilities.h"
 #import "WebPageLoadTiming.h"
 #import "WebPageMessages.h"
 #import "WebPageProxyInternals.h"
@@ -168,8 +169,6 @@ SOFT_LINK_CLASS_OPTIONAL(AppleMediaServicesUI, AMSUIEngagementTask)
 
 namespace WebKit {
 using namespace WebCore;
-
-constexpr IntSize iconSize = IntSize(400, 400);
 
 void WebPageProxy::didGeneratePageLoadTiming(const WebPageLoadTiming& timing)
 {
@@ -674,6 +673,7 @@ void WebPageProxy::platformCloneAttachment(Ref<API::Attachment>&& fromAttachment
     fromAttachment->cloneFileWrapperTo(toAttachment);
 }
 
+#if PLATFORM(MAC)
 static RefPtr<WebCore::ShareableBitmap> convertPlatformImageToBitmap(CocoaImage *image, const WebCore::FloatSize& fittingSize)
 {
     FloatSize originalThumbnailSize([image size]);
@@ -696,17 +696,18 @@ static RefPtr<WebCore::ShareableBitmap> convertPlatformImageToBitmap(CocoaImage 
 
     return bitmap;
 }
+#endif
 
 RefPtr<WebCore::ShareableBitmap> WebPageProxy::iconForAttachment(const String& fileExtension, const String& contentType, const String& title, FloatSize& size)
 {
-#if PLATFORM(IOS_FAMILY)
-    auto iconAndSize = RenderThemeIOS::iconForAttachment(fileExtension, contentType, title);
-#else
-    auto iconAndSize = RenderThemeMac::iconForAttachment(fileExtension, contentType, title);
-#endif
-    auto icon = iconAndSize.icon;
-    size = iconAndSize.size;
-    return convertPlatformImageToBitmap(icon.get(), iconSize);
+    auto fittingSize = size;
+    float scale = deviceScaleFactor();
+    RefPtr image = NativeImage::create(WebKit::iconForAttachment(fileExtension, contentType, title, fittingSize, scale));
+    if (!image || image->size().isEmpty())
+        return nullptr;
+
+    size = largestRectWithAspectRatioInsideRect(FloatSize(image->size()).aspectRatio(), { { }, fittingSize }).size();
+    return ShareableBitmap::createFromImageDraw(*image, ColorSpace::SRGB(), expandedIntSize(size.scaled(scale)), image->size());
 }
 
 #endif // ENABLE(ATTACHMENT_ELEMENT)
@@ -1031,20 +1032,20 @@ void WebPageProxy::exitExternalPlayback()
 
 #if ENABLE(ATTACHMENT_ELEMENT) && PLATFORM(MAC)
 
-bool WebPageProxy::updateIconForDirectory(NSFileWrapper *fileWrapper, const String& identifier, WebProcessProxy& process, WebCore::PageIdentifier pageID)
+bool WebPageProxy::updateIconForDirectory(NSFileWrapper *fileWrapper, const String& identifier, const FloatSize& size, WebProcessProxy& process, WebCore::PageIdentifier pageID)
 {
     RetainPtr image = [fileWrapper icon];
     if (!image)
         return false;
 
-    auto convertedImage = convertPlatformImageToBitmap(image.get(), iconSize);
+    auto convertedImage = convertPlatformImageToBitmap(image.get(), size.scaled(deviceScaleFactor()));
     if (!convertedImage)
         return false;
 
     auto handle = convertedImage->createHandle();
     if (!handle)
         return false;
-    process.send(Messages::WebPage::UpdateAttachmentIcon(identifier, WTF::move(handle), iconSize), pageID);
+    process.send(Messages::WebPage::UpdateAttachmentIcon(identifier, WTF::move(handle), size), pageID);
     return true;
 }
 
