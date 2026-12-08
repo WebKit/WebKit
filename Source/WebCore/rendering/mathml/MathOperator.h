@@ -58,7 +58,7 @@ public:
 
     void stretchTo(const Style::ComputedStyle&, LayoutUnit width);
 
-    void paint(const UsedStyle&, PaintInfo&, const LayoutPoint&, float deviceScaleFactor);
+    void paint(const UsedStyle&, PaintInfo&, const LayoutPoint&, float deviceScaleFactor) const;
 
 private:
     struct GlyphAssemblyData {
@@ -87,7 +87,7 @@ private:
 
     NODELETE LayoutUnit stretchSize() const;
     bool getGlyph(const Style::ComputedStyle&, char32_t character, GlyphData&) const;
-    bool getBaseGlyph(const Style::ComputedStyle&, GlyphData&);
+    bool getBaseGlyph(const Style::ComputedStyle&, GlyphData&) const;
     void setSizeVariant(const GlyphData&);
     void setGlyphAssembly(const Style::ComputedStyle&, const GlyphAssemblyData&);
     void getMathVariantsWithFallback(const Style::ComputedStyle&, bool isVertical, Vector<Glyph>&, Vector<OpenTypeMathData::AssemblyPart>&);
@@ -95,11 +95,11 @@ private:
     void calculateStretchyData(const Style::ComputedStyle&, bool calculateMaxPreferredWidth, LayoutUnit targetSize = 0_lu);
     NODELETE bool calculateGlyphAssemblyFallback(const Vector<OpenTypeMathData::AssemblyPart>&, GlyphAssemblyData&) const;
 
-    LayoutRect paintGlyph(const Style::ComputedStyle&, PaintInfo&, const GlyphData&, const LayoutPoint& origin, GlyphPaintTrimming);
-    void fillWithVerticalExtensionGlyph(const Style::ComputedStyle&, PaintInfo&, const LayoutPoint& from, const LayoutPoint& to);
-    void fillWithHorizontalExtensionGlyph(const Style::ComputedStyle&, PaintInfo&, const LayoutPoint& from, const LayoutPoint& to);
-    void paintVerticalGlyphAssembly(const Style::ComputedStyle&, PaintInfo&, const LayoutPoint&);
-    void paintHorizontalGlyphAssembly(const Style::ComputedStyle&, PaintInfo&, const LayoutPoint&);
+    LayoutRect paintGlyph(const Style::ComputedStyle&, PaintInfo&, const GlyphData&, const LayoutPoint& origin, GlyphPaintTrimming) const;
+    void fillWithVerticalExtensionGlyph(const Style::ComputedStyle&, PaintInfo&, const LayoutPoint& from, const LayoutPoint& to) const;
+    void fillWithHorizontalExtensionGlyph(const Style::ComputedStyle&, PaintInfo&, const LayoutPoint& from, const LayoutPoint& to) const;
+    void paintVerticalGlyphAssembly(const Style::ComputedStyle&, PaintInfo&, const LayoutPoint&) const;
+    void paintHorizontalGlyphAssembly(const Style::ComputedStyle&, PaintInfo&, const LayoutPoint&) const;
 
     char32_t m_baseCharacter { 0 };
     Type m_operatorType { Type::NormalOperator };
@@ -115,7 +115,7 @@ private:
     LayoutUnit m_italicCorrection { 0 };
     LayoutUnit m_unstretchedSize { 0 };
     float m_radicalVerticalScale { 1 };
-    bool m_baseGlyphMirroredByRTLM { false };
+    mutable bool m_baseGlyphMirroredByRTLM { false };
 };
 
 }

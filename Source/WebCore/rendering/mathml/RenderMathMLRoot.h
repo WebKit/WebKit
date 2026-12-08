@@ -71,7 +71,7 @@ private:
         LayoutUnit kernBeforeDegree;
         LayoutUnit kernAfterDegree;
     };
-    HorizontalParameters horizontalParameters(LayoutUnit indexWidth);
+    HorizontalParameters horizontalParameters(LayoutUnit indexWidth) const;
     struct VerticalParameters {
         LayoutUnit verticalGap;
         LayoutUnit ruleThickness;

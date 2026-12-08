@@ -320,7 +320,7 @@ inline bool isSkippedContentRoot(const RenderBox& renderBox)
     return Style::ContainmentChecker { renderBox.style(), *element }.isSkippedContentRoot();
 }
 
-inline bool RenderBox::backgroundIsKnownToBeObscured(const LayoutPoint& paintOffset)
+inline bool RenderBox::backgroundIsKnownToBeObscured(const LayoutPoint& paintOffset) const
 {
     if (boxDecorationState() == BoxDecorationState::InvalidObscurationStatus) {
         auto computedBoxDecorationState = [&] {
@@ -328,7 +328,7 @@ inline bool RenderBox::backgroundIsKnownToBeObscured(const LayoutPoint& paintOff
                 return BoxDecorationState::MayBeVisible;
             return computeBackgroundIsKnownToBeObscured(paintOffset) ? BoxDecorationState::IsKnownToBeObscured : BoxDecorationState::MayBeVisible;
         };
-        setBoxDecorationState(computedBoxDecorationState());
+        cacheBoxDecorationState(computedBoxDecorationState());
     }
     return boxDecorationState() == BoxDecorationState::IsKnownToBeObscured;
 }

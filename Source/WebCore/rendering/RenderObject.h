@@ -1180,6 +1180,8 @@ protected:
     bool hasWBRLineBreakFlag() const { return m_typeSpecificFlags.lineBreakFlags().contains(LineBreakFlag::IsWBR); }
 
     void setBoxDecorationState(BoxDecorationState boxDecorationState) { m_stateBitfields.setBoxDecorationState(boxDecorationState); }
+    // The obscuration status is computed lazily at paint.
+    void cacheBoxDecorationState(BoxDecorationState boxDecorationState) const { m_stateBitfields.setBoxDecorationState(boxDecorationState); }
     BoxDecorationState boxDecorationState() const { return m_stateBitfields.boxDecorationState(); }
 
 private:
@@ -1274,7 +1276,7 @@ private:
         uint32_t m_positionedState : 2 { IsStaticallyPositioned }; // PositionedState
         uint32_t m_selectionState : 3 { std::to_underlying(HighlightState::None) }; // HighlightState
         uint32_t m_fragmentedFlowState : 1 { std::to_underlying(FragmentedFlowState::NotInsideFlow) }; // FragmentedFlowState
-        uint32_t m_boxDecorationState : 2 { std::to_underlying(BoxDecorationState::None) }; // BoxDecorationState
+        mutable uint32_t m_boxDecorationState : 2 { std::to_underlying(BoxDecorationState::None) }; // BoxDecorationState
         // 1 bit free
 
     public:
@@ -1310,7 +1312,7 @@ private:
         ALWAYS_INLINE void setFragmentedFlowState(FragmentedFlowState fragmentedFlowState) { m_fragmentedFlowState = static_cast<uint32_t>(fragmentedFlowState); }
 
         ALWAYS_INLINE BoxDecorationState boxDecorationState() const { return static_cast<BoxDecorationState>(m_boxDecorationState); }
-        ALWAYS_INLINE void setBoxDecorationState(BoxDecorationState boxDecorationState) { m_boxDecorationState = static_cast<uint32_t>(boxDecorationState); }
+        ALWAYS_INLINE void setBoxDecorationState(BoxDecorationState boxDecorationState) const { m_boxDecorationState = static_cast<uint32_t>(boxDecorationState); }
     };
 
     StateBitfields m_stateBitfields;

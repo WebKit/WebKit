@@ -112,6 +112,7 @@ public:
     CellStruct& cellAt(unsigned row,  unsigned col) LIFETIME_BOUND;
     const CellStruct& cellAt(unsigned row, unsigned col) const LIFETIME_BOUND;
     RenderTableCell* primaryCellAt(unsigned row, unsigned col);
+    const RenderTableCell* primaryCellAt(unsigned row, unsigned col) const;
     RenderTableRow* rowRendererAt(unsigned row) const;
 
     void appendColumn(unsigned pos);
@@ -183,11 +184,11 @@ private:
     void layout() override;
 
     Color rowGroupBorderColor(CSSPropertyID borderColor) const;
-    NODELETE LayoutUnit offsetLeftForRowGroupBorder(RenderTableCell*, const LayoutRect& rowGroupRect, unsigned row);
+    NODELETE LayoutUnit offsetLeftForRowGroupBorder(const RenderTableCell*, const LayoutRect& rowGroupRect, unsigned row) const;
 
-    NODELETE LayoutUnit offsetTopForRowGroupBorder(RenderTableCell*, BoxSide borderSide, unsigned row);
-    NODELETE LayoutUnit verticalRowGroupBorderHeight(RenderTableCell*, const LayoutRect& rowGroupRect, unsigned row);
-    NODELETE LayoutUnit horizontalRowGroupBorderWidth(RenderTableCell*, const LayoutRect& rowGroupRect, unsigned row, unsigned column);
+    NODELETE LayoutUnit offsetTopForRowGroupBorder(const RenderTableCell*, BoxSide borderSide, unsigned row) const;
+    NODELETE LayoutUnit verticalRowGroupBorderHeight(const RenderTableCell*, const LayoutRect& rowGroupRect, unsigned row) const;
+    NODELETE LayoutUnit horizontalRowGroupBorderWidth(const RenderTableCell*, const LayoutRect& rowGroupRect, unsigned row, unsigned column) const;
 
     std::pair<LayoutUnit, LayoutUnit> computeIntrinsicLogicalWidths() const override { return { }; }
 
@@ -274,6 +275,11 @@ inline RenderTableCell* RenderTableSection::primaryCellAt(unsigned row, unsigned
     recalcCellsIfNeeded();
     CellStruct& c = m_grid[row].row[col];
     return c.primaryCell();
+}
+
+inline const RenderTableCell* RenderTableSection::primaryCellAt(unsigned row, unsigned col) const
+{
+    return cellAt(row, col).primaryCell();
 }
 
 inline RenderTableRow* RenderTableSection::rowRendererAt(unsigned row) const

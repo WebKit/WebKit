@@ -48,7 +48,7 @@ RenderMedia::RenderMedia(Type type, HTMLMediaElement& element, UniqueRef<Style::
 
 RenderMedia::~RenderMedia() = default;
 
-void RenderMedia::paintReplaced(PaintInfo&, const LayoutPoint&)
+void RenderMedia::paintReplaced(PaintInfo&, const LayoutPoint&) const
 {
 }
 

@@ -141,7 +141,7 @@ private:
 
     std::pair<LayoutUnit, LayoutUnit> computeIntrinsicLogicalWidthContributions() final;
     void constrainIntrinsicLogicalWidthContributionsByMinMax(LayoutUnit& minContentLogicalWidthContribution, LayoutUnit& maxContentLogicalWidthContribution) const final;
-    virtual void paintReplaced(PaintInfo&, const LayoutPoint&) { }
+    virtual void paintReplaced(PaintInfo&, const LayoutPoint&) const { }
 
     RepaintRects localRectsForRepaint(RepaintOutlineBounds) const override;
 

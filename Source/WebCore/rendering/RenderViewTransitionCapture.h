@@ -42,7 +42,7 @@ public:
     void setDisplayOnlyImage(RefPtr<NativeImage>&&);
     bool setCapturedSize(const LayoutSize&, const LayoutRect& overflowRect, const LayoutPoint& layerToLayoutOffset);
 
-    void paintReplaced(PaintInfo&, const LayoutPoint& paintOffset) override;
+    void paintReplaced(PaintInfo&, const LayoutPoint& paintOffset) const override;
     void intrinsicSizeChanged() override;
 
     void styleDidChange(Style::Difference, const Style::ComputedStyle*) override;

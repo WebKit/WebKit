@@ -2022,7 +2022,7 @@ bool RenderBox::foregroundIsKnownToBeOpaqueInRect(const LayoutRect& localRect, u
     return false;
 }
 
-bool RenderBox::computeBackgroundIsKnownToBeObscured(const LayoutPoint& paintOffset)
+bool RenderBox::computeBackgroundIsKnownToBeObscured(const LayoutPoint& paintOffset) const
 {
     ASSERT(!isSkippedContentRoot(*this));
     // Test to see if the children trivially obscure the background.

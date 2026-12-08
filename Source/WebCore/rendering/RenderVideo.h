@@ -90,7 +90,7 @@ private:
 
     bool requiresLayer() const final { return true; }
 
-    void paintReplaced(PaintInfo&, const LayoutPoint&) final;
+    void paintReplaced(PaintInfo&, const LayoutPoint&) const final;
 
     void layout() final;
     void styleDidChange(Style::Difference, const Style::ComputedStyle* oldStyle) final;

@@ -113,7 +113,7 @@ void RenderViewTransitionCapture::intrinsicSizeChanged()
     setNeedsLayout();
 }
 
-void RenderViewTransitionCapture::paintReplaced(PaintInfo& paintInfo, const LayoutPoint& paintOffset)
+void RenderViewTransitionCapture::paintReplaced(PaintInfo& paintInfo, const LayoutPoint& paintOffset) const
 {
     auto& context = paintInfo.context();
     if (context.detectingContentfulPaint())

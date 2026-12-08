@@ -488,12 +488,12 @@ public:
 
     void imageChanged(const Style::Image&, const IntRect* = nullptr) override;
 
-    virtual void adjustBorderBoxRectForPainting(LayoutRect&) { };
+    virtual void adjustBorderBoxRectForPainting(LayoutRect&) const { };
 
     // Returns true if the background is painted opaque in the given rect.
     // The query rect is given in local coordinate system.
     virtual bool backgroundIsKnownToBeOpaqueInRect(const LayoutRect&) const;
-    inline bool backgroundIsKnownToBeObscured(const LayoutPoint& paintOffset);
+    inline bool backgroundIsKnownToBeObscured(const LayoutPoint& paintOffset) const;
     NODELETE void invalidateAncestorBackgroundObscurationStatus();
 
     PositionWithAffinity positionForPoint(const LayoutPoint&, HitTestSource, const RenderFragmentContainer*) override;
@@ -629,7 +629,7 @@ protected:
     // Returns false if it could not cheaply compute the extent (e.g. fixed background), in which case the returned rect may be incorrect.
     bool getBackgroundPaintedExtent(const LayoutPoint& paintOffset, LayoutRect&) const;
     virtual bool foregroundIsKnownToBeOpaqueInRect(const LayoutRect& localRect, unsigned maxDepthToTest) const;
-    virtual bool computeBackgroundIsKnownToBeObscured(const LayoutPoint& paintOffset);
+    virtual bool computeBackgroundIsKnownToBeObscured(const LayoutPoint& paintOffset) const;
 
     void computeOutOfFlowPositionedLogicalWidth(LogicalExtentComputedValues&) const;
 

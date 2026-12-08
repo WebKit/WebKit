@@ -26,7 +26,7 @@
 
 namespace WebCore {
 
-void LogicalSelectionOffsetCaches::ContainingBlockInfo::setBlock(RenderBlock* block, const LogicalSelectionOffsetCaches* cache, bool parentCacheHasFloatsOrFragmentedFlows)
+void LogicalSelectionOffsetCaches::ContainingBlockInfo::setBlock(const RenderBlock* block, const LogicalSelectionOffsetCaches* cache, bool parentCacheHasFloatsOrFragmentedFlows)
 {
     m_block = block;
     bool blockHasFloatsOrFragmentedFlows = block && (block->containsFloats() || block->enclosingFragmentedFlow());
@@ -36,7 +36,7 @@ void LogicalSelectionOffsetCaches::ContainingBlockInfo::setBlock(RenderBlock* bl
     m_cachedLogicalRightSelectionOffset = false;
 }
 
-LayoutUnit LogicalSelectionOffsetCaches::ContainingBlockInfo::logicalLeftSelectionOffset(RenderBlock& rootBlock, LayoutUnit position) const
+LayoutUnit LogicalSelectionOffsetCaches::ContainingBlockInfo::logicalLeftSelectionOffset(const RenderBlock& rootBlock, LayoutUnit position) const
 {
     ASSERT(m_cache);
     if (m_hasFloatsOrFragmentedFlows || !m_cachedLogicalLeftSelectionOffset) {
@@ -47,7 +47,7 @@ LayoutUnit LogicalSelectionOffsetCaches::ContainingBlockInfo::logicalLeftSelecti
     return m_logicalLeftSelectionOffset;
 }
 
-LayoutUnit LogicalSelectionOffsetCaches::ContainingBlockInfo::logicalRightSelectionOffset(RenderBlock& rootBlock, LayoutUnit position) const
+LayoutUnit LogicalSelectionOffsetCaches::ContainingBlockInfo::logicalRightSelectionOffset(const RenderBlock& rootBlock, LayoutUnit position) const
 {
     ASSERT(m_cache);
     if (m_hasFloatsOrFragmentedFlows || !m_cachedLogicalRightSelectionOffset) {
@@ -58,12 +58,12 @@ LayoutUnit LogicalSelectionOffsetCaches::ContainingBlockInfo::logicalRightSelect
     return m_logicalRightSelectionOffset;
 }
 
-LogicalSelectionOffsetCaches::LogicalSelectionOffsetCaches(RenderBlock& block, const LogicalSelectionOffsetCaches& cache)
+LogicalSelectionOffsetCaches::LogicalSelectionOffsetCaches(const RenderBlock& block, const LogicalSelectionOffsetCaches& cache)
 {
     m_containingBlockForInflowPosition.setBlock(&block, &cache, cache.m_containingBlockForInflowPosition.hasFloatsOrFragmentedFlows());
 }
 
-auto LogicalSelectionOffsetCaches::containingBlockInfo(RenderBlock& block) const -> const ContainingBlockInfo&
+auto LogicalSelectionOffsetCaches::containingBlockInfo(const RenderBlock& block) const -> const ContainingBlockInfo&
 {
     // Selection gaps skip out-of-flow boxes and a positioned block is a selection root, so only in-flow blocks below the root get here.
     ASSERT(!block.isOutOfFlowPositioned());

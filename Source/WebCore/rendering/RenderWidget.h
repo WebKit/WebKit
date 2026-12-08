@@ -103,12 +103,12 @@ private:
     FloatSize preferredAspectRatioAsSize() const final;
 
     void setSelectionState(HighlightState) final;
-    void setOverlapTestResult(bool) final;
+    void setOverlapTestResult(bool) const final;
 
     bool setWidgetGeometry(const LayoutRect&);
     bool updateWidgetGeometry();
 
-    void paintContents(PaintInfo&, const LayoutPoint&);
+    void paintContents(PaintInfo&, const LayoutPoint&) const;
 
     RefPtr<Widget> m_widget;
     IntRect m_clipRect; // The rectangle needs to remain correct after scrolling, so it is stored in content view coordinates, and not clipped to window.

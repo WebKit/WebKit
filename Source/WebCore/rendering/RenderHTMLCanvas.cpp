@@ -127,7 +127,7 @@ void RenderHTMLCanvas::layout()
     m_canvasDrawableRecorderMap.clear();
 }
 
-void RenderHTMLCanvas::paintReplaced(PaintInfo& paintInfo, const LayoutPoint& paintOffset)
+void RenderHTMLCanvas::paintReplaced(PaintInfo& paintInfo, const LayoutPoint& paintOffset) const
 {
     ASSERT(!isSkippedContentRoot(*this));
 

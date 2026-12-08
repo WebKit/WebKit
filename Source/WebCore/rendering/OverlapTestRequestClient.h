@@ -30,7 +30,7 @@ namespace WebCore {
 class OverlapTestRequestClient {
 public:
     virtual ~OverlapTestRequestClient() = default;
-    virtual void setOverlapTestResult(bool) = 0;
+    virtual void setOverlapTestResult(bool) const = 0;
 };
 
 } // namespace WebCore

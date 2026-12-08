@@ -57,7 +57,7 @@ private:
 
     ASCIILiteral renderName() const override { return "RenderMedia"_s; }
     bool isImage() const final { return false; }
-    void paintReplaced(PaintInfo&, const LayoutPoint&) override;
+    void paintReplaced(PaintInfo&, const LayoutPoint&) const override;
 };
 
 } // namespace WebCore

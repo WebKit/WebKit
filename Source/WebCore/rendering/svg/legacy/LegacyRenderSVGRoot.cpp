@@ -280,7 +280,13 @@ bool LegacyRenderSVGRoot::shouldApplyViewportClip() const
     return isNonVisibleOverflow(effectiveOverflowX()) || style().overflowX() == Overflow::Auto || this->isDocumentElementRenderer();
 }
 
-void LegacyRenderSVGRoot::paintReplaced(PaintInfo& paintInfo, const LayoutPoint& paintOffset)
+void LegacyRenderSVGRoot::paintReplaced(PaintInfo& paintInfo, const LayoutPoint& paintOffset) const
+{
+    // FIXME: SVG painting isn't const.
+    const_cast<LegacyRenderSVGRoot&>(*this).paintContents(paintInfo, paintOffset);
+}
+
+void LegacyRenderSVGRoot::paintContents(PaintInfo& paintInfo, const LayoutPoint& paintOffset)
 {
     ASSERT(!isSkippedContentRoot(*this));
 

@@ -246,7 +246,7 @@ static void drawReplacementArrow(GraphicsContext& context, const FloatRect& insi
     context.strokePath(path);
 }
 
-void RenderEmbeddedObject::paintReplaced(PaintInfo& paintInfo, const LayoutPoint& paintOffset)
+void RenderEmbeddedObject::paintReplaced(PaintInfo& paintInfo, const LayoutPoint& paintOffset) const
 {
     ASSERT(!isSkippedContentRoot(*this));
 

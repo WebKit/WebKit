@@ -1115,7 +1115,7 @@ Color RenderTableSection::rowGroupBorderColor(CSSPropertyID borderColor) const
     }
 }
 
-LayoutUnit RenderTableSection::offsetLeftForRowGroupBorder(RenderTableCell* cell, const LayoutRect& rowGroupRect, unsigned row)
+LayoutUnit RenderTableSection::offsetLeftForRowGroupBorder(const RenderTableCell* cell, const LayoutRect& rowGroupRect, unsigned row) const
 {
 
     if (table()->writingMode().isHorizontal()) {
@@ -1127,7 +1127,7 @@ LayoutUnit RenderTableSection::offsetLeftForRowGroupBorder(RenderTableCell* cell
     return rowGroupRect.width() - m_rowPos[row + 1] + (isLastRow ? -outerBorderLeft(table()->writingMode()) : 0_lu);
 }
 
-LayoutUnit RenderTableSection::offsetTopForRowGroupBorder(RenderTableCell* cell, BoxSide borderSide, unsigned row)
+LayoutUnit RenderTableSection::offsetTopForRowGroupBorder(const RenderTableCell* cell, BoxSide borderSide, unsigned row) const
 {
     bool isLastRow = row + 1 == m_grid.size();
 
@@ -1138,7 +1138,7 @@ LayoutUnit RenderTableSection::offsetTopForRowGroupBorder(RenderTableCell* cell,
     return borderSide == BoxSide::Right ? -outerBorderTop(table()->writingMode()) : 0_lu;
 }
 
-LayoutUnit RenderTableSection::verticalRowGroupBorderHeight(RenderTableCell* cell, const LayoutRect& rowGroupRect, unsigned row)
+LayoutUnit RenderTableSection::verticalRowGroupBorderHeight(const RenderTableCell* cell, const LayoutRect& rowGroupRect, unsigned row) const
 {
     bool isLastRow = row + 1 == m_grid.size();
 
@@ -1149,7 +1149,7 @@ LayoutUnit RenderTableSection::verticalRowGroupBorderHeight(RenderTableCell* cel
     return cell ? rowGroupRect.height() - (cell->y() - cell->borderBoxHeight()) : 0_lu;
 }
 
-LayoutUnit RenderTableSection::horizontalRowGroupBorderWidth(RenderTableCell* cell, const LayoutRect& rowGroupRect, unsigned row, unsigned column)
+LayoutUnit RenderTableSection::horizontalRowGroupBorderWidth(const RenderTableCell* cell, const LayoutRect& rowGroupRect, unsigned row, unsigned column) const
 {
     if (table()->writingMode().isHorizontal()) {
         if (table()->writingMode().isInlineLeftToRight())

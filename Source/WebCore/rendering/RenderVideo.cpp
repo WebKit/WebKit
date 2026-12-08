@@ -373,7 +373,7 @@ bool RenderVideo::failedToLoadPosterImage() const
     return protect(imageResource())->errorOccurred();
 }
 
-void RenderVideo::paintReplaced(PaintInfo& paintInfo, const LayoutPoint& paintOffset)
+void RenderVideo::paintReplaced(PaintInfo& paintInfo, const LayoutPoint& paintOffset) const
 {
     ASSERT(!isSkippedContentRoot(*this));
 

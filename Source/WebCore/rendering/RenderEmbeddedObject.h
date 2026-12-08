@@ -73,7 +73,7 @@ public:
     void setHasShadowContent() { m_hasShadowContent = true; }
 
 private:
-    void paintReplaced(PaintInfo&, const LayoutPoint&) final;
+    void paintReplaced(PaintInfo&, const LayoutPoint&) const final;
 
     CursorDirective getCursor(const LayoutPoint&, Cursor&) const final;
 

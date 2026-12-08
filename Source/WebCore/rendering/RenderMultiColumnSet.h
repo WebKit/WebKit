@@ -132,7 +132,7 @@ public:
 
     LayoutPoint columnTranslationForOffset(const LayoutUnit&) const;
     
-    void paintColumnRules(PaintInfo&, const LayoutPoint& paintOffset);
+    void paintColumnRules(PaintInfo&, const LayoutPoint& paintOffset) const;
 
     enum ColumnHitTestTranslationMode {
         ClampHitTestTranslationToColumns,

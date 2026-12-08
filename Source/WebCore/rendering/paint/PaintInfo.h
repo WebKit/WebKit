@@ -49,7 +49,7 @@ class RenderObject;
 class AXCustomColorBackdropContext;
 #endif
 
-typedef HashMap<OverlapTestRequestClient*, IntRect> OverlapTestRequestMap;
+typedef HashMap<const OverlapTestRequestClient*, IntRect> OverlapTestRequestMap;
 
 enum class StateSavedByCaller : bool { No, Yes };
 

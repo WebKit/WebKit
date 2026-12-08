@@ -55,7 +55,7 @@ private:
     NODELETE bool requiresLayer() const final;
     void updateFromElement() final;
     void styleDidChange(Style::Difference, const Style::ComputedStyle* oldStyle) final;
-    void paintReplaced(PaintInfo&, const LayoutPoint&) final;
+    void paintReplaced(PaintInfo&, const LayoutPoint&) const final;
 
     void update();
 };

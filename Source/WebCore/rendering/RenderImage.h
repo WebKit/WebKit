@@ -154,8 +154,8 @@ protected:
     void imageChanged(const Style::Image&, const IntRect* = nullptr) override;
     void forEachStyleImage(NOESCAPE const ScopedLambda<void(Style::Image&)>&) override final;
 
-    ImageDrawResult paintIntoRect(PaintInfo&, const FloatRect&);
-    ImageDrawResult paintIntoRect(PaintInfo&, const FloatRect&, const ConcreteObjectSize&);
+    ImageDrawResult paintIntoRect(PaintInfo&, const FloatRect&) const;
+    ImageDrawResult paintIntoRect(PaintInfo&, const FloatRect&, const ConcreteObjectSize&) const;
     void layout() override;
 
     void intrinsicSizeChanged() override;
@@ -176,11 +176,11 @@ private:
 
     bool isImage() const override { return true; }
 
-    void paintReplaced(PaintInfo&, const LayoutPoint&) override;
+    void paintReplaced(PaintInfo&, const LayoutPoint&) const override;
     void paintIncompleteImageOutline(PaintInfo&, LayoutPoint, LayoutUnit) const;
     void paintMissingImageState(PaintInfo&, const LayoutPoint&) const;
 
-    bool computeBackgroundIsKnownToBeObscured(const LayoutPoint& paintOffset) final;
+    bool computeBackgroundIsKnownToBeObscured(const LayoutPoint& paintOffset) const final;
 
     LayoutUnit minimumReplacedHeight() const override;
 
@@ -192,7 +192,7 @@ private:
     // Update the size of the image to be rendered. Object-fit may cause this to be different from the CSS box's content rect.
     IntSize imageContainerSize() const;
 
-    void paintAreaElementFocusRing(PaintInfo&, const LayoutPoint& paintOffset);
+    void paintAreaElementFocusRing(PaintInfo&, const LayoutPoint& paintOffset) const;
 
     bool hasShadowContent() const { return m_hasShadowControls || m_hasImageOverlay; }
 

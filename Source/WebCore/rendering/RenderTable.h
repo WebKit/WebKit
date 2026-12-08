@@ -253,7 +253,7 @@ protected:
 
     void addOverflowFromInFlowChildren(OptionSet<ComputeOverflowOptions> = { }) final;
 
-    void adjustBorderBoxRectForPainting(LayoutRect&) override;
+    void adjustBorderBoxRectForPainting(LayoutRect&) const override;
 
     void recalcCollapsedBordersForPainting() const;
     void recalcSections() const;

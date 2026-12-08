@@ -64,7 +64,7 @@ private:
 
     bool shouldDrawSelectionTint() const final { return false; }
     void setSelectionState(HighlightState) final;
-    void paintReplaced(PaintInfo&, const LayoutPoint& offset) final;
+    void paintReplaced(PaintInfo&, const LayoutPoint& offset) const final;
 
     void layout() override;
 

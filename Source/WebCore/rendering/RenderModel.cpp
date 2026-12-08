@@ -96,7 +96,7 @@ void RenderModel::update()
     contentChanged(ContentChangeType::Model);
 }
 
-void RenderModel::paintReplaced(PaintInfo& paintInfo, const LayoutPoint& paintOffset)
+void RenderModel::paintReplaced(PaintInfo& paintInfo, const LayoutPoint& paintOffset) const
 {
     if (paintInfo.phase != PaintPhase::Foreground)
         return;

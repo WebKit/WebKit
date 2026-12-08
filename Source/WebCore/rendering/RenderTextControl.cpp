@@ -145,7 +145,7 @@ RenderBox::LogicalExtentComputedValues RenderTextControl::computeLogicalHeight(L
     return RenderBox::computeLogicalHeight(logicalHeight, logicalTop);
 }
 
-void RenderTextControl::hitInnerTextElement(HitTestResult& result, const LayoutPoint& pointInContainer, const LayoutPoint& accumulatedOffset)
+void RenderTextControl::hitInnerTextElement(HitTestResult& result, const LayoutPoint& pointInContainer, const LayoutPoint& accumulatedOffset) const
 {
     auto innerText = innerTextElement();
     if (!innerText->renderer())

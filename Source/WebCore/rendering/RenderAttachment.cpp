@@ -124,7 +124,7 @@ void RenderAttachment::setSelectionState(HighlightState state)
     protect(attachmentElement())->addSelectionClasses(HTMLAttachmentElement::HighlightState(uint8_t(state)));
 }
 
-void RenderAttachment::paintReplaced(PaintInfo& paintInfo, const LayoutPoint& offset)
+void RenderAttachment::paintReplaced(PaintInfo& paintInfo, const LayoutPoint& offset) const
 {
     ASSERT(!isSkippedContentRoot(*this));
 

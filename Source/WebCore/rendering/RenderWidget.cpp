@@ -287,7 +287,7 @@ void RenderWidget::styleDidChange(Style::Difference diff, const Style::ComputedS
     }
 }
 
-void RenderWidget::paintContents(PaintInfo& paintInfo, const LayoutPoint& paintOffset)
+void RenderWidget::paintContents(PaintInfo& paintInfo, const LayoutPoint& paintOffset) const
 {
     ASSERT(!isSkippedContentRoot(*this));
 
@@ -369,7 +369,7 @@ void RenderWidget::paintContents(PaintInfo& paintInfo, const LayoutPoint& paintO
     }
 }
 
-void RenderWidget::setOverlapTestResult(bool isOverlapped)
+void RenderWidget::setOverlapTestResult(bool isOverlapped) const
 {
     ASSERT(m_widget);
     downcast<LocalFrameView>(*protect(m_widget)).setIsOverlapped(isOverlapped);
