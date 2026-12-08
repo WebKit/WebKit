@@ -382,6 +382,19 @@ void WebPushDaemon::releaseIncomingPushTransactionIfIdle()
         releaseIncomingPushTransaction();
 }
 
+#if PLATFORM(MAC)
+void WebPushDaemon::logBuiltInNotificationsMismatchIfNecessary(const PushClientConnection& connection) const
+{
+    if (connection.hostAppHasPushInjectEntitlement() || connection.builtInNotificationsEnabled() == m_builtInNotificationsEnabled)
+        return;
+
+    if (connection.builtInNotificationsEnabled())
+        RELEASE_LOG_ERROR(Push, "%{public}s uses built-in notifications, but webpushd isn't running with --builtInNotifications", makeUTF8CString(connection.debugDescription()));
+    else
+        RELEASE_LOG_ERROR(Push, "webpushd is running with --builtInNotifications, but %{public}s doesn't use built-in notifications", makeUTF8CString(connection.debugDescription()));
+}
+#endif
+
 void WebPushDaemon::incomingPushTransactionTimerFired()
 {
     RELEASE_LOG_ERROR_IF(m_incomingPushTransaction, Push, "UI process failed to fetch pending push messages or notification clicks before the incoming push transaction timed out.");
@@ -435,6 +448,9 @@ void WebPushDaemon::connectionEventHandler(xpc_object_t request)
         }
 
         m_connectionMap.set(xpcConnection.get(), *pushConnection);
+#if PLATFORM(MAC)
+        logBuiltInNotificationsMismatchIfNecessary(*pushConnection);
+#endif
         return;
     }
 
@@ -1475,6 +1491,22 @@ void WebPushDaemon::getAppBadgeForTesting(PushClientConnection& connection, Comp
 }
 
 #endif // HAVE(FULL_FEATURED_USER_NOTIFICATIONS)
+
+void WebPushDaemon::setBuiltInNotificationsEnabledForTesting(PushClientConnection& connection, bool enabled, CompletionHandler<void()>&& completionHandler)
+{
+    if (!connection.hostAppHasPushInjectEntitlement() || !m_usingMockPushService) {
+        WEBPUSHDAEMON_RELEASE_LOG_ERROR(Push, "Ignoring request to change built-in notifications for testing");
+        return completionHandler();
+    }
+
+    m_builtInNotificationsEnabled = enabled;
+    completionHandler();
+}
+
+void WebPushDaemon::getBuiltInNotificationsEnabledForTesting(PushClientConnection&, CompletionHandler<void(bool)>&& completionHandler)
+{
+    completionHandler(m_builtInNotificationsEnabled);
+}
 
 void WebPushDaemon::setProtocolVersionForTesting(PushClientConnection& connection, unsigned version, CompletionHandler<void()>&& completionHandler)
 {

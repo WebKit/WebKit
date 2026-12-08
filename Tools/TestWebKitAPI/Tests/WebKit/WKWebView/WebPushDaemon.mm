@@ -1557,6 +1557,9 @@ public:
 
     void SetUp() override
     {
+        // Fixtures share one test daemon, so each runs it the way it needs, and puts it back afterwards.
+        setWebPushDaemonBuiltInNotificationsEnabled(m_builtInNotificationsEnabled == BuiltInNotificationsEnabled::Yes);
+
         RetainPtr processPoolConfiguration = adoptNS([[_WKProcessPoolConfiguration alloc] init]);
         RetainPtr processPool = adoptNS([[WKProcessPool alloc] _initWithConfiguration:processPoolConfiguration.get()]);
 
@@ -1578,7 +1581,40 @@ public:
         m_webViews.append(WTF::move(webViewWithPartitionAndIdentifier));
     }
 
+    void TearDown() override
+    {
+        // Only undo what SetUp turned on. Some tests leave the daemon unable to talk to us (a bad protocol version),
+        // and none of those run with built-in notifications.
+        if (m_builtInNotificationsEnabled == BuiltInNotificationsEnabled::Yes)
+            setWebPushDaemonBuiltInNotificationsEnabled(false);
+    }
+
     Vector<UniqueRef<WebPushDTestWebView>>& webViews() { return m_webViews; }
+
+    bool webPushDaemonBuiltInNotificationsEnabled()
+    {
+        bool result = false;
+        auto connection = createAndConfigureConnectionToService("org.webkit.webpushtestdaemon.service");
+        auto sender = WebPushXPCConnectionMessageSender { connection.get() };
+        bool webPushDaemonDone = false;
+        sender.sendWithAsyncReplyWithoutUsingIPCConnection(Messages::PushClientConnection::GetBuiltInNotificationsEnabledForTesting(), [&](bool enabled) {
+            result = enabled;
+            webPushDaemonDone = true;
+        });
+        TestWebKitAPI::Util::run(&webPushDaemonDone);
+        return result;
+    }
+
+    void setWebPushDaemonBuiltInNotificationsEnabled(bool enabled)
+    {
+        auto connection = createAndConfigureConnectionToService("org.webkit.webpushtestdaemon.service");
+        auto sender = WebPushXPCConnectionMessageSender { connection.get() };
+        bool webPushDaemonDone = false;
+        sender.sendWithAsyncReplyWithoutUsingIPCConnection(Messages::PushClientConnection::SetBuiltInNotificationsEnabledForTesting(enabled), [&] {
+            webPushDaemonDone = true;
+        });
+        TestWebKitAPI::Util::run(&webPushDaemonDone);
+    }
 
     std::pair<Vector<String>, Vector<String>> getPushTopics()
     {
@@ -3661,6 +3697,17 @@ TEST_F(WebPushDTest, MultipleQueuedNotificationClicksAreAllProcessed)
         return view->receivedMessageCount(@"Received: notificationclick") == clickCount;
     });
     EXPECT_TRUE(gotAllClicks) << "Received " << view->receivedMessageCount(@"Received: notificationclick") << " clicks";
+}
+
+// The test daemon is shared by every fixture, so each fixture runs it the way it needs.
+TEST_F(WebPushDTest, WebPushDaemonRunsWithoutBuiltInNotifications)
+{
+    EXPECT_FALSE(webPushDaemonBuiltInNotificationsEnabled());
+}
+
+TEST_F(WebPushDBuiltInTest, WebPushDaemonRunsWithBuiltInNotifications)
+{
+    EXPECT_TRUE(webPushDaemonBuiltInNotificationsEnabled());
 }
 
 } // namespace TestWebKitAPI

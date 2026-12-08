@@ -87,6 +87,12 @@ public:
     void connectionRemoved(xpc_connection_t);
 
     void startMockPushService();
+
+    // While built-in notifications are under development, webpushd is launched and connected to with
+    // "built-in" or "not built-in" as a runtime switch.
+    void setBuiltInNotificationsEnabled(bool enabled) { m_builtInNotificationsEnabled = enabled; }
+    bool builtInNotificationsEnabled() const { return m_builtInNotificationsEnabled; }
+
     void startPushService(const String& incomingPushServiceName, const String& pushDatabasePath, const String& webClipCachePath);
     void handleIncomingPush(const WebCore::PushSubscriptionSetIdentifier&, WebKit::WebPushMessage&&);
 
@@ -130,6 +136,8 @@ public:
 #endif
 
     void setProtocolVersionForTesting(PushClientConnection&, unsigned, CompletionHandler<void()>&&);
+    void setBuiltInNotificationsEnabledForTesting(PushClientConnection&, bool enabled, CompletionHandler<void()>&&);
+    void getBuiltInNotificationsEnabledForTesting(PushClientConnection&, CompletionHandler<void(bool)>&&);
 
     // Queues a click on a persistent notification for the client app identified by the subscription set,
     // and wakes that app so it pulls the click with getPendingNotificationClicks. Returns whether the click was queued.
@@ -148,6 +156,9 @@ private:
     void launchClientToProcessPendingWork(const WebCore::PushSubscriptionSetIdentifier&, ShouldActivateClient);
 #endif
     void releaseIncomingPushTransactionIfIdle();
+#if PLATFORM(MAC)
+    void logBuiltInNotificationsMismatchIfNecessary(const PushClientConnection&) const;
+#endif
 
     void setPushService(RefPtr<PushService>&&);
     void runAfterStartingPushService(Function<void()>&&);
@@ -215,6 +226,7 @@ private:
 #endif
 
     HashMap<WebCore::SecurityOriginData, int> m_inspectedServiceWorkerOrigins;
+    bool m_builtInNotificationsEnabled { false };
 };
 
 } // namespace WebPushD

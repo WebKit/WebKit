@@ -67,6 +67,8 @@ static void printUsageAndTerminate(NSString *message)
     SAFE_FPRINTF(stderr, "    Sets connection config to use bundle identifier <bundleIdentifier>.\n");
     SAFE_FPRINTF(stderr, "  --pushPartition <partition>\n");
     SAFE_FPRINTF(stderr, "    Sets connection config to use push partition <partition>.\n");
+    SAFE_FPRINTF(stderr, "  --builtInNotifications\n");
+    SAFE_FPRINTF(stderr, "    With host, runs webpushd treating every app as using built-in notifications.\n");
     SAFE_FPRINTF(stderr, "\n");
     SAFE_FPRINTF(stderr, "verb is one of:\n");
 #if HAVE(OS_LAUNCHD_JOB)
@@ -110,7 +112,7 @@ static std::unique_ptr<PushMessageForTesting> pushMessageFromArguments(NSEnumera
     return makeUniqueWithoutFastMallocCheck<PushMessageForTesting>(WTF::move(pushMessage));
 }
 
-static bool registerDaemonWithLaunchD(WebPushTool::PreferTestService preferTestService)
+static bool registerDaemonWithLaunchD(WebPushTool::PreferTestService preferTestService, bool builtInNotifications)
 {
     // For now webpushtool only knows how to host webpushd when they're in the same directory
     // e.g. the build directory of a WebKit contributor.
@@ -151,6 +153,8 @@ static bool registerDaemonWithLaunchD(WebPushTool::PreferTestService preferTestS
 #endif
         xpc_array_set_string(programArguments.get(), XPC_ARRAY_APPEND, "--machServiceName");
         xpc_array_set_string(programArguments.get(), XPC_ARRAY_APPEND, serviceName);
+        if (builtInNotifications)
+            xpc_array_set_string(programArguments.get(), XPC_ARRAY_APPEND, "--builtInNotifications");
         xpc_dictionary_set_value(plist.get(), "ProgramArguments", programArguments.get());
     }
 
@@ -245,6 +249,7 @@ int WebPushToolMain(int, char **)
     std::unique_ptr<WebPushToolVerb> verb;
     RetainPtr<NSString> bundleIdentifier = @"com.apple.WebKit.TestWebKitAPI";
     RetainPtr<NSString> pushPartition;
+    bool builtInNotifications = false;
 
     @autoreleasepool {
         RetainPtr<NSArray> arguments = [[NSProcessInfo processInfo] arguments];
@@ -262,6 +267,8 @@ int WebPushToolMain(int, char **)
                 bundleIdentifier = [enumerator nextObject];
             else if ([argument isEqualToString:@"--pushPartition"])
                 pushPartition = [enumerator nextObject];
+            else if ([argument isEqualToString:@"--builtInNotifications"])
+                builtInNotifications = true;
             else if ([argument isEqualToString:@"host"])
                 host = true;
             else if ([argument isEqualToString:@"streamDebugMessages"])
@@ -285,7 +292,7 @@ int WebPushToolMain(int, char **)
     }
 
     if (host) {
-        if (!registerDaemonWithLaunchD(preferTestService)) {
+        if (!registerDaemonWithLaunchD(preferTestService, builtInNotifications)) {
             NSLog(@"Failed to register webpushd with launchd");
             exit(1);
         }

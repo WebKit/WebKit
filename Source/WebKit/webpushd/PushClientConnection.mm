@@ -433,6 +433,16 @@ void PushClientConnection::getWebCenterBundlesDirectoryForTesting(CompletionHand
 #endif
 }
 
+void PushClientConnection::setBuiltInNotificationsEnabledForTesting(bool enabled, CompletionHandler<void()>&& completionHandler)
+{
+    WebPushDaemon::singleton().setBuiltInNotificationsEnabledForTesting(*this, enabled, WTF::move(completionHandler));
+}
+
+void PushClientConnection::getBuiltInNotificationsEnabledForTesting(CompletionHandler<void(bool)>&& completionHandler)
+{
+    WebPushDaemon::singleton().getBuiltInNotificationsEnabledForTesting(*this, WTF::move(completionHandler));
+}
+
 void PushClientConnection::setProtocolVersionForTesting(unsigned version, CompletionHandler<void()>&& completionHandler)
 {
     WebPushDaemon::singleton().setProtocolVersionForTesting(*this, version, WTF::move(completionHandler));

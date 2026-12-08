@@ -181,12 +181,15 @@ int WebPushDaemonMain(int argc, char** argv)
         static struct option options[] = {
             { "machServiceName", required_argument, 0, 'm' },
             { "incomingPushServiceName", required_argument, 0, 'p' },
-            { "useMockPushService", no_argument, 0, 'f' }
+            { "useMockPushService", no_argument, 0, 'f' },
+            { "builtInNotifications", no_argument, 0, 'b' },
+            { 0, 0, 0, 0 }
         };
 
         const char* machServiceName = defaultMachServiceName;
         const char* incomingPushServiceName = defaultIncomingPushServiceName;
         bool useMockPushService = false;
+        bool builtInNotifications = false;
 
         int c;
         int optionIndex;
@@ -201,6 +204,9 @@ int WebPushDaemonMain(int argc, char** argv)
             case 'f':
                 useMockPushService = true;
                 break;
+            case 'b':
+                builtInNotifications = true;
+                break;
             default:
                 fprintf(stderr, "Unknown option: %c\n", optopt);
                 exitProcess(1);
@@ -210,6 +216,8 @@ int WebPushDaemonMain(int argc, char** argv)
         WEB_PUSH_DAEMON_MAIN_ADDITIONS;
 
         WebKit::startListeningForMachServiceConnections(machServiceName, peerEntitlementName, connectionAdded, connectionRemoved, connectionEventHandler);
+
+        ::WebPushD::WebPushDaemon::singleton().setBuiltInNotificationsEnabled(builtInNotifications);
 
         if (useMockPushService)
             ::WebPushD::WebPushDaemon::singleton().startMockPushService();
