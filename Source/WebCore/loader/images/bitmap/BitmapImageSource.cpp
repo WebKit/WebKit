@@ -673,8 +673,6 @@ std::expected<Ref<NativeImage>, DecodingStatus> BitmapImageSource::nativeImageAt
 
 std::expected<Ref<NativeImage>, DecodingStatus> BitmapImageSource::currentNativeImageForDrawing(SubsamplingLevel subsamplingLevel, const DecodingOptions& options)
 {
-    startAnimation(subsamplingLevel, options);
-
     auto effectiveOptions = options;
 
     // If frame0 is displayed for the first time, startAnimation() has to request decoding frame1
@@ -682,7 +680,15 @@ std::expected<Ref<NativeImage>, DecodingStatus> BitmapImageSource::currentNative
     if (options.decodingMode() == DecodingMode::Asynchronous && isAnimated() && !hasEverAnimated())
         effectiveOptions = { DecodingMode::Synchronous, options.decodingDestination(), options.sizeForDrawing() };
 
-    return nativeImageAtIndexForDrawing(currentFrameIndex(), subsamplingLevel, effectiveOptions);
+    // Get the current frame, decoding it if needed, before startAnimation() reads its duration to
+    // arm the animation timer. A ScalableImageDecoder reports a zero duration for a frame it has not
+    // decoded yet, which showed every frame of the first loop for a single rendering update.
+    // startAnimation() does not change the current frame.
+    auto nativeImage = nativeImageAtIndexForDrawing(currentFrameIndex(), subsamplingLevel, effectiveOptions);
+
+    startAnimation(subsamplingLevel, options);
+
+    return nativeImage;
 }
 
 RefPtr<NativeImage> BitmapImageSource::nativeImageAtIndex(unsigned index)
