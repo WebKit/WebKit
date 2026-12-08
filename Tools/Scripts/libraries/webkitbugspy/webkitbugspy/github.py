@@ -190,7 +190,7 @@ class Tracker(GenericTracker):
 
     def request(
         self, path: str | None = None, params: dict[str, Any] | None = None, method: str = 'GET', headers: dict[str, str] | None = None,
-        authenticated: bool | None = None, paginate: bool = True, json: Any = None, error_message: str | None = None,
+        authenticated: bool | None = None, paginate: bool = True, json: Any = None, error_message: str | webkitcorepy.CallByNeed[str] | None = None,
     ) -> Any:
         headers = {key: value for key, value in headers.items()} if headers else dict()
         headers['Accept'] = headers.get('Accept', self.ACCEPT_HEADER)
@@ -451,7 +451,7 @@ class Tracker(GenericTracker):
                 method='PUT',
                 authenticated=True,
                 json=dict(labels=labels),
-                error_message="Failed to modify '{}'".format(issue)
+                error_message=webkitcorepy.CallByNeed(lambda: f"Failed to modify '{issue}'")
             )
             if not response:
                 if not update_dict:
@@ -468,7 +468,7 @@ class Tracker(GenericTracker):
                 method='PATCH',
                 authenticated=True,
                 json=update_dict,
-                error_message="Failed to modify '{}'".format(issue)
+                error_message=webkitcorepy.CallByNeed(lambda: f"Failed to modify '{issue}'")
             )
             if not response:
                 if opened is not None:
@@ -500,7 +500,7 @@ class Tracker(GenericTracker):
             method='POST',
             authenticated=True,
             json={'assignees': assignees},
-            error_message="Failed to modify '{}'".format(issue)
+            error_message=webkitcorepy.CallByNeed(lambda: f"Failed to modify '{issue}'")
         )
         if not response:
             issue._assignee = None
@@ -518,7 +518,7 @@ class Tracker(GenericTracker):
             method='POST',
             authenticated=True,
             json=dict(body=text),
-            error_message="Failed to add comment to '{}'".format(issue)
+            error_message=webkitcorepy.CallByNeed(lambda: f"Failed to add comment to '{issue}'")
         )
         if not data:
             return None
