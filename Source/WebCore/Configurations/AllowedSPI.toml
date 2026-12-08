@@ -371,14 +371,26 @@ symbols = [
      "CGIOSurfaceContextFlushQueue",
  ]
 
-[[temporary-usage]]
+[[staging]]
+cleanup = "rdar://194448693"
+classes = ["WCRBrowserEngineClient"]
+selectors = [
+    { name = "allowURL:withCompletion:", class = "WCRBrowserEngineClient" },
+    { name = "evaluateURL:withCompletion:onCompletionQueue:", class = "WCRBrowserEngineClient" },
+    { name = "shouldEvaluateURLs", class = "WCRBrowserEngineClient" },
+]
+requires = ["HAVE_WEBCONTENTRESTRICTIONS"]
+requires-sdk = ["iOS < 26.2"]
+
+[[staging]]
 request = "rdar://168696619"
-cleanup = "rdar://169487203"
+cleanup = "rdar://194448693"
 classes = ["WCRBrowserEngineClient"]
 selectors = [
     { name = "evaluateURL:mainDocumentURL:withCompletion:onCompletionQueue:", class = "WCRBrowserEngineClient" },
 ]
 requires = ["HAVE_WEBCONTENTRESTRICTIONS_TRANSITIVE_TRUST"]
+requires-sdk = ["iOS < 26.2"]
 
 [[temporary-usage]]
 request = "rdar://168696619"

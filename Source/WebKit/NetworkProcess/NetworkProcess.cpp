@@ -147,10 +147,6 @@
 #include <WebCore/ParentalControlsURLFilter.h>
 #endif
 
-#if HAVE(BROWSERENGINEKIT_WEBCONTENTFILTER)
-#include "WebParentalControlsURLFilter.h"
-#endif
-
 #if HAVE(ENHANCED_SECURITY_LINKS)
 #include "EnhancedSecurityLinkUtilities.h"
 #endif

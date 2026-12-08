@@ -105,11 +105,8 @@
 #include <WebCore/ParentalControlsURLFilterParameters.h>
 #endif
 
-#if HAVE(BROWSERENGINEKIT_WEBCONTENTFILTER)
-#include "WebParentalControlsURLFilter.h"
-#if HAVE(WEBCONTENTRESTRICTIONS_ASK_TO)
+#if HAVE(BROWSERENGINEKIT_WEBCONTENTFILTER) && HAVE(WEBCONTENTRESTRICTIONS_ASK_TO)
 #include <WebCore/CocoaView.h>
-#endif
 #endif
 
 #define MESSAGE_CHECK(assertion) MESSAGE_CHECK_BASE(assertion, process().connection())
@@ -584,10 +581,6 @@ bool WebFrameProxy::didHandleContentFilterUnblockNavigation(const ResourceReques
             return true;
         }
     }
-#endif
-
-#if HAVE(BROWSERENGINEKIT_WEBCONTENTFILTER) && !HAVE(WEBCONTENTRESTRICTIONS_PATH_SPI) && PLATFORM(IOS)
-    WebParentalControlsURLFilter::setSharedParentalControlsURLFilterIfNecessary();
 #endif
 
     SUPPRESS_FORWARD_DECL_ARG m_contentFilterUnblockHandler.requestUnblockAsync([page](bool unblocked) {

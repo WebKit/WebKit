@@ -63,17 +63,6 @@ selectors = [
 requires = ["!SDKDB_HAS_164901718"]
 
 [[legacy]]
-classes = [
-    "WCRBrowserEngineClient",
-]
-selectors = [
-    { name = "allowURL:withCompletion:", class = "WCRBrowserEngineClient" },
-    { name = "evaluateURL:withCompletion:onCompletionQueue:", class = "WCRBrowserEngineClient" },
-    { name = "shouldEvaluateURLs", class = "WCRBrowserEngineClient" },
-]
-requires = ["HAVE_WEBCONTENTRESTRICTIONS"]
-
-[[legacy]]
 symbols = [
     "CGImageGetContentAverageLightLevelNits",
 ]

@@ -35,7 +35,11 @@
 #include <WebCore/CocoaView.h>
 #endif
 
+#if HAVE(BROWSERENGINEKIT_WEBCONTENTFILTER) && !HAVE(WEBCONTENTRESTRICTIONS_PATH_SPI)
+OBJC_CLASS BEWebContentFilter;
+#else
 OBJC_CLASS WCRBrowserEngineClient;
+#endif
 
 namespace WTF {
 class WorkQueue;
@@ -82,11 +86,18 @@ protected:
     virtual void isURLAllowedImpl(IsMainFrameLoad, const URL& mainDocumentURL, const URL&, CompletionHandler<void(bool, NSData *)>&&);
 
 private:
+#if HAVE(BROWSERENGINEKIT_WEBCONTENTFILTER) && !HAVE(WEBCONTENTRESTRICTIONS_PATH_SPI)
+    BEWebContentFilter* ensureWebContentFilter();
+#else
     WCRBrowserEngineClient* effectiveWCRBrowserEngineClient();
-    bool isWCRBrowserEngineClientEnabled() const;
+#endif
 
     mutable std::optional<bool> m_isEnabled;
+#if HAVE(BROWSERENGINEKIT_WEBCONTENTFILTER) && !HAVE(WEBCONTENTRESTRICTIONS_PATH_SPI)
+    const RetainPtr<BEWebContentFilter> m_webContentFilter WTF_GUARDED_BY_CAPABILITY(workQueueSingleton());
+#else
     const RetainPtr<WCRBrowserEngineClient> m_wcrBrowserEngineClient;
+#endif
 #if HAVE(WEBCONTENTRESTRICTIONS_PATH_SPI)
     String m_configurationPath;
 #endif

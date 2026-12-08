@@ -25,7 +25,7 @@
 
 #include "config.h"
 
-#if HAVE(WEBCONTENTRESTRICTIONS)
+#if HAVE(WEBCONTENTRESTRICTIONS) && (!HAVE(BROWSERENGINEKIT_WEBCONTENTFILTER) || HAVE(WEBCONTENTRESTRICTIONS_PATH_SPI))
 
 #import <Foundation/Foundation.h>
 #import <wtf/SoftLinking.h>

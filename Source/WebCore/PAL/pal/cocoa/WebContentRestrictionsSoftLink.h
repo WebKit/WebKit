@@ -25,7 +25,7 @@
 
 #import <wtf/Platform.h>
 
-#if HAVE(WEBCONTENTRESTRICTIONS)
+#if HAVE(WEBCONTENTRESTRICTIONS) && (!HAVE(BROWSERENGINEKIT_WEBCONTENTFILTER) || HAVE(WEBCONTENTRESTRICTIONS_PATH_SPI))
 
 #import <pal/spi/cocoa/WebContentRestrictionsSPI.h>
 #import <wtf/SoftLinking.h>
