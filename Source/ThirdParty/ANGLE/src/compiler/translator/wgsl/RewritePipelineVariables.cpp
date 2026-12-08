@@ -316,6 +316,39 @@ class RewritePipelineVarOutputBuilder
 
         return true;
     }
+
+    // Declares one fragment output per element of gl_FragData.
+    static void GenerateForFragData(RewritePipelineVarOutput::WgslIOBlock *ioblock,
+                                    RewritePipelineVarOutput::RewrittenVarSet *varsToReplace,
+                                    ImmutableString toStruct,
+                                    ImmutableString fromStruct,
+                                    TCompiler &compiler)
+    {
+        const TVariable *fragData = compiler.getSymbolTable().gl_FragData();
+        varsToReplace->insert(fragData->uniqueId().get());
+
+        ImmutableString replacement = CreateNameToReplaceBuiltin(ImmutableString("gl_FragData"));
+
+        // E.g. `gl_FragData_ : array<vec4<f32>, 1>,`.
+        TStringStream typeStream;
+        WriteWgslType(typeStream, fragData->getType(), {});
+        TString type = typeStream.str();
+        ioblock->angleGlobalMembers.push_back(
+            BuildConcatenatedImmutableString(replacement, " : ", type.c_str(), ","));
+
+        for (unsigned int i = 0; i < fragData->getType().getOutermostArraySize(); i++)
+        {
+            ImmutableString element = BuildConcatenatedImmutableString(replacement, i);
+
+            // E.g. `@location(0) gl_FragData_0 : vec4<f32>,`.
+            ioblock->angleAnnotatedMembers.push_back(
+                BuildConcatenatedImmutableString("@location(", i, ") ", element, " : vec4<f32>,"));
+
+            // E.g. `ANGLE_output_annotated.gl_FragData_0 = ANGLE_output_global.gl_FragData_[0];`.
+            ioblock->angleConversionFuncs.push_back(BuildConcatenatedImmutableString(
+                toStruct, ".", element, " = ", fromStruct, ".", replacement, "[", i, "];"));
+        }
+    }
 };
 
 // Given a list of `shaderVars` (as well as `compiler` and a list of global variables in the GLSL
@@ -342,10 +375,16 @@ class RewritePipelineVarOutputBuilder
 {
     for (const ShaderVariable &shaderVar : shaderVars)
     {
-        if (shaderVar.name == "gl_FragData" || shaderVar.name == "gl_SecondaryFragColorEXT" ||
+        if (shaderVar.name == "gl_FragData")
+        {
+            GenerateForFragData(ioblock, varsToReplace, toStruct, fromStruct, compiler);
+            continue;
+        }
+
+        if (shaderVar.name == "gl_SecondaryFragColorEXT" ||
             shaderVar.name == "gl_SecondaryFragDataEXT")
         {
-            // TODO(anglebug.com/42267100): declare gl_FragData as multiple variables.
+            // TODO(anglebug.com/42267100): declare these as multiple variables.
             UNIMPLEMENTED();
             return false;
         }
