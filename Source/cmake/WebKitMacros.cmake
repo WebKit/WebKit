@@ -1778,9 +1778,11 @@ endfunction()
 function(_WEBKIT_COMPUTE_SWIFT_SHARED_CLANG_FLAGS _outvar)
     # All Swift C++-interop targets pass the same -Xcc -D set so the clang
     # importer's module-cache hash matches and bmalloc/wtf/SDK PCMs build once.
-    # -I/-isystem/-fmodule-map-file/-fvisibility are not in the hash and stay
-    # per-target. Per-target target_compile_definitions are intentionally NOT
-    # forwarded here; the wrapper no longer mirrors plain -D to -Xcc.
+    # Search paths stay per-target, but a PCM's hash also covers each one that the
+    # module or a module it imports found a file through; see
+    # webkit_swift_webcore_private_importer_include_dirs(). Per-target
+    # target_compile_definitions are intentionally NOT forwarded here; the wrapper
+    # no longer mirrors plain -D to -Xcc.
     if (WIN32)
         set(_dllimport_decl "__declspec(dllimport)")
     else ()
@@ -1818,6 +1820,21 @@ function(_WEBKIT_COMPUTE_SWIFT_SHARED_CLANG_FLAGS _outvar)
     # (including Platform.h-derived flags like HAVE_MATERIAL_HOSTING that
     # cmakeconfig.h doesn't track).
     set(${_outvar} ${_flags} PARENT_SCOPE)
+endfunction()
+
+# The -Xcc -I paths, in order, that WebCore_Private finds files through when WebKit's Swift on macOS imports it
+# (WebKit_SWIFT_CLANG_INCLUDE_DIRS), such as <WebGPU/WebGPUCpp.h> through Source. A PCM's module-cache hash covers
+# every search path that the module or a module it imports used, so another Swift target that imports
+# WebCore_Private passes these ahead of its own paths to reuse WebKit's PCM instead of building its own.
+function(webkit_swift_webcore_private_importer_include_dirs _outvar)
+    set(${_outvar}
+        "${CMAKE_BINARY_DIR}"
+        # On Cocoa, also WTF's and bmalloc's.
+        "${PAL_FRAMEWORK_HEADERS_DIR}"
+        "${CMAKE_SOURCE_DIR}/Source"
+        "${CMAKE_SOURCE_DIR}/Source/ThirdParty/libwebrtc/Source"
+        PARENT_SCOPE
+    )
 endfunction()
 
 # Importer flags in the SDK module cache key to create one shared set of SDK modules.

@@ -11,6 +11,9 @@
 #     Swift target identically, or the module-cache hash forks and the SDK PCMs
 #     get rebuilt per-target. See _WEBKIT_COMPUTE_SWIFT_SHARED_CLANG_FLAGS in
 #     WebKitMacros.cmake, which is the single home for shared -Xcc -D flags.
+#     Search paths count too, including target include directories, which reach
+#     the importer as -I: a PCM's hash covers each one that the module or a
+#     module it imports found a file through.
 #
 # Included from WebKitCommon.cmake after Options${PORT}.cmake, which is the
 # earliest point where SWIFT_REQUIRED is known for every port.
