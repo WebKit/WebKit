@@ -66,7 +66,10 @@ SystemMallocStats WebMemorySampler::sampleSystemMalloc() const
     mallocStats.dispatchContinuationMallocZoneStats = stats;
     mallocStats.purgeableMallocZoneStats = stats;
 
+    // FIXME: rdar://194586757 Adopt malloc_get_zone_array().
+ALLOW_DEPRECATED_DECLARATIONS_BEGIN
     malloc_get_all_zones(mach_task_self(), 0, &rawZones, &count);
+ALLOW_DEPRECATED_DECLARATIONS_END
     auto zones = unsafeMakeSpan(rawZones, count);
     for (auto& zone : zones) {
         if (auto name = unsafeSpan(malloc_get_zone_name(reinterpret_cast<malloc_zone_t*>(zone))); name.data()) {
