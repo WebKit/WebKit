@@ -36,6 +36,7 @@
 #include <wtf/MonotonicTime.h>
 #include <wtf/Threading.h>
 #include <wtf/text/CString.h>
+#include <wtf/text/MakeString.h>
 
 namespace TestWebKitAPI {
 
@@ -236,6 +237,19 @@ public:
                 zwp_text_input_v1_send_preedit_styling(m_textInputV1, styling.index, styling.length, styling.style);
             zwp_text_input_v1_send_preedit_cursor(m_textInputV1, cursor);
             zwp_text_input_v1_send_preedit_string(m_textInputV1, serial, text.legacyCStringPointer(), "");
+        });
+    }
+
+    // Sends the events the function sends, in one pass, as an input method sends a burst of them.
+    void sendTextInputV1Events(Function<void(struct wl_resource*)>&& send)
+    {
+        runInCompositorThread([this, send = WTF::move(send)] mutable {
+            // The request that creates the text input may not have been handled yet: try again on the next pass.
+            if (!m_textInputV1) {
+                sendTextInputV1Events(WTF::move(send));
+                return;
+            }
+            send(m_textInputV1);
         });
     }
 
@@ -756,6 +770,130 @@ static void testDisplayWaylandInputMethodContextV1Preedit(WPEWaylandPlatformTest
     wpe_input_method_context_focus_out(context.get());
 }
 
+static void testDisplayWaylandInputMethodContextV1StaleSerial(WPEWaylandPlatformTest* test, gconstpointer)
+{
+    TestCompositor compositor;
+    if (!compositor.socketName()) {
+        g_test_skip("Could not create a Wayland socket");
+        return;
+    }
+    compositor.addTextInputManagerV1();
+
+    GUniqueOutPtr<GError> error;
+    g_assert_true(wpe_display_wayland_connect(WPE_DISPLAY_WAYLAND(test->display()), compositor.socketName(), &error.outPtr()));
+    g_assert_no_error(error.get());
+
+    auto* settings = wpe_display_get_settings(test->display());
+    wpe_settings_set_boolean(settings, WPE_SETTING_CREATE_VIEWS_WITH_A_TOPLEVEL, FALSE, WPE_SETTINGS_SOURCE_APPLICATION, &error.outPtr());
+    g_assert_no_error(error.get());
+    GRefPtr<WPEView> view = adoptGRef(wpe_view_new(test->display()));
+    GRefPtr<WPEInputMethodContext> context = adoptGRef(wpe_input_method_context_new(view.get()));
+    g_assert_cmpstr(G_OBJECT_TYPE_NAME(context.get()), ==, "WPEIMContextWaylandV1");
+
+    unsigned preeditStartedCount = 0;
+    g_signal_connect(context.get(), "preedit-started", G_CALLBACK(+[](WPEInputMethodContext*, unsigned* count) {
+        ++*count;
+    }), &preeditStartedCount);
+    unsigned preeditChangedCount = 0;
+    g_signal_connect(context.get(), "preedit-changed", G_CALLBACK(+[](WPEInputMethodContext*, unsigned* count) {
+        ++*count;
+    }), &preeditChangedCount);
+    SurroundingDeletion deletion;
+    g_signal_connect(context.get(), "delete-surrounding-bytes", G_CALLBACK(surroundingDeleted), &deletion);
+    // Like the web view, send the text expected after a commit at once, while the event is handled. Each one commits
+    // the state, so the serial goes up in the middle of a burst.
+    String committed;
+    g_signal_connect(context.get(), "committed", G_CALLBACK(+[](WPEInputMethodContext* context, const char* text, String* committed) {
+        *committed = makeString(*committed, String::fromUTF8(text));
+        auto utf8 = makeUTF8CString(*committed);
+        auto bytes = byteCast<char>(utf8.span());
+        wpe_input_method_context_set_surrounding(context, bytes.data(), bytes.size(), bytes.size(), bytes.size());
+    }), &committed);
+
+    // Without a seat the context is not activated, but it is the current one and gets the events. It has sent no
+    // state, so its serial is 0.
+    wpe_input_method_context_focus_in(context.get());
+
+    // A pre-edit after a commit, in the same burst: the commit's state makes the serial 1, and the pre-edit, sent with
+    // 0, is still applied. It came with no cursor, so the cursor is at its end.
+    compositor.sendTextInputV1Events([](struct wl_resource* textInput) {
+        zwp_text_input_v1_send_commit_string(textInput, 0, "x");
+        zwp_text_input_v1_send_preedit_string(textInput, 0, "yz", "");
+    });
+    waitUntil([&] {
+        return preeditChangedCount == 1;
+    });
+    g_assert_true(committed == "x"_s);
+    GUniqueOutPtr<char> preedit;
+    guint cursorOffset = 0;
+    wpe_input_method_context_get_preedit_string(context.get(), &preedit.outPtr(), nullptr, &cursorOffset);
+    g_assert_cmpstr(preedit.get(), ==, "yz");
+    g_assert_cmpuint(cursorOffset, ==, 2);
+
+    // Two commits in one burst, both sent with 1: the serial is 3 after them.
+    compositor.sendTextInputV1Events([](struct wl_resource* textInput) {
+        zwp_text_input_v1_send_commit_string(textInput, 1, "a");
+        zwp_text_input_v1_send_commit_string(textInput, 1, "b");
+    });
+    waitUntil([&] {
+        return committed == "xab"_s;
+    });
+    g_assert_cmpuint(preeditChangedCount, ==, 2);
+
+    // A reset commits the state with serial 4. Events sent before the input method saw it are dropped, with the
+    // deletion, the styling and the cursor sent for them; the next pre-edit has none of them.
+    wpe_input_method_context_reset(context.get());
+    compositor.sendTextInputV1Events([](struct wl_resource* textInput) {
+        zwp_text_input_v1_send_delete_surrounding_text(textInput, -1, 1);
+        zwp_text_input_v1_send_commit_string(textInput, 3, "c");
+        zwp_text_input_v1_send_preedit_styling(textInput, 0, 1, ZWP_TEXT_INPUT_V1_PREEDIT_STYLE_INCORRECT);
+        zwp_text_input_v1_send_preedit_cursor(textInput, 0);
+        zwp_text_input_v1_send_preedit_string(textInput, 3, "old", "");
+        zwp_text_input_v1_send_preedit_string(textInput, 4, "new", "");
+    });
+    waitUntil([&] {
+        return preeditChangedCount == 3;
+    });
+    GList* underlines = nullptr;
+    wpe_input_method_context_get_preedit_string(context.get(), &preedit.outPtr(), &underlines, &cursorOffset);
+    g_assert_cmpstr(preedit.get(), ==, "new");
+    g_assert_null(underlines);
+    g_assert_cmpuint(cursorOffset, ==, 3);
+
+    // A commit at the current serial ends the pre-edit. The dropped commit and its deletion were not applied.
+    compositor.sendTextInputV1Events([](struct wl_resource* textInput) {
+        zwp_text_input_v1_send_commit_string(textInput, 4, "d");
+    });
+    waitUntil([&] {
+        return committed == "xabd"_s;
+    });
+    g_assert_cmpuint(preeditChangedCount, ==, 4);
+    g_assert_cmpuint(deletion.emissions, ==, 0);
+    g_assert_cmpuint(preeditStartedCount, ==, 2);
+
+    // A reset drops an open pre-edit (serial 5 after the commit's state, 6 after the reset). A commit sent before the
+    // input method saw the reset is dropped, and the next pre-edit starts a new composition.
+    compositor.sendTextInputV1Events([](struct wl_resource* textInput) {
+        zwp_text_input_v1_send_preedit_string(textInput, 5, "p", "");
+    });
+    waitUntil([&] {
+        return preeditChangedCount == 5;
+    });
+    g_assert_cmpuint(preeditStartedCount, ==, 3);
+    wpe_input_method_context_reset(context.get());
+    compositor.sendTextInputV1Events([](struct wl_resource* textInput) {
+        zwp_text_input_v1_send_commit_string(textInput, 5, "e");
+        zwp_text_input_v1_send_preedit_string(textInput, 6, "q", "");
+    });
+    waitUntil([&] {
+        return preeditChangedCount == 6;
+    });
+    g_assert_cmpuint(preeditStartedCount, ==, 4);
+    g_assert_true(committed == "xabd"_s);
+
+    wpe_input_method_context_focus_out(context.get());
+}
+
 static void testDisplayWaylandInputMethodContextV3DeleteSurrounding(WPEWaylandPlatformTest* test, gconstpointer)
 {
     TestCompositor compositor;
@@ -1157,6 +1295,7 @@ void beforeAll()
     WPEWaylandPlatformTest::add("DisplayWayland", "input-method-context-v1-reset", testDisplayWaylandInputMethodContextV1Reset);
     WPEWaylandPlatformTest::add("DisplayWayland", "input-method-context-v1-delete-surrounding", testDisplayWaylandInputMethodContextV1DeleteSurrounding);
     WPEWaylandPlatformTest::add("DisplayWayland", "input-method-context-v1-preedit", testDisplayWaylandInputMethodContextV1Preedit);
+    WPEWaylandPlatformTest::add("DisplayWayland", "input-method-context-v1-stale-serial", testDisplayWaylandInputMethodContextV1StaleSerial);
     WPEWaylandPlatformTest::add("DisplayWayland", "input-method-context-v3", testDisplayWaylandInputMethodContextV3);
     WPEWaylandPlatformTest::add("DisplayWayland", "input-method-context-v3-delete-surrounding", testDisplayWaylandInputMethodContextV3DeleteSurrounding);
     WPEWaylandPlatformTest::add("DisplayWayland", "input-method-context-v3-reset", testDisplayWaylandInputMethodContextV3Reset);
