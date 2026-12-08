@@ -1,6 +1,42 @@
 # SPI used by WebKit on iOS.
 # More info: https://github.com/WebKit/WebKit/wiki/Using-SPI-on-Apple-platforms
 
+# DataDetectors is used to implement Apple-specific data detection features
+# (detected links in page content, their context menus and previews, telephone
+# number auto-linking and data detectors in Live Text results). These are not
+# needed for web compatibility; other browsers can implement similar features
+# with public API such as NSDataDetector.
+[[not-web-essential]]
+request = "rdar://194452876"
+selectors = [
+    { name = "actionsForURL:identifier:selectedText:results:context:", class = "DDDetectionController" },
+    { name = "boundingQuads", class = "VKWKDataDetectorInfo" },
+    { name = "contextMenuConfigurationForURL:identifier:selectedText:results:inView:context:menuIdentifier:", class = "DDContextMenuAction" },
+    { name = "contextMenuConfigurationWithResult:inView:context:menuIdentifier:", class = "DDContextMenuAction" },
+    { name = "contextMenuConfigurationWithURL:inView:context:menuIdentifier:", class = "DDContextMenuAction" },
+    { name = "coreResult", class = "DDScannerResult" },
+    { name = "defaultActionForURL:results:context:", class = "DDDetectionController" },
+    { name = "hasUserInterface", class = "DDAction" },
+    { name = "interactionDidStartForURL:", class = "DDDetectionController" },
+    { name = "performAction:fromAlertController:interactionDelegate:", class = "DDDetectionController" },
+    { name = "resultForURL:identifier:selectedText:results:context:extendedContext:", class = "DDDetectionController" },
+    { name = "shouldImmediatelyLaunchDefaultActionForURL:", class = "DDDetectionController" },
+    { name = "textDataDetectors", class = "VKImageAnalysis" },
+    { name = "updateContext:withSourceRect:", class = "DDContextMenuAction" },
+]
+
+[[not-web-essential]]
+request = "rdar://194452876"
+selectors = [
+    { name = "interactionURL", class = "DDContextMenuConfiguration" },
+    { name = "interactionViewControllerProvider", class = "DDContextMenuConfiguration" },
+]
+requires = [
+    # The code checks for DD_CONTEXT_MENU_SPI_VERSION, which comes from an
+    # internal SDK header.
+    "USE_APPLE_INTERNAL_SDK"
+]
+
 # We don't expect other browsers to support our app extension model of web
 # extensions and to provide their own native messaging implementation.
 [[not-web-essential]]

@@ -47,6 +47,52 @@ symbols = [
     "CTFontManagerCreateMemorySafeFontDescriptorFromData",
 ]
 
+# DataDetectors is used to implement Apple-specific data detection features
+# (detected links in page content, their context menus and previews, telephone
+# number auto-linking and data detectors in Live Text results). These are not
+# needed for web compatibility; other browsers can implement similar features
+# with public API such as NSDataDetector.
+[[not-web-essential]]
+request = "rdar://194452876"
+classes = [
+    "DDContextMenuAction",
+    "DDContextMenuConfiguration",
+    "DDDetectionController",
+    "DDScannerResult",
+]
+selectors = [
+    { name = "coreResult", class = "DDScannerResult" },
+    { name = "resultsFromCoreResults:", class = "DDScannerResult" },
+]
+symbols = [
+    "DDDFACacheCreateFromFramework",
+    "DDDFAScannerCreateFromCache",
+    "DDDFAScannerFirstResultInUnicharArray",
+    "DDResultDisableURLSchemeChecking",
+    "DDResultGetCategory",
+    "DDResultGetQueryRangeForURLification",
+    "DDResultGetSubResults",
+    "DDResultGetType",
+    "DDResultHasProperties",
+    "DDResultIsPastDate",
+    "DDScanQueryAddLineBreak",
+    "DDScanQueryAddSeparator",
+    "DDScanQueryAddTextFragment",
+    "DDScanQueryCreate",
+    "DDScanQueryCreateFromString",
+    "DDScanQueryGetFragmentMetaData",
+    "DDScannerCopyResultsWithOptions",
+    "DDScannerCreate",
+    "DDScannerEnableOptionalSource",
+    "DDScannerScanQuery",
+    "DDScannerSetQOS",
+    "DDShouldImmediatelyShowActionSheetForResult",
+    "DDShouldImmediatelyShowActionSheetForURL",
+    "DDShouldUseLightLinksForResult",
+    "DDURLStringForResult",
+    "DDURLTapAndHoldSchemes",
+]
+
 [[temporary-usage]]
 request = "rdar://141698311"
 cleanup = "rdar://157890302"
