@@ -1883,6 +1883,70 @@ TEST(WritingTools, Composition)
     TestWebKitAPI::Util::run(&finished);
 }
 
+TEST(WritingTools, CompositionWithSelectionStartingAtNonEditableElement)
+{
+    RetainPtr session = adoptNS([[WTSession alloc] initWithType:WTSessionTypeComposition textViewDelegate:nil]);
+
+    RetainPtr webView = adoptNS([[WritingToolsWKWebView alloc] initWithHTMLString:@"<html><head></head><body dir='auto' style='overflow-wrap: break-word; -webkit-nbsp-mode: space; line-break: after-white-space;'><div dir='auto'>Thanks &#x200B;<span id='non-editable' contenteditable='false' style='display: inline-block; -webkit-user-select: all;'><b>Non-editable Content</b></span>&nbsp;for teh help, she sent teh file yesterday and it were great!</div></body></html>"]);
+    [webView _setEditable:YES];
+    [webView focusDocumentBodyAndSelectAll];
+
+    [webView stringByEvaluatingJavaScript:@"(() => { const div = document.querySelector('div'); getSelection().setBaseAndExtent(div, 1, div.lastChild, div.lastChild.length); })()"];
+    [webView waitForNextPresentationUpdate];
+
+    RetainPtr originalText = [webView contentsAsStringWithoutNBSP];
+    RetainPtr rewrittenText = @"Non-editable Content was a big help; she sent the file yesterday, and it was great!";
+    RetainPtr expectedText = [[originalText substringToIndex:[originalText rangeOfString:@"Non-editable Content"].location] stringByAppendingString:rewrittenText];
+
+    __block bool finished = false;
+    [[webView writingToolsDelegate] willBeginWritingToolsSession:session requestContexts:^(NSArray<WTContext *> *contexts) {
+        EXPECT_EQ(1UL, contexts.count);
+
+        RetainPtr contextText = [contexts.firstObject attributedText];
+        auto elementRange = [[contextText string] rangeOfString:@"Non-editable Content"];
+        EXPECT_EQ(8UL, elementRange.location);
+        EXPECT_NULL([contextText attribute:WTWritingToolsPreservedAttributeName atIndex:elementRange.location effectiveRange:nil]);
+
+        auto replacementRange = [contexts.firstObject range];
+        EXPECT_EQ(elementRange.location, replacementRange.location);
+        EXPECT_EQ([contextText length], NSMaxRange(replacementRange));
+
+        [[webView writingToolsDelegate] didBeginWritingToolsSession:session contexts:contexts];
+        [[webView writingToolsDelegate] writingToolsSession:session didReceiveAction:WTActionCompositionRestart];
+
+        RetainPtr attributedText = adoptNS([[NSAttributedString alloc] initWithString:rewrittenText]);
+
+        [[webView writingToolsDelegate] compositionSession:session didReceiveText:attributedText replacementRange:replacementRange inContext:contexts.firstObject finished:NO];
+        [webView waitForContentValue:expectedText];
+
+        [[webView writingToolsDelegate] compositionSession:session didReceiveText:attributedText replacementRange:replacementRange inContext:contexts.firstObject finished:YES];
+        [webView waitForNextPresentationUpdate];
+
+        EXPECT_WK_STREQ(expectedText, [webView contentsAsStringWithoutNBSP]);
+        EXPECT_FALSE([[webView objectByEvaluatingJavaScript:@"!!document.getElementById('non-editable')"] boolValue]);
+
+        [[webView writingToolsDelegate] writingToolsSession:session didReceiveAction:WTActionShowOriginal];
+        [webView waitForNextPresentationUpdate];
+
+        EXPECT_WK_STREQ(originalText, [webView contentsAsStringWithoutNBSP]);
+        EXPECT_TRUE([[webView objectByEvaluatingJavaScript:@"!!document.getElementById('non-editable')"] boolValue]);
+
+        [[webView writingToolsDelegate] writingToolsSession:session didReceiveAction:WTActionShowRewritten];
+        [webView waitForNextPresentationUpdate];
+
+        EXPECT_WK_STREQ(expectedText, [webView contentsAsStringWithoutNBSP]);
+
+        [[webView writingToolsDelegate] didEndWritingToolsSession:session accepted:YES];
+        [webView waitForNextPresentationUpdate];
+
+        EXPECT_WK_STREQ(expectedText, [webView contentsAsStringWithoutNBSP]);
+
+        finished = true;
+    }];
+
+    TestWebKitAPI::Util::run(&finished);
+}
+
 TEST(WritingTools, CompositionRevert)
 {
     RetainPtr session = adoptNS([[WTSession alloc] initWithType:WTSessionTypeComposition textViewDelegate:nil]);
