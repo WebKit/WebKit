@@ -422,6 +422,7 @@ void GridLayout::layout()
     updateGridItemRenderers(previousGridItemRects);
     updateGridItemGridAreas(usedTrackPositions, gridItemRects);
     updateFormattingContextRootRenderer(usedBlockContentSize, gridItemRects, autoRepeatColumnsCount, autoRepeatRowsCount, leadingImplicitColumnsCount, leadingImplicitRowsCount, collapsedColumnTracks, collapsedRowTracks);
+    updateGridLinePositions(usedTrackPositions);
     layoutOutOfFlowBoxes(usedTrackPositions);
 
     CheckedRef renderGrid = gridBoxRenderer();
@@ -497,10 +498,8 @@ void GridLayout::layoutOutOfFlowBoxes(const Layout::UsedTrackPositions& usedTrac
     if (!outOfFlowDescendants)
         return;
 
-    // Populate grid positions so that gridAreaRangeForOutOfFlow (called from
-    // PositionedLayoutConstraints::captureGridArea during positioned layout)
-    // can resolve grid lines to their positions in the grid.
-    populateGridPositionsForOutOfFlowLayout(usedTrackPositions);
+    // Ensure numTracks() returns the correct value for each direction.
+    renderGrid->currentGrid().ensureGridSize(usedTrackPositions.rows.sizes().size(), usedTrackPositions.columns.sizes().size());
 
     // FIXME: Determine whether we should conditionally use RelayoutChildren::No
     // based on whether the grid container size changed, matching the legacy path's
@@ -508,12 +507,9 @@ void GridLayout::layoutOutOfFlowBoxes(const Layout::UsedTrackPositions& usedTrac
     renderGrid->layoutOutOfFlowBoxes(RelayoutChildren::Yes);
 }
 
-void GridLayout::populateGridPositionsForOutOfFlowLayout(const Layout::UsedTrackPositions& usedTrackPositions)
+void GridLayout::updateGridLinePositions(const Layout::UsedTrackPositions& usedTrackPositions)
 {
     CheckedRef renderGrid = gridBoxRenderer();
-
-    // Ensure numTracks() returns the correct value for each direction.
-    renderGrid->currentGrid().ensureGridSize(usedTrackPositions.rows.sizes().size(), usedTrackPositions.columns.sizes().size());
 
     // RenderGrid's line positions are relative to the border box.
     auto populate = [&](Style::GridTrackSizingDirection direction) {
