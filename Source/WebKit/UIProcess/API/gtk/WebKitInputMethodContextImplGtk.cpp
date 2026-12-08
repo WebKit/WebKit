@@ -29,6 +29,7 @@
 #include <wtf/glib/GUniquePtr.h>
 #include <wtf/glib/WTFGType.h>
 #include <wtf/text/CString.h>
+#include <wtf/text/StringCommon.h>
 
 #if USE(GTK4) && !GTK_CHECK_VERSION(4, 14, 0)
 #include <dlfcn.h>
@@ -176,16 +177,35 @@ static void webkitInputMethodContextImplGtkSetEnablePreedit(WebKitInputMethodCon
     gtk_im_context_set_use_preedit(priv->context.get(), enabled);
 }
 
+enum class PreeditOffsetRounding : bool { Back, Forward };
+
+// Converts a byte offset in the pre-edit to code points. An offset past the end is the end. An offset inside a
+// character follows the rule for edits: a range grows to whole characters, so its start moves back, and its end
+// moves forward.
+static unsigned preeditCharacterOffset(std::span<const char> text, int byteOffset, PreeditOffsetRounding rounding)
+{
+    auto clampedByteOffset = std::min<size_t>(clampTo<unsigned>(byteOffset), text.size());
+    // A character the offset is inside of is counted.
+    auto offset = g_utf8_pointer_to_offset(text.data(), text.subspan(clampedByteOffset).data());
+    bool insideCharacter = clampedByteOffset < text.size() && (static_cast<unsigned char>(text[clampedByteOffset]) & 0xC0) == 0x80;
+    if (rounding == PreeditOffsetRounding::Back && insideCharacter)
+        offset--;
+    return offset;
+}
+
 static void webkitInputMethodContextImplGtkGetPreedit(WebKitInputMethodContext* context, char** text, GList** underlines, guint* cursorOffset)
 {
     auto* priv = WEBKIT_INPUT_METHOD_CONTEXT_IMPL_GTK(context)->priv;
+    GUniqueOutPtr<char> preeditText;
     PangoAttrList* attrList = nullptr;
     int offset;
-    gtk_im_context_get_preedit_string(priv->context.get(), text, underlines ? &attrList : nullptr, &offset);
+    gtk_im_context_get_preedit_string(priv->context.get(), (text || underlines) ? &preeditText.outPtr() : nullptr, underlines ? &attrList : nullptr, &offset);
 
     if (underlines) {
         *underlines = nullptr;
         if (attrList) {
+            // Pango ranges are in bytes; WebKitInputMethodContext gives underlines in code points.
+            auto preeditSpan = unsafeSpan(preeditText.get() ? preeditText.get() : "");
             PangoAttrIterator* iter = pango_attr_list_get_iterator(attrList);
 
             do {
@@ -195,7 +215,8 @@ static void webkitInputMethodContextImplGtkGetPreedit(WebKitInputMethodContext* 
                 int start, end;
                 pango_attr_iterator_range(iter, &start, &end);
 
-                auto* underline = webkit_input_method_underline_new(clampTo<unsigned>(start), clampTo<unsigned>(end));
+                auto* underline = webkit_input_method_underline_new(preeditCharacterOffset(preeditSpan, start, PreeditOffsetRounding::Back),
+                    preeditCharacterOffset(preeditSpan, end, PreeditOffsetRounding::Forward));
                 if (auto* colorAttribute = pango_attr_iterator_get(iter, PANGO_ATTR_UNDERLINE_COLOR)) {
                     PangoColor* color = &(reinterpret_cast<PangoAttrColor*>(colorAttribute))->color;
                     GdkRGBA rgba = { color->red / 65535.f, color->green / 65535.f, color->blue / 65535.f, 1.f };
@@ -204,10 +225,14 @@ static void webkitInputMethodContextImplGtkGetPreedit(WebKitInputMethodContext* 
 
                 *underlines = g_list_prepend(*underlines, underline);
             } while (pango_attr_iterator_next(iter));
+            pango_attr_iterator_destroy(iter);
         }
     }
 
     g_clear_pointer(&attrList, pango_attr_list_unref);
+
+    if (text)
+        *text = preeditText.release();
 
     if (cursorOffset)
         *cursorOffset = clampTo<unsigned>(offset);

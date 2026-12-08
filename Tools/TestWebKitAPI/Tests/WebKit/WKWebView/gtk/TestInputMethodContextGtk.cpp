@@ -21,6 +21,8 @@
 
 #include "WebViewTest.h"
 #include <gtk/gtkimmodule.h>
+#include <wtf/Vector.h>
+#include <wtf/glib/GRefPtr.h>
 #include <wtf/glib/GUniquePtr.h>
 
 // These tests drive the web view's own input method context (WebKitInputMethodContextImplGtk) through a test GTK input
@@ -36,6 +38,9 @@ typedef struct _TestInputMethod {
     char* preedit;
     // Like IBus: a reset drops the preedit at once. Otherwise, like GTK's Wayland context, it keeps it.
     bool resetDropsPreedit;
+    // An underline on the preedit, in bytes as Pango counts, when the start isn't negative.
+    int underlineStart;
+    int underlineEnd;
     GString* calls;
 } TestInputMethod;
 
@@ -119,14 +124,22 @@ static void testInputMethodGetPreeditString(GtkIMContext* context, char** text, 
     const char* preedit = inputMethod->preedit ? inputMethod->preedit : "";
     if (text)
         *text = g_strdup(preedit);
-    if (attributes)
+    if (attributes) {
         *attributes = pango_attr_list_new();
+        if (inputMethod->underlineStart >= 0) {
+            auto* underline = pango_attr_underline_new(PANGO_UNDERLINE_SINGLE);
+            underline->start_index = inputMethod->underlineStart;
+            underline->end_index = inputMethod->underlineEnd;
+            pango_attr_list_insert(*attributes, underline);
+        }
+    }
     if (cursorPosition)
         *cursorPosition = g_utf8_strlen(preedit, -1);
 }
 
 static void test_input_method_init(TestInputMethod* inputMethod)
 {
+    inputMethod->underlineStart = -1;
     inputMethod->calls = g_string_new(nullptr);
 }
 
@@ -195,6 +208,41 @@ public:
         g_assert_cmpstr(s_inputMethod->surroundingText, ==, expected);
         g_assert_cmpint(s_inputMethod->surroundingCursorIndex, ==, cursorIndex);
     }
+
+    GUniquePtr<char> editableTextContent()
+    {
+        return GUniquePtr<char>(javascriptResultToCString(runJavaScriptAndWaitUntilFinished("document.getElementById('editable').textContent", nullptr)));
+    }
+
+    void waitUntilEditableTextContentIs(const char* expected)
+    {
+        auto textContentIs = [&] {
+            return !g_strcmp0(editableTextContent().get(), expected);
+        };
+        waitUntil(textContentIs);
+        auto textContent = editableTextContent();
+        g_assert_cmpstr(textContent.get(), ==, expected);
+    }
+
+    // The pixels of the visible part of the view, to compare two renderings of the same page.
+    Vector<uint8_t> snapshotPixels()
+    {
+        webkit_web_view_get_snapshot(m_webView.get(), WEBKIT_SNAPSHOT_REGION_VISIBLE, WEBKIT_SNAPSHOT_OPTIONS_NONE, nullptr, [](GObject* webView, GAsyncResult* result, gpointer userData) {
+            auto* test = static_cast<InputMethodGtkTest*>(userData);
+            GUniqueOutPtr<GError> error;
+            GRefPtr<GdkTexture> texture = adoptGRef(webkit_web_view_get_snapshot_finish(WEBKIT_WEB_VIEW(webView), result, &error.outPtr()));
+            g_assert_no_error(error.get());
+            auto stride = gdk_texture_get_width(texture.get()) * 4;
+            test->m_snapshotPixels.resize(stride * gdk_texture_get_height(texture.get()));
+            gdk_texture_download(texture.get(), test->m_snapshotPixels.mutableSpan().data(), stride);
+            test->quitMainLoop();
+        }, this);
+        g_main_loop_run(m_mainLoop);
+        g_assert_false(m_snapshotPixels.isEmpty());
+        return std::exchange(m_snapshotPixels, { });
+    }
+
+    Vector<uint8_t> m_snapshotPixels;
 };
 
 static void testInputMethodContextGtkCommit(InputMethodGtkTest* test, gconstpointer)
@@ -326,6 +374,42 @@ static void testInputMethodContextGtkDeleteSurroundingNextToEmoji(InputMethodGtk
     g_assert_true(handled);
 }
 
+// A contenteditable, because an <input> clips the bottom row of its line, where the preedit underline is painted.
+static void loadPreeditUnderlinePage(InputMethodGtkTest* test)
+{
+    test->loadHtml("<div id='editable' contenteditable spellcheck='false' style='font: 40px monospace; caret-color: transparent'>abcdefgh</div>", nullptr);
+    test->waitUntilLoadFinished();
+    test->focusEditableAndWaitUntilInputMethodFocused();
+    test->runJavaScriptAndWaitUntilFinished("getSelection().collapse(editable.firstChild, 4)", nullptr);
+}
+
+static void testInputMethodContextGtkPreeditUnderlineAfterEmoji(InputMethodGtkTest* test, gconstpointer)
+{
+    // The emoji is committed and the preedit is "ab", with "a" underlined.
+    loadPreeditUnderlinePage(test);
+    g_signal_emit_by_name(s_inputMethod, "commit", "\xF0\x9F\x98\x80");
+    test->waitUntilEditableTextContentIs("abcd\xF0\x9F\x98\x80" "efgh");
+    s_inputMethod->underlineStart = 0;
+    s_inputMethod->underlineEnd = 1;
+    testInputMethodSetPreedit(s_inputMethod, "ab");
+    test->waitUntilEditableTextContentIs("abcd\xF0\x9F\x98\x80" "abefgh");
+    auto committedEmojiPixels = test->snapshotPixels();
+
+    // The input method drops its preedit when the field loses the focus.
+    test->runJavaScriptAndWaitUntilFinished("document.activeElement.blur()", nullptr);
+    g_assert_true(test->waitUntil([] { return !s_inputMethod->hasFocus && !s_inputMethod->preedit; }));
+
+    // The same text, with the emoji in the preedit: Pango puts "a" at byte 4, and the page shows the same underline.
+    loadPreeditUnderlinePage(test);
+    s_inputMethod->underlineStart = 4;
+    s_inputMethod->underlineEnd = 5;
+    testInputMethodSetPreedit(s_inputMethod, "\xF0\x9F\x98\x80" "ab");
+    test->waitUntilEditableTextContentIs("abcd\xF0\x9F\x98\x80" "abefgh");
+    auto preeditEmojiPixels = test->snapshotPixels();
+
+    g_assert_true(committedEmojiPixels == preeditEmojiPixels);
+}
+
 void beforeAll()
 {
     // The environment variable wins over the setting the tests use.
@@ -339,6 +423,7 @@ void beforeAll()
     InputMethodGtkTest::add("WebKitInputMethodContextGtk", "reset-drops-preedit", testInputMethodContextGtkResetDropsPreedit);
     InputMethodGtkTest::add("WebKitInputMethodContextGtk", "reset-without-preedit", testInputMethodContextGtkResetWithoutPreedit);
     InputMethodGtkTest::add("WebKitInputMethodContextGtk", "page-changes-field-during-composition", testInputMethodContextGtkPageChangesFieldDuringComposition);
+    InputMethodGtkTest::add("WebKitInputMethodContextGtk", "preedit-underline-after-emoji", testInputMethodContextGtkPreeditUnderlineAfterEmoji);
 }
 
 void afterAll()
