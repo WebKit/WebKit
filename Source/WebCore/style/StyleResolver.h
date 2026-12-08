@@ -83,6 +83,10 @@ struct ResolutionContext {
 
 using KeyframesRuleMap = HashMap<AtomString, Ref<StyleRuleKeyframes>>;
 
+// FIXME: Page size and margins don't match named @page rules until each page can have its own.
+// (https://bugs.webkit.org/show_bug.cgi?id=329660)
+enum class MatchNamedPageRules : bool { No, Yes };
+
 class Resolver : public ThreadSafeRefCounted<Resolver>, public CanMakeSingleThreadWeakPtr<Resolver> {
     WTF_MAKE_TZONE_ALLOCATED(Resolver);
 public:
@@ -100,7 +104,7 @@ public:
 
     WEBCORE_EXPORT std::optional<ResolvedStyle> styleForPseudoElement(Element&, const PseudoElementRequest&, const ResolutionContext&);
 
-    std::unique_ptr<Style::ComputedStyle> styleForPage(int pageIndex);
+    std::unique_ptr<Style::ComputedStyle> styleForPage(int pageIndex, MatchNamedPageRules = MatchNamedPageRules::Yes);
     std::unique_ptr<Style::ComputedStyle> defaultStyleForElement(const Element*);
 
     NODELETE Document& document();

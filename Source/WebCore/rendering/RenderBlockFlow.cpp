@@ -2142,7 +2142,7 @@ static bool inNormalFlow(RenderBox& child)
 }
 
 // https://drafts.csswg.org/css-page-3/#using-named-pages
-static AtomString usedPageValue(const RenderElement& renderer)
+AtomString RenderBlockFlow::usedPageValue(const RenderElement& renderer)
 {
     for (CheckedRef ancestor : lineageOfType<RenderElement>(renderer)) {
         if (auto name = ancestor->style().pageName().tryValue())
@@ -2177,6 +2177,11 @@ static AtomString startOrEndPageName(const RenderBox& box, PageValueEdge edge)
     return name;
 }
 
+AtomString RenderBlockFlow::startPageName(const RenderBox& box)
+{
+    return startOrEndPageName(box, PageValueEdge::Start);
+}
+
 static bool pageValuesForceBreakBefore(const RenderBlockFlow& parent, const RenderBox& child)
 {
     // A multicol container's children are its flow, column sets and spanners, not its content. Blocks inside inlines aren't supported.
@@ -2189,7 +2194,7 @@ static bool pageValuesForceBreakBefore(const RenderBlockFlow& parent, const Rend
     auto startName = startOrEndPageName(child, PageValueEdge::Start);
     if (endName == startName)
         return false;
-    auto parentUsedValue = usedPageValue(parent);
+    auto parentUsedValue = RenderBlockFlow::usedPageValue(parent);
     return (endName.isNull() ? parentUsedValue : endName) != (startName.isNull() ? parentUsedValue : startName);
 }
 

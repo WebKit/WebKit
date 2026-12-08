@@ -40,6 +40,9 @@ class GraphicsContext;
 class IntRect;
 class LocalFrame;
 class Node;
+class RenderView;
+
+enum class PageOrientation : uint8_t;
 
 class PrintContext : public FrameDestructionObserver, public RefCounted<PrintContext> {
     WTF_MAKE_TZONE_ALLOCATED_EXPORT(PrintContext, WEBCORE_EXPORT);
@@ -85,6 +88,8 @@ public:
     WEBCORE_EXPORT static int pageNumberForElement(Element*, const FloatSize& pageSizeInPixels); // Returns -1 if page isn't found.
     WEBCORE_EXPORT static String pageProperty(LocalFrame*, const String& propertyName, int pageNumber);
     WEBCORE_EXPORT static bool isPageBoxVisible(LocalFrame*, int pageNumber);
+    // Assumes untiled pages. Pages after the first need up-to-date layout.
+    static AtomString pageName(const RenderView&, int pageIndex);
     WEBCORE_EXPORT static String pageSizeAndMarginsInPixels(LocalFrame*, int pageNumber, int width, int height, int marginTop, int marginRight, int marginBottom, int marginLeft);
     WEBCORE_EXPORT static int numberOfPages(LocalFrame&, const FloatSize& pageSizeInPixels);
     // Used by print reftests.
@@ -114,8 +119,10 @@ private:
         IntSize pageAreaSize;
         IntBoxExtent margin;
         Vector<unsigned> pageIndexes { };
+        Vector<PageOrientation> pageOrientations { };
 
         IntSize pageSize() const;
+        IntSize orientedPageSize(unsigned position) const;
         IntSize totalSize() const;
         IntRect pageRect(unsigned pageIndex) const;
     };

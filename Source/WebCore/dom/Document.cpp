@@ -3352,6 +3352,13 @@ bool Document::isPageBoxVisible(int pageIndex)
     return pageStyle->visibility() != Visibility::Hidden; // display property doesn't apply to @page.
 }
 
+PageOrientation Document::pageOrientation(int pageIndex)
+{
+    updateStyleIfNeeded();
+    auto style = protect(styleScope().resolver())->styleForPage(pageIndex);
+    return style->pageOrientation();
+}
+
 // Percentages use the page box left and right its width, top and bottom its height.
 // https://drafts.csswg.org/css-page-3/#page-properties
 static RectEdges<std::optional<float>> pageMarginForStyle(const Style::ComputedStyle& pageStyle, FloatSize pageBoxSize)
@@ -3373,7 +3380,7 @@ static RectEdges<std::optional<float>> pageMarginForStyle(const Style::ComputedS
 void Document::pageSizeAndMarginsInPixels(int pageIndex, IntSize& pageSize, int& marginTop, int& marginRight, int& marginBottom, int& marginLeft)
 {
     updateStyleIfNeeded();
-    auto style = protect(styleScope().resolver())->styleForPage(pageIndex);
+    auto style = protect(styleScope().resolver())->styleForPage(pageIndex, Style::MatchNamedPageRules::No);
 
     pageSize = WTF::switchOn(style->pageSize(),
         [&](const CSS::Keyword::Auto&) {
@@ -3412,7 +3419,7 @@ void Document::pageSizeAndMarginsInPixels(int pageIndex, IntSize& pageSize, int&
 RectEdges<std::optional<float>> Document::pageMarginInPixels(int pageIndex, FloatSize pageBoxSizeInPixels)
 {
     updateStyleIfNeeded();
-    auto style = protect(styleScope().resolver())->styleForPage(pageIndex);
+    auto style = protect(styleScope().resolver())->styleForPage(pageIndex, Style::MatchNamedPageRules::No);
     return pageMarginForStyle(*style, pageBoxSizeInPixels);
 }
 

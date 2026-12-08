@@ -283,6 +283,7 @@ public:
     PREFERRED_TYPE(bool) unsigned isPopoverInvoker : 1;
 
     PREFERRED_TYPE(ScrollAxisLock) unsigned scrollAxisLock : 1;
+    PREFERRED_TYPE(PageOrientation) unsigned pageOrientation : 2;
 
 private:
     NonInheritedRareData();

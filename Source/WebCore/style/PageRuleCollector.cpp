@@ -54,26 +54,19 @@ bool PageRuleCollector::isFirstPage(int pageIndex) const
     return (!pageIndex);
 }
 
-WTF::String PageRuleCollector::pageName(int /* pageIndex */) const
-{
-    // FIXME: Implement page index to page name mapping.
-    return emptyString();
-}
-
-void PageRuleCollector::matchAllPageRules(int pageIndex)
+void PageRuleCollector::matchAllPageRules(int pageIndex, const AtomString& pageName)
 {
     auto isLeft = isLeftPage(pageIndex);
     auto isFirst = isFirstPage(pageIndex);
-    auto page = pageName(pageIndex);
 
-    matchPageRules(UserAgentStyle::sheets().defaultPrintStyle.get(), isLeft, isFirst, page);
-    matchPageRules(protect(m_ruleSets.userStyle()), isLeft, isFirst, page);
+    matchPageRules(UserAgentStyle::sheets().defaultPrintStyle.get(), isLeft, isFirst, pageName);
+    matchPageRules(protect(m_ruleSets.userStyle()), isLeft, isFirst, pageName);
     // Only consider the global author RuleSet for @page rules, as per the HTML5 spec.
     if (m_ruleSets.isAuthorStyleDefined())
-        matchPageRules(protect(&m_ruleSets.authorStyle()), isLeft, isFirst, page);
+        matchPageRules(protect(&m_ruleSets.authorStyle()), isLeft, isFirst, pageName);
 }
 
-void PageRuleCollector::matchPageRules(RuleSet* rules, bool isLeftPage, bool isFirstPage, const WTF::String& pageName)
+void PageRuleCollector::matchPageRules(RuleSet* rules, bool isLeftPage, bool isFirstPage, const AtomString& pageName)
 {
     if (!rules)
         return;
@@ -90,7 +83,7 @@ void PageRuleCollector::matchPageRules(RuleSet* rules, bool isLeftPage, bool isF
     });
 }
 
-NODELETE static bool checkPageSelectorComponents(const CSSSelector& selector, bool isLeftPage, bool isFirstPage, const WTF::String& pageName)
+NODELETE static bool checkPageSelectorComponents(const CSSSelector& selector, bool isLeftPage, bool isFirstPage, const AtomString& pageName)
 {
     for (const CSSSelector* component = &selector; component; component = component->precedingInComplexSelector()) {
         if (component->match() == CSSSelector::Match::Tag) {
@@ -110,7 +103,7 @@ NODELETE static bool checkPageSelectorComponents(const CSSSelector& selector, bo
     return true;
 }
 
-void PageRuleCollector::matchPageRulesForList(Vector<Ref<StyleRulePage>>& matchedRules, const Vector<Ref<StyleRulePage>>& rules, bool isLeftPage, bool isFirstPage, const WTF::String& pageName)
+void PageRuleCollector::matchPageRulesForList(Vector<Ref<StyleRulePage>>& matchedRules, const Vector<Ref<StyleRulePage>>& rules, bool isLeftPage, bool isFirstPage, const AtomString& pageName)
 {
     for (auto& rule : rules) {
         if (!checkPageSelectorComponents(rule->selector(), isLeftPage, isFirstPage, pageName))
