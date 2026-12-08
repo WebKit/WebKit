@@ -94,9 +94,9 @@ td text node contents
 </tbody>
 </table>
 
-FAIL table expecting name from 2 aria-labelledby refs assert_equals: <table id="el-1" class="ex-label" data-testname="table expecting name from 2 aria-labelledby refs" aria-labelledby="el-1-label-1 el-1-label-2" aria-label="table aria-label attribute value" title="table title attribute value" data-expectedlabel="aria-labelledby ref element #1 text contents aria-labelledby ref element #2 text contents"><caption>caption text contents</caption><caption>Duplicate caption text contents</caption><tbody><tr><td>td text node contents</td></tr></tbody></table> expected "aria-labelledby ref element #1 text contents aria-labelledby ref element #2 text contents" but got "caption text contents"
-FAIL table expecting name from 1 aria-labelledby ref assert_equals: <table id="el-2" class="ex-label" data-testname="table expecting name from 1 aria-labelledby ref" aria-labelledby="el-2-label-1" aria-label="table aria-label attribute value" title="table title attribute value" data-expectedlabel="aria-labelledby ref element #1 text contents"><caption>caption text contents</caption><caption>Duplicate caption text contents</caption><tbody><tr><td>td text node contents</td></tr></tbody></table> expected "aria-labelledby ref element #1 text contents" but got "caption text contents"
-FAIL table expecting name from aria-label assert_equals: <table id="el-3" class="ex-label" data-testname="table expecting name from aria-label" aria-label="table aria-label attribute value" title="table title attribute value" data-expectedlabel="table aria-label attribute value"><caption>caption text contents</caption><caption>Duplicate caption text contents</caption><tbody><tr><td>td text node contents</td></tr></tbody></table> expected "table aria-label attribute value" but got "caption text contents"
+PASS table expecting name from 2 aria-labelledby refs
+PASS table expecting name from 1 aria-labelledby ref
+PASS table expecting name from aria-label
 PASS table expecting name from first caption
 PASS table expecting name from title
 PASS table expecting name to be empty

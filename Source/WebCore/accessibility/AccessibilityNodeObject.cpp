@@ -3424,9 +3424,6 @@ void AccessibilityNodeObject::labelText(Vector<AccessibilityText>& textOrder) co
     if (!element)
         return;
 
-    if (AXTableHelpers::appendCaptionTextIfNecessary(*element, textOrder))
-        return;
-
     Vector<Ref<HTMLElement>> elementLabels;
     auto axLabels = labeledByObjects();
     if (axLabels.size()) {
@@ -3452,6 +3449,9 @@ void AccessibilityNodeObject::labelText(Vector<AccessibilityText>& textOrder) co
         textOrder.append({ WTF::move(ariaLabel), AccessibilityTextSource::LabelByElement });
         return;
     }
+
+    if (AXTableHelpers::appendCaptionTextIfNecessary(*element, textOrder))
+        return;
 }
 
 bool AccessibilityNodeObject::hasTextAlternative() const
