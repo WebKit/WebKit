@@ -398,6 +398,7 @@ WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
 
 WebProcess/WebPage/soup/WebCookieCacheSoup.cpp
 
+WebProcess/glib/MemoryPressureDispatcher.cpp
 WebProcess/glib/SystemSettingsManager.cpp
 WebProcess/glib/WebProcessGLib.cpp
 

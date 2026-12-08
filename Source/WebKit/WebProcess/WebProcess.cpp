@@ -371,6 +371,9 @@ WebProcess::WebProcess()
     , m_viewUpdateDispatcher(*this)
 #endif
     , m_webInspectorInterruptDispatcher(*this)
+#if PLATFORM(GTK) || PLATFORM(WPE)
+    , m_memoryPressureDispatcher(*this)
+#endif
 #if ENABLE(WEBASSEMBLY_DEBUGGER) && ENABLE(REMOTE_INSPECTOR)
     , m_wasmDebuggerDispatcher(*this)
 #endif
@@ -497,6 +500,9 @@ void WebProcess::initializeConnection(IPC::Connection* connection)
 #endif
 
     protect(m_webInspectorInterruptDispatcher)->initializeConnection(*connection);
+#if PLATFORM(GTK) || PLATFORM(WPE)
+    protect(m_memoryPressureDispatcher)->initializeConnection(*connection);
+#endif
 #if ENABLE(WEBASSEMBLY_DEBUGGER) && ENABLE(REMOTE_INSPECTOR)
     protect(m_wasmDebuggerDispatcher)->initializeConnection(*connection);
 #endif

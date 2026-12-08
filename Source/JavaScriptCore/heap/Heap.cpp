@@ -2182,6 +2182,11 @@ void Heap::collectNowFullIfNotDoneRecently(Synchronousness synchronousness)
     collectNow(synchronousness, CollectionScope::Full);
 }
 
+void Heap::notifyCriticalMemoryPressureEventPending()
+{
+    m_criticalMemoryPressureEventPending.store(true);
+}
+
 void Heap::setFullActivityCallback(RefPtr<GCActivityCallback>&& callback)
 {
     m_fullActivityCallback = WTF::move(callback);
@@ -2367,7 +2372,28 @@ void Heap::collectIfNecessaryOrDefer(GCDeferralContext* deferralContext)
     }
     if (!Options::useGC()) [[unlikely]]
         return;
-    
+
+    // Note: if we need to defer, we'll end up right back in this function, so
+    // don't consume the flag.
+    if (m_criticalMemoryPressureEventPending.loadRelaxed()) [[unlikely]] {
+        if (deferralContext)
+            deferralContext->m_shouldGC = true;
+        else if (isDeferred())
+            m_didDeferGCWork = true;
+        else {
+            // Consume the notification here, regardless of whether we're in a
+            // hold-off period. If the situation remains critical, we'll receive
+            // another notification at some point.
+            m_criticalMemoryPressureEventPending.store(false);
+            // Don't start full collections too often.
+            if (MonotonicTime::now() - m_lastFullGCEndTime >= 1_s) {
+                collectAsync(CollectionScope::Full);
+                stopIfNecessary();
+                return;
+            }
+        }
+    }
+
     if (mayNeedToStop()) {
         if (deferralContext)
             deferralContext->m_shouldGC = true;

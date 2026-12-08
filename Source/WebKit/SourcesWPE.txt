@@ -379,6 +379,7 @@ WebProcess/WebPage/soup/WebCookieCacheSoup.cpp
 
 WebProcess/WebPage/wpe/WebPageWPE.cpp
 
+WebProcess/glib/MemoryPressureDispatcher.cpp
 WebProcess/glib/SystemSettingsManager.cpp
 WebProcess/glib/WebProcessGLib.cpp
 
