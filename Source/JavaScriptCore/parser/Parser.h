@@ -2148,10 +2148,9 @@ private:
     SuperBinding m_superBinding;
     bool m_hasStackOverflow;
     ScopeStack m_scopeStack;
-    // Scratch buffers for parseConstantArrayPrefix, kept as members so one allocation serves every array literal
-    // in the source. They hold only numbers and null, which are not cells, so the GC does not need to see them.
+    // Scratch buffer for parseConstantArrayPrefix, kept as a member so one allocation serves every array literal
+    // in the source. It holds only numbers and null, which are not cells, so the GC does not need to see them.
     Vector<JSValue> m_constantArrayValues;
-    Vector<unsigned> m_constantArrayInt32DoubleLiteralIndices;
 
     static void verifyLayout();
 };

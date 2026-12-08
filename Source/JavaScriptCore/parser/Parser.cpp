@@ -5015,17 +5015,14 @@ template <class TreeBuilder> TreeExpression Parser<LexerType>::parseConstantArra
         return 0;
 
     auto& values = m_constantArrayValues;
-    auto& int32DoubleLiteralIndices = m_constantArrayInt32DoubleLiteralIndices;
     values.shrink(0);
-    int32DoubleLiteralIndices.shrink(0);
     IndexingType indexingType = ArrayWithUndecided;
     auto append = [&](JSTokenType type, double number) {
         JSValue value = jsNull();
-        if (type != NULLTOKEN) {
+        if (type == DOUBLE)
+            value = jsDoubleNumber(number);
+        else if (type != NULLTOKEN)
             value = jsNumber(number);
-            if (type == DOUBLE && value.isInt32())
-                int32DoubleLiteralIndices.append(values.size());
-        }
         indexingType = leastUpperBoundOfIndexingTypeAndValue(indexingType, value);
         values.append(value);
     };
@@ -5033,17 +5030,17 @@ template <class TreeBuilder> TreeExpression Parser<LexerType>::parseConstantArra
         append(m_token.m_type, m_token.m_data.doubleValue);
         next();
         if (consume(CLOSEBRACKET))
-            return context.createConstantArray(location, borrow(values)->span(), borrow(int32DoubleLiteralIndices)->span(), indexingType);
+            return context.createConstantArray(location, borrow(values)->span(), indexingType);
         ASSERT(match(COMMA));
         scanSimpleArrayElementsAfterComma([&](const JSTokenLocation&, JSTokenType type, double value) {
             append(type, value);
         });
         next();
         if (consume(CLOSEBRACKET))
-            return context.createConstantArray(location, borrow(values)->span(), borrow(int32DoubleLiteralIndices)->span(), indexingType);
+            return context.createConstantArray(location, borrow(values)->span(), indexingType);
     } while (atConstantElement());
 
-    ConstantArrayElements::forEach(borrow(values)->span(), borrow(int32DoubleLiteralIndices)->span(), [&](JSValue value, SourceCodeRepresentation representation) {
+    ConstantArrayElements::forEach(borrow(values)->span(), [&](JSValue value, SourceCodeRepresentation representation) {
         auto element = context.createConstantArrayElement(location, value, representation);
         if (tail)
             tail = context.createElementList(tail, 0, element);
