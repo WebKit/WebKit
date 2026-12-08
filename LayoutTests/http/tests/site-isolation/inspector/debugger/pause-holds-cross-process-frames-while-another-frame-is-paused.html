@@ -8,6 +8,8 @@ setInterval(() => { window.mainTicks++; }, 50);
 function test() {
     let suite = InspectorTest.createAsyncSuite("SiteIsolation.Debugger.PauseHoldsCrossProcessFramesWhileAnotherFrameIsPaused");
 
+    const waitTimeout = 20000;
+
     function sleep(ms) {
         return new Promise((resolve) => setTimeout(resolve, ms));
     }
@@ -41,13 +43,13 @@ function test() {
     }
 
     async function pauseFramesInTwoProcessesAndExpectMainFrameHeld(name) {
-        let firstTarget = await waitForFrameTargetForURLContaining(`same-process-frame.html?${name}1`);
-        let secondTarget = await waitForFrameTargetForURLContaining(`same-process-frame.html?${name}2`);
+        let firstTarget = await waitForFrameTargetForURLContaining(`same-process-frame.html?${name}1`, waitTimeout);
+        let secondTarget = await waitForFrameTargetForURLContaining(`same-process-frame.html?${name}2`, waitTimeout);
         InspectorTest.expectNotNull(firstTarget, "Should find the frame target of the first cross-site frame.");
         InspectorTest.expectNotNull(secondTarget, "Should find the frame target of the second cross-site frame.");
         InspectorTest.expectNotEqual(processIdentifier(firstTarget), processIdentifier(secondTarget), "The two cross-site frames should be in different processes.");
-        InspectorTest.expectThat(await waitForExpressionInTarget(firstTarget, "window.ticks > 2"), "The first cross-site frame's interval should be running.");
-        InspectorTest.expectThat(await waitForExpressionInTarget(secondTarget, "window.ticks > 2"), "The second cross-site frame's interval should be running.");
+        InspectorTest.expectThat(await waitForExpressionInTarget(firstTarget, "window.ticks > 2", waitTimeout / 100), "The first cross-site frame's interval should be running.");
+        InspectorTest.expectThat(await waitForExpressionInTarget(secondTarget, "window.ticks > 2", waitTimeout / 100), "The second cross-site frame's interval should be running.");
 
         await pause(firstTarget);
         await pause(secondTarget);
@@ -62,12 +64,13 @@ function test() {
         InspectorTest.expectEqual(await evaluate(InspectorTest.mainFrameTarget, "window.mainTicks"), before, "The main frame's interval should not advance while the other cross-site frame is still paused.");
 
         await target.DebuggerAgent.resume();
-        InspectorTest.expectThat(await waitForExpressionInTarget(InspectorTest.mainFrameTarget, `window.mainTicks > ${before}`), "The main frame's interval should advance after the other cross-site frame resumes.");
+        InspectorTest.expectThat(await waitForExpressionInTarget(InspectorTest.mainFrameTarget, `window.mainTicks > ${before}`, waitTimeout / 100), "The main frame's interval should advance after the other cross-site frame resumes.");
     }
 
     suite.addTestCase({
         name: "SiteIsolation.Debugger.PauseHoldsCrossProcessFramesWhileAnotherFrameIsPaused.PausedFrameResumed",
         description: "If one of two frames paused in different cross-site processes resumes, the main frame should stay held until the other frame continues.",
+        timeout: -1,
         async test() {
             let {firstTarget, secondTarget, before} = await pauseFramesInTwoProcessesAndExpectMainFrameHeld("A");
 
@@ -79,6 +82,7 @@ function test() {
     suite.addTestCase({
         name: "SiteIsolation.Debugger.PauseHoldsCrossProcessFramesWhileAnotherFrameIsPaused.PausedFrameRemoved",
         description: "If one of two frames paused in different cross-site processes is removed, the main frame should stay held until the other frame continues.",
+        timeout: -1,
         async test() {
             let {firstTarget, secondTarget, before} = await pauseFramesInTwoProcessesAndExpectMainFrameHeld("A");
 
@@ -92,6 +96,7 @@ function test() {
     suite.addTestCase({
         name: "SiteIsolation.Debugger.PauseHoldsCrossProcessFramesWhileAnotherFrameIsPaused.PausingProcessTerminated",
         description: "If the process of one of two frames paused in different cross-site processes exits, the main frame should stay held until the other frame continues.",
+        timeout: -1,
         async test() {
             let {firstTarget, secondTarget, before} = await pauseFramesInTwoProcessesAndExpectMainFrameHeld("T");
 

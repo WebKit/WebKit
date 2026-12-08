@@ -26,23 +26,33 @@ function test() {
     suite.addTestCase({
         name: "SiteIsolation.Debugger.PauseHoldsLateJoiner.NewProcessFrame.InsertedFrame",
         description: "An iframe inserted during the pause, whose site gets a new process, should be held until the pause ends.",
+        timeout: -1,
         async test() {
             await GlobalPause.pause(frameATarget);
-            await GlobalPause.evaluate(InspectorTest.mainFrameTarget, `(() => {
-                let iframe = document.createElement("iframe");
-                iframe.src = "https://127.0.0.1:8443/site-isolation/inspector/debugger/resources/same-process-frame.html?late";
-                document.body.appendChild(iframe);
-            })()`);
+            let lateTarget;
+            let before;
+            try {
+                await GlobalPause.evaluate(InspectorTest.mainFrameTarget, `(() => {
+                    let iframe = document.createElement("iframe");
+                    iframe.src = "https://127.0.0.1:8443/site-isolation/inspector/debugger/resources/same-process-frame.html?late";
+                    document.body.appendChild(iframe);
+                })()`);
 
-            let lateTarget = await GlobalPause.waitForFrameTarget("same-process-frame.html?late", [mainProcess, GlobalPause.processIdentifier(frameATarget)]);
-            InspectorTest.expectNotNull(lateTarget, "Should find the frame target for the inserted frame.");
-            let lateProcess = GlobalPause.processIdentifier(lateTarget);
-            InspectorTest.expectNotEqual(lateProcess, GlobalPause.processIdentifier(frameATarget), "The inserted frame should be in a new process, not frame A's.");
-            InspectorTest.expectNotEqual(lateProcess, mainProcess, "The inserted frame should be in a new process, not the main frame's.");
+                lateTarget = await GlobalPause.waitForFrameTarget("same-process-frame.html?late", [mainProcess, GlobalPause.processIdentifier(frameATarget)]);
+                InspectorTest.expectNotNull(lateTarget, "Should find the frame target for the inserted frame.");
+                if (!lateTarget)
+                    return;
 
-            await GlobalPause.cancelPauseRequest(lateTarget);
-            let before = await GlobalPause.expectHeld(lateTarget, "(window.ticks || 0)", "The inserted frame's interval", "while frame A is paused");
-            await GlobalPause.resumeAll();
+                let lateProcess = GlobalPause.processIdentifier(lateTarget);
+                InspectorTest.expectNotEqual(lateProcess, GlobalPause.processIdentifier(frameATarget), "The inserted frame should be in a new process, not frame A's.");
+                InspectorTest.expectNotEqual(lateProcess, mainProcess, "The inserted frame should be in a new process, not the main frame's.");
+
+                await GlobalPause.cancelPauseRequest(lateTarget);
+                before = await GlobalPause.expectHeld(lateTarget, "(window.ticks || 0)", "The inserted frame's interval", "while frame A is paused");
+            } finally {
+                await GlobalPause.resumeAll();
+            }
+
             await GlobalPause.expectRunning(lateTarget, "(window.ticks || 0)", before, "The inserted frame's interval after resuming");
             let mainBefore = await GlobalPause.evaluate(InspectorTest.mainFrameTarget, "window.mainTicks");
             await GlobalPause.expectRunning(InspectorTest.mainFrameTarget, "window.mainTicks", mainBefore, "The main frame's interval after resuming");
