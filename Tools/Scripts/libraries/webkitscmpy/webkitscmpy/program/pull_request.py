@@ -539,7 +539,7 @@ class PullRequest(Command):
             sys.stderr.write('Checks have failed, aborting pull request.\n')
             return 1
 
-        commits = list(repository.commits(begin=dict(hash=branch_point.hash), end=dict(branch=repository.branch)))
+        commits = list(repository.commits(begin=dict(hash=branch_point.hash), end=dict(branch=repository.branch), include_identifier=False))
         issues = [
             issue
             for commit in commits
@@ -564,7 +564,7 @@ class PullRequest(Command):
                 if run([repository.executable(), 'commit', '--amend', '-m', cleaned], cwd=repository.root_path).returncode:
                     sys.stderr.write("Failed to amend commit message\n")
                     return 1
-                commits = list(repository.commits(begin={'hash': branch_point.hash}, end={'branch': repository.branch}))
+                commits = list(repository.commits(begin={'hash': branch_point.hash}, end={'branch': repository.branch}, include_identifier=False))
 
         radar_issue = next(iter(filter(lambda issue: isinstance(issue.tracker, radar.Tracker), issues)), None)
         not_radar = next(iter(filter(lambda issue: not isinstance(issue.tracker, radar.Tracker), issues)), None)
