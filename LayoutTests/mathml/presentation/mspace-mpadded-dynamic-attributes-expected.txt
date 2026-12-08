@@ -1,0 +1,6 @@
+
+
+PASS mspace width, height and depth changes are visible to synchronous geometry queries
+PASS mpadded width and height changes are visible to synchronous geometry queries
+PASS mspace width set while the element has no renderer applies when the renderer is created
+

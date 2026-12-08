@@ -33,19 +33,29 @@
 namespace WebCore {
 
 class MathMLUnderOverElement;
+class RenderTreeUpdater;
 
 class RenderMathMLUnderOver final : public RenderMathMLScripts {
     WTF_MAKE_TZONE_ALLOCATED(RenderMathMLUnderOver);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(RenderMathMLUnderOver);
+    friend class RenderTreeUpdater;
 public:
     RenderMathMLUnderOver(MathMLUnderOverElement&, UniqueRef<Style::ComputedStyle>&&);
     virtual ~RenderMathMLUnderOver();
 
+    struct Accents {
+        MathMLElement::BooleanValue accent { MathMLElement::BooleanValue::Default };
+        MathMLElement::BooleanValue accentUnder { MathMLElement::BooleanValue::Default };
+
+        bool operator==(const Accents&) const = default;
+    };
+
 private:
+    void setAccents(const Accents&);
+
     bool isRenderMathMLScripts() const final { return false; }
     bool isMathContentCentered() const final { return !shouldMoveLimits(); }
     ASCIILiteral renderName() const final { return "RenderMathMLUnderOver"_s; }
-    NODELETE MathMLUnderOverElement& element() const;
 
     std::pair<LayoutUnit, LayoutUnit> computeIntrinsicLogicalWidthContributions() final;
     void layoutBlock(RelayoutChildren, LayoutUnit pageLogicalHeight = 0_lu) final;
@@ -70,6 +80,8 @@ private:
         LayoutUnit accentBaseHeight;
     };
     VerticalParameters verticalParameters() const;
+
+    Accents m_accents;
 };
 
 }

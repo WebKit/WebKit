@@ -52,9 +52,14 @@ RenderMathMLUnderOver::RenderMathMLUnderOver(MathMLUnderOverElement& element, Un
 
 RenderMathMLUnderOver::~RenderMathMLUnderOver() = default;
 
-MathMLUnderOverElement& RenderMathMLUnderOver::element() const
+void RenderMathMLUnderOver::setAccents(const Accents& accents)
 {
-    return downcast<MathMLUnderOverElement>(nodeForNonAnonymous());
+    if (m_accents == accents)
+        return;
+    m_accents = accents;
+
+    if (parent())
+        setNeedsLayoutAndInvalidateContentLogicalWidths();
 }
 
 static CheckedPtr<RenderMathMLOperator> horizontalStretchyOperator(const RenderBox& box)
@@ -224,7 +229,7 @@ bool RenderMathMLUnderOver::hasAccent(bool accentUnder) const
 {
     ASSERT(scriptType() == MathMLScriptsElement::ScriptType::UnderOver || (accentUnder && scriptType() == MathMLScriptsElement::ScriptType::Under) || (!accentUnder && scriptType() == MathMLScriptsElement::ScriptType::Over));
 
-    const MathMLElement::BooleanValue& attributeValue = accentUnder ? element().accentUnder() : element().accent();
+    auto attributeValue = accentUnder ? m_accents.accentUnder : m_accents.accent;
     if (attributeValue == MathMLElement::BooleanValue::True)
         return true;
     if (attributeValue == MathMLElement::BooleanValue::False)

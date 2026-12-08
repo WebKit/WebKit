@@ -33,6 +33,8 @@
 
 namespace WebCore {
 
+class RenderTreeUpdater;
+
 namespace Paint {
 class MathMLPainter;
 }
@@ -41,11 +43,14 @@ class RenderMathMLMenclose final : public RenderMathMLRow {
     WTF_MAKE_TZONE_ALLOCATED(RenderMathMLMenclose);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(RenderMathMLMenclose);
     friend class Paint::MathMLPainter;
+    friend class RenderTreeUpdater;
 public:
     RenderMathMLMenclose(MathMLMencloseElement&, UniqueRef<Style::ComputedStyle>&&);
     virtual ~RenderMathMLMenclose();
 
 private:
+    void setNotationFlags(uint16_t);
+
     // The MathML in HTML5 implementation note suggests drawing the left part of longdiv with a parenthesis.
     // For now, we use a Bezier curve and this somewhat arbitrary value.
     static constexpr unsigned short longDivLeftSpace = 10;
@@ -55,7 +60,7 @@ private:
     void layoutBlock(RelayoutChildren, LayoutUnit pageLogicalHeight = 0_lu) final;
 
     NODELETE LayoutUnit ruleThickness() const;
-    bool hasNotation(MathMLMencloseElement::MencloseNotationFlag notationFlag) const { return protect(downcast<MathMLMencloseElement>(element()))->hasNotation(notationFlag); }
+    bool hasNotation(MathMLMencloseElement::MencloseNotationFlag notationFlag) const { return m_notationFlags & notationFlag; }
 
     struct SpaceAroundContent {
         LayoutUnit left;
@@ -66,6 +71,7 @@ private:
     SpaceAroundContent spaceAroundContent(LayoutUnit contentWidth, LayoutUnit contentHeight) const;
 
     LayoutRect m_contentRect;
+    uint16_t m_notationFlags { MathMLMencloseElement::LongDiv };
 };
 
 }

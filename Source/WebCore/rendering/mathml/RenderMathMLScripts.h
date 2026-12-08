@@ -34,13 +34,23 @@
 
 namespace WebCore {
 
+class RenderTreeUpdater;
+
 // Render a base with scripts.
 class RenderMathMLScripts : public RenderMathMLRow {
     WTF_MAKE_TZONE_ALLOCATED(RenderMathMLScripts);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(RenderMathMLScripts);
+    friend class RenderTreeUpdater;
 public:
     RenderMathMLScripts(Type, MathMLScriptsElement&, UniqueRef<Style::ComputedStyle>&&);
     virtual ~RenderMathMLScripts();
+
+    struct ScriptShifts {
+        MathMLElement::Length subscriptShift;
+        MathMLElement::Length superscriptShift;
+
+        bool operator==(const ScriptShifts&) const = default;
+    };
 
     CheckedPtr<RenderMathMLOperator> unembellishedOperator() const final;
 
@@ -52,6 +62,8 @@ protected:
     void layoutBlock(RelayoutChildren, LayoutUnit pageLogicalHeight = 0_lu) override;
 
 private:
+    void setScriptShifts(const ScriptShifts&);
+
     NODELETE MathMLScriptsElement& element() const;
     std::optional<LayoutUnit> firstLineBaseline() const final;
     struct ReferenceChildren {
@@ -81,6 +93,8 @@ private:
         LayoutUnit descent;
     };
     VerticalMetrics verticalMetrics(const ReferenceChildren&);
+
+    ScriptShifts m_scriptShifts;
 };
 
 } // namespace WebCore

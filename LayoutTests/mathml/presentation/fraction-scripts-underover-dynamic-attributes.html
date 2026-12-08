@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<style>math { font-size: 20px; }</style>
+<math><mfrac id="frac" linethickness="1px"><mspace id="num" width="10px" height="10px"></mspace><mspace width="50px" height="10px"></mspace></mfrac></math>
+<math><msub id="sub"><mspace width="10px" height="10px"></mspace><mspace id="subscript" width="10px" height="10px"></mspace></msub></math>
+<math><mover id="over"><mspace width="20px" height="10px"></mspace><mo id="overscript">&#x2192;</mo></mover></math>
+<script>
+const box = element => element.getBoundingClientRect();
+
+test(() => {
+    const frac = document.getElementById("frac");
+    const height = box(frac).height;
+    frac.setAttribute("linethickness", "20px");
+    assert_greater_than(box(frac).height, height);
+}, "mfrac linethickness change is visible to synchronous geometry queries");
+
+test(() => {
+    const frac = document.getElementById("frac");
+    const num = document.getElementById("num");
+    const centeredLeft = box(num).left;
+    frac.setAttribute("numalign", "left");
+    assert_less_than(box(num).left, centeredLeft);
+    frac.removeAttribute("numalign");
+    assert_equals(box(num).left, centeredLeft);
+}, "mfrac numalign change is visible to synchronous geometry queries");
+
+test(() => {
+    const sub = document.getElementById("sub");
+    const subscript = document.getElementById("subscript");
+    const top = box(subscript).top;
+    sub.setAttribute("subscriptshift", "40px");
+    assert_greater_than(box(subscript).top, top);
+}, "msub subscriptshift change is visible to synchronous geometry queries");
+
+test(() => {
+    const over = document.getElementById("over");
+    const overscript = document.getElementById("overscript");
+    over.setAttribute("accent", "false");
+    const nonAccentTop = box(overscript).top;
+    over.setAttribute("accent", "true");
+    assert_not_equals(box(overscript).top, nonAccentTop);
+}, "mover accent change is visible to synchronous geometry queries");
+</script>

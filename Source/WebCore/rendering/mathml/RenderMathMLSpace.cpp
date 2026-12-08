@@ -46,9 +46,14 @@ RenderMathMLSpace::RenderMathMLSpace(MathMLSpaceElement& element, UniqueRef<Styl
 
 RenderMathMLSpace::~RenderMathMLSpace() = default;
 
-MathMLSpaceElement& RenderMathMLSpace::element() const
+void RenderMathMLSpace::setLengths(const Lengths& lengths)
 {
-    return downcast<MathMLSpaceElement>(nodeForNonAnonymous());
+    if (m_lengths == lengths)
+        return;
+    m_lengths = lengths;
+
+    if (parent())
+        setNeedsLayoutAndInvalidateContentLogicalWidths();
 }
 
 std::pair<LayoutUnit, LayoutUnit> RenderMathMLSpace::computeIntrinsicLogicalWidthContributions()
@@ -59,17 +64,15 @@ std::pair<LayoutUnit, LayoutUnit> RenderMathMLSpace::computeIntrinsicLogicalWidt
 
 LayoutUnit RenderMathMLSpace::spaceWidth() const
 {
-    Ref spaceElement = element();
     // FIXME: Negative width values are not supported yet.
-    return std::max<LayoutUnit>(0, toUserUnits(spaceElement->width(), protect(style()), 0));
+    return std::max<LayoutUnit>(0, toUserUnits(m_lengths.width, protect(style()), 0));
 }
 
 void RenderMathMLSpace::getSpaceHeightAndDepth(LayoutUnit& height, LayoutUnit& depth) const
 {
-    Ref spaceElement = element();
     CheckedRef style = this->style();
-    height = toUserUnits(spaceElement->height(), style, 0);
-    depth = toUserUnits(spaceElement->depth(), style, 0);
+    height = toUserUnits(m_lengths.height, style, 0);
+    depth = toUserUnits(m_lengths.depth, style, 0);
 
     // If the total height is negative, set vertical dimensions to 0.
     if (height + depth < 0) {

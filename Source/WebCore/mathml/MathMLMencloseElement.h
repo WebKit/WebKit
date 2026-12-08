@@ -55,17 +55,12 @@ public:
         PhasorAngle = 1 << 13 // FIXME: phasorangle is not implemented. See http://wkb.ug/127466
         // We do not implement the Radical notation. Authors should instead use the <msqrt> element.
     };
-    bool hasNotation(MencloseNotationFlag);
+    uint16_t notationFlags() const;
 
 private:
     MathMLMencloseElement(const QualifiedName&, Document&);
     RenderPtr<RenderElement> createElementRenderer(UniqueRef<Style::ComputedStyle>&&, const RenderTreePosition&) final;
     void attributeChanged(const QualifiedName&, const AtomString& oldValue, const AtomString& newValue, AttributeModificationReason) final;
-    void parseNotationAttribute();
-    void clearNotations() { m_notationFlags = 0; }
-    void addNotation(MencloseNotationFlag notationFlag) { m_notationFlags.value() |= notationFlag; }
-    void addNotationFlags(StringView notation);
-    std::optional<uint16_t> m_notationFlags;
 };
 
 }

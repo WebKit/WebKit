@@ -70,24 +70,20 @@ Ref<MathMLScriptsElement> MathMLScriptsElement::create(const QualifiedName& tagN
     return adoptRef(*new MathMLScriptsElement(tagName, document));
 }
 
-const MathMLElement::Length& MathMLScriptsElement::subscriptShift()
+MathMLElement::Length MathMLScriptsElement::subscriptShift() const
 {
-    ASSERT(!document().settings().coreMathMLEnabled());
-    return cachedMathMLLength(subscriptshiftAttr, m_subscriptShift);
+    return mathMLLengthAttribute(subscriptshiftAttr);
 }
 
-const MathMLElement::Length& MathMLScriptsElement::superscriptShift()
+MathMLElement::Length MathMLScriptsElement::superscriptShift() const
 {
-    ASSERT(!document().settings().coreMathMLEnabled());
-    return cachedMathMLLength(superscriptshiftAttr, m_superscriptShift);
+    return mathMLLengthAttribute(superscriptshiftAttr);
 }
 
 void MathMLScriptsElement::attributeChanged(const QualifiedName& name, const AtomString& oldValue, const AtomString& newValue, AttributeModificationReason attributeModificationReason)
 {
-    if (name == subscriptshiftAttr)
-        m_subscriptShift = std::nullopt;
-    else if (name == superscriptshiftAttr)
-        m_superscriptShift = std::nullopt;
+    if (name == subscriptshiftAttr || name == superscriptshiftAttr)
+        invalidateRendererState();
 
     MathMLElement::attributeChanged(name, oldValue, newValue, attributeModificationReason);
 }

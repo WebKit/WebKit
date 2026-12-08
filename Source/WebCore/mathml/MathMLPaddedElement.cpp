@@ -53,62 +53,43 @@ Ref<MathMLPaddedElement> MathMLPaddedElement::create(const QualifiedName& tagNam
     return adoptRef(*new MathMLPaddedElement(tagName, document));
 }
 
-const MathMLElement::Length& MathMLPaddedElement::width()
+MathMLElement::Length MathMLPaddedElement::width() const
 {
-    return cachedMathMLLength(MathMLNames::widthAttr, m_width);
+    return mathMLLengthAttribute(MathMLNames::widthAttr);
 }
 
-const MathMLElement::Length& MathMLPaddedElement::height()
+MathMLElement::Length MathMLPaddedElement::height() const
 {
-    return cachedMathMLLength(MathMLNames::heightAttr, m_height);
+    return mathMLLengthAttribute(MathMLNames::heightAttr);
 }
 
-const MathMLElement::Length& MathMLPaddedElement::depth()
+MathMLElement::Length MathMLPaddedElement::depth() const
 {
-    return cachedMathMLLength(MathMLNames::depthAttr, m_depth);
+    return mathMLLengthAttribute(MathMLNames::depthAttr);
 }
 
-const MathMLElement::Length& MathMLPaddedElement::lspace()
+MathMLElement::Length MathMLPaddedElement::lspace() const
 {
-    return cachedMathMLLength(MathMLNames::lspaceAttr, m_lspace);
+    return mathMLLengthAttribute(MathMLNames::lspaceAttr);
 }
 
-const MathMLElement::Length& MathMLPaddedElement::voffset()
+MathMLElement::Length MathMLPaddedElement::voffset() const
 {
-    return cachedMathMLLength(MathMLNames::voffsetAttr, m_voffset);
+    return mathMLLengthAttribute(MathMLNames::voffsetAttr);
 }
 
 void MathMLPaddedElement::attributeChanged(const QualifiedName& name, const AtomString& oldValue, const AtomString& newValue, AttributeModificationReason attributeModificationReason)
 {
-    bool affectsLayout = false;
     switch (name.nodeName()) {
     case AttributeNames::widthAttr:
-        m_width = std::nullopt;
-        affectsLayout = true;
-        break;
     case AttributeNames::heightAttr:
-        m_height = std::nullopt;
-        affectsLayout = true;
-        break;
     case AttributeNames::depthAttr:
-        m_depth = std::nullopt;
-        affectsLayout = true;
-        break;
     case AttributeNames::lspaceAttr:
-        m_lspace = std::nullopt;
-        affectsLayout = true;
-        break;
     case AttributeNames::voffsetAttr:
-        m_voffset = std::nullopt;
-        affectsLayout = true;
+        invalidateRendererState();
         break;
     default:
         break;
-    }
-
-    if (affectsLayout) {
-        if (CheckedPtr renderer = this->renderer())
-            renderer->setNeedsLayoutAndInvalidateContentLogicalWidths();
     }
 
     MathMLElement::attributeChanged(name, oldValue, newValue, attributeModificationReason);

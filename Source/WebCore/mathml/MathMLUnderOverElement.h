@@ -37,16 +37,13 @@ class MathMLUnderOverElement final : public MathMLScriptsElement {
 public:
     static Ref<MathMLUnderOverElement> create(const QualifiedName& tagName, Document&);
     
-    NODELETE const BooleanValue& accent() LIFETIME_BOUND;
-    NODELETE const BooleanValue& accentUnder() LIFETIME_BOUND;
+    BooleanValue accent() const;
+    BooleanValue accentUnder() const;
 
 private:
     MathMLUnderOverElement(const QualifiedName& tagName, Document&);
     RenderPtr<RenderElement> createElementRenderer(UniqueRef<Style::ComputedStyle>&&, const RenderTreePosition&) final;
     void attributeChanged(const QualifiedName&, const AtomString& oldValue, const AtomString& newValue, AttributeModificationReason) final;
-
-    std::optional<BooleanValue> m_accent;
-    std::optional<BooleanValue> m_accentUnder;
 };
 
 }

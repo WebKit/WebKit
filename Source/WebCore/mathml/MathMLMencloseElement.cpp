@@ -45,9 +45,6 @@ using namespace MathMLNames;
 MathMLMencloseElement::MathMLMencloseElement(const QualifiedName& tagName, Document& document)
     : MathMLRowElement(tagName, document)
 {
-    // By default we draw a longdiv.
-    clearNotations();
-    addNotation(LongDiv);
 }
 
 Ref<MathMLMencloseElement> MathMLMencloseElement::create(const QualifiedName& tagName, Document& document)
@@ -60,72 +57,59 @@ RenderPtr<RenderElement> MathMLMencloseElement::createElementRenderer(UniqueRef<
     return createRenderer<RenderMathMLMenclose>(*this, WTF::move(style));
 }
 
-void MathMLMencloseElement::addNotationFlags(StringView notation)
+static uint16_t notationFlagsForName(StringView notation)
 {
-    ASSERT(m_notationFlags);
-    if (notation == "longdiv"_s) {
-        addNotation(LongDiv);
-    } else if (notation == "roundedbox"_s) {
-        addNotation(RoundedBox);
-    } else if (notation == "circle"_s) {
-        addNotation(Circle);
-    } else if (notation == "left"_s) {
-        addNotation(Left);
-    } else if (notation == "right"_s) {
-        addNotation(Right);
-    } else if (notation == "top"_s) {
-        addNotation(Top);
-    } else if (notation == "bottom"_s) {
-        addNotation(Bottom);
-    } else if (notation == "updiagonalstrike"_s) {
-        addNotation(UpDiagonalStrike);
-    } else if (notation == "downdiagonalstrike"_s) {
-        addNotation(DownDiagonalStrike);
-    } else if (notation == "verticalstrike"_s) {
-        addNotation(VerticalStrike);
-    } else if (notation == "horizontalstrike"_s) {
-        addNotation(HorizontalStrike);
-    } else if (notation == "updiagonalarrow"_s) {
-        addNotation(UpDiagonalArrow);
-    } else if (notation == "phasorangle"_s) {
-        addNotation(PhasorAngle);
-    } else if (notation == "box"_s) {
-        addNotation(Left);
-        addNotation(Right);
-        addNotation(Top);
-        addNotation(Bottom);
-    } else if (notation == "actuarial"_s) {
-        addNotation(Right);
-        addNotation(Top);
-    } else if (notation == "madruwb"_s) {
-        addNotation(Right);
-        addNotation(Bottom);
-    }
+    using enum MathMLMencloseElement::MencloseNotationFlag;
+    if (notation == "longdiv"_s)
+        return LongDiv;
+    if (notation == "roundedbox"_s)
+        return RoundedBox;
+    if (notation == "circle"_s)
+        return Circle;
+    if (notation == "left"_s)
+        return Left;
+    if (notation == "right"_s)
+        return Right;
+    if (notation == "top"_s)
+        return Top;
+    if (notation == "bottom"_s)
+        return Bottom;
+    if (notation == "updiagonalstrike"_s)
+        return UpDiagonalStrike;
+    if (notation == "downdiagonalstrike"_s)
+        return DownDiagonalStrike;
+    if (notation == "verticalstrike"_s)
+        return VerticalStrike;
+    if (notation == "horizontalstrike"_s)
+        return HorizontalStrike;
+    if (notation == "updiagonalarrow"_s)
+        return UpDiagonalArrow;
+    if (notation == "phasorangle"_s)
+        return PhasorAngle;
+    if (notation == "box"_s)
+        return Left | Right | Top | Bottom;
+    if (notation == "actuarial"_s)
+        return Right | Top;
+    if (notation == "madruwb"_s)
+        return Right | Bottom;
+    return 0;
 }
 
-void MathMLMencloseElement::parseNotationAttribute()
+uint16_t MathMLMencloseElement::notationFlags() const
 {
-    clearNotations();
-    if (!hasAttributeWithoutSynchronization(notationAttr)) {
-        addNotation(LongDiv); // The default value is longdiv.
-        return;
-    }
+    if (!hasAttributeWithoutSynchronization(notationAttr))
+        return LongDiv; // The default value is longdiv.
     // We parse the list of whitespace-separated notation names.
+    uint16_t flags = 0;
     for (auto& notation : SpaceSplitString { attributeWithoutSynchronization(notationAttr), SpaceSplitString::ShouldFoldCase::No })
-        addNotationFlags(notation);
-}
-
-bool MathMLMencloseElement::hasNotation(MencloseNotationFlag notationFlag)
-{
-    if (!m_notationFlags)
-        parseNotationAttribute();
-    return m_notationFlags.value() & notationFlag;
+        flags |= notationFlagsForName(notation);
+    return flags;
 }
 
 void MathMLMencloseElement::attributeChanged(const QualifiedName& name, const AtomString& oldValue, const AtomString& newValue, AttributeModificationReason attributeModificationReason)
 {
     if (name == notationAttr)
-        m_notationFlags = std::nullopt;
+        invalidateRendererState();
 
     MathMLRowElement::attributeChanged(name, oldValue, newValue, attributeModificationReason);
 }

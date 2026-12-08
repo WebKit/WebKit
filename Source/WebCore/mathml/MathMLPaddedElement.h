@@ -37,21 +37,15 @@ class MathMLPaddedElement final : public MathMLRowElement {
 public:
     static Ref<MathMLPaddedElement> create(const QualifiedName& tagName, Document&);
     // FIXME: Pseudo-units are not supported yet (https://bugs.webkit.org/show_bug.cgi?id=85730).
-    const Length& width() LIFETIME_BOUND;
-    const Length& height() LIFETIME_BOUND;
-    const Length& depth() LIFETIME_BOUND;
-    const Length& lspace() LIFETIME_BOUND;
-    const Length& voffset() LIFETIME_BOUND;
+    Length width() const;
+    Length height() const;
+    Length depth() const;
+    Length lspace() const;
+    Length voffset() const;
 private:
     MathMLPaddedElement(const QualifiedName& tagName, Document&);
     RenderPtr<RenderElement> createElementRenderer(UniqueRef<Style::ComputedStyle>&&, const RenderTreePosition&) final;
     void attributeChanged(const QualifiedName&, const AtomString& oldValue, const AtomString& newValue, AttributeModificationReason) final;
-
-    std::optional<Length> m_width;
-    std::optional<Length> m_height;
-    std::optional<Length> m_depth;
-    std::optional<Length> m_lspace;
-    std::optional<Length> m_voffset;
 };
 
 }

@@ -36,14 +36,14 @@ class MathMLFractionElement final : public MathMLRowElement {
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(MathMLFractionElement);
 public:
     static Ref<MathMLFractionElement> create(const QualifiedName& tagName, Document&);
-    const Length& lineThickness() LIFETIME_BOUND;
+    Length lineThickness() const;
     enum class FractionAlignment : uint8_t {
         Center,
         Left,
         Right
     };
-    FractionAlignment numeratorAlignment();
-    FractionAlignment denominatorAlignment();
+    FractionAlignment numeratorAlignment() const;
+    FractionAlignment denominatorAlignment() const;
 
 private:
     MathMLFractionElement(const QualifiedName& tagName, Document&);
@@ -51,11 +51,7 @@ private:
     bool acceptsLegacyMathVariantAttribute() final { return false; };
     void attributeChanged(const QualifiedName&, const AtomString& oldValue, const AtomString& newValue, AttributeModificationReason) final;
 
-    FractionAlignment cachedFractionAlignment(const QualifiedName&, std::optional<FractionAlignment>&);
-
-    std::optional<Length> m_lineThickness;
-    std::optional<FractionAlignment> m_numeratorAlignment;
-    std::optional<FractionAlignment> m_denominatorAlignment;
+    FractionAlignment fractionAlignment(const QualifiedName&) const;
 };
 
 }

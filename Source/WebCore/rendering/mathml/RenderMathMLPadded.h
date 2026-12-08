@@ -32,26 +32,42 @@
 
 namespace WebCore {
 
+class RenderTreeUpdater;
+
 class RenderMathMLPadded final : public RenderMathMLRow {
     WTF_MAKE_TZONE_ALLOCATED(RenderMathMLPadded);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(RenderMathMLPadded);
+    friend class RenderTreeUpdater;
 public:
     RenderMathMLPadded(MathMLPaddedElement&, UniqueRef<Style::ComputedStyle>&&);
     virtual ~RenderMathMLPadded();
 
+    struct Lengths {
+        MathMLElement::Length width;
+        MathMLElement::Length height;
+        MathMLElement::Length depth;
+        MathMLElement::Length lspace;
+        MathMLElement::Length voffset;
+
+        bool operator==(const Lengths&) const = default;
+    };
+
 private:
+    void setLengths(const Lengths&);
+
     ASCIILiteral renderName() const final { return "RenderMathMLPadded"_s; }
 
     std::pair<LayoutUnit, LayoutUnit> computeIntrinsicLogicalWidthContributions() final;
     void layoutBlock(RelayoutChildren, LayoutUnit pageLogicalHeight = 0_lu) final;
     std::optional<LayoutUnit> firstLineBaseline() const final;
 
-    NODELETE MathMLPaddedElement& element() const;
     LayoutUnit voffset() const;
     LayoutUnit lspace() const;
     LayoutUnit mpaddedWidth(LayoutUnit contentWidth) const;
     LayoutUnit mpaddedHeight(LayoutUnit contentHeight) const;
     LayoutUnit mpaddedDepth(LayoutUnit contentDepth) const;
+
+    Lengths m_lengths;
 };
 
 } // namespace WebCore

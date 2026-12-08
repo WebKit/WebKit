@@ -36,17 +36,13 @@ class MathMLSpaceElement final : public MathMLPresentationElement {
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(MathMLSpaceElement);
 public:
     static Ref<MathMLSpaceElement> create(const QualifiedName& tagName, Document&);
-    const Length& width() LIFETIME_BOUND;
-    const Length& height() LIFETIME_BOUND;
-    const Length& depth() LIFETIME_BOUND;
+    Length width() const;
+    Length height() const;
+    Length depth() const;
 private:
     MathMLSpaceElement(const QualifiedName& tagName, Document&);
     RenderPtr<RenderElement> createElementRenderer(UniqueRef<Style::ComputedStyle>&&, const RenderTreePosition&) final;
     void attributeChanged(const QualifiedName&, const AtomString& oldValue, const AtomString& newValue, AttributeModificationReason) final;
-
-    std::optional<Length> m_width;
-    std::optional<Length> m_height;
-    std::optional<Length> m_depth;
 };
 
 }

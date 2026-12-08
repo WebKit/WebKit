@@ -45,9 +45,11 @@ protected:
 
     static std::optional<bool> toOptionalBool(const BooleanValue& value) { return value == BooleanValue::Default ? std::nullopt : std::optional<bool>(value == BooleanValue::True); }
     NODELETE const BooleanValue& cachedBooleanAttribute(const QualifiedName&, std::optional<BooleanValue>& attribute LIFETIME_BOUND);
+    BooleanValue booleanAttribute(const QualifiedName&) const;
 
     static Length parseMathMLLength(StringView, bool acceptLegacyMathMLLengths);
     const Length& cachedMathMLLength(const QualifiedName&, std::optional<Length>& length LIFETIME_BOUND);
+    Length mathMLLengthAttribute(const QualifiedName&) const;
 
     virtual bool acceptsLegacyMathVariantAttribute() { return false; }
     std::optional<MathVariant> specifiedMathVariant() final;

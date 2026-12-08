@@ -1,0 +1,9 @@
+
+
+→
+
+PASS mfrac linethickness change is visible to synchronous geometry queries
+PASS mfrac numalign change is visible to synchronous geometry queries
+PASS msub subscriptshift change is visible to synchronous geometry queries
+PASS mover accent change is visible to synchronous geometry queries
+

@@ -41,6 +41,18 @@
 
 #if ENABLE(MATHML)
 #include "MathMLElement.h"
+#include "MathMLFractionElement.h"
+#include "MathMLMencloseElement.h"
+#include "MathMLPaddedElement.h"
+#include "MathMLScriptsElement.h"
+#include "MathMLSpaceElement.h"
+#include "MathMLUnderOverElement.h"
+#include "RenderMathMLFraction.h"
+#include "RenderMathMLMenclose.h"
+#include "RenderMathMLPadded.h"
+#include "RenderMathMLScripts.h"
+#include "RenderMathMLSpace.h"
+#include "RenderMathMLUnderOver.h"
 #endif
 
 namespace WebCore {
@@ -63,6 +75,32 @@ void RenderTreeUpdater::ElementState::update(const Element& element, RenderEleme
         updateImage(element, *image);
         return;
     }
+#if ENABLE(MATHML)
+    if (CheckedPtr space = dynamicDowncast<RenderMathMLSpace>(renderer)) {
+        updateMathMLSpace(element, *space);
+        return;
+    }
+    if (CheckedPtr padded = dynamicDowncast<RenderMathMLPadded>(renderer)) {
+        updateMathMLPadded(element, *padded);
+        return;
+    }
+    if (CheckedPtr fraction = dynamicDowncast<RenderMathMLFraction>(renderer)) {
+        updateMathMLFraction(element, *fraction);
+        return;
+    }
+    if (CheckedPtr underOver = dynamicDowncast<RenderMathMLUnderOver>(renderer)) {
+        updateMathMLUnderOver(element, *underOver);
+        return;
+    }
+    if (CheckedPtr scripts = dynamicDowncast<RenderMathMLScripts>(renderer)) {
+        updateMathMLScripts(element, *scripts);
+        return;
+    }
+    if (CheckedPtr menclose = dynamicDowncast<RenderMathMLMenclose>(renderer)) {
+        updateMathMLMenclose(element, *menclose);
+        return;
+    }
+#endif
 }
 
 void RenderTreeUpdater::ElementState::updateImage(const Element& element, RenderImage& image)
@@ -104,5 +142,62 @@ void RenderTreeUpdater::ElementState::updateTableCol(const Element& element, Ren
     RefPtr colElement = dynamicDowncast<HTMLTableColElement>(element);
     tableCol.setSpan(colElement ? colElement->span() : 1);
 }
+
+#if ENABLE(MATHML)
+void RenderTreeUpdater::ElementState::updateMathMLSpace(const Element& element, RenderMathMLSpace& space)
+{
+    Ref spaceElement = downcast<MathMLSpaceElement>(element);
+    space.setLengths({
+        .width = spaceElement->width(),
+        .height = spaceElement->height(),
+        .depth = spaceElement->depth(),
+    });
+}
+
+void RenderTreeUpdater::ElementState::updateMathMLPadded(const Element& element, RenderMathMLPadded& padded)
+{
+    Ref paddedElement = downcast<MathMLPaddedElement>(element);
+    padded.setLengths({
+        .width = paddedElement->width(),
+        .height = paddedElement->height(),
+        .depth = paddedElement->depth(),
+        .lspace = paddedElement->lspace(),
+        .voffset = paddedElement->voffset(),
+    });
+}
+
+void RenderTreeUpdater::ElementState::updateMathMLFraction(const Element& element, RenderMathMLFraction& fraction)
+{
+    Ref fractionElement = downcast<MathMLFractionElement>(element);
+    fraction.setAttributes({
+        .lineThickness = fractionElement->lineThickness(),
+        .numeratorAlignment = fractionElement->numeratorAlignment(),
+        .denominatorAlignment = fractionElement->denominatorAlignment(),
+    });
+}
+
+void RenderTreeUpdater::ElementState::updateMathMLScripts(const Element& element, RenderMathMLScripts& scripts)
+{
+    Ref scriptsElement = downcast<MathMLScriptsElement>(element);
+    scripts.setScriptShifts({
+        .subscriptShift = scriptsElement->subscriptShift(),
+        .superscriptShift = scriptsElement->superscriptShift(),
+    });
+}
+
+void RenderTreeUpdater::ElementState::updateMathMLUnderOver(const Element& element, RenderMathMLUnderOver& underOver)
+{
+    Ref underOverElement = downcast<MathMLUnderOverElement>(element);
+    underOver.setAccents({
+        .accent = underOverElement->accent(),
+        .accentUnder = underOverElement->accentUnder(),
+    });
+}
+
+void RenderTreeUpdater::ElementState::updateMathMLMenclose(const Element& element, RenderMathMLMenclose& menclose)
+{
+    menclose.setNotationFlags(downcast<MathMLMencloseElement>(element).notationFlags());
+}
+#endif
 
 } // namespace WebCore

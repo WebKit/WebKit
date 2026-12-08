@@ -59,6 +59,8 @@ public:
     struct Length {
         LengthType type { LengthType::ParsingFailed };
         float value { 0 };
+
+        bool operator==(const Length&) const = default;
     };
 
     enum class BooleanValue { True, False, Default };

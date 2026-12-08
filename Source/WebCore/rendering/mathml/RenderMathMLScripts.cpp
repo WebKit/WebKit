@@ -37,6 +37,7 @@
 #include "MathMLScriptsElement.h"
 #include "RenderMathMLBlockInlines.h"
 #include "RenderMathMLOperator.h"
+#include "RenderObjectInlines.h"
 #include "Settings.h"
 #include <wtf/TZoneMallocInlines.h>
 
@@ -55,6 +56,16 @@ RenderMathMLScripts::RenderMathMLScripts(Type type, MathMLScriptsElement& elemen
 }
 
 RenderMathMLScripts::~RenderMathMLScripts() = default;
+
+void RenderMathMLScripts::setScriptShifts(const ScriptShifts& scriptShifts)
+{
+    if (m_scriptShifts == scriptShifts)
+        return;
+    m_scriptShifts = scriptShifts;
+
+    if (parent())
+        setNeedsLayoutAndInvalidateContentLogicalWidths();
+}
 
 MathMLScriptsElement& RenderMathMLScripts::element() const
 {
@@ -276,7 +287,7 @@ RenderMathMLScripts::VerticalMetrics RenderMathMLScripts::verticalMetrics(const 
         if (!isRenderMathMLUnderOver() && !document().settings().coreMathMLEnabled()) {
             // It is not clear how to interpret the default shift and it is not available yet anyway.
             // Hence we just pass 0 as the default value used by toUserUnits.
-            LayoutUnit specifiedMinSubShift = toUserUnits(protect(element())->subscriptShift(), protect(style()), 0);
+            LayoutUnit specifiedMinSubShift = toUserUnits(m_scriptShifts.subscriptShift, protect(style()), 0);
             metrics.subShift = std::max(metrics.subShift, specifiedMinSubShift);
         }
     }
@@ -285,7 +296,7 @@ RenderMathMLScripts::VerticalMetrics RenderMathMLScripts::verticalMetrics(const 
         if (!isRenderMathMLUnderOver() && !document().settings().coreMathMLEnabled()) {
             // It is not clear how to interpret the default shift and it is not available yet anyway.
             // Hence we just pass 0 as the default value used by toUserUnits.
-            LayoutUnit specifiedMinSupShift = toUserUnits(protect(element())->superscriptShift(), protect(style()), 0);
+            LayoutUnit specifiedMinSupShift = toUserUnits(m_scriptShifts.superscriptShift, protect(style()), 0);
             metrics.supShift = std::max(metrics.supShift, specifiedMinSupShift);
         }
     }

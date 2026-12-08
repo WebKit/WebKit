@@ -39,8 +39,8 @@ public:
 
     enum class ScriptType { Sub, Super, SubSup, Multiscripts, Under, Over, UnderOver };
     ScriptType scriptType() const { return m_scriptType; }
-    const Length& subscriptShift() LIFETIME_BOUND;
-    const Length& superscriptShift() LIFETIME_BOUND;
+    Length subscriptShift() const;
+    Length superscriptShift() const;
 
 protected:
     MathMLScriptsElement(const QualifiedName& tagName, Document&);
@@ -51,8 +51,6 @@ private:
     void attributeChanged(const QualifiedName&, const AtomString& oldValue, const AtomString& newValue, AttributeModificationReason) override;
 
     const ScriptType m_scriptType;
-    std::optional<Length> m_subscriptShift;
-    std::optional<Length> m_superscriptShift;
 };
 
 }

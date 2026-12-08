@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<math><mspace id="space" width="10px" height="10px" depth="0px" style="background: green"></mspace></math>
+<math><mpadded id="padded" width="20px" height="10px" depth="0px"><mspace width="5px" height="5px"></mspace></mpadded></math>
+<script>
+const space = document.getElementById("space");
+const padded = document.getElementById("padded");
+
+function box(element)
+{
+    return element.getBoundingClientRect();
+}
+
+test(() => {
+    assert_equals(box(space).width, 10);
+    space.setAttribute("width", "30px");
+    assert_equals(box(space).width, 30);
+    space.setAttribute("height", "20px");
+    space.setAttribute("depth", "5px");
+    assert_equals(box(space).height, 25);
+    space.removeAttribute("width");
+    assert_equals(box(space).width, 0);
+}, "mspace width, height and depth changes are visible to synchronous geometry queries");
+
+test(() => {
+    assert_equals(box(padded).width, 20);
+    padded.setAttribute("width", "40px");
+    assert_equals(box(padded).width, 40);
+    padded.setAttribute("height", "30px");
+    assert_equals(box(padded).height, 30);
+    padded.removeAttribute("width");
+    assert_equals(box(padded).width, 5);
+}, "mpadded width and height changes are visible to synchronous geometry queries");
+
+test(() => {
+    space.style.display = "none";
+    box(space);
+    space.setAttribute("width", "50px");
+    space.style.display = "";
+    assert_equals(box(space).width, 50);
+}, "mspace width set while the element has no renderer applies when the renderer is created");
+</script>

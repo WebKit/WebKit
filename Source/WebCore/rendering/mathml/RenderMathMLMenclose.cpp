@@ -36,6 +36,7 @@
 #include "RenderBoxModelObjectInlines.h"
 #include "LayoutRoundedRect.h"
 #include "RenderElementInlines.h"
+#include "RenderObjectInlines.h"
 #include <numbers>
 #include <wtf/MathExtras.h>
 #include <wtf/TZoneMallocInlines.h>
@@ -53,6 +54,16 @@ RenderMathMLMenclose::RenderMathMLMenclose(MathMLMencloseElement& element, Uniqu
 }
 
 RenderMathMLMenclose::~RenderMathMLMenclose() = default;
+
+void RenderMathMLMenclose::setNotationFlags(uint16_t notationFlags)
+{
+    if (m_notationFlags == notationFlags)
+        return;
+    m_notationFlags = notationFlags;
+
+    if (parent())
+        setNeedsLayoutAndInvalidateContentLogicalWidths();
+}
 
 // This arbitrary thickness value is used for the parameter \xi_8 from the MathML in HTML5 implementation note.
 // For now, we take:

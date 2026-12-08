@@ -54,88 +54,57 @@ Ref<MathMLFractionElement> MathMLFractionElement::create(const QualifiedName& ta
     return adoptRef(*new MathMLFractionElement(tagName, document));
 }
 
-const MathMLElement::Length& MathMLFractionElement::lineThickness()
+MathMLElement::Length MathMLFractionElement::lineThickness() const
 {
-    if (m_lineThickness)
-        return m_lineThickness.value();
-
     auto& thickness = attributeWithoutSynchronization(linethicknessAttr);
-    if (document().settings().coreMathMLEnabled()) {
-        m_lineThickness = parseMathMLLength(thickness, false);
-        return m_lineThickness.value();
-    }
+    if (document().settings().coreMathMLEnabled())
+        return parseMathMLLength(thickness, false);
 
     // The MathML3 recommendation states that "medium" is the default thickness.
     // However, it only states that "thin" and "thick" are respectively thiner and thicker.
     // The MathML in HTML5 implementation note suggests 50% and 200% and these values are also used in Gecko.
-    m_lineThickness = Length();
-    if (equalLettersIgnoringASCIICase(thickness, "thin"_s)) {
-        m_lineThickness.value().type = LengthType::UnitLess;
-        m_lineThickness.value().value = .5;
-    } else if (equalLettersIgnoringASCIICase(thickness, "medium"_s)) {
-        m_lineThickness.value().type = LengthType::UnitLess;
-        m_lineThickness.value().value = 1;
-    } else if (equalLettersIgnoringASCIICase(thickness, "thick"_s)) {
-        m_lineThickness.value().type = LengthType::UnitLess;
-        m_lineThickness.value().value = 2;
-    } else
-        m_lineThickness = parseMathMLLength(thickness, true);
-    return m_lineThickness.value();
+    if (equalLettersIgnoringASCIICase(thickness, "thin"_s))
+        return { LengthType::UnitLess, .5f };
+    if (equalLettersIgnoringASCIICase(thickness, "medium"_s))
+        return { LengthType::UnitLess, 1.f };
+    if (equalLettersIgnoringASCIICase(thickness, "thick"_s))
+        return { LengthType::UnitLess, 2.f };
+    return parseMathMLLength(thickness, true);
 }
 
-MathMLFractionElement::FractionAlignment MathMLFractionElement::cachedFractionAlignment(const QualifiedName& name, std::optional<FractionAlignment>& alignment)
+MathMLFractionElement::FractionAlignment MathMLFractionElement::fractionAlignment(const QualifiedName& name) const
 {
-    if (alignment)
-        return alignment.value();
-
-    if (document().settings().coreMathMLEnabled()) {
-        alignment = FractionAlignment::Center;
-        return alignment.value();
-    }
+    if (document().settings().coreMathMLEnabled())
+        return FractionAlignment::Center;
 
     auto& value = attributeWithoutSynchronization(name);
     if (equalLettersIgnoringASCIICase(value, "left"_s))
-        alignment = FractionAlignment::Left;
-    else if (equalLettersIgnoringASCIICase(value, "right"_s))
-        alignment = FractionAlignment::Right;
-    else
-        alignment = FractionAlignment::Center;
-    return alignment.value();
+        return FractionAlignment::Left;
+    if (equalLettersIgnoringASCIICase(value, "right"_s))
+        return FractionAlignment::Right;
+    return FractionAlignment::Center;
 }
 
-MathMLFractionElement::FractionAlignment MathMLFractionElement::numeratorAlignment()
+MathMLFractionElement::FractionAlignment MathMLFractionElement::numeratorAlignment() const
 {
-    return cachedFractionAlignment(numalignAttr, m_numeratorAlignment);
+    return fractionAlignment(numalignAttr);
 }
 
-MathMLFractionElement::FractionAlignment MathMLFractionElement::denominatorAlignment()
+MathMLFractionElement::FractionAlignment MathMLFractionElement::denominatorAlignment() const
 {
-    return cachedFractionAlignment(denomalignAttr, m_denominatorAlignment);
+    return fractionAlignment(denomalignAttr);
 }
 
 void MathMLFractionElement::attributeChanged(const QualifiedName& name, const AtomString& oldValue, const AtomString& newValue, AttributeModificationReason attributeModificationReason)
 {
-    bool affectsLayout = false;
     switch (name.nodeName()) {
     case AttributeNames::linethicknessAttr:
-        m_lineThickness = std::nullopt;
-        affectsLayout = true;
-        break;
     case AttributeNames::numalignAttr:
-        m_numeratorAlignment = std::nullopt;
-        affectsLayout = true;
-        break;
     case AttributeNames::denomalignAttr:
-        m_denominatorAlignment = std::nullopt;
-        affectsLayout = true;
+        invalidateRendererState();
         break;
     default:
         break;
-    }
-
-    if (affectsLayout) {
-        if (CheckedPtr renderer = this->renderer())
-            renderer->setNeedsLayoutAndInvalidateContentLogicalWidths();
     }
 
     MathMLElement::attributeChanged(name, oldValue, newValue, attributeModificationReason);

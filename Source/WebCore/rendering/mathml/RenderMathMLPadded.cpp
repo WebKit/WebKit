@@ -30,6 +30,7 @@
 #if ENABLE(MATHML)
 
 #include "RenderMathMLBlockInlines.h"
+#include "RenderObjectInlines.h"
 #include <cmath>
 #include <wtf/TZoneMallocInlines.h>
 
@@ -45,26 +46,30 @@ RenderMathMLPadded::RenderMathMLPadded(MathMLPaddedElement& element, UniqueRef<S
 
 RenderMathMLPadded::~RenderMathMLPadded() = default;
 
-MathMLPaddedElement& RenderMathMLPadded::element() const
+void RenderMathMLPadded::setLengths(const Lengths& lengths)
 {
-    return downcast<MathMLPaddedElement>(nodeForNonAnonymous());
+    if (m_lengths == lengths)
+        return;
+    m_lengths = lengths;
+
+    if (parent())
+        setNeedsLayoutAndInvalidateContentLogicalWidths();
 }
 
 LayoutUnit RenderMathMLPadded::voffset() const
 {
-    return toUserUnits(protect(element())->voffset(), protect(style()), 0);
+    return toUserUnits(m_lengths.voffset, protect(style()), 0);
 }
 
 LayoutUnit RenderMathMLPadded::lspace() const
 {
     // FIXME: Negative lspace values are not supported yet (https://bugs.webkit.org/show_bug.cgi?id=85730).
-    return std::max(0_lu, toUserUnits(protect(element())->lspace(), protect(style()), 0));
+    return std::max(0_lu, toUserUnits(m_lengths.lspace, protect(style()), 0));
 }
 
 LayoutUnit RenderMathMLPadded::mpaddedWidth(LayoutUnit contentWidth) const
 {
-    Ref protectedElement = element();
-    auto& widthAttr = protectedElement->width();
+    auto& widthAttr = m_lengths.width;
     // If parsing failed (attribute not set) or it's a percentage, use the content width as default.
     if (widthAttr.type == MathMLElement::LengthType::ParsingFailed ||  widthAttr.type == MathMLElement::LengthType::Percentage)
         return contentWidth;
@@ -73,8 +78,7 @@ LayoutUnit RenderMathMLPadded::mpaddedWidth(LayoutUnit contentWidth) const
 
 LayoutUnit RenderMathMLPadded::mpaddedHeight(LayoutUnit contentHeight) const
 {
-    Ref protectedElement = element();
-    auto& heightAttr = protectedElement->height();
+    auto& heightAttr = m_lengths.height;
     // If parsing failed (attribute not set) or it's a percentage, use the content height as default.
     if (heightAttr.type == MathMLElement::LengthType::ParsingFailed ||  heightAttr.type == MathMLElement::LengthType::Percentage)
         return contentHeight;
@@ -83,8 +87,7 @@ LayoutUnit RenderMathMLPadded::mpaddedHeight(LayoutUnit contentHeight) const
 
 LayoutUnit RenderMathMLPadded::mpaddedDepth(LayoutUnit contentDepth) const
 {
-    Ref protectedElement = element();
-    auto& depthAttr = protectedElement->depth();
+    auto& depthAttr = m_lengths.depth;
     // If parsing failed (attribute not set) or it's a percentage, use the content depth as default.
     if (depthAttr.type == MathMLElement::LengthType::ParsingFailed ||  depthAttr.type == MathMLElement::LengthType::Percentage)
         return contentDepth;

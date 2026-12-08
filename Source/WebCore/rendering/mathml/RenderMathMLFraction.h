@@ -35,6 +35,7 @@
 namespace WebCore {
 
 class MathMLFractionElement;
+class RenderTreeUpdater;
 
 namespace Paint {
 class MathMLPainter;
@@ -44,15 +45,26 @@ class RenderMathMLFraction final : public RenderMathMLRow {
     WTF_MAKE_TZONE_ALLOCATED(RenderMathMLFraction);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(RenderMathMLFraction);
     friend class Paint::MathMLPainter;
+    friend class RenderTreeUpdater;
 public:
     RenderMathMLFraction(MathMLFractionElement&, UniqueRef<Style::ComputedStyle>&&);
     virtual ~RenderMathMLFraction();
+
+    struct Attributes {
+        MathMLElement::Length lineThickness;
+        MathMLFractionElement::FractionAlignment numeratorAlignment { MathMLFractionElement::FractionAlignment::Center };
+        MathMLFractionElement::FractionAlignment denominatorAlignment { MathMLFractionElement::FractionAlignment::Center };
+
+        bool operator==(const Attributes&) const = default;
+    };
 
     LayoutUnit defaultLineThickness() const;
     LayoutUnit lineThickness() const;
     float relativeLineThickness() const;
 
 private:
+    void setAttributes(const Attributes&);
+
     ASCIILiteral renderName() const final { return "RenderMathMLFraction"_s; }
 
     std::pair<LayoutUnit, LayoutUnit> computeIntrinsicLogicalWidthContributions() final;
@@ -60,8 +72,6 @@ private:
     std::optional<LayoutUnit> firstLineBaseline() const final;
     CheckedPtr<RenderMathMLOperator> unembellishedOperator() const final;
     bool isMathContentCentered() const final { return true; }
-
-    NODELETE MathMLFractionElement& element() const;
 
     NODELETE bool isValid() const;
     NODELETE RenderBox& numerator() const;
@@ -74,6 +84,8 @@ private:
     FractionParameters fractionParameters() const;
     FractionParameters stackParameters() const;
     LayoutUnit fractionAscent() const;
+
+    Attributes m_attributes;
 };
 
 } // namespace WebCore

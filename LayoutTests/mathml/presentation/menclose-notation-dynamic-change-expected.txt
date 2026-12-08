@@ -1,0 +1,4 @@
+
+PASS menclose notation change is visible to synchronous geometry queries
+PASS Removing the notation attribute switches to the default longdiv notation
+

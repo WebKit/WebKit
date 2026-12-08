@@ -88,7 +88,7 @@ LayoutUnit RenderMathMLFraction::defaultLineThickness() const
 
 LayoutUnit RenderMathMLFraction::lineThickness() const
 {
-    return std::max<LayoutUnit>(toUserUnits(protect(element())->lineThickness(), protect(style()), defaultLineThickness()), 0);
+    return std::max<LayoutUnit>(toUserUnits(m_attributes.lineThickness, protect(style()), defaultLineThickness()), 0);
 }
 
 float RenderMathMLFraction::relativeLineThickness() const
@@ -187,9 +187,14 @@ CheckedPtr<RenderMathMLOperator> RenderMathMLFraction::unembellishedOperator() c
     return mathMLBlock ? mathMLBlock->unembellishedOperator() : nullptr;
 }
 
-MathMLFractionElement& RenderMathMLFraction::element() const
+void RenderMathMLFraction::setAttributes(const Attributes& attributes)
 {
-    return downcast<MathMLFractionElement>(nodeForNonAnonymous());
+    if (m_attributes == attributes)
+        return;
+    m_attributes = attributes;
+
+    if (parent())
+        setNeedsLayoutAndInvalidateContentLogicalWidths();
 }
 
 std::pair<LayoutUnit, LayoutUnit> RenderMathMLFraction::computeIntrinsicLogicalWidthContributions()
@@ -267,7 +272,7 @@ void RenderMathMLFraction::layoutBlock(RelayoutChildren relayoutChildren, Layout
 
     LayoutUnit verticalOffset = 0; // This is the top of the renderer.
     verticalOffset += numerator->marginBefore(numerator->writingMode());
-    LayoutPoint numeratorLocation(numerator->marginLeft() + horizontalOffset(numerator, protect(element())->numeratorAlignment()), verticalOffset);
+    LayoutPoint numeratorLocation(numerator->marginLeft() + horizontalOffset(numerator, m_attributes.numeratorAlignment), verticalOffset);
     numerator->setLocation(numeratorLocation);
 
     LayoutUnit denominatorAscent = ascentForChild(denominator) + denominator->marginBefore(denominator->writingMode());
@@ -276,7 +281,7 @@ void RenderMathMLFraction::layoutBlock(RelayoutChildren relayoutChildren, Layout
     verticalOffset += parameters.denominatorShiftDown - denominatorAscent;
 
     verticalOffset += denominator->marginBefore(denominator->writingMode());
-    LayoutPoint denominatorLocation(denominator->marginLeft() + horizontalOffset(denominator, protect(element())->denominatorAlignment()), verticalOffset);
+    LayoutPoint denominatorLocation(denominator->marginLeft() + horizontalOffset(denominator, m_attributes.denominatorAlignment), verticalOffset);
     denominator->setLocation(denominatorLocation);
 
     verticalOffset += denominator->logicalHeight() + denominator->marginAfter(denominator->writingMode()); // This is the bottom of our renderer.
