@@ -108,6 +108,7 @@
 #include "ScrollAnchoringController.h"
 #include "Settings.h"
 #include "ShadowRoot.h"
+#include "StyleChangeInvalidation.h"
 #include "StyleComputedStyle+SettersInlines.h"
 #include "StyleDifference.h"
 #include "StylePendingResources.h"
@@ -439,88 +440,9 @@ void RenderElement::forEachStyleImage(NOESCAPE const ScopedLambda<void(Style::Im
         forEachRegisteredImageInStyle(*firstLineStyle, function);
 }
 
-template<typename FillLayers> void RenderElement::updateFillImages(const FillLayers* oldLayers, const FillLayers* newLayers)
-{
-    auto fillImagesAreIdentical = [](const FillLayers* layers1, const FillLayers* layers2) -> bool {
-        if (layers1 == layers2)
-            return true;
-        if (!layers1 || !layers2)
-            return false;
-        if (layers1->usedLength() != layers2->usedLength())
-            return false;
-
-        for (auto [layer1, layer2] : zippedRange(layers1->usedValues(), layers2->usedValues())) {
-            if (layer1.image() != layer2.image())
-                return false;
-            if (RefPtr image = layer1.image().tryStyleImage(); image && (image->errorOccurred() || !image->hasImage() || image->usesDataProtocol()))
-                return false;
-        }
-        return true;
-    };
-
-    auto isRegisteredWithNewFillImages = [&]() -> bool {
-        if (!newLayers)
-            return true;
-        for (auto& layer : newLayers->usedValues()) {
-            if (RefPtr image = layer.image().tryStyleImage(); image && !image->hasClient(styleImageClient()))
-                return false;
-        }
-        return true;
-    };
-
-    // If images have the same characteristics and this element is already registered as a
-    // client to the new images, there is nothing to do.
-    if (fillImagesAreIdentical(oldLayers, newLayers) && isRegisteredWithNewFillImages())
-        return;
-
-    // A rebuilt style holds new images equal to the old ones.
-    auto oldLayersHaveEqualImage = [&](const Style::Image& image) {
-        return oldLayers && std::ranges::any_of(oldLayers->usedValues(), [&](auto& layer) {
-            RefPtr oldImage = layer.image().tryStyleImage();
-            return oldImage && *oldImage == image;
-        });
-    };
-
-    // Add before removing, to avoid removing all clients of an image that is in both sets.
-    if (newLayers) {
-        for (auto& layer : newLayers->usedValues()) {
-            if (RefPtr image = layer.image().tryStyleImage()) {
-                image->addClient(protect(styleImageClient()));
-                if (!oldLayersHaveEqualImage(*image))
-                    didStartShowingImage(*image);
-            }
-        }
-    }
-    if (oldLayers) {
-        for (auto& layer : oldLayers->usedValues()) {
-            if (RefPtr image = layer.image().tryStyleImage())
-                image->removeClient(protect(styleImageClient()));
-        }
-    }
-}
-
-void RenderElement::updateImage(Style::Image* oldImage, Style::Image* newImage)
-{
-    if (oldImage == newImage)
-        return;
-    if (oldImage)
-        oldImage->removeClient(protect(styleImageClient()));
-    if (newImage) {
-        newImage->addClient(protect(styleImageClient()));
-        if (!oldImage || *oldImage != *newImage)
-            didStartShowingImage(*newImage);
-    }
-}
-
 void RenderElement::didStartShowingImage(const Style::Image& image)
 {
     image.sendInitialNotifications(protect(styleImageClient()), image);
-}
-
-void RenderElement::updateShapeImage(const Style::ShapeOutside* oldShapeValue, const Style::ShapeOutside* newShapeValue)
-{
-    if (oldShapeValue || newShapeValue)
-        updateImage(oldShapeValue ? oldShapeValue->tryStyleImage().get() : nullptr, newShapeValue ? newShapeValue->tryStyleImage().get() : nullptr);
 }
 
 bool RenderElement::repaintBeforeStyleChange(Style::Difference diff, const Style::ComputedStyle& oldStyle, const Style::ComputedStyle& newStyle)
@@ -644,6 +566,7 @@ void RenderElement::initializeStyle()
     m_hasInitializedStyle = true;
     LayoutIntegration::BoxTreeUpdater::updateFirstLineStyleState(*this);
     styleDidChange(Style::DifferenceResult::NewStyle, nullptr);
+    StyleChangeInvalidation { *this, nullptr }.update();
 
     // We shouldn't have any text children that would need styleDidChange at this point.
     ASSERT(!childrenOfType<RenderText>(*this).first());
@@ -706,6 +629,7 @@ UniqueRef<Style::ComputedStyle> RenderElement::setStyle(UniqueRef<Style::Compute
     adjustFragmentedFlowStateOnContainingBlockChangeIfNeeded(oldStyle, protect(this->style()));
 
     styleDidChange(diff, &oldStyle);
+    StyleChangeInvalidation { *this, oldStyle.ptr() }.update();
 
     if (hasTextChildren) {
         // The old style has the old inherited values of the text.
@@ -1129,23 +1053,7 @@ void RenderElement::styleDidChange(Style::Difference diff, const Style::Computed
             textManipulationController->didAddOrCreateRendererForNode(*protectedElement);
     }
 
-    auto registerImages = [this](const Style::ComputedStyle* style, const Style::ComputedStyle* oldStyle) {
-        if (!style && !oldStyle)
-            return;
-        if ((style && Style::hasImageInAnyLayer(style->backgroundLayers())) || (oldStyle && Style::hasImageInAnyLayer(oldStyle->backgroundLayers())))
-            updateFillImages(oldStyle ? &oldStyle->backgroundLayers() : nullptr, style ? &style->backgroundLayers() : nullptr);
-        if ((style && Style::hasImageInAnyLayer(style->maskLayers())) || (oldStyle && Style::hasImageInAnyLayer(oldStyle->maskLayers())))
-            updateFillImages(oldStyle ? &oldStyle->maskLayers() : nullptr, style ? &style->maskLayers() : nullptr);
-        updateImage(oldStyle ? oldStyle->borderImageSource().tryStyleImage().get() : nullptr, style ? style->borderImageSource().tryStyleImage().get() : nullptr);
-        updateImage(oldStyle ? oldStyle->maskBorderSource().tryStyleImage().get() : nullptr, style ? style->maskBorderSource().tryStyleImage().get() : nullptr);
-        updateShapeImage(oldStyle ? &oldStyle->shapeOutside() : nullptr, style ? &style->shapeOutside() : nullptr);
-    };
-
     CheckedRef newStyle = style();
-    registerImages(newStyle.ptr(), oldStyle);
-
-    // Are there other pseudo-elements that need the resources to be registered?
-    registerImages(protect(newStyle->pseudoElementStyle({ PseudoElementType::FirstLine })), oldStyle ? protect(oldStyle->pseudoElementStyle({ PseudoElementType::FirstLine })) : nullptr);
 
     SVGRenderSupport::styleChanged(*this, oldStyle);
 

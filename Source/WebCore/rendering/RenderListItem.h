@@ -66,6 +66,8 @@ public:
 
     UniqueRef<Style::ComputedStyle> computeMarkerStyle() const;
 
+    static RefPtr<Style::Image> outsideMarkerImage(const Style::ComputedStyle&);
+
     RenderBoxModelObject* markerRenderer() const { return m_marker.get(); }
     void setMarkerRenderer(RenderBoxModelObject& marker)
     {

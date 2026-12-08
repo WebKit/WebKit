@@ -476,10 +476,6 @@ private:
 
     bool shouldRepaintForStyleDifference(Style::Difference) const;
 
-    template<typename FillLayerType> void updateFillImages(const FillLayerType*, const FillLayerType*);
-    void updateImage(Style::Image*, Style::Image*);
-    void updateShapeImage(const Style::ShapeOutside*, const Style::ShapeOutside*);
-
     Style::Difference adjustStyleDifference(Style::Difference) const;
 
     void imageFrameAvailable(const Style::Image&) override final;

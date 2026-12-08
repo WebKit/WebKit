@@ -3322,6 +3322,7 @@ rendering/updating/RenderTreeUpdater.cpp @header:RenderStyleGetters
 rendering/updating/RenderTreeUpdaterElementState.cpp
 rendering/updating/RenderTreeUpdaterGeneratedContent.cpp @header:RenderStyleGetters
 rendering/updating/RenderTreeUpdaterViewTransition.cpp @header:RenderStyleGetters
+rendering/updating/StyleChangeInvalidation.cpp @header:RenderStyleGetters
 storage/Storage.cpp
 storage/StorageEvent.cpp
 storage/StorageEventDispatcher.cpp
