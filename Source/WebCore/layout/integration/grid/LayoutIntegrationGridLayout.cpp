@@ -422,10 +422,13 @@ void GridLayout::layout()
     updateGridItemRenderers(previousGridItemRects);
     updateGridItemGridAreas(usedTrackPositions, gridItemRects);
     updateFormattingContextRootRenderer(usedBlockContentSize, gridItemRects, autoRepeatColumnsCount, autoRepeatRowsCount, leadingImplicitColumnsCount, leadingImplicitRowsCount, collapsedColumnTracks, collapsedRowTracks);
-    layoutOutOfFlowBoxes(usedTrackPositions);
 
     CheckedRef renderGrid = gridBoxRenderer();
+    // We call updateLogicalHeight before running out of flow layout because the grid's final block size
+    // can differ from the one GFC sized the grid's content against (e.g. a horizontal display: -webkit-box
+    // parent stretches the grid), and out-of-flow descendants must be laid out against the final size.
     renderGrid->updateLogicalHeight();
+    layoutOutOfFlowBoxes(usedTrackPositions);
     updateOverflow(renderGrid);
 
     // https://drafts.csswg.org/css-grid-2/#resolved-track-list

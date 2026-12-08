@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<title>Out-of-flow descendant of a GFC grid stretched by a -webkit-box parent is laid out against the grid's final block size</title>
+<style>
+    .box {
+        position: relative;
+        width: 100px;
+        height: 200px;
+    }
+    .probe {
+        position: absolute;
+        bottom: 0;
+        width: 50px;
+        height: 50px;
+        background: green;
+    }
+</style>
+<p>The test passes if the green square is at the bottom of the 200px tall box. The horizontal -webkit-box stretches its auto-height grid child to 200px, so the absolutely positioned probe with bottom:0 sits at the bottom of the grid's final padding box, not at the bottom of the grid's (empty) content.</p>
+<div class="box">
+    <div class="probe"></div>
+</div>
