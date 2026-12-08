@@ -91,7 +91,8 @@ NetworkStorageSession::~NetworkStorageSession()
 #if HAVE(COOKIE_CHANGE_LISTENER_API)
 void NetworkStorageSession::notifyCookie(SoupCookie* cookie, bool added)
 {
-    if (soup_cookie_get_http_only(cookie))
+    bool isHTTPOnly = soup_cookie_get_http_only(cookie);
+    if (isHTTPOnly && !added)
         return;
 
     for (const auto& host : m_cookieChangeObservers.keys()) {
@@ -103,7 +104,9 @@ void NetworkStorageSession::notifyCookie(SoupCookie* cookie, bool added)
             continue;
 
         for (auto& observer : *observers) {
-            if (added)
+            if (isHTTPOnly)
+                observer.httpOnlyCookiesAdded(host);
+            else if (added)
                 observer.cookiesAdded(host, { Cookie(cookie) });
             else
                 observer.cookiesDeleted(host, { Cookie(cookie) });

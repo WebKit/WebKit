@@ -1388,6 +1388,11 @@ void NetworkConnectionToWebProcess::allCookiesDeleted()
     m_connection->send(Messages::NetworkProcessConnection::AllCookiesDeleted(), 0);
 }
 
+void NetworkConnectionToWebProcess::httpOnlyCookiesAdded(const String& host)
+{
+    m_connection->send(Messages::NetworkProcessConnection::HttpOnlyCookiesAdded(host), 0);
+}
+
 #endif
 
 void NetworkConnectionToWebProcess::subscribeToStorageAccessPermissionChanges(IPC::Untrusted<WebCore::RegistrableDomain>&& untrustedTopFrameDomain, IPC::Untrusted<WebCore::RegistrableDomain>&& untrustedSubFrameDomain)
