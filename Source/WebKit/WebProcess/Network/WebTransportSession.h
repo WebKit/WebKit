@@ -75,6 +75,7 @@ public:
     void streamSendError(WebCore::WebTransportStreamIdentifier, uint64_t);
     void didFail(std::optional<uint32_t>&&, String&&);
     void didDrain();
+    void didUpdateMaxDatagramSize(uint32_t);
 
     WTF_ABSTRACT_THREAD_SAFE_REF_COUNTED_AND_CAN_MAKE_WEAK_PTR_IMPL;
 

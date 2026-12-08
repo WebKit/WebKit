@@ -707,6 +707,11 @@ void WebTransport::didDrain()
     protect(m_draining.second)->resolve();
 }
 
+void WebTransport::didUpdateMaxDatagramSize(uint32_t maxDatagramSize)
+{
+    m_datagrams->setMaxDatagramSize(maxDatagramSize);
+}
+
 void WebTransport::sendStreamClosed(WebTransportStreamIdentifier identifier)
 {
     if (RefPtr sink = m_sendStreamSinks.take(identifier)) {

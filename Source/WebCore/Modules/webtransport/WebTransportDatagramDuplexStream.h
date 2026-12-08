@@ -51,7 +51,8 @@ public:
 
     ReadableStream& readable() LIFETIME_BOUND { return m_readable; }
     ExceptionOr<Ref<WebTransportDatagramsWritable>> createWritable(ScriptExecutionContext&, WebTransportSendOptions&&);
-    NODELETE unsigned maxDatagramSize() const;
+    unsigned maxDatagramSize() const { return m_maxDatagramSize; }
+    void setMaxDatagramSize(uint32_t maxDatagramSize) { m_maxDatagramSize = maxDatagramSize; }
     std::optional<double> incomingMaxAge() const { return m_incomingMaxAge; }
     std::optional<double> outgoingMaxAge() const { return m_outgoingMaxAge; }
     uint32_t incomingMaxBufferedDatagrams() const { return m_incomingMaxBufferedDatagrams; }
@@ -69,6 +70,8 @@ private:
     RefPtr<WebTransportSession> session();
 
     const Ref<ReadableStream> m_readable;
+    // Default until network reports real value.
+    uint32_t m_maxDatagramSize { 1024 };
     uint32_t m_incomingMaxBufferedDatagrams { 1 };
     uint32_t m_outgoingMaxBufferedDatagrams { 1 };
     std::optional<double> m_incomingMaxAge;

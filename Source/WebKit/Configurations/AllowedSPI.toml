@@ -451,6 +451,14 @@ symbols = [
 ]
 
 [[temporary-usage]]
+request = "rdar://157884624"
+cleanup = "rdar://157884972"
+symbols = [
+    "nw_webtransport_metadata_set_datagram_max_size_handler",
+]
+requires = ["HAVE_WEBTRANSPORT_DATAGRAM_MAX_SIZE_HANDLER"]
+
+[[temporary-usage]]
 request = "rdar://157886016"
 cleanup = "rdar://157886056"
 selectors = [
