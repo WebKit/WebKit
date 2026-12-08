@@ -50,7 +50,12 @@ struct _TextInputV1Global {
 
     bool focused;
 
+    // The serial of the last commit_state request, which the input method sends back with its events.
     uint32_t serial;
+    // The serial of the commit that followed the last enter or reset. A reset clears the state of the events the input
+    // method sent before, so an event older than this belongs to a previous enablement.
+    uint32_t enablementSerial;
+    bool enablementChanged;
 };
 
 struct _WPEIMContextWaylandV1Private {
@@ -59,6 +64,12 @@ struct _WPEIMContextWaylandV1Private {
         GList* underlines;
         int32_t cursorIndex;
     } preedit;
+
+    // The styling and cursor events are part of the next preedit_string, which uses them or drops them.
+    struct {
+        GList* underlines { nullptr };
+        int32_t cursorIndex { -1 };
+    } pendingPreedit;
 
     struct {
         int32_t x;
@@ -269,6 +280,22 @@ static void textInputV1CommitState(WPEIMContextWaylandV1* context)
     global->serial++;
 
     zwp_text_input_v1_commit_state(global->textInput, global->serial);
+    if (std::exchange(global->enablementChanged, false))
+        global->enablementSerial = global->serial;
+}
+
+// The protocol allows ignoring events based on an outdated state, but the state is also committed while an event is
+// handled (the web view sends the text it expects right after an edit), which would make the next events of the same
+// burst outdated. As with text-input-v3, only the events sent for a previous enablement, for example before a reset,
+// are dropped.
+static bool textInputV1IsFromPreviousEnablement(TextInputV1Global* global, uint32_t serial)
+{
+    return static_cast<int32_t>(serial - global->enablementSerial) < 0;
+}
+
+static void freeUnderlines(GList*& underlines)
+{
+    g_list_free_full(std::exchange(underlines, nullptr), reinterpret_cast<GDestroyNotify>(wpe_input_method_underline_free));
 }
 
 static void textInputV1UpdateState(WPEIMContextWaylandV1* context)
@@ -305,6 +332,7 @@ static const struct zwp_text_input_v1_listener textInputListenerV1 = {
 
         global->focused = true;
 
+        global->enablementChanged = true;
         textInputV1UpdateState(WPE_IM_CONTEXT_WAYLAND_V1(global->current));
     },
     // leave
@@ -339,13 +367,21 @@ static const struct zwp_text_input_v1_listener textInputListenerV1 = {
             return;
 
         auto* priv = WPE_IM_CONTEXT_WAYLAND_V1(global->current)->priv;
-        bool valid = global->serial == serial;
-        if (valid && !priv->preedit.text)
+        GList* underlines = std::exchange(priv->pendingPreedit.underlines, nullptr);
+        int32_t cursorIndex = std::exchange(priv->pendingPreedit.cursorIndex, -1);
+        if (textInputV1IsFromPreviousEnablement(global, serial)) {
+            freeUnderlines(underlines);
+            return;
+        }
+
+        if (!priv->preedit.text)
             g_signal_emit_by_name(global->current, "preedit-started");
 
         priv->preedit.text.reset(g_strdup(text));
-        if (valid)
-            g_signal_emit_by_name(global->current, "preedit-changed");
+        freeUnderlines(priv->preedit.underlines);
+        priv->preedit.underlines = underlines;
+        priv->preedit.cursorIndex = cursorIndex;
+        g_signal_emit_by_name(global->current, "preedit-changed");
     },
     // preedit_styling: the index and the length count bytes; get_preedit_string converts them to code points.
     [](void* data, struct zwp_text_input_v1* /*text_input*/, uint32_t index, uint32_t length, uint32_t style)
@@ -382,7 +418,7 @@ static const struct zwp_text_input_v1_listener textInputListenerV1 = {
         }
 
         auto* priv = WPE_IM_CONTEXT_WAYLAND_V1(global->current)->priv;
-        priv->preedit.underlines = g_list_append(priv->preedit.underlines, underline);
+        priv->pendingPreedit.underlines = g_list_append(priv->pendingPreedit.underlines, underline);
     },
     // preedit_cursor: in bytes, negative when no cursor is shown; get_preedit_string converts it to code points.
     [](void* data, struct zwp_text_input_v1* /*text_input*/, int32_t index)
@@ -392,7 +428,7 @@ static const struct zwp_text_input_v1_listener textInputListenerV1 = {
             return;
 
         auto* priv = WPE_IM_CONTEXT_WAYLAND_V1(global->current)->priv;
-        priv->preedit.cursorIndex = index;
+        priv->pendingPreedit.cursorIndex = index;
     },
     // commit_string
     [](void* data, struct zwp_text_input_v1* /*text_input*/, uint32_t serial, const char* text)
@@ -402,22 +438,25 @@ static const struct zwp_text_input_v1_listener textInputListenerV1 = {
             return;
 
         auto* priv = WPE_IM_CONTEXT_WAYLAND_V1(global->current)->priv;
-        bool valid = global->serial == serial;
-        if (valid && priv->preedit.text) {
+        auto deleteIndex = std::exchange(priv->pendingSurroundingDelete.index, 0);
+        auto deleteLength = std::exchange(priv->pendingSurroundingDelete.length, 0);
+        if (textInputV1IsFromPreviousEnablement(global, serial))
+            return;
+
+        if (priv->preedit.text) {
             priv->preedit.text.reset(nullptr);
+            freeUnderlines(priv->preedit.underlines);
+            priv->preedit.cursorIndex = -1;
             g_signal_emit_by_name(global->current, "preedit-changed");
             g_signal_emit_by_name(global->current, "preedit-finished");
-        } else
-            priv->preedit.text.reset(nullptr);
+        }
 
         // The protocol counts the index and the length in bytes of UTF-8. They are passed on as bytes, to be
         // converted with the text the page has when the deletion is made.
-        if (valid && priv->pendingSurroundingDelete.length > 0)
-            g_signal_emit_by_name(global->current, "delete-surrounding-bytes", priv->pendingSurroundingDelete.index, priv->pendingSurroundingDelete.length);
-        priv->pendingSurroundingDelete.index = 0;
-        priv->pendingSurroundingDelete.length = 0;
+        if (deleteLength > 0)
+            g_signal_emit_by_name(global->current, "delete-surrounding-bytes", deleteIndex, deleteLength);
 
-        if (valid && text)
+        if (text)
             g_signal_emit_by_name(global->current, "committed", text);
     },
     // cursor_position
@@ -517,6 +556,8 @@ static void wpeIMContextWaylandV1Dispose(GObject* object)
     auto* self = WPE_IM_CONTEXT_WAYLAND_V1(object);
 
     wpe_input_method_context_focus_out(WPE_INPUT_METHOD_CONTEXT(self));
+    freeUnderlines(self->priv->preedit.underlines);
+    freeUnderlines(self->priv->pendingPreedit.underlines);
 
     G_OBJECT_CLASS(wpe_im_context_wayland_v1_parent_class)->dispose(object);
 }
@@ -558,7 +599,6 @@ static void wpeIMContextWaylandV1GetPreeditString(WPEInputMethodContext* context
         }
         *underlines = g_list_reverse(*underlines);
     }
-    g_list_free_full(std::exchange(priv->preedit.underlines, nullptr), reinterpret_cast<GDestroyNotify>(wpe_input_method_underline_free));
 
     // No cursor is shown when its index is negative: put it at the end of the pre-edit then, as text-input-v3 does.
     if (cursorOffset) {
@@ -651,7 +691,19 @@ static void wpeIMContextWaylandV1Reset(WPEInputMethodContext *context)
     if (!global)
         return;
 
+    // The input method drops its pre-edit and the events it sent before, as the events from before the reset are
+    // dropped here: drop the pre-edit and what was pending too.
+    auto* priv = self->priv;
+    priv->preedit.text.reset(nullptr);
+    freeUnderlines(priv->preedit.underlines);
+    priv->preedit.cursorIndex = -1;
+    freeUnderlines(priv->pendingPreedit.underlines);
+    priv->pendingPreedit.cursorIndex = -1;
+    priv->pendingSurroundingDelete.index = 0;
+    priv->pendingSurroundingDelete.length = 0;
+
     zwp_text_input_v1_reset(global->textInput);
+    global->enablementChanged = true;
     textInputV1UpdateState(self);
 }
 
