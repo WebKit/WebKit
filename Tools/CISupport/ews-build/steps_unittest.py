@@ -68,8 +68,10 @@ FakeBuild._builderid = 1
 REAL_FILTER_RESULTS_USING_RESULTS_DB = FindUnexpectedStaticAnalyzerResults.filter_results_using_results_db
 REAL_WRITE_UNEXPECTED_RESULTS_FILE_TO_MASTER = FindUnexpectedStaticAnalyzerResults.write_unexpected_results_file_to_master
 
+REAL_FETCH_DATA_FROM_URL_WITH_AUTHENTICATION_GITHUB = GitHubMixin.fetch_data_from_url_with_authentication_github
+
 # Prevent unit-tests from talking to live bugzilla and github servers
-GitHubMixin.fetch_data_from_url_with_authentication_github = lambda x, y: None
+GitHubMixin.fetch_data_from_url_with_authentication_github = lambda *args, **kwargs: None
 
 # Prevent unit tests from having huge amounts of logging from alembic.
 logging.getLogger('alembic.runtime.migration').setLevel(logging.WARNING)
@@ -464,6 +466,63 @@ class TestGitHubMixin(unittest.TestCase):
         reviewers = yield mixin.get_reviewers(1234)
         self.assertEqual(reviewers, [])
         self.assertEqual(logs, dict(stdio=[]))
+
+    @defer.inlineCallbacks
+    def fetch_with_responses(self, status_codes, retry=0):
+        mixin = GitHubMixin()
+        mixin.getProperty = lambda name, default=None: default
+        mixin._addToLog = lambda logName, message: None
+        calls = []
+
+        def request(*args, **kwargs):
+            calls.append(args[0])
+            status_code = status_codes[min(len(calls), len(status_codes)) - 1]
+            return defer.succeed(None if status_code is None else self.Response(status_code=status_code))
+
+        with patch.object(GitHubMixin, 'fetch_data_from_url_with_authentication_github', REAL_FETCH_DATA_FROM_URL_WITH_AUTHENTICATION_GITHUB), \
+                patch.object(GitHub, 'credentials', return_value=(None, None)), \
+                patch('ews-build.steps.TwistedAdditions.request', request), \
+                patch('twisted.internet.task.deferLater', lambda *_, **__: None):
+            result = yield mixin.fetch_data_from_url_with_authentication_github('https://api.github.com/repos/WebKit/WebKit/pulls/1234', retry=retry)
+        return result, len(calls)
+
+    @defer.inlineCallbacks
+    def test_fetch_deleted(self):
+        for status_code in (404, 410):
+            result, calls = yield self.fetch_with_responses([status_code], retry=3)
+            self.assertIs(result, False)
+            self.assertEqual(calls, 1)
+
+    @defer.inlineCallbacks
+    def test_fetch_rate_limited_does_not_retry(self):
+        for status_code in (401, 403, 429):
+            result, calls = yield self.fetch_with_responses([status_code], retry=3)
+            self.assertIsNone(result)
+            self.assertEqual(calls, 1)
+
+    @defer.inlineCallbacks
+    def test_fetch_retries_server_errors(self):
+        result, calls = yield self.fetch_with_responses([500, None, 200], retry=3)
+        self.assertEqual(result.status_code, 200)
+        self.assertEqual(calls, 3)
+
+    @defer.inlineCallbacks
+    def test_fetch_gives_up_after_retries(self):
+        result, calls = yield self.fetch_with_responses([502], retry=3)
+        self.assertIsNone(result)
+        self.assertEqual(calls, 4)
+
+    @defer.inlineCallbacks
+    def test_get_pr_json_unusable_body(self):
+        for response in (self.Response.fromJson({}), self.Response.fromText('not json')):
+            mixin = GitHubMixin()
+            mixin.fetch_data_from_url_with_authentication_github = lambda url, retry=0, response=response: defer.succeed(response)
+            mixin._addToLog = lambda logName, message: None
+            backoffs = []
+            with patch('twisted.internet.task.deferLater', lambda *args, **kwargs: backoffs.append(args)):
+                pr_json = yield mixin.get_pr_json(1234, retry=3)
+            self.assertIsNone(pr_json)
+            self.assertEqual(backoffs, [])
 
 
 class TestStepNameShouldBeValidIdentifier(BuildStepMixinAdditions, unittest.TestCase):
@@ -11768,6 +11827,16 @@ class TestValidateChange(BuildStepMixinAdditions, unittest.TestCase):
         self.setProperty('repository', 'https://github.com/WebKit/WebKit')
         self.setProperty('github.head.sha', '1ad60d45a112301f7b9f93dac06134524dae8480')
         self.expect_outcome(result=FAILURE, state_string='Pull request 1234 is already closed')
+        rc = self.run_step()
+        return rc
+
+    def test_pr_status_unknown(self):
+        self.setup_step(ValidateChange(verifyPRClosed=True))
+        ValidateChange.get_pr_json = lambda x, pull_request, repository_url=None, retry=None: None
+        self.setProperty('github.number', '1234')
+        self.setProperty('repository', 'https://github.com/WebKit/WebKit')
+        self.setProperty('github.head.sha', '1ad60d45a112301f7b9f93dac06134524dae8480')
+        self.expect_outcome(result=WARNINGS, state_string='Validated change (warnings)')
         rc = self.run_step()
         return rc
 

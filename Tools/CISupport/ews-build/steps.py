@@ -228,22 +228,32 @@ class GitHubMixin(object):
     NUM_PAGE_LIMIT = 10
 
     @defer.inlineCallbacks
-    def fetch_data_from_url_with_authentication_github(self, url):
+    def fetch_data_from_url_with_authentication_github(self, url, retry=0):
         headers = {'Accept': ['application/vnd.github.v3+json']}
         username, access_token = GitHub.credentials(user=GitHub.user_for_queue(self.getProperty('buildername', '')))
         if username and access_token:
             headers['Authorization'] = [f'Bearer {access_token}']
 
-        response = yield TwistedAdditions.request(
-            url, type=b'GET',
-            headers=headers,
-            logger=lambda content: self._addToLog('stdio', content),
-        )
-        if response and response.status_code // 100 != 2:
-            yield self._addToLog('stdio', f'Accessed {url} with unexpected status code {response.status_code}.\n')
-            defer.returnValue(False if response.status_code // 100 == 4 else None)
-        else:
-            defer.returnValue(response)
+        for attempt in range(retry + 1):
+            response = yield TwistedAdditions.request(
+                url, type=b'GET',
+                headers=headers,
+                logger=lambda content: self._addToLog('stdio', content),
+            )
+            if response and response.status_code // 100 == 2:
+                return defer.returnValue(response)
+            if response:
+                yield self._addToLog('stdio', f'Accessed {url} with unexpected status code {response.status_code}.\n')
+                if response.status_code in (404, 410):
+                    return defer.returnValue(False)
+                # Rate limits (403, 429) outlast this backoff, and retrying while limited makes them worse.
+                if response.status_code // 100 != 5:
+                    return defer.returnValue(None)
+            if attempt < retry:
+                wait_for = (attempt + 1) * 15
+                yield self._addToLog('stdio', f'\nBacking off for {wait_for} seconds before retrying.\n')
+                yield task.deferLater(reactor, wait_for, lambda: None)
+        return defer.returnValue(None)
 
     @defer.inlineCallbacks
     def query_graph_ql(self, payload):
@@ -301,25 +311,18 @@ class GitHubMixin(object):
             return defer.returnValue(None)
 
         pr_url = f'{api_url}/pulls/{pr_number}'
-        content = yield self.fetch_data_from_url_with_authentication_github(pr_url)
+        content = yield self.fetch_data_from_url_with_authentication_github(pr_url, retry=retry)
         if not content:
             return defer.returnValue(content)
 
-        for attempt in range(retry + 1):
-            try:
-                pr_json = content.json()
-                if pr_json and len(pr_json):
-                    return defer.returnValue(pr_json)
-            except Exception as e:
-                yield self._addToLog('stdio', f'Failed to get pull request data from {pr_url}, error: {e}')
+        try:
+            pr_json = content.json()
+            if pr_json:
+                return defer.returnValue(pr_json)
+        except Exception as e:
+            yield self._addToLog('stdio', f'Failed to get pull request data from {pr_url}, error: {e}')
 
-            yield self._addToLog('stdio', f'Unable to fetch pull request {pr_number}.\n')
-            if attempt >= retry:
-                return defer.returnValue(None)
-            wait_for = (attempt + 1) * 15
-            yield self._addToLog('stdio', f'\nBacking off for {wait_for} seconds before retrying.\n')
-            yield task.deferLater(reactor, wait_for, lambda: None)
-
+        yield self._addToLog('stdio', f'Unable to fetch pull request {pr_number}.\n')
         return defer.returnValue(None)
 
     @defer.inlineCallbacks
@@ -361,7 +364,7 @@ class GitHubMixin(object):
 
     @defer.inlineCallbacks
     def _is_pr_closed(self, pr_json):
-        # If pr_json is "False", we received a 400 family error, which likely means the PR was deleted
+        # If pr_json is "False", GitHub returned 404 or 410, which means the PR was deleted
         if pr_json is False:
             return defer.returnValue(1)
         if not pr_json or not pr_json.get('state'):
@@ -373,7 +376,7 @@ class GitHubMixin(object):
 
     @defer.inlineCallbacks
     def _is_hash_outdated(self, pr_json):
-        # If pr_json is "False", we received a 400 family error, which likely means the PR was deleted
+        # If pr_json is "False", GitHub returned 404 or 410, which means the PR was deleted
         if pr_json is False:
             return defer.returnValue(1)
         pr_sha = (pr_json or {}).get('head', {}).get('sha', '')
