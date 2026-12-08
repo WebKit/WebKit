@@ -440,11 +440,20 @@ struct ScrollStateFeatureSchema : public FeatureSchema {
 template<typename Extract>
 static EvaluationResult evaluateScrollStateDirectionFeature(const MQ::Feature& feature, const FeatureEvaluationContext& context, const Extract& extract)
 {
-    RectEdges<bool> directions;
+    // Reading the snapshot rather than live geometry keeps a query result from feeding back into
+    // the state it queries. https://drafts.csswg.org/css-conditional-5/#updating-scroll-state
+    Style::DocumentScope::ScrollState scrollState;
     if (CheckedPtr renderer = context.renderer) {
         if (CheckedPtr containerElement = renderer->element())
-            directions = extract(protect(context.document->styleScope())->scrollStateSnapshotFor(*containerElement));
+            scrollState = protect(context.document->styleScope())->scrollStateSnapshotFor(*containerElement);
     }
+
+    // A feature that does not apply to the container, such as stuck on a container that is not
+    // sticky positioned, matches no value, not even none.
+    std::optional<RectEdges<bool>> extracted = extract(scrollState);
+    if (!extracted)
+        return EvaluationResult::False;
+    auto& directions = *extracted;
 
     auto towardSide = [&](BoxSide side) {
         return directions[side];
@@ -529,6 +538,20 @@ struct ScrolledFeatureSchema : public ScrollStateFeatureSchema {
     }
 };
 
+// scroll-state(stuck [: <edge> | none]): whether a sticky positioned query container is shifted to
+// stay inside the given edge of its sticky view rectangle.
+// https://drafts.csswg.org/css-conditional-5/#stuck
+struct StuckFeatureSchema : public ScrollStateFeatureSchema {
+    using ScrollStateFeatureSchema::ScrollStateFeatureSchema;
+
+    EvaluationResult evaluate(const MQ::Feature& feature, const FeatureEvaluationContext& context) const override
+    {
+        return evaluateScrollStateDirectionFeature(feature, context, [](const auto& scrollState) {
+            return scrollState.stuckEdges;
+        });
+    }
+};
+
 // MARK: - Singleton readonly instances of FeatureSchemas
 
 static const WidthFeatureSchema& widthFeatureSchema()
@@ -587,7 +610,7 @@ static const ScrollStateFeatureSchema& scrolledFeatureSchema()
 
 static const ScrollStateFeatureSchema& stuckFeatureSchema()
 {
-    static MainThreadNeverDestroyed<ScrollStateFeatureSchema> schema { "stuck"_s, FixedVector<CSSValueID> { CSSValueID::None, CSSValueID::Top, CSSValueID::Right, CSSValueID::Bottom, CSSValueID::Left, CSSValueID::BlockStart, CSSValueID::BlockEnd, CSSValueID::InlineStart, CSSValueID::InlineEnd } };
+    static MainThreadNeverDestroyed<StuckFeatureSchema> schema { "stuck"_s, FixedVector<CSSValueID> { CSSValueID::None, CSSValueID::Top, CSSValueID::Right, CSSValueID::Bottom, CSSValueID::Left, CSSValueID::BlockStart, CSSValueID::BlockEnd, CSSValueID::InlineStart, CSSValueID::InlineEnd } };
     return schema;
 }
 
