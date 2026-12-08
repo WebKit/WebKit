@@ -325,6 +325,36 @@ function test()
         }]
     });
 
+    addTestCase({
+        name: "LocalResourceOverride.MIMEType.Uppercase",
+        description: "Test for an override with a MIME type that is not lowercase.",
+        expression: `triggerOverrideLoad()`,
+        overrides: [{
+            url: "http://127.0.0.1:8000/inspector/network/resources/override.txt",
+            responseMIMEType: "Text/Plain",
+            responseContent: "PASS",
+            responseBase64Encoded: false,
+            responseStatusCode: 200,
+            responseStatusText: "OK",
+            responseHeaders: {"X-Expected": "PASS"},
+        }]
+    });
+
+    addTestCase({
+        name: "LocalResourceOverride.MIMEType.Parameters",
+        description: "Test for an override with a MIME type that has parameters.",
+        expression: `triggerOverrideLoad()`,
+        overrides: [{
+            url: "http://127.0.0.1:8000/inspector/network/resources/override.txt",
+            responseMIMEType: "Text/Plain; Charset=UTF-8",
+            responseContent: "PASS",
+            responseBase64Encoded: false,
+            responseStatusCode: 200,
+            responseStatusText: "OK",
+            responseHeaders: {"X-Expected": "PASS"},
+        }]
+    });
+
     suite.runTestCasesAndFinish();
 }
 </script>

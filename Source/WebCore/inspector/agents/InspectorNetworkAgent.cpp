@@ -1128,7 +1128,7 @@ Inspector::Protocol::ErrorStringOr<void> InspectorNetworkAgent::interceptWithRes
                 explicitHeaders.add(header.key, headerValue);
         }
         overrideResponse.setHTTPHeaderFields(WTF::move(explicitHeaders));
-        overrideResponse.setHTTPHeaderField(HTTPHeaderName::ContentType, overrideResponse.mimeType());
+        overrideResponse.setHTTPHeaderField(HTTPHeaderName::ContentType, !!mimeType ? mimeType : overrideResponse.mimeType());
     }
 
     RefPtr<FragmentedSharedBuffer> overrideData;
@@ -1168,7 +1168,7 @@ Inspector::Protocol::ErrorStringOr<void> InspectorNetworkAgent::interceptRequest
         data = SharedBuffer::create(utf8Bytes(content));
 
     // Mimic data URL load behavior - report didReceiveResponse & didFinishLoading.
-    ResourceResponse response(URL { protect(pendingRequest->m_loader)->url() }, String { mimeType }, data->size(), String());
+    auto response = ResourceResponse::responseForMIMEType(URL { protect(pendingRequest->m_loader)->url() }, mimeType, data->size(), String());
     response.setSource(ResourceResponse::Source::InspectorOverride);
     response.setHTTPStatusCode(status);
     response.setHTTPStatusText(String { statusText });
@@ -1179,7 +1179,7 @@ Inspector::Protocol::ErrorStringOr<void> InspectorNetworkAgent::interceptRequest
             explicitHeaders.add(header.key, headerValue);
     }
     response.setHTTPHeaderFields(WTF::move(explicitHeaders));
-    response.setHTTPHeaderField(HTTPHeaderName::ContentType, response.mimeType());
+    response.setHTTPHeaderField(HTTPHeaderName::ContentType, mimeType);
     loader->didReceiveResponse(WTF::move(response), [loader, buffer = data.releaseNonNull()]() {
         if (loader->reachedTerminalState())
             return;
