@@ -35,12 +35,12 @@ class RenderDeprecatedFlexibleBox final : public RenderBlock {
 public:
     RenderDeprecatedFlexibleBox(Element&, UniqueRef<Style::ComputedStyle>&&);
     virtual ~RenderDeprecatedFlexibleBox();
+    void clearLineClamp();
 
     Element& element() const { return downcast<Element>(nodeForNonAnonymous()); }
 
     ASCIILiteral renderName() const override;
 
-    void styleDidChange(Style::Difference, const Style::ComputedStyle* oldStyle) override;
 
     void layoutBlock(RelayoutChildren, LayoutUnit pageHeight = 0_lu) override;
     void layoutHorizontalBox(RelayoutChildren);
@@ -64,7 +64,6 @@ private:
     bool isHorizontal() const { return style().boxOrient() == BoxOrient::Horizontal; }
 
     std::optional<LegacyLineClampUpdater::ClampedContent> applyLineClamp(FlexBoxIterator&, RelayoutChildren);
-    void clearLineClamp();
 
     bool m_stretchingChildren;
 };

@@ -42,6 +42,7 @@ class MathMLPainter;
 class RenderMathMLOperator : public RenderMathMLToken {
     WTF_MAKE_TZONE_ALLOCATED(RenderMathMLOperator);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(RenderMathMLOperator);
+    friend class StyleChangeInvalidation;
     friend class Paint::MathMLPainter;
 public:
     RenderMathMLOperator(Type, MathMLOperatorElement&, UniqueRef<Style::ComputedStyle>&&);
@@ -81,7 +82,7 @@ protected:
     virtual bool useMathOperator() const;
 
 private:
-    void styleDidChange(Style::Difference, const Style::ComputedStyle* oldStyle) final;
+    void resetMathOperator() { m_mathOperator.reset(protect(style())); }
     std::pair<LayoutUnit, LayoutUnit> computeIntrinsicLogicalWidthContributions() final;
     void constrainIntrinsicLogicalWidthContributionsByMinMax(LayoutUnit& minContentLogicalWidthContribution, LayoutUnit& maxContentLogicalWidthContribution) const final;
     void layoutBlock(RelayoutChildren, LayoutUnit pageLogicalHeight = 0_lu) final;

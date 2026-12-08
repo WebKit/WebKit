@@ -41,6 +41,7 @@ using SVGTextShapingRuns = Vector<SVGTextShapingRun, 1>;
 class RenderSVGInlineText final : public RenderText {
     WTF_MAKE_TZONE_ALLOCATED(RenderSVGInlineText);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(RenderSVGInlineText);
+    friend class StyleChangeInvalidation;
 public:
     RenderSVGInlineText(Text&, const String&);
     virtual ~RenderSVGInlineText();
@@ -69,7 +70,9 @@ private:
     ASCIILiteral renderName() const override { return "RenderSVGInlineText"_s; }
 
     String originalText() const override;
-    void styleDidChange(Style::Difference, const Style::ComputedStyle*) override;
+
+    static String applySVGWhitespaceRules(const String&, bool preserveWhiteSpace);
+    static bool preservesSegmentBreaks(const Style::ComputedStyle&);
 
     FloatRect objectBoundingBox() const override { return floatLinesBoundingBox(); }
 

@@ -536,18 +536,6 @@ void RenderListItem::willBeDestroyed()
     RenderBlockFlow::willBeDestroyed();
 }
 
-void RenderListItem::styleDidChange(Style::Difference diff, const Style::ComputedStyle* oldStyle)
-{
-    RenderBlockFlow::styleDidChange(diff, oldStyle);
-
-    if (diff == Style::DifferenceResult::Layout) {
-        if (oldStyle && oldStyle->usedCounterDirectives().map.get("list-item"_s) != style().usedCounterDirectives().map.get("list-item"_s))
-            usedCounterDirectivesChanged();
-        if (m_outsideMarkerPosition)
-            invalidateOutsideMarkerContainer();
-    }
-}
-
 void RenderListItem::forEachStyleImage(NOESCAPE const ScopedLambda<void(Style::Image&)>& function)
 {
     RenderBlockFlow::forEachStyleImage(function);

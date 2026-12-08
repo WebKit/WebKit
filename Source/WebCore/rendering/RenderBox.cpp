@@ -208,7 +208,7 @@ void RenderBox::willBeDestroyed()
             protect(view())->unregisterAnchor(*this);
         if (!style().positionTryFallbacks().isNone())
             protect(view())->unregisterPositionTryBox(*this);
-        if (Style::AnchorPositionEvaluator::isAnchorPositioned(style())) // Keep this in sync with styleDidChange().
+        if (Style::AnchorPositionEvaluator::isAnchorPositioned(style())) // Keep this in sync with StyleChangeInvalidation::updateRegistrations().
             protect(layoutContext())->unregisterAnchorScrollAdjusterFor(*this);
         if (hasPotentiallyScrollableOverflow()) // Keep this in sync with AnchorScrollAdjuster::addSnapshot() calls.
             protect(layoutContext())->removeScrollerFromAnchorScrollAdjusters(*this);
@@ -294,80 +294,6 @@ void RenderBox::removeFloatingOrOutOfFlowChildFromBlockLists()
     ASSERT_NOT_REACHED();
 }
 
-void RenderBox::styleWillChange(Style::Difference diff, const Style::ComputedStyle& newStyle)
-{
-    CheckedRef view = this->view();
-    CheckedPtr oldStyle = hasInitializedStyle() ? &style() : nullptr;
-    if (oldStyle) {
-        // The background of the root element or the body element could propagate up to
-        // the canvas. Issue full repaint, when our style changes substantially.
-        if (diff >= Style::DifferenceResult::Repaint && (isDocumentElementRenderer() || isBody())) {
-            view->repaintRootContents();
-            if (Style::hasEntirelyFixedBackground(oldStyle->backgroundLayers()) != Style::hasEntirelyFixedBackground(newStyle.backgroundLayers()))
-                protect(view->compositor())->rootLayerConfigurationChanged();
-        }
-        
-        // When a layout hint happens and an object's position style changes, we have to do a layout
-        // to dirty the render tree using the old position value now.
-        if (diff == Style::DifferenceResult::Layout && parent() && oldStyle->position() != newStyle.position()) {
-            if (!oldStyle->hasOutOfFlowPosition() && newStyle.hasOutOfFlowPosition()) {
-                // We are about to go out of flow. Before that takes place, we need to mark the
-                // current containing block chain for preferred widths recalculation.
-                setNeedsLayoutAndInvalidateContentLogicalWidths();
-                if (CheckedPtr flexContainer = dynamicDowncast<RenderFlexibleBox>(parent()))
-                    flexContainer->flexItemWillBeRemoved(*this);
-                if (isInTopLayerOrBackdrop(style(), element())) {
-                    // Since top layer's containing block is driven by the associated element's state (see Element::isInTopLayerOrBackdrop)
-                    // and this state is set before styleWillChange call, dirtying ancestors starting from _this_ fails to mark the current ancestor chain properly.
-                    protect(parent())->setChildNeedsLayout();
-                }
-            } else
-                scheduleLayout(protect(markContainingBlocksForLayout()));
-            
-            if (oldStyle->position() != PositionType::Static && newStyle.hasOutOfFlowPosition())
-                protect(parent())->setChildNeedsLayout();
-        }
-
-        auto shouldRemoveFromBlockLists = [&] {
-            if (isFloating())
-                return oldStyle->floating() != newStyle.floating() || newStyle.hasOutOfFlowPosition();
-            return isOutOfFlowPositioned() && oldStyle->position() != newStyle.position();
-        };
-        if (shouldRemoveFromBlockLists())
-            removeFloatingOrOutOfFlowChildFromBlockLists();
-    } else if (isBody())
-        view->repaintRootContents();
-
-    bool boxContributesSnapPositions = !newStyle.scrollSnapAlign().isNone();
-    if (boxContributesSnapPositions || (oldStyle && !oldStyle->scrollSnapAlign().isNone())) {
-        if (boxContributesSnapPositions)
-            view->registerBoxWithScrollSnapPositions(*this);
-        else
-            view->unregisterBoxWithScrollSnapPositions(*this);
-    }
-
-    if (newStyle.containerType().hasSizeContainment())
-        view->registerContainerQueryBox(*this);
-    else if (oldStyle && oldStyle->containerType().hasSizeContainment())
-        view->unregisterContainerQueryBox(*this);
-
-    // A pseudo-element is never selected as a query container, so there is nothing to track for it.
-    if (newStyle.containerType().hasScrollState() && nonPseudoElement())
-        view->registerScrollStateQueryBox(*this);
-    else if (oldStyle && oldStyle->containerType().hasScrollState())
-        view->unregisterScrollStateQueryBox(*this);
-
-    if (!newStyle.positionTryFallbacks().isNone() && newStyle.hasOutOfFlowPosition())
-        view->registerPositionTryBox(*this);
-    else if (oldStyle && !oldStyle->positionTryFallbacks().isNone() && oldStyle->hasOutOfFlowPosition())
-        view->unregisterPositionTryBox(*this);
-
-    if (oldStyle && Style::AnchorPositionEvaluator::isAnchorPositioned(newStyle) != Style::AnchorPositionEvaluator::isAnchorPositioned(*oldStyle))
-        view->frameView().clearCachedHasAnchorPositionedViewportConstrainedObjects();
-
-    RenderBoxModelObject::styleWillChange(diff, newStyle);
-}
-
 void RenderBox::invalidateAncestorBackgroundObscurationStatus()
 {
     auto parentToInvalidate = parent();
@@ -377,227 +303,13 @@ void RenderBox::invalidateAncestorBackgroundObscurationStatus()
     }
 }
 
-#if ENABLE(SPATIAL_PORTAL)
-static bool isNestedInsideSpatialPortal(const Element& element)
-{
-    for (Ref ancestor : ancestorsOfType<Element>(element)) {
-        if (ancestor->establishesSpatialPortal())
-            return true;
-    }
-    return false;
-}
-
-static PortalActionKind portalActionKind(PortalActionType portalAction)
-{
-    switch (portalAction) {
-    case PortalActionType::None:
-        return PortalActionKind::None;
-    case PortalActionType::Orbit:
-        return PortalActionKind::Orbit;
-    }
-    RELEASE_ASSERT_NOT_REACHED();
-}
-
-// `portal-action: orbit` requires `auto` to be part of the `portal-transform`.
-static PortalActionKind usedPortalActionKind(PortalActionKind portalAction, const Style::PortalTransform& portalTransform)
-{
-    if (!portalTransform.hasAuto())
-        return PortalActionKind::None;
-    return portalAction;
-}
-
-static void pushSpatialPortalProperties(Element& element, const RenderBox& box)
-{
-    auto& style = box.style();
-    if (CheckedPtr controller = element.spatialPortalController()) {
-        controller->updatePortalTransform(box);
-        controller->setPortalAction(usedPortalActionKind(portalActionKind(style.portalAction()), style.portalTransform()));
-    }
-}
-
-#if ENABLE(MODEL_ELEMENT_ENVIRONMENT_MAP)
-static void notifyEnvironmentMapStyleDidChange(Element& element)
-{
-    if (CheckedPtr controller = element.spatialPortalController())
-        controller->environmentMapStyleDidChange();
-}
-#endif
-
-static void updateSpatialPortalController(Element& element)
-{
-    bool hadController = element.establishesSpatialPortal();
-
-    CheckedPtr box = dynamicDowncast<RenderBox>(element.renderer());
-    if (box && box->style().spatial() == SpatialType::Portal && !isNestedInsideSpatialPortal(element))
-        element.ensureSpatialPortalController();
-    else
-        element.clearSpatialPortalController();
-
-    if (box && hadController != element.establishesSpatialPortal()) {
-        pushSpatialPortalProperties(element, *box);
-#if ENABLE(MODEL_ELEMENT_ENVIRONMENT_MAP)
-        notifyEnvironmentMapStyleDidChange(element);
-#endif
-
-        if (CheckedPtr layer = box->layer()) {
-            layer->setNeedsCompositingConfigurationUpdate();
-            layer->setDescendantsNeedCompositingRequirementsTraversal();
-        }
-    }
-}
-
-static void spatialPortalStyleDidChange(Element& element)
-{
-    updateSpatialPortalController(element);
-
-    for (Ref descendant : descendantsOfType<Element>(element)) {
-        if (CheckedPtr box = dynamicDowncast<RenderBox>(descendant->renderer()); box && box->style().spatial() == SpatialType::Portal)
-            updateSpatialPortalController(descendant);
-    }
-
-    for (Ref model : descendantsOfType<HTMLModelElement>(element))
-        model->spatialPortalContextDidChange();
-}
-#endif
-
-void RenderBox::styleDidChange(Style::Difference diff, const Style::ComputedStyle* oldStyle)
-{
-    RenderBoxModelObject::styleDidChange(diff, oldStyle);
-
-    updateControlPartAfterStyleChange();
-
-    CheckedRef newStyle = style();
-    if (needsLayout() && oldStyle) {
-        RenderBlock::removePercentHeightDescendant(*this);
-
-        // Normally we can do optimized positioning layout for absolute/fixed positioned objects. There is one special case, however, which is
-        // when the positioned object's margin-before is changed. In this case the parent has to get a layout in order to run margin collapsing
-        // to determine the new static position.
-        if (isOutOfFlowPositioned() && newStyle->hasStaticBlockPosition(isHorizontalWritingMode()) && oldStyle->marginBefore() != newStyle->marginBefore()
-            && parent() && !parent()->normalChildNeedsLayout())
-            protect(parent())->setChildNeedsLayout();
-    }
-
 #if ENABLE(SMART_IMAGE_RESIZER)
-    if (imageResizerNeedsUpdateDueToStyleChange(oldStyle, newStyle))
-        view().setSmartImageResizerNeedsUpdate();
-#endif
-
-    if (RenderBlock::hasPercentHeightContainerMap() && firstChild() && oldStyle && oldStyle->writingMode().isHorizontal() != newStyle->writingMode().isHorizontal())
-        RenderBlock::clearPercentHeightDescendantsFrom(*this);
-
-    // If our zoom factor changes and we have a defined scrollLeft/Top, we need to adjust that value into the
-    // new zoomed coordinate space.
-    if (hasNonVisibleOverflow() && layer() && oldStyle && oldStyle->usedZoom() != newStyle->usedZoom()) {
-        if (CheckedPtr scrollableArea = layer()->scrollableArea()) {
-            ScrollPosition scrollPosition = scrollableArea->scrollPosition();
-            float zoomScaleFactor = newStyle->usedZoom() / oldStyle->usedZoom();
-            scrollPosition.scale(zoomScaleFactor);
-            scrollableArea->setPostLayoutScrollPosition(scrollPosition);
-        }
-    }
-
-    if (layer() && oldStyle && oldStyle->shouldPlaceVerticalScrollbarOnLeft() != newStyle->shouldPlaceVerticalScrollbarOnLeft()) {
-        if (CheckedPtr scrollableArea = layer()->scrollableArea())
-            scrollableArea->scrollbarsController().scrollbarLayoutDirectionChanged(shouldPlaceVerticalScrollbarOnLeft() ? UserInterfaceLayoutDirection::RTL : UserInterfaceLayoutDirection::LTR);
-    }
-
-    bool isDocElementRenderer = isDocumentElementRenderer();
-
-    if (layer() && oldStyle && oldStyle->scrollbarWidth() != newStyle->scrollbarWidth()) {
-        if (isDocElementRenderer)
-            protect(view().frameView())->scrollbarWidthChanged(Style::toPlatform(newStyle->scrollbarWidth()));
-        else if (CheckedPtr scrollableArea = layer()->scrollableArea())
-            scrollableArea->scrollbarWidthChanged(Style::toPlatform(newStyle->scrollbarWidth()));
-    }
-
-    if (layer() && oldStyle && oldStyle->scrollbarColor() != newStyle->scrollbarColor()) {
-        std::optional<ScrollbarColor> scrollbarColor;
-
-        if (auto value = newStyle->scrollbarColor().tryValue()) {
-            Style::ColorResolver colorResolver { newStyle.get() };
-            scrollbarColor = ScrollbarColor {
-                .thumbColor = colorResolver.colorResolvingCurrentColorApplyingColorFilter(value->thumb),
-                .trackColor = colorResolver.colorResolvingCurrentColorApplyingColorFilter(value->track)
-            };
-        }
-
-        if (isDocElementRenderer)
-            protect(view().frameView())->scrollbarColorDidChange(scrollbarColor);
-        else if (CheckedPtr scrollableArea = layer()->scrollableArea())
-            scrollableArea->scrollbarColorDidChange(scrollbarColor);
-    }
-
-#if ENABLE(DARK_MODE_CSS)
-    if (layer() && oldStyle && oldStyle->colorScheme() != newStyle->colorScheme()) {
-        if (CheckedPtr scrollableArea = layer()->scrollableArea())
-            scrollableArea->invalidateScrollbars();
-    }
-#endif
-
-    // Our opaqueness might have changed without triggering layout.
-    if (diff >= Style::DifferenceResult::Repaint && diff <= Style::DifferenceResult::RepaintLayer)
-        invalidateAncestorBackgroundObscurationStatus();
-
-    bool isBodyRenderer = isBody();
-
-    if (isDocElementRenderer || isBodyRenderer) {
-        CheckedRef view = this->view();
-        protect(view->frameView())->recalculateScrollbarOverlayStyle();
-
-        if (diff != Style::DifferenceResult::Equal)
-            protect(view->compositor())->rootOrBodyStyleChanged(*this, oldStyle);
-    }
-
-    if ((oldStyle && !oldStyle->shapeOutside().isNone()) || !style().shapeOutside().isNone())
-        updateShapeOutsideInfoAfterStyleChange(newStyle, oldStyle, diff);
-    updateGridPositionAfterStyleChange(newStyle, oldStyle);
-
-    if (isOutOfFlowPositioned() && oldStyle && oldStyle->originalDisplay().isBlockType() != style().originalDisplay().isBlockType()) {
-        if (CheckedPtr ancestor = RenderObject::containingBlockForPositionType(PositionType::Static, *this)) {
-            ancestor->setNeedsLayout();
-            ancestor->setOutOfFlowChildNeedsStaticPositionLayout();
-        }
-    }
-
-    if (oldStyle && oldStyle->hasOutOfFlowPosition() != style().hasOutOfFlowPosition()) {
-        clearGridAreaContentSize();
-        // Absolutely positioned children of a flex/grid box are out-of-flow, and thus, not flex/grid items. This means that we need to clear
-        // any override content size set by our container, because it would likely be incorrect after the style change.
-        if (isOutOfFlowPositioned() && parent() && parent()->style().display().isFlexibleBoxIncludingDeprecatedOrGridFormattingContextBox())
-            clearOverridingSize();
-        if (CheckedPtr containingBlock = this->containingBlock(); containingBlock && oldStyle->hasOutOfFlowPosition()) {
-            // When going from out-of-flow to inflow, the containing block gains new descendant content and its preferred width becomes invalid.
-            containingBlock->setNeedsLayoutAndInvalidateContentLogicalWidths();
-        }
-    }
-    if (oldStyle && Style::AnchorPositionEvaluator::isAnchorPositioned(*oldStyle)
-        && !Style::AnchorPositionEvaluator::isAnchorPositioned(style())) {
-        // Only out-of-flow code manages these, so if we're changing we need to clear them.
-        // Keep this in sync with willBeDestroyed().
-        protect(layoutContext())->unregisterAnchorScrollAdjusterFor(*this);
-    }
-
-    if ((layer() && diff == Style::DifferenceResult::Layout && hasNonVisibleOverflow())
-        || (oldStyle && oldStyle->isOverflowVisible() != style().isOverflowVisible()))
-        protect(layoutContext())->invalidateAnchorDependenciesForScroller(*this);
-
-#if ENABLE(SPATIAL_PORTAL)
-    if (RefPtr element = this->element()) {
-        auto oldSpatial = oldStyle ? oldStyle->spatial() : SpatialType::None;
-        if (oldSpatial != newStyle->spatial())
-            spatialPortalStyleDidChange(*element);
-
-        if (newStyle->spatial() == SpatialType::Portal) {
-            pushSpatialPortalProperties(*element, *this);
-#if ENABLE(MODEL_ELEMENT_ENVIRONMENT_MAP)
-            if (!oldStyle || oldStyle->environmentMap() != newStyle->environmentMap())
-                notifyEnvironmentMapStyleDidChange(*element);
-#endif
-        }
-    }
-#endif
+bool RenderBox::imageResizerNeedsUpdateAfterStyleChange(const Style::ComputedStyle* oldStyle) const
+{
+    CheckedRef newStyle = style();
+    return imageResizerNeedsUpdateDueToStyleChange(oldStyle, newStyle);
 }
+#endif
 
 NODELETE static bool hasEquivalentGridPositioningStyle(const Style::ComputedStyle& style, const Style::ComputedStyle& oldStyle)
 {
@@ -661,8 +373,7 @@ void RenderBox::updateFromStyle()
 
     setFloating(!isOutOfFlowPositioned() && styleToUse->floating() != Float::None);
 
-    if (computeHasNonVisibleOverflow(*this, styleToUse))
-        setHasNonVisibleOverflow();
+    setHasNonVisibleOverflow(computeHasNonVisibleOverflow(*this, styleToUse));
     setHasTransformRelatedProperty(computeHasTransformRelatedProperty(*this, styleToUse));
     setHasReflection(!styleToUse->boxReflect().isNone());
 }
@@ -704,6 +415,21 @@ bool RenderBox::computeHasNonVisibleOverflow(const RenderBox& box, const Style::
 {
     // We also handle <body> and <html>, whose overflow applies to the viewport.
     if (box.isDocumentElementRenderer() || !box.isRenderBlock())
+        return false;
+
+    if (box.isRenderTextControlSingleLine() || box.isRenderScrollbarPart())
+        return false;
+
+    // In the legacy SVG engine, Render(SVGText|ForeignObject) don't clip their overflow. RenderBlock assumes a layer to be
+    // present when the overflow clip functionality is requested, and both return 'false' on 'requiresLayer'.
+    //
+    // If we want to support overflow rules for <foreignObject> we can choose between two solutions:
+    // a) make LegacyRenderSVGForeignObject require layers and SVG layer aware
+    // b) refactor overflow logic out of RenderLayer (as suggested by dhyatt), which is a large task
+    //
+    // Note: This does NOT affect overflow handling on outer/inner <svg> elements - this is handled
+    // manually by LegacyRenderSVGRoot - which owns the documents enclosing root layer and thus works fine.
+    if (box.isRenderSVGBlock() && !box.settings().layerBasedSVGEngineEnabled())
         return false;
 
     auto paintContainmentApplies = box.element() && Style::ContainmentChecker { styleToUse, *box.element() }.shouldApplyPaintContainment();

@@ -61,6 +61,7 @@
 #include "ScriptDisallowedScope.h"
 #include "ShadowRoot.h"
 #include "StyleAdjuster.h"
+#include "StyleChange.h"
 #include "StyleComputedStyle+SettersInlines.h"
 #include "StyleKeyword+Mappings.h"
 #include "Text.h"
@@ -1002,6 +1003,16 @@ void HTMLTextFormControlElement::adjustInnerTextStyle(const Style::ComputedStyle
         textBlockStyle.setDirection(TextDirection::LTR);
     }
 #endif
+}
+
+void HTMLTextFormControlElement::didRecalcStyle(OptionSet<Style::Change> styleChange)
+{
+    if (styleChange) {
+        if (RefPtr innerText = innerTextElement())
+            innerText->invalidateStyle();
+    }
+
+    HTMLFormControlElement::didRecalcStyle(styleChange);
 }
 
 bool HTMLTextFormControlElement::shouldApplyScriptTrackingPrivacyProtection() const

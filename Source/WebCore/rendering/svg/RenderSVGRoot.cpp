@@ -508,8 +508,10 @@ void RenderSVGRoot::updateFromStyle()
 
     // Additionally update style of the anonymous RenderSVGViewportContainer,
     // which handles zoom / pan / viewBox transformations.
-    if (CheckedPtr viewportContainer = this->viewportContainer())
+    if (CheckedPtr viewportContainer = this->viewportContainer()) {
         viewportContainer->updateFromStyle();
+        viewportContainer->updateCachedNominalTransform();
+    }
 
     if (shouldApplyViewportClip())
         setHasNonVisibleOverflow();

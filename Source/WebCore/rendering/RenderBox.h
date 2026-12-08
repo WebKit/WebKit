@@ -53,6 +53,7 @@ enum class IsComputingIntrinsicSize : bool { No, Yes };
 class RenderBox : public RenderBoxModelObject {
     WTF_MAKE_TZONE_ALLOCATED(RenderBox);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(RenderBox);
+    friend class StyleChangeInvalidation;
 public:
     virtual ~RenderBox();
 
@@ -428,6 +429,7 @@ public:
     NODELETE void clearOverridingBorderBoxLogicalHeight();
     NODELETE void clearOverridingBorderBoxLogicalWidth();
     NODELETE void clearOverridingSize();
+    void updateGridPositionAfterStyleChange(const Style::ComputedStyle&, const Style::ComputedStyle* oldStyle);
 
     // Grid item's containing block is not the grid container, but the grid area, for which we don't have a renderer.
     using GridAreaSize = std::optional<LayoutUnit>;
@@ -617,8 +619,6 @@ protected:
     RenderBox(Type, Element&, UniqueRef<Style::ComputedStyle>&&, OptionSet<TypeFlag> = { }, TypeSpecificFlags = { });
     RenderBox(Type, Document&, UniqueRef<Style::ComputedStyle>&&, OptionSet<TypeFlag> = { }, TypeSpecificFlags = { });
 
-    void styleWillChange(Style::Difference, const Style::ComputedStyle& newStyle) override;
-    void styleDidChange(Style::Difference, const Style::ComputedStyle* oldStyle) override;
     void updateFromStyle() override;
 
     void willBeDestroyed() override;
@@ -685,8 +685,10 @@ private:
 
     void updateShapeOutsideInfoAfterStyleChange(const Style::ComputedStyle&, const Style::ComputedStyle* oldStyle, Style::Difference);
 
-    void updateGridPositionAfterStyleChange(const Style::ComputedStyle&, const Style::ComputedStyle* oldStyle);
     void updateControlPartAfterStyleChange();
+#if ENABLE(SMART_IMAGE_RESIZER)
+    bool imageResizerNeedsUpdateAfterStyleChange(const Style::ComputedStyle* oldStyle) const;
+#endif
     ControlPart* controlPart() const;
 
     bool scrollLayer(ScrollDirection, ScrollGranularity, unsigned stepCount, Element** stopElement);

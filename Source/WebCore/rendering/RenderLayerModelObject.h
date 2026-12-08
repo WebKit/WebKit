@@ -73,9 +73,6 @@ public:
     NODELETE bool hasSelfPaintingLayer() const;
     RenderLayer* layer() const LIFETIME_BOUND { return m_layer.get(); }
 
-    void styleWillChange(Style::Difference, const Style::ComputedStyle& newStyle) override;
-    void styleDidChange(Style::Difference, const Style::ComputedStyle* oldStyle) override;
-
     virtual bool requiresLayer() const = 0;
     bool requiresLayerForSVGIntrinsicReasons() const;
     bool hasSVGGroupingWillChangeProperty() const;
@@ -183,6 +180,12 @@ public:
 
     bool hasAcceleratedCompositing() const;
 
+    bool createLayerIfAllowed();
+    void removeOnlyThisLayerWithRepaint();
+
+    std::optional<AffineTransform> nominalTransformBeforeStyleChange(const Style::ComputedStyle& oldStyle) const;
+    bool markSVGTextForRelayoutIfScaleChanged(const AffineTransform& previousTransform, const AffineTransform& currentTransform);
+
 protected:
     RenderLayerModelObject(Type, Element&, UniqueRef<Style::ComputedStyle>&&, OptionSet<TypeFlag>, TypeSpecificFlags);
     RenderLayerModelObject(Type, Document&, UniqueRef<Style::ComputedStyle>&&, OptionSet<TypeFlag>, TypeSpecificFlags);
@@ -193,16 +196,8 @@ protected:
     virtual std::optional<AffineTransform> cachedNominalTransform() const { return std::nullopt; }
     virtual void updateSupplementalTransform() { }
 
-    virtual void updateFromStyle() { }
-
 private:
-    bool createLayerIfAllowed();
-    void removeOnlyThisLayerWithRepaint();
-
     AffineTransform convertToUserSpaceTransform(const AffineTransform& nominalTransform) const;
-
-    std::optional<AffineTransform> nominalTransformBeforeStyleChange(const Style::ComputedStyle& oldStyle) const;
-    bool markSVGTextForRelayoutIfScaleChanged(const AffineTransform& previousTransform, const AffineTransform& currentTransform);
 
     RenderSVGResourceMarker* svgMarkerResourceFromStyle(const Style::SVGMarkerResource&) const;
 

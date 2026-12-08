@@ -40,6 +40,7 @@ class SVGSVGElement;
 class LegacyRenderSVGRoot final : public RenderReplaced {
     WTF_MAKE_TZONE_ALLOCATED(LegacyRenderSVGRoot);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(LegacyRenderSVGRoot);
+    friend class StyleChangeInvalidation;
 public:
     bool nodeAtPoint(const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction);
 
@@ -103,7 +104,7 @@ private:
     void insertedIntoTree() override;
     void willBeRemovedFromTree() override;
 
-    void styleDidChange(Style::Difference, const Style::ComputedStyle* oldStyle) override;
+    void setHasBoxDecorations(bool hasBoxDecorations) { m_hasBoxDecorations = hasBoxDecorations; }
 
     const AffineTransform& localToParentTransform() const LIFETIME_BOUND override;
 

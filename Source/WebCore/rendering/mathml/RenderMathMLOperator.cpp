@@ -317,17 +317,6 @@ bool RenderMathMLOperator::useMathOperator() const
     return isStretchy() || (singleCharCodePoint() && isLargeOperatorInDisplayStyle()) || singleCharCodePoint() == minusSign;
 }
 
-void RenderMathMLOperator::styleDidChange(Style::Difference diff, const Style::ComputedStyle* oldStyle)
-{
-    RenderMathMLBlock::styleDidChange(diff, oldStyle);
-    m_mathOperator.reset(protect(style()));
-    resetStretchSize();
-
-    // MathML displaystyle can affect isLargeOperatorInDisplayStyle()
-    if (oldStyle && style().mathStyle() != oldStyle->mathStyle() && !isAnonymous())
-        updateTokenContent();
-}
-
 LayoutUnit RenderMathMLOperator::verticalStretchedOperatorShift() const
 {
     if (!isVertical() || !stretchSize())
