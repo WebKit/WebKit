@@ -3466,14 +3466,13 @@ void Document::createRenderTree()
     if (m_isNonRenderedPlaceholder)
         return;
 
-    // FIXME: It would be better if we could pass the resolved document style directly here.
-    auto style = Style::ComputedStyle::create();
-    m_renderView = createRenderer<RenderView>(*this, WTF::move(style));
+    m_renderView = createRenderer<RenderView>(*this, Style::resolveForDocument(*this));
     m_renderTreeState = RenderTreeState::Built;
     CheckedPtr renderView = m_renderView;
     Node::setRenderer(renderView);
 
     renderView->setIsInWindow(true);
+    renderView->initializeStyle();
 
     resolveStyle(ResolveStyleType::Rebuild);
 
