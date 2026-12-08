@@ -347,6 +347,7 @@ public:
 
     Heap(VM&, HeapType);
     ~Heap();
+    HeapType heapType() const { return m_heapType; }
     void shutDown();
     void releaseDelayedReleasedObjects();
 

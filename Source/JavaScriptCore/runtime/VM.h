@@ -1163,6 +1163,14 @@ public:
 
     int64_t numberOfActiveJITPlans() const { return m_numberOfActiveJITPlans.load(std::memory_order_relaxed); }
 
+    void changeNumberOfReadyJITPlans(int64_t value)
+    {
+        int64_t previous = m_numberOfReadyJITPlans.fetch_add(value, std::memory_order_relaxed);
+        ASSERT_UNUSED(previous, previous + value >= 0);
+    }
+
+    int64_t numberOfReadyJITPlans() const { return m_numberOfReadyJITPlans.load(std::memory_order_relaxed); }
+
     NODELETE Ref<Waiter> syncWaiter();
 
     void notifyDebuggerHookInjected() { m_isDebuggerHookInjected = true; }
@@ -1324,6 +1332,7 @@ private:
     const Ref<Waiter> m_syncWaiter;
 
     std::atomic<int64_t> m_numberOfActiveJITPlans { 0 };
+    std::atomic<int64_t> m_numberOfReadyJITPlans { 0 };
 
     Vector<Function<void()>> m_didPopListeners;
 

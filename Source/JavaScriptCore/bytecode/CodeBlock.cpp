@@ -2770,7 +2770,7 @@ bool CodeBlock::checkIfOptimizationThresholdReached()
 {
 #if ENABLE(DFG_JIT)
     if (JITWorklist* worklist = JITWorklist::existingGlobalWorklistOrNull()) {
-        if (worklist->compilationState(*m_vm, JITCompilationKey(this, JITCompilationMode::DFG)) == JITWorklist::Compiled) {
+        if (worklist->isCompiled(*m_vm, JITCompilationKey(this, JITCompilationMode::DFG))) {
             optimizeNextInvocation();
             return true;
         }
@@ -3807,7 +3807,7 @@ bool CodeBlock::checkIfJITThresholdReached()
 {
 #if ENABLE(JIT)
     if (JITWorklist* worklist = JITWorklist::existingGlobalWorklistOrNull()) {
-        if (worklist->compilationState(*m_vm, JITCompilationKey(m_unlinkedCode.get(), JITCompilationMode::Baseline)) == JITWorklist::Compiled)
+        if (worklist->isCompiled(*m_vm, JITCompilationKey(m_unlinkedCode.get(), JITCompilationMode::Baseline)))
             return true;
     }
 #endif

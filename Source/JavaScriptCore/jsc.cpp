@@ -4633,7 +4633,8 @@ int runJSC(const CommandLine& options, bool isWorker, UniqueRef<Worker>&& worker
 {
     worker->bindToCurrentThread();
     
-    VM& vm = VM::create(HeapType::Large).leakRef();
+    // WebCore gives a dedicated worker a Medium heap; match it so workers here size and collect alike.
+    VM& vm = VM::create(isWorker ? HeapType::Medium : HeapType::Large).leakRef();
     if (!isWorker && options.m_canBlockIsFalse)
         vm.m_typedArrayController = adoptRef(new JSC::SimpleTypedArrayController(false));
 

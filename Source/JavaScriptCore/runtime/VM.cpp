@@ -619,6 +619,7 @@ VM::~VM()
 #if ENABLE(JIT)
     if (JITWorklist* worklist = JITWorklist::existingGlobalWorklistOrNull())
         worklist->cancelAllPlansForVM(*this);
+    ASSERT(!m_numberOfReadyJITPlans);
 #endif // ENABLE(JIT)
     
     // Clear this first to ensure that nobody tries to remove themselves from it.
