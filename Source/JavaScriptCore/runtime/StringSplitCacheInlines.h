@@ -41,7 +41,7 @@ inline JSCellButterfly* StringSplitCache::getForString(const String& subject, co
 
     auto* subjectImpl = static_cast<AtomStringImpl*>(subject.impl());
     auto* separatorImpl = static_cast<AtomStringImpl*>(separator.impl());
-    size_t index = subjectImpl->hash() & (m_stringEntries.size() - 1);
+    size_t index = stringEntryIndex(subjectImpl, separatorImpl);
     {
         auto& entry = m_stringEntries[index];
         if (entry.m_subject == subjectImpl && entry.m_separator == separatorImpl)
@@ -65,7 +65,7 @@ inline void StringSplitCache::setForString(const String& subject, const String& 
 
     auto* subjectImpl = static_cast<AtomStringImpl*>(subject.impl());
     auto* separatorImpl = static_cast<AtomStringImpl*>(separator.impl());
-    size_t index = subjectImpl->hash() & (m_stringEntries.size() - 1);
+    size_t index = stringEntryIndex(subjectImpl, separatorImpl);
     {
         auto& entry1 = m_stringEntries[index];
         if (!entry1.m_subject) {

@@ -79,6 +79,11 @@ private:
     static_assert(!(stringCacheSize & (stringCacheSize - 1)));
     static_assert(!(regExpCacheSize & (regExpCacheSize - 1)));
 
+    size_t stringEntryIndex(AtomStringImpl* subject, AtomStringImpl* separator) const
+    {
+        return pairIntHash(subject->existingHash(), separator->existingHash()) & (m_stringEntries.size() - 1);
+    }
+
     size_t regExpEntryIndex(AtomStringImpl* subject, RegExp* regExp) const
     {
         return pairIntHash(subject->hash(), PtrHash<RegExp*>::hash(regExp)) & (m_regExpEntries.size() - 1);
