@@ -25,7 +25,7 @@
 
 #import "config.h"
 
-#if PLATFORM(MAC)
+#if HAVE(TEXT_SCALE_FACTOR)
 
 #import "Helpers/PlatformUtilities.h"
 #import "Helpers/Test.h"
@@ -33,43 +33,118 @@
 #import <WebKit/WKPreferencesPrivate.h>
 #import <WebKit/WKProcessPoolPrivate.h>
 #import <WebKit/WKWebViewConfigurationPrivate.h>
+#import <WebKit/WKWebViewPrivate.h>
 #import <WebKit/_WKFeature.h>
-#import <notify.h>
 #import <wtf/Scope.h>
+
+#if PLATFORM(MAC)
+#import <notify.h>
+#else
+#import <WebCore/FontCacheCoreText.h>
+#endif
 
 namespace TestWebKitAPI {
 
-TEST(TextScaleMeta, FollowsContentSizeCategory)
-{
-    NSString *contentSizeCategoryKey = @"UIPreferredContentSizeCategoryName";
-    RetainPtr defaults = [NSUserDefaults standardUserDefaults];
-    auto removeContentSizeCategory = makeScopeExit([&] {
-        [defaults removeObjectForKey:contentSizeCategoryKey];
-    });
-    [defaults setObject:@"UICTContentSizeCategoryXXXL" forKey:contentSizeCategoryKey];
+#if PLATFORM(MAC)
+static NSString * const contentSizeCategoryKey = @"UIPreferredContentSizeCategoryName";
+#endif
 
+// Changes the category that the UI process reads. This does not tell WebKit about the change.
+// On Mac, the argument domain keeps the value in this process, so tests that run at the same time do not change it.
+static void setContentSizeCategory(NSString *category)
+{
+#if PLATFORM(MAC)
+    RetainPtr defaults = [NSUserDefaults standardUserDefaults];
+    RetainPtr argumentDomain = adoptNS([[defaults volatileDomainForName:NSArgumentDomain] mutableCopy]);
+    [argumentDomain setObject:category forKey:contentSizeCategoryKey];
+    [defaults setVolatileDomain:argumentDomain.get() forName:NSArgumentDomain];
+#else
+    WebCore::setContentSizeCategory(category);
+#endif
+}
+
+static void postContentSizeCategoryDidChange()
+{
+#if PLATFORM(MAC)
+    notify_post("ApplePreferredContentSizeCategoryChangedNotification");
+#else
+    [[NSNotificationCenter defaultCenter] postNotificationName:UIContentSizeCategoryDidChangeNotification object:nil];
+#endif
+}
+
+static auto restoreContentSizeCategoryOnExit()
+{
+#if PLATFORM(MAC)
+    return makeScopeExit([originalArgumentDomain = RetainPtr { [[NSUserDefaults standardUserDefaults] volatileDomainForName:NSArgumentDomain] }] {
+        [[NSUserDefaults standardUserDefaults] setVolatileDomain:originalArgumentDomain.get() forName:NSArgumentDomain];
+#else
+    return makeScopeExit([] {
+        WebCore::setContentSizeCategory(String());
+#endif
+    });
+}
+
+static RetainPtr<WKWebViewConfiguration> textScaleConfiguration(WKProcessPool *processPool)
+{
     RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
-    [configuration setProcessPool:adoptNS([[WKProcessPool alloc] init])];
+    [configuration setProcessPool:processPool];
     [configuration preferences]._contentSizeCategoryTextScaleEnabled = YES;
     for (_WKFeature *feature in [WKPreferences _features]) {
         if ([feature.key isEqualToString:@"CSSTextScaleMetaEnabled"])
             [[configuration preferences] _setEnabled:YES forFeature:feature];
     }
+    return configuration;
+}
 
-    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:configuration]);
-    [webView synchronouslyLoadHTMLString:@"<meta name='text-scale' content='scale'>"];
-    auto rootFontSize = [&] {
-        return [webView stringByEvaluatingJavaScript:@"getComputedStyle(document.documentElement).fontSize"];
-    };
-    EXPECT_WK_STREQ("19px", rootFontSize());
+static NSString *rootFontSize(TestWKWebView *webView)
+{
+    return [webView stringByEvaluatingJavaScript:@"getComputedStyle(document.documentElement).fontSize"];
+}
 
-    [defaults setObject:@"UICTContentSizeCategoryL" forKey:contentSizeCategoryKey];
-    notify_post("ApplePreferredContentSizeCategoryChangedNotification");
+static NSString * const scaleMetaHTML = @"<meta name='text-scale' content='scale'>";
+
+TEST(TextScaleMeta, FollowsContentSizeCategory)
+{
+    auto restoreContentSizeCategory = restoreContentSizeCategoryOnExit();
+    setContentSizeCategory(@"UICTContentSizeCategoryXXXL");
+
+    RetainPtr processPool = adoptNS([[WKProcessPool alloc] init]);
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 800, 600) configuration:textScaleConfiguration(processPool.get()).get()]);
+    [webView synchronouslyLoadHTMLString:scaleMetaHTML];
     Util::waitForConditionWithLogging([&] {
-        return [rootFontSize() isEqualToString:@"16px"];
+        return [rootFontSize(webView.get()) isEqualToString:@"19px"];
+    }, 5, @"Expected the root font size to scale to 19px.");
+
+    setContentSizeCategory(@"UICTContentSizeCategoryL");
+    postContentSizeCategoryDidChange();
+    Util::waitForConditionWithLogging([&] {
+        return [rootFontSize(webView.get()) isEqualToString:@"16px"];
     }, 5, @"Expected the root font size to go back to 16px after the content size category changed.");
+}
+
+// The UI process computes the factor once and gives the same value to new web processes.
+TEST(TextScaleMeta, CachesFactorForNewWebProcesses)
+{
+    auto restoreContentSizeCategory = restoreContentSizeCategoryOnExit();
+    setContentSizeCategory(@"UICTContentSizeCategoryXXXL");
+
+    RetainPtr processPool = adoptNS([[WKProcessPool alloc] init]);
+    RetainPtr firstWebView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 800, 600) configuration:textScaleConfiguration(processPool.get()).get()]);
+    [firstWebView synchronouslyLoadHTMLString:scaleMetaHTML];
+    Util::waitForConditionWithLogging([&] {
+        return [rootFontSize(firstWebView.get()) isEqualToString:@"19px"];
+    }, 5, @"Expected the root font size to scale to 19px.");
+
+    // Change the category without the notification. A recomputed factor would be 1.
+    setContentSizeCategory(@"UICTContentSizeCategoryL");
+    RetainPtr secondWebView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 800, 600) configuration:textScaleConfiguration(processPool.get()).get()]);
+    [secondWebView synchronouslyLoadHTMLString:scaleMetaHTML];
+    EXPECT_NE([firstWebView _webProcessIdentifier], [secondWebView _webProcessIdentifier]);
+    Util::waitForConditionWithLogging([&] {
+        return [rootFontSize(secondWebView.get()) isEqualToString:@"19px"];
+    }, 5, @"Expected the new web process to get the cached factor.");
 }
 
 } // namespace TestWebKitAPI
 
-#endif // PLATFORM(MAC)
+#endif // HAVE(TEXT_SCALE_FACTOR)

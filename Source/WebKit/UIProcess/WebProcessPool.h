@@ -756,6 +756,10 @@ private:
     static void preferredContentSizeCategoryDidChangeCallback(CFNotificationCenterRef, void* observer, CFStringRef name, const void* postingObject, CFDictionaryRef userInfo);
 #endif
 
+#if HAVE(TEXT_SCALE_FACTOR)
+    void updateTextScaleFactor();
+#endif
+
 #if HAVE(POWERLOG_TASK_MODE_QUERY) && ENABLE(GPU_PROCESS)
     static void powerLogTaskModeStartedCallback(CFNotificationCenterRef, void* observer, CFStringRef, const void*, CFDictionaryRef);
 #endif
@@ -1122,6 +1126,11 @@ private:
 #if HAVE(MEDIA_ACCESSIBILITY_FRAMEWORK) && PLATFORM(COCOA)
     std::optional<WebCore::CaptionUserPreferences::CaptionDisplayMode> m_captionDisplayMode;
     std::optional<Vector<String>> m_preferredLanguages;
+#endif
+
+#if HAVE(TEXT_SCALE_FACTOR)
+    // Computed on a background queue. std::nullopt until the first result arrives, or if the system has no factor.
+    std::optional<float> m_textScaleFactor;
 #endif
 };
 

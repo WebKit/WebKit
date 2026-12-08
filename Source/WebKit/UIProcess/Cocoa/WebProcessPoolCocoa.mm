@@ -317,18 +317,37 @@ void WebProcessPool::setMediaAccessibilityPreferences(WebProcessProxy& process)
 #endif
 
 #if HAVE(TEXT_SCALE_FACTOR)
-static std::optional<float> preferredTextScaleFactor()
+static String preferredContentSizeCategory()
 {
 #if PLATFORM(MAC)
     if (!islibAccessibilityLibraryAvailable() || !canLoad_libAccessibility__AXSCopyPreferredContentSizeCategoryName())
-        return std::nullopt;
-    RetainPtr contentSizeCategory = adoptCF(softLink_libAccessibility__AXSCopyPreferredContentSizeCategoryName());
+        return { };
+    return adoptCF(softLink_libAccessibility__AXSCopyPreferredContentSizeCategoryName()).get();
 #else
-    RetainPtr contentSizeCategory = WebCore::contentSizeCategory();
+    return WebCore::contentSizeCategory();
 #endif
-    if (!contentSizeCategory)
-        return std::nullopt;
-    return WebCore::textScaleFactorForContentSizeCategory(contentSizeCategory);
+}
+
+// The factor needs a font lookup, which is slow during app launch, so it runs on a background queue. Only the category
+// is read on the main thread. The queue is serial and the results go back through the main run loop, so they stay in order.
+void WebProcessPool::updateTextScaleFactor()
+{
+    static NeverDestroyed<OSObjectPtr<dispatch_queue_t>> textScaleFactorQueue = adoptOSObject(dispatch_queue_create("Text scale factor queue", serialQueueWithAutoreleasePoolAttrSingleton()));
+
+    dispatch_async(textScaleFactorQueue.get().get(), [weakThis = WeakPtr { *this }, contentSizeCategory = preferredContentSizeCategory().isolatedCopy()] mutable {
+        std::optional<float> textScaleFactor;
+        if (!contentSizeCategory.isNull())
+            textScaleFactor = WebCore::textScaleFactorForContentSizeCategory(contentSizeCategory.createCFString().get());
+        callOnMainRunLoop([weakThis = WTF::move(weakThis), textScaleFactor] {
+            RefPtr protectedThis = weakThis;
+            if (!protectedThis)
+                return;
+            auto oldTextScaleFactor = std::exchange(protectedThis->m_textScaleFactor, textScaleFactor);
+            // Web processes use a factor of 1 until they get one, so they need no message if the factor stays 1.
+            if (textScaleFactor.value_or(1) != oldTextScaleFactor.value_or(1))
+                protectedThis->sendToAllProcesses(Messages::WebProcess::SetTextScaleFactor(textScaleFactor));
+        });
+    });
 }
 #endif
 
@@ -521,7 +540,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
 #endif
 
 #if HAVE(TEXT_SCALE_FACTOR)
-    parameters.textScaleFactor = preferredTextScaleFactor();
+    parameters.textScaleFactor = m_textScaleFactor;
 #endif
 
 #if (PLATFORM(MAC) || PLATFORM(MACCATALYST)) && !ENABLE(LAUNCHSERVICES_SANDBOX_EXTENSION_BLOCKING)
@@ -729,7 +748,7 @@ void WebProcessPool::preferredContentSizeCategoryDidChangeCallback(CFNotificatio
     auto pool = extractWebProcessPool(observer);
     if (!pool)
         return;
-    pool->sendToAllProcesses(Messages::WebProcess::SetTextScaleFactor(preferredTextScaleFactor()));
+    pool->updateTextScaleFactor();
 }
 #endif
 
@@ -1010,7 +1029,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
     }] });
 #if PLATFORM(IOS) || PLATFORM(VISION)
     lazyInitialize(m_contentSizeCategoryObserver, RetainPtr<NSObject> { [[NSNotificationCenter defaultCenter] addObserverForName:UIContentSizeCategoryDidChangeNotification object:nil queue:[NSOperationQueue currentQueue] usingBlock:^(NSNotification *) {
-        sendToAllProcesses(Messages::WebProcess::SetTextScaleFactor(preferredTextScaleFactor()));
+        updateTextScaleFactor();
     }] });
 #endif
 #if ENABLE(CFPREFS_DIRECT_MODE)
@@ -1022,6 +1041,10 @@ ALLOW_DEPRECATED_DECLARATIONS_END
         lazyInitialize(m_applicationLaunchObserver, RetainPtr<NSObject> { [[NSNotificationCenter defaultCenter] addObserverForName:UIApplicationDidFinishLaunchingNotification object:nil queue:[NSOperationQueue currentQueue] usingBlock:^(NSNotification *notification) {
             if (PAL::updateCurrentUserInterfaceIdiom())
                 sendToAllProcesses(Messages::WebProcess::UserInterfaceIdiomDidChange(PAL::currentUserInterfaceIdiom()));
+#if HAVE(TEXT_SCALE_FACTOR)
+            // Before the app finishes launching, there is no UIApplication to read the content size category from.
+            updateTextScaleFactor();
+#endif
         }] });
     }
 
@@ -1090,6 +1113,11 @@ ALLOW_DEPRECATED_DECLARATIONS_END
 #if HAVE(POWERLOG_TASK_MODE_QUERY) && ENABLE(GPU_PROCESS)
     addCFNotificationObserver(powerLogTaskModeStartedCallback, (__bridge CFStringRef)kPLTaskingStartNotificationGlobal);
 #endif // HAVE(POWERLOG_TASK_MODE_QUERY) && ENABLE(GPU_PROCESS)
+#if HAVE(TEXT_SCALE_FACTOR)
+    // Compute the factor now, and again when the content size category changes. Web processes that launch
+    // before the result arrives use a factor of 1 until the result arrives. The others get it at launch.
+    updateTextScaleFactor();
+#endif
 }
 
 void WebProcessPool::unregisterNotificationObservers()

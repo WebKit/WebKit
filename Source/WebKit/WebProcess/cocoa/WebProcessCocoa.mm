@@ -73,6 +73,7 @@
 #import <WebCore/AXObjectCache.h>
 #import <WebCore/CPUMonitor.h>
 #import <WebCore/DisplayRefreshMonitorManager.h>
+#import <WebCore/Document.h>
 #import <WebCore/DocumentView.h>
 #import <WebCore/FocusController.h>
 #import <WebCore/FontCache.h>
@@ -1280,7 +1281,10 @@ void WebProcess::setTextScaleFactor(std::optional<float> textScaleFactor)
     if (textScaleFactor == WebCore::textScaleFactor())
         return;
     WebCore::setTextScaleFactor(textScaleFactor);
-    Page::updateStyleForAllPagesAfterGlobalChangeInEnvironment();
+    for (Ref document : copyToVectorOf<Ref<Document>>(Document::allDocuments())) {
+        if (document->textScaleMeta() == TextScaleMeta::Scale)
+            document->updateStyleAfterChangeInEnvironment();
+    }
 }
 #endif
 
