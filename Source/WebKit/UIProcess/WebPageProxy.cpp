@@ -13445,12 +13445,20 @@ void WebPageProxy::createNewPage(IPC::Connection& connection, WindowFeatures&& w
     if (RefPtr page = originatingFrameInfo->page())
         openerAppInitiatedState = page->lastNavigationWasAppInitiated();
 
+    std::optional<WebCore::Site> openerSite;
+    if (navigationActionData.hasOpener && SecurityPolicy::shouldInheritSecurityOriginFromOwner(request.url())) {
+        auto openerOrigin = originatingFrame->documentSecurityOriginData();
+        if (!openerOrigin.isOpaque())
+            openerSite = WebCore::Site { openerOrigin };
+    }
+
     auto completionHandler = [
         this,
         protectedThis = Ref { *this },
         process,
         mainFrameURL,
         request,
+        openerSite = WTF::move(openerSite),
         reply = WTF::move(reply),
         privateClickMeasurement = navigationActionData.privateClickMeasurement,
         openerAppInitiatedState = WTF::move(openerAppInitiatedState),
@@ -13515,7 +13523,24 @@ void WebPageProxy::createNewPage(IPC::Connection& connection, WindowFeatures&& w
         }
 
         ASSERT(newPage->m_mainFrame);
-        reply(newPage->webPageIDInProcess(process), newPage->creationParameters(process, *protect(newPage->drawingArea()).get(), newPage->m_mainFrame->frameID(), std::nullopt));
+
+        auto sendReply = [
+            reply = WTF::move(reply),
+            newPageID = newPage->webPageIDInProcess(process),
+            parameters = newPage->creationParameters(process, *protect(newPage->drawingArea()).get(), newPage->m_mainFrame->frameID(), std::nullopt)
+        ] mutable {
+            reply(newPageID, WTF::move(parameters));
+        };
+
+        if (openerSite) {
+            addAllowedFirstPartyForCookies(process, *openerSite, LoadedWebArchive::No, [
+                sendReply = WTF::move(sendReply),
+                shutdownPreventingScope = process->shutdownPreventingScope()
+            ] mutable {
+                sendReply();
+            });
+        } else
+            sendReply();
 
 #if HAVE(APP_SSO)
         newPage->m_shouldSuppressSOAuthorizationInNextNavigationPolicyDecision = true;

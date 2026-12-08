@@ -1,0 +1,4 @@
+A cross-site iframe opens an about:blank popup and writes a frame into it with document.open(). A load from that frame must not terminate the web process.
+
+PASS: The load from the frame in the popup completed.
+

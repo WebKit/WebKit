@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<script>
+onload = () => {
+    const popup = window.open("about:blank");
+    popup.document.open();
+    popup.document.write("<iframe id='frame' srcdoc='<p>frame</p>'></iframe>");
+    popup.document.close();
+
+    const frame = popup.document.getElementById("frame");
+    frame.onload = async () => {
+        try {
+            const response = await frame.contentWindow.fetch("http://localhost:8000/resources/dummy.js");
+            await response.text();
+            parent.postMessage("PASS: The load from the frame in the popup completed.", "*");
+        } catch (e) {
+            parent.postMessage("FAIL: " + e, "*");
+        }
+    };
+};
+</script>

@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<script>
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+}
+
+window.onmessage = (event) => {
+    document.getElementById("result").textContent = event.data;
+    if (window.testRunner)
+        testRunner.notifyDone();
+};
+</script>
+<p>A cross-site iframe opens an about:blank popup and writes a frame into it with document.open(). A load from that frame must not terminate the web process.</p>
+<pre id="result">FAIL: did not finish</pre>
+<iframe src="http://localhost:8000/security/resources/open-popup-and-write-frame.html"></iframe>
