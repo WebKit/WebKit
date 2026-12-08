@@ -61,8 +61,6 @@ private:
     NODELETE MathMLRootElement& element() const;
     NODELETE RootType rootType() const;
 
-    void styleDidChange(Style::Difference, const Style::ComputedStyle* oldStyle) final;
-
     std::pair<LayoutUnit, LayoutUnit> computeIntrinsicLogicalWidthContributions() final;
     void layoutBlock(RelayoutChildren, LayoutUnit pageLogicalHeight = 0_lu) final;
     std::optional<LayoutUnit> firstLineBaseline() const final;

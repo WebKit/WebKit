@@ -43,8 +43,11 @@
 #include "InlineWalker.h"
 #include "LayoutIntegrationBoxTreeUpdater.h"
 #include "LayoutIntegrationLineLayout.h"
+#include "LegacyRenderSVGModelObject.h"
 #include "LegacyRenderSVGPath.h"
+#include "LegacyRenderSVGResourceContainer.h"
 #include "LegacyRenderSVGResourceFilterPrimitive.h"
+#include "LegacyRenderSVGRoot.h"
 #include "LocalFrame.h"
 #include "LocalFrameViewInlines.h"
 #include "LocalFrameViewLayoutContext.h"
@@ -71,6 +74,9 @@
 #include "RenderListBox.h"
 #include "RenderListItem.h"
 #include "RenderMathMLBlock.h"
+#include "RenderMathMLOperator.h"
+#include "RenderMathMLRoot.h"
+#include "RenderMathMLToken.h"
 #include "RenderMedia.h"
 #include "RenderMediaInlines.h"
 #include "RenderMenuList.h"
@@ -79,8 +85,14 @@
 #include "RenderObjectInlines.h"
 #include "RenderObjectNode.h"
 #include "RenderReplaced.h"
+#include "RenderSVGBlock.h"
+#include "RenderSVGGradientStop.h"
+#include "RenderSVGInline.h"
 #include "RenderSVGPath.h"
 #include "RenderSVGResourceFilterPrimitive.h"
+#include "RenderSVGResourceGradient.h"
+#include "RenderSVGShape.h"
+#include "RenderSVGText.h"
 #include "RenderScrollbar.h"
 #include "RenderScrollbarPart.h"
 #include "RenderScrollbarTheme.h"
@@ -103,6 +115,7 @@
 #include "SVGNames.h"
 #include "SVGPathElement.h"
 #include "SVGRenderSupport.h"
+#include "SVGResourcesCache.h"
 #include "ScrollAnchoringController.h"
 #include "ScrollableArea.h"
 #include "ScrollbarsController.h"
@@ -305,6 +318,10 @@ void StyleChangeInvalidation::invalidateAfterChange(const Style::ComputedStyle* 
     updateShapeOutside(oldStyle);
     updateTableLayout(oldStyle);
     updateMenuListOptionsWidth(oldStyle);
+    invalidateSVGCachedGeometry(oldStyle);
+#if ENABLE(MATHML)
+    invalidateMathMLGlyphs(oldStyle);
+#endif
     invalidateTextControlInnerRenderers();
     restyleAnonymousChildren(oldStyle);
     invalidateLayout(oldStyle);
@@ -388,6 +405,27 @@ void StyleChangeInvalidation::updateMenuListOptionsWidth(const Style::ComputedSt
     menuList->updateOptionsWidth();
     menuList->setOptionsChanged(false);
 }
+
+#if ENABLE(MATHML)
+void StyleChangeInvalidation::invalidateMathMLGlyphs(const Style::ComputedStyle* oldStyle)
+{
+    CheckedRef renderer = m_renderer;
+    if (CheckedPtr mathOperator = dynamicDowncast<RenderMathMLOperator>(renderer)) {
+        mathOperator->resetMathOperator();
+        mathOperator->resetStretchSize();
+        // MathML displaystyle can affect isLargeOperatorInDisplayStyle()
+        if (oldStyle && mathOperator->style().mathStyle() != oldStyle->mathStyle() && !mathOperator->isAnonymous())
+            mathOperator->updateTokenContent();
+        return;
+    }
+    if (CheckedPtr token = dynamicDowncast<RenderMathMLToken>(renderer)) {
+        token->setMathVariantGlyphDirty();
+        return;
+    }
+    if (CheckedPtr root = dynamicDowncast<RenderMathMLRoot>(renderer))
+        root->resetRadicalOperator();
+}
+#endif
 
 void StyleChangeInvalidation::invalidateTextControlInnerRenderers()
 {
@@ -480,6 +518,45 @@ void StyleChangeInvalidation::restyleAnonymousChildren(const Style::ComputedStyl
 
     if (CheckedPtr blockFlow = dynamicDowncast<RenderBlockFlow>(renderer); blockFlow && blockFlow->multiColumnFlow())
         blockFlow->updateStylesForColumnChildren(oldStyle);
+}
+
+void StyleChangeInvalidation::invalidateSVGCachedGeometry(const Style::ComputedStyle* oldStyle)
+{
+    CheckedRef renderer = m_renderer;
+    CheckedRef newStyle = renderer->style();
+
+    auto invalidateLegacyBoundariesAndTransform = [&] {
+        if (m_diff != Style::DifferenceResult::Layout || renderer->document().settings().layerBasedSVGEngineEnabled())
+            return;
+        if (!is<LegacyRenderSVGModelObject>(renderer) && !is<LegacyRenderSVGRoot>(renderer) && !is<RenderSVGInline>(renderer) && !is<RenderSVGBlock>(renderer))
+            return;
+        renderer->invalidateCachedBoundaries();
+
+        auto transformChanged = [&] {
+            if (is<LegacyRenderSVGModelObject>(renderer))
+                return newStyle->affectsTransform() || (oldStyle && oldStyle->affectsTransform());
+            if (!is<RenderSVGText>(renderer))
+                return false;
+            if (!oldStyle)
+                return newStyle->affectsTransform();
+            return oldStyle->affectsTransform() != newStyle->affectsTransform()
+                || oldStyle->transform() != newStyle->transform()
+                || oldStyle->translate() != newStyle->translate()
+                || oldStyle->scale() != newStyle->scale()
+                || oldStyle->rotate() != newStyle->rotate()
+                || oldStyle->offsetPath() != newStyle->offsetPath();
+        };
+        if (transformChanged())
+            renderer->setNeedsTransformUpdate();
+    };
+    invalidateLegacyBoundariesAndTransform();
+
+    // Box decorations may have appeared/disappeared - recompute status.
+    if (CheckedPtr legacyRoot = dynamicDowncast<LegacyRenderSVGRoot>(renderer); legacyRoot && m_diff == Style::DifferenceResult::Repaint)
+        legacyRoot->setHasBoxDecorations(legacyRoot->hasVisibleBoxDecorationStyle());
+
+    if (CheckedPtr shape = dynamicDowncast<RenderSVGShape>(renderer); shape && oldStyle && m_diff == Style::DifferenceResult::Layout)
+        shape->setNeedsShapeUpdate();
 }
 
 void StyleChangeInvalidation::invalidateLayout(const Style::ComputedStyle* oldStyle)
@@ -1032,6 +1109,35 @@ void StyleChangeInvalidation::invalidateSVGResources(const Style::ComputedStyle*
 {
     CheckedRef renderer = m_renderer;
     CheckedRef newStyle = renderer->style();
+
+    auto updateLegacySVGResourcesCache = [&] {
+        if (renderer->document().settings().layerBasedSVGEngineEnabled())
+            return;
+        if (!is<LegacyRenderSVGModelObject>(renderer) && !is<LegacyRenderSVGRoot>(renderer) && !is<RenderSVGBlock>(renderer) && !(is<RenderSVGInline>(renderer) && !renderer->isAnonymous()))
+            return;
+        SVGResourcesCache::clientStyleChanged(renderer, m_diff, oldStyle, newStyle);
+        if (CheckedPtr path = dynamicDowncast<LegacyRenderSVGPath>(renderer); path && !path->shouldGenerateMarkerPositions())
+            path->clearMarkerPositions();
+    };
+    updateLegacySVGResourcesCache();
+
+    auto invalidateGradient = [&] {
+        CheckedPtr stop = dynamicDowncast<RenderSVGGradientStop>(renderer);
+        if (!stop || m_diff == Style::DifferenceResult::Equal)
+            return;
+        // <stop> elements should only be allowed to make renderers under gradient elements
+        // but I can imagine a few cases we might not be catching, so let's not crash if our parent isn't a gradient.
+        RefPtr gradient = stop->gradientElement();
+        CheckedPtr gradientRenderer = gradient ? gradient->renderer() : nullptr;
+        if (!gradientRenderer)
+            return;
+        if (CheckedPtr resourceGradient = dynamicDowncast<RenderSVGResourceGradient>(*gradientRenderer)) {
+            resourceGradient->invalidateGradient();
+            return;
+        }
+        downcast<LegacyRenderSVGResourceContainer>(*gradientRenderer).removeAllClientsFromCacheAndMarkForInvalidation();
+    };
+    invalidateGradient();
 
     SVGRenderSupport::styleChanged(renderer, oldStyle);
 

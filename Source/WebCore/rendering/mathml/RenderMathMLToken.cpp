@@ -133,12 +133,6 @@ void RenderMathMLToken::setMathVariantGlyphDirty()
     setNeedsLayoutAndInvalidateContentLogicalWidths();
 }
 
-void RenderMathMLToken::styleDidChange(Style::Difference diff, const Style::ComputedStyle* oldStyle)
-{
-    RenderMathMLBlock::styleDidChange(diff, oldStyle);
-    setMathVariantGlyphDirty();
-}
-
 void RenderMathMLToken::updateFromElement()
 {
     RenderMathMLBlock::updateFromElement();
