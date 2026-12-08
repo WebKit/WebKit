@@ -316,6 +316,111 @@ class RewritePipelineVarOutputBuilder
 
         return true;
     }
+
+    // `globalAccess` is the value's path in the global struct, e.g. `_uuserVar[1]`.
+    static void GenerateForUserVarElement(RewritePipelineVarOutput::WgslIOBlock *ioblock,
+                                          ImmutableString toStruct,
+                                          ImmutableString fromStruct,
+                                          IOType ioType,
+                                          const TType &type,
+                                          ImmutableString annotatedName,
+                                          ImmutableString globalAccess)
+    {
+        TStringStream typeStream;
+        WriteWgslType(typeStream, type, {});
+        TString wgslType = typeStream.str();
+
+        if (type.isMatrix())
+        {
+            // E.g.
+            // @location(@@@@@@) outMatArr_col0 : vec3<f32>,
+            // @location(@@@@@@) outMatArr_col1 : vec3<f32>,
+            // @location(@@@@@@) outMatArr_col2 : vec3<f32>,
+
+            TStringStream colVarList;
+
+            // To the input/output struct, add one vector variable per matrix column.
+            uint8_t cols = type.getCols();
+            for (uint8_t i = 0; i < cols; i++)
+            {
+                const char *locationAnnotationStr = "@location(@@@@@@) ";
+
+                TStringStream rowVecTypeStream;
+                TType rowVecAstType = type;
+                rowVecAstType.toMatrixColumnType();
+                WriteWgslType(rowVecTypeStream, rowVecAstType, {});
+                TString rowVecType = rowVecTypeStream.str();
+
+                ImmutableString colVarName =
+                    BuildConcatenatedImmutableString(annotatedName, "_col", i);
+
+                if (ioType == IOType::Input)
+                {
+                    colVarList << fromStruct << "." << colVarName;
+                    if (i != cols - 1)
+                    {
+                        colVarList << ", ";
+                    }
+                }
+
+                // Add a column vec to the WGSL in/out block.
+                ImmutableString annotatedStructVar = BuildConcatenatedImmutableString(
+                    locationAnnotationStr, colVarName, " : ", rowVecType.c_str(), ",");
+                ioblock->angleAnnotatedMembers.push_back(annotatedStructVar);
+
+                // When outputting matrices, they need to be split into column vectors which are
+                // then placed in the WGSL in/out block.
+                if (ioType == IOType::Output)
+                {
+                    // e.g.
+                    // ANGLE_output_annotated.outMatArr_col0 = ANGLE_output_global.outMatArr[0];
+                    // ANGLE_output_annotated.outMatArr_col1 = ANGLE_output_global.outMatArr[1];
+                    // ANGLE_output_annotated.outMatArr_col2 = ANGLE_output_global.outMatArr[2];
+                    ImmutableString extractColVec = BuildConcatenatedImmutableString(
+                        toStruct, '.', colVarName, " = ", fromStruct, '.', globalAccess, '[', i,
+                        "];");
+                    ioblock->angleConversionFuncs.push_back(extractColVec);
+                }
+            }
+
+            // If input, construct the global matrix var from the column vectors in the WGSL
+            // input block.
+            if (ioType == IOType::Input)
+            {
+                // e.g. ANGLE_input_global.inMat = mat3x3<f32>(ANGLE_input_annotated.inMat_col0,
+                // ANGLE_input_annotated.inMat_col1, ANGLE_input_annotated.inMat_col2);
+                ImmutableString conversion = BuildConcatenatedImmutableString(
+                    toStruct, ".", globalAccess, " = ", wgslType.c_str(), '(',
+                    colVarList.str().c_str(), ");");
+                ioblock->angleConversionFuncs.push_back(conversion);
+            }
+        }
+        else
+        {
+            // The only two types supported natively by WGSL are scalars and vectors.
+            ASSERT((type.isVector() || type.isScalar()) && !type.isArray());
+
+            // E.g. `@location(@@@@@@) _uuserVar : i32,`.
+            const char *locationAnnotationStr  = "@location(@@@@@@) ";
+            ImmutableString annotatedStructVar = BuildConcatenatedImmutableString(
+                locationAnnotationStr, annotatedName, " : ", wgslType.c_str(), ",");
+            ioblock->angleAnnotatedMembers.push_back(annotatedStructVar);
+
+            if (ioType == IOType::Input)
+            {
+                // E.g. `ANGLE_input_global._uuserVar = ANGLE_input_annotated._uuserVar;`
+                ImmutableString conversion = BuildConcatenatedImmutableString(
+                    toStruct, ".", globalAccess, " = ", fromStruct, ".", annotatedName, ";");
+                ioblock->angleConversionFuncs.push_back(conversion);
+            }
+            else
+            {
+                ImmutableString conversion = BuildConcatenatedImmutableString(
+                    toStruct, ".", annotatedName, " = ", fromStruct, ".", globalAccess, ";");
+                ioblock->angleConversionFuncs.push_back(conversion);
+            }
+        }
+    }
 };
 
 // Given a list of `shaderVars` (as well as `compiler` and a list of global variables in the GLSL
@@ -395,95 +500,30 @@ class RewritePipelineVarOutputBuilder
                 BuildConcatenatedImmutableString(userVarNameStr.c_str(), " : ", type.c_str(), ",");
             ioblock->angleGlobalMembers.push_back(globalStructVar);
 
-            if (astVar->getType().isArray())
+            const TType &astType = astVar->getType();
+            // The front end rejects arrays of arrays here.
+            ASSERT(!astType.isArrayOfArrays());
+
+            const ImmutableString userVarName =
+                BuildConcatenatedImmutableString(userVarNameStr.c_str());
+            if (astType.isArray())
             {
                 // TODO(anglebug.com/42267100): need to support arrays (of scalars, vectors, and
                 // matrices, maybe structs).
-                ANGLE_LOG(ERR) << "Shader in/out variables of array type currently not supported.";
-                return false;
-            }
-            else if (astVar->getType().isMatrix())
-            {
-                // E.g.
-                // @location(@@@@@@) outMatArr_col0 : vec3<f32>,
-                // @location(@@@@@@) outMatArr_col1 : vec3<f32>,
-                // @location(@@@@@@) outMatArr_col2 : vec3<f32>,
-
-                TStringStream colVarList;
-
-                // To the input/output struct, add one vector variable per matrix column.
-                uint8_t cols = astVar->getType().getCols();
-                for (uint8_t i = 0; i < cols; i++)
+                TType elementType = astType;
+                elementType.toArrayElementType();
+                for (unsigned int i = 0; i < astType.getOutermostArraySize(); i++)
                 {
-                    const char *locationAnnotationStr = "@location(@@@@@@) ";
-
-                    TStringStream rowVecTypeStream;
-                    TType rowVecAstType = astVar->getType();
-                    rowVecAstType.toMatrixColumnType();
-                    WriteWgslType(rowVecTypeStream, rowVecAstType, {});
-                    TString rowVecType = rowVecTypeStream.str();
-
-                    ImmutableString colVarName =
-                        BuildConcatenatedImmutableString(userVarNameStr.c_str(), "_col", i);
-
-                    if (ioType == IOType::Input)
-                    {
-                        colVarList << fromStruct << "." << colVarName;
-                        if (i != cols - 1)
-                        {
-                            colVarList << ", ";
-                        }
-                    }
-
-                    // Add a column vec to the WGSL in/out block.
-                    ImmutableString annotatedStructVar = BuildConcatenatedImmutableString(
-                        locationAnnotationStr, colVarName, " : ", rowVecType.c_str(), ",");
-                    ioblock->angleAnnotatedMembers.push_back(annotatedStructVar);
-
-                    // When outputting matrices, they need to be split into column vectors which are
-                    // then placed in the WGSL in/out block.
-                    if (ioType == IOType::Output)
-                    {
-                        // e.g.
-                        // ANGLE_output_annotated.outMatArr_col0 = ANGLE_output_global.outMatArr[0];
-                        // ANGLE_output_annotated.outMatArr_col1 = ANGLE_output_global.outMatArr[1];
-                        // ANGLE_output_annotated.outMatArr_col2 = ANGLE_output_global.outMatArr[2];
-                        ImmutableString extractColVec = BuildConcatenatedImmutableString(
-                            toStruct, '.', colVarName, " = ", fromStruct, '.',
-                            userVarNameStr.c_str(), '[', i, "];");
-                        ioblock->angleConversionFuncs.push_back(extractColVec);
-                    }
-                }
-
-                // If input, construct the global matrix var from the column vectors in the WGSL
-                // input block.
-                if (ioType == IOType::Input)
-                {
-                    // e.g. ANGLE_input_global.inMat = mat3x3<f32>(ANGLE_input_annotated.inMat_col0,
-                    // ANGLE_input_annotated.inMat_col1, ANGLE_input_annotated.inMat_col2);
-                    ImmutableString conversion = BuildConcatenatedImmutableString(
-                        toStruct, ".", userVarNameStr.c_str(), " = ", type.c_str(), '(',
-                        colVarList.str().c_str(), ");");
-                    ioblock->angleConversionFuncs.push_back(conversion);
+                    GenerateForUserVarElement(
+                        ioblock, toStruct, fromStruct, ioType, elementType,
+                        BuildConcatenatedImmutableString(userVarName, "_elem", i),
+                        BuildConcatenatedImmutableString(userVarName, '[', i, ']'));
                 }
             }
             else
             {
-                // The only two types supported natively by WGSL are scalars and vectors.
-                ASSERT((astVar->getType().isVector() || astVar->getType().isScalar()) &&
-                       !astVar->getType().isArray());
-
-                // E.g. `@location(@@@@@@) _uuserVar : i32,`.
-                const char *locationAnnotationStr = "@location(@@@@@@) ";
-                ImmutableString annotatedStructVar =
-                    BuildConcatenatedImmutableString(locationAnnotationStr, globalStructVar);
-                ioblock->angleAnnotatedMembers.push_back(annotatedStructVar);
-
-                // E.g. `ANGLE_input_global._uuserVar = ANGLE_input_annotated._uuserVar;`
-                ImmutableString conversion =
-                    BuildConcatenatedImmutableString(toStruct, ".", userVarNameStr.c_str(), " = ",
-                                                     fromStruct, ".", userVarNameStr.c_str(), ";");
-                ioblock->angleConversionFuncs.push_back(conversion);
+                GenerateForUserVarElement(ioblock, toStruct, fromStruct, ioType, astType,
+                                          userVarName, userVarName);
             }
         }
     }

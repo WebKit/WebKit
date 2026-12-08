@@ -5232,6 +5232,103 @@ TEST_P(GLSLTest, VaryingMatrixArray)
     EXPECT_PIXEL_COLOR_NEAR(0, 0, GLColor(255, 127, 255 - 63, 255), 1.0);
 }
 
+// Test that varying array elements keep their own values.
+TEST_P(GLSLTest, VaryingVectorArrays)
+{
+    constexpr char kVS[] = R"(attribute vec4 a_position;
+varying float v_float[3];
+varying vec2 v_vec2[2];
+varying vec3 v_vec3[2];
+void main()
+{
+    gl_Position = a_position;
+    v_float[0]  = 0.125;
+    v_float[1]  = 0.25;
+    v_float[2]  = 0.5;
+    v_vec2[0]   = vec2(0.125, 0.25);
+    v_vec2[1]   = vec2(0.5, 0.75);
+    v_vec3[0]   = vec3(0.25, 0.5, 0.75);
+    v_vec3[1]   = vec3(0.75, 0.5, 0.25);
+})";
+
+    constexpr char kFS[] = R"(precision mediump float;
+varying float v_float[3];
+varying vec2 v_vec2[2];
+varying vec3 v_vec3[2];
+bool near(float a, float b)
+{
+    return abs(a - b) < 0.01;
+}
+void main()
+{
+    bool floatsOk = near(v_float[0], 0.125) && near(v_float[1], 0.25) && near(v_float[2], 0.5);
+    bool vec2sOk  = near(v_vec2[0].x, 0.125) && near(v_vec2[0].y, 0.25) &&
+                   near(v_vec2[1].x, 0.5) && near(v_vec2[1].y, 0.75);
+    bool vec3sOk  = near(v_vec3[0].x, 0.25) && near(v_vec3[0].y, 0.5) && near(v_vec3[0].z, 0.75) &&
+                   near(v_vec3[1].x, 0.75) && near(v_vec3[1].y, 0.5) && near(v_vec3[1].z, 0.25);
+    gl_FragColor  = (floatsOk && vec2sOk && vec3sOk) ? vec4(0.0, 1.0, 0.0, 1.0)
+                                                      : vec4(1.0, 0.0, 0.0, 1.0);
+})";
+
+    ANGLE_GL_PROGRAM(program, kVS, kFS);
+    drawQuad(program, "a_position", 0.5f);
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::green);
+}
+
+// Test that varying arrays used only by the vertex shader do not shift later varyings.
+TEST_P(GLSLTest, VaryingArraysOnlyInVertexShader)
+{
+    constexpr char kVS[] = R"(attribute vec4 a_position;
+varying vec3 v_vec3[2];
+varying mat2 v_mat2[2];
+varying vec4 v_color;
+void main()
+{
+    gl_Position = a_position;
+    v_vec3[0]   = vec3(1.0);
+    v_vec3[1]   = vec3(0.0);
+    v_mat2[0]   = mat2(1.0);
+    v_mat2[1]   = mat2(0.0);
+    v_color     = vec4(0.0, 1.0, 0.0, 1.0);
+})";
+
+    constexpr char kFS[] = R"(precision mediump float;
+varying vec4 v_color;
+void main()
+{
+    gl_FragColor = v_color;
+})";
+
+    ANGLE_GL_PROGRAM(program, kVS, kFS);
+    drawQuad(program, "a_position", 0.5f);
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::green);
+}
+
+// Test that a varying matrix used only by the vertex shader does not shift later varyings.
+TEST_P(GLSLTest, VaryingMatrixOnlyInVertexShader)
+{
+    constexpr char kVS[] = R"(attribute vec4 a_position;
+varying mat3 v_mat3;
+varying vec4 v_color;
+void main()
+{
+    gl_Position = a_position;
+    v_mat3      = mat3(1.0);
+    v_color     = vec4(0.0, 1.0, 0.0, 1.0);
+})";
+
+    constexpr char kFS[] = R"(precision mediump float;
+varying vec4 v_color;
+void main()
+{
+    gl_FragColor = v_color;
+})";
+
+    ANGLE_GL_PROGRAM(program, kVS, kFS);
+    drawQuad(program, "a_position", 0.5f);
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::green);
+}
+
 // Test that using a centroid varying matrix array is supported.
 TEST_P(GLSLTest_ES3, CentroidVaryingMatrixArray)
 {
