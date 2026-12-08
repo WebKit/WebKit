@@ -280,7 +280,8 @@ DragEventTargetData DragController::performDragOperation(DragData&& dragData, Lo
         shouldOpenExternalURLsPolicy = document->shouldOpenExternalURLsPolicyToPropagate();
 
     if (RefPtr remoteFrame = dynamicDowncast<RemoteFrame>(EventHandler::subframeForTargetNode(protect(hitTestResult.targetNode()).get()))) {
-        if (auto remoteEventData = frame.eventHandler().userInputEventDataForRemoteFrame(remoteFrame.get(), hitTestResult.roundedPointInInnerNodeFrame()))
+        auto pointInFrame = protect(frame.view())->windowToContents(dragData.clientPosition());
+        if (auto remoteEventData = frame.eventHandler().userInputEventDataForRemoteFrame(remoteFrame.get(), pointInFrame))
             return *remoteEventData;
         return { DragEventHandled::No };
     }
@@ -350,8 +351,7 @@ Variant<std::optional<DragOperation>, RemoteUserInputEventData> DragController::
     }
 
     if (RefPtr remoteSubframe = dynamicDowncast<RemoteFrame>(frame.eventHandler().subframeForTargetNode(protect(hitTestResult.targetNode())))) {
-        auto pointInFrame = hitTestResult.roundedPointInInnerNodeFrame();
-        if (auto remoteEventData = frame.eventHandler().userInputEventDataForRemoteFrame(remoteSubframe.get(), pointInFrame))
+        if (auto remoteEventData = frame.eventHandler().userInputEventDataForRemoteFrame(remoteSubframe.get(), point))
             return *remoteEventData;
         return std::nullopt;
     }
