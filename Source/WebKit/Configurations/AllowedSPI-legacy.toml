@@ -53,7 +53,6 @@ classes = [
 
 [[legacy]]
 classes = [
-    "WTTextSuggestion",
 ]
 swift-decls = [
     { name = "UIKit.UITextEffectView.EffectID", type_kinds = { "EffectID" = "struct" } },
@@ -147,7 +146,6 @@ classes = [
     "UIWKDocumentContext",
     "UIWKDocumentRequest",
     "UIWKTextInteractionAssistant",
-    "WTContext",
     "_TtC5UIKit21UITextEffectTextChunk",
     "_UINavigationInteractiveTransitionBase",
     "_UINavigationParallaxTransition",
@@ -278,7 +276,6 @@ selectors = [
     { name = "cancelAuthorization", class = "?" },
     { name = "cancelRequestID:", class = "?" },
     { name = "checkString:range:types:languages:options:", class = "?" },
-    { name = "compositionSessionType", class = "?" },
     { name = "contentsDirtyRect", class = "?" },
     { name = "contextId", class = "?" },
     { name = "createBagForSubProfile", class = "AMSUIEngagementTask" },
@@ -314,7 +311,6 @@ selectors = [
     { name = "highlightSelectableItems", class = "?" },
     { name = "iTunesStoreURL", class = "?" },
     { name = "identifierWithPid:", class = "?" },
-    { name = "initWithAttributedText:range:", class = "?" },
     { name = "initWithCGImage:orientation:requestType:", class = "?" },
     { name = "initWithCurrentOperation:", class = "?" },
     { name = "initWithDataProvider:contentType:previewTitle:", class = "?" },
@@ -359,7 +355,6 @@ selectors = [
     { name = "namedDestination:", class = "?" },
     { name = "observeDatabaseChange4WebKit:", class = "?" },
     { name = "openPaymentSetupForMerchantIdentifier:domain:completion:", class = "?" },
-    { name = "originalRange", class = "?" },
     { name = "pageLayout", class = "?" },
     { name = "paragraphs", class = "?" },
     { name = "passwordField", class = "?" },
@@ -373,15 +368,12 @@ selectors = [
     { name = "presentingViewControllerForMrcAction", class = "?" },
     { name = "previewData", class = "?" },
     { name = "processRequest:progressHandler:completionHandler:", class = "?" },
-    { name = "proofreadingSessionWithUUID:showDetailsForSuggestionWithUUID:relativeToRect:inView:", class = "?" },
-    { name = "proofreadingSessionWithUUID:updateState:forSuggestionWithUUID:", class = "?" },
     { name = "proxyRebuildCache", class = "?" },
     { name = "rangeOfMisspelledWordInString:range:startingAt:wrap:languages:", class = "?" },
     { name = "registerForPostingNotificationsWithContext:", class = "?" },
     { name = "remoteContextWithOptions:", class = "?" },
     { name = "remove", class = "?" },
     { name = "replaceText:", class = "?" },
-    { name = "replacement", class = "?" },
     { name = "requestPoliciesForWebsites:completionHandler:", class = "?" },
     { name = "requestedRenderingQuality", class = "?" },
     { name = "resetSelection", class = "?" },
@@ -481,7 +473,6 @@ selectors = [
     { name = "targetWithPid:environmentIdentifier:", class = "?" },
     { name = "taskState", class = "?" },
     { name = "textRectForContentRect:", class = "?" },
-    { name = "textViewDelegate", class = "?" },
     { name = "traits", class = "?" },
     { name = "translateFrom:to:withCompletion:", class = "?" },
     { name = "translateTo:withCompletion:", class = "?" },

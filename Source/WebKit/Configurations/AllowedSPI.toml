@@ -273,6 +273,24 @@ selectors = [
     { name = "setPrivateBrowsingSessionId:", class = "ASDInstallWebAttributionParamsConfig" },
 ]
 
+# UIWritingToolsCoordinator is the public API equivalent.
+[[temporary-usage]]
+request = "rdar://194456431"
+cleanup = "rdar://194456668"
+classes = [
+    "WTContext",
+    "WTTextSuggestion",
+]
+selectors = [
+    { name = "compositionSessionType", class = "WTSession" },
+    { name = "initWithAttributedText:range:", class = "WTContext" },
+    { name = "originalRange", class = "WTTextSuggestion" },
+    { name = "proofreadingSessionWithUUID:showDetailsForSuggestionWithUUID:relativeToRect:inView:", class = "?" },
+    { name = "proofreadingSessionWithUUID:updateState:forSuggestionWithUUID:", class = "?" },
+    { name = "replacement", class = "WTTextSuggestion" },
+    { name = "textViewDelegate", class = "WTSession" },
+]
+
 # Despite being part of WebKit, webpushd is a system daemon that other browsers
 # interact with. cf. rdar://133559977
 # Also, Web Push is not supported by MobileSafari, only by home screen web apps,

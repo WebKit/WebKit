@@ -113,6 +113,13 @@ symbols = [
     "IOSurfaceAcceleratorTransformSurface",
 ]
 
+# On iOS, only +isAvailable is used, to decide whether to offer the Translate
+# edit menu action. The Translation framework is the public API equivalent.
+[[temporary-usage]]
+request = "rdar://194456490"
+cleanup = "rdar://194456500"
+classes = ["LTUITranslationViewController"]
+
 [[temporary-usage]]
 request = "rdar://141698311"
 cleanup = "rdar://157890302"

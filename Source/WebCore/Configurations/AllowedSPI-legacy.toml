@@ -132,7 +132,6 @@ classes = [
     "CALayerHost",
     "CPNetworkObserver",
     "LSBundleProxy",
-    "LTUITranslationViewController",
     "MCProfileConnection",
     "NEFilterSource",
     "PKDisbursementPaymentRequest",
