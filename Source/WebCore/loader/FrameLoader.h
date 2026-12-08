@@ -362,6 +362,7 @@ public:
 
     const URL& provisionalLoadErrorBeingHandledURL() const LIFETIME_BOUND { return m_provisionalLoadErrorBeingHandledURL; }
     void setProvisionalLoadErrorBeingHandledURL(const URL& url) { m_provisionalLoadErrorBeingHandledURL = url; }
+    WEBCORE_EXPORT void setProvisionalLoadErrorBeingHandledHistoryItem(Ref<HistoryItem>&&, FrameLoadType);
 
     NODELETE bool shouldSuppressTextInputFromEditing() const;
     bool isReloadingFromOrigin() const { return m_loadType == FrameLoadType::ReloadFromOrigin; }

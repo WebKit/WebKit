@@ -72,6 +72,8 @@ struct LoadParameters {
     String baseURLString;
     String unreachableURLString;
     String provisionalLoadErrorURLString;
+    RefPtr<FrameState> provisionalLoadErrorHistoryItem;
+    std::optional<WebCore::FrameLoadType> provisionalLoadErrorLoadType;
 
     std::optional<WebsitePoliciesData> websitePolicies;
     std::optional<FrameInfoData> originatingFrame;

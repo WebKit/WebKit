@@ -148,6 +148,25 @@ public:
     void markAsFromLoadData() { m_isFromLoadData = true; }
     bool isFromLoadData() const { return m_isFromLoadData; }
 
+    // Only used in the UI process; clients and the web process never see an alternate HTML load's navigation.
+    void markAsAlternateHTMLLoad(const WTF::URL& unreachableURL, const WTF::String& provisionalLoadErrorURL)
+    {
+        m_isAlternateHTMLLoad = true;
+        m_unreachableURL = unreachableURL;
+        m_provisionalLoadErrorURL = provisionalLoadErrorURL;
+    }
+    bool isAlternateHTMLLoad() const { return m_isAlternateHTMLLoad; }
+    const WTF::URL& unreachableURL() const LIFETIME_BOUND { return m_unreachableURL; }
+    const WTF::String& provisionalLoadErrorURL() const LIFETIME_BOUND { return m_provisionalLoadErrorURL; }
+
+    void setFailedBackForwardLoad(WebKit::WebBackForwardListItem& item, WebCore::FrameLoadType loadType)
+    {
+        m_failedBackForwardItem = &item;
+        m_failedBackForwardLoadType = loadType;
+    }
+    WebKit::WebBackForwardListItem* failedBackForwardItem() const LIFETIME_BOUND { return m_failedBackForwardItem.get(); }
+    std::optional<WebCore::FrameLoadType> failedBackForwardLoadType() const { return m_failedBackForwardLoadType; }
+
     bool shouldPerformDownload() const { return m_lastNavigationAction && !m_lastNavigationAction->downloadAttribute.isNull(); }
 
     bool hasOpenedFrames() const { return m_lastNavigationAction && m_lastNavigationAction->hasOpenedFrames; }
@@ -291,10 +310,15 @@ private:
     bool m_backForwardTraversalDidCommitInAnyFrame : 1 { false };
     bool m_requestIsFromClientInput : 1 { false };
     bool m_isFromLoadData : 1 { false };
+    bool m_isAlternateHTMLLoad : 1 { false };
     bool m_hadSafeBrowsingWarning : 1 { false };
     bool m_hasStorageForCurrentSite : 1 { false };
     bool m_isEnhancedSecurityLinkForCurrentSite : 1 { false };
     bool m_hasCrossOriginRedirect : 1 { false };
+    WTF::URL m_unreachableURL;
+    WTF::String m_provisionalLoadErrorURL;
+    RefPtr<WebKit::WebBackForwardListItem> m_failedBackForwardItem;
+    std::optional<WebCore::FrameLoadType> m_failedBackForwardLoadType;
     RefPtr<API::WebsitePolicies> m_websitePolicies;
     std::optional<OptionSet<WebCore::AdvancedPrivacyProtections>> m_originatorAdvancedPrivacyProtections;
     std::optional<WebCore::RegistrableDomain> m_unpartitionedStorageSite;
