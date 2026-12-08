@@ -29,6 +29,7 @@
 #include "Decoder.h"
 #include "Encoder.h"
 #include "GeneratedSerializers.h"
+#include <concepts>
 #include <expected>
 #include <utility>
 #include <variant>
@@ -261,6 +262,15 @@ template<typename T, typename U> struct ArgumentCoder<std::pair<T, U>> {
     }
 };
 
+// T declares a static takeIPCData(RefPtr<T>&), used when encoding an rvalue Ref or RefPtr so that T can hand over
+// what it owns rather than copy it. When it does, it clears the RefPtr and returns the IPCData to send, which must be
+// what T's generated serializer encodes; otherwise it returns { } and the object is encoded as usual.
+template<typename T>
+concept HasConsumingIPCData = requires(RefPtr<T>& object)
+{
+    { T::takeIPCData(object) } -> std::same_as<std::optional<typename T::IPCData>>;
+};
+
 template<typename T> struct ArgumentCoder<RefPtr<T>> {
     template<typename Encoder, typename U = T>
     static void encode(Encoder& encoder, const RefPtr<U>& object)
@@ -269,6 +279,25 @@ template<typename T> struct ArgumentCoder<RefPtr<T>> {
             SUPPRESS_FORWARD_DECL_ARG encoder << true << *object;
         else
             encoder << false;
+    }
+
+    template<typename Encoder, typename U = T>
+    static void encode(Encoder& encoder, RefPtr<U>&& object)
+    {
+        if constexpr (HasConsumingIPCData<U>) {
+            RefPtr consumed = WTF::move(object);
+            if (!consumed) {
+                encoder << false;
+                return;
+            }
+            encoder << true;
+            if (auto data = U::takeIPCData(consumed)) {
+                encoder << WTF::move(*data);
+                return;
+            }
+            encoder << *consumed;
+        } else
+            encode(encoder, std::as_const(object));
     }
 
     template<typename Decoder, typename U = T>
@@ -291,6 +320,20 @@ template<typename T> struct ArgumentCoder<Ref<T>> {
     static void encode(Encoder& encoder, const Ref<U>& object)
     {
         SUPPRESS_FORWARD_DECL_ARG encoder << object.get();
+    }
+
+    template<typename Encoder, typename U = T>
+    static void encode(Encoder& encoder, Ref<U>&& object)
+    {
+        if constexpr (HasConsumingIPCData<U>) {
+            RefPtr<U> consumed = WTF::move(object);
+            if (auto data = U::takeIPCData(consumed)) {
+                encoder << WTF::move(*data);
+                return;
+            }
+            encoder << *consumed;
+        } else
+            encode(encoder, std::as_const(object));
     }
 
     template<typename Decoder, typename U = T>

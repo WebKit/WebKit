@@ -73,7 +73,10 @@ namespace WebCore {
 
 class SharedBuffer;
 class SharedBufferDataView;
+class SharedMemory;
 class SharedMemoryHandle;
+
+enum class MemoryLedger : uint8_t;
 
 // Data wrapped by a DataSegment should be immutable because it can be referenced by other objects.
 // To modify or combine the data, allocate a new DataSegment.
@@ -104,6 +107,9 @@ public:
         Function<std::span<const uint8_t>()> span;
     };
     NODELETE WEBCORE_EXPORT static Ref<DataSegment> create(Provider&&);
+
+    // The ledger is charged to the sender when FragmentedSharedBuffer::takeIPCData() donates the memory.
+    WEBCORE_EXPORT static Ref<DataSegment> create(Ref<SharedMemory>&&, size_t, std::optional<MemoryLedger>);
 
     NODELETE WEBCORE_EXPORT static Ref<DataSegment> create(std::unique_ptr<JSC::ArrayBufferContents>&&);
 
@@ -136,6 +142,13 @@ private:
     explicit DataSegment(Provider&&);
     explicit DataSegment(std::unique_ptr<JSC::ArrayBufferContents>&&);
 
+    struct SharedMemorySegment {
+        Ref<SharedMemory> memory;
+        size_t size;
+        std::optional<MemoryLedger> ledger;
+    };
+    explicit DataSegment(SharedMemorySegment&&);
+
     Variant<Vector<uint8_t>,
 #if USE(CF)
         RetainPtr<CFDataRef>,
@@ -151,7 +164,8 @@ private:
 #endif
         FileSystem::MappedFileData,
         Provider,
-        std::unique_ptr<JSC::ArrayBufferContents>> m_immutableData;
+        std::unique_ptr<JSC::ArrayBufferContents>,
+        SharedMemorySegment> m_immutableData;
 
     friend class FragmentedSharedBuffer;
     friend class SharedBuffer; // For createCFData
@@ -160,6 +174,8 @@ private:
 class FragmentedSharedBuffer : public ThreadSafeRefCounted<FragmentedSharedBuffer> {
 public:
     using IPCData = Variant<std::optional<WebCore::SharedMemoryHandle>, Vector<std::span<const uint8_t>>>;
+    // Smaller buffers are sent inline over IPC rather than in shared memory.
+    static constexpr size_t minimumSharedMemoryIPCSize = 4096;
 
     WEBCORE_EXPORT static std::optional<Ref<FragmentedSharedBuffer>> fromIPCData(IPCData&&);
 
@@ -216,6 +232,10 @@ public:
     WEBCORE_EXPORT Ref<SharedBuffer> makeContiguous() const;
 
     WEBCORE_EXPORT IPCData toIPCData() const;
+    // Used by the IPC serializer when encoding an rvalue Ref or RefPtr. When the buffer is a single SharedMemorySegment
+    // nothing else references, it is released and its memory returned as IPCData, so the receiver gets exclusive access.
+    // Returns { } otherwise, with the buffer left as it was or replaced by one with the same contents.
+    WEBCORE_EXPORT static std::optional<IPCData> takeIPCData(RefPtr<FragmentedSharedBuffer>&);
 
 protected:
     enum class Contiguous : bool {

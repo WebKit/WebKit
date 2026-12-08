@@ -50,7 +50,7 @@
 #include "SkiaSpanExtras.h"
 #endif
 
-static constexpr size_t minimumPageSize = 4096;
+static constexpr size_t minimumPageSize = WebCore::FragmentedSharedBuffer::minimumSharedMemoryIPCSize;
 #if USE(UNIX_DOMAIN_SOCKETS)
 static constexpr bool useUnixDomainSockets = true;
 #else
@@ -148,6 +148,24 @@ auto FragmentedSharedBuffer::toIPCData() const -> IPCData
     if (RefPtr<SharedMemory> sharedMemoryBuffer = SharedMemory::copyBuffer(*this))
         return sharedMemoryBuffer->createHandle(SharedMemory::Protection::ReadOnly);
     return segmentSpans();
+}
+
+auto FragmentedSharedBuffer::takeIPCData(RefPtr<FragmentedSharedBuffer>& buffer) -> std::optional<IPCData>
+{
+    if (useUnixDomainSockets || !buffer || !is<SharedBuffer>(*buffer) || buffer->size() < minimumPageSize || !buffer->hasOneRef() || buffer->segmentsCount() != 1 || !buffer->m_segments[0].segment->hasOneRef())
+        return { };
+
+    auto* sharedMemorySegment = std::get_if<DataSegment::SharedMemorySegment>(&buffer->m_segments[0].segment->m_immutableData);
+    if (!sharedMemorySegment || sharedMemorySegment->size != sharedMemorySegment->memory->size() || !sharedMemorySegment->memory->hasOneRef())
+        return { };
+
+    RefPtr<SharedMemory> memory = sharedMemorySegment->memory.ptr();
+    auto ledger = sharedMemorySegment->ledger;
+    buffer = nullptr;
+    if (auto handle = SharedMemory::tryDonate(memory, ledger)) [[likely]]
+        return IPCData { WTF::move(handle) };
+    buffer = memory->createSharedBuffer(memory->size(), ledger);
+    return { };
 }
 
 Vector<uint8_t> FragmentedSharedBuffer::copyData() const
@@ -614,6 +632,17 @@ DataSegment::DataSegment(std::unique_ptr<JSC::ArrayBufferContents>&& data)
 {
 }
 
+Ref<DataSegment> DataSegment::create(Ref<SharedMemory>&& memory, size_t size, std::optional<MemoryLedger> ledger)
+{
+    ASSERT(size <= memory->size());
+    return adoptRef(*new DataSegment(SharedMemorySegment { WTF::move(memory), size, ledger }));
+}
+
+DataSegment::DataSegment(SharedMemorySegment&& segment)
+    : m_immutableData(WTF::move(segment))
+{
+}
+
 DataSegment::~DataSegment() = default;
 
 std::span<const uint8_t> DataSegment::span() const LIFETIME_BOUND
@@ -634,7 +663,8 @@ std::span<const uint8_t> DataSegment::span() const LIFETIME_BOUND
 #endif
         [](const FileSystem::MappedFileData& data) { return data.span(); },
         [](const Provider& provider) { return provider.span(); },
-        [](const std::unique_ptr<JSC::ArrayBufferContents>& data) { return data->span(); }
+        [](const std::unique_ptr<JSC::ArrayBufferContents>& data) { return data->span(); },
+        [](const SharedMemorySegment& segment) { return segment.memory->span().first(segment.size); }
     );
     return WTF::visit(visitor, m_immutableData);
 }

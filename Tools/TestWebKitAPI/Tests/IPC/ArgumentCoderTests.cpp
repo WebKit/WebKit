@@ -36,9 +36,17 @@
 #include "Helpers/Test.h"
 #include <WebCore/QuirkTable.h>
 #include <WebCore/ShareableResource.h>
+#include <WebCore/SharedBuffer.h>
+#include <WebCore/SharedMemory.h>
 #include <WebCore/TransformationMatrix.h>
 #include <limits>
+#include <wtf/RefCounted.h>
 #include <wtf/StdLibExtras.h>
+
+#if PLATFORM(COCOA)
+#include <mach/mach.h>
+#include <wtf/spi/cocoa/MachVMSPI.h>
+#endif
 
 namespace TestWebKitAPI {
 
@@ -1024,5 +1032,363 @@ TEST(ArgumentCoderBool, NonCanonicalByteIsRejected)
     EXPECT_FALSE(decoder->decode<bool>().has_value());
     EXPECT_FALSE(decoder->isValid());
 }
+
+struct ConsumableObject : public RefCounted<ConsumableObject> {
+    WTF_DEPRECATED_MAKE_STRUCT_FAST_ALLOCATED(ConsumableObject);
+
+    using IPCData = uint32_t;
+    enum class Transferable : bool { No, Yes };
+
+    static Ref<ConsumableObject> create(uint32_t value, Transferable transferable = Transferable::Yes) { return adoptRef(*new ConsumableObject(value, transferable)); }
+
+    static std::optional<IPCData> takeIPCData(RefPtr<ConsumableObject>& object)
+    {
+        ++takeCount;
+        if (object->transferable == Transferable::No || !object->hasOneRef())
+            return { };
+        ++transferCount;
+        auto value = object->value;
+        object = nullptr;
+        return value;
+    }
+
+    ConsumableObject(uint32_t value, Transferable transferable)
+        : value(value)
+        , transferable(transferable)
+    { }
+
+    ~ConsumableObject() { ++destroyedCount; }
+
+    uint32_t value;
+    Transferable transferable;
+
+    static inline unsigned takeCount { 0 };
+    static inline unsigned transferCount { 0 };
+    static inline unsigned destroyedCount { 0 };
+    static inline std::optional<unsigned> destroyedCountWhenEncoded;
+};
+
+struct DerivedConsumableObject : public ConsumableObject {
+    WTF_DEPRECATED_MAKE_STRUCT_FAST_ALLOCATED(DerivedConsumableObject);
+};
+
+} // namespace TestWebKitAPI
+
+namespace IPC {
+
+template<> struct ArgumentCoder<TestWebKitAPI::ConsumableObject> {
+    static void encode(Encoder& encoder, const TestWebKitAPI::ConsumableObject& object)
+    {
+        TestWebKitAPI::ConsumableObject::destroyedCountWhenEncoded = TestWebKitAPI::ConsumableObject::destroyedCount;
+        encoder << object.value;
+    }
+
+    template<typename Decoder>
+    static std::optional<Ref<TestWebKitAPI::ConsumableObject>> decode(Decoder& decoder)
+    {
+        auto value = decoder.template decode<uint32_t>();
+        if (!value)
+            return std::nullopt;
+        return TestWebKitAPI::ConsumableObject::create(*value);
+    }
+};
+
+} // namespace IPC
+
+namespace TestWebKitAPI {
+
+static_assert(IPC::HasConsumingIPCData<ConsumableObject>);
+static_assert(!IPC::HasConsumingIPCData<const ConsumableObject>);
+static_assert(!IPC::HasConsumingIPCData<DerivedConsumableObject>);
+static_assert(IPC::HasConsumingIPCData<WebCore::FragmentedSharedBuffer>);
+static_assert(!IPC::HasConsumingIPCData<WebCore::SharedBuffer>);
+
+static RefPtr<ConsumableObject> decodeConsumableObject(IPC::Encoder& encoder)
+{
+    auto decoder = IPC::Decoder::create(encoder.span(), { });
+    if (!decoder)
+        return nullptr;
+    auto result = decoder->decode<RefPtr<ConsumableObject>>();
+    if (!result)
+        return nullptr;
+    return *result;
+}
+
+TEST(ArgumentCoderConsumingIPCData, RValueRefPtrIsTransferred)
+{
+    auto initialTakeCount = ConsumableObject::takeCount;
+    auto initialTransferCount = ConsumableObject::transferCount;
+    RefPtr object = ConsumableObject::create(7);
+
+    IPC::Encoder encoder(IPC::MessageName::IPCTester_EmptyMessage, 0);
+    encoder << WTF::move(object);
+
+    EXPECT_NULL(object);
+    EXPECT_EQ(ConsumableObject::takeCount, initialTakeCount + 1);
+    EXPECT_EQ(ConsumableObject::transferCount, initialTransferCount + 1);
+    RefPtr decoded = decodeConsumableObject(encoder);
+    ASSERT_NOT_NULL(decoded);
+    EXPECT_EQ(decoded->value, 7u);
+}
+
+TEST(ArgumentCoderConsumingIPCData, RValueRefPtrSharedElsewhereIsEncodedAsUsual)
+{
+    auto initialTakeCount = ConsumableObject::takeCount;
+    auto initialTransferCount = ConsumableObject::transferCount;
+    Ref retained = ConsumableObject::create(8);
+    RefPtr<ConsumableObject> object = retained.copyRef();
+
+    IPC::Encoder encoder(IPC::MessageName::IPCTester_EmptyMessage, 0);
+    encoder << WTF::move(object);
+
+    EXPECT_EQ(ConsumableObject::takeCount, initialTakeCount + 1);
+    EXPECT_EQ(ConsumableObject::transferCount, initialTransferCount);
+    EXPECT_TRUE(retained->hasOneRef());
+    RefPtr decoded = decodeConsumableObject(encoder);
+    ASSERT_NOT_NULL(decoded);
+    EXPECT_EQ(decoded->value, 8u);
+}
+
+TEST(ArgumentCoderConsumingIPCData, DeclinedRValueRefPtrStaysAliveUntilEncoded)
+{
+    auto initialTransferCount = ConsumableObject::transferCount;
+    RefPtr object = ConsumableObject::create(11, ConsumableObject::Transferable::No);
+    auto initialDestroyedCount = ConsumableObject::destroyedCount;
+    ConsumableObject::destroyedCountWhenEncoded.reset();
+
+    IPC::Encoder encoder(IPC::MessageName::IPCTester_EmptyMessage, 0);
+    encoder << WTF::move(object);
+
+    EXPECT_NULL(object);
+    EXPECT_EQ(ConsumableObject::transferCount, initialTransferCount);
+    EXPECT_EQ(ConsumableObject::destroyedCountWhenEncoded, std::optional { initialDestroyedCount });
+    EXPECT_EQ(ConsumableObject::destroyedCount, initialDestroyedCount + 1);
+    RefPtr decoded = decodeConsumableObject(encoder);
+    ASSERT_NOT_NULL(decoded);
+    EXPECT_EQ(decoded->value, 11u);
+}
+
+TEST(ArgumentCoderConsumingIPCData, RValueRefIsTransferred)
+{
+    auto initialTakeCount = ConsumableObject::takeCount;
+    auto initialTransferCount = ConsumableObject::transferCount;
+    Ref object = ConsumableObject::create(9);
+
+    IPC::Encoder encoder(IPC::MessageName::IPCTester_EmptyMessage, 0);
+    encoder << WTF::move(object);
+
+    EXPECT_EQ(ConsumableObject::takeCount, initialTakeCount + 1);
+    EXPECT_EQ(ConsumableObject::transferCount, initialTransferCount + 1);
+
+    auto decoder = IPC::Decoder::create(encoder.span(), { });
+    ASSERT_TRUE(decoder);
+    auto decoded = decoder->decode<Ref<ConsumableObject>>();
+    ASSERT_TRUE(decoded.has_value());
+    EXPECT_EQ((*decoded)->value, 9u);
+}
+
+TEST(ArgumentCoderConsumingIPCData, DeclinedRValueRefStaysAliveUntilEncoded)
+{
+    auto initialTransferCount = ConsumableObject::transferCount;
+    Ref object = ConsumableObject::create(12, ConsumableObject::Transferable::No);
+    auto initialDestroyedCount = ConsumableObject::destroyedCount;
+    ConsumableObject::destroyedCountWhenEncoded.reset();
+
+    IPC::Encoder encoder(IPC::MessageName::IPCTester_EmptyMessage, 0);
+    encoder << WTF::move(object);
+
+    EXPECT_EQ(ConsumableObject::transferCount, initialTransferCount);
+    EXPECT_EQ(ConsumableObject::destroyedCountWhenEncoded, std::optional { initialDestroyedCount });
+    EXPECT_EQ(ConsumableObject::destroyedCount, initialDestroyedCount + 1);
+
+    auto decoder = IPC::Decoder::create(encoder.span(), { });
+    ASSERT_TRUE(decoder);
+    auto decoded = decoder->decode<Ref<ConsumableObject>>();
+    ASSERT_TRUE(decoded.has_value());
+    EXPECT_EQ((*decoded)->value, 12u);
+}
+
+TEST(ArgumentCoderConsumingIPCData, LValueRefPtrIsKept)
+{
+    auto initialTakeCount = ConsumableObject::takeCount;
+    RefPtr object = ConsumableObject::create(10);
+
+    IPC::Encoder encoder(IPC::MessageName::IPCTester_EmptyMessage, 0);
+    encoder << object;
+
+    ASSERT_NOT_NULL(object);
+    EXPECT_EQ(ConsumableObject::takeCount, initialTakeCount);
+    RefPtr decoded = decodeConsumableObject(encoder);
+    ASSERT_NOT_NULL(decoded);
+    EXPECT_EQ(decoded->value, 10u);
+}
+
+TEST(ArgumentCoderConsumingIPCData, NullRValueRefPtr)
+{
+    auto initialTakeCount = ConsumableObject::takeCount;
+    RefPtr<ConsumableObject> object;
+
+    IPC::Encoder encoder(IPC::MessageName::IPCTester_EmptyMessage, 0);
+    encoder << WTF::move(object);
+
+    EXPECT_EQ(ConsumableObject::takeCount, initialTakeCount);
+    auto decoder = IPC::Decoder::create(encoder.span(), { });
+    ASSERT_TRUE(decoder);
+    auto decoded = decoder->decode<RefPtr<ConsumableObject>>();
+    ASSERT_TRUE(decoded.has_value());
+    EXPECT_NULL(*decoded);
+}
+
+#if PLATFORM(COCOA)
+static void fillPattern(std::span<uint8_t> data, uint8_t seed)
+{
+    for (size_t i = 0; i < data.size(); ++i)
+        data[i] = static_cast<uint8_t>(seed + i);
+}
+
+static bool hasPattern(std::span<const uint8_t> data, uint8_t seed)
+{
+    for (size_t i = 0; i < data.size(); ++i) {
+        if (data[i] != static_cast<uint8_t>(seed + i))
+            return false;
+    }
+    return true;
+}
+
+static std::optional<unsigned> vmObjectIdentifier(std::span<const uint8_t> data)
+{
+    mach_vm_address_t address = reinterpret_cast<mach_vm_address_t>(data.data());
+    mach_vm_size_t size = 0;
+    uint32_t depth = 0;
+    vm_region_submap_short_info_data_64_t info { };
+    mach_msg_type_number_t count = VM_REGION_SUBMAP_SHORT_INFO_COUNT_64;
+    if (mach_vm_region_recurse(mach_task_self(), &address, &size, &depth, reinterpret_cast<vm_region_recurse_info_t>(&info), &count) != KERN_SUCCESS)
+        return { };
+    return info.object_id;
+}
+
+static constexpr size_t sharedMemoryBufferSize = 16 * KB;
+
+struct SharedMemoryBackedBuffer {
+    Ref<WebCore::FragmentedSharedBuffer> buffer;
+    std::optional<unsigned> vmObject;
+};
+
+static SharedMemoryBackedBuffer createSharedMemoryBackedBuffer(uint8_t seed, size_t size = sharedMemoryBufferSize)
+{
+    RefPtr memory = WebCore::SharedMemory::allocate(size);
+    RELEASE_ASSERT(memory);
+    fillPattern(memory->mutableSpan(), seed);
+    auto vmObject = vmObjectIdentifier(memory->span());
+    return { memory->createSharedBuffer(size), vmObject };
+}
+
+static RefPtr<WebCore::FragmentedSharedBuffer> decodeFragmentedSharedBuffer(IPC::Encoder& encoder)
+{
+    auto decoder = IPC::Decoder::create(encoder.span(), encoder.releaseAttachments());
+    if (!decoder)
+        return nullptr;
+    auto result = decoder->decode<Ref<WebCore::FragmentedSharedBuffer>>();
+    if (!result)
+        return nullptr;
+    return WTF::move(*result);
+}
+
+TEST(ArgumentCoderFragmentedSharedBuffer, RValueSharedMemoryBufferIsMoved)
+{
+    auto [buffer, sourceObject] = createSharedMemoryBackedBuffer(21);
+    ASSERT_TRUE(sourceObject.has_value());
+
+    IPC::Encoder encoder(IPC::MessageName::IPCTester_EmptyMessage, 0);
+    encoder << WTF::move(buffer);
+
+    RefPtr decoded = decodeFragmentedSharedBuffer(encoder);
+    ASSERT_NOT_NULL(decoded);
+    Ref contiguous = decoded->makeContiguous();
+    EXPECT_EQ(contiguous->size(), sharedMemoryBufferSize);
+#if HAVE(SAFE_MEMORY_TRANSFER)
+    EXPECT_EQ(vmObjectIdentifier(contiguous->span()), sourceObject);
+#endif
+    EXPECT_TRUE(hasPattern(contiguous->span(), 21));
+}
+
+TEST(ArgumentCoderFragmentedSharedBuffer, RetainedRValueSharedMemoryBufferIsCopied)
+{
+    auto [buffer, sourceObject] = createSharedMemoryBackedBuffer(22);
+    ASSERT_TRUE(sourceObject.has_value());
+    Ref retained = buffer.copyRef();
+
+    IPC::Encoder encoder(IPC::MessageName::IPCTester_EmptyMessage, 0);
+    encoder << WTF::move(buffer);
+
+    EXPECT_TRUE(retained->hasOneRef());
+    EXPECT_TRUE(hasPattern(retained->makeContiguous()->span(), 22));
+    RefPtr decoded = decodeFragmentedSharedBuffer(encoder);
+    ASSERT_NOT_NULL(decoded);
+    Ref contiguous = decoded->makeContiguous();
+    EXPECT_EQ(contiguous->size(), sharedMemoryBufferSize);
+    EXPECT_NE(vmObjectIdentifier(contiguous->span()), sourceObject);
+    EXPECT_TRUE(hasPattern(contiguous->span(), 22));
+}
+
+TEST(ArgumentCoderFragmentedSharedBuffer, LValueSharedMemoryBufferIsCopied)
+{
+    auto [buffer, sourceObject] = createSharedMemoryBackedBuffer(23);
+    ASSERT_TRUE(sourceObject.has_value());
+
+    IPC::Encoder encoder(IPC::MessageName::IPCTester_EmptyMessage, 0);
+    encoder << buffer;
+
+    EXPECT_TRUE(buffer->hasOneRef());
+    EXPECT_TRUE(hasPattern(buffer->makeContiguous()->span(), 23));
+    RefPtr decoded = decodeFragmentedSharedBuffer(encoder);
+    ASSERT_NOT_NULL(decoded);
+    Ref contiguous = decoded->makeContiguous();
+    EXPECT_EQ(contiguous->size(), sharedMemoryBufferSize);
+    EXPECT_NE(vmObjectIdentifier(contiguous->span()), sourceObject);
+    EXPECT_TRUE(hasPattern(contiguous->span(), 23));
+}
+
+TEST(ArgumentCoderFragmentedSharedBuffer, SmallRValueSharedMemoryBufferIsSentInline)
+{
+    static constexpr size_t smallSize = 1024;
+    auto [buffer, sourceObject] = createSharedMemoryBackedBuffer(24, smallSize);
+
+    IPC::Encoder encoder(IPC::MessageName::IPCTester_EmptyMessage, 0);
+    encoder << WTF::move(buffer);
+
+    EXPECT_TRUE(encoder.releaseAttachments().isEmpty());
+    RefPtr decoded = decodeFragmentedSharedBuffer(encoder);
+    ASSERT_NOT_NULL(decoded);
+    Ref contiguous = decoded->makeContiguous();
+    EXPECT_EQ(contiguous->size(), smallSize);
+    EXPECT_TRUE(hasPattern(contiguous->span(), 24));
+}
+
+TEST(ArgumentCoderFragmentedSharedBuffer, RValueVectorOfRefPtrIsMoved)
+{
+    auto [buffer, sourceObject] = createSharedMemoryBackedBuffer(25);
+    ASSERT_TRUE(sourceObject.has_value());
+
+    Vector<RefPtr<WebCore::FragmentedSharedBuffer>> buffers;
+    buffers.append(WTF::move(buffer));
+
+    IPC::Encoder encoder(IPC::MessageName::IPCTester_EmptyMessage, 0);
+    encoder << WTF::move(buffers);
+
+    auto decoder = IPC::Decoder::create(encoder.span(), encoder.releaseAttachments());
+    ASSERT_TRUE(decoder);
+    auto decoded = decoder->decode<Vector<RefPtr<WebCore::FragmentedSharedBuffer>>>();
+    ASSERT_TRUE(decoded.has_value());
+    ASSERT_EQ(decoded->size(), 1u);
+    ASSERT_NOT_NULL((*decoded)[0]);
+    Ref contiguous = (*decoded)[0]->makeContiguous();
+    EXPECT_EQ(contiguous->size(), sharedMemoryBufferSize);
+#if HAVE(SAFE_MEMORY_TRANSFER)
+    EXPECT_EQ(vmObjectIdentifier(contiguous->span()), sourceObject);
+#endif
+    EXPECT_TRUE(hasPattern(contiguous->span(), 25));
+}
+#endif // PLATFORM(COCOA)
 
 } // namespace TestWebKitAPI

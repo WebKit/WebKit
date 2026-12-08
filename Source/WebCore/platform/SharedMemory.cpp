@@ -67,14 +67,23 @@ RefPtr<SharedMemory> SharedMemory::copyBuffer(const FragmentedSharedBuffer& buff
     return sharedMemory;
 }
 
-Ref<SharedBuffer> SharedMemory::createSharedBuffer(size_t dataSize) const
+Ref<SharedBuffer> SharedMemory::createSharedBuffer(size_t dataSize, std::optional<MemoryLedger> ledger) const
 {
-    ASSERT(dataSize <= size());
-    return SharedBuffer::create(DataSegment::Provider {
-        [protectedThis = Ref { *this }, dataSize]() {
-            return protectedThis->span().first(dataSize);
-        }
-    });
+    Ref<const DataSegment> segment = DataSegment::create(Ref { const_cast<SharedMemory&>(*this) }, dataSize, ledger);
+    return SharedBuffer::create(WTF::move(segment));
+}
+
+std::optional<SharedMemoryHandle> SharedMemory::tryDonate(RefPtr<SharedMemory>& memory, std::optional<MemoryLedger> ledger)
+{
+    if (!memory || !memory->hasOneRef())
+        return { };
+    auto handle = memory->createHandle(Protection::ReadOnly);
+    if (!handle)
+        return { };
+    if (ledger)
+        handle->takeOwnershipOfMemory(*ledger);
+    memory = nullptr;
+    return handle;
 }
 
 RefPtr<SharedMemory> SharedMemory::mapTransfer(Handle&& handle)

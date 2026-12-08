@@ -6957,7 +6957,8 @@ header: <WebCore/FilterFunction.h>
 };
 
 header: <WebCore/SharedBuffer.h>
-[RefCounted, CustomHeader, CreateUsing=fromIPCData] class WebCore::FragmentedSharedBuffer {
+webkit_platform_header: <WebCore/SharedBuffer.h>
+[RefCounted, CustomHeader, CreateUsing=fromIPCData, WebKitPlatform] class WebCore::FragmentedSharedBuffer {
     Variant<std::optional<WebCore::SharedMemoryHandle>, Vector<std::span<const uint8_t>>> toIPCData();
 };
 
@@ -7371,7 +7372,7 @@ header: <WebCore/TrackInfo.h>
 };
 
 header: <WebCore/MediaSamplesBlock.h>
-[CustomHeader, Nested] class WebCore::MediaSamplesBlock::MediaSampleItem {
+[CustomHeader, Nested, RValue] class WebCore::MediaSamplesBlock::MediaSampleItem {
     MediaTime presentationTime;
     MediaTime decodeTime;
     MediaTime duration;
@@ -7388,7 +7389,7 @@ header: <WebCore/MediaSamplesBlock.h>
 #endif
 };
 
-class WebCore::MediaSamplesBlock {
+[RValue] class WebCore::MediaSamplesBlock {
     RefPtr<const WebCore::TrackInfo> m_info;
     Vector<WebCore::MediaSamplesBlock::MediaSampleItem> m_samples;
     std::optional<bool> m_discontinuity;
