@@ -42,29 +42,6 @@
 #include <wtf/WeakRef.h>
 
 namespace TestWebKitAPI {
-class Base;
-class Derived;
-struct Int;
-struct Foo;
-class MultipleInheritanceBase1;
-class MultipleInheritanceBase2;
-class MultipleInheritanceDerived;
-class TestType;
-}
-
-namespace WTF {
-template<typename T> struct IsDeprecatedWeakRefSmartPointerException;
-template<> struct IsDeprecatedWeakRefSmartPointerException<TestWebKitAPI::Base> : std::true_type { };
-template<> struct IsDeprecatedWeakRefSmartPointerException<TestWebKitAPI::Derived> : std::true_type { };
-template<> struct IsDeprecatedWeakRefSmartPointerException<TestWebKitAPI::Foo> : std::true_type { };
-template<> struct IsDeprecatedWeakRefSmartPointerException<TestWebKitAPI::Int> : std::true_type { };
-template<> struct IsDeprecatedWeakRefSmartPointerException<TestWebKitAPI::MultipleInheritanceBase1> : std::true_type { };
-template<> struct IsDeprecatedWeakRefSmartPointerException<TestWebKitAPI::MultipleInheritanceBase2> : std::true_type { };
-template<> struct IsDeprecatedWeakRefSmartPointerException<TestWebKitAPI::MultipleInheritanceDerived> : std::true_type { };
-template<> struct IsDeprecatedWeakRefSmartPointerException<TestWebKitAPI::TestType> : std::true_type { };
-}
-
-namespace TestWebKitAPI {
 
 static unsigned s_baseWeakReferences = 0;
 
@@ -86,6 +63,12 @@ public:
     static void decrement() { --s_baseWeakReferences; }
 };
 
+// WeakPtr requires RefPtr or CheckedPtr member functions, which these tests do not exercise.
+struct FakeCheckedPtrCounter {
+    void incrementCheckedPtrCount() const { }
+    void decrementCheckedPtrCount() const { }
+};
+
 template<typename T> using CanMakeWeakPtr = WTF::CanMakeWeakPtr<T, WeakPtrFactoryInitialization::Lazy, WeakPtrImplWithCounter>;
 template<typename T, typename U> using WeakHashMap = WTF::WeakHashMap<T, U, WeakPtrImplWithCounter>;
 template<typename T> using WeakHashSet = WTF::WeakHashSet<T, WeakPtrImplWithCounter>;
@@ -95,14 +78,14 @@ template<typename T> using WeakPtr = WTF::WeakPtr<T, WeakPtrImplWithCounter>;
 template<typename T> using WeakRef = WTF::WeakRef<T, WeakPtrImplWithCounter>;
 template<typename T> using WeakPtrFactory = WTF::WeakPtrFactory<T, WeakPtrImplWithCounter>;
 
-struct Int : public CanMakeWeakPtr<Int> {
+struct Int : public CanMakeWeakPtr<Int>, public FakeCheckedPtrCounter {
     Int(int i) : m_i(i) { }
     operator int() const { return m_i; }
     bool operator==(const Int& other) const { return m_i == other.m_i; }
     int m_i;
 };
 
-class Base : public CanMakeWeakPtr<Base> {
+class Base : public CanMakeWeakPtr<Base>, public FakeCheckedPtrCounter {
     WTF_DEPRECATED_MAKE_FAST_ALLOCATED(Base);
 public:
     Base() { }
@@ -203,7 +186,7 @@ TEST(WTF_WeakPtr, RevokeAll)
     EXPECT_NULL(weakPtr3.get());
 }
 
-struct Foo : public CanMakeWeakPtr<Foo> {
+struct Foo : public CanMakeWeakPtr<Foo>, public FakeCheckedPtrCounter {
     void bar() { };
 };
 
@@ -2968,7 +2951,7 @@ TEST(WTF_WeakPtr, WeakListHashSetInsertBefore)
     }
 }
 
-class MultipleInheritanceBase1 : public CanMakeWeakPtr<MultipleInheritanceBase1> {
+class MultipleInheritanceBase1 : public CanMakeWeakPtr<MultipleInheritanceBase1>, public FakeCheckedPtrCounter {
 public:
     MultipleInheritanceBase1() = default;
     virtual ~MultipleInheritanceBase1() = default;
@@ -2978,7 +2961,7 @@ public:
     int dummy; // Prevent empty base class optimization, to make testing more interesting.
 };
 
-class MultipleInheritanceBase2 : public CanMakeWeakPtr<MultipleInheritanceBase2> {
+class MultipleInheritanceBase2 : public CanMakeWeakPtr<MultipleInheritanceBase2>, public FakeCheckedPtrCounter {
 public:
     MultipleInheritanceBase2() = default;
     virtual ~MultipleInheritanceBase2() = default;
@@ -3830,7 +3813,7 @@ private:
 };
 DEFINE_ALLOCATOR_WITH_HEAP_IDENTIFIER(DidUpdateRefCountWeakPtrImpl);
 
-class TestType : public WTF::CanMakeWeakPtr<TestType, WeakPtrFactoryInitialization::Lazy, DidUpdateRefCountWeakPtrImpl> {
+class TestType : public WTF::CanMakeWeakPtr<TestType, WeakPtrFactoryInitialization::Lazy, DidUpdateRefCountWeakPtrImpl>, public FakeCheckedPtrCounter {
 public:
     TestType() = default;
 

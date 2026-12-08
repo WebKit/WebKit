@@ -7787,16 +7787,6 @@ class WebKitStyleTest(CppStyleTestBase):
 
     def test_safer_cpp(self):
         self.assert_lint(
-            'template<> struct IsDeprecatedWeakRefSmartPointerException<WebCore::TimerAlignment> : std::true_type { };',
-            'Do not add IsDeprecatedWeakRefSmartPointerException.  [safercpp/weak_ref_exception] [4]',
-            'foo.cpp')
-
-        self.assert_lint(
-            'IsDeprecatedWeakRefSmartPointerException should be removed',
-            '',
-            'foo.cpp')
-
-        self.assert_lint(
             'template<> struct IsDeprecatedTimerSmartPointerException<WebCore::TimerAlignment> : std::true_type { };',
             'Do not add IsDeprecatedTimerSmartPointerException.  [safercpp/timer_exception] [4]',
             'foo.cpp')

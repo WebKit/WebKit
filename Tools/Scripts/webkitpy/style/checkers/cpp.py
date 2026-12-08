@@ -4736,10 +4736,6 @@ def check_safer_cpp(clean_lines, line_number, error):
 
     line = clean_lines.elided[line_number]  # Get rid of comments and strings.
 
-    uses_deprecated_weak_ref_smart_pointer_exception = search(r'struct IsDeprecatedWeakRefSmartPointerException\<.+?\>', line)
-    if uses_deprecated_weak_ref_smart_pointer_exception:
-        error(line_number, 'safercpp/weak_ref_exception', 4, "Do not add IsDeprecatedWeakRefSmartPointerException.")
-
     uses_deprecated_timer_smart_pointer_exception = search(r'struct IsDeprecatedTimerSmartPointerException\<.+?\>', line)
     if uses_deprecated_timer_smart_pointer_exception:
         error(line_number, 'safercpp/timer_exception', 4, "Do not add IsDeprecatedTimerSmartPointerException.")
@@ -6322,7 +6318,6 @@ class CppChecker(object):
         'safercpp/memmove',
         'safercpp/memset',
         'safercpp/memset_s',
-        'safercpp/weak_ref_exception',
         'safercpp/strcmp',
         'safercpp/strncmp',
         'safercpp/printf',
