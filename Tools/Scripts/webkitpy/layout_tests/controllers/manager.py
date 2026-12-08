@@ -389,6 +389,9 @@ class Manager(object):
 
         self._port.warn_about_ignored_sanitizer_options()
 
+        if not getattr(self._options, 'dry_run', False):
+            self._remove_stale_driver_results()
+
         overall_initial_results = None
         overall_retry_results = None
         overall_enabled_pixel_tests_in_retry = False
@@ -817,6 +820,22 @@ class Manager(object):
                     result.is_other_crash = True
                     run_results.add(result, expected=False)
                     _log.debug("Adding results for other crash: " + str(test))
+
+    def _remove_stale_driver_results(self):
+        """Remove results subdirectories belonging to drivers which are not part of this run.
+
+        results.html loads results from every known driver subdirectory, so results left over
+        from a previous run of a different set of drivers would otherwise be included.
+        """
+        active_subdirectories = set(self._subdirectories.values())
+        all_subdirectories = self._compute_subdirectories(self._base_port.DRIVER_NAMES, self._base_port)
+        for subdirectory in set(all_subdirectories.values()):
+            if not subdirectory or subdirectory in active_subdirectories:
+                continue
+            path = self._filesystem.join(self._base_port.results_directory(), subdirectory)
+            if self._filesystem.isdir(path):
+                _log.debug('Removing stale results directory {}'.format(path))
+                self._filesystem.rmtree(path)
 
     def _clobber_old_results(self):
         self._printer.write_update("Deleting results directory {}".format(self._results_directory))

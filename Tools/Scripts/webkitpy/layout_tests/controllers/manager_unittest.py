@@ -154,6 +154,35 @@ passes/text.html                       ['PASS']
         exit_code = manager.print_expectations(['this/file/does/not/exist.html'])
         self.assertEqual(exit_code, 0)
 
+    def _get_manager_with_stale_wk1_results(self, driver_names):
+        host = MockHost()
+        port = host.port_factory.get('test-mac-leopard')
+        manager = Manager(port, options=MockOptions(test_list=None, http=True, verbose=False, driver_names=driver_names), printer=Mock())
+        fs = manager._filesystem
+        wk1_results = fs.join(port.results_directory(), 'wk1', 'full_results.json')
+        root_results = fs.join(port.results_directory(), 'full_results.json')
+        fs.write_text_file(wk1_results, "ADD_RESULTS('wk1',{});")
+        fs.write_text_file(root_results, 'ADD_RESULTS({});')
+        return manager, wk1_results, root_results
+
+    def test_remove_stale_driver_results_wk2_only(self):
+        manager, wk1_results, root_results = self._get_manager_with_stale_wk1_results(['WebKitTestRunner'])
+        manager._remove_stale_driver_results()
+        self.assertFalse(manager._filesystem.exists(wk1_results))
+        self.assertTrue(manager._filesystem.exists(root_results))
+
+    def test_remove_stale_driver_results_wk1_only(self):
+        manager, wk1_results, root_results = self._get_manager_with_stale_wk1_results(['DumpRenderTree'])
+        manager._remove_stale_driver_results()
+        self.assertFalse(manager._filesystem.exists(wk1_results))
+        self.assertTrue(manager._filesystem.exists(root_results))
+
+    def test_remove_stale_driver_results_both_drivers(self):
+        manager, wk1_results, root_results = self._get_manager_with_stale_wk1_results(['WebKitTestRunner', 'DumpRenderTree'])
+        manager._remove_stale_driver_results()
+        self.assertTrue(manager._filesystem.exists(wk1_results))
+        self.assertTrue(manager._filesystem.exists(root_results))
+
     def test_collect_tests_skips_wpt_print_reftests_in_dump_render_tree(self):
         print_reftest = Test('passes/image.html', is_wpt_test=True, is_wpt_print_reftest=True)
         other_test = Test('passes/text.html', is_wpt_test=True)
