@@ -1151,13 +1151,13 @@ CSSMeshGradientsEnabled:
 
 CSSModuleScriptsEnabled:
   type: bool
-  status: testable
+  status: stable
   category: css
   humanReadableName: "CSS Module Scripts"
   humanReadableDescription: "Enable importing CSS into JavaScript using 'import'"
   jscOptionName: useCSSModuleScripts
   sharedPreferenceForWebProcess: true
-  defaultValue: false
+  defaultValue: true
 
 CSSObjectViewBoxEnabled:
   type: bool
