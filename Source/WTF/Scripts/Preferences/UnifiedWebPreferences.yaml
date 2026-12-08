@@ -5403,11 +5403,13 @@ RemoteSnapshottingEnabled:
 
 RemoteSnapshottingPrintProcessEnabled:
   type: bool
-  status: internal
+  status: stable
   category: media
   humanReadableName: "Remote Snapshotting Print Process"
   humanReadableDescription: "Draw remote snapshot PDFs in a dedicated print process"
-  defaultValue: false
+  defaultValue:
+    "PLATFORM(COCOA)": true
+    default: false
 
 RemoveBackgroundEnabled:
   type: bool
