@@ -31,6 +31,7 @@
 #include "config.h"
 #include <wtf/SHA1.h>
 #include <wtf/StdLibExtras.h>
+#include <wtf/Vector.h>
 #include <wtf/text/CString.h>
 
 namespace TestWebKitAPI {
@@ -53,6 +54,19 @@ TEST(WTF_SHA1, Computation)
     expectSHA1("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"_s, 1, "84983E441C3BD26EBAAE4AA1F95129E5E54670F1"_s);
     expectSHA1("a"_s, 1000000, "34AA973CD4C4DAA4F61EEB2BDBAD27316534016F"_s);
     expectSHA1("0123456701234567012345670123456701234567012345670123456701234567"_s, 10, "DEA356A2CDDD90C7A7ECEDC5EBB563934F460452"_s);
+}
+
+TEST(WTF_SHA1, ChunkedInput)
+{
+    Vector<uint8_t> input(100000, [](size_t i) {
+        return static_cast<uint8_t>(i % 251);
+    });
+    for (size_t chunkSize : { 1, 7, 63, 64, 65, 1000, 100000 }) {
+        SHA1 sha1;
+        for (size_t i = 0; i < input.size(); i += chunkSize)
+            sha1.addBytes(input.subspan(i, std::min(chunkSize, input.size() - i)));
+        EXPECT_STREQ("23A1065A0F6A485119049BF2799179DD0154EFBB", sha1.computeHexDigest().data()) << "chunk size " << chunkSize;
+    }
 }
 
 } // namespace TestWebKitAPI
