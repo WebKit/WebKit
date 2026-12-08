@@ -60,9 +60,7 @@ CSSPageDescriptors& CSSPageRule::style()
 
 String CSSPageRule::selectorText() const
 {
-    if (auto& selector = m_pageRule->selector(); !selector.selectorText().isEmpty())
-        return selector.selectorText();
-    return emptyString();
+    return m_pageRule->selectorList().selectorsText();
 }
 
 void CSSPageRule::setSelectorText(const String& selectorText)

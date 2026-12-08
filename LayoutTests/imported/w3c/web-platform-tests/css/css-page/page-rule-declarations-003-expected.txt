@@ -1,6 +1,13 @@
 
+PASS contents for selector ['a, B']
+PASS contents for selector ['A, b, C']
 PASS contents for selector ['auto']
+PASS contents for selector ['something, auto']
+PASS contents for selector ['auto, other_thing']
+PASS contents for selector ['_a, Z']
+PASS contents for selector ['-b, y']
 PASS contents for selector ['_abcd']
+PASS contents for selector ['n, -XYZ']
 PASS expected empty selector when assigning blank string
-FAIL CSS Paged Media: parsing @page selectors assert_equals: missing @page selectors expected 0 but got 7
+PASS CSS Paged Media: parsing @page selectors
 

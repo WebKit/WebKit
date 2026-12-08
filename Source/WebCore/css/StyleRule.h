@@ -294,7 +294,7 @@ public:
 
     ~StyleRulePage();
 
-    const CSSSelector& selector() const LIFETIME_BOUND { return m_selectorList.first(); }
+    const CSSSelectorList& selectorList() const LIFETIME_BOUND { return m_selectorList; }
     const StyleProperties& properties() const LIFETIME_BOUND { return m_properties; }
     MutableStyleProperties& mutableProperties();
 
