@@ -34,6 +34,26 @@ import os
 import requests
 
 UPLOAD_TIMEOUT = 2 * 60
+# http.client reads a streamed body 8 KB at a time and sends each block with its own write. On Windows that caps an
+# upload at under 2 MB/s, so hand it larger blocks: 64 KB to 8 MB blocks all reach about 55-60 MB/s there. The
+# timeout applies to each write, so a connection only needs to move UPLOAD_BLOCK_SIZE every UPLOAD_TIMEOUT (about
+# 9 KB/s) to count as not stalled.
+UPLOAD_BLOCK_SIZE = 1024 * 1024
+
+
+class LargeBlockReader:
+    def __init__(self, file, block_size=UPLOAD_BLOCK_SIZE):
+        self._file = file
+        self._block_size = block_size
+        self._length = os.fstat(file.fileno()).st_size - file.tell()
+
+    def __len__(self):
+        return self._length
+
+    def read(self, size=-1):
+        if size is None or size < 0:
+            return self._file.read()
+        return self._file.read(max(size, self._block_size))
 
 
 def upload(filename, url, content_type=None):
@@ -58,7 +78,7 @@ def upload(filename, url, content_type=None):
         # Stream the body from the file so the timeout applies to each chunk sent rather than to the whole body:
         # a stalled connection fails fast while a slow but progressing upload can still finish.
         with open(filename, 'rb') as f:
-            response = requests.put(url, data=f, headers=headers, timeout=UPLOAD_TIMEOUT)
+            response = requests.put(url, data=LargeBlockReader(f), headers=headers, timeout=UPLOAD_TIMEOUT)
         sys.stderr.write(f'Response: {response}, status_code: {response.status_code}, {response.reason}\n')
         if response.status_code // 100 == 2:
             return 0
