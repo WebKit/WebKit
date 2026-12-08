@@ -416,6 +416,7 @@ protected:
     void propagateStyleToAnonymousChildren(StylePropagationType);
 
     bool repaintBeforeStyleChange(Style::Difference, const Style::ComputedStyle& oldStyle, const Style::ComputedStyle& newStyle);
+    bool canSkipStyleChangeHooks(Style::Difference, const Style::ComputedStyle& newStyle) const;
 
     virtual void styleWillChange(Style::Difference, const Style::ComputedStyle& newStyle);
     virtual void styleDidChange(Style::Difference, const Style::ComputedStyle* oldStyle);

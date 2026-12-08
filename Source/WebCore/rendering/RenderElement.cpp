@@ -670,6 +670,24 @@ static void logStyleDifference(const RenderElement& renderer, const Style::Compu
 }
 #endif
 
+// When only the color of a block or inline box changes, it only needs a repaint and the style of its anonymous and text children.
+bool RenderElement::canSkipStyleChangeHooks(Style::Difference diff, const Style::ComputedStyle& newStyle) const
+{
+    if (!m_hasInitializedStyle || hasLayer() || isDocumentElementRenderer() || isBody())
+        return false;
+    if (type() != Type::Inline && (type() != Type::BlockFlow || downcast<RenderBlockFlow>(*this).multiColumnFlow()))
+        return false;
+    if ((diff.result != Style::DifferenceResult::Repaint && diff.result != Style::DifferenceResult::RepaintIfText) || !diff.contextSensitiveProperties.isEmpty())
+        return false;
+    auto hasFirstLetterOrFirstLineStyle = [](auto& style) {
+        return style.hasPseudoStyle(PseudoElementType::FirstLetter) || style.hasPseudoStyle(PseudoElementType::FirstLine);
+    };
+    auto& oldStyle = style();
+    if (hasFirstLetterOrFirstLineStyle(oldStyle) || hasFirstLetterOrFirstLineStyle(newStyle))
+        return false;
+    return oldStyle.visibility() == newStyle.visibility() && oldStyle.nonInheritedEqual(newStyle) && oldStyle.nonFastPathInheritedEqual(newStyle);
+}
+
 UniqueRef<Style::ComputedStyle> RenderElement::setStyle(UniqueRef<Style::ComputedStyle>&& style, Style::DifferenceResult minimalStyleDifference)
 {
     // FIXME: Should change RenderView so it can use initializeStyle too.
@@ -689,6 +707,21 @@ UniqueRef<Style::ComputedStyle> RenderElement::setStyle(UniqueRef<Style::Compute
     diff = adjustStyleDifference(diff);
 
     Style::loadPendingResources(style, protect(document()), protect(element()).get());
+
+    if (canSkipStyleChangeHooks(diff, style)) {
+        auto oldStyle = mutableStyle().replace(WTF::move(style));
+        LayoutIntegration::BoxTreeUpdater::updateFirstLineStyleState(*this);
+        for (CheckedRef child : childrenOfType<RenderText>(*this)) {
+            child->inheritStyleFromParent();
+            if (!child->inheritsStyleFromDisplayContentsParent())
+                child->styleDidChange(diff, &oldStyle);
+        }
+        propagateStyleToAnonymousChildren(StylePropagationType::BlockAndRubyChildren);
+        if (parent() && shouldRepaintForStyleDifference(diff))
+            repaint();
+        repaintClientsOfReferencedSVGResources();
+        return oldStyle;
+    }
 
     auto didRepaint = repaintBeforeStyleChange(diff, protect(this->style()), style);
     styleWillChange(diff, style);
