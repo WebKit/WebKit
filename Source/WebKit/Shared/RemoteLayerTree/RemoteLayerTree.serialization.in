@@ -124,6 +124,8 @@ header: "RemoteLayerBackingStore.h"
     WebCore::IntPoint m_scrollOrigin;
     WebCore::IntPoint m_scrollPosition;
     std::optional<WebKit::RemoteLayerTreeTransaction::FindOverlayData> m_findOverlayData;
+    std::optional<WebKit::RemoteLayerTreeTransaction::FindOverlayTextIndicator> m_findSessionTextIndicator;
+    std::optional<WebKit::RemoteLayerTreeTransaction::FindOverlayTextIndicator> m_findControllerTextIndicator;
 
 #if ENABLE(THREADED_ANIMATIONS)
     WebCore::AcceleratedTimelinesUpdate m_timelinesUpdate;
@@ -172,6 +174,14 @@ headers: "LayerProperties.h" "PlatformCALayerRemote.h"
 [Nested] struct WebKit::RemoteLayerTreeTransaction::FindOverlayData {
     WebCore::PlatformLayerIdentifier rootContentsLayerID;
     [Validator='matchRects->size() <= WebKit::RemoteLayerTreeTransaction::FindOverlayData::maximumMatchRectCount'] Vector<WebCore::FloatRect> matchRects;
+};
+
+[Nested] struct WebKit::RemoteLayerTreeTransaction::FindOverlayTextIndicator {
+    WebCore::FloatRect textBoundingRect;
+    [Validator='textRectsInBoundingRectCoordinates->size() <= WebKit::RemoteLayerTreeTransaction::FindOverlayTextIndicator::maximumTextRectCount'] Vector<WebCore::FloatRect> textRectsInBoundingRectCoordinates;
+    float contentImageScaleFactor;
+    RefPtr<WebCore::NativeImage> contentImage;
+    Markable<WebCore::PlatformLayerIdentifier> rootContentsLayerID;
 };
 
 [Nested] struct WebKit::LayerProperties::AnimationChanges {

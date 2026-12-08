@@ -80,9 +80,19 @@ private:
 
     WKDisplayLinkHandler *displayLinkHandler();
 
+    bool usesUIProcessFindOverlay() const final;
+    void showFindOverlay() final;
+    void hideFindOverlay() final;
+    void clearFindOverlayMatchRectsInProcess(WebCore::ProcessIdentifier) final;
+    void clearFindControllerTextIndicator() final;
+    void forEachFindOverlay(NOESCAPE const Function<void(RemoteLayerTreeFindOverlay&)>&) final;
     void didUpdateLayerTreeWithMainFrameData(const MainFrameData&) final;
-    bool attachFindOverlayContainerLayer(CALayer *containerLayer, CALayer *rootContentsLayer, CALayer *documentOverlayRootLayer) final;
-    void detachFindOverlayContainerLayer(CALayer *containerLayer) final;
+    bool attachFindOverlayContainerLayer(FindOverlayOwnerType, CALayer *containerLayer, CALayer *rootContentsLayer, CALayer *documentOverlayRootLayer) final;
+    bool attachFindOverlayContainerViewToLayerForFindOverlay(UIView *containerView);
+    bool attachFindOverlayContainerViewToRootContentsView(UIView *containerView, CALayer *rootContentsLayer, CALayer *documentOverlayRootLayer);
+    void detachFindOverlayContainerLayer(FindOverlayOwnerType, CALayer *containerLayer) final;
+    RetainPtr<CALayer> findOverlayTextIndicatorSuperlayer(FindOverlayOwnerType, CALayer *containerLayer) final;
+    RetainPtr<UIView> ensureFindOverlayContainerView(FindOverlayOwnerType);
     std::optional<WebCore::FloatRect> findOverlayVisibleRect(CALayer *containerLayer) const final;
     std::optional<double> findOverlayPageScale(CALayer *) const final { return m_pageScaleFactorFromLastCommit; }
     bool isChangingPageScale() const final;
@@ -92,8 +102,11 @@ private:
     bool m_needsDisplayRefreshCallbacksForMonotonicAnimations { false };
     bool m_monotonicAnimationsWantHighFrameRate { false };
     bool m_layerForFindOverlayIsShown { false };
+    const UniqueRef<RemoteLayerTreeFindOverlay> m_findControllerFindOverlay;
     Markable<WebCore::PlatformLayerIdentifier> m_layerForFindOverlayID;
     RetainPtr<UIView> m_findOverlayContainerView;
+    RetainPtr<UIView> m_findControllerFindOverlayContainerView;
+    RetainPtr<UIView> m_findControllerFindIndicatorView;
     double m_pageScaleFactorFromLastCommit { 1 };
 };
 

@@ -28,6 +28,7 @@
 
 #import "DrawingArea.h"
 #import "EditorState.h"
+#import "FindController.h"
 #import "FindMatchRectsCollector.h"
 #import "GPUProcessConnection.h"
 #import "InsertTextOptions.h"
@@ -53,6 +54,7 @@
 #import "VisibleContentRectUpdateInfo.h"
 #import "WKAccessibilityWebPageObjectBase.h"
 #import "WebEventConversion.h"
+#import "WebFoundTextRangeController.h"
 #import "WebFrame.h"
 #import "WebImage.h"
 #import "WebMouseEvent.h"
@@ -2691,6 +2693,10 @@ void WebPage::willCommitLayerTree(RemoteLayerTreeTransaction& layerTransaction, 
     layerTransaction.setScrollPosition(frameView->scrollPosition());
 
     findMatchRectsCollector().willCommitLayerTree(layerTransaction, *localRootFrame);
+#if PLATFORM(IOS_FAMILY)
+    findMatchRectsCollector().sendTextIndicatorIfChanged(FindOverlayOwnerType::WebFoundTextRangeController, layerTransaction, *localRootFrame, foundTextRangeController().textIndicatorForFindOverlay(*localRootFrame));
+    findMatchRectsCollector().sendTextIndicatorIfChanged(FindOverlayOwnerType::FindController, layerTransaction, *localRootFrame, findController().textIndicatorForFindOverlay(*localRootFrame));
+#endif
 
     m_pendingThemeColorChange = false;
     m_pendingPageExtendedBackgroundColorChange = false;

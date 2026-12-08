@@ -223,6 +223,7 @@ WK_CLASS_AVAILABLE(macos(WK_MAC_TBA))
 - (void)_findOverlayStatisticsForTesting:(void (^)(NSDictionary<NSString *, NSNumber *> *))completionHandler;
 - (void)_setFindOverlayHoldsTilePaintsForTesting:(BOOL)holdsTilePaints;
 @property (nonatomic, readonly) NSArray<NSValue *> *_findOverlayHoleRectsForTesting;
+@property (nonatomic, readonly) CGRect _findOverlayTextIndicatorRectForTesting;
 @property (nonatomic, readonly) NSDictionary<NSNumber *, NSDictionary<NSString *, id> *> *_findMatchRectsByFrameForTesting;
 @property (nonatomic, readonly) NSDictionary<NSNumber *, NSNumber *> *_receivedFindOverlayDataCountsByFrameForTesting;
 

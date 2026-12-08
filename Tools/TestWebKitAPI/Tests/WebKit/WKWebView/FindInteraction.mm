@@ -42,6 +42,7 @@
 #import "Helpers/cocoa/TestUIDelegate.h"
 #import "Helpers/cocoa/TestWKWebView.h"
 #import "Helpers/cocoa/WKWebViewConfigurationExtras.h"
+#import "Helpers/ios/IOSMouseEventTestHarness.h"
 #import "InstanceMethodSwizzler.h"
 #import "UIKitSPIForTesting.h"
 #import <WebCore/Color.h>
@@ -177,6 +178,13 @@ protected:
             start = end;
         }
         return WebCore::SRGBA<uint8_t> { static_cast<uint8_t>(mostFrequent >> 24), static_cast<uint8_t>(mostFrequent >> 16), static_cast<uint8_t>(mostFrequent >> 8), static_cast<uint8_t>(mostFrequent) };
+    }
+
+    static constexpr auto highlightColor { WebCore::SRGBA<uint8_t> { 255, 228, 56 } };
+
+    static bool isHighlightColor(std::optional<WebCore::SRGBA<uint8_t>> color)
+    {
+        return color && color->resolved().red >= 253 && std::abs(color->resolved().green - highlightColor.resolved().green) <= 3 && std::abs(color->resolved().blue - highlightColor.resolved().blue) <= 3;
     }
 
     static RetainPtr<UITextSearchOptions> searchOptions(UITextSearchMatchMethod method, NSStringCompareOptions compareOptions = NSCaseInsensitiveSearch)
@@ -320,7 +328,6 @@ TEST_P(FindInteraction, SingleFrameDimsPageAndRingsMatches)
     };
     static constexpr CGFloat clusterTopRingY { clusterFirstLine.origin.y - 1 };
     static constexpr CGRect highlightedMatchInterior { { 43, 44 }, { 54, 17 } };
-    static constexpr auto highlightColor { WebCore::SRGBA<uint8_t> { 255, 228, 56 } };
 
     find.didBeginTextSearchOperation();
     auto ranges { find.performTextSearch(@"hello") };
@@ -329,9 +336,6 @@ TEST_P(FindInteraction, SingleFrameDimsPageAndRingsMatches)
         find.decorateFoundTextRange(range, UITextSearchFoundTextStyleFound);
     find.decorateFoundTextRange([ranges firstObject], UITextSearchFoundTextStyleHighlighted);
 
-    auto isHighlightColor { [](std::optional<WebCore::SRGBA<uint8_t>> color) {
-        return color && color->resolved().red >= 253 && std::abs(color->resolved().green - highlightColor.resolved().green) <= 3 && std::abs(color->resolved().blue - highlightColor.resolved().blue) <= 3;
-    } };
     static constexpr CGPoint clusterFirstLineCenter { 380, 310 };
     static constexpr CGPoint dimBelowMatchEndingAtTileEdge { 630, 530 };
     Vector<CGPoint> dimAndHoleCenters { samples[0].point, samples[1].point, clusterFirstLineCenter, dimBelowMatchEndingAtTileEdge };
@@ -395,6 +399,84 @@ TEST_P(FindInteraction, SingleFrameDimsPageAndRingsMatches)
     EXPECT_GE(int { highlightedMatchColor->resolved().red }, 253);
     EXPECT_NEAR(highlightedMatchColor->resolved().green, highlightColor.resolved().green, 3);
     EXPECT_NEAR(highlightedMatchColor->resolved().blue, highlightColor.resolved().blue, 3);
+
+    find.didEndTextSearchOperation();
+}
+
+TEST_P(FindInteraction, WebProcessOverlayDrawsHighlightedMatch)
+{
+    FindTestPage page { FindTestFixtures::singleFrame(FindTestFixtures::wrappedMatchPage()), GetParam() };
+    RetainPtr webView { page.webView() };
+    FindInteractionTester find { webView };
+
+    static constexpr std::array highlightedMatchLines { CGRect { { 40, 41 }, { 96, 23 } }, CGRect { { 40, 66 }, { 48, 23 } } };
+    RetainPtr<NSArray<NSArray<NSNumber *> *>> lineRects { [webView objectByEvaluatingJavaScript:@"(() => {"
+        "const range = document.createRange();"
+        "range.selectNodeContents(document.querySelector('p').firstChild);"
+        "return [...range.getClientRects()].map(rect => [rect.left, rect.top, rect.right, rect.bottom]);"
+        "})()"] };
+    ASSERT_EQ([lineRects count], highlightedMatchLines.size()) << "the samples assume that the highlighted match wraps to two lines";
+    for (size_t i = 0; i < highlightedMatchLines.size(); ++i) {
+        auto& line { highlightedMatchLines[i] };
+        EXPECT_NEAR([lineRects[i][0] doubleValue], CGRectGetMinX(line), 0.5) << "line " << i;
+        EXPECT_NEAR([lineRects[i][1] doubleValue], CGRectGetMinY(line), 0.5) << "line " << i;
+        EXPECT_NEAR([lineRects[i][2] doubleValue], CGRectGetMaxX(line), 0.5) << "line " << i << ": the samples assume Courier's advance of 12 pixels at 20 pixels";
+        EXPECT_NEAR([lineRects[i][3] doubleValue], CGRectGetMaxY(line), 0.5) << "line " << i << ": the samples assume that Courier's text is 23 pixels high at 20 pixels";
+    }
+    CGFloat scale { [[webView traitCollection] displayScale] };
+    ASSERT_EQ(scale, std::round(scale)) << "the samples average whole device pixels";
+
+    struct HighlightSample {
+        ASCIILiteral description;
+        CGPoint point;
+        bool isHighlighted;
+    };
+    static constexpr std::array samples {
+        HighlightSample { "in TextIndicator's margin right of the first line's text"_s, { 136, 50 }, true },
+        HighlightSample { "between the two lines"_s, { 60, 65 }, true },
+        HighlightSample { "top left corner of the highlight's bounding rect"_s, { 39, 40 }, false },
+        HighlightSample { "right of the second line and below the first line"_s, { 110, 78 }, false },
+        HighlightSample { "match that is not the highlighted match"_s, { 100, 212 }, false },
+    };
+
+    find.didBeginTextSearchOperation();
+    auto ranges { find.performTextSearch(@"matching text") };
+    ASSERT_EQ([ranges count], 2u);
+    for (UITextRange *range in ranges.get())
+        find.decorateFoundTextRange(range, UITextSearchFoundTextStyleFound);
+    find.decorateFoundTextRange([ranges firstObject], UITextSearchFoundTextStyleHighlighted);
+
+    EXPECT_TRUE(Util::waitFor([&] {
+        return isHighlightColor(mostFrequentFindOverlayColor(webView, highlightedMatchLines[0]));
+    }));
+
+    auto colors { findOverlayColors(webView, WTF::map(samples, [](auto& sample) {
+        return sample.point;
+    })) };
+    ASSERT_EQ(colors.size(), samples.size());
+    for (size_t i = 0; i < samples.size(); ++i) {
+        auto color { colors[i].resolved() };
+        EXPECT_EQ(isHighlightColor(colors[i]), samples[i].isHighlighted) << samples[i].description.characters() << " at (" << samples[i].point.x << ", " << samples[i].point.y << ") is " << int { color.red } << ", " << int { color.green } << ", " << int { color.blue };
+    }
+
+    auto darkestRedInFindOverlay { [webView](CGRect rect) {
+        RetainPtr image { findOverlayImage(webView, rect) };
+        EXPECT_TRUE(image);
+        int darkestRed { 255 };
+        if (!image)
+            return darkestRed;
+        CGImagePixelReader reader { image };
+        for (unsigned y = 0; y < reader.height(); ++y) {
+            for (unsigned x = 0; x < reader.width(); ++x)
+                darkestRed = std::min<int>(darkestRed, reader.at(x, y).toColorTypeLossy<WebCore::SRGBA<uint8_t>>().resolved().red);
+        }
+        return darkestRed;
+    } };
+    static constexpr CGRect leftOfFirstLineHighlight { { 28, 41 }, { 11, 23 } };
+    static constexpr CGRect rightOfFirstLineHighlight { { 137, 41 }, { 11, 23 } };
+    EXPECT_LT(darkestRedInFindOverlay(highlightedMatchLines[0]), 100) << "the first line shows no text of TextIndicator's image";
+    EXPECT_GE(darkestRedInFindOverlay(leftOfFirstLineHighlight), 100) << "TextIndicator's text shows left of the first line's highlight";
+    EXPECT_GE(darkestRedInFindOverlay(rightOfFirstLineHighlight), 100) << "TextIndicator's text shows right of the first line's highlight";
 
     find.didEndTextSearchOperation();
 }
@@ -1053,9 +1135,7 @@ TEST_P(FindInteractionMatchRectsWithSiteIsolation, ClearedOnProcessExit)
     ASSERT_EQ([decorateMatches(find, @"hello") count], 2u);
     ASSERT_TRUE(waitForRectsInEachRootFrame(webView));
 
-    kill(childProcessIdentifier, SIGKILL);
-    while (!kill(childProcessIdentifier, 0))
-        Util::spinRunLoop();
+    killProcessAndWaitForExit(childProcessIdentifier);
     [webView waitForNextPresentationUpdate];
 
     EXPECT_TRUE(Util::waitFor([&] {
@@ -1191,6 +1271,7 @@ class FindInteractionOverlay : public FindInteraction {
 protected:
     using PageOptions = FindOverlayPageOptions;
 
+    static constexpr CGRect documentOverlayStrokeRect { { FindTestFixtures::documentOverlayStrokePoint.x - 3, FindTestFixtures::documentOverlayStrokePoint.y - 3 }, { 6, 6 } };
     static constexpr Seconds matchTimeout { 5_s };
 
     enum class SampleKind : uint8_t { Hole, Background, Undimmed };
@@ -1203,6 +1284,11 @@ protected:
     static Sample background(const String& description, CGPoint point)
     {
         return { description, CGRectMake(point.x - 1, point.y - 1, 2, 2), SampleKind::Background };
+    }
+
+    static Sample holeAround(const String& description, CGPoint point)
+    {
+        return { description, CGRectMake(point.x - 3, point.y - 3, 6, 6), SampleKind::Hole };
     }
 
     static int tolerance(const Sample& sample)
@@ -1226,6 +1312,11 @@ protected:
     static String colorDescription(const LayerTreeComposite::MeanColor& color)
     {
         return makeString("rgb("_s, std::lround(color.red), ", "_s, std::lround(color.green), ", "_s, std::lround(color.blue), ')');
+    }
+
+    static String rectDescription(CGRect rect)
+    {
+        return makeString('(', CGRectGetMinX(rect), ", "_s, CGRectGetMinY(rect), ", "_s, CGRectGetWidth(rect), ", "_s, CGRectGetHeight(rect), ')');
     }
 
     static LayerTreeComposite::MeanColor expectedColor(const Sample& sample, const LayerTreeComposite& page)
@@ -1406,6 +1497,123 @@ protected:
         return difference;
     }
 
+    struct HighlightSample {
+        ASCIILiteral description;
+        CGRect rect;
+    };
+
+    static bool isMeanHighlightColor(const LayerTreeComposite::MeanColor& color)
+    {
+        return color.red >= 250 && std::abs(color.green - highlightColor.resolved().green) <= 4 && std::abs(color.blue - highlightColor.resolved().blue) <= 4;
+    }
+
+    // TextIndicator adds a margin of 1 point to each line of the match, and the highlight has rounded corners.
+    static Vector<HighlightSample> wrappedMatchHighlightSamples(TestWKWebView *webView, const Vector<unsigned>& path, unsigned occurrence = 0)
+    {
+        auto lines { matchRectsInWebView(webView, path, @"matching text", occurrence) };
+        EXPECT_EQ(lines.size(), 2u) << "the samples assume that the highlighted match wraps to two lines";
+        if (lines.size() != 2)
+            return { };
+        CGRect first { lines[0] };
+        CGRect second { lines[1] };
+        return {
+            { "in TextIndicator's margin right of the first line's text"_s, CGRectMake(CGRectGetMaxX(first), CGRectGetMinY(first) + 9, 1, 1) },
+            { "first line of the highlighted match"_s, CGRectInset(first, 1, 1) },
+            { "between the two lines"_s, CGRectMake(CGRectGetMinX(first) + 20, CGRectGetMaxY(first) + 1, 1, 1) },
+            { "top left corner of the highlight"_s, CGRectMake(CGRectGetMinX(first) - 1, CGRectGetMinY(first) - 1, 1, 1) },
+            { "right of the second line and below the first line"_s, CGRectMake(CGRectGetMaxX(second) + 22, CGRectGetMinY(second) + 12, 1, 1) },
+            { "in TextIndicator's margin above the first line's text"_s, CGRectMake(CGRectGetMinX(first) + 4, CGRectGetMinY(first) - 1, CGRectGetWidth(first) - 8, 1) },
+        };
+    }
+
+    static Vector<HighlightSample> oneLineHighlightSamples(TestWKWebView *webView, const Vector<unsigned>& path, NSString *text, unsigned occurrence = 0)
+    {
+        CGRect rect { matchRect(webView, path, text, occurrence) };
+        EXPECT_FALSE(CGRectIsNull(rect));
+        return {
+            { "in TextIndicator's margin right of the text"_s, CGRectMake(CGRectGetMaxX(rect), CGRectGetMidY(rect) - 0.5, 1, 1) },
+            { "text of the highlighted match"_s, CGRectInset(rect, 1, 1) },
+            { "top left corner of the highlight"_s, CGRectMake(CGRectGetMinX(rect) - 1, CGRectGetMinY(rect) - 1, 1, 1) },
+            { "in TextIndicator's margin above the text"_s, CGRectMake(CGRectGetMinX(rect) + 4, CGRectGetMinY(rect) - 1, CGRectGetWidth(rect) - 8, 1) },
+        };
+    }
+
+    static CGPoint firstLineCenter(TestWKWebView *webView, const Vector<unsigned>& path, NSString *text, unsigned occurrence = 0)
+    {
+        auto lines { matchRectsInWebView(webView, path, text, occurrence) };
+        EXPECT_FALSE(lines.isEmpty());
+        return lines.isEmpty() ? CGPointZero : CGPointMake(CGRectGetMidX(lines[0]), CGRectGetMidY(lines[0]));
+    }
+
+    static bool textIndicatorRectContainsCenterOf(TestWKWebView *webView, CGRect rect)
+    {
+        CGRect textIndicatorRect { [webView _findOverlayTextIndicatorRectForTesting] };
+        return !CGRectIsNull(textIndicatorRect) && CGRectContainsPoint(textIndicatorRect, CGPointMake(CGRectGetMidX(rect), CGRectGetMidY(rect)));
+    }
+
+    static CALayer *textIndicatorLayer(CALayer *layer)
+    {
+        if ([layer.name hasSuffix:@"Find overlay text indicator"])
+            return layer;
+        for (CALayer *sublayer in layer.sublayers) {
+            if (CALayer *textIndicator = textIndicatorLayer(sublayer))
+                return textIndicator;
+        }
+        return nil;
+    }
+
+    static void unitePaintedTiles(CALayer *layer, CALayer *containerLayer, CGRect& rect)
+    {
+        for (CALayer *sublayer in layer.sublayers) {
+            if ([sublayer.name hasPrefix:@"tile at "] && sublayer.contents)
+                rect = CGRectUnion(rect, [containerLayer convertRect:sublayer.bounds fromLayer:sublayer]);
+            unitePaintedTiles(sublayer, containerLayer, rect);
+        }
+    }
+
+    static CGRect paintedTextIndicatorRect(TestWKWebView *webView)
+    {
+        RetainPtr textIndicator { textIndicatorLayer([webView _layerForFindOverlay]) };
+        CGRect rect { CGRectNull };
+        if (textIndicator)
+            unitePaintedTiles(textIndicator, [textIndicator superlayer].superlayer, rect);
+        return rect;
+    }
+
+    static unsigned textIndicatorLayerCount(TestWKWebView *webView)
+    {
+        auto layers { findOverlayLayerStates(webView) };
+        return layers.size() == 1 ? layers[0].textIndicatorLayerCount : 0;
+    }
+
+    // The text indicator's TileController shows the painted text indicator in a tile below the text indicator layer.
+    static id tileContents(CALayer *layer)
+    {
+        if ([layer.name hasPrefix:@"tile at "] && layer.contents)
+            return layer.contents;
+        for (CALayer *sublayer in layer.sublayers) {
+            if (id contents = tileContents(sublayer))
+                return contents;
+        }
+        return nil;
+    }
+
+    static id textIndicatorContents(CALayer *layer)
+    {
+        if ([layer.name hasSuffix:@"Find overlay text indicator"])
+            return tileContents(layer);
+        for (CALayer *sublayer in layer.sublayers) {
+            if (id contents = textIndicatorContents(sublayer))
+                return contents;
+        }
+        return nil;
+    }
+
+    static id textIndicatorContents(TestWKWebView *webView)
+    {
+        return textIndicatorContents([webView _layerForFindOverlay]);
+    }
+
     class PagePair {
         WTF_MAKE_NONCOPYABLE(PagePair);
     public:
@@ -1459,6 +1667,14 @@ protected:
             return { description, CGRectInset(rect, 1, 1), SampleKind::Hole };
         }
 
+        void installMockDocumentOverlay()
+        {
+            forEachWebView([](TestWKWebView *webView, FindInteractionTester&) {
+                EXPECT_TRUE([[webView objectByEvaluatingJavaScript:@"!!window.internals.installMockPageOverlay('document')"] boolValue]);
+                [webView waitForNextPresentationUpdate];
+            });
+        }
+
         void captureBeforeFind()
         {
             m_testedBefore = compositeLayerTree(testedWebView());
@@ -1475,19 +1691,7 @@ protected:
             auto reference { compositeLayerTree(referenceWebView()) };
 
             EXPECT_TRUE(waitForFindOverlayToFadeIn(tested));
-            waitUntil(MonotonicTime::now() + matchTimeout, [&] {
-                auto composite { compositeLayerTree(tested) };
-                return std::ranges::all_of(samples, [&](auto& sample) {
-                    return largestChannelDifference(composite.meanColorInRect(sample.rect), reference.meanColorInRect(sample.rect)) <= tolerance(sample);
-                });
-            });
-            auto composite { compositeLayerTree(tested) };
-            auto page { compositeLayerTree(tested, FindOverlayInComposite::Excluded) };
-            for (auto& sample : samples) {
-                auto color { composite.meanColorInRect(sample.rect) };
-                auto referenceColor { reference.meanColorInRect(sample.rect) };
-                EXPECT_LE(largestChannelDifference(color, referenceColor), tolerance(sample)) << sample.description << " at " << sample.rect << ": " << colorDescription(color) << ", the reference " << colorDescription(referenceColor) << ", the page under the find overlay " << colorDescription(page.meanColorInRect(sample.rect));
-            }
+            expectTestedMatchesReference(tested, reference, samples);
         }
 
         void expectRegionMatchesReference(CGRect rect, int tolerance, const Vector<Sample>& samples) const
@@ -1499,6 +1703,101 @@ protected:
             auto reference { compositeLayerTree(referenceWebView()) };
 
             EXPECT_TRUE(waitForFindOverlayToFadeIn(testedWebView()));
+            expectRegionMatches(reference, rect, tolerance);
+        }
+
+        void beginFindSessionAndHighlightMatch(NSString *query, NSUInteger expectedMatchCount, NSUInteger highlightedMatchIndex)
+        {
+            forEachWebView([&](TestWKWebView *, FindInteractionTester& find) {
+                find.didBeginTextSearchOperation();
+                auto ranges { decorateEveryMatch(find, query) };
+                EXPECT_EQ([ranges count], expectedMatchCount);
+                if (highlightedMatchIndex < [ranges count])
+                    find.decorateFoundTextRange([ranges objectAtIndex:highlightedMatchIndex], UITextSearchFoundTextStyleHighlighted);
+            });
+        }
+
+        void expectHighlightedMatchMatchesReference(const Vector<HighlightSample>& samples, const String& step = { }) const
+        {
+            ASSERT_TRUE(waitForFindOverlayToFadeIn(referenceWebView())) << "the reference shows no find overlay";
+            EXPECT_TRUE(waitForFindOverlayToFadeIn(testedWebView()));
+            expectHighlightSamplesMatchReference(samples, step);
+        }
+
+        void expectHighlightSamplesMatchReference(const Vector<HighlightSample>& samples, const String& step = { }) const
+        {
+            ASSERT_FALSE(samples.isEmpty());
+            ASSERT_TRUE(waitUntil(MonotonicTime::now() + matchTimeout, [&] {
+                return isMeanHighlightColor(compositeLayerTree(referenceWebView()).meanColorInRect(samples[0].rect));
+            })) << step << ": the reference shows no highlight " << samples[0].description << " at " << rectDescription(samples[0].rect);
+            auto reference { compositeLayerTree(referenceWebView()) };
+
+            waitUntil(MonotonicTime::now() + matchTimeout, [&] {
+                auto tested { compositeLayerTree(testedWebView()) };
+                return std::ranges::all_of(samples, [&](auto& sample) {
+                    return largestChannelDifference(tested.meanColorInRect(sample.rect), reference.meanColorInRect(sample.rect)) <= 3;
+                });
+            });
+            auto tested { compositeLayerTree(testedWebView()) };
+            auto page { compositeLayerTree(testedWebView(), FindOverlayInComposite::Excluded) };
+            for (auto& sample : samples) {
+                auto color { tested.meanColorInRect(sample.rect) };
+                auto referenceColor { reference.meanColorInRect(sample.rect) };
+                auto description { makeString(step, step.isEmpty() ? ""_s : ", "_s, String { sample.description }, " at "_s, rectDescription(sample.rect), ": "_s, colorDescription(color), ", the reference "_s, colorDescription(referenceColor), ", the page under the find overlay "_s, colorDescription(page.meanColorInRect(sample.rect))) };
+                EXPECT_NEAR(color.red, referenceColor.red, 3) << description;
+                EXPECT_NEAR(color.green, referenceColor.green, 3) << description;
+                EXPECT_NEAR(color.blue, referenceColor.blue, 3) << description;
+            }
+        }
+
+        // For a FindController find, the reference draws the find overlay as a page overlay, so the captures before the find
+        // show the page under the find overlay.
+        void expectMatchesReferenceAfterFind(const Vector<Sample>& samples) const
+        {
+            ASSERT_TRUE(m_testedBefore && m_referenceBefore) << "captureBeforeFind() was not called";
+            for (auto& sample : samples) {
+                if (sample.kind == SampleKind::Hole)
+                    EXPECT_TRUE(hasDrawnContent(*m_referenceBefore, sample.rect)) << sample.description << " at " << sample.rect << " covers no drawn text in the reference";
+            }
+            ASSERT_TRUE(waitUntil(MonotonicTime::now() + matchTimeout, [&] {
+                auto reference { compositeLayerTree(referenceWebView()) };
+                return std::ranges::all_of(samples, [&](auto& sample) {
+                    return largestChannelDifference(reference.meanColorInRect(sample.rect), expectedColor(sample, *m_referenceBefore)) <= tolerance(sample);
+                });
+            })) << "the reference shows no find overlay";
+            expectTestedMatchesReference(testedWebView(), compositeLayerTree(referenceWebView()), samples, &*m_testedBefore);
+        }
+
+        void expectRegionMatchesReferenceAfterFind(CGRect rect, int tolerance, const Vector<Sample>& samples) const
+        {
+            ASSERT_TRUE(m_testedBefore && m_referenceBefore) << "captureBeforeFind() was not called";
+            expectMatchesReferenceAfterFind(samples);
+            expectRegionMatches(compositeLayerTree(referenceWebView()), rect, tolerance);
+        }
+
+    private:
+        void expectTestedMatchesReference(TestWKWebView *tested, const LayerTreeComposite& reference, const Vector<Sample>& samples, const LayerTreeComposite* testedBefore = nullptr) const
+        {
+            waitUntil(MonotonicTime::now() + matchTimeout, [&] {
+                auto composite { compositeLayerTree(tested) };
+                return std::ranges::all_of(samples, [&](auto& sample) {
+                    return largestChannelDifference(composite.meanColorInRect(sample.rect), reference.meanColorInRect(sample.rect)) <= tolerance(sample);
+                });
+            });
+            auto composite { compositeLayerTree(tested) };
+            std::optional<LayerTreeComposite> pageUnderFindOverlay;
+            if (!testedBefore)
+                pageUnderFindOverlay = compositeLayerTree(tested, FindOverlayInComposite::Excluded);
+            const LayerTreeComposite& page { testedBefore ? *testedBefore : *pageUnderFindOverlay };
+            for (auto& sample : samples) {
+                auto color { composite.meanColorInRect(sample.rect) };
+                auto referenceColor { reference.meanColorInRect(sample.rect) };
+                EXPECT_LE(largestChannelDifference(color, referenceColor), tolerance(sample)) << sample.description << " at " << sample.rect << ": " << colorDescription(color) << ", the reference " << colorDescription(referenceColor) << (testedBefore ? ", before the find " : ", the page under the find overlay ") << colorDescription(page.meanColorInRect(sample.rect));
+            }
+        }
+
+        void expectRegionMatches(const LayerTreeComposite& reference, CGRect rect, int tolerance) const
+        {
             waitUntil(MonotonicTime::now() + matchTimeout, [&] {
                 return matchesReference(regionDifference(compositeLayerTree(testedWebView()), reference, *m_testedBefore, *m_referenceBefore, rect, tolerance));
             });
@@ -1515,7 +1814,6 @@ protected:
             EXPECT_LE(difference.differingPixelCount * 100, difference.comparedPixelCount * maximumDifferingPixelPercentage) << description;
         }
 
-    private:
         bool matchesReference(const RegionDifference& difference) const
         {
             if (!difference.comparedPixelCount)
@@ -1578,7 +1876,7 @@ protected:
 
     void checkSubpixelChildFrameHolesAreOnTheChildFrameText(CGFloat deviceScale, bool isNested);
     void checkHolesFollowUIProcessScroll(const FrameSpec&, NOESCAPE const Function<void(TestWKWebView *)>& scroll, CGSize expectedOffset);
-    void checkDocumentOverlay(bool installedBeforeFind);
+    void checkDocumentOverlay(DocumentOverlayInstallOrder);
     static HTTPServer::ResponseMap pageWithCrossSiteChildFrameResources(Vector<std::pair<String, String>>&& otherPathsAndMarkup = { });
 
     class OverlayPage {
@@ -1597,6 +1895,15 @@ protected:
         {
             m_find.didBeginTextSearchOperation();
             EXPECT_EQ([decorateEveryMatch(m_find, query) count], expectedMatchCount);
+        }
+
+        void beginFindSessionAndHighlightMatch(NSString *query, NSUInteger expectedMatchCount, NSUInteger highlightedMatchIndex)
+        {
+            m_find.didBeginTextSearchOperation();
+            auto ranges { decorateEveryMatch(m_find, query) };
+            EXPECT_EQ([ranges count], expectedMatchCount);
+            if (highlightedMatchIndex < [ranges count])
+                m_find.decorateFoundTextRange([ranges objectAtIndex:highlightedMatchIndex], UITextSearchFoundTextStyleHighlighted);
         }
 
     private:
@@ -2526,30 +2833,22 @@ TEST_P(FindInteractionOverlayWithSiteIsolation, ContentSizedWebViewPaintsOnlyIts
     EXPECT_LE(statistics.backingBytes, static_cast<uint64_t>(2 * CGRectGetWidth(exposedRect) * CGRectGetHeight(exposedRect) * deviceScale * deviceScale * 4));
 }
 
-void FindInteractionOverlay::checkDocumentOverlay(bool installedBeforeFind)
+void FindInteractionOverlay::checkDocumentOverlay(DocumentOverlayInstallOrder installOrder)
 {
-    // The mock document overlay strokes a green rect 20 points wide whose left edge is centered 50 points in.
-    static constexpr CGRect strokeRect { { 47, 397 }, { 6, 6 } };
     PagePair pages { FindTestFixtures::mainAndChildFrame("hello"_s, "hello"_s), GetParam(), { .withInternals = true } };
-    auto installDocumentOverlay { [&pages] {
-        pages.forEachWebView([](TestWKWebView *webView, FindInteractionTester&) {
-            EXPECT_TRUE([[webView objectByEvaluatingJavaScript:@"!!window.internals.installMockPageOverlay('document')"] boolValue]);
-            [webView waitForNextPresentationUpdate];
-        });
-    } };
-    if (installedBeforeFind)
-        installDocumentOverlay();
+    if (installOrder == DocumentOverlayInstallOrder::BeforeFind)
+        pages.installMockDocumentOverlay();
     pages.beginFindSessionAndDecorateEveryMatch(@"hello", 4);
-    if (!installedBeforeFind)
-        installDocumentOverlay();
+    if (installOrder == DocumentOverlayInstallOrder::AfterFind)
+        pages.installMockDocumentOverlay();
 
     LayerTreeComposite::MeanColor stroke { };
     EXPECT_TRUE(waitUntil(MonotonicTime::now() + matchTimeout, [&] {
-        stroke = compositeLayerTree(pages.referenceWebView(), FindOverlayInComposite::Excluded).meanColorInRect(strokeRect);
+        stroke = compositeLayerTree(pages.referenceWebView(), FindOverlayInComposite::Excluded).meanColorInRect(documentOverlayStrokeRect);
         return stroke.green - stroke.red > 150;
     })) << "the sample is not on the document overlay's stroke: " << colorDescription(stroke);
     pages.expectMatchesReference({
-        { "document overlay stroke"_s, strokeRect, installedBeforeFind ? SampleKind::Background : SampleKind::Undimmed },
+        { "document overlay stroke"_s, documentOverlayStrokeRect, installOrder == DocumentOverlayInstallOrder::BeforeFind ? SampleKind::Background : SampleKind::Undimmed },
         pages.hole("first child frame match"_s, { 0 }, @"hello", 0),
         background("main frame"_s, mainDimPoint),
         background("child frame"_s, childDimPoint),
@@ -2558,12 +2857,12 @@ void FindInteractionOverlay::checkDocumentOverlay(bool installedBeforeFind)
 
 TEST_P(FindInteractionOverlayWithSiteIsolation, DocumentOverlayInstalledAfterFindIsNotDimmed)
 {
-    checkDocumentOverlay(false);
+    checkDocumentOverlay(DocumentOverlayInstallOrder::AfterFind);
 }
 
 TEST_P(FindInteractionOverlayWithSiteIsolation, DocumentOverlayInstalledBeforeFindIsDimmedAsWithoutSiteIsolation)
 {
-    checkDocumentOverlay(true);
+    checkDocumentOverlay(DocumentOverlayInstallOrder::BeforeFind);
 }
 
 #if ENABLE(UNIFIED_PDF)
@@ -2636,28 +2935,6 @@ TEST_P(FindInteractionOverlayWithSiteIsolation, DecoratedChildFrameIsDimmedOnce)
     for (auto point : childFrame.pointsInChildFrame)
         samples.append(background("child frame"_s, clientPointInWebView(pages.referenceWebView(), { 0 }, point)));
     pages.expectMatchesReference(samples);
-}
-
-TEST_P(FindInteractionOverlayWithSiteIsolation, HighlightedMatchHoleShowsPageHighlight)
-{
-    OverlayPage page { FindTestFixtures::mainAndChildFrame("nothing"_s, "hello"_s), GetParam() };
-    RetainPtr webView { page.webView() };
-    ASSERT_EQ(hasOwnProcess(webView, { 0 }), GetParam() == SiteIsolation::On);
-    page.find().didBeginTextSearchOperation();
-    auto ranges { decorateEveryMatch(page.find(), @"hello") };
-    ASSERT_EQ([ranges count], 2u);
-    page.find().decorateFoundTextRange([ranges firstObject], UITextSearchFoundTextStyleHighlighted);
-    ASSERT_TRUE(waitForFindOverlayToFadeIn(webView));
-
-    CGRect highlightedMatchRect { matchRect(webView, { 0 }, @"hello", 0) };
-    CGRect sampleRect { CGRectInset(highlightedMatchRect, 1, 1) };
-    EXPECT_TRUE(waitUntil(MonotonicTime::now() + matchTimeout, [&] {
-        return largestChannelDifference(compositeLayerTree(webView).meanColorInRect(sampleRect), compositeLayerTree(webView, FindOverlayInComposite::Excluded).meanColorInRect(sampleRect)) <= 3;
-    })) << "the highlighted match is " << colorDescription(compositeLayerTree(webView).meanColorInRect(sampleRect)) << " where the page under the find overlay is " << colorDescription(compositeLayerTree(webView, FindOverlayInComposite::Excluded).meanColorInRect(sampleRect));
-    bool holeCoversHighlightedMatch { false };
-    for (NSValue *value in [webView _findOverlayHoleRectsForTesting])
-        holeCoversHighlightedMatch |= CGRectContainsRect(value.CGRectValue, sampleRect);
-    EXPECT_TRUE(holeCoversHighlightedMatch);
 }
 
 #if ENABLE(IPC_TESTING_API)
@@ -3078,6 +3355,1169 @@ TEST_P(FindInteractionOverlayWithSiteIsolation, TileScrolledIntoViewShowsDimming
 
     [webView _setFindOverlayHoldsTilePaintsForTesting:NO];
     pages.expectMatchesReference({ pages.hole("main frame match at y = 5000"_s, { }, @"hello", 3) });
+}
+
+TEST_P(FindInteractionOverlay, HighlightedMatchInCrossSiteFrameMatchesWithoutSiteIsolation)
+{
+    PagePair pages { FindTestFixtures::wrappedMatchInChildFrame(), GetParam() };
+    pages.expectFramesHaveOwnProcessWithSiteIsolation(GetParam(), { { 0 } });
+    pages.beginFindSessionAndHighlightMatch(@"matching text", 2, 0);
+    pages.expectHighlightedMatchMatchesReference(wrappedMatchHighlightSamples(pages.referenceWebView(), { 0 }));
+}
+
+TEST_P(FindInteractionOverlayWithSiteIsolation, HighlightedMatchInScrolledCrossSiteFrameMatchesWithoutSiteIsolation)
+{
+    auto root { FindTestFixtures::wrappedMatchInChildFrame() };
+    root.children[0].body = makeString(FindTestFixtures::wrappedMatchStyle, FindTestFixtures::wrappedMatch(40, 190), "<p style='left: 40px; top: 350px'>matching text</p><div style='height: 2000px'></div>"_s);
+    PagePair pages { root, GetParam() };
+    pages.expectFramesHaveOwnProcessWithSiteIsolation(GetParam(), { { 0 } });
+    pages.forEachWebView([](TestWKWebView *webView, FindInteractionTester&) {
+        [webView objectByEvaluatingJavaScript:@"document.scrollingElement.scrollTop = 150; true" inFrame:frameInfo(webView, { 0 })];
+        [webView waitForNextPresentationUpdate];
+        EXPECT_EQ([[webView objectByEvaluatingJavaScript:@"scrollY" inFrame:frameInfo(webView, { 0 })] intValue], 150);
+    });
+    pages.beginFindSessionAndHighlightMatch(@"matching text", 2, 0);
+    pages.expectHighlightedMatchMatchesReference(wrappedMatchHighlightSamples(pages.referenceWebView(), { 0 }));
+}
+
+TEST_P(FindInteractionOverlayWithSiteIsolation, HighlightedMatchInScaledCrossSiteFrameMatchesWithoutSiteIsolation)
+{
+    auto root { FindTestFixtures::wrappedMatchInChildFrame() };
+    root.children[0].iframeAttributes = "style='position: absolute; left: 100px; top: 150px; width: 400px; height: 300px; border: none; transform: scale(1.5); transform-origin: 0 0'"_s;
+    PagePair pages { root, GetParam() };
+    pages.expectFramesHaveOwnProcessWithSiteIsolation(GetParam(), { { 0 } });
+    pages.beginFindSessionAndHighlightMatch(@"matching text", 2, 0);
+    auto samples { wrappedMatchHighlightSamples(pages.referenceWebView(), { 0 }) };
+    ASSERT_EQ(samples.size(), 6u);
+    auto lines { matchRectsInWebView(pages.referenceWebView(), { 0 }, @"matching text", 0) };
+    ASSERT_EQ(lines.size(), 2u);
+    // With site isolation, the find hole of a scaled cross-site frame is rounded out twice, so the hole starts 1 point higher.
+    EXPECT_TRUE(samples.removeFirstMatching([](auto& sample) {
+        return sample.description == "top left corner of the highlight"_s;
+    }));
+    samples.append({ "second line of the highlighted match"_s, CGRectInset(lines[1], 1, 1) });
+    pages.expectHighlightedMatchMatchesReference(samples);
+}
+
+TEST_P(FindInteractionOverlay, HighlightedMatchPartlyClippedByItsFrame)
+{
+    auto root { FindTestFixtures::wrappedMatchInChildFrame() };
+    root.children[0].body = makeString(FindTestFixtures::wrappedMatchStyle, FindTestFixtures::wrappedMatch(340, 40), "<p style='left: 40px; top: 200px'>matching text</p>"_s);
+    PagePair pages { root, GetParam() };
+    pages.expectFramesHaveOwnProcessWithSiteIsolation(GetParam(), { { 0 } });
+    pages.beginFindSessionAndHighlightMatch(@"matching text", 2, 0);
+
+    auto lines { matchRectsInWebView(pages.referenceWebView(), { 0 }, @"matching text", 0) };
+    ASSERT_EQ(lines.size(), 2u);
+    CGRect first { lines[0] };
+    CGFloat childFrameRightEdge { 500 };
+    ASSERT_GT(CGRectGetMaxX(first), childFrameRightEdge + 20);
+    Vector<HighlightSample> samples {
+        { "above the first line's text in TextIndicator's margin"_s, CGRectMake(CGRectGetMinX(first) + 20, CGRectGetMinY(first) - 0.75, 1, 0.5) },
+        { "first line of the highlighted match inside the child frame"_s, CGRectMake(CGRectGetMinX(first) + 1, CGRectGetMinY(first) + 1, childFrameRightEdge - CGRectGetMinX(first) - 2, CGRectGetHeight(first) - 2) },
+        { "top left corner of the highlight"_s, CGRectMake(CGRectGetMinX(first) - 1, CGRectGetMinY(first) - 1, 1, 1) },
+    };
+    CGRect outsideChildFrame { CGRectMake(childFrameRightEdge + 4, CGRectGetMinY(first) + 1, CGRectGetMaxX(first) - childFrameRightEdge - 6, CGRectGetHeight(first) - 2) };
+    bool childFrameIsRootFrame { hasOwnProcess(pages.testedWebView(), { 0 }) };
+    if (!childFrameIsRootFrame)
+        samples.append({ "first line of the highlighted match outside the child frame"_s, outsideChildFrame });
+    pages.expectHighlightedMatchMatchesReference(samples);
+    // The web process overlay draws the highlighted match over the parent frame, and the UI process clips the highlighted match to the child frame.
+    if (childFrameIsRootFrame)
+        EXPECT_TRUE(expectShowsHolesAndBackground(pages.testedWebView(), { { "first line of the highlighted match outside the child frame"_s, outsideChildFrame, SampleKind::Background } }, "the tested web view"_s));
+}
+
+TEST_P(FindInteractionOverlay, HighlightedMatchRefreshedWhenTextRepaintsInPlace)
+{
+    PagePair pages { FindTestFixtures::wrappedMatchInChildFrame(), GetParam() };
+    pages.expectFramesHaveOwnProcessWithSiteIsolation(GetParam(), { { 0 } });
+    pages.beginFindSessionAndHighlightMatch(@"matching text", 2, 0);
+    auto samples { wrappedMatchHighlightSamples(pages.referenceWebView(), { 0 }) };
+    pages.expectHighlightedMatchMatchesReference(samples, "before the text turns bold"_s);
+    if (HasFailure())
+        return;
+    auto receivedCountBefore { findOverlayStatistics(pages.testedWebView()).receivedTextIndicatorCount };
+
+    // TextIndicator draws the text black, so the text turns bold. In Courier, bold changes the glyphs and not the text rects.
+    auto referenceBeforeBold { compositeLayerTree(pages.referenceWebView()).meanColorInRect(samples[1].rect) };
+    pages.forEachWebView([](TestWKWebView *webView, FindInteractionTester&) {
+        [webView objectByEvaluatingJavaScript:@"document.querySelector('p').style.fontWeight = 'bold'; true" inFrame:frameInfo(webView, { 0 })];
+        [webView waitForNextPresentationUpdate];
+    });
+    EXPECT_TRUE(waitUntil(MonotonicTime::now() + matchTimeout, [&] {
+        return largestChannelDifference(compositeLayerTree(pages.referenceWebView()).meanColorInRect(samples[1].rect), referenceBeforeBold) > 3;
+    })) << "the reference's text indicator does not show the bold text";
+    EXPECT_EQ(wrappedMatchHighlightSamples(pages.referenceWebView(), { 0 })[0].rect.origin.x, samples[0].rect.origin.x) << "the bold text moved the match";
+    pages.expectHighlightedMatchMatchesReference(samples, "after the text turns bold"_s);
+    EXPECT_GE(findOverlayStatistics(pages.testedWebView()).receivedTextIndicatorCount - receivedCountBefore, 1u);
+}
+
+TEST_P(FindInteractionOverlay, HighlightedMatchInCrossSiteFrameKeptAfterPageSetsTextAgain)
+{
+    PagePair pages { FindTestFixtures::wrappedMatchInChildFrame(), GetParam() };
+    pages.expectFramesHaveOwnProcessWithSiteIsolation(GetParam(), { { 0 } });
+    RetainPtr<NSOrderedSet<UITextRange *>> ranges[2];
+    size_t index { 0 };
+    pages.forEachWebView([&](TestWKWebView *, FindInteractionTester& find) {
+        find.didBeginTextSearchOperation();
+        ranges[index] = decorateEveryMatch(find, @"matching text");
+        EXPECT_EQ([ranges[index] count], 2u);
+        find.decorateFoundTextRange([ranges[index] firstObject], UITextSearchFoundTextStyleHighlighted);
+        ++index;
+    });
+    auto samples { wrappedMatchHighlightSamples(pages.referenceWebView(), { 0 }) };
+    pages.expectHighlightedMatchMatchesReference(samples, "before the page sets the text again"_s);
+    if (HasFailure())
+        return;
+
+    // Setting a text node's data removes the markers of both matches and keeps the highlighted range. Removing markers does not
+    // update the match rects, so the Normal decoration of the other match makes the web process send the match rects again.
+    index = 0;
+    pages.forEachWebView([&](TestWKWebView *webView, FindInteractionTester& find) {
+        [webView objectByEvaluatingJavaScript:@"for (const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); walker.nextNode();) walker.currentNode.data = walker.currentNode.data; true" inFrame:frameInfo(webView, { 0 })];
+        find.decorateFoundTextRange([ranges[index++] lastObject], UITextSearchFoundTextStyleNormal);
+    });
+    auto rootFrameID { frameIdentifier(frameInfo(pages.testedWebView(), GetParam() == SiteIsolation::On ? Vector<unsigned> { 0 } : Vector<unsigned> { })) };
+    ASSERT_TRUE(waitForFindMatchRectCount(pages.testedWebView(), rootFrameID, 0)) << "the root frame still has " << findMatchRects(pages.testedWebView(), rootFrameID).size() << " match rects";
+    pages.expectHighlightedMatchMatchesReference(samples, "after the page sets the text again"_s);
+}
+
+TEST_P(FindInteractionOverlayWithSiteIsolation, HighlightedMatchMovingBetweenProcessesShowsOneHighlightedMatch)
+{
+    OverlayPage page { FindTestFixtures::wrappedMatchInMainAndChildFrame(), GetParam() };
+    RetainPtr webView { page.webView() };
+    ASSERT_TRUE(hasOwnProcess(webView, { 0 }));
+    page.find().didBeginTextSearchOperation();
+    auto ranges { decorateEveryMatch(page.find(), @"matching text") };
+    ASSERT_EQ([ranges count], 3u);
+    CGRect mainFrameMatch { matchRect(webView, { }, @"matching text", 0) };
+    CGRect childFrameMatch { matchRect(webView, { 0 }, @"matching text", 0) };
+    pid_t mainFrameProcessIdentifier { processIdentifier(webView, { }) };
+
+    unsigned largestTextIndicatorLayerCount { 0 };
+    auto showsOnlyTextIndicatorOver { [&largestTextIndicatorLayerCount, webView](CGRect highlightedMatch) {
+        largestTextIndicatorLayerCount = std::max(largestTextIndicatorLayerCount, textIndicatorLayerCount(webView));
+        return textIndicatorRectContainsCenterOf(webView, highlightedMatch) && textIndicatorLayerCount(webView) == 1;
+    } };
+    auto highlight { [&page, &ranges, &showsOnlyTextIndicatorOver, webView](std::optional<NSUInteger> previous, NSUInteger next, CGRect highlightedMatch) {
+        if (previous)
+            page.find().decorateFoundTextRange([ranges objectAtIndex:*previous], UITextSearchFoundTextStyleFound);
+        page.find().decorateFoundTextRange([ranges objectAtIndex:next], UITextSearchFoundTextStyleHighlighted);
+        bool showsTextIndicator { Util::waitFor([&] {
+            return showsOnlyTextIndicatorOver(highlightedMatch);
+        }) };
+        findOverlayStatistics(webView);
+        return showsTextIndicator && showsOnlyTextIndicatorOver(highlightedMatch);
+    } };
+    ASSERT_TRUE(highlight(std::nullopt, 0, mainFrameMatch)) << "the main frame's match";
+    ASSERT_TRUE(highlight(0, 1, childFrameMatch)) << "the child frame's match";
+    ASSERT_TRUE(highlight(1, 0, mainFrameMatch)) << "the main frame's match again";
+    EXPECT_LE(largestTextIndicatorLayerCount, 1u);
+
+    // The stopped main frame process cannot send the main frame's cleared text indicator, so the UI process keeps the main
+    // frame's text indicator while the child frame's arrives.
+    {
+        StoppedProcess stoppedMainFrameProcess { mainFrameProcessIdentifier };
+        [webView decorateFoundTextRange:[ranges objectAtIndex:0] inDocument:nil usingStyle:UITextSearchFoundTextStyleFound];
+        [webView decorateFoundTextRange:[ranges objectAtIndex:1] inDocument:nil usingStyle:UITextSearchFoundTextStyleHighlighted];
+        EXPECT_TRUE(Util::waitFor([&] {
+            return showsOnlyTextIndicatorOver(childFrameMatch);
+        })) << "the child frame's text indicator does not replace the main frame's";
+    }
+    EXPECT_TRUE(Util::waitFor([&] {
+        return showsOnlyTextIndicatorOver(childFrameMatch);
+    }));
+    EXPECT_LE(largestTextIndicatorLayerCount, 1u);
+}
+
+TEST_P(FindInteractionOverlay, HighlightedMatchFollowsChildFrameScrolledByUIProcess)
+{
+    auto root { FindTestFixtures::wrappedMatchInChildFrame() };
+    root.children[0].body = makeString(FindTestFixtures::wrappedMatchStyle, FindTestFixtures::wrappedMatch(40, 200), "<p style='left: 40px; top: 1200px'>matching text</p><div style='height: 2000px'></div>"_s);
+    OverlayPage page { root, GetParam() };
+    RetainPtr webView { page.webView() };
+    EXPECT_EQ(hasOwnProcess(webView, { 0 }), GetParam() == SiteIsolation::On);
+    page.beginFindSessionAndHighlightMatch(@"matching text", 2, 0);
+    ASSERT_TRUE(waitForFindOverlayToFadeIn(webView));
+    CGRect highlightedMatch { matchRect(webView, { 0 }, @"matching text", 0) };
+    ASSERT_TRUE(Util::waitFor([&] {
+        return textIndicatorRectContainsCenterOf(webView, highlightedMatch);
+    }));
+    [webView waitForNextPresentationUpdate];
+    findOverlayStatistics(webView);
+    CGRect textIndicatorBeforeScroll { [webView _findOverlayTextIndicatorRectForTesting] };
+    auto holesBeforeScroll { sortedHoleRects(webView) };
+    ASSERT_EQ(holesBeforeScroll.size(), 2u);
+    RetainPtr childFrameScrollView { childScrollViewWithContentHeight(webView, 2000) };
+    ASSERT_TRUE(childFrameScrollView);
+
+    auto movedByScroll { [webView, textIndicatorBeforeScroll, &holesBeforeScroll] {
+        CGRect textIndicator { [webView _findOverlayTextIndicatorRectForTesting] };
+        return !CGRectIsNull(textIndicator) && std::abs(CGRectGetMinX(textIndicator) - CGRectGetMinX(textIndicatorBeforeScroll)) <= 1
+            && std::abs(CGRectGetMinY(textIndicator) - (CGRectGetMinY(textIndicatorBeforeScroll) - 150)) <= 1 && areMovedBy(sortedHoleRects(webView), holesBeforeScroll, CGSizeMake(0, -150));
+    } };
+    if (GetParam() == SiteIsolation::On) {
+        pid_t mainFrameProcessIdentifier { processIdentifier(webView, { }) };
+        pid_t childFrameProcessIdentifier { processIdentifier(webView, { 0 }) };
+        StoppedProcess stoppedMainFrameProcess { mainFrameProcessIdentifier };
+        StoppedProcess stoppedChildFrameProcess { childFrameProcessIdentifier };
+        [childFrameScrollView setContentOffset:CGPointMake(0, 150)];
+        [CATransaction flush];
+        EXPECT_TRUE(movedByScroll()) << "the text indicator is at " << rectDescription([webView _findOverlayTextIndicatorRectForTesting]) << " after the scroll and was at " << rectDescription(textIndicatorBeforeScroll);
+    } else
+        [childFrameScrollView setContentOffset:CGPointMake(0, 150)];
+    EXPECT_TRUE(Util::waitFor(movedByScroll));
+}
+
+TEST_P(FindInteractionOverlay, HighlightedMatchKeptThroughFindSessionEndFade)
+{
+    OverlayPage page { FindTestFixtures::wrappedMatchInChildFrame(), GetParam() };
+    RetainPtr webView { page.webView() };
+    ASSERT_EQ(hasOwnProcess(webView, { 0 }), GetParam() == SiteIsolation::On);
+    page.beginFindSessionAndHighlightMatch(@"matching text", 2, 0);
+    ASSERT_TRUE(waitForFindOverlayToFadeIn(webView));
+    CGRect highlightedMatch { matchRect(webView, { 0 }, @"matching text", 0) };
+    ASSERT_TRUE(Util::waitFor([&] {
+        return textIndicatorRectContainsCenterOf(webView, highlightedMatch);
+    }));
+    auto statisticsBeforeEnd { findOverlayStatistics(webView) };
+    CGRect textIndicatorBeforeEnd { [webView _findOverlayTextIndicatorRectForTesting] };
+    RetainPtr<id> contentsBeforeEnd { textIndicatorContents(webView) };
+    ASSERT_TRUE(contentsBeforeEnd);
+
+    // UITextSearchingFindSession clears the decorations right before it ends the find session.
+    [webView clearAllDecoratedFoundText];
+    [webView didEndTextSearchOperation];
+    pauseFindOverlayFade([webView _layerForFindOverlay]);
+    EXPECT_TRUE(Util::waitFor([&] {
+        return findOverlayStatistics(webView).receivedTextIndicatorCount > statisticsBeforeEnd.receivedTextIndicatorCount;
+    })) << "no web process sent the cleared text indicator";
+    [webView waitForNextPresentationUpdate];
+    EXPECT_EQ(textIndicatorLayerCount(webView), 1u);
+    EXPECT_TRUE(CGRectEqualToRect([webView _findOverlayTextIndicatorRectForTesting], textIndicatorBeforeEnd));
+    EXPECT_EQ(textIndicatorContents(webView), contentsBeforeEnd.get());
+
+    resumeFindOverlayFade([webView _layerForFindOverlay]);
+    EXPECT_TRUE(Util::waitFor([&] {
+        return ![webView _layerForFindOverlay];
+    }));
+    [webView waitForNextPresentationUpdate];
+    EXPECT_EQ(findOverlayStatistics(webView).textIndicatorLayers, 0u);
+    EXPECT_TRUE(CGRectIsNull([webView _findOverlayTextIndicatorRectForTesting]));
+}
+
+TEST_P(FindInteractionOverlay, HighlightedMatchReturnsWhenFindSessionRestartsWithoutClear)
+{
+    OverlayPage page { FindTestFixtures::wrappedMatchInChildFrame(), GetParam() };
+    RetainPtr webView { page.webView() };
+    ASSERT_EQ(hasOwnProcess(webView, { 0 }), GetParam() == SiteIsolation::On);
+    page.beginFindSessionAndHighlightMatch(@"matching text", 2, 0);
+    ASSERT_TRUE(waitForFindOverlayToFadeIn(webView));
+    CGRect highlightedMatch { matchRect(webView, { 0 }, @"matching text", 0) };
+    ASSERT_TRUE(Util::waitFor([&] {
+        return textIndicatorRectContainsCenterOf(webView, highlightedMatch);
+    }));
+
+    page.find().didEndTextSearchOperation();
+    waitForFindOverlayStatistics(webView, [](auto& statistics) {
+        return !statistics.textIndicatorLayers;
+    });
+    page.find().didBeginTextSearchOperation();
+    ASSERT_TRUE(waitForFindOverlayToFadeIn(webView));
+    EXPECT_TRUE(Util::waitFor([&] {
+        return textIndicatorRectContainsCenterOf(webView, highlightedMatch);
+    })) << "the highlighted match does not show again";
+    findOverlayStatistics(webView);
+    auto layers { findOverlayLayerStates(webView) };
+    ASSERT_EQ(layers.size(), 1u);
+    EXPECT_EQ(layers[0].textIndicatorLayerCount, 1u);
+    EXPECT_TRUE(layers[0].textIndicatorIsLastSublayer) << "the tiles shown again are above the text indicator";
+}
+
+TEST_P(FindInteractionOverlay, HighlightedMatchRemovedWithItsFrame)
+{
+    OverlayPage page { FindTestFixtures::wrappedMatchInMainAndChildFrame(), GetParam() };
+    RetainPtr webView { page.webView() };
+    ASSERT_EQ(hasOwnProcess(webView, { 0 }), GetParam() == SiteIsolation::On);
+    page.beginFindSessionAndHighlightMatch(@"matching text", 3, 1);
+    ASSERT_TRUE(waitForFindOverlayToFadeIn(webView));
+    CGPoint mainFrameMatchCenter { firstLineCenter(webView, { }, @"matching text") };
+    CGRect childFrameMatch { matchRect(webView, { 0 }, @"matching text", 0) };
+    ASSERT_TRUE(Util::waitFor([&] {
+        return textIndicatorRectContainsCenterOf(webView, childFrameMatch);
+    }));
+
+    [webView objectByEvaluatingJavaScript:@"document.querySelector('iframe').remove(); true"];
+    EXPECT_TRUE(Util::waitFor([&] {
+        return CGRectIsNull([webView _findOverlayTextIndicatorRectForTesting]) && !textIndicatorLayerCount(webView);
+    }));
+    EXPECT_EQ(findOverlayStatistics(webView).textIndicatorLayers, 0u);
+    EXPECT_EQ(findOverlayLayerStates(webView).size(), 1u) << "the find overlay went away with the child frame";
+    EXPECT_TRUE(hasHoleAt(webView, mainFrameMatchCenter));
+}
+
+TEST_P(FindInteractionOverlayWithSiteIsolation, HighlightedMatchRemovedWhenItsFrameCrashes)
+{
+    OverlayPage page { FindTestFixtures::wrappedMatchInMainAndChildFrame(), GetParam() };
+    RetainPtr webView { page.webView() };
+    ASSERT_TRUE(hasOwnProcess(webView, { 0 }));
+    page.find().didBeginTextSearchOperation();
+    auto ranges { decorateEveryMatch(page.find(), @"matching text") };
+    ASSERT_EQ([ranges count], 3u);
+    page.find().decorateFoundTextRange([ranges objectAtIndex:1], UITextSearchFoundTextStyleHighlighted);
+    ASSERT_TRUE(waitForFindOverlayToFadeIn(webView));
+    CGRect mainFrameMatch { matchRect(webView, { }, @"matching text", 0) };
+    CGPoint mainFrameMatchCenter { firstLineCenter(webView, { }, @"matching text") };
+    CGRect childFrameMatch { matchRect(webView, { 0 }, @"matching text", 0) };
+    ASSERT_TRUE(Util::waitFor([&] {
+        return textIndicatorRectContainsCenterOf(webView, childFrameMatch);
+    }));
+
+    pid_t childFrameProcessIdentifier { processIdentifier(webView, { 0 }) };
+    ASSERT_GT(childFrameProcessIdentifier, 0);
+    killProcessAndWaitForExit(childFrameProcessIdentifier);
+    [webView waitForNextPresentationUpdate];
+    EXPECT_TRUE(Util::waitFor([&] {
+        return CGRectIsNull([webView _findOverlayTextIndicatorRectForTesting]) && !textIndicatorLayerCount(webView);
+    })) << "the text indicator of the crashed frame's match stays";
+    EXPECT_EQ(findOverlayStatistics(webView).textIndicatorLayers, 0u);
+    EXPECT_EQ(findOverlayLayerStates(webView).size(), 1u) << "the find overlay went away with the child frame's process";
+    EXPECT_TRUE(hasHoleAt(webView, mainFrameMatchCenter));
+
+    page.find().decorateFoundTextRange([ranges objectAtIndex:1], UITextSearchFoundTextStyleFound);
+    page.find().decorateFoundTextRange([ranges objectAtIndex:0], UITextSearchFoundTextStyleHighlighted);
+    EXPECT_TRUE(Util::waitFor([&] {
+        return textIndicatorRectContainsCenterOf(webView, mainFrameMatch);
+    })) << "the main frame's match does not become the highlighted match";
+    findOverlayStatistics(webView);
+    EXPECT_EQ(textIndicatorLayerCount(webView), 1u);
+}
+
+TEST_P(FindInteractionOverlay, HighlightedMatchNotReplacedByOtherTextIndicators)
+{
+    OverlayPage page { FindTestFixtures::wrappedMatchInChildFrame("fragment target"_s), GetParam() };
+    RetainPtr webView { page.webView() };
+    ASSERT_EQ(hasOwnProcess(webView, { 0 }), GetParam() == SiteIsolation::On);
+    page.beginFindSessionAndHighlightMatch(@"matching text", 2, 0);
+    ASSERT_TRUE(waitForFindOverlayToFadeIn(webView));
+    CGRect highlightedMatch { matchRect(webView, { 0 }, @"matching text", 0) };
+    ASSERT_TRUE(Util::waitFor([&] {
+        return textIndicatorRectContainsCenterOf(webView, highlightedMatch);
+    }));
+    findOverlayStatistics(webView);
+    CGRect textIndicatorBefore { [webView _findOverlayTextIndicatorRectForTesting] };
+    RetainPtr<id> contentsBefore { textIndicatorContents(webView) };
+    EXPECT_TRUE(CGRectIsNull(FindStateSnapshot::capture(webView).textIndicatorRect));
+
+    // WebPageProxy fades the text fragment's TextIndicator out right after showing the TextIndicator.
+    [webView _setTextIndicatorFadeSuspendedForTesting:YES];
+    [webView objectByEvaluatingJavaScript:@"location.hash = ':~:text=fragment%20target'; true"];
+    EXPECT_TRUE(Util::waitFor([&] {
+        return !CGRectIsNull(FindStateSnapshot::capture(webView).textIndicatorRect);
+    })) << "the text fragment shows no text indicator";
+    findOverlayStatistics(webView);
+    EXPECT_EQ(textIndicatorLayerCount(webView), 1u);
+    EXPECT_TRUE(CGRectEqualToRect([webView _findOverlayTextIndicatorRectForTesting], textIndicatorBefore));
+    EXPECT_EQ(textIndicatorContents(webView), contentsBefore.get());
+}
+
+TEST_P(FindInteractionOverlay, HighlightedMatchSentOnlyWhenChanged)
+{
+    auto root { FindTestFixtures::wrappedMatchInChildFrame() };
+    root.children[0].body = makeString(root.children[0].body, "<div id='changing' style='position: absolute; left: 300px; top: 250px; width: 20px; height: 20px; background: rgb(0, 0, 0)'></div>"_s);
+    OverlayPage page { root, GetParam() };
+    RetainPtr webView { page.webView() };
+    ASSERT_EQ(hasOwnProcess(webView, { 0 }), GetParam() == SiteIsolation::On);
+    page.beginFindSessionAndHighlightMatch(@"matching text", 2, 0);
+    ASSERT_TRUE(waitForFindOverlayToFadeIn(webView));
+    CGRect highlightedMatch { matchRect(webView, { 0 }, @"matching text", 0) };
+    ASSERT_TRUE(Util::waitFor([&] {
+        return textIndicatorRectContainsCenterOf(webView, highlightedMatch);
+    }));
+    [webView waitForNextPresentationUpdate];
+    auto receivedCountBefore { findOverlayStatistics(webView).receivedTextIndicatorCount };
+    CGPoint changingCenter { clientPointInWebView(webView, { 0 }, CGPointMake(310, 260)) };
+    CGRect changingRect { CGRectMake(changingCenter.x - 4, changingCenter.y - 4, 8, 8) };
+
+    for (int step = 1; step <= 10; ++step) {
+        [webView objectByEvaluatingJavaScript:[NSString stringWithFormat:@"changing.style.background = 'rgb(%d, 0, 0)'; true", step * 20] inFrame:frameInfo(webView, { 0 })];
+        // The color change shows that the child frame's rendering update reached the UI process.
+        EXPECT_TRUE(waitUntil(MonotonicTime::now() + matchTimeout, [&] {
+            return std::abs(compositeLayerTree(webView, FindOverlayInComposite::Excluded).meanColorInRect(changingRect).red - step * 20) <= 3;
+        })) << "step " << step;
+    }
+    EXPECT_LE(findOverlayStatistics(webView).receivedTextIndicatorCount - receivedCountBefore, 1u);
+}
+
+TEST_P(FindInteractionOverlay, StepThroughFramesKeepsOverlayStatic)
+{
+    OverlayPage page { FindTestFixtures::wrappedMatchInMainAndChildFrame(), GetParam() };
+    RetainPtr webView { page.webView() };
+    ASSERT_EQ(hasOwnProcess(webView, { 0 }), GetParam() == SiteIsolation::On);
+    page.find().didBeginTextSearchOperation();
+    auto ranges { decorateEveryMatch(page.find(), @"matching text") };
+    ASSERT_EQ([ranges count], 3u);
+    Vector<CGRect> matches { matchRect(webView, { }, @"matching text", 0), matchRect(webView, { 0 }, @"matching text", 0), matchRect(webView, { 0 }, @"matching text", 1) };
+    Vector<CGPoint> firstLineCenters { firstLineCenter(webView, { }, @"matching text", 0), firstLineCenter(webView, { 0 }, @"matching text", 0), firstLineCenter(webView, { 0 }, @"matching text", 1) };
+    page.find().decorateFoundTextRange([ranges objectAtIndex:0], UITextSearchFoundTextStyleHighlighted);
+    ASSERT_TRUE(waitForFindOverlayToFadeIn(webView));
+    ASSERT_TRUE(Util::waitFor([&] {
+        return textIndicatorRectContainsCenterOf(webView, matches[0]);
+    }));
+    auto before { findOverlayStatistics(webView) };
+    EXPECT_GT(before.paintedTiles, 0u);
+
+    Vector<String> animationKeys;
+    bool containerWasHidden { false };
+    auto sample { [&animationKeys, &containerWasHidden, webView] {
+        for (NSString *key in [webView _layerForFindOverlay].animationKeys)
+            animationKeys.append(key);
+        auto layers { findOverlayLayerStates(webView) };
+        if (layers.size() != 1 || layers[0].opacity != 1) {
+            containerWasHidden = true;
+            return;
+        }
+        animationKeys.appendVector(layers[0].animationKeys);
+    } };
+    NSUInteger highlighted { 0 };
+    for (NSUInteger next : { 1u, 2u, 0u, 1u }) {
+        page.find().decorateFoundTextRange([ranges objectAtIndex:highlighted], UITextSearchFoundTextStyleFound);
+        page.find().decorateFoundTextRange([ranges objectAtIndex:next], UITextSearchFoundTextStyleHighlighted);
+        highlighted = next;
+        EXPECT_TRUE(Util::waitFor([&] {
+            sample();
+            return textIndicatorRectContainsCenterOf(webView, matches[next]);
+        })) << "match " << next;
+        findOverlayStatistics(webView);
+        sample();
+        for (NSUInteger other = 0; other < matches.size(); ++other) {
+            if (other != next)
+                EXPECT_TRUE(hasHoleAt(webView, firstLineCenters[other])) << "match " << other << " at step " << next;
+        }
+    }
+    EXPECT_TRUE(animationKeys.isEmpty()) << (animationKeys.isEmpty() ? String { } : animationKeys[0]);
+    EXPECT_FALSE(containerWasHidden);
+    auto after { findOverlayStatistics(webView) };
+    EXPECT_EQ(after.paintCount, before.paintCount);
+    EXPECT_GE(after.textIndicatorPaintCount - before.textIndicatorPaintCount, 4u);
+}
+
+TEST_P(FindInteractionOverlayWithSiteIsolation, HighlightedMatchStepsBetweenRootFramesOfOneProcess)
+{
+    OverlayPage page { FindTestFixtures::nestedABAWithViewport(), GetParam() };
+    RetainPtr webView { page.webView() };
+    ASSERT_TRUE(hasOwnProcess(webView, { 0 }));
+    ASSERT_EQ(processIdentifier(webView, { 0, 0 }), processIdentifier(webView, { }));
+    page.find().didBeginTextSearchOperation();
+    auto ranges { decorateEveryMatch(page.find(), @"hello") };
+    ASSERT_EQ([ranges count], 3u);
+    Vector<CGRect> matches { matchRect(webView, { }, @"hello", 0), matchRect(webView, { 0 }, @"hello", 0), matchRect(webView, { 0, 0 }, @"hello", 0) };
+
+    // The order of the ranges is not the order of the frames, so the first steps find the frame of each range.
+    std::optional<NSUInteger> highlightedRange;
+    std::optional<size_t> highlightedFrame;
+    std::array<std::optional<NSUInteger>, 3> rangeOfFrame;
+    for (NSUInteger range = 0; range < [ranges count]; ++range) {
+        if (highlightedRange)
+            page.find().decorateFoundTextRange([ranges objectAtIndex:*highlightedRange], UITextSearchFoundTextStyleFound);
+        page.find().decorateFoundTextRange([ranges objectAtIndex:range], UITextSearchFoundTextStyleHighlighted);
+        highlightedRange = range;
+        if (!range)
+            ASSERT_TRUE(waitForFindOverlayToFadeIn(webView));
+        std::optional<size_t> frame;
+        Util::waitFor([&] {
+            for (size_t index = 0; index < matches.size(); ++index) {
+                if (index != highlightedFrame && textIndicatorRectContainsCenterOf(webView, matches[index]))
+                    frame = index;
+            }
+            return frame.has_value();
+        });
+        ASSERT_TRUE(frame) << "range " << range << ": the text indicator is at " << rectDescription([webView _findOverlayTextIndicatorRectForTesting]) << ", the matches at " << rectDescription(matches[0]) << ", " << rectDescription(matches[1]) << " and " << rectDescription(matches[2]);
+        rangeOfFrame[*frame] = range;
+        highlightedFrame = frame;
+    }
+    ASSERT_TRUE(rangeOfFrame[0] && rangeOfFrame[2]);
+
+    // With site isolation, the main frame and the grandchild frame are two root frames in one process, and either one can commit first.
+    // As UIKit does for Find Next, both decorations reach the web process before its next rendering update.
+    auto highlight { [&ranges, &highlightedRange, &rangeOfFrame, &matches, webView](size_t frame) {
+        if (highlightedRange)
+            [webView decorateFoundTextRange:[ranges objectAtIndex:*highlightedRange] inDocument:nil usingStyle:UITextSearchFoundTextStyleFound];
+        [webView decorateFoundTextRange:[ranges objectAtIndex:*rangeOfFrame[frame]] inDocument:nil usingStyle:UITextSearchFoundTextStyleHighlighted];
+        highlightedRange = rangeOfFrame[frame];
+        return Util::waitFor([&] {
+            return textIndicatorRectContainsCenterOf(webView, matches[frame]);
+        });
+    } };
+    auto clearHighlight { [&ranges, &highlightedRange, webView] {
+        [webView decorateFoundTextRange:[ranges objectAtIndex:*std::exchange(highlightedRange, std::nullopt)] inDocument:nil usingStyle:UITextSearchFoundTextStyleFound];
+        return Util::waitFor([&] {
+            return CGRectIsNull([webView _findOverlayTextIndicatorRectForTesting]) && !textIndicatorLayerCount(webView);
+        });
+    } };
+
+    EXPECT_TRUE(highlight(0)) << "the main frame's match";
+    EXPECT_TRUE(highlight(2)) << "the grandchild frame's match";
+    EXPECT_TRUE(highlight(0)) << "the main frame's match again";
+    EXPECT_TRUE(clearHighlight()) << "the text indicator is at " << rectDescription([webView _findOverlayTextIndicatorRectForTesting]) << " after the main frame's match is cleared";
+    EXPECT_TRUE(highlight(0)) << "the main frame's match after the clear";
+    EXPECT_TRUE(highlight(2)) << "the grandchild frame's match after the clear";
+    EXPECT_TRUE(clearHighlight()) << "the text indicator is at " << rectDescription([webView _findOverlayTextIndicatorRectForTesting]) << " after the grandchild frame's match is cleared";
+}
+
+TEST_P(FindInteractionOverlayWithSiteIsolation, ZoomedInHighlightedMatchPaintsOnlyTileCoverage)
+{
+    OverlayPage page { FindTestFixtures::singleFrame(makeString(FindTestFixtures::wrappedMatchStyle, "<p style='left: 20px; top: 40px; white-space: nowrap'>abcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghij</p>"_s)), GetParam() };
+    RetainPtr webView { page.webView() };
+    zoomAtTopLeft(webView, 4);
+    page.beginFindSessionAndHighlightMatch(@"abcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghij", 1, 0);
+    ASSERT_TRUE(waitForFindOverlayToFadeIn(webView));
+    double matchWidth { [[webView objectByEvaluatingJavaScript:@"document.querySelector('p').getBoundingClientRect().width"] doubleValue] };
+    ASSERT_GT(matchWidth, 700);
+    ASSERT_TRUE(Util::waitFor([&] {
+        return textIndicatorLayerCount(webView) == 1 && !CGRectIsNull([webView _findOverlayTextIndicatorRectForTesting]);
+    }));
+    EXPECT_GE(findOverlayStatistics(webView).textIndicatorPaintCount, 1u);
+
+    // The view shows the start of the match, and the text indicator's TileController paints only the part of the match in its tile coverage.
+    CGRect paintedRect { paintedTextIndicatorRect(webView) };
+    EXPECT_LE(CGRectGetMinX(paintedRect), 20);
+    EXPECT_LT(CGRectGetWidth(paintedRect), matchWidth * 0.75) << "the text indicator tiles with contents cover " << rectDescription(paintedRect) << " of the text indicator at " << rectDescription([webView _findOverlayTextIndicatorRectForTesting]);
+}
+
+TEST_P(FindInteractionOverlayWithSiteIsolation, FirstFindFadesInWithHighlightedMatch)
+{
+    OverlayPage page { FindTestFixtures::singleFrame(FindTestFixtures::wrappedMatchPage()), GetParam() };
+    RetainPtr webView { page.webView() };
+    auto ranges { page.find().performTextSearch(@"matching text") };
+    ASSERT_EQ([ranges count], 2u);
+    // The stopped process handles the find overlay's request and the decorations together, so the first commit of the find
+    // overlay has the match rects and the text indicator.
+    {
+        StoppedProcess stoppedProcess { [webView _webProcessIdentifier] };
+        [webView didBeginTextSearchOperation];
+        for (UITextRange *range in ranges.get())
+            [webView decorateFoundTextRange:range inDocument:nil usingStyle:UITextSearchFoundTextStyleFound];
+        [webView decorateFoundTextRange:[ranges firstObject] inDocument:nil usingStyle:UITextSearchFoundTextStyleHighlighted];
+    }
+
+    ASSERT_TRUE(waitForFindOverlayToFadeIn(webView));
+    auto statistics { findOverlayStatistics(webView) };
+    EXPECT_TRUE(statistics.textIndicatorWasPaintedAtFadeIn) << statistics.receivedTextIndicatorCount << " text indicators received, " << statistics.textIndicatorPaintCount << " painted, " << (statistics.visibleTilesWerePaintedAtFadeIn ? "visible tiles painted" : "visible tiles not painted") << " at the fade in";
+}
+
+class FindControllerOverlay : public FindInteractionOverlay {
+protected:
+    class PagePairFindTester {
+        WTF_MAKE_NONCOPYABLE(PagePairFindTester);
+    public:
+        explicit PagePairFindTester(const PagePair& pages)
+            : m_reference { pages.referenceWebView() }
+            , m_tested { pages.testedWebView() }
+        {
+        }
+
+        unsigned findString(NSString *query, _WKFindOptions options = safariFindOptions)
+        {
+            auto referenceResult { m_reference.findString(query, options) };
+            auto testedResult { m_tested.findString(query, options) };
+            EXPECT_TRUE(referenceResult.found);
+            EXPECT_EQ(testedResult.found, referenceResult.found);
+            EXPECT_EQ(testedResult.matchCount, referenceResult.matchCount);
+            EXPECT_EQ(testedResult.matchIndex, referenceResult.matchIndex);
+            return referenceResult.matchCount;
+        }
+
+        void hideFindUI()
+        {
+            m_reference.hideFindUI();
+            m_tested.hideFindUI();
+        }
+
+    private:
+        PrivateFindSPITester m_reference;
+        PrivateFindSPITester m_tested;
+    };
+
+    static std::optional<FindOverlayLayerState> findControllerFindOverlayLayer(TestWKWebView *webView)
+    {
+        for (auto& layer : findOverlayLayerStates(webView)) {
+            if (layer.isInMainFrameContentRoot)
+                return layer;
+        }
+        return std::nullopt;
+    }
+
+    static bool waitForFindControllerFindOverlayToFadeIn(TestWKWebView *webView)
+    {
+        return Util::waitFor([&] {
+            auto layer { findControllerFindOverlayLayer(webView) };
+            return layer && findOverlayHasFadedIn(*layer);
+        });
+    }
+
+    // The container view of a find session is in the view of WKWebView's layer for the find overlay.
+    static RetainPtr<UIView> findControllerFindOverlayContainerView(TestWKWebView *webView)
+    {
+        RetainPtr layerForFindOverlay { [webView _layerForFindOverlay] };
+        for (auto& layer : findOverlayContainerLayers(webView)) {
+            RetainPtr containerView { dynamic_objc_cast<UIView>([layer superlayer].delegate) };
+            if (containerView && [containerView superview].layer != layerForFindOverlay)
+                return containerView;
+        }
+        return nil;
+    }
+
+    static void setFindOverlayContainerSpeed(TestWKWebView *webView, float speed)
+    {
+        for (auto& layer : findOverlayContainerLayers(webView))
+            [layer setSpeed:speed];
+    }
+
+    static unsigned findControllerTextIndicatorLayerCount(TestWKWebView *webView)
+    {
+        auto layer { findControllerFindOverlayLayer(webView) };
+        return layer ? layer->textIndicatorLayerCount : 0;
+    }
+
+    static void clickAt(TestWKWebView *webView, CGPoint point)
+    {
+        MouseEventTestHarness mouse { webView };
+        mouse.mouseMove(point.x, point.y);
+        mouse.mouseDown();
+        mouse.mouseUp();
+        [webView waitForPendingMouseEvents];
+    }
+
+    void checkDocumentOverlayWithFindControllerFind(DocumentOverlayInstallOrder);
+};
+
+INSTANTIATE_TEST_SUITE_P(FindInPage, FindControllerOverlay, testing::Values(SiteIsolation::Off, SiteIsolation::On), [](auto& info) {
+    return std::string { info.param == SiteIsolation::On ? "SiteIsolation" : "NoSiteIsolation" };
+});
+
+class FindControllerOverlayWithSiteIsolation : public FindControllerOverlay { };
+
+INSTANTIATE_TEST_SUITE_P(FindInPage, FindControllerOverlayWithSiteIsolation, testing::Values(SiteIsolation::On), [](auto&) {
+    return std::string { "SiteIsolation" };
+});
+
+TEST_P(FindControllerOverlay, ShowOverlayFindHasHolesForCrossSiteFrame)
+{
+    PagePair pages { FindTestFixtures::mainAndChildFrame("hello"_s, "hello"_s), GetParam() };
+    pages.expectFramesHaveOwnProcessWithSiteIsolation(GetParam(), { { 0 } });
+    pages.captureBeforeFind();
+    PagePairFindTester find { pages };
+    EXPECT_EQ(find.findString(@"hello"), 4u);
+    pages.expectMatchesReferenceAfterFind({
+        pages.hole("first child frame match"_s, { 0 }, @"hello", 0),
+        pages.hole("second main frame match"_s, { }, @"hello", 1),
+        background("main frame"_s, mainDimPoint),
+        background("child frame"_s, childDimPoint),
+    });
+}
+
+TEST_P(FindControllerOverlayWithSiteIsolation, MatchesOnlyInCrossSiteFrameDimPage)
+{
+    PagePair pages { FindTestFixtures::mainAndChildFrame("nothing"_s, "hello"_s), GetParam() };
+    pages.expectFramesHaveOwnProcessWithSiteIsolation(GetParam(), { { 0 } });
+    pages.captureBeforeFind();
+    PagePairFindTester find { pages };
+    EXPECT_EQ(find.findString(@"hello"), 2u);
+    pages.expectMatchesReferenceAfterFind({
+        pages.hole("second child frame match"_s, { 0 }, @"hello", 1),
+        background("main frame"_s, mainDimPoint),
+        background("child frame"_s, childDimPoint),
+    });
+}
+
+void FindControllerOverlay::checkDocumentOverlayWithFindControllerFind(DocumentOverlayInstallOrder installOrder)
+{
+    PagePair pages { FindTestFixtures::mainAndChildFrame("hello"_s, "hello"_s), GetParam(), { .withInternals = true } };
+    pages.expectFramesHaveOwnProcessWithSiteIsolation(GetParam(), { { 0 } });
+    if (installOrder == DocumentOverlayInstallOrder::BeforeFind)
+        pages.installMockDocumentOverlay();
+    pages.captureBeforeFind();
+    PagePairFindTester find { pages };
+    EXPECT_EQ(find.findString(@"hello"), 4u);
+    if (installOrder == DocumentOverlayInstallOrder::AfterFind)
+        pages.installMockDocumentOverlay();
+
+    // The main frame's matches are under the document overlay's stroke, and the find selects the first match of the page.
+    pages.expectMatchesReferenceAfterFind({
+        pages.hole("child frame match"_s, { 0 }, @"hello", 0),
+        background("main frame"_s, mainDimPoint),
+        background("child frame"_s, childDimPoint),
+    });
+    auto layer { findControllerFindOverlayLayer(pages.testedWebView()) };
+    ASSERT_TRUE(layer) << "no find overlay container in the main frame's root contents view";
+    EXPECT_TRUE(layer->containerViewIsRightBelowDocumentOverlayRoot);
+    EXPECT_FALSE(layer->containerViewIsUserInteractionEnabled);
+    EXPECT_TRUE(layer->containerViewHidesAccessibilityElements);
+    EXPECT_TRUE(waitUntil(MonotonicTime::now() + matchTimeout, [&] {
+        auto stroke { compositeLayerTree(pages.testedWebView()).meanColorInRect(documentOverlayStrokeRect) };
+        return stroke.green - stroke.red > 150;
+    })) << "the tested web view shows no undimmed document overlay stroke";
+    auto testedStroke { compositeLayerTree(pages.testedWebView()).meanColorInRect(documentOverlayStrokeRect) };
+    auto referenceStroke { compositeLayerTree(pages.referenceWebView()).meanColorInRect(documentOverlayStrokeRect) };
+
+    find.hideFindUI();
+    CGRect pageRect { background("main frame"_s, mainDimPoint).rect };
+    EXPECT_TRUE(waitUntil(MonotonicTime::now() + matchTimeout, [&] {
+        if (!findOverlayLayerStates(pages.testedWebView()).isEmpty())
+            return false;
+        auto tested { compositeLayerTree(pages.testedWebView()).meanColorInRect(pageRect) };
+        return largestChannelDifference(tested, compositeLayerTree(pages.referenceWebView()).meanColorInRect(pageRect)) <= 2 && largestChannelDifference(tested, dimmed(tested)) > 30;
+    })) << "the find overlay stays after the find UI is hidden";
+    auto testedStrokeWithoutFind { compositeLayerTree(pages.testedWebView()).meanColorInRect(documentOverlayStrokeRect) };
+    auto referenceStrokeWithoutFind { compositeLayerTree(pages.referenceWebView()).meanColorInRect(documentOverlayStrokeRect) };
+    EXPECT_GT(testedStrokeWithoutFind.green - testedStrokeWithoutFind.red, 150) << "the sample is not on the document overlay's stroke: " << colorDescription(testedStrokeWithoutFind);
+    EXPECT_LE(largestChannelDifference(testedStroke, testedStrokeWithoutFind), 3) << "the find overlay dims the document overlay: " << colorDescription(testedStroke) << ", without the find " << colorDescription(testedStrokeWithoutFind);
+    // Without site isolation, the find overlay dims only the document overlays installed before the find.
+    auto expectedReferenceStroke { installOrder == DocumentOverlayInstallOrder::BeforeFind ? dimmed(referenceStrokeWithoutFind) : referenceStrokeWithoutFind };
+    EXPECT_LE(largestChannelDifference(referenceStroke, expectedReferenceStroke), 3) << "the reference: " << colorDescription(referenceStroke) << ", without the find " << colorDescription(referenceStrokeWithoutFind);
+}
+
+TEST_P(FindControllerOverlay, DocumentOverlayInstalledAfterFindIsNotDimmed)
+{
+    checkDocumentOverlayWithFindControllerFind(DocumentOverlayInstallOrder::AfterFind);
+}
+
+TEST_P(FindControllerOverlay, DocumentOverlayInstalledBeforeFindIsNotDimmed)
+{
+    checkDocumentOverlayWithFindControllerFind(DocumentOverlayInstallOrder::BeforeFind);
+}
+
+TEST_P(FindControllerOverlay, MouseDownDuringShowOverlayFindClearsHighlightsInEveryFrame)
+{
+    FindTestPage page { FindTestFixtures::mainAndChildFrame("hello"_s, "hello"_s), GetParam(), configurationForLayerTreeComposite(configurationWithFindOverlayInUIProcess(configurationWithInternals())) };
+    RetainPtr webView { page.webView() };
+    EXPECT_EQ(hasOwnProcess(webView, { 0 }), GetParam() == SiteIsolation::On);
+    countMouseEvents(webView, frameInfo(webView, { 0 }));
+    PrivateFindSPITester find { webView };
+    EXPECT_EQ(find.findString(@"hello", safariFindOptions).matchCount, 4u);
+    ASSERT_TRUE(waitForFindControllerFindOverlayToFadeIn(webView)) << "no find overlay container in the main frame's root contents view";
+    EXPECT_EQ(textMatchMarkerCountInFrame(webView, frameInfo(webView, { })), 2u);
+    EXPECT_EQ(textMatchMarkerCountInFrame(webView, frameInfo(webView, { 0 })), 2u);
+
+    clickAt(webView, childDimPoint);
+    ASSERT_TRUE(Util::waitFor([&] {
+        return !textMatchMarkerCountInFrame(webView, frameInfo(webView, { })) && !textMatchMarkerCountInFrame(webView, frameInfo(webView, { 0 }));
+    })) << "TextMatch markers " << textMatchMarkerCountInFrame(webView, frameInfo(webView, { })) << " and " << textMatchMarkerCountInFrame(webView, frameInfo(webView, { 0 })) << " stay after the press";
+    EXPECT_TRUE(Util::waitFor([&] {
+        return findOverlayLayerStates(webView).isEmpty();
+    }));
+    EXPECT_EQ(mouseDownEventCount(webView, frameInfo(webView, { 0 })), 1);
+}
+
+TEST_P(FindControllerOverlay, FindControllerFindDuringFindSessionKeepsItsOwnOverlay)
+{
+    OverlayPage page { FindTestFixtures::mainAndChildFrame("hello"_s, "hello world"_s), GetParam() };
+    RetainPtr webView { page.webView() };
+    EXPECT_EQ(hasOwnProcess(webView, { 0 }), GetParam() == SiteIsolation::On);
+    page.beginFindSessionAndDecorateEveryMatch(@"hello", 4);
+    ASSERT_TRUE(waitForFindOverlayToFadeIn(webView));
+
+    PrivateFindSPITester find { webView };
+    EXPECT_EQ(find.findString(@"hello", safariFindOptions).matchCount, 4u);
+    EXPECT_TRUE(waitForFindControllerFindOverlayToFadeIn(webView)) << "no find overlay container for the find in the main frame's root contents view";
+    EXPECT_EQ(findOverlayLayerStates(webView).size(), 2u);
+
+    find.hideFindUI();
+    EXPECT_TRUE(Util::waitFor([&] {
+        return !findControllerFindOverlayLayer(webView);
+    }));
+    auto layers { findOverlayLayerStates(webView) };
+    ASSERT_EQ(layers.size(), 1u);
+    EXPECT_TRUE(isFramedByLayerForFindOverlay(layers[0]));
+    EXPECT_EQ(layers[0].presentationOpacity, 1);
+    RetainPtr layerForFindOverlay { [webView _layerForFindOverlay] };
+    ASSERT_TRUE(layerForFindOverlay);
+    EXPECT_EQ([layerForFindOverlay opacity], 1);
+    EXPECT_FALSE([layerForFindOverlay animationForKey:@"findOverlayFadeOut"]);
+
+    // FindController::hideFindUI() also removes the find session's TextMatch markers. Matches of another query show whether the
+    // find session's find overlay still draws new match rects.
+    EXPECT_EQ([clearAndDecorateEveryMatch(page.find(), @"world") count], 2u);
+    CGRect childFrameMatchRect { matchRect(webView, { 0 }, @"world", 0) };
+    CGRect mainFrameMatchRect { matchRect(webView, { }, @"hello", 0) };
+    EXPECT_TRUE(expectShowsHolesAndBackground(webView, {
+        holeAround("first child frame match of the second query"_s, CGPointMake(CGRectGetMidX(childFrameMatchRect), CGRectGetMidY(childFrameMatchRect))),
+        background("main frame where its match was"_s, CGPointMake(CGRectGetMidX(mainFrameMatchRect), CGRectGetMidY(mainFrameMatchRect))),
+        background("main frame"_s, mainDimPoint),
+        background("child frame"_s, childDimPoint),
+    }, "the find session's find overlay"_s));
+}
+
+TEST_P(FindControllerOverlay, FindSessionEndKeepsFindControllerOverlay)
+{
+    PagePair pages { FindTestFixtures::mainAndChildFrame("hello"_s, "hello"_s), GetParam() };
+    pages.expectFramesHaveOwnProcessWithSiteIsolation(GetParam(), { { 0 } });
+    pages.captureBeforeFind();
+    PagePairFindTester find { pages };
+    EXPECT_EQ(find.findString(@"hello"), 4u);
+    EXPECT_TRUE(waitForFindControllerFindOverlayToFadeIn(pages.testedWebView())) << "no find overlay container for the find in the main frame's root contents view";
+
+    pages.beginFindSessionAndDecorateEveryMatch(@"hello", 4);
+    ASSERT_TRUE(waitForFindOverlayToFadeIn(pages.testedWebView()));
+    pages.forEachWebView([](TestWKWebView *, FindInteractionTester& find) {
+        find.didEndTextSearchOperation();
+    });
+
+    // The find session's container is removed with the reply that removes WKWebView's layer for the find overlay.
+    EXPECT_TRUE(waitForFindOverlayLayer(pages.testedWebView(), [](const FindOverlayLayerState& layer) {
+        return layer.isInMainFrameContentRoot;
+    }));
+    auto layers { findOverlayLayerStates(pages.testedWebView()) };
+    ASSERT_EQ(layers.size(), 1u);
+    EXPECT_TRUE(layers[0].isInMainFrameContentRoot);
+    EXPECT_EQ(layers[0].opacity, 1);
+    EXPECT_FALSE(layers[0].opacityAnimation);
+    pages.expectMatchesReferenceAfterFind({
+        pages.hole("first child frame match"_s, { 0 }, @"hello", 0),
+        pages.hole("second main frame match"_s, { }, @"hello", 1),
+        background("main frame"_s, mainDimPoint),
+        background("child frame"_s, childDimPoint),
+    });
+}
+
+TEST_P(FindControllerOverlay, CountWithoutOverlayDuringFindSessionClearsMatchRects)
+{
+    OverlayPage page { FindTestFixtures::nestedABA(), GetParam() };
+    RetainPtr webView { page.webView() };
+    ASSERT_EQ(hasOwnProcess(webView, { 0 }), GetParam() == SiteIsolation::On);
+    Vector<uint64_t> rootFrameIDs { frameIdentifier(frameInfo(webView, { })) };
+    if (GetParam() == SiteIsolation::On) {
+        rootFrameIDs.append(frameIdentifier(frameInfo(webView, { 0 })));
+        rootFrameIDs.append(frameIdentifier(frameInfo(webView, { 0, 0 })));
+    }
+    page.beginFindSessionAndDecorateEveryMatch(@"hello", 3);
+    for (auto rootFrameID : rootFrameIDs) {
+        ASSERT_TRUE(Util::waitFor([&] {
+            return !findMatchRects(webView, rootFrameID).isEmpty();
+        })) << "no match rects for root frame " << rootFrameID;
+    }
+
+    PrivateFindSPITester find { webView };
+    EXPECT_EQ(find.countStringMatches(@"hello", _WKFindOptionsCaseInsensitive), 3u);
+    waitUntil(MonotonicTime::now() + matchTimeout, [&] {
+        return std::ranges::all_of(rootFrameIDs, [&](auto rootFrameID) {
+            return findMatchRects(webView, rootFrameID).isEmpty();
+        });
+    });
+    for (auto rootFrameID : rootFrameIDs)
+        EXPECT_EQ(findMatchRects(webView, rootFrameID).size(), 0u) << "root frame " << rootFrameID;
+}
+
+TEST_P(FindControllerOverlay, CloseDuringFadeReleasesOverlay)
+{
+    std::optional<FindTestPage> page;
+    page.emplace(FindTestFixtures::mainAndChildFrame("hello"_s, "hello"_s), GetParam(), configurationForLayerTreeComposite(configurationWithFindOverlayInUIProcess()));
+    EXPECT_EQ(hasOwnProcess(page->webView(), { 0 }), GetParam() == SiteIsolation::On);
+    std::optional<PrivateFindSPITester> find;
+    find.emplace(page->webView());
+    RetainPtr<NSHashTable<CALayer *>> overlayLayers;
+    // The layer reads autorelease objects that hold the find overlay's views, so every read happens in this pool.
+    @autoreleasepool {
+        RetainPtr webView { page->webView() };
+        EXPECT_EQ(find->findString(@"hello", safariFindOptions).matchCount, 4u);
+        ASSERT_TRUE(waitForFindControllerFindOverlayToFadeIn(webView)) << "no find overlay container in the main frame's root contents view";
+        RetainPtr containerView { findControllerFindOverlayContainerView(webView) };
+        ASSERT_TRUE(containerView);
+        find->hideFindUI();
+        EXPECT_TRUE(Util::waitFor([&] {
+            return findOverlayLayerStates(webView).isEmpty();
+        }));
+        EXPECT_FALSE([containerView superview]);
+        containerView = nil;
+
+        EXPECT_EQ(find->findString(@"hello", safariFindOptions).matchCount, 4u);
+        ASSERT_TRUE(waitForFindControllerFindOverlayToFadeIn(webView));
+        [webView _hideFindUI];
+        setFindOverlayContainerSpeed(webView, 0);
+        overlayLayers = findOverlayLayersHeldWeakly(webView);
+        [webView _close];
+        find = std::nullopt;
+        page = std::nullopt;
+    }
+    Util::spinRunLoop();
+    EXPECT_TRUE(Util::waitFor([&] {
+        return !liveLayerCount(overlayLayers);
+    }));
+}
+
+TEST_P(FindControllerOverlayWithSiteIsolation, MainFrameScrollWithoutCommitShowsHolesOfNewlyVisibleMatches)
+{
+    static constexpr unsigned matchCount { 24 };
+    FindTestPage page { pageWithMatchEvery100Points(matchCount), GetParam(), configurationForLayerTreeComposite(configurationWithFindOverlayInUIProcess()) };
+    RetainPtr webView { page.webView() };
+    PrivateFindSPITester find { webView };
+    EXPECT_EQ(find.findString(@"hello", safariFindOptions).matchCount, matchCount);
+    ASSERT_TRUE(waitForFindControllerFindOverlayToFadeIn(webView)) << "no find overlay container in the main frame's root contents view";
+    [webView waitForNextPresentationUpdate];
+
+    CGFloat scrollY { 2 * CGRectGetHeight([webView bounds]) };
+    StoppedProcess stoppedMainFrameProcess { [webView _webProcessIdentifier] };
+    [[webView scrollView] setContentOffset:CGPointMake(0, scrollY)];
+    [CATransaction flush];
+    // Outside the painted tiles, the find overlay is plain dimming, so only the holes show that new tiles were painted.
+    auto newlyVisibleMatch { [scrollY](unsigned index) {
+        return holeAround(makeString("match "_s, index), CGPointMake(30, topOfMatchEvery100Points(index) + 10 - scrollY));
+    } };
+    EXPECT_TRUE(expectShowsHolesAndBackground(webView, { newlyVisibleMatch(12), newlyVisibleMatch(15), background("main frame"_s, mainDimPoint) }, "the tested"_s));
+}
+
+TEST_P(FindControllerOverlay, ShowOverlayFindInstallsNoWebProcessOverlay)
+{
+    static constexpr auto findOptions { static_cast<_WKFindOptions>(_WKFindOptionsCaseInsensitive | _WKFindOptionsWrapAround | _WKFindOptionsDetermineMatchIndex | _WKFindOptionsShowOverlay) };
+    FindTestPage page { FindTestFixtures::mainAndChildFrame("hello"_s, "hello"_s), GetParam(), configurationForLayerTreeComposite(configurationWithFindOverlayInUIProcess(configurationWithInternals())) };
+    RetainPtr webView { page.webView() };
+    EXPECT_EQ(hasOwnProcess(webView, { 0 }), GetParam() == SiteIsolation::On);
+    int mainFrameProcessOverlayCountBefore { pageOverlayCountInProcessOfFrame(webView, { }) };
+    int childFrameProcessOverlayCountBefore { pageOverlayCountInProcessOfFrame(webView, { 0 }) };
+    PrivateFindSPITester find { webView };
+    EXPECT_EQ(find.findString(@"hello", findOptions).matchCount, 4u);
+    EXPECT_TRUE(waitForFindControllerFindOverlayToFadeIn(webView)) << "no find overlay container in the main frame's root contents view";
+    EXPECT_EQ(pageOverlayCountInProcessOfFrame(webView, { }) - mainFrameProcessOverlayCountBefore, 0);
+    EXPECT_EQ(pageOverlayCountInProcessOfFrame(webView, { 0 }) - childFrameProcessOverlayCountBefore, 0);
+
+    EXPECT_EQ(find.findString(@"hello", safariFindOptions).matchIndex, 1);
+    EXPECT_EQ(find.findString(@"hello", safariFindOptions).matchIndex, 2);
+    EXPECT_TRUE(Util::waitFor([&] {
+        return findControllerTextIndicatorLayerCount(webView) == 1;
+    })) << "no find indicator in the find overlay";
+    EXPECT_EQ(pageOverlayCountInProcessOfFrame(webView, { }) - mainFrameProcessOverlayCountBefore, 0);
+    EXPECT_EQ(pageOverlayCountInProcessOfFrame(webView, { 0 }) - childFrameProcessOverlayCountBefore, 0);
+}
+
+TEST_P(FindControllerOverlayWithSiteIsolation, SmallDocumentIsTiledUnderMagnification2MatchesWebProcessPainter)
+{
+    PagePair pages { FindTestFixtures::singleFrame(FindTestFixtures::smallDocumentMarkup(1000, 700)), GetParam(), { .deviceScale = 2, .acceleratedDrawing = false } };
+    pages.forEachWebView([](TestWKWebView *webView, FindInteractionTester&) {
+        zoomAtTopLeft(webView, 2);
+    });
+    pages.captureBeforeFind();
+    PagePairFindTester find { pages };
+    EXPECT_EQ(find.findString(@"hello", overlayFindOptions), 48u);
+    pages.expectRegionMatchesReferenceAfterFind(CGRectMake(100, 180, 400, 290), 2, {
+        pages.hole("second match"_s, { }, @"hello", 1),
+        pages.hole("first match of the third line"_s, { }, @"hello", 4),
+        background("page"_s, mainDimPoint),
+    });
+}
+
+TEST_P(FindControllerOverlay, FindIndicatorDrawsAboveDocumentOverlayAsWithoutSiteIsolation)
+{
+    for (auto installOrder : { DocumentOverlayInstallOrder::BeforeFind, DocumentOverlayInstallOrder::AfterFind }) {
+        SCOPED_TRACE(installOrder == DocumentOverlayInstallOrder::BeforeFind ? "document overlay installed before the find" : "document overlay installed after the find");
+        PagePair pages { FindTestFixtures::mainAndChildFrame("hello"_s, "nothing"_s), GetParam(), { .withInternals = true } };
+        pages.expectFramesHaveOwnProcessWithSiteIsolation(GetParam(), { { 0 } });
+        if (installOrder == DocumentOverlayInstallOrder::BeforeFind)
+            pages.installMockDocumentOverlay();
+        pages.captureBeforeFind();
+        PagePairFindTester find { pages };
+        EXPECT_EQ(find.findString(@"hello"), 2u);
+        // The second find selects the main frame's second match. The document overlay's stroke crosses that match.
+        EXPECT_EQ(find.findString(@"hello"), 2u);
+        if (installOrder == DocumentOverlayInstallOrder::AfterFind)
+            pages.installMockDocumentOverlay();
+
+        auto samples { oneLineHighlightSamples(pages.referenceWebView(), { }, @"hello", 1) };
+        // The corner of the highlight shows the find overlays under the highlight.
+        EXPECT_TRUE(samples.removeFirstMatching([](auto& sample) {
+            return sample.description == "top left corner of the highlight"_s;
+        }));
+        CGRect match { matchRect(pages.referenceWebView(), { }, @"hello", 1) };
+        samples.append({ "text of the highlighted match under the document overlay's stroke"_s, CGRectMake(42, CGRectGetMinY(match) + 2, 16, CGRectGetHeight(match) - 4) });
+        pages.expectHighlightSamplesMatchReference(samples);
+        auto layer { findControllerFindOverlayLayer(pages.testedWebView()) };
+        ASSERT_TRUE(layer) << "no find overlay container in the main frame's root contents view";
+        EXPECT_EQ(layer->textIndicatorLayerCount, 1u);
+        EXPECT_TRUE(layer->textIndicatorIsInLastSubviewOfMainFrameContentRoot);
+        if (HasFailure())
+            return;
+    }
+}
+
+TEST_P(FindControllerOverlay, ShowOverlayFindIndicatorMovesBetweenProcessesAsWithoutSiteIsolation)
+{
+    PagePair pages { FindTestFixtures::wrappedMatchInMainAndChildFrame(), GetParam() };
+    pages.expectFramesHaveOwnProcessWithSiteIsolation(GetParam(), { { 0 } });
+    pages.captureBeforeFind();
+    auto mainFrameMatch { pages.hole("main frame match"_s, { }, @"matching", 0) };
+    auto childFrameWrappedMatch { pages.hole("child frame match that wraps"_s, { 0 }, @"matching", 0) };
+    auto childFrameOneLineMatch { pages.hole("child frame match on one line"_s, { 0 }, @"matching", 1) };
+    struct Step {
+        ASCIILiteral description;
+        Vector<HighlightSample> findIndicatorSamples;
+        Vector<Sample> otherMatches;
+    };
+    Vector<Step> steps {
+        { "main frame match"_s, wrappedMatchHighlightSamples(pages.referenceWebView(), { }), { childFrameWrappedMatch, childFrameOneLineMatch } },
+        { "child frame match that wraps"_s, wrappedMatchHighlightSamples(pages.referenceWebView(), { 0 }), { mainFrameMatch, childFrameOneLineMatch } },
+        { "child frame match on one line"_s, oneLineHighlightSamples(pages.referenceWebView(), { 0 }, @"matching text", 1), { mainFrameMatch, childFrameWrappedMatch } },
+        { "main frame match after the find wraps"_s, wrappedMatchHighlightSamples(pages.referenceWebView(), { }), { childFrameWrappedMatch, childFrameOneLineMatch } },
+    };
+    PagePairFindTester find { pages };
+    for (auto& step : steps) {
+        SCOPED_TRACE(step.description.characters());
+        EXPECT_EQ(find.findString(@"matching text"), 3u);
+        auto samples { step.otherMatches };
+        samples.appendList({ background("main frame"_s, mainDimPoint), background("child frame"_s, childDimPoint) });
+        pages.expectMatchesReferenceAfterFind(samples);
+        pages.expectHighlightSamplesMatchReference(step.findIndicatorSamples, String { step.description });
+        if (HasFailure())
+            return;
+    }
+}
+
+// A find without _WKFindOptionsShowOverlay hides the find overlay without dismissing the find.
+TEST_P(FindControllerOverlay, HidingFindOverlayRemovesFindIndicatorBeforeFadeEnds)
+{
+    static constexpr auto findIndicatorWithoutOverlayOptions { static_cast<_WKFindOptions>(_WKFindOptionsCaseInsensitive | _WKFindOptionsShowFindIndicator) };
+    FindTestPage page { FindTestFixtures::mainAndChildFrame("nothing"_s, "hello"_s), GetParam(), configurationForLayerTreeComposite(configurationWithFindOverlayInUIProcess()) };
+    RetainPtr webView { page.webView() };
+    EXPECT_EQ(hasOwnProcess(webView, { 0 }), GetParam() == SiteIsolation::On);
+    PrivateFindSPITester find { webView };
+    EXPECT_EQ(find.findString(@"hello", safariFindOptions).matchCount, 2u);
+    ASSERT_TRUE(waitForFindControllerFindOverlayToFadeIn(webView));
+    ASSERT_TRUE(Util::waitFor([&] {
+        return findControllerTextIndicatorLayerCount(webView) == 1;
+    })) << "no find indicator in the find overlay";
+
+    // While the process of the match is stopped, only the UI process can remove the find indicator.
+    {
+        StoppedProcess stoppedProcess { processIdentifier(webView, { 0 }) };
+        [webView _findString:@"hello" options:findIndicatorWithoutOverlayOptions maxCount:1000];
+        setFindOverlayContainerSpeed(webView, 0);
+        auto layer { findControllerFindOverlayLayer(webView) };
+        EXPECT_TRUE(layer) << "the find overlay left before its fade out";
+        if (layer) {
+            EXPECT_TRUE(layer->opacityAnimation);
+            EXPECT_EQ(layer->textIndicatorLayerCount, 0u);
+        }
+        setFindOverlayContainerSpeed(webView, 1);
+    }
+    EXPECT_TRUE(Util::waitFor([&] {
+        return !findControllerFindOverlayLayer(webView);
+    }));
+}
+
+TEST_P(FindControllerOverlay, FindControllerDismissDoesNotClearFindSessionHighlightedMatch)
+{
+    OverlayPage page { FindTestFixtures::mainAndChildFrame("hello"_s, "hello"_s), GetParam() };
+    RetainPtr webView { page.webView() };
+    ASSERT_EQ(hasOwnProcess(webView, { 0 }), GetParam() == SiteIsolation::On);
+    page.beginFindSessionAndHighlightMatch(@"hello", 4, 2);
+    CGRect highlightedMatch { matchRect(webView, { 0 }, @"hello", 0) };
+    ASSERT_TRUE(waitForFindOverlayToFadeIn(webView));
+    ASSERT_TRUE(Util::waitFor([&] {
+        return textIndicatorRectContainsCenterOf(webView, highlightedMatch);
+    })) << "no highlighted match in the find session's find overlay";
+
+    PrivateFindSPITester find { webView };
+    EXPECT_EQ(find.findString(@"hello", safariFindOptions).matchCount, 4u);
+    EXPECT_TRUE(waitForFindControllerFindOverlayToFadeIn(webView));
+    [webView waitForNextPresentationUpdate];
+    auto samples { oneLineHighlightSamples(webView, { 0 }, @"hello") };
+    // The corner of the highlight shows the find overlays under the highlight.
+    EXPECT_TRUE(samples.removeFirstMatching([](auto& sample) {
+        return sample.description == "top left corner of the highlight"_s;
+    }));
+    auto before { compositeLayerTree(webView) };
+
+    // FindController::hideFindUI() also removes the find session's TextMatch markers, so read the find session's find overlay
+    // while the process of the highlighted match cannot commit.
+    StoppedProcess stoppedProcess { processIdentifier(webView, { 0 }) };
+    [webView _hideFindUI];
+    EXPECT_TRUE(textIndicatorRectContainsCenterOf(webView, highlightedMatch));
+    EXPECT_TRUE(Util::waitFor([&] {
+        return !findControllerFindOverlayLayer(webView);
+    }));
+    EXPECT_EQ(textIndicatorLayerCount(webView), 1u);
+    auto after { compositeLayerTree(webView) };
+    for (auto& sample : samples) {
+        auto color { after.meanColorInRect(sample.rect) };
+        auto colorBefore { before.meanColorInRect(sample.rect) };
+        EXPECT_LE(largestChannelDifference(color, colorBefore), 3) << sample.description << " at " << rectDescription(sample.rect) << ": " << colorDescription(color) << ", before the dismissal " << colorDescription(colorBefore);
+    }
+}
+
+TEST_P(FindControllerOverlay, MouseDownOvertakenByNewerRequestHidesFindIndicatorShownWithOverlay)
+{
+    FindTestPage page { FindTestFixtures::mainAndChildFrame("nothing"_s, "hello"_s), GetParam(), configurationForLayerTreeComposite(configurationWithFindOverlayInUIProcess(configurationWithInternals())) };
+    RetainPtr webView { page.webView() };
+    RetainPtr childFrame { frameInfo(webView, { 0 }) };
+    bool childFrameHasOwnProcess { hasOwnProcess(webView, { 0 }) };
+    EXPECT_EQ(childFrameHasOwnProcess, GetParam() == SiteIsolation::On);
+    int childFrameProcessOverlayCountBefore { pageOverlayCountInProcessOfFrame(webView, { 0 }) };
+    PrivateFindSPITester find { webView };
+    EXPECT_EQ(find.findString(@"hello", safariFindOptions).matchCount, 2u);
+    ASSERT_TRUE(waitForFindControllerFindOverlayToFadeIn(webView));
+    ASSERT_TRUE(Util::waitFor([&] {
+        return findControllerTextIndicatorLayerCount(webView) == 1;
+    })) << "no find indicator in the find overlay";
+
+    // WebPageProxy sends a mouse event only after the web process handles the previous one, so the move goes first.
+    MouseEventTestHarness mouse { webView };
+    mouse.mouseMove(mainDimPoint.x, mainDimPoint.y);
+    [webView waitForPendingMouseEvents];
+
+    // Reading the frame tree needs every process, so the process identifiers are read before any process stops.
+    pid_t mainFrameProcessIdentifier { processIdentifier(webView, { }) };
+    {
+        std::optional<StoppedProcess> stoppedChildFrame;
+        if (childFrameHasOwnProcess)
+            stoppedChildFrame.emplace([childFrame _processIdentifier]);
+        StoppedProcess stoppedMainFrame { mainFrameProcessIdentifier };
+        mouse.mouseDown();
+        mouse.mouseUp();
+        [webView _countStringMatches:@"hello" options:countFindOptions maxCount:1000];
+    }
+    [webView waitForPendingMouseEvents];
+    [webView objectByEvaluatingJavaScript:@"true" inFrame:childFrame];
+    [webView waitForNextPresentationUpdate];
+
+    EXPECT_EQ(pageOverlayCountInProcessOfFrame(webView, { 0 }) - childFrameProcessOverlayCountBefore, 0);
+    EXPECT_EQ(findControllerTextIndicatorLayerCount(webView), 0u);
+    auto layer { findControllerFindOverlayLayer(webView) };
+    ASSERT_TRUE(layer) << "the press ended the newer request";
+    EXPECT_EQ(layer->opacity, 1);
+    EXPECT_FALSE(layer->opacityAnimation);
+    EXPECT_EQ(textMatchMarkerCountInFrame(webView, childFrame), 2u);
+
+    // A new TextIndicator of the hidden find indicator would reach the find overlay with the child frame's new match rects.
+    uint64_t rootFrameOfMatchID { frameIdentifier(frameInfo(webView, childFrameHasOwnProcess ? Vector<unsigned> { 0 } : Vector<unsigned> { })) };
+    unsigned receivedCountBefore { receivedFindOverlayDataCount(webView, rootFrameOfMatchID) };
+    [webView objectByEvaluatingJavaScript:@"document.querySelectorAll('p').forEach(p => p.style.letterSpacing = '2px')" inFrame:childFrame];
+    EXPECT_TRUE(Util::waitFor([&] {
+        return receivedFindOverlayDataCount(webView, rootFrameOfMatchID) > receivedCountBefore;
+    })) << "no layer tree commit with the child frame's new match rects";
+    [webView waitForNextPresentationUpdate];
+    EXPECT_EQ(findControllerTextIndicatorLayerCount(webView), 0u) << "the hidden find indicator came back";
+}
+
+// The main frame's process handles the dismissal and the new find before its next layer tree commit, so the new find indicator
+// equals the find indicator sent before the dismissal.
+TEST_P(FindControllerOverlayWithSiteIsolation, FindAfterHideFindUIShowsFindIndicatorAgain)
+{
+    FindTestPage page { FindTestFixtures::singleFrame(makeString(FindTestFixtures::matchStyle, "<p style='left: 20px; top: 20px'>hello</p>"_s)), GetParam(), configurationForLayerTreeComposite(configurationWithFindOverlayInUIProcess()) };
+    RetainPtr webView { page.webView() };
+    PrivateFindSPITester find { webView };
+    EXPECT_EQ(find.findString(@"hello", safariFindOptions).matchCount, 1u);
+    ASSERT_TRUE(Util::waitFor([&] {
+        return findControllerTextIndicatorLayerCount(webView) == 1;
+    })) << "no find indicator in the find overlay";
+
+    {
+        StoppedProcess stoppedMainFrame { processIdentifier(webView, { }) };
+        [webView _hideFindUI];
+        [webView _findString:@"hello" options:safariFindOptions maxCount:1000];
+    }
+    EXPECT_TRUE(waitForFindControllerFindOverlayToFadeIn(webView));
+    EXPECT_TRUE(Util::waitFor([&] {
+        return findControllerTextIndicatorLayerCount(webView) == 1;
+    })) << "the find indicator did not come back";
 }
 
 } // namespace TestWebKitAPI

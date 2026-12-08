@@ -501,8 +501,43 @@ struct FindOverlayLayerTreeInputs {
     bool didKeepOnlyNearestMatchRects { false };
 };
 
+// The rects are in container units so that the corner radius does not scale with a CSS transform on the frame.
+struct FindOverlayTextIndicatorKey {
+    WTF_MAKE_STRUCT_TZONE_ALLOCATED(FindOverlayTextIndicatorKey);
+
+    FrameIdentifier rootFrameID;
+    RefPtr<NativeImage> contentImage;
+    Vector<FloatRect> textRects;
+    FloatSize size;
+    FloatRect paintedRect;
+    FloatSize textBoundingRectOffset;
+    IntSize surfaceSize;
+    double scale { 1 };
+
+    bool operator==(const FindOverlayTextIndicatorKey&) const = default;
+};
+
+struct FindOverlayTextIndicatorPlacement {
+    WTF_MAKE_STRUCT_TZONE_ALLOCATED(FindOverlayTextIndicatorPlacement);
+
+    FloatRect clipRect;
+    FloatRect layerFrame;
+    FindOverlayTextIndicatorKey key;
+    bool isVisible { false };
+};
+
+struct FindOverlayMappedTextIndicator {
+    FrameIdentifier rootFrameID;
+    FloatRect textBoundingRect;
+    FloatRect clipRect;
+    Vector<FloatRect> textRects;
+    RefPtr<NativeImage> contentImage;
+};
+
 WTF_MAKE_STRUCT_TZONE_ALLOCATED_IMPL(FindOverlayTiles);
 WTF_MAKE_STRUCT_TZONE_ALLOCATED_IMPL(FindOverlayLayerTreeInputs);
+WTF_MAKE_STRUCT_TZONE_ALLOCATED_IMPL(FindOverlayTextIndicatorKey);
+WTF_MAKE_STRUCT_TZONE_ALLOCATED_IMPL(FindOverlayTextIndicatorPlacement);
 
 static bool hasSameTilesAndHoles(const FindOverlayLayerTreeInputs& previous, const FindOverlayLayerTreeInputs& inputs)
 {
@@ -527,6 +562,8 @@ RemoteLayerTreeFindOverlay::~RemoteLayerTreeFindOverlay()
     callFadeInHandler();
     if (m_tiles)
         m_tiles->tiledLayer = nullptr;
+    m_textIndicatorLayer = nullptr;
+    m_textIndicatorClipLayer = nullptr;
     if (RefPtr heldTilePaints = std::exchange(m_heldTilePaints, nullptr))
         heldTilePaints->release();
     for (auto& completionHandler : std::exchange(m_statisticsCompletionHandlers, { }))
@@ -543,6 +580,15 @@ RetainPtr<CALayer> RemoteLayerTreeFindOverlay::rootContentsLayer() const
     if (!node || node->remoteContextHostingIdentifier())
         return nullptr;
     return node->layer();
+}
+
+bool RemoteLayerTreeFindOverlay::anotherFindOverlayIsShown() const
+{
+    bool isShown { false };
+    protect(m_drawingArea)->forEachFindOverlay([this, &isShown](auto& findOverlay) {
+        isShown |= &findOverlay != this && findOverlay.m_isShown;
+    });
+    return isShown;
 }
 
 void RemoteLayerTreeFindOverlay::ensureContainerLayer()
@@ -564,7 +610,7 @@ bool RemoteLayerTreeFindOverlay::attachContainerLayer(CALayer *rootContentsLayer
 {
     Ref drawingArea { m_drawingArea };
     RetainPtr documentOverlayRootLayer { drawingArea->remoteLayerTreeHost().layerForID(m_documentOverlayRootLayerID.asOptional()) };
-    return drawingArea->attachFindOverlayContainerLayer(m_containerLayer, rootContentsLayer, documentOverlayRootLayer);
+    return drawingArea->attachFindOverlayContainerLayer(m_ownerType, m_containerLayer, rootContentsLayer, documentOverlayRootLayer);
 }
 
 void RemoteLayerTreeFindOverlay::setRootContentsLayerID(std::optional<PlatformLayerIdentifier> layerID, std::optional<PlatformLayerIdentifier> documentOverlayRootLayerID)
@@ -615,14 +661,26 @@ void RemoteLayerTreeFindOverlay::reset()
 
     [m_containerLayer removeAnimationForKey:fadeAnimationKey];
     [m_containerLayer setOpacity:0];
-    protect(m_drawingArea)->detachFindOverlayContainerLayer(m_containerLayer);
+    protect(m_drawingArea)->detachFindOverlayContainerLayer(m_ownerType, m_containerLayer);
     removeTiles();
+    removeTextIndicator();
 }
 
 void RemoteLayerTreeFindOverlay::matchRectsDidChange(FrameIdentifier rootFrameID)
 {
     if (!m_isShown)
         m_rootsThatSentMatchRectsSinceHide.add(rootFrameID);
+}
+
+// Also stored while the find overlay is hidden so that the next show of the find overlay draws the text indicator.
+void RemoteLayerTreeFindOverlay::textIndicatorDidChange(FrameIdentifier rootFrameID, ProcessIdentifier processIdentifier, RemoteLayerTreeTransaction::FindOverlayTextIndicator&& textIndicator)
+{
+    ++m_statistics.receivedTextIndicatorCount;
+    m_textIndicators.removeAllMatching([&](auto& storedTextIndicator) {
+        return storedTextIndicator.rootFrameID == rootFrameID || rootFrameIsGoneOrInAnotherProcess(storedTextIndicator);
+    });
+    if (!textIndicator.textRectsInBoundingRectCoordinates.isEmpty())
+        m_textIndicators.append({ rootFrameID, processIdentifier, WTF::move(textIndicator) });
 }
 
 void RemoteLayerTreeFindOverlay::show(CompletionHandler<void()>&& fadeInHandler)
@@ -661,6 +719,9 @@ void RemoteLayerTreeFindOverlay::hide()
         return;
 
     m_isShown = false;
+    // The find indicator disappears at once while the find overlay fades out.
+    if (m_ownerType == FindOverlayOwnerType::FindController)
+        removeTextIndicator();
     animateOpacity(0);
 }
 
@@ -737,15 +798,21 @@ void RemoteLayerTreeFindOverlay::fadeOutDidFinish()
     if (m_isShown || !std::exchange(m_hasPendingFadeOut, false))
         return;
 
-    protect(m_drawingArea)->detachFindOverlayContainerLayer(m_containerLayer);
+    protect(m_drawingArea)->detachFindOverlayContainerLayer(m_ownerType, m_containerLayer);
     removeTiles();
+    // hide() removed FindController's find indicator, so a find indicator received since then is for the next find.
+    if (m_ownerType == FindOverlayOwnerType::WebFoundTextRangeController)
+        removeTextIndicator();
     updateDimmingLayers();
 
     // A busy process may not have handled the request that hid the overlay, so clear the rects stored before that request.
-    RefPtr page { m_drawingArea->page() };
-    for (RefPtr frame = page ? page->mainFrame() : nullptr; frame; frame = frame->traverseNext().frame) {
-        if (!m_rootsThatSentMatchRectsSinceHide.contains(frame->frameID()))
-            frame->clearFindOverlayData();
+    // Another find overlay of the page may still draw those rects, so the rects stay while that overlay is shown.
+    if (!anotherFindOverlayIsShown()) {
+        RefPtr page { m_drawingArea->page() };
+        for (RefPtr frame = page ? page->mainFrame() : nullptr; frame; frame = frame->traverseNext().frame) {
+            if (!m_rootsThatSentMatchRectsSinceHide.contains(frame->frameID()))
+                frame->clearFindOverlayData();
+        }
     }
     m_rootsThatSentMatchRectsSinceHide.clear();
 }
@@ -799,6 +866,15 @@ void RemoteLayerTreeFindOverlay::statisticsForTesting(CompletionHandler<void(Sta
         statistics.paintedTiles += tileStatistics.tilesWithContents;
         statistics.backingBytes += tileStatistics.contentsBytes;
     }
+    if (RefPtr textIndicatorLayer = m_textIndicatorLayer) {
+        auto tileStatistics { protect(textIndicatorLayer->tiledBacking())->tilePaintingStatisticsForTesting() };
+        statistics.textIndicatorPaintCount += tileStatistics.paintCount;
+        statistics.backingBytes += tileStatistics.contentsBytes;
+    }
+    for (CALayer *layer in [m_containerLayer sublayers]) {
+        if ([[layer name] hasSuffix:@"Find overlay text indicator clip"])
+            ++statistics.textIndicatorLayers;
+    }
     completionHandler(WTF::move(statistics));
 }
 
@@ -807,9 +883,19 @@ Vector<FloatRect> RemoteLayerTreeFindOverlay::holeRectsForTesting() const
     return m_tiles ? m_tiles->holeRects : Vector<FloatRect> { };
 }
 
+std::optional<FloatRect> RemoteLayerTreeFindOverlay::textIndicatorRectForTesting() const
+{
+    if (!m_textIndicatorPlacement || !m_textIndicatorClipLayer || ![protect(m_textIndicatorClipLayer)->platformLayer() superlayer])
+        return std::nullopt;
+    return m_textIndicatorPlacement->layerFrame;
+}
+
 bool RemoteLayerTreeFindOverlay::isIdleForTesting() const
 {
     if (m_hasScheduledUpdate || m_hasScheduledLayerFlush)
+        return false;
+    // HeldTilePaints never holds the text indicator's paints.
+    if (RefPtr textIndicatorLayer = m_textIndicatorLayer; textIndicatorLayer && protect(textIndicatorLayer->tiledBacking())->tilePaintingStatisticsForTesting().paintsInFlight)
         return false;
 
     RefPtr tiledLayer { m_tiles ? m_tiles->tiledLayer : nullptr };
@@ -820,6 +906,8 @@ bool RemoteLayerTreeFindOverlay::isIdleForTesting() const
         return tileStatistics.paintsInFlight == (m_heldTilePaints ? m_heldTilePaints->heldPaintCount() : 0);
     if (!m_isShown)
         return true;
+    if (!textIndicatorIsPainted() && !protect(m_drawingArea)->isChangingPageScale())
+        return false;
     return !tileStatistics.tilesWaitingForPaint && !tileStatistics.tilesReadyToShow && !tileStatistics.hasPendingGridSwap;
 }
 
@@ -845,6 +933,8 @@ bool RemoteLayerTreeFindOverlay::visibleTilesArePainted() const
 {
     if (!m_tiles || !m_tiles->tiledLayer || m_hasScheduledUpdate || m_hasScheduledLayerFlush)
         return false;
+    if (m_textIndicatorPlacement && m_textIndicatorPlacement->isVisible && !textIndicatorIsPainted())
+        return false;
     RefPtr mainTiledLayer { m_tiles->tiledLayer };
     return !protect(mainTiledLayer->tiledBacking())->hasVisibleTilesWaitingForPaint();
 }
@@ -861,7 +951,9 @@ void RemoteLayerTreeFindOverlay::callFadeInHandler()
     if (!m_fadeInHandler)
         return;
 
-    m_statistics.visibleTilesWerePaintedAtFadeIn = visibleTilesArePainted();
+    RefPtr mainTiledLayer { m_tiles ? m_tiles->tiledLayer : nullptr };
+    m_statistics.visibleTilesWerePaintedAtFadeIn = mainTiledLayer && !protect(mainTiledLayer->tiledBacking())->hasVisibleTilesWaitingForPaint();
+    m_statistics.textIndicatorWasPaintedAtFadeIn = m_textIndicatorPlacement && textIndicatorIsPainted();
     [m_containerLayer setOpacity:1];
     std::exchange(m_fadeInHandler, { })();
 }
@@ -924,6 +1016,7 @@ void RemoteLayerTreeFindOverlay::updateFromLayerTree()
 
     FindOverlayLayerTreeInputs inputs { .containerBounds = [m_containerLayer bounds], .deviceScale = page->deviceScaleFactor() };
     double pageScale { 1 };
+    std::optional<FindOverlayMappedTextIndicator> mappedTextIndicator;
     {
         // Pre-commit handlers run before CA takes its transaction lock, so taking the scrolling tree lock here matches the scrolling thread's lock order.
         Locker locker { scrollingCoordinator->scrollingTreeLock() };
@@ -944,6 +1037,7 @@ void RemoteLayerTreeFindOverlay::updateFromLayerTree()
             inputs.visibleRect.intersect(FloatRect { [containerLayer convertRect:*exposedRect fromLayer:rootLayer] });
 
         inputs.roots = collectRootGeometry(rootContentsLayer, inputs.visibleRect);
+        mappedTextIndicator = mapTextIndicator(inputs, rootContentsLayer);
     }
 
     // The tiles stretch with the page while the page scale changes.
@@ -961,10 +1055,13 @@ void RemoteLayerTreeFindOverlay::updateFromLayerTree()
     bool scaleDidChange { m_deviceScale != deviceScale || m_pageScale != tilePageScale };
     m_deviceScale = deviceScale;
     m_pageScale = tilePageScale;
-    if (scaleDidChange && m_tiles) {
-        if (RefPtr tiledLayer = m_tiles->tiledLayer)
+    if (scaleDidChange) {
+        if (RefPtr tiledLayer = m_tiles ? m_tiles->tiledLayer : nullptr)
             tiledLayer->noteDeviceOrPageScaleFactorChangedIncludingDescendants();
+        if (RefPtr textIndicatorClipLayer = m_textIndicatorClipLayer)
+            textIndicatorClipLayer->noteDeviceOrPageScaleFactorChangedIncludingDescendants();
     }
+    updateTextIndicatorPlacement(WTF::move(mappedTextIndicator), inputs.paintRectGrid.scale, visibleRect);
 
     if (m_tiles && m_lastUpdateInputs && hasSameTilesAndHoles(*m_lastUpdateInputs, inputs))
         ++m_statistics.skippedUpdates;
@@ -976,6 +1073,7 @@ void RemoteLayerTreeFindOverlay::updateFromLayerTree()
 
     RefPtr mainTiledLayer { m_tiles->tiledLayer };
     mainTiledLayer->setTileCoverage(tileCoverage(tileCoverageDirections(FloatRect { { }, mainTiledLayer->size() }, visibleRect)));
+    updateTextIndicatorLayer();
     m_lastVisibleRect = visibleRect;
     flushLayers(visibleRect);
     updateDimmingLayers();
@@ -989,7 +1087,6 @@ Vector<FindOverlayRootGeometry> RemoteLayerTreeFindOverlay::collectRootGeometry(
         return { };
 
     auto& host { drawingArea->remoteLayerTreeHost() };
-    RetainPtr containerLayer { m_containerLayer };
     Vector<FindOverlayRootGeometry> roots;
     for (RefPtr frame = page->mainFrame(); frame; frame = frame->traverseNext().frame) {
         auto& findOverlayData { frame->findOverlayData() };
@@ -1000,32 +1097,40 @@ Vector<FindOverlayRootGeometry> RemoteLayerTreeFindOverlay::collectRootGeometry(
         if (!layer)
             continue;
 
-        // Clip the holes of roots other than the main frame to draw the same pixels as the web process painter.
-        FindOverlayRootGeometry root { .frameID = frame->frameID(), .generation = frame->findOverlayDataGeneration(), .isMainFrameRoot = layer == rootContentsLayer };
-        if (!root.isMainFrameRoot) {
-            root.clipRect = visibleRect;
-            RetainPtr ancestor { layer };
-            for (; ancestor && ancestor != rootContentsLayer; ancestor = [ancestor superlayer]) {
-                if (![ancestor masksToBounds])
-                    continue;
-                root.clipRect->intersect([containerLayer convertRect:[ancestor bounds] fromLayer:ancestor]);
-                ++m_layerQueriesUnderLock;
-            }
-            if (!ancestor)
-                continue;
-        }
-
-        root.transformToContainer = affineTransformToContainer(layer, rootContentsLayer, containerLayer);
-        m_layerQueriesUnderLock += 3;
-        if (!root.transformToContainer) {
-            root.rectsMappedUnderLock = findOverlayData->matchRects.map([&](auto& rect) -> FloatRect {
-                return [containerLayer convertRect:rect fromLayer:layer];
-            });
-            m_layerQueriesUnderLock += findOverlayData->matchRects.size();
-        }
-        roots.append(WTF::move(root));
+        if (auto root = snapshotRoot(*frame, layer, rootContentsLayer, visibleRect))
+            roots.append(WTF::move(*root));
     }
     return roots;
+}
+
+std::optional<FindOverlayRootGeometry> RemoteLayerTreeFindOverlay::snapshotRoot(WebFrameProxy& frame, CALayer *layer, CALayer *rootContentsLayer, const FloatRect& visibleRect) const
+{
+    RetainPtr containerLayer { m_containerLayer };
+    // Clip the holes of roots other than the main frame to draw the same pixels as the web process painter.
+    FindOverlayRootGeometry root { .frameID = frame.frameID(), .generation = frame.findOverlayDataGeneration(), .isMainFrameRoot = layer == rootContentsLayer };
+    if (!root.isMainFrameRoot) {
+        root.clipRect = visibleRect;
+        RetainPtr ancestor { layer };
+        for (; ancestor && ancestor != rootContentsLayer; ancestor = [ancestor superlayer]) {
+            if (![ancestor masksToBounds])
+                continue;
+            root.clipRect->intersect([containerLayer convertRect:[ancestor bounds] fromLayer:ancestor]);
+            ++m_layerQueriesUnderLock;
+        }
+        if (!ancestor)
+            return std::nullopt;
+    }
+
+    root.transformToContainer = affineTransformToContainer(layer, rootContentsLayer, containerLayer);
+    m_layerQueriesUnderLock += 3;
+    auto& findOverlayData { frame.findOverlayData() };
+    if (!root.transformToContainer && findOverlayData) {
+        root.rectsMappedUnderLock = findOverlayData->matchRects.map([&](auto& rect) -> FloatRect {
+            return [containerLayer convertRect:rect fromLayer:layer];
+        });
+        m_layerQueriesUnderLock += findOverlayData->matchRects.size();
+    }
+    return root;
 }
 
 Vector<FloatRect> RemoteLayerTreeFindOverlay::mapMatchRects(FindOverlayLayerTreeInputs& inputs, const FloatRect& matchSearchRect) const
@@ -1214,6 +1319,16 @@ std::optional<IntSize> RemoteLayerTreeFindOverlay::customTileSize(const TiledBac
 
 TilePainter RemoteLayerTreeFindOverlay::createTilePainter(const TiledBacking& tiledBacking, const FloatRect& tileRect)
 {
+    if (m_textIndicatorLayer && protect(m_textIndicatorLayer)->tiledBacking() == &tiledBacking) {
+        if (!m_textIndicatorLayerKey || !m_textIndicatorLayerKey->contentImage)
+            return { };
+        auto& key { *m_textIndicatorLayerKey };
+        return [textRects = key.textRects, size = key.size, textBoundingRectOffset = key.textBoundingRectOffset, contentImage = key.contentImage](GraphicsContext& context) {
+            context.translate(textBoundingRectOffset);
+            paintFindOverlayTextIndicator(context, { { }, size }, textRects, *contentImage);
+        };
+    }
+
     if (!m_tiles || !m_tiles->tiledLayer || protect(m_tiles->tiledLayer)->tiledBacking() != &tiledBacking)
         return { };
 
@@ -1329,6 +1444,8 @@ void RemoteLayerTreeFindOverlay::flushLayers(const FloatRect& visibleRect)
     SetForScope isFlushingLayers { m_isFlushingLayers, true };
     if (m_tiles && m_tiles->tiledLayer)
         protect(m_tiles->tiledLayer)->flushCompositingState(visibleRect);
+    if (RefPtr textIndicatorClipLayer = m_textIndicatorClipLayer)
+        textIndicatorClipLayer->flushCompositingState(visibleRect);
 }
 
 // A hidden view can still show its page content, so the tiles stay in the window until the content is hidden too.
@@ -1343,6 +1460,8 @@ void RemoteLayerTreeFindOverlay::updateIsInWindow()
 {
     if (RefPtr tiledLayer = m_tiles ? m_tiles->tiledLayer : nullptr)
         tiledLayer->setIsInWindow(isInWindow());
+    if (RefPtr textIndicatorLayer = m_textIndicatorLayer)
+        textIndicatorLayer->setIsInWindow(isInWindow());
 }
 
 void RemoteLayerTreeFindOverlay::setHoldsTilePaintsForTesting(bool holdsTilePaints)
@@ -1354,6 +1473,192 @@ void RemoteLayerTreeFindOverlay::setHoldsTilePaintsForTesting(bool holdsTilePain
     }
     if (RefPtr heldTilePaints = std::exchange(m_heldTilePaints, nullptr))
         heldTilePaints->release();
+}
+
+bool RemoteLayerTreeFindOverlay::rootFrameIsGoneOrInAnotherProcess(const StoredTextIndicator& storedTextIndicator)
+{
+    RefPtr rootFrame { WebFrameProxy::webFrame(storedTextIndicator.rootFrameID) };
+    return !rootFrame || rootFrame->process().coreProcessIdentifier() != storedTextIndicator.processIdentifier;
+}
+
+// The text indicator is drawn even when its root frame has no match rects.
+std::optional<FindOverlayMappedTextIndicator> RemoteLayerTreeFindOverlay::mapTextIndicator(const FindOverlayLayerTreeInputs& inputs, CALayer *rootContentsLayer)
+{
+    auto& host { m_drawingArea->remoteLayerTreeHost() };
+    // A document that the root frame replaced has no root contents layer anymore.
+    m_textIndicators.removeAllMatching([&host](auto& storedTextIndicator) {
+        return rootFrameIsGoneOrInAnotherProcess(storedTextIndicator) || !host.layerForID(storedTextIndicator.textIndicator.rootContentsLayerID.asOptional());
+    });
+    if (m_textIndicators.isEmpty())
+        return std::nullopt;
+
+    auto& storedTextIndicator { m_textIndicators.last() };
+    auto& textIndicator { storedTextIndicator.textIndicator };
+    RefPtr rootFrame { WebFrameProxy::webFrame(storedTextIndicator.rootFrameID) };
+    RetainPtr layer { host.layerForID(textIndicator.rootContentsLayerID.asOptional()) };
+    if (!rootFrame || !layer)
+        return std::nullopt;
+
+    auto& findOverlayData { rootFrame->findOverlayData() };
+    bool findOverlayDataHasSameLayer { findOverlayData && findOverlayData->rootContentsLayerID == *textIndicator.rootContentsLayerID };
+    size_t rootIndex { findOverlayDataHasSameLayer ? inputs.roots.findIf([&storedTextIndicator](auto& root) {
+        return root.frameID == storedTextIndicator.rootFrameID;
+    }) : notFound };
+    std::optional<FindOverlayRootGeometry> rootWithoutMatchRects;
+    if (rootIndex == notFound) {
+        rootWithoutMatchRects = snapshotRoot(*rootFrame, layer, rootContentsLayer, inputs.visibleRect);
+        if (!rootWithoutMatchRects)
+            return std::nullopt;
+    }
+    auto& root { rootWithoutMatchRects ? *rootWithoutMatchRects : inputs.roots[rootIndex] };
+
+    // A web process draws a text indicator only over the contents of the web process's root frame.
+    ++m_layerQueriesUnderLock;
+    if (!FloatRect { [layer bounds] }.intersects(textIndicator.textBoundingRect))
+        return std::nullopt;
+
+    FloatRect mappedTextBoundingRect;
+    if (root.transformToContainer)
+        mappedTextBoundingRect = mapRect(*root.transformToContainer, textIndicator.textBoundingRect);
+    else {
+        mappedTextBoundingRect = [m_containerLayer convertRect:textIndicator.textBoundingRect fromLayer:layer];
+        ++m_layerQueriesUnderLock;
+    }
+    if (!hasFiniteCoordinates(mappedTextBoundingRect) || mappedTextBoundingRect.isEmpty() || textIndicator.textBoundingRect.isEmpty())
+        return std::nullopt;
+
+    FloatSize rootContentsLayerToContainerScale { mappedTextBoundingRect.size() / textIndicator.textBoundingRect.size() };
+    return FindOverlayMappedTextIndicator {
+        storedTextIndicator.rootFrameID,
+        mappedTextBoundingRect,
+        root.clipRect ? intersection(*root.clipRect, inputs.containerBounds) : inputs.containerBounds,
+        textIndicator.textRectsInBoundingRectCoordinates.map([&](auto rect) {
+            rect.scale(rootContentsLayerToContainerScale.width(), rootContentsLayerToContainerScale.height());
+            return rect;
+        }),
+        textIndicator.contentImage,
+    };
+}
+
+void RemoteLayerTreeFindOverlay::updateTextIndicatorPlacement(std::optional<FindOverlayMappedTextIndicator>&& mappedTextIndicator, double scale, const FloatRect& visibleRect)
+{
+    m_textIndicatorPlacement = nullptr;
+    if (!mappedTextIndicator)
+        return;
+
+    // The text indicator layer starts on a device pixel of the container, and its TileController paints only the tiles in its coverage.
+    auto& textBoundingRect { mappedTextIndicator->textBoundingRect };
+    FloatRect paintedRect { intersection(textBoundingRect, mappedTextIndicator->clipRect) };
+    if (paintedRect.isEmpty())
+        return;
+
+    double left { std::floor(paintedRect.x() * scale) };
+    double top { std::floor(paintedRect.y() * scale) };
+    IntSize surfaceSize { clampTo<int>(std::ceil(paintedRect.maxX() * scale) - left), clampTo<int>(std::ceil(paintedRect.maxY() * scale) - top) };
+    if (surfaceSize.isEmpty())
+        return;
+
+    FloatPoint layerOrigin { narrowPrecisionToFloat(left / scale), narrowPrecisionToFloat(top / scale) };
+    FloatSize layerSize { surfaceSize };
+    layerSize.scale(narrowPrecisionToFloat(1 / scale));
+    FindOverlayTextIndicatorKey key {
+        mappedTextIndicator->rootFrameID,
+        WTF::move(mappedTextIndicator->contentImage),
+        WTF::move(mappedTextIndicator->textRects),
+        textBoundingRect.size(),
+        { toFloatPoint(paintedRect.location() - textBoundingRect.location()), paintedRect.size() },
+        textBoundingRect.location() - layerOrigin,
+        surfaceSize,
+        scale,
+    };
+    m_textIndicatorPlacement = makeUnique<FindOverlayTextIndicatorPlacement>(FindOverlayTextIndicatorPlacement { mappedTextIndicator->clipRect, { layerOrigin, layerSize }, WTF::move(key), paintedRect.intersects(visibleRect) });
+}
+
+// The text indicator draws above the find holes, so the clip layer stays the last sublayer.
+void RemoteLayerTreeFindOverlay::updateTextIndicatorLayer()
+{
+    if (!m_textIndicatorPlacement || !m_containerLayer) {
+        removeTextIndicatorLayer();
+        return;
+    }
+
+    // Until the new paint shows, a change of scale or of subpixel position keeps the old tiles, and any other change shows the find hole.
+    auto& placement { *m_textIndicatorPlacement };
+    auto& layerKey { m_textIndicatorLayerKey };
+    if (layerKey && (layerKey->rootFrameID != placement.key.rootFrameID || layerKey->contentImage != placement.key.contentImage || layerKey->textRects != placement.key.textRects || layerKey->size != placement.key.size || layerKey->paintedRect != placement.key.paintedRect))
+        removeTextIndicatorLayer();
+
+    if (!m_textIndicatorLayer) {
+        Ref clipLayer { GraphicsLayer::create(nullptr, *this, GraphicsLayer::Type::Normal) };
+        clipLayer->setName("Find overlay text indicator clip"_s);
+        clipLayer->setAnchorPoint({ });
+        clipLayer->setMasksToBounds(true);
+        Ref textIndicatorLayer { GraphicsLayer::create(nullptr, *this, GraphicsLayer::Type::TiledBacking) };
+        textIndicatorLayer->setName("Find overlay text indicator"_s);
+        textIndicatorLayer->setAnchorPoint({ });
+        textIndicatorLayer->setDrawsContent(true);
+        textIndicatorLayer->setAllowsBackingStoreDetaching(false);
+        CheckedPtr tiledBacking { textIndicatorLayer->tiledBacking() };
+        tiledBacking->setClient(protect(tiledBackingClient()).ptr());
+        tiledBacking->setPaintsTilesOffMainThread(true);
+        textIndicatorLayer->setIsInWindow(isInWindow());
+        clipLayer->addChild(textIndicatorLayer.copyRef());
+        m_textIndicatorClipLayer = WTF::move(clipLayer);
+        m_textIndicatorLayer = WTF::move(textIndicatorLayer);
+    }
+
+    Ref clipLayer { *m_textIndicatorClipLayer };
+    Ref textIndicatorLayer { *m_textIndicatorLayer };
+    RetainPtr textIndicatorSuperlayer { protect(m_drawingArea)->findOverlayTextIndicatorSuperlayer(m_ownerType, m_containerLayer) };
+    RetainPtr clipPlatformLayer { clipLayer->platformLayer() };
+    if ([[textIndicatorSuperlayer sublayers] lastObject] != clipPlatformLayer)
+        [textIndicatorSuperlayer addSublayer:clipPlatformLayer];
+    clipLayer->setPosition(placement.clipRect.location());
+    clipLayer->setSize(placement.clipRect.size());
+    textIndicatorLayer->setPosition(placement.layerFrame.location() - toFloatSize(placement.clipRect.location()));
+    textIndicatorLayer->setSize(placement.layerFrame.size());
+
+    if (layerKey && *layerKey == placement.key)
+        return;
+    layerKey = makeUnique<FindOverlayTextIndicatorKey>(placement.key);
+    textIndicatorLayer->setNeedsDisplay();
+}
+
+bool RemoteLayerTreeFindOverlay::textIndicatorIsPainted() const
+{
+    if (!m_textIndicatorPlacement)
+        return true;
+    RefPtr textIndicatorLayer { m_textIndicatorLayer };
+    return textIndicatorLayer && m_textIndicatorLayerKey && *m_textIndicatorLayerKey == m_textIndicatorPlacement->key && !protect(textIndicatorLayer->tiledBacking())->hasVisibleTilesWaitingForPaint();
+}
+
+// A paint still in flight when the text indicator layer is removed is counted as painted.
+void RemoteLayerTreeFindOverlay::removeTextIndicatorLayer()
+{
+    m_textIndicatorLayerKey = nullptr;
+    RefPtr textIndicatorLayer { m_textIndicatorLayer };
+    if (!textIndicatorLayer)
+        return;
+
+    auto tileStatistics { protect(textIndicatorLayer->tiledBacking())->tilePaintingStatisticsForTesting() };
+    m_statistics.textIndicatorPaintCount += tileStatistics.paintCount + tileStatistics.paintsInFlight;
+    protect(textIndicatorLayer->tiledBacking())->setClient(nullptr);
+    [protect(m_textIndicatorClipLayer)->platformLayer() removeFromSuperlayer];
+    GraphicsLayer::unparentAndClear(m_textIndicatorLayer);
+    m_textIndicatorClipLayer = nullptr;
+}
+
+void RemoteLayerTreeFindOverlay::removeTextIndicator()
+{
+    m_textIndicators.clear();
+    m_textIndicatorPlacement = nullptr;
+    removeTextIndicatorLayer();
+}
+
+void RemoteLayerTreeFindOverlay::clearTextIndicators()
+{
+    removeTextIndicator();
+    callFadeInHandlerIfVisibleTilesArePainted();
 }
 
 void RemoteLayerTreeFindOverlay::removeTiles()

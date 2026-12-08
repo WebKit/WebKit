@@ -9391,6 +9391,13 @@ void WebPageProxy::didDismissFindOverlayForMouseDown(IPC::Connection& connection
         if (RefPtr drawingArea { m_drawingArea }; drawingArea && drawingArea->usesUIProcessFindOverlay())
             clearFindIndicatorShownWithFindOverlay();
 #endif
+#if PLATFORM(IOS_FAMILY)
+        // Only the main frame's process saw the press, so the other processes hide the find indicator of the older find.
+        forEachWebContentProcess([&](auto& process, auto pageID) {
+            if (process != mainFrame->process())
+                process.send(Messages::WebPage::HideFindIndicator(), pageID);
+        });
+#endif
         return;
     }
 

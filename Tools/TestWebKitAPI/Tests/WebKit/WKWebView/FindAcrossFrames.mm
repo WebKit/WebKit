@@ -30,6 +30,7 @@
 #import "Helpers/Utilities.h"
 #import "Helpers/cocoa/FindStateSnapshot.h"
 #import "Helpers/cocoa/FindTestFixtures.h"
+#import "Helpers/cocoa/PrivateFindSPITester.h"
 #import "Helpers/cocoa/PublicFindAPITester.h"
 #import "Helpers/cocoa/TestNavigationDelegate.h"
 #import "Helpers/cocoa/TestUIDelegate.h"
@@ -69,7 +70,6 @@ public:
     };
 
 protected:
-    static constexpr auto safariFindOptions { static_cast<_WKFindOptions>(_WKFindOptionsCaseInsensitive | _WKFindOptionsWrapAround | _WKFindOptionsShowFindIndicator | _WKFindOptionsDetermineMatchIndex | _WKFindOptionsShowOverlay) };
     static constexpr auto highlightFindOptions { static_cast<_WKFindOptions>(_WKFindOptionsCaseInsensitive | _WKFindOptionsWrapAround | _WKFindOptionsShowHighlight) };
 
     static RetainPtr<WKFrameInfo> frameInfo(TestWKWebView *webView, const Vector<unsigned>& path)

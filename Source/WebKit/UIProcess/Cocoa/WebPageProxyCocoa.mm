@@ -36,6 +36,7 @@
 #import "Connection.h"
 #import "CoreTelephonyUtilities.h"
 #import "DataDetectionResult.h"
+#import "DrawingAreaProxy.h"
 #import "ExtensionCapabilityGranter.h"
 #import "InsertTextOptions.h"
 #import "InteractionInformationAtPosition.h"
@@ -2156,6 +2157,9 @@ void WebPageProxy::clearTextIndicator()
 // A web process sends a permanent text indicator only from FindIndicator and only while the find overlay shows.
 void WebPageProxy::clearFindIndicatorShownWithFindOverlay()
 {
+    if (RefPtr drawingArea { m_drawingArea })
+        drawingArea->clearFindControllerTextIndicator();
+
     if (!m_textIndicatorIsFromWebProcess || m_textIndicatorLifetime != TextIndicatorLifetime::Permanent)
         return;
 

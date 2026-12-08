@@ -71,6 +71,28 @@ static void findTextIndicatorRect(CALayer *layer, CALayer *rootLayer, Class indi
         findTextIndicatorRect(sublayer, rootLayer, indicatorClass, result);
 }
 
+void countMouseEvents(TestWKWebView *webView, WKFrameInfo *frame)
+{
+    [webView objectByEvaluatingJavaScript:@"window.mouseDownEventCount = 0;"
+        "window.contextMenuEventCount = 0;"
+        "addEventListener('mousedown', () => ++window.mouseDownEventCount);"
+        "addEventListener('contextmenu', event => {"
+        "    ++window.contextMenuEventCount;"
+        "    event.preventDefault();"
+        "});"
+        "true" inFrame:frame];
+}
+
+int mouseDownEventCount(TestWKWebView *webView, WKFrameInfo *frame)
+{
+    return [[webView objectByEvaluatingJavaScript:@"window.mouseDownEventCount" inFrame:frame] intValue];
+}
+
+int contextMenuEventCount(TestWKWebView *webView, WKFrameInfo *frame)
+{
+    return [[webView objectByEvaluatingJavaScript:@"window.contextMenuEventCount" inFrame:frame] intValue];
+}
+
 unsigned textMatchMarkerCountInFrame(TestWKWebView *webView, WKFrameInfo *frame)
 {
     return [[webView objectByEvaluatingJavaScript:@"(() => {"
@@ -241,6 +263,13 @@ bool waitUntil(MonotonicTime deadline, NOESCAPE const Function<bool()>& predicat
     return false;
 }
 
+void killProcessAndWaitForExit(pid_t processIdentifier)
+{
+    kill(processIdentifier, SIGKILL);
+    while (!kill(processIdentifier, 0))
+        Util::spinRunLoop();
+}
+
 // Debug builds prefix the GraphicsLayer name with a description of the layer.
 static bool isContentRootLayer(CALayer *layer)
 {
@@ -314,10 +343,16 @@ static std::optional<FindOverlayLayerState::OpacityAnimation> opacityAnimation(C
     return std::nullopt;
 }
 
-// The overlay's TileController names its tiles by their position.
+// The overlay's TileControllers name their tiles by their position. The text indicator's tiles are not find overlay tiles.
 bool isFindOverlayTileLayer(CALayer *layer)
 {
-    return [layer.name hasPrefix:@"tile at "];
+    if (![layer.name hasPrefix:@"tile at "])
+        return false;
+    for (CALayer *ancestor = layer.superlayer; ancestor; ancestor = ancestor.superlayer) {
+        if ([ancestor.name hasSuffix:@"Find overlay text indicator"])
+            return false;
+    }
+    return true;
 }
 
 static bool isPaintedTile(CALayer *layer)
@@ -373,6 +408,11 @@ static void addContainerViewState(TestWKWebView *webView, CALayer *layer, FindOv
             state.isInLayerForFindOverlay = true;
     }
     addAnimationKeys(layer, state.animationKeys);
+    for (CALayer *sublayer in layer.sublayers) {
+        if ([sublayer.name hasSuffix:@"Find overlay text indicator clip"])
+            ++state.textIndicatorLayerCount;
+    }
+    state.textIndicatorIsLastSublayer = [layer.sublayers.lastObject.name hasSuffix:@"Find overlay text indicator clip"];
 
     RetainPtr view { dynamic_objc_cast<UIView>(layer.superlayer.delegate) };
     if (!view)
@@ -383,6 +423,22 @@ static void addContainerViewState(TestWKWebView *webView, CALayer *layer, FindOv
     state.layerForFindOverlayBounds = layerForFindOverlay ? [layerForFindOverlay bounds] : CGRectNull;
     state.containerViewIsUserInteractionEnabled = [view isUserInteractionEnabled];
     state.containerViewHidesAccessibilityElements = ![view isAccessibilityElement] && [view accessibilityElementsHidden];
+
+    RetainPtr contentRootView { [view superview] };
+    if (!isContentRootLayer([contentRootView layer]) || hasContentRootAncestor([contentRootView layer]))
+        return;
+    state.isInMainFrameContentRoot = true;
+    RetainPtr siblings { [contentRootView subviews] };
+    NSUInteger index { [siblings indexOfObject:view] };
+    state.containerViewIsRightBelowDocumentOverlayRoot = index + 1 < [siblings count] && [siblings[index + 1].layer.name hasSuffix:@"Document overlay Container"];
+    for (UIView *sibling in siblings.get()) {
+        for (CALayer *sublayer in sibling.layer.sublayers) {
+            if (![sublayer.name hasSuffix:@"Find overlay text indicator clip"])
+                continue;
+            ++state.textIndicatorLayerCount;
+            state.textIndicatorIsInLastSubviewOfMainFrameContentRoot = sibling == [siblings lastObject];
+        }
+    }
 }
 #endif
 
@@ -407,22 +463,29 @@ static FindOverlayLayerState findOverlayLayerState(TestWKWebView *webView, CALay
     return state;
 }
 
-static void collectFindOverlayLayerStates(TestWKWebView *webView, CALayer *layer, Class overlayClass, Vector<FindOverlayLayerState>& states)
+static void collectFindOverlayContainerLayers(CALayer *layer, Class overlayClass, Vector<RetainPtr<CALayer>>& layers)
 {
     if ([layer isKindOfClass:overlayClass]) {
-        states.append(findOverlayLayerState(webView, layer));
+        layers.append(layer);
         return;
     }
     for (CALayer *sublayer in layer.sublayers)
-        collectFindOverlayLayerStates(webView, sublayer, overlayClass, states);
+        collectFindOverlayContainerLayers(sublayer, overlayClass, layers);
+}
+
+Vector<RetainPtr<CALayer>> findOverlayContainerLayers(TestWKWebView *webView)
+{
+    Vector<RetainPtr<CALayer>> layers;
+    if (Class overlayClass = NSClassFromString(@"WKFindOverlayLayer"))
+        collectFindOverlayContainerLayers(webView.layer, overlayClass, layers);
+    return layers;
 }
 
 Vector<FindOverlayLayerState> findOverlayLayerStates(TestWKWebView *webView)
 {
-    Vector<FindOverlayLayerState> states;
-    if (Class overlayClass = NSClassFromString(@"WKFindOverlayLayer"))
-        collectFindOverlayLayerStates(webView, webView.layer, overlayClass, states);
-    return states;
+    return findOverlayContainerLayers(webView).map([webView](auto& layer) {
+        return findOverlayLayerState(webView, layer);
+    });
 }
 
 bool waitForFindOverlayLayer(TestWKWebView *webView, NOESCAPE const Function<bool(const FindOverlayLayerState&)>& predicate)
@@ -461,6 +524,10 @@ FindOverlayStatistics findOverlayStatistics(TestWKWebView *webView, std::optiona
         .contentsScale = [statistics.get()[@"contentsScale"] doubleValue],
         .heldPaintCount = count(@"heldPaintCount"),
         .visibleTilesWerePaintedAtFadeIn = static_cast<bool>([statistics.get()[@"visibleTilesWerePaintedAtFadeIn"] boolValue]),
+        .textIndicatorLayers = count(@"textIndicatorLayers"),
+        .textIndicatorPaintCount = count(@"textIndicatorPaintCount"),
+        .receivedTextIndicatorCount = count(@"receivedTextIndicatorCount"),
+        .textIndicatorWasPaintedAtFadeIn = static_cast<bool>([statistics.get()[@"textIndicatorWasPaintedAtFadeIn"] boolValue]),
         .receivedFindOverlayDataCount = *receivedCount,
     };
 }
@@ -638,6 +705,14 @@ Vector<Vector<unsigned>> FindStateSnapshot::framesWithSelection() const
 
 #if PLATFORM(IOS_FAMILY)
 
+static void collectLayersNamed(CALayer *layer, NSString *name, Vector<RetainPtr<CALayer>>& layers)
+{
+    if ([layer.name isEqualToString:name])
+        layers.append(layer);
+    for (CALayer *sublayer in layer.sublayers)
+        collectLayersNamed(sublayer, name, layers);
+}
+
 LayerTreeComposite compositeLayerTree(TestWKWebView *webView, FindOverlayInComposite findOverlayInComposite)
 {
     LayerTreeComposite composite;
@@ -674,16 +749,23 @@ LayerTreeComposite compositeLayerTree(TestWKWebView *webView, FindOverlayInCompo
         }
     }
 #endif
-    RetainPtr<CALayer> excludedFindOverlayLayer;
+    // FindController's find overlay containers and find indicator sit outside WKWebView's layer for the find overlay.
+    Vector<RetainPtr<CALayer>> excludedLayers;
+    if (findOverlayInComposite == FindOverlayInComposite::Excluded) {
 #if HAVE(UIFINDINTERACTION)
-    if (findOverlayInComposite == FindOverlayInComposite::Excluded)
-        excludedFindOverlayLayer = webView._layerForFindOverlay;
+        if (CALayer *layerForFindOverlay = webView._layerForFindOverlay)
+            excludedLayers.append(layerForFindOverlay);
 #endif
+        excludedLayers.appendVector(findOverlayContainerLayers(webView));
+        collectLayersNamed(webViewLayer, @"Find overlay text indicator clip", excludedLayers);
+    }
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
-    [excludedFindOverlayLayer setHidden:YES];
+    for (auto& layer : excludedLayers)
+        [layer setHidden:YES];
     [webViewLayer renderInContext:context];
-    [excludedFindOverlayLayer setHidden:NO];
+    for (auto& layer : excludedLayers)
+        [layer setHidden:NO];
     [CATransaction commit];
     for (UIView *view : hiddenSelectionViews)
         view.hidden = NO;

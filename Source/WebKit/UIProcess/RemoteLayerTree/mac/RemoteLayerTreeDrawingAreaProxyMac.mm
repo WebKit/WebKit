@@ -1498,8 +1498,9 @@ void RemoteLayerTreeDrawingAreaProxyMac::didUpdateLayerTreeWithMainFrameData(con
 
 // Hit testing on the scrolling thread ignores the find overlay's layers because those layers have no RemoteLayerTreeNode.
 // Insert the container below the main frame's document overlays so that those overlays are not dimmed.
-bool RemoteLayerTreeDrawingAreaProxyMac::attachFindOverlayContainerLayer(CALayer *containerLayer, CALayer *rootContentsLayer, CALayer *documentOverlayRootLayer)
+bool RemoteLayerTreeDrawingAreaProxyMac::attachFindOverlayContainerLayer(FindOverlayOwnerType ownerType, CALayer *containerLayer, CALayer *rootContentsLayer, CALayer *documentOverlayRootLayer)
 {
+    ASSERT_UNUSED(ownerType, ownerType == FindOverlayOwnerType::FindController);
     if ([documentOverlayRootLayer superlayer] != rootContentsLayer)
         documentOverlayRootLayer = nil;
 

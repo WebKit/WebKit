@@ -2797,7 +2797,7 @@ void WebChromeClient::didDispatchClickEvent(const PlatformMouseEvent& event, Nod
         page->didDispatchClickEvent(event, node);
 }
 
-#if PLATFORM(MAC)
+#if PLATFORM(COCOA)
 void WebChromeClient::mousePressWasNotHandledByPageOverlays(LocalFrame& frame, const PlatformMouseEvent& event)
 {
     if (RefPtr page { m_page })

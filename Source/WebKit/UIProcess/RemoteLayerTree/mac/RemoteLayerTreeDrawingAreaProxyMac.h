@@ -155,7 +155,7 @@ private:
     void hideFindOverlay() final;
     void clearFindOverlayMatchRectsInProcess(WebCore::ProcessIdentifier) final;
     void didUpdateLayerTreeWithMainFrameData(const MainFrameData&) final;
-    bool attachFindOverlayContainerLayer(CALayer *containerLayer, CALayer *rootContentsLayer, CALayer *documentOverlayRootLayer) final;
+    bool attachFindOverlayContainerLayer(FindOverlayOwnerType, CALayer *containerLayer, CALayer *rootContentsLayer, CALayer *documentOverlayRootLayer) final;
     std::optional<WebCore::FloatRect> findOverlayVisibleRect(CALayer *containerLayer) const final;
     std::optional<double> findOverlayPageScale(CALayer *containerLayer) const final;
     bool isChangingPageScale() const final { return m_transientZoomScale || m_delegatedZoomCommittedScale; }

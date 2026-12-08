@@ -834,6 +834,10 @@ static void dumpCALayer(TextStream& ts, CALayer *layer, bool traverse, _WKCALaye
                 @"contentsScale": @(statistics.contentsScale),
                 @"heldPaintCount": @(statistics.heldPaintCount),
                 @"visibleTilesWerePaintedAtFadeIn": @(statistics.visibleTilesWerePaintedAtFadeIn),
+                @"textIndicatorLayers": @(statistics.textIndicatorLayers),
+                @"textIndicatorPaintCount": @(statistics.textIndicatorPaintCount),
+                @"receivedTextIndicatorCount": @(statistics.receivedTextIndicatorCount),
+                @"textIndicatorWasPaintedAtFadeIn": @(statistics.textIndicatorWasPaintedAtFadeIn),
             });
         });
         return;
@@ -852,6 +856,15 @@ static void dumpCALayer(TextStream& ts, CALayer *layer, bool traverse, _WKCALaye
     if (RefPtr drawingArea = dynamicDowncast<WebKit::RemoteLayerTreeDrawingAreaProxy>(_page->drawingArea()))
         return createNSArray(drawingArea->findOverlayHoleRectsForTesting()).autorelease();
     return @[ ];
+}
+
+- (CGRect)_findOverlayTextIndicatorRectForTesting
+{
+    if (RefPtr drawingArea = dynamicDowncast<WebKit::RemoteLayerTreeDrawingAreaProxy>(_page->drawingArea())) {
+        if (auto rect = drawingArea->findOverlayTextIndicatorRectForTesting())
+            return *rect;
+    }
+    return CGRectNull;
 }
 
 - (NSDictionary<NSNumber *, NSDictionary<NSString *, id> *> *)_findMatchRectsByFrameForTesting

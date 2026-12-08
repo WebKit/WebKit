@@ -101,7 +101,13 @@ public:
 #if PLATFORM(MAC)
     void frameGeometryChangedInAnotherProcess();
     void hideFindIndicatorIfStale();
+#endif
+#if PLATFORM(COCOA)
     void mousePressWasNotHandledByPageOverlays(WebCore::LocalFrame&, const WebCore::PlatformMouseEvent&);
+    bool findOverlayIsActiveInUIProcess() const;
+#endif
+#if PLATFORM(IOS_FAMILY)
+    RefPtr<WebCore::TextIndicator> textIndicatorForFindOverlay(WebCore::LocalFrame& rootFrame) const;
 #endif
 
 private:
@@ -137,10 +143,6 @@ private:
 
 #if ENABLE(PDF_PLUGIN)
     PluginView* mainFramePlugIn();
-#endif
-
-#if PLATFORM(MAC)
-    bool findOverlayIsActiveInUIProcess() const;
 #endif
 
     const WeakPtr<WebPage> m_webPage;

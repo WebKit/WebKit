@@ -34,6 +34,7 @@
 #include <WebCore/FloatSize.h>
 #include <WebCore/HTMLMediaElementIdentifier.h>
 #include <WebCore/MediaPlayerEnums.h>
+#include <WebCore/NativeImage.h>
 #include <WebCore/PlatformCALayer.h>
 #include <WebCore/ScrollTypes.h>
 #include <wtf/CheckedPtr.h>
@@ -139,6 +140,17 @@ public:
         Vector<WebCore::FloatRect> matchRects;
     };
 
+    struct FindOverlayTextIndicator {
+        static constexpr size_t maximumTextRectCount { 1024 };
+
+        WebCore::FloatRect textBoundingRect;
+        Vector<WebCore::FloatRect> textRectsInBoundingRectCoordinates;
+        float contentImageScaleFactor { 1 };
+        RefPtr<WebCore::NativeImage> contentImage;
+        // Set also when the root frame has no match rects so that the UI process can map the text indicator.
+        Markable<WebCore::PlatformLayerIdentifier> rootContentsLayerID;
+    };
+
     RemoteLayerTreeTransaction();
     ~RemoteLayerTreeTransaction();
 
@@ -184,6 +196,12 @@ public:
     const std::optional<FindOverlayData>& findOverlayData() const LIFETIME_BOUND { return m_findOverlayData; }
     void setFindOverlayData(FindOverlayData&& data) { m_findOverlayData = WTF::move(data); }
 
+    const std::optional<FindOverlayTextIndicator>& findSessionTextIndicator() const LIFETIME_BOUND { return m_findSessionTextIndicator; }
+    void setFindSessionTextIndicator(FindOverlayTextIndicator&& textIndicator) { m_findSessionTextIndicator = WTF::move(textIndicator); }
+
+    const std::optional<FindOverlayTextIndicator>& findControllerTextIndicator() const LIFETIME_BOUND { return m_findControllerTextIndicator; }
+    void setFindControllerTextIndicator(FindOverlayTextIndicator&& textIndicator) { m_findControllerTextIndicator = WTF::move(textIndicator); }
+
 #if ENABLE(THREADED_ANIMATIONS)
     const WebCore::AcceleratedTimelinesUpdate& timelinesUpdate() const LIFETIME_BOUND { return m_timelinesUpdate; }
     void setTimelinesUpdate(WebCore::AcceleratedTimelinesUpdate&& timelinesUpdate) { m_timelinesUpdate = WTF::move(timelinesUpdate); }
@@ -207,6 +225,10 @@ private:
     WebCore::IntPoint m_scrollPosition;
     // std::nullopt keeps the root frame's stored match rects the same; an empty matchRects clears the stored match rects.
     std::optional<FindOverlayData> m_findOverlayData;
+    // std::nullopt keeps the root frame's stored text indicator. Empty text rects remove the stored text indicator.
+    std::optional<FindOverlayTextIndicator> m_findSessionTextIndicator;
+    // std::nullopt keeps the stored FindController find indicator. Empty text rects remove the stored find indicator.
+    std::optional<FindOverlayTextIndicator> m_findControllerTextIndicator;
 
 #if ENABLE(THREADED_ANIMATIONS)
     WebCore::AcceleratedTimelinesUpdate m_timelinesUpdate;

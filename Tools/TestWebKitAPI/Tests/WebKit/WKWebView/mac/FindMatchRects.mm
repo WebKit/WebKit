@@ -54,8 +54,6 @@ INSTANTIATE_TEST_SUITE_P(FindInPage, FindMatchRects, testing::Values(SiteIsolati
     return std::string { info.param == SiteIsolation::On ? "SiteIsolation" : "NoSiteIsolation" };
 });
 
-static constexpr auto overlayFindOptions { static_cast<_WKFindOptions>(_WKFindOptionsCaseInsensitive | _WKFindOptionsWrapAround | _WKFindOptionsShowOverlay) };
-
 static bool hasOwnProcess(TestWKWebView *webView, WKFrameInfo *frame)
 {
     return [frame _processIdentifier] != [webView mainFrame].info._processIdentifier;
@@ -794,7 +792,7 @@ TEST_P(FindMatchRects, FollowSameSiteIframeScrolledIntoView)
     uint64_t mainFrameID { frameIdentifier([mainFrame info]) };
     EXPECT_FALSE(hasOwnProcess(webView, [mainFrame childFrames].firstObject.info));
 
-    EXPECT_EQ(find.countStringMatches(@"hello", static_cast<_WKFindOptions>(_WKFindOptionsCaseInsensitive | _WKFindOptionsShowOverlay)), 1u);
+    EXPECT_EQ(find.countStringMatches(@"hello", countFindOptions), 1u);
     [webView waitForNextPresentationUpdate];
     EXPECT_TRUE(findMatchRects(webView, mainFrameID).isEmpty());
 
@@ -828,7 +826,7 @@ TEST_P(FindMatchRects, FollowSameSiteChildScrollWithOppositeRootScroll)
     EXPECT_EQ([[webView objectByEvaluatingJavaScript:@"scrollTo(0, 500); document.querySelector('iframe').contentWindow.scrollTo(0, 500); scrollY + document.querySelector('iframe').contentWindow.scrollY"] intValue], 1000);
     [webView waitForNextPresentationUpdate];
 
-    EXPECT_EQ(find.countStringMatches(@"hello", static_cast<_WKFindOptions>(_WKFindOptionsCaseInsensitive | _WKFindOptionsShowOverlay)), 1u);
+    EXPECT_EQ(find.countStringMatches(@"hello", countFindOptions), 1u);
     EXPECT_TRUE(waitForFindMatchRectCount(webView, mainFrameID, 1));
     CGRect rectBefore { firstFindMatchRect(webView, mainFrameID) };
     EXPECT_NEAR(CGRectGetMinX(rectBefore), 110, 1);

@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include "RemoteLayerTreeTransaction.h"
 #include "WebFindOptions.h"
 #include <WebCore/FloatRect.h>
 #include <WebCore/FrameIdentifier.h>
@@ -35,17 +36,18 @@
 #include <wtf/Markable.h>
 #include <wtf/Noncopyable.h>
 #include <wtf/OptionSet.h>
+#include <wtf/RetainPtr.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/Vector.h>
 #include <wtf/WeakPtr.h>
 
 namespace WebCore {
 class LocalFrame;
+class TextIndicator;
 }
 
 namespace WebKit {
 
-class RemoteLayerTreeTransaction;
 class WebPage;
 
 class FindMatchRectsCollector final {
@@ -60,6 +62,10 @@ public:
     void clearMatchRects();
     void updateMatchRectsIfNeeded();
     void willCommitLayerTree(RemoteLayerTreeTransaction&, WebCore::LocalFrame& rootFrame);
+#if PLATFORM(IOS_FAMILY)
+    void sendTextIndicatorIfChanged(FindOverlayOwnerType, RemoteLayerTreeTransaction&, WebCore::LocalFrame& rootFrame, RefPtr<WebCore::TextIndicator>&&);
+    void setTextIndicatorsNeedUpdate(FindOverlayOwnerType);
+#endif
 
 private:
     struct MatchRectsFrameState {
@@ -80,6 +86,24 @@ private:
         bool needsSend { false };
     };
 
+#if PLATFORM(IOS_FAMILY)
+    static std::optional<RemoteLayerTreeTransaction::FindOverlayTextIndicator> mapTextIndicatorForFindOverlay(const WebCore::TextIndicator&, WebCore::LocalFrame& rootFrame);
+
+    struct SentTextIndicator {
+        WebCore::PlatformLayerIdentifier rootContentsLayerID;
+        WebCore::FloatRect textBoundingRect;
+        Vector<WebCore::FloatRect> textRectsInBoundingRectCoordinates;
+        float contentImageScaleFactor { 1 };
+        WebCore::IntSize contentImageSize;
+        RetainPtr<CFDataRef> contentImagePixels;
+        bool needsSend { false };
+
+        bool operator==(const SentTextIndicator&) const;
+    };
+
+    HashMap<WebCore::FrameIdentifier, SentTextIndicator>& sentTextIndicators(FindOverlayOwnerType ownerType) { return ownerType == FindOverlayOwnerType::FindController ? m_sentFindControllerTextIndicators : m_sentFindSessionTextIndicators; }
+#endif
+
     bool shouldSendMatchRects() const;
     void scheduleRenderingUpdateIfMatchRectsWereSent();
     static Vector<MatchRectsFrameState> matchRectsFrameStates(WebCore::LocalFrame& rootFrame);
@@ -88,6 +112,10 @@ private:
     OptionSet<FindOverlayOwnerType> m_ownersRequestingMatchRects;
     bool m_matchRectsNeedUpdate { false };
     HashMap<WebCore::FrameIdentifier, RootMatchRects> m_matchRectsByRoot;
+#if PLATFORM(IOS_FAMILY)
+    HashMap<WebCore::FrameIdentifier, SentTextIndicator> m_sentFindSessionTextIndicators;
+    HashMap<WebCore::FrameIdentifier, SentTextIndicator> m_sentFindControllerTextIndicators;
+#endif
 };
 
 } // namespace WebKit
