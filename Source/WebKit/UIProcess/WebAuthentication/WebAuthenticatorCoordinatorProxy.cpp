@@ -34,6 +34,7 @@
 #include "LocalService.h"
 #endif
 #include "Logging.h"
+#include "LoginDetectionMethod.h"
 #include "RelatedOriginsValidator.h"
 #include "WebAuthenticationFlags.h"
 #include "WebAuthenticatorCoordinatorProxyMessages.h"
@@ -44,6 +45,7 @@
 #include <WebCore/AuthenticatorResponseData.h>
 #include <WebCore/ExceptionData.h>
 #include <WebCore/SecurityOriginData.h>
+#include <WebCore/Site.h>
 #include <WebCore/WebAuthenticationUtils.h>
 #include <wtf/MainThread.h>
 #include <wtf/RunLoop.h>
@@ -79,9 +81,29 @@ std::optional<SharedPreferencesForWebProcess> WebAuthenticatorCoordinatorProxy::
     return WebProcessProxy::fromConnection(connection)->sharedPreferencesForWebProcess();
 }
 
-void WebAuthenticatorCoordinatorProxy::makeCredential(IPC::Connection&, FrameIdentifier frameId, FrameInfoData&& frameInfo, PublicKeyCredentialCreationOptions&& options, MediationRequirement mediation, RequestCompletionHandler&& handler)
+static RequestCompletionHandler wrapHandlerForPasskeyLoginDetection(IPC::Connection& connection, WebPageProxy& page, WebFrameProxy& frame, MediationRequirement mediation, RequestCompletionHandler&& handler)
 {
-    RefPtr webPageProxy = m_webPageProxy.get();
+    if (frame.page() != &page || &frame.process() != WebProcessProxy::fromConnection(connection).ptr())
+        return WTF::move(handler);
+
+    Site site { frame.documentSecurityOriginData() };
+    if (mediation != MediationRequirement::Conditional) {
+        page.reportPossibleLogin(site, LoginDetectionMethod::Passkey);
+        return WTF::move(handler);
+    }
+
+    return [weakPage = WeakPtr { page }, site = WTF::move(site), handler = WTF::move(handler)](const AuthenticatorResponseData& responseData, AuthenticatorAttachment attachment, const ExceptionData& exception) mutable {
+        if (responseData.rawId && !responseData.operationError) {
+            if (RefPtr page = weakPage)
+                page->reportPossibleLogin(site, LoginDetectionMethod::Passkey);
+        }
+        handler(responseData, attachment, exception);
+    };
+}
+
+void WebAuthenticatorCoordinatorProxy::makeCredential(IPC::Connection& connection, FrameIdentifier frameId, FrameInfoData&& frameInfo, PublicKeyCredentialCreationOptions&& options, MediationRequirement mediation, RequestCompletionHandler&& handler)
+{
+    RefPtr webPageProxy = m_webPageProxy;
     if (!webPageProxy) {
         handler({ }, (AuthenticatorAttachment)0, ExceptionData { ExceptionCode::NotSupportedError, "This request is not supported at this time."_s });
         RELEASE_LOG_ERROR(WebAuthn, "WebPageProxy had been released");
@@ -94,7 +116,9 @@ void WebAuthenticatorCoordinatorProxy::makeCredential(IPC::Connection&, FrameIde
         return handler({ }, static_cast<AuthenticatorAttachment>(0), ExceptionData { ExceptionCode::InvalidStateError, { } });
     }
 
-    handleRequest({ { }, WTF::move(options), *webPageProxy, WebAuthenticationPanelResult::Unavailable, nullptr, GlobalFrameIdentifier { webPageProxy->webPageIDInMainFrameProcess(), frameId }, WTF::move(frameInfo), String(), nullptr, mediation, std::nullopt }, WTF::move(handler));
+    auto wrappedHandler = wrapHandlerForPasskeyLoginDetection(connection, *webPageProxy, *frame, mediation, WTF::move(handler));
+
+    handleRequest({ { }, WTF::move(options), *webPageProxy, WebAuthenticationPanelResult::Unavailable, nullptr, GlobalFrameIdentifier { webPageProxy->webPageIDInMainFrameProcess(), frameId }, WTF::move(frameInfo), String(), nullptr, mediation, std::nullopt }, WTF::move(wrappedHandler));
 }
 
 void WebAuthenticatorCoordinatorProxy::getAssertion(IPC::Connection& connection, FrameIdentifier frameId, FrameInfoData&& frameInfo, PublicKeyCredentialRequestOptions&& options, MediationRequirement mediation, IPC::Untrusted<std::optional<WebCore::SecurityOriginData>>&& untrustedParentOrigin, RequestCompletionHandler&& handler)
@@ -103,7 +127,7 @@ void WebAuthenticatorCoordinatorProxy::getAssertion(IPC::Connection& connection,
     // derives itself, but only where one of them is HTTP-family.
     // FIXME: https://bugs.webkit.org/show_bug.cgi?id=325604 Add a new validator to strengthen this check
     auto parentOrigin = WTF::move(untrustedParentOrigin).unsafeExtractWithoutValidation(IPC::UnvalidatedReason::ValidatedElsewhere);
-    RefPtr webPageProxy = m_webPageProxy.get();
+    RefPtr webPageProxy = m_webPageProxy;
     if (!webPageProxy) {
         handler({ }, (AuthenticatorAttachment)0, ExceptionData { ExceptionCode::NotSupportedError, "This request is not supported at this time."_s });
         RELEASE_LOG_ERROR(WebAuthn, "WebPageProxy had been released");
@@ -135,7 +159,9 @@ void WebAuthenticatorCoordinatorProxy::getAssertion(IPC::Connection& connection,
         }
     }
 
-    handleRequest({ { }, WTF::move(options), *webPageProxy, WebAuthenticationPanelResult::Unavailable, nullptr, GlobalFrameIdentifier { webPageProxy->webPageIDInMainFrameProcess(), frameId }, WTF::move(frameInfo), String(), nullptr, mediation, parentOrigin }, WTF::move(handler));
+    auto wrappedHandler = wrapHandlerForPasskeyLoginDetection(connection, *webPageProxy, *frame, mediation, WTF::move(handler));
+
+    handleRequest({ { }, WTF::move(options), *webPageProxy, WebAuthenticationPanelResult::Unavailable, nullptr, GlobalFrameIdentifier { webPageProxy->webPageIDInMainFrameProcess(), frameId }, WTF::move(frameInfo), String(), nullptr, mediation, parentOrigin }, WTF::move(wrappedHandler));
 }
 
 void WebAuthenticatorCoordinatorProxy::handleRequest(WebAuthenticationRequestData&& data, RequestCompletionHandler&& handler)

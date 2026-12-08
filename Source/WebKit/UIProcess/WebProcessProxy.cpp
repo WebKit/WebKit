@@ -2998,14 +2998,6 @@ void WebProcessProxy::didCollectPrewarmInformation(IPC::Untrusted<WebCore::Regis
     protect(processPool())->didCollectPrewarmInformation(domain, prewarmInformation);
 }
 
-void WebProcessProxy::didCompleteAutofill(IPC::Untrusted<WebCore::Site>&& untrustedSite)
-{
-    EXTRACT_WITH_MESSAGE_CHECK(site, untrustedSite, ProcessSpeaksForDomain { *this });
-    MESSAGE_CHECK(!site.isEmpty());
-    if (RefPtr dataStore = websiteDataStore())
-        protect(dataStore->isolatedSiteStore())->addSite(site, IsolatedSiteStore::Signal::Autofill);
-}
-
 void WebProcessProxy::didObserveFirstPartyUserGesture(IPC::Untrusted<WebCore::Site>&& untrustedSite)
 {
     EXTRACT_WITH_MESSAGE_CHECK(site, untrustedSite, ProcessParticipatesInPageWithSite { *this });

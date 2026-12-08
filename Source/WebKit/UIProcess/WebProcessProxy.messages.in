@@ -59,8 +59,6 @@ messages -> WebProcessProxy WantsDispatchMessage {
 
     DidCollectPrewarmInformation(IPC::Untrusted<WebCore::RegistrableDomain> domain, struct WebCore::PrewarmInformation prewarmInformation)
 
-    DidCompleteAutofill(IPC::Untrusted<WebCore::Site> site)
-
     DidObserveFirstPartyUserGesture(IPC::Untrusted<WebCore::Site> site)
 
 #if PLATFORM(COCOA)

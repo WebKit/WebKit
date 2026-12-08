@@ -254,6 +254,7 @@ public:
     void dumpResourceLoadStatistics(CompletionHandler<void(const String&)>&&);
     void logTestingEvent(const String&);
     IsolatedSiteStore& isolatedSiteStore() LIFETIME_BOUND;
+    void didDetectPossibleLogin(const WebCore::Site&, LoginDetectionMethod);
     std::optional<OptionSet<IsolatedSiteStore::Signal>> isolatedSiteSignalsForTesting(const URL&);
     void setHighValueFraudTargetDomainsForTesting(Vector<String>&&);
     void setMaximumIsolatedSiteCountForTesting(size_t);

@@ -62,9 +62,11 @@
 #include <WebCore/CredentialStorage.h>
 #include <WebCore/DatabaseTracker.h>
 #include <WebCore/HTMLMediaElement.h>
+#include <WebCore/IPAddressSpace.h>
 #include <WebCore/LocalNetworkAccess.h>
 #include <WebCore/NotificationResources.h>
 #include <WebCore/OriginLock.h>
+#include <WebCore/PublicSuffixStore.h>
 #include <WebCore/RegistrableDomain.h>
 #include <WebCore/ResourceRequest.h>
 #include <WebCore/SQLiteFileSystem.h>
@@ -1570,6 +1572,45 @@ IsolatedSiteStore& WebsiteDataStore::isolatedSiteStore() LIFETIME_BOUND
     }
 
     return *m_isolatedSiteStore;
+}
+
+static IsolatedSiteStore::Signal toIsolatedSiteSignal(LoginDetectionMethod method)
+{
+    switch (method) {
+    case LoginDetectionMethod::Autofill:
+        return IsolatedSiteStore::Signal::Autofill;
+    case LoginDetectionMethod::Password:
+        return IsolatedSiteStore::Signal::PasswordInput;
+    case LoginDetectionMethod::OAuth:
+        return IsolatedSiteStore::Signal::OAuth;
+    case LoginDetectionMethod::Passkey:
+        return IsolatedSiteStore::Signal::Passkey;
+    case LoginDetectionMethod::LoginStatus:
+        return IsolatedSiteStore::Signal::LoginStatus;
+    }
+    ASSERT_NOT_REACHED();
+    return IsolatedSiteStore::Signal::Autofill;
+}
+
+void WebsiteDataStore::didDetectPossibleLogin(const WebCore::Site& site, LoginDetectionMethod method)
+{
+    ASSERT(RunLoop::isMain());
+
+    if (site.isEmpty())
+        return;
+
+    if (site.protocol() != "http"_s && site.protocol() != "https"_s)
+        return;
+
+    if (WebCore::determineIPAddressSpace(site) != WebCore::IPAddressSpace::Public)
+        return;
+
+    auto& domain = site.domain().string();
+    if (URL::hostIsIPAddress(domain) || WebCore::PublicSuffixStore::singleton().topPrivatelyControlledDomain(domain).isEmpty())
+        return;
+
+    protect(isolatedSiteStore())->addSite(site, toIsolatedSiteSignal(method));
+    m_client->didDetectPossibleLogin(site, method);
 }
 
 bool WebsiteDataStore::computeSiteIsolationHighValueFraudTargetDomainsEnabled() const

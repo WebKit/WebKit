@@ -298,7 +298,7 @@ void IsolatedSiteStore::recordSignals(const WebCore::RegistrableDomain& domain, 
 
 auto IsolatedSiteStore::evictionTier(OptionSet<Signal> signals) -> EvictionTier
 {
-    if (!firstPartySignals.containsAll(signals))
+    if (signals.containsAny(credentialSignals))
         return EvictionTier::CredentialEvidence;
 
     if (signals.contains(Signal::FirstPartyUserGesture))
@@ -372,6 +372,7 @@ void IsolatedSiteStore::setMaximumSiteCountForTesting(uint32_t maximumSiteCount)
 
 void IsolatedSiteStore::addSite(const WebCore::Site& site, Signal signal)
 {
+    ASSERT(!site.isEmpty());
     recordSignals(site.domain(), signal, today());
 }
 

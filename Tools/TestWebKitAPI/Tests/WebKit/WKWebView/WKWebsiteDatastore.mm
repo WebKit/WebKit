@@ -31,15 +31,19 @@
 #import "Helpers/cocoa/HTTPServer.h"
 #import "Helpers/cocoa/SiteIsolationTestUtilities.h"
 #import "Helpers/cocoa/TestNavigationDelegate.h"
+#import "Helpers/cocoa/TestUIDelegate.h"
 #import "Helpers/cocoa/TestWKWebView.h"
 #import <WebCore/SQLiteDatabase.h>
 #import <WebCore/SQLiteStatement.h>
+#import <WebKit/WKContentWorldConfiguration.h>
+#import <WebKit/WKContentWorldPrivate.h>
 #import <WebKit/WKPreferencesPrivate.h>
 #import <WebKit/WKProcessPoolPrivate.h>
 #import <WebKit/WKWebViewPrivate.h>
 #import <WebKit/WKWebsiteDataRecordPrivate.h>
 #import <WebKit/WKWebsiteDataStorePrivate.h>
 #import <WebKit/WebKit.h>
+#import <WebKit/_WKFeature.h>
 #import <WebKit/_WKWebsiteDataSize.h>
 #import <WebKit/_WKWebsiteDataStoreConfiguration.h>
 #import <WebKit/_WKWebsiteDataStoreDelegate.h>
@@ -2428,13 +2432,14 @@ TEST(WKWebsiteDataStore, FirstPartyUserGestureInSubframeDoesNotMarkSubframeSite)
 struct IsolatedSiteStoreTestOptions {
     NSURL *resourceLoadStatisticsDirectory { nil };
     bool trackingPreventionEnabled { false };
+    bool userSignalsEnabled { true };
 };
 
 static RetainPtr<WKWebsiteDataStore> persistentDataStore(const HTTPServer& server, NSURL *directory, IsolatedSiteStoreTestOptions options = { })
 {
     RetainPtr storeConfiguration = adoptNS([[_WKWebsiteDataStoreConfiguration alloc] initWithDirectory:directory]);
     [storeConfiguration setHTTPSProxy:[NSURL URLWithString:[NSString stringWithFormat:@"https://127.0.0.1:%d/", server.port()]]];
-    storeConfiguration.get().isolatedSiteStoreUserSignalsEnabled = YES;
+    storeConfiguration.get().isolatedSiteStoreUserSignalsEnabled = options.userSignalsEnabled;
     if (options.resourceLoadStatisticsDirectory)
         storeConfiguration.get()._resourceLoadStatisticsDirectory = options.resourceLoadStatisticsDirectory;
 
@@ -2855,6 +2860,439 @@ TEST(IsolatedSiteStore, DisabledByDefault)
 
     constexpr NSUInteger highValueFraudTargetSignal = 1 << 3;
     EXPECT_EQ(highValueFraudTargetSignal, isolatedSiteSignals(dataStore.get(), @"https://fraud-target.example/"));
+}
+
+} // namespace TestWebKitAPI
+
+struct DetectedLoginEvent {
+    RetainPtr<NSString> domain;
+    _WKLoginDetectionMethod method;
+    BOOL isKnownHighValueDomain;
+};
+
+@interface TestLoginDetectionDelegate : NSObject <_WKWebsiteDataStoreDelegate>
+@end
+
+@implementation TestLoginDetectionDelegate {
+@public
+    Vector<DetectedLoginEvent> events;
+}
+
+- (void)websiteDataStore:(WKWebsiteDataStore *)dataStore didDetectPossibleLoginOnDomain:(NSString *)registrableDomain method:(_WKLoginDetectionMethod)method isKnownHighValueDomain:(BOOL)isKnownHighValueDomain
+{
+    events.append({ registrableDomain, method, isKnownHighValueDomain });
+}
+
+@end
+
+namespace TestWebKitAPI {
+
+static RetainPtr<TestWKWebView> testWebViewForDataStore(WKWebsiteDataStore *dataStore, TestNavigationDelegate *navigationDelegate)
+{
+    RetainPtr viewConfiguration = adoptNS([WKWebViewConfiguration new]);
+    [viewConfiguration setWebsiteDataStore:dataStore];
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:viewConfiguration.get()]);
+    webView.get().navigationDelegate = navigationDelegate;
+    return webView;
+}
+
+TEST(LoginDetection, AutofillAndFiltering)
+{
+    NSURL *directory = temporaryDirectoryForIsolatedSiteStoreTest(@"LoginDetectionAutofill");
+    RetainPtr storeConfiguration = adoptNS([[_WKWebsiteDataStoreConfiguration alloc] initWithDirectory:directory]);
+    RetainPtr dataStore = adoptNS([[WKWebsiteDataStore alloc] _initWithConfiguration:storeConfiguration.get()]);
+    [dataStore _setHighValueFraudTargetDomainsForTesting:@[@"high-value.example"]];
+    RetainPtr delegate = adoptNS([TestLoginDetectionDelegate new]);
+    dataStore.get()._delegate = delegate.get();
+
+    RetainPtr viewConfiguration = adoptNS([WKWebViewConfiguration new]);
+    [viewConfiguration setWebsiteDataStore:dataStore.get()];
+    for (_WKFeature *feature in [WKPreferences _features]) {
+        if ([feature.key isEqualToString:@"LoginStatusAPIEnabled"]) {
+            [viewConfiguration.get().preferences _setEnabled:YES forFeature:feature];
+            break;
+        }
+    }
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:viewConfiguration.get()]);
+
+    RetainPtr worldConfig = adoptNS([WKContentWorldConfiguration new]);
+    worldConfig.get().autofillScriptingEnabled = YES;
+    RetainPtr autofillWorld = [WKContentWorld worldWithConfiguration:worldConfig.get()];
+
+    auto runAutofillJS = [&](TestWKWebView *targetWebView, NSString *script) {
+        __block bool done = false;
+        [targetWebView evaluateJavaScript:script inFrame:nil inContentWorld:autofillWorld.get() completionHandler:^(id, NSError *error) {
+            EXPECT_NULL(error);
+            done = true;
+        }];
+        Util::run(&done);
+    };
+
+    NSURL *url = [NSURL URLWithString:@"https://example.com/login"];
+    [webView synchronouslyLoadHTMLString:@"<!DOCTYPE html><input id='name' type='text'><input id='password' type='password'>" baseURL:url];
+
+    // First-party visit and non-password autofill must not fire.
+    EXPECT_EQ(0u, delegate->events.size());
+    runAutofillJS(webView.get(), @"document.getElementById('name').value = 'alice'; document.getElementById('name').autofilled = true;");
+    [webView objectByEvaluatingJavaScript:@"true"];
+    EXPECT_EQ(0u, delegate->events.size());
+
+    // Password autofill fires once with isKnownHighValueDomain = NO.
+    runAutofillJS(webView.get(), @"document.getElementById('password').value = 'secret'; document.getElementById('password').autofilled = true;");
+    EXPECT_TRUE(Util::waitFor([&] {
+        return delegate->events.size() == 1;
+    }));
+    EXPECT_WK_STREQ(@"example.com", delegate->events[0].domain.get());
+    EXPECT_EQ(_WKLoginDetectionMethodAutofill, delegate->events[0].method);
+    EXPECT_FALSE(delegate->events[0].isKnownHighValueDomain);
+
+    // Another signal for the same site on the same committed load is deduplicated.
+    __block bool done = false;
+    [webView callAsyncJavaScript:@"await navigator.setStatus('logged-in'); return true;" arguments:nil inFrame:nil inContentWorld:WKContentWorld.pageWorld completionHandler:^(id, NSError *error) {
+        EXPECT_NULL(error);
+        done = true;
+    }];
+    Util::run(&done);
+    EXPECT_EQ(1u, delegate->events.size());
+
+    // Committing a new main-frame load clears per-load dedup and notifies again.
+    [webView synchronouslyLoadHTMLString:@"<!DOCTYPE html><input id='password' type='password'>" baseURL:url];
+    runAutofillJS(webView.get(), @"document.getElementById('password').value = 'secret'; document.getElementById('password').autofilled = true;");
+    EXPECT_TRUE(Util::waitFor([&] {
+        return delegate->events.size() == 2;
+    }));
+    EXPECT_WK_STREQ(@"example.com", delegate->events[1].domain.get());
+    EXPECT_EQ(_WKLoginDetectionMethodAutofill, delegate->events[1].method);
+
+    // Known high-value domains report isKnownHighValueDomain = YES.
+    [webView synchronouslyLoadHTMLString:@"<!DOCTYPE html><input id='password' type='password'>" baseURL:[NSURL URLWithString:@"https://high-value.example/login"]];
+    runAutofillJS(webView.get(), @"document.getElementById('password').value = 'secret'; document.getElementById('password').autofilled = true;");
+    EXPECT_TRUE(Util::waitFor([&] {
+        return delegate->events.size() == 3;
+    }));
+    EXPECT_WK_STREQ(@"high-value.example", delegate->events[2].domain.get());
+    EXPECT_EQ(_WKLoginDetectionMethodAutofill, delegate->events[2].method);
+    EXPECT_TRUE(delegate->events[2].isKnownHighValueDomain);
+
+    // Non-public, IP literal, single-label intranet, and non-HTTP origins are ignored.
+    for (NSString *ignoredURLString in @[@"https://localhost/login", @"http://127.0.0.1/login", @"http://192.168.1.1/login", @"http://printer.local/login", @"http://8.8.8.8/login", @"http://wiki/login", @"file:///login"]) {
+        [webView synchronouslyLoadHTMLString:@"<!DOCTYPE html><input id='password' type='password'>" baseURL:[NSURL URLWithString:ignoredURLString]];
+        runAutofillJS(webView.get(), @"document.getElementById('password').value = 'secret'; document.getElementById('password').autofilled = true;");
+        [webView objectByEvaluatingJavaScript:@"true"];
+    }
+    EXPECT_EQ(3u, delegate->events.size());
+
+    // Non-persistent stores still record to IsolatedSiteStore, but suppress the delegate callback.
+    RetainPtr ephemeralConfig = adoptNS([[_WKWebsiteDataStoreConfiguration alloc] initNonPersistentConfiguration]);
+    ephemeralConfig.get().isolatedSiteStoreUserSignalsEnabled = YES;
+    RetainPtr ephemeralStore = adoptNS([[WKWebsiteDataStore alloc] _initWithConfiguration:ephemeralConfig.get()]);
+    [ephemeralStore _setHighValueFraudTargetDomainsForTesting:@[]];
+    RetainPtr ephemeralDelegate = adoptNS([TestLoginDetectionDelegate new]);
+    ephemeralStore.get()._delegate = ephemeralDelegate.get();
+
+    RetainPtr ephemeralViewConfig = adoptNS([WKWebViewConfiguration new]);
+    [ephemeralViewConfig setWebsiteDataStore:ephemeralStore.get()];
+    RetainPtr ephemeralWebView = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:ephemeralViewConfig.get()]);
+    [ephemeralWebView synchronouslyLoadHTMLString:@"<!DOCTYPE html><input id='password' type='password'>" baseURL:url];
+    runAutofillJS(ephemeralWebView.get(), @"document.getElementById('password').value = 'secret'; document.getElementById('password').autofilled = true;");
+
+    constexpr NSUInteger autofillSignal = 1 << 0;
+    EXPECT_TRUE(Util::waitFor([&] {
+        return !!(isolatedSiteSignals(ephemeralStore.get(), @"https://example.com/") & autofillSignal);
+    }));
+    EXPECT_EQ(0u, ephemeralDelegate->events.size());
+}
+
+#if PLATFORM(MAC)
+
+TEST(LoginDetection, PasswordTypingMainFrameAndSubframe)
+{
+    HTTPServer server({
+        { "/main"_s, { "<body style='margin:0'><input id='text' type='text'><input id='pw' type='password'><br><iframe src='https://webkit.org/iframe' style='width:300px;height:100px;border:0'></iframe></body>"_s } },
+        { "/iframe"_s, { "<body style='margin:0'><input id='subpw' type='password' style='width:200px;height:50px'></body>"_s } }
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    NSURL *directory = temporaryDirectoryForIsolatedSiteStoreTest(@"LoginDetectionPasswordTyping");
+    RetainPtr dataStore = persistentDataStore(server, directory);
+    [dataStore _setHighValueFraudTargetDomainsForTesting:@[]];
+    RetainPtr delegate = adoptNS([TestLoginDetectionDelegate new]);
+    dataStore.get()._delegate = delegate.get();
+
+    RetainPtr navigationDelegate = adoptNS([TestNavigationDelegate new]);
+    [navigationDelegate allowAnyTLSCertificate];
+    RetainPtr webView = testWebViewForDataStore(dataStore.get(), navigationDelegate.get());
+
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/main"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+
+    // Typing into a non-password text field must not fire.
+    [webView objectByEvaluatingJavaScript:@"document.getElementById('text').focus(); true"];
+    [webView typeCharacter:'a'];
+    [webView objectByEvaluatingJavaScript:@"true"];
+    EXPECT_EQ(0u, delegate->events.size());
+
+    // Typing multiple characters into a main-frame password field must fire once.
+    [webView objectByEvaluatingJavaScript:@"document.getElementById('pw').focus(); true"];
+    [webView typeCharacter:'s'];
+    [webView typeCharacter:'e'];
+    [webView typeCharacter:'c'];
+
+    EXPECT_TRUE(Util::waitFor([&] {
+        return delegate->events.size() == 1;
+    }));
+    EXPECT_WK_STREQ(@"example.com", delegate->events[0].domain.get());
+    EXPECT_EQ(_WKLoginDetectionMethodPassword, delegate->events[0].method);
+    EXPECT_FALSE(delegate->events[0].isKnownHighValueDomain);
+
+    constexpr NSUInteger passwordInputSignal = 1 << 4;
+    EXPECT_TRUE(isolatedSiteSignals(dataStore.get(), @"https://example.com/") & passwordInputSignal);
+
+    // Clicking and typing into a cross-site iframe password field must report the iframe's domain.
+    NSArray<NSNumber *> *coords = [webView objectByEvaluatingJavaScript:@"(() => { const r = document.querySelector('iframe').getBoundingClientRect(); return [r.left + 40, r.top + 25]; })()"];
+    [webView sendClickAtPoint:NSMakePoint(coords[0].doubleValue, [webView frame].size.height - coords[1].doubleValue)];
+    [webView waitForPendingMouseEvents];
+    [webView typeCharacter:'p'];
+    [webView typeCharacter:'w'];
+
+    EXPECT_TRUE(Util::waitFor([&] {
+        return delegate->events.size() == 2;
+    }));
+    EXPECT_WK_STREQ(@"webkit.org", delegate->events[1].domain.get());
+    EXPECT_EQ(_WKLoginDetectionMethodPassword, delegate->events[1].method);
+    EXPECT_FALSE(delegate->events[1].isKnownHighValueDomain);
+    EXPECT_TRUE(isolatedSiteSignals(dataStore.get(), @"https://webkit.org/") & passwordInputSignal);
+}
+
+#endif // PLATFORM(MAC)
+
+TEST(LoginDetection, LoginStatusAPI)
+{
+    NSURL *directory = temporaryDirectoryForIsolatedSiteStoreTest(@"LoginDetectionLoginStatus");
+    RetainPtr storeConfiguration = adoptNS([[_WKWebsiteDataStoreConfiguration alloc] initWithDirectory:directory]);
+    storeConfiguration.get().isolatedSiteStoreUserSignalsEnabled = YES;
+    RetainPtr dataStore = adoptNS([[WKWebsiteDataStore alloc] _initWithConfiguration:storeConfiguration.get()]);
+    [dataStore _setHighValueFraudTargetDomainsForTesting:@[]];
+    RetainPtr delegate = adoptNS([TestLoginDetectionDelegate new]);
+    dataStore.get()._delegate = delegate.get();
+
+    RetainPtr viewConfiguration = adoptNS([WKWebViewConfiguration new]);
+    [viewConfiguration setWebsiteDataStore:dataStore.get()];
+    for (_WKFeature *feature in [WKPreferences _features]) {
+        if ([feature.key isEqualToString:@"LoginStatusAPIEnabled"]) {
+            [viewConfiguration.get().preferences _setEnabled:YES forFeature:feature];
+            break;
+        }
+    }
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:viewConfiguration.get()]);
+    [webView synchronouslyLoadHTMLString:@"<!DOCTYPE html>main" baseURL:[NSURL URLWithString:@"https://example.com/"]];
+
+    // Setting logged-out must not notify the delegate.
+    __block bool done = false;
+    [webView callAsyncJavaScript:@"await navigator.setStatus('logged-out'); return true;" arguments:nil inFrame:nil inContentWorld:WKContentWorld.pageWorld completionHandler:^(id, NSError *error) {
+        EXPECT_NULL(error);
+        done = true;
+    }];
+    Util::run(&done);
+    EXPECT_EQ(0u, delegate->events.size());
+
+    // Setting logged-in notifies the delegate and records Signal::LoginStatus.
+    done = false;
+    [webView callAsyncJavaScript:@"await navigator.setStatus('logged-in'); return true;" arguments:nil inFrame:nil inContentWorld:WKContentWorld.pageWorld completionHandler:^(id, NSError *error) {
+        EXPECT_NULL(error);
+        done = true;
+    }];
+    Util::run(&done);
+
+    EXPECT_TRUE(Util::waitFor([&] {
+        return delegate->events.size() == 1;
+    }));
+    EXPECT_WK_STREQ(@"example.com", delegate->events[0].domain.get());
+    EXPECT_EQ(_WKLoginDetectionMethodLoginStatus, delegate->events[0].method);
+    EXPECT_FALSE(delegate->events[0].isKnownHighValueDomain);
+
+    constexpr NSUInteger loginStatusSignal = 1 << 7;
+    EXPECT_TRUE(isolatedSiteSignals(dataStore.get(), @"https://example.com/") & loginStatusSignal);
+}
+
+TEST(LoginDetection, OAuthRedirectFlow)
+{
+    HTTPServer server({
+        { "/home"_s, { "<!DOCTYPE html>rp home"_s } },
+        // Initial IdP URL with client_id immediately 302s to a sign-in page without client_id.
+        { "/auth?client_id=123"_s, { 302, { { "Location"_s, "https://idp.example/signin"_s } }, ""_s } },
+        { "/signin"_s, { "<!DOCTYPE html>idp signin"_s } },
+        { "/step2"_s, { "<!DOCTYPE html>idp step 2"_s } },
+        { "/step3"_s, { "<!DOCTYPE html>idp step 3"_s } },
+        { "/step4"_s, { "<!DOCTYPE html>idp step 4"_s } },
+        { "/callback?code=secret"_s, { "<!DOCTYPE html>rp callback"_s } },
+        { "/callback?code=toolate"_s, { "<!DOCTYPE html>rp callback"_s } },
+        { "/callback"_s, { "<!DOCTYPE html>rp callback"_s } },
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    NSURL *directory = temporaryDirectoryForIsolatedSiteStoreTest(@"LoginDetectionOAuthRedirect");
+    RetainPtr dataStore = persistentDataStore(server, directory);
+    [dataStore _setHighValueFraudTargetDomainsForTesting:@[]];
+    RetainPtr delegate = adoptNS([TestLoginDetectionDelegate new]);
+    dataStore.get()._delegate = delegate.get();
+
+    RetainPtr navigationDelegate = adoptNS([TestNavigationDelegate new]);
+    [navigationDelegate allowAnyTLSCertificate];
+    RetainPtr webView = testWebViewForDataStore(dataStore.get(), navigationDelegate.get());
+
+    // Authorization code flow across an initial 302 redirect.
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://rp.example/home"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://idp.example/auth?client_id=123"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+    EXPECT_EQ(0u, delegate->events.size());
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://rp.example/callback?code=secret"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+
+    EXPECT_EQ(1u, delegate->events.size());
+    EXPECT_WK_STREQ(@"rp.example", delegate->events[0].domain.get());
+    EXPECT_EQ(_WKLoginDetectionMethodOAuth, delegate->events[0].method);
+    EXPECT_FALSE(delegate->events[0].isKnownHighValueDomain);
+    constexpr NSUInteger oauthSignal = 1 << 5;
+    EXPECT_TRUE(isolatedSiteSignals(dataStore.get(), @"https://rp.example/") & oauthSignal);
+
+    // Implicit flow with completion token in URL fragment.
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://idp.example/auth?client_id=123"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://rp2.example/callback#state=ok&access_token=tok"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+
+    EXPECT_EQ(2u, delegate->events.size());
+    EXPECT_WK_STREQ(@"rp2.example", delegate->events[1].domain.get());
+    EXPECT_EQ(_WKLoginDetectionMethodOAuth, delegate->events[1].method);
+
+    // Exceeding the navigation limit cancels the in-flight flow.
+    for (NSString *urlString in @[@"https://idp.example/auth?client_id=123", @"https://idp.example/step2", @"https://idp.example/step3", @"https://idp.example/step4", @"https://rp3.example/callback?code=toolate"]) {
+        [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:urlString]]];
+        [navigationDelegate waitForDidFinishNavigation];
+    }
+    EXPECT_EQ(2u, delegate->events.size());
+}
+
+TEST(LoginDetection, OAuthPopupFlow)
+{
+    HTTPServer server({
+        { "/home"_s, { "<!DOCTYPE html>rp home"_s } },
+        { "/other"_s, { "<!DOCTYPE html>other"_s } },
+        { "/store"_s, { "<!DOCTYPE html>shopping"_s } },
+        { "/auth?client_id=123"_s, { "<!DOCTYPE html>idp popup"_s } },
+        { "/auth?client_id=456"_s, { "<!DOCTYPE html>idp popup 2"_s } },
+        { "/verify"_s, { "<!DOCTYPE html>sso verify"_s } },
+        { "/callback?code=secret"_s, { "<!DOCTYPE html>callback"_s } },
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    NSURL *directory = temporaryDirectoryForIsolatedSiteStoreTest(@"LoginDetectionOAuthPopup");
+    RetainPtr dataStore = persistentDataStore(server, directory, { .userSignalsEnabled = false });
+    [dataStore _setHighValueFraudTargetDomainsForTesting:@[]];
+    RetainPtr delegate = adoptNS([TestLoginDetectionDelegate new]);
+    dataStore.get()._delegate = delegate.get();
+
+    RetainPtr navigationDelegate = adoptNS([TestNavigationDelegate new]);
+    [navigationDelegate allowAnyTLSCertificate];
+    RetainPtr openerView = testWebViewForDataStore(dataStore.get(), navigationDelegate.get());
+    openerView.get().configuration.preferences.javaScriptCanOpenWindowsAutomatically = YES;
+
+    __block RetainPtr<TestWKWebView> popupView;
+    __block RetainPtr<TestNavigationDelegate> popupNavDelegate = adoptNS([TestNavigationDelegate new]);
+    [popupNavDelegate allowAnyTLSCertificate];
+    __block bool popupClosed = false;
+
+    RetainPtr uiDelegate = adoptNS([TestUIDelegate new]);
+    uiDelegate.get().createWebViewWithConfiguration = ^(WKWebViewConfiguration *configuration, WKNavigationAction *, WKWindowFeatures *) {
+        popupView = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 400, 400) configuration:configuration]);
+        popupView.get().navigationDelegate = popupNavDelegate.get();
+        popupView.get().UIDelegate = uiDelegate.get();
+        return popupView.get();
+    };
+    uiDelegate.get().webViewDidClose = ^(WKWebView *) {
+        popupClosed = true;
+    };
+    openerView.get().UIDelegate = uiDelegate.get();
+
+    // Case 1: User closes popup without script window.close() -> must not fire.
+    [openerView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://rp-abandoned.example/home"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+    [openerView objectByEvaluatingJavaScript:@"window.open('https://idp.example/auth?client_id=123', 'oauth1'); true"];
+    [popupNavDelegate waitForDidFinishNavigation];
+    [popupView _close];
+    popupView = nil;
+    EXPECT_EQ(0u, delegate->events.size());
+
+    // Case 2: Opener navigates away before popup closes via window.close() -> must not fire.
+    [openerView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://rp-navigated.example/home"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+    [openerView objectByEvaluatingJavaScript:@"window.open('https://idp.example/auth?client_id=123', 'oauth2'); true"];
+    [popupNavDelegate waitForDidFinishNavigation];
+    [openerView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://other.example/other"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+    popupClosed = false;
+    [popupView evaluateJavaScript:@"window.close()" completionHandler:nil];
+    Util::run(&popupClosed);
+    popupView = nil;
+    EXPECT_EQ(0u, delegate->events.size());
+
+    // Case 3: Popup opened with noopener closes via window.close() -> must not fire.
+    [openerView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://rp-noopener.example/home"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+    [openerView objectByEvaluatingJavaScript:@"window.open('https://idp.example/auth?client_id=123', 'oauth3', 'noopener'); true"];
+    [popupNavDelegate waitForDidFinishNavigation];
+    popupClosed = false;
+    [popupView evaluateJavaScript:@"window.close()" completionHandler:nil];
+    Util::run(&popupClosed);
+    popupView = nil;
+    EXPECT_EQ(0u, delegate->events.size());
+
+    // Case 4: Non-OAuth popup then same-tab OAuth flow reports shopping.example, not social.example.
+    [openerView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://social.example/home"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+    [openerView objectByEvaluatingJavaScript:@"window.open('https://shopping.example/store', 'oauth4'); true"];
+    [popupNavDelegate waitForDidFinishNavigation];
+    [popupView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://idp.example/auth?client_id=123"]]];
+    [popupNavDelegate waitForDidFinishNavigation];
+    [popupView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://shopping.example/callback?code=secret"]]];
+    [popupNavDelegate waitForDidFinishNavigation];
+    [popupView _close];
+    popupView = nil;
+
+    EXPECT_EQ(1u, delegate->events.size());
+    EXPECT_WK_STREQ(@"shopping.example", delegate->events[0].domain.get());
+    EXPECT_EQ(_WKLoginDetectionMethodOAuth, delegate->events[0].method);
+
+    // Case 5: Commit-path completion clears m_popupOpener so a later script close does not fire.
+    [openerView objectByEvaluatingJavaScript:@"window.open('https://idp.example/auth?client_id=123', 'oauth5'); true"];
+    [popupNavDelegate waitForDidFinishNavigation];
+    [popupView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://other-rp.example/callback?code=secret"]]];
+    [popupNavDelegate waitForDidFinishNavigation];
+    EXPECT_EQ(2u, delegate->events.size());
+    EXPECT_WK_STREQ(@"other-rp.example", delegate->events[1].domain.get());
+
+    [popupView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://idp.example/auth?client_id=456"]]];
+    [popupNavDelegate waitForDidFinishNavigation];
+    popupClosed = false;
+    [popupView evaluateJavaScript:@"window.close()" completionHandler:nil];
+    Util::run(&popupClosed);
+    popupView = nil;
+    EXPECT_EQ(2u, delegate->events.size());
+
+    // Case 6: Popup hops through another domain before window.close() while opener stays on rp.example.
+    [openerView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://rp.example/home"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+    [openerView objectByEvaluatingJavaScript:@"window.open('https://idp.example/auth?client_id=123', 'oauth6'); true"];
+    [popupNavDelegate waitForDidFinishNavigation];
+    [popupView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://sso.example/verify"]]];
+    [popupNavDelegate waitForDidFinishNavigation];
+    popupClosed = false;
+    [popupView evaluateJavaScript:@"window.close()" completionHandler:nil];
+    Util::run(&popupClosed);
+
+    EXPECT_EQ(3u, delegate->events.size());
+    EXPECT_WK_STREQ(@"rp.example", delegate->events[2].domain.get());
+    EXPECT_EQ(_WKLoginDetectionMethodOAuth, delegate->events[2].method);
+    EXPECT_FALSE(delegate->events[2].isKnownHighValueDomain);
 }
 
 } // namespace TestWebKitAPI

@@ -446,6 +446,8 @@ using TextSuggestionID = WTF::UUID;
 
 namespace WebKit {
 
+enum class LoginDetectionMethod : uint8_t;
+
 class CallbackID;
 class ContextMenuContextData;
 class DrawingArea;
@@ -1916,8 +1918,9 @@ public:
 
     void hasStorageAccess(WebCore::RegistrableDomain&& subFrameDomain, WebCore::RegistrableDomain&& topFrameDomain, WebFrame&, CompletionHandler<void(bool)>&&);
     void requestStorageAccess(WebCore::RegistrableDomain&& subFrameDomain, WebCore::RegistrableDomain&& topFrameDomain, WebFrame&, WebCore::StorageAccessScope, WebCore::HasUserGestureOrNoUserGestureRequired, CompletionHandler<void(WebCore::RequestStorageAccessResult)>&&);
-    void setLoginStatus(WebCore::RegistrableDomain&&, WebCore::IsLoggedIn, CompletionHandler<void()>&&);
+    void setLoginStatus(WebCore::LocalFrame&, WebCore::RegistrableDomain&&, WebCore::IsLoggedIn, CompletionHandler<void()>&&);
     void isLoggedIn(WebCore::RegistrableDomain&&, CompletionHandler<void(bool)>&&);
+    void didDetectPossibleLogin(WebCore::LocalFrame&, LoginDetectionMethod);
     bool hasPageLevelStorageAccess(const WebCore::RegistrableDomain& topLevelDomain, const WebCore::RegistrableDomain& resourceDomain) const;
     void addDomainWithPageLevelStorageAccess(const WebCore::RegistrableDomain& topLevelDomain, const WebCore::RegistrableDomain& resourceDomain);
     void clearPageLevelStorageAccess();
@@ -3052,6 +3055,8 @@ private:
 
     bool m_alwaysShowsHorizontalScroller { false };
     bool m_alwaysShowsVerticalScroller { false };
+
+    WeakHashSet<WebCore::Document, WebCore::WeakPtrImplWithEventTargetData> m_notifiedLoginDetectionDocuments;
 
 #if !PLATFORM(COCOA)
     bool m_shouldRenderDOMInGPUProcess { false };

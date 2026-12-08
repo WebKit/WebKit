@@ -33,6 +33,7 @@
 #include "APIContextMenuClient.h"
 #include "APIDiagnosticLoggingClient.h"
 #include "APIDictionary.h"
+#include "APIError.h"
 #include "APIFindClient.h"
 #include "APIFindMatchesClient.h"
 #include "APIFormClient.h"
@@ -101,6 +102,7 @@
 #include "LoadedWebArchive.h"
 #include "LogInitialization.h"
 #include "Logging.h"
+#include "LoginDetectionMethod.h"
 #include "MediaKeySystemPermissionRequestManagerProxy.h"
 #include "MediaPlaybackState.h"
 #include "MessageSenderInlines.h"
@@ -10808,6 +10810,26 @@ void WebPageProxy::recordFirstPartyVisit(const URL& url)
     protect(dataStore->isolatedSiteStore())->addSite(site, IsolatedSiteStore::Signal::FirstPartyVisit);
 }
 
+void WebPageProxy::reportPossibleLogin(const Site& site, LoginDetectionMethod method)
+{
+    if (site.isEmpty() || !internals().notifiedLoginDetectionSites.add(site).isNewEntry)
+        return;
+
+    protect(websiteDataStore())->didDetectPossibleLogin(site, method);
+}
+
+void WebPageProxy::didDetectPossibleLogin(IPC::Connection& connection, FrameIdentifier frameID, LoginDetectionMethod method)
+{
+    Ref process = WebProcessProxy::fromConnection(connection);
+    MESSAGE_CHECK(process, method == LoginDetectionMethod::Autofill || method == LoginDetectionMethod::Password || method == LoginDetectionMethod::LoginStatus);
+
+    RefPtr frame = WebFrameProxy::webFrame(frameID);
+    if (!frame || frame->page() != this || &frame->process() != process.ptr())
+        return;
+
+    reportPossibleLogin(Site { frame->documentSecurityOriginData() }, method);
+}
+
 void WebPageProxy::didCommitLoadForFrame(IPC::Connection& connection, FrameIdentifier frameID, FrameInfoData&& frameInfo, IPC::Untrusted<std::optional<WebCore::SecurityOriginData>>&& untrustedReportedOrigin, ResourceRequest&& request, std::optional<WebCore::NavigationIdentifier> navigationID, String&& mimeType, bool frameHasCustomContentProvider, FrameLoadType frameLoadType, bool hasCertificateInfo, bool usedLegacyTLS, bool wasPrivateRelayed, String&& proxyName, const WebCore::ResourceResponseSource source, bool containsPluginDocument, HasInsecureContent hasInsecureContent, MouseEventPolicy mouseEventPolicy, DocumentSecurityPolicy&& documentSecurityPolicy, IPC::Untrusted<HashSet<WebCore::SecurityOriginData>>&& untrustedCspOriginsThatUpgradeInsecureNavigations, const UserData& userData, RestoredFromBackForwardCache restoredFromBackForwardCache, RefPtr<FrameState>&& redirectReplaceFrameState)
 {
     EXTRACT_FROM_CONNECTION_WITH_MESSAGE_CHECK(cspOriginsThatUpgradeInsecureNavigations, untrustedCspOriginsThatUpgradeInsecureNavigations, ProcessSpeaksForDomain);
@@ -10880,6 +10902,25 @@ void WebPageProxy::didCommitLoadForFrame(IPC::Connection& connection, FrameIdent
     }
 
     if (frame->isMainFrame()) {
+        internals().notifiedLoginDetectionSites.clear();
+
+        if (restoredFromBackForwardCache == RestoredFromBackForwardCache::No) {
+            Vector<URL> redirectChain;
+            auto appendUniqueURL = [&](const URL& url) {
+                if (!url.isEmpty() && (redirectChain.isEmpty() || redirectChain.last() != url))
+                    redirectChain.append(url);
+            };
+            if (navigation) {
+                appendUniqueURL(navigation->originalRequest().url());
+                for (const auto& url : borrow(navigation->redirectChain()))
+                    appendUniqueURL(url);
+            }
+            appendUniqueURL(request.url());
+
+            if (auto requestorSite = internals().oauthFlowDetector.didCommitMainFrameNavigation(redirectChain))
+                reportPossibleLogin(*requestorSite, LoginDetectionMethod::OAuth);
+        }
+
         RegistrableDomain committedDomain { request.url() };
         RegistrableDomain previouslyCommittedDomain { frame->url() };
         // Mirror NetworkStorageSession::didCommitMainFrameNavigation.
@@ -13681,6 +13722,11 @@ void WebPageProxy::createNewPage(IPC::Connection& connection, WindowFeatures&& w
 
         newPage->setOpenedByDOM();
 
+        if (!wantsNoOpener && mainFrameURL.protocolIs("https"_s)) {
+            if (Site openerSite { mainFrameURL }; !openerSite.isEmpty())
+                newPage->internals().oauthFlowDetector.didOpenAsPopup(*this, openerSite);
+        }
+
         if (openerAppInitiatedState)
             newPage->m_lastNavigationWasAppInitiated = *openerAppInitiatedState;
         RefPtr openedMainFrame = newPage->m_mainFrame ? newPage->m_mainFrame->opener() : nullptr;
@@ -13989,6 +14035,9 @@ void WebPageProxy::closePage(IPC::Connection& connection)
         send(Messages::WebPage::CloseFromRemoteFrame());
         return;
     }
+
+    if (auto requestorSite = internals().oauthFlowDetector.didClosePopupByScript())
+        reportPossibleLogin(*requestorSite, LoginDetectionMethod::OAuth);
 
     askClientToClose();
 }
@@ -17712,6 +17761,7 @@ void WebPageProxy::resetStateAfterProcessExited(ProcessTerminationReason termina
     m_hasActiveAnimatedScroll = false;
     m_registeredForFullSpeedUpdates = false;
     internals().sleepDisablers.clear();
+    internals().notifiedLoginDetectionSites.clear();
 
     internals().editorState = EditorState();
     internals().cachedFontAttributesAtSelectionStart.reset();

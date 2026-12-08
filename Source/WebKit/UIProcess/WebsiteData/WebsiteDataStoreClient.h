@@ -29,6 +29,7 @@
 #include "AuthenticationChallengeProxy.h"
 #include "AuthenticationDecisionListener.h"
 #include "BackgroundFetchChange.h"
+#include "LoginDetectionMethod.h"
 #include <WebCore/NotificationData.h>
 #include <wtf/CompletionHandler.h>
 #include <wtf/Seconds.h>
@@ -39,6 +40,7 @@ enum class WasPrivateRelayed : bool;
 struct NotificationData;
 class RegistrableDomain;
 class SecurityOriginData;
+class Site;
 }
 
 namespace WebKit {
@@ -125,6 +127,10 @@ public:
     }
 
     virtual void didEvictDataForDomains(const Vector<WebCore::RegistrableDomain>& domains)
+    {
+    }
+
+    virtual void didDetectPossibleLogin(const WebCore::Site&, LoginDetectionMethod)
     {
     }
 };

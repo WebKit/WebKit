@@ -29,6 +29,7 @@
 #include "APIInjectedBundleEditorClient.h"
 #include "APIInjectedBundleFormClient.h"
 #include "EditorState.h"
+#include "LoginDetectionMethod.h"
 #include "MessageSenderInlines.h"
 #include "SharedBufferReference.h"
 #include "UndoOrRedo.h"
@@ -482,8 +483,15 @@ void WebEditorClient::textDidChangeInTextField(Element& element)
     if (RefPtr page = m_page.get())
         page->injectedBundleFormClient().textDidChangeInTextField(page.get(), *inputElement, webFrame.get(), initiatedByUserTyping);
 
-    if (initiatedByUserTyping)
+    if (initiatedByUserTyping) {
         inputElement->dispatchUserTextInputEvent();
+        if (inputElement->hasEverBeenPasswordField()) [[unlikely]] {
+            if (RefPtr page = m_page; page && !inputElement->value()->isEmpty()) {
+                if (RefPtr frame = inputElement->document().frame())
+                    page->didDetectPossibleLogin(*frame, LoginDetectionMethod::Password);
+            }
+        }
+    }
 }
 
 void WebEditorClient::textDidChangeInTextArea(Element& element)

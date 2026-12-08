@@ -547,6 +547,8 @@ using NodeIdentifier = ObjectIdentifier<NodeIdentifierType>;
 
 namespace WebKit {
 
+enum class LoginDetectionMethod : uint8_t;
+
 class AboutSchemeHandler;
 class AudioSessionRoutingArbitratorProxy;
 class AuthenticationChallengeProxy;
@@ -2452,6 +2454,8 @@ public:
     // Performance logging.
     void logScrollingEvent(uint32_t eventType, MonotonicTime, uint64_t);
 
+    void reportPossibleLogin(const WebCore::Site&, LoginDetectionMethod);
+
     // Form validation messages.
     void showValidationMessage(const WebCore::IntRect& anchorClientRect, String&& message);
     void hideValidationMessage();
@@ -3403,6 +3407,7 @@ private:
     void notifyProcessPoolToPrewarm();
 
     void recordFirstPartyVisit(const URL&);
+    void didDetectPossibleLogin(IPC::Connection&, WebCore::FrameIdentifier, LoginDetectionMethod);
 
     bool attachmentElementEnabled();
     bool modelElementEnabled();

@@ -721,4 +721,6 @@ messages -> WebPageProxy {
     DidEvictBackForwardItem(WebCore::BackForwardItemIdentifier itemID)
     DidEvictBackForwardFrameItem(WebCore::BackForwardFrameItemIdentifier frameItemID)
     DidTakeBackForwardItemForRestoration(WebCore::BackForwardItemIdentifier itemID)
+
+    DidDetectPossibleLogin(WebCore::FrameIdentifier frameID, enum:uint8_t WebKit::LoginDetectionMethod method)
 }
