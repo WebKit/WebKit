@@ -5167,11 +5167,6 @@ void TryNode::emitBytecode(BytecodeGenerator& generator, RegisterID* dst)
     if (!m_catchBlock && m_finallyBlock)
         finallyTryData = tryData;
 
-    unsigned localScopeCountBeforeTryBlock = generator.localScopeCount();
-    auto scopeRegisterMayBeClobbered = [&]() {
-        return generator.localScopeCount() > localScopeCountBeforeTryBlock;
-    };
-
     if (tryCatchDst == generator.ignoredResult())
         generator.emitNodeInIgnoreResultPosition(m_tryBlock);
     else
@@ -5189,12 +5184,9 @@ void TryNode::emitBytecode(BytecodeGenerator& generator, RegisterID* dst)
 
     if (m_catchBlock) {
         // Uncaught exception path: the catch block.
-        generator.emitLabel(*catchLabel);
         RefPtr<RegisterID> thrownValueRegister = generator.newTemporary();
         RegisterID* completionTypeRegister = m_finallyBlock ? finallyContext->completionTypeRegister() : nullptr;
-        generator.emitOutOfLineCatchHandler(thrownValueRegister.get(), completionTypeRegister, tryData);
-        if (scopeRegisterMayBeClobbered())
-            generator.restoreScopeRegister();
+        generator.emitCatchHandlerEntry(*catchLabel, thrownValueRegister.get(), completionTypeRegister, tryData);
 
         if (m_finallyBlock) {
             // If the catch block throws an exception and we have a finally block, then the finally
@@ -5235,13 +5227,7 @@ void TryNode::emitBytecode(BytecodeGenerator& generator, RegisterID* dst)
     if (m_finallyBlock) {
         generator.popFinallyControlFlowScope();
 
-        // Entry to the finally block for CompletionType::Throw to be generated later.
-        generator.emitOutOfLineFinallyHandler(finallyContext->completionValueRegister(), finallyContext->completionTypeRegister(), finallyTryData);
-
-        // Entry to the finally block for CompletionTypes other than Throw.
-        generator.emitLabel(*finallyLabel);
-        if (scopeRegisterMayBeClobbered())
-            generator.restoreScopeRegister();
+        generator.emitFinallyHandlerEntry(finallyContext.value(), finallyTryData);
 
         int finallyStartOffset = m_catchBlock ? m_catchBlock->endOffset() + 1 : m_tryBlock->endOffset() + 1;
         
@@ -5451,8 +5437,7 @@ void FunctionNode::emitBytecode(BytecodeGenerator& generator, RegisterID*)
             generator.popTry(tryData, tryEndLabel.get());
 
             // Catch handler. Runtime populates completionValueRegister with the thrown value.
-            generator.emitLabel(catchLabel.get());
-            generator.emitOutOfLineCatchHandler(finallyContext.completionValueRegister(), nullptr, tryData);
+            generator.emitCatchHandlerEntry(catchLabel.get(), finallyContext.completionValueRegister(), nullptr, tryData);
             generator.emitLoad(finallyContext.completionTypeRegister(), CompletionType::Throw);
 
             generator.popFinallyControlFlowScope();
@@ -5572,9 +5557,8 @@ void FunctionNode::emitBytecode(BytecodeGenerator& generator, RegisterID*)
         generator.popTry(tryData, tryEndLabel.get());
 
         {
-            generator.emitLabel(catchLabel.get());
             RefPtr<RegisterID> thrownValue = generator.newTemporary();
-            generator.emitOutOfLineCatchHandler(thrownValue.get(), nullptr, tryData);
+            generator.emitCatchHandlerEntry(catchLabel.get(), thrownValue.get(), nullptr, tryData);
 
             RefPtr<RegisterID> rejectPromise = generator.moveLinkTimeConstant(nullptr, LinkTimeConstant::rejectPromiseWithFirstResolvingFunctionCallCheck);
             CallArguments rejectArgs(generator, nullptr, 2);

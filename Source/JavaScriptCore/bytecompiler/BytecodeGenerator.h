@@ -213,10 +213,12 @@ namespace JSC {
 
         size_t numberOfJumps() const { return m_jumps.size(); }
         FinallyJump& jumps(size_t i) { return m_jumps[i]; }
+        unsigned localScopeCountBeforeTry() const { return m_localScopeCountBeforeTry; }
 
     private:
         FinallyContext* m_outerContext { nullptr };
         Label* m_finallyLabel { nullptr };
+        unsigned m_localScopeCountBeforeTry { 0 };
         Checked<uint32_t, WTF::CrashOnOverflow> m_numberOfBreaksOrContinues;
         bool m_handlesReturns { false };
         Vector<FinallyJump> m_jumps;
@@ -317,6 +319,8 @@ namespace JSC {
     struct TryData {
         Ref<Label> target;
         HandlerType handlerType;
+        unsigned localScopeCountBeforeTry { 0 };
+        bool scopeRegisterMayBeClobbered { false };
     };
 
     struct TryContext {
@@ -1000,8 +1004,8 @@ namespace JSC {
         // End a try block. 'end' must have been emitted.
         void popTry(TryData*, Label& end);
 
-        void emitOutOfLineCatchHandler(RegisterID* thrownValueRegister, RegisterID* completionTypeRegister, TryData*);
-        void emitOutOfLineFinallyHandler(RegisterID* exceptionRegister, RegisterID* completionTypeRegister, TryData*);
+        void emitCatchHandlerEntry(Label& catchLabel, RegisterID* thrownValueRegister, RegisterID* completionTypeRegister, TryData*);
+        void emitFinallyHandlerEntry(FinallyContext&, TryData*, RegisterID* thrownValueRegister = nullptr);
 
         void pushClassHeadLexicalScope(VariableEnvironment&);
         void popClassHeadLexicalScope(VariableEnvironment&);
@@ -1027,7 +1031,17 @@ namespace JSC {
             return size - 1;
         }
 
+        void emitOutOfLineCatchHandler(RegisterID* thrownValueRegister, RegisterID* completionTypeRegister, TryData*);
+        void emitOutOfLineFinallyHandler(RegisterID* exceptionRegister, RegisterID* completionTypeRegister, TryData*);
         void emitOutOfLineExceptionHandler(RegisterID* exceptionRegister, RegisterID* thrownValueRegister, RegisterID* completionTypeRegister, TryData*);
+        void emitExceptionHandlerEntry(Label& handlerLabel, RegisterID* exceptionRegister, RegisterID* thrownValueRegister, RegisterID* completionTypeRegister, TryData*);
+        ALWAYS_INLINE bool shouldVerifyScopeRegisterDepth() const { return ASSERT_ENABLED || Options::validateBytecode(); }
+        ALWAYS_INLINE void recordExpectedScopeDepth(unsigned expectedDepth)
+        {
+            if (shouldVerifyScopeRegisterDepth()) [[unlikely]]
+                m_expectedScopeDepths.append({ m_lastInstruction.offset(), expectedDepth });
+        }
+        void verifyScopeRegisterDepth();
 
         template<typename ConstructOp>
         RegisterID* emitConstructImpl(RegisterID* dst, RegisterID* func, RegisterID* lazyThis, ExpectedFunction, CallArguments&, const JSTextPosition& divot, const JSTextPosition& divotStart, const JSTextPosition& divotEnd, bool isDefaultDerivedConstructorCall);
@@ -1436,6 +1450,7 @@ namespace JSC {
 
         Vector<TryRange> m_tryRanges;
         SegmentedVector<TryData, 8> m_tryData;
+        Vector<std::pair<unsigned, unsigned>> m_expectedScopeDepths;
 
         Vector<Ref<Label>> m_optionalChainTargetStack;
 
