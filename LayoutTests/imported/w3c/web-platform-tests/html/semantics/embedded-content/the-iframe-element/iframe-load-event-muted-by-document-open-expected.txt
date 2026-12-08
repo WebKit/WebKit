@@ -1,0 +1,14 @@
+
+PASS document.open() from the iframe load event handler of the initial about:blank document mutes the load events of the written document
+PASS document.open() from the iframe load event handler of a navigated document mutes the load events of the written document
+PASS document.open() from the iframe load event handler mutes the load events of a written document that completes in document.close()
+PASS document.write() from the iframe load event handler mutes the load events of the written document
+PASS document.writeln() from the iframe load event handler mutes the load events of the written document
+PASS document.open() called twice from the iframe load event handler mutes the load events of the last written document
+PASS document.open() from the object load event handler mutes the load events of the written document
+PASS document.open() from the child window load event handler mutes the load events of the written document
+PASS document.open() from the child window pageshow event handler does not mute the load events of the written document
+PASS document.open() outside of the iframe load event does not mute the load events
+PASS document.open() outside of the iframe load event, after a muted one, does not mute the load events
+PASS A navigation after the load events were muted creates a new document whose load event is not muted
+
