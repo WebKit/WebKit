@@ -589,7 +589,7 @@ static Vector<AtomString> classListForNamedViewTransitionPseudoElement(const Doc
 
     ASSERT(!name.isNull());
 
-    auto* capturedElement = activeViewTransition->namedElements().find(name);
+    auto* capturedElement = activeViewTransition->namedElements().get(name);
     if (!capturedElement)
         return { };
 

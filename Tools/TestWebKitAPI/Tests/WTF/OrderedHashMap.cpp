@@ -32,6 +32,7 @@
 #include <wtf/Ref.h>
 #include <wtf/RefCounted.h>
 #include <wtf/RefPtr.h>
+#include <wtf/UniqueRef.h>
 #include <wtf/text/MakeString.h>
 #include <wtf/text/StringHash.h>
 #include <wtf/text/WTFString.h>
@@ -117,6 +118,26 @@ TEST(WTF_OrderedHashMap, GetOptional)
 
     auto missing = map.getOptional(999);
     EXPECT_FALSE(missing.has_value());
+}
+
+TEST(WTF_OrderedHashMap, UniqueRefValue)
+{
+    OrderedHashMap<int, UniqueRef<int>> map;
+    map.add(5, makeUniqueRefWithoutFastMallocCheck<int>(5));
+    map.ensure(6, [] {
+        return makeUniqueRefWithoutFastMallocCheck<int>(6);
+    });
+
+    const auto& constMap = map;
+    int* shouldBeFive = constMap.get(5);
+    ASSERT_NE(shouldBeFive, nullptr);
+    EXPECT_EQ(*shouldBeFive, 5);
+    EXPECT_EQ(constMap.get(999), nullptr);
+
+    std::unique_ptr<int> takenFive = map.take(5);
+    EXPECT_EQ(*takenFive, 5);
+    EXPECT_FALSE(map.contains(5));
+    EXPECT_EQ(*map.get(6), 6);
 }
 
 TEST(WTF_OrderedHashMap, InsertionOrderPreserved)

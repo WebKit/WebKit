@@ -3951,7 +3951,7 @@ String Internals::viewTransitionOldCaptureState(Document& document, const AtomSt
     RefPtr viewTransition = document.activeViewTransition();
     if (!viewTransition)
         return "none"_s;
-    auto* capturedElement = viewTransition->namedElements().find(name);
+    auto* capturedElement = viewTransition->namedElements().get(name);
     if (!capturedElement)
         return "none"_s;
     if (capturedElement->oldDisplayOnlyImage)

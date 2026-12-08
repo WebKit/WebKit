@@ -155,7 +155,8 @@ static RenderPtr<RenderBox> createRendererIfNeeded(RenderElement& documentElemen
     Ref document = documentElementRenderer.document();
     RenderPtr<RenderBox> renderer;
     if (pseudoElementType == PseudoElementType::ViewTransitionOld || pseudoElementType == PseudoElementType::ViewTransitionNew) {
-        const auto* capturedElement = document->activeViewTransition()->namedElements().find(name);
+        RefPtr activeViewTransition = document->activeViewTransition();
+        const auto* capturedElement = activeViewTransition->namedElements().get(name);
         ASSERT(capturedElement);
         if (pseudoElementType == PseudoElementType::ViewTransitionOld && !capturedElement->oldImage)
             return nullptr;

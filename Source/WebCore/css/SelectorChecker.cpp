@@ -1955,7 +1955,7 @@ bool SelectorChecker::checkViewTransitionPseudoClass(const CheckingContext& chec
         return false;
     case PseudoElementType::ViewTransitionGroup: {
         if (auto* activeViewTransition = element.document().activeViewTransition()) {
-            if (activeViewTransition->namedElements().find(pseudoIdentifier->nameOrPart))
+            if (activeViewTransition->namedElements().contains(pseudoIdentifier->nameOrPart))
                 return activeViewTransition->namedElements().size() == 1;
         }
         return false;
@@ -1964,14 +1964,14 @@ bool SelectorChecker::checkViewTransitionPseudoClass(const CheckingContext& chec
         return true;
     case PseudoElementType::ViewTransitionOld: {
         if (auto* activeViewTransition = element.document().activeViewTransition()) {
-            if (auto* capturedElement = activeViewTransition->namedElements().find(pseudoIdentifier->nameOrPart))
+            if (auto* capturedElement = activeViewTransition->namedElements().get(pseudoIdentifier->nameOrPart))
                 return !capturedElement->newElement;
         }
         return false;
     }
     case PseudoElementType::ViewTransitionNew: {
         if (auto* activeViewTransition = element.document().activeViewTransition()) {
-            if (auto* capturedElement = activeViewTransition->namedElements().find(pseudoIdentifier->nameOrPart))
+            if (auto* capturedElement = activeViewTransition->namedElements().get(pseudoIdentifier->nameOrPart))
                 return !capturedElement->oldImage;
         }
         return false;

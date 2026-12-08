@@ -1727,7 +1727,7 @@ void RenderLayerCompositor::collectViewTransitionNewContentLayers(RenderLayer& l
     if (!activeViewTransition)
         return;
 
-    auto* capturedElement = activeViewTransition->namedElements().find(layer.renderer().style().pseudoElementNameArgument());
+    auto* capturedElement = activeViewTransition->namedElements().get(layer.renderer().style().pseudoElementNameArgument());
     if (!capturedElement)
         return;
 
