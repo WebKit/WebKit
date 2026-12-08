@@ -591,12 +591,13 @@ OperatorInfo OutputWGSLTraverser::useOperatorAndGetInfo(TIntermNode *current,
                 return OperatorInfo{nullptr, mPrelude->matrixDivide(*argType0)};
             }
             return {"/"};
-        // TODO(anglebug.com/42267100): Works different from GLSL for negative numbers.
-        // https://github.com/gpuweb/gpuweb/discussions/2204#:~:text=not%20WGSL%3B%20etc.-,Inconsistent%20mod/%25%20operator,-At%20first%20glance
-        // GLSL does `x - y * floor(x/y)`, WGSL does x - y * trunc(x/y).
+        // GLSL ES 3.00 section 5.9 leaves the integer % undefined when an operand is negative.
         case TOperator::EOpIMod:
-        case TOperator::EOpMod:
             return {"%"};
+        // GLSL ES 3.00 section 8.3 defines mod(x, y) as x - y * floor(x / y), but the % of WGSL
+        // computes x - y * trunc(x / y) for floats, so mod() is a function of the prelude.
+        case TOperator::EOpMod:
+            return {mPrelude->builtInFunction(op, resultType, {argType0, argType1}).data()};
         // TODO(anglebug.com/42267100): bitwise operations can be between scalars and vectors, but
         // not in WGSL.
         case TOperator::EOpBitShiftLeft:
