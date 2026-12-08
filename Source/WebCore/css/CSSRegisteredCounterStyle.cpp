@@ -409,7 +409,8 @@ String CSSRegisteredCounterStyle::counterForSystemKoreanHanjaFormal(unsigned val
 
 String CSSRegisteredCounterStyle::counterForSystemEthiopicNumeric(unsigned value)
 {
-    ASSERT(value >= 1);
+    if (!value)
+        return { };
 
     if (value == 1) {
         char16_t ethiopicDigitOne = 0x1369;
@@ -488,7 +489,7 @@ String CSSRegisteredCounterStyle::initialRepresentation(int value, WritingMode w
     case CSSCounterStyleDescriptors::System::KoreanHanjaFormal:
         return counterForSystemKoreanHanjaFormal(absoluteValue);
     case CSSCounterStyleDescriptors::System::EthiopicNumeric:
-        return counterForSystemEthiopicNumeric(value);
+        return counterForSystemEthiopicNumeric(absoluteValue);
     case CSSCounterStyleDescriptors::System::Extends:
         // CounterStyle with extends system should have been promoted to another system at this point
         ASSERT_NOT_REACHED();
@@ -543,12 +544,12 @@ bool CSSRegisteredCounterStyle::shouldApplyNegativeSymbols(int value) const
     case CSSCounterStyleDescriptors::System::KoreanHangulFormal:
     case CSSCounterStyleDescriptors::System::KoreanHanjaInformal:
     case CSSCounterStyleDescriptors::System::KoreanHanjaFormal:
+    case CSSCounterStyleDescriptors::System::EthiopicNumeric:
         return true;
     case CSSCounterStyleDescriptors::System::Cyclic:
     case CSSCounterStyleDescriptors::System::Fixed:
     case CSSCounterStyleDescriptors::System::DisclosureClosed:
     case CSSCounterStyleDescriptors::System::DisclosureOpen:
-    case CSSCounterStyleDescriptors::System::EthiopicNumeric:
     case CSSCounterStyleDescriptors::System::Extends:
         return false;
     }
