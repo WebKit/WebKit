@@ -1702,6 +1702,9 @@ function(_webkit_platform_args_clang_prefix _outvar _depfile _mt_target _wtf_inc
         list(APPEND _cmd -isystem "${WEBKIT_DERIVED_SDK_HEADERS_DIR}/usr/include"
             -iframework "${WEBKIT_DERIVED_SDK_HEADERS_DIR}/System/Library/Frameworks")
     endif ()
+    if (WEBKIT_AVAILABILITY_VFS_OVERLAY_FILE)
+        list(APPEND _cmd "-ivfsoverlay" "${WEBKIT_AVAILABILITY_VFS_OVERLAY_FILE}")
+    endif ()
     set(${_outvar} ${_cmd} PARENT_SCOPE)
 endfunction()
 
@@ -1729,9 +1732,6 @@ function(webkit_generate_platform_feature_defines_file)
     endif ()
     if (WEBKIT_SDK_MIN_VERSION_FLAG)
         list(APPEND _clang_cmd "${WEBKIT_SDK_MIN_VERSION_FLAG}")
-    endif ()
-    if (WEBKIT_AVAILABILITY_VFS_OVERLAY_FILE)
-        list(APPEND _clang_cmd "-ivfsoverlay" "${WEBKIT_AVAILABILITY_VFS_OVERLAY_FILE}")
     endif ()
     # Platform.h reads WebKitAdditions headers; prefer the copies staged into the
     # build directory over the SDK's, and wait for the target that stages them.
@@ -1881,7 +1881,6 @@ function(_webkit_generate_platform_swift_args _target _resp_path)
             --cmake
             --output "${_resp_path}"
             --cmakeconfig "${CMAKE_BINARY_DIR}/cmakeconfig.h"
-            ${_stl_feature_macros_arg}
             --
             ${_clang_cmd}
         DEPFILE "${_depfile}"
