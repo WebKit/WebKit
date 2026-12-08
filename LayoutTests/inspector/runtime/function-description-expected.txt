@@ -1,0 +1,37 @@
+Tests that function descriptions do not call page code.
+
+
+== Running test suite: Runtime.FunctionDescription
+-- Running test case: Runtime.FunctionDescription.OwnToString
+PASS: Type should be 'function'.
+PASS: Description should be the source of the function.
+PASS: Describing the function should not call page code.
+
+-- Running test case: Runtime.FunctionDescription.NullPrototype
+PASS: Type should be 'function'.
+PASS: Description should be the source of the function.
+PASS: Describing the function should not call page code.
+
+-- Running test case: Runtime.FunctionDescription.NullPrototypeInPreview
+PASS: Type should be 'object'.
+PASS: Preview should list both properties.
+PASS: Previewing the object should not call page code.
+
+-- Running test case: Runtime.FunctionDescription.OtherFunctions
+plain: function "function plain(a) { return a; }"
+arrow: function "(a) => a"
+async: function "async function asyncFunction() {}"
+generator: function "function* generator() {}"
+asyncGenerator: function "async function* asyncGenerator() {}"
+class: function "class Point { constructor(x) { this.x = x; } }"
+bound: function "function target() {\n    [native code]\n}"
+boundNullPrototype: function "function () {\n    [native code]\n}"
+native: function "function push() {\n    [native code]\n}"
+dom: function "function setTimeout() {\n    [native code]\n}"
+callableProxy: function "Proxy"
+PASS: Describing the functions should not call page code.
+
+-- Running test case: Runtime.FunctionDescription.CommandLineAPI
+PASS: Description of 'keys' should name the Command Line API.
+PASS: Description of 'copy' should name the Command Line API.
+

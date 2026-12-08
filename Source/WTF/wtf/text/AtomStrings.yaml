@@ -746,6 +746,7 @@
 - privateBrand
 - privateClassBrand
 - hasOwnPropertyFunction
+- functionProtoToString
 - reflectConstructFunction
 - createPrivateSymbol
 - entries

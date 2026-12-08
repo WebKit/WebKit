@@ -209,6 +209,7 @@ namespace JSC {
     macro(privateBrand) \
     macro(privateClassBrand) \
     macro(hasOwnPropertyFunction) \
+    macro(functionProtoToString) \
     macro(reflectConstructFunction) \
     macro(createPrivateSymbol) \
     macro(entries) \
