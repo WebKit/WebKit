@@ -2982,7 +2982,9 @@ void WKPageComputePagesForPrinting(WKPageRef pageRef, WKFrameRef frame, WKPrintI
 void WKPageDrawPagesToPDF(WKPageRef pageRef, WKFrameRef frame, WKPrintInfo printInfo, uint32_t first, uint32_t count, WKPageDrawToPDFFunction callback, void* context)
 {
     CRASH_IF_SUSPENDED;
-    protect(toImpl(pageRef))->drawPagesToPDF(*protect(toImpl(frame)), printInfoFromWKPrintInfo(printInfo), first, count, [context, callback] (API::Data* data) {
+    auto drawingPrintInfo = printInfoFromWKPrintInfo(printInfo);
+    drawingPrintInfo.rotatesPagesForPageOrientation = true;
+    protect(toImpl(pageRef))->drawPagesToPDF(*protect(toImpl(frame)), drawingPrintInfo, first, count, [context, callback](API::Data* data) {
         callback(toAPI(data), nullptr, context);
     });
 }

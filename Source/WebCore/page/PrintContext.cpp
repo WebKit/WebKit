@@ -29,11 +29,15 @@
 #include "ElementTraversal.h"
 #include "FrameDestructionObserverInlines.h"
 #include "GraphicsContext.h"
+#include "ImageOrientation.h"
+#include "InlineIteratorLineBox.h"
 #include "LocalFrame.h"
 #include "LocalFrameInlines.h"
 #include "LocalFrameView.h"
+#include "LocalFrameViewInlines.h"
 #include "Logging.h"
 #include "NodeDocument.h"
+#include "RenderBlockFlow.h"
 #include "RenderView.h"
 #include "Settings.h"
 #include "StyleComputedStyle+GettersInlines.h"
@@ -73,6 +77,7 @@ void PrintContext::computePageRects(const FloatRect& printRect, float headerHeig
 
     Ref frame = *this->frame();
     m_pageRects.clear();
+    m_pageOrientations.clear();
     outPageHeight = 0;
 
     if (!frame->document() || !frame->view() || !frame->document()->renderView())
@@ -97,7 +102,7 @@ void PrintContext::computePageRects(const FloatRect& printRect, float headerHeig
         return;
     }
 
-    computePageRectsWithPageSizeInternal(FloatSize(pageWidth / userScaleFactor, pageHeight / userScaleFactor), allowHorizontalTiling);
+    computePageRectsWithPageSizeInternal(FloatSize(pageWidth / userScaleFactor, pageHeight / userScaleFactor), allowHorizontalTiling, ReadPageOrientations::Yes);
 }
 
 FloatBoxExtent PrintContext::computedPageMargin(FloatSize pageBoxSize, const FloatBoxExtent& printMargin)
@@ -123,10 +128,11 @@ void PrintContext::computePageRectsWithPageSize(const FloatSize& pageSizeInPixel
 {
     RELEASE_LOG(Printing, "Computing page rects with page size and clearing existing page rects. Existing page rects size = %zu", m_pageRects.size());
     m_pageRects.clear();
+    m_pageOrientations.clear();
     computePageRectsWithPageSizeInternal(pageSizeInPixels, allowHorizontalTiling);
 }
 
-void PrintContext::computePageRectsWithPageSizeInternal(const FloatSize& pageSizeInPixels, bool allowInlineDirectionTiling)
+void PrintContext::computePageRectsWithPageSizeInternal(const FloatSize& pageSizeInPixels, bool allowInlineDirectionTiling, ReadPageOrientations readPageOrientations)
 {
     if (!frame())
         return;
@@ -174,8 +180,14 @@ void PrintContext::computePageRectsWithPageSizeInternal(const FloatSize& pageSiz
         inlineDirectionEnd = view->writingMode().isInlineTopToBottom() ? docRect.maxY() : docRect.y();
     }
 
+    // Read now so drawing does no style or layout work.
+    auto pageAreaLogicalSize = view->printedPageAreaLogicalSize();
+    bool pageRectsAreCSSPages = pageAreaLogicalSize && std::abs(pageAreaLogicalSize->height().toInt() - pageLogicalHeight) <= 1;
+    bool readsPageOrientations = readPageOrientations == ReadPageOrientations::Yes && pageRectsAreCSSPages && frame->settings().cssPageOrientationEnabled();
+
     unsigned pageCount = ceilf((float)docLogicalHeight / pageLogicalHeight);
     for (unsigned i = 0; i < pageCount; ++i) {
+        auto pageOrientation = readsPageOrientations ? protect(frame->document())->pageOrientation(i) : PageOrientation::Upright;
         int pageLogicalTop = blockDirectionEnd > blockDirectionStart ?
                                 blockDirectionStart + i * pageLogicalHeight : 
                                 blockDirectionStart - (i + 1) * pageLogicalHeight;
@@ -188,6 +200,8 @@ void PrintContext::computePageRectsWithPageSizeInternal(const FloatSize& pageSiz
                 if (!isHorizontal)
                     pageRect = pageRect.transposedRect();
                 m_pageRects.append(pageRect);
+                if (readsPageOrientations)
+                    m_pageOrientations.append(pageOrientation);
             }
         } else {
             int pageLogicalLeft = inlineDirectionEnd > inlineDirectionStart ? inlineDirectionStart : inlineDirectionStart - pageLogicalWidth;
@@ -195,6 +209,8 @@ void PrintContext::computePageRectsWithPageSizeInternal(const FloatSize& pageSiz
             if (!isHorizontal)
                 pageRect = pageRect.transposedRect();
             m_pageRects.append(pageRect);
+            if (readsPageOrientations)
+                m_pageOrientations.append(pageOrientation);
         }
     }
 
@@ -431,6 +447,63 @@ bool PrintContext::isPageBoxVisible(LocalFrame* frame, int pageNumber)
     return protect(frame->document())->isPageBoxVisible(pageNumber);
 }
 
+// Only in-flow content counts, including overflow the box doesn't clip in the block direction.
+// FIXME: Content running onto a page from an earlier box wins over a box forced onto that page.
+static bool contentReachesPast(const RenderBlockFlow& parent, const RenderBox& child, LayoutUnit logicalOffset)
+{
+    auto childLogicalTop = parent.logicalTopForChild(child);
+    if (childLogicalTop + parent.logicalHeightForChild(child) > logicalOffset)
+        return true;
+    CheckedPtr blockFlow = dynamicDowncast<RenderBlockFlow>(child);
+    if (!blockFlow || blockFlow->multiColumnFlow() || child.writingMode().blockDirection() != parent.writingMode().blockDirection())
+        return false;
+    bool isHorizontal = parent.isHorizontalWritingMode();
+    if ((isHorizontal ? child.style().overflowY() : child.style().overflowX()) != Overflow::Visible)
+        return false;
+    if (blockFlow->childrenInline()) {
+        auto lastLineBox = InlineIterator::lastLineBoxFor(*blockFlow);
+        return lastLineBox && childLogicalTop + LayoutUnit { lastLineBox->logicalBottom() } > logicalOffset;
+    }
+    // Layout overflow also covers positioned boxes, so it can only rule a box out.
+    auto layoutOverflow = child.layoutOverflowRect();
+    if (childLogicalTop + (isHorizontal ? layoutOverflow.maxY() : layoutOverflow.maxX()) <= logicalOffset)
+        return false;
+    for (CheckedPtr grandchild = blockFlow->firstInFlowChildBox(); grandchild; grandchild = grandchild->nextInFlowSiblingBox()) {
+        if (contentReachesPast(*blockFlow, *grandchild, logicalOffset - childLogicalTop))
+            return true;
+    }
+    return false;
+}
+
+// https://drafts.csswg.org/css-page-3/#using-named-pages
+// The spec names page 1 and pages after a forced break. Other pages continue with the box running onto them.
+AtomString PrintContext::pageName(const RenderView& renderView, int pageIndex)
+{
+    if (!renderView.frameView().layoutContext().hasRenderersWithNamedPage())
+        return emptyAtom();
+    auto pageAreaLogicalSize = renderView.printedPageAreaLogicalSize();
+    auto pageLogicalTop = pageAreaLogicalSize ? std::max(pageIndex, 0) * pageAreaLogicalSize->height() : 0_lu;
+    // Layout positions since pages are cut before relative offsets and transforms apply.
+    LayoutUnit boxLogicalTop;
+    for (CheckedPtr<const RenderBox> box = &renderView; box;) {
+        if (boxLogicalTop >= pageLogicalTop) {
+            auto startName = RenderBlockFlow::startPageName(*box);
+            return startName.isNull() ? RenderBlockFlow::usedPageValue(*box) : startName;
+        }
+        CheckedPtr blockFlow = dynamicDowncast<RenderBlockFlow>(*box);
+        if (!blockFlow || blockFlow->childrenInline() || blockFlow->multiColumnFlow() || blockFlow->writingMode().blockDirection() != renderView.writingMode().blockDirection())
+            return RenderBlockFlow::usedPageValue(*box);
+        CheckedPtr child = blockFlow->firstInFlowChildBox();
+        while (child && !contentReachesPast(*blockFlow, *child, pageLogicalTop - boxLogicalTop))
+            child = child->nextInFlowSiblingBox();
+        if (!child)
+            return RenderBlockFlow::usedPageValue(*box);
+        boxLogicalTop += blockFlow->logicalTopForChild(*child);
+        box = child;
+    }
+    return emptyAtom();
+}
+
 String PrintContext::pageSizeAndMarginsInPixels(LocalFrame* frame, int pageNumber, int width, int height, int marginTop, int marginRight, int marginBottom, int marginLeft)
 {
     IntSize pageSize(width, height);
@@ -523,19 +596,52 @@ IntSize PrintContext::PrintBox::pageSize() const
 // Page boxes are stacked vertically with a 1px line between them, like spoolAllPagesWithBoundaries().
 static constexpr int pageBoxSeparatorHeight = 1;
 
-IntSize PrintContext::PrintBox::totalSize() const
+static ImageOrientation imageOrientation(PageOrientation pageOrientation)
+{
+    switch (pageOrientation) {
+    case PageOrientation::Upright:
+        return ImageOrientation::Orientation::None;
+    case PageOrientation::RotateLeft:
+        return ImageOrientation::Orientation::OriginLeftBottom;
+    case PageOrientation::RotateRight:
+        return ImageOrientation::Orientation::OriginRightTop;
+    }
+    ASSERT_NOT_REACHED();
+    return ImageOrientation::Orientation::None;
+}
+
+ImageOrientation PrintContext::orientationForPage(size_t pageNumber) const
+{
+    if (pageNumber >= m_pageOrientations.size())
+        return ImageOrientation::Orientation::None;
+    return imageOrientation(m_pageOrientations[pageNumber]);
+}
+
+IntSize PrintContext::PrintBox::orientedPageSize(unsigned position) const
 {
     auto pageSize = this->pageSize();
+    return imageOrientation(pageOrientations[position]).usesWidthAsHeight() ? pageSize.transposedSize() : pageSize;
+}
+
+IntSize PrintContext::PrintBox::totalSize() const
+{
     // An empty snapshot would produce no image so draw one separator line. A match then fails and a mismatch passes as in wptrunner.
     if (pageIndexes.isEmpty())
-        return { pageSize.width(), pageBoxSeparatorHeight };
-    return { pageSize.width(), static_cast<int>(pageIndexes.size()) * (pageSize.height() + pageBoxSeparatorHeight) - pageBoxSeparatorHeight };
+        return { pageSize().width(), pageBoxSeparatorHeight };
+    IntSize totalSize { 0, -pageBoxSeparatorHeight };
+    for (unsigned position = 0; position < pageIndexes.size(); ++position) {
+        auto pageSize = orientedPageSize(position);
+        totalSize = { std::max(totalSize.width(), pageSize.width()), totalSize.height() + pageSize.height() + pageBoxSeparatorHeight };
+    }
+    return totalSize;
 }
 
 IntRect PrintContext::PrintBox::pageRect(unsigned position) const
 {
-    auto pageSize = this->pageSize();
-    return { { 0, static_cast<int>(position) * (pageSize.height() + pageBoxSeparatorHeight) }, pageSize };
+    int y = 0;
+    for (unsigned previous = 0; previous < position; ++previous)
+        y += orientedPageSize(previous).height() + pageBoxSeparatorHeight;
+    return { { 0, y }, orientedPageSize(position) };
 }
 
 auto PrintContext::beginWithPrintBox(const PrintBox& defaultPrintBox) -> std::optional<PrintBox>
@@ -591,6 +697,11 @@ IntSize PrintContext::beginCSSPageBoxes(const IntSize& defaultPageBoxSize, const
             m_cssPrintBox->pageIndexes.append(pageIndex);
     }
 
+    RefPtr document = frame()->document();
+    m_cssPrintBox->pageOrientations = m_cssPrintBox->pageIndexes.map([&document](unsigned pageIndex) {
+        return document->pageOrientation(pageIndex);
+    });
+
     return m_cssPrintBox->totalSize();
 }
 
@@ -607,7 +718,9 @@ void PrintContext::spoolCSSPageBoxes(GraphicsContext& graphicsContext)
         graphicsContext.fillRect(pageBoxRect, Color::white);
 
         GraphicsContextStateSaver stateSaver(graphicsContext);
-        graphicsContext.translate(pageBoxRect.x() + m_cssPrintBox->margin.left(), pageBoxRect.y() + m_cssPrintBox->margin.top());
+        graphicsContext.translate(pageBoxRect.x(), pageBoxRect.y());
+        graphicsContext.concatCTM(imageOrientation(m_cssPrintBox->pageOrientations[position]).transformFromDefault(pageBoxRect.size()));
+        graphicsContext.translate(m_cssPrintBox->margin.left(), m_cssPrintBox->margin.top());
         spoolPage(graphicsContext, pageIndex, pageRect(pageIndex).width());
     }
 }

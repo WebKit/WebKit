@@ -60,6 +60,7 @@
 #include "NodeInlinesLight.h"
 #include "NodeRenderStyle.h"
 #include "PageRuleCollector.h"
+#include "PrintContext.h"
 #include "PseudoElementIdentifier.h"
 #include "RenderScrollbar.h"
 #include "RenderStyleConstants.h"
@@ -687,7 +688,7 @@ std::optional<ResolvedStyle> Resolver::styleForPseudoElement(Element& element, c
     return ResolvedStyle { state.takeStyle(), nullptr, collector.releaseMatchResult() };
 }
 
-std::unique_ptr<Style::ComputedStyle> Resolver::styleForPage(int pageIndex)
+std::unique_ptr<Style::ComputedStyle> Resolver::styleForPage(int pageIndex, MatchNamedPageRules matchNamedPageRules)
 {
     RefPtr documentElement = document().documentElement();
     if (!documentElement || !documentElement->renderStyle())
@@ -699,8 +700,10 @@ std::unique_ptr<Style::ComputedStyle> Resolver::styleForPage(int pageIndex)
     auto style = Style::ComputedStyle::createPtrWithRegisteredInitialValues(document().customPropertyRegistry());
     style->inheritFrom(*rootElementStyle);
 
+    CheckedPtr renderView = document().renderView();
+    auto pageName = renderView && matchNamedPageRules == MatchNamedPageRules::Yes ? PrintContext::pageName(*renderView, pageIndex) : emptyAtom();
     PageRuleCollector collector(m_ruleSets, rootElementStyle->writingMode());
-    collector.matchAllPageRules(pageIndex);
+    collector.matchAllPageRules(pageIndex, pageName);
 
     Builder builder(*style, {
         .document = document(),

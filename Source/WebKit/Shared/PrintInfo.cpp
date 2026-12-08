@@ -33,7 +33,7 @@ PrintInfo::PrintInfo(float pageSetupScaleFactor, float availablePaperWidth, floa
     , bool snapshotFirstPage
 #endif
 #if PLATFORM(COCOA)
-    , float minimumTopMargin, float minimumBottomMargin
+    , float minimumTopMargin, float minimumBottomMargin, bool rotatesPagesForPageOrientation
 #endif
 #if PLATFORM(GTK)
     , GRefPtr<GtkPrintSettings>&& printSettings, GRefPtr<GtkPageSetup>&& pageSetup, PrintMode printMode
@@ -49,6 +49,7 @@ PrintInfo::PrintInfo(float pageSetupScaleFactor, float availablePaperWidth, floa
 #if PLATFORM(COCOA)
     , minimumTopMargin(minimumTopMargin)
     , minimumBottomMargin(minimumBottomMargin)
+    , rotatesPagesForPageOrientation(rotatesPagesForPageOrientation)
 #endif
 #if PLATFORM(GTK)
     , printSettings(WTF::move(printSettings))

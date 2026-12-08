@@ -28,13 +28,16 @@
 
 #import "Helpers/PlatformUtilities.h"
 #import "Helpers/Test.h"
+#import "Helpers/cocoa/HTTPServer.h"
 #import "Helpers/cocoa/PrintingTestUtilities.h"
+#import "Helpers/cocoa/SiteIsolationTestUtilities.h"
 #import "Helpers/cocoa/TestCocoa.h"
 #import "Helpers/cocoa/TestNavigationDelegate.h"
 #import "Helpers/cocoa/TestPDFDocument.h"
 #import "Helpers/cocoa/TestWKWebView.h"
 #import "Helpers/Utilities.h"
 #import <WebKit/WKFrameInfoPrivate.h>
+#import <WebKit/WKPagePrivate.h>
 #import <WebKit/WKUIDelegate.h>
 #import <WebKit/WKUIDelegatePrivate.h>
 #import <WebKit/WKWebViewPrivateForTesting.h>
@@ -379,6 +382,48 @@ TEST(Printing, DrawnPDFPagesArePaperSized)
         EXPECT_NEAR(size.width, TestWebKitAPI::usLetterPaperSizeInPoints.width, 1);
         EXPECT_NEAR(size.height, TestWebKitAPI::usLetterPaperSizeInPoints.height, 1);
     }
+}
+
+class PageOrientationInDrawnPDF : public testing::TestWithParam<bool> { };
+
+INSTANTIATE_TEST_SUITE_P(Printing, PageOrientationInDrawnPDF, testing::Bool(), [](auto& info) {
+    return std::string { info.param ? "WithSiteIsolation" : "WithoutSiteIsolation" };
+});
+
+TEST_P(PageOrientationInDrawnPDF, TurnsPages)
+{
+    TestWebKitAPI::HTTPServer server({
+        { "/mainframe"_s, { "<style>@page landscape { page-orientation: rotate-right }</style><iframe src='https://b.com/subframe'></iframe>"
+            "<div style='page: landscape'><img src=\"data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='40' height='40'><rect width='40' height='40' fill='orange'/></svg>\"></div>"_s } },
+        { "/subframe"_s, { ""_s } },
+    }, TestWebKitAPI::HTTPServer::Protocol::HttpsProxy);
+    RetainPtr configuration = server.httpsProxyConfiguration();
+    TestWebKitAPI::setFeatureEnabled(configuration.get(), @"CSSPageOrientationEnabled", true);
+    TestWebKitAPI::setFeatureEnabled(configuration.get(), @"RemoteSnapshottingEnabled", true);
+    auto [webView, navigationDelegate] = TestWebKitAPI::siteIsolatedViewAndDelegate(configuration, CGRectMake(0, 0, 800, 600), GetParam());
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://a.com/mainframe"]]];
+    [navigationDelegate waitForDidFinishNavigationAndLoadInSubframe];
+
+    WKPageRef page = [webView _pageRefForTransitionToWKWebView];
+    WKFrameRef frame = WKPageGetMainFrame(page);
+    WKPrintInfo printInfo { 1, 612, 792 };
+    std::pair<RetainPtr<NSData>, bool> drawnPDF;
+    WKPageBeginPrinting(page, frame, printInfo);
+    WKPageDrawPagesToPDF(page, frame, printInfo, 0, 2, [](WKDataRef data, WKErrorRef, void* context) {
+        auto& [pdf, done] = *static_cast<std::pair<RetainPtr<NSData>, bool>*>(context);
+        if (data)
+            pdf = adoptNS([[NSData alloc] initWithBytes:WKDataGetBytes(data) length:WKDataGetSize(data)]);
+        done = true;
+    }, &drawnPDF);
+    TestWebKitAPI::Util::run(&drawnPDF.second);
+    WKPageEndPrinting(page);
+
+    RetainPtr document = adoptNS([[TestPDFDocument alloc] initFromData:drawnPDF.first.get()]);
+    ASSERT_EQ([document pageCount], 2);
+    EXPECT_TRUE(CGSizeEqualToSize([[document pageAtIndex:0] bounds].size, CGSizeMake(612, 792)));
+    EXPECT_TRUE(CGSizeEqualToSize([[document pageAtIndex:1] bounds].size, CGSizeMake(792, 612)));
+    // Turned clockwise, the top left corner of the page's content is at its top right.
+    EXPECT_TRUE(TestWebKitAPI::pdfPageHasColorAtPoint(drawnPDF.first.get(), 2, { 780, 12 }, { 255, 165, 0 }));
 }
 
 // The print margins are 36pt at the top and bottom and 18pt on the sides.

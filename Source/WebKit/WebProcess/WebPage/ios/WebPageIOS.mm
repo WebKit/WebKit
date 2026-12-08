@@ -4042,7 +4042,7 @@ void WebPage::drawPrintingPagesToSnapshotiOS(RemoteSnapshotIdentifier snapshotId
 
             frameView->setLayoutViewportOverrideRect(originalLayoutViewportOverrideRect);
         } else
-            drawPrintContextPagesToGraphicsContext(context, mediaBox, 0, pageCount);
+            drawPrintContextPagesToGraphicsContext(context, printInfo, mediaBox, 0, pageCount);
     });
 }
 

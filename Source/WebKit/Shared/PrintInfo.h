@@ -66,7 +66,7 @@ struct PrintInfo {
         , bool snapshotFirstPage
 #endif
 #if PLATFORM(COCOA)
-        , float minimumTopMargin, float minimumBottomMargin
+        , float minimumTopMargin, float minimumBottomMargin, bool rotatesPagesForPageOrientation
 #endif
 #if PLATFORM(GTK)
         , GRefPtr<GtkPrintSettings>&&, GRefPtr<GtkPageSetup>&&, PrintMode
@@ -86,6 +86,7 @@ struct PrintInfo {
     // Room for the app's header and footer, which explicit @page margins don't cover. 0 if there is none.
     float minimumTopMargin { 0 };
     float minimumBottomMargin { 0 };
+    bool rotatesPagesForPageOrientation { false };
 #endif
 
 #if PLATFORM(GTK)

@@ -40,6 +40,10 @@ class GraphicsContext;
 class IntRect;
 class LocalFrame;
 class Node;
+class RenderView;
+struct ImageOrientation;
+
+enum class PageOrientation : uint8_t;
 
 class PrintContext : public FrameDestructionObserver, public RefCounted<PrintContext> {
     WTF_MAKE_TZONE_ALLOCATED_EXPORT(PrintContext, WEBCORE_EXPORT);
@@ -69,6 +73,9 @@ public:
 
     WEBCORE_EXPORT float computeAutomaticScaleFactor(const FloatSize& availablePaperSize);
 
+    // How page-orientation turns the page at this index in pageRects().
+    WEBCORE_EXPORT ImageOrientation orientationForPage(size_t pageNumber) const;
+
     // Enter print mode, updating layout for new page size.
     // This function can be called multiple times to apply new print options without going back to screen mode.
     WEBCORE_EXPORT void begin(float width, float height = 0);
@@ -85,6 +92,8 @@ public:
     WEBCORE_EXPORT static int pageNumberForElement(Element*, const FloatSize& pageSizeInPixels); // Returns -1 if page isn't found.
     WEBCORE_EXPORT static String pageProperty(LocalFrame*, const String& propertyName, int pageNumber);
     WEBCORE_EXPORT static bool isPageBoxVisible(LocalFrame*, int pageNumber);
+    // Assumes untiled pages. Pages after the first need up-to-date layout.
+    static AtomString pageName(const RenderView&, int pageIndex);
     WEBCORE_EXPORT static String pageSizeAndMarginsInPixels(LocalFrame*, int pageNumber, int width, int height, int marginTop, int marginRight, int marginBottom, int marginLeft);
     WEBCORE_EXPORT static int numberOfPages(LocalFrame&, const FloatSize& pageSizeInPixels);
     // Used by print reftests.
@@ -108,14 +117,17 @@ public:
 private:
     explicit PrintContext(LocalFrame*);
 
-    void computePageRectsWithPageSizeInternal(const FloatSize& pageSizeInPixels, bool allowHorizontalTiling);
+    enum class ReadPageOrientations : bool { No, Yes };
+    void computePageRectsWithPageSizeInternal(const FloatSize& pageSizeInPixels, bool allowHorizontalTiling, ReadPageOrientations = ReadPageOrientations::No);
     bool beginAndComputePageRectsWithPageSize(LocalFrame&, const FloatSize& pageSizeInPixels);
     struct PrintBox {
         IntSize pageAreaSize;
         IntBoxExtent margin;
         Vector<unsigned> pageIndexes { };
+        Vector<PageOrientation> pageOrientations { };
 
         IntSize pageSize() const;
+        IntSize orientedPageSize(unsigned position) const;
         IntSize totalSize() const;
         IntRect pageRect(unsigned pageIndex) const;
     };
@@ -124,6 +136,7 @@ private:
     void outputLinkedDestinations(GraphicsContext&, Document&, const IntRect& pageRect);
 
     Vector<IntRect> m_pageRects;
+    Vector<PageOrientation> m_pageOrientations;
     std::optional<PrintBox> m_cssPrintBox;
     std::unique_ptr<HashMap<String, Ref<Element>>> m_linkedDestinations;
     // Used to prevent misuses of begin() and end() (e.g., call end without begin).

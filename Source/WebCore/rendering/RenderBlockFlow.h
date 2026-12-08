@@ -353,6 +353,9 @@ public:
     LayoutUnit pageRemainingLogicalHeightForOffset(LayoutUnit offset, PageBoundaryRule = IncludePageBoundary) const;
     NODELETE LayoutUnit logicalHeightForChildForFragmentation(const RenderBox& child) const;
     bool hasNextPage(LayoutUnit logicalOffset) const;
+    // Null if the box and its first descendants have page: auto.
+    static AtomString startPageName(const RenderBox&);
+    static AtomString usedPageValue(const RenderElement&);
 
     void updateColumnProgressionFromStyle(const Style::ComputedStyle&);
     void updateStylesForColumnChildren(const Style::ComputedStyle* oldStyle);
