@@ -43,6 +43,7 @@
 #import "WebProcessProxy.h"
 #import <WebCore/ApplePayCouponCodeUpdate.h>
 #import <WebCore/ApplePayPaymentMethodUpdate.h>
+#import <WebCore/ApplePayReferenceRequest.h>
 #import <WebCore/ApplePayShippingContactUpdate.h>
 #import <WebCore/ApplePayShippingMethod.h>
 #import <WebCore/ApplePayShippingMethodUpdate.h>
@@ -567,6 +568,30 @@ void WebPaymentCoordinatorProxy::platformEndApplePaySetup()
 }
 
 #endif // ENABLE(APPLE_PAY_SETUP)
+
+#if ENABLE(APPLE_PAY_REFERENCE_SESSION)
+
+void WebPaymentCoordinatorProxy::platformPrepareReferenceSession(const WebCore::ApplePayReferenceRequest& request, bool shouldDiscloseCapability, CompletionHandler<void(std::optional<String>&&)>&& completionHandler)
+{
+#if HAVE(PASSKIT_PAYMENT_REFERENCE_SESSION)
+    RetainPtr session = adoptNS([PAL::allocPKPaymentReferenceSessionInstance() initWithClientIdentifier:request.clientIdentifier.createNSString()]);
+    [session setCapabilityDisclosureEnabled:shouldDiscloseCapability];
+    [session prepareWithCompletion:makeBlockPtr([session, completionHandler = WTF::move(completionHandler)](NSString *capabilityToken, NSError *error) mutable {
+        if (error)
+            LOG_ERROR("PKPaymentReferenceSession error %@", error);
+
+        RunLoop::mainSingleton().dispatch([completionHandler = WTF::move(completionHandler), capabilityToken = retainPtr(capabilityToken)] mutable {
+            if (!capabilityToken)
+                return completionHandler(std::nullopt);
+            completionHandler(capabilityToken.get());
+        });
+    }).get()];
+#else
+    completionHandler(std::nullopt);
+#endif
+}
+
+#endif // ENABLE(APPLE_PAY_REFERENCE_SESSION)
 
 } // namespace WebKit
 

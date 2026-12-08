@@ -960,3 +960,12 @@ selectors = [
     { name = "setIsLineBreak:", class = "?" },
     { name = "webProcessPlugInBrowserContextController:didSameDocumentNavigationForFrame:", class = "?" },
 ]
+
+[[staging]]
+request = "rdar://190237414"
+selectors = [
+    { name = "initWithClientIdentifier:", class = "PKPaymentReferenceSession" },
+    { name = "prepareWithCompletion:", class = "PKPaymentReferenceSession" },
+    { name = "setCapabilityDisclosureEnabled:", class = "PKPaymentReferenceSession" },
+]
+requires = ["ENABLE_APPLE_PAY_REFERENCE_SESSION", "HAVE_PASSKIT_PAYMENT_REFERENCE_SESSION"]
