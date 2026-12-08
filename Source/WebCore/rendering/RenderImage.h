@@ -67,7 +67,7 @@ class RenderImage : public RenderReplaced {
     friend class Paint::ReplacedPainter;
     friend class RenderTreeUpdater;
 public:
-    RenderImage(Type, Element&, UniqueRef<Style::ComputedStyle>&&, Style::Image* = nullptr, float currentPixelDensity = 1);
+    RenderImage(Type, Element&, UniqueRef<Style::ComputedStyle>&&, Style::Image* = nullptr);
     RenderImage(Type, Document&, UniqueRef<Style::ComputedStyle>&&, Style::Image* = nullptr);
     virtual ~RenderImage();
 
@@ -90,7 +90,6 @@ public:
 
     // https://html.spec.whatwg.org/multipage/images.html#current-pixel-density
     float currentPixelDensity() const { return m_currentPixelDensity; }
-    void setCurrentPixelDensity(float);
 
     void setHasShadowControls(bool hasShadowControls) { m_hasShadowControls = hasShadowControls; }
     void setHasImageOverlay() { m_hasImageOverlay = true; }
@@ -138,7 +137,7 @@ public:
     FloatSize preferredAspectRatioAsSize() const final;
 
 protected:
-    RenderImage(Type, Element&, UniqueRef<Style::ComputedStyle>&&, OptionSet<ReplacedFlag>, Style::Image* = nullptr, float currentPixelDensity = 1);
+    RenderImage(Type, Element&, UniqueRef<Style::ComputedStyle>&&, OptionSet<ReplacedFlag>, Style::Image* = nullptr);
     void willBeDestroyed() override;
 
 #if ENABLE(SMART_IMAGE_RESIZER)
@@ -172,6 +171,7 @@ protected:
 private:
     // A null element alt text falls back to the alt text in the content property.
     void setAltText(const String& elementAltText, bool hasImageElementAltAttribute);
+    void setCurrentPixelDensity(float);
 
     ASCIILiteral renderName() const override { return "RenderImage"_s; }
 

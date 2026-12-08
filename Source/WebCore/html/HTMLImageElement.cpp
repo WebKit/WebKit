@@ -273,8 +273,7 @@ void HTMLImageElement::setBestFitURLAndDPRFromImageCandidate(const ImageCandidat
     m_currentSrc = { };
     if (candidate.density >= 0)
         m_currentPixelDensity = candidate.density;
-    if (CheckedPtr renderImage = dynamicDowncast<RenderImage>(renderer()))
-        renderImage->setCurrentPixelDensity(m_currentPixelDensity);
+    invalidateRendererState();
 }
 
 static String extractMIMETypeFromTypeAttributeForLookup(const String& typeAttribute)
@@ -564,7 +563,7 @@ RenderPtr<RenderElement> HTMLImageElement::createElementRenderer(UniqueRef<Style
     if (style->content().isData())
         return RenderElement::createFor(*this, WTF::move(style));
 
-    return createRenderer<RenderImage>(RenderObject::Type::Image, *this, WTF::move(style), nullptr, m_currentPixelDensity);
+    return createRenderer<RenderImage>(RenderObject::Type::Image, *this, WTF::move(style));
 }
 
 bool HTMLImageElement::isReplaced(const Style::ComputedStyle* style) const

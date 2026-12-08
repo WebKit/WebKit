@@ -172,14 +172,13 @@ void RenderImage::collectSelectionGeometries(Vector<SelectionGeometry>& geometri
 
 using namespace HTMLNames;
 
-RenderImage::RenderImage(Type type, Element& element, UniqueRef<Style::ComputedStyle>&& style, OptionSet<ReplacedFlag> flags, Style::Image* styleImage, float currentPixelDensity)
+RenderImage::RenderImage(Type type, Element& element, UniqueRef<Style::ComputedStyle>&& style, OptionSet<ReplacedFlag> flags, Style::Image* styleImage)
     : RenderReplaced(type, element, WTF::move(style), IntSize(), flags | ReplacedFlag::IsImage)
     , m_imageResource(makeUnique<RenderImageResource>(styleImage))
     , m_hasImageOverlay([&] {
         auto* htmlElement = dynamicDowncast<HTMLElement>(element);
         return htmlElement && ImageOverlay::hasOverlay(*htmlElement);
     }())
-    , m_currentPixelDensity(currentPixelDensity)
 {
 #if ENABLE(SERVICE_CONTROLS)
     if (auto* image = dynamicDowncast<HTMLImageElement>(element))
@@ -191,8 +190,8 @@ RenderImage::RenderImage(Type type, Element& element, UniqueRef<Style::ComputedS
 #endif
 }
 
-RenderImage::RenderImage(Type type, Element& element, UniqueRef<Style::ComputedStyle>&& style, Style::Image* styleImage, float currentPixelDensity)
-    : RenderImage(type, element, WTF::move(style), ReplacedFlag::IsImage, styleImage, currentPixelDensity)
+RenderImage::RenderImage(Type type, Element& element, UniqueRef<Style::ComputedStyle>&& style, Style::Image* styleImage)
+    : RenderImage(type, element, WTF::move(style), ReplacedFlag::IsImage, styleImage)
 {
 }
 
@@ -646,7 +645,8 @@ void RenderImage::setCurrentPixelDensity(float density)
         return;
 
     m_currentPixelDensity = density;
-    intrinsicSizeChanged();
+    if (parent())
+        intrinsicSizeChanged();
 }
 
 bool RenderImage::isShowingMissingOrImageError() const

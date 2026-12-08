@@ -107,6 +107,7 @@ void RenderTreeUpdater::ElementState::updateImage(const Element& element, Render
 {
     if (RefPtr imageElement = dynamicDowncast<HTMLImageElement>(element)) {
         image.setAltText(imageElement->altText(), imageElement->hasAttributeWithoutSynchronization(HTMLNames::altAttr));
+        image.setCurrentPixelDensity(imageElement->currentPixelDensity());
         return;
     }
     if (RefPtr inputElement = dynamicDowncast<HTMLInputElement>(element)) {

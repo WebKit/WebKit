@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<img id="image" srcset="resources/green-256x256.jpg 2x">
+<script>
+const image = document.getElementById("image");
+
+function loaded()
+{
+    return new Promise(resolve => image.onload = resolve);
+}
+
+promise_test(async () => {
+    if (!image.complete)
+        await loaded();
+    assert_equals(image.offsetWidth, 128);
+
+    image.srcset = "resources/green-256x256.jpg 4x";
+    assert_equals(image.offsetWidth, 64, "same image, new density");
+
+    image.srcset = "resources/green-256x256.jpg 1x";
+    assert_equals(image.offsetWidth, 256);
+}, "Changing the srcset density of an image updates its size");
+</script>
