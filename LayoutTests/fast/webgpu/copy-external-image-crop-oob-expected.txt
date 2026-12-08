@@ -1,0 +1,23 @@
+PASS SVG control copy
+PASS SVG in-bounds subrect copy into smaller texture
+PASS SVG crop origin.x out of bounds: threw OperationError
+PASS SVG crop origin.x + copySize.width out of bounds: threw OperationError
+PASS SVG copySize.width out of bounds: threw OperationError
+PASS ViewBox-only SVG control copy at natural size
+PASS ViewBox-only SVG copySize exceeding natural size: threw OperationError
+PASS Zero-sized SVG with non-zero displayed dimensions: threw OperationError
+PASS Bitmap control copy
+PASS Bitmap crop origin.x out of bounds: threw OperationError
+PASS Bitmap crop origin.y out of bounds: threw OperationError
+PASS VideoFrame control copy
+PASS VideoFrame crop origin.x out of bounds: threw OperationError
+PASS VideoFrame crop origin.x + copySize.width out of bounds: threw OperationError
+PASS VideoFrame crop origin.y out of bounds: threw OperationError
+PASS Closed VideoFrame: threw InvalidStateError
+PASS HTMLVideoElement control copy
+PASS HTMLVideoElement crop origin.x out of bounds: threw OperationError
+PASS HTMLVideoElement crop origin.x + copySize.width out of bounds: threw OperationError
+PASS HTMLVideoElement crop origin.y out of bounds: threw OperationError
+PASS HTMLVideoElement copySize.width out of bounds: threw OperationError
+PASS Unloaded HTMLVideoElement with non-zero displayed dimensions: threw OperationError
+

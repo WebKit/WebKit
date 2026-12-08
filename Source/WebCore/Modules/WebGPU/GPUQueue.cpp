@@ -547,7 +547,10 @@ static void imageBytesForSource(WebGPUIntegration& gpu, WebGPU::Queue& backing, 
             else if (RefPtr svgImage = dynamicDowncast<SVGImage>(cachedImage->image())) {
                 // An <img> can also hold a PDFDocumentImage, which is neither a BitmapImage nor an
                 // SVGImage; there is nothing to read pixels from in that case.
-                nativeImage = svgImage->nativeImage(ImageDrawDescriptor { ConcreteObjectSize::fixed(FloatSize(destination.texture->width(), destination.texture->height())), imageElement->renditionOptionsForSourceImage() });
+                auto naturalWidth = imageElement->naturalWidth();
+                auto naturalHeight = imageElement->naturalHeight();
+                if (naturalWidth && naturalHeight)
+                    nativeImage = svgImage->nativeImage(ImageDrawDescriptor { ConcreteObjectSize::fixed(FloatSize(naturalWidth, naturalHeight)), imageElement->renditionOptionsForSourceImage() });
                 isSVG = true;
             }
 
@@ -849,7 +852,7 @@ static GPUResidentSource gpuResidentSourceForImageData(ScriptExecutionContext& c
 // have to be drawn into an accelerated buffer first. Doing it this way lets CoreGraphics resolve the
 // EXIF orientation, indexed palettes and the image's color space, which is what the CPU path below
 // hand-rolls. Only bitmap images come this way: a vector image has no pixels of its own, and the CPU
-// path rasterizes it at the destination texture's size.
+// path rasterizes it at its natural size.
 static GPUResidentSource gpuResidentSourceForImageElement(ScriptExecutionContext& context, HTMLImageElement& imageElement)
 {
     RefPtr cachedImage = imageElement.cachedImage();
@@ -1071,20 +1074,33 @@ static bool isStateValid(const auto& source, const std::optional<GPUOrigin2D>& o
             return true;
         },
         [&](const Ref<HTMLImageElement>& imageElement) -> ResultType {
-            if (!imageElement->cachedImage()) {
+            RefPtr cachedImage = imageElement->cachedImage();
+            if (!cachedImage || !cachedImage->image()) {
                 errorCode = ExceptionCode::InvalidStateError;
                 return false;
             }
-            if (horizontalDimension > imageElement->width() || verticalDimension > imageElement->height()) {
+            if (horizontalDimension > imageElement->naturalWidth() || verticalDimension > imageElement->naturalHeight()) {
                 errorCode = ExceptionCode::OperationError;
                 return false;
             }
             return true;
         },
-        [&](const Ref<HTMLVideoElement>&) -> ResultType {
+        [&](const Ref<HTMLVideoElement>& videoElement) -> ResultType {
+            if (horizontalDimension > videoElement->videoWidth() || verticalDimension > videoElement->videoHeight()) {
+                errorCode = ExceptionCode::OperationError;
+                return false;
+            }
             return true;
         },
-        [&](const Ref<WebCodecsVideoFrame>&) -> ResultType {
+        [&](const Ref<WebCodecsVideoFrame>& videoFrame) -> ResultType {
+            if (!videoFrame->internalFrame()) {
+                errorCode = ExceptionCode::InvalidStateError;
+                return false;
+            }
+            if (horizontalDimension > videoFrame->displayWidth() || verticalDimension > videoFrame->displayHeight()) {
+                errorCode = ExceptionCode::OperationError;
+                return false;
+            }
             return true;
         },
 #endif
@@ -1489,14 +1505,17 @@ ExceptionOr<void> GPUQueue::copyExternalImageToTexture(ScriptExecutionContext& c
         RELEASE_ASSERT(callbackScopeIsSafe);
         auto destinationTexture = destination.texture;
         auto sizeInBytes = imageBytes.size();
-        if (!imageBytes.data() || !sizeInBytes || (imageBytes.size() % 4))
+        if (!imageBytes.data() || !sizeInBytes || !columns || !rows || (imageBytes.size() % 4))
             return;
 
         bool supportedFormat;
         auto newImageBytes = copyToDestinationFormat(imageBytes, destination.texture->format(), supportedFormat, rows, needsYFlip, needsPremultipliedAlpha, source.origin);
         uint32_t sourceX = 0, sourceY = 0;
-        auto widthInBytes = (newImageBytes ? newImageBytes.sizeInBytes() : sizeInBytes) / rows;
+        auto totalBytes = newImageBytes ? newImageBytes.sizeInBytes() : sizeInBytes;
+        auto widthInBytes = totalBytes / rows;
         auto channels = widthInBytes / columns;
+        if (!widthInBytes || !channels)
+            return;
         GPUImageDataLayout dataLayout { 0, widthInBytes, rows };
 
         if (source.origin && supportedFormat) {
@@ -1506,6 +1525,10 @@ ExceptionOr<void> GPUQueue::copyExternalImageToTexture(ScriptExecutionContext& c
                 RELEASE_ASSERT(newImageBytes);
                 auto copySizeWidth = dimension(copySize, 0);
                 auto copySizeHeight = dimension(copySize, 1);
+                auto checkedEndX = checkedSum<size_t>(sourceX, copySizeWidth);
+                auto checkedEndY = checkedSum<size_t>(sourceY, copySizeHeight);
+                if (checkedEndX.hasOverflowed() || checkedEndY.hasOverflowed() || checkedEndX.value() > columns || checkedEndY.value() > rows)
+                    return;
                 for (size_t y = 0; y < copySizeHeight; ++y) {
                     auto targetY = !needsYFlip ? (sourceY + y) : (sourceY + (copySizeHeight - 1 - y));
                     for (size_t x = sourceX, x0 = 0; x0 < copySizeWidth; ++x, ++x0) {

@@ -44,32 +44,34 @@ onload = async () => {
     }
     );
     
-    device0.queue.copyExternalImageToTexture(
-    {
-    source: videoFrame1,
-    origin: {
-    x: 2707,
-    y: 4310,
-    },
-    },
-    {
-    texture: texture0,
-    mipLevel: 2591,
-    origin: [
-    5319,
-    466,
-    9625,
-    6005,
-    622
-    ],
-    aspect: 'stencil-only',
-    colorSpace: 'srgb',
-    premultipliedAlpha: true,
-    },
-    [
-    4191
-    ]
-    );
+    try {
+        device0.queue.copyExternalImageToTexture(
+        {
+        source: videoFrame1,
+        origin: {
+        x: 2707,
+        y: 4310,
+        },
+        },
+        {
+        texture: texture0,
+        mipLevel: 2591,
+        origin: [
+        5319,
+        466,
+        9625,
+        6005,
+        622
+        ],
+        aspect: 'stencil-only',
+        colorSpace: 'srgb',
+        premultipliedAlpha: true,
+        },
+        [
+        4191
+        ]
+        );
+    } catch { }
     videoFrame1.close();
     if (window.testRunner) { testRunner.notifyDone() }
 };

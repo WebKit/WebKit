@@ -51,22 +51,24 @@ onload = async () => {
     let video0 = document.createElement('video');
     video0.height = 278;
 
-    device1.queue.copyExternalImageToTexture(
-    {
-      source: video0,
-      origin: { x: 3, y: 6 },
-      flipY: true,
-    },
-    {
-      texture: texture9,
-      mipLevel: 3,
-      origin: { x: 404, y: 0, z: 6 },
-      aspect: 'all',
-      colorSpace: 'srgb',
-      premultipliedAlpha: false,
-    },
-    {width: 10, height: 0, depthOrArrayLayers: 1}
-    );
+    try {
+        device1.queue.copyExternalImageToTexture(
+        {
+          source: video0,
+          origin: { x: 3, y: 6 },
+          flipY: true,
+        },
+        {
+          texture: texture9,
+          mipLevel: 3,
+          origin: { x: 404, y: 0, z: 6 },
+          aspect: 'all',
+          colorSpace: 'srgb',
+          premultipliedAlpha: false,
+        },
+        {width: 10, height: 0, depthOrArrayLayers: 1}
+        );
+    } catch { }
     if (window.testRunner) { testRunner.notifyDone() }
 };
 </script>

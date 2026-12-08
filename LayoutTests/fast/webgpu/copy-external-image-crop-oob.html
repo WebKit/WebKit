@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<pre id="result"></pre>
+<script>
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+}
+
+function log(message)
+{
+    document.getElementById('result').textContent += message + '\n';
+}
+
+function expectException(label, expectedName, fn)
+{
+    try {
+        fn();
+        log(`FAIL ${label}: did not throw ${expectedName}`);
+    } catch (e) {
+        if (e.name === expectedName)
+            log(`PASS ${label}: threw ${e.name}`);
+        else
+            log(`FAIL ${label}: threw ${e.name} instead of ${expectedName}`);
+    }
+}
+
+async function readTexture(device, texture, width, height)
+{
+    const bytesPerRow = Math.ceil(width * 4 / 256) * 256;
+    const buffer = device.createBuffer({
+        size: bytesPerRow * height,
+        usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
+    });
+    const encoder = device.createCommandEncoder();
+    encoder.copyTextureToBuffer({ texture }, { buffer, bytesPerRow }, [width, height]);
+    device.queue.submit([encoder.finish()]);
+    await buffer.mapAsync(GPUMapMode.READ);
+    const bytes = new Uint8Array(buffer.getMappedRange()).slice();
+    buffer.unmap();
+    buffer.destroy();
+    return { bytes, bytesPerRow };
+}
+
+async function checkControlCopy(label, fn)
+{
+    try {
+        const failure = await fn();
+        log(failure ? `FAIL ${label}: ${failure}` : `PASS ${label}`);
+    } catch (e) {
+        log(`FAIL ${label}: threw ${e}`);
+    }
+}
+
+onload = async () => {
+    try {
+        const adapter = await navigator.gpu.requestAdapter();
+        if (!adapter) {
+            log('FAIL: No WebGPU adapter available');
+            if (window.testRunner)
+                testRunner.notifyDone();
+            return;
+        }
+        const device = await adapter.requestDevice();
+
+        // 1. SVG HTMLImageElement whose displayed width exceeds its intrinsic width.
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="1">`
+            + `<rect x="0" y="0" width="32" height="1" fill="rgb(255,0,0)"/>`
+            + `<rect x="32" y="0" width="32" height="1" fill="rgb(0,255,0)"/>`
+            + `</svg>`;
+        const svgImg = new Image();
+        svgImg.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+        await svgImg.decode();
+        svgImg.width = 1024;
+
+        const svgTexture64 = device.createTexture({
+            size: [64, 1],
+            format: 'rgba8unorm',
+            usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.COPY_SRC | GPUTextureUsage.RENDER_ATTACHMENT,
+        });
+        await checkControlCopy('SVG control copy', async () => {
+            device.queue.copyExternalImageToTexture({ source: svgImg, origin: [0, 0] }, { texture: svgTexture64 }, [64, 1]);
+            const { bytes } = await readTexture(device, svgTexture64, 64, 1);
+            if (bytes[0] !== 255 || bytes[1] !== 0 || bytes[32 * 4 + 1] !== 255)
+                return `${bytes[0]},${bytes[1]} / ${bytes[32 * 4]},${bytes[32 * 4 + 1]}`;
+        });
+
+        const svgTexture32 = device.createTexture({
+            size: [32, 1],
+            format: 'rgba8unorm',
+            usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.COPY_SRC | GPUTextureUsage.RENDER_ATTACHMENT,
+        });
+        await checkControlCopy('SVG in-bounds subrect copy into smaller texture', async () => {
+            device.queue.copyExternalImageToTexture({ source: svgImg, origin: [32, 0] }, { texture: svgTexture32 }, [32, 1]);
+            const { bytes } = await readTexture(device, svgTexture32, 32, 1);
+            if (bytes[0] !== 0 || bytes[1] !== 255 || bytes[2] !== 0 || bytes[3] !== 255)
+                return `${bytes[0]},${bytes[1]},${bytes[2]},${bytes[3]}`;
+        });
+
+        expectException('SVG crop origin.x out of bounds', 'OperationError', () => {
+            device.queue.copyExternalImageToTexture({ source: svgImg, origin: [64, 0] }, { texture: svgTexture64 }, [64, 1]);
+        });
+        expectException('SVG crop origin.x + copySize.width out of bounds', 'OperationError', () => {
+            device.queue.copyExternalImageToTexture({ source: svgImg, origin: [33, 0] }, { texture: svgTexture32 }, [32, 1]);
+        });
+        expectException('SVG copySize.width out of bounds', 'OperationError', () => {
+            device.queue.copyExternalImageToTexture({ source: svgImg, origin: [0, 0] }, { texture: svgTexture64 }, [65, 1]);
+        });
+
+        // ViewBox-only SVG without width/height attributes resolves its natural size against the CSS default object size (300x150 -> 150x150 for 1:1).
+        const viewBoxOnlySvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">`
+            + `<rect x="0" y="0" width="32" height="64" fill="rgb(255,0,0)"/>`
+            + `<rect x="32" y="0" width="32" height="64" fill="rgb(0,255,0)"/>`
+            + `</svg>`;
+        const viewBoxOnlyImg = new Image();
+        viewBoxOnlyImg.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(viewBoxOnlySvg);
+        await viewBoxOnlyImg.decode();
+        viewBoxOnlyImg.width = 512;
+        viewBoxOnlyImg.height = 512;
+        const viewBoxTexture = device.createTexture({
+            size: [150, 1],
+            format: 'rgba8unorm',
+            usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.COPY_SRC | GPUTextureUsage.RENDER_ATTACHMENT,
+        });
+        await checkControlCopy('ViewBox-only SVG control copy at natural size', async () => {
+            if (viewBoxOnlyImg.naturalWidth !== 150 || viewBoxOnlyImg.naturalHeight !== 150)
+                return `unexpected natural size ${viewBoxOnlyImg.naturalWidth}x${viewBoxOnlyImg.naturalHeight}`;
+            device.queue.copyExternalImageToTexture({ source: viewBoxOnlyImg, origin: [0, 0] }, { texture: viewBoxTexture }, [150, 1]);
+            const { bytes } = await readTexture(device, viewBoxTexture, 150, 1);
+            if (bytes[0] !== 255 || bytes[1] !== 0 || bytes[120 * 4] !== 0 || bytes[120 * 4 + 1] !== 255)
+                return `${bytes[0]},${bytes[1]} / ${bytes[120 * 4]},${bytes[120 * 4 + 1]}`;
+        });
+        expectException('ViewBox-only SVG copySize exceeding natural size', 'OperationError', () => {
+            device.queue.copyExternalImageToTexture({ source: viewBoxOnlyImg, origin: [0, 0] }, { texture: viewBoxTexture }, [151, 1]);
+        });
+
+        // Zero-sized SVG has natural size 0x0 even if displayed width/height are non-zero.
+        const zeroSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0">`
+            + `<rect width="64" height="64" fill="rgb(255,0,0)"/>`
+            + `</svg>`;
+        const zeroSvgImg = new Image();
+        zeroSvgImg.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(zeroSvg);
+        await zeroSvgImg.decode();
+        zeroSvgImg.width = 64;
+        zeroSvgImg.height = 64;
+        expectException('Zero-sized SVG with non-zero displayed dimensions', 'OperationError', () => {
+            device.queue.copyExternalImageToTexture({ source: zeroSvgImg, origin: [0, 0] }, { texture: svgTexture64 }, [1, 1]);
+        });
+
+        // 2. Bitmap HTMLImageElement whose displayed dimensions exceed its intrinsic dimensions.
+        const bitmapCanvas = document.createElement('canvas');
+        bitmapCanvas.width = 16;
+        bitmapCanvas.height = 16;
+        const bitmapCtx = bitmapCanvas.getContext('2d');
+        bitmapCtx.fillStyle = 'red';
+        bitmapCtx.fillRect(0, 0, 16, 16);
+        const bitmapImg = new Image();
+        bitmapImg.src = bitmapCanvas.toDataURL();
+        await bitmapImg.decode();
+        bitmapImg.width = 1024;
+        bitmapImg.height = 1024;
+
+        const bitmapTexture = device.createTexture({
+            size: [16, 16],
+            format: 'rgba8unorm',
+            usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.COPY_SRC | GPUTextureUsage.RENDER_ATTACHMENT,
+        });
+        await checkControlCopy('Bitmap control copy', async () => {
+            device.queue.copyExternalImageToTexture({ source: bitmapImg, origin: [0, 0] }, { texture: bitmapTexture }, [16, 16]);
+            const { bytes, bytesPerRow } = await readTexture(device, bitmapTexture, 16, 16);
+            const last = 15 * bytesPerRow + 15 * 4;
+            if (bytes[0] !== 255 || bytes[1] !== 0 || bytes[2] !== 0 || bytes[3] !== 255
+                || bytes[last] !== 255 || bytes[last + 1] !== 0 || bytes[last + 2] !== 0 || bytes[last + 3] !== 255)
+                return `${bytes[0]},${bytes[1]},${bytes[2]},${bytes[3]} / ${bytes[last]},${bytes[last + 1]},${bytes[last + 2]},${bytes[last + 3]}`;
+        });
+        expectException('Bitmap crop origin.x out of bounds', 'OperationError', () => {
+            device.queue.copyExternalImageToTexture({ source: bitmapImg, origin: [16, 0] }, { texture: bitmapTexture }, [16, 16]);
+        });
+        expectException('Bitmap crop origin.y out of bounds', 'OperationError', () => {
+            device.queue.copyExternalImageToTexture({ source: bitmapImg, origin: [0, 16] }, { texture: bitmapTexture }, [16, 16]);
+        });
+
+        // 3. WebCodecs VideoFrame out-of-bounds crop and closed state.
+        const videoCanvas = document.createElement('canvas');
+        videoCanvas.width = 128;
+        videoCanvas.height = 1;
+        const videoCtx = videoCanvas.getContext('2d');
+        videoCtx.fillStyle = 'red';
+        videoCtx.fillRect(0, 0, 128, 1);
+        const frame = new VideoFrame(await createImageBitmap(videoCanvas), { timestamp: 0 });
+
+        const videoTexture = device.createTexture({
+            size: [128, 1],
+            format: 'rgba8unorm',
+            usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.COPY_SRC | GPUTextureUsage.RENDER_ATTACHMENT,
+        });
+        await checkControlCopy('VideoFrame control copy', async () => {
+            device.queue.copyExternalImageToTexture({ source: frame, origin: [0, 0] }, { texture: videoTexture }, [128, 1]);
+            const { bytes } = await readTexture(device, videoTexture, 128, 1);
+            const last = 127 * 4;
+            const isRed = (offset) => Math.abs(bytes[offset] - 255) <= 3 && bytes[offset + 1] <= 3 && bytes[offset + 2] <= 3 && Math.abs(bytes[offset + 3] - 255) <= 3;
+            if (!isRed(0) || !isRed(last))
+                return `${bytes[0]},${bytes[1]},${bytes[2]},${bytes[3]} / ${bytes[last]},${bytes[last + 1]},${bytes[last + 2]},${bytes[last + 3]}`;
+        });
+        expectException('VideoFrame crop origin.x out of bounds', 'OperationError', () => {
+            device.queue.copyExternalImageToTexture({ source: frame, origin: [128, 0] }, { texture: videoTexture }, [128, 1]);
+        });
+        expectException('VideoFrame crop origin.x + copySize.width out of bounds', 'OperationError', () => {
+            device.queue.copyExternalImageToTexture({ source: frame, origin: [64, 0] }, { texture: videoTexture }, [128, 1]);
+        });
+        expectException('VideoFrame crop origin.y out of bounds', 'OperationError', () => {
+            device.queue.copyExternalImageToTexture({ source: frame, origin: [0, 1] }, { texture: videoTexture }, [128, 1]);
+        });
+
+        frame.close();
+        expectException('Closed VideoFrame', 'InvalidStateError', () => {
+            device.queue.copyExternalImageToTexture({ source: frame, origin: [0, 0] }, { texture: videoTexture }, [1, 1]);
+        });
+
+        // 4. HTMLVideoElement whose displayed dimensions exceed its intrinsic videoWidth/videoHeight.
+        const video = document.createElement('video');
+        video.muted = true;
+        video.src = '../../media/content/pure-color-green.mp4';
+        await new Promise((resolve, reject) => {
+            video.onloadeddata = resolve;
+            video.onerror = () => reject(new Error('Failed to load video'));
+        });
+        video.width = video.videoWidth * 2;
+        video.height = video.videoHeight * 2;
+
+        const htmlVideoTexture = device.createTexture({
+            size: [16, 16],
+            format: 'rgba8unorm',
+            usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.COPY_SRC | GPUTextureUsage.RENDER_ATTACHMENT,
+        });
+        await checkControlCopy('HTMLVideoElement control copy', async () => {
+            device.queue.copyExternalImageToTexture({ source: video, origin: [0, 0] }, { texture: htmlVideoTexture }, [16, 16]);
+            const { bytes } = await readTexture(device, htmlVideoTexture, 16, 16);
+            // pure-color-green.mp4 uses SMPTE-C (SD 6-1-6) primaries, whose pure green converts to ~(61, 255, 2, 255) in sRGB.
+            if (bytes[0] >= 80 || bytes[1] <= 200 || bytes[2] >= 50 || bytes[3] !== 255)
+                return `${bytes[0]},${bytes[1]},${bytes[2]},${bytes[3]}`;
+        });
+        expectException('HTMLVideoElement crop origin.x out of bounds', 'OperationError', () => {
+            device.queue.copyExternalImageToTexture({ source: video, origin: [video.videoWidth, 0] }, { texture: htmlVideoTexture }, [1, 1]);
+        });
+        expectException('HTMLVideoElement crop origin.x + copySize.width out of bounds', 'OperationError', () => {
+            device.queue.copyExternalImageToTexture({ source: video, origin: [video.videoWidth - 8, 0] }, { texture: htmlVideoTexture }, [16, 16]);
+        });
+        expectException('HTMLVideoElement crop origin.y out of bounds', 'OperationError', () => {
+            device.queue.copyExternalImageToTexture({ source: video, origin: [0, video.videoHeight] }, { texture: htmlVideoTexture }, [1, 1]);
+        });
+        expectException('HTMLVideoElement copySize.width out of bounds', 'OperationError', () => {
+            device.queue.copyExternalImageToTexture({ source: video, origin: [0, 0] }, { texture: htmlVideoTexture }, [video.videoWidth + 1, 1]);
+        });
+
+        const unloadedVideo = document.createElement('video');
+        unloadedVideo.width = 100;
+        unloadedVideo.height = 100;
+        expectException('Unloaded HTMLVideoElement with non-zero displayed dimensions', 'OperationError', () => {
+            device.queue.copyExternalImageToTexture({ source: unloadedVideo, origin: [0, 0] }, { texture: htmlVideoTexture }, [1, 1]);
+        });
+
+        await device.queue.onSubmittedWorkDone();
+    } catch (e) {
+        log('FAIL: ' + e);
+    }
+
+    if (window.testRunner)
+        testRunner.notifyDone();
+};
+</script>
