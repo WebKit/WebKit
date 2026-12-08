@@ -36,8 +36,6 @@ CHERRY_PICK_RE = [
 UNPACK_SECONDARY_RE = re.compile(r' \(({})\)'.format(COMMIT_REF_BASE))
 
 sys.path.append(SCRIPTS)
-from webkitpy.common.checkout.diff_parser import DiffParser
-from webkitbugspy import radar
 
 
 def set_env_variables_from_branch_config():
@@ -80,6 +78,8 @@ def set_env_variables_from_branch_config():
 
 def get_bugs_string():
     """Determines what bug URLs to fill or suggest in a WebKit commit message."""
+    from webkitbugspy import radar
+
     need_the_bug_url = 'Need the bug URL (OOPS!).'
     need_the_radar = 'Include a Radar link (OOPS!).'
     has_radar = any([bool(regex.match(line))
@@ -403,6 +403,9 @@ def main(file_name=None, source=None, sha=None):
     if os.environ.get('GIT_EDITOR', '') == ':':
         # When there's no editor being launched, do nothing.
         return 0
+
+    # Puts webkitscmpy and webkitbugspy on sys.path for the imports below
+    import webkitpy
 
     update_changelog = False
     # Allow for overrides with git-webkit commit --amend [--update/--no-update]
