@@ -4764,7 +4764,7 @@ void Document::setURL(URL&& url)
 
     m_documentURI = m_url.url();
     m_adjustedURL = adjustedURL();
-    m_consistentQueryParameterFilteringLevelForBindings = std::nullopt;
+    m_consistentQueryParameterFilteringProtectionsForBindings = std::nullopt;
     updateBaseURL();
 
     urlsAffectingQuirksDidChange();
@@ -4787,15 +4787,15 @@ static bool areSameSiteIgnoringPublicSuffix(StringView domain, StringView otherD
     return !firstSubstring.isEmpty() && firstSubstring == substringToSeparator(otherDomainString);
 }
 
-ConsistentQueryParameterFilteringLevel Document::consistentQueryParameterFilteringLevelForBindings()
+OptionSet<ConsistentQueryParameterFilteringProtection> Document::consistentQueryParameterFilteringProtectionsForBindings()
 {
-    if (m_consistentQueryParameterFilteringLevelForBindings)
-        return *m_consistentQueryParameterFilteringLevelForBindings;
+    if (m_consistentQueryParameterFilteringProtectionsForBindings)
+        return *m_consistentQueryParameterFilteringProtectionsForBindings;
 
-    auto level = [&] {
+    auto protections = [&] -> OptionSet<ConsistentQueryParameterFilteringProtection> {
         RefPtr documentLoader = loader();
         if (!documentLoader)
-            return ConsistentQueryParameterFilteringLevel::Disabled;
+            return { };
 
         auto navigationSourceURL = [&] -> URL {
             // Prefer the requester over the referrer, which may be stripped by referrer policy.
@@ -4810,13 +4810,13 @@ ConsistentQueryParameterFilteringLevel Document::consistentQueryParameterFilteri
         if (navigationSourceURL.isEmpty()
             || RegistrableDomain { navigationSourceURL }.matches(securityOrigin().data())
             || areSameSiteIgnoringPublicSuffix(navigationSourceURL.host(), securityOrigin().data().host()))
-            return ConsistentQueryParameterFilteringLevel::Disabled;
+            return { };
 
-        return quirks().consistentQueryParameterFilteringLevel(navigationSourceURL, m_url.url());
+        return quirks().consistentQueryParameterFilteringProtections(navigationSourceURL, m_url.url());
     }();
 
-    m_consistentQueryParameterFilteringLevelForBindings = level;
-    return level;
+    m_consistentQueryParameterFilteringProtectionsForBindings = protections;
+    return protections;
 }
 
 const URL& Document::urlForBindings()
@@ -4859,20 +4859,13 @@ const URL& Document::urlForBindings()
             return page && !sourceURL.isEmpty() && page->chrome().client().requiresScriptTrackingPrivacyProtections(sourceURL, protect(topOrigin()));
         };
 
-        switch (consistentQueryParameterFilteringLevelForBindings()) {
-        case ConsistentQueryParameterFilteringLevel::Disabled:
-            break;
-        case ConsistentQueryParameterFilteringLevel::Low:
-            if (isKnownTrackingScript())
-                return true;
-            break;
-        case ConsistentQueryParameterFilteringLevel::Medium:
-            if (isCrossSiteScript() || isKnownTrackingScript())
-                return true;
-            break;
-        case ConsistentQueryParameterFilteringLevel::High:
+        auto consistencyProtections = consistentQueryParameterFilteringProtectionsForBindings();
+        if (consistencyProtections.contains(ConsistentQueryParameterFilteringProtection::HideQueryFromAllScripts))
             return true;
-        }
+        if (consistencyProtections.contains(ConsistentQueryParameterFilteringProtection::HideQueryFromCrossSiteScripts) && isCrossSiteScript())
+            return true;
+        if (consistencyProtections.contains(ConsistentQueryParameterFilteringProtection::HideQueryFromKnownTrackingScripts) && isKnownTrackingScript())
+            return true;
 
         auto navigationalProtections = documentLoader->navigationalAdvancedPrivacyProtections();
         if (navigationalProtections.isEmpty())

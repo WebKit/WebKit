@@ -179,7 +179,7 @@ NODELETE static inline bool shouldNotAutoUpgradeToHTTPSNavigationInternal(const 
 NODELETE static inline bool shouldDisableBlobFileAccessEnforcementInternal() { return false; }
 NODELETE static inline bool shouldExemptCookieFromITPDataRemovalInternal(const String&) { return false; }
 NODELETE static inline bool isConsistentQueryParameterFilteringTrackingScriptInternal(const URL&) { return false; }
-NODELETE static inline ConsistentQueryParameterFilteringLevel needsConsistentQueryParameterFilteringInternal(const URL&, const URL&) { return ConsistentQueryParameterFilteringLevel::Disabled; }
+NODELETE static inline OptionSet<ConsistentQueryParameterFilteringProtection> consistentQueryParameterFilteringProtectionsInternal(const URL&, const URL&, bool /* isPrivateBrowsing */) { return { }; }
 #if PLATFORM(COCOA)
 NODELETE static inline String standardUserAgentWithApplicationNameIncludingCompatOverridesInternal(const String&, const String&, UserAgentType) { return { }; }
 #endif
@@ -947,71 +947,81 @@ bool Quirks::needsPopupFromMicrosoftOfficeToOneDrive(const String& targetURLStri
     return m_quirksData.behaviorAppliesToURL(id, protect(m_document)->encodingParseURL(targetURLString));
 }
 
-static ConsistentQueryParameterFilteringLevel consistentQueryParameterFilteringLevelForTesting(const URL& sourceURL, const URL& destinationURL, bool isPrivateBrowsing)
+// The protections that the updatable consistent privacy quirk list applies to a matching source or destination.
+static constexpr OptionSet<ConsistentQueryParameterFilteringProtection> consistentPrivacyQuirkListProtections {
+    ConsistentQueryParameterFilteringProtection::HideQueryFromKnownTrackingScripts,
+    ConsistentQueryParameterFilteringProtection::HideQueryFromCrossSiteScripts,
+    ConsistentQueryParameterFilteringProtection::FilterLowEntropyTrackingParameters,
+};
+
+static OptionSet<ConsistentQueryParameterFilteringProtection> consistentQueryParameterFilteringProtectionsForTesting(const URL& sourceURL, const URL& destinationURL, bool isPrivateBrowsing)
 {
-    auto levelForDomain = [isPrivateBrowsing](const RegistrableDomain& domain) {
+    using Protection = ConsistentQueryParameterFilteringProtection;
+    static constexpr OptionSet<Protection> knownTrackingScriptProtections { Protection::HideQueryFromKnownTrackingScripts };
+    static constexpr OptionSet<Protection> crossSiteScriptProtections { Protection::HideQueryFromKnownTrackingScripts, Protection::HideQueryFromCrossSiteScripts, Protection::FilterLowEntropyTrackingParameters };
+    static constexpr OptionSet<Protection> allProtections { Protection::HideQueryFromAllScripts, Protection::FilterLowEntropyTrackingParameters, Protection::RemoveAllQueryParametersOnCrossSiteNavigation };
+
+    auto protectionsForDomain = [isPrivateBrowsing](const RegistrableDomain& domain) -> OptionSet<Protection> {
         if (equalLettersIgnoringASCIICase(domain.string(), "consistentqueryparameterfiltering.internal"_s))
-            return ConsistentQueryParameterFilteringLevel::High;
+            return allProtections;
         if (equalLettersIgnoringASCIICase(domain.string(), "consistentqueryparameterfiltering-private.internal"_s))
-            return ConsistentQueryParameterFilteringLevels { ConsistentQueryParameterFilteringLevel::Disabled, ConsistentQueryParameterFilteringLevel::High }.levelForBrowsingMode(isPrivateBrowsing);
+            return ConsistentQueryParameterFilteringRule { { }, allProtections }.protectionsForBrowsingMode(isPrivateBrowsing);
         if (equalLettersIgnoringASCIICase(domain.string(), "consistentqueryparameterfiltering-mixed.internal"_s))
-            return ConsistentQueryParameterFilteringLevels { ConsistentQueryParameterFilteringLevel::Low, ConsistentQueryParameterFilteringLevel::High }.levelForBrowsingMode(isPrivateBrowsing);
+            return ConsistentQueryParameterFilteringRule { knownTrackingScriptProtections, allProtections }.protectionsForBrowsingMode(isPrivateBrowsing);
         if (equalLettersIgnoringASCIICase(domain.string(), "consistentqueryparameterfiltering-medium.internal"_s))
-            return ConsistentQueryParameterFilteringLevel::Medium;
+            return crossSiteScriptProtections;
         if (equalLettersIgnoringASCIICase(domain.string(), "consistentqueryparameterfiltering-low.internal"_s))
-            return ConsistentQueryParameterFilteringLevel::Low;
-        return ConsistentQueryParameterFilteringLevel::Disabled;
+            return knownTrackingScriptProtections;
+        return { };
     };
 
     RegistrableDomain sourceDomain { sourceURL };
     RegistrableDomain destinationDomain { destinationURL };
-    auto level = std::max(levelForDomain(sourceDomain), levelForDomain(destinationDomain));
+    auto protections = protectionsForDomain(sourceDomain) | protectionsForDomain(destinationDomain);
 
     if (equalLettersIgnoringASCIICase(sourceURL.host(), "bundle-file"_s) || equalLettersIgnoringASCIICase(destinationURL.host(), "bundle-file"_s)) {
-        auto defaultBundleFileLevel =
-            queryParameters(destinationURL).contains(makeKeyValuePair("level"_str, "high"_str))
-            ? ConsistentQueryParameterFilteringLevel::High
-            : ConsistentQueryParameterFilteringLevel::Low;
-        level = std::max(level, defaultBundleFileLevel);
+        protections.add(queryParameters(destinationURL).contains(makeKeyValuePair("level"_str, "high"_str))
+            ? allProtections
+            : knownTrackingScriptProtections);
     }
 
     if (equalLettersIgnoringASCIICase(sourceDomain.string(), "consistentqueryparameterfiltering-pair-source.internal"_s)
         && equalLettersIgnoringASCIICase(destinationDomain.string(), "consistentqueryparameterfiltering-pair-destination.internal"_s))
-        level = std::max(level, ConsistentQueryParameterFilteringLevel::Medium);
+        protections.add(crossSiteScriptProtections);
 
-    return level;
+    return protections;
 }
 
-ConsistentQueryParameterFilteringLevel Quirks::consistentQueryParameterFilteringLevel(const URL& sourceURL, const URL& destinationURL) const
+OptionSet<ConsistentQueryParameterFilteringProtection> Quirks::consistentQueryParameterFilteringProtections(const URL& sourceURL, const URL& destinationURL) const
 {
-    QUIRKS_EARLY_RETURN_IF_DISABLED_WITH_VALUE(ConsistentQueryParameterFilteringLevel::Disabled);
+    QUIRKS_EARLY_RETURN_IF_DISABLED_WITH_VALUE({ });
 
     static bool wasLoggedOnce { false };
     if (!m_document->settings().consistentQueryParameterFilteringQuirkEnabled())
-        return ConsistentQueryParameterFilteringLevel::Disabled;
+        return { };
 
     RefPtr page = m_document->page();
     bool isPrivateBrowsing = page && page->usesEphemeralSession();
 
-    if (auto level = consistentQueryParameterFilteringLevelForTesting(sourceURL, destinationURL, isPrivateBrowsing); level != ConsistentQueryParameterFilteringLevel::Disabled)
-        return level;
+    if (auto protections = consistentQueryParameterFilteringProtectionsForTesting(sourceURL, destinationURL, isPrivateBrowsing); !protections.isEmpty())
+        return protections;
 
-    auto level = ConsistentQueryParameterFilteringLevel::Disabled;
+    OptionSet<ConsistentQueryParameterFilteringProtection> protections;
     if (m_document->settings().consistentQueryParameterFilteringInternalQuirkEnabled())
-        level = needsConsistentQueryParameterFilteringInternal(URL { sourceURL.string().foldCase() }, URL { destinationURL.string().foldCase() });
+        protections = consistentQueryParameterFilteringProtectionsInternal(URL { sourceURL.string().foldCase() }, URL { destinationURL.string().foldCase() }, isPrivateBrowsing);
 
     if (page) {
         if (page->requiresConsistentPrivacyQuirkForDomain(sourceURL) || (!destinationURL.isEmpty() && page->requiresConsistentPrivacyQuirkForDomain(destinationURL)))
-            level = std::max(level, ConsistentQueryParameterFilteringLevel::Medium);
+            protections.add(consistentPrivacyQuirkListProtections);
     }
 
-    if (level != ConsistentQueryParameterFilteringLevel::Disabled && !wasLoggedOnce) {
-        RELEASE_LOG(Loading, "Quirks::consistentQueryParameterFilteringLevel: Enabling consistent privacy protections");
+    if (!protections.isEmpty() && !wasLoggedOnce) {
+        RELEASE_LOG(Loading, "Quirks::consistentQueryParameterFilteringProtections: Enabling consistent privacy protections");
         protect(m_document)->addConsoleMessage(MessageSource::Security, MessageLevel::Info, "Enabling consistent privacy protections"_s);
         wasLoggedOnce = true;
     }
 
-    return level;
+    return protections;
 }
 
 static bool isConsistentQueryParameterFilteringTrackingScriptForTesting(const URL& scriptURL)

@@ -1288,8 +1288,8 @@ std::pair<URL, DidFilterLinkDecoration> WebPage::applyLinkDecorationFilteringWit
     if (RefPtr document = mainFrame ? mainFrame->document() : nullptr; document && trigger == LinkDecorationFilteringTrigger::Navigation) {
         RegistrableDomain sourceDomain { document->url() };
         bool isCrossSiteNavigation = !sourceDomain.isEmpty() && !sourceDomain.matches(url);
-        auto consistencyLevel = document->quirks().consistentQueryParameterFilteringLevel(document->url(), url);
-        if (isCrossSiteNavigation && consistencyLevel == ConsistentQueryParameterFilteringLevel::High) {
+        auto consistencyProtections = document->quirks().consistentQueryParameterFilteringProtections(document->url(), url);
+        if (isCrossSiteNavigation && consistencyProtections.contains(ConsistentQueryParameterFilteringProtection::RemoveAllQueryParametersOnCrossSiteNavigation)) {
             auto removedParameters = WTF::removeQueryParameters(sanitizedURL, [](auto&, auto&) {
                 return true;
             });
@@ -1301,7 +1301,7 @@ std::pair<URL, DidFilterLinkDecoration> WebPage::applyLinkDecorationFilteringWit
             return { sanitizedURL, removedParameters.isEmpty() ? DidFilterLinkDecoration::No : DidFilterLinkDecoration::Yes };
         }
 
-        needsConsistentQueryParameterFiltering = consistencyLevel >= ConsistentQueryParameterFilteringLevel::Medium;
+        needsConsistentQueryParameterFiltering = consistencyProtections.contains(ConsistentQueryParameterFilteringProtection::FilterLowEntropyTrackingParameters);
     }
 
     bool allowLowEntropyException = !(hasOptedInToLinkDecorationFiltering || needsConsistentQueryParameterFiltering);

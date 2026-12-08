@@ -32,6 +32,7 @@
 #include <WebCore/UserAgent.h>
 #include <optional>
 #include <wtf/Forward.h>
+#include <wtf/OptionSet.h>
 #include <wtf/Platform.h>
 #include <wtf/TZoneMalloc.h>
 
@@ -60,22 +61,21 @@ enum class IsSyntheticClick : bool;
 enum class StorageAccessWasGranted : uint8_t;
 enum class UserAgentType;
 
-enum class ConsistentQueryParameterFilteringLevel : uint8_t {
-    Disabled,
-    Low,
-    Medium,
-    High,
+enum class ConsistentQueryParameterFilteringProtection : uint8_t {
+    HideQueryFromKnownTrackingScripts = 1 << 0,
+    HideQueryFromCrossSiteScripts = 1 << 1,
+    HideQueryFromAllScripts = 1 << 2,
+    FilterLowEntropyTrackingParameters = 1 << 3,
+    RemoveAllQueryParametersOnCrossSiteNavigation = 1 << 4,
 };
 
-// The levels that apply to one domain (or source and destination pair). The Private Browsing level applies only in
-// Private Browsing, in addition to the all-modes level, so Private Browsing never gets a weaker level than regular browsing.
-struct ConsistentQueryParameterFilteringLevels {
-    ConsistentQueryParameterFilteringLevel allBrowsingModes { ConsistentQueryParameterFilteringLevel::Disabled };
-    ConsistentQueryParameterFilteringLevel privateBrowsing { ConsistentQueryParameterFilteringLevel::Disabled };
+struct ConsistentQueryParameterFilteringRule {
+    OptionSet<ConsistentQueryParameterFilteringProtection> allBrowsingModes;
+    OptionSet<ConsistentQueryParameterFilteringProtection> privateBrowsing;
 
-    ConsistentQueryParameterFilteringLevel levelForBrowsingMode(bool isPrivateBrowsing) const
+    OptionSet<ConsistentQueryParameterFilteringProtection> protectionsForBrowsingMode(bool isPrivateBrowsing) const
     {
-        return isPrivateBrowsing ? std::max(allBrowsingModes, privateBrowsing) : allBrowsingModes;
+        return isPrivateBrowsing ? allBrowsingModes | privateBrowsing : allBrowsingModes;
     }
 };
 
@@ -189,7 +189,7 @@ public:
     bool needsPopupFromMicrosoftOfficeToOneDrive(const String& targetURLString) const;
 
     bool needsConsistentQueryParameterFilteringQuirkForScript(const URL&) const;
-    WEBCORE_EXPORT ConsistentQueryParameterFilteringLevel consistentQueryParameterFilteringLevel(const URL& sourceURL, const URL& destinationURL) const;
+    WEBCORE_EXPORT OptionSet<ConsistentQueryParameterFilteringProtection> consistentQueryParameterFilteringProtections(const URL& sourceURL, const URL& destinationURL) const;
     bool mayBenefitFromFingerprintingProtectionQuirk(const URL&) const;
     static String standardUserAgentWithApplicationNameIncludingCompatOverrides(const String&, const String&, UserAgentType);
 
