@@ -352,8 +352,6 @@ list(APPEND WebCore_SOURCES
 
     dom/SlotAssignment.cpp
 
-    editing/TextListParser.cpp
-
     editing/cocoa/AlternativeTextUIController.mm
     editing/cocoa/AutofillElements.cpp
     editing/cocoa/TextAlternativeWithRange.mm

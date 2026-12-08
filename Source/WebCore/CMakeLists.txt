@@ -3283,6 +3283,11 @@ list(APPEND WebCore_SOURCES
     ${WebCore_DERIVED_SOURCES_DIR}/WebCoreJSBuiltinInternals.cpp)
 
 
+# The DOM names that WebCore's Swift uses. For each, make_names.pl also generates a Swift table of its names.
+if (SWIFT_REQUIRED AND APPLE)
+    set(WebCore_SWIFT_DOM_NAMES HTML)
+endif ()
+
 GENERATE_DOM_NAMES(HTML ${WEBCORE_DIR}/html/HTMLAttributeNames.in ${WEBCORE_DIR}/html/HTMLTagNames.in)
 list(APPEND WebCore_SOURCES ${WebCore_DERIVED_SOURCES_DIR}/HTMLNames.cpp ${WebCore_DERIVED_SOURCES_DIR}/HTMLElementFactory.cpp ${WebCore_DERIVED_SOURCES_DIR}/JSHTMLElementWrapperFactory.cpp)
 
@@ -3335,6 +3340,18 @@ list(APPEND WebCore_SOURCES ${WebCore_DERIVED_SOURCES_DIR}/NodeName.cpp)
 
 GENERATE_DOM_NAME_ENUM(Namespace)
 list(APPEND WebCore_SOURCES ${WebCore_DERIVED_SOURCES_DIR}/Namespace.cpp)
+
+if (SWIFT_REQUIRED AND APPLE)
+    # C++ sources that include WebCore-Swift.h. They build in WebCore_SwiftInterop, after the Swift
+    # compilation that generates WebCoreSwift-Generated.h, so keep them out of the unified sources.
+    set(WebCore_SWIFT_INTEROP_SOURCES
+        editing/InsertTextCommand.cpp
+    )
+    foreach (_f IN LISTS WebCore_SWIFT_INTEROP_SOURCES)
+        cmake_path(GET _f FILENAME _fn)
+        list(APPEND WebCore_UNIFIED_SOURCE_EXCLUDES "(^|/)${_fn}( |$)")
+    endforeach ()
+endif ()
 
 WEBKIT_COMPUTE_SOURCES(WebCore)
 
@@ -3415,15 +3432,21 @@ if (NOT USE_HEADER_MAPS)
 endif ()
 
 if (SWIFT_REQUIRED AND APPLE)
-    # FIXME: Remove SwiftStub.swift once WebCore has real Swift sources.
-    target_sources(WebCore PRIVATE ${WEBCORE_DIR}/SwiftStub.swift)
-
-    webkit_target_add_swift_options(WebCore
-        "-library-level spi"
+    set_source_files_properties(${WebCore_DERIVED_SOURCES_DIR}/HTMLNames.swift PROPERTIES GENERATED TRUE)
+    target_sources(WebCore PRIVATE
+        ${WEBCORE_DIR}/editing/TextListParser.swift
+        ${WebCore_DERIVED_SOURCES_DIR}/HTMLNames.swift
     )
 
-    # C++ sources that include WebCoreSwift-Generated.h.
-    set(WebCore_SWIFT_INTEROP_SOURCES SwiftStubInterop.cpp)
+    webkit_target_add_swift_options(WebCore
+        # WTF's Swift module, which shadows the wtf Clang module.
+        "-I$<TARGET_PROPERTY:WTF,BINARY_DIR>"
+        # -Xcc paths precede PAL's header map, as in WebKit's PlatformCocoa.cmake. Clang does not map a header found
+        # through a header map to its module, so a WebCore header's #include <pal/...> is skipped once PAL's module is
+        # loaded, and the declaration stays hidden.
+        "-Xcc -I${PAL_FRAMEWORK_HEADERS_DIR}"
+        "-library-level spi"
+    )
 
     WEBKIT_SETUP_SWIFT_AND_GENERATE_SWIFT_CPP_INTEROP_HEADER(WebCore WebCore
         "${WebCore_PRIVATE_HEADERS_DIR}"

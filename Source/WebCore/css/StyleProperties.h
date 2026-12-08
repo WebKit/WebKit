@@ -131,7 +131,8 @@ public:
     Ref<MutableStyleProperties> copyProperties(std::span<const CSSPropertyID>) const;
     
     String asText(const CSS::SerializationContext&) const;
-    AtomString asTextAtom(const CSS::SerializationContext&) const;
+    // The parameter is named because Swift 6.4 crashes compiling a call through a subclass to a member with an unnamed parameter.
+    AtomString asTextAtom(const CSS::SerializationContext& context) const; // NOLINT(readability/parameter_name)
 
     NODELETE bool hasCSSOMWrapper() const;
     bool isMutable() const { return m_isMutable; }

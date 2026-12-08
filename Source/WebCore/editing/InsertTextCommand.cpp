@@ -41,10 +41,12 @@
 #include "PositionInlines.h"
 #include "Text.h"
 #include "TextIterator.h"
-#include "TextListParser.h"
 #include "VisibleUnits.h"
-#include <wtf/Borrow.h>
 #include <wtf/text/StringToIntegerConversion.h>
+
+#if PLATFORM(COCOA)
+#include "WebCore-Swift.h"
+#endif
 
 namespace WebCore {
 
@@ -171,8 +173,8 @@ bool InsertTextCommand::applySmartListsIfNeeded()
     // (which itself is later converted to a CSSValue).
 
     auto currentLineText = plainText(*currentRange);
-    auto currentSmartList = parseTextList(currentLineText);
-    if (!currentSmartList) {
+    TextList currentSmartList;
+    if (!parseTextList(currentLineText, currentSmartList)) {
         // The line content does not match the Smart List marker criteria.
         return false;
     }
@@ -210,15 +212,15 @@ bool InsertTextCommand::applySmartListsIfNeeded()
         return false;
 
     auto previousLineText = plainText(*previousRange);
-    auto previousSmartList = parseTextList(previousLineText);
-    if (!previousSmartList) {
+    TextList previousSmartList;
+    if (!parseTextList(previousLineText, previousSmartList)) {
         // The line content does not match the Smart List marker criteria.
         return false;
     }
 
     // Ensure there are no mismatches between the current and previous line list markers
 
-    if (!areCompatibleListMarkers(*currentSmartList, *previousSmartList))
+    if (!areCompatibleListMarkers(currentSmartList, previousSmartList))
         return false;
 
     Ref styleToPreserve = EditingStyle::create(endingSelection().start(), EditingStyle::PropertiesToInclude::EditingPropertiesInEffect);
@@ -226,8 +228,8 @@ bool InsertTextCommand::applySmartListsIfNeeded()
 
     // Insert a list for the previous line
 
-    auto listType = previousSmartList->ordered ? InsertListCommand::Type::OrderedList : InsertListCommand::Type::UnorderedList;
-    applyCommandToComposite(InsertListCommand::create(document.copyRef(), listType, previousSmartList->styleType), *previousRange);
+    auto listType = previousSmartList.ordered ? InsertListCommand::Type::OrderedList : InsertListCommand::Type::UnorderedList;
+    applyCommandToComposite(InsertListCommand::create(document.copyRef(), listType, previousSmartList.styleType), *previousRange);
 
     // And delete the marker from that line.
 
@@ -248,13 +250,16 @@ bool InsertTextCommand::applySmartListsIfNeeded()
 
     // Apply the relevant attributes to the current list element
 
-    auto attributes = nodeAttributesForSmartList(*listElement, *previousSmartList);
-    for (const auto& [attribute, value] : borrow(attributes))
-        setNodeAttribute(*listElement, attribute, value);
+    auto attributes = nodeAttributesForSmartList(listElement.get(), previousSmartList);
+    if (!attributes.start.isNull())
+        setNodeAttribute(*listElement, HTMLNames::startAttr, attributes.start);
+    if (!attributes.style.isNull())
+        setNodeAttribute(*listElement, HTMLNames::styleAttr, attributes.style);
+    setNodeAttribute(*listElement, HTMLNames::classAttr, attributes.className);
 
     // Insert a list for the current line, which will get merged into the prior line.
 
-    applyCommandToComposite(InsertListCommand::create(document.copyRef(), listType, currentSmartList->styleType), *currentRange);
+    applyCommandToComposite(InsertListCommand::create(document.copyRef(), listType, currentSmartList.styleType), *currentRange);
 
     // And delete the marker from the current line.
 
