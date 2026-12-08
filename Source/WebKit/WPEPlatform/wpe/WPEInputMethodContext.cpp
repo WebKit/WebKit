@@ -55,8 +55,8 @@ G_DEFINE_BOXED_TYPE(WPEInputMethodUnderline, wpe_input_method_underline, wpe_inp
 
 /**
  * wpe_input_method_underline_new:
- * @start_offset: the start offset in preedit string
- * @end_offset: the end offset in preedit string
+ * @start_offset: the start offset in preedit string, in Unicode code points
+ * @end_offset: the end offset in preedit string, in Unicode code points
  *
  * Create a new #WPEInputMethodUnderline for the given range in preedit string
  *
@@ -727,7 +727,7 @@ void wpe_input_method_context_set_enter_key_hint(WPEInputMethodContext* context,
  * @context: a #WPEInputMethodContext
  * @text: (out) (transfer full) (nullable): location to store the preedit string
  * @underlines: (out) (transfer full) (nullable) (element-type WPEInputMethodUnderline): location to store the underlines as a #GList of #WPEInputMethodUnderline
- * @cursor_offset: (out) (nullable): location to store the position of cursor in preedit string
+ * @cursor_offset: (out) (nullable): location to store the position of cursor in preedit string, in Unicode code points
  *
  * Get the pre-edit string and a list of WPEInputMethodUnderline.
  *
