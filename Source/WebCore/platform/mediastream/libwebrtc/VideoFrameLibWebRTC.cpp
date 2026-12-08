@@ -29,6 +29,7 @@
 #if PLATFORM(COCOA) && USE(LIBWEBRTC)
 
 #include "LibWebRTCRefWrappers.h"
+#include "PlanarImageConverterCV.h"
 #include <wtf/Borrow.h>
 
 #include "CoreVideoSoftLink.h"
@@ -60,30 +61,29 @@ VideoFrameLibWebRTC::VideoFrameLibWebRTC(MediaTime presentationTime, bool isMirr
     : VideoFrame(presentationTime, isMirrored, rotation, WTF::move(colorSpace))
     , m_buffer(WTF::move(buffer))
     , m_size(m_buffer->width(),  m_buffer->height())
+    , m_videoPixelFormat(pixelBufferFormat(m_buffer->type(), this->colorSpace().fullRange.value_or(false)).value_or(0))
     , m_conversionCallback(WTF::move(conversionCallback))
 {
-    bool isFullRange = this->colorSpace().fullRange.value_or(false);
-    switch (m_buffer->type()) {
+    ASSERT(m_videoPixelFormat);
+}
+
+std::optional<uint32_t> VideoFrameLibWebRTC::pixelBufferFormat(webrtc::VideoFrameBuffer::Type type, bool isFullRange)
+{
+    switch (type) {
     case webrtc::VideoFrameBuffer::Type::kI420:
-        m_videoPixelFormat = isFullRange ? kCVPixelFormatType_420YpCbCr8BiPlanarFullRange : kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange;
-        break;
+        return isFullRange ? kCVPixelFormatType_420YpCbCr8BiPlanarFullRange : kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange;
     case webrtc::VideoFrameBuffer::Type::kI422:
-        m_videoPixelFormat = isFullRange ? kCVPixelFormatType_422YpCbCr8BiPlanarFullRange : kCVPixelFormatType_422YpCbCr8BiPlanarVideoRange;
-        break;
+        return isFullRange ? kCVPixelFormatType_422YpCbCr8BiPlanarFullRange : kCVPixelFormatType_422YpCbCr8BiPlanarVideoRange;
     case webrtc::VideoFrameBuffer::Type::kI010:
-        m_videoPixelFormat = isFullRange ? kCVPixelFormatType_420YpCbCr10BiPlanarFullRange : kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange;
-        break;
+        return isFullRange ? kCVPixelFormatType_420YpCbCr10BiPlanarFullRange : kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange;
     case webrtc::VideoFrameBuffer::Type::kI210:
-        m_videoPixelFormat = isFullRange ? kCVPixelFormatType_422YpCbCr10BiPlanarFullRange : kCVPixelFormatType_422YpCbCr10BiPlanarVideoRange;
-        break;
+        return isFullRange ? kCVPixelFormatType_422YpCbCr10BiPlanarFullRange : kCVPixelFormatType_422YpCbCr10BiPlanarVideoRange;
     case webrtc::VideoFrameBuffer::Type::kI444:
-        m_videoPixelFormat = isFullRange ? kCVPixelFormatType_444YpCbCr8BiPlanarFullRange : kCVPixelFormatType_444YpCbCr8BiPlanarVideoRange;
-        break;
+        return isFullRange ? kCVPixelFormatType_444YpCbCr8BiPlanarFullRange : kCVPixelFormatType_444YpCbCr8BiPlanarVideoRange;
     case webrtc::VideoFrameBuffer::Type::kI410:
-        m_videoPixelFormat = isFullRange ? kCVPixelFormatType_444YpCbCr10BiPlanarFullRange : kCVPixelFormatType_444YpCbCr10BiPlanarVideoRange;
-        break;
+        return isFullRange ? kCVPixelFormatType_444YpCbCr10BiPlanarFullRange : kCVPixelFormatType_444YpCbCr10BiPlanarVideoRange;
     default:
-        ASSERT_NOT_REACHED();
+        return { };
     }
 }
 
@@ -154,6 +154,45 @@ static bool copyBufferPlanes(const Buffer& buffer, std::span<uint8_t> destinatio
     return copyBufferPlane(bufferPlane(buffer.DataY(), buffer.StrideY(), width, height, source.format), destination, borrowedLayouts[0], layout->format)
         && copyBufferPlane(bufferPlane(buffer.DataU(), buffer.StrideU(), chromaWidth, chromaHeight, source.format), destination, borrowedLayouts[1], layout->format)
         && copyBufferPlane(bufferPlane(buffer.DataV(), buffer.StrideV(), chromaWidth, chromaHeight, source.format), destination, borrowedLayouts[2], layout->format);
+}
+
+template<typename Buffer>
+static bool copyBufferToPixelBuffer(const Buffer& buffer, bool isFullRange, CVPixelBufferRef pixelBuffer)
+{
+    auto source = bufferLayout(buffer);
+    size_t width = buffer.width();
+    size_t height = buffer.height();
+    size_t chromaWidth = PlanarImageConverter::chromaWidth(source.subsampling, width);
+    size_t chromaHeight = PlanarImageConverter::chromaHeight(source.subsampling, height);
+    auto y = bufferPlane(buffer.DataY(), buffer.StrideY(), width, height, source.format);
+    auto u = bufferPlane(buffer.DataU(), buffer.StrideU(), chromaWidth, chromaHeight, source.format);
+    auto v = bufferPlane(buffer.DataV(), buffer.StrideV(), chromaWidth, chromaHeight, source.format);
+    return y && u && v && PlanarImageConverter::copyFrame(PlanarImageConverter::SourceFrame { source.subsampling, isFullRange, *y, *u, *v, { } }, pixelBuffer);
+}
+
+bool VideoFrameLibWebRTC::copyToPixelBuffer(const webrtc::VideoFrameBuffer& buffer, bool isFullRange, CVPixelBufferRef pixelBuffer)
+{
+    ASSERT(CVPixelBufferGetPixelFormatType(pixelBuffer) == pixelBufferFormat(buffer.type(), isFullRange));
+    ASSERT(CVPixelBufferGetWidth(pixelBuffer) == static_cast<size_t>(buffer.width()));
+    ASSERT(CVPixelBufferGetHeight(pixelBuffer) == static_cast<size_t>(buffer.height()));
+
+    switch (buffer.type()) {
+    case webrtc::VideoFrameBuffer::Type::kI420:
+        return copyBufferToPixelBuffer(*buffer.GetI420(), isFullRange, pixelBuffer);
+    case webrtc::VideoFrameBuffer::Type::kI010:
+        return copyBufferToPixelBuffer(*buffer.GetI010(), isFullRange, pixelBuffer);
+    case webrtc::VideoFrameBuffer::Type::kI422:
+        return copyBufferToPixelBuffer(*buffer.GetI422(), isFullRange, pixelBuffer);
+    case webrtc::VideoFrameBuffer::Type::kI210:
+        return copyBufferToPixelBuffer(*buffer.GetI210(), isFullRange, pixelBuffer);
+    case webrtc::VideoFrameBuffer::Type::kI444:
+        return copyBufferToPixelBuffer(*buffer.GetI444(), isFullRange, pixelBuffer);
+    case webrtc::VideoFrameBuffer::Type::kI410:
+        return copyBufferToPixelBuffer(*buffer.GetI410(), isFullRange, pixelBuffer);
+    default:
+        ASSERT_NOT_REACHED();
+        return false;
+    }
 }
 
 // A buffer already in the requested format is copied directly.

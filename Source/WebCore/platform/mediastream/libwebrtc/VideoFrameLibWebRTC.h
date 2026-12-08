@@ -52,6 +52,9 @@ public:
 
     webrtc::scoped_refptr<webrtc::VideoFrameBuffer> buffer() const { return webrtc::scoped_refptr { m_buffer.ptr() }; }
 
+    static std::optional<uint32_t> pixelBufferFormat(webrtc::VideoFrameBuffer::Type, bool isFullRange);
+    static bool copyToPixelBuffer(const webrtc::VideoFrameBuffer&, bool isFullRange, CVPixelBufferRef);
+
 private:
     VideoFrameLibWebRTC(MediaTime, bool isMirrored, Rotation, PlatformVideoColorSpace&&, Ref<webrtc::VideoFrameBuffer>&&, ConversionCallback&&);
 

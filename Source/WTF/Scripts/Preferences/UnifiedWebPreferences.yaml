@@ -2476,6 +2476,15 @@ ExposeSpeakersWithoutMicrophoneEnabled:
     default: false
     WebCore: false
 
+ExtendedAV1SoftwareDecoderEnabled:
+  type: bool
+  status: testable
+  category: media
+  humanReadableName: "Extended AV1 software decoder"
+  humanReadableDescription: "Enable 10-bit, monochrome, 4:2:2 and 4:4:4 AV1 software decoding"
+  condition: ENABLE(WEB_CODECS) || ENABLE(AV1)
+  defaultValue: false
+
 ExtendedAudioDescriptionsEnabled:
   type: bool
   status: stable
