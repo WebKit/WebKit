@@ -335,7 +335,6 @@ symbols = [
     "MRMediaRemoteSetNowPlayingApplicationPlaybackStateForOrigin",
     "MRMediaRemoteSetNowPlayingInfo",
     "MRMediaRemoteSetNowPlayingInfoWithMergePolicy",
-    "MRMediaRemoteSetNowPlayingVisibility",
     "MRMediaRemoteSetParentApplication",
     "MRMediaRemoteSetSupportedCommands",
     "MTShouldPlayHDRVideo",

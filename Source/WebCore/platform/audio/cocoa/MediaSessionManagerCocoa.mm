@@ -394,8 +394,10 @@ void MediaSessionManagerCocoa::clearNowPlayingInfo()
     // MRMediaRemotePlaybackQueueDataSourceContentItemChangedWithRequestForPlayer
     // building an NSArray with a nil element)
     @try {
+#if HAVE(TOUCH_BAR)
         if (canLoad_MediaRemote_MRMediaRemoteSetNowPlayingVisibility())
             MRMediaRemoteSetNowPlayingVisibility(MRMediaRemoteGetLocalOrigin(), MRNowPlayingClientVisibilityNeverVisible);
+#endif
 
         if (canLoad_MediaRemote_MRMediaRemoteSetParentApplication())
             MRMediaRemoteSetParentApplication(MRMediaRemoteGetLocalOrigin(), nullptr);
@@ -489,10 +491,12 @@ void MediaSessionManagerCocoa::setNowPlayingInfo(bool setAsNowPlayingApplication
     });
     MRMediaRemoteSetNowPlayingInfoWithMergePolicy(info.get(), MRMediaRemoteMergePolicyReplace);
 
+#if HAVE(TOUCH_BAR)
     if (canLoad_MediaRemote_MRMediaRemoteSetNowPlayingVisibility()) {
         MRNowPlayingClientVisibility visibility = nowPlayingInfo.allowsNowPlayingControlsVisibility ? MRNowPlayingClientVisibilityAlwaysVisible : MRNowPlayingClientVisibilityNeverVisible;
         MRMediaRemoteSetNowPlayingVisibility(MRMediaRemoteGetLocalOrigin(), visibility);
     }
+#endif
     } @catch (NSException *exception) {
         SAFE_WTFLOGALWAYS("MediaSessionManagerCocoa::setNowPlayingInfo swallowed exception: %@", [exception description]);
     }
