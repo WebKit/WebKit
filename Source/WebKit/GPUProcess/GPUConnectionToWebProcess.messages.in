@@ -76,7 +76,7 @@ messages -> GPUConnectionToWebProcess WantsDispatchMessage {
     UpdateSampleBufferDisplayLayerBoundsAndPosition(WebKit::SampleBufferDisplayLayerIdentifier identifier, WebCore::FloatRect bounds, std::optional<MachSendRightAnnotated> fence);
 #endif
 
-#if ENABLE(EXTENSION_CAPABILITIES)
+#if ENABLE(EXTENSION_MEDIA_CAPABILITIES)
     SetMediaPlaybackEnvironment(WebCore::PageIdentifier pageIdentifier, String environment);
     SetDisplayCaptureEnvironment(WebCore::PageIdentifier pageIdentifier, String environment);
 #endif

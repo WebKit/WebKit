@@ -102,7 +102,7 @@ public:
     WebPageProxy* tabPickedForGetDisplayMediaForTesting() const;
 #endif
 
-#if ENABLE(EXTENSION_CAPABILITIES)
+#if ENABLE(EXTENSION_MEDIA_CAPABILITIES)
     bool isDisplayCaptureCapabilityActive() const;
 #endif
 

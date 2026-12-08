@@ -941,7 +941,7 @@ messages -> WebPage WantsAsyncDispatchMessage {
     ShouldDismissKeyboardAfterTapAtPoint(std::optional<WebCore::FrameIdentifier> frameID, WebCore::FloatPoint point, std::optional<float> unobscuredContentWidth) -> (Variant<bool, WebCore::RemoteUserInputEventData> result)
 #endif
 
-#if ENABLE(EXTENSION_CAPABILITIES)
+#if ENABLE(EXTENSION_MEDIA_CAPABILITIES)
     SetMediaPlaybackEnvironment(String environment)
     SetDisplayCaptureEnvironment(String environment)
 #endif

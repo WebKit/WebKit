@@ -40,7 +40,7 @@
 #import <WebCore/LocalSampleBufferDisplayLayer.h>
 #import <wtf/TZoneMallocInlines.h>
 
-#if USE(EXTENSIONKIT)
+#if USE(EXTENSIONKIT_LAYER_HOSTING)
 #import <BrowserEngineKit/BELayerHierarchy.h>
 #import <BrowserEngineKit/BELayerHierarchyHostingTransactionCoordinator.h>
 #endif
@@ -73,7 +73,7 @@ void RemoteSampleBufferDisplayLayer::initialize(bool hideRootLayer, IntSize size
     LayerHostingContextOptions contextOptions;
 #if PLATFORM(IOS_FAMILY)
     contextOptions.canShowWhileLocked = canShowWhileLocked;
-#if USE(EXTENSIONKIT)
+#if USE(EXTENSIONKIT_LAYER_HOSTING)
     contextOptions.useHostable = true;
 #endif
 #else
@@ -111,7 +111,7 @@ void RemoteSampleBufferDisplayLayer::updateDisplayMode(bool hideDisplayLayer, bo
 
 void RemoteSampleBufferDisplayLayer::updateBoundsAndPosition(CGRect bounds, std::optional<WTF::MachSendRightAnnotated>&& fence)
 {
-#if USE(EXTENSIONKIT)
+#if USE(EXTENSIONKIT_LAYER_HOSTING)
     RetainPtr<BELayerHierarchyHostingTransactionCoordinator> hostingUpdateCoordinator;
     if (fence && fence->sendRight.sendRight()) {
 #if ENABLE(MACH_PORT_LAYER_HOSTING)
@@ -132,7 +132,7 @@ void RemoteSampleBufferDisplayLayer::updateBoundsAndPosition(CGRect bounds, std:
         m_layerHostingContext->setFencePort(fence->sendRight.sendRight());
 
     protect(m_sampleBufferDisplayLayer)->updateBoundsAndPosition(bounds, { });
-#endif // USE(EXTENSIONKIT)
+#endif // USE(EXTENSIONKIT_LAYER_HOSTING)
 }
 
 void RemoteSampleBufferDisplayLayer::flush()

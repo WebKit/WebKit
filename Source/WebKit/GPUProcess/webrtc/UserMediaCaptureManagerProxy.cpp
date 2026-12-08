@@ -674,7 +674,7 @@ auto UserMediaCaptureManagerProxy::applyCaptureEnvironment(CaptureDevice::Device
 #if ENABLE(APP_PRIVACY_REPORT)
     m_connectionProxy->setTCCIdentity();
 #endif
-#if ENABLE(EXTENSION_CAPABILITIES) && !PLATFORM(IOS_FAMILY_SIMULATOR)
+#if ENABLE(EXTENSION_MEDIA_CAPABILITIES) && !PLATFORM(IOS_FAMILY_SIMULATOR)
     bool hasValidMediaEnvironmentOrIdentity = m_connectionProxy->setCurrentMediaEnvironment(pageIdentifier) || RealtimeMediaSourceCenter::singleton().hasIdentity();
     if (!hasValidMediaEnvironmentOrIdentity && deviceType == CaptureDevice::DeviceType::Camera
         && WTF::processHasEntitlement("com.apple.developer.web-browser-engine.rendering"_s)) {
@@ -684,7 +684,7 @@ auto UserMediaCaptureManagerProxy::applyCaptureEnvironment(CaptureDevice::Device
 #else
     UNUSED_PARAM(deviceType);
     UNUSED_PARAM(pageIdentifier);
-#endif // ENABLE(EXTENSION_CAPABILITIES) && !PLATFORM(IOS_FAMILY_SIMULATOR)
+#endif // ENABLE(EXTENSION_MEDIA_CAPABILITIES) && !PLATFORM(IOS_FAMILY_SIMULATOR)
     return std::nullopt;
 }
 

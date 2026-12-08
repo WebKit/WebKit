@@ -93,6 +93,7 @@ PlatformGrant ExtensionProcess::grantCapability(const PlatformCapability& capabi
     return grant;
 }
 
+#if HAVE(VISIBILITY_PROPAGATION_VIEW)
 RetainPtr<UIInteraction> ExtensionProcess::createVisibilityPropagationInteraction() const
 {
     RetainPtr<UIInteraction> interaction;
@@ -104,6 +105,7 @@ RetainPtr<UIInteraction> ExtensionProcess::createVisibilityPropagationInteractio
     });
     return interaction;
 }
+#endif
 
 ExtensionProcess ExtensionProcess::isolatedCopy() &&
 {

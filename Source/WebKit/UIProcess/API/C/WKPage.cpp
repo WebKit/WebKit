@@ -3579,7 +3579,7 @@ void WKPageTakeCSSPageBoxesSnapshotForTesting(WKPageRef pageRef, WKSize defaultP
 
 bool WKPageIsDisplayCaptureCapabilityActiveForTesting(WKPageRef pageRef)
 {
-#if ENABLE(EXTENSION_CAPABILITIES)
+#if ENABLE(EXTENSION_MEDIA_CAPABILITIES)
     RefPtr pageForTesting = toImpl(pageRef)->pageForTesting();
     if (!pageForTesting)
         return false;

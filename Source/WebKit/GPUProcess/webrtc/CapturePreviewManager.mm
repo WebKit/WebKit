@@ -227,7 +227,7 @@ void CapturePreviewManager::startVideo(const WebCore::CaptureDevice& device, Web
     }
 
     LayerHostingContextOptions contextOptions;
-#if PLATFORM(IOS_FAMILY) && USE(EXTENSIONKIT)
+#if USE(EXTENSIONKIT_LAYER_HOSTING)
     contextOptions.useHostable = true;
 #endif
     m_layerHostingContext = LayerHostingContext::create(contextOptions);

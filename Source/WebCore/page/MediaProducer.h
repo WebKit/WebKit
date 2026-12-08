@@ -132,7 +132,7 @@ public:
 
     static bool isCapturing(MediaStateFlags state) { return state.containsAny(ActiveCaptureMask) || state.containsAny(MutedCaptureMask); }
 
-#if ENABLE(EXTENSION_CAPABILITIES)
+#if ENABLE(EXTENSION_MEDIA_CAPABILITIES)
     static bool needsMediaCapability(MediaStateFlags state)
     {
         if (state.contains(MediaProducerMediaState::IsPlayingAudio))

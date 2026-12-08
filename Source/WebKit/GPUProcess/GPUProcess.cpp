@@ -950,13 +950,13 @@ bool GPUProcess::setUpCapturePreviewEnvironment(WebCore::PageIdentifier pageIden
         return false;
     }
 
-#if PLATFORM(IOS_FAMILY) || ENABLE(EXTENSION_CAPABILITIES)
+#if PLATFORM(IOS_FAMILY) || ENABLE(EXTENSION_MEDIA_CAPABILITIES)
     auto isConnectionForPage = [&](GPUConnectionToWebProcess& connection) {
 #if HAVE(AUDIT_TOKEN)
         if (connection.presentingApplicationAuditTokens().contains(pageIdentifier))
             return true;
 #endif
-#if ENABLE(EXTENSION_CAPABILITIES)
+#if ENABLE(EXTENSION_MEDIA_CAPABILITIES)
         if (!connection.mediaPlaybackEnvironment(pageIdentifier).isEmpty())
             return true;
 #endif
@@ -972,7 +972,7 @@ bool GPUProcess::setUpCapturePreviewEnvironment(WebCore::PageIdentifier pageIden
     }
 #endif
 
-#if ENABLE(EXTENSION_CAPABILITIES) && !PLATFORM(IOS_FAMILY_SIMULATOR)
+#if ENABLE(EXTENSION_MEDIA_CAPABILITIES) && !PLATFORM(IOS_FAMILY_SIMULATOR)
     String mediaEnvironment = pageConnection ? pageConnection->mediaPlaybackEnvironment(pageIdentifier) : String { };
     bool hasMediaEnvironment = !mediaEnvironment.isEmpty();
     WebCore::RealtimeMediaSourceCenter::singleton().setCurrentMediaEnvironment(WTF::move(mediaEnvironment));
@@ -994,7 +994,7 @@ bool GPUProcess::setUpCapturePreviewEnvironment(WebCore::PageIdentifier pageIden
     if (hasPresentingApplication)
         pageConnection->providePresentingApplicationPID(pageIdentifier);
     else {
-#if ENABLE(EXTENSION_CAPABILITIES)
+#if ENABLE(EXTENSION_MEDIA_CAPABILITIES)
         bool usesMediaCapabilityGrants = pageConnection && pageConnection->sharedPreferencesForWebProcessValue().mediaCapabilityGrantsEnabled;
 #else
         bool usesMediaCapabilityGrants = false;

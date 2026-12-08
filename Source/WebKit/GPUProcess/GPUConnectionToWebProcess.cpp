@@ -242,7 +242,7 @@ private:
     }
 #endif
 
-#if ENABLE(EXTENSION_CAPABILITIES)
+#if ENABLE(EXTENSION_MEDIA_CAPABILITIES)
     bool setCurrentMediaEnvironment(WebCore::PageIdentifier pageIdentifier) final
     {
         auto mediaPlaybackEnvironment = m_process.get()->mediaPlaybackEnvironment(pageIdentifier);
@@ -682,7 +682,7 @@ RemoteAudioSessionProxy& GPUConnectionToWebProcess::audioSessionProxy() LIFETIME
 #if PLATFORM(IOS_FAMILY)
 void GPUConnectionToWebProcess::providePresentingApplicationPID(WebCore::PageIdentifier pageIdentifier) const
 {
-#if ENABLE(EXTENSION_CAPABILITIES)
+#if ENABLE(EXTENSION_MEDIA_CAPABILITIES)
     if (sharedPreferencesForWebProcessValue().mediaCapabilityGrantsEnabled)
         return;
 #endif

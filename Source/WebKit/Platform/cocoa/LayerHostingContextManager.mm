@@ -31,7 +31,7 @@
 #include <WebCore/IntRect.h>
 #include <wtf/MachSendRightAnnotated.h>
 
-#if USE(EXTENSIONKIT)
+#if USE(EXTENSIONKIT_LAYER_HOSTING)
 #import <BrowserEngineKit/BELayerHierarchy.h>
 #import <BrowserEngineKit/BELayerHierarchyHostingTransactionCoordinator.h>
 #endif
@@ -68,7 +68,7 @@ std::optional<WebCore::HostingContext> LayerHostingContextManager::createHosting
     bool hadLayer = false;
     if (layer && !m_inlineLayerHostingContext) {
         LayerHostingContextOptions contextOptions;
-#if USE(EXTENSIONKIT)
+#if USE(EXTENSIONKIT_LAYER_HOSTING)
         contextOptions.useHostable = true;
 #endif
 #if PLATFORM(IOS_FAMILY)
@@ -109,12 +109,12 @@ void LayerHostingContextManager::setVideoLayerSize(const WebCore::FloatSize& siz
 
 void LayerHostingContextManager::setVideoLayerSizeFenced(const WebCore::FloatSize& size, WTF::MachSendRightAnnotated&& sendRightAnnotated, NOESCAPE CompletionHandler<void()>&& postCommitAction)
 {
-#if USE(EXTENSIONKIT)
+#if USE(EXTENSIONKIT_LAYER_HOSTING)
     RetainPtr<BELayerHierarchyHostingTransactionCoordinator> hostingUpdateCoordinator;
 #endif
 
     if (m_inlineLayerHostingContext) {
-#if USE(EXTENSIONKIT)
+#if USE(EXTENSIONKIT_LAYER_HOSTING)
 #if ENABLE(MACH_PORT_LAYER_HOSTING)
         auto sendRightAnnotatedCopy = sendRightAnnotated;
         hostingUpdateCoordinator = LayerHostingContext::createHostingUpdateCoordinator(WTF::move(sendRightAnnotatedCopy));
@@ -124,7 +124,7 @@ void LayerHostingContextManager::setVideoLayerSizeFenced(const WebCore::FloatSiz
         [hostingUpdateCoordinator addLayerHierarchy:m_inlineLayerHostingContext->hostable().get()];
 #else
         m_inlineLayerHostingContext->setFencePort(sendRightAnnotated.sendRight.sendRight());
-#endif // USE(EXTENSIONKIT)
+#endif // USE(EXTENSIONKIT_LAYER_HOSTING)
     }
 
     m_videoLayerSize = size;
@@ -132,7 +132,7 @@ void LayerHostingContextManager::setVideoLayerSizeFenced(const WebCore::FloatSiz
 
     postCommitAction();
 
-#if USE(EXTENSIONKIT)
+#if USE(EXTENSIONKIT_LAYER_HOSTING)
     [hostingUpdateCoordinator commit];
 #endif
 }

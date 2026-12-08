@@ -115,7 +115,7 @@
 #include <WebCore/WebMediaSessionManagerClient.h>
 #endif
 
-#if ENABLE(EXTENSION_CAPABILITIES)
+#if ENABLE(EXTENSION_MEDIA_CAPABILITIES)
 #include "MediaCapability.h"
 #endif
 
@@ -532,7 +532,7 @@ public:
     RefPtr<PlatformXRSystem> xrSystem;
 #endif
 
-#if ENABLE(EXTENSION_CAPABILITIES)
+#if ENABLE(EXTENSION_MEDIA_CAPABILITIES)
     RefPtr<MediaCapability> mediaCapability;
     RefPtr<MediaCapability> displayCaptureCapability;
 #endif

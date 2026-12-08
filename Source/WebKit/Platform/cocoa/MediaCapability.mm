@@ -26,7 +26,7 @@
 #import "config.h"
 #import "MediaCapability.h"
 
-#if ENABLE(EXTENSION_CAPABILITIES)
+#if ENABLE(EXTENSION_MEDIA_CAPABILITIES)
 
 #import "XPCUtilities.h"
 #import <BrowserEngineKit/BECapability.h>
@@ -104,4 +104,4 @@ String MediaCapability::environmentIdentifier() const
 
 } // namespace WebKit
 
-#endif // ENABLE(EXTENSION_CAPABILITIES)
+#endif // ENABLE(EXTENSION_MEDIA_CAPABILITIES)

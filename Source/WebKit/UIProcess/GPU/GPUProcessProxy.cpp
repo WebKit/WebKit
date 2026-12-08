@@ -84,7 +84,7 @@
 #include "DRMMainDevice.h"
 #endif
 
-#if ENABLE(EXTENSION_CAPABILITIES)
+#if ENABLE(EXTENSION_MEDIA_CAPABILITIES)
 #include "ExtensionCapabilityGrant.h"
 #include "ExtensionCapabilityGranter.h"
 #include "MediaCapability.h"
@@ -631,7 +631,7 @@ void GPUProcessProxy::gpuProcessExited(ProcessTerminationReason reason)
         break;
     }
 
-#if ENABLE(EXTENSION_CAPABILITIES)
+#if ENABLE(EXTENSION_MEDIA_CAPABILITIES)
     ExtensionCapabilityGranter::invalidateGrants(moveToVector(std::exchange(extensionCapabilityGrants(), { }).values()));
 #endif
 

@@ -4246,7 +4246,7 @@ void WebPageProxy::dispatchActivityStateChange()
     m_activityStateChangeWantsSynchronousReply = false;
     m_viewWasEverInWindow |= isNowInWindow;
 
-#if ENABLE(EXTENSION_CAPABILITIES)
+#if ENABLE(EXTENSION_MEDIA_CAPABILITIES)
     updateMediaCapability();
     updateDisplayCaptureCapability();
 #endif
@@ -4333,7 +4333,7 @@ void WebPageProxy::clearAudibleActivity()
 {
     WEBPAGEPROXY_RELEASE_LOG(ProcessSuspension, "clearAudibleActivity: UIProcess is releasing a foreground assertion because we are no longer playing audio");
     dropAudibleActivity();
-#if ENABLE(EXTENSION_CAPABILITIES)
+#if ENABLE(EXTENSION_MEDIA_CAPABILITIES)
     updateMediaCapability();
 #endif
 }
@@ -11166,7 +11166,7 @@ void WebPageProxy::didCommitLoadForFrame(IPC::Connection& connection, FrameIdent
         m_mediaUsageManager->reset();
 #endif
 
-#if ENABLE(EXTENSION_CAPABILITIES)
+#if ENABLE(EXTENSION_MEDIA_CAPABILITIES)
     if (frame->isMainFrame()) {
         resetMediaCapability();
         resetDisplayCaptureCapability();
@@ -17653,7 +17653,7 @@ void WebPageProxy::resetState(ResetStateReason resetStateReason)
     m_advancedPrivacyProtectionsPolicies = { };
 #endif
 
-#if ENABLE(EXTENSION_CAPABILITIES)
+#if ENABLE(EXTENSION_MEDIA_CAPABILITIES)
     setMediaCapability(nullptr);
 #endif
 
@@ -20640,7 +20640,7 @@ void WebPageProxy::updatePlayingMediaDidChange(CanDelayNotification canDelayNoti
     if ((oldState.containsAny(MediaProducerMediaState::HasAudioOrVideo)) != (internals().mediaState.containsAny(MediaProducerMediaState::HasAudioOrVideo)))
         videoControlsManagerDidChange();
 
-#if ENABLE(EXTENSION_CAPABILITIES)
+#if ENABLE(EXTENSION_MEDIA_CAPABILITIES)
     updateMediaCapability();
 #endif
 
@@ -20713,7 +20713,7 @@ void WebPageProxy::updateReportedMediaCaptureState()
             pageClient->systemAudioCaptureChanged();
     }
 
-#if ENABLE(EXTENSION_CAPABILITIES)
+#if ENABLE(EXTENSION_MEDIA_CAPABILITIES)
     updateDisplayCaptureCapability();
 #endif
 }
@@ -22312,7 +22312,7 @@ void WebPageProxy::gpuProcessDidFinishLaunching()
 {
     if (RefPtr pageClient = this->pageClient())
         pageClient->gpuProcessDidFinishLaunching();
-#if ENABLE(EXTENSION_CAPABILITIES)
+#if ENABLE(EXTENSION_MEDIA_CAPABILITIES)
     if (RefPtr mediaCapability = this->mediaCapability()) {
         WEBPAGEPROXY_RELEASE_LOG(ProcessCapabilities, "gpuProcessDidFinishLaunching[envID=%" PUBLIC_LOG_STRING "]: updating media capability", makeUTF8CString(mediaCapability->environmentIdentifier()));
         updateMediaCapability();

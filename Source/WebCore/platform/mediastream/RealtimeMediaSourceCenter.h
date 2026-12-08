@@ -115,7 +115,7 @@ public:
     bool hasIdentity() const { return !!m_identity; }
 #endif
 
-#if ENABLE(EXTENSION_CAPABILITIES)
+#if ENABLE(EXTENSION_MEDIA_CAPABILITIES)
     const String& currentMediaEnvironment() const;
     void setCurrentMediaEnvironment(String&&);
 #endif
@@ -153,7 +153,7 @@ private:
     OSObjectPtr<tcc_identity_t> m_identity;
 #endif
 
-#if ENABLE(EXTENSION_CAPABILITIES)
+#if ENABLE(EXTENSION_MEDIA_CAPABILITIES)
     String m_currentMediaEnvironment;
 #endif
 

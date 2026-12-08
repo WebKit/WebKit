@@ -207,7 +207,7 @@ static void providePresentingApplicationPID(RemoteAudioSessionProxy& proxy)
     if (!webProcessConnection)
         return;
 
-#if ENABLE(EXTENSION_CAPABILITIES)
+#if ENABLE(EXTENSION_MEDIA_CAPABILITIES)
     if (webProcessConnection->sharedPreferencesForWebProcessValue().mediaCapabilityGrantsEnabled)
         return;
 #endif
@@ -346,7 +346,7 @@ void RemoteAudioSessionProxyManager::updatePresentingProcesses()
     // presenting applications will be kept from becoming "suspended" during playback.
     m_proxies.forEach([&](auto& proxy) {
         Ref gpuConnectionToWebProcess = *proxy.gpuConnectionToWebProcess();
-#if ENABLE(EXTENSION_CAPABILITIES)
+#if ENABLE(EXTENSION_MEDIA_CAPABILITIES)
         if (gpuConnectionToWebProcess->sharedPreferencesForWebProcessValue().mediaCapabilityGrantsEnabled)
             return;
 #endif

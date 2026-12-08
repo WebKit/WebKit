@@ -2706,14 +2706,14 @@ void WebProcessProxy::prepareToDropLastAssertion(CompletionHandler<void()>&& com
 void WebProcessProxy::updateAudibleMediaAssertions()
 {
     bool hasAudibleMainPage = std::ranges::any_of(mainPages(), [](auto& page) {
-#if ENABLE(EXTENSION_CAPABILITIES)
+#if ENABLE(EXTENSION_MEDIA_CAPABILITIES)
         if (page->preferences().mediaCapabilityGrantsEnabled())
             return false;
 #endif
         return page->mainFrameMediaState().contains(MediaProducerMediaState::IsPlayingAudio);
     });
     bool hasAudibleRemotePage = std::ranges::any_of(remotePages(), [](auto& remotePage) {
-#if ENABLE(EXTENSION_CAPABILITIES)
+#if ENABLE(EXTENSION_MEDIA_CAPABILITIES)
         if (RefPtr page = remotePage ? protect(remotePage->page()) : nullptr) {
             if (page->preferences().mediaCapabilityGrantsEnabled())
                 return false;

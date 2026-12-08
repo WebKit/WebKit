@@ -161,7 +161,7 @@
 #include "IPCTesterMessages.h"
 #endif
 
-#if ENABLE(EXTENSION_CAPABILITIES)
+#if ENABLE(EXTENSION_MEDIA_CAPABILITIES)
 #include "ExtensionCapabilityGrant.h"
 #include "ExtensionCapabilityGranter.h"
 #include "MediaCapability.h"
@@ -1277,7 +1277,7 @@ void WebProcessPool::processDidFinishLaunching(WebProcessProxy& process)
     if (m_configuration->ignoreSynchronousMessagingTimeoutsForTesting())
         process.connection().ignoreTimeoutsForTesting();
 
-#if ENABLE(EXTENSION_CAPABILITIES)
+#if ENABLE(EXTENSION_MEDIA_CAPABILITIES)
     for (auto& page : process.pages()) {
         if (RefPtr mediaCapability = page->mediaCapability()) {
             WEBPROCESSPOOL_RELEASE_LOG(ProcessCapabilities, "processDidFinishLaunching[envID=%" PUBLIC_LOG_STRING "]: updating media capability", makeUTF8CString(mediaCapability->environmentIdentifier()));
@@ -1353,7 +1353,7 @@ void WebProcessPool::disconnectProcess(WebProcessProxy& process)
 
     removeProcessFromOriginCacheSet(process);
 
-#if ENABLE(EXTENSION_CAPABILITIES)
+#if ENABLE(EXTENSION_MEDIA_CAPABILITIES)
     ExtensionCapabilityGranter::invalidateGrants(moveToVector(std::exchange(process.extensionCapabilityGrants(), { }).values()));
 #endif
 }

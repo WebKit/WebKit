@@ -278,7 +278,7 @@ public:
     void performWithMediaPlayerOnMainThread(WebCore::MediaPlayerIdentifier, Function<void(WebCore::MediaPlayer&)>&&);
 #endif
 
-#if ENABLE(EXTENSION_CAPABILITIES)
+#if ENABLE(EXTENSION_MEDIA_CAPABILITIES)
     String mediaPlaybackEnvironment(WebCore::PageIdentifier);
     void setMediaPlaybackEnvironment(WebCore::PageIdentifier, const String&);
     String displayCaptureEnvironment(WebCore::PageIdentifier);
@@ -472,7 +472,7 @@ private:
     bool m_isNowPlayingManagerClient { false };
     const bool m_isLockdownModeEnabled { false };
 
-#if ENABLE(EXTENSION_CAPABILITIES)
+#if ENABLE(EXTENSION_MEDIA_CAPABILITIES)
     HashMap<WebCore::PageIdentifier, String> m_mediaPlaybackEnvironments;
     HashMap<WebCore::PageIdentifier, String> m_displayCaptureEnvironments;
 #endif

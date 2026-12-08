@@ -39,7 +39,7 @@
 OBJC_CLASS CALayer;
 OBJC_CLASS CAContext;
 
-#if USE(EXTENSIONKIT)
+#if USE(EXTENSIONKIT_LAYER_HOSTING)
 OBJC_CLASS BELayerHierarchy;
 OBJC_CLASS BELayerHierarchyHandle;
 OBJC_CLASS BELayerHierarchyHostingTransactionCoordinator;
@@ -51,7 +51,7 @@ class MachSendRight;
 
 namespace WebKit {
 
-#if USE(EXTENSIONKIT)
+#if USE(EXTENSIONKIT_LAYER_HOSTING)
 constexpr auto contextIDKey = "cid";
 constexpr auto processIDKey = "pid";
 constexpr auto machPortKey = "p";
@@ -63,7 +63,7 @@ struct LayerHostingContextOptions {
 #if PLATFORM(IOS_FAMILY)
     bool canShowWhileLocked { false };
 #endif
-#if USE(EXTENSIONKIT)
+#if USE(EXTENSIONKIT_LAYER_HOSTING)
     bool useHostable { false };
 #endif
 };
@@ -99,7 +99,7 @@ public:
 
     NODELETE LayerHostingContextID cachedContextID();
 
-#if USE(EXTENSIONKIT)
+#if USE(EXTENSIONKIT_LAYER_HOSTING)
     RetainPtr<BELayerHierarchy> hostable() const { return m_hostable; }
 
 #if ENABLE(MACH_PORT_LAYER_HOSTING)
@@ -112,7 +112,7 @@ public:
     static RetainPtr<BELayerHierarchyHandle> createHostingHandle(uint64_t pid, uint64_t contextID);
     static RetainPtr<BELayerHierarchyHostingTransactionCoordinator> createHostingUpdateCoordinator(mach_port_t sendRight);
 #endif // ENABLE(MACH_PORT_LAYER_HOSTING)
-#endif // USE(EXTENSIONKIT)
+#endif // USE(EXTENSIONKIT_LAYER_HOSTING)
 
     WebCore::HostingContext hostingContext() const;
 
@@ -122,7 +122,7 @@ private:
     // is enabled. This is done to avoid making calls to CARenderServer from webprocess
     LayerHostingContextID m_cachedContextID;
     RetainPtr<CAContext> m_context;
-#if USE(EXTENSIONKIT)
+#if USE(EXTENSIONKIT_LAYER_HOSTING)
     RetainPtr<BELayerHierarchy> m_hostable;
 #endif
 };

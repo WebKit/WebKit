@@ -1507,7 +1507,7 @@ URL WebPage::adjustedLinkComponentsParametersForAdvancedPrivacyProtections(const
 #endif
 }
 
-#if ENABLE(EXTENSION_CAPABILITIES)
+#if ENABLE(EXTENSION_MEDIA_CAPABILITIES)
 void WebPage::setMediaPlaybackEnvironment(const String& environment)
 {
     m_mediaPlaybackEnvironment = environment;

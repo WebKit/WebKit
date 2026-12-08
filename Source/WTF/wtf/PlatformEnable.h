@@ -1147,6 +1147,12 @@
 #define ENABLE_EXTENSION_CAPABILITIES 1
 #endif
 
+// BrowserEngineKit's media capabilities (BEMediaEnvironment) are not available on macOS.
+#if !defined(ENABLE_EXTENSION_MEDIA_CAPABILITIES) \
+    && ENABLE(EXTENSION_CAPABILITIES) && PLATFORM(IOS)
+#define ENABLE_EXTENSION_MEDIA_CAPABILITIES 1
+#endif
+
 #if !defined(ENABLE_LINEAR_MEDIA_PLAYER) \
     && USE(LINEARMEDIAKIT)
 #define ENABLE_LINEAR_MEDIA_PLAYER 1

@@ -103,7 +103,7 @@ Ref<AudioSession::SetActivePromise> AudioSessionCocoa::tryToSetActiveInternal(bo
     // means that AVAudioSession may synchronously unduck previously ducked clients. Activation needs to complete before this method
     // returns, so do it synchronously on the same serial queue.
     if (active) {
-#if PLATFORM(IOS_FAMILY) && !ENABLE(EXTENSION_CAPABILITIES)
+#if PLATFORM(IOS_FAMILY) && !ENABLE(EXTENSION_MEDIA_CAPABILITIES)
         ASSERT(!isInAuxiliaryProcess() || MediaSessionHelper::sharedHelper().presentedApplicationPID());
 #endif
 

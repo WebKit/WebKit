@@ -119,7 +119,11 @@ void AuxiliaryProcessProxy::platformStartConnectionTerminationWatchdog()
     if (!xpcConnection)
         return;
 
+#if USE(EXTENSIONKIT)
+    Ref assertion = ProcessAndUIAssertion::create(processID(), reason, ProcessAssertionType::Background, environmentIdentifier(), extensionProcess());
+#else
     Ref assertion = ProcessAndUIAssertion::create(processID(), reason, ProcessAssertionType::Background, environmentIdentifier());
+#endif
     auto terminationHandler = [assertion = WTF::move(assertion), xpcConnection = WTF::move(xpcConnection)]() {
         terminateWithReason(xpcConnection.get(), WebKitReasonCode::WatchdogTimerFired, reason);
     };

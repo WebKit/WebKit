@@ -32,7 +32,9 @@ DECLARE_SYSTEM_HEADER
 #import <BrowserEngineKit/BrowserEngineKit.h>
 
 #import <Foundation/Foundation.h>
+#if PLATFORM(IOS_FAMILY)
 #import <UIKit/UIKit.h>
+#endif
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -53,6 +55,7 @@ NS_ASSUME_NONNULL_BEGIN
 
 NS_ASSUME_NONNULL_END
 
+#if USE(EXTENSIONKIT_LAYER_HOSTING)
 #if __has_include(<BrowserEngineKit/BELayerHierarchy_Private.h>)
 #import <BrowserEngineKit/BELayerHierarchy_Private.h>
 #else
@@ -69,6 +72,7 @@ NS_ASSUME_NONNULL_BEGIN
 NS_ASSUME_NONNULL_END
 
 #endif
+#endif // USE(EXTENSIONKIT_LAYER_HOSTING)
 
 #if __has_include(<ServiceExtensions/ServiceExtensions_Private.h>)
 #import <ServiceExtensions/ServiceExtensions_Private.h>

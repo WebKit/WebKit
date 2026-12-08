@@ -4160,7 +4160,7 @@ MediaCapabilitiesExtensionsEnabled:
 MediaCapabilityGrantsEnabled:
   type: bool
   status: embedder
-  condition: ENABLE(EXTENSION_CAPABILITIES)
+  condition: ENABLE(EXTENSION_MEDIA_CAPABILITIES)
   humanReadableName: "Media Capability Grants"
   humanReadableDescription: "Enable granting and revoking of media capabilities"
   defaultValue:

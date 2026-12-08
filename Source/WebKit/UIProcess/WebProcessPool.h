@@ -590,7 +590,7 @@ public:
     void hardwareConsoleStateChanged();
 #endif
 
-#if ENABLE(EXTENSION_CAPABILITIES)
+#if ENABLE(EXTENSION_MEDIA_CAPABILITIES)
     ExtensionCapabilityGranter& extensionCapabilityGranter() LIFETIME_BOUND;
 #endif
 
@@ -1062,7 +1062,7 @@ private:
     Vector<RetainPtr<NSObject>> m_notificationObservers;
 #endif
 
-#if ENABLE(EXTENSION_CAPABILITIES)
+#if ENABLE(EXTENSION_MEDIA_CAPABILITIES)
     const RefPtr<ExtensionCapabilityGranter> m_extensionCapabilityGranter;
 #endif
 

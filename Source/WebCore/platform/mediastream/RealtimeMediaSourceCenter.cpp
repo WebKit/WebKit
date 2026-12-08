@@ -440,7 +440,7 @@ bool RealtimeMediaSourceCenter::shouldInterruptAudioOnPageVisibilityChange()
 }
 #endif
 
-#if ENABLE(EXTENSION_CAPABILITIES)
+#if ENABLE(EXTENSION_MEDIA_CAPABILITIES)
 const String& RealtimeMediaSourceCenter::currentMediaEnvironment() const
 {
     return m_currentMediaEnvironment;

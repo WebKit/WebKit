@@ -1447,7 +1447,7 @@ bool WebPageProxy::shouldAllowAutoFillForCellularIdentifiers() const
 
 #endif
 
-#if ENABLE(EXTENSION_CAPABILITIES)
+#if ENABLE(EXTENSION_MEDIA_CAPABILITIES)
 
 const MediaCapability* WebPageProxy::mediaCapability() const
 {
@@ -1645,7 +1645,7 @@ bool WebPageProxy::shouldDeactivateDisplayCaptureCapability() const
 
     return true;
 }
-#endif // ENABLE(EXTENSION_CAPABILITIES)
+#endif // ENABLE(EXTENSION_MEDIA_CAPABILITIES)
 
 #if ENABLE(WRITING_TOOLS)
 

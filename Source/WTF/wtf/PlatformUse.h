@@ -379,6 +379,11 @@
 #define USE_EXTENSIONKIT 1
 #endif
 
+// BrowserEngineKit's layer hosting (BELayerHierarchy) is not available on macOS.
+#if !defined(USE_EXTENSIONKIT_LAYER_HOSTING) && USE(EXTENSIONKIT) && PLATFORM(IOS)
+#define USE_EXTENSIONKIT_LAYER_HOSTING 1
+#endif
+
 #if !defined(USE_BROWSERENGINEKIT) && PLATFORM(IOS) && __has_include(<BrowserEngineKit/BETextInput.h>)
 #define USE_BROWSERENGINEKIT 1
 #endif

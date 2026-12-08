@@ -78,7 +78,7 @@
 #import <pal/spi/cocoa/AVKitSPI.h>
 #endif
 
-#if USE(EXTENSIONKIT)
+#if USE(EXTENSIONKIT_LAYER_HOSTING)
 #import <BrowserEngineKit/BELayerHierarchyHostingTransactionCoordinator.h>
 #import <BrowserEngineKit/BELayerHierarchyHostingView.h>
 #endif
@@ -98,7 +98,7 @@
 #endif
 #if HAVE(VISIBILITY_PROPAGATION_VIEW)
     RetainPtr<CocoaView> _visibilityPropagationView;
-#if USE(EXTENSIONKIT)
+#if USE(EXTENSIONKIT_LAYER_HOSTING)
 @public
     RetainPtr<BELayerHierarchyHostingView> _hostingView;
 #endif
@@ -977,7 +977,7 @@ RetainPtr<WKLayerHostView> VideoPresentationManagerProxy::createLayerHostViewWit
 #endif
         interface->setLayerHostView(view);
 
-#if USE(EXTENSIONKIT)
+#if USE(EXTENSIONKIT_LAYER_HOSTING)
         auto hostingView = adoptNS([[BELayerHierarchyHostingView alloc] init]);
         view->_hostingView = hostingView;
         [view addSubview:hostingView.get()];
@@ -990,7 +990,7 @@ RetainPtr<WKLayerHostView> VideoPresentationManagerProxy::createLayerHostViewWit
         layer.get().frame = CGRectMake(0, 0, initialSize.width(), initialSize.height());
     }
 
-#if USE(EXTENSIONKIT)
+#if USE(EXTENSIONKIT_LAYER_HOSTING)
     RetainPtr<BELayerHierarchyHandle> layerHandle;
 #if ENABLE(MACH_PORT_LAYER_HOSTING)
     layerHandle = LayerHostingContext::createHostingHandle(WTF::MachSendRightAnnotated { hostingContext.sendRightAnnotated });
@@ -2128,7 +2128,7 @@ void VideoPresentationManagerProxy::setVideoLayerFrame(PlaybackSessionContextIde
     interface->setCaptionsFrame(CGRectMake(0, 0, frame.width(), frame.height()));
     WTF::MachSendRightAnnotated sendRightAnnotated;
 #if PLATFORM(IOS_FAMILY)
-#if USE(EXTENSIONKIT)
+#if USE(EXTENSIONKIT_LAYER_HOSTING)
     RetainPtr view = dynamic_objc_cast<WKLayerHostView>(interface->layerHostView());
     if (view && view.get()->_hostingView) {
         RetainPtr hostingUpdateCoordinator = [BELayerHierarchyHostingTransactionCoordinator coordinatorWithError:nil];
@@ -2146,7 +2146,7 @@ void VideoPresentationManagerProxy::setVideoLayerFrame(PlaybackSessionContextIde
     }
 #else
     sendRightAnnotated.sendRight = MachSendRight::adopt([UIWindow _synchronizeDrawingAcrossProcesses]);
-#endif // USE(EXTENSIONKIT)
+#endif // USE(EXTENSIONKIT_LAYER_HOSTING)
 #else
     if (RefPtr drawingArea = page->drawingArea())
         sendRightAnnotated.sendRight = drawingArea->createFence();

@@ -39,7 +39,7 @@ bool GPUConnectionToWebProcess::setCaptureAttributionString()
 }
 #endif
 
-#if ENABLE(EXTENSION_CAPABILITIES)
+#if ENABLE(EXTENSION_MEDIA_CAPABILITIES)
 String GPUConnectionToWebProcess::mediaPlaybackEnvironment(WebCore::PageIdentifier pageIdentifier)
 {
     return m_mediaPlaybackEnvironments.get(pageIdentifier);

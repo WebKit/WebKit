@@ -61,7 +61,7 @@
 #include <WebCore/ThermalMitigationNotifier.h>
 #endif
 
-#if ENABLE(EXTENSION_CAPABILITIES)
+#if ENABLE(EXTENSION_MEDIA_CAPABILITIES)
 #include "ExtensionCapabilityGrant.h"
 #endif
 
@@ -131,7 +131,7 @@ AuxiliaryProcessProxy::~AuxiliaryProcessProxy()
 
     replyToPendingMessages();
 
-#if ENABLE(EXTENSION_CAPABILITIES)
+#if ENABLE(EXTENSION_MEDIA_CAPABILITIES)
     ASSERT(m_extensionCapabilityGrants.isEmpty());
 #endif
     if (m_connection) {

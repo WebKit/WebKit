@@ -53,7 +53,7 @@
 #include "WebPhoneNumberPossessionCoordinatorProxy.h"
 #endif
 
-#if ENABLE(EXTENSION_CAPABILITIES)
+#if ENABLE(EXTENSION_MEDIA_CAPABILITIES)
 #include "MediaCapability.h"
 #endif
 
@@ -298,7 +298,7 @@ WebPageProxy* WebPageProxyTesting::tabPickedForGetDisplayMediaForTesting() const
 }
 #endif
 
-#if ENABLE(EXTENSION_CAPABILITIES)
+#if ENABLE(EXTENSION_MEDIA_CAPABILITIES)
 bool WebPageProxyTesting::isDisplayCaptureCapabilityActive() const
 {
     Ref page = m_page;

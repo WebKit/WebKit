@@ -26,7 +26,7 @@
 #import "config.h"
 #import "ExtensionCapabilityGranter.h"
 
-#if ENABLE(EXTENSION_CAPABILITIES)
+#if ENABLE(EXTENSION_MEDIA_CAPABILITIES)
 
 #import "BrowsingContextGroup.h"
 #import "ExtensionCapability.h"
@@ -343,4 +343,4 @@ void ExtensionCapabilityGranter::invalidateGrants(Vector<ExtensionCapabilityGran
 #undef GRANTER_RELEASE_LOG
 #undef GRANTER_RELEASE_LOG_ERROR
 
-#endif // ENABLE(EXTENSION_CAPABILITIES)
+#endif // ENABLE(EXTENSION_MEDIA_CAPABILITIES)

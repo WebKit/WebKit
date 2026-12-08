@@ -113,7 +113,7 @@ public:
     void destroyVisibilityPropagationContextForPage(WebPage&);
 #endif
 
-#if ENABLE(EXTENSION_CAPABILITIES)
+#if ENABLE(EXTENSION_MEDIA_CAPABILITIES)
     void setMediaPlaybackEnvironment(WebCore::PageIdentifier, const String&);
     void setDisplayCaptureEnvironment(WebCore::PageIdentifier, const String&);
 #endif

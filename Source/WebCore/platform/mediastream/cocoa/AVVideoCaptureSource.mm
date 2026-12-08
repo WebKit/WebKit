@@ -1226,7 +1226,7 @@ bool AVVideoCaptureSource::setupSession()
 
     ALWAYS_LOG_IF_POSSIBLE(LOGIDENTIFIER);
 
-#if ENABLE(EXTENSION_CAPABILITIES)
+#if ENABLE(EXTENSION_MEDIA_CAPABILITIES)
     String mediaEnvironment = RealtimeMediaSourceCenter::singleton().currentMediaEnvironment();
     WARNING_LOG_IF(loggerPtr() && mediaEnvironment.isEmpty(), "Media environment is empty");
     // FIXME (119325252): Remove staging code for -[AVCaptureSession initWithMediaEnvironment:]
@@ -1245,7 +1245,7 @@ bool AVVideoCaptureSource::setupSession()
 #endif
 
     if (!m_session) {
-#if ENABLE(EXTENSION_CAPABILITIES)
+#if ENABLE(EXTENSION_MEDIA_CAPABILITIES)
         ERROR_LOG_IF_POSSIBLE(LOGIDENTIFIER, "allocating AVCaptureSession without media environment nor identity");
 #endif
         m_session = adoptNS([PAL::allocAVCaptureSessionInstance() init]);
