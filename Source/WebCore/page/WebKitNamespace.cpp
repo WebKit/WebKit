@@ -27,21 +27,35 @@
 #include "WebKitNamespace.h"
 
 #include "DOMWrapperWorld.h"
+#include "Document.h"
+#include "DocumentView.h"
 #include "Element.h"
 #include "ExceptionOr.h"
+#include "Font.h"
+#include "FontCascade.h"
+#include "FontCascadeInlines.h"
+#include "FontCustomPlatformData.h"
+#include "FontPlatformData.h"
 #include "FrameLoader.h"
 #include "JSDOMGlobalObject.h"
 #include "LocalFrame.h"
 #include "LocalFrameLoaderClient.h"
+#include "LocalFrameView.h"
+#include "LocalFrameViewLayoutContext.h"
 #include "Logging.h"
+#include "NodeInlines.h"
 #include "ScriptController.h"
 #include "ScriptSourceCode.h"
+#include "StyleComputedStyleBase+GettersInlines.h"
 #include "WebKitBuffer.h"
 #include "WebKitBufferNamespace.h"
 #include "WebKitJSHandle.h"
 #include "WebKitNodeSnapshot.h"
 #include <JavaScriptCore/JSCellInlines.h>
 #include <JavaScriptCore/JSGlobalObjectInlines.h>
+#include <algorithm>
+#include <unicode/uchar.h>
+#include <wtf/HashMap.h>
 #include <wtf/SystemTracing.h>
 
 #define WEBKIT_NAMESPACE_RELEASE_LOG_ERROR(channel, fmt, ...) RELEASE_LOG_ERROR(channel, "%p - WebKitNamespace::" fmt, this, ##__VA_ARGS__)
@@ -108,6 +122,96 @@ ExceptionOr<Ref<WebKitNodeSnapshot>> WebKitNamespace::createNodeSnapshot(Node& n
     if (node.isShadowRoot()) [[unlikely]]
         return Exception { ExceptionCode::NotSupportedError };
     return WebKitNodeSnapshot::create(node, init.deep);
+}
+
+static WebKitNamespace::ResolvedFont resolvedFontForFont(const Font& font)
+{
+    const auto& platformData = font.platformData();
+    String postScriptName;
+#if USE(CORE_TEXT)
+    if (RetainPtr ctFont = platformData.ctFont())
+        postScriptName = adoptCF(CTFontCopyPostScriptName(ctFont.get())).get();
+#endif
+    bool isSystemFont = false;
+#if PLATFORM(COCOA)
+    isSystemFont = platformData.isSystemFont();
+#endif
+    bool isWebFont = false;
+    RefPtr<JSC::ArrayBuffer> data;
+    String sourceURL;
+    if (RefPtr customPlatformData = platformData.customPlatformData()) {
+        isWebFont = true;
+        if (!customPlatformData->sourceURL().isEmpty())
+            sourceURL = customPlatformData->sourceURL();
+        Ref fontFaceData = customPlatformData->creationData.fontFaceData;
+        auto span = fontFaceData->span();
+        if (!span.empty())
+            data = JSC::ArrayBuffer::tryCreate(span);
+    }
+    return WebKitNamespace::ResolvedFont {
+        platformData.familyName(),
+        WTF::move(postScriptName),
+        isWebFont,
+        isSystemFont,
+        WTF::move(data),
+        WTF::move(sourceURL),
+    };
+}
+
+Vector<WebKitNamespace::ResolvedFont> WebKitNamespace::resolvedFontsForNode(Node& node)
+{
+    Ref document = node.document();
+    RefPtr view = document->view();
+    if (!view || !view->renderView() || view->isPainting() || view->layoutContext().isInLayout() || document->inStyleRecalc() || document->isResolvingTreeStyle())
+        return { };
+
+    view->updateLayoutAndStyleIfNeededRecursive({ LayoutOptions::IgnorePendingStylesheets });
+    if (document->view() != view.get() || !view->renderView() || view->isPainting() || view->layoutContext().isInLayout() || document->inStyleRecalc() || document->isResolvingTreeStyle())
+        return { };
+
+    CheckedPtr computedStyle = node.computedStyle();
+    if (!computedStyle)
+        return { };
+
+    const auto& fontCascade = computedStyle->fontCascade();
+
+    struct FontUsage {
+        Ref<const Font> font;
+        unsigned count { 0 };
+        unsigned firstSeenIndex { 0 };
+    };
+    HashMap<Ref<const Font>, size_t> fontIndices;
+    Vector<FontUsage> usages;
+
+    String text = node.textContent();
+    for (auto codePoint : StringView(text).codePoints()) {
+        if (u_isUWhiteSpace(codePoint))
+            continue;
+        auto glyphData = fontCascade.glyphDataForCharacter(codePoint, false);
+        if (RefPtr font = glyphData.font; glyphData.isValid() && font && !font->isInterstitial()) {
+            auto addResult = fontIndices.add(*font, usages.size());
+            if (addResult.isNewEntry)
+                usages.append({ font.releaseNonNull(), 1, static_cast<unsigned>(usages.size()) });
+            else
+                ++usages[addResult.iterator->value].count;
+        }
+    }
+
+    if (usages.isEmpty()) {
+        Ref primaryFont = fontCascade.primaryFont();
+        if (!primaryFont->isInterstitial())
+            usages.append({ WTF::move(primaryFont), 1, 0 });
+    }
+
+    std::ranges::sort(usages, [](const auto& a, const auto& b) {
+        if (a.count != b.count)
+            return a.count > b.count;
+        return a.firstSeenIndex < b.firstSeenIndex;
+    });
+
+    return usages.map([](const FontUsage& usage) {
+        return resolvedFontForFont(usage.font);
+    });
 }
 
 } // namespace WebCore
