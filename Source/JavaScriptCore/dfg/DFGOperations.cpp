@@ -3948,22 +3948,6 @@ JSC_DEFINE_JIT_OPERATION(operationToLowerCase, JSString*, (JSGlobalObject* globa
     OPERATION_RETURN(scope, jsString(vm, WTF::move(lowercasedString)));
 }
 
-template<TrimKind trimKind>
-static ALWAYS_INLINE JSString* stringTrimImpl(JSGlobalObject* globalObject, JSString* string)
-{
-    VM& vm = globalObject->vm();
-    auto scope = DECLARE_THROW_SCOPE(vm);
-
-    auto view = string->view(globalObject);
-    RETURN_IF_EXCEPTION(scope, nullptr);
-
-    auto [left, right] = extractTrimOffsets<trimKind>(view);
-
-    if (!left && right == view->length())
-        return string;
-    RELEASE_AND_RETURN(scope, jsSubstring(globalObject, vm, string, left, right - left));
-}
-
 JSC_DEFINE_JIT_OPERATION(operationStringTrim, JSString*, (JSGlobalObject* globalObject, JSString* string))
 {
     VM& vm = globalObject->vm();
@@ -3971,7 +3955,7 @@ JSC_DEFINE_JIT_OPERATION(operationStringTrim, JSString*, (JSGlobalObject* global
     JITOperationPrologueCallFrameTracer tracer(vm, callFrame);
     auto scope = DECLARE_THROW_SCOPE(vm);
 
-    OPERATION_RETURN(scope, stringTrimImpl<TrimKind::TrimBoth>(globalObject, string));
+    OPERATION_RETURN(scope, stringTrim<TrimKind::TrimBoth>(globalObject, string));
 }
 
 JSC_DEFINE_JIT_OPERATION(operationStringTrimStart, JSString*, (JSGlobalObject* globalObject, JSString* string))
@@ -3981,7 +3965,7 @@ JSC_DEFINE_JIT_OPERATION(operationStringTrimStart, JSString*, (JSGlobalObject* g
     JITOperationPrologueCallFrameTracer tracer(vm, callFrame);
     auto scope = DECLARE_THROW_SCOPE(vm);
 
-    OPERATION_RETURN(scope, stringTrimImpl<TrimKind::TrimStart>(globalObject, string));
+    OPERATION_RETURN(scope, stringTrim<TrimKind::TrimStart>(globalObject, string));
 }
 
 JSC_DEFINE_JIT_OPERATION(operationStringTrimEnd, JSString*, (JSGlobalObject* globalObject, JSString* string))
@@ -3991,7 +3975,7 @@ JSC_DEFINE_JIT_OPERATION(operationStringTrimEnd, JSString*, (JSGlobalObject* glo
     JITOperationPrologueCallFrameTracer tracer(vm, callFrame);
     auto scope = DECLARE_THROW_SCOPE(vm);
 
-    OPERATION_RETURN(scope, stringTrimImpl<TrimKind::TrimEnd>(globalObject, string));
+    OPERATION_RETURN(scope, stringTrim<TrimKind::TrimEnd>(globalObject, string));
 }
 
 JSC_DEFINE_JIT_OPERATION(operationStringLocaleCompare, UCPUStrictInt32, (JSGlobalObject* globalObject, JSString* base, JSString* argument))

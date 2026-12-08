@@ -1917,23 +1917,10 @@ static inline JSValue trimString(JSGlobalObject* globalObject, JSValue thisValue
     if (!checkObjectCoercible(thisValue)) [[unlikely]]
         return throwTypeError(globalObject, scope);
 
-    String str = thisValue.toWTFString(globalObject);
+    JSString* string = thisValue.toString(globalObject);
     RETURN_IF_EXCEPTION(scope, { });
 
-    unsigned length = str.length();
-    if (!length) [[unlikely]] {
-        if (thisValue.isString())
-            return thisValue;
-        RELEASE_AND_RETURN(scope, jsEmptyString(vm));
-    }
-
-    auto [left, right] = extractTrimOffsets<trimKind>(StringView { str });
-
-    // Don't gc allocate a new string if we don't have to.
-    if (!left && right == length && thisValue.isString())
-        return thisValue;
-
-    RELEASE_AND_RETURN(scope, jsString(vm, str.substringSharingImpl(left, right - left)));
+    RELEASE_AND_RETURN(scope, stringTrim<trimKind>(globalObject, string));
 }
 
 JSC_DEFINE_HOST_FUNCTION(stringProtoFuncTrim, (JSGlobalObject* globalObject, CallFrame* callFrame))
