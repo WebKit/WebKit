@@ -73,7 +73,7 @@ public:
     void documentLoadFinished(const NetworkLoadMetrics&);
 
 private:
-    PerformanceNavigationTiming(MonotonicTime timeOrigin, CachedResource&, const DocumentLoadTiming&, const NetworkLoadMetrics&, const DocumentEventTiming&, const SecurityOrigin&, WebCore::NavigationType);
+    PerformanceNavigationTiming(MonotonicTime timeOrigin, Seconds timeResolution, CachedResource&, const DocumentLoadTiming&, const NetworkLoadMetrics&, const DocumentEventTiming&, const SecurityOrigin&, WebCore::NavigationType);
 
     double millisecondsSinceOrigin(MonotonicTime) const;
     NODELETE bool sameOriginCheckFails() const;

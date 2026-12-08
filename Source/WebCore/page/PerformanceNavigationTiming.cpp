@@ -50,8 +50,8 @@ NODELETE static PerformanceNavigationTiming::NavigationType toPerformanceNavigat
     return PerformanceNavigationTiming::NavigationType::Navigate;
 }
 
-PerformanceNavigationTiming::PerformanceNavigationTiming(MonotonicTime timeOrigin, CachedResource& resource, const DocumentLoadTiming& documentLoadTiming, const NetworkLoadMetrics& metrics, const DocumentEventTiming& documentEventTiming, const SecurityOrigin& origin, WebCore::NavigationType navigationType)
-    : PerformanceResourceTiming(timeOrigin, ResourceTiming::fromLoad(resource, resource.response().url(), "navigation"_s, documentLoadTiming, metrics, origin))
+PerformanceNavigationTiming::PerformanceNavigationTiming(MonotonicTime timeOrigin, Seconds timeResolution, CachedResource& resource, const DocumentLoadTiming& documentLoadTiming, const NetworkLoadMetrics& metrics, const DocumentEventTiming& documentEventTiming, const SecurityOrigin& origin, WebCore::NavigationType navigationType)
+    : PerformanceResourceTiming(timeOrigin, timeResolution, ResourceTiming::fromLoad(resource, resource.response().url(), "navigation"_s, documentLoadTiming, metrics, origin))
     , m_documentEventTiming(documentEventTiming)
     , m_documentLoadTiming(documentLoadTiming)
     , m_navigationType(toPerformanceNavigationTimingNavigationType(navigationType)) { }
@@ -62,7 +62,7 @@ double PerformanceNavigationTiming::millisecondsSinceOrigin(MonotonicTime time) 
 {
     if (!time)
         return 0;
-    return Performance::reduceTimeResolution(time - m_timeOrigin).milliseconds();
+    return ReducedResolutionSeconds::reduce(time - m_timeOrigin, m_timeResolution).milliseconds();
 }
 
 bool PerformanceNavigationTiming::sameOriginCheckFails() const

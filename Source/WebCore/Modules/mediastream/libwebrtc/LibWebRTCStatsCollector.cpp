@@ -59,7 +59,7 @@ LibWebRTCStatsCollector::~LibWebRTCStatsCollector()
 RTCStatsReport::Stats RTCStatsReport::Stats::convert(Type type, const webrtc::RTCStats& rtcStats)
 {
     return Stats {
-        Performance::reduceTimeResolution(Seconds::fromMicroseconds(rtcStats.timestamp().us_or(0))).milliseconds(),
+        Seconds::fromMicroseconds(rtcStats.timestamp().us_or(0)).milliseconds(),
         type,
         fromStdString(rtcStats.id()),
     };
@@ -519,55 +519,57 @@ RTCStatsReport::VideoSourceStats RTCStatsReport::VideoSourceStats::convert(const
 }
 
 template<typename T, typename PreciseType>
-void addToStatsMap(DOMMapAdapter& report, const webrtc::RTCStats& rtcStats)
+void addToStatsMap(DOMMapAdapter& report, const webrtc::RTCStats& rtcStats, Seconds timeResolution)
 {
     // This is a cast from a webrtc type, not much we can do to make it safe.
     SUPPRESS_MEMORY_UNSAFE_CAST auto stats = T::convert(static_cast<const PreciseType&>(rtcStats));
+    stats.timestamp = ReducedResolutionSeconds::reduce(Seconds::fromMilliseconds(stats.timestamp), timeResolution).milliseconds();
     auto statsId = stats.id;
     report.set<IDLDOMString, IDLDictionary<T>>(WTF::move(statsId), WTF::move(stats));
 }
 
 
 template<typename T, typename PreciseType>
-void addToStatsMap(DOMMapAdapter& report, const webrtc::RTCStats& rtcStats, const HashMap<String, String>& trackIds)
+void addToStatsMap(DOMMapAdapter& report, const webrtc::RTCStats& rtcStats, const HashMap<String, String>& trackIds, Seconds timeResolution)
 {
     // This is a cast from a webrtc type, not much we can do to make it safe.
     SUPPRESS_MEMORY_UNSAFE_CAST auto stats = T::convert(static_cast<const PreciseType&>(rtcStats), trackIds);
+    stats.timestamp = ReducedResolutionSeconds::reduce(Seconds::fromMilliseconds(stats.timestamp), timeResolution).milliseconds();
     auto statsId = stats.id;
     report.set<IDLDOMString, IDLDictionary<T>>(WTF::move(statsId), WTF::move(stats));
 }
 
-static inline void initializeRTCStatsReportBackingMap(DOMMapAdapter& report, const webrtc::RTCStatsReport& rtcReport, const HashMap<String, String>& trackIds)
+static inline void initializeRTCStatsReportBackingMap(DOMMapAdapter& report, const webrtc::RTCStatsReport& rtcReport, const HashMap<String, String>& trackIds, Seconds timeResolution)
 {
     for (const auto& rtcStats : rtcReport) {
         if (rtcStats.type() == webrtc::RTCInboundRtpStreamStats::kType)
-            addToStatsMap<RTCStatsReport::InboundRtpStreamStats, webrtc::RTCInboundRtpStreamStats>(report, rtcStats, trackIds);
+            addToStatsMap<RTCStatsReport::InboundRtpStreamStats, webrtc::RTCInboundRtpStreamStats>(report, rtcStats, trackIds, timeResolution);
         else if (rtcStats.type() == webrtc::RTCOutboundRtpStreamStats::kType)
-            addToStatsMap<RTCStatsReport::OutboundRtpStreamStats, webrtc::RTCOutboundRtpStreamStats>(report, rtcStats);
+            addToStatsMap<RTCStatsReport::OutboundRtpStreamStats, webrtc::RTCOutboundRtpStreamStats>(report, rtcStats, timeResolution);
         else if (rtcStats.type() == webrtc::RTCDataChannelStats::kType)
-            addToStatsMap<RTCStatsReport::DataChannelStats, webrtc::RTCDataChannelStats>(report, rtcStats);
+            addToStatsMap<RTCStatsReport::DataChannelStats, webrtc::RTCDataChannelStats>(report, rtcStats, timeResolution);
         else if (rtcStats.type() == webrtc::RTCIceCandidatePairStats::kType)
-            addToStatsMap<RTCStatsReport::IceCandidatePairStats, webrtc::RTCIceCandidatePairStats>(report, rtcStats);
+            addToStatsMap<RTCStatsReport::IceCandidatePairStats, webrtc::RTCIceCandidatePairStats>(report, rtcStats, timeResolution);
         else if (rtcStats.type() == webrtc::RTCRemoteIceCandidateStats::kType || rtcStats.type() == webrtc::RTCLocalIceCandidateStats::kType)
-            addToStatsMap<RTCStatsReport::IceCandidateStats, webrtc::RTCIceCandidateStats>(report, rtcStats);
+            addToStatsMap<RTCStatsReport::IceCandidateStats, webrtc::RTCIceCandidateStats>(report, rtcStats, timeResolution);
         else if (rtcStats.type() == webrtc::RTCCertificateStats::kType)
-            addToStatsMap<RTCStatsReport::CertificateStats, webrtc::RTCCertificateStats>(report, rtcStats);
+            addToStatsMap<RTCStatsReport::CertificateStats, webrtc::RTCCertificateStats>(report, rtcStats, timeResolution);
         else if (rtcStats.type() == webrtc::RTCCodecStats::kType)
-            addToStatsMap<RTCStatsReport::CodecStats, webrtc::RTCCodecStats>(report, rtcStats);
+            addToStatsMap<RTCStatsReport::CodecStats, webrtc::RTCCodecStats>(report, rtcStats, timeResolution);
         else if (rtcStats.type() == webrtc::RTCTransportStats::kType)
-            addToStatsMap<RTCStatsReport::TransportStats, webrtc::RTCTransportStats>(report, rtcStats);
+            addToStatsMap<RTCStatsReport::TransportStats, webrtc::RTCTransportStats>(report, rtcStats, timeResolution);
         else if (rtcStats.type() == webrtc::RTCPeerConnectionStats::kType)
-            addToStatsMap<RTCStatsReport::PeerConnectionStats, webrtc::RTCPeerConnectionStats>(report, rtcStats);
+            addToStatsMap<RTCStatsReport::PeerConnectionStats, webrtc::RTCPeerConnectionStats>(report, rtcStats, timeResolution);
         else if (rtcStats.type() == webrtc::RTCAudioSourceStats::kType)
-            addToStatsMap<RTCStatsReport::AudioSourceStats, webrtc::RTCAudioSourceStats>(report, rtcStats);
+            addToStatsMap<RTCStatsReport::AudioSourceStats, webrtc::RTCAudioSourceStats>(report, rtcStats, timeResolution);
         else if (rtcStats.type() == webrtc::RTCVideoSourceStats::kType)
-            addToStatsMap<RTCStatsReport::VideoSourceStats, webrtc::RTCVideoSourceStats>(report, rtcStats);
+            addToStatsMap<RTCStatsReport::VideoSourceStats, webrtc::RTCVideoSourceStats>(report, rtcStats, timeResolution);
         else if (rtcStats.type() == webrtc::RTCRemoteInboundRtpStreamStats::kType)
-            addToStatsMap<RTCStatsReport::RemoteInboundRtpStreamStats, webrtc::RTCRemoteInboundRtpStreamStats>(report, rtcStats);
+            addToStatsMap<RTCStatsReport::RemoteInboundRtpStreamStats, webrtc::RTCRemoteInboundRtpStreamStats>(report, rtcStats, timeResolution);
         else if (rtcStats.type() == webrtc::RTCRemoteOutboundRtpStreamStats::kType)
-            addToStatsMap<RTCStatsReport::RemoteOutboundRtpStreamStats, webrtc::RTCRemoteOutboundRtpStreamStats>(report, rtcStats);
+            addToStatsMap<RTCStatsReport::RemoteOutboundRtpStreamStats, webrtc::RTCRemoteOutboundRtpStreamStats>(report, rtcStats, timeResolution);
         else if (rtcStats.type() == webrtc::RTCAudioPlayoutStats::kType)
-            addToStatsMap<RTCStatsReport::AudioPlayoutStats, webrtc::RTCAudioPlayoutStats>(report, rtcStats);
+            addToStatsMap<RTCStatsReport::AudioPlayoutStats, webrtc::RTCAudioPlayoutStats>(report, rtcStats, timeResolution);
     }
 }
 
@@ -578,13 +580,13 @@ void LibWebRTCStatsCollector::OnStatsDelivered(const webrtc::scoped_refptr<const
     });
 }
 
-Ref<RTCStatsReport> LibWebRTCStatsCollector::createReport(webrtc::scoped_refptr<const webrtc::RTCStatsReport>&& rtcReport, HashMap<String, String>&& trackIds)
+Ref<RTCStatsReport> LibWebRTCStatsCollector::createReport(webrtc::scoped_refptr<const webrtc::RTCStatsReport>&& rtcReport, HashMap<String, String>&& trackIds, Seconds timeResolution)
 {
     ASSERT(isMainThread());
-    return RTCStatsReport::create([rtcReport = WTF::move(rtcReport), trackIds = WTF::move(trackIds)](auto& mapAdapter) {
+    return RTCStatsReport::create([rtcReport = WTF::move(rtcReport), trackIds = WTF::move(trackIds), timeResolution](auto& mapAdapter) {
         ASSERT(isMainThread());
         if (rtcReport)
-            initializeRTCStatsReportBackingMap(mapAdapter, *rtcReport, trackIds);
+            initializeRTCStatsReportBackingMap(mapAdapter, *rtcReport, trackIds, timeResolution);
     });
 }
 

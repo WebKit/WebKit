@@ -20,6 +20,8 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/hr-time/clamped-time-origin-isolated.https.html
 /LayoutTests/imported/w3c/web-platform-tests/hr-time/clamped-time-origin-isolated.https.html.headers
 /LayoutTests/imported/w3c/web-platform-tests/hr-time/clamped-time-origin.html
+/LayoutTests/imported/w3c/web-platform-tests/hr-time/cross-origin-isolated-timing-attack-frames.https.html
+/LayoutTests/imported/w3c/web-platform-tests/hr-time/cross-origin-isolated-timing-attack-frames.https.html.headers
 /LayoutTests/imported/w3c/web-platform-tests/hr-time/cross-origin-isolated-timing-attack.https.html
 /LayoutTests/imported/w3c/web-platform-tests/hr-time/cross-origin-isolated-timing-attack.https.html.headers
 /LayoutTests/imported/w3c/web-platform-tests/hr-time/idlharness.any.js
