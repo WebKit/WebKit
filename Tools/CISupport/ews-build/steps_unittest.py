@@ -27,6 +27,7 @@ import operator
 import os
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 import time
@@ -3247,23 +3248,56 @@ class TestRunWebKitTestsInStressMode(BuildStepMixinAdditions, unittest.TestCase)
         self.expect_outcome(result=SUCCESS, state_string='Passed layout tests')
         return self.run_step()
 
-    def test_success_additional_arguments(self):
+    def check_additional_arguments(self, additional_arguments, forwarded_arguments):
+        """Runs stress mode on a queue with `additional_arguments`, which must add only `forwarded_arguments` to the command."""
         self.configureStep()
         self.setProperty('fullPlatform', 'ios-simulator')
         self.setProperty('configuration', 'release')
         self.setProperty('modified_tests', ['test1', 'test2'])
-        self.setProperty('additionalArguments', ['--child-processes=5', '--exclude-tests', 'imported/w3c/web-platform-tests'])
+        self.setProperty('additionalArguments', additional_arguments)
         self.expectRemoteCommands(
             ExpectShell(workdir='wkdir',
                         logfiles={'json': self.jsonFileName},
                         log_environ=False,
                         timeout=19800,
-                        command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', 'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --release -2 --results-directory layout-test-results --debug-rwt-logging --exit-after-n-failures 10 --skipped always --iterations 100 test1 test2 2>&1 | Tools/Scripts/filter-test-logs layout'],
+                        command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', f'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --release -2 --results-directory layout-test-results --debug-rwt-logging --exit-after-n-failures 10 --skipped always {forwarded_arguments}--iterations 100 test1 test2 2>&1 | Tools/Scripts/filter-test-logs layout'],
                         )
             .exit(0),
         )
         self.expect_outcome(result=SUCCESS, state_string='Passed layout tests')
         return self.run_step()
+
+    def test_success_additional_arguments(self):
+        # ios-cmake-wk2: only the child process count is forwarded, not the exclusion.
+        return self.check_additional_arguments(['--child-processes=5', '--exclude-tests', 'imported/w3c/web-platform-tests'], '--child-processes=5 ')
+
+    def test_additional_arguments_keep_child_processes_with_separate_value(self):
+        # ios-cmake-wk2-wpt: its positional test path must not add the whole WPT directory to the run.
+        return self.check_additional_arguments(['--child-processes', '4', 'imported/w3c/web-platform-tests'], '--child-processes 4 ')
+
+    def test_additional_arguments_keep_child_processes_with_attached_value(self):
+        return self.check_additional_arguments(['--child-processes=4', 'imported/w3c/web-platform-tests'], '--child-processes=4 ')
+
+    def test_additional_arguments_keep_child_processes_only(self):
+        # vision-wk2
+        return self.check_additional_arguments(['--child-processes=2'], '--child-processes=2 ')
+
+    def test_additional_arguments_without_child_processes(self):
+        # mac-site-isolation: nothing from its additionalArguments belongs on the command.
+        return self.check_additional_arguments(['imported/w3c/web-platform-tests', '--site-isolation-enabled-by-default', '--exclude-tests', 'imported/w3c/web-platform-tests/css'], '')
+
+    def test_additional_arguments_with_driver_options_only(self):
+        # mac-wk2: stress mode picks the driver itself.
+        return self.check_additional_arguments(['-2', '-1'], '')
+
+    def test_additional_arguments_with_other_options_taking_values(self):
+        return self.check_additional_arguments(['--time-out-ms', '60000', '--child-processes', '4'], '--child-processes 4 ')
+
+    def test_additional_arguments_with_unknown_option_and_no_child_processes(self):
+        return self.check_additional_arguments(['--time-out-ms', '60000'], '')
+
+    def test_additional_arguments_with_incomplete_child_processes(self):
+        return self.check_additional_arguments(['--child-processes=', '--child-processes', '--exclude-tests', 'wpt'], '')
 
 
 class TestRunWebKitTestsInStressGuardmallocMode(BuildStepMixinAdditions, unittest.TestCase):
@@ -8450,7 +8484,132 @@ class TestGetUpdatedTestExpectations(BuildStepMixinAdditions, unittest.TestCase)
         return rc
 
 
+class TestFindModifiedLayoutTestsFilterScript(unittest.TestCase):
+    WPT = 'imported/w3c/web-platform-tests'
+
+    def run_filter(self, expectations_content, candidates):
+        with tempfile.TemporaryDirectory() as directory:
+            expectations_path = os.path.join(directory, 'new-expectations.txt')
+            if expectations_content is not None:
+                with open(expectations_path, 'w', encoding='utf-8') as expectations_file:
+                    expectations_file.write(expectations_content)
+            return subprocess.run(
+                [sys.executable, '-c', FindModifiedLayoutTests.FILTER_TESTS_TO_RUN_SCRIPT, expectations_path],
+                input='\n'.join(candidates) + '\n',
+                text=True,
+                capture_output=True,
+            )
+
+    def test_keeps_only_tests_under_tests_to_run(self):
+        expectations = '\n'.join([
+            '',
+            'Tests to skip (2)',
+            'fast/forms/skipped.html                    [\'SKIP\']',
+            f'{self.WPT}/dom/skipped.html              [\'SKIP\']',
+            '',
+            'Tests to run (2)',
+            'fast/forms/select.html                     [\'PASS\']',
+            'svg/filters/feConvolveMatrix-clipped.svg   [\'FAIL\']',
+            '',
+        ])
+        result = self.run_filter(expectations, [
+            'fast/forms/skipped.html',
+            f'{self.WPT}/dom/skipped.html',
+            f'{self.WPT}/dom/excluded.html',
+            'fast/forms/select.html',
+            'svg/filters/feConvolveMatrix-clipped.svg',
+        ])
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stdout.splitlines(), [
+            'fast/forms/select.html',
+            'svg/filters/feConvolveMatrix-clipped.svg',
+        ])
+
+    def test_multiple_device_types(self):
+        expectations = '\n'.join([
+            '',
+            'Tests to skip (1)',
+            'fast/skipped.html        [\'SKIP\']',
+            '',
+            'Tests to run for iPhone 15 (1)',
+            'fast/iphone-test.html    [\'PASS\']',
+            '',
+            'Tests to run for iPad (1)',
+            'fast/ipad-test.html      [\'PASS\']',
+            '',
+        ])
+        result = self.run_filter(expectations, ['fast/skipped.html', 'fast/iphone-test.html', 'fast/ipad-test.html'])
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stdout.splitlines(), ['fast/ipad-test.html', 'fast/iphone-test.html'])
+
+    def test_multiple_drivers(self):
+        # mac-wk2 runs `-2 -1`, which emits separate Tests to skip / Tests to run sections per driver.
+        expectations = '\n'.join([
+            '',
+            'Tests to skip (2)',
+            'fast/wk1-only.html    [\'SKIP\']',
+            'fast/both-skip.html   [\'SKIP\']',
+            '',
+            'Tests to run (1)',
+            'fast/wk2-only.html    [\'PASS\']',
+            '',
+            'Tests to skip (2)',
+            'fast/wk2-only.html    [\'SKIP\']',
+            'fast/both-skip.html   [\'SKIP\']',
+            '',
+            'Tests to run (1)',
+            'fast/wk1-only.html    [\'PASS\']',
+            '',
+        ])
+        result = self.run_filter(expectations, ['fast/wk1-only.html', 'fast/wk2-only.html', 'fast/both-skip.html'])
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stdout.splitlines(), ['fast/wk1-only.html', 'fast/wk2-only.html'])
+
+    def test_matches_wpt_variants_and_fragments(self):
+        expectations = '\n'.join([
+            '',
+            'Tests to skip (1)',
+            f'{self.WPT}/dom/variant.html?1-1000         [\'SKIP\']',
+            '',
+            'Tests to run for iPhone 15 (2)',
+            f'{self.WPT}/dom/variant.html?1001-2000      [\'PASS\']',
+            f'{self.WPT}/dom/fragment.html#part1         [\'PASS\']',
+            '',
+        ])
+        result = self.run_filter(expectations, [f'{self.WPT}/dom/variant.html', f'{self.WPT}/dom/fragment.html'])
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stdout.splitlines(), [f'{self.WPT}/dom/fragment.html', f'{self.WPT}/dom/variant.html'])
+
+    def test_empty_tests_to_run_section_is_valid(self):
+        expectations = '\n'.join([
+            '',
+            'Tests to skip (1)',
+            'fast/skipped.html  [\'SKIP\']',
+            '',
+            'Tests to run (0)',
+            '',
+        ])
+        result = self.run_filter(expectations, ['fast/skipped.html'])
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, '')
+
+    def test_missing_file_exits_nonzero(self):
+        result = self.run_filter(None, ['fast/forms/select.html'])
+        self.assertNotEqual(result.returncode, 0)
+
+    def test_missing_tests_to_run_header_exits_nonzero(self):
+        result = self.run_filter('', ['fast/forms/select.html'])
+        self.assertNotEqual(result.returncode, 0)
+
+    def test_chunk_lines_respects_max_bytes(self):
+        chunks = list(FindModifiedLayoutTests._chunk_lines(['a.html', 'b.html', 'c.html', 'd.html'], max_bytes=15))
+        self.assertEqual(chunks, ['a.html\nb.html\n', 'c.html\nd.html\n'])
+
+
 class TestFindModifiedLayoutTests(BuildStepMixinAdditions, unittest.TestCase):
+    DIFF_COMMAND = ['bash', '-c', 'diff -u -w base-expectations.txt new-expectations.txt | grep "^+[^+]" | grep -v "\\[.SKIP.\\]" | head -n 1000 || true']
+    FILTER_COMMAND = ['python3', '-c', FindModifiedLayoutTests.FILTER_TESTS_TO_RUN_SCRIPT, FindModifiedLayoutTests.EXPECTATIONS_FILE]
+
     def setUp(self):
         self.longMessage = True
         return self.setup_test_build_step()
@@ -8465,7 +8624,13 @@ class TestFindModifiedLayoutTests(BuildStepMixinAdditions, unittest.TestCase):
         FindModifiedLayoutTests._get_changed_files = lambda x: b'+++ LayoutTests/http/tests/events/device-orientation-motion-insecure-context.html'
         self.expect_outcome(result=SUCCESS, state_string='Pull request contains relevant changes')
         self.expectRemoteCommands(
-            ExpectShell(workdir='wkdir', log_environ=False, command=['bash', '-c', 'diff -u -w base-expectations.txt new-expectations.txt | grep "^+[^+]" | grep -v "\\[.SKIP.\\]" | head -n 1000 || true']).exit(0)
+            ExpectShell(workdir='wkdir', log_environ=False, command=self.DIFF_COMMAND).exit(0),
+            ExpectShell(
+                workdir='wkdir',
+                log_environ=False,
+                command=self.FILTER_COMMAND,
+                initial_stdin='http/tests/events/device-orientation-motion-insecure-context.html\n',
+            ).stdout('http/tests/events/device-orientation-motion-insecure-context.html\n').exit(0),
         )
         rc = self.run_step()
         self.expect_property('modified_tests', ['LayoutTests/http/tests/events/device-orientation-motion-insecure-context.html'])
@@ -8478,7 +8643,13 @@ class TestFindModifiedLayoutTests(BuildStepMixinAdditions, unittest.TestCase):
         FindModifiedLayoutTests._get_changed_files = lambda x: b'+++ LayoutTests/svg/filters/feConvolveMatrix-clipped.svg'
         self.expect_outcome(result=SUCCESS, state_string='Pull request contains relevant changes')
         self.expectRemoteCommands(
-            ExpectShell(workdir='wkdir', log_environ=False, command=['bash', '-c', 'diff -u -w base-expectations.txt new-expectations.txt | grep "^+[^+]" | grep -v "\\[.SKIP.\\]" | head -n 1000 || true']).exit(0)
+            ExpectShell(workdir='wkdir', log_environ=False, command=self.DIFF_COMMAND).exit(0),
+            ExpectShell(
+                workdir='wkdir',
+                log_environ=False,
+                command=self.FILTER_COMMAND,
+                initial_stdin='svg/filters/feConvolveMatrix-clipped.svg\n',
+            ).stdout('svg/filters/feConvolveMatrix-clipped.svg\n').exit(0),
         )
         rc = self.run_step()
         self.expect_property('modified_tests', ['LayoutTests/svg/filters/feConvolveMatrix-clipped.svg'])
@@ -8491,11 +8662,119 @@ class TestFindModifiedLayoutTests(BuildStepMixinAdditions, unittest.TestCase):
         FindModifiedLayoutTests._get_changed_files = lambda x: b'+++ LayoutTests/fast/table/037.xml'
         self.expect_outcome(result=SUCCESS, state_string='Pull request contains relevant changes')
         self.expectRemoteCommands(
-            ExpectShell(workdir='wkdir', log_environ=False, command=['bash', '-c', 'diff -u -w base-expectations.txt new-expectations.txt | grep "^+[^+]" | grep -v "\\[.SKIP.\\]" | head -n 1000 || true']).exit(0)
+            ExpectShell(workdir='wkdir', log_environ=False, command=self.DIFF_COMMAND).exit(0),
+            ExpectShell(
+                workdir='wkdir',
+                log_environ=False,
+                command=self.FILTER_COMMAND,
+                initial_stdin='fast/table/037.xml\n',
+            ).stdout('fast/table/037.xml\n').exit(0),
         )
         rc = self.run_step()
         self.expect_property('modified_tests', ['LayoutTests/fast/table/037.xml'])
         return rc
+
+    WPT = 'imported/w3c/web-platform-tests'
+
+    @defer.inlineCallbacks
+    def check_modified_tests(self, changed_files, tests_in_expectations, expected_tests, expectation_changes=(), filter_exit_code=0):
+        """
+        Runs the step where the pull request changes `changed_files` and `expectation_changes`, and
+        new-expectations.txt on the worker lists `tests_in_expectations` under "Tests to run".
+        """
+        self.setup_step(FindModifiedLayoutTests(skipBuildIfNoResult=False))
+        changed_files_output = ''.join(f'+++ {path}\n' for path in changed_files).encode('utf-8')
+        self.patch(FindModifiedLayoutTests, '_get_changed_files', lambda step: changed_files_output)
+
+        diff_command = ExpectShell(workdir='wkdir', log_environ=False, command=self.DIFF_COMMAND)
+        if expectation_changes:
+            diff_command = diff_command.log('stdio', stdout=''.join(f'+{test} [ Pass ]\n' for test in expectation_changes))
+        commands = [diff_command.exit(0)]
+
+        candidate_paths = sorted({FindModifiedLayoutTests._strip_layout_tests_prefix(path) for path in changed_files if path.endswith(('.html', '.svg', '.xml'))})
+        if candidate_paths:
+            filter_command = ExpectShell(
+                workdir='wkdir',
+                log_environ=False,
+                command=self.FILTER_COMMAND,
+                initial_stdin='\n'.join(candidate_paths) + '\n',
+            )
+            if filter_exit_code == 0 and tests_in_expectations:
+                filter_command = filter_command.stdout('\n'.join(sorted(tests_in_expectations)) + '\n')
+            commands.append(filter_command.exit(filter_exit_code))
+
+        self.expectRemoteCommands(*commands)
+
+        if expected_tests:
+            self.expect_outcome(result=SUCCESS, state_string='Pull request contains relevant changes')
+        else:
+            self.expect_outcome(result=SKIPPED, state_string="Pull request doesn't have relevant changes")
+        yield self.run_step()
+
+        self.assertEqual(sorted(self.getProperty('modified_tests') or []), sorted(expected_tests))
+
+    def test_keeps_only_changed_tests_listed_under_tests_to_run(self):
+        # ios-cmake-wk2 excludes WPT, so new-expectations.txt lists only non-WPT tests under "Tests to run".
+        return self.check_modified_tests(
+            changed_files=[f'LayoutTests/{self.WPT}/dom/a.html', f'LayoutTests/{self.WPT}/css/b.svg', 'LayoutTests/fast/forms/select.html'],
+            tests_in_expectations=['fast/forms/select.html'],
+            expected_tests=['LayoutTests/fast/forms/select.html', 'LayoutTests/http/tests/events/d.html'],
+            expectation_changes=['http/tests/events/d.html'],
+        )
+
+    def test_deduplicates_expectation_and_changed_file_tests(self):
+        return self.check_modified_tests(
+            changed_files=['LayoutTests/fast/forms/select.html'],
+            tests_in_expectations=['fast/forms/select.html'],
+            expected_tests=['LayoutTests/fast/forms/select.html'],
+            expectation_changes=['fast/forms/select.html'],
+        )
+
+    def test_only_tests_the_queue_does_not_run_skips_stress_mode(self):
+        # ios-cmake-wk2 still runs its other tests, but there is nothing for stress mode to stress.
+        return self.check_modified_tests(
+            changed_files=[f'LayoutTests/{self.WPT}/dom/a.html'],
+            tests_in_expectations=[],
+            expected_tests=[],
+        )
+
+    def test_tests_the_queue_does_not_run_do_not_count_toward_the_limit(self):
+        excluded = [f'LayoutTests/{self.WPT}/dom/{index}.html' for index in range(FindModifiedLayoutTests.MAX_MODIFIED_TESTS + 20)]
+        return self.check_modified_tests(
+            changed_files=excluded + ['LayoutTests/fast/forms/select.html'],
+            tests_in_expectations=['fast/forms/select.html'],
+            expected_tests=['LayoutTests/fast/forms/select.html'],
+        )
+
+    def test_falls_back_when_expectations_file_unusable(self):
+        return self.check_modified_tests(
+            changed_files=[f'LayoutTests/{self.WPT}/dom/a.html', 'LayoutTests/fast/forms/select.html'],
+            tests_in_expectations=[],
+            expected_tests=[f'LayoutTests/{self.WPT}/dom/a.html', 'LayoutTests/fast/forms/select.html'],
+            filter_exit_code=2,
+        )
+
+    def test_expectation_changes_only_skips_filter_command(self):
+        return self.check_modified_tests(
+            changed_files=['LayoutTests/TestExpectations'],
+            tests_in_expectations=[],
+            expected_tests=['LayoutTests/http/tests/events/d.html'],
+            expectation_changes=['http/tests/events/d.html'],
+        )
+
+    @defer.inlineCallbacks
+    def test_chunks_large_changed_file_list(self):
+        self.setup_step(FindModifiedLayoutTests(skipBuildIfNoResult=False))
+        self.patch(FindModifiedLayoutTests, 'MAX_STDIN_BYTES', 25)
+        self.patch(FindModifiedLayoutTests, '_get_changed_files', lambda step: b'+++ LayoutTests/fast/a.html\n+++ LayoutTests/fast/b.html\n+++ LayoutTests/fast/c.html\n')
+        self.expectRemoteCommands(
+            ExpectShell(workdir='wkdir', log_environ=False, command=self.DIFF_COMMAND).exit(0),
+            ExpectShell(workdir='wkdir', log_environ=False, command=self.FILTER_COMMAND, initial_stdin='fast/a.html\nfast/b.html\n').stdout('fast/b.html\n').exit(0),
+            ExpectShell(workdir='wkdir', log_environ=False, command=self.FILTER_COMMAND, initial_stdin='fast/c.html\n').stdout('fast/c.html\n').exit(0),
+        )
+        self.expect_outcome(result=SUCCESS, state_string='Pull request contains relevant changes')
+        yield self.run_step()
+        self.assertEqual(sorted(self.getProperty('modified_tests')), ['LayoutTests/fast/b.html', 'LayoutTests/fast/c.html'])
 
     @expectedFailure
     def test_ignore_certain_directories(self):

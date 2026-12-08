@@ -1804,11 +1804,87 @@ class FindModifiedLayoutTests(shell.ShellCommand, AnalyzeChange):
     DIRECTORIES_TO_IGNORE = ['reference', 'reftest', 'resources', 'support', 'script-tests', 'tools']
     SUFFIXES_TO_IGNORE = ['-expected', '-expected-mismatch', '-ref', '-notref']
     MAX_MODIFIED_TESTS = 100
+    LAYOUT_TESTS_PREFIX = 'LayoutTests/'
+    EXPECTATIONS_FILE = 'new-expectations.txt'
+    # Keep each stdin payload well below Twisted PB's 640 KB message limit.
+    MAX_STDIN_BYTES = 256 * 1024
+    # Reads candidate test paths (one per line, relative to LayoutTests/) from stdin and prints the
+    # ones that appear under a "Tests to run" section of new-expectations.txt. Exits non-zero if
+    # the file is missing or has no "Tests to run" section, so the caller can fall back.
+    FILTER_TESTS_TO_RUN_SCRIPT = '\n'.join([
+        'import sys',
+        'candidates = {line.strip() for line in sys.stdin if line.strip()}',
+        'in_tests_to_run = False',
+        'saw_tests_to_run = False',
+        'matched = set()',
+        'try:',
+        '    with open(sys.argv[1], encoding="utf-8", errors="replace") as expectations:',
+        '        for line in expectations:',
+        '            stripped = line.strip()',
+        '            if not stripped:',
+        '                continue',
+        '            if stripped.startswith(("Tests to run (", "Tests to run for ")) and stripped.endswith(")"):',
+        '                in_tests_to_run = True',
+        '                saw_tests_to_run = True',
+        '            elif stripped.startswith("Tests to skip (") and stripped.endswith(")"):',
+        '                in_tests_to_run = False',
+        '            elif in_tests_to_run:',
+        '                test = stripped.split()[0].split("?", 1)[0].split("#", 1)[0]',
+        '                if test in candidates:',
+        '                    matched.add(test)',
+        'except OSError:',
+        '    sys.exit(2)',
+        'if not saw_tests_to_run:',
+        '    sys.exit(2)',
+        'for test in sorted(matched):',
+        '    print(test)',
+    ])
 
     def __init__(self, skipBuildIfNoResult=True):
         self.skipBuildIfNoResult = skipBuildIfNoResult
         self.command = ['bash', '-c', f'diff -u -w base-expectations.txt new-expectations.txt | grep "^+[^+]" | grep -v "\\[.SKIP.\\]" | head -n {self.MAX_MODIFIED_TESTS * 10} || true']
         super().__init__(logEnviron=False)
+
+    @classmethod
+    def _strip_layout_tests_prefix(cls, test):
+        return test[len(cls.LAYOUT_TESTS_PREFIX):] if test.startswith(cls.LAYOUT_TESTS_PREFIX) else test
+
+    @classmethod
+    def _chunk_lines(cls, lines, max_bytes=None):
+        if max_bytes is None:
+            max_bytes = cls.MAX_STDIN_BYTES
+        chunk = []
+        chunk_bytes = 0
+        for line in lines:
+            line_bytes = len(line.encode('utf-8')) + 1
+            if chunk and chunk_bytes + line_bytes > max_bytes:
+                yield '\n'.join(chunk) + '\n'
+                chunk = []
+                chunk_bytes = 0
+            chunk.append(line)
+            chunk_bytes += line_bytes
+        if chunk:
+            yield '\n'.join(chunk) + '\n'
+
+    @defer.inlineCallbacks
+    def _filter_tests_in_expectations(self, tests):
+        """
+        Returns the subset of `tests` (each a LayoutTests/... path) that appear under a "Tests to run"
+        section of new-expectations.txt on the worker, or None if the file cannot be used.
+        """
+        relative_paths = sorted({self._strip_layout_tests_prefix(test) for test in tests})
+        matched = set()
+        for stdin_chunk in self._chunk_lines(relative_paths):
+            command = yield self.makeRemoteShellCommand(
+                command=['python3', '-c', self.FILTER_TESTS_TO_RUN_SCRIPT, self.EXPECTATIONS_FILE],
+                collectStdout=True,
+                initialStdin=stdin_chunk,
+            )
+            yield self.runCommand(command)
+            if command.results() != SUCCESS:
+                defer.returnValue(None)
+            matched.update(line.strip() for line in command.stdout.splitlines() if line.strip())
+        defer.returnValue([test for test in tests if self._strip_layout_tests_prefix(test) in matched])
 
     @defer.inlineCallbacks
     def run(self):
@@ -1834,7 +1910,23 @@ class FindModifiedLayoutTests(shell.ShellCommand, AnalyzeChange):
 
         yield self._addToLog('stdio', '\nLooking for layout test changes...\n')
         tests_from_changed_files = self.find_test_names_from_changed_files(changed_files)
-        modified_tests += tests_from_changed_files
+        if tests_from_changed_files:
+            # Changed files can include tests that this queue excludes (e.g. WPT on a non-WPT queue) or
+            # skips. GetUpdatedTestExpectations already ran run-webkit-tests --print-expectations with
+            # this queue's additionalArguments, so keep only tests it listed under "Tests to run".
+            runnable_tests = yield self._filter_tests_in_expectations(tests_from_changed_files)
+            if runnable_tests is None:
+                yield self._addToLog('stdio', f'\nCould not read runnable tests from {self.EXPECTATIONS_FILE}; keeping all modified layout tests.\n')
+            else:
+                runnable_set = set(runnable_tests)
+                tests_not_run = [test for test in tests_from_changed_files if test not in runnable_set]
+                if tests_not_run:
+                    yield self._addToLog('stdio', '\nIgnoring {} modified layout test(s) that this queue does not run: {}\n'.format(len(tests_not_run), tests_not_run[:self.MAX_MODIFIED_TESTS]))
+                tests_from_changed_files = runnable_tests
+
+        for test in tests_from_changed_files:
+            if test not in modified_tests:
+                modified_tests.append(test)
 
         if modified_tests:
             total_tests = len(modified_tests)
@@ -4642,6 +4734,9 @@ class RunWebKitTestsInStressMode(RunWebKitTests):
     name = 'run-layout-tests-in-stress-mode'
     suffix = 'stress-mode'
     EXIT_AFTER_FAILURES = '10'
+    # The queue's test paths and exclusions are not repeated: the tests to stress are listed explicitly,
+    # and a path such as imported/w3c/web-platform-tests would add its whole directory to the run.
+    # The child process count still applies, see setLayoutTestCommand.
     ENABLE_ADDITIONAL_ARGUMENTS = False
     STRESS_MODE = True
     FAILURE_MSG_IN_STRESS_MODE = 'Found test failures in stress mode'
@@ -4652,6 +4747,24 @@ class RunWebKitTestsInStressMode(RunWebKitTests):
         self.layout_test_class = layout_test_class
         super().__init__()
 
+    @staticmethod
+    def child_processes_arguments(additional_arguments):
+        """Extracts --child-processes (with attached or separate value) from a queue's additionalArguments."""
+        result = []
+        arguments = list(additional_arguments or [])
+        index = 0
+        while index < len(arguments):
+            argument = arguments[index]
+            index += 1
+            if argument.startswith('--child-processes='):
+                if argument.partition('=')[2]:
+                    result.append(argument)
+            elif argument == '--child-processes' and index < len(arguments):
+                if arguments[index] and not arguments[index].startswith('-'):
+                    result += [argument, arguments[index]]
+                    index += 1
+        return result
+
     def setLayoutTestCommand(self):
         if self.layout_test_class == RunWebKit1Tests:
             self.layout_test_driver = 'DumpRenderTree'
@@ -4659,6 +4772,7 @@ class RunWebKitTestsInStressMode(RunWebKitTests):
             self.layout_test_driver = 'WebKitTestRunner'
         RunWebKitTests.setLayoutTestCommand(self)
 
+        self.command += self.child_processes_arguments(self.getProperty('additionalArguments'))
         self.command += ['--iterations', self.num_iterations]
         modified_tests = self.getProperty('modified_tests')
         if modified_tests:
