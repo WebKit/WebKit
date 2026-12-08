@@ -143,6 +143,9 @@ void ArrayProfile::computeUpdatedPrediction(CodeBlock* codeBlock, Structure* las
     if (lastSeenStructure->typeInfo().interceptsGetOwnPropertySlotByIndexEvenWhenLengthIsNotZero())
         m_arrayProfileFlags.add(ArrayProfileFlag::MayInterceptIndexedAccesses);
 
+    if (isCopyOnWrite(lastSeenStructure->indexingMode()) && !lastSeenStructure->isStructureExtensible())
+        m_arrayProfileFlags.add(ArrayProfileFlag::MayBeFrozenCopyOnWrite);
+
     JSGlobalObject* globalObject = codeBlock->globalObject();
     bool isResizableOrGrowableShared = false;
     if (!globalObject->isOriginalArrayStructure(lastSeenStructure) && !globalObject->isOriginalTypedArrayStructure(lastSeenStructure, isResizableOrGrowableShared)) {

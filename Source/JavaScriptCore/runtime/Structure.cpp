@@ -909,6 +909,25 @@ Structure* Structure::freezeTransition(VM& vm, Structure* structure, DeferredStr
     return nonPropertyTransition(vm, structure, TransitionKind::Freeze, deferred);
 }
 
+// A frozen array with no named properties keeps its elements in a copy-on-write butterfly, which reads like
+// an ordinary array and which no write can reach in place (see JSObject::freeze).
+bool Structure::canFreezeToCopyOnWrite() const
+{
+    IndexingType type = indexingModeIncludingHistory();
+    if (!(type & IsArray) || (type & MayHaveIndexedAccessors) || outOfLineCapacity() || isValidOffset(maxOffset()))
+        return false;
+    switch (type & IndexingShapeMask) {
+    case NoIndexingShape:
+    case UndecidedShape:
+    case Int32Shape:
+    case DoubleShape:
+    case ContiguousShape:
+        return true;
+    default:
+        return false;
+    }
+}
+
 Structure* Structure::preventExtensionsTransition(VM& vm, Structure* structure, DeferredStructureTransitionWatchpointFire* deferred)
 {
     return nonPropertyTransition(vm, structure, TransitionKind::PreventExtensions, deferred);
@@ -937,6 +956,8 @@ PropertyTable* Structure::takePropertyTableOrCloneIfPinned(VM& vm)
 Structure* Structure::nonPropertyTransitionSlow(VM& vm, Structure* structure, TransitionKind transitionKind, DeferredStructureTransitionWatchpointFire* deferred)
 {
     IndexingType indexingModeIncludingHistory = newIndexingType(structure->indexingModeIncludingHistory(), transitionKind);
+    if (transitionKind == TransitionKind::Freeze && structure->canFreezeToCopyOnWrite())
+        indexingModeIncludingHistory = copyOnWriteIndexingModeForFrozenArray(indexingModeIncludingHistory);
     
     if (!structure->isDictionary()) {
         if (Structure* existingTransition = structure->m_transitionTable.get(nullptr, 0, transitionKind)) {

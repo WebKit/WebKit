@@ -610,6 +610,12 @@ JSC_DEFINE_HOST_FUNCTION(arrayProtoFuncReverse, (JSGlobalObject* globalObject, C
     uint64_t length = toLength(globalObject, thisObject);
     RETURN_IF_EXCEPTION(scope, encodedJSValue());
 
+    if (thisObject->hasFrozenCopyOnWriteButterfly()) [[unlikely]] {
+        if (length > 1)
+            return throwVMTypeError(globalObject, scope, ReadonlyPropertyWriteError);
+        return JSValue::encode(thisObject);
+    }
+
     thisObject->ensureWritable(vm);
 
     switch (thisObject->indexingType()) {

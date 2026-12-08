@@ -38,6 +38,16 @@ namespace JSC::DFG {
 
 ArrayMode ArrayMode::fromObserved(ArrayProfile profile, Array::Action action, bool makeSafe)
 {
+    ArrayMode arrayMode = fromObservedArrayModes(profile, action, makeSafe);
+    // A frozen array cannot be made writable, so convert to the SlowPutArrayStorage that its read-only
+    // elements need instead.
+    if (arrayMode.conversion() == Array::Convert && profile.mayBeFrozenCopyOnWrite())
+        return ArrayMode(Array::SlowPutArrayStorage, arrayMode.arrayClass(), Array::Convert, action).withProfile(profile, makeSafe);
+    return arrayMode;
+}
+
+ArrayMode ArrayMode::fromObservedArrayModes(ArrayProfile profile, Array::Action action, bool makeSafe)
+{
     Array::Class nonArray;
     if (profile.usesOriginalArrayStructures())
         nonArray = Array::OriginalNonArray;

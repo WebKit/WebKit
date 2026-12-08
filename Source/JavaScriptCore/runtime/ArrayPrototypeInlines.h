@@ -154,8 +154,9 @@ ALWAYS_INLINE void setLength(JSGlobalObject* globalObject, VM& vm, JSObject* obj
             return;
         }
         JSArray* array = uncheckedDowncast<JSArray>(obj);
-        // Only ArrayStorage can hold a read-only length, whose unchanged assignment must still throw.
-        if (!hasAnyArrayStorage(array->indexingType()) && array->length() == value)
+        // Only ArrayStorage and frozen copy-on-write arrays can hold a read-only length, whose unchanged
+        // assignment must still throw.
+        if (!hasAnyArrayStorage(array->indexingType()) && !array->hasFrozenCopyOnWriteButterfly() && array->length() == value)
             return;
         scope.release();
         array->setLength(globalObject, static_cast<uint32_t>(value), throwException);

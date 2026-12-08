@@ -160,7 +160,7 @@ inline bool JSArray::canFastCopy(JSArray* otherArray) const
 inline bool JSArray::canFastAppend(JSArray* otherArray) const
 {
     // Append can modify itself, thus, we cannot do fast-append if |this| and otherArray are the same.
-    if (otherArray == this)
+    if (otherArray == this || hasFrozenCopyOnWriteButterfly())
         return false;
     return canFastCopy(otherArray);
 }
@@ -235,6 +235,11 @@ ALWAYS_INLINE void JSArray::pushInline(JSGlobalObject* globalObject, JSValue val
 {
     VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
+
+    if (hasFrozenCopyOnWriteButterfly()) [[unlikely]] {
+        throwTypeError(globalObject, scope, ReadonlyPropertyWriteError);
+        return;
+    }
 
     ensureWritable(vm);
 

@@ -210,6 +210,7 @@ enum class ArrayProfileFlag : uint32_t {
     MayBeResizableOrGrowableSharedTypedArray = 1 << 5,
     DidPerformFirstRunPruning = 1 << 6,
     MayBeRegExpMatchesArray = 1 << 7,
+    MayBeFrozenCopyOnWrite = 1 << 8,
 };
 
 class ArrayProfile {
@@ -261,6 +262,7 @@ public:
     bool usesOriginalArrayStructures() const { return !m_arrayProfileFlags.contains(ArrayProfileFlag::UsesNonOriginalArrayStructures); }
 
     bool mayBeRegExpMatchesArray() const { return m_arrayProfileFlags.contains(ArrayProfileFlag::MayBeRegExpMatchesArray); }
+    bool mayBeFrozenCopyOnWrite() const { return m_arrayProfileFlags.contains(ArrayProfileFlag::MayBeFrozenCopyOnWrite); }
 
     UTF8CString briefDescription(CodeBlock*);
     UTF8CString briefDescriptionWithoutUpdating();

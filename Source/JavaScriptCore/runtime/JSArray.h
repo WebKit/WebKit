@@ -202,6 +202,8 @@ protected:
 private:
     bool isLengthWritable()
     {
+        if (hasFrozenCopyOnWriteButterfly())
+            return false;
         ArrayStorage* storage = arrayStorageOrNull();
         if (!storage)
             return true;

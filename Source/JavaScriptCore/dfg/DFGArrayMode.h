@@ -606,6 +606,8 @@ public:
     }
     
 private:
+    static ArrayMode fromObservedArrayModes(ArrayProfile, Array::Action, bool makeSafe);
+
     explicit ArrayMode(unsigned word)
     {
         u.asWord = word;
