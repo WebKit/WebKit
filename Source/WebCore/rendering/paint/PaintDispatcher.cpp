@@ -62,7 +62,7 @@
 namespace WebCore {
 namespace Paint {
 
-void paint(RenderBox& renderer, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
+void paint(const RenderBox& renderer, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
 {
     switch (renderer.type()) {
     case RenderObject::Type::BlockFlow:
@@ -162,11 +162,11 @@ void paint(RenderBox& renderer, PaintInfo& paintInfo, const LayoutPoint& paintOf
         ReplicaPainter::paint(downcast<RenderReplica>(renderer), paintInfo, paintOffset);
         return;
     case RenderObject::Type::SVGRoot:
-        downcast<RenderSVGRoot>(renderer).paint(paintInfo, paintOffset);
+        protect(mutableSVGRenderer(downcast<RenderSVGRoot>(renderer)))->paint(paintInfo, paintOffset);
         return;
     case RenderObject::Type::SVGText:
         // SVG text is normally below an SVG root but an SVG text document element gets a renderer.
-        paintSVG(renderer, paintInfo, paintOffset);
+        paintSVG(protect(mutableSVGRenderer(renderer)), paintInfo, paintOffset);
         return;
     // Not boxes, or below an SVG root, see paintSVG().
     case RenderObject::Type::Counter:
@@ -260,13 +260,13 @@ void paintSVG(RenderElement& renderer, PaintInfo& paintInfo, const LayoutPoint& 
     // Gradient stops, SVG inlines and text paths paint nothing here.
 }
 
-static inline void paintPhase(RenderBox& box, PaintPhase phase, PaintInfo& paintInfo, const LayoutPoint& childPoint)
+static inline void paintPhase(const RenderBox& box, PaintPhase phase, PaintInfo& paintInfo, const LayoutPoint& childPoint)
 {
     paintInfo.phase = phase;
     paint(box, paintInfo, childPoint);
 }
 
-void paintAsStackingContainer(RenderBox& box, PaintInfo& paintInfo, const LayoutPoint& childPoint)
+void paintAsStackingContainer(const RenderBox& box, PaintInfo& paintInfo, const LayoutPoint& childPoint)
 {
     // Paint all phases atomically, as though the element established its own stacking context.
     // (See Appendix E.2, section 6.4 on inline block/table/replaced elements in the CSS2.1 specification.)
@@ -295,7 +295,7 @@ void paintAsStackingContainer(RenderBox& box, PaintInfo& paintInfo, const Layout
     }
 }
 
-bool hitTest(RenderBox& renderer, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction action)
+bool hitTest(const RenderBox& renderer, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction action)
 {
     switch (renderer.type()) {
     case RenderObject::Type::BlockFlow:
@@ -373,12 +373,12 @@ bool hitTest(RenderBox& renderer, const HitTestRequest& request, HitTestResult& 
     case RenderObject::Type::TableCol:
         return BoxHitTester::hitTest(renderer, request, result, locationInContainer, accumulatedOffset, action);
     case RenderObject::Type::SVGRoot:
-        return downcast<RenderSVGRoot>(renderer).nodeAtPoint(request, result, locationInContainer, accumulatedOffset, action);
+        return protect(mutableSVGRenderer(downcast<RenderSVGRoot>(renderer)))->nodeAtPoint(request, result, locationInContainer, accumulatedOffset, action);
     case RenderObject::Type::LegacySVGRoot:
-        return downcast<LegacyRenderSVGRoot>(renderer).nodeAtPoint(request, result, locationInContainer, accumulatedOffset, action);
+        return protect(mutableSVGRenderer(downcast<LegacyRenderSVGRoot>(renderer)))->nodeAtPoint(request, result, locationInContainer, accumulatedOffset, action);
     case RenderObject::Type::SVGText:
         // SVG text is normally below an SVG root but an SVG text document element gets a renderer.
-        return hitTestSVG(renderer, request, result, locationInContainer, accumulatedOffset, action);
+        return hitTestSVG(protect(mutableSVGRenderer(renderer)), request, result, locationInContainer, accumulatedOffset, action);
     // Not boxes, or below an SVG root, see hitTestSVG().
     case RenderObject::Type::Counter:
     case RenderObject::Type::Inline:
@@ -449,7 +449,7 @@ bool hitTestSVG(RenderElement& renderer, const HitTestRequest& request, HitTestR
     return false;
 }
 
-bool hitTestAllActions(RenderBox& box, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestFilter hitTestFilter)
+bool hitTestAllActions(const RenderBox& box, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestFilter hitTestFilter)
 {
     return hitTestInActionOrder(hitTestFilter, [&](HitTestAction action) {
         return hitTest(box, request, result, locationInContainer, accumulatedOffset, action);

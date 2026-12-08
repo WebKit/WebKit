@@ -45,7 +45,7 @@ namespace Paint {
 // Hit tests a box that isn't a block: its children without layers, then its border box in the foreground phase.
 class BoxHitTester {
 public:
-    static bool hitTest(RenderBox&, const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction);
+    static bool hitTest(const RenderBox&, const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction);
 
     // Checks the location against the box's visual overflow, clip-path and border radius. accumulatedOffset is the
     // offset of the box's container, as in hitTest().

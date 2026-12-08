@@ -43,7 +43,7 @@
 namespace WebCore {
 namespace Paint {
 
-bool TableHitTester::hitTest(RenderTable& table, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction action)
+bool TableHitTester::hitTest(const RenderTable& table, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction action)
 {
     LayoutPoint adjustedLocation = accumulatedOffset + table.location();
 
@@ -72,7 +72,7 @@ bool TableHitTester::hitTest(RenderTable& table, const HitTestRequest& request, 
     return false;
 }
 
-bool TableHitTester::hitTest(RenderTableSection& section, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction action)
+bool TableHitTester::hitTest(const RenderTableSection& section, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction action)
 {
     // If we have no children then we have nothing to do.
     if (!section.firstRow())
@@ -113,7 +113,7 @@ bool TableHitTester::hitTest(RenderTableSection& section, const HitTestRequest& 
     // Now iterate over the spanned rows and columns.
     for (unsigned hitRow = rowSpan.start; hitRow < rowSpan.end; ++hitRow) {
         for (unsigned hitColumn = columnSpan.start; hitColumn < columnSpan.end; ++hitColumn) {
-            RenderTableSection::CellStruct& current = section.cellAt(hitRow, hitColumn);
+            const RenderTableSection::CellStruct& current = section.cellAt(hitRow, hitColumn);
 
             // If the cell is empty, there's nothing to do
             if (!current.hasCells())
@@ -140,7 +140,7 @@ bool TableHitTester::hitTest(RenderTableSection& section, const HitTestRequest& 
     return false;
 }
 
-bool TableHitTester::hitTest(RenderTableRow& row, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction action)
+bool TableHitTester::hitTest(const RenderTableRow& row, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction action)
 {
     // Table rows cannot ever be hit tested. Effectively they do not exist.
     // Just forward to our children always.

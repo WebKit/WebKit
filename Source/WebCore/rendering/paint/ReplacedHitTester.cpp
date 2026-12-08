@@ -51,7 +51,7 @@
 namespace WebCore {
 namespace Paint {
 
-bool ReplacedHitTester::hitTest(RenderReplaced& replaced, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction action)
+bool ReplacedHitTester::hitTest(const RenderReplaced& replaced, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction action)
 {
     if (CheckedPtr embeddedObject = dynamicDowncast<RenderEmbeddedObject>(replaced))
         return hitTestEmbeddedObject(*embeddedObject, request, result, locationInContainer, accumulatedOffset, action);
@@ -64,12 +64,12 @@ bool ReplacedHitTester::hitTest(RenderReplaced& replaced, const HitTestRequest& 
     return hitTestBox(replaced, request, result, locationInContainer, accumulatedOffset, action);
 }
 
-bool ReplacedHitTester::hitTestBox(RenderReplaced& replaced, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction action)
+bool ReplacedHitTester::hitTestBox(const RenderReplaced& replaced, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction action)
 {
     return BoxHitTester::hitTest(replaced, request, result, locationInContainer, accumulatedOffset, action);
 }
 
-bool ReplacedHitTester::hitTestImage(RenderImage& image, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction hitTestAction)
+bool ReplacedHitTester::hitTestImage(const RenderImage& image, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction hitTestAction)
 {
     HitTestResult tempResult(result.hitTestLocation());
     bool inside = hitTestBox(image, request, tempResult, locationInContainer, accumulatedOffset, hitTestAction);
@@ -93,7 +93,7 @@ bool ReplacedHitTester::hitTestImage(RenderImage& image, const HitTestRequest& r
     return inside;
 }
 
-bool ReplacedHitTester::hitTestCanvas(RenderHTMLCanvas& canvas, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction hitTestAction)
+bool ReplacedHitTester::hitTestCanvas(const RenderHTMLCanvas& canvas, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction hitTestAction)
 {
     if (CheckedPtr innerRenderer = canvas.innerRenderer()) {
         ASSERT(canvas.canHaveChildren());
@@ -107,7 +107,7 @@ bool ReplacedHitTester::hitTestCanvas(RenderHTMLCanvas& canvas, const HitTestReq
     return hitTestBox(canvas, request, result, locationInContainer, accumulatedOffset, hitTestAction);
 }
 
-bool ReplacedHitTester::hitTestEmbeddedObject(RenderEmbeddedObject& embeddedObject, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction hitTestAction)
+bool ReplacedHitTester::hitTestEmbeddedObject(const RenderEmbeddedObject& embeddedObject, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction hitTestAction)
 {
     if (!hitTestWidget(embeddedObject, request, result, locationInContainer, accumulatedOffset, hitTestAction))
         return false;
@@ -135,7 +135,7 @@ bool ReplacedHitTester::hitTestEmbeddedObject(RenderEmbeddedObject& embeddedObje
     return true;
 }
 
-bool ReplacedHitTester::hitTestWidget(RenderWidget& renderWidget, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction action)
+bool ReplacedHitTester::hitTestWidget(const RenderWidget& renderWidget, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction action)
 {
     auto shouldHitTestChildFrameContent = request.allowsChildFrameContent() || (request.allowsVisibleChildFrameContent() && renderWidget.visibleToHitTesting(request));
     RefPtr childFrameView = dynamicDowncast<LocalFrameView>(renderWidget.widget());

@@ -41,7 +41,7 @@ static constexpr auto borderStartEdgeColor = SRGBA<uint8_t> { 170, 170, 170 };
 static constexpr auto borderEndEdgeColor = Color::black;
 static constexpr auto borderFillColor = SRGBA<uint8_t> { 208, 208, 208 };
 
-void FrameSetPainter::paint(RenderFrameSet& frameSet, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
+void FrameSetPainter::paint(const RenderFrameSet& frameSet, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
 {
     if (paintInfo.phase != PaintPhase::Foreground)
         return;

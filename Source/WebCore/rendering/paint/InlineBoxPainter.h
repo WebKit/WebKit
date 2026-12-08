@@ -68,7 +68,7 @@ private:
     NODELETE const Style::ComputedStyle& style() const;
     NODELETE UsedStyle usedStyle() const;
     // FIXME: Make RenderBoxModelObject functions const.
-    RenderBoxModelObject& renderer() const { return const_cast<RenderBoxModelObject&>(m_renderer); }
+    const RenderBoxModelObject& renderer() const { return const_cast<const RenderBoxModelObject&>(m_renderer); }
     bool isHorizontal() const { return m_isHorizontal; }
 
     const InlineIterator::InlineBox m_inlineBox;

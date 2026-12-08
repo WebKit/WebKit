@@ -37,7 +37,7 @@ namespace Paint {
 // Paints a frameset: its frames in grid order and the borders between them.
 class FrameSetPainter {
 public:
-    static void paint(RenderFrameSet&, PaintInfo&, const LayoutPoint& paintOffset);
+    static void paint(const RenderFrameSet&, PaintInfo&, const LayoutPoint& paintOffset);
 
 private:
     static void paintRowBorder(const RenderFrameSet&, const PaintInfo&, const IntRect&);

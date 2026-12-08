@@ -44,19 +44,19 @@ namespace Paint {
 
 class BoxDecorationPainter {
 public:
-    BoxDecorationPainter(RenderBox&, PaintInfo&, const LayoutPoint& paintOffset);
+    BoxDecorationPainter(const RenderBox&, PaintInfo&, const LayoutPoint& paintOffset);
 
     void paintBoxDecorations();
 
 private:
-    void paintTableDecorations(RenderTable&);
-    void paintTableCellDecorations(RenderTableCell&);
-    void paintViewBackground(RenderView&);
+    void paintTableDecorations(const RenderTable&);
+    void paintTableCellDecorations(const RenderTableCell&);
+    void paintViewBackground(const RenderView&);
 
     BleedAvoidance determineBleedAvoidance() const;
     bool backgroundHasOpaqueTopLayer() const;
 
-    const CheckedRef<RenderBox> m_renderer;
+    const CheckedRef<const RenderBox> m_renderer;
     PaintInfo& m_paintInfo;
     const LayoutPoint m_paintOffset;
 };

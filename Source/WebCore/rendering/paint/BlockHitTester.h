@@ -44,27 +44,27 @@ namespace Paint {
 // PaintOrderIterator when the subtree can be iterated, using a BlockHitTester instance for the walk.
 class BlockHitTester {
 public:
-    static bool hitTest(RenderBlock&, const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction);
+    static bool hitTest(const RenderBlock&, const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction);
 
     // Hit tests the block's scrollbars and scroll corner.
-    static bool isPointInOverflowControl(RenderBlock&, HitTestResult&, const LayoutPoint& locationInContainer, const LayoutPoint& accumulatedOffset);
+    static bool isPointInOverflowControl(const RenderBlock&, HitTestResult&, const LayoutPoint& locationInContainer, const LayoutPoint& accumulatedOffset);
 
 private:
-    BlockHitTester(RenderBlock&, const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction);
+    BlockHitTester(const RenderBlock&, const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction);
 
     bool hitTestSubtree();
 
-    static bool hitTestBlockOrSubtree(RenderBlock&, const HitTestRequest&, HitTestResult&, const HitTestLocation&, const LayoutPoint& accumulatedOffset, HitTestAction);
+    static bool hitTestBlockOrSubtree(const RenderBlock&, const HitTestRequest&, HitTestResult&, const HitTestLocation&, const LayoutPoint& accumulatedOffset, HitTestAction);
 
-    static bool hitTestBlock(RenderBlock&, const HitTestRequest&, HitTestResult&, const HitTestLocation&, const LayoutPoint& accumulatedOffset, HitTestAction);
-    static bool hitTestChildren(RenderBlock&, const HitTestRequest&, HitTestResult&, const HitTestLocation&, const LayoutPoint& adjustedLocation, HitTestAction);
-    static bool hitTestContents(RenderBlock&, const HitTestRequest&, HitTestResult&, const HitTestLocation&, const LayoutPoint& scrolledOffset, HitTestAction);
-    static bool hitTestInlineChildren(RenderBlock&, const HitTestRequest&, HitTestResult&, const HitTestLocation&, const LayoutPoint& scrolledOffset, HitTestAction);
+    static bool hitTestBlock(const RenderBlock&, const HitTestRequest&, HitTestResult&, const HitTestLocation&, const LayoutPoint& accumulatedOffset, HitTestAction);
+    static bool hitTestChildren(const RenderBlock&, const HitTestRequest&, HitTestResult&, const HitTestLocation&, const LayoutPoint& adjustedLocation, HitTestAction);
+    static bool hitTestContents(const RenderBlock&, const HitTestRequest&, HitTestResult&, const HitTestLocation&, const LayoutPoint& scrolledOffset, HitTestAction);
+    static bool hitTestInlineChildren(const RenderBlock&, const HitTestRequest&, HitTestResult&, const HitTestLocation&, const LayoutPoint& scrolledOffset, HitTestAction);
 
     enum class HitTestBlockType : bool { Block, StackingContainer };
-    static bool hitTestChild(RenderBlock&, RenderBox& child, const HitTestRequest&, HitTestResult&, const HitTestLocation&, const LayoutPoint& childPoint, HitTestAction, HitTestBlockType);
-    static bool hitTestFloat(RenderBlock&, RenderBox& floatBox, const HitTestRequest&, HitTestResult&, const HitTestLocation&, const LayoutPoint& floatBoxLocation);
-    static bool hitTestExcludedChildrenInBorder(RenderBlock&, const HitTestRequest&, HitTestResult&, const HitTestLocation&, const LayoutPoint& adjustedLocation, HitTestAction);
+    static bool hitTestChild(const RenderBlock&, const RenderBox& child, const HitTestRequest&, HitTestResult&, const HitTestLocation&, const LayoutPoint& childPoint, HitTestAction, HitTestBlockType);
+    static bool hitTestFloat(const RenderBlock&, const RenderBox& floatBox, const HitTestRequest&, HitTestResult&, const HitTestLocation&, const LayoutPoint& floatBoxLocation);
+    static bool hitTestExcludedChildrenInBorder(const RenderBlock&, const HitTestRequest&, HitTestResult&, const HitTestLocation&, const LayoutPoint& adjustedLocation, HitTestAction);
 
     struct Parent {
         HitTestAction action;
@@ -73,8 +73,8 @@ private:
         bool checkChildren;
     };
 
-    bool hitTestLegendAfterItems(RenderBlock& container, HitTestAction, const LayoutPoint& adjustedLocation);
-    bool hitTestOutsideListMarker(RenderBlock&, HitTestAction, const LayoutPoint& adjustedLocation);
+    bool hitTestLegendAfterItems(const RenderBlock& container, HitTestAction, const LayoutPoint& adjustedLocation);
+    bool hitTestOutsideListMarker(const RenderBlock&, HitTestAction, const LayoutPoint& adjustedLocation);
 
     // A stacking container being hit tested, one walk per action.
     struct StackingContainer {
@@ -86,7 +86,7 @@ private:
     void popParent() { m_parentStack.removeLast(); }
     const Parent& parent() const LIFETIME_BOUND { return m_parentStack.last(); }
 
-    const CheckedRef<RenderBlock> m_block;
+    const CheckedRef<const RenderBlock> m_block;
     const HitTestRequest& m_request;
     HitTestResult& m_result;
     const HitTestLocation& m_location;

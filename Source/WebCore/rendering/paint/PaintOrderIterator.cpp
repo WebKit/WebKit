@@ -56,7 +56,7 @@ bool PaintOrderIterator::canIterate(const RenderBlock& block)
     return isIterableBlockType(block);
 }
 
-PaintOrderIterator::PaintOrderIterator(RenderBlock& root, const LayoutPoint& paintOffset, Direction direction, FloatOrder floatOrder)
+PaintOrderIterator::PaintOrderIterator(const RenderBlock& root, const LayoutPoint& paintOffset, Direction direction, FloatOrder floatOrder)
     : m_direction(direction)
     , m_floatOrder(floatOrder)
 {
@@ -72,14 +72,14 @@ LayoutPoint PaintOrderIterator::scrolledOffset() const
     return offset;
 }
 
-RenderBlock* PaintOrderIterator::enclosingBlock() const
+const RenderBlock* PaintOrderIterator::enclosingBlock() const
 {
     if (m_parentStack.size() < 2)
         return nullptr;
     return m_parentStack[m_parentStack.size() - 2].block.ptr();
 }
 
-RenderBox& PaintOrderIterator::child() const
+const RenderBox& PaintOrderIterator::child() const
 {
     ASSERT(event() == Event::Child);
     return *parent().child;
@@ -132,12 +132,12 @@ void PaintOrderIterator::beginContents()
     advanceToChild(firstChild(block));
 }
 
-RenderBox* PaintOrderIterator::firstChild(const RenderBlock& block) const
+const RenderBox* PaintOrderIterator::firstChild(const RenderBlock& block) const
 {
     return m_direction == Direction::Forward ? block.firstChildBox() : block.lastChildBox();
 }
 
-RenderBox* PaintOrderIterator::nextChild(const RenderBox& child) const
+const RenderBox* PaintOrderIterator::nextChild(const RenderBox& child) const
 {
     return m_direction == Direction::Forward ? child.nextSiblingBox() : child.previousSiblingBox();
 }
@@ -149,7 +149,7 @@ bool PaintOrderIterator::isInCurrentPass(const RenderBox& child) const
     return child.isFloating() == parent().isFloatsPass;
 }
 
-void PaintOrderIterator::advanceToChild(CheckedPtr<RenderBox> candidate)
+void PaintOrderIterator::advanceToChild(CheckedPtr<const RenderBox> candidate)
 {
     for (CheckedPtr child = WTF::move(candidate); child; child = nextChild(*child)) {
         if (child->hasSelfPaintingLayer())
@@ -186,7 +186,7 @@ static size_t gridOrFlexItemCount(const RenderBlock& container)
     return downcast<RenderFlexibleBox>(container).flexLayout().flexItems().size();
 }
 
-static RenderBox* gridOrFlexItemAt(const RenderBlock& container, size_t index)
+static const RenderBox* gridOrFlexItemAt(const RenderBlock& container, size_t index)
 {
     if (CheckedPtr grid = dynamicDowncast<RenderGrid>(container))
         return &grid->currentGrid().orderIterator().gridItems()[index];
@@ -209,7 +209,7 @@ void PaintOrderIterator::advanceToGridOrFlexItem()
     parent().event = lastSelfEvent();
 }
 
-void PaintOrderIterator::visitChild(RenderBox& child)
+void PaintOrderIterator::visitChild(const RenderBox& child)
 {
     parent().child = &child;
 

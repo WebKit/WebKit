@@ -60,7 +60,7 @@
 
 namespace WebCore {
 namespace Paint {
-BoxDecorationPainter::BoxDecorationPainter(RenderBox& renderer, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
+BoxDecorationPainter::BoxDecorationPainter(const RenderBox& renderer, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
     : m_renderer(renderer)
     , m_paintInfo(paintInfo)
     , m_paintOffset(paintOffset)
@@ -207,7 +207,7 @@ void BoxDecorationPainter::paintBoxDecorations()
         m_paintInfo.context().endTransparencyLayer();
 }
 
-void BoxDecorationPainter::paintTableDecorations(RenderTable& table)
+void BoxDecorationPainter::paintTableDecorations(const RenderTable& table)
 {
     LayoutRect rect(m_paintOffset, table.borderBoxSize());
     m_renderer->adjustBorderBoxRectForPainting(rect);
@@ -239,7 +239,7 @@ void BoxDecorationPainter::paintTableDecorations(RenderTable& table)
         m_paintInfo.context().endTransparencyLayer();
 }
 
-void BoxDecorationPainter::paintTableCellDecorations(RenderTableCell& cell)
+void BoxDecorationPainter::paintTableCellDecorations(const RenderTableCell& cell)
 {
     if (cell.isHiddenEmptyCell())
         return;
@@ -295,7 +295,7 @@ static inline bool rendererObscuresBackground(const RenderElement& rootElement)
     return true;
 }
 
-void BoxDecorationPainter::paintViewBackground(RenderView& view)
+void BoxDecorationPainter::paintViewBackground(const RenderView& view)
 {
     // Check to see if we are enclosed by a layer that requires complex painting rules. If so, we cannot blit
     // when scrolling, and we need to use slow repaints. Examples of layers that require this are transparent layers,

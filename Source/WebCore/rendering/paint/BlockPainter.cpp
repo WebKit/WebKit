@@ -144,7 +144,7 @@ void BlockPainter::paintOverflowControls(const RenderBlock& block, const PaintIn
     }
 }
 
-BlockPainter::BlockPainter(RenderBlock& root, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
+BlockPainter::BlockPainter(const RenderBlock& root, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
     : m_root(root)
     , m_paintInfo(paintInfo)
     , m_paintOffset(paintOffset)
@@ -174,7 +174,7 @@ void BlockPainter::popParent()
 // A stacking container is painted one phase per walk.
 static constexpr std::array stackingContainerPhases { PaintPhase::BlockBackground, PaintPhase::ChildBlockBackgrounds, PaintPhase::Float, PaintPhase::Foreground, PaintPhase::Outline };
 
-bool BlockPainter::beginStackingContainer(RenderBlock& block, const RenderBlock& enclosingBlock, const LayoutPoint& paintOffset, size_t depth)
+bool BlockPainter::beginStackingContainer(const RenderBlock& block, const RenderBlock& enclosingBlock, const LayoutPoint& paintOffset, size_t depth)
 {
     ASSERT(!block.hasSelfPaintingLayer());
 
@@ -348,7 +348,7 @@ void BlockPainter::paintSubtree()
     ASSERT(m_stackingContainerStack.isEmpty());
 }
 
-void BlockPainter::paint(RenderBlock& block, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
+void BlockPainter::paint(const RenderBlock& block, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
 {
     if (CheckedPtr view = dynamicDowncast<RenderView>(block)) {
         paintView(*view, paintInfo, paintOffset);
@@ -374,7 +374,7 @@ void BlockPainter::paint(RenderBlock& block, PaintInfo& paintInfo, const LayoutP
     paintOverflowControls(block, paintInfo, paintInfo.phase, adjustedPaintOffset);
 }
 
-void BlockPainter::paintView(RenderView& view, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
+void BlockPainter::paintView(const RenderView& view, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
 {
     // If we ever require layout but receive a paint anyway, something has gone horribly wrong.
     ASSERT(!view.needsLayout());
@@ -399,7 +399,7 @@ PaintInfo BlockPainter::paintInfoForBlockChildren(const RenderBlock& block, cons
     return paintInfoForChildren;
 }
 
-void BlockPainter::paintContents(RenderBlock& block, PaintInfo& paintInfo, const LayoutPoint& scrolledOffset)
+void BlockPainter::paintContents(const RenderBlock& block, PaintInfo& paintInfo, const LayoutPoint& scrolledOffset)
 {
     ASSERT(!isSkippedContentRoot(block));
 
@@ -411,7 +411,7 @@ void BlockPainter::paintContents(RenderBlock& block, PaintInfo& paintInfo, const
     }
 }
 
-void BlockPainter::paintChildren(RenderBlock& block, PaintInfo& paintInfo, const LayoutPoint& scrolledOffset, PaintInfo& paintInfoForChild)
+void BlockPainter::paintChildren(const RenderBlock& block, PaintInfo& paintInfo, const LayoutPoint& scrolledOffset, PaintInfo& paintInfoForChild)
 {
     ASSERT(!isSkippedContentRoot(block));
 
@@ -451,7 +451,7 @@ void BlockPainter::paintChildren(RenderBlock& block, PaintInfo& paintInfo, const
     }
 }
 
-void BlockPainter::paintChild(RenderBlock& block, PaintInfo& paintInfo, const LayoutPoint& scrolledOffset, RenderBox& child, PaintInfo& paintInfoForChild, PaintBlockType paintType)
+void BlockPainter::paintChild(const RenderBlock& block, PaintInfo& paintInfo, const LayoutPoint& scrolledOffset, const RenderBox& child, PaintInfo& paintInfoForChild, PaintBlockType paintType)
 {
     ASSERT(!isSkippedContentRoot(block));
 
@@ -471,7 +471,7 @@ void BlockPainter::paintChild(RenderBlock& block, PaintInfo& paintInfo, const La
     }
 }
 
-void BlockPainter::paintCarets(RenderBlock& block, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
+void BlockPainter::paintCarets(const RenderBlock& block, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
 {
     if (paintInfo.phase == PaintPhase::Foreground) {
         paintCaret(block, paintInfo, paintOffset, CursorCaret);
@@ -479,9 +479,9 @@ void BlockPainter::paintCarets(RenderBlock& block, PaintInfo& paintInfo, const L
     }
 }
 
-void BlockPainter::paintCaret(RenderBlock& block, PaintInfo& paintInfo, const LayoutPoint& paintOffset, CaretType type)
+void BlockPainter::paintCaret(const RenderBlock& block, PaintInfo& paintInfo, const LayoutPoint& paintOffset, CaretType type)
 {
-    auto shouldPaintCaret = [&](RenderBlock* caretPainter, bool isContentEditable) {
+    auto shouldPaintCaret = [&](const RenderBlock* caretPainter, bool isContentEditable) {
         if (caretPainter != &block)
             return false;
 
@@ -539,7 +539,7 @@ static void paintDebugBoxShadowIfApplicable(const RenderBlock& block, GraphicsCo
     context.fillRect(shadowRect, Color::black);
 }
 
-void BlockPainter::paintContentsAndDecorations(RenderBlock& block, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
+void BlockPainter::paintContentsAndDecorations(const RenderBlock& block, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
 {
     bool paintsFormControlParts = FormControlPainter::paintsPartsAroundBlock(block);
     if (paintsFormControlParts && !FormControlPainter::paintBeforeBlock(block, paintInfo, paintOffset))
@@ -565,7 +565,7 @@ LayoutPoint BlockPainter::scrolledPaintOffset(const RenderBlock& block, const La
 }
 
 // The outside marker of a list item is excluded from its normal flow. It paints as a stacking container before the list item's own painting.
-static void paintOutsideListMarker(RenderBlock& block, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
+static void paintOutsideListMarker(const RenderBlock& block, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
 {
     CheckedPtr listItem = dynamicDowncast<RenderListItem>(block);
     CheckedPtr marker = listItem ? listItem->outsideMarker() : nullptr;
@@ -574,7 +574,7 @@ static void paintOutsideListMarker(RenderBlock& block, PaintInfo& paintInfo, con
     Paint::paintAsStackingContainer(*marker, paintInfo, listItem->blockStartRelativeToPhysicalForChild(*marker, paintOffset));
 }
 
-BlockPainter::ContentsAction BlockPainter::paintBeforeContents(RenderBlock& block, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
+BlockPainter::ContentsAction BlockPainter::paintBeforeContents(const RenderBlock& block, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
 {
     paintOutsideListMarker(block, paintInfo, paintOffset);
 
@@ -696,7 +696,7 @@ BlockPainter::ContentsAction BlockPainter::paintBeforeContents(RenderBlock& bloc
     return ContentsAction::Paint;
 }
 
-void BlockPainter::paintAfterContents(RenderBlock& block, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
+void BlockPainter::paintAfterContents(const RenderBlock& block, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
 {
     PaintPhase paintPhase = paintInfo.phase;
     auto shouldPaintContent = !isSkippedContentRoot(block);
@@ -719,7 +719,7 @@ void BlockPainter::paintAfterContents(RenderBlock& block, PaintInfo& paintInfo, 
         paintCarets(block, paintInfo, paintOffset);
 }
 
-void BlockPainter::paintExcludedChildrenInBorder(RenderBlock& block, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
+void BlockPainter::paintExcludedChildrenInBorder(const RenderBlock& block, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
 {
     if (!block.isFieldset())
         return;
@@ -732,7 +732,7 @@ void BlockPainter::paintExcludedChildrenInBorder(RenderBlock& block, PaintInfo& 
     Paint::paintAsStackingContainer(*box, paintInfo, childPoint);
 }
 
-void BlockPainter::paintColumnRules(RenderBlock& block, PaintInfo& paintInfo, const LayoutPoint& scrolledOffset)
+void BlockPainter::paintColumnRules(const RenderBlock& block, PaintInfo& paintInfo, const LayoutPoint& scrolledOffset)
 {
     CheckedPtr blockFlow = dynamicDowncast<RenderBlockFlow>(block);
     if (!blockFlow || !blockFlow->multiColumnFlow() || paintInfo.context().paintingDisabled())
@@ -745,7 +745,7 @@ void BlockPainter::paintColumnRules(RenderBlock& block, PaintInfo& paintInfo, co
     }
 }
 
-void BlockPainter::paintFloat(PaintInfo& paintInfo, RenderBox& floatBox, const LayoutPoint& floatBoxLocation)
+void BlockPainter::paintFloat(PaintInfo& paintInfo, const RenderBox& floatBox, const LayoutPoint& floatBoxLocation)
 {
     ASSERT(floatBox.isFloating() && !floatBox.hasSelfPaintingLayer());
 
@@ -794,12 +794,12 @@ void BlockPainter::paintFloat(PaintInfo& paintInfo, RenderBox& floatBox, const L
     Paint::paint(floatBox, paintInfoForFloat, floatBoxLocation);
 }
 
-void BlockPainter::paintInlineChildren(RenderBlock& block, PaintInfo& paintInfo, const LayoutPoint& scrolledOffset)
+void BlockPainter::paintInlineChildren(const RenderBlock& block, PaintInfo& paintInfo, const LayoutPoint& scrolledOffset)
 {
     ASSERT(block.childrenInline());
 
     if (CheckedPtr svgText = dynamicDowncast<RenderSVGText>(block)) {
-        svgText->paintInlineChildren(paintInfo, scrolledOffset);
+        protect(mutableSVGRenderer(*svgText))->paintInlineChildren(paintInfo, scrolledOffset);
         return;
     }
 
@@ -826,7 +826,7 @@ void BlockPainter::paintInlineChildren(RenderBlock& block, PaintInfo& paintInfo,
     }
 }
 
-void BlockPainter::paintBlockLevelContentInInline(RenderBlock& block, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
+void BlockPainter::paintBlockLevelContentInInline(const RenderBlock& block, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
 {
     ASSERT(block.childrenInline());
 
@@ -841,7 +841,7 @@ void BlockPainter::paintBlockLevelContentInInline(RenderBlock& block, PaintInfo&
     }
 }
 
-void BlockPainter::paintFloatsAndBlockLevelContentInInline(RenderBlock& block, PaintInfo& paintInfo, const LayoutPoint& scrolledOffset, const LayoutIntegration::LineLayout& inlineLayout)
+void BlockPainter::paintFloatsAndBlockLevelContentInInline(const RenderBlock& block, PaintInfo& paintInfo, const LayoutPoint& scrolledOffset, const LayoutIntegration::LineLayout& inlineLayout)
 {
     ASSERT(paintInfo.phase == PaintPhase::Float);
 

@@ -46,7 +46,7 @@
 namespace WebCore {
 namespace Paint {
 
-bool FormControlHitTester::hitTestListBox(RenderListBox& listBox, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction hitTestAction)
+bool FormControlHitTester::hitTestListBox(const RenderListBox& listBox, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction hitTestAction)
 {
     if (!BlockHitTester::hitTest(listBox, request, result, locationInContainer, accumulatedOffset, hitTestAction))
         return false;
@@ -70,7 +70,7 @@ bool FormControlHitTester::hitTestListBox(RenderListBox& listBox, const HitTestR
     return true;
 }
 
-bool FormControlHitTester::hitTestTextControlMultiLine(RenderTextControlMultiLine& textControl, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction hitTestAction)
+bool FormControlHitTester::hitTestTextControlMultiLine(const RenderTextControlMultiLine& textControl, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction hitTestAction)
 {
     if (!BlockHitTester::hitTest(textControl, request, result, locationInContainer, accumulatedOffset, hitTestAction))
         return false;
@@ -85,7 +85,7 @@ bool FormControlHitTester::hitTestTextControlMultiLine(RenderTextControlMultiLin
     return true;
 }
 
-bool FormControlHitTester::hitTestTextControlSingleLine(RenderTextControlSingleLine& textControl, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction hitTestAction)
+bool FormControlHitTester::hitTestTextControlSingleLine(const RenderTextControlSingleLine& textControl, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction hitTestAction)
 {
     if (!BlockHitTester::hitTest(textControl, request, result, locationInContainer, accumulatedOffset, hitTestAction))
         return false;
@@ -108,7 +108,7 @@ bool FormControlHitTester::hitTestTextControlSingleLine(RenderTextControlSingleL
     return true;
 }
 
-bool FormControlHitTester::isPointInListBoxScrollbar(RenderListBox& listBox, HitTestResult& result, const LayoutPoint& locationInContainer, const LayoutPoint& accumulatedOffset)
+bool FormControlHitTester::isPointInListBoxScrollbar(const RenderListBox& listBox, HitTestResult& result, const LayoutPoint& locationInContainer, const LayoutPoint& accumulatedOffset)
 {
     RefPtr activeScrollbar = listBox.verticalScrollbar();
     if (!activeScrollbar)

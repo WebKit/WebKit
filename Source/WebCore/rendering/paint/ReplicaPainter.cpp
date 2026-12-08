@@ -36,7 +36,7 @@
 namespace WebCore {
 namespace Paint {
 
-void ReplicaPainter::paint(RenderReplica& replica, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
+void ReplicaPainter::paint(const RenderReplica& replica, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
 {
     if (paintInfo.phase != PaintPhase::Foreground && paintInfo.phase != PaintPhase::Mask)
         return;

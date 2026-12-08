@@ -41,7 +41,7 @@ namespace Paint {
 
 class MaskPainter {
 public:
-    MaskPainter(RenderBox&, PaintInfo&, const LayoutPoint& paintOffset);
+    MaskPainter(const RenderBox&, PaintInfo&, const LayoutPoint& paintOffset);
 
     void paintMask();
     void paintClippingMask();
@@ -49,7 +49,7 @@ public:
 private:
     void paintMaskImages(const LayoutRect&);
 
-    const CheckedRef<RenderBox> m_renderer;
+    const CheckedRef<const RenderBox> m_renderer;
     PaintInfo& m_paintInfo;
     const LayoutPoint m_paintOffset;
 };

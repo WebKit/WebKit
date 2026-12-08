@@ -50,7 +50,7 @@
 namespace WebCore {
 namespace Paint {
 
-bool BoxHitTester::hitTest(RenderBox& box, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction action)
+bool BoxHitTester::hitTest(const RenderBox& box, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction action)
 {
     ASSERT(!is<RenderBlock>(box));
 

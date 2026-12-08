@@ -49,21 +49,21 @@ namespace Paint {
 // when the subtree can be iterated, using a BlockPainter instance for the walk.
 class BlockPainter {
 public:
-    static void paint(RenderBlock&, PaintInfo&, const LayoutPoint& paintOffset);
+    static void paint(const RenderBlock&, PaintInfo&, const LayoutPoint& paintOffset);
 
     enum class ContentsAction : uint8_t { Paint, Skip, Stop };
     // The block's parts of a phase before and after its contents.
-    static ContentsAction paintBeforeContents(RenderBlock&, PaintInfo&, const LayoutPoint& paintOffset);
-    static void paintAfterContents(RenderBlock&, PaintInfo&, const LayoutPoint& paintOffset);
+    static ContentsAction paintBeforeContents(const RenderBlock&, PaintInfo&, const LayoutPoint& paintOffset);
+    static void paintAfterContents(const RenderBlock&, PaintInfo&, const LayoutPoint& paintOffset);
 
-    static void paintInlineChildren(RenderBlock&, PaintInfo&, const LayoutPoint& scrolledOffset);
-    static void paintChildren(RenderBlock&, PaintInfo&, const LayoutPoint& scrolledOffset, PaintInfo& paintInfoForChildren);
+    static void paintInlineChildren(const RenderBlock&, PaintInfo&, const LayoutPoint& scrolledOffset);
+    static void paintChildren(const RenderBlock&, PaintInfo&, const LayoutPoint& scrolledOffset, PaintInfo& paintInfoForChildren);
 
     enum class PaintBlockType : bool { Block, StackingContainer };
-    static void paintChild(RenderBlock&, PaintInfo&, const LayoutPoint& scrolledOffset, RenderBox&, PaintInfo& paintInfoForChild, PaintBlockType = PaintBlockType::Block);
-    static void paintFloat(PaintInfo&, RenderBox&, const LayoutPoint& floatBoxLocation);
+    static void paintChild(const RenderBlock&, PaintInfo&, const LayoutPoint& scrolledOffset, const RenderBox&, PaintInfo& paintInfoForChild, PaintBlockType = PaintBlockType::Block);
+    static void paintFloat(PaintInfo&, const RenderBox&, const LayoutPoint& floatBoxLocation);
 
-    static void paintBlockLevelContentInInline(RenderBlock&, PaintInfo&, const LayoutPoint& paintOffset);
+    static void paintBlockLevelContentInInline(const RenderBlock&, PaintInfo&, const LayoutPoint& paintOffset);
 
     static PaintInfo paintInfoForBlockChildren(const RenderBlock&, const PaintInfo&);
     static void adjustPaintInfoForBlockChildren(const RenderBlock&, PaintInfo&);
@@ -76,27 +76,27 @@ public:
     static void paintOverflowControls(const RenderBlock&, const PaintInfo&, PaintPhase, const LayoutPoint& adjustedPaintOffset);
 
 private:
-    BlockPainter(RenderBlock& root, PaintInfo&, const LayoutPoint& paintOffset);
+    BlockPainter(const RenderBlock& root, PaintInfo&, const LayoutPoint& paintOffset);
 
     void paintSubtree();
 
     // Paints the block's part of the current phase: before contents, contents, after contents.
-    static void paintContentsAndDecorations(RenderBlock&, PaintInfo&, const LayoutPoint& paintOffset);
+    static void paintContentsAndDecorations(const RenderBlock&, PaintInfo&, const LayoutPoint& paintOffset);
 
-    static void paintView(RenderView&, PaintInfo&, const LayoutPoint& paintOffset);
+    static void paintView(const RenderView&, PaintInfo&, const LayoutPoint& paintOffset);
 
     static LayoutPoint scrolledPaintOffset(const RenderBlock&, const LayoutPoint& paintOffset);
-    static void paintContents(RenderBlock&, PaintInfo&, const LayoutPoint& scrolledOffset);
-    static void paintFloatsAndBlockLevelContentInInline(RenderBlock&, PaintInfo&, const LayoutPoint& scrolledOffset, const LayoutIntegration::LineLayout&);
-    static void paintColumnRules(RenderBlock&, PaintInfo&, const LayoutPoint& scrolledOffset);
-    static void paintExcludedChildrenInBorder(RenderBlock&, PaintInfo&, const LayoutPoint& paintOffset);
-    static void paintCarets(RenderBlock&, PaintInfo&, const LayoutPoint& paintOffset);
-    static void paintCaret(RenderBlock&, PaintInfo&, const LayoutPoint& paintOffset, CaretType);
+    static void paintContents(const RenderBlock&, PaintInfo&, const LayoutPoint& scrolledOffset);
+    static void paintFloatsAndBlockLevelContentInInline(const RenderBlock&, PaintInfo&, const LayoutPoint& scrolledOffset, const LayoutIntegration::LineLayout&);
+    static void paintColumnRules(const RenderBlock&, PaintInfo&, const LayoutPoint& scrolledOffset);
+    static void paintExcludedChildrenInBorder(const RenderBlock&, PaintInfo&, const LayoutPoint& paintOffset);
+    static void paintCarets(const RenderBlock&, PaintInfo&, const LayoutPoint& paintOffset);
+    static void paintCaret(const RenderBlock&, PaintInfo&, const LayoutPoint& paintOffset, CaretType);
 
     // The parts of the paint info that adjustPaintInfoForBlockChildren() changes.
     struct PaintInfoState {
         PaintPhase phase;
-        CheckedPtr<RenderObject> subtreePaintRoot;
+        CheckedPtr<const RenderObject> subtreePaintRoot;
         OptionSet<PaintBehavior> paintBehavior;
     };
     struct Parent {
@@ -121,10 +121,10 @@ private:
         std::optional<uint8_t> phaseIndex;
         bool savedContext { false };
     };
-    bool beginStackingContainer(RenderBlock&, const RenderBlock& enclosingBlock, const LayoutPoint& paintOffset, size_t depth);
+    bool beginStackingContainer(const RenderBlock&, const RenderBlock& enclosingBlock, const LayoutPoint& paintOffset, size_t depth);
     void endStackingContainer();
 
-    const CheckedRef<RenderBlock> m_root;
+    const CheckedRef<const RenderBlock> m_root;
     PaintInfo& m_paintInfo;
     const LayoutPoint m_paintOffset;
     Vector<Parent, 16> m_parentStack;

@@ -46,7 +46,7 @@
 namespace WebCore {
 namespace Paint {
 
-MaskPainter::MaskPainter(RenderBox& renderer, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
+MaskPainter::MaskPainter(const RenderBox& renderer, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
     : m_renderer(renderer)
     , m_paintInfo(paintInfo)
     , m_paintOffset(paintOffset)

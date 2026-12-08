@@ -36,7 +36,7 @@ namespace Paint {
 // Paints a reflection by painting the reflected layer again.
 class ReplicaPainter {
 public:
-    static void paint(RenderReplica&, PaintInfo&, const LayoutPoint& paintOffset);
+    static void paint(const RenderReplica&, PaintInfo&, const LayoutPoint& paintOffset);
 };
 
 } // namespace Paint

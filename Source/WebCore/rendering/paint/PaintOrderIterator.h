@@ -75,17 +75,17 @@ public:
     static bool canIterate(const RenderBlock&);
 
     // The paint offset is the one RenderBlock::paint() receives, before adding the block's location.
-    PaintOrderIterator(RenderBlock& root, const LayoutPoint& paintOffset, Direction = Direction::Forward, FloatOrder = FloatOrder::TreeOrder);
+    PaintOrderIterator(const RenderBlock& root, const LayoutPoint& paintOffset, Direction = Direction::Forward, FloatOrder = FloatOrder::TreeOrder);
 
     bool atEnd() const { return m_parentStack.isEmpty(); }
     Event event() const { return parent().event; }
 
     // The current block and its paint offset (including its location).
-    RenderBlock& block() const { return parent().block; }
+    const RenderBlock& block() const { return parent().block; }
     LayoutPoint paintOffset() const { return parent().paintOffset; }
     LayoutPoint scrolledOffset() const;
     // The block whose contents the current block is part of, or null for the root.
-    RenderBlock* enclosingBlock() const;
+    const RenderBlock* enclosingBlock() const;
 
     bool isStackingContainer() const { return parent().isStackingContainer; }
     // From the LeaveBlock of a stacking container: continue with its EnterBlock instead of leaving it, to walk it again.
@@ -93,12 +93,12 @@ public:
 
     // The entered blocks, from the root (0) to the current one (depth() - 1).
     size_t depth() const { return m_parentStack.size(); }
-    RenderBlock& blockAt(size_t index) const { return m_parentStack[index].block; }
+    const RenderBlock& blockAt(size_t index) const { return m_parentStack[index].block; }
     LayoutPoint paintOffsetAt(size_t index) const { return m_parentStack[index].paintOffset; }
     bool isStackingContainerAt(size_t index) const { return m_parentStack[index].isStackingContainer; }
 
     // For Event::Child, the child to paint and the offset to paint it at (before adding its location).
-    RenderBox& child() const;
+    const RenderBox& child() const;
     LayoutPoint childPaintOffset() const;
 
     PaintOrderIterator& traverseNext();
@@ -114,9 +114,9 @@ private:
     enum class Skip : uint8_t { None, Block, Contents, ToLeave, Reenter };
 
     struct Parent {
-        CheckedRef<RenderBlock> block;
+        CheckedRef<const RenderBlock> block;
         LayoutPoint paintOffset;
-        CheckedPtr<RenderBox> child { };
+        CheckedPtr<const RenderBox> child { };
         Event event { Event::EnterBlock };
         Skip skip { Skip::None };
         // With FloatOrder::AfterOtherChildren, the children are walked twice: once for the floats, once for the rest.
@@ -132,15 +132,15 @@ private:
 
     Event firstSelfEvent() const { return m_direction == Direction::Forward ? Event::BeforeContents : Event::AfterContents; }
     Event lastSelfEvent() const { return m_direction == Direction::Forward ? Event::AfterContents : Event::BeforeContents; }
-    RenderBox* firstChild(const RenderBlock&) const;
-    RenderBox* nextChild(const RenderBox&) const;
+    const RenderBox* firstChild(const RenderBlock&) const;
+    const RenderBox* nextChild(const RenderBox&) const;
     bool isInCurrentPass(const RenderBox&) const;
 
     void beginContents();
-    void advanceToChild(CheckedPtr<RenderBox> candidate);
+    void advanceToChild(CheckedPtr<const RenderBox> candidate);
     void advanceToGridOrFlexItem();
     // Enters the child as a parent, or reports it as an opaque Event::Child item.
-    void visitChild(RenderBox&);
+    void visitChild(const RenderBox&);
     void continueAfterChild();
     void popParent();
 

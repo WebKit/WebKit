@@ -77,7 +77,7 @@ inline static bool contentContainsReplacedElement(const Vector<WeakPtr<RenderedD
     return false;
 }
 
-void ReplacedPainter::paint(RenderReplaced& replaced, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
+void ReplacedPainter::paint(const RenderReplaced& replaced, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
 {
     if (CheckedPtr embeddedObject = dynamicDowncast<RenderEmbeddedObject>(replaced)) {
         paintEmbeddedObject(*embeddedObject, paintInfo, paintOffset);
@@ -92,7 +92,7 @@ void ReplacedPainter::paint(RenderReplaced& replaced, PaintInfo& paintInfo, cons
         image->paintAreaElementFocusRing(paintInfo, paintOffset);
 }
 
-void ReplacedPainter::paintEmbeddedObject(RenderEmbeddedObject& embeddedObject, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
+void ReplacedPainter::paintEmbeddedObject(const RenderEmbeddedObject& embeddedObject, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
 {
     // The relevant repainted object heuristic is not tuned for plugin documents.
     bool countsTowardsRelevantObjects = !embeddedObject.document().isPluginDocument() && paintInfo.phase == PaintPhase::Foreground;
@@ -110,7 +110,7 @@ void ReplacedPainter::paintEmbeddedObject(RenderEmbeddedObject& embeddedObject, 
     paintWidget(embeddedObject, paintInfo, paintOffset);
 }
 
-void ReplacedPainter::paintBox(RenderReplaced& replaced, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
+void ReplacedPainter::paintBox(const RenderReplaced& replaced, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
 {
     // The outline phases only paint this renderer's own outline (see below), so skip shouldPaint()
     // and the document marker lookups when its style has none.
@@ -249,7 +249,7 @@ void ReplacedPainter::paintBox(RenderReplaced& replaced, PaintInfo& paintInfo, c
     }
 }
 
-void ReplacedPainter::paintWidget(RenderWidget& widget, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
+void ReplacedPainter::paintWidget(const RenderWidget& widget, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
 {
     if (!shouldPaint(widget, paintInfo, paintOffset))
         return;
@@ -313,7 +313,7 @@ void ReplacedPainter::paintWidget(RenderWidget& widget, PaintInfo& paintInfo, co
     }
 }
 
-bool ReplacedPainter::shouldPaint(RenderReplaced& replaced, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
+bool ReplacedPainter::shouldPaint(const RenderReplaced& replaced, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
 {
     if ((paintInfo.paintBehavior.contains(PaintBehavior::ExcludeSelection)) && replaced.isSelected())
         return false;

@@ -67,7 +67,7 @@ bool FormControlPainter::paintsPartsAroundBlock(const RenderBlock& block)
     return is<RenderListBox>(block) || is<RenderFileUploadControl>(block);
 }
 
-bool FormControlPainter::paintBeforeBlock(RenderBlock& block, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
+bool FormControlPainter::paintBeforeBlock(const RenderBlock& block, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
 {
     if (block.usedStyle().visibility() != UsedVisibility::Visible)
         return false;
@@ -86,7 +86,7 @@ bool FormControlPainter::paintBeforeBlock(RenderBlock& block, PaintInfo& paintIn
     return true;
 }
 
-void FormControlPainter::paintAfterBlock(RenderBlock& block, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
+void FormControlPainter::paintAfterBlock(const RenderBlock& block, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
 {
     CheckedPtr listBox = dynamicDowncast<RenderListBox>(block);
     if (!listBox)
@@ -114,7 +114,7 @@ void FormControlPainter::paintAfterBlock(RenderBlock& block, PaintInfo& paintInf
     }
 }
 
-void FormControlPainter::paintListBoxItems(RenderListBox& listBox, PaintInfo& paintInfo, const LayoutPoint& paintOffset, NOESCAPE const ListBoxItemPainter& paintFunction)
+void FormControlPainter::paintListBoxItems(const RenderListBox& listBox, PaintInfo& paintInfo, const LayoutPoint& paintOffset, NOESCAPE const ListBoxItemPainter& paintFunction)
 {
     int listItemsSize = listBox.numItems();
     int firstVisibleItem = listBox.m_indexOfFirstVisibleItemInsidePaddingBeforeArea.value_or(listBox.indexOffset());
@@ -123,7 +123,7 @@ void FormControlPainter::paintListBoxItems(RenderListBox& listBox, PaintInfo& pa
         paintFunction(paintInfo, paintOffset, i);
 }
 
-void FormControlPainter::paintListBoxItemForeground(RenderListBox& listBox, PaintInfo& paintInfo, const LayoutPoint& paintOffset, int listIndex)
+void FormControlPainter::paintListBoxItemForeground(const RenderListBox& listBox, PaintInfo& paintInfo, const LayoutPoint& paintOffset, int listIndex)
 {
     Ref element = listBox.selectElement();
     const auto& listItems = element->listItems();
@@ -189,7 +189,7 @@ void FormControlPainter::paintListBoxItemForeground(RenderListBox& listBox, Pain
     paintInfo.context().drawBidiText(itemFont, textRun, roundedIntPoint(isHorizontalWritingMode ? r.location() : r.maxXMinYCorner()));
 }
 
-void FormControlPainter::paintListBoxItemBackground(RenderListBox& listBox, PaintInfo& paintInfo, const LayoutPoint& paintOffset, int listIndex)
+void FormControlPainter::paintListBoxItemBackground(const RenderListBox& listBox, PaintInfo& paintInfo, const LayoutPoint& paintOffset, int listIndex)
 {
     Ref element = listBox.selectElement();
     const auto& listItems = element->listItems();
@@ -216,7 +216,7 @@ void FormControlPainter::paintListBoxItemBackground(RenderListBox& listBox, Pain
     paintInfo.context().fillRect(snappedIntRect(itemRect), backColor);
 }
 
-void FormControlPainter::paintListBoxScrollbar(RenderListBox& listBox, PaintInfo& paintInfo, const LayoutPoint& paintOffset, Scrollbar& scrollbar)
+void FormControlPainter::paintListBoxScrollbar(const RenderListBox& listBox, PaintInfo& paintInfo, const LayoutPoint& paintOffset, Scrollbar& scrollbar)
 {
     auto scrollRect = listBox.rectForScrollbar(scrollbar);
     scrollRect.moveBy(paintOffset);
@@ -257,7 +257,7 @@ LayoutSize FormControlPainter::listBoxItemOffsetForAlignment(TextRun textRun, co
     return offset;
 }
 
-void FormControlPainter::paintFileUploadControl(RenderFileUploadControl& control, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
+void FormControlPainter::paintFileUploadControl(const RenderFileUploadControl& control, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
 {
     // Push a clip.
     GraphicsContextStateSaver stateSaver(paintInfo.context(), false);

@@ -67,7 +67,7 @@ static void drawLine(PaintInfo& info, const LayoutUnit& xStart, const LayoutUnit
     info.context().strokePath(line);
 }
 
-void MathMLPainter::paintFraction(RenderMathMLFraction& fraction, PaintInfo& info, const LayoutPoint& paintOffset)
+void MathMLPainter::paintFraction(const RenderMathMLFraction& fraction, PaintInfo& info, const LayoutPoint& paintOffset)
 {
     BlockPainter::paint(fraction, info, paintOffset);
     LayoutUnit thickness = fraction.lineThickness();
@@ -89,7 +89,7 @@ void MathMLPainter::paintFraction(RenderMathMLFraction& fraction, PaintInfo& inf
     info.context().fillRect({ barOrigin, barEnd });
 }
 
-void MathMLPainter::paintMenclose(RenderMathMLMenclose& menclose, PaintInfo& info, const LayoutPoint& paintOffset)
+void MathMLPainter::paintMenclose(const RenderMathMLMenclose& menclose, PaintInfo& info, const LayoutPoint& paintOffset)
 {
     BlockPainter::paint(menclose, info, paintOffset);
 
@@ -230,7 +230,7 @@ void MathMLPainter::paintMenclose(RenderMathMLMenclose& menclose, PaintInfo& inf
     }
 }
 
-void MathMLPainter::paintOperator(RenderMathMLOperator& mathOperator, PaintInfo& info, const LayoutPoint& paintOffset)
+void MathMLPainter::paintOperator(const RenderMathMLOperator& mathOperator, PaintInfo& info, const LayoutPoint& paintOffset)
 {
     paintToken(mathOperator, info, paintOffset);
     if (!mathOperator.useMathOperator())
@@ -242,7 +242,7 @@ void MathMLPainter::paintOperator(RenderMathMLOperator& mathOperator, PaintInfo&
     mathOperator.m_mathOperator.paint(mathOperator.usedStyle(), info, operatorTopLeft, mathOperator.document().deviceScaleFactor());
 }
 
-void MathMLPainter::paintRoot(RenderMathMLRoot& root, PaintInfo& info, const LayoutPoint& paintOffset)
+void MathMLPainter::paintRoot(const RenderMathMLRoot& root, PaintInfo& info, const LayoutPoint& paintOffset)
 {
     BlockPainter::paint(root, info, paintOffset);
 
@@ -279,7 +279,7 @@ void MathMLPainter::paintRoot(RenderMathMLRoot& root, PaintInfo& info, const Lay
     info.context().drawLine(ruleOffsetFrom, ruleOffsetTo);
 }
 
-void MathMLPainter::paintToken(RenderMathMLToken& token, PaintInfo& info, const LayoutPoint& paintOffset)
+void MathMLPainter::paintToken(const RenderMathMLToken& token, PaintInfo& info, const LayoutPoint& paintOffset)
 {
     BlockPainter::paint(token, info, paintOffset);
 

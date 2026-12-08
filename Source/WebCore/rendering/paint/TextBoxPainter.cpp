@@ -83,7 +83,7 @@ static std::optional<bool> emphasisMarkExistsAndIsAbove(const RenderText& render
     if (style.writingMode().isVerticalTypographic())
         isAbove = !emphasisPosition.contains(Style::TextEmphasisPositionValue::Left);
 
-    auto findRubyAnnotation = [&] -> RenderBlockFlow* {
+    auto findRubyAnnotation = [&] -> const RenderBlockFlow* {
         for (auto* baseCandidate = renderer.parent(); baseCandidate; baseCandidate = baseCandidate->parent()) {
             if (!baseCandidate->isInline())
                 return { };

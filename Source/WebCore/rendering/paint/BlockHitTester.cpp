@@ -51,7 +51,7 @@
 namespace WebCore {
 namespace Paint {
 
-BlockHitTester::BlockHitTester(RenderBlock& block, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& location, const LayoutPoint& accumulatedOffset, HitTestAction action)
+BlockHitTester::BlockHitTester(const RenderBlock& block, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& location, const LayoutPoint& accumulatedOffset, HitTestAction action)
     : m_block(block)
     , m_request(request)
     , m_result(result)
@@ -74,7 +74,7 @@ static bool isBackgroundAction(HitTestAction action)
     return action == HitTestAction::BlockBackground || action == HitTestAction::ChildBlockBackground;
 }
 
-bool BlockHitTester::hitTest(RenderBlock& block, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& location, const LayoutPoint& accumulatedOffset, HitTestAction action)
+bool BlockHitTester::hitTest(const RenderBlock& block, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& location, const LayoutPoint& accumulatedOffset, HitTestAction action)
 {
     if (is<RenderFragmentedFlow>(block)) {
         // A fragmented flow has no DOM node. Leave the hit to an ancestor unless a descendant is hit.
@@ -85,14 +85,14 @@ bool BlockHitTester::hitTest(RenderBlock& block, const HitTestRequest& request, 
     return hitTestBlockOrSubtree(block, request, result, location, accumulatedOffset, action);
 }
 
-bool BlockHitTester::hitTestBlockOrSubtree(RenderBlock& block, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& location, const LayoutPoint& accumulatedOffset, HitTestAction action)
+bool BlockHitTester::hitTestBlockOrSubtree(const RenderBlock& block, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& location, const LayoutPoint& accumulatedOffset, HitTestAction action)
 {
     if (PaintOrderIterator::canIterate(block))
         return BlockHitTester { block, request, result, location, accumulatedOffset, action }.hitTestSubtree();
     return hitTestBlock(block, request, result, location, accumulatedOffset, action);
 }
 
-bool BlockHitTester::isPointInOverflowControl(RenderBlock& block, HitTestResult& result, const LayoutPoint& locationInContainer, const LayoutPoint& accumulatedOffset)
+bool BlockHitTester::isPointInOverflowControl(const RenderBlock& block, HitTestResult& result, const LayoutPoint& locationInContainer, const LayoutPoint& accumulatedOffset)
 {
     if (CheckedPtr listBox = dynamicDowncast<RenderListBox>(block))
         return FormControlHitTester::isPointInListBoxScrollbar(*listBox, result, locationInContainer, accumulatedOffset);
@@ -104,7 +104,7 @@ bool BlockHitTester::isPointInOverflowControl(RenderBlock& block, HitTestResult&
     return false;
 }
 
-bool BlockHitTester::hitTestBlock(RenderBlock& block, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& location, const LayoutPoint& accumulatedOffset, HitTestAction action)
+bool BlockHitTester::hitTestBlock(const RenderBlock& block, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& location, const LayoutPoint& accumulatedOffset, HitTestAction action)
 {
     auto adjustedLocation = accumulatedOffset + block.location();
     auto localOffset = toLayoutSize(adjustedLocation);
@@ -150,7 +150,7 @@ bool BlockHitTester::hitTestBlock(RenderBlock& block, const HitTestRequest& requ
     return false;
 }
 
-bool BlockHitTester::hitTestChildren(RenderBlock& block, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& location, const LayoutPoint& adjustedLocation, HitTestAction action)
+bool BlockHitTester::hitTestChildren(const RenderBlock& block, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& location, const LayoutPoint& adjustedLocation, HitTestAction action)
 {
     ASSERT(!isSkippedContentRoot(block));
     // Grids hit test with PaintOrderIterator.
@@ -170,7 +170,7 @@ bool BlockHitTester::hitTestChildren(RenderBlock& block, const HitTestRequest& r
     return false;
 }
 
-bool BlockHitTester::hitTestContents(RenderBlock& block, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& location, const LayoutPoint& scrolledOffset, HitTestAction action)
+bool BlockHitTester::hitTestContents(const RenderBlock& block, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& location, const LayoutPoint& scrolledOffset, HitTestAction action)
 {
     if (block.childrenInline() && !block.isRenderTable()) {
         if (block.style().isSkippedRootOrSkippedContent())
@@ -185,12 +185,12 @@ bool BlockHitTester::hitTestContents(RenderBlock& block, const HitTestRequest& r
     return false;
 }
 
-bool BlockHitTester::hitTestInlineChildren(RenderBlock& block, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& location, const LayoutPoint& scrolledOffset, HitTestAction action)
+bool BlockHitTester::hitTestInlineChildren(const RenderBlock& block, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& location, const LayoutPoint& scrolledOffset, HitTestAction action)
 {
     ASSERT(block.childrenInline());
 
     if (CheckedPtr svgText = dynamicDowncast<RenderSVGText>(block))
-        return svgText->hitTestInlineChildren(request, result, location, scrolledOffset, action);
+        return protect(mutableSVGRenderer(*svgText))->hitTestInlineChildren(request, result, location, scrolledOffset, action);
 
     CheckedPtr blockFlow = dynamicDowncast<RenderBlockFlow>(block);
     CheckedPtr inlineLayout = blockFlow ? blockFlow->inlineLayout() : nullptr;
@@ -212,7 +212,7 @@ bool BlockHitTester::hitTestInlineChildren(RenderBlock& block, const HitTestRequ
     return inlineLayout->hitTest(request, result, location, scrolledOffset, action);
 }
 
-bool BlockHitTester::hitTestChild(RenderBlock& block, RenderBox& child, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& location, const LayoutPoint& childPoint, HitTestAction action, HitTestBlockType hitTestType)
+bool BlockHitTester::hitTestChild(const RenderBlock& block, const RenderBox& child, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& location, const LayoutPoint& childPoint, HitTestAction action, HitTestBlockType hitTestType)
 {
     if (child.hasSelfPaintingLayer())
         return false;
@@ -226,7 +226,7 @@ bool BlockHitTester::hitTestChild(RenderBlock& block, RenderBox& child, const Hi
     return Paint::hitTest(child, request, result, location, childPoint, actionForChildren(action));
 }
 
-bool BlockHitTester::hitTestFloat(RenderBlock& block, RenderBox& floatBox, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& location, const LayoutPoint& floatBoxLocation)
+bool BlockHitTester::hitTestFloat(const RenderBlock& block, const RenderBox& floatBox, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& location, const LayoutPoint& floatBoxLocation)
 {
     ASSERT(floatBox.isFloating() && !floatBox.hasSelfPaintingLayer());
 
@@ -245,7 +245,7 @@ bool BlockHitTester::hitTestFloat(RenderBlock& block, RenderBox& floatBox, const
     return true;
 }
 
-bool BlockHitTester::hitTestExcludedChildrenInBorder(RenderBlock& block, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& location, const LayoutPoint& adjustedLocation, HitTestAction action)
+bool BlockHitTester::hitTestExcludedChildrenInBorder(const RenderBlock& block, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& location, const LayoutPoint& adjustedLocation, HitTestAction action)
 {
     if (!block.isFieldset())
         return false;
@@ -258,7 +258,7 @@ bool BlockHitTester::hitTestExcludedChildrenInBorder(RenderBlock& block, const H
 }
 
 // A fieldset's legend is not a grid or flex item. It paints beneath them, so it is hit tested after them.
-bool BlockHitTester::hitTestLegendAfterItems(RenderBlock& container, HitTestAction action, const LayoutPoint& adjustedLocation)
+bool BlockHitTester::hitTestLegendAfterItems(const RenderBlock& container, HitTestAction action, const LayoutPoint& adjustedLocation)
 {
     if (is<RenderGrid>(container))
         return hitTestExcludedChildrenInBorder(container, m_request, m_result, m_location, adjustedLocation, action);
@@ -280,13 +280,13 @@ bool BlockHitTester::hitTestLegendAfterItems(RenderBlock& container, HitTestActi
 
 // The outside marker of a list item is excluded from its normal flow and from its visual overflow. It is hit tested
 // after the list item, with the same action, also when the list item itself is skipped.
-bool BlockHitTester::hitTestOutsideListMarker(RenderBlock& block, HitTestAction action, const LayoutPoint& adjustedLocation)
+bool BlockHitTester::hitTestOutsideListMarker(const RenderBlock& block, HitTestAction action, const LayoutPoint& adjustedLocation)
 {
     CheckedPtr listItem = dynamicDowncast<RenderListItem>(block);
     CheckedPtr marker = listItem ? listItem->outsideMarker() : nullptr;
     if (!marker || marker->hasSelfPaintingLayer())
         return false;
-    CheckedRef<RenderBox> markerBox = *marker;
+    CheckedRef<const RenderBox> markerBox = *marker;
     return Paint::hitTest(markerBox.get(), m_request, m_result, m_location, listItem->blockStartRelativeToPhysicalForChild(*marker, adjustedLocation), action);
 }
 
