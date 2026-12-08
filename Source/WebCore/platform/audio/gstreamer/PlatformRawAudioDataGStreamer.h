@@ -51,7 +51,7 @@ public:
     const GstAudioInfo* info() const LIFETIME_BOUND { return &m_info; }
 
     bool isInterleaved() const;
-    std::optional<Variant<Vector<std::span<uint8_t>>, Vector<std::span<int16_t>>, Vector<std::span<int32_t>>, Vector<std::span<float>>>> planesOfSamples(size_t);
+    std::optional<Variant<Vector<Vector<uint8_t>>, Vector<Vector<int16_t>>, Vector<Vector<int32_t>>, Vector<Vector<float>>>> planesOfSamples(size_t);
 
 private:
     PlatformRawAudioDataGStreamer(GRefPtr<GstSample>&&);

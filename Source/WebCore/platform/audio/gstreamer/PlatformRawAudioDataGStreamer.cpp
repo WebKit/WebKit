@@ -201,7 +201,7 @@ size_t PlatformRawAudioDataGStreamer::memoryCost() const
     return gst_buffer_get_size(gst_sample_get_buffer(m_sample.get()));
 }
 
-std::optional<Variant<Vector<std::span<uint8_t>>, Vector<std::span<int16_t>>, Vector<std::span<int32_t>>, Vector<std::span<float>>>> PlatformRawAudioDataGStreamer::planesOfSamples(size_t samplesOffset)
+std::optional<Variant<Vector<Vector<uint8_t>>, Vector<Vector<int16_t>>, Vector<Vector<int32_t>>, Vector<Vector<float>>>> PlatformRawAudioDataGStreamer::planesOfSamples(size_t samplesOffset)
 {
     GstMappedAudioBuffer mappedBuffer(m_sample, GST_MAP_READ);
     if (!mappedBuffer)
@@ -283,7 +283,12 @@ void PlatformRawAudioData::copyTo(std::span<uint8_t> destination, AudioSampleFor
     if (isDestinationInterleaved) {
         // Copy of all channels of the source into the destination buffer and deinterleave.
         ASSERT(!planeIndex);
-        copyToInterleaved(*source, destination, format, copyElementCount);
+        auto planes = WTF::switchOn(*source, [](auto& sourcePlanes) -> PlaneData {
+            return WTF::map(sourcePlanes, [](auto& plane) {
+                return plane.mutableSpan();
+            });
+        });
+        copyToInterleaved(WTF::move(planes), destination, format, copyElementCount);
         return;
     }
 
