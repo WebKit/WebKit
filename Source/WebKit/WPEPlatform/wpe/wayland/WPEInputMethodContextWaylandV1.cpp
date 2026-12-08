@@ -35,6 +35,7 @@
 #include <wayland-client-protocol.h>
 #include <wtf/glib/GUniquePtr.h>
 #include <wtf/glib/WTFGType.h>
+#include <wtf/text/StringCommon.h>
 #include <wtf/text/StringView.h>
 #include <xkbcommon/xkbcommon.h>
 
@@ -346,7 +347,7 @@ static const struct zwp_text_input_v1_listener textInputListenerV1 = {
         if (valid)
             g_signal_emit_by_name(global->current, "preedit-changed");
     },
-    // preedit_styling
+    // preedit_styling: the index and the length count bytes; get_preedit_string converts them to code points.
     [](void* data, struct zwp_text_input_v1* /*text_input*/, uint32_t index, uint32_t length, uint32_t style)
     {
         auto* global = static_cast<TextInputV1Global*>(data);
@@ -356,7 +357,7 @@ static const struct zwp_text_input_v1_listener textInputListenerV1 = {
         if (style == ZWP_TEXT_INPUT_V1_PREEDIT_STYLE_NONE)
             length = 0;
 
-        auto* underline = wpe_input_method_underline_new(index, index + length);
+        auto* underline = wpe_input_method_underline_new(index, index + std::min(length, G_MAXUINT32 - index));
         switch (style) {
         case ZWP_TEXT_INPUT_V1_PREEDIT_STYLE_INCORRECT: {
             WPEColor color = { 1., 0, 0, 1. };
@@ -383,7 +384,7 @@ static const struct zwp_text_input_v1_listener textInputListenerV1 = {
         auto* priv = WPE_IM_CONTEXT_WAYLAND_V1(global->current)->priv;
         priv->preedit.underlines = g_list_append(priv->preedit.underlines, underline);
     },
-    // preedit_cursor
+    // preedit_cursor: in bytes, negative when no cursor is shown; get_preedit_string converts it to code points.
     [](void* data, struct zwp_text_input_v1* /*text_input*/, int32_t index)
     {
         auto* global = static_cast<TextInputV1Global*>(data);
@@ -520,21 +521,52 @@ static void wpeIMContextWaylandV1Dispose(GObject* object)
     G_OBJECT_CLASS(wpe_im_context_wayland_v1_parent_class)->dispose(object);
 }
 
+enum class PreeditOffsetRounding : bool { Back, Forward };
+
+// Converts a byte offset in the pre-edit to code points. An offset past the end is the end. An offset inside a
+// character follows the rule for edits: a range grows to whole characters, so its start moves back, and a caret or
+// the end of a range moves forward. (text-input-v3's preeditCharacterOffset moves every offset forward.)
+static unsigned preeditCharacterOffset(std::span<const char> text, size_t byteOffset, PreeditOffsetRounding rounding)
+{
+    auto clampedByteOffset = std::min(byteOffset, text.size());
+    // A character the offset is inside of is counted.
+    auto offset = g_utf8_pointer_to_offset(text.data(), text.subspan(clampedByteOffset).data());
+    bool insideCharacter = clampedByteOffset < text.size() && (static_cast<unsigned char>(text[clampedByteOffset]) & 0xC0) == 0x80;
+    if (rounding == PreeditOffsetRounding::Back && insideCharacter)
+        offset--;
+    return offset;
+}
+
 static void wpeIMContextWaylandV1GetPreeditString(WPEInputMethodContext* context, char** text, GList** underlines, guint* cursorOffset)
 {
-    auto* self = WPE_IM_CONTEXT_WAYLAND_V1(context);
+    auto* priv = WPE_IM_CONTEXT_WAYLAND_V1(context)->priv;
+    auto preeditText = unsafeSpan(priv->preedit.text ? priv->preedit.text.get() : "");
 
     if (text != nullptr)
-        *text = self->priv->preedit.text ? g_strdup(self->priv->preedit.text.get()) : g_strdup("");
+        *text = g_strndup(preeditText.data(), preeditText.size());
 
-    if (underlines != nullptr)
-        *underlines = self->priv->preedit.underlines;
-    else
-        g_list_free_full(self->priv->preedit.underlines, g_object_unref);
-    self->priv->preedit.underlines = nullptr;
+    // The protocol gives the underlines and the cursor in bytes; WPEInputMethodContext gives them in code points.
+    if (underlines != nullptr) {
+        *underlines = nullptr;
+        for (auto* item = priv->preedit.underlines; item; item = g_list_next(item)) {
+            auto* underline = static_cast<WPEInputMethodUnderline*>(item->data);
+            auto* converted = wpe_input_method_underline_new(
+                preeditCharacterOffset(preeditText, wpe_input_method_underline_get_start_offset(underline), PreeditOffsetRounding::Back),
+                preeditCharacterOffset(preeditText, wpe_input_method_underline_get_end_offset(underline), PreeditOffsetRounding::Forward));
+            wpe_input_method_underline_set_color(converted, wpe_input_method_underline_get_color(underline));
+            *underlines = g_list_prepend(*underlines, converted);
+        }
+        *underlines = g_list_reverse(*underlines);
+    }
+    g_list_free_full(std::exchange(priv->preedit.underlines, nullptr), reinterpret_cast<GDestroyNotify>(wpe_input_method_underline_free));
 
-    if (cursorOffset)
-        *cursorOffset = self->priv->preedit.cursorIndex;
+    // No cursor is shown when its index is negative: put it at the end of the pre-edit then, as text-input-v3 does.
+    if (cursorOffset) {
+        if (priv->preedit.cursorIndex < 0)
+            *cursorOffset = g_utf8_strlen(preeditText.data(), preeditText.size());
+        else
+            *cursorOffset = preeditCharacterOffset(preeditText, priv->preedit.cursorIndex, PreeditOffsetRounding::Forward);
+    }
 }
 
 static void wpeIMContextWaylandV1FocusIn(WPEInputMethodContext* context)

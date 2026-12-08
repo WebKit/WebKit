@@ -216,6 +216,29 @@ public:
         });
     }
 
+    struct TextInputV1PreeditStyling {
+        uint32_t index;
+        uint32_t length;
+        uint32_t style;
+    };
+
+    // Sends the styling and cursor events of a pre-edit and the preedit_string that makes the client apply them, in
+    // the protocol's units: bytes.
+    void sendTextInputV1PreeditString(const char* text, int32_t cursor, Vector<TextInputV1PreeditStyling>&& stylings, uint32_t serial = 0)
+    {
+        runInCompositorThread([this, text = UTF8CString::unsafeFromUTF8(text), cursor, stylings = WTF::move(stylings), serial] mutable {
+            // The request that creates the text input may not have been handled yet: try again on the next pass.
+            if (!m_textInputV1) {
+                sendTextInputV1PreeditString(text.legacyCStringPointer(), cursor, WTF::move(stylings), serial);
+                return;
+            }
+            for (const auto& styling : stylings)
+                zwp_text_input_v1_send_preedit_styling(m_textInputV1, styling.index, styling.length, styling.style);
+            zwp_text_input_v1_send_preedit_cursor(m_textInputV1, cursor);
+            zwp_text_input_v1_send_preedit_string(m_textInputV1, serial, text.legacyCStringPointer(), "");
+        });
+    }
+
     void removeFirstSeat()
     {
         runInCompositorThread([this] {
@@ -652,6 +675,87 @@ static void testDisplayWaylandInputMethodContextV1DeleteSurrounding(WPEWaylandPl
     wpe_input_method_context_focus_out(context.get());
 }
 
+static void testDisplayWaylandInputMethodContextV1Preedit(WPEWaylandPlatformTest* test, gconstpointer)
+{
+    TestCompositor compositor;
+    if (!compositor.socketName()) {
+        g_test_skip("Could not create a Wayland socket");
+        return;
+    }
+    compositor.addTextInputManagerV1();
+
+    GUniqueOutPtr<GError> error;
+    g_assert_true(wpe_display_wayland_connect(WPE_DISPLAY_WAYLAND(test->display()), compositor.socketName(), &error.outPtr()));
+    g_assert_no_error(error.get());
+
+    auto* settings = wpe_display_get_settings(test->display());
+    wpe_settings_set_boolean(settings, WPE_SETTING_CREATE_VIEWS_WITH_A_TOPLEVEL, FALSE, WPE_SETTINGS_SOURCE_APPLICATION, &error.outPtr());
+    g_assert_no_error(error.get());
+    GRefPtr<WPEView> view = adoptGRef(wpe_view_new(test->display()));
+    GRefPtr<WPEInputMethodContext> context = adoptGRef(wpe_input_method_context_new(view.get()));
+    g_assert_cmpstr(G_OBJECT_TYPE_NAME(context.get()), ==, "WPEIMContextWaylandV1");
+
+    unsigned preeditChangedCount = 0;
+    g_signal_connect(context.get(), "preedit-changed", G_CALLBACK(+[](WPEInputMethodContext*, unsigned* count) {
+        ++*count;
+    }), &preeditChangedCount);
+
+    // Without a seat the context is not activated, but it is the current one and gets the events. It has sent no
+    // state, so its serial is 0.
+    wpe_input_method_context_focus_in(context.get());
+
+    // The protocol counts in bytes: "😀" is four and "é" two, so the characters start at bytes 0, 4, 6 and 10. The
+    // context gives code points. An underline from inside "é" to inside the second emoji grows to both.
+    compositor.sendTextInputV1PreeditString("😀é😀a", 10, {
+        { 4, 2, ZWP_TEXT_INPUT_V1_PREEDIT_STYLE_INCORRECT },
+        { 5, 3, ZWP_TEXT_INPUT_V1_PREEDIT_STYLE_UNDERLINE },
+    });
+    waitUntil([&] {
+        return preeditChangedCount == 1;
+    });
+    GUniqueOutPtr<char> preedit;
+    GList* underlines = nullptr;
+    guint cursorOffset = 0;
+    wpe_input_method_context_get_preedit_string(context.get(), &preedit.outPtr(), &underlines, &cursorOffset);
+    g_assert_cmpstr(preedit.get(), ==, "😀é😀a");
+    g_assert_cmpuint(cursorOffset, ==, 3);
+    g_assert_cmpuint(g_list_length(underlines), ==, 2);
+    auto* underline = static_cast<WPEInputMethodUnderline*>(g_list_nth_data(underlines, 0));
+    g_assert_cmpuint(wpe_input_method_underline_get_start_offset(underline), ==, 1);
+    g_assert_cmpuint(wpe_input_method_underline_get_end_offset(underline), ==, 2);
+    // The style's colour is kept: red for an incorrect word, the default black for a plain underline.
+    const auto* color = wpe_input_method_underline_get_color(underline);
+    g_assert_cmpfloat(color->red, ==, 1.);
+    g_assert_cmpfloat(color->green, ==, 0.);
+    g_assert_cmpfloat(color->blue, ==, 0.);
+    underline = static_cast<WPEInputMethodUnderline*>(g_list_nth_data(underlines, 1));
+    g_assert_cmpuint(wpe_input_method_underline_get_start_offset(underline), ==, 1);
+    g_assert_cmpuint(wpe_input_method_underline_get_end_offset(underline), ==, 3);
+    color = wpe_input_method_underline_get_color(underline);
+    g_assert_cmpfloat(color->red, ==, 0.);
+    g_assert_cmpfloat(color->green, ==, 0.);
+    g_assert_cmpfloat(color->blue, ==, 0.);
+    g_list_free_full(underlines, reinterpret_cast<GDestroyNotify>(wpe_input_method_underline_free));
+
+    // A cursor inside a character moves after it.
+    compositor.sendTextInputV1PreeditString("😀a", 2, { });
+    waitUntil([&] {
+        return preeditChangedCount == 2;
+    });
+    wpe_input_method_context_get_preedit_string(context.get(), nullptr, nullptr, &cursorOffset);
+    g_assert_cmpuint(cursorOffset, ==, 1);
+
+    // A negative cursor is not shown: it is at the end of the pre-edit.
+    compositor.sendTextInputV1PreeditString("😀a", -1, { });
+    waitUntil([&] {
+        return preeditChangedCount == 3;
+    });
+    wpe_input_method_context_get_preedit_string(context.get(), nullptr, nullptr, &cursorOffset);
+    g_assert_cmpuint(cursorOffset, ==, 2);
+
+    wpe_input_method_context_focus_out(context.get());
+}
+
 static void testDisplayWaylandInputMethodContextV3DeleteSurrounding(WPEWaylandPlatformTest* test, gconstpointer)
 {
     TestCompositor compositor;
@@ -887,6 +991,7 @@ void beforeAll()
     WPEWaylandPlatformTest::add("DisplayWayland", "seat-added-and-removed", testDisplayWaylandSeatAddedAndRemoved);
     WPEWaylandPlatformTest::add("DisplayWayland", "input-method-context-v1-reset", testDisplayWaylandInputMethodContextV1Reset);
     WPEWaylandPlatformTest::add("DisplayWayland", "input-method-context-v1-delete-surrounding", testDisplayWaylandInputMethodContextV1DeleteSurrounding);
+    WPEWaylandPlatformTest::add("DisplayWayland", "input-method-context-v1-preedit", testDisplayWaylandInputMethodContextV1Preedit);
     WPEWaylandPlatformTest::add("DisplayWayland", "input-method-context-v3", testDisplayWaylandInputMethodContextV3);
     WPEWaylandPlatformTest::add("DisplayWayland", "input-method-context-v3-delete-surrounding", testDisplayWaylandInputMethodContextV3DeleteSurrounding);
     WPEWaylandPlatformTest::add("DisplayWayland", "input-method-context-v3-reset", testDisplayWaylandInputMethodContextV3Reset);
