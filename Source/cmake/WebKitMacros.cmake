@@ -317,8 +317,12 @@ function(WEBKIT_ADD_PREFIX_HEADER _target _header)
         message(FATAL_ERROR "WEBKIT_ADD_PREFIX_HEADER(${_target}): PREFIX_LANGUAGES is required")
     endif ()
     string(JOIN "," _pch_genex_langs ${_PCH_PREFIX_LANGUAGES})
-    target_precompile_headers(${_target} PRIVATE
-        "$<$<COMPILE_LANGUAGE:${_pch_genex_langs}>:${CMAKE_CURRENT_SOURCE_DIR}/${_header}>")
+    set(_pch_headers "${CMAKE_CURRENT_SOURCE_DIR}/${_header}")
+    if (COMPILER_IS_CLANG)
+        set(_pch_headers "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/WebKitBeginPrefix.h" ${_pch_headers} "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/WebKitEndPrefix.h")
+    endif ()
+    list(TRANSFORM _pch_headers REPLACE "^(.+)$" "$<$<COMPILE_LANGUAGE:${_pch_genex_langs}>:\\1>")
+    target_precompile_headers(${_target} PRIVATE ${_pch_headers})
     _WEBKIT_PCH_STUB_NO_TIMESTAMP(${_target} ${_PCH_PREFIX_LANGUAGES})
     _WEBKIT_ADD_PCH_OBJECT(${_target} ${ARGN})
 endfunction()
@@ -402,7 +406,9 @@ function(WEBKIT_ADD_PREFIX_HEADER_WITH_PARENT _target _base_target _header _pare
     if (COMPILER_IS_CLANG)
         string(JOIN "," _lang_genex ${ARGN})
         target_precompile_headers(${_target} PRIVATE
-            "$<$<COMPILE_LANGUAGE:${_lang_genex}>:${CMAKE_CURRENT_SOURCE_DIR}/${_header}>")
+            "$<$<COMPILE_LANGUAGE:${_lang_genex}>:${CMAKE_CURRENT_FUNCTION_LIST_DIR}/WebKitBeginPrefix.h>"
+            "$<$<COMPILE_LANGUAGE:${_lang_genex}>:${CMAKE_CURRENT_SOURCE_DIR}/${_header}>"
+            "$<$<COMPILE_LANGUAGE:${_lang_genex}>:${CMAKE_CURRENT_FUNCTION_LIST_DIR}/WebKitEndPrefix.h>")
         if (APPLE)
             # FIXME: Upstream clang does not appear to propagate parent-PCH state to consumers
             # of the child PCH (webkit.org/b/314763). Until that is root-caused, build the child

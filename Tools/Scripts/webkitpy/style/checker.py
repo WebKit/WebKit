@@ -286,6 +286,10 @@ _PATH_RULES_SPECIFIER = [
       # exceptional header guards (e.g., WebCore_FWD_Debugger_h).
       os.path.join(os.path.sep, 'ForwardingHeaders')],
      ["-build/header_guard"]),
+    ([  # The CMake build puts the prefix header between the push in one and the pop in the other.
+        os.path.join('Source', 'cmake', 'WebKitBeginPrefix.h'),
+        os.path.join('Source', 'cmake', 'WebKitEndPrefix.h')],
+     ["-build/unbalanced_diagnostic_pragma"]),
     ([
       # Assembler has lots of opcodes that use underscores, so
       # we don't check for underscores in that directory.
