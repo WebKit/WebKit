@@ -770,6 +770,7 @@ private:
     void appendInt32(int32_t);
     template<HasGap hasGap> void appendArray(JSArray&);
     template<HasGap hasGap> void appendInt32Array(JSArray&);
+    template<HasGap hasGap> void appendDoubleArray(JSArray&);
     template<HasGap hasGap> bool appendPreparedObjectKey(const PreparedProperty&, bool& wroteProperty, unsigned newLineAndIndent, unsigned valueCapacity, CharType*& out, unsigned& length, unsigned& capacity);
     template<HasGap hasGap, bool inlineNestedObjects> bool appendPreparedObjectImpl(JSObject&, unsigned structureSlot, CharType*& out, unsigned& length, unsigned& capacity);
     template<HasGap hasGap> void appendPreparedObject(JSObject&, unsigned structureSlot);
@@ -2237,6 +2238,13 @@ NEVER_INLINE void FastStringifier<CharType, bufferMode>::appendArray(JSArray& ar
         closeArray();
         return;
     }
+    if (hasDouble(indexingType)) {
+        appendDoubleArray<hasGap>(array);
+        if (haveFailure()) [[unlikely]]
+            return;
+        closeArray();
+        return;
+    }
     const unsigned newLineAndIndent = hasGap == HasGap::Yes ? newLineAndIndentSize() : 0;
     for (unsigned i = 0, length = array.length(); i < length; ++i) {
         if (i || hasGap == HasGap::Yes) {
@@ -2288,6 +2296,49 @@ NEVER_INLINE void FastStringifier<CharType, bufferMode>::appendInt32Array(JSArra
         if constexpr (hasGap == HasGap::Yes)
             appendNewLineAndIndentUnchecked();
         appendInt32(element.asInt32());
+    }
+}
+
+template<typename CharType, BufferMode bufferMode>
+template<HasGap hasGap>
+NEVER_INLINE void FastStringifier<CharType, bufferMode>::appendDoubleArray(JSArray& array)
+{
+    auto* butterfly = array.butterfly();
+    unsigned length = butterfly->publicLength();
+    if (length > butterfly->vectorLength()) [[unlikely]] {
+        recordFailure("!lengthBeyondVector"_s);
+        return;
+    }
+    auto data = butterfly->contiguousDouble();
+    const unsigned newLineAndIndent = hasGap == HasGap::Yes ? newLineAndIndentSize() : 0;
+    for (unsigned i = 0; i < length; ++i) {
+        double number = data.at(&array, i);
+        // A double array holds no NaN, so a NaN is a hole.
+        if (number != number) [[unlikely]] {
+            recordFailure("!canGetIndexQuickly"_s);
+            return;
+        }
+        if (!hasRemainingCapacity(1 + newLineAndIndent + numberToShortestStringBufferSize)) [[unlikely]] {
+            recordBufferFull();
+            return;
+        }
+        if (i)
+            buffer()[m_length++] = ',';
+        if constexpr (hasGap == HasGap::Yes)
+            appendNewLineAndIndentUnchecked();
+        if (!std::isfinite(number)) [[unlikely]] {
+            append('n', 'u', 'l', 'l');
+            continue;
+        }
+        CharType* out = buffer() + m_length;
+        if constexpr (sizeof(CharType) == 1)
+            m_length += WTF::numberToShortestString(number, std::span<char, numberToShortestStringBufferSize> { std::bit_cast<char*>(out), numberToShortestStringBufferSize });
+        else {
+            std::array<char, numberToShortestStringBufferSize> temporary;
+            size_t formattedLength = WTF::numberToShortestString(number, temporary);
+            WTF::copyElements(std::span { reinterpret_cast<uint16_t*>(out), formattedLength }, byteCast<uint8_t>(std::span { temporary }).first(formattedLength));
+            m_length += formattedLength;
+        }
     }
 }
 
