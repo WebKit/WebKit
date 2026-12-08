@@ -1,0 +1,9 @@
+
+PASS X-Frame-Options SAMEORIGIN on a service worker response blocks nested A -> B -> A framing across sites.
+PASS X-Frame-Options SAMEORIGIN paired with Content-Security-Policy-Report-Only frame-ancestors 'self' on a service worker response blocks nested A -> B -> A framing across sites.
+PASS X-Frame-Options SAMEORIGIN on a cross-site service worker response blocks a new iframe.
+PASS X-Frame-Options ALLOWALL on a cross-site service worker response allows a new iframe.
+PASS X-Frame-Options SAMEORIGIN on a service worker response blocks same-site navigation in an already-committed cross-site iframe.
+PASS X-Frame-Options SAMEORIGIN on a service worker response blocks nested A -> B -> B framing due to the cross-site top-level ancestor.
+PASS X-Frame-Options SAMEORIGIN on a service worker response allows same-origin nested framing.
+
