@@ -3,6 +3,12 @@
 <head>
 <script src="../../resources/ui-helper.js"></script>
 <script>
+// Depending on the OS version, automatic link detection may produce either http:// or https:// links.
+function contentsIgnoringScheme(element)
+{
+    return element.innerHTML.replace(/href="https?:\/\//g, 'href="http(s)://');
+}
+
 function runTest()
 {
     if (window.testRunner)
@@ -14,8 +20,8 @@ function runTest()
     var targetText = testTypeSpaceDiv.firstChild;
     window.getSelection().setPosition(targetText, 15);
     UIHelper.keyDown(" ");
-    var expectedContents = "The <a href=\"http://www.foo.com\">www.foo.com</a> should be underlined and there is an anchor node created for it.";
-    if (expectedContents == testTypeSpaceDiv.innerHTML)
+    var expectedContents = "The <a href=\"http(s)://www.foo.com\">www.foo.com</a> should be underlined and there is an anchor node created for it.";
+    if (expectedContents == contentsIgnoringScheme(testTypeSpaceDiv))
         document.getElementById('log').textContent = "PASS: the anchor for 'www.foo.com' has been created.\n"
     else
         document.getElementById('log').textContent = "Failed: the expected content was '" + expectedContents + "', but the actual result was '" + testTypeSpaceDiv.innerHTML + "'.\n"
@@ -35,8 +41,8 @@ function runTest()
     UIHelper.keyDown("o");
     UIHelper.keyDown("m");
     UIHelper.keyDown(" ");
-    expectedContents = "The <a href=\"http://www.bar.com\">www.bar.com</a> should be underlined and there is an anchor node created for it.";
-    if (expectedContents == testTypeLinkDiv.innerHTML)
+    expectedContents = "The <a href=\"http(s)://www.bar.com\">www.bar.com</a> should be underlined and there is an anchor node created for it.";
+    if (expectedContents == contentsIgnoringScheme(testTypeLinkDiv))
         document.getElementById('log').textContent += "PASS: the anchor for 'www.bar.com' has been created."
     else
         document.getElementById('log').textContent += "Failed: the expected content was '" + expectedContents + "', but the actual result was '" + testTypeLinkDiv.innerHTML + "'."

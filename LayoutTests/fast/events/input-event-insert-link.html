@@ -18,7 +18,9 @@
         {
             debug(`event.type = ${event.type}`);
             debug(`event.inputType = ${event.inputType}`);
-            debug(`event.data = ${event.data}`);
+            // Depending on the OS version, automatic link detection may produce either http:// or https:// links.
+            let data = event.inputType == "insertLink" ? event.data.replace(/^https?:\/\//, "http(s)://") : event.data;
+            debug(`event.data = ${data}`);
         }
     </script>
 </body>
