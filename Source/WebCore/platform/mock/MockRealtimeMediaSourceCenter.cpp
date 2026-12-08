@@ -311,12 +311,19 @@ public:
         case CaptureDevice::DeviceType::Window:
         case CaptureDevice::DeviceType::BrowserTab: {
 #if PLATFORM(COCOA)
-            return DisplayCaptureSourceCocoa::create([this, &device, pageIdentifier] (auto& observer) {
 #if HAVE(SCREEN_CAPTURE_KIT)
-                std::unique_ptr<ScreenCaptureKitSelection> selection;
-                if (device.type() == CaptureDevice::DeviceType::BrowserTab)
-                    selection = ScreenCaptureKitSharingSessionManager::singleton().takeContentSelection(device);
+            std::unique_ptr<ScreenCaptureKitSelection> selection;
+            if (device.type() == CaptureDevice::DeviceType::BrowserTab) {
+                selection = ScreenCaptureKitSharingSessionManager::singleton().takeContentSelection(device);
+                if (!selection)
+                    return CaptureSourceOrError({ "Unknown display device"_s, MediaAccessDenialReason::PermissionDenied });
+            }
 #endif
+            return DisplayCaptureSourceCocoa::create([this, &device, pageIdentifier
+#if HAVE(SCREEN_CAPTURE_KIT)
+                , &selection
+#endif
+            ] (auto& observer) {
                 auto capturer = makeUniqueRefWithoutRefCountedCheck<MockDisplayCapturer>(observer, device, pageIdentifier
 #if HAVE(SCREEN_CAPTURE_KIT)
                     , WTF::move(selection)

@@ -224,7 +224,6 @@ void DisplayCaptureSessionManager::tabCaptureMutedStateDidChange(TabCaptureWindo
 
 void DisplayCaptureSessionManager::tabCaptureDidEnd(TabCaptureWindowIdentifier identifier, TabCaptureWindowConsumerIdentifier consumerIdentifier)
 {
-    // FIXME: We should end all tab captures of a GPU process in case it crashes.
     RefPtr window = TabCaptureWindow::fromIdentifier(identifier);
     if (!window)
         return;

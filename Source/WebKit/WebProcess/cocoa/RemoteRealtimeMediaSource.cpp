@@ -156,6 +156,10 @@ void RemoteRealtimeMediaSource::gpuProcessConnectionDidClose(GPUProcessConnectio
     protect(m_manager->remoteCaptureSampleManager())->didUpdateSourceConnection(Ref { m_proxy.connection() });
     m_proxy.resetReady();
     createRemoteMediaSource();
+    m_proxy.whenReady([this, protectedThis = Ref { *this }](auto&& error) {
+        if (error && !isEnded())
+            captureFailed();
+    });
 
     m_proxy.failApplyConstraintCallbacks("GPU Process terminated"_s);
     if (m_constraints)

@@ -525,7 +525,11 @@ void GPUProcessProxy::promptForGetDisplayMedia(WebCore::DisplayCapturePromptType
 
 void GPUProcessProxy::selectWindowForCapture(uint32_t windowID, TabCaptureWindowIdentifier tabCaptureWindowIdentifier, TabCaptureWindowConsumerIdentifier consumerIdentifier, CompletionHandler<void(std::optional<WebCore::CaptureDevice>)>&& completionHandler)
 {
-    sendWithAsyncReply(Messages::GPUProcess::SelectWindowForCapture { windowID, tabCaptureWindowIdentifier, consumerIdentifier }, WTF::move(completionHandler));
+    sendWithAsyncReply(Messages::GPUProcess::SelectWindowForCapture { windowID, tabCaptureWindowIdentifier, consumerIdentifier }, [weakThis = WeakPtr { *this }, tabCaptureWindowIdentifier, consumerIdentifier, completionHandler = WTF::move(completionHandler)](auto&& device) mutable {
+        if (RefPtr protectedThis = weakThis; protectedThis && device)
+            protectedThis->m_tabCaptures.add(consumerIdentifier, tabCaptureWindowIdentifier);
+        completionHandler(WTF::move(device));
+    });
 }
 
 void GPUProcessProxy::cancelGetDisplayMediaPrompt()
@@ -546,6 +550,7 @@ void GPUProcessProxy::tabCaptureMutedStateDidChange(TabCaptureWindowIdentifier i
 
 void GPUProcessProxy::tabCaptureDidEnd(TabCaptureWindowIdentifier identifier, TabCaptureWindowConsumerIdentifier consumerIdentifier)
 {
+    m_tabCaptures.remove(consumerIdentifier);
 #if HAVE(WINDOW_CAPTURE)
     DisplayCaptureSessionManager::singleton().tabCaptureDidEnd(identifier, consumerIdentifier);
 #else
@@ -634,6 +639,12 @@ void GPUProcessProxy::gpuProcessExited(ProcessTerminationReason reason)
     // The election dies with the process, and a replacement starts with no candidates, so it has no owner change
     // to report. Retire the current owner here or its page keeps claiming the NowPlaying session forever.
     nowPlayingOwnerDidChange(std::nullopt);
+#endif
+
+#if HAVE(WINDOW_CAPTURE)
+    // FIXME: We should be able to restart screen capture, including tab capture.
+    for (auto& [consumerIdentifier, identifier] : std::exchange(m_tabCaptures, { }))
+        DisplayCaptureSessionManager::singleton().tabCaptureDidEnd(identifier, consumerIdentifier);
 #endif
 
     if (keptAliveGPUProcessProxy() == this)

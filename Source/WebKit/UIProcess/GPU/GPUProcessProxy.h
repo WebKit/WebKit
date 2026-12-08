@@ -334,6 +334,10 @@ private:
 #if ENABLE(VIDEO) || ENABLE(WEB_AUDIO)
     std::optional<WebCore::QualifiedPageIdentifier> m_nowPlayingOwnerPage;
 #endif
+
+#if HAVE(SCREEN_CAPTURE_KIT)
+    HashMap<TabCaptureWindowConsumerIdentifier, TabCaptureWindowIdentifier> m_tabCaptures;
+#endif
 };
 
 } // namespace WebKit

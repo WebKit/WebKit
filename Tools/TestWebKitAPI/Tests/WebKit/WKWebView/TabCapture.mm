@@ -34,6 +34,7 @@
 #import "Helpers/cocoa/TestWKWebView.h"
 #import "InstanceMethodSwizzler.h"
 #import <WebKit/WKPreferencesPrivate.h>
+#import <WebKit/WKProcessPoolPrivate.h>
 #import <WebKit/WKWebViewConfigurationPrivate.h>
 #import <WebKit/WKWebViewPrivate.h>
 #import <WebKit/WKWebViewPrivateForTesting.h>
@@ -303,6 +304,26 @@ TEST_F(TabCaptureTest, EndCaptureWhileMuted)
 
     startCapture(firstWebView);
     EXPECT_TRUE(waitForVisibilityState(m_capturedWebView, @"visible"));
+}
+
+TEST_F(TabCaptureTest, CaptureEndsWhenGPUProcessExits)
+{
+    RetainPtr webView = createCapturingWebView();
+    startCapture(webView);
+
+    [m_capturedWebView setVisibility:NO];
+    TestWebKitAPI::Util::runFor(0.01_s);
+    EXPECT_WK_STREQ(@"visible", visibilityState(m_capturedWebView));
+
+    pid_t gpuProcessIdentifier = [[webView configuration].processPool _gpuProcessIdentifier];
+    ASSERT_NE(gpuProcessIdentifier, 0);
+    kill(gpuProcessIdentifier, SIGKILL);
+
+    // The tab capture goes away with the GPU process, so the captured tab no longer needs to stay visible.
+    EXPECT_TRUE(Util::waitFor([&] {
+        return [videoTrackProperty(webView, @"readyState") isEqualToString:@"ended"];
+    }));
+    EXPECT_TRUE(waitForVisibilityState(m_capturedWebView, @"hidden"));
 }
 
 TEST_F(TabCaptureTest, CapturedTabKeepsBeingCapturedAfterProcessSwap)
