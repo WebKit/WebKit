@@ -202,6 +202,7 @@ Tests/WebKit/WKWebView/InitializeWebViewWhenChangingUserDefaults.mm @nonARC
 Tests/WebKit/WKWebView/InjectedBundleNodeHandleIsSelectElement.mm @nonARC
 Tests/WebKit/WKWebView/InjectedBundleNodeHandleIsTextField.mm @nonARC
 Tests/WebKit/WKWebView/InsertTextAlternatives.mm @nonARC
+Tests/WebKit/WKWebView/IntelligenceTextEffectCoordinator.mm @nonARC
 Tests/WebKit/WKWebView/InteractionDeadlockAfterCrash.mm @nonARC
 Tests/WebKit/WKWebView/JITEnabled.mm @nonARC
 Tests/WebKit/WKWebView/JSHandle.mm @nonARC

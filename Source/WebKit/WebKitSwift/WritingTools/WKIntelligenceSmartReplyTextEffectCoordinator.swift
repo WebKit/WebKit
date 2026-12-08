@@ -67,6 +67,18 @@ extension WKIntelligenceSmartReplyTextEffectCoordinator {
         let operation: (@concurrent () async -> Void)
     }
 
+    private enum ReplacementState: Equatable {
+        case idle
+        case animating(PlatformIntelligenceTextEffectID)
+        case completing(PlatformIntelligenceTextEffectID)
+        case flushing
+    }
+
+    @MainActor
+    private final class ReplacementStateBox {
+        var value: ReplacementState = .idle
+    }
+
     @nonobjc
     final private let delegate: (any WKIntelligenceTextEffectCoordinatorDelegate)
     @nonobjc
@@ -75,19 +87,29 @@ extension WKIntelligenceSmartReplyTextEffectCoordinator {
         contentView: self.delegate.view(forIntelligenceTextEffectCoordinator: self)
     )
 
-    // If there are still pending replacements/animations when the user has accepted or rejected the Writing Tools
-    // suggestions, they first need to all be flushed out and invoked so that the state is not incomplete, and then
-    // the acceptance/rejection can properly occur.
     @nonobjc
-    final private var onFlushCompletion: (@concurrent () async -> Void)? = nil
-
+    final private var sessionGeneration: UInt64 = 0
     @nonobjc
     final private var processedRangeOffset = 0
     @nonobjc
     final private var contextRange: Range<Int>? = nil
 
     @nonobjc
-    final private var replacementQueue: [ReplacementOperationRequest] = []
+    final private let replacementStateBox = ReplacementStateBox()
+
+    @nonobjc
+    final private var replacementState: ReplacementState {
+        get { self.replacementStateBox.value }
+        set { self.replacementStateBox.value = newValue }
+    }
+    @nonobjc
+    final private var pendingReplacements: [ReplacementOperationRequest] = []
+
+    // If there are still pending replacements/animations when the user has accepted or rejected the Writing Tools
+    // suggestions, they first need to all be flushed out and invoked so that the state is not incomplete, and then
+    // the acceptance/rejection can properly occur.
+    @nonobjc
+    final private var pendingFlushCompletions: [@MainActor () -> Void] = []
 
     var hasActiveEffects: Bool {
         viewManager.hasActiveEffects
@@ -100,19 +122,32 @@ extension WKIntelligenceSmartReplyTextEffectCoordinator {
     }
 
     @objc(startAnimationForRange:completion:)
-    func startAnimation(for range: NSRange) async {
+    func startAnimation(for range: NSRange, completion: @MainActor @Sendable @escaping () -> Void) {
+        let staleFlushCompletions = self.reset()
+
         self.viewManager.assertPonderingEffectIsInactive()
         self.viewManager.assertReplacementEffectIsInactive()
 
         guard let contextRange = Range(range) else {
             assertionFailure("Intelligence text effect coordinator: Unable to create Swift.Range from NSRange \(range)")
+            for staleCompletion in staleFlushCompletions {
+                staleCompletion()
+            }
+            completion()
             return
         }
 
         let chunk = IntelligenceTextEffectChunk.Pondering(range: contextRange)
         let effect = PlatformIntelligencePonderingTextEffect(chunk: chunk as IntelligenceTextEffectChunk)
+        self.viewManager.preparePonderingEffect(effect)
 
-        await self.viewManager.setActivePonderingEffect(effect)
+        Task { @MainActor in
+            for staleCompletion in staleFlushCompletions {
+                staleCompletion()
+            }
+            await self.viewManager.presentPonderingEffect(effect)
+            completion()
+        }
     }
 
     @objc(requestReplacementWithProcessedRange:finished:characterDelta:operation:completion:)
@@ -120,65 +155,89 @@ extension WKIntelligenceSmartReplyTextEffectCoordinator {
         withProcessedRange processedRange: NSRange,
         finished: Bool,
         characterDelta: Int,
-        operation: @MainActor @Sendable @escaping (@MainActor @Sendable @escaping () -> Void) -> Void
-    ) async {
+        operation: @MainActor @Sendable @escaping (@MainActor @Sendable @escaping () -> Void) -> Void,
+        completion: @MainActor @Sendable @escaping () -> Void
+    ) {
         guard let range = Range(processedRange) else {
             assertionFailure("Intelligence text effect coordinator: Unable to create Swift.Range from NSRange \(processedRange)")
+            completion()
             return
         }
-
-        // The "context range" for a Smart Replies composition session changes each time the text is replaced,
-        // since there is new "original" text with each subsequent revision.
-        self.contextRange = range
 
         let asyncBlock = async(operation)
         let request = Self.ReplacementOperationRequest(processedRange: range, characterDelta: characterDelta, operation: asyncBlock)
 
-        self.replacementQueue.append(request)
+        if self.replacementState == .idle {
+            let effect = self.makeReplacementEffect(using: request)
+            let generation = self.sessionGeneration
+            // The "context range" for a Smart Replies composition session changes each time the text is replaced,
+            // since there is new "original" text with each subsequent revision.
+            self.contextRange = request.processedRange
+            self.replacementState = .animating(effect.id)
+            self.viewManager.prepareReplacementEffect(effect)
 
-        if self.replacementQueue.count == 1 {
-            await self.startReplacementAnimation(using: request)
+            Task { @MainActor in
+                await self.presentReplacementAnimation(effect, processedRange: request.processedRange, generation: generation)
+                completion()
+            }
+        } else {
+            self.pendingReplacements.append(request)
+            completion()
         }
     }
 
-    func flushReplacements() async {
-        assert(self.onFlushCompletion == nil)
-
-        // If the replacement queue is empty, there's no effects pending completion and nothing to flush,
-        // so no need to create a completion block, and instead just invoke `removeActiveEffects` immediately.
-
-        if self.replacementQueue.isEmpty {
-            await self.removeActiveEffects()
+    @objc(flushReplacementsWithCompletionHandler:)
+    func flushReplacements(completionHandler: @MainActor @Sendable @escaping () -> Void) {
+        // If no replacement is active or pending, there's nothing to flush, so just remove active effects immediately.
+        if self.replacementState == .idle {
+            let generation = self.sessionGeneration
+            Task { @MainActor in
+                if self.sessionGeneration == generation {
+                    await self.removeActiveEffects()
+                }
+                completionHandler()
+            }
             return
         }
 
         // This can't be performed immediately since a replacement animation may be ongoing, and they are not interruptible.
-        // So instead, the completion of this async method is stored in state, so that when the current replacement is complete,
-        // the actual flush can occur.
+        // So instead, store the completion handler so that once the current replacement completes, the actual flush can occur.
+        self.pendingFlushCompletions.append(completionHandler)
+    }
 
-        await withCheckedContinuation { continuation in
-            self.onFlushCompletion = {
-                await self.removeActiveEffects()
-                continuation.resume()
-            }
+    @objc(restoreSelectionAcceptedReplacements:completionHandler:)
+    func restoreSelectionAcceptedReplacements(_ acceptedReplacements: Bool, completionHandler: @MainActor @Sendable @escaping () -> Void) {
+        Task { @MainActor in
+            await self.restoreSelection(acceptedReplacements: acceptedReplacements)
+            completionHandler()
         }
     }
 
-    func restoreSelectionAcceptedReplacements(_ acceptedReplacements: Bool) async {
+    @objc(hideEffectsWithCompletionHandler:)
+    func hideEffects(completionHandler: @MainActor @Sendable @escaping () -> Void) {
+        Task { @MainActor in
+            await self.viewManager.hideEffects()
+            completionHandler()
+        }
+    }
+
+    @objc(showEffectsWithCompletionHandler:)
+    func showEffects(completionHandler: @MainActor @Sendable @escaping () -> Void) {
+        Task { @MainActor in
+            await self.viewManager.showEffects()
+            completionHandler()
+        }
+    }
+
+    @nonobjc
+    final private func restoreSelection(acceptedReplacements: Bool) async {
         guard let contextRange = self.contextRange else {
             return
         }
 
-        let range = acceptedReplacements ? contextRange.lowerBound..<(contextRange.upperBound + self.processedRangeOffset) : contextRange
+        let upperBound = max(contextRange.lowerBound, contextRange.upperBound + self.processedRangeOffset)
+        let range = acceptedReplacements ? contextRange.lowerBound..<upperBound : contextRange
         await self.delegate.intelligenceTextEffectCoordinator(self, setSelectionFor: NSRange(range))
-    }
-
-    func hideEffects() async {
-        await self.viewManager.hideEffects()
-    }
-
-    func showEffects() async {
-        await self.viewManager.showEffects()
     }
 
     @nonobjc
@@ -187,17 +246,9 @@ extension WKIntelligenceSmartReplyTextEffectCoordinator {
     }
 
     @nonobjc
-    final private func startReplacementAnimation(using request: ReplacementOperationRequest) async {
-        self.viewManager.assertReplacementEffectIsInactive()
-
-        if !request.processedRange.isEmpty {
-            // An artificial pondering effect needs to first be created each time a new response is received.
-            // This is because in the platform effect view, when a replacement effect gets created, the underlying text becomes hidden
-            // for a non-instantaneous amount of time while the replacement is performed. So, a pondering effect has to be ongoing when
-            // this happens to avoid the user from seeing the text become briefly hidden.
-            await startAnimation(for: NSRange(request.processedRange))
-        }
-
+    final private func makeReplacementEffect(
+        using request: ReplacementOperationRequest
+    ) -> PlatformIntelligenceReplacementTextEffect<IntelligenceTextEffectChunk> {
         let chunk = IntelligenceTextEffectChunk.Replacement(
             range: request.processedRange,
             finished: true, // This is always true for Smart Replies.
@@ -205,14 +256,91 @@ extension WKIntelligenceSmartReplyTextEffectCoordinator {
             replacement: request.operation
         )
 
-        let effect = PlatformIntelligenceReplacementTextEffect(chunk: chunk as IntelligenceTextEffectChunk)
+        return PlatformIntelligenceReplacementTextEffect(chunk: chunk as IntelligenceTextEffectChunk)
+    }
+
+    @nonobjc
+    final private func startPonderingAnimation(for range: Range<Int>, generation: UInt64) async {
+        await self.viewManager.setActivePonderingEffect(nil)
+        guard self.sessionGeneration == generation else {
+            return
+        }
+
+        let chunk = IntelligenceTextEffectChunk.Pondering(range: range)
+        let effect = PlatformIntelligencePonderingTextEffect(chunk: chunk as IntelligenceTextEffectChunk)
+        await self.viewManager.setActivePonderingEffect(effect)
+    }
+
+    @nonobjc
+    final private func presentReplacementAnimation(
+        _ effect: PlatformIntelligenceReplacementTextEffect<IntelligenceTextEffectChunk>,
+        processedRange: Range<Int>,
+        generation: UInt64
+    ) async {
+        guard self.sessionGeneration == generation, case .animating(effect.id) = self.replacementState else {
+            return
+        }
+
+        if !processedRange.isEmpty {
+            // An artificial pondering effect needs to first be created each time a new response is received.
+            // This is because in the platform effect view, when a replacement effect gets created, the underlying text becomes hidden
+            // for a non-instantaneous amount of time while the replacement is performed. So, a pondering effect has to be ongoing when
+            // this happens to avoid the user from seeing the text become briefly hidden.
+            await self.startPonderingAnimation(for: processedRange, generation: generation)
+            guard self.sessionGeneration == generation, case .animating(effect.id) = self.replacementState else {
+                return
+            }
+        }
 
         // Start the replacement effect while the pondering effect is still ongoing, so that it can perform
         // the async replacement without it being visible to the user and without any flickering.
-        await self.viewManager.setActiveReplacementEffect(effect)
+        let didAdd = await self.viewManager.presentReplacementEffect(effect)
 
-        // Smart Replies always replaces the entire context range, so `processedRangeOffset` is not additive, unlike proofreading/composition.
-        self.processedRangeOffset = request.characterDelta
+        guard self.sessionGeneration == generation else {
+            return
+        }
+
+        if let chunk = effect.chunk as? IntelligenceTextEffectChunk.Replacement, chunk.didPerformReplacement {
+            // Smart Replies always replaces the entire context range, so `processedRangeOffset` is not additive, unlike proofreading/composition.
+            self.processedRangeOffset = chunk.characterDelta
+        }
+
+        if !didAdd && !effect.isCancelled {
+            await self.viewManager.setActivePonderingEffect(nil)
+            await self.updateTextChunkVisibility(effect.chunk, visible: true, force: true)
+            await self.replacementEffectDidComplete(effect)
+        }
+    }
+
+    @nonobjc
+    final private func startNextPendingReplacement(generation: UInt64) async {
+        guard self.sessionGeneration == generation, !self.pendingReplacements.isEmpty else {
+            self.replacementState = .idle
+            return
+        }
+
+        let next = self.pendingReplacements.removeFirst()
+        let effect = self.makeReplacementEffect(using: next)
+        self.contextRange = next.processedRange
+        self.replacementState = .animating(effect.id)
+        self.viewManager.prepareReplacementEffect(effect)
+
+        await self.presentReplacementAnimation(effect, processedRange: next.processedRange, generation: generation)
+    }
+
+    @nonobjc
+    final private func reset() -> [@MainActor () -> Void] {
+        self.sessionGeneration &+= 1
+        self.viewManager.reset()
+
+        self.processedRangeOffset = 0
+        self.contextRange = nil
+        self.replacementState = .idle
+        self.pendingReplacements = []
+
+        let flushCompletions = self.pendingFlushCompletions
+        self.pendingFlushCompletions = []
+        return flushCompletions
     }
 }
 
@@ -266,40 +394,99 @@ extension WKIntelligenceSmartReplyTextEffectCoordinator: PlatformIntelligenceTex
             fatalError()
         }
 
+        guard !effect.isCancelled else {
+            return (nil, nil)
+        }
+
         let characterDelta = chunk.characterDelta
 
         await chunk.replacement()
-        chunk.range = chunk.range.lowerBound..<(chunk.range.upperBound + characterDelta)
+        chunk.didPerformReplacement = true
+        chunk.range = chunk.range.lowerBound..<max(chunk.range.lowerBound, chunk.range.upperBound + characterDelta)
+
+        guard !effect.isCancelled else {
+            return (nil, nil)
+        }
 
         let previews = await self.delegate.intelligenceTextEffectCoordinator(self, textPreviewsFor: NSRange(chunk.range))
+        guard !effect.isCancelled else {
+            return (nil, nil)
+        }
 
         let platformPreview = platformTextPreview(from: previews, suggestionRects: [])
         return (platformPreview, remainder: nil)
     }
 
     func replacementEffectWillBegin(_ effect: PlatformIntelligenceReplacementTextEffect<IntelligenceTextEffectChunk>) async {
+        guard !effect.isCancelled else {
+            return
+        }
+
         await self.viewManager.setActivePonderingEffect(nil)
     }
 
+    private func flushPendingReplacements(generation: UInt64) async {
+        self.replacementState = .flushing
+
+        while !self.pendingReplacements.isEmpty {
+            let request = self.pendingReplacements.removeFirst()
+            self.contextRange = request.processedRange
+            await request.operation()
+            guard self.sessionGeneration == generation else {
+                return
+            }
+            self.processedRangeOffset = request.characterDelta
+        }
+
+        await self.removeActiveEffects()
+        guard self.sessionGeneration == generation else {
+            return
+        }
+
+        if !self.pendingReplacements.isEmpty {
+            await self.flushPendingReplacements(generation: generation)
+            return
+        }
+
+        let completions = self.pendingFlushCompletions
+        self.pendingFlushCompletions = []
+        self.replacementState = .idle
+
+        for completion in completions {
+            completion()
+        }
+    }
+
     func replacementEffectDidComplete(_ effect: PlatformIntelligenceReplacementTextEffect<Chunk>) async {
+        guard case .animating(effect.id) = self.replacementState else {
+            return
+        }
+
+        let generation = self.sessionGeneration
+        self.replacementState = .completing(effect.id)
+
         guard effect.chunk is Chunk.Replacement else {
             assertionFailure("Intelligence text effect coordinator: Replacement effect chunk is not Chunk.Replacement")
+            self.replacementState = .idle
             return
         }
 
         await self.viewManager.setActiveReplacementEffect(nil)
+        guard self.sessionGeneration == generation else {
+            return
+        }
 
         // Perform similar logic as the replacement coordinator with regards to flushing the replacements.
+        if !self.pendingFlushCompletions.isEmpty {
+            await self.flushPendingReplacements(generation: generation)
+            return
+        }
 
-        self.replacementQueue.removeFirst()
-
-        if let next = self.replacementQueue.first {
-            await self.startReplacementAnimation(using: next)
-        } else if let onFlushCompletion = self.onFlushCompletion {
-            await onFlushCompletion()
-            self.onFlushCompletion = nil
+        if !self.pendingReplacements.isEmpty {
+            await self.startNextPendingReplacement(generation: generation)
         } else {
-            await self.restoreSelectionAcceptedReplacements(true)
+            self.replacementState = .idle
+            await self.restoreSelection(acceptedReplacements: true)
         }
     }
 }
