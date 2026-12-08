@@ -1208,6 +1208,51 @@ fn ANGLE_mod_2(x : vec3<f32>, y : vec3<f32>) -> vec3<f32> {
     EXPECT_TRUE(notFoundInCode(" % ")) << outputCode(SH_WGSL_OUTPUT);
 }
 
+// Test that the constants that are infinities and NaNs are bitcasts of private variables, which are
+// runtime expressions, as the WGSL const-expressions can't evaluate to infinities and NaNs. The
+// constants and global variables initialized with them are variables initialized at runtime.
+TEST_F(WGSLOutputTest, NonFiniteConstants)
+{
+    const std::string &shaderString =
+        R"(#version 300 es
+        precision highp float;
+
+        uniform float f;
+
+        const float kInf = 1e40;
+        const float kValues[2] = float[2](-1e40, 0.0 / 0.0);
+        float gInf = 1e40;
+
+        out vec4 color;
+
+        void main()
+        {
+            const float localValues[2] = float[2](1.0, -1e40);
+            color = vec4(f * kInf, kValues[int(f)], gInf, localValues[int(f)]);
+        })";
+    const std::string &preludeString =
+        R"(var<private> ANGLE_positiveInfinityBits : u32 = 0x7f800000u;
+var<private> ANGLE_negativeInfinityBits : u32 = 0xff800000u;
+var<private> ANGLE_NaNBits : u32 = 0x7fc00000u;
+)";
+    compile(shaderString);
+    EXPECT_TRUE(foundInCode(preludeString.c_str())) << outputCode(SH_WGSL_OUTPUT);
+    EXPECT_TRUE(foundInCode("var<private> _ukValues : array<f32, 2>;\n"))
+        << outputCode(SH_WGSL_OUTPUT);
+    EXPECT_TRUE(foundInCode("var<private> _ugInf : f32;\n")) << outputCode(SH_WGSL_OUTPUT);
+    EXPECT_TRUE(
+        foundInCode("  (_ukValues) = (array<f32, 2>(bitcast<f32>(ANGLE_negativeInfinityBits), "
+                    "bitcast<f32>(ANGLE_NaNBits)));\n"))
+        << outputCode(SH_WGSL_OUTPUT);
+    EXPECT_TRUE(foundInCode("  (_ugInf) = (bitcast<f32>(ANGLE_positiveInfinityBits));\n"))
+        << outputCode(SH_WGSL_OUTPUT);
+    EXPECT_TRUE(
+        foundInCode("  var _ulocalValues : array<f32, 2> = (array<f32, 2>(1.0f, "
+                    "bitcast<f32>(ANGLE_negativeInfinityBits)));\n"))
+        << outputCode(SH_WGSL_OUTPUT);
+    EXPECT_TRUE(notFoundInCode("INVALID")) << outputCode(SH_WGSL_OUTPUT);
+}
+
 TEST_F(WGSLOutputTest, GLFragColorWithUniform)
 {
     const std::string &shaderString =

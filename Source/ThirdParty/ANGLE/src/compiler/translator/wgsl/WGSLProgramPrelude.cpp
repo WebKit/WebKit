@@ -5,6 +5,9 @@
 //
 
 #include "compiler/translator/wgsl/WGSLProgramPrelude.h"
+
+#include <cmath>
+
 #include "common/log_utils.h"
 #include "compiler/translator/BaseTypes.h"
 #include "compiler/translator/ImmutableString.h"
@@ -258,8 +261,50 @@ ImmutableString WGSLProgramPrelude::builtInFunction(TOperator op,
     return ConcatId(GetBuiltInFunctionName(op), id);
 }
 
+// WGSL rejects the const-expressions that evaluate to infinities and NaNs (WGSL section 15.7.2),
+// and so the literals and bitcasts of constants that would. The bit patterns of these values are
+// read from private variables instead, which makes them runtime expressions.
+constexpr char kPositiveInfinityBits[] = "ANGLE_positiveInfinityBits";
+constexpr char kNegativeInfinityBits[] = "ANGLE_negativeInfinityBits";
+constexpr char kNaNBits[]              = "ANGLE_NaNBits";
+
+ImmutableString WGSLProgramPrelude::nonFiniteFloat(float value)
+{
+    ASSERT(!std::isfinite(value));
+    const char *bits;
+    if (std::isnan(value))
+    {
+        mUsesNaN = true;
+        bits     = kNaNBits;
+    }
+    else if (value > 0)
+    {
+        mUsesPositiveInfinity = true;
+        bits                  = kPositiveInfinityBits;
+    }
+    else
+    {
+        mUsesNegativeInfinity = true;
+        bits                  = kNegativeInfinityBits;
+    }
+    return BuildConcatenatedImmutableString("bitcast<f32>(", bits, ")");
+}
+
 void WGSLProgramPrelude::outputPrelude(TInfoSinkBase &sink)
 {
+    if (mUsesPositiveInfinity)
+    {
+        sink << "var<private> " << kPositiveInfinityBits << " : u32 = 0x7f800000u;\n";
+    }
+    if (mUsesNegativeInfinity)
+    {
+        sink << "var<private> " << kNegativeInfinityBits << " : u32 = 0xff800000u;\n";
+    }
+    if (mUsesNaN)
+    {
+        sink << "var<private> " << kNaNBits << " : u32 = 0x7fc00000u;\n";
+    }
+
     auto genPreIncOrDec = [&](ImmutableString addressSpace, const TType &type, ImmutableString op,
                               ImmutableString funcName) {
         TStringStream typeStr;

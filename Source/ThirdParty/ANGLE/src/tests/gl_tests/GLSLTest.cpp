@@ -30267,6 +30267,65 @@ TEST_P(GLSLBuiltInTest, ModVectorByVector)
     ok = ok && near(mod(vec4(7.5, -7.5, 7.5, -7.5) * one, vec4(2.0, 2.0, -2.0, -2.0)),
                     vec4(1.5, 0.5, -0.5, -1.5));)");
 }
+// Test constants that are infinities and NaNs, in expressions, in constants and in the initializers
+// of variables. ESSL 1.00 doesn't require infinities, so this only tests that the shaders compile
+// and run.
+TEST_P(GLSLBuiltInTest, NonFiniteConstants)
+{
+    testStatements(R"(
+    const float localInf = 1e40;
+    const vec2 localNaN = vec2(0.0 / 0.0, 1.0);
+    float x = 1.0 / 0.0 * one + localInf + localNaN.x + kInf + kNegInf + kNaN + kVec.x + gInf;
+    ok = ok || x == 0.0;)",
+                   R"(
+const float kInf = 1e40;
+const float kNegInf = -1.0 / 0.0;
+const float kNaN = 0.0 / 0.0;
+const vec2 kVec = vec2(1e40, 2.0);
+float gInf = -1e40;
+)");
+}
+
+// Test the values of the literals and the constant expressions that are infinities, which ESSL 3.00
+// requires (GLSL ES 3.00 sections 4.1.4 and 4.5.1), in expressions.
+TEST_P(GLSLBuiltInTest_ES3, InfinityInExpressions)
+{
+    testESSL3Statements(R"(
+    float x = -1.0 / 0.0;
+    ok = ok && x < -3.0e38 * one && 1e40 * one > 3.0e38 && -1e40 * one < -3.0e38;
+    ok = ok && vec2(1e40, 1.0).x * one > 3.0e38;)");
+}
+
+// Test the values of the constants that are infinities, global and local, of which some are indexed
+// dynamically.
+TEST_P(GLSLBuiltInTest_ES3, InfinityConstants)
+{
+    testESSL3Statements(R"(
+    const float localInf = 2e40;
+    const float localValues[2] = float[2](1.0, -1e40);
+    ok = ok && kInf > 3.0e38 * one && kNegInf < -3.0e38 * one && localInf > 3.0e38 * one;
+    ok = ok && localValues[ione] < -3.0e38 && localValues[ione - 1] == 1.0;
+    ok = ok && kValues[ione] > 3.0e38 && kValues[2 * ione] < -3.0e38 && kValues[0] == 1.0;
+    ok = ok && kVec.x > 3.0e38 * one && kVec.y == 2.0 * one;)",
+                        R"(
+const float kInf = 1e40;
+const float kNegInf = -1.0 / 0.0;
+const float kValues[3] = float[3](1.0, 1e40, -1e40);
+const vec2 kVec = vec2(1e40, 2.0);
+)");
+}
+
+// Test the values of the global variables that are initialized with infinities.
+TEST_P(GLSLBuiltInTest_ES3, InfinityGlobalInitializers)
+{
+    testESSL3Statements(R"(
+    ok = ok && gInf > 3.0e38 * one && gValues[ione] < -3.0e38 && gValues[0] == 1.0 * one;)",
+                        R"(
+float gInf = 1e40;
+float gValues[2] = float[2](1.0, -1e40);
+)");
+}
+
 }  // anonymous namespace
 
 ANGLE_INSTANTIATE_TEST_ES2_AND_ES3_AND_ES31_AND_ES32(
