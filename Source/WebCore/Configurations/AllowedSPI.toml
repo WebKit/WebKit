@@ -120,6 +120,58 @@ request = "rdar://194456490"
 cleanup = "rdar://194456500"
 classes = ["LTUITranslationViewController"]
 
+# PassKit SPI used to implement Apple Pay. Other browsers do not seem to want
+# this level of payments integration (on macOS, Chrome and Firefox require
+# scanning a QR code with an iPhone to use Apple Pay).
+[[not-web-essential]]
+request = "rdar://194547465"
+classes = [
+    "PKDisbursementPaymentRequest",
+    "PKPaymentInstallmentConfiguration",
+    "PKPaymentInstallmentItem",
+    "PKPaymentSetupConfiguration",
+    "PKPaymentSetupController",
+    "PKPaymentSetupFeature",
+    "PKPaymentSetupRequest",
+    "PKPaymentSetupViewController",
+    "PKShippingMethods",
+]
+selectors = [
+    { name = "applicationMetadata", class = "PKPaymentInstallmentConfiguration" },
+    { name = "apr", class = "PKPaymentInstallmentItem" },
+    { name = "bindToken", class = "PKPaymentMethod" },
+    { name = "bindingTotalAmount", class = "PKPaymentInstallmentConfiguration" },
+    { name = "feature", class = "PKPaymentInstallmentConfiguration" },
+    { name = "installmentAuthorizationToken", class = "PKPayment" },
+    { name = "installmentItemType", class = "PKPaymentInstallmentItem" },
+    { name = "installmentItems", class = "PKPaymentInstallmentConfiguration" },
+    { name = "installmentMerchantIdentifier", class = "PKPaymentInstallmentConfiguration" },
+    { name = "isInStorePurchase", class = "PKPaymentInstallmentConfiguration" },
+    { name = "openToBuyThresholdAmount", class = "PKPaymentInstallmentConfiguration" },
+    { name = "programIdentifier", class = "PKPaymentInstallmentItem" },
+    { name = "programTerms", class = "PKPaymentInstallmentItem" },
+    { name = "referrerIdentifier", class = "PKPaymentInstallmentConfiguration" },
+    { name = "retailChannel", class = "PKPaymentInstallmentConfiguration" },
+    { name = "setApplicationMetadata:", class = "PKPaymentInstallmentConfiguration" },
+    { name = "setApr:", class = "PKPaymentInstallmentItem" },
+    { name = "setBindingTotalAmount:", class = "PKPaymentInstallmentConfiguration" },
+    { name = "setFeature:", class = "PKPaymentInstallmentConfiguration" },
+    { name = "setInStorePurchase:", class = "PKPaymentInstallmentConfiguration" },
+    { name = "setInstallmentItemType:", class = "PKPaymentInstallmentItem" },
+    { name = "setInstallmentItems:", class = "PKPaymentInstallmentConfiguration" },
+    { name = "setInstallmentMerchantIdentifier:", class = "PKPaymentInstallmentConfiguration" },
+    { name = "setOpenToBuyThresholdAmount:", class = "PKPaymentInstallmentConfiguration" },
+    { name = "setProgramIdentifier:", class = "PKPaymentInstallmentItem" },
+    { name = "setProgramTerms:", class = "PKPaymentInstallmentItem" },
+    { name = "setReferrerIdentifier:", class = "PKPaymentInstallmentConfiguration" },
+    { name = "setRetailChannel:", class = "PKPaymentInstallmentConfiguration" },
+    { name = "supportedOptions", class = "PKPaymentSetupFeature" },
+]
+symbols = [
+    "PKCanMakePaymentsWithMerchantIdentifierDomainAndSourceApplication",
+    "PKDrawApplePayButtonWithCornerRadius",
+]
+
 [[temporary-usage]]
 request = "rdar://141698311"
 cleanup = "rdar://157890302"

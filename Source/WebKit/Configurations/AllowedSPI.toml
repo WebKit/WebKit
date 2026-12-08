@@ -259,6 +259,47 @@ symbols = [
     "IOHIDEventSystemClientCreate",
 ]
 
+# PassKit SPI used to implement Apple Pay. Other browsers do not seem to want
+# this level of payments integration (on macOS, Chrome and Firefox require
+# scanning a QR code with an iPhone to use Apple Pay).
+[[not-web-essential]]
+request = "rdar://194547465"
+selectors = [
+    { name = "APIType", class = "PKPaymentRequest" },
+    { name = "availableShippingMethods", class = "PKPaymentRequest" },
+    { name = "availableShippingMethods", class = "PKPaymentRequestUpdate" },
+    { name = "initWithMethods:defaultMethod:", class = "PKShippingMethods" },
+    { name = "initWithPaymentSetupRequest:", class = "PKPaymentSetupViewController" },
+    { name = "openPaymentSetupForMerchantIdentifier:domain:completion:", class = "PKPassLibrary" },
+    { name = "paymentSetupFeaturesForConfiguration:completion:", class = "PKPaymentSetupController" },
+    { name = "setAPIType:", class = "PKPaymentRequest" },
+    { name = "setAvailableShippingMethods:", class = "PKPaymentRequest" },
+    { name = "setAvailableShippingMethods:", class = "PKPaymentRequestUpdate" },
+    { name = "setCTDataConnectionServiceType:", class = "PKPaymentRequest" },
+    { name = "setExpectsMerchantSession:", class = "PKPaymentRequest" },
+    { name = "setInstallmentConfiguration:", class = "PKPaymentRequest" },
+    { name = "setInstallmentGroupIdentifier:", class = "PKPaymentRequestPaymentMethodUpdate" },
+    { name = "setOriginatingURL:", class = "AMSEngagementRequest" },
+    { name = "setOriginatingURL:", class = "PKPaymentRequest" },
+    { name = "setOriginatingURL:", class = "PKPaymentSetupConfiguration" },
+    { name = "setPaymentSetupFeatures:", class = "PKPaymentSetupRequest" },
+    { name = "setPrivateDelegate:", class = "PKPaymentAuthorizationController" },
+    { name = "setPrivateDelegate:", class = "PKPaymentAuthorizationViewController" },
+    { name = "setReferrerIdentifier:", class = "PKPaymentSetupConfiguration" },
+    { name = "setRequestType:", class = "PKPaymentRequest" },
+    { name = "setSignature:", class = "PKPaymentSetupConfiguration" },
+    { name = "setSignedFields:", class = "PKPaymentSetupConfiguration" },
+    { name = "setThumbnailURLs:", class = "PKPaymentRequest" },
+]
+
+[[not-web-essential]]
+request = "rdar://194547465"
+selectors = [
+    { name = "paymentServicesMerchantURLForAPIType:completion:", class = "PKPaymentAuthorizationController" },
+    { name = "paymentServicesMerchantURLForAPIType:completion:", class = "PKPaymentAuthorizationViewController" },
+]
+requires = ["!HAVE_PASSKIT_PAYMENT_SERVICES_MERCHANT_URL_IS_DELEGATED"]
+
 # Added in rdar://112101742.
 [[equivalent-api]]
 request = "rdar://157876115"
