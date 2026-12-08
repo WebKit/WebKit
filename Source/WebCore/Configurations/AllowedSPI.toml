@@ -355,6 +355,20 @@ symbols = [
 ]
 requires = ["ENABLE_ADVANCED_PRIVACY_PROTECTIONS"]
 
+# WebPrivacy is a WebKit component that downloads privacy-related resources
+# (tracker, link filtering and quirks data) from an Apple server; it does not
+# interact with the system. This is not really a permanent exception request;
+# it's a bug to change audit-spi to stop tracking WebPrivacy as SPI.
+[[not-web-essential]]
+request = "rdar://157886589"
+classes = [
+    "WPLinkFilteringData",
+    "WPResourceRequestOptions",
+    "WPResources",
+    "WPStorageAccessPromptQuirk",
+    "WPStorageAccessPromptQuirksData",
+]
+
 # CFNetwork SPI used by WebKit's network stack implementation. Other browser engines
 # can, and often do, provide their own network stack implementation, and would
 # not need this SPI.
@@ -598,3 +612,53 @@ selectors = [
     { name = "tokenContent", class = "?" },
     { name = "tokenWaitingActivationWithContent:error:", class = "?" },
 ]
+
+# Selectors and classes defined by WebKit's own frameworks (WebKitLegacy
+# delegate callbacks and informal protocols, WebKitLegacy classes, and
+# internal WebCore / WebKit categories). No OS framework provides them, so they
+# are not system SPI. This is not really a permanent exception request; it's a
+# bug to change audit-spi to treat interfaces defined by WebKit's own frameworks
+# as part of the WebKit stack.
+[[not-web-essential]]
+request = "rdar://194279772"
+selectors = [
+    { name = "_didFinishScrollingOrZooming", class = "?" },
+    { name = "_dispatchTileDidDraw:", class = "?" },
+    { name = "_initializeScriptDOMNodeImp", class = "?" },
+    { name = "_scheduleRenderingUpdateForPendingTileCacheRepaint", class = "?" },
+    { name = "_webcore_releaseOnWebThread", class = "?" },
+    { name = "_webcore_releaseWithWebThreadLock", class = "?" },
+    { name = "_willStartScrollingOrZooming", class = "?" },
+    { name = "createPluginBindingsInstance:", class = "?" },
+    { name = "finalizeForWebScript", class = "?" },
+    { name = "invokeDefaultMethodWithArguments:", class = "?" },
+    { name = "invokeUndefinedMethodFromWebScript:withArguments:", class = "?" },
+    { name = "isKeyExcludedFromWebScript:", class = "?" },
+    { name = "isSelectorExcludedFromWebScript:", class = "?" },
+    { name = "objectForWebScript", class = "?" },
+    { name = "scrollView:shouldScrollToPoint:", class = "?" },
+    { name = "webScriptNameForKey:", class = "?" },
+    { name = "webScriptNameForSelector:", class = "?" },
+]
+
+# WebContentAnalysis is essentially a WebKit framework, used to implement
+# WebKit's parental controls content filtering; it is not a system framework
+# beneath WebKit.
+[[not-web-essential]]
+request = "rdar://194280608"
+classes = [
+    "WebFilterEvaluator",
+]
+
+[[not-web-essential]]
+request = "rdar://194280608"
+selectors = [
+    { name = "addData:", class = "?" },
+    { name = "dataComplete", class = "?" },
+    { name = "filterState", class = "?" },
+    { name = "initWithResponse:", class = "?" },
+    { name = "isManagedSession", class = "?" },
+    { name = "setBrowserAuditToken:", class = "?" },
+    { name = "unblockWithCompletion:", class = "?" },
+]
+requires = ["!HAVE_WEBCONTENTRESTRICTIONS", "HAVE_WEBCONTENTANALYSIS_FRAMEWORK"]

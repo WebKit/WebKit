@@ -91,18 +91,6 @@ selectors = [
 ]
 requires = ["!HAVE_LINK_PRESENTATION_CHANGE_FOR_RADAR_115801517"]
 
-[[legacy]]
-selectors = [
-    { name = "addData:", class = "?" },
-    { name = "dataComplete", class = "?" },
-    { name = "filterState", class = "?" },
-    { name = "initWithResponse:", class = "?" },
-    { name = "isManagedSession", class = "?" },
-    { name = "setBrowserAuditToken:", class = "?" },
-    { name = "unblockWithCompletion:", class = "?" },
-]
-requires = ["!HAVE_WEBCONTENTRESTRICTIONS", "HAVE_WEBCONTENTANALYSIS_FRAMEWORK"]
-
 # ------------------------------------------------------------------------
 # Below are uncategorized and unconditionally used SPI introduced in older
 # releases.
@@ -175,12 +163,6 @@ classes = [
     "VKCImageAnalysisOverlayView",
     "VKCImageAnalyzer",
     "VKCImageAnalyzerRequest",
-    "WPLinkFilteringData",
-    "WPResourceRequestOptions",
-    "WPResources",
-    "WPStorageAccessPromptQuirk",
-    "WPStorageAccessPromptQuirksData",
-    "WebFilterEvaluator",
     "__AVPlayerLayerView",
 ]
 selectors = [
@@ -188,26 +170,19 @@ selectors = [
     { name = "_accessibilityUnregister", class = "?" },
     { name = "_attributedStringForRange:", class = "?" },
     { name = "_classicMode", class = "?" },
-    { name = "_didFinishScrollingOrZooming", class = "?" },
     { name = "_disambiguated_due_to_CIImage_colorWithCGColor:", class = "?" },
-    { name = "_dispatchTileDidDraw:", class = "?" },
     { name = "_hardwareKeyboard", class = "?" },
     { name = "_htmlDocumentFragmentString:documentAttributes:subresources:", class = "?" },
-    { name = "_initializeScriptDOMNodeImp", class = "?" },
     { name = "_isClassic", class = "?" },
     { name = "_isHostedInAnotherProcess", class = "?" },
     { name = "_performAsDataOwner:block:", class = "?" },
     { name = "_referenceBounds", class = "?" },
-    { name = "_scheduleRenderingUpdateForPendingTileCacheRepaint", class = "?" },
     { name = "_setIdleTimerDisabled:forReason:", class = "?" },
     { name = "_setIgnoreAppSupportedOrientations:", class = "?" },
     { name = "_setMaximumRecognitionDuration:", class = "?" },
     { name = "_standardMarkerAttributesForAttributes:", class = "?" },
     { name = "_web_URLWithString:relativeToURL:", class = "?" },
     { name = "_web_localizedDescription", class = "?" },
-    { name = "_webcore_releaseOnWebThread", class = "?" },
-    { name = "_webcore_releaseWithWebThreadLock", class = "?" },
-    { name = "_willStartScrollingOrZooming", class = "?" },
     { name = "acquireWithHandler:invalidationHandler:", class = "?" },
     { name = "addNetworkReachableObserver:selector:", class = "?" },
     { name = "alphaThreshold", class = "?" },
@@ -223,14 +198,12 @@ selectors = [
     { name = "colorWithCalibratedRed:green:blue:alpha:", class = "?" },
     { name = "containsAttachments", class = "?" },
     { name = "createFencePort", class = "?" },
-    { name = "createPluginBindingsInstance:", class = "?" },
     { name = "currentTimeStamp", class = "?" },
     { name = "currentValue", class = "AVValueTiming" },
     { name = "document:attachment:forURL:", class = "?" },
     { name = "feature", class = "?" },
     { name = "filterRequired", class = "?" },
     { name = "filterWithType:", class = "?" },
-    { name = "finalizeForWebScript", class = "?" },
     { name = "finishConverting", class = "?" },
     { name = "finishedAppendingData", class = "?" },
     { name = "finishedLoadingWithDecisionHandler:", class = "?" },
@@ -249,14 +222,9 @@ selectors = [
     { name = "installmentItemType", class = "?" },
     { name = "installmentItems", class = "?" },
     { name = "installmentMerchantIdentifier", class = "?" },
-    { name = "invokeDefaultMethodWithArguments:", class = "?" },
-    { name = "invokeUndefinedMethodFromWebScript:withArguments:", class = "?" },
     { name = "isInStorePurchase", class = "?" },
-    { name = "isKeyExcludedFromWebScript:", class = "?" },
     { name = "isNetworkReachable", class = "?" },
-    { name = "isSelectorExcludedFromWebScript:", class = "?" },
     { name = "maxAlpha", class = "?" },
-    { name = "objectForWebScript", class = "?" },
     { name = "openToBuyThresholdAmount", class = "?" },
     { name = "optionID", class = "?" },
     { name = "pictureInPicturePlayerLayerView", class = "?" },
@@ -276,7 +244,6 @@ selectors = [
     { name = "retailChannel", class = "?" },
     { name = "revealRangeAtIndex:selectedRanges:shouldUpdateSelection:", class = "?" },
     { name = "safeRequestForRequest:", class = "?" },
-    { name = "scrollView:shouldScrollToPoint:", class = "?" },
     { name = "setAllowsHitTesting:", class = "?" },
     { name = "setApplicationMetadata:", class = "?" },
     { name = "setApr:", class = "?" },
@@ -320,8 +287,6 @@ selectors = [
     { name = "valueWithCAColorMatrix:", class = "?" },
     { name = "videoView", class = "?" },
     { name = "viewControllerForView:", class = "?" },
-    { name = "webScriptNameForKey:", class = "?" },
-    { name = "webScriptNameForSelector:", class = "?" },
     { name = "willSendRequest:decisionHandler:", class = "?" },
 ]
 symbols = [

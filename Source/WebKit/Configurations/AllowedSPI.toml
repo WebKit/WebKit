@@ -61,10 +61,115 @@ selectors = [
 ]
 requires = ["HAVE_SAFE_BROWSING"]
 
+# SafariSafeBrowsing is essentially a WebKit framework, used to implement
+# WebKit's Safe Browsing support; it is not a system framework beneath WebKit.
+[[not-web-essential]]
+request = "rdar://165225257"
+classes = [
+    "SSBLookupContext",
+]
+selectors = [
+    { name = "isMalware", class = "?" },
+    { name = "isPhishing", class = "?" },
+    { name = "isUnwantedSoftware", class = "?" },
+    { name = "learnMoreURL", class = "?" },
+    { name = "localizedProviderDisplayName", class = "?" },
+    { name = "localizedProviderShortName", class = "?" },
+    { name = "lookUpURL:completionHandler:", class = "?" },
+    { name = "lookUpURL:isMainFrame:hasHighConfidenceOfSafety:completionHandler:", class = "?" },
+    { name = "malwareDetailsBaseURLString", class = "?" },
+    { name = "reportAnErrorBaseURLString", class = "?" },
+    { name = "serviceLookupResults", class = "?" },
+    { name = "sharedLookupContext", class = "?" },
+]
+
+# AuthenticationServicesCore is essentially a WebKit / Safari framework, used to
+# implement WebKit's Web Authentication support.
+[[not-web-essential]]
+request = "rdar://166711133"
+classes = [
+    "ASCAgentProxy",
+    "ASCAppleIDCredential",
+    "ASCAuthorizationPresentationContext",
+    "ASCAuthorizationPresenter",
+    "ASCCredentialRequestContext",
+    "ASCPlatformPublicKeyCredentialAssertion",
+    "ASCPlatformPublicKeyCredentialLoginChoice",
+    "ASCPlatformPublicKeyCredentialRegistration",
+    "ASCPublicKeyCredentialAssertionOptions",
+    "ASCPublicKeyCredentialCreationOptions",
+    "ASCPublicKeyCredentialDescriptor",
+    "ASCSecurityKeyPublicKeyCredentialAssertion",
+    "ASCSecurityKeyPublicKeyCredentialLoginChoice",
+    "ASCSecurityKeyPublicKeyCredentialRegistration",
+    "ASCWebAuthenticationExtensionsClientInputs",
+    "ASCWebKitSPISupport",
+    "ASGlobalFrameIdentifier",
+]
+selectors = [
+    { name = "addLoginChoice:", class = "?" },
+    { name = "cancelCurrentRequest", class = "?" },
+    { name = "credentialKind", class = "?" },
+    { name = "dismissWithError:", class = "?" },
+    { name = "entepriseAttestationIdentityPersistentReferenceForRelyingParty:", class = "ASCWebKitSPISupport" },
+    { name = "getArePasskeysDisallowedForRelyingParty:withCompletionHandler:", class = "?" },
+    { name = "getCanCurrentProcessAccessPasskeysForRelyingParty:withCompletionHandler:", class = "?" },
+    { name = "initAssertionPlaceholderChoice", class = "?" },
+    { name = "initRegistrationChoiceWithOptions:", class = "?" },
+    { name = "initWithAppID:", class = "?" },
+    { name = "initWithKind:relyingPartyIdentifier:clientDataJSON:userVerificationPreference:allowedCredentials:", class = "?" },
+    { name = "initWithKind:relyingPartyIdentifier:clientDataJSON:userVerificationPreference:allowedCredentials:origin:", class = "?" },
+    { name = "initWithName:displayName:userHandle:", class = "?" },
+    { name = "initWithPageID:frameID:", class = "?" },
+    { name = "initWithRequestContext:appIdentifier:", class = "?" },
+    { name = "initWithRequestTypes:", class = "?" },
+    { name = "initWithUser:identityToken:state:", class = "?" },
+    { name = "isRegistrationRequest", class = "?" },
+    { name = "performAuthorizationRequestsForContext:withCompletionHandler:", class = "?" },
+    { name = "performSilentAuthorizationRequestsForContext:withCompletionHandler:", class = "?" },
+    { name = "presentAuthorizationWithContext:completionHandler:", class = "?" },
+    { name = "presentError:forService:completionHandler:", class = "?" },
+    { name = "presentNewPINEntryInterfaceWithMinLength:", class = "?" },
+    { name = "presentPINEntryInterface", class = "?" },
+    { name = "requestTypes", class = "?" },
+    { name = "setClientDataJSON:", class = "?" },
+    { name = "setDestinationSiteForCrossSiteAssertion:", class = "?" },
+    { name = "setGlobalFrameID:", class = "?" },
+    { name = "setPlatformKeyCredentialAssertionOptions:", class = "?" },
+    { name = "setPlatformKeyCredentialCreationOptions:", class = "?" },
+    { name = "setSecurityKeyCredentialAssertionOptions:", class = "?" },
+    { name = "setSecurityKeyCredentialCreationOptions:", class = "?" },
+    { name = "setServiceName:", class = "?" },
+    { name = "setShouldRequireResidentKey:", class = "?" },
+    { name = "setSupportedAlgorithmIdentifiers:", class = "?" },
+    { name = "setUserDisplayName:", class = "?" },
+    { name = "setUserIdentifier:", class = "?" },
+    { name = "setWindowSceneIdentifier:", class = "?" },
+    { name = "shouldUseAlternateCredentialStore", class = "?" },
+    { name = "shouldUseAlternateKeychainAttribute", class = "?" },
+    { name = "updateInterfaceForUserVisibleError:", class = "?" },
+    { name = "updateInterfaceWithLoginChoices:", class = "?" },
+]
+
 [[not-web-essential]]
 request = "rdar://166711133"
 selectors = [
-    { name = "entepriseAttestationIdentityPersistentReferenceForRelyingParty:", class = "ASCWebKitSPISupport" },
+    { name = "getClientCapabilitiesForRelyingParty:withCompletionHandler:", class = "ASCWebKitSPISupport" },
+]
+requires = ["!SDKDB_HAS_148943382"]
+
+# SSReadingList is Safari's Reading List; WebKit only uses it to offer an
+# "Add to Reading List" action. It is a Safari component rather than a system
+# framework beneath WebKit.
+[[not-web-essential]]
+request = "rdar://194454004"
+classes = [
+    "SSReadingList",
+]
+selectors = [
+    { name = "addReadingListItemWithURL:title:previewText:error:", class = "SSReadingList" },
+    { name = "defaultReadingList", class = "SSReadingList" },
+    { name = "supportsURL:", class = "SSReadingList" },
 ]
 
 # Used to convert dictation alternatives between UIKit's older text input path
@@ -295,6 +400,9 @@ requires = ["HAVE_LIQUID_GLASS"]
 request = "rdar://157886589"
 selectors = [
     {name = "allowedCategories", class = "WPFingerprintingScript"},
+    { name = "isFirstParty", class = "?" },
+    { name = "isTopDomain", class = "?" },
+    { name = "requestFingerprintingScripts:completionHandler:", class = "?" },
 ]
 requires = ["ENABLE_SCRIPT_TRACKING_PRIVACY_PROTECTIONS"]
 
@@ -312,6 +420,41 @@ selectors = [
     {name = "requestDisabledSecurityFlags:", class = "?"},
 ]
 requires = ["ENABLE_ADVANCED_PRIVACY_PROTECTIONS"]
+
+# WebPrivacy is a WebKit component that downloads privacy-related resources
+# (tracker, link filtering and quirks data) from an Apple server; it does not
+# interact with the system. This is not really a permanent exception request;
+# it's a bug to change audit-spi to stop tracking WebPrivacy as SPI.
+[[not-web-essential]]
+request = "rdar://157886589"
+selectors = [
+    { name = "canBlock", class = "?" },
+    { name = "domainPairings", class = "?" },
+    { name = "netMaskLength", class = "?" },
+    { name = "prepareResourceMonitorRulesForStore:completionHandler:", class = "?" },
+    { name = "queryParameter", class = "?" },
+    { name = "quirkDomains", class = "?" },
+    { name = "quirks", class = "?" },
+    { name = "requestAllowedLinkFilteringData:completionHandler:", class = "?" },
+    { name = "requestHighValueFraudTargetDomains:completionHandler:", class = "?" },
+    { name = "requestLinkFilteringData:completionHandler:", class = "?" },
+    { name = "requestStorageAccessPromptQuirksData:completionHandler:", class = "?" },
+    { name = "requestStorageAccessUserAgentStringQuirksData:completionHandler:", class = "?" },
+    { name = "requestTrackerDomainNamesData:completionHandler:", class = "?" },
+    { name = "requestTrackerNetworkAddresses:completionHandler:", class = "?" },
+    { name = "setAfterUpdates:", class = "?" },
+    { name = "triggerPages", class = "?" },
+    { name = "userAgentString", class = "?" },
+]
+
+[[not-web-essential]]
+# Same request as above: this is WebPrivacy, which audit-spi should stop
+# tracking as SPI.
+request = "rdar://157886589"
+selectors = [
+    { name = "requestResourceMonitorRulesSource:completionHandler:", class = "?" },
+]
+requires = ["ENABLE_HEAVY_AD_UNLOADING"]
 
 [[temporary-usage]]
 request = "rdar://157888734"
@@ -676,3 +819,27 @@ selectors = [
     { name = "initWithSize:scale:", class = "ISImageDescriptor" },
 ]
 requires = ["ENABLE_ATTACHMENT_ELEMENT"]
+
+# Selectors and classes defined by WebKit's own frameworks (WebKitLegacy
+# delegate callbacks and informal protocols, WebKitLegacy classes, and
+# internal WebCore / WebKit categories). No OS framework provides them, so they
+# are not system SPI. This is not really a permanent exception request; it's a
+# bug to change audit-spi to treat interfaces defined by WebKit's own frameworks
+# as part of the WebKit stack.
+[[not-web-essential]]
+request = "rdar://194279772"
+classes = [
+    "WebArchive",
+    "WebResource",
+    "WebSelectionRect",
+]
+selectors = [
+    { name = "setContainsEnd:", class = "?" },
+    { name = "setContainsStart:", class = "?" },
+    { name = "setIsFirstOnLine:", class = "?" },
+    { name = "setIsHorizontal:", class = "?" },
+    { name = "setIsInFixedPosition:", class = "?" },
+    { name = "setIsLastOnLine:", class = "?" },
+    { name = "setIsLineBreak:", class = "?" },
+    { name = "webProcessPlugInBrowserContextController:didSameDocumentNavigationForFrame:", class = "?" },
+]
