@@ -2058,28 +2058,50 @@ static std::optional<LayoutUnit> alignmentBaselineForGridItem(const RenderGrid& 
     return grid.logicalTopForChild(gridItem) + *baseline;
 }
 
+static LayoutUnit synthesizedAlignmentBaselineForGridItem(const RenderGrid& grid, const RenderBox& gridItem)
+{
+    auto gridWritingMode = grid.style().writingMode();
+    auto dominantBaseline = BaselineAlignment::dominantBaseline(gridWritingMode);
+    auto direction = grid.isHorizontalWritingMode() ? BoxAxis::Horizontal : BoxAxis::Vertical;
+    return grid.logicalTopForChild(gridItem) + BaselineAlignment::synthesizedBaseline(gridItem, dominantBaseline, gridWritingMode, direction, BaselineSynthesisEdge::BorderBox);
+}
+
+// The first baseline set uses the highest baseline and the last baseline set the lowest: the one nearest the grid
+// container's start or end edge. Baselines are offsets from the container's logical top, so the highest is the smallest.
+static LayoutUnit baselineNearestEdge(const Vector<LayoutUnit>& baselines, ItemPosition baselineSet)
+{
+    ASSERT(!baselines.isEmpty());
+    return baselineSet == ItemPosition::Baseline ? std::ranges::min(baselines) : std::ranges::max(baselines);
+}
+
 // https://drafts.csswg.org/css-grid-3/#grid-lanes-baseline-alignment
 // "The first baseline set of the grid container in this axis is generated from the highest alignment baseline
 // among the grid items placed first in each track, and the last baseline set from the lowest alignment baseline
 // among the grid items placed last in each track."
-static std::optional<LayoutUnit> stackingAxisBaselineForGridLanes(const RenderGrid& grid, ItemPosition alignment)
+// https://github.com/w3c/csswg-drafts/issues/14444 resolved: "If no real baselines in any first items, synthesize them
+// and take the highest, matching Grid as much as possible."
+static std::optional<LayoutUnit> stackingAxisBaselineForGridLanes(const RenderGrid& grid, ItemPosition baselineSet)
 {
     ASSERT(grid.hasStackingAxisRows());
-    std::optional<LayoutUnit> containerBaseline;
+    Vector<LayoutUnit> realBaselines;
+    Vector<LayoutUnit> synthesizedBaselines;
     auto& currentGrid = grid.currentGrid();
     for (unsigned column = 0; column < currentGrid.numTracks(Style::GridTrackSizingDirection::Columns); ++column) {
         auto& gridItemsInTrack = currentGrid.cell(0, column);
         if (gridItemsInTrack.isEmpty())
             continue;
-        CheckedRef gridItem = *(alignment == ItemPosition::Baseline ? gridItemsInTrack.first() : gridItemsInTrack.last());
-        auto trackBaseline = alignmentBaselineForGridItem(grid, gridItem, alignment);
-        // FIXME: Handle an item with no baseline once https://github.com/w3c/csswg-drafts/issues/14444 is resolved.
-        if (!trackBaseline)
-            return { };
-        if (!containerBaseline || (alignment == ItemPosition::Baseline ? *trackBaseline < *containerBaseline : *trackBaseline > *containerBaseline))
-            containerBaseline = trackBaseline;
+        CheckedRef firstOrLastItem = *(baselineSet == ItemPosition::Baseline ? gridItemsInTrack.first() : gridItemsInTrack.last());
+        if (auto itemBaseline = alignmentBaselineForGridItem(grid, firstOrLastItem, baselineSet))
+            realBaselines.append(*itemBaseline);
+        else
+            synthesizedBaselines.append(synthesizedAlignmentBaselineForGridItem(grid, firstOrLastItem));
     }
-    return containerBaseline;
+
+    if (!realBaselines.isEmpty())
+        return baselineNearestEdge(realBaselines, baselineSet);
+    if (!synthesizedBaselines.isEmpty())
+        return baselineNearestEdge(synthesizedBaselines, baselineSet);
+    return { };
 }
 
 std::optional<LayoutUnit> RenderGrid::firstLineBaseline() const
@@ -2087,10 +2109,8 @@ std::optional<LayoutUnit> RenderGrid::firstLineBaseline() const
     if ((isWritingModeRoot() && !isFlexItem()) || !currentGrid().hasGridItems() || shouldApplyLayoutContainment())
         return { };
 
-    if (hasStackingAxisRows()) {
-        if (auto baseline = stackingAxisBaselineForGridLanes(*this, ItemPosition::Baseline))
-            return baseline;
-    }
+    if (hasStackingAxisRows())
+        return stackingAxisBaselineForGridLanes(*this, ItemPosition::Baseline);
 
     // Finding the first grid item in grid order.
     CheckedPtr baselineGridItem = this->baselineGridItem(ItemPosition::Baseline);
@@ -2119,10 +2139,8 @@ std::optional<LayoutUnit> RenderGrid::lastLineBaseline() const
     if (isWritingModeRoot() || !currentGrid().hasGridItems() || shouldApplyLayoutContainment())
         return { };
 
-    if (hasStackingAxisRows()) {
-        if (auto baseline = stackingAxisBaselineForGridLanes(*this, ItemPosition::LastBaseline))
-            return baseline;
-    }
+    if (hasStackingAxisRows())
+        return stackingAxisBaselineForGridLanes(*this, ItemPosition::LastBaseline);
 
     CheckedPtr baselineGridItem = this->baselineGridItem(ItemPosition::LastBaseline);
     if (!baselineGridItem)
