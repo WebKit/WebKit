@@ -287,6 +287,7 @@ http/tests/security/clipboard/drag-drop-html-cross-origin-iframe-in-same-origin.
 fast/shapes/shape-outside-floats/shape-outside-imagedata-overflow.html [ Skip ]
 
 [ Debug ] fast/files/blob-stream-chunks.html [ Skip ]
+[ Debug ] imported/w3c/web-platform-tests/FileAPI/blob/Blob-constructor-large-part.tentative.window.html [ Skip ]
 [ Debug ] security/decode-buffer-size.html [ Skip ]
 [ Debug ] security/text-decode-long-strings.html [ Skip ]
 

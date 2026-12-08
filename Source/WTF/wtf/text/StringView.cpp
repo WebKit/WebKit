@@ -207,14 +207,25 @@ std::expected<void, UTF8ConversionError> tryConvertToUTF8(std::span<const char16
 
 Vector<uint8_t> utf8Bytes(StringView string)
 {
+    auto bytes = tryUTF8Bytes(string);
+    RELEASE_ASSERT(bytes);
+    return WTF::move(*bytes);
+}
+
+std::expected<Vector<uint8_t>, UTF8ConversionError> tryUTF8Bytes(StringView string)
+{
     if (string.is8Bit()) {
-        Vector<uint8_t> bytes(Unicode::lengthUTF8(string.span8()));
+        size_t utf8Length = Unicode::lengthUTF8(string.span8());
+        if (!isValidCapacityForVector<uint8_t>(utf8Length)) [[unlikely]]
+            return makeUnexpected(UTF8ConversionError::OutOfMemory);
+        Vector<uint8_t> bytes(utf8Length);
         Unicode::convertIntoBuffer(string.span8(), byteCast<char8_t>(bytes.mutableSpan()));
         return bytes;
     }
     Vector<uint8_t> bytes;
     auto result = convertUTF16ToUTF8(string.span16(), bytes, ConversionMode::Lenient);
-    RELEASE_ASSERT(result);
+    if (!result)
+        return makeUnexpected(result.error());
     return bytes;
 }
 

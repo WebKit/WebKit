@@ -302,6 +302,8 @@ WTF_EXPORT_PRIVATE StringViewWithUnderlyingString normalizedNFC(StringView);
 WTF_EXPORT_PRIVATE String normalizedNFC(const String&);
 
 WTF_EXPORT_PRIVATE Vector<uint8_t> utf8Bytes(StringView);
+// Fails with UTF8ConversionError::OutOfMemory if the UTF-8 is too long to fit in a Vector.
+WTF_EXPORT_PRIVATE std::expected<Vector<uint8_t>, UTF8ConversionError> tryUTF8Bytes(StringView);
 
 LIFETIME_FOR_SWIFT_6_5(immortal) inline StringView nullStringView() { return { }; }
 LIFETIME_FOR_SWIFT_6_5(immortal) inline StringView emptyStringView() { return ""_span; }
@@ -1706,5 +1708,6 @@ using WTF::emptyStringView;
 using WTF::codePointCompare;
 using WTF::codePointCompareLessThan;
 using WTF::utf8Bytes;
+using WTF::tryUTF8Bytes;
 
 #include <wtf/text/StringImplFunctions.h>
