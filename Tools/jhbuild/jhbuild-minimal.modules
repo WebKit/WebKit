@@ -120,6 +120,9 @@
 
   <meson id="freetype" mesonargs="-Dbrotli=enabled -Dbzip2=enabled -Dharfbuzz=disabled -Dpng=enabled -Dzlib=enabled">
     <pkg-config>freetype2.pc</pkg-config>
+    <dependencies>
+      <dep package="brotli"/>
+    </dependencies>
     <branch module="freetype/freetype"
             repo="git.freedesktop.org"
             tag="VER-2-11-1"
@@ -196,6 +199,7 @@
   <meson id="libsoup" mesonargs="-Dgssapi=disabled -Dvapi=disabled -Dntlm=disabled -Dsysprof=disabled -Dautobahn=disabled -Dpkcs11_tests=disabled">
     <pkg-config>libsoup-3.0.pc</pkg-config>
     <dependencies>
+      <dep package="brotli"/>
       <dep package="glib"/>
       <dep package="glib-networking"/>
       <dep package="libpsl"/>
@@ -249,11 +253,21 @@
             checkoutdir="glib-networking-${version}"/>
   </meson>
 
+  <cmake id="brotli" cmakeargs="-DBUILD_SHARED_LIBS=ON -DBROTLI_BUILD_TOOLS=OFF -DBROTLI_DISABLE_TESTS=ON">
+    <pkg-config>libbrotlidec.pc</pkg-config>
+    <branch module="google/brotli"
+            repo="github.com"
+            version="1.2.1"
+            tag="v1.2.1"
+            checkoutdir="brotli-${version}"/>
+  </cmake>
+
   <!-- libjxl required for JPEGXL support -->
   <cmake id="libjxl"
          cmakeargs="-DBUILD_TESTING=OFF
                     -DCMAKE_POLICY_VERSION_MINIMUM=3.5
                     -DPROVISION_DEPENDENCIES=ON
+                    -DJPEGXL_FORCE_SYSTEM_BROTLI=ON
                     -DJPEGXL_ENABLE_FUZZERS=OFF
                     -DJPEGXL_ENABLE_DEVTOOLS=OFF
                     -DJPEGXL_ENABLE_TOOLS=OFF
@@ -271,6 +285,9 @@
                     -DJPEGXL_WARNINGS_AS_ERRORS=OFF
                     -DJPEGXL_ENABLE_SKCMS=ON">
     <pkg-config>libjxl.pc</pkg-config>
+    <dependencies>
+      <dep package="brotli"/>
+    </dependencies>
     <branch module="libjxl/libjxl.git"
             version="0.8.2"
             tag="v0.8.2"
