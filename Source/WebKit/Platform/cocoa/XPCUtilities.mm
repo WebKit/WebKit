@@ -45,11 +45,11 @@ void terminateWithReason(xpc_connection_t connection, WebKitReasonCode reasonCod
     if (reasonCode == WebKitReasonCode::MessageCheckKilled || reasonCode == WebKitReasonCode::WatchdogTimerFired) {
         // Name the failing IPC message in the reason string since its enum value differs between builds.
         uint64_t code = std::to_underlying(reasonCode);
-        ASCIICString reasonWithMessageName;
+        UTF8CString reasonWithMessageName;
         if (invalidMessageName) {
             code |= static_cast<uint64_t>(std::to_underlying(*invalidMessageName)) << 8;
-            reasonWithMessageName = makeLossyASCIICString(makeString(unsafeSpan(reason), ": "_s, IPC::description(*invalidMessageName)));
-            reason = reasonWithMessageName.data();
+            reasonWithMessageName = makeUTF8CString(makeString(unsafeSpan(reason), ": "_s, IPC::description(*invalidMessageName)));
+            reason = reasonWithMessageName.legacyCStringPointer();
         }
         if (!terminate_with_reason(xpc_connection_get_pid(connection), OS_REASON_WEBKIT, code, reason, 0))
             return;

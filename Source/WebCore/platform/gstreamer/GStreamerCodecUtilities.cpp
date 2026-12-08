@@ -73,7 +73,7 @@ std::pair<UTF8CStringView, String> GStreamerCodecUtilities::parseH264ProfileAndL
         level = String(byteCast<Latin1Character>(unsafeSpan(levelAsStringFallback)));
     }
 
-    GST_DEBUG("Codec %s translates to H.264 profile %s and level %s", makeUTF8CString(codec), GST_STR_NULL(profile.utf8()), makeLossyASCIICString(level).data());
+    GST_DEBUG("Codec %s translates to H.264 profile %s and level %s", makeUTF8CString(codec), GST_STR_NULL(profile.utf8()), makeUTF8CString(level));
     return { profile, level };
 }
 
@@ -84,7 +84,7 @@ static std::pair<GRefPtr<GstCaps>, GRefPtr<GstCaps>> h264CapsFromCodecString(con
     if (profile)
         gst_caps_set_simple(outputCaps.get(), "profile", G_TYPE_STRING, profile.utf8(), nullptr);
     if (!level.isEmpty())
-        gst_caps_set_simple(outputCaps.get(), "level", G_TYPE_STRING, makeLossyASCIICString(level).data(), nullptr);
+        gst_caps_set_simple(outputCaps.get(), "level", G_TYPE_STRING, makeUTF8CString(level).legacyCStringPointer(), nullptr);
 
     StringBuilder formatBuilder;
     auto isY444TenBits = startsWithLettersIgnoringASCIICase(profile.span(), "high-4:4:4"_s);
@@ -107,8 +107,8 @@ static std::pair<GRefPtr<GstCaps>, GRefPtr<GstCaps>> h264CapsFromCodecString(con
     }
 
     auto pixelFormat = formatBuilder.toString();
-    GST_DEBUG("Setting pixel format %s for profile %s", makeLossyASCIICString(pixelFormat).data(), profile.utf8());
-    GRefPtr inputCaps = adoptGRef(gst_caps_new_simple("video/x-raw", "format", G_TYPE_STRING, makeLossyASCIICString(pixelFormat).data(), nullptr));
+    GST_DEBUG("Setting pixel format %s for profile %s", makeUTF8CString(pixelFormat), profile.utf8());
+    GRefPtr inputCaps = adoptGRef(gst_caps_new_simple("video/x-raw", "format", G_TYPE_STRING, makeUTF8CString(pixelFormat).legacyCStringPointer(), nullptr));
     return { inputCaps, outputCaps };
 }
 
@@ -116,10 +116,10 @@ UTF8CStringView GStreamerCodecUtilities::parseHEVCProfile(const String& codec)
 {
     ensureDebugCategoryInitialized();
 
-    GST_DEBUG("Parsing HEVC codec string: %s", makeLossyASCIICString(codec).data());
+    GST_DEBUG("Parsing HEVC codec string: %s", makeUTF8CString(codec));
     auto parameters = parseHEVCCodecParameters(codec);
     if (!parameters) {
-        GST_WARNING("Invalid HEVC codec: %s", makeLossyASCIICString(codec).data());
+        GST_WARNING("Invalid HEVC codec: %s", makeUTF8CString(codec));
         return nullptr;
     }
 
@@ -177,8 +177,8 @@ static std::pair<GRefPtr<GstCaps>, GRefPtr<GstCaps>> h265CapsFromCodecString(con
     }
 
     auto pixelFormat = formatBuilder.toString();
-    GST_DEBUG("Setting pixel format %s for profile %s", makeLossyASCIICString(pixelFormat).data(), profile.utf8());
-    GRefPtr inputCaps = adoptGRef(gst_caps_new_simple("video/x-raw", "format", G_TYPE_STRING, makeLossyASCIICString(pixelFormat).data(), nullptr));
+    GST_DEBUG("Setting pixel format %s for profile %s", makeUTF8CString(pixelFormat), profile.utf8());
+    GRefPtr inputCaps = adoptGRef(gst_caps_new_simple("video/x-raw", "format", G_TYPE_STRING, makeUTF8CString(pixelFormat).legacyCStringPointer(), nullptr));
     return { inputCaps, outputCaps };
 }
 
@@ -199,7 +199,7 @@ static std::pair<GRefPtr<GstCaps>, GRefPtr<GstCaps>> vpxCapsFromCodecString(cons
 
     GRefPtr outputCaps = adoptGRef(gst_caps_new_empty_simple("video/x-vp9"));
     auto profile = makeString(parameters->profile);
-    gst_caps_set_simple(outputCaps.get(), "profile", G_TYPE_STRING, makeLossyASCIICString(profile).data(), nullptr);
+    gst_caps_set_simple(outputCaps.get(), "profile", G_TYPE_STRING, makeUTF8CString(profile).legacyCStringPointer(), nullptr);
     auto yuvFormat = "I420"_s;
     if (parameters->chromaSubsampling == VPConfigurationChromaSubsampling::Subsampling_422)
         yuvFormat = "I422"_s;
@@ -220,7 +220,7 @@ static std::pair<GRefPtr<GstCaps>, GRefPtr<GstCaps>> vpxCapsFromCodecString(cons
     }
 
     auto formatString = formatBuilder.toString();
-    auto format = gst_video_format_from_string(makeLossyASCIICString(formatString).data());
+    auto format = gst_video_format_from_string(makeUTF8CString(formatString).legacyCStringPointer());
     GstVideoInfo info;
     // Setting a random size here, it is overridden later on.
     gst_video_info_set_format(&info, format, 320, 240);
@@ -369,7 +369,7 @@ static std::pair<GRefPtr<GstCaps>, GRefPtr<GstCaps>> av1CapsFromCodecString(cons
     }
 
     auto formatString = formatBuilder.toString();
-    auto format = gst_video_format_from_string(makeLossyASCIICString(formatString).data());
+    auto format = gst_video_format_from_string(makeUTF8CString(formatString).legacyCStringPointer());
     GstVideoInfo info;
     // Setting a random size here, it is overridden later on.
     gst_video_info_set_format(&info, format, 320, 240);
@@ -512,7 +512,7 @@ static std::pair<GRefPtr<GstCaps>, GRefPtr<GstCaps>> av1CapsFromCodecString(cons
         gst_caps_set_simple(outputCaps.get(), "chroma-format", G_TYPE_STRING, chromaFormat.characters(), nullptr);
 
     GRefPtr inputCaps = adoptGRef(gst_video_info_to_caps(&info));
-    GST_DEBUG("Codec %s maps to input %" GST_PTR_FORMAT " and output %" GST_PTR_FORMAT, makeLossyASCIICString(codecString).data(), inputCaps.get(), outputCaps.get());
+    GST_DEBUG("Codec %s maps to input %" GST_PTR_FORMAT " and output %" GST_PTR_FORMAT, makeUTF8CString(codecString), inputCaps.get(), outputCaps.get());
     return { inputCaps, outputCaps };
 }
 

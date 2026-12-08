@@ -197,9 +197,9 @@ template<StringImplPointerLike T> inline std::expected<UTF8CString, UTF8Conversi
     return tryMakeUTF8CString(StringView { toStringImplPointer(string) }, mode);
 }
 
-template<StringImplPointerLike T> inline ASCIICString makeLossyASCIICString(const T& string)
+template<StringImplPointerLike T> inline ASCIICString makeASCIICString(const T& string)
 {
-    return makeLossyASCIICString(StringView { toStringImplPointer(string) });
+    return makeASCIICString(StringView { toStringImplPointer(string) });
 }
 
 template<StringImplPointerLike T> inline Latin1CString makeLatin1CString(const T& string)

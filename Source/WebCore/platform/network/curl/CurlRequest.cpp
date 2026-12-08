@@ -196,6 +196,8 @@ CURL* CurlRequest::setupTransfer()
     m_curlHandle->appendRequestHeaders(httpHeaderFields);
 
     const auto& method = m_request.httpMethod();
+    if (!isValidHTTPToken(method))
+        return nullptr;
     if (method == "GET"_s)
         m_curlHandle->enableHttpGetRequest();
     else if (method == "POST"_s)

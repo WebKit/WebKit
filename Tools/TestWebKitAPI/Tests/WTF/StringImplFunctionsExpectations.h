@@ -93,27 +93,26 @@ inline const std::vector<Properties> properties {
 };
 
 struct CStrings {
-    std::string_view ascii;
     std::string_view latin1;
     std::string_view utf8;
     std::string_view utf8Strict;
 };
 
 inline const std::vector<CStrings> cStrings {
-    { ""_sv, ""_sv, ""_sv, ""_sv },
-    { ""_sv, ""_sv, ""_sv, ""_sv },
-    { "Hello, World"_sv, "Hello, World"_sv, "Hello, World"_sv, "Hello, World"_sv },
-    { "Caf? cr?me ?t?"_sv, "Caf\xE9 cr\xE8me \xC9t\xE9"_sv, "Caf\xC3\xA9 cr\xC3\xA8me \xC3\x89t\xC3\xA9"_sv, "Caf\xC3\xA9 cr\xC3\xA8me \xC3\x89t\xC3\xA9"_sv },
-    { "?????? Hello ? World"_sv, "?????? Hello \xE9 World"_sv, "\xD0\xA1\xD1\x82\xD1\x80\xD0\xBE\xD0\xBA\xD0\xB0 Hello \xC3\xA9 World"_sv, "\xD0\xA1\xD1\x82\xD1\x80\xD0\xBE\xD0\xBA\xD0\xB0 Hello \xC3\xA9 World"_sv },
-    { "Atomic Hello World"_sv, "Atomic Hello World"_sv, "Atomic Hello World"_sv, "Atomic Hello World"_sv },
-    { "?stanbul ISTANBUL istanbul"_sv, "?stanbul ISTANBUL istanbul"_sv, "\xC4\xB0stanbul ISTANBUL istanbul"_sv, "\xC4\xB0stanbul ISTANBUL istanbul"_sv },
-    { "  Leading and trailing ? whitespace ? "_sv, "  Leading and trailing \x09 whitespace \x0A "_sv, "  Leading and trailing \x09 whitespace \x0A "_sv, "  Leading and trailing \x09 whitespace \x0A "_sv },
-    { "a,b,,c,"_sv, "a,b,,c,"_sv, "a,b,,c,"_sv, "a,b,,c,"_sv },
-    { "1.5"_sv, "1.5"_sv, "1.5"_sv, "1.5"_sv },
-    { "  -42.25e1junk"_sv, "  -42.25e1junk"_sv, "  -42.25e1junk"_sv, "  -42.25e1junk"_sv },
-    { "?? emoji ??"_sv, "?? emoji ??"_sv, "\xF0\x9F\x98\x80 emoji \xF0\x9F\x98\x80"_sv, "\xF0\x9F\x98\x80 emoji \xF0\x9F\x98\x80"_sv },
-    { "lowercase only"_sv, "lowercase only"_sv, "lowercase only"_sv, "lowercase only"_sv },
-    { "UPPERCASE ONLY"_sv, "UPPERCASE ONLY"_sv, "UPPERCASE ONLY"_sv, "UPPERCASE ONLY"_sv },
+    { ""_sv, ""_sv, ""_sv },
+    { ""_sv, ""_sv, ""_sv },
+    { "Hello, World"_sv, "Hello, World"_sv, "Hello, World"_sv },
+    { "Caf\xE9 cr\xE8me \xC9t\xE9"_sv, "Caf\xC3\xA9 cr\xC3\xA8me \xC3\x89t\xC3\xA9"_sv, "Caf\xC3\xA9 cr\xC3\xA8me \xC3\x89t\xC3\xA9"_sv },
+    { "?????? Hello \xE9 World"_sv, "\xD0\xA1\xD1\x82\xD1\x80\xD0\xBE\xD0\xBA\xD0\xB0 Hello \xC3\xA9 World"_sv, "\xD0\xA1\xD1\x82\xD1\x80\xD0\xBE\xD0\xBA\xD0\xB0 Hello \xC3\xA9 World"_sv },
+    { "Atomic Hello World"_sv, "Atomic Hello World"_sv, "Atomic Hello World"_sv },
+    { "?stanbul ISTANBUL istanbul"_sv, "\xC4\xB0stanbul ISTANBUL istanbul"_sv, "\xC4\xB0stanbul ISTANBUL istanbul"_sv },
+    { "  Leading and trailing \x09 whitespace \x0A "_sv, "  Leading and trailing \x09 whitespace \x0A "_sv, "  Leading and trailing \x09 whitespace \x0A "_sv },
+    { "a,b,,c,"_sv, "a,b,,c,"_sv, "a,b,,c,"_sv },
+    { "1.5"_sv, "1.5"_sv, "1.5"_sv },
+    { "  -42.25e1junk"_sv, "  -42.25e1junk"_sv, "  -42.25e1junk"_sv },
+    { "?? emoji ??"_sv, "\xF0\x9F\x98\x80 emoji \xF0\x9F\x98\x80"_sv, "\xF0\x9F\x98\x80 emoji \xF0\x9F\x98\x80"_sv },
+    { "lowercase only"_sv, "lowercase only"_sv, "lowercase only"_sv },
+    { "UPPERCASE ONLY"_sv, "UPPERCASE ONLY"_sv, "UPPERCASE ONLY"_sv },
 };
 
 inline const std::vector<ExpectedString> searchTargets {

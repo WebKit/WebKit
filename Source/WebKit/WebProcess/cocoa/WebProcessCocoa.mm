@@ -1672,7 +1672,7 @@ void WebProcess::postNotification(const String& message, std::optional<uint64_t>
 {
     if (state)
         setNotifyState(message, state.value());
-    notify_post(makeLossyASCIICString(message).data());
+    notify_post(makeUTF8CString(message).legacyCStringPointer());
 }
 
 void WebProcess::postObserverNotification(const String& message)
@@ -1695,7 +1695,7 @@ void WebProcess::setNotifyState(const String& name, uint64_t state)
     int status = NOTIFY_STATUS_OK;
     if (auto maybeToken = m_notifyTokens.getOptional(name))
         token = maybeToken.value();
-    else if ((status = notify_register_check(makeLossyASCIICString(name).data(), &token)) == NOTIFY_STATUS_OK)
+    else if ((status = notify_register_check(makeUTF8CString(name).legacyCStringPointer(), &token)) == NOTIFY_STATUS_OK)
         m_notifyTokens.set(name, token);
 
     if (token == NOTIFY_TOKEN_INVALID) {
@@ -1711,7 +1711,7 @@ void WebProcess::getNotifyStateForTesting(const String& name, CompletionHandler<
     int token = NOTIFY_TOKEN_INVALID;
     uint64_t state = 0;
 
-    if (notify_register_check(makeLossyASCIICString(name).data(), &token) != NOTIFY_STATUS_OK)
+    if (notify_register_check(makeUTF8CString(name).legacyCStringPointer(), &token) != NOTIFY_STATUS_OK)
         completionHandler(std::nullopt);
     else if (notify_get_state(token, &state) != NOTIFY_STATUS_OK)
         completionHandler(std::nullopt);

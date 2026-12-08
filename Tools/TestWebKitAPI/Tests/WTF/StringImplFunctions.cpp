@@ -229,7 +229,8 @@ TEST(WTF_StringImplFunctions, CStrings)
         auto& expected = Expected::cStrings[sample];
         auto content = expectedSpan(Expected::sampleContents[sample]);
         RefPtr<StringImpl> pointer = samples[sample];
-        EXPECT_EQ(expected.ascii, cStringView(makeLossyASCIICString(pointer)));
+        if (containsOnlyASCII(pointer))
+            EXPECT_EQ(expected.utf8, cStringView(makeASCIICString(pointer)));
         if (containsOnlyLatin1(pointer))
             EXPECT_EQ(expected.latin1, cStringView(makeLatin1CString(pointer)));
         EXPECT_EQ(expected.utf8, cStringView(makeUTF8CString(pointer)));

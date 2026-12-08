@@ -118,15 +118,15 @@ void MediaSampleGStreamer::updateSampleTimestamps([[maybe_unused]] const String&
     if (m_pts >= MediaTime::zeroTime())
         newPts = toGstClockTime(m_pts);
     else
-        GST_WARNING("New PTS is negative: %s", makeLossyASCIICString(m_pts.toString()).data());
+        GST_WARNING("New PTS is negative: %s", makeUTF8CString(m_pts.toString()));
 
     GstClockTime newDts = 0;
     if (m_dts >= MediaTime::zeroTime())
         newDts = toGstClockTime(m_dts);
     else
-        GST_WARNING("New DTS is negative: %s", makeLossyASCIICString(m_dts.toString()).data());
+        GST_WARNING("New DTS is negative: %s", makeUTF8CString(m_dts.toString()));
 
-    GST_TRACE("%s, new PTS: %" GST_TIME_FORMAT " (prev: %" GST_TIME_FORMAT "), new DTS: %" GST_TIME_FORMAT " (prev: %" GST_TIME_FORMAT ")", makeLossyASCIICString(debugMessage).data(),
+    GST_TRACE("%s, new PTS: %" GST_TIME_FORMAT " (prev: %" GST_TIME_FORMAT "), new DTS: %" GST_TIME_FORMAT " (prev: %" GST_TIME_FORMAT ")", makeUTF8CString(debugMessage),
         GST_TIME_ARGS(newPts), GST_TIME_ARGS(GST_BUFFER_PTS(buffer.get())),
         GST_TIME_ARGS(newDts), GST_TIME_ARGS(GST_BUFFER_DTS(buffer.get())));
 

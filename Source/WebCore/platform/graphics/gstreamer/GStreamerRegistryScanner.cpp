@@ -919,9 +919,9 @@ MediaPlayerEnums::SupportsType GStreamerRegistryScanner::isMIMETypeSupported(Con
                 else if (mimeCodec == "av1"_s)
                     mimeCodec = "av01"_s;
             }
-            GRefPtr codecCaps = adoptGRef(gst_codec_utils_caps_from_mime_codec(makeLossyASCIICString(mimeCodec).data()));
+            GRefPtr codecCaps = adoptGRef(gst_codec_utils_caps_from_mime_codec(makeUTF8CString(mimeCodec).legacyCStringPointer()));
             if (!codecCaps) {
-                GST_WARNING("Unable to convert codec %s to caps", makeLossyASCIICString(mimeCodec).data());
+                GST_WARNING("Unable to convert codec %s to caps", makeUTF8CString(mimeCodec));
                 continue;
             }
             auto structure = gst_caps_get_structure(codecCaps.get(), 0);
@@ -1008,9 +1008,9 @@ GStreamerRegistryScanner::CodecLookupResult GStreamerRegistryScanner::isAVC1Code
         return { false, nullptr };
     }
 
-    auto levelAsCString = makeLossyASCIICString(level);
+    auto levelAsCString = makeUTF8CString(level);
     if (auto maxVideoResolution = UTF8CStringView::unsafeFromUTF8(g_getenv("WEBKIT_GST_MAX_AVC1_RESOLUTION"))) {
-        uint8_t levelAsInteger = gst_codec_utils_h264_get_level_idc(levelAsCString.data());
+        uint8_t levelAsInteger = gst_codec_utils_h264_get_level_idc(levelAsCString.legacyCStringPointer());
         GST_DEBUG("Maximum video resolution requested: %s, supplied codec level IDC: %u", maxVideoResolution.utf8(), levelAsInteger);
         uint8_t maxLevel = 0;
         ASCIILiteral maxLevelString;
@@ -1035,7 +1035,7 @@ GStreamerRegistryScanner::CodecLookupResult GStreamerRegistryScanner::isAVC1Code
     }
 
     GST_DEBUG("Checking video decoders for constrained caps");
-    gst_caps_set_simple(h264Caps.get(), "level", G_TYPE_STRING, levelAsCString.data(), "profile", G_TYPE_STRING, profile.utf8(), nullptr);
+    gst_caps_set_simple(h264Caps.get(), "level", G_TYPE_STRING, levelAsCString.legacyCStringPointer(), "profile", G_TYPE_STRING, profile.utf8(), nullptr);
     return areCapsSupported(configuration, h264Caps, shouldCheckForHardwareUse);
 }
 

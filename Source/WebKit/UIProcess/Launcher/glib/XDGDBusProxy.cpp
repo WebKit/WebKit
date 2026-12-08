@@ -79,7 +79,7 @@ std::optional<UTF8CString> XDGDBusProxy::dbusSessionProxy(const char* baseDirect
 
 #if ENABLE(MEDIA_SESSION)
     auto mprisSessionID = makeString("--own=org.mpris.MediaPlayer2."_s, WTF::applicationID().span(), ".Sandboxed.*"_s);
-    m_args.append(UTF8CString::fromUTF8(makeLossyASCIICString(mprisSessionID).span()));
+    m_args.append(makeUTF8CString(mprisSessionID));
 #endif
 
     if (allowPortals == AllowPortals::Yes)

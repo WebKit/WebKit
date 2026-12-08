@@ -816,7 +816,7 @@ static int test()
     Options::setOptions("--useBaselineJIT=false");
 
     auto resetSettings = makeScopeExit([&] {
-        Options::setOptions(makeLossyASCIICString(savedOptionsBuilder.toString()).data());
+        Options::setOptions(makeUTF8CString(savedOptionsBuilder.toString()).legacyCStringPointer());
         VMManager::setWasmDebuggerOnStop(originalWasmDebugger);
         VMManager::setWasmDebuggerOnResume(originalWasmDebuggerOnResume);
         VMManager::setMemoryDebuggerCallback(originalMemoryDebugger);

@@ -114,7 +114,7 @@ void IntlRelativeTimeFormat::initializeRelativeTimeFormat(JSGlobalObject* global
 
     m_numberingSystem = resolved.extensions[static_cast<unsigned>(RelevantExtensionKey::Nu)];
     m_dataLocale = resolved.dataLocale;
-    auto dataLocaleWithExtensions = m_numberingSystem.isNull() ? makeLossyASCIICString(m_dataLocale) : makeLossyASCIICString(makeString(m_dataLocale, "-u-nu-"_s, m_numberingSystem));
+    auto dataLocaleWithExtensions = m_numberingSystem.isNull() ? makeASCIICString(m_dataLocale) : makeASCIICString(makeString(m_dataLocale, "-u-nu-"_s, m_numberingSystem));
 
     m_style = intlOption<Style>(globalObject, options, Identifiers::styleAtom(), { { "long"_s, Style::Long }, { "short"_s, Style::Short }, { "narrow"_s, Style::Narrow } }, "style must be either \"long\", \"short\", or \"narrow\""_s, Style::Long);
     RETURN_IF_EXCEPTION(scope, void());

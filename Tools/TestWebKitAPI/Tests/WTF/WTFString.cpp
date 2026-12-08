@@ -60,15 +60,15 @@ TEST(WTF, StringASCII)
     ASCIICString output;
 
     // Null String.
-    output = makeLossyASCIICString(String());
+    output = makeASCIICString(String());
     EXPECT_STREQ("", output.data());
 
     // Empty String.
-    output = makeLossyASCIICString(emptyString());
+    output = makeASCIICString(emptyString());
     EXPECT_STREQ("", output.data());
 
     // Regular String.
-    output = makeLossyASCIICString(String("foobar"_s));
+    output = makeASCIICString(String("foobar"_s));
     EXPECT_STREQ("foobar", output.data());
 }
 

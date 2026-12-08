@@ -101,7 +101,7 @@ public:
             return;
         }
 
-        GST_INFO("Creating WebRTC video encoder for codec %s", makeLossyASCIICString(codecName).data());
+        GST_INFO("Creating WebRTC video encoder for codec %s", makeUTF8CString(codecName));
         auto result = GStreamerVideoEncoder::create(codecName, config, [](auto&&) { }, [&](auto&& encodedFrame) {
             notifyEncodedFrame(WTF::move(encodedFrame));
         });

@@ -161,7 +161,7 @@ Vector<RendererBufferFormat> AcceleratedBackingStore::preferredBufferFormats()
             format.drmDevice = drmMainDevice();
             uint32_t fourcc = fourcc_code(tokens[0][0], tokens[0][1], tokens[0].length() > 2 ? tokens[0][2] : ' ', tokens[0].length() > 3 ? tokens[0][3] : ' ');
             char* endptr = nullptr;
-            uint64_t modifier = tokens.size() > 1 ? g_ascii_strtoull(makeLossyASCIICString(tokens[1]).data(), &endptr, 16) : DRM_FORMAT_MOD_INVALID;
+            uint64_t modifier = tokens.size() > 1 ? g_ascii_strtoull(makeUTF8CString(tokens[1]).legacyCStringPointer(), &endptr, 16) : DRM_FORMAT_MOD_INVALID;
             if (!(modifier == G_MAXUINT64 && errno == ERANGE) && !(!modifier && !endptr)) {
                 format.formats.append({ fourcc, { modifier } });
                 return { WTF::move(format) };

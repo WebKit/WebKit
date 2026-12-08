@@ -73,7 +73,7 @@ public:
     bool Configure(const webrtc::VideoDecoder::Settings& codecSettings) override
     {
         static Atomic<uint64_t> uniqueId = 0;
-        m_id = makeLossyASCIICString(makeString("webkit-webrtc-video-dec-"_s, uniqueId.exchangeAdd(1)));
+        m_id = makeASCIICString(makeString("webkit-webrtc-video-dec-"_s, uniqueId.exchangeAdd(1)));
         updateCapsFromImageSize({ codecSettings.max_render_resolution().Width(), codecSettings.max_render_resolution().Height() });
         return true;
     }
@@ -248,7 +248,7 @@ std::unique_ptr<webrtc::VideoDecoder> GStreamerVideoDecoderFactory::Create(const
     if (WTF::equalLettersIgnoringASCIICase(formatName, "vp9"_s))
         return VP9Decoder::Create();
 
-    GST_ERROR("Could not create decoder for %s", makeLossyASCIICString(formatName).data());
+    GST_ERROR("Could not create decoder for %s", makeUTF8CString(formatName));
     return nullptr;
 }
 

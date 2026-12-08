@@ -214,7 +214,7 @@ void GeoclueGeolocationProvider::createPortalSession()
 
     GVariantBuilder options;
     g_variant_builder_init(&options, G_VARIANT_TYPE_VARDICT);
-    g_variant_builder_add(&options, "{sv}", "session_handle_token", g_variant_new_string(makeLossyASCIICString(sessionToken).data()));
+    g_variant_builder_add(&options, "{sv}", "session_handle_token", gVariantNewString(makeUTF8CString(sessionToken)));
     g_variant_builder_add(&options, "{sv}", "accuracy", g_variant_new_uint32(accuracy));
 
     g_dbus_proxy_call(m_portal.locationPortal.get(), "CreateSession", g_variant_new("(a{sv})", &options), G_DBUS_CALL_FLAGS_NONE, -1, m_cancellable.get(),
@@ -244,7 +244,7 @@ void GeoclueGeolocationProvider::startPortalSession()
 
     auto* connection = g_dbus_proxy_get_connection(m_portal.locationPortal.get());
     m_portal.responseSignalId = g_dbus_connection_signal_subscribe(connection, "org.freedesktop.portal.Desktop", "org.freedesktop.portal.Request",
-        "Response", makeLossyASCIICString(requestPath).data(), nullptr, G_DBUS_SIGNAL_FLAGS_NO_MATCH_RULE,
+        "Response", makeUTF8CString(requestPath).legacyCStringPointer(), nullptr, G_DBUS_SIGNAL_FLAGS_NO_MATCH_RULE,
         [](GDBusConnection*, const char* /* senderName */, const char* /* objectPath */, const char* /* interfaceName */, const char* /* signalName */, GVariant* parameters, gpointer userData) {
             GRefPtr<GVariant> returnValue;
             uint32_t response;
@@ -271,9 +271,9 @@ void GeoclueGeolocationProvider::startPortalSession()
 
     GVariantBuilder options;
     g_variant_builder_init(&options, G_VARIANT_TYPE_VARDICT);
-    g_variant_builder_add(&options, "{sv}", "handle_token", g_variant_new_string(makeLossyASCIICString(token).data()));
+    g_variant_builder_add(&options, "{sv}", "handle_token", gVariantNewString(makeUTF8CString(token)));
 
-    g_dbus_proxy_call(m_portal.locationPortal.get(), "Start", gVariantNew("(osa{sv})", makeLossyASCIICString(*m_portal.sessionId), "", &options), G_DBUS_CALL_FLAGS_NONE, -1, m_cancellable.get(),
+    g_dbus_proxy_call(m_portal.locationPortal.get(), "Start", gVariantNew("(osa{sv})", makeUTF8CString(*m_portal.sessionId), "", &options), G_DBUS_CALL_FLAGS_NONE, -1, m_cancellable.get(),
         [](GObject* manager, GAsyncResult* result, gpointer userData) {
             GUniqueOutPtr<GError> error;
             GRefPtr<GVariant> returnValue = adoptGRef(g_dbus_proxy_call_finish(G_DBUS_PROXY(manager), result, &error.outPtr()));
@@ -326,7 +326,7 @@ void GeoclueGeolocationProvider::stopPortalSession()
 
     m_portal.senderName = std::nullopt;
 
-    g_dbus_connection_call(connection, "org.freedesktop.portal.Desktop", makeLossyASCIICString(*m_portal.sessionId).data(),
+    g_dbus_connection_call(connection, "org.freedesktop.portal.Desktop", makeUTF8CString(*m_portal.sessionId).legacyCStringPointer(),
         "org.freedesktop.portal.Session", "Close", nullptr, nullptr, G_DBUS_CALL_FLAGS_NONE, -1, nullptr, nullptr, nullptr);
     m_portal.sessionId = std::nullopt;
 }

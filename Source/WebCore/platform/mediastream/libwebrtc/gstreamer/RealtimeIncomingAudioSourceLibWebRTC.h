@@ -50,7 +50,7 @@ private:
     uint64_t m_numberOfFrames { 0 };
     MediaTime m_baseTime { MediaTime::invalidTime() };
 #if GST_CHECK_VERSION(1, 22, 0) && !defined(GST_DISABLE_GST_DEBUG)
-    ASCIICString m_id;
+    UTF8CString m_id;
 #endif
 };
 

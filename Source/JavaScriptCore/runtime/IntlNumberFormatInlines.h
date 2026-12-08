@@ -381,7 +381,7 @@ inline IntlMathematicalValue toIntlMathematicalValue(JSGlobalObject* globalObjec
         return IntlMathematicalValue {
             IntlMathematicalValue::NumberType::Integer,
             bigInt->sign(),
-            makeLossyASCIICString(string),
+            makeASCIICString(string),
         };
     };
 

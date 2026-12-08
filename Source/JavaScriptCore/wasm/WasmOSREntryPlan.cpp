@@ -137,7 +137,7 @@ void OSREntryPlan::work()
 
     dumpDisassembly(context, linkBuffer, signature, functionIndexSpace);
     omgEntrypoint.compilation = makeUnique<Compilation>(
-        FINALIZE_CODE_IF(context.procedure->shouldDumpIR(), linkBuffer, JITCompilationPtrTag, nullptr, "WebAssembly OMGForOSREntry function[%i] %s name %s", m_functionIndex, makeLossyASCIICString(signature.toString()).data(), makeLossyASCIICString(m_callee->nameWithHash()).data()),
+        FINALIZE_CODE_IF(context.procedure->shouldDumpIR(), linkBuffer, JITCompilationPtrTag, nullptr, "WebAssembly OMGForOSREntry function[%i] %s name %s", m_functionIndex, makeUTF8CString(signature.toString()), makeUTF8CString(m_callee->nameWithHash())),
         WTF::move(context.wasmEntrypointByproducts));
 
     omgEntrypoint.calleeSaveRegisters = WTF::move(internalFunction->entrypoint.calleeSaveRegisters);

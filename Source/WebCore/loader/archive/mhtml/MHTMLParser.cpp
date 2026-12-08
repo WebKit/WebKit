@@ -180,7 +180,6 @@ RefPtr<ArchiveResource> MHTMLParser::parseNextPart(const MIMEHeader& mimeHeader,
                 endOfPartReached = true;
                 break;
             }
-            // Note that we use makeUTF8CString(line) and not makeLossyASCIICString(line) as it turns special characters (such as tab, line-feed...) into '?'.
             content.append(makeUTF8CString(line).span());
             if (mimeHeader.contentTransferEncoding() == MIMEHeader::QuotedPrintable) {
                 // The line reader removes the \r\n, but we need them for the content in this case as the QuotedPrintable decoder expects CR-LF terminated lines.

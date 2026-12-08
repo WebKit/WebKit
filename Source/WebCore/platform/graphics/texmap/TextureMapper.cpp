@@ -290,7 +290,7 @@ void TextureMapper::drawNumber(int number, const Color& color, const FloatPoint&
 #if USE(CAIRO)
     int pointSize = 8;
 
-    auto counterString = makeLossyASCIICString(String::number(number));
+    auto counterString = makeUTF8CString(String::number(number));
     // cairo_text_extents() requires a cairo_t, so dimensions need to be guesstimated.
     int width = counterString.length() * pointSize * 1.2;
     int height = pointSize * 1.5;
@@ -309,7 +309,7 @@ void TextureMapper::drawNumber(int number, const Color& color, const FloatPoint&
     cairo_set_font_size(cr, pointSize);
     cairo_set_source_rgb(cr, 1, 1, 1);
     cairo_move_to(cr, 2, pointSize);
-    cairo_show_text(cr, counterString.data());
+    cairo_show_text(cr, counterString.legacyCStringPointer());
 
     IntSize size(width, height);
     IntRect sourceRect(IntPoint::zero(), size);

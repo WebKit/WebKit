@@ -126,7 +126,7 @@ MediaRecorderPrivateBackend::MediaRecorderPrivateBackend(MediaStreamPrivate& str
 {
     auto selectedTracks = MediaRecorderPrivate::selectTracks(stream);
     GST_DEBUG("Stream topology: hasVideo: %d, hasAudio: %d", selectedTracks.videoTrack.get() != nullptr, selectedTracks.audioTrack.get() != nullptr);
-    GST_DEBUG("Original mimeType: \"%s\"", makeLossyASCIICString(options.mimeType).data());
+    GST_DEBUG("Original mimeType: \"%s\"", makeUTF8CString(options.mimeType));
     auto mimeType = MIMEType::parse(options.mimeType);
     auto containerType = mimeType ? mimeType->essence() : String { };
     auto codecs = mimeType ? mimeType->codecs() : Vector<String> { };
@@ -155,7 +155,7 @@ MediaRecorderPrivateBackend::MediaRecorderPrivateBackend(MediaStreamPrivate& str
         builder.append(interleave(codecs, ","_s));
     }
     m_mimeType = builder.toString();
-    GST_DEBUG("New mimeType: \"%s\"", makeLossyASCIICString(m_mimeType).data());
+    GST_DEBUG("New mimeType: \"%s\"", makeUTF8CString(m_mimeType));
 }
 
 MediaRecorderPrivateBackend::~MediaRecorderPrivateBackend()
@@ -269,7 +269,7 @@ void MediaRecorderPrivateBackend::fetchData(MediaRecorderPrivate::FetchDataCallb
         RefPtr<FragmentedSharedBuffer> buffer;
         {
             Locker locker { m_dataLock };
-            GST_DEBUG_OBJECT(m_pipeline.get(), "Transfering %zu encoded bytes, mimeType: %s", m_data.size(), makeLossyASCIICString(mimeType).data());
+            GST_DEBUG_OBJECT(m_pipeline.get(), "Transfering %zu encoded bytes, mimeType: %s", m_data.size(), makeUTF8CString(mimeType));
             buffer = m_data.takeBuffer();
             timeCode = m_timeCode;
         }
@@ -317,7 +317,7 @@ GRefPtr<GstEncodingContainerProfile> MediaRecorderPrivateBackend::containerProfi
     if (!mimeType)
         mimeType = selectedTracks.videoTrack ? "video/mp4"_s : "audio/mp4"_s;
 
-    GST_DEBUG("Creating container profile for mime-type %s", makeLossyASCIICString(mimeType).data());
+    GST_DEBUG("Creating container profile for mime-type %s", makeUTF8CString(mimeType));
     auto parsedMIMEType = MIMEType::parse(mimeType);
     auto& scanner = GStreamerRegistryScanner::singleton();
     if (!parsedMIMEType || scanner.isMIMETypeSupported(GStreamerRegistryScanner::Configuration::Encoding, *parsedMIMEType, { }) == MediaPlayerEnums::SupportsType::IsNotSupported)
@@ -343,7 +343,7 @@ GRefPtr<GstEncodingContainerProfile> MediaRecorderPrivateBackend::containerProfi
         containerCapsDescriptionBuilder.append(containerType);
 
     auto containerCapsDescription = containerCapsDescriptionBuilder.toString();
-    GRefPtr containerCaps = adoptGRef(gst_caps_from_string(makeLossyASCIICString(containerCapsDescription).data()));
+    GRefPtr containerCaps = adoptGRef(gst_caps_from_string(makeUTF8CString(containerCapsDescription).legacyCStringPointer()));
     GST_DEBUG("Creating container profile for caps %" GST_PTR_FORMAT, containerCaps.get());
     GRefPtr profile = adoptGRef(gst_encoding_container_profile_new(nullptr, nullptr, containerCaps.get(), nullptr));
 
@@ -358,7 +358,7 @@ GRefPtr<GstEncodingContainerProfile> MediaRecorderPrivateBackend::containerProfi
         }
         propertiesBuilder.append("]}"_s);
         auto properties = propertiesBuilder.toString();
-        gst_encoding_profile_set_element_properties(GST_ENCODING_PROFILE(profile.get()), gst_structure_from_string(makeLossyASCIICString(properties).data(), nullptr));
+        gst_encoding_profile_set_element_properties(GST_ENCODING_PROFILE(profile.get()), gst_structure_from_string(makeUTF8CString(properties).legacyCStringPointer(), nullptr));
     }
 
     auto codecs = parsedMIMEType->codecs();
@@ -369,7 +369,7 @@ GRefPtr<GstEncodingContainerProfile> MediaRecorderPrivateBackend::containerProfi
             else if (containerType.endsWith("webm"_s))
                 m_videoCodec = "vp8"_s;
             else {
-                GST_ERROR("Unsupported container: %s", makeLossyASCIICString(containerType).data());
+                GST_ERROR("Unsupported container: %s", makeUTF8CString(containerType));
                 return nullptr;
             }
         } else

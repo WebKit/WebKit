@@ -60,7 +60,7 @@ RealtimeIncomingAudioSourceLibWebRTC::RealtimeIncomingAudioSourceLibWebRTC(Ref<w
         GST_DEBUG_CATEGORY_INIT(webkit_libwebrtc_incoming_audio_debug, "webkitlibwebrtcaudioincoming", 0, "WebKit LibWebRTC incoming audio source");
     });
 #if GST_CHECK_VERSION(1, 22, 0)
-    m_id = makeLossyASCIICString(persistentID());
+    m_id = makeUTF8CString(persistentID());
     GST_DEBUG("Created incoming audio source with ID: %s", m_id);
 #endif
 #endif
@@ -75,7 +75,7 @@ void RealtimeIncomingAudioSourceLibWebRTC::OnData(const void* audioData, int, in
 {
 #ifndef GST_DISABLE_GST_DEBUG
 #if GST_CHECK_VERSION(1, 22, 0)
-    GST_TRACE_ID(m_id.data(), "Handling %zu incoming audio frames", numberOfFrames);
+    GST_TRACE_ID(m_id, "Handling %zu incoming audio frames", numberOfFrames);
 #else
     GST_TRACE("Handling %zu incoming audio frames", numberOfFrames);
 #endif

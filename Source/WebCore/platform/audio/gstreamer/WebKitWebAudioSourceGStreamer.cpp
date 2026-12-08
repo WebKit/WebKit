@@ -219,7 +219,7 @@ static void webKitWebAudioSrcConstructed(GObject* object)
 
     static Atomic<uint32_t> taskId;
     auto taskName = makeString("webaudioSrcTask"_s, taskId.exchangeAdd(1));
-    gst_object_set_name(GST_OBJECT_CAST(priv->task.get()), makeLossyASCIICString(taskName).data());
+    gst_object_set_name(GST_OBJECT_CAST(priv->task.get()), makeUTF8CString(taskName).legacyCStringPointer());
 
     priv->source = makeGStreamerElement("appsrc"_s, "webaudioSrc"_s);
 

@@ -32,28 +32,28 @@ namespace TestWebKitAPI {
 TEST(PlatformCAAnimation, makeKeyPath)
 {
     auto translate = WebCore::PlatformCAAnimation::makeKeyPath(WebCore::AnimatedProperty::Translate);
-    EXPECT_STREQ(makeLossyASCIICString(translate).data(), "transform");
+    EXPECT_EQ(translate, "transform"_s);
 
     auto scale = WebCore::PlatformCAAnimation::makeKeyPath(WebCore::AnimatedProperty::Scale);
-    EXPECT_STREQ(makeLossyASCIICString(scale).data(), "transform");
+    EXPECT_EQ(scale, "transform"_s);
 
     auto rotate = WebCore::PlatformCAAnimation::makeKeyPath(WebCore::AnimatedProperty::Rotate);
-    EXPECT_STREQ(makeLossyASCIICString(rotate).data(), "transform");
+    EXPECT_EQ(rotate, "transform"_s);
 
     auto transform = WebCore::PlatformCAAnimation::makeKeyPath(WebCore::AnimatedProperty::Transform);
-    EXPECT_STREQ(makeLossyASCIICString(transform).data(), "transform");
+    EXPECT_EQ(transform, "transform"_s);
 
     auto opacity = WebCore::PlatformCAAnimation::makeKeyPath(WebCore::AnimatedProperty::Opacity);
-    EXPECT_STREQ(makeLossyASCIICString(opacity).data(), "opacity");
+    EXPECT_EQ(opacity, "opacity"_s);
 
     auto backgroundColor = WebCore::PlatformCAAnimation::makeKeyPath(WebCore::AnimatedProperty::BackgroundColor);
-    EXPECT_STREQ(makeLossyASCIICString(backgroundColor).data(), "backgroundColor");
+    EXPECT_EQ(backgroundColor, "backgroundColor"_s);
 
     auto filter = WebCore::PlatformCAAnimation::makeKeyPath(WebCore::AnimatedProperty::Filter, WebCore::FilterOperation::Type::Grayscale, 2);
-    EXPECT_STREQ(makeLossyASCIICString(filter).data(), "filters.filter_2.inputAmount");
+    EXPECT_EQ(filter, "filters.filter_2.inputAmount"_s);
 
     auto backdropFilter = WebCore::PlatformCAAnimation::makeKeyPath(WebCore::AnimatedProperty::WebkitBackdropFilter);
-    EXPECT_STREQ(makeLossyASCIICString(backdropFilter).data(), "backdropFilters");
+    EXPECT_EQ(backdropFilter, "backdropFilters"_s);
 }
 
 static void validateGeneratedKeyPath(WebCore::AnimatedProperty animatedProperty, WebCore::FilterOperation::Type filterOperationType = WebCore::FilterOperation::Type::None, int index = 0)

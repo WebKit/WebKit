@@ -223,8 +223,8 @@ WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
     if (hasDisallowedCharacters(delimiterStart, delimiterLength))
         FAIL_WITH_ERROR(SYNTAX_ERROR, ("Delimiter '", delimiter, "' cannot have '{', '}', or whitespace:\n", line, "\n"));
 
-    auto terminatorCString = makeLossyASCIICString(makeString('}', delimiter));
-    const char* terminator = terminatorCString.data();
+    auto terminatorCString = makeLatin1CString(makeString('}', delimiter));
+    const char* terminator = byteCast<char>(terminatorCString.data());
     line = delimiterEnd; // Start from the {.
 
     StringBuilder builder;

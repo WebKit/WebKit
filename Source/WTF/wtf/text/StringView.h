@@ -323,7 +323,7 @@ WTF_EXPORT_PRIVATE UTF8CString makeUTF8CString(StringView, ConversionMode = Conv
 WTF_EXPORT_PRIVATE UTF8CString makeUTF8CString(std::span<const Latin1Character>);
 WTF_EXPORT_PRIVATE UTF8CString makeUTF8CString(std::span<const char16_t>, ConversionMode = ConversionMode::Lenient);
 
-WTF_EXPORT_PRIVATE ASCIICString makeLossyASCIICString(StringView);
+WTF_EXPORT_PRIVATE ASCIICString makeASCIICString(StringView);
 WTF_EXPORT_PRIVATE Latin1CString makeLatin1CString(StringView);
 
 template<typename Func>
@@ -1699,7 +1699,7 @@ using WTF::convertToUTF8;
 using WTF::tryGetUTF8;
 using WTF::makeUTF8CString;
 using WTF::tryMakeUTF8CString;
-using WTF::makeLossyASCIICString;
+using WTF::makeASCIICString;
 using WTF::makeLatin1CString;
 using WTF::nullStringView;
 using WTF::emptyStringView;

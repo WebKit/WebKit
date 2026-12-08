@@ -753,7 +753,7 @@ static void webKitMediaSrcStreamFlush(Stream* stream, bool isSeekingFlush)
             if ((GST_CLOCK_TIME_IS_VALID(pipelineRunningTime))) {
                 GST_DEBUG_OBJECT(stream->source, "Resetting segment to current pipeline running time (%" GST_TIME_FORMAT
                     " and stream time (%" GST_TIME_FORMAT " = %s), updating rate to %f", GST_TIME_ARGS(pipelineRunningTime),
-                    GST_TIME_ARGS(pipelineStreamTime), makeLossyASCIICString(streamTime.toString()).data(), stream->source->priv->rate);
+                    GST_TIME_ARGS(pipelineStreamTime), makeUTF8CString(streamTime.toString()), stream->source->priv->rate);
                 streamingMembers->segment.base = pipelineRunningTime;
                 streamingMembers->segment.rate = stream->source->priv->rate;
                 streamingMembers->segment.start = streamingMembers->segment.time = static_cast<GstClockTime>(pipelineStreamTime);

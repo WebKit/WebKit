@@ -235,7 +235,7 @@ void IntlDurationFormat::initializeDurationFormat(JSGlobalObject* globalObject, 
 
     m_numberingSystem = resolved.extensions[static_cast<unsigned>(RelevantExtensionKey::Nu)];
     m_dataLocale = resolved.dataLocale;
-    m_dataLocaleWithExtensions = m_numberingSystem.isNull() ? makeLossyASCIICString(m_dataLocale) : makeLossyASCIICString(makeString(m_dataLocale, "-u-nu-"_s, m_numberingSystem));
+    m_dataLocaleWithExtensions = m_numberingSystem.isNull() ? makeASCIICString(m_dataLocale) : makeASCIICString(makeString(m_dataLocale, "-u-nu-"_s, m_numberingSystem));
 
     m_style = intlOption<Style>(globalObject, options, Identifiers::styleAtom(), { { "long"_s, Style::Long }, { "short"_s, Style::Short }, { "narrow"_s, Style::Narrow }, { "digital"_s, Style::Digital } }, "style must be either \"long\", \"short\", \"narrow\", or \"digital\""_s, Style::Short);
     RETURN_IF_EXCEPTION(scope, void());
@@ -281,7 +281,7 @@ void IntlDurationFormat::initializeDurationFormat(JSGlobalObject* globalObject, 
         };
 
         // 5. Perform ! CreateDataPropertyOrThrow(lfOpts, "type", "unit").
-        m_listFormat = ListFormatter { makeLossyASCIICString(m_locale), ListFormatter::Type::Unit, toListStyle(m_style) };
+        m_listFormat = ListFormatter { makeASCIICString(m_locale), ListFormatter::Type::Unit, toListStyle(m_style) };
         if (!m_listFormat) {
             throwTypeError(globalObject, scope, "failed to initialize DurationFormat"_s);
             return;
@@ -309,7 +309,7 @@ static String retrieveSeparator(const ASCIICString& locale, const String& number
     if (U_FAILURE(status))
         return fallbackTimeSeparator;
 
-    auto numberingSystemBundle = std::unique_ptr<UResourceBundle, ICUDeleter<ures_close>>(ures_getByKey(numberElementsBundle.get(), makeLossyASCIICString(numberingSystem).data(), nullptr, &status));
+    auto numberingSystemBundle = std::unique_ptr<UResourceBundle, ICUDeleter<ures_close>>(ures_getByKey(numberElementsBundle.get(), makeASCIICString(numberingSystem).data(), nullptr, &status));
     if (U_FAILURE(status))
         return fallbackTimeSeparator;
 

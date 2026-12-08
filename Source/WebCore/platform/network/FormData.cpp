@@ -233,7 +233,7 @@ void FormData::appendMultiPartFileValue(const File& file, Vector<uint8_t>& heade
         contentType = "application/octet-stream"_s;
     ASSERT(Blob::isNormalizedContentType(contentType));
 
-    FormDataBuilder::addContentTypeToMultiPartHeader(header, makeLossyASCIICString(contentType));
+    FormDataBuilder::addContentTypeToMultiPartHeader(header, makeASCIICString(contentType));
 
     FormDataBuilder::finishMultiPartHeader(header);
     appendData(header.span());

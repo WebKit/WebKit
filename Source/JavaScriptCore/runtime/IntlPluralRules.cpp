@@ -134,7 +134,7 @@ void IntlPluralRules::initializePluralRules(JSGlobalObject* globalObject, JSValu
     setNumberFormatDigitOptions(globalObject, this, options, 0, 3, m_notation);
     RETURN_IF_EXCEPTION(scope, void());
 
-    auto locale = makeLossyASCIICString(m_locale);
+    auto locale = makeASCIICString(m_locale);
     UErrorCode status = U_ZERO_ERROR;
 
     StringBuilder skeletonBuilder;

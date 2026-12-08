@@ -530,7 +530,7 @@ Vector<char> asciiDebug(StringImpl* impl)
             buffer.append('\\', 'u', hex(ch, 4));
         }
     }
-    return { makeLossyASCIICString(buffer.toString()).spanIncludingNullTerminator() };
+    return { makeASCIICString(buffer.toString()).spanIncludingNullTerminator() };
 }
 
 Vector<char> asciiDebug(String& string)

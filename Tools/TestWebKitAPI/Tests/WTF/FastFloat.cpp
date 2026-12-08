@@ -26,6 +26,7 @@
 #include "config.h"
 #include <wtf/FastFloat.h>
 
+#include "Helpers/Test.h"
 #include <bit>
 #include <wtf/text/MakeString.h>
 #include <wtf/text/StringBuilder.h>
@@ -62,7 +63,7 @@ static void expectSameAsParseJSONDouble(const String& text)
     EXPECT_EQ(parsedLength, characters.size());
 
     double actual = WTF::parseDoubleFromDecimalDigits(mantissa, exponent, digitCount);
-    EXPECT_EQ(std::bit_cast<uint64_t>(actual), std::bit_cast<uint64_t>(*expected)) << makeLossyASCIICString(text).data();
+    EXPECT_EQ(std::bit_cast<uint64_t>(actual), std::bit_cast<uint64_t>(*expected)) << text;
 }
 
 TEST(WTF_FastFloat, ParseDoubleFromDecimalDigits)

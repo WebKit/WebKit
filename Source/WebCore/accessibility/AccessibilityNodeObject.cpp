@@ -4019,7 +4019,7 @@ static String selectedOptionLabels(const AccessibilityObject& selectedContent, c
         return labels.isEmpty() ? String() : WTF::move(labels[0]);
 
     auto& language = select.effectiveLang();
-    ListFormatter formatter { makeLossyASCIICString(language.isEmpty() ? defaultLanguage() : language.string()), ListFormatter::Type::Conjunction, ListFormatter::Style::Long };
+    ListFormatter formatter { makeASCIICString(language.isEmpty() || !language.string().containsOnlyASCII() ? defaultLanguage() : language.string()), ListFormatter::Type::Conjunction, ListFormatter::Style::Long };
     auto list = formatter.format(labels.span());
     return list ? WTF::move(*list) : makeStringByJoining(labels.span(), ", "_s);
 }

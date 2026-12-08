@@ -157,9 +157,9 @@ GStreamerInternalAudioDecoder::GStreamerInternalAudioDecoder(const String& codec
     : m_outputCallback(WTF::move(outputCallback))
 {
     static Atomic<uint64_t> uniqueId = 0;
-    m_id = makeLossyASCIICString(makeString("webkit-audio-dec-"_s, uniqueId.exchangeAdd(1)));
+    m_id = makeASCIICString(makeString("webkit-audio-dec-"_s, uniqueId.exchangeAdd(1)));
 
-    DEC_DEBUG("Configuring decoder %" GST_PTR_FORMAT " for codec %s", element.get(), makeLossyASCIICString(codecName).data());
+    DEC_DEBUG("Configuring decoder %" GST_PTR_FORMAT " for codec %s", element.get(), makeUTF8CString(codecName));
 
     ASCIILiteral parser;
     if (codecName.startsWith("mp4a"_s)) {
@@ -212,7 +212,7 @@ GStreamerInternalAudioDecoder::GStreamerInternalAudioDecoder(const String& codec
         else if (equalLettersIgnoringASCIICase(pcmFormat, "f32"_s))
             gstPcmFormat = GST_AUDIO_FORMAT_F32;
         else {
-            DEC_WARNING("Invalid LPCM codec format: %s", makeLossyASCIICString(pcmFormat).data());
+            DEC_WARNING("Invalid LPCM codec format: %s", makeUTF8CString(pcmFormat));
             return;
         }
         m_inputCaps = adoptGRef(gst_caps_new_simple("audio/x-raw", "format", G_TYPE_STRING, gst_audio_format_to_string(gstPcmFormat),
@@ -231,7 +231,7 @@ GStreamerInternalAudioDecoder::GStreamerInternalAudioDecoder(const String& codec
     static Atomic<uint64_t> counter = 0;
     auto binName = makeString("audio-decoder-"_s, unsafeSpan(GST_OBJECT_NAME(element.get())), '-', counter.exchangeAdd(1));
 
-    GRefPtr<GstElement> harnessedElement = gst_bin_new(makeLossyASCIICString(binName).data());
+    GRefPtr<GstElement> harnessedElement = gst_bin_new(makeUTF8CString(binName).legacyCStringPointer());
     auto audioconvert = gst_element_factory_make("audioconvert", nullptr);
     auto outputCapsFilter = gst_element_factory_make("capsfilter", nullptr);
     GRefPtr outputCaps = adoptGRef(gst_caps_new_simple("audio/x-raw", "format", G_TYPE_STRING, "F32LE", nullptr));

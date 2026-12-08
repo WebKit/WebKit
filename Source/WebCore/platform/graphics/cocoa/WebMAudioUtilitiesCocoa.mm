@@ -123,7 +123,7 @@ static RefPtr<AudioInfo> createAudioInfoForFormat(OSType formatID, Vector<uint8_
     }
     AudioStreamBasicDescription asbd = formatList[itemIndex].mASBD;
 
-    RELEASE_LOG_DEBUG(Media, "createAudioFormatDescriptionForFormat for layout %s", makeLossyASCIICString(channelLayoutDescription(formatList[itemIndex].mChannelLayoutTag)).span().data());
+    RELEASE_LOG_DEBUG(Media, "createAudioFormatDescriptionForFormat for layout %s", makeUTF8CString(channelLayoutDescription(formatList[itemIndex].mChannelLayoutTag)));
 
     return AudioInfo::create({
         {

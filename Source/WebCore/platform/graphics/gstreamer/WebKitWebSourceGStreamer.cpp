@@ -589,7 +589,7 @@ static bool webKitWebSrcSetExtraHeader(const String& field, const GValue* value,
             fieldContent = GMallocString::unsafeAdoptFromUTF8(g_value_dup_string(&dest));
     }
 
-    GST_DEBUG("Appending extra header: \"%s: %s\"", makeLossyASCIICString(field).data(), fieldContent.utf8());
+    GST_DEBUG("Appending extra header: \"%s: %s\"", makeUTF8CString(field), fieldContent.utf8());
     request.setHTTPHeaderField(field, fieldContent.span());
     return true;
 }

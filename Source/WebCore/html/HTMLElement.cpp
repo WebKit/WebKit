@@ -1598,7 +1598,7 @@ void dumpInnerHTML(WebCore::HTMLElement*);
 
 void dumpInnerHTML(WebCore::HTMLElement* element)
 {
-    SAFE_PRINTF("%s\n", makeLossyASCIICString(element->innerHTML()));
+    SAFE_PRINTF("%s\n", makeUTF8CString(element->innerHTML()));
 }
 
 #endif

@@ -793,7 +793,7 @@ static void webkitMediaStreamSrcCleanup(WebKitMediaStreamSrc* self, const RefPtr
     gstElementLockAndSetState(appSrc, GST_STATE_NULL);
     gst_bin_remove(GST_BIN_CAST(self), appSrc);
 
-    GRefPtr pad = adoptGRef(gst_element_get_static_pad(element, makeLossyASCIICString(source->padName()).data()));
+    GRefPtr pad = adoptGRef(gst_element_get_static_pad(element, makeUTF8CString(source->padName()).legacyCStringPointer()));
     if (GRefPtr proxyPad = adoptGRef(GST_PAD_CAST(gst_proxy_pad_get_internal(GST_PROXY_PAD(pad.get())))))
         gst_flow_combiner_remove_pad(self->priv->flowCombiner.get(), proxyPad.get());
 
@@ -846,7 +846,7 @@ void WebKitMediaStreamObserver::didRemoveTrack(MediaStreamTrackPrivate& track)
     }
 
     auto element = GST_ELEMENT_CAST(self);
-    GRefPtr pad = adoptGRef(gst_element_get_static_pad(element, makeLossyASCIICString(source->padName()).data()));
+    GRefPtr pad = adoptGRef(gst_element_get_static_pad(element, makeUTF8CString(source->padName()).legacyCStringPointer()));
 
     gst_pad_push_event(pad.get(), gst_event_new_flush_start());
     gst_pad_push_event(pad.get(), gst_event_new_flush_stop(FALSE));
@@ -1099,7 +1099,7 @@ static GRefPtr<GstStreamCollection> webkitMediaStreamSrcCreateStreamCollection(W
     auto priv = self->priv;
     auto locker = GstObjectLocker(self);
     auto upstreamId = priv->stream ? priv->stream->id() : createVersion4UUIDString();
-    GRefPtr streamCollection = adoptGRef(gst_stream_collection_new(makeLossyASCIICString(upstreamId).data()));
+    GRefPtr streamCollection = adoptGRef(gst_stream_collection_new(makeUTF8CString(upstreamId).legacyCStringPointer()));
     if (isEmpty)
         return streamCollection;
 

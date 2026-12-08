@@ -541,7 +541,7 @@ void CurlHandle::enableHttpPutRequest(curl_off_t size)
 void CurlHandle::setHttpCustomRequest(const String& method)
 {
     enableHttp();
-    curl_easy_setopt(m_handle, CURLOPT_CUSTOMREQUEST, makeLossyASCIICString(method).data());
+    curl_easy_setopt(m_handle, CURLOPT_CUSTOMREQUEST, byteCast<char>(makeLatin1CString(method).data()));
 }
 
 void CurlHandle::enableAcceptEncoding()

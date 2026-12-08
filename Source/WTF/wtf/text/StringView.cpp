@@ -106,23 +106,16 @@ bool StringView::endsWithIgnoringASCIICase(StringView suffix) const
     return ::WTF::endsWithIgnoringASCIICase(*this, suffix);
 }
 
-template<typename CharacterType> ASCIICString makeLossyASCIICString(std::span<const CharacterType> characters)
+ASCIICString makeASCIICString(StringView string)
 {
-    std::span<char> characterBuffer;
-    auto result = ASCIICString::newUninitialized(characters.size(), characterBuffer);
-
-    size_t characterBufferIndex = 0;
-    for (auto character : characters)
-        characterBuffer[characterBufferIndex++] = isASCIIPrintable(character) ? static_cast<char>(character) : '?';
-
-    return result;
-}
-
-ASCIICString makeLossyASCIICString(StringView string)
-{
+    ASSERT(string.containsOnlyASCII());
+    std::span<char> characters;
+    auto result = ASCIICString::newUninitialized(string.length(), characters);
     if (string.is8Bit())
-        return makeLossyASCIICString(string.span8());
-    return makeLossyASCIICString(string.span16());
+        memcpySpan(characters, byteCast<char>(string.span8()));
+    else
+        StringImpl::copyCharacters(byteCast<Latin1Character>(characters), string.span16());
+    return result;
 }
 
 Latin1CString makeLatin1CString(StringView string)

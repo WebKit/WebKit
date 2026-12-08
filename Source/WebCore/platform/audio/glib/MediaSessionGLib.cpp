@@ -247,9 +247,9 @@ bool MediaSessionGLib::ensureMprisSessionRegistered()
     }
 
     const auto& applicationID = getApplicationID();
-    m_instanceId = applicationID.isEmpty() ? makeString("org.mpris.MediaPlayer2.webkit.instance"_s, getpid(), '-', m_identifier.toUInt64()) : makeString("org.mpris.MediaPlayer2."_s, makeLossyASCIICString(applicationID).span(), ".Sandboxed.instance-"_s, m_identifier.toUInt64());
+    m_instanceId = applicationID.isEmpty() ? makeString("org.mpris.MediaPlayer2.webkit.instance"_s, getpid(), '-', m_identifier.toUInt64()) : makeString("org.mpris.MediaPlayer2."_s, applicationID, ".Sandboxed.instance-"_s, m_identifier.toUInt64());
 
-    m_ownerId = g_bus_own_name_on_connection(m_connection.get(), makeLossyASCIICString(m_instanceId).data(), G_BUS_NAME_OWNER_FLAGS_NONE, nullptr, nullptr, this, nullptr);
+    m_ownerId = g_bus_own_name_on_connection(m_connection.get(), makeUTF8CString(m_instanceId).legacyCStringPointer(), G_BUS_NAME_OWNER_FLAGS_NONE, nullptr, nullptr, this, nullptr);
 
     return true;
 }

@@ -585,7 +585,7 @@ static void webkitPrintOperationPreparePrint(WebKitPrintOperation* printOperatio
     RELEASE_ASSERT(!priv->signalId);
 
     priv->signalId = g_dbus_connection_signal_subscribe(connection, "org.freedesktop.portal.Desktop", "org.freedesktop.portal.Request",
-        "Response", makeLossyASCIICString(requestPath).data(), nullptr, G_DBUS_SIGNAL_FLAGS_NO_MATCH_RULE,
+        "Response", makeUTF8CString(requestPath).legacyCStringPointer(), nullptr, G_DBUS_SIGNAL_FLAGS_NO_MATCH_RULE,
         [](GDBusConnection* connection, const char*, const char*, const char*, const char*, GVariant* parameters, gpointer userData) {
             GRefPtr<WebKitPrintOperation> printOperation(static_cast<WebKitPrintOperation*>(userData));
             auto* priv = printOperation->priv;
@@ -617,7 +617,7 @@ static void webkitPrintOperationPreparePrint(WebKitPrintOperation* printOperatio
 
     GVariantBuilder options;
     g_variant_builder_init(&options, G_VARIANT_TYPE_VARDICT);
-    g_variant_builder_add(&options, "{sv}", "handle_token", g_variant_new_string(makeLossyASCIICString(token).data()));
+    g_variant_builder_add(&options, "{sv}", "handle_token", gVariantNewString(makeUTF8CString(token)));
 
     GRefPtr<GVariant> portalVersion = adoptGRef(g_dbus_proxy_get_cached_property(priv->portalProxy.get(), "version"));
     if (portalVersion && g_variant_get_uint32(portalVersion.get()) >= 3)
