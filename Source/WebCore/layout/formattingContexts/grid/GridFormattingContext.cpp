@@ -28,9 +28,11 @@
 
 #include "BaselineAlignmentResolver.h"
 #include "ExplicitGridResolver.h"
+#include "GridAreaSizes.h"
+#include "GridItemAligner.h"
 #include "GridItemPlacer.h"
 #include "GridItemRect.h"
-#include "GridLayout.h"
+#include "GridItemSizer.h"
 #include "GridLayoutState.h"
 #include "GridLayoutUtils.h"
 #include "GridSizer.h"
@@ -370,6 +372,46 @@ static std::optional<LayoutUnit> blockAxisBaselineForGridItem(const ElementBox& 
     return integrationUtils.lastLineBaselineForGridItem(gridItemBox);
 }
 
+static GridItemRects computeGridItemRects(const PlacedGridItems& placedGridItems, const BorderBoxPositions& inlineAxisPositions,
+    const BorderBoxPositions& blockAxisPositions, const UsedInlineSizes& usedInlineSizes, const UsedBlockSizes& usedBlockSizes,
+    const Vector<UsedMargins>& usedInlineMargins, const Vector<UsedMargins>& usedBlockMargins)
+{
+    GridItemRects gridItemRects(ReserveCapacityTag { }, placedGridItems.size());
+
+    for (size_t gridItemIndex = 0; gridItemIndex < placedGridItems.size(); ++gridItemIndex) {
+        auto borderBoxRect = LayoutRect { inlineAxisPositions[gridItemIndex], blockAxisPositions[gridItemIndex],
+            usedInlineSizes[gridItemIndex], usedBlockSizes[gridItemIndex]
+        };
+
+        auto& gridItemInlineMargins = usedInlineMargins[gridItemIndex];
+        auto& gridItemBlockMargins = usedBlockMargins[gridItemIndex];
+        auto marginEdges = RectEdges<LayoutUnit> {
+            gridItemBlockMargins.marginStart,
+            gridItemInlineMargins.marginEnd,
+            gridItemBlockMargins.marginEnd,
+            gridItemInlineMargins.marginStart
+        };
+
+        auto& placedGridItem = placedGridItems[gridItemIndex];
+        gridItemRects.append({ borderBoxRect, marginEdges, placedGridItem.gridAreaLines(), placedGridItem.layoutBox() });
+    }
+    return gridItemRects;
+}
+
+static GridAreaSizes computeGridAreaSizes(const PlacedGridItems& gridItems, const UsedTrackPositions& usedTrackPositions)
+{
+    auto gridItemsCount = gridItems.size();
+    GridAreaSizes gridAreaSizes;
+    gridAreaSizes.inlineSizes.reserveInitialCapacity(gridItemsCount);
+    gridAreaSizes.blockSizes.reserveInitialCapacity(gridItemsCount);
+
+    for (auto& gridItem : gridItems) {
+        gridAreaSizes.inlineSizes.append(usedTrackPositions.columns.gridAreaSize(gridItem.columnStartLine(), gridItem.columnEndLine()));
+        gridAreaSizes.blockSizes.append(usedTrackPositions.rows.gridAreaSize(gridItem.rowStartLine(), gridItem.rowEndLine()));
+    }
+    return gridAreaSizes;
+}
+
 GridLayoutResult GridFormattingContext::layout(GridLayoutConstraints layoutConstraints)
 {
     auto logicalGridItems = constructLogicalGridItems(root());
@@ -468,7 +510,10 @@ GridLayoutResult GridFormattingContext::layout(GridLayoutConstraints layoutConst
 
     // 4. Lay out the grid items into their respective containing blocks. Each grid area’s
     // width and height are considered definite for this purpose.
-    auto gridItemRects = GridLayout { *this }.layout(placedGridItems, columnTrackSizingFunctionsList, rowTrackSizingFunctionsList, usedTrackPositions, layoutState);
+    auto gridAreaSizes = computeGridAreaSizes(placedGridItems, usedTrackPositions);
+    auto [ usedInlineSizes, usedBlockSizes ] = GridItemSizer { *this }.sizeGridItems(placedGridItems, gridAreaSizes, columnTrackSizingFunctionsList, rowTrackSizingFunctionsList);
+    auto [ inlineAxisPositions, blockAxisPositions, usedInlineMargins, usedBlockMargins ] = GridItemAligner { *this, layoutState }.alignGridItems(placedGridItems, usedInlineSizes, usedBlockSizes, gridAreaSizes, usedTrackPositions);
+    auto gridItemRects = computeGridItemRects(placedGridItems, inlineAxisPositions, blockAxisPositions, usedInlineSizes, usedBlockSizes, usedInlineMargins, usedBlockMargins);
 
     // Grid layout positions each item within its containing block which is the grid area.
     // Here we translate it to the coordinate space of the grid.
@@ -636,7 +681,9 @@ GridFormattingContext::IntrinsicWidths GridFormattingContext::computeIntrinsicWi
         auto usedTrackPositions = computeUsedTrackPositions(WTF::move(usedTrackSizes), layoutState);
         // FIXME: Laying out the grid items cannot change the column sizes, so this is only here to
         // preserve the side effects of laying them out during intrinsic sizing.
-        GridLayout { *this }.layout(placedGridItems, columnTrackSizingFunctionsList, rowTrackSizingFunctionsList, usedTrackPositions, layoutState);
+        auto gridAreaSizes = computeGridAreaSizes(placedGridItems, usedTrackPositions);
+        auto [ usedInlineSizes, usedBlockSizes ] = GridItemSizer { *this }.sizeGridItems(placedGridItems, gridAreaSizes, columnTrackSizingFunctionsList, rowTrackSizingFunctionsList);
+        GridItemAligner { *this, layoutState }.alignGridItems(placedGridItems, usedInlineSizes, usedBlockSizes, gridAreaSizes, usedTrackPositions);
         return WTF::move(usedTrackPositions.columns).takeSizes();
     };
 

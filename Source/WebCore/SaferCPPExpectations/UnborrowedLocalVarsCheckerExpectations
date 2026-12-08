@@ -222,7 +222,6 @@ layout/formattingContexts/flex/FlexFormattingContext.cpp
 layout/formattingContexts/grid/AutoRepeatResolver.cpp
 layout/formattingContexts/grid/ExtraSpaceDistributor.cpp
 layout/formattingContexts/grid/GridFormattingContext.cpp
-layout/formattingContexts/grid/GridLayout.cpp
 layout/formattingContexts/grid/GridLayoutUtils.cpp
 layout/formattingContexts/grid/GridSizer.cpp
 layout/formattingContexts/grid/ImplicitGrid.cpp
