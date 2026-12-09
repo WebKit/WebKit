@@ -1275,16 +1275,42 @@ LayoutUnit gridAreaDimensionSize(size_t startLine, size_t endLine, const TrackSi
     return sumOfTrackSizes + (numberOfInteriorGaps * gap);
 }
 
-MarginBoxSize inlineAxisMinContentContribution(const PlacedGridItem& gridItem, const IntegrationUtils& integrationUtils)
+static bool hasInlineSizeTransferredFromStretchedBlockSize(const PlacedGridItem& gridItem)
 {
-    auto borderBoxSize = BorderBoxSize::fromIntegrationFunction(integrationUtils.minContentLogicalWidthContribution(gridItem.layoutBox()));
+    if (!sizeDependsOnAspectRatio(gridItem))
+        return false;
+    auto& blockAxisSizes = gridItem.blockAxisSizes();
+    return blockAxisSizes.preferredSize.isAuto() && isStretchedForAutomaticSize(gridItem, blockAxisSizes, gridItem.blockAxisAlignment());
+}
+
+static LayoutUnit stretchedBlockSizeForAspectRatioTransfer(const PlacedGridItem& gridItem, LayoutUnit gridAreaBlockSize, const IntegrationUtils& integrationUtils)
+{
+    ASSERT(hasInlineSizeTransferredFromStretchedBlockSize(gridItem));
+
+    auto blockBorderAndPadding = integrationUtils.borderAndPaddingForGridItem(gridItem.layoutBox(), { }).second;
+    return stretchFitSize(blockBorderAndPadding, gridAreaBlockSize, usedMarginsForStretchFit(gridItem, gridItem.blockAxisSizes(), { })).value;
+}
+
+MarginBoxSize inlineAxisMinContentContribution(const PlacedGridItem& gridItem, std::optional<LayoutUnit> definiteGridAreaBlockSize, const IntegrationUtils& integrationUtils)
+{
+    auto stretchedBlockSize = [&] -> std::optional<LayoutUnit> {
+        if (!definiteGridAreaBlockSize || !hasInlineSizeTransferredFromStretchedBlockSize(gridItem))
+            return { };
+        return stretchedBlockSizeForAspectRatioTransfer(gridItem, *definiteGridAreaBlockSize, integrationUtils);
+    };
+    auto borderBoxSize = BorderBoxSize::fromIntegrationFunction(integrationUtils.minContentContributionWidthForGridItem(gridItem.layoutBox(), definiteGridAreaBlockSize, stretchedBlockSize()));
     auto usedMargins = usedMarginsForTrackSizing(gridItem, gridItem.inlineAxisSizes(), { });
     return MarginBoxSize { borderBoxSize, usedMargins.marginStart + usedMargins.marginEnd };
 }
 
-MarginBoxSize inlineAxisMaxContentContribution(const PlacedGridItem& gridItem, const IntegrationUtils& integrationUtils)
+MarginBoxSize inlineAxisMaxContentContribution(const PlacedGridItem& gridItem, std::optional<LayoutUnit> definiteGridAreaBlockSize, const IntegrationUtils& integrationUtils)
 {
-    auto borderBoxSize = BorderBoxSize::fromIntegrationFunction(integrationUtils.maxContentLogicalWidthContribution(gridItem.layoutBox()));
+    auto stretchedBlockSize = [&] -> std::optional<LayoutUnit> {
+        if (!definiteGridAreaBlockSize || !hasInlineSizeTransferredFromStretchedBlockSize(gridItem))
+            return { };
+        return stretchedBlockSizeForAspectRatioTransfer(gridItem, *definiteGridAreaBlockSize, integrationUtils);
+    };
+    auto borderBoxSize = BorderBoxSize::fromIntegrationFunction(integrationUtils.maxContentContributionWidthForGridItem(gridItem.layoutBox(), definiteGridAreaBlockSize, stretchedBlockSize()));
     auto usedMargins = usedMarginsForTrackSizing(gridItem, gridItem.inlineAxisSizes(), { });
     return MarginBoxSize { borderBoxSize, usedMargins.marginStart + usedMargins.marginEnd };
 }

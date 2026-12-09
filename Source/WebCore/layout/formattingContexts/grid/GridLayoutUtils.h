@@ -111,8 +111,8 @@ std::pair<LayoutUnit, LayoutUnit> usedSizesForAspectRatioItem(const PlacedGridIt
 
 NODELETE LayoutUnit gridAreaDimensionSize(size_t startLine, size_t endLine, const TrackSizes&, LayoutUnit gap);
 
-MarginBoxSize inlineAxisMinContentContribution(const PlacedGridItem&, const IntegrationUtils&);
-MarginBoxSize inlineAxisMaxContentContribution(const PlacedGridItem&, const IntegrationUtils&);
+MarginBoxSize inlineAxisMinContentContribution(const PlacedGridItem&, std::optional<LayoutUnit> definiteGridAreaBlockSize, const IntegrationUtils&);
+MarginBoxSize inlineAxisMaxContentContribution(const PlacedGridItem&, std::optional<LayoutUnit> definiteGridAreaBlockSize, const IntegrationUtils&);
 
 MarginBoxSize blockAxisMinContentContribution(const PlacedGridItem&, LayoutUnit gridAreaInlineSize, const GridFormattingContext&);
 MarginBoxSize blockAxisMaxContentContribution(const PlacedGridItem&, LayoutUnit gridAreaInlineSize, const GridFormattingContext&);

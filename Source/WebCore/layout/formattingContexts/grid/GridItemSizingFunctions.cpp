@@ -55,10 +55,10 @@ GridItemSizingFunctions GridItemSizingFunctions::inlineAxis(const IntegrationUti
 {
     return {
         [&integrationUtils](const ContentContributionItem& contentContributionItem) {
-            return GridLayoutUtils::inlineAxisMinContentContribution(contentContributionItem.gridItem, integrationUtils);
+            return GridLayoutUtils::inlineAxisMinContentContribution(contentContributionItem.gridItem, contentContributionItem.oppositeAxisConstraint, integrationUtils);
         },
         [&integrationUtils](const ContentContributionItem& contentContributionItem) {
-            return GridLayoutUtils::inlineAxisMaxContentContribution(contentContributionItem.gridItem, integrationUtils);
+            return GridLayoutUtils::inlineAxisMaxContentContribution(contentContributionItem.gridItem, contentContributionItem.oppositeAxisConstraint, integrationUtils);
         },
         // This mirrors GridLayoutUtils::inlineMinimumSize(), but is evaluated while track sizing is in
         // progress: the available space is not yet known, so it is absent for the automatic minimum size
