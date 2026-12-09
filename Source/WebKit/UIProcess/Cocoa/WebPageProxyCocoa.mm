@@ -1927,7 +1927,16 @@ void WebPageProxy::updateUnderlyingTextVisibilityForTextAnimationID(const WTF::U
         return;
     }
 
-    process->sendWithAsyncReply(Messages::WebPage::UpdateUnderlyingTextVisibilityForTextAnimationID(uuid, visible), WTF::move(completionHandler), webPageIDInProcess(*process));
+    // The process may still be alive after the frame that registered this animation navigated away or
+    // was detached. webPageIDInProcess() would then fall back to m_webPageID, so make sure the process
+    // still hosts this page before sending.
+    auto pageID = webPageIDInProcess(*process);
+    if (!hasWebPageInProcess(*process, pageID)) {
+        completionHandler();
+        return;
+    }
+
+    process->sendWithAsyncReply(Messages::WebPage::UpdateUnderlyingTextVisibilityForTextAnimationID(uuid, visible), WTF::move(completionHandler), pageID);
 }
 
 void WebPageProxy::didEndPartialIntelligenceTextAnimationImpl()
