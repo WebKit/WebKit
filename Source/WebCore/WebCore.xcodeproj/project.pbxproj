@@ -6961,6 +6961,7 @@
 		EAFC07D2A3474D9770485DDB /* BlockHitTester.h in Headers */ = {isa = PBXBuildFile; fileRef = CFC04BA537D7C75DF1DE04B9 /* BlockHitTester.h */; };
 		EC23624B727C71E5E154A662 /* FormControlPainter.h in Headers */ = {isa = PBXBuildFile; fileRef = 96DBBB8C353013AEC6CB0275 /* FormControlPainter.h */; };
 		2F423DEF157F1D7904DDBCBF /* PaintContentsClip.h in Headers */ = {isa = PBXBuildFile; fileRef = 933C05D47FCA082B3FD9ED86 /* PaintContentsClip.h */; };
+		F748606BC556D55DB7366B9F /* DisplayBox.h in Headers */ = {isa = PBXBuildFile; fileRef = EC28755DB4DA97FBCB82A26C /* DisplayBox.h */; };
 		F7E75E30DC1EA6F01ADC1B3D /* ReplicaPainter.h in Headers */ = {isa = PBXBuildFile; fileRef = FE85F11C16CA68C93EDC2039 /* ReplicaPainter.h */; };
 		49DE554780BF4D5CCD316CBF /* BoxHitTester.h in Headers */ = {isa = PBXBuildFile; fileRef = 4F9A30AB0229BB816C0744BB /* BoxHitTester.h */; };
 		BB6B9515802E572074D427CC /* FrameSetPainter.h in Headers */ = {isa = PBXBuildFile; fileRef = 0C16B409A063F0A2A3F6547E /* FrameSetPainter.h */; };
@@ -23068,6 +23069,8 @@
 		96DBBB8C353013AEC6CB0275 /* FormControlPainter.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = FormControlPainter.h; sourceTree = "<group>"; };
 		C70B51FFA1E6A8C8EC774CE6 /* PaintContentsClip.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = PaintContentsClip.cpp; sourceTree = "<group>"; };
 		933C05D47FCA082B3FD9ED86 /* PaintContentsClip.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = PaintContentsClip.h; sourceTree = "<group>"; };
+		EC28755DB4DA97FBCB82A26C /* DisplayBox.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = DisplayBox.h; sourceTree = "<group>"; };
+		67EC90347C0B32FD50038FE0 /* DisplayBox.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = DisplayBox.cpp; sourceTree = "<group>"; };
 		5C68B69D09CCBE32C8090C36 /* ReplicaPainter.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = ReplicaPainter.cpp; sourceTree = "<group>"; };
 		FE85F11C16CA68C93EDC2039 /* ReplicaPainter.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ReplicaPainter.h; sourceTree = "<group>"; };
 		F89ED8949691202F72B6D18F /* BoxHitTester.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = BoxHitTester.cpp; sourceTree = "<group>"; };
@@ -28339,6 +28342,15 @@
 				439046D612DA25E800AF80A2 /* RenderMathMLUnderOver.h */,
 			);
 			path = mathml;
+			sourceTree = "<group>";
+		};
+		F365B7CBD5D8B48FB14B5998 /* display */ = {
+			isa = PBXGroup;
+			children = (
+				67EC90347C0B32FD50038FE0 /* DisplayBox.cpp */,
+				EC28755DB4DA97FBCB82A26C /* DisplayBox.h */,
+			);
+			path = display;
 			sourceTree = "<group>";
 		};
 		0F2C19BD7B60E7DBB0BD11A4 /* paint */ = {
@@ -42797,6 +42809,7 @@
 			isa = PBXGroup;
 			children = (
 				D255137B2B67C92000153272 /* cocoa */,
+				F365B7CBD5D8B48FB14B5998 /* display */,
 				D255137C2B67C93300153272 /* ios */,
 				D255137D2B67C93E00153272 /* mac */,
 				439046C212DA25CE00AF80A2 /* mathml */,
@@ -45986,6 +45999,7 @@
 				835D54C51F4DE53800E60671 /* DirectoryFileListCreator.h in Headers */,
 				F47A09D120A93A9700240FAE /* DisabledAdaptations.h in Headers */,
 				7EDAAFC919A2CCDC0034DFD1 /* DiskCacheMonitorCocoa.h in Headers */,
+				F748606BC556D55DB7366B9F /* DisplayBox.h in Headers */,
 				07ED19382762769400AF1EC5 /* DisplayCaptureManager.h in Headers */,
 				07C6778629ACFB820083C923 /* DisplayCapturePromptType.h in Headers */,
 				07BB1E7027176CD9001DF289 /* DisplayCaptureSourceCocoa.h in Headers */,

@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include "DisplayBox.h"
 #include "LayoutPoint.h"
 #include "RenderBlock.h"
 #include <wtf/CheckedPtr.h>
@@ -116,15 +117,14 @@ private:
     struct Parent {
         CheckedRef<const RenderBlock> block;
         LayoutPoint paintOffset;
-        CheckedPtr<const RenderBox> child { };
+        // The current child, while walking the children.
+        Display::BoxIterator child { };
         Event event { Event::EnterBlock };
         Skip skip { Skip::None };
         // With FloatOrder::AfterOtherChildren, the children are walked twice: once for the floats, once for the rest.
         bool isFloatsPass { false };
         bool hasChildForOtherPass { false };
         bool isStackingContainer { false };
-        // For grid and flex containers, the number of items visited.
-        size_t gridOrFlexItemPosition { 0 };
     };
 
     const Parent& parent() const LIFETIME_BOUND { return m_parentStack.last(); }
@@ -132,15 +132,15 @@ private:
 
     Event firstSelfEvent() const { return m_direction == Direction::Forward ? Event::BeforeContents : Event::AfterContents; }
     Event lastSelfEvent() const { return m_direction == Direction::Forward ? Event::AfterContents : Event::BeforeContents; }
-    const RenderBox* firstChild(const RenderBlock&) const;
-    const RenderBox* nextChild(const RenderBox&) const;
+    Display::BoxIterator firstChild(const RenderBlock&) const;
+    void traverseToNextChild(Display::BoxIterator&) const;
     bool isInCurrentPass(const RenderBox&) const;
 
     void beginContents();
-    void advanceToChild(CheckedPtr<const RenderBox> candidate);
-    void advanceToGridOrFlexItem();
-    // Enters the child as a parent, or reports it as an opaque Event::Child item.
-    void visitChild(const RenderBox&);
+    // Visits the current child, or the first one after it, that is in the current pass.
+    void advanceToChild();
+    // Enters the current child as a parent, or reports it as an opaque Event::Child item.
+    void visitChild();
     void continueAfterChild();
     void popParent();
 
