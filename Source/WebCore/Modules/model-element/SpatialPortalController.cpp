@@ -338,6 +338,7 @@ void SpatialPortalController::prepareForRemoval()
 #endif
 
     m_portalAction = PortalActionKind::None;
+    m_savedPortalOrbitRotation = std::nullopt;
     updateGestureHandling();
 
     if (!isTearingDown)
@@ -359,6 +360,9 @@ void SpatialPortalController::prepareForDocumentSuspension()
 
     if (!m_modelPlayer)
         return;
+
+    if (m_portalAction == PortalActionKind::Orbit)
+        m_savedPortalOrbitRotation = m_modelPlayer->portalOrbitRotation();
 
     for (auto& entry : m_hostedModels)
         saveChildState(entry.key, entry.value, /* onSuspend */ true);
@@ -647,6 +651,8 @@ ModelPlayer* SpatialPortalController::ensureModelPlayer()
 
     m_modelPlayer->setPortalTransform(m_portalTransform);
     m_modelPlayer->setPortalAction(m_portalAction);
+    if (m_portalAction == PortalActionKind::Orbit && m_savedPortalOrbitRotation)
+        m_modelPlayer->setPortalOrbitRotation(*m_savedPortalOrbitRotation);
 
 #if ENABLE(MODEL_ELEMENT_ENVIRONMENT_MAP)
     pushEnvironmentMapToPlayer(*m_modelPlayer);
@@ -696,6 +702,8 @@ void SpatialPortalController::setPortalAction(PortalActionKind kind)
         return;
 
     m_portalAction = kind;
+    if (m_portalAction == PortalActionKind::None)
+        m_savedPortalOrbitRotation = std::nullopt;
 
     updateGestureHandling();
 
@@ -1768,6 +1776,9 @@ void SpatialPortalController::unloadAllChildModels()
 {
     if (!m_modelPlayer)
         return;
+
+    if (m_portalAction == PortalActionKind::Orbit)
+        m_savedPortalOrbitRotation = m_modelPlayer->portalOrbitRotation();
 
     for (auto& entry : m_hostedModels)
         saveChildState(entry.key, entry.value, /* onSuspend */ false);

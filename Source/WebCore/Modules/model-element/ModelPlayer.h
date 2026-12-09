@@ -179,6 +179,8 @@ public:
     virtual void setPortalHostedLayerSelections(Vector<PortalHostedLayerSelection>&&);
     virtual void setPortalTransform(const UsedPortalTransform&);
     virtual void setPortalAction(PortalActionKind);
+    virtual std::optional<FloatPoint> portalOrbitRotation() const;
+    virtual void setPortalOrbitRotation(FloatPoint);
     virtual void setAnchor(NodeIdentifier, std::optional<NodeIdentifier> anchorNode, const String& placement);
     virtual void setPortalPromotedChildren(const Vector<PortalPromotedChild>&);
     virtual void portalPromotedChildDidPaint();
