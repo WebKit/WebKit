@@ -1915,7 +1915,20 @@ void WebPageProxy::getTextIndicatorForID(const WTF::UUID& uuid, CompletionHandle
     }
 
     // FIXME: This shouldn't be reached/called anymore. Verify and remove.
-    protect(legacyMainFrameProcess())->sendWithAsyncReply(Messages::WebPage::CreateTextIndicatorForTextAnimationID(uuid), WTF::move(completionHandler), webPageIDInMainFrameProcess());
+    // Ask the process that registered the animation; the main frame's process may not host it.
+    RefPtr process = internals().processForTextAnimationID.get(uuid);
+    if (!process) {
+        completionHandler(nullptr);
+        return;
+    }
+
+    auto pageID = webPageIDInProcess(*process);
+    if (!hasWebPageInProcess(*process, pageID)) {
+        completionHandler(nullptr);
+        return;
+    }
+
+    process->sendWithAsyncReply(Messages::WebPage::CreateTextIndicatorForTextAnimationID(uuid), WTF::move(completionHandler), pageID);
 }
 
 void WebPageProxy::updateUnderlyingTextVisibilityForTextAnimationID(const WTF::UUID& uuid, bool visible, CompletionHandler<void()>&& completionHandler)
