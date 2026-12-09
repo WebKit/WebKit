@@ -18,6 +18,7 @@
 #include "common/debug.h"
 #include "common/unsafe_buffers.h"
 #include "libANGLE/ErrorStrings.h"
+#include "libANGLE/Surface.h"
 #include "libANGLE/renderer/metal/BufferMtl.h"
 #include "libANGLE/renderer/metal/DisplayMtl.h"
 #include "libANGLE/renderer/metal/FrameBufferMtl.h"
