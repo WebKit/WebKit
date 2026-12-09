@@ -28,6 +28,11 @@ import WebKit_Internal
 import WebKit_Internal.AppKitSPI
 private import WebCore_Private
 
+@MainActor
+protocol WKPanGestureRecognizerDelegate: AnyObject {
+    func panGestureRecognizerShouldRecognizeWhilePinned(_ gestureRecognizer: WKPanGestureRecognizer) -> Bool
+}
+
 final class WKPanGestureRecognizer: NSPanGestureRecognizer {
     /// FXIME: <rdar://188400680> Adopt NSPanGestureRecognizer._defaultTouchHysteresis once it is not IPI.
     private static let touchHysteresis: CGFloat = 10
@@ -40,6 +45,7 @@ final class WKPanGestureRecognizer: NSPanGestureRecognizer {
     private static let stalenessWindow: TimeInterval = 0.2
 
     private weak var webView: WKWebView?
+    private weak var panDelegate: (any WKPanGestureRecognizerDelegate)?
 
     var gestureStartTime: TimeInterval?
     var gestureStartLocationInWindow: NSPoint = .zero
@@ -49,8 +55,9 @@ final class WKPanGestureRecognizer: NSPanGestureRecognizer {
 
     var reachedChangedState = false
 
-    init(webView: WKWebView, target: Any?, action: Selector?) {
+    init(webView: WKWebView, panDelegate: any WKPanGestureRecognizerDelegate, target: Any?, action: Selector?) {
         self.webView = webView
+        self.panDelegate = panDelegate
         super.init(target: target, action: action)
     }
 
@@ -167,6 +174,10 @@ extension WKPanGestureRecognizer {
         }
 
         guard webView.enclosingScrollView != nil else {
+            return .recognize
+        }
+
+        if panDelegate?.panGestureRecognizerShouldRecognizeWhilePinned(self) ?? false {
             return .recognize
         }
 

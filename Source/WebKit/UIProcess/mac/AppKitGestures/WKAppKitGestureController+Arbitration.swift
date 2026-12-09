@@ -373,6 +373,13 @@ extension WKAppKitGestureController {
             """
         )
 
+        if preventingGestureRecognizer === magnificationGestureRecognizer, preventedGestureRecognizer.isBuiltInScrollViewPan,
+            let scrollView = preventedGestureRecognizer.view as? NSScrollView, webView.isDescendant(of: scrollView),
+            magnificationZoomsView
+        {
+            return true
+        }
+
         // None of our gesture recognizers may prevent an enclosing scroll view's pan (or any other
         // scroll/zoom) gesture, so that a scroll can always be handed off to the enclosing scroll view
         // e.g. a scroll over a draggable <img> in a non-scrollable web view.

@@ -293,6 +293,10 @@ extension WKAppKitGestureController {
         return touchActions(at: magnificationGestureRecognizer?.location(in: webView) ?? .zero).allowsPinchZoom
     }
 
+    var magnificationZoomsView: Bool {
+        (view?._impl()?.allowsMagnification() ?? false) && magnificationGestureRecognizerCanZoom
+    }
+
     // MARK: Mouse Tracking Suppression
 
     private var isRecognizingTransformGesture: Bool {
@@ -363,6 +367,12 @@ extension WKAppKitGestureController {
 
         transformGestureTracker.contentDeclinedGesture = true
         transformGestureDidDrive()
+    }
+}
+
+extension WKAppKitGestureController: WKPanGestureRecognizerDelegate {
+    func panGestureRecognizerShouldRecognizeWhilePinned(_ gestureRecognizer: WKPanGestureRecognizer) -> Bool {
+        (magnificationGestureRecognizer?.state.isRecognizing ?? false) && magnificationZoomsView
     }
 }
 

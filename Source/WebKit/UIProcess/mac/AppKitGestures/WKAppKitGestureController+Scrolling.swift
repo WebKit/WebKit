@@ -124,7 +124,7 @@ extension WKAppKitGestureController {
 
     func makePanGestureRecognizer(for webView: WKWebView) -> WKPanGestureRecognizer {
         makeGestureRecognizer(
-            WKPanGestureRecognizer(webView: webView, target: self, action: #selector(panGestureRecognized)),
+            WKPanGestureRecognizer(webView: webView, panDelegate: self, target: self, action: #selector(panGestureRecognized)),
             name: "WKPanGesture",
             configure: configure(forScrolling:)
         )
