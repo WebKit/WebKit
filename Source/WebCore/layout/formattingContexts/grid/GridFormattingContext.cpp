@@ -27,6 +27,7 @@
 #include "GridFormattingContext.h"
 
 #include "BaselineAlignmentResolver.h"
+#include "ContentAligner.h"
 #include "ExplicitGridResolver.h"
 #include "GridAreaSizes.h"
 #include "GridItemAligner.h"
@@ -322,27 +323,27 @@ static BitVector collapsedRowTracksList(const ExplicitGridTrackSizes& explicitGr
     return collapsedTracksList(explicitGridTrackSizes.rowAutoRepeatTracksIndexes, leadingImplicitTracks.rowsCount, rowSpans);
 }
 
-static TrackPositions computeTrackPositions(TrackSizes&& trackSizes, const BitVector& collapsedTracksList, LayoutUnit gap)
+// https://drafts.csswg.org/css-align-3/#valdef-justify-content-left
+static StyleContentAlignmentData contentAlignmentWithLogicalPosition(const StyleContentAlignmentData& resolvedContentAlignment, WritingMode writingMode)
 {
-    auto nonCollapsedTracksCount = trackSizes.size() - collapsedTracksList.bitCount();
-    Vector<LayoutUnit> trackStarts(ReserveCapacityTag { }, trackSizes.size());
-    LayoutUnit nextTrackStart;
-    size_t nonCollapsedTracksSoFar = 0;
-    for (auto [trackIndex, trackSize] : WTF::indexedRange(trackSizes)) {
-        trackStarts.append(nextTrackStart);
-        nextTrackStart += trackSize;
-        bool hasGutterAfterTrack = !collapsedTracksList.get(trackIndex) && ++nonCollapsedTracksSoFar < nonCollapsedTracksCount;
-        if (hasGutterAfterTrack)
-            nextTrackStart += gap;
-    }
-    return { WTF::move(trackSizes), WTF::move(trackStarts), { }, { } };
+    auto position = resolvedContentAlignment.position();
+    if (position != ContentPosition::Left && position != ContentPosition::Right)
+        return resolvedContentAlignment;
+    // FIXME: Grids with RTL direction or a vertical writing mode are not supported yet (GridHasRTLDirection, GridHasUnsupportedWritingMode).
+    if (!writingMode.isHorizontal() || !writingMode.isBidiLTR())
+        ASSERT_NOT_IMPLEMENTED_YET();
+    bool alignsToLineLeft = position == ContentPosition::Left;
+    auto logicalPosition = alignsToLineLeft == writingMode.isBidiLTR() ? ContentPosition::Start : ContentPosition::End;
+    return { logicalPosition, resolvedContentAlignment.distribution(), resolvedContentAlignment.overflow() };
 }
 
-static UsedTrackPositions computeUsedTrackPositions(UsedTrackSizes&& usedTrackSizes, const GridLayoutState& layoutState)
+// https://drafts.csswg.org/css-grid-2/#grid-align
+static UsedTrackPositions alignedTrackPositions(UsedTrackSizes&& usedTrackSizes, const GridLayoutState& layoutState,
+    LayoutUnit inlineAlignmentContainerSize, LayoutUnit blockAlignmentContainerSize)
 {
     return {
-        computeTrackPositions(WTF::move(usedTrackSizes.columnSizes), layoutState.collapsedColumnTracksList, layoutState.usedColumnGap),
-        computeTrackPositions(WTF::move(usedTrackSizes.rowSizes), layoutState.collapsedRowTracksList, layoutState.usedRowGap)
+        ContentAligner::alignTracks(WTF::move(usedTrackSizes.columnSizes), layoutState.collapsedColumnTracksList, layoutState.usedColumnGap, layoutState.usedJustifyContent, inlineAlignmentContainerSize),
+        ContentAligner::alignTracks(WTF::move(usedTrackSizes.rowSizes), layoutState.collapsedRowTracksList, layoutState.usedRowGap, layoutState.usedAlignContent, blockAlignmentContainerSize)
     };
 }
 
@@ -463,7 +464,7 @@ GridLayoutResult GridFormattingContext::layout(GridLayoutConstraints layoutConst
 
     GridDefinition gridDefinition { WTF::move(explicitGridTrackSizes), gridAutoColumns, gridAutoRows, autoFlowOptions, gridStyle->usedZoomForLength() };
 
-    auto usedJustifyContent = gridStyle->justifyContent().resolve();
+    auto usedJustifyContent = contentAlignmentWithLogicalPosition(gridStyle->justifyContent().resolve(), writingMode());
     auto usedAlignContent = gridStyle->alignContent().resolve();
 
     // https://drafts.csswg.org/css-grid-1/#layout-algorithm
@@ -517,7 +518,8 @@ GridLayoutResult GridFormattingContext::layout(GridLayoutConstraints layoutConst
         rowTrackSizingFunctionsList = WTF::move(resolvedRowTrackSizingFunctionsList);
     }
 
-    auto usedTrackPositions = computeUsedTrackPositions(WTF::move(usedTrackSizes), layoutState);
+    ASSERT(layoutConstraints.inlineAxis.scenario() == AxisConstraint::FreeSpaceScenario::Definite);
+    auto usedTrackPositions = alignedTrackPositions(WTF::move(usedTrackSizes), layoutState, layoutConstraints.inlineAxis.availableSpace(), usedBlockContentSize);
 
     // 4. Lay out the grid items into their respective containing blocks. Each grid area’s
     // width and height are considered definite for this purpose.
@@ -652,7 +654,7 @@ GridFormattingContext::IntrinsicWidths GridFormattingContext::computeIntrinsicWi
         gridStyle->usedZoomForLength(),
     };
 
-    auto usedJustifyContent = gridStyle->justifyContent().resolve();
+    auto usedJustifyContent = contentAlignmentWithLogicalPosition(gridStyle->justifyContent().resolve(), writingMode());
     auto usedAlignContent = gridStyle->alignContent().resolve();
 
     auto logicalGridItems = constructLogicalGridItems(root());
@@ -689,13 +691,7 @@ GridFormattingContext::IntrinsicWidths GridFormattingContext::computeIntrinsicWi
             return GridSizer { *this, layoutState }.sizeColumnsOnlyFastPath(placedGridItems, columnTrackSizingFunctionsList, rowTrackSizingFunctionsList);
 
         auto usedTrackSizes = GridSizer { *this, layoutState }.sizeGrid(placedGridItems, columnTrackSizingFunctionsList, rowTrackSizingFunctionsList);
-        auto usedTrackPositions = computeUsedTrackPositions(WTF::move(usedTrackSizes), layoutState);
-        // FIXME: Laying out the grid items cannot change the column sizes, so this is only here to
-        // preserve the side effects of laying them out during intrinsic sizing.
-        auto gridAreaSizes = computeGridAreaSizes(placedGridItems, usedTrackPositions);
-        auto [ usedInlineSizes, usedBlockSizes ] = GridItemSizer { *this }.sizeGridItems(placedGridItems, gridAreaSizes, columnTrackSizingFunctionsList, rowTrackSizingFunctionsList);
-        GridItemAligner { *this, layoutState }.alignGridItems(placedGridItems, usedInlineSizes, usedBlockSizes, gridAreaSizes, usedTrackPositions);
-        return WTF::move(usedTrackPositions.columns).takeSizes();
+        return WTF::move(usedTrackSizes.columnSizes);
     };
 
     TrackSizes minContentColumnSizes = columnSizesForConstraint(AxisConstraint::minContent());
