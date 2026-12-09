@@ -42,7 +42,9 @@
 @class TestNavigationDelegate;
 @class TestWKWebView;
 @class WKFrameInfo;
+@class WKProcessPool;
 @class WKWebViewConfiguration;
+@class WKWebpagePreferences;
 
 // WebCore only dispatches beforeunload when the UI delegate can run its confirmation panel.
 @interface BeforeUnloadUIDelegate : TestUIDelegate
@@ -134,6 +136,42 @@ WebViewWithFocusedCrossOriginIframe webViewWithFocusedCrossOriginIframe(const HT
 // Runs a selection script in the frame, then waits for the UI process's editor state to reflect the new
 // selection, since some commands check it before sending anything to a web process.
 void setSelectionInFrame(TestWKWebView *, WKFrameInfo *, NSString *script, _WKSelectionAttributes expectedSelection);
+
+void disableSharedProcess(WKWebViewConfiguration *);
+
+// WKPreferences._usesPageCache is macOS-only, so this disables BFCache through the process pool instead.
+RetainPtr<WKProcessPool> processPoolWithBackForwardCacheDisabled();
+
+// A web view and navigation delegate with site isolation disabled.
+std::pair<RetainPtr<TestWKWebView>, RetainPtr<TestNavigationDelegate>> viewAndDelegate(RetainPtr<WKWebViewConfiguration>, CGRect = CGRectZero);
+std::pair<RetainPtr<TestWKWebView>, RetainPtr<TestNavigationDelegate>> viewAndDelegate(const HTTPServer&, CGRect = CGRectZero);
+
+enum class EnableProcessCache : bool { No, Yes };
+enum class EnableBackForwardCache : bool { No, Yes };
+std::pair<RetainPtr<TestWKWebView>, RetainPtr<TestNavigationDelegate>> siteIsolatedViewWithSharedProcess(const HTTPServer&,
+    EnableProcessCache = EnableProcessCache::No, NSURL *dataStoreDirectory = nil, NSURL *itpRoot = nil, NSString *domainsWithUserInteraction = nil,
+    EnableBackForwardCache = EnableBackForwardCache::No);
+std::pair<RetainPtr<TestWKWebView>, RetainPtr<TestNavigationDelegate>> siteIsolatedViewAndDelegateWithoutSharedProcess(const HTTPServer&, CGRect = CGRectZero);
+
+// Loads the URL in a site-isolated web view whose page opens a window, and returns the opener and the opened views.
+std::pair<WebViewAndDelegates, WebViewAndDelegates> openerAndOpenedViews(const HTTPServer&, NSString *url = @"https://example.com/example", bool waitForOpenedNavigation = true, RetainPtr<WKProcessPool> = nil);
+WebViewAndDelegates makeSiteIsolatedWebViewAndDelegates(HTTPServer&, bool enable = true);
+std::pair<RetainPtr<TestWKWebView>, RetainPtr<TestNavigationDelegate>> mainFrameOnlyPolicyViewAndDelegate(const HTTPServer&, void (^applyToMainFramePolicy)(WKWebpagePreferences *), WKWebViewConfiguration * = nil);
+
+void checkTopDocumentURLsInBackForwardCacheAtIndex(WKWebView *, NSInteger relativeIndex, NSUInteger expectedProcessCount, NSString *expectedTopDocumentURL);
+unsigned countWebPages(const RetainPtr<WKWebView>&);
+
+void startCountingAnimationFrames(TestWKWebView *, WKFrameInfo *);
+long long animationFrameCount(TestWKWebView *, WKFrameInfo *);
+void expectAnimationFrameCountToIncrease(TestWKWebView *, WKFrameInfo *);
+
+// A script that defines notify(suffix), which posts "<tag>:<suffix>" to the testHandler message handler.
+String notifyScriptForTag(ASCIILiteral);
+
+#if PLATFORM(MAC)
+void scrollFrameAndWait(TestWKWebView *, WKFrameInfo *, int scrollX, int scrollY);
+void scrollFrameAndWait(TestWKWebView *, WKFrameInfo *, int scrollY);
+#endif
 
 } // namespace TestWebKitAPI
 

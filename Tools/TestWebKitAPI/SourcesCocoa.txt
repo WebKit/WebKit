@@ -317,8 +317,15 @@ Tests/WebKit/WKWebView/ShouldGoToBackForwardListItem.mm @nonARC
 Tests/WebKit/WKWebView/ShouldOpenExternalURLsInNewWindowActions.mm @nonARC
 Tests/WebKit/WKWebView/ShrinkToFit.mm @nonARC
 Tests/WebKit/WKWebView/ShouldOpenAppLinks.mm @nonARC
+Tests/WebKit/WKWebView/FrameTreeChecks.mm @nonARC
 Tests/WebKit/WKWebView/SiteIsolation-1.mm @nonARC
-Tests/WebKit/WKWebView/SiteIsolation.mm @nonARC
+Tests/WebKit/WKWebView/SiteIsolationCrossOriginIsolation.mm @nonARC
+Tests/WebKit/WKWebView/SiteIsolationFindAndEditing.mm @nonARC
+Tests/WebKit/WKWebView/SiteIsolationHistory.mm @nonARC
+Tests/WebKit/WKWebView/SiteIsolationInput.mm @nonARC
+Tests/WebKit/WKWebView/SiteIsolationMediaAndPrinting.mm @nonARC
+Tests/WebKit/WKWebView/SiteIsolationNavigation.mm @nonARC
+Tests/WebKit/WKWebView/SiteIsolationProcesses.mm @nonARC
 Tests/WebKit/WKWebView/SnapshotStore.mm @nonARC
 Tests/WebKit/WKWebView/ImmersiveVideoMetadata.mm @nonARC
 Tests/WebKit/WKWebView/SpatialPortal.mm @nonARC

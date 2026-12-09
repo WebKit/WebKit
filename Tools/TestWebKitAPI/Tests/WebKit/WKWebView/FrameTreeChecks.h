@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2023 Apple Inc. All rights reserved.
+ * Copyright (C) 2023-2026 Apple Inc. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions
@@ -25,8 +25,12 @@
 
 #pragma once
 
+#include <wtf/RetainPtr.h>
 #include <wtf/Variant.h>
 #include <wtf/Vector.h>
+
+@class WKWebView;
+@class _WKFrameTreeNode;
 
 namespace TestWebKitAPI {
 
@@ -37,6 +41,13 @@ struct ExpectedFrameTree {
     Vector<ExpectedFrameTree> children { };
 };
 
+RetainPtr<NSSet> frameTrees(WKWebView *);
+bool frameTreesMatch(_WKFrameTreeNode *, ExpectedFrameTree&&);
+bool frameTreesMatch(NSSet<_WKFrameTreeNode *> *, Vector<ExpectedFrameTree>&&);
+void checkFrameTreesInProcesses(NSSet<_WKFrameTreeNode *> *, const Vector<ExpectedFrameTree>&);
 void checkFrameTreesInProcesses(WKWebView *, Vector<ExpectedFrameTree>&&);
+
+enum class FrameType : bool { Local, Remote };
+pid_t findFramePID(NSSet<_WKFrameTreeNode *> *, FrameType);
 
 }
