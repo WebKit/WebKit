@@ -27,6 +27,7 @@ import re
 import time
 
 from webkitcorepy.string_utils import pluralize
+from webkitexpectationspy import Expectation
 
 from webkitpy.api_tests.runner import EarlyExitException, Runner
 from webkitpy.api_tests.test_expectations import (
@@ -61,6 +62,13 @@ class Manager(object):
     }
 
     MAXIMUM_LOG_LENGTH_PER_UPLOAD = 256 * 1024
+
+    UPLOAD_TEXT_FOR_EXPECTATION = {
+        PASS: Upload.Expectations.PASS,
+        FAIL: Upload.Expectations.FAIL,
+        CRASH: Upload.Expectations.CRASH,
+        TIMEOUT: Upload.Expectations.TIMEOUT,
+    }
 
     def __init__(self, port, options, stream, status=None):
         self._port = port
@@ -137,29 +145,29 @@ class Manager(object):
                         continue
         return result
 
-    @staticmethod
-    def _expected_results_for_upload(expectation):
+    @classmethod
+    def _expected_results_for_upload(cls, expectation):
         """Return the results-database `expected` string for an API-test expectation.
 
         None means "expected to pass" (uploaded as a default pass); otherwise a
-        space-separated list of expected result states, so gardened and flaky tests
-        are not reported as unexpected failures on results.webkit.org.
+        space-separated list of expected result states, including the results with
+        a flake budget, so gardened and flaky tests are not reported as unexpected
+        failures on results.webkit.org.
         """
-        if expectation is None or expectation.expected == PASS:
+        if expectation is None:
             return None
-        status_to_upload_text = {
-            PASS: Upload.Expectations.PASS,
-            FAIL: Upload.Expectations.FAIL,
-            CRASH: Upload.Expectations.CRASH,
-            TIMEOUT: Upload.Expectations.TIMEOUT,
-        }
-        return ' '.join(text for status, text in status_to_upload_text.items() if status in expectation.expected) or None
+        expected = expectation.expected
+        for budget in expectation.flake_budgets:
+            expected |= budget.result
+        if expected == PASS:
+            return None
+        return ' '.join(text for status, text in cls.UPLOAD_TEXT_FOR_EXPECTATION.items() if status in expected) or None
 
     @classmethod
-    def _upload_results_with_logs(cls, upload_results: dict[str, dict], unexpected_failures: dict[str, tuple]) -> dict[str, dict]:
+    def _upload_results_with_logs(cls, upload_results: dict[str, dict], failures: dict[str, tuple]) -> dict[str, dict]:
         results = dict(upload_results)
         total = 0
-        for test, (_, output, _) in unexpected_failures.items():
+        for test, (_, output, _) in failures.items():
             if not output:
                 continue
             log = Upload.truncate_log(output)
@@ -180,17 +188,21 @@ class Manager(object):
         for test, test_result in iteritems(results):
             if test_result[0] not in status_to_test_result:
                 continue
+            expectation = self._expectations.get_expectation(test, current_config)
             upload_results[test] = Upload.create_test_result(
-                expected=self._expected_results_for_upload(self._expectations.get_expectation(test, current_config)),
+                expected=self._expected_results_for_upload(expectation),
                 actual=status_to_test_result[test_result[0]],
                 time=int(test_result[2] * 1000),
             )
+            if expectation and expectation.flake_budgets:
+                upload_results[test]['flake_budgets'] = {self.UPLOAD_TEXT_FOR_EXPECTATION[budget.result]: budget.percent for budget in expectation.flake_budgets}
         return upload_results
 
-    def _upload_results_from_first_attempt(self, first_attempt_results: dict[str, tuple], flakies: dict[str, tuple], current_config: set[str]) -> dict[str, dict]:
-        unexpected_failures, _, _ = self._classify_results(first_attempt_results, current_config)
+    def _upload_results_from_first_attempt(self, first_attempt_results: dict[str, tuple], flakies: dict[str, tuple], current_config: set[str], budget_excused_tests: frozenset[str] = frozenset()) -> dict[str, dict]:
+        unexpected_failures, _, _ = self._classify_results(first_attempt_results, current_config, budget_excused_tests)
         still_failing_first = dict(sorted(unexpected_failures.items(), key=lambda item: item[0] in flakies))
-        return self._upload_results_with_logs(self._results_for_upload(first_attempt_results, current_config), still_failing_first)
+        budget_excused_failures = {test: test_result for test, test_result in iteritems(first_attempt_results) if test in budget_excused_tests}
+        return self._upload_results_with_logs(self._results_for_upload(first_attempt_results, current_config), {**still_failing_first, **budget_excused_failures})
 
     def _collect_tests(self, args):
         available_tests = []
@@ -281,11 +293,11 @@ class Manager(object):
         return parallel_tests
 
     @staticmethod
-    def _arguments_with_parallel_safety_tests(args, parallel_safety_arguments):
+    def _arguments_with_parallel_safety_tests(args, parallel_safety_tests):
         # With no arguments every test is collected, including the ones being checked.
         if not args:
             return args
-        return args + [test for argument in parallel_safety_arguments for test in argument.split()]
+        return args + parallel_safety_tests
 
     @classmethod
     def _args_specify_individual_tests(cls, args):
@@ -338,7 +350,27 @@ class Manager(object):
                         result.append(line)
         return result
 
-    def _classify_results(self, results, current_config):
+    @staticmethod
+    def _is_unexplained(status: int, expectation: Expectation) -> bool:
+        actual = runner_status_to_expectation(status)
+        return status != Runner.STATUS_PASSED and (actual is None or actual not in expectation.expected)
+
+    def _tests_excused_by_flake_budgets(self, results: dict[str, tuple], observed_statuses: dict[str, list[int]], current_config: set[str]) -> frozenset[str]:
+        excused_tests = set()
+        for test, (status, _, _) in iteritems(results):
+            if status == Runner.STATUS_PASSED:
+                continue
+            expectation = self._expectations.get_expectation(test, current_config)
+            if not expectation or not self._is_unexplained(status, expectation):
+                continue
+            statuses = observed_statuses.get(test, [status])
+            unexplained = [attempt for attempt in statuses if self._is_unexplained(attempt, expectation)]
+            every_attempt_unexplained = len(statuses) > 1 and len(unexplained) == len(statuses)
+            if not every_attempt_unexplained and all(self._expectations.flake_budget(attempt, expectation) is not None for attempt in unexplained):
+                excused_tests.add(test)
+        return frozenset(excused_tests)
+
+    def _classify_results(self, results, current_config, budget_excused_tests=frozenset()):
         """Returns the unexpected failures, expected failures and unexpected passes in results."""
         unexpected_failures = {}
         expected_failures = {}
@@ -350,7 +382,7 @@ class Manager(object):
                 continue
             exp = self._expectations.get_expectation(test, current_config)
             actual = runner_status_to_expectation(status)
-            is_expected = actual is not None and actual in (exp.expected if exp else PASS)
+            is_expected = test in budget_excused_tests or (actual is not None and actual in (exp.expected if exp else PASS))
             passed = status == Runner.STATUS_PASSED
 
             if is_expected and not passed:
@@ -375,7 +407,9 @@ class Manager(object):
 
         runner.results, flakies = Manager._merge_retry_results(runner.results, retry_runner.results)
         if flakies:
-            _log.info(f'Flaky tests: {", ".join(sorted(flakies))}')
+            declared_flakies = self._tests_excused_by_flake_budgets(flakies, runner.observed_statuses, current_config)
+            names = [f'{test} (declared)' if test in declared_flakies else test for test in sorted(flakies)]
+            _log.info(f'Flaky tests: {", ".join(names)}')
         return flakies
 
     @staticmethod
@@ -421,7 +455,8 @@ class Manager(object):
                     return Manager.FAILED_COLLECT_TESTS
             args = args + Manager._read_test_names_from_file(self._options.test_list, self.host.filesystem)
 
-        args = Manager._arguments_with_parallel_safety_tests(args, self._port.get_option('test_parallel_safety') or [])
+        parallel_safety_tests = Runner.parallel_safety_tests(self._port)
+        args = Manager._arguments_with_parallel_safety_tests(args, parallel_safety_tests)
 
         if json_output:
             json_output = self.host.filesystem.abspath(json_output)
@@ -506,6 +541,8 @@ class Manager(object):
         if self._options.repeat_each != 1:
             _log.debug(f'Repeating each test {self._options.iterations} times')
 
+        # A retry would pass a test that only fails under load, which is what --test-parallel-safety checks for.
+        retry_failures = getattr(self._options, 'retry_failures', False) and not parallel_safety_tests
         runner = None
         first_attempt_results = None
         flakies = {}
@@ -516,8 +553,7 @@ class Manager(object):
             for i in range(self._options.iterations):
                 _log.debug(f'\nIteration {i + 1}')
                 runner.run(test_names, int(self._options.child_processes) if self._options.child_processes else None)
-            # A retry would pass a test that only fails under load, which is what --test-parallel-safety checks for.
-            if getattr(self._options, 'retry_failures', False) and not self._port.get_option('test_parallel_safety'):
+            if retry_failures:
                 first_attempt_results = runner.results
                 flakies = self._retry_failing_tests(runner, current_config)
         except EarlyExitException as e:
@@ -538,10 +574,13 @@ class Manager(object):
         disabled = len(runner.result_map_by_status(runner.STATUS_DISABLED))
 
         # Check if running in test-parallel-safety mode
-        test_parallel_safety_tests = self._port.get_option('test_parallel_safety') or []
-        is_parallel_safety_mode = bool(test_parallel_safety_tests)
+        is_parallel_safety_mode = bool(parallel_safety_tests)
 
-        unexpected_failures, expected_failures, unexpected_passes = self._classify_results(runner.results, current_config)
+        # A retrying run judges budgeted failures by the retry; budgets would hide a checked test that only fails under load.
+        budget_excused_tests = frozenset()
+        if not retry_failures:
+            budget_excused_tests = self._tests_excused_by_flake_budgets(runner.results, runner.observed_statuses, current_config).difference(parallel_safety_tests)
+        unexpected_failures, expected_failures, unexpected_passes = self._classify_results(runner.results, current_config, budget_excused_tests)
 
         summary = f'Ran {len(runner.results) - disabled} tests of {original_test_count} with {len(successful)} successful'
         if expected_failures:
@@ -653,7 +692,7 @@ class Manager(object):
                     end_time=end_time,
                     tests_skipped=len(result_dictionary['Skipped']),
                 ),
-                results=self._upload_results_from_first_attempt(first_attempt_results or runner.results, flakies, current_config),
+                results=self._upload_results_from_first_attempt(first_attempt_results or runner.results, flakies, current_config, budget_excused_tests),
             )
             for url in self._options.report_urls:
                 self._write_update(f'Uploading to {url} ...')
