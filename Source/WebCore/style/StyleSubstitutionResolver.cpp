@@ -333,7 +333,7 @@ bool SubstitutionResolver::substituteInheritFunction(CSSParserTokenRange range, 
         // The property read may be one that does not itself inherit, so a change to the parent's
         // non-inherited properties has to re-resolve this element. Set this even when the fallback
         // ends up being used, since the parent gaining the property later flips that choice.
-        protect(m_styleBuilder.state().style())->setHasExplicitlyInheritedProperties();
+        m_styleBuilder.state().setHasExplicitlyInheritedProperties();
 
         return protect(m_styleBuilder.state().parentStyle())->customPropertyValue(*arguments.name);
     }();

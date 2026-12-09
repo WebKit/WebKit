@@ -63,13 +63,6 @@ bool RenderIFrame::requiresLayer() const
     return RenderFrameBase::requiresLayer() || style().resize() != Style::Resize::None;
 }
 
-bool RenderIFrame::isFullScreenIFrame() const
-{
-    // Some authors implement fullscreen popups as out-of-flow iframes with size set to full viewport (using vw/vh units).
-    // The size used may not perfectly match the viewport size so the following heuristic uses a relaxed constraint.
-    return style().hasOutOfFlowPosition() && style().usesViewportUnits();
-}
-
 void RenderIFrame::layout()
 {
     StackStats::LayoutCheckPoint layoutCheckPoint;

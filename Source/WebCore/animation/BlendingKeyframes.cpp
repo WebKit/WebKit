@@ -291,7 +291,7 @@ bool BlendingKeyframes::usesContainerUnits() const
 bool BlendingKeyframes::usesViewportUnits() const
 {
     for (auto& keyframe : m_keyframes) {
-        if (keyframe.style()->usesViewportUnits())
+        if (keyframe.usesViewportUnits())
             return true;
     }
     return false;
@@ -400,7 +400,7 @@ void BlendingKeyframes::analyzeKeyframe(const BlendingKeyframe& keyframe)
 
     auto analyzeExplicitlyInheritedKeyframeProperty = [&] {
         if (!m_hasExplicitlyInheritedKeyframeProperty)
-            m_hasExplicitlyInheritedKeyframeProperty = style->hasExplicitlyInheritedProperties();
+            m_hasExplicitlyInheritedKeyframeProperty = keyframe.hasExplicitlyInheritedProperties();
     };
 
     auto analyzeKeyframeForExplicitProperties = [&] {
@@ -484,6 +484,8 @@ BlendingKeyframe::BlendingKeyframe(const BlendingKeyframe& source)
     , m_hasPropertiesWithRevertRuleOrLayer(source.m_hasPropertiesWithRevertRuleOrLayer)
     , m_usesTreeCountingFunctions(source.m_usesTreeCountingFunctions)
     , m_dependsOnContainer(source.m_dependsOnContainer)
+    , m_usesViewportUnits(source.m_usesViewportUnits)
+    , m_hasExplicitlyInheritedProperties(source.m_hasExplicitlyInheritedProperties)
 {
 }
 

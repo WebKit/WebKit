@@ -680,7 +680,7 @@ inline void BuilderCustom::applyInitialColor(BuilderState& builderState)
 #endif
     }
 
-    builderState.style().setDisallowsFastPathInheritance();
+    builderState.setDisallowsFastPathInheritance();
     builderState.style().setHasExplicitlySetColor(builderState.isAuthorOrigin());
 }
 
@@ -711,7 +711,7 @@ inline void BuilderCustom::applyValueColor(BuilderState& builderState, CSSValue&
 #endif
     }
 
-    builderState.style().setDisallowsFastPathInheritance();
+    builderState.setDisallowsFastPathInheritance();
     builderState.style().setHasExplicitlySetColor(builderState.isAuthorOrigin());
 }
 
@@ -753,7 +753,7 @@ inline void BuilderCustom::applyHighlightInheritColor(BuilderState& builderState
 #endif
     }
 
-    builderState.style().setDisallowsFastPathInheritance();
+    builderState.setDisallowsFastPathInheritance();
     // Builder::applyHighlightInheritance() calls this with no declaration, so the origin comes from
     // the source style instead.
     // FIXME: At the start of the chain the source is the originating element, so a color set on the

@@ -63,7 +63,7 @@ auto CSSValueConversion<SVGPaint>::operator()(BuilderState& state, const CSSValu
                 return SVGPaint::URLNone { url, CSS::Keyword::None { } };
 
             case CSSValueID::Currentcolor:
-                state.style().setDisallowsFastPathInheritance();
+                state.setDisallowsFastPathInheritance();
                 return SVGPaint::URLColor { url, Color::currentColor() };
 
             default:
@@ -83,7 +83,7 @@ auto CSSValueConversion<SVGPaint>::operator()(BuilderState& state, const CSSValu
             return CSS::Keyword::None { };
 
         case CSSValueID::Currentcolor:
-            state.style().setDisallowsFastPathInheritance();
+            state.setDisallowsFastPathInheritance();
             return Color { Color::currentColor() };
 
         default:

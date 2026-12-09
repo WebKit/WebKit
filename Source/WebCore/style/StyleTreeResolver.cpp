@@ -264,6 +264,7 @@ void TreeResolver::resetStyleForNonRenderedDescendants(Element& subtreeRoot)
             if (element->needsStyleRecalc()) {
                 element->resetComputedStyle();
                 element->resetStyleRelations();
+                element->clearStyleResolutionFlags();
                 element->setHasValidStyle();
             }
         }
@@ -1049,8 +1050,7 @@ ElementUpdate TreeResolver::createAnimatedElementUpdate(ResolvedStyle&& resolved
             timeline->styleOriginatedAnimationsWereCreated();
     }
 
-    if (animationsAffectedDisplay)
-        newStyle->setHasDisplayAffectedByAnimations();
+    styleable.setHasDisplayAffectedByAnimations(animationsAffectedDisplay);
 
     bool shouldRecompositeLayer = animationImpact.contains(AnimationImpact::RequiresRecomposite) || element->styleResolutionShouldRecompositeLayer();
 
@@ -1101,6 +1101,19 @@ std::unique_ptr<Style::ComputedStyle> TreeResolver::resolveAfterChangeStyleForNo
     return resolveAgainInDifferentContext(resolvedStyle, styleable, parentStyle, PropertyCascade::normalPropertyTypes(), { }, resolutionContext);
 }
 
+bool TreeResolver::hasPositionOptions(Element& element) const
+{
+    if (m_positionOptions.isEmpty())
+        return false;
+    auto hasOptions = [&](std::optional<PseudoElementIdentifier> identifier) {
+        return m_positionOptions.contains(Styleable { element, identifier });
+    };
+    return hasOptions({ })
+        || hasOptions(PseudoElementIdentifier { PseudoElementType::Before })
+        || hasOptions(PseudoElementIdentifier { PseudoElementType::After })
+        || hasOptions(PseudoElementIdentifier { PseudoElementType::Backdrop });
+}
+
 std::unique_ptr<Style::ComputedStyle> TreeResolver::resolveAgainInDifferentContext(const ResolvedStyle& resolvedStyle, const Styleable& styleable, const Style::ComputedStyle& parentStyle, OptionSet<PropertyCascade::PropertyType> properties, std::optional<BuilderPositionTryFallback>&& positionTryFallback, const ResolutionContext& resolutionContext)
 {
     ASSERT(resolvedStyle.matchResult);
@@ -1129,6 +1142,9 @@ std::unique_ptr<Style::ComputedStyle> TreeResolver::resolveAgainInDifferentConte
     };
 
     styleBuilder.applyAllProperties();
+
+    if (styleBuilder.state().positionTryFallback())
+        commitElementResolutionFlags(styleable.element, *newStyle, styleBuilder.state().elementResolutionFlags());
 
     if (newStyle->display() == DisplayType::None)
         return nullptr;
@@ -1302,10 +1318,10 @@ auto TreeResolver::determineResolutionType(const Element& element, const Style::
                 return false;
             if (!parentChanges.contains(Change::FastPathInherited))
                 return false;
-            if (!existingStyle || existingStyle->disallowsFastPathInheritance())
+            if (!existingStyle || element.styleDisallowsFastPathInheritance())
                 return false;
             // Some non-inherited property changed along with a fast-path property and we may need to inherit it too.
-            if (parentChanges.contains(Change::NonInherited) && existingStyle->hasExplicitlyInheritedProperties())
+            if (parentChanges.contains(Change::NonInherited) && element.styleHasExplicitlyInheritedProperties())
                 return false;
             return true;
         };
@@ -1314,7 +1330,7 @@ auto TreeResolver::determineResolutionType(const Element& element, const Style::
     case DescendantsToResolve::All:
         return ResolutionType::Full;
     case DescendantsToResolve::ChildrenWithExplicitInherit:
-        if (!existingStyle || existingStyle->hasExplicitlyInheritedProperties())
+        if (!existingStyle || element.styleHasExplicitlyInheritedProperties())
             return ResolutionType::Full;
         return { };
     };
@@ -1473,8 +1489,12 @@ void TreeResolver::resolveComposedTree()
         if (resolutionType) {
             element->resetComputedStyle();
 
-            if (*resolutionType == ResolutionType::Full)
+            if (*resolutionType == ResolutionType::Full) {
                 element->resetStyleRelations();
+                // A position option chosen without resolving again relies on the flags of the resolutions that built the options.
+                if (!hasPositionOptions(element))
+                    element->clearStyleResolutionFlags();
+            }
 
             if (element->hasCustomStyleResolveCallbacks())
                 element->willRecalcStyle(parent.changes);

@@ -192,7 +192,7 @@ public:
 
     bool shouldNotMoveFocusWhenMutatingSelectionRange() const;
 
-    bool needsAmazonDesignMenuViewportUnitQuirk(const Style::ComputedStyle&, const Style::ComputedStyle& parentStyle) const;
+    bool needsAmazonDesignMenuViewportUnitQuirk(const Element&, const Style::ComputedStyle&, const Style::ComputedStyle& parentStyle) const;
     bool needsClaudeSidebarViewportUnitQuirk(Element&, const Style::ComputedStyle&) const;
     struct OpenRiceAdPopupHeight {
         std::optional<float> clampedHeight;
