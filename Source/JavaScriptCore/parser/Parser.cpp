@@ -379,6 +379,7 @@ template <class TreeBuilder> bool Parser<LexerType>::isArrowFunctionParameters(T
             // We make fake scope, otherwise parseFormalParameters will add variable to current scope that lead to errors
             AutoPopScope fakeScope(this, pushScope());
 
+            fakeScope->setIsSyntaxChecker();
             fakeScope->setSourceParseMode(SourceParseMode::ArrowFunctionMode);
             resetImplementationVisibilityIfNeeded();
 
@@ -2065,7 +2066,8 @@ template <class TreeBuilder> TreeStatement Parser<LexerType>::parseTryStatement(
                 catchPattern = 0;
             std::tie(catchEnvironment, functionStack) = popScope(catchScope, TreeBuilder::NeedsFreeVariableInfo);
             ASSERT(functionStack.isEmpty());
-            RELEASE_ASSERT(!ident || (catchEnvironment.size() == 1 && catchEnvironment.contains(ident)));
+            if constexpr (!std::is_same_v<TreeBuilder, SyntaxChecker>)
+                RELEASE_ASSERT(!ident || (catchEnvironment.size() == 1 && catchEnvironment.contains(ident)));
         }
     }
     
@@ -2588,6 +2590,8 @@ template <class TreeBuilder> bool Parser<LexerType>::parseFunctionInfo(TreeBuild
 
     AutoPopScope functionScope(this, pushScope());
 
+    if (!m_debuggerParseData)
+        functionScope->setIsSyntaxChecker();
     functionScope->setSourceParseMode(mode);
     resetImplementationVisibilityIfNeeded();
 
@@ -2776,13 +2780,17 @@ template <class TreeBuilder> bool Parser<LexerType>::parseFunctionInfo(TreeBuild
     // FIXME: Give the parameters their own Scope. Until then, a closure in a parameter expression
     // makes a same-named body declaration look captured. https://bugs.webkit.org/show_bug.cgi?id=156962
     UniquedStringImplPtrSet nonLocalCapturesFromParameterExpressions;
+    Vector<UniquedStringImpl*, 8> parameterFreeVariablesToPropagate;
+    UniquedStringImpl* argumentsIdentifierOrNull = functionScope->isFunctionBoundary() && functionScope->hasArguments() && !functionScope->isArrowFunctionBoundary()
+        ? Identifiers::argumentsAtom().impl() : nullptr;
     functionScope->forEachUsedVariable([&] (UniquedStringImpl* impl) {
-        if (!functionScope->hasDeclaredParameter(impl))
+        if (!functionScope->hasDeclaredParameter(impl)) {
             nonLocalCapturesFromParameterExpressions.add(impl);
+            if (impl != argumentsIdentifierOrNull && !functionScope->hasAnyDeclaration(impl))
+                parameterFreeVariablesToPropagate.append(impl);
+        }
         return IterationStatus::Continue;
     });
-    if (!nonLocalCapturesFromParameterExpressions.isEmpty())
-        parentScope->collectFreeVariablesFrom(functionScope.scope(), TreeBuilder::NeedsFreeVariableInfo);
 
     auto performParsingFunctionBody = [&] {
         return parseFunctionBody(context, syntaxChecker, startLocation, functionStart, functionNameStart, parametersStart, constructorKind, expectedSuperBinding, functionBodyType, functionInfo.parameterCount);
@@ -2866,6 +2874,8 @@ template <class TreeBuilder> bool Parser<LexerType>::parseFunctionInfo(TreeBuild
     bool functionScopeWasStrictMode = functionScope->strictMode();
     
     popScope(functionScope, TreeBuilder::NeedsFreeVariableInfo, hasPrecomputedFreeVariables, parameters.freeVariables());
+    if (!parameterFreeVariablesToPropagate.isEmpty())
+        parentScope->propagateFreeVariables(parameterFreeVariablesToPropagate, TreeBuilder::NeedsFreeVariableInfo);
     
     if (functionBodyType != ArrowFunctionBodyExpression)
         consumeOrFail(CLOSEBRACE, "Expected a closing '}' after a ", stringForFunctionMode(mode), " body");
@@ -5762,6 +5772,12 @@ template <class TreeBuilder> TreeExpression Parser<LexerType>::parseMemberExpres
                     base = context.createNewExpr(location, base, arguments, expressionStart, expressionEnd, lastTokenEndPosition());
                 } else {
                     size_t usedVariablesSize = currentScope()->currentUsedVariablesSize();
+                    if (baseIsAsyncKeyword)
+                        currentScope()->pushUsedVariableSet();
+                    auto mergeAsyncArgumentsUsedVariables = makeScopeExit([&] {
+                        if (baseIsAsyncKeyword)
+                            currentScope()->mergeIntoPreviousUsedVariables(usedVariablesSize);
+                    });
                     JSTextPosition expressionEnd = lastTokenEndPosition();
                     std::optional<CallOrApplyDepthScope> callOrApplyDepthScope;
                     recordCallOrApplyDepth<TreeBuilder>(this, callOrApplyDepthScope, base);

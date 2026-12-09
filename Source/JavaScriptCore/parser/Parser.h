@@ -38,6 +38,7 @@
 #include <wtf/FixedVector.h>
 #include <wtf/Forward.h>
 #include <wtf/IterationStatus.h>
+#include <wtf/LayeredHashMap.h>
 #include <wtf/Noncopyable.h>
 #include <wtf/RefPtr.h>
 #include <wtf/SegmentedVector.h>
@@ -163,11 +164,24 @@ ALWAYS_INLINE static bool isContextualKeyword(const JSToken& token)
 
 JS_EXPORT_PRIVATE extern std::atomic<unsigned> globalParseCount;
 
+enum ScopeVariableFlags : uint8_t {
+    ScopeVariableUsed = 1 << 0,
+    ScopeVariableVar = 1 << 1,
+    ScopeVariableParameter = 1 << 2,
+    ScopeVariableCallee = 1 << 3,
+    ScopeVariableLexical = 1 << 4,
+    ScopeVariableLexicalFunctionDecl = 1 << 5,
+    ScopeVariableHoistedThrough = 1 << 6,
+    ScopeVariableDeclaredMask = ScopeVariableVar | ScopeVariableParameter | ScopeVariableCallee | ScopeVariableLexical,
+};
+
+using ScopeVariablesMap = LayeredHashMap<UniquedStringImpl*, uint8_t, PtrHash<UniquedStringImpl*>, HashTraits<UniquedStringImpl*>, HashTraits<uint8_t>, 64, 32, 16>;
+
 struct Scope {
     WTF_MAKE_NONCOPYABLE(Scope);
 
 public:
-    Scope(Scope* containingScope, ImplementationVisibility implementationVisibility, LexicallyScopedFeatures lexicallyScopedFeatures, bool isFunction, bool isGeneratorFunction, bool isArrowFunction, bool isAsyncFunction, bool isStaticBlock)
+    Scope(Scope* containingScope, ScopeVariablesMap* scopeVariables, ImplementationVisibility implementationVisibility, LexicallyScopedFeatures lexicallyScopedFeatures, bool isFunction, bool isGeneratorFunction, bool isArrowFunction, bool isAsyncFunction, bool isStaticBlock, bool isSyntaxChecker)
         : m_containingScope(containingScope)
         , m_isFunction(isFunction)
         , m_isGeneratorFunction(isGeneratorFunction)
@@ -176,8 +190,11 @@ public:
         , m_isStaticBlock(isStaticBlock)
         , m_implementationVisibility(implementationVisibility)
         , m_lexicallyScopedFeatures(lexicallyScopedFeatures)
+        , m_scopeVariables(scopeVariables)
+        , m_isSyntaxChecker(isSyntaxChecker)
     {
-        m_usedVariables.append(UniquedStringImplPtrSet());
+        m_scopeVariables->startLayer();
+        m_scopeVariablesLayer = m_scopeVariables->layerCount();
     }
 
     Scope(Scope&&) = default;
@@ -377,12 +394,39 @@ public:
         }
     }
 
+    bool isSyntaxChecker() const { return m_isSyntaxChecker; }
+    void setIsSyntaxChecker() { m_isSyntaxChecker = true; }
+
+    void markDeclaredInScopeVariables(UniquedStringImpl* ident, uint8_t flag = ScopeVariableVar)
+    {
+        m_hasDeclarations = true;
+        if (m_scopeVariables->layerCount() == m_scopeVariablesLayer)
+            m_scopeVariables->addOrUpdateInCurrentLayer(ident, flag, [&](uint8_t& bits) { bits |= flag; });
+        else
+            m_hasHoistedDeclarationFromInnerScope = true;
+    }
+
+    bool hasAnyDeclaration(UniquedStringImpl* ident) const
+    {
+        if (m_scopeVariables->findInLayer(ident, m_scopeVariablesLayer).value_or(0) & ScopeVariableDeclaredMask)
+            return true;
+        return m_declaredVariables.contains(ident) || m_lexicalVariables.contains(ident);
+    }
+
     DeclarationResultMask declareCallee(UniquedStringImpl* ident)
     {
-        auto addResult = m_declaredVariables.add(ident);
-        // We want to track if callee is captured, but we don't want to act like it's a 'var'
-        // because that would cause the BytecodeGenerator to emit bad code.
-        addResult.iterator->value.clearIsVar();
+        m_hasDeclarations = true;
+        if (m_isSyntaxChecker && m_scopeVariables->layerCount() == m_scopeVariablesLayer) {
+            m_scopeVariables->addOrUpdateInCurrentLayer(ident, ScopeVariableCallee, [](uint8_t& bits) {
+                bits = (bits & ~ScopeVariableVar) | ScopeVariableCallee;
+            });
+        } else {
+            auto addResult = m_declaredVariables.add(ident);
+            // We want to track if callee is captured, but we don't want to act like it's a 'var'
+            // because that would cause the BytecodeGenerator to emit bad code.
+            addResult.iterator->value.clearIsVar();
+            markDeclaredInScopeVariables(ident, ScopeVariableCallee);
+        }
 
         DeclarationResultMask result = DeclarationResult::Valid;
         if (isEvalOrArgumentsIdentifier(ident))
@@ -396,8 +440,16 @@ public:
         DeclarationResultMask result = DeclarationResult::Valid;
         bool isValidStrictMode = !isEvalOrArgumentsIdentifier(ident);
         m_isValidStrictMode = m_isValidStrictMode && isValidStrictMode;
-        auto addResult = m_declaredVariables.add(ident);
-        addResult.iterator->value.setIsVar();
+        m_hasDeclarations = true;
+        if (m_isSyntaxChecker && m_scopeVariables->layerCount() == m_scopeVariablesLayer) {
+            m_scopeVariables->addOrUpdateInCurrentLayer(ident, ScopeVariableVar, [](uint8_t& bits) {
+                bits |= ScopeVariableVar;
+            });
+        } else {
+            auto addResult = m_declaredVariables.add(ident);
+            addResult.iterator->value.setIsVar();
+            markDeclaredInScopeVariables(ident, ScopeVariableVar);
+        }
         if (!isValidStrictMode)
             result |= DeclarationResult::InvalidStrictMode;
         return result;
@@ -411,12 +463,23 @@ public:
         if (!isValidStrictMode)
             result |= DeclarationResult::InvalidStrictMode;
         m_isValidStrictMode = m_isValidStrictMode && isValidStrictMode;
+        m_hasDeclarations = true;
+
+        if (m_isSyntaxChecker && m_scopeVariables->layerCount() == m_scopeVariablesLayer) {
+            uint8_t existing = m_scopeVariables->addOrUpdateInCurrentLayer(ident, ScopeVariableVar, [](uint8_t& bits) {
+                bits |= ScopeVariableVar;
+            });
+            if ((existing & ScopeVariableLexical) || (m_hasHoistedDeclarationFromInnerScope && m_lexicalVariables.contains(ident)))
+                result |= DeclarationResult::InvalidDuplicateDeclaration;
+            return result;
+        }
 
         auto addResult = m_declaredVariables.add(ident);
         addResult.iterator->value.setIsVar();
         addResult.iterator->value.setIsFunction();
+        markDeclaredInScopeVariables(ident, ScopeVariableVar);
 
-        if (m_lexicalVariables.contains(ident))
+        if (hasLexicallyDeclaredVariable(ident))
             result |= DeclarationResult::InvalidDuplicateDeclaration;
         return result;
     }
@@ -429,6 +492,23 @@ public:
         if (!isValidStrictMode)
             result |= DeclarationResult::InvalidStrictMode;
         m_isValidStrictMode = m_isValidStrictMode && isValidStrictMode;
+        m_hasDeclarations = true;
+
+        if (m_isSyntaxChecker && m_scopeVariables->layerCount() == m_scopeVariablesLayer) {
+            uint8_t addedFlags = ScopeVariableLexical | (isFunctionDeclaration ? ScopeVariableLexicalFunctionDecl : 0);
+            uint8_t existing = m_scopeVariables->addOrUpdateInCurrentLayer(ident, addedFlags, [&](uint8_t& bits) {
+                bits |= addedFlags;
+            });
+            if (existing & ScopeVariableLexical) {
+                if (strictMode() || !(existing & ScopeVariableLexicalFunctionDecl) || !isFunctionDeclaration)
+                    result |= DeclarationResult::InvalidDuplicateDeclaration;
+            }
+            if ((existing & (ScopeVariableVar | ScopeVariableParameter | ScopeVariableCallee | ScopeVariableHoistedThrough))
+                || (m_hasHoistedDeclarationFromInnerScope && m_declaredVariables.contains(ident))
+                || m_variablesBeingHoisted.contains(ident))
+                result |= DeclarationResult::InvalidDuplicateDeclaration;
+            return result;
+        }
 
         auto addResult = m_lexicalVariables.add(ident);
         if (!addResult.isNewEntry) {
@@ -442,6 +522,7 @@ public:
         addResult.iterator->value.setIsFunction();
         if (isFunctionDeclaration)
             addResult.iterator->value.setIsFunctionDeclaration();
+        markDeclaredInScopeVariables(ident, ScopeVariableLexical);
 
         return result;
     }
@@ -449,6 +530,13 @@ public:
     void addVariableBeingHoisted(UniquedStringImpl* ident)
     {
         ASSERT(!m_allowsVarDeclarations);
+        if (m_isSyntaxChecker && m_scopeVariables->layerCount() == m_scopeVariablesLayer) {
+            m_hasHoistedThrough = true;
+            m_scopeVariables->addOrUpdateInCurrentLayer(ident, ScopeVariableHoistedThrough, [](uint8_t& bits) {
+                bits |= ScopeVariableHoistedThrough;
+            });
+            return;
+        }
         m_variablesBeingHoisted.add(ident);
     }
 
@@ -475,6 +563,24 @@ public:
         DeclarationResultMask result = DeclarationResult::Valid;
         bool isValidStrictMode = !isEvalOrArgumentsIdentifier(ident);
         m_isValidStrictMode = m_isValidStrictMode && isValidStrictMode;
+        m_hasDeclarations = true;
+        if (isUsing)
+            m_hasUsingDeclaration = true;
+        if (isAwaitUsing)
+            m_lexicalVariables.setHasAwaitUsingDeclaration();
+
+        if (m_isSyntaxChecker && m_scopeVariables->layerCount() == m_scopeVariablesLayer) {
+            uint8_t existing = m_scopeVariables->addOrUpdateInCurrentLayer(ident, ScopeVariableLexical, [](uint8_t& bits) {
+                bits |= ScopeVariableLexical;
+            });
+            if ((existing & (ScopeVariableLexical | ScopeVariableHoistedThrough)) || m_variablesBeingHoisted.contains(ident)
+                || (m_hasHoistedDeclarationFromInnerScope && m_lexicalVariables.contains(ident)))
+                result |= DeclarationResult::InvalidDuplicateDeclaration;
+            if (!isValidStrictMode)
+                result |= DeclarationResult::InvalidStrictMode;
+            return result;
+        }
+
         auto addResult = m_lexicalVariables.add(ident);
         if (isConstant)
             addResult.iterator->value.setIsConst();
@@ -482,8 +588,6 @@ public:
             addResult.iterator->value.setIsLet();
         if (isUsing)
             addResult.iterator->value.setIsUsing();
-        if (isAwaitUsing)
-            m_lexicalVariables.setHasAwaitUsingDeclaration();
 
         if (importType == DeclarationImportType::Imported)
             addResult.iterator->value.setIsImported();
@@ -496,6 +600,7 @@ public:
             result |= DeclarationResult::InvalidDuplicateDeclaration;
         if (!isValidStrictMode)
             result |= DeclarationResult::InvalidStrictMode;
+        markDeclaredInScopeVariables(ident, ScopeVariableLexical);
 
         return result;
     }
@@ -508,6 +613,12 @@ public:
 
     bool hasDeclaredVariable(const UniquedStringImpl* ident)
     {
+        if (m_isSyntaxChecker) {
+            if (m_scopeVariables->findInLayer(const_cast<UniquedStringImpl*>(ident), m_scopeVariablesLayer).value_or(0) & ScopeVariableVar)
+                return true;
+            if (!m_hasHoistedDeclarationFromInnerScope)
+                return false;
+        }
         auto iter = m_declaredVariables.find(ident);
         if (iter == m_declaredVariables.end())
             return false;
@@ -517,11 +628,19 @@ public:
 
     bool hasLexicallyDeclaredVariable(const UniquedStringImpl* ident) const
     {
+        if (m_isSyntaxChecker) {
+            if (m_scopeVariables->findInLayer(const_cast<UniquedStringImpl*>(ident), m_scopeVariablesLayer).value_or(0) & ScopeVariableLexical)
+                return true;
+            if (!m_hasHoistedDeclarationFromInnerScope)
+                return false;
+        }
         return m_lexicalVariables.contains(ident);
     }
 
     bool hasVariableBeingHoisted(UniquedStringImpl* ident) const
     {
+        if (m_hasHoistedThrough && (m_scopeVariables->findInLayer(ident, m_scopeVariablesLayer).value_or(0) & ScopeVariableHoistedThrough))
+            return true;
         return m_variablesBeingHoisted.contains(ident);
     }
 
@@ -541,6 +660,7 @@ public:
             result |= DeclarationResult::InvalidDuplicateDeclaration;
             return result;
         }
+        markDeclaredInScopeVariables(ident, ScopeVariableLexical);
 
         return result;
     }
@@ -563,6 +683,7 @@ public:
         if (addResult == VariableEnvironment::PrivateDeclarationResult::InvalidStaticNonStatic)
             result |= DeclarationResult::InvalidPrivateStaticNonStatic;
 
+        markDeclaredInScopeVariables(ident, ScopeVariableLexical);
         return result;
     }
 
@@ -585,11 +706,18 @@ public:
         auto addResult = m_lexicalVariables.declarePrivateField(RefPtr<UniquedStringImpl>(ident));
         if (!addResult.isNewEntry)
             result |= DeclarationResult::InvalidDuplicateDeclaration;
+        markDeclaredInScopeVariables(ident, ScopeVariableLexical);
         return result;
     }
 
     ALWAYS_INLINE bool hasDeclaredParameter(UniquedStringImpl* ident)
     {
+        if (m_isSyntaxChecker) {
+            if (m_scopeVariables->findInLayer(ident, m_scopeVariablesLayer).value_or(0) & (ScopeVariableParameter | ScopeVariableVar))
+                return true;
+            if (!m_hasHoistedDeclarationFromInnerScope)
+                return false;
+        }
         return m_declaredParameters.contains(ident) || hasDeclaredVariable(ident);
     }
 
@@ -607,13 +735,23 @@ public:
         ASSERT(m_allowsVarDeclarations);
         DeclarationResultMask result = DeclarationResult::Valid;
         bool isArgumentsIdent = isArguments(ident);
-        auto addResult = m_declaredVariables.add(ident);
-        bool isDuplicateParameter = !addResult.isNewEntry && addResult.iterator->value.isParameter();
+        m_hasDeclarations = true;
+        bool isDuplicateParameter = false;
+        if (m_isSyntaxChecker && m_scopeVariables->layerCount() == m_scopeVariablesLayer) {
+            uint8_t existing = m_scopeVariables->addOrUpdateInCurrentLayer(ident, ScopeVariableParameter, [](uint8_t& bits) {
+                bits = (bits & ~ScopeVariableVar) | ScopeVariableParameter;
+            });
+            isDuplicateParameter = !!(existing & ScopeVariableParameter);
+        } else {
+            auto addResult = m_declaredVariables.add(ident);
+            isDuplicateParameter = !addResult.isNewEntry && addResult.iterator->value.isParameter();
+            addResult.iterator->value.clearIsVar();
+            addResult.iterator->value.setIsParameter();
+            m_declaredParameters.add(ident);
+            markDeclaredInScopeVariables(ident, ScopeVariableParameter);
+        }
         bool isValidStrictMode = !isDuplicateParameter && Identifiers::evalAtom().impl() != ident && !isArgumentsIdent && !isStrictModeReservedWord(ident);
-        addResult.iterator->value.clearIsVar();
-        addResult.iterator->value.setIsParameter();
         m_isValidStrictMode = m_isValidStrictMode && isValidStrictMode;
-        m_declaredParameters.add(ident);
         if (!isValidStrictMode)
             result |= DeclarationResult::InvalidStrictMode;
         if (isArgumentsIdent)
@@ -623,36 +761,34 @@ public:
 
         return result;
     }
-    
+
     bool usedVariablesContains(UniquedStringImpl* impl) const
-    { 
-        for (const UniquedStringImplPtrSet& set : m_usedVariables) {
-            if (set.contains(impl))
-                return true;
-        }
-        return false;
+    {
+        ASSERT(m_scopeVariables->layerCount() == m_scopeVariablesLayer);
+        auto bits = m_scopeVariables->findInCurrentLayer(impl);
+        return bits && (*bits & ScopeVariableUsed);
     }
     template <typename Func>
     void forEachUsedVariable(NOESCAPE const Func& func)
     {
-        for (const UniquedStringImplPtrSet& set : m_usedVariables) {
-            for (UniquedStringImpl* impl : set) {
-                if (func(impl) == IterationStatus::Done)
-                    return;
-            }
-        }
+        ASSERT(m_scopeVariables->layerCount() == m_scopeVariablesLayer);
+        m_scopeVariables->forEachInCurrentLayer([&](UniquedStringImpl* impl, uint8_t bits) -> IterationStatus {
+            if (!(bits & ScopeVariableUsed))
+                return IterationStatus::Continue;
+            return func(impl);
+        });
     }
     void useVariable(UniquedStringImpl* impl, bool isEval)
     {
         m_usesEval |= isEval;
         if (impl == m_lastAddedUsedVariable) {
-            // A failure indicates that m_usedVariables was changed (a set added or removed)
-            // without clearing m_lastAddedUsedVariable.
-            ASSERT(m_usedVariables.last().contains(impl));
+            ASSERT(m_scopeVariables->findInCurrentLayer(impl).value_or(0) & ScopeVariableUsed);
             return;
         }
         m_lastAddedUsedVariable = impl;
-        m_usedVariables.last().add(impl);
+        m_scopeVariables->addOrUpdateInCurrentLayer(impl, ScopeVariableUsed, [](uint8_t& bits) {
+            bits |= ScopeVariableUsed;
+        });
     }
     void usePrivateName(UniquedStringImpl* ident)
     {
@@ -663,26 +799,32 @@ public:
 
     void pushUsedVariableSet()
     {
-        m_usedVariables.append(UniquedStringImplPtrSet());
+        m_scopeVariables->startLayer();
         m_lastAddedUsedVariable = nullptr;
     }
-    size_t currentUsedVariablesSize() { return m_usedVariables.size(); }
+    size_t currentUsedVariablesSize() { return m_scopeVariables->layerCount(); }
     void revertToPreviousUsedVariables(size_t size)
     {
-        m_usedVariables.resize(size);
+        while (m_scopeVariables->layerCount() > size)
+            m_scopeVariables->dropLastLayer();
         m_lastAddedUsedVariable = nullptr;
     }
     void mergeIntoPreviousUsedVariables(size_t size)
     {
         ASSERT(size);
-        if (m_usedVariables.size() <= size)
+        if (m_scopeVariables->layerCount() <= size)
             return;
-        UniquedStringImplPtrSet& destinationSet = m_usedVariables[size - 1];
-        for (size_t index = size; index < m_usedVariables.size(); ++index) {
-            for (UniquedStringImpl* impl : m_usedVariables[index])
-                destinationSet.add(impl);
+        while (m_scopeVariables->layerCount() > size) {
+            m_scopeVariables->mergeLastLayer([](uint8_t& parentBits, uint8_t childBits) {
+                parentBits |= (childBits & ScopeVariableUsed);
+            });
         }
-        m_usedVariables.shrink(size);
+        m_lastAddedUsedVariable = nullptr;
+    }
+    void dropSubLayersIfNeeded()
+    {
+        while (m_scopeVariables->layerCount() > m_scopeVariablesLayer)
+            m_scopeVariables->dropLastLayer();
         m_lastAddedUsedVariable = nullptr;
     }
 
@@ -697,7 +839,7 @@ public:
     void setUsesAwait() { m_usesAwait = true; }
     bool usesAwait() const { return m_usesAwait; }
 
-    bool hasUsingDeclaration() const { return m_lexicalVariables.hasUsingDeclaration(); }
+    bool hasUsingDeclaration() const { return m_hasUsingDeclaration; }
 
     bool hasDirectSuper() const { return m_hasDirectSuper; }
     void setHasDirectSuper() { m_hasDirectSuper = true; }
@@ -744,23 +886,47 @@ public:
         m_closedVariableCandidates.add(impl);
     }
 
-    void markLastUsedVariablesSetAsCaptured(unsigned from)
+    void markLastUsedVariablesSetAsCaptured(size_t from)
     {
-        for (unsigned index = from; index < m_usedVariables.size(); ++index) {
-            for (UniquedStringImpl* impl : m_usedVariables[index])
+        ASSERT(m_scopeVariables->layerCount() == from + 1);
+        m_scopeVariables->forEachInCurrentLayer([&](UniquedStringImpl* impl, uint8_t bits) {
+            if (bits & ScopeVariableUsed)
+                m_closedVariableCandidates.add(impl);
+        });
+        mergeIntoPreviousUsedVariables(from);
+    }
+
+    void propagateFreeVariables(std::span<UniquedStringImpl* const> freeVariables, bool doTrackClosedVariables)
+    {
+        ASSERT(m_scopeVariables->layerCount() >= m_scopeVariablesLayer);
+        for (UniquedStringImpl* impl : freeVariables) {
+            m_scopeVariables->addOrUpdateInCurrentLayer(impl, ScopeVariableUsed, [](uint8_t& bits) {
+                bits |= ScopeVariableUsed;
+            });
+            if (doTrackClosedVariables)
                 m_closedVariableCandidates.add(impl);
         }
     }
     
     void collectFreeVariablesFrom(Scope* nestedScope, bool shouldTrackClosedVariables, bool hasPrecomputedFreeVariables = false, std::span<UniquedStringImpl* const> precomputedFreeVariables = { })
     {
+        ASSERT(m_scopeVariables->layerCount() == nestedScope->m_scopeVariablesLayer);
         if (nestedScope->m_usesEval)
             m_usesEval = true;
         if (nestedScope->m_usesImportMeta)
             m_usesImportMeta = true;
 
+        if (!hasPrecomputedFreeVariables && !nestedScope->m_isFunctionBoundary && nestedScope->m_isLexicalScope
+            && !nestedScope->m_hasDeclarations && !nestedScope->m_hasHoistedThrough) {
+            m_scopeVariables->mergeLastLayer([](uint8_t& parentBits, uint8_t childBits) {
+                parentBits |= (childBits & ScopeVariableUsed);
+            });
+            if (shouldTrackClosedVariables && nestedScope->m_closedVariableCandidates.size())
+                m_closedVariableCandidates.addAll(nestedScope->m_closedVariableCandidates);
+            return;
+        }
+
         {
-            UniquedStringImplPtrSet& destinationSet = m_usedVariables.last();
             // If nestedScope is a non-arrow function and there is an "arguments" reference,
             // we need to filter it because it should not propagate out.
             UniquedStringImpl* argumentsIdentifierOrNull = nestedScope->isFunctionBoundary() && nestedScope->hasArguments() && !nestedScope->isArrowFunctionBoundary()
@@ -769,30 +935,29 @@ public:
             // that inner scope is both a lexical scope and not a function. Only inner functions and "catch"
             // statements can cause variables to be captured.
             bool doTrackClosedVariables = shouldTrackClosedVariables && (nestedScope->m_isFunctionBoundary || !nestedScope->m_isLexicalScope);
-            auto propagateFreeVariable = [&](UniquedStringImpl* impl) ALWAYS_INLINE_LAMBDA {
+
+#if ASSERT_ENABLED
+            if (hasPrecomputedFreeVariables) {
+                for (UniquedStringImpl* impl : precomputedFreeVariables)
+                    ASSERT(!nestedScope->hasAnyDeclaration(impl));
+            }
+#endif
+            UNUSED_PARAM(hasPrecomputedFreeVariables);
+            UNUSED_PARAM(precomputedFreeVariables);
+            bool checkDeclaredMaps = nestedScope->m_hasHoistedDeclarationFromInnerScope;
+            m_scopeVariables->popLastLayerFiltering(ScopeVariableUsed, [&](UniquedStringImpl* impl, uint8_t bits) -> bool {
+                if ((bits & (ScopeVariableUsed | ScopeVariableDeclaredMask)) != ScopeVariableUsed)
+                    return false;
                 if (impl == argumentsIdentifierOrNull)
-                    return;
-                destinationSet.add(impl);
+                    return false;
+                if (checkDeclaredMaps && (nestedScope->m_declaredVariables.contains(impl) || nestedScope->m_lexicalVariables.contains(impl)))
+                    return false;
                 if (doTrackClosedVariables)
                     m_closedVariableCandidates.add(impl);
-            };
-
-            if (hasPrecomputedFreeVariables) {
-#if ASSERT_ENABLED
-                for (UniquedStringImpl* impl : precomputedFreeVariables)
-                    ASSERT(!nestedScope->m_declaredVariables.contains(impl) && !nestedScope->m_lexicalVariables.contains(impl));
-#endif
-                for (UniquedStringImpl* impl : precomputedFreeVariables)
-                    propagateFreeVariable(impl);
-            } else {
-                for (const UniquedStringImplPtrSet& usedVariablesSet : nestedScope->m_usedVariables) {
-                    for (UniquedStringImpl* impl : usedVariablesSet) {
-                        if (nestedScope->m_declaredVariables.contains(impl) || nestedScope->m_lexicalVariables.contains(impl))
-                            continue;
-                        propagateFreeVariable(impl);
-                    }
-                }
-            }
+                return true;
+            }, [](uint8_t& parentBits, uint8_t) {
+                parentBits |= ScopeVariableUsed;
+            });
         }
         // Propagate closed variable candidates downwards within the same function.
         // Cross function captures will be realized via m_usedVariables propagation.
@@ -870,27 +1035,31 @@ public:
 
     bool hasSloppyModeFunctionHoistingCandidates() const { return !m_sloppyModeFunctionHoistingCandidates.isEmpty(); }
 
-    void copyCapturedVariablesToVector(const UniquedStringImplPtrSet& usedVariables, Vector<UniquedStringImpl*, 8>& vector)
-    {
-        for (UniquedStringImpl* impl : usedVariables) {
-            if (m_declaredVariables.contains(impl) || m_lexicalVariables.contains(impl))
-                continue;
-            vector.append(impl);
-        }
-    }
-
     void fillParametersForSourceProviderCache(SourceProviderCacheItemCreationParameters& parameters, const UniquedStringImplPtrSet& capturesFromParameterExpressions)
     {
         ASSERT(m_isFunction);
         ASSERT(parameters.usedVariables.isEmpty());
+        ASSERT(m_scopeVariables->layerCount() == m_scopeVariablesLayer);
         parameters.usesEval = m_usesEval;
         parameters.usesImportMeta = m_usesImportMeta;
         parameters.lexicallyScopedFeatures = m_lexicallyScopedFeatures;
         parameters.needsFullActivation = m_needsFullActivation;
         parameters.innerArrowFunctionFeatures = m_innerArrowFunctionFeatures;
         parameters.needsSuperBinding = m_needsSuperBinding;
-        for (const UniquedStringImplPtrSet& set : m_usedVariables)
-            copyCapturedVariablesToVector(set, parameters.usedVariables);
+        if (!m_hasHoistedDeclarationFromInnerScope) {
+            m_scopeVariables->forEachInCurrentLayer([&](UniquedStringImpl* impl, uint8_t bits) {
+                if ((bits & (ScopeVariableUsed | ScopeVariableDeclaredMask)) == ScopeVariableUsed)
+                    parameters.usedVariables.append(impl);
+            });
+        } else {
+            m_scopeVariables->forEachInCurrentLayer([&](UniquedStringImpl* impl, uint8_t bits) {
+                if ((bits & (ScopeVariableUsed | ScopeVariableDeclaredMask)) != ScopeVariableUsed)
+                    return;
+                if (m_declaredVariables.contains(impl) || m_lexicalVariables.contains(impl))
+                    return;
+                parameters.usedVariables.append(impl);
+            });
+        }
         parameters.freeVariableCount = parameters.usedVariables.size();
 
         // FIXME: https://bugs.webkit.org/show_bug.cgi?id=156962
@@ -910,6 +1079,7 @@ public:
     void restoreFromSourceProviderCache(const SourceProviderCacheItem* info)
     {
         ASSERT(m_isFunction);
+        ASSERT(m_scopeVariables->layerCount() == m_scopeVariablesLayer);
         m_usesEval = info->usesEval;
         m_usesImportMeta = info->usesImportMeta;
         m_lexicallyScopedFeatures = info->lexicallyScopedFeatures();
@@ -917,9 +1087,11 @@ public:
         m_implementationVisibility = static_cast<ImplementationVisibility>(info->implementationVisibility);
         m_needsFullActivation = info->needsFullActivation;
         m_needsSuperBinding = info->needsSuperBinding;
-        UniquedStringImplPtrSet& destSet = m_usedVariables.last();
-        for (auto& variable : info->usedVariables())
-            destSet.add(variable.get());
+        for (auto& variable : info->usedVariables()) {
+            m_scopeVariables->addOrUpdateInCurrentLayer(variable.get(), ScopeVariableUsed, [](uint8_t& bits) {
+                bits |= ScopeVariableUsed;
+            });
+        }
     }
 
     class MaybeParseAsGeneratorFunctionForScope;
@@ -1051,6 +1223,7 @@ private:
     bool m_isClassScope : 1 { false };
     bool m_asyncFunctionBodyDoesNotUseAwait : 1 { false };
     bool m_usesAwait : 1 { false };
+    bool m_hasHoistedDeclarationFromInnerScope : 1 { false };
     int m_loopDepth { 0 };
     int m_switchDepth { 0 };
     EvalContextType m_evalContextType { EvalContextType::None };
@@ -1072,7 +1245,12 @@ private:
     std::unique_ptr<LabelStack> m_labels;
 
     UniquedStringImpl* m_lastAddedUsedVariable { nullptr };
-    Vector<UniquedStringImplPtrSet, 6> m_usedVariables;
+    ScopeVariablesMap* m_scopeVariables { nullptr };
+    unsigned m_scopeVariablesLayer { 0 };
+    bool m_isSyntaxChecker : 1 { false };
+    bool m_hasDeclarations : 1 { false };
+    bool m_hasHoistedThrough : 1 { false };
+    bool m_hasUsingDeclaration : 1 { false };
 
     static void verifyLayout();
 };
@@ -1352,6 +1530,7 @@ private:
         bool isArrowFunction = false;
         bool isAsyncFunction = false;
         bool isStaticBlock = false;
+        bool isSyntaxChecker = false;
         Scope* parentScope = m_currentScope;
         if (parentScope) {
             implementationVisibility = parentScope->implementationVisibility();
@@ -1361,8 +1540,9 @@ private:
             isArrowFunction = parentScope->isArrowFunction();
             isAsyncFunction = parentScope->isAsyncFunction();
             isStaticBlock = parentScope->isStaticBlock();
+            isSyntaxChecker = parentScope->isSyntaxChecker();
         }
-        m_currentScope = &m_scopeStack.alloc(parentScope, implementationVisibility, lexicallyScopedFeatures, isFunction, isGeneratorFunction, isArrowFunction, isAsyncFunction, isStaticBlock);
+        m_currentScope = &m_scopeStack.alloc(parentScope, &m_scopeVariables, implementationVisibility, lexicallyScopedFeatures, isFunction, isGeneratorFunction, isArrowFunction, isAsyncFunction, isStaticBlock, isSyntaxChecker);
         return m_currentScope;
     }
 
@@ -1392,15 +1572,16 @@ private:
         Scope* lastScope = m_currentScope;
         Scope* parentScope = lastScope->containingScope();
 
+        lastScope->dropSubLayersIfNeeded();
         lastScope->finalizeLexicalEnvironment();
+
+        if (lastScope->isArrowFunction())
+            lastScope->setInnerArrowFunctionUsesEvalAndUseArgumentsIfNeeded();
 
         parentScope->collectFreeVariablesFrom(lastScope, shouldTrackClosedVariables, hasPrecomputedFreeVariables, precomputedFreeVariables);
 
         if (lastScope->hasSloppyModeFunctionHoistingCandidates())
             lastScope->bubbleSloppyModeFunctionHoistingCandidates(parentScope);
-
-        if (lastScope->isArrowFunction())
-            lastScope->setInnerArrowFunctionUsesEvalAndUseArgumentsIfNeeded();
 
         if (!(lastScope->isFunctionBoundary() && !lastScope->isArrowFunctionBoundary()))
             parentScope->mergeInnerArrowFunctionFeatures(lastScope->innerArrowFunctionFeatures());
@@ -2162,6 +2343,7 @@ private:
     JSParserScriptMode m_scriptMode;
     SuperBinding m_superBinding;
     bool m_hasStackOverflow;
+    ScopeVariablesMap m_scopeVariables;
     ScopeStack m_scopeStack;
     // Scratch buffer for parseConstantArrayPrefix, kept as a member so one allocation serves every array literal
     // in the source. It holds only numbers and null, which are not cells, so the GC does not need to see them.
