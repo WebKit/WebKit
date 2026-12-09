@@ -717,6 +717,7 @@ selectors = [
     { name = "setAllowsTypeSelect:", class = "UIContextMenuConfiguration" },
 ]
 requires = ["HAVE_UICONTEXTMENUCONFIGURATION_ALLOWTYPESELECT_SUPPORT"]
+requires-sdk = ["iOS <= 27.3"]
 
 [[not-web-essential]]
 request = "rdar://171940190"
@@ -729,6 +730,7 @@ request = "rdar://166719636"
 symbols = [
     "SecTrustCreateAndVerifyQWACTLSBinding"
 ]
+requires-sdk = ["iOS <= 27.3"]
 
 [[not-web-essential]]
 request = "rdar://185838347"

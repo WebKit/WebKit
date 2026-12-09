@@ -108,10 +108,11 @@ OTHER_LDFLAGS = $(inherited) -lobjc -lsqlite3 -framework CFNetwork -framework Co
 SUPPORTS_TEXT_BASED_API = $(WK_ENABLE_SLOW_BUILD_VERIFICATION);
 // Override to enable SPI checking at desk. Remove once audit-spi works in
 // production builds (https://bugs.webkit.org/show_bug.cgi?id=299573).
-SUPPORTS_TEXT_BASED_API[sdk=iphoneos.internal] = YES;
+SUPPORTS_TEXT_BASED_API[sdk=iphoneos*.internal] = YES;
 TAPI_USE_SRCROOT = YES;
 TAPI_VERIFY_MODE = $(TAPI_VERIFY_MODE_$(WK_ENABLE_SLOW_BUILD_VERIFICATION));
 TAPI_VERIFY_MODE_YES = Pedantic;
+TAPI_VERIFY_MODE_ = ErrorsOnly;
 
 WK_AUDIT_SPI_ALLOWLISTS = $(SRCROOT)/mac/Configurations/AllowedSPI.toml $(SRCROOT)/mac/Configurations/AllowedSPI-legacy.toml $(WK_AUDIT_SPI_ALLOWLISTS_$(USE_INTERNAL_SDK));
 WK_AUDIT_SPI_ALLOWLISTS_YES = $(WK_WEBKITADDITIONS_HEADERS_FOLDER_PATH)/AllowedSPI/AllowedSPI-WebKitLegacy.toml;
