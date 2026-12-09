@@ -1614,6 +1614,21 @@ private:
         return m_lexer->nextTokenIsColon();
     }
 
+    ALWAYS_INLINE bool nextCharacterEndsOperand() const
+    {
+        switch (m_lexer->nextCharacter()) {
+        case ',':
+        case ')':
+        case ']':
+        case ';':
+        case '}':
+        case ':':
+            return true;
+        default:
+            return false;
+        }
+    }
+
     ALWAYS_INLINE bool consume(JSTokenType expected, OptionSet<LexerFlags> flags = { })
     {
         bool result = m_token.m_type == expected;
