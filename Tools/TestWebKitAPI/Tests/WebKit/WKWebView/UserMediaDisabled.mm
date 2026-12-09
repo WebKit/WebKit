@@ -25,9 +25,8 @@
 
 #import "config.h"
 
-#import "Helpers/DeprecatedGlobalValues.h"
-#import "Helpers/PlatformUtilities.h"
 #import "Helpers/Test.h"
+#import "Helpers/cocoa/TestScriptMessageHandler.h"
 #import "Helpers/cocoa/TestWKWebView.h"
 #import <WebKit/WKPreferencesPrivate.h>
 #import <WebKit/WKUserContentControllerPrivate.h>
@@ -37,26 +36,15 @@
 #import <WebKit/_WKProcessPoolConfiguration.h>
 #import <wtf/RetainPtr.h>
 
-@interface UserMediaMessageHandler : NSObject <WKScriptMessageHandler>
-@end
-
-@implementation UserMediaMessageHandler
-
-- (void)userContentController:(WKUserContentController *)userContentController didReceiveScriptMessage:(WKScriptMessage *)message
-{
-    lastScriptMessage = message;
-    receivedScriptMessage = true;
-}
-@end
-
 @interface UserMediaUIDelegate : NSObject <WKUIDelegate>
+@property (nonatomic) bool wasPrompted;
 @end
 
 @implementation UserMediaUIDelegate
 
 - (void)webView:(WKWebView *)webView requestMediaCapturePermissionForOrigin:(WKSecurityOrigin *)origin initiatedByFrame:(WKFrameInfo *)frame type:(WKMediaCaptureType)type decisionHandler:(void (^)(WKPermissionDecision decision))decisionHandler
 {
-    wasPrompted = true;
+    _wasPrompted = true;
 
     decisionHandler(WKPermissionDecisionGrant);
 }
@@ -69,8 +57,8 @@ public:
         m_configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
         m_configuration.get()._mediaCaptureEnabled = YES;
 
-        RetainPtr<UserMediaMessageHandler> handler = adoptNS([[UserMediaMessageHandler alloc] init]);
-        [[m_configuration userContentController] addScriptMessageHandler:handler.get() name:@"testHandler"];
+        m_messageHandler = adoptNS([[TestScriptMessageHandler alloc] init]);
+        [[m_configuration userContentController] addScriptMessageHandler:m_messageHandler name:@"testHandler"];
 
         m_webView = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:m_configuration.get()]);
 
@@ -85,14 +73,13 @@ public:
 
     void loadTestAndWaitForMessage(const char* message)
     {
-        wasPrompted = false;
-        receivedScriptMessage = false;
+        [m_uiDelegate setWasPrompted:false];
         [m_webView loadTestPageNamed:@"disableGetUserMedia"];
-        TestWebKitAPI::Util::run(&receivedScriptMessage);
-        EXPECT_STREQ([(NSString *)[lastScriptMessage body] UTF8String], message);
+        EXPECT_STREQ([(NSString *)[m_messageHandler waitForMessage].body UTF8String], message);
     }
 
     RetainPtr<WKWebViewConfiguration> m_configuration;
+    RetainPtr<TestScriptMessageHandler> m_messageHandler;
     RetainPtr<UserMediaUIDelegate> m_uiDelegate;
     RetainPtr<TestWKWebView> m_webView;
 };
@@ -101,17 +88,17 @@ TEST_F(MediaCaptureDisabledTest, EnableAndDisable)
 {
     EXPECT_TRUE(m_webView.get()._mediaCaptureEnabled);
     loadTestAndWaitForMessage("allowed");
-    EXPECT_TRUE(wasPrompted);
+    EXPECT_TRUE([m_uiDelegate wasPrompted]);
 
     m_webView.get()._mediaCaptureEnabled = NO;
     EXPECT_FALSE(m_webView.get()._mediaCaptureEnabled);
     loadTestAndWaitForMessage("denied");
-    EXPECT_FALSE(wasPrompted);
+    EXPECT_FALSE([m_uiDelegate wasPrompted]);
 
     m_webView.get()._mediaCaptureEnabled = YES;
     EXPECT_TRUE(m_webView.get()._mediaCaptureEnabled);
     loadTestAndWaitForMessage("allowed");
-    EXPECT_TRUE(wasPrompted);
+    EXPECT_TRUE([m_uiDelegate wasPrompted]);
 }
 
 TEST_F(MediaCaptureDisabledTest, UnsecureContext)
@@ -119,9 +106,7 @@ TEST_F(MediaCaptureDisabledTest, UnsecureContext)
     auto preferences = [m_webView configuration].preferences;
     preferences._mediaCaptureRequiresSecureConnection = YES;
 
-    receivedScriptMessage = false;
     [m_webView loadHTMLString:@"<html><body><script>window.webkit.messageHandlers.testHandler.postMessage(Navigator.prototype.hasOwnProperty('mediaDevices') ? 'has' : 'none');</script></body></html>" baseURL:adoptNS([[NSURL alloc] initWithString:@"http://test.org"]).get()];
 
-    TestWebKitAPI::Util::run(&receivedScriptMessage);
-    EXPECT_STREQ([(NSString *)[lastScriptMessage body] UTF8String], "none");
+    EXPECT_STREQ([(NSString *)[m_messageHandler waitForMessage].body UTF8String], "none");
 }

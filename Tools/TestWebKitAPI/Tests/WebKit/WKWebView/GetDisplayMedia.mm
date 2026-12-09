@@ -27,9 +27,9 @@
 
 #if ENABLE(MEDIA_STREAM) && PLATFORM(MAC)
 
-#import "Helpers/DeprecatedGlobalValues.h"
 #import "Helpers/PlatformUtilities.h"
 #import "Helpers/Test.h"
+#import "Helpers/cocoa/TestScriptMessageHandler.h"
 #import "Helpers/cocoa/TestWKWebView.h"
 #import <WebKit/WKPreferencesPrivate.h>
 #import <WebKit/WKUIDelegatePrivate.h>
@@ -37,32 +37,22 @@
 #import <WebKit/WKWebViewConfiguration.h>
 #import <WebKit/WKWebViewConfigurationPrivate.h>
 #import <WebKit/WKWebViewPrivateForTesting.h>
+#import <wtf/RetainPtr.h>
 
 static bool shouldDeny = false;
 static bool systemCanPromptForCapture = false;
-
-@interface GetDisplayMediaMessageHandler : NSObject <WKScriptMessageHandler>
-@end
-
-@implementation GetDisplayMediaMessageHandler
-
-- (void)userContentController:(WKUserContentController *)userContentController didReceiveScriptMessage:(WKScriptMessage *)message
-{
-    lastScriptMessage = message;
-    receivedScriptMessage = true;
-}
-@end
 
 @interface GetDisplayMediaUIDelegate : NSObject<WKUIDelegate>
 
 - (void)_webView:(WKWebView *)webView requestDisplayCapturePermissionForOrigin:(WKSecurityOrigin *)securityOrigin initiatedByFrame:(WKFrameInfo *)frame withSystemAudio:(BOOL)withSystemAudio decisionHandler:(void (^)(WKDisplayCapturePermissionDecision decision))decisionHandler;
 - (void)_webView:(WKWebView *)webView checkUserMediaPermissionForURL:(NSURL *)url mainFrameURL:(NSURL *)mainFrameURL frameIdentifier:(NSUInteger)frameIdentifier decisionHandler:(void (^)(NSString *salt, BOOL authorized))decisionHandler;
+@property (nonatomic) bool wasPrompted;
 @end
 
 @implementation GetDisplayMediaUIDelegate
 - (void)_webView:(WKWebView *)webView requestDisplayCapturePermissionForOrigin:(WKSecurityOrigin *)securityOrigin initiatedByFrame:(WKFrameInfo *)frame withSystemAudio:(BOOL)withSystemAudio decisionHandler:(void (^)(WKDisplayCapturePermissionDecision decision))decisionHandler
 {
-    wasPrompted = true;
+    _wasPrompted = true;
 
     if (shouldDeny) {
         decisionHandler(WKDisplayCapturePermissionDecisionDeny);
@@ -119,28 +109,26 @@ public:
         [m_webView stringByEvaluatingJavaScript:@"stop()"];
         EXPECT_TRUE(haveStream(false)) << " with contraint " << constraintString;
 
-        wasPrompted = false;
-        receivedScriptMessage = false;
+        [m_uiDelegate setWasPrompted:false];
 
         NSString *script = [NSString stringWithFormat:@"promptForCapture(%@)", constraints];
         [m_webView stringByEvaluatingJavaScript:script];
 
-        TestWebKitAPI::Util::run(&receivedScriptMessage);
-        auto getDisplayMediaResult = [(NSString *)[lastScriptMessage body] UTF8String];
+        auto getDisplayMediaResult = [(NSString *)[m_messageHandler waitForMessage].body UTF8String];
         if (shouldSucceed) {
             EXPECT_STREQ(getDisplayMediaResult, "allowed") << " with contraint " << constraintString;
             EXPECT_TRUE(haveStream(true)) << " with contraint " << constraintString;
             if (!systemCanPromptForCapture)
-                EXPECT_EQ(wasPrompted, hasDisplayCaptureDelegate()) << " with contraint " << constraintString;
+                EXPECT_EQ([m_uiDelegate wasPrompted], hasDisplayCaptureDelegate()) << " with contraint " << constraintString;
             else
-                EXPECT_FALSE(wasPrompted) << " with contraint " << constraintString;
+                EXPECT_FALSE([m_uiDelegate wasPrompted]) << " with contraint " << constraintString;
         } else {
             EXPECT_STREQ(getDisplayMediaResult, "denied") << " with contraint " << constraintString;
             EXPECT_TRUE(haveStream(false)) << " with contraint " << constraintString;
             if (shouldDeny && !systemCanPromptForCapture)
-                EXPECT_EQ(wasPrompted, hasDisplayCaptureDelegate()) << " with contraint " << constraintString;
+                EXPECT_EQ([m_uiDelegate wasPrompted], hasDisplayCaptureDelegate()) << " with contraint " << constraintString;
             else
-                EXPECT_FALSE(wasPrompted) << " with contraint " << constraintString;
+                EXPECT_FALSE([m_uiDelegate wasPrompted]) << " with contraint " << constraintString;
         }
     }
 
@@ -151,8 +139,8 @@ protected:
         auto context = adoptWK(TestWebKitAPI::Util::createContextForInjectedBundleTest("InternalsInjectedBundleTest"));
         m_configuration.get().processPool = (WKProcessPool *)context.get();
 
-        RetainPtr handler = adoptNS([[GetDisplayMediaMessageHandler alloc] init]);
-        [[m_configuration userContentController] addScriptMessageHandler:handler.get() name:@"testHandler"];
+        m_messageHandler = adoptNS([[TestScriptMessageHandler alloc] init]);
+        [[m_configuration userContentController] addScriptMessageHandler:m_messageHandler name:@"testHandler"];
 
         auto preferences = [m_configuration preferences];
         preferences._mediaCaptureRequiresSecureConnection = NO;
@@ -178,6 +166,7 @@ private:
     bool hasDisplayCaptureDelegate() const { return m_uiDelegate.get(); }
 
     RetainPtr<WKWebViewConfiguration> m_configuration;
+    RetainPtr<TestScriptMessageHandler> m_messageHandler;
     RetainPtr<GetDisplayMediaUIDelegate> m_uiDelegate;
     RetainPtr<MediaCaptureUIDelegate> m_mediaCaptureUIDelegate;
     RetainPtr<TestWKWebView> m_webView;
