@@ -1,0 +1,11 @@
+Test that the noise injected into a canvas pixel depends only on the original values of its neighbors, not on the noise injected into them.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS Noise was injected.
+PASS Every interior pixel matches the same pixel noised within its original 3x3 neighborhood.
+PASS successfullyParsed is true
+
+TEST COMPLETE
+
