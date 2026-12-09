@@ -43,6 +43,7 @@
 #import <WebCore/SharedBuffer.h>
 #import <WebCore/SourceBufferParser.h>
 #import <WebCore/TrackInfo.h>
+#import <WebCore/VideoDecoder.h>
 #import <WebCore/VideoFrame.h>
 #import <WebCore/VideoPixelFormat.h>
 #if ENABLE(VP9)
@@ -902,6 +903,18 @@ public:
     explicit ScopedAV1HardwareDecoder(bool available) { setAV1HardwareDecoderAvailableOverrideForTesting(available); }
     ~ScopedAV1HardwareDecoder() { setAV1HardwareDecoderAvailableOverrideForTesting(std::nullopt); }
 };
+
+class ScopedExtendedAV1SoftwareDecoder {
+public:
+    ScopedExtendedAV1SoftwareDecoder() { VideoDecoder::setExtendedAV1SoftwareDecoderEnabled(true); }
+    ~ScopedExtendedAV1SoftwareDecoder() { VideoDecoder::setExtendedAV1SoftwareDecoderEnabled(false); }
+};
+
+static bool isAV1DecodingAvailable()
+{
+    ScopedAV1HardwareDecoder noHardwareDecoder { false };
+    return MediaSamplesDecoder::canDecode(makeVideoInfo(FourCC { "av01" }, "av01.0.04M.08"_s), allowedFilters);
+}
 #endif
 
 TEST(MediaSamplesDecoder, CanDecodeVP8)
@@ -1014,21 +1027,41 @@ TEST(MediaSamplesDecoder, CanDecodeVP9WhenHardwareDecoderIsUnavailable)
 #if ENABLE(AV1)
 TEST(MediaSamplesDecoder, CanDecodeAV1WithoutHardwareDecoder)
 {
-    if (!isVPXDecodingAvailable())
-        GTEST_SKIP() << "VPx software decoding is not available";
+    if (!isAV1DecodingAvailable())
+        GTEST_SKIP() << "AV1 software decoding is not available";
 
     ScopedAV1HardwareDecoder noHardwareDecoder { false };
     EXPECT_TRUE(MediaSamplesDecoder::canDecode(makeVideoInfo(FourCC { "av01" }, "av01.0.04M.08"_s), allowedFilters));
     EXPECT_FALSE(MediaSamplesDecoder::canDecode(makeVideoInfo(FourCC { "av01" }, "av01.0.04M.10"_s, 10), allowedFilters));
-    EXPECT_FALSE(MediaSamplesDecoder::canDecode(makeVideoInfo(FourCC { "av01" }, "av01.1.04M.08"_s), allowedFilters));
     EXPECT_FALSE(MediaSamplesDecoder::canDecode(makeVideoInfo(FourCC { "av01" }, "av01.0.04M.08.1"_s), allowedFilters));
+    EXPECT_FALSE(MediaSamplesDecoder::canDecode(makeVideoInfo(FourCC { "av01" }, "av01.1.04M.08.0.000"_s), allowedFilters));
+    EXPECT_FALSE(MediaSamplesDecoder::canDecode(makeVideoInfo(FourCC { "av01" }, "av01.2.04M.08.0.100"_s), allowedFilters));
+    EXPECT_FALSE(MediaSamplesDecoder::canDecode(makeVideoInfo(FourCC { "av01" }, { }), allowedFilters));
+}
+
+TEST(MediaSamplesDecoder, CanDecodeExtendedAV1WithoutHardwareDecoder)
+{
+    if (!isAV1DecodingAvailable())
+        GTEST_SKIP() << "AV1 software decoding is not available";
+
+    ScopedAV1HardwareDecoder noHardwareDecoder { false };
+    ScopedExtendedAV1SoftwareDecoder extendedDecoder;
+    EXPECT_TRUE(MediaSamplesDecoder::canDecode(makeVideoInfo(FourCC { "av01" }, "av01.0.04M.08"_s), allowedFilters));
+    EXPECT_TRUE(MediaSamplesDecoder::canDecode(makeVideoInfo(FourCC { "av01" }, "av01.0.04M.10"_s, 10), allowedFilters));
+    EXPECT_TRUE(MediaSamplesDecoder::canDecode(makeVideoInfo(FourCC { "av01" }, "av01.0.04M.08.1"_s), allowedFilters));
+    EXPECT_TRUE(MediaSamplesDecoder::canDecode(makeVideoInfo(FourCC { "av01" }, "av01.1.04M.08.0.000"_s), allowedFilters));
+    EXPECT_TRUE(MediaSamplesDecoder::canDecode(makeVideoInfo(FourCC { "av01" }, "av01.1.04M.10.0.000"_s, 10), allowedFilters));
+    EXPECT_TRUE(MediaSamplesDecoder::canDecode(makeVideoInfo(FourCC { "av01" }, "av01.2.04M.08.0.100"_s), allowedFilters));
+    EXPECT_TRUE(MediaSamplesDecoder::canDecode(makeVideoInfo(FourCC { "av01" }, "av01.2.04M.10.0.100"_s, 10), allowedFilters));
+    // The High profile is 4:4:4 only.
+    EXPECT_FALSE(MediaSamplesDecoder::canDecode(makeVideoInfo(FourCC { "av01" }, "av01.1.04M.08"_s), allowedFilters));
     EXPECT_FALSE(MediaSamplesDecoder::canDecode(makeVideoInfo(FourCC { "av01" }, { }), allowedFilters));
 }
 
 TEST(MediaSamplesDecoder, DecodeAV1)
 {
-    if (!isVPXDecodingAvailable())
-        GTEST_SKIP() << "VPx software decoding is not available";
+    if (!isAV1DecodingAvailable())
+        GTEST_SKIP() << "AV1 software decoding is not available";
 
     // The WebM parser only exposes AV1 tracks when a hardware decoder is reported.
     auto blocks = [] {
@@ -1052,6 +1085,73 @@ TEST(MediaSamplesDecoder, DecodeAV1)
     ASSERT_EQ(decoded.frames.size(), 1u);
     EXPECT_EQ(decoded.frames[0].size(), 1280u * 720u * 3 / 2);
     EXPECT_EQ(decoded.outputPresentationTimes, decoded.inputPresentationTimes);
+}
+
+// Each resource is one 32x32 keyframe of a single colour, decoded to Y, U and V samples of 116, 166 and 95,
+// or 464, 664 and 380 at 10 bits.
+static void testDecodeAV1(NSString *resourceName, VideoPixelFormat expectedFormat)
+{
+    auto blocks = [&] {
+        ScopedAV1HardwareDecoder hardwareDecoder { true };
+        return parseWebMVideoFile(resourceName, av1ContentType);
+    }();
+    ASSERT_FALSE(blocks.isEmpty());
+    ASSERT_TRUE(blocks[0]->info());
+
+    ScopedAV1HardwareDecoder noHardwareDecoder { false };
+    EXPECT_FALSE(MediaSamplesDecoder::canDecode(*blocks[0]->info(), allowedFilters));
+
+    ScopedExtendedAV1SoftwareDecoder extendedDecoder;
+    ASSERT_TRUE(MediaSamplesDecoder::canDecode(*blocks[0]->info(), allowedFilters));
+
+    Ref decoder = createDecoder(*blocks[0]->info());
+    auto decoded = decodeVideoBlocks(decoder, blocks);
+    RefPtr info = dynamicDowncast<VideoInfo>(decoded.outputInfo);
+    ASSERT_TRUE(info);
+    EXPECT_EQ(info->pixelFormat(), expectedFormat);
+    EXPECT_EQ(info->size(), FloatSize(32, 32));
+    ASSERT_EQ(decoded.frames.size(), 1u);
+
+    auto layout = planarYUVFormatLayout(expectedFormat);
+    ASSERT_TRUE(layout);
+    auto planes = VideoFrame::planarBufferLayout({ 32, 32 }, expectedFormat);
+    ASSERT_EQ(planes.size(), 3u);
+    EXPECT_EQ(decoded.frames[0].size(), planes[2].destinationOffset + planes[2].destinationStride * planes[2].sourceHeight);
+
+    bool isTenBit = layout->format.bitDepth == 10;
+    std::array<unsigned, 3> expectedSamples = isTenBit ? std::array<unsigned, 3> { 464, 664, 380 } : std::array<unsigned, 3> { 116, 166, 95 };
+    auto& frame = decoded.frames[0];
+    for (size_t plane = 0; plane < 3; ++plane) {
+        size_t index = planes[plane].destinationOffset + 5 * planes[plane].destinationStride + 5 * layout->format.sampleSize();
+        unsigned sample = isTenBit ? (frame[index] | (frame[index + 1] << 8)) : frame[index];
+        EXPECT_EQ(sample, expectedSamples[plane]) << "plane " << plane;
+    }
+}
+
+TEST(MediaSamplesDecoder, DecodeAV1MainProfile10Bit)
+{
+    if (!isAV1DecodingAvailable())
+        GTEST_SKIP() << "AV1 software decoding is not available";
+
+    testDecodeAV1(@"test-av1-i420p10", VideoPixelFormat::I420P10);
+}
+
+TEST(MediaSamplesDecoder, DecodeAV1ProfessionalProfile)
+{
+    if (!isAV1DecodingAvailable())
+        GTEST_SKIP() << "AV1 software decoding is not available";
+
+    testDecodeAV1(@"test-av1-i422", VideoPixelFormat::I422);
+    testDecodeAV1(@"test-av1-i422p10", VideoPixelFormat::I422P10);
+}
+
+TEST(MediaSamplesDecoder, DecodeAV1HighProfile)
+{
+    if (!isAV1DecodingAvailable())
+        GTEST_SKIP() << "AV1 software decoding is not available";
+
+    testDecodeAV1(@"test-av1-i444", VideoPixelFormat::I444);
+    testDecodeAV1(@"test-av1-i444p10", VideoPixelFormat::I444P10);
 }
 #endif
 

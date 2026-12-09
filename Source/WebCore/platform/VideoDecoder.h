@@ -64,7 +64,7 @@ public:
     };
 
     NODELETE static bool isVPXSupported();
-    static bool isAV1Supported(const AV1CodecConfigurationRecord&);
+    static bool isAV1Supported(const AV1CodecConfigurationRecord&, HardwareAcceleration = HardwareAcceleration::Yes);
 #if ENABLE(AV1)
     // Lets the software AV1 decoder output layouts and bit depths other than 8-bit 4:2:0.
     WEBCORE_EXPORT static void setExtendedAV1SoftwareDecoderEnabled(bool);

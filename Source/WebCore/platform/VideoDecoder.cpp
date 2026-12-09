@@ -75,10 +75,18 @@ bool VideoDecoder::isVPXSupported()
 #endif
 }
 
-bool VideoDecoder::isAV1Supported(const AV1CodecConfigurationRecord& record)
+bool VideoDecoder::isAV1Supported(const AV1CodecConfigurationRecord& record, HardwareAcceleration acceleration)
 {
     if (!validateAV1ConfigurationRecord(record))
         return false;
+#if ENABLE(AV1)
+    // Without extended decoding, the software decoder only outputs 8-bit 4:2:0.
+    if (acceleration == HardwareAcceleration::No && !isExtendedAV1SoftwareDecoderEnabled()
+        && (record.profile != AV1ConfigurationProfile::Main || record.bitDepth != 8 || record.monochrome))
+        return false;
+#else
+    UNUSED_PARAM(acceleration);
+#endif
 #if USE(LIBWEBRTC) && PLATFORM(COCOA)
     // libwebrtc has no buffer type for 12-bit samples.
     return record.bitDepth <= 10;
