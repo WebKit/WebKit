@@ -231,6 +231,9 @@ static bool usesLegacyScrollContainerBaseline(const RenderBlockFlow& blockFlow)
     // "However, for legacy reasons if its baseline-source is auto (the initial value) a block-level or inline-level block container
     // that is a block-axis scroll container always has a last baseline set, whose baselines all correspond to its block-end margin edge."
     // https://drafts.csswg.org/css-align-3/#baseline-export
+    // A single-axis scroll container that only scrolls in its inline axis isn't a block-axis scroll container, so it keeps its content baseline.
+    if (blockFlow.effectiveOverflowBlockDirection() == Overflow::Clip && isScrollableOverflow(blockFlow.effectiveOverflowInlineDirection()))
+        return false;
     return blockFlow.style().baselineSource() == BaselineSource::Auto;
 }
 
