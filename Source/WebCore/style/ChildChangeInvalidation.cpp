@@ -379,28 +379,6 @@ static void invalidateForBackwardPositionalRules(Element& parent, Element* eleme
     }
 }
 
-NODELETE static bool needsInvalidationForFirstChildState(const Style::ComputedStyle* style, bool state)
-{
-    return !style || style->firstChildState() == state;
-}
-
-NODELETE static bool needsInvalidationForLastChildState(const Style::ComputedStyle* style, bool state)
-{
-    return !style || style->lastChildState() == state;
-}
-
-static void invalidateForFirstChildState(Element& child, bool state)
-{
-    if (needsInvalidationForFirstChildState(child.renderStyle(), state))
-        child.invalidateStyleForSubtree();
-}
-
-static void invalidateForLastChildState(Element& child, bool state)
-{
-    if (needsInvalidationForLastChildState(child.renderStyle(), state))
-        child.invalidateStyleForSubtree();
-}
-
 void ChildChangeInvalidation::invalidateAfterChange()
 {
     if (m_childChange.source == ContainerNode::ChildChange::Source::Parser)
@@ -418,8 +396,9 @@ void ChildChangeInvalidation::invalidateAfterFinishedParsingChildren(Element& pa
     if (!lastChildElement)
         return;
 
+    // :last-child doesn't match while the parent is parsing its children.
     if (parent.childrenAffectedByLastChildRules())
-        invalidateForLastChildState(*lastChildElement, false);
+        lastChildElement->invalidateStyleForSubtree();
 
     invalidateForBackwardPositionalRules(parent, lastChildElement.get());
 }
@@ -430,34 +409,18 @@ void ChildChangeInvalidation::checkForSiblingStyleChanges()
     RefPtr elementBeforeChange = m_childChange.previousSiblingElement;
     RefPtr elementAfterChange = m_childChange.nextSiblingElement;
 
-    // :first-child. In the parser callback case, we don't have to check anything, since we were right the first time.
-    // In the DOM case, we only need to do something if |afterChange| is not 0.
-    // |afterChange| is 0 in the parser case, so it works out that we'll skip this block.
-    if (parent->childrenAffectedByFirstChildRules() && elementAfterChange) {
-        // Find our new first child.
-        RefPtr<Element> newFirstElement = ElementTraversal::firstChild(parent.get());
-
-        // This is the insert/append case.
-        if (newFirstElement != elementAfterChange)
-            invalidateForFirstChildState(*elementAfterChange, true);
-
-        // We also have to handle node removal.
-        if (isElementRemovalForStyle(m_childChange) && newFirstElement == elementAfterChange)
-            invalidateForFirstChildState(*newFirstElement, false);
+    // :first-child. Only the element after the change can gain or lose it, and only when nothing precedes the change.
+    if (parent->childrenAffectedByFirstChildRules() && elementAfterChange && !elementBeforeChange) {
+        bool isFirstChild = ElementTraversal::firstChild(parent.get()) == elementAfterChange;
+        if (!isFirstChild || isElementRemovalForStyle(m_childChange))
+            elementAfterChange->invalidateStyleForSubtree();
     }
 
-    // :last-child. In the parser callback case, we don't have to check anything, since we were right the first time.
-    // In the DOM case, we only need to do something if |afterChange| is not 0.
-    if (parent->childrenAffectedByLastChildRules() && elementBeforeChange) {
-        // Find our new last child.
-        RefPtr<Element> newLastElement = ElementTraversal::lastChild(parent.get());
-
-        if (newLastElement != elementBeforeChange)
-            invalidateForLastChildState(*elementBeforeChange, true);
-
-        // We also have to handle node removal.
-        if (isElementRemovalForStyle(m_childChange) && newLastElement == elementBeforeChange)
-            invalidateForLastChildState(*newLastElement, false);
+    // :last-child. Only the element before the change can gain or lose it, and only when nothing follows the change.
+    if (parent->childrenAffectedByLastChildRules() && elementBeforeChange && !elementAfterChange) {
+        bool isLastChild = ElementTraversal::lastChild(parent.get()) == elementBeforeChange;
+        if (!isLastChild || isElementRemovalForStyle(m_childChange))
+            elementBeforeChange->invalidateStyleForSubtree();
     }
 
     invalidateForSiblingCombinators(elementAfterChange.get());

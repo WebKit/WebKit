@@ -153,6 +153,9 @@ public:
 
     NODELETE CheckedPtr<TreeResolutionState> treeResolutionState() { return m_treeResolutionState; }
 
+    void addAnchorFunctionResolution(const AnchorFunctionResolution& resolution) { m_anchorFunctionResolution.add(resolution); }
+    const AnchorFunctionResolution& anchorFunctionResolution() const { return m_anchorFunctionResolution; }
+
 private:
     const Element* m_element { };
     std::unique_ptr<Style::ComputedStyle> m_style;
@@ -162,6 +165,7 @@ private:
     const Style::ComputedStyle* m_rootElementStyle { };
 
     CheckedPtr<TreeResolutionState> m_treeResolutionState;
+    AnchorFunctionResolution m_anchorFunctionResolution;
 };
 
 Ref<Resolver> Resolver::create(Document& document, ScopeType scopeType)
@@ -319,15 +323,14 @@ UnadjustedStyle Resolver::unadjustedStyleForElement(Element& element, const Reso
     if (matchedPseudoElements)
         style.setHasPseudoStyles(matchedPseudoElements, collector.pseudoElementBoxGeneration());
 
-    auto elementStyleRelations = commitRelationsToRenderStyle(style, element, collector.styleRelations());
-
     Ref matchResult = collector.releaseMatchResult();
     applyMatchedProperties(state, matchResult);
 
     return {
         .style = state.takeStyle(),
-        .relations = WTF::move(elementStyleRelations),
-        .matchResult = WTF::move(matchResult)
+        .relations = collector.styleRelations().isEmpty() ? nullptr : makeUnique<Relations>(collector.styleRelations()),
+        .matchResult = WTF::move(matchResult),
+        .anchorFunctionResolution = state.anchorFunctionResolution()
     };
 }
 
@@ -344,7 +347,8 @@ ResolvedStyle Resolver::styleForElement(Element& element, const ResolutionContex
     return {
         .style = WTF::move(style),
         .relations = WTF::move(unadjustedStyle.relations),
-        .matchResult = WTF::move(unadjustedStyle.matchResult)
+        .matchResult = WTF::move(unadjustedStyle.matchResult),
+        .anchorFunctionResolution = unadjustedStyle.anchorFunctionResolution
     };
 }
 
@@ -360,19 +364,20 @@ UnadjustedStyle Resolver::unadjustedStyleForCachedMatchResult(Element& element, 
     bool applyPartially = !cachedResult.changedProperties.ids.isEmpty();
 
     auto state = initializeStateAndStyle(element, context, applyPartially ? WTF::move(unadjustedStyle.style) : nullptr);
-    if (applyPartially)
+    if (applyPartially) {
+        state.addAnchorFunctionResolution(unadjustedStyle.anchorFunctionResolution);
         applyMatchedPropertiesPartially(state, protect(*unadjustedStyle.matchResult), WTF::move(cachedResult.changedProperties.ids));
-    else {
+    } else {
         ASSERT(cachedResult.changedProperties.types == PropertyCascade::normalPropertyTypes());
         state.style()->copyPseudoElementBitsFrom(*unadjustedStyle.style);
-        copyRelations(*state.style(), *unadjustedStyle.style);
         applyMatchedProperties(state, protect(*unadjustedStyle.matchResult));
     }
 
     return {
         .style = state.takeStyle(),
         .relations = WTF::move(unadjustedStyle.relations),
-        .matchResult = unadjustedStyle.matchResult
+        .matchResult = unadjustedStyle.matchResult,
+        .anchorFunctionResolution = state.anchorFunctionResolution()
     };
 }
 
@@ -454,7 +459,7 @@ std::unique_ptr<Style::ComputedStyle> Resolver::styleForKeyframe(Element& elemen
     // https://drafts.csswg.org/css-values-5/#interpolate-size
     style->setInterpolateSize(elementStyle.interpolateSize());
 
-    if (state.style()->usesViewportUnits())
+    if (builder.state().usesViewportUnits())
         element.document().setHasStyleWithViewportUnits();
 
     CheckedRef parentStyle = *state.parentStyle();
@@ -462,6 +467,10 @@ std::unique_ptr<Style::ComputedStyle> Resolver::styleForKeyframe(Element& elemen
     adjuster.adjust(style);
 
     blendingKeyframe.setHasPropertiesWithRevertRuleOrLayer(builder.state().hasRevertRuleOrLayerInKeyframeStyle());
+    blendingKeyframe.setUsesTreeCountingFunctions(builder.state().usesTreeCountingFunctions());
+    blendingKeyframe.setDependsOnContainer(builder.state().dependsOnContainer());
+    blendingKeyframe.setUsesViewportUnits(builder.state().usesViewportUnits());
+    blendingKeyframe.setHasExplicitlyInheritedProperties(builder.state().hasExplicitlyInheritedProperties());
 
     return state.takeStyle();
 }
@@ -684,7 +693,7 @@ std::optional<ResolvedStyle> Resolver::styleForPseudoElement(Element& element, c
 
     Adjuster::adjustVisibilityForPseudoElement(style, element);
 
-    return ResolvedStyle { state.takeStyle(), nullptr, collector.releaseMatchResult() };
+    return ResolvedStyle { state.takeStyle(), nullptr, collector.releaseMatchResult(), state.anchorFunctionResolution() };
 }
 
 std::unique_ptr<Style::ComputedStyle> Resolver::styleForPage(int pageIndex)
@@ -797,8 +806,9 @@ void Resolver::applyMatchedProperties(State& state, const MatchResult& matchResu
         // style declarations. We then only need to apply the inherited properties, if any, as their values can depend on the
         // element context. This is fast and saves memory by reusing the style data structures.
         style.copyNonInheritedFrom(*cacheEntry.renderStyle);
+        commitElementResolutionFlags(element, style, cacheEntry.elementResolutionFlags);
 
-        bool hasExplicitlyInherited = cacheEntry.renderStyle->hasExplicitlyInheritedProperties();
+        bool hasExplicitlyInherited = cacheEntry.elementResolutionFlags.contains(ElementResolutionFlag::HasExplicitlyInheritedProperties);
         bool explicitlyInheritedEqual = !hasExplicitlyInherited || parentStyle.nonInheritedEqual(*cacheEntry.parentRenderStyle);
 
         if (inheritedEqual) {
@@ -846,9 +856,15 @@ void Resolver::applyMatchedProperties(State& state, const MatchResult& matchResu
     builder.adjustAfterApplying();
 
     setGlobalStateAfterApplyingProperties(builder.state());
+    state.addAnchorFunctionResolution(builder.state().anchorFunctionResolution());
 
-    if (((cacheHash && !cacheResult) || (cacheResult && !cacheResult->inheritedEqual)) && MatchedDeclarationsCache::isCacheable(element, style, parentStyle))
-        m_matchedDeclarationsCache.add(style, parentStyle, cacheHash, matchResult);
+    if (((cacheHash && !cacheResult) || (cacheResult && !cacheResult->inheritedEqual)) && MatchedDeclarationsCache::isCacheable(element, style, parentStyle)
+        && MatchedDeclarationsCache::isCacheable(builder.state())) {
+        auto elementResolutionFlags = builder.state().elementResolutionFlags();
+        if (hasUsableEntry)
+            elementResolutionFlags.add(cacheResult->entry.elementResolutionFlags);
+        m_matchedDeclarationsCache.add(style, parentStyle, cacheHash, matchResult, elementResolutionFlags);
+    }
 }
 
 void Resolver::applyMatchedPropertiesPartially(State& state, const MatchResult& matchResult, Vector<CSSPropertyID, 4>&& properties)
@@ -866,6 +882,7 @@ void Resolver::applyMatchedPropertiesPartially(State& state, const MatchResult& 
     builder.adjustAfterApplying();
 
     setGlobalStateAfterApplyingProperties(builder.state());
+    state.addAnchorFunctionResolution(builder.state().anchorFunctionResolution());
 }
 
 void Resolver::setGlobalStateAfterApplyingProperties(const BuilderState& builderState)
@@ -889,8 +906,8 @@ void Resolver::setGlobalStateAfterApplyingProperties(const BuilderState& builder
         auto affectsShadowTree = scope != currentScope ? AttributeAffectsShadowTree::Yes : AttributeAffectsShadowTree::No;
         scope->registerSubstitutionAttribute(entry.name, affectsShadowTree);
     }
-    if (builderState.style().usesViewportUnits())
-        document().setHasStyleWithViewportUnits();
+    if (CheckedPtr element = builderState.element())
+        commitElementResolutionFlags(*element, builderState.style(), builderState.elementResolutionFlags());
 }
 
 bool Resolver::hasSelectorForAttribute(const Element& element, const AtomString& attributeName) const

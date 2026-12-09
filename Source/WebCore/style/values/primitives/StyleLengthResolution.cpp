@@ -286,7 +286,7 @@ struct CSSToLengthConversionDataAdaptor {
     NODELETE void setUsesContainerUnits() const
     {
         if (CheckedPtr builderState = conversionData.styleBuilderState())
-            builderState->setIsContainerDependent();
+            builderState->setDependsOnContainer();
     }
 
     NODELETE CSSPropertyID property() const

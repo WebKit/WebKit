@@ -43,11 +43,13 @@ class RenderProgress;
 class RenderTableCell;
 class RenderTableCol;
 class RenderTextControlMultiLine;
+struct Styleable;
 
 // Transfers element state that renderers depend on from the DOM to the render tree. Renderers don't read the DOM.
 class RenderTreeUpdater::ElementState {
 public:
     static void update(const Element&, RenderElement&);
+    static void updateAnchorFunctionResolution(const Styleable&, RenderElement&);
 
 private:
     static void updateTextArea(const Element&, RenderTextControlMultiLine&);

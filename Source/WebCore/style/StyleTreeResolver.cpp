@@ -219,7 +219,7 @@ ResolvedStyle TreeResolver::styleForStyleable(const Styleable& styleable, Resolu
         if (resolutionType == ResolutionType::FullWithMatchResultCache) {
             if (auto cachedResult = m_document->styleScope().matchResultCache().resultWithCurrentDeclarations(element.get())) {
                 auto result = scope().resolver->unadjustedStyleForCachedMatchResult(element.get(), resolutionContext, WTF::move(*cachedResult));
-                MatchResultCache::update(*cachedResult, *result.style);
+                m_document->styleScope().matchResultCache().update(element.get(), result);
                 return result;
             }
         }
@@ -229,7 +229,7 @@ ResolvedStyle TreeResolver::styleForStyleable(const Styleable& styleable, Resolu
     }();
 
     if (unadjustedStyle.relations)
-        commitRelations(WTF::move(unadjustedStyle.relations), m_update.get());
+        commitRelations(WTF::move(unadjustedStyle.relations));
 
     auto style = WTF::move(unadjustedStyle.style);
 
@@ -244,11 +244,14 @@ ResolvedStyle TreeResolver::styleForStyleable(const Styleable& styleable, Resolu
     // style changes enough to invalidate.
     if (shouldInvalidateLastSuccessfulPositionOptionIndex(existingStyle, style.get()))
         m_document->styleScope().forgetLastSuccessfulPositionOptionIndex(styleable);
+    m_document->styleScope().setUsedPositionOptionIndex(styleable, std::nullopt);
+    m_document->styleScope().setAnchorFunctionResolution(styleable, unadjustedStyle.anchorFunctionResolution);
 
     ResolvedStyle resolvedStyle {
         .style = WTF::move(style),
         .relations = { },
-        .matchResult = WTF::move(unadjustedStyle.matchResult)
+        .matchResult = WTF::move(unadjustedStyle.matchResult),
+        .anchorFunctionResolution = unadjustedStyle.anchorFunctionResolution
     };
 
     generatePositionOptionsIfNeeded(resolvedStyle, styleable, resolutionContext);
@@ -264,6 +267,7 @@ void TreeResolver::resetStyleForNonRenderedDescendants(Element& subtreeRoot)
             if (element->needsStyleRecalc()) {
                 element->resetComputedStyle();
                 element->resetStyleRelations();
+                element->clearStyleResolutionFlags();
                 element->setHasValidStyle();
             }
         }
@@ -609,6 +613,8 @@ std::optional<ElementUpdate> TreeResolver::resolvePseudoElement(Element& element
             if (resolvedStyle && pseudoSupportsPositionTry) {
                 if (shouldInvalidateLastSuccessfulPositionOptionIndex(existingStyle, protect(resolvedStyle->style.get())))
                     m_document->styleScope().forgetLastSuccessfulPositionOptionIndex(styleable);
+                m_document->styleScope().setUsedPositionOptionIndex(styleable, std::nullopt);
+                m_document->styleScope().setAnchorFunctionResolution(styleable, resolvedStyle->anchorFunctionResolution);
 
                 generatePositionOptionsIfNeeded(*resolvedStyle, styleable, resolutionContext);
             }
@@ -1049,8 +1055,7 @@ ElementUpdate TreeResolver::createAnimatedElementUpdate(ResolvedStyle&& resolved
             timeline->styleOriginatedAnimationsWereCreated();
     }
 
-    if (animationsAffectedDisplay)
-        newStyle->setHasDisplayAffectedByAnimations();
+    styleable.setHasDisplayAffectedByAnimations(animationsAffectedDisplay);
 
     bool shouldRecompositeLayer = animationImpact.contains(AnimationImpact::RequiresRecomposite) || element->styleResolutionShouldRecompositeLayer();
 
@@ -1077,7 +1082,7 @@ std::unique_ptr<Style::ComputedStyle> TreeResolver::resolveStartingStyle(const R
     // We now resolve the starting style by applying all rules (including @starting-style ones) again.
     // We could compute it along with the primary style and include it in MatchedPropertiesCache but it is not
     // clear this would be benefitial as it is typically only used once.
-    return resolveAgainInDifferentContext(resolvedStyle, styleable, parentStyle, PropertyCascade::startingStylePropertyTypes(), { }, resolutionContext);
+    return resolveAgainInDifferentContext(resolvedStyle, styleable, parentStyle, PropertyCascade::startingStylePropertyTypes(), { }, resolutionContext).style;
 }
 
 std::unique_ptr<Style::ComputedStyle> TreeResolver::resolveAfterChangeStyleForNonAnimated(const ResolvedStyle& resolvedStyle, const Styleable& styleable, const ResolutionContext& resolutionContext)
@@ -1098,10 +1103,23 @@ std::unique_ptr<Style::ComputedStyle> TreeResolver::resolveAfterChangeStyleForNo
 
     // "Likewise, define the after-change style as.. and inheriting from the after-change style of the parent."
     CheckedRef parentStyle = parentAfterChangeStyle(styleable, resolutionContext);
-    return resolveAgainInDifferentContext(resolvedStyle, styleable, parentStyle, PropertyCascade::normalPropertyTypes(), { }, resolutionContext);
+    return resolveAgainInDifferentContext(resolvedStyle, styleable, parentStyle, PropertyCascade::normalPropertyTypes(), { }, resolutionContext).style;
 }
 
-std::unique_ptr<Style::ComputedStyle> TreeResolver::resolveAgainInDifferentContext(const ResolvedStyle& resolvedStyle, const Styleable& styleable, const Style::ComputedStyle& parentStyle, OptionSet<PropertyCascade::PropertyType> properties, std::optional<BuilderPositionTryFallback>&& positionTryFallback, const ResolutionContext& resolutionContext)
+bool TreeResolver::hasPositionOptions(Element& element) const
+{
+    if (m_positionOptions.isEmpty())
+        return false;
+    auto hasOptions = [&](std::optional<PseudoElementIdentifier> identifier) {
+        return m_positionOptions.contains(Styleable { element, identifier });
+    };
+    return hasOptions({ })
+        || hasOptions(PseudoElementIdentifier { PseudoElementType::Before })
+        || hasOptions(PseudoElementIdentifier { PseudoElementType::After })
+        || hasOptions(PseudoElementIdentifier { PseudoElementType::Backdrop });
+}
+
+ResolvedStyle TreeResolver::resolveAgainInDifferentContext(const ResolvedStyle& resolvedStyle, const Styleable& styleable, const Style::ComputedStyle& parentStyle, OptionSet<PropertyCascade::PropertyType> properties, std::optional<BuilderPositionTryFallback>&& positionTryFallback, const ResolutionContext& resolutionContext)
 {
     ASSERT(resolvedStyle.matchResult);
 
@@ -1130,13 +1148,19 @@ std::unique_ptr<Style::ComputedStyle> TreeResolver::resolveAgainInDifferentConte
 
     styleBuilder.applyAllProperties();
 
+    if (styleBuilder.state().positionTryFallback())
+        commitElementResolutionFlags(styleable.element, *newStyle, styleBuilder.state().elementResolutionFlags());
+
     if (newStyle->display() == DisplayType::None)
-        return nullptr;
+        return { };
 
     Adjuster adjuster(m_document, parentStyle, protect(resolutionContext.parentBoxStyle), !styleable.pseudoElementIdentifier ? styleable.element.ptr() : nullptr);
     adjuster.adjust(*newStyle);
 
-    return newStyle;
+    return {
+        .style = WTF::move(newStyle),
+        .anchorFunctionResolution = styleBuilder.state().anchorFunctionResolution()
+    };
 }
 
 const Style::ComputedStyle& TreeResolver::parentAfterChangeStyle(const Styleable& styleable, const ResolutionContext& resolutionContext) const
@@ -1302,10 +1326,10 @@ auto TreeResolver::determineResolutionType(const Element& element, const Style::
                 return false;
             if (!parentChanges.contains(Change::FastPathInherited))
                 return false;
-            if (!existingStyle || existingStyle->disallowsFastPathInheritance())
+            if (!existingStyle || element.styleDisallowsFastPathInheritance())
                 return false;
             // Some non-inherited property changed along with a fast-path property and we may need to inherit it too.
-            if (parentChanges.contains(Change::NonInherited) && existingStyle->hasExplicitlyInheritedProperties())
+            if (parentChanges.contains(Change::NonInherited) && element.styleHasExplicitlyInheritedProperties())
                 return false;
             return true;
         };
@@ -1314,7 +1338,7 @@ auto TreeResolver::determineResolutionType(const Element& element, const Style::
     case DescendantsToResolve::All:
         return ResolutionType::Full;
     case DescendantsToResolve::ChildrenWithExplicitInherit:
-        if (!existingStyle || existingStyle->hasExplicitlyInheritedProperties())
+        if (!existingStyle || element.styleHasExplicitlyInheritedProperties())
             return ResolutionType::Full;
         return { };
     };
@@ -1473,8 +1497,12 @@ void TreeResolver::resolveComposedTree()
         if (resolutionType) {
             element->resetComputedStyle();
 
-            if (*resolutionType == ResolutionType::Full)
+            if (*resolutionType == ResolutionType::Full) {
                 element->resetStyleRelations();
+                // A position option chosen without resolving again relies on the flags of the resolutions that built the options.
+                if (!hasPositionOptions(element))
+                    element->clearStyleResolutionFlags();
+            }
 
             if (element->hasCustomStyleResolveCallbacks())
                 element->willRecalcStyle(parent.changes);
@@ -1803,20 +1831,20 @@ void TreeResolver::generatePositionOptionsIfNeeded(const ResolvedStyle& resolved
         ResolvedStyle clonedResolvedStyle {
             .style = Style::ComputedStyle::clonePtr(style),
             .relations = { },
-            .matchResult = resolvedStyle.matchResult
+            .matchResult = resolvedStyle.matchResult,
+            .anchorFunctionResolution = resolvedStyle.anchorFunctionResolution
         };
         PositionOptions options { .originalResolvedStyle = WTF::move(clonedResolvedStyle) };
 
         auto scrollContainerSizeOnGeneration = scrollContainerSizeForPositionOptions(styleable);
-        options.optionStyles.append({ Style::ComputedStyle::clonePtr(style), { }, scrollContainerSizeOnGeneration });
+        options.optionStyles.append({ Style::ComputedStyle::clonePtr(style), { }, scrollContainerSizeOnGeneration, { }, resolvedStyle.anchorFunctionResolution });
 
         for (auto [i, fallback] : indexedRange(resolvedStyle.style->positionTryFallbacks())) {
             auto optionStyle = generatePositionOption(fallback, options.originalResolvedStyle, styleable, resolutionContext);
-            if (!optionStyle)
+            if (!optionStyle.style)
                 continue;
-            optionStyle->setUsedPositionOptionIndex(i);
 
-            options.optionStyles.append({ WTF::move(optionStyle), fallback, scrollContainerSizeOnGeneration });
+            options.optionStyles.append({ WTF::move(optionStyle.style), fallback, scrollContainerSizeOnGeneration, i, optionStyle.anchorFunctionResolution });
         }
 
         return options;
@@ -1831,7 +1859,7 @@ void TreeResolver::generatePositionOptionsIfNeeded(const ResolvedStyle& resolved
     m_positionOptions.add(styleable, WTF::move(options));
 }
 
-std::unique_ptr<Style::ComputedStyle> TreeResolver::generatePositionOption(const PositionTryFallback& fallback, const ResolvedStyle& resolvedStyle, const Styleable& styleable, const ResolutionContext& resolutionContext)
+ResolvedStyle TreeResolver::generatePositionOption(const PositionTryFallback& fallback, const ResolvedStyle& resolvedStyle, const Styleable& styleable, const ResolutionContext& resolutionContext)
 {
     // https://drafts.csswg.org/css-anchor-position-1/#fallback-apply
 
@@ -1913,8 +1941,7 @@ void TreeResolver::sortPositionOptionsIfNeeded(PositionOptions& options, const S
     if (auto lastSuccessfulIndex = m_document->styleScope().lastSuccessfulPositionOptionIndexFor(styleable)) {
         // ... find which style in options.optionStyles has that index
         auto lastSuccessfulIndexInOptionStyles = options.optionStyles.findIf([lastSuccessfulIndex] (const auto& option) {
-            ASSERT(option.style);
-            return option.style->usedPositionOptionIndex() == *lastSuccessfulIndex;
+            return option.positionOptionIndex == *lastSuccessfulIndex;
         });
 
         // If there's one, move it to the beginning.
@@ -1939,6 +1966,13 @@ std::optional<ResolvedStyle> TreeResolver::tryChoosePositionOption(const Styleab
 
     sortPositionOptionsIfNeeded(options, styleable);
 
+    auto useCurrentOption = [&] {
+        auto& option = options.optionStyles[options.index];
+        m_document->styleScope().setUsedPositionOptionIndex(styleable, option.positionOptionIndex);
+        m_document->styleScope().setAnchorFunctionResolution(styleable, option.anchorFunctionResolution);
+        return ResolvedStyle { options.currentOption() };
+    };
+
     auto invalidateQueryContainer = [&] () {
         // Pseudo-elements can't be query containers, so skip invalidating for pseudo-elements.
         if (styleable.pseudoElementIdentifier)
@@ -1957,7 +1991,7 @@ std::optional<ResolvedStyle> TreeResolver::tryChoosePositionOption(const Styleab
 
         options.chosen = true;
         options.index = 0;
-        return ResolvedStyle { options.currentOption() };
+        return useCurrentOption();
     }
 
     // On the first try, we force apply the original style (which _could_ be different from
@@ -1967,7 +2001,7 @@ std::optional<ResolvedStyle> TreeResolver::tryChoosePositionOption(const Styleab
 
         options.isFirstTry = false;
         options.index = 0;
-        return ResolvedStyle { options.currentOption() };
+        return useCurrentOption();
     }
 
     if (!options.chosen) {
@@ -1979,27 +2013,30 @@ std::optional<ResolvedStyle> TreeResolver::tryChoosePositionOption(const Styleab
         // Re-generate the options if a scrollbar change changes the view size. It may affect anchor() function resolution.
         if (option.scrollContainerSizeOnGeneration != newScrollContainerSize) {
             option.scrollContainerSizeOnGeneration = newScrollContainerSize;
-            if (option.option)
-                option.style = generatePositionOption(*option.option, options.originalResolvedStyle, styleable, resolutionContext);
+            if (option.option) {
+                auto regenerated = generatePositionOption(*option.option, options.originalResolvedStyle, styleable, resolutionContext);
+                option.style = WTF::move(regenerated.style);
+                option.anchorFunctionResolution = regenerated.anchorFunctionResolution;
+            }
 
-            return ResolvedStyle { options.currentOption() };
+            return useCurrentOption();
         }
     }
 
     // We can't test for overflow before the box has been positioned.
     auto* anchorPositionedState = m_treeResolutionState->anchorPositionedStates.get(styleable);
     if (anchorPositionedState && anchorPositionedState->stage < AnchorPositionResolutionStage::Positioned)
-        return ResolvedStyle { options.currentOption() };
+        return useCurrentOption();
 
     if (!AnchorPositionEvaluator::overflowsInsetModifiedContainingBlock(*renderer)) {
         // We don't overflow anymore so this is a good style.
         options.chosen = true;
-        return ResolvedStyle { options.currentOption() };
+        return useCurrentOption();
     }
 
     if (options.chosen) {
         // We have already chosen.
-        return ResolvedStyle { options.currentOption() };
+        return useCurrentOption();
     }
 
     // Next option to try if this doesn't work.
@@ -2011,10 +2048,10 @@ std::optional<ResolvedStyle> TreeResolver::tryChoosePositionOption(const Styleab
         // None of the options worked, return back to the original.
         options.index = 0;
         options.chosen = true;
-        return ResolvedStyle { options.currentOption() };
+        return useCurrentOption();
     }
 
-    return ResolvedStyle { options.currentOption() };
+    return useCurrentOption();
 }
 
 void TreeResolver::updateForPositionVisibility(Style::ComputedStyle& style, const Styleable& styleable)

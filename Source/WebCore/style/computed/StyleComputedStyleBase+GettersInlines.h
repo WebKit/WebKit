@@ -98,21 +98,6 @@ inline bool ComputedStyleBase::NonInheritedFlags::hasAnyPublicPseudoStyles() con
 
 // MARK: - Non-property getters
 
-inline bool ComputedStyleBase::usesViewportUnits() const
-{
-    return m_nonInheritedFlags.usesViewportUnits;
-}
-
-inline bool ComputedStyleBase::isContainerDependent() const
-{
-    return m_nonInheritedFlags.isContainerDependent;
-}
-
-inline bool ComputedStyleBase::useTreeCountingFunctions() const
-{
-    return m_nonInheritedFlags.useTreeCountingFunctions;
-}
-
 inline const Color& ComputedStyleBase::colorForHighlight() const
 {
     return m_inheritedRareData->colorForHighlight;
@@ -128,29 +113,9 @@ inline bool ComputedStyleBase::isLink() const
     return m_nonInheritedFlags.isLink;
 }
 
-inline bool ComputedStyleBase::firstChildState() const
-{
-    return m_nonInheritedFlags.firstChildState;
-}
-
-inline bool ComputedStyleBase::lastChildState() const
-{
-    return m_nonInheritedFlags.lastChildState;
-}
-
-inline bool ComputedStyleBase::hasExplicitlyInheritedProperties() const
-{
-    return m_nonInheritedFlags.hasExplicitlyInheritedProperties;
-}
-
 inline bool ComputedStyleBase::hasAuthorHighlightColors() const
 {
     return m_nonInheritedFlags.hasAuthorHighlightColors;
-}
-
-inline bool ComputedStyleBase::disallowsFastPathInheritance() const
-{
-    return m_nonInheritedFlags.disallowsFastPathInheritance;
 }
 
 inline bool ComputedStyleBase::effectiveInert() const
@@ -217,24 +182,9 @@ inline bool ComputedStyleBase::isHiddenByVisibilityAdjustment() const
     return m_inheritedRareData->isHiddenByVisibilityAdjustment;
 }
 
-inline bool ComputedStyleBase::hasDisplayAffectedByAnimations() const
-{
-    return m_nonInheritedData->miscData->hasDisplayAffectedByAnimations;
-}
-
 inline bool ComputedStyleBase::transformStyleForcedToFlat() const
 {
     return static_cast<bool>(m_nonInheritedData->rareData->transformStyleForcedToFlat);
-}
-
-inline bool ComputedStyleBase::usesAnchorFunctions() const
-{
-    return m_nonInheritedData->rareData->usesAnchorFunctions;
-}
-
-inline EnumSet<BoxAxis> ComputedStyleBase::anchorFunctionScrollCompensatedAxes() const
-{
-    return EnumSet<BoxAxis>::fromRaw(m_nonInheritedData->rareData->anchorFunctionScrollCompensatedAxes);
 }
 
 inline bool ComputedStyleBase::isPopoverInvoker() const
@@ -255,16 +205,6 @@ inline bool ComputedStyleBase::nativeAppearanceDisabled() const
 inline OptionSet<EventListenerRegionType> ComputedStyleBase::eventListenerRegionTypes() const
 {
     return m_inheritedRareData->eventListenerRegionTypes;
-}
-
-inline bool ComputedStyleBase::hasAttrContent() const
-{
-    return m_nonInheritedData->miscData->hasAttrContent;
-}
-
-inline std::optional<size_t> ComputedStyleBase::usedPositionOptionIndex() const
-{
-    return m_nonInheritedData->rareData->usedPositionOptionIndex;
 }
 
 inline constexpr Display ComputedStyleBase::originalDisplay() const

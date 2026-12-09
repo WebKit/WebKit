@@ -5242,7 +5242,7 @@ class GenerateStyleBuilderGenerated:
                     to.write(f"builderState.style().setHasExplicitlySet{property.codegen_properties.computed.name_for_methods}(false);")
 
             if property.codegen_properties.builder.fast_path_inherited:
-                to.write(f"builderState.style().setDisallowsFastPathInheritance();")
+                to.write(f"builderState.setDisallowsFastPathInheritance();")
 
         to.write(f"}}")
 
@@ -5288,7 +5288,7 @@ class GenerateStyleBuilderGenerated:
                     to.write(f"builderState.style().setHasExplicitlySet{property.codegen_properties.computed.name_for_methods}({source_style}hasExplicitlySet{property.codegen_properties.computed.name_for_methods}());")
 
             if property.codegen_properties.builder.fast_path_inherited:
-                to.write(f"builderState.style().setDisallowsFastPathInheritance();")
+                to.write(f"builderState.setDisallowsFastPathInheritance();")
 
         to.write(f"}}")
 
@@ -5322,7 +5322,7 @@ class GenerateStyleBuilderGenerated:
                     to.write(f"builderState.style().setHasExplicitlySet{property.codegen_properties.computed.name_for_methods}(true);")
 
             if property.codegen_properties.builder.fast_path_inherited:
-                to.write(f"builderState.style().setDisallowsFastPathInheritance();")
+                to.write(f"builderState.setDisallowsFastPathInheritance();")
 
         to.write(f"}}")
 

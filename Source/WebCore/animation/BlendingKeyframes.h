@@ -108,6 +108,14 @@ public:
     void setContainsDirectionAwareProperty(bool containsDirectionAwareProperty) { m_containsDirectionAwareProperty = containsDirectionAwareProperty; }
     bool hasPropertiesWithRevertRuleOrLayer() const { return m_hasPropertiesWithRevertRuleOrLayer; }
     void setHasPropertiesWithRevertRuleOrLayer(bool value) { m_hasPropertiesWithRevertRuleOrLayer = value; }
+    bool usesTreeCountingFunctions() const { return m_usesTreeCountingFunctions; }
+    void setUsesTreeCountingFunctions(bool value) { m_usesTreeCountingFunctions = value; }
+    bool dependsOnContainer() const { return m_dependsOnContainer; }
+    void setDependsOnContainer(bool value) { m_dependsOnContainer = value; }
+    bool usesViewportUnits() const { return m_usesViewportUnits; }
+    void setUsesViewportUnits(bool value) { m_usesViewportUnits = value; }
+    bool hasExplicitlyInheritedProperties() const { return m_hasExplicitlyInheritedProperties; }
+    void setHasExplicitlyInheritedProperties(bool value) { m_hasExplicitlyInheritedProperties = value; }
 
 private:
     Offset m_specifiedOffset;
@@ -118,6 +126,10 @@ private:
     std::optional<CompositeOperation> m_compositeOperation;
     bool m_containsDirectionAwareProperty { false };
     bool m_hasPropertiesWithRevertRuleOrLayer { false };
+    bool m_usesTreeCountingFunctions { false };
+    bool m_dependsOnContainer { false };
+    bool m_usesViewportUnits { false };
+    bool m_hasExplicitlyInheritedProperties { false };
 };
 
 using KeyframesIdentifier = Variant<AtomString, uint64_t>;

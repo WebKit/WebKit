@@ -95,7 +95,7 @@ AnchorScrollAdjuster::AnchorScrollAdjuster(RenderBox& anchored, const RenderBoxM
 {
     CheckedRef style = anchored.style();
 
-    auto compensatedAxes = style->anchorFunctionScrollCompensatedAxes();
+    auto compensatedAxes = anchored.anchorFunctionScrollCompensatedAxes();
     m_needsXAdjustment = compensatedAxes.contains(BoxAxis::Horizontal);
     m_needsYAdjustment = compensatedAxes.contains(BoxAxis::Vertical);
 
@@ -346,7 +346,7 @@ void AnchorPositionEvaluator::captureScrollSnapshots(RenderBox& anchored, bool i
         adjuster.setFallbackLimits(anchored);
 
     auto captureDiff = protect(anchored.layoutContext())->registerAnchorScrollAdjuster(WTF::move(adjuster));
-    if (invalidateStyleForScrollPositionChanges && AnchorScrollAdjuster::SnapshotsDiffer == captureDiff && anchored.style().usesAnchorFunctions()) {
+    if (invalidateStyleForScrollPositionChanges && AnchorScrollAdjuster::SnapshotsDiffer == captureDiff && anchored.usesAnchorFunctions()) {
         // Scroll positions changed since the last capture, which means anchor() resolution needs updating.
         if (CheckedPtr element = anchored.element())
             element->invalidateForAnchorRectChange();
@@ -502,7 +502,7 @@ static LayoutRect boxBoundingBoxInContainer(const RenderBoxModelObject& box, con
     return boundingBox;
 }
 
-void AnchorPositionEvaluator::addAnchorFunctionScrollCompensatedAxis(Style::ComputedStyle& style, const RenderBox& anchored, const RenderBoxModelObject& anchor, BoxAxis axis)
+void AnchorPositionEvaluator::addAnchorFunctionScrollCompensatedAxis(BuilderState& builderState, const RenderBox& anchored, const RenderBoxModelObject& anchor, BoxAxis axis)
 {
     // https://drafts.csswg.org/css-anchor-position-1/#scroll
     // An absolutely positioned box abspos compensates for scroll in the horizontal or vertical axis if both of the following conditions are true:
@@ -516,9 +516,7 @@ void AnchorPositionEvaluator::addAnchorFunctionScrollCompensatedAxis(Style::Comp
     if (defaultAnchor != &anchor && defaultAnchor->enclosingScrollableContainer() != anchor.enclosingScrollableContainer())
         return;
 
-    auto axes = style.anchorFunctionScrollCompensatedAxes();
-    axes.add(axis);
-    style.setAnchorFunctionScrollCompensatedAxes(axes);
+    builderState.addAnchorFunctionScrollCompensatedAxis(axis);
 }
 
 static LayoutRect boundingRectForFragmentedAnchor(const RenderBoxModelObject& anchorBox, const RenderLayerModelObject& containingBlock, const RenderFragmentedFlow& fragmentedFlow)
@@ -787,7 +785,7 @@ static LayoutUnit computeInsetValue(CSSPropertyID insetPropertyID, CheckedRef<co
 CheckedPtr<RenderBoxModelObject> AnchorPositionEvaluator::findAnchorForAnchorFunctionAndAttemptResolution(BuilderState& builderState, std::optional<ScopedName> anchorNameArgument)
 {
     auto& style = builderState.style();
-    style.setUsesAnchorFunctions();
+    builderState.setUsesAnchorFunctions();
 
     if (!builderState.anchorPositionedStates())
         return { };
@@ -905,7 +903,7 @@ std::optional<double> AnchorPositionEvaluator::evaluate(BuilderState& builderSta
     if (!anchorPositionedRenderer)
         return { };
 
-    addAnchorFunctionScrollCompensatedAxis(style, *anchorPositionedRenderer, *anchorRenderer, physicalAxis);
+    addAnchorFunctionScrollCompensatedAxis(builderState, *anchorPositionedRenderer, *anchorRenderer, physicalAxis);
 
     // Proceed with computing the inset value for the specified inset property.
     double insetValue = computeInsetValue(propertyID, *anchorRenderer, *anchorPositionedRenderer, side, builderState.positionTryFallback());
@@ -1394,7 +1392,7 @@ void AnchorPositionEvaluator::updateAnchorPositioningStatesAfterInterleavedLayou
 
 void AnchorPositionEvaluator::updateAnchorPositionedStateForDefaultAnchorAndPositionVisibility(Element& element, const Style::ComputedStyle& style, AnchorPositionedStates& states)
 {
-    auto shouldResolveDefaultAnchor = isAnchorPositioned(style);
+    auto shouldResolveDefaultAnchor = isAnchorPositioned(style, usesAnchorFunctions(Styleable { element, style.pseudoElementIdentifier() }));
 
     // `position-visibility: no-overflow` should also work for non-anchor positioned out-of-flow boxes.
     // Create an empty anchor positioning state for it so we perform the required layout interleaving.
@@ -1452,17 +1450,30 @@ auto AnchorPositionEvaluator::makeAnchorPositionedForAnchorMap(AnchorPositionedT
     return map;
 }
 
-bool AnchorPositionEvaluator::isAnchorPositioned(const Style::ComputedStyle& style)
+bool AnchorPositionEvaluator::usesAnchorFunctions(const Styleable& styleable)
 {
-    return isStyleTimeAnchorPositioned(style) || isLayoutTimeAnchorPositioned(style);
+    return protect(styleable.element->document().styleScope())->anchorFunctionResolutionFor(styleable).usesAnchorFunctions;
 }
 
-bool AnchorPositionEvaluator::isStyleTimeAnchorPositioned(const Style::ComputedStyle& style)
+bool AnchorPositionEvaluator::isAnchorPositioned(const RenderElement& renderer)
+{
+    auto& style = renderer.style();
+    if (!style.display().doesGenerateBox() || !style.hasOutOfFlowPosition())
+        return false;
+    return renderer.usesAnchorFunctions() || isLayoutTimeAnchorPositioned(style);
+}
+
+bool AnchorPositionEvaluator::isAnchorPositioned(const Style::ComputedStyle& style, bool usesAnchorFunctions)
+{
+    return isStyleTimeAnchorPositioned(style, usesAnchorFunctions) || isLayoutTimeAnchorPositioned(style);
+}
+
+bool AnchorPositionEvaluator::isStyleTimeAnchorPositioned(const Style::ComputedStyle& style, bool usesAnchorFunctions)
 {
     if (!style.display().doesGenerateBox() || !style.hasOutOfFlowPosition())
         return false;
 
-    return style.usesAnchorFunctions();
+    return usesAnchorFunctions;
 }
 
 bool AnchorPositionEvaluator::isLayoutTimeAnchorPositioned(const Style::ComputedStyle& style)
@@ -1722,15 +1733,15 @@ RefPtr<const Element> AnchorPositionEvaluator::anchorPositionedElementOrPseudoEl
     return element;
 }
 
-bool AnchorPositionEvaluator::isAnchor(const Style::ComputedStyle& style)
+bool AnchorPositionEvaluator::isAnchor(const Style::ComputedStyle& style, const RenderElement& renderer)
 {
     if (!style.anchorNames().isNone())
         return true;
 
-    return isImplicitAnchor(style);
+    return isImplicitAnchor(style, renderer);
 }
 
-bool AnchorPositionEvaluator::isImplicitAnchor(const Style::ComputedStyle& style)
+bool AnchorPositionEvaluator::isImplicitAnchor(const Style::ComputedStyle& style, const RenderElement& renderer)
 {
     // The invoker is an implicit anchor for the popover.
     // https://drafts.csswg.org/css-anchor-position-1/#implicit
@@ -1747,7 +1758,7 @@ bool AnchorPositionEvaluator::isImplicitAnchor(const Style::ComputedStyle& style
         if (pseudoElementStyle->positionAnchor().isName())
             return false;
 
-        return pseudoElementStyle->usesAnchorFunctions() || isLayoutTimeAnchorPositioned(*pseudoElementStyle);
+        return renderer.pseudoElementUsesAnchorFunctions(pseudoElementType) || isLayoutTimeAnchorPositioned(*pseudoElementStyle);
     };
     return isImplicitAnchorForPseudoElement(PseudoElementType::Before) || isImplicitAnchorForPseudoElement(PseudoElementType::After);
 }
@@ -1807,7 +1818,7 @@ HashMap<WeakStyleable, size_t> AnchorPositionEvaluator::recordLastSuccessfulPosi
         if (!styleable)
             continue;
 
-        if (auto usedPositionOptionIndex = positionTryBox->style().usedPositionOptionIndex())
+        if (auto usedPositionOptionIndex = protect(positionTryBox->document().styleScope())->usedPositionOptionIndexFor(*styleable))
             lastSuccessfulPositionOptionMap.add(*styleable, *usedPositionOptionIndex);
     }
 

@@ -27,6 +27,7 @@
 
 #include "MatchResult.h"
 #include "StyleComputedStyle.h"
+#include "StyleRelations.h"
 #include "Timer.h"
 #include <wtf/CanMakeWeakPtr.h>
 #include <wtf/TZoneMalloc.h>
@@ -34,6 +35,7 @@
 
 namespace WebCore::Style {
 
+class BuilderState;
 class Resolver;
 
 class MatchedDeclarationsCache : public CanMakeWeakPtr<MatchedDeclarationsCache> {
@@ -43,12 +45,14 @@ public:
     ~MatchedDeclarationsCache();
 
     static bool isCacheable(const Element&, const Style::ComputedStyle&, const Style::ComputedStyle& parentStyle);
+    static bool isCacheable(const BuilderState&);
     static unsigned computeHash(const MatchResult&, const Style::CustomPropertyData& inheritedCustomProperties);
 
     struct Entry {
         RefPtr<const MatchResult> matchResult;
         std::unique_ptr<const Style::ComputedStyle> renderStyle;
         std::unique_ptr<const Style::ComputedStyle> parentRenderStyle;
+        OptionSet<ElementResolutionFlag> elementResolutionFlags;
 
         bool isUsableAfterHighPriorityProperties(const Style::ComputedStyle&) const;
     };
@@ -59,7 +63,7 @@ public:
     };
 
     std::optional<Result> find(unsigned hash, const MatchResult&, const Style::CustomPropertyData& inheritedCustomProperties, const Style::ComputedStyle&);
-    void add(const Style::ComputedStyle&, const Style::ComputedStyle& parentStyle,  unsigned hash, const MatchResult&);
+    void add(const Style::ComputedStyle&, const Style::ComputedStyle& parentStyle, unsigned hash, const MatchResult&, OptionSet<ElementResolutionFlag>);
     void remove(unsigned hash);
 
     // Every N additions to the matched declaration cache trigger a sweep where entries holding

@@ -41,10 +41,12 @@
 #include "RenderImage.h"
 #include "RenderTextFragment.h"
 #include "RenderTreeUpdater.h"
+#include "RenderTreeUpdaterElementState.h"
 #include "RenderView.h"
 #include "StyleComputedStyle+GettersInlines.h"
 #include "StyleComputedStyle+SettersInlines.h"
 #include "StyleTreeResolver.h"
+#include "Styleable.h"
 #include "WritingSuggestionData.h"
 #include <array>
 #include <wtf/StdLibExtras.h>
@@ -784,6 +786,8 @@ void RenderTreeUpdater::GeneratedContent::updateBackdropRenderer(RenderElement& 
         renderer.setPseudoElementRenderer(PseudoElementType::Backdrop, *newBackdropRenderer.get());
         m_updater.m_builder.attach(protect(renderer.view()), WTF::move(newBackdropRenderer));
     }
+    if (CheckedPtr backdropRenderer = renderer.pseudoElementRenderer(PseudoElementType::Backdrop).get())
+        ElementState::updateAnchorFunctionResolution({ *protect(renderer.element()), Style::PseudoElementIdentifier { PseudoElementType::Backdrop } }, *backdropRenderer);
 }
 
 bool RenderTreeUpdater::GeneratedContent::needsPseudoElement(const Style::ComputedStyle* style)

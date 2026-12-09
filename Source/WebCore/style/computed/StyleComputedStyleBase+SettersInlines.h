@@ -58,21 +58,6 @@ inline void ComputedStyleBase::NonInheritedFlags::setHasPseudoStyles(EnumSet<Pse
 
 // MARK: - Non-property setters
 
-inline void ComputedStyleBase::setUsesViewportUnits()
-{
-    m_nonInheritedFlags.usesViewportUnits = true;
-}
-
-inline void ComputedStyleBase::setIsContainerDependent()
-{
-    m_nonInheritedFlags.isContainerDependent = true;
-}
-
-inline void ComputedStyleBase::setUsesTreeCountingFunctions()
-{
-    m_nonInheritedFlags.useTreeCountingFunctions = true;
-}
-
 inline void ComputedStyleBase::setColorForHighlight(Color&& colorForHighlight)
 {
     if (m_inheritedRareData->colorForHighlight != colorForHighlight)
@@ -89,29 +74,9 @@ inline void ComputedStyleBase::setIsLink(bool isLink)
     m_nonInheritedFlags.isLink = isLink;
 }
 
-inline void ComputedStyleBase::setFirstChildState()
-{
-    m_nonInheritedFlags.firstChildState = true;
-}
-
-inline void ComputedStyleBase::setLastChildState()
-{
-    m_nonInheritedFlags.lastChildState = true;
-}
-
-inline void ComputedStyleBase::setHasExplicitlyInheritedProperties()
-{
-    m_nonInheritedFlags.hasExplicitlyInheritedProperties = true;
-}
-
 inline void ComputedStyleBase::setHasAuthorHighlightColors()
 {
     m_nonInheritedFlags.hasAuthorHighlightColors = true;
-}
-
-inline void ComputedStyleBase::setDisallowsFastPathInheritance()
-{
-    m_nonInheritedFlags.disallowsFastPathInheritance = true;
 }
 
 inline void ComputedStyleBase::setEffectiveInert(bool effectiveInert)
@@ -148,29 +113,9 @@ inline void ComputedStyleBase::setEventListenerRegionTypes(OptionSet<EventListen
     SET(m_inheritedRareData, eventListenerRegionTypes, eventListenerTypes);
 }
 
-inline void ComputedStyleBase::setHasAttrContent()
-{
-    SET_NESTED(m_nonInheritedData, miscData, hasAttrContent, true);
-}
-
-inline void ComputedStyleBase::setHasDisplayAffectedByAnimations()
-{
-    SET_NESTED(m_nonInheritedData, miscData, hasDisplayAffectedByAnimations, true);
-}
-
 inline void ComputedStyleBase::setTransformStyleForcedToFlat(bool b)
 {
     SET_NESTED(m_nonInheritedData, rareData, transformStyleForcedToFlat, static_cast<unsigned>(b));
-}
-
-inline void ComputedStyleBase::setUsesAnchorFunctions()
-{
-    SET_NESTED(m_nonInheritedData, rareData, usesAnchorFunctions, true);
-}
-
-inline void ComputedStyleBase::setAnchorFunctionScrollCompensatedAxes(EnumSet<BoxAxis> axes)
-{
-    SET_NESTED(m_nonInheritedData, rareData, anchorFunctionScrollCompensatedAxes, axes.toRaw());
 }
 
 inline void ComputedStyleBase::setIsPopoverInvoker()
@@ -211,11 +156,6 @@ inline void ComputedStyleBase::setInsideSubmitButton(bool value)
 inline void ComputedStyleBase::setInBaseAppearanceSubtree(bool value)
 {
     SET(m_inheritedRareData, inBaseAppearanceSubtree, value);
-}
-
-inline void ComputedStyleBase::setUsedPositionOptionIndex(std::optional<size_t> index)
-{
-    SET_NESTED(m_nonInheritedData, rareData, usedPositionOptionIndex, index);
 }
 
 inline void ComputedStyleBase::setOverrideBlendMode(std::optional<BlendMode> mode)

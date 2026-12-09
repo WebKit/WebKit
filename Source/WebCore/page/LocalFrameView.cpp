@@ -1838,7 +1838,7 @@ bool LocalFrameView::hasAnchorPositionedViewportConstrainedObjects() const
         if (!m_viewportConstrainedObjects)
             return false;
         for (CheckedRef renderer : *m_viewportConstrainedObjects) {
-            if (Style::AnchorPositionEvaluator::isAnchorPositioned(renderer->style()))
+            if (Style::AnchorPositionEvaluator::isAnchorPositioned(renderer.get()))
                 return true;
         }
         return false;
@@ -3743,7 +3743,7 @@ static void adjustForScrollByAnchor(const RenderLayerModelObject& renderer, Enum
     auto* renderBox = dynamicDowncast<RenderBox>(&renderer);
     ASSERT(renderBox);
 
-    if (!renderBox || !Style::AnchorPositionEvaluator::isAnchorPositioned(renderBox->style()))
+    if (!renderBox || !Style::AnchorPositionEvaluator::isAnchorPositioned(*renderBox))
         return;
     CheckedRef layoutContext = renderBox->layoutContext();
     auto adjuster = layoutContext->anchorScrollAdjusterFor(*renderBox);

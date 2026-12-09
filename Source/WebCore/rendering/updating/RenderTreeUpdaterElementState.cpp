@@ -42,6 +42,9 @@
 #include "RenderTableCol.h"
 #include "RenderTextControlMultiLine.h"
 #include "StyleComputedStyle+GettersInlines.h"
+#include "StyleDocumentScope.h"
+#include "StyleRelations.h"
+#include "Styleable.h"
 
 #if ENABLE(MATHML)
 #include "MathMLElement.h"
@@ -161,6 +164,24 @@ void RenderTreeUpdater::ElementState::updateProgress(const Element& element, Ren
 {
     if (RefPtr progressElement = dynamicDowncast<HTMLProgressElement>(element))
         progress.setPosition(progressElement->position());
+}
+
+void RenderTreeUpdater::ElementState::updateAnchorFunctionResolution(const Styleable& styleable, RenderElement& renderer)
+{
+    CheckedRef styleScope = styleable.element->document().styleScope();
+    if (!styleScope->hasAnchorFunctionResolutions()) {
+        renderer.setAnchorFunctionResolution({ }, { });
+        return;
+    }
+
+    EnumSet<PseudoElementType> pseudoElementsUsingAnchorFunctions;
+    if (!styleable.pseudoElementIdentifier) {
+        for (auto type : { PseudoElementType::Before, PseudoElementType::After }) {
+            if (styleScope->anchorFunctionResolutionFor({ styleable.element, Style::PseudoElementIdentifier { type } }).usesAnchorFunctions)
+                pseudoElementsUsingAnchorFunctions.add(type);
+        }
+    }
+    renderer.setAnchorFunctionResolution(styleScope->anchorFunctionResolutionFor(styleable), pseudoElementsUsingAnchorFunctions);
 }
 
 void RenderTreeUpdater::ElementState::updateTableCell(const Element& element, RenderTableCell& tableCell)

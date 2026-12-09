@@ -35,6 +35,7 @@
 #include "StyleComputedStyle.h"
 #include "StyleForVisitedLink.h"
 #include "StyleLocalPropertyRegistry.h"
+#include "StyleRelations.h"
 #include "StyleSubstitutionContext.h"
 #include "TextFlags.h"
 #include "TreeResolutionState.h"
@@ -195,14 +196,27 @@ public:
     NODELETE bool isCurrentPropertyInvalidAtComputedValueTime() const;
     NODELETE void setCurrentPropertyInvalidAtComputedValueTime();
 
-    NODELETE void setUsesViewportUnits();
-    NODELETE void setIsContainerDependent();
+    void setUsesViewportUnits() { m_elementResolutionFlags.add(ElementResolutionFlag::UsesViewportUnits); }
+    bool usesViewportUnits() const { return m_elementResolutionFlags.contains(ElementResolutionFlag::UsesViewportUnits); }
+    void setHasExplicitlyInheritedProperties() { m_elementResolutionFlags.add(ElementResolutionFlag::HasExplicitlyInheritedProperties); }
+    bool hasExplicitlyInheritedProperties() const { return m_elementResolutionFlags.contains(ElementResolutionFlag::HasExplicitlyInheritedProperties); }
+    void setDisallowsFastPathInheritance() { m_elementResolutionFlags.add(ElementResolutionFlag::DisallowsFastPathInheritance); }
+    OptionSet<ElementResolutionFlag> elementResolutionFlags() const { return m_elementResolutionFlags; }
+    void setDependsOnContainer() { m_dependsOnContainer = true; }
+    bool dependsOnContainer() const { return m_dependsOnContainer; }
+    void setUsesAttrFunction() { m_usesAttrFunction = true; }
+    bool usesAttrFunction() const { return m_usesAttrFunction; }
+
+    void setUsesAnchorFunctions() { m_anchorFunctionResolution.usesAnchorFunctions = true; }
+    void addAnchorFunctionScrollCompensatedAxis(BoxAxis axis) { m_anchorFunctionResolution.scrollCompensatedAxes.add(axis); }
+    const AnchorFunctionResolution& anchorFunctionResolution() const { return m_anchorFunctionResolution; }
 
     double lookupCSSRandomBaseValue(const CSSCalc::RandomCachingKey&, std::optional<CSS::Keyword::ElementScoped>) const;
 
     // Accessors for sibling information used by the sibling-count() and sibling-index() CSS functions.
     NODELETE unsigned siblingCount();
     NODELETE unsigned siblingIndex();
+    bool usesTreeCountingFunctions() const { return m_usesTreeCountingFunctions; }
 
     AnchorPositionedStates* anchorPositionedStates() LIFETIME_BOUND { return m_context.treeResolutionState ? &m_context.treeResolutionState->anchorPositionedStates : nullptr; }
     const std::optional<BuilderPositionTryFallback>& positionTryFallback() const LIFETIME_BOUND { return m_context.positionTryFallback; }
@@ -269,6 +283,7 @@ private:
     BuilderState(ComputedStyle&, BuilderContext&&);
 
     NODELETE void adjustStyleForInterCharacterRuby();
+    NODELETE void setUsesTreeCountingFunctions();
 
     void updateFont();
     void updateFontForTextSizeAdjust();
@@ -301,6 +316,11 @@ private:
     bool m_fontDirty { false };
     bool m_isBuildingKeyframeStyle { false };
     bool m_hasRevertRuleOrLayerInKeyframeStyle { false };
+    OptionSet<ElementResolutionFlag> m_elementResolutionFlags;
+    AnchorFunctionResolution m_anchorFunctionResolution;
+    bool m_usesTreeCountingFunctions { false };
+    bool m_dependsOnContainer { false };
+    bool m_usesAttrFunction { false };
     bool m_isResolvingContainerQueries { false };
 };
 

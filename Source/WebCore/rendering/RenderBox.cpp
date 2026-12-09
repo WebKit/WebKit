@@ -209,7 +209,7 @@ void RenderBox::willBeDestroyed()
             protect(view())->unregisterAnchor(*this);
         if (!style().positionTryFallbacks().isNone())
             protect(view())->unregisterPositionTryBox(*this);
-        if (Style::AnchorPositionEvaluator::isAnchorPositioned(style())) // Keep this in sync with styleDidChange().
+        if (Style::AnchorPositionEvaluator::isAnchorPositioned(*this)) // Keep this in sync with styleDidChange().
             protect(layoutContext())->unregisterAnchorScrollAdjusterFor(*this);
         if (hasPotentiallyScrollableOverflow()) // Keep this in sync with AnchorScrollAdjuster::addSnapshot() calls.
             protect(layoutContext())->removeScrollerFromAnchorScrollAdjusters(*this);
@@ -324,7 +324,8 @@ void RenderBox::styleWillChange(Style::Difference diff, const Style::ComputedSty
     else if (oldStyle && !oldStyle->positionTryFallbacks().isNone() && oldStyle->hasOutOfFlowPosition())
         view->unregisterPositionTryBox(*this);
 
-    if (oldStyle && Style::AnchorPositionEvaluator::isAnchorPositioned(newStyle) != Style::AnchorPositionEvaluator::isAnchorPositioned(*oldStyle))
+    // setAnchorFunctionResolution() handles changes in whether the box uses anchor functions.
+    if (oldStyle && Style::AnchorPositionEvaluator::isAnchorPositioned(newStyle, usesAnchorFunctions()) != Style::AnchorPositionEvaluator::isAnchorPositioned(*oldStyle, usesAnchorFunctions()))
         view->frameView().clearCachedHasAnchorPositionedViewportConstrainedObjects();
 
     RenderBoxModelObject::styleWillChange(diff, newStyle);
@@ -533,8 +534,8 @@ void RenderBox::styleDidChange(Style::Difference diff, const Style::ComputedStyl
             containingBlock->setNeedsLayoutAndInvalidateContentLogicalWidths();
         }
     }
-    if (oldStyle && Style::AnchorPositionEvaluator::isAnchorPositioned(*oldStyle)
-        && !Style::AnchorPositionEvaluator::isAnchorPositioned(style())) {
+    if (oldStyle && Style::AnchorPositionEvaluator::isAnchorPositioned(*oldStyle, usesAnchorFunctions())
+        && !Style::AnchorPositionEvaluator::isAnchorPositioned(*this)) {
         // Only out-of-flow code manages these, so if we're changing we need to clear them.
         // Keep this in sync with willBeDestroyed().
         protect(layoutContext())->unregisterAnchorScrollAdjusterFor(*this);

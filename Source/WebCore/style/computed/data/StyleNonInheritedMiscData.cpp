@@ -95,8 +95,6 @@ NonInheritedMiscData::NonInheritedMiscData(const NonInheritedMiscData& o)
     , objectViewBox(o.objectViewBox)
     , order(o.order)
     , textOverflow(o.textOverflow)
-    , hasAttrContent(o.hasAttrContent)
-    , hasDisplayAffectedByAnimations(o.hasDisplayAffectedByAnimations)
 #if ENABLE(DARK_MODE_CSS)
     , hasExplicitlySetColorScheme(o.hasExplicitlySetColorScheme)
 #endif
@@ -146,8 +144,6 @@ bool NonInheritedMiscData::operator==(const NonInheritedMiscData& o) const
         && objectViewBox == o.objectViewBox
         && order == o.order
         && textOverflow == o.textOverflow
-        && hasAttrContent == o.hasAttrContent
-        && hasDisplayAffectedByAnimations == o.hasDisplayAffectedByAnimations
 #if ENABLE(DARK_MODE_CSS)
         && hasExplicitlySetColorScheme == o.hasExplicitlySetColorScheme
 #endif
@@ -202,9 +198,6 @@ void NonInheritedMiscData::dumpDifferences(TextStream& ts, const NonInheritedMis
     LOG_IF_DIFFERENT(objectViewBox);
     LOG_IF_DIFFERENT(order);
     LOG_IF_DIFFERENT(textOverflow);
-
-    LOG_IF_DIFFERENT_WITH_CAST(bool, hasAttrContent);
-    LOG_IF_DIFFERENT_WITH_CAST(bool, hasDisplayAffectedByAnimations);
 
 #if ENABLE(DARK_MODE_CSS)
     LOG_IF_DIFFERENT_WITH_CAST(bool, hasExplicitlySetColorScheme);

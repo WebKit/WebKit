@@ -20,8 +20,10 @@
 
 #pragma once
 
+#include <WebCore/BoxSides.h>
 #include <WebCore/RectEdges.h>
 #include <WebCore/StyleScope.h>
+#include <wtf/EnumSet.h>
 
 namespace WebCore {
 
@@ -30,6 +32,7 @@ class StyleRuleKeyframes;
 namespace Style {
 
 class EnvironmentVariables;
+struct AnchorFunctionResolution;
 
 // Style scope for the document tree. Owns the document-level state that is shared
 // by all the tree scopes (the document scope and its descendant shadow tree scopes).
@@ -104,6 +107,14 @@ public:
     void setLastSuccessfulPositionOptionIndexMap(HashMap<WeakStyleable, size_t>&&);
     void forgetLastSuccessfulPositionOptionIndex(const Styleable&);
 
+    // Index into position-try-fallbacks of the styleable's current option; nullopt for its original style.
+    std::optional<size_t> usedPositionOptionIndexFor(const Styleable&) const;
+    void setUsedPositionOptionIndex(const Styleable&, std::optional<size_t>);
+
+    AnchorFunctionResolution anchorFunctionResolutionFor(const Styleable&) const;
+    bool hasAnchorFunctionResolutions() const { return !m_styleablesUsingAnchorFunctions.isEmpty() || !m_anchorFunctionScrollCompensatedAxes.isEmpty(); }
+    void setAnchorFunctionResolution(const Styleable&, const AnchorFunctionResolution&);
+
 private:
     void createDocumentResolver();
 
@@ -136,6 +147,9 @@ private:
     // Stores the last successful position option for each anchor-positioned element.
     // This is recorded when ResizeObserver events are delivered, at Document::updateResizeObservations
     HashMap<WeakStyleable, size_t> m_lastSuccessfulPositionOptionIndexes;
+    HashMap<WeakStyleable, size_t> m_usedPositionOptionIndexes;
+    HashSet<WeakStyleable> m_styleablesUsingAnchorFunctions;
+    HashMap<WeakStyleable, EnumSet<BoxAxis>> m_anchorFunctionScrollCompensatedAxes;
 
     std::unique_ptr<MatchResultCache> m_matchResultCache;
 

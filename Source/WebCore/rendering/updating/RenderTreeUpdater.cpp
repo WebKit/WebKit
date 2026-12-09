@@ -463,7 +463,7 @@ void RenderTreeUpdater::updateElementRenderer(Element& element, const Style::Ele
 
         // display:none cancels animations.
         auto teardownType = [&]() {
-            if (!elementUpdate.style->hasDisplayAffectedByAnimations() && elementUpdate.style->display() == Style::DisplayType::None)
+            if (!Styleable::fromElement(element).hasDisplayAffectedByAnimations() && elementUpdate.style->display() == Style::DisplayType::None)
                 return TeardownType::RendererUpdateCancelingAnimations;
             return TeardownType::RendererUpdate;
         }();
@@ -522,6 +522,8 @@ void RenderTreeUpdater::updateElementRenderer(Element& element, const Style::Ele
         if (element.hasCustomStyleResolveCallbacks())
             element.willAttachRenderers();
         createRenderer(element, WTF::move(elementUpdateStyle));
+        if (CheckedPtr renderer = element.renderer())
+            ElementState::updateAnchorFunctionResolution(Styleable::fromElement(element), *renderer);
 
         renderingParent().didCreateOrDestroyChildRenderer = true;
         return;
@@ -531,15 +533,12 @@ void RenderTreeUpdater::updateElementRenderer(Element& element, const Style::Ele
         return;
     CheckedRef renderer = *element.renderer();
 
-    if (elementUpdate.recompositeLayer) {
+    if (elementUpdate.recompositeLayer)
         updateRendererStyle(renderer, WTF::move(elementUpdateStyle), Style::DifferenceResult::RecompositeLayer);
-        return;
-    }
+    else if (elementUpdate.changes)
+        updateRendererStyle(renderer, WTF::move(elementUpdateStyle), Style::DifferenceResult::Equal);
 
-    if (!elementUpdate.changes)
-        return;
-
-    updateRendererStyle(renderer, WTF::move(elementUpdateStyle), Style::DifferenceResult::Equal);
+    ElementState::updateAnchorFunctionResolution(Styleable::fromElement(element), renderer);
 }
 
 void RenderTreeUpdater::createRenderer(Element& element, UniqueRef<Style::ComputedStyle>&& style)

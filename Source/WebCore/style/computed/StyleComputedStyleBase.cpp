@@ -466,21 +466,14 @@ void ComputedStyleBase::NonInheritedFlags::dumpDifferences(TextStream& ts, const
     LOG_IF_DIFFERENT_WITH_CAST(Float, floating);
     LOG_IF_DIFFERENT_WITH_CAST(BoxSizing, boxSizing);
 
-    LOG_IF_DIFFERENT(usesViewportUnits);
-    LOG_IF_DIFFERENT(isContainerDependent);
-    LOG_IF_DIFFERENT(useTreeCountingFunctions);
 
     LOG_IF_DIFFERENT_WITH_FROM_RAW(TextDecorationLine, textDecorationLine);
 
-    LOG_IF_DIFFERENT(hasExplicitlyInheritedProperties);
     LOG_IF_DIFFERENT(hasAuthorHighlightColors);
-    LOG_IF_DIFFERENT(disallowsFastPathInheritance);
     LOG_IF_DIFFERENT(hasZeroEffectiveBorderWidths);
     LOG_IF_DIFFERENT(hasZeroPadding);
     LOG_IF_DIFFERENT_WITH_CAST(BorderRadiusPercentageBasis, borderRadiusPercentageBasis);
 
-    LOG_IF_DIFFERENT(firstChildState);
-    LOG_IF_DIFFERENT(lastChildState);
     LOG_IF_DIFFERENT(isLink);
 
     LOG_IF_DIFFERENT_WITH_CAST(PseudoId, pseudoElementType);

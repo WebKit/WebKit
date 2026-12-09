@@ -98,7 +98,8 @@ inline UnadjustedStyle copy(const UnadjustedStyle& other)
     return {
         .style = ComputedStyle::clonePtr(protect(*other.style)),
         .relations = { },
-        .matchResult = other.matchResult
+        .matchResult = other.matchResult,
+        .anchorFunctionResolution = other.anchorFunctionResolution
     };
 }
 
@@ -217,13 +218,16 @@ const std::optional<CachedMatchResult> MatchResultCache::resultWithCurrentDeclar
     return CachedMatchResult {
         .unadjustedStyle = copy(entry->unadjustedStyle),
         .changedProperties = WTF::move(changedProperties),
-        .styleToUpdate = *entry->unadjustedStyle.style
     };
 }
 
-void MatchResultCache::update(CachedMatchResult& result, const Style::ComputedStyle& style)
+void MatchResultCache::update(const Element& element, const UnadjustedStyle& unadjustedStyle)
 {
-    protect(result.styleToUpdate)->cloneFrom(style);
+    CheckedPtr entry = m_entries.get(element);
+    if (!entry)
+        return;
+    protect(*entry->unadjustedStyle.style)->cloneFrom(*unadjustedStyle.style);
+    entry->unadjustedStyle.anchorFunctionResolution = unadjustedStyle.anchorFunctionResolution;
 }
 
 void MatchResultCache::updateForFastPathInherit(const Element& element, const Style::ComputedStyle& parentStyle)

@@ -708,7 +708,10 @@ protected:
         DirectChildNeedsStyleResolution = 1 << 25,
         IsInSelectOrDataListSubtree = 1 << 26, // Only used on Element.
         KeepsCustomElementRegistryNull = 1 << 27, // Only used on Element.
-        // 4 bits free.
+        StyleUsesViewportUnits = 1 << 28, // Only used on Element.
+        StyleHasExplicitlyInheritedProperties = 1 << 29, // Only used on Element.
+        StyleDisallowsFastPathInheritance = 1 << 30, // Only used on Element.
+        // 1 bit free.
     };
 
     enum class TabIndexState : uint8_t {

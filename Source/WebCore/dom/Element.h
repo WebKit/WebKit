@@ -737,6 +737,8 @@ public:
     void setLastStyleChangeEventStyle(const std::optional<Style::PseudoElementIdentifier>&, std::unique_ptr<const Style::ComputedStyle>&&);
     NODELETE bool hasPropertiesOverridenAfterAnimation(const std::optional<Style::PseudoElementIdentifier>&) const;
     void setHasPropertiesOverridenAfterAnimation(const std::optional<Style::PseudoElementIdentifier>&, bool);
+    NODELETE bool hasDisplayAffectedByAnimations(const std::optional<Style::PseudoElementIdentifier>&) const;
+    void setHasDisplayAffectedByAnimations(const std::optional<Style::PseudoElementIdentifier>&, bool);
 
     void cssAnimationsDidUpdate(const std::optional<Style::PseudoElementIdentifier>&);
     void keyframesRuleDidChange(const std::optional<Style::PseudoElementIdentifier>&);
@@ -836,6 +838,7 @@ public:
     void clearAfterPseudoElement();
     void resetComputedStyle();
     NODELETE void resetStyleRelations();
+    void clearStyleResolutionFlags();
     void resetChildStyleRelations();
     void resetAllDescendantStyleRelations();
     void resetHasSiblingFlags();
@@ -881,6 +884,13 @@ public:
 
     NODELETE bool needsUpdateQueryContainerDependentStyle() const;
     NODELETE void clearNeedsUpdateQueryContainerDependentStyle();
+
+    bool styleUsesViewportUnits() const { return hasStateFlag(StateFlag::StyleUsesViewportUnits); }
+    void setStyleUsesViewportUnits() const { setStateFlag(StateFlag::StyleUsesViewportUnits); }
+    bool styleHasExplicitlyInheritedProperties() const { return hasStateFlag(StateFlag::StyleHasExplicitlyInheritedProperties); }
+    void setStyleHasExplicitlyInheritedProperties() const { setStateFlag(StateFlag::StyleHasExplicitlyInheritedProperties); }
+    bool styleDisallowsFastPathInheritance() const { return hasStateFlag(StateFlag::StyleDisallowsFastPathInheritance); }
+    void setStyleDisallowsFastPathInheritance() const { setStateFlag(StateFlag::StyleDisallowsFastPathInheritance); }
 
     void invalidateEventListenerRegions();
 

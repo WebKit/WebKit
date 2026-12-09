@@ -1032,8 +1032,11 @@ void RenderView::unregisterPositionTryBox(const RenderBox& box)
     // Explicitly forget the last successful position option here, so if the box
     // ever comes back (i.e display: none to non-none), we don't accidentally reuse
     // the last successful position option.
-    if (auto styleable = Styleable::fromRenderer(box))
-        protect(document().styleScope())->forgetLastSuccessfulPositionOptionIndex(*styleable);
+    if (auto styleable = Styleable::fromRenderer(box)) {
+        CheckedRef styleScope = document().styleScope();
+        styleScope->forgetLastSuccessfulPositionOptionIndex(*styleable);
+        styleScope->setUsedPositionOptionIndex(*styleable, std::nullopt);
+    }
 }
 
 void RenderView::addCounterNeedingUpdate(RenderCounter& renderer)

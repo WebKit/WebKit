@@ -106,7 +106,6 @@ NonInheritedRareData::NonInheritedRareData()
     , positionAnchor(ComputedStyle::initialPositionAnchor())
     , positionArea(ComputedStyle::initialPositionArea())
     , positionTryFallbacks(ComputedStyle::initialPositionTryFallbacks())
-    , usedPositionOptionIndex()
     , overrideBlendMode()
     , blockStepSize(ComputedStyle::initialBlockStepSize())
     , blockStepAlign(static_cast<unsigned>(ComputedStyle::initialBlockStepAlign()))
@@ -151,8 +150,6 @@ NonInheritedRareData::NonInheritedRareData()
     , displayVisibility(static_cast<unsigned>(ComputedStyle::initialDisplayVisibility()))
     , positionTryOrder(static_cast<unsigned>(ComputedStyle::initialPositionTryOrder()))
     , positionVisibility(ComputedStyle::initialPositionVisibility().toRaw())
-    , usesAnchorFunctions(false)
-    , anchorFunctionScrollCompensatedAxes(0)
     , isPopoverInvoker(false)
     , scrollAxisLock(static_cast<unsigned>(ComputedStyle::initialScrollAxisLock()))
 {
@@ -230,7 +227,6 @@ inline NonInheritedRareData::NonInheritedRareData(const NonInheritedRareData& o)
     , positionAnchor(o.positionAnchor)
     , positionArea(o.positionArea)
     , positionTryFallbacks(o.positionTryFallbacks)
-    , usedPositionOptionIndex(o.usedPositionOptionIndex)
     , overrideBlendMode(o.overrideBlendMode)
     , blockStepSize(o.blockStepSize)
     , blockStepAlign(o.blockStepAlign)
@@ -275,8 +271,6 @@ inline NonInheritedRareData::NonInheritedRareData(const NonInheritedRareData& o)
     , displayVisibility(o.displayVisibility)
     , positionTryOrder(o.positionTryOrder)
     , positionVisibility(o.positionVisibility)
-    , usesAnchorFunctions(o.usesAnchorFunctions)
-    , anchorFunctionScrollCompensatedAxes(o.anchorFunctionScrollCompensatedAxes)
     , isPopoverInvoker(o.isPopoverInvoker)
     , scrollAxisLock(o.scrollAxisLock)
 {
@@ -361,7 +355,6 @@ bool NonInheritedRareData::operator==(const NonInheritedRareData& o) const
         && positionAnchor == o.positionAnchor
         && positionArea == o.positionArea
         && positionTryFallbacks == o.positionTryFallbacks
-        && usedPositionOptionIndex == o.usedPositionOptionIndex
         && overrideBlendMode == o.overrideBlendMode
         && blockStepSize == o.blockStepSize
         && blockStepAlign == o.blockStepAlign
@@ -406,8 +399,6 @@ bool NonInheritedRareData::operator==(const NonInheritedRareData& o) const
         && displayVisibility == o.displayVisibility
         && positionTryOrder == o.positionTryOrder
         && positionVisibility == o.positionVisibility
-        && usesAnchorFunctions == o.usesAnchorFunctions
-        && anchorFunctionScrollCompensatedAxes == o.anchorFunctionScrollCompensatedAxes
         && isPopoverInvoker == o.isPopoverInvoker
         && scrollAxisLock == o.scrollAxisLock;
 }
@@ -519,7 +510,6 @@ void NonInheritedRareData::dumpDifferences(TextStream& ts, const NonInheritedRar
     LOG_IF_DIFFERENT(positionAnchor);
     LOG_IF_DIFFERENT(positionArea);
     LOG_IF_DIFFERENT(positionTryFallbacks);
-    LOG_IF_DIFFERENT(usedPositionOptionIndex);
 
     LOG_IF_DIFFERENT(overrideBlendMode);
 
@@ -581,8 +571,6 @@ void NonInheritedRareData::dumpDifferences(TextStream& ts, const NonInheritedRar
 
     LOG_IF_DIFFERENT_WITH_CAST(PositionTryOrder, positionTryOrder);
     LOG_IF_DIFFERENT(positionVisibility);
-    LOG_IF_DIFFERENT_WITH_CAST(bool, usesAnchorFunctions);
-    LOG_IF_DIFFERENT_WITH_CAST(bool, anchorFunctionScrollCompensatedAxes);
     LOG_IF_DIFFERENT_WITH_CAST(bool, isPopoverInvoker);
 
     LOG_IF_DIFFERENT_WITH_CAST(ScrollAxisLock, scrollAxisLock);

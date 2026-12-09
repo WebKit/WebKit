@@ -481,15 +481,6 @@ public:
     bool deletionHasBegun() const { return m_deletionHasBegun; }
 #endif
 
-    inline bool usesViewportUnits() const;
-    inline void setUsesViewportUnits();
-
-    inline bool isContainerDependent() const;
-    inline void setIsContainerDependent();
-
-    inline bool useTreeCountingFunctions() const;
-    inline void setUsesTreeCountingFunctions();
-
     inline InsideLink insideLink() const;
     inline void setInsideLink(InsideLink);
 
@@ -502,29 +493,8 @@ public:
     inline bool isLink() const;
     inline void setIsLink(bool);
 
-    inline bool firstChildState() const;
-    inline void setFirstChildState();
-
-    inline bool lastChildState() const;
-    inline void setLastChildState();
-
-    inline bool hasExplicitlyInheritedProperties() const;
-    inline void setHasExplicitlyInheritedProperties();
-
-    inline bool disallowsFastPathInheritance() const;
-    inline void setDisallowsFastPathInheritance();
-
-    inline bool hasDisplayAffectedByAnimations() const;
-    inline void setHasDisplayAffectedByAnimations();
-
     inline bool transformStyleForcedToFlat() const;
     inline void setTransformStyleForcedToFlat(bool);
-
-    inline void setUsesAnchorFunctions();
-    inline bool usesAnchorFunctions() const;
-
-    inline void setAnchorFunctionScrollCompensatedAxes(EnumSet<BoxAxis>);
-    inline EnumSet<BoxAxis> anchorFunctionScrollCompensatedAxes() const;
 
     inline void setIsPopoverInvoker();
     inline bool isPopoverInvoker() const;
@@ -557,12 +527,6 @@ public:
 
     inline bool autoRevealsWhenFound() const;
     inline void setAutoRevealsWhenFound();
-
-    inline bool hasAttrContent() const;
-    inline void setHasAttrContent();
-
-    inline std::optional<size_t> usedPositionOptionIndex() const;
-    inline void setUsedPositionOptionIndex(std::optional<size_t>);
 
     inline void setOverrideBlendMode(std::optional<BlendMode>);
 
@@ -823,19 +787,12 @@ public:
         PREFERRED_TYPE(UnicodeBidi) unsigned unicodeBidi : 3;
         unsigned textDecorationLine : TextDecorationLineBits; // Text decorations defined *only* by this element. PREFERRED_TYPE elided to avoid header inclusion.
 
-        PREFERRED_TYPE(bool) unsigned usesViewportUnits : 1;
-        PREFERRED_TYPE(bool) unsigned isContainerDependent : 1;
-        PREFERRED_TYPE(bool) unsigned useTreeCountingFunctions : 1;
-        PREFERRED_TYPE(bool) unsigned hasExplicitlyInheritedProperties : 1; // Explicitly inherits a non-inherited property.
         PREFERRED_TYPE(bool) unsigned hasAuthorHighlightColors : 1; // Highlight pseudo-element color or background-color comes from the author origin.
-        PREFERRED_TYPE(bool) unsigned disallowsFastPathInheritance : 1;
         PREFERRED_TYPE(bool) unsigned hasZeroEffectiveBorderWidths : 1; // Maintained by the border setters.
         PREFERRED_TYPE(bool) unsigned hasZeroPadding : 1; // Maintained by the padding setters.
         PREFERRED_TYPE(BorderRadiusPercentageBasis) unsigned borderRadiusPercentageBasis : 1;
 
         // Non-property related state bits. These do not get copied by copyNonInheritedFrom().
-        PREFERRED_TYPE(bool) unsigned firstChildState : 1;
-        PREFERRED_TYPE(bool) unsigned lastChildState : 1;
         PREFERRED_TYPE(bool) unsigned isLink : 1;
         PREFERRED_TYPE(PseudoElementType) unsigned pseudoElementType : PseudoElementTypeBits;
         unsigned pseudoBits : PublicPseudoIDBits;

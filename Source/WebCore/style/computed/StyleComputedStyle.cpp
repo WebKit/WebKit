@@ -194,8 +194,6 @@ void ComputedStyle::inheritUnicodeBidiFrom(const ComputedStyle& inheritParent)
 
 void ComputedStyle::fastPathInheritFrom(const ComputedStyle& inheritParent)
 {
-    ASSERT(!disallowsFastPathInheritance());
-
     // FIXME: Use this mechanism for other properties too, like variables.
     m_inheritedFlags.visibility = inheritParent.m_inheritedFlags.visibility;
     m_inheritedFlags.hasExplicitlySetColor = inheritParent.m_inheritedFlags.hasExplicitlySetColor;

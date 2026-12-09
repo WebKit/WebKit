@@ -519,4 +519,38 @@ void DocumentScope::forgetLastSuccessfulPositionOptionIndex(const Styleable& sty
     m_lastSuccessfulPositionOptionIndexes.remove(styleable);
 }
 
+std::optional<size_t> DocumentScope::usedPositionOptionIndexFor(const Styleable& styleable) const
+{
+    return m_usedPositionOptionIndexes.getOptional(styleable);
+}
+
+void DocumentScope::setUsedPositionOptionIndex(const Styleable& styleable, std::optional<size_t> index)
+{
+    if (index)
+        m_usedPositionOptionIndexes.set(styleable, *index);
+    else
+        m_usedPositionOptionIndexes.remove(styleable);
+}
+
+AnchorFunctionResolution DocumentScope::anchorFunctionResolutionFor(const Styleable& styleable) const
+{
+    return {
+        .usesAnchorFunctions = m_styleablesUsingAnchorFunctions.contains(styleable),
+        .scrollCompensatedAxes = m_anchorFunctionScrollCompensatedAxes.get(styleable)
+    };
+}
+
+void DocumentScope::setAnchorFunctionResolution(const Styleable& styleable, const AnchorFunctionResolution& resolution)
+{
+    if (resolution.usesAnchorFunctions)
+        m_styleablesUsingAnchorFunctions.add(styleable);
+    else
+        m_styleablesUsingAnchorFunctions.remove(styleable);
+
+    if (resolution.scrollCompensatedAxes.isEmpty())
+        m_anchorFunctionScrollCompensatedAxes.remove(styleable);
+    else
+        m_anchorFunctionScrollCompensatedAxes.set(styleable, resolution.scrollCompensatedAxes);
+}
+
 }
