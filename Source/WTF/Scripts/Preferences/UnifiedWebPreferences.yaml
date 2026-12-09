@@ -5109,9 +5109,7 @@ PhoneNumberPossessionEnabled:
   humanReadableName: "Phone Number Possession credentials"
   humanReadableDescription: "Enable requesting phone number possession credentials with navigator.credentials.get()"
   condition: ENABLE(PHONE_NUMBER_POSSESSION)
-  defaultValue:
-    default: false
-    WebKit: WebKit::defaultPhoneNumberPossessionEnabled()
+  defaultValue: false
   sharedPreferenceForWebProcess: true
   disableInLockdownMode: true
   richJavaScript: true

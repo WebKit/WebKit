@@ -102,8 +102,6 @@ public:
     NODELETE void startBatchingUpdates();
     void endBatchingUpdates();
 
-    void removeOverriddenDefaultValueForKey(const String&);
-
     NODELETE static void setDefaultSiteIsolationEnabledOverrideForTesting(bool);
     NODELETE static std::optional<bool> defaultSiteIsolationEnabledOverrideForTesting();
 
