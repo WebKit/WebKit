@@ -6,6 +6,7 @@
 
 #include <atomic>
 #include <cctype>
+#include <limits>
 #include <map>
 
 #include "common/system_utils.h"
@@ -1672,7 +1673,18 @@ void GenMetalTraverser::emitSingleConstant(const TConstantUnion *const constUnio
 
         case TBasicType::EbtInt:
         {
-            mOut << constUnion->getIConst();
+            const int value = constUnion->getIConst();
+            if (value == std::numeric_limits<int>::min())
+            {
+                // MSL follows the C++ integer literal rules: the minus sign is a unary operator,
+                // and the literal 2147483648 does not fit in int, so -2147483648 is a long.
+                // (-2147483647 - 1) is an int.
+                mOut << "(-2147483647 - 1)";
+            }
+            else
+            {
+                mOut << value;
+            }
         }
         break;
 
