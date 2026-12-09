@@ -104,10 +104,6 @@ bool Highlight::addToSetLike(AbstractRange& range)
         m_highlightRanges.append(HighlightRange::create(range));
         return true;
     }
-    // Move to last since SetLike is an ordered set.
-    Ref highlightRangeToMove = WTF::move(borrow(m_highlightRanges)[index]);
-    m_highlightRanges.append(WTF::move(highlightRangeToMove));
-    m_highlightRanges.removeAt(index);
     return false;
 }
 

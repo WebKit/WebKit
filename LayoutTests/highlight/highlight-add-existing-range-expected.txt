@@ -1,0 +1,7 @@
+Adding a range a Highlight already contains should not crash.
+one range: size 1, unchanged entry true
+three ranges: initial order 0,1,2
+three ranges: after adding range 0 again, order 0,1,2
+three ranges: after adding range 2 again, order 0,1,2
+three ranges: size 3
+highlightsFromPoint: iterated order 0,1, hit-tested order 0,1

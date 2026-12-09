@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html>
+<body>
+<div id="target">Adding a range a Highlight already contains should not crash.</div>
+<pre id="log"></pre>
+<script>
+if (window.testRunner)
+    testRunner.dumpAsText();
+
+const log = [];
+
+// A Highlight constructed with a single range has a backing store of capacity one, so re-adding
+// that same range makes the set-like reorder and grow at once. This used to leave a moved-from
+// entry in the backing store while it was being copied into the larger one.
+{
+    const range = document.createRange();
+    range.selectNodeContents(document.getElementById("target"));
+    const highlight = new Highlight(range);
+    highlight.add(range);
+    log.push(`one range: size ${highlight.size}, unchanged entry ${[...highlight][0] === range}`);
+}
+
+// The same reorder with more than one entry, which also has to grow the backing store. Re-adding
+// a range already in the set leaves the set-like itself untouched: same size, same entries, and
+// the insertion order a set-like exposes to script does not change.
+{
+    const node = document.getElementById("target").firstChild;
+    const ranges = [0, 1, 2].map(offset => {
+        const range = document.createRange();
+        range.setStart(node, offset);
+        range.setEnd(node, offset + 1);
+        return range;
+    });
+    const highlight = new Highlight(...ranges);
+    const order = () => [...highlight].map(range => ranges.indexOf(range)).join(",");
+    log.push(`three ranges: initial order ${order()}`);
+    highlight.add(ranges[0]);
+    log.push(`three ranges: after adding range 0 again, order ${order()}`);
+    highlight.add(ranges[2]);
+    log.push(`three ranges: after adding range 2 again, order ${order()}`);
+    log.push(`three ranges: size ${highlight.size}`);
+}
+
+// Re-adding a range keeps its position, as Set.prototype.add() does. Check iteration and also
+// highlightsFromPoint(), which reads the ranges in the order the Highlight keeps them internally.
+{
+    const node = document.getElementById("target").firstChild;
+    const ranges = [0, 1].map(() => {
+        const range = document.createRange();
+        range.setStart(node, 0);
+        range.setEnd(node, 6);
+        return range;
+    });
+    const highlight = new Highlight(...ranges);
+    CSS.highlights.set("re-added", highlight);
+    highlight.add(ranges[0]);
+    const rect = ranges[0].getClientRects()[0];
+    const hits = CSS.highlights.highlightsFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+    const iterated = [...highlight].map(range => ranges.indexOf(range)).join(",");
+    const hitTested = hits.length ? hits[0].ranges.map(range => ranges.indexOf(range)).join(",") : "none";
+    log.push(`highlightsFromPoint: iterated order ${iterated}, hit-tested order ${hitTested}`);
+    CSS.highlights.delete("re-added");
+}
+
+document.getElementById("log").textContent = log.join("\n");
+</script>
+</body>
+</html>
