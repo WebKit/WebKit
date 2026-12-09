@@ -2481,9 +2481,20 @@ angle::Result TextureMtl::convertAndSetPerSliceSubImage(const gl::Context *conte
         uint32_t offset = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(pixels));
 
         BufferMtl *unpackBufferMtl = mtl::GetImpl(unpackBuffer);
+        // The texels of an sRGB texture hold sRGB encoded values (OpenGL ES 3.0 section 3.8.16).
+        // The draw renders into the linear view of such a texture, so that the values of the data
+        // are stored as they are, and reads the data with the linear format of its layout, so that
+        // data described with an sRGB format isn't decoded either.
+        const bool drawsIntoLinearView = imageFormat.actualAngleFormat().isSRGB;
+        const angle::Format &drawnPixelsFormat =
+            drawsIntoLinearView && pixelsAngleFormat.isSRGB
+                ? angle::Format::Get(ConvertToLinear(pixelsAngleFormat.id))
+                : pixelsAngleFormat;
         if (!imageFormat.getCaps().isRenderable() || imageFormat.hasDepthOrStencilBits() ||
             imageFormat.intendedAngleFormat().isBlock ||
-            !contextMtl->getDisplay()->getUtils().isPixelsUnpackSupported(pixelsAngleFormat))
+            (drawsIntoLinearView && mtl::Texture::LinearColorViewFormat(imageFormat.metalFormat) ==
+                                        MTLPixelFormatInvalid) ||
+            !contextMtl->getDisplay()->getUtils().isPixelsUnpackSupported(drawnPixelsFormat))
         {
             // Unsupported format, use CPU path.
             const uint8_t *clientData =
@@ -2495,12 +2506,14 @@ angle::Result TextureMtl::convertAndSetPerSliceSubImage(const gl::Context *conte
         else
         {
             // Use shaders
+            const mtl::TextureRef drawnTexture =
+                drawsIntoLinearView ? imageDef.image->getLinearColorView() : imageDef.image;
             mtl::CopyPixelsFromBufferParams params;
             params.buffer            = unpackBufferMtl->getCurrentBuffer();
             params.bufferStartOffset = offset;
             params.bufferRowPitch    = static_cast<uint32_t>(pixelsRowPitch);
             params.bufferDepthPitch  = static_cast<uint32_t>(pixelsDepthPitch);
-            params.texture           = imageDef.image;
+            params.texture           = drawnTexture;
             params.textureArea       = mtl::MTLRegionToGLRect(mtlArea);
 
             // If texture is not array, slice must be zero, if texture is array, mtlArea.origin.z
@@ -2516,7 +2529,7 @@ angle::Result TextureMtl::convertAndSetPerSliceSubImage(const gl::Context *conte
             for (uint32_t z = 0; z < static_cast<uint32_t>(mtlArea.size.depth); ++z)
             {
                 ANGLE_TRY(contextMtl->getDisplay()->getUtils().unpackPixelsWithDraw(
-                    context, pixelsAngleFormat, params));
+                    context, drawnPixelsFormat, params));
 
                 params.textureSliceOrDepth++;
                 params.bufferStartOffset += params.bufferDepthPitch;

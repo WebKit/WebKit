@@ -330,6 +330,9 @@ class Texture final : public Resource,
     // Get stencil view
     TextureRef getStencilView();
     // Get linear color
+    // The linear format of a view of a texture of an sRGB format, which stores the values that are
+    // rendered into it as is. MTLPixelFormatInvalid if the format has none.
+    static MTLPixelFormat LinearColorViewFormat(MTLPixelFormat format);
     TextureRef getLinearColorView();
 
     TextureRef parentTexture();

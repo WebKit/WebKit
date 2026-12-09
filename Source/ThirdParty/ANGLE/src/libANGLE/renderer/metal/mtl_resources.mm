@@ -907,6 +907,26 @@ angle::Result Texture::resize(ContextMtl *context, uint32_t width, uint32_t heig
     return angle::Result::Continue;
 }
 
+// static
+MTLPixelFormat Texture::LinearColorViewFormat(MTLPixelFormat format)
+{
+    switch (format)
+    {
+        case MTLPixelFormatRGBA8Unorm_sRGB:
+            return MTLPixelFormatRGBA8Unorm;
+        case MTLPixelFormatBGRA8Unorm_sRGB:
+            return MTLPixelFormatBGRA8Unorm;
+#if TARGET_OS_IPHONE || (TARGET_OS_OSX && (__MAC_OS_X_VERSION_MAX_ALLOWED >= 110000))
+        case MTLPixelFormatR8Unorm_sRGB:
+            return MTLPixelFormatR8Unorm;
+        case MTLPixelFormatRG8Unorm_sRGB:
+            return MTLPixelFormatRG8Unorm;
+#endif
+        default:
+            return MTLPixelFormatInvalid;
+    }
+}
+
 TextureRef Texture::getLinearColorView()
 {
     if (mLinearColorView)
@@ -914,18 +934,16 @@ TextureRef Texture::getLinearColorView()
         return mLinearColorView;
     }
 
-    switch (pixelFormat())
+    // A view that only changes the sRGB encoding of the format doesn't need
+    // MTLTextureUsagePixelFormatView.
+    const MTLPixelFormat linearFormat = LinearColorViewFormat(pixelFormat());
+    if (linearFormat == MTLPixelFormatInvalid)
     {
-        case MTLPixelFormatRGBA8Unorm_sRGB:
-            mLinearColorView = createViewWithCompatibleFormat(MTLPixelFormatRGBA8Unorm);
-            break;
-        case MTLPixelFormatBGRA8Unorm_sRGB:
-            mLinearColorView = createViewWithCompatibleFormat(MTLPixelFormatBGRA8Unorm);
-            break;
-        default:
-            // NOTE(hqle): Not all sRGB formats are supported yet.
-            UNREACHABLE();
+        // NOTE(hqle): Not all sRGB formats are supported yet.
+        UNREACHABLE();
+        return mLinearColorView;
     }
+    mLinearColorView = createViewWithCompatibleFormat(linearFormat);
 
     return mLinearColorView;
 }

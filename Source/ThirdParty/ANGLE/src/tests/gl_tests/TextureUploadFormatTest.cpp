@@ -7,11 +7,16 @@
 //   Test all texture unpack/upload formats for sampling correctness.
 //
 
+#include <algorithm>
+
+#include "common/gl_enum_utils.h"
 #include "common/mathutil.h"
 #include "common/span.h"
 #include "image_util/copyimage.h"
+#include "image_util/imageformats.h"
 #include "test_utils/ANGLETest.h"
 #include "test_utils/gl_raii.h"
+#include "util/shader_utils.h"
 
 using namespace angle;
 
@@ -710,3 +715,929 @@ ANGLE_INSTANTIATE_TEST_ES2_AND_ES3(TextureUploadFormatTest);
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(TextureUploadFormatTest_ES3);
 ANGLE_INSTANTIATE_TEST_ES3(TextureUploadFormatTest_ES3);
+
+namespace
+{
+// The channels a texture has, from its base internal format. OpenGL ES 3.0 section 3.8.15 and
+// table 3.24 give the values sampling returns for them.
+enum class TextureChannels
+{
+    RGBA,
+    RGB,
+    RG,
+    R,
+    Luminance,
+    LuminanceAlpha,
+    Alpha,
+    Depth,
+    // Sampling returns the depth. The test checks the stencil with stencil tests.
+    DepthStencil,
+    // Sampling returns the stencil. The test also checks it with stencil tests.
+    Stencil,
+};
+
+// How a texture stores the channel values.
+enum class TextureKind
+{
+    // Fixed point, normalized to [0, 1] or [-1, 1].
+    Normalized,
+    // Like Normalized, and sampling converts the color channels from sRGB to linear.
+    SRGB,
+    Float,
+    Integer,
+};
+
+// A texture internal format, and a format and type of the data glTexImage2D and glTexSubImage2D
+// accept for it: OpenGL ES 3.0 tables 3.2 and 3.3 and the extensions that add internal formats or
+// combinations.
+struct UploadCombination
+{
+    GLenum internalFormat;
+    GLenum format;
+    GLenum type;
+    TextureChannels channels;
+    TextureKind kind;
+    // The bits of the channels the texture stores, in order R, G, B, A, or L, A for luminance
+    // formats, A for alpha formats, D for depth and depth stencil formats and S for stencil
+    // formats. 0 for floating point channels. Signed normalized channels have one bit less than
+    // they store.
+    std::array<uint8_t, 4> bits;
+    // The extensions the internal format, or the format and type for it, need.
+    const char *extension1;
+    const char *extension2;
+};
+
+using Channels = TextureChannels;
+using Kind     = TextureKind;
+
+constexpr char kNoExt[] = "";
+constexpr char kSRGB[]  = "GL_EXT_sRGB";
+
+// clang-format off
+constexpr UploadCombination kUploadCombinations[] = {
+    // OpenGL ES 3.0 table 3.2
+    {GL_SRGB8_ALPHA8, GL_RGBA, GL_UNSIGNED_BYTE, Channels::RGBA, Kind::SRGB, {8, 8, 8, 8}, kNoExt, kNoExt},
+    {GL_SRGB8, GL_RGB, GL_UNSIGNED_BYTE, Channels::RGB, Kind::SRGB, {8, 8, 8, 0}, kNoExt, kNoExt},
+    // EXT_sRGB, EXT_texture_sRGB_R8 and EXT_texture_sRGB_RG8
+    {GL_SRGB8, GL_SRGB_EXT, GL_UNSIGNED_BYTE, Channels::RGB, Kind::SRGB, {8, 8, 8, 0}, kSRGB, kNoExt},
+    {GL_SRGB8_ALPHA8, GL_SRGB_ALPHA_EXT, GL_UNSIGNED_BYTE, Channels::RGBA, Kind::SRGB, {8, 8, 8, 8}, kSRGB, kNoExt},
+    {GL_SR8_EXT, GL_RED, GL_UNSIGNED_BYTE, Channels::R, Kind::SRGB, {8, 0, 0, 0}, "GL_EXT_texture_sRGB_R8", kNoExt},
+    {GL_SRG8_EXT, GL_RG, GL_UNSIGNED_BYTE, Channels::RG, Kind::SRGB, {8, 8, 0, 0}, "GL_EXT_texture_sRGB_RG8", kNoExt},
+};
+// clang-format on
+
+enum class UploadFunction
+{
+    // glTexImage2D with the data.
+    TexImage2D,
+    // glTexStorage2D, or glTexImage2D without data for unsized internal formats, then
+    // glTexSubImage2D with the data into a part of the texture.
+    TexSubImage2D,
+};
+
+enum class UploadDataSource
+{
+    ClientMemory,
+    PixelUnpackBuffer,
+    // A pixel unpack buffer with the data at an offset of one element of the type, the smallest
+    // that OpenGL ES 3.0 section 3.7.2.1 allows, which is not a multiple of the size of a pixel of
+    // more than one component.
+    PixelUnpackBufferAtOffset,
+};
+
+struct UploadVariant
+{
+    size_t combination;
+    UploadFunction function;
+    UploadDataSource dataSource;
+};
+
+bool IsUnsizedInternalFormat(GLenum internalFormat)
+{
+    switch (internalFormat)
+    {
+        case GL_RGBA:
+        case GL_RGB:
+        case GL_LUMINANCE_ALPHA:
+        case GL_LUMINANCE:
+        case GL_ALPHA:
+        case GL_BGRA_EXT:
+        case GL_DEPTH_COMPONENT:
+        case GL_DEPTH_STENCIL:
+            return true;
+        default:
+            return false;
+    }
+}
+
+std::vector<UploadVariant> AllUploadVariants()
+{
+    std::vector<UploadVariant> variants;
+    for (size_t combination = 0; combination < std::size(kUploadCombinations); ++combination)
+    {
+        for (UploadFunction function : {UploadFunction::TexImage2D, UploadFunction::TexSubImage2D})
+        {
+            for (UploadDataSource dataSource :
+                 {UploadDataSource::ClientMemory, UploadDataSource::PixelUnpackBuffer,
+                  UploadDataSource::PixelUnpackBufferAtOffset})
+            {
+                variants.push_back({combination, function, dataSource});
+            }
+        }
+    }
+    return variants;
+}
+
+using UploadCombinationTestParams = std::tuple<angle::PlatformParameters, UploadVariant>;
+
+std::string UploadCombinationTestPrint(
+    const ::testing::TestParamInfo<UploadCombinationTestParams> &info)
+{
+    const UploadVariant &variant         = std::get<1>(info.param);
+    const UploadCombination &combination = kUploadCombinations[variant.combination];
+    std::ostringstream out;
+    out << std::get<0>(info.param) << "__"
+        << gl::GLenumToString(gl::GLESEnum::AllEnums, combination.internalFormat) << "_"
+        << gl::GLenumToString(gl::GLESEnum::AllEnums, combination.format) << "_"
+        << gl::GLenumToString(gl::GLESEnum::AllEnums, combination.type) << "_"
+        << (variant.function == UploadFunction::TexImage2D ? "TexImage2D" : "TexSubImage2D") << "_"
+        << (variant.dataSource == UploadDataSource::ClientMemory ? "ClientMemory"
+            : variant.dataSource == UploadDataSource::PixelUnpackBuffer
+                ? "PixelUnpackBuffer"
+                : "PixelUnpackBufferAtOffset");
+    return out.str();
+}
+
+// The channels of the data, the components of a pixel of the data are some of these.
+enum class DataChannel
+{
+    R,
+    G,
+    B,
+    A,
+    L,
+    D,
+    S,
+};
+
+// The components of a pixel of the data in memory order, OpenGL ES 3.0 section 3.7.2, table 3.5.
+std::vector<DataChannel> DataComponents(GLenum format)
+{
+    switch (format)
+    {
+        case GL_RGBA:
+        case GL_RGBA_INTEGER:
+        case GL_SRGB_ALPHA_EXT:
+            return {DataChannel::R, DataChannel::G, DataChannel::B, DataChannel::A};
+        case GL_BGRA_EXT:
+            return {DataChannel::B, DataChannel::G, DataChannel::R, DataChannel::A};
+        case GL_RGB:
+        case GL_RGB_INTEGER:
+        case GL_SRGB_EXT:
+            return {DataChannel::R, DataChannel::G, DataChannel::B};
+        case GL_RG:
+        case GL_RG_INTEGER:
+            return {DataChannel::R, DataChannel::G};
+        case GL_RED:
+        case GL_RED_INTEGER:
+            return {DataChannel::R};
+        case GL_LUMINANCE_ALPHA:
+            return {DataChannel::L, DataChannel::A};
+        case GL_LUMINANCE:
+            return {DataChannel::L};
+        case GL_ALPHA:
+            return {DataChannel::A};
+        case GL_DEPTH_COMPONENT:
+            return {DataChannel::D};
+        case GL_DEPTH_STENCIL:
+            return {DataChannel::D, DataChannel::S};
+        case GL_STENCIL_INDEX:
+            return {DataChannel::S};
+        default:
+            UNREACHABLE();
+            return {};
+    }
+}
+
+bool IsIntegerFormat(GLenum format)
+{
+    return format == GL_RGBA_INTEGER || format == GL_RGB_INTEGER || format == GL_RG_INTEGER ||
+           format == GL_RED_INTEGER || format == GL_STENCIL_INDEX;
+}
+
+bool IsSignedIntegerType(GLenum type)
+{
+    return type == GL_BYTE || type == GL_SHORT || type == GL_INT;
+}
+
+// The bits of a channel of the data, 0 for floating point data. Signed normalized data has one
+// bit less than it stores.
+uint32_t DataBits(GLenum type, DataChannel channel)
+{
+    switch (type)
+    {
+        case GL_UNSIGNED_BYTE:
+            return 8;
+        case GL_BYTE:
+            return 7;
+        case GL_UNSIGNED_SHORT:
+            return 16;
+        case GL_SHORT:
+            return 15;
+        case GL_UNSIGNED_INT:
+            return 32;
+        case GL_UNSIGNED_SHORT_5_6_5:
+            return channel == DataChannel::G ? 6 : 5;
+        case GL_UNSIGNED_SHORT_4_4_4_4:
+            return 4;
+        case GL_UNSIGNED_SHORT_5_5_5_1:
+            return channel == DataChannel::A ? 1 : 5;
+        case GL_UNSIGNED_INT_2_10_10_10_REV:
+            return channel == DataChannel::A ? 2 : 10;
+        case GL_UNSIGNED_INT_24_8:
+            return 24;
+        default:
+            return 0;
+    }
+}
+
+uint32_t TextureBits(const UploadCombination &combination, DataChannel channel)
+{
+    switch (channel)
+    {
+        case DataChannel::R:
+        case DataChannel::L:
+        case DataChannel::D:
+            return combination.bits[0];
+        case DataChannel::G:
+            return combination.bits[1];
+        case DataChannel::B:
+            return combination.bits[2];
+        case DataChannel::A:
+            return combination.bits[3];
+        case DataChannel::S:
+            return 8;
+    }
+}
+
+// Rounds a value in [0, 1] to the nearest value a normalized channel of the given bits holds.
+float Quantize(float value, uint32_t bits)
+{
+    if (bits == 0)
+    {
+        return value;
+    }
+    const double maxValue = static_cast<double>((uint64_t{1} << bits) - 1);
+    return static_cast<float>(std::round(value * maxValue) / maxValue);
+}
+
+uint32_t EncodeUnorm(float value, uint32_t bits)
+{
+    const double maxValue = static_cast<double>((uint64_t{1} << bits) - 1);
+    return static_cast<uint32_t>(std::round(value * maxValue));
+}
+
+constexpr int kUploadTextureSize = 4;
+
+class TextureUploadFormatCombinationTest : public ANGLETest<UploadCombinationTestParams>
+{
+  protected:
+    TextureUploadFormatCombinationTest()
+    {
+        setWindowWidth(kUploadTextureSize);
+        setWindowHeight(kUploadTextureSize);
+        setConfigRedBits(8);
+        setConfigGreenBits(8);
+        setConfigBlueBits(8);
+        setConfigAlphaBits(8);
+    }
+
+    const UploadCombination &combination() const
+    {
+        return kUploadCombinations[std::get<1>(GetParam()).combination];
+    }
+
+    bool isSupported() const
+    {
+        const UploadCombination &c = combination();
+        for (const char *extension : {c.extension1, c.extension2})
+        {
+            if (extension[0] != '\0' && !IsGLExtensionEnabled(extension))
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    // The stencil of a pixel inside the uploaded region. The stencils of the pixels differ, none
+    // is 0, and none is a byte of the depth or of the unused bits that the data of a pixel has, so
+    // that an upload that drops the stencil, takes it from another byte or from another pixel
+    // stores another value.
+    static GLuint StencilValue(int index) { return 0x50 + static_cast<GLuint>(index); }
+
+    // The value of a channel of a pixel inside the uploaded region. The values of the channels
+    // of a pixel differ, and so do those of adjacent pixels. Channels of 2 or less bits get 0 or
+    // 1 only, as the conversion between them and channels of more bits can round either way.
+    float channelValue(int index, DataChannel channel) const
+    {
+        const UploadCombination &c = combination();
+        if (channel == DataChannel::S)
+        {
+            return static_cast<float>(StencilValue(index));
+        }
+        const int level = (index + static_cast<int>(channel)) % 4;
+        if (c.kind == Kind::Integer)
+        {
+            return static_cast<float>(level);
+        }
+        const uint32_t dataBits    = DataBits(c.type, channel);
+        const uint32_t textureBits = TextureBits(c, channel);
+        if ((dataBits != 0 && dataBits <= 2) || (textureBits != 0 && textureBits <= 2))
+        {
+            constexpr float kBinaryLevels[] = {0.0f, 1.0f, 1.0f, 0.0f};
+            return kBinaryLevels[level];
+        }
+        constexpr float kLevels[] = {0.0f, 0.2f, 0.6f, 1.0f};
+        return kLevels[level];
+    }
+
+    // Writes the data of a pixel.
+    void encodePixel(int index, uint8_t *out) const
+    {
+        const UploadCombination &c                = combination();
+        const std::vector<DataChannel> components = DataComponents(c.format);
+        auto value = [&](DataChannel channel) { return channelValue(index, channel); };
+        auto write = [&](auto v) { memcpy(out, &v, sizeof(v)); };
+        switch (c.type)
+        {
+            case GL_UNSIGNED_SHORT_5_6_5:
+                write(static_cast<uint16_t>((EncodeUnorm(value(DataChannel::R), 5) << 11) |
+                                            (EncodeUnorm(value(DataChannel::G), 6) << 5) |
+                                            EncodeUnorm(value(DataChannel::B), 5)));
+                return;
+            case GL_UNSIGNED_SHORT_4_4_4_4:
+                write(static_cast<uint16_t>((EncodeUnorm(value(DataChannel::R), 4) << 12) |
+                                            (EncodeUnorm(value(DataChannel::G), 4) << 8) |
+                                            (EncodeUnorm(value(DataChannel::B), 4) << 4) |
+                                            EncodeUnorm(value(DataChannel::A), 4)));
+                return;
+            case GL_UNSIGNED_SHORT_5_5_5_1:
+                write(static_cast<uint16_t>((EncodeUnorm(value(DataChannel::R), 5) << 11) |
+                                            (EncodeUnorm(value(DataChannel::G), 5) << 6) |
+                                            (EncodeUnorm(value(DataChannel::B), 5) << 1) |
+                                            EncodeUnorm(value(DataChannel::A), 1)));
+                return;
+            case GL_UNSIGNED_INT_2_10_10_10_REV:
+            {
+                auto encode = [&](DataChannel channel, uint32_t bits) {
+                    return c.kind == Kind::Integer ? static_cast<uint32_t>(value(channel))
+                                                   : EncodeUnorm(value(channel), bits);
+                };
+                // The two most significant bits are not used for RGB data. They are set so that
+                // they don't read as an opaque alpha either.
+                const uint32_t alpha = c.format == GL_RGB ? 1u : encode(DataChannel::A, 2);
+                write(encode(DataChannel::R, 10) | (encode(DataChannel::G, 10) << 10) |
+                      (encode(DataChannel::B, 10) << 20) | (alpha << 30));
+                return;
+            }
+            case GL_UNSIGNED_INT_10F_11F_11F_REV:
+            {
+                const ColorF color(value(DataChannel::R), value(DataChannel::G),
+                                   value(DataChannel::B), 1.0f);
+                R11G11B10F encoded;
+                R11G11B10F::writeColor(&encoded, &color);
+                write(encoded);
+                return;
+            }
+            case GL_UNSIGNED_INT_5_9_9_9_REV:
+            {
+                const ColorF color(value(DataChannel::R), value(DataChannel::G),
+                                   value(DataChannel::B), 1.0f);
+                R9G9B9E5 encoded;
+                R9G9B9E5::writeColor(&encoded, &color);
+                write(encoded);
+                return;
+            }
+            case GL_UNSIGNED_INT_24_8:
+                write((EncodeUnorm(value(DataChannel::D), 24) << 8) | StencilValue(index));
+                return;
+            case GL_FLOAT_32_UNSIGNED_INT_24_8_REV:
+                // The depth, then the stencil in the 8 least significant bits of a 32 bit word.
+                // The other 24 bits of the word are unused, and hold a pattern that isn't zero.
+                write(value(DataChannel::D));
+                out += 4;
+                write(0xC3A5E100u | StencilValue(index));
+                return;
+            default:
+                break;
+        }
+        const bool isInteger = IsIntegerFormat(c.format);
+        for (DataChannel channel : components)
+        {
+            const float v = value(channel);
+            switch (c.type)
+            {
+                case GL_UNSIGNED_BYTE:
+                    write(static_cast<uint8_t>(isInteger ? v : EncodeUnorm(v, 8)));
+                    out += 1;
+                    break;
+                case GL_BYTE:
+                    write(static_cast<int8_t>(isInteger ? v : EncodeUnorm(v, 7)));
+                    out += 1;
+                    break;
+                case GL_UNSIGNED_SHORT:
+                    write(static_cast<uint16_t>(isInteger ? v : EncodeUnorm(v, 16)));
+                    out += 2;
+                    break;
+                case GL_SHORT:
+                    write(static_cast<int16_t>(isInteger ? v : EncodeUnorm(v, 15)));
+                    out += 2;
+                    break;
+                case GL_UNSIGNED_INT:
+                    write(static_cast<uint32_t>(isInteger ? v : EncodeUnorm(v, 32)));
+                    out += 4;
+                    break;
+                case GL_INT:
+                    write(static_cast<int32_t>(v));
+                    out += 4;
+                    break;
+                case GL_HALF_FLOAT:
+                case GL_HALF_FLOAT_OES:
+                    write(static_cast<uint16_t>(gl::float32ToFloat16(v)));
+                    out += 2;
+                    break;
+                case GL_FLOAT:
+                    write(v);
+                    out += 4;
+                    break;
+                default:
+                    UNREACHABLE();
+            }
+        }
+    }
+
+    // The size of the GL data type of the type (OpenGL ES 3.0 table 3.4): of a whole pixel for
+    // most packed types, of a component for the others. GL_FLOAT_32_UNSIGNED_INT_24_8_REV has none,
+    // and pixel unpack buffer offsets for it are multiples of 4 (section 3.7.2.1).
+    size_t elementBytes() const
+    {
+        const UploadCombination &c = combination();
+        switch (c.type)
+        {
+            case GL_UNSIGNED_BYTE:
+            case GL_BYTE:
+                return 1;
+            case GL_UNSIGNED_SHORT:
+            case GL_SHORT:
+            case GL_HALF_FLOAT:
+            case GL_HALF_FLOAT_OES:
+            case GL_UNSIGNED_SHORT_5_6_5:
+            case GL_UNSIGNED_SHORT_4_4_4_4:
+            case GL_UNSIGNED_SHORT_5_5_5_1:
+                return 2;
+            default:
+                return 4;
+        }
+    }
+
+    bool isPackedType() const
+    {
+        switch (combination().type)
+        {
+            case GL_UNSIGNED_SHORT_5_6_5:
+            case GL_UNSIGNED_SHORT_4_4_4_4:
+            case GL_UNSIGNED_SHORT_5_5_5_1:
+            case GL_UNSIGNED_INT_2_10_10_10_REV:
+            case GL_UNSIGNED_INT_10F_11F_11F_REV:
+            case GL_UNSIGNED_INT_5_9_9_9_REV:
+            case GL_UNSIGNED_INT_24_8:
+            case GL_FLOAT_32_UNSIGNED_INT_24_8_REV:
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    size_t pixelBytes() const
+    {
+        if (combination().type == GL_FLOAT_32_UNSIGNED_INT_24_8_REV)
+        {
+            return 8;
+        }
+        return isPackedType() ? elementBytes()
+                              : elementBytes() * DataComponents(combination().format).size();
+    }
+
+    // The 8 bit value the test shader writes for a channel of the texture with the value of a
+    // channel of the data, and the difference to allow.
+    std::pair<int, int> expectedChannel(int index, DataChannel channel) const
+    {
+        const UploadCombination &c = combination();
+        const float value          = channelValue(index, channel);
+        if (channel == DataChannel::S)
+        {
+            // The shader writes the stencil divided by 255.
+            return {static_cast<int>(value), 0};
+        }
+        switch (c.kind)
+        {
+            case Kind::Integer:
+                // The shader writes the integer divided by 8.
+                return {static_cast<int>(std::round(value / 8.0f * 255.0f)), 1};
+            case Kind::Float:
+                return {static_cast<int>(std::round(value * 255.0f)), 2};
+            case Kind::SRGB:
+            {
+                const uint8_t encoded = static_cast<uint8_t>(EncodeUnorm(value, 8));
+                if (channel == DataChannel::A)
+                {
+                    return {encoded, 1};
+                }
+                return {static_cast<int>(std::round(gl::sRGBToLinear(encoded) * 255.0f)), 2};
+            }
+            case Kind::Normalized:
+            {
+                const uint32_t dataBits    = DataBits(c.type, channel);
+                const uint32_t textureBits = TextureBits(c, channel);
+                const float stored         = Quantize(Quantize(value, dataBits), textureBits);
+                // Storing more bits than the texture's is allowed, so the result can be off by
+                // one step of the texture's bits, or of the 8 bits of the framebuffer.
+                int tolerance = 1;
+                if (textureBits > 2 && textureBits < 8)
+                {
+                    const double step = 255.0 / static_cast<double>((1u << textureBits) - 1);
+                    tolerance         = static_cast<int>(std::ceil(step)) + 1;
+                }
+                return {static_cast<int>(std::round(stored * 255.0f)), tolerance};
+            }
+        }
+        UNREACHABLE();
+        return {0, 0};
+    }
+
+    // The color the test shader writes for a pixel of the texture, and the difference to allow
+    // in each channel. A negative difference means any value.
+    std::pair<GLColor, std::array<int, 4>> expectedColor(int index) const
+    {
+        const UploadCombination &c = combination();
+        // The value sampling returns for missing channels, OpenGL ES 3.0 section 3.8.15.
+        const int one = c.kind == Kind::Integer ? 32 : 255;
+        std::array<std::pair<int, int>, 4> channels;
+        auto channel = [&](DataChannel dataChannel) { return expectedChannel(index, dataChannel); };
+        const std::pair<int, int> zero{0, 0};
+        const std::pair<int, int> opaque{one, 1};
+        const std::pair<int, int> any{0, -1};
+        switch (c.channels)
+        {
+            case Channels::RGBA:
+                channels = {channel(DataChannel::R), channel(DataChannel::G),
+                            channel(DataChannel::B), channel(DataChannel::A)};
+                break;
+            case Channels::RGB:
+                channels = {channel(DataChannel::R), channel(DataChannel::G),
+                            channel(DataChannel::B), opaque};
+                break;
+            case Channels::RG:
+                channels = {channel(DataChannel::R), channel(DataChannel::G), zero, opaque};
+                break;
+            case Channels::R:
+                channels = {channel(DataChannel::R), zero, zero, opaque};
+                break;
+            case Channels::Luminance:
+                channels = {channel(DataChannel::L), channel(DataChannel::L),
+                            channel(DataChannel::L), opaque};
+                break;
+            case Channels::LuminanceAlpha:
+                channels = {channel(DataChannel::L), channel(DataChannel::L),
+                            channel(DataChannel::L), channel(DataChannel::A)};
+                break;
+            case Channels::Alpha:
+                channels = {zero, zero, zero, channel(DataChannel::A)};
+                break;
+            case Channels::Depth:
+            case Channels::DepthStencil:
+                // expectDepths() checks the depths.
+                UNREACHABLE();
+                break;
+            case Channels::Stencil:
+                channels = {channel(DataChannel::S), any, any, any};
+                break;
+        }
+        GLColor color;
+        std::array<int, 4> tolerance;
+        for (size_t i = 0; i < 4; ++i)
+        {
+            color.data()[i] = static_cast<GLubyte>(std::clamp(channels[i].first, 0, 255));
+            tolerance[i]    = channels[i].second;
+        }
+        return {color, tolerance};
+    }
+
+    // The fragment shader that writes the values sampling returns for a texel of a color or
+    // stencil texture to an RGBA8 color buffer. It writes integers divided by 8, and stencils
+    // divided by 255.
+    std::string fragmentShader() const
+    {
+        const UploadCombination &c = combination();
+        const char *sampler        = "sampler2D";
+        const char *scale          = "";
+        if (c.kind == Kind::Integer)
+        {
+            sampler = IsSignedIntegerType(c.type) ? "isampler2D" : "usampler2D";
+            scale   = c.channels == Channels::Stencil ? " / 255.0" : " / 8.0";
+        }
+        std::ostringstream fs;
+        fs << "#version 300 es\n"
+              "precision highp float;\n"
+              "uniform highp "
+           << sampler
+           << " tex;\n"
+              "out vec4 color;\n"
+              "void main()\n"
+              "{\n"
+              "    color = vec4(texelFetch(tex, ivec2(gl_FragCoord.xy), 0))"
+           << scale
+           << ";\n"
+              "}\n";
+        return fs.str();
+    }
+
+    // Draws the texture bound to texture unit 0 with the fragment shader into a color buffer of
+    // the size of the texture and of the given format, and reads the pixels of the color buffer
+    // with the given format and type.
+    void drawTexture(const std::string &fs,
+                     GLenum colorFormat,
+                     GLenum readFormat,
+                     GLenum readType,
+                     void *pixels)
+    {
+        GLProgram program;
+        program.makeRaster(essl3_shaders::vs::Simple(), fs.c_str());
+        ASSERT_TRUE(program.valid());
+        glUseProgram(program);
+        glUniform1i(glGetUniformLocation(program, "tex"), 0);
+
+        GLRenderbuffer renderbuffer;
+        glBindRenderbuffer(GL_RENDERBUFFER, renderbuffer);
+        glRenderbufferStorage(GL_RENDERBUFFER, colorFormat, kUploadTextureSize, kUploadTextureSize);
+        GLFramebuffer framebuffer;
+        glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER,
+                                  renderbuffer);
+        ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+        glViewport(0, 0, kUploadTextureSize, kUploadTextureSize);
+        drawQuad(program, essl3_shaders::PositionAttrib(), 0.5f);
+        ASSERT_GL_NO_ERROR();
+        glReadPixels(0, 0, kUploadTextureSize, kUploadTextureSize, readFormat, readType, pixels);
+        ASSERT_GL_NO_ERROR();
+    }
+
+    // Expects the pixels of the region of the color or stencil texture to sample as the values of
+    // the data.
+    void expectColors(int x, int y, int width, int height)
+    {
+        std::vector<GLColor> actual(kUploadTextureSize * kUploadTextureSize);
+        ASSERT_NO_FATAL_FAILURE(
+            drawTexture(fragmentShader(), GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE, actual.data()));
+        for (int row = 0; row < height; ++row)
+        {
+            for (int column = 0; column < width; ++column)
+            {
+                const auto [expected, tolerance] = expectedColor(row * width + column);
+                const GLColor &pixel = actual[(y + row) * kUploadTextureSize + x + column];
+                for (size_t i = 0; i < 4; ++i)
+                {
+                    if (tolerance[i] >= 0)
+                    {
+                        EXPECT_NEAR(expected.data()[i], pixel.data()[i], tolerance[i])
+                            << "channel " << i << " of x: " << x + column << " y: " << y + row
+                            << ", expected " << expected << ", actual " << pixel;
+                    }
+                }
+            }
+        }
+    }
+
+    // Expects the pixels of the region of the depth or depth stencil texture to sample as the
+    // depths of the data. Sampling returns the depth in red and 1 in alpha (OpenGL ES 3.0 section
+    // 3.9.2), which the shader writes as the bits of the floats to an unsigned integer color
+    // buffer, so that glReadPixels returns them exactly. Floating point depths are those of the
+    // data. Normalized depths convert back to the stored value of the texture's bits, or of 24 bits
+    // for textures of more. Floats hold distinct values for all 24 bit values, but adjacent ones
+    // differ by about a step of 24 bits in [0.5, 1], so a conversion to float that isn't rounded to
+    // the nearest float can convert back to an adjacent value.
+    void expectDepths(int x, int y, int width, int height)
+    {
+        constexpr char kDepthFS[] = R"(#version 300 es
+precision highp float;
+uniform highp sampler2D tex;
+out highp uvec4 color;
+void main()
+{
+    vec4 depth = texelFetch(tex, ivec2(gl_FragCoord.xy), 0);
+    color = uvec4(floatBitsToUint(depth.r), 0u, 0u, floatBitsToUint(depth.a));
+})";
+        std::vector<GLuint> actual(kUploadTextureSize * kUploadTextureSize * 4);
+        ASSERT_NO_FATAL_FAILURE(
+            drawTexture(kDepthFS, GL_RGBA32UI, GL_RGBA_INTEGER, GL_UNSIGNED_INT, actual.data()));
+
+        const UploadCombination &c     = combination();
+        const uint32_t dataBits        = DataBits(c.type, DataChannel::D);
+        const uint32_t textureBits     = TextureBits(c, DataChannel::D);
+        const uint32_t comparedBits    = std::min<uint32_t>(textureBits, 24);
+        const double comparedMax       = static_cast<double>((1u << comparedBits) - 1);
+        const double comparedTolerance = comparedBits > 16 ? 1.0 : 0.0;
+        for (int row = 0; row < height; ++row)
+        {
+            for (int column = 0; column < width; ++column)
+            {
+                const float value   = channelValue(row * width + column, DataChannel::D);
+                const GLuint *pixel = &actual[((y + row) * kUploadTextureSize + x + column) * 4];
+                const float depth   = gl::bitCast<float>(pixel[0]);
+                if (c.kind == Kind::Float)
+                {
+                    EXPECT_EQ(gl::bitCast<GLuint>(value), pixel[0])
+                        << "depth " << value << " expected, " << depth
+                        << " found at x: " << x + column << " y: " << y + row;
+                }
+                else
+                {
+                    const float stored = Quantize(Quantize(value, dataBits), textureBits);
+                    EXPECT_NEAR(std::round(stored * comparedMax), std::round(depth * comparedMax),
+                                comparedTolerance)
+                        << "depth " << stored << " expected, " << depth
+                        << " found at x: " << x + column << " y: " << y + row;
+                }
+                EXPECT_EQ(gl::bitCast<GLuint>(1.0f), pixel[3])
+                    << "alpha 1 expected, " << gl::bitCast<float>(pixel[3])
+                    << " found at x: " << x + column << " y: " << y + row;
+            }
+        }
+    }
+
+    // The color that the stencil check draws at the pixels whose stencil is that of the pixel at
+    // the index inside the uploaded region.
+    static GLColor StencilColor(int index)
+    {
+        return GLColor(static_cast<GLubyte>(0x10 + 0x0F * index),
+                       static_cast<GLubyte>(0xF0 - 0x0F * index), 0x80, 0xFF);
+    }
+
+    // Expects the pixels of the region of the depth stencil or stencil texture to have the stencils
+    // of the data. The texture is the stencil attachment of a framebuffer. A draw for each pixel of
+    // the region passes the stencil test at the pixels whose stencil is that of the pixel, and
+    // writes a color of its own, so that each pixel shows the stencil it has.
+    void expectStencils(GLuint texture, int x, int y, int width, int height)
+    {
+        const UploadCombination &c = combination();
+        ANGLE_GL_PROGRAM(program, essl1_shaders::vs::Simple(), essl1_shaders::fs::UniformColor());
+        const GLint colorLocation = glGetUniformLocation(program, essl1_shaders::ColorUniform());
+
+        GLRenderbuffer renderbuffer;
+        glBindRenderbuffer(GL_RENDERBUFFER, renderbuffer);
+        glRenderbufferStorage(GL_RENDERBUFFER, GL_RGBA8, kUploadTextureSize, kUploadTextureSize);
+        GLFramebuffer framebuffer;
+        glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER,
+                                  renderbuffer);
+        glFramebufferTexture2D(
+            GL_FRAMEBUFFER,
+            c.channels == Channels::Stencil ? GL_STENCIL_ATTACHMENT : GL_DEPTH_STENCIL_ATTACHMENT,
+            GL_TEXTURE_2D, texture, 0);
+        ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+        glViewport(0, 0, kUploadTextureSize, kUploadTextureSize);
+        glClearColor(0, 0, 0, 0);
+        glClear(GL_COLOR_BUFFER_BIT);
+
+        glEnable(GL_STENCIL_TEST);
+        glStencilOp(GL_KEEP, GL_KEEP, GL_KEEP);
+        glUseProgram(program);
+        for (int index = 0; index < width * height; ++index)
+        {
+            glStencilFunc(GL_EQUAL, StencilValue(index), 0xFF);
+            glUniform4fv(colorLocation, 1, StencilColor(index).toNormalizedVector().data());
+            drawQuad(program, essl1_shaders::PositionAttrib(), 0.5f);
+        }
+        glDisable(GL_STENCIL_TEST);
+        ASSERT_GL_NO_ERROR();
+
+        for (int row = 0; row < height; ++row)
+        {
+            for (int column = 0; column < width; ++column)
+            {
+                const int index = row * width + column;
+                EXPECT_PIXEL_COLOR_EQ(x + column, y + row, StencilColor(index))
+                    << "stencil " << StencilValue(index) << " expected at x: " << x + column
+                    << " y: " << y + row;
+            }
+        }
+    }
+};
+
+// Tests that glTexImage2D and glTexSubImage2D convert the data of every format and type the
+// internal format of the texture accepts to the values of the internal format, and generate an
+// error if the extensions the combination needs are not enabled.
+TEST_P(TextureUploadFormatCombinationTest, Upload)
+{
+    const UploadCombination &c        = combination();
+    const UploadFunction function     = std::get<1>(GetParam()).function;
+    const UploadDataSource dataSource = std::get<1>(GetParam()).dataSource;
+
+    GLTexture texture;
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+
+    // The uploaded region: the whole texture, or a part of it whose rows of 3 pixels need
+    // padding for the default GL_UNPACK_ALIGNMENT of 4 with 1 and 3 byte pixels.
+    int x = 0, y = 0, width = kUploadTextureSize, height = kUploadTextureSize;
+    if (function == UploadFunction::TexSubImage2D)
+    {
+        x      = 1;
+        y      = 1;
+        width  = 3;
+        height = 2;
+    }
+
+    const size_t rowPitch = rx::roundUpPow2<size_t>(pixelBytes() * width, 4);
+    std::vector<uint8_t> data(rowPitch * height + 8, 0);
+    for (int row = 0; row < height; ++row)
+    {
+        for (int column = 0; column < width; ++column)
+        {
+            encodePixel(row * width + column, data.data() + row * rowPitch + column * pixelBytes());
+        }
+    }
+
+    if (function == UploadFunction::TexSubImage2D)
+    {
+        if (IsUnsizedInternalFormat(c.internalFormat))
+        {
+            glTexImage2D(GL_TEXTURE_2D, 0, c.internalFormat, kUploadTextureSize, kUploadTextureSize,
+                         0, c.format, c.type, nullptr);
+        }
+        else
+        {
+            glTexStorage2D(GL_TEXTURE_2D, 1, c.internalFormat, kUploadTextureSize,
+                           kUploadTextureSize);
+        }
+        // Without the extensions the internal format, or the format and type, is invalid.
+        if (glGetError() != GL_NO_ERROR)
+        {
+            EXPECT_FALSE(isSupported());
+            return;
+        }
+    }
+
+    GLBuffer unpackBuffer;
+    const void *pixels = data.data();
+    if (dataSource != UploadDataSource::ClientMemory)
+    {
+        const size_t offset =
+            dataSource == UploadDataSource::PixelUnpackBufferAtOffset ? elementBytes() : 0;
+        std::vector<uint8_t> bufferData(offset, 0);
+        bufferData.insert(bufferData.end(), data.begin(), data.end());
+        glBindBuffer(GL_PIXEL_UNPACK_BUFFER, unpackBuffer);
+        glBufferData(GL_PIXEL_UNPACK_BUFFER, bufferData.size(), bufferData.data(), GL_STATIC_DRAW);
+        pixels = reinterpret_cast<const void *>(offset);
+    }
+    if (function == UploadFunction::TexImage2D)
+    {
+        glTexImage2D(GL_TEXTURE_2D, 0, c.internalFormat, kUploadTextureSize, kUploadTextureSize, 0,
+                     c.format, c.type, pixels);
+    }
+    else
+    {
+        glTexSubImage2D(GL_TEXTURE_2D, 0, x, y, width, height, c.format, c.type, pixels);
+    }
+    const GLenum uploadError = glGetError();
+    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+    if (!isSupported())
+    {
+        EXPECT_NE(static_cast<GLenum>(GL_NO_ERROR), uploadError);
+        return;
+    }
+    ASSERT_EQ(static_cast<GLenum>(GL_NO_ERROR), uploadError);
+
+    if (c.channels == Channels::Depth || c.channels == Channels::DepthStencil)
+    {
+        expectDepths(x, y, width, height);
+    }
+    else
+    {
+        expectColors(x, y, width, height);
+    }
+    if (c.channels == Channels::DepthStencil || c.channels == Channels::Stencil)
+    {
+        expectStencils(texture, x, y, width, height);
+    }
+}
+
+}  // anonymous namespace
+
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(TextureUploadFormatCombinationTest);
+ANGLE_INSTANTIATE_TEST_COMBINE_1(TextureUploadFormatCombinationTest,
+                                 UploadCombinationTestPrint,
+                                 testing::ValuesIn(AllUploadVariants()),
+                                 ANGLE_ALL_TEST_PLATFORMS_ES3);
