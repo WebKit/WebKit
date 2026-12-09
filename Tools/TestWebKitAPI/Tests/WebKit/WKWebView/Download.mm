@@ -2975,6 +2975,13 @@ TEST(WKDownload, ChallengeFailure)
     });
 }
 
+static RetainPtr<WKWebView> webViewWithoutSafeBrowsing()
+{
+    RetainPtr configuration = adoptNS([WKWebViewConfiguration new]);
+    [configuration preferences].fraudulentWebsiteWarningEnabled = NO;
+    return adoptNS([[WKWebView alloc] initWithFrame:CGRectZero configuration:configuration.get()]);
+}
+
 void blobTest(bool downloadFromNavigationAction, std::initializer_list<DownloadCallback> expectedCallbacks)
 {
     NSString *html = @"<script>"
@@ -2987,7 +2994,7 @@ void blobTest(bool downloadFromNavigationAction, std::initializer_list<DownloadC
     "}"
     "</script><body onload='downloadBlob()'></body>";
     RetainPtr expectedDownloadFile = tempFileThatDoesNotExist();
-    RetainPtr webView = adoptNS([WKWebView new]);
+    RetainPtr webView = webViewWithoutSafeBrowsing();
     [webView loadHTMLString:html baseURL:nil];
     RetainPtr delegate = adoptNS([TestDownloadDelegate new]);
     [webView setNavigationDelegate:delegate.get()];
@@ -3301,7 +3308,7 @@ TEST(WKDownload, BlobResponseNoFilename)
     "    a.click();"
     "}"
     "</script><body onload='downloadBlob()'></body>";
-    RetainPtr webView = adoptNS([WKWebView new]);
+    RetainPtr webView = webViewWithoutSafeBrowsing();
     [webView loadHTMLString:html baseURL:[NSURL URLWithString:@"https://webkit.org/"]];
     RetainPtr delegate = adoptNS([TestDownloadDelegate new]);
     [webView setNavigationDelegate:delegate.get()];
@@ -3410,7 +3417,7 @@ TEST(WKDownload, SubframeOriginator)
 
     NSString *mainHTML = [NSString stringWithFormat:@"<iframe src='http://127.0.0.1:%d/'></iframe>", childFrameServer.port()];
 
-    RetainPtr webView = adoptNS([WKWebView new]);
+    RetainPtr webView = webViewWithoutSafeBrowsing();
     [webView loadHTMLString:mainHTML baseURL:[NSURL URLWithString:@"http://webkit.org/"]];
 
     RetainPtr delegate = adoptNS([TestDownloadDelegate new]);
