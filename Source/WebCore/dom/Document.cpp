@@ -4805,7 +4805,8 @@ void Document::setURL(URL&& url)
         frame->documentURLOrOriginDidChange();
 
     m_documentURI = m_url.url();
-    m_adjustedURL = adjustedURL();
+    // Computed on first use: the document loader, and so the navigation source, isn't available until the frame adopts this document.
+    m_adjustedURL = std::nullopt;
     m_consistentQueryParameterFilteringLevelForBindings = std::nullopt;
     updateBaseURL();
 
@@ -4829,6 +4830,31 @@ static bool areSameSiteIgnoringPublicSuffix(StringView domain, StringView otherD
     return !firstSubstring.isEmpty() && firstSubstring == substringToSeparator(otherDomainString);
 }
 
+URL Document::navigationSourceURL() const
+{
+    RefPtr documentLoader = loader();
+    if (!documentLoader)
+        return { };
+
+    URL referrer { documentLoader->originalRequest().httpReferrer() };
+
+    // These loads record the frame's current document as their requester, including across a process swap, but that
+    // document didn't navigate to this one, so only the referrer can identify the source:
+    // - A load from the client (such as a typed URL) or from user input (such as a drop or a reload).
+    // - A load of a history item, where the requester is the page being navigated away from. The referrer comes from the
+    //   history item, so it's the page that originally navigated here. This includes resubmitting a history item's form
+    //   data, which isn't a NavigationType::BackForward load.
+    if (documentLoader->isRequestFromClientOrUserInput() || documentLoader->triggeringAction().targetBackForwardItemIdentifier())
+        return referrer;
+
+    // Otherwise, prefer the requester over the referrer, which may be stripped by referrer policy.
+    if (auto& requester = documentLoader->crossSiteRequester())
+        return requester->url;
+    if (auto& requester = documentLoader->triggeringAction().requester())
+        return requester->url;
+    return referrer;
+}
+
 ConsistentQueryParameterFilteringLevel Document::consistentQueryParameterFilteringLevelForBindings()
 {
     if (m_consistentQueryParameterFilteringLevelForBindings)
@@ -4839,14 +4865,7 @@ ConsistentQueryParameterFilteringLevel Document::consistentQueryParameterFilteri
         if (!documentLoader)
             return ConsistentQueryParameterFilteringLevel::Disabled;
 
-        auto navigationSourceURL = [&] -> URL {
-            // Prefer the requester over the referrer, which may be stripped by referrer policy.
-            if (auto& requester = documentLoader->crossSiteRequester())
-                return requester->url;
-            if (auto& requester = documentLoader->triggeringAction().requester())
-                return requester->url;
-            return URL { documentLoader->originalRequest().httpReferrer() };
-        }();
+        auto navigationSourceURL = this->navigationSourceURL();
 
         // Only apply following a cross-site navigation.
         if (navigationSourceURL.isEmpty()
@@ -4954,13 +4973,13 @@ bool Document::shouldAdjustOriginForBindings()
     if (securityOrigin().isOpaque() || !shouldAdjustURLForBindings())
         return false;
 
-    return m_adjustedURL.host() != m_url.url().host();
+    return adjustedURLForBindings().host() != m_url.url().host();
 }
 
 const URL& Document::urlForBindings()
 {
     if (shouldAdjustURLForBindings())
-        return m_adjustedURL;
+        return adjustedURLForBindings();
 
     return m_url.url().isEmpty() ? aboutBlankURL() : m_url.url();
 }
@@ -4968,14 +4987,23 @@ const URL& Document::urlForBindings()
 String Document::originForBindings()
 {
     if (shouldAdjustOriginForBindings())
-        return SecurityOrigin::create(m_adjustedURL)->toString();
+        return SecurityOrigin::create(adjustedURLForBindings())->toString();
 
     return securityOrigin().toString();
 }
 
+const URL& Document::adjustedURLForBindings()
+{
+    // Computed on first use rather than in setURL(): the navigation source comes from the document loader, which isn't
+    // available until the frame adopts this document.
+    if (!m_adjustedURL)
+        m_adjustedURL = adjustedURL();
+    return *m_adjustedURL;
+}
+
 URL Document::adjustedURL() const
 {
-    return page() ? page()->chrome().client().adjustedLinkComponentsParametersForAdvancedPrivacyProtections(m_url.url()) : m_url.url();
+    return page() ? page()->chrome().client().adjustedLinkComponentsParametersForAdvancedPrivacyProtections(m_url.url(), navigationSourceURL()) : m_url.url();
 }
 
 // https://html.spec.whatwg.org/#fallback-base-url
@@ -7925,7 +7953,7 @@ String Document::domainForBindings()
     // Subdomain hiding sets the host to the registrable domain, and document.domain can't be relaxed below the
     // registrable domain, so the adjusted host is correct whether or not the page has set document.domain.
     if (shouldAdjustOriginForBindings())
-        return m_adjustedURL.host().toString();
+        return adjustedURLForBindings().host().toString();
 
     return domain();
 }

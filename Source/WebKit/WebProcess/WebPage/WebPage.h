@@ -2103,7 +2103,7 @@ public:
 
     std::pair<URL, WebCore::DidFilterLinkDecoration> applyLinkDecorationFilteringWithResult(const URL&, WebCore::LinkDecorationFilteringTrigger);
     URL applyLinkDecorationFiltering(const URL& url, WebCore::LinkDecorationFilteringTrigger trigger) { return applyLinkDecorationFilteringWithResult(url, trigger).first; }
-    URL adjustedLinkComponentsParametersForAdvancedPrivacyProtections(const URL&);
+    URL adjustedLinkComponentsParametersForAdvancedPrivacyProtections(const URL&, const URL& navigationSourceURL);
 
 #if ENABLE(IMAGE_ANALYSIS)
     void requestTextRecognition(WebCore::Element&, WebCore::TextRecognitionOptions&&, CompletionHandler<void(RefPtr<WebCore::Element>&&)>&& = { });
@@ -3700,7 +3700,7 @@ inline bool WebPage::shouldAvoidComputingPostLayoutDataForEditorState() const { 
 #endif
 
 #if !PLATFORM(COCOA)
-inline URL WebPage::adjustedLinkComponentsParametersForAdvancedPrivacyProtections(const URL& url) { return url; }
+inline URL WebPage::adjustedLinkComponentsParametersForAdvancedPrivacyProtections(const URL& url, const URL&) { return url; }
 #endif
 
 } // namespace WebKit

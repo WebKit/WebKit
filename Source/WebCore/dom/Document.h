@@ -962,9 +962,10 @@ public:
     WEBCORE_EXPORT void setURL(URL&&);
     WEBCORE_EXPORT const URL& urlForBindings();
 
-    URL adjustedURL() const;
     OptionSet<LinkComponentHidingAudience> linkComponentHidingAudience();
-    const URL& adjustedURLForBindings() const LIFETIME_BOUND { return m_adjustedURL; }
+    // What document.URL is for the scripts that link components are hidden from, whichever script is running.
+    const URL& adjustedURLForBindings() LIFETIME_BOUND;
+    URL navigationSourceURL() const;
     ConsistentQueryParameterFilteringLevel consistentQueryParameterFilteringLevelForBindings();
 
     const URL& creationURL() const LIFETIME_BOUND { return m_creationURL; }
@@ -2366,6 +2367,7 @@ private:
     bool isCrossSiteScript();
     bool isKnownTrackingScript();
     bool shouldAdjustURLForBindings();
+    URL adjustedURL() const;
     bool shouldAdjustReferrerForBindings(const NavigationRequester&);
     bool shouldAdjustOriginForBindings();
 
@@ -2501,7 +2503,7 @@ private:
     URL m_cookieURL; // The URL to use for cookie access.
     URL m_firstPartyForCookies; // The policy URL for third-party cookie blocking.
     URL m_siteForCookies; // The policy URL for Same-Site cookies.
-    URL m_adjustedURL; // The URL to return for bindings after a cross-site navigation when advanced privacy protections are enabled.
+    std::optional<URL> m_adjustedURL; // The URL to return for bindings after a cross-site navigation when advanced privacy protections are enabled.
     std::optional<ConsistentQueryParameterFilteringLevel> m_consistentQueryParameterFilteringLevelForBindings;
 
     // Document.documentURI:

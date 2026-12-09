@@ -43,6 +43,8 @@ struct DocumentURLMutationURLConstraints {
     std::optional<RegistrableDomain> domain; // std::nullopt matches any domain.
     String subdomain; // Empty matches any subdomain.
     String path; // Empty matches any path.
+
+    bool isEmpty() const { return !domain && subdomain.isEmpty() && path.isEmpty(); }
 };
 
 // A rule describing a tracking identifier that lives in a part of the URL other than the query string.
@@ -53,6 +55,7 @@ struct DocumentURLMutationData {
     String queryParameter; // Query only.
     unsigned index { 0 }; // 1-based. Path and Subdomain only.
     DocumentURLMutationURLConstraints documentURL; // Only query rules may omit the domain.
+    DocumentURLMutationURLConstraints sourceURL; // The URL of the navigation source.
     String pattern; // Empty matches any value.
 };
 

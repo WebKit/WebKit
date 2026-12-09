@@ -1048,7 +1048,8 @@ private:
 };
 
 // Returns what a first-party inline script and a third-party script see for document.URL, in that order.
-static RetainPtr<NSArray<NSString *>> documentURLsSeenByScripts(NSString *requestURLString, bool enableLinkComponentHiding = true)
+// The referrer is the navigation source.
+static RetainPtr<NSArray<NSString *>> documentURLsSeenByScripts(NSString *requestURLString, bool enableLinkComponentHiding = true, NSString *referrer = @"https://webkit.org")
 {
     auto webView = setUpWebViewForTestingQueryParameterHiding(@"<!DOCTYPE html>"
         "<html>"
@@ -1060,7 +1061,7 @@ static RetainPtr<NSArray<NSString *>> documentURLsSeenByScripts(NSString *reques
         "        <script src='custom://thirdparty/script.js'></script>"
         "    </head>"
         "    <body>Hello world</body>"
-        "</html>", requestURLString, @"https://webkit.org", enableLinkComponentHiding);
+        "</html>", requestURLString, referrer, enableLinkComponentHiding);
 
     return [webView objectByEvaluatingJavaScript:@"window.results"];
 }
@@ -1146,6 +1147,43 @@ TEST(AdvancedPrivacyProtections, DoNotHideSubdomainsWhenLinkComponentRuleDoesNot
     EXPECT_WK_STREQ("thirdparty: custom://login.AbCdEfGhIjKlMnOpQrS.zero.firstparty.com/index.html", [results objectAtIndex:1]);
 }
 
+TEST(AdvancedPrivacyProtections, HidePathOnlyWhenNavigationSourceMatchesLinkComponentRule)
+{
+    AllowedLinkFilteringDataRequestSwizzler allowListSwizzler { @[ @"preserveMe" ] };
+    QueryParameterRequestSwizzler blockListSwizzler { @[ @"blockMe" ], @[ @"" ], @[ @"" ] };
+    DocumentURLMutationDataScope dataScope { @"[{ \"component\": \"path\", \"key\": \"path[3]\", \"domain\": \"firstparty.com\", \"sourceDomain\": \"source.example\", \"pattern\": \"[A-Za-z0-9]{19}\" }]" };
+    auto* urlString = @"custom://firstparty.com/status/index.html/AbCdEfGhIjKlMnOpQrS/20";
+
+    auto results = documentURLsSeenByScripts(urlString, true, @"https://www.source.example/page.html");
+    EXPECT_EQ(2U, [results count]);
+    EXPECT_WK_STREQ("thirdparty: custom://firstparty.com/", [results objectAtIndex:1]);
+
+    results = documentURLsSeenByScripts(urlString, true, @"https://other.example/page.html");
+    EXPECT_EQ(2U, [results count]);
+    EXPECT_WK_STREQ("thirdparty: custom://firstparty.com/status/index.html/AbCdEfGhIjKlMnOpQrS/20", [results objectAtIndex:1]);
+}
+
+TEST(AdvancedPrivacyProtections, HidePathOnlyWhenNavigationSourceSubdomainOrPathMatchesLinkComponentRule)
+{
+    AllowedLinkFilteringDataRequestSwizzler allowListSwizzler { @[ @"preserveMe" ] };
+    QueryParameterRequestSwizzler blockListSwizzler { @[ @"blockMe" ], @[ @"" ], @[ @"" ] };
+    DocumentURLMutationDataScope dataScope { @"[{ \"component\": \"path\", \"key\": \"path[3]\", \"domain\": \"firstparty.com\", \"sourceDomain\": \"source.example\", \"sourceSubdomain\": \"mail\", \"sourcePath\": \"/redirect/\", \"pattern\": \"[A-Za-z0-9]{19}\" }]" };
+    auto* urlString = @"custom://firstparty.com/status/index.html/AbCdEfGhIjKlMnOpQrS/20";
+
+    // As for the document URL, seeing either the source subdomain or the source path is enough.
+    auto results = documentURLsSeenByScripts(urlString, true, @"https://mail.source.example/page.html");
+    EXPECT_EQ(2U, [results count]);
+    EXPECT_WK_STREQ("thirdparty: custom://firstparty.com/", [results objectAtIndex:1]);
+
+    results = documentURLsSeenByScripts(urlString, true, @"https://www.source.example/redirect/page.html");
+    EXPECT_EQ(2U, [results count]);
+    EXPECT_WK_STREQ("thirdparty: custom://firstparty.com/", [results objectAtIndex:1]);
+
+    results = documentURLsSeenByScripts(urlString, true, @"https://www.source.example/page.html");
+    EXPECT_EQ(2U, [results count]);
+    EXPECT_WK_STREQ("thirdparty: custom://firstparty.com/status/index.html/AbCdEfGhIjKlMnOpQrS/20", [results objectAtIndex:1]);
+}
+
 TEST(AdvancedPrivacyProtections, IgnoreInvalidLinkComponentRules)
 {
     AllowedLinkFilteringDataRequestSwizzler allowListSwizzler { @[ @"preserveMe" ] };
@@ -1155,6 +1193,10 @@ TEST(AdvancedPrivacyProtections, IgnoreInvalidLinkComponentRules)
         "{ \"component\": \"path\", \"key\": \"path[3]\", \"domain\": \"*\", \"pattern\": \"[A-Za-z0-9]{19}\" },"
         // Missing domain.
         "{ \"component\": \"path\", \"key\": \"path[3]\", \"pattern\": \"[A-Za-z0-9]{19}\" },"
+        // Empty source constraint, which would otherwise match every source.
+        "{ \"component\": \"path\", \"key\": \"path[3]\", \"domain\": \"firstparty.com\", \"sourceDomain\": \"\", \"pattern\": \"[A-Za-z0-9]{19}\" },"
+        // Malformed source constraint.
+        "{ \"component\": \"path\", \"key\": \"path[3]\", \"domain\": \"firstparty.com\", \"sourceDomain\": 5, \"pattern\": \"[A-Za-z0-9]{19}\" },"
         // Unknown component.
         "{ \"component\": \"hostname\", \"key\": \"path[3]\", \"domain\": \"firstparty.com\" },"
         // Invalid regular expression.
@@ -1272,7 +1314,9 @@ struct LinkComponentHidingReferrers {
 // which creates an iframe whose src is the JavaScript expression iframeSourceExpression, and collects what each reader sees as document.referrer.
 // When iframeSourceExpression is nil, the hiding page instead navigates the tab to https://widget.example/next.html.
 // When it's empty, the iframe has no src.
-static LinkComponentHidingReferrers referrersForLinkComponentHiding(NSString *setupURLString, NSString *hidingPagePathAndQuery, NSString *iframeSourceExpression, NSString *iframeReferrerPolicy = nil, BOOL enableLinkComponentHiding = YES)
+// When clientLoadReferrer is non-nil, the hiding page is loaded by the client, as for a typed URL, instead of by following
+// the link; an empty clientLoadReferrer sends no Referer.
+static LinkComponentHidingReferrers referrersForLinkComponentHiding(NSString *setupURLString, NSString *hidingPagePathAndQuery, NSString *iframeSourceExpression, NSString *iframeReferrerPolicy = nil, BOOL enableLinkComponentHiding = YES, NSString *clientLoadReferrer = nil)
 {
     static constexpr auto javaScriptContentType = "text/javascript"_s;
     bool frameRunsReaders = iframeSourceExpression.length && ![iframeSourceExpression hasPrefix:@"'about:"];
@@ -1325,7 +1369,13 @@ static LinkComponentHidingReferrers referrersForLinkComponentHiding(NSString *se
 
     [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:setupURLString]]];
     [navigationDelegate waitForDidFinishNavigation];
-    [webView evaluateJavaScript:@"document.querySelector('a').click()" completionHandler:nil];
+    if (clientLoadReferrer) {
+        RetainPtr request = adoptNS([[NSMutableURLRequest alloc] initWithURL:adoptNS([[NSURL alloc] initWithString:hidingPageURL.createNSString().get()]).get()]);
+        if (clientLoadReferrer.length)
+            [request setValue:clientLoadReferrer forHTTPHeaderField:@"Referer"];
+        [webView loadRequest:request.get()];
+    } else
+        [webView evaluateJavaScript:@"document.querySelector('a').click()" completionHandler:nil];
     [navigationDelegate waitForDidFinishNavigation];
 
     if (!iframeSourceExpression) {
@@ -1376,6 +1426,72 @@ TEST(AdvancedPrivacyProtections, HidePathFromReferrerOfSameOriginIframe)
         EXPECT_WK_STREQ("https://login.abcdefghijklmnopqrs.zero.site.example/", seen[@"crossSite"]);
         EXPECT_WK_STREQ("https://login.abcdefghijklmnopqrs.zero.site.example/", seen[@"tracker"]);
     }
+}
+
+static NSString * const pathRuleForStatusPageFromMediumLevelSource = @"[{ \"component\": \"path\", \"key\": \"path[2]\", \"domain\": \"site.example\", \"path\": \"/status/\", \"sourceDomain\": \"consistentqueryparameterfiltering-medium.internal\", \"pattern\": \"page\\\\.html\" }]";
+static NSString * const pathRuleForStatusPageFromOtherSource = @"[{ \"component\": \"path\", \"key\": \"path[2]\", \"domain\": \"site.example\", \"path\": \"/status/\", \"sourceDomain\": \"other.example\", \"pattern\": \"page\\\\.html\" }]";
+
+// The link is no-referrer, so the hiding page only knows its source from the requester of the navigation.
+TEST(AdvancedPrivacyProtections, HidePathWhenLinkClickSourceMatchesLinkComponentRule)
+{
+    AllowedLinkFilteringDataRequestSwizzler allowListSwizzler { @[ @"preserveMe" ] };
+    DocumentURLMutationDataScope dataScope { pathRuleForStatusPageFromMediumLevelSource };
+
+    auto referrers = referrersForLinkComponentHiding(@"https://consistentqueryparameterfiltering-medium.internal/source.html", @"/status/page.html", @"'/?x'");
+
+    EXPECT_WK_STREQ("https://login.abcdefghijklmnopqrs.zero.site.example/status/page.html", referrers.reportedByFrame.get()[@"firstParty"]);
+    EXPECT_WK_STREQ("https://login.abcdefghijklmnopqrs.zero.site.example/", referrers.reportedByFrame.get()[@"crossSite"]);
+    EXPECT_WK_STREQ("https://login.abcdefghijklmnopqrs.zero.site.example/", referrers.reportedByFrame.get()[@"tracker"]);
+}
+
+TEST(AdvancedPrivacyProtections, DoNotHidePathWhenLinkClickSourceDoesNotMatchLinkComponentRule)
+{
+    AllowedLinkFilteringDataRequestSwizzler allowListSwizzler { @[ @"preserveMe" ] };
+    DocumentURLMutationDataScope dataScope { pathRuleForStatusPageFromOtherSource };
+
+    auto referrers = referrersForLinkComponentHiding(@"https://consistentqueryparameterfiltering-medium.internal/source.html", @"/status/page.html", @"'/?x'");
+
+    EXPECT_WK_STREQ("https://login.abcdefghijklmnopqrs.zero.site.example/status/page.html", referrers.reportedByFrame.get()[@"crossSite"]);
+    EXPECT_WK_STREQ("https://login.abcdefghijklmnopqrs.zero.site.example/status/page.html", referrers.reportedByFrame.get()[@"tracker"]);
+}
+
+// A typed URL is credited to its Referer, not to the page the tab was showing, even though the cross-site load switches
+// web processes. Crediting the previous page (medium level, and the rule's source domain) would hide the path from
+// cross-site and tracking scripts; the Referer is on the low level and doesn't match the rule, so nothing is hidden.
+TEST(AdvancedPrivacyProtections, DoNotCreditTypedURLToPreviousPageForLinkComponentRule)
+{
+    AllowedLinkFilteringDataRequestSwizzler allowListSwizzler { @[ @"preserveMe" ] };
+    DocumentURLMutationDataScope dataScope { pathRuleForStatusPageFromMediumLevelSource };
+
+    auto referrers = referrersForLinkComponentHiding(@"https://consistentqueryparameterfiltering-medium.internal/source.html", @"/status/page.html", @"'/?x'", nil, YES, @"https://consistentqueryparameterfiltering-low.internal/");
+
+    EXPECT_WK_STREQ("https://login.abcdefghijklmnopqrs.zero.site.example/status/page.html", referrers.reportedByFrame.get()[@"crossSite"]);
+    EXPECT_WK_STREQ("https://login.abcdefghijklmnopqrs.zero.site.example/status/page.html", referrers.reportedByFrame.get()[@"tracker"]);
+}
+
+TEST(AdvancedPrivacyProtections, CreditTypedURLToRefererForLinkComponentRule)
+{
+    AllowedLinkFilteringDataRequestSwizzler allowListSwizzler { @[ @"preserveMe" ] };
+    DocumentURLMutationDataScope dataScope { pathRuleForStatusPageFromMediumLevelSource };
+
+    // The previous page is on a domain with no consistency level, so only the Referer can make the path hidden.
+    auto referrers = referrersForLinkComponentHiding(@"https://www.source.example/source.html", @"/status/page.html", @"'/?x'", nil, YES, @"https://consistentqueryparameterfiltering-medium.internal/");
+
+    EXPECT_WK_STREQ("https://login.abcdefghijklmnopqrs.zero.site.example/", referrers.reportedByFrame.get()[@"crossSite"]);
+    EXPECT_WK_STREQ("https://login.abcdefghijklmnopqrs.zero.site.example/", referrers.reportedByFrame.get()[@"tracker"]);
+}
+
+// The previous page doesn't count as the source of a typed URL for consistent query parameter filtering either, so a typed
+// URL without a Referer gets no consistency level, and nothing is hidden.
+TEST(AdvancedPrivacyProtections, DoNotApplyConsistencyLevelOfPreviousPageToTypedURL)
+{
+    AllowedLinkFilteringDataRequestSwizzler allowListSwizzler { @[ @"preserveMe" ] };
+    DocumentURLMutationDataScope dataScope { pathRuleForStatusPage };
+
+    auto referrers = referrersForLinkComponentHiding(@"https://consistentqueryparameterfiltering-medium.internal/source.html", @"/status/page.html", @"'/?x'", nil, YES, @"");
+
+    EXPECT_WK_STREQ("https://login.abcdefghijklmnopqrs.zero.site.example/status/page.html", referrers.reportedByFrame.get()[@"crossSite"]);
+    EXPECT_WK_STREQ("https://login.abcdefghijklmnopqrs.zero.site.example/status/page.html", referrers.reportedByFrame.get()[@"tracker"]);
 }
 
 TEST(AdvancedPrivacyProtections, HideSubdomainsFromReferrerWithUnsafeURLPolicy)

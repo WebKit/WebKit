@@ -1504,14 +1504,21 @@ static bool urlMatchesDocumentURLMutationConstraints(const DocumentURLMutationUR
     return !constraints.path.isEmpty() && url.path().contains(StringView { constraints.path });
 }
 
-static bool linkComponentRuleAppliesToURL(const DocumentURLMutationData& rule, const URL& url, const RegistrableDomain& domain)
+static bool linkComponentRuleAppliesToURL(const DocumentURLMutationData& rule, const URL& url, const RegistrableDomain& domain, const URL& sourceURL, const RegistrableDomain& sourceDomain)
 {
-    return urlMatchesDocumentURLMutationConstraints(rule.documentURL, url, domain);
+    if (!urlMatchesDocumentURLMutationConstraints(rule.documentURL, url, domain))
+        return false;
+
+    if (rule.sourceURL.isEmpty())
+        return true;
+
+    // A rule with source constraints only applies when the navigation source is known.
+    return !sourceDomain.isEmpty() && urlMatchesDocumentURLMutationConstraints(rule.sourceURL, sourceURL, sourceDomain);
 }
 
 #endif // ENABLE(ADVANCED_PRIVACY_PROTECTIONS)
 
-URL WebPage::adjustedLinkComponentsParametersForAdvancedPrivacyProtections(const URL& url)
+URL WebPage::adjustedLinkComponentsParametersForAdvancedPrivacyProtections(const URL& url, const URL& navigationSourceURL)
 {
 #if ENABLE(ADVANCED_PRIVACY_PROTECTIONS)
     bool hasAllowedQueryParameters = !m_internals->allowedQueryParametersForAdvancedPrivacyProtections.isEmpty();
@@ -1527,6 +1534,8 @@ URL WebPage::adjustedLinkComponentsParametersForAdvancedPrivacyProtections(const
 
     auto sanitizedURL = url;
     auto domain = RegistrableDomain { url };
+    // Computed once, rather than for each rule.
+    RegistrableDomain navigationSourceDomain { navigationSourceURL };
 
     // Rules are evaluated against the original URL, so that hiding one component can't affect the matching of another.
     bool shouldHidePath = false;
@@ -1534,7 +1543,7 @@ URL WebPage::adjustedLinkComponentsParametersForAdvancedPrivacyProtections(const
     bool shouldHideFragment = false;
     if (!domain.isEmpty()) {
         for (const auto& rule : linkComponentRules) {
-            if (!linkComponentRuleAppliesToURL(rule, url, domain))
+            if (!linkComponentRuleAppliesToURL(rule, url, domain, navigationSourceURL, navigationSourceDomain))
                 continue;
 
             switch (rule.component) {
@@ -1572,7 +1581,7 @@ URL WebPage::adjustedLinkComponentsParametersForAdvancedPrivacyProtections(const
             return linkComponentRules->containsIf([&](const auto& rule) {
                 return rule.component == LinkComponent::Query
                     && rule.queryParameter == key
-                    && linkComponentRuleAppliesToURL(rule, url, domain)
+                    && linkComponentRuleAppliesToURL(rule, url, domain, navigationSourceURL, navigationSourceDomain)
                     && matchesLinkComponentPattern(rule.pattern, value);
             });
         });

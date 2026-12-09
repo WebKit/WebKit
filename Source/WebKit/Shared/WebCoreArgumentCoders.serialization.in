@@ -5783,6 +5783,7 @@ struct WebCore::DocumentURLMutationData {
     String queryParameter;
     unsigned index;
     WebCore::DocumentURLMutationURLConstraints documentURL;
+    WebCore::DocumentURLMutationURLConstraints sourceURL;
     String pattern;
 };
 
