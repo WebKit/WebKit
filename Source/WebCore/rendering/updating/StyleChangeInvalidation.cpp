@@ -29,11 +29,18 @@
 #include "AXObjectCache.h"
 #include "Document.h"
 #include "EventHandler.h"
+#include "LayoutIntegrationBoxTreeUpdater.h"
+#include "LayoutIntegrationLineLayout.h"
 #include "LocalFrame.h"
+#include "Page.h"
+#include "RenderBlock.h"
 #include "RenderElement.h"
 #include "RenderElementInlines.h"
+#include "RenderFragmentedFlow.h"
+#include "RenderLayer.h"
 #include "RenderListItem.h"
 #include "RenderObjectDocument.h"
+#include "RenderObjectInlines.h"
 #include "StyleComputedStyle+GettersInlines.h"
 #include "StyleFillLayers.h"
 #include "StyleImage.h"
@@ -43,26 +50,96 @@
 
 namespace WebCore {
 
-StyleChangeInvalidation::StyleChangeInvalidation(RenderElement& renderer, const Style::ComputedStyle* oldStyle)
+StyleChangeInvalidation::StyleChangeInvalidation(RenderElement& renderer, Style::Difference diff)
     : m_renderer(renderer)
-    , m_oldStyle(oldStyle)
+    , m_diff(diff)
 {
 }
 
-void StyleChangeInvalidation::update()
+void StyleChangeInvalidation::invalidateBeforeChange(const Style::ComputedStyle& newStyle)
 {
-    notifyAccessibilityOfInertOrVisibilityChange();
-    notifyTextManipulationController();
-    invalidateRenderingDependentRegions();
-#if !PLATFORM(IOS_FAMILY)
-    scheduleCursorUpdate();
+    CheckedRef renderer = m_renderer;
+    if (!renderer->hasInitializedStyle())
+        return;
+    CheckedRef oldStyle = renderer->style();
+
+    auto invalidateLineLayout = [&] {
+        if (m_diff < Style::DifferenceResult::Repaint || !LayoutIntegration::BoxTreeUpdater::isInLiveFormattingContext(renderer))
+            return;
+        if (CheckedPtr lineLayout = LayoutIntegration::LineLayout::containing(renderer))
+            lineLayout->styleWillChange(renderer, newStyle, m_diff);
+    };
+    invalidateLineLayout();
+
+    auto dirtyVisibleContentStatus = [&] {
+        // Keep layer hierarchy visibility bits up to date if visibility or skipped content state changes.
+        if (Style::effectiveVisibility(oldStyle) != Style::effectiveVisibility(newStyle)) {
+            if (CheckedPtr layer = renderer->enclosingLayer())
+                layer->dirtyVisibleContentStatusIncludingAncestors();
+        }
+
+        if (oldStyle->usedContentVisibility() != newStyle.usedContentVisibility()) {
+            if (CheckedPtr layer = renderer->enclosingLayer())
+                layer->dirtyVisibleContentStatus();
+        }
+    };
+    dirtyVisibleContentStatus();
+
+    auto invalidateEventRegion = [&] {
+        auto needsInvalidateEventRegion = [&] {
+            if (oldStyle->usedPointerEvents() != newStyle.usedPointerEvents())
+                return true;
+#if ENABLE(TOUCH_ACTION_REGIONS)
+            if (oldStyle->usedTouchAction() != newStyle.usedTouchAction())
+                return true;
 #endif
-    updateImageClients();
+            if (oldStyle->eventListenerRegionTypes() != newStyle.eventListenerRegionTypes())
+                return true;
+#if ENABLE(EDITABLE_REGION)
+            bool wasEditable = oldStyle->usedUserModify() != UserModify::ReadOnly;
+            bool isEditable = newStyle.usedUserModify() != UserModify::ReadOnly;
+            if (wasEditable != isEditable)
+                return protect(renderer->page())->shouldBuildEditableRegion();
+#endif
+            return false;
+        };
+        if (!needsInvalidateEventRegion())
+            return;
+        // Usually the event region gets updated as a result of paint invalidation. Here we need to request an update explicitly.
+        if (CheckedPtr layer = renderer->enclosingLayer())
+            layer->invalidateEventRegion(RenderLayer::EventRegionInvalidationReason::Style);
+    };
+    invalidateEventRegion();
+
+    auto invalidateEnclosingFragmentedFlowInfo = [&] {
+        if (renderer->fragmentedFlowState() == RenderObject::FragmentedFlowState::NotInsideFlow)
+            return;
+        ASSERT(renderer->enclosingFragmentedFlow());
+        if (oldStyle->position() == newStyle.position())
+            return;
+        CheckedPtr newContainingBlock = RenderObject::containingBlockForPositionType(newStyle.position(), renderer);
+        ASSERT(renderer->containingBlock() && newContainingBlock);
+        if (renderer->containingBlock() == newContainingBlock || !newContainingBlock)
+            return;
+        if (CheckedPtr enclosingFragmentedFlow = renderer->enclosingFragmentedFlow(); enclosingFragmentedFlow && !newContainingBlock->isDescendantOf(enclosingFragmentedFlow.get()))
+            enclosingFragmentedFlow->removeFlowChildInfo(renderer);
+    };
+    invalidateEnclosingFragmentedFlowInfo();
 }
 
-void StyleChangeInvalidation::notifyAccessibilityOfInertOrVisibilityChange()
+void StyleChangeInvalidation::invalidateAfterChange(const Style::ComputedStyle* oldStyle)
 {
-    CheckedPtr oldStyle = m_oldStyle;
+    notifyAccessibilityOfInertOrVisibilityChange(oldStyle);
+    notifyTextManipulationController();
+    invalidateRenderingDependentRegions(oldStyle);
+#if !PLATFORM(IOS_FAMILY)
+    scheduleCursorUpdate(oldStyle);
+#endif
+    updateImageClients(oldStyle);
+}
+
+void StyleChangeInvalidation::notifyAccessibilityOfInertOrVisibilityChange(const Style::ComputedStyle* oldStyle)
+{
     if (!oldStyle)
         return;
     CheckedRef renderer = m_renderer;
@@ -86,9 +163,8 @@ void StyleChangeInvalidation::notifyTextManipulationController()
         textManipulationController->didAddOrCreateRendererForNode(*element);
 }
 
-void StyleChangeInvalidation::invalidateRenderingDependentRegions()
+void StyleChangeInvalidation::invalidateRenderingDependentRegions(const Style::ComputedStyle* oldStyle)
 {
-    CheckedPtr oldStyle = m_oldStyle;
     if (!oldStyle)
         return;
     CheckedRef renderer = m_renderer;
@@ -99,9 +175,8 @@ void StyleChangeInvalidation::invalidateRenderingDependentRegions()
 }
 
 #if !PLATFORM(IOS_FAMILY)
-void StyleChangeInvalidation::scheduleCursorUpdate()
+void StyleChangeInvalidation::scheduleCursorUpdate(const Style::ComputedStyle* oldStyle)
 {
-    CheckedPtr oldStyle = m_oldStyle;
     CheckedRef renderer = m_renderer;
     if (!oldStyle || !renderer->parent() || oldStyle->cursor() == protect(renderer->style())->cursor())
         return;
@@ -109,7 +184,7 @@ void StyleChangeInvalidation::scheduleCursorUpdate()
 }
 #endif
 
-void StyleChangeInvalidation::updateImageClients()
+void StyleChangeInvalidation::updateImageClients(const Style::ComputedStyle* oldStyle)
 {
     auto updateImagesInStyle = [&](const Style::ComputedStyle* style, const Style::ComputedStyle* oldStyle) {
         if (!style && !oldStyle)
@@ -124,13 +199,13 @@ void StyleChangeInvalidation::updateImageClients()
     };
 
     CheckedRef newStyle = m_renderer->style();
-    updateImagesInStyle(newStyle.ptr(), m_oldStyle.get());
+    updateImagesInStyle(newStyle.ptr(), oldStyle);
 
     // Are there other pseudo-elements that need the resources to be registered?
-    updateImagesInStyle(protect(newStyle->pseudoElementStyle({ PseudoElementType::FirstLine })), m_oldStyle ? protect(m_oldStyle->pseudoElementStyle({ PseudoElementType::FirstLine })) : nullptr);
+    updateImagesInStyle(protect(newStyle->pseudoElementStyle({ PseudoElementType::FirstLine })), oldStyle ? protect(oldStyle->pseudoElementStyle({ PseudoElementType::FirstLine })) : nullptr);
 
     if (is<RenderListItem>(m_renderer))
-        updateImage(m_oldStyle ? RenderListItem::outsideMarkerImage(*m_oldStyle).get() : nullptr, RenderListItem::outsideMarkerImage(newStyle).get());
+        updateImage(oldStyle ? RenderListItem::outsideMarkerImage(*oldStyle).get() : nullptr, RenderListItem::outsideMarkerImage(newStyle).get());
 }
 
 template<typename FillLayers> void StyleChangeInvalidation::updateFillImages(const FillLayers* oldLayers, const FillLayers* newLayers)
