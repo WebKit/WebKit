@@ -277,12 +277,15 @@ auto HTMLModelElement::selectModelSource() const -> SelectedModelSource
         if (!queries.isEmpty() && !MQ::MediaQueryEvaluator { screenAtom(), document }.evaluate(queries))
             continue;
 
-        if (auto src = element->getNonEmptyURLAttribute(srcAttr); src.isValid()) {
-            bool mayBeSTL = isSTLEnabled && (type.isEmpty() || MIMETypeRegistry::isSTLMIMEType(type));
-            if (!mayBeSTL)
-                return { WTF::move(src), nullAtom() };
-            auto& sourceSurfaceColor = element->attributeWithoutSynchronization(surfacecolorAttr);
-            return { WTF::move(src), sourceSurfaceColor.isNull() ? surfaceColor : sourceSurfaceColor };
+        auto rawSrc = element->attributeWithoutSynchronization(srcAttr).string().trim(isASCIIWhitespace);
+        if (!rawSrc.isEmpty()) {
+            if (auto src = document->encodingParseURL(rawSrc); src.isValid()) {
+                bool mayBeSTL = isSTLEnabled && (type.isEmpty() || MIMETypeRegistry::isSTLMIMEType(type));
+                if (!mayBeSTL)
+                    return { WTF::move(src), nullAtom() };
+                auto& sourceSurfaceColor = element->attributeWithoutSynchronization(surfacecolorAttr);
+                return { WTF::move(src), sourceSurfaceColor.isNull() ? surfaceColor : sourceSurfaceColor };
+            }
         }
     }
 
@@ -404,8 +407,12 @@ void HTMLModelElement::updatePlayerVisibility()
             return;
         }
 
-        if (isModelDeferred())
-            startLoadModelTimer();
+        if (isModelDeferred()) {
+            if (controller->isPortalVisible())
+                sourceRequestResource();
+            else
+                startLoadModelTimer();
+        }
         return;
     }
 #endif

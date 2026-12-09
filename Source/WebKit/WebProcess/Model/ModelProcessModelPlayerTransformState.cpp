@@ -69,6 +69,8 @@ static bool areSameSignAndAlmostEqual(float a, float b, float tolerance)
 
     float absA = std::abs(a);
     float absB = std::abs(b);
+    if (absA <= tolerance && absB <= tolerance)
+        return true;
     return std::abs(absA - absB) < tolerance * std::min(absA, absB);
 }
 

@@ -237,6 +237,19 @@ async_test((t) => {
         model.moveBefore(source, null);
     }), { once: true });
 }, "Moving a <source> from a <picture> into a <model> with moveBefore() must notify the old <picture>.");
+
+test(() => {
+    const template = document.createElement("template");
+    template.innerHTML = '<model><source src="model.usdz"></model>';
+    const fragment = template.content.cloneNode(true);
+    const model = fragment.querySelector("model");
+    assert_equals(model.currentSrc, "", "model in inert template document has no currentSrc");
+
+    document.body.appendChild(fragment);
+    const source = model.querySelector("source");
+    assert_equals(model.currentSrc, source.src, "adopting <model><source> from a template resolves relative source URL");
+    model.remove();
+}, "Adopting a <model> with a relative <source src> from a <template> resolves currentSrc.");
 </script>
 </body>
 </html>
