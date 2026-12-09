@@ -1099,16 +1099,17 @@ class TestExpectedBuildSteps(unittest.TestCase):
         non_apple = {'GTK-Build-EWS', 'WPE-Build-EWS', 'Win-Build-EWS', 'PlayStation-Build-EWS'}
         self.assertEqual(queues_running('Source/WebKit/UIProcess/ios/WKContentView.mm'), apple | {'macOS-Safer-CPP-Checks-EWS'})
         self.assertEqual(queues_running('Source/WebCore/platform/mac/ScrollbarThemeMac.mm'), apple | {'macOS-Safer-CPP-Checks-EWS'})
-        self.assertEqual(queues_running('Source/WebCore/platform/graphics/gstreamer/GStreamerCommon.cpp'), non_apple)
+        self.assertEqual(queues_running('Source/WebCore/platform/graphics/gstreamer/GStreamerCommon.cpp'), non_apple - {'Win-Build-EWS'})
+        self.assertEqual(queues_running('Source/WebCore/platform/graphics/skia/GraphicsContextSkia.cpp'), non_apple)
         # PlayStation-Build-EWS triggers no tests, so it skips changes to LayoutTests.
-        self.assertEqual(queues_running('LayoutTests/platform/glib/TestExpectations'), non_apple - {'PlayStation-Build-EWS'})
+        self.assertEqual(queues_running('LayoutTests/platform/glib/TestExpectations'), {'GTK-Build-EWS', 'WPE-Build-EWS'})
         # visionOS-27-Build-EWS triggers no tests, so it skips changes to LayoutTests.
         ios_with_tests = ios - {'visionOS-27-Build-EWS'}
         self.assertEqual(queues_running('LayoutTests/platform/ios/TestExpectations'), ios_with_tests)
         self.assertEqual(queues_running('LayoutTests/platform/mac-wk2/TestExpectations'), mac)
         self.assertEqual(queues_running('Source/WebKit/UIProcess/win/WebView.cpp'), {'Win-Build-EWS'})
         self.assertEqual(queues_running('Source/WebKit/UIProcess/playstation/WebPageProxyPlayStation.cpp'), {'PlayStation-Build-EWS'})
-        self.assertEqual(queues_running('Source/WebKit/UIProcess/gtk/WebPageProxyGtk.cpp', 'Source/WebKit/UIProcess/ios/WKContentView.mm'), apple | non_apple | {'macOS-Safer-CPP-Checks-EWS'})
+        self.assertEqual(queues_running('Source/WebKit/UIProcess/gtk/WebPageProxyGtk.cpp', 'Source/WebKit/UIProcess/ios/WKContentView.mm'), apple | non_apple - {'Win-Build-EWS'} | {'macOS-Safer-CPP-Checks-EWS'})
         self.assertEqual(queues_running('Source/WebCore/dom/Node.cpp'), apple | non_apple | {'macOS-Safer-CPP-Checks-EWS'})
         self.assertEqual(queues_running('Source/WebCore/dom/Node.idl'), apple | non_apple | {'macOS-Safer-CPP-Checks-EWS', 'Bindings-Tests-EWS'})
 
