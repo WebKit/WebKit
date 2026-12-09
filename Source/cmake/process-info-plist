@@ -116,4 +116,6 @@ def main(argv):
 
 
 if __name__ == '__main__':
-    main(sys.argv[1:])
+    with open(sys.argv[1], encoding='utf-8') as jobs:
+        for job in jobs:
+            main(job.rstrip('\n').split('\t'))

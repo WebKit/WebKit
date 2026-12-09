@@ -18,7 +18,8 @@
 # keys here.
 #
 # <output> is only rewritten when its contents change, so reconfiguring doesn't
-# relink or re-sign the bundle it belongs to.
+# relink or re-sign the bundle it belongs to. It's written by
+# WEBKIT_WRITE_INFO_PLISTS which CMakeLists.txt calls after adding every target.
 
 function(WEBKIT_PROCESS_INFO_PLIST _input _output)
     cmake_parse_arguments(_arg "PREPROCESS" "APP_ICON;TARGET" "PREPROCESSOR_DEFINITIONS;REQUIRED_DEVICE_CAPABILITIES;TARGETED_DEVICE_FAMILY" ${ARGN})
@@ -28,6 +29,12 @@ function(WEBKIT_PROCESS_INFO_PLIST _input _output)
 
     get_filename_component(_input ${_input} ABSOLUTE BASE_DIR ${CMAKE_CURRENT_SOURCE_DIR})
     get_filename_component(_output ${_output} ABSOLUTE BASE_DIR ${CMAKE_CURRENT_BINARY_DIR})
+
+    get_property(_written GLOBAL PROPERTY _WEBKIT_INFO_PLISTS_WRITTEN)
+    if (_written)
+        message(FATAL_ERROR "Info.plist \"${_output}\" is requested after WEBKIT_WRITE_INFO_PLISTS")
+    endif ()
+
     set(_script ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/process-info-plist)
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${_input} ${_script})
 
@@ -54,14 +61,32 @@ function(WEBKIT_PROCESS_INFO_PLIST _input _output)
     if (_arg_APP_ICON)
         list(APPEND _options --app-icon ${_arg_APP_ICON})
     endif ()
-    execute_process(
-        COMMAND ${Python_EXECUTABLE} ${_script} ${_configured} ${_output}
-            --platform ${WEBKIT_PLATFORM_NAME}
-            --sdk ${WEBKIT_SDK_NAME}
-            --deployment-target ${CMAKE_OSX_DEPLOYMENT_TARGET}
-            ${_options}
-        COMMAND_ERROR_IS_FATAL ANY)
+    set(_job ${_configured} ${_output}
+        --platform ${WEBKIT_PLATFORM_NAME}
+        --sdk ${WEBKIT_SDK_NAME}
+        --deployment-target ${CMAKE_OSX_DEPLOYMENT_TARGET}
+        ${_options})
+    list(JOIN _job "\t" _job)
+    set_property(GLOBAL APPEND_STRING PROPERTY _WEBKIT_PENDING_INFO_PLISTS "${_job}\n")
     if (_arg_TARGET)
         set_target_properties(${_arg_TARGET} PROPERTIES MACOSX_FRAMEWORK_INFO_PLIST ${_output})
     endif ()
+endfunction()
+
+function(WEBKIT_WRITE_INFO_PLISTS)
+    set_property(GLOBAL PROPERTY _WEBKIT_INFO_PLISTS_WRITTEN ON)
+    get_property(_jobs GLOBAL PROPERTY _WEBKIT_PENDING_INFO_PLISTS)
+    if (NOT _jobs)
+        return ()
+    endif ()
+    set(_jobs_file ${CMAKE_BINARY_DIR}/CMakeFiles/WebKitInfoPlists.txt)
+    if (EXISTS ${_jobs_file})
+        file(READ ${_jobs_file} _old_jobs)
+    endif ()
+    if (NOT "${_old_jobs}" STREQUAL "${_jobs}")
+        file(WRITE ${_jobs_file} "${_jobs}")
+    endif ()
+    execute_process(
+        COMMAND ${Python_EXECUTABLE} ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/process-info-plist ${_jobs_file}
+        COMMAND_ERROR_IS_FATAL ANY)
 endfunction()
