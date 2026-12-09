@@ -8807,6 +8807,9 @@ class Canonicalize(steps.ShellSequence, ShellMixin, AddToLogMixin):
             if head_ref:
                 commands += [['git', 'branch', '-f', base_ref, head_ref]]
             commands += [['git', 'checkout', '--progress', base_ref]]
+            # Otherwise git-webkit canonicalize may name the identifier after the pull request branch.
+            if head_ref and head_ref != base_ref:
+                commands += [['git', 'branch', '-D', head_ref]]
         commands.append(['python3', 'Tools/Scripts/git-webkit', 'canonicalize', '-n', str(self.number_commits_to_canonicalize())])
 
         committer = (self.getProperty('owners', []) or [''])[0]
