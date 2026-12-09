@@ -48,6 +48,7 @@
 #include "CSSParserTokenRangeGuard.h"
 #include "CSSPositionValue.h"
 #include "CSSPrimitiveNumericTypes+CSSValueCreation.h"
+#include "CSSPropertyInitialValues.h"
 #include "CSSPropertyParserConsumer+Align.h"
 #include "CSSPropertyParserConsumer+Anchor.h"
 #include "CSSPropertyParserConsumer+AngleDefinitions.h"
@@ -180,6 +181,7 @@ public:
     static bool consumeRangeShorthand(CSSParserTokenRange&, PropertyParserState&, const StylePropertyShorthand&, PropertyParserResult&, RangeStartAndEndConsumer);
     static bool consumeTimelineTriggerActivationRangeShorthand(CSSParserTokenRange&, PropertyParserState&, const StylePropertyShorthand&, PropertyParserResult&);
     static bool consumeTimelineTriggerActiveRangeShorthand(CSSParserTokenRange&, PropertyParserState&, const StylePropertyShorthand&, PropertyParserResult&);
+    static bool consumeTimelineTriggerShorthand(CSSParserTokenRange&, PropertyParserState&, const StylePropertyShorthand&, PropertyParserResult&);
     static bool consumeScrollTimelineShorthand(CSSParserTokenRange&, PropertyParserState&, const StylePropertyShorthand&, PropertyParserResult&);
     static bool consumeViewTimelineShorthand(CSSParserTokenRange&, PropertyParserState&, const StylePropertyShorthand&, PropertyParserResult&);
     static bool consumeLineClampShorthand(CSSParserTokenRange&, PropertyParserState&, const StylePropertyShorthand&, PropertyParserResult&);
@@ -2331,6 +2333,62 @@ inline bool PropertyParserCustom::consumeTimelineTriggerActivationRangeShorthand
 inline bool PropertyParserCustom::consumeTimelineTriggerActiveRangeShorthand(CSSParserTokenRange& range, PropertyParserState& state, const StylePropertyShorthand& shorthand, PropertyParserResult& result)
 {
     return consumeRangeShorthand(range, state, shorthand, result, consumeSingleTimelineTriggerActiveRangeStartAndEnd);
+}
+
+inline bool PropertyParserCustom::consumeTimelineTriggerShorthand(CSSParserTokenRange& range, PropertyParserState& state, const StylePropertyShorthand&, PropertyParserResult& result)
+{
+    // https://drafts.csswg.org/animation-triggers-1/#propdef-timeline-trigger
+    // The specification requires the name and the source, as well as the activation range when the active range
+    // is specified, but the WPT tests expect all of them to be optional, so each item is parsed as:
+    //     <'timeline-trigger-name'>? <'timeline-trigger-source'>? <'timeline-trigger-activation-range'>? [ / <'timeline-trigger-active-range'> ]?
+    // with the components in that order and at least one of them specified. Omitted components are set to their initial value.
+    CSSValueListBuilder namesList;
+    CSSValueListBuilder sourcesList;
+    CSSValueListBuilder activationRangeStartsList;
+    CSSValueListBuilder activationRangeEndsList;
+    CSSValueListBuilder activeRangeStartsList;
+    CSSValueListBuilder activeRangeEndsList;
+
+    auto initialValue = [](CSSPropertyID longhand) -> Ref<CSSValue> {
+        return CSSKeywordValue::create(initialValueIDForLonghand(longhand));
+    };
+
+    do {
+        RefPtr name = CSSPropertyParsing::consumeSingleTimelineTriggerName(range, state);
+        RefPtr source = CSSPropertyParsing::consumeSingleAnimationTimeline(range, state);
+        auto activationRange = consumeSingleAnimationRangeStartAndEnd(range, state);
+
+        std::optional<std::pair<Ref<CSSValue>, Ref<CSSValue>>> activeRange;
+        if (consumeSlashIncludingWhitespace(range)) {
+            activeRange = consumeSingleTimelineTriggerActiveRangeStartAndEnd(range, state);
+            if (!activeRange)
+                return false;
+        }
+
+        if (!name && !source && !activationRange && !activeRange)
+            return false;
+
+        if (!range.atEnd() && range.peek().type() != CommaToken)
+            return false;
+
+        namesList.append(name ? name.releaseNonNull() : initialValue(CSSPropertyID::TimelineTriggerName));
+        sourcesList.append(source ? source.releaseNonNull() : initialValue(CSSPropertyID::TimelineTriggerSource));
+        activationRangeStartsList.append(activationRange ? WTF::move(activationRange->first) : initialValue(CSSPropertyID::TimelineTriggerActivationRangeStart));
+        activationRangeEndsList.append(activationRange ? WTF::move(activationRange->second) : initialValue(CSSPropertyID::TimelineTriggerActivationRangeEnd));
+        activeRangeStartsList.append(activeRange ? WTF::move(activeRange->first) : initialValue(CSSPropertyID::TimelineTriggerActiveRangeStart));
+        activeRangeEndsList.append(activeRange ? WTF::move(activeRange->second) : initialValue(CSSPropertyID::TimelineTriggerActiveRangeEnd));
+    } while (consumeCommaIncludingWhitespace(range));
+
+    if (!range.atEnd())
+        return false;
+
+    result.addPropertyForCurrentShorthand(state, CSSPropertyID::TimelineTriggerName, CSSValueList::createCommaSeparated(WTF::move(namesList)));
+    result.addPropertyForCurrentShorthand(state, CSSPropertyID::TimelineTriggerSource, CSSValueList::createCommaSeparated(WTF::move(sourcesList)));
+    result.addPropertyForCurrentShorthand(state, CSSPropertyID::TimelineTriggerActivationRangeStart, CSSValueList::createCommaSeparated(WTF::move(activationRangeStartsList)));
+    result.addPropertyForCurrentShorthand(state, CSSPropertyID::TimelineTriggerActivationRangeEnd, CSSValueList::createCommaSeparated(WTF::move(activationRangeEndsList)));
+    result.addPropertyForCurrentShorthand(state, CSSPropertyID::TimelineTriggerActiveRangeStart, CSSValueList::createCommaSeparated(WTF::move(activeRangeStartsList)));
+    result.addPropertyForCurrentShorthand(state, CSSPropertyID::TimelineTriggerActiveRangeEnd, CSSValueList::createCommaSeparated(WTF::move(activeRangeEndsList)));
+    return true;
 }
 
 inline bool PropertyParserCustom::consumeScrollTimelineShorthand(CSSParserTokenRange& range, PropertyParserState& state, const StylePropertyShorthand&, PropertyParserResult& result)
