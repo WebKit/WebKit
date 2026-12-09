@@ -26,12 +26,18 @@
 #include "config.h"
 #include "StyleChangeInvalidation.h"
 
+#include "Document.h"
+#include "EventHandler.h"
+#include "LocalFrame.h"
 #include "RenderElement.h"
+#include "RenderElementInlines.h"
 #include "RenderListItem.h"
+#include "RenderObjectDocument.h"
 #include "StyleComputedStyle+GettersInlines.h"
 #include "StyleFillLayers.h"
 #include "StyleImage.h"
 #include "StyleShapeOutside.h"
+#include "TextManipulationController.h"
 #include <wtf/ZippedRange.h>
 
 namespace WebCore {
@@ -44,8 +50,47 @@ StyleChangeInvalidation::StyleChangeInvalidation(RenderElement& renderer, const 
 
 void StyleChangeInvalidation::update()
 {
+    notifyTextManipulationController();
+    invalidateRenderingDependentRegions();
+#if !PLATFORM(IOS_FAMILY)
+    scheduleCursorUpdate();
+#endif
     updateImageClients();
 }
+
+void StyleChangeInvalidation::notifyTextManipulationController()
+{
+    CheckedRef renderer = m_renderer;
+    RefPtr element = renderer->element();
+    if (!element || !element->shouldNotifyTextManipulationControllerIfDisplayed() || renderer->isSkippedContent())
+        return;
+    element->clearShouldNotifyTextManipulationControllerIfDisplayed();
+    if (CheckedPtr textManipulationController = renderer->document().textManipulationControllerIfExists())
+        textManipulationController->didAddOrCreateRendererForNode(*element);
+}
+
+void StyleChangeInvalidation::invalidateRenderingDependentRegions()
+{
+    CheckedPtr oldStyle = m_oldStyle;
+    if (!oldStyle)
+        return;
+    CheckedRef renderer = m_renderer;
+    CheckedRef newStyle = renderer->style();
+    if (Style::effectiveVisibility(*oldStyle) == Style::effectiveVisibility(newStyle) && oldStyle->usedZIndex() == newStyle->usedZIndex())
+        return;
+    protect(renderer->document())->invalidateRenderingDependentRegions();
+}
+
+#if !PLATFORM(IOS_FAMILY)
+void StyleChangeInvalidation::scheduleCursorUpdate()
+{
+    CheckedPtr oldStyle = m_oldStyle;
+    CheckedRef renderer = m_renderer;
+    if (!oldStyle || !renderer->parent() || oldStyle->cursor() == protect(renderer->style())->cursor())
+        return;
+    protect(renderer->frame().eventHandler())->scheduleCursorUpdate();
+}
+#endif
 
 void StyleChangeInvalidation::updateImageClients()
 {
