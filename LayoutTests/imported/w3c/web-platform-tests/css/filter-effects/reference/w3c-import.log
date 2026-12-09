@@ -62,6 +62,15 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/filter-effects/reference/feconvolve-region-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/filter-effects/reference/feconvolvematrix-order-removal-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/filter-effects/reference/fedisplacementmap-non-uniform-transform-001-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/css/filter-effects/reference/feturbulence-seed-clamped-boundary-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/css/filter-effects/reference/feturbulence-seed-clamped-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/css/filter-effects/reference/feturbulence-seed-differs-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/css/filter-effects/reference/feturbulence-seed-fraction-toward-zero-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/css/filter-effects/reference/feturbulence-seed-initial-value-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/css/filter-effects/reference/feturbulence-seed-negative-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/css/filter-effects/reference/feturbulence-seed-truncate-negative-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/css/filter-effects/reference/feturbulence-seed-truncate-positive-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/css/filter-effects/reference/feturbulence-seed-zero-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/filter-effects/reference/filter-effect-remove-unattached-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/filter-effects/reference/filter-overflow-transformed-child-001-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/filter-effects/reference/filter-region-negative-positioned-child-001-ref.html
