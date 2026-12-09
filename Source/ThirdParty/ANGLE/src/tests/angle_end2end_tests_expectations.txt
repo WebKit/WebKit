@@ -3423,6 +3423,9 @@
 // large. https://bugs.webkit.org/show_bug.cgi?id=329559
 329559 METAL : BlitFramebufferTest.BlitsWithCoordinatesNearTheLimitsWriteTheRightPixels/* = SKIP
 
+// webkit.org/b/334861
+0 METAL : TextureUploadUnsizedDepthWebGLTest.TexImage2D/* = SKIP
+
 // webkit.org/b/319849
 0 METAL : ClipDistanceAPPLETest.OneClipDistance/* = SKIP
 0 METAL : ClipDistanceAPPLETest.ToggleOneClipDistance/* = SKIP

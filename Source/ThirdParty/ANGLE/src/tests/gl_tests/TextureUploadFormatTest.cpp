@@ -770,19 +770,159 @@ struct UploadCombination
 using Channels = TextureChannels;
 using Kind     = TextureKind;
 
-constexpr char kNoExt[] = "";
-constexpr char kSRGB[]  = "GL_EXT_sRGB";
+constexpr char kNoExt[]          = "";
+constexpr char kHalfFloat[]      = "GL_OES_texture_half_float";
+constexpr char kFloat[]          = "GL_OES_texture_float";
+constexpr char kSRGB[]           = "GL_EXT_sRGB";
+constexpr char kStorage[]        = "GL_EXT_texture_storage";
+constexpr char kBGRA[]           = "GL_EXT_texture_format_BGRA8888";
+constexpr char kNorm16[]         = "GL_EXT_texture_norm16";
+constexpr char kType2101010[]    = "GL_EXT_texture_type_2_10_10_10_REV";
+constexpr char kRequiredFormat[] = "GL_OES_required_internalformat";
+constexpr char kRGBX[]           = "GL_ANGLE_rgbx_internal_format";
+constexpr char kDepthTexture[]   = "GL_OES_depth_texture";
 
 // clang-format off
 constexpr UploadCombination kUploadCombinations[] = {
     // OpenGL ES 3.0 table 3.2
+    {GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE, Channels::RGBA, Kind::Normalized, {8, 8, 8, 8}, kNoExt, kNoExt},
+    {GL_RGB5_A1, GL_RGBA, GL_UNSIGNED_BYTE, Channels::RGBA, Kind::Normalized, {5, 5, 5, 1}, kNoExt, kNoExt},
+    {GL_RGBA4, GL_RGBA, GL_UNSIGNED_BYTE, Channels::RGBA, Kind::Normalized, {4, 4, 4, 4}, kNoExt, kNoExt},
     {GL_SRGB8_ALPHA8, GL_RGBA, GL_UNSIGNED_BYTE, Channels::RGBA, Kind::SRGB, {8, 8, 8, 8}, kNoExt, kNoExt},
+    {GL_RGBA8_SNORM, GL_RGBA, GL_BYTE, Channels::RGBA, Kind::Normalized, {7, 7, 7, 7}, kNoExt, kNoExt},
+    {GL_RGBA4, GL_RGBA, GL_UNSIGNED_SHORT_4_4_4_4, Channels::RGBA, Kind::Normalized, {4, 4, 4, 4}, kNoExt, kNoExt},
+    {GL_RGB10_A2, GL_RGBA, GL_UNSIGNED_INT_2_10_10_10_REV, Channels::RGBA, Kind::Normalized, {10, 10, 10, 2}, kNoExt, kNoExt},
+    {GL_RGB5_A1, GL_RGBA, GL_UNSIGNED_INT_2_10_10_10_REV, Channels::RGBA, Kind::Normalized, {5, 5, 5, 1}, kNoExt, kNoExt},
+    {GL_RGB5_A1, GL_RGBA, GL_UNSIGNED_SHORT_5_5_5_1, Channels::RGBA, Kind::Normalized, {5, 5, 5, 1}, kNoExt, kNoExt},
+    {GL_RGBA16F, GL_RGBA, GL_HALF_FLOAT, Channels::RGBA, Kind::Float, {}, kNoExt, kNoExt},
+    {GL_RGBA16F, GL_RGBA, GL_HALF_FLOAT_OES, Channels::RGBA, Kind::Float, {}, kHalfFloat, kNoExt},
+    {GL_RGBA32F, GL_RGBA, GL_FLOAT, Channels::RGBA, Kind::Float, {}, kNoExt, kNoExt},
+    {GL_RGBA16F, GL_RGBA, GL_FLOAT, Channels::RGBA, Kind::Float, {}, kNoExt, kNoExt},
+    {GL_RGBA8UI, GL_RGBA_INTEGER, GL_UNSIGNED_BYTE, Channels::RGBA, Kind::Integer, {}, kNoExt, kNoExt},
+    {GL_RGBA8I, GL_RGBA_INTEGER, GL_BYTE, Channels::RGBA, Kind::Integer, {}, kNoExt, kNoExt},
+    {GL_RGBA16UI, GL_RGBA_INTEGER, GL_UNSIGNED_SHORT, Channels::RGBA, Kind::Integer, {}, kNoExt, kNoExt},
+    {GL_RGBA16I, GL_RGBA_INTEGER, GL_SHORT, Channels::RGBA, Kind::Integer, {}, kNoExt, kNoExt},
+    {GL_RGBA32UI, GL_RGBA_INTEGER, GL_UNSIGNED_INT, Channels::RGBA, Kind::Integer, {}, kNoExt, kNoExt},
+    {GL_RGBA32I, GL_RGBA_INTEGER, GL_INT, Channels::RGBA, Kind::Integer, {}, kNoExt, kNoExt},
+    {GL_RGB10_A2UI, GL_RGBA_INTEGER, GL_UNSIGNED_INT_2_10_10_10_REV, Channels::RGBA, Kind::Integer, {}, kNoExt, kNoExt},
+    {GL_RGB8, GL_RGB, GL_UNSIGNED_BYTE, Channels::RGB, Kind::Normalized, {8, 8, 8, 0}, kNoExt, kNoExt},
+    {GL_RGB565, GL_RGB, GL_UNSIGNED_BYTE, Channels::RGB, Kind::Normalized, {5, 6, 5, 0}, kNoExt, kNoExt},
     {GL_SRGB8, GL_RGB, GL_UNSIGNED_BYTE, Channels::RGB, Kind::SRGB, {8, 8, 8, 0}, kNoExt, kNoExt},
+    {GL_RGB8_SNORM, GL_RGB, GL_BYTE, Channels::RGB, Kind::Normalized, {7, 7, 7, 0}, kNoExt, kNoExt},
+    {GL_RGB565, GL_RGB, GL_UNSIGNED_SHORT_5_6_5, Channels::RGB, Kind::Normalized, {5, 6, 5, 0}, kNoExt, kNoExt},
+    {GL_R11F_G11F_B10F, GL_RGB, GL_UNSIGNED_INT_10F_11F_11F_REV, Channels::RGB, Kind::Float, {}, kNoExt, kNoExt},
+    {GL_RGB9_E5, GL_RGB, GL_UNSIGNED_INT_5_9_9_9_REV, Channels::RGB, Kind::Float, {}, kNoExt, kNoExt},
+    {GL_RGB16F, GL_RGB, GL_HALF_FLOAT, Channels::RGB, Kind::Float, {}, kNoExt, kNoExt},
+    {GL_RGB16F, GL_RGB, GL_HALF_FLOAT_OES, Channels::RGB, Kind::Float, {}, kHalfFloat, kNoExt},
+    {GL_R11F_G11F_B10F, GL_RGB, GL_HALF_FLOAT, Channels::RGB, Kind::Float, {}, kNoExt, kNoExt},
+    {GL_R11F_G11F_B10F, GL_RGB, GL_HALF_FLOAT_OES, Channels::RGB, Kind::Float, {}, kHalfFloat, kNoExt},
+    {GL_RGB9_E5, GL_RGB, GL_HALF_FLOAT, Channels::RGB, Kind::Float, {}, kNoExt, kNoExt},
+    {GL_RGB9_E5, GL_RGB, GL_HALF_FLOAT_OES, Channels::RGB, Kind::Float, {}, kHalfFloat, kNoExt},
+    {GL_RGB32F, GL_RGB, GL_FLOAT, Channels::RGB, Kind::Float, {}, kNoExt, kNoExt},
+    {GL_RGB16F, GL_RGB, GL_FLOAT, Channels::RGB, Kind::Float, {}, kNoExt, kNoExt},
+    {GL_R11F_G11F_B10F, GL_RGB, GL_FLOAT, Channels::RGB, Kind::Float, {}, kNoExt, kNoExt},
+    {GL_RGB9_E5, GL_RGB, GL_FLOAT, Channels::RGB, Kind::Float, {}, kNoExt, kNoExt},
+    {GL_RGB8UI, GL_RGB_INTEGER, GL_UNSIGNED_BYTE, Channels::RGB, Kind::Integer, {}, kNoExt, kNoExt},
+    {GL_RGB8I, GL_RGB_INTEGER, GL_BYTE, Channels::RGB, Kind::Integer, {}, kNoExt, kNoExt},
+    {GL_RGB16UI, GL_RGB_INTEGER, GL_UNSIGNED_SHORT, Channels::RGB, Kind::Integer, {}, kNoExt, kNoExt},
+    {GL_RGB16I, GL_RGB_INTEGER, GL_SHORT, Channels::RGB, Kind::Integer, {}, kNoExt, kNoExt},
+    {GL_RGB32UI, GL_RGB_INTEGER, GL_UNSIGNED_INT, Channels::RGB, Kind::Integer, {}, kNoExt, kNoExt},
+    {GL_RGB32I, GL_RGB_INTEGER, GL_INT, Channels::RGB, Kind::Integer, {}, kNoExt, kNoExt},
+    {GL_RG8, GL_RG, GL_UNSIGNED_BYTE, Channels::RG, Kind::Normalized, {8, 8, 0, 0}, kNoExt, kNoExt},
+    {GL_RG8_SNORM, GL_RG, GL_BYTE, Channels::RG, Kind::Normalized, {7, 7, 0, 0}, kNoExt, kNoExt},
+    {GL_RG16F, GL_RG, GL_HALF_FLOAT, Channels::RG, Kind::Float, {}, kNoExt, kNoExt},
+    {GL_RG16F, GL_RG, GL_HALF_FLOAT_OES, Channels::RG, Kind::Float, {}, kHalfFloat, kNoExt},
+    {GL_RG32F, GL_RG, GL_FLOAT, Channels::RG, Kind::Float, {}, kNoExt, kNoExt},
+    {GL_RG16F, GL_RG, GL_FLOAT, Channels::RG, Kind::Float, {}, kNoExt, kNoExt},
+    {GL_RG8UI, GL_RG_INTEGER, GL_UNSIGNED_BYTE, Channels::RG, Kind::Integer, {}, kNoExt, kNoExt},
+    {GL_RG8I, GL_RG_INTEGER, GL_BYTE, Channels::RG, Kind::Integer, {}, kNoExt, kNoExt},
+    {GL_RG16UI, GL_RG_INTEGER, GL_UNSIGNED_SHORT, Channels::RG, Kind::Integer, {}, kNoExt, kNoExt},
+    {GL_RG16I, GL_RG_INTEGER, GL_SHORT, Channels::RG, Kind::Integer, {}, kNoExt, kNoExt},
+    {GL_RG32UI, GL_RG_INTEGER, GL_UNSIGNED_INT, Channels::RG, Kind::Integer, {}, kNoExt, kNoExt},
+    {GL_RG32I, GL_RG_INTEGER, GL_INT, Channels::RG, Kind::Integer, {}, kNoExt, kNoExt},
+    {GL_R8, GL_RED, GL_UNSIGNED_BYTE, Channels::R, Kind::Normalized, {8, 0, 0, 0}, kNoExt, kNoExt},
+    {GL_R8_SNORM, GL_RED, GL_BYTE, Channels::R, Kind::Normalized, {7, 0, 0, 0}, kNoExt, kNoExt},
+    {GL_R16F, GL_RED, GL_HALF_FLOAT, Channels::R, Kind::Float, {}, kNoExt, kNoExt},
+    {GL_R16F, GL_RED, GL_HALF_FLOAT_OES, Channels::R, Kind::Float, {}, kHalfFloat, kNoExt},
+    {GL_R32F, GL_RED, GL_FLOAT, Channels::R, Kind::Float, {}, kNoExt, kNoExt},
+    {GL_R16F, GL_RED, GL_FLOAT, Channels::R, Kind::Float, {}, kNoExt, kNoExt},
+    {GL_R8UI, GL_RED_INTEGER, GL_UNSIGNED_BYTE, Channels::R, Kind::Integer, {}, kNoExt, kNoExt},
+    {GL_R8I, GL_RED_INTEGER, GL_BYTE, Channels::R, Kind::Integer, {}, kNoExt, kNoExt},
+    {GL_R16UI, GL_RED_INTEGER, GL_UNSIGNED_SHORT, Channels::R, Kind::Integer, {}, kNoExt, kNoExt},
+    {GL_R16I, GL_RED_INTEGER, GL_SHORT, Channels::R, Kind::Integer, {}, kNoExt, kNoExt},
+    {GL_R32UI, GL_RED_INTEGER, GL_UNSIGNED_INT, Channels::R, Kind::Integer, {}, kNoExt, kNoExt},
+    {GL_R32I, GL_RED_INTEGER, GL_INT, Channels::R, Kind::Integer, {}, kNoExt, kNoExt},
+    {GL_DEPTH_COMPONENT16, GL_DEPTH_COMPONENT, GL_UNSIGNED_SHORT, Channels::Depth, Kind::Normalized, {16, 0, 0, 0}, kNoExt, kNoExt},
+    {GL_DEPTH_COMPONENT24, GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, Channels::Depth, Kind::Normalized, {24, 0, 0, 0}, kNoExt, kNoExt},
+    {GL_DEPTH_COMPONENT16, GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, Channels::Depth, Kind::Normalized, {16, 0, 0, 0}, kNoExt, kNoExt},
+    {GL_DEPTH_COMPONENT32F, GL_DEPTH_COMPONENT, GL_FLOAT, Channels::Depth, Kind::Float, {}, kNoExt, kNoExt},
+    {GL_DEPTH24_STENCIL8, GL_DEPTH_STENCIL, GL_UNSIGNED_INT_24_8, Channels::DepthStencil, Kind::Normalized, {24, 0, 0, 0}, kNoExt, kNoExt},
+    {GL_DEPTH32F_STENCIL8, GL_DEPTH_STENCIL, GL_FLOAT_32_UNSIGNED_INT_24_8_REV, Channels::DepthStencil, Kind::Float, {}, kNoExt, kNoExt},
+    // OpenGL ES 3.0 table 3.3
+    {GL_RGBA, GL_RGBA, GL_UNSIGNED_BYTE, Channels::RGBA, Kind::Normalized, {8, 8, 8, 8}, kNoExt, kNoExt},
+    {GL_RGBA, GL_RGBA, GL_UNSIGNED_SHORT_4_4_4_4, Channels::RGBA, Kind::Normalized, {4, 4, 4, 4}, kNoExt, kNoExt},
+    {GL_RGBA, GL_RGBA, GL_UNSIGNED_SHORT_5_5_5_1, Channels::RGBA, Kind::Normalized, {5, 5, 5, 1}, kNoExt, kNoExt},
+    {GL_RGB, GL_RGB, GL_UNSIGNED_BYTE, Channels::RGB, Kind::Normalized, {8, 8, 8, 0}, kNoExt, kNoExt},
+    {GL_RGB, GL_RGB, GL_UNSIGNED_SHORT_5_6_5, Channels::RGB, Kind::Normalized, {5, 6, 5, 0}, kNoExt, kNoExt},
+    {GL_LUMINANCE_ALPHA, GL_LUMINANCE_ALPHA, GL_UNSIGNED_BYTE, Channels::LuminanceAlpha, Kind::Normalized, {8, 0, 0, 8}, kNoExt, kNoExt},
+    {GL_LUMINANCE, GL_LUMINANCE, GL_UNSIGNED_BYTE, Channels::Luminance, Kind::Normalized, {8, 0, 0, 0}, kNoExt, kNoExt},
+    {GL_ALPHA, GL_ALPHA, GL_UNSIGNED_BYTE, Channels::Alpha, Kind::Normalized, {0, 0, 0, 8}, kNoExt, kNoExt},
+    // OES_texture_half_float and OES_texture_float
+    {GL_RGBA, GL_RGBA, GL_HALF_FLOAT_OES, Channels::RGBA, Kind::Float, {}, kHalfFloat, kNoExt},
+    {GL_RGB, GL_RGB, GL_HALF_FLOAT_OES, Channels::RGB, Kind::Float, {}, kHalfFloat, kNoExt},
+    {GL_LUMINANCE_ALPHA, GL_LUMINANCE_ALPHA, GL_HALF_FLOAT_OES, Channels::LuminanceAlpha, Kind::Float, {}, kHalfFloat, kNoExt},
+    {GL_LUMINANCE, GL_LUMINANCE, GL_HALF_FLOAT_OES, Channels::Luminance, Kind::Float, {}, kHalfFloat, kNoExt},
+    {GL_ALPHA, GL_ALPHA, GL_HALF_FLOAT_OES, Channels::Alpha, Kind::Float, {}, kHalfFloat, kNoExt},
+    {GL_RGBA, GL_RGBA, GL_FLOAT, Channels::RGBA, Kind::Float, {}, kFloat, kNoExt},
+    {GL_RGB, GL_RGB, GL_FLOAT, Channels::RGB, Kind::Float, {}, kFloat, kNoExt},
+    {GL_LUMINANCE_ALPHA, GL_LUMINANCE_ALPHA, GL_FLOAT, Channels::LuminanceAlpha, Kind::Float, {}, kFloat, kNoExt},
+    {GL_LUMINANCE, GL_LUMINANCE, GL_FLOAT, Channels::Luminance, Kind::Float, {}, kFloat, kNoExt},
+    {GL_ALPHA, GL_ALPHA, GL_FLOAT, Channels::Alpha, Kind::Float, {}, kFloat, kNoExt},
+    // OES_depth_texture, and OES_packed_depth_stencil, which needs it for textures
+    {GL_DEPTH_COMPONENT, GL_DEPTH_COMPONENT, GL_UNSIGNED_SHORT, Channels::Depth, Kind::Normalized, {16, 0, 0, 0}, kDepthTexture, kNoExt},
+    {GL_DEPTH_COMPONENT, GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, Channels::Depth, Kind::Normalized, {32, 0, 0, 0}, kDepthTexture, kNoExt},
+    {GL_DEPTH_STENCIL, GL_DEPTH_STENCIL, GL_UNSIGNED_INT_24_8, Channels::DepthStencil, Kind::Normalized, {24, 0, 0, 0}, "GL_OES_packed_depth_stencil", kDepthTexture},
+    // EXT_texture_storage
+    {GL_ALPHA8_EXT, GL_ALPHA, GL_UNSIGNED_BYTE, Channels::Alpha, Kind::Normalized, {0, 0, 0, 8}, kStorage, kNoExt},
+    {GL_LUMINANCE8_EXT, GL_LUMINANCE, GL_UNSIGNED_BYTE, Channels::Luminance, Kind::Normalized, {8, 0, 0, 0}, kStorage, kNoExt},
+    {GL_LUMINANCE8_ALPHA8_EXT, GL_LUMINANCE_ALPHA, GL_UNSIGNED_BYTE, Channels::LuminanceAlpha, Kind::Normalized, {8, 0, 0, 8}, kStorage, kNoExt},
+    {GL_ALPHA32F_EXT, GL_ALPHA, GL_FLOAT, Channels::Alpha, Kind::Float, {}, kStorage, kFloat},
+    {GL_LUMINANCE32F_EXT, GL_LUMINANCE, GL_FLOAT, Channels::Luminance, Kind::Float, {}, kStorage, kFloat},
+    {GL_LUMINANCE_ALPHA32F_EXT, GL_LUMINANCE_ALPHA, GL_FLOAT, Channels::LuminanceAlpha, Kind::Float, {}, kStorage, kFloat},
+    {GL_ALPHA16F_EXT, GL_ALPHA, GL_HALF_FLOAT_OES, Channels::Alpha, Kind::Float, {}, kStorage, kHalfFloat},
+    {GL_LUMINANCE16F_EXT, GL_LUMINANCE, GL_HALF_FLOAT_OES, Channels::Luminance, Kind::Float, {}, kStorage, kHalfFloat},
+    {GL_LUMINANCE_ALPHA16F_EXT, GL_LUMINANCE_ALPHA, GL_HALF_FLOAT_OES, Channels::LuminanceAlpha, Kind::Float, {}, kStorage, kHalfFloat},
     // EXT_sRGB, EXT_texture_sRGB_R8 and EXT_texture_sRGB_RG8
     {GL_SRGB8, GL_SRGB_EXT, GL_UNSIGNED_BYTE, Channels::RGB, Kind::SRGB, {8, 8, 8, 0}, kSRGB, kNoExt},
     {GL_SRGB8_ALPHA8, GL_SRGB_ALPHA_EXT, GL_UNSIGNED_BYTE, Channels::RGBA, Kind::SRGB, {8, 8, 8, 8}, kSRGB, kNoExt},
     {GL_SR8_EXT, GL_RED, GL_UNSIGNED_BYTE, Channels::R, Kind::SRGB, {8, 0, 0, 0}, "GL_EXT_texture_sRGB_R8", kNoExt},
     {GL_SRG8_EXT, GL_RG, GL_UNSIGNED_BYTE, Channels::RG, Kind::SRGB, {8, 8, 0, 0}, "GL_EXT_texture_sRGB_RG8", kNoExt},
+    // EXT_texture_format_BGRA8888
+    {GL_BGRA_EXT, GL_BGRA_EXT, GL_UNSIGNED_BYTE, Channels::RGBA, Kind::Normalized, {8, 8, 8, 8}, kBGRA, kNoExt},
+    {GL_BGRA8_EXT, GL_BGRA_EXT, GL_UNSIGNED_BYTE, Channels::RGBA, Kind::Normalized, {8, 8, 8, 8}, kBGRA, kStorage},
+    // EXT_texture_norm16
+    {GL_R16_EXT, GL_RED, GL_UNSIGNED_SHORT, Channels::R, Kind::Normalized, {16, 0, 0, 0}, kNorm16, kNoExt},
+    {GL_RG16_EXT, GL_RG, GL_UNSIGNED_SHORT, Channels::RG, Kind::Normalized, {16, 16, 0, 0}, kNorm16, kNoExt},
+    {GL_RGB16_EXT, GL_RGB, GL_UNSIGNED_SHORT, Channels::RGB, Kind::Normalized, {16, 16, 16, 0}, kNorm16, kNoExt},
+    {GL_RGBA16_EXT, GL_RGBA, GL_UNSIGNED_SHORT, Channels::RGBA, Kind::Normalized, {16, 16, 16, 16}, kNorm16, kNoExt},
+    {GL_R16_SNORM_EXT, GL_RED, GL_SHORT, Channels::R, Kind::Normalized, {15, 0, 0, 0}, kNorm16, kNoExt},
+    {GL_RG16_SNORM_EXT, GL_RG, GL_SHORT, Channels::RG, Kind::Normalized, {15, 15, 0, 0}, kNorm16, kNoExt},
+    {GL_RGB16_SNORM_EXT, GL_RGB, GL_SHORT, Channels::RGB, Kind::Normalized, {15, 15, 15, 0}, kNorm16, kNoExt},
+    {GL_RGBA16_SNORM_EXT, GL_RGBA, GL_SHORT, Channels::RGBA, Kind::Normalized, {15, 15, 15, 15}, kNorm16, kNoExt},
+    // EXT_texture_type_2_10_10_10_REV
+    {GL_RGBA, GL_RGBA, GL_UNSIGNED_INT_2_10_10_10_REV, Channels::RGBA, Kind::Normalized, {10, 10, 10, 2}, kType2101010, kNoExt},
+    {GL_RGB, GL_RGB, GL_UNSIGNED_INT_2_10_10_10_REV, Channels::RGB, Kind::Normalized, {10, 10, 10, 0}, kType2101010, kNoExt},
+    // OES_required_internalformat
+    {GL_LUMINANCE4_ALPHA4_OES, GL_LUMINANCE_ALPHA, GL_UNSIGNED_BYTE, Channels::LuminanceAlpha, Kind::Normalized, {4, 0, 0, 4}, kRequiredFormat, kNoExt},
+    {GL_DEPTH_COMPONENT32_OES, GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, Channels::Depth, Kind::Normalized, {32, 0, 0, 0}, kRequiredFormat, "GL_OES_depth32"},
+    {GL_RGB10_EXT, GL_RGB, GL_UNSIGNED_INT_2_10_10_10_REV, Channels::RGB, Kind::Normalized, {10, 10, 10, 0}, kRequiredFormat, kType2101010},
+    {GL_RGB8_OES, GL_RGB, GL_UNSIGNED_INT_2_10_10_10_REV, Channels::RGB, Kind::Normalized, {8, 8, 8, 0}, kRequiredFormat, kType2101010},
+    {GL_RGB565_OES, GL_RGB, GL_UNSIGNED_INT_2_10_10_10_REV, Channels::RGB, Kind::Normalized, {5, 6, 5, 0}, kRequiredFormat, kType2101010},
+    // OES_texture_stencil8
+    {GL_STENCIL_INDEX8, GL_STENCIL_INDEX, GL_UNSIGNED_BYTE, Channels::Stencil, Kind::Integer, {}, "GL_OES_texture_stencil8", kNoExt},
+    // ANGLE_rgbx_internal_format
+    {GL_RGBX8_ANGLE, GL_RGB, GL_UNSIGNED_BYTE, Channels::RGB, Kind::Normalized, {8, 8, 8, 0}, kRGBX, kNoExt},
+    {GL_RGBX8_ANGLE, GL_RGBA, GL_UNSIGNED_BYTE, Channels::RGB, Kind::Normalized, {8, 8, 8, 0}, kRGBX, kNoExt},
 };
 // clang-format on
 
@@ -837,6 +977,12 @@ std::vector<UploadVariant> AllUploadVariants()
     {
         for (UploadFunction function : {UploadFunction::TexImage2D, UploadFunction::TexSubImage2D})
         {
+            // ANGLE_rgbx_internal_format defines only glTexSubImage* uploads to GL_RGBX8_ANGLE.
+            if (function == UploadFunction::TexImage2D &&
+                kUploadCombinations[combination].internalFormat == GL_RGBX8_ANGLE)
+            {
+                continue;
+            }
             for (UploadDataSource dataSource :
                  {UploadDataSource::ClientMemory, UploadDataSource::PixelUnpackBuffer,
                   UploadDataSource::PixelUnpackBufferAtOffset})
@@ -1640,4 +1786,80 @@ GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(TextureUploadFormatCombinationTest
 ANGLE_INSTANTIATE_TEST_COMBINE_1(TextureUploadFormatCombinationTest,
                                  UploadCombinationTestPrint,
                                  testing::ValuesIn(AllUploadVariants()),
+                                 ANGLE_ALL_TEST_PLATFORMS_ES3);
+
+namespace
+{
+// An unsized depth or depth stencil internal format, which is also the format of the data, and a
+// type for it.
+struct UnsizedDepthFormat
+{
+    GLenum format;
+    GLenum type;
+};
+
+constexpr UnsizedDepthFormat kUnsizedDepthFormats[] = {
+    {GL_DEPTH_COMPONENT, GL_UNSIGNED_SHORT},
+    {GL_DEPTH_COMPONENT, GL_UNSIGNED_INT},
+    {GL_DEPTH_STENCIL, GL_UNSIGNED_INT_24_8},
+};
+
+enum class UploadPixels
+{
+    Data,
+    NullData,
+};
+
+using UnsizedDepthUploadTestParams =
+    std::tuple<angle::PlatformParameters, UnsizedDepthFormat, UploadPixels>;
+
+std::string UnsizedDepthUploadTestPrint(
+    const ::testing::TestParamInfo<UnsizedDepthUploadTestParams> &info)
+{
+    const UnsizedDepthFormat &format = std::get<1>(info.param);
+    std::ostringstream out;
+    out << std::get<0>(info.param) << "__"
+        << gl::GLenumToString(gl::GLESEnum::AllEnums, format.format) << "_"
+        << gl::GLenumToString(gl::GLESEnum::AllEnums, format.type) << "_"
+        << (std::get<2>(info.param) == UploadPixels::Data ? "Data" : "NullData");
+    return out.str();
+}
+
+// WebGL contexts, with the extensions disabled at the start.
+class TextureUploadUnsizedDepthWebGLTest : public ANGLETest<UnsizedDepthUploadTestParams>
+{
+  protected:
+    TextureUploadUnsizedDepthWebGLTest()
+    {
+        setWebGLCompatibilityEnabled(true);
+        setExtensionsEnabled(false);
+    }
+};
+
+// Tests that glTexImage2D rejects the unsized depth and depth stencil internal formats in WebGL
+// contexts. WebGL 1 takes them as the internal format and the format only with
+// WEBGL_depth_texture, which the test doesn't enable, so they are invalid enums. WebGL 2 has no
+// such extension, and OpenGL ES 3.0 table 3.3 doesn't list them, so the combination of internal
+// format, format and type is invalid (section 3.8.3).
+TEST_P(TextureUploadUnsizedDepthWebGLTest, TexImage2D)
+{
+    const UnsizedDepthFormat &format = std::get<1>(GetParam());
+    const std::array<GLuint, kUploadTextureSize * kUploadTextureSize> data{};
+
+    GLTexture texture;
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glTexImage2D(GL_TEXTURE_2D, 0, format.format, kUploadTextureSize, kUploadTextureSize, 0,
+                 format.format, format.type,
+                 std::get<2>(GetParam()) == UploadPixels::Data ? data.data() : nullptr);
+    EXPECT_GL_ERROR(getClientMajorVersion() < 3 ? GL_INVALID_ENUM : GL_INVALID_OPERATION);
+}
+
+}  // anonymous namespace
+
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(TextureUploadUnsizedDepthWebGLTest);
+ANGLE_INSTANTIATE_TEST_COMBINE_2(TextureUploadUnsizedDepthWebGLTest,
+                                 UnsizedDepthUploadTestPrint,
+                                 testing::ValuesIn(kUnsizedDepthFormats),
+                                 testing::Values(UploadPixels::Data, UploadPixels::NullData),
+                                 ANGLE_ALL_TEST_PLATFORMS_ES2,
                                  ANGLE_ALL_TEST_PLATFORMS_ES3);

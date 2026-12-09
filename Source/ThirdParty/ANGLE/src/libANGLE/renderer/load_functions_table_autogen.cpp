@@ -2835,6 +2835,18 @@ LoadImageFunctionInfo RGB10_A2_to_R10G10B10A2_UNORM(GLenum type)
     }
 }
 
+LoadImageFunctionInfo RGB10_A2_to_R8G8B8A8_UNORM(GLenum type)
+{
+    switch (type)
+    {
+        case GL_UNSIGNED_INT_2_10_10_10_REV:
+            return LoadImageFunctionInfo(LoadRGB10A2ToRGBA8, true);
+        default:
+            UNREACHABLE();
+            return LoadImageFunctionInfo(UnreachableLoadFunction, true);
+    }
+}
+
 LoadImageFunctionInfo RGB10_A2UI_to_R10G10B10A2_UINT(GLenum type)
 {
     switch (type)
@@ -3123,6 +3135,18 @@ LoadImageFunctionInfo RGB16_USCALED_ANGLEX_to_default(GLenum type)
     }
 }
 
+LoadImageFunctionInfo RGB32F_to_R16G16B16A16_FLOAT(GLenum type)
+{
+    switch (type)
+    {
+        case GL_FLOAT:
+            return LoadImageFunctionInfo(LoadRGB32FToRGBA16F, true);
+        default:
+            UNREACHABLE();
+            return LoadImageFunctionInfo(UnreachableLoadFunction, true);
+    }
+}
+
 LoadImageFunctionInfo RGB32F_to_R32G32B32A32_FLOAT(GLenum type)
 {
     switch (type)
@@ -3307,6 +3331,18 @@ LoadImageFunctionInfo RGB5_A1_to_R8G8B8A8_UNORM(GLenum type)
     }
 }
 
+LoadImageFunctionInfo RGB8_to_B8G8R8A8_UNORM(GLenum type)
+{
+    switch (type)
+    {
+        case GL_UNSIGNED_BYTE:
+            return LoadImageFunctionInfo(LoadRGB8ToBGRX8, true);
+        default:
+            UNREACHABLE();
+            return LoadImageFunctionInfo(UnreachableLoadFunction, true);
+    }
+}
+
 LoadImageFunctionInfo RGB8_to_R8G8B8A8_UNORM(GLenum type)
 {
     switch (type)
@@ -3315,6 +3351,18 @@ LoadImageFunctionInfo RGB8_to_R8G8B8A8_UNORM(GLenum type)
             return LoadImageFunctionInfo(LoadToNative3To4<GLubyte, 0xFF>, true);
         case GL_UNSIGNED_INT_2_10_10_10_REV:
             return LoadImageFunctionInfo(LoadRGB10A2ToRGBA8, true);
+        default:
+            UNREACHABLE();
+            return LoadImageFunctionInfo(UnreachableLoadFunction, true);
+    }
+}
+
+LoadImageFunctionInfo RGB8_to_R8G8B8A8_UNORM_SRGB(GLenum type)
+{
+    switch (type)
+    {
+        case GL_UNSIGNED_BYTE:
+            return LoadImageFunctionInfo(LoadToNative3To4<GLubyte, 0xFF>, true);
         default:
             UNREACHABLE();
             return LoadImageFunctionInfo(UnreachableLoadFunction, true);
@@ -5096,6 +5144,8 @@ LoadFunctionMap GetLoadFunctionsMap(GLenum internalFormat, FormatID angleFormat)
             {
                 case FormatID::R10G10B10A2_UNORM:
                     return RGB10_A2_to_R10G10B10A2_UNORM;
+                case FormatID::R8G8B8A8_UNORM:
+                    return RGB10_A2_to_R8G8B8A8_UNORM;
                 default:
                     break;
             }
@@ -5232,6 +5282,8 @@ LoadFunctionMap GetLoadFunctionsMap(GLenum internalFormat, FormatID angleFormat)
         {
             switch (angleFormat)
             {
+                case FormatID::R16G16B16A16_FLOAT:
+                    return RGB32F_to_R16G16B16A16_FLOAT;
                 case FormatID::R32G32B32A32_FLOAT:
                     return RGB32F_to_R32G32B32A32_FLOAT;
                 case FormatID::R32G32B32_FLOAT:
@@ -5303,8 +5355,12 @@ LoadFunctionMap GetLoadFunctionsMap(GLenum internalFormat, FormatID angleFormat)
         {
             switch (angleFormat)
             {
+                case FormatID::B8G8R8A8_UNORM:
+                    return RGB8_to_B8G8R8A8_UNORM;
                 case FormatID::R8G8B8A8_UNORM:
                     return RGB8_to_R8G8B8A8_UNORM;
+                case FormatID::R8G8B8A8_UNORM_SRGB:
+                    return RGB8_to_R8G8B8A8_UNORM_SRGB;
                 case FormatID::R8G8B8_UNORM:
                     return RGB8_to_R8G8B8_UNORM;
                 default:

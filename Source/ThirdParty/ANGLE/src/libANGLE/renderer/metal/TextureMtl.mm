@@ -22,6 +22,7 @@
 #include "libANGLE/ErrorStrings.h"
 #include "libANGLE/Surface.h"
 #include "libANGLE/renderer/Format.h"
+#include "libANGLE/renderer/load_functions_table.h"
 #include "libANGLE/renderer/metal/BufferMtl.h"
 #include "libANGLE/renderer/metal/ContextMtl.h"
 #include "libANGLE/renderer/metal/DisplayMtl.h"
@@ -2538,9 +2539,22 @@ angle::Result TextureMtl::convertAndSetPerSliceSubImage(const gl::Context *conte
     }  // if (unpackBuffer)
     else
     {
-        LoadImageFunctionInfo loadFunctionInfo = imageFormat.textureLoadFunctions
-                                                     ? imageFormat.textureLoadFunctions(type)
-                                                     : LoadImageFunctionInfo();
+        // internalFormat describes the data: its format and type are those of the upload. If
+        // the intended format is emulated with another stored format, the load functions of the
+        // data's sized internal format convert the data to the stored format, and store the
+        // channels the intended format doesn't have, such as the alpha of RGB, as 1. Images
+        // stored in their intended format use the pixel conversion below. For them, some data
+        // formats have no load functions, or only ones for other stored formats.
+        LoadImageFunctionInfo loadFunctionInfo;
+        if (imageFormat.intendedFormatId != imageFormat.actualFormatId)
+        {
+            LoadFunctionMap loadFunctions = angle::GetLoadFunctionsMap(
+                internalFormat.sizedInternalFormat, imageFormat.actualFormatId);
+            if (loadFunctions)
+            {
+                loadFunctionInfo = loadFunctions(type);
+            }
+        }
         const angle::Format &dstFormat         = angle::Format::Get(imageFormat.actualFormatId);
         size_t dstRowPitch;
         size_t dstDepthPitch;

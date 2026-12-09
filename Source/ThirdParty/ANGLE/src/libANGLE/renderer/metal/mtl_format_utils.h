@@ -95,7 +95,6 @@ struct Format : public FormatBase
 
     MTLPixelFormat metalFormat = MTLPixelFormatInvalid;
 
-    LoadFunctionMap textureLoadFunctions       = nullptr;
     InitializeTextureDataFunction initFunction = nullptr;
 
     FormatCaps caps;

@@ -22,7 +22,7 @@ Status
     Draft
 
 Version
-    Version 8, Sep 30, 2026
+    Version 9, Dec 7, 2026
 
 Number
 
@@ -140,6 +140,60 @@ Additions to Chapter 3 of the EGL 1.4 Specification (EGL Functions and Errors)
     ---------------------------------------------------------------------------
 
     Append to the end of Section 3.5.3.
+    "When a pbuffer created with <buftype> EGL_IOSURFACE_ANGLE is bound to
+    a texture with eglBindTexImage, the texture image has the sized
+    internal format that OpenGL ES 3.0 gives to the internal format
+    EGL_TEXTURE_INTERNAL_FORMAT_ANGLE with the type EGL_TEXTURE_TYPE_ANGLE
+    (OpenGL ES 3.0 section 3.8.3, tables 3.2 and 3.3) or the extension
+    that defines it, listed in table egl.iosurface.layouts. GL_RGBA with
+    GL_HALF_FLOAT gives GL_RGBA16F.
+    Commands that specify or read parts of the texture image, such as
+    glTexSubImage2D, follow the rules of the client API for that sized
+    internal format: glTexSubImage2D accepts the format and type
+    combinations that table 3.2 lists for it, and reads the client data
+    in the layout that its format and type define (OpenGL ES 3.0 section
+    3.7.2), whatever the layout of <buffer> is.
+
+    Table egl.iosurface.layouts lists the components of a pixel of
+    <buffer> in memory order, for each combination of table
+    egl.iosurface.formats. For GL_RGB, the layout depends on the pixel
+    format of <buffer>, and is undefined for pixel formats other than
+    'BGRA' and 'RGBA'. X is a byte that is not a component of the texture
+    image: the texture reads alpha as 1.0, as other textures without
+    alpha do (OpenGL ES 3.0 section 3.9.2.1, table 3.24). While the
+    pbuffer is bound to a texture, X holds 255: binding the pbuffer sets
+    it, and client API commands that write the texture image store 255
+    in it."
+
+    ---------------------------------------------------------------------------
+    Texture Type / Internal Format  IOSurface   Texture Sized    Pixel of
+                                    Pixel       Internal Format  <buffer>
+                                    Format
+    ---------------------------------------------------------------------------
+    GL_UNSIGNED_BYTE / GL_RED       any         GL_R8            R
+    GL_UNSIGNED_SHORT / GL_RED      any         GL_R16_EXT       R
+    GL_UNSIGNED_BYTE / GL_RG        any         GL_RG8           R, G
+    GL_UNSIGNED_SHORT / GL_RG       any         GL_RG16_EXT      R, G
+    GL_UNSIGNED_BYTE / GL_RGB       'BGRA'      GL_RGB8          B, G, R, X
+    GL_UNSIGNED_BYTE / GL_RGB       'RGBA'      GL_RGB8          R, G, B, X
+    GL_UNSIGNED_BYTE / GL_RGBA      any         GL_RGBA8         R, G, B, A
+    GL_UNSIGNED_BYTE / GL_BGRA_EXT  any         GL_BGRA_EXT      B, G, R, A
+    GL_UNSIGNED_INT_2_10_10_10_REV  any         GL_RGB10_A2      a 32-bit
+      / GL_RGB10_A2                                              word of B in
+                                                                 bits 0-9, G
+                                                                 in 10-19, R
+                                                                 in 20-29
+                                                                 and A in
+                                                                 30-31
+    GL_HALF_FLOAT / GL_RGBA         any         GL_RGBA16F       R, G, B, A
+    ---------------------------------------------------------------------------
+    Table egl.iosurface.layouts - Sized internal formats of the textures
+    bound to IOSurface-backed pbuffers, and the components of the pixels
+    of <buffer>. Components are 8 bits for GL_UNSIGNED_BYTE, 16 bits for
+    GL_UNSIGNED_SHORT and 16-bit floating point for GL_HALF_FLOAT.
+    ---------------------------------------------------------------------------
+
+    Append to the end of Section 3.5.3.
     "When <buftype> is EGL_IOSURFACE_ANGLE, EGL_TEXTURE_TYPE_ANGLE is
     GL_UNSIGNED_BYTE and EGL_TEXTURE_INTERNAL_FORMAT_ANGLE is
     GL_G8_B8R8_2PLANE_420_UNORM_ANGLE, <buffer> must have at least two planes,
@@ -215,3 +269,6 @@ Revision History
     Version 7, 2023/09/19 - Allow RGBA/RGBX surfaces
     Version 8, 2026/09/30 - Allow G8_B8R8_2PLANE_420_UNORM_ANGLE surfaces
                             with YUV hints and orientation
+    Version 9, 2026/12/07 - Specify the sized internal formats of the bound
+                            textures and the layouts of the IOSurface
+                            pixels

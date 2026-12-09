@@ -1448,3 +1448,724 @@ ANGLE_INSTANTIATE_TEST(IOSurfaceClientBufferTest,
                        ES3_METAL()
                            .enable(Feature::EnableMultisampledRenderToTextureOnNonTilers)
                            .enable(Feature::EmulateDontCareLoadWithRandomClear));
+
+namespace
+{
+
+enum class IOSurfacePixelFormat
+{
+    BGRA,
+    RGBA,
+};
+
+enum class PbufferFormat
+{
+    RGB,
+    RGBA,
+    BGRA,
+};
+
+enum class UploadFormat
+{
+    RGBUnsignedByte,
+    RGBAUnsignedByte,
+    BGRAUnsignedByte,
+    RGBUnsignedShort565,
+    RGBUnsignedInt2101010Rev,
+};
+
+enum class UploadSource
+{
+    ClientMemory,
+    PixelUnpackBuffer,
+};
+
+enum class CopyMethod
+{
+    CopyTexSubImage2D,
+    CopySubTextureCHROMIUM,
+};
+
+enum class UploadRegion
+{
+    Full,
+    Partial,
+};
+
+constexpr int kUploadTestSize = 4;
+
+const char *IOSurfacePixelFormatName(IOSurfacePixelFormat format)
+{
+    switch (format)
+    {
+        case IOSurfacePixelFormat::BGRA:
+            return "BGRA";
+        case IOSurfacePixelFormat::RGBA:
+            return "RGBA";
+    }
+}
+
+int32_t IOSurfacePixelFormatCode(IOSurfacePixelFormat format)
+{
+    switch (format)
+    {
+        case IOSurfacePixelFormat::BGRA:
+            return 'BGRA';
+        case IOSurfacePixelFormat::RGBA:
+            return 'RGBA';
+    }
+}
+
+const char *PbufferFormatName(PbufferFormat format)
+{
+    switch (format)
+    {
+        case PbufferFormat::RGB:
+            return "RGB";
+        case PbufferFormat::RGBA:
+            return "RGBA";
+        case PbufferFormat::BGRA:
+            return "BGRA";
+    }
+}
+
+GLenum PbufferInternalFormat(PbufferFormat format)
+{
+    switch (format)
+    {
+        case PbufferFormat::RGB:
+            return GL_RGB;
+        case PbufferFormat::RGBA:
+            return GL_RGBA;
+        case PbufferFormat::BGRA:
+            return GL_BGRA_EXT;
+    }
+}
+
+const char *UploadFormatName(UploadFormat format)
+{
+    switch (format)
+    {
+        case UploadFormat::RGBUnsignedByte:
+            return "RGBUnsignedByte";
+        case UploadFormat::RGBAUnsignedByte:
+            return "RGBAUnsignedByte";
+        case UploadFormat::BGRAUnsignedByte:
+            return "BGRAUnsignedByte";
+        case UploadFormat::RGBUnsignedShort565:
+            return "RGBUnsignedShort565";
+        case UploadFormat::RGBUnsignedInt2101010Rev:
+            return "RGBUnsignedInt2101010Rev";
+    }
+}
+
+GLenum UploadGLFormat(UploadFormat format)
+{
+    switch (format)
+    {
+        case UploadFormat::RGBUnsignedByte:
+        case UploadFormat::RGBUnsignedShort565:
+        case UploadFormat::RGBUnsignedInt2101010Rev:
+            return GL_RGB;
+        case UploadFormat::RGBAUnsignedByte:
+            return GL_RGBA;
+        case UploadFormat::BGRAUnsignedByte:
+            return GL_BGRA_EXT;
+    }
+}
+
+GLenum UploadGLType(UploadFormat format)
+{
+    switch (format)
+    {
+        case UploadFormat::RGBUnsignedByte:
+        case UploadFormat::RGBAUnsignedByte:
+        case UploadFormat::BGRAUnsignedByte:
+            return GL_UNSIGNED_BYTE;
+        case UploadFormat::RGBUnsignedShort565:
+            return GL_UNSIGNED_SHORT_5_6_5;
+        case UploadFormat::RGBUnsignedInt2101010Rev:
+            return GL_UNSIGNED_INT_2_10_10_10_REV_EXT;
+    }
+}
+
+size_t UploadPixelBytes(UploadFormat format)
+{
+    switch (format)
+    {
+        case UploadFormat::RGBUnsignedByte:
+            return 3;
+        case UploadFormat::RGBAUnsignedByte:
+        case UploadFormat::BGRAUnsignedByte:
+        case UploadFormat::RGBUnsignedInt2101010Rev:
+            return 4;
+        case UploadFormat::RGBUnsignedShort565:
+            return 2;
+    }
+}
+
+const char *UploadSourceName(UploadSource source)
+{
+    switch (source)
+    {
+        case UploadSource::ClientMemory:
+            return "ClientMemory";
+        case UploadSource::PixelUnpackBuffer:
+            return "PixelUnpackBuffer";
+    }
+}
+
+const char *CopyMethodName(CopyMethod method)
+{
+    switch (method)
+    {
+        case CopyMethod::CopyTexSubImage2D:
+            return "CopyTexSubImage2D";
+        case CopyMethod::CopySubTextureCHROMIUM:
+            return "CopySubTextureCHROMIUM";
+    }
+}
+
+const char *UploadRegionName(UploadRegion region)
+{
+    switch (region)
+    {
+        case UploadRegion::Full:
+            return "FullRegion";
+        case UploadRegion::Partial:
+            return "PartialRegion";
+    }
+}
+
+struct UploadRectangle
+{
+    int x;
+    int y;
+    int width;
+    int height;
+};
+
+UploadRectangle GetUploadRectangle(UploadRegion region)
+{
+    switch (region)
+    {
+        case UploadRegion::Full:
+            return {0, 0, kUploadTestSize, kUploadTestSize};
+        case UploadRegion::Partial:
+            // Rows of 3 pixels need padding for the default GL_UNPACK_ALIGNMENT of 4 with the 3 and
+            // 2 byte pixel formats.
+            return {1, 1, 3, 2};
+    }
+}
+
+// The value of a channel of a pixel inside the upload region, distinct for each channel and pixel.
+GLColor UploadColor(int index)
+{
+    return GLColor(static_cast<GLubyte>(0x10 + index), static_cast<GLubyte>(0x50 + index),
+                   static_cast<GLubyte>(0x90 + index), static_cast<GLubyte>(0xD0 + index));
+}
+
+// The IOSurface contents before the upload.
+const GLColor kBackgroundColor(0x21, 0x42, 0x63, 0x84);
+
+GLubyte Unorm8FromUnorm(uint32_t value, uint32_t bits)
+{
+    uint32_t maxValue = (1u << bits) - 1;
+    return static_cast<GLubyte>((value * 255 + maxValue / 2) / maxValue);
+}
+
+// The order of the color channels of a pixel of the IOSurface, as bound to the pbuffer. For
+// GL_RGB the IOSurface pixel format determines the order. For the other internal formats the
+// internal format determines it.
+enum class IOSurfaceByteOrder
+{
+    RGBA,
+    BGRA,
+    RGBX,
+    BGRX,
+};
+
+IOSurfaceByteOrder GetIOSurfaceByteOrder(IOSurfacePixelFormat ioSurfaceFormat,
+                                         PbufferFormat pbufferFormat)
+{
+    switch (pbufferFormat)
+    {
+        case PbufferFormat::RGB:
+            return ioSurfaceFormat == IOSurfacePixelFormat::BGRA ? IOSurfaceByteOrder::BGRX
+                                                                 : IOSurfaceByteOrder::RGBX;
+        case PbufferFormat::RGBA:
+            return IOSurfaceByteOrder::RGBA;
+        case PbufferFormat::BGRA:
+            return IOSurfaceByteOrder::BGRA;
+    }
+}
+
+std::array<GLubyte, 4> IOSurfaceBytes(IOSurfaceByteOrder order, const GLColor &color)
+{
+    switch (order)
+    {
+        case IOSurfaceByteOrder::RGBA:
+        case IOSurfaceByteOrder::RGBX:
+            return {color.R, color.G, color.B, color.A};
+        case IOSurfaceByteOrder::BGRA:
+        case IOSurfaceByteOrder::BGRX:
+            return {color.B, color.G, color.R, color.A};
+    }
+}
+
+bool HasAlpha(IOSurfaceByteOrder order)
+{
+    return order == IOSurfaceByteOrder::RGBA || order == IOSurfaceByteOrder::BGRA;
+}
+
+// An RGB texture reads alpha as 1.0, and the extension guarantees that the alpha channel of the
+// IOSurface of an RGB pbuffer is reset to 1.0 when it is used.
+GLColor WithOpaqueAlphaIfRGB(IOSurfaceByteOrder order, GLColor color)
+{
+    if (!HasAlpha(order))
+    {
+        color.A = 255;
+    }
+    return color;
+}
+
+// Base for the tests that write to an IOSurface pbuffer bound to a texture and check the result
+// both through GL and in the IOSurface memory.
+template <typename Params>
+class IOSurfaceClientBufferUploadTestBase : public ANGLETest<Params>
+{
+  protected:
+    IOSurfaceClientBufferUploadTestBase()
+    {
+        this->setWindowWidth(kUploadTestSize);
+        this->setWindowHeight(kUploadTestSize);
+        this->setConfigRedBits(8);
+        this->setConfigGreenBits(8);
+        this->setConfigBlueBits(8);
+        this->setConfigAlphaBits(8);
+    }
+
+    void testSetUp() override
+    {
+        mConfig  = this->getEGLWindow()->getConfig();
+        mDisplay = this->getEGLWindow()->getDisplay();
+    }
+
+    bool hasIOSurfaceExt() const { return IsEGLDisplayExtensionEnabled(mDisplay, kIOSurfaceExt); }
+
+    GLenum getGLTextureTarget() const
+    {
+        EGLint target = 0;
+        eglGetConfigAttrib(mDisplay, mConfig, EGL_BIND_TO_TEXTURE_TARGET_ANGLE, &target);
+        return target == EGL_TEXTURE_RECTANGLE_ANGLE ? GL_TEXTURE_RECTANGLE_ANGLE : GL_TEXTURE_2D;
+    }
+
+    // Creates the IOSurface filled with kBackgroundColor, creates the pbuffer and binds it to
+    // mTexture.
+    void createAndBindPbuffer(IOSurfacePixelFormat ioSurfaceFormat, PbufferFormat pbufferFormat)
+    {
+        mByteOrder = GetIOSurfaceByteOrder(ioSurfaceFormat, pbufferFormat);
+        mIOSurface = CreateSinglePlaneIOSurface(kUploadTestSize, kUploadTestSize,
+                                                IOSurfacePixelFormatCode(ioSurfaceFormat), 4);
+        ASSERT_NE(nullptr, mIOSurface.get());
+
+        std::array<GLubyte, 4> backgroundBytes = IOSurfaceBytes(mByteOrder, kBackgroundColor);
+        IOSurfaceLock(mIOSurface.get(), 0, nullptr);
+        uint8_t *base      = static_cast<uint8_t *>(IOSurfaceGetBaseAddress(mIOSurface.get()));
+        size_t bytesPerRow = IOSurfaceGetBytesPerRow(mIOSurface.get());
+        for (int y = 0; y < kUploadTestSize; ++y)
+        {
+            for (int x = 0; x < kUploadTestSize; ++x)
+            {
+                ANGLE_UNSAFE_TODO(memcpy(base + y * bytesPerRow + x * 4, backgroundBytes.data(),
+                                         backgroundBytes.size()));
+            }
+        }
+        IOSurfaceUnlock(mIOSurface.get(), 0, nullptr);
+
+        // clang-format off
+        const EGLint attribs[] = {
+            EGL_WIDTH,                         kUploadTestSize,
+            EGL_HEIGHT,                        kUploadTestSize,
+            EGL_IOSURFACE_PLANE_ANGLE,         0,
+            EGL_TEXTURE_TARGET,                getGLTextureTarget() == GL_TEXTURE_2D
+                                                   ? EGL_TEXTURE_2D
+                                                   : EGL_TEXTURE_RECTANGLE_ANGLE,
+            EGL_TEXTURE_INTERNAL_FORMAT_ANGLE,
+                static_cast<EGLint>(PbufferInternalFormat(pbufferFormat)),
+            EGL_TEXTURE_FORMAT,                EGL_TEXTURE_RGBA,
+            EGL_TEXTURE_TYPE_ANGLE,            GL_UNSIGNED_BYTE,
+            EGL_NONE,                          EGL_NONE,
+        };
+        // clang-format on
+        mPbuffer = eglCreatePbufferFromClientBuffer(mDisplay, EGL_IOSURFACE_ANGLE, mIOSurface.get(),
+                                                    mConfig, attribs);
+        ASSERT_NE(EGL_NO_SURFACE, mPbuffer);
+        ASSERT_EGL_SUCCESS();
+
+        glBindTexture(getGLTextureTarget(), mTexture);
+        ASSERT_EGL_TRUE(eglBindTexImage(mDisplay, mPbuffer, EGL_BACK_BUFFER));
+        ASSERT_EGL_SUCCESS();
+        ASSERT_GL_NO_ERROR();
+    }
+
+    // Checks the contents of the texture through GL, then releases and destroys the pbuffer and
+    // checks the bytes of the IOSurface.
+    void expectContentsAndDestroyPbuffer(const std::vector<GLColor> &expected)
+    {
+        GLFramebuffer fbo;
+        glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, getGLTextureTarget(), mTexture,
+                               0);
+        ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+        std::vector<GLColor> actual(kUploadTestSize * kUploadTestSize);
+        glReadPixels(0, 0, kUploadTestSize, kUploadTestSize, GL_RGBA, GL_UNSIGNED_BYTE,
+                     actual.data());
+        ASSERT_GL_NO_ERROR();
+        for (int y = 0; y < kUploadTestSize; ++y)
+        {
+            for (int x = 0; x < kUploadTestSize; ++x)
+            {
+                EXPECT_EQ(expected[y * kUploadTestSize + x], actual[y * kUploadTestSize + x])
+                    << "GL readback of x: " << x << " y: " << y;
+            }
+        }
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+
+        EXPECT_EGL_TRUE(eglReleaseTexImage(mDisplay, mPbuffer, EGL_BACK_BUFFER));
+        EXPECT_EGL_SUCCESS();
+        glFinish();
+
+        IOSurfaceLock(mIOSurface.get(), kIOSurfaceLockReadOnly, nullptr);
+        const uint8_t *base =
+            static_cast<const uint8_t *>(IOSurfaceGetBaseAddress(mIOSurface.get()));
+        size_t bytesPerRow = IOSurfaceGetBytesPerRow(mIOSurface.get());
+        for (int y = 0; y < kUploadTestSize; ++y)
+        {
+            for (int x = 0; x < kUploadTestSize; ++x)
+            {
+                std::array<GLubyte, 4> actualBytes;
+                ANGLE_UNSAFE_TODO(
+                    memcpy(actualBytes.data(), base + y * bytesPerRow + x * 4, actualBytes.size()));
+                EXPECT_EQ(IOSurfaceBytes(mByteOrder, expected[y * kUploadTestSize + x]),
+                          actualBytes)
+                    << "IOSurface bytes of x: " << x << " y: " << y;
+            }
+        }
+        IOSurfaceUnlock(mIOSurface.get(), kIOSurfaceLockReadOnly, nullptr);
+
+        EXPECT_EGL_TRUE(eglDestroySurface(mDisplay, mPbuffer));
+        EXPECT_EGL_SUCCESS();
+        mPbuffer = EGL_NO_SURFACE;
+    }
+
+    // The expected contents of the pbuffer: regionColors inside the region, kBackgroundColor
+    // outside of it.
+    std::vector<GLColor> expectedContents(const UploadRectangle &region,
+                                          const std::vector<GLColor> &regionColors) const
+    {
+        std::vector<GLColor> expected(kUploadTestSize * kUploadTestSize,
+                                      WithOpaqueAlphaIfRGB(mByteOrder, kBackgroundColor));
+        for (int y = 0; y < region.height; ++y)
+        {
+            for (int x = 0; x < region.width; ++x)
+            {
+                expected[(region.y + y) * kUploadTestSize + region.x + x] =
+                    WithOpaqueAlphaIfRGB(mByteOrder, regionColors[y * region.width + x]);
+            }
+        }
+        return expected;
+    }
+
+    EGLConfig mConfig   = 0;
+    EGLDisplay mDisplay = EGL_NO_DISPLAY;
+    ScopedIOSurfaceRef mIOSurface{nullptr};
+    EGLSurface mPbuffer = EGL_NO_SURFACE;
+    GLTexture mTexture;
+    IOSurfaceByteOrder mByteOrder = IOSurfaceByteOrder::RGBA;
+};
+
+using IOSurfaceClientBufferTexSubImageTestParams = std::tuple<PlatformParameters,
+                                                              IOSurfacePixelFormat,
+                                                              PbufferFormat,
+                                                              UploadFormat,
+                                                              UploadSource,
+                                                              UploadRegion>;
+
+std::string IOSurfaceClientBufferTexSubImageTestPrint(
+    const ::testing::TestParamInfo<IOSurfaceClientBufferTexSubImageTestParams> &info)
+{
+    std::stringstream ss;
+    ss << std::get<0>(info.param) << "__" << IOSurfacePixelFormatName(std::get<1>(info.param))
+       << "IOSurface_" << PbufferFormatName(std::get<2>(info.param)) << "Pbuffer_"
+       << UploadFormatName(std::get<3>(info.param)) << "_"
+       << UploadSourceName(std::get<4>(info.param)) << "_"
+       << UploadRegionName(std::get<5>(info.param));
+    return ss.str();
+}
+
+}  // anonymous namespace
+
+// Tests glTexSubImage2D into a texture bound to an IOSurface pbuffer.
+class IOSurfaceClientBufferTexSubImageTest
+    : public IOSurfaceClientBufferUploadTestBase<IOSurfaceClientBufferTexSubImageTestParams>
+{};
+
+// Tests that glTexSubImage2D stores the uploaded R, G, B (and A) values in the channels of the
+// IOSurface the pbuffer internal format defines, and generates GL_INVALID_OPERATION without
+// modifying the texture if format and type are not valid for the internal format.
+TEST_P(IOSurfaceClientBufferTexSubImageTest, TexSubImage)
+{
+    ANGLE_SKIP_TEST_IF(!hasIOSurfaceExt());
+
+    const IOSurfacePixelFormat ioSurfaceFormat = std::get<1>(GetParam());
+    const PbufferFormat pbufferFormat          = std::get<2>(GetParam());
+    const UploadFormat uploadFormat            = std::get<3>(GetParam());
+    const UploadSource uploadSource            = std::get<4>(GetParam());
+    const UploadRectangle region               = GetUploadRectangle(std::get<5>(GetParam()));
+    const bool isES3                           = getClientMajorVersion() >= 3;
+
+    // Pixel unpack buffers need ES 3.0 or GL_NV_pixel_buffer_object.
+    ANGLE_SKIP_TEST_IF(uploadSource == UploadSource::PixelUnpackBuffer && !isES3 &&
+                       !EnsureGLExtensionEnabled("GL_NV_pixel_buffer_object"));
+
+    // OpenGL ES 3.0 section 3.8.5: TexSubImage2D accepts the format and type combinations that
+    // TexImage2D accepts for the internal format of the texture, table 3.2. The internal formats
+    // of the textures are RGB8, RGBA8 and EXT_texture_format_BGRA8888's BGRA_EXT, which accept
+    // only RGB, RGBA and BGRA_EXT with UNSIGNED_BYTE. In OpenGL ES 2.0 the textures have the same
+    // sized internal formats, and OES_required_internalformat gives RGB8_OES and RGBA8_OES the
+    // same combinations. With EXT_texture_type_2_10_10_10_REV, OES_required_internalformat also
+    // accepts RGB with UNSIGNED_INT_2_10_10_10_REV_EXT for RGB8_OES, in both versions.
+    const GLenum textureFormat = PbufferInternalFormat(pbufferFormat);
+    const bool has2101010Type  = IsGLExtensionEnabled("GL_EXT_texture_type_2_10_10_10_REV");
+    bool isValid               = false;
+    if (UploadGLFormat(uploadFormat) == textureFormat)
+    {
+        switch (UploadGLType(uploadFormat))
+        {
+            case GL_UNSIGNED_BYTE:
+                isValid = true;
+                break;
+            case GL_UNSIGNED_INT_2_10_10_10_REV_EXT:
+                isValid = has2101010Type && IsGLExtensionEnabled("GL_OES_required_internalformat");
+                break;
+            default:
+                break;
+        }
+    }
+    // OpenGL ES 3.0 section 2.5: a type the context doesn't have is an invalid enum. OpenGL ES 2.0
+    // has UNSIGNED_INT_2_10_10_10_REV_EXT only with EXT_texture_type_2_10_10_10_REV.
+    GLenum invalidError = GL_INVALID_OPERATION;
+    if (!isES3 && UploadGLType(uploadFormat) == GL_UNSIGNED_INT_2_10_10_10_REV_EXT &&
+        !has2101010Type)
+    {
+        invalidError = GL_INVALID_ENUM;
+    }
+
+    ASSERT_NO_FATAL_FAILURE(createAndBindPbuffer(ioSurfaceFormat, pbufferFormat));
+
+    // Build the upload data with the default GL_UNPACK_ALIGNMENT of 4.
+    const size_t pixelBytes = UploadPixelBytes(uploadFormat);
+    const size_t rowPitch   = rx::roundUpPow2<size_t>(pixelBytes * region.width, 4);
+    std::vector<GLubyte> data(rowPitch * region.height, 0);
+    std::vector<GLColor> regionColors(region.width * region.height);
+    for (int y = 0; y < region.height; ++y)
+    {
+        for (int x = 0; x < region.width; ++x)
+        {
+            const int index     = y * region.width + x;
+            const GLColor c     = UploadColor(index);
+            const size_t offset = y * rowPitch + x * pixelBytes;
+            GLColor &expected   = regionColors[index];
+            switch (uploadFormat)
+            {
+                case UploadFormat::RGBUnsignedByte:
+                    data[offset + 0] = c.R;
+                    data[offset + 1] = c.G;
+                    data[offset + 2] = c.B;
+                    expected         = GLColor(c.R, c.G, c.B, 255);
+                    break;
+                case UploadFormat::RGBAUnsignedByte:
+                    data[offset + 0] = c.R;
+                    data[offset + 1] = c.G;
+                    data[offset + 2] = c.B;
+                    data[offset + 3] = c.A;
+                    expected         = c;
+                    break;
+                case UploadFormat::BGRAUnsignedByte:
+                    data[offset + 0] = c.B;
+                    data[offset + 1] = c.G;
+                    data[offset + 2] = c.R;
+                    data[offset + 3] = c.A;
+                    expected         = c;
+                    break;
+                case UploadFormat::RGBUnsignedShort565:
+                {
+                    const uint16_t r     = (2 + index) & 0x1F;
+                    const uint16_t g     = (10 + 3 * index) & 0x3F;
+                    const uint16_t b     = (20 + index) & 0x1F;
+                    const uint16_t value = static_cast<uint16_t>((r << 11) | (g << 5) | b);
+                    // The data is in the native byte order, little endian on Apple platforms.
+                    data[offset + 0] = static_cast<GLubyte>(value & 0xFF);
+                    data[offset + 1] = static_cast<GLubyte>(value >> 8);
+                    expected         = GLColor(Unorm8FromUnorm(r, 5), Unorm8FromUnorm(g, 6),
+                                               Unorm8FromUnorm(b, 5), 255);
+                    break;
+                }
+                case UploadFormat::RGBUnsignedInt2101010Rev:
+                {
+                    // Multiples of 341 convert to 8 bits exactly, whether the conversion rounds
+                    // or truncates. The two most significant bits are not used for RGB data, so
+                    // they must not end up in the alpha of the texture.
+                    const uint32_t r     = 341u * static_cast<uint32_t>(index % 4);
+                    const uint32_t g     = 341u * static_cast<uint32_t>((index / 4) % 4);
+                    const uint32_t b     = 341u * static_cast<uint32_t>((index + 2) % 4);
+                    const uint32_t value = r | (g << 10) | (b << 20) | (1u << 30);
+                    // The data is in the native byte order, little endian on Apple platforms.
+                    data[offset + 0] = static_cast<GLubyte>(value & 0xFF);
+                    data[offset + 1] = static_cast<GLubyte>((value >> 8) & 0xFF);
+                    data[offset + 2] = static_cast<GLubyte>((value >> 16) & 0xFF);
+                    data[offset + 3] = static_cast<GLubyte>(value >> 24);
+                    expected         = GLColor(Unorm8FromUnorm(r, 10), Unorm8FromUnorm(g, 10),
+                                               Unorm8FromUnorm(b, 10), 255);
+                    break;
+                }
+            }
+        }
+    }
+
+    GLBuffer unpackBuffer;
+    const void *pixels = data.data();
+    if (uploadSource == UploadSource::PixelUnpackBuffer)
+    {
+        glBindBuffer(GL_PIXEL_UNPACK_BUFFER, unpackBuffer);
+        glBufferData(GL_PIXEL_UNPACK_BUFFER, data.size(), data.data(), GL_STATIC_DRAW);
+        pixels = nullptr;
+    }
+    glTexSubImage2D(getGLTextureTarget(), 0, region.x, region.y, region.width, region.height,
+                    UploadGLFormat(uploadFormat), UploadGLType(uploadFormat), pixels);
+    if (isValid)
+    {
+        EXPECT_GL_NO_ERROR();
+    }
+    else
+    {
+        EXPECT_GL_ERROR(invalidError);
+    }
+    if (uploadSource == UploadSource::PixelUnpackBuffer)
+    {
+        glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+    }
+
+    expectContentsAndDestroyPbuffer(isValid ? expectedContents(region, regionColors)
+                                            : expectedContents({0, 0, 0, 0}, {}));
+}
+
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(IOSurfaceClientBufferTexSubImageTest);
+ANGLE_INSTANTIATE_TEST_COMBINE_5(
+    IOSurfaceClientBufferTexSubImageTest,
+    IOSurfaceClientBufferTexSubImageTestPrint,
+    testing::Values(IOSurfacePixelFormat::BGRA, IOSurfacePixelFormat::RGBA),
+    testing::Values(PbufferFormat::RGB, PbufferFormat::RGBA, PbufferFormat::BGRA),
+    testing::Values(UploadFormat::RGBUnsignedByte,
+                    UploadFormat::RGBAUnsignedByte,
+                    UploadFormat::BGRAUnsignedByte,
+                    UploadFormat::RGBUnsignedShort565,
+                    UploadFormat::RGBUnsignedInt2101010Rev),
+    testing::Values(UploadSource::ClientMemory, UploadSource::PixelUnpackBuffer),
+    testing::Values(UploadRegion::Full, UploadRegion::Partial),
+    ES2_METAL(),
+    ES3_METAL());
+
+namespace
+{
+
+using IOSurfaceClientBufferCopyTestParams =
+    std::tuple<PlatformParameters, IOSurfacePixelFormat, PbufferFormat, CopyMethod, UploadRegion>;
+
+std::string IOSurfaceClientBufferCopyTestPrint(
+    const ::testing::TestParamInfo<IOSurfaceClientBufferCopyTestParams> &info)
+{
+    std::stringstream ss;
+    ss << std::get<0>(info.param) << "__" << IOSurfacePixelFormatName(std::get<1>(info.param))
+       << "IOSurface_" << PbufferFormatName(std::get<2>(info.param)) << "Pbuffer_"
+       << CopyMethodName(std::get<3>(info.param)) << "_"
+       << UploadRegionName(std::get<4>(info.param));
+    return ss.str();
+}
+
+}  // anonymous namespace
+
+// Tests copies from an RGBA8 texture into a texture bound to an IOSurface pbuffer.
+class IOSurfaceClientBufferCopyTest
+    : public IOSurfaceClientBufferUploadTestBase<IOSurfaceClientBufferCopyTestParams>
+{};
+
+// Tests that glCopyTexSubImage2D and glCopySubTextureCHROMIUM store the copied R, G, B (and A)
+// values in the channels of the IOSurface the pbuffer internal format defines.
+TEST_P(IOSurfaceClientBufferCopyTest, Copy)
+{
+    ANGLE_SKIP_TEST_IF(!hasIOSurfaceExt());
+
+    const IOSurfacePixelFormat ioSurfaceFormat = std::get<1>(GetParam());
+    const PbufferFormat pbufferFormat          = std::get<2>(GetParam());
+    const CopyMethod copyMethod                = std::get<3>(GetParam());
+    const UploadRectangle region               = GetUploadRectangle(std::get<4>(GetParam()));
+
+    ANGLE_SKIP_TEST_IF(copyMethod == CopyMethod::CopySubTextureCHROMIUM &&
+                       !EnsureGLExtensionEnabled("GL_CHROMIUM_copy_texture"));
+
+    // The source holds the copied colors at the same position as the destination region.
+    std::vector<GLColor> sourceColors(kUploadTestSize * kUploadTestSize, GLColor::black);
+    std::vector<GLColor> regionColors(region.width * region.height);
+    for (int y = 0; y < region.height; ++y)
+    {
+        for (int x = 0; x < region.width; ++x)
+        {
+            const int index                                               = y * region.width + x;
+            regionColors[index]                                           = UploadColor(index);
+            sourceColors[(region.y + y) * kUploadTestSize + region.x + x] = UploadColor(index);
+        }
+    }
+    GLTexture source;
+    glBindTexture(GL_TEXTURE_2D, source);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, kUploadTestSize, kUploadTestSize, 0, GL_RGBA,
+                 GL_UNSIGNED_BYTE, sourceColors.data());
+    ASSERT_GL_NO_ERROR();
+
+    ASSERT_NO_FATAL_FAILURE(createAndBindPbuffer(ioSurfaceFormat, pbufferFormat));
+
+    switch (copyMethod)
+    {
+        case CopyMethod::CopyTexSubImage2D:
+        {
+            GLFramebuffer sourceFramebuffer;
+            glBindFramebuffer(GL_FRAMEBUFFER, sourceFramebuffer);
+            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, source, 0);
+            ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+            glCopyTexSubImage2D(getGLTextureTarget(), 0, region.x, region.y, region.x, region.y,
+                                region.width, region.height);
+            glBindFramebuffer(GL_FRAMEBUFFER, 0);
+            break;
+        }
+        case CopyMethod::CopySubTextureCHROMIUM:
+            glCopySubTextureCHROMIUM(source, 0, getGLTextureTarget(), mTexture, 0, region.x,
+                                     region.y, region.x, region.y, region.width, region.height,
+                                     GL_FALSE, GL_FALSE, GL_FALSE);
+            break;
+    }
+    EXPECT_GL_NO_ERROR();
+
+    expectContentsAndDestroyPbuffer(expectedContents(region, regionColors));
+}
+
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(IOSurfaceClientBufferCopyTest);
+ANGLE_INSTANTIATE_TEST_COMBINE_4(
+    IOSurfaceClientBufferCopyTest,
+    IOSurfaceClientBufferCopyTestPrint,
+    testing::Values(IOSurfacePixelFormat::BGRA, IOSurfacePixelFormat::RGBA),
+    testing::Values(PbufferFormat::RGB, PbufferFormat::RGBA, PbufferFormat::BGRA),
+    testing::Values(CopyMethod::CopyTexSubImage2D, CopyMethod::CopySubTextureCHROMIUM),
+    testing::Values(UploadRegion::Full, UploadRegion::Partial),
+    ES2_METAL(),
+    ES3_METAL());

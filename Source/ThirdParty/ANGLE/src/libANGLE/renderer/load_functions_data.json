@@ -242,6 +242,9 @@
   "GL_RGB10_A2": {
     "R10G10B10A2_UNORM": {
       "GL_UNSIGNED_INT_2_10_10_10_REV": "LoadToNative<GLuint, 1>"
+    },
+    "R8G8B8A8_UNORM": {
+      "GL_UNSIGNED_INT_2_10_10_10_REV": "LoadRGB10A2ToRGBA8"
     }
   },
   "GL_RGB10_EXT": {
@@ -292,6 +295,9 @@
     },
     "R32G32B32_FLOAT": {
       "GL_FLOAT": "LoadToNative<GLfloat, 3>"
+    },
+    "R16G16B16A16_FLOAT": {
+      "GL_FLOAT": "LoadRGB32FToRGBA16F"
     }
   },
   "GL_R11F_G11F_B10F": {
@@ -306,6 +312,12 @@
     "R8G8B8A8_UNORM": {
       "GL_UNSIGNED_BYTE": "LoadToNative3To4<GLubyte, 0xFF>",
       "GL_UNSIGNED_INT_2_10_10_10_REV": "LoadRGB10A2ToRGBA8"
+    },
+    "B8G8R8A8_UNORM": {
+      "GL_UNSIGNED_BYTE": "LoadRGB8ToBGRX8"
+    },
+    "R8G8B8A8_UNORM_SRGB": {
+      "GL_UNSIGNED_BYTE": "LoadToNative3To4<GLubyte, 0xFF>"
     },
     "R8G8B8_UNORM": {
       "GL_UNSIGNED_BYTE": "LoadToNative<GLbyte, 3>",
