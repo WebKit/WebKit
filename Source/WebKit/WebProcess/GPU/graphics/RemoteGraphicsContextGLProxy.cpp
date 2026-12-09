@@ -116,6 +116,7 @@ RemoteGraphicsContextGLProxy::RemoteGraphicsContextGLProxy(const GraphicsContext
 
 RemoteGraphicsContextGLProxy::~RemoteGraphicsContextGLProxy()
 {
+    waitUntilCopyNativeImageHandled();
     disconnectGpuProcessIfNeeded();
 }
 
@@ -218,6 +219,7 @@ RefPtr<NativeImage> RemoteGraphicsContextGLProxy::copyNativeImage(SurfaceBuffer 
         markContextLost();
         return nullptr;
     }
+    m_hasUnhandledCopyNativeImage = true;
     return RefPtr<NativeImage> { WTF::move(nativeImage) };
 }
 
@@ -619,6 +621,7 @@ void RemoteGraphicsContextGLProxy::wasLost()
 {
     if (isContextLost())
         return;
+    waitUntilCopyNativeImageHandled();
     markContextLost();
 }
 
@@ -706,6 +709,14 @@ void RemoteGraphicsContextGLProxy::disconnectGpuProcessIfNeeded()
         gpuProcessConnection->releaseGraphicsContextGL(identifier);
     });
     ASSERT(isContextLost());
+}
+
+void RemoteGraphicsContextGLProxy::waitUntilCopyNativeImageHandled()
+{
+    if (!m_hasUnhandledCopyNativeImage || isContextLost())
+        return;
+    auto sendResult = sendSync(Messages::RemoteGraphicsContextGL::GetErrors());
+    UNUSED_VARIABLE(sendResult);
 }
 
 uint32_t RemoteGraphicsContextGLProxy::createObjectName()

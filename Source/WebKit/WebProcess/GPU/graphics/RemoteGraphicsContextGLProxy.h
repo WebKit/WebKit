@@ -406,6 +406,7 @@ protected:
     template<typename T>
     [[nodiscard]] IPC::Connection::SendSyncResult<T> sendSync(T&& message)
     {
+        m_hasUnhandledCopyNativeImage = false;
         return protect(m_streamConnection)->sendSync(std::forward<T>(message), m_identifier);
     }
 
@@ -424,12 +425,14 @@ private:
     NODELETE void initialize(const RemoteGraphicsContextGLInitializationState&);
     void waitUntilInitialized();
     void disconnectGpuProcessIfNeeded();
+    void waitUntilCopyNativeImageHandled();
     void abandonGpuProcess();
     NODELETE uint32_t createObjectName();
 
     WeakPtr<GPUProcessConnection> m_gpuProcessConnection; // Only main thread use.
     RefPtr<IPC::StreamClientConnection> m_streamConnection;
     bool m_didInitialize { false };
+    bool m_hasUnhandledCopyNativeImage { false };
 #if PLATFORM(COCOA)
     SharedVideoFrameWriter m_sharedVideoFrameWriter;
 #endif
