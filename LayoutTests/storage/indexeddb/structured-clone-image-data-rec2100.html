@@ -1,0 +1,103 @@
+<html>
+<head>
+<script src="../../resources/js-test.js"></script>
+<script src="resources/shared.js"></script>
+</head>
+<body>
+<script>
+    description("Test structured clone of ImageData with the Rec. 2100 color spaces, which are stored with a tag of their own.");
+
+    indexedDBTest(prepareDatabase, startTests);
+
+    function prepareDatabase()
+    {
+        db = event.target.result;
+        evalAndLog("store = db.createObjectStore('storeName')");
+        debug("This index is not used, but evaluating key path on each put() call will exercise (de)serialization:");
+        evalAndLog("store.createIndex('indexName', 'dummyKeyPath')");
+    }
+    
+    function testValue(value, callback)
+    {
+        // One transaction per test, since some tests require asynchronous
+        // operations to verify the result (e.g. via FileReader)
+        evalAndLog("transaction = db.transaction('storeName', 'readwrite')");
+        transaction.onerror = unexpectedErrorCallback;
+        transaction.onabort = unexpectedAbortCallback;
+        evalAndLog("store = transaction.objectStore('storeName')");
+
+        self.value = value;
+        request = evalAndLog("store.put(value, 'key')");
+        request.onerror = unexpectedErrorCallback;
+        request.onsuccess = function(e) {
+            request = evalAndLog("store.get('key')");
+            request.onerror = unexpectedErrorCallback;
+            request.onsuccess = function(e) {
+                callback(request.result);
+            };
+        };
+    }
+
+    // Identity testing, sensitive to NaN and -0
+    function is(x, y) {
+        if (x === y) {
+            return x !== 0 || 1 / x === 1 / y;
+        }
+        return x !== x && y !== y;
+    }
+
+    function arrayCompare(a, b) {
+        if (a.length !== b.length) {
+            return false;
+        }
+        for (var i = 0; i < a.length; ++i) {
+            if (!is(a[i], b[i])) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    const colorSpaces = ["rec2100-hlg", "rec2100-pq", "rec2100-linear"];
+
+    function startTests()
+    {
+        testNext(0);
+    }
+
+    function testNext(index)
+    {
+        if (index == colorSpaces.length) {
+            finishJSTest();
+            return;
+        }
+
+        const colorSpace = colorSpaces[index];
+        debug("");
+        debug(`Testing ImageData: { colorSpace: "${colorSpace}" }`);
+        evalAndLog(`test_data = new ImageData(8, 8, { colorSpace: "${colorSpace}" })`);
+
+        for (var i = 0; i < 256; ++i) {
+            test_data.data[i] = i;
+        }
+
+        testValue(test_data, function(result) {
+            self.result = result;
+            shouldBeTrue("test_data !== result");
+            shouldBeEqualToString("Object.prototype.toString.call(result)", "[object ImageData]");
+            shouldBe("result.width", "test_data.width");
+            shouldBe("result.height", "test_data.height");
+            shouldBe("result.data.length", "test_data.data.length");
+            shouldBeEqualToString("result.colorSpace", colorSpace);
+            if (arrayCompare(test_data.data, result.data)) {
+                testPassed("result data matches");
+            } else {
+                testFailed("result data doesn't match");
+            }
+
+            testNext(index + 1);
+        });
+    }
+</script>
+</body>
+</html>

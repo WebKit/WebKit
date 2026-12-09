@@ -52,6 +52,12 @@ public:
 #if ENABLE(DESTINATION_COLOR_SPACE_EXTENDED_REC_2020)
     WEBCORE_EXPORT static const ColorSpace& ExtendedRec2020();
 #endif
+#if ENABLE(PREDEFINED_COLOR_SPACE_REC2100)
+    WEBCORE_EXPORT static const ColorSpace& Rec2100HLG();
+    WEBCORE_EXPORT static const ColorSpace& Rec2100PQ();
+    WEBCORE_EXPORT static const ColorSpace& LinearRec2020();
+    WEBCORE_EXPORT static const ColorSpace& ExtendedLinearRec2020();
+#endif
 
     explicit ColorSpace(PlatformColorSpace platformColorSpace)
         : m_platformColorSpace { WTF::move(platformColorSpace) }

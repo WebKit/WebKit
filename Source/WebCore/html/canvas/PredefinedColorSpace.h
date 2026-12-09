@@ -25,11 +25,13 @@
 
 #pragma once
 
+#include <WebCore/Exception.h>
 #include <optional>
 
 namespace WebCore {
 
 class ColorSpace;
+class ScriptExecutionContext;
 
 enum class PredefinedColorSpace : uint8_t {
     SRGB,
@@ -38,7 +40,31 @@ enum class PredefinedColorSpace : uint8_t {
     DisplayP3,
     DisplayP3Linear,
 #endif
+#if ENABLE(PREDEFINED_COLOR_SPACE_REC2100)
+    Rec2100HLG,
+    Rec2100PQ,
+    Rec2100Linear,
+#endif
 };
+
+// The Rec. 2100 color spaces are supported by 2D canvases and ImageData. WebGL, WebGPU and WebCodecs do not
+// support them, and reject them.
+NODELETE constexpr bool isRec2100ColorSpace(PredefinedColorSpace colorSpace)
+{
+#if ENABLE(PREDEFINED_COLOR_SPACE_REC2100)
+    return colorSpace == PredefinedColorSpace::Rec2100HLG || colorSpace == PredefinedColorSpace::Rec2100PQ || colorSpace == PredefinedColorSpace::Rec2100Linear;
+#else
+    UNUSED_PARAM(colorSpace);
+    return false;
+#endif
+}
+
+// IDL has no way to enable a single value of an enumeration by a setting, so the Rec. 2100 color spaces,
+// which CanvasColorSpaceRec2100Enabled controls, are always parsed, and each place a color space comes in
+// from script asks whether it is enabled.
+NODELETE bool isPredefinedColorSpaceEnabled(PredefinedColorSpace, const ScriptExecutionContext&);
+// What a color space which is not enabled throws, the same as one which does not exist.
+Exception unsupportedPredefinedColorSpaceException();
 
 ColorSpace toColorSpace(PredefinedColorSpace);
 ColorSpace toExtendedColorSpace(PredefinedColorSpace);

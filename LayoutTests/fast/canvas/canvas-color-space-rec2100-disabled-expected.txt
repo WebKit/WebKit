@@ -1,0 +1,15 @@
+
+PASS CanvasRenderingContext2D rejects colorSpace "rec2100-hlg"
+PASS OffscreenCanvasRenderingContext2D rejects colorSpace "rec2100-hlg"
+PASS ImageData rejects colorSpace "rec2100-hlg"
+PASS createImageData() and getImageData() reject colorSpace "rec2100-hlg"
+PASS CanvasRenderingContext2D rejects colorSpace "rec2100-pq"
+PASS OffscreenCanvasRenderingContext2D rejects colorSpace "rec2100-pq"
+PASS ImageData rejects colorSpace "rec2100-pq"
+PASS createImageData() and getImageData() reject colorSpace "rec2100-pq"
+PASS CanvasRenderingContext2D rejects colorSpace "rec2100-linear"
+PASS OffscreenCanvasRenderingContext2D rejects colorSpace "rec2100-linear"
+PASS ImageData rejects colorSpace "rec2100-linear"
+PASS createImageData() and getImageData() reject colorSpace "rec2100-linear"
+PASS Other color spaces are unaffected
+

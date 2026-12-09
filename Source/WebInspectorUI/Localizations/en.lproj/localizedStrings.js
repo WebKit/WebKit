@@ -1407,6 +1407,12 @@ localizedStrings["Readonly"] = "Readonly";
 localizedStrings["Ready"] = "Ready";
 localizedStrings["Reasons for compositing"] = "Reasons for compositing";
 localizedStrings["Reasons for compositing:"] = "Reasons for compositing:";
+/* Label for a canvas that uses the Rec. 2100 HLG color space. */
+localizedStrings["Rec. 2100 HLG @ Color Space"] = "Rec. 2100 HLG";
+/* Label for a canvas that uses the linear Rec. 2100 color space. */
+localizedStrings["Rec. 2100 Linear @ Color Space"] = "Rec. 2100 Linear";
+/* Label for a canvas that uses the Rec. 2100 PQ color space. */
+localizedStrings["Rec. 2100 PQ @ Color Space"] = "Rec. 2100 PQ";
 localizedStrings["Recording"] = "Recording";
 localizedStrings["Recording %d"] = "Recording %d";
 localizedStrings["Recording Error: %s"] = "Recording Error: %s";

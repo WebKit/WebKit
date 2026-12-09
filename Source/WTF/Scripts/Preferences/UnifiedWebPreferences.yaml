@@ -1529,6 +1529,15 @@ CanvasColorSpaceEnabled:
     default: false
     WebCore: false
 
+CanvasColorSpaceRec2100Enabled:
+  type: bool
+  status: testable
+  category: dom
+  humanReadableName: "Canvas Rec. 2100 Color Spaces"
+  humanReadableDescription: "Enable use of the rec2100-hlg/pq/linear predefined color spaces"
+  condition: ENABLE(PREDEFINED_COLOR_SPACE_REC2100)
+  defaultValue: false
+
 CanvasColorTypeEnabled:
   type: bool
   status: Supporthdr2dcanvas_feature_status

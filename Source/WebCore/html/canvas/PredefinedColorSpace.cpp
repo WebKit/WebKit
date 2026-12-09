@@ -28,8 +28,27 @@
 
 #include "ColorSpace.h"
 #include "PixelFormat.h"
+#include "ScriptExecutionContext.h"
+#include "Settings.h"
 
 namespace WebCore {
+
+bool isPredefinedColorSpaceEnabled(PredefinedColorSpace colorSpace, const ScriptExecutionContext& context)
+{
+#if ENABLE(PREDEFINED_COLOR_SPACE_REC2100)
+    if (isRec2100ColorSpace(colorSpace))
+        return context.settingsValues().canvasColorSpaceRec2100Enabled;
+#else
+    UNUSED_PARAM(colorSpace);
+    UNUSED_PARAM(context);
+#endif
+    return true;
+}
+
+Exception unsupportedPredefinedColorSpaceException()
+{
+    return Exception { ExceptionCode::TypeError, "The provided value is not a valid color space."_s };
+}
 
 ColorSpace toColorSpace(PredefinedColorSpace colorSpace)
 {
@@ -43,6 +62,14 @@ ColorSpace toColorSpace(PredefinedColorSpace colorSpace)
         return ColorSpace::DisplayP3();
     case PredefinedColorSpace::DisplayP3Linear:
         return ColorSpace::LinearDisplayP3();
+#endif
+#if ENABLE(PREDEFINED_COLOR_SPACE_REC2100)
+    case PredefinedColorSpace::Rec2100HLG:
+        return ColorSpace::Rec2100HLG();
+    case PredefinedColorSpace::Rec2100PQ:
+        return ColorSpace::Rec2100PQ();
+    case PredefinedColorSpace::Rec2100Linear:
+        return ColorSpace::LinearRec2020();
 #endif
     }
 
@@ -71,6 +98,15 @@ ColorSpace toExtendedColorSpace(PredefinedColorSpace colorSpace)
     case PredefinedColorSpace::DisplayP3Linear:
         return ColorSpace::ExtendedLinearDisplayP3();
 #endif
+#if ENABLE(PREDEFINED_COLOR_SPACE_REC2100)
+    // The Rec.2100 color spaces already cover the HDR range.
+    case PredefinedColorSpace::Rec2100HLG:
+        return ColorSpace::Rec2100HLG();
+    case PredefinedColorSpace::Rec2100PQ:
+        return ColorSpace::Rec2100PQ();
+    case PredefinedColorSpace::Rec2100Linear:
+        return ColorSpace::ExtendedLinearRec2020();
+#endif
     }
 
     ASSERT_NOT_REACHED();
@@ -97,6 +133,14 @@ std::optional<PredefinedColorSpace> toPredefinedColorSpace(const ColorSpace& col
         return PredefinedColorSpace::DisplayP3;
     if (colorSpace == ColorSpace::LinearDisplayP3())
         return PredefinedColorSpace::DisplayP3Linear;
+#endif
+#if ENABLE(PREDEFINED_COLOR_SPACE_REC2100)
+    if (colorSpace == ColorSpace::Rec2100HLG())
+        return PredefinedColorSpace::Rec2100HLG;
+    if (colorSpace == ColorSpace::Rec2100PQ())
+        return PredefinedColorSpace::Rec2100PQ;
+    if (colorSpace == ColorSpace::LinearRec2020() || colorSpace == ColorSpace::ExtendedLinearRec2020())
+        return PredefinedColorSpace::Rec2100Linear;
 #endif
 
 #if ENABLE(DESTINATION_COLOR_SPACE_EXTENDED_SRGB)

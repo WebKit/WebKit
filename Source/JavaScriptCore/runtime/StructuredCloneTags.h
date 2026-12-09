@@ -231,6 +231,9 @@ namespace Wasm { class Module; }
  *      | PredefinedColorSpaceTag::DisplayP3
  *      | PredefinedColorSpaceTag::SRGBLinear
  *      | PredefinedColorSpaceTag::DisplayP3Linear
+ *      | PredefinedColorSpaceTag::Rec2100HLG
+ *      | PredefinedColorSpaceTag::Rec2100PQ
+ *      | PredefinedColorSpaceTag::Rec2100Linear
  *
  * ColorSpace :-
  *        ColorSpaceSRGBTag

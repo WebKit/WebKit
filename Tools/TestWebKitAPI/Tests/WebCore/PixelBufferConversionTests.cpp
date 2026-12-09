@@ -27,6 +27,8 @@
 
 #include <WebCore/IntSize.h>
 #include <WebCore/PixelBufferConversion.h>
+#include <algorithm>
+#include <cmath>
 #include <vector>
 #include <wtf/Float16.h>
 #include <wtf/StdLibExtras.h>
@@ -514,16 +516,70 @@ TEST(PixelBufferConversionTests, convertImagePixelsITUR2100ColorSpaceConversion)
     expectBytesNear(convert(pq, ColorSpace::SRGB(), convert(ColorSpace::SRGB(), pq, color)), color);
 }
 
+#if ENABLE(PIXEL_FORMAT_RGBA16F)
+
+// vImageConvert_AnyToAny() turns every pixel of a float16 buffer into one gray when it converts it to an 8-bit
+// buffer and the color conversion involves PQ, so such conversions go through a float16 buffer. Their result
+// is that of the float16 conversion, rounded to 8 bits.
+TEST(PixelBufferConversionTests, convertImagePixelsFloat16ToByteWithITUR2100PQ)
+{
+    ColorSpace pq { adoptCF(CGColorSpaceCreateWithName(kCGColorSpaceITUR_2100_PQ)) };
+    ColorSpace hlg { adoptCF(CGColorSpaceCreateWithName(kCGColorSpaceITUR_2100_HLG)) };
+
+    struct Conversion {
+        ColorSpace source;
+        ColorSpace destination;
+    };
+    const std::vector<Conversion> conversions {
+        { pq, ColorSpace::SRGB() },
+        { pq, ColorSpace::DisplayP3() },
+        { pq, ColorSpace::LinearSRGB() },
+        { pq, hlg },
+        { hlg, pq },
+        { ColorSpace::SRGB(), pq },
+        { ColorSpace::DisplayP3(), pq },
+    };
+    const std::vector<std::vector<float>> colors {
+        { 0.49f, 0.40f, 0.30f, 1.f },
+        { 0.58f, 0.58f, 0.58f, 1.f },
+        { 0.20f, 0.10f, 0.05f, 1.f },
+        { 0.50f, 0.25f, 0.75f, 0.5f },
+    };
+
+    for (const auto& [source, destination] : conversions) {
+        for (const auto& color : colors) {
+            std::vector<Float16> components;
+            for (float component : color)
+                components.push_back(static_cast<Float16>(component));
+
+            auto bytes = convertPixels<uint8_t>(
+                { AlphaPremultiplication::Unpremultiplied, PixelFormat::RGBA16F, source },
+                { AlphaPremultiplication::Unpremultiplied, PixelFormat::RGBA8, destination },
+                components);
+
+            auto floats = convertFloat16s(AlphaPremultiplication::Unpremultiplied, source, AlphaPremultiplication::Unpremultiplied, destination, components);
+            std::vector<uint8_t> expected;
+            for (auto component : floats)
+                expected.push_back(static_cast<uint8_t>(std::lround(std::clamp(static_cast<float>(component), 0.f, 1.f) * 255.f)));
+
+            expectBytesNear(bytes, expected, 1);
+            EXPECT_FALSE(bytes[0] == bytes[1] && bytes[1] == bytes[2] && color[0] != color[1]) << "the color was reduced to gray";
+        }
+    }
+}
+
+#endif // ENABLE(PIXEL_FORMAT_RGBA16F)
+
 
 // Conversions are compared with ColorConversion.h, over color spaces that have a CoreGraphics color space and
 // a color type in ColorConversion.h.
 struct ComparedColorSpace {
-    // Extended linear Rec. 2020 has a color type, ExtendedLinearRec2020, but no ColorSpaceName.
+    // Linear Rec. 2020 and extended linear Rec. 2020 have color types, LinearRec2020 and ExtendedLinearRec2020, but no
+    // ColorSpaceName.
     std::optional<ColorSpaceName> name;
     ColorSpace colorSpace;
 
     bool isExtended() const { return colorSpace.usesExtendedRange(); }
-    bool isExtendedLinearRec2020() const { return !name; }
     bool isRec2020() const { return name == ColorSpaceName::Rec2020; }
 
     // A98 RGB and ProPhoto RGB have transfer functions that are steep near 0, so small differences in the
@@ -537,7 +593,7 @@ struct ComparedColorSpace {
     std::string label() const
     {
         if (!name)
-            return "Extended Linear Rec2020";
+            return isExtended() ? "Extended Linear Rec2020" : "Linear Rec2020";
         TextStream ts;
         ts << *name;
         return makeUTF8CString(ts.release()).toStdString();
@@ -555,23 +611,33 @@ static const std::vector<ComparedColorSpace>& comparedColorSpaces()
             ColorSpaceName::ProPhotoRGB, ColorSpaceName::ExtendedProPhotoRGB,
         })
             colorSpaces.push_back({ name, ColorSpace { RetainPtr { cachedNullableCGColorSpaceSingleton(name) } } });
+        colorSpaces.push_back({ std::nullopt, ColorSpace { adoptCF(CGColorSpaceCreateWithName(kCGColorSpaceLinearITUR_2020)) } });
         colorSpaces.push_back({ std::nullopt, ColorSpace { adoptCF(CGColorSpaceCreateWithName(kCGColorSpaceExtendedLinearITUR_2020)) } });
         return colorSpaces;
     }();
     return colorSpaces.get();
 }
 
+// Calls the functor with the color type of a compared color space.
+template<typename Functor>
+static auto callWithComparedColorType(const ComparedColorSpace& colorSpace, Functor&& functor)
+{
+    if (colorSpace.name)
+        return callWithColorType<float>(*colorSpace.name, functor);
+    if (colorSpace.isExtended())
+        return functor.template operator()<ExtendedLinearRec2020<float>>();
+    return functor.template operator()<LinearRec2020<float>>();
+}
+
 static ColorComponents<float, 4> convertWithColorConversion(const ComparedColorSpace& input, const ColorComponents<float, 4>& components, const ComparedColorSpace& output)
 {
-    auto convert = [&]<typename OutputColorType> {
-        auto converted = input.name
-            ? convertColorComponents<OutputColorType>(*input.name, components)
-            : convertColor<OutputColorType>(makeFromComponents<ExtendedLinearRec2020<float>>(components));
-        return asColorComponents(converted.resolved());
-    };
-    if (output.name)
-        return callWithColorType<float>(*output.name, convert);
-    return convert.template operator()<ExtendedLinearRec2020<float>>();
+    return callWithComparedColorType(output, [&]<typename OutputColorType> {
+        if (input.name)
+            return asColorComponents(convertColorComponents<OutputColorType>(*input.name, components).resolved());
+        return callWithComparedColorType(input, [&]<typename InputColorType> {
+            return asColorComponents(convertColor<OutputColorType>(makeFromComponents<InputColorType>(components)).resolved());
+        });
+    });
 }
 
 // What differs between comparing 8-bit and float16 conversions.
@@ -583,9 +649,8 @@ template<> struct ColorConversionComparison<uint8_t> {
     static constexpr std::array sourceFormats { std::pair { AlphaPremultiplication::Unpremultiplied, PixelFormat::RGBA8 }, std::pair { AlphaPremultiplication::Premultiplied, PixelFormat::BGRA8 } };
     static constexpr auto destinationPixelFormat = PixelFormat::RGBA8;
 
-    // 8-bit buffers use color spaces that are not extended. Extended linear Rec. 2020 is the only linear
-    // Rec. 2020 color space here, so it is compared in 8-bit too.
-    static bool includes(const ComparedColorSpace& colorSpace) { return !colorSpace.isExtended() || colorSpace.isExtendedLinearRec2020(); }
+    // 8-bit buffers use color spaces that are not extended.
+    static bool includes(const ComparedColorSpace& colorSpace) { return !colorSpace.isExtended(); }
 
     static std::vector<float> levels(const ComparedColorSpace&) { return { 0, 26 / 255.f, 64 / 255.f, 128 / 255.f, 191 / 255.f, 230 / 255.f, 1 }; }
 

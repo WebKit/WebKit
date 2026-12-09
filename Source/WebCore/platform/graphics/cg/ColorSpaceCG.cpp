@@ -117,6 +117,23 @@ CGColorSpaceRef ITUR_2020ColorSpaceSingleton()
     return namedColorSpace<kCGColorSpaceITUR_2020>();
 }
 
+#if ENABLE(PREDEFINED_COLOR_SPACE_REC2100)
+CGColorSpaceRef linearITUR_2020ColorSpaceSingleton()
+{
+    return namedColorSpace<kCGColorSpaceLinearITUR_2020>();
+}
+
+CGColorSpaceRef ITUR_2100_HLGColorSpaceSingleton()
+{
+    return namedColorSpace<kCGColorSpaceITUR_2100_HLG>();
+}
+
+CGColorSpaceRef ITUR_2100_PQColorSpaceSingleton()
+{
+    return namedColorSpace<kCGColorSpaceITUR_2100_PQ>();
+}
+#endif
+
 CGColorSpaceRef linearDisplayP3ColorSpaceSingleton()
 {
     return namedColorSpace<kCGColorSpaceLinearDisplayP3>();

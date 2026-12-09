@@ -3158,6 +3158,9 @@ ExceptionOr<Ref<ImageData>> CanvasRenderingContext2DBase::createImageData(int sw
     if (!sw || !sh)
         return Exception { ExceptionCode::IndexSizeError };
 
+    if (RefPtr context = protect(canvasBase())->scriptExecutionContext(); context && settings && settings->colorSpace && !isPredefinedColorSpaceEnabled(*settings->colorSpace, *context))
+        return unsupportedPredefinedColorSpaceException();
+
     return ImageData::create(std::abs(sw), std::abs(sh), m_settings.colorSpace, settings);
 }
 
@@ -3262,6 +3265,9 @@ ExceptionOr<Ref<ImageData>> CanvasRenderingContext2DBase::getImageData(int sx, i
         return Exception { ExceptionCode::IndexSizeError };
 
     RefPtr scriptContext = protect(canvasBase())->scriptExecutionContext();
+    if (scriptContext && settings && settings->colorSpace && !isPredefinedColorSpaceEnabled(*settings->colorSpace, *scriptContext))
+        return unsupportedPredefinedColorSpaceException();
+
     if (!canvasBase().originClean()) {
         static NeverDestroyed<String> consoleMessage(MAKE_STATIC_STRING_IMPL("Unable to get image data from canvas because the canvas has been tainted by cross-origin data."));
         scriptContext->addConsoleMessage(MessageSource::Security, MessageLevel::Error, consoleMessage);

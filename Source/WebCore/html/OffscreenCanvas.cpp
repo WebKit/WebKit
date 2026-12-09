@@ -272,6 +272,8 @@ ExceptionOr<std::optional<OffscreenRenderingContext>> OffscreenCanvas::getContex
         auto settings = convert<IDLDictionary<CanvasRenderingContext2DSettings>>(state, options);
         if (settings.hasException(scope)) [[unlikely]]
             return Exception { ExceptionCode::ExistingExceptionError };
+        if (RefPtr context = scriptExecutionContext(); context && !isPredefinedColorSpaceEnabled(settings.returnValue().colorSpace, *context))
+            return unsupportedPredefinedColorSpaceException();
 
         if (m_detached)
             return Exception { ExceptionCode::InvalidStateError };

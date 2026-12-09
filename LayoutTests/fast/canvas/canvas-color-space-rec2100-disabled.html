@@ -1,0 +1,31 @@
+<!DOCTYPE html><!-- webkit-test-runner [ CanvasColorSpaceRec2100Enabled=false ] -->
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<script>
+const colorSpaces = ["rec2100-hlg", "rec2100-pq", "rec2100-linear"];
+
+for (const colorSpace of colorSpaces) {
+    test(() => {
+        assert_throws_js(TypeError, () => document.createElement("canvas").getContext("2d", { colorSpace }));
+    }, `CanvasRenderingContext2D rejects colorSpace "${colorSpace}"`);
+
+    test(() => {
+        assert_throws_js(TypeError, () => new OffscreenCanvas(1, 1).getContext("2d", { colorSpace }));
+    }, `OffscreenCanvasRenderingContext2D rejects colorSpace "${colorSpace}"`);
+
+    test(() => {
+        assert_throws_js(TypeError, () => new ImageData(1, 1, { colorSpace }));
+    }, `ImageData rejects colorSpace "${colorSpace}"`);
+
+    test(() => {
+        const context = document.createElement("canvas").getContext("2d");
+        assert_throws_js(TypeError, () => context.createImageData(1, 1, { colorSpace }));
+        assert_throws_js(TypeError, () => context.getImageData(0, 0, 1, 1, { colorSpace }));
+    }, `createImageData() and getImageData() reject colorSpace "${colorSpace}"`);
+}
+
+test(() => {
+    const context = document.createElement("canvas").getContext("2d", { colorSpace: "srgb-linear" });
+    assert_equals(context.getContextAttributes().colorSpace, "srgb-linear");
+}, "Other color spaces are unaffected");
+</script>

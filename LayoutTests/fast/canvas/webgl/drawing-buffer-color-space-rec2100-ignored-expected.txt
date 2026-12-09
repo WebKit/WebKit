@@ -1,0 +1,8 @@
+
+PASS WebGL drawingBufferColorSpace ignores "rec2100-hlg"
+PASS WebGL drawingBufferColorSpace keeps its value when set to "rec2100-hlg"
+PASS WebGL drawingBufferColorSpace ignores "rec2100-pq"
+PASS WebGL drawingBufferColorSpace keeps its value when set to "rec2100-pq"
+PASS WebGL drawingBufferColorSpace ignores "rec2100-linear"
+PASS WebGL drawingBufferColorSpace keeps its value when set to "rec2100-linear"
+

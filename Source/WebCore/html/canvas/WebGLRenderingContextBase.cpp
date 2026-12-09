@@ -1042,6 +1042,11 @@ int WebGLRenderingContextBase::drawingBufferHeight() const
 
 void WebGLRenderingContextBase::setDrawingBufferColorSpace(PredefinedColorSpace colorSpace)
 {
+    // WebGL does not support the Rec. 2100 color spaces, and ignores them, as the setter of an attribute of
+    // enumeration type ignores a value which does not exist.
+    if (isRec2100ColorSpace(colorSpace))
+        return;
+
     if (m_drawingBufferColorSpace == colorSpace)
         return;
 

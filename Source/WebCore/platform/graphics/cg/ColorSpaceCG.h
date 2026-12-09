@@ -164,6 +164,13 @@ template<> struct CGColorSpaceMapping<ColorSpaceName::XYZ_D50> {
     }
 };
 
+#if ENABLE(PREDEFINED_COLOR_SPACE_REC2100)
+// These have no corresponding ColorSpaceName, they are only used as canvas color spaces.
+WEBCORE_EXPORT CGColorSpaceRef linearITUR_2020ColorSpaceSingleton();
+WEBCORE_EXPORT CGColorSpaceRef ITUR_2100_HLGColorSpaceSingleton();
+WEBCORE_EXPORT CGColorSpaceRef ITUR_2100_PQColorSpaceSingleton();
+#endif
+
 // FIXME: Add support for these once/if CoreGraphics adds support for them.
 template<> struct CGColorSpaceMapping<ColorSpaceName::HSL> { };
 template<> struct CGColorSpaceMapping<ColorSpaceName::HWB> { };

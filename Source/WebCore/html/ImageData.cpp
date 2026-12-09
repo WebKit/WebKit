@@ -121,13 +121,19 @@ ExceptionOr<Ref<ImageData>> ImageData::create(unsigned sw, unsigned sh, Predefin
     return adoptRef(*new ImageData(size, WTF::move(*array), colorSpace));
 }
 
-ExceptionOr<Ref<ImageData>> ImageData::create(unsigned sw, unsigned sh, std::optional<ImageDataSettings> settings)
+ExceptionOr<Ref<ImageData>> ImageData::create(ScriptExecutionContext& context, unsigned sw, unsigned sh, std::optional<ImageDataSettings> settings)
 {
+    if (settings && settings->colorSpace && !isPredefinedColorSpaceEnabled(*settings->colorSpace, context))
+        return unsupportedPredefinedColorSpaceException();
+
     return create(sw, sh, PredefinedColorSpace::SRGB, settings);
 }
 
-ExceptionOr<Ref<ImageData>> ImageData::create(Ref<JSC::ArrayBufferView>&& arrayBufferView, unsigned sw, std::optional<unsigned> sh, std::optional<ImageDataSettings> settings)
+ExceptionOr<Ref<ImageData>> ImageData::create(ScriptExecutionContext& context, Ref<JSC::ArrayBufferView>&& arrayBufferView, unsigned sw, std::optional<unsigned> sh, std::optional<ImageDataSettings> settings)
 {
+    if (settings && settings->colorSpace && !isPredefinedColorSpaceEnabled(*settings->colorSpace, context))
+        return unsupportedPredefinedColorSpaceException();
+
     auto array = ImageDataArray(WTF::move(arrayBufferView));
 
     auto pixelFormat = computePixelFormat(settings);

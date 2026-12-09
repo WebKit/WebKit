@@ -465,6 +465,8 @@ ExceptionOr<std::optional<RenderingContext>> HTMLCanvasElement::getContext(JSC::
         auto settings = convert<IDLDictionary<CanvasRenderingContext2DSettings>>(state, options);
         if (settings.hasException(scope)) [[unlikely]]
             return Exception { ExceptionCode::ExistingExceptionError };
+        if (!isPredefinedColorSpaceEnabled(settings.returnValue().colorSpace, document()))
+            return unsupportedPredefinedColorSpaceException();
 
         if (m_context)
             return getExistingContext();

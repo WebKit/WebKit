@@ -47,6 +47,9 @@ static std::optional<ColorSpace> nonLinearColorSpace(const ColorSpace& colorSpac
 #if ENABLE(PREDEFINED_COLOR_SPACE_DISPLAY_P3)
     case PredefinedColorSpace::DisplayP3Linear:
 #endif
+#if ENABLE(PREDEFINED_COLOR_SPACE_REC2100)
+    case PredefinedColorSpace::Rec2100Linear:
+#endif
         return std::nullopt;
     default:
         return colorSpace;

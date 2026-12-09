@@ -1,0 +1,12 @@
+
+PASS GPUCanvasContext.configure() rejects "rec2100-hlg"
+PASS GPUQueue.copyExternalImageToTexture() rejects "rec2100-hlg" as the destination color space
+PASS GPUDevice.importExternalTexture() rejects "rec2100-hlg"
+PASS GPUCanvasContext.configure() rejects "rec2100-pq"
+PASS GPUQueue.copyExternalImageToTexture() rejects "rec2100-pq" as the destination color space
+PASS GPUDevice.importExternalTexture() rejects "rec2100-pq"
+PASS GPUCanvasContext.configure() rejects "rec2100-linear"
+PASS GPUQueue.copyExternalImageToTexture() rejects "rec2100-linear" as the destination color space
+PASS GPUDevice.importExternalTexture() rejects "rec2100-linear"
+PASS A 2D canvas in a Rec. 2100 color space can be copied from
+

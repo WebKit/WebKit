@@ -175,6 +175,12 @@ WI.Canvas = class Canvas extends WI.Object
             return WI.UIString("Display P3", "Display P3 @ Color Space", "Label for a canvas that uses the Display P3 color space.");
         case WI.Canvas.ColorSpace.DisplayP3Linear:
             return WI.UIString("Linear Display P3", "Linear Display P3 @ Color Space", "Label for a canvas that uses the linear Display P3 color space.");
+        case WI.Canvas.ColorSpace.Rec2100HLG:
+            return WI.UIString("Rec. 2100 HLG", "Rec. 2100 HLG @ Color Space", "Label for a canvas that uses the Rec. 2100 HLG color space.");
+        case WI.Canvas.ColorSpace.Rec2100PQ:
+            return WI.UIString("Rec. 2100 PQ", "Rec. 2100 PQ @ Color Space", "Label for a canvas that uses the Rec. 2100 PQ color space.");
+        case WI.Canvas.ColorSpace.Rec2100Linear:
+            return WI.UIString("Rec. 2100 Linear", "Rec. 2100 Linear @ Color Space", "Label for a canvas that uses the linear Rec. 2100 color space.");
         }
 
         console.assert(false, colorSpace);
@@ -542,6 +548,9 @@ WI.Canvas.ColorSpace = {
     SRGBLinear: "srgb-linear",
     DisplayP3: "display-p3",
     DisplayP3Linear: "display-p3-linear",
+    Rec2100HLG: "rec2100-hlg",
+    Rec2100PQ: "rec2100-pq",
+    Rec2100Linear: "rec2100-linear",
 };
 
 WI.Canvas.RecordingState = {

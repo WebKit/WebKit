@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<script src="../../../resources/testharness.js"></script>
+<script src="../../../resources/testharnessreport.js"></script>
+<script>
+// WebGL does not support the Rec. 2100 color spaces, so the setter ignores them, as it ignores any value
+// which is not a color space.
+for (const colorSpace of ["rec2100-hlg", "rec2100-pq", "rec2100-linear"]) {
+    test(() => {
+        const gl = document.createElement("canvas").getContext("webgl");
+        if (!gl || !("drawingBufferColorSpace" in gl))
+            return;
+        assert_equals(gl.drawingBufferColorSpace, "srgb");
+        gl.drawingBufferColorSpace = colorSpace;
+        assert_equals(gl.drawingBufferColorSpace, "srgb");
+    }, `WebGL drawingBufferColorSpace ignores "${colorSpace}"`);
+
+    test(() => {
+        const gl = document.createElement("canvas").getContext("webgl");
+        if (!gl || !("drawingBufferColorSpace" in gl))
+            return;
+        gl.drawingBufferColorSpace = "srgb-linear";
+        gl.drawingBufferColorSpace = colorSpace;
+        assert_equals(gl.drawingBufferColorSpace, "srgb-linear");
+    }, `WebGL drawingBufferColorSpace keeps its value when set to "${colorSpace}"`);
+}
+</script>
