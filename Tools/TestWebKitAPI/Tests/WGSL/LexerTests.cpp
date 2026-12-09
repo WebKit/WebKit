@@ -563,4 +563,55 @@ TEST(WGSLLexerTests, TriangleVert)
     checkNextTokenIs(lexer, WGSL::TokenType::BraceRight, lineNumber);
 }
 
+TEST(WGSLLexerTests, IdentifierOwnsStorage)
+{
+    String ident8;
+    String isolatedIdent8;
+    {
+        auto source = String::fromUTF8("@vertex fn vertexEntryPoint() -> @builtin(position) vec4f { return vec4f(); }");
+        ASSERT_TRUE(source.is8Bit());
+        auto sourceSpan = source.span8();
+        auto sourceBegin = reinterpret_cast<uintptr_t>(sourceSpan.data());
+        auto sourceEnd = sourceBegin + sourceSpan.size_bytes();
+        TestLexer lexer(source);
+        checkNextTokenIs(lexer, WGSL::TokenType::Attribute, 1);
+        checkNextTokenIsIdentifier(lexer, "vertex"_s, 1);
+        checkNextTokenIs(lexer, WGSL::TokenType::KeywordFn, 1);
+        auto token = checkNextTokenIs(lexer, WGSL::TokenType::Identifier, 1);
+        ident8 = token.ident;
+        isolatedIdent8 = token.ident.isolatedCopy();
+        auto identAddr = reinterpret_cast<uintptr_t>(ident8.span8().data());
+        auto isolatedAddr = reinterpret_cast<uintptr_t>(isolatedIdent8.span8().data());
+        EXPECT_FALSE(identAddr >= sourceBegin && identAddr < sourceEnd);
+        EXPECT_FALSE(isolatedAddr >= sourceBegin && isolatedAddr < sourceEnd);
+        EXPECT_NE(identAddr, isolatedAddr);
+    }
+    EXPECT_EQ(ident8, "vertexEntryPoint"_s);
+    EXPECT_EQ(isolatedIdent8, "vertexEntryPoint"_s);
+
+    String ident16;
+    String isolatedIdent16;
+    {
+        auto source = String::fromUTF8("@vertex fn vertexEntryPoint_\xCF\x80() -> @builtin(position) vec4f { return vec4f(); }");
+        ASSERT_FALSE(source.is8Bit());
+        auto sourceSpan = source.span16();
+        auto sourceBegin = reinterpret_cast<uintptr_t>(sourceSpan.data());
+        auto sourceEnd = sourceBegin + sourceSpan.size_bytes();
+        WGSL::Lexer<char16_t> lexer(sourceSpan);
+        auto tokens = lexer.lex();
+        ASSERT_GT(tokens.size(), 3u);
+        auto& token = tokens[3];
+        EXPECT_EQ(token.type, WGSL::TokenType::Identifier);
+        ident16 = token.ident;
+        isolatedIdent16 = token.ident.isolatedCopy();
+        auto identAddr = reinterpret_cast<uintptr_t>(ident16.span16().data());
+        auto isolatedAddr = reinterpret_cast<uintptr_t>(isolatedIdent16.span16().data());
+        EXPECT_FALSE(identAddr >= sourceBegin && identAddr < sourceEnd);
+        EXPECT_FALSE(isolatedAddr >= sourceBegin && isolatedAddr < sourceEnd);
+        EXPECT_NE(identAddr, isolatedAddr);
+    }
+    EXPECT_EQ(ident16, String::fromUTF8("vertexEntryPoint_\xCF\x80"));
+    EXPECT_EQ(isolatedIdent16, String::fromUTF8("vertexEntryPoint_\xCF\x80"));
+}
+
 }

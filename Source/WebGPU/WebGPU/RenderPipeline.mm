@@ -1524,10 +1524,11 @@ void Device::createRenderPipeline(const WebGPU::RenderPipelineDescriptor& descri
     uint32_t vertexClipDistancesCount = 0;
     BufferBindingSizesForPipeline minimumBufferSizes;
     uint32_t vertexShaderBindingCount = 0;
+    ShaderModule::ASTHandle vertexAST;
+    ShaderModule::ASTHandle fragmentAST;
     std::optional<PreparedLibrary> preparedVertexLibrary;
     std::optional<PreparedLibrary> preparedFragmentLibrary;
     ShaderModule::VertexStageIn shaderLocations;
-    ShaderModule::ASTHandle vertexAST;
     {
         Ref vertexModule = metal(descriptor.vertex.stage.module.get());
         vertexAST = vertexModule->ast();
@@ -1567,7 +1568,6 @@ void Device::createRenderPipeline(const WebGPU::RenderPipelineDescriptor& descri
     const ShaderModule::FragmentInputs* fragmentInputs { nullptr };
     uint32_t colorAttachmentCount = 0;
     RefPtr<ShaderModule> fragmentModule;
-    ShaderModule::ASTHandle fragmentAST;
     if (descriptor.fragment) {
         const auto& fragmentDescriptor = *descriptor.fragment;
 
@@ -1986,10 +1986,17 @@ void Device::createRenderPipeline(const WebGPU::RenderPipelineDescriptor& descri
         }
     }
 
-    CompletionHandler<void(id<MTLLibrary>, id<MTLLibrary>, NSError *)> finishCreation = [protectedThis = protect(*this), isAsync, suppressErrors = m_supressAllErrors, libraryCompilation, label = WTF::move(label), renderPipelineDescriptor = RetainPtr { mtlRenderPipelineDescriptor }, pipeline = WTF::move(pipeline), vertexMangledName = WTF::move(vertexMangledName), fragmentMangledName = WTF::move(fragmentMangledName), psoSignature = WTF::move(psoSignature), vertexLibraryInfo = WTF::move(*preparedVertexLibrary), fragmentLibraryInfo = WTF::move(preparedFragmentLibrary), shaderLocations = WTF::move(shaderLocations), callback = WTF::move(callback)](id<MTLLibrary> vertexLibrary, id<MTLLibrary> fragmentLibrary, NSError *libraryError) mutable {
+    String vertexMSL;
+    String fragmentMSL;
+#if !defined(NDEBUG) || (defined(ENABLE_LIBFUZZER) && ENABLE_LIBFUZZER && defined(ASAN_ENABLED) && ASAN_ENABLED)
+    vertexMSL = preparedVertexLibrary->msl.isolatedCopy();
+    fragmentMSL = preparedFragmentLibrary ? preparedFragmentLibrary->msl.isolatedCopy() : String { };
+#endif
+
+    CompletionHandler<void(id<MTLLibrary>, id<MTLLibrary>, NSError *)> finishCreation = [protectedThis = protect(*this), isAsync, suppressErrors = m_supressAllErrors, libraryCompilation, label = WTF::move(label), renderPipelineDescriptor = RetainPtr { mtlRenderPipelineDescriptor }, pipeline = WTF::move(pipeline), vertexMangledName = WTF::move(vertexMangledName), fragmentMangledName = WTF::move(fragmentMangledName), psoSignature = WTF::move(psoSignature), hasFragmentStage, vertexMSL = WTF::move(vertexMSL), fragmentMSL = WTF::move(fragmentMSL), shaderLocations = WTF::move(shaderLocations), callback = WTF::move(callback)](id<MTLLibrary> vertexLibrary, id<MTLLibrary> fragmentLibrary, NSError *libraryError) mutable {
         auto errorReporting = scopedErrorReporting(protectedThis, suppressErrors);
 
-        if (!vertexLibrary || (fragmentLibraryInfo && !fragmentLibrary))
+        if (!vertexLibrary || (hasFragmentStage && !fragmentLibrary))
             return callback(returnInvalidRenderPipeline(protectedThis, isAsync, libraryError.localizedDescription ?: @"Render library failed creation"));
 
         if (auto cachedRenderPSO = lookupCachedRenderPipelineState(vertexLibrary, fragmentLibrary, vertexMangledName, fragmentMangledName, psoSignature)) {
@@ -2000,14 +2007,14 @@ void Device::createRenderPipeline(const WebGPU::RenderPipelineDescriptor& descri
             return callback(std::make_pair(WTF::move(pipeline), nil));
         }
 
-        auto vertexFunction = createFunction(vertexLibrary, vertexLibraryInfo.entryPointInformation, label.get());
+        auto vertexFunction = createFunction(vertexLibrary, vertexMangledName.createNSString().get(), label.get());
         if (!vertexFunction || vertexFunction.functionType != MTLFunctionTypeVertex)
             return callback(returnInvalidRenderPipeline(protectedThis, isAsync, "Vertex function could not be created"_s));
         renderPipelineDescriptor.get().vertexFunction = vertexFunction;
 
         id<MTLFunction> fragmentFunction = nil;
-        if (fragmentLibraryInfo) {
-            fragmentFunction = createFunction(fragmentLibrary, fragmentLibraryInfo->entryPointInformation, label.get());
+        if (hasFragmentStage) {
+            fragmentFunction = createFunction(fragmentLibrary, fragmentMangledName.createNSString().get(), label.get());
             if (!fragmentFunction || fragmentFunction.functionType != MTLFunctionTypeFragment)
                 return callback(returnInvalidRenderPipeline(protectedThis, isAsync, "Fragment function failed creation"_s));
             renderPipelineDescriptor.get().fragmentFunction = fragmentFunction;
@@ -2015,13 +2022,15 @@ void Device::createRenderPipeline(const WebGPU::RenderPipelineDescriptor& descri
 
         NSError *error = nil;
 #if !defined(NDEBUG) || (defined(ENABLE_LIBFUZZER) && ENABLE_LIBFUZZER && defined(ASAN_ENABLED) && ASAN_ENABLED)
-        if (dumpMetalReproCaseRenderPSO(WTF::move(vertexLibraryInfo.msl), renderPipelineDescriptor.get().vertexFunction.name, fragmentLibraryInfo ? WTF::move(fragmentLibraryInfo->msl) : String { }, renderPipelineDescriptor.get().fragmentFunction.name, renderPipelineDescriptor.get(), shaderLocations, protectedThis)) {
+        if (dumpMetalReproCaseRenderPSO(WTF::move(vertexMSL), renderPipelineDescriptor.get().vertexFunction.name, WTF::move(fragmentMSL), renderPipelineDescriptor.get().fragmentFunction.name, renderPipelineDescriptor.get(), shaderLocations, protectedThis)) {
             renderPipelineDescriptor.get().supportIndirectCommandBuffers = YES;
             id<MTLRenderPipelineState> renderPipelineState = [protectedThis->m_device newRenderPipelineStateWithDescriptor:renderPipelineDescriptor.get() error:&error];
             UNUSED_PARAM(renderPipelineState);
             clearMetalPSORepro();
         }
 #else
+        UNUSED_PARAM(vertexMSL);
+        UNUSED_PARAM(fragmentMSL);
         UNUSED_PARAM(shaderLocations);
 #endif
         if (error)

@@ -541,7 +541,7 @@ Token Lexer<T>::nextToken()
             if (length >= 2 && tokenSpan[0] == '_' && tokenSpan[1] == '_') [[unlikely]]
                 return makeToken(TokenType::Invalid);
 
-            return makeIdentifierToken(StringImpl::createWithoutCopying(tokenSpan));
+            return makeIdentifierToken(StringImpl::create(tokenSpan));
         }
         break;
     }
