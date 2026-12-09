@@ -255,18 +255,6 @@ static NSString * const AVSystemController_ServerConnectionDiedNotification = @"
 
 // MARK: - MediaRemote
 
-static const CFStringRef kMRMediaRemoteNowPlayingInfoAlbum = CFSTR("kMRMediaRemoteNowPlayingInfoAlbum");
-static const CFStringRef kMRMediaRemoteNowPlayingInfoArtist = CFSTR("kMRMediaRemoteNowPlayingInfoArtist");
-static const CFStringRef kMRMediaRemoteNowPlayingInfoArtworkData = CFSTR("kMRMediaRemoteNowPlayingInfoArtworkData");
-static const CFStringRef kMRMediaRemoteNowPlayingInfoArtworkDataHeight = CFSTR("kMRMediaRemoteNowPlayingInfoArtworkDataHeight");
-static const CFStringRef kMRMediaRemoteNowPlayingInfoArtworkDataWidth = CFSTR("kMRMediaRemoteNowPlayingInfoArtworkDataWidth");
-static const CFStringRef kMRMediaRemoteNowPlayingInfoArtworkIdentifier = CFSTR("kMRMediaRemoteNowPlayingInfoArtworkIdentifier");
-static const CFStringRef kMRMediaRemoteNowPlayingInfoArtworkMIMEType = CFSTR("kMRMediaRemoteNowPlayingInfoArtworkMIMEType");
-static const CFStringRef kMRMediaRemoteNowPlayingInfoDuration = CFSTR("kMRMediaRemoteNowPlayingInfoDuration");
-static const CFStringRef kMRMediaRemoteNowPlayingInfoElapsedTime = CFSTR("kMRMediaRemoteNowPlayingInfoElapsedTime");
-static const CFStringRef kMRMediaRemoteNowPlayingInfoPlaybackRate = CFSTR("kMRMediaRemoteNowPlayingInfoPlaybackRate");
-static const CFStringRef kMRMediaRemoteNowPlayingInfoTitle = CFSTR("kMRMediaRemoteNowPlayingInfoTitle");
-static const CFStringRef kMRMediaRemoteNowPlayingInfoUniqueIdentifier = CFSTR("kMRMediaRemoteNowPlayingInfoUniqueIdentifier");
 static const CFStringRef kMRMediaRemoteOptionPlaybackPosition = CFSTR("kMRMediaRemoteOptionPlaybackPosition");
 static const CFStringRef kMRMediaRemoteOptionSkipInterval = CFSTR("kMRMediaRemoteOptionSkipInterval");
 

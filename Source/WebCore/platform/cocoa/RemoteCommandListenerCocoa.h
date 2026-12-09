@@ -29,7 +29,12 @@
 
 #if PLATFORM(COCOA)
 
+#include <wtf/RetainPtr.h>
 #include <wtf/ThreadSafeWeakPtr.h>
+#include <wtf/Vector.h>
+
+OBJC_CLASS MPRemoteCommand;
+OBJC_CLASS NSObject;
 
 namespace WebCore {
 
@@ -45,7 +50,15 @@ public:
 private:
     void updateSupportedCommands() final;
 
-    void* m_commandHandler { nullptr };
+    RetainPtr<NSObject> addTarget(MPRemoteCommand *, PlatformMediaSession::RemoteControlCommandType);
+    void removeAllTargets();
+
+    struct CommandTarget {
+        PlatformMediaSession::RemoteControlCommandType platformCommand;
+        RetainPtr<MPRemoteCommand> command;
+        RetainPtr<NSObject> target;
+    };
+    Vector<CommandTarget> m_commandTargets;
 
     RemoteCommandsSet m_currentCommands;
     bool m_currentSupportsSeeking { false };

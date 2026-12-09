@@ -29,32 +29,48 @@
 #if PLATFORM(COCOA)
 
 #import "Logging.h"
-#import <pal/cocoa/SPIConstants.h>
 #import <wtf/MainThread.h>
-#import <wtf/SortedArrayMap.h>
+#import <wtf/NeverDestroyed.h>
 
-#import "MediaRemoteSoftLink.h"
+#import "MediaPlayerSoftLink.h"
 
 namespace WebCore {
 
-static std::optional<MRMediaRemoteCommand> mediaRemoteCommandForPlatformCommand(PlatformMediaSession::RemoteControlCommandType command)
+static RetainPtr<MPRemoteCommand> remoteCommandForPlatformCommand(PlatformMediaSession::RemoteControlCommandType command)
 {
-    static constexpr SortedArrayMap map { WTF::toArray<std::pair<PlatformMediaSession::RemoteControlCommandType, MRMediaRemoteCommand>>({
-        { PlatformMediaSession::RemoteControlCommandType::PlayCommand, MRMediaRemoteCommandPlay },
-        { PlatformMediaSession::RemoteControlCommandType::PauseCommand, MRMediaRemoteCommandPause },
-        { PlatformMediaSession::RemoteControlCommandType::StopCommand, MRMediaRemoteCommandStop },
-        { PlatformMediaSession::RemoteControlCommandType::TogglePlayPauseCommand, MRMediaRemoteCommandTogglePlayPause },
-        { PlatformMediaSession::RemoteControlCommandType::BeginSeekingBackwardCommand, MRMediaRemoteCommandBeginRewind },
-        { PlatformMediaSession::RemoteControlCommandType::EndSeekingBackwardCommand, MRMediaRemoteCommandEndRewind },
-        { PlatformMediaSession::RemoteControlCommandType::BeginSeekingForwardCommand, MRMediaRemoteCommandBeginFastForward },
-        { PlatformMediaSession::RemoteControlCommandType::EndSeekingForwardCommand, MRMediaRemoteCommandEndFastForward },
-        { PlatformMediaSession::RemoteControlCommandType::SeekToPlaybackPositionCommand, MRMediaRemoteCommandSeekToPlaybackPosition },
-        { PlatformMediaSession::RemoteControlCommandType::SkipForwardCommand, MRMediaRemoteCommandSkipForward },
-        { PlatformMediaSession::RemoteControlCommandType::SkipBackwardCommand, MRMediaRemoteCommandSkipBackward },
-        { PlatformMediaSession::RemoteControlCommandType::NextTrackCommand, MRMediaRemoteCommandNextTrack },
-        { PlatformMediaSession::RemoteControlCommandType::PreviousTrackCommand, MRMediaRemoteCommandPreviousTrack },
-    }) };
-    return makeOptionalFromPointer(map.tryGet(command));
+    RetainPtr center = [getMPRemoteCommandCenterClassSingleton() sharedCommandCenter];
+    switch (command) {
+    case PlatformMediaSession::RemoteControlCommandType::PlayCommand:
+        return [center playCommand];
+    case PlatformMediaSession::RemoteControlCommandType::PauseCommand:
+        return [center pauseCommand];
+    case PlatformMediaSession::RemoteControlCommandType::StopCommand:
+        return [center stopCommand];
+    case PlatformMediaSession::RemoteControlCommandType::TogglePlayPauseCommand:
+        return [center togglePlayPauseCommand];
+    case PlatformMediaSession::RemoteControlCommandType::BeginSeekingBackwardCommand:
+        return [center seekBackwardCommand];
+    case PlatformMediaSession::RemoteControlCommandType::BeginSeekingForwardCommand:
+        return [center seekForwardCommand];
+    case PlatformMediaSession::RemoteControlCommandType::SeekToPlaybackPositionCommand:
+        return [center changePlaybackPositionCommand];
+    case PlatformMediaSession::RemoteControlCommandType::SkipForwardCommand:
+        return [center skipForwardCommand];
+    case PlatformMediaSession::RemoteControlCommandType::SkipBackwardCommand:
+        return [center skipBackwardCommand];
+    case PlatformMediaSession::RemoteControlCommandType::NextTrackCommand:
+        return [center nextTrackCommand];
+    case PlatformMediaSession::RemoteControlCommandType::PreviousTrackCommand:
+        return [center previousTrackCommand];
+    // Delivered through the seek command registered for BeginSeeking*.
+    case PlatformMediaSession::RemoteControlCommandType::EndSeekingBackwardCommand:
+    case PlatformMediaSession::RemoteControlCommandType::EndSeekingForwardCommand:
+    case PlatformMediaSession::RemoteControlCommandType::NoCommand:
+    case PlatformMediaSession::RemoteControlCommandType::BeginScrubbingCommand:
+    case PlatformMediaSession::RemoteControlCommandType::EndScrubbingCommand:
+        break;
+    }
+    return nil;
 }
 
 Ref<RemoteCommandListenerCocoa> RemoteCommandListenerCocoa::create(RemoteCommandListenerClient& client)
@@ -101,139 +117,124 @@ NODELETE static bool isSeekCommand(PlatformMediaSession::RemoteControlCommandTyp
 
 void RemoteCommandListenerCocoa::updateSupportedCommands()
 {
-    if (!isMediaRemoteFrameworkAvailable())
+    if (!isMediaPlayerFrameworkAvailable())
         return;
 
     auto currentCommands = !supportedCommands().isEmpty() ? supportedCommands().unionWith(minimalCommands()) : defaultCommands();
     if (m_currentCommands == currentCommands && m_currentSupportsSeeking == supportsSeeking())
         return;
 
-    auto commandInfoArray = adoptCF(CFArrayCreateMutable(kCFAllocatorDefault, currentCommands.size(), &kCFTypeArrayCallBacks));
+    RemoteCommandListener::RemoteCommandsSet commandsToRegister;
     for (auto platformCommand : currentCommands) {
         if (isSeekCommand(platformCommand) && !supportsSeeking())
             continue;
+        commandsToRegister.add(platformCommand);
+    }
 
-        auto command = mediaRemoteCommandForPlatformCommand(platformCommand);
-        ASSERT(command);
+    m_commandTargets.removeAllMatching([&](auto& commandTarget) {
+        if (commandsToRegister.contains(commandTarget.platformCommand))
+            return false;
+        [commandTarget.command removeTarget:commandTarget.target.get()];
+        [commandTarget.command setEnabled:NO];
+        return true;
+    });
+
+    for (auto platformCommand : commandsToRegister) {
+        if (m_commandTargets.containsIf([&](auto& commandTarget) { return commandTarget.platformCommand == platformCommand; }))
+            continue;
+
+        RetainPtr command = remoteCommandForPlatformCommand(platformCommand);
         if (!command)
             continue;
 
-        auto commandInfo = adoptCF(MRMediaRemoteCommandInfoCreate(kCFAllocatorDefault));
-        MRMediaRemoteCommandInfoSetCommand(commandInfo.get(), command.value());
-        MRMediaRemoteCommandInfoSetEnabled(commandInfo.get(), true);
-        if (platformCommand == PlatformMediaSession::RemoteControlCommandType::SkipForwardCommand || platformCommand == PlatformMediaSession::RemoteControlCommandType::SkipBackwardCommand)
-            MRMediaRemoteCommandInfoSetOptions(commandInfo.get(), (__bridge CFDictionaryRef)(@{ (__bridge NSString *)PAL::kMRMediaRemoteOptionSkipInterval : @[@(15.0)] }));
-        CFArrayAppendValue(commandInfoArray.get(), commandInfo.get());
+        [command setEnabled:YES];
+        m_commandTargets.append({ platformCommand, command, addTarget(command.get(), platformCommand) });
     }
 
-    MRMediaRemoteSetSupportedCommands(commandInfoArray.get(), MRMediaRemoteGetLocalOrigin(), nullptr, nullptr);
     m_currentCommands = currentCommands;
     m_currentSupportsSeeking = supportsSeeking();
 }
 
-RemoteCommandListenerCocoa::RemoteCommandListenerCocoa(RemoteCommandListenerClient& client)
-    : RemoteCommandListener(client)
+RetainPtr<NSObject> RemoteCommandListenerCocoa::addTarget(MPRemoteCommand *command, PlatformMediaSession::RemoteControlCommandType registeredCommand)
 {
-    if (!isMediaRemoteFrameworkAvailable())
-        return;
-
-    scheduleSupportedCommandsUpdate();
-
     ThreadSafeWeakPtr weakThis { *this };
-    m_commandHandler = MRMediaRemoteAddAsyncCommandHandlerBlock(^(MRMediaRemoteCommand command, CFDictionaryRef options, void(^completion)(CFArrayRef)) {
+    return checked_objc_cast<NSObject>([command addTargetWithHandler:^MPRemoteCommandHandlerStatus(MPRemoteCommandEvent *event) {
         RefPtr protectedThis = weakThis.get();
-        if (!protectedThis) {
-            completion((__bridge CFArrayRef)@[@(MRMediaRemoteCommandHandlerStatusCommandFailed)]);
-            return;
-        }
+        if (!protectedThis)
+            return MPRemoteCommandHandlerStatusCommandFailed;
 
-        LOG(Media, "RemoteCommandListenerCocoa::RemoteCommandListenerCocoa - received command %u", command);
-
-        auto platformCommand { PlatformMediaSession::RemoteControlCommandType::NoCommand };
+        auto platformCommand = registeredCommand;
         PlatformMediaSession::RemoteCommandArgument argument;
-        MRMediaRemoteCommandHandlerStatus status = MRMediaRemoteCommandHandlerStatusSuccess;
 
-        switch (command) {
-        case MRMediaRemoteCommandPlay:
-            platformCommand = PlatformMediaSession::RemoteControlCommandType::PlayCommand;
-            break;
-        case MRMediaRemoteCommandPause:
-            platformCommand = PlatformMediaSession::RemoteControlCommandType::PauseCommand;
-            break;
-        case MRMediaRemoteCommandStop:
-            platformCommand = PlatformMediaSession::RemoteControlCommandType::StopCommand;
-            break;
-        case MRMediaRemoteCommandTogglePlayPause:
-            platformCommand = PlatformMediaSession::RemoteControlCommandType::TogglePlayPauseCommand;
-            break;
-        case MRMediaRemoteCommandBeginFastForward:
-            platformCommand = PlatformMediaSession::RemoteControlCommandType::BeginSeekingForwardCommand;
-            break;
-        case MRMediaRemoteCommandEndFastForward:
-            platformCommand = PlatformMediaSession::RemoteControlCommandType::EndSeekingForwardCommand;
-            break;
-        case MRMediaRemoteCommandBeginRewind:
-            platformCommand = PlatformMediaSession::RemoteControlCommandType::BeginSeekingBackwardCommand;
-            break;
-        case MRMediaRemoteCommandEndRewind:
-            platformCommand = PlatformMediaSession::RemoteControlCommandType::EndSeekingBackwardCommand;
-            break;
-        case MRMediaRemoteCommandSeekToPlaybackPosition: {
-            if (!protectedThis->supportsSeeking()) {
-                status = MRMediaRemoteCommandHandlerStatusCommandFailed;
-                break;
-            }
+        switch (registeredCommand) {
+        case PlatformMediaSession::RemoteControlCommandType::BeginSeekingForwardCommand:
+        case PlatformMediaSession::RemoteControlCommandType::BeginSeekingBackwardCommand: {
+            RetainPtr seekEvent = dynamic_objc_cast<MPSeekCommandEvent>(event);
+            if (!seekEvent)
+                return MPRemoteCommandHandlerStatusCommandFailed;
 
-            RetainPtr positionRef = static_cast<CFNumberRef>(CFDictionaryGetValue(options, PAL::kMRMediaRemoteOptionPlaybackPosition));
-            if (!positionRef) {
-                status = MRMediaRemoteCommandHandlerStatusCommandFailed;
-                break;
-            }
-
-            double position = 0;
-            CFNumberGetValue(positionRef, kCFNumberDoubleType, &position);
-            argument.time = position;
-            platformCommand = PlatformMediaSession::RemoteControlCommandType::SeekToPlaybackPositionCommand;
+            if ([seekEvent type] == MPSeekCommandEventTypeEndSeeking)
+                platformCommand = registeredCommand == PlatformMediaSession::RemoteControlCommandType::BeginSeekingForwardCommand ? PlatformMediaSession::RemoteControlCommandType::EndSeekingForwardCommand : PlatformMediaSession::RemoteControlCommandType::EndSeekingBackwardCommand;
             break;
         }
-        case MRMediaRemoteCommandSkipForward:
-        case MRMediaRemoteCommandSkipBackward:
-            if (!protectedThis->supportsSeeking()) {
-                status = MRMediaRemoteCommandHandlerStatusCommandFailed;
-                break;
-            }
+        case PlatformMediaSession::RemoteControlCommandType::SeekToPlaybackPositionCommand: {
+            if (!protectedThis->supportsSeeking())
+                return MPRemoteCommandHandlerStatusCommandFailed;
 
-            if (RetainPtr positionRef = static_cast<CFNumberRef>(CFDictionaryGetValue(options, PAL::kMRMediaRemoteOptionSkipInterval))) {
-                double position = 0;
-                CFNumberGetValue(positionRef, kCFNumberDoubleType, &position);
-                argument.time = position;
-            }
+            RetainPtr positionEvent = dynamic_objc_cast<MPChangePlaybackPositionCommandEvent>(event);
+            if (!positionEvent)
+                return MPRemoteCommandHandlerStatusCommandFailed;
 
-            platformCommand = (command == MRMediaRemoteCommandSkipForward) ? PlatformMediaSession::RemoteControlCommandType::SkipForwardCommand : PlatformMediaSession::RemoteControlCommandType::SkipBackwardCommand;
+            argument.time = [positionEvent positionTime];
             break;
-        case MRMediaRemoteCommandNextTrack:
-            platformCommand = PlatformMediaSession::RemoteControlCommandType::NextTrackCommand;
-            break;
-        case MRMediaRemoteCommandPreviousTrack:
-            platformCommand = PlatformMediaSession::RemoteControlCommandType::PreviousTrackCommand;
+        }
+        case PlatformMediaSession::RemoteControlCommandType::SkipForwardCommand:
+        case PlatformMediaSession::RemoteControlCommandType::SkipBackwardCommand:
+            if (!protectedThis->supportsSeeking())
+                return MPRemoteCommandHandlerStatusCommandFailed;
+
+            if (RetainPtr skipEvent = dynamic_objc_cast<MPSkipIntervalCommandEvent>(event))
+                argument.time = [skipEvent interval];
             break;
         default:
-            LOG(Media, "RemoteCommandListenerCocoa::RemoteCommandListenerCocoa - command %u not supported!", command);
-            status = MRMediaRemoteCommandHandlerStatusCommandFailed;
-        };
+            break;
+        }
+
+        LOG(Media, "RemoteCommandListenerCocoa::addTarget - received command %u", static_cast<unsigned>(platformCommand));
 
         ensureOnMainThread([protectedThis = WTF::move(protectedThis), platformCommand, argument] {
             protectedThis->client().didReceiveRemoteControlCommand(platformCommand, argument);
         });
 
-        completion((__bridge CFArrayRef)@[@(status)]);
-    });
+        return MPRemoteCommandHandlerStatusSuccess;
+    }]);
+}
+
+void RemoteCommandListenerCocoa::removeAllTargets()
+{
+    for (auto& commandTarget : std::exchange(m_commandTargets, { })) {
+        [commandTarget.command removeTarget:commandTarget.target.get()];
+        [commandTarget.command setEnabled:NO];
+    }
+}
+
+RemoteCommandListenerCocoa::RemoteCommandListenerCocoa(RemoteCommandListenerClient& client)
+    : RemoteCommandListener(client)
+{
+    if (!isMediaPlayerFrameworkAvailable())
+        return;
+
+    RetainPtr center = [getMPRemoteCommandCenterClassSingleton() sharedCommandCenter];
+    RetainPtr<NSArray<NSNumber *>> skipIntervals = @[@15.0];
+    [[center skipForwardCommand] setPreferredIntervals:skipIntervals.get()];
+    [[center skipBackwardCommand] setPreferredIntervals:skipIntervals.get()];
+
+    scheduleSupportedCommandsUpdate();
 }
 
 RemoteCommandListenerCocoa::~RemoteCommandListenerCocoa()
 {
-    if (m_commandHandler)
-        MRMediaRemoteRemoveCommandHandlerBlock(m_commandHandler);
+    removeAllTargets();
 }
 
 }

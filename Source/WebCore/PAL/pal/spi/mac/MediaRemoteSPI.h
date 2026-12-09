@@ -70,24 +70,6 @@ enum {
 typedef uint32_t MRMediaRemoteCommand;
 
 enum {
-    kMRPlaybackStateUnknown = 0,
-    kMRPlaybackStatePlaying,
-    kMRPlaybackStatePaused,
-    kMRPlaybackStateStopped,
-    kMRPlaybackStateInterrupted
-};
-typedef uint32_t MRPlaybackState;
-
-enum {
-    MRMediaRemoteCommandHandlerStatusSuccess = 0,
-    MRMediaRemoteCommandHandlerStatusNoSuchContent = 1,
-    MRMediaRemoteCommandHandlerStatusCommandFailed = 2,
-    MRMediaRemoteCommandHandlerStatusNoActionableNowPlayingItem = 10,
-    MRMediaRemoteCommandHandlerStatusUIKitLegacy = 3
-};
-typedef uint32_t MRMediaRemoteCommandHandlerStatus;
-
-enum {
     MRNowPlayingClientVisibilityUndefined = 0,
     MRNowPlayingClientVisibilityAlwaysVisible,
     MRNowPlayingClientVisibilityVisibleWhenBackgrounded,
@@ -95,27 +77,15 @@ enum {
 };
 typedef uint32_t MRNowPlayingClientVisibility;
 
-enum : uint8_t {
-    MRMediaRemoteMergePolicyUpdate = 0,
-    MRMediaRemoteMergePolicyReplace,
-};
-typedef uint8_t MRMediaRemoteMergePolicy;
-
-typedef uint32_t MRMediaRemoteError;
 typedef uint32_t MRSendCommandAppOptions;
 typedef uint32_t MRSendCommandError;
 typedef struct _MROrigin *MROriginRef;
-typedef struct _MRMediaRemoteCommandInfo *MRMediaRemoteCommandInfoRef;
 typedef void *MRNowPlayingClientRef;
-typedef void(^MRMediaRemoteAsyncCommandHandlerBlock)(MRMediaRemoteCommand command, CFDictionaryRef options, void(^completion)(CFArrayRef));
 
 WTF_EXTERN_C_BEGIN
 
 #pragma mark - MRRemoteControl
 
-void* MRMediaRemoteAddAsyncCommandHandlerBlock(MRMediaRemoteAsyncCommandHandlerBlock);
-void MRMediaRemoteRemoveCommandHandlerBlock(void *observer);
-void MRMediaRemoteSetSupportedCommands(CFArrayRef, MROriginRef, dispatch_queue_t, void(^completion)(MRMediaRemoteError));
 void MRMediaRemoteGetSupportedCommandsForOrigin(MROriginRef, dispatch_queue_t, void(^completion)(CFArrayRef));
 void MRMediaRemoteSetNowPlayingVisibility(MROriginRef, MRNowPlayingClientVisibility);
 Boolean MRMediaRemoteSendCommandToApp(MRMediaRemoteCommand, CFDictionaryRef, MROriginRef, CFStringRef, MRSendCommandAppOptions, dispatch_queue_t, void(^completion)(MRSendCommandError, CFArrayRef));
@@ -124,19 +94,9 @@ Boolean MRMediaRemoteSendCommandToApp(MRMediaRemoteCommand, CFDictionaryRef, MRO
 
 MROriginRef MRMediaRemoteGetLocalOrigin();
 
-#pragma mark - MRCommandInfo
-
-MRMediaRemoteCommandInfoRef MRMediaRemoteCommandInfoCreate(CFAllocatorRef);
-void MRMediaRemoteCommandInfoSetCommand(MRMediaRemoteCommandInfoRef, MRMediaRemoteCommand);
-void MRMediaRemoteCommandInfoSetEnabled(MRMediaRemoteCommandInfoRef, Boolean);
-void MRMediaRemoteCommandInfoSetOptions(MRMediaRemoteCommandInfoRef, CFDictionaryRef);
-
 #pragma mark - MRNowPlaying
 
 Boolean MRMediaRemoteSetCanBeNowPlayingApplication(Boolean);
-void MRMediaRemoteSetNowPlayingApplicationPlaybackStateForOrigin(MROriginRef, MRPlaybackState, dispatch_queue_t replyQ, void(^completion)(MRMediaRemoteError));
-void MRMediaRemoteSetNowPlayingInfo(CFDictionaryRef);
-void MRMediaRemoteSetNowPlayingInfoWithMergePolicy(CFDictionaryRef, MRMediaRemoteMergePolicy);
 
 #pragma mark - MRAVRouting
 

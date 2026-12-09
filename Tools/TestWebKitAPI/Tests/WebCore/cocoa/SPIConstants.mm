@@ -306,18 +306,6 @@ TEST(SPIConstants, MediaExperience)
 TEST(SPIConstants, MediaRemote)
 {
     static constexpr auto imagePath = "/System/Library/PrivateFrameworks/MediaRemote.framework/MediaRemote";
-    EXPECT_MATCHES_SYSTEM_VALUE(imagePath, kMRMediaRemoteNowPlayingInfoAlbum);
-    EXPECT_MATCHES_SYSTEM_VALUE(imagePath, kMRMediaRemoteNowPlayingInfoArtist);
-    EXPECT_MATCHES_SYSTEM_VALUE(imagePath, kMRMediaRemoteNowPlayingInfoArtworkData);
-    EXPECT_MATCHES_SYSTEM_VALUE(imagePath, kMRMediaRemoteNowPlayingInfoArtworkDataHeight);
-    EXPECT_MATCHES_SYSTEM_VALUE(imagePath, kMRMediaRemoteNowPlayingInfoArtworkDataWidth);
-    EXPECT_MATCHES_SYSTEM_VALUE(imagePath, kMRMediaRemoteNowPlayingInfoArtworkIdentifier);
-    EXPECT_MATCHES_SYSTEM_VALUE(imagePath, kMRMediaRemoteNowPlayingInfoArtworkMIMEType);
-    EXPECT_MATCHES_SYSTEM_VALUE(imagePath, kMRMediaRemoteNowPlayingInfoDuration);
-    EXPECT_MATCHES_SYSTEM_VALUE(imagePath, kMRMediaRemoteNowPlayingInfoElapsedTime);
-    EXPECT_MATCHES_SYSTEM_VALUE(imagePath, kMRMediaRemoteNowPlayingInfoPlaybackRate);
-    EXPECT_MATCHES_SYSTEM_VALUE(imagePath, kMRMediaRemoteNowPlayingInfoTitle);
-    EXPECT_MATCHES_SYSTEM_VALUE(imagePath, kMRMediaRemoteNowPlayingInfoUniqueIdentifier);
     EXPECT_MATCHES_SYSTEM_VALUE(imagePath, kMRMediaRemoteOptionPlaybackPosition);
     EXPECT_MATCHES_SYSTEM_VALUE(imagePath, kMRMediaRemoteOptionSkipInterval);
 }

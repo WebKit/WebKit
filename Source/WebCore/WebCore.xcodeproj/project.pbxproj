@@ -21544,6 +21544,8 @@
 		CD875A752411B79800B09F58 /* MediaSessionHelperIOS.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = MediaSessionHelperIOS.mm; sourceTree = "<group>"; };
 		CD8A7BB9197735FE00CBD643 /* AudioSourceProviderAVFObjC.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = AudioSourceProviderAVFObjC.mm; sourceTree = "<group>"; };
 		CD8A7BBA197735FE00CBD643 /* AudioSourceProviderAVFObjC.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = AudioSourceProviderAVFObjC.h; sourceTree = "<group>"; };
+		06F312BB6C67FE2E52636E02 /* MediaPlayerSoftLink.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = MediaPlayerSoftLink.h; sourceTree = "<group>"; };
+		2A0F343782CCCC2426533BFA /* MediaPlayerSoftLink.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = MediaPlayerSoftLink.mm; sourceTree = "<group>"; };
 		CD8ACA8C1D23971900ECC59E /* MediaRemoteSoftLink.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = MediaRemoteSoftLink.mm; sourceTree = "<group>"; };
 		CD8ACA8D1D23971900ECC59E /* MediaRemoteSoftLink.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = MediaRemoteSoftLink.h; sourceTree = "<group>"; };
 		CD8B31A12379DC8300883FDE /* WebVideoContainerLayer.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WebVideoContainerLayer.h; sourceTree = "<group>"; };
@@ -35184,6 +35186,8 @@
 				1A4832B21A953BA6008B4DFE /* LocalizedStringsCocoa.mm */,
 				1402645D0AFDC19B005919E2 /* LoggingCocoa.mm */,
 				46EFAF0D1E5FB9C200E7F34B /* LowPowerModeNotifier.mm */,
+				06F312BB6C67FE2E52636E02 /* MediaPlayerSoftLink.h */,
+				2A0F343782CCCC2426533BFA /* MediaPlayerSoftLink.mm */,
 				CD8ACA8D1D23971900ECC59E /* MediaRemoteSoftLink.h */,
 				CD8ACA8C1D23971900ECC59E /* MediaRemoteSoftLink.mm */,
 				939C0D282564E7F200B3211B /* MediaUtilities.cpp */,

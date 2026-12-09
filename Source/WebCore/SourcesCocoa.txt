@@ -320,6 +320,7 @@ platform/cocoa/LoggingCocoa.mm @nonARC
 platform/cocoa/LowPowerModeNotifier.mm @nonARC
 platform/cocoa/MIMETypeRegistryCocoa.mm @nonARC
 platform/cocoa/MediaUtilities.cpp
+platform/cocoa/MediaPlayerSoftLink.mm @nonARC
 platform/cocoa/MediaRemoteSoftLink.mm @nonARC
 platform/cocoa/NetworkExtensionContentFilter.mm @nonARC
 platform/cocoa/NSURLUtilities.mm @nonARC
