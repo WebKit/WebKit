@@ -57,7 +57,7 @@ public:
     void attachToElement(Element&);
     void detachFromElementWithValue(const AtomString&);
     
-    template<typename Visitor> void visitOwnerElementInGCThread(Visitor&);
+    NODELETE WebCoreOpaqueRoot opaqueRootForOwnerElementInGCThread() const;
 
     NODELETE const AtomString& namespaceURI() const LIFETIME_BOUND final { return m_name.namespaceURI(); }
     NODELETE const AtomString& localName() const LIFETIME_BOUND final { return m_name.localName(); }

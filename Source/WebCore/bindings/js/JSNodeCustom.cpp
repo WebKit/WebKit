@@ -79,6 +79,12 @@ bool JSNodeOwner::isReachableFromOpaqueRoots(JSC::Handle<JSC::Unknown> handle, v
         }
     }
 
+    if (is<Attr>(node) && containsWebCoreOpaqueRoot(visitor, uncheckedDowncast<Attr>(node).opaqueRootForOwnerElementInGCThread())) {
+        if (reason) [[unlikely]]
+            *reason = "Attr whose owner element is reachable"_s;
+        return true;
+    }
+
     if (reason) [[unlikely]]
         *reason = "Connected node"_s;
 

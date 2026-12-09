@@ -38,7 +38,6 @@
 #include "TextNodeTraversal.h"
 #include "TreeScopeInlines.h"
 #include "TrustedType.h"
-#include "WebCoreOpaqueRootInlines.h"
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/AtomString.h>
 
@@ -177,16 +176,11 @@ void Attr::attachToElement(Element& element)
     setTreeScopeRecursively(protect(element.treeScope()));
 }
 
-template<typename Visitor>
-void Attr::visitOwnerElementInGCThread(Visitor& visitor)
+WebCoreOpaqueRoot Attr::opaqueRootForOwnerElementInGCThread() const
 {
     Locker locker { m_elementLockForGC };
     // Cannot ref on the GC thread.
-    if (m_element)
-        SUPPRESS_UNCOUNTED_ARG addWebCoreOpaqueRoot(visitor, *m_element);
+    return m_element ? m_element->opaqueRoot() : WebCoreOpaqueRoot { nullptr };
 }
-
-template void Attr::visitOwnerElementInGCThread(JSC::AbstractSlotVisitor&);
-template void Attr::visitOwnerElementInGCThread(JSC::SlotVisitor&);
 
 }

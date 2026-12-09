@@ -1,0 +1,6 @@
+
+
+PASS Attr node of a connected element
+PASS Attr node of a disconnected element
+PASS Attr node obtained before adoption keeps its realm
+
