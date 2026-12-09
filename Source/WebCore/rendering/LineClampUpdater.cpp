@@ -36,6 +36,7 @@
 #include "RenderChildIterator.h"
 #include "RenderMultiColumnFlow.h"
 #include "RenderObjectInlines.h"
+#include "RenderTextControl.h"
 #include "RenderView.h"
 #include "StyleDisplay.h"
 #include "StyleMaximumLines.h"
@@ -61,6 +62,10 @@ static bool shouldTrimEndAtClampPoint(const RenderBlock& blockContainer, bool pa
 
 static bool canBeLineClampContainer(const RenderBlock& blockContainer)
 {
+    // A text control's inner editor is how WebKit renders the control, not block content of the box: line-clamp on a <textarea> or
+    // <input> leaves its rows as they are.
+    if (is<RenderTextControl>(blockContainer))
+        return false;
     if (auto* blockFlow = dynamicDowncast<RenderBlockFlow>(blockContainer)) {
         // "If the box is a multicol container, the behavior is the same as continue: auto."
         // https://drafts.csswg.org/css-overflow-4/#continue
@@ -86,6 +91,11 @@ static bool isSkippedOverWhileCountingLineBoxes(const RenderBlock& block)
     // "Only line boxes in the same block formatting context are counted: the contents of descendants that establish independent formatting contexts are skipped over while counting line boxes."
     // https://drafts.csswg.org/css-overflow-4/#max-lines
     if (block.establishesIndependentFormattingContext())
+        return true;
+    // An inline-block "establishes a new formatting context", and "unless otherwise specified, however, establishing a new formatting
+    // context creates an independent formatting context." Its line box is counted, not its lines.
+    // https://drafts.csswg.org/css-display-3/#independent-formatting-context
+    if (block.isNonReplacedAtomicInlineLevelBox())
         return true;
     // So are the contents of flex containers (e.g. a <button>), table cells and table captions. A flex container with its own line-clamp is a line-clamp container, so its flex items still get its line clamp, just not the one of a line-clamp container around it.
     if (block.isRenderFlexibleBox() || block.isRenderTableCell() || block.isRenderTableCaption())
