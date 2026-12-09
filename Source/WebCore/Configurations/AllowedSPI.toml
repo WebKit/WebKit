@@ -791,3 +791,10 @@ selectors = [
     { name = "setSourceAppPid:", class = "?" },
     { name = "willSendRequest:decisionHandler:", class = "?" },
 ]
+
+# MediaRemote Now Playing function that has a public equivalent in the NowPlaying framework.
+[[equivalent-api]]
+request = "rdar://194553281"
+symbols = [
+    "MRMediaRemoteSetCanBeNowPlayingApplication",
+]
