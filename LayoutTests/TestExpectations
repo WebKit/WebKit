@@ -1186,6 +1186,9 @@ webkit.org/b/325516 http/tests/document-isolation-policy [ Skip ]
 # Times out.
 webkit.org/b/214155 imported/w3c/web-platform-tests/html/cross-origin-embedder-policy/blob.https.html [ Skip ]
 
+# Times out: the CORP check of the embedder policy blocks a blob: navigation.
+imported/w3c/web-platform-tests/html/cross-origin-embedder-policy/cross-origin-iframe-navigates-to-own-blob.https.html [ Skip ]
+
 # Newly imported WPT tests that are flaky.
 webkit.org/b/227649 imported/w3c/web-platform-tests/beacon/beacon-basic.https.window.html [ Failure Pass ]
 imported/w3c/web-platform-tests/content-security-policy/connect-src/shared-worker-connect-src-allowed.sub.html [ Failure Pass ]

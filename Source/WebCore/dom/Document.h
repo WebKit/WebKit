@@ -47,6 +47,7 @@
 #include <WebCore/MutationObserverOptions.h>
 #include <WebCore/OriginKeyed.h>
 #include <WebCore/PageIdentifier.h>
+#include <WebCore/PermissionsPolicy.h>
 #include <WebCore/PlaybackTargetClientContextIdentifier.h>
 #include <WebCore/PseudoElementIdentifier.h>
 #include <WebCore/QualifiedName.h>
@@ -227,7 +228,6 @@ class OrientationNotifier;
 class Page;
 class PaintWorklet;
 class PaintWorkletGlobalScope;
-class PermissionsPolicy;
 class PlatformMouseEvent;
 class PointerEvent;
 class ProcessingInstruction;
@@ -3036,7 +3036,7 @@ private:
     std::optional<bool> m_cachedCookiesEnabled;
 
     mutable std::unique_ptr<CSSParserContext> m_cachedCSSParserContext;
-    mutable std::unique_ptr<PermissionsPolicy> m_permissionsPolicy;
+    std::optional<PermissionsPolicy> m_permissionsPolicy;
 
     mutable std::unique_ptr<AXObjectCache> m_axObjectCache;
 #if !ENABLE_ACCESSIBILITY_LOCAL_FRAME

@@ -3311,6 +3311,9 @@
     "imported/w3c/web-platform-tests/html/cross-origin-embedder-policy/report-only-require-corp.https.html": [
         "slow"
     ],
+    "imported/w3c/web-platform-tests/html/cross-origin-embedder-policy/reporting-cached-and-service-worker-responses.https.html": [
+        "slow"
+    ],
     "imported/w3c/web-platform-tests/html/cross-origin-embedder-policy/reporting-navigation.https.html": [
         "slow"
     ],
