@@ -291,13 +291,6 @@ symbols = [
 requires-sdk = ["iOS <= 26.4"]
 
 [[staging]]
-cleanup = "rdar://188823158"
-selectors = [
-    { name = "issuingRegionCode", class = "PKPaymentMethod" },
-]
-requires = ["HAVE_PASSKIT_ISSUING_REGION_CODE"]
-
-[[staging]]
 request = "rdar://190237414"
 classes = ["PKPaymentReferenceSession"]
 requires = ["HAVE_PASSKIT_PAYMENT_REFERENCE_SESSION"]
