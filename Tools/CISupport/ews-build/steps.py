@@ -7092,6 +7092,18 @@ class FindModifiedAPITests(shell.ShellCommand, AnalyzeChange):
         super().__init__(logEnviron=False)
 
     @classmethod
+    def _closing_brace_line(cls, lines, definition, indentation, bound, swift):
+        in_string_literal = False
+        for number in range(definition + 1, bound + 1):
+            line = lines[number - 1]
+            was_in_string_literal = in_string_literal
+            if swift:
+                in_string_literal ^= line.count('\"\"\"') % 2 == 1
+            if not was_in_string_literal and line.rstrip() == indentation + '}':
+                return number
+        return bound
+
+    @classmethod
     def _test_spans_from_content(cls, content, swift=False):
         lines = content.splitlines()
         starts = []
@@ -7107,22 +7119,24 @@ class FindModifiedAPITests(shell.ShellCommand, AnalyzeChange):
                 type_match = cls.RE_SWIFT_TYPE.match(line)
                 if type_match and pending_swift_test is None:
                     suite = type_match.group(1)
-                    starts.append((None, None, number))
+                    starts.append((None, None, number, number, ''))
                 if cls.RE_SWIFT_TEST.match(line):
                     pending_swift_test = number
                 if pending_swift_test is not None and (function := cls.RE_SWIFT_FUNCTION.search(line)):
                     if suite:
-                        starts.append((suite, function.group(1), pending_swift_test))
+                        starts.append((suite, function.group(1), pending_swift_test, number, line[:len(line) - len(line.lstrip())]))
                     pending_swift_test = None
         else:
             for match in cls.RE_TEST_DEFINITION.finditer(content):
-                starts.append((match.group(1), match.group(2), content.count('\n', 0, match.start()) + 1))
+                number = content.count('\n', 0, match.start()) + 1
+                line = lines[number - 1]
+                starts.append((match.group(1), match.group(2), number, number, line[:len(line) - len(line.lstrip())]))
         spans = []
-        for index, (span_suite, test, first) in enumerate(starts):
+        for index, (span_suite, test, first, definition, indentation) in enumerate(starts):
             if test is None:
                 continue
-            last = starts[index + 1][2] - 1 if index + 1 < len(starts) else len(lines)
-            spans.append((span_suite, test, first, last))
+            bound = starts[index + 1][2] - 1 if index + 1 < len(starts) else len(lines)
+            spans.append((span_suite, test, first, cls._closing_brace_line(lines, definition, indentation, bound, swift)))
         return spans
 
     @classmethod
