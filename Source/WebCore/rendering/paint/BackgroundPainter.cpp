@@ -986,17 +986,19 @@ template<typename Layer> LayoutSize BackgroundPainter::calculateFillTileSize(con
                 tileSize.setHeight(!resolvedHeight ? 0_lu : std::max(devicePixelSize, resolvedHeight));
             }
 
-            // If one of the values is auto we have to use the appropriate
-            // scale to maintain our aspect ratio.
-            bool hasNaturalAspectRatio = image && image->naturalDimensions(renderer, layerSizing).aspectRatio.has_value();
+            // "An auto value for one dimension is resolved by using the image's natural aspect ratio
+            // and the size of the other dimension, or failing that, using the image's natural size,
+            // or failing that, treating it as 100%."
+            // https://drafts.csswg.org/css-backgrounds/#valdef-background-size-auto
+            auto naturalDimensions = image ? image->naturalDimensions(renderer, layerSizing) : NaturalDimensions::none();
             if (layerWidth.isAuto() && !layerHeight.isAuto()) {
-                if (hasNaturalAspectRatio && imageIntrinsicSize.height())
-                    tileSize.setWidth(imageIntrinsicSize.width() * tileSize.height() / imageIntrinsicSize.height());
+                if (naturalDimensions.hasUsableAspectRatio())
+                    tileSize.setWidth(LayoutUnit { tileSize.height() * naturalDimensions.aspectRatio->width() / naturalDimensions.aspectRatio->height() });
                 else
                     tileSize.setWidth(imageIntrinsicSize.width());
             } else if (!layerWidth.isAuto() && layerHeight.isAuto()) {
-                if (hasNaturalAspectRatio && imageIntrinsicSize.width())
-                    tileSize.setHeight(imageIntrinsicSize.height() * tileSize.width() / imageIntrinsicSize.width());
+                if (naturalDimensions.hasUsableAspectRatio())
+                    tileSize.setHeight(LayoutUnit { tileSize.width() * naturalDimensions.aspectRatio->height() / naturalDimensions.aspectRatio->width() });
                 else
                     tileSize.setHeight(imageIntrinsicSize.height());
             } else if (layerWidth.isAuto() && layerHeight.isAuto()) {
