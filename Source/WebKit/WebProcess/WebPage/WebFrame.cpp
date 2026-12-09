@@ -482,15 +482,16 @@ DidCacheOutgoingDocument WebFrame::loadDidCommitInAnotherProcess(WebCore::Proces
         return WebCore::RemoteFrame::createMainFrame(*corePage, WTF::move(clientCreator), m_frameID, nullptr, WTF::move(frameTreeSyncData));
     }();
     newFrame->setHostingProcessIdentifier(hostingProcessID);
-    m_coreFrame = newFrame.get();
 
     if (corePage->focusController().focusedFrame() == localFrame.get())
         corePage->focusController().setFocusedFrame(newFrame.ptr(), WebCore::BroadcastFocusedFrame::No);
 
-    if (parent)
+    if (parent) {
         parent->tree().replaceChild(*localFrame, newFrame);
-    else {
+        m_coreFrame = newFrame.get();
+    } else {
         localFrame->willBeReplacedByRemoteFrame();
+        m_coreFrame = newFrame.get();
         corePage->setMainFrame(newFrame.copyRef());
         if (RefPtr page = m_page.get())
             page->updateRemoteMainFrameViewDelegatedScrolling();

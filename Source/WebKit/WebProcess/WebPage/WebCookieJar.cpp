@@ -81,7 +81,7 @@ static BlockCookies shouldBlockCookies(WebFrame* frame, const URL& firstPartyFor
         return BlockCookies::No;
 
     if (frame) {
-        if (protect(frame->localFrameLoaderClient())->hasFrameSpecificStorageAccess())
+        if (RefPtr client = frame->localFrameLoaderClient(); client && client->hasFrameSpecificStorageAccess())
             return BlockCookies::No;
         if (RefPtr page = frame->page()) {
             if (page->hasPageLevelStorageAccess(firstPartyDomain, resourceDomain))

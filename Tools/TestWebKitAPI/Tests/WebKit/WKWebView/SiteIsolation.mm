@@ -25545,6 +25545,58 @@ TEST(SiteIsolation, SharedWorkerPermissionQueryDoesNotTerminateProcess)
     EXPECT_FALSE(didTerminate);
 }
 
+TEST(SiteIsolation, CrossSiteIframeCookieAccessDuringPageDismissal)
+{
+    HTTPServer server({
+        { "/main"_s, { "<!DOCTYPE html><iframe id='child' src='https://webkit.org/iframe'></iframe><iframe id='keeper' src='https://webkit.org/keeper'></iframe>"_s } },
+        { "/iframe"_s, { "<!DOCTYPE html><script>"
+            "window.addEventListener('pagehide', () => {"
+            "    const cookie = document.cookie;"
+            "    window.webkit.messageHandlers.testHandler.postMessage('pagehide:' + cookie);"
+            "});"
+            "document.addEventListener('visibilitychange', () => {"
+            "    document.cookie = 'a=b';"
+            "    const cookie = document.cookie;"
+            "    window.webkit.messageHandlers.testHandler.postMessage('visibilitychange:' + cookie);"
+            "});"
+            "</script>"_s } },
+        { "/keeper"_s, { "<!DOCTYPE html>keepalive"_s } },
+        { "/next"_s, { "<!DOCTYPE html>navigated"_s } },
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    RetainPtr messageHandler = adoptNS([TestMessageHandler new]);
+    RetainPtr configuration = server.httpsProxyConfiguration();
+    [[configuration websiteDataStore] _setResourceLoadStatisticsEnabled:YES];
+    [[configuration userContentController] addScriptMessageHandler:messageHandler.get() name:@"testHandler"];
+
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(configuration);
+    __block bool didTerminate = false;
+    navigationDelegate.get().webContentProcessDidTerminate = ^(WKWebView *, _WKProcessTerminationReason) {
+        didTerminate = true;
+    };
+
+    __block bool sawPageHide = false;
+    __block bool sawVisibilityChange = false;
+    messageHandler.get().didReceiveScriptMessage = ^(NSString *message) {
+        if ([message hasPrefix:@"pagehide:"])
+            sawPageHide = true;
+        else if ([message hasPrefix:@"visibilitychange:"])
+            sawVisibilityChange = true;
+    };
+
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/main"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+    EXPECT_NE([webView mainFrame].info._processIdentifier, [webView firstChildFrame]._processIdentifier);
+
+    [webView evaluateJavaScript:@"document.getElementById('child').src = 'https://example.com/next'" completionHandler:nil];
+    EXPECT_TRUE(Util::waitFor(^{
+        return (sawPageHide && sawVisibilityChange) || didTerminate;
+    }));
+    EXPECT_FALSE(didTerminate);
+    EXPECT_TRUE(sawPageHide);
+    EXPECT_TRUE(sawVisibilityChange);
+}
+
 }
 
 #if PLATFORM(MAC)
