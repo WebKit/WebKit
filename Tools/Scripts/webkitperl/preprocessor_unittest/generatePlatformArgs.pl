@@ -46,7 +46,7 @@ sub securityAccelerationNames
 }
 
 SKIP: {
-    skip "clang is not installed", 6 unless $clang;
+    skip "clang is not installed", 16 unless $clang;
 
     my @clangCommand = ($clang, "-x", "c++", "-E", "-P", "-dM", "-I", $platformHeaders, "-include", "wtf/Platform.h",
         "-DRC_REMOVE_SEC_ACCEL_5", "-DLOG_FOO=1", "-DUNRELATED_NAME=1", "/dev/null");
@@ -56,12 +56,14 @@ SKIP: {
     is($? >> 8, 0, "generate-platform-args --print-feature-defines succeeds");
     is_deeply(securityAccelerationNames(\%names), ["LOG_FOO", "RC_REMOVE_SEC_ACCEL_5"],
         "RC_REMOVE_SEC_ACCEL_ names reach the generators");
+    ok($names{ENABLE_EXPR_TRUE}, "--print-feature-defines evaluates truthy expression macros");
+    ok(!$names{ENABLE_EXPR_FALSE}, "--print-feature-defines omits falsy expression macros");
 
     my $outputDirectory = tempdir(CLEANUP => 1);
     my $cmakeconfig = File::Spec->catfile($outputDirectory, "cmakeconfig.h");
     my $response = File::Spec->catfile($outputDirectory, "platform-swift-args.resp");
     open(my $fh, ">", $cmakeconfig) or die "Cannot write $cmakeconfig";
-    print $fh "#define ENABLE_CMAKE_FEATURE 1\n";
+    print $fh "#ifndef CMAKECONFIG_H\n#define CMAKECONFIG_H\n#define ENABLE_CMAKE_FEATURE 1\n#define ENABLE_FROM_PLATFORM_H 0\n#endif\n";
     close($fh);
     $command = join(" ", map { "'$_'" } ($generatePlatformArgs, "--cmake", "--output", $response, "--cmakeconfig", $cmakeconfig, "--", @clangCommand));
     `$command 2>/dev/null`;
@@ -70,6 +72,35 @@ SKIP: {
     %names = map { chomp; /^-D(\w+)$/ ? ($1 => 1) : () } <$fh>;
     close($fh);
     is_deeply(securityAccelerationNames(\%names), ["LOG_FOO", "RC_REMOVE_SEC_ACCEL_5"], "--cmake passes RC_REMOVE_SEC_ACCEL_ names to Swift");
+    ok($names{ENABLE_EXPR_TRUE}, "--cmake evaluates truthy expression macros for Swift");
+    ok(!$names{ENABLE_EXPR_FALSE}, "--cmake omits falsy expression macros for Swift");
+
+    my $probeOutput = File::Spec->catfile($outputDirectory, "values.cmake");
+    my @probeClangCommand = ($clang, "-x", "c++", "-E", "-P", "-dM", "-I", $platformHeaders,
+        "-include", $cmakeconfig, "-include", "wtf/Platform.h", "/dev/null");
+    $command = join(" ", map { "'$_'" } ($generatePlatformArgs, "--cmake-probe", "--output", $probeOutput, "--cmakeconfig", $cmakeconfig, "--", @probeClangCommand));
+    `$command 2>/dev/null`;
+    is($? >> 8, 0, "generate-platform-args --cmake-probe succeeds");
+    open($fh, "<", $probeOutput) or die "Cannot read $probeOutput";
+    my $probeText = do { local $/; <$fh> };
+    close($fh);
+    like($probeText, qr/^set\(WEBKIT_PLATFORM_H_ENABLE_FROM_PLATFORM_H 0\)$/m, "--cmake-probe reflects cmakeconfig.h value");
+    like($probeText, qr/^set\(WEBKIT_PLATFORM_H_ENABLE_EXPR_TRUE 0\)$/m, "--cmake-probe evaluates expression macros");
+    like($probeText, qr/^set\(WEBKIT_PLATFORM_H_OVERRIDES "ENABLE_FROM_PLATFORM_H=0:1"\)$/m, "--cmake-probe reports cmakeconfig.h overrides");
+
+    my $expectations = File::Spec->catfile($outputDirectory, "cmake-reads.txt");
+    open($fh, ">", $expectations) or die "Cannot write $expectations";
+    print $fh "ENABLE_EXPR_TRUE=1\n";
+    close($fh);
+    $command = join(" ", map { "'$_'" } ($generatePlatformArgs, "--print-feature-defines", "--check-probe", $expectations, "--", @clangCommand));
+    `$command 2>/dev/null`;
+    is($? >> 8, 0, "--check-probe passes when probed values still hold");
+
+    open($fh, ">", $expectations) or die "Cannot write $expectations";
+    print $fh "ENABLE_EXPR_TRUE=0\n";
+    close($fh);
+    `$command 2>/dev/null`;
+    isnt($? >> 8, 0, "--check-probe fails when a probed value changes");
 
     SKIP: {
         skip "xcrun is not installed", 2 unless -x "/usr/bin/xcrun";
