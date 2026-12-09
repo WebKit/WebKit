@@ -763,18 +763,24 @@ ScopedFlexBasisAsFlexItemMainSize::ScopedFlexBasisAsFlexItemMainSize(const FlexL
     : m_flexItem(flexLayoutItem.renderer)
     , m_mainAxisIsInlineAxis(flexLayoutItem.mainAxisIsInlineAxis)
 {
-    if (m_mainAxisIsInlineAxis)
+    if (m_mainAxisIsInlineAxis) {
+        m_flexBasisIsIntrinsic = flexBasis.isIntrinsic();
         m_flexItem->setOverridingBorderBoxLogicalWidthForFlexBasisComputation(WTF::move(flexBasis));
-    else
+    } else
         m_flexItem->setOverridingBorderBoxLogicalHeightForFlexBasisComputation(WTF::move(flexBasis));
 }
 
 ScopedFlexBasisAsFlexItemMainSize::~ScopedFlexBasisAsFlexItemMainSize()
 {
-    if (m_mainAxisIsInlineAxis)
-        m_flexItem->clearOverridingLogicalWidthForFlexBasisComputation();
-    else
+    if (!m_mainAxisIsInlineAxis) {
         m_flexItem->clearOverridingLogicalHeightForFlexBasisComputation();
+        return;
+    }
+    m_flexItem->clearOverridingLogicalWidthForFlexBasisComputation();
+    // An intrinsic flex basis makes the item's content widths computed under the override differ from its own (for
+    // width: max-content both are the max-content size), so they must not outlive it.
+    if (m_flexBasisIsIntrinsic)
+        m_flexItem->invalidateContentLogicalWidths(MarkingBehavior::OnlyThis);
 }
 
 static void setOrClearOverridingBorderBoxLogicalWidth(RenderBox& box, std::optional<LayoutUnit> size)
