@@ -6,6 +6,6 @@ PASS bottom, child
 PASS bottom, grandchild
 PASS bottom, great-grandchild
 PASS top, nested top-aligned subtree is excluded
-FAIL bottom, nested bottom-aligned subtree is excluded assert_equals: line box height expected 50 but got 60
+PASS bottom, nested bottom-aligned subtree is excluded
 PASS top, grandchild text-top uses intermediate parent's font
 
