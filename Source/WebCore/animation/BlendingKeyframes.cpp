@@ -282,7 +282,7 @@ bool BlendingKeyframes::containsDirectionAwareProperty() const
 bool BlendingKeyframes::usesContainerUnits() const
 {
     for (auto& keyframe : m_keyframes) {
-        if (keyframe.style()->isContainerDependent())
+        if (keyframe.dependsOnContainer())
             return true;
     }
     return false;
@@ -300,7 +300,7 @@ bool BlendingKeyframes::usesViewportUnits() const
 bool BlendingKeyframes::usesTreeCountingFunctions() const
 {
     for (auto& keyframe : m_keyframes) {
-        if (keyframe.style()->useTreeCountingFunctions())
+        if (keyframe.usesTreeCountingFunctions())
             return true;
     }
     return false;
@@ -482,6 +482,8 @@ BlendingKeyframe::BlendingKeyframe(const BlendingKeyframe& source)
     , m_compositeOperation(source.m_compositeOperation)
     , m_containsDirectionAwareProperty(source.m_containsDirectionAwareProperty)
     , m_hasPropertiesWithRevertRuleOrLayer(source.m_hasPropertiesWithRevertRuleOrLayer)
+    , m_usesTreeCountingFunctions(source.m_usesTreeCountingFunctions)
+    , m_dependsOnContainer(source.m_dependsOnContainer)
 {
 }
 

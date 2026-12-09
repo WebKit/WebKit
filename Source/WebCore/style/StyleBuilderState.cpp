@@ -324,11 +324,6 @@ void BuilderState::setUsesViewportUnits()
     m_style->setUsesViewportUnits();
 }
 
-void BuilderState::setIsContainerDependent()
-{
-    m_style->setIsContainerDependent();
-}
-
 double BuilderState::lookupCSSRandomBaseValue(const CSSCalc::RandomCachingKey& key, std::optional<CSS::Keyword::ElementScoped> elementScoped) const
 {
     if (elementScoped)
@@ -339,11 +334,11 @@ double BuilderState::lookupCSSRandomBaseValue(const CSSCalc::RandomCachingKey& k
 
 // MARK: - Tree Counting Functions
 
-NODELETE static void markTreeCountingFunctionUsed(const Element& element, ComputedStyle& style)
+void BuilderState::setUsesTreeCountingFunctions()
 {
-    style.setUsesTreeCountingFunctions();
+    m_usesTreeCountingFunctions = true;
 
-    auto* parent = element.parentElement();
+    auto* parent = element()->parentElement();
     if (!parent)
         return;
 
@@ -368,7 +363,7 @@ unsigned BuilderState::siblingCount()
     if (isLooselyMatchedTreeScopedReference(m_currentProperty))
         return 0;
 
-    markTreeCountingFunctionUsed(*element(), m_style);
+    setUsesTreeCountingFunctions();
 
     unsigned count = 1;
     for (const auto* sibling = ElementTraversal::previousSibling(*element()); sibling; sibling = ElementTraversal::previousSibling(*sibling))
@@ -387,7 +382,7 @@ unsigned BuilderState::siblingIndex()
     if (isLooselyMatchedTreeScopedReference(m_currentProperty))
         return 0;
 
-    markTreeCountingFunctionUsed(*element(), m_style);
+    setUsesTreeCountingFunctions();
 
     unsigned count = 1;
     for (const auto* sibling = ElementTraversal::previousSibling(*element()); sibling; sibling = ElementTraversal::previousSibling(*sibling))

@@ -75,8 +75,6 @@ inline ComputedStyleBase::ComputedStyleBase(CreateDefaultStyleTag)
     m_nonInheritedFlags.unicodeBidi = static_cast<unsigned>(ComputedStyle::initialUnicodeBidi());
     m_nonInheritedFlags.textDecorationLine = ComputedStyle::initialTextDecorationLine().toRaw();
     m_nonInheritedFlags.usesViewportUnits = false;
-    m_nonInheritedFlags.isContainerDependent = false;
-    m_nonInheritedFlags.useTreeCountingFunctions = false;
     m_nonInheritedFlags.hasExplicitlyInheritedProperties = false;
     m_nonInheritedFlags.hasAuthorHighlightColors = false;
     m_nonInheritedFlags.disallowsFastPathInheritance = false;
@@ -141,8 +139,6 @@ inline void ComputedStyleBase::NonInheritedFlags::copyNonInheritedFrom(const Non
     unicodeBidi = other.unicodeBidi;
     textDecorationLine = other.textDecorationLine;
     usesViewportUnits = other.usesViewportUnits;
-    isContainerDependent = other.isContainerDependent;
-    useTreeCountingFunctions = other.useTreeCountingFunctions;
     hasExplicitlyInheritedProperties = other.hasExplicitlyInheritedProperties;
     hasAuthorHighlightColors = other.hasAuthorHighlightColors;
     disallowsFastPathInheritance = other.disallowsFastPathInheritance;
