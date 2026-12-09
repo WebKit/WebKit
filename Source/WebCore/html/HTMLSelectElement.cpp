@@ -601,7 +601,7 @@ String HTMLSelectElement::buttonText(ForAccessibility forAccessibility, HTMLOpti
         return selectedOptionsText(forAccessibility, selectedOption, optionIndex);
 
     // Its selectedcontent elements hold a clone of every option, so the text without a button stands in for them.
-    if (m_multiple && updatesSelectedContent())
+    if (shouldCloneOptionsToSelectedContent() && updatesSelectedContent())
         return buttonLabelText(selectedOptionsText(forAccessibility, selectedOption, optionIndex));
 
     return buttonLabelText({ });
@@ -1107,7 +1107,7 @@ void HTMLSelectElement::finishParsingChildren()
 {
     HTMLFormControlElement::finishParsingChildren();
 
-    if (m_multiple && isConnected())
+    if (isConnected() && shouldCloneOptionsToSelectedContent())
         cloneOptionsIntoSelectedContent();
 }
 
@@ -1916,7 +1916,7 @@ void HTMLSelectElement::parseMultipleAttribute(const AtomString& value)
             invalidateButtonText();
             updateSelectedContentIfEnabled();
         }
-        if (m_multiple)
+        if (shouldCloneOptionsToSelectedContent())
             cloneOptionsIntoSelectedContent();
     }
 }
@@ -2772,15 +2772,17 @@ void HTMLSelectElement::updateSelectedContent(HTMLOptionElement* selectedOption)
     ASSERT(document().settings().htmlEnhancedSelectEnabled());
     ASSERT(!document().settings().mutationEventsEnabled());
 
-    // For multiple this only updates the clones' selectedness, so a queued re-clone has to stay queued.
-    if (!m_multiple)
+    // If we're cloning options to selected content, then updateSelectedContent only updates
+    // the selectedness of the clones, so a queued re-clone (if any) has to stay queued.
+    if (!shouldCloneOptionsToSelectedContent())
         m_hasQueuedSelectedContentUpdate = false;
     if (!m_selectedContentDescendantCount || !updatesSelectedContent())
         return;
 
-    if (m_multiple) {
+    if (shouldCloneOptionsToSelectedContent()) {
         for (Ref selectedContent : selectedContentElements())
             selectedContent->updateClonedOptionSelectedStates();
+
         return;
     }
 
@@ -2812,7 +2814,7 @@ void HTMLSelectElement::cloneOptionsIntoSelectedContent()
 {
     RELEASE_ASSERT(ScriptDisallowedScope::InMainThread::isScriptAllowed());
 
-    if (!m_multiple || !m_selectedContentDescendantCount || !updatesSelectedContent())
+    if (!shouldCloneOptionsToSelectedContent() || !m_selectedContentDescendantCount || !updatesSelectedContent())
         return;
 
     for (Ref selectedContent : selectedContentElements())
@@ -2849,7 +2851,7 @@ void HTMLSelectElement::resetSelectedness(HTMLOptionElement* oldSelectedOption)
 
 void HTMLSelectElement::queueSelectedContentUpdate(const HTMLOptionElement& option)
 {
-    if (!m_multiple && !option.selectedWithoutUpdate() && (m_selectedContentShowsOption || m_size > 1))
+    if (!shouldCloneOptionsToSelectedContent() && !option.selectedWithoutUpdate() && (m_selectedContentShowsOption || m_size > 1))
         return;
 
     queueSelectedContentUpdate();
@@ -2867,7 +2869,8 @@ void HTMLSelectElement::queueSelectedContentUpdate()
         RefPtr select = weakThis;
         if (!select || !std::exchange(select->m_hasQueuedSelectedContentUpdate, false))
             return;
-        if (select->m_multiple)
+
+        if (select->shouldCloneOptionsToSelectedContent())
             select->cloneOptionsIntoSelectedContent();
         else
             select->updateSelectedContentIfEnabled();
@@ -3153,6 +3156,11 @@ void HTMLSelectElement::didUpdateActiveOption(int optionIndex)
 
     if (renderer())
         axCache->onSelectedOptionChanged(*this, optionIndex);
+}
+
+bool HTMLSelectElement::shouldCloneOptionsToSelectedContent() const
+{
+    return m_multiple || (document().settings().htmlEnhancedSelectMultipleAndListBoxEnabled() && document().settings().htmlEnhancedSelectAlwaysCloneOptionsIntoSelectedContent());
 }
 
 } // namespace WebCore

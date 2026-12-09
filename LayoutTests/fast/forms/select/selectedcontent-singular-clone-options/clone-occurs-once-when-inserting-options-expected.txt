@@ -1,0 +1,4 @@
+
+
+PASS When insering a new option into a select, the option is cloned into selectedoption only once, as observed by MutationObserver
+

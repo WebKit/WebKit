@@ -1,0 +1,5 @@
+
+PASS Adding new option to a select size=2 updates selectedcontent with the new option
+PASS Removing an option from a select size=2 updates selectedcontent with remaining options
+PASS Reordering options in a select size=2 updates selectedcontent with the new order
+

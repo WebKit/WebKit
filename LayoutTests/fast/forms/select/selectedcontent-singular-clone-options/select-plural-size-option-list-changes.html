@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+
+<title>selectedcontent is updated when changing option list of a select size=2</title>
+
+<script src="../../../../resources/testharness.js"></script>
+<script src="../../../../resources/testharnessreport.js"></script>
+
+<div id="container"></div>
+
+<script>
+  function createSelect(t, optionCount = 3) {
+    const select = document.createElement("select");
+    select.size = 2;
+
+    const selectedcontent = select.appendChild(document.createElement("button")).appendChild(document.createElement("selectedcontent"));
+    for (let i = 0; i < optionCount; ++i)
+      select.append(new Option(`Option ${i}`, i, false, i == 1));
+
+    container.append(select);
+    t.add_cleanup(() => select.remove());
+    return { select, selectedcontent };
+  }
+
+  function assertClonesMatchOptions(select, selectedcontent) {
+    assert_equals(selectedcontent.innerHTML, [...select.options].map(option => option.outerHTML).join(""));
+    for (const [i, option] of [...select.options].entries())
+      assert_equals(selectedcontent.children[i].matches(":checked"), option.selected, `clone ${i} :checked`);
+  }
+
+  function microtask() {
+    return new Promise(queueMicrotask);
+  }
+
+  promise_test(async (t) => {
+    const { select, selectedcontent } = createSelect(t);
+    await microtask();
+    assertClonesMatchOptions(select, selectedcontent);
+
+    select.append(new Option("three"));
+    await microtask();
+    assertClonesMatchOptions(select, selectedcontent);
+  }, "Adding new option to a select size=2 updates selectedcontent with the new option")
+
+  promise_test(async (t) => {
+    const { select, selectedcontent } = createSelect(t);
+    await microtask();
+    assertClonesMatchOptions(select, selectedcontent);
+
+    select.options[0].remove();
+    await microtask();
+    assertClonesMatchOptions(select, selectedcontent);
+  }, "Removing an option from a select size=2 updates selectedcontent with remaining options")
+
+  promise_test(async (t) => {
+    const { select, selectedcontent } = createSelect(t);
+    await microtask();
+    assertClonesMatchOptions(select, selectedcontent);
+
+    select.insertBefore(select.options[2], select.options[0]);
+    await microtask();
+    assertClonesMatchOptions(select, selectedcontent);
+  }, "Reordering options in a select size=2 updates selectedcontent with the new order")
+</script>
