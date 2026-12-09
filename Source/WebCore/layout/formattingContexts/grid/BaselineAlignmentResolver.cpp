@@ -26,14 +26,42 @@
 #include "config.h"
 #include "BaselineAlignmentResolver.h"
 
+#include "AxisConstraint.h"
+#include "GridLayoutConstraints.h"
 #include "GridLayoutUtils.h"
 #include "PlacedGridItem.h"
 #include "StyleBaselineAlignmentPreference.h"
+#include "TrackSizingFunctions.h"
+#include <wtf/Borrow.h>
 
 namespace WebCore {
 namespace Layout {
 
-static bool participatesInBaselineAlignment(const StyleSelfAlignmentData& alignment, const ComputedSizes& computedSizes)
+// https://drafts.csswg.org/css-grid-2/#row-align
+// "If baseline alignment is specified on a grid item whose size in that axis depends on the size of an
+// intrinsically-sized track (whose size is therefore dependent on both the item's size and baseline alignment,
+// creating a cyclic dependency), that item does not participate in baseline alignment, and instead uses its
+// fallback alignment as if that were originally specified. For this purpose, <flex> track sizes count as
+// "intrinsically-sized" when the grid container has an indefinite size in the relevant axis."
+static bool hasCyclicSizingDependency(const ComputedSizes& computedSizes, std::span<const TrackSizingFunctions> spannedTrackSizingFunctions,
+    const AxisConstraint& axisConstraint)
+{
+    if (!GridLayoutUtils::sizeDependsOnContainingBlockSize(computedSizes.preferredSize)
+        && !GridLayoutUtils::sizeDependsOnContainingBlockSize(computedSizes.minimumSize)
+        && !GridLayoutUtils::sizeDependsOnContainingBlockSize(computedSizes.maximumSize))
+        return false;
+
+    bool flexibleTracksAreIntrinsicallySized = axisConstraint.scenario() != AxisConstraint::FreeSpaceScenario::Definite;
+    auto isIntrinsicallySized = [&](const TrackSizingFunctions& track) {
+        if (track.max.isFlex())
+            return flexibleTracksAreIntrinsicallySized;
+        return track.min.isContentSized() || track.max.isContentSized();
+    };
+    return std::ranges::any_of(spannedTrackSizingFunctions, isIntrinsicallySized);
+}
+
+static bool participatesInBaselineAlignment(const StyleSelfAlignmentData& alignment, const ComputedSizes& computedSizes, std::span<const TrackSizingFunctions> spannedTrackSizingFunctions,
+    const AxisConstraint& axisConstraint)
 {
     if (!isBaselineSelfAlignment(alignment))
         return false;
@@ -41,10 +69,7 @@ static bool participatesInBaselineAlignment(const StyleSelfAlignmentData& alignm
     if (GridLayoutUtils::hasAutoMarginsForAxis(computedSizes))
         return false;
 
-    // FIXME: Items whose size depends on an intrinsically-sized track do not participate in
-    // baseline alignment and use their fallback alignment instead.
-    // https://drafts.csswg.org/css-grid-1/#column-align
-    return true;
+    return !hasCyclicSizingDependency(computedSizes, spannedTrackSizingFunctions, axisConstraint);
 }
 
 static Style::BaselineAlignmentPreferenceKind baselineAlignmentPreference(const StyleSelfAlignmentData& baselineAlignment)
@@ -61,18 +86,19 @@ static size_t trackIndexForBaselineSharingGroup(Style::BaselineAlignmentPreferen
 }
 
 // https://drafts.csswg.org/css-align-3/#baseline-terms
-static AxisBaselineSharingGroups resolveForAxis(const PlacedGridItems& placedGridItems, LogicalBoxAxis alignmentAxis)
+static AxisBaselineSharingGroups resolveForAxis(const PlacedGridItems& placedGridItems, LogicalBoxAxis alignmentAxis, const TrackSizingFunctionsList& trackSizingFunctions,
+    const AxisConstraint& axisConstraint)
 {
     AxisBaselineSharingGroups groups;
     for (auto [gridItemIndex, gridItem] : WTF::indexedRange(placedGridItems)) {
         auto& alignment = alignmentAxis == LogicalBoxAxis::Inline ? gridItem.inlineAxisAlignment() : gridItem.blockAxisAlignment();
         auto& computedSizes = alignmentAxis == LogicalBoxAxis::Inline ? gridItem.inlineAxisSizes() : gridItem.blockAxisSizes();
-        if (!participatesInBaselineAlignment(alignment, computedSizes))
-            continue;
-
         auto [startLine, endLine] = alignmentAxis == LogicalBoxAxis::Inline
             ? std::pair { gridItem.columnStartLine(), gridItem.columnEndLine() }
             : std::pair { gridItem.rowStartLine(), gridItem.rowEndLine() };
+        if (!participatesInBaselineAlignment(alignment, computedSizes, borrow(trackSizingFunctions)->subspan(startLine, endLine - startLine), axisConstraint))
+            continue;
+
         auto preference = baselineAlignmentPreference(alignment);
         auto trackIndex = trackIndexForBaselineSharingGroup(preference, startLine, endLine);
         auto groupIndex = groups.findIf([&](auto& group) {
@@ -86,9 +112,13 @@ static AxisBaselineSharingGroups resolveForAxis(const PlacedGridItems& placedGri
     return groups;
 }
 
-BaselineSharingGroups BaselineAlignmentResolver::resolve(const PlacedGridItems& placedGridItems)
+BaselineSharingGroups BaselineAlignmentResolver::resolve(const PlacedGridItems& placedGridItems, const TrackSizingFunctionsList& columnTrackSizingFunctions,
+    const TrackSizingFunctionsList& rowTrackSizingFunctions, const GridLayoutConstraints& layoutConstraints)
 {
-    return { resolveForAxis(placedGridItems, LogicalBoxAxis::Inline), resolveForAxis(placedGridItems, LogicalBoxAxis::Block) };
+    return {
+        resolveForAxis(placedGridItems, LogicalBoxAxis::Inline, columnTrackSizingFunctions, layoutConstraints.inlineAxis),
+        resolveForAxis(placedGridItems, LogicalBoxAxis::Block, rowTrackSizingFunctions, layoutConstraints.blockAxis)
+    };
 }
 
 } // namespace Layout

@@ -31,9 +31,11 @@
 namespace WebCore {
 namespace Layout {
 
+struct GridLayoutConstraints;
+
 class BaselineAlignmentResolver {
 public:
-    static BaselineSharingGroups resolve(const PlacedGridItems&);
+    static BaselineSharingGroups resolve(const PlacedGridItems&, const TrackSizingFunctionsList& columnTrackSizingFunctions, const TrackSizingFunctionsList& rowTrackSizingFunctions, const GridLayoutConstraints&);
 };
 
 } // namespace Layout
