@@ -359,17 +359,30 @@ std::optional<InlineLevelBox::AscentAndDescent> LineBoxVerticalAligner::layoutBo
     auto maximumDescent = std::optional<InlineLayoutUnit> { };
     auto& inlineBox = nonRootInlineLevelBoxes[inlineBoxIndex];
     CheckedRef inlineBoxLayoutBox = inlineBox.layoutBox();
+    // Baseline offsets from the inline box's baseline (positive is up), since each descendant is aligned relative to its own parent.
+    HashMap<const InlineLevelBox*, InlineLayoutUnit> baselineOffsetMap;
+    baselineOffsetMap.add(&inlineBox, 0.f);
     for (size_t index = inlineBoxIndex + 1; index < nonRootInlineLevelBoxes.size(); ++index) {
         auto& descendantInlineLevelBox = nonRootInlineLevelBoxes[index];
         CheckedRef descendantLayoutBox = descendantInlineLevelBox.layoutBox();
         if (!descendantLayoutBox->isDescendantOfWithinFormattingContext(inlineBoxLayoutBox))
             break;
-        if (!formattingUtils.inlineLevelBoxAffectsLineBox(descendantInlineLevelBox, lineBox) || descendantInlineLevelBox.hasLineBoxRelativeAlignment())
+        if (descendantInlineLevelBox.hasLineBoxRelativeAlignment())
             continue;
+        auto& parentInlineBox = lineBox.parentInlineBox(descendantInlineLevelBox);
+        auto parentBaselineOffset = baselineOffsetMap.find(&parentInlineBox);
+        if (parentBaselineOffset == baselineOffsetMap.end()) {
+            // A parent without an entry is either a nested top/bottom aligned box or it is inside one.
+            continue;
+        }
 
         // ascent/descent here really mean enclosing geometry adjusted by vertical alignemnt, which is in case of baseline alignment is simply layout bounds but
         // e.g. with middle alignment, "ascent and descent" are inline level box height / 2.
-        auto ascent = logicalTopOffsetFromParentBaseline(descendantInlineLevelBox, inlineBox);
+        auto ascent = parentBaselineOffset->value + logicalTopOffsetFromParentBaseline(descendantInlineLevelBox, parentInlineBox);
+        if (descendantInlineLevelBox.isInlineBox())
+            baselineOffsetMap.add(&descendantInlineLevelBox, ascent - descendantInlineLevelBox.layoutBounds().ascent);
+        if (!formattingUtils.inlineLevelBoxAffectsLineBox(descendantInlineLevelBox, lineBox))
+            continue;
         auto descent = descendantInlineLevelBox.layoutBounds().height() - ascent;
         maximumAscent = std::max(ascent, maximumAscent.value_or(ascent));
         maximumDescent = std::max(descent, maximumDescent.value_or(descent));
