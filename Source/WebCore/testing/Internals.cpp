@@ -3961,6 +3961,11 @@ String Internals::viewTransitionOldCaptureState(Document& document, const AtomSt
     return "none"_s;
 }
 
+unsigned Internals::viewTransitionCapturedElementCount(ViewTransition& viewTransition) const
+{
+    return viewTransition.namedElements().size();
+}
+
 ExceptionOr<uint64_t> Internals::layerIDForElement(Element& element, LayerType layerType)
 {
     RefPtr document = contextDocument();

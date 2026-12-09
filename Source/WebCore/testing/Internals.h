@@ -145,6 +145,7 @@ class TextIterator;
 class TextTrack;
 class TimeRanges;
 class TypeConversions;
+class ViewTransition;
 class VoidCallback;
 class WebAnimation;
 class WebGLRenderingContext;
@@ -613,6 +614,7 @@ public:
     };
     ExceptionOr<String> layerTreeAsText(Document&, unsigned short flags) const;
     String viewTransitionOldCaptureState(Document&, const AtomString& name) const;
+    unsigned viewTransitionCapturedElementCount(ViewTransition&) const;
     enum class LayerType { Primary, Backdrop, CanvasContents };
     ExceptionOr<uint64_t> layerIDForElement(Element&, LayerType);
     ExceptionOr<String> repaintRectsAsText() const;

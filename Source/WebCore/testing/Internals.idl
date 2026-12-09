@@ -889,6 +889,7 @@ enum LayerType {
     DOMString layerTreeAsText(Document document, optional unsigned short flags = 0);
 
     DOMString viewTransitionOldCaptureState(Document document, [AtomString] DOMString name);
+    unsigned long viewTransitionCapturedElementCount(ViewTransition transition);
 
     unsigned long long layerIDForElement(Element element, optional LayerType layerType = "primary");
     unsigned long long horizontalScrollbarLayerID(optional Node? node = null);

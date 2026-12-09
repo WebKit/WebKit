@@ -1101,6 +1101,10 @@ void ViewTransition::clearViewTransition()
 
     if (RefPtr documentElement = document->documentElement())
         documentElement->invalidateStyle();
+
+    // Not in the spec: nothing reads the named elements once the transition is no longer active, so release
+    // their snapshots now rather than when this object is garbage collected, which may be much later.
+    m_namedElements = { };
 }
 
 // https://drafts.csswg.org/css-view-transitions-1/#snapshot-containing-block

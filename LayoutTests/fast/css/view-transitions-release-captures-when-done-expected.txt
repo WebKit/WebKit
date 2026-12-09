@@ -1,0 +1,16 @@
+A view transition releases its captured elements and their snapshots once it is done, while script still holds a reference to it.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS internals.viewTransitionCapturedElementCount(finishedTransition) is 3
+PASS internals.viewTransitionCapturedElementCount(finishedTransition) is 0
+PASS internals.viewTransitionCapturedElementCount(skippedTransition) is 3
+PASS internals.viewTransitionCapturedElementCount(skippedTransition) is 0
+PASS internals.viewTransitionCapturedElementCount(replacedTransition) is 3
+PASS internals.viewTransitionCapturedElementCount(replacedTransition) is 0
+PASS internals.viewTransitionCapturedElementCount(replacingTransition) is 0
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

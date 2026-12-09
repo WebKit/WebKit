@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html>
+<head>
+<style>
+#first, #second {
+    width: 100px;
+    height: 100px;
+    background-color: green;
+}
+#first { view-transition-name: first; }
+#second { view-transition-name: second; }
+::view-transition-group(*) { animation-duration: 0s; }
+</style>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+<div id="first"></div>
+<div id="second"></div>
+<script>
+description("A view transition releases its captured elements and their snapshots once it is done, while script still holds a reference to it.");
+jsTestIsAsync = true;
+
+// Held until the end of the test, so that only the transition ending can release the captures, not garbage collection.
+var finishedTransition;
+var skippedTransition;
+var replacedTransition;
+var replacingTransition;
+
+async function runTest()
+{
+    finishedTransition = document.startViewTransition();
+    await finishedTransition.ready;
+    shouldBe("internals.viewTransitionCapturedElementCount(finishedTransition)", "3");
+    await finishedTransition.finished;
+    shouldBe("internals.viewTransitionCapturedElementCount(finishedTransition)", "0");
+
+    skippedTransition = document.startViewTransition();
+    await skippedTransition.ready;
+    shouldBe("internals.viewTransitionCapturedElementCount(skippedTransition)", "3");
+    skippedTransition.skipTransition();
+    await skippedTransition.finished;
+    shouldBe("internals.viewTransitionCapturedElementCount(skippedTransition)", "0");
+
+    replacedTransition = document.startViewTransition();
+    await replacedTransition.ready;
+    shouldBe("internals.viewTransitionCapturedElementCount(replacedTransition)", "3");
+    replacingTransition = document.startViewTransition();
+    await replacedTransition.finished;
+    shouldBe("internals.viewTransitionCapturedElementCount(replacedTransition)", "0");
+    await replacingTransition.finished;
+    shouldBe("internals.viewTransitionCapturedElementCount(replacingTransition)", "0");
+}
+
+onload = async () => {
+    if (!window.internals) {
+        testFailed("This test requires window.internals.");
+        finishJSTest();
+        return;
+    }
+
+    try {
+        await runTest();
+    } catch (error) {
+        testFailed("A view transition was skipped: " + error);
+    }
+    finishJSTest();
+};
+</script>
+</body>
+</html>

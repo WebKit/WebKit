@@ -25,6 +25,7 @@
 
 [
     ActiveDOMObject,
+    ExportMacro=WEBCORE_EXPORT,
     Exposed=Window
 ]
 interface ViewTransition {
