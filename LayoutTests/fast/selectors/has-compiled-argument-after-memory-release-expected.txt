@@ -1,0 +1,13 @@
+A :has() argument's compiled code is released with its rule and compiled again when the rule next matches.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS getComputedStyle(container).color is not green
+PASS getComputedStyle(container).color is green
+PASS getComputedStyle(container).color is not green
+PASS getComputedStyle(container).color is green
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

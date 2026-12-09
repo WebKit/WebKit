@@ -1108,7 +1108,7 @@ bool SelectorChecker::checkOne(CheckingContext& checkingContext, LocalContext& c
                 return hasMatchedAnything;
             }
         case CSSSelector::PseudoClass::Has:
-            return matchHasPseudoClass(checkingContext, element, *selector.selectorList(), context.mustMatchHostPseudoClass);
+            return matchHasPseudoClass(checkingContext, element, selector, context.mustMatchHostPseudoClass);
         case CSSSelector::PseudoClass::PlaceholderShown:
             if (auto* formControl = dynamicDowncast<HTMLTextFormControlElement>(element.get()))
                 return formControl->isPlaceholderVisible();
@@ -1545,23 +1545,6 @@ bool SelectorChecker::matchSelectorList(CheckingContext& checkingContext, const 
 }
 
 #if ENABLE(CSS_SELECTOR_JIT)
-static constexpr auto maximumCompiledHasArgumentSelectorsSize = 1024u;
-
-NODELETE static HashMap<CSSSelectorList, FixedVector<CompiledSelector>>& compiledHasArgumentSelectorsMap()
-{
-    static NeverDestroyed<HashMap<CSSSelectorList, FixedVector<CompiledSelector>>> map;
-    return map;
-}
-#endif
-
-void SelectorChecker::clearCompiledHasArgumentSelectors()
-{
-#if ENABLE(CSS_SELECTOR_JIT)
-    compiledHasArgumentSelectorsMap().clear();
-#endif
-}
-
-#if ENABLE(CSS_SELECTOR_JIT)
 // FIXME(https://bugs.webkit.org/show_bug.cgi?id=313164): The JIT doesn't generate the full set
 // of style relations needed for :has() invalidation with adjacent/sibling combinators. Skip JIT
 // for argument selectors containing these, or functional pseudo-classes that may nest them.
@@ -1588,7 +1571,7 @@ NODELETE static bool canJITCompileHasArgument(const CSSSelector& selector)
 }
 #endif
 
-bool SelectorChecker::matchHasPseudoClass(CheckingContext& checkingContext, const Element& element, const CSSSelectorList& selectorList, bool matchingHost) const
+bool SelectorChecker::matchHasPseudoClass(CheckingContext& checkingContext, const Element& element, const CSSSelector& selector, bool matchingHost) const
 {
     // :has() should never be nested with another :has()
     // This is generally discarded at parsing time, but
@@ -1598,28 +1581,16 @@ bool SelectorChecker::matchHasPseudoClass(CheckingContext& checkingContext, cons
 
 #if ENABLE(CSS_SELECTOR_JIT)
     if (element.document().settings().cssSelectorJITCompilerEnabled()) {
-        auto& map = compiledHasArgumentSelectorsMap();
-        if (map.size() >= maximumCompiledHasArgumentSelectorsSize)
-            map.remove(map.random());
-        auto result = map.ensure(selectorList, [&] {
-            return FixedVector<CompiledSelector>(selectorList.size());
-        });
-
-        auto& [hashKey, compiledSelectors] = *result.iterator;
-        // Iterate the cached copy: the JIT bakes pointers to selector data into compiled
-        // code, and the cache outlives the originating CSSSelectorList.
-        auto& cachedSelectorList = hashKey;
-
         unsigned argIndex = 0;
-        for (auto& hasSelector : cachedSelectorList) {
-            if (matchHasArgumentSelector(checkingContext, element, hasSelector, &compiledSelectors[argIndex++], matchingHost))
+        for (auto& hasSelector : *selector.selectorList()) {
+            if (matchHasArgumentSelector(checkingContext, element, hasSelector, &selector.compiledHasArgumentSelector(argIndex++), matchingHost))
                 return true;
         }
         return false;
     }
 #endif
 
-    for (auto& hasSelector : selectorList) {
+    for (auto& hasSelector : *selector.selectorList()) {
         if (matchHasArgumentSelector(checkingContext, element, hasSelector, nullptr, matchingHost))
             return true;
     }

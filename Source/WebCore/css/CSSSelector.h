@@ -32,6 +32,7 @@ namespace WebCore {
 
 class CSSSelectorList;
 struct CSSSelectorParserContext;
+struct CompiledSelector;
 
 // The universal pseudo-element argument (::highlight(*), ::view-transition-group(*), etc.)
 // is represented by this otherwise-invalid <custom-ident> value (a real name can never be
@@ -166,6 +167,10 @@ WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
     const FixedVector<AtomString>* stringList() const LIFETIME_BOUND { return m_hasRareData ? std::get_if<FixedVector<AtomString>>(&m_data.rareData->argumentList) : nullptr; }
     const FixedVector<PossiblyQuotedIdentifier>* langList() const LIFETIME_BOUND { return m_hasRareData ? std::get_if<FixedVector<PossiblyQuotedIdentifier>>(&m_data.rareData->argumentList) : nullptr; }
     const CSSSelectorList* selectorList() const LIFETIME_BOUND { return m_hasRareData ? m_data.rareData->selectorList.get() : nullptr; }
+#if ENABLE(CSS_SELECTOR_JIT)
+    CompiledSelector& compiledHasArgumentSelector(unsigned index) const LIFETIME_BOUND;
+    void releaseCompiledHasArgumentSelectors() const;
+#endif
     CSSSelectorList* selectorList() LIFETIME_BOUND { return m_hasRareData ? m_data.rareData->selectorList.get() : nullptr; }
 
     NODELETE bool matchNth(int count) const;
@@ -274,6 +279,9 @@ private:
         AtomString argument; // Used for :contains and :nth-*
         Variant<std::monostate, FixedVector<int>, FixedVector<AtomString>, FixedVector<PossiblyQuotedIdentifier>> argumentList; // Used for :heading (int), :active-view-transition-type/::highlight/::view-transition-*/::part (AtomString), :lang (PossiblyQuotedIdentifier)
         std::unique_ptr<CSSSelectorList> selectorList; // Used for :is(), :matches(), and :not().
+#if ENABLE(CSS_SELECTOR_JIT)
+        FixedVector<CompiledSelector> compiledHasArgumentSelectors; // Used for :has().
+#endif
 
         Ref<RareData> deepCopy() const;
 

@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<script src="../../resources/js-test.js"></script>
+<style>
+.container:has(> .a) { color: green; }
+</style>
+<body>
+<div class="container" id="container"><span></span></div>
+<script>
+description("A :has() argument's compiled code is released with its rule and compiled again when the rule next matches.");
+
+const green = "rgb(0, 128, 0)";
+const child = container.firstElementChild;
+
+shouldNotBe("getComputedStyle(container).color", "green");
+child.classList.add("a");
+shouldBe("getComputedStyle(container).color", "green");
+
+if (window.internals)
+    internals.releaseMemoryNow();
+
+child.classList.remove("a");
+shouldNotBe("getComputedStyle(container).color", "green");
+child.classList.add("a");
+shouldBe("getComputedStyle(container).color", "green");
+</script>

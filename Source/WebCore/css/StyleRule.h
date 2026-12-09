@@ -146,7 +146,7 @@ public:
     bool hasCompiledSelectors() const { return !m_compiledSelectors.isEmpty(); }
     void ensureCompiledSelectors() const;
     NODELETE CompiledSelector& compiledSelectorForListIndex(unsigned index) const;
-    void releaseCompiledSelectors() const { m_compiledSelectors = { }; }
+    void releaseCompiledSelectors() const;
 #endif
 
     NODELETE static unsigned averageSizeInBytes();
@@ -504,6 +504,13 @@ inline void StyleRule::adoptSelectorList(CSSSelectorList&& selectors)
 }
 
 #if ENABLE(CSS_SELECTOR_JIT)
+
+inline void StyleRule::releaseCompiledSelectors() const
+{
+    m_compiledSelectors = { };
+    for (auto& selector : m_selectorList)
+        selector.releaseCompiledHasArgumentSelectors();
+}
 
 inline void StyleRule::ensureCompiledSelectors() const
 {

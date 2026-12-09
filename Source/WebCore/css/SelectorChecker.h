@@ -128,7 +128,6 @@ public:
 
     static bool isCommonPseudoClassSelector(const CSSSelector*);
     static bool attributeSelectorMatches(const Element&, const QualifiedName&, const AtomString& attributeValue, const CSSSelector&);
-    static void clearCompiledHasArgumentSelectors();
 
     // Takes the first simple selector of the compound. https://drafts.csswg.org/selectors-4/#featureless
     NODELETE static bool isCompoundSelectorAllowedToMatchFeaturelessShadowHost(const CSSSelector&);
@@ -142,7 +141,7 @@ private:
     MatchResult matchRecursively(CheckingContext&, LocalContext&, EnumSet<PseudoElementType>&) const;
     bool checkOne(CheckingContext&, LocalContext&, MatchType&) const;
     bool matchSelectorList(CheckingContext&, const LocalContext&, const Element&, const CSSSelectorList&) const;
-    bool matchHasPseudoClass(CheckingContext&, const Element&, const CSSSelectorList&, bool matchingHost) const;
+    bool matchHasPseudoClass(CheckingContext&, const Element&, const CSSSelector&, bool matchingHost) const;
     bool matchHasArgumentSelector(CheckingContext&, const Element&, const CSSSelector&, CompiledSelector*, bool matchingHost) const;
 
     NODELETE bool checkScrollbarPseudoClass(const CheckingContext&, const Element&, const CSSSelector&) const;
