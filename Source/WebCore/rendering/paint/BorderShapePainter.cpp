@@ -897,6 +897,20 @@ void BorderShapePainter::addInnerShapeToPath(Path& path, float deviceScaleFactor
     addRoundedRectToPath(innerSnapped, path);
 }
 
+void BorderShapePainter::addOuterEdgeInsetToPath(Path& path, float inset, float deviceScaleFactor) const
+{
+    ASSERT(isOffsetBorderShape());
+
+    auto outerPath = pathForBorderShapeOuterEdge(deviceScaleFactor);
+    if (auto offset = offsetPath(outerPath, m_offsetFromBorderShape->outerEdgeOffset - inset)) {
+        path.addPath(*offset, AffineTransform());
+        return;
+    }
+
+    // FIXME: On platforms which can't offset paths, this is the unoffset edge.
+    path.addPath(outerPath, AffineTransform());
+}
+
 std::optional<Path> BorderShapePainter::pathForBorderArea(float deviceScaleFactor) const
 {
     if (requiresPathBasedRendering()) {

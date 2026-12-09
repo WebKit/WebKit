@@ -37,6 +37,8 @@ struct BorderRadius;
 
 namespace Paint {
 
+struct FocusRingRect;
+
 class OutlinePainter {
 public:
     NODELETE OutlinePainter(const PaintInfo&);
@@ -48,14 +50,15 @@ public:
 
 private:
     void paintOutlineWithLineRects(const RenderBoxModelObject&, const LayoutPoint& paintOffset, const Vector<LayoutRect>& lineRects) const;
-    void paintFocusRing(const RenderElement&, const Vector<LayoutRect>&) const;
+    void paintFocusRing(const RenderElement&, const Vector<FocusRingRect>&) const;
 
-    static void collectFocusRingRects(const RenderElement&, Vector<LayoutRect>&, const LayoutPoint& additionalOffset, const RenderLayerModelObject* paintContainer);
-    static void collectFocusRingRectsForInline(const RenderBoxModelObject&, Vector<LayoutRect>&, const LayoutPoint&, const RenderLayerModelObject*);
-    static bool collectFocusRingRectsForListBox(const RenderListBox&, Vector<LayoutRect>&, const LayoutPoint&, const RenderLayerModelObject*);
-    static bool collectFocusRingRectsForBlock(const RenderBlock&, Vector<LayoutRect>&, const LayoutPoint&, const RenderLayerModelObject*);
-    static void collectFocusRingRectsForInlineChildren(const RenderBlockFlow&, Vector<LayoutRect>&, const LayoutPoint&, const RenderLayerModelObject*);
-    static void collectFocusRingRectsForChildBox(const RenderBox&, Vector<LayoutRect>&, const LayoutPoint&, const RenderLayerModelObject*);
+    static Vector<FocusRingRect> collectFocusRingRectsAndBoxes(const RenderElement&, const LayoutPoint& additionalOffset, const RenderLayerModelObject* paintContainer);
+    static void collectFocusRingRects(const RenderElement&, Vector<FocusRingRect>&, const LayoutPoint& additionalOffset, const RenderLayerModelObject* paintContainer);
+    static void collectFocusRingRectsForInline(const RenderBoxModelObject&, Vector<FocusRingRect>&, const LayoutPoint&, const RenderLayerModelObject*);
+    static bool collectFocusRingRectsForListBox(const RenderListBox&, Vector<FocusRingRect>&, const LayoutPoint&, const RenderLayerModelObject*);
+    static bool collectFocusRingRectsForBlock(const RenderBlock&, Vector<FocusRingRect>&, const LayoutPoint&, const RenderLayerModelObject*);
+    static void collectFocusRingRectsForInlineChildren(const RenderBlockFlow&, Vector<FocusRingRect>&, const LayoutPoint&, const RenderLayerModelObject*);
+    static void collectFocusRingRectsForChildBox(const RenderBox&, Vector<FocusRingRect>&, const LayoutPoint&, const RenderLayerModelObject*);
 
     static Path pathWithShrinkWrappedRects(const Vector<FloatRect>&, const Style::BorderRadius&, float outlineOffset, WritingMode, Style::ZoomFactor, float deviceScaleFactor);
 

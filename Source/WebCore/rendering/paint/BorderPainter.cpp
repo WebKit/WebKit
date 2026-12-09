@@ -382,6 +382,17 @@ void BorderPainter::paintBorderShape(const BorderShapePainter& borderShape, cons
 
     // Fill mode: fill the area between the outer and inner shapes with the relevant side's color.
     auto path = extendsBeyondOuterEdge ? borderShape.pathForOuterShapeExpandedForBleed(2 / deviceScaleFactor, deviceScaleFactor) : borderShape.pathForOuterShape(deviceScaleFactor);
+
+    // A double offset shape (an outline) is two stripes with a gap between them. With the even-odd rule, the edges of the stripes are
+    // the outer edge, the two edges of the gap, and the inner edge.
+    if (borderShape.isOffsetBorderShape() && edge.style() == BorderStyle::Double) {
+        LayoutUnit outerThirdInset;
+        LayoutUnit innerThirdInset;
+        edge.getDoubleBorderStripeWidths(outerThirdInset, innerThirdInset);
+        borderShape.addOuterEdgeInsetToPath(path, outerThirdInset.toFloat(), deviceScaleFactor);
+        borderShape.addOuterEdgeInsetToPath(path, innerThirdInset.toFloat(), deviceScaleFactor);
+    }
+
     borderShape.addInnerShapeToPath(path, deviceScaleFactor);
 
     GraphicsContextStateSaver stateSaver(graphicsContext);
