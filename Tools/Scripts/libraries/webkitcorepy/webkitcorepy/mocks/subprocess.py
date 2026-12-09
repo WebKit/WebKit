@@ -22,6 +22,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 from functools import cmp_to_key
 from typing import Any, Callable, ClassVar, Sequence, cast
@@ -109,10 +110,14 @@ class Subprocess(ContextStack):
                     continue
                 elif hasattr(self.args[count], 'match') and self.args[count].match(args[count]):
                     continue
-                elif re.match(self.args[count], args[count]):
+                elif not count and isinstance(self.args[count], str) and os.path.basename(self.args[count]) == args[count]:
                     continue
-                elif not count and self.args[count].split('/')[-1] == args[count]:
-                    continue
+                elif isinstance(self.args[count], str):
+                    try:
+                        if re.match(self.args[count], args[count]):
+                            continue
+                    except re.error:
+                        return False
                 return False
 
             if self.cwd is not None and cwd != self.cwd:
@@ -150,7 +155,7 @@ class Subprocess(ContextStack):
         candidates = []
         while current:
             for completion in current.completions:
-                if completion.args[0] == program or completion.args[0].split('/')[-1] == program:
+                if completion.args[0] == program or (isinstance(completion.args[0], str) and os.path.basename(completion.args[0]) == program):
                     candidates.append(completion)
                 if current.ordered:
                     break
