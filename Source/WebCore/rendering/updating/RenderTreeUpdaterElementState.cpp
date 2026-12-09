@@ -33,10 +33,12 @@
 #include "HTMLProgressElement.h"
 #include "HTMLTableCellElement.h"
 #include "HTMLTableColElement.h"
+#include "HTMLTextAreaElement.h"
 #include "RenderImage.h"
 #include "RenderProgress.h"
 #include "RenderTableCell.h"
 #include "RenderTableCol.h"
+#include "RenderTextControlMultiLine.h"
 #include "StyleComputedStyle+GettersInlines.h"
 
 #if ENABLE(MATHML)
@@ -73,6 +75,10 @@ void RenderTreeUpdater::ElementState::update(const Element& element, RenderEleme
     }
     if (CheckedPtr image = dynamicDowncast<RenderImage>(renderer)) {
         updateImage(element, *image);
+        return;
+    }
+    if (CheckedPtr textArea = dynamicDowncast<RenderTextControlMultiLine>(renderer)) {
+        updateTextArea(element, *textArea);
         return;
     }
 #if ENABLE(MATHML)
@@ -142,6 +148,12 @@ void RenderTreeUpdater::ElementState::updateTableCol(const Element& element, Ren
 {
     RefPtr colElement = dynamicDowncast<HTMLTableColElement>(element);
     tableCol.setSpan(colElement ? colElement->span() : 1);
+}
+
+void RenderTreeUpdater::ElementState::updateTextArea(const Element& element, RenderTextControlMultiLine& textArea)
+{
+    Ref textAreaElement = downcast<HTMLTextAreaElement>(element);
+    textArea.setColsAndRows(textAreaElement->cols(), textAreaElement->rows());
 }
 
 #if ENABLE(MATHML)

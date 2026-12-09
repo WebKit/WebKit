@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<script src="../../../resources/testharness.js"></script>
+<script src="../../../resources/testharnessreport.js"></script>
+<textarea id="textarea" rows="2" cols="10">aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa</textarea>
+<script>
+const textarea = document.getElementById("textarea");
+
+test(() => {
+    const height = textarea.offsetHeight;
+    textarea.rows = 6;
+    assert_greater_than(textarea.offsetHeight, height);
+    textarea.rows = 2;
+    assert_equals(textarea.offsetHeight, height);
+}, "rows change is visible to synchronous geometry queries");
+
+test(() => {
+    const width = textarea.offsetWidth;
+    textarea.cols = 30;
+    assert_greater_than(textarea.offsetWidth, width);
+    textarea.cols = 10;
+    assert_equals(textarea.offsetWidth, width);
+}, "cols change is visible to synchronous geometry queries");
+
+test(() => {
+    const scrollHeight = textarea.scrollHeight;
+    textarea.wrap = "off";
+    assert_less_than(textarea.scrollHeight, scrollHeight);
+    textarea.wrap = "soft";
+    assert_equals(textarea.scrollHeight, scrollHeight);
+}, "wrap change updates layout");
+
+test(() => {
+    textarea.style.display = "none";
+    textarea.offsetHeight;
+    textarea.cols = 30;
+    textarea.style.display = "";
+    const width = textarea.offsetWidth;
+    textarea.cols = 10;
+    assert_greater_than(width, textarea.offsetWidth);
+}, "cols set while the textarea has no renderer applies when the renderer is created");
+</script>

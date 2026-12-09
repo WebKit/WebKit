@@ -41,6 +41,7 @@ class RenderMathMLUnderOver;
 class RenderProgress;
 class RenderTableCell;
 class RenderTableCol;
+class RenderTextControlMultiLine;
 
 // Transfers element state that renderers depend on from the DOM to the render tree. Renderers don't read the DOM.
 class RenderTreeUpdater::ElementState {
@@ -48,6 +49,7 @@ public:
     static void update(const Element&, RenderElement&);
 
 private:
+    static void updateTextArea(const Element&, RenderTextControlMultiLine&);
 #if ENABLE(MATHML)
     static void updateMathMLSpace(const Element&, RenderMathMLSpace&);
     static void updateMathMLPadded(const Element&, RenderMathMLPadded&);

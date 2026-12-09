@@ -1,0 +1,7 @@
+
+
+PASS rows change is visible to synchronous geometry queries
+PASS cols change is visible to synchronous geometry queries
+PASS wrap change updates layout
+PASS cols set while the textarea has no renderer applies when the renderer is created
+

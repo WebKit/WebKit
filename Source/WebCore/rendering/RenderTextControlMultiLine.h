@@ -27,6 +27,8 @@
 
 namespace WebCore {
 
+class RenderTreeUpdater;
+
 namespace Paint {
 class FormControlHitTester;
 }
@@ -35,6 +37,7 @@ class RenderTextControlMultiLine final : public RenderTextControl {
     WTF_MAKE_TZONE_ALLOCATED(RenderTextControlMultiLine);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(RenderTextControlMultiLine);
     friend class Paint::FormControlHitTester;
+    friend class RenderTreeUpdater;
 public:
     RenderTextControlMultiLine(HTMLTextAreaElement&, UniqueRef<Style::ComputedStyle>&&);
     virtual ~RenderTextControlMultiLine();
@@ -42,6 +45,8 @@ public:
     NODELETE HTMLTextAreaElement& textAreaElement() const;
 
 private:
+    void setColsAndRows(unsigned cols, unsigned rows);
+
     void element() const = delete;
 
     float getAverageCharWidth() override;
@@ -49,6 +54,9 @@ private:
     LayoutUnit computeControlLogicalHeight(LayoutUnit lineHeight, LayoutUnit nonContentHeight) const override;
 
     void layoutExcludedChildren(RelayoutChildren) override;
+
+    unsigned m_cols { 0 };
+    unsigned m_rows { 0 };
 };
 
 inline RenderTextControlMultiLine* HTMLTextAreaElement::renderer() const

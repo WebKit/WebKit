@@ -162,8 +162,7 @@ void HTMLTextAreaElement::attributeChanged(const QualifiedName& name, const Atom
         unsigned rows = limitToOnlyHTMLNonNegativeNumbersGreaterThanZero(newValue, defaultRows);
         if (m_rows != rows) {
             m_rows = rows;
-            if (CheckedPtr renderer = this->renderer())
-                renderer->setNeedsLayoutAndInvalidateContentLogicalWidths();
+            invalidateRendererState();
         }
         break;
     }
@@ -171,8 +170,7 @@ void HTMLTextAreaElement::attributeChanged(const QualifiedName& name, const Atom
         unsigned cols = limitToOnlyHTMLNonNegativeNumbersGreaterThanZero(newValue, defaultCols);
         if (m_cols != cols) {
             m_cols = cols;
-            if (CheckedPtr renderer = this->renderer())
-                renderer->setNeedsLayoutAndInvalidateContentLogicalWidths();
+            invalidateRendererState();
         }
         break;
     }
@@ -186,11 +184,7 @@ void HTMLTextAreaElement::attributeChanged(const QualifiedName& name, const Atom
             wrap = NoWrap;
         else
             wrap = SoftWrap;
-        if (wrap != m_wrap) {
-            m_wrap = wrap;
-            if (CheckedPtr renderer = this->renderer())
-                renderer->setNeedsLayoutAndInvalidateContentLogicalWidths();
-        }
+        m_wrap = wrap;
         break;
     }
     case AttributeNames::maxlengthAttr:
