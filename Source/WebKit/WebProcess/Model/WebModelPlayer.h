@@ -82,7 +82,7 @@ public:
     WebCore::ModelPlayerIdentifier identifier() const final;
     bool isPlaceholder() const final;
     bool isWebModelPlayerInstance() const final { return true; }
-    void scheduleUpdateIfNeeded();
+    void frameDisplayed();
     void releaseModelResources();
 
 private:
@@ -190,11 +190,31 @@ private:
     bool simulate(float elapsedTime);
     double duration(WebCore::NodeIdentifier) const final;
 
+    enum class UpdateLoopState : uint8_t {
+        Idle,
+        Scheduled,
+        RenderingOnce,
+        RenderingContinuous,
+        AwaitingDisplay,
+    };
+
+    enum class UpdateLoopEvent : uint8_t {
+        RequestUpdate,
+        BeginUpdate,
+        RenderCompleted,
+        RenderSkipped,
+        RetryRender,
+        FrameDisplayed,
+        Stop,
+        Reset,
+    };
+
     void ensureOnMainThreadWithProtectedThis(Function<void(Ref<WebModelPlayer>)>&& task);
+    void transitionUpdateLoop(UpdateLoopEvent);
     void startUpdateLoopIfNeeded();
     void update();
     bool render();
-    void scheduleDisplayUpdate();
+    bool scheduleDisplayUpdate();
     void notifyClientDidFinishLoading();
 
     void setStageMode(WebCore::StageModeOperation) final;
@@ -288,9 +308,7 @@ private:
     bool m_portalPromotedChildrenNeedResolution { false };
 #endif
 
-    bool m_isUpdateLoopRunning { false };
-    bool m_isUpdateScheduled { false };
-    bool m_isUpdating { false };
+    UpdateLoopState m_updateLoopState { UpdateLoopState::Idle };
     bool m_needsEntityTransformNotification { false };
 
 #if HAVE(SUPPORT_HDR_DISPLAY) && ENABLE(PIXEL_FORMAT_RGBA16F)

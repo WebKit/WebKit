@@ -116,7 +116,7 @@ public:
             layer.clearContents();
 
         if (RefPtr player = m_modelPlayer)
-            player->scheduleUpdateIfNeeded();
+            player->frameDisplayed();
     }
     WebCore::GraphicsLayer::CompositingCoordinatesOrientation orientation() const final
     {
@@ -259,7 +259,7 @@ bool WebModelPlayer::ensureModelBacking(WebCore::LayoutSize size)
     m_renderTextureIndex = 0;
     m_displayTextureIndex = 0;
     m_hasRenderedFrame = false;
-    m_isUpdateLoopRunning = false;
+    transitionUpdateLoop(UpdateLoopEvent::Reset);
     RefPtr document = clientDocument();
     if (!document)
         return false;
@@ -833,39 +833,129 @@ void WebModelPlayer::setPlaybackRate(WebCore::NodeIdentifier nodeID, double newR
     completion(newRate);
 }
 
-void WebModelPlayer::startUpdateLoopIfNeeded()
+void WebModelPlayer::frameDisplayed()
 {
-    if (m_isUpdateLoopRunning)
-        return;
-    m_isUpdateLoopRunning = true;
-    scheduleUpdateIfNeeded();
+    transitionUpdateLoop(UpdateLoopEvent::FrameDisplayed);
 }
 
-void WebModelPlayer::scheduleUpdateIfNeeded()
+void WebModelPlayer::transitionUpdateLoop(UpdateLoopEvent event)
 {
-    if (!m_isUpdateLoopRunning || m_isUpdateScheduled || !m_page)
-        return;
+    auto scheduleTask = [&] {
+        if (!m_page)
+            return false;
 
-    RefPtr document = clientDocument();
-    if (!document)
-        return;
+        RefPtr document = clientDocument();
+        if (!document)
+            return false;
 
-    m_isUpdateScheduled = true;
-    protect(document->eventLoop())->queueTask(WebCore::TaskSource::ModelElement, [protectedThis = protect(*this)] {
-        protectedThis->m_isUpdateScheduled = false;
-        protectedThis->update();
-    });
+        m_updateLoopState = UpdateLoopState::Scheduled;
+        protect(document->eventLoop())->queueTask(WebCore::TaskSource::ModelElement, [protectedThis = protect(*this)] {
+            protectedThis->update();
+        });
+        return true;
+    };
+
+    switch (event) {
+    case UpdateLoopEvent::RequestUpdate:
+        switch (m_updateLoopState) {
+        case UpdateLoopState::Idle:
+            scheduleTask();
+            break;
+        case UpdateLoopState::RenderingOnce:
+            m_updateLoopState = UpdateLoopState::RenderingContinuous;
+            break;
+        case UpdateLoopState::Scheduled:
+        case UpdateLoopState::RenderingContinuous:
+        case UpdateLoopState::AwaitingDisplay:
+            break;
+        }
+        break;
+    case UpdateLoopEvent::BeginUpdate:
+        if (m_updateLoopState == UpdateLoopState::Scheduled)
+            m_updateLoopState = UpdateLoopState::RenderingOnce;
+        break;
+    case UpdateLoopEvent::RenderCompleted:
+        switch (m_updateLoopState) {
+        case UpdateLoopState::RenderingOnce:
+            m_updateLoopState = UpdateLoopState::Idle;
+            break;
+        case UpdateLoopState::RenderingContinuous:
+            m_updateLoopState = UpdateLoopState::AwaitingDisplay;
+            break;
+        case UpdateLoopState::Idle:
+        case UpdateLoopState::Scheduled:
+        case UpdateLoopState::AwaitingDisplay:
+            break;
+        }
+        break;
+    case UpdateLoopEvent::RenderSkipped:
+        switch (m_updateLoopState) {
+        case UpdateLoopState::RenderingOnce:
+            m_updateLoopState = UpdateLoopState::Idle;
+            break;
+        case UpdateLoopState::RenderingContinuous:
+            if (!scheduleTask())
+                m_updateLoopState = UpdateLoopState::Idle;
+            break;
+        case UpdateLoopState::Idle:
+        case UpdateLoopState::Scheduled:
+        case UpdateLoopState::AwaitingDisplay:
+            break;
+        }
+        break;
+    case UpdateLoopEvent::RetryRender:
+        switch (m_updateLoopState) {
+        case UpdateLoopState::RenderingOnce:
+        case UpdateLoopState::RenderingContinuous:
+            if (!scheduleTask())
+                m_updateLoopState = UpdateLoopState::Idle;
+            break;
+        case UpdateLoopState::Idle:
+        case UpdateLoopState::Scheduled:
+        case UpdateLoopState::AwaitingDisplay:
+            break;
+        }
+        break;
+    case UpdateLoopEvent::FrameDisplayed:
+        if (m_updateLoopState == UpdateLoopState::AwaitingDisplay && !scheduleTask())
+            m_updateLoopState = UpdateLoopState::Idle;
+        break;
+    case UpdateLoopEvent::Stop:
+        switch (m_updateLoopState) {
+        case UpdateLoopState::Scheduled:
+        case UpdateLoopState::AwaitingDisplay:
+            m_updateLoopState = UpdateLoopState::Idle;
+            break;
+        case UpdateLoopState::RenderingContinuous:
+            m_updateLoopState = UpdateLoopState::RenderingOnce;
+            break;
+        case UpdateLoopState::Idle:
+        case UpdateLoopState::RenderingOnce:
+            break;
+        }
+        break;
+    case UpdateLoopEvent::Reset:
+        m_updateLoopState = UpdateLoopState::Idle;
+        break;
+    }
+}
+
+void WebModelPlayer::startUpdateLoopIfNeeded()
+{
+    transitionUpdateLoop(UpdateLoopEvent::RequestUpdate);
 }
 
 void WebModelPlayer::update()
 {
-    if (m_hostedModels.isEmpty() && !hasPromotedDOMContent())
+    if (m_updateLoopState != UpdateLoopState::Scheduled)
         return;
 
-    if (!m_isUpdateLoopRunning || m_isUpdating)
-        return;
+    transitionUpdateLoop(UpdateLoopEvent::BeginUpdate);
 
-    m_isUpdating = true;
+    if (m_hostedModels.isEmpty() && !hasPromotedDOMContent()) {
+        transitionUpdateLoop(UpdateLoopEvent::Reset);
+        return;
+    }
 
     auto now = MonotonicTime::now();
     float elapsed = m_lastUpdateTime ? static_cast<float>((now - m_lastUpdateTime).seconds()) : (1.f / 60.f);
@@ -924,19 +1014,21 @@ void WebModelPlayer::update()
     }
 #endif
 
-    if (!render())
-        m_isUpdating = false;
+    bool didStartRender = render();
 
 #if ENABLE(SPATIAL_PORTAL)
     if (m_portalContentBufferFrames)
         --m_portalContentBufferFrames;
 
-    if (everyChildIsAtRest && !stageModeActive && !m_portalContentBufferFrames && !m_portalPromotedChildrenNeedResolution && !promotedChildrenAreAnimating)
-        m_isUpdateLoopRunning = false;
+    bool shouldKeepRunning = !everyChildIsAtRest || stageModeActive || m_portalContentBufferFrames || m_portalPromotedChildrenNeedResolution || promotedChildrenAreAnimating;
 #else
-    if (everyChildIsAtRest && !stageModeActive)
-        m_isUpdateLoopRunning = false;
+    bool shouldKeepRunning = !everyChildIsAtRest || stageModeActive;
 #endif
+    if (shouldKeepRunning)
+        transitionUpdateLoop(UpdateLoopEvent::RequestUpdate);
+
+    if (!didStartRender)
+        transitionUpdateLoop(UpdateLoopEvent::RenderSkipped);
 
     if (m_needsEntityTransformNotification)
         notifyEntityTransformUpdated();
@@ -985,10 +1077,12 @@ bool WebModelPlayer::render()
         ](Ref<WebModelPlayer> protectedThis) {
             if (protectedThis->m_currentModel != expectedModel)
                 return;
-            protectedThis->m_isUpdating = false;
             if (!result) {
+                protectedThis->notifyClientDidFinishLoading();
 #if ENABLE(SPATIAL_PORTAL)
                 protectedThis->retryRenderForPortalContent();
+#else
+                protectedThis->transitionUpdateLoop(UpdateLoopEvent::Reset);
 #endif
                 return;
             }
@@ -1034,7 +1128,6 @@ bool WebModelPlayer::render()
 #endif
 
             protectedThis->notifyClientDidFinishLoading();
-            protectedThis->scheduleDisplayUpdate();
 
 #if ENABLE(SPATIAL_PORTAL)
             protectedThis->setDisplayedPortalChildren(WTF::move(protectedThis->m_inFlightPortalChildren));
@@ -1043,16 +1136,22 @@ bool WebModelPlayer::render()
                     client->didUpdate(protectedThis.get());
             }
 #endif
+            protectedThis->transitionUpdateLoop(UpdateLoopEvent::RenderCompleted);
+            if (!protectedThis->scheduleDisplayUpdate())
+                protectedThis->transitionUpdateLoop(UpdateLoopEvent::FrameDisplayed);
         });
     });
 
     return true;
 }
 
-void WebModelPlayer::scheduleDisplayUpdate()
+bool WebModelPlayer::scheduleDisplayUpdate()
 {
-    if (RefPtr graphicsLayer = m_graphicsLayer)
+    if (RefPtr graphicsLayer = m_graphicsLayer) {
         graphicsLayer->setContentsNeedsDisplay();
+        return true;
+    }
+    return false;
 }
 
 void WebModelPlayer::notifyClientDidFinishLoading()
@@ -1391,16 +1490,12 @@ void WebModelPlayer::portalPromotedChildDidPaint()
 
 void WebModelPlayer::retryRenderForPortalContent()
 {
-    if (!hasPromotedDOMContent())
-        return;
-
-    if (m_portalRenderRetries++ >= portalRenderRetryLimit) {
-        m_isUpdateLoopRunning = false;
+    if (!hasPromotedDOMContent() || m_portalRenderRetries++ >= portalRenderRetryLimit) {
+        transitionUpdateLoop(UpdateLoopEvent::Reset);
         return;
     }
 
-    m_isUpdateLoopRunning = true;
-    scheduleUpdateIfNeeded();
+    transitionUpdateLoop(UpdateLoopEvent::RetryRender);
 }
 
 std::optional<WebModelPlayer::PortalLayerBacking> WebModelPlayer::portalLayerBacking(WebCore::GraphicsLayer* layer)
@@ -1812,9 +1907,7 @@ void WebModelPlayer::releaseModelResources()
     }
     m_displayBuffers.clear();
     m_environmentMapPushedToCurrentModel = false;
-    m_isUpdateLoopRunning = false;
-    m_isUpdateScheduled = false;
-    m_isUpdating = false;
+    transitionUpdateLoop(UpdateLoopEvent::Reset);
     m_displayTextureIndex = 0;
     m_hasRenderedFrame = false;
 #if ENABLE(SPATIAL_PORTAL)

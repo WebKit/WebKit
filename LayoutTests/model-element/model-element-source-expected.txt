@@ -28,4 +28,5 @@ PASS Reordering <source> children within the same <model> via moveBefore() updat
 PASS Moving a <source> from one <model> to another with moveBefore() updates currentSrc on both.
 PASS Moving a <source> from a <model> into a <video> with moveBefore() updates currentSrc on the model.
 PASS Moving a <source> from a <picture> into a <model> with moveBefore() must notify the old <picture>.
+PASS Adopting a <model> with a relative <source src> from a <template> resolves currentSrc.
 
