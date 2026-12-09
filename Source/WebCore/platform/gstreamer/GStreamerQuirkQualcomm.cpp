@@ -65,6 +65,61 @@ bool GStreamerQuirkQualcomm::isPlatformSupported() const
     return true;
 }
 
+// Returns true if the buffer holds nothing but an H.264 Access Unit Delimiter NAL in byte-stream
+// format (00 00 [00] 01 09 xx). h264parse can emit such a buffer on its own when the AUD of the
+// next access unit arrives right after the slices of the previous one. It carries no picture, so
+// qtic2vdec never completes the Codec2 work item queued for it. Every such buffer leaks one work
+// slot until the engine is stuck at its pending-work limit and each frame waits for the 2s timeout.
+static bool isAudOnlyBuffer(GstBuffer* buffer)
+{
+    // Start code (3 or 4 bytes) + NAL header + at most one payload byte.
+    static constexpr gsize maxAudSize = 6;
+    if (gst_buffer_get_size(buffer) > maxAudSize)
+        return false;
+
+    GstMappedBuffer mappedBuffer(buffer, GST_MAP_READ);
+    if (!mappedBuffer)
+        return false;
+
+    auto data = mappedBuffer.span<uint8_t>();
+    size_t offset = 0;
+    while (offset < data.size() && !data[offset])
+        offset++;
+
+    // At least two leading zeros followed by 0x01, then the NAL header (nal_unit_type == 9) and
+    // nothing else than the single AUD payload byte.
+    return offset >= 2 && offset + 1 < data.size() && data[offset] == 0x01
+        && (data[offset + 1] & 0x1f) == 9 && data.size() - (offset + 2) <= 1;
+}
+
+void GStreamerQuirkQualcomm::configureElement(GstElement* element, const OptionSet<ElementRuntimeCharacteristics>& characteristics)
+{
+    if (!characteristics.contains(WebCore::ElementRuntimeCharacteristics::IsMediaStream))
+        return;
+
+    auto* factory = gst_element_get_factory(element);
+    if (!factory) [[unlikely]]
+        return;
+
+    auto factoryName = StringView::fromLatin1(gst_plugin_feature_get_name(GST_PLUGIN_FEATURE_CAST(factory)));
+    if (factoryName != "h264parse"_s)
+        return;
+
+    GRefPtr srcPad = adoptGRef(gst_element_get_static_pad(element, "src"));
+    if (!srcPad) [[unlikely]]
+        return;
+
+    gst_pad_add_probe(srcPad.get(), GST_PAD_PROBE_TYPE_BUFFER, [](GstPad*, GstPadProbeInfo* info, gpointer) -> GstPadProbeReturn {
+        auto* buffer = GST_PAD_PROBE_INFO_BUFFER(info);
+        if (!buffer || !isAudOnlyBuffer(buffer))
+            return GST_PAD_PROBE_OK;
+
+        GST_TRACE("Dropping AUD-only buffer: %" GST_PTR_FORMAT, buffer);
+        return GST_PAD_PROBE_DROP;
+    }, nullptr, nullptr);
+    GST_DEBUG_OBJECT(element, "Installed AUD-only buffer filter on the H.264 parser src pad");
+}
+
 bool GStreamerQuirkQualcomm::isVideoCapsGLCompatible(const GRefPtr<GstCaps>& caps) const
 {
     return !gst_caps_features_contains(gst_caps_get_features(caps.get(), 0), "memory:GBM");

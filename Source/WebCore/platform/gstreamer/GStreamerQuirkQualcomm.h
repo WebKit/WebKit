@@ -30,6 +30,7 @@ class GStreamerQuirkQualcomm final : public GStreamerQuirk {
 public:
     GStreamerQuirkQualcomm();
     bool isPlatformSupported() const final;
+    void configureElement(GstElement*, const OptionSet<ElementRuntimeCharacteristics>&) final;
     const ASCIILiteral identifier() const final { return "Qualcomm"_s; }
     [[nodiscard]] GRefPtr<GstCaps> videoSinkGLCapsFormat() const final { return m_glCaps; }
     bool isVideoCapsGLCompatible(const GRefPtr<GstCaps>&) const final;
