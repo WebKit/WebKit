@@ -26,6 +26,7 @@
 #pragma once
 
 #include "GridTypeAliases.h"
+#include "LayoutIntegrationGridContent.h"
 #include "LayoutState.h"
 #include <wtf/CheckedPtr.h>
 
@@ -39,6 +40,7 @@ class RenderGrid;
 
 namespace Layout {
 class ElementBox;
+struct GridContainerBaselines;
 struct GridLayoutConstraints;
 struct UsedTrackPositions;
 }
@@ -61,12 +63,24 @@ public:
 
     std::pair<LayoutUnit, LayoutUnit> computeIntrinsicWidths();
 
+    std::optional<LayoutUnit> firstLineBaseline() const
+    {
+        ASSERT(m_hasUpdatedGridContent);
+        return m_gridContent.firstBaseline;
+    }
+    std::optional<LayoutUnit> lastLineBaseline() const
+    {
+        ASSERT(m_hasUpdatedGridContent);
+        return m_gridContent.lastBaseline;
+    }
+
     friend WTF::TextStream& operator<<(WTF::TextStream&, const GridLayout&);
 
 private:
     using GridItemBorderBoxRects = Vector<LayoutRect, 4>;
     GridItemBorderBoxRects gridItemBorderBoxRects() const;
 
+    void updateGridContent(const Layout::GridContainerBaselines&);
     void updateGridItemRenderers(const GridItemBorderBoxRects& previousGridItemRects);
     void updateFormattingContextRootRendererBeforeLayout();
     void clearGridItemGridAreas();
@@ -87,6 +101,10 @@ private:
 
     const CheckedPtr<Layout::ElementBox> m_gridBox;
     CheckedRef<Layout::LayoutState> m_layoutState;
+    GridContent m_gridContent;
+#if ASSERT_ENABLED
+    bool m_hasUpdatedGridContent { false };
+#endif
 };
 
 WTF::TextStream& operator<<(WTF::TextStream&, const GridLayout&);

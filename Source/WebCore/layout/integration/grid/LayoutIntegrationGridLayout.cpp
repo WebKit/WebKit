@@ -407,8 +407,32 @@ std::pair<LayoutUnit, LayoutUnit> GridLayout::computeIntrinsicWidths()
     return { intrinsicWidths.minimum, intrinsicWidths.maximum };
 }
 
+// The grid formatting context returns the grid container's baselines relative to its content box, while
+// RenderBox::firstLineBaseline() and lastLineBaseline() are relative to the border box.
+static std::optional<LayoutUnit> contentBoxToBorderBoxBlockOffset(std::optional<LayoutUnit> contentBoxBlockOffset, const Layout::BoxGeometry& gridBoxGeometry)
+{
+    return contentBoxBlockOffset.transform([&](LayoutUnit blockOffset) {
+        return blockOffset + gridBoxGeometry.contentBoxTop();
+    });
+}
+
+void GridLayout::updateGridContent(const Layout::GridContainerBaselines& baselines)
+{
+    auto& gridBoxGeometry = layoutState().geometryForBox(gridBox());
+    m_gridContent = {
+        contentBoxToBorderBoxBlockOffset(baselines.first, gridBoxGeometry),
+        contentBoxToBorderBoxBlockOffset(baselines.last, gridBoxGeometry)
+    };
+#if ASSERT_ENABLED
+    m_hasUpdatedGridContent = true;
+#endif
+}
+
 void GridLayout::layout()
 {
+#if ASSERT_ENABLED
+    m_hasUpdatedGridContent = false;
+#endif
     updateFormattingContextRootRendererBeforeLayout();
 
     auto gridLayoutConstraints = constraintsForGridContent(gridBox());
@@ -419,6 +443,8 @@ void GridLayout::layout()
         autoRepeatColumnsCount, autoRepeatRowsCount,
         leadingImplicitColumnsCount, leadingImplicitRowsCount,
         collapsedColumnTracks, collapsedRowTracks, baselines ] = Layout::GridFormattingContext { gridBox(), protect(layoutState()) }.layout(gridLayoutConstraints);
+
+    updateGridContent(baselines);
     updateGridItemRenderers(previousGridItemRects);
     updateGridItemGridAreas(usedTrackPositions, gridItemRects);
     updateFormattingContextRootRenderer(usedBlockContentSize, gridItemRects, autoRepeatColumnsCount, autoRepeatRowsCount, leadingImplicitColumnsCount, leadingImplicitRowsCount, collapsedColumnTracks, collapsedRowTracks);
@@ -436,6 +462,8 @@ void GridLayout::layout()
 
     BoxTreeUpdater::tearDown(protect(renderGrid));
     gridBox().setIsGridIntegrationRoot(false);
+
+    ASSERT(m_hasUpdatedGridContent);
 }
 
 void GridLayout::updateOverflow(RenderGrid& renderGrid)

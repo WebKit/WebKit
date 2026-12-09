@@ -4516,6 +4516,7 @@
 		A5DEBDA416FB908700836FE0 /* WebKitPlaybackTargetAvailabilityEvent.h in Headers */ = {isa = PBXBuildFile; fileRef = A5DEBDA016FB908700836FE0 /* WebKitPlaybackTargetAvailabilityEvent.h */; };
 		A5F36D3B18F758720054C024 /* PageDebugger.h in Headers */ = {isa = PBXBuildFile; fileRef = A5F36D3918F758720054C024 /* PageDebugger.h */; };
 		A5FA575E2E85BFE500EF058F /* LayoutIntegrationGridCoverage.h in Headers */ = {isa = PBXBuildFile; fileRef = A5FA575C2E85BFDE00EF058F /* LayoutIntegrationGridCoverage.h */; };
+		A52460E52FF48CE4003567A5 /* LayoutIntegrationGridContent.h in Headers */ = {isa = PBXBuildFile; fileRef = A52460E42FF48CE4003567A5 /* LayoutIntegrationGridContent.h */; };
 		A5FA57662E85F40D00EF058F /* GridAreaLines.h in Headers */ = {isa = PBXBuildFile; fileRef = A5FA57652E85F40600EF058F /* GridAreaLines.h */; };
 		A5FA576E2E85F8A700EF058F /* GridTypeAliases.h in Headers */ = {isa = PBXBuildFile; fileRef = A5FA576D2E85F8A400EF058F /* GridTypeAliases.h */; };
 		A5B753072FE9ECF624F0535D /* TrackPositions.h in Headers */ = {isa = PBXBuildFile; fileRef = A521FD7671FEA122B5D7DB27 /* TrackPositions.h */; };
@@ -17920,6 +17921,7 @@
 		A5F36D3918F758720054C024 /* PageDebugger.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = PageDebugger.h; sourceTree = "<group>"; };
 		A5F6E16C132ED46E008EDAE3 /* Autocapitalize.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = Autocapitalize.cpp; sourceTree = "<group>"; };
 		A5FA575C2E85BFDE00EF058F /* LayoutIntegrationGridCoverage.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = LayoutIntegrationGridCoverage.h; sourceTree = "<group>"; };
+		A52460E42FF48CE4003567A5 /* LayoutIntegrationGridContent.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = LayoutIntegrationGridContent.h; sourceTree = "<group>"; };
 		A5FA575D2E85BFDE00EF058F /* LayoutIntegrationGridCoverage.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = LayoutIntegrationGridCoverage.cpp; sourceTree = "<group>"; };
 		A5FA57652E85F40600EF058F /* GridAreaLines.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = GridAreaLines.h; sourceTree = "<group>"; };
 		A5FA576D2E85F8A400EF058F /* GridTypeAliases.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = GridTypeAliases.h; sourceTree = "<group>"; };
@@ -32688,6 +32690,7 @@
 		72BEE7CB2E79E30800026436 /* grid */ = {
 			isa = PBXGroup;
 			children = (
+				A52460E42FF48CE4003567A5 /* LayoutIntegrationGridContent.h */,
 				A5FA575D2E85BFDE00EF058F /* LayoutIntegrationGridCoverage.cpp */,
 				A5FA575C2E85BFDE00EF058F /* LayoutIntegrationGridCoverage.h */,
 				72BEE7CD2E79E3E900026436 /* LayoutIntegrationGridLayout.cpp */,
@@ -47962,6 +47965,7 @@
 				E418025523D4549B00FFB071 /* LayoutIntegrationBoxTreeUpdater.h in Headers */,
 				6FAC251F281326580045683F /* LayoutIntegrationFlexLayout.h in Headers */,
 				E43E64F72C6365EE0060F493 /* LayoutIntegrationFormattingContextLayout.h in Headers */,
+				A52460E52FF48CE4003567A5 /* LayoutIntegrationGridContent.h in Headers */,
 				A5FA575E2E85BFE500EF058F /* LayoutIntegrationGridCoverage.h in Headers */,
 				72251B5B2E8121D700CC964B /* LayoutIntegrationGridLayout.h in Headers */,
 				E451C6342394058F00993190 /* LayoutIntegrationInlineContent.h in Headers */,
