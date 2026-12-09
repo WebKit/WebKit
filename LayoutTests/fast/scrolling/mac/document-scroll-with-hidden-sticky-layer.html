@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../../resources/ui-helper.js"></script>
+<style>
+    body {
+        margin: 0;
+        height: 5000px;
+    }
+    .sticky {
+        position: sticky;
+        top: 0;
+        height: 20px;
+        background-color: green;
+        visibility: hidden;
+    }
+</style>
+<script>
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+}
+
+window.addEventListener("load", async () => {
+    if (!window.eventSender)
+        return;
+
+    // A document scroll moves the sticky layer, but skips updating its position because it has no visible content.
+    await UIHelper.startMonitoringWheelEvents();
+    eventSender.mouseMoveTo(100, 100);
+    eventSender.mouseScrollBy(0, -10);
+    await UIHelper.waitForScrollCompletion();
+
+    // Resolve an unrelated style change without a layout, which updates the layer positions after the style change.
+    const result = document.getElementById("result");
+    result.style.color = "black";
+    getComputedStyle(result).color;
+
+    result.textContent = window.scrollY > 0 ? "PASS: the document scrolled, and nothing crashed." : "FAIL: the document did not scroll.";
+    testRunner.notifyDone();
+});
+</script>
+</head>
+<body>
+<div class="sticky"></div>
+<p id="result">This test requires WebKitTestRunner.</p>
+</body>
+</html>
