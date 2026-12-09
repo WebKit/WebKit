@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<title>CSS Values: {}-wrapped random-item() key</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/css-values-5/#component-function-commas">
+<link rel="help" href="https://drafts.csswg.org/css-values-5/#funcdef-random-item">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/css/support/computed-testcommon.js"></script>
+<script src="/css/support/parsing-testcommon.js"></script>
+<div id="target"></div>
+<script>
+  // The first argument is a <declaration-value>, which is substituted and then parsed as a
+  // <random-key>, so it may be wrapped in {}.
+  test_computed_value('color', 'random-item({fixed 0.5}, rgb(1, 0, 0), rgb(0, 1, 0), rgb(0, 0, 1))', 'rgb(0, 1, 0)');
+  test_computed_value('color', 'random-item({ fixed 0.5 }, rgb(1, 0, 0), rgb(0, 1, 0), rgb(0, 0, 1))', 'rgb(0, 1, 0)');
+
+  test_invalid_value('color', 'random-item({fixed} 0.5, rgb(1, 0, 0), rgb(0, 1, 0))');
+  test_invalid_value('color', 'random-item({}, rgb(1, 0, 0), rgb(0, 1, 0))');
+</script>

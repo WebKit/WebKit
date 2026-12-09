@@ -677,7 +677,7 @@ auto SubstitutionResolver::substituteAttrArgumentGrammar(CSSParserTokenRange ran
     auto start = range;
     while (!range.atEnd() && range.peek().type() != CommaToken)
         range.consumeComponentValue();
-    auto firstArgRange = start.rangeUntil(range);
+    auto firstArgRange = unwrapArgumentBraces(start.rangeUntil(range));
 
     std::optional<CSSParserTokenRange> fallbackRange;
     if (CSSPropertyParserHelpers::consumeCommaIncludingWhitespace(range))
@@ -700,12 +700,28 @@ bool SubstitutionResolver::substituteAttrFunction(CSSParserTokenRange argumentsR
         return false;
 
     // attr() = attr( <attr-name> <attr-type>? , <declaration-value>?)
+    // A {}-wrapped first argument may have whitespace inside its braces.
     auto range = CSSParserTokenRange { attrArgs->firstArg };
+    range.consumeWhitespace();
+    range.trimTrailingWhitespace();
+
+    // https://drafts.csswg.org/css-values-5/#replace-an-attr-function
+    // A first argument that does not parse as <attr-name> <attr-type>? jumps to the FAILURE step, which
+    // substitutes the fallback. Without one, the result stays guaranteed-invalid.
+    auto substituteFallbackForInvalidFirstArg = [&] -> bool {
+        if (!attrArgs->fallbackRange)
+            return false;
+        auto fallbackTokens = substituteTokenRange(*attrArgs->fallbackRange, context);
+        if (!fallbackTokens)
+            return false;
+        tokens.appendVector(*fallbackTokens);
+        return true;
+    };
 
     // Consume <attr-name> = <wq-name> = [ <ident> | * ]? '|' <ident>  or  <ident>
     auto parsedName = consumeQualifiedName(range);
     if (!parsedName)
-        return false;
+        return substituteFallbackForInvalidFirstArg();
     range.consumeWhitespace();
 
     CheckedPtr element = m_styleBuilder.state().element();
@@ -768,11 +784,11 @@ bool SubstitutionResolver::substituteAttrFunction(CSSParserTokenRange argumentsR
     if (!range.atEnd()) {
         parsedAttrType = consumeAttrType();
         if (!parsedAttrType)
-            return false;
+            return substituteFallbackForInvalidFirstArg();
     }
 
     if (!range.atEnd())
-        return false;
+        return substituteFallbackForInvalidFirstArg();
 
     protect(m_styleBuilder.state().style())->setHasAttrContent();
 
@@ -986,7 +1002,7 @@ auto SubstitutionResolver::substituteRandomItemArgumentGrammar(CSSParserTokenRan
     auto randomKeyStart = range;
     while (!range.atEnd() && range.peek().type() != CommaToken)
         range.consumeComponentValue();
-    auto randomKeyRange = randomKeyStart.rangeUntil(range);
+    auto randomKeyRange = unwrapArgumentBraces(randomKeyStart.rangeUntil(range));
 
     if (!CSSPropertyParserHelpers::consumeCommaIncludingWhitespace(range))
         return { };
@@ -1193,7 +1209,7 @@ auto SubstitutionResolver::substituteIfArgumentGrammar(CSSParserTokenRange range
         if (!range.atEnd())
             range.consumeIncludingWhitespace(); // semicolon
 
-        auto substitutedCondition = substituteTokenRange(conditionRange, context);
+        auto substitutedCondition = substituteTokenRange(unwrapArgumentBraces(conditionRange), context);
         if (!substitutedCondition)
             continue;
 
@@ -1237,7 +1253,7 @@ bool SubstitutionResolver::substituteIfFunction(CSSParserTokenRange argumentsRan
 
         // Substitute the value part and return.
         auto startIndex = tokens.size();
-        auto substitutedValue = substituteTokenRange(branch.valueRange, context);
+        auto substitutedValue = substituteTokenRange(unwrapArgumentBraces(branch.valueRange), context);
         if (!substitutedValue)
             return false;
 
