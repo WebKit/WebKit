@@ -27,7 +27,6 @@
 
 #if !PLATFORM(IOS_FAMILY_SIMULATOR) && ENABLE(FULLSCREEN_API)
 
-#import "Helpers/DeprecatedGlobalValues.h"
 #import "Helpers/PlatformUtilities.h"
 #import "Helpers/Test.h"
 #import "Helpers/cocoa/HTTPServer.h"
@@ -45,16 +44,21 @@ static bool pipDidEnterFullscreen;
 static bool pipDidExitFullscreen;
 
 @interface ExitFullscreenOnEnterPiPUIDelegate : NSObject <WKUIDelegate, _WKFullscreenDelegate>
+- (BOOL)waitForDidEnterPiP;
+- (BOOL)waitForDidExitPiP;
 @end
 
-@implementation ExitFullscreenOnEnterPiPUIDelegate
+@implementation ExitFullscreenOnEnterPiPUIDelegate {
+    bool _didEnterPiP;
+    bool _didExitPiP;
+}
 
 - (void)_webView:(WKWebView *)webView hasVideoInPictureInPictureDidChange:(BOOL)value
 {
     if (value)
-        didEnterPiP = true;
+        _didEnterPiP = true;
     else
-        didExitPiP = true;
+        _didExitPiP = true;
 }
 
 - (void)_webViewDidEnterFullscreen:(WKWebView *)webView
@@ -65,6 +69,20 @@ static bool pipDidExitFullscreen;
 - (void)_webViewDidExitFullscreen:(WKWebView *)webView
 {
     pipDidExitFullscreen = true;
+}
+
+- (BOOL)waitForDidEnterPiP
+{
+    bool result = TestWebKitAPI::Util::runFor(&_didEnterPiP, 10_s);
+    _didEnterPiP = false;
+    return result;
+}
+
+- (BOOL)waitForDidExitPiP
+{
+    bool result = TestWebKitAPI::Util::runFor(&_didExitPiP, 10_s);
+    _didExitPiP = false;
+    return result;
 }
 @end
 
@@ -87,16 +105,15 @@ TEST(ExitFullscreenOnEnterPiP, VideoFullscreen)
     TestWebKitAPI::Util::run(&pipDidEnterFullscreen);
     ASSERT_TRUE(pipDidEnterFullscreen);
 
-    didEnterPiP = false;
     pipDidExitFullscreen = false;
     [webView evaluateJavaScript:@"document.getElementById('enter-pip').click()" completionHandler: nil];
-    TestWebKitAPI::Util::run(&didEnterPiP);
+    ASSERT_TRUE([handler waitForDidEnterPiP]);
     TestWebKitAPI::Util::run(&pipDidExitFullscreen);
 
     sleep(1_s); // Wait for PIPAgent to launch, or it won't call -pipDidClose: callback.
 
     [webView evaluateJavaScript:@"document.getElementById('exit-pip').click()" completionHandler: nil];
-    TestWebKitAPI::Util::run(&didExitPiP);
+    ASSERT_TRUE([handler waitForDidExitPiP]);
 }
 
 TEST(ExitFullscreenOnEnterPiP, ElementFullscreen)
@@ -131,16 +148,15 @@ TEST(ExitFullscreenOnEnterPiP, ElementFullscreen)
     [webView evaluateJavaScript:@"document.getElementById('play').click()" completionHandler:nil];
     ASSERT_TRUE(TestWebKitAPI::Util::runFor(&didBeginPlaying, 10_s));
 
-    didEnterPiP = false;
     pipDidExitFullscreen = false;
     [webView evaluateJavaScript:@"document.getElementById('enter-pip').click()" completionHandler: nil];
-    ASSERT_TRUE(TestWebKitAPI::Util::runFor(&didEnterPiP, 10_s));
+    ASSERT_TRUE([handler waitForDidEnterPiP]);
     ASSERT_TRUE(TestWebKitAPI::Util::runFor(&pipDidExitFullscreen, 10_s));
 
     sleep(1_s); // Wait for PIPAgent to launch, or it won't call -pipDidClose: callback.
 
     [webView evaluateJavaScript:@"document.getElementById('exit-pip').click()" completionHandler: nil];
-    ASSERT_TRUE(TestWebKitAPI::Util::runFor(&didExitPiP, 10_s));
+    ASSERT_TRUE([handler waitForDidExitPiP]);
 
 }
 
@@ -168,9 +184,8 @@ TEST(ExitFullscreenOnEnterPiP, InitialRectInSiteIsolatedIframe)
     RetainPtr childFrame = [webView firstChildFrame];
     [webView objectByCallingAsyncFunction:@"let video = document.querySelector('video'); if (video.readyState < HTMLMediaElement.HAVE_METADATA) await new Promise(resolve => video.addEventListener('loadedmetadata', resolve, { once: true }));" withArguments:@{ } inFrame:childFrame.get() inContentWorld:WKContentWorld.pageWorld];
 
-    didEnterPiP = false;
     [webView objectByEvaluatingJavaScriptWithUserGesture:@"document.querySelector('video').webkitSetPresentationMode('picture-in-picture')" inFrame:childFrame.get()];
-    ASSERT_TRUE(TestWebKitAPI::Util::runFor(&didEnterPiP, 10_s));
+    ASSERT_TRUE([handler waitForDidEnterPiP]);
 
     // The rect sent to the UI process must be in main frame coordinates, not the iframe's.
     CGRect initialRect = [webView _lastVideoPresentationSetupRectForTesting];
@@ -181,9 +196,8 @@ TEST(ExitFullscreenOnEnterPiP, InitialRectInSiteIsolatedIframe)
 
     sleep(1_s); // Wait for PIPAgent to launch, or it won't call -pipDidClose: callback.
 
-    didExitPiP = false;
     [webView objectByEvaluatingJavaScriptWithUserGesture:@"document.querySelector('video').webkitSetPresentationMode('inline')" inFrame:childFrame.get()];
-    ASSERT_TRUE(TestWebKitAPI::Util::runFor(&didExitPiP, 10_s));
+    ASSERT_TRUE([handler waitForDidExitPiP]);
 }
 
 } // namespace TestWebKitAPI
