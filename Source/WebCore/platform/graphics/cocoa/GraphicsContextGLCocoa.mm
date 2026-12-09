@@ -542,13 +542,17 @@ IOSurfacePbuffer GraphicsContextGLCocoa::createPbuffer(std::unique_ptr<IOSurface
     return IOSurfacePbuffer { WTF::move(surface), pbuffer };
 }
 
+void GraphicsContextGLCocoa::releaseDrawingBuffer()
+{
+    if (auto& buffer = drawingBuffer())
+        EGL_ReleaseTexImage(m_displayObj, buffer.pbuffer(), EGL_BACK_BUFFER);
+}
+
+// The caller releases the drawing buffer first.
 bool GraphicsContextGLCocoa::bindNextDrawingBuffer()
 {
     ASSERT(!getInternalFramebufferSize().isEmpty());
     updateSpareDrawingBuffers();
-    if (auto& buffer = drawingBuffer())
-        EGL_ReleaseTexImage(m_displayObj, buffer.pbuffer(), EGL_BACK_BUFFER);
-
     m_currentDrawingBufferIndex++;
     auto& buffer = drawingBuffer();
 
@@ -579,8 +583,7 @@ bool GraphicsContextGLCocoa::bindNextDrawingBuffer()
 void GraphicsContextGLCocoa::freeDrawingBuffers()
 {
     // Note: due to a ANGLE bug in ReleaseTexImage, the current context should be the context owning the pbuffer and the texture.
-    if (auto& buffer = drawingBuffer())
-        EGL_ReleaseTexImage(m_displayObj, buffer.pbuffer(), EGL_BACK_BUFFER);
+    releaseDrawingBuffer();
     for (auto& buffer : m_drawingBuffers) {
         if (buffer) {
             EGL_DestroySurface(m_displayObj, buffer.pbuffer());
@@ -897,9 +900,13 @@ void GraphicsContextGLCocoa::prepareForDisplayWithFinishedSignal(Function<void()
         return;
     }
     prepareTexture();
-    // The fence inserted by this is scheduled by the waitUntilWorkScheduled() after bindNextDrawingBuffer().
+    // The release records the work that completes the contents of the drawing buffer, such as the
+    // robust resource initialization of contents invalidated after the last draw. The reader waits
+    // for the fence, so the release comes before it.
+    releaseDrawingBuffer();
     insertFinishedSignalOrInvoke(WTF::move(finishedSignal));
     bool success = bindNextDrawingBuffer();
+    // Schedules the drawing, the release and the fence.
     waitUntilWorkScheduled();
     if (!success)
         forceContextLost();
