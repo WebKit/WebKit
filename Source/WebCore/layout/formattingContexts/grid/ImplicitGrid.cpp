@@ -75,11 +75,6 @@ static GridDimensions calculateInitialImplicitGridDimensions(const UnplacedGridI
     for (auto& item : unplacedGridItems | std::views::filter(isDefiniteAutoFlowPositioned))
         updateGridBounds(item);
 
-    // The implicit grid always starts with at least one auto-flow track. Grid coverage guarantees at least one
-    // in-flow grid item, and every item occupies at least one auto-flow track, so placement would end up
-    // creating this track regardless.
-    maximumAutoFlowIndex = std::max<size_t>(maximumAutoFlowIndex, 1);
-
     return {
         maximumNonAutoFlowIndex,
         maximumAutoFlowIndex
