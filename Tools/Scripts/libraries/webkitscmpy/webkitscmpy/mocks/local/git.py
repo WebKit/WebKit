@@ -687,6 +687,14 @@ nothing to commit, working tree clean
                 cwd=self.path,
                 generator=lambda *args, **kwargs: self.rebase(args[3], args[4], args[5]),
             ), mocks.Subprocess.Route(
+                self.executable, 'rebase', '--ignore-date', '--onto', re.compile(r'.+'), re.compile(r'.+'), re.compile(r'.+'),
+                cwd=self.path,
+                generator=lambda *args, **kwargs: self.rebase(args[4], args[5], args[6]),
+            ), mocks.Subprocess.Route(
+                self.executable, '-c', 'commit.gpgsign=false', 'rebase', '--ignore-date', '--onto', re.compile(r'.+'), re.compile(r'.+'), re.compile(r'.+'),
+                cwd=self.path,
+                generator=lambda *args, **kwargs: self.rebase(args[6], args[7], args[8]),
+            ), mocks.Subprocess.Route(
                 self.executable, 'branch', '-f', re.compile(r'.+'), re.compile(r'.+'),
                 cwd=self.path,
                 generator=lambda *args, **kwargs: self.move_branch(args[3], args[4]),
