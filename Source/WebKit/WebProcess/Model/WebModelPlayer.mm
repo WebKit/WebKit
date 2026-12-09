@@ -1961,6 +1961,10 @@ void WebModelPlayer::pushEnvironmentMapToModel()
         currentModel->setEnvironmentMap(convert(environmentMap));
         success = true;
     }
+#if ENABLE(SPATIAL_PORTAL)
+    else
+        currentModel->setDefaultEnvironmentMap();
+#endif
     m_environmentMapPushedToCurrentModel = true;
     startUpdateLoopIfNeeded();
 

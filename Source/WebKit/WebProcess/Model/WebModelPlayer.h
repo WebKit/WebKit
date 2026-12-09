@@ -203,7 +203,6 @@ private:
         RequestUpdate,
         BeginUpdate,
         RenderCompleted,
-        RenderSkipped,
         RetryRender,
         FrameDisplayed,
         Stop,
@@ -211,7 +210,7 @@ private:
     };
 
     void ensureOnMainThreadWithProtectedThis(Function<void(Ref<WebModelPlayer>)>&& task);
-    void transitionUpdateLoop(UpdateLoopEvent);
+    bool transitionUpdateLoop(UpdateLoopEvent);
     void startUpdateLoopIfNeeded();
     void update();
     bool render();

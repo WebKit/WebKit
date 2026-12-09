@@ -835,7 +835,13 @@ extension WKBridgeReceiver {
     @nonobjc
     fileprivate let lightingArguments: LowLevelArgumentTable
     @nonobjc
-    fileprivate var lightingArgumentBuffer: LowLevelArgumentTable?
+    fileprivate var currentDiffuseTexture: LowLevelTextureResource?
+    @nonobjc
+    fileprivate var currentSpecularTexture: LowLevelTextureResource?
+    @nonobjc
+    fileprivate var cachedEnvironmentMaps: [(key: String, diffuse: LowLevelTextureResource, specular: LowLevelTextureResource)] = []
+    @nonobjc
+    fileprivate var lastRenderCommandBuffer: (any MTLCommandBuffer)?
 
     @nonobjc
     fileprivate final var renderTarget: LowLevelRenderTarget.Descriptor {
@@ -1121,6 +1127,7 @@ extension WKBridgeReceiver {
                 depthSeedMeshInstances: depthSeedMeshInstances,
                 selectedPortalQuads: selectedQuadIndices
             )
+            lastRenderCommandBuffer = commandBuffer
         } catch {
             logError("failed to render \(error)")
         }
@@ -1587,14 +1594,38 @@ extension WKBridgeReceiver {
     func setPlaying(_ play: Bool) {
     }
 
+    @nonobjc
+    private final func applyLightingTextures(
+        diffuse: LowLevelTextureResource,
+        specular: LowLevelTextureResource,
+        waitForLastRender: Bool
+    ) throws {
+        if waitForLastRender {
+            lastRenderCommandBuffer?.waitUntilCompleted()
+            lastRenderCommandBuffer = nil
+        }
+        currentDiffuseTexture = diffuse
+        currentSpecularTexture = specular
+        try lightingArguments.setTexture(diffuse, at: 0)
+        try lightingArguments.setTexture(specular, at: 1)
+    }
+
     func setEnvironmentMap(_ textureData: WKBridgeUpdateTexture) {
         do {
+            let cacheKey = textureData.hashString
+            if !cacheKey.isEmpty, let index = cachedEnvironmentMaps.firstIndex(where: { $0.key == cacheKey }) {
+                let cached = cachedEnvironmentMaps.remove(at: index)
+                cachedEnvironmentMaps.append(cached)
+                try applyLightingTextures(diffuse: cached.diffuse, specular: cached.specular, waitForLastRender: true)
+                return
+            }
+
             let imageAsset = textureData.imageAsset
             guard
                 let (mtlTextureEquirectangular, _) = makeMTLTextureFromImageAsset(
                     imageAsset,
                     device: device,
-                    generateMips: true,
+                    generateMips: false,
                     memoryOwner: self.memoryOwner,
                     layout: textureData.layout
                 )
@@ -1647,10 +1678,22 @@ extension WKBridgeReceiver {
                 into: specularMTLTexture
             )
 
-            try self.lightingArguments.setTexture(diffuseTexture, at: 0)
-            try self.lightingArguments.setTexture(specularTexture, at: 1)
-
+            // Wait for GPU IBL generation (which is queued after any in-flight render on
+            // commandQueue) before mutating shared lightingArguments so in-flight frames
+            // never sample unpopulated black IBL textures.
             commandBuffer.commit()
+            commandBuffer.waitUntilCompleted()
+            lastRenderCommandBuffer = nil
+
+            try applyLightingTextures(diffuse: diffuseTexture, specular: specularTexture, waitForLastRender: false)
+
+            if !cacheKey.isEmpty {
+                let maxCachedEnvironmentMaps = 4
+                if cachedEnvironmentMaps.count >= maxCachedEnvironmentMaps {
+                    cachedEnvironmentMaps.removeFirst()
+                }
+                cachedEnvironmentMaps.append((key: cacheKey, diffuse: diffuseTexture, specular: specularTexture))
+            }
         } catch {
             fatalError("Could not set the environment map: \(error)")
         }
@@ -1658,8 +1701,7 @@ extension WKBridgeReceiver {
 
     func setDefaultEnvironmentMap() {
         do {
-            try lightingArguments.setTexture(defaultDiffuseTexture, at: 0)
-            try lightingArguments.setTexture(defaultSpecularTexture, at: 1)
+            try applyLightingTextures(diffuse: defaultDiffuseTexture, specular: defaultSpecularTexture, waitForLastRender: true)
         } catch {
             logError("Could not restore the default environment map: \(error.localizedDescription)")
         }
@@ -1672,8 +1714,7 @@ extension WKBridgeReceiver {
         }
 
         do {
-            try lightingArguments.setTexture(emptyEnvironmentTexture, at: 0)
-            try lightingArguments.setTexture(emptyEnvironmentTexture, at: 1)
+            try applyLightingTextures(diffuse: emptyEnvironmentTexture, specular: emptyEnvironmentTexture, waitForLastRender: true)
         } catch {
             logError("Could not remove the environment map: \(error.localizedDescription)")
         }
