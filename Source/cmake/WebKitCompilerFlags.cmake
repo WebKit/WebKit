@@ -195,14 +195,11 @@ if (COMPILER_IS_GCC_OR_CLANG)
     # Define behavior that C and C++ leave undefined: signed overflow wraps, loops without side
     # effects may run forever, a bool byte reads as its low bit, and out-of-range float-to-int
     # conversions saturate.
-    # Older clang rejects -fno-strict-bool=, but its plain -fno-strict-bool already truncates.
+    WEBKIT_PREPEND_GLOBAL_COMPILER_FLAGS(-fwrapv -fno-finite-loops -fno-strict-float-cast-overflow)
     check_cxx_compiler_flag(-fno-strict-bool=truncate CXX_COMPILER_SUPPORTS_NO_STRICT_BOOL_TRUNCATE)
     if (CXX_COMPILER_SUPPORTS_NO_STRICT_BOOL_TRUNCATE)
-        set(_no_strict_bool_flag -fno-strict-bool=truncate)
-    else ()
-        set(_no_strict_bool_flag -fno-strict-bool)
+        WEBKIT_PREPEND_GLOBAL_COMPILER_FLAGS(-fno-strict-bool=truncate)
     endif ()
-    WEBKIT_APPEND_GLOBAL_COMPILER_FLAGS(-fwrapv -fno-finite-loops ${_no_strict_bool_flag} -fno-strict-float-cast-overflow)
 
     # clang-cl.exe impersonates cl.exe so some clang arguments like -fno-rtti are
     # represented using cl.exe's options and should not be passed as flags, so
