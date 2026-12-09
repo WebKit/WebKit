@@ -86,7 +86,6 @@ selectors = [
     { name = "transferVideoViewTo:", class = "?" },
 ]
 symbols = [
-    "CGIOSurfaceContextInvalidateSurface",
     "CGPathAddContinuousRoundedRect",
 ]
 
@@ -175,14 +174,11 @@ selectors = [
     { name = "safeRequestForRequest:", class = "?" },
     { name = "setAllowsHitTesting:", class = "?" },
     { name = "setAttribute:forKey:error:", class = "?" },
-    { name = "setContentsOpaque:", class = "?" },
     { name = "setDetectMultipleUtterances:", class = "?" },
     { name = "setHeaderLevel:", class = "?" },
     { name = "setNeedsLayoutOnGeometryChange:", class = "?" },
     { name = "setRegisteredStyleOverrides:reply:", class = "?" },
-    { name = "setSortsSublayers:", class = "?" },
     { name = "setThumbstickUserIntentHandler:", class = "?" },
-    { name = "setUsesWebKitBehavior:", class = "?" },
     { name = "setVideoView:", class = "?" },
     { name = "sharedAVSystemController", class = "?" },
     { name = "sharedTextEffectsWindowForWindowScene:", class = "?" },
@@ -200,7 +196,6 @@ symbols = [
     "AudioComponentApplyServerRegistrations",
     "AudioComponentFetchServerRegistrations",
     "AudioDeviceDuck",
-    "CAIOSurfaceCreate",
     "CGColorSpaceCopyICCProfileDescription",
     "CGContextCreateWithDelegate",
     "CGContextDelegateCreate",
@@ -215,7 +210,6 @@ symbols = [
     "CGContextGetType",
     "CGContextSetBaseCTM",
     "CGContextSetFontAntialiasingStyle",
-    "CGContextSetOwnerIdentity",
     "CGContextSetShouldAntialiasFonts",
     "CGContextSetStyle",
     "CGGStateGetAlpha",
@@ -226,7 +220,6 @@ symbols = [
     "CGGStateGetStrokeColor",
     "CGGStateGetStyle",
     "CGGradientCreateWithColorComponentsAndOptions",
-    "CGIOSurfaceContextCreateWithOptions",
     "CGIOSurfaceContextCreateImage",
     "CGIOSurfaceContextCreateImageReference",
     "CGIOSurfaceContextGetColorSpace",

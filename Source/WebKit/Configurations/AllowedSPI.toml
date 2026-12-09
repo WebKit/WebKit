@@ -1220,3 +1220,24 @@ symbols = [
     "MGGetFloat32Answer",
     "MGGetSInt32Answer",
 ]
+
+# Use of CoreGraphics and CoreAnimation for WebKit's rendering and compositing.
+# Other browser engines can provide their own renderer and compositor
+# implementations.
+[[not-web-essential]]
+request = "rdar://194647690"
+selectors = [
+    { name = "contentsDirtyRect", class = "CALayer" },
+    { name = "setContentsDirtyRect:", class = "CALayer" },
+    { name = "setContentsOpaque:", class = "CALayer" },
+    { name = "setSortsSublayers:", class = "CALayer" },
+    { name = "setUsesWebKitBehavior:", class = "CALayer" },
+]
+
+# Used to purge Metal resources at a time of our choosing. Not essential for
+# browser engines to have reasonable memory usage in their rendering extension.
+[[not-web-essential]]
+request = "rdar://194647690"
+selectors = [
+    { name = "_purgeDevice", class = "_MTLDevice" },
+]

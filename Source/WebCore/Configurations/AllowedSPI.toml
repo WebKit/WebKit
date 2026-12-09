@@ -949,3 +949,20 @@ symbols = [
     "MGGetFloat32Answer",
     "MGGetSInt32Answer",
 ]
+
+# Use of CoreGraphics and CoreAnimation for WebKit's rendering and compositing.
+# Other browser engines can provide their own renderer and compositor
+# implementations.
+[[not-web-essential]]
+request = "rdar://194647690"
+selectors = [
+    { name = "setContentsOpaque:", class = "CALayer" },
+    { name = "setSortsSublayers:", class = "CALayer" },
+    { name = "setUsesWebKitBehavior:", class = "CALayer" },
+]
+symbols = [
+    "CAIOSurfaceCreate",
+    "CGContextSetOwnerIdentity",
+    "CGIOSurfaceContextCreateWithOptions",
+    "CGIOSurfaceContextInvalidateSurface",
+]

@@ -185,7 +185,6 @@ selectors = [
     { name = "_legacy_sizeWithFont:minFontSize:actualFontSize:forWidth:lineBreakMode:", class = "?" },
     { name = "_lp_simplifiedDisplayString", class = "?" },
     { name = "_privateLocalContext", class = "?" },
-    { name = "_purgeDevice", class = "?" },
     { name = "_sceneIdentifier", class = "?" },
     { name = "_setAllowableSeparation:", class = "?" },
     { name = "_setAllowsDownscaling:", class = "?" },
@@ -248,7 +247,6 @@ selectors = [
     { name = "cancelAuthorization", class = "?" },
     { name = "cancelRequestID:", class = "?" },
     { name = "checkString:range:types:languages:options:", class = "?" },
-    { name = "contentsDirtyRect", class = "?" },
     { name = "contextId", class = "?" },
     { name = "createBagForSubProfile", class = "AMSUIEngagementTask" },
     { name = "createIdentityFromEndpoint:error:", class = "?" },
@@ -343,7 +341,6 @@ selectors = [
     { name = "setAppearanceActions:", class = "?" },
     { name = "setAttributionContext:", class = "?" },
     { name = "setChecked:", class = "?" },
-    { name = "setContentsDirtyRect:", class = "?" },
     { name = "setContextAfter:", class = "?" },
     { name = "setContextAfterSelection:", class = "?" },
     { name = "setContextBefore:", class = "?" },
@@ -415,9 +412,6 @@ selectors = [
     { name = "addCommitHandler:forPhase:", class = "?" },
     { name = "bundleProxyWithAuditToken:error:", class = "?" },
     { name = "initWithText:selectedRange:", class = "?" },
-    { name = "setContentsOpaque:", class = "?" },
-    { name = "setSortsSublayers:", class = "?" },
-    { name = "setUsesWebKitBehavior:", class = "?" },
     { name = "sharedTextEffectsWindowForWindowScene:", class = "?" },
     ]
 symbols = [
