@@ -1,0 +1,5 @@
+
+PASS hidePopover() does not hide a popover moved and re-shown by its own beforetoggle
+PASS hidePopover() does not hide a popover moved and re-shown by its child's beforetoggle
+FAIL A popover moved and re-shown in another document closes on Escape there assert_false: expected false got true
+

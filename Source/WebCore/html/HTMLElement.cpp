@@ -1160,7 +1160,8 @@ static ExceptionOr<bool> checkPopoverValidity(HTMLElement& element, PopoverVisib
     if (auto* dialog = dynamicDowncast<HTMLDialogElement>(element); dialog && dialog->isModal())
         return Exception { ExceptionCode::InvalidStateError, "Element is a modal <dialog> element"_s };
 
-    if (!protect(element.document())->isFullyActive())
+    // Hiding must still work after the document is deactivated; only showing is rejected.
+    if (expectedState == PopoverVisibilityState::Hidden && !protect(element.document())->isFullyActive())
         return Exception { ExceptionCode::InvalidStateError, "Invalid for popovers within documents that are not fully active"_s };
 
 #if ENABLE(FULLSCREEN_API)
@@ -1367,7 +1368,7 @@ ExceptionOr<void> HTMLElement::hidePopoverInternal(FocusPreviousElement focusPre
     if (popoverState() == PopoverState::Auto && !popoverData()->showingAsHint()) {
         document->hideAutoPopoversUntil(this, focusPreviousElement, fireEvents);
 
-        check = checkPopoverValidity(*this, PopoverVisibilityState::Showing);
+        check = checkPopoverValidity(*this, PopoverVisibilityState::Showing, document.ptr());
         if (check.hasException())
             return check.releaseException();
         if (!check.returnValue())
@@ -1403,7 +1404,7 @@ ExceptionOr<void> HTMLElement::hidePopoverInternal(FocusPreviousElement focusPre
             Event::IsCancelable::No));
     }
 
-    check = checkPopoverValidity(*this, PopoverVisibilityState::Showing);
+    check = checkPopoverValidity(*this, PopoverVisibilityState::Showing, document.ptr());
     if (check.hasException())
         return check.releaseException();
     if (!check.returnValue())
