@@ -669,7 +669,7 @@ class WebsiteDataStore;
 class MediaPermissionPromptForTesting;
 #endif
 
-#if PLATFORM(IOS_FAMILY) && ENABLE(MODEL_PROCESS)
+#if PLATFORM(IOS_FAMILY) && ENABLE(MODEL_CONTEXT)
 class PortalPresentationManagerProxy;
 #endif
 
@@ -3331,7 +3331,7 @@ public:
     void setPresentingApplicationAuditToken(const audit_token_t&);
 #endif
 
-#if PLATFORM(IOS_FAMILY) && ENABLE(MODEL_PROCESS)
+#if PLATFORM(IOS_FAMILY) && ENABLE(MODEL_CONTEXT)
     RefPtr<PortalPresentationManagerProxy> portalPresentationManagerProxy() const;
 #if ENABLE(SPATIAL_PORTAL)
     void setPortalInteractionRegionContexts(WebCore::PlatformLayerIdentifier, const Vector<std::pair<WebCore::NodeIdentifier, LayerHostingContextID>>&);

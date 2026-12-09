@@ -362,7 +362,7 @@ Ref<PlatformCALayer> GraphicsLayerCA::createPlatformCALayer(PlatformLayer* platf
     return PlatformCALayerCocoa::create(platformLayer, owner);
 }
 
-#if ENABLE(MODEL_CONTEXT) && !ENABLE(GPU_PROCESS_MODEL)
+#if ENABLE(MODEL_CONTEXT)
 Ref<PlatformCALayer> GraphicsLayerCA::createPlatformCALayer(Ref<ModelContext>, PlatformCALayerClient* owner)
 {
     ASSERT_NOT_REACHED_WITH_MESSAGE("GraphicsLayerCARemote::createPlatformCALayer should always be called instead of this, but this symbol is needed to compile WebKitLegacy.");
@@ -1536,7 +1536,8 @@ void GraphicsLayerCA::setContentsToModel(RefPtr<Model>&& model, ModelInteraction
 
 std::optional<PlatformLayerIdentifier> GraphicsLayerCA::contentsLayerIDForModel() const
 {
-    return m_contentsLayerPurpose == ContentsLayerPurpose::Model ? std::optional { m_contentsLayer->layerID() } : std::nullopt;
+    bool isModelContents = m_contentsLayerPurpose == ContentsLayerPurpose::Model || m_contentsLayerPurpose == ContentsLayerPurpose::HostedModel;
+    return isModelContents && m_contentsLayer ? std::optional { m_contentsLayer->layerID() } : std::nullopt;
 }
 
 #endif
@@ -1591,15 +1592,38 @@ void GraphicsLayerCA::setContentsToPlatformLayerHost(LayerHostingContextIdentifi
     noteLayerPropertyChanged(ContentsPlatformLayerChanged);
 }
 
-#if ENABLE(MODEL_CONTEXT) && !ENABLE(GPU_PROCESS_MODEL)
+static void configureLayerForDelegatedDisplay(PlatformCALayer& contentsLayer, GraphicsLayerContentsDisplayDelegate& delegate)
+{
+    contentsLayer.setBackingStoreAttached(true);
+    contentsLayer.setAcceleratesDrawing(true);
+#if HAVE(SUPPORT_HDR_DISPLAY)
+    contentsLayer.setTonemappingEnabled(true);
+#endif
+    delegate.prepareToDelegateDisplay(contentsLayer);
+}
+
+#if ENABLE(MODEL_CONTEXT)
+static bool canReuseModelContentsLayer(const PlatformCALayer& contentsLayer, const ModelContext& modelContext)
+{
+    // The UI process reads the ModelContext only when it creates the layer, so any change other than size and origin
+    // needs a new layer. Size and origin do not, since the UI process sizes the view from the layer geometry.
+    RefPtr currentModelContext = contentsLayer.modelContext();
+    return currentModelContext
+        && currentModelContext->modelLayerIdentifier() == modelContext.modelLayerIdentifier()
+        && currentModelContext->modelContentsLayerHostingContextIdentifier() == modelContext.modelContentsLayerHostingContextIdentifier()
+        && currentModelContext->disablePortal() == modelContext.disablePortal()
+        && currentModelContext->backgroundColor() == modelContext.backgroundColor();
+}
+
 void GraphicsLayerCA::setContentsToModelContext(Ref<ModelContext> modelContext, ContentsLayerPurpose purpose)
 {
-    if (m_contentsLayer && m_contentsLayer->hostingContextIdentifier() == modelContext->modelContentsLayerHostingContextIdentifier())
+    if (RefPtr contentsLayer = m_contentsLayer; contentsLayer && canReuseModelContentsLayer(*contentsLayer, modelContext))
         return;
 
     m_contentsLayer = createPlatformCALayer(modelContext, this);
     m_contentsLayerPurpose = purpose;
-    m_contentsDisplayDelegate = nullptr;
+    if (RefPtr contentsDisplayDelegate = m_contentsDisplayDelegate)
+        configureLayerForDelegatedDisplay(Ref { *m_contentsLayer }, *contentsDisplayDelegate);
     noteSublayersChanged();
     noteLayerPropertyChanged(ContentsPlatformLayerChanged);
 #if ENABLE(SPATIAL_PORTAL) && ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
@@ -1661,12 +1685,7 @@ void GraphicsLayerCA::setContentsDisplayDelegate(RefPtr<GraphicsLayerContentsDis
         m_contentsLayerPurpose = purpose;
         // Currently delegated display is only useful when delegatee calls setContents, so set the
         // backing store settings accordingly.
-        contentsLayer->setBackingStoreAttached(true);
-        contentsLayer->setAcceleratesDrawing(true);
-#if HAVE(SUPPORT_HDR_DISPLAY)
-        contentsLayer->setTonemappingEnabled(true);
-#endif
-        delegate->prepareToDelegateDisplay(contentsLayer);
+        configureLayerForDelegatedDisplay(contentsLayer, *delegate);
     }
 
     noteSublayersChanged();

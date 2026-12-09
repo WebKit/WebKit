@@ -23,7 +23,7 @@
  * THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-#if PLATFORM(IOS_FAMILY) && ENABLE(MODEL_PROCESS)
+#if PLATFORM(IOS_FAMILY) && ENABLE(MODEL_CONTEXT)
 
 #import "RemoteLayerTreeViews.h"
 #import <WebCore/Color.h>
@@ -41,11 +41,14 @@ using LayerHostingContextID = uint32_t;
 }
 #endif
 
+OBJC_CLASS CALayer;
+
 NS_ASSUME_NONNULL_BEGIN
 
 @interface WKPageHostedPortalView : WKCompositingView
 
-@property (nonatomic, retain) UIView *remoteModelView;
+- (instancetype)initWithCompositedContents:(BOOL)useCompositedContents;
+
 @property (nonatomic) BOOL shouldDisablePortal;
 - (void)applyBackgroundColor:(std::optional<WebCore::Color>)backgroundColor;
 - (void)setPortalCrossing:(BOOL)enabled;
@@ -56,8 +59,16 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)setInteractionRegionContextsDidChangeHandler:(void (^)(const Vector<std::pair<WebCore::NodeIdentifier, WebKit::LayerHostingContextID>>&))handler;
 #endif
 
+- (void)setPlatformModelLayer:(nullable CALayer *)platformModelLayer;
+
+- (void)hostModelWithContextID:(uint32_t)contextID processIdentifier:(pid_t)processIdentifier;
+
+- (void)updatePageScale:(CGFloat)pageScale;
+
+- (nullable UIView *)prepareForDragPreview;
+
 @end
 
 NS_ASSUME_NONNULL_END
 
-#endif // PLATFORM(IOS_FAMILY) && ENABLE(MODEL_PROCESS)
+#endif // PLATFORM(IOS_FAMILY) && ENABLE(MODEL_CONTEXT)

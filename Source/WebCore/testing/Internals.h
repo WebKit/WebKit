@@ -617,7 +617,7 @@ public:
     ExceptionOr<String> layerTreeAsText(Document&, unsigned short flags) const;
     String viewTransitionOldCaptureState(Document&, const AtomString& name) const;
     unsigned viewTransitionCapturedElementCount(ViewTransition&) const;
-    enum class LayerType { Primary, Backdrop, CanvasContents };
+    enum class LayerType { Primary, Backdrop, CanvasContents, ModelContents };
     ExceptionOr<uint64_t> layerIDForElement(Element&, LayerType);
     ExceptionOr<String> repaintRectsAsText() const;
 
@@ -1814,6 +1814,8 @@ public:
 #if ENABLE(MODEL_ELEMENT)
     void disableModelLoadDelaysForTesting();
     String modelElementState(HTMLModelElement&);
+    String modelPlayerKindForTesting(HTMLModelElement&);
+    bool unifiedModelRenderingEnabledForTesting();
     NODELETE bool isModelElementIntersectingViewport(HTMLModelElement&);
 #endif
 
