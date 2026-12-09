@@ -384,7 +384,6 @@ selectors = [
     { name = "setUseLoadingTimeout:", class = "?" },
     { name = "setUserAgent:", class = "?" },
     { name = "setWantsAutomaticContentsRectCalculation:", class = "?" },
-    { name = "setWritingDirection:", class = "?" },
     { name = "sharedConnection", class = "?" },
     { name = "sharedDatabaseContext", class = "?" },
     { name = "sharedInputModeController", class = "?" },

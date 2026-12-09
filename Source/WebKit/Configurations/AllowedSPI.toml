@@ -968,6 +968,7 @@ selectors = [
     { name = "setIsInFixedPosition:", class = "?" },
     { name = "setIsLastOnLine:", class = "?" },
     { name = "setIsLineBreak:", class = "?" },
+    { name = "setWritingDirection:", class = "?" },
     { name = "webProcessPlugInBrowserContextController:didSameDocumentNavigationForFrame:", class = "?" },
 ]
 
