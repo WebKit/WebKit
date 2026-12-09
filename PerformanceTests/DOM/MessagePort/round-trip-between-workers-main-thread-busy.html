@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html>
+<body>
+<script src="../../resources/runner.js"></script>
+<script>
+"use strict";
+
+const totalRoundTrips = 1000;
+
+const channel = new MessageChannel();
+const pinger = new Worker("resources/worker.js");
+const echo = new Worker("resources/worker.js");
+pinger.postMessage({ name: "port" }, [channel.port1]);
+echo.postMessage({ name: "echo" }, [channel.port2]);
+
+let busyTimer = 0;
+
+// Keeps the main thread busy for 20 ms out of every 25 ms while the workers exchange messages.
+function busyMainThread()
+{
+    const start = PerfTestRunner.now();
+    while (PerfTestRunner.now() - start < 20) { }
+    busyTimer = setTimeout(busyMainThread, 5);
+}
+
+pinger.onmessage = event => {
+    clearTimeout(busyTimer);
+    if (!PerfTestRunner.measureValueAsync(event.data)) {
+        pinger.terminate();
+        echo.terminate();
+        return;
+    }
+
+    setTimeout(runIteration, 0);
+};
+
+function runIteration()
+{
+    pinger.postMessage({ name: "ping", count: totalRoundTrips });
+    busyMainThread();
+}
+
+PerfTestRunner.prepareToMeasureValuesAsync({
+    description: 'Time for ' + totalRoundTrips + ' round trips '
+    + 'between a MessagePort in one worker and the other port of its MessageChannel in another worker, '
+    + 'while the main thread is busy for 20 ms out of every 25 ms.',
+    unit: 'ms',
+});
+
+setTimeout(runIteration, 0);
+</script>
+</body>
+</html>
