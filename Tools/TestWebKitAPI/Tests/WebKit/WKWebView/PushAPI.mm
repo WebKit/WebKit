@@ -27,11 +27,11 @@
 
 #if ENABLE(NOTIFICATIONS) && ENABLE(NOTIFICATION_EVENT)
 
-#import "Helpers/DeprecatedGlobalValues.h"
 #import "Helpers/cocoa/HTTPServer.h"
 #import "Helpers/PlatformUtilities.h"
 #import "Helpers/Test.h"
 #import "Helpers/TestNotificationProvider.h"
+#import "Helpers/cocoa/TestScriptMessageHandler.h"
 #import "Helpers/cocoa/TestWKWebView.h"
 #import <WebCore/NotificationData.h>
 #import <WebCore/SWRegistrationDatabase.h>
@@ -45,6 +45,7 @@
 #import <WebKit/_WKWebsiteDataStoreDelegate.h>
 #import <wtf/FileSystem.h>
 #import <wtf/HexNumber.h>
+#import <wtf/RetainPtr.h>
 
 static NSDictionary *messageDictionary(NSData *data, NSURL *registration)
 {
@@ -55,19 +56,6 @@ static NSDictionary *messageDictionary(NSData *data, NSURL *registration)
         @"WebKitNotificationPayload" : [NSNull null]
     };
 }
-
-static String expectedMessage;
-
-@interface PushAPIMessageHandlerWithExpectedMessage : NSObject <WKScriptMessageHandler>
-@end
-
-@implementation PushAPIMessageHandlerWithExpectedMessage
-- (void)userContentController:(WKUserContentController *)userContentController didReceiveScriptMessage:(WKScriptMessage *)message
-{
-    EXPECT_WK_STREQ(message.body, expectedMessage);
-    done = true;
-}
-@end
 
 // FIXME: Update the test to do subscription before pushing message.
 static constexpr auto pushAPIMainBytes = R"SWRESOURCE(
@@ -187,40 +175,35 @@ TEST_F(PushAPI, firePushEvent)
     auto provider = TestWebKitAPI::TestNotificationProvider({ [[configuration processPool] _notificationManagerForTesting], WKNotificationManagerGetSharedServiceWorkerNotificationManager() });
     provider.setPermission(server.origin(), true);
 
-    RetainPtr messageHandler = adoptNS([[PushAPIMessageHandlerWithExpectedMessage alloc] init]);
+    RetainPtr messageHandler = adoptNS([[TestScriptMessageHandler alloc] init]);
     [[configuration userContentController] addScriptMessageHandler:messageHandler.get() name:@"sw"];
 
-    expectedMessage = "Ready"_s;
     RetainPtr webView = adoptNS([[WKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:configuration.get()]);
     [webView loadRequest:server.request()];
 
-    TestWebKitAPI::Util::run(&done);
+    EXPECT_WK_STREQ(@"Ready", [messageHandler waitForMessage].body);
 
-    done = false;
     pushMessageProcessed = false;
     pushMessageSuccessful = false;
     NSString *message = @"Sweet Potatoes";
-    expectedMessage = "Received: Sweet Potatoes"_s;
 
     [[configuration websiteDataStore] _processPushMessage:messageDictionary([message dataUsingEncoding:NSUTF8StringEncoding], [server.request() URL]) completionHandler:^(bool result) {
         pushMessageSuccessful = result;
         pushMessageProcessed = true;
     }];
-    TestWebKitAPI::Util::run(&done);
+    EXPECT_WK_STREQ(@"Received: Sweet Potatoes", [messageHandler waitForMessage].body);
 
     TestWebKitAPI::Util::run(&pushMessageProcessed);
     EXPECT_TRUE(pushMessageSuccessful);
 
-    done = false;
     pushMessageProcessed = false;
     pushMessageSuccessful = false;
     message = @"Rotten Potatoes";
-    expectedMessage = "Received: Rotten Potatoes"_s;
     [[configuration websiteDataStore] _processPushMessage:messageDictionary([message dataUsingEncoding:NSUTF8StringEncoding], [server.request() URL]) completionHandler:^(bool result) {
         pushMessageSuccessful = result;
         pushMessageProcessed = true;
     }];
-    TestWebKitAPI::Util::run(&done);
+    EXPECT_WK_STREQ(@"Received: Rotten Potatoes", [messageHandler waitForMessage].body);
 
     TestWebKitAPI::Util::run(&pushMessageProcessed);
     EXPECT_FALSE(pushMessageSuccessful);
@@ -292,7 +275,7 @@ TEST_F(PushAPI, firePushEventDataStoreDelegate)
         { "/sw.js"_s, { { { "Content-Type"_s, "application/javascript"_s } }, scriptBytes } }
     }, TestWebKitAPI::HTTPServer::Protocol::Http);
 
-    RetainPtr messageHandler = adoptNS([[PushAPIMessageHandlerWithExpectedMessage alloc] init]);
+    RetainPtr messageHandler = adoptNS([[TestScriptMessageHandler alloc] init]);
     auto configuration = createConfigurationWithNotificationsEnabled();
     [[configuration userContentController] addScriptMessageHandler:messageHandler.get() name:@"sw"];
 
@@ -302,37 +285,32 @@ TEST_F(PushAPI, firePushEventDataStoreDelegate)
     };
     [configuration websiteDataStore]._delegate = delegate.get();
 
-    expectedMessage = "Ready"_s;
     RetainPtr webView = adoptNS([[WKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:configuration.get()]);
     [webView loadRequest:server.request()];
 
-    TestWebKitAPI::Util::run(&done);
+    EXPECT_WK_STREQ(@"Ready", [messageHandler waitForMessage].body);
 
-    done = false;
     pushMessageProcessed = false;
     pushMessageSuccessful = false;
     NSString *message = @"Sweet Potatoes";
-    expectedMessage = "Received: Sweet Potatoes"_s;
 
     [[configuration websiteDataStore] _processPushMessage:messageDictionary([message dataUsingEncoding:NSUTF8StringEncoding], [server.request() URL]) completionHandler:^(bool result) {
         pushMessageSuccessful = result;
         pushMessageProcessed = true;
     }];
-    TestWebKitAPI::Util::run(&done);
+    EXPECT_WK_STREQ(@"Received: Sweet Potatoes", [messageHandler waitForMessage].body);
 
     TestWebKitAPI::Util::run(&pushMessageProcessed);
     EXPECT_TRUE(pushMessageSuccessful);
 
-    done = false;
     pushMessageProcessed = false;
     pushMessageSuccessful = false;
     message = @"Rotten Potatoes";
-    expectedMessage = "Received: Rotten Potatoes"_s;
     [[configuration websiteDataStore] _processPushMessage:messageDictionary([message dataUsingEncoding:NSUTF8StringEncoding], [server.request() URL]) completionHandler:^(bool result) {
         pushMessageSuccessful = result;
         pushMessageProcessed = true;
     }];
-    TestWebKitAPI::Util::run(&done);
+    EXPECT_WK_STREQ(@"Received: Rotten Potatoes", [messageHandler waitForMessage].body);
 
     TestWebKitAPI::Util::run(&pushMessageProcessed);
     EXPECT_FALSE(pushMessageSuccessful);
@@ -396,7 +374,7 @@ TEST_F(PushAPI, testSilentFlag)
         { "/sw.js"_s, { { { "Content-Type"_s, "application/javascript"_s } }, testSilentFlagScriptBytes } }
     }, TestWebKitAPI::HTTPServer::Protocol::Http);
 
-    RetainPtr messageHandler = adoptNS([[PushAPIMessageHandlerWithExpectedMessage alloc] init]);
+    RetainPtr messageHandler = adoptNS([[TestScriptMessageHandler alloc] init]);
     auto configuration = createConfigurationWithNotificationsEnabled();
     [[configuration userContentController] addScriptMessageHandler:messageHandler.get() name:@"sw"];
 
@@ -406,15 +384,11 @@ TEST_F(PushAPI, testSilentFlag)
     };
     [configuration websiteDataStore]._delegate = delegate.get();
 
-    expectedMessage = "Ready"_s;
     RetainPtr webView = adoptNS([[WKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:configuration.get()]);
     [webView loadRequest:server.request()];
 
-    TestWebKitAPI::Util::run(&done);
+    EXPECT_WK_STREQ(@"Ready", [messageHandler waitForMessage].body);
 
-    expectedMessage = "Done"_s;
-
-    done = false;
     pushMessageProcessed = false;
     pushMessageSuccessful = false;
     NSString *message = @"nothing";
@@ -422,7 +396,7 @@ TEST_F(PushAPI, testSilentFlag)
         pushMessageSuccessful = result;
         pushMessageProcessed = true;
     }];
-    TestWebKitAPI::Util::run(&done);
+    EXPECT_WK_STREQ(@"Done", [messageHandler waitForMessage].body);
     TestWebKitAPI::Util::run(&pushMessageProcessed);
 
     EXPECT_TRUE(pushMessageSuccessful);
@@ -430,7 +404,6 @@ TEST_F(PushAPI, testSilentFlag)
     EXPECT_EQ(delegate.get().displayedNotifications.lastObject.alert, _WKNotificationAlertDefault);
     EXPECT_TRUE(delegate.get().displayedNotifications.lastObject.userInfo[@"WebNotificationSilentKey"] == nil);
 
-    done = false;
     pushMessageProcessed = false;
     pushMessageSuccessful = false;
     message = @"true";
@@ -438,7 +411,7 @@ TEST_F(PushAPI, testSilentFlag)
         pushMessageSuccessful = result;
         pushMessageProcessed = true;
     }];
-    TestWebKitAPI::Util::run(&done);
+    EXPECT_WK_STREQ(@"Done", [messageHandler waitForMessage].body);
     TestWebKitAPI::Util::run(&pushMessageProcessed);
 
     EXPECT_TRUE(pushMessageSuccessful);
@@ -446,7 +419,6 @@ TEST_F(PushAPI, testSilentFlag)
     EXPECT_EQ(delegate.get().displayedNotifications.lastObject.alert, _WKNotificationAlertSilent);
     EXPECT_TRUE([delegate.get().displayedNotifications.lastObject.userInfo[@"WebNotificationSilentKey"] isEqual:[NSNumber numberWithBool:YES]]);
 
-    done = false;
     pushMessageProcessed = false;
     pushMessageSuccessful = false;
     message = @"false";
@@ -454,7 +426,7 @@ TEST_F(PushAPI, testSilentFlag)
         pushMessageSuccessful = result;
         pushMessageProcessed = true;
     }];
-    TestWebKitAPI::Util::run(&done);
+    EXPECT_WK_STREQ(@"Done", [messageHandler waitForMessage].body);
     TestWebKitAPI::Util::run(&pushMessageProcessed);
 
     EXPECT_TRUE(pushMessageSuccessful);
@@ -535,11 +507,11 @@ self.addEventListener("push", (event) => {
 
 static void terminateNetworkProcessWhileRegistrationIsStored(WKWebViewConfiguration *configuration)
 {
-    done = false;
+    __block bool storedRegistrations = false;
     [configuration.websiteDataStore _storeServiceWorkerRegistrations:^{
-        done = true;
+        storedRegistrations = true;
     }];
-    TestWebKitAPI::Util::run(&done);
+    TestWebKitAPI::Util::run(&storedRegistrations);
     [configuration.websiteDataStore _terminateNetworkProcess];
 }
 
@@ -555,14 +527,13 @@ TEST_F(PushAPI, firePushEventWithNoPagesSuccessful)
     auto provider = TestWebKitAPI::TestNotificationProvider({ [[configuration processPool] _notificationManagerForTesting], WKNotificationManagerGetSharedServiceWorkerNotificationManager() });
     provider.setPermission(server.origin(), true);
 
-    RetainPtr messageHandler = adoptNS([[PushAPIMessageHandlerWithExpectedMessage alloc] init]);
+    RetainPtr messageHandler = adoptNS([[TestScriptMessageHandler alloc] init]);
     [[configuration userContentController] addScriptMessageHandler:messageHandler.get() name:@"sw"];
 
-    expectedMessage = "Ready"_s;
     RetainPtr webView = adoptNS([[WKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:configuration.get()]);
     [webView loadRequest:server.request()];
 
-    TestWebKitAPI::Util::run(&done);
+    EXPECT_WK_STREQ(@"Ready", [messageHandler waitForMessage].body);
 
     [webView _close];
     webView = nullptr;
@@ -604,14 +575,13 @@ TEST_F(PushAPI, firePushEventWithNoPagesFail)
     auto provider = TestWebKitAPI::TestNotificationProvider({ [[configuration processPool] _notificationManagerForTesting], WKNotificationManagerGetSharedServiceWorkerNotificationManager() });
     provider.setPermission(server.origin(), true);
 
-    RetainPtr messageHandler = adoptNS([[PushAPIMessageHandlerWithExpectedMessage alloc] init]);
+    RetainPtr messageHandler = adoptNS([[TestScriptMessageHandler alloc] init]);
     [[configuration userContentController] addScriptMessageHandler:messageHandler.get() name:@"sw"];
 
-    expectedMessage = "Ready"_s;
     RetainPtr webView = adoptNS([[WKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:configuration.get()]);
     [webView loadRequest:server.request()];
 
-    TestWebKitAPI::Util::run(&done);
+    EXPECT_WK_STREQ(@"Ready", [messageHandler waitForMessage].body);
 
     [webView _close];
     webView = nullptr;
@@ -655,15 +625,13 @@ TEST_F(PushAPI, firePushEventWithNoPagesTimeout)
     auto provider = TestWebKitAPI::TestNotificationProvider({ [[configuration processPool] _notificationManagerForTesting], WKNotificationManagerGetSharedServiceWorkerNotificationManager() });
     provider.setPermission(server.origin(), true);
 
-    RetainPtr messageHandler = adoptNS([[PushAPIMessageHandlerWithExpectedMessage alloc] init]);
+    RetainPtr messageHandler = adoptNS([[TestScriptMessageHandler alloc] init]);
     [[configuration userContentController] addScriptMessageHandler:messageHandler.get() name:@"sw"];
-
-    expectedMessage = "Ready"_s;
 
     @autoreleasepool {
         RetainPtr webView = adoptNS([[WKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:configuration.get()]);
         [webView loadRequest:server.request()];
-        TestWebKitAPI::Util::run(&done);
+        EXPECT_WK_STREQ(@"Ready", [messageHandler waitForMessage].body);
     }
 
     terminateNetworkProcessWhileRegistrationIsStored(configuration.get());
@@ -755,14 +723,13 @@ TEST_F(PushAPI, pushEventsAndInspectedServiceWorker)
     auto provider = TestWebKitAPI::TestNotificationProvider({ [[configuration processPool] _notificationManagerForTesting], WKNotificationManagerGetSharedServiceWorkerNotificationManager() });
     provider.setPermission(server.origin(), true);
 
-    RetainPtr messageHandler = adoptNS([[PushAPIMessageHandlerWithExpectedMessage alloc] init]);
+    RetainPtr messageHandler = adoptNS([[TestScriptMessageHandler alloc] init]);
     [[configuration userContentController] addScriptMessageHandler:messageHandler.get() name:@"sw"];
 
-    expectedMessage = "Ready"_s;
     RetainPtr webView = adoptNS([[WKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:configuration.get()]);
     [webView loadRequest:server.request()];
 
-    TestWebKitAPI::Util::run(&done);
+    EXPECT_WK_STREQ(@"Ready", [messageHandler waitForMessage].body);
 
     [webView _close];
     webView = nullptr;
@@ -868,14 +835,13 @@ void PushAPI::testInspectedServiceWorkerWithoutPage(bool enableServiceWorkerInsp
     auto provider = TestWebKitAPI::TestNotificationProvider({ [[configuration processPool] _notificationManagerForTesting], WKNotificationManagerGetSharedServiceWorkerNotificationManager() });
     provider.setPermission(server.origin(), true);
 
-    RetainPtr messageHandler = adoptNS([[PushAPIMessageHandlerWithExpectedMessage alloc] init]);
+    RetainPtr messageHandler = adoptNS([[TestScriptMessageHandler alloc] init]);
     [[configuration userContentController] addScriptMessageHandler:messageHandler.get() name:@"sw"];
 
-    expectedMessage = "Ready"_s;
     RetainPtr webView = adoptNS([[WKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:configuration.get()]);
     [webView loadRequest:server.request()];
 
-    TestWebKitAPI::Util::run(&done);
+    EXPECT_WK_STREQ(@"Ready", [messageHandler waitForMessage].body);
 
     // Push event for service worker without any related page.
     pushMessageProcessed = false;
@@ -1013,30 +979,27 @@ TEST_F(PushAPI, fireNotificationClickEvent)
     auto provider = TestWebKitAPI::TestNotificationProvider({ [[configuration processPool] _notificationManagerForTesting], WKNotificationManagerGetSharedServiceWorkerNotificationManager() });
     provider.setPermission(server.origin(), true);
 
-    RetainPtr messageHandler = adoptNS([[PushAPIMessageHandlerWithExpectedMessage alloc] init]);
+    RetainPtr messageHandler = adoptNS([[TestScriptMessageHandler alloc] init]);
     [[configuration userContentController] addScriptMessageHandler:messageHandler.get() name:@"sw"];
 
-    expectedMessage = "Ready"_s;
     RetainPtr webView = adoptNS([[WKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:configuration.get()]);
     [webView loadRequest:server.request()];
 
-    TestWebKitAPI::Util::run(&done);
+    EXPECT_WK_STREQ(@"Ready", [messageHandler waitForMessage].body);
 
     provider.resetHasReceivedNotification();
     auto& providerRef = provider;
 
-    done = false;
     pushMessageProcessed = false;
     pushMessageSuccessful = false;
     NSString *message = @"Sweet Potatoes";
-    expectedMessage = "Received: Sweet Potatoes"_s;
 
     [[configuration websiteDataStore] _processPushMessage:messageDictionary([message dataUsingEncoding:NSUTF8StringEncoding], [server.request() URL]) completionHandler:^(bool result) {
         EXPECT_TRUE(providerRef.hasReceivedShowNotification());
         pushMessageSuccessful = result;
         pushMessageProcessed = true;
     }];
-    TestWebKitAPI::Util::run(&done);
+    EXPECT_WK_STREQ(@"Received: Sweet Potatoes", [messageHandler waitForMessage].body);
 
     TestWebKitAPI::Util::run(&pushMessageProcessed);
     EXPECT_TRUE(pushMessageSuccessful);
@@ -1045,9 +1008,7 @@ TEST_F(PushAPI, fireNotificationClickEvent)
 
     EXPECT_TRUE(provider.simulateNotificationClick());
 
-    done = false;
-    expectedMessage = "Received notificationclick: true"_s;
-    TestWebKitAPI::Util::run(&done);
+    EXPECT_WK_STREQ(@"Received notificationclick: true", [messageHandler waitForMessage].body);
 
     clearWebsiteDataStore([configuration websiteDataStore]);
 }
@@ -1064,30 +1025,27 @@ TEST_F(PushAPI, fireNotificationCloseEvent)
     auto provider = TestWebKitAPI::TestNotificationProvider({ [[configuration processPool] _notificationManagerForTesting], WKNotificationManagerGetSharedServiceWorkerNotificationManager() });
     provider.setPermission(server.origin(), true);
 
-    RetainPtr messageHandler = adoptNS([[PushAPIMessageHandlerWithExpectedMessage alloc] init]);
+    RetainPtr messageHandler = adoptNS([[TestScriptMessageHandler alloc] init]);
     [[configuration userContentController] addScriptMessageHandler:messageHandler.get() name:@"sw"];
 
-    expectedMessage = "Ready"_s;
     RetainPtr webView = adoptNS([[WKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:configuration.get()]);
     [webView loadRequest:server.request()];
 
-    TestWebKitAPI::Util::run(&done);
+    EXPECT_WK_STREQ(@"Ready", [messageHandler waitForMessage].body);
 
     provider.resetHasReceivedNotification();
     auto& providerRef = provider;
 
-    done = false;
     pushMessageProcessed = false;
     pushMessageSuccessful = false;
     NSString *message = @"Sweet Potatoes";
-    expectedMessage = "Received: Sweet Potatoes"_s;
 
     [[configuration websiteDataStore] _processPushMessage:messageDictionary([message dataUsingEncoding:NSUTF8StringEncoding], [server.request() URL]) completionHandler:^(bool result) {
         EXPECT_TRUE(providerRef.hasReceivedShowNotification());
         pushMessageSuccessful = result;
         pushMessageProcessed = true;
     }];
-    TestWebKitAPI::Util::run(&done);
+    EXPECT_WK_STREQ(@"Received: Sweet Potatoes", [messageHandler waitForMessage].body);
 
     TestWebKitAPI::Util::run(&pushMessageProcessed);
     EXPECT_TRUE(pushMessageSuccessful);
@@ -1096,16 +1054,14 @@ TEST_F(PushAPI, fireNotificationCloseEvent)
 
     EXPECT_TRUE(provider.simulateNotificationClose());
 
-    done = false;
-    expectedMessage = "Received notificationclose"_s;
-    TestWebKitAPI::Util::run(&done);
+    EXPECT_WK_STREQ(@"Received notificationclose", [messageHandler waitForMessage].body);
 
     clearWebsiteDataStore([configuration websiteDataStore]);
 }
 
 static unsigned notificationCloseEventCount = 0;
 
-@interface CountNotificationCloseMessageHandler : NSObject <WKScriptMessageHandler>
+@interface CountNotificationCloseMessageHandler : TestScriptMessageHandler
 @end
 
 @implementation CountNotificationCloseMessageHandler
@@ -1113,7 +1069,7 @@ static unsigned notificationCloseEventCount = 0;
 {
     if ([message.body hasPrefix:@"Received notificationclose"])
         ++notificationCloseEventCount;
-    done = true;
+    [super userContentController:userContentController didReceiveScriptMessage:message];
 }
 @end
 
@@ -1151,16 +1107,14 @@ TEST_F(PushAPI, fireMultipleNotificationCloseEvents)
 
     notificationCloseEventCount = 0;
 
-    done = false;
     RetainPtr webView = adoptNS([[WKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:configuration.get()]);
     [webView loadRequest:server.request()];
 
-    TestWebKitAPI::Util::run(&done);
+    EXPECT_WK_STREQ(@"Ready", [messageHandler waitForMessage].body);
 
     provider.resetHasReceivedNotification();
     auto& providerRef = provider;
 
-    done = false;
     pushMessageProcessed = false;
     pushMessageSuccessful = false;
     NSString *message = @"Sweet Potatoes";
@@ -1170,7 +1124,7 @@ TEST_F(PushAPI, fireMultipleNotificationCloseEvents)
         pushMessageSuccessful = result;
         pushMessageProcessed = true;
     }];
-    TestWebKitAPI::Util::run(&done);
+    EXPECT_WK_STREQ(@"Received: Sweet Potatoes", [messageHandler waitForMessage].body);
 
     TestWebKitAPI::Util::run(&pushMessageProcessed);
     EXPECT_TRUE(pushMessageSuccessful);
@@ -1190,9 +1144,9 @@ TEST_F(PushAPI, fireMultipleNotificationCloseEvents)
     EXPECT_TRUE(providerRef.simulateMultipleNotificationsClose());
 
     // Allow ample time for both notificationclose events to be delivered.
-    TestWebKitAPI::Util::waitFor([&] {
+    EXPECT_TRUE(TestWebKitAPI::Util::waitFor([&] {
         return notificationCloseEventCount >= 2;
-    });
+    }));
     EXPECT_EQ(notificationCloseEventCount, 2u);
 
     clearWebsiteDataStore([configuration websiteDataStore]);
@@ -1270,30 +1224,27 @@ TEST_F(PushAPI, callNotificationClose)
     auto provider = TestWebKitAPI::TestNotificationProvider({ [[configuration processPool] _notificationManagerForTesting], WKNotificationManagerGetSharedServiceWorkerNotificationManager() });
     provider.setPermission(server.origin(), true);
 
-    RetainPtr messageHandler = adoptNS([[PushAPIMessageHandlerWithExpectedMessage alloc] init]);
+    RetainPtr messageHandler = adoptNS([[TestScriptMessageHandler alloc] init]);
     [[configuration userContentController] addScriptMessageHandler:messageHandler.get() name:@"sw"];
 
-    expectedMessage = "Ready"_s;
     RetainPtr webView = adoptNS([[WKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:configuration.get()]);
     [webView loadRequest:server.request()];
 
-    TestWebKitAPI::Util::run(&done);
+    EXPECT_WK_STREQ(@"Ready", [messageHandler waitForMessage].body);
 
     provider.resetHasReceivedNotification();
     auto& providerRef = provider;
 
-    done = false;
     pushMessageProcessed = false;
     pushMessageSuccessful = false;
     NSString *message = @"Sweet Potatoes";
-    expectedMessage = "Received: Sweet Potatoes"_s;
 
     [[configuration websiteDataStore] _processPushMessage:messageDictionary([message dataUsingEncoding:NSUTF8StringEncoding], [server.request() URL]) completionHandler:^(bool result) {
         EXPECT_TRUE(providerRef.hasReceivedShowNotification());
         pushMessageSuccessful = result;
         pushMessageProcessed = true;
     }];
-    TestWebKitAPI::Util::run(&done);
+    EXPECT_WK_STREQ(@"Received: Sweet Potatoes", [messageHandler waitForMessage].body);
 
     TestWebKitAPI::Util::run(&pushMessageProcessed);
     EXPECT_TRUE(pushMessageSuccessful);
@@ -1307,9 +1258,7 @@ TEST_F(PushAPI, callNotificationClose)
 
     EXPECT_FALSE(providerRef.hasReceivedCloseNotification());
 
-    done = false;
-    expectedMessage = "PASS close notification"_s;
-    TestWebKitAPI::Util::run(&done);
+    EXPECT_WK_STREQ(@"PASS close notification", [messageHandler waitForMessage].body);
 
     EXPECT_TRUE(TestWebKitAPI::Util::waitFor([&] {
         return providerRef.hasReceivedCloseNotification();

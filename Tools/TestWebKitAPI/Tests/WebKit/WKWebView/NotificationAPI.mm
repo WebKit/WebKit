@@ -26,30 +26,15 @@
 #import "config.h"
 
 #if ENABLE(NOTIFICATIONS) && !(PLATFORM(IOS) || PLATFORM(VISION))
-#import "Helpers/DeprecatedGlobalValues.h"
 #import "Helpers/PlatformUtilities.h"
 #import "Helpers/cocoa/TestNavigationDelegate.h"
+#import "Helpers/cocoa/TestScriptMessageHandler.h"
 #import "Helpers/cocoa/TestWKWebView.h"
 #import <WebKit/WKUIDelegatePrivate.h>
 #import <wtf/Function.h>
 #import <wtf/RetainPtr.h>
 
 static unsigned clientPermissionRequestCount;
-static bool didReceiveMessage;
-
-@interface NotificationPermissionMessageHandler : NSObject <WKScriptMessageHandler>
-@end
-
-@implementation NotificationPermissionMessageHandler
-- (void)userContentController:(WKUserContentController *)userContentController didReceiveScriptMessage:(WKScriptMessage *)message
-{
-    if ([message body])
-        [receivedMessages addObject:[message body]];
-    else
-        [receivedMessages addObject:@""];
-    didReceiveMessage = true;
-}
-@end
 
 @interface NotificationPermissionUIDelegate : NSObject <WKUIDelegatePrivate> {
 }
@@ -81,7 +66,7 @@ enum class ShouldGrantPermission : bool { No, Yes };
 static void runRequestPermissionTest(ShouldGrantPermission shouldGrantPermission)
 {
     RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
-    RetainPtr messageHandler = adoptNS([[NotificationPermissionMessageHandler alloc] init]);
+    RetainPtr messageHandler = adoptNS([[TestScriptMessageHandler alloc] init]);
     [[configuration userContentController] addScriptMessageHandler:messageHandler.get() name:@"testHandler"];
 
     RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:configuration.get()]);
@@ -90,30 +75,27 @@ static void runRequestPermissionTest(ShouldGrantPermission shouldGrantPermission
 
     [webView synchronouslyLoadTestPageNamed:@"simple"];
 
-    didReceiveMessage = false;
     clientPermissionRequestCount = 0;
-    [receivedMessages removeAllObjects];
 
     [webView evaluateJavaScript:@"Notification.requestPermission((permission) => { webkit.messageHandlers.testHandler.postMessage(permission) });" completionHandler:nil];
-    TestWebKitAPI::Util::run(&didReceiveMessage);
+    RetainPtr message = [messageHandler waitForMessage];
 
     EXPECT_EQ(clientPermissionRequestCount, 1U);
     if (shouldGrantPermission == ShouldGrantPermission::Yes)
-        EXPECT_WK_STREQ(@"granted", receivedMessages.get()[0]);
+        EXPECT_WK_STREQ(@"granted", [message body]);
     else
-        EXPECT_WK_STREQ(@"denied", receivedMessages.get()[0]);
+        EXPECT_WK_STREQ(@"denied", [message body]);
 
 
-    didReceiveMessage = false;
     [webView evaluateJavaScript:@"Notification.requestPermission((permission) => { webkit.messageHandlers.testHandler.postMessage(permission) });" completionHandler:nil];
-    TestWebKitAPI::Util::run(&didReceiveMessage);
+    message = [messageHandler waitForMessage];
 
     // All calls to Notification.requestPermission result in a call to the client to request permission.
     EXPECT_EQ(clientPermissionRequestCount, 2U);
     if (shouldGrantPermission == ShouldGrantPermission::Yes)
-        EXPECT_WK_STREQ(@"granted", receivedMessages.get()[1]);
+        EXPECT_WK_STREQ(@"granted", [message body]);
     else
-        EXPECT_WK_STREQ(@"denied", receivedMessages.get()[1]);
+        EXPECT_WK_STREQ(@"denied", [message body]);
 }
 
 TEST(Notification, RequestPermissionDenied)
@@ -129,7 +111,7 @@ TEST(Notification, RequestPermissionGranted)
 static void runParallelPermissionRequestsTest(ShouldGrantPermission shouldGrantPermission)
 {
     RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
-    RetainPtr messageHandler = adoptNS([[NotificationPermissionMessageHandler alloc] init]);
+    RetainPtr messageHandler = adoptNS([[TestScriptMessageHandler alloc] init]);
     [[configuration userContentController] addScriptMessageHandler:messageHandler.get() name:@"testHandler"];
 
     RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:configuration.get()]);
@@ -139,20 +121,20 @@ static void runParallelPermissionRequestsTest(ShouldGrantPermission shouldGrantP
     [webView synchronouslyLoadTestPageNamed:@"simple"];
 
     clientPermissionRequestCount = 0;
-    [receivedMessages removeAllObjects];
 
     constexpr unsigned permissionRequestsCount = 5;
     for (unsigned i = 0; i < permissionRequestsCount; ++i)
         [webView evaluateJavaScript:@"Notification.requestPermission((permission) => { webkit.messageHandlers.testHandler.postMessage(permission) });" completionHandler:nil];
 
-    while ([receivedMessages count] != permissionRequestsCount)
-        TestWebKitAPI::Util::spinRunLoop(10);
+    RetainPtr messages = adoptNS([[NSMutableArray alloc] init]);
+    for (unsigned i = 0; i < permissionRequestsCount; ++i)
+        [messages addObject:[messageHandler waitForMessage].body];
 
     // We should have called out to the client only once.
     EXPECT_EQ(clientPermissionRequestCount, 1U);
 
     // All requests should have the same permission.
-    for (id message in receivedMessages.get()) {
+    for (id message in messages.get()) {
         if (shouldGrantPermission == ShouldGrantPermission::Yes)
             EXPECT_WK_STREQ(@"granted", message);
         else
@@ -174,7 +156,7 @@ TEST(Notification, ParallelPermissionRequestsGranted)
 TEST(Notification, WebArchiveNotificationNotSupported)
 {
     RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
-    RetainPtr messageHandler = adoptNS([[NotificationPermissionMessageHandler alloc] init]);
+    RetainPtr messageHandler = adoptNS([[TestScriptMessageHandler alloc] init]);
     [[configuration userContentController] addScriptMessageHandler:messageHandler.get() name:@"testHandler"];
 
     RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:configuration.get()]);
@@ -192,15 +174,13 @@ TEST(Notification, WebArchiveNotificationNotSupported)
 
     [navigationDelegate waitForDidFinishNavigation];
 
-    didReceiveMessage = false;
     clientPermissionRequestCount = 0;
-    [receivedMessages removeAllObjects];
 
     [webView evaluateJavaScript:@"Notification.requestPermission((permission) => { webkit.messageHandlers.testHandler.postMessage(permission) });" completionHandler:nil];
-    TestWebKitAPI::Util::run(&didReceiveMessage);
+    RetainPtr message = [messageHandler waitForMessage];
 
     EXPECT_EQ(clientPermissionRequestCount, 0U);
-    EXPECT_WK_STREQ(@"denied", receivedMessages.get()[0]);
+    EXPECT_WK_STREQ(@"denied", [message body]);
 }
 #endif
 
