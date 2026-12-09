@@ -327,11 +327,16 @@ endfunction()
 # That fails on GCC (per-target BUILDING_* define -> -Werror=invalid-pch) and on
 # ELF clang when an executable reuses a library PCH (-fPIE vs -fPIC). Fall back
 # to a per-target prefix header on those ports.
+# PREFIX_LINK_OBJECTS links the PCH objects of a _from target that _target does not link.
 function(WEBKIT_REUSE_PREFIX_HEADER _target _from _header)
+    cmake_parse_arguments(PARSE_ARGV 3 _REUSE "PREFIX_LINK_OBJECTS" "" "PREFIX_LANGUAGES")
     if (COMPILER_IS_CLANG AND APPLE)
         target_precompile_headers(${_target} REUSE_FROM ${_from})
+        if (_REUSE_PREFIX_LINK_OBJECTS)
+            target_sources(${_target} PRIVATE "$<FILTER:$<TARGET_OBJECTS:${_from}>,INCLUDE,/${_from}_pch_obj\\.>")
+        endif ()
     else ()
-        WEBKIT_ADD_PREFIX_HEADER(${_target} ${_header} PREFIX_NO_CODEGEN ${ARGN})
+        WEBKIT_ADD_PREFIX_HEADER(${_target} ${_header} PREFIX_NO_CODEGEN PREFIX_LANGUAGES ${_REUSE_PREFIX_LANGUAGES})
     endif ()
 endfunction()
 
