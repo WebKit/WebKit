@@ -729,6 +729,15 @@ class TestServicesRelevance(RelevanceTestCase):
             self.assertRelevant(f'+++ {file_name}')
             self.assertRelevant(f'--- {file_name}')
 
+    def test_perl_tests_the_relevance_tests_read_are_relevant(self):
+        for file_name in [
+            'Tools/Scripts/webkitperl/preprocessor_unittest/generatePlatformArgs.pl',
+            'Tools/Scripts/webkitperl/LoadAsModule.pm',
+        ]:
+            self.assertRelevant(f'+++ {file_name}')
+            self.assertRelevant(f'--- {file_name}')
+        self.assertIrrelevant('+++ Tools/Scripts/webkitperl/prepare-ChangeLog_unittest/resources/cpp_unittests.cpp')
+
     def test_libraries_the_resultsdbpy_tests_import_are_relevant(self):
         for file_name in [
             'Tools/Scripts/libraries/webkitflaskpy/webkitflaskpy/util.py',
@@ -787,7 +796,7 @@ class TestWebKitPerlTestsRelevance(RelevanceTestCase):
             'Tools/Scripts/webkitperl/prepare-ChangeLog_unittest/resources/cpp_unittests-expected.txt',
             'Tools/Scripts/webkitperl/preprocessor_unittest/resources/platform/wtf/Platform.h',
             'Tools/Scripts/prepare-ChangeLog', 'Tools/Scripts/run-leaks', 'Tools/Scripts/filter-build-webkit',
-            'Tools/Scripts/cross-toolchain-helper', 'Source/WTF/Scripts/generate-platform-args',
+            'Tools/Scripts/cross-toolchain-helper', 'Source/WTF/Scripts/generate-platform-args', 'Source/cmake/WebKitMacros.cmake',
             'Source/WebCore/bindings/scripts/preprocessor.pm', 'Source/WebCore/bindings/scripts/CodeGeneratorJS.pm',
             'Tools/Scripts/NewModule.PM', 'Source/WebKit/Scripts/new-generator.pl',
         ]:

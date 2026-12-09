@@ -345,12 +345,14 @@ BINDINGS_TESTS = Relevance(include=[
 
 # Services-EWS runs the build.webkit.org and EWS unit tests and checkconfig, the built-product-archive tests and the
 # resultsdbpy tests. resultsdbpy imports webkitflaskpy and webkitscmpy, and webkitscmpy imports webkitbugspy.
+# relevance_unittest.py reads the Perl tests under Tools/Scripts/webkitperl to find the files they use.
 # ews-app has no step here, but the build queues skip it (NO_BUILD_INPUTS), so a change to it still gets a Services-EWS run.
 SERVICES = Relevance(include=[
     re.compile(rb'^Tools/CISupport/(build-webkit-org(-webserver)?|ews-build(-webserver)?|ews-app|Shared)/', re.IGNORECASE),
     re.compile(rb'^Tools/CISupport/(run-tests|buildbot-cmd|ensure-free-disk-space|built-product-archive|built_product_archive_unittest\.py)$', re.IGNORECASE),
     re.compile(rb'^Tools/Scripts/libraries/(resultsdbpy|webkitbugspy|webkitcorepy|webkitflaskpy|webkitscmpy)/', re.IGNORECASE),
     re.compile(rb'^Tools/Scripts/webkitpy/(autoinstalled/|__init__\.py$)', re.IGNORECASE),
+    re.compile(rb'^Tools/Scripts/webkitperl/.*\.(pl|pm)$', re.IGNORECASE),
 ])
 
 JSC = Relevance(include=[
@@ -409,13 +411,15 @@ WEBKITPY_TESTS = Relevance(include=[
 ])
 
 # test-webkitperl runs the tests under Tools/Scripts/webkitperl against the Perl modules (any .pl or .pm file), loads
-# prepare-ChangeLog, run-leaks and filter-build-webkit as modules, and runs generate-platform-args and cross-toolchain-helper.
+# prepare-ChangeLog, run-leaks and filter-build-webkit as modules, runs generate-platform-args and cross-toolchain-helper,
+# and reads Source/cmake/WebKitMacros.cmake.
 WEBKITPERL_TESTS = Relevance(include=[
     re.compile(rb'\.(pl|pm)$', re.IGNORECASE),
     re.compile(rb'^Tools/Scripts/test-webkitperl$', re.IGNORECASE),
     re.compile(rb'^Tools/Scripts/webkitperl/', re.IGNORECASE),
     re.compile(rb'^Tools/Scripts/(prepare-ChangeLog|run-leaks|filter-build-webkit|cross-toolchain-helper)$', re.IGNORECASE),
     re.compile(rb'^Source/WTF/Scripts/generate-platform-args$', re.IGNORECASE),
+    re.compile(rb'^Source/cmake/WebKitMacros\.cmake$', re.IGNORECASE),
 ])
 
 # Safer CPP runs `make analyze` on WebKit.xcworkspace, which builds these projects, and compares what the
