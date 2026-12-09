@@ -9,15 +9,9 @@ AQ0G30Z3lhRRWx7MhtQj8fC3Fgdc3bSMfACcCUyuqmqrPYv69JUIN03k5apQygF3Nx/cwBhOXA==
 
 [[legacy]]
 selectors = [
-    { name = "matchedLanguagesFromAvailableLanguages:forPreferredLanguages:", class = "?" },
     { name = "minimizedLanguagesFromLanguages:", class = "?" },
 ]
 symbols = [
-    "BOMCopierCopyWithOptions",
-    "BOMCopierFree",
-    "BOMCopierNew",
-    "CFBundleCopyLocalizationForLocalizationInfo",
-    "CFBundleGetLocalizationInfoForLocalization",
     "CFStringGetRangeOfCharacterClusterAtIndex",
     "SecTaskCopyValueForEntitlement",
     "SecTaskCreateFromSelf",

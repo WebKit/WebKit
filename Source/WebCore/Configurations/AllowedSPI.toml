@@ -96,8 +96,11 @@ symbols = [
 # Used to prevent display or system sleep (Screen Wake Lock, media capture).
 # Other browsers can do this with public API such as
 # UIApplication.idleTimerDisabled.
-[[not-web-essential]]
+[[equivalent-api]]
 request = "rdar://194457783"
+selectors = [
+    { name = "_setIdleTimerDisabled:forReason:", class = "?" },
+]
 symbols = [
     "IOPMAssertionCreateWithDescription",
     "IOPMAssertionRelease",
@@ -105,7 +108,7 @@ symbols = [
 
 # Used on iOS to convert back/forward navigation snapshots to a more compact
 # format. Other browsers can use public API such as VTPixelTransferSession.
-[[not-web-essential]]
+[[equivalent-api]]
 request = "rdar://194457788"
 symbols = [
     "IOSurfaceAcceleratorCreate",
@@ -797,4 +800,159 @@ selectors = [
 request = "rdar://194553281"
 symbols = [
     "MRMediaRemoteSetCanBeNowPlayingApplication",
+]
+
+# Used to host layers from another process and synchronize their commits.
+# Other browsers can use public BrowserEngineKit API (BELayerHierarchy,
+# BELayerHierarchyHostingView and BELayerHierarchyHostingTransactionCoordinator).
+[[equivalent-api]]
+request = "rdar://194565331"
+selectors = [
+    { name = "createFencePort", class = "?" },
+    { name = "setContextId:", class = "?" },
+    { name = "setFencePort:", class = "?" },
+    { name = "setPreservesFlip:", class = "?" },
+]
+
+# Used to monitor network reachability. Other browsers can use public
+# NWPathMonitor.
+[[equivalent-api]]
+request = "rdar://194565395"
+classes = [
+    "CPNetworkObserver",
+]
+selectors = [
+    { name = "addNetworkReachableObserver:selector:", class = "?" },
+    { name = "isNetworkReachable", class = "?" },
+    { name = "sharedNetworkObserver", class = "?" },
+]
+
+# Used to get the orientation-independent screen bounds. Other browsers can use
+# public UIScreen.fixedCoordinateSpace.bounds.
+[[equivalent-api]]
+request = "rdar://194565341"
+selectors = [
+    { name = "_referenceBounds", class = "?" },
+]
+
+# Used to check the Bold Text accessibility setting. Other browsers can use
+# public UIAccessibilityIsBoldTextEnabled().
+[[equivalent-api]]
+request = "rdar://194565578"
+symbols = ["_AXSEnhanceTextLegibilityEnabled"]
+
+# CoreGraphics drawing functions. Other browsers can use public CoreGraphics API
+# (CGContextAddPath + CGContextDrawPath, CGContextSetBlendMode,
+# CGContextConcatCTM, CGContextSetShadowWithColor and CGPathAddArcToPoint).
+[[equivalent-api]]
+request = "rdar://194568033"
+symbols = [
+    "CGContextDrawPathDirect",
+    "CGContextGetCompositeOperation",
+    "CGContextSetCompositeOperation",
+    "CGContextSetCTM",
+    "CGPathAddUnevenCornersRoundedRect",
+    "CGStyleCreateShadow2",
+]
+
+# Used to convert colors between color spaces. Other browsers can use public
+# CGColorCreateCopyByMatchingToColorSpace.
+[[equivalent-api]]
+request = "rdar://194568043"
+symbols = [
+    "CGColorTransformConvertColorComponents",
+    "CGColorTransformCreate",
+]
+
+# Used to find SVG color glyphs in a font's OpenType 'SVG ' table. Other browsers
+# can get the table with public CTFontCopyTable and parse it.
+[[equivalent-api]]
+request = "rdar://194568048"
+symbols = [
+    "OTSVGTableCreateFromData",
+    "OTSVGTableGetDocumentIndexForGlyph",
+    "OTSVGTableRelease",
+]
+
+# Used to sniff the image type. Other browsers can use public
+# CGImageSourceGetType.
+[[equivalent-api]]
+request = "rdar://194568058"
+symbols = ["CGImageSourceGetTypeWithData"]
+
+# Used to create text attachments when converting HTML to an attributed string.
+# Other browsers can use public -[NSTextAttachment initWithData:ofType:].
+[[equivalent-api]]
+request = "rdar://194568068"
+selectors = [
+    { name = "initWithFileWrapper:", class = "?" },
+]
+
+# Used to update the HDR headroom of layer contents. Other browsers can use
+# public kIOSurfaceContentHeadroom and CALayer.contentsHeadroom.
+[[equivalent-api]]
+request = "rdar://194568073"
+symbols = ["CAIOSurfaceReloadColorAttributes"]
+
+# Used to track the hardware keyboard and modifier key state. Other browsers can
+# use public GCKeyboard and UIEvent.modifierFlags.
+[[equivalent-api]]
+request = "rdar://194568202"
+selectors = [
+    { name = "_hardwareKeyboard", class = "?" },
+]
+symbols = [
+    "GSEventIsHardwareKeyboardAttached",
+    "GSKeyboardGetModifierState",
+]
+
+# Used to build link URLs when converting HTML to an attributed string. Other
+# browsers can use public +[NSURL URLWithString:relativeToURL:].
+[[equivalent-api]]
+request = "rdar://194568282"
+selectors = [
+    { name = "_web_URLWithString:relativeToURL:", class = "?" },
+]
+
+# Used to get the description of network errors. Other browsers can use public
+# -[NSError localizedDescription].
+[[equivalent-api]]
+request = "rdar://194567990"
+selectors = [
+    { name = "_web_localizedDescription", class = "?" },
+]
+
+# Used to create a per-website location manager for the Geolocation API. Other
+# browsers can use public -[CLLocationManager init].
+[[equivalent-api]]
+request = "rdar://194568089"
+selectors = [
+    { name = "initWithWebsiteIdentifier:", class = "?" },
+]
+requires = ["USE_APPLE_INTERNAL_SDK"]
+
+# Used to read accessibility captions embedded in images. Other browsers can use
+# public MAImageCaptioningCopyMetadataTagPath with ImageIO metadata.
+[[equivalent-api]]
+request = "rdar://194568203"
+symbols = ["MAImageCaptioningCopyCaptionWithSource"]
+
+# Used to check whether Lockdown Mode is enabled. Other browsers can use public
+# os_lockdown_mode_enabled().
+[[equivalent-api]]
+request = "rdar://194568208"
+classes = [
+    "LockdownModeManager",
+]
+requires = ["HAVE_LOCKDOWN_MODE_FRAMEWORK"]
+
+# Used to query device and screen properties. Other browsers can use public
+# UIDevice, UITraitCollection and UIScreen API.
+[[equivalent-api]]
+request = "rdar://194568322"
+symbols = [
+    "MGCopyAnswer",
+    "MGGetBoolAnswer",
+    "MGGetFloat32Answer",
+    "MGGetSInt32Answer",
 ]

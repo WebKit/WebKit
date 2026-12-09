@@ -305,6 +305,13 @@ requires = ["!HAVE_PASSKIT_PAYMENT_SERVICES_MERCHANT_URL_IS_DELEGATED"]
 request = "rdar://157876115"
 symbols = ["kSecAttrAlias"]
 
+# Used to attribute camera capture in the GPU process to the host app. Other
+# browsers get the same attribution through public BrowserEngineKit API
+# (BEMediaEnvironment / -makeCaptureSessionWithError:).
+[[equivalent-api]]
+request = "rdar://194565370"
+symbols = ["tcc_identity_create"]
+
 [[temporary-usage]]
 request = "rdar://147535351"
 cleanup = "rdar://157889728"
@@ -982,4 +989,234 @@ classes = [
 ]
 selectors = [
     { name = "setDelegation:", class = "?" },
+]
+
+# Used to keep auxiliary processes running at the right priority. Other
+# browsers can grant public BrowserEngineKit process capabilities
+# (BEProcessCapability) to their extension processes.
+[[equivalent-api]]
+request = "rdar://194565548"
+classes = [
+    "RBSAssertion",
+    "RBSDomainAttribute",
+    "RBSTarget",
+]
+selectors = [
+    { name = "acquireWithError:", class = "?" },
+    { name = "acquireWithInvalidationHandler:", class = "?" },
+    { name = "attributeWithDomain:name:", class = "?" },
+    { name = "initWithExplanation:target:attributes:", class = "?" },
+    { name = "targetWithPid:", class = "?" },
+]
+
+# Used to set up media playback and capture environments and attribute capture
+# to the website. Other browsers can use public BrowserEngineKit API
+# (BEMediaEnvironment / +[BEProcessCapability mediaPlaybackAndCaptureWithEnvironment:]).
+[[equivalent-api]]
+request = "rdar://194565370"
+selectors = [
+    { name = "setCurrentAttributionWebsiteString:auditToken:", class = "?" },
+    { name = "targetWithPid:environmentIdentifier:", class = "?" },
+]
+
+# Used to host layers from another process and synchronize their commits.
+# Other browsers can use public BrowserEngineKit API (BELayerHierarchy,
+# BELayerHierarchyHostingView and BELayerHierarchyHostingTransactionCoordinator).
+[[equivalent-api]]
+request = "rdar://194565331"
+selectors = [
+    { name = "_contextId", class = "?" },
+    { name = "createFencePort", class = "?" },
+    { name = "layerHierarchyWithOptions:error:", class = "?" },
+    { name = "setContextId:", class = "?" },
+    { name = "setFencePort:", class = "?" },
+]
+
+# Used for text input, hardware keyboard handling and autocorrection. Other
+# browsers can use public BrowserEngineKit API (BETextInput, BETextInputDelegate,
+# BEKeyEntry, BETextSuggestion and BEAutoFillTextSuggestion).
+[[equivalent-api]]
+request = "rdar://194565568"
+classes = [
+    "UITextAutofillSuggestion",
+    "UITextSuggestion",
+]
+selectors = [
+    { name = "_keyCode", class = "?" },
+    { name = "handleKeyAppCommandForCurrentEvent", class = "?" },
+    { name = "handleKeyInputMethodCommandForCurrentEvent", class = "?" },
+    { name = "handleKeyTextCommandForCurrentEvent", class = "?" },
+    { name = "layoutHasChanged", class = "?" },
+    { name = "setFirstRect:", class = "?" },
+    { name = "setLastRect:", class = "?" },
+]
+
+# Used to provide context menu configurations asynchronously. Other browsers can
+# use public BrowserEngineKit API (BEContextMenuConfiguration).
+[[equivalent-api]]
+request = "rdar://194565573"
+selectors = [
+    { name = "_contextMenuInteraction:configurationForMenuAtLocation:completion:", class = "?" },
+]
+
+# Used to get the screen brightness. Other browsers can use public
+# UIScreen.brightness.
+[[equivalent-api]]
+request = "rdar://194565341"
+selectors = [
+    { name = "_backlightLevel", class = "?" },
+]
+symbols = ["BKSDisplayBrightnessGetCurrent"]
+
+# Used to get the maximum display refresh rate. Other browsers can use public
+# UIScreen.maximumFramesPerSecond.
+[[equivalent-api]]
+request = "rdar://194565341"
+selectors = [
+    { name = "maximumRefreshRate", class = "?" },
+]
+
+# Used to get the orientation-independent screen bounds. Other browsers can use
+# public UIScreen.fixedCoordinateSpace.bounds.
+[[equivalent-api]]
+request = "rdar://194565341"
+selectors = [
+    { name = "_referenceBounds", class = "?" },
+]
+
+# Used to allow selecting multiple files in the file upload picker. Other
+# browsers can use public PHPickerConfiguration.selectionLimit.
+[[equivalent-api]]
+request = "rdar://194565479"
+selectors = [
+    { name = "_setAllowsMultipleSelection:", class = "?" },
+]
+
+# Used to open universal links in their app. Other browsers can use public
+# -[UIApplication openURL:options:completionHandler:] with
+# UIApplicationOpenURLOptionUniversalLinksOnly.
+[[equivalent-api]]
+request = "rdar://194565356"
+classes = [
+    "_LSOpenConfiguration",
+]
+selectors = [
+    { name = "openWithURL:configuration:completionHandler:", class = "?" },
+]
+
+# Used to read accessibility settings. Other browsers can use public
+# UIAccessibility API (UIAccessibilityIsBoldTextEnabled(),
+# UIAccessibilityIsReduceMotionEnabled(), UIAccessibilityIsInvertColorsEnabled(),
+# UIAccessibilityDarkerSystemColorsEnabled() and UIAccessibilityButtonShapesEnabled()).
+[[equivalent-api]]
+request = "rdar://194565578"
+symbols = [
+    "_AXDarkenSystemColorsApp",
+    "_AXSEnhanceTextLegibilityEnabled",
+    "_AXSEnhanceTextLegibilityEnabledApp",
+    "_AXSIncreaseButtonLegibilityApp",
+    "_AXSInvertColorsEnabledApp",
+    "_AXSReduceMotionEnabledApp",
+]
+
+# Used to label high frame rate requests. Other browsers can request high frame
+# rates with public preferredFrameRateRange.
+[[equivalent-api]]
+request = "rdar://194568192"
+selectors = [
+    { name = "setHighFrameRateReason:", class = "?" },
+]
+
+# Used to track the keyboard frame and hardware keyboard state. Other browsers
+# can use public keyboard notifications, UIKeyboardLayoutGuide and GCKeyboard.
+[[equivalent-api]]
+request = "rdar://194568202"
+classes = [
+    "UIPeripheralHost",
+]
+selectors = [
+    { name = "getVerticalOverlapForView:usingKeyboardInfo:", class = "?" },
+    { name = "isInHardwareKeyboardMode", class = "?" },
+    { name = "isOnScreen", class = "UIPeripheralHost" },
+    { name = "isUndocked", class = "?" },
+    { name = "rotationState", class = "?" },
+]
+symbols = [
+    "GSCurrentEventTimestamp",
+    "GSEventIsHardwareKeyboardAttached",
+]
+
+# Used to spell check in multiple languages. Other browsers can call public
+# -[UITextChecker rangeOfMisspelledWordInString:range:startingAt:wrap:language:]
+# once per language.
+[[equivalent-api]]
+request = "rdar://194567891"
+selectors = [
+    { name = "rangeOfMisspelledWordInString:range:startingAt:wrap:languages:", class = "?" },
+]
+
+# Used to hand off scrolling to a parent scroll view. Other browsers can use
+# public UIScrollView.transfersHorizontalScrollingToParent and
+# transfersVerticalScrollingToParent.
+[[equivalent-api]]
+request = "rdar://194568262"
+selectors = [
+    { name = "_setAllowsParentToBeginHorizontally:", class = "?" },
+    { name = "_setAllowsParentToBeginVertically:", class = "?" },
+]
+
+# Used to remove the drop caret when dragging into editable content. Other
+# browsers can use public UITextCursorDropPositionAnimator.
+[[equivalent-api]]
+request = "rdar://194567921"
+selectors = [
+    { name = "remove", class = "?" },
+]
+
+# Used to get the content rect of each page when printing. Other browsers can use
+# public -[UIPrintFormatter rectForPageAtIndex:].
+[[equivalent-api]]
+request = "rdar://194568163"
+selectors = [
+    { name = "_pageContentRect:", class = "?" },
+]
+
+# Used to securely decode data. Other browsers can use public
+# +[NSKeyedUnarchiver unarchivedObjectOfClasses:fromData:error:].
+[[equivalent-api]]
+request = "rdar://194568168"
+selectors = [
+    { name = "_strictlyUnarchivedObjectOfClasses:fromData:error:", class = "?" },
+]
+
+# Used to find the annotations of a PDF form field. Other browsers can filter
+# public PDFPage.annotations on PDFAnnotation.fieldName.
+[[equivalent-api]]
+request = "rdar://194568000"
+selectors = [
+    { name = "annotationsForFieldName:", class = "?" },
+]
+
+# Used to serialize Apple Pay contacts. Other browsers can use public Contacts
+# API (CNPhoneNumber.stringValue, CNPostalAddressFormatter and
+# +[CNLabeledValue labeledValueWithLabel:value:]).
+[[equivalent-api]]
+request = "rdar://194568193"
+selectors = [
+    { name = "digits", class = "?" },
+    { name = "formattedAddress", class = "?" },
+    { name = "initWithIdentifier:label:value:", class = "?" },
+    { name = "phoneNumberWithDigits:countryCode:", class = "?" },
+    { name = "setFormattedAddress:", class = "?" },
+]
+
+# Used to query device and screen properties. Other browsers can use public
+# UIDevice, UITraitCollection and UIScreen API.
+[[equivalent-api]]
+request = "rdar://194568322"
+symbols = [
+    "MGCopyAnswer",
+    "MGGetBoolAnswer",
+    "MGGetFloat32Answer",
+    "MGGetSInt32Answer",
 ]

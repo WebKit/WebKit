@@ -5,3 +5,32 @@
 request = "rdar://157890653"
 symbols = ["dyld_program_sdk_at_least"]
 requires = ["USE_APPLE_INTERNAL_SDK"]
+
+# Used to match a language against a list of available languages. Other
+# browsers can use public +[NSBundle preferredLocalizationsFromArray:forPreferences:].
+[[equivalent-api]]
+request = "rdar://194565712"
+selectors = [
+    { name = "matchedLanguagesFromAvailableLanguages:forPreferredLanguages:", class = "?" },
+]
+
+# Used to zip directories for upload (form submissions, Blob / File) and to
+# extract Web Extension archives. Other browsers can use public
+# NSFileCoordinatorReadingForUploading to zip directories for upload; extraction
+# is only needed for WebKit's own Web Extension loading.
+[[equivalent-api]]
+request = "rdar://194566204"
+symbols = [
+    "BOMCopierCopyWithOptions",
+    "BOMCopierFree",
+    "BOMCopierNew",
+]
+
+# Used for a legacy canonicalization of navigator.language. Other browsers can
+# use public CFLocaleCreateCanonicalLanguageIdentifierFromString.
+[[equivalent-api]]
+request = "rdar://194568183"
+symbols = [
+    "CFBundleCopyLocalizationForLocalizationInfo",
+    "CFBundleGetLocalizationInfoForLocalization",
+]
